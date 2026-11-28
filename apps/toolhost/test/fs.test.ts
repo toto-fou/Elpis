@@ -371,22 +371,27 @@ describe.skipIf(!PYTHON)("outils fs : vrai agent, sans conteneur", () => {
     }
   });
 
-  it("edit_file multi: a long integer inside an edit reads as its nearest number, on a CRLF file too", async () => {
+  it("edit_file multi: a long integer inside an edit is refused as in a single edit, on a CRLF file too", async () => {
     writeFileSync(travail("l.txt"), "un\ndeux\n");
     writeFileSync(travail("lc.txt"), "un\r\ndeux\r\n");
     const { c, fermer } = await client();
     try {
-      for (const [file, after] of [
-        ["l.txt", "UN\n"],
-        ["lc.txt", "UN\r\n"],
+      for (const [file, before] of [
+        ["l.txt", "un\ndeux\n"],
+        ["lc.txt", "un\r\ndeux\r\n"],
       ] as const) {
         const r = await appeler(c, "edit_file", {
           path: file,
           action: "multi",
           edits: [{ action: "replace", start_line: 1, end_line: 2 ** 64, content: "UN\n" }],
         });
-        expect(r, file).toMatchObject({ ok: true });
-        expect(readFileSync(travail(file), "utf8"), file).toBe(after);
+        expect(r, file).toEqual({
+          ok: false,
+          error: "invalid_argument",
+          message: "edit_file: edits.0.end_line: expected an integer, got 18446744073709552000",
+          fix: "Call edit_file again with these arguments corrected.",
+        });
+        expect(readFileSync(travail(file), "utf8"), file).toBe(before);
       }
     } finally {
       await fermer();

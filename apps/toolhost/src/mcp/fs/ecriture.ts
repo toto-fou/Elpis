@@ -35,7 +35,7 @@ import {
   normEditionCrlf,
   ordonnerMulti,
 } from "./edition";
-import type { EditFileArguments, WriteFileArguments } from "./fs-arguments-schema";
+import type { Edit, EditFileArguments, WriteFileArguments } from "./fs-arguments-schema";
 import { MAX_FILE_BIN, porteLigneCoupee } from "./lecture";
 import { b64Strict, crlfDominant, ErreurB64, faireDiff, nombreLignes, statsDiff } from "./texte";
 
@@ -366,17 +366,6 @@ export async function writeFile(a: WriteFileArguments, ctx: ContexteAppel): Prom
   }
 }
 
-const UNITAIRES = [
-  "str_replace",
-  "str_replace_ctx",
-  "regex",
-  "insert",
-  "delete",
-  "replace",
-  "anchor",
-  "indent",
-];
-
 /** `edit_file` : édition chirurgicale (une action ou un lot `multi`), conventions CRLF/BOM restaurées, écriture stricte. */
 export async function editFile(a: EditFileArguments, ctx: ContexteAppel): Promise<Dict> {
   const username = getUsername(ctx);
@@ -422,8 +411,8 @@ export async function editFile(a: EditFileArguments, ctx: ContexteAppel): Promis
     const lfSeuls = brutTexte.split("\n").length - 1 - nCrlf;
     const fichierCrlf = crlf && lfSeuls === 0;
     const ancien = crlf ? brutTexte.replaceAll("\r\n", "\n") : brutTexte;
-    const act = (a.action || "").trim().toLowerCase();
-    let edits: Dict[] = a.edits;
+    const act = a.action;
+    let edits = a.edits;
     let avant = a.before_context;
     let apres = a.after_context;
     let { old_str: oldStr, new_str: newStr, content, replacement, anchor_str: ancre } = a;
@@ -442,7 +431,7 @@ export async function editFile(a: EditFileArguments, ctx: ContexteAppel): Promis
       if (!edits.length) return errFs("edits_required", "Pass edits=[{action:...}, ...]");
       if (edits.length > MAX_MULTI_EDITS) return errFs("too_many_edits", `Max ${MAX_MULTI_EDITS} per call.`);
       if (crlf) edits = edits.map(normEditionCrlf);
-      let ordre: [number, Dict][];
+      let ordre: [number, Edit][];
       try {
         ordre = ordonnerMulti(edits);
       } catch (x) {
@@ -469,32 +458,33 @@ export async function editFile(a: EditFileArguments, ctx: ContexteAppel): Promis
         }
       }
       nouveau = courant;
-    } else if (UNITAIRES.includes(act)) {
-      const ed: Dict = { action: act };
-      if (act === "str_replace") Object.assign(ed, { old_str: oldStr, new_str: newStr, count: a.count ?? 1 });
+    } else {
+      let ed: Edit;
+      if (act === "str_replace") ed = { action: act, old_str: oldStr, new_str: newStr, count: a.count ?? 1 };
       else if (act === "str_replace_ctx")
-        Object.assign(ed, { old_str: oldStr, new_str: newStr, before_context: avant, after_context: apres });
+        ed = { action: act, old_str: oldStr, new_str: newStr, before_context: avant, after_context: apres };
       else if (act === "regex")
-        Object.assign(ed, {
+        ed = {
+          action: act,
           pattern: a.pattern,
           replacement,
           count: a.count === null || a.count < 0 ? 0 : a.count,
           flags: a.flags,
-        });
-      else if (act === "insert") Object.assign(ed, { start_line: a.start_line, content: content || newStr });
-      else if (act === "delete") Object.assign(ed, { start_line: a.start_line, end_line: a.end_line });
+        };
+      else if (act === "insert") ed = { action: act, start_line: a.start_line, content: content || newStr };
+      else if (act === "delete") ed = { action: act, start_line: a.start_line, end_line: a.end_line };
       else if (act === "replace")
-        Object.assign(ed, { start_line: a.start_line, end_line: a.end_line, content: content || newStr });
+        ed = { action: act, start_line: a.start_line, end_line: a.end_line, content: content || newStr };
       else if (act === "anchor")
-        Object.assign(ed, {
+        ed = {
+          action: act,
           anchor_str: ancre,
           anchor_re: a.anchor_re,
           position: a.position,
           occurrence: a.occurrence,
           content: content || newStr,
-        });
-      else
-        Object.assign(ed, { start_line: a.start_line, end_line: a.end_line, indent_delta: a.indent_delta });
+        };
+      else ed = { action: act, start_line: a.start_line, end_line: a.end_line, indent_delta: a.indent_delta };
       try {
         const [t, info] = await appliquerEdition(ancien, ed, fil);
         nouveau = t;
@@ -503,11 +493,7 @@ export async function editFile(a: EditFileArguments, ctx: ContexteAppel): Promis
         if (!estValueError(x)) throw x;
         return errEdition(x);
       }
-    } else
-      return errFs(
-        "invalid_action",
-        "Use: str_replace|str_replace_ctx|regex|insert|delete|replace|anchor|indent|multi",
-      );
+    }
 
     if (nouveau === ancien)
       return ok({

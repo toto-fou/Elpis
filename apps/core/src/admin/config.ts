@@ -179,25 +179,40 @@ const CLES_SECRETES: ReadonlySet<string> = new Set(SECRETS_MASQUES.map((c) => c.
 /** A key that names a secret wherever it stands: the last key of a masked secret, or a name that ends with a secret name. */
 export const isSecretKeyName = (key: string): boolean => CLES_SECRETES.has(key) || FIN_SECRETE.test(key);
 
+/** Lists of items that the reader also accepts written as one item alone. */
+const ITEM_LIST_PATHS: readonly (readonly string[])[] = [["desktop", "targets"]];
+const ITEM_LIST_KEYS: ReadonlySet<string> = new Set(ITEM_LIST_PATHS.map((p) => p.at(-1) ?? ""));
+const isItemListPath = (path: readonly string[]): boolean =>
+  ITEM_LIST_PATHS.some((p) => p.length === path.length && p.every((x, i) => x === path[i]));
+
 /** A key and its colon in a JSON-like text (a key holding a backslash is not read). */
 const KEY_TEXT = /"([^"\\]*)"\s*:\s*/gu;
 
-/** For offsets asked in increasing order, whether each lies inside a list of the JSON-like `text` (strings skipped). */
-function listContext(text: string): (offset: number) => boolean {
-  const open: string[] = [];
+/** Reads a JSON-like text in order (strings skipped): whether an offset lies inside a list, or inside an object written alone for a list of items. */
+function listScanner(text: string): {
+  inListAt(offset: number): boolean;
+  keyValueAt(start: number, key: string): void;
+} {
+  const open: boolean[] = [];
   let pos = 0;
   let inString = false;
-  return (offset) => {
-    for (; pos < offset; pos++) {
-      const c = text[pos];
-      if (inString) {
-        if (c === "\\") pos++;
-        else if (c === '"') inString = false;
-      } else if (c === '"') inString = true;
-      else if (c === "[" || c === "{") open.push(c);
-      else if (c === "]" || c === "}") open.pop();
-    }
-    return open.includes("[");
+  let itemListStart = -1;
+  return {
+    keyValueAt(start, key) {
+      itemListStart = ITEM_LIST_KEYS.has(key) ? start : -1;
+    },
+    inListAt(offset) {
+      for (; pos < offset; pos++) {
+        const c = text[pos];
+        if (inString) {
+          if (c === "\\") pos++;
+          else if (c === '"') inString = false;
+        } else if (c === '"') inString = true;
+        else if (c === "[" || c === "{") open.push(c === "[" || pos === itemListStart);
+        else if (c === "]" || c === "}") open.pop();
+      }
+      return open.includes(true);
+    },
   };
 }
 
@@ -227,15 +242,17 @@ function valueEnd(text: string, start: number): number {
   return text.length;
 }
 
-/** Text of a `config.json` that is not valid JSON, the non-empty value of a key masked whatever its form when the key is the last key of a masked secret or, inside a list, a secret name. */
+/** Text of a `config.json` that is not valid JSON, the non-empty value of a key masked whatever its form when the key is the last key of a masked secret or, inside a list or a list item written alone, a secret name. */
 export function masquerSecretsTexte(contenu: string): string {
   let out = "";
   let from = 0;
-  const inList = listContext(contenu);
+  const scan = listScanner(contenu);
   for (const m of contenu.matchAll(KEY_TEXT)) {
     const key = m[1] ?? "";
-    if (!CLES_SECRETES.has(key) && !(isSecretKeyName(key) && inList(m.index))) continue;
     const start = m.index + m[0].length;
+    const inList = scan.inListAt(m.index);
+    scan.keyValueAt(start, key);
+    if (!CLES_SECRETES.has(key) && !(isSecretKeyName(key) && inList)) continue;
     if (start < from) continue;
     const end = valueEnd(contenu, start);
     const value = contenu.slice(start, end);
@@ -254,14 +271,19 @@ function holdsSecret(value: unknown): boolean {
   return !estDict(value) || Object.keys(value).length > 0;
 }
 
-/** Copy where every non-empty secret, whatever its form, is `MASQUE_SECRET`: at each secret path and, below a list, at each secret-named key (only what changes is copied: floats and big integers stay intact). */
+/** Copy where every non-empty secret, whatever its form, is `MASQUE_SECRET`: at each secret path and, below a list or in a list item written alone, at each secret-named key (only what changes is copied: floats and big integers stay intact). */
 export function masquerSecrets(cfg: Dict): [Dict, boolean] {
   let sortie = cfg;
   for (const chemin of SECRETS_MASQUES) {
     const [trouve, valeur] = dig(sortie, chemin);
     if (trouve && holdsSecret(valeur)) sortie = avecValeur(sortie, chemin, MASQUE_SECRET);
   }
-  const shown = maskKeysInLists(sortie, false);
+  let shown = maskKeysInLists(sortie, false);
+  for (const path of ITEM_LIST_PATHS) {
+    const [found, item] = dig(shown, path);
+    const masked = found && estDict(item) ? maskKeysInLists(item, true) : item;
+    if (masked !== item) shown = avecValeur(shown, path, masked);
+  }
   return [shown, shown !== cfg];
 }
 
@@ -286,11 +308,35 @@ function maskKeysInLists(d: Dict, inList: boolean): Dict {
   return copy ?? d;
 }
 
-/** Each mask below a list of `incoming` takes the value of its stored counterpart in `disk`; returns the paths of the masks that have none, left in place. */
-export function restoreListSecrets(incoming: unknown, disk: unknown, path: readonly string[]): string[][] {
+/** A place the console masks: a secret path, or a secret-named key inside a list. */
+const isMaskedPlace = (path: readonly string[], inList: boolean): boolean =>
+  estSecretMasque(path) || (inList && isSecretKeyName(path.at(-1) ?? ""));
+
+/** Each mask of a saved file at a masked place takes its stored value from `disk`; returns the paths of the masks that have none, left in place. */
+export function restoreMasks(incoming: Dict, disk: unknown): string[][] {
   const unmatched: string[][] = [];
-  restoreIn(incoming, disk, [...path], false, unmatched);
+  restoreIn(incoming, disk, [], false, unmatched);
   return unmatched;
+}
+
+/** Value a change writes at `path`, its masks at masked places taking their stored value from `disk`, and the paths of the masks that have none. */
+export function restoreChangeMasks(
+  value: unknown,
+  disk: Dict,
+  path: readonly string[],
+): [unknown, string[][]] {
+  const p = [...path];
+  const inList = p.some(
+    (_, n) => n > 0 && (isItemListPath(p.slice(0, n)) || Array.isArray(dig(disk, p.slice(0, n))[1])),
+  );
+  const [found, stored] = dig(disk, p);
+  const unmatched: string[][] = [];
+  if (!isMaskedPlace(p, inList)) restoreIn(value, found ? stored : undefined, p, inList, unmatched);
+  else if (value === MASQUE_SECRET) {
+    if (found && holdsSecret(stored)) return [stored, unmatched];
+    unmatched.push(p);
+  }
+  return [value, unmatched];
 }
 
 function restoreIn(
@@ -300,23 +346,54 @@ function restoreIn(
   inList: boolean,
   unmatched: string[][],
 ): void {
-  if (Array.isArray(incoming)) {
-    const stored = Array.isArray(disk) ? disk : [];
-    incoming.forEach((item, i) =>
-      restoreIn(item, counterpart(incoming, i, stored), [...path, String(i)], true, unmatched),
-    );
-    return;
-  }
-  if (!estDict(incoming)) return;
+  if (Array.isArray(incoming)) restoreItems(incoming, disk, path, false, unmatched);
+  else if (!estDict(incoming)) return;
+  else if (isItemListPath(path)) restoreItems([incoming], disk, path, true, unmatched);
+  else restoreKeys(incoming, disk, path, inList || Array.isArray(disk), unmatched);
+}
+
+/** Items of a list, or one item written alone, each matched with its stored counterpart. */
+function restoreItems(
+  items: readonly unknown[],
+  disk: unknown,
+  path: string[],
+  alone: boolean,
+  unmatched: string[][],
+): void {
+  const stored = Array.isArray(disk) ? disk : estDict(disk) && isItemListPath(path) ? [disk] : [];
+  items.forEach((item, i) => {
+    const at = alone ? path : [...path, String(i)];
+    const match = counterpart(items, i, stored);
+    if (estDict(item)) restoreKeys(item, match, at, true, unmatched);
+    else restoreIn(item, match, at, true, unmatched);
+  });
+}
+
+function restoreKeys(
+  incoming: Dict,
+  disk: unknown,
+  path: string[],
+  inList: boolean,
+  unmatched: string[][],
+): void {
   const on = estDict(disk) ? disk : null;
   for (const [key, x] of Object.entries(incoming)) {
+    const at = [...path, key];
     const stored = on !== null && Object.hasOwn(on, key) ? on[key] : undefined;
-    if (!(inList && isSecretKeyName(key))) restoreIn(x, stored, [...path, key], inList, unmatched);
+    if (!isMaskedPlace(at, inList)) restoreIn(x, stored, at, inList, unmatched);
     else if (x === MASQUE_SECRET) {
       if (stored !== undefined && holdsSecret(stored)) poserCle(incoming, key, stored);
-      else unmatched.push([...path, key]);
+      else unmatched.push(at);
     }
   }
+}
+
+/** True when a path goes through a list on `disk` that holds a secret (a change there would replace the list). */
+export function isThroughSecretList(disk: Dict, parts: readonly string[]): boolean {
+  return parts.some((_, n) => {
+    const [found, value] = dig(disk, parts.slice(0, n));
+    return n > 0 && found && Array.isArray(value) && maskInLists(value, true) !== value;
+  });
 }
 
 /** True when the mask stands as a value anywhere in `value`. */
@@ -382,6 +459,10 @@ export const wholeSectionRefusal = (paths: readonly string[]): string =>
 export const refusGereInstallation = (chemins: readonly string[]): string =>
   `Géré par l'installation, pas par la console : ${chemins.join(", ")}.`;
 
+/** Refusal of a change to an item of a list that holds a secret (text for the administrator). */
+export const listItemRefusal = (paths: readonly string[]): string =>
+  `Élément de liste refusé : ${paths.join(", ")}. Modifiez la liste entière.`;
+
 /** Refusal of masked values that match no stored value (text for the administrator). */
 export const unmatchedMaskRefusal = (paths: readonly string[]): string =>
   `Secret masqué sans valeur enregistrée correspondante, à saisir de nouveau : ${paths.join(", ")}.`;
@@ -389,15 +470,4 @@ export const unmatchedMaskRefusal = (paths: readonly string[]): string =>
 /** Chemin d'un secret masqué ? */
 export function estSecretMasque(parties: readonly string[]): boolean {
   return SECRETS_MASQUES.some((c) => c.length === parties.length && c.every((p, i) => p === parties[i]));
-}
-
-/** Secret revenu masqué de la console : la valeur du disque est gardée (supprimé si le disque n'en a pas). */
-export function restaurerSecretsMasques(entrant: Dict, disque: Dict): void {
-  for (const chemin of SECRETS_MASQUES) {
-    const [trouve, valeur] = dig(entrant, chemin);
-    if (!trouve || valeur !== MASQUE_SECRET) continue;
-    const [surDisque, ancienne] = dig(disque, chemin);
-    if (surDisque) plant(entrant, chemin, ancienne);
-    else removePath(entrant, chemin);
-  }
 }

@@ -50,7 +50,8 @@ import {
   dig,
   estSecretMasque,
   isAboveProtectedKey,
-  MASQUE_SECRET,
+  isThroughSecretList,
+  listItemRefusal,
   masquerSecrets,
   masquerSecretsTexte,
   PATCH_MAX_CHANGES,
@@ -59,8 +60,8 @@ import {
   refusGereInstallation,
   tropProfond,
   removePath,
-  restaurerSecretsMasques,
-  restoreListSecrets,
+  restoreChangeMasks,
+  restoreMasks,
   sameValue,
   touchesOwned,
   unmatchedMaskRefusal,
@@ -155,9 +156,14 @@ function messageDe(e: unknown, chemin: string): string {
       : String(e);
 }
 
-/** Outcome of a PATCH under the lock: unreadable file, conflicts, installation-managed keys, masks without a stored value, or the number of fields written. */
+/** Outcome of a PATCH under the lock: unreadable file, conflicts, installation-managed keys, masks without a stored value, items of a list holding a secret, or the number of fields written. */
 type IssuePatch =
-  ["illisible"] | ["conflit", Dict[]] | ["gere", string[]] | ["unmatched", string[]] | ["ok", number];
+  | ["illisible"]
+  | ["conflit", Dict[]]
+  | ["gere", string[]]
+  | ["unmatched", string[]]
+  | ["item", string[]]
+  | ["ok", number];
 
 export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
   const fermerClient = dep.fermerClientCompression ?? closeEndpointClient;
@@ -340,11 +346,10 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
       }
       if (!disqueLu) disque = {};
       avantDisque = disque as Dict;
-      const unmatched = restoreListSecrets(entrant, disque, []).map(cheminLisible);
+      const unmatched = restoreMasks(entrant, disque).map(cheminLisible);
       if (unmatched.length) throw new HttpError(400, unmatchedMaskRefusal(unmatched));
       let texte: string;
       try {
-        restaurerSecretsMasques(entrant, disque as Dict);
         if (Object.hasOwn(entrant, "llm") && !estDict(entrant["llm"])) poserCle(entrant, "llm", {});
         const restaures = applySectionOwnership(entrant, disque as Dict, disqueLu);
         if (restaures.length)
@@ -419,6 +424,8 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
         if (!estDict(disque)) disque = {};
       }
       const d = disque as Dict;
+      const items = lus.filter(([p]) => isThroughSecretList(d, p)).map(([p]) => p.join("."));
+      if (items.length) return ["item", items];
       if (!force) {
         // Starting values are those of the masked view the console reads; a conflict answers from that view too.
         const [shown] = masquerSecrets(d);
@@ -437,24 +444,23 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
       }
       const vise: Dict = {};
       const unmatched: string[] = [];
-      for (const [parties, c] of lus) {
-        if (veritePy(getPy(c, "delete", null))) continue;
-        const [trouve, actuel] = dig(d, parties);
-        unmatched.push(
-          ...restoreListSecrets(c["to"], trouve ? actuel : undefined, parties).map(cheminLisible),
-        );
-        plant(vise, parties, c["to"]);
-      }
+      const values = lus.map(([parties, c]): unknown => {
+        if (veritePy(getPy(c, "delete", null))) return undefined;
+        const [value, missing] = restoreChangeMasks(c["to"], d, parties);
+        unmatched.push(...missing.map(cheminLisible));
+        plant(vise, parties, value);
+        return value;
+      });
       if (unmatched.length) return ["unmatched", unmatched];
       const geres = cheminsGeresChanges(vise, d);
       if (geres.length) return ["gere", geres];
       // Copie relue avant modification : le journal compare les deux configs entières, secrets masqués à toute profondeur.
       const relu = pyJsonLoads(texte);
       const avant = estDict(relu) ? relu : {};
-      for (const [parties, c] of lus) {
+      lus.forEach(([parties, c], i) => {
         if (veritePy(getPy(c, "delete", null))) removePath(d, parties);
-        else if (!(estSecretMasque(parties) && c["to"] === MASQUE_SECRET)) plant(d, parties, c["to"]);
-      }
+        else plant(d, parties, values[i]);
+      });
       ecrits = diffConfig(avant, d);
       copierConfigJson(chemin);
       writeTextAtomic(chemin, pyJsonDumps(d, { ensureAscii: false, indent: 2 }));
@@ -463,6 +469,8 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
     if (issue[0] === "illisible") throw new HttpError(500, CONFIG_ILLISIBLE);
     if (issue[0] === "gere")
       return reponseJsonPy(rep.code(400), { detail: refusGereInstallation(issue[1]), paths: issue[1] });
+    if (issue[0] === "item")
+      return reponseJsonPy(rep.code(400), { detail: listItemRefusal(issue[1]), paths: issue[1] });
     if (issue[0] === "unmatched")
       return reponseJsonPy(rep.code(400), { detail: unmatchedMaskRefusal(issue[1]), paths: issue[1] });
     if (issue[0] === "conflit")

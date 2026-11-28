@@ -3,10 +3,12 @@
 import { describe, expect, it } from "vitest";
 
 import { avecFilCalcul, installerDelaiRegex, REGEX_LENTE } from "../src/files/calcul-execution";
+import { traiter } from "../src/files/calcul-fil";
 import {
   compilePattern,
   escapeLiteral,
   matcher,
+  matches,
   parseTemplate,
   PatternError,
   substitute,
@@ -200,6 +202,21 @@ describe("replacement templates", () => {
     const p = compilePattern("a");
     expect(substitute(p, ["X"], "aaa", 2)).toEqual(["XXa", 2]);
     expect(sub("x*", "-", "a\u{1F600}")).toEqual(["-a-\u{1F600}-", 3]);
+  });
+
+  it("an empty match never falls between the two halves of a surrogate pair", () => {
+    expect(sub("\\B", ".", "x\u{1F600}y \u{1F600}")).toEqual(["x\u{1F600}y .\u{1F600}.", 2]);
+    expect(sub("(?<![x])(?![x])", ".", "x\u{1F600}y")).toEqual(["x\u{1F600}.y.", 2]);
+  });
+
+  it("match positions never fall inside a surrogate pair, in place and as the thread reports them", () => {
+    const p = compilePattern("\\B");
+    const text = "x\u{1F600}y \u{1F600}";
+    expect([...matches(p, text)].map((m) => m.index)).toEqual([5, 7]);
+    expect(traiter({ id: 1, op: "regex", motif: p, action: { quoi: "occurrences", texte: text } })).toEqual({
+      id: 1,
+      regex: Uint32Array.from([5, 5, 7, 7]),
+    });
   });
 
   it.each([

@@ -221,9 +221,16 @@ const REDOS_NESTED = /\([^()]*[+*][^()]*\)[+*]/u;
 /** `_check_regex_safe` : motif trop long ou à quantificateur imbriqué refusé avant compilation (`re.error`) ; un refus lisible, la protection de la boucle est le thread tué à l'échéance. */
 export function verifierRegexSure(motif: string): void {
   if (!motif) return;
-  if (motif.length > 2000) throw new PatternError("pattern too long (>2000 chars) — denial-of-service risk");
+  if (motif.length > 2000)
+    throw new PatternError("pattern too long (>2000 chars) — denial-of-service risk", {
+      kind: "guard",
+      guard: "too-long",
+    });
   if (REDOS_NESTED.test(motif))
-    throw new PatternError("pattern at risk of catastrophic backtracking (nested quantifier)");
+    throw new PatternError("pattern at risk of catastrophic backtracking (nested quantifier)", {
+      kind: "guard",
+      guard: "nested-quantifier",
+    });
 }
 
 /** `str.splitlines(keepends=True)` (fins de ligne de Python). */

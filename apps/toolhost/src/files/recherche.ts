@@ -9,8 +9,11 @@ import { stripWorkPrefix } from "@elpis/security";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import type { DefinitionRoute } from "../app";
+import { verifierRegexSure } from "../mcp/fs/edition";
+import { PatternError } from "../mcp/fs/pattern";
 import { parseUtf8Json } from "../utf8-json";
 import { cheminHote, histEcrire, sousVerrouFichier } from "./aides";
+import { refusalMessage } from "./pattern-refusals";
 import { contextHit, mtimeS, parAgent, reponseJson, uidDe, une } from "./commun";
 import type { ContexteFichiers } from "./commun";
 import { quotaMb, sousVerrouQuota } from "./quota";
@@ -125,7 +128,7 @@ async function rechercher(ctx: ContexteFichiers, q: FastifyRequest): Promise<Dic
   };
 }
 
-/** Aperçu du remplacement : liste et présélection par l'agent, candidats lus par lots et remplacés dans le thread, bornes de fichiers et de temps. */
+/** Replace preview: the agent lists the files and keeps those containing a literal search (its patterns are Python's, so a pattern is tried by the thread on every listed file); candidates are read in batches and replaced in the thread, within the file and time bounds. */
 async function apercu(
   fil: SessionCalcul,
   agent: AgentClient,
@@ -156,19 +159,19 @@ async function apercu(
     const fichiers = entrees
       .filter((e) => e.kind === "file" && Number(e.size) <= GREP_MAX_FILE_BYTES)
       .map((e) => e.path);
-    const [trouves, bilan]: [GrepFound[], GrepSummary | null] = fichiers.length
-      ? await agent.grep(fichiers, spec.query, {
-          ignoreCase: !spec.caseSensitive,
-          regex: spec.regex,
-          filesOnly: true,
-          maxHits: fichiers.length,
-          maxFileBytes: GREP_MAX_FILE_BYTES,
-          maxLine: GREP_MAX_FILE_BYTES,
-          deadlineS: Math.max(0.5, REPLACE_SCAN_TIMEOUT_S - (Date.now() - debut) / 1000),
-        })
-      : [[], null];
-    truncated = truncated || bilan?.timed_out === true;
-    const candidats = trouves.map((h) => h.file);
+    let candidats = fichiers;
+    if (!spec.regex && fichiers.length) {
+      const [trouves, bilan] = await agent.grep(fichiers, spec.query, {
+        ignoreCase: !spec.caseSensitive,
+        filesOnly: true,
+        maxHits: fichiers.length,
+        maxFileBytes: GREP_MAX_FILE_BYTES,
+        maxLine: GREP_MAX_FILE_BYTES,
+        deadlineS: Math.max(0.5, REPLACE_SCAN_TIMEOUT_S - (Date.now() - debut) / 1000),
+      });
+      truncated = truncated || bilan.timed_out === true;
+      candidats = trouves.map((h) => h.file);
+    }
     let nLus = 0;
     while (nLus < candidats.length) {
       if (files.length >= REPLACE_MAX_FILES || Date.now() - debut > REPLACE_SCAN_TIMEOUT_S * 1000) {
@@ -329,6 +332,16 @@ function detailTexte(e: HttpError): string {
   return typeof e.detail === "string" ? e.detail : reprPy(e.detail);
 }
 
+/** The model tools' guard (length, nested quantifier) on the person's pattern, refused as an invalid pattern. */
+function guardPattern(query: string): void {
+  try {
+    verifierRegexSure(query);
+  } catch (e) {
+    if (e instanceof PatternError) throw new HttpError(400, refusalMessage(e));
+    throw e;
+  }
+}
+
 async function remplacer(ctx: ContexteFichiers, q: FastifyRequest): Promise<Dict> {
   const uid = uidDe(q);
   const d = corps(q);
@@ -353,6 +366,7 @@ async function remplacer(ctx: ContexteFichiers, q: FastifyRequest): Promise<Dict
     if (seuls.length > REPLACE_MAX_FILES)
       throw new HttpError(400, `Trop de fichiers (${REPLACE_MAX_FILES} max par application)`);
   }
+  if (regex) guardPattern(query);
   const spec: SpecRemplacement = { query, replacement: remplacement, regex, caseSensitive: sensible };
   const prepare = preparerRemplaceur(spec);
   if ("erreur" in prepare) throw new HttpError(400, prepare.erreur);

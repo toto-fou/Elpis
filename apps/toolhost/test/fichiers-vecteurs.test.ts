@@ -27,8 +27,37 @@ const V = JSON.parse(readFileSync(new URL("./vecteurs/fichiers.json", import.met
   Dict[]
 >;
 
-/** Motifs valides en Python que la traduction RegExp ne rend pas à l'identique (écarts consignés). */
-const ECARTS_MOTIFS = new Set<string>();
+const rowKey = (query: string, replacement: string, text?: string): string =>
+  JSON.stringify(text === undefined ? [query, replacement] : [query, replacement, text]);
+const SEPARATORS = "a\u000Bb\u000Cc\u001Cd\u0085e\u2028f\u2029g";
+const AFTER_EMPTY_MATCH = "after an empty match the search moves on one character";
+const OCTAL = "octal escapes in a template are refused";
+
+/** Rows that JavaScript patterns read differently from Python's `re` (the file browser takes JavaScript patterns), with the reason; files-replace-characterization.test.ts pins the new outcomes. */
+const RETIRED: ReadonlyMap<string, string> = new Map([
+  [rowKey("|a", "-"), AFTER_EMPTY_MATCH],
+  [rowKey("a*?", "-"), AFTER_EMPTY_MATCH],
+  [rowKey("(?x) a b # commentaire", "AB"), "verbose mode is refused by name"],
+  [rowKey("(?a)\\w+", "W"), "the ASCII flag is refused by name"],
+  [rowKey("[^\\W\\d]+", "L"), "\\W inside a class is refused with the advice"],
+  [rowKey("\\w", "\\t\\\\\\a"), "\\a in a template is refused"],
+  [rowKey("\\w", "\\012"), OCTAL],
+  [rowKey("\\w", "\\0"), OCTAL],
+  [rowKey("(\\w)", "\\101"), OCTAL],
+  [rowKey("\\w", "\\$"), "a backslash before punctuation in a template is refused"],
+  [
+    rowKey("i", "I", "Été ÉTÉ été\nstraße STRASSE\n\u0130stanbul \u0131i\nKelvin \u212A k"),
+    "case folding leaves dotted and dotless I apart from i",
+  ],
+  [rowKey("\\d+", "#", "foo_bar baz-qux 123 \u0663\u0664 \uFF12"), "\\d is ASCII digits"],
+  [rowKey("\\s+", "_", SEPARATORS), "\\s leaves U+001C and U+0085 out"],
+  [rowKey("\\s+", "_", "\uFEFFbom en tête\nsuite"), "\\s includes U+FEFF"],
+  [rowKey(".", "*", SEPARATORS), ". leaves U+2028 and U+2029 out"],
+  [rowKey("(?m)^", ">", SEPARATORS), "a multiline ^ also follows U+2028 and U+2029"],
+]);
+
+/** A recorded refusal stays a refusal of the same kind; the text after the colon is a French sentence for the person. */
+const refusalKind = (message: string): string => message.slice(0, message.indexOf(" : "));
 
 const json = (x: unknown): unknown => JSON.parse(pyJsonDumps(x));
 
@@ -42,7 +71,8 @@ describe("remplacement : re.subn de Python", () => {
         regex: c["regex"] as boolean,
         caseSensitive: c["case_sensitive"] as boolean,
       };
-      if (ECARTS_MOTIFS.has(spec.query)) continue;
+      const k = rowKey(spec.query, spec.replacement);
+      if (RETIRED.has(k) || RETIRED.has(rowKey(spec.query, spec.replacement, c["texte"] as string))) continue;
       const ctx = JSON.stringify([spec, c["texte"]]);
       const r = preparerRemplaceur(spec);
       if (c["erreur"] === null) {
@@ -54,7 +84,9 @@ describe("remplacement : re.subn de Python", () => {
           ecarts.push(`${ctx} : refus attendu ${String(c["erreur"])}`);
           continue;
         }
-        if (r.erreur !== c["erreur"]) ecarts.push(`${ctx} : ${r.erreur} ≠ ${String(c["erreur"])}`);
+        const recorded = String(c["erreur"]);
+        if (refusalKind(r.erreur) !== refusalKind(recorded))
+          ecarts.push(`${ctx} : ${r.erreur} ≠ ${recorded}`);
         continue;
       }
       if ("erreur" in r) {
@@ -72,6 +104,16 @@ describe("remplacement : re.subn de Python", () => {
         );
     }
     expect(ecarts).toEqual([]);
+  });
+
+  it("every retired row names recorded rows", () => {
+    const keys = new Set(
+      V["remplacements"]!.flatMap((c) => [
+        rowKey(c["query"] as string, c["replacement"] as string),
+        rowKey(c["query"] as string, c["replacement"] as string, c["texte"] as string),
+      ]),
+    );
+    expect([...RETIRED.keys()].filter((k) => !keys.has(k))).toEqual([]);
   });
 
   it("_remplacement : binaire, UTF-8 invalide, BOM, liens et fichiers spéciaux", () => {

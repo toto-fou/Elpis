@@ -2066,7 +2066,7 @@
   },
   "apps/toolhost/src/files/remplacement.ts": {
     "elpis/no-python-shim": {
-      "count": 8
+      "count": 2
     }
   },
   "apps/toolhost/src/git/routes.ts": {
@@ -2460,7 +2460,7 @@
   },
   "apps/toolhost/test/fs-regex.test.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 4
     }
   },
   "apps/toolhost/test/fs.test.ts": {

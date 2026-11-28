@@ -283,7 +283,7 @@ const CALES_SANS_SUFFIXE = [
   "getOu lire texteOu texteNet poserCle iterExige exigerDict ErreurCle",
   "utf8Remplace texteUtf8 reprFlottant repondreAnnote nonFinisEnNul serialiserReponse",
   "corpsJsonValeurs valeursFormulaire chargerTout ErreurYaml lireArguments erreurValidation",
-  "trouverTout compilerRe compilerReGroupes chercherRe ErreurRe RegexNonGeree",
+  "compilerRe chercherRe ErreurRe RegexNonGeree",
   "clesOrdonnees noterOrdreDesCles objetNu",
 ].flatMap((ligne) => ligne.split(" "));
 const REGLE_CALES = {

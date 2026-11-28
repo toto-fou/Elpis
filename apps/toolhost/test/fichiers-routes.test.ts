@@ -574,7 +574,7 @@ describe.skipIf(!PYTHON)("routes de fichiers de l'hôte TS (agent Python réel)"
     expect((await appel("GET", "/api/sandbox/search?q=")).json()).toEqual({ items: [] });
   });
 
-  it("grep et remplacement (expressions de Python, aperçu puis application, refus lisibles)", async () => {
+  it("grep, and replace with JavaScript patterns: preview then apply, readable refusals", async () => {
     writeFileSync(path.join(W, "a.txt"), "aXbXc\nfin X\n");
     writeFileSync(path.join(W, "b.md"), "rien\n");
     const g = (await appel("POST", "/api/sandbox/grep", { query: "x", glob: "*.txt" })).json();
@@ -627,7 +627,7 @@ describe.skipIf(!PYTHON)("routes de fichiers de l'hôte TS (agent Python réel)"
       { path: "work/a.txt", reason: "hors champ" },
       { path: ".h", reason: "hors champ" },
     ]);
-    expect(readFileSync(path.join(W, "a.txt"), "utf8")).toBe("-a---b---c-\n-f-i-n- ---\n");
+    expect(readFileSync(path.join(W, "a.txt"), "utf8")).toBe("-a-X-b-X-c-\n-f-i-n- -X-\n");
     expect(
       (
         await appel("POST", "/api/sandbox/replace", {
@@ -638,7 +638,8 @@ describe.skipIf(!PYTHON)("routes de fichiers de l'hôte TS (agent Python réel)"
         })
       ).json(),
     ).toEqual({
-      detail: "Remplacement invalide : bad escape \\q at position 0",
+      detail:
+        "Remplacement invalide : « \\q » n'est pas accepté ; les échappements sont \\n, \\t, \\r et \\\\, les groupes \\1, \\g<nom> ou $1.",
     });
     expect((await appel("POST", "/api/sandbox/replace", { query: "x", replacement: "y" })).json()).toEqual({
       detail: "paths requis pour appliquer",

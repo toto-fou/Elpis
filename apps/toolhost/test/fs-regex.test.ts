@@ -1,19 +1,10 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/test/fs-regex.test.ts — motifs `re` de Python traduits en RegExp : erreurs, recherche, finditer et subn rejoués contre Python (vecteurs). */
+/** apps/toolhost/test/fs-regex.test.ts — Python `re` patterns translated to RegExp by regex-py (the desktop zone's engine): errors and search replayed against Python (vectors). */
 import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import {
-  chercher,
-  compilerPy,
-  ErreurPyRe,
-  ErreurRe,
-  RE_IGNORECASE,
-  RegexNonGeree,
-  subn,
-  trouverTout,
-} from "@elpis/common";
+import { chercher, compilerPy, ErreurPyRe, ErreurRe, RE_IGNORECASE, RegexNonGeree } from "@elpis/common";
 
 interface Cas {
   motif: string;
@@ -23,9 +14,6 @@ interface Cas {
   textes?: {
     texte: string;
     search: { span: [number, number]; groupes: (string | null)[] } | null;
-    spans: [number, number][];
-    sub?: Record<string, [string, number] | { type: string; message: string }>;
-    sub1: [string, number];
   }[];
 }
 
@@ -33,7 +21,7 @@ const V = JSON.parse(readFileSync(new URL("./vecteurs/fs-regex.json", import.met
   cas: Cas[];
 };
 
-/** Écarts consignés : \N{…} et groupes conditionnels non pris en charge ; itération après une correspondance vide (JS avance d'un caractère, Python tente d'abord une correspondance non vide au même endroit). */
+/** Not translated: \N{…} and conditional groups (refused with RegexNonGeree). */
 const NON_PRIS = new Set(["\\N{EM DASH}", "(a)(?(1)b|c)"]);
 
 function enPoints(texte: string, i: number): number {
@@ -49,15 +37,6 @@ function erreurDe(f: () => unknown): { type: string; message: string } | null {
     if (e instanceof ErreurPyRe) return { type: e.name, message: e.message };
     throw e;
   }
-}
-
-function adjacentVide(c: Cas): boolean {
-  return (c.textes ?? []).some((t) => {
-    const s = t.spans;
-    return s.some(
-      (x, i) => i > 0 && x[0] === x[1] && s[i - 1]?.[1] === x[0] && (s[i - 1]?.[0] ?? 0) === x[0],
-    );
-  });
 }
 
 describe("re → RegExp (vecteurs Python)", () => {
@@ -81,22 +60,6 @@ describe("re → RegExp (vecteurs Python)", () => {
               },
           JSON.stringify(t.texte),
         ).toEqual(t.search);
-        if (adjacentVide(c)) continue;
-        expect(
-          [...trouverTout(m, t.texte)]
-            .slice(0, 50)
-            .map((x) => [enPoints(t.texte, x.debut), enPoints(t.texte, x.fin)]),
-          JSON.stringify(t.texte),
-        ).toEqual(t.spans);
-        expect(subn(m, "#", t.texte, 1)).toEqual(t.sub1);
-        for (const [g, attendu] of Object.entries(t.sub ?? {})) {
-          if (Array.isArray(attendu)) expect(subn(m, g, t.texte), g).toEqual(attendu);
-          else
-            expect(
-              erreurDe(() => subn(m, g, t.texte)),
-              g,
-            ).toEqual(attendu);
-        }
       }
     },
   );

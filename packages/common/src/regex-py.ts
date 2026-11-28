@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT
-/** packages/common/src/regex-py.ts — `re` de Python 3.13 traduit en RegExp (drapeau `v`), seul port du dépôt : analyse de re/_parser.py (mêmes erreurs et positions), casse comparée par minuscules comme `_sre` (`_casefix`), \w \d \s \b Unicode, ^ $ . de Python, gabarits de `sub`. */
+/** packages/common/src/regex-py.ts — Python 3.13 `re` translated to RegExp (`v` flag) for the desktop zone (packages/bureau): re/_parser.py parsing (same errors and positions), case compared by lowercase like `_sre` (`_casefix`), Unicode \w \d \s \b, Python's ^ $ and . */
 import { lowerPy, reprPy } from "./python";
 
 export const RE_IGNORECASE = 2;
-export const RE_LOCALE = 4;
-export const RE_MULTILINE = 8;
-export const RE_DOTALL = 16;
-export const RE_UNICODE = 32;
-export const RE_VERBOSE = 64;
-export const RE_ASCII = 256;
+const RE_LOCALE = 4;
+const RE_MULTILINE = 8;
+const RE_DOTALL = 16;
+const RE_UNICODE = 32;
+const RE_VERBOSE = 64;
+const RE_ASCII = 256;
 
 const MAXREPEAT = 4294967295;
 const MAXGROUPS = 1073741823;
@@ -685,8 +685,6 @@ export interface MotifPy {
   readonly noms: ReadonlyMap<string, number>;
   /** RegExp de recherche (drapeaux `gv`, partagée : poser `lastIndex` avant `exec`). */
   readonly re: RegExp;
-  /** Groupe de Python → numéro du groupe dans la RegExp (les groupes auxiliaires des atomiques décalent la numérotation). */
-  readonly versJs: ReadonlyMap<number, number>;
 }
 
 const ESPACES_PY =
@@ -698,7 +696,7 @@ function u(c: number): string {
 }
 
 /** `re._casefix._EXTRA_CASES` de Python 3.13 : minuscules que `_sre` tient pour équivalentes. */
-export const EQUIVALENCES_CASSE: Readonly<Record<number, readonly number[]>> = {
+const EQUIVALENCES_CASSE: Readonly<Record<number, readonly number[]>> = {
   0x69: [0x131],
   0x73: [0x17f],
   0xb5: [0x3bc],
@@ -838,9 +836,7 @@ interface Ctx {
 
 class Emetteur {
   private aux = 0;
-  private js = 0;
   private readonly etat: Etat;
-  readonly versJs = new Map<number, number>();
 
   constructor(etat: Etat) {
     this.etat = etat;
@@ -954,7 +950,6 @@ class Emetteur {
           a: c.a || (n.add & RE_ASCII) !== 0,
         };
         if (n.id !== null) {
-          this.versJs.set(n.id, ++this.js);
           return `(?<g${n.id}>${this.suite(n.p, d)})`;
         }
         return `(?:${this.suite(n.p, d)})`;
@@ -979,7 +974,6 @@ class Emetteur {
   /** `(?>…)` : lookahead capturant puis référence ; le groupe auxiliaire est numéroté avant son contenu, comme dans la source. */
   atomique(corps: () => string): string {
     const nom = `a${++this.aux}`;
-    this.js++;
     return `(?=(?<${nom}>${corps()}))\\k<${nom}>`;
   }
 
@@ -1042,11 +1036,11 @@ function compiler(motif: string, flags: number): MotifPy {
   } catch (e) {
     throw new RegexNonGeree(`unsupported pattern (${(e as Error).message})`);
   }
-  return { motif, flags: f, groupes: etat.groupes - 1, noms: etat.noms, re, versJs: em.versJs };
+  return { motif, flags: f, groupes: etat.groupes - 1, noms: etat.noms, re };
 }
 
 /** Correspondance trouvée : bornes en unités UTF-16 du texte, groupes par numéro Python. */
-export interface Correspondance {
+interface Correspondance {
   readonly debut: number;
   readonly fin: number;
   groupe(n: number): string | undefined;
@@ -1061,109 +1055,10 @@ function correspondance(m: RegExpExecArray): Correspondance {
 }
 
 /** `pattern.search(texte)` : première correspondance ou `null`. */
-export function chercher(m: MotifPy, texte: string, debut = 0): Correspondance | null {
-  m.re.lastIndex = debut;
+export function chercher(m: MotifPy, texte: string): Correspondance | null {
+  m.re.lastIndex = 0;
   const r = m.re.exec(texte);
   return r === null ? null : correspondance(r);
-}
-
-/** `pattern.finditer(texte)` (après une correspondance vide, la suivante part du point de code suivant, comme JS). */
-export function* trouverTout(m: MotifPy, texte: string): Generator<Correspondance> {
-  let pos = 0;
-  while (pos <= texte.length) {
-    m.re.lastIndex = pos;
-    const r = m.re.exec(texte);
-    if (r === null) return;
-    const c = correspondance(r);
-    yield c;
-    pos =
-      c.fin > c.debut
-        ? c.fin
-        : c.fin +
-          (texte.codePointAt(c.fin) !== undefined && (texte.codePointAt(c.fin) as number) > 0xffff ? 2 : 1);
-  }
-}
-
-type Morceau = string | number;
-
-/** `parse_template(repl, pattern)` : littéraux et numéros de groupes (seuls le nombre et les noms des groupes servent). */
-export function gabaritPy(repl: string, m: Pick<MotifPy, "groupes" | "noms">): Morceau[] {
-  const s = new Source(repl);
-  const sortie: Morceau[] = [];
-  let lit = "";
-  const groupe = (index: number, pos: number): void => {
-    if (index > m.groupes) throw s.erreur(`invalid group reference ${index}`, pos);
-    sortie.push(lit, index);
-    lit = "";
-  };
-  for (;;) {
-    let ceci = s.get();
-    if (ceci === null) break;
-    if (ceci[0] !== "\\") {
-      lit += ceci;
-      continue;
-    }
-    const c = ceci.slice(1);
-    if (c === "g") {
-      if (!s.match("<")) throw s.erreur("missing <");
-      const nom = s.getuntil(">", "group name");
-      let index: number;
-      if (!/^[0-9]+$/u.test(nom)) {
-        s.verifierNom(nom, 1);
-        const g = m.noms.get(nom);
-        if (g === undefined) throw new ErreurPyRe("IndexError", `unknown group name ${reprPy(nom)}`);
-        index = g;
-      } else {
-        index = Number(nom);
-        if (index >= MAXGROUPS) throw s.erreur(`invalid group reference ${index}`, nom.length + 1);
-      }
-      groupe(index, Array.from(nom).length + 1);
-    } else if (c === "0") {
-      if (s.next !== null && OCT.includes(s.next)) {
-        ceci += s.get();
-        if (s.next !== null && OCT.includes(s.next)) ceci += s.get();
-      }
-      lit += String.fromCodePoint(parseInt(ceci.slice(1), 8) & 0xff);
-    } else if (DIGITS.includes(c)) {
-      let octal = false;
-      if (s.next !== null && DIGITS.includes(s.next)) {
-        ceci += s.get();
-        if (OCT.includes(c) && OCT.includes(ceci[2] ?? "") && s.next !== null && OCT.includes(s.next)) {
-          ceci += s.get();
-          octal = true;
-          const v = parseInt(ceci.slice(1), 8);
-          if (v > 0o377) throw s.erreur(`octal escape value ${ceci} outside of range 0-0o377`, ceci.length);
-          lit += String.fromCodePoint(v);
-        }
-      }
-      if (!octal) groupe(Number(ceci.slice(1)), ceci.length - 1);
-    } else {
-      const e = ESCAPES[ceci];
-      if (e !== undefined) lit += String.fromCodePoint(e);
-      else {
-        if (LETTRES.test(c)) throw s.erreur(`bad escape ${ceci}`, Array.from(ceci).length);
-        lit += ceci;
-      }
-    }
-  }
-  sortie.push(lit);
-  return sortie;
-}
-
-/** `pattern.subn(repl, texte, count)` (`count` 0 : toutes) ; le gabarit est analysé avant toute recherche, comme Python. */
-export function subn(m: MotifPy, repl: string, texte: string, count = 0): [string, number] {
-  const gabarit = repl.includes("\\") ? gabaritPy(repl, m) : [repl];
-  let sortie = "";
-  let n = 0;
-  let pos = 0;
-  for (const c of trouverTout(m, texte)) {
-    sortie += texte.slice(pos, c.debut);
-    for (const x of gabarit) sortie += typeof x === "string" ? x : (c.groupe(x) ?? "");
-    pos = c.fin;
-    n++;
-    if (count && n >= count) break;
-  }
-  return [sortie + texte.slice(pos), n];
 }
 
 /** `re.escape(s)` : tout caractère spécial de motif précédé de `\`. */
@@ -1171,33 +1066,17 @@ export function echapperPy(s: string): string {
   return s.replace(/[()[\]{}?*+\-|^$\\.&~# \t\n\r\v\f]/gu, (c) => `\\${c}`);
 }
 
-/** Expression compilée pour une RegExp composée ailleurs : RegExp (drapeau `v` seul), groupes de Python, numérotation JS. */
-export interface ReCompile {
-  readonly re: RegExp;
-  readonly groupes: number;
-  readonly noms: ReadonlyMap<string, number>;
-  readonly versJs: ReadonlyMap<number, number>;
-  /** Source à placer après `n` groupes ouverts avant elle (références par nom : inchangée, numéros décalés de `n` par l'appelant). */
-  sourceApres(n: number): string;
-}
-
-const composes = new WeakMap<MotifPy, ReCompile>();
-
-/** `re.compile(motif)` vu comme RegExp non globale, avec ses groupes et leur numérotation JS. */
-export function compilerReGroupes(motif: string, flags = 0): ReCompile {
-  const m = compilerPy(motif, flags);
-  let c = composes.get(m);
-  if (c === undefined) {
-    const re = new RegExp(m.re.source, "v");
-    c = { re, groupes: m.groupes, noms: m.noms, versJs: m.versJs, sourceApres: () => re.source };
-    composes.set(m, c);
-  }
-  return c;
-}
+const nonGlobales = new WeakMap<MotifPy, RegExp>();
 
 /** `re.compile(motif)` : RegExp non globale équivalente (même objet pour un même motif). */
 export function compilerRe(motif: string, flags = 0): RegExp {
-  return compilerReGroupes(motif, flags).re;
+  const m = compilerPy(motif, flags);
+  let re = nonGlobales.get(m);
+  if (re === undefined) {
+    re = new RegExp(m.re.source, "v");
+    nonGlobales.set(m, re);
+  }
+  return re;
 }
 
 /** `re.search(motif, texte).span()` en points de code, `null` sans correspondance. */

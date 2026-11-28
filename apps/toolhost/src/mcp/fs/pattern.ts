@@ -2,9 +2,39 @@
 /** apps/toolhost/src/mcp/fs/pattern.ts — model-supplied regex patterns: JavaScript regular expressions in Unicode mode, plus the Python spellings models write; Python-style replacement templates. */
 import { integerFromText } from "@elpis/common";
 
-/** Invalid pattern or template: a message the model can act on. */
+/** Python-only constructs the translator refuses by name. */
+export type UnsupportedConstruct =
+  | "verbose-flag"
+  | "inline-flag"
+  | "inline-flags-position"
+  | "group-syntax"
+  | "atomic-group"
+  | "conditional-group"
+  | "comment-group"
+  | "class-not-word"
+  | "named-character"
+  | "possessive-quantifier";
+
+/** What a refusal is about, for a caller that words it for a person. */
+type PatternRefusal =
+  | { readonly kind: "construct"; readonly construct: UnsupportedConstruct; readonly token: string }
+  | { readonly kind: "engine" }
+  | { readonly kind: "guard"; readonly guard: "too-long" | "nested-quantifier" }
+  | { readonly kind: "template-escape"; readonly token: string }
+  | { readonly kind: "template-whole-match" }
+  | { readonly kind: "template-end" }
+  | { readonly kind: "template-group"; readonly group: number | string }
+  | { readonly kind: "template-name" };
+
+/** Invalid pattern or template: a message the model can act on, and what it is about. */
 export class PatternError extends Error {
   override readonly name: string = "PatternError";
+  readonly refusal: PatternRefusal;
+
+  constructor(message: string, refusal: PatternRefusal) {
+    super(message);
+    this.refusal = refusal;
+  }
 }
 
 /** A compiled pattern as plain data (posted to the calculation thread, which rebuilds the RegExp). */
@@ -38,9 +68,28 @@ const WORD = String.raw`[\p{L}\p{N}_]`;
 const WORD_BOUNDARY = `(?:(?<=${WORD})(?!${WORD})|(?<!${WORD})(?=${WORD}))`;
 const NOT_WORD_BOUNDARY = `(?:(?<=${WORD})(?=${WORD})|(?<!${WORD})(?!${WORD}))`;
 
-function unsupported(construct: string, token: string, position: number, advice: string): PatternError {
+const CONSTRUCT_NAMES: Readonly<Record<UnsupportedConstruct, string>> = {
+  "verbose-flag": "inline flag",
+  "inline-flag": "inline flag",
+  "inline-flags-position": "inline flags",
+  "group-syntax": "group syntax",
+  "atomic-group": "atomic group",
+  "conditional-group": "conditional group",
+  "comment-group": "comment group",
+  "class-not-word": "\\W inside a character class",
+  "named-character": "named character escape",
+  "possessive-quantifier": "possessive quantifier",
+};
+
+function unsupported(
+  construct: UnsupportedConstruct,
+  token: string,
+  position: number,
+  advice: string,
+): PatternError {
   return new PatternError(
-    `unsupported construct: ${construct} "${token}" at position ${position}. This tool takes a JavaScript regular expression; ${advice}`,
+    `unsupported construct: ${CONSTRUCT_NAMES[construct]} "${token}" at position ${position}. This tool takes a JavaScript regular expression; ${advice}`,
+    { kind: "construct", construct, token },
   );
 }
 
@@ -58,11 +107,9 @@ function leadingFlags(src: string, t: Translation): number {
     if (m === null) return i;
     for (const letter of m[1] as string) {
       if (!FLAG_OPTIONS.includes(letter)) {
-        const advice =
-          letter === "x"
-            ? "write the pattern without verbose mode."
-            : "only the inline flags i, m and s are accepted.";
-        throw unsupported("inline flag", `(?${letter})`, i, advice);
+        if (letter === "x")
+          throw unsupported("verbose-flag", "(?x)", i, "write the pattern without verbose mode.");
+        throw unsupported("inline-flag", `(?${letter})`, i, "only the inline flags i, m and s are accepted.");
       }
       t.flags.add(letter);
     }
@@ -84,21 +131,21 @@ function openGroup(src: string, i: number, t: Translation): number {
     return i + backref[0].length;
   }
   if (rest.startsWith("(?P"))
-    throw unsupported("group syntax", rest.slice(0, 4), i, "use (?<name>…) for a named group.");
+    throw unsupported("group-syntax", rest.slice(0, 4), i, "use (?<name>…) for a named group.");
   if (rest.startsWith("(?>"))
-    throw unsupported("atomic group", "(?>", i, "use a lookahead with a backreference or a simpler pattern.");
+    throw unsupported("atomic-group", "(?>", i, "use a lookahead with a backreference or a simpler pattern.");
   if (rest.startsWith("(?("))
-    throw unsupported("conditional group", "(?(", i, "split it into two alternatives.");
-  if (rest.startsWith("(?#")) throw unsupported("comment group", "(?#", i, "remove the comment.");
+    throw unsupported("conditional-group", "(?(", i, "split it into two alternatives.");
+  if (rest.startsWith("(?#")) throw unsupported("comment-group", "(?#", i, "remove the comment.");
   const flags = GROUP_PREFIX.exec(rest);
   if (flags !== null && flags[1] !== undefined && flags[1] !== "") {
     const [token, on, off, end] = [flags[0], flags[1], flags[2] ?? "", flags[3]];
     for (const letter of on + off)
       if (!FLAG_OPTIONS.includes(letter))
-        throw unsupported("inline flag", token, i, "only the inline flags i, m and s are accepted.");
+        throw unsupported("inline-flag", token, i, "only the inline flags i, m and s are accepted.");
     if (end === ")")
       throw unsupported(
-        "inline flags",
+        "inline-flags-position",
         token,
         i,
         "they are only accepted at the very start of the pattern, or scoped as (?i:…).",
@@ -119,17 +166,12 @@ function escape(src: string, i: number, t: Translation, inClass: boolean): numbe
   if (!inClass && (c === "A" || c === "Z" || c === "z")) t.out += c === "A" ? "(?<![^])" : "(?![^])";
   else if (c === "w") t.out += inClass ? String.raw`\p{L}_\p{N}` : WORD;
   else if (c === "W" && inClass)
-    throw unsupported("\\W inside a character class", "\\W", i, "write [^\\p{L}\\p{N}_] outside the class.");
+    throw unsupported("class-not-word", "\\W", i, "write [^\\p{L}\\p{N}_] outside the class.");
   else if (c === "W") t.out += String.raw`[^\p{L}\p{N}_]`;
   else if (!inClass && c === "b") t.out += WORD_BOUNDARY;
   else if (!inClass && c === "B") t.out += NOT_WORD_BOUNDARY;
   else if (c === "N" && src[i + 2] === "{")
-    throw unsupported(
-      "named character escape",
-      "\\N{…}",
-      i,
-      "write the character itself or a \\u{…} escape.",
-    );
+    throw unsupported("named-character", "\\N{…}", i, "write the character itself or a \\u{…} escape.");
   else if ((c === "p" || c === "P" || c === "u") && src[i + 2] === "{" && src.indexOf("}", i + 3) > 0) {
     const end = src.indexOf("}", i + 3) + 1;
     t.out += src.slice(i, end);
@@ -179,7 +221,7 @@ function translate(src: string): Translation {
     else if (c === "*" || c === "+" || c === "?") {
       if (wasQuantifier && c === "+")
         throw unsupported(
-          "possessive quantifier",
+          "possessive-quantifier",
           src.slice(Math.max(0, i - 1), i + 1),
           i - 1,
           "use a plain quantifier.",
@@ -232,7 +274,7 @@ export function compilePattern(source: string, options: PatternOptions = {}): Mo
     // The empty alternative comes first, so the model's pattern is compiled (to count its groups) but never run here.
     probe = new RegExp(`|(?:${t.out})`, flags).exec("");
   } catch (e) {
-    throw new PatternError(engineMessage(e));
+    throw new PatternError(engineMessage(e), { kind: "engine" });
   }
   return {
     source: t.out,
@@ -256,7 +298,11 @@ export function matcher(p: ModelPattern): (text: string) => boolean {
 const TEMPLATE_ESCAPES: Readonly<Record<string, string>> = { n: "\n", t: "\t", r: "\r", "\\": "\\" };
 
 function groupReference(index: number, at: number, p: Pick<ModelPattern, "groups">): TemplatePiece {
-  if (index > p.groups) throw new PatternError(`invalid group reference ${index} at position ${at}`);
+  if (index > p.groups)
+    throw new PatternError(`invalid group reference ${index} at position ${at}`, {
+      kind: "template-group",
+      group: index,
+    });
   return { group: index };
 }
 
@@ -266,14 +312,16 @@ function namedReference(
   i: number,
   p: Pick<ModelPattern, "groups" | "names">,
 ): [TemplatePiece, number] {
-  if (repl[i + 2] !== "<") throw new PatternError(`missing < at position ${i + 2}`);
+  const syntax: PatternRefusal = { kind: "template-name" };
+  if (repl[i + 2] !== "<") throw new PatternError(`missing < at position ${i + 2}`, syntax);
   const end = repl.indexOf(">", i + 3);
-  if (end < 0) throw new PatternError(`missing >, unterminated name at position ${i + 3}`);
+  if (end < 0) throw new PatternError(`missing >, unterminated name at position ${i + 3}`, syntax);
   const name = repl.slice(i + 3, end);
-  if (name === "") throw new PatternError(`missing group name at position ${i + 3}`);
+  if (name === "") throw new PatternError(`missing group name at position ${i + 3}`, syntax);
   const index = integerFromText(name, { trim: false, sign: "none", unbounded: true });
   if (index !== undefined) return [groupReference(index, i + 3, p), end + 1];
-  if (!p.names.includes(name)) throw new PatternError(`unknown group name '${name}'`);
+  if (!p.names.includes(name))
+    throw new PatternError(`unknown group name '${name}'`, { kind: "template-group", group: name });
   return [{ group: name }, end + 1];
 }
 
@@ -294,14 +342,17 @@ export function parseTemplate(repl: string, p: Pick<ModelPattern, "groups" | "na
       continue;
     }
     const e = repl[i + 1];
-    if (e === undefined) throw new PatternError(`bad escape (end of pattern) at position ${i}`);
+    if (e === undefined)
+      throw new PatternError(`bad escape (end of pattern) at position ${i}`, { kind: "template-end" });
     if (e === "g") {
       const [piece, next] = namedReference(repl, i, p);
       flush();
       pieces.push(piece);
       i = next;
     } else if (e === "0") {
-      throw new PatternError(`\\0 is not supported at position ${i}; use \\g<0> for the whole match`);
+      throw new PatternError(`\\0 is not supported at position ${i}; use \\g<0> for the whole match`, {
+        kind: "template-whole-match",
+      });
     } else if (/^[1-9]$/u.test(e)) {
       const digits = /^[0-9]{1,2}/u.exec(repl.slice(i + 1)) as RegExpExecArray;
       flush();
@@ -310,10 +361,26 @@ export function parseTemplate(repl: string, p: Pick<ModelPattern, "groups" | "na
     } else if (TEMPLATE_ESCAPES[e] !== undefined) {
       literal += TEMPLATE_ESCAPES[e];
       i += 2;
-    } else throw new PatternError(`bad escape \\${e} at position ${i}`);
+    } else
+      throw new PatternError(`bad escape \\${e} at position ${i}`, {
+        kind: "template-escape",
+        token: `\\${e}`,
+      });
   }
   flush();
   return pieces;
+}
+
+/** An index between the two halves of a surrogate pair, where V8 can report an empty match of a lookaround-only pattern such as \B (the standard scan never stops there). */
+function insidePair(text: string, i: number): boolean {
+  const low = text.charCodeAt(i);
+  const high = text.charCodeAt(i - 1);
+  return low >= 0xdc00 && low <= 0xdfff && high >= 0xd800 && high <= 0xdbff;
+}
+
+/** Every match of the pattern in `text`, in order (a fresh RegExp), never an empty one between the two halves of a surrogate pair. */
+export function* matches(p: ModelPattern, text: string): Generator<RegExpExecArray> {
+  for (const m of text.matchAll(toRegExp(p))) if (m[0] !== "" || !insidePair(text, m.index)) yield m;
 }
 
 /** Replaces the first `count` matches (all when 0) with the parsed template; the text and the number of replacements. */
@@ -326,7 +393,7 @@ export function substitute(
   let out = "";
   let pos = 0;
   let n = 0;
-  for (const m of text.matchAll(toRegExp(p))) {
+  for (const m of matches(p, text)) {
     out += text.slice(pos, m.index);
     for (const piece of pieces) {
       if (typeof piece === "string") out += piece;

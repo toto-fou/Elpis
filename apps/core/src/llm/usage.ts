@@ -199,7 +199,7 @@ const progressSchema = z.object({
 });
 
 /** How far llama-server got with the prompt: input tokens in total, processed and served by its cache, and the time spent in ms; 0 for what it did not report. */
-export interface PromptProgress {
+interface PromptProgress {
   readonly total: number;
   readonly processed: number;
   readonly cache: number;

@@ -415,7 +415,7 @@ describe.each(MOTEURS)("API interne de l'hôte d'outils (%s)", (moteur) => {
           error:
             'Pull Requests are DISABLED on this Gitea repository. Enable them: repository → Settings → "Units" tab (or Advanced) → check "Pull Requests", then retry.',
           status: 404,
-          api_response: "None",
+          api_response: "",
           fallback_url: repli,
         },
       });

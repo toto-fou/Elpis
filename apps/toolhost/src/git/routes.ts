@@ -1,21 +1,25 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/git/routes.ts — routes Git de l'éditeur (sandbox/routes_git.py) : git par l'agent du conteneur, réseau par le relais authentifiant (jeton à l'hôte exact), dépôts du bac. */
 import { estErreurAgent } from "@elpis/sandbox";
-import {
-  ErreurPython,
-  estErreurPython,
-  getPy,
-  HttpError,
-  intPy,
-  nomTypePy,
-  ouPy,
-  strPy,
-  urlsplit,
-  veritePy,
-  warnThrottled,
-  safeSlice,
-} from "@elpis/common";
+import { HttpError, urlsplit, warnThrottled, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
+import {
+  schemaCorpsBrancheGit,
+  schemaCorpsCheminsGit,
+  schemaCorpsClonerGit,
+  schemaCorpsCommitGit,
+  schemaCorpsConfigGit,
+  schemaCorpsDepotGit,
+  schemaCorpsFusionGit,
+  schemaCorpsInitGit,
+  schemaCorpsPousserGit,
+  schemaCorpsRebaseGit,
+  schemaCorpsRemisageGit,
+  schemaCorpsRemoteGit,
+  schemaCorpsResoudreFusionGit,
+  schemaCorpsRestaurerCommitGit,
+  schemaCorpsTirerGit,
+} from "@elpis/contracts";
 import { RelayRefused } from "@elpis/sandbox/shared";
 import {
   AgentError,
@@ -30,12 +34,12 @@ import {
   runNetwork,
 } from "../files";
 import type { AgentClient, GitResult, StatEntry } from "../files";
-import { parametreRequete } from "@elpis/http";
+import { intParam, parseBody, parseParams, textParam } from "@elpis/http";
 import { ErreurCheminBac, lexicalRel, resolveUsername } from "@elpis/security";
 import type { FastifyRequest } from "fastify";
+import type { z } from "zod";
 
 import type { DefinitionRoute } from "../app";
-import { requestJson } from "../utf8-json";
 import { arbre, reponseJson, TREE_MAX_ENTRIES, uidDe, une } from "../files/commun";
 import type { ContexteFichiers } from "../files/commun";
 import { redactedCause } from "../redacted-cause";
@@ -69,6 +73,15 @@ const PUSH_GENRES: Readonly<Record<string, string>> = {
   "!": "refus",
   "=": "a_jour",
 };
+
+/** Credentials typed in a request, which take precedence over the connector's. */
+interface TypedCredentials {
+  readonly cred_user?: string | undefined;
+  readonly cred_token?: string | undefined;
+}
+
+/** Query parameter of the repository (empty: the sandbox root). */
+const REPO_QUERY = { repo: textParam().default("") };
 
 /** Dépôt d'une requête : l'agent du bac du compte et son chemin relatif à /work (`""` : la racine). */
 interface Depot {
@@ -129,24 +142,6 @@ export function nomDuClone(url: string): string {
   return NOM_CLONE.exec(url)?.[1] ?? "repo";
 }
 
-/** `(v or "").strip()` : une valeur non texte lève comme Python (AttributeError, 500). */
-function texteNu(v: unknown): string {
-  if (!veritePy(v)) return "";
-  if (typeof v !== "string")
-    throw new ErreurPython("AttributeError", `'${nomTypePy(v)}' object has no attribute 'strip'`);
-  return v.trim();
-}
-
-/** The request body as JSON; a body that is not JSON is a 500, a form only `json.loads` read is a 400, a body that is not an object fails at `getPy`. */
-function corps(requete: FastifyRequest): unknown {
-  return requestJson(requete.corpsBrut);
-}
-
-/** `request.query_params.get(nom, defaut)`. */
-function param(q: FastifyRequest, nom: string, defaut = ""): string {
-  return parametreRequete(q, nom) ?? defaut;
-}
-
 /** `get_username_by_id(uid) or "user"` : nom de l'enveloppe d'identité (l'hôte n'a pas la base des comptes). */
 function auteur(uid: number): string {
   const nom = resolveUsername(uid) || "user";
@@ -177,15 +172,9 @@ async function relaye<T>(op: () => Promise<T>): Promise<T> {
 }
 
 /** `_rel` : chemin reçu relatif à /work, sans lire le disque (`~` est un nom) ; hors du bac : 403. */
-async function relDe(ctx: ContexteFichiers, uid: number, chemin: unknown): Promise<string> {
+async function relDe(ctx: ContexteFichiers, uid: number, chemin: string): Promise<string> {
   try {
-    return lexicalRel(
-      await ctx.bac.racine(uid),
-      chemin === null || chemin === undefined ? "" : strPy(chemin),
-      {
-        tilde: false,
-      },
-    );
+    return lexicalRel(await ctx.bac.racine(uid), chemin, { tilde: false });
   } catch (e) {
     if (e instanceof ErreurCheminBac) throw new HttpError(403, "Chemin hors sandbox");
     throw e;
@@ -200,9 +189,9 @@ function deux(entrees: readonly StatEntry[]): [StatEntry, StatEntry] {
 }
 
 /** `_depot` : dépôt `repo` du compte, ou la racine si elle en est un ; 400 (pas un dépôt), 403 (hors du bac), 404. */
-async function depot(ctx: ContexteFichiers, uid: number, repo: unknown, passive = false): Promise<Depot> {
+async function depot(ctx: ContexteFichiers, uid: number, repo: string, passive = false): Promise<Depot> {
   const agent = await ctx.bac.agent(uid);
-  const rel = veritePy(repo) ? await relDe(ctx, uid, repo) : "";
+  const rel = repo ? await relDe(ctx, uid, repo) : "";
   const [dossier, marque] = deux(
     await relaye(() => agent.stat([rel, rel ? `${rel}/.git` : ".git"], { passive })),
   );
@@ -211,13 +200,11 @@ async function depot(ctx: ContexteFichiers, uid: number, repo: unknown, passive 
     (dossier.kind === "error" && dossier.error === "outside_root")
   )
     throw new HttpError(403, "Chemin hors sandbox");
-  if (dossier.kind !== "dir") throw new HttpError(404, `Dossier introuvable : ${strPy(repo)}`);
+  if (dossier.kind !== "dir") throw new HttpError(404, `Dossier introuvable : ${repo}`);
   if (marque.kind === "missing" || marque.kind === "error")
     throw new HttpError(
       400,
-      veritePy(repo)
-        ? `'${strPy(repo)}' n'est pas un dépôt Git`
-        : "Paramètre 'repo' requis (chemin du dépôt)",
+      repo ? `'${repo}' n'est pas un dépôt Git` : "Paramètre 'repo' requis (chemin du dépôt)",
     );
   return { uid, agent, rel };
 }
@@ -237,9 +224,9 @@ async function git(d: Depot, args: readonly string[], o: { timeoutS?: number; pa
 }
 
 /** `_auth` : identifiants saisis dans la requête, prioritaires sur le connecteur. */
-function auth(data: unknown): [string, string] | null {
-  const jeton = texteNu(getPy(data, "cred_token"));
-  return jeton ? [texteNu(getPy(data, "cred_user")), jeton] : null;
+function auth(data: TypedCredentials): [string, string] | null {
+  const jeton = (data.cred_token ?? "").trim();
+  return jeton ? [(data.cred_user ?? "").trim(), jeton] : null;
 }
 
 /** `_refus_relais` : requête refusée par le relais (politique, pas authentification) → 409 avec ses motifs. */
@@ -256,7 +243,7 @@ async function reseau(
   ctx: ContexteFichiers,
   d: Depot,
   args: readonly string[],
-  o: { url: string; data: unknown; pushRefs?: Iterable<string>; timeoutS?: number },
+  o: { url: string; data: TypedCredentials; pushRefs?: Iterable<string>; timeoutS?: number },
 ): Promise<GitResult> {
   const a = auth(o.data);
   const r = await relaye(() =>
@@ -293,7 +280,7 @@ async function refsDuPush(
   ctx: ContexteFichiers,
   d: Depot,
   args: readonly string[],
-  o: { url: string; data: unknown; force: boolean },
+  o: { url: string; data: TypedCredentials; force: boolean },
 ): Promise<Set<string>> {
   const essai = await reseau(ctx, d, ["push", "--dry-run", "--porcelain", ...args], {
     url: o.url,
@@ -495,10 +482,14 @@ export function routesGit(ctx: ContexteFichiers): DefinitionRoute[] {
     acces: "enveloppe",
     traiter: async (q, r) => reponseJson(r, await traiter(q, uidDe(q))),
   });
-  const avecDepot = (nom: string, traiter: (d: Depot, data: unknown) => Promise<unknown>): DefinitionRoute =>
+  const avecDepot = <S extends z.ZodType<{ readonly repo?: string | undefined }>>(
+    nom: string,
+    schema: S,
+    traiter: (d: Depot, data: z.output<S>) => Promise<unknown>,
+  ): DefinitionRoute =>
     route("POST", nom, async (q, uid) => {
-      const data = corps(q);
-      return traiter(await depot(ctx, uid, getPy(data, "repo", "")), data);
+      const data = parseBody(q, schema);
+      return traiter(await depot(ctx, uid, data.repo ?? ""), data);
     });
 
   return [
@@ -528,9 +519,9 @@ export function routesGit(ctx: ContexteFichiers): DefinitionRoute[] {
         })),
       };
     }),
-    route("GET", "status", (q, uid) => statut(ctx, uid, param(q, "repo"))),
+    route("GET", "status", (q, uid) => statut(ctx, uid, parseParams(q, { query: REPO_QUERY }).query.repo)),
     route("GET", "branches", async (q, uid) => {
-      const d = await depot(ctx, uid, param(q, "repo"));
+      const d = await depot(ctx, uid, parseParams(q, { query: REPO_QUERY }).query.repo);
       const r = await git(d, ["branch", "--format=%(refname:short)|%(HEAD)"]);
       const local: string[] = [];
       let current = "";
@@ -548,46 +539,44 @@ export function routesGit(ctx: ContexteFichiers): DefinitionRoute[] {
       return { current, local, remote };
     }),
     route("GET", "log", async (q, uid) => {
-      const d = await depot(ctx, uid, param(q, "repo"));
-      let n: number;
-      try {
-        n = Math.max(1, Math.min(intPy(param(q, "n", "30")), 100));
-      } catch (e) {
-        if (estErreurPython(e, "ValueError")) throw new HttpError(400, "n invalide");
-        throw e;
-      }
+      const p = parseParams(q, { query: { ...REPO_QUERY, n: intParam().default(30) } }).query;
+      const d = await depot(ctx, uid, p.repo);
+      const n = Math.max(1, Math.min(p.n, 100));
       const r = await git(d, ["log", `-${n}`, "--format=%H%x00%h%x00%an%x00%ae%x00%at%x00%s"]);
       return { commits: readLog(r.stdout) };
     }),
     route("GET", "diff", async (q, uid) => {
-      const d = await depot(ctx, uid, param(q, "repo"));
-      const fichier = param(q, "path");
+      const p = parseParams(q, {
+        query: { ...REPO_QUERY, path: textParam().default(""), staged: textParam().default("") },
+      }).query;
+      const d = await depot(ctx, uid, p.repo);
+      const fichier = p.path;
       const args = ["diff", "--no-color"];
-      if (param(q, "staged") === "1") args.push("--cached");
+      if (p.staged === "1") args.push("--cached");
       if (fichier) args.push("--", fichier);
       const r = await git(d, args);
       return { diff: r.stdout, truncated: r.truncated };
     }),
     route("POST", "init", async (q, uid) => {
-      const data = corps(q);
-      const dir = texteNu(getPy(data, "dir"));
+      const data = parseBody(q, schemaCorpsInitGit);
+      const dir = (data.dir ?? "").trim();
       const agent = await ctx.bac.agent(uid);
       const d: Depot = { uid, agent, rel: dir ? await relDe(ctx, uid, dir) : "" };
       if (d.rel) await relaye(() => d.agent.fsop("mkdir", { path: d.rel, parents: true }));
       const r = await git(d, ["init"]);
       if (r.returncode !== 0) throw new HttpError(500, r.stderr.trim());
-      const nom = texteNu(getPy(data, "user_name"));
-      const email = texteNu(getPy(data, "user_email"));
+      const nom = (data.user_name ?? "").trim();
+      const email = (data.user_email ?? "").trim();
       if (nom) await git(d, ["config", "user.name", nom]);
       if (email) await git(d, ["config", "user.email", email]);
       return { ok: true, repo: dir || ".", message: r.stdout.trim() };
     }),
     route("POST", "clone", async (q, uid) => {
-      const data = corps(q);
-      const url = texteNu(getPy(data, "url"));
+      const data = parseBody(q, schemaCorpsClonerGit);
+      const url = data.url.trim();
       if (!url) throw new HttpError(400, "URL requise");
       await validerUrl(ctx, url, uid);
-      let dir = texteNu(getPy(data, "dir"));
+      let dir = (data.dir ?? "").trim();
       if (!dir) dir = nomDuClone(url);
       if (dir.includes("/") || dir.includes("\\") || dir.split("/").includes(".."))
         throw new HttpError(400, "Nom de dossier invalide");
@@ -625,15 +614,16 @@ export function routesGit(ctx: ContexteFichiers): DefinitionRoute[] {
       }
       // Seuls des identifiants que l'amont a demandés (et acceptés : le clone a réussi) sont enregistrés ; un dépôt public ne les a jamais vus.
       let enregistre = false;
-      if (valides && texteNu(getPy(data, "cred_token"))) {
+      const token = (data.cred_token ?? "").trim();
+      if (valides && token) {
         try {
           enregistre = await ctx.rappel.enregistrerIdentifiantGit(
             { user_id: uid, username: q.identite?.username ?? "" },
             url,
-            texteNu(getPy(data, "cred_user")),
-            texteNu(getPy(data, "cred_token")),
-            texteNu(getPy(data, "provider_type")),
-            typeof getPy(data, "cred_scope") === "string" ? texteNu(getPy(data, "cred_scope")) : null,
+            (data.cred_user ?? "").trim(),
+            token,
+            (data.provider_type ?? "").trim(),
+            data.cred_scope === undefined ? null : data.cred_scope.trim(),
           );
         } catch (e) {
           warnThrottled("git: saving the pushed credentials", redactedCause(e));
@@ -642,21 +632,21 @@ export function routesGit(ctx: ContexteFichiers): DefinitionRoute[] {
       }
       return { ok: true, repo: dir, message: `Cloné dans ${dir}/`, credentials_saved: enregistre };
     }),
-    avecDepot("stage", async (d, data) => {
-      const paths = pathsArg(ouPy(getPy(data, "paths"), []));
+    avecDepot("stage", schemaCorpsCheminsGit, async (d, data) => {
+      const paths = pathsArg(data.paths ?? []);
       const r = await git(d, paths.length ? ["add", "--", ...paths] : ["add", "-A"]);
       if (r.returncode !== 0) throw new HttpError(400, r.stderr.trim());
       return { ok: true };
     }),
-    avecDepot("unstage", async (d, data) => {
-      const paths = pathsArg(ouPy(getPy(data, "paths"), []));
+    avecDepot("unstage", schemaCorpsCheminsGit, async (d, data) => {
+      const paths = pathsArg(data.paths ?? []);
       const r = await git(d, paths.length ? ["reset", "HEAD", "--", ...paths] : ["reset", "HEAD"]);
       if (r.returncode !== 0) throw new HttpError(400, r.stderr.trim());
       return { ok: true };
     }),
-    avecDepot("discard", async (d, data) => {
-      const paths = getPy(data, "paths", []);
-      if (!veritePy(paths)) {
+    avecDepot("discard", schemaCorpsCheminsGit, async (d, data) => {
+      const paths = data.paths ?? [];
+      if (!paths.length) {
         await git(d, ["checkout", "--", "."]);
         await git(d, ["clean", "-fd"]);
       } else
@@ -669,18 +659,18 @@ export function routesGit(ctx: ContexteFichiers): DefinitionRoute[] {
         }
       return { ok: true };
     }),
-    avecDepot("commit", async (d, data) => {
-      const msg = texteNu(getPy(data, "message"));
+    avecDepot("commit", schemaCorpsCommitGit, async (d, data) => {
+      const msg = data.message.trim();
       if (!msg) throw new HttpError(400, "Message requis");
       const r = await git(d, ["commit", "-m", msg, "--author", auteur(d.uid)]);
       if (r.returncode !== 0) throw new HttpError(400, safeSlice(r.stderr.trim() || r.stdout.trim(), 0, 500));
       return { ok: true, message: safeSlice(r.stdout.trim(), 0, 200) };
     }),
-    avecDepot("push", async (d, data) => {
-      const remote = refArg(ouPy(getPy(data, "remote"), "origin"), "Remote");
-      let branche = veritePy(getPy(data, "branch")) ? refArg(getPy(data, "branch"), "Branche") : "";
+    avecDepot("push", schemaCorpsPousserGit, async (d, data) => {
+      const remote = refArg(data.remote || "origin", "Remote");
+      let branche = data.branch ? refArg(data.branch, "Branche") : "";
       const url = await relaye(() => remoteUrl(d.agent, d.rel, remote, { push: true }));
-      const force = veritePy(getPy(data, "force", false));
+      const force = data.force === true;
       let args = force ? ["--force-with-lease"] : [];
       if (!branche) {
         const amont = await git(d, ["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}"]);
@@ -698,8 +688,8 @@ export function routesGit(ctx: ContexteFichiers): DefinitionRoute[] {
       if (r.returncode !== 0) throw new HttpError(400, safeSlice(sortieOu(r), 0, 500));
       return { ok: true, message: safeSlice((r.stderr || r.stdout).trim(), 0, 200) };
     }),
-    avecDepot("pull", async (d, data) => {
-      const mode = await modePull(d, veritePy(getPy(data, "rebase", false)));
+    avecDepot("pull", schemaCorpsTirerGit, async (d, data) => {
+      const mode = await modePull(d, data.rebase === true);
       const remote = await remoteSuivi(d);
       const a = auth(data);
       const r = await relaye(() =>
@@ -717,7 +707,7 @@ export function routesGit(ctx: ContexteFichiers): DefinitionRoute[] {
       if (r.returncode !== 0) throw new HttpError(400, safeSlice(sortieOu(r), 0, 500));
       return { ok: true, message: message(r) };
     }),
-    avecDepot("fetch", async (d) => {
+    avecDepot("fetch", schemaCorpsDepotGit, async (d) => {
       const ignores: string[] = [];
       for (const nom of splitWords((await git(d, ["remote"])).stdout)) {
         const urls =
@@ -736,18 +726,17 @@ export function routesGit(ctx: ContexteFichiers): DefinitionRoute[] {
       }
       return { ok: true, ...(ignores.length ? { skipped: ignores } : {}) };
     }),
-    avecDepot("checkout", async (d, data) => {
-      const branche = refArg(getPy(data, "branch"), "Branche");
-      const args = veritePy(getPy(data, "create", false))
-        ? ["checkout", "-b", branche]
-        : ["checkout", "--end-of-options", branche];
+    avecDepot("checkout", schemaCorpsBrancheGit, async (d, data) => {
+      const branche = refArg(data.branch, "Branche");
+      const args =
+        data.create === true ? ["checkout", "-b", branche] : ["checkout", "--end-of-options", branche];
       const r = await git(d, args);
       if (r.returncode !== 0) throw new HttpError(400, safeSlice(sortieOu(r), 0, 500));
       return { ok: true, message: safeSlice((r.stderr || r.stdout).trim(), 0, 200) };
     }),
-    avecDepot("merge", async (d, data) => {
-      const branche = refArg(getPy(data, "branch"), "Branche");
-      const strategie = getPy(data, "strategy", "");
+    avecDepot("merge", schemaCorpsFusionGit, async (d, data) => {
+      const branche = refArg(data.branch, "Branche");
+      const strategie = data.strategy ?? "";
       const args = ["merge", "--no-edit"];
       if (strategie === "theirs" || strategie === "ours") args.push("-X", strategie);
       args.push("--end-of-options", branche);
@@ -766,18 +755,14 @@ export function routesGit(ctx: ContexteFichiers): DefinitionRoute[] {
       await git(d, ["merge", "--abort"]);
       throw new HttpError(400, safeSlice(err, 0, 500));
     }),
-    avecDepot("merge-abort", async (d) => {
+    avecDepot("merge-abort", schemaCorpsDepotGit, async (d) => {
       if ((await git(d, ["merge", "--abort"])).returncode !== 0) await git(d, ["reset", "--hard", "HEAD"]);
       return { ok: true };
     }),
-    avecDepot("merge-resolve", async (d, data) => {
-      const strategie = getPy(data, "strategy", "theirs");
-      if (strategie !== "ours" && strategie !== "theirs")
-        throw new HttpError(400, "strategy : ours ou theirs");
-      const brut = ouPy(getPy(data, "files"), []);
-      if (!Array.isArray(brut) || !brut.every((f) => typeof f === "string" && f !== ""))
-        throw new HttpError(400, "files : liste de chemins");
-      const fichiers = brut as string[];
+    avecDepot("merge-resolve", schemaCorpsResoudreFusionGit, async (d, data) => {
+      const strategie = data.strategy ?? "theirs";
+      const fichiers = [...(data.files ?? [])];
+      if (fichiers.includes("")) throw new HttpError(400, "files : liste de chemins");
       if (!fichiers.length)
         fichiers.push(...conflitsDuStatus((await git(d, ["status", "--porcelain=v1"])).stdout));
       for (const f of fichiers) {
@@ -789,8 +774,9 @@ export function routesGit(ctx: ContexteFichiers): DefinitionRoute[] {
       return { ok: true, resolved: fichiers.length, all_resolved: !reste };
     }),
     route("GET", "merge-preview", async (q, uid) => {
-      const d = await depot(ctx, uid, param(q, "repo"));
-      const branche = refArg(parametreRequete(q, "branch"), "Branche");
+      const p = parseParams(q, { query: { ...REPO_QUERY, branch: textParam().default("") } }).query;
+      const d = await depot(ctx, uid, p.repo);
+      const branche = refArg(p.branch, "Branche");
       const rLog = await git(d, ["log", "--oneline", `HEAD..${branche}`, "--format=%h%x00%s%x00%an"]);
       const commits = readShortLog(rLog.stdout.trim());
       const rStat = await git(d, ["diff", "--numstat", `HEAD...${branche}`]);
@@ -803,34 +789,33 @@ export function routesGit(ctx: ContexteFichiers): DefinitionRoute[] {
         total_del: files.reduce((n, f) => n + f.del, 0),
       };
     }),
-    avecDepot("rebase", async (d, data) => {
-      const branche = texteNu(getPy(data, "branch"));
+    avecDepot("rebase", schemaCorpsRebaseGit, async (d, data) => {
+      const branche = (data.branch ?? "").trim();
       let r: GitResult;
-      if (veritePy(getPy(data, "abort", false))) r = await git(d, ["rebase", "--abort"]);
-      else if (veritePy(getPy(data, "continue", false))) r = await git(d, ["rebase", "--continue"]);
+      if (data.abort === true) r = await git(d, ["rebase", "--abort"]);
+      else if (data.continue === true) r = await git(d, ["rebase", "--continue"]);
       else if (branche) r = await git(d, ["rebase", "--end-of-options", refArg(branche, "Branche")]);
       else throw new HttpError(400, "Branche requise");
       if (r.returncode !== 0) throw new HttpError(400, safeSlice(sortieOu(r), 0, 500));
       return { ok: true, message: message(r) };
     }),
-    avecDepot("stash", async (d, data) => {
-      const action = getPy(data, "action", "push");
+    avecDepot("stash", schemaCorpsRemisageGit, async (d, data) => {
+      const action = data.action ?? "push";
       let r: GitResult;
       if (action === "push") {
-        const msg = getPy(data, "message", "");
-        r = await git(d, ["stash", "push", ...(veritePy(msg) ? ["-m", msg as string] : [])]);
+        const msg = data.message ?? "";
+        r = await git(d, ["stash", "push", ...(msg ? ["-m", msg] : [])]);
       } else if (action === "pop") r = await git(d, ["stash", "pop"]);
       else if (action === "list") {
         r = await git(d, ["stash", "list"]);
         return { ok: true, stashes: outputLines(r.stdout.trim()) };
-      } else if (action === "drop") r = await git(d, ["stash", "drop"]);
-      else throw new HttpError(400, "Action invalide");
+      } else r = await git(d, ["stash", "drop"]);
       if (r.returncode !== 0) throw new HttpError(400, safeSlice(sortieOu(r), 0, 500));
       return { ok: true, message: message(r) };
     }),
-    avecDepot("remote", async (d, data) => {
-      const url = texteNu(getPy(data, "url"));
-      const nom = refArg(ouPy(getPy(data, "name"), "origin"), "Nom de remote");
+    avecDepot("remote", schemaCorpsRemoteGit, async (d, data) => {
+      const url = data.url.trim();
+      const nom = refArg(data.name || "origin", "Nom de remote");
       if (!url) throw new HttpError(400, "URL requise");
       await validerUrl(ctx, url, d.uid);
       let r = await git(d, ["remote", "set-url", nom, url]);
@@ -838,15 +823,15 @@ export function routesGit(ctx: ContexteFichiers): DefinitionRoute[] {
       if (r.returncode !== 0) throw new HttpError(400, safeSlice((r.stderr || "").trim(), 0, 300));
       return { ok: true };
     }),
-    avecDepot("config", async (d, data) => {
-      for (const cle of ["user.name", "user.email"]) {
-        const val = texteNu(getPy(data, cle));
+    avecDepot("config", schemaCorpsConfigGit, async (d, data) => {
+      for (const cle of ["user.name", "user.email"] as const) {
+        const val = (data[cle] ?? "").trim();
         if (val) await git(d, ["config", cle, val]);
       }
       return { ok: true };
     }),
     route("GET", "tree", async (q, uid) => {
-      const d = await depot(ctx, uid, param(q, "repo"), true);
+      const d = await depot(ctx, uid, parseParams(q, { query: REPO_QUERY }).query.repo, true);
       const liste = await relaye(() =>
         d.agent.list(d.rel, {
           depth: TREE_MAX_DEPTH + 1,
@@ -862,8 +847,9 @@ export function routesGit(ctx: ContexteFichiers): DefinitionRoute[] {
       };
     }),
     route("GET", "commit-diff", async (q, uid) => {
-      const d = await depot(ctx, uid, param(q, "repo"));
-      const h = hashArg(param(q, "hash"));
+      const p = parseParams(q, { query: { ...REPO_QUERY, hash: textParam().default("") } }).query;
+      const d = await depot(ctx, uid, p.repo);
+      const h = hashArg(p.hash);
       const rFichiers = await git(d, [
         "diff-tree",
         "--root",
@@ -889,9 +875,12 @@ export function routesGit(ctx: ContexteFichiers): DefinitionRoute[] {
       };
     }),
     route("GET", "show-file", async (q, uid) => {
-      const d = await depot(ctx, uid, param(q, "repo"));
-      const h = param(q, "hash");
-      const fichier = param(q, "path");
+      const p = parseParams(q, {
+        query: { ...REPO_QUERY, hash: textParam().default(""), path: textParam().default("") },
+      }).query;
+      const d = await depot(ctx, uid, p.repo);
+      const h = p.hash;
+      const fichier = p.path;
       if (!h || !fichier) throw new HttpError(400, "hash et path requis");
       const r = await git(d, ["show", "--end-of-options", `${refArg(h, "Hash")}:${fichier}`]);
       if (r.returncode !== 0) throw new HttpError(404, safeSlice(r.stderr.trim(), 0, 200));
@@ -899,9 +888,9 @@ export function routesGit(ctx: ContexteFichiers): DefinitionRoute[] {
         throw new HttpError(413, `Fichier de plus de ${reglagesGit.sortie >> 20} Mio : non affiché`);
       return { content: r.stdout };
     }),
-    avecDepot("restore-commit", async (d, data) => {
-      const h = hashArg(getPy(data, "hash"));
-      const force = veritePy(getPy(data, "force"));
+    avecDepot("restore-commit", schemaCorpsRestaurerCommitGit, async (d, data) => {
+      const h = hashArg(data.hash);
+      const force = data.force === true;
       const cur = await git(d, ["rev-parse", "HEAD"]);
       const courant = cur.returncode === 0 ? cur.stdout.trim() : "";
       if (!courant) throw new HttpError(400, "Dépôt sans commit : rien à restaurer.");
@@ -959,7 +948,7 @@ export function routesGit(ctx: ContexteFichiers): DefinitionRoute[] {
         backup_ref: sauvegarde,
       };
     }),
-    avecDepot("revert-last", async (d) => {
+    avecDepot("revert-last", schemaCorpsDepotGit, async (d) => {
       const r = await git(d, ["revert", "HEAD", "--no-edit"]);
       if (r.returncode !== 0) {
         const err = (r.stderr || "").trim();

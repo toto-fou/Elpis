@@ -61,7 +61,11 @@ describe("uid de session (vecteurs)", () => {
   it("clé `user_id` et `int()` de Python ; `uid` et `user` hérités refusés ; portes de validité appelées avec le même uid", () => {
     for (const [i, s] of V.sessions.entries()) {
       const uid = uidDeSession((cle) => s[cle]);
-      const refuse = SESSIONS_SANS_USER_ID.has(i);
+      // Retired rows: a user_id that is not a positive whole number (text, boolean, fraction, 0) was read by Python's int(); the session guard of @elpis/auth refuses it.
+      const id = s["user_id"];
+      const refuse =
+        SESSIONS_SANS_USER_ID.has(i) ||
+        (id !== null && id !== undefined && !(Number.isSafeInteger(id) && (id as number) > 0));
       expect(uid ?? null, `session ${i}`).toBe(refuse ? null : V.uids[i]?.uid);
       expect(uid === null || uid === undefined ? [] : [uid], `session ${i}`).toEqual(
         refuse ? [] : V.uids[i]?.controle,

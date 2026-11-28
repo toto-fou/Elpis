@@ -126,7 +126,10 @@ function normaliser(texte: unknown): unknown {
 }
 
 /** Étapes où le Python répond 500 (réglages ou configuration d'instance mal formés) et le core 200 : défauts Python corrigés en TS. */
-const CORRIGES_EN_TS = new Set([127, 155, 156]);
+const CORRIGES_EN_TS = new Set([127, 155, 156, 159]);
+
+/** Étape dont la session porte un `user_id` en texte : plus une session (retired row, the id was read by Python's int()). */
+const SESSION_ID_TEXTE = new Set([182]);
 
 /** Étapes où le Python enregistre ou refuse en 403 un serveur perso `stdio` : le core le refuse à tous en 400 (écart voulu) ; la lecture qui suit montre la liste sans lui. */
 const STDIO_REFUSE_EN_TS = new Set([109, 121, 124, 134, 135]);
@@ -358,6 +361,10 @@ describe.each(MOTEURS)("différentiel contre create_app() (%s)", (moteur) => {
           const ids = (JSON.parse(r.body) as { mcp_servers: { id: string }[] }).mcp_servers.map((x) => x.id);
           if (ids.join(",") !== "z") ecarts.push(`${i} : serveurs ${ids.join(",")} au lieu de z`);
         }
+        continue;
+      }
+      if (SESSION_ID_TEXTE.has(i)) {
+        if (r.body !== '{"logged_in":false}') ecarts.push(`${i} ${e.m} ${e.p} : ${r.body.slice(0, 80)}`);
         continue;
       }
       if (CORRIGES_EN_TS.has(i)) {

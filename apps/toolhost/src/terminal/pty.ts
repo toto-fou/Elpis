@@ -11,8 +11,8 @@ import {
   PREFIXE_NPM,
   racineTravail,
 } from "@elpis/sandbox";
-import { ErreurPython, HttpError, intPy, isErrno, warnThrottled } from "@elpis/common";
-import { safeSandboxName } from "@elpis/config";
+import { HttpError, isErrno, warnThrottled } from "@elpis/common";
+import { envInt, safeSandboxName } from "@elpis/config";
 import { usernameFor } from "@elpis/security";
 import { writeSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -69,12 +69,7 @@ export const CONTAINER_A_RELANCER = {
 
 /** `PTY_MAX_PER_USER` (env, défaut : sessions nommées + 2) : plafond de PTY vivants par compte dans ce process. */
 export function ptyMaxParCompte(env: NodeJS.ProcessEnv = process.env): number {
-  try {
-    return intPy(env["PTY_MAX_PER_USER"] ?? String(MAX_SESSIONS_PER_USER + 2));
-  } catch (e) {
-    if (!(e instanceof ErreurPython)) throw e;
-    return MAX_SESSIONS_PER_USER + 2;
-  }
+  return envInt(env, "PTY_MAX_PER_USER") ?? MAX_SESSIONS_PER_USER + 2;
 }
 
 /** `_build_pty_docker_cmd` : argv `docker exec -it` du terminal, sous l'UID du compte, sans étape root. */

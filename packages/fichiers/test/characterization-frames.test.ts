@@ -1066,7 +1066,7 @@ describe("frames of the sandbox agent", () => {
           const a = await c.archive(["a"], { maxBytes: 100, maxFiles: 5, format: "raw" });
           try {
             for await (const x of a) void x;
-            const skipped = a.fin?.["skipped"];
+            const skipped = a.fin?.skipped;
             return Array.isArray(skipped) ? skipped.length : null;
           } finally {
             await a.fermer();

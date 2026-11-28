@@ -10,8 +10,6 @@ import {
   nomTypePy,
   ouPy,
   pyJsonLoadsOctets,
-  splitlinesPy,
-  splitPy,
   strPy,
   urlsplit,
   veritePy,
@@ -20,6 +18,7 @@ import {
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import {
+  AgentError,
   agentHttp,
   findRepos,
   pull,
@@ -31,7 +30,7 @@ import {
   run,
   runNetwork,
 } from "@elpis/fichiers";
-import type { AgentClient, GitResult } from "@elpis/fichiers";
+import type { AgentClient, GitResult, StatEntry } from "@elpis/fichiers";
 import { parametreRequete } from "@elpis/http";
 import { ErreurCheminBac, lexicalRel, resolveUsername } from "@elpis/security";
 import type { FastifyRequest } from "fastify";
@@ -40,6 +39,18 @@ import type { DefinitionRoute } from "../app";
 import { arbre, reponseJson, TREE_MAX_ENTRIES, uidDe, une } from "../files/commun";
 import type { ContexteFichiers } from "../files/commun";
 import { redactedCause } from "../redacted-cause";
+import {
+  aheadBehind,
+  inConflict,
+  outputLines,
+  readCommitInfo,
+  readLog,
+  readNameStatus,
+  readNumstat,
+  readShortLog,
+  readStatus,
+  splitWords,
+} from "./outputs";
 
 /** `_SORTIE` : sortie gardée d'une commande git (diff, show…) ; modifiable par les tests. */
 export const reglagesGit = { sortie: 8 << 20 };
@@ -103,7 +114,7 @@ export function dansDepot(rel: string, p: string): string | null {
 /** `_refs_porcelaine` : refs d'un `push --dry-run --porcelain` rangées par drapeau. */
 export function refsPorcelaine(sortie: string): Record<string, string[]> {
   const rendu: Record<string, string[]> = { a_jour: [], force: [], maj: [], refus: [], suppr: [] };
-  for (const ligne of splitlinesPy(sortie)) {
+  for (const ligne of outputLines(sortie)) {
     const genre = Object.hasOwn(PUSH_GENRES, ligne.charAt(0)) ? PUSH_GENRES[ligne.charAt(0)] : undefined;
     if (Array.from(ligne).length <= 2 || ligne.charAt(1) !== "\t" || genre === undefined) continue;
     const champ = ligne.slice(2).split("\t", 1)[0] ?? "";
@@ -181,10 +192,10 @@ async function relDe(ctx: ContexteFichiers, uid: number, chemin: unknown): Promi
   }
 }
 
-function deux(entrees: readonly Dict[]): [Dict, Dict] {
+function deux(entrees: readonly StatEntry[]): [StatEntry, StatEntry] {
   const [a, b] = entrees;
   if (entrees.length !== 2 || a === undefined || b === undefined)
-    throw new ErreurPython("ValueError", `not enough values to unpack (expected 2, got ${entrees.length})`);
+    throw new AgentError("bad_response", `stat answered ${entrees.length} entries for 2 paths`);
   return [a, b];
 }
 
@@ -195,11 +206,13 @@ async function depot(ctx: ContexteFichiers, uid: number, repo: unknown, passive 
   const [dossier, marque] = deux(
     await relaye(() => agent.stat([rel, rel ? `${rel}/.git` : ".git"], { passive })),
   );
-  if (veritePy(getPy(dossier, "outside")) || getPy(dossier, "error") === "outside_root")
+  if (
+    (dossier.kind === "link" && dossier.outside === true) ||
+    (dossier.kind === "error" && dossier.error === "outside_root")
+  )
     throw new HttpError(403, "Chemin hors sandbox");
-  if (getPy(dossier, "kind") !== "dir") throw new HttpError(404, `Dossier introuvable : ${strPy(repo)}`);
-  const genre = getPy(marque, "kind");
-  if (genre === "missing" || genre === "error")
+  if (dossier.kind !== "dir") throw new HttpError(404, `Dossier introuvable : ${strPy(repo)}`);
+  if (marque.kind === "missing" || marque.kind === "error")
     throw new HttpError(
       400,
       veritePy(repo)
@@ -372,30 +385,6 @@ async function branchesCourantes(
   return rendu;
 }
 
-/** Ligne de status porcelaine conflictuelle (UU, AA, DD, AU, UA, DU, UD). */
-function enConflit(cars: readonly string[]): boolean {
-  return cars[0] === "U" || cars[1] === "U" || ["AA", "DD"].includes(cars.slice(0, 2).join(""));
-}
-
-/** `int(x) if x != "-" else 0` d'une colonne de `--numstat`. */
-function compte(x: string): number {
-  return x !== "-" ? intPy(x) : 0;
-}
-
-/** Lignes `ajouts\tsuppressions\tchemin` de `--numstat` par chemin. */
-function numstat(sortie: string): Map<string, { add: number; del: number }> {
-  const m = new Map<string, { add: number; del: number }>();
-  for (const ligne of splitlinesPy(sortie)) {
-    const parts = ligne.split("\t");
-    if (parts.length >= 3)
-      m.set(parts[2] as string, {
-        add: intPy(parts[0] !== "-" ? (parts[0] as string) : "0"),
-        del: intPy(parts[1] !== "-" ? (parts[1] as string) : "0"),
-      });
-  }
-  return m;
-}
-
 /** `_parents_sans_lien` : aucun dossier entre le dépôt et `cible` n'est un lien (l'agent suit ceux des parents). */
 async function parentsSansLien(d: Depot, cible: string): Promise<boolean> {
   const base = d.rel ? `${d.rel}/` : "";
@@ -403,7 +392,7 @@ async function parentsSansLien(d: Depot, cible: string): Promise<boolean> {
   const parents = parties.map((_, i) => base + parties.slice(0, i + 1).join("/"));
   if (!parents.length) return true;
   const entrees = await relaye(() => d.agent.stat(parents));
-  return entrees.every((e) => getPy(e, "kind") === "dir" && !veritePy(getPy(e, "link")));
+  return entrees.every((e) => e.kind === "dir" && !e.link);
 }
 
 const STATUS_ARGS: readonly (readonly string[])[] = [
@@ -426,23 +415,16 @@ async function statut(ctx: ContexteFichiers, uid: number, repo: string): Promise
   const [branche, ab, st, remote, ns, ns2] = (await Promise.all(
     STATUS_ARGS.map((a) => git(d, a, { passive: true })),
   )) as [GitResult, GitResult, GitResult, GitResult, GitResult, GitResult];
-  let [ahead, behind] = [0, 0];
-  if (ab.returncode === 0) {
-    const parts = splitPy(ab.stdout.trim());
-    if (parts.length === 2) [ahead, behind] = [intPy(parts[0]), intPy(parts[1])];
-  }
+  const [ahead, behind] = ab.returncode === 0 ? aheadBehind(ab.stdout) : [0, 0];
   const staged: Dict[] = [];
   const modified: Dict[] = [];
   const untracked: Dict[] = [];
   const conflicted: Dict[] = [];
-  for (const ligne of splitlinesPy(st.stdout)) {
-    const cars = Array.from(ligne);
-    if (cars.length < 4) continue;
-    const [x, y] = [cars[0] as string, cars[1] as string];
-    let fpath = cars.slice(3).join("");
-    if (fpath.includes(" -> ")) fpath = fpath.split(" -> ").at(-1) as string;
-    if (enConflit(cars)) {
-      conflicted.push({ path: fpath, status: cars.slice(0, 2).join("") });
+  for (const line of readStatus(st.stdout)) {
+    const { index: x, worktree: y } = line;
+    const fpath = line.path.includes(" -> ") ? (line.path.split(" -> ").at(-1) ?? "") : line.path;
+    if (inConflict(line)) {
+      conflicted.push({ path: fpath, status: x + y });
       continue;
     }
     if (["A", "M", "D", "R", "C"].includes(x)) staged.push({ path: fpath, status: x });
@@ -450,8 +432,8 @@ async function statut(ctx: ContexteFichiers, uid: number, repo: string): Promise
     else if (y === "?" && x === "?") untracked.push({ path: fpath });
   }
   const remoteUrlTexte = remote.returncode === 0 ? remote.stdout.trim() : "";
-  const index = numstat(ns.stdout);
-  const arbreDeTravail = numstat(ns2.stdout);
+  const index = new Map(readNumstat(ns.stdout).map((f) => [f.path, f]));
+  const arbreDeTravail = new Map(readNumstat(ns2.stdout).map((f) => [f.path, f]));
   for (const [liste, stats] of [
     [staged, index],
     [modified, arbreDeTravail],
@@ -479,7 +461,7 @@ async function statut(ctx: ContexteFichiers, uid: number, repo: string): Promise
 /** Fichiers en conflit d'un status porcelaine (règle de `api_git_merge`, précédence du Python comprise). */
 function conflitsDeFusion(sortie: string): string[] {
   const rendu: string[] = [];
-  for (const ligne of splitlinesPy(sortie)) {
+  for (const ligne of outputLines(sortie)) {
     const cars = Array.from(ligne);
     if (
       (cars.length >= 4 && cars[0] === "U") ||
@@ -492,10 +474,9 @@ function conflitsDeFusion(sortie: string): string[] {
 }
 
 function conflitsDuStatus(sortie: string): string[] {
-  return splitlinesPy(sortie)
-    .map((l) => Array.from(l))
-    .filter((cars) => cars.length >= 4 && enConflit(cars))
-    .map((cars) => cars.slice(3).join(""));
+  return readStatus(sortie)
+    .filter(inConflict)
+    .map((l) => l.path);
 }
 
 function message(r: GitResult, n = 200): string {
@@ -530,7 +511,7 @@ export function routesGit(ctx: ContexteFichiers): DefinitionRoute[] {
         depots = (await findRepos(agent, { depth: 2, limit: 500, passive: true })).filter(
           (p) => !p.split("/").some((c) => c.startsWith(".")),
         );
-        const genre = getPy(racine, "kind");
+        const genre = racine.kind;
         if (genre === "dir" || genre === "file") depots.unshift("");
         branches = await branchesCourantes(agent, depots);
       } catch (e) {
@@ -553,7 +534,7 @@ export function routesGit(ctx: ContexteFichiers): DefinitionRoute[] {
       const r = await git(d, ["branch", "--format=%(refname:short)|%(HEAD)"]);
       const local: string[] = [];
       let current = "";
-      for (const ligne of splitlinesPy(r.stdout)) {
+      for (const ligne of outputLines(r.stdout)) {
         const parts = ligne.split("|");
         const nom = (parts[0] ?? "").trim();
         if (parts.length > 1 && (parts[1] ?? "").trim() === "*") current = nom;
@@ -561,7 +542,7 @@ export function routesGit(ctx: ContexteFichiers): DefinitionRoute[] {
       }
       if (!current) current = (await git(d, ["branch", "--show-current"])).stdout.trim();
       const rr = await git(d, ["branch", "-r", "--format=%(refname:short)"]);
-      const remote = splitlinesPy(rr.stdout)
+      const remote = outputLines(rr.stdout)
         .filter((b) => b.trim() && !b.includes("HEAD"))
         .map((x) => x.trim());
       return { current, local, remote };
@@ -575,21 +556,8 @@ export function routesGit(ctx: ContexteFichiers): DefinitionRoute[] {
         if (estErreurPython(e, "ValueError")) throw new HttpError(400, "n invalide");
         throw e;
       }
-      const r = await git(d, ["log", `-${n}`, "--format=%H|%h|%an|%ae|%at|%s"]);
-      const commits: Dict[] = [];
-      for (const ligne of splitlinesPy(r.stdout)) {
-        const p = splitPy(ligne, "|", 5);
-        if (p.length >= 6)
-          commits.push({
-            hash: p[0],
-            short: p[1],
-            author: p[2],
-            email: p[3],
-            timestamp: intPy(p[4]),
-            message: p[5],
-          });
-      }
-      return { commits };
+      const r = await git(d, ["log", `-${n}`, "--format=%H%x00%h%x00%an%x00%ae%x00%at%x00%s"]);
+      return { commits: readLog(r.stdout) };
     }),
     route("GET", "diff", async (q, uid) => {
       const d = await depot(ctx, uid, param(q, "repo"));
@@ -627,10 +595,10 @@ export function routesGit(ctx: ContexteFichiers): DefinitionRoute[] {
       const rel = await relDe(ctx, uid, dir);
       if (!rel) throw new HttpError(400, "Nom de dossier invalide");
       const cible = une(await relaye(() => racine.agent.stat([rel])));
-      const existait = getPy(cible, "kind") !== "missing";
+      const existait = cible.kind !== "missing";
       if (
         existait &&
-        (getPy(cible, "kind") !== "dir" ||
+        (cible.kind !== "dir" ||
           (await relaye(() => racine.agent.list(rel, { depth: 1, maxEntries: 1, hidden: true }))).entries
             .length)
       )
@@ -751,7 +719,7 @@ export function routesGit(ctx: ContexteFichiers): DefinitionRoute[] {
     }),
     avecDepot("fetch", async (d) => {
       const ignores: string[] = [];
-      for (const nom of splitPy((await git(d, ["remote"])).stdout)) {
+      for (const nom of splitWords((await git(d, ["remote"])).stdout)) {
         const urls =
           nom.startsWith("-") || !REF_RE.test(nom) ? [] : await relaye(() => remoteUrls(d.agent, d.rel, nom));
         if (urls.length !== 1 || !REMOTE_SCHEMES.includes(urlsplit(urls[0] as string).scheme)) {
@@ -823,19 +791,10 @@ export function routesGit(ctx: ContexteFichiers): DefinitionRoute[] {
     route("GET", "merge-preview", async (q, uid) => {
       const d = await depot(ctx, uid, param(q, "repo"));
       const branche = refArg(parametreRequete(q, "branch"), "Branche");
-      const rLog = await git(d, ["log", "--oneline", `HEAD..${branche}`, "--format=%h|%s|%an"]);
-      const commits: Dict[] = [];
-      for (const ligne of splitlinesPy(rLog.stdout.trim())) {
-        const p = splitPy(ligne, "|", 2);
-        if (p.length >= 3) commits.push({ short: p[0], message: p[1], author: p[2] });
-      }
+      const rLog = await git(d, ["log", "--oneline", `HEAD..${branche}`, "--format=%h%x00%s%x00%an"]);
+      const commits = readShortLog(rLog.stdout.trim());
       const rStat = await git(d, ["diff", "--numstat", `HEAD...${branche}`]);
-      const files: { path: string; add: number; del: number }[] = [];
-      for (const ligne of splitlinesPy(rStat.stdout.trim())) {
-        const p = ligne.split("\t");
-        if (p.length >= 3)
-          files.push({ path: p[2] as string, add: compte(p[0] as string), del: compte(p[1] as string) });
-      }
+      const files = readNumstat(rStat.stdout.trim());
       return {
         branch: branche,
         commits,
@@ -863,7 +822,7 @@ export function routesGit(ctx: ContexteFichiers): DefinitionRoute[] {
       } else if (action === "pop") r = await git(d, ["stash", "pop"]);
       else if (action === "list") {
         r = await git(d, ["stash", "list"]);
-        return { ok: true, stashes: splitlinesPy(r.stdout.trim()) };
+        return { ok: true, stashes: outputLines(r.stdout.trim()) };
       } else if (action === "drop") r = await git(d, ["stash", "drop"]);
       else throw new HttpError(400, "Action invalide");
       if (r.returncode !== 0) throw new HttpError(400, safeSlice(sortieOu(r), 0, 500));
@@ -898,7 +857,7 @@ export function routesGit(ctx: ContexteFichiers): DefinitionRoute[] {
       );
       const n = d.rel ? d.rel.length + 1 : 0;
       return {
-        items: arbre(liste.entries.map((e) => ({ ...e, path: strPy(e["path"]).slice(n) }))),
+        items: arbre(liste.entries.map((e) => ({ ...e, path: e.path.slice(n) }))),
         truncated: liste.truncated,
       };
     }),
@@ -914,19 +873,12 @@ export function routesGit(ctx: ContexteFichiers): DefinitionRoute[] {
         "--end-of-options",
         h,
       ]);
-      const files: Dict[] = [];
-      for (const ligne of splitlinesPy(rFichiers.stdout.trim())) {
-        const p = splitPy(ligne, "\t", 1);
-        if (p.length === 2) files.push({ status: p[0], path: p[1] });
-      }
+      const files = readNameStatus(rFichiers.stdout.trim());
       const r2 = await git(d, ["show", "--no-color", "--format=", "--end-of-options", h]);
       const diff = r2.returncode === 0 ? r2.stdout : "";
-      const rInfo = await git(d, ["log", "-1", "--format=%s|%an|%at", "--end-of-options", h]);
-      let [msg, author, ts] = ["", "", 0];
-      if (rInfo.returncode === 0) {
-        const p = splitPy(rInfo.stdout.trim(), "|", 2);
-        if (p.length >= 3) [msg, author, ts] = [p[0] as string, p[1] as string, intPy(p[2])];
-      }
+      const rInfo = await git(d, ["log", "-1", "--format=%s%x00%an%x00%at", "--end-of-options", h]);
+      const info = rInfo.returncode === 0 ? readCommitInfo(rInfo.stdout.trim()) : null;
+      const { message: msg, author, timestamp: ts } = info ?? { message: "", author: "", timestamp: 0 };
       return {
         files,
         diff,

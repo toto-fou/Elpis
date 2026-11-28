@@ -18,6 +18,7 @@ import type {
   Golden,
   ToolDefinition,
 } from "@elpis/mcp-tools";
+import { ChartDataError } from "../../charts/moteur/errors";
 import { CHART_FLAGS, chartArgumentsSchema } from "./chart-arguments-schema";
 import golden from "./chart.golden.json" with { type: "json" };
 
@@ -91,7 +92,7 @@ export function finish(kind: string, args: Dict, ctx: ContexteAppel | null): Dic
   try {
     chartId = saveChartConfig(option, username);
   } catch (e) {
-    if (e instanceof ErreurPython && e.type === "ValueError")
+    if (e instanceof ChartDataError)
       return err("invalid_chart_spec", "chart contains non-finite numbers (NaN/Infinity)", {
         fix: "All numeric values must be finite.",
       });

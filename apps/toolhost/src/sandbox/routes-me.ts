@@ -66,7 +66,10 @@ export function uidDe(requete: FastifyRequest): number {
 }
 
 /** `_reglages_du_profil` : imposition et profil de l'enveloppe (l'hôte n'a pas la base des comptes), choix retenu compris. */
-export function reglagesDuProfil(uid: number): Dict {
+export function reglagesDuProfil(uid: number): {
+  forced_network_profile_id: string;
+  network_profile_id: string;
+} {
   return {
     forced_network_profile_id: resolveForcedNetworkProfileId(uid) ?? "",
     network_profile_id: profilRetenu(uid, resolveNetworkProfileId(uid) || ""),
@@ -133,7 +136,7 @@ async function meGet(requete: FastifyRequest, reponse: FastifyReply, log: Journa
   const reglages = reglagesDuProfil(uid);
   const cfg = loadAdminConfig();
   const sb = await bacDuCompte(uid, username);
-  let impose = String(reglages["forced_network_profile_id"] || "").trim();
+  let impose = reglages.forced_network_profile_id.trim();
   let profilId = resolveNetworkProfileIdReglages(reglages);
   const profils = cfg.network_profiles.map((p) => ({ ...p }));
   if (!profils.some((p) => p.id === profilId)) {
@@ -276,7 +279,7 @@ async function mePost(requete: FastifyRequest, reponse: FastifyReply, log: Journ
   const cfg: ConfigSandbox = loadAdminConfig();
   const ancienMode = "docker";
   const ancienProfil = profilRetenu(uid, resolveNetworkProfileId(uid) || "isolated");
-  let impose = String(reglagesDuProfil(uid)["forced_network_profile_id"] || "").trim();
+  let impose = reglagesDuProfil(uid).forced_network_profile_id.trim();
   if (impose && !cfg.network_profiles.some((p) => p.id === impose)) impose = "";
   if (profilId === null) profilId = ancienProfil;
   if (impose && profilId !== impose)

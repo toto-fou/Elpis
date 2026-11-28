@@ -34,10 +34,34 @@ export interface ErreurAgent extends Error {
   readonly data: Dict;
 }
 
-/** Archive en flux : `debut` (le plan), puis octets ou objets ; `fin` (le bilan) une fois lue en entier. */
-export interface ArchiveAgent extends AsyncIterable<Buffer | Dict> {
-  readonly debut: Dict;
-  readonly fin: Dict | null;
+/** The counts of an archive's plan and end report, as the agent client has already read them (`bytes` is a `bigint` beyond 2^53). */
+export interface ArchiveCounts {
+  readonly files: number;
+  readonly bytes: number | bigint;
+}
+
+/** What follows the plan of an archive besides bytes: progress, an entry (raw format) or a file cut short. */
+export type ArchiveFrame =
+  | (ArchiveCounts & { readonly progress: true; readonly current: string })
+  | {
+      readonly entry: string;
+      readonly kind: "file" | "dir";
+      readonly size: number | bigint;
+      readonly mtime_ns: number | bigint;
+      readonly mode: number;
+    }
+  | { readonly incomplete: string };
+
+/** Report of an extraction as the agent client has read it. */
+export interface ExtractReport extends ArchiveCounts {
+  readonly conflicts: number;
+  readonly conflict_paths: readonly string[];
+}
+
+/** Archive en flux : `debut` (le plan), puis octets ou trames ; `fin` (le bilan) une fois lue en entier. */
+export interface ArchiveAgent extends AsyncIterable<Buffer | ArchiveFrame> {
+  readonly debut: ArchiveCounts;
+  readonly fin: ArchiveCounts | null;
   fermer(): Promise<void>;
 }
 
@@ -74,7 +98,7 @@ export interface OptionsExtraction {
 export interface AgentBac {
   hello(): Promise<Dict>;
   archive(paths: readonly string[], options: OptionsArchive): Promise<ArchiveAgent>;
-  extract(path: string, donnees: DonneesEnvoi, options: OptionsExtraction): Promise<Dict>;
+  extract(path: string, donnees: DonneesEnvoi, options: OptionsExtraction): Promise<ExtractReport>;
 }
 
 export type FabriqueAgent = (bac: BacPourAgent) => AgentBac;

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/charts/moteur/compile/polaires.ts — coordonnées parallèles, radar, barres polaires et tableau (port de _chart/compile_echarts.py). */
-import { cleHashPy, strPy, versFlottantPy } from "@elpis/common";
+import { versFlottantPy } from "@elpis/common";
 
 import { num } from "../normalise";
-import { lg } from "../py";
+import { cellKey, cellText, lg } from "../readers";
 import { dims, MAX_SERIES, measures, SpecError } from "../spec";
 import type { Spec } from "../spec";
 import { base, cartesian, label, legend, niceCeil, val } from "./commun";
@@ -19,7 +19,7 @@ export function cParallel(spec: Spec): [Opt, string] {
   const d0 = d[0];
   const group =
     spec.group ??
-    (d0 !== undefined && new Set(spec.rows.map((r) => cleHashPy(lg(r, d0.name)))).size <= MAX_SERIES
+    (d0 !== undefined && new Set(spec.rows.map((r) => cellKey(lg(r, d0.name)))).size <= MAX_SERIES
       ? d0
       : null);
   const o = base(spec);
@@ -44,7 +44,7 @@ export function cParallel(spec: Spec): [Opt, string] {
   };
   const groups = new Map<string, unknown[][]>();
   for (const r of spec.rows) {
-    const g = group !== null ? strPy(lg(r, group.name)) : "lignes";
+    const g = group !== null ? cellText(lg(r, group.name)) : "lignes";
     const ligne = m.map((c) => {
       const v = num(lg(r, c.name));
       return v === null ? null : versFlottantPy(v);

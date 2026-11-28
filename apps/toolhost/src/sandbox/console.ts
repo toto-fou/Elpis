@@ -14,33 +14,22 @@ import {
   sousVerrouDeCycle,
   which,
 } from "@elpis/sandbox";
-import {
-  decoderUtf8Py,
-  ErreurJsonPy,
-  ErreurPython,
-  estErreurPython,
-  HttpError,
-  intPy,
-  itemPy,
-  journalDe,
-  nomTypePy,
-  poserCle,
-  pyJsonLoads,
-  splitlinesPy,
-  safeSlice,
-} from "@elpis/common";
-import type { Dict } from "@elpis/common";
-import { config, pyJoin, safeSandboxName } from "@elpis/config";
+import { decoderUtf8Py, estDict, HttpError, journalDe, safeSlice, warnThrottled } from "@elpis/common";
+import { config, integerFromText, pyJoin, safeSandboxName } from "@elpis/config";
 import { py, entrees } from "@elpis/http";
+import { z } from "zod";
 import { auditEvent, usernameFor } from "@elpis/security";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import type { DefinitionRoute } from "../app";
+import { outputLines } from "../git/outputs";
 import { reponseJson } from "../socle";
 import { uidDe } from "./routes-me";
 import { warnUnlessAbsent } from "../redacted-cause";
 
 const log = journalDe("sandbox");
+/** A line of `docker ps --format` JSON: only the container name is read, the rest is forwarded as it came. */
+const containerLineSchema = z.object({ name: z.string() });
 const INDICE_DEMON =
   "Le daemon Docker n'est pas joignable. Vérifie :\n" +
   "  • sudo systemctl status docker\n" +
@@ -100,7 +89,7 @@ async function conteneursEnMarche(_requete: FastifyRequest, reponse: FastifyRepl
   const r = await appelDocker(["ps", ...labelFilter("user_id"), "--format", format], delaisDocker.ps);
   const lignes: string[][] = [];
   if (!r.delaiDepasse && r.code === 0)
-    for (const ligne of splitlinesPy(decoderRemplace(r.sortie))) {
+    for (const ligne of outputLines(decoderRemplace(r.sortie))) {
       const parts = ligne.split("\t");
       if (parts.length >= 4) lignes.push(Array.from({ length: 7 }, (_, i) => parts[i] ?? ""));
     }
@@ -116,36 +105,30 @@ async function listerConteneurs(_requete: FastifyRequest, reponse: FastifyReply)
   if (r.delaiDepasse) throw new HttpError(502, "docker ps timeout");
   if (r.code !== 0) throw new HttpError(502, safeSlice(decoderRemplace(r.erreur).trim(), 0, 300));
   const conteneurs: unknown[] = [];
-  for (const brute of splitlinesPy(decoderUtf8Py(r.sortie))) {
+  for (const brute of outputLines(decoderUtf8Py(r.sortie))) {
     const ligne = brute.trim();
     if (!ligne) continue;
     let c: unknown;
     try {
-      c = pyJsonLoads(ligne);
+      c = JSON.parse(ligne);
     } catch (e) {
-      if (e instanceof ErreurJsonPy) continue;
-      throw e;
+      if (!(e instanceof SyntaxError)) throw e;
+      warnThrottled("sandbox: a container line was skipped", new Error("not JSON"));
+      continue;
     }
-    const nom = itemPy(c, "name");
-    if (typeof nom !== "string")
-      throw new ErreurPython("TypeError", `expected str, bytes or os.PathLike object, not ${nomTypePy(nom)}`);
+    const named = containerLineSchema.safeParse(c);
+    if (!named.success || !estDict(c)) {
+      warnThrottled("sandbox: a container line was skipped", new Error("no container name"));
+      continue;
+    }
     const ri = await appelDocker(
-      ["inspect", "--format", `${labelTpl("user_id")}|${labelTpl("username")}`, nom],
+      ["inspect", "--format", `${labelTpl("user_id")}|${labelTpl("username")}`, named.data.name],
       delaisDocker.inspect,
     );
     const etiquette = decoderUtf8Py(ri.sortie).trim();
     const i = etiquette.indexOf("|");
     const [uidTexte, nomCompte] = i < 0 ? [etiquette, ""] : [etiquette.slice(0, i), etiquette.slice(i + 1)];
-    let uid: number | null;
-    try {
-      uid = intPy(uidTexte);
-    } catch (e) {
-      if (!estErreurPython(e, "ValueError")) throw e;
-      uid = null;
-    }
-    poserCle(c as Dict, "user_id", uid);
-    poserCle(c as Dict, "username", nomCompte || null);
-    conteneurs.push(c);
+    conteneurs.push({ ...c, user_id: integerFromText(uidTexte) ?? null, username: nomCompte || null });
   }
   return reponseJson(reponse, { containers: conteneurs, count: conteneurs.length });
 }
@@ -215,7 +198,7 @@ export async function arreterInactifs(
   if (r.delaiDepasse || r.code !== 0) return [];
   const arretes: string[] = [];
   const echeance = Date.now() + delaisDocker.budgetGc;
-  for (const brut of splitlinesPy(decoderUtf8Py(r.sortie))) {
+  for (const brut of outputLines(decoderUtf8Py(r.sortie))) {
     if (Date.now() >= echeance) break;
     const nom = brut.trim();
     if (!nom) continue;

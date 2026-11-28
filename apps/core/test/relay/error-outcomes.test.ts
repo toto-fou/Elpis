@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/relay/error-outcomes.test.ts — the preview-token check on a signature that is not ASCII, and the URL readers whose catch also names the Python-shaped class. */
-import { ErreurPython, hostname, port, urlsplit, urlunsplit } from "@elpis/common";
+import { hostname, port, urlsplit, urlunsplit } from "@elpis/common";
 import { surchargerConfig } from "@elpis/config";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -30,48 +30,55 @@ afterEach(async () => {
   await hote.arreter();
 });
 
-describe("a preview token whose signature holds a non-ASCII character", () => {
-  it("checkPreviewToken and previewPathUid raise the TypeError of the Python-shaped class", () => {
+describe("a preview token whose signature is not in the canonical form", () => {
+  it("is refused as a wrong signature, whatever the characters", () => {
     const [jeton] = makePreviewToken(1);
-    const faux = `${jeton.slice(0, -1)}é`;
-    for (const appel of [() => checkPreviewToken(faux), () => previewPathUid(`/api/sandbox/pv/${faux}/a`)]) {
-      let levee: unknown;
-      try {
-        appel();
-      } catch (e) {
-        levee = e;
-      }
-      expect(levee).toBeInstanceOf(ErreurPython);
-      expect([(levee as ErreurPython).type, (levee as ErreurPython).message]).toEqual([
-        "TypeError",
-        "comparing strings with non-ASCII characters is not supported",
-      ]);
-    }
-  });
-
-  it("a wrong ASCII signature, a wrong shape or a wrong owner is a plain refusal, not a raise", () => {
-    const [jeton] = makePreviewToken(1);
-    expect(checkPreviewToken(`${jeton.slice(0, -1)}0`)).toBeNull();
-    expect(checkPreviewToken("a-b-c")).toBeNull();
+    const bon = jeton.slice(0, -32);
+    for (const sig of [
+      "é".repeat(32),
+      `${"a".repeat(31)}é`,
+      "A".repeat(32),
+      "a".repeat(31),
+      "a".repeat(33),
+      "",
+    ])
+      expect(
+        [checkPreviewToken(`${bon}${sig}`), previewPathUid(`/api/sandbox/pv/${bon}${sig}/a`)],
+        sig,
+      ).toEqual([null, null]);
     expect(checkPreviewToken(jeton)).toBe(1);
   });
 
-  it("the HTTP request answers 500 and nothing reaches the host", async () => {
+  it("the HTTP request answers the 403 expired-preview refusal and nothing reaches the host", async () => {
     const [jeton] = makePreviewToken(1);
-    const faux = encodeURIComponent(`${jeton.slice(0, -1)}é`);
-    const r = await banc.app.inject({ method: "GET", url: `/api/sandbox/pv/${faux}/a.css` });
-    expect([r.statusCode, r.headers["content-type"], r.body]).toEqual([
-      500,
-      "text/plain; charset=utf-8",
-      "Internal Server Error",
-    ]);
+    for (const bout of [encodeURIComponent("é"), "0"]) {
+      const r = await banc.app.inject({
+        method: "GET",
+        url: `/api/sandbox/pv/${jeton.slice(0, -1)}${bout}/a.css`,
+      });
+      expect([r.statusCode, r.body]).toEqual([403, '{"detail": "Aper\\u00e7u expir\\u00e9 : rechargez-le"}']);
+    }
     expect(hote.requetes).toHaveLength(0);
   });
 
-  it("a wrong ASCII signature on the same path answers the 403 expired-preview refusal", async () => {
-    const [jeton] = makePreviewToken(1);
-    const r = await banc.app.inject({ method: "GET", url: `/api/sandbox/pv/${jeton.slice(0, -1)}0/a.css` });
-    expect([r.statusCode, r.body]).toEqual([403, '{"detail": "Aper\\u00e7u expir\\u00e9 : rechargez-le"}']);
+  it("fuzz: a token is accepted only when the owner, the expiry and the signature are the issued ones", () => {
+    const options = { secret: "secret-fuzz", maintenant: 1_000 };
+    const [jeton, exp] = makePreviewToken(7, 3600, options);
+    const [uid, , sig] = jeton.split("-") as [string, string, string];
+    let graine = 11;
+    const suivant = (): number => (graine = (graine * 1103515245 + 12345) % 2147483648);
+    const alphabet = ["0", "1", "9", "a", "f", "A", "é", "-", " ", "+", "\u0660", "x"];
+    const piece = (base: string): string => {
+      const t = [...base];
+      for (let k = suivant() % 3; k > 0; k--)
+        t[suivant() % (t.length + 1)] = alphabet[suivant() % alphabet.length] ?? "";
+      return t.join("");
+    };
+    for (let i = 0; i < 3000; i++) {
+      const [a, b, c] = [piece(uid), piece(String(exp)), piece(sig)];
+      const accepte = checkPreviewToken(`${a}-${b}-${c}`, options) !== null;
+      expect(accepte, `${a}-${b}-${c}`).toBe(a === uid && b === String(exp) && c === sig);
+    }
   });
 });
 

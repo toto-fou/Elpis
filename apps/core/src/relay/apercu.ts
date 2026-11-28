@@ -2,13 +2,12 @@
 /** apps/core/src/relay/apercu.ts — jeton d'URL de l'aperçu « Web » (`/api/sandbox/pv|pvs/<jeton>/…`), port de preview_token.py. */
 import { createHash, createHmac } from "node:crypto";
 
-import { ErreurPython } from "@elpis/common";
 import { config } from "@elpis/config";
 import { egauxEnTempsConstant } from "@elpis/security";
 
 import { utilisateur } from "../accounts/routes";
 import type { Famille } from "../routes";
-import { CHEMIN_JETON_APERCU, estAscii, PREVIEW_PREFIXES } from "./chemins";
+import { CHEMIN_JETON_APERCU, PREVIEW_PREFIXES } from "./chemins";
 import { routeIntrouvable } from "@elpis/http";
 
 export const TTL_S = 3600;
@@ -35,12 +34,15 @@ function signature(corps: string, secret: string): string {
   return createHmac("sha256", cle(secret)).update(corps, "utf8").digest("hex").slice(0, 32);
 }
 
-/** `hmac.compare_digest` sur deux textes : TypeError si l'un n'est pas ASCII, longueurs différentes → faux. */
-function compareTextes(a: string, b: string): boolean {
-  if (!estAscii(a) || !estAscii(b)) {
-    throw new ErreurPython("TypeError", "comparing strings with non-ASCII characters is not supported");
-  }
-  return egauxEnTempsConstant(Buffer.from(a, "latin1"), Buffer.from(b, "latin1"));
+/** The only form a signature can take: 32 lowercase hexadecimal characters. */
+const FORME_SIGNATURE = /^[0-9a-f]{32}$/u;
+
+/** True when `sig` is the expected signature; any other form is refused before the constant-time comparison of two equal-length texts. */
+function signatureValide(sig: string, attendue: string): boolean {
+  return (
+    FORME_SIGNATURE.test(sig) &&
+    egauxEnTempsConstant(Buffer.from(sig, "latin1"), Buffer.from(attendue, "latin1"))
+  );
 }
 
 /** `(jeton, expiration epoch)`, signé avec la clé dérivée du secret de session. */
@@ -56,7 +58,7 @@ function wholeNumber(text: string): number | null {
   return Number.isSafeInteger(n) ? n : null;
 }
 
-/** Identifiant du jeton, ou `null` (forme, signature, expiré) ; une signature non ASCII lève comme en Python. */
+/** Identifier of the token, or `null` (shape, signature, expired); a signature that is not in the canonical form is refused. */
 export function checkPreviewToken(jeton: string, options: OptionsJeton = {}): number | null {
   const parties = jeton.split("-");
   if (parties.length !== 3) return null;
@@ -65,7 +67,7 @@ export function checkPreviewToken(jeton: string, options: OptionsJeton = {}): nu
   const exp = wholeNumber(expTexte);
   if (uid === null || exp === null) return null;
   const secret = options.secret ?? config.SESSION_SECRET;
-  if (!compareTextes(sig, signature(`${uid}-${exp}`, secret))) return null;
+  if (!signatureValide(sig, signature(`${uid}-${exp}`, secret))) return null;
   if (exp < (options.maintenant ?? Date.now() / 1000)) return null;
   return uid;
 }

@@ -192,7 +192,8 @@ describe("jeton d'aperçu", () => {
       .map((c) => [`${c.jeton} @${c.maintenant}`, c] as const),
   )("contrôle %s", (_n, c) => {
     const r = resultat(() => checkPreviewToken(c.jeton, options(c.maintenant)));
-    expect(r).toEqual("valeur" in c ? { valeur: c.valeur } : { erreur: c.erreur });
+    // Recorded TypeError rows: Python's compare_digest raised on a non-ASCII signature; such a signature is a plain refusal.
+    expect(r).toEqual("valeur" in c ? { valeur: c.valeur } : { valeur: null });
   });
 
   it("propriétaire d'un chemin d'aperçu", () => {

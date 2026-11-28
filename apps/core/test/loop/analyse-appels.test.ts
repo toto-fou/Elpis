@@ -72,7 +72,9 @@ describe("analyse des appels écrits en texte", () => {
     expect(obtenir(() => A.recoverToolCallsFromReasoning(t))).toStrictEqual(c.reprise);
     // Recorded TypeError rows: Python raised on a list or object as the tool name (unhashable); such a call is dropped like an unknown name.
     expect(obtenir(() => A.recoverToolCallsFromReasoning(t, CONNUS))).toStrictEqual(
-      c.reprise_connus.erreur === "TypeError" ? { valeur: "[]" } : c.reprise_connus,
+      "erreur" in c.reprise_connus && c.reprise_connus.erreur === "TypeError"
+        ? { valeur: "[]" }
+        : c.reprise_connus,
     );
     expect(obtenir(() => A.parseGlmToolBlock(t))).toStrictEqual(c.glm);
     expect(obtenir(() => A.stripParamValue(t))).toStrictEqual(c.parametre);

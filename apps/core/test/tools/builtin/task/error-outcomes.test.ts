@@ -2,9 +2,9 @@
 /** apps/core/test/tools/builtin/task/error-outcomes.test.ts — what the sub-agent code does with an unreadable JSON text, a stored agent entry that does not read and a number it cannot read. */
 import "../../../moteur-environnement";
 
-import { JSONDecodeError, jsonLoads } from "@elpis/common";
+import { brancherJournal, JSONDecodeError, jsonLoads, resetWarnThrottle } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { installerCrochetJournal } from "../../../../src/journal";
 import { SuiviOutils } from "../../../../src/tools/builtin/task/bilan";
@@ -14,12 +14,19 @@ import { normMaxIters } from "../../../../src/tools/builtin/task/fiche-agent";
 import { DEFAUTS_AGENTS, reglagesAgentsDepuis } from "../../../../src/tools/builtin/task/reglages";
 
 let lines: string[] = [];
+const warnings = vi.fn();
 
 beforeEach(() => {
   lines = [];
   installerCrochetJournal((niveau, message) => void lines.push(`${niveau} ${message}`));
+  warnings.mockClear();
+  resetWarnThrottle();
+  brancherJournal(() => ({ debug: vi.fn(), info: vi.fn(), warn: warnings, error: vi.fn() }));
 });
-afterEach(() => installerCrochetJournal(null));
+afterEach(() => {
+  installerCrochetJournal(null);
+  brancherJournal(null);
+});
 
 const DIGITS = "9".repeat(4301);
 
@@ -100,7 +107,7 @@ describe("a stored custom agent that does not read", () => {
       readOnlyUser: true,
       maxIters: agentsRoster([{ name: "agent-b", prompt: PROMPT }]).get("agent-b")?.maxIters,
     });
-    expect(lines.filter((l) => l.includes("max_iters ignored"))).toHaveLength(1);
+    expect(warnings.mock.calls.filter((c) => String(c[0]).includes("max_iters ignored"))).toHaveLength(1);
   });
 
   it("an infinite max_iters on the override of a built-in agent keeps every other field of the override", () => {

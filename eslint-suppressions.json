@@ -494,7 +494,7 @@
   },
   "apps/core/src/llm/routes.ts": {
     "elpis/no-python-shim": {
-      "count": 9
+      "count": 5
     }
   },
   "apps/core/src/loop/analyse-appels.ts": {
@@ -650,16 +650,6 @@
   "apps/core/src/observability/providers/usage.ts": {
     "elpis/no-python-shim": {
       "count": 3
-    }
-  },
-  "apps/core/src/observability/routes-usage.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/core/src/observability/routes.ts": {
-    "elpis/no-python-shim": {
-      "count": 6
     }
   },
   "apps/core/src/observability/series.ts": {
@@ -838,11 +828,6 @@
     },
     "elpis/no-silent-failure": {
       "count": 2
-    }
-  },
-  "apps/core/src/relay/http-routes.ts": {
-    "elpis/no-python-shim": {
-      "count": 4
     }
   },
   "apps/core/src/relay/identite.ts": {
@@ -1047,12 +1032,7 @@
   },
   "apps/core/src/tools/mcp/routes.ts": {
     "elpis/no-python-shim": {
-      "count": 7
-    }
-  },
-  "apps/core/src/tools/routes-openapi.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
+      "count": 3
     }
   },
   "apps/core/src/tools/routes.ts": {

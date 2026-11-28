@@ -612,7 +612,7 @@ async function lireUn(
   info["sha256"] = sha256(brut);
   Object.assign(info, conventions(brut, text, enc, Boolean(a.encoding)));
   if (a.as_base64) return ok({ ...info, format: "base64", b64: brut.toString("base64") });
-  if (text.startsWith("﻿")) text = text.slice(1);
+  if (text.startsWith("\uFEFF")) text = text.slice(1);
   const lignes = splitlinesPy(text);
   const total = lignes.length;
   info["total_lines"] = total;

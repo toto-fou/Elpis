@@ -170,8 +170,6 @@ export const AMBIGUOUS = new Map<string, readonly [string, string]>([
   ["histogrammes", ["bar", "histogram"]],
 ]);
 
-export const KIND_NAMES: readonly string[] = Object.keys(KINDS);
-
 const ALIAS_TO_KIND = new Map<string, string>();
 for (const [k, aliases] of Object.entries(KINDS)) for (const a of aliases) ALIAS_TO_KIND.set(a, k);
 

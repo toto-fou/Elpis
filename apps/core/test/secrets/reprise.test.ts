@@ -11,10 +11,10 @@ import type { OptionsInit } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import {
+  coerceToFernetKey,
   configurerChiffrement,
   configurerCoffre,
   configureAudit,
-  encrypt,
   Fernet,
   oublierConfigurationAudit,
 } from "@elpis/security";
@@ -39,6 +39,9 @@ const MIGRATION = "0028_vault_llm_images";
 const MAIN: OptionsInit = { migrations: MIGRATIONS_DU_CORE, ports: portsMigrationsDuCore() };
 const CLE_FERNET = "cle-maitre-de-la-reprise";
 const AUTRE_FERNET = "ancienne-cle-maitre-perdue";
+/** Fernet token of `text` under the master key that the environment value `key` gives. */
+const masterToken = (text: string, key = CLE_FERNET): string =>
+  new Fernet(coerceToFernetKey(key)).encrypt(Buffer.from(text, "utf8"));
 
 type Dict = Record<string, unknown>;
 
@@ -156,14 +159,14 @@ describe.each(MOTEURS)("migration des clés vers le coffre (%s)", (moteur) => {
       scope: "user",
       owner: alice,
       type: "openai",
-      enc: encrypt("sk-alice"),
+      enc: masterToken("sk-alice"),
       schema: "fernet",
     });
     const partage = await connecteur({
       scope: "shared",
       owner: null,
       type: "anthropic",
-      enc: encrypt("sk-ant-partage"),
+      enc: masterToken("sk-ant-partage"),
       schema: "fernet",
     });
     const clair = await connecteur({
@@ -191,7 +194,7 @@ describe.each(MOTEURS)("migration des clés vers le coffre (%s)", (moteur) => {
       scope: "user",
       owner: alice,
       type: "groq",
-      enc: encrypt(""),
+      enc: masterToken(""),
       schema: "fernet",
     });
     await creerSecret(
@@ -203,7 +206,7 @@ describe.each(MOTEURS)("migration des clés vers le coffre (%s)", (moteur) => {
     ecrireConfig({
       enabled: true,
       url: "http://127.0.0.1:7860",
-      api_key_enc: encrypt(JSON.stringify({ k: "sk-images", o: "http://127.0.0.1:7860" })),
+      api_key_enc: masterToken(JSON.stringify({ k: "sk-images", o: "http://127.0.0.1:7860" })),
     });
 
     const deja = crees().length;
@@ -289,7 +292,7 @@ describe.each(MOTEURS)("migration des clés vers le coffre (%s)", (moteur) => {
       scope: "user",
       owner: alice,
       type: "openai",
-      enc: encrypt("sk-a"),
+      enc: masterToken("sk-a"),
       schema: "fernet",
     });
     const enc = (await ligne(id))["api_key_enc"];
@@ -312,7 +315,7 @@ describe.each(MOTEURS)("migration des clés vers le coffre (%s)", (moteur) => {
       scope: "user",
       owner: alice,
       type: "openai",
-      enc: encrypt("sk-r"),
+      enc: masterToken("sk-r"),
       schema: "fernet",
     });
     const repli = join(dossier, "repli", ".vault.key");
@@ -327,7 +330,7 @@ describe.each(MOTEURS)("migration des clés vers le coffre (%s)", (moteur) => {
       scope: "user",
       owner: bob,
       type: "openai",
-      enc: encrypt("sk-b"),
+      enc: masterToken("sk-b"),
       schema: "fernet",
     });
     const absent = join(dossier, "repli-2", ".vault.key");
@@ -344,7 +347,7 @@ describe.each(MOTEURS)("migration des clés vers le coffre (%s)", (moteur) => {
       scope: "shared",
       owner: null,
       type: "openai",
-      enc: encrypt("sk-s"),
+      enc: masterToken("sk-s"),
       schema: "fernet",
     });
     const r = await initialiserBase(t.base);
@@ -357,9 +360,7 @@ describe.each(MOTEURS)("migration des clés vers le coffre (%s)", (moteur) => {
 
   it("au démarrage suivant : une clé gardée illisible est rangée dès que l'ancienne clé maître revient", async () => {
     await avantMiseAJour();
-    configurerChiffrement({ cleEnv: AUTRE_FERNET, fichierCle: join(dossier, ".encryption_key") });
-    const ancienne = encrypt("sk-revenue");
-    configurerChiffrement({ cleEnv: CLE_FERNET, fichierCle: join(dossier, ".encryption_key") });
+    const ancienne = masterToken("sk-revenue", AUTRE_FERNET);
     const id = await connecteur({
       scope: "user",
       owner: bob,
@@ -394,7 +395,7 @@ describe.each(MOTEURS)("migration des clés vers le coffre (%s)", (moteur) => {
     ecrireConfig({
       enabled: true,
       url: "http://[::1]:7860/sdcpp",
-      api_key_enc: encrypt(JSON.stringify({ k: "sk-v6", o: "http://::1:7860" })),
+      api_key_enc: masterToken(JSON.stringify({ k: "sk-v6", o: "http://::1:7860" })),
     });
     await reprendreAuDemarrage(t.base, { ...r, appliquees: [] }, journal("test"));
     const l = (await lireLigneParNom(t.base, null, NOM_CLE_IMAGES)) as LigneSecret;
@@ -408,7 +409,7 @@ describe.each(MOTEURS)("migration des clés vers le coffre (%s)", (moteur) => {
       scope: "user",
       owner: alice,
       type: "openai",
-      enc: encrypt("sk-fernet"),
+      enc: masterToken("sk-fernet"),
       schema: "fernet",
     });
     const clair = await connecteur({
@@ -421,7 +422,7 @@ describe.each(MOTEURS)("migration des clés vers le coffre (%s)", (moteur) => {
     ecrireConfig({
       enabled: true,
       url: "http://127.0.0.1:7860",
-      api_key_enc: encrypt(JSON.stringify({ k: "sk-images", o: "http://127.0.0.1:7860" })),
+      api_key_enc: masterToken(JSON.stringify({ k: "sk-images", o: "http://127.0.0.1:7860" })),
     });
     writeFileSync(join(dossier, ".encryption_key"), "");
     configurerChiffrement({ fichierCle: join(dossier, ".encryption_key") });
@@ -448,7 +449,7 @@ describe.each(MOTEURS)("migration des clés vers le coffre (%s)", (moteur) => {
       scope: "user",
       owner: alice,
       type: "openai",
-      enc: encrypt("sk-absente"),
+      enc: masterToken("sk-absente"),
       schema: "fernet",
     });
     const fichier = join(dossier, "sans-cle", ".encryption_key");
@@ -470,7 +471,7 @@ describe.each(MOTEURS)("migration des clés vers le coffre (%s)", (moteur) => {
     ecrireConfig({
       enabled: true,
       url: "http://127.0.0.1:7860",
-      api_key_enc: encrypt(JSON.stringify({ k: "sk-images", o: "http://127.0.0.1:7860" })),
+      api_key_enc: masterToken(JSON.stringify({ k: "sk-images", o: "http://127.0.0.1:7860" })),
     });
     const r = await initialiserBase(t.base, { migrations: MIGRATIONS_DU_CORE });
     expect([r.echec, r.appliquees, r.differees]).toEqual([null, [MIGRATION], []]);
@@ -490,7 +491,7 @@ describe.each(MOTEURS)("migration des clés vers le coffre (%s)", (moteur) => {
           scope: "user",
           owner: alice,
           type: "openai",
-          enc: encrypt(cle),
+          enc: masterToken(cle),
           schema: "fernet",
         }),
       );
@@ -501,7 +502,7 @@ describe.each(MOTEURS)("migration des clés vers le coffre (%s)", (moteur) => {
     const avantPerdu = await lie(perdu);
     const reecrire = (id: number, cle: string): Promise<unknown> =>
       t.base.run("UPDATE llm_connectors SET api_key_enc = ?, key_scheme = 'fernet' WHERE id = ?", [
-        encrypt(cle),
+        masterToken(cle),
         id,
       ]);
     await reecrire(meme, "sk-un");
@@ -528,7 +529,7 @@ describe.each(MOTEURS)("migration des clés vers le coffre (%s)", (moteur) => {
       userId: null,
       username: null,
     });
-    const sceau = (k: string): string => encrypt(JSON.stringify({ k, o: "http://127.0.0.1:7860" }));
+    const sceau = (k: string): string => masterToken(JSON.stringify({ k, o: "http://127.0.0.1:7860" }));
     const copie = cheminCopieConfigJson();
     const r = {
       appliquees: [],
@@ -558,7 +559,7 @@ describe.each(MOTEURS)("migration des clés vers le coffre (%s)", (moteur) => {
       userId: null,
       username: null,
     });
-    const sceau = encrypt(JSON.stringify({ k: "sk-coffre", o: "http://127.0.0.1:7860" }));
+    const sceau = masterToken(JSON.stringify({ k: "sk-coffre", o: "http://127.0.0.1:7860" }));
     const r = {
       appliquees: [],
       echec: null,
@@ -586,7 +587,7 @@ describe.each(MOTEURS)("migration des clés vers le coffre (%s)", (moteur) => {
     "SQLite : anciennes clés effacées des pages (secure_delete pendant la reprise, réglage d'avant remis)",
     async () => {
       await avantMiseAJour();
-      const jeton = encrypt("sk-residu-0123456789");
+      const jeton = masterToken("sk-residu-0123456789");
       const id = await connecteur({
         scope: "shared",
         owner: null,

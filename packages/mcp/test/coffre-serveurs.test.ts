@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import type { Base } from "@elpis/db";
-import { configurerChiffrement, encrypt, Fernet } from "@elpis/security";
+import { configurerChiffrement, Fernet } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
@@ -37,12 +37,16 @@ const BASE = {} as Base;
 const MOI = { userId: 7, username: "moi" };
 let sim: CoffreSimule;
 let dossier: string;
+let masterKey = "";
+/** Fernet token of `text` under the instance's master key. */
+const masterToken = (text: string): string => new Fernet(masterKey).encrypt(Buffer.from(text, "utf8"));
 
 beforeEach(() => {
   sim = coffreSimule();
   brancherCoffreMcp(sim.coffre);
   dossier = mkdtempSync(join(tmpdir(), "elpis-mcp-coffre-"));
-  configurerChiffrement({ cleEnv: Fernet.generateKey(), fichierCle: join(dossier, ".encryption_key") });
+  masterKey = Fernet.generateKey();
+  configurerChiffrement({ cleEnv: masterKey, fichierCle: join(dossier, ".encryption_key") });
 });
 
 afterEach(() => {
@@ -103,10 +107,10 @@ describe("reprise des anciens champs", () => {
       id: "a",
       type: "http",
       auth_mode: "bearer",
-      auth_enc: encrypt("t"),
+      auth_enc: masterToken("t"),
       key_scheme: "fernet",
       headers_enc: autre,
-      env_enc: encrypt('[{"name": "E", "value": "e"}]'),
+      env_enc: masterToken('[{"name": "E", "value": "e"}]'),
       extra_scheme: "fernet",
       authorization: "Bearer ignoré",
     };
@@ -286,9 +290,9 @@ describe("anciens secrets encore en place (revue V3c)", () => {
     visible: true,
     auth_mode: "bearer",
     auth_user: "",
-    auth_enc: encrypt("tok-f"),
+    auth_enc: masterToken("tok-f"),
     key_scheme: "fernet",
-    headers_enc: encrypt('[{"name": "X-Tenant", "value": "acme"}]'),
+    headers_enc: masterToken('[{"name": "X-Tenant", "value": "acme"}]'),
     extra_scheme: "fernet",
     secret_error: "not_migrated",
   });

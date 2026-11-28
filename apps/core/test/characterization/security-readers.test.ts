@@ -1,20 +1,14 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/characterization/security-readers.test.ts — how the core reads `app.encryption_key` of config.json into the master key (read-only and creating lookups, with each other key source), and what an undecodable logo data-URI gives. */
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+/** apps/core/test/characterization/security-readers.test.ts — how the core reads `app.encryption_key` of config.json into the master key (read-only lookup, with each other key source), and what an undecodable logo data-URI gives. */
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import { resetWarnThrottle } from "@elpis/common";
 import { invalidateConfigCache, rechargerConfig, surchargerConfig } from "@elpis/config";
-import {
-  brancherJournal,
-  cleFernetPresente,
-  decryptStrict,
-  encrypt,
-  EncryptionUnavailable,
-  Fernet,
-} from "@elpis/security";
+import { brancherJournal, cleFernetPresente, decryptStrict, Fernet } from "@elpis/security";
 
 import { creerApp } from "../../src/app";
 import { configurerSecuriteDuCore } from "../../src/securite";
@@ -84,74 +78,55 @@ const FORMS: [string, string, Kind, string?][] = [
 ];
 
 type Context = "nothing else" | "key file" | "explicit file" | "environment";
-/** Key used by the read-only lookup (`cleFernetPresente`, `decryptStrict`) and by the creating one (`encrypt`); `config` is the key derived from the config text. */
-type Used =
-  "config" | "file" | "explicit" | "env" | "none" | "new key file" | "refused" | "throws ValueError";
-const EXPECTED: Record<Kind, Record<Context, [Used, Used]>> = {
-  unset: {
-    "nothing else": ["none", "new key file"],
-    "key file": ["file", "file"],
-    "explicit file": ["explicit", "explicit"],
-    environment: ["env", "env"],
-  },
-  text: {
-    "nothing else": ["config", "config"],
-    "key file": ["config", "config"],
-    "explicit file": ["config", "explicit"],
-    environment: ["env", "env"],
-  },
+/** Key used by the read-only lookup (`cleFernetPresente`, `decryptStrict`); `config` is the key derived from the config text. */
+type Used = "config" | "file" | "explicit" | "env" | "none" | "throws ValueError";
+const EXPECTED: Record<Kind, Record<Context, Used>> = {
+  unset: { "nothing else": "none", "key file": "file", "explicit file": "explicit", environment: "env" },
+  text: { "nothing else": "config", "key file": "config", "explicit file": "config", environment: "env" },
   "lone surrogate": {
-    "nothing else": ["none", "refused"],
-    "key file": ["none", "refused"],
-    "explicit file": ["none", "explicit"],
-    environment: ["env", "env"],
+    "nothing else": "none",
+    "key file": "none",
+    "explicit file": "none",
+    environment: "env",
   },
-  "not text": {
-    "nothing else": ["none", "refused"],
-    "key file": ["none", "refused"],
-    "explicit file": ["none", "explicit"],
-    environment: ["env", "env"],
-  },
+  "not text": { "nothing else": "none", "key file": "none", "explicit file": "none", environment: "env" },
 };
 
 /** Rows whose outcome this step changes: form, context, base outcome, outcome now, reason. */
-const FORMS_CHANGED: [string, Context, [Used, Used], [Used, Used], string][] = [
+const FORMS_CHANGED: [string, Context, Used, Used, string][] = [
   [
     "lone surrogate",
     "nothing else",
-    ["throws ValueError", "throws ValueError"],
-    ["none", "refused"],
-    "a key text with no UTF-8 form is refused (CRITICAL on the creating lookup), never thrown",
+    "throws ValueError",
+    "none",
+    "a key text with no UTF-8 form is refused, never thrown",
   ],
   [
     "lone surrogate",
     "key file",
-    ["throws ValueError", "throws ValueError"],
-    ["none", "refused"],
-    "a key text with no UTF-8 form is refused (CRITICAL on the creating lookup), never thrown",
+    "throws ValueError",
+    "none",
+    "a key text with no UTF-8 form is refused, never thrown",
   ],
   [
     "lone surrogate",
     "explicit file",
-    ["throws ValueError", "explicit"],
-    ["none", "explicit"],
+    "throws ValueError",
+    "none",
     "a key text with no UTF-8 form is refused, never thrown",
   ],
 ];
 
-const NEW_KEY_FILE =
-  "WARNING [encryption] Nouvelle clé de chiffrement créée dans <row>/db/.encryption_key : la sauvegarder avec la base.";
-const NOT_TEXT =
-  "CRITICAL [encryption] app.encryption_key de config.json n'est pas un texte : clé refusée (l'écrire entre guillemets).";
-const NOT_WELL_FORMED =
-  "CRITICAL [encryption] app.encryption_key (config.json): the key text is not well-formed Unicode (lone surrogate): key refused, encryption unavailable.";
 /** Changed: config.json is read by its schema at boot, which traces a key that is not text by its path (never its value); base: no line. Rows: the 12 forms of kind "not text", in each of the 4 contexts. */
 const CONFIG_FALLBACK =
   "WARNING [config] config.json › app.encryption_key: expected text; restrictive value used";
 const CONFIG_LOG_CHANGED_ROWS = 12 * 4;
 const configLogsOf = (kind: Kind): string[] => (kind === "not text" ? [CONFIG_FALLBACK] : []);
-const IGNORED =
-  "WARNING [encryption] app.encryption_key de config.json ignorée : la clé vient de APP_ENCRYPTION_KEY_PATH (installation).";
+/** Changed: the read-only lookup traces a refused config.json key by its reason class; base: no line. Rows: kinds "not text" and "lone surrogate", outside the environment context. */
+const CONFIG_REFUSED =
+  "WARNING [encryption] legacy master key: app.encryption_key (config.json) refused (malformed): Error: no master key";
+const refusalLogsOf = (kind: Kind, context: Context): string[] =>
+  (kind === "not text" || kind === "lone surrogate") && context !== "environment" ? [CONFIG_REFUSED] : [];
 
 /** Log lines of the given domains as `LEVEL [domain] message`, with the row folder written `<row>`. */
 function captureLines(row: string): string[] {
@@ -180,25 +155,12 @@ function captureLines(row: string): string[] {
   return lines;
 }
 
-/** Which candidate key opens `token`, by name. */
-function keyOf(token: string, candidates: Record<string, string>): string | undefined {
-  for (const [name, key] of Object.entries(candidates)) {
-    try {
-      new Fernet(key).decrypt(token);
-      return name;
-    } catch (e) {
-      if (!(e instanceof Error) || e.name !== "InvalidToken") throw e;
-    }
-  }
-  return undefined;
-}
-
-/** One row: config.json holding the form, the context's other key source, then both lookups and their log lines. */
+/** One row: config.json holding the form, the context's other key source, then the read-only lookup and its log lines. */
 function run(
   file: string,
   context: Context,
   derived: string | undefined,
-): { used: [string, string]; logs: string[]; configLogs: string[] } {
+): { used: string; logs: string[]; configLogs: string[] } {
   const row = mkdtempSync(join(root, "row-"));
   writeFileSync(join(root, "config.json"), file);
   process.env["APP_DB_PATH"] = join(row, "db", "app.db");
@@ -215,6 +177,7 @@ function run(
   const configLines = captureLines(row);
   rechargerConfig();
   const configLogs = configLines.filter((l) => l.includes("encryption_key"));
+  resetWarnThrottle();
   configurerSecuriteDuCore(env);
   const logs = captureLines(row);
   const candidates: Record<string, string> = {
@@ -242,16 +205,7 @@ function run(
   } catch (e) {
     existing = `throws ${e instanceof Error ? e.name : String(e)}`;
   }
-  let resolved: string;
-  try {
-    const token = encrypt("probe");
-    resolved =
-      keyOf(token, candidates) ?? (existsSync(join(row, "db", ".encryption_key")) ? "new key file" : "other");
-  } catch (e) {
-    resolved =
-      e instanceof EncryptionUnavailable ? "refused" : `throws ${e instanceof Error ? e.name : String(e)}`;
-  }
-  return { used: [existing, resolved], logs: [...logs], configLogs };
+  return { used: existing, logs: [...logs], configLogs };
 }
 
 function fileWith(label: string, json: string): string {
@@ -260,7 +214,7 @@ function fileWith(label: string, json: string): string {
   return `{"app":{"encryption_key":${json}}}`;
 }
 
-describe("app.encryption_key: form → key used by the read-only and the creating lookup, log lines", () => {
+describe("app.encryption_key: form → key used by the read-only lookup, log lines", () => {
   it("changed rows: 3 outcomes, and the config log line of 48 rows", () => {
     expect(FORMS_CHANGED).toHaveLength(3);
     expect(FORMS.filter(([, , kind]) => kind === "not text").length * 4).toBe(CONFIG_LOG_CHANGED_ROWS);
@@ -270,31 +224,18 @@ describe("app.encryption_key: form → key used by the read-only and the creatin
     }
   });
 
-  for (const context of ["nothing else", "key file", "environment"] as const) {
+  for (const context of ["nothing else", "key file", "explicit file", "environment"] as const) {
     describe(context, () => {
       for (const [label, json, kind, derived] of FORMS) {
         it(label, () => {
           const r = run(fileWith(label, json), context, derived);
           expect(r.used).toEqual(EXPECTED[kind][context]);
-          const created = EXPECTED[kind][context][1] === "new key file";
-          const refused = EXPECTED[kind][context][1] === "refused";
-          const refusal = kind === "lone surrogate" ? NOT_WELL_FORMED : NOT_TEXT;
-          expect(r.logs).toEqual(created ? [NEW_KEY_FILE] : refused ? [refusal] : []);
+          expect(r.logs).toEqual(refusalLogsOf(kind, context));
           expect(r.configLogs).toEqual(configLogsOf(kind));
         });
       }
     });
   }
-
-  it("explicit file: every form gives the explicit key to the creating lookup; the read-only lookup reads a text first; one warning per process, at the first form that holds a value", () => {
-    const seen = FORMS.map(([label, json, kind, derived]) => {
-      const r = run(fileWith(label, json), "explicit file", derived);
-      expect(r.used, label).toEqual(EXPECTED[kind]["explicit file"]);
-      expect(r.configLogs, label).toEqual(configLogsOf(kind));
-      return [label, r.logs] as const;
-    });
-    expect(seen.filter(([, logs]) => logs.length > 0)).toEqual([["blank text", [IGNORED]]]);
-  });
 });
 
 describe("logo stored as a data-URI whose base64 does not decode: no stored logo", () => {

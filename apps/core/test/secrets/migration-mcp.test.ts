@@ -16,7 +16,6 @@ import {
   configurerChiffrement,
   configurerCoffre,
   configureAudit,
-  encrypt,
   Fernet,
   oublierConfigurationAudit,
 } from "@elpis/security";
@@ -48,8 +47,14 @@ const autreCle = (clair: string): string =>
 const paires = (p: Record<string, string>): string =>
   JSON.stringify(Object.entries(p).map(([name, value]) => ({ name, value })));
 
+let masterKey = "";
+/** Fernet token of `text` under the instance's master key, or under `key`. */
+const masterToken = (text: string, key = masterKey): string =>
+  new Fernet(key).encrypt(Buffer.from(text, "utf8"));
+
 function cles(): void {
-  configurerChiffrement({ cleEnv: Fernet.generateKey(), fichierCle: join(dossier, ".encryption_key") });
+  masterKey = Fernet.generateKey();
+  configurerChiffrement({ cleEnv: masterKey, fichierCle: join(dossier, ".encryption_key") });
   configurerCoffre({
     cleEnv: randomBytes(32).toString("base64"),
     systeme: join(dossier, "absente.key"),
@@ -102,9 +107,9 @@ describe.each(MOTEURS)("0029_vault_mcp (%s)", (moteur) => {
         visible: true,
         auth_mode: "bearer",
         auth_user: "",
-        auth_enc: encrypt("jeton-f1"),
+        auth_enc: masterToken("jeton-f1"),
         key_scheme: "fernet",
-        headers_enc: encrypt(paires({ "X-A": "ha" })),
+        headers_enc: masterToken(paires({ "X-A": "ha" })),
         env_enc: "",
         extra_scheme: "fernet",
       },
@@ -131,7 +136,7 @@ describe.each(MOTEURS)("0029_vault_mcp (%s)", (moteur) => {
         auth_enc: "",
         key_scheme: "plain",
         headers_enc: "",
-        env_enc: encrypt(paires({ TOKEN: "e" })),
+        env_enc: masterToken(paires({ TOKEN: "e" })),
         extra_scheme: "fernet",
       },
       {
@@ -142,7 +147,7 @@ describe.each(MOTEURS)("0029_vault_mcp (%s)", (moteur) => {
         auth_mode: "raw",
         auth_enc: illisible,
         key_scheme: "fernet",
-        headers_enc: encrypt(paires({ "X-C": "hc" })),
+        headers_enc: masterToken(paires({ "X-C": "hc" })),
         extra_scheme: "fernet",
       },
       {
@@ -179,9 +184,9 @@ describe.each(MOTEURS)("0029_vault_mcp (%s)", (moteur) => {
       "http",
       "https://s/mcp",
       "bearer",
-      encrypt("ps"),
+      masterToken("ps"),
       "fernet",
-      encrypt(paires({ "X-S": "hs" })),
+      masterToken(paires({ "X-S": "hs" })),
       "fernet",
     ]);
     partageIllisible = await partage([
@@ -385,8 +390,7 @@ describe.each(MOTEURS)("0029_vault_mcp (%s)", (moteur) => {
   it("fichier de clé Fernet absent : aucune clé créée, chiffrés gardés et signalés, clair repris ; la reprise au démarrage les rattrape une fois la clé rétablie", async () => {
     const cleFernet = Fernet.generateKey();
     const fichier = join(dossier, "user_db", ".encryption_key");
-    configurerChiffrement({ cleEnv: cleFernet, fichierCle: fichier });
-    const f1 = encrypt("jeton-k");
+    const f1 = masterToken("jeton-k", cleFernet);
     await t.base.run("UPDATE users SET settings_json=? WHERE id=?", [
       JSON.stringify({
         mcp_servers: [

@@ -10,7 +10,6 @@ import { cBoxplot, cCalendar, cCandlestick, cHeatmap, cHistogram, cScatter } fro
 import { cGantt, cWaterfall } from "./compile/temporel";
 import type { Spec } from "./spec";
 
-export { fr } from "./compile/commun";
 export type { Opt } from "./compile/commun";
 export { echapperHtml } from "./compile/temporel";
 

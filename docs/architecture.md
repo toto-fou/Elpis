@@ -502,7 +502,7 @@ longer than 30 s is logged with the holder.
 | `P` → `P/work` migration | `P/.work-migrating.lock` | none | 120 s | yes |
 | Schema creation | `<database folder>/.init_db.lock` | none | 120 s | yes |
 | Startup cleanup | `<database folder>/.startup_cleanup.lock` | one attempt (taken: skip) | 120 s | yes |
-| Session secret, encryption key | `<database folder>/.session_secret.lock`, `.encryption_key.lock` | none | 120 s | no |
+| Session secret | `<database folder>/.session_secret.lock` | none | 120 s | no |
 
 ---
 

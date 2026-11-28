@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/test/securite-chiffrement-identifiants.test.ts — anciens mots de passe de sites chiffrés (Fernet) : jamais déchiffrés ni joints par pw_session, rien écrit ; l'hôte ne charge aucune clé de chiffrement (le core déchiffre les lignes reprises dans le coffre). */
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -10,7 +10,7 @@ import { initialiserBase, ouvrirBase } from "@elpis/db";
 import type { Base } from "@elpis/db";
 import { ouvrirEnMemoire, ServeurOutils } from "@elpis/mcp-tools";
 import type { ConnexionEnMemoire } from "@elpis/mcp-tools";
-import { configurerChiffrement, encrypt } from "@elpis/security";
+import { cleFernetPresente, coerceToFernetKey, configurerChiffrement, Fernet } from "@elpis/security";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ClientBrut } from "../../../packages/mcp-tools/test/aides";
@@ -82,7 +82,7 @@ function octetsDeLaBase(): Buffer {
 
 describe("pw_session : ancien mot de passe chiffré jamais rejoint", () => {
   it("ligne Fernet de l'origine : ni déchiffrée ni jointe, la ligne reste telle quelle et le fichier ne porte aucun clair", async () => {
-    const jeton = encrypt(MDP);
+    const jeton = new Fernet(coerceToFernetKey("cle-de-test")).encrypt(Buffer.from(MDP, "utf8"));
     await base.run(
       "INSERT INTO ax_credentials (owner, site, username, password, last_ok, use_count) VALUES ('alice', ?, 'compte-site', ?, 1000.5, 4)",
       [SITE, jeton],
@@ -114,14 +114,13 @@ describe("base de l'hôte : aucune clé de chiffrement", () => {
     invalidateConfigCache();
   });
 
-  it("ouvrir la base ne pointe jamais la clé héritée près d'elle : aucun `.encryption_key` créé", async () => {
+  it("opening the host base never points the legacy key lookup at its own folder", async () => {
     vi.stubEnv("APP_ENCRYPTION_KEY", "");
     configurerChiffrement({ cleEnv: "", fichierCle: FICHIER });
     const d = basePropre();
+    writeFileSync(path.join(d, ".encryption_key"), Fernet.generateKey());
     await ouvrirBaseHote(() => journalMuet);
     expect(baseHote()).not.toBeNull();
-    encrypt(MDP);
-    expect(existsSync(path.join(d, ".encryption_key"))).toBe(false);
-    expect(existsSync(FICHIER)).toBe(true);
+    expect(cleFernetPresente()).toBe(false);
   });
 });

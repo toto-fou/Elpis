@@ -4,16 +4,13 @@ export {
   coerceToFernetKey,
   cleFernetPresente,
   configurerChiffrement,
-  decrypt,
   decryptStrict,
   deriveFernetKey,
-  encrypt,
   EncryptionUnavailable,
   encryptionKeyPath,
   estJetonFernet,
   Fernet,
   InvalidToken,
-  loadOrCreateKey,
 } from "./chiffrement";
 export type { SourceCle } from "./chiffrement";
 export * from "./coffre";

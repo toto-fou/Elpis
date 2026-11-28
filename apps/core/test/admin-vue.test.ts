@@ -70,6 +70,12 @@ const FACT_DIFFERENCES: Readonly<Record<number, readonly [Record<string, unknown
     },
     "backup.remote.timeout_sec that is not a number no longer hides the remote backup settings: they are read as the remote backup reads them",
   ],
+  18: [
+    {
+      sauvegarde: '{"at": 1799996000.0, "remote_enabled": true, "remote_failed": false, "remote_error": ""}',
+    },
+    "a last_send.at that is not a number does not hide the remote backup settings: the remote backup reads the rest",
+  ],
   20: [
     {
       sauvegarde: '{"at": 1799999999.0, "remote_enabled": false, "remote_failed": true, "remote_error": ""}',

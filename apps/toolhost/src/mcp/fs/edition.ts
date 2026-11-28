@@ -464,7 +464,7 @@ function action(ed: unknown): string {
   return texteOuVide(ed["action"], "strip").trim().toLowerCase();
 }
 
-/** `(x or "")` d'une chaîne attendue ; un autre type lève l'AttributeError de la méthode appelée ensuite. */
+/** `(x or "")` d'une chaîne attendue ; un autre type lève un `TypeError` au texte de la méthode appelée ensuite. */
 function texteOuVide(v: unknown, methode = "lower"): string {
   if (v === null || v === undefined || v === "" || v === false || v === 0) return "";
   if (typeof v !== "string") throw new TypeError(`'${nomType(v)}' object has no attribute '${methode}'`);

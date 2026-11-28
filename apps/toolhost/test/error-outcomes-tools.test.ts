@@ -12,7 +12,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BacTest, dossierTemporaire, PYTHON } from "@elpis/fichiers/test";
 import { Espace, installerFabriqueEspace } from "../src/mcp/espace";
 import { outilsFs } from "../src/mcp/fs/famille";
-import { cheminSur, depotSur, fichierDuDepot, refSure } from "../src/mcp/git/commun";
+import {
+  cheminSur,
+  depotSur,
+  executer,
+  fichierDuDepot,
+  politique,
+  refSure,
+  rejeter,
+} from "../src/mcp/git/commun";
+import type { CompteGit } from "../src/mcp/git/commun";
+import { ToolRefusal } from "../src/tool-refusal";
 import { familleGit } from "../src/mcp/git/famille";
 import { octetsSous } from "../src/mcp/git/requete";
 
@@ -296,12 +306,25 @@ describe.skipIf(!PYTHON)("code outline: failures shown as an error element", () 
     }
   };
 
-  it("a YAML task or play named by a number or a boolean shows that name as text", async () => {
+  it("a YAML task or play named by a number or a boolean shows that name as written, at its own line", async () => {
     expect(await outline("play.yml", "- name: 5\n  debug:\n    msg: x\n")).toEqual([
       { kind: "task", name: "5", line: 1 },
     ]);
     expect(await outline("flag.yml", "- name: true\n  debug:\n    msg: x\n")).toEqual([
       { kind: "task", name: "true", line: 1 },
+    ]);
+    const spellings = ["2.0", "1e3", "0x1F", ".inf", "0o17", "1_000", ".nan"];
+    const text = spellings.map((n) => `- name: ${n}\n  debug: x\n`).join("");
+    expect(await outline("forms.yml", text)).toEqual(
+      spellings.map((n, i) => ({ kind: "task", name: n, line: 2 * i + 1 })),
+    );
+    expect(await outline("hosts.yml", "- hosts: 5\n  name: 7\n  tasks: []\n")).toEqual([
+      {
+        kind: "play",
+        name: "7",
+        line: 2,
+        children: [{ kind: "section", name: "tasks", line: 3, children: [] }],
+      },
     ]);
     expect(
       await outline("play2.yml", "- hosts: all\n  name: 7\n  tasks:\n    - name: 1.5\n      debug: x\n"),
@@ -317,10 +340,17 @@ describe.skipIf(!PYTHON)("code outline: failures shown as an error element", () 
     ]);
   });
 
-  it("a YAML task named by a list is an outline failure", async () => {
-    expect(await outline("list.yml", "- name: [a, b]\n  debug: x\n")).toEqual([
+  it("a YAML task, play or module named by a list, a map or binary data is an outline failure", async () => {
+    const failure = [
       { kind: "error", name: "outline_failed", line: 1, message: "TypeError: unsupported YAML name" },
-    ]);
+    ];
+    expect(await outline("list.yml", "- name: [a, b]\n  debug: x\n")).toEqual(failure);
+    expect(await outline("map.yml", "- name: {a: 1}\n  debug: x\n")).toEqual(failure);
+    expect(await outline("bin.yml", "- name: !!binary aGk=\n  debug: x\n")).toEqual(failure);
+    expect(await outline("mod.yml", "- [a]: x\n")).toEqual(failure);
+    expect(await outline("play.yml", "- hosts: all\n  handlers:\n    - name: [a]\n      debug: x\n")).toEqual(
+      failure,
+    );
   });
 
   it("a YAML key that is not a scalar carries a TypeError text; duplicate keys are a yaml_error", async () => {
@@ -583,17 +613,17 @@ describe.skipIf(!PYTHON)("git tools: guard refusals", () => {
 });
 
 describe.skipIf(!PYTHON)("git guards called directly: the refusal text and its type of failure", () => {
-  const refuse = (f: () => unknown): { name: string; message: string } => {
+  const refuse = (f: () => unknown): Error => {
     try {
       f();
     } catch (e) {
-      const x = e as Error;
-      return { name: x.constructor.name, message: x.message };
+      expect(e).toBeInstanceOf(ToolRefusal);
+      return e as Error;
     }
     throw new Error("not refused");
   };
 
-  it("each guard refuses with a text and no data; the messages are what the tools above show", () => {
+  it("each guard refuses with a ToolRefusal and a text without data; the messages are what the tools above show", () => {
     expect(refuse(() => refSure("")).message).toBe("ref required");
     expect(refuse(() => refSure("-x")).message).toBe("ref cannot start with '-'");
     expect(refuse(() => cheminSur("")).message).toBe(
@@ -605,6 +635,33 @@ describe.skipIf(!PYTHON)("git guards called directly: the refusal text and its t
     expect(refuse(() => fichierDuDepot("", "a/../../b")).message).toBe(
       "Invalid path: 'a/../../b'. '..' (path traversal) is blocked. Use only paths inside the repo root.",
     );
+    expect(refuse(() => fichierDuDepot("", ".")).message).toBe("path outside repo");
+    expect(refuse(() => rejeter(["git", "a;b"])).message).toBe("Shell chars forbidden in git args");
+  });
+
+  it("a command that does not start with git is refused before anything runs", async () => {
+    const e = await executer({} as unknown as CompteGit, "proj", ["ls"]).then(
+      () => null,
+      (x: unknown) => x,
+    );
+    expect(e).toBeInstanceOf(ToolRefusal);
+    expect((e as Error).message).toBe("git command expected");
+  });
+
+  it("an agent failure while reading the branch policy is a ToolRefusal policy_unreadable; a missing policy file gives the defaults", async () => {
+    const space = new Espace(sandbox.sandboxPath, 7, new AgentClient(sandbox));
+    const account = { esp: space } as unknown as CompteGit;
+    const read = vi.spyOn(space, "lire").mockRejectedValue(new AgentError("agent_down", "x"));
+    const e = await politique(account, "proj").then(
+      () => null,
+      (x: unknown) => x,
+    );
+    expect(e).toBeInstanceOf(ToolRefusal);
+    expect((e as Error).message).toBe(
+      "policy_unreadable: agent_down — the branch policy of this repo could not be read; retry in a moment",
+    );
+    read.mockRejectedValue(new AgentError("not_found", "x"));
+    expect((await politique(account, "proj")).protected_branches).toContain("main");
   });
 
   it("depotSur refuses a tilde repo of an unknown account with the plain Error of the home lookup", async () => {
@@ -624,6 +681,7 @@ describe.skipIf(!PYTHON)("git guards called directly: the refusal text and its t
       () => null,
       (x: unknown) => x as Error,
     );
+    expect(e).toBeInstanceOf(ToolRefusal);
     expect(e?.message).toBe(
       "repo_unavailable: agent_down — the sandbox could not be reached; retry in a moment",
     );

@@ -570,7 +570,7 @@ export interface Politique {
   allowed_agent_prefixes: string[];
 }
 
-/** `_load_repo_policy` : défauts que `.git-tool-policy.json` (64 Kio, lu par l'agent) peut RENFORCER, jamais assouplir ; agent injoignable → `ValueError`. */
+/** `_load_repo_policy` : défauts que `.git-tool-policy.json` (64 Kio, lu par l'agent) peut RENFORCER, jamais assouplir ; agent injoignable → `ToolRefusal`. */
 export async function politique(c: CompteGit, rp: string): Promise<Politique> {
   const pol: Politique = {
     protected_branches: [...DEFAULT_PROTECTED_BRANCHES],

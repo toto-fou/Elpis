@@ -38,7 +38,7 @@ export function octetsRemplaces(s: string): Buffer {
   return Buffer.from(s.replace(DEMI_PAIRE, "?"), "utf-8");
 }
 
-/** `len(s.encode())` : UTF-8 strict, `UnicodeEncodeError` (ValueError) du Python sur une demi-paire isolée. */
+/** `len(s.encode())`: strict UTF-8 length; a lone surrogate gives a `Utf8EncodeError` with its position. */
 function longueurStricte(s: string): number {
   const pos: number[] = [];
   let i = 0;
@@ -86,7 +86,7 @@ async function contenuHistorique(esp: Espace, rel: string): Promise<ContenuHisto
   }
 }
 
-/** `_write_atomic` : verrou de fichier partagé, mode du fichier remplacé conservé ; refus de l'agent → `ValueError(code)`. */
+/** `_write_atomic` : verrou de fichier partagé, mode du fichier remplacé conservé ; an agent refusal becomes a `ToolRefusal` carrying its code. */
 async function ecrireAtomique(esp: Espace, rel: string, contenu: string): Promise<void> {
   const b = octetsRemplaces(contenu);
   if (b.length > MAX_FILE_WRITE) throw new ToolRefusal(`too_large: ${b.length}B`);
@@ -197,7 +197,7 @@ async function ecrireDepot(c: CompteGit, a: ArgsEcritureGit): Promise<Dict> {
   return errGit("unknown action", "Use: write|replace");
 }
 
-/** `git_write` : `ValueError`, fichier absent ou dossier → enveloppe de leur message ; toute autre panne → `unexpected: …`. */
+/** `git_write`: a `ToolRefusal` or `Utf8EncodeError` → enveloppe de leur message ; toute autre panne → `unexpected: …`. */
 export async function gitWrite(c: CompteGit, a: ArgsEcritureGit): Promise<Dict> {
   try {
     return await ecrireDepot(c, a);

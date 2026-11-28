@@ -147,7 +147,7 @@ export class SessionCalcul {
     return resultat(await this.executer({ op: "docx", donnees }, delaiMs), "docx");
   }
 
-  /** Recherche d'un motif compilé ; échéance dépassée : thread tué, `ValueError` lue par le modèle, et plus aucune recherche pour cet appel. */
+  /** Recherche d'un motif compilé ; échéance dépassée : thread tué, `ToolRefusal` lue par le modèle, et plus aucune recherche pour cet appel. */
   private async regex<T extends ResultatRegex>(motif: ModelPattern, action: ActionRegex): Promise<T> {
     if (this.budgetRegex <= 0) throw new ToolRefusal(REGEX_LENTE);
     const debut = Date.now();

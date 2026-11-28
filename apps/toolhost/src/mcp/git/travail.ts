@@ -60,7 +60,7 @@ function champ(r: Dict, cle: string, n: number): string {
   return safeSlice(typeof v === "string" ? v : "", 0, n);
 }
 
-/** `ValueError` → enveloppe de son message ; toute autre panne → `unexpected: …`. */
+/** A `ToolRefusal` → enveloppe de son message ; toute autre panne → `unexpected: …`. */
 async function garder(f: () => Promise<Dict>): Promise<Dict> {
   try {
     return await f();

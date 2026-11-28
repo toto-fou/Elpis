@@ -125,7 +125,7 @@ function echecRequete(act: string, r: Dict): Dict {
   return echecGit(r, `${act}_failed`);
 }
 
-/** `_read_bytes_under` : octets d'un fichier du bac lus par l'agent, bornés ; refus de l'agent → `ValueError(code)`. */
+/** `_read_bytes_under` : octets d'un fichier du bac lus par l'agent, bornés ; an agent refusal becomes a `ToolRefusal` carrying its code. */
 export async function octetsSous(esp: Espace, rel: string, maxOctets: number): Promise<Buffer> {
   try {
     const e = await esp.stat(rel);
@@ -314,7 +314,7 @@ async function requeteDepot(c: CompteGit, act: string, a: ArgsRequete): Promise<
   }
 }
 
-/** `git_query` : `ValueError` → enveloppe de son message, toute autre panne → `unexpected: …` ; une commande sortie en erreur n'est jamais un succès. */
+/** `git_query`: a `ToolRefusal` → enveloppe de son message, toute autre panne → `unexpected: …` ; une commande sortie en erreur n'est jamais un succès. */
 export async function gitQuery(c: CompteGit, a: ArgsRequete): Promise<Dict> {
   try {
     const act = (a.action || "").trim().toLowerCase();

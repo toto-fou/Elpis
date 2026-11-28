@@ -434,7 +434,7 @@
   },
   "apps/core/src/git/http.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 3
     }
   },
   "apps/core/src/git/pr.ts": {
@@ -3341,7 +3341,7 @@
   },
   "packages/config/test/brut.test.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 4
     }
   },
   "packages/config/test/vecteurs.test.ts": {

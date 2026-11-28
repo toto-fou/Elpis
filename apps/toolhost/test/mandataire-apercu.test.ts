@@ -180,16 +180,24 @@ describe("mandataire d'aperçu", () => {
     ]);
   });
 
-  it("port : 422 s'il n'est pas entier, 400 hors 1..65535 ; OPTIONS de pvs : 204 et CORS sans contrôle de plage", async () => {
+  it("port: 422 when it is not an integer or beyond safe integers, 400 outside 1..65535; pvs OPTIONS: 204 and CORS without a range check", async () => {
     const e = await app.inject({ url: "/api/sandbox/preview/abc/x", headers: entetes() });
     expect([
       e.statusCode,
       (e.json() as { detail: { type: string; loc: string[] }[] }).detail[0],
-    ]).toMatchObject([422, { type: "int_parsing", loc: ["path", "port"] }]);
-    for (const p of ["0", "65536", "99999999999999999999"]) {
+    ]).toMatchObject([422, { type: "invalid_type", loc: ["path", "port"] }]);
+    for (const p of ["0", "65536"]) {
       const r = await app.inject({ url: `/api/sandbox/preview/${p}/`, headers: entetes() });
       expect([p, r.statusCode, r.json()]).toEqual([p, 400, { detail: "Port invalide" }]);
     }
+    const huge = await app.inject({
+      url: "/api/sandbox/preview/99999999999999999999/",
+      headers: entetes(),
+    });
+    expect([huge.statusCode, huge.json()]).toEqual([
+      422,
+      { detail: [{ type: "too_big", loc: ["path", "port"], msg: "hors bornes", input: null }] },
+    ]);
     const o = await app.inject({
       method: "OPTIONS",
       url: "/api/sandbox/pvs/9-2-ffffffffffffffffffffffffffffffff/0/x",

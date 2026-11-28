@@ -160,7 +160,7 @@ describe("/api/sandbox/me", () => {
   it("GET : profils, image chargée à la volée puis conteneur créé, statistiques", async () => {
     const r1 = await requete("GET", "/api/sandbox/me");
     expect(r1.statusCode).toBe(200);
-    expect(r1.headers["content-type"]).toBe("application/json");
+    expect(r1.headers["content-type"]).toBe("application/json; charset=utf-8");
     const c1 = r1.json();
     expect(c1).toMatchObject({
       user_mode: "docker",
@@ -209,7 +209,7 @@ describe("/api/sandbox/me", () => {
     expect([r2.network_profile_id, r2.network_profile_locked]).toEqual(["isolated", false]);
   });
 
-  it("POST : imposition de l'enveloppe = autorité (403), profil inconnu (400), mode invalide (400), corps illisible (500)", async () => {
+  it("POST: the envelope's imposition rules (403), an unknown profile (400), a mode of another type (422), an unreadable body (400)", async () => {
     const imp = entetesId({ forced: "isolated" });
     const r403 = await requete("POST", "/api/sandbox/me", { mode: "docker", network_profile_id: "web" }, imp);
     expect([r403.statusCode, r403.json()]).toEqual([
@@ -225,9 +225,19 @@ describe("/api/sandbox/me", () => {
       { detail: "Profil réseau 'zzz' introuvable. Disponibles : ['isolated', 'web', 'lan']" },
     ]);
     const rMode = await requete("POST", "/api/sandbox/me", { mode: { a: [1, true] } });
-    expect(rMode.json()).toEqual({ detail: "mode doit être 'docker' (reçu {'a': [1, True]})" });
-    expect((await requete("POST", "/api/sandbox/me", "{pas du json")).statusCode).toBe(500);
-    expect((await requete("POST", "/api/sandbox/me", [1])).statusCode).toBe(500);
+    expect([rMode.statusCode, rMode.json()]).toEqual([
+      422,
+      {
+        detail: [
+          { type: "invalid_type", loc: ["body", "mode"], msg: "type invalide (texte attendu)", input: null },
+        ],
+      },
+    ]);
+    const rText = await requete("POST", "/api/sandbox/me", { mode: "folder2" });
+    expect(rText.json()).toEqual({ detail: "mode doit être 'docker' (reçu 'folder2')" });
+    const unreadable = await requete("POST", "/api/sandbox/me", "{pas du json");
+    expect([unreadable.statusCode, unreadable.json()]).toEqual([400, { detail: "Corps JSON invalide." }]);
+    expect((await requete("POST", "/api/sandbox/me", [1])).statusCode).toBe(422);
   });
 
   it("POST : imposition non transmise → changement refusé (503), même profil accepté ; choix retenu jusqu'à l'enveloppe à jour", async () => {
@@ -370,12 +380,12 @@ describe("/api/internal/sandbox/restore et /discard (bac mis de côté sous l'ho
     expect(existsSync(path.join(tmp, "sb", "_snapshots", "pbacfaux", "s1"))).toBe(true);
   });
 
-  it("discard : dossier et instantanés mis de côté supprimés, rien d'autre ; sans horodatage valide : 400 ; sans enveloppe : 401", async () => {
+  it("discard: the set-aside folder and snapshots removed, nothing else; no stamp: 400, a stamp of another type: 422; no envelope: 401", async () => {
     const dossier = await garnir();
     await requete("POST", "/api/internal/sandbox/set-aside", { stamp: 1234 }, FAUX);
     expect((await requete("POST", "/api/internal/sandbox/discard", undefined, FAUX)).statusCode).toBe(400);
     expect((await requete("POST", "/api/internal/sandbox/discard", { stamp: "1" }, FAUX)).statusCode).toBe(
-      400,
+      422,
     );
     expect((await h.app.inject({ method: "POST", url: "/api/internal/sandbox/discard" })).statusCode).toBe(
       401,

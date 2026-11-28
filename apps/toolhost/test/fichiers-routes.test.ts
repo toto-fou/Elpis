@@ -268,15 +268,23 @@ describe.skipIf(!PYTHON)("routes de fichiers de l'hôte TS (agent Python réel)"
     });
     expect((await appel("POST", "/api/sandbox/save", { path: "../x", content: "x" })).statusCode).toBe(403);
     expect((await appel("POST", "/api/sandbox/save", { content: "x" })).json()).toEqual({
+      detail: [{ type: "invalid_type", loc: ["body", "path"], msg: "champ requis", input: null }],
+    });
+    expect((await appel("POST", "/api/sandbox/save", { path: "", content: "x" })).json()).toEqual({
       detail: "Path required",
     });
     expect((await appel("POST", "/api/sandbox/save", { path: "x", content: "\ud800" })).statusCode).toBe(400);
     expect((await appel("POST", "/api/sandbox/save", { path: "x", content: 1 })).json()).toEqual({
+      detail: [
+        { type: "invalid_type", loc: ["body", "content"], msg: "type invalide (texte attendu)", input: null },
+      ],
+    });
+    expect((await appel("POST", "/api/sandbox/save", { path: "x" })).json()).toEqual({
       detail: "Content (string) required",
     });
     expect(
       (await appel("POST", "/api/sandbox/save", { path: "x", content: "", expected_mtime: true })).statusCode,
-    ).toBe(400);
+    ).toBe(422);
     writeFileSync(path.join(tmp, "config.json"), JSON.stringify({ app: { sandbox_quota_mb: 1 } }));
     invalidateConfigCache();
     const quota = await appel("POST", "/api/sandbox/save", {
@@ -285,9 +293,10 @@ describe.skipIf(!PYTHON)("routes de fichiers de l'hôte TS (agent Python réel)"
     });
     expect(quota.json()).toEqual({ detail: "Quota sandbox dépassé (1 Mo)" });
     expect(
-      (await appel("POST", "/api/sandbox/save", "{pas du json", { "content-type": "application/json" }))
-        .statusCode,
-    ).toBe(500);
+      (
+        await appel("POST", "/api/sandbox/save", "{pas du json", { "content-type": "application/json" })
+      ).json(),
+    ).toEqual({ detail: "Corps JSON invalide." });
   });
 
   it("historique de session : écritures notées, fichier, version par empreinte", async () => {
@@ -377,9 +386,19 @@ describe.skipIf(!PYTHON)("routes de fichiers de l'hôte TS (agent Python réel)"
     expect(interrompu.json()).toEqual({ detail: "Import interrompu" });
     expect((await appel("POST", "/api/sandbox/upload-chunk?path=x&index=a", Buffer.from(""))).json()).toEqual(
       {
-        detail: "Paramètres chunk invalides",
+        detail: [
+          {
+            type: "invalid_type",
+            loc: ["query", "index"],
+            msg: "type invalide (entier attendu)",
+            input: null,
+          },
+        ],
       },
     );
+    expect(
+      (await appel("POST", "/api/sandbox/upload-chunk?path=x&index=-1", Buffer.from(""))).json(),
+    ).toEqual({ detail: "Paramètres chunk invalides" });
     expect(
       (await appel("POST", "/api/sandbox/upload-chunk?path=x&upload_id=a%20b", Buffer.from(""))).json(),
     ).toEqual({
@@ -448,10 +467,17 @@ describe.skipIf(!PYTHON)("routes de fichiers de l'hôte TS (agent Python réel)"
       max_pct: 50,
     });
     expect((await appel("POST", "/api/sandbox/upload-precheck", { total_bytes: "x" })).json()).toEqual({
-      detail: "total_bytes invalide",
+      detail: [
+        {
+          type: "invalid_type",
+          loc: ["body", "total_bytes"],
+          msg: "type invalide (nombre attendu)",
+          input: null,
+        },
+      ],
     });
     expect((await appel("POST", "/api/sandbox/upload-precheck", [])).json()).toEqual({
-      detail: "Corps invalide",
+      detail: [{ type: "invalid_type", loc: ["body"], msg: "type invalide (objet attendu)", input: null }],
     });
   });
 
@@ -485,7 +511,12 @@ describe.skipIf(!PYTHON)("routes de fichiers de l'hôte TS (agent Python réel)"
     expect((await appel("DELETE", "/api/sandbox/delete?path=absent")).json()).toEqual({
       detail: "Not found",
     });
-    expect((await appel("POST", "/api/sandbox/mkdir", {})).json()).toEqual({ detail: "Path required" });
+    expect((await appel("POST", "/api/sandbox/mkdir", {})).json()).toEqual({
+      detail: [{ type: "invalid_type", loc: ["body", "path"], msg: "champ requis", input: null }],
+    });
+    expect((await appel("POST", "/api/sandbox/mkdir", { path: "" })).json()).toEqual({
+      detail: "Path required",
+    });
     expect((await appel("POST", "/api/sandbox/clear")).json()).toMatchObject({ ok: true });
     expect(existsSync(path.join(W, "h.txt"))).toBe(false);
   });
@@ -656,7 +687,6 @@ describe.skipIf(!PYTHON)("routes de fichiers de l'hôte TS (agent Python réel)"
           { path: "absent", mtime: 1 },
           { path: "dd", mtime: 1 },
           { path: "../x", mtime: 1 },
-          { path: "t.txt", mtime: true },
         ],
       })
     ).json();
@@ -668,8 +698,14 @@ describe.skipIf(!PYTHON)("routes de fichiers de l'hôte TS (agent Python réel)"
       { path: "dd", not_file: true },
     ]);
     expect((await appel("POST", "/api/sandbox/check-mtimes", { files: 3 })).json()).toEqual({
-      detail: "files doit être une liste",
+      detail: [
+        { type: "invalid_type", loc: ["body", "files"], msg: "type invalide (liste attendu)", input: null },
+      ],
     });
+    expect(
+      (await appel("POST", "/api/sandbox/check-mtimes", { files: [{ path: "t.txt", mtime: true }] }))
+        .statusCode,
+    ).toBe(422);
   });
 
   it("miroir des skills : tar.gz extrait hors de /work, archive invalide → 400, chemins sortants ignorés", async () => {

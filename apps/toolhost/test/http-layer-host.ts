@@ -34,10 +34,10 @@ import { creerFamilleTrames } from "../src/trames";
 import { configTest, entetes, journalMuet } from "./aides";
 
 /** Status and `detail` of a reply (`"ok"` for a success, the first 60 characters of a reply that is not JSON). */
-export type Outcome = readonly [number, unknown];
+type Outcome = readonly [number, unknown];
 
 /** What the fakes received, in order. */
-export type Seen = unknown[][];
+type Seen = unknown[][];
 
 export interface LayerHost {
   readonly seen: Seen;

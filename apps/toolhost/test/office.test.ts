@@ -308,12 +308,9 @@ describe.skipIf(!PYTHON)("routes des aperçus Office (agent Python sans conteneu
       headers: { ...entetes(7, "alice"), "content-type": "application/json" },
       payload: "pas du json",
     });
-    expect([brut.statusCode, brut.json()]).toEqual([
-      400,
-      { detail: { code: "invalid", message: "Requête invalide" } },
-    ]);
+    expect([brut.statusCode, brut.json()]).toEqual([400, { detail: "Corps JSON invalide." }]);
     expect((await preparer("")).statut).toBe(400);
-    expect((await preparer("a.docx", "html")).statut).toBe(400);
+    expect((await preparer("a.docx", "html")).statut).toBe(422);
   });
 
   it("drapeau coupé : Office refusé, PDF servi", async () => {

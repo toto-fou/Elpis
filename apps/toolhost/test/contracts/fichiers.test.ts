@@ -153,7 +153,7 @@ describe.skipIf(!PYTHON)("contrats REST : fichiers du bac (hôte d'outils réel,
       ],
     });
     expect(etats.corps["stale"]).toHaveLength(3);
-    expect((await ok("POST", "/api/sandbox/check-mtimes", { files: 3 })).statut).toBe(400);
+    expect((await ok("POST", "/api/sandbox/check-mtimes", { files: 3 })).statut).toBe(422);
   });
 
   it("docx : texte d'un document, refus d'un autre format", async () => {
@@ -205,7 +205,7 @@ describe.skipIf(!PYTHON)("contrats REST : fichiers du bac (hôte d'outils réel,
     await ok("POST", "/api/sandbox/mkdir", { path: "dossier/sous" });
     await ok("POST", "/api/sandbox/rename", { old_path: "n/x.txt", new_path: "n/y.txt" });
     await ok("POST", "/api/sandbox/copy", { src: "n/y.txt", dst: "copie.txt" });
-    await ok("DELETE", "/api/sandbox/delete", { path: "copie.txt" });
+    await ok("DELETE", "/api/sandbox/delete?path=copie.txt");
     expect((await ok("POST", "/api/sandbox/clear")).corps["deleted"]).toBeGreaterThan(0);
   });
 

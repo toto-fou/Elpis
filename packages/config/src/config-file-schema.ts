@@ -569,6 +569,8 @@ const app = section({
   cors_origins: originList(),
   session_secret: text(""),
   sandbox_import_max_pct: int(SANDBOX_IMPORT_MAX_PCT_DEFAULT),
+  /** Snapshots kept per account (the oldest are pruned beyond it; the reader clamps it to 1..50). */
+  sandbox_max_snapshots: int(10),
   /** Megabytes a sandbox may hold when the account has no override; 0 or less is unlimited. */
   sandbox_quota_mb: int(5120),
   /** Folder of uploaded files, relative to the project root. */

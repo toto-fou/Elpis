@@ -2641,12 +2641,12 @@
   },
   "apps/toolhost/src/sandbox/console.ts": {
     "elpis/no-python-shim": {
-      "count": 12
+      "count": 5
     }
   },
   "apps/toolhost/src/sandbox/instantanes.ts": {
     "elpis/no-python-shim": {
-      "count": 18
+      "count": 10
     }
   },
   "apps/toolhost/src/sandbox/interne.ts": {
@@ -2664,19 +2664,9 @@
       "count": 4
     }
   },
-  "apps/toolhost/src/terminal/pty.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
   "apps/toolhost/src/terminal/routes.ts": {
     "elpis/no-python-shim": {
       "count": 10
-    }
-  },
-  "apps/toolhost/src/terminal/sessions.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
     }
   },
   "apps/toolhost/src/terminal/ws.ts": {

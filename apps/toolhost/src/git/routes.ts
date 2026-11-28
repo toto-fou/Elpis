@@ -419,10 +419,10 @@ async function statut(ctx: ContexteFichiers, uid: number, repo: string): Promise
   const modified: Dict[] = [];
   const untracked: Dict[] = [];
   const conflicted: Dict[] = [];
-  for (const ligne of readStatus(st.stdout)) {
-    const { index: x, worktree: y } = ligne;
-    const fpath = ligne.path.includes(" -> ") ? (ligne.path.split(" -> ").at(-1) ?? "") : ligne.path;
-    if (inConflict(ligne)) {
+  for (const line of readStatus(st.stdout)) {
+    const { index: x, worktree: y } = line;
+    const fpath = line.path.includes(" -> ") ? (line.path.split(" -> ").at(-1) ?? "") : line.path;
+    if (inConflict(line)) {
       conflicted.push({ path: fpath, status: x + y });
       continue;
     }

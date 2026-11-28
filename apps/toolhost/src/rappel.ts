@@ -157,8 +157,8 @@ export class ClientRappel {
     const c = this.lu(cle);
     if (c.trouve) return c.valeur as JetonIntrospecte | null;
     const d = await this.appeler("POST", "/api/internal/tokens/introspect", undefined, { token: jeton });
-    const compte = readReply(introspectReplySchema, d);
-    return this.retenir(cle, compte, compte !== null);
+    const account = readReply(introspectReplySchema, d);
+    return this.retenir(cle, account, account !== null);
   }
 
   /** Identité du compte et refus du cœur (compte inconnu ou suspendu, réponse 200 `ok: false`) ; un cœur muet n'est pas un refus. */
@@ -532,11 +532,11 @@ export class ClientRappel {
     const res = r?.statut === 200 ? readReply(axImportReplySchema, r.donnees)?.results : undefined;
     if (res === undefined || res.length !== lignes.length) return null;
     return res.map((x) => {
-      const ligne = axImportLineSchema.safeParse(x);
-      if (ligne.success) return ligne.data;
+      const line = axImportLineSchema.safeParse(x);
+      if (line.success) return line.data;
       warnThrottled(
         "callback: unreadable AX import line",
-        new Error(ligne.error.issues[0]?.path.join(".") || "(line)"),
+        new Error(line.error.issues[0]?.path.join(".") || "(line)"),
       );
       return { status: "failed", reason: "", name: "" };
     });
@@ -560,9 +560,9 @@ export class ClientRappel {
     );
     if (d === null) return statut.code === 400 ? { etat: "inconnu" } : { etat: "injoignable" };
     if (d["ok"] !== true) return { etat: "inconnu" };
-    const compte = accountReplySchema.safeParse(d);
-    return compte.success && compte.data.user_id > 0 && compte.data.username !== ""
-      ? { etat: "connu", compte: compte.data }
+    const account = accountReplySchema.safeParse(d);
+    return account.success && account.data.user_id > 0 && account.data.username !== ""
+      ? { etat: "connu", compte: account.data }
       : { etat: "injoignable" };
   }
 

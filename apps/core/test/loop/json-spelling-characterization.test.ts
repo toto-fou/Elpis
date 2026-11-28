@@ -1,0 +1,51 @@
+// SPDX-License-Identifier: MIT
+/** apps/core/test/loop/json-spelling-characterization.test.ts — JSON texts of the loop the model or the console reads (fixed results, a sub-agent's view of a result, the bounded traffic log) and how a result is read for failure: spelling, floats, non-finite numbers. */
+import "../moteur-environnement";
+
+import { describe, expect, it } from "vitest";
+
+import { resultIsError } from "../../src/loop/contrat-resultat";
+import { sansAlerteDisque } from "../../src/loop/dispatch-outils";
+import { NON_DEMARRE } from "../../src/loop/execution-outils";
+import { jsonBorne } from "../../src/loop/journal-llm";
+import { SENTINELLE } from "../../src/loop/run";
+
+describe("fixed results the model reads", () => {
+  it("not started and interrupted", () => {
+    expect(NON_DEMARRE).toBe(
+      '{"error": "not_started", "message": "interrupted before starting: the tool was NOT run and nothing changed; run it again if needed"}',
+    );
+    expect(SENTINELLE).toBe(
+      '{"error": "interrupted before completion: execution NOT confirmed (the tool may have partly acted); check the state before running it again"}',
+    );
+  });
+});
+
+describe("a result seen by a sub-agent (disk warning removed)", () => {
+  it("non-ASCII, a float written 1.0, a long integer; NaN; invalid text kept", () => {
+    expect(
+      sansAlerteDisque('{"ok": true, "disk_warning": "x", "v": "é", "f": 1.0, "n": 12345678901234567890}'),
+    ).toBe('{"ok": true, "v": "é", "f": 1.0, "n": 12345678901234567890}');
+    expect(sansAlerteDisque('{"disk_warning": "x", "z": NaN}')).toBe('{"z": NaN}');
+    expect(sansAlerteDisque('{"disk_warning": oops')).toBe('{"disk_warning": oops');
+  });
+});
+
+describe("failure of a result", () => {
+  it("a bare NaN, text that is not JSON", () => {
+    expect(resultIsError('{"ok": false, "x": NaN}')).toBe(true);
+    expect(resultIsError('{"error": Infinity}')).toBe(true);
+    expect(resultIsError("{")).toBe(false);
+  });
+});
+
+describe("bounded JSON of the LLM traffic log", () => {
+  it("non-ASCII, a float, nested values, the limit", () => {
+    const v = { messages: [{ role: "user", content: "é" }], t: 1.5, n: [1, null, true] };
+    expect(jsonBorne(v, 1000)).toBe(
+      '{"messages": [{"role": "user", "content": "é"}], "t": 1.5, "n": [1, null, true]}',
+    );
+    expect(jsonBorne(v, 20)).toBe('{"messages": [{"role');
+    expect(jsonBorne({ x: Number.NaN }, 100)).toBe('{"x": NaN}');
+  });
+});

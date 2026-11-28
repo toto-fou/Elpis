@@ -1,0 +1,109 @@
+// SPDX-License-Identifier: MIT
+/** apps/core/test/llm/providers/characterization-remote-sampling-caps.test.ts — which length caps of a sampling override a remote target receives: `max_completion_tokens` as given (number, float wrapper, long integer, text, boolean, container) and `max_tokens` after the override's own filter. */
+import "../environnement-fournisseurs";
+
+import { FlottantPy } from "@elpis/common";
+import { describe, expect, it } from "vitest";
+
+import { remoteSampling } from "../../../src/llm/providers/openai-compat";
+
+/** The cap is sent exactly as the override holds it (same value, same object). */
+const AS_GIVEN = "as given";
+const SKIPPED = "skipped";
+const THROWS = "throws";
+type Outcome = typeof AS_GIVEN | typeof SKIPPED | typeof THROWS | number;
+
+function outcomeOf(key: string, value: unknown): Outcome {
+  let sent: Record<string, unknown>;
+  try {
+    sent = remoteSampling({ [key]: value });
+  } catch (e) {
+    if (e instanceof Error) return THROWS;
+    throw e;
+  }
+  if (!Object.hasOwn(sent, key)) return SKIPPED;
+  const cap = sent[key];
+  if (Object.is(cap, value)) return AS_GIVEN;
+  if (typeof cap === "number") return cap;
+  throw new Error(`a cap of another form was sent: ${String(cap)}`);
+}
+
+const HUGE = "9".repeat(400);
+
+describe("max_completion_tokens of a remote target", () => {
+  it.each<[string, unknown, Outcome]>([
+    ["positive integer", 100, AS_GIVEN],
+    ["one", 1, AS_GIVEN],
+    ["fraction above one", 1.5, AS_GIVEN],
+    ["fraction below one", 0.999, SKIPPED],
+    ["zero", 0, SKIPPED],
+    ["negative zero", -0, SKIPPED],
+    ["negative", -1, SKIPPED],
+    ["large number", 1e20, AS_GIVEN],
+    ["NaN", Number.NaN, SKIPPED],
+    ["Infinity", Number.POSITIVE_INFINITY, THROWS],
+    ["-Infinity", Number.NEGATIVE_INFINITY, THROWS],
+    ["float wrapper 100.0", new FlottantPy(100), AS_GIVEN],
+    ["float wrapper 0.5", new FlottantPy(0.5), SKIPPED],
+    ["float wrapper Infinity", new FlottantPy(Number.POSITIVE_INFINITY), THROWS],
+    ["float wrapper NaN", new FlottantPy(Number.NaN), SKIPPED],
+    ["long integer", 10n ** 30n, AS_GIVEN],
+    ["long integer one", 1n, AS_GIVEN],
+    ["long integer zero", 0n, SKIPPED],
+    ["long integer negative", -5n, SKIPPED],
+    ["true", true, AS_GIVEN],
+    ["false", false, SKIPPED],
+    ["text", "64", AS_GIVEN],
+    ["text with spaces", " 64 ", AS_GIVEN],
+    ["text with tab and newline", "\t64\n", AS_GIVEN],
+    ["text with no-break space", " 64", AS_GIVEN],
+    ["text with next line", "\u008564", AS_GIVEN],
+    ["text with plus sign", "+64", AS_GIVEN],
+    ["text with leading zero", "064", AS_GIVEN],
+    ["text zero", "0", SKIPPED],
+    ["text negative", "-1", SKIPPED],
+    ["text negative zero", "-0", SKIPPED],
+    ["text fraction", "1.5", SKIPPED],
+    ["text zero fraction", "64.0", SKIPPED],
+    ["text exponent", "1e3", SKIPPED],
+    ["empty text", "", SKIPPED],
+    ["blank text", " ", SKIPPED],
+    ["word", "abc", SKIPPED],
+    ["hexadecimal text", "0x40", SKIPPED],
+    ["Infinity text", "Infinity", SKIPPED],
+    ["NaN text", "NaN", SKIPPED],
+    ["text with underscore", "1_000", AS_GIVEN],
+    ["Arabic-Indic digits", "١٢", AS_GIVEN],
+    ["fullwidth digit", "１", AS_GIVEN],
+    ["text with file separator", "\u001c64", SKIPPED],
+    ["text with byte order mark", "﻿64", SKIPPED],
+    ["text with zero width space", "​64", SKIPPED],
+    ["text above 2^53", "99999999999999999999", AS_GIVEN],
+    ["text of 400 digits", HUGE, AS_GIVEN],
+    ["text of 4301 digits", "9".repeat(4301), SKIPPED],
+    ["list", [64], SKIPPED],
+    ["empty list", [], SKIPPED],
+    ["object", { n: 64 }, SKIPPED],
+    ["null", null, SKIPPED],
+  ])("%s", (_label, value, expected) => {
+    expect(outcomeOf("max_completion_tokens", value)).toEqual(expected);
+  });
+});
+
+describe("max_tokens of a remote target", () => {
+  it.each<[string, unknown, Outcome]>([
+    ["positive integer", 128, AS_GIVEN],
+    ["fraction", 1.5, 1],
+    ["fraction below one", 0.5, SKIPPED],
+    ["zero", 0, SKIPPED],
+    ["minus one", -1, SKIPPED],
+    ["above the bound", 10_000_000, SKIPPED],
+    ["float wrapper", new FlottantPy(128), SKIPPED],
+    ["long integer", 128n, SKIPPED],
+    ["text", "128", SKIPPED],
+    ["true", true, SKIPPED],
+    ["null", null, SKIPPED],
+  ])("%s", (_label, value, expected) => {
+    expect(outcomeOf("max_tokens", value)).toEqual(expected);
+  });
+});

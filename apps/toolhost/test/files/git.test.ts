@@ -30,14 +30,14 @@ import type { GitCredential } from "../../src/files/git-credential-schema";
 import type { SourceGit } from "../../src/files/git";
 import {
   activesDuTicket,
-  amont as amontDe,
   arreterRelais,
   autoritesGit,
   avecTicket,
   reglagesRelais,
-  RelayRefused,
   UPLOAD,
 } from "../../src/files/relais-git";
+import { amont as amontDe, RelayRefused } from "@elpis/sandbox/shared";
+
 import { BacTest, dossierTemporaire, PYTHON } from "./aides";
 import { BASIC, demarrerAmont, git, JETON } from "./amont-git";
 import type { Amont } from "./amont-git";

@@ -1954,6 +1954,11 @@
       "count": 1
     }
   },
+  "apps/core/test/url-ip/columns.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
   "apps/core/test/urls.test.ts": {
     "elpis/no-python-shim": {
       "count": 2
@@ -1994,6 +1999,11 @@
       "count": 4
     }
   },
+  "apps/toolhost/src/files/agent.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
+    }
+  },
   "apps/toolhost/src/files/archives.ts": {
     "elpis/no-python-shim": {
       "count": 2
@@ -2002,6 +2012,16 @@
   "apps/toolhost/src/files/ecriture.ts": {
     "elpis/no-python-shim": {
       "count": 8
+    }
+  },
+  "apps/toolhost/src/files/historique.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "apps/toolhost/src/files/index.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
     }
   },
   "apps/toolhost/src/files/lecture.ts": {
@@ -2019,9 +2039,19 @@
       "count": 4
     }
   },
+  "apps/toolhost/src/files/relais-git.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
   "apps/toolhost/src/files/remplacement.ts": {
     "elpis/no-python-shim": {
       "count": 2
+    }
+  },
+  "apps/toolhost/src/files/verrou-ecriture.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
     }
   },
   "apps/toolhost/src/git/routes.ts": {
@@ -2386,6 +2416,11 @@
   "apps/toolhost/test/fichiers-vecteurs.test.ts": {
     "elpis/no-python-shim": {
       "count": 1
+    }
+  },
+  "apps/toolhost/test/files/vecteurs.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
     }
   },
   "apps/toolhost/test/fs-chemins-contexte.test.ts": {
@@ -3347,36 +3382,6 @@
   "packages/db/test/failure-paths.test.ts": {
     "elpis/no-python-shim": {
       "count": 1
-    }
-  },
-  "apps/toolhost/src/files/agent.ts": {
-    "elpis/no-python-shim": {
-      "count": 4
-    }
-  },
-  "apps/toolhost/src/files/historique.ts": {
-    "elpis/no-python-shim": {
-      "count": 3
-    }
-  },
-  "apps/toolhost/src/files/index.ts": {
-    "elpis/no-python-shim": {
-      "count": 4
-    }
-  },
-  "apps/toolhost/src/files/relais-git.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/toolhost/src/files/verrou-ecriture.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/toolhost/test/files/vecteurs.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
     }
   },
   "packages/http/src/app.ts": {

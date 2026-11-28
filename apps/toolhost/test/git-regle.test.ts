@@ -7,7 +7,7 @@ import { configBacDepuis, profilParId } from "@elpis/sandbox";
 import type { ProfilReseau } from "@elpis/sandbox";
 import { executorsSection } from "@elpis/sandbox/test";
 import type { Dict } from "@elpis/common";
-import { AgentClient, arreterRelais } from "@elpis/fichiers";
+import { AgentClient, arreterRelais } from "../src/files";
 import { ouvrirEnMemoire, ServeurOutils } from "@elpis/mcp-tools";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

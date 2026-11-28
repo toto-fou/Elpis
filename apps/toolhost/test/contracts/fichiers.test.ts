@@ -10,7 +10,7 @@ import { creerFauxDocker } from "@elpis/sandbox/test";
 import type { FauxDocker } from "@elpis/sandbox/test";
 import { ecrireZip } from "@elpis/common";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { AgentClient } from "@elpis/fichiers";
+import { AgentClient } from "../../src/files";
 import { interpreteurPython } from "@elpis/mcp";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { vi } from "vitest";

@@ -7,7 +7,7 @@ import { gzipSync } from "node:zlib";
 
 import { oublierOccupations } from "@elpis/sandbox";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { AgentClient } from "@elpis/fichiers";
+import { AgentClient } from "../src/files";
 import { interpreteurPython } from "@elpis/mcp";
 import { discoverSkillsBySource } from "@elpis/skills";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";

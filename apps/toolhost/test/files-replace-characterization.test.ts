@@ -3,8 +3,8 @@
 import { writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { AgentClient } from "@elpis/fichiers";
-import { BacTest, PYTHON } from "@elpis/fichiers/test";
+import { AgentClient } from "../src/files";
+import { BacTest, PYTHON } from "./files/aides";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { arreterFilsCalcul } from "../src/files/calcul-execution";

@@ -2,7 +2,8 @@
 /** apps/toolhost/src/mcp/git/action.ts — `git_action` (git_tools.py) : init, clone, switch, stage, unstage, restore, fetch, pull, stash, merge, cherry_check ; aucun commit ni push ici. */
 import type { Dict } from "@elpis/common";
 import { reprPy, splitlinesPy } from "@elpis/common";
-import { AgentError, RelayRefused } from "@elpis/fichiers";
+import { RelayRefused } from "@elpis/sandbox/shared";
+import { AgentError } from "../../files";
 import { ok } from "@elpis/mcp-tools";
 
 import { agentEnAnglais, enAnglais } from "../anglais";

@@ -3,8 +3,8 @@
 import { bumpSandboxUsage, estErreurAgent, PANNES_AGENT, sandboxUsageBytes } from "@elpis/sandbox";
 import { comparePointsDeCode, getPy, HttpError, reprPy, veritePy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { agentHttp, sha256Bytes } from "@elpis/fichiers";
-import type { AgentClient, GrepFound, GrepSummary, StatEntry, WriteResult } from "@elpis/fichiers";
+import { agentHttp, sha256Bytes } from ".";
+import type { AgentClient, GrepFound, GrepSummary, StatEntry, WriteResult } from ".";
 import { stripWorkPrefix } from "@elpis/security";
 import type { FastifyReply, FastifyRequest } from "fastify";
 

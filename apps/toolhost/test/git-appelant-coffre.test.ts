@@ -12,7 +12,7 @@ import { surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import type { CompteRappel } from "@elpis/fichiers";
+import type { CompteRappel } from "../src/files";
 import {
   avecIdentite,
   configurerCoffre,

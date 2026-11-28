@@ -16,7 +16,7 @@ import { definirFabriqueAgent, reglagesNavigateurBac } from "@elpis/sandbox";
 import type { Dict } from "@elpis/common";
 import { surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
-import { AgentClient } from "@elpis/fichiers";
+import { AgentClient } from "../src/files";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import {

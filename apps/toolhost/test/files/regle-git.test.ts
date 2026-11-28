@@ -12,16 +12,11 @@ import type { HoteMachine } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AgentClient } from "../../src/files/agent";
-import {
-  gardeDepot,
-  porteesDuCompte,
-  protectionsDuProfil,
-  regleCouvre,
-  regleDuProfil,
-  runNetwork,
-} from "../../src/files/git";
-import type { PorteeGit, RegleGit, SourceGit } from "../../src/files/git";
-import { arreterRelais, RelayRefused } from "../../src/files/relais-git";
+import { gardeDepot, porteesDuCompte, protectionsDuProfil, runNetwork } from "../../src/files/git";
+import type { SourceGit } from "../../src/files/git";
+import { arreterRelais } from "../../src/files/relais-git";
+import { regleCouvre, regleDuProfil, RelayRefused } from "@elpis/sandbox/shared";
+import type { PorteeGit, RegleGit } from "@elpis/sandbox/shared";
 import { BacTest, dossierTemporaire, PYTHON } from "./aides";
 import { demarrerAmont, JETON } from "./amont-git";
 import type { Amont } from "./amont-git";

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/files/index.ts — point d'entrée de @elpis/fichiers : fichiers et Git d'un bac à sable côté hôte (routes de l'hôte, familles fs et git). */
+/** apps/toolhost/src/files/index.ts — entry point of the host-side files and Git client of a sandbox (routes of the host, fs and git tool families). */
 export {
   AgentClient,
   AgentError,
@@ -48,9 +48,6 @@ export {
   installerImportAncien,
   oublierAnciensVus,
   pull,
-  cleServeurGit,
-  regleCouvre,
-  regleDuProfil,
   REMOTE_SCHEMES,
   remoteBlockReason,
   remoteUrl,
@@ -58,15 +55,7 @@ export {
   run,
   runNetwork,
 } from "./git";
-export type {
-  CompteRappel,
-  GardeDepot,
-  ImportAncien,
-  OptionsReseau,
-  PorteeGit,
-  RegleGit,
-  SourceGit,
-} from "./git";
+export type { CompteRappel, GardeDepot, ImportAncien, OptionsReseau, SourceGit } from "./git";
 export {
   currentSession,
   dossierCompte,
@@ -89,7 +78,6 @@ export {
 } from "./historique";
 export type { ContenuHistorique } from "./historique";
 export {
-  amont,
   arreterRelais,
   autoritesGit,
   avecTicket,
@@ -99,7 +87,6 @@ export {
   montrer,
   RECEIVE,
   reglagesRelais,
-  RelayRefused,
   serveurRelais,
   UPLOAD,
 } from "./relais-git";

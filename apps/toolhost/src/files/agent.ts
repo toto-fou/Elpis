@@ -23,13 +23,14 @@ import {
   estDict,
   fixePy,
   journalDe,
-  pyJoin,
   parseJsonExactInts,
+  pyJoin,
   pyParent,
   pyPath,
   readEach,
   readOne,
   trimEndChars,
+  warnNameOnly,
   warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
@@ -96,7 +97,6 @@ import type {
   StatEntry,
   WriteResult,
 } from "./agent-frames-schema";
-import { warnNameOnly } from "../../../../packages/common/src/trace";
 
 /** Délais (secondes) ; réglables par les tests. */
 export const reglagesAgent = {

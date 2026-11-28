@@ -77,7 +77,7 @@ export interface BacShell {
   exec(cmd: readonly string[], options?: OptionsExec): Promise<ExecResult>;
 }
 
-/** Appels de l'agent du conteneur dont se servent les outils (`AgentClient` de @elpis/fichiers). */
+/** Appels de l'agent du conteneur dont se servent les outils (`AgentClient` de files/agent). */
 export interface AgentOutils {
   stat(paths: Iterable<string>, o?: { hash?: boolean; hashMax?: number }): Promise<Dict[]>;
   write(p: string, data: DonneesEnvoi, o?: { parents?: boolean }): Promise<Dict>;

@@ -5,9 +5,8 @@ import { createHash } from "node:crypto";
 import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync } from "node:fs";
 import path from "node:path";
 
-import { bestEffort, isErrno, journalDe, realpathPy } from "@elpis/common";
+import { bestEffort, isErrno, journalDe, realpathPy, warnUnlessMissing } from "@elpis/common";
 import { config } from "@elpis/config";
-import { warnUnlessMissing } from "../../../../packages/common/src/trace";
 
 export const DELAI_VERROU_S = 3.0;
 const DEMI_PAIRE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/gu;

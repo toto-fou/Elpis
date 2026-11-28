@@ -12,7 +12,7 @@ vi.mock("@elpis/security", async (orig) => ({
   ...((await orig()) as Record<string, unknown>),
   userIdFor: mocks.userIdFor,
 }));
-vi.mock("@elpis/fichiers", async (orig) => ({
+vi.mock("../src/files", async (orig) => ({
   ...((await orig()) as Record<string, unknown>),
   currentSession: mocks.currentSession,
 }));

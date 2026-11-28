@@ -2,7 +2,7 @@
 /** apps/toolhost/src/files/entretien.ts — entretien des bacs servis par cet hôte (toolhost/app.py `_sweep_loop`) : tmp d'envoi abandonnés, verrous d'écriture périmés et cache des aperçus Office élagués toutes les 6 h, bacs lancés avec d'anciennes options arrêtés au démarrage, sans jamais bloquer. */
 import { arreterBacsPerimes, balayerPartsOrphelines } from "@elpis/sandbox";
 import { dormirMs, estErreurAnnulation } from "@elpis/common";
-import { locksBase } from "@elpis/fichiers";
+import { locksBase } from ".";
 import { balayerVerrousPerimes } from "@elpis/locks";
 
 import type { Journal } from "../journal";

@@ -13,7 +13,7 @@ import { composer as composerCore, creerApp, Journal } from "@elpis/core";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { fileEntry } from "@elpis/fichiers";
+import { fileEntry } from "../../src/files";
 import { oublierManifeste } from "@elpis/mcp";
 import { oublierConfigurationAudit } from "@elpis/security";
 import { invalidateSkillsScanCache } from "@elpis/skills";

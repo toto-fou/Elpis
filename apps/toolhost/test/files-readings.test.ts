@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/test/files-readings.test.ts — the readings of the file routes that no sandbox state decides: ruff's diagnostics entry by entry, a grep hit that lacks its match positions, the tree size from the environment. */
 import { brancherJournal } from "@elpis/common";
-import { AgentError } from "@elpis/fichiers";
+import { AgentError } from "../src/files";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { contextHit } from "../src/files/commun";

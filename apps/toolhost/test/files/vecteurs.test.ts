@@ -12,6 +12,7 @@ import {
   stripWorkPrefix,
   toContainer,
 } from "@elpis/security";
+import { amont, RelayRefused } from "@elpis/sandbox/shared";
 import { afterEach, describe, expect, it } from "vitest";
 
 import {
@@ -28,7 +29,7 @@ import {
 import { archiveDoneSchema, archiveItemSchema } from "../../src/files/agent-frames-schema";
 import { agentHttp, validateRelPath } from "../../src/files/ecritures";
 import { MAX_FILE, MAX_VERSIONS, normRel, shaOf, SOURCES } from "../../src/files/historique";
-import { amont, basicAuth, commandesPush, entierHexPy, montrer, RelayRefused } from "../../src/files/relais-git";
+import { basicAuth, commandesPush, entierHexPy, montrer } from "../../src/files/relais-git";
 import { lockName } from "../../src/files/verrou-ecriture";
 
 interface Vecteurs {
@@ -67,7 +68,7 @@ interface Vecteurs {
 }
 
 const V = pyJsonLoads(
-  readFileSync(new URL("../../../../packages/fichiers/test/vecteurs/fichiers.json", import.meta.url), "utf-8"),
+  readFileSync(new URL("./vecteurs/fichiers.json", import.meta.url), "utf-8"),
 ) as Vecteurs;
 
 const hex = (h: string): Buffer => Buffer.from(h, "hex");

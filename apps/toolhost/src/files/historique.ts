@@ -28,13 +28,13 @@ import {
   parseStoredJson,
   poserCle,
   warnThrottled,
+  warnUnlessMissing,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
 import { VerrouFichier, VerrouOccupe } from "@elpis/locks";
 import { parseHistoryIndex, parseSessionMeta } from "./history-schema";
 import type { HistoryEntry, HistoryIndexView } from "./history-schema";
-import { warnUnlessMissing } from "../../../../packages/common/src/trace";
 
 /** Au-delà : version notée, contenu non gardé. */
 export const MAX_FILE = 5 * 1024 * 1024;

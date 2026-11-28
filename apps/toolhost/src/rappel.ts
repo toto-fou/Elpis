@@ -2,8 +2,9 @@
 /** apps/toolhost/src/rappel.ts — rappels de l'hôte vers l'API interne du core (`/api/internal/*`, shared_infra/toolhost/client.py) : jeton de service, cache court, jamais d'exception ; secrets du coffre (résolution, recherche, déclencheur, reprise AX) jamais gardés ni journalisés. */
 import { estDict, readEach, readOne, warnThrottled, trimEndChars } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { IMPORT_GARDE, parseGitCredential } from "@elpis/fichiers";
-import type { GitCredential, PorteeGit } from "@elpis/fichiers";
+import { IMPORT_GARDE, parseGitCredential } from "./files";
+import type { PorteeGit } from "@elpis/sandbox/shared";
+import type { GitCredential } from "./files";
 import { creerIdentite, IDENTITY_HEADER, sign, sousAgentEnDict } from "@elpis/security";
 import type { SousAgentHote } from "@elpis/security";
 import { request } from "undici";

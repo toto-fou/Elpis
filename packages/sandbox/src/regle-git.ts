@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** packages/sandbox/src/regle-git.ts — règle Git d'un profil réseau (portées, clé de serveur, couverture d'un dépôt), fonctions pures sans agent ni relais (feuille partagée). */
-import type { ProfilReseau } from "@elpis/sandbox/shared";
+import { warnNameOnly } from "@elpis/common";
 
-import { warnNameOnly } from "../../common/src/trace";
+import type { ProfilReseau } from "./profils";
 import { amont, RelayRefused } from "./url-depot";
 
 /** Portée d'un compte Git ou d'un serveur choisi : `hôte[:port]` que joint le relais, chemin d'organisation ou de dépôt (`""` : tout le serveur), comparé à la casse près pour un service générique (`exact`). */

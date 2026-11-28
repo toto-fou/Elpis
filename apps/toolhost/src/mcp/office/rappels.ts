@@ -9,7 +9,7 @@ import { estErreurAgent } from "@elpis/sandbox";
 import type { ErreurAgent } from "@elpis/sandbox";
 import { intPy, pyJsonDumps, pyJsonLoads } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { MAX_FILE } from "@elpis/fichiers";
+import { MAX_FILE } from "../../files";
 import { ErreurCheminBac, lexicalRel, toContainer } from "@elpis/security";
 
 import type { Journal } from "../../journal";

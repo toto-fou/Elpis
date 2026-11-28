@@ -4,8 +4,8 @@ import { readUserSettings } from "@elpis/auth";
 import { chargerConfigBac, profilParId } from "@elpis/sandbox/shared";
 import type { ProfilReseau } from "@elpis/sandbox/shared";
 import type { Base } from "@elpis/db";
-import { cleServeurGit, regleDuProfil } from "@elpis/fichiers/shared";
-import type { RegleGit } from "@elpis/fichiers/shared";
+import { cleServeurGit, regleDuProfil } from "@elpis/sandbox/shared";
+import type { RegleGit } from "@elpis/sandbox/shared";
 
 import { resolveNetworkProfileId } from "../relay/identite";
 import { listConnectorScopes } from "./connecteurs";

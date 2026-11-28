@@ -11,7 +11,7 @@ import type { BacPourAgent, EtatBac, ProfilReseau } from "@elpis/sandbox";
 import { executorsSection } from "@elpis/sandbox/test";
 import { pythonDisponible } from "@elpis/locks/test";
 
-export const RACINE = path.resolve(import.meta.dirname, "../../..");
+export const RACINE = path.resolve(import.meta.dirname, "../../../..");
 
 /** Dossier temporaire supprimé par la fonction rendue. */
 export function dossierTemporaire(prefixe: string): [string, () => void] {

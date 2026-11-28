@@ -6,7 +6,7 @@ import type { AddressInfo, Server } from "node:net";
 import { networkInterfaces } from "node:os";
 import path from "node:path";
 
-import { AgentClient, arreterRelais, oublierAnciensVus } from "@elpis/fichiers";
+import { AgentClient, arreterRelais, oublierAnciensVus } from "../../src/files";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { dossierTemporaire } from "../aides";

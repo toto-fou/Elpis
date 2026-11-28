@@ -2,8 +2,8 @@
 /** apps/toolhost/src/mcp/git/ecriture.ts — `git_write` (git_tools.py) : écrire ou remplacer dans un fichier de dépôt par l'agent du bac, sous le verrou partagé avec l'éditeur et fs, historique de session et `files_changed`. */
 import type { Dict } from "@elpis/common";
 import { intPy, Utf8EncodeError, warnThrottled } from "@elpis/common";
-import { AgentError, MAX_FILE, TOO_BIG } from "@elpis/fichiers";
-import type { ContenuHistorique } from "@elpis/fichiers";
+import { AgentError, MAX_FILE, TOO_BIG } from "../../files";
+import type { ContenuHistorique } from "../../files";
 import { ok } from "@elpis/mcp-tools";
 
 import { avecFilCalcul } from "../../files/calcul-execution";

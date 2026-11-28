@@ -2,7 +2,7 @@
 /** apps/toolhost/src/mcp/git/clone.ts — `git_clone` (git_tools.py) : clone par le relais authentifiant, avec le jeton du compte git de l'hôte lu par le core pour l'opération réseau seulement (aucun jeton n'est reçu de l'agent). */
 import type { Dict } from "@elpis/common";
 import { reprPy, warnThrottled, safeSlice } from "@elpis/common";
-import { AgentError } from "@elpis/fichiers";
+import { AgentError } from "../../files";
 import { ok } from "@elpis/mcp-tools";
 
 import { agentEnAnglais } from "../anglais";

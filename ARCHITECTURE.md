@@ -71,7 +71,7 @@ A chat turn, from the request to the last event:
 7. **Execution.** Shell commands run in the user's container
    (`docker exec`, privileges lowered to UID 10001). File tools, the editor and Git
    go through that container's agent
-   (`sandbox-agent/`, client `@elpis/fichiers`), under the same
+   (`sandbox-agent/`, client `apps/toolhost/src/files/`), under the same
    UID; network Git operations launched by Elpis go through the host's
    authenticating relay (`apps/toolhost/src/files/relais-git.ts`).
 8. **End of turn.** The turn is recorded (`turn/persistance.ts` then
@@ -131,7 +131,7 @@ A chat turn, from the request to the last event:
 
 `server.py`, Python standard library only: mounted read-only in each sandbox
 container (`/opt/elpis/agent`) and started on demand by the host
-(`@elpis/fichiers`).
+(`apps/toolhost/src/files/`).
 
 ### `frontend/` — the interface
 
@@ -220,7 +220,7 @@ Python, standard library) executes the operations on `/work` that the host asks 
 `/run/elpis/agent.sock` (mounted folder `<user>/.elpis-agent`), code mounted
 read-only from the application, started on demand under the container's
 UID, relaunched if it does not have the application's version. The tool host reaches it
-through `@elpis/fichiers` (`apps/toolhost/src/files/agent.ts`), which opens the socket
+through `apps/toolhost/src/files/agent.ts`, which opens the socket
 without following a link and treats every response as untrusted. The tool host is the only
 process that runs the `docker` client or reaches a container and its sockets: the core
 (main, console, `./elpis backup`) calls its internal routes (`/api/internal/…`, service
@@ -279,7 +279,7 @@ secret relay in the tool host (`packages/browser/src/relais.ts`).
   single active scheduler across processes (`apps/core/src/routines/meneur.ts`),
   never in the admin process.
 - **Sandbox**: the container is the barrier; every operation on `/work`
-  goes through the container's agent (`@elpis/fichiers`), never through a host `open`,
+  goes through the container's agent (`apps/toolhost/src/files/`), never through a host `open`,
   `readdir`, `chmod` or `rm` (exceptions, metadata only:
   `docs/sandbox-gateway.md`); no host-side `git` on a sandbox repository;
   every container goes through network profile resolution (a profile imposed

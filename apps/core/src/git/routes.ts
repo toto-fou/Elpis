@@ -16,7 +16,7 @@ import type { CodeErreurSecret } from "@elpis/contracts";
 import type { Base } from "@elpis/db";
 import type { auditEvent } from "@elpis/security";
 import type { Resolveur } from "@elpis/security";
-import { cleServeurGit } from "@elpis/fichiers/shared";
+import { cleServeurGit } from "@elpis/sandbox/shared";
 import type { FastifyRequest } from "fastify";
 
 import { textePy } from "../accounts/aides";

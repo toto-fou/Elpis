@@ -5,8 +5,8 @@ import { Readable } from "node:stream";
 
 import { estErreurAgent } from "@elpis/sandbox";
 import { arrondiEntierPy, HttpError, reprFlottant, strPy } from "@elpis/common";
-import { AgentError, agentHttp, parAgent } from "@elpis/fichiers";
-import type { AgentClient, StatEntry } from "@elpis/fichiers";
+import { AgentError, agentHttp, parAgent } from "./files";
+import type { AgentClient, StatEntry } from "./files";
 import { premierEntete } from "@elpis/http";
 import { ErreurCheminBac, lexicalRel } from "@elpis/security";
 import type { FastifyReply, FastifyRequest } from "fastify";
@@ -91,7 +91,7 @@ export function etagAgent(taille: number | bigint, mtimeNs: number | bigint, ino
   return `"${createHash("md5").update(cle, "utf8").digest("hex")}"`;
 }
 
-/** Ce que l'aperçu et serve lisent de l'agent du conteneur (signatures de @elpis/fichiers). */
+/** Ce que l'aperçu et serve lisent de l'agent du conteneur (signatures de files/agent). */
 export type AgentLecture = Pick<AgentClient, "stat" | "read">;
 
 /** `_rel_editeur` : chemin relatif au bac, sans lire le disque (`~` y est un nom, un non-texte lu par `str()`) ; hors du bac : 403. */

@@ -3,16 +3,8 @@
 import { bacDeLOutil } from "@elpis/sandbox";
 import type { PortProfilRappel, UserSandbox } from "@elpis/sandbox";
 import type { Dict } from "@elpis/common";
-import {
-  AgentError,
-  findRepos,
-  importLegacyCredentials,
-  pull,
-  remoteUrl,
-  run,
-  runNetwork,
-} from "@elpis/fichiers";
-import type { AgentClient, AgentListing, AgentRead, GitResult, OptionsReseau } from "@elpis/fichiers";
+import { AgentError, findRepos, importLegacyCredentials, pull, remoteUrl, run, runNetwork } from "../files";
+import type { AgentClient, AgentListing, AgentRead, GitResult, OptionsReseau } from "../files";
 import { foldConfusable, twinMessage } from "@elpis/mcp-tools";
 import { userIdFor } from "@elpis/security";
 

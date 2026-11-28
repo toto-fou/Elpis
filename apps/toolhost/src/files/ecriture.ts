@@ -37,8 +37,8 @@ import {
   sandboxMkdir,
   sandboxRename,
   sha256Bytes,
-} from "@elpis/fichiers";
-import type { AgentClient, ContenuHistorique, StatEntry, WriteResult } from "@elpis/fichiers";
+} from ".";
+import type { AgentClient, ContenuHistorique, StatEntry, WriteResult } from ".";
 import { entrees, lireFormulaire, py } from "@elpis/http";
 import type { FichierRecu } from "@elpis/http";
 import { resolveUsername } from "@elpis/security";

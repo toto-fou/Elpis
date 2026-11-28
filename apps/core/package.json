@@ -20,7 +20,6 @@
     "@elpis/config": "*",
     "@elpis/contracts": "*",
     "@elpis/db": "*",
-    "@elpis/fichiers": "*",
     "@elpis/http": "*",
     "@elpis/images": "*",
     "@elpis/mcp": "*",

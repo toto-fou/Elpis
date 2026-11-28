@@ -13,8 +13,8 @@ import {
   recordWrite,
   TOO_BIG,
   verrouillageActif,
-} from "@elpis/fichiers";
-import type { AgentClient, ContenuHistorique, ReadStat, StatEntry } from "@elpis/fichiers";
+} from ".";
+import type { AgentClient, ContenuHistorique, ReadStat, StatEntry } from ".";
 import type { ArchiveAgent, OptionsArchive } from "@elpis/sandbox";
 import type { FastifyReply } from "fastify";
 

@@ -4,13 +4,13 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 
 import type { Dict } from "@elpis/common";
-import { AgentClient } from "@elpis/fichiers";
+import { AgentClient } from "../src/files";
 import { ouvrirEnMemoire, ServeurOutils } from "@elpis/mcp-tools";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BacTest, dossierTemporaire, PYTHON } from "./files/aides";
-import { arreterRelais } from "@elpis/fichiers";
+import { arreterRelais } from "../src/files";
 import { Espace, installerFabriqueEspace } from "../src/mcp/espace";
 import { outilsFs } from "../src/mcp/fs/famille";
 import { outilsGit } from "../src/mcp/git/famille";

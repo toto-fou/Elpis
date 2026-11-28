@@ -5,7 +5,7 @@ import path from "node:path";
 
 import type { Dict } from "@elpis/common";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { AgentClient } from "@elpis/fichiers";
+import { AgentClient } from "../src/files";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { BacTest, dossierTemporaire, PYTHON } from "./files/aides";

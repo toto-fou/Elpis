@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { HttpError, pyJsonDumps } from "@elpis/common";
-import type { GrepHit, ListEntry } from "@elpis/fichiers";
+import type { GrepHit, ListEntry } from "../src/files";
 import { describe, expect, it } from "vitest";
 
 import { arbre } from "../src/files/commun";

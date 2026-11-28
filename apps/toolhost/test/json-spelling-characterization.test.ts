@@ -20,7 +20,7 @@ import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import type { AgentClient } from "@elpis/fichiers";
+import type { AgentClient } from "../src/files";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { rewriteHtml } from "../src/apercu-reecriture";

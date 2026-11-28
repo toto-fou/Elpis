@@ -23,13 +23,15 @@ import { getCACertificates, rootCertificates } from "node:tls";
 import {
   bestEffort,
   hostname,
+  integerFromText,
   isErrno,
   journalDe,
   port,
-  urlsplit,
-  warnThrottled,
   trimEndChars,
-  integerFromText,
+  urlsplit,
+  warnNameOnly,
+  warnThrottled,
+  warnUnlessMissing,
 } from "@elpis/common";
 import type { UrlDecoupee } from "@elpis/common";
 import { O_PATH } from "@elpis/security";
@@ -37,10 +39,7 @@ import { Agent } from "undici";
 import type { Dispatcher } from "undici";
 
 import { jeterCorps, tronquerPy } from "./agent";
-import { amont } from "../../../../packages/sandbox/src/url-depot";
-import { warnNameOnly, warnUnlessMissing } from "../../../../packages/common/src/trace";
-
-export { amont, RelayRefused } from "../../../../packages/sandbox/src/url-depot";
+import { amont } from "@elpis/sandbox/shared";
 
 export const UPLOAD = "git-upload-pack";
 export const RECEIVE = "git-receive-pack";

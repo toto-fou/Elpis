@@ -16,8 +16,8 @@ import {
   sha256Bytes,
   shaOf,
   TOO_BIG,
-} from "@elpis/fichiers";
-import type { ContenuHistorique } from "@elpis/fichiers";
+} from "../../files";
+import type { ContenuHistorique } from "../../files";
 import { unquote } from "@elpis/mcp-tools";
 import { lexicalRel, toContainer } from "@elpis/security";
 

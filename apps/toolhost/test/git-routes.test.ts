@@ -8,7 +8,7 @@ import { networkInterfaces } from "node:os";
 import path from "node:path";
 
 import type { Dict } from "@elpis/common";
-import { AgentClient, arreterRelais, oublierAnciensVus } from "@elpis/fichiers";
+import { AgentClient, arreterRelais, oublierAnciensVus } from "../src/files";
 import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 

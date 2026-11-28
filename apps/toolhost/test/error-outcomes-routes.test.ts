@@ -3,12 +3,12 @@
 import { writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { AgentClient } from "@elpis/fichiers";
+import { AgentClient } from "../src/files";
 import { surchargerConfig } from "@elpis/config";
 import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { BacTest, dossierTemporaire, PYTHON } from "@elpis/fichiers/test";
+import { BacTest, dossierTemporaire, PYTHON } from "./files/aides";
 import { creerAppToolhost } from "../src/app";
 import { RAPPEL_ABSENT } from "../src/files/commun";
 import { trouverRuff } from "../src/files/outils";

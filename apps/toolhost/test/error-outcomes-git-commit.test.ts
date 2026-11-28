@@ -3,8 +3,8 @@
 import path from "node:path";
 
 import type { Dict } from "@elpis/common";
-import { AgentClient } from "@elpis/fichiers";
-import { BacTest, dossierTemporaire, PYTHON } from "@elpis/fichiers/test";
+import { AgentClient } from "../src/files";
+import { BacTest, dossierTemporaire, PYTHON } from "./files/aides";
 import { ouvrirEnMemoire, ServeurOutils } from "@elpis/mcp-tools";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

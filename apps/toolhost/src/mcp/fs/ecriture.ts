@@ -5,7 +5,7 @@ import { spawn } from "node:child_process";
 import { estErreurAgent, which } from "@elpis/sandbox";
 import { estDict } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { TOO_BIG } from "@elpis/fichiers";
+import { TOO_BIG } from "../../files";
 import { err, estContenuElide, getUsername, ok } from "@elpis/mcp-tools";
 import type { ContexteAppel } from "@elpis/mcp-tools";
 import { toContainer } from "@elpis/security";

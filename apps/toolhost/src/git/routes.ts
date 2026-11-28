@@ -16,20 +16,20 @@ import {
   safeSlice,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
+import { RelayRefused } from "@elpis/sandbox/shared";
 import {
   AgentError,
   agentHttp,
   findRepos,
   pull,
-  RelayRefused,
   REMOTE_SCHEMES,
   remoteBlockReason,
   remoteUrl,
   remoteUrls,
   run,
   runNetwork,
-} from "@elpis/fichiers";
-import type { AgentClient, GitResult, StatEntry } from "@elpis/fichiers";
+} from "../files";
+import type { AgentClient, GitResult, StatEntry } from "../files";
 import { parametreRequete } from "@elpis/http";
 import { ErreurCheminBac, lexicalRel, resolveUsername } from "@elpis/security";
 import type { FastifyRequest } from "fastify";

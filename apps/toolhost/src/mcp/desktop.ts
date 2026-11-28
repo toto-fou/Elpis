@@ -15,7 +15,7 @@ import {
   resultatBureauEnAnglais,
 } from "@elpis/bureau";
 import type { AncreEpinglee, PortAncres, ServicesOutilsBureau } from "@elpis/bureau";
-import type { AgentClient } from "@elpis/fichiers";
+import type { AgentClient } from "../files";
 import { py } from "@elpis/http";
 import type { SchemaPy } from "@elpis/http";
 import { dimensionsImage, recadrerCapture, reduireLargeur, signatureCapture } from "@elpis/images";

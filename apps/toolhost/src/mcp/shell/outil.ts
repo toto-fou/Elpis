@@ -6,7 +6,7 @@ import { estErreurAgent, racineTravail } from "@elpis/sandbox";
 import type { PortProfilRappel } from "@elpis/sandbox";
 import { estChiffresPy, intPy, safeSlice, splitlinesPy, strPy, veritePy, warnThrottled } from "@elpis/common";
 import type { Dict, Journal } from "@elpis/common";
-import { AgentError } from "@elpis/fichiers";
+import { AgentError } from "../../files";
 import { err, getUsername, readMetaField, typedToolFromGolden } from "@elpis/mcp-tools";
 import type { ContexteAppel, Golden, ToolDefinition } from "@elpis/mcp-tools";
 import goldenShell from "./shell.golden.json" with { type: "json" };

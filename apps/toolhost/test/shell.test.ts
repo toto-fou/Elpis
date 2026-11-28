@@ -28,7 +28,7 @@ import {
 import { surchargerConfig } from "@elpis/config";
 import type { ExecResult, OptionsExec, PortProfilRappel } from "@elpis/sandbox";
 import type { Dict } from "@elpis/common";
-import { AgentClient, AgentError, fileEntry, startSession } from "@elpis/fichiers";
+import { AgentClient, AgentError, fileEntry, startSession } from "../src/files";
 import { construireTable, ouvrirEnMemoire, ServeurOutils, VerificateurJetons } from "@elpis/mcp-tools";
 import type { ContexteAppel, Golden } from "@elpis/mcp-tools";
 import goldenShell from "../src/mcp/shell/shell.golden.json" with { type: "json" };

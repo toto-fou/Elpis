@@ -4,7 +4,7 @@ import { createServer } from "node:http";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 
-import { IMPORT_GARDE } from "@elpis/fichiers";
+import { IMPORT_GARDE } from "../src/files";
 import { IDENTITY_HEADER, verify } from "@elpis/security";
 import { afterEach, describe, expect, it } from "vitest";
 

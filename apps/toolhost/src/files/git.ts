@@ -9,11 +9,12 @@ import {
   hostname,
   ipv4Mappee,
   journalDe,
-  port,
   parseNetwork,
+  port,
   texteIp,
-  urlsplit,
   trimEndChars,
+  urlsplit,
+  warnNameOnly,
 } from "@elpis/common";
 import type { AdresseIp, Reseau } from "@elpis/common";
 import { PLAGES_LOCALES, PLAGES_METADONNEES } from "@elpis/sandbox/shared";
@@ -26,13 +27,8 @@ import type { AgentClient, ResultatGitAgent } from "./agent";
 import type { GitCredential } from "./git-credential-schema";
 import { avecTicket, basicAuth, montrer, RECEIVE, UPLOAD } from "./relais-git";
 import type { VerdictDepot } from "./relais-git";
-import { cleServeurGit, regleCouvre, regleDuProfil } from "../../../../packages/sandbox/src/regle-git";
-import type { PorteeGit, RegleGit } from "../../../../packages/sandbox/src/regle-git";
-import { amont, RelayRefused } from "../../../../packages/sandbox/src/url-depot";
-import { warnNameOnly } from "../../../../packages/common/src/trace";
-
-export { cleServeurGit, regleCouvre, regleDuProfil };
-export type { PorteeGit, RegleGit } from "../../../../packages/sandbox/src/regle-git";
+import { amont, cleServeurGit, regleCouvre, regleDuProfil, RelayRefused } from "@elpis/sandbox/shared";
+import type { PorteeGit, RegleGit } from "@elpis/sandbox/shared";
 
 /** Schémas relayés (smart HTTP) ; `git://` n'a ni authentification ni relais. */
 export const REMOTE_SCHEMES: readonly string[] = ["http", "https"];

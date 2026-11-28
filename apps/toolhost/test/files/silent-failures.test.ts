@@ -10,8 +10,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { connectorHosts, credential, gardeDepot } from "../../src/files/git";
 import { serveurRelais } from "../../src/files/relais-git";
-import { regleCouvre } from "../../../../packages/sandbox/src/regle-git";
-import { warnNameOnly, warnUnlessMissing } from "../../../../packages/common/src/trace";
+import { regleCouvre } from "@elpis/sandbox/shared";
+import { warnNameOnly, warnUnlessMissing } from "@elpis/common";
 import { locksBase } from "../../src/files/verrou-ecriture";
 
 let tmp = "";

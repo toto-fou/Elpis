@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 
 import type { Dict } from "@elpis/common";
-import { AgentClient, AgentError } from "@elpis/fichiers";
+import { AgentClient, AgentError } from "../src/files";
 import { ouvrirEnMemoire, ServeurOutils } from "@elpis/mcp-tools";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

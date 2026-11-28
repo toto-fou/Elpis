@@ -14,7 +14,7 @@ import path from "node:path";
 
 import type { Dict } from "@elpis/common";
 import { compilerSchema, meilleureErreur } from "@elpis/mcp";
-import { AgentClient, AgentError, fileEntry } from "@elpis/fichiers";
+import { AgentClient, AgentError, fileEntry } from "../src/files";
 import { construireTable, ouvrirEnMemoire, ServeurOutils, VerificateurJetons } from "@elpis/mcp-tools";
 import type { Golden } from "@elpis/mcp-tools";
 import goldenFs from "../src/mcp/fs/fs.golden.json" with { type: "json" };

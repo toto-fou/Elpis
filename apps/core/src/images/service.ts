@@ -105,13 +105,13 @@ export function forgetCapabilities(): void {
   capsCache.clear();
 }
 
-/** `_int(v, défaut)` : `int()` ; TypeError et ValueError donnent le défaut, OverflowError remonte. */
+/** `_int(v, défaut)` : `int()` ; a value it refuses gives the default. */
 function entierOu(v: unknown, defaut: number): number {
   try {
     return intPy(v);
   } catch (e) {
-    if (e instanceof ErreurPython && e.type === "OverflowError") throw e;
-    return defaut;
+    if (e instanceof ErreurPython) return defaut;
+    throw e;
   }
 }
 

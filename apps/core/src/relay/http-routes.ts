@@ -10,10 +10,10 @@ import {
   resoudreJeton,
 } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons, StoredSettings } from "@elpis/auth";
-import { estDict, getPy, HttpError, ouPy, strPy } from "@elpis/common";
+import { HttpError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { regleCouvre } from "@elpis/sandbox/shared";
-import { corpsJson, entrees, premierEntete, py } from "@elpis/http";
+import { intParam, parseBody, parseParams, premierEntete, textParam } from "@elpis/http";
 import { IDENTITY_HEADER, verify } from "@elpis/security";
 import type { Identity } from "@elpis/security";
 import type { FastifyRequest } from "fastify";
@@ -35,6 +35,14 @@ import type { Journal } from "../journal";
 import { createNotification } from "../notifications/stockage";
 import { jetonServiceDuManifeste } from "../identity/service-token";
 import { resolveNetworkProfileId } from "./identite";
+import {
+  anchorRequestSchema,
+  introspectRequestSchema,
+  legacyCredentialsRequestSchema,
+  notificationRequestSchema,
+  pullRequestRequestSchema,
+  typedCredentialRequestSchema,
+} from "./internal-requests-schema";
 import type { Famille } from "../routes";
 import type { CoreModule } from "../core-module";
 
@@ -69,30 +77,6 @@ async function identite(dep: DependancesInterne, uid: number): Promise<Dict | nu
   };
 }
 
-/** Seul genre de notification qu'un hôte peut créer (fin de matrice d'automatisation du bureau). */
-const GENRE_AUTOMATION = "automation";
-const NOTIFICATION = py.model({
-  title: py.str({ min_length: 1, max_length: 500 }),
-  body: py.str({ max_length: 4000 }).defaut(""),
-  kind: py.literal(GENRE_AUTOMATION).defaut(GENRE_AUTOMATION),
-  ref_type: py.literal(GENRE_AUTOMATION).defaut(GENRE_AUTOMATION),
-});
-const DEMANDE_PR = py.model({
-  remote_url: py.str({ min_length: 1, max_length: 8192 }),
-  head: py.str({ min_length: 1, max_length: 1024 }),
-  base: py.str({ min_length: 1, max_length: 1024 }),
-  title: py.str({ min_length: 1, max_length: 256 }),
-  body: py.str({ max_length: 200_000 }).defaut(""),
-  draft: py.bool().defaut(true),
-});
-const ANCRE = py.model({
-  target: py.str({ max_length: 200 }),
-  query: py.str({ min_length: 1, max_length: 2000 }),
-  auto_id: py.str({ min_length: 1, max_length: 512 }),
-  role: py.str({ max_length: 100 }).defaut(""),
-  center: py.optional(py.list(py.any(), { max_length: 4 })).defaut(null),
-});
-
 /** Compte de l'enveloppe `X-Elpis-Identity` signée au jeton de service, relu en base : jamais du corps ni de la requête ; l'enveloppe vérifiée suit (conversation, sous-agent). */
 export async function compteSigne(
   dep: Pick<DependancesInterne, "auth">,
@@ -121,27 +105,11 @@ function contexteSigne(uid: number, username: string, identite: Identity): Conte
   };
 }
 
-/** Corps JSON d'une route interne : objet attendu, sinon `{}`. */
-function corpsObjet(req: Parameters<typeof corpsJson>[0]): Record<string, unknown> {
-  let corps: unknown;
-  try {
-    corps = corpsJson(req);
-  } catch {
-    corps = {};
-  }
-  return estDict(corps) ? corps : {};
-}
-
 const B64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/u;
 
 /** Base64 standard strict (`b64decode(validate=True)`), `null` s'il est mal formé. */
 function base64Strict(s: string): Buffer | null {
   return B64.test(s) ? Buffer.from(s, "base64") : null;
-}
-
-/** Champ texte du corps, `""` sinon. */
-function texteDe(v: unknown): string {
-  return typeof v === "string" ? v : "";
 }
 
 /** Hôte d'un identifiant enregistré au clone de l'éditeur : détecté, sinon saisi nu, en minuscules ; `""` s'il ne se lit pas. */
@@ -165,13 +133,7 @@ export function creerFamilleInterneToolhost(dep: DependancesInterne): Famille {
         processus: ["main"],
         acces: "service",
         traiter: async (req) => {
-          let corps: unknown;
-          try {
-            corps = corpsJson(req);
-          } catch {
-            corps = {};
-          }
-          const jeton = strPy(ouPy(getPy(ouPy(corps, {}), "token"), "")).trim();
+          const jeton = parseBody(req, introspectRequestSchema).token.trim();
           if (!jeton) throw new HttpError(400, "token requis");
           const d = await resoudreJeton(dep.auth, jeton, ["tools"]);
           if (!d) return { ok: false };
@@ -186,8 +148,8 @@ export function creerFamilleInterneToolhost(dep: DependancesInterne): Famille {
         processus: ["main"],
         acces: "service",
         traiter: async (req) => {
-          const q = entrees(req, {
-            query: { username: py.str().defaut(""), canonical: py.str().defaut("") },
+          const q = parseParams(req, {
+            query: { username: textParam().default(""), canonical: textParam().default("") },
           }).query;
           const nom = (q.username || "").trim();
           if (!nom) throw new HttpError(400, "username requis");
@@ -205,7 +167,7 @@ export function creerFamilleInterneToolhost(dep: DependancesInterne): Famille {
         acces: "service",
         traiter: async (req, rep) => {
           const { uid, username, identite } = await compteSigne(dep, req);
-          const { remote_url } = entrees(req, { query: { remote_url: py.str().defaut("") } }).query;
+          const { remote_url } = parseParams(req, { query: { remote_url: textParam().default("") } }).query;
           if (!remote_url) throw new HttpError(400, "remote_url requis");
           let cred: Awaited<ReturnType<typeof resolveGitCredential>> = null;
           try {
@@ -233,7 +195,7 @@ export function creerFamilleInterneToolhost(dep: DependancesInterne): Famille {
         acces: "service",
         traiter: async (req, rep) => {
           const { uid, username, identite } = await compteSigne(dep, req);
-          const { remote_url } = entrees(req, { query: { remote_url: py.str().defaut("") } }).query;
+          const { remote_url } = parseParams(req, { query: { remote_url: textParam().default("") } }).query;
           if (!remote_url) throw new HttpError(400, "remote_url requis");
           let available = false;
           try {
@@ -277,7 +239,7 @@ export function creerFamilleInterneToolhost(dep: DependancesInterne): Famille {
         acces: "service",
         traiter: async (req) => {
           const { uid, username, identite } = await compteSigne(dep, req);
-          const d = entrees(req, { body: DEMANDE_PR }).body;
+          const d = parseBody(req, pullRequestRequestSchema);
           // La règle Git du profil borne aussi les PR : jamais sur un dépôt que le relais refuserait.
           if (!regleCouvre(await regleGitDuCompte(base, uid), d.remote_url))
             return {
@@ -309,7 +271,7 @@ export function creerFamilleInterneToolhost(dep: DependancesInterne): Famille {
         acces: "service",
         traiter: async (req) => {
           const { uid } = await compteSigne(dep, req);
-          const n = entrees(req, { body: NOTIFICATION }).body;
+          const n = parseBody(req, notificationRequestSchema);
           const id = await createNotification(base, uid, n.kind, n.title, n.body, n.ref_type, null);
           return { ok: true, id };
         },
@@ -321,11 +283,8 @@ export function creerFamilleInterneToolhost(dep: DependancesInterne): Famille {
         acces: "service",
         traiter: async (req) => {
           const { username } = await compteSigne(dep, req);
-          const q = entrees(req, {
-            query: {
-              target: py.str({ max_length: 200 }),
-              query: py.str({ min_length: 1, max_length: 2000 }),
-            },
+          const q = parseParams(req, {
+            query: { target: textParam({ max: 200 }), query: textParam({ min: 1, max: 2000 }) },
           }).query;
           const ancre = await ancresDeLaBase(base).lookupActionAnchor(obsKey(username, q.target), q.query);
           return { ok: true, anchor: ancre };
@@ -338,7 +297,7 @@ export function creerFamilleInterneToolhost(dep: DependancesInterne): Famille {
         acces: "service",
         traiter: async (req) => {
           const { username } = await compteSigne(dep, req);
-          const a = entrees(req, { body: ANCRE }).body;
+          const a = parseBody(req, anchorRequestSchema);
           await ancresDeLaBase(base).recordActionAnchor(obsKey(username, a.target), a.query, a.auto_id, {
             role: a.role,
             center: a.center,
@@ -352,7 +311,7 @@ export function creerFamilleInterneToolhost(dep: DependancesInterne): Famille {
         processus: ["main"],
         acces: "service",
         traiter: async (req) => {
-          const { user_id } = entrees(req, { query: { user_id: py.int().defaut(0) } }).query;
+          const { user_id } = parseParams(req, { query: { user_id: intParam().default(0) } }).query;
           if (!user_id) throw new HttpError(400, "user_id requis");
           // A database failure is not "no override": the host reads the 500 as an unknown quota.
           return { ok: true, quota_mb: (await readUserSettings(base, user_id)).sandbox_quota_mb };
@@ -365,22 +324,22 @@ export function creerFamilleInterneToolhost(dep: DependancesInterne): Famille {
         acces: "service",
         traiter: async (req) => {
           const { uid, username } = await compteSigne(dep, req);
-          const c = corpsObjet(req);
+          const c = parseBody(req, typedCredentialRequestSchema);
           // Seul le clone de l'éditeur (origine posée par l'hôte, saisie de l'humain) enregistre : aucun outil de l'agent ne reçoit de jeton.
-          if (c["origine"] !== "editeur")
+          if (c.origine !== "editeur")
             return { ok: true, saved: false, connector_id: null, host: "", refus: "editor_only" };
           let id: number | null = null;
-          const cible = texteDe(c["target"]);
+          const cible = c.target;
           try {
             id = await saveGitCredential(
               base,
               uid,
               cible,
-              texteDe(c["username"]).trim(),
-              texteDe(c["token"]),
-              texteDe(c["provider_type"]).trim(),
+              c.username.trim(),
+              c.token,
+              c.provider_type.trim(),
               { userId: uid, username, ip: null },
-              typeof c["scope"] === "string" ? c["scope"] : null,
+              c.scope ?? null,
             );
           } catch (e) {
             const nom = e instanceof Error ? e.name : typeof e;
@@ -401,8 +360,7 @@ export function creerFamilleInterneToolhost(dep: DependancesInterne): Famille {
         acces: "service",
         traiter: async (req) => {
           const { uid, username } = await compteSigne(dep, req);
-          const c = corpsObjet(req);
-          const donnees = typeof c["data_b64"] === "string" ? base64Strict(c["data_b64"]) : null;
+          const donnees = base64Strict(parseBody(req, legacyCredentialsRequestSchema).data_b64);
           if (donnees === null) throw new HttpError(400, "data_b64 requis");
           let refuses = 0;
           // Fichier du bac, modifiable par l'agent : seulement pour un hôte déjà enregistré par le compte ou un admin.

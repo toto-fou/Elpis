@@ -9,12 +9,14 @@ import {
   verifierMontages,
 } from "@elpis/sandbox/shared";
 import { configFile } from "@elpis/config";
-import { estDict, getPy, HttpError, ouPy, strPy, warnThrottled, safeSlice } from "@elpis/common";
+import { HttpError, warnThrottled, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
+import { schemaCorpsExecuteurs, schemaCorpsPlacement } from "@elpis/contracts";
 import type { Base } from "@elpis/db";
+import { intParam, parseBody, parseParams } from "@elpis/http";
 import { hostAddresses } from "@elpis/security";
 import type { HoteMachine } from "@elpis/security";
-import type { FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyRequest } from "fastify";
 
 import { modifierConfigJson } from "./config-sous-verrou";
 import {
@@ -38,7 +40,6 @@ import { resolveNetworkProfileId } from "../relay/identite";
 import { assign, countsByHost } from "../relay/placement";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
 import { syncUserMirror } from "../skills/bibliotheque";
-import { corpsJsonValeurs, entrees, py, reponseJsonPy } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 
 export interface DependancesAdminExecuteurs {
@@ -54,14 +55,16 @@ function route(methode: DefinitionRoute["methode"], chemin: string, traiter: Tra
   return { methode, chemin, processus: ["admin"], acces: "admin", traiter };
 }
 
-const idCompte = (req: FastifyRequest): number => entrees(req, { path: { user_id: py.int() } }).path.user_id;
+const idCompte = (req: FastifyRequest): number =>
+  parseParams(req, { path: { user_id: intParam() } }).path.user_id;
 
 // ── Exécuteurs (executors.py) ────────────────────────────────────────────────
 
 /** Montages d'`extra_run_args` vérifiés sur le disque avant l'écriture (400 sinon) ; le reste du filtre est celui de `configAssainie`. */
 async function exigerMontages(bruts: unknown): Promise<void> {
   if (!Array.isArray(bruts)) return;
-  const v = await verifierMontages(argsRunPermis(bruts.map((x) => strPy(x).trim()).filter(Boolean)).gardes);
+  const textes = bruts.filter((x): x is string => typeof x === "string").map((x) => x.trim());
+  const v = await verifierMontages(argsRunPermis(textes.filter(Boolean)).gardes);
   if (v.refus.length > 0) throw new HttpError(400, `extra_run_args : montage refusé : ${v.refus.join(", ")}`);
 }
 
@@ -69,12 +72,10 @@ async function exigerMontages(bruts: unknown): Promise<void> {
 const acteurDe = (req: FastifyRequest): Acteur | undefined => req.utilisateur;
 
 async function enregistrer(dep: DependancesAdminExecuteurs, req: FastifyRequest): Promise<Dict> {
-  const corps = corpsJsonValeurs(req);
-  const nouveau = estDict(corps) ? getPy(corps, "executors") : null;
-  if (!estDict(nouveau)) throw new HttpError(400, "Body invalide : besoin de {executors: {...}}");
+  const { executors: nouveau } = parseBody(req, schemaCorpsExecuteurs);
   const avertissements: string[] = [];
   const profils = profilsAssainis(nouveau, avertissements);
-  await exigerMontages(getPy(nouveau, "extra_run_args"));
+  await exigerMontages(nouveau["extra_run_args"]);
   let assainie: Dict = {};
   await modifierConfigJson((cfg) => {
     assainie = configAssainie(
@@ -195,7 +196,7 @@ async function nettoyer(req: FastifyRequest): Promise<Dict> {
 
 // ── Hôtes d'outils (toolhosts.py) ────────────────────────────────────────────
 
-async function hotes(dep: DependancesAdminExecuteurs, rep: FastifyReply): Promise<FastifyReply> {
+async function hotes(dep: DependancesAdminExecuteurs): Promise<Dict> {
   const { hotes: declares, placement } = hotesDeclares();
   const comptes = await countsByHost();
   const sondes = await Promise.all(
@@ -214,17 +215,12 @@ async function hotes(dep: DependancesAdminExecuteurs, rep: FastifyReply): Promis
     }
     affectations.push({ ...pl, username });
   }
-  return reponseJsonPy(rep, {
-    ok: true,
-    hosts: sondes,
-    placement: { ...placement },
-    placements: affectations,
-  });
+  return { ok: true, hosts: sondes, placement: { ...placement }, placements: affectations };
 }
 
-/** `str((body or {}).get("host_id") or "").strip()` puis `_check_host` : 404 pour un hôte non déclaré. */
+/** The requested host, trimmed; 404 for a host that is not declared. */
 function hoteDemande(req: FastifyRequest): string {
-  const hostId = strPy(ouPy(getPy(ouPy(corpsJsonValeurs(req), {}), "host_id"), "")).trim();
+  const hostId = parseBody(req, schemaCorpsPlacement).host_id.trim();
   if (!hotesDeclares().hotes.has(hostId)) throw new HttpError(404, `hôte inconnu : ${hostId}`);
   return hostId;
 }
@@ -266,19 +262,15 @@ export function creerFamilleAdminExecuteurs(dep: DependancesAdminExecuteurs): Fa
   return {
     nom: "admin-executeurs",
     routes: [
-      route("GET", "/api/admin/executors", (_req, rep) =>
-        reponseJsonPy(rep, vueExecuteurs(configFile().executors, reglagesJobs())),
-      ),
+      route("GET", "/api/admin/executors", () => vueExecuteurs(configFile().executors, reglagesJobs())),
       route("POST", "/api/admin/executors", (req) => enregistrer(dep, req)),
       route("GET", "/api/admin/executors/healthcheck", (req) => sante(req)),
       route("GET", "/api/admin/executors/status", (req) => etat(dep, req)),
-      route("GET", "/api/admin/sandbox/containers", async (req, rep) =>
-        reponseJsonPy(rep, await listerConteneurs(acteurDe(req))),
-      ),
+      route("GET", "/api/admin/sandbox/containers", (req) => listerConteneurs(acteurDe(req))),
       route("POST", "/api/admin/sandbox/containers/:user_id/stop", (req) => actionBac(dep, req, "stop")),
       route("DELETE", "/api/admin/sandbox/containers/:user_id", (req) => actionBac(dep, req, "destroy")),
       route("POST", "/api/admin/sandbox/gc", (req) => nettoyer(req)),
-      route("GET", "/api/admin/toolhosts", (_req, rep) => hotes(dep, rep)),
+      route("GET", "/api/admin/toolhosts", () => hotes(dep)),
       route("POST", "/api/admin/toolhosts/placements/:user_id", (req) => affecter(req)),
       route("POST", "/api/admin/toolhosts/placements/:user_id/migrate", (req) => migrer(dep, req)),
       route("DELETE", "/api/admin/toolhosts/placements/:user_id", (req) => desaffecter(dep, req)),

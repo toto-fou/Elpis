@@ -513,6 +513,33 @@ describe.skipIf(!PYTHON)("git tools: guard refusals", () => {
     }
   });
 
+  it("a repo or an into_path that starts with ~ is refused as a path that is not relative", async () => {
+    const s = await session("git");
+    try {
+      for (const repo of ["~", "~/x", "~/../x"]) {
+        const r = await s.call("git_query", { repo, action: "status" });
+        expect(r.error, repo).toBe(true);
+        expect(JSON.parse(r.text), repo).toEqual({
+          ok: false,
+          error: "repo_not_relative",
+          message: `repo must be a RELATIVE path, not absolute. Got: '${repo}'. Pass just the path within your sandbox, e.g. 'myproject' or 'code/web-app'.`,
+        });
+      }
+      for (const into of ["~", "~/x"]) {
+        const r = await s.call("git_clone", { url: "https://example.invalid/r.git", into_path: into });
+        expect(r.error, into).toBe(true);
+        expect(JSON.parse(r.text), into).toEqual({
+          ok: false,
+          error: "bad_into_path",
+          message: "bad_into_path",
+          fix: "into_path must be relative + no '..'.",
+        });
+      }
+    } finally {
+      await s.close();
+    }
+  });
+
   it("a commit with a refused path reports bad_path with the guard's text as the fix", async () => {
     mkdirSync(work("proj/.git"), { recursive: true });
     const s = await session("git");

@@ -190,6 +190,14 @@ export function quotePy(texte: string, safe = "/"): string {
   return sortie;
 }
 
+/** `urllib.parse.unquote`: each run of `%XX` read as UTF-8 (an invalid sequence becomes U+FFFD); other text and a malformed `%` kept. */
+export function percentDecode(text: string): string {
+  if (!text.includes("%")) return text;
+  return text.replace(/(?:%[0-9A-Fa-f]{2})+/gu, (run) =>
+    Buffer.from(run.replaceAll("%", ""), "hex").toString("utf8"),
+  );
+}
+
 const USES_RELATIVE = new Set(["", "ftp", "http", "gopher", "nntp", "imap", "wais", "file", "https", "shttp", "mms", "prospero", "rtsp", "rtsps", "rtspu", "sftp", "svn", "svn+ssh", "ws", "wss"]); // prettier-ignore
 
 const USES_PARAMS = new Set(["", "ftp", "hdl", "prospero", "http", "imap", "https", "shttp", "rtsp", "rtsps", "rtspu", "sip", "sips", "mms", "sftp", "tel"]); // prettier-ignore

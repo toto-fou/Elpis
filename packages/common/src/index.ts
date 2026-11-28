@@ -52,6 +52,7 @@ export {
 export type { TypeErreurPython } from "./python";
 export {
   hostname,
+  percentDecode,
   port,
   quoteLatin1,
   quotePy,

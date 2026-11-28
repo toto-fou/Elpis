@@ -24,7 +24,6 @@ import {
   arrondiPy,
   decoderUtf8,
   estAlnumPy,
-  estDict,
   HttpError,
   journalDe,
   messageErreurOs,
@@ -34,7 +33,8 @@ import {
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config, configFile, envInt, pyJoin, realpathPy } from "@elpis/config";
-import { entrees, ouvrirFlux, py } from "@elpis/http";
+import { schemaCorpsCreerInstantane } from "@elpis/contracts";
+import { ouvrirFlux, parseBody, parseParams, textParam } from "@elpis/http";
 import { usernameFor } from "@elpis/security";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
@@ -42,7 +42,6 @@ import type { DefinitionRoute } from "../app";
 import { reponseJson } from "../socle";
 import { uidDe } from "./routes-me";
 import { redactedCause, warnUnlessAbsent } from "../redacted-cause";
-import { parseUtf8Json } from "../utf8-json";
 import { creationEventSchema, readSnapshotCounts, readSnapshotMeta, SNAP_ID_RE } from "./snapshot-schema";
 import type { SnapshotMeta } from "./snapshot-schema";
 
@@ -533,7 +532,7 @@ async function diffuser(
 }
 
 function idChemin(requete: FastifyRequest): string {
-  return entrees(requete, { path: { snap_id: py.str() } }).path.snap_id;
+  return parseParams(requete, { path: { snap_id: textParam() } }).path.snap_id;
 }
 
 export function routesInstantanes(arret?: AbortSignal): DefinitionRoute[] {
@@ -544,15 +543,8 @@ export function routesInstantanes(arret?: AbortSignal): DefinitionRoute[] {
   ): DefinitionRoute => ({ methode, chemin, processus: ["toolhost"], acces: "enveloppe", traiter });
   return [
     route("POST", "/api/sandbox/snapshots/create", async (q, r) => {
-      let nom = "";
-      try {
-        const corps = parseUtf8Json(q.corpsBrut);
-        if (estDict(corps) && typeof corps["name"] === "string") nom = corps["name"];
-      } catch (e) {
-        // a missing or malformed body keeps the default name
-        if (!(e instanceof SyntaxError)) throw e;
-      }
-      await diffuser(r, fluxCreation(uidDe(q), nom), arret);
+      const corps = parseBody(q, schemaCorpsCreerInstantane.optional());
+      await diffuser(r, fluxCreation(uidDe(q), corps?.name ?? ""), arret);
     }),
     route("GET", "/api/sandbox/snapshots", async (q, r) => {
       const uid = uidDe(q);

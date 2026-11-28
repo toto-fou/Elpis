@@ -18,32 +18,21 @@ import {
   retenirChoixProfil,
 } from "@elpis/sandbox";
 import type { ConfigSandbox, EtatBac, UserSandbox } from "@elpis/sandbox";
-import {
-  decoderUtf8,
-  estDict,
-  HttpError,
-  journalDe,
-  nomTypePy,
-  reprPy,
-  veritePy,
-  warnThrottled,
-  safeSlice,
-} from "@elpis/common";
+import { decoderUtf8, HttpError, journalDe, reprPy, warnThrottled, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { safeSandboxName } from "@elpis/config";
-import { nonFinisEnNul } from "@elpis/http";
+import { schemaCorpsBacMoi } from "@elpis/contracts";
+import { parseBody } from "@elpis/http";
 import {
   auditEvent,
   resolveForcedNetworkProfileId,
   resolveNetworkProfileId,
   usernameFor,
 } from "@elpis/security";
-import type { FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyRequest } from "fastify";
 
 import type { DefinitionRoute } from "../app";
-import { requestJson } from "../utf8-json";
 import type { Journal } from "../journal";
-import { reponseJson } from "../socle";
 import { redactedCause } from "../redacted-cause";
 
 const DEMON_OK_TTL_S = 30;
@@ -130,7 +119,7 @@ function id12(etat: EtatBac): string | null {
 }
 
 /** `GET /api/sandbox/me` : mode, limites, état de l'image, profils ; crée le conteneur une fois l'image chargée. */
-async function meGet(requete: FastifyRequest, reponse: FastifyReply, log: Journal): Promise<FastifyReply> {
+async function meGet(requete: FastifyRequest, log: Journal): Promise<Dict> {
   const uid = uidDe(requete);
   const username = await usernameFor(uid);
   const reglages = reglagesDuProfil(uid);
@@ -165,7 +154,7 @@ async function meGet(requete: FastifyRequest, reponse: FastifyReply, log: Journa
   out["daemon_info"] = demonInfo;
   if (!demonOk) {
     out["container"] = { error: "daemon injoignable" };
-    return reponseJson(reponse, nonFinisEnNul(out));
+    return out;
   }
   let etatImage = getImageLoadState();
   if (etatImage.status === "not_checked") {
@@ -182,7 +171,7 @@ async function meGet(requete: FastifyRequest, reponse: FastifyReply, log: Journa
       container_name: sb.containerName,
       pending: "image_loading",
     };
-    return reponseJson(reponse, nonFinisEnNul(out));
+    return out;
   }
   if (etatImage.status === "loaded") {
     try {
@@ -210,7 +199,7 @@ async function meGet(requete: FastifyRequest, reponse: FastifyReply, log: Journa
       out["container"] = { running: false };
     }
   }
-  return reponseJson(reponse, nonFinisEnNul(out));
+  return out;
 }
 
 /** `_force_cleanup_user_containers` : conteneurs ARRÊTÉS du compte (jamais un conteneur en marche) supprimés. */
@@ -261,15 +250,12 @@ async function journauxConteneur(username: string, log: Journal): Promise<string
 }
 
 /** `POST /api/sandbox/me` : mode (toujours docker) et profil réseau ; l'imposition de l'admin fait autorité (403). */
-async function mePost(requete: FastifyRequest, reponse: FastifyReply, log: Journal): Promise<FastifyReply> {
+async function mePost(requete: FastifyRequest, log: Journal): Promise<Dict> {
   const uid = uidDe(requete);
   forgetPreviewIp(uid);
-  const brut = requestJson(requete.corpsBrut);
-  const corps = veritePy(brut) ? brut : {};
-  if (!estDict(corps)) throw new TypeError(`'${nomTypePy(corps)}' object has no attribute 'get'`);
-  let mode: unknown = Object.hasOwn(corps, "mode") ? corps["mode"] : null;
-  let profilId: unknown = Object.hasOwn(corps, "network_profile_id") ? corps["network_profile_id"] : null;
-  if (mode === null) mode = "docker";
+  const corps = parseBody(requete, schemaCorpsBacMoi);
+  let mode = corps.mode ?? "docker";
+  const requestedProfile = corps.network_profile_id;
   if (mode !== "folder" && mode !== "docker")
     throw new HttpError(400, `mode doit être 'docker' (reçu ${reprPy(mode)})`);
   if (mode === "folder") {
@@ -281,18 +267,17 @@ async function mePost(requete: FastifyRequest, reponse: FastifyReply, log: Journ
   const ancienProfil = profilRetenu(uid, resolveNetworkProfileId(uid) || "isolated");
   let impose = reglagesDuProfil(uid).forced_network_profile_id.trim();
   if (impose && !cfg.network_profiles.some((p) => p.id === impose)) impose = "";
-  if (profilId === null) profilId = ancienProfil;
-  if (impose && profilId !== impose)
+  const profil = requestedProfile ?? ancienProfil;
+  if (impose && profil !== impose)
     throw new HttpError(
       403,
       `Votre profil réseau est imposé par l'administrateur (${reprPy(impose)}) et ne peut pas être changé ici.`,
     );
-  if (!cfg.network_profiles.some((p) => p.id === profilId))
+  if (!cfg.network_profiles.some((p) => p.id === profil))
     throw new HttpError(
       400,
-      `Profil réseau ${reprPy(profilId)} introuvable. Disponibles : ${reprPy(cfg.network_profiles.map((p) => p.id))}`,
+      `Profil réseau ${reprPy(profil)} introuvable. Disponibles : ${reprPy(cfg.network_profiles.map((p) => p.id))}`,
     );
-  const profil = profilId as string;
   // Sans imposition transmise (main sans base), un changement de profil ne peut pas être vérifié : refusé.
   if (resolveForcedNetworkProfileId(uid) === null && profil !== ancienProfil)
     throw new HttpError(
@@ -353,18 +338,11 @@ async function mePost(requete: FastifyRequest, reponse: FastifyReply, log: Journ
       }
     }
   }
-  return reponseJson(
-    reponse,
-    nonFinisEnNul({ ok: true, mode, network_profile_id: profil, bootstrap: amorce }),
-  );
+  return { ok: true, mode, network_profile_id: profil, bootstrap: amorce };
 }
 
 /** `POST /api/sandbox/me/restart` : conteneur détruit puis recréé (état corrompu, OOM). */
-async function meRestart(
-  requete: FastifyRequest,
-  reponse: FastifyReply,
-  log: Journal,
-): Promise<FastifyReply> {
+async function meRestart(requete: FastifyRequest, log: Journal): Promise<Dict> {
   const uid = uidDe(requete);
   forgetPreviewIp(uid);
   const username = await usernameFor(uid);
@@ -391,17 +369,14 @@ async function meRestart(
     action: "user.sandbox.restart",
     details: { container: st.container_name },
   });
-  return reponseJson(
-    reponse,
-    nonFinisEnNul({
-      ok: true,
-      container: { running: st.running, container_name: st.container_name, container_id: id12(st) },
-    }),
-  );
+  return {
+    ok: true,
+    container: { running: st.running, container_name: st.container_name, container_id: id12(st) },
+  };
 }
 
 /** `DELETE /api/sandbox/me` : conteneur détruit (RAM libérée), dossier gardé. */
-async function meDelete(requete: FastifyRequest, reponse: FastifyReply): Promise<FastifyReply> {
+async function meDelete(requete: FastifyRequest): Promise<Dict> {
   const uid = uidDe(requete);
   forgetPreviewIp(uid);
   const username = await usernameFor(uid);
@@ -417,19 +392,19 @@ async function meDelete(requete: FastifyRequest, reponse: FastifyReply): Promise
     action: "user.sandbox.destroy",
     details: { container: sb.containerName },
   });
-  return reponseJson(reponse, { ok: true });
+  return { ok: true };
 }
 
 export function routesMe(log: Journal): DefinitionRoute[] {
   const route = (
     methode: "GET" | "POST" | "DELETE",
     chemin: string,
-    traiter: (q: FastifyRequest, r: FastifyReply) => Promise<FastifyReply>,
+    traiter: (q: FastifyRequest) => Promise<Dict>,
   ): DefinitionRoute => ({ methode, chemin, processus: ["toolhost"], acces: "enveloppe", traiter });
   return [
-    route("GET", "/api/sandbox/me", (q, r) => meGet(q, r, log)),
-    route("POST", "/api/sandbox/me", (q, r) => mePost(q, r, log)),
-    route("POST", "/api/sandbox/me/restart", (q, r) => meRestart(q, r, log)),
+    route("GET", "/api/sandbox/me", (q) => meGet(q, log)),
+    route("POST", "/api/sandbox/me", (q) => mePost(q, log)),
+    route("POST", "/api/sandbox/me/restart", (q) => meRestart(q, log)),
     route("DELETE", "/api/sandbox/me", meDelete),
   ];
 }

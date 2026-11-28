@@ -181,41 +181,36 @@ describe("tool host readers of context_config.json", () => {
 
 const EXPECTED: Record<string, unknown> = {
   switch: [
-    [["false"], '[["x"],["original","original fix"],2400,7920]'],
     [
-      ["0", "null", '"false"', '""', '"off"', '"x"', "true", "1", '"oui"'],
-      '[[],["original","original fix"],2400,7920]',
+      ["false", "0", "null", '"false"', '""', '"off"', '"x"'],
+      '[["x"],["original","original fix"],2400,7920]',
     ],
+    [["true", "1", '"oui"'], '[[],["original","original fix"],2400,7920]'],
   ],
   entry: [
-    [
-      ["{}", "true", "false", '"false"', "0", "null", '""', '"x"', "[]"],
-      '[[],["original","original fix"],2400,7920]',
-    ],
+    [["{}", "true", "null", '""'], '[[],["original","original fix"],2400,7920]'],
+    [["false", '"false"', "0", '"x"', "[]"], '[["x"],["original","original fix"],2400,7920]'],
   ],
   underscore: [
     [["object entry"], '[["_name"],["original","original fix"],2400,7920]'],
     [["boolean entry"], '[[],["original","original fix"],2400,7920]'],
   ],
-  tools: [
-    [['"x"', "5", "true"], '["throw:AttributeError",["original","original fix"],2400,7920]'],
-    [["[]", "null", '""'], '[[],["original","original fix"],2400,7920]'],
-  ],
+  tools: [[['"x"', "[]", "5", "true", "null", '""'], '[[],["original","original fix"],2400,7920]']],
   cap: [
     [["100", '"100"'], '[[],["original","original fix"],100,330]'],
     [["99.9"], '[[],["original","original fix"],99,326]'],
-    [["true"], '[[],["original","original fix"],1,3]'],
-    [['"1_000"'], '[[],["original","original fix"],1000,3300]'],
-    [['"\\u0661\\u0662"'], '[[],["original","original fix"],12,39]'],
-    [["1e20"], '[[],["original","original fix"],100000000000000000000,330000000000000000000]'],
-    [["Infinity"], '[[],["original","original fix"],"throw:OverflowError","throw:OverflowError"]'],
-    [["NaN", '"x"', "null"], '[[],["original","original fix"],2400,7920]'],
+    [
+      ["true", '"1_000"', '"\\u0661\\u0662"', "1e20", "Infinity", "NaN", '"x"', "null"],
+      '[[],["original","original fix"],2400,7920]',
+    ],
     [["-5"], '[[],["original","original fix"],-5,0]'],
   ],
   label: [
     [['{"message": "M", "fix": "F"}'], '[[],["M","F"],2400,7920]'],
-    [['{"message": 7, "fix": true}'], "[[],[7,true],2400,7920]"],
-    [['{"message": ""}', '"x"', "null"], '[[],["original","original fix"],2400,7920]'],
+    [
+      ['{"message": 7, "fix": true}', '{"message": ""}', '"x"', "null"],
+      '[[],["original","original fix"],2400,7920]',
+    ],
   ],
   errors: [[['"x"', "[]", "5", "true", "null", '""'], '[[],["original","original fix"],2400,7920]']],
 };

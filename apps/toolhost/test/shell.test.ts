@@ -880,7 +880,7 @@ describe("aperçu d'une sortie sauvée (harnais B-04)", () => {
 });
 
 describe("plancher de débord et tampon", () => {
-  it("budgets.emit_cap_min_tokens de context_config.json, converti par int(), 2400 par défaut", () => {
+  it("budgets.emit_cap_min_tokens of context_config.json, read by the shared schema, 2400 by default", () => {
     expect(emitCapMinTokens({})).toBe(2400);
     expect(emitCapMinTokens({ budgets: { emit_cap_min_tokens: "100" } })).toBe(100);
     expect(emitCapMinTokens({ budgets: { emit_cap_min_tokens: "x" } })).toBe(2400);

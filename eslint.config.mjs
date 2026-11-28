@@ -282,7 +282,7 @@ const regleErreurs = builtinRules.get("no-restricted-syntax");
 const CALES_SANS_SUFFIXE = [
   "getOu lire texteOu texteNet poserCle iterExige exigerDict ErreurCle",
   "utf8Remplace texteUtf8 reprFlottant repondreAnnote nonFinisEnNul serialiserReponse",
-  "corpsJsonValeurs valeursFormulaire chargerTout ErreurYaml lireArguments erreurValidation",
+  "corpsJsonValeurs valeursFormulaire erreurValidation",
   "trouverTout compilerRe compilerReGroupes chercherRe ErreurRe RegexNonGeree",
   "clesOrdonnees noterOrdreDesCles objetNu",
 ].flatMap((ligne) => ligne.split(" "));

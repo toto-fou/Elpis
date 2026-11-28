@@ -353,7 +353,8 @@ describe("comptage exact sur le faux llama-server", () => {
       "user\nabc".length + 4 + "assistant\nde".length + 4,
     );
     expect(await m.tokens.countTokensForMessages([])).toBe(0);
-    await expect(m.tokens.countTokensForMessages(["x"])).rejects.toMatchObject({ type: "AttributeError" });
+    // An entry that is not an object is not counted (the Python `AttributeError` on `"x".get` is retired).
+    expect(await m.tokens.countTokensForMessages(["x"])).toBe(0);
     s.route("POST /tokenize", (req, rep) => {
       const ok = !(req.json() as { content: string }).content.includes("panne");
       rep.writeHead(ok ? 200 : 500, { "content-type": "application/json" });

@@ -15,7 +15,6 @@ import { resolveText } from "../../src/context/config-contexte";
 import { chargerJson } from "../../src/context/elagage";
 import { installerProfilReseau } from "../../src/context/ports";
 import { bufferTokens } from "../../src/context/porte-compaction";
-import { imageTokenCost } from "../../src/context/tokens";
 
 const warn = vi.fn();
 let dossier = "";
@@ -43,15 +42,6 @@ describe("prompt assembly fallbacks", () => {
     expect(warned("[context] network status line")).toBe(true);
   });
 
-  it("an unreadable image cost setting falls back to 1500 and is logged", () => {
-    const restaurer = surchargerConfig({ CTX_IMAGE_TOKEN_COST: "not a number" } as never);
-    try {
-      expect(imageTokenCost()).toBe(1500);
-    } finally {
-      restaurer();
-    }
-    expect(warned("[context] image token cost")).toBe(true);
-  });
 });
 
 describe("legitimate values are not replaced by a fallback", () => {

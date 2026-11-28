@@ -272,23 +272,23 @@ const EXPECTED: Record<string, unknown> = {
     ],
     [
       ["7"],
-      'throw:TypeError ¦ 0 ¦ throw:TypeError ¦ throw:TypeError ¦ throw:TypeError ¦ throw:TypeError ¦ throw:TypeError ¦ throw:TypeError ¦ 0 ¦ throw:TypeError ¦ [{"role":"assistant","content":"a","tool_calls":7}] ¦ throw:TypeError ¦ throw:TypeError ¦ throw:TypeError',
+      '1 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a","tool_calls":7}] ¦ [[13],0] ¦ [[13],0] ¦ 9',
     ],
     [
       ["1.0"],
-      'throw:TypeError ¦ 0 ¦ throw:TypeError ¦ throw:TypeError ¦ throw:TypeError ¦ throw:TypeError ¦ throw:TypeError ¦ throw:TypeError ¦ 0 ¦ throw:TypeError ¦ [{"role":"assistant","content":"a","tool_calls":1.0}] ¦ throw:TypeError ¦ throw:TypeError ¦ throw:TypeError',
+      '1 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a","tool_calls":1.0}] ¦ [[13],0] ¦ [[13],0] ¦ 9',
     ],
     [
       ["2^64"],
-      'throw:TypeError ¦ 0 ¦ throw:TypeError ¦ throw:TypeError ¦ throw:TypeError ¦ throw:TypeError ¦ throw:TypeError ¦ throw:TypeError ¦ 0 ¦ throw:TypeError ¦ [{"role":"assistant","content":"a","tool_calls":18446744073709551616}] ¦ throw:TypeError ¦ throw:TypeError ¦ throw:TypeError',
+      '1 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a","tool_calls":18446744073709551616}] ¦ [[13],0] ¦ [[13],0] ¦ 9',
     ],
     [
       ["NaN"],
-      "throw:TypeError ¦ 0 ¦ throw:TypeError ¦ throw:TypeError ¦ throw:TypeError ¦ throw:TypeError ¦ throw:TypeError ¦ throw:TypeError ¦ 0 ¦ throw:TypeError ¦ <RangeError> ¦ throw:TypeError ¦ throw:TypeError ¦ throw:TypeError",
+      '1 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ <RangeError> ¦ [[13],0] ¦ [[13],0] ¦ 9',
     ],
     [
       ["true"],
-      'throw:TypeError ¦ 0 ¦ throw:TypeError ¦ throw:TypeError ¦ throw:TypeError ¦ throw:TypeError ¦ throw:TypeError ¦ throw:TypeError ¦ 0 ¦ throw:TypeError ¦ [{"role":"assistant","content":"a","tool_calls":true}] ¦ throw:TypeError ¦ throw:TypeError ¦ throw:TypeError',
+      '1 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a","tool_calls":true}] ¦ [[13],0] ¦ [[13],0] ¦ 9',
     ],
     [
       ["false"],
@@ -388,7 +388,7 @@ const EXPECTED: Record<string, unknown> = {
     ],
     [
       ['"c1 é"'],
-      'throw:AttributeError ¦ 0 ¦ throw:AttributeError ¦ throw:AttributeError ¦ throw:AttributeError ¦ throw:AttributeError ¦ throw:AttributeError ¦ throw:AttributeError ¦ 0 ¦ throw:AttributeError ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":"c1 é"}]}] ¦ throw:AttributeError ¦ throw:AttributeError ¦ throw:AttributeError',
+      '0 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":"c1 é"}]}] ¦ [[12],0] ¦ [[12],0] ¦ 8',
     ],
     [
       ["0"],
@@ -396,23 +396,23 @@ const EXPECTED: Record<string, unknown> = {
     ],
     [
       ["7"],
-      'throw:AttributeError ¦ 0 ¦ throw:AttributeError ¦ throw:AttributeError ¦ throw:AttributeError ¦ throw:AttributeError ¦ throw:AttributeError ¦ throw:AttributeError ¦ 0 ¦ throw:AttributeError ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":7}]}] ¦ throw:AttributeError ¦ throw:AttributeError ¦ throw:AttributeError',
+      '0 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":7}]}] ¦ [[12],0] ¦ [[12],0] ¦ 8',
     ],
     [
       ["1.0"],
-      'throw:AttributeError ¦ 0 ¦ throw:AttributeError ¦ throw:AttributeError ¦ throw:AttributeError ¦ throw:AttributeError ¦ throw:AttributeError ¦ throw:AttributeError ¦ 0 ¦ throw:AttributeError ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":1.0}]}] ¦ throw:AttributeError ¦ throw:AttributeError ¦ throw:AttributeError',
+      '0 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":1.0}]}] ¦ [[12],0] ¦ [[12],0] ¦ 8',
     ],
     [
       ["2^64"],
-      'throw:AttributeError ¦ 0 ¦ throw:AttributeError ¦ throw:AttributeError ¦ throw:AttributeError ¦ throw:AttributeError ¦ throw:AttributeError ¦ throw:AttributeError ¦ 0 ¦ throw:AttributeError ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":18446744073709551616}]}] ¦ throw:AttributeError ¦ throw:AttributeError ¦ throw:AttributeError',
+      '0 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":18446744073709551616}]}] ¦ [[12],0] ¦ [[12],0] ¦ 8',
     ],
     [
       ["NaN"],
-      "throw:AttributeError ¦ 0 ¦ throw:AttributeError ¦ throw:AttributeError ¦ throw:AttributeError ¦ throw:AttributeError ¦ throw:AttributeError ¦ throw:AttributeError ¦ 0 ¦ throw:AttributeError ¦ <RangeError> ¦ throw:AttributeError ¦ throw:AttributeError ¦ throw:AttributeError",
+      '0 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant"] ¦ <RangeError> ¦ [[12],0] ¦ [[12],0] ¦ 8',
     ],
     [
       ["true"],
-      'throw:AttributeError ¦ 0 ¦ throw:AttributeError ¦ throw:AttributeError ¦ throw:AttributeError ¦ throw:AttributeError ¦ throw:AttributeError ¦ throw:AttributeError ¦ 0 ¦ throw:AttributeError ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":true}]}] ¦ throw:AttributeError ¦ throw:AttributeError ¦ throw:AttributeError',
+      '0 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":true}]}] ¦ [[12],0] ¦ [[12],0] ¦ 8',
     ],
     [
       ["false"],
@@ -424,7 +424,7 @@ const EXPECTED: Record<string, unknown> = {
     ],
     [
       ['["c1"]'],
-      'throw:AttributeError ¦ 0 ¦ throw:AttributeError ¦ throw:AttributeError ¦ throw:AttributeError ¦ throw:AttributeError ¦ throw:AttributeError ¦ throw:AttributeError ¦ 0 ¦ throw:AttributeError ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":["c1"]}]}] ¦ throw:AttributeError ¦ throw:AttributeError ¦ throw:AttributeError',
+      '0 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":["c1"]}]}] ¦ [[12],0] ¦ [[12],0] ¦ 8',
     ],
     [
       ["{}"],
@@ -698,7 +698,7 @@ const EXPECTED: Record<string, unknown> = {
     ],
     [
       ['"c1 é"'],
-      '7 ¦ 0 ¦ [10] ¦ [10] ¦ 13 ¦ 10 ¦ 5 ¦ 16 ¦ 0 ¦ ["c1 é\\ntexte é"] ¦ [{"role":"c1 é","content":"texte é"}] ¦ [[14],0] ¦ [[14],0] ¦ 10',
+      '7 ¦ 0 ¦ [10] ¦ [10] ¦ 13 ¦ 10 ¦ 5 ¦ 16 ¦ 0 ¦ ["texte é"] ¦ [{"role":"c1 é","content":"texte é"}] ¦ [[11],0] ¦ [[11],0] ¦ 7',
     ],
     [
       ["0"],
@@ -706,23 +706,23 @@ const EXPECTED: Record<string, unknown> = {
     ],
     [
       ["7"],
-      '7 ¦ 0 ¦ [10] ¦ [10] ¦ 13 ¦ 10 ¦ 5 ¦ 16 ¦ 0 ¦ ["7\\ntexte é"] ¦ [{"role":7,"content":"texte é"}] ¦ [[12],0] ¦ [[12],0] ¦ 8',
+      '7 ¦ 0 ¦ [10] ¦ [10] ¦ 13 ¦ 10 ¦ 5 ¦ 16 ¦ 0 ¦ ["texte é"] ¦ [{"role":7,"content":"texte é"}] ¦ [[11],0] ¦ [[11],0] ¦ 7',
     ],
     [
       ["1.0"],
-      '7 ¦ 0 ¦ [10] ¦ [10] ¦ 13 ¦ 10 ¦ 5 ¦ 16 ¦ 0 ¦ ["1.0\\ntexte é"] ¦ [{"role":1.0,"content":"texte é"}] ¦ [[13],0] ¦ [[13],0] ¦ 9',
+      '7 ¦ 0 ¦ [10] ¦ [10] ¦ 13 ¦ 10 ¦ 5 ¦ 16 ¦ 0 ¦ ["texte é"] ¦ [{"role":1.0,"content":"texte é"}] ¦ [[11],0] ¦ [[11],0] ¦ 7',
     ],
     [
       ["2^64"],
-      '7 ¦ 0 ¦ [10] ¦ [10] ¦ 13 ¦ 10 ¦ 5 ¦ 16 ¦ 0 ¦ ["18446744073709551616\\ntexte é"] ¦ [{"role":18446744073709551616,"content":"texte é"}] ¦ throw:TypeError ¦ throw:TypeError ¦ 18',
+      '7 ¦ 0 ¦ [10] ¦ [10] ¦ 13 ¦ 10 ¦ 5 ¦ 16 ¦ 0 ¦ ["texte é"] ¦ [{"role":18446744073709551616,"content":"texte é"}] ¦ [[11],0] ¦ [[11],0] ¦ 7',
     ],
     [
       ["NaN"],
-      '7 ¦ 0 ¦ [10] ¦ [10] ¦ 13 ¦ 10 ¦ 5 ¦ 16 ¦ 0 ¦ ["nan\\ntexte é"] ¦ <RangeError> ¦ [[11],0] ¦ [[11],0] ¦ 9',
+      '7 ¦ 0 ¦ [10] ¦ [10] ¦ 13 ¦ 10 ¦ 5 ¦ 16 ¦ 0 ¦ ["texte é"] ¦ <RangeError> ¦ [[11],0] ¦ [[11],0] ¦ 7',
     ],
     [
       ["true"],
-      '7 ¦ 0 ¦ [10] ¦ [10] ¦ 13 ¦ 10 ¦ 5 ¦ 16 ¦ 0 ¦ ["True\\ntexte é"] ¦ [{"role":true,"content":"texte é"}] ¦ [[14],0] ¦ [[14],0] ¦ 10',
+      '7 ¦ 0 ¦ [10] ¦ [10] ¦ 13 ¦ 10 ¦ 5 ¦ 16 ¦ 0 ¦ ["texte é"] ¦ [{"role":true,"content":"texte é"}] ¦ [[11],0] ¦ [[11],0] ¦ 7',
     ],
     [
       ["false"],
@@ -734,7 +734,7 @@ const EXPECTED: Record<string, unknown> = {
     ],
     [
       ['["c1"]'],
-      '7 ¦ 0 ¦ [10] ¦ [10] ¦ 13 ¦ 10 ¦ 5 ¦ 16 ¦ 0 ¦ ["[\'c1\']\\ntexte é"] ¦ [{"role":["c1"],"content":"texte é"}] ¦ [[15],0] ¦ [[15],0] ¦ 11',
+      '7 ¦ 0 ¦ [10] ¦ [10] ¦ 13 ¦ 10 ¦ 5 ¦ 16 ¦ 0 ¦ ["texte é"] ¦ [{"role":["c1"],"content":"texte é"}] ¦ [[11],0] ¦ [[11],0] ¦ 7',
     ],
     [
       ["{}"],
@@ -742,7 +742,7 @@ const EXPECTED: Record<string, unknown> = {
     ],
     [
       ['{"a": 1}'],
-      '7 ¦ 0 ¦ [10] ¦ [10] ¦ 13 ¦ 10 ¦ 5 ¦ 16 ¦ 0 ¦ ["{\'a\': 1}\\ntexte é"] ¦ [{"role":{"a":1},"content":"texte é"}] ¦ [[16],0] ¦ [[16],0] ¦ 12',
+      '7 ¦ 0 ¦ [10] ¦ [10] ¦ 13 ¦ 10 ¦ 5 ¦ 16 ¦ 0 ¦ ["texte é"] ¦ [{"role":{"a":1},"content":"texte é"}] ¦ [[11],0] ¦ [[11],0] ¦ 7',
     ],
   ],
   partText: [
@@ -805,12 +805,8 @@ const EXPECTED: Record<string, unknown> = {
   ],
   entry: [
     [
-      ["absent"],
+      ["absent", "null", '""', '"c1 é"', "0", "7", "1.0", "2^64", "NaN", "true", "false", "[]", '["c1"]'],
       '1 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["user\\nq"] ¦ [{"role":"user","content":"q"}] ¦ [[11],0] ¦ [[11],0] ¦ 7',
-    ],
-    [
-      ["null", '""', '"c1 é"', "0", "7", "1.0", "2^64", "NaN", "true", "false", "[]", '["c1"]'],
-      '1 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["user\\nq"] ¦ [{"role":"user","content":"q"}] ¦ [[11],0] ¦ [[11],0] ¦ throw:AttributeError',
     ],
     [
       ["{}"],

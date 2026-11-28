@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/observability/figures.test.ts — figures read from stored cells and usage reports: absent when unreadable, never NaN, never a failed scrape. */
-import { pyJsonLoads } from "@elpis/common";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import { describe, expect, it, vi } from "vitest";
@@ -15,7 +14,7 @@ describe("storedFigure", () => {
     ["number", 12.5, 12.5],
     ["integer text", " 7 ", 7],
     ["bigint", 2n ** 60n, 2 ** 60],
-    ["float wrapper", pyJsonLoads("3.0"), 3],
+    ["float wrapper", { valeur: 3 }, 3],
     ["null", null, undefined],
     ["NaN", Number.NaN, undefined],
     ["Infinity", Number.POSITIVE_INFINITY, undefined],

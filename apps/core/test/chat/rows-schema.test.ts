@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/chat/rows-schema.test.ts — the typed readers of `chats` rows and `meta_json`: defaults and traces, the closed plan mode, a proof over arbitrary values, and writers that keep the stored meta. */
 import { createUser } from "@elpis/auth";
-import { FlottantPy, pyJsonDumps } from "@elpis/common";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
@@ -13,7 +12,13 @@ import {
   parseChatSummaryRow,
   StoredChatUnreadable,
 } from "../../src/chat/rows-schema";
-import { finalizeTurnMeta, getChat, getChatPlanMode, setChatTools } from "../../src/chat/stockage";
+import { finalizeTurnMeta, getChat, getChatPlanMode, metaDe, setChatTools } from "../../src/chat/stockage";
+
+/** A value as the store decodes it from stored text (a whole float comes as its wrapper). */
+const decoded = (json: string): unknown => metaDe(`{"v": ${json}}`)["v"];
+/** JSON text of a test value, big integers included. */
+const text = (v: unknown): string =>
+  JSON.stringify(v, (_k, x: unknown) => (typeof x === "bigint" ? `${x}n` : x)) ?? "undefined";
 
 const ROW = {
   id: "c",
@@ -101,8 +106,8 @@ describe("parseChatMeta", () => {
     ).toEqual(defaults);
     for (const form of [1, true]) expect(parseChatMeta({ plan_mode: form }).plan_mode).toBe(true);
     for (const form of [0, false, null]) expect(parseChatMeta({ plan_mode: form }).plan_mode).toBe(false);
-    for (const form of ["false", "", [], {}, 2, new FlottantPy(0)])
-      expect(parseChatMeta({ plan_mode: form }).plan_mode, pyJsonDumps(form)).toBe(true);
+    for (const form of ["false", "", [], {}, 2, decoded("0.0")])
+      expect(parseChatMeta({ plan_mode: form }).plan_mode, text(form)).toBe(true);
   });
 
   it("proof: 10,000 arbitrary metas never throw, are never mutated and read as the declared types", () => {
@@ -117,7 +122,7 @@ describe("parseChatMeta", () => {
       () => next(),
       () => Number.NaN,
       () => 12345678901234567890n,
-      () => new FlottantPy(next() > 0.5 ? 1 : 0),
+      () => decoded(next() > 0.5 ? "1.0" : "0.0"),
       () => "",
       () => "x",
       () => [],
@@ -143,9 +148,9 @@ describe("parseChatMeta", () => {
       const meta: Record<string, unknown> = {};
       for (const k of keys)
         if (next() < 0.5) Object.defineProperty(meta, k, { value: pick(), enumerable: true, writable: true });
-      const before = pyJsonDumps(meta);
+      const before = text(meta);
       const r = parseChatMeta(meta);
-      expect(pyJsonDumps(meta)).toBe(before);
+      expect(text(meta)).toBe(before);
       expect(r.tools === null || Array.isArray(r.tools)).toBe(true);
       expect(typeof r.plan_mode).toBe("boolean");
       expect(Array.isArray(r.todos) && Array.isArray(r.ctx_pruned_keys)).toBe(true);
@@ -174,7 +179,7 @@ describe("writers keep the stored meta", () => {
     const stored = { plan_mode: "x", zz: [1.5], tools: "fs" };
     await t.base.run(
       "INSERT INTO chats(id, user_id, title, messages_json, updated_at, archived, meta_json) VALUES ('k', 1, 'T', '[]', 1, 0, ?)",
-      [pyJsonDumps(stored)],
+      [JSON.stringify(stored)],
     );
     expect(await getChatPlanMode(t.base, 1, "k")).toBe(true);
     expect((await getChat(t.base, 1, "k"))?.plan_mode).toBe(true);

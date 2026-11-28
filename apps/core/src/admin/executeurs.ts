@@ -13,7 +13,7 @@ import {
   nomTypePy,
   ouPy,
   reprPy,
-  reseauPy,
+  parseNetwork,
   strPy,
   veritePy,
   warnThrottled,
@@ -60,7 +60,7 @@ import type { Acteur } from "./hote-console";
 const MODES = ["none", "bridge", "allowlist_ip"];
 const EXEC_USER_RE = /^[0-9]{1,7}:[0-9]{1,7}$/u;
 const RUNTIME_RE = /^[A-Za-z0-9._-]+$/u;
-const LIEN_LOCAL = reseauPy("169.254.0.0/16") as Reseau;
+const LIEN_LOCAL = parseNetwork("169.254.0.0/16") as Reseau;
 /** `get_image_load_state().to_dict()` du process admin, qui ne charge jamais d'image. */
 export const ETAT_CHARGEMENT_IMAGE = {
   status: "not_checked",
@@ -173,7 +173,7 @@ function validerListeBlanche(
   if (ips.length === 0 && domaines.length === 0)
     throw new HttpError(400, `Profil ${p} : allowlist_ip sans IP ni domaine`);
   for (const ip of ips) {
-    const net = reseauPy(ip);
+    const net = parseNetwork(ip);
     if (net === null)
       throw new HttpError(400, `Profil ${p} : IP invalide ${reprPy(ip)} (utilise IP ou CIDR)`);
     if (net.version !== 4)

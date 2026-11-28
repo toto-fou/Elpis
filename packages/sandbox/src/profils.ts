@@ -8,7 +8,7 @@ import {
   comparePointsDeCode,
   journalDe,
   reprPy,
-  reseauPy,
+  parseNetwork,
   texteIp,
   warnThrottled,
   safeSlice,
@@ -128,7 +128,7 @@ function profilIsole(): ProfilReseau {
 
 /** Adresse ou réseau IPv4 en forme canonique (`a.b.c.d` ou `a.b.c.d/n`, bits d'hôte effacés) ; `null` pour toute autre saisie, IPv6 comprise : le filtre du conteneur est IPv4. */
 export function ipv4Canonique(texte: string): string | null {
-  const r = reseauPy(trimWhiteSpace(texte));
+  const r = parseNetwork(trimWhiteSpace(texte));
   if (r === null || r.version !== 4) return null;
   let prefixe = 0;
   for (let m = r.masque; m > 0n; m >>= 1n) prefixe += Number(m & 1n);

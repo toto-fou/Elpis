@@ -9,7 +9,7 @@ import {
   dansReseau,
   isErrno,
   ipv4Mappee,
-  reseauPy,
+  parseNetwork,
   texteIp,
 } from "@elpis/common";
 import type { AdresseIp, Reseau } from "@elpis/common";
@@ -59,7 +59,7 @@ export async function hostAddresses(): Promise<HoteMachine> {
     const ip = ipLue(texte);
     if (ip === null) return;
     adresses.push(ip);
-    const r = INTERFACES_CONTENEURS.test(nom) && prefixe ? reseauPy(`${texteIp(ip)}/${prefixe}`) : null;
+    const r = INTERFACES_CONTENEURS.test(nom) && prefixe ? parseNetwork(`${texteIp(ip)}/${prefixe}`) : null;
     if (r !== null) reseaux.push(r);
   };
   for (const [nom, liste] of Object.entries(interfaces()))
@@ -83,7 +83,7 @@ export async function hostAddresses(): Promise<HoteMachine> {
     const [nom, dest, passerelle, , , , , masque] = ligne.trim().split(/\s+/u);
     if (!nom || !dest || !masque || masque === "00000000" || passerelle !== "00000000") continue;
     if (!INTERFACES_CONTENEURS.test(nom)) continue;
-    const r = reseauPy(`${ipv4Proc(dest)}/${ipv4Proc(masque)}`);
+    const r = parseNetwork(`${ipv4Proc(dest)}/${ipv4Proc(masque)}`);
     if (r !== null) reseaux.push(r);
   }
   return { adresses, reseaux, diffusions };

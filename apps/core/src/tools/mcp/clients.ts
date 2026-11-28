@@ -15,7 +15,7 @@ import {
   hostname as hotePy,
   port as portPy,
   pyJsonDumps,
-  reseauPy,
+  parseNetwork,
   strPy,
   urlsplit,
   urlunsplit,
@@ -1013,7 +1013,7 @@ async function resoudreSysteme(hote: string): Promise<string[]> {
   return (await lookup(hote, { all: true, order: "verbatim" })).map((r) => r.address);
 }
 
-const NAT64 = reseauPy("64:ff9b::/96");
+const NAT64 = parseNetwork("64:ff9b::/96");
 
 /** Adresse du préfixe NAT64 bien connu dont l'IPv4 traduite n'est pas globale. */
 function nat64NonGlobale(brute: string): boolean {

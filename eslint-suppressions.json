@@ -61,7 +61,7 @@
   },
   "apps/core/src/admin/executeurs.ts": {
     "elpis/no-python-shim": {
-      "count": 11
+      "count": 10
     }
   },
   "apps/core/src/admin/hotes-outils.ts": {
@@ -1212,7 +1212,7 @@
   },
   "apps/core/src/tools/mcp/clients.ts": {
     "elpis/no-python-shim": {
-      "count": 7
+      "count": 6
     }
   },
   "apps/core/src/tools/mcp/en-processus.ts": {
@@ -3004,11 +3004,6 @@
       "count": 9
     }
   },
-  "packages/auth/src/ip-client.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "packages/auth/src/jetons.ts": {
     "elpis/no-python-shim": {
       "count": 4
@@ -3065,11 +3060,6 @@
     }
   },
   "packages/browser/src/url-session.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "packages/browser/src/url.ts": {
     "elpis/no-python-shim": {
       "count": 1
     }
@@ -3624,11 +3614,6 @@
       "count": 6
     }
   },
-  "packages/fichiers/src/git.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "packages/fichiers/src/historique.ts": {
     "elpis/no-python-shim": {
       "count": 6
@@ -3936,17 +3921,12 @@
   },
   "packages/sandbox/src/profils.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/sandbox/src/registre.ts": {
     "elpis/no-python-shim": {
       "count": 2
-    }
-  },
-  "packages/sandbox/src/reseau.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
     }
   },
   "packages/sandbox/src/seuils-disque.ts": {
@@ -3992,11 +3972,6 @@
   "packages/security/src/index.ts": {
     "elpis/no-python-shim": {
       "count": 11
-    }
-  },
-  "packages/security/src/machine.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
     }
   },
   "packages/security/test/audit-serialisation.test.ts": {

@@ -188,7 +188,7 @@ export {
   estPriveeIp,
   estReserveeIp,
   ipv4Mappee,
-  reseauPy,
+  parseNetwork,
   texteIp,
 } from "./adresse-ip";
 export type { AdresseIp, Reseau } from "./adresse-ip";

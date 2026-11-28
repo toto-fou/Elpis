@@ -2,7 +2,7 @@
 /** packages/sandbox/src/reseau.ts — réseau Docker des bacs en mode ouvert ou liste blanche : pont dédié, trafic entre conteneurs coupé ; les relais de l'hôte reconnaissent son pont à son nom (`br-`) ; plages refusées par les protections d'un profil ouvert. */
 import { lookup } from "node:dns/promises";
 
-import { adresseIpOuNul, comparePointsDeCode, dansReseau, reseauPy, texteIp } from "@elpis/common";
+import { adresseIpOuNul, comparePointsDeCode, dansReseau, parseNetwork, texteIp } from "@elpis/common";
 import type { AdresseIp, Reseau } from "@elpis/common";
 import { adresseCritique, hostAddresses, surLaMachine } from "@elpis/security";
 import type { HoteMachine } from "@elpis/security";
@@ -54,7 +54,7 @@ export const PLAGES_LOCALES: readonly string[] = [
   "224.0.0.0/4",
   "240.0.0.0/4",
 ];
-const RESEAUX_METADONNEES: readonly Reseau[] = PLAGES_METADONNEES.map((p) => reseauPy(p)).filter(
+const RESEAUX_METADONNEES: readonly Reseau[] = PLAGES_METADONNEES.map((p) => parseNetwork(p)).filter(
   (r): r is Reseau => r !== null,
 );
 
@@ -73,7 +73,7 @@ export function adressesEpinglables(
   h: HoteMachine | null,
 ): { gardees: string[]; ecartees: string[] } {
   const couvertes = listees
-    .map((x) => (typeof x === "string" ? reseauPy(x) : null))
+    .map((x) => (typeof x === "string" ? parseNetwork(x) : null))
     .filter((r): r is Reseau => r !== null);
   const gardees: string[] = [];
   const ecartees: string[] = [];

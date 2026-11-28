@@ -58,7 +58,7 @@ function prefixeDeMasque(v: bigint, version: 4 | 6): number | null {
 }
 
 /** `ip_network(s, strict=False)`: decimal ASCII prefix, or (IPv4) dotted netmask or hostmask; host bits cleared. */
-export function reseauPy(s: string): Reseau | null {
+export function parseNetwork(s: string): Reseau | null {
   const morceaux = s.split("/");
   if (morceaux.length > 2) return null;
   const [texte = "", suffixe] = morceaux;
@@ -82,7 +82,7 @@ export function dansReseau(a: AdresseIp, r: Reseau): boolean {
 }
 
 function reseaux(...specs: string[]): Reseau[] {
-  return specs.map((s) => reseauPy(s) as Reseau);
+  return specs.map((s) => parseNetwork(s) as Reseau);
 }
 
 const V4 = {

@@ -16,7 +16,7 @@ import { buildAgentBuiltinTool } from "../../../src/tools/builtin/agent-save";
 type Dict = Record<string, unknown>;
 
 let t: BaseDeTest;
-let racine: string;
+let root: string;
 let uid = 0;
 
 const SERVEURS: Dict[] = [{ id: "mcp-1", name: "Jira", type: "http", url: "http://jira" }];
@@ -48,8 +48,8 @@ beforeEach(async () => {
     ["bob", "s", "h", 0, 0],
   );
   uid = (await t.base.get<{ id: number }>("SELECT id FROM users WHERE username='bob'"))!.id;
-  racine = mkdtempSync(join(tmpdir(), "elpis-agent-outil-"));
-  reinitialiserRegistre({ cheminCache: join(racine, "cache.json") });
+  root = mkdtempSync(join(tmpdir(), "elpis-agent-outil-"));
+  reinitialiserRegistre({ cheminCache: join(root, "cache.json") });
   const meta = (cat: string): Dict => ({ category: { name: cat } });
   ingestTools([
     { name: "read_file", _meta: meta("fs") },
@@ -60,7 +60,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   await t.fermer();
-  rmSync(racine, { recursive: true, force: true });
+  rmSync(root, { recursive: true, force: true });
 });
 
 describe("agent_save with a lone surrogate", () => {

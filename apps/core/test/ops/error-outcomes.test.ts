@@ -141,7 +141,7 @@ describe("backup of a file with an impossible date", () => {
 
 describe("restore of entries whose names hold a NUL or a lone surrogate", () => {
   it("a NUL cuts the name and a lone surrogate becomes U+FFFD at read: every entry is restored, nothing is refused", async () => {
-    const entree = (
+    const entry = (
       nom: string,
       d: string,
     ): {
@@ -158,11 +158,7 @@ describe("restore of entries whose names hold a NUL or a lone surrogate", () => 
     const z = join(root, "r.zip");
     writeFileSync(
       z,
-      ecrireZip([
-        entree("user_db/a\0b", "x"),
-        entree("user_db/c\ud800d", "y"),
-        entree("user_db/bon.txt", "z"),
-      ]),
+      ecrireZip([entry("user_db/a\0b", "x"), entry("user_db/c\ud800d", "y"), entry("user_db/bon.txt", "z")]),
     );
     const r = await restoreFromZip(
       z,

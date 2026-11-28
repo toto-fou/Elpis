@@ -13,30 +13,30 @@ afterAll(() => {
   rmSync(DOSSIER_TEST, { recursive: true, force: true });
 });
 
-function dossier(): string {
+function folder(): string {
   return realpathSync(mkdtempSync(path.join(DOSSIER_TEST, "erreurs-")));
 }
 
 describe("document refused at write", () => {
   it("a text with a lone surrogate is refused with its sentence; the existing file and the folder stay as they were", () => {
-    const d = dossier();
+    const d = folder();
     const f = path.join(d, "config.json");
     writeFileSync(f, "{}");
     expect(() => writeTextAtomic(f, '{"a": "\ud800"}')).toThrow(
       "'utf-8' codec can't encode a lone surrogate",
     );
     expect(readFileSync(f, "utf-8")).toBe("{}");
-    expect(existsSync(path.join(d, "neuf.json"))).toBe(false);
-    expect(() => writeTextAtomic(path.join(d, "neuf.json"), "\udfff")).toThrow(
+    expect(existsSync(path.join(d, "fresh.json"))).toBe(false);
+    expect(() => writeTextAtomic(path.join(d, "fresh.json"), "\udfff")).toThrow(
       "'utf-8' codec can't encode a lone surrogate",
     );
-    expect(existsSync(path.join(d, "neuf.json"))).toBe(false);
+    expect(existsSync(path.join(d, "fresh.json"))).toBe(false);
   });
 });
 
 describe("file that is not UTF-8", () => {
   it("reads as an empty document, the file is left alone", () => {
-    const d = dossier();
+    const d = folder();
     const f = path.join(d, "x.json");
     writeFileSync(f, Buffer.from([0x7b, 0xff, 0x7d]));
     expect(readJsonFile(f)).toEqual({});

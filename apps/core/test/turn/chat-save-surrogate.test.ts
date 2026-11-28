@@ -24,17 +24,17 @@ import { appTest } from "../aides";
 
 let t: BaseDeTest;
 let app: FastifyInstance;
-let dossier = "";
-let restaurerConfig: () => void;
+let dir = "";
+let restoreConfig: () => void;
 
 beforeAll(() => brancherGardeUrl(async () => null));
 afterAll(() => brancherGardeUrl(null));
 
 beforeEach(async () => {
-  dossier = mkdtempSync(join(tmpdir(), "elpis-collision-"));
-  chmodSync(dossier, 0o700);
-  restaurerConfig = surchargerConfig({});
-  reglerJournalPourTests({ dossier: join(dossier, "runs"), balayage: false });
+  dir = mkdtempSync(join(tmpdir(), "elpis-collision-"));
+  chmodSync(dir, 0o700);
+  restoreConfig = surchargerConfig({});
+  reglerJournalPourTests({ dossier: join(dir, "runs"), balayage: false });
   t = ouvrirBaseDeTest("sqlite");
   await initialiserBase(t.base);
   for (const nom of ["alice", "bob"])
@@ -62,12 +62,12 @@ beforeEach(async () => {
 afterEach(async () => {
   await app.close();
   await t.fermer();
-  restaurerConfig();
+  restoreConfig();
   reglerExecutionPourTests(null);
   reglerJournalPourTests(null);
   viderEtatPourTests();
   viderAdmissionPourTests();
-  rmSync(dossier, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true });
 });
 
 describe("text with a lone surrogate", () => {
@@ -79,9 +79,9 @@ describe("text with a lone surrogate", () => {
       payload: '{"chat_id": "c-surrogate", "messages": [{"role": "user", "content": "q\\ud800"}]}',
     });
     expect(r.statusCode).toBe(200);
-    const dernier = JSON.parse(r.body.trim().split("\n").at(-1) as string) as Record<string, unknown>;
-    expect(dernier).toMatchObject({ type: "final" });
-    expect([dernier["persisted"], dernier["chat_id"]]).toEqual([false, "c-surrogate"]);
+    const last = JSON.parse(r.body.trim().split("\n").at(-1) as string) as Record<string, unknown>;
+    expect(last).toMatchObject({ type: "final" });
+    expect([last["persisted"], last["chat_id"]]).toEqual([false, "c-surrogate"]);
     expect(await listChats(t.base, 1, 0)).toEqual([]);
   });
 });

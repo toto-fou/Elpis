@@ -57,7 +57,7 @@ function prefixeDeMasque(v: bigint, version: 4 | 6): number | null {
   return null;
 }
 
-/** `ip_network(s, strict=False)`: decimal ASCII prefix (at most 4,300 digits, as CPython reads it), or (IPv4) dotted netmask or hostmask; host bits cleared. */
+/** `ip_network(s, strict=False)`: decimal ASCII prefix, or (IPv4) dotted netmask or hostmask; host bits cleared. */
 export function parseNetwork(s: string): Reseau | null {
   const parts = s.split("/");
   if (parts.length > 2) return null;
@@ -67,7 +67,7 @@ export function parseNetwork(s: string): Reseau | null {
   const bits = a.version === 4 ? 32 : 128;
   let prefix: number | null = suffix === undefined ? bits : null;
   if (suffix !== undefined && CHIFFRES.test(suffix)) {
-    if (suffix.length <= 4300 && Number(suffix) <= bits) prefix = Number(suffix);
+    if (Number(suffix) <= bits) prefix = Number(suffix);
   } else if (suffix !== undefined && a.version === 4) {
     const m = adresseIpOuNul(suffix);
     if (m?.version === 4) prefix = prefixeDeMasque(m.valeur, 4) ?? prefixeDeMasque(m.valeur ^ UNS[4], 4);

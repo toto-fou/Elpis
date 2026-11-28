@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/llm/providers/openai-chunk-schema.test.ts — OpenAI-compatible chunk schema and the llama-server control readers: real chunks, the error rule, usage readings, error events, and a seeded proof over arbitrary values. */
+/** apps/core/test/llm/providers/openai-chunk-schema.test.ts — OpenAI-compatible chunk schema and the llama-server control readers: real chunks, reasoning channels, the error rule, usage readings, error events, and a seeded proof over arbitrary values. */
 import "../environnement-fournisseurs";
 
 import { afterEach, describe, expect, it } from "vitest";
@@ -13,6 +13,7 @@ import {
   readOpenAiUsage,
   readStreamError,
   readTimings,
+  reasoningOf,
   reportOf,
 } from "../../../src/llm/providers/openai-chunk-schema";
 import { ProviderEventError } from "../../../src/llm/reprises";
@@ -69,7 +70,9 @@ describe("real chunks", () => {
           {
             finish_reason: null,
             delta: {
+              role: null,
               content: null,
+              reasoning_content: null,
               tool_calls: [{ id: null, index: 0, function: { name: null, arguments: "{}" } }],
             },
           },
@@ -87,13 +90,23 @@ describe("real chunks", () => {
     expect(parseOpenAiChunk({ choices: [] })).toEqual({ kind: "chunk", chunk: { choices: [] } });
   });
 
-  it("reasoning that is not text and an id_slot that is not an integer read as absent", () => {
-    expect(
-      parseOpenAiChunk({
-        id_slot: "3",
-        choices: [{ id_slot: 1.5, delta: { reasoning: { effort: "low" } } }],
-      }),
-    ).toEqual({ kind: "chunk", chunk: { choices: [{ delta: {} }] } });
+  it("an id_slot that is not an integer reads as absent", () => {
+    expect(parseOpenAiChunk({ id_slot: "3", choices: [{ id_slot: 1.5, delta: {} }] })).toEqual({
+      kind: "chunk",
+      chunk: { choices: [{ delta: {} }] },
+    });
+  });
+
+  it("reasoning: the first channel holding text; one that is not text is ignored with one warning naming its path", () => {
+    expect(reasoningOf({ reasoning_content: "sglang", reasoning: "double" })).toBe("sglang");
+    expect(reasoningOf({ reasoning_content: "", reasoning: "vllm" })).toBe("vllm");
+    expect(reasoningOf({ reasoning_content: null, content: "x" })).toBe("");
+    expect(warnings).toEqual([]);
+    expect(reasoningOf({ reasoning_content: { effort: "low" }, reasoning: 3 })).toBe("");
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain("[llm] stream reasoning that is not text ignored");
+    expect(warnings[0]).toContain("choices.0.delta.reasoning_content is not text");
+    expect(warnings[0]).not.toContain("effort");
   });
 
   it("a prompt progress chunk is read for its head and progress, its choices unread", () => {
@@ -379,6 +392,7 @@ describe("proof over 10,000 arbitrary values", () => {
         for (const n of Object.values(reading.usage))
           expect(Number.isSafeInteger(n) && n >= 0, before).toBe(true);
       expect(typeof readTimings(asFields(raw))).toBe("object");
+      expect(typeof reasoningOf(asFields(raw))).toBe("string");
       expect(typeof isShownProgress(asFields(raw))).toBe("boolean");
       reportOf(raw, "usage");
       const e = readStreamError(raw);

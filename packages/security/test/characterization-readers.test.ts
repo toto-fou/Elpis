@@ -24,13 +24,10 @@ import {
   cleFernetPresente,
   coerceToFernetKey,
   configurerChiffrement,
-  decrypt,
   decryptStrict,
   deriveFernetKey,
-  encrypt,
   encryptFromParts,
   Fernet,
-  loadOrCreateKey,
 } from "../src/chiffrement";
 import { creerIdentite, sign, signClaims, verify, verifyClaims } from "../src/identite";
 import { compareDigest, hashPassword, hexBytes, tokenDigest, verifyPassword } from "../src/mots-de-passe";
@@ -315,8 +312,7 @@ describe("Fernet tokens of this version (K7)", () => {
   });
 });
 
-describe("token form → `decryptStrict` and `decrypt` (master key set)", () => {
-  const WARNING = ["WARNING", "[encryption] token Fernet invalide (clé tournée ?)"];
+describe("token form → `decryptStrict` (master key set)", () => {
   const TOKENS: [string, string, string | null][] = [
     ["valid token", TOKEN_TEXT, "secret é"],
     ["plaintext not UTF-8", TOKEN_NOT_UTF8, null],
@@ -336,8 +332,6 @@ describe("token form → `decryptStrict` and `decrypt` (master key set)", () => 
         plain === null ? { thrown: ["InvalidToken", "jeton Fernet invalide"] } : { value: plain },
       );
       expect(lines).toEqual([]);
-      expect(decrypt(token)).toBe(plain ?? "");
-      expect(lines).toEqual(plain === null ? [WARNING] : []);
     });
   }
 
@@ -353,26 +347,15 @@ describe("token form → `decryptStrict` and `decrypt` (master key set)", () => 
   });
 });
 
-describe("key file that is not UTF-8 → refusal with its reason, file kept", () => {
-  it("next to the database, explicit, and read-only lookup", () => {
+describe("key file that is not UTF-8 → no key, file kept", () => {
+  it("next to the database and explicit, read-only lookup", () => {
     const file = join(dir, "db", ".encryption_key");
     mkdirSync(join(dir, "db"));
     writeFileSync(file, Buffer.from([0xff, 0xfe, 0x41]));
-    const lines = capturerJournal();
-    expect(loadOrCreateKey({ fichierCle: file })).toBeNull();
-    expect(loadOrCreateKey({ fichierCle: join(dir, "other", ".k"), fichierExplicite: file })).toBeNull();
     configurerChiffrement({ fichierCle: file });
     expect(cleFernetPresente()).toBe(false);
-    expect(lines.map(([level, m]) => [level, m?.replaceAll(dir, "<dir>")])).toEqual([
-      [
-        "CRITICAL",
-        "[encryption] Fichier de clé <dir>/db/.encryption_key illisible (UTF-8 invalide) : laissé intact, chiffrement indisponible. Le réparer, ou définir APP_ENCRYPTION_KEY.",
-      ],
-      [
-        "CRITICAL",
-        "[encryption] APP_ENCRYPTION_KEY_PATH (<dir>/db/.encryption_key) illisible (UTF-8 invalide) : fichier laissé intact, chiffrement indisponible. Le fournir au service, ou définir APP_ENCRYPTION_KEY.",
-      ],
-    ]);
+    configurerChiffrement({ fichierCle: join(dir, "other", ".k"), fichierExplicite: file });
+    expect(cleFernetPresente()).toBe(false);
     expect(readFileSync(file)).toEqual(Buffer.from([0xff, 0xfe, 0x41]));
   });
 });
@@ -707,11 +690,6 @@ describe("Python-shaped errors: input → name and message thrown", () => {
     });
   }
 
-  it("module encrypt: lone surrogate in the plaintext (changed: the strict encoder's role error)", () => {
-    configurerChiffrement({ cleEnv: KEY, fichierCle: join(dir, "absent", ".encryption_key") });
-    expect(outcome(() => encrypt("a\ud800"))).toEqual({ thrown: [...ENCODE] });
-  });
-
   it("password hashing: lone surrogate, salt that is not hexadecimal (changed: role and native errors)", async () => {
     expect(await outcomeAsync(() => hashPassword("\ud800", "00"))).toEqual({ thrown: [...ENCODE] });
     expect(await outcomeAsync(() => hashPassword("x", "zz"))).toEqual({
@@ -721,24 +699,14 @@ describe("Python-shaped errors: input → name and message thrown", () => {
 });
 
 describe("key text holding a lone surrogate (environment or config.json): refused, never thrown", () => {
-  const CRITICAL = (source: string): string[] => [
-    "CRITICAL",
-    `[encryption] ${source}: the key text is not well-formed Unicode (lone surrogate): key refused, encryption unavailable.`,
-  ];
-  it("creating lookup: CRITICAL and no key; read-only lookup: no key, nothing logged", () => {
+  it("read-only lookup: no key, nothing logged", () => {
     const lines = capturerJournal();
     const fichierCle = join(dir, "db", ".encryption_key");
-    expect(loadOrCreateKey({ cleEnv: "a\ud800", fichierCle })).toBeNull();
-    expect(loadOrCreateKey({ cleConfig: "a\ud800", fichierCle })).toBeNull();
-    expect(lines).toEqual([CRITICAL("APP_ENCRYPTION_KEY"), CRITICAL("app.encryption_key (config.json)")]);
     configurerChiffrement({ cleConfig: "a\ud800", fichierCle });
     expect(cleFernetPresente()).toBe(false);
     configurerChiffrement({ cleEnv: "a\ud800", fichierCle });
     expect(cleFernetPresente()).toBe(false);
-    expect(outcome(() => encrypt("x"))).toEqual({
-      thrown: ["EncryptionUnavailable", "Clé de chiffrement indisponible — définir APP_ENCRYPTION_KEY."],
-    });
-    expect(lines).toHaveLength(3);
+    expect(lines).toEqual([]);
     expect(existsSync(join(dir, "db"))).toBe(false);
   });
 });

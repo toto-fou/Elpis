@@ -36,7 +36,6 @@ import {
   configurerChiffrement,
   configurerCoffre,
   configureAudit,
-  encrypt,
   Fernet,
   oublierConfigurationAudit,
 } from "@elpis/security";
@@ -60,6 +59,9 @@ const SYSTEME = { userId: null, username: null };
 
 let dossier: string;
 let journal: string;
+let masterKey = "";
+/** Fernet token of `text` under the instance's master key. */
+const masterToken = (text: string): string => new Fernet(masterKey).encrypt(Buffer.from(text, "utf8"));
 
 /** Clé du coffre de l'essai : neuve, ou celle donnée (même clé après une « nouvelle » configuration). */
 function cle(valeur = randomBytes(32).toString("base64")): string {
@@ -504,7 +506,8 @@ describe.each(MOTEURS)("secrets MCP au coffre (%s)", (moteur) => {
       });
       invalidateConfigCache();
       brancherGardeUrl(async () => null);
-      configurerChiffrement({ cleEnv: Fernet.generateKey(), fichierCle: join(dossier, ".encryption_key") });
+      masterKey = Fernet.generateKey();
+      configurerChiffrement({ cleEnv: masterKey, fichierCle: join(dossier, ".encryption_key") });
     });
 
     afterEach(() => {
@@ -694,9 +697,9 @@ describe.each(MOTEURS)("secrets MCP au coffre (%s)", (moteur) => {
             visible: true,
             auth_mode: "bearer",
             auth_user: "",
-            auth_enc: encrypt("tok-f"),
+            auth_enc: masterToken("tok-f"),
             key_scheme: "fernet",
-            headers_enc: encrypt('[{"name": "X-Tenant", "value": "acme"}]'),
+            headers_enc: masterToken('[{"name": "X-Tenant", "value": "acme"}]'),
             extra_scheme: "fernet",
             secret_error: "not_migrated",
           },
@@ -787,9 +790,9 @@ describe.each(MOTEURS)("secrets MCP au coffre (%s)", (moteur) => {
           "http",
           "https://a/mcp",
           "bearer",
-          encrypt("pa"),
+          masterToken("pa"),
           "fernet",
-          encrypt('[{"name": "X-S", "value": "hs"}]'),
+          masterToken('[{"name": "X-S", "value": "hs"}]'),
           "fernet",
           "not_migrated",
         ],

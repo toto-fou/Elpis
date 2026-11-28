@@ -11,7 +11,7 @@ import type { Dict } from "@elpis/common";
 import { UNREADABLE } from "@elpis/config";
 import { initialiserBase, ouvrirBase } from "@elpis/db";
 import type { Base } from "@elpis/db";
-import { configurerChiffrement, encrypt, IDENTITY_HEADER, verify } from "@elpis/security";
+import { coerceToFernetKey, configurerChiffrement, Fernet, IDENTITY_HEADER, verify } from "@elpis/security";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { boucleRepriseAx, reprendreIdentifiantsAx } from "../src/import-ax";
@@ -24,6 +24,9 @@ const dossier = mkdtempSync(path.join(tmpdir(), "elpis-import-ax-"));
 let base: Base;
 let chemin: string;
 let n = 0;
+/** Fernet token of `text` under the master key that the environment value `key` gives. */
+const masterToken = (text: string, key = "cle-de-l-hote"): string =>
+  new Fernet(coerceToFernetKey(key)).encrypt(Buffer.from(text, "utf8"));
 
 beforeEach(async () => {
   chemin = path.join(dossier, `hote-${++n}.db`);
@@ -82,10 +85,8 @@ function fauxRappel(issues: Record<string, Partial<IssueAx>> = {}) {
 
 describe("reprise des identifiants AX de la base de l'hôte", () => {
   it("clair et Fernet remis tels que stockés au core pour leur compte ; acquittées, disparues et indéchiffrables retirées ; injoignables et échecs gardés ; VACUUM", async () => {
-    const fernet = encrypt("mdp-chiffre-2");
-    configurerChiffrement({ cleEnv: "autre-cle", fichierCle: path.join(dossier, "inutilise.key") });
-    const perdu = encrypt("mdp-perdu-3");
-    configurerChiffrement({ cleEnv: "cle-de-l-hote", fichierCle: path.join(dossier, "inutilise.key") });
+    const fernet = masterToken("mdp-chiffre-2");
+    const perdu = masterToken("mdp-perdu-3", "autre-cle");
     await inserer("alice", "https://intranet.lan:8443", "admin", "mdp-clair-1");
     await inserer("alice", "https://srv.lan", "svc", fernet);
     await inserer("alice", "https://perdu.lan", "x", perdu);
@@ -153,7 +154,7 @@ describe("reprise des identifiants AX de la base de l'hôte", () => {
   });
 
   it("clé Fernet absente du core (`failed`) : la ligne chiffrée attend, la claire passe ; la boucle s'arrête quand le core la reprend", async () => {
-    const fernet = encrypt("mdp-chiffre-2");
+    const fernet = masterToken("mdp-chiffre-2");
     await inserer("alice", "https://srv.lan", "svc", fernet);
     await inserer("alice", "https://intranet.lan:8443", "admin", "mdp-clair-1");
     configurerChiffrement({ cleConfig: UNREADABLE, fichierCle: "relatif/.encryption_key" });

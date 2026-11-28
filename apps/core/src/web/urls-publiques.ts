@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/web/urls-publiques.ts — URL publiques de main et admin vues par le navigateur (`/api/public-config`, `/admin`). */
-import { hostname, port, urlsplit, urlunsplit, ErreurPython } from "@elpis/common";
+import { hostname, port, urlsplit, urlunsplit } from "@elpis/common";
 
 import type { ModeApp } from "../mode";
 
@@ -53,7 +53,7 @@ export function reecrireUrlLocale(envUrl: string, req: RequetePublique): string 
     const p = port(u);
     return urlunsplit({ ...u, netloc: p !== null ? `${hoteClient}:${p}` : hoteClient });
   } catch (e) {
-    if (e instanceof RangeError || e instanceof ErreurPython) return "";
+    if (e instanceof RangeError) return "";
     throw e;
   }
 }

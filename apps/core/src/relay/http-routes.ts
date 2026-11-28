@@ -10,7 +10,7 @@ import {
   resoudreJeton,
 } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons, StoredSettings } from "@elpis/auth";
-import { estDict, getPy, HttpError, ouPy, strPy, ErreurPython } from "@elpis/common";
+import { estDict, getPy, HttpError, ouPy, strPy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { regleCouvre } from "@elpis/fichiers/shared";
 import { corpsJson, entrees, premierEntete, py } from "@elpis/http";
@@ -149,7 +149,7 @@ function hoteSaisi(cible: string): string {
   try {
     return (detectProvider(cible)?.host || normalizeHost(cible) || "").toLowerCase();
   } catch (e) {
-    if (e instanceof RangeError || e instanceof ErreurPython) return "";
+    if (e instanceof RangeError) return "";
     throw e;
   }
 }

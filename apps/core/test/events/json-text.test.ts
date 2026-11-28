@@ -38,6 +38,14 @@ describe("event bus text", () => {
     expect([frame, relayed[0]]).toEqual([compact, compact]);
   });
 
+  it("with no stream open, the relayed text is still the compact JSON of the message", () => {
+    const bus = new SystemEvents();
+    const relayed: string[] = [];
+    bus.surDiffusion((_m, text) => void relayed.push(text));
+    bus.broadcast({ type: "restart", message: "été", n: [1.5, null] });
+    expect(relayed).toEqual(['{"type":"restart","message":"été","n":[1.5,null]}']);
+  });
+
   it("the admin → main publication body is the event as JSON", async () => {
     const bodies: string[] = [];
     const fakeFetch = (async (_url: unknown, init?: RequestInit) => {

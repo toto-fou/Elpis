@@ -4121,7 +4121,7 @@
   },
   "packages/skills/src/chemins.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 3
     }
   },
   "packages/skills/src/decouverte.ts": {
@@ -4141,7 +4141,7 @@
   },
   "packages/skills/src/resolution.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 2
     }
   },
   "packages/skills/src/verrou.ts": {

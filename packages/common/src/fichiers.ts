@@ -2,6 +2,7 @@
 /** packages/common/src/fichiers.ts — fichiers et erreurs d'E/S à la Python 3.13 : existence, texte UTF-8 strict, messages d'OSError et de shutil.rmtree, st_mtime. */
 import { readFileSync, statSync } from "node:fs";
 
+import { UnresolvablePathError } from "./chemins";
 import { ErreurJsonPy, ErreurLecturePy } from "./json-lecture";
 import { ErreurPython } from "./python";
 
@@ -132,6 +133,7 @@ export function lireTextePy(chemin: string): string {
 export function estErreurValeur(e: unknown): boolean {
   return (
     e instanceof ErreurJsonPy ||
+    e instanceof UnresolvablePathError ||
     (e instanceof ErreurLecturePy && e.nature !== "RecursionError") ||
     (e instanceof ErreurPython && e.type === "ValueError")
   );

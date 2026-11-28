@@ -6,6 +6,7 @@ import {
   bestEffort,
   ErreurLecturePy,
   ErreurPython,
+  UnresolvablePathError,
   estDict,
   isErrno,
   existePy,
@@ -48,7 +49,13 @@ export function deepGet(d: unknown, chemin: string, defaut: unknown): unknown {
 
 /** Failures a config read may legitimately hit: filesystem errors, undecodable or invalid files. */
 export function isExpectedReadError(e: unknown): boolean {
-  if (e instanceof ErreurPython || e instanceof ErreurLecturePy || e instanceof SyntaxError) return true;
+  if (
+    e instanceof ErreurPython ||
+    e instanceof UnresolvablePathError ||
+    e instanceof ErreurLecturePy ||
+    e instanceof SyntaxError
+  )
+    return true;
   return estErreurSysteme(e);
 }
 

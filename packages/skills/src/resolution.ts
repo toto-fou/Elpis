@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/skills/src/resolution.ts — un skill désigné par le modèle (llm_core/tools/skill_tools.py `_resolve_skill_spec`, `_safe_skill_file`) : commun aux outils skill_get, skill_read_file (core) et skill_run_script (hôte d'outils). */
-import { ErreurPython } from "@elpis/common";
+import { UnresolvablePathError } from "@elpis/common";
 import { asStr } from "@elpis/mcp-tools";
 import { pyJoin, realpathPy } from "@elpis/config";
 
@@ -42,7 +42,7 @@ export function fichierSousSkill(
       ? { erreur: "path outside the skill folder" }
       : { chemin: cible };
   } catch (e) {
-    if (e instanceof ErreurPython && e.type === "ValueError") return { erreur: e.message };
+    if (e instanceof UnresolvablePathError) return { erreur: e.message };
     throw e;
   }
 }

@@ -119,7 +119,15 @@ export {
   messageRmtree,
   stMtimePy,
 } from "./fichiers";
-export { fnmatchPy, normpathPy, pyJoin, pyParent, pyPath, realpathPy } from "./chemins";
+export {
+  fnmatchPy,
+  normpathPy,
+  pyJoin,
+  pyParent,
+  pyPath,
+  realpathPy,
+  UnresolvablePathError,
+} from "./chemins";
 export {
   bitsInterdits,
   dossierDeConfiance,

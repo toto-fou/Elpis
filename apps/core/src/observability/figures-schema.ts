@@ -14,7 +14,7 @@ function wrappedFloat(v: unknown): number | undefined {
 const INTEGER_TEXT = /^[+-]?[0-9]+$/;
 
 /** A figure: a finite number, a bigint (an integer above 2^53 read by the database layer), a float wrapper, or integer text written with ASCII digits. */
-export const figureSchema = z.union([
+const figureSchema = z.union([
   z.number().transform((n) => n),
   z.bigint().transform((n) => Number(n)),
   z.custom<object>((v) => wrappedFloat(v) !== undefined).transform((f) => wrappedFloat(f) ?? 0),

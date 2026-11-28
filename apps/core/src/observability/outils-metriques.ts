@@ -5,7 +5,7 @@ import type { Executeur } from "@elpis/db";
 import { getUser } from "@elpis/auth";
 
 import type { LigneMetriqueOutil } from "../loop/ports";
-import { storedCount, storedLabel } from "./figures-schema";
+import { storedFigure, storedLabel } from "./figures-schema";
 import { journal } from "../journal";
 
 const log = journal("tool_call_metrics");
@@ -96,7 +96,9 @@ export async function enregistrerAppelOutil(x: Executeur, l: LigneMetriqueOutil)
     if (uid === undefined) {
       const ligne = await getUser(x, l.username);
       if (!ligne) return;
-      uid = storedCount(ligne.id, "user id");
+      const id = storedFigure(ligne.id, "user id");
+      if (id === undefined) return;
+      uid = Math.trunc(id);
       uidParCompte.set(l.username, uid);
     }
     await recordToolCallMetric(x, {

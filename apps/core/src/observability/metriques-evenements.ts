@@ -4,7 +4,7 @@ import { bestEffort, pyJsonDumps } from "@elpis/common";
 import type { Executeur } from "@elpis/db";
 
 import { journal } from "../journal";
-import { storedCount } from "./figures-schema";
+import { storedFigure } from "./figures-schema";
 
 const log = journal("metrics");
 
@@ -17,7 +17,8 @@ export async function uidPourNomMetrique(x: Executeur, nom: unknown): Promise<nu
   if (uidParNom.has(nom)) return uidParNom.get(nom) ?? null;
   const lu = await bestEffort("[observability] metric event user lookup", async () => {
     const ligne = await x.get<{ id: unknown }>("SELECT id FROM users WHERE username=?", [nom]);
-    return { uid: ligne ? storedCount(ligne.id, "user id") : null };
+    const id = ligne ? storedFigure(ligne.id, "user id") : undefined;
+    return { uid: id === undefined ? null : Math.trunc(id) };
   });
   if (lu === undefined) return null;
   const uid = lu.uid;

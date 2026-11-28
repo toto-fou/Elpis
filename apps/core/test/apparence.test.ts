@@ -117,6 +117,16 @@ function darkBaseTruthy(donnees: unknown): boolean {
 }
 
 describe("manifest refusals follow the file order", () => {
+  it("objects without a prototype (as the JSON reader of a request gives) read like any object", () => {
+    const tokens = Object.setPrototypeOf({ light: Object.setPrototypeOf({ "--a": "1" }, null) }, null);
+    expect(
+      normalizeManifest({ id: "brume", label: "Brume", swatch: ["#1", "#2", "#3"], tokens }).tokens,
+    ).toEqual({
+      light: { "--a": "1" },
+      dark: {},
+    });
+  });
+
   const base = { id: "brume", label: "Brume", swatch: ["#1", "#2", "#3"] };
   it("the token named in a refusal is the first in file order, integer-like names included", () => {
     const light = pyJsonLoads('{"--a":"}","5":"x"}');

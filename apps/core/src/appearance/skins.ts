@@ -441,12 +441,17 @@ function licenseField(data: Dict): string {
   return licence;
 }
 
+/** The number a whole-number float of the JSON reader stands for (a wrapper object); any other value as it is. */
+function numberOf(v: unknown): unknown {
+  return typeof v === "object" && v !== null && !estDict(v) && !Array.isArray(v) ? v.valueOf() : v;
+}
+
 /** A boolean, 0 or 1 (a whole-number float included); absent or null is false. */
 function darkBaseField(data: Dict): boolean {
   const v = ownValue(data, "darkBase");
   if (v === undefined || v === null) return false;
   if (typeof v === "boolean") return v;
-  const n = typeof v === "object" ? v.valueOf() : v;
+  const n = numberOf(v);
   if (n === 0 || n === 1) return n === 1;
   throw new SkinError("darkBase : booléen attendu.");
 }
@@ -464,8 +469,7 @@ function swatchField(data: Dict): string[] {
 function tokensField(data: Dict): Manifest["tokens"] {
   const raw = ownValue(data, "tokens");
   const none = raw === undefined || raw === null || (Array.isArray(raw) && raw.length === 0);
-  if (none || (typeof raw !== "object" && raw === 0) || (typeof raw === "object" && raw.valueOf() === 0))
-    return { light: {}, dark: {} };
+  if (none || numberOf(raw) === 0) return { light: {}, dark: {} };
   if (!estDict(raw)) throw new SkinError("tokens : objet {light, dark} attendu.");
   if (Object.keys(raw).some((k) => k !== "light" && k !== "dark"))
     throw new SkinError("tokens : seules les clés light et dark sont admises.");

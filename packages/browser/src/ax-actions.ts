@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/browser/src/ax-actions.ts — mémoire AX écrite par les outils pw_* (port de shared_infra/memory/ax/actions.py, selectors.py, tree.search_nodes, transitions.find_path) ; plus aucun identifiant de site (coffre « Secrets »). */
-import { BLANC_PY, estDict, intPy, veritePy, safeSlice } from "@elpis/common";
+import { BLANC_PY, estDict, intPy, readEach, veritePy, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { ciLike } from "@elpis/db";
 import type { Base, Executeur } from "@elpis/db";
@@ -10,7 +10,7 @@ import { log, normalizeUrl, texte, topSelecteurs, verrouAx } from "./ax";
 import type { Selecteur } from "./ax";
 import { echapperDsl } from "./client";
 import type { InspectedNodes } from "./client";
-import { parseAncestors, parsePageState, readItems } from "./service-reply-schema";
+import { parseAncestors, parsePageState } from "./service-reply-schema";
 
 const BLANCS = new RegExp(`${BLANC_PY}+`, "gu");
 const REGIONS = new Set([
@@ -279,7 +279,7 @@ export async function searchNodes(
       `SELECT n.id, n.path, n.role, n.name, n.region_tag, n.verified_count, n.stale FROM ax_nodes n WHERE n.site = ? AND n.node_type = 'element' AND ( ${ciLike("n.name", x.dialecte)} OR ${ciLike("n.role", x.dialecte)} ) ORDER BY n.stale ASC, n.verified_count DESC, n.name ASC LIMIT ?`,
       [site, q, q, lim],
     );
-    for (const r of readItems(axSearchRowSchema, lignes, "[browser] ax_nodes row")) {
+    for (const r of readEach(axSearchRowSchema, lignes, "[browser] ax_nodes row")) {
       const sels = await topSelecteurs(x, r.id, 1);
       out.push({
         path: r.path,
@@ -342,7 +342,7 @@ export async function findPath(
       [site],
     );
     const suivants = new Map<string, Arete[]>();
-    for (const r of readItems(axEdgeRowSchema, lignes, "[browser] ax_transitions row")) {
+    for (const r of readEach(axEdgeRowSchema, lignes, "[browser] ax_transitions row")) {
       if (r.action_stale || navigationDirecte(r.action_role, r.action_name)) continue;
       const a: Arete = {
         from: r.from_path,

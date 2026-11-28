@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
 /** packages/auth/src/account-rows-schema.ts — the rows of `tool_tokens` and `groups` as the database returns them on both engines (integers as number or bigint, reals as number). */
-import { warnThrottled } from "@elpis/common";
 import { z } from "zod";
 
 /** An integer column: a safe integer as number or bigint. */
@@ -77,19 +76,3 @@ export const accountListRowSchema = z.object({
     .transform((v) => (v ?? "").split(",").filter(Boolean).map(Number)),
   settings_json: z.unknown(),
 });
-
-/** Reads one row: `null` when it does not fit its schema, the path of the first problem traced and never a value. */
-export function readRow<T>(schema: z.ZodType<T>, raw: unknown, what: string): T | null {
-  const r = schema.safeParse(raw);
-  if (r.success) return r.data;
-  warnThrottled(`[auth] ${what} row refused`, new Error(r.error.issues[0]?.path.join(".") ?? ""));
-  return null;
-}
-
-/** Reads a list of rows: a row that does not fit is left out and traced, the others are kept. */
-export function readRows<T>(schema: z.ZodType<T>, raw: readonly unknown[], what: string): T[] {
-  return raw.flatMap((row) => {
-    const r = readRow(schema, row, what);
-    return r === null ? [] : [r];
-  });
-}

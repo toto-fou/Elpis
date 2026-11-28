@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/executions/run-schema.ts — what the executions code reads: engine timings (RELAYED report), the columns of `runs`, `usage_events` and `tool_call_metrics` it computes with (STORE rows), and the tool calls kept in a chat's history (RELAYED, read item by item). */
-import { warnThrottled } from "@elpis/common";
+import { readEach } from "@elpis/common";
 import { z } from "zod";
 
 /** `timings` of an engine reply; only the two durations are read, and only finite numbers count. */
@@ -49,26 +49,7 @@ export const historyEntrySchema = z.object({
 });
 type ToolCall = z.infer<typeof toolCallSchema>;
 
-/** The items that match `schema`; one that does not is skipped with one throttled warning naming the label and the field (never a value). */
-export function readItems<S extends z.ZodType>(
-  schema: S,
-  items: readonly unknown[],
-  label: string,
-): z.output<S>[] {
-  const out: z.output<S>[] = [];
-  for (const item of items) {
-    const r = schema.safeParse(item);
-    if (r.success) out.push(r.data);
-    else
-      warnThrottled(
-        label,
-        new Error(`item skipped, unreadable at ${r.error.issues[0]?.path.join(".") ?? "?"}`),
-      );
-  }
-  return out;
-}
-
 /** The calls of an assistant entry of the history that parse. */
 export function readToolCalls(calls: readonly unknown[]): ToolCall[] {
-  return readItems(toolCallSchema, calls, "[executions] timeline tool call");
+  return readEach(toolCallSchema, calls, "[executions] timeline tool call");
 }

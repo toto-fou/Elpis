@@ -1,17 +1,11 @@
 // SPDX-License-Identifier: MIT
 /** packages/auth/src/groupes.ts — groupes de comptes : création, liste, appartenance et vue d'administration (accounts/groups.py). */
-import { versFlottantPy } from "@elpis/common";
+import { readEach, readOne, versFlottantPy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { groupConcat } from "@elpis/db";
 import type { Base, Executeur } from "@elpis/db";
 
-import {
-  accountListRowSchema,
-  groupListRowSchema,
-  groupRowSchema,
-  readRow,
-  readRows,
-} from "./account-rows-schema";
+import { accountListRowSchema, groupListRowSchema, groupRowSchema } from "./account-rows-schema";
 import { storedSettingsFromText } from "./stored-settings-schema";
 
 /** A refused `set_user_groups`: the message is returned as is in a 400. */
@@ -39,7 +33,7 @@ export async function listGroups(x: Executeur): Promise<Dict[]> {
     'SELECT g.id, g.name, g.description, g.created_at, COUNT(ug.user_id) as member_count FROM "groups" g ' +
       "LEFT JOIN user_groups ug ON g.id = ug.group_id GROUP BY g.id ORDER BY g.name ASC",
   );
-  return readRows(groupListRowSchema, lignes, "group").map((r) => ({
+  return readEach(groupListRowSchema, lignes, "[auth] group row refused").map((r) => ({
     id: r.id,
     name: r.name,
     description: r.description,
@@ -51,7 +45,7 @@ export async function listGroups(x: Executeur): Promise<Dict[]> {
 /** `get_group` : la ligne entière (`SELECT *`), ou null. */
 export async function getGroup(x: Executeur, groupId: number): Promise<Dict | null> {
   const r = await x.get('SELECT id, name, description, created_at FROM "groups" WHERE id=?', [groupId]);
-  const g = r ? readRow(groupRowSchema, r, "group") : null;
+  const g = r ? readOne(groupRowSchema, r, "[auth] group row refused") : null;
   if (g === null) return null;
   return { id: g.id, name: g.name, description: g.description, created_at: versFlottantPy(g.created_at) };
 }
@@ -109,7 +103,7 @@ export async function getAllUsersWithGroups(x: Executeur): Promise<Dict[]> {
       `FROM users u LEFT JOIN user_groups ug ON u.id = ug.user_id LEFT JOIN "groups" g ON ug.group_id = g.id ` +
       `GROUP BY u.id ORDER BY u.username ASC`,
   );
-  return readRows(accountListRowSchema, lignes, "account").map((r) => ({
+  return readEach(accountListRowSchema, lignes, "[auth] account row refused").map((r) => ({
     id: r.id,
     username: r.username,
     is_admin: r.is_admin,

@@ -2,16 +2,11 @@
 /** apps/core/test/notifications/schemas.test.ts — the notification row schema: each stored form gives its reading, a row that does not read is skipped and traced without failing the listing, and a proof over 10,000 seeded values. */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { brancherJournal } from "@elpis/common";
+import { brancherJournal, readEach } from "@elpis/common";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 
-import {
-  countRowSchema,
-  cursorRowSchema,
-  notificationRowSchema,
-  readRows,
-} from "../../src/notifications/row-schema";
+import { countRowSchema, cursorRowSchema, notificationRowSchema } from "../../src/notifications/row-schema";
 import { countUnread, listNotifications } from "../../src/notifications/stockage";
 
 const warn = vi.fn();
@@ -72,7 +67,7 @@ describe("notification row", () => {
 describe("a row that does not read", () => {
   it("is skipped with one warning naming the field, the others are listed", () => {
     const rows = [row, { ...row, id: "x", title: "secret-title" }, { ...row, id: 2 }];
-    expect(readRows(notificationRowSchema, rows).map((r) => r.id)).toEqual([1, 2]);
+    expect(readEach(notificationRowSchema, rows, "[notifications] row").map((r) => r.id)).toEqual([1, 2]);
     expect(warn).toHaveBeenCalledTimes(1);
     expect(String(warn.mock.calls[0]?.[0])).toContain("id");
     expect(String(warn.mock.calls[0]?.[0])).not.toContain("secret-title");

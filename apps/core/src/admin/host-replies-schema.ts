@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/admin/host-replies-schema.ts — replies of the tool host's console routes: an item that does not read is skipped with a warning; a reply without its list gives `null` (running containers), no names (stopped containers) or a refusal (imported file count), and an error reply without text detail gives `null`. */
-import { estDict, warnThrottled } from "@elpis/common";
+import { estDict, readEach, warnThrottled } from "@elpis/common";
 import { z } from "zod";
 
 /** One running container: `[name, user id, account name, netcfg label, spec label, hardening label, resolved label]`; a shorter row reads its missing columns as empty. */
@@ -15,13 +15,7 @@ export function runningContainerRows(reply: unknown): string[][] | null {
     warnThrottled("[admin] running containers reply unreadable", new Error("expected a list of containers"));
     return null;
   }
-  const rows: string[][] = [];
-  for (const item of parsed.data.containers) {
-    const row = containerRowSchema.safeParse(item);
-    if (row.success) rows.push(row.data);
-    else warnThrottled("[admin] running container row skipped", new Error("expected a list of texts"));
-  }
-  return rows;
+  return readEach(containerRowSchema, parsed.data.containers, "[admin] running container row skipped");
 }
 
 const stoppedReplySchema = z.object({ stopped: z.array(z.unknown()) });

@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/memory/sessions.ts — index plein texte de l'historique des sessions : écriture, recherche (messages entiers, extraits, lecture par référence) en FTS5 et PostgreSQL (shared_infra/memory/store.py). */
-import { casefoldPy, splitPy, warnThrottled, safeSlice } from "@elpis/common";
+import { casefoldPy, readEach, readOne, splitPy, warnThrottled, safeSlice } from "@elpis/common";
 import { ciLike } from "@elpis/db";
 import type { Base, Dialecte, Executeur, Valeur } from "@elpis/db";
 
 import { journal } from "../journal";
 import type { MessageIndexe } from "./ports";
 import type { PassageRow } from "./session-rows-schema";
-import { readRows } from "./read-rows";
 import {
   chatTitleRowSchema,
   passageRowSchema,
@@ -196,7 +195,7 @@ async function titresDesChats(
       `SELECT id, title FROM chats WHERE user_id = ? AND id IN (${ids.map(() => "?").join(",")})`,
       [userId, ...ids],
     );
-    return new Map(readRows(chatTitleRowSchema, rows, "[memory] chat title row").map((r) => [r.id, r.title]));
+    return new Map(readEach(chatTitleRowSchema, rows, "[memory] chat title row").map((r) => [r.id, r.title]));
   } catch (e) {
     warnThrottled("[memory] chat titles lookup", e);
     return new Map();
@@ -231,7 +230,7 @@ export async function sessionSearchSnippets(
   });
   try {
     const [sql, params] = ftsSnippetSql(brut, uid, rolesRetenus, lim, x.dialecte);
-    for (const r of readRows(snippetRowSchema, await x.all(sql, params), "[memory] snippet row"))
+    for (const r of readEach(snippetRowSchema, await x.all(sql, params), "[memory] snippet row"))
       out.push(ligne(r, replier(r.snip)));
   } catch (e) {
     warnThrottled("[memory] full-text snippet search", e);
@@ -243,7 +242,7 @@ export async function sessionSearchSnippets(
         [uid, `%${query.trim()}%`, ...rolesRetenus, lim],
       );
       out.length = 0;
-      for (const r of readRows(passageRowSchema, rows, "[memory] snippet row"))
+      for (const r of readEach(passageRowSchema, rows, "[memory] snippet row"))
         out.push(ligne(r, manualExcerpt(r.content, brut)));
     } catch (e2) {
       warnThrottled("[memory] snippet search", e2);
@@ -263,13 +262,13 @@ export async function sessionMessageByRef(
 ): Promise<MessageSession | null> {
   if (userId === null || userId === undefined || ref <= 0) return null;
   const uid = userId;
-  let r: PassageRow | undefined;
+  let r: PassageRow | null;
   try {
     const row = await x.get(
       "SELECT id, app, session_id, role, content, ts FROM session_messages WHERE id = ? AND user_id = ?",
       [ref, uid],
     );
-    r = readRows(passageRowSchema, row === undefined ? [] : [row], "[memory] session message row")[0];
+    r = row === undefined ? null : readOne(passageRowSchema, row, "[memory] session message row");
   } catch (e) {
     warnThrottled("[memory] session message read", e);
     return null;
@@ -280,7 +279,7 @@ export async function sessionMessageByRef(
     try {
       const row = await x.get("SELECT title FROM chats WHERE user_id = ? AND id = ?", [uid, r.session_id]);
       title =
-        readRows(titleOnlySchema, row === undefined ? [] : [row], "[memory] chat title row")[0]?.title ?? "";
+        (row === undefined ? null : readOne(titleOnlySchema, row, "[memory] chat title row"))?.title ?? "";
     } catch {
       title = "";
     }

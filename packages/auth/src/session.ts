@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/auth/src/session.ts — session de requête (lue / modifiée comme `Session` de Starlette) et portes de validité de deps.py. */
-import { estErreurAnnulation, warnThrottled, journalDe } from "@elpis/common";
+import { estErreurAnnulation, readOne, warnThrottled, journalDe } from "@elpis/common";
 import { configFileOf } from "@elpis/config";
 import { estTableAbsente } from "@elpis/db";
 
@@ -110,22 +110,15 @@ function echeanceRespectee(exp: number | undefined, maintenant: number): boolean
 
 /** The session keys that decide its validity, read by their schema; `null` (traced by path, never the value) when one has another form. */
 function readSessionState(valeurs: Readonly<Record<string, unknown>>): SessionState | null {
-  const r = sessionStateSchema.safeParse(valeurs);
-  if (r.success) return r.data;
-  warnThrottled(
-    "[auth] session payload refused",
-    new Error(r.error.issues[0]?.path.join(".") ?? ""),
-    journalDe("auth"),
-  );
-  return null;
+  return readOne(sessionStateSchema, valeurs, "[auth] session payload refused", journalDe("auth"));
 }
+
+/** A floor that is absent or `null` is 0, so `null` from `readOne` only ever means unreadable. */
+const floorOrZero = sessionFloorSchema.transform((v) => v ?? 0);
 
 /** Session floor of an account: 0 when absent, `null` (traced) when the value is not a number. */
 function readSessionFloor(brut: unknown): number | null {
-  const r = sessionFloorSchema.safeParse(brut);
-  if (r.success) return r.data ?? 0;
-  warnThrottled("[auth] session floor refused", new Error("session_min_ts"), journalDe("auth"));
-  return null;
+  return readOne(floorOrZero, brut, "[auth] session floor refused", journalDe("auth"));
 }
 
 export interface DependancesSession {

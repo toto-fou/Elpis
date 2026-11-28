@@ -2,7 +2,7 @@
 /** apps/toolhost/src/files/ruff-schema.ts — the diagnostics `ruff check --output-format json` prints: relayed to the editor one by one, an entry that does not fit is skipped. */
 import { z } from "zod";
 
-import { warnThrottled } from "@elpis/common";
+import { readEach } from "@elpis/common";
 
 const position = z.object({ row: z.number().int(), column: z.number().int() });
 
@@ -15,17 +15,7 @@ const ruffDiagnosticSchema = z.object({
 });
 type RuffDiagnostic = z.infer<typeof ruffDiagnosticSchema>;
 
-/** The entries of ruff's list that fit; each one that does not is skipped with one throttled warning naming the first bad key path (never a value). */
+/** The entries of ruff's list that fit; each one that does not is skipped with one throttled warning naming its key paths (never a value). */
 export function parseRuffDiagnostics(items: readonly unknown[]): RuffDiagnostic[] {
-  const kept: RuffDiagnostic[] = [];
-  for (const item of items) {
-    const r = ruffDiagnosticSchema.safeParse(item);
-    if (r.success) kept.push(r.data);
-    else
-      warnThrottled(
-        "[files] ruff diagnostic skipped",
-        new Error(r.error.issues[0]?.path.join(".") || "(entry)"),
-      );
-  }
-  return kept;
+  return readEach(ruffDiagnosticSchema, items, "[files] ruff diagnostic skipped");
 }

@@ -2,51 +2,31 @@
 /** apps/core/src/voice/service-reply-schema.ts — what the speech services answer (MESSAGE readers): the transcribed text decides what the user dictates and is read strictly; confidence scores, model and voice lists, error details and health only feed a filter, a menu or a log, so an unreadable one is read as absent with one throttled warning that never holds a value (nothing of the audio or of the text goes to a trace). */
 import { z } from "zod";
 
-import { warnThrottled } from "@elpis/common";
+import { readEach, readOne } from "@elpis/common";
 
-import { issuePath } from "../llm/providers/schema-parts";
+import { lenient } from "../llm/providers/schema-parts";
 
 const record = z.record(z.string(), z.unknown());
 type Rec = z.infer<typeof record>;
-
-function trace(label: string, error?: z.ZodError): void {
-  const at = error === undefined ? "" : issuePath(error.issues);
-  warnThrottled(`[voice] ${label} is unreadable${at ? ` at ${at}` : ""}`, new Error("schema"));
-}
-
-/** Absent or `null` is absent; a value `schema` reads is its result; any other value is read as absent (traced). */
-function lenient<S extends z.ZodType>(schema: S, label: string) {
-  return z
-    .unknown()
-    .transform((value): z.output<S> | undefined => {
-      if (value === undefined || value === null) return undefined;
-      const parsed = schema.safeParse(value);
-      if (parsed.success) return parsed.data;
-      trace(label, parsed.error);
-      return undefined;
-    })
-    .optional();
-}
 
 const finiteNumber = z.number().refine(Number.isFinite);
 const nonEmptyText = z.string().min(1);
 
 const segmentSchema = z.object({
-  avg_logprob: lenient(finiteNumber, "segment avg_logprob"),
-  no_speech_prob: lenient(finiteNumber, "segment no_speech_prob"),
+  avg_logprob: lenient(finiteNumber, "[voice] segment avg_logprob"),
+  no_speech_prob: lenient(finiteNumber, "[voice] segment no_speech_prob"),
 });
-const scoredSchema = z.object({ segments: lenient(z.array(z.unknown()), "transcription segments") });
+const scoredSchema = z.object({ segments: lenient(z.array(z.unknown()), "[voice] transcription segments") });
 
-/** Mean of the `avg_logprob` and maximum of the `no_speech_prob` of the segments of a transcription, `null` without a score; a segment that is not an object, a score that is not a finite number and a `segments` that is not a list are read as absent. */
+/** Mean of the `avg_logprob` and maximum of the `no_speech_prob` of the segments of a transcription, `null` without a score; a segment that is not an object, a score that is not a finite number and a `segments` that is not a list are read as absent (traced). */
 export function readScores(payload: Rec): [number | null, number | null] {
   const parsed = scoredSchema.safeParse(payload);
   const logprobs: number[] = [];
   const silences: number[] = [];
-  for (const raw of (parsed.success ? parsed.data.segments : undefined) ?? []) {
-    const segment = segmentSchema.safeParse(raw);
-    if (!segment.success) continue;
-    if (segment.data.avg_logprob !== undefined) logprobs.push(segment.data.avg_logprob);
-    if (segment.data.no_speech_prob !== undefined) silences.push(segment.data.no_speech_prob);
+  const segments = (parsed.success ? parsed.data.segments : undefined) ?? [];
+  for (const segment of readEach(segmentSchema, segments, "[voice] transcription segment")) {
+    if (segment.avg_logprob !== undefined) logprobs.push(segment.avg_logprob);
+    if (segment.no_speech_prob !== undefined) silences.push(segment.no_speech_prob);
   }
   return [
     logprobs.length ? logprobs.reduce((a, b) => a + b, 0) / logprobs.length : null,
@@ -77,17 +57,14 @@ const chatReplySchema = z.object({
 });
 const partSchema = z.object({ text: z.string().optional() });
 
-/** The text of the first choice of a chat completion: its `content` as text, or the `text` of its parts joined by a space (an object part without a text counts as an empty one; any other part is left out); `null` when the reply holds no first choice with a message and a content. */
+/** The text of the first choice of a chat completion: its `content` as text, or the `text` of its parts joined by a space (an object part without a text counts as an empty one; any other part is left out, traced); `null` when the reply holds no first choice with a message and a content. */
 export function parseChatText(decoded: unknown): string | null {
   const parsed = chatReplySchema.safeParse(decoded);
   const content = parsed.success ? parsed.data.choices[0]?.message.content : undefined;
   if (content === undefined) return null;
   if (typeof content === "string") return content;
-  return content
-    .flatMap((part) => {
-      const one = partSchema.safeParse(part);
-      return one.success ? [one.data.text ?? ""] : [];
-    })
+  return readEach(partSchema, content, "[voice] chat reply part")
+    .map((part) => part.text ?? "")
     .join(" ");
 }
 
@@ -115,9 +92,9 @@ const modelsPayloadSchema = z.union([
 const modelEntrySchema = z.union([
   nonEmptyText,
   z.object({
-    id: lenient(z.string(), "model id"),
-    model: lenient(z.string(), "model model"),
-    name: lenient(z.string(), "model name"),
+    id: lenient(z.string(), "[voice] model id"),
+    model: lenient(z.string(), "[voice] model model"),
+    name: lenient(z.string(), "[voice] model name"),
   }),
 ]);
 
@@ -129,13 +106,7 @@ export function parseModelIds(decoded: unknown): string[] | null {
   const list = Array.isArray(p) ? p : [p.data, p.models].find((x) => Array.isArray(x) && x.length > 0);
   if (!Array.isArray(list)) return [];
   const ids: string[] = [];
-  for (const entry of list) {
-    const parsed = modelEntrySchema.safeParse(entry);
-    if (!parsed.success) {
-      trace("models entry", parsed.error);
-      continue;
-    }
-    const e = parsed.data;
+  for (const e of readEach(modelEntrySchema, list, "[voice] models entry")) {
     const id =
       (typeof e === "string" ? e : [e.id, e.model, e.name].find((x) => x !== undefined && x !== "")) ?? "";
     if (id.trim() !== "") ids.push(id.trim());
@@ -144,30 +115,29 @@ export function parseModelIds(decoded: unknown): string[] | null {
 }
 
 const elpisVoicesSchema = z.object({
-  installed: lenient(z.array(z.unknown()), "voices installed"),
-  default: lenient(z.string(), "voices default"),
+  installed: lenient(z.array(z.unknown()), "[voice] voices installed"),
+  default: lenient(z.string(), "[voice] voices default"),
 });
 const elpisVoiceSchema = z.object({
   name: nonEmptyText,
-  quality: lenient(z.string(), "voice quality"),
+  quality: lenient(z.string(), "[voice] voice quality"),
 });
 
-/** The voices of `GET /voices` of `elpis-tts` (`installed`: name and quality) and the one it announces as default; an entry without a name is left out; a body that is not an object holds none. */
+/** The voices of `GET /voices` of `elpis-tts` (`installed`: name and quality) and the one it announces as default; an entry without a name is left out; a body that is not an object holds none (both traced). */
 export function parseElpisVoices(decoded: unknown): {
   voices: { id: string; quality: string }[];
   announced: string;
 } {
-  const parsed = elpisVoicesSchema.safeParse(decoded);
-  const voices: { id: string; quality: string }[] = [];
-  for (const raw of (parsed.success ? parsed.data.installed : undefined) ?? []) {
-    const one = elpisVoiceSchema.safeParse(raw);
-    if (one.success) voices.push({ id: one.data.name, quality: (one.data.quality ?? "").trim() });
-  }
-  return { voices, announced: parsed.success ? (parsed.data.default ?? "") : "" };
+  const parsed = readOne(elpisVoicesSchema, decoded, "[voice] voices reply");
+  const voices = readEach(elpisVoiceSchema, parsed?.installed ?? [], "[voice] voices entry").map((one) => ({
+    id: one.name,
+    quality: (one.quality ?? "").trim(),
+  }));
+  return { voices, announced: parsed?.default ?? "" };
 }
 
 const piperVoiceSchema = z.object({
-  audio: lenient(z.object({ quality: lenient(z.string(), "voice quality") }), "voice audio"),
+  audio: lenient(z.object({ quality: lenient(z.string(), "[voice] voice quality") }), "[voice] voice audio"),
 });
 
 /** The voices of `GET /voices` of a Piper server (an object by voice name, each with an `audio.quality`); a body that is not an object holds none. */
@@ -181,7 +151,7 @@ export function parsePiperVoices(decoded: unknown): { id: string; quality: strin
 }
 
 const piperInfoSchema = z.object({
-  voice: lenient(z.object({ name: lenient(z.string(), "info voice name") }), "info voice"),
+  voice: lenient(z.object({ name: lenient(z.string(), "[voice] info voice name") }), "[voice] info voice"),
 });
 
 /** The voice a Piper server says it runs (`GET /info`), `""` when it says none. */

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/git/connector-row-schema.ts — one row of `git_connectors` (STORE, both database engines: integers and dates as numbers, nullable columns as null). A row whose identity, scope or vault reference cannot be read is skipped with a trace naming the table and the columns, never content; a date that cannot be read reads as absent. The vault reference is only read, never repaired or dropped. */
-import { warnThrottled } from "@elpis/common";
+import { readEach, readOne, warnThrottled } from "@elpis/common";
 import { z } from "zod";
 
 /** An integer column: both drivers return a number (a value beyond the safe range is refused). */
@@ -40,14 +40,14 @@ const connectorRowSchema = z.object({
 });
 export type ConnectorRow = z.infer<typeof connectorRowSchema>;
 
+const ROW_SKIPPED = "[git] git_connectors row skipped";
+
 /** The account a stored row describes, or `null` (one throttled trace naming the table and the unreadable columns) when it cannot be read. */
 export function parseConnectorRow(raw: unknown): ConnectorRow | null {
-  const r = connectorRowSchema.safeParse(raw);
-  if (r.success) return r.data;
-  const columns = [...new Set(r.error.issues.map((i) => String(i.path[0] ?? "(row)")))].sort().join(",");
-  warnThrottled(
-    `[git] git_connectors row skipped, unreadable column(s) ${columns}`,
-    new Error("unexpected type"),
-  );
-  return null;
+  return readOne(connectorRowSchema, raw, ROW_SKIPPED);
+}
+
+/** The accounts of the rows that read, in order; each other row is skipped with the same trace. */
+export function parseConnectorRows(rows: readonly unknown[]): ConnectorRow[] {
+  return readEach(connectorRowSchema, rows, ROW_SKIPPED);
 }

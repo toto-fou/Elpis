@@ -2,7 +2,7 @@
 /** apps/toolhost/src/office/manifest-schema.ts — the preview manifest kept in the cache (`manifest.json`), read part by part: a part that does not fit is left out with one throttled warning naming its key path, the rest of the manifest stays usable. */
 import { z } from "zod";
 
-import { estDict, warnThrottled } from "@elpis/common";
+import { estDict, readOne, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 const count = z.number().int();
@@ -50,55 +50,57 @@ function present(block: unknown): boolean {
   return block !== undefined && block !== null && !(estDict(block) && Object.keys(block).length === 0);
 }
 
-function skipped(part: string, issue: z.core.$ZodIssue | undefined): void {
-  warnThrottled(`[office] preview manifest: ${part} left out`, new Error(issue?.path.join(".") || "(value)"));
+/** One label per part left out, so the throttle keys on the part and never on an index. */
+const LEFT_OUT = {
+  identity: "[office] preview manifest: identity left out",
+  pages: "[office] preview manifest: pages left out",
+  grid: "[office] preview manifest: grid left out",
+  sheet: "[office] preview manifest: grid sheet left out",
+  sources: "[office] preview manifest: grid_src left out",
+  source: "[office] preview manifest: grid_src entry left out",
+} as const;
+
+/** A part of another shape than its schema reads (not a plain object, not a list). */
+function skipped(label: string): void {
+  warnThrottled(label, new Error("(value)"));
 }
 
 /** What the readers need of a manifest, or `null` when it does not say which document it is. The input is never changed; `raw` is that same object. */
 export function parseManifest(raw: Dict): Manifest | null {
-  const identity = identitySchema.safeParse(raw);
-  if (!identity.success) {
-    skipped("identity", identity.error.issues[0]);
-    return null;
-  }
+  const identity = readOne(identitySchema, raw, LEFT_OUT.identity);
+  if (identity === null) return null;
   let pages: Manifest["pages"] = null;
   const rawPages = raw["pages"];
   if (present(rawPages)) {
-    const r = pagesSchema.safeParse(rawPages);
-    if (r.success && estDict(rawPages))
+    const r = readOne(pagesSchema, rawPages, LEFT_OUT.pages);
+    if (r !== null && estDict(rawPages))
       pages = {
         raw: rawPages,
-        rev: r.data.rev ?? 0,
-        partial: r.data.partial === true,
-        truncated: r.data.truncated === true,
+        rev: r.rev ?? 0,
+        partial: r.partial === true,
+        truncated: r.truncated === true,
       };
-    else skipped("pages", r.success ? undefined : r.error.issues[0]);
+    else if (r !== null) skipped(LEFT_OUT.pages);
   }
   let sheets: Manifest["sheets"] = null;
   const rawGrid = raw["grid"];
   if (present(rawGrid)) {
     const list = estDict(rawGrid) ? rawGrid["sheets"] : undefined;
-    if (Array.isArray(list)) sheets = list.map((item: unknown, i) => sheetEntry(item, i));
-    else skipped("grid", undefined);
+    if (Array.isArray(list)) sheets = list.map((item: unknown) => sheetEntry(item));
+    else skipped(LEFT_OUT.grid);
   }
   const rawSources = raw["grid_src"];
   const sources: (SheetSource | null)[] = [];
-  if (Array.isArray(rawSources))
-    for (const [i, item] of rawSources.entries()) {
-      const r = sourceSchema.safeParse(item);
-      if (r.success) sources.push(r.data);
-      else {
-        skipped(`grid_src.${i}`, r.error.issues[0]);
-        sources.push(null);
-      }
-    }
-  else if (rawSources !== undefined && rawSources !== null) skipped("grid_src", undefined);
-  return { raw, key: identity.data.key, rel: identity.data.rel, pages, sheets, sources };
+  if (Array.isArray(rawSources)) {
+    const entries: readonly unknown[] = rawSources;
+    for (const item of entries) sources.push(readOne(sourceSchema, item, LEFT_OUT.source));
+  } else if (rawSources !== undefined && rawSources !== null) skipped(LEFT_OUT.sources);
+  return { raw, key: identity.key, rel: identity.rel, pages, sheets, sources };
 }
 
-function sheetEntry(item: unknown, index: number): SheetEntry | null {
-  const r = sheetSchema.safeParse(item);
-  if (r.success && estDict(item)) return { raw: item, ...r.data };
-  skipped(`grid.sheets.${index}`, r.success ? undefined : r.error.issues[0]);
+function sheetEntry(item: unknown): SheetEntry | null {
+  const r = readOne(sheetSchema, item, LEFT_OUT.sheet);
+  if (r !== null && estDict(item)) return { raw: item, ...r };
+  if (r !== null) skipped(LEFT_OUT.sheet);
   return null;
 }

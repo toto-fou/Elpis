@@ -21,6 +21,7 @@ import {
   strPy,
   bestEffort,
   isErrno,
+  readEach,
   warnThrottled,
   trimKeyText,
 } from "@elpis/common";
@@ -44,7 +45,6 @@ import { auditLineSchema } from "./audit-schema";
 import type { JournalRecord } from "./journal-schema";
 import type { Origin } from "./journal";
 import { exigerUtf8, lireTextePy } from "./magasin";
-import { readRows } from "./read-rows";
 import { appendOrReport } from "./write-trace";
 import { rmtree } from "../skills/chemins";
 import type { Famille } from "../routes";
@@ -323,7 +323,7 @@ function resumeAudit(entries: readonly unknown[]): Dict {
   const compter = (cle: string | null | undefined): void => {
     if (typeof cle === "string" && Object.hasOwn(counts, cle)) counts[cle] = (counts[cle] ?? 0) + 1;
   };
-  for (const e of readRows(auditLineSchema, entries, "[memory] audit line")) {
+  for (const e of readEach(auditLineSchema, entries, "[memory] audit line")) {
     compter(e.action);
     if (e.ok) {
       counts["ok"] = (counts["ok"] ?? 0) + 1;

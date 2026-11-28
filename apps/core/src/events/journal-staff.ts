@@ -2,7 +2,7 @@
 /** apps/core/src/events/journal-staff.ts — journal JSONL commun relayé en direct au staff (`_staff_log_tail_loop`). */
 import { open, stat } from "node:fs/promises";
 
-import { bestEffort, isErrno, warnThrottled } from "@elpis/common";
+import { bestEffort, isErrno, readOne } from "@elpis/common";
 
 import type { Journal } from "../journal";
 import { staffLogLineSchema } from "./log-line-schema";
@@ -16,20 +16,13 @@ function cle(rec: Message, nom: string, defaut: unknown): unknown {
 
 /** A journal line as the console's `log` event; `null` for a forensic line (`"live": false`) or one whose `live`, `service`, `category` or `message` does not read (one warning). */
 export function logRecordToEvent(rec: Message): Message | null {
-  const line = staffLogLineSchema.safeParse(rec);
-  if (!line.success) {
-    warnThrottled(
-      "[events] staff log line skipped",
-      new Error(`unreadable at ${line.error.issues[0]?.path.join(".") ?? "?"}`),
-    );
-    return null;
-  }
-  if (!line.data.live) return null;
-  const service = line.data.service ?? "?";
-  const categorie = line.data.category ?? "?";
+  const line = readOne(staffLogLineSchema, rec, "[events] staff log line skipped");
+  if (line === null || !line.live) return null;
+  const service = line.service ?? "?";
+  const categorie = line.category ?? "?";
   return {
     type: "log",
-    message: `[${service}/${categorie}] ${line.data.message ?? ""}`,
+    message: `[${service}/${categorie}] ${line.message ?? ""}`,
     level: cle(rec, "level", "INFO"),
     category: cle(rec, "category", null),
     service: cle(rec, "service", null),

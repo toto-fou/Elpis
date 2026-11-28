@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/notifications/stockage.ts — centre de notifications par compte, chaque accès filtré par propriétaire (shared_infra/notifications/store.py). */
-import { versFlottantPy, safeSlice } from "@elpis/common";
+import { readEach, readOne, versFlottantPy, safeSlice } from "@elpis/common";
 import type { Base, Executeur, Ligne } from "@elpis/db";
 
 import { maintenant } from "../chat/stockage";
-import { countRowSchema, cursorRowSchema, notificationRowSchema, readRows } from "./row-schema";
+import { countRowSchema, cursorRowSchema, notificationRowSchema } from "./row-schema";
 import type { NotificationRow } from "./row-schema";
 
 /** Rétention par compte : la purge a lieu à chaque création. */
@@ -68,9 +68,9 @@ export async function listNotifications(
       ownerUserId,
       beforeId,
     ]);
-    const ref = readRows(cursorRowSchema, row === undefined ? [] : [row])[0];
+    const ref = row === undefined ? null : readOne(cursorRowSchema, row, "[notifications] row");
     lignes =
-      ref !== undefined
+      ref !== null
         ? await x.all(
             `${COLONNES} WHERE owner_user_id=? AND (created_at<? OR (created_at=? AND id<?)) ` +
               "ORDER BY created_at DESC, id DESC LIMIT ?",
@@ -86,7 +86,7 @@ export async function listNotifications(
       limit,
     ]);
   }
-  return readRows(notificationRowSchema, lignes).map(toResponse);
+  return readEach(notificationRowSchema, lignes, "[notifications] row").map(toResponse);
 }
 
 /** Keeps only the `keep` most recent notifications of one source (`refType`/`refId`) of the account; `keep` ≤ 0 removes nothing. */

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/git/provider-reply-schema.ts — what the git provider adapters read of the replies of hosting services (MESSAGE with RELAYED content). The envelope our client builds and the fields that decide something are typed; a field of the wrong type reads as absent with one throttled trace naming its path; lists are read item by item and an unreadable item is skipped; addresses and texts are only forwarded, never followed here. */
-import { warnThrottled } from "@elpis/common";
+import { readEach, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { z } from "zod";
 
@@ -36,21 +36,6 @@ function flag(value: unknown, absent: boolean, wrong: boolean, where: string): b
 }
 
 const text = (value: unknown, where: string): string | null => soft<string | null>(TEXT, value, null, where);
-
-/** The items of `items` that match `schema`; one that does not is skipped with a trace naming its fields. */
-function readItems<T>(schema: z.ZodType<T>, items: readonly unknown[], what: string): T[] {
-  const out: T[] = [];
-  for (const item of items) {
-    const r = schema.safeParse(item);
-    if (r.success) out.push(r.data);
-    else
-      warnThrottled(
-        `[git] forge reply: ${what} skipped`,
-        new Error(r.error.issues.map((i) => i.path.join(".") || "(item)").join(",")),
-      );
-  }
-  return out;
-}
 
 /** The reply of our JSON client (or of a stub): `ok` is true only for a boolean `true`; `status` is the HTTP status; `error` is the client's text; `body` is whatever the service sent. */
 const apiReplySchema = z.object({ ok: FIELD, status: FIELD, error: FIELD, body: FIELD }).transform((r) => ({
@@ -160,7 +145,11 @@ const cloneLinkSchema = z
 
 /** The clone links of a repository (the entries that are not links are skipped). */
 function cloneLinks(raw: unknown): z.infer<typeof cloneLinkSchema>[] {
-  return readItems(cloneLinkSchema, soft<unknown[]>(LIST, raw, [], "links.clone"), "clone link");
+  return readEach(
+    cloneLinkSchema,
+    soft<unknown[]>(LIST, raw, [], "links.clone"),
+    "[git] forge reply: clone link skipped",
+  );
 }
 
 /** The address of the first clone link named `scheme` (any case), `null` when it has none; the first match decides even when its address is empty. */
@@ -231,7 +220,9 @@ const serverRepoSchema = z
 
 /** The listed repositories of a list of items, one reader per service; an item that is not an object, or a repository without a clone address, is not listed. */
 function reposOf(schema: z.ZodType<RepoSummary | null>, items: readonly unknown[]): RepoSummary[] {
-  return readItems(schema, items, "repository").flatMap((r) => (r === null ? [] : [r]));
+  return readEach(schema, items, "[git] forge reply: repository skipped").flatMap((r) =>
+    r === null ? [] : [r],
+  );
 }
 
 /** GitHub and Gitea answer a JSON list of repositories; `null` when the body is not a list. */
@@ -342,7 +333,7 @@ const PR_SCHEMAS: Readonly<Record<PrKind, z.ZodType<PullRequest>>> = {
 export function readOpenPrs(kind: PrKind, body: unknown): PullRequest[] {
   const paged = kind === "bitbucket-cloud" || kind === "bitbucket-server";
   const items = paged ? pageValues(body, "pull requests") : Array.isArray(body) ? body : null;
-  return items === null ? [] : readItems(PR_SCHEMAS[kind], items, "pull request");
+  return items === null ? [] : readEach(PR_SCHEMAS[kind], items, "[git] forge reply: pull request skipped");
 }
 
 /** The pull request a creation returned; `null` when the body is not a JSON object. */

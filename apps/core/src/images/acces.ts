@@ -7,9 +7,9 @@ import type { Executeur } from "@elpis/db";
 import { z } from "zod";
 
 import { journal } from "../journal";
+import { lenient } from "../llm/providers/schema-parts";
 import { effectiveMaxN, getImageConfig, imageReady, RATIOS, sidesFor } from "./config";
 import type { ConfigImage } from "./config";
-import { lenient } from "./lenient-schema";
 
 const log = journal("image");
 
@@ -78,11 +78,11 @@ const wholeNumber = z.union([
 const prefsSchema = z.object({
   ratio: lenient(
     z.string().transform((t) => t.trim()),
-    "image preference ratio",
+    "[images] image preference ratio",
   ),
-  side: lenient(wholeNumber, "image preference side"),
-  n: lenient(wholeNumber, "image preference n"),
-  enhance: lenient(z.boolean(), "image preference enhance"),
+  side: lenient(wholeNumber, "[images] image preference side"),
+  n: lenient(wholeNumber, "[images] image preference n"),
+  enhance: lenient(z.boolean(), "[images] image preference enhance"),
 });
 
 /** Préférences du compte ramenées aux limites du moteur : format connu, taille proposée la plus proche, nombre borné. */

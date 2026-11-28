@@ -11,6 +11,7 @@ import {
   splitlinesPy,
   isErrno,
   bestEffort,
+  readEach,
   warnThrottled,
 } from "@elpis/common";
 import { avecVerrou } from "@elpis/locks";
@@ -76,13 +77,7 @@ async function objectLines(memDir: string): Promise<Dict[]> {
 
 /** Every readable line (a write named by its `op`), oldest first; a line with a field that does not read is skipped with a trace naming the field. */
 export async function records(memDir: string): Promise<JournalRecord[]> {
-  const out: JournalRecord[] = [];
-  for (const rec of await objectLines(memDir)) {
-    const r = journalRecordSchema.safeParse(rec);
-    if (r.success) out.push(r.data);
-    else warnThrottled(LINE_SKIPPED, new Error(`unreadable at ${r.error.issues[0]?.path.join(".") ?? "?"}`));
-  }
-  return out;
+  return readEach(journalRecordSchema, await objectLines(memDir), LINE_SKIPPED);
 }
 
 export async function get(memDir: string, op: string): Promise<JournalRecord | null> {

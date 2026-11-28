@@ -12,12 +12,18 @@ interface NumberTextOptions {
   readonly unbounded?: boolean;
 }
 
-/** The integer `text` writes ("8080", " -3 ", "+007"), or `undefined`: no "_", no other digits, no "1e3", no hex, no fraction unless `zeroFraction` accepts a zero one ("5.0"); a safe integer unless `unbounded`. */
-export function integerFromText(
-  text: string,
-  options: NumberTextOptions & { readonly zeroFraction?: boolean } = {},
-): number | undefined {
+/** What an integer text may hold besides digits: `sign` "any" (default), "minus" (no "+") or "none" (digits only); `zeroFraction` accepts a zero fraction ("5.0"). */
+interface IntegerTextOptions extends NumberTextOptions {
+  readonly sign?: "any" | "minus" | "none";
+  readonly zeroFraction?: boolean;
+}
+
+/** The integer `text` writes ("8080", " -3 ", "+007"), or `undefined`: no "_", no other digits, no "1e3", no hex, no fraction but a zero one with `zeroFraction`, no sign `sign` refuses; a safe integer unless `unbounded`. */
+export function integerFromText(text: string, options: IntegerTextOptions = {}): number | undefined {
   const bare = options.trim === false ? text : trimWhiteSpace(text);
+  const sign = options.sign ?? "any";
+  if ((sign === "none" && /^[+-]/u.test(bare)) || (sign === "minus" && bare.startsWith("+")))
+    return undefined;
   const form = options.zeroFraction === true ? INTEGER_TEXT_ZERO_FRACTION : INTEGER_TEXT;
   if (!form.test(bare)) return undefined;
   const n = Number(bare);

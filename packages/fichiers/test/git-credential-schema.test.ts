@@ -42,8 +42,8 @@ describe("parseGitCredential", () => {
     ["no host", { token: FAKE_TOKEN, username: "u" }, "host"],
     ["host not text", { token: FAKE_TOKEN, host: true }, "host"],
     ["username not text", { token: FAKE_TOKEN, host: "h", username: 5 }, "username"],
-    ["not an object", "text", "(reply)"],
-    ["array", [FAKE_TOKEN], "(reply)"],
+    ["not an object", "text", "(root)"],
+    ["array", [FAKE_TOKEN], "(root)"],
   ])("%s: refused, one warning with the key path and no value", (_label, reply, key) => {
     expect(parseGitCredential(reply)).toBeNull();
     expect(lines).toHaveLength(1);

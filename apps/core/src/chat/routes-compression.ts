@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/chat/routes-compression.ts — compression manuelle d'une conversation hors flux : état pour le bouton, compaction `/compact` persistée en tête du chat (chatbot_app/routes/chat_compression.py). */
 import { getUsernameById, readUserSettings } from "@elpis/auth";
-import { estDict, HttpError, intPy, texteOu, safeSlice } from "@elpis/common";
+import { estDict, HttpError, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config, reloadCompressionConfigFromDisk } from "@elpis/config";
+import { schemaCorpsCompressionChat } from "@elpis/contracts";
 import type { Base } from "@elpis/db";
+import { parseBody, parseParams, textParam } from "@elpis/http";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import { horsTour, llamaChatCompaction } from "../loop/appels-uniques";
@@ -37,7 +39,6 @@ import { isGenerationActive } from "../turn/etat";
 import { countOf, wholeNumber } from "../turn/fields";
 import { expandHistoryForLlm } from "../turn/historique";
 import { utilisateur } from "../accounts/routes";
-import { corpsJson, entrees, py, reponseJsonPy } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 
 const log = journal("uvicorn.error");
@@ -78,13 +79,22 @@ function vueModele(chat: StoredChat): { vue: Dict[]; etat: Dict | null; persiste
 
 const maxParChat = (userMax: number | null): number => userMax ?? config.COMPRESSION_MAX_PER_CHAT;
 
+const chatIdOf = (req: FastifyRequest): string =>
+  parseParams(req, { path: { chat_id: textParam() } }).path.chat_id;
+
+/** The composer's connector: its id as digits or a whole number; empty, 0 and null mean the built-in engine. */
+function connectorOf(v: string | number | null | undefined): number | null {
+  const id = typeof v === "string" ? Number(v) : (v ?? 0);
+  return id === 0 ? null : id;
+}
+
 /** Round of the compression state read with the chat: 0 without one. */
 const roundOf = (etat: Dict | null | undefined): number => wholeNumber((etat ?? {})["round"]) ?? 0;
 
 /** État pour le bouton manuel : tour, plafond, possibilité et raison, tours et estimation de l'historique seul. */
 async function etatCompression(dep: DependancesChatCompression, req: FastifyRequest, rep: FastifyReply) {
   const uid = utilisateur(req);
-  const chatId = entrees(req, { path: { chat_id: py.str() } }).path.chat_id;
+  const chatId = chatIdOf(req);
   const chat = await getChat(dep.base, uid, chatId);
   if (!chat) throw new HttpError(404, "chat not found");
   rechargerConfig();
@@ -109,7 +119,7 @@ async function etatCompression(dep: DependancesChatCompression, req: FastifyRequ
   else if (tours <= minimum) reason = "too_short";
   else reason = "ok";
   rep.header("cache-control", "no-cache");
-  return reponseJsonPy(rep, {
+  return {
     round: tour,
     max,
     can_compress: reason === "ok",
@@ -118,7 +128,7 @@ async function etatCompression(dep: DependancesChatCompression, req: FastifyRequ
     tokens_estimate: measuredPromptTokens(vue),
     estimated: true,
     scope: "history_only",
-  });
+  };
 }
 
 const milliers = (n: number): string => String(n).replace(/\B(?=(\d{3})+(?!\d))/gu, " ");
@@ -126,28 +136,14 @@ const milliers = (n: number): string => String(n).replace(/\B(?=(\d{3})+(?!\d))/
 /** Compaction manuelle du chat persisté (seuils ignorés) ; état et jalon persistés sous la garde optimiste ; un échec métier reste un 200. */
 async function compresser(dep: DependancesChatCompression, req: FastifyRequest, rep: FastifyReply) {
   const uid = utilisateur(req);
-  const chatId = entrees(req, { path: { chat_id: py.str() } }).path.chat_id;
+  const chatId = chatIdOf(req);
   const chat = await getChat(dep.base, uid, chatId);
   if (!chat) throw new HttpError(404, "chat not found");
   if (isGenerationActive(uid, chatId)) throw new HttpError(409, "generation_running");
   if (manualCompressionActive(uid, chatId)) throw new HttpError(409, "compression_running");
-  let model: string | null = null;
-  let connecteur: unknown = null;
-  try {
-    const corps = corpsJson(req);
-    if (estDict(corps)) {
-      model = texteOu(corps["model"], "").trim() || null;
-      connecteur = corps["connector_id"] ?? null;
-    }
-  } catch {
-    model = null;
-  }
-  let cid: number | null;
-  try {
-    cid = [null, "", 0, "0", false].includes(connecteur as never) ? null : intPy(connecteur);
-  } catch {
-    cid = null;
-  }
+  const body = parseBody(req, schemaCorpsCompressionChat.optional()) ?? {};
+  let model = body.model?.trim() || null;
+  const cid = connectorOf(body.connector_id);
   let cible: LlmTarget;
   try {
     cible = await resolveLlmTarget(uid, cid, model, { strict: true });
@@ -256,7 +252,7 @@ async function compresser(dep: DependancesChatCompression, req: FastifyRequest, 
         );
         if (!ok) {
           rep.code(409);
-          return reponseJsonPy(rep, { ok: false, compressed: false, reason: "chat_modified" });
+          return { ok: false, compressed: false, reason: "chat_modified" };
         }
         try {
           await clearChatCtxUsage(dep.base, uid, chatId);
@@ -266,11 +262,11 @@ async function compresser(dep: DependancesChatCompression, req: FastifyRequest, 
       } catch (e) {
         log.warn(`[chat_manual] persist post-compression échoué : ${String(e)}`);
         rep.code(500);
-        return reponseJsonPy(rep, { ok: false, compressed: false, reason: "persist_failed" });
+        return { ok: false, compressed: false, reason: "persist_failed" };
       }
     }
     const get = (k: string): unknown => (k in stats ? stats[k] : null);
-    return reponseJsonPy(rep, {
+    return {
       ok: true,
       compressed: compresse,
       reason: get("reason"),
@@ -286,7 +282,7 @@ async function compresser(dep: DependancesChatCompression, req: FastifyRequest, 
         path: get("path"),
         summary_xml: safeSlice(summary, 0, 12000),
       },
-    });
+    };
   } finally {
     manualCompressionEnd(uid, chatId);
   }

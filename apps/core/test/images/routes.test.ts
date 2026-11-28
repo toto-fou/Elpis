@@ -98,6 +98,39 @@ const V = pyJsonLoads(readFileSync(new URL("../vecteurs/images-routes.json", imp
   config_finale: unknown;
 };
 
+/** One 422 item of a query parameter, as the native layer gives it. */
+const queryItem = (type: string, key: string, msg: string): unknown => ({
+  detail: [{ type, loc: ["query", key], msg, input: null }],
+});
+const NOT_A_NUMBER = queryItem("invalid_type", "before", "type invalide (nombre attendu)");
+const NOT_AN_INTEGER = (key: string): unknown =>
+  queryItem("invalid_type", key, "type invalide (entier attendu)");
+/** Steps whose answer the native parameters change (owner decisions D1, D2 of step 4.8), by index: reason, status, reply. */
+const CHANGED_STEPS: Readonly<Record<number, [string, number, unknown]>> = {
+  30: ["`nan` is no number text (was 400 « Curseur invalide. »)", 422, NOT_A_NUMBER],
+  31: ["`inf` is no number text (was 400 « Curseur invalide. »)", 422, NOT_A_NUMBER],
+  32: ["`-Infinity` is no number text (was 400 « Curseur invalide. »)", 422, NOT_A_NUMBER],
+  33: ["an empty cursor: the 422 list of the native layer", 422, NOT_A_NUMBER],
+  34: ["a limit that is not digits: the 422 list of the native layer", 422, NOT_AN_INTEGER("limit")],
+  37: ["`2.0` is no integer text (Python read it as 2)", 422, NOT_AN_INTEGER("limit")],
+  38: [
+    "an unsafe integer is out of bounds (was 400 « Paramètre hors bornes. »)",
+    422,
+    queryItem("too_big", "limit", "hors bornes"),
+  ],
+  39: [
+    "the conversation id bounds are in the schema (was 400 « Conversation invalide. »)",
+    422,
+    queryItem("too_small", "chat_id", "hors bornes"),
+  ],
+  40: [
+    "the conversation id bounds are in the schema (was 400 « Conversation invalide. »)",
+    422,
+    queryItem("too_big", "chat_id", "hors bornes"),
+  ],
+  48: ["a thumb flag that is not digits: the 422 list of the native layer", 422, NOT_AN_INTEGER("thumb")],
+};
+
 describe("fonctions pures (vecteurs Python)", () => {
   it("download_name : comme imageFileName de l'interface", () => {
     const texte = readFileSync(new URL("../vecteurs/images-routes.json", import.meta.url), "utf-8");
@@ -381,6 +414,11 @@ describe.each(MOTEURS_BASE)("routes rejouées contre FastAPI (%s)", (moteurBase)
           (q.entetes["authorization"] as string | undefined) ?? null,
         ],
       );
+      const changed = CHANGED_STEPS[i];
+      if (changed !== undefined) {
+        expect([r.statusCode, r.json()], `étape ${i} : ${changed[0]}`).toEqual([changed[1], changed[2]]);
+        continue;
+      }
       if (statutTs !== undefined) {
         expect(r.statusCode, `étape ${i} : ${methode} ${chemin} (écart déclaré)`).toBe(statutTs);
         continue;

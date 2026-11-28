@@ -14,7 +14,7 @@ import { imageTurn } from "../turn/image";
 import { admettreTour, ouvrirTour } from "../turn/ouverture";
 import type { DependancesOuverture } from "../turn/ouverture";
 import { utilisateur } from "../accounts/routes";
-import { ouvrirFlux } from "@elpis/http";
+import { ouvrirFlux, readJsonBody } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 
 export { admettreTour, ouvrirTour } from "../turn/ouverture";
@@ -29,22 +29,17 @@ export interface DependancesChat extends DependancesOuverture {
   readonly arret?: AbortSignal | undefined;
 }
 
-/** Corps JSON du tour : vide = `{}` ; illisible ou pas un objet → 400 `invalid_json`. */
-export function corpsDuTour(octets: Uint8Array): Dict {
-  let data: unknown;
-  try {
-    data = octets.length ? JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(octets)) : {};
-  } catch (e) {
-    if (!(e instanceof SyntaxError || e instanceof TypeError)) throw e;
-    throw new HttpError(400, "invalid_json");
-  }
-  if (!estDict(data)) throw new HttpError(400, "invalid_json");
-  return data;
+/** The turn's JSON body: empty is `{}`; unreadable is the shared 400; not an object is a 400 `invalid_json`. */
+export function corpsDuTour(req: Pick<FastifyRequest, "corpsBrut">): Dict {
+  const body = readJsonBody(req);
+  if (!body.present) return {};
+  if (!estDict(body.value)) throw new HttpError(400, "invalid_json");
+  return body.value;
 }
 
 async function streamer(dep: DependancesChat, req: FastifyRequest, rep: FastifyReply): Promise<void> {
   const uid = utilisateur(req);
-  const data = corpsDuTour(req.corpsBrut);
+  const data = corpsDuTour(req);
   if (data["image_gen"] !== null && data["image_gen"] !== undefined)
     return imageTurn(dep, rep, data, uid, await admettreTour(dep, uid, data), (surPerte) =>
       surveillerSession(dep, uid, req, surPerte),

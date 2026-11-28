@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/images/messages.ts — champs « image » des messages du chat, assainis à chaque aller-retour : références refaites depuis l'id, demande, méta, erreur, légende lue par le modèle (shared_infra/image/messages.py). */
-import { arrondiPy, estDict, FlottantPy, splitPy, safeSlice } from "@elpis/common";
+import { arrondiPy, estDict, splitPy, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { urlFor, validId } from "./magasin";
@@ -36,8 +36,7 @@ function entier(v: unknown): number | null {
 }
 
 function nombre(v: unknown): number | null {
-  if (typeof v === "number") return v;
-  return v instanceof FlottantPy ? v.valeur : null;
+  return typeof v === "number" ? v : null;
 }
 
 /** Références d'images venues du client : champs connus, URL refaites. */

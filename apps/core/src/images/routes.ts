@@ -13,7 +13,7 @@ import { countForUser, deleteImage, getImage, listImages } from "./magasin";
 import { capabilities, modelName } from "./service";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
 import { utilisateur } from "../accounts/routes";
-import { entrees, py, repondreAnnote, reponseFichier } from "@elpis/http";
+import { intParam, numberParam, parseParams, reponseFichier, textParam } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 
 export interface DependancesImages {
@@ -110,44 +110,34 @@ export function creerFamilleImages(dep: DependancesImages): Famille {
   return {
     nom: "images",
     routes: [
-      route("GET", "/api/image/status", async (req, rep) => {
+      route("GET", "/api/image/status", async (req) => {
         const uid = utilisateur(req);
         const out = await statusFor(base, uid);
         if (out["ready"] === true && out["provider"] === "sdcpp")
           out["model"] = await announcedModel(getImageConfig());
-        return repondreAnnote(rep, out);
+        return out;
       }),
-      route("GET", "/api/images", async (req, rep) => {
+      route("GET", "/api/images", async (req) => {
         const uid = utilisateur(req);
-        const { query } = entrees(req, {
+        const { query } = parseParams(req, {
           query: {
-            before: py.optional(py.float()).defaut(null),
-            limit: py.int().defaut(50),
-            chat_id: py.optional(py.str()).defaut(null),
+            before: numberParam().optional(),
+            limit: intParam().default(50),
+            chat_id: textParam({ min: 1, max: 191 }).optional(),
           },
         });
-        const chatId = query.chat_id;
-        if (chatId !== null && !(0 < chatId.length && chatId.length <= 191))
-          throw new HttpError(400, "Conversation invalide.");
-        if (query.before !== null && !Number.isFinite(query.before))
-          throw new HttpError(400, "Curseur invalide.");
         const [items, suite, total] = await listImages(base, uid, {
-          before: query.before,
+          before: query.before ?? null,
           limit: query.limit,
-          chatId,
+          chatId: query.chat_id ?? null,
         });
-        return repondreAnnote(rep, {
-          items,
-          next_before: suite,
-          total,
-          keep: getImageConfig().keep_per_user,
-        });
+        return { items, next_before: suite, total, keep: getImageConfig().keep_per_user };
       }),
       route("GET", "/api/images/:image_id", async (req, rep) => {
         const uid = utilisateur(req);
-        const { path, query } = entrees(req, {
-          path: { image_id: py.str() },
-          query: { thumb: py.int().defaut(0) },
+        const { path, query } = parseParams(req, {
+          path: { image_id: textParam() },
+          query: { thumb: intParam().default(0) },
         });
         const imageId = path.image_id;
         const row = await getImage(base, uid, imageId);
@@ -156,7 +146,7 @@ export function creerFamilleImages(dep: DependancesImages): Famille {
           "Cache-Control": "private, max-age=31536000, immutable",
           "X-Content-Type-Options": "nosniff",
         };
-        if (query.thumb && row.thumb_path)
+        if (query.thumb !== 0 && row.thumb_path)
           return envoyerImage(req, rep, row.thumb_path, { mediaType: "image/webp", headers });
         return envoyerImage(req, rep, row.path, {
           mediaType: row.mime,
@@ -165,11 +155,11 @@ export function creerFamilleImages(dep: DependancesImages): Famille {
           headers,
         });
       }),
-      route("DELETE", "/api/images/:image_id", async (req, rep) => {
+      route("DELETE", "/api/images/:image_id", async (req) => {
         const uid = utilisateur(req);
-        const { path } = entrees(req, { path: { image_id: py.str() } });
+        const { path } = parseParams(req, { path: { image_id: textParam() } });
         if (!(await deleteImage(base, uid, path.image_id))) throw new HttpError(404, INTROUVABLE);
-        return repondreAnnote(rep, { ok: true });
+        return { ok: true };
       }),
     ],
   };

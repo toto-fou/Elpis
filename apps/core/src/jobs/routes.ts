@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/jobs/routes.ts — tâches de fond vues par l'utilisateur : liste (`/jobs`, `/jobs all`), arrêt, « Ne pas me réveiller » d'une conversation, signal de saisie en cours. */
-import { estDict, HttpError } from "@elpis/common";
-import type { Dict } from "@elpis/common";
-import { corpsJsonValeurs, entrees, py } from "@elpis/http";
+import { HttpError } from "@elpis/common";
+import { schemaCorpsArretJobs, schemaCorpsReveilChat } from "@elpis/contracts";
+import { parseBody, parseParams, textParam } from "@elpis/http";
 import type { FastifyRequest } from "fastify";
 
 import type { ServiceJobs } from "./service";
@@ -16,20 +16,7 @@ export interface DependancesFamilleJobs {
 }
 
 function chatDuChemin(req: FastifyRequest): string {
-  return entrees(req, { path: { chat_id: py.str({ max_length: 200 }) } }).path.chat_id;
-}
-
-function corpsObjet(req: FastifyRequest): Dict {
-  const c = corpsJsonValeurs(req);
-  if (!estDict(c)) throw new HttpError(422, "corps JSON objet attendu");
-  return c;
-}
-
-function listeDeTextes(v: unknown, nom: string): string[] | undefined {
-  if (v === undefined || v === null) return undefined;
-  if (!Array.isArray(v) || !v.every((x) => typeof x === "string"))
-    throw new HttpError(422, `${nom} doit être une liste d'identifiants`);
-  return v.slice(0, 200);
+  return parseParams(req, { path: { chat_id: textParam({ max: 200 }) } }).path.chat_id;
 }
 
 export function creerFamilleJobs(dep: DependancesFamilleJobs): Famille {
@@ -43,10 +30,10 @@ export function creerFamilleJobs(dep: DependancesFamilleJobs): Famille {
         processus: ["main"],
         acces: "session",
         traiter: async (req) => {
-          const q = entrees(req, {
+          const q = parseParams(req, {
             query: {
-              chat_id: py.str({ max_length: 200 }).defaut(""),
-              scope: py.str({ max_length: 16 }).defaut(""),
+              chat_id: textParam({ max: 200 }).default(""),
+              scope: textParam({ max: 16 }).default(""),
             },
           }).query;
           if (!q.chat_id && q.scope !== "all") throw new HttpError(400, "chat_id ou scope=all requis");
@@ -59,16 +46,12 @@ export function creerFamilleJobs(dep: DependancesFamilleJobs): Famille {
         processus: ["main"],
         acces: "session",
         traiter: async (req) => {
-          const c = corpsObjet(req);
-          const ids = listeDeTextes(c["ids"], "ids");
-          const chatId = c["chat_id"] ?? null;
-          const tous = c["all"] === true;
-          if (chatId !== null && typeof chatId !== "string")
-            throw new HttpError(422, "chat_id doit être un texte");
+          const { ids, chat_id: chatId, all } = parseBody(req, schemaCorpsArretJobs);
+          const tous = all === true;
           if (ids === undefined && !chatId && !tous) throw new HttpError(400, "ids, chat_id ou all requis");
           return s.arreterJobs(utilisateur(req), {
-            ...(ids === undefined ? {} : { ids }),
-            ...(typeof chatId === "string" && chatId && !tous ? { chatId } : {}),
+            ...(ids === undefined ? {} : { ids: ids.slice(0, 200) }),
+            ...(chatId && !tous ? { chatId } : {}),
             tous,
           });
         },
@@ -80,11 +63,10 @@ export function creerFamilleJobs(dep: DependancesFamilleJobs): Famille {
         acces: "session",
         traiter: async (req) => {
           const chatId = chatDuChemin(req);
-          const valeur = corpsObjet(req)["wake_disabled"];
-          if (typeof valeur !== "boolean") throw new HttpError(422, "wake_disabled doit être un booléen");
-          if (!(await s.poserReveil(utilisateur(req), chatId, valeur)))
+          const { wake_disabled: disabled } = parseBody(req, schemaCorpsReveilChat);
+          if (!(await s.poserReveil(utilisateur(req), chatId, disabled)))
             throw new HttpError(404, "chat not found");
-          return { ok: true, wake_disabled: valeur };
+          return { ok: true, wake_disabled: disabled };
         },
       },
       {

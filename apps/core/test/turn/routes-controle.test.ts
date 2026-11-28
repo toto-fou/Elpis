@@ -54,6 +54,45 @@ const V = JSON.parse(readFileSync(new URL("../vecteurs/tour-journal.json", impor
 };
 const MOTEURS = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as const);
 const JSON_CT = { "content-type": "application/json" };
+const typeItem = (loc: string[], msg: string) => ({
+  detail: [{ type: "invalid_type", loc, msg, input: null }],
+});
+const UNREADABLE = { detail: "Corps JSON invalide." };
+/** Recorded requests whose answer the native HTTP layer changes (owner decisions D1-D3 of step 4.8), by `method url body`: reason, new status and reply. */
+const CHANGED: Readonly<Record<string, readonly [string, number, unknown]>> = {
+  "POST /api/chat/compress [1]": [
+    "a body that is not an object: 422 (was 500)",
+    422,
+    typeItem(["body"], "type invalide (objet attendu)"),
+  ],
+  "POST /api/chat/compress null": [
+    "a body that is not an object: 422 (was 500)",
+    422,
+    typeItem(["body"], "type invalide (objet attendu)"),
+  ],
+  "POST /api/chat/task-cancel {}": [
+    "missing child_id: the 422 list (was 400)",
+    422,
+    typeItem(["body", "child_id"], "champ requis"),
+  ],
+  'POST /api/chat/task-cancel {"child_id": 5}': [
+    "child_id is a text (Python read 5 as '5')",
+    422,
+    typeItem(["body", "child_id"], "type invalide (texte attendu)"),
+  ],
+  "POST /api/chat/task-cancel oops": ["unreadable body: the one text", 400, UNREADABLE],
+  "POST /api/chat/reasoning-end oops": ["unreadable body refused (was read as no chat)", 400, UNREADABLE],
+  'POST /api/chat/reasoning-end {"chat_id": 0}': [
+    "chat_id is a text (Python read 0 as no chat)",
+    422,
+    typeItem(["body", "chat_id"], "type invalide (texte attendu)"),
+  ],
+  "POST /api/chat/cancel oops": [
+    "unreadable body refused (was read as a cancel without chat)",
+    400,
+    UNREADABLE,
+  ],
+};
 
 let dossier = "";
 let llama: FauxServeur;
@@ -160,6 +199,11 @@ describe.each(MOTEURS)("routes chat_control (%s)", (moteur) => {
       });
       const attendu = V.reponses[i]!;
       const cle = `${method} ${url} ${corps ?? ""}`;
+      const changed = CHANGED[cle];
+      if (changed !== undefined) {
+        expect([r.statusCode, r.json()], `${cle} : ${changed[0]}`).toEqual([changed[1], changed[2]]);
+        continue;
+      }
       if (attendu.chat_ids !== undefined) {
         expect([r.statusCode, ((r.json() as { chat_ids: string[] }).chat_ids ?? []).sort()], cle).toEqual([
           attendu.statut,

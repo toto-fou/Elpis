@@ -99,6 +99,153 @@ const RETIRED_OPERATIONS: Readonly<Record<number, string>> = {
   34: "plan mode set with 1: callers pass a boolean (the route refuses anything else)",
   35: "reads back the plan mode of the retired row 34",
 };
+/** Recorded upsert_chat operations given their messages as text, by index: callers pass a list, so the list of letters Python stored is passed. */
+const MESSAGES_AS_TEXT: ReadonlySet<number> = new Set([4]);
+/** One 422 item of the native layer. */
+const item = (loc: (string | number)[], msg: string, type = "invalid_type") => ({
+  type,
+  loc,
+  msg,
+  input: null,
+});
+const listOf = (...items: ReturnType<typeof item>[]) => ({ detail: items });
+const UNREADABLE = { detail: "Corps JSON invalide." };
+/** A recorded step whose answer the native HTTP layer changes (owner decisions D1-D3 of step 4.8): reason, new status and reply, and the readable request that leaves the state the recorded step left, so the later steps replay as recorded. */
+interface ChangedStep {
+  readonly reason: string;
+  readonly outcome: readonly [number, unknown];
+  readonly replay?: (recorded: unknown) => unknown;
+}
+const CHANGED_STEPS: Readonly<Record<number, ChangedStep>> = {
+  3: {
+    reason: "wrong type: the 422 list",
+    outcome: [422, listOf(item(["body", "plan_mode"], "type invalide (booléen attendu)"))],
+  },
+  4: { reason: "unreadable body refused (was read as {})", outcome: [400, UNREADABLE], replay: () => ({}) },
+  10: {
+    reason: "wrong type: 422 (was 500)",
+    outcome: [422, listOf(item(["body", "title"], "type invalide (texte attendu)"))],
+  },
+  11: {
+    reason: "body not an object: 422 (was 500)",
+    outcome: [422, listOf(item(["body"], "type invalide (objet attendu)"))],
+  },
+  12: { reason: "unreadable body: the one text", outcome: [400, UNREADABLE] },
+  14: {
+    reason: "wrong type: the 422 list",
+    outcome: [422, listOf(item(["body", "tools"], "type invalide (liste attendu)"))],
+  },
+  15: {
+    reason: "wrong item type: the 422 list",
+    outcome: [422, listOf(item(["body", "tools", 1], "type invalide (texte attendu)"))],
+  },
+  18: {
+    reason: "wrong type: the 422 list",
+    outcome: [422, listOf(item(["body", "plan_mode"], "type invalide (booléen attendu)"))],
+  },
+  27: {
+    reason: "lone surrogate refused by the reader (was 409 from the database)",
+    outcome: [400, UNREADABLE],
+  },
+  28: {
+    reason: "messages must be a list (Python stored the letters of the text)",
+    outcome: [422, listOf(item(["body", "messages"], "type invalide (liste attendu)"))],
+    replay: () => ({ messages: ["a", "b", "c"], title: "Titre posé" }),
+  },
+  33: {
+    reason: "messages must be a list: 422 (was 500)",
+    outcome: [422, listOf(item(["body", "messages"], "type invalide (liste attendu)"))],
+  },
+  38: {
+    reason: "missing query text: the 422 list",
+    outcome: [422, listOf(item(["query", "q"], "champ requis"))],
+  },
+  39: {
+    reason: "query integer that is not digits: the 422 list",
+    outcome: [422, listOf(item(["query", "archived"], "type invalide (entier attendu)"))],
+  },
+  45: {
+    reason: "ids are texts (Python wrote 5 as '5')",
+    outcome: [422, listOf(item(["body", "ids", 2], "type invalide (texte attendu)"))],
+    replay: () => ({ ids: ["{c0}", "nope", "5"] }),
+  },
+  46: {
+    reason: "ids must be a list: the 422 list",
+    outcome: [422, listOf(item(["body", "ids"], "type invalide (liste attendu)"))],
+  },
+  52: {
+    reason: "ids are texts (Python wrote null as 'None')",
+    outcome: [422, listOf(item(["body", "ids", 2], "type invalide (texte attendu)"))],
+    replay: () => ({ ids: ["{c2}", "x", "None"] }),
+  },
+  53: {
+    reason: "ids must be a list: the 422 list",
+    outcome: [422, listOf(item(["body", "ids"], "type invalide (liste attendu)"))],
+  },
+  105: {
+    reason: "ids are texts (Python wrote 1.0 as '1.0')",
+    outcome: [422, listOf(item(["body", "ids", 0], "type invalide (texte attendu)"))],
+    replay: () => ({ ids: ["1.0"] }),
+  },
+  106: {
+    reason: "ids are texts (Python wrote the numbers in its own spelling)",
+    outcome: [
+      422,
+      listOf(
+        item(["body", "ids", 0], "type invalide (texte attendu)"),
+        item(["body", "ids", 1], "type invalide (texte attendu)"),
+      ),
+    ],
+    replay: () => ({ ids: ["1e+16", "18446744073709551617"] }),
+  },
+  109: {
+    reason: "a message nested 5,000 levels deep is out of bounds (Python stored it)",
+    outcome: [422, listOf(item(["body", "messages", 0], "hors bornes", "too_big"))],
+  },
+  110: {
+    reason: "the chat holds no message, step 109 stored none",
+    outcome: [
+      200,
+      {
+        id: "1",
+        title: "Préalable 1",
+        updated_at: 1700000003,
+        archived: false,
+        messages: [],
+        tools: null,
+        plan_mode: false,
+        todos: [],
+        ctx_pruned_keys: [],
+        ctx_usage: null,
+        llm_user_suffixes: {},
+      },
+    ],
+  },
+  111: {
+    reason: "NaN is not JSON: refused by the reader",
+    outcome: [400, UNREADABLE],
+    replay: (recorded) => String(recorded).replace("NaN", "null"),
+  },
+  113: {
+    reason: "the title is a text (Python stored 5 as '5')",
+    outcome: [422, listOf(item(["body", "title"], "type invalide (texte attendu)"))],
+    replay: (recorded) => String(recorded).replace('"title": 5,', '"title": "5",'),
+  },
+  115: {
+    reason: "the title is a text (Python stored true as '1')",
+    outcome: [422, listOf(item(["body", "title"], "type invalide (texte attendu)"))],
+    replay: (recorded) => String(recorded).replace('"title": true,', '"title": "1",'),
+  },
+  117: {
+    reason: "the title is a text (Python stored 1.0 as '1.0')",
+    outcome: [422, listOf(item(["body", "title"], "type invalide (texte attendu)"))],
+    replay: (recorded) => String(recorded).replace('"title": 1.0,', '"title": "1.0",'),
+  },
+  119: {
+    reason: "the title is a text: 422 (was 500)",
+    outcome: [422, listOf(item(["body", "title"], "type invalide (texte attendu)"))],
+  },
+};
 const T0 = 1_800_000_000;
 
 /** `str.encode("utf-8", "surrogatepass")` : une demi-paire isolée s'écrit telle quelle (ED A0 80…). */
@@ -183,8 +330,7 @@ describe.each(MOTEURS)("conversations, prompts et templates (%s)", (moteur) => {
     const versTs = (texte: string): string => crees.reduce((s, id, k) => s.replaceAll(`{c${k}}`, id), texte);
     for (const [k, [u, id]] of V.prealables.entries())
       await upsertChat(t.base, u, id, `Préalable ${id}`, [], 1_700_000_000 + k);
-    for (const [i, [nom, methode, chemin, corps, statutPg]] of V.etapes.entries()) {
-      vi.setSystemTime((T0 + 10 * i) * 1000);
+    const send = async (nom: string, methode: string, chemin: string, corps: unknown) => {
       const entetes: Record<string, string> = { "x-uid": String(V.ids[nom]) };
       let payload: Buffer | undefined;
       if (typeof corps === "string" && corps.startsWith("<<"))
@@ -192,12 +338,25 @@ describe.each(MOTEURS)("conversations, prompts et templates (%s)", (moteur) => {
       else if (corps !== null)
         payload = octetsSurrogatepass(versTs(pyJsonDumps(corps, { ensureAscii: false })));
       if (payload !== undefined) entetes["content-type"] = "application/json";
-      const r = await app.inject({
+      return app.inject({
         method: methode as "GET",
         url: versTs(chemin),
         headers: entetes,
         ...(payload ? { payload } : {}),
       });
+    };
+    for (const [i, [nom, methode, chemin, corps, statutPg]] of V.etapes.entries()) {
+      vi.setSystemTime((T0 + 10 * i) * 1000);
+      let r = await send(nom, methode, chemin, corps);
+      const changed = CHANGED_STEPS[i];
+      if (changed !== undefined) {
+        expect(
+          [r.statusCode, r.statusCode === 500 ? r.body : r.json()],
+          `étape ${i} : ${changed.reason}`,
+        ).toEqual(changed.outcome);
+        if (changed.replay === undefined) continue;
+        r = await send(nom, methode, chemin, changed.replay(corps));
+      }
       if (methode === "POST" && chemin === "/api/saved/chats/new" && r.statusCode === 200)
         crees.push((r.json() as { id: string }).id);
       const attendu = V.reponses[i];
@@ -280,6 +439,7 @@ describe.each(MOTEURS)("conversations, prompts et templates (%s)", (moteur) => {
       vi.setSystemTime((1_900_000_000 + 10 * i) * 1000);
       const operation = operations[nom];
       if (!operation) throw new Error(`opération inconnue : ${nom}`);
+      if (MESSAGES_AS_TEXT.has(i) && typeof args[3] === "string") args[3] = [...args[3]];
       let obtenu: (typeof V.magasin)[number];
       try {
         obtenu = {

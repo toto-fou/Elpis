@@ -3,10 +3,20 @@
 import { randomBytes } from "node:crypto";
 
 import { getUsernameById } from "@elpis/auth";
-import { estDict, getPy, HttpError, iterExige, strPy, veritePy, safeSlice } from "@elpis/common";
+import { estDict, HttpError, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { COLLECTIONS_CHAT_RAG_MAX, REGLAGE_RAG_CHAT_DEFAUT } from "@elpis/contracts";
+import {
+  REGLAGE_RAG_CHAT_DEFAUT,
+  schemaCorpsIdsChats,
+  schemaCorpsModePlan,
+  schemaCorpsNouveauChat,
+  schemaCorpsOutilsChat,
+  schemaCorpsRenommage,
+  schemaCorpsSauvegardeMessages,
+} from "@elpis/contracts";
 import type { Base } from "@elpis/db";
+import { intParam, parseBody, parseParams, textParam } from "@elpis/http";
+import type { FastifyRequest } from "fastify";
 
 import {
   isChatSaveRefusal,
@@ -25,7 +35,6 @@ import {
   TITRE_PAR_DEFAUT,
   unarchiveChat,
   upsertChat,
-  valeurSql,
 } from "./stockage";
 import type { StoredChat } from "./stockage";
 import type { ChatSummaryRow } from "./rows-schema";
@@ -41,7 +50,6 @@ import { contentParts, partText, roleOf, textContent } from "../context/history-
 import { journal } from "../journal";
 import type { Famille } from "../routes";
 import { utilisateur } from "../accounts/routes";
-import { corpsJsonValeurs, entrees, py, reponseJsonPy } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 import { isGenerationActive } from "../turn/etat";
 
@@ -76,13 +84,13 @@ function longueurContenu(messages: readonly unknown[]): number {
 }
 
 /** Le message system d'état de compression n'est jamais renvoyé par le client : repris de la version stockée. */
-function avecEtatCompression(existant: StoredChat, messages: unknown): unknown {
+function avecEtatCompression(existant: StoredChat, messages: readonly unknown[]): readonly unknown[] {
   try {
     const etat = extractCompressionState(Array.isArray(existant.messages) ? existant.messages : []);
     if (etat === null || !etat.summary_xml.trim()) return messages;
     return [
       buildStateSystemMessage(etat.summary_xml, etat.round || 1, etat.covered_turns, null, etat.ledger_block),
-      ...stripSummaryMessages(iterExige(messages)),
+      ...stripSummaryMessages(messages),
     ];
   } catch (e) {
     log.warn({ err: e }, "[save-messages] carry-forward état compression échoué");
@@ -95,16 +103,12 @@ function spelledSummary(r: ChatSummaryRow): Dict {
   return { id: r.id, title: r.title, updated_at: r.updated_at, archived: r.archived };
 }
 
-function ids(data: unknown): unknown[] {
-  const v = getPy(data, "ids", []);
-  if (!Array.isArray(v)) throw new HttpError(400, "ids doit être une liste");
-  return v;
+function chatIdOf(req: FastifyRequest): string {
+  return parseParams(req, { path: { chat_id: textParam() } }).path.chat_id;
 }
 
 export function creerFamilleChats(dep: DependancesChats): Famille {
   const base = dep.base;
-  const chatIdDe = (req: Parameters<typeof utilisateur>[0]): string =>
-    entrees(req, { path: { chat_id: py.str() } }).path.chat_id;
   return {
     nom: "chats",
     routes: [
@@ -115,12 +119,9 @@ export function creerFamilleChats(dep: DependancesChats): Famille {
         acces: "session",
         traiter: async (req, rep) => {
           const uid = utilisateur(req);
-          const { archived } = entrees(req, { query: { archived: py.int().defaut(0) } }).query;
-          return reponseJsonPy(
-            rep,
-            { items: (await listChats(base, uid, archived)).map(spelledSummary) },
-            { "cache-control": "no-cache" },
-          );
+          const { archived } = parseParams(req, { query: { archived: intParam().default(0) } }).query;
+          rep.header("cache-control", "no-cache");
+          return { items: (await listChats(base, uid, archived)).map(spelledSummary) };
         },
       },
       {
@@ -128,15 +129,13 @@ export function creerFamilleChats(dep: DependancesChats): Famille {
         chemin: "/api/saved/chats/search",
         processus: ["main"],
         acces: "session",
-        traiter: async (req, rep) => {
+        traiter: async (req) => {
           const uid = utilisateur(req);
-          const { q, archived, deep } = entrees(req, {
-            query: { q: py.str(), archived: py.int().defaut(0), deep: py.int().defaut(0) },
+          const { q, archived, deep } = parseParams(req, {
+            query: { q: textParam(), archived: intParam().default(0), deep: intParam().default(0) },
           }).query;
           if (!q) return { items: [] };
-          return reponseJsonPy(rep, {
-            items: (await searchChats(base, uid, q, archived, deep !== 0)).map(spelledSummary),
-          });
+          return { items: (await searchChats(base, uid, q, archived, deep !== 0)).map(spelledSummary) };
         },
       },
       {
@@ -146,28 +145,13 @@ export function creerFamilleChats(dep: DependancesChats): Famille {
         acces: "session",
         traiter: async (req) => {
           const uid = utilisateur(req);
-          let corps: unknown;
-          try {
-            corps = corpsJsonValeurs(req);
-          } catch {
-            corps = null;
-          }
-          let planMode = false;
-          if (estDict(corps) && Object.hasOwn(corps, "plan_mode")) {
-            if (typeof corps["plan_mode"] !== "boolean")
-              throw new HttpError(422, "plan_mode doit être un booléen");
-            planMode = corps["plan_mode"];
-          }
-          const ragDemande = estDict(corps) && Object.hasOwn(corps, "rag_collections");
-          const ragIds = ragDemande && estDict(corps) ? corps["rag_collections"] : null;
-          if (ragDemande && (!Array.isArray(ragIds) || ragIds.length > COLLECTIONS_CHAT_RAG_MAX))
-            throw new HttpError(422, "rag_collections doit être une liste d'au plus 10 collections");
+          const body = parseBody(req, schemaCorpsNouveauChat.optional()) ?? {};
           const chatId = randomBytes(12).toString("hex");
           await upsertChat(base, uid, chatId, TITRE_PAR_DEFAUT, [], maintenant());
-          if (planMode) await setChatPlanMode(base, uid, chatId, true);
+          if (body.plan_mode === true) await setChatPlanMode(base, uid, chatId, true);
           let ragActives: string[] | null = null;
-          if (ragDemande) {
-            ragActives = await idsLisiblesRag(base, uid, ragIds as unknown[]);
+          if (body.rag_collections !== undefined) {
+            ragActives = await idsLisiblesRag(base, uid, body.rag_collections);
             if (ragActives.length)
               await ecrireReglageRagChat(base, uid, chatId, {
                 ...REGLAGE_RAG_CHAT_DEFAUT,
@@ -187,7 +171,7 @@ export function creerFamilleChats(dep: DependancesChats): Famille {
         acces: "session",
         traiter: async (req, rep) => {
           const uid = utilisateur(req);
-          const c = await getChat(base, uid, chatIdDe(req));
+          const c = await getChat(base, uid, chatIdOf(req));
           if (!c) throw new HttpError(404, "chat not found");
           const answer: Dict = { ...c };
           const coupe = dep.reveilCoupe ? await dep.reveilCoupe(uid, c.id) : null;
@@ -196,7 +180,8 @@ export function creerFamilleChats(dep: DependancesChats): Famille {
             const reglage = reglageRagDe(c.rag);
             answer["rag"] = { ...reglage, collections: await idsLisiblesRag(base, uid, reglage.collections) };
           }
-          return reponseJsonPy(rep, answer, SANS_CACHE_STRICT);
+          rep.headers(SANS_CACHE_STRICT);
+          return answer;
         },
       },
       {
@@ -206,9 +191,9 @@ export function creerFamilleChats(dep: DependancesChats): Famille {
         acces: "session",
         traiter: async (req) => {
           const uid = utilisateur(req);
-          const chatId = chatIdDe(req);
-          const data = corpsJsonValeurs(req);
-          if (!(await renameChat(base, uid, chatId, getPy(data, "title", ""))))
+          const chatId = chatIdOf(req);
+          const { title } = parseBody(req, schemaCorpsRenommage);
+          if (!(await renameChat(base, uid, chatId, title)))
             throw new HttpError(404, "chat not found or invalid title");
           return { ok: true };
         },
@@ -220,10 +205,8 @@ export function creerFamilleChats(dep: DependancesChats): Famille {
         acces: "session",
         traiter: async (req) => {
           const uid = utilisateur(req);
-          const chatId = chatIdDe(req);
-          const tools = getPy(corpsJsonValeurs(req), "tools");
-          if (!Array.isArray(tools) || !tools.every((t) => typeof t === "string"))
-            throw new HttpError(422, "tools doit être une liste de noms de catégories");
+          const chatId = chatIdOf(req);
+          const { tools } = parseBody(req, schemaCorpsOutilsChat);
           if (!(await setChatTools(base, uid, chatId, tools))) throw new HttpError(404, "chat not found");
           return { ok: true };
         },
@@ -235,11 +218,11 @@ export function creerFamilleChats(dep: DependancesChats): Famille {
         acces: "session",
         traiter: async (req) => {
           const uid = utilisateur(req);
-          const chatId = chatIdDe(req);
-          const valeur = getPy(corpsJsonValeurs(req), "plan_mode");
-          if (typeof valeur !== "boolean") throw new HttpError(422, "plan_mode doit être un booléen");
-          if (!(await setChatPlanMode(base, uid, chatId, valeur))) throw new HttpError(404, "chat not found");
-          return { ok: true, plan_mode: valeur };
+          const chatId = chatIdOf(req);
+          const { plan_mode } = parseBody(req, schemaCorpsModePlan);
+          if (!(await setChatPlanMode(base, uid, chatId, plan_mode)))
+            throw new HttpError(404, "chat not found");
+          return { ok: true, plan_mode };
         },
       },
       {
@@ -249,10 +232,8 @@ export function creerFamilleChats(dep: DependancesChats): Famille {
         acces: "session",
         traiter: async (req) => {
           const uid = utilisateur(req);
-          const chatId = chatIdDe(req);
-          const data = corpsJsonValeurs(req);
-          let messages = getPy(data, "messages", []);
-          let titre = getPy(data, "title", "");
+          const chatId = chatIdOf(req);
+          const body = parseBody(req, schemaCorpsSauvegardeMessages);
           if (dep.generationEnCours?.(uid, chatId)) {
             log.info(
               `[save-messages] chat=${safeSlice(chatId, 0, 12)} tenu par un run en cours : sauvegarde partielle ignorée (le run persiste lui-même).`,
@@ -266,18 +247,23 @@ export function creerFamilleChats(dep: DependancesChats): Famille {
             );
             return { ok: true, skipped: "absent" };
           }
-          if (!veritePy(titre)) titre = existant.title;
+          const titre = body.title || existant.title;
           const stored = Array.isArray(existant.messages) ? existant.messages : [];
-          if (Array.isArray(messages) && longueurContenu(messages) < longueurContenu(stored)) {
+          if (longueurContenu(body.messages) < longueurContenu(stored)) {
             log.info(
               `[save-messages] payload périmé ignoré pour chat=${safeSlice(chatId, 0, 12)} (contenu entrant plus court que le stocké) — garde anti-écrasement de la sauvegarde finale.`,
             );
             return { ok: true, skipped: "stale" };
           }
-          messages = avecEtatCompression(existant, messages);
-          messages = await embedChartConfigs(base, uid, chatId, messages, existant);
+          const messages = await embedChartConfigs(
+            base,
+            uid,
+            chatId,
+            avecEtatCompression(existant, body.messages),
+            existant,
+          );
           try {
-            await upsertChat(base, uid, chatId, valeurSql(titre), messages, maintenant());
+            await upsertChat(base, uid, chatId, titre, messages, maintenant());
           } catch (e) {
             if (isChatSaveRefusal(e)) throw new HttpError(409, "chat_id already exists for another user");
             throw e;
@@ -292,7 +278,7 @@ export function creerFamilleChats(dep: DependancesChats): Famille {
         acces: "session",
         traiter: async (req) => {
           const uid = utilisateur(req);
-          if (!(await deleteChat(base, uid, chatIdDe(req)))) throw new HttpError(404, "chat not found");
+          if (!(await deleteChat(base, uid, chatIdOf(req)))) throw new HttpError(404, "chat not found");
           return { ok: true };
         },
       },
@@ -310,15 +296,8 @@ export function creerFamilleChats(dep: DependancesChats): Famille {
         acces: "session",
         traiter: async (req) => {
           const uid = utilisateur(req);
-          const liste = ids(corpsJsonValeurs(req));
-          return {
-            ok: true,
-            deleted: await deleteChatsByIds(
-              base,
-              uid,
-              liste.map((c) => strPy(c)),
-            ),
-          };
+          const { ids } = parseBody(req, schemaCorpsIdsChats);
+          return { ok: true, deleted: await deleteChatsByIds(base, uid, ids) };
         },
       },
       {
@@ -328,9 +307,9 @@ export function creerFamilleChats(dep: DependancesChats): Famille {
         acces: "session",
         traiter: async (req) => {
           const uid = utilisateur(req);
-          const liste = ids(corpsJsonValeurs(req));
+          const { ids } = parseBody(req, schemaCorpsIdsChats);
           let n = 0;
-          for (const cid of liste) if (await archiveChat(base, uid, strPy(cid))) n++;
+          for (const cid of ids) if (await archiveChat(base, uid, cid)) n++;
           if (n) await enforceRecentChatsCap(base, uid);
           return { ok: true, archived: n };
         },
@@ -342,7 +321,7 @@ export function creerFamilleChats(dep: DependancesChats): Famille {
         acces: "session",
         traiter: async (req) => {
           const uid = utilisateur(req);
-          if (!(await archiveChat(base, uid, chatIdDe(req)))) throw new HttpError(404, "chat not found");
+          if (!(await archiveChat(base, uid, chatIdOf(req)))) throw new HttpError(404, "chat not found");
           await enforceRecentChatsCap(base, uid);
           return { ok: true };
         },
@@ -354,7 +333,7 @@ export function creerFamilleChats(dep: DependancesChats): Famille {
         acces: "session",
         traiter: async (req) => {
           const uid = utilisateur(req);
-          if (!(await unarchiveChat(base, uid, chatIdDe(req)))) throw new HttpError(404, "chat not found");
+          if (!(await unarchiveChat(base, uid, chatIdOf(req)))) throw new HttpError(404, "chat not found");
           await enforceRecentChatsCap(base, uid);
           return { ok: true };
         },

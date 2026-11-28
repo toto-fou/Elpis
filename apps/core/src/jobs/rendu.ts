@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/jobs/rendu.ts — événements d'un job : charge reçue assainie et bornée, texte `<job_event>` remis au modèle (cadre de donnée, journal échappé, 3 Ko par événement, 8 Ko par lot ; JB-14, JB-15 ; fin d'un sous-agent en fond rendue entière), résumés en français. */
-import { bestEffort, estDict, FlottantPy } from "@elpis/common";
+import { bestEffort, estDict } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { neutraliserMarqueursTour } from "@elpis/security";
 
@@ -92,10 +92,9 @@ export function octets(s: string): number {
   return Buffer.byteLength(s, "utf8");
 }
 
-/** Nombre JSON (entier ou flottant, grand entier compris), sinon `null`. */
+/** A finite number, or an integer column PostgreSQL reads as a `bigint` beyond the safe range; otherwise `null`. */
 export function nombre(v: unknown): number | null {
   if (typeof v === "number") return Number.isFinite(v) ? v : null;
-  if (v instanceof FlottantPy) return Number.isFinite(v.valeur) ? v.valeur : null;
   if (typeof v === "bigint") return Number(v);
   return null;
 }

@@ -134,14 +134,17 @@ describe("revocation payload", () => {
     const r = await applySessionRevocation({ type: "session_revoked", uid }, { systemEvents: evenements });
     expect(r?.uid).toBe(expected);
   });
-  it("a uid that is not a number reads as invalid: nothing is closed and a warning is logged", async () => {
-    const warn = vi.fn();
-    const journal = { warn, info: vi.fn(), error: vi.fn(), debug: vi.fn() };
-    const r = await applySessionRevocation(
-      { type: "session_revoked", uid: "abc" },
-      { systemEvents: evenements, journal: journal as never },
-    );
-    expect(r).toBeNull();
-    expect(warn).toHaveBeenCalledTimes(1);
-  });
+  it.each(["abc", "5", 5.5, true])(
+    "a uid that is not a whole number (%j) reads as invalid: nothing is closed and a warning is logged",
+    async (uid) => {
+      const warn = vi.fn();
+      const journal = { warn, info: vi.fn(), error: vi.fn(), debug: vi.fn() };
+      const r = await applySessionRevocation(
+        { type: "session_revoked", uid },
+        { systemEvents: evenements, journal: journal as never },
+      );
+      expect(r).toBeNull();
+      expect(warn).toHaveBeenCalledTimes(1);
+    },
+  );
 });

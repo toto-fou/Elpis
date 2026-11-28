@@ -15,8 +15,9 @@ import { applyAccountSuspension, applySessionRevocation } from "./revocation";
 import type { CiblesRevocation } from "./revocation";
 import { servirFluxSse } from "./sse";
 import type { Message, SystemEvents, VerifierSession } from "./systeme";
-import { HttpError } from "@elpis/common";
-import { corpsJson } from "@elpis/http";
+import { estDict, HttpError } from "@elpis/common";
+import { parseParams, readJsonBody, textParam } from "@elpis/http";
+import { z } from "zod";
 
 /** Identité du flux, lue après la garde `session` : compte, staff (`is_admin` 1 ou 2), revalidation périodique. */
 export interface IdentiteFlux {
@@ -64,6 +65,10 @@ export const TYPES_CONTROLE: ReadonlySet<string> = new Set([
 export const TYPES_ADMIN: ReadonlySet<string> = new Set([...TYPES_CONTROLE, "restart", "notification"]);
 
 const NOTIFICATION_INVALIDE = "Événement invalide : notification mal formée.";
+const TYPE_REQUIRED = "Événement invalide : champ « type » requis.";
+const INVALID_ACCOUNT_ID = "Événement invalide : champ « uid » entier attendu.";
+/** The account of a revocation or a suspension: a whole number, or null (or absent) for every account. */
+const accountEventSchema = z.object({ uid: z.int().nullable().optional() });
 const CHAMPS_NOTIFICATION: Readonly<Record<string, (v: unknown) => boolean>> = {
   user_id: (v) => Number.isSafeInteger(v) && (v as number) > 0,
   id: (v) => v === null || Number.isSafeInteger(v),
@@ -145,17 +150,18 @@ function routesMain(ctx: ContexteRoutes, main: ContexteMain): DefinitionRoute[] 
       processus: ["main"],
       acces: "interne",
       traiter: async (requete) => {
-        const corps = corpsJson(requete);
-        const type =
-          corps !== null && typeof corps === "object" && !Array.isArray(corps)
-            ? (corps as Message)["type"]
-            : undefined;
-        if (typeof type !== "string" || type === "") {
-          throw new HttpError(400, "Événement invalide : champ « type » requis.");
-        }
+        const corps = readJsonBody(requete);
+        const message: unknown = corps.present ? corps.value : undefined;
+        if (!estDict(message) || typeof message["type"] !== "string" || message["type"] === "")
+          throw new HttpError(400, TYPE_REQUIRED);
+        const type = message["type"];
         if (!TYPES_ADMIN.has(type))
           throw new HttpError(400, `Type d'événement refusé sur ce canal : ${type}`);
-        const message = corps as Message;
+        if (
+          (type === "session_revoked" || type === "account_suspended") &&
+          !accountEventSchema.safeParse(message).success
+        )
+          throw new HttpError(400, INVALID_ACCOUNT_ID);
         if (type === "session_revoked") await applySessionRevocation(message, main.cibles);
         else if (type === "account_suspended") await applyAccountSuspension(message, main.cibles);
         else if (type === "model_cache_refresh") main.rafraichirModeles?.();
@@ -197,8 +203,8 @@ export function familleEvenements(ctx: ContexteRoutes): Famille {
       const identite = await ctx.identite(requete);
       signalerOuverture(ctx, "/api/system-events");
       // Journal en direct : 5 abonnés par process (refus explicite), 2 par compte (le plus ancien est remplacé).
-      const demande =
-        identite.staff && (requete.query as Record<string, unknown> | undefined)?.["logs"] === "1";
+      const { logs } = parseParams(requete, { query: { logs: textParam().optional() } }).query;
+      const demande = identite.staff && logs === "1";
       if (demande) ctx.systemEvents.libererPlaceJournal(identite.uid, MAX_ABONNES_JOURNAL_PAR_COMPTE);
       if (demande && ctx.systemEvents.nombreAbonnesJournal >= MAX_ABONNES_JOURNAL) {
         await servirFluxSse(

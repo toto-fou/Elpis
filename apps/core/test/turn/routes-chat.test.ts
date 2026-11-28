@@ -92,12 +92,14 @@ const poster = (payload: string, ct = "application/json") =>
   app.inject({ method: "POST", url: "/api/chat-saved-stream3", headers: { "content-type": ct }, payload });
 
 describe("gardes avant le flux", () => {
-  it("corps illisible ou qui n'est pas un objet : 400 invalid_json ; corps vide = {}", async () => {
-    for (const corps of ["{", "[1]", "null", '"x"']) {
+  it("unreadable body: the shared 400; a body that is not an object: 400 invalid_json; empty body = {}", async () => {
+    const broken = await poster("{");
+    expect([broken.statusCode, broken.json()]).toEqual([400, { detail: "Corps JSON invalide." }]);
+    for (const corps of ["[1]", "null", '"x"']) {
       const r = await poster(corps);
       expect([r.statusCode, r.json()], corps).toEqual([400, { detail: "invalid_json" }]);
     }
-    expect(corpsDuTour(new Uint8Array())).toEqual({});
+    expect(corpsDuTour({ corpsBrut: Buffer.alloc(0) })).toEqual({});
     expect((await poster('{"messages": []}')).json()).toEqual({
       detail: "messages: aucun message valide dans le payload",
     });

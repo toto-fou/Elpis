@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/turn/chat-save-surrogate.test.ts — a turn whose text holds a lone surrogate cannot be saved: what the stream reports and what is stored. */
+/** apps/core/test/turn/chat-save-surrogate.test.ts — a lone surrogate in a turn: refused in the body, escaped when the answer holds one; what the stream reports and what is stored. */
 import "../moteur-environnement";
 
 import { chmodSync, mkdtempSync, rmSync } from "node:fs";
@@ -71,21 +71,37 @@ afterEach(async () => {
 });
 
 describe("text with a lone surrogate", () => {
-  it("the turn completes, nothing is stored for the account", async () => {
+  it("in the turn body: refused before the turn by the shared reader, nothing stored", async () => {
     const r = await app.inject({
       method: "POST",
       url: "/api/chat-saved-stream3",
       headers: { "content-type": "application/json" },
       payload: '{"chat_id": "c-surrogate", "messages": [{"role": "user", "content": "q\\ud800"}]}',
     });
+    expect([r.statusCode, r.json()]).toEqual([400, { detail: "Corps JSON invalide." }]);
+    expect(await listChats(t.base, 1, 0)).toEqual([]);
+  });
+
+  it("in the answer: the turn is saved, the surrogate escaped in the stored text", async () => {
+    reglerExecutionPourTests({
+      etatFile: async () => ({ kind: "ready" }),
+      contexteModele: async () => 0,
+      admission: async (_o, fn) => fn(null),
+      boucle: async () => ["ok\ud800", [], {}],
+      titre: async () => null,
+    });
+    const r = await app.inject({
+      method: "POST",
+      url: "/api/chat-saved-stream3",
+      headers: { "content-type": "application/json" },
+      payload: '{"chat_id": "c-surrogate", "messages": [{"role": "user", "content": "q"}]}',
+    });
     expect(r.statusCode).toBe(200);
     const last = JSON.parse(r.body.trim().split("\n").at(-1) as string) as Record<string, unknown>;
-    expect(last).toMatchObject({ type: "final" });
-    expect([last["persisted"], last["chat_id"], last["persist_error"]]).toEqual([
-      false,
-      "c-surrogate",
-      "collision",
-    ]);
-    expect(await listChats(t.base, 1, 0)).toEqual([]);
+    expect([last["type"], last["persisted"], last["chat_id"]]).toEqual(["final", true, "c-surrogate"]);
+    const row = await t.base.get<{ messages_json: string }>(
+      "SELECT messages_json FROM chats WHERE id='c-surrogate'",
+    );
+    expect(row?.messages_json).toContain('"ok\\ud800"');
   });
 });

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/verrous-demarrage.test.ts — secret, clé, schéma et nettoyage au démarrage sous elpis.verrou.v1.1 : un autre processus qui tient le verrou bloque le core. */
+/** apps/core/test/verrous-demarrage.test.ts — session secret, schema and cleanup at startup under elpis.verrou.v1.1: another process holding the lock blocks the core. */
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,7 +9,6 @@ import { bestEffort } from "@elpis/common";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
 
 import { calculerReglages, invalidateConfigCache, racineDepot, surchargerConfig } from "@elpis/config";
-import { loadOrCreateKey } from "@elpis/security";
 import { tenirParAutreProcessus } from "@elpis/locks/test";
 import type { DetenteurExterne } from "@elpis/locks/test";
 
@@ -110,27 +109,6 @@ describe("verrous du démarrage tenus par un autre processus", () => {
       const fichier = join(d, ".session_secret");
       expect(readFileSync(fichier, "utf8")).toBe(reglages.SESSION_SECRET);
       expect(statSync(fichier).mtimeMs).toBeGreaterThanOrEqual(
-        statSync(`${verrou}.compteur-externe`).mtimeMs,
-      );
-      expect(await autre.fin).toBe(0);
-      expect(existsSync(verrou)).toBe(false);
-    },
-  );
-
-  it(
-    "clé de chiffrement : sa création attend que l'autre processus rende .encryption_key.lock",
-    DUREE,
-    async () => {
-      const d = dossier();
-      const fichierCle = join(d, ".encryption_key");
-      const verrou = `${fichierCle}.lock`;
-      const autre = await tenir(verrou, 1.5);
-      const t0 = performance.now();
-      const cle = loadOrCreateKey({ fichierCle });
-      expect(performance.now() - t0).toBeGreaterThanOrEqual(300);
-      expect(cle).not.toBeNull();
-      expect(readFileSync(fichierCle, "utf8").trim()).toBe(cle);
-      expect(statSync(fichierCle).mtimeMs).toBeGreaterThanOrEqual(
         statSync(`${verrou}.compteur-externe`).mtimeMs,
       );
       expect(await autre.fin).toBe(0);

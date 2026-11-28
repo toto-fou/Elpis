@@ -14,7 +14,7 @@ import {
   rechargerConfig,
   UNREADABLE,
 } from "@elpis/config";
-import { brancherJournal, cleFernetPresente, encrypt, EncryptionUnavailable } from "@elpis/security";
+import { brancherJournal, cleFernetPresente } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -104,11 +104,6 @@ describe("app.encryption_key holding a marker: the marker is nowhere but in the 
       configurerSecuriteDuCore({});
       capture();
       void cleFernetPresente();
-      try {
-        void encrypt("x");
-      } catch (e) {
-        if (!(e instanceof EncryptionUnavailable)) throw e;
-      }
       const reference = digests(bootRaw(), ["app.encryption_key"]);
       const changed = pending(
         { app: { encryption_key: [MARKER, "other"] } },

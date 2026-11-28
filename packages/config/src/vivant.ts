@@ -46,7 +46,6 @@ import {
   builtinLocalMcpUrlDepuis,
   compressionHotSettings,
   desktopHotSettings,
-  lireJetonLocal,
   memoryHotSettings,
 } from "./reglages";
 import type { BuiltinLocalMcp, CibleDesktop } from "./reglages";
@@ -219,10 +218,6 @@ export function builtinLocalMcp(): BuiltinLocalMcp {
 
 export function builtinLocalMcpUrl(): string {
   return builtinLocalMcpUrlDepuis(builtinLocalMcp());
-}
-
-export function readLocalMcpTokenFile(): string {
-  return lireJetonLocal(config.LOCAL_MCP_TOKEN_FILE);
 }
 
 const CARACTERES_TEMPORAIRES = "abcdefghijklmnopqrstuvwxyz0123456789_";

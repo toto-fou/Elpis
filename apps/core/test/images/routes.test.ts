@@ -24,7 +24,7 @@ import { initialiserBase, NOM_CLE_IMAGES } from "@elpis/db";
 import type { Base } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { configurerChiffrement, configurerCoffre, decrypt } from "@elpis/security";
+import { configurerChiffrement, configurerCoffre, decryptStrict, InvalidToken } from "@elpis/security";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 
 import { remplacerBase } from "../../src/base";
@@ -204,6 +204,16 @@ function lireConfig(): Dict {
   }
 }
 
+/** Clear text of a legacy master-key token, `""` when it does not open (the generator's reading). */
+function legacyText(token: string): string {
+  try {
+    return decryptStrict(token);
+  } catch (e) {
+    if (e instanceof InvalidToken) return "";
+    throw e;
+  }
+}
+
 /** Bloc `image` de config.json, adresses des faux moteurs remplacées par leurs repères ; `api_key_enc` (`{k, o}` du Python) lu du secret `image-engine` du coffre, sinon de l'ancienne clé, sinon vide. */
 async function disque(b: Base): Promise<unknown> {
   const inverse = (texte: string): string =>
@@ -212,7 +222,7 @@ async function disque(b: Base): Promise<unknown> {
   const l = await lireLigneParNom(b, null, NOM_CLE_IMAGES);
   if (l !== null) image["api_key_enc"] = { k: dechiffrerLigne(l), o: origines(porteeDe(l))[0] };
   else if (image["api_key_enc"])
-    image["api_key_enc"] = JSON.parse(inverse(decrypt(image["api_key_enc"] as string)) || "null");
+    image["api_key_enc"] = JSON.parse(inverse(legacyText(image["api_key_enc"] as string)) || "null");
   else image["api_key_enc"] = "";
   return JSON.parse(inverse(JSON.stringify(image)));
 }

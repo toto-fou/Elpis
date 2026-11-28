@@ -24,7 +24,7 @@ import { baseGraphiques, idGraphiqueSur, lireCacheGraphique, nomSur } from "../i
 export const safeUsername = nomSur;
 
 /** `_charts_base` : `CHART_CACHE_DIR`, sinon `<tmp>/elpis_charts`. */
-export const chartsBase = baseGraphiques;
+const chartsBase = baseGraphiques;
 
 /** Nombre de configs gardées par compte (`TOOL_CHART_CACHE_MAX`, au moins 50 ; vide ou illisible : 1000). */
 function chartCacheMax(): number {

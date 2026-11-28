@@ -8,7 +8,8 @@ export const RULES = {
     "digits of other scripts (Arabic-Indic, Persian, fullwidth) read as numbers or date parts",
   "c0-separators": "U+001C..U+001F read as white space in a date",
   "python-spelling":
-    "a null, boolean, list, object, NaN or exponent float used as text written the way Python writes it (None, True, ['a'], nan, 1e-05)",
+    "a null, boolean, list or object used as text written the way Python writes it (None, True, ['a'])",
+  "flag-words": "a word or a number given as a yes/no option: only JSON booleans are read",
   truthiness: "0 and false read as 'nothing'; a number other than 1 read as yes",
   "unhashable-lists": "a list or object cell that stopped the engine with a TypeError",
   "messages-not-a-list": "a stored chat whose messages are not a list",
@@ -20,6 +21,17 @@ const NON_ASCII_DIGIT = /(?![0-9])\p{Nd}/u;
 const C0_SEPARATOR = new RegExp(`[${String.fromCharCode(0x1c)}-${String.fromCharCode(0x1f)}]`);
 
 /** Where the rules look in a recorded call: the rows, the reference lines, `top` and the highlights. */
+/** Options that are yes/no flags. */
+const FLAG_KEYS: ReadonlySet<string> = new Set([
+  "horizontal",
+  "show_values",
+  "trend",
+  "stacked",
+  "percent",
+  "normalize",
+  "empile",
+]);
+
 const VALUE_KEYS: ReadonlySet<string> = new Set(["data", "lines", "top", "highlight", "labels"]);
 
 interface Seen {
@@ -27,6 +39,7 @@ interface Seen {
   c0: boolean;
   booleans: boolean;
   spelled: boolean;
+  flagWords: boolean;
 }
 
 function walk(v: unknown, seen: Seen, inData: boolean): void {
@@ -35,10 +48,6 @@ function walk(v: unknown, seen: Seen, inData: boolean): void {
   } else if (typeof v === "string") {
     if (NON_ASCII_DIGIT.test(v)) seen.nonAsciiDigits = true;
     if (C0_SEPARATOR.test(v)) seen.c0 = true;
-  } else if (v === null) {
-    if (inData) seen.spelled = true;
-  } else if (typeof v === "number") {
-    if (!Number.isFinite(v) || (v !== 0 && (Math.abs(v) < 1e-4 || Math.abs(v) >= 1e16))) seen.spelled = true;
   } else if (Array.isArray(v)) {
     for (const x of v) {
       if (inData && (Array.isArray(x) || (x !== null && typeof x === "object" && !isFloat(x))))
@@ -59,23 +68,13 @@ function isFloat(x: unknown): boolean {
   return x !== null && typeof x === "object" && "valeur" in x && typeof x.valeur === "number";
 }
 
-/** Rows of a recorded call where a key is absent in some rows (an absent cell is a null cell). */
-function hasAbsentCell(data: unknown): boolean {
-  if (!Array.isArray(data)) return false;
-  const rows = data.filter(
-    (r): r is Record<string, unknown> => r !== null && typeof r === "object" && !Array.isArray(r),
-  );
-  const names = new Set(rows.flatMap((r) => Object.keys(r)));
-  return rows.some((r) => [...names].some((n) => !Object.hasOwn(r, n)));
-}
-
 /** The first rule whose form a recorded chart call holds, in the order of the table above; null when it holds none. */
 export function ruleOfCall(args: unknown): Rule | null {
-  const seen: Seen = { nonAsciiDigits: false, c0: false, booleans: false, spelled: false };
+  const seen: Seen = { nonAsciiDigits: false, c0: false, booleans: false, spelled: false, flagWords: false };
   if (args !== null && typeof args === "object" && !Array.isArray(args)) {
     for (const [k, v] of Object.entries(args)) {
       walk(v, seen, VALUE_KEYS.has(k));
-      if (k === "data" && hasAbsentCell(v)) seen.spelled = true;
+      if (FLAG_KEYS.has(k) && typeof v !== "boolean" && v !== null) seen.flagWords = true;
       if (
         ["x", "y", "group", "size", "type", "stack", "sort"].includes(k) &&
         (Array.isArray(v) || (v !== null && typeof v === "object"))
@@ -85,6 +84,7 @@ export function ruleOfCall(args: unknown): Rule | null {
   }
   if (seen.nonAsciiDigits) return "non-ascii-digits";
   if (seen.c0) return "c0-separators";
+  if (seen.flagWords) return "flag-words";
   if (seen.booleans) return "bool-as-count";
   if (seen.spelled) return "python-spelling";
   return null;

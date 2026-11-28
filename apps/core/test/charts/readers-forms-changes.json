@@ -26,16 +26,34 @@
     ["{\"a\": 1}", "python-spelling", "[{\"ok\": true, \"summary\": \"bar · x=c (3) · series: v\", \"chart_type\": \"bar\", \"warnings\": [\"unknown stack '{\\\"a\\\":1}' (none | stacked | percent): ignored\"]}, \"39c9c2c0\"]"]
   ],
   "option stacked": [
-    ["2", "truthiness", "[{\"ok\": true, \"summary\": \"bar · x=c (3) · series: v\", \"chart_type\": \"bar\", \"fixes\": [\"argument 'stacked' read as 'stack'\"]}, \"39c9c2c0\"]"],
-    ["0.5", "truthiness", "[{\"ok\": true, \"summary\": \"bar · x=c (3) · series: v\", \"chart_type\": \"bar\", \"fixes\": [\"argument 'stacked' read as 'stack'\"]}, \"39c9c2c0\"]"],
-    ["5.0", "truthiness", "[{\"ok\": true, \"summary\": \"bar · x=c (3) · series: v\", \"chart_type\": \"bar\", \"fixes\": [\"argument 'stacked' read as 'stack'\"]}, \"39c9c2c0\"]"]
+    ["1", "flag-words", "[{\"ok\": true, \"summary\": \"bar · x=c (3) · series: v\", \"chart_type\": \"bar\", \"fixes\": [\"argument 'stacked' read as 'stack'\"]}, \"39c9c2c0\"]"],
+    ["2", "flag-words", "[{\"ok\": true, \"summary\": \"bar · x=c (3) · series: v\", \"chart_type\": \"bar\", \"fixes\": [\"argument 'stacked' read as 'stack'\"]}, \"39c9c2c0\"]"],
+    ["\"true\"", "flag-words", "[{\"ok\": true, \"summary\": \"bar · x=c (3) · series: v\", \"chart_type\": \"bar\", \"fixes\": [\"argument 'stacked' read as 'stack'\"]}, \"39c9c2c0\"]"],
+    ["\"oui\"", "flag-words", "[{\"ok\": true, \"summary\": \"bar · x=c (3) · series: v\", \"chart_type\": \"bar\", \"fixes\": [\"argument 'stacked' read as 'stack'\"]}, \"39c9c2c0\"]"],
+    ["\"1\"", "flag-words", "[{\"ok\": true, \"summary\": \"bar · x=c (3) · series: v\", \"chart_type\": \"bar\", \"fixes\": [\"argument 'stacked' read as 'stack'\"]}, \"39c9c2c0\"]"],
+    ["\"yes\"", "flag-words", "[{\"ok\": true, \"summary\": \"bar · x=c (3) · series: v\", \"chart_type\": \"bar\", \"fixes\": [\"argument 'stacked' read as 'stack'\"]}, \"39c9c2c0\"]"],
+    ["\"vrai\"", "flag-words", "[{\"ok\": true, \"summary\": \"bar · x=c (3) · series: v\", \"chart_type\": \"bar\", \"fixes\": [\"argument 'stacked' read as 'stack'\"]}, \"39c9c2c0\"]"],
+    ["\"on\"", "flag-words", "[{\"ok\": true, \"summary\": \"bar · x=c (3) · series: v\", \"chart_type\": \"bar\", \"fixes\": [\"argument 'stacked' read as 'stack'\"]}, \"39c9c2c0\"]"],
+    ["\"y\"", "flag-words", "[{\"ok\": true, \"summary\": \"bar · x=c (3) · series: v\", \"chart_type\": \"bar\", \"fixes\": [\"argument 'stacked' read as 'stack'\"]}, \"39c9c2c0\"]"],
+    ["0.5", "flag-words", "[{\"ok\": true, \"summary\": \"bar · x=c (3) · series: v\", \"chart_type\": \"bar\", \"fixes\": [\"argument 'stacked' read as 'stack'\"]}, \"39c9c2c0\"]"],
+    ["5.0", "flag-words", "[{\"ok\": true, \"summary\": \"bar · x=c (3) · series: v\", \"chart_type\": \"bar\", \"fixes\": [\"argument 'stacked' read as 'stack'\"]}, \"39c9c2c0\"]"]
   ],
   "option percent": [
-    ["2", "truthiness", "[{\"ok\": true, \"summary\": \"bar · x=c (3) · series: v\", \"chart_type\": \"bar\", \"fixes\": [\"argument 'percent' read as 'stack'\"]}, \"39c9c2c0\"]"]
+    ["1", "flag-words", "[{\"ok\": true, \"summary\": \"bar · x=c (3) · series: v\", \"chart_type\": \"bar\", \"fixes\": [\"argument 'percent' read as 'stack'\"]}, \"39c9c2c0\"]"],
+    ["2", "flag-words", "[{\"ok\": true, \"summary\": \"bar · x=c (3) · series: v\", \"chart_type\": \"bar\", \"fixes\": [\"argument 'percent' read as 'stack'\"]}, \"39c9c2c0\"]"],
+    ["\"true\"", "flag-words", "[{\"ok\": true, \"summary\": \"bar · x=c (3) · series: v\", \"chart_type\": \"bar\", \"fixes\": [\"argument 'percent' read as 'stack'\"]}, \"39c9c2c0\"]"]
+  ],
+  "option normalize": [
+    ["\"yes\"", "flag-words", "[{\"ok\": true, \"summary\": \"bar · x=c (3) · series: v\", \"chart_type\": \"bar\", \"fixes\": [\"argument 'normalize' read as 'stack'\"]}, \"39c9c2c0\"]"]
   ],
   "option horizontal": [
-    ["2", "truthiness", "[{\"ok\": true, \"summary\": \"bar · x=c (3) · series: v\", \"chart_type\": \"bar\"}, \"39c9c2c0\"]"],
-    ["0.5", "truthiness", "[{\"ok\": true, \"summary\": \"bar · x=c (3) · series: v\", \"chart_type\": \"bar\"}, \"39c9c2c0\"]"]
+    ["1", "flag-words", "[{\"ok\": true, \"summary\": \"bar · x=c (3) · series: v\", \"chart_type\": \"bar\"}, \"39c9c2c0\"]"],
+    ["2", "flag-words", "[{\"ok\": true, \"summary\": \"bar · x=c (3) · series: v\", \"chart_type\": \"bar\"}, \"39c9c2c0\"]"],
+    ["\"true\"", "flag-words", "[{\"ok\": true, \"summary\": \"bar · x=c (3) · series: v\", \"chart_type\": \"bar\"}, \"39c9c2c0\"]"],
+    ["\"oui\"", "flag-words", "[{\"ok\": true, \"summary\": \"bar · x=c (3) · series: v\", \"chart_type\": \"bar\"}, \"39c9c2c0\"]"],
+    ["\"y\"", "flag-words", "[{\"ok\": true, \"summary\": \"bar · x=c (3) · series: v\", \"chart_type\": \"bar\"}, \"39c9c2c0\"]"],
+    ["\"1\"", "flag-words", "[{\"ok\": true, \"summary\": \"bar · x=c (3) · series: v\", \"chart_type\": \"bar\"}, \"39c9c2c0\"]"],
+    ["0.5", "flag-words", "[{\"ok\": true, \"summary\": \"bar · x=c (3) · series: v\", \"chart_type\": \"bar\"}, \"39c9c2c0\"]"]
   ],
   "option sort": [
     ["false", "truthiness", "[{\"ok\": true, \"summary\": \"bar · x=c (3) · series: v\", \"chart_type\": \"bar\"}, \"39c9c2c0\"]"],
@@ -47,11 +65,20 @@
     ["\"٢\"", "non-ascii-digits", "[{\"ok\": true, \"summary\": \"bar · x=c (3) · series: v\", \"chart_type\": \"bar\"}, \"39c9c2c0\"]"]
   ],
   "option show_values": [
-    ["2", "truthiness", "[{\"ok\": true, \"summary\": \"bar · x=c (3) · series: v\", \"chart_type\": \"bar\"}, \"39c9c2c0\"]"],
-    ["0.5", "truthiness", "[{\"ok\": true, \"summary\": \"bar · x=c (3) · series: v\", \"chart_type\": \"bar\"}, \"39c9c2c0\"]"]
+    ["1", "flag-words", "[{\"ok\": true, \"summary\": \"bar · x=c (3) · series: v\", \"chart_type\": \"bar\"}, \"39c9c2c0\"]"],
+    ["2", "flag-words", "[{\"ok\": true, \"summary\": \"bar · x=c (3) · series: v\", \"chart_type\": \"bar\"}, \"39c9c2c0\"]"],
+    ["\"true\"", "flag-words", "[{\"ok\": true, \"summary\": \"bar · x=c (3) · series: v\", \"chart_type\": \"bar\"}, \"39c9c2c0\"]"],
+    ["\"oui\"", "flag-words", "[{\"ok\": true, \"summary\": \"bar · x=c (3) · series: v\", \"chart_type\": \"bar\"}, \"39c9c2c0\"]"],
+    ["\"1\"", "flag-words", "[{\"ok\": true, \"summary\": \"bar · x=c (3) · series: v\", \"chart_type\": \"bar\"}, \"39c9c2c0\"]"],
+    ["\"on\"", "flag-words", "[{\"ok\": true, \"summary\": \"bar · x=c (3) · series: v\", \"chart_type\": \"bar\"}, \"39c9c2c0\"]"],
+    ["0.5", "flag-words", "[{\"ok\": true, \"summary\": \"bar · x=c (3) · series: v\", \"chart_type\": \"bar\"}, \"39c9c2c0\"]"]
   ],
   "option trend": [
-    ["2", "truthiness", "[{\"ok\": true, \"summary\": \"bar · x=c (3) · series: v\", \"chart_type\": \"bar\"}, \"39c9c2c0\"]"]
+    ["1", "flag-words", "[{\"ok\": true, \"summary\": \"bar · x=c (3) · series: v\", \"chart_type\": \"bar\"}, \"39c9c2c0\"]"],
+    ["2", "flag-words", "[{\"ok\": true, \"summary\": \"bar · x=c (3) · series: v\", \"chart_type\": \"bar\"}, \"39c9c2c0\"]"],
+    ["\"true\"", "flag-words", "[{\"ok\": true, \"summary\": \"bar · x=c (3) · series: v\", \"chart_type\": \"bar\"}, \"39c9c2c0\"]"],
+    ["\"oui\"", "flag-words", "[{\"ok\": true, \"summary\": \"bar · x=c (3) · series: v\", \"chart_type\": \"bar\"}, \"39c9c2c0\"]"],
+    ["\"1\"", "flag-words", "[{\"ok\": true, \"summary\": \"bar · x=c (3) · series: v\", \"chart_type\": \"bar\"}, \"39c9c2c0\"]"]
   ],
   "option highlight": [
     ["true", "python-spelling", "[{\"ok\": true, \"summary\": \"bar · x=c (3) · series: v\", \"chart_type\": \"bar\", \"warnings\": [\"highlight not found among the categories: true (nothing greyed out)\"]}, \"39c9c2c0\"]"],
@@ -102,43 +129,29 @@
     ["[true]", "python-spelling", "[{\"ok\": true, \"summary\": \"bar · x=c (2) · series: u, w\", \"chart_type\": \"bar\", \"fixes\": [\"long format: series = column 'g'\"], \"warnings\": [\"group '[true]': no such column (c, g, v), ignored\"]}, \"09c6c5ce\"]"]
   ],
   "category cell (bar)": [
-    ["1e-05", "python-spelling", "[{\"ok\": true, \"summary\": \"bar · x=c (2) · series: v\", \"chart_type\": \"bar\"}, \"4deffd21\"]"],
     ["true", "python-spelling", "[{\"ok\": true, \"summary\": \"bar · x=c (2) · series: v\", \"chart_type\": \"bar\"}, \"c873edb0\"]"],
     ["false", "python-spelling", "[{\"ok\": true, \"summary\": \"bar · x=c (2) · series: v\", \"chart_type\": \"bar\"}, \"5ef30d02\"]"],
     ["[\"a\"]", "python-spelling", "[{\"ok\": true, \"summary\": \"bar · x=c (2) · series: v\", \"chart_type\": \"bar\"}, \"56f44f4c\"]"],
-    ["{\"a\": 1}", "python-spelling", "[{\"ok\": true, \"summary\": \"bar · x=c (2) · series: v\", \"chart_type\": \"bar\"}, \"84fc1a59\"]"],
-    ["NaN", "python-spelling", "[{\"ok\": true, \"summary\": \"bar · x=c (2) · series: v\", \"chart_type\": \"bar\"}, \"62e4f0ac\"]"],
-    ["Infinity", "python-spelling", "[{\"ok\": true, \"summary\": \"bar · x=c (2) · series: v\", \"chart_type\": \"bar\"}, \"c1270644\"]"]
+    ["{\"a\": 1}", "python-spelling", "[{\"ok\": true, \"summary\": \"bar · x=c (2) · series: v\", \"chart_type\": \"bar\"}, \"84fc1a59\"]"]
   ],
   "category cell (pie)": [
-    ["1e-05", "python-spelling", "[{\"ok\": true, \"summary\": \"pie · 2 slices · total 3 · z 67 %, 0.00001 33 %\", \"chart_type\": \"pie\"}, \"1fcacc04\"]"],
     ["true", "python-spelling", "[{\"ok\": true, \"summary\": \"pie · 2 slices · total 3 · z 67 %, true 33 %\", \"chart_type\": \"pie\"}, \"3a4cb959\"]"],
     ["false", "python-spelling", "[{\"ok\": true, \"summary\": \"pie · 2 slices · total 3 · z 67 %, false 33 %\", \"chart_type\": \"pie\"}, \"9a785ced\"]"],
     ["[\"a\"]", "python-spelling", "[{\"ok\": true, \"summary\": \"pie · 2 slices · total 3 · z 67 %, [\\\"a\\\"] 33 %\", \"chart_type\": \"pie\"}, \"eb73acf9\"]"],
-    ["{\"a\": 1}", "python-spelling", "[{\"ok\": true, \"summary\": \"pie · 2 slices · total 3 · z 67 %, {\\\"a\\\":1} 33 %\", \"chart_type\": \"pie\"}, \"8bf69244\"]"],
-    ["NaN", "python-spelling", "[{\"ok\": true, \"summary\": \"pie · 2 slices · total 3 · z 67 %, NaN 33 %\", \"chart_type\": \"pie\"}, \"ba7ca818\"]"],
-    ["Infinity", "python-spelling", "[{\"ok\": true, \"summary\": \"pie · 2 slices · total 3 · z 67 %, Infinity 33 %\", \"chart_type\": \"pie\"}, \"2205d803\"]"]
+    ["{\"a\": 1}", "python-spelling", "[{\"ok\": true, \"summary\": \"pie · 2 slices · total 3 · z 67 %, {\\\"a\\\":1} 33 %\", \"chart_type\": \"pie\"}, \"8bf69244\"]"]
   ],
   "sankey node": [
-    ["1e-05", "python-spelling", "[{\"ok\": true, \"summary\": \"sankey · 3 nodes · 2 flows · source -> target\", \"chart_type\": \"sankey\"}, \"2d3e37ae\"]"],
-    ["1e16", "python-spelling", "[{\"ok\": true, \"summary\": \"sankey · 3 nodes · 2 flows · source -> target\", \"chart_type\": \"sankey\"}, \"32f1ea45\"]"],
     ["true", "python-spelling", "[{\"ok\": true, \"summary\": \"sankey · 3 nodes · 2 flows · source -> target\", \"chart_type\": \"sankey\"}, \"fd373b82\"]"],
     ["false", "python-spelling", "[{\"ok\": true, \"summary\": \"sankey · 3 nodes · 2 flows · source -> target\", \"chart_type\": \"sankey\"}, \"0dd40ab7\"]"],
     ["[\"a\"]", "python-spelling", "[{\"ok\": true, \"summary\": \"sankey · 3 nodes · 2 flows · source -> target\", \"chart_type\": \"sankey\"}, \"806a7b89\"]"],
-    ["{\"a\": 1}", "python-spelling", "[{\"ok\": true, \"summary\": \"sankey · 3 nodes · 2 flows · source -> target\", \"chart_type\": \"sankey\"}, \"7a454c0f\"]"],
-    ["NaN", "python-spelling", "[{\"ok\": true, \"summary\": \"sankey · 3 nodes · 2 flows · source -> target\", \"chart_type\": \"sankey\"}, \"2b894dfb\"]"],
-    ["Infinity", "python-spelling", "[{\"ok\": true, \"summary\": \"sankey · 3 nodes · 2 flows · source -> target\", \"chart_type\": \"sankey\"}, \"89570b63\"]"]
+    ["{\"a\": 1}", "python-spelling", "[{\"ok\": true, \"summary\": \"sankey · 3 nodes · 2 flows · source -> target\", \"chart_type\": \"sankey\"}, \"7a454c0f\"]"]
   ],
   "tree node": [
-    ["1e-05", "python-spelling", "[{\"ok\": true, \"summary\": \"tree · 2 nodes · depth 2\", \"chart_type\": \"tree\"}, \"67e97929\"]"],
-    ["1e16", "python-spelling", "[{\"ok\": true, \"summary\": \"tree · 2 nodes · depth 2\", \"chart_type\": \"tree\"}, \"f0091a63\"]"],
     ["true", "python-spelling", "[{\"ok\": true, \"summary\": \"tree · 2 nodes · depth 2\", \"chart_type\": \"tree\"}, \"ef920e27\"]"],
     ["false", "python-spelling", "[{\"ok\": true, \"summary\": \"tree · 2 nodes · depth 2\", \"chart_type\": \"tree\"}, \"d0d9c956\"]"],
     ["null", "python-spelling", "[{\"ok\": true, \"summary\": \"tree · 2 nodes · depth 2\", \"chart_type\": \"tree\"}, \"f64ad33a\"]"],
     ["[\"a\"]", "python-spelling", "[{\"ok\": true, \"summary\": \"tree · 2 nodes · depth 2\", \"chart_type\": \"tree\"}, \"4ade72cc\"]"],
-    ["{\"a\": 1}", "python-spelling", "[{\"ok\": true, \"summary\": \"tree · 2 nodes · depth 2\", \"chart_type\": \"tree\"}, \"0030b34c\"]"],
-    ["NaN", "python-spelling", "[{\"ok\": true, \"summary\": \"tree · 2 nodes · depth 2\", \"chart_type\": \"tree\"}, \"5256d598\"]"],
-    ["Infinity", "python-spelling", "[{\"ok\": true, \"summary\": \"tree · 2 nodes · depth 2\", \"chart_type\": \"tree\"}, \"39a1a877\"]"]
+    ["{\"a\": 1}", "python-spelling", "[{\"ok\": true, \"summary\": \"tree · 2 nodes · depth 2\", \"chart_type\": \"tree\"}, \"0030b34c\"]"]
   ],
   "tree parent": [
     ["true", "python-spelling", "[{\"ok\": true, \"summary\": \"tree · 3 nodes · depth 1\", \"chart_type\": \"tree\"}, \"5996346a\"]"],
@@ -146,49 +159,33 @@
     ["\"１\"", "non-ascii-digits", "[{\"ok\": true, \"summary\": \"tree · 3 nodes · depth 1\", \"chart_type\": \"tree\"}, \"b1bd6238\"]"]
   ],
   "treemap level": [
-    ["1e-05", "python-spelling", "[{\"ok\": true, \"summary\": \"treemap · 2 groups · 2 level(s) · total 5\", \"chart_type\": \"treemap\", \"fixes\": [\"levels: a > b\"]}, \"1d3ab7c5\"]"],
-    ["1e16", "python-spelling", "[{\"ok\": true, \"summary\": \"treemap · 2 groups · 2 level(s) · total 5\", \"chart_type\": \"treemap\", \"fixes\": [\"levels: a > b\"]}, \"82db2f26\"]"],
     ["true", "python-spelling", "[{\"ok\": true, \"summary\": \"treemap · 2 groups · 2 level(s) · total 5\", \"chart_type\": \"treemap\", \"fixes\": [\"levels: a > b\"]}, \"0a88b503\"]"],
     ["false", "python-spelling", "[{\"ok\": true, \"summary\": \"treemap · 2 groups · 2 level(s) · total 5\", \"chart_type\": \"treemap\", \"fixes\": [\"levels: a > b\"]}, \"31ecd142\"]"],
     ["[\"a\"]", "python-spelling", "[{\"ok\": true, \"summary\": \"treemap · 2 groups · 2 level(s) · total 5\", \"chart_type\": \"treemap\", \"fixes\": [\"levels: a > b\"]}, \"a3805e18\"]"],
-    ["{\"a\": 1}", "python-spelling", "[{\"ok\": true, \"summary\": \"treemap · 2 groups · 2 level(s) · total 5\", \"chart_type\": \"treemap\", \"fixes\": [\"levels: a > b\"]}, \"6b8d5d98\"]"],
-    ["NaN", "python-spelling", "[{\"ok\": true, \"summary\": \"treemap · 2 groups · 2 level(s) · total 5\", \"chart_type\": \"treemap\", \"fixes\": [\"levels: a > b\"]}, \"c7dee1ba\"]"],
-    ["Infinity", "python-spelling", "[{\"ok\": true, \"summary\": \"treemap · 2 groups · 2 level(s) · total 5\", \"chart_type\": \"treemap\", \"fixes\": [\"levels: a > b\"]}, \"76c2d5ea\"]"]
+    ["{\"a\": 1}", "python-spelling", "[{\"ok\": true, \"summary\": \"treemap · 2 groups · 2 level(s) · total 5\", \"chart_type\": \"treemap\", \"fixes\": [\"levels: a > b\"]}, \"6b8d5d98\"]"]
   ],
   "gantt name": [
-    ["1e-05", "python-spelling", "[{\"ok\": true, \"summary\": \"gantt · 2 tasks · from 2024-01-02 to 2024-01-09 (8 days)\", \"chart_type\": \"gantt\"}, \"33aa9420\"]"],
-    ["1e16", "python-spelling", "[{\"ok\": true, \"summary\": \"gantt · 2 tasks · from 2024-01-02 to 2024-01-09 (8 days)\", \"chart_type\": \"gantt\"}, \"9dd4416b\"]"],
     ["true", "python-spelling", "[{\"ok\": true, \"summary\": \"gantt · 2 tasks · from 2024-01-02 to 2024-01-09 (8 days)\", \"chart_type\": \"gantt\"}, \"a4e95565\"]"],
     ["false", "python-spelling", "[{\"ok\": true, \"summary\": \"gantt · 2 tasks · from 2024-01-02 to 2024-01-09 (8 days)\", \"chart_type\": \"gantt\"}, \"7f0df0a7\"]"],
     ["null", "python-spelling", "[{\"ok\": true, \"summary\": \"gantt · 2 tasks · from 2024-01-02 to 2024-01-09 (8 days)\", \"chart_type\": \"gantt\"}, \"5364d6bf\"]"],
     ["[\"a\"]", "python-spelling", "[{\"ok\": true, \"summary\": \"gantt · 2 tasks · from 2024-01-02 to 2024-01-09 (8 days)\", \"chart_type\": \"gantt\"}, \"cf602bc3\"]"],
-    ["{\"a\": 1}", "python-spelling", "[{\"ok\": true, \"summary\": \"gantt · 2 tasks · from 2024-01-02 to 2024-01-09 (8 days)\", \"chart_type\": \"gantt\"}, \"1b78876a\"]"],
-    ["NaN", "python-spelling", "[{\"ok\": true, \"summary\": \"gantt · 2 tasks · from 2024-01-02 to 2024-01-09 (8 days)\", \"chart_type\": \"gantt\"}, \"3685cb4b\"]"],
-    ["Infinity", "python-spelling", "[{\"ok\": true, \"summary\": \"gantt · 2 tasks · from 2024-01-02 to 2024-01-09 (8 days)\", \"chart_type\": \"gantt\"}, \"29509078\"]"]
+    ["{\"a\": 1}", "python-spelling", "[{\"ok\": true, \"summary\": \"gantt · 2 tasks · from 2024-01-02 to 2024-01-09 (8 days)\", \"chart_type\": \"gantt\"}, \"1b78876a\"]"]
   ],
   "gantt group": [
-    ["1e-05", "python-spelling", "[{\"ok\": true, \"summary\": \"gantt · 2 tasks · from 2024-01-02 to 2024-01-09 (8 days)\", \"chart_type\": \"gantt\"}, \"562976fd\"]"],
-    ["1e16", "python-spelling", "[{\"ok\": true, \"summary\": \"gantt · 2 tasks · from 2024-01-02 to 2024-01-09 (8 days)\", \"chart_type\": \"gantt\"}, \"d1e45d22\"]"],
     ["true", "python-spelling", "[{\"ok\": true, \"summary\": \"gantt · 2 tasks · from 2024-01-02 to 2024-01-09 (8 days)\", \"chart_type\": \"gantt\"}, \"2d0444c8\"]"],
     ["false", "python-spelling", "[{\"ok\": true, \"summary\": \"gantt · 2 tasks · from 2024-01-02 to 2024-01-09 (8 days)\", \"chart_type\": \"gantt\"}, \"4dd5b001\"]"],
     ["null", "python-spelling", "[{\"ok\": true, \"summary\": \"gantt · 2 tasks · from 2024-01-02 to 2024-01-09 (8 days)\", \"chart_type\": \"gantt\"}, \"ed341124\"]"],
     ["[\"a\"]", "python-spelling", "[{\"ok\": true, \"summary\": \"gantt · 2 tasks · from 2024-01-02 to 2024-01-09 (8 days)\", \"chart_type\": \"gantt\"}, \"2870cb8a\"]"],
-    ["{\"a\": 1}", "python-spelling", "[{\"ok\": true, \"summary\": \"gantt · 2 tasks · from 2024-01-02 to 2024-01-09 (8 days)\", \"chart_type\": \"gantt\"}, \"404ad970\"]"],
-    ["NaN", "python-spelling", "[{\"ok\": true, \"summary\": \"gantt · 2 tasks · from 2024-01-02 to 2024-01-09 (8 days)\", \"chart_type\": \"gantt\"}, \"b8ff13cd\"]"],
-    ["Infinity", "python-spelling", "[{\"ok\": true, \"summary\": \"gantt · 2 tasks · from 2024-01-02 to 2024-01-09 (8 days)\", \"chart_type\": \"gantt\"}, \"ef97a65b\"]"]
+    ["{\"a\": 1}", "python-spelling", "[{\"ok\": true, \"summary\": \"gantt · 2 tasks · from 2024-01-02 to 2024-01-09 (8 days)\", \"chart_type\": \"gantt\"}, \"404ad970\"]"]
   ],
   "scatter name": [
-    ["1e-05", "python-spelling", "[{\"ok\": true, \"summary\": \"scatter · 3 points · x=x · y=y\", \"chart_type\": \"scatter\"}, \"567a4202\"]"],
-    ["1e16", "python-spelling", "[{\"ok\": true, \"summary\": \"scatter · 3 points · x=x · y=y\", \"chart_type\": \"scatter\"}, \"e6c034b3\"]"],
     ["true", "python-spelling", "[{\"ok\": true, \"summary\": \"scatter · 3 points · x=x · y=y\", \"chart_type\": \"scatter\"}, \"434b61c7\"]"],
     ["false", "python-spelling", "[{\"ok\": true, \"summary\": \"scatter · 3 points · x=x · y=y\", \"chart_type\": \"scatter\"}, \"7a51ba9e\"]"],
     ["null", "python-spelling", "[{\"ok\": true, \"summary\": \"scatter · 3 points · x=x · y=y\", \"chart_type\": \"scatter\"}, \"d4c38663\"]"],
     ["[\"a\"]", "unhashable-lists", "[{\"ok\": true, \"summary\": \"scatter · 3 points · x=x · y=y\", \"chart_type\": \"scatter\"}, \"6636b674\"]"],
     ["{\"a\": 1}", "unhashable-lists", "[{\"ok\": true, \"summary\": \"scatter · 3 points · x=x · y=y\", \"chart_type\": \"scatter\"}, \"585310e7\"]"],
     ["[]", "unhashable-lists", "[{\"ok\": true, \"summary\": \"scatter · 3 points · x=x · y=y\", \"chart_type\": \"scatter\"}, \"b188d862\"]"],
-    ["{}", "unhashable-lists", "[{\"ok\": true, \"summary\": \"scatter · 3 points · x=x · y=y\", \"chart_type\": \"scatter\"}, \"c821278e\"]"],
-    ["NaN", "python-spelling", "[{\"ok\": true, \"summary\": \"scatter · 3 points · x=x · y=y\", \"chart_type\": \"scatter\"}, \"ae13f2d4\"]"],
-    ["Infinity", "python-spelling", "[{\"ok\": true, \"summary\": \"scatter · 3 points · x=x · y=y\", \"chart_type\": \"scatter\"}, \"7a68b889\"]"]
+    ["{}", "unhashable-lists", "[{\"ok\": true, \"summary\": \"scatter · 3 points · x=x · y=y\", \"chart_type\": \"scatter\"}, \"c821278e\"]"]
   ],
   "heatmap split": [
     ["{\"a\": 1}", "python-spelling", "[{\"ok\": false, \"error\": \"invalid_chart_spec\", \"message\": \"heatmap: needs two category columns (x, y) and a value; received: p:text, v:number\", \"fix\": \"one row per cell: row name, column name and value (NAMES, not indexes)\", \"example\": {\"data\": [{\"day\": \"Mon\", \"hour\": \"9am\", \"calls\": 12}, {\"day\": \"Mon\", \"hour\": \"10am\", \"calls\": 18}]}}, null]"]
@@ -197,45 +194,31 @@
     ["true", "bool-as-count", "[{\"ok\": true, \"summary\": \"bar · x=c (3) · series: v\", \"chart_type\": \"bar\", \"warnings\": [\"'v' is mostly numeric: read as numbers, the other cells are ignored\", \"1 empty or non-numeric value(s) in 'v': not drawn (true)\"]}, \"56d440f3\"]"],
     ["false", "bool-as-count", "[{\"ok\": true, \"summary\": \"bar · x=c (3) · series: v\", \"chart_type\": \"bar\", \"warnings\": [\"'v' is mostly numeric: read as numbers, the other cells are ignored\", \"1 empty or non-numeric value(s) in 'v': not drawn (false)\"]}, \"92debba0\"]"],
     ["[\"a\"]", "python-spelling", "[{\"ok\": true, \"summary\": \"bar · x=c (3) · series: v\", \"chart_type\": \"bar\", \"warnings\": [\"'v' is mostly numeric: read as numbers, the other cells are ignored\", \"1 empty or non-numeric value(s) in 'v': not drawn ([\\\"a\\\"])\"]}, \"2c09ac45\"]"],
-    ["1e999", "python-spelling", "[{\"ok\": true, \"summary\": \"bar · x=c (3) · series: v\", \"chart_type\": \"bar\", \"warnings\": [\"'v' is mostly numeric: read as numbers, the other cells are ignored\", \"1 empty or non-numeric value(s) in 'v': not drawn (Infinity)\"]}, \"cec61c60\"]"],
-    ["NaN", "python-spelling", "[{\"ok\": true, \"summary\": \"bar · x=c (3) · series: v\", \"chart_type\": \"bar\", \"warnings\": [\"'v' is mostly numeric: read as numbers, the other cells are ignored\", \"1 empty or non-numeric value(s) in 'v': not drawn (NaN)\"]}, \"72bf5aa8\"]"],
     ["\"١٢\"", "non-ascii-digits", "[{\"ok\": true, \"summary\": \"bar · x=c (3) · series: v\", \"chart_type\": \"bar\", \"warnings\": [\"'v' is mostly numeric: read as numbers, the other cells are ignored\", \"1 empty or non-numeric value(s) in 'v': not drawn (١٢)\"]}, \"3bcb7ae6\"]"]
   ],
   "waterfall step": [
-    ["1e-05", "python-spelling", "[{\"ok\": true, \"summary\": \"waterfall · 3 steps · final total 15\", \"chart_type\": \"waterfall\", \"fixes\": [\"a 'Total' bar was added at the end\"]}, \"2709068f\"]"],
     ["true", "python-spelling", "[{\"ok\": true, \"summary\": \"waterfall · 3 steps · final total 15\", \"chart_type\": \"waterfall\", \"fixes\": [\"a 'Total' bar was added at the end\"]}, \"34da81e8\"]"],
     ["false", "python-spelling", "[{\"ok\": true, \"summary\": \"waterfall · 3 steps · final total 15\", \"chart_type\": \"waterfall\", \"fixes\": [\"a 'Total' bar was added at the end\"]}, \"b8a83e62\"]"],
     ["[\"a\"]", "python-spelling", "[{\"ok\": true, \"summary\": \"waterfall · 3 steps · final total 15\", \"chart_type\": \"waterfall\", \"fixes\": [\"a 'Total' bar was added at the end\"]}, \"b7a611ba\"]"],
-    ["{\"a\": 1}", "python-spelling", "[{\"ok\": true, \"summary\": \"waterfall · 3 steps · final total 15\", \"chart_type\": \"waterfall\", \"fixes\": [\"a 'Total' bar was added at the end\"]}, \"9573434b\"]"],
-    ["NaN", "python-spelling", "[{\"ok\": true, \"summary\": \"waterfall · 3 steps · final total 15\", \"chart_type\": \"waterfall\", \"fixes\": [\"a 'Total' bar was added at the end\"]}, \"43f5d2fa\"]"],
-    ["Infinity", "python-spelling", "[{\"ok\": true, \"summary\": \"waterfall · 3 steps · final total 15\", \"chart_type\": \"waterfall\", \"fixes\": [\"a 'Total' bar was added at the end\"]}, \"2714c45d\"]"]
+    ["{\"a\": 1}", "python-spelling", "[{\"ok\": true, \"summary\": \"waterfall · 3 steps · final total 15\", \"chart_type\": \"waterfall\", \"fixes\": [\"a 'Total' bar was added at the end\"]}, \"9573434b\"]"]
   ],
   "funnel stage": [
-    ["1e-05", "python-spelling", "[{\"ok\": true, \"summary\": \"funnel · 2 stages · final conversion 50 %\", \"chart_type\": \"funnel\"}, \"550d4341\"]"],
     ["true", "python-spelling", "[{\"ok\": true, \"summary\": \"funnel · 2 stages · final conversion 50 %\", \"chart_type\": \"funnel\"}, \"6df5a10d\"]"],
     ["false", "python-spelling", "[{\"ok\": true, \"summary\": \"funnel · 2 stages · final conversion 50 %\", \"chart_type\": \"funnel\"}, \"2b20fa96\"]"],
     ["[\"a\"]", "python-spelling", "[{\"ok\": true, \"summary\": \"funnel · 2 stages · final conversion 50 %\", \"chart_type\": \"funnel\"}, \"8c741d65\"]"],
-    ["{\"a\": 1}", "python-spelling", "[{\"ok\": true, \"summary\": \"funnel · 2 stages · final conversion 50 %\", \"chart_type\": \"funnel\"}, \"f931d063\"]"],
-    ["NaN", "python-spelling", "[{\"ok\": true, \"summary\": \"funnel · 2 stages · final conversion 50 %\", \"chart_type\": \"funnel\"}, \"f0579d8a\"]"],
-    ["Infinity", "python-spelling", "[{\"ok\": true, \"summary\": \"funnel · 2 stages · final conversion 50 %\", \"chart_type\": \"funnel\"}, \"aa2cb1cc\"]"]
+    ["{\"a\": 1}", "python-spelling", "[{\"ok\": true, \"summary\": \"funnel · 2 stages · final conversion 50 %\", \"chart_type\": \"funnel\"}, \"f931d063\"]"]
   ],
   "radar axis": [
-    ["1e-05", "python-spelling", "[{\"ok\": true, \"summary\": \"radar · 2 axes · 2 series\", \"chart_type\": \"radar\"}, \"c51034e6\"]"],
     ["true", "python-spelling", "[{\"ok\": true, \"summary\": \"radar · 2 axes · 2 series\", \"chart_type\": \"radar\"}, \"799a9cfd\"]"],
     ["false", "python-spelling", "[{\"ok\": true, \"summary\": \"radar · 2 axes · 2 series\", \"chart_type\": \"radar\"}, \"6bc0da36\"]"],
     ["[\"a\"]", "python-spelling", "[{\"ok\": true, \"summary\": \"radar · 2 axes · 2 series\", \"chart_type\": \"radar\"}, \"ec7321ba\"]"],
-    ["{\"a\": 1}", "python-spelling", "[{\"ok\": true, \"summary\": \"radar · 2 axes · 2 series\", \"chart_type\": \"radar\"}, \"314e0578\"]"],
-    ["NaN", "python-spelling", "[{\"ok\": true, \"summary\": \"radar · 2 axes · 2 series\", \"chart_type\": \"radar\"}, \"8a222733\"]"],
-    ["Infinity", "python-spelling", "[{\"ok\": true, \"summary\": \"radar · 2 axes · 2 series\", \"chart_type\": \"radar\"}, \"85b64c65\"]"]
+    ["{\"a\": 1}", "python-spelling", "[{\"ok\": true, \"summary\": \"radar · 2 axes · 2 series\", \"chart_type\": \"radar\"}, \"314e0578\"]"]
   ],
   "boxplot group": [
-    ["1e-05", "python-spelling", "[{\"ok\": true, \"summary\": \"boxplot · 2 groups · medians: 0.00001 2, z 4,5\", \"chart_type\": \"boxplot\"}, \"acb38e24\"]"],
     ["true", "python-spelling", "[{\"ok\": true, \"summary\": \"boxplot · 2 groups · medians: true 2, z 4,5\", \"chart_type\": \"boxplot\"}, \"82483163\"]"],
     ["false", "python-spelling", "[{\"ok\": true, \"summary\": \"boxplot · 2 groups · medians: false 2, z 4,5\", \"chart_type\": \"boxplot\"}, \"0460d332\"]"],
     ["[\"a\"]", "python-spelling", "[{\"ok\": true, \"summary\": \"boxplot · 2 groups · medians: [\\\"a\\\"] 2, z 4,5\", \"chart_type\": \"boxplot\"}, \"807d676c\"]"],
-    ["{\"a\": 1}", "python-spelling", "[{\"ok\": true, \"summary\": \"boxplot · 2 groups · medians: {\\\"a\\\":1} 2, z 4,5\", \"chart_type\": \"boxplot\"}, \"77d7f84a\"]"],
-    ["NaN", "python-spelling", "[{\"ok\": true, \"summary\": \"boxplot · 2 groups · medians: NaN 2, z 4,5\", \"chart_type\": \"boxplot\"}, \"f0e09519\"]"],
-    ["Infinity", "python-spelling", "[{\"ok\": true, \"summary\": \"boxplot · 2 groups · medians: Infinity 2, z 4,5\", \"chart_type\": \"boxplot\"}, \"08bb624e\"]"]
+    ["{\"a\": 1}", "python-spelling", "[{\"ok\": true, \"summary\": \"boxplot · 2 groups · medians: {\\\"a\\\":1} 2, z 4,5\", \"chart_type\": \"boxplot\"}, \"77d7f84a\"]"]
   ],
   "data forms": [
     ["[true, null]", "bool-as-count", "[{\"ok\": false, \"error\": \"invalid_chart_spec\", \"message\": \"no numeric column to plot (columns: valeur)\", \"fix\": \"add a column of numbers, or name it with y=[\\\"column\\\"]\", \"example\": {\"data\": [{\"category\": \"A\", \"value\": 12}, {\"category\": \"B\", \"value\": 7}]}}, null]"]

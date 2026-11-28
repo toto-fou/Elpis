@@ -8,7 +8,6 @@ import { floorDivide } from "../../src/charts/moteur/compile/statistiques";
 import {
   ALIAS_OPTIONS,
   AMBIGUOUS,
-  fold,
   KINDS,
   monthKey,
   Notes,
@@ -17,6 +16,7 @@ import {
   toNumber,
   toRecords,
 } from "../../src/charts/moteur/normalise";
+import { fold } from "../../src/charts/moteur/readers";
 import {
   PARAM_DEFAULTS,
   PARAM_SCHEMAS,

@@ -39,8 +39,22 @@ function attendueEchappee(texte: string): string {
 }
 
 /** Rows of the recorded vectors retired per rule (see retired-rows.ts). */
-const RETIRED_CHARTS = { "bool-as-count": 16, "non-ascii-digits": 34, "python-spelling": 17 };
-const RETIRED_GANTT = { "python-spelling": 22 };
+const RETIRED_CHARTS = { "bool-as-count": 12, "flag-words": 5, "non-ascii-digits": 34, "python-spelling": 4 };
+const RETIRED_GANTT = {};
+
+/** A null name is empty, so the Gantt series that had no group is named by its default; the recorded texts are rewritten at these keys, everything else is compared. */
+const NONE_SPELLINGS: readonly (readonly [string, string])[] = [
+  ['"gNone"', '"g"'],
+  ['"_baseNone"', '"_base"'],
+  ['"stack": "g", "name": "None"', '"stack": "g", "name": "Tâches"'],
+  ["kpi · None ", "kpi · "],
+];
+
+function sansNone(texte: string): string {
+  const reecrit = NONE_SPELLINGS.reduce((t, [ancien, nouveau]) => t.replaceAll(ancien, nouveau), texte);
+  // The legend of a Gantt lists the group names: the group of a null name is empty.
+  return reecrit.replace(/"legend": \{"data": \[[^\]]*\]/g, (legende) => legende.replaceAll('"None"', '""'));
+}
 
 type Obtenu = { exception: string } | { resultat: unknown; option: Opt | null; type: string | null };
 
@@ -77,7 +91,7 @@ function verifier(e: any, obtenu: Obtenu): void {
     if (entonnoir) expect(e.type).toBe("funnel");
     return;
   }
-  expect(ecrit(sansEcartsVoulus(obtenu.resultat)), e.nom).toBe(enAnglais(ecrit(e.resultat)));
+  expect(ecrit(sansEcartsVoulus(obtenu.resultat)), e.nom).toBe(sansNone(enAnglais(ecrit(e.resultat))));
   expect(obtenu.type, e.nom).toBe(e.type);
   if (e.option === null) {
     if (e.nonfini !== undefined) {
@@ -90,7 +104,7 @@ function verifier(e: any, obtenu: Obtenu): void {
   // écart voulu au Python : un highlight inconnu ne grise plus rien (B-27), l'option diffère donc.
   if (texteTs.includes("nothing greyed out")) return;
   const texte = pyJsonDumps(obtenu.option, { ensureAscii: false, allowNan: false });
-  const attendu = attendueEchappee(e.option);
+  const attendu = sansNone(attendueEchappee(e.option));
   if (texte !== attendu) throw new Error(`${e.nom} : option différente ${difference(texte, attendu)}`);
 }
 

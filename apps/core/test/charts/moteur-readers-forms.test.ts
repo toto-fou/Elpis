@@ -6,15 +6,8 @@ import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 
 import { runChart } from "../../src/charts/moteur/index";
-import {
-  fold,
-  monthKey,
-  Notes,
-  resolveKind,
-  toDate,
-  toNumber,
-  toRecords,
-} from "../../src/charts/moteur/normalise";
+import { monthKey, Notes, resolveKind, toDate, toNumber, toRecords } from "../../src/charts/moteur/normalise";
+import { fold } from "../../src/charts/moteur/readers";
 import { RULES } from "./retired-rows";
 import { decodeJson, ecrit } from "./vecteurs-moteur";
 import type { Rule } from "./retired-rows";
@@ -120,6 +113,7 @@ const RUNNERS: Record<string, (input: string) => string> = {
   "data forms": (t) => chart(`{"type": "bar", "data": ${t}}`),
   "data forms auto": (t) => chart(`{"type": "auto", "data": ${t}}`),
   "type forms": (t) => chart(`{"type": ${t}, "data": ${BASE}}`),
+  "lines label": (t) => chart(`{"type": "bar", "data": ${BASE}, "lines": [{"value": 5, "label": ${t}}]}`),
   "labels forms": (t) => chart(`{"type": "bar", "data": [1, 2, 3], "labels": ${t}}`),
 };
 
@@ -155,8 +149,9 @@ describe("forms the chart engine reads", () => {
       "bool-as-count": 10,
       "non-ascii-digits": 7,
       "c0-separators": 1,
-      truthiness: 21,
-      "python-spelling": 129,
+      truthiness: 12,
+      "python-spelling": 85,
+      "flag-words": 34,
       "unhashable-lists": 4,
     });
   });

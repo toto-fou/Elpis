@@ -15,10 +15,11 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { ErreurPython, pyJsonDumps, pyJsonLoads } from "@elpis/common";
+import { pyJsonDumps, pyJsonLoads } from "@elpis/common";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { lireCacheGraphique } from "../../src/charts/incrustation";
+import { ChartDataError } from "../../src/charts/moteur/errors";
 import { chartResource, chartsDir, pruneCharts, saveChartConfig } from "../../src/charts/moteur/cache";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { V } from "./vecteurs-moteur";
@@ -78,10 +79,10 @@ describe("écriture du cache des graphiques", () => {
     expect(readdirSync(racine).sort()).toEqual(["guest", "xéy"]);
   });
 
-  it("nombre non fini ou texte non encodable : ValueError, rien d'écrit", () => {
-    expect(() => saveChartConfig({ a: Number.NaN }, "bob")).toThrow(ErreurPython);
-    expect(() => saveChartConfig({ a: "\ud800" }, "bob")).toThrow(ErreurPython);
-    expect(() => saveChartConfig({ a: Number.POSITIVE_INFINITY }, "bob")).toThrow(ErreurPython);
+  it("nombre non fini ou texte non encodable : ChartDataError (le rattrapeur de la famille en dépend), rien d'écrit", () => {
+    expect(() => saveChartConfig({ a: Number.NaN }, "bob")).toThrow(ChartDataError);
+    expect(() => saveChartConfig({ a: "\ud800" }, "bob")).toThrow(ChartDataError);
+    expect(() => saveChartConfig({ a: Number.POSITIVE_INFINITY }, "bob")).toThrow(ChartDataError);
     expect(existsSync(path.join(racine, "bob"))).toBe(false);
   });
 

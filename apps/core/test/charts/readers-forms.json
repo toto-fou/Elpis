@@ -501,7 +501,8 @@
     ["Infinity", "[{\"ok\": true, \"summary\": \"bar · x=c (2) · series: v\", \"chart_type\": \"bar\"}, \"31f6d322\"]"],
     ["12345678901234567890", "[{\"ok\": true, \"summary\": \"bar · x=c (2) · series: v\", \"chart_type\": \"bar\"}, \"9c7adb0c\"]"],
     ["\" a \"", "[{\"ok\": true, \"summary\": \"bar · x=c (2) · series: v\", \"chart_type\": \"bar\"}, \"c714f301\"]"],
-    ["\"１\"", "[{\"ok\": true, \"summary\": \"bar · x=c (2) · series: v\", \"chart_type\": \"bar\"}, \"b09525bf\"]"]
+    ["\"１\"", "[{\"ok\": true, \"summary\": \"bar · x=c (2) · series: v\", \"chart_type\": \"bar\"}, \"b09525bf\"]"],
+    ["-0.0", "[{\"ok\": true, \"summary\": \"bar · x=c (2) · series: v\", \"chart_type\": \"bar\"}, \"016a4d5c\"]"]
   ],
   "category cell (pie)": [
     ["\"a\"", "[{\"ok\": true, \"summary\": \"pie · 2 slices · total 3 · z 67 %, a 33 %\", \"chart_type\": \"pie\"}, \"b029efea\"]"],
@@ -523,7 +524,8 @@
     ["Infinity", "[{\"ok\": true, \"summary\": \"pie · 2 slices · total 3 · z 67 %, inf 33 %\", \"chart_type\": \"pie\"}, \"3d3e3a4e\"]"],
     ["12345678901234567890", "[{\"ok\": true, \"summary\": \"pie · 2 slices · total 3 · z 67 %, 12345678901234567890 33 %\", \"chart_type\": \"pie\"}, \"3c6c0d26\"]"],
     ["\" a \"", "[{\"ok\": true, \"summary\": \"pie · 2 slices · total 3 · z 67 %,  a  33 %\", \"chart_type\": \"pie\"}, \"cb430aa8\"]"],
-    ["\"１\"", "[{\"ok\": true, \"summary\": \"pie · 2 slices · total 3 · z 67 %, １ 33 %\", \"chart_type\": \"pie\"}, \"bf1ef9f3\"]"]
+    ["\"１\"", "[{\"ok\": true, \"summary\": \"pie · 2 slices · total 3 · z 67 %, １ 33 %\", \"chart_type\": \"pie\"}, \"bf1ef9f3\"]"],
+    ["-0.0", "[{\"ok\": true, \"summary\": \"pie · 2 slices · total 3 · z 67 %, 0 33 %\", \"chart_type\": \"pie\"}, \"3d4640cc\"]"]
   ],
   "sankey node": [
     ["\"a\"", "[{\"ok\": true, \"summary\": \"sankey · 3 nodes · 2 flows · source -> target\", \"chart_type\": \"sankey\"}, \"61f270c7\"]"],
@@ -545,7 +547,8 @@
     ["Infinity", "[{\"ok\": true, \"summary\": \"sankey · 3 nodes · 2 flows · source -> target\", \"chart_type\": \"sankey\"}, \"82f9e0ad\"]"],
     ["12345678901234567890", "[{\"ok\": true, \"summary\": \"sankey · 3 nodes · 2 flows · source -> target\", \"chart_type\": \"sankey\"}, \"c36bfb4f\"]"],
     ["\" a \"", "[{\"ok\": true, \"summary\": \"sankey · 3 nodes · 2 flows · source -> target\", \"chart_type\": \"sankey\"}, \"d5639ebb\"]"],
-    ["\"１\"", "[{\"ok\": true, \"summary\": \"sankey · 3 nodes · 2 flows · source -> target\", \"chart_type\": \"sankey\"}, \"868a13ae\"]"]
+    ["\"１\"", "[{\"ok\": true, \"summary\": \"sankey · 3 nodes · 2 flows · source -> target\", \"chart_type\": \"sankey\"}, \"868a13ae\"]"],
+    ["-0.0", "[{\"ok\": true, \"summary\": \"sankey · 3 nodes · 2 flows · source -> target\", \"chart_type\": \"sankey\"}, \"456be414\"]"]
   ],
   "tree node": [
     ["\"a\"", "[{\"ok\": true, \"summary\": \"tree · 2 nodes · depth 2\", \"chart_type\": \"tree\"}, \"abc3d372\"]"],
@@ -567,7 +570,8 @@
     ["Infinity", "[{\"ok\": true, \"summary\": \"tree · 2 nodes · depth 2\", \"chart_type\": \"tree\"}, \"239549bc\"]"],
     ["12345678901234567890", "[{\"ok\": true, \"summary\": \"tree · 2 nodes · depth 2\", \"chart_type\": \"tree\"}, \"00733ad1\"]"],
     ["\" a \"", "[{\"ok\": true, \"summary\": \"tree · 2 nodes · depth 2\", \"chart_type\": \"tree\"}, \"f57dc796\"]"],
-    ["\"１\"", "[{\"ok\": true, \"summary\": \"tree · 2 nodes · depth 2\", \"chart_type\": \"tree\"}, \"edc6977b\"]"]
+    ["\"１\"", "[{\"ok\": true, \"summary\": \"tree · 2 nodes · depth 2\", \"chart_type\": \"tree\"}, \"edc6977b\"]"],
+    ["-0.0", "[{\"ok\": true, \"summary\": \"tree · 2 nodes · depth 2\", \"chart_type\": \"tree\"}, \"250e95ba\"]"]
   ],
   "tree parent": [
     ["\"a\"", "[{\"ok\": true, \"summary\": \"tree · 3 nodes · depth 1\", \"chart_type\": \"tree\"}, \"6af39cb3\"]"],
@@ -611,7 +615,8 @@
     ["Infinity", "[{\"ok\": true, \"summary\": \"treemap · 2 groups · 2 level(s) · total 5\", \"chart_type\": \"treemap\", \"fixes\": [\"levels: a > b\"]}, \"b39268f8\"]"],
     ["12345678901234567890", "[{\"ok\": true, \"summary\": \"treemap · 2 groups · 2 level(s) · total 5\", \"chart_type\": \"treemap\", \"fixes\": [\"levels: a > b\"]}, \"be620bd6\"]"],
     ["\" a \"", "[{\"ok\": true, \"summary\": \"treemap · 2 groups · 2 level(s) · total 5\", \"chart_type\": \"treemap\", \"fixes\": [\"levels: a > b\"]}, \"34787c8f\"]"],
-    ["\"１\"", "[{\"ok\": true, \"summary\": \"treemap · 2 groups · 2 level(s) · total 5\", \"chart_type\": \"treemap\", \"fixes\": [\"levels: a > b\"]}, \"dc13b0fb\"]"]
+    ["\"１\"", "[{\"ok\": true, \"summary\": \"treemap · 2 groups · 2 level(s) · total 5\", \"chart_type\": \"treemap\", \"fixes\": [\"levels: a > b\"]}, \"dc13b0fb\"]"],
+    ["-0.0", "[{\"ok\": true, \"summary\": \"treemap · 2 groups · 2 level(s) · total 5\", \"chart_type\": \"treemap\", \"fixes\": [\"levels: a > b\"]}, \"4c72e3a5\"]"]
   ],
   "gantt name": [
     ["\"a\"", "[{\"ok\": true, \"summary\": \"gantt · 2 tasks · from 2024-01-02 to 2024-01-09 (8 days)\", \"chart_type\": \"gantt\"}, \"5307ec34\"]"],
@@ -633,7 +638,8 @@
     ["Infinity", "[{\"ok\": true, \"summary\": \"gantt · 2 tasks · from 2024-01-02 to 2024-01-09 (8 days)\", \"chart_type\": \"gantt\"}, \"748506f5\"]"],
     ["12345678901234567890", "[{\"ok\": true, \"summary\": \"gantt · 2 tasks · from 2024-01-02 to 2024-01-09 (8 days)\", \"chart_type\": \"gantt\"}, \"1c934548\"]"],
     ["\" a \"", "[{\"ok\": true, \"summary\": \"gantt · 2 tasks · from 2024-01-02 to 2024-01-09 (8 days)\", \"chart_type\": \"gantt\"}, \"492d0a90\"]"],
-    ["\"１\"", "[{\"ok\": true, \"summary\": \"gantt · 2 tasks · from 2024-01-02 to 2024-01-09 (8 days)\", \"chart_type\": \"gantt\"}, \"90056244\"]"]
+    ["\"１\"", "[{\"ok\": true, \"summary\": \"gantt · 2 tasks · from 2024-01-02 to 2024-01-09 (8 days)\", \"chart_type\": \"gantt\"}, \"90056244\"]"],
+    ["-0.0", "[{\"ok\": true, \"summary\": \"gantt · 2 tasks · from 2024-01-02 to 2024-01-09 (8 days)\", \"chart_type\": \"gantt\"}, \"159f0f14\"]"]
   ],
   "gantt group": [
     ["\"a\"", "[{\"ok\": true, \"summary\": \"gantt · 2 tasks · from 2024-01-02 to 2024-01-09 (8 days)\", \"chart_type\": \"gantt\"}, \"086807ae\"]"],
@@ -655,7 +661,8 @@
     ["Infinity", "[{\"ok\": true, \"summary\": \"gantt · 2 tasks · from 2024-01-02 to 2024-01-09 (8 days)\", \"chart_type\": \"gantt\"}, \"32b0cc65\"]"],
     ["12345678901234567890", "[{\"ok\": true, \"summary\": \"gantt · 2 tasks · from 2024-01-02 to 2024-01-09 (8 days)\", \"chart_type\": \"gantt\"}, \"f436444d\"]"],
     ["\" a \"", "[{\"ok\": true, \"summary\": \"gantt · 2 tasks · from 2024-01-02 to 2024-01-09 (8 days)\", \"chart_type\": \"gantt\"}, \"1a8867be\"]"],
-    ["\"１\"", "[{\"ok\": true, \"summary\": \"gantt · 2 tasks · from 2024-01-02 to 2024-01-09 (8 days)\", \"chart_type\": \"gantt\"}, \"c27554b0\"]"]
+    ["\"１\"", "[{\"ok\": true, \"summary\": \"gantt · 2 tasks · from 2024-01-02 to 2024-01-09 (8 days)\", \"chart_type\": \"gantt\"}, \"c27554b0\"]"],
+    ["-0.0", "[{\"ok\": true, \"summary\": \"gantt · 2 tasks · from 2024-01-02 to 2024-01-09 (8 days)\", \"chart_type\": \"gantt\"}, \"118eef90\"]"]
   ],
   "scatter name": [
     ["\"a\"", "[{\"ok\": true, \"summary\": \"scatter · 3 points · x=x · y=y\", \"chart_type\": \"scatter\"}, \"e88ac635\"]"],
@@ -677,7 +684,8 @@
     ["Infinity", "[{\"ok\": true, \"summary\": \"scatter · 3 points · x=x · y=y\", \"chart_type\": \"scatter\"}, \"7ab0b6db\"]"],
     ["12345678901234567890", "[{\"ok\": true, \"summary\": \"scatter · 3 points · x=x · y=y\", \"chart_type\": \"scatter\"}, \"7aa21cbe\"]"],
     ["\" a \"", "[{\"ok\": true, \"summary\": \"scatter · 3 points · x=x · y=y\", \"chart_type\": \"scatter\"}, \"a74dd68e\"]"],
-    ["\"１\"", "[{\"ok\": true, \"summary\": \"scatter · 3 points · x=x · y=y\", \"chart_type\": \"scatter\"}, \"5bf6cab6\"]"]
+    ["\"１\"", "[{\"ok\": true, \"summary\": \"scatter · 3 points · x=x · y=y\", \"chart_type\": \"scatter\"}, \"5bf6cab6\"]"],
+    ["-0.0", "[{\"ok\": true, \"summary\": \"scatter · 3 points · x=x · y=y\", \"chart_type\": \"scatter\"}, \"5e5d5971\"]"]
   ],
   "calendar unreadable": [
     ["\"a\"", "[{\"ok\": false, \"error\": \"invalid_chart_spec\", \"message\": \"calendar: needs a date column (YYYY-MM-DD) and a value\", \"example\": {\"data\": [{\"date\": \"2026-01-05\", \"visits\": 34}]}}, null]"],
@@ -761,7 +769,8 @@
     ["Infinity", "[{\"ok\": true, \"summary\": \"waterfall · 3 steps · final total 15\", \"chart_type\": \"waterfall\", \"fixes\": [\"a 'Total' bar was added at the end\"]}, \"dca2af61\"]"],
     ["12345678901234567890", "[{\"ok\": true, \"summary\": \"waterfall · 3 steps · final total 15\", \"chart_type\": \"waterfall\", \"fixes\": [\"a 'Total' bar was added at the end\"]}, \"c8dfdf81\"]"],
     ["\" a \"", "[{\"ok\": true, \"summary\": \"waterfall · 3 steps · final total 15\", \"chart_type\": \"waterfall\", \"fixes\": [\"a 'Total' bar was added at the end\"]}, \"227ac9f0\"]"],
-    ["\"１\"", "[{\"ok\": true, \"summary\": \"waterfall · 3 steps · final total 15\", \"chart_type\": \"waterfall\", \"fixes\": [\"a 'Total' bar was added at the end\"]}, \"b9fe3b88\"]"]
+    ["\"１\"", "[{\"ok\": true, \"summary\": \"waterfall · 3 steps · final total 15\", \"chart_type\": \"waterfall\", \"fixes\": [\"a 'Total' bar was added at the end\"]}, \"b9fe3b88\"]"],
+    ["-0.0", "[{\"ok\": true, \"summary\": \"waterfall · 3 steps · final total 15\", \"chart_type\": \"waterfall\", \"fixes\": [\"a 'Total' bar was added at the end\"]}, \"ec969f51\"]"]
   ],
   "funnel stage": [
     ["\"a\"", "[{\"ok\": true, \"summary\": \"funnel · 2 stages · final conversion 50 %\", \"chart_type\": \"funnel\"}, \"81164228\"]"],
@@ -783,7 +792,8 @@
     ["Infinity", "[{\"ok\": true, \"summary\": \"funnel · 2 stages · final conversion 50 %\", \"chart_type\": \"funnel\"}, \"85ddd8b3\"]"],
     ["12345678901234567890", "[{\"ok\": true, \"summary\": \"funnel · 2 stages · final conversion 50 %\", \"chart_type\": \"funnel\"}, \"1933103b\"]"],
     ["\" a \"", "[{\"ok\": true, \"summary\": \"funnel · 2 stages · final conversion 50 %\", \"chart_type\": \"funnel\"}, \"b37f6ae1\"]"],
-    ["\"１\"", "[{\"ok\": true, \"summary\": \"funnel · 2 stages · final conversion 50 %\", \"chart_type\": \"funnel\"}, \"13ecf5a2\"]"]
+    ["\"１\"", "[{\"ok\": true, \"summary\": \"funnel · 2 stages · final conversion 50 %\", \"chart_type\": \"funnel\"}, \"13ecf5a2\"]"],
+    ["-0.0", "[{\"ok\": true, \"summary\": \"funnel · 2 stages · final conversion 50 %\", \"chart_type\": \"funnel\"}, \"fe601752\"]"]
   ],
   "radar axis": [
     ["\"a\"", "[{\"ok\": true, \"summary\": \"radar · 2 axes · 2 series\", \"chart_type\": \"radar\"}, \"aac03050\"]"],
@@ -805,7 +815,8 @@
     ["Infinity", "[{\"ok\": true, \"summary\": \"radar · 2 axes · 2 series\", \"chart_type\": \"radar\"}, \"2e0cdcb0\"]"],
     ["12345678901234567890", "[{\"ok\": true, \"summary\": \"radar · 2 axes · 2 series\", \"chart_type\": \"radar\"}, \"1d454861\"]"],
     ["\" a \"", "[{\"ok\": true, \"summary\": \"radar · 2 axes · 2 series\", \"chart_type\": \"radar\"}, \"c8177705\"]"],
-    ["\"１\"", "[{\"ok\": true, \"summary\": \"radar · 2 axes · 2 series\", \"chart_type\": \"radar\"}, \"50c8ad82\"]"]
+    ["\"１\"", "[{\"ok\": true, \"summary\": \"radar · 2 axes · 2 series\", \"chart_type\": \"radar\"}, \"50c8ad82\"]"],
+    ["-0.0", "[{\"ok\": true, \"summary\": \"radar · 2 axes · 2 series\", \"chart_type\": \"radar\"}, \"36be00eb\"]"]
   ],
   "boxplot group": [
     ["\"a\"", "[{\"ok\": true, \"summary\": \"boxplot · 2 groups · medians: a 2, z 4,5\", \"chart_type\": \"boxplot\"}, \"2b083e1e\"]"],
@@ -827,7 +838,8 @@
     ["Infinity", "[{\"ok\": true, \"summary\": \"boxplot · 2 groups · medians: inf 2, z 4,5\", \"chart_type\": \"boxplot\"}, \"298a4432\"]"],
     ["12345678901234567890", "[{\"ok\": true, \"summary\": \"boxplot · 2 groups · medians: 12345678901234567890 2, z 4,5\", \"chart_type\": \"boxplot\"}, \"77207b59\"]"],
     ["\" a \"", "[{\"ok\": true, \"summary\": \"boxplot · 2 groups · medians:  a  2, z 4,5\", \"chart_type\": \"boxplot\"}, \"febffac0\"]"],
-    ["\"１\"", "[{\"ok\": true, \"summary\": \"boxplot · 2 groups · medians: １ 2, z 4,5\", \"chart_type\": \"boxplot\"}, \"2150bc09\"]"]
+    ["\"１\"", "[{\"ok\": true, \"summary\": \"boxplot · 2 groups · medians: １ 2, z 4,5\", \"chart_type\": \"boxplot\"}, \"2150bc09\"]"],
+    ["-0.0", "[{\"ok\": true, \"summary\": \"boxplot · 2 groups · medians: 0 2, z 4,5\", \"chart_type\": \"boxplot\"}, \"34c2cc27\"]"]
   ],
   "data forms": [
     ["null", "[{\"ok\": false, \"error\": \"invalid_chart_spec\", \"message\": \"data is empty or unreadable\", \"fix\": \"data = a list of rows, one per category or point.\", \"example\": {\"data\": [{\"month\": \"Jan\", \"sales\": 120}, {\"month\": \"Feb\", \"sales\": 135}]}}, null]"],
@@ -928,5 +940,12 @@
     ["null", "[{\"ok\": true, \"summary\": \"bar · x=row number (3) · series: valeur\", \"chart_type\": \"bar\", \"fixes\": [\"list of values converted to rows\"]}, \"447f624f\"]"],
     ["5", "[{\"ok\": true, \"summary\": \"bar · x=row number (3) · series: valeur\", \"chart_type\": \"bar\", \"fixes\": [\"list of values converted to rows\"]}, \"447f624f\"]"],
     ["[true, null]", "[{\"ok\": true, \"summary\": \"bar · x=libellé (3) · series: valeur\", \"chart_type\": \"bar\", \"fixes\": [\"values + labels converted to rows\"]}, \"38b7a35d\"]"]
+  ],
+  "lines label": [
+    ["-0.0", "[{\"ok\": true, \"summary\": \"bar · x=c (3) · series: v\", \"chart_type\": \"bar\"}, \"57be5723\"]"],
+    ["1e16", "[{\"ok\": true, \"summary\": \"bar · x=c (3) · series: v\", \"chart_type\": \"bar\"}, \"76c90deb\"]"],
+    ["1e-05", "[{\"ok\": true, \"summary\": \"bar · x=c (3) · series: v\", \"chart_type\": \"bar\"}, \"3f70d110\"]"],
+    ["2.5", "[{\"ok\": true, \"summary\": \"bar · x=c (3) · series: v\", \"chart_type\": \"bar\"}, \"5ebc39a4\"]"],
+    ["3.0", "[{\"ok\": true, \"summary\": \"bar · x=c (3) · series: v\", \"chart_type\": \"bar\"}, \"5fa21095\"]"]
   ]
 }

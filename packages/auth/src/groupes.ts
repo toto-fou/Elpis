@@ -14,9 +14,9 @@ import {
 } from "./account-rows-schema";
 import { storedSettingsFromText } from "./stored-settings-schema";
 
-/** `ValueError` de `set_user_groups` : message rendu tel quel en 400. */
+/** Refus de `set_user_groups` : message rendu tel quel en 400. */
 export class ErreurGroupe extends Error {
-  override name = "ValueError";
+  override name = "ErreurGroupe";
 }
 
 export async function createGroup(

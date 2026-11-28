@@ -10,6 +10,7 @@ import {
   bestEffort,
   ecrireSecret,
   ErreurPython,
+  UnresolvablePathError,
   FlottantPy,
   groupeDonnees,
   isErrno,
@@ -66,12 +67,20 @@ export function dossiersInstance(): DossiersRestauration {
   };
 }
 
+/** An entry of a backup that must not be restored: it leaves its target folder, or the database copy is corrupt. */
+class RestoreRefusedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "RestoreRefusedError";
+  }
+}
+
 /** `_dest_under` : destination d'une entrée prouvée sous `base`, liens résolus (zip-slip refusé). */
 export function destSous(base: string, rel: string): string {
   const racine = realpathPy(base);
   const dest = realpathPy(pyJoin(racine, rel));
   const dessous = racine === "/" ? dest !== "/" : dest.startsWith(`${racine}/`);
-  if (dest === racine || !dessous) throw new ErreurPython("ValueError", "chemin hors du dossier cible");
+  if (dest === racine || !dessous) throw new RestoreRefusedError("chemin hors du dossier cible");
   return dest;
 }
 
@@ -111,8 +120,7 @@ export async function restaurerBase(source: string, dbPath: string): Promise<voi
   try {
     const verdict = src.prepare("PRAGMA integrity_check").raw().get() as unknown[] | undefined;
     if (!verdict || verdict[0] !== "ok")
-      throw new ErreurPython(
-        "ValueError",
+      throw new RestoreRefusedError(
         `base de la sauvegarde corrompue : ${verdict ? String(verdict[0]) : "?"}`,
       );
     try {
@@ -188,7 +196,10 @@ function ecrirePrive(dest: string, donnees: Buffer): void {
 
 function estRefusEcriture(e: unknown): boolean {
   return (
-    estErreurOs(e) || e instanceof ErreurCheminBac || (e instanceof ErreurPython && e.type === "ValueError")
+    estErreurOs(e) ||
+    e instanceof ErreurCheminBac ||
+    e instanceof RestoreRefusedError ||
+    e instanceof UnresolvablePathError
   );
 }
 
@@ -297,7 +308,7 @@ export async function restoreFromZip(
           } catch (e) {
             if (
               !(e instanceof Database.SqliteError) &&
-              !(e instanceof ErreurPython && e.type === "ValueError")
+              !(e instanceof RestoreRefusedError || (e instanceof ErreurPython && e.type === "ValueError"))
             )
               throw e;
             errors.push(`${entree}: ${e.message}`);

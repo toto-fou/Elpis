@@ -4126,7 +4126,7 @@
   },
   "packages/skills/src/decouverte.ts": {
     "elpis/no-python-shim": {
-      "count": 7
+      "count": 6
     }
   },
   "packages/skills/src/frontmatter.ts": {

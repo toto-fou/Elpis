@@ -889,16 +889,20 @@ describe("skins: the personal-skin gates and the per-skin choices", () => {
     }
   });
 
-  it("user_max fails closed: an unreadable value allows no personal skin", () => {
+  it("user_max: absent, null and blank are unset (10); any other unreadable value allows none", () => {
+    for (const value of [undefined, null, "", "  "]) {
+      const r = skins(value === undefined ? {} : { user_max: value });
+      expect([r.file.skins.user_max, r.fallbacks]).toEqual([10, []]);
+    }
     for (const [value, expected] of [
       [0, 0],
       [7, 7],
       ["12", 12],
       [-3, -3],
+      [2.5, 2],
     ] as const)
       expect(skins({ user_max: value }).file.skins.user_max).toBe(expected);
-    expect(skins({ user_max: 2.5 }).file.skins.user_max).toBe(2);
-    for (const value of [null, "", "abc", true, [], {}]) {
+    for (const value of ["abc", true, [], {}]) {
       const r = skins({ user_max: value });
       expect([r.file.skins.user_max, r.fallbacks.map((f) => [f.path, f.restrictive])]).toEqual([
         0,

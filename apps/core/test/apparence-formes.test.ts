@@ -4,7 +4,6 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { brancherJournal } from "@elpis/common";
 import { config, invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -82,7 +81,9 @@ describe("skins.user_custom and skins.user_max", () => {
     ["fraction", 2.5, 2],
     ["integral float", 3.0, 3],
     ["text", "5", 5],
-    ["null", null, 0],
+    ["null", null, 10],
+    ["empty text", "", 10],
+    ["blank text", "  ", 10],
     ["true", true, 0],
     ["word", "abc", 0],
   ];
@@ -426,70 +427,33 @@ describe("manifest of an imported skin read back from disk", () => {
     expect(readStored(m)).toMatchObject(expected);
   });
 
-  const absentFields: [string, Record<string, unknown>, Record<string, unknown>][] = [
-    ["description number", { description: 5 }, { desc: "" }],
-    ["author number", { author: 5 }, { author: "" }],
-    ["author control char", { author: "a\u0001" }, { author: "" }],
-    ["license bad", { license: "MIT!" }, { license: "" }],
-    ["license too long", { license: "M".repeat(41) }, { license: "" }],
-    ["version bad", { version: "1 0" }, { version: "1.0.0" }],
-    ["version too long", { version: "v".repeat(21) }, { version: "1.0.0" }],
-    ["darkBase text", { darkBase: "x" }, { darkBase: false }],
-    ["darkBase list", { darkBase: [1] }, { darkBase: false }],
-    ["brand list", { brand: [] }, {}],
-    ["brand text", { brand: "x" }, {}],
-    ["brand name number", { brand: { name: 5 } }, {}],
-  ];
-  it.each(absentFields)("a skin whose %s is listed with that field absent", (_name, extra, expected) => {
-    const e = readStored({ ...BASE, ...extra });
-    expect(e).toMatchObject(expected);
-    expect(e).not.toHaveProperty("brand");
-  });
-
-  it("a field that does not read is traced with the skin and the field, never the value", () => {
-    const warnings: string[] = [];
-    brancherJournal(() => ({
-      debug: () => undefined,
-      info: () => undefined,
-      warn: (...a: unknown[]) => void warnings.push(a.join(" ")),
-      error: () => undefined,
-    }));
-    try {
-      const d = join(workDir, "user_skins", "trace-skin");
-      mkdirSync(d);
-      writeFileSync(
-        join(d, "skin.json"),
-        JSON.stringify({
-          ...BASE,
-          id: "trace-skin",
-          author: 987654321,
-          tokens: { light: { "--a": "url(secret)" } },
-        }),
-      );
-      viderCachesSkins();
-      expect(pluginSkins().map((e) => e.id)).toEqual(["trace-skin"]);
-      expect(warnings.filter((w) => w.includes("trace-skin"))).toHaveLength(2);
-      expect(warnings.join("\n")).toContain("[skins] skin trace-skin: field author unreadable");
-      expect(warnings.join("\n")).toContain("[skins] skin trace-skin: a token of Jetons clairs unreadable");
-      expect(warnings.join("\n")).not.toMatch(/987654321|secret/u);
-    } finally {
-      brancherJournal(null);
-    }
-  });
-
-  it("tokens: what does not read is left out, the rest is kept", () => {
-    const tokensOf = (tokens: unknown): unknown => readStored({ ...BASE, tokens })?.["tokens"];
-    expect(tokensOf("x")).toEqual({ light: {}, dark: {} });
-    expect(tokensOf({ light: {}, dark: {}, extra: { "--a": "1" } })).toEqual({ light: {}, dark: {} });
-    expect(tokensOf({ light: "x", dark: { "--d": "4" } })).toEqual({ light: {}, dark: { "--d": "4" } });
-    expect(
-      tokensOf({ light: { "--a": "1", bad: "x", "--b": "url(x)", "--n": 5, "--c": "3" }, dark: [] }),
-    ).toEqual({ light: { "--a": "1", "--c": "3" }, dark: {} });
-    const nombreux = Object.fromEntries(Array.from({ length: 301 }, (_, i) => [`--t${i}`, "x"]));
-    expect(Object.keys((tokensOf({ light: nombreux }) as { light: object }).light)).toHaveLength(301);
-  });
-
   const notListed: [string, Record<string, unknown>][] = [
+    ["description number", { description: 5 }],
+    ["author number", { author: 5 }],
+    ["author control char", { author: "a\u0001" }],
+    ["license bad", { license: "MIT!" }],
+    ["license too long", { license: "M".repeat(41) }],
+    ["version bad", { version: "1 0" }],
+    ["version too long", { version: "v".repeat(21) }],
+    ["darkBase text", { darkBase: "x" }],
+    ["darkBase list", { darkBase: [1] }],
+    ["darkBase object", { darkBase: {} }],
+    ["darkBase 2", { darkBase: 2 }],
+    ["brand list", { brand: [] }],
+    ["brand text", { brand: "x" }],
+    ["brand name number", { brand: { name: 5 } }],
+    ["tokens text", { tokens: "x" }],
+    ["tokens empty text", { tokens: "" }],
+    ["tokens extra key", { tokens: { light: {}, dark: {}, extra: {} } }],
+    ["tokens mode text", { tokens: { light: "x" } }],
+    ["token name", { tokens: { light: { accent: "#fff" } } }],
+    ["token value number", { tokens: { light: { "--a": 5 } } }],
+    ["token value brace", { tokens: { light: { "--a": "}" } } }],
+    ["token value url", { tokens: { light: { "--a": "url(x)" } } }],
+    [
+      "too many tokens",
+      { tokens: { light: Object.fromEntries(Array.from({ length: 301 }, (_, i) => [`--t${i}`, "x"])) } },
+    ],
     ["css other", { css: "other.css" }],
     ["css number", { css: 5 }],
     ["css announced but absent", { css: "skin.css" }],
@@ -509,6 +473,21 @@ describe("manifest of an imported skin read back from disk", () => {
     const m: Record<string, unknown> = { ...BASE, ...extra };
     for (const k of Object.keys(m)) if (m[k] === undefined) delete m[k];
     expect(readStored(m)).toBeNull();
+  });
+
+  it("whole-number floats stand for 0 and 1 on darkBase, and 0.0 for no tokens", () => {
+    const raw = (fields: string): string =>
+      `{"id":"brume","label":"Brume","swatch":["#1","#2","#3"],${fields}}`;
+    expect(readStored(raw('"darkBase": 1.0'))).toMatchObject({ darkBase: true });
+    expect(readStored(raw('"darkBase": 0.0'))).toMatchObject({ darkBase: false });
+    expect(readStored(raw('"darkBase": 2.0'))).toBeNull();
+    expect(readStored(raw('"tokens": 0.0'))?.["tokens"]).toEqual({ light: {}, dark: {} });
+    expect(readStored(raw('"tokens": 0'))?.["tokens"]).toEqual({ light: {}, dark: {} });
+  });
+
+  it("darkBase is checked after the other fields", () => {
+    expect(() => normalizeManifest({ ...BASE, darkBase: "x", brand: [] })).toThrow("brand : objet");
+    expect(() => normalizeManifest({ ...BASE, darkBase: "x" })).toThrow("darkBase : booléen attendu.");
   });
 
   it("not an object, not JSON, or too big: not listed", () => {
@@ -564,11 +543,20 @@ describe("writing the state into config.json", () => {
     expect(readFileSync(config.CONFIG_JSON_PATH, "utf-8")).toBe(before);
   });
 
-  it("a section that is not an object, or an `enabled` that is not, is replaced", async () => {
-    writeConfig(5);
+  it("a section or an `enabled` that is not an object is refused and nothing is written", async () => {
+    for (const section of [5, "x", [1], true, { enabled: [1], default: "kiki" }, { enabled: "x" }]) {
+      writeConfig(section);
+      const before = readFileSync(config.CONFIG_JSON_PATH, "utf-8");
+      await expect(setState({ alize: true })).rejects.toThrow(SkinError);
+      expect(readFileSync(config.CONFIG_JSON_PATH, "utf-8")).toBe(before);
+    }
+  });
+
+  it("a null section or `enabled` is created", async () => {
+    writeConfig(null);
     await setState({ alize: true });
     expect(fileContent()).toEqual({ skins: { enabled: { alize: true } } });
-    writeConfig({ enabled: [1], default: "kiki" });
+    writeConfig({ enabled: null, default: "kiki" });
     await setState({ alize: true });
     expect(fileContent()).toEqual({ skins: { enabled: { alize: true }, default: "kiki" } });
   });

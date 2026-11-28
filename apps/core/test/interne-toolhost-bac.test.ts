@@ -136,7 +136,7 @@ describe.each(MOTEURS)("résolveur git et routes internes du bac (%s)", (moteur)
 
   it("quota du bac : surcharge du compte, sinon null ; jeton de service exigé", async () => {
     await t.base.run("UPDATE users SET settings_json=? WHERE id=?", [
-      JSON.stringify({ sandbox_quota_mb: "250" }),
+      JSON.stringify({ sandbox_quota_mb: 250 }),
       2,
     ]);
     await t.base.run("UPDATE users SET settings_json=? WHERE id=?", [

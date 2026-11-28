@@ -28,7 +28,7 @@ export function creerServeurEnProcessus(o: OptionsServeur = {}): {
   serveur: ServeurOutils;
   service: ServiceMcpHttp;
 } {
-  brancherSurchargesErreurs((code) => CTX.get(`errors.${code}`));
+  brancherSurchargesErreurs((code) => CTX.errorLabel(code));
   const s = new ServeurOutils({ nom: "elpis-app", outilsEteints: () => CTX.disabledTools(), ...o });
   serveur = s;
   service = new ServiceMcpHttp({ serveur: s, verificateur: null });

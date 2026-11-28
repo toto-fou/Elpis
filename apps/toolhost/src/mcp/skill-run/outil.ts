@@ -18,13 +18,14 @@ import {
 } from "@elpis/common";
 import type { Dict, Journal } from "@elpis/common";
 import { config, pyJoin, realpathPy, safeSandboxName } from "@elpis/config";
-import { py } from "@elpis/http";
-import { asList, asStr, getUsername, outilDuGolden, readMetaField } from "@elpis/mcp-tools";
-import type { ContexteAppel, DefinitionOutil, Golden } from "@elpis/mcp-tools";
+import { asList, asStr, getUsername, readMetaField, typedToolFromGolden } from "@elpis/mcp-tools";
+import type { ContexteAppel, Golden, ToolDefinition } from "@elpis/mcp-tools";
+import { skillRunScriptArgumentsSchema } from "./skill-run-arguments-schema";
 import goldenSkillRun from "./skill-run.golden.json" with { type: "json" };
 import { fichierSousSkill, resoudreSkill, suffixeDe } from "@elpis/skills";
 import type { SkillSpec } from "@elpis/skills";
 import { userIdFor } from "@elpis/security";
+import type { z } from "zod";
 
 import { uidFor, WorkChanges } from "../changements";
 import { brancherRappelProfil } from "../espace";
@@ -70,14 +71,11 @@ export const RUNNER =
   'SKILL_DIR="$d" "$i" "$d/$r" "$@" </dev/null; rc=$?; ' +
   'cd /; rm -rf "$d"; trap - EXIT; exit $rc';
 
-/** Arguments validés de `skill_run_script` (signature du golden). */
-export interface ArgsSkillRun {
-  readonly name: string;
-  readonly script: string;
+/** Validated arguments of `skill_run_script`: `args` and `env` in the form received (`1.0`, long integer), each value taken as text by `skillRunScript`. */
+export type ArgsSkillRun = Omit<z.output<typeof skillRunScriptArgumentsSchema>, "args" | "env"> & {
   readonly args: unknown[] | null;
   readonly env: Dict | null;
-  readonly timeout_sec: number | null;
-}
+};
 
 /** Points d'appui de l'outil (doublés par les tests comme les `monkeypatch` du Python). */
 export interface AppuisSkillRun {
@@ -134,7 +132,7 @@ export function dossierPersoDuCompte(username: string): string {
 /** Environnement du script : `null` et l'enveloppe de refus, ou les variables retenues (valeurs coupées à 4 096 caractères). */
 function environnement(env: Dict | null): [Dict | null, Record<string, string>] {
   const retenu = Object.create(null) as Record<string, string>;
-  if (!estDict(env)) return [null, retenu];
+  if (env === null) return [null, retenu];
   const cles = clesOrdonnees(env);
   if (cles.length > SKILL_RUN_MAX_ENV)
     return [
@@ -247,7 +245,7 @@ export async function skillRunScript(
   if (refus !== null) return refus;
   const delai = Math.max(
     1,
-    Math.min(args.timeout_sec ? intPy(args.timeout_sec) : SKILL_RUN_DEFAULT_TIMEOUT, SKILL_RUN_MAX_TIMEOUT),
+    Math.min(args.timeout_sec ? args.timeout_sec : SKILL_RUN_DEFAULT_TIMEOUT, SKILL_RUN_MAX_TIMEOUT),
   );
   const tokens = ["bash", "-c", RUNNER, "skill_run", interp, rel, ...argList];
   const racine = await a.racine(username);
@@ -309,27 +307,21 @@ export function appuisParDefaut(pont: PontExec): AppuisSkillRun {
   };
 }
 
-const SIGNATURE: DefinitionOutil["signature"] = {
-  name: py.str(),
-  script: py.str(),
-  args: py.optional(py.list(py.any())).defaut(null),
-  env: py.optional(py.dict(py.any(), py.any())).defaut(null),
-  timeout_sec: py.optional(py.int()).defaut(null),
-};
-
-/** `args` et `env` sous leur forme reçue (`1.0`, entier long) : pydantic les rend tels quels (`list`, `dict` sans type d'élément). */
-function formeRecue(valeurs: Dict, brut: Dict): ArgsSkillRun {
-  const args = Array.isArray(brut["args"]) ? brut["args"] : valeurs["args"];
-  const env = estDict(brut["env"]) ? brut["env"] : valeurs["env"];
-  return { ...valeurs, args, env } as unknown as ArgsSkillRun;
-}
-
-/** Outil de la famille `skill_run` sur ses points d'appui. */
-export function outilsSkillRun(a: AppuisSkillRun): DefinitionOutil[] {
+/** The `skill_run` tool on its supports; `args` and `env` are read in the form received (`1.0`, long integer). */
+export function outilsSkillRun(a: AppuisSkillRun): ToolDefinition[] {
   return [
-    outilDuGolden(goldenSkillRun as Golden, "skill_run_script", {
-      signature: SIGNATURE,
-      traiter: (valeurs, ctx, brut) => skillRunScript(formeRecue(valeurs, brut), ctx, a),
+    typedToolFromGolden(goldenSkillRun as Golden, "skill_run_script", {
+      arguments: skillRunScriptArgumentsSchema,
+      traiter: (args, ctx, raw) =>
+        skillRunScript(
+          {
+            ...args,
+            args: Array.isArray(raw["args"]) ? raw["args"] : args.args,
+            env: estDict(raw["env"]) ? raw["env"] : args.env,
+          },
+          ctx,
+          a,
+        ),
     }),
   ];
 }
@@ -338,7 +330,7 @@ export function outilsSkillRun(a: AppuisSkillRun): DefinitionOutil[] {
 export function familleSkillRun(o: {
   readonly rappel?: PortProfilRappel | null;
   readonly journal?: Pick<Journal, "info" | "warn"> | null;
-}): { famille: string; outils: readonly DefinitionOutil[] } {
+}): { famille: string; outils: readonly ToolDefinition[] } {
   if (o.rappel) brancherRappelProfil(o.rappel);
   const pont = new PontExec({ rappel: o.rappel ?? null, journal: o.journal ?? null });
   return { famille: "skill_run", outils: outilsSkillRun(appuisParDefaut(pont)) };

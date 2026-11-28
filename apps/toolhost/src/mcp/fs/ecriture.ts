@@ -281,7 +281,7 @@ export async function writeFile(a: WriteFileArguments, ctx: ContexteAppel): Prom
         );
       }
       nouveau = content;
-      if (bom && !nouveau.startsWith("﻿")) {
+      if (bom && !nouveau.startsWith("\uFEFF")) {
         encSortie = "utf-8-sig";
         conv["bom"] = true;
       }

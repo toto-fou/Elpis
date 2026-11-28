@@ -70,13 +70,12 @@ const fichiers = (compte: string): string[] =>
   existsSync(join(racine, "cache", compte)) ? readdirSync(join(racine, "cache", compte)).sort() : [];
 
 describe("définition des outils", () => {
-  it("30 outils chart_<type>, dans l'ordre et avec la description du golden ; mots-clés seuls", () => {
+  it("30 outils chart_<type>, dans l'ordre et avec la description du golden", () => {
     const outils = outilsChart();
     expect(outils.map((o) => o.nom)).toEqual([...PER_TYPE.keys()].map((k) => `chart_${k}`));
     expect(outils.map((o) => o.nom)).toEqual(golden.outils.map((o) => o.name));
     for (const o of outils) {
       expect(o.famille).toBe("chart");
-      expect(o.motsClesSeuls).toBe(true);
       expect(o.definition["description"]).toBe(toolDescription(o.nom.slice("chart_".length)));
     }
     expect(Object.keys(EXEMPLES)).toEqual([...PER_TYPE.keys()]);
@@ -304,13 +303,10 @@ describe("service MCP en mémoire", () => {
       /^bar horizontal stacked/u,
     );
     for (const [args, attendu] of [
-      [
-        { data: VENTES, horizontal: "peut-etre" },
-        "Input should be a valid boolean, unable to interpret input [type=bool_parsing",
-      ],
-      [{ data: VENTES, palette: "x" }, "Unexpected keyword argument [type=unexpected_keyword_argument"],
-      [{ data: VENTES, title: 5 }, "Input should be a valid string [type=string_type"],
-      [{}, "Missing required keyword only argument [type=missing_keyword_only_argument"],
+      [{ data: VENTES, horizontal: "peut-etre" }, "horizontal: expected true or false"],
+      [{ data: VENTES, palette: "x" }, "palette: unknown argument"],
+      [{ data: VENTES, title: 5 }, "title: expected text"],
+      [{}, "data: required"],
     ] as [Dict, string][]) {
       const r = await b.appeler("chart_bar", args, META);
       expect(r["isError"]).toBe(true);

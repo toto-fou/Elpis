@@ -36,7 +36,6 @@ export {
 } from "./portee";
 export type { Limites } from "./portee";
 export {
-  asEnum,
   errEnvelope,
   fmtEntry,
   identiteMemoire,
@@ -46,7 +45,6 @@ export {
   safeChatIdOutil,
   safeUsernameOutil,
   sessionSearch,
-  unquote,
 } from "./outil";
 export type {
   ArgsMemoire,

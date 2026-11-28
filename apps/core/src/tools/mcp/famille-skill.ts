@@ -1,13 +1,17 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/mcp/famille-skill.ts — famille `skill` servie en processus (llm_core/tools/skill_tools.py, register_library) : définitions figées par le golden, signatures pydantic, corps de skills/outils.ts. */
-import { getUsername, outilDuGolden, readMetaField, tokenIdentity } from "@elpis/mcp-tools";
-import type { ContexteAppel, DefinitionOutil, Golden } from "@elpis/mcp-tools";
+import { getUsername, readMetaField, tokenIdentity, typedToolFromGolden } from "@elpis/mcp-tools";
+import type { ContexteAppel, Golden, ToolDefinition } from "@elpis/mcp-tools";
 import goldenSkill from "./skill.golden.json" with { type: "json" };
-import { py } from "@elpis/http";
-import type { Dict } from "@elpis/common";
 
 import { skillAddFile, skillGet, skillReadFile, skillSave } from "../../skills/outils";
-import type { AppelSkill, ArgsSkillSave } from "../../skills/outils";
+import type { AppelSkill } from "../../skills/outils";
+import {
+  skillAddFileArgumentsSchema,
+  skillGetArgumentsSchema,
+  skillReadFileArgumentsSchema,
+  skillSaveArgumentsSchema,
+} from "./skill-arguments-schema";
 
 const GOLDEN = goldenSkill as unknown as Golden;
 
@@ -21,30 +25,23 @@ function appelDe(ctx: ContexteAppel): AppelSkill {
 }
 
 /** Les quatre outils de `register_library` (ask_user est un intégré du core), dans l'ordre d'enregistrement Python. */
-export function outilsSkill(): DefinitionOutil[] {
+export function outilsSkill(): ToolDefinition[] {
   return [
-    outilDuGolden(GOLDEN, "skill_save", {
-      signature: {
-        name: py.str(),
-        description: py.str(),
-        body: py.str(),
-        tags: py.optional(py.list(py.str())).defaut(null),
-        domain: py.optional(py.str()).defaut(null),
-      },
-      traiter: (a: Dict, ctx) => skillSave(a as unknown as ArgsSkillSave, appelDe(ctx)),
+    typedToolFromGolden(GOLDEN, "skill_save", {
+      arguments: skillSaveArgumentsSchema,
+      traiter: (a, ctx) => skillSave(a, appelDe(ctx)),
     }),
-    outilDuGolden(GOLDEN, "skill_add_file", {
-      signature: { name: py.str(), path: py.str(), content: py.str() },
-      traiter: (a: Dict, ctx) =>
-        skillAddFile(a as { name: string; path: string; content: string }, appelDe(ctx)),
+    typedToolFromGolden(GOLDEN, "skill_add_file", {
+      arguments: skillAddFileArgumentsSchema,
+      traiter: (a, ctx) => skillAddFile(a, appelDe(ctx)),
     }),
-    outilDuGolden(GOLDEN, "skill_get", {
-      signature: { name: py.str() },
-      traiter: (a: Dict, ctx) => skillGet(a as { name: string }, appelDe(ctx)),
+    typedToolFromGolden(GOLDEN, "skill_get", {
+      arguments: skillGetArgumentsSchema,
+      traiter: (a, ctx) => skillGet(a, appelDe(ctx)),
     }),
-    outilDuGolden(GOLDEN, "skill_read_file", {
-      signature: { name: py.str(), path: py.str() },
-      traiter: (a: Dict, ctx) => skillReadFile(a as { name: string; path: string }, appelDe(ctx)),
+    typedToolFromGolden(GOLDEN, "skill_read_file", {
+      arguments: skillReadFileArgumentsSchema,
+      traiter: (a, ctx) => skillReadFile(a, appelDe(ctx)),
     }),
   ];
 }

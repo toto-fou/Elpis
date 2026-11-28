@@ -204,6 +204,21 @@ function finauxMcpEnTs(texte: string): string {
   return JSON.stringify(d);
 }
 
+/** Steps reading back image preferences whose `side` and `n` were stored as 400-digit number texts: Python's int() read them and clamped them to the largest values; unreadable here, they take the defaults (retired rows). */
+const HUGE_NUMBER_TEXT_PREFS = new Set([29, 146]);
+
+/** The account that stored those preferences: its final settings hold the same defaults. */
+const HUGE_NUMBER_TEXT_ACCOUNT = "eve";
+
+/** The expected reply with the image preferences that an unreadable `side` and `n` give: the default side, one image. */
+function withDefaultImagePrefs(body: unknown): unknown {
+  if (typeof body !== "string") return body;
+  return body.replace(
+    /("image_prefs":\{"ratio":"[^"]*","side":)\d+(,"n":)\d+/,
+    (_all, side: string, n: string) => `${side}1024${n}1`,
+  );
+}
+
 describe.each(MOTEURS)("différentiel contre create_app() (%s)", (moteur) => {
   let t: BaseDeTest;
   let racine: string;
@@ -380,6 +395,8 @@ describe.each(MOTEURS)("différentiel contre create_app() (%s)", (moteur) => {
       obtenu.corps = corpsSansFusion(obtenu.corps) as typeof obtenu.corps;
       voulu.corps = corpsSansFusion(voulu.corps) as typeof voulu.corps;
       if (MCP_NON_MIGRES.has(i)) voulu.corps = corpsMcpNonMigre(voulu.corps) as typeof voulu.corps;
+      if (HUGE_NUMBER_TEXT_PREFS.has(i))
+        voulu.corps = withDefaultImagePrefs(voulu.corps) as typeof voulu.corps;
       if (pyJsonDumps(obtenu) !== pyJsonDumps(voulu))
         ecarts.push(
           `${i} ${e.mode ?? ""} ${e.u ?? "-"} ${e.m} ${e.p}\n  attendu ${pyJsonDumps(voulu).slice(0, 1500)}\n  obtenu  ${pyJsonDumps(obtenu).slice(0, 1500)}`,
@@ -406,6 +423,7 @@ describe.each(MOTEURS)("différentiel contre create_app() (%s)", (moteur) => {
         typeof brut[6] === "string"
           ? [...brut.slice(0, 6), documentSansFusion(sansAvatarAssistant(brut[6], { ensureAscii: false }))]
           : brut;
+      if (ligne[1] === HUGE_NUMBER_TEXT_ACCOUNT) voulu[6] = withDefaultImagePrefs(voulu[6]);
       const mcp = FINAUX_CORRIGES_EN_TS[String(c[1])];
       if (mcp === undefined) {
         const [obtenu, attendu] =

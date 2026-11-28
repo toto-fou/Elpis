@@ -96,11 +96,9 @@ const INTEGER_FORMS = z.union(
   { error: INTEGER_ERROR },
 );
 const DECIMAL_ERROR = "expected a finite number";
+// `z.number()` refuses NaN and the infinities.
 const DECIMAL_FORMS = z.union(
-  [
-    z.number({ error: DECIMAL_ERROR }).refine(Number.isFinite, { error: DECIMAL_ERROR }),
-    readText(decimalFromText, DECIMAL_ERROR),
-  ],
+  [z.number({ error: DECIMAL_ERROR }), readText(decimalFromText, DECIMAL_ERROR)],
   { error: DECIMAL_ERROR },
 );
 const TEXT_FORM = z.string({ error: "expected text" });

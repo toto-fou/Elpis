@@ -27,6 +27,12 @@ export const BUDGET_DEFAUTS: ValeursBudget = Object.freeze({
   headSplit: 0.7,
 });
 
+/** Whole tokens of a computed size; a size that is not a finite number fails loudly instead of leaving the window unbounded. */
+function wholeTokens(n: number): number {
+  if (!Number.isFinite(n)) throw new RangeError("context budget: a token count is not a finite number");
+  return Math.trunc(n);
+}
+
 /** `ContextBudget` Python : objet gelé, chargé une fois au démarrage. */
 export class ContextBudget implements ValeursBudget {
   readonly outputReserveRatio: number;
@@ -62,16 +68,16 @@ export class ContextBudget implements ValeursBudget {
   reserveTokens(ctxSize: number, genCapTokens: number | null | undefined): number {
     const reserve = Math.max(
       this.outputReserveMin,
-      Math.trunc(ctxSize * this.outputReserveRatio),
-      Math.trunc(genCapTokens || 0),
+      wholeTokens(ctxSize * this.outputReserveRatio),
+      wholeTokens(genCapTokens || 0),
     );
-    return Math.min(reserve, Math.trunc(ctxSize * this.reserveCeilingRatio));
+    return Math.min(reserve, wholeTokens(ctxSize * this.reserveCeilingRatio));
   }
 
   /** Tokens disponibles pour les messages : n_ctx − réserve − surcoût fixe (peut être ≤ 0). */
   promptBudget(ctxSize: number, genCapTokens: number | null | undefined, fixedOverheadTokens = 0): number {
     return (
-      ctxSize - this.reserveTokens(ctxSize, genCapTokens) - Math.max(0, Math.trunc(fixedOverheadTokens || 0))
+      ctxSize - this.reserveTokens(ctxSize, genCapTokens) - Math.max(0, wholeTokens(fixedOverheadTokens || 0))
     );
   }
 

@@ -170,9 +170,9 @@ function comparerWidgets(
     } else expect.soft(o, `${id} (${nom})`).toBe(r);
   }
   if (exAequo) return;
-  const natif = pyJsonDumps(attendu);
-  if (ecart) expect(masquerWidgets(pyJsonDumps(obtenu)), nom).toBe(masquerWidgets(natif));
-  else expect(pyJsonDumps(obtenu), nom).toBe(natif);
+  const expectedText = pyJsonDumps(attendu);
+  if (ecart) expect(masquerWidgets(pyJsonDumps(obtenu)), nom).toBe(masquerWidgets(expectedText));
+  else expect(pyJsonDumps(obtenu), nom).toBe(expectedText);
 }
 
 function contexte(t: BaseDeTest): ContexteMetriques {

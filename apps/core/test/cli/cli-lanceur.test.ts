@@ -59,7 +59,7 @@ describe("réglages du lanceur (scripts Python figés)", () => {
         env: { APP_CONFIG_PATH: chemin, ...c.env },
         existe: (p: string) => (p.endsWith(".service") ? c.unites.includes(p) : existePy(p)),
       };
-      // Retired: a bare NaN in config.json (no writer produces it) was read by Python's json; it now reads as a file that does not parse.
+      // Retired: a bare NaN in config.json (no writer produces it), read by Python's json; it reads as a file that does not parse.
       const unparsable = new Map<string, string>();
       if (c.config === NAN_CONFIG) {
         writeFileSync(chemin, "{ x", "utf-8");

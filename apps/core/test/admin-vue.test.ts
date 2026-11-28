@@ -305,9 +305,9 @@ describe.each(MOTEURS)("vue d'ensemble : faits relus et routes (%s)", (moteur) =
           }
         }
         const sur = FACT_DIFFERENCES[i]?.[0];
-        const voulu: Dict = { ...V.faits[i], ...sur };
-        for (const [cle, v] of Object.entries(voulu)) if (typeof v === "string") voulu[cle] = asJson(v);
-        expect(obtenu, `étape ${i}`).toEqual(voulu);
+        const expected: Dict = { ...V.faits[i], ...sur };
+        for (const [key, v] of Object.entries(expected)) if (typeof v === "string") expected[key] = asJson(v);
+        expect(obtenu, `étape ${i}`).toEqual(expected);
       }
     }
   });
@@ -331,7 +331,7 @@ describe.each(MOTEURS)("vue d'ensemble : faits relus et routes (%s)", (moteur) =
         headers: e.compte ? { "x-uid": String(V.ids[e.compte]) } : {},
       });
       const cache = r.headers["cache-control"];
-      const voulue = V.routes[i];
+      const recorded = V.routes[i];
       expect(
         {
           statut: r.statusCode,
@@ -341,9 +341,9 @@ describe.each(MOTEURS)("vue d'ensemble : faits relus et routes (%s)", (moteur) =
         },
         `étape ${i} : ${JSON.stringify(e)}`,
       ).toEqual(
-        voulue === null || voulue === undefined
-          ? voulue
-          : { ...voulue, corps: asJson(LOG_BODIES[i] ?? voulue.corps) },
+        recorded === null || recorded === undefined
+          ? recorded
+          : { ...recorded, corps: asJson(LOG_BODIES[i] ?? recorded.corps) },
       );
     }
   });

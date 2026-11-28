@@ -9,13 +9,12 @@ import {
   HttpError,
   inPy,
   nomTypePy,
-  ouPy,
   poserCle,
   veritePy,
   safeSlice,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { config, liveConfigValue, readConfigJson } from "@elpis/config";
+import { config, liveConfigValue } from "@elpis/config";
 import type { Base } from "@elpis/db";
 
 import type { FastifyReply, FastifyRequest } from "fastify";

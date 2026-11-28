@@ -19,7 +19,6 @@ import path from "node:path";
 
 import { estErreurAgent } from "@elpis/sandbox";
 import {
-  ErreurPython,
   estDict,
   FlottantPy,
   journalDe,
@@ -316,7 +315,7 @@ async function ouvrirZip(chemin: string): Promise<ArchiveOffice> {
     return await ArchiveOffice.ouvrir(chemin);
   } catch (e) {
     const type = (e as { type?: unknown }).type;
-    if (type === "NotImplementedError" || e instanceof ErreurPython) throw e;
+    if (type === "NotImplementedError") throw e;
     if (
       type === "BadZipFile" ||
       type === "UnicodeDecodeError" ||

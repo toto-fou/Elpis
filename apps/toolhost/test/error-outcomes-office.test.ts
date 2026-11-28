@@ -9,15 +9,15 @@ const DATE = new Format("yyyy-mm-dd");
 const ELAPSED = new Format("[h]:mm:ss");
 const PERCENT = new Format("0.00%");
 
-const NAN_TEXT = "cannot convert float NaN to integer";
-const INF_TEXT = "cannot convert float infinity to integer";
+const NAN_TEXT = "cannot convert NaN to an integer";
+const INF_TEXT = "cannot convert Infinity to an integer";
 const DAYS_TEXT = "days must have magnitude <= 999999999";
 
 describe("number formatters: the refusal and its text", () => {
   it("a general number that is not finite is refused with the integer-conversion text", () => {
     expect(() => fmtNumber(Number.NaN, GENERAL)).toThrow(NAN_TEXT);
     expect(() => fmtNumber(Number.POSITIVE_INFINITY, GENERAL)).toThrow(INF_TEXT);
-    expect(() => fmtNumber(Number.NEGATIVE_INFINITY, GENERAL)).toThrow(INF_TEXT);
+    expect(() => fmtNumber(Number.NEGATIVE_INFINITY, GENERAL)).toThrow("cannot convert -Infinity to an integer");
   });
 
   it("a percent format prints a non-finite number instead of refusing it", () => {

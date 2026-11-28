@@ -33,6 +33,7 @@ import {
   InvalidToken,
   loadOrCreateKey,
 } from "../src/chiffrement";
+import type { SourceCle } from "../src/chiffrement";
 import { brancherJournal } from "../src/ports";
 import { attendu, capturerJournal, essai, keyFromConfig, vecteurs } from "./aides";
 import type { Resultat } from "./aides";
@@ -199,7 +200,7 @@ describe("source de la clé : env, config.json, fichier (vecteurs de _load_or_cr
       }
       const avant = existsSync(fichierCle) ? readFileSync(fichierCle) : null;
       const journal = capturerJournal();
-      const source = {
+      const source: SourceCle = {
         cleEnv: cas.env,
         ...(cas.config === "$absent" ? {} : { cleConfig: keyFromConfig(cas.config) }),
         fichierCle,

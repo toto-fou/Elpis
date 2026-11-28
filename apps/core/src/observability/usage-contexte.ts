@@ -166,7 +166,10 @@ export function recordTurnUsage(x: Executeur, t: TourUsage): Promise<boolean> {
     let thinkT = explicite(t.thinkingTokens, norm.thinking_tokens);
     if (outT) thinkT = Math.min(thinkT, outT);
     const toolT = Math.min(norm.tool_tokens, inT);
-    const mesurees = explicite(t.cacheReportedCalls, inT > 0 && cacheReported(readReportedUsage(t.usage), readReportedTimings(null)) ? 1 : 0);
+    const mesurees = explicite(
+      t.cacheReportedCalls,
+      inT > 0 && cacheReported(readReportedUsage(t.usage), readReportedTimings(null)) ? 1 : 0,
+    );
     const servies = Math.min(explicite(t.cacheHitCalls, norm.cache_read_tokens > 0 ? 1 : 0), mesurees);
     const status = t.status ?? "ok";
     const errorKind = t.errorKind ?? "";

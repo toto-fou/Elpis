@@ -122,7 +122,9 @@ function corpsTolere(req: FastifyRequest): unknown {
 /** `_scrape_token` : jeton de scrape configuré, vide sinon. */
 function jetonScrape(): string {
   return (
-    bestEffort("[observability] read scrape token", () => trimWhiteSpace(configFile().metrics.scrape_token)) ?? ""
+    bestEffort("[observability] read scrape token", () =>
+      trimWhiteSpace(configFile().metrics.scrape_token),
+    ) ?? ""
   );
 }
 
@@ -484,9 +486,10 @@ export function creerFamilleMetriques(dep: DependancesMetriques): Famille {
           }
           const jour = aujourdhui();
           const stocke = await getDailyReport(base, jour);
-          const rapport = stocke != null && Object.keys(stocke).length > 0
-            ? stocke
-            : await buildDailyReport(dep.contexte, 24, jour, registre);
+          const rapport =
+            stocke != null && Object.keys(stocke).length > 0
+              ? stocke
+              : await buildDailyReport(dep.contexte, 24, jour, registre);
           return reponseJsonPy(rep, rapport, SANS_CACHE);
         },
       },

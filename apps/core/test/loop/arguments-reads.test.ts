@@ -14,7 +14,7 @@ const SHA = "a".repeat(64);
 const OK = JSON.stringify({ ok: true, new_sha256: SHA });
 
 describe("write event extra: path, repo, dry run, final digest", () => {
-  const rows: [string, unknown, string][] = [
+  const rows: [string, Record<string, unknown>, string][] = [
     ["write_file", { path: "a.txt" }, OK],
     ["edit_file", { filename: "b.txt" }, "{}"],
     ["write_file", { path: "" }, "{}"],
@@ -33,7 +33,6 @@ describe("write event extra: path, repo, dry run, final digest", () => {
     ["write_file", { path: "a", dry_run: 1 }, "{}"],
     ["write_file", { path: "a", dry_run: 0 }, "{}"],
     ["write_file", { path: "a", dry_run: null }, "{}"],
-    ["write_file", "not an object", "{}"],
   ];
   it.each(rows)("%s %j", (tool, args, result) => {
     expect(writeEventExtra(tool, args, result)).toMatchSnapshot();

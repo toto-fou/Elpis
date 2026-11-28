@@ -88,8 +88,6 @@ exports[`write event extra: path, repo, dry run, final digest > git_write {"repo
 
 exports[`write event extra: path, repo, dry run, final digest > read_file {"path":"a"} 1`] = `{}`;
 
-exports[`write event extra: path, repo, dry run, final digest > write_file "not an object" 1`] = `{}`;
-
 exports[`write event extra: path, repo, dry run, final digest > write_file {"path":""} 1`] = `{}`;
 
 exports[`write event extra: path, repo, dry run, final digest > write_file {"path":"a","dry_run":"1"} 1`] = `

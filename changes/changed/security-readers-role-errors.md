@@ -1,0 +1,5 @@
+- Security: a stored password hash that cannot be read (a salt or digest not written as hexadecimal pairs, a malformed versioned hash) refuses the login at the cost of any refusal, with a warning that never quotes it, instead of failing with an internal error; salts and digests with white space are no longer read.
+- Security: an encryption key text or a service token holding a lone surrogate (a JSON escape) is refused (CRITICAL line, or a warning for an identity envelope) instead of raising an exception.
+- Configuration: `app.encryption_key` is read through the config.json schema; a value that is not text still refuses the key, and the boot now reports it by its path.
+- Console: the configuration page masks every value form of a secret key.
+- Audit: the summary of an oversized line is the first 500 characters of its details as JSON (it was their Python representation); stored lines are unaffected.

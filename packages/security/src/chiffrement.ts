@@ -13,13 +13,14 @@ import {
 } from "node:fs";
 import { dirname, isAbsolute } from "node:path";
 
-import { encoderUtf8Py, ErreurPython, estErreurPython, trimKeyText } from "@elpis/common";
+import { trimKeyText } from "@elpis/common";
+import { UNREADABLE } from "@elpis/config";
 import { avecVerrouSync } from "@elpis/locks";
 
-import { ErreurBase64, urlsafeB64Decode, urlsafeB64Encode } from "./base64";
+import { Base64DecodeError, urlsafeB64Decode, urlsafeB64Encode } from "./base64";
 import { fsyncDirectory } from "./fsync-directory";
 import { egauxEnTempsConstant } from "./mots-de-passe";
-import { decoderUtf8Py, estAscii } from "./outils";
+import { decodeUtf8Strict, encodeUtf8Strict } from "./outils";
 import { journalDe } from "./ports";
 
 export class InvalidToken extends Error {
@@ -45,21 +46,28 @@ interface ClesFernet {
   chiffrement: Buffer;
 }
 
-function clesFernet(key: string | Uint8Array): ClesFernet {
-  let brute: Buffer;
+/** The signing and encryption halves of a Fernet key, or `null` when the key is not 32 bytes of URL-safe base64. */
+function keyParts(key: string | Uint8Array): ClesFernet | null {
+  let raw: Buffer;
   try {
-    brute = urlsafeB64Decode(key);
+    raw = urlsafeB64Decode(key);
   } catch (e) {
-    if (e instanceof ErreurBase64) throw new ErreurPython("ValueError", MESSAGE_CLE);
+    if (e instanceof Base64DecodeError) return null;
     throw e;
   }
-  if (brute.length !== 32) throw new ErreurPython("ValueError", MESSAGE_CLE);
-  return { signature: brute.subarray(0, 16), chiffrement: brute.subarray(16) };
+  return raw.length === 32 ? { signature: raw.subarray(0, 16), chiffrement: raw.subarray(16) } : null;
+}
+
+/** `keyParts` of a key the caller gives as valid: a `RangeError` with the message of `cryptography` otherwise. */
+function requiredKeyParts(key: string | Uint8Array): ClesFernet {
+  const parts = keyParts(key);
+  if (parts === null) throw new RangeError(MESSAGE_CLE);
+  return parts;
 }
 
 function entier(v: number | bigint, nom: string): bigint {
   if (typeof v === "bigint") return v;
-  if (!Number.isInteger(v)) throw new ErreurPython("TypeError", `${nom} doit être un entier`);
+  if (!Number.isInteger(v)) throw new RangeError(`${nom} doit être un entier`);
   return BigInt(v);
 }
 
@@ -73,10 +81,9 @@ function chiffrerParties(
   heure: number | bigint,
   iv: Uint8Array,
 ): string {
-  if (!(donnees instanceof Uint8Array)) throw new ErreurPython("TypeError", "data must be bytes");
-  if (iv.length !== 16) throw new ErreurPython("ValueError", `Invalid IV size (${iv.length}) for CBC.`);
+  if (iv.length !== 16) throw new RangeError(`Invalid IV size (${iv.length}) for CBC.`);
   const t = entier(heure, "current_time");
-  if (t < 0n || t >= 1n << 64n) throw new ErreurPython("OverflowError", "int too big to convert");
+  if (t < 0n || t >= 1n << 64n) throw new RangeError("int too big to convert");
   const entete = Buffer.alloc(9);
   entete[0] = 0x80;
   entete.writeBigUInt64BE(t, 1);
@@ -87,14 +94,11 @@ function chiffrerParties(
 }
 
 function donneesNonVerifiees(token: string | Uint8Array): [bigint, Buffer] {
-  if (typeof token !== "string" && !(token instanceof Uint8Array)) {
-    throw new ErreurPython("TypeError", "token must be bytes or str");
-  }
   let data: Buffer;
   try {
     data = urlsafeB64Decode(token);
   } catch (e) {
-    if (e instanceof ErreurBase64) throw new InvalidToken();
+    if (e instanceof Base64DecodeError) throw new InvalidToken();
     throw e;
   }
   if (data.length < 9 || data[0] !== 0x80) throw new InvalidToken();
@@ -155,7 +159,7 @@ export class Fernet {
   readonly #cles: ClesFernet;
 
   constructor(key: string | Uint8Array) {
-    this.#cles = clesFernet(key);
+    this.#cles = requiredKeyParts(key);
   }
 
   static generateKey(): string {
@@ -177,13 +181,7 @@ export class Fernet {
     return dechiffrerDonnees(this.#cles, data, horodatage, temps);
   }
 
-  decryptAtTime(
-    token: string | Uint8Array,
-    ttl: number | bigint | null,
-    currentTime: number | bigint,
-  ): Buffer {
-    if (ttl === null)
-      throw new ErreurPython("ValueError", "decrypt_at_time() can only be used with a non-None ttl");
+  decryptAtTime(token: string | Uint8Array, ttl: number | bigint, currentTime: number | bigint): Buffer {
     const [horodatage, data] = donneesNonVerifiees(token);
     return dechiffrerDonnees(this.#cles, data, horodatage, [
       entier(ttl, "ttl"),
@@ -199,24 +197,26 @@ export function encryptFromParts(
   currentTime: number | bigint,
   iv: Uint8Array,
 ): string {
-  return chiffrerParties(clesFernet(key), data, currentTime, iv);
+  return chiffrerParties(requiredKeyParts(key), data, currentTime, iv);
 }
 
 /** Toute chaîne → clé Fernet déterministe : base64url(sha256(secret)). */
 export function deriveFernetKey(secret: string): string {
-  return urlsafeB64Encode(createHash("sha256").update(encoderUtf8Py(secret)).digest());
+  return urlsafeB64Encode(createHash("sha256").update(encodeUtf8Strict(secret)).digest());
 }
 
 /** Clé Fernet acceptée telle quelle (décodage tolérant de Python compris), sinon dérivée de la chaîne. */
 export function coerceToFernetKey(value: string): string {
   const brute = trimKeyText(value);
-  try {
-    clesFernet(brute);
-    return brute;
-  } catch (e) {
-    if (estErreurPython(e, "ValueError", "TypeError")) return deriveFernetKey(brute);
-    throw e;
-  }
+  return keyParts(brute) === null ? deriveFernetKey(brute) : brute;
+}
+
+/** Key of a text from the environment or config.json; one holding a lone surrogate (a JSON escape) has no UTF-8 form: refused. */
+function keyOfText(text: string, source: string): string | null {
+  if (text.isWellFormed()) return coerceToFernetKey(text);
+  return critique(
+    `${source}: the key text is not well-formed Unicode (lone surrogate): key refused, encryption unavailable.`,
+  );
 }
 
 /** `Path(DB_PATH).parent / ".encryption_key"` lu comme PurePosixPath (`//` gardé, `.` retiré). */
@@ -229,10 +229,11 @@ export function encryptionKeyPath(dbPath: string): string {
   return racine + parties.join("/");
 }
 
-/** APP_ENCRYPTION_KEY, `app.encryption_key` brut de config.json, et `encryptionKeyPath(DB_PATH)` (absolu). */
+/** APP_ENCRYPTION_KEY, `app.encryption_key` de config.json, et `encryptionKeyPath(DB_PATH)` (absolu). */
 export interface SourceCle {
   cleEnv?: string | null | undefined;
-  cleConfig?: unknown;
+  /** `app.encryption_key` as the config.json schema reads it: the text as written (`""` when unset), or `UNREADABLE` when it is not text. */
+  cleConfig?: string | typeof UNREADABLE | undefined;
   fichierCle: string;
   /** `APP_ENCRYPTION_KEY_PATH` : fichier explicite lu seulement (jamais créé, `fichierCle` ignoré). */
   fichierExplicite?: string | null | undefined;
@@ -281,13 +282,9 @@ function lireCle(fichier: string): LectureCle {
     if (code === "ENOENT" || code === "ENOTDIR") return { absent: true };
     return { absent: false, texte: null, motif: `illisible (${texteErreur(e)})` };
   }
-  let texte: string;
-  try {
-    texte = trimKeyText(decoderUtf8Py(octets).replace(/\r\n?/g, "\n"));
-  } catch (e) {
-    if (!estErreurPython(e, "ValueError")) throw e;
-    return { absent: false, texte: null, motif: "illisible (UTF-8 invalide)" };
-  }
+  const decoded = decodeUtf8Strict(octets);
+  if (decoded === undefined) return { absent: false, texte: null, motif: "illisible (UTF-8 invalide)" };
+  const texte = trimKeyText(decoded.replace(/\r\n?/g, "\n"));
   return { absent: false, texte: texte || null, motif: "vide" };
 }
 
@@ -390,11 +387,11 @@ let cleConfigSignalee = false;
 /** Clé maître : env, `APP_ENCRYPTION_KEY_PATH` s'il est donné (l'installation le pose : `app.encryption_key` de config.json alors ignorée, signalée une fois), config.json, sinon le fichier dédié (créé s'il est absent, sous `.encryption_key.lock` v1.1) ; `null` (CRITICAL) sinon. */
 export function loadOrCreateKey(source: SourceCle): string | null {
   const env = texteDefini(source.cleEnv);
-  if (env) return coerceToFernetKey(env);
-  const config = source.cleConfig;
+  if (env) return keyOfText(env, "APP_ENCRYPTION_KEY");
+  const config = source.cleConfig ?? "";
   const explicite = texteDefini(source.fichierExplicite);
   if (explicite) {
-    if (config !== null && config !== undefined && config !== "" && !cleConfigSignalee) {
+    if (config !== "" && !cleConfigSignalee) {
       cleConfigSignalee = true;
       journalDe("encryption").warn(
         "app.encryption_key de config.json ignorée : la clé vient de APP_ENCRYPTION_KEY_PATH (installation).",
@@ -402,13 +399,13 @@ export function loadOrCreateKey(source: SourceCle): string | null {
     }
     return lireCleExplicite(explicite);
   }
-  if (config !== null && config !== undefined && typeof config !== "string") {
+  if (config === UNREADABLE) {
     return critique(
       "app.encryption_key de config.json n'est pas un texte : clé refusée (l'écrire entre guillemets).",
     );
   }
-  const json = texteDefini(config as string | null | undefined);
-  if (json) return coerceToFernetKey(json);
+  const json = texteDefini(config);
+  if (json) return keyOfText(json, "app.encryption_key (config.json)");
   const fichier = source.fichierCle;
   if (!isAbsolute(fichier)) return critique(`Chemin du fichier de clé non absolu, refusé : ${fichier}`);
   const lue = lireCle(fichier);
@@ -459,10 +456,10 @@ function cleDuFichierSansCreer(fichier: string): string | null {
 /** Clé maître déjà posée (env, config.json, fichier lisible), jamais créée ; `null` sinon. */
 function cleExistante(s: SourceCle): string | null {
   const env = texteDefini(s.cleEnv);
-  if (env) return coerceToFernetKey(env);
-  if (s.cleConfig !== null && s.cleConfig !== undefined && typeof s.cleConfig !== "string") return null;
-  const json = texteDefini(s.cleConfig as string | null | undefined);
-  if (json) return coerceToFernetKey(json);
+  if (env) return env.isWellFormed() ? coerceToFernetKey(env) : null;
+  if (s.cleConfig === UNREADABLE) return null;
+  const json = texteDefini(s.cleConfig);
+  if (json) return json.isWellFormed() ? coerceToFernetKey(json) : null;
   const explicite = texteDefini(s.fichierExplicite);
   if (explicite) return isAbsolute(explicite) ? cleDuFichierSansCreer(explicite) : null;
   if (!isAbsolute(s.fichierCle)) return null;
@@ -496,7 +493,7 @@ export function encrypt(plaintext: string | null | undefined): string {
   const f = getCipher();
   if (f === null)
     throw new EncryptionUnavailable("Clé de chiffrement indisponible — définir APP_ENCRYPTION_KEY.");
-  return f.encrypt(encoderUtf8Py(plaintext || ""));
+  return f.encrypt(encodeUtf8Strict(plaintext || ""));
 }
 
 /** Une clé maître existe pour relire les anciens chiffrés (aucune n'est créée pour le savoir). */
@@ -509,13 +506,9 @@ export function decryptStrict(token: string): string {
   const f = cipherExistant();
   if (f === null)
     throw new EncryptionUnavailable("Clé de chiffrement indisponible — définir APP_ENCRYPTION_KEY.");
-  try {
-    if (!estAscii(token)) throw new InvalidToken();
-    return decoderUtf8Py(f.decrypt(token));
-  } catch (e) {
-    if (e instanceof InvalidToken || estErreurPython(e, "ValueError", "TypeError")) throw new InvalidToken();
-    throw e;
-  }
+  const plaintext = decodeUtf8Strict(f.decrypt(token));
+  if (plaintext === undefined) throw new InvalidToken();
+  return plaintext;
 }
 
 /** "" (et un avertissement) sur jeton invalide ou clé changée ; "" sans bruit si aucune clé n'existe. */
@@ -523,12 +516,11 @@ export function decrypt(token: string | null | undefined): string {
   const f = getCipher();
   if (f === null) return "";
   try {
-    const jeton = token || "";
-    if (!estAscii(jeton)) throw new ErreurPython("ValueError", "'ascii' codec can't encode character");
-    return decoderUtf8Py(f.decrypt(jeton));
+    const plaintext = decodeUtf8Strict(f.decrypt(token || ""));
+    if (plaintext !== undefined) return plaintext;
   } catch (e) {
-    if (!(e instanceof InvalidToken) && !estErreurPython(e, "ValueError", "TypeError")) throw e;
-    journalDe("encryption").warn("token Fernet invalide (clé tournée ?)");
-    return "";
+    if (!(e instanceof InvalidToken)) throw e;
   }
+  journalDe("encryption").warn("token Fernet invalide (clé tournée ?)");
+  return "";
 }

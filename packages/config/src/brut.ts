@@ -36,16 +36,6 @@ export function ecrireTout(fd: number, donnees: Buffer): void {
   while (ecrit < donnees.length) ecrit += writeSync(fd, donnees, ecrit, donnees.length - ecrit);
 }
 
-/** Value at a dotted path of a raw JSON object; kept for the readers of other files and of the raw boot copy outside this package (context_config.json, `app.encryption_key`) until their own schema. */
-export function deepGet(d: unknown, chemin: string, defaut: unknown): unknown {
-  let courant = d;
-  for (const partie of chemin.split(".")) {
-    if (!estDict(courant) || !Object.hasOwn(courant, partie)) return defaut;
-    courant = courant[partie];
-  }
-  return courant;
-}
-
 /** Failures a config read may legitimately hit: filesystem errors, undecodable or invalid files. */
 export function isExpectedReadError(e: unknown): boolean {
   if (e instanceof ErreurPython || e instanceof ErreurLecturePy || e instanceof SyntaxError) return true;

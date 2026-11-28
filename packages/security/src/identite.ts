@@ -3,22 +3,14 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHmac } from "node:crypto";
 
-import {
-  canonicalJson,
-  encoderUtf8Py,
-  ErreurPython,
-  estDict,
-  estErreurAnnulation,
-  estErreurPython,
-  warnThrottled,
-} from "@elpis/common";
+import { canonicalJson, estDict, estErreurAnnulation, warnThrottled } from "@elpis/common";
 import type { z } from "zod";
 
-import { urlsafeB64Decode, urlsafeB64EncodeSansRembourrage } from "./base64";
+import { Base64DecodeError, urlsafeB64Decode, urlsafeB64EncodeSansRembourrage } from "./base64";
 import { callMetaSchema, identityPayloadSchema } from "./identity-schema";
 import { compareDigest } from "./mots-de-passe";
-import { decoderUtf8Py } from "./outils";
-import { comptesBranches } from "./ports";
+import { decodeUtf8Strict, encodeUtf8Strict, Utf8EncodeError } from "./outils";
+import { comptesBranches, journalDe } from "./ports";
 import { sousAgentEnDict } from "./sous-agent";
 import type { SousAgentHote } from "./sous-agent";
 import { traceFailure } from "./trace";
@@ -201,6 +193,14 @@ export async function userNetworkProfileId(userId: number): Promise<string> {
 /** Type de l'enveloppe d'identité : l'absence de type reste acceptée (hôte d'outils distant plus ancien). */
 const TYPE_IDENTITE = "identite";
 
+/** No service token to sign with: an envelope is never signed with an empty key. */
+export class MissingServiceTokenError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "MissingServiceTokenError";
+  }
+}
+
 function maintenant(): number {
   return Date.now() / 1000;
 }
@@ -227,7 +227,7 @@ function corpsSigne(corps: Record<string, unknown>, ts: number): string {
 
 function signer(corps: Record<string, unknown>, key: string, now: number | undefined): string {
   const brut = Buffer.from(corpsSigne(corps, now ?? maintenant()), "utf8");
-  const mac = createHmac("sha256", encoderUtf8Py(key)).update(brut).digest();
+  const mac = createHmac("sha256", encodeUtf8Strict(key)).update(brut).digest();
   return `${urlsafeB64EncodeSansRembourrage(brut)}.${urlsafeB64EncodeSansRembourrage(mac)}`;
 }
 
@@ -251,20 +251,29 @@ function corpsVerifie(
     brut = b64d(header.slice(0, point));
     mac = b64d(header.slice(point + 1));
   } catch (e) {
-    traceFailure("identity: undecodable envelope refused", e, (x) => x instanceof ErreurPython);
+    traceFailure("identity: undecodable envelope refused", e, (x) => x instanceof Base64DecodeError);
     return null;
   }
-  const attendu = createHmac("sha256", encoderUtf8Py(key)).update(brut).digest();
+  let keyBytes: Buffer;
+  try {
+    keyBytes = encodeUtf8Strict(key);
+  } catch (e) {
+    if (!(e instanceof Utf8EncodeError)) throw e;
+    traceFailure("identity: the service token has no UTF-8 form, envelope refused", e, false);
+    return null;
+  }
+  const attendu = createHmac("sha256", keyBytes).update(brut).digest();
   if (!compareDigest(mac, attendu)) return null;
+  const payloadText = decodeUtf8Strict(brut);
+  if (payloadText === undefined) {
+    journalDe("securite").debug("identity: signed payload is not UTF-8, refused");
+    return null;
+  }
   let corps: unknown;
   try {
-    corps = JSON.parse(decoderUtf8Py(brut));
+    corps = JSON.parse(payloadText);
   } catch (e) {
-    traceFailure(
-      "identity: signed payload is not JSON, refused",
-      e,
-      (x) => x instanceof SyntaxError || estErreurPython(x, "ValueError"),
-    );
+    traceFailure("identity: signed payload is not JSON, refused", e, (x) => x instanceof SyntaxError);
     return null;
   }
   if (!estDict(corps)) return null;
@@ -286,7 +295,7 @@ export interface OptionsVerification {
 
 /** `<charge b64>.<hmac-sha256 b64>` : identité + `ts`, signée avec le jeton de service. */
 export function sign(identity: Identity, key: string, options: OptionsSignature = {}): string {
-  if (!key) throw new ErreurPython("ValueError", "jeton de service absent : impossible de signer l'identité");
+  if (!key) throw new MissingServiceTokenError("jeton de service absent : impossible de signer l'identité");
   return signer({ ...identityToDict(identity), typ: TYPE_IDENTITE }, key, options.now);
 }
 
@@ -307,7 +316,7 @@ export function signClaims(
   key: string,
   options: OptionsSignature & { aud: string },
 ): string {
-  if (!key) throw new ErreurPython("ValueError", "jeton de service absent : impossible de signer");
+  if (!key) throw new MissingServiceTokenError("jeton de service absent : impossible de signer");
   return signer({ ...claims, aud: options.aud }, key, options.now);
 }
 

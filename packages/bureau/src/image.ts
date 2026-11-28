@@ -7,7 +7,7 @@ import { imagesBureau, PortNonInstalle } from "./ports";
 
 const NON_ASCII = /\P{ASCII}/u;
 
-/** `base64.b64decode(s)` : hors alphabet ignoré, rembourrage vérifié (`binascii.Error`, une ValueError). */
+/** `base64.b64decode(s)`: characters outside the alphabet ignored, padding checked (`Base64DecodeError`). */
 export function b64decodePy(s: string): Buffer {
   if (NON_ASCII.test(s))
     throw new ErreurPython("ValueError", "string argument should contain only ASCII characters");

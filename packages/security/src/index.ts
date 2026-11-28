@@ -21,7 +21,7 @@ export * from "./identite";
 export * from "./mots-de-passe";
 export { brancherComptes, brancherJournal } from "./ports";
 export type { ComptesEnBase, FabriqueJournal, Journal } from "./ports";
-export { urlsafeB64Decode } from "./base64";
+export { Base64DecodeError, urlsafeB64Decode } from "./base64";
 export {
   arreterAudit,
   auditCodeExec,

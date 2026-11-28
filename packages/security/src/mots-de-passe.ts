@@ -2,10 +2,10 @@
 /** packages/security/src/mots-de-passe.ts — PBKDF2 des mots de passe, empreintes de jetons, compare_digest. */
 import { createHash, pbkdf2, randomBytes, timingSafeEqual } from "node:crypto";
 
-import { encoderUtf8Py, ErreurPython } from "@elpis/common";
+import { warnThrottled } from "@elpis/common";
 import { envInt } from "@elpis/config";
 
-import { estAscii } from "./outils";
+import { encodeUtf8Strict, estAscii } from "./outils";
 
 /** Itérations des nouveaux hachages : ne pas les baisser pour gagner du temps. */
 export const PASSWORD_ITERATIONS = 600_000;
@@ -13,49 +13,26 @@ export const PASSWORD_ITERATIONS = 600_000;
 const ITERATIONS_HISTORIQUES = 150_000;
 const PREFIXE_HACHAGE = "pbkdf2_sha256";
 const LONGUEUR_EMPREINTE = 32;
-const SEL_FACTICE = "00".repeat(16);
+const SEL_FACTICE = Buffer.alloc(16);
 
-const BLANCS_HEX = new Set([0x20, 0x09, 0x0a, 0x0b, 0x0c, 0x0d]);
+/** Pairs of ASCII hex digits, either case, nothing else: how salts and digests are written (`.hex()`). */
+const HEX_PAIRS = /^(?:[0-9A-Fa-f]{2})*$/u;
 
-function valeurHex(code: number): number {
-  if (code >= 0x30 && code <= 0x39) return code - 0x30;
-  if (code >= 0x61 && code <= 0x66) return code - 0x57;
-  if (code >= 0x41 && code <= 0x46) return code - 0x37;
-  return -1;
-}
-
-/** `bytes.fromhex` : blancs ASCII admis entre deux octets seulement, majuscules acceptées. */
-export function bytesFromHex(s: string): Buffer {
-  const erreur = (position: number): ErreurPython =>
-    new ErreurPython("ValueError", `non-hexadecimal number found in fromhex() arg at position ${position}`);
-  for (let i = 0; i < s.length; i++) if (s.charCodeAt(i) > 0x7f) throw erreur(i);
-  const sortie: number[] = [];
-  let i = 0;
-  while (i < s.length) {
-    if (BLANCS_HEX.has(s.charCodeAt(i))) {
-      i++;
-      continue;
-    }
-    const haut = valeurHex(s.charCodeAt(i));
-    if (haut < 0) throw erreur(i);
-    const bas = i + 1 < s.length ? valeurHex(s.charCodeAt(i + 1)) : -1;
-    if (bas < 0) throw erreur(i + 1);
-    sortie.push((haut << 4) | bas);
-    i += 2;
-  }
-  return Buffer.from(sortie);
+/** Bytes of a stored hexadecimal text, `null` when it is not pairs of ASCII hex digits. */
+export function hexBytes(text: string): Buffer | null {
+  return HEX_PAIRS.test(text) ? Buffer.from(text, "hex") : null;
 }
 
 /** `hmac.compare_digest` : textes ASCII ou octets, jamais mélangés ; longueurs différentes → faux. */
 export function compareDigest(a: string | Uint8Array, b: string | Uint8Array): boolean {
   if (typeof a === "string" && typeof b === "string") {
     if (!estAscii(a) || !estAscii(b)) {
-      throw new ErreurPython("TypeError", "comparing strings with non-ASCII characters is not supported");
+      throw new TypeError("comparing strings with non-ASCII characters is not supported");
     }
     return egauxEnTempsConstant(Buffer.from(a, "latin1"), Buffer.from(b, "latin1"));
   }
   if (typeof a !== "string" && typeof b !== "string") return egauxEnTempsConstant(a, b);
-  throw new ErreurPython("TypeError", "a bytes-like object is required, not 'str'");
+  throw new TypeError("a bytes-like object is required, not 'str'");
 }
 
 /** Octets égaux à temps constant ; longueurs différentes → faux, après une comparaison factice. */
@@ -79,7 +56,7 @@ export function tokenUrlsafe(nbytes = 32): string {
 
 /** `tokens.digest` : seule l'empreinte SHA-256 d'un jeton personnel est gardée en base. */
 export function tokenDigest(token: string): string {
-  return createHash("sha256").update(encoderUtf8Py(token)).digest("hex");
+  return createHash("sha256").update(encodeUtf8Strict(token)).digest("hex");
 }
 
 const DEFAULT_THREADS = 1;
@@ -134,9 +111,8 @@ export function shutdownPasswordPool(): void {
   file = null;
 }
 
-function pbkdf2Hex(password: string, saltHex: string, iterations: number): Promise<string> {
-  const sel = bytesFromHex(saltHex);
-  const motDePasse = encoderUtf8Py(password);
+function pbkdf2Hex(password: string, sel: Buffer, iterations: number): Promise<string> {
+  const motDePasse = encodeUtf8Strict(password);
   return runPasswordOp(
     () =>
       new Promise<string>((resoudre, rejeter) => {
@@ -159,7 +135,9 @@ function decouperHachage(stocke: string): { iterations: number; sel: string; emp
 
 /** Hachage versionné (`pbkdf2_sha256$600000$sel$empreinte`) : PBKDF2-HMAC-SHA256, empreinte de 32 octets en hexadécimal. */
 export async function hashPassword(password: string, saltHex: string): Promise<string> {
-  const empreinte = await pbkdf2Hex(password, saltHex, PASSWORD_ITERATIONS);
+  const sel = hexBytes(saltHex);
+  if (sel === null) throw new RangeError("password salt is not hexadecimal text");
+  const empreinte = await pbkdf2Hex(password, sel, PASSWORD_ITERATIONS);
   return `${PREFIXE_HACHAGE}$${PASSWORD_ITERATIONS}$${saltHex}$${empreinte}`;
 }
 
@@ -175,19 +153,35 @@ export async function completerCoutRefus(password: string, stocke: string | null
   if (faites < PASSWORD_ITERATIONS) await pbkdf2Hex(password, SEL_FACTICE, PASSWORD_ITERATIONS - faites);
 }
 
-/** Le calcul de `verify_user` : format versionné ou historique (150 000 itérations, sel de `pass_salt`), comparé à temps constant. */
+/** The part of a stored hash that cannot be read, or `null`: a versioned hash of another shape, a salt that is not hexadecimal, a digest that is not ASCII. */
+function unreadablePart(
+  h: ReturnType<typeof decouperHachage>,
+  storedHash: string,
+  salt: Buffer | null,
+): string | null {
+  if (h === null && storedHash.startsWith(`${PREFIXE_HACHAGE}$`)) return "versioned hash shape";
+  if (salt === null) return "salt";
+  return estAscii(h?.empreinte ?? storedHash) ? null : "digest";
+}
+
+/** `verify_user`'s check: versioned or legacy format (150 000 iterations, salt of `pass_salt`), compared in constant time; a stored part that cannot be read refuses at the cost of a check, with a warning that never quotes it. */
 export async function verifyPassword(
   password: string,
   saltHex: string,
   storedHash: string,
 ): Promise<boolean> {
+  if (!password.isWellFormed()) return false;
   const h = decouperHachage(storedHash);
-  if (h === null)
-    return compareDigest(await pbkdf2Hex(password, saltHex, ITERATIONS_HISTORIQUES), storedHash);
-  try {
-    return compareDigest(await pbkdf2Hex(password, h.sel, h.iterations), h.empreinte);
-  } catch (e) {
-    if (e instanceof ErreurPython) return false;
-    throw e;
+  const iterations = h?.iterations ?? ITERATIONS_HISTORIQUES;
+  const salt = hexBytes(h?.sel ?? saltHex);
+  const unreadable = unreadablePart(h, storedHash, salt);
+  if (unreadable !== null || salt === null) {
+    warnThrottled(
+      "[security] password check refused",
+      new Error(`stored hash unreadable: ${unreadable ?? "salt"}`),
+    );
+    await pbkdf2Hex(password, SEL_FACTICE, Math.min(iterations, PASSWORD_ITERATIONS));
+    return false;
   }
+  return compareDigest(await pbkdf2Hex(password, salt, iterations), h?.empreinte ?? storedHash);
 }

@@ -7,7 +7,7 @@ import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { FlottantPy, pyJsonDumps, reprFlottant, strPy, veritePy } from "@elpis/common";
+import { FlottantPy, pyJsonDumps, reprFlottant } from "@elpis/common";
 
 import {
   auditEvent,
@@ -41,9 +41,9 @@ function proprePy(v: unknown, profondeur = 0): unknown {
   return sortie;
 }
 
-/** Référence : `resume` de 649f086e. */
-function resumePy(details: unknown): string {
-  const s = strPy(details);
+/** Reference summary of an oversized line: the first 500 code points of the details as the line writes them. */
+function summaryOf(details: unknown): string {
+  const s = jsonPy(details);
   let fin = 0;
   for (let n = 0; n < 500 && fin < s.length; n++) fin += (s.codePointAt(fin) ?? 0) > 0xffff ? 2 : 1;
   return s.slice(0, fin);
@@ -88,7 +88,7 @@ function ancienneLigneV1(r: Ancien, cle: Buffer | null): Buffer {
   return Buffer.from(`${corps.slice(0, -1)},"hmac":"${hmac}"}\n`, "utf8");
 }
 
-/** Référence : ligne que l'`auditEvent` de 649f086e écrivait (résumés au-delà de 4 096 octets, ligne `audit.event.lost`). */
+/** Reference line of `auditEvent`: the field-by-field path of 649f086e, with absent or null details as `{}` and the summary of an oversized line as the details JSON. */
 function ancienneLigne(e: EvenementAudit, seq: number, boot: string, cle: Buffer | null): Buffer {
   const borne = (v: string | null | undefined): string | null => (v == null ? null : texteBorne(v, 256));
   const r: Ancien = {
@@ -105,10 +105,10 @@ function ancienneLigne(e: EvenementAudit, seq: number, boot: string, cle: Buffer
   };
   let octets: Buffer;
   try {
-    r.details = veritePy(e.details) ? proprePy(e.details) : {};
+    r.details = proprePy(e.details ?? {});
     octets = ancienneLigneV1(r, cle);
     if (octets.length > 4096) {
-      r.details = { _truncated: true, _orig_len: octets.length, summary: resumePy(r.details) };
+      r.details = { _truncated: true, _orig_len: octets.length, summary: summaryOf(r.details) };
       octets = ancienneLigneV1(r, cle);
     }
     if (octets.length > 4096) {
@@ -212,7 +212,8 @@ const LIMITES: unknown[] = [
   repli(JSON.parse('{"__proto__":1}')),
   Object.create(null) as object,
   Object.assign(Object.create(null) as object, { b: 1, a: { c: 2 } }),
-  new Tableau(),
+  // An empty array subclass is read as itself (only absent or null details read as `{}`): outside the fast path.
+  repli(new Tableau()),
   repli({ t: Tableau.from([1, 2]) }),
   profond(15),
   profond(16),
@@ -413,15 +414,15 @@ describe("lignes v1 : mêmes octets que l'ancien chemin", () => {
   });
 
   it("chemin rapide pris pour tout détail simple (mêmes octets), refusé hors du domaine", () => {
-    const rapide = LIMITES.map((d) => [d, jsonDetailsRapide(veritePy(d) ? d : {})] as const);
+    const rapide = LIMITES.map((d) => [d, jsonDetailsRapide(d ?? {})] as const);
     const mal = rapide.flatMap(([d, r], i) => ((r === null) !== HORS_DOMAINE.has(d) ? [[i, r]] : []));
     expect(mal).toEqual([]);
-    for (const [d, r] of rapide) if (r !== null) expect(r).toBe(jsonPy(proprePy(veritePy(d) ? d : {})));
+    for (const [d, r] of rapide) if (r !== null) expect(r).toBe(jsonPy(proprePy(d ?? {})));
     const evenements = aleatoires(20_000);
     let pris = 0;
     let ecarts = 0;
     for (const e of evenements) {
-      const d = veritePy(e.details) ? e.details : {};
+      const d = e.details ?? {};
       const r = jsonDetailsRapide(d);
       if (r === null) continue;
       pris += 1;

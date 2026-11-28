@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { creerGardes, dependancesParDefaut, installerAuth } from "@elpis/auth";
-import { surchargerConfig } from "@elpis/config";
+import { surchargerConfig, UNREADABLE } from "@elpis/config";
 import { initialiserBase, ouvrirBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
@@ -466,7 +466,7 @@ describe("reprise des anciens identifiants AX", () => {
     });
     const ligne = await lireLigneParNom(t.base, alice, "chiffre.lan");
     expect(ligne === null ? null : dechiffrerLigne(ligne)).toBe("mdp-chiffre-88");
-    configurerChiffrement({ cleEnv: "", cleConfig: 42, fichierCle: join(dossier, "fernet.key") });
+    configurerChiffrement({ cleEnv: "", cleConfig: UNREADABLE, fichierCle: join(dossier, "fernet.key") });
     try {
       const sansCle = await interne(
         "import-ax",
@@ -594,7 +594,7 @@ describe("reprise des anciens identifiants AX", () => {
       );
       configurerChiffrement({ cleEnv: "cle-fernet-des-essais", fichierCle: join(dossier, "fernet.key") });
       const fernet = encrypt("mdp-chiffre-77");
-      configurerChiffrement({ cleEnv: "", cleConfig: 42, fichierCle: join(dossier, "fernet.key") });
+      configurerChiffrement({ cleEnv: "", cleConfig: UNREADABLE, fichierCle: join(dossier, "fernet.key") });
       await b.run(
         "INSERT INTO ax_credentials(owner, site, username, password) VALUES ('alice', 'https://a.lan', 'u', 'clair-1')",
       );

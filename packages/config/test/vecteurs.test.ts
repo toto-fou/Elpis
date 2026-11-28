@@ -22,7 +22,7 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 
 import { comparePointsDeCode, ErreurPython } from "@elpis/common";
 
-import { deepGet, pyParent, pyPath, readJsonFile, resolveConfigJsonPath } from "../src/brut";
+import { pyParent, pyPath, readJsonFile, resolveConfigJsonPath } from "../src/brut";
 import { parseConfigFile } from "../src/config-file-schema";
 import type { ConfigFile } from "../src/config-file-schema";
 import { reinitialiserCaches, surchargerConfig } from "../src/index";
@@ -803,9 +803,8 @@ function viaSchema(brut: Record<string, unknown>): ConfigFile {
 
 const envTextOf = (v: unknown): string | undefined => (typeof v === "string" ? v : undefined);
 
-// The as_int, as_float, as_str and as_bool blocks left with their helpers: config.json values are read by the schema (config-file-schema.test.ts).
+// The as_int, as_float, as_str, as_bool and deep_get blocks left with their helpers: config.json values are read by the schema (config-file-schema.test.ts).
 const PURES: Readonly<Record<string, (...args: unknown[]) => unknown>> = {
-  deep_get: (d, chemin, defaut) => deepGet(d, chemin as string, defaut),
   coerce_desktop_targets: (v) =>
     normalizeDesktopTargets(viaSchema({ desktop: { targets: v } }).desktop.targets),
   parse_client_tokens: (e, c) =>

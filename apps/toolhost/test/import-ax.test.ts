@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import type { Dict } from "@elpis/common";
+import { UNREADABLE } from "@elpis/config";
 import { initialiserBase, ouvrirBase } from "@elpis/db";
 import type { Base } from "@elpis/db";
 import { configurerChiffrement, encrypt, IDENTITY_HEADER, verify } from "@elpis/security";
@@ -155,7 +156,7 @@ describe("reprise des identifiants AX de la base de l'hôte", () => {
     const fernet = encrypt("mdp-chiffre-2");
     await inserer("alice", "https://srv.lan", "svc", fernet);
     await inserer("alice", "https://intranet.lan:8443", "admin", "mdp-clair-1");
-    configurerChiffrement({ cleConfig: 42, fichierCle: "relatif/.encryption_key" });
+    configurerChiffrement({ cleConfig: UNREADABLE, fichierCle: "relatif/.encryption_key" });
     const rappel = fauxRappel({ "https://srv.lan": { status: "failed", reason: "no_key" } });
     expect(await reprendreIdentifiantsAx(base, rappel, journalMuet, verrou)).toEqual({
       retirees: 1,

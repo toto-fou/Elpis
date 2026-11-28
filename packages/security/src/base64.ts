@@ -1,14 +1,12 @@
 // SPDX-License-Identifier: MIT
 /** packages/security/src/base64.ts — base64 « URL » de Python : décodage tolérant de binascii, encodage. */
-import { ErreurPython } from "@elpis/common";
-
 import { estAscii } from "./outils";
 
-/** `binascii.Error` (une ValueError en Python) : rembourrage incorrect ou longueur impossible. */
-export class ErreurBase64 extends ErreurPython {
+/** Text this decoder cannot read: a non-ASCII character, 4n+1 data characters, or incomplete padding. */
+export class Base64DecodeError extends Error {
   constructor(message: string) {
-    super("ValueError", message);
-    this.name = "binascii.Error";
+    super(message);
+    this.name = "Base64DecodeError";
   }
 }
 
@@ -26,7 +24,7 @@ const EGAL = 0x3d;
 /** `base64.urlsafe_b64decode` : `-_` et `+/` admis, le reste ignoré, arrêt au rembourrage complet. */
 export function urlsafeB64Decode(entree: string | Uint8Array): Buffer {
   if (typeof entree === "string" && !estAscii(entree)) {
-    throw new ErreurPython("ValueError", "string argument should contain only ASCII characters");
+    throw new Base64DecodeError("string argument should contain only ASCII characters");
   }
   const octets = typeof entree === "string" ? Buffer.from(entree, "latin1") : entree;
   const sortie = Buffer.alloc(Math.floor((octets.length + 3) / 4) * 3);
@@ -57,12 +55,12 @@ export function urlsafeB64Decode(entree: string | Uint8Array): Buffer {
   }
   if (position === 1) {
     const caracteres = Math.floor(n / 3) * 4 + 1;
-    throw new ErreurBase64(
+    throw new Base64DecodeError(
       `Invalid base64-encoded string: number of data characters (${caracteres}) ` +
         "cannot be 1 more than a multiple of 4",
     );
   }
-  if (position !== 0) throw new ErreurBase64("Incorrect padding");
+  if (position !== 0) throw new Base64DecodeError("Incorrect padding");
   return sortie.subarray(0, n);
 }
 

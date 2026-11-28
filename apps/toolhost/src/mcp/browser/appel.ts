@@ -60,14 +60,14 @@ export function proprietaireDe(
 export async function ouvrirAppel(
   ctx: ContexteAppel,
   s: ServicesBrowser,
-  sessionId: unknown,
+  sessionId: string | null,
 ): Promise<{ refus: Dict } | { refus: null; appel: Appel }> {
   const username = getUsername(ctx);
   const refus = await refusSessionDAutrui(sessionId, username);
   if (refus !== null) return { refus };
   const sa = sousAgentDe(ctx);
   const { owner, portee } = proprietaireDe(username, sa);
-  const lien = sa !== null && typeof sessionId === "string" ? liaison(owner, sessionId) : undefined;
+  const lien = sa !== null && sessionId !== null ? liaison(owner, sessionId) : undefined;
   if (lien !== undefined && !lien.sousAgents)
     return {
       refus: refusSecret(
@@ -137,8 +137,8 @@ export function entierEnv(nom: string, defaut: string): number {
 }
 
 /** Entier validé borné à [bas, haut] (`max(bas, min(int(v), haut))`). */
-export function borne(v: unknown, bas: number, haut: number): number {
-  return Math.max(bas, Math.min(Number(v), haut));
+export function borne(v: number, bas: number, haut: number): number {
+  return Math.max(bas, Math.min(v, haut));
 }
 
 /** `d.get(k) or d.get(k2) or …` sur un dictionnaire, `""` à défaut. */

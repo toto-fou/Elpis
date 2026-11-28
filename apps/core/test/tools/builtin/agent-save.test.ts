@@ -140,16 +140,28 @@ describe("agent_save", () => {
       [{ ...BON, name: "task" }, "built-in agent name"],
       [{ ...BON, prompt: "  " }, "prompt is required"],
       [{ ...BON, description: "" }, "description is required"],
-      [{ ...BON, enabled: true }, "unexpected argument(s): enabled"],
-      [{ ...BON, max_iters: 0 }, "max_iters must be an integer"],
-      [{ ...BON, max_iters: 2.5 }, "max_iters must be an integer"],
-      [{ ...BON, thinking: "auto" }, "thinking must be one of off, on, inherit"],
-      [{ ...BON, read_only: "yes" }, "read_only must be a boolean"],
     ];
     for (const [args, message] of cas) {
       const r = await appeler(args);
       expect(r, message).toMatchObject({ ok: false, error: "invalid_argument", retryable: true });
       expect(String(r["message"])).toContain(message);
+    }
+    // The schema's corrections: the envelope of every tool ("yes" reads as true, "maybe" is refused).
+    const schema: [Dict, string][] = [
+      [{ ...BON, enabled: true }, "enabled: unknown argument (accepted: name, description, prompt,"],
+      [{ ...BON, max_iters: 0 }, "max_iters: expected an integer from 1 to 200, got 0"],
+      [{ ...BON, max_iters: 2.5 }, "max_iters: expected an integer from 1 to 200, got 2.5"],
+      [{ ...BON, thinking: "auto" }, 'thinking: expected one of "off", "on", "inherit", got "auto"'],
+      [{ ...BON, read_only: "maybe" }, 'read_only: expected true or false, got "maybe"'],
+    ];
+    for (const [args, message] of schema) {
+      const r = await appeler(args);
+      expect(r, message).toMatchObject({
+        ok: false,
+        error: "invalid_argument",
+        fix: "Call agent_save again with these arguments corrected.",
+      });
+      expect(String(r["message"])).toContain(`agent_save: ${message}`);
     }
     expect(await agents()).toEqual([]);
   });

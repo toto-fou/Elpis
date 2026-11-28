@@ -1,46 +1,16 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/context/budget.ts — ratios et planchers de la fenêtre de contexte (`context_config.json › budgets`). */
-import { estErreurPython, floatPy, intPy } from "@elpis/common";
+import { BUDGET_DEFAUTS, windowBudget } from "@elpis/config";
+import type { ValeursBudget } from "@elpis/config";
 
 import { effectiveGenerationCap } from "../llm/constantes";
 import { CTX } from "./config-contexte";
 
-export interface ValeursBudget {
-  readonly outputReserveRatio: number;
-  readonly outputReserveMin: number;
-  readonly reserveCeilingRatio: number;
-  readonly keepRecentMsgs: number;
-  readonly emitCapMinTokens: number;
-  readonly emitCapRatio: number;
-  readonly emitCapMaxTokens: number;
-  readonly sanitizeToolMaxTokens: number;
-  readonly headSplit: number;
+/** Whole tokens of a computed size; a size that is not a finite number fails loudly instead of leaving the window unbounded. */
+function wholeTokens(n: number): number {
+  if (!Number.isFinite(n)) throw new RangeError("context budget: a token count is not a finite number");
+  return Math.trunc(n);
 }
-
-export const BUDGET_DEFAUTS: ValeursBudget = Object.freeze({
-  outputReserveRatio: 0.18,
-  outputReserveMin: 3072,
-  reserveCeilingRatio: 0.75,
-  keepRecentMsgs: 16,
-  emitCapMinTokens: 2400,
-  emitCapRatio: 0.06,
-  emitCapMaxTokens: 25_000,
-  sanitizeToolMaxTokens: 50_000,
-  headSplit: 0.7,
-});
-
-/** Champs dans l'ordre Python : (nom TS, clé de `budgets`, type du défaut). */
-const CHAMPS: readonly (readonly [keyof ValeursBudget, string, "int" | "float"])[] = [
-  ["outputReserveRatio", "output_reserve_ratio", "float"],
-  ["outputReserveMin", "output_reserve_min", "int"],
-  ["reserveCeilingRatio", "reserve_ceiling_ratio", "float"],
-  ["keepRecentMsgs", "keep_recent_msgs", "int"],
-  ["emitCapMinTokens", "emit_cap_min_tokens", "int"],
-  ["emitCapRatio", "emit_cap_ratio", "float"],
-  ["emitCapMaxTokens", "emit_cap_max_tokens", "int"],
-  ["sanitizeToolMaxTokens", "sanitize_tool_max_tokens", "int"],
-  ["headSplit", "head_split", "float"],
-];
 
 /** `ContextBudget` Python : objet gelé, chargé une fois au démarrage. */
 export class ContextBudget implements ValeursBudget {
@@ -68,38 +38,26 @@ export class ContextBudget implements ValeursBudget {
     Object.freeze(this);
   }
 
-  /** Défauts surchargés champ par champ par `budgets.<nom>` (converti au type du défaut ; illisible → défaut). */
-  static depuis(brut: (cle: string) => unknown): ContextBudget {
-    const valeurs: Partial<Record<keyof ValeursBudget, number>> = {};
-    for (const [nom, cle, type] of CHAMPS) {
-      const raw = brut(cle);
-      if (raw === null || raw === undefined) continue;
-      try {
-        valeurs[nom] = type === "int" ? intPy(raw) : floatPy(raw);
-      } catch (e) {
-        if (!estErreurPython(e, "TypeError", "ValueError")) throw e;
-      }
-    }
-    return new ContextBudget(valeurs);
-  }
-
+  /** The window budget of context_config.json (`budgets`), its defaults where the file sets none. */
   static load(): ContextBudget {
-    return ContextBudget.depuis((cle) => CTX.budgetRaw(cle));
+    return new ContextBudget(windowBudget(CTX.view));
   }
 
   /** Réserve de sortie : max(plancher, ratio·n_ctx, cap de génération), plafonnée à `reserveCeilingRatio`·n_ctx. */
   reserveTokens(ctxSize: number, genCapTokens: number | null | undefined): number {
     const reserve = Math.max(
       this.outputReserveMin,
-      intPy(ctxSize * this.outputReserveRatio),
-      intPy(genCapTokens || 0),
+      wholeTokens(ctxSize * this.outputReserveRatio),
+      wholeTokens(genCapTokens || 0),
     );
-    return Math.min(reserve, intPy(ctxSize * this.reserveCeilingRatio));
+    return Math.min(reserve, wholeTokens(ctxSize * this.reserveCeilingRatio));
   }
 
   /** Tokens disponibles pour les messages : n_ctx − réserve − surcoût fixe (peut être ≤ 0). */
   promptBudget(ctxSize: number, genCapTokens: number | null | undefined, fixedOverheadTokens = 0): number {
-    return ctxSize - this.reserveTokens(ctxSize, genCapTokens) - Math.max(0, intPy(fixedOverheadTokens || 0));
+    return (
+      ctxSize - this.reserveTokens(ctxSize, genCapTokens) - Math.max(0, wholeTokens(fixedOverheadTokens || 0))
+    );
   }
 
   generationCap(thinkingMode: boolean, ctxSize: number | null | undefined): number {

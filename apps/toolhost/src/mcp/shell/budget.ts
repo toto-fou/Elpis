@@ -1,20 +1,10 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/shell/budget.ts — plancher de débord du shell (`tokens_to_chars_stable(BUDGET.emit_cap_min_tokens)`) lu une fois dans `context_config.json › budgets`. */
-import { estErreurPython, intPy } from "@elpis/common";
-import { CHARS_PER_TOKEN, cheminContextConfig, deepGet, readJsonFile } from "@elpis/config";
+import { CHARS_PER_TOKEN, cheminContextConfig, parseContextConfig, readJsonFile } from "@elpis/config";
 
-export const EMIT_CAP_MIN_TOKENS = 2400;
-
-/** `budgets.emit_cap_min_tokens` converti par `int()` ; absent ou illisible : 2400. */
+/** `budgets.emit_cap_min_tokens` read by the schema the core reads it with: 2400 when absent or unreadable. */
 export function emitCapMinTokens(contexte: unknown): number {
-  const brut = deepGet(contexte, "budgets.emit_cap_min_tokens", null);
-  if (brut === null || brut === undefined) return EMIT_CAP_MIN_TOKENS;
-  try {
-    return intPy(brut);
-  } catch (e) {
-    if (estErreurPython(e, "TypeError", "ValueError")) return EMIT_CAP_MIN_TOKENS;
-    throw e;
-  }
+  return parseContextConfig(contexte).file.budgets.emit_cap_min_tokens;
 }
 
 let plancher: number | null = null;

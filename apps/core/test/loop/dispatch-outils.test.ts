@@ -8,7 +8,7 @@ import path from "node:path";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { pyJsonDumps } from "@elpis/common";
+import { estDict, pyJsonDumps } from "@elpis/common";
 import { extractPwScreenshotUrl, extractPwVisionCapture, pwVerbOf } from "@elpis/browser";
 import type { SousAgent } from "@elpis/security";
 import type { Dict } from "@elpis/common";
@@ -143,7 +143,23 @@ describe("fonctions pures du dispatch (vecteurs Python)", () => {
   });
 
   it("préparation des lots natif (arguments, erreurs exactes) et texte (ids legacy, appels synthétiques)", async () => {
+    /** The value argument text decodes to when it is JSON that is no object (an array, a number, text or a boolean), else `undefined`. */
+    const nonObjectText = (raw: unknown): unknown => {
+      if (typeof raw !== "string") return undefined;
+      try {
+        const v: unknown = JSON.parse(raw);
+        return v !== null && (typeof v !== "object" || Array.isArray(v)) ? v : undefined;
+      } catch (e) {
+        if (!(e instanceof SyntaxError)) throw e;
+        return undefined;
+      }
+    };
+    const correction = (v: unknown): string => `t: arguments: expected an object, got ${JSON.stringify(v)}`;
     for (const r of V.rounds) {
+      // Changed rows: such text, and on the text channel a decoded value that is no object, get the correction instead of running with no argument.
+      const native = nonObjectText(r.brut);
+      const text =
+        native ?? (typeof r.brut !== "string" && r.brut !== null && !estDict(r.brut) ? r.brut : undefined);
       installerTokenHex(compteurHex());
       const ctx = contexte({ toolCfgMap: new Map([["t", { command: "DEFAULT_LOCAL_PYTHON" }]]) });
       const appels = [
@@ -159,7 +175,13 @@ describe("fonctions pures du dispatch (vecteurs Python)", () => {
         iterClean: "",
         iteration: 4,
       });
-      expect(pyJsonDumps(prep, { ensureAscii: false }), JSON.stringify(r.brut)).toBe(r.prepared);
+      if (native === undefined)
+        expect(pyJsonDumps(prep, { ensureAscii: false }), JSON.stringify(r.brut)).toBe(r.prepared);
+      else {
+        const want = JSON.parse(r.prepared ?? "[]") as Dict[];
+        want[0]!["args_error"] = correction(native);
+        expect(JSON.parse(pyJsonDumps(prep)), JSON.stringify(r.brut)).toStrictEqual(want);
+      }
       const wm: Dict[] = [{ role: "assistant", tool_calls: [{ id: "legacy_4_0" }, { id: null }, "x"] }];
       const prep2 = D.openTextRound(contexte(), new RunRecord(), wm, {
         rawText: "<tool_call>x</tool_call> texte",
@@ -170,9 +192,13 @@ describe("fonctions pures du dispatch (vecteurs Python)", () => {
         finish: "stop",
         iteration: 4,
       });
-      expect(pyJsonDumps({ prepared: prep2, message: wm[wm.length - 1] }, { ensureAscii: false })).toBe(
-        r.texte,
-      );
+      const seen = { prepared: prep2, message: wm[wm.length - 1] };
+      if (text === undefined) expect(pyJsonDumps(seen, { ensureAscii: false })).toBe(r.texte);
+      else {
+        const want = JSON.parse(r.texte) as { prepared: Dict[] };
+        want.prepared[0]!["args_error"] = correction(text);
+        expect(JSON.parse(pyJsonDumps(seen)), JSON.stringify(r.brut)).toStrictEqual(want);
+      }
     }
   });
 });

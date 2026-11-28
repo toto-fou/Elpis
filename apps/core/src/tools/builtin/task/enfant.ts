@@ -5,13 +5,13 @@ import type { Dict } from "@elpis/common";
 
 import type { SurEvenement } from "../../../loop/evenements";
 import type { Priorite } from "../../../llm/scheduler";
-import type { ArgsTache } from "./arguments";
 import type { AvertissementBudget, Bilan, Statut } from "./bilan";
 import { SuiviOutils } from "./bilan";
 import type { CompteTache } from "./controles";
 import { cle } from "./registre";
 import type { AgentSpec } from "./roster";
 import type { TourTaches } from "./tour";
+import type { TaskArguments } from "./task-arguments-schema";
 
 /** Ce que l'appel fixe avant le départ de l'enfant (aucun effet encore). */
 export interface Cadre {
@@ -30,7 +30,7 @@ export interface Cadre {
   readonly prioriteRun: Priorite;
   readonly resumed: Dict | null;
   readonly s: AgentSpec;
-  readonly lus: ArgsTache;
+  readonly lus: TaskArguments;
   readonly sa: SousAgent;
   readonly sessionNavigateur: SessionNavigateur;
   /** L'agent a des outils `pw_*` : catégorie `browser` de son type. */

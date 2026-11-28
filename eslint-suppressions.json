@@ -359,11 +359,6 @@
       "count": 2
     }
   },
-  "apps/core/src/context/budget.ts": {
-    "elpis/no-python-shim": {
-      "count": 3
-    }
-  },
   "apps/core/src/context/compresseur.ts": {
     "elpis/no-python-shim": {
       "count": 1
@@ -372,11 +367,6 @@
   "apps/core/src/context/compression/serialiseur.ts": {
     "elpis/no-python-shim": {
       "count": 4
-    }
-  },
-  "apps/core/src/context/config-contexte.ts": {
-    "elpis/no-python-shim": {
-      "count": 10
     }
   },
   "apps/core/src/context/elagage.ts": {
@@ -742,11 +732,6 @@
       "count": 9
     }
   },
-  "apps/core/src/memory/mcp.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/core/src/memory/migration.ts": {
     "elpis/no-python-shim": {
       "count": 1
@@ -754,7 +739,7 @@
   },
   "apps/core/src/memory/outil.ts": {
     "elpis/no-python-shim": {
-      "count": 11
+      "count": 10
     }
   },
   "apps/core/src/memory/routes.ts": {
@@ -1167,7 +1152,7 @@
   },
   "apps/core/src/tools/builtin/image.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 2
     }
   },
   "apps/core/src/tools/builtin/question.ts": {
@@ -1192,7 +1177,7 @@
   },
   "apps/core/src/tools/builtin/task/canal.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 2
     }
   },
   "apps/core/src/tools/builtin/task/conclusion.ts": {
@@ -1232,7 +1217,7 @@
   },
   "apps/core/src/tools/builtin/task/lancement.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 3
     }
   },
   "apps/core/src/tools/builtin/task/magasin-reprise.ts": {
@@ -1292,12 +1277,7 @@
   },
   "apps/core/src/tools/mcp/famille-chart.ts": {
     "elpis/no-python-shim": {
-      "count": 7
-    }
-  },
-  "apps/core/src/tools/mcp/famille-skill.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
+      "count": 5
     }
   },
   "apps/core/src/tools/mcp/routes-oauth.ts": {
@@ -1328,11 +1308,6 @@
   "apps/core/src/tools/todo/ecriture.ts": {
     "elpis/no-python-shim": {
       "count": 2
-    }
-  },
-  "apps/core/src/tools/todo/mcp.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
     }
   },
   "apps/core/src/tools/todo/normalisation.ts": {
@@ -2396,7 +2371,7 @@
   },
   "apps/toolhost/src/mcp/browser/essais.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 2
     }
   },
   "apps/toolhost/src/mcp/browser/fichiers.ts": {
@@ -2524,11 +2499,6 @@
       "count": 1
     }
   },
-  "apps/toolhost/src/mcp/git/famille.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
   "apps/toolhost/src/mcp/git/requete.ts": {
     "elpis/no-python-shim": {
       "count": 3
@@ -2549,11 +2519,6 @@
       "count": 2
     }
   },
-  "apps/toolhost/src/mcp/office/famille.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/toolhost/src/mcp/office/rappels.ts": {
     "elpis/no-python-shim": {
       "count": 3
@@ -2562,11 +2527,6 @@
   "apps/toolhost/src/mcp/office/worker.ts": {
     "elpis/no-python-shim": {
       "count": 1
-    }
-  },
-  "apps/toolhost/src/mcp/shell/budget.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
     }
   },
   "apps/toolhost/src/mcp/shell/jobs/outil.ts": {
@@ -2596,7 +2556,7 @@
   },
   "apps/toolhost/src/mcp/skill-run/outil.ts": {
     "elpis/no-python-shim": {
-      "count": 11
+      "count": 10
     }
   },
   "apps/toolhost/src/office/apercu.ts": {
@@ -3426,17 +3386,12 @@
   },
   "packages/config/src/brut.ts": {
     "elpis/no-python-shim": {
-      "count": 9
+      "count": 8
     }
   },
   "packages/config/src/config-json.ts": {
     "elpis/no-python-shim": {
       "count": 4
-    }
-  },
-  "packages/config/src/contexte.ts": {
-    "elpis/no-python-shim": {
-      "count": 3
     }
   },
   "packages/config/src/index.ts": {
@@ -3926,7 +3881,7 @@
   },
   "packages/mcp-tools/src/arguments.ts": {
     "elpis/no-python-shim": {
-      "count": 8
+      "count": 7
     }
   },
   "packages/mcp-tools/src/boite.ts": {
@@ -3937,11 +3892,6 @@
   "packages/mcp-tools/src/contenu-elide.ts": {
     "elpis/no-python-shim": {
       "count": 1
-    }
-  },
-  "packages/mcp-tools/src/goldens.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
     }
   },
   "packages/mcp-tools/src/http.ts": {
@@ -3987,11 +3937,6 @@
   "packages/mcp-tools/test/hote-goldens.ts": {
     "elpis/no-python-shim": {
       "count": 1
-    }
-  },
-  "packages/mcp-tools/test/protocole.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
     }
   },
   "packages/mcp-tools/test/ressources-arguments.test.ts": {

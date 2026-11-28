@@ -2,34 +2,22 @@
 /** apps/core/src/context/config-contexte.ts — textes et réglages injectés au LLM (`context_config.json`), chargés au démarrage : défaut = littéral de l'appelant. */
 import { readFileSync } from "node:fs";
 
+import { comparePointsDeCode, bestEffort, isErrno, warnThrottled } from "@elpis/common";
 import {
-  comparePointsDeCode,
-  ErreurPython,
-  bestEffort,
-  estErreurPython,
-  isErrno,
-  strPy,
-  veritePy,
-  estDict,
-  exigerDict,
-  iterPy,
-  lire,
-  warnThrottled,
-  intPy,
-  floatPy,
-  ouPy,
-} from "@elpis/common";
-import {
-  asStr,
-  CHARS_PER_TOKEN,
   cheminContextConfig,
   config,
-  deepGet,
-  outilsEteints,
+  errorLabelOf,
+  parseContextConfig,
   readJsonFile,
+  readTextNode,
   resolveRel,
+  textNodeAt,
+  toolEntryOf,
+  toolsSwitchedOff,
+  trimWhiteSpace,
+  UNREADABLE,
 } from "@elpis/config";
-import type { Dict } from "@elpis/common";
+import type { ContextConfigFile, ErrorLabel, TextNode, TextPath } from "@elpis/config";
 
 import { journal } from "../journal";
 import { getCategories, manifestSource } from "../tools/categories";
@@ -51,128 +39,114 @@ function lirePrompt(chemin: string): string {
   }
 }
 
-/** Texte d'un nœud : chaîne telle quelle, `{"file"}` lu sous la racine (repli `inline`), `{"inline"}`, sinon `defaut`. */
-export function resolveText(node: unknown, defaut = ""): string {
-  if (node === null || node === undefined) return defaut;
-  if (typeof node === "string") return node;
-  if (!estDict(node)) return defaut;
-  const fichier = lire(node, "file");
-  if (veritePy(fichier)) {
-    const texte = lirePrompt(resolveRel(strPy(fichier), config.PROJECT_ROOT));
-    if (texte.trim()) return texte;
+/** Text of a node: the text as written; a file read under the root, its inline text when the file is missing or blank; otherwise `defaut`. */
+function nodeText(node: TextNode | null | undefined, defaut: string): string {
+  if (!node) return defaut;
+  if (node.kind === "text") return node.text;
+  if (node.file !== null) {
+    const text = lirePrompt(resolveRel(node.file, config.PROJECT_ROOT));
+    if (trimWhiteSpace(text)) return text;
   }
-  return asStr(lire(node, "inline"), defaut);
+  return node.inline !== null && trimWhiteSpace(node.inline) !== "" ? node.inline : defaut;
 }
 
-function entierOuZero(v: unknown): number {
-  try {
-    return intPy(v);
-  } catch (e) {
-    if (!estErreurPython(e, "TypeError", "ValueError", "OverflowError")) throw e;
-    return 0;
-  }
+/** Texte d'un nœud : chaîne telle quelle, `{"file"}` lu sous la racine (repli `inline`), `{"inline"}`, sinon `defaut`. */
+export function resolveText(node: unknown, defaut = ""): string {
+  return nodeText(readTextNode(node), defaut);
+}
+
+/** The text of a node that overrides a literal: a blank or absent text keeps `fallback`. */
+function overrideText(node: TextNode | null | undefined, fallback: string): string {
+  if (!node) return fallback;
+  const text = nodeText(node, fallback);
+  return trimWhiteSpace(text) ? text : fallback;
 }
 
 /** Accès typés à `context_config.json`, résolution des textes, interrupteurs d'outils et gating par catégorie. */
 export class ContextConfig {
-  readonly raw: Dict;
+  /** The file as the shared schema reads it, deep-frozen. */
+  readonly view: ContextConfigFile;
   readonly tpc: number;
 
   constructor(raw: unknown) {
-    this.raw = (veritePy(raw) ? raw : {}) as Dict;
-    const defaut = 1.0 / CHARS_PER_TOKEN;
-    this.tpc =
-      bestEffort("[context] tokens per char", () =>
-        floatPy(deepGet(this.raw, "budgets.tokens_per_char", defaut)),
-      ) ?? defaut;
-  }
-
-  get(chemin: string, defaut: unknown = null): unknown {
-    return deepGet(this.raw, chemin, defaut);
+    const { file, fallbacks } = parseContextConfig(raw);
+    this.view = file;
+    this.tpc = file.budgets.tokens_per_char;
+    for (const f of fallbacks) log.warn(`key ${f.path || "(file)"}: ${f.reason}`);
   }
 
   /** Résolution brute : `""` rendu tel quel (« omettre »). */
-  text(chemin: string, defaut = ""): string {
-    return resolveText(deepGet(this.raw, chemin, null), defaut);
+  text(chemin: TextPath, defaut = ""): string {
+    return nodeText(textNodeAt(this.view, chemin), defaut);
   }
 
   /** Valeur vide ou absente → `fallback` (le littéral du code) ; seule une valeur non vide surcharge. */
-  override(chemin: string, fallback = ""): string {
-    const node = deepGet(this.raw, chemin, null);
-    if (node === null || node === undefined) return fallback;
-    const texte = resolveText(node, fallback);
-    return texte && texte.trim() ? texte : fallback;
+  override(chemin: TextPath, fallback = ""): string {
+    return overrideText(textNodeAt(this.view, chemin), fallback);
   }
 
-  /** Faux seulement si `tools.<name>.enabled` est explicitement faux. */
+  /** On unless the file switches the tool off: `enabled` absent is on; `false`, `0`, an off word, `null`, blank text or an unreadable value is off. */
   toolEnabled(name: string): boolean {
-    return veritePy(deepGet(this.raw, `tools.${name}.enabled`, true));
+    return toolEntryOf(this.view, name)?.enabled ?? true;
   }
 
-  /** Noms marqués `tools.<nom>.enabled: false` (retirés nativement par le serveur MCP au démarrage). */
+  /** Names whose switch reads as off: the tool host's switch set too. */
   disabledTools(): Set<string> {
-    return outilsEteints(this.raw);
+    return toolsSwitchedOff(this.view);
   }
 
   toolDescription(name: string, fallback = ""): string {
-    return this.override(`tools.${name}.description`, fallback);
-  }
-
-  /** Nœud brut de `budgets` (nombres, pas de texte), ou `null`. */
-  budgetRaw(key: string): unknown {
-    return deepGet(this.raw, `budgets.${key}`, null);
+    return overrideText(toolEntryOf(this.view, name)?.description, fallback);
   }
 
   /** Délai par outil en secondes ; 0 = pas de surcharge (le défaut global s'applique). */
   toolTimeoutS(name: string): number {
-    let v: number;
-    try {
-      v = floatPy(ouPy(deepGet(this.raw, `tools.${name}.timeout_s`, 0), 0));
-    } catch (e) {
-      if (!estErreurPython(e, "TypeError", "ValueError")) throw e;
-      v = 0;
-    }
-    return v > 0 ? v : 0;
+    return toolEntryOf(this.view, name)?.timeout_s ?? 0;
+  }
+
+  /** Message and fix that replace the wording of error `code`, or null. */
+  errorLabel(code: string): ErrorLabel | null {
+    return errorLabelOf(this.view, code);
   }
 
   gatingEnabled(): boolean {
-    return veritePy(deepGet(this.raw, "tool_gating.enabled", false));
+    return this.view.tool_gating.enabled;
   }
 
-  /** Vrai si une catégorie listée dans `tool_gating.gated` (`keyword:a,b`) n'a aucun de ses mots-clés dans le texte. */
+  /** True when a category of `tool_gating.gated` (`keyword:a,b`) has none of its keywords in the text; an unreadable gate keeps it gated. */
   categoryGatedOut(category: string | null | undefined, keywordsText: string | null = ""): boolean {
     if (!category || !this.gatingEnabled()) return false;
-    const regle = lire(exigerDict(ouPy(deepGet(this.raw, "tool_gating.gated", {}), {})), category);
-    if (regle === null || regle === undefined) return false;
-    const texte = strPy(regle);
-    if (!texte.startsWith("keyword:")) return false;
-    const mots = texte
+    const gated = this.view.tool_gating.gated;
+    if (gated === UNREADABLE) return true;
+    const regle = Object.hasOwn(gated, category) ? gated[category] : undefined;
+    if (regle === UNREADABLE) return true;
+    if (regle === undefined || !regle.startsWith("keyword:")) return false;
+    const mots = regle
       .slice("keyword:".length)
       .split(",")
-      .filter((k) => k.trim() !== "")
-      .map((k) => k.trim().toLowerCase());
+      .map(trimWhiteSpace)
+      .filter((k) => k !== "")
+      .map((k) => k.toLowerCase());
     const bas = (keywordsText || "").toLowerCase();
     return !mots.some((k) => bas.includes(k));
   }
 
   /** Estimation en tokens : `s.length` (unités UTF-16) × `budgets.tokens_per_char` (sinon 1/`CHARS_PER_TOKEN`). */
   estTokens(s: string | null | undefined): number {
-    return intPy((s || "").length * this.tpc);
+    return Math.trunc((s || "").length * this.tpc);
   }
 
   /** Budgets d'avertissement au chargement (`fail_on_overrun` lève), puis signal du gating inerte. */
   validate(): void {
-    const echec = veritePy(this.get("budgets.fail_on_overrun", false));
-    for (const [cheminTexte, cheminBudget] of [
-      ["system_prompt", "budgets.warn_system_total"],
-      ["compression.system_prompt", "budgets.warn_compression_summary"],
+    for (const [cheminTexte, budget] of [
+      ["system_prompt", this.view.budgets.warn_system_total],
+      ["compression.system_prompt", this.view.budgets.warn_compression_summary],
     ] as const) {
-      const budget = entierOuZero(this.get(cheminBudget, 0));
       if (budget <= 0) continue;
       const n = this.estTokens(this.text(cheminTexte));
       if (n <= budget) continue;
       const message = `${cheminTexte}: ~${n} tok > budget ${budget}`;
-      if (echec) throw new ErreurPython("ValueError", `[context_config] ${message}`);
+      if (this.view.budgets.fail_on_overrun) throw new Error(`[context_config] ${message}`);
       log.warn(message);
     }
     this.signalerGatingInerte();
@@ -180,22 +154,15 @@ export class ContextConfig {
 
   /** `tool_gating.gated` n'a aucun effet (gating par mots-clés non câblé) : le dire une fois au chargement. */
   private signalerGatingInerte(): void {
-    try {
-      if (!this.gatingEnabled()) return;
-      const gated = ouPy(deepGet(this.raw, "tool_gating.gated", {}), {});
-      if (!veritePy(gated)) return;
-      const elements = iterPy(gated);
-      if (elements === null) throw new ErreurPython("TypeError", "object of this type has no len()");
-      const noms = elements.map(strPy);
-      log.warn(
-        `tool_gating.gated liste ${elements.length} catégorie(s) (${[...noms].sort(comparePointsDeCode).join(", ")}) ` +
-          "mais le gating par mots-clés n'est PAS câblé : aucune catégorie ne sera masquée. Réglage sans effet — " +
-          "utilisez les toggles du panneau Outils, ou tools.<nom>.enabled=false pour retirer un outil.",
-      );
-      this.signalerCategoriesInconnues(noms);
-    } catch (e) {
-      log.debug({ err: e }, "contrôle tool_gating ignoré");
-    }
+    const gated = this.view.tool_gating.gated;
+    const noms = gated === UNREADABLE ? [] : Object.keys(gated);
+    if (!this.gatingEnabled() || noms.length === 0) return;
+    log.warn(
+      `tool_gating.gated liste ${noms.length} catégorie(s) (${[...noms].sort(comparePointsDeCode).join(", ")}) ` +
+        "mais le gating par mots-clés n'est PAS câblé : aucune catégorie ne sera masquée. Réglage sans effet — " +
+        "utilisez les toggles du panneau Outils, ou tools.<nom>.enabled=false pour retirer un outil.",
+    );
+    this.signalerCategoriesInconnues(noms);
   }
 
   /** Noms de `gated` absents du registre ; registre vide ou illisible : rien à dire. */
@@ -215,13 +182,11 @@ export class ContextConfig {
 
 /** `_load()` : `{}` si le fichier manque (replis partout) ; un échec de validation ne lève que sous `fail_on_overrun`. */
 export function chargerContextConfig(chemin: string = CONTEXT_CONFIG_PATH): ContextConfig {
-  const brut = readJsonFile(chemin);
-  const cfg = new ContextConfig(brut);
+  const cfg = new ContextConfig(readJsonFile(chemin));
   try {
     cfg.validate();
   } catch (e) {
-    const budgets = Object.hasOwn(brut, "budgets") ? brut["budgets"] : {};
-    if (veritePy(lire(exigerDict(budgets), "fail_on_overrun"))) throw e;
+    if (cfg.view.budgets.fail_on_overrun) throw e;
     log.error({ err: e }, "validation soft-failed");
   }
   return cfg;

@@ -3,9 +3,8 @@
 import { brancherJournal, journalStderr } from "@elpis/common";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { brancherSurchargesErreurs, err, Heartbeat, unicodeTwinWarning } from "../src/boite";
+import { brancherSurchargesErreurs, err, Heartbeat } from "../src/boite";
 import type { ContexteAppel } from "../src/contexte";
-import { warnUnlessAbsent } from "../src/absence";
 import { decoderCurseur } from "../src/serveur";
 
 let warnings: string[] = [];
@@ -33,20 +32,6 @@ describe("environment limits", () => {
     const limites = await import("../src/limites");
     expect(limites.RATE_RPS).toBe(20);
     expect(warnings.some((w) => w.includes("MCP_TOOL_RATE_LIMIT_RPS"))).toBe(true);
-  });
-});
-
-describe("filesystem probes", () => {
-  it("warnUnlessAbsent is silent for a missing path and warns for other failures", () => {
-    warnUnlessAbsent("[test] absent", Object.assign(new Error("gone"), { code: "ENOENT" }));
-    expect(warnings).toEqual([]);
-    warnUnlessAbsent("[test] denied", Object.assign(new Error("denied"), { code: "EACCES" }));
-    expect(warnings).toHaveLength(1);
-  });
-
-  it("the unicode twin check on a missing path stays silent and returns no warning text", () => {
-    expect(unicodeTwinWarning("/nonexistent/elpis-x/y", "/nonexistent/elpis-x")).toBeNull();
-    expect(warnings).toEqual([]);
   });
 });
 

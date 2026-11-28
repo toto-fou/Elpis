@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: MIT
 /** packages/mcp-tools/test/characterization-readers.test.ts — how the package reads its environment variables, the `_meta` of a call, token claims, delegation grants, introspection replies and error overrides; one table per source, form to outcome. */
 import type { Dict } from "@elpis/common";
+import type * as Boite from "../src/boite";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { JetonAcces } from "../src/contexte";
 import { jetonDelegue, VerificateurJetons } from "../src/jetons";
+import type { IdentiteJeton } from "../src/jetons";
+import { delegatedGrantSchema, parseTokenClaims } from "../src/token-claims-schema";
+import type { TokenClaims } from "../src/token-claims-schema";
 import { famillesCachees } from "../src/portee";
 import { ClientBrut, outilsGit, outilsMemoire, outilsTodo } from "./aides";
 
@@ -16,7 +20,7 @@ afterEach(() => {
 const setEnv = (name: string, value: string | undefined): void => {
   vi.stubEnv(name, value);
 };
-const loadBoite = async (): Promise<typeof import("../src/boite")> => {
+const loadBoite = async (): Promise<typeof Boite> => {
   vi.resetModules();
   return import("../src/boite");
 };
@@ -37,7 +41,7 @@ describe("environment variables", () => {
     ["-4", 1],
     ["abc", 6000],
     ["12.5", 6000],
-    ["1_500", 1500],
+    ["1_500", 6000],
   ];
   it.each(TEXT_BUDGET)("TOOL_TEXT_BUDGET %j", async (value, expected) => {
     setEnv("TOOL_TEXT_BUDGET", value);
@@ -55,8 +59,8 @@ describe("environment variables", () => {
     ["-5", -5],
     ["1e1", 10],
     ["abc", 15],
-    ["nan", Number.NaN],
-    ["inf", Number.POSITIVE_INFINITY],
+    ["nan", 15],
+    ["inf", 15],
     ["1_5", 15],
   ];
   it.each(HEARTBEAT)("ELPIS_TOOL_HEARTBEAT_S %j", async (value, expected) => {
@@ -97,7 +101,7 @@ describe("environment variables", () => {
   });
 });
 
-const meta = (value: unknown): Parameters<Awaited<typeof import("../src/boite")>["readMetaField"]>[0] => ({
+const meta = (value: unknown): Parameters<typeof Boite.readMetaField>[0] => ({
   meta: { f: value },
 });
 
@@ -108,13 +112,13 @@ describe("readMetaField", () => {
     ["empty text", "", null],
     ["blank text", " ", " "],
     ["null", null, null],
-    ["integer", 5, "5"],
+    ["integer", 5, null],
     ["zero", 0, null],
-    ["true", true, "True"],
+    ["true", true, null],
     ["false", false, null],
-    ["list", ["a"], "['a']"],
+    ["list", ["a"], null],
     ["empty list", [], null],
-    ["object", { a: 1 }, "{'a': 1}"],
+    ["object", { a: 1 }, null],
   ];
   it.each(FORMS)("%s", async (_label, value, expected) => {
     const { readMetaField } = await loadBoite();
@@ -130,7 +134,7 @@ describe("readMetaField", () => {
   });
 });
 
-const access = (claims: Dict, clientId = "cid"): JetonAcces => ({
+const access = (claims: TokenClaims, clientId = "cid"): JetonAcces => ({
   token: "t",
   client_id: clientId,
   scopes: [],
@@ -139,21 +143,13 @@ const access = (claims: Dict, clientId = "cid"): JetonAcces => ({
 });
 
 describe("tokenIdentity", () => {
-  const FORMS: [string, Dict, string | null][] = [
+  const FORMS: [string, TokenClaims, string | null][] = [
     ["client token", { username: "alice", trusted_meta: false }, "alice"],
     ["service token", { trusted_meta: true }, null],
     ["service token with a name", { username: "alice", trusted_meta: true }, null],
     ["no name: the client id", { trusted_meta: false }, "cid"],
     ["empty name: the client id", { username: "", trusted_meta: false }, "cid"],
     ["claims empty", {}, "cid"],
-    ["trusted_meta as a text", { username: "alice", trusted_meta: "yes" }, null],
-    ["trusted_meta as a number", { username: "alice", trusted_meta: 1 }, null],
-    ["trusted_meta as the text false", { username: "alice", trusted_meta: "false" }, null],
-    ["trusted_meta as null", { username: "alice", trusted_meta: null }, "alice"],
-    ["trusted_meta as zero", { username: "alice", trusted_meta: 0 }, "alice"],
-    ["name as a number", { username: 5 }, "5"],
-    ["name as a list", { username: ["a"] }, "['a']"],
-    ["name as null", { username: null }, "cid"],
   ];
   it.each(FORMS)("%s", async (_label, claims, expected) => {
     const { tokenIdentity } = await loadBoite();
@@ -164,41 +160,54 @@ describe("tokenIdentity", () => {
     const { tokenIdentity } = await loadBoite();
     expect(tokenIdentity()).toBeNull();
   });
+  it.each([
+    ["trusted_meta as a text", { username: "alice", trusted_meta: "yes" }],
+    ["trusted_meta as a number", { username: "alice", trusted_meta: 1 }],
+    ["trusted_meta as null", { username: "alice", trusted_meta: null }],
+    ["name as a number", { username: 5 }],
+    ["name as a list", { username: ["a"] }],
+    ["name as null", { username: null }],
+  ])("claims of another type are refused: %s", (_label, claims) => {
+    expect(() => parseTokenClaims(claims)).toThrow("token claims unreadable");
+  });
 });
 
 describe("famillesCachees", () => {
-  const hidden = (claims: Dict): string[] => [...famillesCachees(claims, null)].sort();
+  const hidden = (claims: TokenClaims): string[] => [...famillesCachees(claims, null)].sort();
   const ALL = hidden({ client_kind: "tools" });
   const without = (...kept: string[]): string[] => ALL.filter((f) => !kept.includes(f));
 
-  const FORMS: [string, Dict, string[]][] = [
+  const FORMS: [string, TokenClaims, string[]][] = [
     ["no families", {}, []],
     ["list of two", { families: ["git", "fs"] }, without("git", "fs")],
     ["empty list", { families: [] }, []],
     ["empty list, delegated", { families: [], delegated: true }, ALL],
-    ["empty list, delegated as a text", { families: [], delegated: "yes" }, ALL],
-    ["empty list, delegated as one", { families: [], delegated: 1 }, ALL],
-    ["empty list, delegated as the text false", { families: [], delegated: "false" }, ALL],
-    ["empty list, delegated as zero", { families: [], delegated: 0 }, []],
+    ["empty list, not delegated", { families: [], delegated: false }, []],
     ["tools kind without families", { client_kind: "tools" }, ALL],
     ["tools kind, list", { client_kind: "tools", families: ["git"] }, without("git")],
     ["tools kind, empty list", { client_kind: "tools", families: [] }, ALL],
-    ["text instead of a list", { families: "git" }, []],
-    ["text instead of a list, tools kind", { families: "git", client_kind: "tools" }, ALL],
-    ["numbers in the list", { families: [5, "git"] }, without("git")],
-    ["null in the list", { families: [null, "git"] }, without("git")],
-    ["object instead of a list", { families: { git: 1 } }, []],
   ];
   it.each(FORMS)("%s", (_label, claims, expected) => {
     expect(hidden(claims)).toEqual(expected);
   });
+  it.each([
+    ["delegated as a text", { families: [], delegated: "yes" }],
+    ["delegated as one", { families: [], delegated: 1 }],
+    ["text instead of a list", { families: "git" }],
+    ["numbers in the list", { families: [5, "git"] }],
+    ["null in the list", { families: [null, "git"] }],
+    ["object instead of a list", { families: { git: 1 } }],
+  ])("claims of another type are refused: %s", (_label, claims) => {
+    expect(() => parseTokenClaims(claims)).toThrow("token claims unreadable");
+  });
 });
 
+type DelegatedGrantInput = Parameters<typeof jetonDelegue>[1];
+
 describe("jetonDelegue", () => {
-  const read = (grant: Dict): Dict => ({ ...jetonDelegue("dlg_x", grant) }) as unknown as Dict;
-  const FORMS: [string, Dict, { client_id: string; claims: Dict }][] = [
+  const FORMS: [string, DelegatedGrantInput, { client_id: string; claims: Dict }][] = [
     [
-      "complete",
+      "tools kind",
       { sub: "alice", uid: 3, kind: "tools", families: ["git"] },
       {
         client_id: "tools:alice",
@@ -214,133 +223,79 @@ describe("jetonDelegue", () => {
       },
     ],
     [
-      "absent fields",
-      { sub: "dan" },
+      "empty kind",
+      { sub: "dan", uid: 0, kind: "", families: [] },
       { client_id: ":dan", claims: { username: "dan", client_kind: "", user_id: 0, families: [] } },
-    ],
-    [
-      "null sub",
-      { sub: null, uid: 0, kind: "tools" },
-      { client_id: "tools:", claims: { username: "", client_kind: "tools", user_id: 0, families: [] } },
-    ],
-    [
-      "uid as text",
-      { sub: "eve", uid: "7", kind: "tools", families: [] },
-      { client_id: "tools:eve", claims: { username: "eve", client_kind: "tools", user_id: 7, families: [] } },
-    ],
-    [
-      "uid unreadable",
-      { sub: "eve", uid: "x", kind: "tools", families: [] },
-      { client_id: "tools:eve", claims: { username: "eve", client_kind: "tools", user_id: 0, families: [] } },
-    ],
-    [
-      "uid as a fraction",
-      { sub: "eve", uid: 2.7, kind: "tools", families: [] },
-      { client_id: "tools:eve", claims: { username: "eve", client_kind: "tools", user_id: 2, families: [] } },
-    ],
-    [
-      "families null",
-      { sub: "eve", uid: 1, kind: "tools", families: null },
-      { client_id: "tools:eve", claims: { username: "eve", client_kind: "tools", user_id: 1, families: [] } },
-    ],
-    [
-      "families as text",
-      { sub: "eve", uid: 1, kind: "tools", families: "git" },
-      { client_id: "tools:eve", claims: { username: "eve", client_kind: "tools", user_id: 1, families: [] } },
-    ],
-    [
-      "families with numbers",
-      { sub: "eve", uid: 1, kind: "tools", families: [5, "git"] },
-      {
-        client_id: "tools:eve",
-        claims: { username: "eve", client_kind: "tools", user_id: 1, families: ["5", "git"] },
-      },
-    ],
-    [
-      "sub as a number",
-      { sub: 5, uid: 1, kind: "tools", families: [] },
-      { client_id: "tools:5", claims: { username: "5", client_kind: "tools", user_id: 1, families: [] } },
     ],
   ];
   it.each(FORMS)("%s", (_label, grant, expected) => {
-    const token = read(grant);
-    expect(token["client_id"]).toBe(expected.client_id);
-    expect(token["claims"]).toMatchObject({
+    const token = jetonDelegue("dlg_x", grant);
+    expect(token.client_id).toBe(expected.client_id);
+    expect(token.claims).toEqual({
       ...expected.claims,
       trusted_meta: false,
       delegated: true,
       scopes: ["local-tools"],
     });
   });
+  it.each([
+    ["absent fields", { sub: "dan" }],
+    ["null sub", { sub: null, uid: 0, kind: "tools", families: [] }],
+    ["uid as text", { sub: "eve", uid: "7", kind: "tools", families: [] }],
+    ["uid as a fraction", { sub: "eve", uid: 2.7, kind: "tools", families: [] }],
+    ["families null", { sub: "eve", uid: 1, kind: "tools", families: null }],
+    ["families as text", { sub: "eve", uid: 1, kind: "tools", families: "git" }],
+    ["families with a number", { sub: "eve", uid: 1, kind: "tools", families: [5, "git"] }],
+    ["sub as a number", { sub: 5, uid: 1, kind: "tools", families: [] }],
+  ])("a grant that is not what delegationToken signs is refused: %s", (_label, grant) => {
+    expect(delegatedGrantSchema.safeParse(grant).success).toBe(false);
+  });
 });
 
 describe("introspection reply of a remote host", () => {
-  const verify = async (reply: unknown): Promise<JetonAcces | null> => {
+  const verify = async (reply: IdentiteJeton | null): Promise<JetonAcces | null> => {
     const v = new VerificateurJetons({
       table: new Map(),
-      introspection: { actif: true, introspectToken: () => Promise.resolve(reply as { username: unknown }) },
+      introspection: { actif: true, introspectToken: () => Promise.resolve(reply) },
     });
     return v.verifier("ept_remote");
   };
-  const FORMS: [string, unknown, { client_id: string; families: unknown } | null][] = [
+  const FORMS: [string, IdentiteJeton | null, { client_id: string; families: string[] } | null][] = [
     [
       "complete",
       { username: "carl", kind: "tools", families: ["git"] },
       { client_id: "tools:carl", families: ["git"] },
     ],
-    ["no families", { username: "carl", kind: "tools" }, { client_id: "tools:carl", families: [] }],
     [
-      "families null",
-      { username: "carl", kind: "tools", families: null },
+      "no families",
+      { username: "carl", kind: "tools", families: [] },
       { client_id: "tools:carl", families: [] },
     ],
-    [
-      "families as text",
-      { username: "carl", kind: "tools", families: "git" },
-      { client_id: "tools:carl", families: [] },
-    ],
-    [
-      "families with a number",
-      { username: "carl", kind: "tools", families: [5] },
-      { client_id: "tools:carl", families: ["5"] },
-    ],
-    ["other kind", { username: "carl", kind: "vision" }, null],
-    ["no kind", { username: "carl" }, null],
-    ["kind as a number", { username: "carl", kind: 5 }, null],
-    ["kind as the text tools in a list", { username: "carl", kind: ["tools"] }, null],
-    ["empty name", { username: " ", kind: "tools" }, null],
-    ["name as a number", { username: 5, kind: "tools" }, null],
-    ["reply is null", null, null],
-    ["reply is a text", "carl", null],
+    ["other kind", { username: "carl", kind: "vision", families: [] }, null],
+    ["no kind", { username: "carl", kind: "", families: [] }, null],
+    ["blank name", { username: " ", kind: "tools", families: [] }, null],
+    ["no reply", null, null],
   ];
   it.each(FORMS)("%s", async (_label, reply, expected) => {
     const token = await verify(reply);
     if (expected === null) expect(token).toBeNull();
     else {
       expect(token?.client_id).toBe(expected.client_id);
-      expect(token?.claims["families"]).toEqual(expected.families);
+      expect(token?.claims.families).toEqual(expected.families);
     }
   });
 });
 
 describe("the service token of a table", () => {
-  const FORMS: [string, unknown, boolean][] = [
+  const FORMS: [string, boolean | undefined, boolean][] = [
     ["true", true, true],
     ["false", false, false],
     ["absent", undefined, false],
-    ["one", 1, true],
-    ["zero", 0, false],
-    ["text yes", "yes", true],
-    ["text false", "false", true],
-    ["empty text", "", false],
-    ["null", null, false],
-    ["empty list", [], false],
-    ["object", { a: 1 }, true],
   ];
   it.each(FORMS)("trusted_meta %s", async (_label, value, trusted) => {
-    const claims: Dict = { client_id: "elpis-app", scopes: ["local-tools"] };
-    if (value !== undefined) claims["trusted_meta"] = value;
-    const table = new Map<string, Dict>([["tok-service", claims]]);
+    const claims: TokenClaims = { client_id: "elpis-app", scopes: ["local-tools"] };
+    if (value !== undefined) claims.trusted_meta = value;
+    const table = new Map<string, TokenClaims>([["tok-service", claims]]);
     const { delegationToken } = await import("@elpis/mcp");
     const v = new VerificateurJetons({ table, maintenant: () => 1_000_000 });
     const grant = delegationToken({ username: "alice", kind: "tools" }, "tok-service", { now: 1_000_000 });
@@ -353,9 +308,9 @@ describe("error text overrides", () => {
     ["both texts", { message: "M", fix: "F" }, { message: "M", fix: "F" }],
     ["message only", { message: "M" }, { message: "M" }],
     ["empty message", { message: "", fix: "F" }, { message: "orig", fix: "F" }],
-    ["message as a number", { message: 5 }, { message: 5 as unknown as string }],
-    ["message as true", { message: true }, { message: true as unknown as string }],
-    ["fix as a list", { fix: ["a"] }, { message: "orig", fix: ["a"] as unknown as string }],
+    ["message as a number", { message: 5 }, { message: "orig" }],
+    ["message as true", { message: true }, { message: "orig" }],
+    ["fix as a list", { fix: ["a"] }, { message: "orig" }],
     ["not an object", "text", { message: "orig" }],
     ["null", null, { message: "orig" }],
     ["list", [1], { message: "orig" }],
@@ -388,16 +343,9 @@ describe("error text overrides", () => {
 });
 
 describe("clipText", () => {
-  const FORMS: [string, unknown, string][] = [
-    ["short text", "abc", "abc"],
-    ["null", null, ""],
-    ["undefined", undefined, ""],
-    ["number", 5, "5"],
-    ["true", true, "True"],
-    ["list", [1], "[1]"],
-  ];
-  it.each(FORMS)("%s", async (_label, value, expected) => {
+  it("short text is kept as it is", async () => {
     const { clipText } = await loadBoite();
-    expect(clipText(value)).toBe(expected);
+    expect(clipText("abc")).toBe("abc");
+    expect(clipText("")).toBe("");
   });
 });

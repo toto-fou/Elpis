@@ -3931,7 +3931,7 @@
   },
   "packages/mcp-tools/src/boite.ts": {
     "elpis/no-python-shim": {
-      "count": 17
+      "count": 7
     }
   },
   "packages/mcp-tools/src/contenu-elide.ts": {
@@ -3954,24 +3954,9 @@
       "count": 11
     }
   },
-  "packages/mcp-tools/src/jetons.ts": {
-    "elpis/no-python-shim": {
-      "count": 3
-    }
-  },
-  "packages/mcp-tools/src/limites.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
-  "packages/mcp-tools/src/portee.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
   "packages/mcp-tools/src/serveur.ts": {
     "elpis/no-python-shim": {
-      "count": 11
+      "count": 8
     }
   },
   "packages/mcp-tools/src/texte.ts": {

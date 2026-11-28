@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/admin/routes-vue.ts — console : vue d'ensemble, réglages en attente de redémarrage, journaux récents et terminaux (admin/overview.py, logs.py, system.py). */
 import { ligneUtilisateur } from "@elpis/auth";
-import { bestEffort, floatPy, HttpError, intPy, warnThrottled } from "@elpis/common";
+import { bestEffort, HttpError, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import type { FastifyReply, FastifyRequest } from "fastify";
@@ -14,7 +14,7 @@ import type { EntreeHistorique } from "../events/systeme";
 import type { Journal } from "../journal";
 import type { Acces, DefinitionRoute, Famille, Traitement } from "../routes";
 import { utilisateur } from "../accounts/routes";
-import { entrees, parametreRequete, py, reponseJsonPy } from "@elpis/http";
+import { intParam, numberParam, parseParams, textParam } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 import type { CoreContext } from "../core-module";
 import { lireStatutMain, restartPaths, SOURCE_REDEMARRAGE } from "../events";
@@ -43,8 +43,7 @@ function route(methode: "GET", chemin: string, acces: Acces, traiter: Traitement
 }
 
 /** `_csv` : valeurs d'un paramètre séparées par des virgules, `null` s'il est absent ou vide. */
-function liste(requete: FastifyRequest, nom: string): string[] | null {
-  const v = parametreRequete(requete, nom);
+function liste(v: string | undefined): string[] | null {
   if (!v) return null;
   return v
     .split(",")
@@ -85,14 +84,14 @@ export function creerFamilleAdminVue(dep: DependancesAdminVue): Famille {
     }
   }
 
-  async function vueDEnsemble(req: FastifyRequest, rep: FastifyReply): Promise<FastifyReply> {
+  async function vueDEnsemble(req: FastifyRequest): Promise<Dict> {
     const r = await role(req);
-    const { refresh } = entrees(req, { query: { refresh: py.int().defaut(0) } }).query;
+    const { refresh } = parseParams(req, { query: { refresh: intParam().default(0) } }).query;
     await rafraichir(Boolean(refresh) && r === 1);
     const data: Dict = { ...(cache.data as Dict) };
     data["role"] = r === 1 ? "admin" : "moderator";
     if (r !== 1) data["alerts"] = alertesPourModerateur(data["alerts"] as Dict[]);
-    return reponseJsonPy(rep, data);
+    return data;
   }
 
   async function etatRedemarrage(req: FastifyRequest): Promise<Dict> {
@@ -104,25 +103,21 @@ export function creerFamilleAdminVue(dep: DependancesAdminVue): Famille {
     return { paths: chemins, pending: attente };
   }
 
-  async function journauxRecents(req: FastifyRequest, rep: FastifyReply): Promise<FastifyReply> {
-    let limite: number;
-    try {
-      limite = Math.max(1, Math.min(intPy(parametreRequete(req, "limit") ?? "500"), 5000));
-    } catch {
-      limite = 500;
-    }
-    const services = liste(req, "services");
-    const niveaux = liste(req, "levels");
-    const categories = liste(req, "categories");
-    let depuis: number | null = null;
-    const brut = parametreRequete(req, "since_ts");
-    if (brut !== null) {
-      try {
-        depuis = floatPy(brut);
-      } catch {
-        depuis = null;
-      }
-    }
+  async function journauxRecents(req: FastifyRequest, rep: FastifyReply): Promise<Dict> {
+    const { query } = parseParams(req, {
+      query: {
+        limit: intParam().default(500),
+        services: textParam().optional(),
+        levels: textParam().optional(),
+        categories: textParam().optional(),
+        since_ts: numberParam().optional(),
+      },
+    });
+    const limite = Math.max(1, Math.min(query.limit, 5000));
+    const services = liste(query.services);
+    const niveaux = liste(query.levels);
+    const categories = liste(query.categories);
+    const depuis = query.since_ts ?? null;
     let evenements: unknown[] = [];
     try {
       evenements = await lireEvenementsRecents(cheminJournalCommun(dep.racine), {
@@ -144,24 +139,21 @@ export function creerFamilleAdminVue(dep: DependancesAdminVue): Famille {
       warnThrottled("[admin] recent log buffer unreadable", e);
       anciens = [];
     }
-    return reponseJsonPy(
-      rep,
-      {
-        logs: anciens,
-        events: evenements,
-        filters_applied: {
-          limit: limite,
-          services,
-          levels: niveaux,
-          categories,
-          since_ts: depuis,
-        },
-        available_services: ["main", "admin"],
-        available_levels: ["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"],
-        available_categories: ["http", "auth", "admin", "security", "system", "app"],
+    void rep.headers({ "Cache-Control": "no-cache" });
+    return {
+      logs: anciens,
+      events: evenements,
+      filters_applied: {
+        limit: limite,
+        services,
+        levels: niveaux,
+        categories,
+        since_ts: depuis,
       },
-      { "Cache-Control": "no-cache" },
-    );
+      available_services: ["main", "admin"],
+      available_levels: ["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"],
+      available_categories: ["http", "auth", "admin", "security", "system", "app"],
+    };
   }
 
   /** Terminaux de ce process : le process admin n'en héberge aucun (ils vivent dans main et l'hôte d'outils). */

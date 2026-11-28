@@ -204,14 +204,7 @@ describe("file routes of the editor", () => {
       "/api/sandbox/grep": [EMPTY_QUERY, EMPTY_QUERY, ...Array(5).fill('400 "Body JSON requis"'), E500],
       "/api/sandbox/lint": ["200 null", "200 null", ...Array(6).fill(E500)],
       "/api/sandbox/git/clone": [NO_URL, NO_URL, ...Array(6).fill(E500)],
-      "/api/sandbox/office/prepare": [
-        ...Array(3).fill(UNSUPPORTED),
-        INVALID,
-        INVALID,
-        INVALID,
-        UNSUPPORTED,
-        INVALID,
-      ],
+      "/api/sandbox/office/prepare": [UNSUPPORTED, UNSUPPORTED, ...Array(6).fill(INVALID)],
     });
   });
 
@@ -377,7 +370,7 @@ describe("office preview cache", () => {
       mtime: 1700000000.25,
     });
     expect(readFileSync(path.join(tmp, "manifest.json"), "utf8")).toBe(
-      '{"v": 1, "key": "k", "rel": "rapports/été.docx", "kind": "docx", "size": 3, "mtime": 1700000000.25}',
+      '{"v":1,"key":"k","rel":"rapports/été.docx","kind":"docx","size":3,"mtime":1700000000.25}',
     );
   });
 
@@ -401,7 +394,7 @@ describe("office preview cache", () => {
     expect(got).toEqual({
       valid: read,
       "UTF-8 with a byte order mark": read,
-      "NaN for the size": { ...read, size: NaN },
+      "NaN for the size": null,
       "invalid UTF-8 in a text": null,
     });
   });

@@ -449,13 +449,13 @@ describe.skipIf(!PYTHON)("routes des aperçus Office (agent Python sans conteneu
     expect(readFileSync(path.join(work, "docs", "s.xlsx")).equals(classeur)).toBe(true);
   });
 
-  it("manifeste au format du Python (relu par lui)", async () => {
+  it("the manifest is JSON Python reads too, its date a float", async () => {
     const d = (await preparer("docs/t.xlsx")).corps;
     const brut = readFileSync(
       path.join(dossier, "cache", "u", "alice", String(d["key"]), "manifest.json"),
       "utf-8",
     );
-    expect(brut.startsWith('{"v": 1, "key": ')).toBe(true);
+    expect(brut.startsWith('{"v":1,"key":')).toBe(true);
     const relu = runPython(
       "import json,sys; m=json.load(open(sys.argv[1])); print(m['v'], m['kind'], type(m['mtime']).__name__, m['grid']['sheets'][0]['rows'])",
       path.join(dossier, "cache", "u", "alice", String(d["key"]), "manifest.json"),

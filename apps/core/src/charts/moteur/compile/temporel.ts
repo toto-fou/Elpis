@@ -101,7 +101,10 @@ function waterfallColumns(spec: Spec): void {
   const vals = new Map(m.map((c) => [c.name, spec.rows.map((r) => num(lg(r, c.name)))] as const));
   const valeurs = (nom: string): (number | null)[] => {
     const v = vals.get(nom);
-    if (v === undefined) throw new ChartDataError(`'${nom}'`);
+    if (v === undefined)
+      throw new ChartDataError(
+        `waterfall: '${nom}' is not a numeric column: point y at the column that holds the step values (one number per row)`,
+      );
     return v;
   };
   const cumule = (cum: readonly (number | null)[], d: readonly (number | null)[]): boolean => {

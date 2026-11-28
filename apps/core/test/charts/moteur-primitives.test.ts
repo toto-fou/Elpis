@@ -47,7 +47,7 @@ import {
   SpecError,
 } from "../../src/charts/moteur/spec";
 import { dureeFois, dureeJours } from "../../src/charts/moteur/temps";
-import { RetiredRows, ruleOfCall, ruleOfFalsyValue } from "./retired-rows";
+import { RetiredRows, rewordedMessage, ruleOfCall, ruleOfFalsyValue } from "./retired-rows";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { ecrit, nombre, sansEcartsVoulus, V } from "./vecteurs-moteur";
 
@@ -190,7 +190,7 @@ describe("lecture des lignes", () => {
         };
       }
       const attendu = e.exception
-        ? { exception: { message: e.exception.message } }
+        ? { exception: { message: rewordedMessage(e.exception.message, { data: e.data }) } }
         : { lignes: e.lignes, fixes: e.fixes, warnings: e.warnings };
       expect(ecrit(obtenu), ecrit(e.data).slice(0, 80)).toBe(ecrit(attendu));
     }
@@ -248,7 +248,11 @@ describe("spécification canonique", () => {
             : { exception: { message: err instanceof Error ? err.message : String(err) } };
       }
       const { nom: _nom, args: _args, ...attendu } = e;
-      const a = ecrit(attendu.exception ? { exception: { message: attendu.exception.message } } : attendu);
+      const a = ecrit(
+        attendu.exception
+          ? { exception: { message: rewordedMessage(attendu.exception.message, e.args) } }
+          : attendu,
+      );
       retired.run(ruleOfCall(e.args), () => expect(ecrit(sansEcartsVoulus(obtenu, true)), e.nom).toBe(a));
     }
     expect(retired.counts).toEqual(RETIRED_SPECS);

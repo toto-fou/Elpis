@@ -77,13 +77,13 @@ describe("chart type lookups", () => {
     }
   });
 
-  it("an unknown type has no description: a plain Error whose text starts with the Python class name", () => {
-    expect(leve(() => toolDescription("nope"))).toEqual(["Error", "KeyError: 'nope'"]);
+  it("an unknown type has no description: a plain Error with a neutral text", () => {
+    expect(leve(() => toolDescription("nope"))).toEqual(["Error", "unknown chart type 'nope'"]);
   });
 
   it("an unknown type reaching the compiler raises the same kind of plain Error", () => {
     const spec = buildSpec({ type: "bar", data: [{ a: "x", b: 1 }] });
     spec.kind = "nope";
-    expect(leve(() => compileOption(spec))).toEqual(["Error", "KeyError: 'nope'"]);
+    expect(leve(() => compileOption(spec))).toEqual(["Error", "unknown chart type 'nope'"]);
   });
 });

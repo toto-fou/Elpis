@@ -6,7 +6,8 @@ import { z } from "zod";
 
 import { journal } from "../journal";
 import { currentTarget } from "./cible";
-import { count, parseByField } from "./engine-replies-schema";
+import { parseByField } from "./engine-replies-schema";
+import { nullishCount } from "./providers/schema-parts";
 import { monotonic } from "./llama-http";
 import { getModelContextSize } from "./modeles";
 import { engineForTarget, useEngine } from "./moteurs";
@@ -90,28 +91,20 @@ export function fromKnownFamily(modelId: string | null | undefined): number {
   return Number.isSafeInteger(size) ? size : 0;
 }
 
-const windowFields = { context_window: count, n_ctx: count, ctx_size: count };
-const connectorWindowSchema = z.object({
-  ...windowFields,
-  meta: z.preprocess((v) => (v === null ? undefined : v), z.object(windowFields).optional()),
-});
+const connectorWindowSchema = z.object({ context_window: nullishCount });
 
-/** The `context_window` declared on the connector (or `n_ctx` / `ctx_size`, at the root then in `meta`). */
+/** The `context_window` column of the connector (a positive whole number); 0 when none is declared or it cannot be read. */
 export async function fromConnector(connectorId: number | null | undefined): Promise<number> {
   if (!connectorId) return 0;
-  let ligne: unknown;
+  let row: unknown;
   try {
-    ligne = await connecteurs().getMeta(connectorId);
+    row = await connecteurs().getMeta(connectorId);
   } catch (e) {
     warnThrottled("[llm] connector context window lookup failed", e);
     return 0;
   }
-  const fields = parseByField("connector window", connectorWindowSchema, ligne).value;
-  if (fields === undefined) return 0;
-  for (const source of [fields, fields.meta])
-    for (const v of [source?.context_window, source?.n_ctx, source?.ctx_size])
-      if (v !== undefined && v > 0) return v;
-  return 0;
+  const window = parseByField("connector window", connectorWindowSchema, row).value?.context_window;
+  return window !== undefined && window !== null && window > 0 ? window : 0;
 }
 
 /** Fenêtre déclarée par connecteur, mémorisée `DECLARED_TTL_S` (lecture de base hors du chemin chaud). */

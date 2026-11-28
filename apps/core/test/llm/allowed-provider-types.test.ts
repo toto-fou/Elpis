@@ -12,12 +12,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const failing = vi.hoisted(() => ({ on: false }));
 
 vi.mock("@elpis/config", async (original) => {
-  const real = await original<typeof import("@elpis/config")>();
+  const real = await original<{ configFile: () => unknown }>();
   return {
     ...real,
-    configFile: (...args: Parameters<typeof real.configFile>) => {
+    configFile: () => {
       if (failing.on) throw new Error("config unreadable");
-      return real.configFile(...args);
+      return real.configFile();
     },
   };
 });

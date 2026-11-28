@@ -223,7 +223,7 @@ describe("fenêtre de la cible (locale, connecteur llama.cpp, distante)", () => 
 
   it("distante : déclarée, famille connue, défaut du fournisseur, LLM_REMOTE_N_CTX, puis 0 mémorisé 60 s", async () => {
     const appels: number[] = [];
-    connecteurs({ 1: { n_ctx: 50000 } }, appels);
+    connecteurs({ 1: { context_window: 50000 } }, appels);
     const cible = (champs: Dict) =>
       new m.cible.LlmTarget({ isDefault: false, providerType: "openai", baseUrl: "http://x/v1", ...champs });
     expect(await m.fenetre.resolveContextWindow("gpt-4o", cible({ connectorId: 1 }))).toBe(50000);

@@ -5,18 +5,11 @@ import * as tls from "node:tls";
 
 import {
   arrondiPy,
+  ErreurLecturePy,
   ErreurPython,
-  estDict,
-  FlottantPy,
-  getPy,
-  iterPy,
-  maxPy,
-  nomTypePy,
   pyJsonDumps,
-  pyJsonLoads,
-  strPy,
+  parseStoredJson,
   texteJsonPy,
-  veritePy,
   versFlottantPy,
   bestEffort,
   warnThrottled,
@@ -39,13 +32,24 @@ import {
 } from "../llm/client-http";
 import { journal } from "../journal";
 import { audioCtxPour } from "./audio";
+import type { SttConfig, TtsConfig } from "./config";
+import {
+  parseChatText,
+  parseElpisVoices,
+  parseErrorDetail,
+  parseModelIds,
+  parsePiperAnnounced,
+  parsePiperVoices,
+  parseTranscriptionText,
+  readScores,
+} from "./service-reply-schema";
 import { VoiceDesactive, VoiceError, VoiceInjoignable, VoiceRefus, VoiceTimeout } from "./erreurs";
 import type { ClientVoix } from "./ports";
 
 const log = journal("voice");
 
-/** Section `stt` ou `tts` coercée par `configVoix`. */
-export type SectionVoix = Record<string, unknown> & { endpoint_url: string };
+/** Section `stt` ou `tts` lue par `configVoix`. */
+export type SectionVoix = SttConfig | TtsConfig;
 
 export const STT_DELAI_FIXE_SEC = 10;
 export const STT_DELAI_PAR_SEC = 3;
@@ -68,10 +72,6 @@ class UnsupportedProtocol extends TransportError {
 const THINK = /<think>[\s\S]*?<\/think>/giu;
 const FENCES = /^```[a-zA-Z]*\n?|\n?```$/gu;
 
-function texte(v: unknown): string {
-  return v === null || v === undefined ? "" : strPy(v);
-}
-
 /** `max(timeout_sec, 10 + 3 × durée)`, la part proportionnelle plafonnée à 180 s. */
 export function delaiStt(timeoutSec: number, dureeMs: number): number {
   const proportionnel = STT_DELAI_FIXE_SEC + (STT_DELAI_PAR_SEC * Math.max(dureeMs, 0.0)) / 1000.0;
@@ -87,8 +87,8 @@ export function urlMoteur(base: string | null | undefined, suffixe: string): str
   return b + suffixe;
 }
 
-function entetes(token: unknown): Record<string, string> {
-  return veritePy(token) ? { Authorization: `Bearer ${strPy(token)}` } : {};
+function entetes(token: string): Record<string, string> {
+  return token !== "" ? { Authorization: `Bearer ${token}` } : {};
 }
 
 /** `charset` du Content-Type tel que le lit httpx (`email.message`), en minuscules ; `null` s'il manque. */
@@ -113,38 +113,30 @@ export function texteHttpx(r: ReponseHttp): string {
   return decoderRemplacement(r.content, charsetHttpx(r.headers.get("content-type")) ?? "utf-8");
 }
 
-/** `reponse.json()` de httpx : décodage de `json.loads(octets)`, flottants Python gardés. */
+/** A body that is not JSON (or not readable as such). */
 function estErreurJson(e: unknown): boolean {
   return (
     e instanceof SyntaxError ||
     e instanceof RangeError ||
     e instanceof ErreurPython ||
-    (e instanceof Error && e.name === "ErreurLecturePy")
+    e instanceof ErreurLecturePy
   );
 }
 
+/** The body as plain JSON values; a bare `NaN` or `Infinity` reads as `null`, other malformed text throws. */
 function jsonReponse(r: ReponseHttp): unknown {
-  return pyJsonLoads(texteJsonPy(r.content));
+  return parseStoredJson(texteJsonPy(r.content));
 }
 
 /** `_detail_http` : message d'erreur lisible (`error.message`, `error`, `detail`, sinon le texte), 200 caractères au plus. */
 export function detailHttp(r: ReponseHttp): string {
-  const lu = ((): string | null => {
-    try {
-      const corps = jsonReponse(r);
-      const err = estDict(corps) ? getPy(corps, "error") : null;
-      if (estDict(err))
-        return safeSlice(texte(veritePy(getPy(err, "message")) ? getPy(err, "message") : ""), 0, 200);
-      if (veritePy(err)) return safeSlice(strPy(err), 0, 200);
-      if (estDict(corps) && veritePy(getPy(corps, "detail")))
-        return safeSlice(strPy(corps["detail"]), 0, 200);
-      return null;
-    } catch (e) {
-      if (estErreurJson(e)) return null;
-      throw e;
-    }
-  })();
-  return lu ?? safeSlice(texteHttpx(r).trim(), 0, 200);
+  let lu: string | null = null;
+  try {
+    lu = parseErrorDetail(jsonReponse(r));
+  } catch (e) {
+    if (!estErreurJson(e)) throw e;
+  }
+  return safeSlice(lu ?? texteHttpx(r).trim(), 0, 200);
 }
 
 /** `_message_http` : ce que veut dire un code du moteur, et le geste qui le corrige. */
@@ -260,8 +252,8 @@ async function lit(url: string, cfg: SectionVoix): Promise<ReponseHttp> {
     r = await envoyer("GET", url, {
       delai: DELAI_LISTE_SEC,
       connexion: 3.0,
-      verify: cfg["verify"] !== false,
-      entetes: entetes(cfg["token"] ?? ""),
+      verify: cfg.verify,
+      entetes: entetes(cfg.token),
     });
   } catch (e) {
     throw enVoice(e, url);
@@ -314,62 +306,29 @@ export function multipartHttpx(
   return { octets: Buffer.concat(morceaux), type: `multipart/form-data; boundary=${frontiere}` };
 }
 
-/** Nombre d'un `isinstance(x, (int, float))` (booléen compris), sinon `null`. */
-function nombreJson(v: unknown): number | null {
-  if (typeof v === "number") return v;
-  if (typeof v === "boolean") return v ? 1 : 0;
-  if (typeof v === "bigint") return Number(v);
-  if (v instanceof FlottantPy) return v.valeur;
-  return null;
-}
-
-/** `_confiance` : moyenne des `avg_logprob`, maximum des `no_speech_prob` des segments ; `null` sans score. */
-export function confiance(charge: Dict): [number | null, number | null] {
-  const brut = veritePy(getPy(charge, "segments")) ? getPy(charge, "segments") : [];
-  const segments = iterPy(brut);
-  if (segments === null) throw new ErreurPython("TypeError", `'${nomTypePy(brut)}' object is not iterable`);
-  const logprobs: number[] = [];
-  const silences: number[] = [];
-  for (const s of segments) {
-    if (!estDict(s)) continue;
-    const l = nombreJson(getPy(s, "avg_logprob"));
-    if (l !== null) logprobs.push(l);
-    const n = nombreJson(getPy(s, "no_speech_prob"));
-    if (n !== null) silences.push(n);
-  }
-  const somme = logprobs.reduce((a, b) => a + b, 0);
-  const [premier = 0, ...autres] = silences;
-  return [
-    logprobs.length ? somme / logprobs.length : null,
-    silences.length ? maxPy(premier, ...autres) : null,
-  ];
-}
-
-function texteTranscrit(charge: unknown): string {
-  if (estDict(charge)) return texte(veritePy(getPy(charge, "text")) ? getPy(charge, "text") : "").trim();
-  return texte(veritePy(charge) ? charge : "").trim();
+/** Mean of the `avg_logprob` and maximum of the `no_speech_prob` of the segments of a transcription, `null` without a score. */
+export function confiance(charge: Record<string, unknown>): [number | null, number | null] {
+  return readScores(charge);
 }
 
 export type Transcription = { text: string; avg_logprob: number | null; no_speech_prob: number | null };
 
 /** WAV 16 kHz mono → texte et scores, dans le dialecte de la section (`whisper.cpp`, `openai`, `llama-audio`). */
-export async function transcribe(wav: Uint8Array, cfg: SectionVoix, dureeMs: number): Promise<Transcription> {
-  const fmt = cfg["format"];
-  const timeout = delaiStt(Number(cfg["timeout_sec"]), dureeMs);
-  const tete = entetes(cfg["token"] ?? "");
-  const verify = cfg["verify"] !== false;
-  if (fmt === "llama-audio") return transcribeLlama(wav, cfg, timeout, tete);
+export async function transcribe(wav: Uint8Array, cfg: SttConfig, dureeMs: number): Promise<Transcription> {
+  const timeout = delaiStt(cfg.timeout_sec, dureeMs);
+  const tete = entetes(cfg.token);
+  if (cfg.format === "llama-audio") return transcribeLlama(wav, cfg, timeout, tete);
   let url: string;
   let donnees: [string, string][];
-  if (fmt === "openai") {
+  if (cfg.format === "openai") {
     url = urlMoteur(cfg.endpoint_url, "/v1/audio/transcriptions");
     donnees = [
       ["response_format", "verbose_json"],
-      ["language", texte(cfg["language"])],
+      ["language", cfg.language],
       ["temperature", "0"],
     ];
-    if (veritePy(cfg["model"])) donnees.push(["model", texte(cfg["model"])]);
-    if (veritePy(cfg["prompt"])) donnees.push(["prompt", texte(cfg["prompt"])]);
+    if (cfg.model) donnees.push(["model", cfg.model]);
+    if (cfg.prompt) donnees.push(["prompt", cfg.prompt]);
   } else {
     url = urlMoteur(cfg.endpoint_url, "/inference");
     donnees = [
@@ -378,15 +337,15 @@ export async function transcribe(wav: Uint8Array, cfg: SectionVoix, dureeMs: num
       ["audio_ctx", String(audioCtxPour(dureeMs))],
       ["beam_size", "1"],
       ["response_format", "verbose_json"],
-      ["language", texte(cfg["language"])],
+      ["language", cfg.language],
     ];
-    if (veritePy(cfg["prompt"])) donnees.push(["prompt", texte(cfg["prompt"])]);
+    if (cfg.prompt) donnees.push(["prompt", cfg.prompt]);
   }
   const envoie = (champs: [string, string][]): Promise<ReponseHttp> =>
     poste(url, {
       delai: timeout,
       connexion: 5.0,
-      verify,
+      verify: cfg.verify,
       entetes: tete,
       corps: multipartHttpx(champs, { champ: "file", nom: "dictee.wav", type: "audio/wav", data: wav }),
     });
@@ -394,7 +353,7 @@ export async function transcribe(wav: Uint8Array, cfg: SectionVoix, dureeMs: num
   try {
     reponse = await envoie(donnees);
   } catch (e) {
-    if (fmt !== "openai" || !(e instanceof VoiceRefus) || e.code !== 400) throw e;
+    if (cfg.format !== "openai" || !(e instanceof VoiceRefus) || e.code !== 400) throw e;
     log.info("[voice] verbose_json refusé (HTTP 400) — repli sur json");
     reponse = await envoie(donnees.map(([k, v]) => [k, k === "response_format" ? "json" : v]));
   }
@@ -405,23 +364,29 @@ export async function transcribe(wav: Uint8Array, cfg: SectionVoix, dureeMs: num
     if (!estErreurJson(e)) throw e;
     return { text: texteHttpx(reponse).trim(), avg_logprob: null, no_speech_prob: null };
   }
-  const [logprob, silence] = confiance(estDict(charge) ? charge : {});
-  return { text: texteTranscrit(charge), avg_logprob: logprob, no_speech_prob: silence };
+  const text = parseTranscriptionText(charge);
+  if (text === null)
+    throw new VoiceRefus("Réponse inattendue du moteur vocal.", { detail: "transcription illisible" });
+  const [logprob, silence] =
+    typeof charge === "object" && charge !== null && !Array.isArray(charge)
+      ? confiance(charge as Record<string, unknown>)
+      : [null, null];
+  return { text, avg_logprob: logprob, no_speech_prob: silence };
 }
 
 /** Voie de dépannage : GGUF audio servi par llama-server, audio en `input_audio` d'un chat, sans score. */
 async function transcribeLlama(
   wav: Uint8Array,
-  cfg: SectionVoix,
+  cfg: SttConfig,
   timeout: number,
   tete: Record<string, string>,
 ): Promise<Transcription> {
   const url = urlMoteur(cfg.endpoint_url, "/v1/chat/completions");
-  const consigne = veritePy(cfg["prompt"])
-    ? cfg["prompt"]
-    : "Transcribe exactly what is said in this audio, in the language spoken. " +
+  const consigne =
+    cfg.prompt ||
+    "Transcribe exactly what is said in this audio, in the language spoken. " +
       "Reply with nothing but the transcription, without commentary or added punctuation.";
-  const corps: Dict = {
+  const corps: Record<string, unknown> = {
     messages: [
       {
         role: "user",
@@ -434,42 +399,25 @@ async function transcribeLlama(
     temperature: 0,
     stream: false,
   };
-  if (veritePy(cfg["model"])) corps["model"] = cfg["model"];
+  if (cfg.model) corps["model"] = cfg.model;
   const reponse = await poste(url, {
     delai: timeout,
     connexion: 5.0,
-    verify: cfg["verify"] !== false,
+    verify: cfg.verify,
     entetes: tete,
     corps: corpsJson(corps),
   });
-  let contenu: unknown;
+  let contenu: string | null = null;
   try {
-    const choix = getPy(jsonReponse(reponse), "choices");
-    const premier = Array.isArray(choix) ? choix[0] : undefined;
-    if (premier === undefined || !estDict(premier) || !Object.hasOwn(premier, "message"))
-      throw new Error("forme");
-    const message = premier["message"];
-    if (!estDict(message) || !Object.hasOwn(message, "content")) throw new Error("forme");
-    contenu = message["content"];
-  } catch {
+    contenu = parseChatText(jsonReponse(reponse));
+  } catch (e) {
+    if (!estErreurJson(e)) throw e;
+  }
+  if (contenu === null)
     throw new VoiceRefus("Réponse inattendue du moteur audio.", {
       detail: "format chat/completions non reconnu",
     });
-  }
-  if (Array.isArray(contenu))
-    contenu = contenu
-      .filter(estDict)
-      .map((p, i) => {
-        const t = getPy(p, "text", "");
-        if (typeof t !== "string")
-          throw new ErreurPython(
-            "TypeError",
-            `sequence item ${i}: expected str instance, ${nomTypePy(t)} found`,
-          );
-        return t;
-      })
-      .join(" ");
-  let resultat = strPy(contenu).replace(THINK, "").trim();
+  let resultat = contenu.replace(THINK, "").trim();
   if (resultat.startsWith("```")) resultat = resultat.replace(FENCES, "").trim();
   return { text: resultat, avg_logprob: null, no_speech_prob: null };
 }
@@ -477,23 +425,22 @@ async function transcribeLlama(
 /** Texte → `(octets audio, type MIME)` ; la voix vient de la section, jamais du navigateur. */
 export async function synthesize(
   texteADire: string,
-  cfg: SectionVoix,
+  cfg: TtsConfig,
   voix = "",
 ): Promise<[Uint8Array, string]> {
-  const timeout = Math.trunc(Number(cfg["timeout_sec"]));
-  const tete = entetes(cfg["token"] ?? "");
-  const verify = cfg["verify"] !== false;
-  const nomVoix = (voix || texte(cfg["voice"])).trim();
-  const vitesse = versFlottantPy(Number(cfg["speed"]));
+  const timeout = cfg.timeout_sec;
+  const tete = entetes(cfg.token);
+  const nomVoix = (voix || cfg.voice).trim();
+  const vitesse = versFlottantPy(cfg.speed);
   let reponse: ReponseHttp;
-  if (cfg["format"] === "piper-http") reponse = await synthesePiper(texteADire, cfg, nomVoix, timeout, tete);
+  if (cfg.format === "piper-http") reponse = await synthesePiper(texteADire, cfg, nomVoix, timeout, tete);
   else {
     let url: string;
-    let corps: Dict;
-    if (cfg["format"] === "openai") {
+    let corps: Record<string, unknown>;
+    if (cfg.format === "openai") {
       url = urlMoteur(cfg.endpoint_url, "/v1/audio/speech");
       corps = { input: texteADire, voice: nomVoix, response_format: "wav", speed: vitesse };
-      if (veritePy(cfg["model"])) corps["model"] = cfg["model"];
+      if (cfg.model) corps["model"] = cfg.model;
     } else {
       url = urlMoteur(cfg.endpoint_url, "/tts");
       corps = { text: texteADire, voice: nomVoix, speed: vitesse };
@@ -501,7 +448,7 @@ export async function synthesize(
     reponse = await poste(url, {
       delai: timeout,
       connexion: 5.0,
-      verify,
+      verify: cfg.verify,
       entetes: tete,
       corps: corpsJson(corps),
     });
@@ -516,21 +463,20 @@ export async function synthesize(
 /** `python -m piper.http_server` : `POST /synthesize` (Piper ≥ 1.5), repli sur `POST /` sur 404/405 ; vitesse en `length_scale`. */
 async function synthesePiper(
   texteADire: string,
-  cfg: SectionVoix,
+  cfg: TtsConfig,
   nomVoix: string,
   timeout: number,
   tete: Record<string, string>,
 ): Promise<ReponseHttp> {
-  const base = trimEndChars(cfg.endpoint_url || "", "/");
+  const base = trimEndChars(cfg.endpoint_url, "/");
   if (!base) throw new VoiceDesactive("Aucune adresse configurée pour le moteur vocal.");
-  const corps: Dict = { text: texteADire };
+  const corps: Record<string, unknown> = { text: texteADire };
   if (nomVoix) corps["voice"] = nomVoix;
-  const vitesse = veritePy(cfg["speed"]) ? Number(cfg["speed"]) : 1.0;
-  if (Math.abs(vitesse - 1.0) > 1e-3) corps["length_scale"] = versFlottantPy(arrondiPy(1.0 / vitesse, 3));
+  if (Math.abs(cfg.speed - 1.0) > 1e-3) corps["length_scale"] = versFlottantPy(arrondiPy(1.0 / cfg.speed, 3));
   const o: OptionsEnvoi = {
     delai: timeout,
     connexion: 5.0,
-    verify: cfg["verify"] !== false,
+    verify: cfg.verify,
     entetes: tete,
     corps: corpsJson(corps),
   };
@@ -563,29 +509,28 @@ export function silenceWav(): Uint8Array {
 }
 
 /** Bouton « Tester » (reconnaissance) : une seconde de silence ; une transcription vide est un succès. */
-export async function sondeStt(cfg: SectionVoix): Promise<Dict> {
+export async function sondeStt(cfg: SttConfig): Promise<Dict> {
   const r = await transcribe(silenceWav(), cfg, 1000.0);
-  return { text: r.text, format: cfg["format"] };
+  return { text: r.text, format: cfg.format };
 }
 
 /** Bouton « Tester » (synthèse) : trois mots, octets rendus et voix installées. */
-export async function sondeTts(cfg: SectionVoix): Promise<Dict> {
+export async function sondeTts(cfg: TtsConfig): Promise<Dict> {
   const [audio, mime] = await synthesize("Essai du moteur vocal.", cfg);
   return { bytes: audio.length, mime, voices: await voixDisponibles(cfg) };
 }
 
 /** Voix installées (`elpis-tts`, `piper-http`) ; `[]` sur toute panne, jamais bloquant. */
-export async function voixDisponibles(cfg: SectionVoix): Promise<string[]> {
-  if ((cfg["format"] !== "elpis-tts" && cfg["format"] !== "piper-http") || !veritePy(cfg.endpoint_url))
-    return [];
-  let liste: Dict;
+export async function voixDisponibles(cfg: TtsConfig): Promise<string[]> {
+  if ((cfg.format !== "elpis-tts" && cfg.format !== "piper-http") || cfg.endpoint_url === "") return [];
+  let liste: ListeModeles;
   try {
     liste = await listeModeles("tts", cfg);
   } catch (e) {
     warnThrottled("[voice] voice list unavailable", e);
     return [];
   }
-  return (liste["models"] as Dict[]).filter((m) => veritePy(m["id"])).map((m) => m["id"] as string);
+  return liste.models.map((m) => m.id);
 }
 
 /** `_racine` : la base sans une route d'appel collée par l'administrateur. */
@@ -618,14 +563,15 @@ export function courant(
   return ids.length === 1 ? (ids[0] ?? null) : null;
 }
 
-function identifiant(m: unknown): string {
-  const brut = estDict(m)
-    ? ([getPy(m, "id"), getPy(m, "model"), getPy(m, "name")].find((x) => veritePy(x)) ?? getPy(m, "name"))
-    : m;
-  return texte(veritePy(brut) ? brut : "").trim();
-}
+/** Modèles ou voix d'un service : `current` est l'élément en service, `source` la requête qui les a donnés. */
+export type ListeModeles = {
+  models: { id: string; label: string }[];
+  current: string | null;
+  source: string;
+  detail?: string;
+};
 
-async function modelesOpenai(cfg: SectionVoix): Promise<Dict> {
+async function modelesOpenai(cfg: SectionVoix): Promise<ListeModeles> {
   const racine = racineMoteur(cfg.endpoint_url);
   const urls = racine.endsWith("/v1") ? [racine + "/models"] : [racine + "/v1/models", racine + "/models"];
   let reponse: ReponseHttp | null = null;
@@ -639,30 +585,26 @@ async function modelesOpenai(cfg: SectionVoix): Promise<Dict> {
       if (!(e instanceof VoiceRefus) || e.code !== 404 || n === urls.length - 1) throw e;
     }
   }
-  const charge = jsonAttendu(reponse as ReponseHttp);
-  let brut: unknown = [];
-  if (estDict(charge)) brut = [getPy(charge, "data"), getPy(charge, "models")].find((x) => veritePy(x)) ?? [];
-  else if (Array.isArray(charge)) brut = charge;
-  const elements = iterPy(brut);
-  if (elements === null) throw new ErreurPython("TypeError", `'${nomTypePy(brut)}' object is not iterable`);
-  const modeles: Dict[] = [];
+  const identifiants = parseModelIds(jsonAttendu(reponse as ReponseHttp));
+  const modeles: { id: string; label: string }[] = [];
   const vus = new Set<string>();
-  for (const m of elements) {
-    const ident = identifiant(m);
-    if (ident && !vus.has(ident)) {
+  for (const ident of identifiants ?? []) {
+    if (!vus.has(ident)) {
       vus.add(ident);
       modeles.push({ id: ident, label: ident });
     }
   }
-  const ids = modeles.map((m) => m["id"] as string);
   return {
     models: modeles,
-    current: courant(ids, texte(cfg["model"] ?? "")),
+    current: courant(
+      modeles.map((m) => m.id),
+      cfg.model,
+    ),
     source: "GET " + (url.startsWith(racine) ? url.slice(racine.length) : url),
   };
 }
 
-async function modelesWhisper(cfg: SectionVoix): Promise<Dict> {
+async function modelesWhisper(cfg: SectionVoix): Promise<ListeModeles> {
   const racine = racineMoteur(cfg.endpoint_url);
   let source = "GET /health";
   try {
@@ -686,67 +628,53 @@ async function modelesWhisper(cfg: SectionVoix): Promise<Dict> {
   };
 }
 
-async function voixElpis(cfg: SectionVoix): Promise<Dict> {
-  let charge = jsonAttendu(await lit(racineMoteur(cfg.endpoint_url) + "/voices", cfg));
-  if (!estDict(charge)) charge = {};
-  const installees = veritePy(getPy(charge, "installed")) ? getPy(charge, "installed") : [];
-  const elements = iterPy(installees);
-  if (elements === null)
-    throw new ErreurPython("TypeError", `'${nomTypePy(installees)}' object is not iterable`);
-  const modeles: Dict[] = [];
-  for (const v of elements) {
-    if (!estDict(v) || !veritePy(getPy(v, "name"))) continue;
-    const qualite = texte(veritePy(getPy(v, "quality")) ? getPy(v, "quality") : "").trim();
-    const nom = strPy(v["name"]);
-    modeles.push({ id: nom, label: qualite ? `${nom} (${qualite})` : nom });
-  }
-  const ids = modeles.map((m) => m["id"] as string);
-  const defaut = texte(veritePy(getPy(charge, "default")) ? getPy(charge, "default") : "");
-  return { models: modeles, current: courant(ids, texte(cfg["voice"] ?? ""), defaut), source: "GET /voices" };
-}
-
-async function voixPiper(cfg: SectionVoix): Promise<Dict> {
-  const racine = racineMoteur(cfg.endpoint_url);
-  const charge = jsonAttendu(await lit(racine + "/voices", cfg));
-  const modeles: Dict[] = [];
-  for (const [nom, conf] of estDict(charge) ? Object.entries(charge) : []) {
-    let qualite: unknown = "";
-    if (estDict(conf)) {
-      const audio = veritePy(getPy(conf, "audio")) ? getPy(conf, "audio") : {};
-      qualite = getPy(audio, "quality");
-    }
-    const n = nom;
-    modeles.push({ id: n, label: veritePy(qualite) ? `${n} (${strPy(qualite)})` : n });
-  }
-  let annonce: string | null = null;
-  try {
-    const info = jsonAttendu(await lit(racine + "/info", cfg));
-    const v = getPy(veritePy(info) ? info : {}, "voice");
-    const nom = getPy(veritePy(v) ? v : {}, "name");
-    annonce = texte(veritePy(nom) ? nom : "") || null;
-  } catch (e) {
-    if (!(e instanceof VoiceError) && !(e instanceof ErreurPython && e.type === "AttributeError")) throw e;
-  }
-  const ids = modeles.map((m) => m["id"] as string);
+async function voixElpis(cfg: TtsConfig): Promise<ListeModeles> {
+  const { voices, announced } = parseElpisVoices(
+    jsonAttendu(await lit(racineMoteur(cfg.endpoint_url) + "/voices", cfg)),
+  );
+  const modeles = voices.map((v) => ({ id: v.id, label: v.quality ? `${v.id} (${v.quality})` : v.id }));
   return {
     models: modeles,
-    current: courant(ids, texte(cfg["voice"] ?? ""), annonce),
+    current: courant(
+      modeles.map((m) => m.id),
+      cfg.voice,
+      announced,
+    ),
+    source: "GET /voices",
+  };
+}
+
+async function voixPiper(cfg: TtsConfig): Promise<ListeModeles> {
+  const racine = racineMoteur(cfg.endpoint_url);
+  const modeles = parsePiperVoices(jsonAttendu(await lit(racine + "/voices", cfg))).map((v) => ({
+    id: v.id,
+    label: v.quality ? `${v.id} (${v.quality})` : v.id,
+  }));
+  let annonce: string | null = null;
+  try {
+    annonce = parsePiperAnnounced(jsonAttendu(await lit(racine + "/info", cfg))) || null;
+  } catch (e) {
+    if (!(e instanceof VoiceError)) throw e;
+  }
+  return {
+    models: modeles,
+    current: courant(
+      modeles.map((m) => m.id),
+      cfg.voice,
+      annonce,
+    ),
     source: "GET /voices",
   };
 }
 
 /** `liste_modeles` : `{models, current, source, detail?}` selon la section et son format. */
-export async function listeModeles(section: string, cfg: SectionVoix): Promise<Dict> {
-  const fmt = cfg["format"] ?? "";
-  if (section === "stt") return fmt === "whisper.cpp" ? modelesWhisper(cfg) : modelesOpenai(cfg);
-  if (fmt === "elpis-tts") return voixElpis(cfg);
-  if (fmt === "piper-http") return voixPiper(cfg);
+export async function listeModeles(section: "stt" | "tts", cfg: SectionVoix): Promise<ListeModeles> {
+  if (section === "stt") return cfg.format === "whisper.cpp" ? modelesWhisper(cfg) : modelesOpenai(cfg);
+  if (!("voice" in cfg)) return modelesOpenai(cfg);
+  if (cfg.format === "elpis-tts") return voixElpis(cfg);
+  if (cfg.format === "piper-http") return voixPiper(cfg);
   return modelesOpenai(cfg);
 }
 
 /** Client du moteur vocal pour la console d'administration (port `ClientVoix`), branché par `composer`. */
-export const CLIENT_VOIX: ClientVoix = {
-  sondeStt: (cfg) => sondeStt(cfg as SectionVoix),
-  sondeTts: (cfg) => sondeTts(cfg as SectionVoix),
-  listeModeles: (section, cfg) => listeModeles(section, cfg as SectionVoix),
-};
+export const CLIENT_VOIX: ClientVoix = { sondeStt, sondeTts, listeModeles };

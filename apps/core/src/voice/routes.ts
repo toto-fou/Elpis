@@ -27,8 +27,9 @@ import type { Famille } from "../routes";
 import { AudioInvalide, DUREE_MINIMALE_MS, dureeMs, valideWavDictee } from "./audio";
 import type { EnTeteWav } from "./audio";
 import { synthesize, transcribe } from "./client";
-import type { SectionVoix, Transcription } from "./client";
+import type { Transcription } from "./client";
 import { configVoix, drapeauxVoix } from "./config";
+import type { SttConfig, TtsConfig } from "./config";
 import { VoiceError } from "./erreurs";
 import { estBruit } from "./filtre";
 import { estPrononcable, pourLaVoix } from "./texte";
@@ -42,8 +43,8 @@ const log = journal("voice");
 
 /** Moteur appelé par les routes : remplaçable dans les tests (`_TRANSPORT` de Python). */
 export interface MoteurVoix {
-  transcribe(wav: Uint8Array, cfg: SectionVoix, dureeMs: number): Promise<Transcription>;
-  synthesize(texte: string, cfg: SectionVoix): Promise<[Uint8Array, string]>;
+  transcribe(wav: Uint8Array, cfg: SttConfig, dureeMs: number): Promise<Transcription>;
+  synthesize(texte: string, cfg: TtsConfig): Promise<[Uint8Array, string]>;
 }
 
 export interface DependancesVoix {
@@ -197,16 +198,8 @@ export function controleDebit(route: "transcribe" | "speak", uid: number): void 
 }
 
 /** `_cle_cache` : tout ce qui change le son (moteur, format, modèle, voix, débit) et le texte, haché. */
-export function cleCache(texte: string, tts: SectionVoix): string {
-  const vitesse = veritePy(tts["speed"]) ? Number(tts["speed"]) : 1.0;
-  const parties = [
-    tts.endpoint_url ?? "",
-    strPy(tts["format"] ?? ""),
-    strPy(tts["model"] ?? ""),
-    strPy(tts["voice"] ?? ""),
-    reprFlottant(vitesse),
-    texte,
-  ];
+export function cleCache(texte: string, tts: TtsConfig): string {
+  const parties = [tts.endpoint_url, tts.format, tts.model, tts.voice, reprFlottant(tts.speed), texte];
   return createHash("sha256")
     .update(encoderUtf8Py(parties.join("\x1f")))
     .digest("hex")
@@ -271,12 +264,12 @@ export function creerFamilleVoix(dep: DependancesVoix): Famille {
       tts,
       dictation: stt && r.voice_input_enabled,
       reply: tts && r.voice_reply_enabled,
-      language: cfg.stt["language"],
+      language: cfg.stt.language,
       sample_rate: 16000,
-      max_utterance_sec: cfg.stt["max_utterance_sec"],
-      max_upload_mb: cfg.stt["max_upload_mb"],
-      max_chars: cfg.tts["max_chars"],
-      voice: cfg.tts["voice"],
+      max_utterance_sec: cfg.stt.max_utterance_sec,
+      max_upload_mb: cfg.stt.max_upload_mb,
+      max_chars: cfg.tts.max_chars,
+      voice: cfg.tts.voice,
     });
   };
 
@@ -292,13 +285,13 @@ export function creerFamilleVoix(dep: DependancesVoix): Famille {
       throw new HttpError(403, "La dictée est désactivée dans vos paramètres.");
     controleDebit("transcribe", uid);
     const stt = cfg.stt;
-    const max = Math.trunc(Number(stt["max_upload_mb"])) * 1024 * 1024;
+    const max = stt.max_upload_mb * 1024 * 1024;
     if (file.taille > max)
       throw new HttpError(413, `Fichier trop volumineux (plafond : ${Math.floor(max / (1024 * 1024))} Mo).`);
     const wav = new Uint8Array(await readFile(file.chemin));
     let entete: EnTeteWav;
     try {
-      entete = valideWavDictee(wav, Math.trunc(Number(stt["max_utterance_sec"])));
+      entete = valideWavDictee(wav, stt.max_utterance_sec);
     } catch (e) {
       if (e instanceof AudioInvalide) throw new HttpError(415, e.message);
       throw e;
@@ -309,8 +302,8 @@ export function creerFamilleVoix(dep: DependancesVoix): Famille {
     try {
       resultat = await sousPlafond(
         "stt",
-        Math.trunc(Number(stt["max_concurrent"])),
-        Number(stt["timeout_sec"]),
+        stt.max_concurrent,
+        stt.timeout_sec,
         "Moteur de dictée occupé : réessayez dans un instant.",
         () => moteur.transcribe(wav, stt, duree),
       );
@@ -328,7 +321,7 @@ export function creerFamilleVoix(dep: DependancesVoix): Famille {
       return repondreAnnotee(rep, { text: "", rejected: raison, duration_ms: arrondiEntierPy(duree) });
     };
     if (!texte || estBruit(texte, logprob, resultat.no_speech_prob)) return rejet("bruit");
-    if (logprob !== null && logprob < Number(stt["logprob_min"])) return rejet("confiance insuffisante");
+    if (logprob !== null && logprob < stt.logprob_min) return rejet("confiance insuffisante");
     return repondreAnnotee(rep, { text: texte, duration_ms: arrondiEntierPy(duree) });
   };
 
@@ -349,7 +342,7 @@ export function creerFamilleVoix(dep: DependancesVoix): Famille {
     controleDebit("speak", uid);
     const tts = cfg.tts;
     const brut = getPy(corps, "text");
-    const texte = pourLaVoix(veritePy(brut) ? strPy(brut) : "", Math.trunc(Number(tts["max_chars"])));
+    const texte = pourLaVoix(veritePy(brut) ? strPy(brut) : "", tts.max_chars);
     if (!estPrononcable(texte)) throw new HttpError(400, "Rien à lire dans ce texte.");
     const cle = cleCache(texte, tts);
     let audio: Uint8Array;
@@ -360,8 +353,8 @@ export function creerFamilleVoix(dep: DependancesVoix): Famille {
       try {
         [audio, mime] = await sousPlafond(
           "tts",
-          Math.trunc(Number(tts["max_concurrent"])),
-          Number(tts["timeout_sec"]),
+          tts.max_concurrent,
+          tts.timeout_sec,
           "Moteur de synthèse occupé : réessayez dans un instant.",
           () => moteur.synthesize(texte, tts),
         );
@@ -376,7 +369,7 @@ export function creerFamilleVoix(dep: DependancesVoix): Famille {
       .headers({
         "content-type": mime,
         "cache-control": "no-store",
-        "x-elpis-voice": strPy(tts["voice"]),
+        "x-elpis-voice": tts.voice,
         "x-elpis-chars": String(texte.length),
       })
       .send(Buffer.from(audio));

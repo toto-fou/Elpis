@@ -1567,12 +1567,12 @@
   },
   "apps/core/src/voice/client.ts": {
     "elpis/no-python-shim": {
-      "count": 13
+      "count": 6
     }
   },
   "apps/core/src/voice/config.ts": {
     "elpis/no-python-shim": {
-      "count": 7
+      "count": 1
     }
   },
   "apps/core/src/voice/filtre.ts": {
@@ -1948,7 +1948,7 @@
   },
   "apps/core/test/images/vecteurs.test.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 2
     }
   },
   "apps/core/test/interface-durcissement.test.ts": {

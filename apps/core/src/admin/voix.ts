@@ -15,8 +15,9 @@ import type { Dict } from "@elpis/common";
 
 import { MASQUE_SECRET } from "./config";
 import type { Journal } from "../journal";
+import type { SectionVoix } from "../voice/client";
 import { configVoix, drapeauxVoix } from "../voice/config";
-import type { ConfigVoix } from "../voice/config";
+import type { ConfigVoix, SttConfig, TtsConfig } from "../voice/config";
 import { VoiceError } from "../voice/erreurs";
 import { clientVoix } from "../voice/ports";
 
@@ -28,38 +29,66 @@ function messageDe(e: unknown): string {
 }
 
 /** Jeton masqué revenu du formulaire : le jeton enregistré, pour la même adresse seulement ; pour une autre, aucun. */
-function sansMasque(enregistree: Dict, brut: Dict): Dict {
+function sansMasque(enregistree: SectionVoix, brut: Dict): Dict {
   if (getPy(brut, "token") !== MASQUE_SECRET) return brut;
   const envoyee = trimEndChars(texteOu(getPy(brut, "endpoint_url"), ""), "/");
-  const memeAdresse =
-    !envoyee || envoyee === trimEndChars(texteOu(getPy(enregistree, "endpoint_url"), ""), "/");
-  return { ...brut, token: memeAdresse ? texteOu(getPy(enregistree, "token"), "") : "" };
+  const memeAdresse = !envoyee || envoyee === enregistree.endpoint_url;
+  return { ...brut, token: memeAdresse ? enregistree.token : "" };
+}
+
+/** Ce que le formulaire envoie d'une section : les textes, `verify` et le délai (lus du corps de la requête). */
+type Saisie = Partial<Record<(typeof CHAMPS_VOIX)[number], string>> & {
+  verify?: boolean;
+  timeout_sec?: number;
+};
+
+function saisieDe(brut: Dict): Saisie {
+  const saisie: Saisie = {};
+  for (const cle of CHAMPS_VOIX) {
+    const v = getPy(brut, cle);
+    if (v !== null) saisie[cle] = strPy(v).trim();
+  }
+  const verify = getPy(brut, "verify");
+  if (verify !== null)
+    saisie.verify = verify !== false && !["false", "0"].includes(strPy(verify).trim().toLowerCase());
+  try {
+    const delai = getPy(brut, "timeout_sec");
+    if (delai !== null) saisie.timeout_sec = Math.max(2, Math.min(60, intPy(delai)));
+  } catch (e) {
+    if (!estErreurPython(e, "TypeError", "ValueError")) throw e;
+  }
+  return saisie;
+}
+
+/** Les champs communs : adresse sans `/` final, format en minuscules, délai plafonné à 30 s pour un test. */
+function communs(base: SectionVoix, s: Saisie): Omit<SectionVoix, never> {
+  return {
+    ...base,
+    endpoint_url: trimEndChars((s.endpoint_url ?? base.endpoint_url).trim(), "/"),
+    format: (s.format ?? base.format).toLowerCase(),
+    model: s.model ?? base.model,
+    token: s.token ?? base.token,
+    verify: s.verify ?? base.verify,
+    timeout_sec: Math.min(s.timeout_sec ?? base.timeout_sec, 30),
+  };
 }
 
 /** `_fusion_voix` : config enregistrée + surcharges du formulaire (bornes gardées), délai d'un test plafonné à 30 s. */
-export function fusionVoix(enregistree: ConfigVoix, data: Dict, section: Section): Dict {
-  const base: Dict = { ...enregistree[section] };
+export function fusionVoix(enregistree: ConfigVoix, data: Dict, section: "stt"): SttConfig;
+export function fusionVoix(enregistree: ConfigVoix, data: Dict, section: "tts"): TtsConfig;
+export function fusionVoix(enregistree: ConfigVoix, data: Dict, section: Section): SectionVoix;
+export function fusionVoix(enregistree: ConfigVoix, data: Dict, section: Section): SectionVoix {
   const saisi = getPy(data, section);
   const brut = estDict(saisi) ? sansMasque(enregistree[section], saisi) : saisi;
-  if (estDict(brut)) {
-    for (const cle of CHAMPS_VOIX) {
-      const v = getPy(brut, cle);
-      if (v !== null) base[cle] = strPy(v).trim();
-    }
-    const verify = getPy(brut, "verify");
-    if (verify !== null)
-      base["verify"] = verify !== false && !["false", "0"].includes(strPy(verify).trim().toLowerCase());
-    base["endpoint_url"] = trimEndChars(texteOu(getPy(base, "endpoint_url"), ""), "/");
-    base["format"] = texteOu(getPy(base, "format"), "").toLowerCase();
-    try {
-      const delai = getPy(brut, "timeout_sec");
-      if (delai !== null) base["timeout_sec"] = Math.max(2, Math.min(60, intPy(delai)));
-    } catch (e) {
-      if (!estErreurPython(e, "TypeError", "ValueError")) throw e;
-    }
-  }
-  base["timeout_sec"] = Math.min(intPy(ouPy(getPy(base, "timeout_sec"), 30)), 30);
-  return base;
+  const s = estDict(brut) ? saisieDe(brut) : {};
+  if (section === "stt")
+    return {
+      ...enregistree.stt,
+      ...communs(enregistree.stt, s),
+      language: s.language ?? enregistree.stt.language,
+      prompt: s.prompt ?? enregistree.stt.prompt,
+    };
+  return { ...enregistree.tts, ...communs(enregistree.tts, s), voice: s.voice ?? enregistree.tts.voice };
 }
 
 /** `_ecarts_voix` : champs ENVOYÉS qui diffèrent de la config enregistrée (vide contre défaut n'en est pas un). */
@@ -71,12 +100,13 @@ export function ecartsVoix(enregistree: ConfigVoix, data: Dict): string[] {
   for (const section of ["stt", "tts"] as const) {
     const brut = getPy(data, section);
     if (!estDict(brut)) continue;
-    const fusion = fusionVoix(enregistree, data, section);
-    const actuelle: Dict = enregistree[section];
+    const fusion: Record<string, unknown> = fusionVoix(enregistree, data, section);
+    const actuelle: Record<string, unknown> = enregistree[section];
+    const defaut: Record<string, unknown> = defauts[section];
     for (const cle of [...CHAMPS_VOIX, "verify"]) {
       if (getPy(brut, cle) === null || !Object.hasOwn(actuelle, cle)) continue;
-      const valeur = getPy(fusion, cle);
-      if (valeur === "" && actuelle[cle] === (defauts[section] as Dict)[cle]) continue;
+      const valeur = fusion[cle];
+      if (valeur === "" && actuelle[cle] === defaut[cle]) continue;
       if (valeur !== actuelle[cle]) ecarts.push(`${section}.${cle}`);
     }
   }
@@ -111,12 +141,13 @@ async function sonder(
   journal: Journal,
 ): Promise<Dict> {
   const cfg = fusionVoix(enregistree, data, section);
-  if (!veritePy(cfg["endpoint_url"])) return { ok: false, error: "Aucune adresse renseignée." };
-  if (section === "tts" && cfg["format"] === "openai" && !veritePy(getPy(cfg, "model")))
+  if (cfg.endpoint_url === "") return { ok: false, error: "Aucune adresse renseignée." };
+  if (section === "tts" && cfg.format === "openai" && cfg.model === "")
     return { ok: false, error: "Format openai : renseignez le modèle de synthèse (ex. tts-1)." };
   try {
     const client = clientVoix();
-    return { ok: true, ...(await (section === "stt" ? client.sondeStt(cfg) : client.sondeTts(cfg))) };
+    const sonde = "voice" in cfg ? await client.sondeTts(cfg) : await client.sondeStt(cfg);
+    return { ok: true, ...sonde };
   } catch (e) {
     if (e instanceof VoiceError) return { ok: false, error: e.message, detail: e.detail || null };
     journal.error({ err: e }, `[admin/voice/test] ${section} : erreur inattendue`);
@@ -154,7 +185,7 @@ export async function modelesVoix(data: Dict, journal: Journal): Promise<Dict> {
     .toLowerCase();
   if (section !== "stt" && section !== "tts") return echec("Section inconnue : « stt » ou « tts ».");
   const cfg = fusionVoix(configVoix(), { [section]: data }, section);
-  if (!veritePy(cfg["endpoint_url"])) return echec("Aucune adresse renseignée.");
+  if (cfg.endpoint_url === "") return echec("Aucune adresse renseignée.");
   let resultat: Dict;
   try {
     resultat = await clientVoix().listeModeles(section, cfg);

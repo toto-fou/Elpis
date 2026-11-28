@@ -2,11 +2,14 @@
 /** apps/core/src/voice/ports.ts — port du client du moteur vocal utilisé par la console (sondes STT/TTS, modèles et voix chargés), branché par le lot des relais LAN (B1-27). */
 import type { Dict } from "@elpis/common";
 
+import type { ListeModeles, SectionVoix } from "./client";
+import type { SttConfig, TtsConfig } from "./config";
+
 /** `shared_infra/voice/client.py` : `sonde_stt`, `sonde_tts`, `liste_modeles` ; un échec du moteur lève `VoiceError`. */
 export interface ClientVoix {
-  sondeStt(cfg: Dict): Promise<Dict>;
-  sondeTts(cfg: Dict): Promise<Dict>;
-  listeModeles(section: "stt" | "tts", cfg: Dict): Promise<Dict>;
+  sondeStt(cfg: SttConfig): Promise<Dict>;
+  sondeTts(cfg: TtsConfig): Promise<Dict>;
+  listeModeles(section: "stt" | "tts", cfg: SectionVoix): Promise<ListeModeles>;
 }
 
 /** Client absent (B1-27 pas encore branché) : la console le rend comme toute erreur inattendue du Python. */

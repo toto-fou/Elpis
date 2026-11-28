@@ -269,7 +269,7 @@ export function gitCommit(
         try {
           surs.push(cheminSur(p));
         } catch (e) {
-          if ((!e) instanceof ToolRefusal) throw e;
+          if (!(e instanceof ToolRefusal)) throw e;
           return errGit("bad_path", e.message, { path: p });
         }
       }

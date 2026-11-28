@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/providers/decouverte.ts — découverte des modèles et test de connexion d'un connecteur (OpenAI-compatible ou Anthropic), sans jamais rendre la clé. */
-import { strPy, veritePy, estDict, splitlinesPy, getPy, iterExige } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { journal } from "../../journal";
 import { LlmTarget } from "../cible";
+import { parseModelList } from "../engine-replies-schema";
 import { motifCle } from "../cle-coffre";
+import { parseId } from "../identifiers";
 import { getLlmClient } from "../client-http";
 import { engineForTarget } from "../moteurs";
 import { sonderMoteur } from "../sonde-moteur";
@@ -28,32 +29,32 @@ export const FREE_MODEL_SUFFIX = "-free";
 export const FREE_MODEL_PROVIDERS: readonly string[] = ["opencode"];
 
 /** Sous-ensemble GRATUIT des modèles d'un fournisseur (convention `-free` d'OpenCode Zen). */
-export function freeModels(providerType: string | null | undefined, modelIds: readonly unknown[]): unknown[] {
+export function freeModels(providerType: string | null | undefined, modelIds: readonly string[]): string[] {
   if (!FREE_MODEL_PROVIDERS.includes(providerType || "")) return [];
-  return modelIds.filter((m) => strPy(m).endsWith(FREE_MODEL_SUFFIX));
+  return modelIds.filter((m) => m.endsWith(FREE_MODEL_SUFFIX));
 }
 
-function ordonner(providerType: string, ids: readonly unknown[]): unknown[] {
+function ordonner(providerType: string, ids: readonly string[]): string[] {
   const gratuits = new Set(freeModels(providerType, ids));
   if (gratuits.size === 0) return [...ids];
   return [...ids.filter((m) => gratuits.has(m)), ...ids.filter((m) => !gratuits.has(m))];
 }
 
 function texte(row: Dict, cle: string, defaut = ""): string {
-  const v = getPy(row, cle);
-  return (veritePy(v) ? v : defaut) as string;
+  const v = Object.hasOwn(row, cle) ? row[cle] : undefined;
+  return typeof v === "string" && v !== "" ? v : defaut;
 }
 
 /** Ligne de connecteur → cible (non par défaut). */
 export function rowToTarget(row: Dict): LlmTarget {
-  const id = getPy(row, "id");
+  const id = parseId(Object.hasOwn(row, "id") ? row["id"] : null);
   return new LlmTarget({
     wire: texte(row, "wire", "openai"),
     providerType: texte(row, "provider_type", "generic"),
     baseUrl: texte(row, "base_url").trim(),
     apiKey: texte(row, "api_key"),
     model: texte(row, "default_model"),
-    connectorId: (id ?? null) as number | null,
+    connectorId: id,
     isDefault: false,
   });
 }
@@ -66,7 +67,7 @@ export function modelsUrlAndHeaders(row: Dict): [string, Record<string, string>]
 }
 
 /** `{models, free}` : liste ordonnée (gratuits en tête) et sous-ensemble gratuit. */
-export function decorate(row: Dict, ids: readonly unknown[]): Dict {
+export function decorate(row: Dict, ids: readonly string[]): Dict {
   const pt = texte(row, "provider_type");
   return { models: ordonner(pt, ids), free: freeModels(pt, ids) };
 }
@@ -75,22 +76,20 @@ export function decorate(row: Dict, ids: readonly unknown[]): Dict {
 export async function fetchModels(row: Dict, options: { timeout?: number } = {}): Promise<Dict> {
   const erreurCle = texte(row, "key_error");
   if (erreurCle) return { ok: false, status: 0, models: [], error: motifCle(erreurCle) };
-  const manuel = splitlinesPy(texte(row, "models_json").replaceAll(",", "\n"))
+  const manuel = texte(row, "models_json")
+    .replaceAll(",", "\n")
+    .split(/\r?\n/)
     .map((m) => m.trim())
     .filter((m) => m);
   const [url, entetes] = modelsUrlAndHeaders(row);
   let base = texte(row, "base_url");
   if (!base && rowToTarget(row).wire === "anthropic") base = "https://api.anthropic.com";
   const client = getLlmClient(base || null);
-  const anthropic = getPy(row, "wire") === "anthropic";
+  const anthropic = row["wire"] === "anthropic";
   try {
     const r = await client.get(url, { headers: entetes, timeout: options.timeout ?? 8.0 });
     if (r.statusCode === 200) {
-      const donnees = r.json();
-      const items = estDict(donnees) ? getPy(donnees, "data") : null;
-      let ids: unknown[] = iterExige(veritePy(items) ? items : [])
-        .filter((m) => estDict(m) && veritePy(getPy(m, "id")))
-        .map((m) => getPy(m, "id"));
+      let ids: string[] = (parseModelList(r.json()) ?? []).map((m) => m.id);
       if (ids.length === 0 && manuel.length > 0) ids = manuel;
       return { ok: true, status: 200, ...decorate(row, ids) };
     }
@@ -126,13 +125,13 @@ export async function testConnector(
   const res = await fetchModels(row, options);
   const statut = res["status"];
   const sortie: Dict = {
-    ok: veritePy(res["ok"]) && statut !== 401 && statut !== 403,
+    ok: res["ok"] === true && statut !== 401 && statut !== 403,
     status: statut,
-    models_count: (veritePy(res["models"]) ? (res["models"] as unknown[]) : []).length,
+    models_count: Array.isArray(res["models"]) ? res["models"].length : 0,
   };
-  if (veritePy(res["fallback"])) sortie["fallback"] = res["fallback"];
+  if (res["fallback"]) sortie["fallback"] = res["fallback"];
   if (!sortie["ok"]) {
-    sortie["error"] = veritePy(res["error"]) ? res["error"] : "échec";
+    sortie["error"] = res["error"] || "échec";
     if (statut === 401 || statut === 403)
       sortie["hint"] = "401/403 : clé API refusée. Vérifie la clé du fournisseur.";
     else if (statut === 0 || statut === null || statut === undefined)

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/git/pr.ts — ouverture d'une PR pour l'hôte d'outils (bloc PR de `git_submit`, git_tools.py) : identifiant du compte résolu par hôte, dépôt et branches vérifiés avant l'API, api_base gardée en `critical_only`, appel par le client durci sous échéance, URL de repli ; le jeton de l'API ne quitte jamais main. */
-import { ErreurPython, getPy, strPy, veritePy, safeSlice } from "@elpis/common";
+import { ErreurPython, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import { GIT_REMOTE_SCHEMES } from "@elpis/security";
@@ -10,7 +10,7 @@ import { resolveGitCredential } from "./connecteurs";
 import type { ContexteGit, IdentifiantGit } from "./connecteurs";
 import { detectProvider } from "./detection";
 import { compareUrlFor, getProvider } from "./fournisseurs";
-import type { Http } from "./fournisseurs";
+import type { Http, PrResult } from "./fournisseurs";
 import { gardeGit } from "./garde";
 import { httpJson } from "./http";
 
@@ -29,7 +29,7 @@ const VALEURS: ReadonlySet<string> = new Set(["ValueError", "UnicodeEncodeError"
 
 /** `str(e)` d'une exception, préfixé `unexpected: ` hors ValueError (`_err` de git_submit). */
 function messageErreur(e: unknown): string {
-  const texte = e instanceof Error ? e.message : strPy(e);
+  const texte = e instanceof Error ? e.message : String(e);
   const valeur = (e instanceof ErreurPython && VALEURS.has(e.type)) || e instanceof RangeError;
   return valeur ? texte : `unexpected: ${texte}`;
 }
@@ -53,12 +53,6 @@ function cibleSure(owner: string, repo: string, head: string, base: string, type
 /** api_base rendue à l'hôte sans les identifiants d'une saisie `schéma://user:secret@hôte` (écart : le Python la recopiait). */
 function sansIdentifiants(url: string): string {
   return url.replace(/^([A-Za-z][A-Za-z0-9+.-]*:\/\/)[^/?#]*@/u, "$1***@");
-}
-
-/** `api_response` : corps texte tronqué à 400, sinon son `str()` tronqué. */
-function reponseApi(r: Dict): string {
-  const b = getPy(r, "body");
-  return safeSlice(typeof b === "string" ? b : strPy(b), 0, 400);
 }
 
 /** Issue de la PR (`outcome` : fallback, blocked_api_base, no_api, failed, opened, error), messages composés par l'hôte ; écart : connecteur générique → `no_api` direct (le Python butait sur `empty_url`). */
@@ -122,7 +116,7 @@ export async function ouvrirPrPourHote(
         ...resolution,
       });
     let minuterie: NodeJS.Timeout | undefined;
-    const echeance = new Promise<Dict>((fin) => {
+    const echeance = new Promise<PrResult>((fin) => {
       minuterie = setTimeout(
         () =>
           fin({
@@ -147,23 +141,23 @@ export async function ouvrirPrPourHote(
       draft: d.draft,
     });
     const r = await Promise.race([appel, echeance]).finally(() => clearTimeout(minuterie));
-    if (getPy(r, "error_code") === "no_api")
+    if (!r.ok && r.error_code === "no_api")
       return { outcome: "no_api", provider_type: type, fallback_url: repli };
-    if (!veritePy(getPy(r, "ok")))
+    if (!r.ok)
       return {
         outcome: "failed",
-        error_code: getPy(r, "error_code", "pr_open_failed"),
-        error: getPy(r, "error", "unknown"),
-        status: getPy(r, "status"),
-        api_response: reponseApi(r),
+        error_code: r.error_code,
+        error: r.error,
+        status: r.status ?? null,
+        api_response: safeSlice(r.body ?? "", 0, 400),
         fallback_url: repli,
       };
     return {
       outcome: "opened",
       provider_type: type,
-      pr_url: getPy(r, "pr_url"),
-      pr_number: getPy(r, "pr_number"),
-      already_open: getPy(r, "already_open", false),
+      pr_url: r.pr_url,
+      pr_number: r.pr_number,
+      already_open: r.already_open ?? false,
     };
   } catch (e) {
     return { outcome: "error", message: messageErreur(e) };

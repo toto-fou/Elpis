@@ -2,9 +2,10 @@
 /** apps/core/src/llm/cible.ts — cible d'inférence de la requête (`LlmTarget`) portée par AsyncLocalStorage, et sa résolution par connecteur. */
 import { AsyncLocalStorage } from "node:async_hooks";
 
-import { strPy, veritePy, estChiffresPy, bestEffort, warnThrottled, intPy } from "@elpis/common";
+import { bestEffort, warnThrottled } from "@elpis/common";
 import { config } from "@elpis/config";
 
+import { parseId } from "./identifiers";
 import { connecteurs } from "./ports";
 import type { ConnecteurSecret, PortConnecteurs } from "./ports";
 import { profilDuType } from "./profils";
@@ -103,22 +104,25 @@ const MESSAGES: Readonly<Record<Exclude<RaisonIndisponible, "forbidden">, string
   provider: "Ce fournisseur n'est plus autorisé sur cette instance.",
 };
 
-/** `llm.allowed_provider_types` revérifié à chaque résolution pour le compte propriétaire ; illisible = refusé (le contrôle échoue fermé). */
-async function providerAllowed(userId: number, providerType: unknown): Promise<boolean> {
-  if (!veritePy(providerType)) return true;
+/** The allow-list of provider types rechecked at each resolution for the owner account; an unreadable lookup denies. */
+async function providerAllowed(userId: number, providerType: string): Promise<boolean> {
+  if (providerType === "") return true;
   try {
-    return (await connecteurs().allowedProviderTypes(userId)).includes(providerType as string);
+    return (await connecteurs().allowedProviderTypes(userId)).includes(providerType);
   } catch (e) {
     warnThrottled("[llm] allowed provider types lookup failed, denying", e);
     return false;
   }
 }
 
+/** `enabled` absent is active; `null`, `false` and `0` are disabled. */
 function actif(ligne: ConnecteurSecret): boolean {
-  return ligne.enabled === undefined ? true : veritePy(ligne.enabled);
+  const enabled = ligne.enabled;
+  if (enabled === undefined) return true;
+  return enabled === true || (typeof enabled === "number" && enabled !== 0);
 }
 
-/** Cible de `(userId, connectorId, model)` : intégré sans connecteur, sinon le connecteur visible par ce compte, clé lue du coffre à chaque résolution (portée par la cible pour le tour) ; `strict` lève au lieu du repli. */
+/** Target of `(userId, connectorId, model)`: the built-in server without a connector, else the connector this account sees, its key read from the vault at each resolution (carried by the target for the turn); `strict` throws instead of falling back. */
 export async function resolveLlmTarget(
   userId: unknown,
   connectorId: unknown,
@@ -130,39 +134,43 @@ export async function resolveLlmTarget(
     if (model) t.model = model;
     return t;
   };
-  if (!veritePy(connectorId)) return parDefaut();
+  if (connectorId === null || connectorId === undefined || connectorId === 0 || connectorId === "")
+    return parDefaut();
   let ligne: ConnecteurSecret | null;
   let raison: Exclude<RaisonIndisponible, "forbidden"> = "missing";
   let port: PortConnecteurs | null = null;
   let uid: number | null = null;
+  let cid: number | null = null;
   try {
     port = connecteurs();
-    const texte = userId === null || userId === undefined ? null : strPy(userId);
-    uid = texte !== null && estChiffresPy(texte) ? intPy(userId) : null;
-    ligne = uid !== null ? await port.getSecretForUser(uid, intPy(connectorId)) : null;
+    uid = parseId(userId);
+    cid = parseId(connectorId);
+    if (uid !== null && cid === null) raison = "key";
+    ligne = uid !== null && cid !== null ? await port.getSecretForUser(uid, cid) : null;
   } catch (e) {
     warnThrottled("[llm] connector lookup failed", e);
     ligne = null;
     raison = "key";
   }
-  if (ligne !== null && veritePy(ligne) && !actif(ligne)) raison = "disabled";
-  if (ligne !== null && veritePy(ligne) && actif(ligne) && ligne.scope === "user" && uid !== null) {
+  if (ligne !== null && !actif(ligne)) raison = "disabled";
+  if (ligne !== null && actif(ligne) && ligne.scope === "user" && uid !== null) {
     if (!(await providerAllowed(uid, ligne.provider_type || ""))) {
       ligne = null;
       raison = "provider";
     }
   }
-  if (ligne !== null && veritePy(ligne) && actif(ligne) && veritePy(ligne.key_error)) {
+  if (ligne !== null && actif(ligne) && ligne.key_error) {
     ligne = null;
     raison = "key";
   }
-  if (ligne === null || !veritePy(ligne) || !actif(ligne) || port === null) {
+  if (ligne === null || !actif(ligne) || port === null || cid === null) {
     if (options.strict) throw new EngineUnavailable(raison, MESSAGES[raison]);
     return parDefaut();
   }
   const choisi = (model || ligne.default_model || "").trim();
   const connecteursActifs = port;
-  const toucher = async (): Promise<void> => connecteursActifs.bumpLastUsed(intPy(connectorId));
+  const linkedConnectorId = cid;
+  const toucher = async (): Promise<void> => connecteursActifs.bumpLastUsed(linkedConnectorId);
   if (options.touch ?? true) await bestEffort("[llm] connector last-used update failed", toucher);
   return new LlmTarget({
     wire: ligne.wire || "openai",
@@ -170,7 +178,7 @@ export async function resolveLlmTarget(
     baseUrl: (ligne.base_url || "").trim(),
     apiKey: ligne.api_key || "",
     model: choisi,
-    connectorId: intPy(connectorId),
+    connectorId: linkedConnectorId,
     isDefault: false,
   });
 }

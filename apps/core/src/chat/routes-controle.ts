@@ -2,7 +2,7 @@
 /** apps/core/src/chat/routes-controle.ts — pilotage d'un tour en cours : « Répondre maintenant », Stop, arrêt d'un sous-agent, état et suivi NDJSON du run (chatbot_app/routes/chat_control.py). */
 import { getUsernameById, metaSession, revaliderFlux } from "@elpis/auth";
 import type { DependancesAuth } from "@elpis/auth";
-import { CancelledError, estDict, HttpError, intPy, strPy, veritePy, warnThrottled } from "@elpis/common";
+import { CancelledError, estDict, HttpError, strPy, veritePy, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
 import type { Base } from "@elpis/db";
@@ -101,8 +101,7 @@ async function arreterRoutine(base: Base, uid: number, chatId: string): Promise<
   const [routineId, runId] = [Number(m[1]), Number(m[2])];
   try {
     const run = await getRun(base, runId, uid);
-    if (run && intPy(run["routine_id"] ?? 0) === routineId)
-      planificateur.demanderArret(uid, routineId, runId);
+    if (run && run.routine_id === routineId) planificateur.demanderArret(uid, routineId, runId);
   } catch (e) {
     log.debug(`[chat_cancel.routine] ${String(e)}`);
   }

@@ -33,6 +33,8 @@ import { fraicheursDe, lecteurActifs } from "../src/identity/fraicheur";
 import { supprimerSecretFournisseur } from "../src/identity/fournisseurs";
 import { createRoutine, setRoutineWebhook } from "../src/routines/magasin";
 import { Planificateur } from "../src/routines/planificateur";
+import { readRoutine } from "../src/routines/rows-schema";
+import type { Routine } from "../src/routines/rows-schema";
 import { appTest } from "./aides";
 import { MOTEURS } from "./identity/banc";
 import { ouvrirBancFournisseur } from "./identity/banc-fournisseur";
@@ -315,10 +317,11 @@ describe.each(MOTEURS)("fraîcheur des accès non interactifs (%s)", (moteur) =>
       task_prompt: "t",
       mcp_servers: [],
     };
-    const routine = async (id: number): Promise<Record<string, unknown>> =>
-      (await b.t.base.get<Record<string, unknown>>("SELECT * FROM editor_routines WHERE id=?", [
-        id,
-      ])) as Record<string, unknown>;
+    const routine = async (id: number): Promise<Routine> => {
+      const row = await b.t.base.get("SELECT * FROM editor_routines WHERE id=?", [id]);
+      if (row === undefined) throw new Error("routine not found");
+      return readRoutine(row);
+    };
     const runs = async (id: number): Promise<[string, string | null][]> =>
       (
         await b.t.base.valeurs<[string, string | null]>(

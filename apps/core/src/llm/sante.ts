@@ -1,28 +1,14 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/sante.ts — santé du serveur d'inférence : préflight de la cible, modèle chargé (cache 5 s), inventaire, métriques Prometheus. */
-import {
-  floatPy,
-  intPy,
-  quotePy,
-  strPy,
-  urlsplit,
-  veritePy,
-  estDict,
-  splitlinesPy,
-  splitPy,
-  getPy,
-  inPy,
-  itemPy,
-  iterExige,
-  poserCle,
-  warnThrottled,
-} from "@elpis/common";
+import { estDict, quotePy, urlsplit, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { journal } from "../journal";
 import { currentTarget } from "./cible";
 import type { LlmTarget } from "./cible";
 import { ClientHttp, ConnectError, delais, getLlmClient } from "./client-http";
+import { firstPositive, healthStatus, parseModelList } from "./engine-replies-schema";
+import type { ModelEntry } from "./engine-replies-schema";
 import { buildHeaders as enTetesAnthropic } from "./providers/anthropic";
 import { headers as enTetesOpenai } from "./providers/openai-compat";
 import { llamaGet, llamaGetText, METRICS_OFF_S, metricsOffUntil, monotonic } from "./llama-http";
@@ -110,23 +96,19 @@ export function setLoadedModelCache(modelId: string | null): void {
   loadedModelCache.ts = monotonic();
 }
 
-/** Statut d'une entrée `/v1/models` : `status.value`, sinon `loaded` pour un moteur qui sert tout ce qu'il annonce, sinon `unknown`. */
-function statutEntree(m: unknown, servisCharges: boolean): [unknown, unknown] {
-  const brut = getPy(m, "status");
-  const st = brut === null || brut === undefined || brut === false || brut === 0 || brut === "" ? {} : brut;
-  const defaut = servisCharges ? "loaded" : "unknown";
-  return [estDict(st) ? getPy(st, "value", defaut) : defaut, st];
+/** Status of a `/v1/models` entry: `status.value`, else `loaded` for an engine that serves all it lists, else `unknown`. */
+function statutEntree(m: ModelEntry, servisCharges: boolean): string {
+  const value = m.status?.fromText === false ? m.status.value : undefined;
+  return value ?? (servisCharges ? "loaded" : "unknown");
 }
 
-/** `(modèles, joignable)` d'un corps `/v1/models` : réponse sans liste = joignable mais vide ; forme cassée = lève. */
+/** `(models, reachable)` of a `/v1/models` body: a reply without a list is reachable but empty; a body that is not an object is unreachable. */
 export function analyserSondeModeles(data: unknown, servisCharges = false): [Dict[], boolean] {
-  if (!inPy("data", data) || !Array.isArray(itemPy(data, "data"))) return [[], true];
-  const result: Dict[] = [];
-  for (const m of iterExige(itemPy(data, "data"))) {
-    if (!inPy("id", m)) continue;
-    const [valeur] = statutEntree(m, servisCharges);
-    result.push({ id: itemPy(m, "id"), status: valeur });
-  }
+  if (!estDict(data)) return [[], false];
+  const result = (parseModelList(data) ?? []).map((m) => ({
+    id: m.id,
+    status: statutEntree(m, servisCharges),
+  }));
   return [result, true];
 }
 
@@ -152,18 +134,18 @@ export async function remoteModelsProbe(): Promise<[Dict[], boolean]> {
   }
 }
 
-/** Liste `{id, status, vision}` d'un corps `/v1/models` (`failed` si le dernier chargement a échoué). */
+/** The `{id, status, vision}` list of a `/v1/models` body (`failed` when the last load failed); `null` without a list. */
 export function analyserModelesDistants(data: unknown, servisCharges = false): Dict[] | null {
-  if (!(inPy("data", data) && Array.isArray(itemPy(data, "data")))) return null;
-  const result: Dict[] = [];
-  for (const m of iterExige(itemPy(data, "data"))) {
-    if (!inPy("id", m)) continue;
-    const [valeur0, st] = statutEntree(m, servisCharges);
-    let valeur = valeur0;
-    if (valeur === "unloaded" && estDict(st) && veritePy(getPy(st, "failed"))) valeur = "failed";
-    result.push({ id: itemPy(m, "id"), status: valeur, vision: visionFlagFromEntry(m as Dict) });
-  }
-  return result;
+  const entries = parseModelList(data);
+  if (entries === null) return null;
+  return entries.map((m) => {
+    const status = statutEntree(m, servisCharges);
+    return {
+      id: m.id,
+      status: status === "unloaded" && m.status?.failed === true ? "failed" : status,
+      vision: visionFlagFromEntry(m),
+    };
+  });
 }
 
 /** `/v1/models` de l'intégré avec statut (3 s au plus) ; `[]` sur toute panne. */
@@ -180,51 +162,49 @@ export async function getRemoteModelsWithStatus(): Promise<Dict[]> {
   return [];
 }
 
-/** Texte `/metrics` → `{nom: valeur}` ; noms normalisés (`:` → `_`, étiquettes retirées). */
+const PROMETHEUS_NUMBER = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/;
+
+/** A sample value of the Prometheus text format: a decimal, `NaN`, `+Inf` or `-Inf`; `undefined` for anything else. */
+function prometheusValue(text: string): number | undefined {
+  if (PROMETHEUS_NUMBER.test(text)) return Number(text);
+  if (/^nan$/i.test(text)) return Number.NaN;
+  if (/^[+-]?inf(?:inity)?$/i.test(text))
+    return text.startsWith("-") ? Number.NEGATIVE_INFINITY : Number.POSITIVE_INFINITY;
+  return undefined;
+}
+
+/** `/metrics` text → `{name: value}`, names normalised (`:` → `_`, labels removed). */
 export function parsePrometheusMetrics(text: string | null | undefined): Record<string, number> {
   const result: Record<string, number> = {};
   if (!text) return result;
-  for (const brute of splitlinesPy(text)) {
+  for (const brute of text.split(/\r?\n/)) {
     const ligne = brute.trim();
     if (!ligne || ligne.startsWith("#")) continue;
-    const parts = splitPy(ligne);
+    const parts = ligne.split(/\s+/);
     if (parts.length >= 2) {
       const nom = (parts[0] ?? "").split("{", 1)[0]?.replaceAll(":", "_") ?? "";
-      try {
-        poserCle(result, nom, floatPy(parts[1]));
-      } catch {
-        continue;
-      }
+      const value = prometheusValue(parts[1] ?? "");
+      if (value !== undefined)
+        Object.defineProperty(result, nom, { value, enumerable: true, writable: true, configurable: true });
     }
   }
   return result;
 }
 
-/** Chemin `/metrics` d'après `/v1/models` : routeur → le modèle chargé (`autoload=false`), aucun → `null`. */
+/** `/metrics` path from `/v1/models`: a router gives the loaded model (`autoload=false`), none loaded gives `null`. */
 export function routerMetricsPath(models: unknown): string | null {
-  const data = estDict(models) ? getPy(models, "data") : null;
-  if (!Array.isArray(data) || !data.some((m) => estDict(m) && Object.hasOwn(m, "status"))) return "/metrics";
-  for (const m of data) {
-    const st = estDict(m) ? getPy(m, "status") : null;
-    const valeur = estDict(st) ? getPy(st, "value") : st;
-    if (valeur === "loaded" && veritePy(getPy(m, "id")))
-      return `/metrics?model=${quotePy(strPy(getPy(m, "id")), "")}&autoload=false`;
-  }
-  return null;
+  const entries = parseModelList(models);
+  if (entries === null || !entries.some((m) => m.status !== undefined)) return "/metrics";
+  const loaded = entries.find((m) => m.status?.value === "loaded");
+  return loaded === undefined ? null : `/metrics?model=${quotePy(loaded.id, "")}&autoload=false`;
 }
 
 /** Fenêtre annoncée par `/v1/models` (`max_model_len` de vLLM et SGLang) pour `modele`, sinon la première connue. */
 export function contexteAnnonce(data: unknown, modele = ""): number {
-  const entrees = estDict(data) ? getPy(data, "data") : null;
-  if (!Array.isArray(entrees)) return 0;
-  const lire = (m: unknown): number => {
-    const v = estDict(m) ? getPy(m, "max_model_len") : null;
-    return typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.trunc(v) : 0;
-  };
-  const exact = entrees.find((m) => estDict(m) && (getPy(m, "id") === modele || getPy(m, "root") === modele));
-  if (exact !== undefined && lire(exact) > 0) return lire(exact);
-  for (const m of entrees) if (lire(m) > 0) return lire(m);
-  return 0;
+  const entrees = parseModelList(data);
+  if (entrees === null) return 0;
+  const exact = entrees.find((m) => m.id === modele || m.root === modele);
+  return firstPositive(exact?.max_model_len, ...entrees.map((m) => m.max_model_len));
 }
 
 function chargeVisible(charge: EtatCharge): Dict {
@@ -259,7 +239,7 @@ export async function getLlmHealthSync(): Promise<Dict> {
       if (r.statusCode === 200) {
         result["server_reachable"] = true;
         const h = (r.headers.get("content-type") ?? "").startsWith("application/json") ? r.json() : {};
-        result["status"] = profil.chemins.sante ? getPy(h, "status", "ok") : "ok";
+        result["status"] = profil.chemins.sante ? healthStatus(h) : "ok";
       }
     } catch (e) {
       log.debug(`santé illisible : ${String(e)}`);
@@ -270,10 +250,7 @@ export async function getLlmHealthSync(): Promise<Dict> {
       const r = await c.get(`${base}${profil.chemins.modeles}`, { headers });
       if (r.statusCode === 200) {
         const data = r.json();
-        result["models_loaded"] = iterExige(getPy(data, "data", [])).map((m) => ({
-          id: getPy(m, "id", "?"),
-          meta: getPy(m, "meta", {}),
-        }));
+        result["models_loaded"] = (parseModelList(data) ?? []).map((m) => ({ id: m.id, meta: m.meta ?? {} }));
         if (profil.capacites.chargement && metricsPath !== null) metricsPath = routerMetricsPath(data);
       }
     } catch (e) {
@@ -319,7 +296,7 @@ export async function getLlmHealth(engine: EngineRef | null = null): Promise<Dic
   const health = profil.chemins.sante ? await llamaGet(profil.chemins.sante, 3.0, { engine: eng }) : null;
   if (health !== null) {
     result["server_reachable"] = true;
-    result["status"] = getPy(health, "status", "ok");
+    result["status"] = healthStatus(health);
   } else {
     let c: ClientHttp | null = null;
     try {
@@ -337,7 +314,7 @@ export async function getLlmHealth(engine: EngineRef | null = null): Promise<Dic
   const sondeSlots = async (): Promise<number> => {
     if (!profil.capacites.slots) return 0;
     try {
-      return intPy((await useEngine(eng.isBuiltin ? null : eng, () => getModelTotalSlots())) || 0);
+      return (await useEngine(eng.isBuiltin ? null : eng, () => getModelTotalSlots())) || 0;
     } catch (e) {
       warnThrottled("[llm] total slots probe failed", e);
       return 0;
@@ -349,14 +326,14 @@ export async function getLlmHealth(engine: EngineRef | null = null): Promise<Dic
     sondeSlots(),
     capaciteKvConnue(eng),
   ]);
-  if (estVrai(modelsData) && inPy("data", modelsData)) {
-    result["models_loaded"] = iterExige(itemPy(modelsData, "data")).map((m) => ({
-      id: getPy(m, "id", "?"),
-      object: getPy(m, "object", "model"),
-      owned_by: getPy(m, "owned_by", ""),
-      meta: getPy(m, "meta", {}),
+  const listed = parseModelList(modelsData);
+  if (listed !== null && listed.length > 0)
+    result["models_loaded"] = listed.map((m) => ({
+      id: m.id,
+      object: m.object ?? "model",
+      owned_by: m.owned_by ?? "",
+      meta: m.meta ?? {},
     }));
-  }
   const charge = etatCharge(profil, metricsText, { cle: eng.key, capaciteKv });
   if (metricsText) {
     result["metrics"] = parsePrometheusMetrics(metricsText);
@@ -367,7 +344,8 @@ export async function getLlmHealth(engine: EngineRef | null = null): Promise<Dic
   const metriques = result["metrics"] as Record<string, number>;
   if (profil.capacites.contexte === "props" && Object.keys(metriques).length > 0) {
     const nCtx = metriques["llamacpp_n_ctx_total"] ?? 0;
-    if (nCtx > 0) result["props"] = { ...(result["props"] as Dict | undefined), n_ctx: intPy(nCtx) };
+    if (Number.isFinite(nCtx) && nCtx > 0)
+      result["props"] = { ...(result["props"] as Dict | undefined), n_ctx: Math.trunc(nCtx) };
   }
   if (profil.capacites.contexte === "modeles") {
     const nCtx = contexteAnnonce(modelsData);
@@ -375,10 +353,4 @@ export async function getLlmHealth(engine: EngineRef | null = null): Promise<Dic
   }
   if (totalSlots > 0) result["props"] = { ...(result["props"] as Dict | undefined), total_slots: totalSlots };
   return result;
-}
-
-function estVrai(v: unknown): boolean {
-  if (v === null || v === undefined || v === false || v === 0 || v === "") return false;
-  if (Array.isArray(v)) return v.length > 0;
-  return estDict(v) ? Object.keys(v).length > 0 : true;
 }

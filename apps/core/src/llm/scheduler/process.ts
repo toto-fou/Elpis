@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/scheduler/process.ts — l'ordonnanceur du process (`LLMQueue` unique, créneaux d'images `image:` compris) : politiques des serveurs, créneaux de `/props`, mode, inventaire et disjoncteur branchés sur le moteur. */
-import { strPy, veritePy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
 
@@ -47,7 +46,7 @@ export function sourcesDuProcess(): SourcesFile {
     modeleChargeConnu: (server) => {
       if (server !== BUILTIN_KEY) return null;
       const charge = getLlamaCapabilities()["loaded_model"];
-      return veritePy(charge) ? strPy(charge) : null;
+      return typeof charge === "string" && charge !== "" ? charge : null;
     },
     moteurCourant: () => moteurDeFile(currentEngine()),
     classerErreur: llmErrorKind,

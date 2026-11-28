@@ -124,16 +124,6 @@ function guardFlag(fallback: boolean, restrictive: boolean) {
   );
 }
 
-/** Integer that guards a protection: only an absent key takes `fallback`; `null`, blank text and any other unreadable value give `restrictive` (traced). */
-function guardInt(fallback: number, restrictive: number) {
-  return failClosed(INTEGER_FORMS.default(fallback), restrictive);
-}
-
-/** Same as `guardInt` for a decimal. */
-function guardDecimal(fallback: number, restrictive: number) {
-  return failClosed(DECIMAL_FORMS.default(fallback), restrictive);
-}
-
 /** `null` is an unset key; unlike `isUnset`, blank text stays a value (an empty list of families is no family). */
 const absentWhenNull = (v: unknown): unknown => (v === null ? undefined : v);
 
@@ -425,6 +415,8 @@ const llm = section({
   detach_run_on_disconnect: flag(false),
   ctx_image_token_cost: int(1500),
   scheduling_mode: text("auto"),
+  /** Provider types an account that is not an administrator may add as a personal connector; absent or unreadable: none. */
+  allowed_provider_types: list(TEXT_FORM, "expected text"),
   compression: section({
     enabled: flag(true),
     keep_recent_turns: int(6),
@@ -594,13 +586,21 @@ const security = section({
     same_site: failClosed(choice(["lax", "strict", "none"], "lax"), "strict"),
     https_only: guardFlag(false, true),
     max_age_sec: int(86400),
-    idle_timeout_sec: guardInt(0, 1),
-    global_min_ts: guardDecimal(0, Number.MAX_SAFE_INTEGER),
+    idle_timeout_sec: failClosed(int(0), 1),
+    global_min_ts: failClosed(decimal(0), Number.MAX_SAFE_INTEGER),
   }),
   https: section({
     enabled: guardFlag(false, true),
     main_port: int(443),
     admin_port: int(8443),
+  }),
+  // Password rules: an unreadable value is never weaker than the default (a minimum length of 12, each class required).
+  password_policy: section({
+    min_length: failClosed(int(0), 12),
+    require_uppercase: guardFlag(false, true),
+    require_lowercase: guardFlag(false, true),
+    require_numbers: guardFlag(false, true),
+    require_special: guardFlag(false, true),
   }),
 });
 

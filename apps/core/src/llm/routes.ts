@@ -19,7 +19,6 @@ import {
   warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { readConfigJson } from "@elpis/config";
 import type { Base } from "@elpis/db";
 
 import type { FastifyReply, FastifyRequest } from "fastify";
@@ -132,8 +131,7 @@ function contient(data: unknown, cle: string): boolean {
 
 /** Types permis aux connecteurs personnels de ce compte, liste blanche relue sur la config (`_allowed_provider_types`) ; un administrateur n'y est pas soumis. */
 async function autorises(base: Base, uid: number): Promise<string[]> {
-  const lue = readConfigJson();
-  return typesOuverts(await compteAdmin(base, uid), veritePy(lue) ? lue : {});
+  return typesOuverts(await compteAdmin(base, uid));
 }
 
 // ── File : instantané du serveur intégré et diffuseur partagé (routes_queue.py) ─

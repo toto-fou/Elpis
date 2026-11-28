@@ -89,13 +89,9 @@ const FACT_DIFFERENCES: Readonly<Record<number, readonly [Record<string, unknown
     },
     "a last_send.at that is not a number no longer fails the fact: the remote backup reads its settings",
   ],
-  26: [
-    { securite: '{"https": false, "policy_empty": false, "admin_must_change": 1, "instance_named": false}' },
-    "a password policy the sandbox of accounts cannot read is not reported as empty",
-  ],
   28: [
-    { securite: '{"https": false, "policy_empty": false, "admin_must_change": 1, "instance_named": false}' },
-    "a password policy the sandbox of accounts cannot read is not reported as empty",
+    { securite: '{"https": false, "policy_empty": true, "admin_must_change": 1, "instance_named": false}' },
+    "a security section that is not an object reads as the default policy: the fact answers instead of failing",
   ],
 };
 

@@ -1,16 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/routines/webhooks.ts — pièces pures de la livraison webhook (scheduling/routes_webhooks.py) : résumé d'événement, branche visée, limiteur de débit par IP. */
-import {
-  ErreurPython,
-  estDict,
-  lire,
-  safeSlice,
-  pyJsonDumps,
-  reprPy,
-  splitlinesPy,
-  strPy,
-  veritePy,
-} from "@elpis/common";
+import { ErreurPython, estDict, safeSlice, pyJsonDumps, reprPy, splitlinesPy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 export const CORPS_MAX = 1024 * 1024;
@@ -20,8 +10,28 @@ export const DEBIT_MAX = 120;
 const IPS_MAX = 1024;
 const CLES_GIT = ["repository", "pull_request", "head_commit", "pusher", "ref"];
 
-const asDict = (v: unknown): Dict => (estDict(v) ? v : {});
-const asStr = (v: unknown): string => (typeof v === "string" ? v : "");
+/** An own property of a payload object; anything that is not an object, or lacks the key, gives undefined. */
+function field(v: unknown, key: string): unknown {
+  return estDict(v) && Object.hasOwn(v, key) ? v[key] : undefined;
+}
+
+/** A payload field that must be text: any other form reads as absent (""). */
+const text = (v: unknown): string => (typeof v === "string" ? v : "");
+
+/** A payload object that holds something: any other form reads as absent. */
+const filled = (v: unknown): Dict | undefined => (estDict(v) && Object.keys(v).length > 0 ? v : undefined);
+
+/** Number of a pull request as the sender wrote it (a whole number, or its text); `?` for any other form. */
+function pullRequestNumber(pr: Dict): string {
+  const n = field(pr, "number");
+  if ((typeof n === "number" && Number.isFinite(n)) || typeof n === "bigint") return String(n);
+  return typeof n === "string" && n !== "" ? n : "?";
+}
+
+/** `full_name` of the repository the payload names, "" when it names none. */
+export function payloadRepository(payload: Dict): string {
+  return text(field(field(payload, "repository"), "full_name"));
+}
 
 /** `json.dumps` du payload ; `str(payload)` si Python lèverait TypeError/ValueError. */
 function serialiser(payload: Dict, indent?: number): string {
@@ -37,11 +47,11 @@ function serialiser(payload: Dict, indent?: number): string {
   }
 }
 
-/** `_event_summary`: the chosen Git fields, else the payload JSON (indented when it fits), cut at 2000 UTF-16 units. */
+/** `_event_summary`: the chosen Git fields, else the payload JSON (indented when it fits), cut at 2000 UTF-16 units; a field of the wrong type reads as absent. */
 export function resumeEvenement(event: string, payload: Dict): string {
   const lignes = [`- type: ${event || "unknown"}`];
   if (!CLES_GIT.some((k) => Object.hasOwn(payload, k))) {
-    if (veritePy(payload)) {
+    if (Object.keys(payload).length > 0) {
       let corps = serialiser(payload);
       if (corps.length <= CTX_CAP - 200) corps = serialiser(payload, 2);
       if (corps.length > CTX_CAP - 200)
@@ -50,37 +60,34 @@ export function resumeEvenement(event: string, payload: Dict): string {
     }
     return safeSlice(lignes.join("\n"), 0, CTX_CAP);
   }
-  const depot = asStr(lire(asDict(lire(payload, "repository")), "full_name"));
+  const depot = payloadRepository(payload);
   if (depot) lignes.push(`- repository: ${depot}`);
-  const ref = asStr(lire(payload, "ref"));
+  const ref = text(field(payload, "ref"));
   if (ref) lignes.push(`- ref: ${ref}`);
-  const pr = asDict(lire(payload, "pull_request"));
-  if (veritePy(pr)) {
-    const base = asStr(lire(asDict(lire(pr, "base")), "ref"));
-    const tete = asStr(lire(asDict(lire(pr, "head")), "ref"));
-    const numero = Object.hasOwn(pr, "number") ? strPy(pr["number"]) : "?";
-    lignes.push(`- pull request #${numero}: ${safeSlice(asStr(lire(pr, "title")).trim(), 0, 200)}`);
+  const pr = filled(field(payload, "pull_request"));
+  if (pr !== undefined) {
+    const base = text(field(field(pr, "base"), "ref"));
+    const tete = text(field(field(pr, "head"), "ref"));
+    lignes.push(
+      `- pull request #${pullRequestNumber(pr)}: ${safeSlice(text(field(pr, "title")).trim(), 0, 200)}`,
+    );
     if (base || tete) lignes.push(`- branches: ${tete} → ${base}`);
-    if (veritePy(lire(payload, "action"))) lignes.push(`- action: ${strPy(payload["action"])}`);
+    const action = text(field(payload, "action"));
+    if (action) lignes.push(`- action: ${action}`);
   }
-  const commit = asDict(lire(payload, "head_commit"));
-  if (veritePy(lire(commit, "message"))) {
-    const premiere = splitlinesPy(strPy(commit["message"]).trim())[0];
-    if (premiere === undefined) throw new ErreurPython("IndexError", "list index out of range");
-    lignes.push("- last commit: " + safeSlice(premiere, 0, 200));
-  }
+  const premiere = splitlinesPy(text(field(field(payload, "head_commit"), "message")).trim())[0];
+  if (premiere !== undefined) lignes.push("- last commit: " + safeSlice(premiere, 0, 200));
   const auteur =
-    asStr(lire(asDict(lire(payload, "pusher")), "login")) ||
-    asStr(lire(asDict(lire(payload, "sender")), "login"));
+    text(field(field(payload, "pusher"), "login")) || text(field(field(payload, "sender"), "login"));
   if (auteur) lignes.push(`- author: ${auteur}`);
   return safeSlice(lignes.join("\n"), 0, CTX_CAP);
 }
 
 /** `_branch_of` : PR → branche cible (base), push → `refs/heads/x` sans préfixe, sinon la ref telle quelle. */
 export function brancheDe(_event: string, payload: Dict): string | null {
-  const pr = asDict(lire(payload, "pull_request"));
-  if (veritePy(pr)) return asStr(lire(asDict(lire(pr, "base")), "ref")) || null;
-  const ref = asStr(lire(payload, "ref"));
+  const pr = filled(field(payload, "pull_request"));
+  if (pr !== undefined) return text(field(field(pr, "base"), "ref")) || null;
+  const ref = text(field(payload, "ref"));
   if (ref.startsWith("refs/heads/")) return ref.slice("refs/heads/".length);
   return ref || null;
 }

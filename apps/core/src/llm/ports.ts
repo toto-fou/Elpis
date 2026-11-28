@@ -18,10 +18,7 @@ export interface ConnecteurSecret {
 export interface ConnecteurPublic {
   max_models?: number | null;
   max_concurrency?: number | null;
-  context_window?: unknown;
-  n_ctx?: unknown;
-  ctx_size?: unknown;
-  meta?: unknown;
+  context_window?: number | null;
 }
 
 /** `shared_infra/llm/connectors.py` tel que le moteur l'appelle. */

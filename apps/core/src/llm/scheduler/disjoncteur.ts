@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/scheduler/disjoncteur.ts — disjoncteur LLM par modèle (port de `_breaker.py`) et ses réglages. */
 import { warnThrottled } from "@elpis/common";
+import { envFlag, envFloat, envInt } from "@elpis/config";
 
 import { journal } from "../../journal";
-import { entierPython, flottantPython } from "./python";
 
 const log = journal("llm_breaker");
 const cle = (model: string | null | undefined): string => model || "__default__";
@@ -27,10 +27,10 @@ export type ClasserErreur = (err: unknown) => string;
 export function reglagesDisjoncteur(
   env: Record<string, string | undefined> = process.env,
 ): ReglagesDisjoncteur {
-  const repos = flottantPython(env["LLM_BREAKER_COOLDOWN_S"] ?? "15") ?? 15;
+  const repos = envFloat(env, "LLM_BREAKER_COOLDOWN_S") ?? 15;
   return {
-    enabled: !["0", "false", "no", ""].includes((env["LLM_BREAKER"] ?? "1").trim().toLowerCase()),
-    failsToOpen: Math.max(1, entierPython(env["LLM_BREAKER_FAILS"] ?? "5") ?? 5),
+    enabled: envFlag(env, "LLM_BREAKER") ?? true,
+    failsToOpen: Math.max(1, envInt(env, "LLM_BREAKER_FAILS") ?? 5),
     cooldownS: repos > 1 ? repos : 1,
   };
 }

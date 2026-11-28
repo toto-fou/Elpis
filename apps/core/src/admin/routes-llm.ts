@@ -13,7 +13,7 @@ import {
   safeSlice,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { config, liveConfigValue, readConfigJson } from "@elpis/config";
+import { config, liveConfigValue } from "@elpis/config";
 import type { Base } from "@elpis/db";
 
 import type { FastifyReply, FastifyRequest } from "fastify";
@@ -112,7 +112,7 @@ function vueAdmin(c: Dict): Dict {
 
 /** Liste blanche relue sur la config (`_allowed_provider_types`). */
 function autorises(): string[] {
-  return allowedProviderTypes(readConfigJson());
+  return allowedProviderTypes();
 }
 
 /** `_forget_engine` : ordonnanceur du serveur, capacités sondées et inventaire des modèles oubliés dans CE process. */

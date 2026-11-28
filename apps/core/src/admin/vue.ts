@@ -11,7 +11,6 @@ import {
   port,
   urlsplit,
   versFlottantPy,
-  warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import {
@@ -445,9 +444,9 @@ export function faitsParDefaut(dep: DependancesFaits): Faits {
       const okA = timestampOf(distante.lastSend["ok_at"]);
       const echec = distante.lastSend["ok"] === false;
       const erreur = distante.lastSend["error"];
-      const plusRecent = Math.max(local, okA);
+      const mostRecent = Math.max(local, okA);
       return {
-        at: plusRecent !== 0 ? versFlottantPy(plusRecent) : null,
+        at: mostRecent !== 0 ? versFlottantPy(mostRecent) : null,
         remote_enabled: distante.enabled,
         remote_failed: echec,
         remote_error: echec && typeof erreur === "string" ? Array.from(erreur).slice(0, 120).join("") : "",
@@ -455,19 +454,14 @@ export function faitsParDefaut(dep: DependancesFaits): Faits {
     },
     async securite() {
       const vue = configView();
-      let vide = false;
-      try {
-        const politique = passwordPolicy(vue);
-        vide = !(
-          politique.minLength > 0 ||
-          politique.requireUppercase ||
-          politique.requireLowercase ||
-          politique.requireNumbers ||
-          politique.requireSpecial
-        );
-      } catch (e) {
-        warnThrottled("[overview] password policy unreadable, not reported as empty", e);
-      }
+      const policy = passwordPolicy(vue);
+      const vide = !(
+        policy.minLength > 0 ||
+        policy.requireUppercase ||
+        policy.requireLowercase ||
+        policy.requireNumbers ||
+        policy.requireSpecial
+      );
       let aChanger = 0;
       try {
         const r = await dep.base.valeurs<[unknown]>(

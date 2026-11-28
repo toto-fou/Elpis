@@ -332,6 +332,18 @@ const executors = section({
   network_mode: text(""),
   network_allowlist: list(TEXT_FORM, "expected text"),
   disk: section({ warn_pct: int(85), refuse_pct: int(97) }),
+  // Limits of the background jobs: the defaults and bounds belong to apps/core, an unset key is `null` there.
+  jobs: section({
+    max_per_chat: intOrUnset(),
+    max_per_user: intOrUnset(),
+    max_depth: intOrUnset(),
+    wakes_per_hour: intOrUnset(),
+    max_runtime_h: intOrUnset(),
+    event_max_bytes: intOrUnset(),
+    wake_max_bytes: intOrUnset(),
+    wake_concurrency: intOrUnset(),
+    retention_days: intOrUnset(),
+  }),
 });
 
 const desktopTarget = z.object(

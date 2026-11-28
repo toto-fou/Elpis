@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/jobs/reglages.ts — réglages des tâches de fond (section `jobs` de la configuration des exécuteurs) : défauts, bornes, lecture vivante. */
-import { bestEffort, ErreurPython, estDict, getPy, HttpError, intPy, ouPy } from "@elpis/common";
-import type { Dict } from "@elpis/common";
-import { configView } from "@elpis/config";
+import { ErreurPython, estDict, getPy, HttpError, intPy } from "@elpis/common";
+import { configFile } from "@elpis/config";
+import type { ExecutorsSection } from "@elpis/config";
 
 export interface ReglagesJobs {
   readonly max_per_chat: number;
@@ -62,18 +62,11 @@ export function assainirReglagesJobs(brut: unknown): ReglagesJobs {
   return out as unknown as ReglagesJobs;
 }
 
-/** Valeurs effectives d'une section lue : une clé illisible ou hors bornes retombe sur son défaut. */
-export function reglagesJobsDepuis(brut: unknown): ReglagesJobs {
-  const src: Dict = estDict(brut) ? brut : {};
+/** Valeurs effectives de la section lue : une clé absente, illisible (déjà ramenée à `null` par le schéma de config.json) ou hors bornes retombe sur son défaut. */
+export function reglagesJobsDepuis(section: ExecutorsSection["jobs"]): ReglagesJobs {
   const out: Record<string, number> = {};
   for (const cle of CLES) {
-    let v: number;
-    try {
-      v = intPy(getPy(src, cle, DEFAUTS_JOBS[cle]));
-    } catch (e) {
-      if (!(e instanceof ErreurPython)) throw e;
-      v = DEFAUTS_JOBS[cle];
-    }
+    const v = section[cle] ?? DEFAUTS_JOBS[cle];
     const [bas, haut] = BORNES_JOBS[cle];
     out[cle] = v < bas || v > haut ? DEFAUTS_JOBS[cle] : v;
   }
@@ -82,9 +75,5 @@ export function reglagesJobsDepuis(brut: unknown): ReglagesJobs {
 
 /** Réglages en vigueur, relus dans la vue vivante de config.json. */
 export function reglagesJobs(): ReglagesJobs {
-  return (
-    bestEffort("[jobs] read jobs settings", () =>
-      reglagesJobsDepuis(getPy(ouPy(getPy(configView(), "executors"), {}), "jobs")),
-    ) ?? DEFAUTS_JOBS
-  );
+  return reglagesJobsDepuis(configFile().executors.jobs);
 }

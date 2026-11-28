@@ -378,6 +378,11 @@ function insidePair(text: string, i: number): boolean {
   return low >= 0xdc00 && low <= 0xdfff && high >= 0xd800 && high <= 0xdbff;
 }
 
+/** Every match of the pattern in `text`, in order (a fresh RegExp), never an empty one between the two halves of a surrogate pair. */
+export function* matches(p: ModelPattern, text: string): Generator<RegExpExecArray> {
+  for (const m of text.matchAll(toRegExp(p))) if (m[0] !== "" || !insidePair(text, m.index)) yield m;
+}
+
 /** Replaces the first `count` matches (all when 0) with the parsed template; the text and the number of replacements. */
 export function substitute(
   p: ModelPattern,
@@ -388,8 +393,7 @@ export function substitute(
   let out = "";
   let pos = 0;
   let n = 0;
-  for (const m of text.matchAll(toRegExp(p))) {
-    if (m[0] === "" && insidePair(text, m.index)) continue;
+  for (const m of matches(p, text)) {
     out += text.slice(pos, m.index);
     for (const piece of pieces) {
       if (typeof piece === "string") out += piece;

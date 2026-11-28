@@ -4,6 +4,7 @@ import "../moteur-environnement";
 
 import { describe, expect, it } from "vitest";
 
+import { textOf } from "../../src/loop/call-arguments";
 import { actionCycleSignature, openNativeRound, writeEventExtra } from "../../src/loop/dispatch-outils";
 import { executeToolBatch } from "../../src/loop/execution-outils";
 import { RunContext, RunRecord } from "../../src/loop/run";
@@ -106,5 +107,19 @@ describe("what the model sees for argument text that is no object", () => {
       iteration: 0,
     });
     expect([...results.values()]).toMatchSnapshot();
+  });
+});
+
+describe("a value read as text keeps its information", () => {
+  it.each([
+    ["text", "text"],
+    [5, "5"],
+    [true, "true"],
+    [null, "null"],
+    [[{ type: "text", text: "a" }], '[{"type":"text","text":"a"}]'],
+    [{ ok: true }, '{"ok":true}'],
+    [undefined, ""],
+  ])("%j", (value, expected) => {
+    expect(textOf(value)).toBe(expected);
   });
 });

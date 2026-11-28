@@ -110,7 +110,7 @@ describe("fields the consumers read", () => {
 
 describe("a field that does not parse reads as absent, its neighbours stay", () => {
   it("/props", () => {
-    const props = parseLlamaProps({ n_ctx: "abc", total_slots: "4", role: 5 });
+    const props = parseLlamaProps({ n_ctx: "abc", total_slots: 4, role: 5 });
     expect([props?.n_ctx, props?.total_slots, props?.role]).toEqual([undefined, 4, undefined]);
     expect(parseLlamaProps({ default_generation_settings: "x", total_slots: 2 })).toMatchObject({
       generationMalformed: true,
@@ -128,12 +128,12 @@ describe("a field that does not parse reads as absent, its neighbours stay", () 
     expect(parseLlamaProps(null)).toBeNull();
   });
 
-  it("counts: ASCII digits and numbers cut to their integer part, nothing larger than 2^31 - 1", () => {
+  it("counts: numbers cut to their integer part, never text, nothing larger than 2^31 - 1", () => {
     const count = (v: unknown): number | undefined => parseLlamaProps({ n_ctx: v })?.n_ctx;
-    expect([count(8192.9), count(" 4096 "), count("+5"), count(-3), count(true), count(false)]).toEqual([
+    expect([count(8192.9), count(" 4096 "), count("5"), count(-3), count(true), count(false)]).toEqual([
       8192,
-      4096,
-      5,
+      undefined,
+      undefined,
       -3,
       undefined,
       undefined,
@@ -156,6 +156,10 @@ describe("a field that does not parse reads as absent, its neighbours stay", () 
     expect(parseSlotEntry({ id: 1, is_processing: {} })).toEqual({ id: 1, busy: true });
     expect(parseSlotEntry({ id: 1, is_processing: Number.NaN })).toEqual({ id: 1, busy: true });
     expect(parseSlotEntry({ id: 1, is_processing: false, state: 1 })).toEqual({ id: 1, busy: false });
+    expect(parseSlotEntry({ id: 2, state: 1 })).toEqual({ id: 2, busy: true });
+    expect(
+      [true, "processing", "PROCESSING", 2].map((state) => parseSlotEntry({ id: 2, state })?.busy),
+    ).toEqual([false, false, false, false]);
     expect(parseSlotEntry({ id: "x", is_processing: true })).toBeNull();
     expect(parseSlotEntry({ is_processing: true })).toBeNull();
   });

@@ -20,8 +20,8 @@ const SLOTS_HINT =
 const NCTX_COUNT_FORMS: Cols[] = [
   [4096, [4096, 4096, 4096, 4096]],
   [8192.9, [8192, 8192, 8192, 8192]],
-  ["1024", [1024, 1024, 1024, 1024]],
-  [" 2048 ", [2048, 2048, 2048, 2048]],
+  ["1024", [0, 0, 99, 333]],
+  [" 2048 ", [0, 0, 99, 333]],
   ["1_024", [0, 0, 99, 333]],
   ["١٢٣", [0, 0, 99, 333]],
   ["12.5", [0, 0, 99, 333]],
@@ -85,8 +85,8 @@ const NCTX_PROTO: Row[] = [
 const SLOTS_COUNT_FORMS: Cols[] = [
   [4096, [4096, 4096, 4096]],
   [8192.9, [8192, 8192, 8192]],
-  ["1024", [1024, 1024, 1024]],
-  [" 2048 ", [2048, 2048, 2048]],
+  ["1024", [0, 6, 0]],
+  [" 2048 ", [0, 6, 0]],
   ["1_024", [0, 6, 0]],
   ["١٢٣", [0, 6, 0]],
   ["12.5", [0, 6, 0]],
@@ -145,10 +145,10 @@ const BUSY_STATE_FORMS: Cols[] = [
   [1, [[1], [1]]],
   [0, [[], []]],
   [2, [[], []]],
-  [true, [[1], [1]]],
+  [true, [[], []]],
   [false, [[], []]],
-  ["processing", [[1], [1]]],
-  ["PROCESSING", [[1], [1]]],
+  ["processing", [[], []]],
+  ["PROCESSING", [[], []]],
   ["Processing", [[], []]],
   ["idle", [[], []]],
   [null, [[], []]],
@@ -159,8 +159,8 @@ const BUSY_STATE_FORMS: Cols[] = [
 const BUSY_IDS: Row[] = [
   [0, [0]],
   [1, [1]],
-  ["6", [6]],
-  [" 7 ", [7]],
+  ["6", []],
+  [" 7 ", []],
   ["1_0", []],
   ["x", []],
   ["", []],
@@ -187,7 +187,7 @@ const BUSY_ENTRIES: Row[] = [
   [[[1]], []],
   [[{}], []],
   [[{ is_processing: true }], []],
-  [[{ id: 0, is_processing: true }, "x", { id: 2, state: "processing" }, { id: 3 }], [0, 2]],
+  [[{ id: 0, is_processing: true }, "x", { id: 2, state: "processing" }, { id: 3 }], [0]],
   [[{ id: 4, is_processing: true, ["__proto__"]: { id: 9 } }], [4]],
 ];
 
@@ -214,7 +214,7 @@ const INFOS_LLAMA_BODY: Row[] = [
   [5, {}],
   [{}, {}],
   [{ total_slots: 4, default_generation_settings: { n_ctx: 8192 } }, { contexte: 8192, maxRequetes: 4 }],
-  [{ total_slots: "x", n_ctx: "512" }, { contexte: 512 }],
+  [{ total_slots: "x", n_ctx: "512" }, {}],
   [{ max_instances: 2 }, { maxRequetes: 2 }],
 ];
 
@@ -337,11 +337,11 @@ const INVENTORY_STATUS: Row[] = [
 const INVENTORY_IDS: Row[] = [
   ["a", [["a", "loaded"]]],
   ["", []],
-  [" ", [[" ", "loaded"]]],
+  [" ", []],
   [0, []],
-  [7, [["7", "loaded"]]],
-  [7.5, [["7.5", "loaded"]]],
-  [-1, [["-1", "loaded"]]],
+  [7, []],
+  [7.5, []],
+  [-1, []],
   [NaN, []],
   [Infinity, []],
   [true, []],
@@ -405,7 +405,7 @@ const ANNOUNCED_BODY: Row[] = [
   [{ data: [{ id: "a" }, { id: "b", max_model_len: 20 }] }, [20, 20]],
   [{ data: [{ id: "a", max_model_len: 10 }, { id: "b", root: "m", max_model_len: 20 }] }, [20, 10]],
   [{ data: [{ id: "m" }, { id: "b", max_model_len: 20 }] }, [20, 20]],
-  [{ data: [{ id: 7, max_model_len: 10 }, { id: "b", max_model_len: 20 }] }, [10, 10]],
+  [{ data: [{ id: 7, max_model_len: 10 }, { id: "b", max_model_len: 20 }] }, [20, 20]],
 ];
 
 // prettier-ignore
@@ -467,7 +467,7 @@ const DETECT_PROPS_BODY: Row[] = [
 // prettier-ignore
 const DETECT_FIELD_FORMS: Cols[] = [
   [4, [4, 4, "single-model", null]],
-  ["4", [4, 4, "4", "4"]],
+  ["4", [null, null, "4", "4"]],
   [4.5, [4, 4, "single-model", null]],
   ["x", [null, null, "x", "x"]],
   [true, [null, null, "single-model", null]],
@@ -514,7 +514,7 @@ const DETECT_MODEL_ORDER: Row[] = [
 const DETECT_ROUTER_MODELS: Row[] = [
   [{ data: [{ id: "a", status: { value: "unloaded" } }, { id: "b", status: { value: "loaded" } }] }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: "b", role: "router", max_instances: null, probe_error: SLOTS_HINT, recommended_mode: "optimized" }],
   [{ data: [{ id: "a", status: "loaded" }] }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: "a", role: "router", max_instances: null, probe_error: SLOTS_HINT, recommended_mode: "optimized" }],
-  [{ data: [{ status: { value: "loaded" } }, { id: "", status: { value: "loaded" } }, { id: 5, status: { value: "loaded" } }] }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: "5", role: "router", max_instances: null, probe_error: SLOTS_HINT, recommended_mode: "optimized" }],
+  [{ data: [{ status: { value: "loaded" } }, { id: "", status: { value: "loaded" } }, { id: 5, status: { value: "loaded" } }] }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: null, role: "router", max_instances: null, probe_error: null, recommended_mode: "optimized", slots_pending: true }],
   [{ data: [{ id: "a", status: { value: "loaded", failed: true } }] }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: "a", role: "router", max_instances: null, probe_error: SLOTS_HINT, recommended_mode: "optimized" }],
   [{ data: [{ id: "a", status: { value: ["loaded"] } }] }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: null, role: "router", max_instances: null, probe_error: null, recommended_mode: "optimized", slots_pending: true }],
   [{ data: [null, "x", [1], { id: "z", status: { value: "loaded" } }] }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: "z", role: "router", max_instances: null, probe_error: SLOTS_HINT, recommended_mode: "optimized" }],
@@ -560,7 +560,7 @@ const PROBE_MODEL_BODY: Row[] = [
   [{ data: {} }, { modeles: [], modele_servi: null }],
   [{ data: [] }, { modeles: [], modele_servi: null }],
   [{ data: [null, "x", 5, [1], {}, { id: "a" }, { id: "b", max_model_len: 4096 }] }, { modeles: [{ id: "a", max_model_len: null }, { id: "b", max_model_len: 4096 }], modele_servi: "a" }],
-  [{ data: [{ id: "", max_model_len: 5 }, { id: 0 }, { id: 7, max_model_len: 5 }, { id: true }, { id: ["a"] }, { id: " " }] }, { modeles: [{ id: "7", max_model_len: 5 }, { id: " ", max_model_len: null }], modele_servi: "7" }],
+  [{ data: [{ id: "", max_model_len: 5 }, { id: 0 }, { id: 7, max_model_len: 5 }, { id: true }, { id: ["a"] }, { id: " " }] }, { modeles: [], modele_servi: null }],
   [{ data: [{ id: "a", max_model_len: "4096" }, { id: "b", max_model_len: 4096.7 }, { id: "c", max_model_len: NaN }, { id: "d", max_model_len: 1e+300 }, { id: "e", max_model_len: -1 }, { id: "f", max_model_len: true }] }, { modeles: [{ id: "a", max_model_len: null }, { id: "b", max_model_len: 4096 }, { id: "c", max_model_len: null }, { id: "d", max_model_len: null }, { id: "e", max_model_len: null }, { id: "f", max_model_len: null }], modele_servi: "a" }],
 ];
 
@@ -576,7 +576,7 @@ const FETCH_MODELS_BODY: Row[] = [
   [{ data: {} }, { ok: true, status: 200, models: [], free: [] }],
   [{ data: [] }, { ok: true, status: 200, models: [], free: [] }],
   [{ data: [null, "x", 5, [1], {}, { id: "a" }, { id: "" }, { name: "n" }] }, { ok: true, status: 200, models: ["a"], free: [] }],
-  [{ data: [{ id: 7 }, { id: 0 }, { id: true }, { id: ["a"] }, { id: { k: 1 } }, { id: 7.5 }] }, { ok: true, status: 200, models: ["7", "7.5"], free: [] }],
+  [{ data: [{ id: 7 }, { id: 0 }, { id: true }, { id: ["a"] }, { id: { k: 1 } }, { id: 7.5 }] }, { ok: true, status: 200, models: [], free: [] }],
   [{ data: { a: 1, b: 2 } }, { ok: true, status: 200, models: [], free: [] }],
 ];
 

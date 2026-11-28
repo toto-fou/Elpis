@@ -8,6 +8,8 @@ import { lireVecteurs } from "../../vecteurs-moteur";
 import { corpsAnthropicTs, fluxAnthropicTs } from "./ecart-anthropic";
 import { sortieAssainieTs } from "./ecart-dialecte-etendu";
 import { attendre, FauxServeur, portFerme } from "../faux-serveur";
+import { ALLOWED_SAMPLING_KEYS } from "../../../src/llm/parametres";
+import { hasNonNumber } from "../retired-forms";
 import { moteurFrais, urlLlama } from "../moteur-frais";
 import type { Moteur } from "../moteur-frais";
 
@@ -131,7 +133,13 @@ describe("OpenAI-compatible (vecteurs Python)", () => {
   it("modèles de raisonnement OpenAI et sampling distant validé", () => {
     for (const c of V.openai.raisonnement)
       expect(m.openai.isOpenaiReasoningModel(c.modele), String(c.modele)).toBe(c.oui);
-    for (const c of V.openai.distant)
+    // Retired rows: a sampling value written as text or as a boolean.
+    for (const c of V.openai.distant.filter(
+      (r) =>
+        !Object.entries(r.entree as Record<string, unknown>).some(
+          ([k, v]) => ALLOWED_SAMPLING_KEYS.has(k) && hasNonNumber(v),
+        ),
+    ))
       expect(m.openai.remoteSampling(structuredClone(c.entree)), JSON.stringify(c.entree)).toEqual(c.sortie);
   });
 

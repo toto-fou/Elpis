@@ -60,11 +60,13 @@ describe("vecteurs Python de llm_core/_constants.py", () => {
     "ratio_nan",
     "ratio_infini",
   ]);
-  /** Digits Python's int() reads but no environment holds: "1_024", non-ASCII digits. */
-  const pythonOnlyDigits = (v: string): boolean => /\P{ASCII}|\d_\d/u.test(v);
+  /** The three numeric variables, written with digits Python's int() reads but no environment holds ("1_024", non-ASCII digits). */
+  const NUMERIC = ["LLAMA_CACHE_REUSE_TOKENS", "LLAMA_GEN_CAP_CTX_RATIO", "LLAMA_TOOL_PARALLELISM"];
+  const pythonOnlyDigits = (env: Record<string, string>): boolean =>
+    NUMERIC.some((name) => /\P{ASCII}|\d_\d/u.test(env[name] ?? ""));
   for (const scenario of vecteurs.scenarios.filter((s) => !RETIRED.has(s.nom))) {
     it(`scénario ${scenario.nom}`, async () => {
-      if (Object.values(scenario.env).some(pythonOnlyDigits)) {
+      if (pythonOnlyDigits(scenario.env)) {
         const C = await demarrer({
           env: {
             LLAMA_CACHE_REUSE_TOKENS: " 1024 ",

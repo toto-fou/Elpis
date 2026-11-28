@@ -5,7 +5,8 @@ import "./environnement-fournisseurs";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { decoder, lireVecteurs, rejouer } from "../vecteurs-moteur";
-import { hasNonPlainNumber } from "./retired-forms";
+import { ALLOWED_SAMPLING_KEYS } from "../../src/llm/parametres";
+import { hasNonNumber } from "./retired-forms";
 import { FauxServeur } from "./faux-serveur";
 import { moteurFrais, urlLlama } from "./moteur-frais";
 import type { Moteur } from "./moteur-frais";
@@ -79,13 +80,13 @@ describe("vecteurs Python", () => {
   });
 
   it("surcharge assainie clé par clé (bornes, textes, booléens, chiffres Unicode, clés hostiles)", () => {
-    // Retired rows: a boolean, non-ASCII digits, "1_0", "nan" or "inf" read as numbers (Python's int() and float() only).
+    // Retired rows: a sampling value written as a boolean or as text, read as a number by Python's int() and float() only.
     for (const c of V.surcharges.filter(
       (r) =>
         typeof r.entree !== "object" ||
         r.entree === null ||
-        !hasNonPlainNumber(
-          Object.fromEntries(Object.entries(r.entree as Dict).filter(([k]) => k !== "preserve_reasoning")),
+        !hasNonNumber(
+          Object.fromEntries(Object.entries(r.entree as Dict).filter(([k]) => ALLOWED_SAMPLING_KEYS.has(k))),
         ),
     )) {
       const ctx = JSON.stringify(c.entree);
@@ -101,7 +102,8 @@ describe("vecteurs Python", () => {
   });
 
   it("cascade props < profil de tâche < surcharge (repli prudent sans /props), sentinelles -1 normalisées", async () => {
-    for (const c of V.cascade) {
+    // Retired rows: a sampling override value written as text or as a boolean.
+    for (const c of V.cascade.filter((r) => !hasNonNumber(Object.values((r.surcharge ?? {}) as Dict)))) {
       m.parametres.propsCache.clear();
       m.parametres.propsCache.set("m", structuredClone(c.props));
       const effectif = await m.parametres.resolveSampling("m", c.tache, structuredClone(c.surcharge));

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/git/ecriture.ts — `git_write` (git_tools.py) : écrire ou remplacer dans un fichier de dépôt par l'agent du bac, sous le verrou partagé avec l'éditeur et fs, historique de session et `files_changed`. */
 import type { Dict } from "@elpis/common";
-import { intPy, warnThrottled } from "@elpis/common";
+import { intPy, Utf8EncodeError, warnThrottled } from "@elpis/common";
 import { AgentError, MAX_FILE, TOO_BIG } from "@elpis/fichiers";
 import type { ContenuHistorique } from "@elpis/fichiers";
 import { ok } from "@elpis/mcp-tools";
@@ -51,7 +51,7 @@ function longueurStricte(s: string): number {
     let fin = premier;
     while (pos.includes(fin + 1)) fin++;
     const code = [...s][premier]?.charCodeAt(0) ?? 0;
-    throw new ToolRefusal(
+    throw new Utf8EncodeError(
       fin === premier
         ? `'utf-8' codec can't encode character '\\u${code.toString(16)}' in position ${premier}: surrogates not allowed`
         : `'utf-8' codec can't encode characters in position ${premier}-${fin}: surrogates not allowed`,
@@ -202,7 +202,7 @@ export async function gitWrite(c: CompteGit, a: ArgsEcritureGit): Promise<Dict> 
   try {
     return await ecrireDepot(c, a);
   } catch (e) {
-    if (e instanceof ToolRefusal) return errGit(e.message);
+    if (e instanceof ToolRefusal || e instanceof Utf8EncodeError) return errGit(e.message);
     return errGit(`unexpected: ${strExc(e)}`);
   }
 }

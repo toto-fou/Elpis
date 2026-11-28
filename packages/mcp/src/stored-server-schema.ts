@@ -2,26 +2,40 @@
 /** packages/mcp/src/stored-server-schema.ts — a personal MCP server as stored in the account settings (`mcp_servers`): one schema, read item by item. */
 import { z } from "zod";
 
+import { withoutNulls } from "./manifest-schema";
 import { journalDe } from "./ports";
 
 const text = z.string();
 
-/** The vault reference: a positive whole number, or its digits as text (PostgreSQL hands it back as text). */
-const secretRef = z.union([z.int().positive(), z.string().regex(/^[1-9]\d{0,15}$/)]);
+/** A vault reference: a positive whole number written as a number or as its digits (PostgreSQL hands it back as text); `null` for anything else. */
+export function idSecretServeur(v: unknown): number | null {
+  const n =
+    typeof v === "number"
+      ? v
+      : typeof v === "bigint"
+        ? Number(v)
+        : typeof v === "string" && /^[1-9]\d{0,15}$/u.test(v)
+          ? Number(v)
+          : Number.NaN;
+  return Number.isSafeInteger(n) && n > 0 ? n : null;
+}
 
 /** Fields written before the vault: only the legacy readers (`secretsHerites`, `repriseHeritee`) open them, so their forms stay open here. */
 const legacy = z.unknown().optional();
 
+/** Only what a reader needs is named: the settings PUT copies `id` as sent (text or number) and writes the rest as text. */
 export const storedServerSchema = z.object({
-  id: z.union([text, z.int()]).optional(),
+  id: z.union([text, z.number()]).optional(),
   name: text.optional(),
   type: text.optional(),
   url: text.optional(),
   command: text.optional(),
-  visible: z.boolean().optional(),
   auth_mode: text.optional(),
   auth_user: text.optional(),
-  secret_id: secretRef.optional(),
+  secret_id: z
+    .unknown()
+    .refine((v) => idSecretServeur(v) !== null, { error: "expected a positive whole number" })
+    .optional(),
   secret_error: text.optional(),
   auth_enc: legacy,
   key_scheme: legacy,
@@ -38,20 +52,33 @@ export type StoredServer = z.output<typeof storedServerSchema>;
 
 const log = (): ReturnType<typeof journalDe> => journalDe("mcp");
 
-/** A key that is `null` reads as unset. */
-function withoutNulls(raw: Record<string, unknown>): Record<string, unknown> {
-  return Object.fromEntries(Object.entries(raw).filter(([, v]) => v !== null));
+const THROTTLE_MS = 3_600_000;
+const warnedAt = new Map<string, number>();
+
+/** One warning per distinct message and hour: an unreadable entry is met again on every turn. */
+function warnOnce(message: string): void {
+  const now = Date.now();
+  const seen = warnedAt.get(message);
+  if (seen !== undefined && now - seen < THROTTLE_MS) return;
+  if (warnedAt.size >= 200) warnedAt.clear();
+  warnedAt.set(message, now);
+  log().warn(message);
+}
+
+/** Tests: forget what was already warned. */
+export function forgetStoredServerWarnings(): void {
+  warnedAt.clear();
 }
 
 /** One stored entry, or `null` (with a warning naming the key, never the value) when it cannot be read: a server is never connected from half of its entry. */
 export function readStoredServer(raw: unknown, where = "mcp_servers"): StoredServer | null {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
-    log().warn(`${where} : entry skipped (not an object)`);
+    warnOnce(`${where} : entry skipped (not an object)`);
     return null;
   }
-  const parsed = storedServerSchema.safeParse(withoutNulls(raw as Record<string, unknown>));
+  const parsed = storedServerSchema.safeParse(withoutNulls(raw));
   if (parsed.success) return parsed.data;
-  log().warn(
+  warnOnce(
     `${where} : entry skipped — ${parsed.error.issues.map((i) => `${i.path.join("/")} : ${i.message}`).join("; ")}`,
   );
   return null;
@@ -61,7 +88,7 @@ export function readStoredServer(raw: unknown, where = "mcp_servers"): StoredSer
 export function readStoredServers(raw: unknown): StoredServer[] {
   if (raw === undefined || raw === null) return [];
   if (!Array.isArray(raw)) {
-    log().warn("mcp_servers : ignored (not a list)");
+    warnOnce("mcp_servers : ignored (not a list)");
     return [];
   }
   const out: StoredServer[] = [];

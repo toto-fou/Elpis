@@ -24,7 +24,7 @@ import type { ActeurMcp, ContexteSecretMcp, MotifSecretMcp, SecretsServeur } fro
 import { BUILTIN_SENTINEL } from "./manifeste";
 import { texte } from "./outils";
 import { gardeUrlBranchee, journalDe, marquerConfiance } from "./ports";
-import { readStoredServer, readStoredServers } from "./stored-server-schema";
+import { idSecretServeur, readStoredServer, readStoredServers } from "./stored-server-schema";
 import type { StoredServer } from "./stored-server-schema";
 
 export const SERVER_TYPES = ["sse", "stdio", "http"] as const;
@@ -265,19 +265,6 @@ export function etatSansSecret(): EtatSecrets {
   return { valeur: secretsVides(), erreur: null };
 }
 
-/** `secret_id` d'une entrée ou d'une ligne : entier positif (texte en PostgreSQL), `null` sinon. */
-export function idSecretServeur(v: unknown): number | null {
-  const n =
-    typeof v === "number"
-      ? v
-      : typeof v === "bigint"
-        ? Number(v)
-        : typeof v === "string" && /^[1-9]\d{0,15}$/u.test(v)
-          ? Number(v)
-          : Number.NaN;
-  return Number.isSafeInteger(n) && n > 0 ? n : null;
-}
-
 async function lireEtat(
   base: Base,
   proprietaire: number | null,
@@ -296,7 +283,7 @@ async function lireEtat(
 }
 
 /** Secrets of a stored personal server of `proprietaire`, read from the vault; without a known account a recorded secret counts as missing. */
-async function secretsDuServeur(
+async function readVaultSecrets(
   base: Base,
   proprietaire: number | null,
   e: StoredServer,
@@ -309,7 +296,7 @@ async function secretsDuServeur(
   return lireEtat(base, proprietaire, e.secret_id, serveurDePortee(e.id), contexte);
 }
 
-/** Secrets d'un serveur perso de `proprietaire`, lus au coffre ; une entrée illisible n'a pas de secret. */
+/** Vault secrets of a stored personal server of `proprietaire`; an entry that cannot be read reports its secret as unreadable, so a writer keeps what is stored instead of overwriting it. */
 export async function secretsPerso(
   base: Base,
   proprietaire: number | null,
@@ -317,7 +304,9 @@ export async function secretsPerso(
   contexte?: ContexteSecretMcp,
 ): Promise<EtatSecrets> {
   const e = readStoredServer(srv);
-  return e === null ? etatSansSecret() : secretsDuServeur(base, proprietaire, e, contexte);
+  return e === null
+    ? { valeur: secretsVides(), erreur: "undecryptable" }
+    : readVaultSecrets(base, proprietaire, e, contexte);
 }
 
 /** Lecture tolérante d'une colonne (base pas encore migrée). */
@@ -989,7 +978,7 @@ export async function prechaufferGardeUrl(recus: unknown, anciens: unknown): Pro
 }
 
 /** Stored entry → MCP config, secrets read from the vault by the caller; `confiance` (an administrator's entry): marked trusted, internal addresses allowed; without it, `stdio` and an internal URL give `{}`. */
-async function configOf(
+async function storedServerConfig(
   e: StoredServer,
   options: { confiance?: boolean; secrets?: SecretsServeur | null },
 ): Promise<Dict> {
@@ -1019,13 +1008,13 @@ async function configOf(
   return cfg;
 }
 
-/** Entrée perso → config MCP, secrets lus au coffre par l'appelant ; une entrée illisible donne `{}`. */
+/** Stored personal server → MCP config, vault secrets read by the caller; an entry that cannot be read gives `{}`. */
 export async function personalToConfig(
   srv: unknown,
   options: { confiance?: boolean; secrets?: SecretsServeur | null } = {},
 ): Promise<Dict> {
   const e = readStoredServer(srv);
-  return e === null ? {} : configOf(e, options);
+  return e === null ? {} : storedServerConfig(e, options);
 }
 
 /** Une entrée fusionnée : à enregistrer sans valeur secrète, et sa nouvelle valeur pour le coffre. */
@@ -1194,13 +1183,13 @@ async function persoResolue(
   e: StoredServer,
   options: { confiance?: boolean; contexte?: ContexteSecretMcp },
 ): Promise<Dict | null> {
-  const etat = await secretsDuServeur(base, proprietaire, e, options.contexte);
+  const etat = await readVaultSecrets(base, proprietaire, e, options.contexte);
   const motif = etat.erreur ?? drapeauSecret(e);
   if (motif !== null) {
     signalerServeurIgnore(e.name ?? e.id, motif);
     return null;
   }
-  const cfg = await configOf(e, { confiance: options.confiance ?? false, secrets: etat.valeur });
+  const cfg = await storedServerConfig(e, { confiance: options.confiance ?? false, secrets: etat.valeur });
   return Object.keys(cfg).length > 0 ? cfg : null;
 }
 

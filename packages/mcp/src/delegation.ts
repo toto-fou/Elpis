@@ -38,7 +38,7 @@ export function delegationToken(
   );
 }
 
-/** Revendications d'un jeton `dlg_` valide (signature, audience, horodatage, compte `sub` textuel non vide), sinon `null`. */
+/** Claims of a valid `dlg_` token (signature, audience, timestamp, a non-empty text `sub`), otherwise `null`. */
 export function verifyDelegation(
   token: string | null | undefined,
   serviceToken: string | null | undefined,

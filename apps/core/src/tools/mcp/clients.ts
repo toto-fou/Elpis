@@ -54,6 +54,7 @@ import {
   ROLE_APP,
   ROLE_TOOLHOST,
   sharedId,
+  toolCallResultSchema,
 } from "@elpis/mcp";
 import type {
   ClientMcp,
@@ -69,7 +70,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { SSEClientTransport, SseError } from "@modelcontextprotocol/sdk/client/sse.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { CallToolResultSchema, LoggingMessageNotificationSchema } from "@modelcontextprotocol/sdk/types.js";
+import { LoggingMessageNotificationSchema } from "@modelcontextprotocol/sdk/types.js";
 import * as z from "zod/v4";
 
 import { CTX } from "../../context/config-contexte";
@@ -408,11 +409,6 @@ const ListeOutilsPermissive = z.looseObject({
   nextCursor: z.string().nullish(),
 });
 
-/** `CallToolResult` du SDK, `structuredContent: null` accepté comme pydantic. */
-const ResultatAppelPermissif = CallToolResultSchema.extend({
-  structuredContent: z.record(z.string(), z.unknown()).nullish(),
-});
-
 /** Validateur de sortie d'un outil, compilé au premier appel : schéma, texte (clé de réutilisation, `null` hors bornes), validateur (`null` : sortie non validée). */
 interface Sortie {
   schema: Dict;
@@ -552,7 +548,7 @@ abstract class ClientMcpReseau implements ClientMcp {
       if (veritePy(options.meta) && options.meta) params._meta = { ...options.meta };
       const progression = options.onProgress;
       const resultat = await course(
-        client.request({ method: "tools/call", params }, ResultatAppelPermissif, {
+        client.request({ method: "tools/call", params }, toolCallResultSchema, {
           timeout: SANS_DELAI_MS,
           ...(this.annulable && options.signal ? { signal: options.signal } : {}),
           ...(progression

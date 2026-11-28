@@ -20,7 +20,6 @@ export {
   headerNameOk,
   HTTP_TYPES,
   ID_PREFIX,
-  idSecretServeur,
   InvalidPair,
   listShared,
   MAX_PAIR_NAME,
@@ -67,6 +66,7 @@ export type {
   RepriseHeritee,
 } from "./serveurs";
 export * from "./coffre";
+export { idSecretServeur } from "./stored-server-schema";
 export * from "./origines";
 export * from "./delegation";
 export {
@@ -99,7 +99,6 @@ export type {
   ResoudreClient,
   SurJournal,
   SurProgression,
-  ToolCallResult,
 } from "./pool";
 export {
   course,
@@ -114,4 +113,6 @@ export {
 export * from "./invalidation";
 export { brancherGardeUrl, brancherJournal, deConfiance, marquerConfiance } from "./ports";
 export * from "./schema-json";
+export { toolCallResultSchema } from "./tool-result";
+export type { ToolCallResult } from "./tool-result";
 export type { FabriqueJournal, GardeUrl, Journal } from "./ports";

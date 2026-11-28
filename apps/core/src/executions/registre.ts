@@ -93,8 +93,6 @@ export class Execution {
   tool_calls = 0;
   tool_errors = 0;
   readonly tool_families = new Map<string, number>();
-  sandbox_cpu_peak: number | null = null;
-  sandbox_mem_peak_mb: number | null = null;
   private readonly fichiers = new Set<string>();
   private statutLlm = "";
   private ecritures: Promise<void> = Promise.resolve();
@@ -214,8 +212,6 @@ export class Execution {
       tool_errors: this.tool_errors,
       tool_families: pyJsonDumps(familles, { sortKeys: true }),
       files_changed: this.fichiers.size,
-      sandbox_cpu_peak: this.sandbox_cpu_peak,
-      sandbox_mem_peak_mb: this.sandbox_mem_peak_mb,
     };
   }
 

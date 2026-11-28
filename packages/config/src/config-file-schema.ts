@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 /** packages/config/src/config-file-schema.ts — config.json read through one schema: the forms each key accepts and its default; the parse falls back key by key and says which keys did. */
+import { decimalFromText, integerFromText, trimWhiteSpace } from "@elpis/common";
 import { z } from "zod";
 
 import { gelerProfond } from "./brut";
-import { trimWhiteSpace } from "./white-space";
 
 /** Configuration text read as a boolean, trimmed and in any case: the words `deploy/configure.py` `as_bool` accepts, and their opposites. */
 const BOOLEAN_WORDS: ReadonlyMap<string, boolean> = new Map([
@@ -21,27 +21,9 @@ const BOOLEAN_WORDS: ReadonlyMap<string, boolean> = new Map([
   ["off", false],
 ]);
 
-/** Bare numbers, with ASCII digits (read after `trimWhiteSpace`). */
-const INTEGER_TEXT = /^[+-]?[0-9]+$/;
-const DECIMAL_TEXT = /^[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$/;
-
 /** `null` or blank text: the key is unset and takes its default, without a trace. */
 export function isUnset(v: unknown): boolean {
   return v === null || (typeof v === "string" && trimWhiteSpace(v) === "");
-}
-
-/** Safe integer written with ASCII digits and an optional sign ("8080", " 12 "); no "_", no other digits, no "1e3". */
-export function integerFromText(text: string): number | undefined {
-  const bare = trimWhiteSpace(text);
-  const n = Number(bare);
-  return INTEGER_TEXT.test(bare) && Number.isSafeInteger(n) ? n : undefined;
-}
-
-/** Finite decimal ("0.6", ".5", "1e3"); no "nan", no "inf", no "_", no 400-digit overflow. */
-export function decimalFromText(text: string): number | undefined {
-  const bare = trimWhiteSpace(text);
-  const n = Number(bare);
-  return DECIMAL_TEXT.test(bare) && Number.isFinite(n) ? n : undefined;
 }
 
 export function booleanFromText(text: string): boolean | undefined {

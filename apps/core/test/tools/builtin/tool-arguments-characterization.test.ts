@@ -171,6 +171,14 @@ afterAll(async () => {
 
 const OK_IMAGE = { ok: true, images: [], note: "Displayed to the user under your message." };
 
+/** The correction a tool gives for arguments its schema refuses. */
+const corrected = (tool: string, message: string): Dict => ({
+  ok: false,
+  error: "invalid_argument",
+  message: `${tool}: ${message}`,
+  fix: `Call ${tool} again with these arguments corrected.`,
+});
+
 describe("generate_image", () => {
   /** What the engine was asked for (prompt, size, count, edited image), or the refusal. */
   async function image(json: string): Promise<unknown> {
@@ -194,77 +202,88 @@ describe("generate_image", () => {
     source: o.source ?? null,
   });
 
-  it("prompt: text trimmed; anything else spelled as Python would, null or absent empty", async () => {
+  const fix = (message: string): Dict => corrected("generate_image", message);
+
+  // Retired: a non-text prompt spelled as Python would, null or absent read as an empty prompt.
+  it("prompt: text, trimmed; anything else refused", async () => {
     const table: readonly (readonly [string, unknown])[] = [
       ['{"prompt": "a cat"}', asked("a cat")],
       ['{"prompt": "  a cat  "}', asked("a cat")],
       ['{"prompt": ""}', asked("")],
-      ['{"prompt": 5}', asked("5")],
-      ['{"prompt": true}', asked("True")],
-      ['{"prompt": ["a"]}', asked("['a']")],
-      ['{"prompt": {"a": 1}}', asked("{'a': 1}")],
-      ['{"prompt": null}', asked("")],
-      ["{}", asked("")],
+      ['{"prompt": 5}', fix("prompt: expected text, got 5")],
+      ['{"prompt": true}', fix("prompt: expected text, got true")],
+      ['{"prompt": ["a"]}', fix('prompt: expected text, got ["a"]')],
+      ['{"prompt": {"a": 1}}', fix('prompt: expected text, got {"a":1}')],
+      ['{"prompt": null}', fix("prompt: expected text, got null")],
+      ["{}", fix("prompt: required")],
       ['{"prompt": "x", "extra": 1}', asked("x")],
     ];
     for (const [json, expected] of table) expect(await image(json), json).toStrictEqual(expected);
   });
 
-  it("n: read as Python's int(), anything unreadable or not positive is 1, capped by the engine's maximum", async () => {
-    const table: readonly (readonly [string | null, number])[] = [
+  // Retired (decision 4): an unreadable count, a fraction, "1_000", other digits and booleans read as some count.
+  it("n: an integer (lax forms), null or absent 1; not positive is 1, capped by the engine's maximum; anything else refused", async () => {
+    const notInteger = (got: string): Dict => fix(`n: expected an integer, got ${got}`);
+    const table: readonly (readonly [string | null, number | Dict])[] = [
       [null, 1],
       ["2", 2],
       ['"2"', 2],
       ['" 3 "', 3],
       ["2.0", 2],
-      ['"2.0"', 1],
-      ["2.7", 2],
-      ['"2.5"', 1],
-      ['"deux"', 1],
-      ['"1_000"', 4],
-      ['"\\u0663"', 3],
-      ["true", 1],
-      ["false", 1],
+      ['"2.0"', 2],
+      ["2.7", notInteger("2.7")],
+      ['"2.5"', notInteger('"2.5"')],
+      ['"deux"', notInteger('"deux"')],
+      ['"1_000"', notInteger('"1_000"')],
+      ['"\\u0663"', notInteger('"\u0663"')],
+      ["true", notInteger("true")],
+      ["false", notInteger("false")],
       ["0", 1],
       ["-1", 1],
       ["99", 4],
       ["null", 1],
-      ['""', 1],
-      ["[2]", 1],
+      ['""', notInteger('""')],
+      ["[2]", notInteger("[2]")],
     ];
     for (const [form, n] of table) {
       const json = form === null ? '{"prompt": "x"}' : `{"prompt": "x", "n": ${form}}`;
-      expect(await image(json), json).toStrictEqual(asked("x", { n }));
+      expect(await image(json), json).toStrictEqual(typeof n === "number" ? asked("x", { n }) : n);
     }
   });
 
-  it("aspect_ratio: one of the listed ratios exactly, anything else is 1:1", async () => {
-    const table: readonly (readonly [string | null, string])[] = [
+  // Retired: a ratio not listed read as 1:1.
+  it("aspect_ratio: one of the listed ratios exactly, null or absent 1:1, anything else refused", async () => {
+    const notRatio = (got: string): Dict =>
+      fix(
+        `aspect_ratio: expected one of "1:1", "4:3", "3:4", "3:2", "2:3", "16:9", "9:16", "21:9", "9:21", got ${got}`,
+      );
+    const table: readonly (readonly [string | null, string | Dict])[] = [
       [null, "1024x1024"],
       ['"1:1"', "1024x1024"],
       ['"16:9"', "1024x576"],
-      ['"16/9"', "1024x1024"],
-      ['"landscape"', "1024x1024"],
-      ['" 16:9"', "1024x1024"],
-      ['""', "1024x1024"],
+      ['"16/9"', notRatio('"16/9"')],
+      ['"landscape"', notRatio('"landscape"')],
+      ['" 16:9"', notRatio('" 16:9"')],
+      ['""', notRatio('""')],
       ["null", "1024x1024"],
-      ["5", "1024x1024"],
+      ["5", notRatio("5")],
     ];
     for (const [form, size] of table) {
       const json = form === null ? '{"prompt": "x"}' : `{"prompt": "x", "aspect_ratio": ${form}}`;
-      expect(await image(json), json).toStrictEqual(asked("x", { size }));
+      expect(await image(json), json).toStrictEqual(typeof size === "string" ? asked("x", { size }) : size);
     }
   });
 
-  it("ref_image_id: an image id of the account; empty, 0, false and null mean none; any other value is refused", async () => {
+  // Retired: 0 and false read as no image.
+  it("ref_image_id: text, an image id of the account; empty and null mean none; anything else refused", async () => {
     const table: readonly (readonly [string, unknown])[] = [
       [`"${"a".repeat(32)}"`, asked("x", { source: "png" })],
       [`"${"b".repeat(32)}"`, { ok: false, error: "Image to modify not found or expired." }],
       ['"zz"', { ok: false, error: "Unknown ref_image_id." }],
-      ["5", { ok: false, error: "Unknown ref_image_id." }],
+      ["5", fix("ref_image_id: expected text, got 5")],
       ['""', asked("x")],
-      ["0", asked("x")],
-      ["false", asked("x")],
+      ["0", fix("ref_image_id: expected text, got 0")],
+      ["false", fix("ref_image_id: expected text, got false")],
       ["null", asked("x")],
     ];
     for (const [form, expected] of table)
@@ -297,6 +316,7 @@ describe("ask_user", () => {
   const ask = (args: unknown): Promise<unknown> =>
     dispatch(buildQuestionBuiltinTool(), "ask_user", JSON.stringify(args));
 
+  // Changed: an unknown argument and a null list are refused by the schema (published: no other argument, a list).
   it("questions: a list, a JSON list written as text or a single object; options likewise; q or question", async () => {
     const table: readonly (readonly [string, unknown])[] = [
       ['{"questions": [{"q": "A?", "options": ["x", "y"], "multi": true}]}', shown(1)],
@@ -313,7 +333,10 @@ describe("ask_user", () => {
       ['{"questions": [{"q": "A?", "options": null}]}', shown(1)],
       ['{"questions": [{"q": "A?", "multi": "false"}]}', shown(1)],
       ['{"questions": [{"q": "A?", "multi": null}]}', shown(1)],
-      ['{"questions": [{"q": "A?"}], "extra": 1}', shown(1)],
+      [
+        '{"questions": [{"q": "A?"}], "extra": 1}',
+        corrected("ask_user", "extra: unknown argument (accepted: questions)"),
+      ],
       ['{"questions": [{"q": "  "}]}', REJECTED],
       ['{"questions": ["A?"]}', REJECTED],
       ['{"questions": "A?"}', REJECTED],
@@ -321,8 +344,8 @@ describe("ask_user", () => {
       ['{"questions": "  "}', REJECTED],
       ['{"questions": 5}', REJECTED],
       ['{"questions": []}', REJECTED],
-      ['{"questions": null}', REJECTED],
-      ["{}", REJECTED],
+      ['{"questions": null}', corrected("ask_user", "questions: expected a list, got null")],
+      ["{}", corrected("ask_user", "questions: required")],
     ];
     for (const [json, expected] of table)
       expect(await dispatch(buildQuestionBuiltinTool(), "ask_user", json), json).toStrictEqual(expected);
@@ -412,20 +435,21 @@ describe("task and its channel", () => {
     "the task prompt is empty",
     "pass a complete, autonomous brief in `prompt`",
   );
-  const notBoolean = (k: string): Dict =>
-    refusal("bad_args", `${k} must be a boolean`, `pass ${k}=true or omit it`);
-  const BAD_SECONDS = refusal(
-    "bad_args",
-    "max_seconds must be an integer of at least 30",
-    `pass 30..${TASK_CHILD_TIMEOUT_S} or omit it`,
-  );
+  const fix = (message: string): Dict => corrected("task", message);
+  const notBoolean = (k: string, got: string): Dict => fix(`${k}: expected true or false, got ${got}`);
+  const badSeconds = (got: string): Dict =>
+    fix(`max_seconds: expected an integer of at least 30, got ${got}`);
   const ARGS = '"subagent_type": "implement", "prompt": "x", "description": "d"';
 
-  it("description, prompt, subagent_type, task_id: text fields spelled as Python would, trimmed; an exact agent type", async () => {
+  // Retired: a non-text value spelled as Python would; an absent or null prompt now names the argument instead of empty_prompt.
+  it("description, prompt, subagent_type, task_id: text, trimmed (absent or null description and agent type empty); an exact agent type", async () => {
     const table: readonly (readonly [string, unknown])[] = [
       [`{${ARGS}}`, launched()],
       ['{"subagent_type": "implement", "prompt": "x"}', launched({ label: "implement" })],
-      ['{"subagent_type": "implement", "prompt": "x", "description": 5}', launched({ label: "5" })],
+      [
+        '{"subagent_type": "implement", "prompt": "x", "description": 5}',
+        fix("description: expected text, got 5"),
+      ],
       [
         '{"subagent_type": "implement", "prompt": "x", "description": "  "}',
         launched({ label: "implement" }),
@@ -439,27 +463,29 @@ describe("task and its channel", () => {
         launched({ label: "a".repeat(90) }),
       ],
       ['{"subagent_type": "implement", "prompt": " x ", "description": "d"}', launched()],
-      ['{"subagent_type": "implement", "prompt": 5, "description": "d"}', launched({ brief: "5" })],
-      ['{"subagent_type": "implement", "prompt": true, "description": "d"}', launched({ brief: "True" })],
-      ['{"subagent_type": "implement", "prompt": ["x"], "description": "d"}', launched({ brief: "['x']" })],
+      [
+        '{"subagent_type": "implement", "prompt": 5, "description": "d"}',
+        fix("prompt: expected text, got 5"),
+      ],
+      [
+        '{"subagent_type": "implement", "prompt": true, "description": "d"}',
+        fix("prompt: expected text, got true"),
+      ],
+      [
+        '{"subagent_type": "implement", "prompt": ["x"], "description": "d"}',
+        fix('prompt: expected text, got ["x"]'),
+      ],
       ['{"subagent_type": "implement", "prompt": "  "}', EMPTY_PROMPT],
-      ['{"subagent_type": "implement", "prompt": null}', EMPTY_PROMPT],
-      ['{"subagent_type": "implement"}', EMPTY_PROMPT],
+      ['{"subagent_type": "implement", "prompt": null}', fix("prompt: expected text, got null")],
+      ['{"subagent_type": "implement"}', fix("prompt: required")],
       ['{"subagent_type": " implement ", "prompt": "x", "description": "d"}', launched()],
       ['{"subagent_type": "Implement", "prompt": "x"}', unknownAgent("Implement")],
-      ['{"subagent_type": 5, "prompt": "x"}', unknownAgent("5")],
+      ['{"subagent_type": 5, "prompt": "x"}', fix("subagent_type: expected text, got 5")],
       ['{"subagent_type": null, "prompt": "x"}', unknownAgent("")],
       ['{"prompt": "x"}', unknownAgent("")],
       [`{${ARGS}, "task_id": ""}`, launched()],
       [`{${ARGS}, "task_id": null}`, launched()],
-      [
-        `{${ARGS}, "task_id": 12}`,
-        refusal(
-          "unknown_task_id",
-          "no resumable agent '12' on this server (expired or never existed)",
-          "omit task_id and start a fresh agent with a complete, autonomous brief",
-        ),
-      ],
+      [`{${ARGS}, "task_id": 12}`, fix("task_id: expected text, got 12")],
       [
         `{${ARGS}, "task_id": " t1 "}`,
         refusal(
@@ -473,7 +499,8 @@ describe("task and its channel", () => {
     for (const [json, expected] of table) expect(await task(json), json).toStrictEqual(expected);
   });
 
-  it("read_only and inherit: strict booleans or null; background: only the JSON true", async () => {
+  // Changed: read_only, inherit and background read the lax boolean words and 0/1 (background="true" no longer runs in the foreground).
+  it("read_only, inherit, background: true or false (lax forms), null or absent false; anything else refused", async () => {
     const NO_BACKGROUND = refusal(
       "not_available_here",
       "background sub-agents need a saved conversation with an active top-level turn (not a routine or webhook)",
@@ -483,25 +510,28 @@ describe("task and its channel", () => {
       [`{${ARGS}, "read_only": true}`, launched({ readOnly: true })],
       [`{${ARGS}, "read_only": false}`, launched()],
       [`{${ARGS}, "read_only": null}`, launched()],
-      [`{${ARGS}, "read_only": "true"}`, notBoolean("read_only")],
-      [`{${ARGS}, "read_only": 1}`, notBoolean("read_only")],
-      [`{${ARGS}, "read_only": ""}`, notBoolean("read_only")],
+      [`{${ARGS}, "read_only": "true"}`, launched({ readOnly: true })],
+      [`{${ARGS}, "read_only": 1}`, launched({ readOnly: true })],
+      [`{${ARGS}, "read_only": ""}`, notBoolean("read_only", '""')],
       [`{${ARGS}, "inherit": true}`, launched({ inherited: true })],
       [`{${ARGS}, "inherit": false}`, launched()],
       [`{${ARGS}, "inherit": null}`, launched()],
-      [`{${ARGS}, "inherit": "yes"}`, notBoolean("inherit")],
-      [`{${ARGS}, "inherit": 1}`, notBoolean("inherit")],
+      [`{${ARGS}, "inherit": "yes"}`, launched({ inherited: true })],
+      [`{${ARGS}, "inherit": 1}`, launched({ inherited: true })],
+      [`{${ARGS}, "inherit": "maybe"}`, notBoolean("inherit", '"maybe"')],
       [`{${ARGS}, "background": true}`, NO_BACKGROUND],
       [`{${ARGS}, "background": false}`, launched()],
       [`{${ARGS}, "background": null}`, launched()],
-      [`{${ARGS}, "background": "true"}`, launched()],
-      [`{${ARGS}, "background": 1}`, launched()],
-      [`{${ARGS}, "background": "yes"}`, launched()],
+      [`{${ARGS}, "background": "true"}`, NO_BACKGROUND],
+      [`{${ARGS}, "background": 1}`, NO_BACKGROUND],
+      [`{${ARGS}, "background": "yes"}`, NO_BACKGROUND],
+      [`{${ARGS}, "background": "maybe"}`, notBoolean("background", '"maybe"')],
     ];
     for (const [json, expected] of table) expect(await task(json), json).toStrictEqual(expected);
   });
 
-  it("max_seconds: a JSON number or ASCII digits, an integer of at least 30, capped; empty or null is the default", async () => {
+  // Changed: 60.0, "120.0" and "+120" are read as integers.
+  it("max_seconds: an integer of at least 30 (lax forms), capped; empty, null or absent is the default", async () => {
     const table: readonly (readonly [string, unknown])[] = [
       ["30", launched({ workS: work(30) })],
       ["60", launched({ workS: work(60) })],
@@ -510,14 +540,14 @@ describe("task and its channel", () => {
       ["100000", launched({ workS: work(TASK_CHILD_TIMEOUT_S) })],
       ['""', launched()],
       ["null", launched()],
-      ["29", BAD_SECONDS],
-      ["60.5", BAD_SECONDS],
-      ["60.0", BAD_SECONDS],
-      ['"120.0"', BAD_SECONDS],
-      ['"+120"', BAD_SECONDS],
-      ['"abc"', BAD_SECONDS],
-      ["true", BAD_SECONDS],
-      ["12345678901234567890", BAD_SECONDS],
+      ["29", badSeconds("29")],
+      ["60.5", badSeconds("60.5")],
+      ["60.0", launched({ workS: work(60) })],
+      ['"120.0"', launched({ workS: work(120) })],
+      ['"+120"', launched({ workS: work(120) })],
+      ['"abc"', badSeconds('"abc"')],
+      ["true", badSeconds("true")],
+      ["12345678901234567890", badSeconds("12345678901234567000")],
     ];
     for (const [form, expected] of table)
       expect(await task(`{${ARGS}, "max_seconds": ${form}}`), form).toStrictEqual(expected);
@@ -559,20 +589,21 @@ describe("task and its channel", () => {
         "use the task_id returned by task(background=true)",
       );
 
-    it("task_id: text spelled as Python would and trimmed, absent or null is empty", async () => {
+    // Retired: a non-text task_id spelled as Python would, null or absent read as an empty id.
+    it("task_id: text, trimmed; anything else refused", async () => {
       running();
       const table: readonly (readonly [string, string, unknown])[] = [
         ["task_status", '{"task_id": "tb"}', "running"],
         ["task_status", '{"task_id": " tb "}', "running"],
         ["task_status", '{"task_id": "t9"}', unknown("t9")],
-        ["task_status", '{"task_id": 9}', unknown("9")],
-        ["task_status", '{"task_id": null}', unknown("")],
-        ["task_status", "{}", unknown("")],
+        ["task_status", '{"task_id": 9}', corrected("task_status", "task_id: expected text, got 9")],
+        ["task_status", '{"task_id": null}', corrected("task_status", "task_id: expected text, got null")],
+        ["task_status", "{}", corrected("task_status", "task_id: required")],
         ["task_status", '{"task_id": "tb", "extra": 1}', "running"],
         ["task_wait", '{"task_id": "t9", "timeout_s": "5"}', unknown("t9")],
-        ["task_wait", "{}", unknown("")],
+        ["task_wait", "{}", corrected("task_wait", "task_id: required")],
         ["task_send", '{"task_id": "t9", "message": "m"}', unknown("t9")],
-        ["task_send", '{"message": "m"}', unknown("")],
+        ["task_send", '{"message": "m"}', corrected("task_send", "task_id: required")],
       ];
       for (const [name, json, expected] of table) {
         const r = (await dispatch(tools(), name, json)) as Dict;
@@ -580,19 +611,22 @@ describe("task and its channel", () => {
       }
     });
 
-    it("task_wait timeout_s: a JSON number cut to an integer and clamped to 1..max; anything else is the default", async () => {
-      const table: readonly (readonly [string | null, number])[] = [
+    // Changed: 5.0 and "5" are read as 5; a fraction, a word or a boolean is refused instead of the default.
+    it("task_wait timeout_s: an integer (lax forms) clamped to 1..max, null or absent the default; anything else refused", async () => {
+      const notInteger = (got: string): Dict =>
+        corrected("task_wait", `timeout_s: expected an integer, got ${got}`);
+      const table: readonly (readonly [string | null, number | Dict])[] = [
         [null, ATTENTE_DEFAUT_S],
         ["5", 5],
-        ["2.7", 2],
-        ["5.0", ATTENTE_DEFAUT_S],
-        ['"5"', ATTENTE_DEFAUT_S],
+        ["2.7", notInteger("2.7")],
+        ["5.0", 5],
+        ['"5"', 5],
         ["0", 1],
         ["-3", 1],
         ["99999", ATTENTE_MAX_S],
         ["null", ATTENTE_DEFAUT_S],
-        ['"abc"', ATTENTE_DEFAUT_S],
-        ["true", ATTENTE_DEFAUT_S],
+        ['"abc"', notInteger('"abc"')],
+        ["true", notInteger("true")],
       ];
       for (const [form, seconds] of table) {
         running();
@@ -603,12 +637,17 @@ describe("task and its channel", () => {
         for (let i = 0; i < 100 && result === undefined; i++) await vi.advanceTimersByTimeAsync(60_000);
         await call;
         vi.useRealTimers();
+        if (typeof seconds !== "number") {
+          expect(result, json).toStrictEqual(seconds);
+          continue;
+        }
         const note = String((result as Dict)["note"] ?? "");
         expect(/^still running after (\d+) s/u.exec(note)?.[1], json).toBe(String(seconds));
       }
     });
 
-    it("task_send message: text spelled as Python would and trimmed; wrap_up: only the JSON true", async () => {
+    // Changed: a non-text message is refused, an absent one is required; wrap_up reads the lax boolean words and 0/1.
+    it("task_send message: text, trimmed; wrap_up: true or false (lax forms), null or absent false", async () => {
       const EMPTY = refusal("empty_message", "message is empty", "write the instruction in message");
       const TOO_LONG = refusal(
         "message_too_long",
@@ -618,16 +657,20 @@ describe("task and its channel", () => {
       const table: readonly (readonly [string, unknown])[] = [
         ['"message": "m"', { wrapUp: false, queued: ["m"] }],
         ['"message": " m "', { wrapUp: false, queued: ["m"] }],
-        ['"message": 5', { wrapUp: false, queued: ["5"] }],
-        ['"message": true', { wrapUp: false, queued: ["True"] }],
+        ['"message": 5', corrected("task_send", "message: expected text, got 5")],
+        ['"message": true', corrected("task_send", "message: expected text, got true")],
         ['"message": "  "', EMPTY],
-        ['"message": null', EMPTY],
-        ['"extra": 1', EMPTY],
+        ['"message": null', corrected("task_send", "message: expected text, got null")],
+        ['"extra": 1', corrected("task_send", "message: required")],
         [`"message": "${"a".repeat(4001)}"`, TOO_LONG],
         ['"message": "m", "wrap_up": true', { wrapUp: true, queued: ["m"] }],
         ['"message": "m", "wrap_up": false', { wrapUp: false, queued: ["m"] }],
-        ['"message": "m", "wrap_up": "true"', { wrapUp: false, queued: ["m"] }],
-        ['"message": "m", "wrap_up": 1', { wrapUp: false, queued: ["m"] }],
+        ['"message": "m", "wrap_up": "true"', { wrapUp: true, queued: ["m"] }],
+        ['"message": "m", "wrap_up": 1', { wrapUp: true, queued: ["m"] }],
+        [
+          '"message": "m", "wrap_up": "maybe"',
+          corrected("task_send", 'wrap_up: expected true or false, got "maybe"'),
+        ],
         ['"message": "m", "wrap_up": null', { wrapUp: false, queued: ["m"] }],
       ];
       for (const [extra, expected] of table) {
@@ -681,29 +724,37 @@ describe("routine_save", () => {
     retryable: true,
   });
 
-  it("strict types, null for absent, notify_on and categories trimmed and case-folded, unknown arguments refused", async () => {
+  const fix = (message: string): Dict => corrected("routine_save", message);
+  const UNKNOWN =
+    "unknown argument (accepted: name, task_prompt, cron_expr, system_prompt, skills, tool_categories, thinking_mode, notify_on)";
+  const notNotify = (got: string): Dict =>
+    fix(`notify_on: expected one of "all", "error", "none", got ${got}`);
+
+  // Changed: thinking_mode reads the lax boolean words and 0/1; notify_on is one of its values exactly; the schema's corrections.
+  it("typed by the schema, null for absent; categories trimmed and case-folded; meaning checked by the shared validation", async () => {
     const table: readonly (readonly [string, unknown])[] = [
       ["", stored()],
       [', "thinking_mode": true', stored({ thinking_mode: true })],
       [', "thinking_mode": false', stored()],
       [', "thinking_mode": null', stored()],
-      [', "thinking_mode": "true"', invalid("thinking_mode must be a boolean")],
-      [', "thinking_mode": "false"', invalid("thinking_mode must be a boolean")],
-      [', "thinking_mode": 1', invalid("thinking_mode must be a boolean")],
-      [', "thinking_mode": 0', invalid("thinking_mode must be a boolean")],
+      [', "thinking_mode": "true"', stored({ thinking_mode: true })],
+      [', "thinking_mode": "false"', stored()],
+      [', "thinking_mode": 1', stored({ thinking_mode: true })],
+      [', "thinking_mode": 0', stored()],
+      [', "thinking_mode": "maybe"', fix('thinking_mode: expected true or false, got "maybe"')],
       [', "notify_on": "error"', stored({ notify_on: "error" })],
-      [', "notify_on": "ERROR"', stored({ notify_on: "error" })],
-      [', "notify_on": " none "', stored({ notify_on: "none" })],
+      [', "notify_on": "ERROR"', notNotify('"ERROR"')],
+      [', "notify_on": " none "', notNotify('" none "')],
       [', "notify_on": null', stored()],
-      [', "notify_on": "bogus"', invalid("notify_on invalid (all | error | none)")],
-      [', "notify_on": ""', invalid("notify_on invalid (all | error | none)")],
-      [', "notify_on": 5', invalid("notify_on invalid (all | error | none)")],
+      [', "notify_on": "bogus"', notNotify('"bogus"')],
+      [', "notify_on": ""', notNotify('""')],
+      [', "notify_on": 5', notNotify("5")],
       [', "skills": ["deploy"]', stored({ skills: ["deploy"] })],
       [', "skills": [" deploy ", "deploy"]', stored({ skills: ["deploy"] })],
       [', "skills": []', stored()],
       [', "skills": null', stored()],
-      [', "skills": "deploy"', invalid("skills must be a list of identifiers")],
-      [', "skills": [5]', invalid("skills: non-empty string identifiers expected")],
+      [', "skills": "deploy"', fix('skills: expected a list, got "deploy"')],
+      [', "skills": [5]', fix("skills.0: expected text, got 5")],
       [', "skills": [""]', invalid("skills: non-empty string identifiers expected")],
       [', "skills": ["nope"]', invalid("Skill not found: nope")],
       [
@@ -714,53 +765,51 @@ describe("routine_save", () => {
       [', "tool_categories": ["fs", "FS"]', stored({ tool_categories: ["fs"] })],
       [', "tool_categories": []', stored()],
       [', "tool_categories": null', stored()],
-      [', "tool_categories": "fs"', invalid("tool_categories must be a list")],
-      [
-        ', "tool_categories": [5]',
-        invalid("tool_categories: unknown category 5 (valid values: browser, fs, shell)"),
-      ],
+      [', "tool_categories": "fs"', fix('tool_categories: expected a list, got "fs"')],
+      [', "tool_categories": [5]', fix("tool_categories.0: expected text, got 5")],
       [
         ', "tool_categories": ["nope"]',
         invalid("tool_categories: unknown category nope (valid values: browser, fs, shell)"),
       ],
       [', "system_prompt": "S"', stored({ system_prompt: "S" })],
       [', "system_prompt": null', stored()],
-      [', "system_prompt": 5', invalid("system_prompt must be a string")],
+      [', "system_prompt": 5', fix("system_prompt: expected text, got 5")],
       [
         `, "system_prompt": "${"s".repeat(200_001)}"`,
         invalid("system_prompt too long (max 200000 characters)"),
       ],
-      [', "extra": 1', invalid("unexpected argument(s): extra")],
-      [', "cron": "0 8 * * 1", "extra": 1', invalid("unexpected argument(s): cron, extra")],
+      [', "extra": 1', fix(`extra: ${UNKNOWN}`)],
+      [', "cron": "0 8 * * 1", "extra": 1', fix(`cron: unknown argument; extra: ${UNKNOWN}`)],
       [', "_username": "eve"', stored()],
     ];
     for (const [extra, expected] of table)
       expect(await routine(`{${BASE}${extra}}`), extra.slice(0, 60) || "base").toStrictEqual(expected);
   });
 
+  // Changed: a non-text, null or absent value is the schema's correction.
   it("name, task_prompt, cron_expr: text, the two last required non-blank; cron checked; name trimmed and cut", async () => {
     const PROMPT = '"task_prompt": "Summarise."';
     const CRON = '"cron_expr": "0 8 * * 1"';
     const table: readonly (readonly [string, unknown])[] = [
       [`{"name": " Weekly ", ${PROMPT}, ${CRON}}`, stored()],
       [`{"name": "${"n".repeat(250)}", ${PROMPT}, ${CRON}}`, stored({ name: "n".repeat(200) })],
-      [`{"name": 5, ${PROMPT}, ${CRON}}`, invalid("name must be a string")],
+      [`{"name": 5, ${PROMPT}, ${CRON}}`, fix("name: expected text, got 5")],
       [`{"name": "  ", ${PROMPT}, ${CRON}}`, invalid("Name required")],
-      [`{"name": null, ${PROMPT}, ${CRON}}`, invalid("Name required")],
-      [`{${PROMPT}, ${CRON}}`, invalid("Name required")],
-      [`{"name": "Weekly", "task_prompt": 5, ${CRON}}`, invalid("task_prompt must be a string")],
+      [`{"name": null, ${PROMPT}, ${CRON}}`, fix("name: expected text, got null")],
+      [`{${PROMPT}, ${CRON}}`, fix("name: required")],
+      [`{"name": "Weekly", "task_prompt": 5, ${CRON}}`, fix("task_prompt: expected text, got 5")],
       [`{"name": "Weekly", "task_prompt": "  ", ${CRON}}`, invalid("task_prompt required")],
-      [`{"name": "Weekly", "task_prompt": null, ${CRON}}`, invalid("task_prompt required")],
-      [`{"name": "Weekly", ${CRON}}`, invalid("task_prompt required")],
+      [`{"name": "Weekly", "task_prompt": null, ${CRON}}`, fix("task_prompt: expected text, got null")],
+      [`{"name": "Weekly", ${CRON}}`, fix("task_prompt: required")],
       [
         `{"name": "Weekly", "task_prompt": "${"p".repeat(200_001)}", ${CRON}}`,
         invalid("task_prompt too long (max 200000 characters)"),
       ],
       [`{"name": "Weekly", ${PROMPT}, "cron_expr": " 0 8 * * 1 "}`, stored()],
-      [`{"name": "Weekly", ${PROMPT}, "cron_expr": 5}`, invalid("cron_expr must be a string")],
+      [`{"name": "Weekly", ${PROMPT}, "cron_expr": 5}`, fix("cron_expr: expected text, got 5")],
       [`{"name": "Weekly", ${PROMPT}, "cron_expr": "  "}`, invalid("cron_expr required")],
-      [`{"name": "Weekly", ${PROMPT}, "cron_expr": null}`, invalid("cron_expr required")],
-      [`{"name": "Weekly", ${PROMPT}}`, invalid("cron_expr required")],
+      [`{"name": "Weekly", ${PROMPT}, "cron_expr": null}`, fix("cron_expr: expected text, got null")],
+      [`{"name": "Weekly", ${PROMPT}}`, fix("cron_expr: required")],
       [
         `{"name": "Weekly", ${PROMPT}, "cron_expr": "bad"}`,
         invalid("Invalid cron expression (5 fields required: minute hour day-of-month month day-of-week)"),
@@ -813,45 +862,58 @@ describe("agent_save", () => {
       `invalid name '${name}': 1-32 characters a-z 0-9 - _, starting and ending with a letter or digit`,
     );
 
-  it("strict booleans, integer and enum; lists of text trimmed, categories case-folded", async () => {
+  const fix = (message: string): Dict => corrected("agent_save", message);
+  const notIters = (got: string): Dict => fix(`max_iters: expected an integer from 1 to 200, got ${got}`);
+  const notThinking = (got: string): Dict =>
+    fix(`thinking: expected one of "off", "on", "inherit", got ${got}`);
+
+  // Changed: read_only, replace and max_iters read their lax forms; the schema's corrections.
+  it("booleans and integer (lax forms), exact enum; lists of text trimmed, categories case-folded", async () => {
     const table: readonly (readonly [string, (name: string) => unknown])[] = [
       [', "read_only": true', (k) => card(k, { read_only: true })],
       [', "read_only": false', (k) => card(k, { read_only: false })],
       [', "read_only": null', (k) => card(k)],
-      [', "read_only": "true"', () => invalid("read_only must be a boolean")],
-      [', "read_only": 1', () => invalid("read_only must be a boolean")],
-      [', "replace": "true"', () => invalid("replace must be a boolean")],
-      [', "replace": 1', () => invalid("replace must be a boolean")],
+      [', "read_only": "true"', (k) => card(k, { read_only: true })],
+      [', "read_only": 1', (k) => card(k, { read_only: true })],
+      [', "read_only": "maybe"', () => fix('read_only: expected true or false, got "maybe"')],
+      [', "replace": "true"', (k) => card(k)],
+      [', "replace": 1', (k) => card(k)],
       [', "replace": true', (k) => card(k)],
       [', "max_iters": 12', (k) => card(k, { max_iters: 12 })],
       [', "max_iters": null', (k) => card(k)],
-      [', "max_iters": "12"', () => invalid("max_iters must be an integer from 1 to 200")],
-      [', "max_iters": 12.0', () => invalid("max_iters must be an integer from 1 to 200")],
-      [', "max_iters": 1.5', () => invalid("max_iters must be an integer from 1 to 200")],
-      [', "max_iters": 0', () => invalid("max_iters must be an integer from 1 to 200")],
-      [', "max_iters": 201', () => invalid("max_iters must be an integer from 1 to 200")],
-      [', "max_iters": true', () => invalid("max_iters must be an integer from 1 to 200")],
+      [', "max_iters": "12"', (k) => card(k, { max_iters: 12 })],
+      [', "max_iters": 12.0', (k) => card(k, { max_iters: 12 })],
+      [', "max_iters": 1.5', () => notIters("1.5")],
+      [', "max_iters": 0', () => notIters("0")],
+      [', "max_iters": 201', () => notIters("201")],
+      [', "max_iters": true', () => notIters("true")],
       [', "thinking": "on"', (k) => card(k, { thinking: "on" })],
       [', "thinking": "inherit"', (k) => card(k, { thinking: "inherit" })],
       [', "thinking": null', (k) => card(k)],
-      [', "thinking": "ON"', () => invalid("thinking must be one of off, on, inherit")],
-      [', "thinking": 5', () => invalid("thinking must be one of off, on, inherit")],
+      [', "thinking": "ON"', () => notThinking('"ON"')],
+      [', "thinking": 5', () => notThinking("5")],
       [', "tool_categories": ["FS"]', (k) => card(k, { tool_categories: ["fs"] })],
       [', "tool_categories": [" shell "]', (k) => card(k, { tool_categories: ["shell"] })],
       [', "tool_categories": ["fs", "fs"]', (k) => card(k, { tool_categories: ["fs"] })],
       [', "tool_categories": null', (k) => card(k)],
-      [', "tool_categories": "fs"', () => invalid("tool_categories must be a list of strings")],
-      [', "tool_categories": [5]', () => invalid("tool_categories must be a list of strings")],
+      [', "tool_categories": "fs"', () => fix('tool_categories: expected a list, got "fs"')],
+      [', "tool_categories": [5]', () => fix("tool_categories.0: expected text, got 5")],
       [
         ', "tool_categories": ["nope"]',
         () => invalid("unknown tool category 'nope' (valid: browser, fs, shell)"),
       ],
       [', "mcp_server_ids": ["m1"]', (k) => card(k, { tool_categories: [], mcp_server_ids: ["m1"] })],
       [', "mcp_server_ids": null', (k) => card(k)],
-      [', "mcp_server_ids": "m1"', () => invalid("mcp_server_ids must be a list of strings")],
-      [', "mcp_server_ids": [5]', () => invalid("mcp_server_ids must be a list of strings")],
+      [', "mcp_server_ids": "m1"', () => fix('mcp_server_ids: expected a list, got "m1"')],
+      [', "mcp_server_ids": [5]', () => fix("mcp_server_ids.0: expected text, got 5")],
       [', "mcp_server_ids": ["zz"]', () => invalid("unknown MCP server id 'zz' (valid: m1 (Jira))")],
-      [', "extra": 1', () => invalid("unexpected argument(s): extra")],
+      [
+        ', "extra": 1',
+        () =>
+          fix(
+            "extra: unknown argument (accepted: name, description, prompt, tool_categories, mcp_server_ids, read_only, max_iters, thinking, replace)",
+          ),
+      ],
     ];
     for (const [extra, expected] of table) {
       const name = `a${n++}`;
@@ -859,23 +921,24 @@ describe("agent_save", () => {
     }
   });
 
-  it("name, description, prompt: through String() and trimmed, the name case-folded and checked", async () => {
+  // Retired: a non-text name, description or prompt spelled through String().
+  it("name, description, prompt: text, trimmed, the name case-folded and checked", async () => {
     const table: readonly (readonly [string, unknown])[] = [
-      [`{"name": 5, ${CARD}}`, card("5")],
+      [`{"name": 5, ${CARD}}`, fix("name: expected text, got 5")],
       [`{"name": " AB ", ${CARD}}`, card("ab")],
       [`{"name": "Revue SQL", ${CARD}}`, badName("revue sql")],
-      [`{"name": null, ${CARD}}`, badName("")],
-      [`{${CARD}}`, badName("")],
+      [`{"name": null, ${CARD}}`, fix("name: expected text, got null")],
+      [`{${CARD}}`, fix("name: required")],
       [`{"name": "explore", ${CARD}}`, invalid("'explore' is a built-in agent name: choose another name")],
-      ['{"name": "zz", "description": 5, "prompt": "x"}', card("zz", { description: "5", prompt: "x" })],
+      ['{"name": "zz", "description": 5, "prompt": "x"}', fix("description: expected text, got 5")],
       ['{"name": "zz", "description": " d ", "prompt": "x"}', card("zz", { description: "d", prompt: "x" })],
       ['{"name": "zz", "description": "  ", "prompt": "x"}', invalid("description is required")],
-      ['{"name": "zz", "description": null, "prompt": "x"}', invalid("description is required")],
-      ['{"name": "zz", "prompt": "x"}', invalid("description is required")],
-      ['{"name": "zz", "description": "d", "prompt": ["x"]}', card("zz", { description: "d", prompt: "x" })],
-      ['{"name": "zz", "description": "d", "prompt": 5}', card("zz", { description: "d", prompt: "5" })],
-      ['{"name": "zz", "description": "d", "prompt": null}', invalid("prompt is required")],
-      ['{"name": "zz", "description": "d"}', invalid("prompt is required")],
+      ['{"name": "zz", "description": null, "prompt": "x"}', fix("description: expected text, got null")],
+      ['{"name": "zz", "prompt": "x"}', fix("description: required")],
+      ['{"name": "zz", "description": "d", "prompt": ["x"]}', fix('prompt: expected text, got ["x"]')],
+      ['{"name": "zz", "description": "d", "prompt": 5}', fix("prompt: expected text, got 5")],
+      ['{"name": "zz", "description": "d", "prompt": null}', fix("prompt: expected text, got null")],
+      ['{"name": "zz", "description": "d"}', fix("prompt: required")],
       [
         `{"name": "zz", "description": "d", "prompt": "${"p".repeat(CUSTOM_PROMPT_MAX + 1)}"}`,
         invalid(`prompt too long (${CUSTOM_PROMPT_MAX} characters at most)`),
@@ -885,15 +948,17 @@ describe("agent_save", () => {
       expect(await agent(json), json.slice(0, 80)).toStrictEqual(expected);
   });
 
-  it("replace on an agent of the same name: only the JSON true overwrites it", async () => {
+  // Changed: replace reads the lax boolean words and 0/1 (the agent stays saved disabled).
+  it("replace on an agent of the same name: true (lax forms) overwrites it", async () => {
     const EXISTS = { ok: false, error: "agent_exists", message: "the user already has an agent named 'dup'" };
     const table: readonly (readonly [string, unknown])[] = [
       ["true", true],
       ["false", EXISTS],
       ["null", EXISTS],
       ["absent", EXISTS],
-      ['"true"', invalid("replace must be a boolean")],
-      ["1", invalid("replace must be a boolean")],
+      ['"true"', true],
+      ["1", true],
+      ['"maybe"', fix('replace: expected true or false, got "maybe"')],
     ];
     for (const [form, expected] of table) {
       await agent(`{"name": "dup", ${CARD}}`);

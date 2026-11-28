@@ -1,0 +1,89 @@
+// SPDX-License-Identifier: MIT
+/** apps/core/test/tools/builtin/tool-arguments-agreement.test.ts — each built-in tool's argument schema agrees with the definition published to the model (names, values, defaults, required and unknown arguments). */
+import "../../moteur-environnement";
+
+import type { Dict } from "@elpis/common";
+import { argumentsDisagreements } from "@elpis/mcp-tools/test";
+import type { ToolArgumentsSchema } from "@elpis/mcp-tools";
+import { describe, expect, it } from "vitest";
+
+import { definitionOutilAgent } from "../../../src/tools/builtin/agent-save";
+import { agentSaveArgumentsSchema } from "../../../src/tools/builtin/agent-save-arguments-schema";
+import { definitionOutilImage } from "../../../src/tools/builtin/image";
+import { generateImageArgumentsSchema } from "../../../src/tools/builtin/image-arguments-schema";
+import { definitionOutilQuestion } from "../../../src/tools/builtin/question";
+import { askUserArgumentsSchema } from "../../../src/tools/builtin/question-arguments-schema";
+import { definitionOutilRoutine } from "../../../src/tools/builtin/routine";
+import { routineSaveArgumentsSchema } from "../../../src/tools/builtin/routine-arguments-schema";
+import { AGENTS } from "../../../src/tools/builtin/task/roster";
+import {
+  buildDefinition,
+  DEFINITION_TASK_SEND,
+  DEFINITION_TASK_STATUS,
+  DEFINITION_TASK_WAIT,
+} from "../../../src/tools/builtin/task/definition";
+import {
+  taskArgumentsSchema,
+  taskSendArgumentsSchema,
+  taskStatusArgumentsSchema,
+  taskWaitArgumentsSchema,
+} from "../../../src/tools/builtin/task/task-arguments-schema";
+
+const parameters = (definition: Readonly<Dict>): unknown => (definition["function"] as Dict)["parameters"];
+
+/** Read as absent when null, as each of these tools did before its schema. */
+const nullAsAbsent = (...names: string[]): string[] => names.map((n) => `${n}: null accepted, not published`);
+
+describe("built-in tools: argument schemas agree with their published definitions", () => {
+  const tools: readonly (readonly [string, Readonly<Dict>, ToolArgumentsSchema, readonly string[]])[] = [
+    [
+      "generate_image",
+      definitionOutilImage(4),
+      generateImageArgumentsSchema,
+      nullAsAbsent("aspect_ratio", "n", "ref_image_id"),
+    ],
+    [
+      "ask_user",
+      definitionOutilQuestion(),
+      askUserArgumentsSchema,
+      // A list written as text or a single question reads as a list (kept as before; the questions are then read by the tool).
+      ['"__probe__"', "7", "1.5", "true", "{}"].map((v) => `questions: ${v} accepted, not published`),
+    ],
+    [
+      "routine_save",
+      definitionOutilRoutine(),
+      routineSaveArgumentsSchema,
+      nullAsAbsent("system_prompt", "skills", "tool_categories", "thinking_mode", "notify_on"),
+    ],
+    [
+      "agent_save",
+      definitionOutilAgent(),
+      agentSaveArgumentsSchema,
+      nullAsAbsent("tool_categories", "mcp_server_ids", "read_only", "max_iters", "thinking", "replace"),
+    ],
+    [
+      "task",
+      buildDefinition(),
+      taskArgumentsSchema,
+      // description and subagent_type read as empty when absent or null: a resume takes its agent type from its stored run, the label falls back to the agent type; the agent type is free text, trimmed, checked against the roster by the tool (unknown_agent with the valid choices).
+      [
+        "description: published as required, accepted when absent",
+        "subagent_type: published as required, accepted when absent",
+        ...nullAsAbsent("description", "subagent_type"),
+        'subagent_type: "__not_listed__" accepted, not published',
+        ...[...AGENTS.keys()].flatMap((a) => [
+          `subagent_type: ${JSON.stringify(` ${a}`)} accepted, not published`,
+          `subagent_type: ${JSON.stringify(a.toUpperCase())} accepted, not published`,
+        ]),
+        ...nullAsAbsent("task_id", "read_only", "background", "max_seconds", "inherit"),
+      ],
+    ],
+    ["task_status", DEFINITION_TASK_STATUS, taskStatusArgumentsSchema, []],
+    ["task_wait", DEFINITION_TASK_WAIT, taskWaitArgumentsSchema, nullAsAbsent("timeout_s")],
+    ["task_send", DEFINITION_TASK_SEND, taskSendArgumentsSchema, nullAsAbsent("wrap_up")],
+  ];
+
+  it.each(tools)("%s", (_name, definition, schema, expected) => {
+    expect(argumentsDisagreements(parameters(definition), schema)).toStrictEqual(expected);
+  });
+});

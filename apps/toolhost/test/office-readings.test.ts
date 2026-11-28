@@ -194,6 +194,8 @@ describe("whole numbers in a document's XML", () => {
     [" ", null],
     ["9".repeat(400), null],
     ["9007199254740993", null],
+    ["\ufeff12", 12],
+    ["\u008512", null],
   ])("whole number %j", (text, expected) => {
     expect(wholeNumber(text)).toBe(expected);
   });
@@ -217,6 +219,8 @@ describe("decimal numbers in a cell", () => {
     ["", null],
     ["١٢", null],
     ["9".repeat(400), null],
+    ["\ufeff7", 7],
+    ["\u00857", null],
   ])("decimal number %j", (text, expected) => {
     expect(decimalNumber(text)).toBe(expected);
   });

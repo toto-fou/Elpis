@@ -10,7 +10,6 @@ import type { BaseDeTest } from "@elpis/db/test";
 
 import type { MessageAIndexer } from "../../src/memory/sessions";
 import {
-  ftsSearchSql,
   ftsSnippetSql,
   ftsTerms,
   manualExcerpt,
@@ -18,7 +17,6 @@ import {
   SEARCH_ROLES,
   sessionIndexMessages,
   sessionMessageByRef,
-  sessionSearchFts,
   sessionSearchSnippets,
 } from "../../src/memory/sessions";
 import { astral, lireVecteurs } from "../vecteurs-moteur";
@@ -59,10 +57,9 @@ describe("termes et SQL de la recherche de sessions (vecteurs Python)", () => {
     }
   });
 
-  it("_fts_search_sql et _fts_snippet_sql identiques, texte et paramètres, sur les deux moteurs", () => {
+  it("_fts_snippet_sql identique, texte et paramètres, sur les deux moteurs", () => {
     expect(V.sql.length).toBeGreaterThan(50);
     for (const c of V.sql) {
-      expect(ftsSearchSql(c.tokens, c.uid, c.lim, c.dialecte), JSON.stringify(c)).toEqual(c.recherche);
       expect(ftsSnippetSql(c.tokens, c.uid, c.roles, c.lim, c.dialecte), JSON.stringify(c)).toEqual(
         c.extraits,
       );
@@ -193,16 +190,10 @@ describe.each(PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as co
       ];
       const reponses = await rejouerRecherches(
         t.base,
-        pieges.flatMap((query) => [
-          { type: "fts" as const, uid: 2, query },
-          { type: "snippets" as const, uid: 2, query },
-        ]),
+        pieges.flatMap((query) => [{ type: "snippets" as const, uid: 2, query }]),
       );
       sansFuite(
-        pieges.flatMap((query) => [
-          { type: "fts" as const, uid: 2, query },
-          { type: "snippets" as const, uid: 2, query },
-        ]),
+        pieges.flatMap((query) => [{ type: "snippets" as const, uid: 2, query }]),
         reponses,
       );
       expect(reponses.every((r) => r !== null && "valeur" in r)).toBe(true);
@@ -260,20 +251,19 @@ describe("cas des tests pytest de l'index FTS5 (session_search_fts)", () => {
     await t.fermer();
   });
 
-  it("aller-retour : un mot retrouve son message entier ; la recherche couvre chat et agentic ; requête vide ou blanche : rien", async () => {
-    const nginx = await sessionSearchFts(t.base, 1, "nginx", 10);
-    expect(nginx).toHaveLength(1);
-    expect(nginx[0]).toMatchObject({ app: "chat", content: "comment configurer le serveur nginx" });
-    const bananes = await sessionSearchFts(t.base, 1, "banane", 10);
+  it("aller-retour : un mot retrouve son message ; la recherche couvre chat et agentic ; requête vide ou blanche : rien", async () => {
+    const nginx = await sessionSearchSnippets(t.base, 1, "nginx");
+    expect(nginx.map((r) => [r.app, r.session_id])).toEqual([["chat", "c1"]]);
+    const bananes = await sessionSearchSnippets(t.base, 1, "banane");
     expect(new Set(bananes.map((r) => r.app))).toEqual(new Set(["chat", "agentic"]));
-    expect(await sessionSearchFts(t.base, 1, "", 10)).toEqual([]);
-    expect(await sessionSearchFts(t.base, 1, "   ", 10)).toEqual([]);
-    expect(await sessionSearchFts(t.base, null, "nginx", 10)).toEqual([]);
+    expect(await sessionSearchSnippets(t.base, 1, "")).toEqual([]);
+    expect(await sessionSearchSnippets(t.base, 1, "   ")).toEqual([]);
+    expect(await sessionSearchSnippets(t.base, null, "nginx")).toEqual([]);
   });
 
   it("la recherche est limitée au compte, une ref d'un autre compte est inconnue", async () => {
-    expect(await sessionSearchFts(t.base, 1, "alpha", 10)).toHaveLength(1);
-    expect(await sessionSearchFts(t.base, 2, "alpha", 10)).toHaveLength(1);
+    expect(await sessionSearchSnippets(t.base, 1, "alpha")).toHaveLength(1);
+    expect(await sessionSearchSnippets(t.base, 2, "alpha")).toHaveLength(1);
     const [autre] = await sessionSearchSnippets(t.base, 2, "alpha");
     expect(autre?.ref).toBeGreaterThan(0);
     expect(await sessionMessageByRef(t.base, 1, autre?.ref ?? 0)).toBeNull();

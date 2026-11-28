@@ -257,12 +257,6 @@ describe.each(MOTEURS)("routes de la mémoire et de la mémoire AX (%s)", (moteu
         headers: entetes,
         ...(payload ? { payload } : {}),
       });
-      (globalThis as unknown as { __log?: unknown[] }).__log ??= [];
-      (globalThis as unknown as { __log: unknown[] }).__log.push([
-        i,
-        r.statusCode,
-        sansOrigineNulle(sansDates(r.body.replaceAll(racine, "<R>"))),
-      ]);
       const attenduVecteur = SKIPPED_LINE_STEPS[i] ?? V.reponses[i];
       // Audit lines are read one by one: a line that is not an object no longer fails the whole summary (the vector's 500), it is skipped and still listed.
       const nonObject = nom === "fred" && chemin.startsWith("/api/memory/audit");
@@ -290,12 +284,6 @@ describe.each(MOTEURS)("routes de la mémoire et de la mémoire AX (%s)", (moteu
         expect(r.statusCode, `étape ${i} (postgres) : ${methode} ${chemin}`).toBe(statutPg);
         continue;
       }
-      if (i === V.etapes.length - 1)
-        (await import("node:fs")).writeFileSync(
-          "/tmp/claude-1000/-home-mcp-devs/5a3a015b-7fb2-4cc2-a577-9b28f5a0950d/scratchpad/steps.json",
-          JSON.stringify((globalThis as unknown as { __log: unknown[] }).__log),
-        );
-      if (process.env["LOGONLY"]) continue;
       expect(
         { statut: r.statusCode, corps: sansOrigineNulle(sansDates(r.body.replaceAll(racine, "<R>"))) },
         `étape ${i} : ${methode} ${chemin}`,

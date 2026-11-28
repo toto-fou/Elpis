@@ -11,7 +11,7 @@ import { auditLineSchema } from "../../src/memory/audit-schema";
 import { append, isUndone, JOURNAL_NAME, MAX_RECORDS, records } from "../../src/memory/journal";
 import { journalRecordSchema, undoLinkSchema } from "../../src/memory/journal-schema";
 import { readRows } from "../../src/memory/read-rows";
-import { passageRowSchema, sessionMessageRowSchema } from "../../src/memory/session-rows-schema";
+import { passageRowSchema, snippetRowSchema } from "../../src/memory/session-rows-schema";
 
 const warn = vi.fn();
 brancherJournal(() => ({ debug: vi.fn(), info: vi.fn(), warn, error: vi.fn() }));
@@ -132,16 +132,13 @@ describe("audit line", () => {
 });
 
 describe("session rows", () => {
-  const row = { app: "chat", session_id: "s", scope_key: "", role: "user", content: "c", ts: 1.5 };
-  it("reads the columns of a row and drops the ranking column", () => {
-    expect(sessionMessageRowSchema.parse({ ...row, rank_score: -2 })).toEqual(row);
-    expect(
-      passageRowSchema.parse({ id: 4, app: "chat", session_id: "s", role: "user", content: "c", ts: 1 }).id,
-    ).toBe(4);
+  const row = { id: 4, app: "chat", session_id: "s", role: "user", content: "c", ts: 1.5 };
+  it("reads the columns of a row and drops what is not a column", () => {
+    expect(passageRowSchema.parse({ ...row, rank_score: -2 })).toEqual(row);
   });
   it("skips the rows that do not read and keeps the others, with one trace naming the field", () => {
     const rows = [row, { ...row, content: null }, { ...row, ts: "1" }, row];
-    expect(readRows(sessionMessageRowSchema, rows, "[test] rows")).toEqual([row, row]);
+    expect(readRows(passageRowSchema, rows, "[test] rows")).toEqual([row, row]);
     expect(warn).toHaveBeenCalledTimes(1);
     expect(String(warn.mock.calls[0]?.[0])).toContain("content");
     expect(String(warn.mock.calls[0]?.[0])).not.toContain('"1"');
@@ -192,7 +189,8 @@ describe("proof over 10,000 seeded values", () => {
     ["journalRecordSchema", journalRecordSchema],
     ["undoLinkSchema", undoLinkSchema],
     ["auditLineSchema", auditLineSchema],
-    ["sessionMessageRowSchema", sessionMessageRowSchema],
+    ["passageRowSchema", passageRowSchema],
+    ["snippetRowSchema", snippetRowSchema],
   ] as const)("%s never throws, never changes its input and re-reads its own output", (_n, schema) => {
     const r = seeded(20261128);
     for (let i = 0; i < 10_000; i++) {

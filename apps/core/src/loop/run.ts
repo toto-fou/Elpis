@@ -3,7 +3,7 @@
 import { config, envInt } from "@elpis/config";
 import { bestEffort, estDict, estErreurAnnulation, pyJsonDumps } from "@elpis/common";
 
-import { callFunction, partText, resultId, roleOf, toolCallsOf } from "../context/history-message";
+import { callFunction, contentText, resultId, roleOf, toolCallsOf } from "../context/history-message";
 import { estTokensText, toolPromptTokens } from "../context/tokens";
 import { cacheReported, readReportedTimings, readReportedUsage } from "../llm/usage";
 import type { ReportedTimings, ReportedUsage } from "../llm/usage";
@@ -133,15 +133,6 @@ export function capRunToolHistory(hist: Dict[], maxBytes = RUN_TOOL_HISTORY_MAX_
   if (total > maxBytes)
     log.warn(`[run_chat_multi_mcp] tool_history encore à ${total} o après élagage (budget ${maxBytes} o)`);
   return out;
-}
-
-/** `content` as text: the text itself, or the text of each part of a multimodal list (a bare string is a part); anything else is no text. */
-export function contentText(content: unknown): string {
-  if (Array.isArray(content))
-    return content
-      .map((part: unknown) => (typeof part === "string" ? part : (partText(part) ?? "")))
-      .join("");
-  return typeof content === "string" ? content : "";
 }
 
 export type FluxFn = (

@@ -10,10 +10,10 @@ import {
   prepareToolResultForModel,
   stripInternalKeys,
 } from "../context/elagage";
-import { callId, resultId, roleOf, toolCallsOf } from "../context/history-message";
+import { callId, contentText, resultId, roleOf, toolCallsOf } from "../context/history-message";
 import { isSummaryCarrier } from "../context/etat-compression";
 import { sansAlerteDisque } from "./dispatch-outils";
-import { contentText, SENTINELLE } from "./run";
+import { SENTINELLE } from "./run";
 import type { RunContext, RunRecord } from "./run";
 
 function appelsDe(m: Dict): Dict[] {

@@ -22,7 +22,7 @@ import { llamaChatWithToolsStream } from "./flux-llm";
 import type { SurTexte } from "./flux-llm";
 import { fileLlm, recordTurnUsage } from "./ports";
 import { reconcileThinkingContent } from "./reconciliation-raisonnement";
-import { contentText } from "./run";
+import { contentText } from "../context/history-message";
 
 const log = journal("boucle.appels-uniques");
 

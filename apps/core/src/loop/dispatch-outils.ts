@@ -584,7 +584,7 @@ export function buildCallMeta(o: {
 }): Dict | null {
   if (!o.isLocal) return null;
   const meta: Dict = { username: o.username };
-  if (o.userId) meta["user_id"] = strPy(Math.trunc(o.userId));
+  if (o.userId) meta["user_id"] = String(Math.trunc(o.userId));
   if (o.chatId) meta["chat_id"] = o.chatId;
   if (o.liveShell) meta["live_shell"] = "1";
   if (o.webCaptures) meta["web_captures"] = "1";

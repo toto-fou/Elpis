@@ -108,8 +108,8 @@ const CLES_SHELL = [
 ];
 
 /** Événement `shell_output` d'une charge de sortie en direct (`call_id` : seul discriminant de deux shells parallèles). */
-function evenementShell(nom: string, callId: unknown, charge: Dict): Dict {
-  const ev: Dict = { type: "shell_output", name: nom, call_id: callId ?? null };
+function evenementShell(nom: string, callId: string, charge: Dict): Dict {
+  const ev: Dict = { type: "shell_output", name: nom, call_id: callId };
   for (const k of CLES_SHELL) if (Object.hasOwn(charge, k)) ev[k] = charge[k];
   if (typeof charge["chunk"] === "string") ev["chunk"] = safeSlice(charge["chunk"], 0, 8192);
   return ev;
@@ -119,7 +119,7 @@ function evenementShell(nom: string, callId: unknown, charge: Dict): Dict {
 async function relayerJournal(
   onEvent: SurEvenement,
   nom: string,
-  callId: unknown,
+  callId: string,
   params: Dict,
 ): Promise<void> {
   const level = params["level"] || "info";
@@ -156,7 +156,7 @@ async function relayerJournal(
   await emit(onEvent, {
     type: "tool_log",
     name: nom,
-    ...(callId !== null && callId !== undefined ? { call_id: strPy(callId) } : {}),
+    call_id: callId,
     level: strPy(level),
     logger: strPy(loggerName),
     message: msg,

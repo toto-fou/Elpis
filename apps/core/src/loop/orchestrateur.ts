@@ -12,7 +12,7 @@ import {
 
 import { ephemeral, mergeUserSuffix } from "../context/elagage";
 import { assembleOperationalContext } from "../context/assemblage";
-import { roleOf } from "../context/history-message";
+import { contentText, roleOf } from "../context/history-message";
 import type { CompactionThreshold } from "../context/porte-compaction";
 import { LLAMA_MAX_TOOL_ITERATIONS } from "../llm/constantes";
 import { resolveContextWindow } from "../llm/fenetre-contexte";
@@ -49,7 +49,7 @@ import type { SurEvenement } from "./evenements";
 import { llamaChatWithToolsStream } from "./flux-llm";
 import { compteSuspenduLu, portTodos, portVisionBureau, recordTurnUsage, tokenHex } from "./ports";
 import { ResumeState } from "./reprise";
-import { contentText, RunContext, RunRecord } from "./run";
+import { RunContext, RunRecord } from "./run";
 import type { PreparedCall } from "./prepared-call";
 import type { LoopDeps, RunUsageAcc } from "./run";
 import { finishOk, finishOnError, finishOnLimit } from "./sortie";

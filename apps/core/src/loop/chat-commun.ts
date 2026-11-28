@@ -2,7 +2,7 @@
 /** apps/core/src/loop/chat-commun.ts — ce que la boucle reprend de `_chat_classic.py` (E23) : raisonnement dans le texte, system unique, refus 4xx. */
 import { motifPy } from "@elpis/common";
 
-import { contentParts, partText, roleOf, textContent } from "../context/history-message";
+import { messageText, roleOf } from "../context/history-message";
 
 import { HTTPStatusError } from "../llm/client-http";
 import { ProviderError } from "../llm/reprises";
@@ -52,18 +52,6 @@ export function extractThinking(content: string, o: { truncated?: boolean } = {}
     return ["", prefix ? (prefix + " " + suffix).trim() : suffix];
   }
   return splitOrphanThinkClose(content) ?? ["", content];
-}
-
-/** Text of a message: its text content, or the text parts of a multimodal list joined by `separator`; no text otherwise. */
-export function messageText(m: unknown, separator: string): string {
-  const text = textContent(m);
-  if (text !== null) return text;
-  const texts: string[] = [];
-  for (const part of contentParts(m) ?? []) {
-    const t = partText(part);
-    if (t !== null) texts.push(t);
-  }
-  return texts.join(separator);
 }
 
 /** Tous les `system` fusionnés en un seul, en tête ; liste rendue telle quelle si elle est déjà conforme. */

@@ -24,7 +24,16 @@ import {
   noteRealUsage,
   payloadChars,
 } from "../context/tokens";
-import { callId, callName, hasFlag, roleOf, textContent, toolCallsOf } from "../context/history-message";
+import {
+  callId,
+  callName,
+  contentText,
+  hasFlag,
+  messageText,
+  roleOf,
+  textContent,
+  toolCallsOf,
+} from "../context/history-message";
 import { currentTarget } from "../llm/cible";
 import { declaredWindow } from "../llm/fenetre-contexte";
 import { getModelContextSize } from "../llm/modeles";
@@ -44,12 +53,12 @@ import {
 } from "../llm/reprises";
 import { journal } from "../journal";
 import { stripToolCallMarkup } from "./analyse-appels";
-import { extractThinking, messageText } from "./chat-commun";
+import { extractThinking } from "./chat-commun";
 import { emit } from "./evenements";
 import { dormir, executionEnCours, logMetric, tokenHex } from "./ports";
 import type { ResumeRequest, ResumeState } from "./reprise";
 import { AUCUNE_REPRISE } from "./reprise";
-import { clipThinkingHistory, contentText } from "./run";
+import { clipThinkingHistory } from "./run";
 import type { LoopDeps, RunContext, RunRecord } from "./run";
 import { watchLlmCall } from "./surveillance";
 import { LiveText } from "./texte-direct";

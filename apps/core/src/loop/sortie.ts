@@ -4,7 +4,7 @@ import { config } from "@elpis/config";
 import { estErreurAnnulation, splitPy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
-import { reasoningContent } from "../context/history-message";
+import { contentText, reasoningContent } from "../context/history-message";
 import { indexPrunedToolOutputs } from "../context/compresseur";
 import { fitContext, selectPruneKeys } from "../context/elagage";
 import { measureThinkingTokens } from "../llm/jetons-raisonnement";
@@ -20,7 +20,7 @@ import { calculateMetrics } from "./metriques";
 import { logMetric, portVisionBureau, recordTurnUsage } from "./ports";
 import { reconcileThinkingContent } from "./reconciliation-raisonnement";
 import type { ResumeState } from "./reprise";
-import { clipThinkingHistory, contentText } from "./run";
+import { clipThinkingHistory } from "./run";
 import type { LoopDeps, RunContext, RunRecord } from "./run";
 import type { LiveText } from "./texte-direct";
 import { usageRequeteCoupee } from "./usage-requete";

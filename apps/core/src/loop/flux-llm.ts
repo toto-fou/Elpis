@@ -11,7 +11,6 @@ import {
   pyJsonDumps,
   safeSlice,
   strPy,
-  veritePy,
   warnThrottled,
   trimEndChars,
 } from "@elpis/common";
@@ -36,6 +35,7 @@ import {
   noteAliveSignal,
   resumeRequest,
 } from "../llm/providers/llama-flux";
+import { assertToolCallsReadable } from "../llm/providers/openai-chunk-schema";
 import { buildLlamaPayload, consumeLlamaSse, SseStreamResult } from "../llm/providers/llamacpp";
 import * as oai from "../llm/providers/openai-compat";
 import { bornerLongueurALaFenetre } from "../llm/constantes";
@@ -49,7 +49,7 @@ import {
   sanitizeReasoningEffort,
 } from "../llm/parametres";
 import { disjoncteur } from "../llm/ports";
-import { textContent } from "../context/history-message";
+import { contentText, textContent } from "../context/history-message";
 import { aDialecteEtendu, texteReflexion } from "../llm/profils";
 import { noterObservation } from "../llm/sonde-moteur";
 import {
@@ -67,7 +67,6 @@ import { sanitizeSchemaForGrammar } from "../tools/mcp/clients";
 import { extractToolCalls, recoverToolCallsFromReasoning, stripToolCallMarkup } from "./analyse-appels";
 import { ThinkTagSplitter } from "./balises-flux";
 import { coalesceSystemMessages, extractThinking, http4xx } from "./chat-commun";
-import { contentText } from "./run";
 import { captureLlmExchange } from "./journal-llm";
 import { controleRaisonnement } from "./ports";
 import { buildContentResumeTail, buildResumeTail } from "./reprise-raisonnement";
@@ -349,6 +348,7 @@ async function repli500(
     r.raiseForStatus();
     const data = replyOf(r.json());
     const msg = messageOf(firstChoice(data));
+    assertToolCallsReadable(msg["tool_calls"]);
     let rc = texteReflexion(msg).trim();
     if (rc && (typeof msg["reasoning_content"] !== "string" || msg["reasoning_content"] === ""))
       msg["reasoning_content"] = rc;
@@ -624,7 +624,7 @@ export async function llamaChatWithToolsStream(
         sse.thinkingParts = thinkingParts;
         sse.toolCallsAcc = toolCallsAcc;
         let thinkCb: SurTexte = o.onThinkingToken;
-        if (llamaNative && veritePy(payload["reasoning_control"]))
+        if (llamaNative && payload["reasoning_control"] === true)
           thinkCb = publishCompletion(thinkCb, sse, chatId, targetModel);
         const cap = reasoningCapChars(payload, {
           thinkingMode,
@@ -664,7 +664,7 @@ export async function llamaChatWithToolsStream(
           thinkingParts = sse.thinkingParts;
           toolCallsAcc = sse.toolCallsAcc;
         } finally {
-          if (chatId && veritePy(payload["reasoning_control"]))
+          if (chatId && payload["reasoning_control"] === true)
             await auMieux("reasoning_control.clear", () => controleRaisonnement().clearCompletion(chatId));
         }
       } finally {

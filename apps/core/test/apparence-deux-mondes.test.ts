@@ -97,8 +97,21 @@ describe("console (process admin)", () => {
   });
 
   it("n'accepte que les préférences de la console en écriture", async () => {
-    for (const cle of ["welcome_mascot", "welcome_mascot_on", "skin_palette", "editor_ui", "chat_workflow"])
-      expect((await appel("PUT", "/api/settings", cookieAdmin, { [cle]: "x" })).statusCode).toBe(403);
+    const bodies = [
+      { welcome_mascot: "x" },
+      { welcome_mascot_on: true },
+      { skin_palette: "x" },
+      { editor_ui: "classic" },
+      { chat_workflow: "classic" },
+    ];
+    for (const body of bodies)
+      expect((await appel("PUT", "/api/settings", cookieAdmin, body)).statusCode, JSON.stringify(body)).toBe(
+        403,
+      );
+    // A wrong-typed value is refused by the body schema before the console's own rule.
+    expect((await appel("PUT", "/api/settings", cookieAdmin, { welcome_mascot_on: "x" })).statusCode).toBe(
+      422,
+    );
   });
 
   it("donne à tous le nom de l'assistant réglé dans la console ; aucun compte ne l'écrit", async () => {

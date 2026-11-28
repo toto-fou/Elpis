@@ -610,7 +610,9 @@ describe.each(MOTEURS)("secrets MCP au coffre (%s)", (moteur) => {
         secret_id: sid,
       };
       await poser(bob, { mcp_servers: [x] });
-      const [v] = await vues(bob);
+      const [vue] = await vues(bob);
+      expect(vue).toBeDefined();
+      const v = vue ?? {};
       await expect(
         ecrireReglages(
           t.base,

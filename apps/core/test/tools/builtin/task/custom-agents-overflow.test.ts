@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/tools/builtin/task/custom-agents-overflow.test.ts — a custom agent whose `max_iters` is infinite leaves the Settings write as the out-of-bounds 400, not as the refused-list 400. */
+/** apps/core/test/tools/builtin/task/custom-agents-overflow.test.ts — a Settings body with an infinite `max_iters` (the text Infinity) is unreadable JSON: the one 400, not the refused-list answer. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { creerCompte, demarrerCore } from "../../../contracts/aides";
@@ -28,17 +28,18 @@ async function put(payload: string): Promise<{ statut: number; corps: string }> 
   return { statut: r.statusCode, corps: r.body };
 }
 
-describe("custom_agents with an infinite max_iters (decoded from the text Infinity)", () => {
-  it("answers 400 with the out-of-bounds sentence", async () => {
+describe("custom_agents with an infinite max_iters (the text Infinity)", () => {
+  it("answers the unreadable-body 400", async () => {
     expect(
       await put('{"custom_agents": [{"name": "agent-a", "prompt": "p", "max_iters": Infinity}]}'),
-    ).toEqual({ statut: 400, corps: '{"detail":"Paramètre hors bornes."}' });
+    ).toEqual({ statut: 400, corps: '{"detail":"Corps JSON invalide."}' });
   });
 
-  it("a refused list still answers its own sentence", async () => {
+  it("a list that is not one is the body schema's 422", async () => {
     expect(await put('{"custom_agents": "x"}')).toEqual({
-      statut: 400,
-      corps: '{"detail":"custom_agents doit être une liste."}',
+      statut: 422,
+      corps:
+        '{"detail":[{"type":"invalid_type","loc":["body","custom_agents"],"msg":"type invalide (liste attendu)","input":null}]}',
     });
   });
 });

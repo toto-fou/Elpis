@@ -23,7 +23,7 @@ afterAll(async () => {
 });
 
 describe("contrats REST : sous-agents de la console (core réel)", () => {
-  it("défauts, écriture partielle gardant le reste, bornes, types et modes inconnus en 400, compte non admin refusé", async () => {
+  it("defaults, partial write keeping the rest, bounds a 400, unknown types and modes a 422, non-admin account refused", async () => {
     expect(await core.appeler("GET", "/api/admin/agents", { cookie })).toEqual({
       config: DEFAUTS_REGLAGES_AGENTS,
       types: ["explore", "implement", "verify", "web", "pr", "custom"],
@@ -57,27 +57,29 @@ describe("contrats REST : sous-agents de la console (core réel)", () => {
       config: typeof DEFAUTS_REGLAGES_AGENTS;
     };
     expect(relu.config).toEqual(ecrit.config);
-    for (const corps of [
-      { agents: { read_only: { defaults: { inconnu: true } } } },
-      { agents: { read_only: { forced: { explore: "oui" } } } },
-      { agents: { thinking: { defaults: { verify: "toujours" } } } },
-      { agents: { thinking: { defaults: { inconnu: "on" } } } },
-      { agents: { thinking: "on" } },
-      { agents: { thinking_budget_tokens: 511 } },
-      { agents: { thinking_budget_tokens: 131073 } },
-      { agents: { thinking_budget_tokens: 1024.5 } },
-      { agents: { background_timeout_s: 299 } },
-      { agents: { background_timeout_s: 21601 } },
-      { agents: { background_timeout_s: "1h" } },
-      {},
-    ]) {
+    const refusals: [unknown, number][] = [
+      [{ agents: { read_only: { defaults: { inconnu: true } } } }, 422],
+      [{ agents: { read_only: { forced: { explore: "oui" } } } }, 422],
+      [{ agents: { thinking: { defaults: { verify: "toujours" } } } }, 422],
+      [{ agents: { thinking: { defaults: { inconnu: "on" } } } }, 422],
+      [{ agents: { thinking: "on" } }, 422],
+      [{ agents: { thinking_budget_tokens: 511 } }, 400],
+      [{ agents: { thinking_budget_tokens: 131073 } }, 400],
+      [{ agents: { thinking_budget_tokens: 1024.5 } }, 422],
+      [{ agents: { background_timeout_s: 299 } }, 400],
+      [{ agents: { background_timeout_s: 21601 } }, 400],
+      [{ agents: { background_timeout_s: "1h" } }, 422],
+      [{ agents: { max_tasks_per_turn: "" } }, 400],
+      [{}, 422],
+    ];
+    for (const [corps, status] of refusals) {
       const r = await core.app.inject({
         method: "POST",
         url: "/api/admin/agents",
         headers: { cookie },
-        payload: corps,
+        payload: JSON.stringify(corps),
       });
-      expect(r.statusCode, JSON.stringify(corps)).toBe(400);
+      expect(r.statusCode, JSON.stringify(corps)).toBe(status);
     }
     expect(
       ((await core.appeler("GET", "/api/admin/agents", { cookie })) as { config: unknown }).config,

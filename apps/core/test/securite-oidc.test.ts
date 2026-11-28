@@ -585,13 +585,14 @@ describe.skipIf(!OPENSSL_DISPONIBLE).each(MOTEURS)("connexion par SSO OIDC (%s)"
         "/oauth/authorize?x=1\r\nSet-Cookie: a=b",
         "/oauth/authorize?x=\\\\pirate",
         `/oauth/authorize?${"a".repeat(2000)}`,
-        42,
-        ["/oauth/authorize?x"],
       ];
       for (const oauth_next of hostiles) {
         const r = await b.connecter(ELPIS("sub-n"), { corps: { target: "app", oauth_next } });
         expect(r.retour.body, String(oauth_next)).toContain('content="0;url=/"');
       }
+      // A non-text `oauth_next` is refused by the body schema before any flow starts.
+      for (const oauth_next of [42, ["/oauth/authorize?x"]])
+        expect((await b.demarrer({ corps: { target: "app", oauth_next } })).reponse.statusCode).toBe(422);
     });
   });
 
@@ -612,9 +613,9 @@ describe.skipIf(!OPENSSL_DISPONIBLE).each(MOTEURS)("connexion par SSO OIDC (%s)"
       expect((await b.demarrer({ process: "console" })).reponse.statusCode).toBe(200);
     });
 
-    it("corps invalide : 400 ; cible hors liste : 400", async () => {
+    it("an invalid body or a target outside the list: the shared 422 list", async () => {
       for (const corps of [{}, { target: "https://pirate.exemple.lan" }, { target: 1 }, []])
-        expect((await b.demarrer({ corps })).reponse.statusCode, JSON.stringify(corps)).toBe(400);
+        expect((await b.demarrer({ corps })).reponse.statusCode, JSON.stringify(corps)).toBe(422);
       expect(await lignes("SELECT COUNT(*) FROM auth_flows")).toEqual([[0]]);
     });
 

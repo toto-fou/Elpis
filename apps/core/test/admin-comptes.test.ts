@@ -15,7 +15,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 
-import { createUser, dependancesParDefaut, ligneUtilisateur } from "@elpis/auth";
+import { createUser, dependancesParDefaut, ligneUtilisateur, mergeUserSettings } from "@elpis/auth";
 import { HttpError, pyJsonDumps, versFlottantPy } from "@elpis/common";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
@@ -86,6 +86,65 @@ const V = JSON.parse(readFileSync(new URL("./vecteurs/admin-comptes.json", impor
 };
 
 const MOTEURS = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as const);
+
+/** A body or parameter row the native HTTP layer answers differently, and the native body that leaves the state the recorded coercion left (`restore`), or the settings value it stored (`quota`). */
+interface RetiredStep {
+  readonly status: number;
+  readonly restore?: unknown;
+  readonly quota?: bigint;
+}
+
+/**
+ * Retired rows (4.4 vector rule, step 4.8): Python coercions of malformed bodies and parameters (a number or a
+ * boolean read from text, a float truncated, a text iterated as a list, a missing field read as its default) and
+ * the Python json and Pydantic messages are not real forms. An unreadable body answers the one 400
+ * `Corps JSON invalide.`; a wrong type, a missing field or an unsafe integer answers the 422 list of the schema.
+ */
+const RETIRED: ReadonlyMap<number, RetiredStep> = new Map<number, RetiredStep>([
+  [12, { status: 422 }],
+  [13, { status: 422 }],
+  [14, { status: 422 }],
+  [15, { status: 400 }],
+  [20, { status: 422 }],
+  [22, { status: 422, restore: { group_ids: [1, 2] } }],
+  [23, { status: 422, restore: { group_ids: [1, 2] } }],
+  [24, { status: 422 }],
+  [25, { status: 422 }],
+  [28, { status: 422 }],
+  [29, { status: 400 }],
+  [30, { status: 400 }],
+  [31, { status: 422 }],
+  [32, { status: 422, restore: { group_ids: [] } }],
+  [34, { status: 422 }],
+  [39, { status: 422 }],
+  [40, { status: 422 }],
+  [41, { status: 400 }],
+  [46, { status: 422 }],
+  [51, { status: 422 }],
+  [52, { status: 422 }],
+  [55, { status: 422, quota: 12345678901234567890123n }],
+  [56, { status: 422, restore: { quota_mb: 7 } }],
+  [58, { status: 422 }],
+  [59, { status: 400 }],
+  [60, { status: 422 }],
+  [66, { status: 422, restore: {} }],
+  [67, { status: 422 }],
+  [70, { status: 422 }],
+  [71, { status: 422 }],
+  [72, { status: 400 }],
+  [83, { status: 422 }],
+  [84, { status: 422 }],
+  [87, { status: 422, restore: { role: "user" } }],
+  [89, { status: 422 }],
+  [90, { status: 422 }],
+  [94, { status: 422 }],
+  [95, { status: 422 }],
+  [96, { status: 422 }],
+  [97, { status: 422 }],
+  [98, { status: 422 }],
+  [117, { status: 422 }],
+  [130, { status: 422 }],
+]);
 
 /** Écart voulu (relecture M1) : un reset de mot de passe réussi publie aussi la révocation du compte, que le Python omet. */
 function ecartResetPassword(e: Etape, attendu: Sortie): Sortie {
@@ -275,6 +334,27 @@ describe.each(MOTEURS)("console : comptes, groupes, clients OAuth (%s)", (moteur
           .replaceAll(',"suspended_at":0,"suspended_by":null', "")
           .replaceAll(',"identity":null,"has_local_password":true,"role_managed":false', "");
         res.entetes = vusEntetes;
+        const retired = RETIRED.get(i);
+        if (retired !== undefined) {
+          expect(r.statusCode, `étape ${i} (retired row) : ${r.body.slice(0, 200)}`).toBe(retired.status);
+          if (retired.restore !== undefined) {
+            const native = await app.inject({
+              method: e.m as "POST",
+              url: e.u ?? "",
+              headers: { ...entetes, "content-type": "application/json" },
+              payload: JSON.stringify(retired.restore),
+            });
+            expect(native.statusCode, `étape ${i} (native body)`).toBe(200);
+          }
+          const quota = retired.quota;
+          if (quota !== undefined) {
+            const target = Number(/\/users\/(\d+)\//u.exec(e.u ?? "")?.[1]);
+            await mergeUserSettings(t.base, target, (doc) => void (doc["sandbox_quota_mb"] = quota));
+          }
+          vus = lignesAudit().length;
+          configAvant = existsSync(configJson) ? readFileSync(configJson, "utf-8") : null;
+          continue;
+        }
       }
       const lignes = lignesAudit();
       res.audit = lignes.slice(vus);

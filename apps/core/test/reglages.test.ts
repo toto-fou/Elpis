@@ -13,7 +13,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { createUser, dependancesParDefaut, signerSession } from "@elpis/auth";
+import { createUser, dependancesParDefaut, mergeUserSettings, signerSession } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
 import { estDict, pyJsonDumps, pyJsonLoads, reprFlottant, ErreurPython } from "@elpis/common";
 import type { Dict } from "@elpis/common";
@@ -148,6 +148,129 @@ const SESSION_TEXT_ID = new Set([182]);
 const STDIO_REFUSE_EN_TS = new Set([109, 121, 124, 134, 135]);
 
 /** Réponse TS de `/api/settings/agent-templates` : en-têtes du Python, les cinq agents livrés avec la lecture seule de l'administrateur. */
+/** A body row the native HTTP layer answers differently, and how to put back the state the recorded coercion left: `put` replays a native body (200), `stored` writes values the body schema refuses. */
+interface RetiredBody {
+  readonly status: number;
+  readonly put?: Dict;
+  readonly stored?: Dict;
+}
+
+/**
+ * Retired rows (4.4 vector rule, step 4.8): Python coercions of malformed bodies (text, numbers, null, lists or
+ * objects read as booleans or numbers; a text iterated as a list) and the Python json messages are not real
+ * forms. An unreadable body (invalid JSON, NaN, Infinity) answers the one 400 `Corps JSON invalide.`; a wrong type
+ * answers the 422 list of the body schema.
+ */
+const RETIRED_BODIES: ReadonlyMap<number, RetiredBody> = new Map<number, RetiredBody>([
+  [16, { status: 400 }],
+  [17, { status: 422 }],
+  [18, { status: 422 }],
+  [19, { status: 422 }],
+  [20, { status: 422 }],
+  [
+    22,
+    {
+      status: 400,
+      put: {
+        agents_enabled: true,
+        dark_mode_auto: false,
+        live_shell_enabled: false,
+        image_enabled: false,
+        image_tool_enabled: true,
+        voice_input_enabled: true,
+        voice_reply_enabled: false,
+        voice_reply_tools_enabled: false,
+        compression_enabled: true,
+        welcome_mascot_anime: false,
+        editor_font_size: 16,
+        system_prompt: "Tu es \u00e9 \u2713 \u2028 \ud83d\ude00",
+        chat_width: 9007199254740992,
+        editor_ratio: 0.5,
+        dark_mode: false,
+        ui_lang: "fr",
+      },
+      stored: { enable_rag: Number.NaN },
+    },
+  ],
+  [26, { status: 422, stored: { hide_thinking: 1 } }],
+  [33, { status: 422, put: { compression_threshold_tokens: 80000 } }],
+  [
+    36,
+    {
+      status: 422,
+      put: {
+        compression_threshold_pct: 0,
+        compression_threshold_tokens: 1500000000,
+        compression_max_rounds: 500,
+      },
+    },
+  ],
+  [38, { status: 400 }],
+  [39, { status: 400, put: { compression_max_rounds: 0, skin: "kiki" } }],
+  [40, { status: 400 }],
+  [44, { status: 422, put: { skin: "elpis", welcome_mascot: "boite_or" } }],
+  [46, { status: 422, put: { skin: "elpis", welcome_mascot: "" } }],
+  [47, { status: 422, put: { skin: "", welcome_mascot: "" } }],
+  [
+    53,
+    {
+      status: 422,
+      put: {
+        custom_agents: [
+          {
+            name: "relecteur",
+            description: "Relit le code",
+            prompt: "Tu relis.",
+            tool_categories: ["fs", "fs", "!x"],
+            mcp_server_ids: ["srv1", "", "srv1"],
+            max_iters: "12",
+          },
+          { name: "task", prompt: "réservé" },
+          { name: "explore", max_iters: 5 },
+          { name: "verify" },
+          { name: "web", enabled: false },
+        ],
+        agents_enabled: true,
+      },
+    },
+  ],
+  [54, { status: 422, put: { custom_agents: [] } }],
+  [59, { status: 422, put: { shared_mcp_visible: [] } }],
+  [60, { status: 422 }],
+  [61, { status: 422 }],
+  [62, { status: 422, put: { shared_mcp_visible: [] } }],
+  [114, { status: 422 }],
+  [115, { status: 422 }],
+  [140, { status: 422, put: { dark_mode_auto: true } }],
+  [192, { status: 422 }],
+  [193, { status: 422 }],
+  [202, { status: 422 }],
+  [215, { status: 422 }],
+  [216, { status: 422 }],
+  [219, { status: 422 }],
+  [223, { status: 422 }],
+]);
+
+/** A JSON body with its object keys sorted: the settings writer stores new keys in the body schema's order, not the request's. */
+function sortedJson(text: string): string {
+  const sort = (v: unknown): unknown =>
+    Array.isArray(v)
+      ? v.map(sort)
+      : estDict(v)
+        ? Object.fromEntries(
+            Object.keys(v)
+              .sort()
+              .map((k) => [k, sort(v[k])]),
+          )
+        : v;
+  try {
+    return JSON.stringify(sort(JSON.parse(text)));
+  } catch (e) {
+    if (e instanceof SyntaxError) return text;
+    throw e;
+  }
+}
+
 /** Steps whose recorded 500 came from a bare NaN stored in the settings (step → key holding it). */
 const STORED_NAN_SERVED_NULL: ReadonlyMap<number, string> = new Map([
   [23, "enable_rag"],
@@ -379,6 +502,24 @@ describe.each(MOTEURS)("différentiel contre create_app() (%s)", (moteur) => {
           ? { cookies: ([] as string[]).concat((r.headers["set-cookie"] as string[] | string) ?? []) }
           : {}),
       };
+      const retired = RETIRED_BODIES.get(i);
+      if (retired !== undefined) {
+        if (obtenu.statut !== retired.status)
+          ecarts.push(`${i} ${e.m} ${e.p} : ${obtenu.statut} au lieu de ${retired.status} (retired row)`);
+        if (retired.put !== undefined) {
+          const native = await app.inject({
+            method: "PUT",
+            url: e.p ?? "",
+            headers: { ...entetes, "content-type": "application/json" },
+            payload: JSON.stringify(retired.put),
+          });
+          if (native.statusCode !== 200) ecarts.push(`${i} : native body answered ${native.statusCode}`);
+        }
+        const stored = retired.stored;
+        if (stored !== undefined)
+          await mergeUserSettings(t.base, Number(V.ids[e.u ?? ""]), (doc) => void Object.assign(doc, stored));
+        continue;
+      }
       const voulu: Reponse = {
         statut: attendu.statut,
         corps: attendu.corps,
@@ -449,8 +590,9 @@ describe.each(MOTEURS)("différentiel contre create_app() (%s)", (moteur) => {
       }
       // The stored settings are read as plain JSON values: a float written 1.0 is served 1, so bodies compare in one spelling.
       if (typeof obtenu.corps === "string")
-        obtenu.corps = jsonInOneSpelling(obtenu.corps) as typeof obtenu.corps;
-      if (typeof voulu.corps === "string") voulu.corps = jsonInOneSpelling(voulu.corps) as typeof voulu.corps;
+        obtenu.corps = sortedJson(jsonInOneSpelling(obtenu.corps)) as typeof obtenu.corps;
+      if (typeof voulu.corps === "string")
+        voulu.corps = sortedJson(jsonInOneSpelling(voulu.corps)) as typeof voulu.corps;
       if (pyJsonDumps(obtenu) !== pyJsonDumps(voulu))
         ecarts.push(
           `${i} ${e.mode ?? ""} ${e.u ?? "-"} ${e.m} ${e.p}\n  attendu ${pyJsonDumps(voulu).slice(0, 1500)}\n  obtenu  ${pyJsonDumps(obtenu).slice(0, 1500)}`,
@@ -483,17 +625,18 @@ describe.each(MOTEURS)("différentiel contre create_app() (%s)", (moteur) => {
         const [obtenu, attendu] =
           typeof voulu[6] === "string"
             ? [
-                [...c.slice(0, 6), idsCoffreMasques(String(c[6]))],
-                [...voulu.slice(0, 6), finauxMcpEnTs(voulu[6])],
+                [...c.slice(0, 6), sortedJson(idsCoffreMasques(String(c[6])))],
+                [...voulu.slice(0, 6), sortedJson(finauxMcpEnTs(voulu[6]))],
               ]
             : [c, voulu];
         expect(pyJsonDumps(obtenu), String(c[1])).toBe(pyJsonDumps(attendu));
         continue;
       }
       const reglagesVoulus = { ...(pyJsonLoads(String(voulu[6])) as Dict), mcp_servers: mcp };
-      expect(pyJsonDumps([...c.slice(0, 6), pyJsonDumps(sansIdsCoffre(String(c[6])))]), String(c[1])).toBe(
-        pyJsonDumps([...voulu.slice(0, 6), pyJsonDumps(reglagesVoulus)]),
-      );
+      expect(
+        pyJsonDumps([...c.slice(0, 6), sortedJson(pyJsonDumps(sansIdsCoffre(String(c[6]))))]),
+        String(c[1]),
+      ).toBe(pyJsonDumps([...voulu.slice(0, 6), sortedJson(pyJsonDumps(reglagesVoulus))]));
     }
     const avatars = join(racine, "user_db", "avatars");
     const fichiers = readdirSync(avatars)
@@ -734,10 +877,11 @@ describe("réglages : chiffrement absent, nom hérité, invalidation, document i
     ]);
     const vue = (await requete(uid, "GET")).json<Dict>()["mcp_servers"] as Dict[];
     expect(vue.map((s) => s["id"])).toEqual(["ok"]);
-    for (const charge of [{ mcp_servers: vue }, { mcp_servers: ["texte", ...vue, 7] }]) {
-      const r = await requete(uid, "PUT", charge);
-      expect([r.statusCode, r.json()]).toEqual([200, { ok: true }]);
-    }
+    const r = await requete(uid, "PUT", { mcp_servers: vue });
+    expect([r.statusCode, r.json()]).toEqual([200, { ok: true }]);
+    // A received list holding entries that are not objects is refused by the body schema (422).
+    const refused = await requete(uid, "PUT", { mcp_servers: ["texte", ...vue, 7] });
+    expect(refused.statusCode).toBe(422);
     const stocke = pyJsonLoads(
       String((await t.base.valeurs<[string]>("SELECT settings_json FROM users WHERE id=?", [uid]))[0]?.[0]),
     ) as Dict;

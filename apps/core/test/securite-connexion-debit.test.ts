@@ -234,8 +234,8 @@ describe("POST /api/login-lite : débit", () => {
     await createUser(t.base, "alice", "bon-mot");
     suivi.pbkdf2 = 0;
     for (let i = 0; i < PAR_NOM_ET_ADRESSE.capacite + 2; i++) {
-      expect((await essai("alice", 5)).statusCode).toBe(500);
-      expect((await essai("nobody", 5)).statusCode).toBe(500);
+      expect((await essai("alice", 5)).statusCode).toBe(422);
+      expect((await essai("nobody", 5)).statusCode).toBe(422);
     }
     expect(suivi.pbkdf2).toBe(0);
     expect((await essai("alice", "bon-mot")).statusCode).toBe(200);

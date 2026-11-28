@@ -135,7 +135,11 @@ describe("mascotte d'un compte", () => {
   it("absente tant que le compte n'a rien choisi, booléen strict à l'écriture", async () => {
     const lu = (await lire()) as unknown as Record<string, unknown>;
     expect(Object.hasOwn(lu, "welcome_mascot_on")).toBe(false);
-    await ecrire({ welcome_mascot_on: "oui" });
+    expect((await ecrire({ welcome_mascot_on: "oui" })).statusCode).toBe(422);
+    expect(Object.hasOwn((await lire()) as unknown as Record<string, unknown>, "welcome_mascot_on")).toBe(
+      false,
+    );
+    await ecrire({ welcome_mascot_on: true });
     expect(((await lire()) as unknown as Record<string, unknown>)["welcome_mascot_on"]).toBe(true);
     await ecrire({ welcome_mascot_on: false });
     expect(((await lire()) as unknown as Record<string, unknown>)["welcome_mascot_on"]).toBe(false);

@@ -38,16 +38,30 @@ const V = JSON.parse(TEXTE) as {
 };
 const ETAPE_NAN = 13;
 const ETAPE_LECTURE_DE_BOB = 3;
-const ETAPE_SURROGATE = 17;
-const ETAPE_PUT_VIDE = 18;
-/** Écarts voulus : seules les sections publiques sont écrites et rendues, donc ni le NaN (étape 13) ni la demi-paire (étape 17) n'atteignent le fichier. */
+/** Écart voulu : seules les sections publiques sont écrites et rendues, donc le NaN de l'étape 12 n'atteint jamais le fichier. */
 function reponseAttendue(
   i: number,
 ): { statut: number; corps: string; cache: string | null } | null | undefined {
-  const j = i === ETAPE_NAN ? ETAPE_LECTURE_DE_BOB : i === ETAPE_SURROGATE ? ETAPE_PUT_VIDE : i;
+  const j = i === ETAPE_NAN ? ETAPE_LECTURE_DE_BOB : i;
   const a = V.reponses[j];
   return a && { ...a, corps: a.corps.replace(/"config":\{.*\}\}$/su, '"config":{}}') };
 }
+
+/**
+ * Retired rows (4.4 vector rule, step 4.8), step → status: a `config` that is not an object, absent, or a body that
+ * is not an object is the body schema's 422; an unreadable body (invalid JSON, NaN, a lone surrogate) is the one 400;
+ * the 200,000 cap measures compact JSON (no space after `,` and `:`), so the config of step 15 fits.
+ */
+const RETIRED: ReadonlyMap<number, number> = new Map([
+  [7, 422],
+  [8, 422],
+  [9, 422],
+  [10, 422],
+  [11, 400],
+  [12, 400],
+  [15, 200],
+  [17, 400],
+]);
 
 const PY = pyJsonLoads(TEXTE) as {
   etapes: [string, string | null, unknown?][];
@@ -128,6 +142,11 @@ describe.each(MOTEURS)("/api/config (%s)", (moteur) => {
         headers: entetes,
         payload: charge,
       });
+      const retired = RETIRED.get(i);
+      if (retired !== undefined) {
+        expect(r.statusCode, `étape ${i} (retired row)`).toBe(retired);
+        continue;
+      }
       const attendu = reponseAttendue(i);
       expect(r.statusCode, `étape ${i}`).toBe(attendu?.statut);
       expect(r.body.replaceAll(dossier, "<R>"), `étape ${i}`).toBe(attendu?.corps);

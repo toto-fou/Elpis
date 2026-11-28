@@ -9,6 +9,7 @@ import Database from "better-sqlite3";
 import { pyJsonLoads, reprFlottant } from "@elpis/common";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { createUser } from "@elpis/auth";
+import { schemaCorpsCibleBase } from "@elpis/contracts";
 import { initialiserBase, MIGRATIONS_PYTHON, ouvrirBase, registreMigrations, TABLES } from "@elpis/db";
 import type { Base } from "@elpis/db";
 import type { FastifyInstance } from "fastify";
@@ -37,6 +38,41 @@ import type { Cible } from "../../src/ops/transfert";
 import { appTest, journalMuet } from "../aides";
 import { gardesDeTest } from "./aides";
 import { jsonInOneSpelling } from "../vecteurs-moteur";
+
+/**
+ * Retired form rows (4.4 vector rule, step 4.8): Python coercions of malformed form bodies (a backend or a TLS mode
+ * in another case or with spaces, a port written as text, truncated from a float or read from a boolean, a host,
+ * name or user that is not text, a missing field, a body that is not an object) are not real forms: the body schema
+ * refuses them (422). Rows 10 (port 0 means 5432) and 13 (empty host) keep their outcome.
+ */
+const FORMS_KEPT: ReadonlySet<number> = new Set([10, 13]);
+
+/** Retired route rows, step → status (and the native body that leaves the state the recorded request left). */
+const ROUTES_RETIRED: ReadonlyMap<number, { status: number; restore?: unknown }> = new Map<
+  number,
+  { status: number; restore?: unknown }
+>([
+  [5, { status: 400 }],
+  [6, { status: 422 }],
+  [7, { status: 422 }],
+  [
+    9,
+    {
+      status: 422,
+      restore: {
+        backend: "postgres",
+        host: "h",
+        name: "b",
+        user: "u",
+        password: "pw",
+        port: 6543,
+        tls: "verify",
+      },
+    },
+  ],
+  [13, { status: 422 }],
+  [15, { status: 422 }],
+]);
 
 type Dict = Record<string, unknown>;
 type Code = { i?: string; f?: string; s?: string; x?: string; b?: boolean } | null;
@@ -217,12 +253,17 @@ describe("fonctions pures du transfert (vecteurs)", () => {
 
   it("_target : formulaire de la page Base", () => {
     for (const [i, corps] of V.entree.formulaires.entries()) {
+      const parsed = schemaCorpsCibleBase.safeParse(corps);
+      if (!FORMS_KEPT.has(i)) {
+        expect(parsed.success, `cas ${i} (retired row) : ${JSON.stringify(corps)}`).toBe(false);
+        continue;
+      }
       let vu: Dict;
       try {
-        vu = { ok: cibleDuFormulaire(corps) };
+        vu = { ok: cibleDuFormulaire(schemaCorpsCibleBase.parse(corps)) };
       } catch (e) {
         const h = e as { statusCode?: number; detail?: unknown };
-        vu = h.statusCode ? { statut: h.statusCode, detail: h.detail } : { erreur: "AttributeError" };
+        vu = { statut: h.statusCode, detail: h.detail };
       }
       expect(vu, `cas ${i} : ${JSON.stringify(corps)}`).toEqual(V.formulaires[i]);
     }
@@ -448,6 +489,21 @@ describe("transfert, bascule et routes (base semée, vecteurs)", () => {
         headers,
         ...(payload === undefined ? {} : { payload }),
       });
+      const retired = ROUTES_RETIRED.get(i);
+      if (retired !== undefined) {
+        expect(r.statusCode, `requête ${i} (retired row) : ${r.body.slice(0, 200)}`).toBe(retired.status);
+        if (retired.restore !== undefined) {
+          const native = await app.inject({
+            method: methode as "POST",
+            url: chemin as string,
+            headers: { ...headers, "content-type": "application/json" },
+            payload: JSON.stringify(retired.restore),
+          });
+          expect(native.statusCode, `requête ${i} (native body)`).toBe(200);
+        }
+        for (const k of Object.keys(envEtape ?? {})) delete env[k];
+        continue;
+      }
       for (const k of Object.keys(envEtape ?? {})) delete env[k];
       const json = String(r.headers["content-type"] ?? "").startsWith("application/json");
       const vu = {

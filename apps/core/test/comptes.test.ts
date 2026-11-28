@@ -298,10 +298,17 @@ describe.each(MOTEURS)("routes de comptes (%s)", (moteur) => {
         headers: { "content-type": "application/json" },
         payload,
       });
-    expect((await brut("[1]")).json()).toEqual({ detail: "Corps JSON invalide : objet attendu" });
-    expect((await brut('{"username": "admin"}')).json()).toEqual({ detail: "username/password required" });
-    expect((await brut("{")).statusCode).toBe(400);
-    expect((await brut('{"username": 5, "password": "x"}')).statusCode).toBe(500);
+    expect((await brut("[1]")).json()).toEqual({
+      detail: [{ type: "invalid_type", loc: ["body"], msg: "type invalide (objet attendu)", input: null }],
+    });
+    expect((await brut('{"username": "admin"}')).json()).toEqual({
+      detail: [{ type: "invalid_type", loc: ["body", "password"], msg: "champ requis", input: null }],
+    });
+    expect((await brut('{"username": "admin", "password": ""}')).json()).toEqual({
+      detail: "username/password required",
+    });
+    expect((await brut("{")).json()).toEqual({ detail: "Corps JSON invalide." });
+    expect((await brut('{"username": 5, "password": "x"}')).statusCode).toBe(422);
   });
 
   it("déconnexion : _sid révoqué, cookie effacé deux fois (route, puis session) sous une forme unique (HttpOnly, Max-Age=0), audit « logout »", async () => {
@@ -351,7 +358,10 @@ describe.each(MOTEURS)("routes de comptes (%s)", (moteur) => {
     expect((await changer({ new_password: "n" }, { "sec-fetch-site": "same-site" })).json()).toEqual({
       detail: "Requête cross-site refusée.",
     });
-    expect((await changer({})).json()).toEqual({ detail: "Mot de passe requis" });
+    expect((await changer({})).json()).toEqual({
+      detail: [{ type: "invalid_type", loc: ["body", "new_password"], msg: "champ requis", input: null }],
+    });
+    expect((await changer({ new_password: "" })).json()).toEqual({ detail: "Mot de passe requis" });
     expect((await changer({ new_password: "n" })).json()).toEqual({ detail: "Ancien mot de passe requis" });
     expect((await changer({ new_password: "n", old_password: "faux" })).json()).toEqual({
       detail: "Ancien mot de passe incorrect",
@@ -613,7 +623,9 @@ describe.each(MOTEURS)("routes de comptes (%s)", (moteur) => {
     const creer = (corps: unknown) =>
       app.inject({ method: "POST", url: "/api/tokens", headers: { cookie: c }, payload: corps as Dict });
     for (const kind of ["vision", "opencode"])
-      expect((await creer({ kind })).json()).toEqual({ detail: "Type de jeton inconnu." });
+      expect((await creer({ kind })).json()).toEqual({
+        detail: [{ type: "invalid_value", loc: ["body", "kind"], msg: "valeur non permise", input: null }],
+      });
     expect((await creer({ families: ["chart"] })).json()).toEqual({
       detail: "Famille non autorisée : chart.",
     });
@@ -631,7 +643,7 @@ describe.each(MOTEURS)("routes de comptes (%s)", (moteur) => {
       headers: { cookie: c, "content-type": "application/json" },
       payload: '{"kind": "tools"',
     });
-    expect(malforme.statusCode).toBe(422);
+    expect([malforme.statusCode, malforme.json()]).toEqual([400, { detail: "Corps JSON invalide." }]);
     expect(
       (await creer({ name: "poste", families: ["fs"], days: "" })).json<{ item: Dict }>().item,
     ).toMatchObject({
@@ -679,10 +691,10 @@ describe.each(MOTEURS)("routes de comptes (%s)", (moteur) => {
     ).toEqual({
       detail: [
         {
-          type: "int_parsing",
+          type: "invalid_type",
           loc: ["path", "token_id"],
-          msg: "Input should be a valid integer, unable to parse string as an integer",
-          input: "abc",
+          msg: "type invalide (entier attendu)",
+          input: null,
         },
       ],
     });
@@ -761,7 +773,7 @@ describe.each(MOTEURS)("routes de comptes (%s)", (moteur) => {
       url: "/api/login-lite",
       payload: { username: "nobody", password: 5 },
     });
-    expect(inconnu.statusCode).toBe(500);
+    expect(inconnu.statusCode).toBe(422);
     expect(
       (
         await app.inject({
@@ -770,7 +782,7 @@ describe.each(MOTEURS)("routes de comptes (%s)", (moteur) => {
           payload: { username: "admin", password: [1] },
         })
       ).statusCode,
-    ).toBe(500);
+    ).toBe(422);
   });
 
   it("avatars : confinement par liens symboliques ; avatars d'assistant déjà déposés conservés (envoi refusé)", async () => {

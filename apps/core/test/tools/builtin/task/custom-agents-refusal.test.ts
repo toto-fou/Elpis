@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/tools/builtin/task/custom-agents-refusal.test.ts — a refused `custom_agents` list reaches the Settings page as a 400 with the French sentence, and the stored settings stay unchanged. */
 import { getUserSettings, mergeUserSettings } from "@elpis/auth";
+import { schemaCorpsReglages } from "@elpis/contracts";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
@@ -26,8 +27,10 @@ afterAll(async () => {
 });
 
 async function refuse(value: unknown): Promise<unknown> {
+  const parsed = schemaCorpsReglages.safeParse({ custom_agents: value });
+  if (!parsed.success) return { status: 422 };
   try {
-    await ecrireReglages(t.base, uid, { custom_agents: value }, "main", journalMuet);
+    await ecrireReglages(t.base, uid, parsed.data, "main", journalMuet);
   } catch (e) {
     return { status: (e as { statusCode?: number }).statusCode, detail: (e as { detail?: unknown }).detail };
   }
@@ -35,9 +38,10 @@ async function refuse(value: unknown): Promise<unknown> {
 }
 
 describe("custom_agents refused by the Settings page", () => {
-  it("a value that is not a list: 400, French sentence", async () => {
-    expect(await refuse("x")).toEqual({ status: 400, detail: "custom_agents doit être une liste." });
-    expect(await refuse({})).toEqual({ status: 400, detail: "custom_agents doit être une liste." });
+  it("a value that is not a list of objects: refused by the body schema (422)", async () => {
+    expect(await refuse("x")).toEqual({ status: 422 });
+    expect(await refuse({})).toEqual({ status: 422 });
+    expect(await refuse(["x"])).toEqual({ status: 422 });
   });
 
   it("an invalid name: 400, French sentence of the shared validation", async () => {
@@ -52,7 +56,7 @@ describe("custom_agents refused by the Settings page", () => {
     await mergeUserSettings(t.base, uid, (s) => {
       s["custom_agents"] = [{ name: "garde", description: "d", prompt: "p", tool_categories: ["fs"] }];
     });
-    await refuse("x");
+    await refuse([{ name: "Mauvais Nom", prompt: "p" }]);
     expect(
       ((await getUserSettings(t.base, uid))["custom_agents"] as { name: string }[]).map((a) => a.name),
     ).toEqual(["garde"]);

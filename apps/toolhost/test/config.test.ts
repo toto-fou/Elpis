@@ -73,8 +73,8 @@ describe("configuration", () => {
     try {
       const p = path.join(d, "toolhost.json");
       for (const [skew, attendu] of [
-        ["nan", 60],
-        ["inf", 60],
+        ["nan", 1],
+        ["inf", 1],
         [0.5, 60],
         [-5, 60],
         [2, 2],

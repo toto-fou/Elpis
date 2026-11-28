@@ -57,7 +57,7 @@ export function tableRole<T extends z.core.$ZodType>(schema: T): T {
   return schema;
 }
 
-const absentWhenUnset = (v: unknown): unknown => (isUnset(v) ? undefined : v);
+export const absentWhenUnset = (v: unknown): unknown => (isUnset(v) ? undefined : v);
 const emptyWhenUnset = (v: unknown): unknown => (v === undefined || isUnset(v) ? {} : v);
 
 /** Text read by `parse` (which trims its white space), or the issue `error` when it does not read. */
@@ -111,7 +111,7 @@ const DECIMAL_FORMS = z.union(
 export const TEXT_FORM = z.string({ error: "expected text" });
 
 /** `schema` gives `restrictive` for an unreadable value (still traced) instead of its default: keys that relax a protection fail closed. */
-function failClosed<T extends z.ZodType>(schema: T, restrictive: z.output<T>): T {
+export function failClosed<T extends z.ZodType>(schema: T, restrictive: z.output<T>): T {
   KEY_ROLES.add(schema, { restrictive });
   return schema;
 }
@@ -145,7 +145,7 @@ export function int(fallback: number) {
 }
 
 /** Integer whose default follows other settings: `null` when unset, resolved by `calculerReglages`. */
-function intOrUnset() {
+export function intOrUnset() {
   return z.preprocess(absentWhenUnset, INTEGER_FORMS.nullable().default(null));
 }
 
@@ -159,7 +159,7 @@ function text(fallback: string) {
 }
 
 /** Text whose default follows other settings or the filesystem: `null` when unset, resolved by `calculerReglages`. */
-function textOrUnset() {
+export function textOrUnset() {
   return z.preprocess(absentWhenUnset, TEXT_FORM.nullable().default(null));
 }
 
@@ -591,7 +591,11 @@ const app = section({
   sandbox_dir: text("user_sandboxes"),
   cors_origins: originList(),
   session_secret: text(""),
+  /** Legacy Fernet master key text, as written (its derivation trims it); a value that is not text is unreadable: the key is refused, never replaced by the key file. */
+  encryption_key: unreadableMarked(textAsWritten(""), "expected text"),
   sandbox_import_max_pct: int(SANDBOX_IMPORT_MAX_PCT_DEFAULT),
+  /** Snapshots kept per account (the oldest are pruned beyond it; the reader clamps it to 1..50): a value that does not read keeps the most, never prunes more. */
+  sandbox_max_snapshots: failClosed(int(10), 50),
   /** Port to site name, for the AX memory; an entry that is null, blank or not text is no alias. */
   ax_site_aliases: table(SITE_ALIAS),
   /** AX memory: every IPv4 address stands for the same site (the port alone names it). */

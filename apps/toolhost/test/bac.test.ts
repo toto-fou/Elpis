@@ -20,7 +20,14 @@ import {
   resetImageLoadState,
   resetUserSandboxCache,
 } from "@elpis/sandbox";
-import type { AgentBac, ArchiveAgent, DonneesEnvoi } from "@elpis/sandbox";
+import type {
+  AgentBac,
+  ArchiveAgent,
+  ArchiveCounts,
+  ArchiveFrame,
+  DonneesEnvoi,
+  ExtractReport,
+} from "@elpis/sandbox";
 import { creerFauxDocker } from "@elpis/sandbox/test";
 import type { FauxDocker } from "@elpis/sandbox/test";
 import type { Dict } from "@elpis/common";
@@ -46,7 +53,12 @@ let restaurer: () => void = () => undefined;
 let h: HoteTest;
 let docker: FauxDocker;
 let agentAppels: string[] = [];
-let extraction: (path: string, d: DonneesEnvoi) => Promise<Dict> = async () => ({});
+let extraction: (path: string, d: DonneesEnvoi) => Promise<ExtractReport> = async () => ({
+  files: 0,
+  bytes: 0,
+  conflicts: 0,
+  conflict_paths: [],
+});
 
 /** Enveloppe de main : imposition transmise (`""` : aucune), `forced: null` = non transmise. */
 function entetesId(champs: { forced?: string | null; profil?: string; uid?: number; nom?: string } = {}) {
@@ -60,14 +72,14 @@ function entetesId(champs: { forced?: string | null; profil?: string; uid?: numb
 }
 
 function archiveFactice(): ArchiveAgent {
-  const morceaux: (Buffer | Dict)[] = [
+  const morceaux: (Buffer | ArchiveFrame)[] = [
     { progress: true, files: 1, bytes: 5, current: "a.txt" },
     Buffer.from("tgz-"),
     { progress: true, files: 2, bytes: 10, current: "b/é.txt" },
     Buffer.from("octets"),
   ];
-  const a: ArchiveAgent & { fin: Dict | null } = {
-    debut: { start: true, files: 2, dirs: 1, bytes: 10 },
+  const a: ArchiveAgent & { fin: ArchiveCounts | null } = {
+    debut: { files: 2, bytes: 10 },
     fin: null,
     async fermer() {
       agentAppels.push("fermer");

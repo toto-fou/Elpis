@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
 import { coerceToFernetKey, Fernet, loadOrCreateKey } from "../src/chiffrement";
-import { capturerJournal } from "./aides";
+import { capturerJournal, keyFromConfig } from "./aides";
 
 const dossiers: string[] = [];
 
@@ -74,7 +74,9 @@ describe("clé héritée : fichier explicite", () => {
     ).toBe(coerceToFernetKey("valeur-env"));
     const journal = capturerJournal();
     expect(loadOrCreateKey({ cleConfig: "valeur-json", fichierCle, fichierExplicite: explicite })).toBe(cle);
-    expect(loadOrCreateKey({ cleConfig: 42, fichierCle, fichierExplicite: explicite })).toBe(cle);
+    expect(loadOrCreateKey({ cleConfig: keyFromConfig(42), fichierCle, fichierExplicite: explicite })).toBe(
+      cle,
+    );
     expect(
       journal.filter(([, m]) => (m ?? "").includes("app.encryption_key de config.json ignorée")),
     ).toHaveLength(1);

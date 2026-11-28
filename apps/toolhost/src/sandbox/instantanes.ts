@@ -19,33 +19,25 @@ import type { FileHandle } from "node:fs/promises";
 import { open } from "node:fs/promises";
 
 import { agentFor, estErreurAgent, PANNES_AGENT } from "@elpis/sandbox";
-import type { ArchiveAgent, ErreurAgent } from "@elpis/sandbox";
+import type { ArchiveAgent, ErreurAgent, ExtractReport } from "@elpis/sandbox";
 import {
   arrondiPy,
   decoderUtf8,
-  ErreurJsonPy,
   estAlnumPy,
   estDict,
-  estErreurPython,
   FlottantPy,
-  getOu,
-  getPy,
   HttpError,
-  intPy,
   journalDe,
   messageErreurOs,
-  nomTypePy,
-  ouPy,
   pyJsonDumps,
   pyJsonLoads,
   pyJsonLoadsOctets,
   strPy,
-  veritePy,
   warnThrottled,
   safeSlice,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { config, configView, pyJoin, realpathPy } from "@elpis/config";
+import { config, configFile, envInt, pyJoin, realpathPy } from "@elpis/config";
 import { entrees, ouvrirFlux, py } from "@elpis/http";
 import { usernameFor } from "@elpis/security";
 import type { FastifyReply, FastifyRequest } from "fastify";
@@ -55,9 +47,9 @@ import { reponseJson } from "../socle";
 import { uidDe } from "./routes-me";
 import { redactedCause, warnUnlessAbsent } from "../redacted-cause";
 import { isJsonParseError } from "../json-error";
+import { creationEventSchema, readSnapshotCounts, readSnapshotMeta, SNAP_ID_RE } from "./snapshot-schema";
+import type { SnapshotMeta } from "./snapshot-schema";
 
-const MAX_SNAPSHOTS_PER_USER_DEFAULT = 10;
-const SNAP_ID_RE = /^[0-9a-f]{32}$/u;
 const NAME_MAX_LEN = 80;
 const MAX_ENTREES = 500_000;
 const RESTORE_MARKER_NAME = ".elpis_restore_incomplete";
@@ -81,8 +73,8 @@ export function installerInvalidationUsage(f: ((uid: number) => void) | null): v
 /** `SNAPSHOT_MAX_MEMBER_MB` (1024) et `SNAPSHOT_MAX_TOTAL_GB` (8), en octets. */
 function plafonds(): { membre: number; total: number } {
   return {
-    membre: intPy(process.env["SNAPSHOT_MAX_MEMBER_MB"] ?? "1024") * 1024 * 1024,
-    total: intPy(process.env["SNAPSHOT_MAX_TOTAL_GB"] ?? "8") * 1024 * 1024 * 1024,
+    membre: (envInt(process.env, "SNAPSHOT_MAX_MEMBER_MB") ?? 1024) * 1024 * 1024,
+    total: (envInt(process.env, "SNAPSHOT_MAX_TOTAL_GB") ?? 8) * 1024 * 1024 * 1024,
   };
 }
 
@@ -185,64 +177,37 @@ function lireMeta(chemin: string): unknown {
   }
   const texte = decoderUtf8(octets);
   try {
-    return pyJsonLoads(texte);
+    return pyJsonLoads(texte, { mode: "natif" });
   } catch (e) {
-    if (e instanceof ErreurJsonPy) return null;
-    throw e;
+    if (!isJsonParseError(e)) throw e;
+    warnThrottled("snapshots: a metadata file is not JSON", redactedCause(e));
+    return null;
   }
 }
 
-/** Clé de tri `m.get("ts", 0)` : nombres comparés entre eux, textes entre eux, sinon TypeError (500) comme le Python. */
-function cleTs(m: Dict): number | string {
-  const v = getOu(m, "ts", 0);
-  if (typeof v === "boolean") return v ? 1 : 0;
-  if (v instanceof FlottantPy) return v.valeur;
-  if (typeof v === "number" || typeof v === "string") return v;
-  if (typeof v === "bigint") return Number(v);
-  throw new TypeError("'<' not supported between instances");
-}
-
-/** `_list_user_snapshots` : métadonnées dont l'archive existe, du plus récent au plus ancien. */
-async function listerInstantanes(uid: number): Promise<Dict[]> {
+/** Readable snapshots whose archive exists, newest first; a metadata file that does not read is left out of the list, so retention never prunes it. */
+async function listEntries(uid: number): Promise<SnapshotMeta[]> {
   const dossier = await dossierCompte(uid);
-  const out: Dict[] = [];
+  const out: SnapshotMeta[] = [];
   const d = opendirSync(dossier);
   try {
     for (let e = d.readSync(); e !== null; e = d.readSync()) {
       if (!e.name.endsWith(".json")) continue;
-      const meta = lireMeta(pyJoin(dossier, e.name));
-      if (!veritePy(meta)) continue;
-      if (!estDict(meta)) throw new TypeError(`'${nomTypePy(meta)}' object has no attribute 'get'`);
-      const id = getOu(meta, "id", null);
-      if (!veritePy(id)) continue;
-      if (typeof id !== "string") throw new TypeError("expected string or bytes-like object");
-      if (!SNAP_ID_RE.test(id) || !estFichier(pyJoin(dossier, `${id}.tar.gz`))) continue;
-      out.push(meta);
+      const raw = lireMeta(pyJoin(dossier, e.name));
+      if (raw === null) continue;
+      const entry = readSnapshotMeta(raw, e.name.slice(0, -".json".length));
+      if (entry === null || !estFichier(pyJoin(dossier, `${entry.id}.tar.gz`))) continue;
+      out.push(entry);
     }
   } finally {
     d.closeSync();
   }
-  if (out.length < 2) return out;
-  const cles = out.map(cleTs);
-  const types = new Set(cles.map((c) => typeof c));
-  if (types.size > 1) throw new TypeError("'<' not supported between instances of 'str' and 'int'");
-  const ordre = out.map((m, i) => [m, cles[i] as number | string] as const);
-  ordre.sort(([, a], [, b]) => (a < b ? 1 : a > b ? -1 : 0));
-  return ordre.map(([m]) => m);
+  return out.sort((a, b) => (a.ts < b.ts ? 1 : a.ts > b.ts ? -1 : 0));
 }
 
-/** `_max_snapshots` : `app.sandbox_max_snapshots` relu à chaud, entre 1 et 50. */
+/** Snapshots kept per account: `app.sandbox_max_snapshots`, read live, between 1 and 50. */
 function maxInstantanes(): number {
-  const app = getPy(ouPy(configView(), {}), "app", {});
-  const valeur = getPy(app, "sandbox_max_snapshots", MAX_SNAPSHOTS_PER_USER_DEFAULT);
-  let n: number;
-  try {
-    n = intPy(valeur);
-  } catch (e) {
-    if (!estErreurPython(e, "TypeError", "ValueError")) throw e;
-    n = MAX_SNAPSHOTS_PER_USER_DEFAULT;
-  }
-  return Math.max(1, Math.min(50, n));
+  return Math.max(1, Math.min(50, configFile().app.sandbox_max_snapshots));
 }
 
 /** `_prune_old_snapshots` : les plus anciennes au-delà de la rétention supprimées, au mieux. */
@@ -250,9 +215,8 @@ async function elaguer(uid: number): Promise<number> {
   const garder = maxInstantanes();
   const dossier = await dossierCompte(uid);
   let n = 0;
-  for (const ancien of (await listerInstantanes(uid)).slice(garder)) {
+  for (const { id } of (await listEntries(uid)).slice(garder)) {
     try {
-      const id = String(ancien["id"]);
       for (const f of [`${id}.tar.gz`, `${id}.json`])
         if (estFichier(pyJoin(dossier, f))) unlinkSync(pyJoin(dossier, f));
       n += 1;
@@ -273,7 +237,7 @@ function messageAgent(e: ErreurAgent, quoi: string): string {
   const mo = 1024 * 1024;
   const { membre, total } = plafonds();
   if (e.code === "too_large") {
-    const limite = getOu(e.data, "limit", null);
+    const limite = e.data["limit"];
     if (limite === "member")
       return `Archive refusée : un fichier dépasse le cap par membre (${Math.floor(membre / mo)} Mo ; SNAPSHOT_MAX_MEMBER_MB pour ajuster)`;
     if (limite === "total")
@@ -330,16 +294,17 @@ async function* fluxCreation(uid: number, nom: string): AsyncGenerator<string> {
       maxFiles: MAX_ENTREES,
       deadlineS: 240,
     });
-    const totalFichiers = intPy(ouPy(getPy(flux.debut, "files"), 0));
-    const totalOctets = intPy(ouPy(getPy(flux.debut, "bytes"), 0));
+    const totalFichiers = flux.debut.files;
+    const totalOctets = Number(flux.debut.bytes);
     yield ev({ event: "start", phase: "snapshot", total_files: totalFichiers, total_bytes: totalOctets });
     for await (const x of flux) {
       if (Buffer.isBuffer(x)) {
         await fichier.write(x);
         continue;
       }
-      const faits = intPy(ouPy(getPy(x, "files"), 0));
-      const octets = intPy(ouPy(getPy(x, "bytes"), 0));
+      if (!("progress" in x)) continue;
+      const faits = x.files;
+      const octets = Number(x.bytes);
       const pct =
         totalOctets > 0
           ? (octets / totalOctets) * 100
@@ -354,10 +319,10 @@ async function* fluxCreation(uid: number, nom: string): AsyncGenerator<string> {
         bytes_done: octets,
         total_bytes: totalOctets,
         pct: new FlottantPy(arrondiPy(Math.min(pct, 100), 1)),
-        current_file: strPy(ouPy(getPy(x, "current"), "")),
+        current_file: x.current,
       });
     }
-    const fin = flux.fin ?? {};
+    const endReport = flux.fin ?? { files: 0, bytes: 0 };
     await flux.fermer();
     flux = null;
     await fichier.close();
@@ -367,8 +332,8 @@ async function* fluxCreation(uid: number, nom: string): AsyncGenerator<string> {
       name: safeSlice(nom.trim(), 0, NAME_MAX_LEN) || nomParDefaut(),
       ts: Math.trunc(Date.now() / 1000),
       duration_sec: new FlottantPy(arrondiPy(Date.now() / 1000 - debut, 2)),
-      file_count: intPy(ouPy(getPy(fin, "files"), 0)),
-      src_bytes: intPy(ouPy(getPy(fin, "bytes"), 0)),
+      file_count: endReport.files,
+      src_bytes: Number(endReport.bytes),
       archive_bytes: lstatSync(provisoire).size,
     };
     renameSync(provisoire, final);
@@ -405,9 +370,9 @@ export async function creerSnapshot(uid: number, nom: string): Promise<Dict> {
   let meta: Dict | null = null;
   let erreur = "instantané interrompu";
   for await (const ligne of fluxCreation(uid, nom)) {
-    const evt = pyJsonLoads(ligne) as Dict;
-    if (evt["event"] === "done") meta = evt["snapshot"] as Dict;
-    else if (evt["event"] === "error") erreur = strPy(ouPy(evt["message"], erreur));
+    const evt = creationEventSchema.parse(pyJsonLoads(ligne, { mode: "natif" }));
+    if (evt.event === "done" && "snapshot" in evt) meta = evt.snapshot;
+    else if (evt.event === "error" && "message" in evt && evt.message) erreur = evt.message;
   }
   if (!meta) throw new Error(erreur);
   return meta;
@@ -427,9 +392,9 @@ async function restaurer(
   dossier: string,
   archive: { fd: number; taille: number },
   envoye: { n: number },
-): Promise<Dict> {
+): Promise<ExtractReport> {
   const flux = createReadStream("", { fd: archive.fd, highWaterMark: 1 << 20 });
-  let res: Dict;
+  let res: ExtractReport;
   try {
     const { membre, total } = plafonds();
     res = await (
@@ -469,7 +434,7 @@ async function* fluxRestauration(uid: number, snapId: string): AsyncGenerator<st
     return;
   }
   occupes.add(uid);
-  let tache: Promise<Dict> | null = null;
+  let tache: Promise<ExtractReport> | null = null;
   try {
     exigerId(snapId);
     const dossier = await dossierCompte(uid);
@@ -478,13 +443,13 @@ async function* fluxRestauration(uid: number, snapId: string): AsyncGenerator<st
       yield ev({ event: "error", message: "Snapshot introuvable" });
       return;
     }
-    const meta = ouPy(lireMeta(pyJoin(dossier, `${snapId}.json`)), {});
+    const snapshotCounts = readSnapshotCounts(lireMeta(pyJoin(dossier, `${snapId}.json`)));
     const taille = Math.max(1, lstatSync(chemin).size);
     yield ev({
       event: "start",
       phase: "restore",
-      total_files: intPy(ouPy(getPy(meta, "file_count"), 0)),
-      total_bytes: intPy(ouPy(getPy(meta, "src_bytes"), 0)),
+      total_files: snapshotCounts.files,
+      total_bytes: snapshotCounts.bytes,
     });
     try {
       ecrireNeuf(
@@ -529,16 +494,13 @@ async function* fluxRestauration(uid: number, snapId: string): AsyncGenerator<st
       });
     }
     const res = await tache;
-    const chemins = ouPy(getPy(res, "conflict_paths"), []);
     yield ev({
       event: "done",
       phase: "restore",
-      files_restored: intPy(ouPy(getPy(res, "files"), 0)),
-      bytes_restored: intPy(ouPy(getPy(res, "bytes"), 0)),
-      conflicts: intPy(ouPy(getPy(res, "conflicts"), 0)),
-      conflict_paths: (Array.isArray(chemins) ? chemins : Array.from(strPy(chemins)))
-        .slice(0, 50)
-        .map((x) => safeSlice(strPy(x), 0, 512)),
+      files_restored: res.files,
+      bytes_restored: Number(res.bytes),
+      conflicts: res.conflicts,
+      conflict_paths: res.conflict_paths.slice(0, 50).map((x) => safeSlice(x, 0, 512)),
     });
   } catch (e) {
     yield ev({
@@ -598,7 +560,7 @@ export function routesInstantanes(arret?: AbortSignal): DefinitionRoute[] {
     }),
     route("GET", "/api/sandbox/snapshots", async (q, r) => {
       const uid = uidDe(q);
-      const items = await listerInstantanes(uid);
+      const items = (await listEntries(uid)).map((m) => m.meta);
       const marqueur = pyJoin(await dossierCompte(uid), RESTORE_MARKER_NAME);
       let incomplet: unknown;
       try {

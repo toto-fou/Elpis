@@ -60,6 +60,23 @@ describe("verifyUser : coût d'un refus", () => {
     expect([typeof c, coutC]).toEqual(["number", 150_000]);
   });
 
+  it("stored hash that cannot be read: a refusal (no exception, so no HTTP 500) at the cost of any refusal", async () => {
+    const rows: [string, string, string][] = [
+      ["salt-not-hex", "zz", ancien],
+      ["salt-with-spaces", "00 11 22 33 44 55 66 77 88 99 aa bb cc dd ee ff", ancien],
+      ["digest-not-ascii", sel, "é".repeat(64)],
+      ["versioned-shape", "", `pbkdf2_sha256$0$${sel}$${ancien}`],
+      ["versioned-salt", "", `pbkdf2_sha256$1000$zz$${ancien}`],
+    ];
+    for (const [nom, salt, hash] of rows)
+      await t.base.run(
+        "INSERT INTO users(username, pass_salt, pass_hash, created_at, is_admin) VALUES (?, ?, ?, 0, 0)",
+        [nom, salt, hash],
+      );
+    for (const [nom] of rows)
+      expect(await cout(() => verifyUser(t.base, nom, "ancien")), nom).toEqual([null, 600_000]);
+  });
+
   it("mot de passe non encodable : même refus partout, sans erreur ni calcul", async () => {
     for (const nom of ["nobody", "alice", "carla"])
       expect(await cout(() => verifyUser(t.base, nom, "\ud800")), nom).toEqual([null, 0]);

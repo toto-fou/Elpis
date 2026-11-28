@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/charts/moteur-graphiques.test.ts — les 30 types de graphiques, leurs refus et le garde-fou anti-boucle rejoués contre le Python (vecteurs), infobulles échappées. */
-import { ErreurPython, FlottantPy, pyJsonDumps, pyJsonLoads } from "@elpis/common";
+import { FlottantPy, pyJsonDumps, pyJsonLoads } from "@elpis/common";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { echapperHtml, reinitialiserRefus, runChart } from "../../src/charts/moteur/index";
@@ -8,6 +8,7 @@ import type { Opt } from "../../src/charts/moteur/index";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { difference, ecrit, maintenant, sansEcartsVoulus, V } from "./vecteurs-moteur";
 import { enAnglais } from "../skills/ecart-anglais";
+import { RetiredRows, ruleOfCall } from "./retired-rows";
 
 const TZ_INITIAL = process.env["TZ"];
 
@@ -37,6 +38,26 @@ function attendueEchappee(texte: string): string {
   return pyJsonDumps(option, { ensureAscii: false, allowNan: false });
 }
 
+/** Rows of the recorded vectors retired per rule (see retired-rows.ts). */
+const RETIRED_CHARTS = { "bool-as-count": 12, "flag-words": 5, "non-ascii-digits": 34, "python-spelling": 4 };
+const RETIRED_GANTT = {};
+
+/** A null name is empty, so the Gantt series that had no group is named by its default; the recorded texts are rewritten at these keys, everything else is compared. */
+const NONE_SPELLINGS: readonly (readonly [string, string])[] = [
+  ['"gNone"', '"g"'],
+  ['"_baseNone"', '"_base"'],
+  ['"stack": "g", "name": "None"', '"stack": "g", "name": "Tâches"'],
+  ["kpi · None ", "kpi · "],
+];
+
+function sansNone(texte: string): string {
+  const reecrit = NONE_SPELLINGS.reduce((t, [ancien, nouveau]) => t.replaceAll(ancien, nouveau), texte);
+  // The legend of a Gantt names its entries like its series: an unnamed group is "Tâches".
+  return reecrit.replace(/"legend": \{"data": \[[^\]]*\]/g, (legende) =>
+    legende.replaceAll('"None"', '"Tâches"').replaceAll('""', '"Tâches"'),
+  );
+}
+
 type Obtenu = { exception: string } | { resultat: unknown; option: Opt | null; type: string | null };
 
 function jouer(e: any): Obtenu {
@@ -44,15 +65,13 @@ function jouer(e: any): Obtenu {
     const [resultat, option, type] = runChart(e.args, e.session, maintenant());
     return { resultat, option, type };
   } catch (err) {
-    return {
-      exception: err instanceof ErreurPython ? err.type : err instanceof Error ? err.name : String(err),
-    };
+    return { exception: err instanceof Error ? err.message : String(err) };
   }
 }
 
 function verifier(e: any, obtenu: Obtenu): void {
   if (e.exception) {
-    expect("exception" in obtenu ? obtenu.exception : "aucune", e.nom).toBe(e.exception.type);
+    expect("exception" in obtenu ? obtenu.exception : "aucune", e.nom).toBe(e.exception.message);
     return;
   }
   if ("exception" in obtenu) throw new Error(`${e.nom} : exception inattendue ${obtenu.exception}`);
@@ -74,7 +93,7 @@ function verifier(e: any, obtenu: Obtenu): void {
     if (entonnoir) expect(e.type).toBe("funnel");
     return;
   }
-  expect(ecrit(sansEcartsVoulus(obtenu.resultat)), e.nom).toBe(enAnglais(ecrit(e.resultat)));
+  expect(ecrit(sansEcartsVoulus(obtenu.resultat)), e.nom).toBe(sansNone(enAnglais(ecrit(e.resultat))));
   expect(obtenu.type, e.nom).toBe(e.type);
   if (e.option === null) {
     if (e.nonfini !== undefined) {
@@ -87,29 +106,34 @@ function verifier(e: any, obtenu: Obtenu): void {
   // écart voulu au Python : un highlight inconnu ne grise plus rien (B-27), l'option diffère donc.
   if (texteTs.includes("nothing greyed out")) return;
   const texte = pyJsonDumps(obtenu.option, { ensureAscii: false, allowNan: false });
-  const attendu = attendueEchappee(e.option);
+  const attendu = sansNone(attendueEchappee(e.option));
   if (texte !== attendu) throw new Error(`${e.nom} : option différente ${difference(texte, attendu)}`);
 }
 
 describe("30 types de graphiques rejoués contre le Python", () => {
   it("appels écrits à la main et tirés au sort, dans l'ordre (garde-fou compris)", () => {
     reinitialiserRefus();
+    const retired = new RetiredRows();
     const types = new Set<string>();
     for (const e of V.graphiques as any[]) {
       const obtenu = jouer(e);
-      verifier(e, obtenu);
+      retired.run(ruleOfCall(e.args), () => verifier(e, obtenu));
       if ("type" in obtenu && obtenu.type !== null && obtenu.option !== null) types.add(obtenu.type);
     }
     expect([...types].sort()).toEqual(Object.keys(V.tables.PER_TYPE).sort());
+    expect(retired.counts).toEqual(RETIRED_CHARTS);
     reinitialiserRefus();
   });
 
   it("Gantt sous d'autres fuseaux horaires (heure murale locale, passage à l'heure d'été)", () => {
     reinitialiserRefus();
+    const retired = new RetiredRows();
     for (const e of V.gantt_fuseaux as any[]) {
       fixerFuseau(e.tz);
-      verifier(e, jouer(e));
+      const obtenu = jouer(e);
+      retired.run(ruleOfCall(e.args), () => verifier(e, obtenu));
     }
+    expect(retired.counts).toEqual(RETIRED_GANTT);
     fixerFuseau("UTC");
     expect((V.gantt_fuseaux as any[]).length).toBeGreaterThan(20);
   });

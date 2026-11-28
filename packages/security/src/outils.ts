@@ -1,15 +1,28 @@
 // SPDX-License-Identifier: MIT
-/** packages/security/src/outils.ts — UTF-8 strict, ASCII, lecture d'un dict et tri des erreurs Python. */
-import { ErreurPython } from "@elpis/common";
+/** packages/security/src/outils.ts — strict UTF-8 both ways and the ASCII test, for key texts, tokens and passwords. */
+const STRICT_UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
-const DECODEUR_UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+/** A text holding a lone surrogate has no UTF-8 form. */
+export class Utf8EncodeError extends Error {
+  constructor() {
+    super("'utf-8' codec can't encode character: surrogates not allowed");
+    this.name = "Utf8EncodeError";
+  }
+}
 
-/** `bytes.decode("utf-8")` : strict, et le BOM reste dans le texte. */
-export function decoderUtf8Py(octets: Uint8Array): string {
+/** UTF-8 bytes of `text`; a lone surrogate is refused instead of becoming U+FFFD, so two texts never give the same key bytes. */
+export function encodeUtf8Strict(text: string): Buffer {
+  if (!text.isWellFormed()) throw new Utf8EncodeError();
+  return Buffer.from(text, "utf8");
+}
+
+/** Text of UTF-8 bytes, a leading byte-order mark kept as U+FEFF; `undefined` when the bytes are not UTF-8. */
+export function decodeUtf8Strict(bytes: Uint8Array): string | undefined {
   try {
-    return DECODEUR_UTF8.decode(octets);
-  } catch {
-    throw new ErreurPython("ValueError", "'utf-8' codec can't decode bytes: invalid data");
+    return STRICT_UTF8.decode(bytes);
+  } catch (e) {
+    if (e instanceof TypeError) return undefined;
+    throw e;
   }
 }
 

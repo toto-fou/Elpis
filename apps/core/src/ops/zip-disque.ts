@@ -7,7 +7,6 @@ import { crc32, createDeflateRaw, inflateRawSync } from "node:zlib";
 import {
   bestEffort,
   decoderNom,
-  ErreurPython,
   ErreurZip,
   finArchive,
   membresDuRepertoire,
@@ -54,7 +53,7 @@ interface Ecrit {
 
 function dos(d: DateHeureZip): [number, number] {
   const [an, mois, jour, heure, minute, seconde] = d;
-  if (an < 1980) throw new ErreurPython("ValueError", "ZIP does not support timestamps before 1980");
+  if (an < 1980) throw new Error("ZIP does not support timestamps before 1980");
   if (an > 2107) throw new Error("'H' format requires 0 <= number <= 65535");
   return [(heure << 11) | (minute << 5) | Math.floor(seconde / 2), ((an - 1980) << 9) | (mois << 5) | jour];
 }

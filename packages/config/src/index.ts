@@ -4,8 +4,23 @@ import { config, remplacerConfig } from "./instance";
 import type { Reglages } from "./reglages";
 import { invalidateConfigCache, reinitialiserCaches } from "./vivant";
 
-export { bootRaw, config, racineDepot } from "./instance";
-export { decimalFromText, integerFromText, parseConfigFile, UNREADABLE } from "./config-file-schema";
+export { bootConfigFile, bootRaw, config, racineDepot } from "./instance";
+export {
+  absentWhenNull,
+  absentWhenUnset,
+  decimalFromText,
+  failClosed,
+  int,
+  integerFromText,
+  intOrUnset,
+  parseConfigFile,
+  parseJsonFile,
+  section,
+  textOrUnset,
+  UNREADABLE,
+  UNREADABLE_FORM,
+} from "./config-file-schema";
+export type { ConfigFallback } from "./config-file-schema";
 export {
   BUDGET_DEFAUTS,
   errorLabelOf,
@@ -48,7 +63,6 @@ export {
 } from "./reglages";
 export type { CibleDesktop, Reglages } from "./reglages";
 export {
-  deepGet,
   gelerProfond,
   parseJsonPy,
   pyJoin,

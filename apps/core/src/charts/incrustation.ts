@@ -7,15 +7,11 @@ import path from "node:path";
 
 import { getUsernameById } from "@elpis/auth";
 import {
-  BLANC_PY,
   clesOrdonnees,
   estAlnumPy,
   estDict,
-  getOu,
   poserCle,
   pyJsonLoads,
-  strPy,
-  texteUtf8,
   isErrno,
   warnThrottled,
 } from "@elpis/common";
@@ -32,7 +28,7 @@ const log = journal("charts");
 /** `_CHART_REF_RE` : bloc chart-ref (6 à 32 hex) ou poignée `!<12 hex>`, avec le `\s` et le `\b` de Python. */
 const REF_GRAPHIQUE = new RegExp(
   "```chart-ref" +
-    `${BLANC_PY}*[\\r\\n]+${BLANC_PY}*([0-9a-fA-F]{6,32})${BLANC_PY}*[\\r\\n]*` +
+    "\\p{White_Space}*[\\r\\n]+\\p{White_Space}*([0-9a-fA-F]{6,32})\\p{White_Space}*[\\r\\n]*" +
     "```" +
     "|!([0-9a-fA-F]{12})",
   "gu",
@@ -58,12 +54,10 @@ function configsIncrustees(messages: unknown): Map<string, unknown> {
   const out = new Map<string, unknown>();
   if (!Array.isArray(messages)) return out;
   for (const m of messages) {
-    const charts = estDict(m) ? getOu(m, "charts", null) : null;
+    const charts = estDict(m) ? m["charts"] : null;
     if (!estDict(charts)) continue;
-    for (const cid of clesOrdonnees(charts)) {
-      const cfg = charts[cid];
+    for (const [cid, cfg] of Object.entries(charts))
       if (cfg !== null && cfg !== undefined) out.set(cid.toLowerCase(), cfg);
-    }
   }
   return out;
 }
@@ -238,6 +232,19 @@ export function lireCacheGraphique(nom: string, id: string): Buffer | null {
   }
 }
 
+const STRICT_UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+
+/** The chart configuration a cache file holds (strict UTF-8, then JSON). */
+export function chartConfigFromCache(octets: Uint8Array): unknown {
+  let texte: string;
+  try {
+    texte = STRICT_UTF8.decode(octets);
+  } catch (e) {
+    throw new Error("'utf-8' codec can't decode bytes", { cause: e });
+  }
+  return pyJsonLoads(texte);
+}
+
 /** `embed_chart_configs` : chaque config référencée est recopiée dans son message (`charts`) ; monotone et sans échec. */
 export async function embedChartConfigs(
   base: Base,
@@ -247,9 +254,7 @@ export async function embedChartConfigs(
   precedent?: Dict | null,
 ): Promise<unknown> {
   if (!Array.isArray(messages) || messages.length === 0) return messages;
-  const parMessage = messages.map((m) =>
-    estDict(m) ? refsGraphiques(getOu(m, "content", "")) : new Set<string>(),
-  );
+  const parMessage = messages.map((m) => (estDict(m) ? refsGraphiques(m["content"]) : new Set<string>()));
   const tous = new Set(parMessage.flatMap((ids) => [...ids]));
   if (tous.size === 0) return messages;
   let resolues: Map<string, unknown>;
@@ -271,12 +276,10 @@ export async function embedChartConfigs(
       try {
         const octets = lireCacheGraphique(nom, cid);
         if (octets === null) continue;
-        const texte = texteUtf8(octets);
-        if (texte === undefined) throw new Error("'utf-8' codec can't decode bytes");
-        resolues.set(cid, pyJsonLoads(texte));
+        resolues.set(cid, chartConfigFromCache(octets));
       } catch (e) {
         log.warn(
-          `[charts] cache illisible ${idGraphiqueSur(cid)}.json : ${e instanceof Error ? e.message : strPy(e)}`,
+          `[charts] cache illisible ${idGraphiqueSur(cid)}.json : ${e instanceof Error ? e.message : String(e)}`,
         );
       }
     }
@@ -287,7 +290,7 @@ export async function embedChartConfigs(
     const incrustees: Dict = {};
     for (const cid of ids) if (resolues.has(cid)) poserCle(incrustees, cid, resolues.get(cid));
     if (clesOrdonnees(incrustees).length === 0) return;
-    const existant = getOu(m, "charts", null);
+    const existant = m["charts"];
     if (!estDict(existant)) {
       poserCle(m, "charts", incrustees);
       return;

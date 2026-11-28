@@ -13,7 +13,6 @@ import {
   comparePointsDeCode,
   ErreurPython,
   estDict,
-  estErreurPython,
   getOu,
   HttpError,
   iterExige,
@@ -67,6 +66,7 @@ import { getImageConfig } from "../images/config";
 import type { Journal } from "../journal";
 import type { ModeApp } from "../mode";
 import { sanitizeStoredOverride } from "../llm/parametres";
+import { CustomAgentsError } from "../erreur-bilingue";
 import { validateCustomAgents } from "../tools/builtin/task/roster";
 import { refusMcpEnHttp } from "../secrets/mcp";
 
@@ -482,7 +482,7 @@ export async function ecrireReglages(
     try {
       poserCle(data, "custom_agents", validateCustomAgents(data["custom_agents"], current["custom_agents"]));
     } catch (e) {
-      if (estErreurPython(e, "ValueError")) throw new HttpError(400, e.message);
+      if (e instanceof CustomAgentsError) throw new HttpError(400, e.message);
       throw e;
     }
   }

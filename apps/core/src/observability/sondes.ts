@@ -168,7 +168,7 @@ function lireMeminfo(r: Racines): Map<string, number> {
   const mems = new Map<string, number>();
   for (const ligne of lignesPy(lireTexte(path.join(r.proc, "meminfo")))) {
     const f = mots(ligne);
-    if (f.length === 0) throw new Error("IndexError: list index out of range");
+    if (f.length === 0) throw new Error("a /proc/meminfo line holds no field");
     mems.set(f[0] as string, entierProc(f[1]) * 1024);
   }
   return mems;
@@ -318,8 +318,7 @@ function* lignesSysBlock(r: Racines): Generator<[string, ...CompteursDisque]> {
       const f = mots(lireTexte(path.join(racine, "stat")).trim())
         .slice(0, 10)
         .map(entierProc);
-      if (f.length < 10)
-        throw new Error(`ValueError: not enough values to unpack (expected 10, got ${f.length})`);
+      if (f.length < 10) throw new Error(`a block device stat line holds ${f.length} values, 10 expected`);
       const [rd, rm, rb, rt, w, wm, wb, wt, , busy] = f as number[];
       yield [
         path.basename(racine),
@@ -460,7 +459,7 @@ export class SondeProcessus {
 
   numThreads(): number {
     const m = /Threads:\t(\d+)/u.exec(lireTexte(path.join(this.dossier, "status")));
-    if (!m) throw new Error("IndexError: list index out of range");
+    if (!m) throw new Error("a process status holds no Threads line");
     return Number(m[1]);
   }
 
@@ -529,7 +528,7 @@ export function cpuCountCores(r: Racines = RACINES_SYSTEME): number | null {
       courant = new Map();
     } else if (ligne.startsWith("physical id") || ligne.startsWith("cpu cores")) {
       const i = ligne.indexOf("\t:");
-      if (i < 0) throw new Error("ValueError: not enough values to unpack");
+      if (i < 0) throw new Error("a /proc/cpuinfo line holds no value");
       courant.set(ligne.slice(0, i), entierProc(ligne.slice(i + 2).trim()));
     }
   }

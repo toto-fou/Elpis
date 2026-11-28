@@ -55,7 +55,7 @@ function lireDemande(
 ): Demande {
   const debutMs = performance.now();
   const debutS = Date.now() / 1000;
-  const agentType = a.subagent_type.trim();
+  const agentType = a.subagent_type;
   const fond = a.background ?? false;
   return {
     debutMs,

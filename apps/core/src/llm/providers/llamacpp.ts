@@ -1,15 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/providers/llamacpp.ts — étages partagés des deux moteurs de flux : corps de requête llama.cpp et consommation du flux SSE (lu ligne à ligne). */
-import {
-  ErreurPython,
-  intPy,
-  pyJsonDumps,
-  strPy,
-  veritePy,
-  estDict,
-  getPy,
-  warnThrottled,
-} from "@elpis/common";
+import { intPy, pyJsonDumps, strPy, veritePy, estDict, getPy, warnThrottled } from "@elpis/common";
 import { config, parseJsonPy } from "@elpis/config";
 import type { Dict } from "@elpis/common";
 
@@ -189,8 +180,7 @@ export async function buildLlamaPayload(msgsEntree: unknown[], o: OptionsPayload
     ) {
       const c = getPy(dernier, "content");
       const texte = veritePy(c) ? c : "";
-      if (typeof texte !== "string")
-        throw new ErreurPython("AttributeError", "'list' object has no attribute 'strip'");
+      if (typeof texte !== "string") throw new Error("'list' object has no attribute 'strip'");
       if (!texte.trim()) {
         payload["continue_final_message"] = true;
         payload["add_generation_prompt"] = false;

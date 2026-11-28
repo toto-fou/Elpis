@@ -88,11 +88,11 @@ describe("client de rappel", () => {
     const c0 = await core({
       "/api/internal/tokens/introspect": [
         200,
-        '{"ok":true,"user_id":"7","username":"bob","kind":null,"families":["git",3]}',
+        '{"ok":true,"user_id":7,"username":"bob","kind":null,"families":["git"]}',
       ],
       "/api/internal/identity": [
         200,
-        '{"ok":true,"user_id":7,"username":"bob","network_profile_id":null,"is_admin":1}',
+        '{"ok":true,"user_id":7,"username":"bob","network_profile_id":null,"is_admin":true}',
       ],
       "/api/internal/git/credential": [
         200,
@@ -105,7 +105,7 @@ describe("client de rappel", () => {
       user_id: 7,
       username: "bob",
       kind: "",
-      families: ["git", "3"],
+      families: ["git"],
     });
     expect(await c.identityForUsername("bob")).toEqual({
       user_id: 7,
@@ -155,7 +155,7 @@ describe("client de rappel", () => {
           scopes: [
             { host: "github.com", path: "acme", exact: true },
             { host: "git.lan:3000", path: "" },
-            { host: "sans-chemin.lan", exact: "oui" },
+            { host: "sans-chemin.lan", exact: "oui" }, // a flag that is not a boolean: the scope is left out
             { host: "", path: "x" },
             { path: "y" },
             "pas un objet",
@@ -169,7 +169,6 @@ describe("client de rappel", () => {
     const attendu = [
       { host: "github.com", path: "acme", exact: true },
       { host: "git.lan:3000", path: "", exact: false },
-      { host: "sans-chemin.lan", path: "", exact: false },
     ];
     expect(await c.connectorScopes(bob)).toEqual(attendu);
     expect(await c.connectorScopes(bob)).toEqual(attendu);

@@ -4,7 +4,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { definirFabriqueAgent, reglagesBac, resetImageLoadState, resetUserSandboxCache } from "@elpis/sandbox";
-import type { AgentBac, ArchiveAgent } from "@elpis/sandbox";
+import type { AgentBac, ArchiveAgent, ArchiveCounts, ArchiveFrame } from "@elpis/sandbox";
 import { creerFauxDocker } from "@elpis/sandbox/test";
 import type { FauxDocker } from "@elpis/sandbox/test";
 import type { Dict } from "@elpis/common";
@@ -46,14 +46,14 @@ async function ok(methode: string, url: string, corps?: unknown) {
 }
 
 function archiveFactice(): ArchiveAgent {
-  const morceaux: (Buffer | Dict)[] = [
+  const morceaux: (Buffer | ArchiveFrame)[] = [
     { progress: true, files: 1, bytes: 5, current: "a.txt" },
     Buffer.from("tgz-"),
     { progress: true, files: 2, bytes: 10, current: "b/é.txt" },
     Buffer.from("octets"),
   ];
-  const a: ArchiveAgent & { fin: Dict | null } = {
-    debut: { start: true, files: 2, dirs: 1, bytes: 10 },
+  const a: ArchiveAgent & { fin: ArchiveCounts | null } = {
+    debut: { files: 2, bytes: 10 },
     fin: null,
     async fermer() {
       // rien à fermer

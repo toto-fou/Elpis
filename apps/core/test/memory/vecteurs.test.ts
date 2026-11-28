@@ -81,8 +81,6 @@ interface Vecteurs {
 const V = pyJsonLoads(
   readFileSync(new URL("../vecteurs/memoire.json", import.meta.url), "utf-8"),
 ) as Vecteurs;
-/** Classe Python → `type` d'`ErreurPython` (UnicodeEncodeError est une ValueError). */
-const TYPES: Readonly<Record<string, string>> = { UnicodeEncodeError: "ValueError" };
 const json = (x: unknown): string => pyJsonDumps(x);
 const dossiers: string[] = [];
 
@@ -177,7 +175,9 @@ describe("magasin : scénarios d'écriture (résultats et octets du fichier)", (
           (e: unknown) => e,
         );
         expect(levee, contexte).toBeInstanceOf(Error);
-        expect((levee as ErreurPython).type, contexte).toBe(TYPES[etape.erreur] ?? etape.erreur);
+        if (etape.erreur === "UnicodeEncodeError")
+          expect((levee as Error).message, contexte).toMatch(/surrogates not allowed/u);
+        else expect((levee as ErreurPython).type, contexte).toBe(etape.erreur);
       } else {
         const obtenu = await appliquer(store, etape.op);
         if (astral(sc))

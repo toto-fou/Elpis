@@ -70,6 +70,21 @@ const ECARTS: Readonly<Record<string, { raison: string } & Reponse>> = {
   },
   "segment-20000": { raison: "tête de requête de plus de 16 Ko : 431 de Node", ...TETE_TROP_LONGUE },
   "joker-20000": { raison: "tête de requête de plus de 16 Ko : 431 de Node", ...TETE_TROP_LONGUE },
+  "reponse-nan": {
+    raison: "NaN in a reply is written null (JSON.stringify)",
+    statut: 200,
+    json: { x: null },
+  },
+  "reponse-inf": {
+    raison: "±Infinity in a reply is written null (JSON.stringify)",
+    statut: 200,
+    json: { x: [1, { y: null }] },
+  },
+  "reponse-demi-paire": {
+    raison: "a lone surrogate in a reply is escaped (JSON.stringify)",
+    statut: 200,
+    json: { x: "a\ud800" },
+  },
 };
 
 /** Ligne de requête envoyée octet pour octet (`app.inject` normalise l'URL) ; réponse lue jusqu'à la fermeture. */
@@ -153,12 +168,13 @@ describe("chemin réécrit avant le routage et corps JSON des réponses", () => 
     expect(urlCommeUvicorn("/f/caf%E9#a?b")).toBe("/f/caf%EF%BF%BD#a?b");
   });
 
-  it("serialiserReponse : NaN, ±inf et demi-paire lèvent comme JSONResponse ; un texte échappé passe", () => {
-    expect(() => serialiserReponse({ a: [1, { b: NaN }] })).toThrow(/not JSON compliant/);
-    expect(() => serialiserReponse([Infinity])).toThrow(/not JSON compliant/);
-    expect(() => serialiserReponse({ toJSON: () => ({ x: -Infinity }) })).toThrow(/not JSON compliant/);
-    expect(() => serialiserReponse({ x: "\ud800" })).toThrow(/surrogates/);
-    expect(() => serialiserReponse({ x: "\\\ud800" })).toThrow(/surrogates/);
+  it("serialiserReponse: NaN and ±Infinity are written null, a lone surrogate is escaped, a bigint or a cycle throws", () => {
+    expect(serialiserReponse({ a: [1, { b: NaN }] })).toBe('{"a":[1,{"b":null}]}');
+    expect(serialiserReponse([Infinity])).toBe("[null]");
+    expect(serialiserReponse({ toJSON: () => ({ x: -Infinity }) })).toBe('{"x":null}');
+    expect(serialiserReponse({ x: "\ud800" })).toBe('{"x":"\\ud800"}');
+    expect(serialiserReponse({ x: "\\\ud800" })).toBe('{"x":"\\\\\\ud800"}');
+    expect(() => serialiserReponse({ x: 10n })).toThrow(TypeError);
     expect(serialiserReponse({ x: "\\ud800", n: null, d: new Date(0) })).toBe(
       '{"x":"\\\\ud800","n":null,"d":"1970-01-01T00:00:00.000Z"}',
     );

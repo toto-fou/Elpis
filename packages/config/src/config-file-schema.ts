@@ -551,6 +551,8 @@ const database = section({
   pool_max: int(8),
   timeout: decimal(60),
   generation: int(0),
+  /** Target saved without a switch: only its backend is read, to refuse a retired engine's password. */
+  pending: section({ backend: text("") }),
 });
 
 /** Default share of a sandbox quota one import may take, in percent. */
@@ -589,6 +591,30 @@ const maintenance = section({
   daily_digest_enabled: flag(true),
 });
 
+/** Remote backup target and schedule; clamps and trims are applied by the reader (`ops/sauvegarde-distante.ts`). */
+const backupRemote = section({
+  /** Sending is on: an unreadable value keeps it off. */
+  enabled: guardFlag(false, false),
+  connector: text("sftp"),
+  scope: text("full"),
+  host: text(""),
+  port: int(22),
+  user: text(""),
+  remote_path: text(""),
+  dest_path: text(""),
+  /** Host key checking: an unreadable value keeps it on. */
+  strict_host_key_checking: guardFlag(true, true),
+  schedule_enabled: flag(false),
+  schedule_every: int(1),
+  schedule_unit: text("days"),
+  key_path: text(""),
+  known_hosts: text(""),
+  timeout_sec: int(300),
+  include_audit: flag(false),
+});
+
+const backup = section({ include_audit: flag(true), remote: backupRemote });
+
 const metrics = section({
   timezone: text(""),
   /** Token a scraper presents to read the metrics page; empty means scraping is off. */
@@ -622,6 +648,7 @@ export const configFileSchema = z.object({
   database,
   app,
   maintenance,
+  backup,
   metrics,
   tools: section({ git: section({ timeout_s: int(60) }) }),
   /** Editor previews of Office files: LibreOffice conversion, slots, size and cache limits (`max_mb`: megabytes per format). */

@@ -161,24 +161,24 @@ describe("prompts", () => {
       }),
     ).toMatchInlineSnapshot(`
       {
-        "content absent": "400 Content required",
+        "content absent": "422 invalid_type body.content: champ requis",
         "content blank": "400 Content required",
-        "content null": "500 [text/plain; charset=utf-8] Internal Server Error",
-        "content number": "500 [text/plain; charset=utf-8] Internal Server Error",
-        "empty": "400 Corps JSON invalide : Expecting value: line 1 column 1 (char 0)",
+        "content null": "422 invalid_type body.content: type invalide (texte attendu)",
+        "content number": "422 invalid_type body.content: type invalide (texte attendu)",
+        "empty": "422 invalid_type body: champ requis",
         "extra key": "200 {"id":2,"ok":true}",
-        "invalid": "400 Corps JSON invalide : Expecting value: line 1 column 6 (char 5)",
-        "list": "500 [text/plain; charset=utf-8] Internal Server Error",
-        "lone surrogate": "400 Content required",
-        "nan": "400 Content required",
-        "not utf-8": "500 [text/plain; charset=utf-8] Internal Server Error",
-        "null": "500 [text/plain; charset=utf-8] Internal Server Error",
+        "invalid": "400 Corps JSON invalide.",
+        "list": "422 invalid_type body: type invalide (objet attendu)",
+        "lone surrogate": "400 Corps JSON invalide.",
+        "nan": "400 Corps JSON invalide.",
+        "not utf-8": "400 Corps JSON invalide.",
+        "null": "422 invalid_type body: type invalide (objet attendu)",
         "ok": "200 {"id":1,"ok":true}",
-        "text": "500 [text/plain; charset=utf-8] Internal Server Error",
-        "text/plain": "400 Content required",
-        "title null": "500 [text/plain; charset=utf-8] Internal Server Error",
-        "title number": "500 [text/plain; charset=utf-8] Internal Server Error",
-        "utf-16": "400 Content required",
+        "text": "422 invalid_type body: type invalide (objet attendu)",
+        "text/plain": "422 invalid_type body.content: champ requis",
+        "title null": "422 invalid_type body.title: type invalide (texte attendu)",
+        "title number": "422 invalid_type body.title: type invalide (texte attendu)",
+        "utf-16": "400 Corps JSON invalide.",
       }
     `);
   });
@@ -186,17 +186,17 @@ describe("prompts", () => {
   it("DELETE /api/prompts/:prompt_id", async () => {
     expect(await forms(INT_PATH_FORMS, (id) => send("DELETE", `/api/prompts/${id}`, user)))
       .toMatchInlineSnapshot(`
-      {
-        "%201": "404 Prompt not found",
-        "%2B1": "200 {"ok":true}",
-        "-1": "404 Prompt not found",
-        "1.0": "404 Prompt not found",
-        "1_0": "404 Prompt not found",
-        "9007199254740993": "400 Paramètre hors bornes.",
-        "99999999999999999999": "400 Paramètre hors bornes.",
-        "abc": "422 int_parsing path.prompt_id: Input should be a valid integer, unable to parse string as an integer",
-      }
-    `);
+        {
+          "%201": "422 invalid_type path.prompt_id: type invalide (entier attendu)",
+          "%2B1": "422 invalid_type path.prompt_id: type invalide (entier attendu)",
+          "-1": "404 Prompt not found",
+          "1.0": "422 invalid_type path.prompt_id: type invalide (entier attendu)",
+          "1_0": "422 invalid_type path.prompt_id: type invalide (entier attendu)",
+          "9007199254740993": "422 too_big path.prompt_id: hors bornes",
+          "99999999999999999999": "422 too_big path.prompt_id: hors bornes",
+          "abc": "422 invalid_type path.prompt_id: type invalide (entier attendu)",
+        }
+      `);
   });
 
   it("POST /api/prompts/share", async () => {
@@ -219,27 +219,27 @@ describe("prompts", () => {
       }),
     ).toMatchInlineSnapshot(`
       {
-        "empty": "400 Corps JSON invalide : Expecting value: line 1 column 1 (char 0)",
-        "invalid": "400 Corps JSON invalide : Expecting value: line 1 column 6 (char 5)",
-        "list": "500 [text/plain; charset=utf-8] Internal Server Error",
-        "lone surrogate": "400 Données manquantes",
-        "nan": "400 Données manquantes",
-        "not utf-8": "500 [text/plain; charset=utf-8] Internal Server Error",
-        "null": "500 [text/plain; charset=utf-8] Internal Server Error",
+        "empty": "422 invalid_type body: champ requis",
+        "invalid": "400 Corps JSON invalide.",
+        "list": "422 invalid_type body: type invalide (objet attendu)",
+        "lone surrogate": "400 Corps JSON invalide.",
+        "nan": "400 Corps JSON invalide.",
+        "not utf-8": "400 Corps JSON invalide.",
+        "null": "422 invalid_type body: type invalide (objet attendu)",
         "ok": "200 {"ok":true,"shared_count":1}",
         "prompt_id 0": "400 Données manquantes",
         "prompt_id 1.0": "200 {"ok":true,"shared_count":1}",
-        "prompt_id absent": "400 Données manquantes",
-        "prompt_id text": "200 {"ok":true,"shared_count":1}",
-        "prompt_id true": "404 Prompt introuvable",
-        "text": "500 [text/plain; charset=utf-8] Internal Server Error",
-        "text/plain": "400 Données manquantes",
+        "prompt_id absent": "422 invalid_type body.prompt_id: champ requis",
+        "prompt_id text": "422 invalid_type body.prompt_id: type invalide (nombre attendu)",
+        "prompt_id true": "422 invalid_type body.prompt_id: type invalide (nombre attendu)",
+        "text": "422 invalid_type body: type invalide (objet attendu)",
+        "text/plain": "422 invalid_type body.prompt_id: champ requis ; invalid_type body.user_ids: champ requis",
         "user_ids empty": "400 Données manquantes",
-        "user_ids float": "200 {"ok":true,"shared_count":1}",
-        "user_ids numeric text": "200 {"ok":true,"shared_count":1}",
-        "user_ids text": "400 user_ids doit être une liste",
+        "user_ids float": "422 invalid_type body.user_ids.0: type invalide (entier attendu)",
+        "user_ids numeric text": "422 invalid_type body.user_ids.0: type invalide (nombre attendu)",
+        "user_ids text": "422 invalid_type body.user_ids: type invalide (liste attendu)",
         "user_ids unknown": "403 Destinataire(s) hors de votre périmètre : [99]",
-        "utf-16": "400 Données manquantes",
+        "utf-16": "400 Corps JSON invalide.",
       }
     `);
   });
@@ -257,23 +257,23 @@ describe("prompts", () => {
       }),
     ).toMatchInlineSnapshot(`
       {
-        "empty": "400 Corps JSON invalide : Expecting value: line 1 column 1 (char 0)",
+        "empty": "422 invalid_type body: champ requis",
         "ids absent": "200 {"ok":true,"deleted":0}",
-        "ids float": "200 {"ok":true,"deleted":0}",
-        "ids null": "500 [text/plain; charset=utf-8] Internal Server Error",
-        "ids numeric text": "200 {"ok":true,"deleted":0}",
-        "ids text": "500 [text/plain; charset=utf-8] Internal Server Error",
-        "ids unsafe": "200 {"ok":true,"deleted":0}",
-        "invalid": "400 Corps JSON invalide : Expecting value: line 1 column 6 (char 5)",
-        "list": "500 [text/plain; charset=utf-8] Internal Server Error",
-        "lone surrogate": "200 {"ok":true,"deleted":0}",
-        "nan": "200 {"ok":true,"deleted":0}",
-        "not utf-8": "500 [text/plain; charset=utf-8] Internal Server Error",
-        "null": "500 [text/plain; charset=utf-8] Internal Server Error",
+        "ids float": "422 invalid_type body.ids.0: type invalide (entier attendu)",
+        "ids null": "422 invalid_type body.ids: type invalide (liste attendu)",
+        "ids numeric text": "422 invalid_type body.ids.0: type invalide (nombre attendu)",
+        "ids text": "422 invalid_type body.ids: type invalide (liste attendu)",
+        "ids unsafe": "422 too_big body.ids.0: hors bornes",
+        "invalid": "400 Corps JSON invalide.",
+        "list": "422 invalid_type body: type invalide (objet attendu)",
+        "lone surrogate": "400 Corps JSON invalide.",
+        "nan": "400 Corps JSON invalide.",
+        "not utf-8": "400 Corps JSON invalide.",
+        "null": "422 invalid_type body: type invalide (objet attendu)",
         "ok": "200 {"ok":true,"deleted":0}",
-        "text": "500 [text/plain; charset=utf-8] Internal Server Error",
+        "text": "422 invalid_type body: type invalide (objet attendu)",
         "text/plain": "200 {"ok":true,"deleted":0}",
-        "utf-16": "200 {"ok":true,"deleted":0}",
+        "utf-16": "400 Corps JSON invalide.",
       }
     `);
   });
@@ -291,23 +291,23 @@ describe("prompts", () => {
       }),
     ).toMatchInlineSnapshot(`
       {
-        "content absent": "400 Contenu requis.",
-        "content number": "200 {"ok":true,"item":{"id":4,"name":"d","title":"d","content":"5","created_at":0,"updated_at":0}}",
-        "empty": "400 Corps JSON attendu.",
+        "content absent": "422 invalid_type body.content: champ requis",
+        "content number": "422 invalid_type body.content: type invalide (texte attendu)",
+        "empty": "422 invalid_type body: champ requis",
         "extra key": "200 {"ok":true,"item":{"id":2,"name":"c","title":"T","content":"b","created_at":0,"updated_at":0}}",
-        "invalid": "400 Corps JSON attendu.",
-        "list": "400 Corps JSON attendu.",
-        "lone surrogate": "400 Raccourci invalide : lettres minuscules, chiffres, - et _ (40 caractères au plus), sans espace.",
-        "name absent": "400 Raccourci invalide : lettres minuscules, chiffres, - et _ (40 caractères au plus), sans espace.",
-        "name number": "200 {"ok":true,"item":{"id":3,"name":"5","title":"5","content":"b","created_at":0,"updated_at":0}}",
-        "nan": "400 Raccourci invalide : lettres minuscules, chiffres, - et _ (40 caractères au plus), sans espace.",
-        "not utf-8": "400 Corps JSON attendu.",
-        "null": "400 Corps JSON attendu.",
+        "invalid": "400 Corps JSON invalide.",
+        "list": "422 invalid_type body: type invalide (objet attendu)",
+        "lone surrogate": "400 Corps JSON invalide.",
+        "name absent": "422 invalid_type body.name: champ requis",
+        "name number": "422 invalid_type body.name: type invalide (texte attendu)",
+        "nan": "400 Corps JSON invalide.",
+        "not utf-8": "400 Corps JSON invalide.",
+        "null": "422 invalid_type body: type invalide (objet attendu)",
         "ok": "200 {"ok":true,"item":{"id":1,"name":"a","title":"a","content":"b","created_at":0,"updated_at":0}}",
-        "text": "400 Corps JSON attendu.",
-        "text/plain": "400 Raccourci invalide : lettres minuscules, chiffres, - et _ (40 caractères au plus), sans espace.",
-        "title null": "200 {"ok":true,"item":{"id":5,"name":"e","title":"e","content":"b","created_at":0,"updated_at":0}}",
-        "utf-16": "400 Raccourci invalide : lettres minuscules, chiffres, - et _ (40 caractères au plus), sans espace.",
+        "text": "422 invalid_type body: type invalide (objet attendu)",
+        "text/plain": "422 invalid_type body.name: champ requis ; invalid_type body.content: champ requis",
+        "title null": "422 invalid_type body.title: type invalide (texte attendu)",
+        "utf-16": "400 Corps JSON invalide.",
       }
     `);
     expect(
@@ -316,14 +316,14 @@ describe("prompts", () => {
       ),
     ).toMatchInlineSnapshot(`
       {
-        "%201": "200 {"ok":true,"item":{"id":1,"name":"a","title":"a","content":"b","created_at":0,"updated_at":0}}",
-        "%2B1": "200 {"ok":true,"item":{"id":1,"name":"a","title":"a","content":"b","created_at":0,"updated_at":0}}",
+        "%201": "422 invalid_type path.template_id: type invalide (entier attendu)",
+        "%2B1": "422 invalid_type path.template_id: type invalide (entier attendu)",
         "-1": "404 Template introuvable.",
-        "1.0": "200 {"ok":true,"item":{"id":1,"name":"a","title":"a","content":"b","created_at":0,"updated_at":0}}",
-        "1_0": "404 Template introuvable.",
-        "9007199254740993": "400 Paramètre hors bornes.",
-        "99999999999999999999": "400 Paramètre hors bornes.",
-        "abc": "422 int_parsing path.template_id: Input should be a valid integer, unable to parse string as an integer",
+        "1.0": "422 invalid_type path.template_id: type invalide (entier attendu)",
+        "1_0": "422 invalid_type path.template_id: type invalide (entier attendu)",
+        "9007199254740993": "422 too_big path.template_id: hors bornes",
+        "99999999999999999999": "422 too_big path.template_id: hors bornes",
+        "abc": "422 invalid_type path.template_id: type invalide (entier attendu)",
       }
     `);
     expect(
@@ -333,18 +333,18 @@ describe("prompts", () => {
       }),
     ).toMatchInlineSnapshot(`
       {
-        "empty": "400 Corps JSON attendu.",
-        "invalid": "400 Corps JSON attendu.",
-        "list": "400 Corps JSON attendu.",
-        "lone surrogate": "400 Raccourci invalide : lettres minuscules, chiffres, - et _ (40 caractères au plus), sans espace.",
-        "name number": "409 Un template s'appelle déjà « 5 ».",
-        "nan": "400 Raccourci invalide : lettres minuscules, chiffres, - et _ (40 caractères au plus), sans espace.",
-        "not utf-8": "400 Corps JSON attendu.",
-        "null": "400 Corps JSON attendu.",
+        "empty": "422 invalid_type body: champ requis",
+        "invalid": "400 Corps JSON invalide.",
+        "list": "422 invalid_type body: type invalide (objet attendu)",
+        "lone surrogate": "400 Corps JSON invalide.",
+        "name number": "422 invalid_type body.name: type invalide (texte attendu)",
+        "nan": "400 Corps JSON invalide.",
+        "not utf-8": "400 Corps JSON invalide.",
+        "null": "422 invalid_type body: type invalide (objet attendu)",
         "ok": "200 {"ok":true,"item":{"id":1,"name":"a","title":"a","content":"z","created_at":0,"updated_at":0}}",
-        "text": "400 Corps JSON attendu.",
-        "text/plain": "400 Raccourci invalide : lettres minuscules, chiffres, - et _ (40 caractères au plus), sans espace.",
-        "utf-16": "400 Raccourci invalide : lettres minuscules, chiffres, - et _ (40 caractères au plus), sans espace.",
+        "text": "422 invalid_type body: type invalide (objet attendu)",
+        "text/plain": "422 invalid_type body.name: champ requis ; invalid_type body.content: champ requis",
+        "utf-16": "400 Corps JSON invalide.",
       }
     `);
   });
@@ -354,48 +354,48 @@ describe("notifications", () => {
   it("query and path parameters", async () => {
     expect(await forms(INT_QUERY_FORMS, (v) => send("GET", `/api/notifications?limit=${v}`, user)))
       .toMatchInlineSnapshot(`
-      {
-        "": "422 int_parsing query.limit: Input should be a valid integer, unable to parse string as an integer",
-        "%205": "200 {"items":[],"unread":0}",
-        "%2B5": "200 {"items":[],"unread":0}",
-        "-5": "200 {"items":[],"unread":0}",
-        "1_000": "200 {"items":[],"unread":0}",
-        "5": "200 {"items":[],"unread":0}",
-        "5.0": "200 {"items":[],"unread":0}",
-        "99999999999999999999": "400 Paramètre hors bornes.",
-        "abc": "422 int_parsing query.limit: Input should be a valid integer, unable to parse string as an integer",
-      }
-    `);
+        {
+          "": "422 invalid_type query.limit: type invalide (entier attendu)",
+          "%205": "422 invalid_type query.limit: type invalide (entier attendu)",
+          "%2B5": "422 invalid_type query.limit: type invalide (entier attendu)",
+          "-5": "200 {"items":[],"unread":0}",
+          "1_000": "422 invalid_type query.limit: type invalide (entier attendu)",
+          "5": "200 {"items":[],"unread":0}",
+          "5.0": "422 invalid_type query.limit: type invalide (entier attendu)",
+          "99999999999999999999": "422 too_big query.limit: hors bornes",
+          "abc": "422 invalid_type query.limit: type invalide (entier attendu)",
+        }
+      `);
     expect(await forms(INT_QUERY_FORMS, (v) => send("GET", `/api/notifications?before=${v}`, user)))
       .toMatchInlineSnapshot(`
-      {
-        "": "422 int_parsing query.before: Input should be a valid integer, unable to parse string as an integer",
-        "%205": "200 {"items":[],"unread":0}",
-        "%2B5": "200 {"items":[],"unread":0}",
-        "-5": "200 {"items":[],"unread":0}",
-        "1_000": "200 {"items":[],"unread":0}",
-        "5": "200 {"items":[],"unread":0}",
-        "5.0": "200 {"items":[],"unread":0}",
-        "99999999999999999999": "400 Paramètre hors bornes.",
-        "abc": "422 int_parsing query.before: Input should be a valid integer, unable to parse string as an integer",
-      }
-    `);
+        {
+          "": "422 invalid_type query.before: type invalide (entier attendu)",
+          "%205": "422 invalid_type query.before: type invalide (entier attendu)",
+          "%2B5": "422 invalid_type query.before: type invalide (entier attendu)",
+          "-5": "200 {"items":[],"unread":0}",
+          "1_000": "422 invalid_type query.before: type invalide (entier attendu)",
+          "5": "200 {"items":[],"unread":0}",
+          "5.0": "422 invalid_type query.before: type invalide (entier attendu)",
+          "99999999999999999999": "422 too_big query.before: hors bornes",
+          "abc": "422 invalid_type query.before: type invalide (entier attendu)",
+        }
+      `);
     expect(await send("GET", "/api/notifications?limit=1&limit=abc", user)).toMatchInlineSnapshot(
-      `"422 int_parsing query.limit: Input should be a valid integer, unable to parse string as an integer"`,
+      `"422 invalid_type query.limit: type invalide (entier attendu)"`,
     );
     expect(await forms(INT_PATH_FORMS, (id) => send("PATCH", `/api/notifications/${id}/read`, user)))
       .toMatchInlineSnapshot(`
-      {
-        "%201": "200 {"ok":true,"unread":0}",
-        "%2B1": "200 {"ok":true,"unread":0}",
-        "-1": "200 {"ok":true,"unread":0}",
-        "1.0": "200 {"ok":true,"unread":0}",
-        "1_0": "200 {"ok":true,"unread":0}",
-        "9007199254740993": "400 Paramètre hors bornes.",
-        "99999999999999999999": "400 Paramètre hors bornes.",
-        "abc": "422 int_parsing path.notif_id: Input should be a valid integer, unable to parse string as an integer",
-      }
-    `);
+        {
+          "%201": "422 invalid_type path.notif_id: type invalide (entier attendu)",
+          "%2B1": "422 invalid_type path.notif_id: type invalide (entier attendu)",
+          "-1": "200 {"ok":true,"unread":0}",
+          "1.0": "422 invalid_type path.notif_id: type invalide (entier attendu)",
+          "1_0": "422 invalid_type path.notif_id: type invalide (entier attendu)",
+          "9007199254740993": "422 too_big path.notif_id: hors bornes",
+          "99999999999999999999": "422 too_big path.notif_id: hors bornes",
+          "abc": "422 invalid_type path.notif_id: type invalide (entier attendu)",
+        }
+      `);
   });
 });
 
@@ -411,21 +411,21 @@ describe("git", () => {
       }),
     ).toMatchInlineSnapshot(`
       {
-        "empty": "400 Corps JSON invalide : Expecting value: line 1 column 1 (char 0)",
-        "invalid": "400 Corps JSON invalide : Expecting value: line 1 column 6 (char 5)",
-        "list": "500 [text/plain; charset=utf-8] Internal Server Error",
-        "lone surrogate": "200 {"ok":false}",
-        "nan": "200 {"ok":false}",
-        "not utf-8": "500 [text/plain; charset=utf-8] Internal Server Error",
-        "null": "500 [text/plain; charset=utf-8] Internal Server Error",
+        "empty": "422 invalid_type body: champ requis",
+        "invalid": "400 Corps JSON invalide.",
+        "list": "422 invalid_type body: type invalide (objet attendu)",
+        "lone surrogate": "400 Corps JSON invalide.",
+        "nan": "400 Corps JSON invalide.",
+        "not utf-8": "400 Corps JSON invalide.",
+        "null": "422 invalid_type body: type invalide (objet attendu)",
         "ok": "200 {"ok":true,"host":"github.com","path":"a/b","detected_provider_type":"github","api_base":"https://api.github.com","scheme":"https"}",
-        "provider_type number": "200 {"ok":true,"host":"github.com","path":"a/b","detected_provider_type":"github","api_base":"","scheme":"https"}",
-        "text": "500 [text/plain; charset=utf-8] Internal Server Error",
+        "provider_type number": "422 invalid_type body.provider_type: type invalide (texte attendu)",
+        "text": "422 invalid_type body: type invalide (objet attendu)",
         "text/plain": "200 {"ok":false}",
         "url absent": "200 {"ok":false}",
         "url null": "200 {"ok":false}",
-        "url number": "200 {"ok":true,"host":"5","path":"","detected_provider_type":"generic","api_base":"","scheme":"https"}",
-        "utf-16": "200 {"ok":false}",
+        "url number": "422 invalid_type body.url: type invalide (texte attendu)",
+        "utf-16": "400 Corps JSON invalide.",
       }
     `);
   });
@@ -447,26 +447,26 @@ describe("git", () => {
       }),
     ).toMatchInlineSnapshot(`
       {
-        "api_base number": "200 {"ok":true,"id":6}",
-        "empty": "400 Corps JSON invalide : Expecting value: line 1 column 1 (char 0)",
+        "api_base number": "422 invalid_type body.api_base: type invalide (texte attendu)",
+        "empty": "422 invalid_type body: champ requis",
         "extra key": "200 {"ok":true,"id":2}",
-        "host number": "200 {"ok":true,"id":3}",
-        "invalid": "400 Corps JSON invalide : Expecting value: line 1 column 6 (char 5)",
-        "label null": "200 {"ok":true,"id":5}",
-        "list": "500 [text/plain; charset=utf-8] Internal Server Error",
-        "lone surrogate": "400 provider_type invalide (un de ['github', 'gitlab', 'bitbucket-cloud', 'bitbucket-server', 'gitea', 'generic'])",
-        "nan": "400 provider_type invalide (un de ['github', 'gitlab', 'bitbucket-cloud', 'bitbucket-server', 'gitea', 'generic'])",
-        "not utf-8": "500 [text/plain; charset=utf-8] Internal Server Error",
-        "null": "500 [text/plain; charset=utf-8] Internal Server Error",
+        "host number": "422 invalid_type body.host: type invalide (texte attendu)",
+        "invalid": "400 Corps JSON invalide.",
+        "label null": "200 {"ok":true,"id":4}",
+        "list": "422 invalid_type body: type invalide (objet attendu)",
+        "lone surrogate": "400 Corps JSON invalide.",
+        "nan": "400 Corps JSON invalide.",
+        "not utf-8": "400 Corps JSON invalide.",
+        "null": "422 invalid_type body: type invalide (objet attendu)",
         "ok": "200 {"ok":true,"id":1}",
-        "path null": "200 {"ok":true,"id":4}",
-        "path number": "400 Portée invalide : une organisation ou organisation/dépôt, sans espace.",
-        "provider_type number": "400 provider_type invalide (un de ['github', 'gitlab', 'bitbucket-cloud', 'bitbucket-server', 'gitea', 'generic'])",
-        "text": "500 [text/plain; charset=utf-8] Internal Server Error",
-        "text/plain": "400 provider_type invalide (un de ['github', 'gitlab', 'bitbucket-cloud', 'bitbucket-server', 'gitea', 'generic'])",
-        "token absent": "400 token requis",
-        "token number": "500 [text/plain; charset=utf-8] Internal Server Error",
-        "utf-16": "400 provider_type invalide (un de ['github', 'gitlab', 'bitbucket-cloud', 'bitbucket-server', 'gitea', 'generic'])",
+        "path null": "200 {"ok":true,"id":3}",
+        "path number": "422 invalid_type body.path: type invalide (texte attendu)",
+        "provider_type number": "422 invalid_type body.provider_type: type invalide (texte attendu)",
+        "text": "422 invalid_type body: type invalide (objet attendu)",
+        "text/plain": "422 invalid_type body.provider_type: champ requis ; invalid_type body.host: champ requis ; invalid_type body.token: champ requis",
+        "token absent": "422 invalid_type body.token: champ requis",
+        "token number": "422 invalid_type body.token: type invalide (texte attendu)",
+        "utf-16": "400 Corps JSON invalide.",
       }
     `);
     expect(
@@ -475,14 +475,14 @@ describe("git", () => {
       ),
     ).toMatchInlineSnapshot(`
       {
-        "%201": "200 {"ok":true}",
-        "%2B1": "200 {"ok":true}",
+        "%201": "422 invalid_type path.cid: type invalide (entier attendu)",
+        "%2B1": "422 invalid_type path.cid: type invalide (entier attendu)",
         "-1": "404 Compte introuvable ou rien à modifier",
-        "1.0": "200 {"ok":true}",
-        "1_0": "404 Compte introuvable ou rien à modifier",
-        "9007199254740993": "400 Paramètre hors bornes.",
-        "99999999999999999999": "400 Paramètre hors bornes.",
-        "abc": "422 int_parsing path.cid: Input should be a valid integer, unable to parse string as an integer",
+        "1.0": "422 invalid_type path.cid: type invalide (entier attendu)",
+        "1_0": "422 invalid_type path.cid: type invalide (entier attendu)",
+        "9007199254740993": "422 too_big path.cid: hors bornes",
+        "99999999999999999999": "422 too_big path.cid: hors bornes",
+        "abc": "422 invalid_type path.cid: type invalide (entier attendu)",
       }
     `);
     expect(
@@ -496,22 +496,22 @@ describe("git", () => {
       }),
     ).toMatchInlineSnapshot(`
       {
-        "empty": "400 Corps JSON invalide : Expecting value: line 1 column 1 (char 0)",
+        "empty": "422 invalid_type body: champ requis",
         "host null": "200 {"ok":true}",
-        "invalid": "400 Corps JSON invalide : Expecting value: line 1 column 6 (char 5)",
+        "invalid": "400 Corps JSON invalide.",
         "label null": "200 {"ok":true}",
-        "label number": "200 {"ok":true}",
-        "list": "404 Compte introuvable ou rien à modifier",
-        "lone surrogate": "404 Compte introuvable ou rien à modifier",
-        "nan": "404 Compte introuvable ou rien à modifier",
-        "not utf-8": "500 [text/plain; charset=utf-8] Internal Server Error",
-        "null": "500 [text/plain; charset=utf-8] Internal Server Error",
+        "label number": "422 invalid_type body.label: type invalide (texte attendu)",
+        "list": "422 invalid_type body: type invalide (objet attendu)",
+        "lone surrogate": "400 Corps JSON invalide.",
+        "nan": "400 Corps JSON invalide.",
+        "not utf-8": "400 Corps JSON invalide.",
+        "null": "422 invalid_type body: type invalide (objet attendu)",
         "ok": "200 {"ok":true}",
         "path null": "404 Compte introuvable ou rien à modifier",
-        "text": "404 Compte introuvable ou rien à modifier",
+        "text": "422 invalid_type body: type invalide (objet attendu)",
         "text/plain": "404 Compte introuvable ou rien à modifier",
-        "token number": "500 [text/plain; charset=utf-8] Internal Server Error",
-        "utf-16": "404 Compte introuvable ou rien à modifier",
+        "token number": "422 invalid_type body.token: type invalide (texte attendu)",
+        "utf-16": "400 Corps JSON invalide.",
       }
     `);
   });
@@ -568,60 +568,60 @@ describe("routines", () => {
       }),
     ).toMatchInlineSnapshot(`
       {
-        "agents_enabled list": "200 {"id":27,"ok":true}",
+        "agents_enabled list": "200 {"id":20,"ok":true}",
         "connector_id empty text": "200 {"id":6,"ok":true}",
-        "connector_id false": "200 {"id":8,"ok":true}",
-        "connector_id spaced": "400 Le serveur sélectionné n'existe plus.",
+        "connector_id false": "422 invalid_union body.connector_id: valeur invalide",
+        "connector_id spaced": "400 connector_id invalide",
         "connector_id zero text": "200 {"id":7,"ok":true}",
-        "cron number": "400 cron doit être une chaîne",
+        "cron number": "422 invalid_type body.cron: type invalide (texte attendu)",
         "cron_expr null": "200 {"id":3,"ok":true}",
-        "empty": "400 corps JSON invalide",
-        "enabled empty text": "200 {"id":18,"ok":true}",
-        "enabled null": "200 {"id":17,"ok":true}",
+        "empty": "422 invalid_type body: champ requis",
+        "enabled empty text": "422 invalid_type body.enabled: type invalide (booléen attendu)",
+        "enabled null": "200 {"id":12,"ok":true}",
         "extra key": "200 {"id":2,"ok":true}",
-        "invalid": "400 corps JSON invalide",
-        "list": "400 objet JSON attendu",
-        "lone surrogate": "400 Nom requis",
-        "mcp_servers id number": "200 {"id":21,"ok":true}",
-        "mcp_servers item number": "200 {"id":20,"ok":true}",
-        "mcp_servers null": "200 {"id":19,"ok":true}",
-        "mcp_servers text": "400 mcp_servers doit être une liste",
+        "invalid": "400 Corps JSON invalide.",
+        "list": "422 invalid_type body: type invalide (objet attendu)",
+        "lone surrogate": "400 Corps JSON invalide.",
+        "mcp_servers id number": "200 {"id":14,"ok":true}",
+        "mcp_servers item number": "422 invalid_type body.mcp_servers.0: type invalide (objet attendu)",
+        "mcp_servers null": "200 {"id":13,"ok":true}",
+        "mcp_servers text": "422 invalid_type body.mcp_servers: type invalide (liste attendu)",
         "model null": "200 {"id":4,"ok":true}",
-        "model number": "400 model doit être une chaîne",
-        "name absent": "400 Nom requis",
-        "name null": "400 Nom requis",
-        "name number": "400 name doit être une chaîne",
-        "nan": "400 Nom requis",
-        "not utf-8": "400 corps JSON invalide",
-        "notify_keep huge": "400 notify_keep : entre 0 (tous) et 500",
-        "notify_on number": "400 notify_on invalide (all | error | none)",
-        "notify_on upper": "200 {"id":26,"ok":true}",
-        "null": "400 objet JSON attendu",
+        "model number": "422 invalid_type body.model: type invalide (texte attendu)",
+        "name absent": "422 invalid_type body.name: champ requis",
+        "name null": "422 invalid_type body.name: type invalide (texte attendu)",
+        "name number": "422 invalid_type body.name: type invalide (texte attendu)",
+        "nan": "400 Corps JSON invalide.",
+        "not utf-8": "400 Corps JSON invalide.",
+        "notify_keep huge": "422 too_big body.notify_keep: hors bornes",
+        "notify_on number": "422 invalid_type body.notify_on: type invalide (texte attendu)",
+        "notify_on upper": "200 {"id":19,"ok":true}",
+        "null": "422 invalid_type body: type invalide (objet attendu)",
         "ok": "200 {"id":1,"ok":true}",
-        "runs_keep 2.0": "400 runs_keep : entier attendu",
-        "runs_keep empty text": "200 {"id":24,"ok":true}",
-        "runs_keep plus text": "200 {"id":25,"ok":true}",
-        "runs_keep text": "200 {"id":23,"ok":true}",
-        "runs_keep true": "400 runs_keep : entier attendu",
-        "skills item number": "400 skills : identifiants (strings) non vides attendus",
-        "skills null": "200 {"id":22,"ok":true}",
-        "skills text": "400 skills doit être une liste d'identifiants",
+        "runs_keep 2.0": "200 {"id":17,"ok":true}",
+        "runs_keep empty text": "200 {"id":18,"ok":true}",
+        "runs_keep plus text": "400 runs_keep : entier attendu",
+        "runs_keep text": "200 {"id":16,"ok":true}",
+        "runs_keep true": "422 invalid_union body.runs_keep: valeur invalide",
+        "skills item number": "422 invalid_type body.skills.0: type invalide (texte attendu)",
+        "skills null": "200 {"id":15,"ok":true}",
+        "skills text": "422 invalid_type body.skills: type invalide (liste attendu)",
         "system_prompt null": "200 {"id":5,"ok":true}",
-        "text": "400 objet JSON attendu",
-        "text/plain": "400 Nom requis",
-        "thinking_mode 0": "200 {"id":14,"ok":true}",
-        "thinking_mode null": "200 {"id":16,"ok":true}",
-        "thinking_mode text": "200 {"id":15,"ok":true}",
-        "trigger_after_id 1_0": "404 Routine amont introuvable",
-        "trigger_after_id float": "200 {"id":10,"ok":true}",
-        "trigger_after_id text": "200 {"id":9,"ok":true}",
-        "trigger_after_id true": "200 {"id":11,"ok":true}",
-        "trigger_after_id unsafe": "400 Paramètre hors bornes.",
-        "trigger_after_id unsafe text": "400 Paramètre hors bornes.",
-        "trigger_after_on null": "200 {"id":13,"ok":true}",
-        "trigger_after_on number": "400 trigger_after_on invalide (ok | error | always)",
-        "trigger_after_on spaced": "200 {"id":12,"ok":true}",
-        "utf-16": "400 Nom requis",
+        "text": "422 invalid_type body: type invalide (objet attendu)",
+        "text/plain": "422 invalid_type body.name: champ requis",
+        "thinking_mode 0": "422 invalid_type body.thinking_mode: type invalide (booléen attendu)",
+        "thinking_mode null": "200 {"id":11,"ok":true}",
+        "thinking_mode text": "422 invalid_type body.thinking_mode: type invalide (booléen attendu)",
+        "trigger_after_id 1_0": "400 trigger_after_id invalide",
+        "trigger_after_id float": "422 invalid_union body.trigger_after_id: valeur invalide",
+        "trigger_after_id text": "200 {"id":8,"ok":true}",
+        "trigger_after_id true": "422 invalid_union body.trigger_after_id: valeur invalide",
+        "trigger_after_id unsafe": "422 too_big body.trigger_after_id: hors bornes",
+        "trigger_after_id unsafe text": "400 trigger_after_id invalide",
+        "trigger_after_on null": "200 {"id":10,"ok":true}",
+        "trigger_after_on number": "422 invalid_type body.trigger_after_on: type invalide (texte attendu)",
+        "trigger_after_on spaced": "200 {"id":9,"ok":true}",
+        "utf-16": "400 Corps JSON invalide.",
       }
     `);
   });
@@ -629,17 +629,17 @@ describe("routines", () => {
   it("PUT /api/routines/:routine_id and the runs parameters", async () => {
     expect(await forms(INT_PATH_FORMS, (id) => send("PUT", `/api/routines/${id}`, user, JSON.stringify({}))))
       .toMatchInlineSnapshot(`
-      {
-        "%201": "200 {"ok":true}",
-        "%2B1": "200 {"ok":true}",
-        "-1": "404 Routine introuvable",
-        "1.0": "200 {"ok":true}",
-        "1_0": "200 {"ok":true}",
-        "9007199254740993": "400 Paramètre hors bornes.",
-        "99999999999999999999": "400 Paramètre hors bornes.",
-        "abc": "422 int_parsing path.routine_id: Input should be a valid integer, unable to parse string as an integer",
-      }
-    `);
+        {
+          "%201": "422 invalid_type path.routine_id: type invalide (entier attendu)",
+          "%2B1": "422 invalid_type path.routine_id: type invalide (entier attendu)",
+          "-1": "404 Routine introuvable",
+          "1.0": "422 invalid_type path.routine_id: type invalide (entier attendu)",
+          "1_0": "422 invalid_type path.routine_id: type invalide (entier attendu)",
+          "9007199254740993": "422 too_big path.routine_id: hors bornes",
+          "99999999999999999999": "422 too_big path.routine_id: hors bornes",
+          "abc": "422 invalid_type path.routine_id: type invalide (entier attendu)",
+        }
+      `);
     expect(
       await bodies("PUT", "/api/routines/1", {
         ok: { name: "B" },
@@ -656,38 +656,38 @@ describe("routines", () => {
       {
         "agents_enabled list": "200 {"ok":true}",
         "connector_id empty text": "200 {"ok":true}",
-        "empty": "400 corps JSON invalide",
-        "enabled 1": "200 {"ok":true}",
-        "invalid": "400 corps JSON invalide",
-        "list": "400 objet JSON attendu",
-        "lone surrogate": "200 {"ok":true}",
+        "empty": "422 invalid_type body: champ requis",
+        "enabled 1": "422 invalid_type body.enabled: type invalide (booléen attendu)",
+        "invalid": "400 Corps JSON invalide.",
+        "list": "422 invalid_type body: type invalide (objet attendu)",
+        "lone surrogate": "400 Corps JSON invalide.",
         "mcp_servers null": "200 {"ok":true}",
         "model empty": "200 {"ok":true}",
-        "name null": "400 Nom requis",
-        "nan": "200 {"ok":true}",
-        "not utf-8": "400 corps JSON invalide",
-        "null": "400 objet JSON attendu",
+        "name null": "422 invalid_type body.name: type invalide (texte attendu)",
+        "nan": "400 Corps JSON invalide.",
+        "not utf-8": "400 Corps JSON invalide.",
+        "null": "422 invalid_type body: type invalide (objet attendu)",
         "ok": "200 {"ok":true}",
-        "runs_keep 2.0": "400 runs_keep : entier attendu",
-        "text": "400 objet JSON attendu",
+        "runs_keep 2.0": "200 {"ok":true}",
+        "text": "422 invalid_type body: type invalide (objet attendu)",
         "text/plain": "200 {"ok":true}",
         "thinking_mode null": "200 {"ok":true}",
-        "utf-16": "200 {"ok":true}",
+        "utf-16": "400 Corps JSON invalide.",
       }
     `);
     expect(
       await forms(INT_QUERY_FORMS, (v) => send("GET", `/api/routines/1/runs?limit=${v}&offset=${v}`, user)),
     ).toMatchInlineSnapshot(`
       {
-        "": "422 int_parsing query.limit: Input should be a valid integer, unable to parse string as an integer ; int_parsing query.offset: Input should be a valid integer, unable to parse string as an integer",
-        "%205": "200 {"items":[]}",
-        "%2B5": "200 {"items":[]}",
+        "": "422 invalid_type query.limit: type invalide (entier attendu) ; invalid_type query.offset: type invalide (entier attendu)",
+        "%205": "422 invalid_type query.limit: type invalide (entier attendu) ; invalid_type query.offset: type invalide (entier attendu)",
+        "%2B5": "422 invalid_type query.limit: type invalide (entier attendu) ; invalid_type query.offset: type invalide (entier attendu)",
         "-5": "200 {"items":[]}",
-        "1_000": "200 {"items":[]}",
+        "1_000": "422 invalid_type query.limit: type invalide (entier attendu) ; invalid_type query.offset: type invalide (entier attendu)",
         "5": "200 {"items":[]}",
-        "5.0": "200 {"items":[]}",
-        "99999999999999999999": "400 Paramètre hors bornes.",
-        "abc": "422 int_parsing query.limit: Input should be a valid integer, unable to parse string as an integer ; int_parsing query.offset: Input should be a valid integer, unable to parse string as an integer",
+        "5.0": "422 invalid_type query.limit: type invalide (entier attendu) ; invalid_type query.offset: type invalide (entier attendu)",
+        "99999999999999999999": "422 too_big query.limit: hors bornes ; too_big query.offset: hors bornes",
+        "abc": "422 invalid_type query.limit: type invalide (entier attendu) ; invalid_type query.offset: type invalide (entier attendu)",
       }
     `);
   });
@@ -707,23 +707,23 @@ describe("routines", () => {
     ).toMatchInlineSnapshot(`
       {
         "branch null": "200 {"ok":true,"webhook_filter":{"events":[],"branch":"","repo":""}}",
-        "branch number": "200 {"ok":true,"webhook_filter":{"events":[],"branch":"5","repo":""}}",
-        "empty": "400 corps JSON invalide",
+        "branch number": "422 invalid_type body.branch: type invalide (texte attendu)",
+        "empty": "422 invalid_type body: champ requis",
         "events absent": "200 {"ok":true,"webhook_filter":{"events":[],"branch":"","repo":""}}",
-        "events item kinds": "200 {"ok":true,"webhook_filter":{"events":["1","true","none","x"],"branch":"","repo":""}}",
+        "events item kinds": "422 invalid_type body.events.0: type invalide (texte attendu) ; invalid_type body.events.1: type invalide (texte attendu) ; invalid_type body.events.2: type invalide (texte attendu)",
         "events null": "200 {"ok":true,"webhook_filter":{"events":[],"branch":"","repo":""}}",
-        "events text": "400 events doit être une liste",
-        "invalid": "400 corps JSON invalide",
-        "list": "400 objet JSON attendu",
-        "lone surrogate": "200 {"ok":true,"webhook_filter":{"events":[],"branch":"","repo":""}}",
-        "nan": "200 {"ok":true,"webhook_filter":{"events":[],"branch":"","repo":""}}",
-        "not utf-8": "400 corps JSON invalide",
-        "null": "400 objet JSON attendu",
+        "events text": "422 invalid_type body.events: type invalide (liste attendu)",
+        "invalid": "400 Corps JSON invalide.",
+        "list": "422 invalid_type body: type invalide (objet attendu)",
+        "lone surrogate": "400 Corps JSON invalide.",
+        "nan": "400 Corps JSON invalide.",
+        "not utf-8": "400 Corps JSON invalide.",
+        "null": "422 invalid_type body: type invalide (objet attendu)",
         "ok": "200 {"ok":true,"webhook_filter":{"events":["push"],"branch":"main","repo":"a/b"}}",
-        "repo list": "200 {"ok":true,"webhook_filter":{"events":[],"branch":"","repo":"['a']"}}",
-        "text": "400 objet JSON attendu",
+        "repo list": "422 invalid_type body.repo: type invalide (texte attendu)",
+        "text": "422 invalid_type body: type invalide (objet attendu)",
         "text/plain": "200 {"ok":true,"webhook_filter":{"events":[],"branch":"","repo":""}}",
-        "utf-16": "200 {"ok":true,"webhook_filter":{"events":[],"branch":"","repo":""}}",
+        "utf-16": "400 Corps JSON invalide.",
       }
     `);
   });
@@ -735,16 +735,16 @@ describe("routines", () => {
       ),
     ).toMatchInlineSnapshot(`
       {
-        "%201": "202 {"ok":true}",
-        "%2B1": "202 {"ok":true}",
+        "%201": "422 invalid_type path.routine_id: type invalide (entier attendu)",
+        "%2B1": "422 invalid_type path.routine_id: type invalide (entier attendu)",
         "-1": "202 {"ok":true}",
-        "1.0": "202 {"ok":true}",
+        "1.0": "422 invalid_type path.routine_id: type invalide (entier attendu)",
         "1?token=": "202 {"ok":true}",
         "1?token=a&token=b": "202 {"ok":true}",
-        "1_0": "202 {"ok":true}",
+        "1_0": "422 invalid_type path.routine_id: type invalide (entier attendu)",
         "9007199254740993": "202 {"ok":true}",
         "99999999999999999999": "202 {"ok":true}",
-        "abc": "422 int_parsing path.routine_id: Input should be a valid integer, unable to parse string as an integer",
+        "abc": "422 invalid_type path.routine_id: type invalide (entier attendu)",
       }
     `);
     expect(await send("POST", "/api/webhooks/routines/1", "", "[".repeat(1500))).toMatchInlineSnapshot(
@@ -769,7 +769,7 @@ describe("skills", () => {
       }
     `);
     expect(await send("GET", "/api/skills/file", user)).toMatchInlineSnapshot(
-      `"422 missing query.id: Field required"`,
+      `"422 invalid_type query.id: champ requis"`,
     );
     expect(await send("GET", "/api/skills/none?scope=x", user)).toMatchInlineSnapshot(
       `"400 scope doit être user, learned ou global"`,
@@ -800,31 +800,31 @@ describe("skills", () => {
       }),
     ).toMatchInlineSnapshot(`
       {
-        "body number": "200 {"ok":true,"name":"c","path":"<root>/user_skills/ada/c/SKILL.md","source":"user"}",
-        "description number": "200 {"ok":true,"name":"i","path":"<root>/user_skills/ada/i/SKILL.md","source":"user"}",
+        "body number": "422 invalid_type body.body: type invalide (texte attendu)",
+        "description number": "422 invalid_type body.description: type invalide (texte attendu)",
         "domain null": "200 {"ok":true,"name":"j","path":"<root>/user_skills/ada/j/SKILL.md","source":"user"}",
-        "empty": "400 champ 'name' requis",
+        "empty": "422 invalid_type body: champ requis",
         "extra key": "200 {"ok":true,"name":"a2","path":"<root>/user_skills/ada/a2/SKILL.md","source":"user"}",
-        "filename number": "409 un skill '5' existe déjà (user) — utilise PUT pour le mettre à jour",
-        "invalid": "400 champ 'name' requis",
-        "list": "400 body JSON attendu",
-        "lone surrogate": "400 champ 'name' requis",
+        "filename number": "422 invalid_type body.filename: type invalide (texte attendu)",
+        "invalid": "400 Corps JSON invalide.",
+        "list": "422 invalid_type body: type invalide (objet attendu)",
+        "lone surrogate": "400 Corps JSON invalide.",
         "name null": "400 champ 'name' requis",
-        "name number": "200 {"ok":true,"name":"5","path":"<root>/user_skills/ada/5/SKILL.md","source":"user"}",
-        "nan": "400 champ 'name' requis",
-        "not utf-8": "400 champ 'name' requis",
-        "null": "400 body JSON attendu",
+        "name number": "422 invalid_type body.name: type invalide (texte attendu)",
+        "nan": "400 Corps JSON invalide.",
+        "not utf-8": "400 Corps JSON invalide.",
+        "null": "422 invalid_type body: type invalide (objet attendu)",
         "ok": "200 {"ok":true,"name":"a","path":"<root>/user_skills/ada/a/SKILL.md","source":"user"}",
-        "raw_md number": "200 {"ok":true,"name":"k","path":"<root>/user_skills/ada/k/SKILL.md","source":"user"}",
+        "raw_md number": "422 invalid_type body.raw_md: type invalide (texte attendu)",
         "raw_md ok": "200 {"ok":true,"name":"l","path":"<root>/user_skills/ada/l/SKILL.md","source":"user"}",
         "scope null": "200 {"ok":true,"name":"h","path":"<root>/user_skills/ada/h/SKILL.md","source":"user"}",
-        "scope number": "500 [text/plain; charset=utf-8] Internal Server Error",
+        "scope number": "422 invalid_type body.scope: type invalide (texte attendu)",
         "scope spaced": "200 {"ok":true,"name":"g","path":"<root>/user_skills/ada/g/SKILL.md","source":"user"}",
-        "tags item number": "200 {"ok":true,"name":"e","path":"<root>/user_skills/ada/e/SKILL.md","source":"user"}",
+        "tags item number": "422 invalid_union body.tags: valeur invalide",
         "tags text": "200 {"ok":true,"name":"d","path":"<root>/user_skills/ada/d/SKILL.md","source":"user"}",
-        "text": "400 body JSON attendu",
+        "text": "422 invalid_type body: type invalide (objet attendu)",
         "text/plain": "400 champ 'name' requis",
-        "utf-16": "400 champ 'name' requis",
+        "utf-16": "400 Corps JSON invalide.",
       }
     `);
     expect(
@@ -836,18 +836,18 @@ describe("skills", () => {
     ).toMatchInlineSnapshot(`
       {
         "body absent": "400 champ 'body' requis",
-        "empty": "400 champ 'body' requis",
-        "invalid": "400 champ 'body' requis",
-        "list": "400 body JSON attendu",
-        "lone surrogate": "400 champ 'body' requis",
-        "name number": "409 un skill '5' existe déjà (user) — choisis un nom libre",
-        "nan": "400 champ 'body' requis",
-        "not utf-8": "400 champ 'body' requis",
-        "null": "400 body JSON attendu",
+        "empty": "422 invalid_type body: champ requis",
+        "invalid": "400 Corps JSON invalide.",
+        "list": "422 invalid_type body: type invalide (objet attendu)",
+        "lone surrogate": "400 Corps JSON invalide.",
+        "name number": "422 invalid_type body.name: type invalide (texte attendu)",
+        "nan": "400 Corps JSON invalide.",
+        "not utf-8": "400 Corps JSON invalide.",
+        "null": "422 invalid_type body: type invalide (objet attendu)",
         "ok": "200 {"ok":true,"name":"a","path":"<root>/user_skills/ada/a/SKILL.md","source":"user"}",
-        "text": "400 body JSON attendu",
+        "text": "422 invalid_type body: type invalide (objet attendu)",
         "text/plain": "400 champ 'body' requis",
-        "utf-16": "400 champ 'body' requis",
+        "utf-16": "400 Corps JSON invalide.",
       }
     `);
   });
@@ -862,19 +862,19 @@ describe("skills", () => {
       ),
     ).toMatchInlineSnapshot(`
       {
-        "empty": "400 champ 'name' requis",
-        "invalid": "400 champ 'name' requis",
-        "list": "400 body JSON attendu",
-        "lone surrogate": "400 champ 'name' requis",
-        "name absent": "400 champ 'name' requis",
-        "name number": "409 skill learned introuvable : 5",
-        "nan": "400 champ 'name' requis",
-        "not utf-8": "400 champ 'name' requis",
-        "null": "400 body JSON attendu",
-        "text": "400 body JSON attendu",
-        "text/plain": "400 champ 'name' requis",
+        "empty": "422 invalid_type body: champ requis",
+        "invalid": "400 Corps JSON invalide.",
+        "list": "422 invalid_type body: type invalide (objet attendu)",
+        "lone surrogate": "400 Corps JSON invalide.",
+        "name absent": "422 invalid_type body.name: champ requis",
+        "name number": "422 invalid_type body.name: type invalide (texte attendu)",
+        "nan": "400 Corps JSON invalide.",
+        "not utf-8": "400 Corps JSON invalide.",
+        "null": "422 invalid_type body: type invalide (objet attendu)",
+        "text": "422 invalid_type body: type invalide (objet attendu)",
+        "text/plain": "422 invalid_type body.name: champ requis",
         "unknown": "409 skill learned introuvable : none",
-        "utf-16": "400 champ 'name' requis",
+        "utf-16": "400 Corps JSON invalide.",
       }
     `);
   });
@@ -907,16 +907,16 @@ describe("skills", () => {
       "folder mismatched": await post("/api/skills/import-folder", [["files", "x", "a.md"]]),
     }).toMatchInlineSnapshot(`
       {
-        "file as text": "422 value_error body.file: Value error, Expected UploadFile, received: <class 'str'>",
-        "folder empty": "422 missing body.files: Field required ; missing body.paths: Field required",
-        "folder files as text": "422 value_error body.files.0: Value error, Expected UploadFile, received: <class 'str'>",
-        "folder mismatched": "422 missing body.paths: Field required",
-        "folder paths as files": "422 string_type body.paths.0: Input should be a valid string",
-        "no file": "422 missing body.file: Field required",
+        "file as text": "422 invalid_type body.file: type invalide (objet attendu)",
+        "folder empty": "422 invalid_type body.files: champ requis ; invalid_type body.paths: champ requis",
+        "folder files as text": "422 invalid_type body.files.0: type invalide (objet attendu)",
+        "folder mismatched": "422 invalid_type body.paths: champ requis",
+        "folder paths as files": "422 invalid_type body.paths.0: type invalide (texte attendu)",
+        "no file": "422 invalid_type body.file: champ requis",
         "not a zip": "400 fichier invalide : ce n'est pas une archive .zip",
-        "not multipart": "422 missing body.file: Field required",
-        "overwrite maybe": "422 bool_parsing query.overwrite: Input should be a valid boolean, unable to interpret input",
-        "overwrite maybe, no file": "422 bool_parsing query.overwrite: Input should be a valid boolean, unable to interpret input ; missing body.file: Field required",
+        "not multipart": "422 invalid_type body.file: champ requis",
+        "overwrite maybe": "422 invalid_type query.overwrite: type invalide (booléen attendu)",
+        "overwrite maybe, no file": "422 invalid_type query.overwrite: type invalide (booléen attendu)",
         "scope x": "400 scope doit être user, learned ou global",
       }
     `);
@@ -926,12 +926,12 @@ describe("skills", () => {
       ),
     ).toMatchInlineSnapshot(`
       {
-        "": "422 bool_parsing query.overwrite: Input should be a valid boolean, unable to interpret input",
-        "%20true": "422 bool_parsing query.overwrite: Input should be a valid boolean, unable to interpret input",
+        "": "422 invalid_type query.overwrite: type invalide (booléen attendu)",
+        "%20true": "422 invalid_type query.overwrite: type invalide (booléen attendu)",
         "0": "400 fichier invalide : ce n'est pas une archive .zip",
         "1": "400 fichier invalide : ce n'est pas une archive .zip",
         "TRUE": "400 fichier invalide : ce n'est pas une archive .zip",
-        "maybe": "422 bool_parsing query.overwrite: Input should be a valid boolean, unable to interpret input",
+        "maybe": "422 invalid_type query.overwrite: type invalide (booléen attendu)",
         "off": "400 fichier invalide : ce n'est pas une archive .zip",
         "on": "400 fichier invalide : ce n'est pas une archive .zip",
         "true": "400 fichier invalide : ce n'est pas une archive .zip",
@@ -972,19 +972,19 @@ describe("personal skins", () => {
     expect(Object.fromEntries(Object.entries(verify).map(([k, v]) => [k, v.slice(0, 160)])))
       .toMatchInlineSnapshot(`
         {
-          "empty": "400 Corps JSON invalide : Expecting value: line 1 column 1 (char 0)",
-          "invalid": "400 Corps JSON invalide : Expecting value: line 1 column 6 (char 5)",
+          "empty": "422 invalid_type body: champ requis",
+          "invalid": "400 Corps JSON invalide.",
           "list": "200 {"ok":false,"erreurs":["Habillage : objet JSON attendu."],"avertissements":[],"contrastes":[],"css":""}",
-          "lone surrogate": "200 {"ok":false,"erreurs":["Clé « x » inconnue.","tokens : objet {light, dark} attendu.","Jetons clairs requis manquants : --app-bg, --surface, --text-900, --te",
-          "nan": "200 {"ok":false,"erreurs":["Clé « x » inconnue.","tokens : objet {light, dark} attendu.","Jetons clairs requis manquants : --app-bg, --surface, --text-900, --te",
-          "not utf-8": "500 [text/plain; charset=utf-8] Internal Server Error",
+          "lone surrogate": "400 Corps JSON invalide.",
+          "nan": "400 Corps JSON invalide.",
+          "not utf-8": "400 Corps JSON invalide.",
           "null": "200 {"ok":false,"erreurs":["Habillage : objet JSON attendu."],"avertissements":[],"contrastes":[],"css":""}",
-          "overwrite null": "400 overwrite : booléen attendu.",
-          "overwrite text": "400 overwrite : booléen attendu.",
+          "overwrite null": "422 invalid_type body.overwrite: type invalide (booléen attendu)",
+          "overwrite text": "422 invalid_type body.overwrite: type invalide (booléen attendu)",
           "text": "200 {"ok":false,"erreurs":["Habillage : objet JSON attendu."],"avertissements":[],"contrastes":[],"css":""}",
           "text/plain": "200 {"ok":false,"erreurs":["tokens : objet {light, dark} attendu.","Jetons clairs requis manquants : --app-bg, --surface, --text-900, --text-600, --border, --ac",
           "unknown key": "200 {"ok":false,"erreurs":["Clé « extra » inconnue."],"avertissements":[],"contrastes":[],"css":""}",
-          "utf-16": "200 {"ok":false,"erreurs":["tokens : objet {light, dark} attendu.","Jetons clairs requis manquants : --app-bg, --surface, --text-900, --text-600, --border, --ac",
+          "utf-16": "400 Corps JSON invalide.",
         }
       `);
     const save = await bodies("POST", "/api/skins/perso", {
@@ -995,19 +995,19 @@ describe("personal skins", () => {
     expect(Object.fromEntries(Object.entries(save).map(([k, v]) => [k, v.slice(0, 160)])))
       .toMatchInlineSnapshot(`
         {
-          "empty": "400 Corps JSON invalide : Expecting value: line 1 column 1 (char 0)",
-          "invalid": "400 Corps JSON invalide : Expecting value: line 1 column 6 (char 5)",
+          "empty": "422 invalid_type body: champ requis",
+          "invalid": "400 Corps JSON invalide.",
           "list": "400 {"detail":{"ok":false,"erreurs":["Habillage : objet JSON attendu."],"avertissements":[],"contrastes":[],"css":""}}",
-          "lone surrogate": "400 {"detail":{"ok":false,"erreurs":["Clé « x » inconnue.","tokens : objet {light, dark} attendu.","Jetons clairs requis manquants : --app-bg, --surface, --text",
-          "nan": "400 {"detail":{"ok":false,"erreurs":["Clé « x » inconnue.","tokens : objet {light, dark} attendu.","Jetons clairs requis manquants : --app-bg, --surface, --text",
-          "not utf-8": "500 [text/plain; charset=utf-8] Internal Server Error",
+          "lone surrogate": "400 Corps JSON invalide.",
+          "nan": "400 Corps JSON invalide.",
+          "not utf-8": "400 Corps JSON invalide.",
           "null": "400 {"detail":{"ok":false,"erreurs":["Habillage : objet JSON attendu."],"avertissements":[],"contrastes":[],"css":""}}",
           "ok": "200 {"ok":true,"remplace":false,"skin":{"id":"ardoise-perso","label":"Ardoise","desc":"","darkBase":false,"sw":["#0f172a","#f1f5f9","#2563eb"],"builtin":false,"",
-          "overwrite text": "400 overwrite : booléen attendu.",
+          "overwrite text": "422 invalid_type body.overwrite: type invalide (booléen attendu)",
           "overwrite true": "200 {"ok":true,"remplace":true,"skin":{"id":"ardoise-perso","label":"Ardoise","desc":"","darkBase":false,"sw":["#0f172a","#f1f5f9","#2563eb"],"builtin":false,"p",
           "text": "400 {"detail":{"ok":false,"erreurs":["Habillage : objet JSON attendu."],"avertissements":[],"contrastes":[],"css":""}}",
           "text/plain": "400 {"detail":{"ok":false,"erreurs":["tokens : objet {light, dark} attendu.","Jetons clairs requis manquants : --app-bg, --surface, --text-900, --text-600, --bo",
-          "utf-16": "400 {"detail":{"ok":false,"erreurs":["tokens : objet {light, dark} attendu.","Jetons clairs requis manquants : --app-bg, --surface, --text-900, --text-600, --bo",
+          "utf-16": "400 Corps JSON invalide.",
         }
       `);
   });
@@ -1027,22 +1027,22 @@ describe("memory", () => {
       Object.fromEntries(Object.entries(put).map(([k, v]) => [k, v.replace(/"last_modified":[0-9.]+/u, "")])),
     ).toMatchInlineSnapshot(`
       {
-        "empty": "400 corps JSON invalide",
-        "entries absent": "400 champ « entries » manquant (liste attendue)",
+        "empty": "422 invalid_type body: champ requis",
+        "entries absent": "422 invalid_type body.entries: champ requis",
         "entries empty": "200 {"ok":true,"state":{"exists":false,"path":"<root>/sandboxes/ada/memory/USER.md","limit":1375,"chars":0,"usage_pct":0,"entries":[],"entry_ids":[],"last_modified":null}}",
-        "entries item kinds": "200 {"ok":true,"state":{"exists":true,"path":"<root>/sandboxes/ada/memory/USER.md","limit":1375,"chars":33,"usage_pct":2.4,"n_entries":6,"entries":["c","5","True","1.5","{'x': 1}","d"],"entry_ids":["84a5"",
-        "entries text": "400 champ « entries » manquant (liste attendue)",
+        "entries item kinds": "422 invalid_type body.entries.1: type invalide (texte attendu) ; invalid_type body.entries.2: type invalide (texte attendu) ; invalid_type body.entries.3: type invalide (texte attendu) ; invalid_type body.entries.4: type invalide (texte attendu) ; invalid_type body.entries.5: type invalide (texte attendu)",
+        "entries text": "422 invalid_type body.entries: type invalide (liste attendu)",
         "extra key": "200 {"ok":true,"state":{"exists":true,"path":"<root>/sandboxes/ada/memory/USER.md","limit":1375,"chars":1,"usage_pct":0.1,"n_entries":1,"entries":["b"],"entry_ids":["e9d7"],}}",
-        "invalid": "400 corps JSON invalide",
-        "list": "400 champ « entries » manquant (liste attendue)",
-        "lone surrogate": "400 champ « entries » manquant (liste attendue)",
-        "nan": "400 champ « entries » manquant (liste attendue)",
-        "not utf-8": "400 corps JSON invalide",
-        "null": "400 champ « entries » manquant (liste attendue)",
+        "invalid": "400 Corps JSON invalide.",
+        "list": "422 invalid_type body: type invalide (objet attendu)",
+        "lone surrogate": "400 Corps JSON invalide.",
+        "nan": "400 Corps JSON invalide.",
+        "not utf-8": "400 Corps JSON invalide.",
+        "null": "422 invalid_type body: type invalide (objet attendu)",
         "ok": "200 {"ok":true,"state":{"exists":true,"path":"<root>/sandboxes/ada/memory/USER.md","limit":1375,"chars":1,"usage_pct":0.1,"n_entries":1,"entries":["a"],"entry_ids":["86f7"],}}",
-        "text": "400 champ « entries » manquant (liste attendue)",
-        "text/plain": "400 champ « entries » manquant (liste attendue)",
-        "utf-16": "400 champ « entries » manquant (liste attendue)",
+        "text": "422 invalid_type body: type invalide (objet attendu)",
+        "text/plain": "422 invalid_type body.entries: champ requis",
+        "utf-16": "400 Corps JSON invalide.",
       }
     `);
     expect(await send("PUT", "/api/memory/state/x", user, "{}")).toMatchInlineSnapshot(
@@ -1054,15 +1054,15 @@ describe("memory", () => {
       ),
     ).toMatchInlineSnapshot(`
       {
-        "": "422 int_parsing query.limit: Input should be a valid integer, unable to parse st",
-        "%205": "200 {"username":"ada","count":4,"summary":{"add":0,"replace":0,"remove":0,"rewri",
-        "%2B5": "200 {"username":"ada","count":4,"summary":{"add":0,"replace":0,"remove":0,"rewri",
+        "": "422 invalid_type query.limit: type invalide (entier attendu)",
+        "%205": "422 invalid_type query.limit: type invalide (entier attendu)",
+        "%2B5": "422 invalid_type query.limit: type invalide (entier attendu)",
         "-5": "200 {"username":"ada","count":1,"summary":{"add":0,"replace":0,"remove":0,"rewri",
-        "1_000": "200 {"username":"ada","count":4,"summary":{"add":0,"replace":0,"remove":0,"rewri",
-        "5": "200 {"username":"ada","count":4,"summary":{"add":0,"replace":0,"remove":0,"rewri",
-        "5.0": "200 {"username":"ada","count":4,"summary":{"add":0,"replace":0,"remove":0,"rewri",
-        "99999999999999999999": "400 Paramètre hors bornes.",
-        "abc": "422 int_parsing query.limit: Input should be a valid integer, unable to parse st",
+        "1_000": "422 invalid_type query.limit: type invalide (entier attendu)",
+        "5": "200 {"username":"ada","count":3,"summary":{"add":0,"replace":0,"remove":0,"rewri",
+        "5.0": "422 invalid_type query.limit: type invalide (entier attendu)",
+        "99999999999999999999": "422 too_big query.limit: hors bornes",
+        "abc": "422 invalid_type query.limit: type invalide (entier attendu)",
       }
     `);
     expect(await forms(["ABCD", "zz", "%20abcd"], (op) => send("GET", `/api/memory/ops/${op}`, user)))
@@ -1092,26 +1092,26 @@ describe("AX memory", () => {
     };
     expect(await bodies("POST", "/api/ax/bulk-delete", rows, staff)).toMatchInlineSnapshot(`
       {
-        "empty": "422 missing body: Field required",
+        "empty": "422 invalid_type body: champ requis",
         "extra key": "200 {"deleted":{"nodes":0,"selectors":0,"transitions":0,"credentials":0,"sites_processed":1}}",
-        "include_credentials 1": "200 {"deleted":{"nodes":0,"selectors":0,"transitions":0,"credentials":0,"sites_processed":1}}",
-        "include_credentials null": "422 bool_type body.include_credentials: Input should be a valid boolean",
-        "include_credentials text": "200 {"deleted":{"nodes":0,"selectors":0,"transitions":0,"credentials":0,"sites_processed":1}}",
-        "include_credentials word": "422 bool_parsing body.include_credentials: Input should be a valid boolean, unable to interpret input",
-        "invalid": "422 json_invalid body.5: JSON decode error",
-        "list": "422 model_attributes_type body: Input should be a valid dictionary or object to extract fields from",
-        "lone surrogate": "500 [text/plain; charset=utf-8] Internal Server Error",
-        "nan": "500 [text/plain; charset=utf-8] Internal Server Error",
-        "not utf-8": "400 There was an error parsing the body",
-        "null": "422 missing body: Field required",
+        "include_credentials 1": "422 invalid_type body.include_credentials: type invalide (booléen attendu)",
+        "include_credentials null": "422 invalid_type body.include_credentials: type invalide (booléen attendu)",
+        "include_credentials text": "422 invalid_type body.include_credentials: type invalide (booléen attendu)",
+        "include_credentials word": "422 invalid_type body.include_credentials: type invalide (booléen attendu)",
+        "invalid": "400 Corps JSON invalide.",
+        "list": "422 invalid_type body: type invalide (objet attendu)",
+        "lone surrogate": "400 Corps JSON invalide.",
+        "nan": "400 Corps JSON invalide.",
+        "not utf-8": "400 Corps JSON invalide.",
+        "null": "422 invalid_type body: type invalide (objet attendu)",
         "ok": "200 {"deleted":{"nodes":0,"selectors":0,"transitions":0,"credentials":0,"sites_processed":1}}",
-        "sites absent": "422 missing body.sites: Field required",
+        "sites absent": "422 invalid_type body.sites: champ requis",
         "sites empty": "400 No sites provided",
-        "sites item number": "422 string_type body.sites.0: Input should be a valid string",
-        "sites text": "422 list_type body.sites: Input should be a valid list",
-        "text": "422 model_attributes_type body: Input should be a valid dictionary or object to extract fields from",
-        "text/plain": "422 model_attributes_type body: Input should be a valid dictionary or object to extract fields from",
-        "utf-16": "422 missing body.sites: Field required",
+        "sites item number": "422 invalid_type body.sites.0: type invalide (texte attendu)",
+        "sites text": "422 invalid_type body.sites: type invalide (liste attendu)",
+        "text": "422 invalid_type body: type invalide (objet attendu)",
+        "text/plain": "422 invalid_type body.sites: champ requis",
+        "utf-16": "400 Corps JSON invalide.",
       }
     `);
     expect(
@@ -1123,18 +1123,18 @@ describe("AX memory", () => {
       ),
     ).toMatchInlineSnapshot(`
       {
-        "empty": "422 missing body: Field required",
-        "invalid": "422 json_invalid body.5: JSON decode error",
-        "list": "422 model_attributes_type body: Input should be a valid dictionary or object to extract fields from",
-        "lone surrogate": "500 [text/plain; charset=utf-8] Internal Server Error",
-        "nan": "500 [text/plain; charset=utf-8] Internal Server Error",
-        "not utf-8": "400 There was an error parsing the body",
-        "null": "422 missing body: Field required",
+        "empty": "422 invalid_type body: champ requis",
+        "invalid": "400 Corps JSON invalide.",
+        "list": "422 invalid_type body: type invalide (objet attendu)",
+        "lone surrogate": "400 Corps JSON invalide.",
+        "nan": "400 Corps JSON invalide.",
+        "not utf-8": "400 Corps JSON invalide.",
+        "null": "422 invalid_type body: type invalide (objet attendu)",
         "ok": "200 {"marked":0,"sites_processed":1}",
-        "sites text": "422 list_type body.sites: Input should be a valid list",
-        "text": "422 model_attributes_type body: Input should be a valid dictionary or object to extract fields from",
-        "text/plain": "422 model_attributes_type body: Input should be a valid dictionary or object to extract fields from",
-        "utf-16": "422 missing body.sites: Field required",
+        "sites text": "422 invalid_type body.sites: type invalide (liste attendu)",
+        "text": "422 invalid_type body: type invalide (objet attendu)",
+        "text/plain": "422 invalid_type body.sites: champ requis",
+        "utf-16": "400 Corps JSON invalide.",
       }
     `);
   });
@@ -1146,12 +1146,12 @@ describe("AX memory", () => {
       ),
     ).toMatchInlineSnapshot(`
       {
-        "": "422 bool_parsing query.include_credentials: Input should be a valid boolean, unable to interpret input",
-        "%20true": "422 bool_parsing query.include_credentials: Input should be a valid boolean, unable to interpret input",
+        "": "422 invalid_type query.include_credentials: type invalide (booléen attendu)",
+        "%20true": "422 invalid_type query.include_credentials: type invalide (booléen attendu)",
         "0": "200 {"deleted":{"nodes":0,"selectors":0,"transitions":0,"credentials":0}}",
         "1": "200 {"deleted":{"nodes":0,"selectors":0,"transitions":0,"credentials":0}}",
         "TRUE": "200 {"deleted":{"nodes":0,"selectors":0,"transitions":0,"credentials":0}}",
-        "maybe": "422 bool_parsing query.include_credentials: Input should be a valid boolean, unable to interpret input",
+        "maybe": "422 invalid_type query.include_credentials: type invalide (booléen attendu)",
         "off": "200 {"deleted":{"nodes":0,"selectors":0,"transitions":0,"credentials":0}}",
         "on": "200 {"deleted":{"nodes":0,"selectors":0,"transitions":0,"credentials":0}}",
         "true": "200 {"deleted":{"nodes":0,"selectors":0,"transitions":0,"credentials":0}}",
@@ -1183,23 +1183,23 @@ describe("voice", () => {
       }),
     ).toMatchInlineSnapshot(`
       {
-        "auto text": "400 Rien à lire dans ce texte.",
+        "auto text": "422 invalid_type body.auto: type invalide (booléen attendu)",
         "auto true": "403 La réponse vocale est désactivée dans vos paramètres.",
-        "empty": "400 Rien à lire dans ce texte.",
+        "empty": "422 invalid_type body: champ requis",
         "extra key": "400 Rien à lire dans ce texte.",
-        "invalid": "400 Rien à lire dans ce texte.",
-        "list": "400 Le payload doit être un objet JSON.",
-        "lone surrogate": "400 Rien à lire dans ce texte.",
-        "nan": "400 Rien à lire dans ce texte.",
-        "not utf-8": "400 Rien à lire dans ce texte.",
-        "null": "400 Le payload doit être un objet JSON.",
-        "text": "400 Le payload doit être un objet JSON.",
+        "invalid": "400 Corps JSON invalide.",
+        "list": "422 invalid_type body: type invalide (objet attendu)",
+        "lone surrogate": "400 Corps JSON invalide.",
+        "nan": "400 Corps JSON invalide.",
+        "not utf-8": "400 Corps JSON invalide.",
+        "null": "422 invalid_type body: type invalide (objet attendu)",
+        "text": "422 invalid_type body: type invalide (objet attendu)",
         "text empty": "400 Rien à lire dans ce texte.",
-        "text list": "400 Rien à lire dans ce texte.",
+        "text list": "422 invalid_type body.text: type invalide (texte attendu)",
         "text null": "400 Rien à lire dans ce texte.",
-        "text number": "400 Rien à lire dans ce texte.",
+        "text number": "422 invalid_type body.text: type invalide (texte attendu)",
         "text/plain": "400 Rien à lire dans ce texte.",
-        "utf-16": "400 Rien à lire dans ce texte.",
+        "utf-16": "400 Corps JSON invalide.",
       }
     `);
   });
@@ -1218,10 +1218,10 @@ describe("voice", () => {
     }).toMatchInlineSnapshot(`
       {
         "file": "403 La dictée est désactivée dans vos paramètres.",
-        "file as text": "422 value_error body.file: Value error, Expected UploadFile, received: <class 'str'>",
-        "file empty text": "422 missing body.file: Field required",
-        "no file": "422 missing body.file: Field required",
-        "not multipart": "422 missing body.file: Field required",
+        "file as text": "422 invalid_type body.file: type invalide (objet attendu)",
+        "file empty text": "422 invalid_type body.file: type invalide (objet attendu)",
+        "no file": "422 invalid_type body.file: champ requis",
+        "not multipart": "422 invalid_type body.file: champ requis",
       }
     `);
   });

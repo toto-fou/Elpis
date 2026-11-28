@@ -858,3 +858,159 @@ describe("session settings and token policy keys (read by packages/auth)", () =>
     expect(configFileOf(raw).security.session.idle_timeout_sec).toBe(8);
   });
 });
+
+describe("image section: the engine, its limits and who may generate", () => {
+  const image = (section: unknown) => read({ image: section });
+  const keyOf = (key: string, value: unknown) => image({ [key]: value });
+
+  it("an unset section reads as the shipped defaults", () => {
+    expect(read({}).file.image).toEqual({
+      enabled: false,
+      provider: "sdcpp",
+      url: "",
+      model: "",
+      api_key_enc: "",
+      verify: true,
+      ca_pem: "",
+      timeout_sec: 180,
+      max_concurrent: 1,
+      max_n: 4,
+      max_side: 2048,
+      default_side: 1024,
+      size_policy: "free",
+      sizes: [],
+      edit_mode: "init",
+      keep_per_user: 50,
+      groups: [],
+      tool_max_calls: 4,
+      enhance_enabled: true,
+    });
+    for (const section of [null, "x", [], 5]) expect(image(section).file.image.max_n).toBe(4);
+  });
+
+  it("enabled: only a JSON true opens the engine; every other form is off, traced unless it is false or unset", () => {
+    expect(keyOf("enabled", true).file.image.enabled).toBe(true);
+    for (const value of [false, null, undefined]) {
+      const r = keyOf("enabled", value);
+      expect([r.file.image.enabled, r.fallbacks]).toEqual([false, []]);
+    }
+    for (const value of ["true", "yes", 1, "", " ", [], {}, "false"]) {
+      const r = keyOf("enabled", value);
+      expect([r.file.image.enabled, r.fallbacks.map((f) => [f.path, f.restrictive])]).toEqual([
+        false,
+        [["image.enabled", true]],
+      ]);
+    }
+  });
+
+  it("groups: empty is open; a list naming groups without a usable id, and any other form, is administrators only", () => {
+    for (const value of [undefined, null, "", [], [3, "4", 3, " 5 "]]) {
+      const r = keyOf("groups", value);
+      expect(r.file.image.groups).toEqual(
+        value === undefined || value === null || value === "" || (value as unknown[]).length === 0
+          ? []
+          : [3, 4, 5],
+      );
+    }
+    for (const value of [[0], [-1], ["x"], [null], [3.5], [true], [[1]], "1,2", 3, {}]) {
+      const r = keyOf("groups", value);
+      expect(r.file.image.groups, JSON.stringify(value)).toEqual([0]);
+      expect(r.fallbacks.length > 0 || Array.isArray(value), JSON.stringify(value)).toBe(true);
+    }
+    expect(keyOf("groups", [3, "x", true]).file.image.groups).toEqual([3]);
+    expect(
+      keyOf(
+        "groups",
+        Array.from({ length: 205 }, (_, i) => i + 1),
+      ).file.image.groups,
+    ).toHaveLength(200);
+    expect(keyOf("groups", [0, 2]).file.image.groups).toEqual([2]);
+  });
+
+  it("limits: unset gives the default, an unreadable value the restrictive one (max_n 1, max_side 256, tool_max_calls 1, max_concurrent 1)", () => {
+    const LIMITS: readonly (readonly [string, number, number])[] = [
+      ["max_n", 4, 1],
+      ["max_side", 2048, 256],
+      ["tool_max_calls", 4, 1],
+      ["max_concurrent", 1, 1],
+    ];
+    for (const [key, fallback, restrictive] of LIMITS) {
+      expect(keyOf(key, undefined).file.image).toMatchObject({ [key]: fallback });
+      expect(keyOf(key, null).file.image).toMatchObject({ [key]: fallback });
+      for (const value of ["abc", true, [3], {}, "1e2", "2.5", 1e30, "nan"]) {
+        const r = keyOf(key, value);
+        expect(r.file.image, `${key} ${JSON.stringify(value)}`).toMatchObject({ [key]: restrictive });
+        expect(r.fallbacks.map((f) => [f.path, f.restrictive])).toEqual([[`image.${key}`, true]]);
+      }
+      expect(keyOf(key, " 3 ").file.image).toMatchObject({ [key]: 3 });
+      expect(keyOf(key, 3.9).file.image).toMatchObject({ [key]: 3 });
+    }
+  });
+
+  it("address and text keys: unreadable text is no address, any other key takes its default", () => {
+    for (const key of ["url", "ca_pem"])
+      for (const value of [5, true, [], {}]) {
+        const r = keyOf(key, value);
+        expect(r.file.image, `${key} ${JSON.stringify(value)}`).toMatchObject({ [key]: "" });
+        expect(r.fallbacks.map((f) => [f.path, f.restrictive])).toEqual([[`image.${key}`, true]]);
+      }
+    expect(keyOf("url", " http://h/ ").file.image.url).toBe(" http://h/ ");
+    for (const key of ["model", "api_key_enc"]) {
+      expect(keyOf(key, 5).file.image).toMatchObject({ [key]: "" });
+      expect(keyOf(key, " m ").file.image).toMatchObject({ [key]: " m " });
+    }
+  });
+
+  it("verify and the other booleans: words and 0/1 as written; unreadable text keeps verification on", () => {
+    for (const [value, expected] of [
+      [true, true],
+      [false, false],
+      ["off", false],
+      [" N ", false],
+      ["non", false],
+      [0, false],
+      ["oui", true],
+      [1, true],
+      [null, true],
+      ["", true],
+    ] as const)
+      expect(keyOf("verify", value).file.image.verify, JSON.stringify(value)).toBe(expected);
+    for (const value of ["maybe", [], {}, 2]) {
+      const r = keyOf("verify", value);
+      expect([r.file.image.verify, r.fallbacks.map((f) => [f.path, f.restrictive])]).toEqual([
+        true,
+        [["image.verify", true]],
+      ]);
+    }
+    expect(keyOf("enhance_enabled", "off").file.image.enhance_enabled).toBe(false);
+    expect(keyOf("enhance_enabled", "maybe").file.image.enhance_enabled).toBe(true);
+  });
+
+  it("choices: trimmed and in any case; an unknown word takes the default, and an unknown size policy the fixed one", () => {
+    expect(keyOf("provider", " OpenAI ").file.image.provider).toBe("openai");
+    expect(keyOf("provider", "bad").file.image.provider).toBe("sdcpp");
+    expect(keyOf("edit_mode", "REF").file.image.edit_mode).toBe("ref");
+    expect(keyOf("edit_mode", 5).file.image.edit_mode).toBe("init");
+    expect(keyOf("size_policy", " Fixed").file.image.size_policy).toBe("fixed");
+    expect(keyOf("size_policy", "").file.image.size_policy).toBe("free");
+    const r = keyOf("size_policy", "fixd");
+    expect([r.file.image.size_policy, r.fallbacks.map((f) => f.restrictive)]).toEqual(["fixed", [true]]);
+  });
+
+  it("sizes: a list of text; an unreadable element is left out, any other form is an empty list", () => {
+    expect(keyOf("sizes", ["1024x1024", 5, null, " ", "x"]).file.image.sizes).toEqual(["1024x1024", "x"]);
+    const r = keyOf("sizes", "1024x1024");
+    expect([r.file.image.sizes, r.fallbacks.map((f) => f.path)]).toEqual([[], ["image.sizes"]]);
+  });
+
+  it("the legacy key and the other values are never in a trace", () => {
+    const secret = "sk-very-secret-value";
+    const { fallbacks } = image({
+      api_key_enc: [secret],
+      url: { a: secret },
+      groups: secret,
+      enabled: secret,
+    });
+    expect(JSON.stringify(fallbacks)).not.toContain(secret);
+  });
+});

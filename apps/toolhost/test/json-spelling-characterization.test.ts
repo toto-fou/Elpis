@@ -131,14 +131,13 @@ describe("file routes of the editor", () => {
     "NaN for a number",
     "an array",
   ];
-  const OBJECT_REQUIRED = '400 "Corps JSON (objet) requis"';
-  const NOT_A_LIST = '400 "files doit être une liste"';
-  const EMPTY_QUERY = '400 "Query vide"';
-  const NO_URL = '400 "URL requise"';
-  const BAD_BODY = '400 "Corps JSON invalide"';
-  const NO_PATHS = `400 "Missing 'paths' (non-empty list expected)"`;
+  const UNREADABLE = '400 "Corps JSON invalide."';
+  const NOT_AN_OBJECT =
+    '422 [{"type":"invalid_type","loc":["body"],"msg":"type invalide (objet attendu)","input":null}]';
+  /** The 422 of the fields a body lacks (none named: the body itself). */
+  const missing = (...fields: string[]): string =>
+    `422 ${JSON.stringify((fields.length ? fields : [""]).map((f) => ({ type: "invalid_type", loc: f ? ["body", f] : ["body"], msg: "champ requis", input: null })))}`;
   const UNSUPPORTED = '415 {"code":"unsupported","message":"Format non pris en charge"}';
-  const INVALID = '400 {"code":"invalid","message":"Requête invalide"}';
 
   it("a request body, form by form: status and detail of each route", async () => {
     const SAVE = '{"path": "f.txt", "content": "new"}';
@@ -187,50 +186,33 @@ describe("file routes of the editor", () => {
     }
     expect(forms.map(([label]) => label)).toEqual(FORM_LABELS);
     const E500 = "500 Internal Server Error";
-    // A route that lets a body that is not JSON fail keeps that 500; a form only json.loads read is a 400.
-    const unread = (valid: string, last: string) => [
+    // Every route reads the valid forms, answers one 400 to a body that does not read and a 422 to an absent body or one that is no object.
+    const native = (valid: string) => [
       valid,
       valid,
-      BAD_BODY,
-      E500,
-      E500,
-      E500,
-      BAD_BODY,
-      last,
+      UNREADABLE,
+      UNREADABLE,
+      missing(),
+      UNREADABLE,
+      UNREADABLE,
+      NOT_AN_OBJECT,
     ];
-    const SAVE_NAN =
-      '412 {"code":"conflict","missing":false,"mtime":1764000001,"sha256":null,"message":"Le fichier a changé sur le disque"}';
     // One row per route: the outcome of each form, in the order of FORM_LABELS.
     expect(got).toEqual({
-      "/api/sandbox/save": ["200 null", "200 null", BAD_BODY, E500, E500, E500, SAVE_NAN, OBJECT_REQUIRED],
-      "/api/sandbox/check-mtimes": [
-        NOT_A_LIST,
-        NOT_A_LIST,
-        ...Array(5).fill('400 "JSON requis"'),
-        NOT_A_LIST,
-      ],
-      "/api/sandbox/download-multi": [
-        NO_PATHS,
-        NO_PATHS,
-        ...Array(5).fill('400 "Invalid JSON body"'),
-        NO_PATHS,
-      ],
-      "/api/sandbox/upload-precheck": [
-        "200 null",
-        "200 null",
-        ...Array(5).fill('400 "JSON invalide"'),
-        '400 "Corps invalide"',
-      ],
-      "/api/sandbox/grep": [EMPTY_QUERY, EMPTY_QUERY, ...Array(5).fill('400 "Body JSON requis"'), E500],
-      "/api/sandbox/lint": unread("200 null", E500),
-      "/api/sandbox/git/clone": unread(NO_URL, E500),
-      "/api/sandbox/office/prepare": [UNSUPPORTED, UNSUPPORTED, ...Array(6).fill(INVALID)],
-      "/api/sandbox/format": unread("200 null", E500),
-      "/api/sandbox/mkdir": unread("200 null", E500),
-      "/api/sandbox/rename": unread('400 "Old and new paths required"', E500),
-      "/api/sandbox/copy": unread('400 "Source et destination requises"', E500),
-      "/api/sandbox/git/init": unread(E500, E500),
-      "/api/sandbox/me": unread("200 null", E500),
+      "/api/sandbox/save": native("200 null"),
+      "/api/sandbox/check-mtimes": native(missing("files")),
+      "/api/sandbox/download-multi": native(missing("paths")),
+      "/api/sandbox/upload-precheck": native("200 null"),
+      "/api/sandbox/grep": native(missing("query")),
+      "/api/sandbox/lint": native("200 null"),
+      "/api/sandbox/git/clone": native(missing("url")),
+      "/api/sandbox/office/prepare": native(UNSUPPORTED),
+      "/api/sandbox/format": native("200 null"),
+      "/api/sandbox/mkdir": native("200 null"),
+      "/api/sandbox/rename": native(missing("old_path", "new_path")),
+      "/api/sandbox/copy": native(missing("src", "dst")),
+      "/api/sandbox/git/init": native(E500),
+      "/api/sandbox/me": native("200 null"),
     });
   });
 
@@ -248,7 +230,7 @@ describe("file routes of the editor", () => {
       const check = await send(
         "POST",
         "/api/sandbox/check-mtimes",
-        '{"files": [{"path": "f.txt", "mtime": 1.0, "size": 9007199254740993}, {"path": "été.txt", "mtime": 1764000001.0, "size": 5}]}',
+        '{"files": [{"path": "f.txt", "mtime": 1.0, "size": 7}, {"path": "été.txt", "mtime": 1764000001.0, "size": 5}]}',
       );
       const download = await send("GET", "/api/sandbox/download?path=f.txt");
       rows[label] = {
@@ -502,7 +484,7 @@ describe("snapshots", () => {
       ],
     ]);
     const unread = await play(host, { name: "create", flow: "create", body: "{pas du json" });
-    expect(unread.raw).toMatch(/"name": ?"Snapshot /u);
+    expect([unread.status, unread.raw]).toEqual([400, '{"detail":"Corps JSON invalide."}']);
   });
 });
 
@@ -573,20 +555,19 @@ describe("terminal sessions", () => {
         });
         got[`${url.split("/").at(-1) ?? ""}, ${label}`] = [r.statusCode, r.body];
       }
-    const E500 = [500, "Internal Server Error"];
-    const BAD = [400, '{"detail":"Corps JSON invalide"}'];
+    const BAD = [400, '{"detail":"Corps JSON invalide."}'];
     expect(got).toEqual({
-      "a float written 1.0": [200, "1"],
+      "a float written 1.0": [422, undefined],
       "a non-ASCII name": [200, "été"],
-      "not JSON": [200, "Terminal 1"],
-      "UTF-16": [200, "Terminal 2"],
-      [`${sid}, not JSON`]: E500,
+      "not JSON": [400, undefined],
+      "UTF-16": [400, undefined],
+      [`${sid}, not JSON`]: BAD,
       [`${sid}, UTF-16`]: BAD,
       [`${sid}, NaN`]: BAD,
-      "resize, not JSON": E500,
+      "resize, not JSON": BAD,
       "resize, UTF-16": BAD,
       "resize, NaN": BAD,
-      "input, not JSON": E500,
+      "input, not JSON": BAD,
       "input, UTF-16": BAD,
       "input, NaN": BAD,
     });

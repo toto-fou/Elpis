@@ -50,12 +50,12 @@ async function* trames(flux: ArchiveAgent, liberer: () => Promise<void>): AsyncG
     for await (const x of flux) {
       if (Buffer.isBuffer(x)) {
         for (let i = 0; i < x.length; i += MORCEAU) yield trame("D", x.subarray(i, i + MORCEAU));
-      } else if (Object.hasOwn(x, "entry") && x["kind"] === "file") {
+      } else if ("entry" in x && x.kind === "file") {
         yield trameJson({
-          entry: String(x["entry"]),
-          size: Number(x["size"]),
-          mtime_ns: Number(x["mtime_ns"]),
-          mode: Number(x["mode"]),
+          entry: x.entry,
+          size: Number(x.size),
+          mtime_ns: Number(x.mtime_ns),
+          mode: x.mode,
         });
       }
     }

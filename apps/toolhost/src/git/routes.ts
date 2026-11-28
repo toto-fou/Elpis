@@ -18,6 +18,7 @@ import {
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import {
+  AgentError,
   agentHttp,
   findRepos,
   pull,
@@ -194,7 +195,7 @@ async function relDe(ctx: ContexteFichiers, uid: number, chemin: unknown): Promi
 function deux(entrees: readonly StatEntry[]): [StatEntry, StatEntry] {
   const [a, b] = entrees;
   if (entrees.length !== 2 || a === undefined || b === undefined)
-    throw new ErreurPython("ValueError", `not enough values to unpack (expected 2, got ${entrees.length})`);
+    throw new AgentError("bad_response", `stat answered ${entrees.length} entries for 2 paths`);
   return [a, b];
 }
 
@@ -555,7 +556,7 @@ export function routesGit(ctx: ContexteFichiers): DefinitionRoute[] {
         if (estErreurPython(e, "ValueError")) throw new HttpError(400, "n invalide");
         throw e;
       }
-      const r = await git(d, ["log", `-${n}`, "--format=%H|%h|%an|%ae|%at|%s"]);
+      const r = await git(d, ["log", `-${n}`, "--format=%H%x00%h%x00%an%x00%ae%x00%at%x00%s"]);
       return { commits: readLog(r.stdout) };
     }),
     route("GET", "diff", async (q, uid) => {
@@ -790,7 +791,7 @@ export function routesGit(ctx: ContexteFichiers): DefinitionRoute[] {
     route("GET", "merge-preview", async (q, uid) => {
       const d = await depot(ctx, uid, param(q, "repo"));
       const branche = refArg(parametreRequete(q, "branch"), "Branche");
-      const rLog = await git(d, ["log", "--oneline", `HEAD..${branche}`, "--format=%h|%s|%an"]);
+      const rLog = await git(d, ["log", "--oneline", `HEAD..${branche}`, "--format=%h%x00%s%x00%an"]);
       const commits = readShortLog(rLog.stdout.trim());
       const rStat = await git(d, ["diff", "--numstat", `HEAD...${branche}`]);
       const files = readNumstat(rStat.stdout.trim());
@@ -875,7 +876,7 @@ export function routesGit(ctx: ContexteFichiers): DefinitionRoute[] {
       const files = readNameStatus(rFichiers.stdout.trim());
       const r2 = await git(d, ["show", "--no-color", "--format=", "--end-of-options", h]);
       const diff = r2.returncode === 0 ? r2.stdout : "";
-      const rInfo = await git(d, ["log", "-1", "--format=%s|%an|%at", "--end-of-options", h]);
+      const rInfo = await git(d, ["log", "-1", "--format=%s%x00%an%x00%at", "--end-of-options", h]);
       const info = rInfo.returncode === 0 ? readCommitInfo(rInfo.stdout.trim()) : null;
       const { message: msg, author, timestamp: ts } = info ?? { message: "", author: "", timestamp: 0 };
       return {

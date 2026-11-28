@@ -2276,7 +2276,7 @@
   },
   "apps/toolhost/src/config.ts": {
     "elpis/no-python-shim": {
-      "count": 7
+      "count": 4
     }
   },
   "apps/toolhost/src/files/aides.ts": {
@@ -2581,7 +2581,7 @@
   },
   "apps/toolhost/src/sandbox/console.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 3
     }
   },
   "apps/toolhost/src/sandbox/instantanes.ts": {

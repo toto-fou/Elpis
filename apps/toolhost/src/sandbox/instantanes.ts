@@ -18,8 +18,8 @@ import {
 import type { FileHandle } from "node:fs/promises";
 import { open } from "node:fs/promises";
 
-import { agentFor, erreurAgent, estErreurAgent, PANNES_AGENT } from "@elpis/sandbox";
-import type { ArchiveAgent, ErreurAgent } from "@elpis/sandbox";
+import { agentFor, estErreurAgent, PANNES_AGENT } from "@elpis/sandbox";
+import type { ArchiveAgent, ErreurAgent, ExtractReport } from "@elpis/sandbox";
 import {
   arrondiPy,
   decoderUtf8,
@@ -41,22 +41,13 @@ import { config, configFile, envInt, pyJoin, realpathPy } from "@elpis/config";
 import { entrees, ouvrirFlux, py } from "@elpis/http";
 import { usernameFor } from "@elpis/security";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import type { z } from "zod";
 
 import type { DefinitionRoute } from "../app";
 import { reponseJson } from "../socle";
 import { uidDe } from "./routes-me";
 import { redactedCause, warnUnlessAbsent } from "../redacted-cause";
 import { isJsonParseError } from "../json-error";
-import {
-  archiveCountsSchema,
-  archiveProgressSchema,
-  creationEventSchema,
-  extractionReportSchema,
-  readSnapshotCounts,
-  readSnapshotMeta,
-  SNAP_ID_RE,
-} from "./snapshot-schema";
+import { creationEventSchema, readSnapshotCounts, readSnapshotMeta, SNAP_ID_RE } from "./snapshot-schema";
 import type { SnapshotMeta } from "./snapshot-schema";
 
 const NAME_MAX_LEN = 80;
@@ -204,7 +195,7 @@ async function listEntries(uid: number): Promise<SnapshotMeta[]> {
       if (!e.name.endsWith(".json")) continue;
       const raw = lireMeta(pyJoin(dossier, e.name));
       if (raw === null) continue;
-      const entry = readSnapshotMeta(raw);
+      const entry = readSnapshotMeta(raw, e.name.slice(0, -".json".length));
       if (entry === null || !estFichier(pyJoin(dossier, `${entry.id}.tar.gz`))) continue;
       out.push(entry);
     }
@@ -303,18 +294,17 @@ async function* fluxCreation(uid: number, nom: string): AsyncGenerator<string> {
       maxFiles: MAX_ENTREES,
       deadlineS: 240,
     });
-    const plan = readFrame(archiveCountsSchema, flux.debut, "archive plan");
-    const totalFichiers = plan.files;
-    const totalOctets = plan.bytes;
+    const totalFichiers = flux.debut.files;
+    const totalOctets = Number(flux.debut.bytes);
     yield ev({ event: "start", phase: "snapshot", total_files: totalFichiers, total_bytes: totalOctets });
     for await (const x of flux) {
       if (Buffer.isBuffer(x)) {
         await fichier.write(x);
         continue;
       }
-      const step = readFrame(archiveProgressSchema, x, "archive progress");
-      const faits = step.files;
-      const octets = step.bytes;
+      if (!("progress" in x)) continue;
+      const faits = x.files;
+      const octets = Number(x.bytes);
       const pct =
         totalOctets > 0
           ? (octets / totalOctets) * 100
@@ -329,10 +319,10 @@ async function* fluxCreation(uid: number, nom: string): AsyncGenerator<string> {
         bytes_done: octets,
         total_bytes: totalOctets,
         pct: new FlottantPy(arrondiPy(Math.min(pct, 100), 1)),
-        current_file: step.current,
+        current_file: x.current,
       });
     }
-    const endReport = readFrame(archiveCountsSchema, flux.fin ?? {}, "archive report");
+    const endReport = flux.fin ?? { files: 0, bytes: 0 };
     await flux.fermer();
     flux = null;
     await fichier.close();
@@ -343,7 +333,7 @@ async function* fluxCreation(uid: number, nom: string): AsyncGenerator<string> {
       ts: Math.trunc(Date.now() / 1000),
       duration_sec: new FlottantPy(arrondiPy(Date.now() / 1000 - debut, 2)),
       file_count: endReport.files,
-      src_bytes: endReport.bytes,
+      src_bytes: Number(endReport.bytes),
       archive_bytes: lstatSync(provisoire).size,
     };
     renameSync(provisoire, final);
@@ -402,9 +392,9 @@ async function restaurer(
   dossier: string,
   archive: { fd: number; taille: number },
   envoye: { n: number },
-): Promise<Dict> {
+): Promise<ExtractReport> {
   const flux = createReadStream("", { fd: archive.fd, highWaterMark: 1 << 20 });
-  let res: Dict;
+  let res: ExtractReport;
   try {
     const { membre, total } = plafonds();
     res = await (
@@ -444,7 +434,7 @@ async function* fluxRestauration(uid: number, snapId: string): AsyncGenerator<st
     return;
   }
   occupes.add(uid);
-  let tache: Promise<Dict> | null = null;
+  let tache: Promise<ExtractReport> | null = null;
   try {
     exigerId(snapId);
     const dossier = await dossierCompte(uid);
@@ -504,14 +494,13 @@ async function* fluxRestauration(uid: number, snapId: string): AsyncGenerator<st
       });
     }
     const res = await tache;
-    const restoreReport = readFrame(extractionReportSchema, res, "extraction report");
     yield ev({
       event: "done",
       phase: "restore",
-      files_restored: restoreReport.files,
-      bytes_restored: restoreReport.bytes,
-      conflicts: restoreReport.conflicts,
-      conflict_paths: restoreReport.conflict_paths.slice(0, 50).map((x) => safeSlice(x, 0, 512)),
+      files_restored: res.files,
+      bytes_restored: Number(res.bytes),
+      conflicts: res.conflicts,
+      conflict_paths: res.conflict_paths.slice(0, 50).map((x) => safeSlice(x, 0, 512)),
     });
   } catch (e) {
     yield ev({
@@ -527,13 +516,6 @@ async function* fluxRestauration(uid: number, snapId: string): AsyncGenerator<st
         () => occupes.delete(uid),
       );
   }
-}
-
-/** A frame of the agent read by `schema`; one that does not fit is refused as an invalid agent response. */
-function readFrame<T>(schema: z.ZodType<T>, trame: unknown, quoi: string): T {
-  const r = schema.safeParse(trame);
-  if (r.success) return r.data;
-  throw erreurAgent("bad_response", `${quoi} frame does not fit`);
 }
 
 /** Réponse NDJSON écrite à la main ; le générateur est refermé (ses `finally` joués) si le client part. */

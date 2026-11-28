@@ -14,16 +14,7 @@ import {
   sousVerrouDeCycle,
   which,
 } from "@elpis/sandbox";
-import {
-  decoderUtf8Py,
-  ErreurJsonPy,
-  estDict,
-  HttpError,
-  journalDe,
-  pyJsonLoads,
-  safeSlice,
-  warnThrottled,
-} from "@elpis/common";
+import { decoderUtf8Py, estDict, HttpError, journalDe, safeSlice, warnThrottled } from "@elpis/common";
 import { config, integerFromText, pyJoin, safeSandboxName } from "@elpis/config";
 import { py, entrees } from "@elpis/http";
 import { z } from "zod";
@@ -119,10 +110,11 @@ async function listerConteneurs(_requete: FastifyRequest, reponse: FastifyReply)
     if (!ligne) continue;
     let c: unknown;
     try {
-      c = pyJsonLoads(ligne);
+      c = JSON.parse(ligne);
     } catch (e) {
-      if (e instanceof ErreurJsonPy) continue;
-      throw e;
+      if (!(e instanceof SyntaxError)) throw e;
+      warnThrottled("sandbox: a container line was skipped", new Error("not JSON"));
+      continue;
     }
     const named = containerLineSchema.safeParse(c);
     if (!named.success || !estDict(c)) {

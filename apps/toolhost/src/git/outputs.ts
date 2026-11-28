@@ -111,11 +111,11 @@ interface LogEntry {
   readonly message: string;
 }
 
-/** The commits of `git log --format=%H|%h|%an|%ae|%at|%s`; a line with fewer fields or an unreadable date is skipped. */
+/** The commits of `git log` with its fields (hash, short hash, author, email, date, subject) separated by NUL; a line with fewer fields or an unreadable date is skipped. */
 export function readLog(output: string): LogEntry[] {
   const commits: LogEntry[] = [];
   for (const line of outputLines(output)) {
-    const fields = splitFields(line, "|", 5);
+    const fields = splitFields(line, "\0", 5);
     const [hash, short, author, email, date, message] = fields;
     if (
       fields.length < 6 ||
@@ -133,11 +133,11 @@ export function readLog(output: string): LogEntry[] {
   return commits;
 }
 
-/** `%s|%an|%at` of one commit: message, author and date; `null` when git printed anything else. */
+/** Subject, author and date of one commit, separated by NUL: message, author and date; `null` when git printed anything else. */
 export function readCommitInfo(
   output: string,
 ): { message: string; author: string; timestamp: number } | null {
-  const [message, author, date] = splitFields(output, "|", 2);
+  const [message, author, date] = splitFields(output, "\0", 2);
   if (message === undefined || author === undefined || date === undefined) return null;
   const timestamp = integerFromText(date);
   if (timestamp === undefined) {
@@ -147,11 +147,11 @@ export function readCommitInfo(
   return { message, author, timestamp };
 }
 
-/** The commits of `git log --format=%h|%s|%an`; a line with fewer fields is skipped. */
+/** The commits of `git log` with short hash, subject and author separated by NUL; a line with fewer fields is skipped. */
 export function readShortLog(output: string): { short: string; message: string; author: string }[] {
   const commits: { short: string; message: string; author: string }[] = [];
   for (const line of outputLines(output)) {
-    const [short, message, author] = splitFields(line, "|", 2);
+    const [short, message, author] = splitFields(line, "\0", 2);
     if (short !== undefined && message !== undefined && author !== undefined)
       commits.push({ short, message, author });
   }

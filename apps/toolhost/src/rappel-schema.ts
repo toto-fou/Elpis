@@ -63,12 +63,8 @@ export const legacyImportReplySchema = z.object({
   refused: z.number().int().nonnegative().nullish(),
 });
 
-/** `POST /api/internal/git/pr`: the outcome is read here, the rest of the issue is forwarded as it came. */
-export const pullRequestReplySchema = z.object({
-  result: z.looseObject({
-    outcome: z.enum(["fallback", "blocked_api_base", "no_api", "failed", "opened", "error"]),
-  }),
-});
+/** `POST /api/internal/git/pr`: the outcome is read as text (a newer core may name one this build does not know), the rest of the issue is forwarded as it came. */
+export const pullRequestReplySchema = z.object({ result: z.looseObject({ outcome: z.string() }) });
 
 /** The value of a secret the core resolved; an unknown `tls` reads as the strict mode. */
 const tlsMode = z

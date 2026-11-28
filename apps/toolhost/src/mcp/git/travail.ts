@@ -347,7 +347,8 @@ export function gitCommit(
 
 /** Demande d'ouverture de PR rendue par le core (`/api/internal/git/pr`) ; `null` : core injoignable. */
 export interface IssuePr {
-  readonly outcome: "fallback" | "blocked_api_base" | "no_api" | "failed" | "opened" | "error" | "rejected";
+  /** One of fallback, blocked_api_base, no_api, failed, opened, error, rejected; a newer core may name another. */
+  readonly outcome: string;
   readonly [champ: string]: unknown;
 }
 

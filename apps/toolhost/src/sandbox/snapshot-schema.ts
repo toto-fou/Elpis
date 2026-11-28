@@ -19,18 +19,16 @@ export interface SnapshotMeta {
   readonly meta: Dict;
 }
 
-/** A snapshot's metadata as read from its file, or `null` (traced, never the content) when it holds no readable id or date. */
-export function readSnapshotMeta(raw: unknown): SnapshotMeta | null {
+/** A snapshot's metadata as read from the file named `stem`, or `null` (traced by the 32-hex stem, never the content) when it holds no readable id or date. */
+export function readSnapshotMeta(raw: unknown, stem: string): SnapshotMeta | null {
+  const label = `snapshots: the metadata file ${SNAP_ID_RE.test(stem) ? stem : "(not an id)"} was skipped`;
   if (!estDict(raw)) {
-    warnThrottled("snapshots: a metadata file was skipped", new Error("not an object"));
+    warnThrottled(label, new Error("not an object"));
     return null;
   }
   const keys = identityKeys.safeParse(raw);
   if (!keys.success) {
-    warnThrottled(
-      "snapshots: a metadata file was skipped",
-      new Error(keys.error.issues[0]?.path.join(".") || "(file)"),
-    );
+    warnThrottled(label, new Error(keys.error.issues[0]?.path.join(".") || "(file)"));
     return null;
   }
   return { id: keys.data.id, ts: keys.data.ts ?? 0, meta: raw };
@@ -47,32 +45,6 @@ export function readSnapshotCounts(raw: unknown): { files: number; bytes: number
     warnThrottled("snapshots: the counts of a snapshot do not read", new Error("counts"));
   return { files: files.success ? files.data : 0, bytes: bytes.success ? bytes.data : 0 };
 }
-
-/** A count the agent reports: absent or null is 0; a long integer reads as its number. */
-const reportedCount = z
-  .union([z.number().int().nonnegative(), z.bigint().nonnegative().transform(Number)])
-  .nullish()
-  .transform((v) => v ?? 0);
-
-/** The plan of an archive (`start` frame) and its end report. */
-export const archiveCountsSchema = z.object({ files: reportedCount, bytes: reportedCount });
-
-/** A progress frame of an archive: what is done and the file being read. */
-export const archiveProgressSchema = archiveCountsSchema.extend({
-  current: z
-    .string()
-    .nullish()
-    .transform((v) => v ?? ""),
-});
-
-/** The report of an extraction: files and bytes written, conflicts and the first conflicting paths. */
-export const extractionReportSchema = archiveCountsSchema.extend({
-  conflicts: reportedCount,
-  conflict_paths: z
-    .unknown()
-    .optional()
-    .transform((v) => (Array.isArray(v) ? v.filter((p): p is string => typeof p === "string") : [])),
-});
 
 /** The events of the creation stream that `creerSnapshot` reads back: the finished snapshot or the failure. */
 export const creationEventSchema = z.union([

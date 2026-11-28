@@ -1,18 +1,10 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/config.ts — configuration de l'hôte d'outils (`toolhost.json`, env, config de l'app) : port de toolhost/config.py, schéma validé par Ajv. */
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 
-import {
-  decoderJsonPy,
-  estFichierPy,
-  isErrno,
-  lireTextePy,
-  reprPy,
-  warnThrottled,
-  trimEndChars,
-} from "@elpis/common";
+import { isErrno, reprPy, warnThrottled, trimEndChars } from "@elpis/common";
 import { config, envInt, envText, pyJoin, pyPath, realpathPy, trimWhiteSpace } from "@elpis/config";
 import {
   compilerSchema,
@@ -128,7 +120,7 @@ function relatif(valeur: string | undefined, defaut: string): string {
 /** `_read_token_file` : première ligne nettoyée, `""` si absent ; un fichier présent mais illisible refuse le démarrage. */
 export function lireFichierJeton(p: string): string {
   try {
-    return (lireTextePy(p).split(/\r\n|\r|\n/u, 1)[0] ?? "").trim();
+    return (readFileSync(p, "utf-8").split(/\r\n|\r|\n/u, 1)[0] ?? "").trim();
   } catch (e) {
     if (isErrno(e, "ENOENT")) return "";
     throw new Error(
@@ -180,17 +172,17 @@ function familles(env: NodeJS.ProcessEnv, file: ToolhostFile, warnings: string[]
   };
   const envFam = env["LOCAL_MCP_TOOL_FAMILIES"];
   if (envFam !== undefined) return parseFamilies(envFam, avertir);
-  const declaree = file.families;
-  if (declaree !== undefined) {
-    if (declaree.kind === "text") return parseFamilies(declaree.text, avertir);
-    if (declaree.skippedItems > 0)
-      warnings.push(`${NOM_FICHIER}: families: ${declaree.skippedItems} item(s) that are not text ignored`);
-    const voulues = new Set(declaree.names.map((x) => trimWhiteSpace(x).toLowerCase()));
+  const declared = file.families;
+  if (declared !== undefined) {
+    if (declared.kind === "unreadable") return [];
+    if (declared.kind === "text") return parseFamilies(declared.text, avertir);
+    if (declared.skippedItems > 0)
+      warnings.push(`${NOM_FICHIER}: families: ${declared.skippedItems} item(s) that are not text ignored`);
+    const voulues = new Set(declared.names.map((x) => trimWhiteSpace(x).toLowerCase()));
     for (const u of [...voulues].filter((x) => !FAMILY_NAMES.includes(x)).sort())
       warnings.push(`famille inconnue ignorée : ${reprPy(u)}`);
     return FAMILY_NAMES.filter((f) => voulues.has(f));
   }
-  if (file.unreadable.includes("families")) return [];
   let servies: string[];
   try {
     const m = chargerManifeste();
@@ -236,10 +228,10 @@ function famillesNatives(file: ToolhostFile, servies: readonly string[], warning
   return nativesPortees(servies);
 }
 
-/** Clock skew the identity envelope tolerates: 60 s when unset (0 included) or unreadable, the value when it is at least 1, 60 s with a warning below 1. */
+/** Clock skew the identity envelope tolerates: 60 s when unset or 0, the value from 1 up (1 s when the key does not read), 60 s with a warning below 1. */
 function decalage(file: ToolhostFile, warnings: string[]): number {
   const x = file.identityMaxSkewS;
-  if (x === undefined || x === 0) return 60;
+  if (x === 0) return 60;
   if (x >= 1) return x;
   warnings.push(`identity_max_skew_s=${String(x)} refusé (fini, au moins 1) : 60 s`);
   return 60;
@@ -271,11 +263,14 @@ function signalerAmontObsolete(env: NodeJS.ProcessEnv, file: ToolhostFile, warni
       warnings.push(`${cle} ignoré : elpis-tools n'existe plus, les familles sont servies par l'hôte`);
 }
 
-/** `json.loads` sur un texte : messages de CPython, BOM refusé comme lui. */
-function lireJsonPy(texte: string): unknown {
-  if (texte.startsWith("\ufeff"))
-    throw new Error("Unexpected UTF-8 BOM (decode using utf-8-sig): line 1 column 1 (char 0)");
-  return decoderJsonPy(texte);
+/** Whether `p` is a regular file; a missing entry is the expected case, any other failure is traced. */
+function estFichier(p: string): boolean {
+  try {
+    return statSync(p).isFile();
+  } catch (e) {
+    warnUnlessAbsent("config: reading the toolhost.json entry", e);
+    return false;
+  }
 }
 
 /** `load()` : `toolhost.json` (ou défauts) ; `LOCAL_MCP_*` et `TOOLHOST_*` de l'environnement priment. */
@@ -283,23 +278,23 @@ export function chargerConfig(chemin?: string, env: NodeJS.ProcessEnv = process.
   const p = chemin ?? configPath(env);
   const warnings: string[] = [];
   let source: ToolhostConfig["source"] = "defaults";
-  let lu: unknown = {};
+  let content: unknown = {};
   const nom = path.basename(p);
-  if (estFichierPy(p)) {
+  if (estFichier(p)) {
     try {
-      lu = lireJsonPy(lireTextePy(p));
+      content = JSON.parse(readFileSync(p, "utf-8"));
       source = "file";
     } catch (e) {
       warnings.push(`${nom} illisible : ${e instanceof Error ? e.message : "erreur"}`);
     }
   }
-  let file = parseToolhostFile(lu);
+  let file = parseToolhostFile(content);
   if (file === null) {
     warnings.push(`${nom} : objet JSON attendu`);
     source = "defaults";
     file = NO_FILE;
   }
-  if (source === "file") warnings.push(...erreursDuSchema(lu));
+  if (source === "file") warnings.push(...erreursDuSchema(content));
   for (const cle of file.unreadable)
     if (cle !== "families") warnings.push(`${nom}: ${cle}: unreadable form, the default is used`);
   if (file.unreadable.includes("families"))

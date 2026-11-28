@@ -669,7 +669,7 @@ function readReply<T>(schema: z.ZodType<T>, d: unknown): T | null {
 }
 
 /** `items` read one by one by `schema`: an item that does not read is skipped with a trace; `null` when there is no list. */
-function readItems<T>(schema: z.ZodType<T>, items: readonly unknown[] | undefined, quoi: string): T[] | null {
+function readItems<T>(schema: z.ZodType<T>, items: readonly unknown[] | undefined, what: string): T[] | null {
   if (items === undefined) return null;
   const lus: T[] = [];
   for (const x of items) {
@@ -677,7 +677,7 @@ function readItems<T>(schema: z.ZodType<T>, items: readonly unknown[] | undefine
     if (r.success) lus.push(r.data);
     else
       warnThrottled(
-        `callback: unreadable ${quoi} skipped`,
+        `callback: unreadable ${what} skipped`,
         new Error(r.error.issues[0]?.path.join(".") || "(item)"),
       );
   }

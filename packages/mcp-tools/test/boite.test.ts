@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/mcp-tools/test/boite.test.ts — boîte à outils des familles rejouée contre _toolkit.py (vecteurs), plus identité, battement et jumeaux. */
-import { ErreurPython } from "@elpis/common";
+import { ErreurPython, Utf8EncodeError } from "@elpis/common";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -177,7 +177,7 @@ describe("glob, replis, jumeaux, titres, chats, JSON pydantic (vecteurs)", () =>
 
   it("pydantic_core.to_json", () => {
     for (const j of V.json) expect(jsonPydantic(detaguer(j.v)), j.texte).toBe(j.texte);
-    expect(() => jsonPydantic("\ud800")).toThrow(ErreurPython);
+    expect(() => jsonPydantic("\ud800")).toThrow(Utf8EncodeError);
     expect(() => jsonPydantic("\ud800")).toThrow(
       "'utf-8' codec can't encode character: surrogates not allowed",
     );

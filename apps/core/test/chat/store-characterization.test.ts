@@ -232,9 +232,9 @@ describe.each(ENGINES)("chat store rows and meta (%s)", (engine) => {
         "renameChat: bob=false alice=true",
         "archiveChat: bob=false alice=true",
         "unarchiveChat: bob=false alice=true",
-        "upsertChat guarded: bob=ValueError: chat_id collision: chat 'own' exists for a different user alice=false",
+        "upsertChat guarded: bob=ChatIdCollisionError: chat_id collision: chat 'own' exists for a different user alice=false",
         "deleteChatsByIds: bob=0 alice=0",
-        "upsertChat unguarded bob: ValueError: chat_id collision: chat 'own' exists for a different user",
+        "upsertChat unguarded bob: ChatIdCollisionError: chat_id collision: chat 'own' exists for a different user",
         "deleteChat: bob=false alice=true",
       ]
     `);

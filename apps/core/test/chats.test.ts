@@ -5,7 +5,14 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 
 import { createUser } from "@elpis/auth";
-import { ErreurCle, ErreurPython, pyJsonDumps, pyJsonLoads, versFlottantPy } from "@elpis/common";
+import {
+  ErreurCle,
+  ErreurPython,
+  pyJsonDumps,
+  pyJsonLoads,
+  Utf8EncodeError,
+  versFlottantPy,
+} from "@elpis/common";
 import { surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
@@ -17,6 +24,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   addChatPrunedKeys,
   cleanCtxUsage,
+  ChatIdCollisionError,
   clearChatCtxUsage,
   deleteChat,
   finalizeTurnMeta,
@@ -247,6 +255,8 @@ describe.each(MOTEURS)("conversations, prompts et templates (%s)", (moteur) => {
         };
       } catch (e) {
         if (e instanceof ErreurPython) obtenu = { erreur: e.type, message: e.message };
+        else if (e instanceof ChatIdCollisionError || e instanceof Utf8EncodeError)
+          obtenu = { erreur: "ValueError", message: e.message };
         else if (e instanceof ErreurCle) obtenu = { erreur: "KeyError", message: e.message };
         else throw e;
       }

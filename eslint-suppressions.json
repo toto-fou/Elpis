@@ -321,7 +321,7 @@
   },
   "apps/core/src/chat/routes-controle.ts": {
     "elpis/no-python-shim": {
-      "count": 6
+      "count": 5
     }
   },
   "apps/core/src/chat/routes.ts": {
@@ -1162,22 +1162,22 @@
   },
   "apps/core/src/routines/magasin.ts": {
     "elpis/no-python-shim": {
-      "count": 10
+      "count": 2
     }
   },
   "apps/core/src/routines/planificateur.ts": {
     "elpis/no-python-shim": {
-      "count": 12
+      "count": 2
     }
   },
   "apps/core/src/routines/routes-webhooks.ts": {
     "elpis/no-python-shim": {
-      "count": 15
+      "count": 8
     }
   },
   "apps/core/src/routines/routes.ts": {
     "elpis/no-python-shim": {
-      "count": 10
+      "count": 8
     }
   },
   "apps/core/src/routines/validation.ts": {
@@ -1187,7 +1187,7 @@
   },
   "apps/core/src/routines/webhooks.ts": {
     "elpis/no-python-shim": {
-      "count": 7
+      "count": 4
     }
   },
   "apps/core/src/secrets/attache.ts": {
@@ -2226,7 +2226,7 @@
   },
   "apps/core/test/routines/webhooks.test.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/core/test/scheduler/etat.test.ts": {

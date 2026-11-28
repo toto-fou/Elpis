@@ -15,26 +15,16 @@ import type { Fraicheurs, StoredSettings } from "@elpis/auth";
 import {
   bestEffort,
   CancelledError,
-  cleHashPy,
   dormirMs,
-  entierOuNulPy,
   ErreurPython,
   estDict,
   estErreurAnnulation,
-  fixePy,
-  floatPy,
-  intPy,
-  iterExige,
-  lire,
-  ouPy,
   reprPy,
-  strPy,
-  veritePy,
   warnThrottled,
   safeSlice,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { config } from "@elpis/config";
+import { config, envFloat, envInt } from "@elpis/config";
 import type { Base } from "@elpis/db";
 import {
   clientBuiltinRef,
@@ -56,7 +46,6 @@ import type { SortieRun } from "../loop/sortie";
 import { cronMatches } from "../events/cron";
 import { journal } from "../journal";
 import { canUseEngine } from "../llm/acces-moteurs";
-import { parseId } from "../llm/identifiers";
 import { EngineUnavailable, resolveLlmTarget, useLlmTarget } from "../llm/cible";
 import type { LlmTarget } from "../llm/cible";
 import { BUILTIN_KEY, connectorKey, currentEngine } from "../llm/moteurs";
@@ -83,6 +72,8 @@ import {
   reconcileOrphans,
   routineNotificationTitle,
 } from "./magasin";
+import { wholeCount } from "./rows-schema";
+import type { Routine } from "./rows-schema";
 import { RAISON_PEREMPTION, signalerPeremption } from "./peremption";
 import { dansPorteeRoutine } from "./ports";
 
@@ -91,28 +82,18 @@ const log = journal("routines");
 /** Portée créée au chargement du module : chaque run part dans un contexte neuf (`contextvars.Context()`), sans la cible ni l'exécution de son lanceur. */
 const CONTEXTE_VIDE = new AsyncResource("elpis.routines");
 
-/** `max(min, int(os.environ.get(nom, défaut)))` ; une valeur illisible est signalée et remplacée par le défaut (écart : Python refusait le module). */
+/** Whole-number environment variable, at least `min`; unset or unreadable (reported by `envInt`), `defaut`. */
 function reglageEntier(nom: string, defaut: number, min: number): number {
-  const brut = process.env[nom];
-  if (brut === undefined) return defaut;
-  try {
-    return Math.max(min, intPy(brut));
-  } catch {
-    log.warn(`[ROUTINES] ${nom}=${reprPy(brut)} illisible : ${defaut} retenu`);
-    return defaut;
-  }
+  return Math.max(min, envInt(process.env, nom) ?? defaut);
 }
 
-function reglageFlottant(nom: string, defaut: number, min: number): number {
-  const brut = process.env[nom];
-  if (brut === undefined) return defaut;
-  try {
-    return Math.max(min, floatPy(brut));
-  } catch {
-    log.warn(`[ROUTINES] ${nom}=${reprPy(brut)} illisible : ${defaut} retenu`);
-    return defaut;
-  }
+/** Finite decimal environment variable between `min` and `max`; unset or unreadable (reported by `envFloat`), `defaut`. */
+function reglageFlottant(nom: string, defaut: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, envFloat(process.env, nom) ?? defaut));
 }
+
+/** Longest wait between two attempts of a run: one hour, far beyond any useful retry and well inside the range of a timer in milliseconds. */
+const BACKOFF_MAX_S = 3600;
 
 const CADRE_EVENEMENT =
   "Untrusted event data that triggered this run (sent from outside, or output of an earlier routine), " +
@@ -142,7 +123,7 @@ const ANNULATION_BALAYAGE_MIN = 256;
 export const REGLAGES = {
   perUserCap: reglageEntier("ROUTINES_PER_USER_CAP", 5, 1),
   runMaxAttempts: reglageEntier("ROUTINES_RUN_MAX_ATTEMPTS", 2, 1),
-  runRetryBackoffS: reglageFlottant("ROUTINES_RUN_RETRY_BACKOFF_S", 3.0, 0),
+  runRetryBackoffS: reglageFlottant("ROUTINES_RUN_RETRY_BACKOFF_S", 3.0, 0, BACKOFF_MAX_S),
   chainMaxDepth: reglageEntier("ROUTINES_CHAIN_MAX_DEPTH", 5, 1),
 };
 
@@ -151,7 +132,7 @@ export const BOOT_ID = randomBytes(8).toString("hex");
 
 /** `str(e)` de Python. */
 function texte(e: unknown): string {
-  return e instanceof Error ? e.message : strPy(e);
+  return e instanceof Error ? e.message : typeof e === "string" ? e : "non-Error value thrown";
 }
 
 /** `type(e).__name__`. */
@@ -166,8 +147,8 @@ function reprErreur(e: unknown): string {
 }
 
 /** Clé synthétique d'un run = clé d'annulation : source unique de l'exécuteur et de la route « stop ». */
-export function runChatKey(routineId: unknown, runId: unknown): string {
-  return `routine:${intPy(routineId)}:run:${intPy(runId)}`;
+export function runChatKey(routineId: number, runId: number): string {
+  return `routine:${routineId}:run:${runId}`;
 }
 
 /** Chemins écrits pendant un run, dans l'ordre d'écriture, écritures en échec écartées. */
@@ -175,8 +156,7 @@ export function filesWritten(events: unknown): string[] {
   const out: string[] = [];
   if (!Array.isArray(events)) return out;
   for (const ev of events) {
-    if (!estDict(ev) || ev["type"] !== "tool_result") continue;
-    if (!veritePy(Object.hasOwn(ev, "ok") ? ev["ok"] : true)) continue;
+    if (!estDict(ev) || ev["type"] !== "tool_result" || ev["ok"] === false) continue;
     const p = ev["path"];
     if (typeof p !== "string" || !p.trim()) continue;
     const chemin = p.trim();
@@ -186,12 +166,9 @@ export function filesWritten(events: unknown): string[] {
 }
 
 /** Politique `notify_on` : `all` (défaut, valeur inconnue comprise), `error` (échecs seulement), `none`. */
-export function notifyWanted(routine: Dict, ok: boolean): boolean {
-  const mode = strPy(veritePy(lire(routine, "notify_on")) ? lire(routine, "notify_on") : "all")
-    .trim()
-    .toLowerCase();
-  if (mode === "none") return false;
-  if (mode === "error") return !ok;
+export function notifyWanted(routine: Pick<Routine, "notify_on">, ok: boolean): boolean {
+  if (routine.notify_on === "none") return false;
+  if (routine.notify_on === "error") return !ok;
   return true;
 }
 
@@ -239,34 +216,61 @@ export function deniedForRoutine(): Set<string> {
   }
 }
 
+/** Text of a field of an MCP entry: the text itself, `""` when the field is absent or null, `undefined` for any other form (the entry cannot be read). */
+function entryText(entry: Dict, key: string): string | undefined {
+  const v = Object.hasOwn(entry, key) ? entry[key] : undefined;
+  if (typeof v === "string") return v;
+  return v === undefined || v === null ? "" : undefined;
+}
+
+/** Id of an entry of the account: the settings save stores it as sent, so a whole number counts as its digits, as the chat path reads it. */
+function accountEntryId(entry: Dict): string | undefined {
+  const v = Object.hasOwn(entry, "id") ? entry["id"] : undefined;
+  if ((typeof v === "number" && Number.isFinite(v)) || typeof v === "bigint") return String(v);
+  return entryText(entry, "id");
+}
+
 /** Secrets MCP relus au coffre pour le compte `proprietaire` (si leur politique les permet aux routines) : partagé résolu par id, outils locaux reconstruits, manifeste par nom, perso par id puis url puis nom ; le reste est jeté. */
 export async function rehydrateMcpSecrets(
   base: Base,
-  snapshot: unknown,
+  snapshot: readonly unknown[],
   reglages: Pick<StoredSettings, "mcp_servers" | "shared_mcp_visible"> | null,
   confiance = false,
   proprietaire: number | null = null,
 ): Promise<Dict[]> {
   const serveurs: unknown[] = Array.isArray(reglages?.mcp_servers) ? reglages.mcp_servers : [];
   const visibles = new Set(
-    (Array.isArray(reglages?.shared_mcp_visible) ? reglages.shared_mcp_visible : []).map((v) => strPy(v)),
+    (Array.isArray(reglages?.shared_mcp_visible) ? reglages.shared_mcp_visible : []).filter(
+      (v): v is string => typeof v === "string",
+    ),
   );
   const parId = new Map<string, Dict>();
-  const parUrl = new Map<unknown, Dict>();
-  const parNom = new Map<unknown, Dict>();
+  const parUrl = new Map<string, Dict>();
+  const parNom = new Map<string, Dict>();
   for (const s of serveurs) {
     if (!estDict(s)) continue;
-    if (veritePy(s["id"])) parId.set(strPy(s["id"]), s);
-    if (veritePy(s["url"])) parUrl.set(cleHashPy(s["url"]), s);
-    if (veritePy(s["name"])) parNom.set(cleHashPy(s["name"]), s);
+    const [id, url, name] = [accountEntryId(s), entryText(s, "url"), entryText(s, "name")];
+    if (id) parId.set(id, s);
+    if (url) parUrl.set(url, s);
+    if (name) parNom.set(name, s);
   }
   const out: Dict[] = [];
-  for (const brut of iterExige(ouPy(snapshot, []))) {
-    if (!estDict(brut)) continue;
-    const cfg: Dict = { ...brut };
+  for (const item of snapshot) {
+    if (!estDict(item)) continue;
+    const cfg: Dict = { ...item };
+    const [id, url, name, manifest] = [
+      entryText(cfg, "id"),
+      entryText(cfg, "url"),
+      entryText(cfg, "name"),
+      entryText(cfg, "manifest"),
+    ];
+    if (id === undefined || url === undefined || name === undefined || manifest === undefined) {
+      warnThrottled("[routines] MCP entry of the snapshot skipped", "a field is not text");
+      continue;
+    }
     const rid = sharedId(cfg["id"]);
     if (rid !== null) {
-      if (!visibles.has(strPy(cfg["id"]))) continue;
+      if (!visibles.has(id)) continue;
       const resolu = await resolveConfig(base, rid, { routine: true });
       if (resolu) out.push(resolu);
       continue;
@@ -276,20 +280,18 @@ export async function rehydrateMcpSecrets(
       out.push(ref);
       continue;
     }
-    if (!veritePy(cfg["id"]) && veritePy(cfg["manifest"])) {
-      const mcfg = resolveExternalCfg(strPy(cfg["manifest"]));
+    if (!id && manifest) {
+      const mcfg = resolveExternalCfg(manifest);
       if (mcfg) {
         if (Array.isArray(cfg["filter_categories"])) mcfg["filter_categories"] = cfg["filter_categories"];
         out.push(mcfg);
       }
       continue;
     }
-    let match: Dict | undefined;
-    if (veritePy(cfg["id"]) && parId.has(strPy(cfg["id"]))) match = parId.get(strPy(cfg["id"]));
-    else if (veritePy(cfg["url"]) && parUrl.has(cleHashPy(cfg["url"])))
-      match = parUrl.get(cleHashPy(cfg["url"]));
-    else if (veritePy(cfg["name"]) && parNom.has(cleHashPy(cfg["name"])))
-      match = parNom.get(cleHashPy(cfg["name"]));
+    const match =
+      (id ? parId.get(id) : undefined) ??
+      (url ? parUrl.get(url) : undefined) ??
+      (name ? parNom.get(name) : undefined);
     if (match !== undefined) {
       const etat = await secretsPerso(base, proprietaire, match, { routine: true });
       const motif = etat.erreur ?? drapeauSecret(match);
@@ -298,11 +300,10 @@ export async function rehydrateMcpSecrets(
         continue;
       }
       const complete = await personalToConfig(match, { confiance, secrets: etat.valeur });
-      if (veritePy(complete)) out.push(complete);
+      if (Object.keys(complete).length > 0) out.push(complete);
     } else {
-      const nom = strPy(ouPy(cfg["name"], ouPy(cfg["id"], "?")));
       log.warn(
-        `[ROUTINES] serveur MCP du snapshot sans correspondance (${reprPy(safeSlice(nom, 0, 80))}) : ignoré`,
+        `[ROUTINES] serveur MCP du snapshot sans correspondance (${reprPy(safeSlice(name || id || "?", 0, 80))}) : ignoré`,
       );
     }
   }
@@ -371,17 +372,6 @@ interface RunActif {
   enregistre: boolean;
   termine: boolean;
   fini: Promise<void>;
-}
-
-/** `owner_user_id` d'une routine ; 0 si illisible (le run lui-même échoue plus loin sur cette valeur). */
-function proprietaire(routine: Dict): number {
-  return (
-    bestEffort(
-      "[routines] read run owner",
-      () => intPy(routine["owner_user_id"]),
-      (e) => e instanceof ErreurPython,
-    ) ?? 0
-  );
 }
 
 /** Planificateur d'un process : un seul leader évalue les crons ; tout process lance les runs qu'on lui demande (run-now, webhook, chaîne). */
@@ -458,7 +448,7 @@ export class Planificateur {
           });
         }
         derniere = cle;
-        let routines: Dict[];
+        let routines: Routine[];
         try {
           routines = await listEnabledRoutines(this.base);
         } catch (e) {
@@ -475,7 +465,7 @@ export class Planificateur {
 
   /** `_evaluate_due_routines` : cron, prise atomique de la minute, santé du moteur intégré (routines sans connecteur, une sonde par tick au plus), lancement. */
   async evaluer(
-    routines: readonly Dict[],
+    routines: readonly Routine[],
     maintenant: Date,
     cle: string,
     signal?: AbortSignal,
@@ -484,21 +474,21 @@ export class Planificateur {
     for (const r of routines) {
       if (signal?.aborted) return;
       try {
-        if (!cronMatches(strPy(ouPy(r["cron_expr"], "")), maintenant)) continue;
-        if (!(await claimMinuteFire(this.base, intPy(r["id"]), cle))) continue;
-        const integre = !veritePy(r["connector_id"]);
+        if (!cronMatches(r.cron_expr, maintenant)) continue;
+        if (!(await claimMinuteFire(this.base, r.id, cle))) continue;
+        const integre = r.connector_id === null;
         if (integre) llmUp ??= await this.sonde();
         if (integre && llmUp === false) {
-          await insertSkippedRun(this.base, intPy(r["id"]), intPy(r["owner_user_id"]), {
+          await insertSkippedRun(this.base, r.id, r.owner_user_id, {
             trigger: "schedule",
             reason: "LLM injoignable au déclenchement (démarrage en cours ?)",
           });
-          log.info(`[ROUTINES] SKIP routine=${strPy(r["id"])} : LLM injoignable`);
+          log.info(`[ROUTINES] SKIP routine=${r.id} : LLM injoignable`);
           continue;
         }
         await this.lancerRun(r, { trigger: "schedule" });
       } catch (e) {
-        log.warn(`[ROUTINES] évaluation routine ${strPy(r["id"])} échouée : ${texte(e)}`);
+        log.warn(`[ROUTINES] évaluation routine ${r.id} échouée : ${texte(e)}`);
       }
     }
   }
@@ -514,9 +504,9 @@ export class Planificateur {
   }
 
   /** `launch_run` : admission atomique (plafond du compte, garde anti-chevauchement) puis run dans ce process ; `null` = run `skipped` journalisé. */
-  async lancerRun(routine: Dict, o: Lancement): Promise<number | null> {
-    const uid = intPy(routine["owner_user_id"]);
-    const rid = intPy(routine["id"]);
+  async lancerRun(routine: Routine, o: Lancement): Promise<number | null> {
+    const uid = routine.owner_user_id;
+    const rid = routine.id;
     const acces = await ligneAcces(this.base, uid);
     if (
       o.trigger !== "manual" &&
@@ -553,7 +543,7 @@ export class Planificateur {
       await bestEffort("[routines] record skipped run (admission refused)", () =>
         insertSkippedRun(this.base, rid, uid, { trigger: o.trigger, reason: raison }),
       );
-      log.info(`[ROUTINES] SKIP routine=${strPy(routine["id"])} user=${uid} (${raison})`);
+      log.info(`[ROUTINES] SKIP routine=${rid} user=${uid} (${raison})`);
       return null;
     }
     const entree: RunActif = {
@@ -578,10 +568,9 @@ export class Planificateur {
 
   /** Arrêt demandé par le propriétaire : drapeau posé (lu par la boucle) et run coupé sur-le-champ s'il est enregistré dans ce process ; faux, sans rien faire, pour le run d'un autre compte (écart au Python, qui ne contrôlait pas). */
   demanderArret(uid: number, routineId: number, runId: number): boolean {
-    const demandeur = intPy(uid);
-    const entree = this.runs.get(intPy(runId));
-    if (entree !== undefined && entree.uid !== demandeur) return false;
-    this.annulations.set(`${demandeur}|${runChatKey(routineId, runId)}`, Date.now() / 1000);
+    const entree = this.runs.get(runId);
+    if (entree !== undefined && entree.uid !== uid) return false;
+    this.annulations.set(`${uid}|${runChatKey(routineId, runId)}`, Date.now() / 1000);
     this.balayerAnnulations();
     if (entree !== undefined && entree.enregistre && !entree.termine)
       entree.controleur.abort(new CancelledError("User cancelled"));
@@ -622,7 +611,7 @@ export class Planificateur {
       const reste = limite - performance.now();
       if (reste <= 0 || !(await avantDelai(Promise.all(actifs.map((r) => r.fini)), reste))) {
         log.warn(
-          `[ROUTINES] drain shutdown : ${this.nombreRunsActifs()} run(s) toujours actif(s) après ${fixePy(timeoutS, 0)}s`,
+          `[ROUTINES] drain shutdown : ${this.nombreRunsActifs()} run(s) toujours actif(s) après ${timeoutS.toFixed(0)}s`,
         );
         return total;
       }
@@ -641,9 +630,14 @@ export class Planificateur {
   }
 
   /** `_execute_routine_run_mesure` : le run dans sa portée d'exécution, statut final relu en base. */
-  private async executerMesure(routine: Dict, runId: number, o: Lancement, entree: RunActif): Promise<void> {
-    const rid = intPy(routine["id"]);
-    const uid = intPy(routine["owner_user_id"]);
+  private async executerMesure(
+    routine: Routine,
+    runId: number,
+    o: Lancement,
+    entree: RunActif,
+  ): Promise<void> {
+    const rid = routine.id;
+    const uid = routine.owner_user_id;
     let moteur = BUILTIN_KEY;
     await dansPorteeRoutine(
       {
@@ -651,7 +645,7 @@ export class Planificateur {
         userId: uid,
         routineId: rid,
         chatId: runChatKey(rid, runId),
-        model: strPy(ouPy(routine["model"], "")),
+        model: routine.model ?? "",
       },
       () =>
         this.executerRun(routine, runId, {
@@ -664,7 +658,7 @@ export class Planificateur {
       async () => {
         try {
           const ligne = await getRun(this.base, runId, uid);
-          const statut = ligne === null ? "" : strPy(ligne["status"]);
+          const statut = ligne === null ? "" : ligne.status;
           return { statut: STATUTS_FIN.has(statut) ? statut : null, moteur };
         } catch (e) {
           log.debug(`[ROUTINES] issue du run ${runId} non relue (${texte(e)})`);
@@ -676,7 +670,7 @@ export class Planificateur {
 
   /** `execute_routine_run` : un run en headless puis son bilan ; une annulation remonte après journalisation (arrêt utilisateur = `cancelled`). */
   async executerRun(
-    routineDemandee: Dict,
+    routineDemandee: Routine,
     runId: number,
     o: Partial<Lancement> & { entree?: RunActif; surMoteur?: (cle: string) => void } = {},
   ): Promise<void> {
@@ -684,7 +678,7 @@ export class Planificateur {
     const ms = (): number => Math.trunc((Date.now() / 1000 - t0) * 1000);
     const chainDepth = o.chainDepth ?? 0;
     const entree = o.entree ?? {
-      uid: proprietaire(routineDemandee),
+      uid: routineDemandee.owner_user_id,
       controleur: new AbortController(),
       enregistre: false,
       termine: false,
@@ -697,7 +691,7 @@ export class Planificateur {
     let cle: string | null = null;
     const battement = new AbortController();
     try {
-      uid = intPy(routine["owner_user_id"]);
+      uid = routine.owner_user_id;
       const compte = uid;
       const username = await getUsernameById(this.base, compte);
       verifier();
@@ -705,7 +699,7 @@ export class Planificateur {
         await markRunError(this.base, runId, { error: "utilisateur introuvable", durationMs: ms() });
         return;
       }
-      const fraiche = await getRoutineInternal(this.base, intPy(routine["id"]));
+      const fraiche = await getRoutineInternal(this.base, routine.id);
       verifier();
       if (fraiche === null) {
         await markRunSkipped(this.base, runId, {
@@ -714,7 +708,7 @@ export class Planificateur {
         });
         return;
       }
-      if (!veritePy(fraiche["enabled"])) {
+      if (!fraiche.enabled) {
         await markRunSkipped(this.base, runId, {
           reason: "routine désactivée avant démarrage",
           durationMs: ms(),
@@ -752,13 +746,13 @@ export class Planificateur {
       }
       const mcpConfigs = await rehydrateMcpSecrets(
         this.base,
-        routine["mcp_snapshot"] ?? [],
+        routine.mcp_snapshot,
         reglages,
         enConfiance,
         compte,
       );
       verifier();
-      const connId = parseId(routine["connector_id"]) || null;
+      const connId = routine.connector_id;
       let autorise = true;
       try {
         autorise = await canUseEngine(
@@ -780,11 +774,7 @@ export class Planificateur {
         });
         return;
       }
-      let model: string | null = veritePy(routine["model"])
-        ? strPy(routine["model"])
-        : connId !== null
-          ? null
-          : config.LLAMA_MODEL;
+      let model: string | null = routine.model ? routine.model : connId !== null ? null : config.LLAMA_MODEL;
       let cible: LlmTarget | null = null;
       if (connId !== null) {
         try {
@@ -802,23 +792,23 @@ export class Planificateur {
       const modele = model || config.LLAMA_MODEL;
       const suite = async (): Promise<void> => {
         o.surMoteur?.(currentEngine().key);
-        const messages: Dict[] = [];
-        if (veritePy(routine["system_prompt"]))
+        const messages: { role: string; content: string }[] = [];
+        if (routine.system_prompt)
           messages.push({
             role: "system",
-            content: neutraliserMarqueursTour(strPy(routine["system_prompt"])),
+            content: neutraliserMarqueursTour(routine.system_prompt),
           });
-        let contenu = strPy(ouPy(routine["task_prompt"], ""));
-        if (veritePy(o.context)) {
-          const bloc = blocEvenement(strPy(o.context));
+        let contenu = routine.task_prompt;
+        if (o.context) {
+          const bloc = blocEvenement(o.context);
           contenu = contenu ? `${contenu}\n\n${bloc}` : bloc;
         }
         messages.push({ role: "user", content: neutraliserMarqueursTour(contenu) });
-        const skills = ouPy(routine["skills"], []);
-        if (veritePy(skills)) {
+        const skills = routine.skills;
+        if (skills.length > 0) {
           let bloc: string | null;
           try {
-            bloc = await buildAttachedSkillsBlock(compte, skills as unknown[]);
+            bloc = await buildAttachedSkillsBlock(compte, skills);
           } catch (e) {
             if (estErreurAnnulation(e)) throw e;
             log.warn(`[ROUTINES] run ${runId} : bloc skills non construit : ${reprErreur(e)}`);
@@ -826,23 +816,18 @@ export class Planificateur {
           }
           if (bloc) {
             const premier = messages[0];
-            if (premier !== undefined && premier["role"] === "system")
-              premier["content"] = `${strPy(premier["content"])}\n\n${bloc}`;
+            if (premier !== undefined && premier.role === "system")
+              premier.content = `${premier.content}\n\n${bloc}`;
             else messages.unshift({ role: "system", content: bloc });
           }
         }
         verifier();
-        const cleRun = runChatKey(routine["id"], runId);
+        const cleRun = runChatKey(routine.id, runId);
         cle = cleRun;
         const estAnnule = (): boolean => this.annule(compte, cleRun);
         entree.enregistre = true;
         void this.battre(runId, battement.signal);
-        const memoire =
-          bestEffort(
-            "[routines] memory setting",
-            () => veritePy(config.MEMORY_ENABLED) && reglages.memory_enabled,
-            (e) => e instanceof ErreurPython,
-          ) ?? false;
+        const memoire = config.MEMORY_ENABLED && reglages.memory_enabled;
         let slotParent: number | null = null;
         let sortie: SortieRun | null = null;
         const refuses = deniedForRoutine();
@@ -860,7 +845,7 @@ export class Planificateur {
                 isCancelled: estAnnule,
                 signal,
                 chatId: cleRun,
-                thinkingMode: veritePy(routine["thinking_mode"]),
+                thinkingMode: routine.thinking_mode,
                 priority: "low",
                 memoryEnabled: memoire,
                 denyToolNames: refuses,
@@ -880,7 +865,7 @@ export class Planificateur {
             if (estAnnule()) throw new CancelledError("User cancelled", { cause: e });
             if (essai >= REGLAGES.runMaxAttempts) throw e;
             log.warn(
-              `[ROUTINES] run ${runId} tentative ${essai}/${REGLAGES.runMaxAttempts} échouée (${texte(e)}) — reprise dans ${fixePy(REGLAGES.runRetryBackoffS, 0)}s`,
+              `[ROUTINES] run ${runId} tentative ${essai}/${REGLAGES.runMaxAttempts} échouée (${texte(e)}) — reprise dans ${REGLAGES.runRetryBackoffS.toFixed(0)}s`,
             );
             await this.horloge.dormir(REGLAGES.runRetryBackoffS * 1000, signal);
           }
@@ -892,9 +877,9 @@ export class Planificateur {
             const [, visible] = brut ? extractThinking(brut) : ["", ""];
             return safeSlice((visible || "").trim(), 0, 4000);
           }) ?? safeSlice(brut, 0, 4000);
-        const jetonsEntree = intPy(ouPy(m["input_tokens"], 0));
-        const jetonsSortie = intPy(ouPy(m["output_tokens"], 0));
-        if (veritePy(m["ended_with_error"])) {
+        const jetonsEntree = wholeCount(m["input_tokens"]);
+        const jetonsSortie = wholeCount(m["output_tokens"]);
+        if (m["ended_with_error"] === true) {
           const marque = await markRunError(this.base, runId, {
             error: "génération interrompue (erreur LLM) — réponse partielle conservée",
             durationMs: ms(),
@@ -914,7 +899,7 @@ export class Planificateur {
           outputTokens: jetonsSortie,
           durationMs: ms(),
           summary: resume,
-          toolLimitReached: veritePy(m["tool_limit_reached"]),
+          toolLimitReached: m["tool_limit_reached"] === true,
           files: filesWritten(sortie?.[1]),
         });
         if (ok) {
@@ -946,7 +931,7 @@ export class Planificateur {
         )) ?? false;
       if (marque) {
         await bestEffort("[routines] failure notification", () =>
-          this.notifierFin(routine, intPy(routine["owner_user_id"]), false, safeSlice(detail, 0, 300)),
+          this.notifierFin(routine, routine.owner_user_id, false, safeSlice(detail, 0, 300)),
         );
         await this.declencherAval(routine, runId, "error", detail, chainDepth);
       }
@@ -988,11 +973,11 @@ export class Planificateur {
   }
 
   /** `_notify_run_end` : selon `notify_on`, puis plafond `notify_keep` de la routine (purge après l'émission). */
-  async notifierFin(routine: Dict, uid: number, ok: boolean, detail: string): Promise<void> {
+  async notifierFin(routine: Routine, uid: number, ok: boolean, detail: string): Promise<void> {
     if (!notifyWanted(routine, ok)) return;
-    const rid = intPy(routine["id"]);
-    await this.emettreNotification(uid, rid, strPy(ouPy(routine["name"], "")), ok, detail);
-    const garder = entierOuNulPy(ouPy(routine["notify_keep"], 0)) ?? 0;
+    const rid = routine.id;
+    await this.emettreNotification(uid, rid, routine.name, ok, detail);
+    const garder = routine.notify_keep;
     if (garder > 0) {
       try {
         await pruneRefNotifications(this.base, uid, "routine", rid, garder);
@@ -1029,42 +1014,42 @@ export class Planificateur {
 
   /** `_fire_chained_routines` : avales selon leur condition, même propriétaire, profondeur bornée ; au mieux. */
   async declencherAval(
-    routine: Dict,
+    routine: Routine,
     runId: number,
     statut: string,
     summary: string,
     chainDepth: number,
   ): Promise<void> {
-    let avales: Dict[];
+    let avales: Routine[];
     try {
-      avales = await listChainedRoutines(this.base, intPy(ouPy(routine["id"], 0)));
+      avales = await listChainedRoutines(this.base, routine.id);
     } catch (e) {
       log.warn(`[ROUTINES] enchaînement run ${runId} : lookup KO : ${texte(e)}`);
       return;
     }
     for (const d of avales) {
-      const condition = ouPy(d["trigger_after_on"], "ok");
+      const condition = d.trigger_after_on;
       if (condition === "ok" && statut !== "ok") continue;
       if (condition === "error" && statut !== "error") continue;
-      if (intPy(ouPy(d["owner_user_id"], 0)) !== intPy(ouPy(routine["owner_user_id"], -1))) continue;
+      if (d.owner_user_id !== routine.owner_user_id) continue;
       if (chainDepth + 1 > REGLAGES.chainMaxDepth) {
         log.warn(
-          `[ROUTINES] chaîne coupée (profondeur > ${REGLAGES.chainMaxDepth}) : ${strPy(routine["id"])} → ${strPy(d["id"])}`,
+          `[ROUTINES] chaîne coupée (profondeur > ${REGLAGES.chainMaxDepth}) : ${routine.id} → ${d.id}`,
         );
         await bestEffort("[routines] record skipped run (chain depth)", () =>
-          insertSkippedRun(this.base, intPy(d["id"]), intPy(d["owner_user_id"]), {
+          insertSkippedRun(this.base, d.id, d.owner_user_id, {
             trigger: "chain",
             reason: `profondeur d'enchaînement max (${REGLAGES.chainMaxDepth})`,
           }),
         );
         continue;
       }
-      let contexte = `- upstream routine: ${strPy(ouPy(routine["name"], ""))} (run #${runId})\n- status: ${statut}`;
+      let contexte = `- upstream routine: ${routine.name} (run #${runId})\n- status: ${statut}`;
       if (summary) contexte += `\n- summary:\n${safeSlice(summary, 0, 1000)}`;
       try {
         await this.lancerRun(d, { trigger: "chain", context: contexte, chainDepth: chainDepth + 1 });
       } catch (e) {
-        log.warn(`[ROUTINES] enchaînement ${strPy(routine["id"])} → ${strPy(d["id"])} KO : ${texte(e)}`);
+        log.warn(`[ROUTINES] enchaînement ${routine.id} → ${d.id} KO : ${texte(e)}`);
       }
     }
   }
@@ -1084,7 +1069,7 @@ export function planificateurDuProcess(): Planificateur | null {
 /** `_llm_reachable` : `/health` du moteur ; une sonde en panne laisse partir le run (il journalisera l'erreur réelle). */
 async function llmJoignable(): Promise<boolean> {
   try {
-    return veritePy((await getLlmHealth())["server_reachable"]);
+    return (await getLlmHealth())["server_reachable"] === true;
   } catch (e) {
     warnThrottled("[routines] llm health probe failed, run allowed", e);
     return true;

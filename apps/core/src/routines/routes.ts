@@ -5,9 +5,7 @@ import { randomBytes } from "node:crypto";
 import {
   bestEffort,
   estDict,
-  floatPy,
   HttpError,
-  intPy,
   lire,
   ouPy,
   reprPy,
@@ -45,6 +43,7 @@ import {
 } from "./magasin";
 import { ORPHAN_STALE_AFTER_S } from "./planificateur";
 import type { Planificateur } from "./planificateur";
+import type { Routine } from "./rows-schema";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
 import { refusDeCle } from "../secrets/erreurs";
 import { utilisateur } from "../accounts/routes";
@@ -137,7 +136,7 @@ export function filtreWebhook(data: Dict): Dict {
 export function creerFamilleRoutines(dep: DependancesRoutines): Famille {
   const { base, planificateur } = dep;
   const jetonSecret = dep.jetonSecret ?? ((): string => randomBytes(32).toString("hex"));
-  const exiger = async (rid: number, uid: number): Promise<Dict> => {
+  const exiger = async (rid: number, uid: number): Promise<Routine> => {
     const r = await getRoutine(base, rid, uid);
     if (!r) throw new HttpError(404, INTROUVABLE);
     return r;
@@ -185,8 +184,7 @@ export function creerFamilleRoutines(dep: DependancesRoutines): Famille {
         const rid = idRoutine(req);
         const uid = utilisateur(req);
         const r = await exiger(rid, uid);
-        if (!veritePy(r["enabled"]))
-          throw new HttpError(400, "Routine désactivée — réactivez-la pour l'exécuter");
+        if (!r.enabled) throw new HttpError(400, "Routine désactivée — réactivez-la pour l'exécuter");
         const runId = await planificateur.lancerRun(r, { trigger: "manual" });
         if (runId === null) {
           let raison = "cap de runs simultanés atteint";
@@ -194,8 +192,7 @@ export function creerFamilleRoutines(dep: DependancesRoutines): Famille {
             "[routines] read skipped run reason",
             async () => (await listRuns(base, rid, uid, { limit: 1 }))[0],
           );
-          if (dernier && dernier["status"] === "skipped" && veritePy(dernier["error"]))
-            raison = strPy(dernier["error"]);
+          if (dernier && dernier.status === "skipped" && dernier.error) raison = dernier.error;
           return reponseJsonPy(rep, { ok: false, skipped: true, reason: raison });
         }
         return { ok: true, run_id: runId };
@@ -217,13 +214,13 @@ export function creerFamilleRoutines(dep: DependancesRoutines): Famille {
         const rid = path.routine_id;
         await exiger(rid, uid);
         const run = await getRun(base, path.run_id, uid);
-        if (!run || intPy(ouPy(run["routine_id"], 0)) !== rid) throw new HttpError(404, "Run introuvable");
-        const statut = run["status"] ?? null;
+        if (!run || run.routine_id !== rid) throw new HttpError(404, "Run introuvable");
+        const statut = run.status;
         if (statut !== "running") return reponseJsonPy(rep, { ok: true, stopping: false, status: statut });
-        const hb = run["heartbeat_at"] ?? null;
-        if (hb === null || Date.now() / 1000 - floatPy(hb) > ORPHAN_STALE_AFTER_S) {
-          const debut = floatPy(ouPy(run["started_at"], Date.now() / 1000));
-          const duree = Math.trunc(Math.max(0, (hb !== null ? floatPy(hb) : debut) - debut) * 1000);
+        const hb = run.heartbeat_at;
+        if (hb === null || Date.now() / 1000 - hb > ORPHAN_STALE_AFTER_S) {
+          const debut = run.started_at || Date.now() / 1000;
+          const duree = Math.trunc(Math.max(0, (hb !== null ? hb : debut) - debut) * 1000);
           const marque = await markRunCancelled(base, path.run_id, duree);
           return reponseJsonPy(rep, { ok: true, stopping: false, status: marque ? "cancelled" : statut });
         }

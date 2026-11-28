@@ -101,7 +101,7 @@ describe("routine_save", () => {
     });
     expect(ligne["trigger_after_id"]).toBeNull();
     expect(ligne["skills"]).toEqual(["deploy"]);
-    expect(ligne["mcp_snapshot"] ?? ligne["mcp_servers"]).toEqual([
+    expect(ligne.mcp_snapshot).toEqual([
       {
         type: "stdio",
         name: "Outils Locaux",
@@ -115,7 +115,7 @@ describe("routine_save", () => {
     const r = await appeler("bob", BON);
     const uid = (await t.base.get<{ id: number }>("SELECT id FROM users WHERE username='bob'"))!.id;
     const ligne = (await getRoutine(t.base, r["id"] as number, uid))!;
-    expect(ligne["mcp_snapshot"] ?? ligne["mcp_servers"]).toEqual([]);
+    expect(ligne.mcp_snapshot).toEqual([]);
   });
 
   it("relaye les erreurs de validation au modèle", async () => {

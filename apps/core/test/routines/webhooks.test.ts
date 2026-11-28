@@ -4,7 +4,7 @@ import { createHmac, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { Readable } from "node:stream";
 
-import { ErreurPython, pyJsonLoads } from "@elpis/common";
+import { pyJsonLoads } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
@@ -60,11 +60,22 @@ describe("résumé d'événement et branche (vecteurs purs)", () => {
     const payload = pyJsonLoads(texte) as Dict;
     const attendu = V.resultats_resumes[i];
     if (astral(texte)) return;
-    if (attendu && "erreur" in attendu) {
-      expect(() => resumeEvenement(event, payload)).toThrow(ErreurPython);
+    const lu = { resume: resumeEvenement(event, payload), branche: brancheDe(event, payload) };
+    // Cases whose recorded text spells a field of the wrong type as Python does (`None`, `True`, `1.0`, `1.5`), or whose commit message is blank: the expected summary has that field absent.
+    const CHANGED: Record<number, (recorded: string) => string> = {
+      4: (r) => r.replace("pull request #None:", "pull request #?:").replace("\n- action: {'a': [1]}", ""),
+      6: () => "- type: push",
+      8: (r) => r.replace("#1.0:", "#?:"),
+      9: (r) => r.replace("#True:", "#?:"),
+      10: () => "- type: push",
+    };
+    const change = CHANGED[i];
+    if (change !== undefined) {
+      expect(lu.resume).toBe(change(attendu && "resume" in attendu ? attendu.resume : ""));
+      if (attendu && "branche" in attendu) expect(lu.branche).toBe(attendu.branche);
       return;
     }
-    expect({ resume: resumeEvenement(event, payload), branche: brancheDe(event, payload) }).toEqual(attendu);
+    expect(attendu && "resume" in attendu ? lu : "erreur").toEqual(attendu);
   });
 });
 
@@ -241,7 +252,7 @@ describe("livraison : cas hors vecteurs", () => {
     }
   });
 
-  it("résumé qui lève (message de commit blanc) : 500 sans marque de dédup, la relivraison n'est pas « duplicate »", async () => {
+  it("blank commit message: delivery accepted without a last-commit line, the redelivery is a duplicate", async () => {
     const banc = await monterBanc("sqlite");
     try {
       const brut = Buffer.from(JSON.stringify({ head_commit: { message: "  " } }));
@@ -255,8 +266,13 @@ describe("livraison : cas hors vecteurs", () => {
           headers: { "x-gitea-signature": sig, "x-gitea-delivery": "d-x" },
           payload: brut,
         });
-      expect([(await livrer()).statusCode, (await livrer()).statusCode]).toEqual([500, 500]);
-      expect(await banc.t.base.valeurs("SELECT delivery_id FROM editor_webhook_deliveries")).toEqual([]);
+      const [premiere, seconde] = [await livrer(), await livrer()];
+      expect([premiere.statusCode, seconde.statusCode, seconde.json()]).toEqual([
+        202,
+        202,
+        { ok: true, duplicate: true },
+      ]);
+      expect(banc.lancements.map(([, , contexte]) => contexte)).toEqual(["- type: unknown"]);
     } finally {
       await banc.app.close();
       await banc.t.fermer();
@@ -295,5 +311,66 @@ describe("livraison : cas hors vecteurs", () => {
     ]);
     for (let k = 0; k < 1100; k++) l.limite(`ip-${k}`, 2000 + k * 0.01);
     expect(l.limite("a", 2100)).toBe(false);
+  });
+});
+
+describe("webhook payload fields of another type read as absent", () => {
+  const summary = (event: string, text: string): [string, string | null] => {
+    const payload = pyJsonLoads(text) as Dict;
+    return [resumeEvenement(event, payload), brancheDe(event, payload)];
+  };
+  const pr = (extra: string): string => `{"pull_request":{${extra}},"action":"opened"}`;
+
+  it("pull request number and action: form → line", () => {
+    const forms: [string, string][] = [
+      [pr('"number":1.0,"title":"T"'), "- type: push\n- pull request #?: T\n- action: opened"],
+      [pr('"number":12,"title":"T"'), "- type: push\n- pull request #12: T\n- action: opened"],
+      [pr('"number":null,"title":"T"'), "- type: push\n- pull request #?: T\n- action: opened"],
+      [pr('"number":true,"title":"T"'), "- type: push\n- pull request #?: T\n- action: opened"],
+      [pr('"number":"7","title":"T"'), "- type: push\n- pull request #7: T\n- action: opened"],
+      ['{"pull_request":{"number":12,"title":"T"},"action":5}', "- type: push\n- pull request #12: T"],
+      ['{"pull_request":{"number":12,"title":"T"},"action":true}', "- type: push\n- pull request #12: T"],
+      ['{"pull_request":{"number":12,"title":"T"},"action":""}', "- type: push\n- pull request #12: T"],
+    ];
+    expect(forms.map(([text]) => summary("push", text))).toEqual(forms.map(([, line]) => [line, null]));
+  });
+
+  it("last commit message: form → line", () => {
+    const forms: [string, string][] = [
+      ['"first\\nsecond"', "- type: push\n- last commit: first"],
+      ['""', "- type: push"],
+      ["5", "- type: push"],
+      ["true", "- type: push"],
+      ["null", "- type: push"],
+      ['["x"]', "- type: push"],
+      ['"  \\n x"', "- type: push\n- last commit: x"],
+    ];
+    expect(forms.map(([m]) => summary("push", `{"head_commit":{"message":${m}}}`))).toEqual(
+      forms.map(([, line]) => [line, null]),
+    );
+    expect(summary("push", '{"head_commit":{"message":"   "}}')).toEqual(["- type: push", null]);
+  });
+
+  it("repository, ref, author and base branch: form → summary and branch", () => {
+    const forms: [string, [string, string | null]][] = [
+      ['{"ref":"refs/heads/a","repository":{"full_name":5}}', ["- type: push\n- ref: refs/heads/a", "a"]],
+      [
+        '{"ref":"refs/heads/a","repository":{"full_name":"o/r"},"pusher":{"login":7},"sender":{"login":"s"}}',
+        ["- type: push\n- repository: o/r\n- ref: refs/heads/a\n- author: s", "a"],
+      ],
+      ['{"ref":["a"],"pusher":"x"}', ["- type: push", null]],
+      ['{"ref":"x","pull_request":[1]}', ["- type: push\n- ref: x", "x"]],
+      ['{"ref":"x","pull_request":"str"}', ["- type: push\n- ref: x", "x"]],
+      ['{"ref":"x","pull_request":{"base":"main"}}', ["- type: push\n- ref: x\n- pull request #?: ", null]],
+      [
+        '{"ref":"x","pull_request":{"base":{"ref":5}}}',
+        ["- type: push\n- ref: x\n- pull request #?: ", null],
+      ],
+      [
+        '{"ref":"refs/heads/__proto__","constructor":1}',
+        ["- type: push\n- ref: refs/heads/__proto__", "__proto__"],
+      ],
+    ];
+    expect(forms.map(([text]) => summary("push", text))).toEqual(forms.map(([, out]) => out));
   });
 });

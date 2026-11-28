@@ -14,9 +14,10 @@ import {
 } from "node:fs";
 import path from "node:path";
 
-import { encoderUtf8Py, ErreurPython, modePartage, pyJsonDumps, bestEffort, isErrno } from "@elpis/common";
+import { modePartage, pyJsonDumps, bestEffort, isErrno } from "@elpis/common";
 import { envInt, pyPath } from "@elpis/config";
 
+import { ChartDataError } from "./errors";
 import { baseGraphiques, idGraphiqueSur, lireCacheGraphique, nomSur } from "../incrustation";
 
 /** `_safe_username`. */
@@ -77,12 +78,18 @@ export function pruneCharts(d: string, keep: number = chartCacheMax()): void {
   );
 }
 
+/** The UTF-8 bytes of a text; a lone surrogate cannot be written. */
+function utf8Bytes(text: string): Buffer {
+  if (!text.isWellFormed())
+    throw new ChartDataError("'utf-8' codec can't encode character: surrogates not allowed");
+  return Buffer.from(text, "utf8");
+}
+
 function jsonStrict(cfg: unknown, triee: boolean): string {
   try {
     return pyJsonDumps(cfg, { ensureAscii: false, sortKeys: triee, allowNan: false });
   } catch (e) {
-    if (e instanceof RangeError)
-      throw new ErreurPython("ValueError", "Out of range float values are not JSON compliant");
+    if (e instanceof RangeError) throw new ChartDataError("Out of range float values are not JSON compliant");
     throw e;
   }
 }
@@ -90,13 +97,13 @@ function jsonStrict(cfg: unknown, triee: boolean): string {
 /** `_save_chart_config` : écrit l'option (si absente) et rend son identifiant, les 12 premiers hexa du SHA-1 de sa forme triée ; ValueError (nombre non fini, texte non encodable) ou erreur du système de fichiers. */
 export function saveChartConfig(cfg: unknown, username: string | null | undefined): string {
   const payload = jsonStrict(cfg, true);
-  const chartId = createHash("sha1").update(encoderUtf8Py(payload)).digest("hex").slice(0, 12);
+  const chartId = createHash("sha1").update(utf8Bytes(payload)).digest("hex").slice(0, 12);
   const d = chartsDir(username);
   const chemin = path.join(d, `${chartId}.json`);
   if (!existsSync(chemin)) {
     const tmp = `${chemin}.tmp`;
     try {
-      writeFileSync(tmp, encoderUtf8Py(jsonStrict(cfg, false)));
+      writeFileSync(tmp, utf8Bytes(jsonStrict(cfg, false)));
       renameSync(tmp, chemin);
     } catch (e) {
       supprimerSiPresent(tmp);

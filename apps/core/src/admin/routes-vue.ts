@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/admin/routes-vue.ts — console : vue d'ensemble, réglages en attente de redémarrage, journaux récents et terminaux (admin/overview.py, logs.py, system.py). */
 import { ligneUtilisateur } from "@elpis/auth";
-import { bestEffort, floatPy, HttpError, intPy, versFlottantPy, warnThrottled } from "@elpis/common";
+import { bestEffort, floatPy, HttpError, intPy, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import type { FastifyReply, FastifyRequest } from "fastify";
@@ -139,9 +139,7 @@ export function creerFamilleAdminVue(dep: DependancesAdminVue): Famille {
     }
     let anciens: Dict[];
     try {
-      anciens = dep
-        .journalRecent()
-        .map((l) => ({ id: versFlottantPy(l.id), message: l.message, level: l.level }));
+      anciens = dep.journalRecent().map((l) => ({ id: l.id, message: l.message, level: l.level }));
     } catch (e) {
       warnThrottled("[admin] recent log buffer unreadable", e);
       anciens = [];
@@ -156,7 +154,7 @@ export function creerFamilleAdminVue(dep: DependancesAdminVue): Famille {
           services,
           levels: niveaux,
           categories,
-          since_ts: depuis === null ? null : versFlottantPy(depuis),
+          since_ts: depuis,
         },
         available_services: ["main", "admin"],
         available_levels: ["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"],

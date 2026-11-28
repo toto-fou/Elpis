@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/admin/config-sous-verrou.ts — lire-modifier-écrire de config.json par la console, sous `config.json.lock` (le Python écrivait sans verrou). */
-import { estDict, HttpError, lireTextePy, pyJsonLoads, warnThrottled } from "@elpis/common";
+import { estDict, HttpError, lireTextePy, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config, sousVerrouConfigJson, writeConfigJson } from "@elpis/config";
 
 import { existePy } from "../appearance/skins";
 
-/** `read_config_json()` relu sur disque comme `json.load` (`2.0` reste un flottant) ; absent ou illisible : `{}`. */
+/** config.json read from disk; absent or unreadable: `{}`. */
 export function lireConfigJson(): Dict {
   try {
     const chemin = config.CONFIG_JSON_PATH;
     if (!existePy(chemin)) return {};
-    const donnees = pyJsonLoads(lireTextePy(chemin));
+    const donnees: unknown = JSON.parse(lireTextePy(chemin));
     return estDict(donnees) ? donnees : {};
   } catch (e) {
     warnThrottled("[admin] config.json unreadable, using defaults", e);
@@ -25,7 +25,7 @@ function configAReecrire(): Dict {
   if (!existePy(chemin)) return {};
   let donnees: unknown;
   try {
-    donnees = pyJsonLoads(lireTextePy(chemin));
+    donnees = JSON.parse(lireTextePy(chemin));
   } catch {
     throw new HttpError(500, "config.json est illisible : corrigez-le avant d'enregistrer.");
   }

@@ -16,7 +16,6 @@ import {
   JSONDecodeError,
   texteOu,
   veritePy,
-  versFlottantPy,
   warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
@@ -131,7 +130,7 @@ export function creerFamilleAdminSecurite(dep: DependancesAdminSecurite): Famill
         revoques.push({
           user_id: Number(id),
           username: String(nom),
-          session_min_ts: versFlottantPy(Number(ts)),
+          session_min_ts: Number(ts),
         });
     } catch (e) {
       dep.journal.warn(`admin_security_sessions_overview: ${e instanceof Error ? e.message : String(e)}`);
@@ -143,7 +142,7 @@ export function creerFamilleAdminSecurite(dep: DependancesAdminSecurite): Famill
         cookie_name: sess.cookie_name,
         same_site: sess.same_site,
         https_only: sess.https_only,
-        global_min_ts: versFlottantPy(sess.global_min_ts),
+        global_min_ts: sess.global_min_ts,
       },
       revoked_user_count: revoques.length,
       revoked_users: revoques,
@@ -156,15 +155,15 @@ export function creerFamilleAdminSecurite(dep: DependancesAdminSecurite): Famill
     await sousVerrouConfigJson(() => {
       const cfg = lireConfigPourEcrire();
       const sess = sectionDict(sectionDict(cfg, "security"), "session");
-      sess["global_min_ts"] = versFlottantPy(t);
+      sess["global_min_ts"] = t;
       writeConfigJson(cfg);
     });
     dep.journal.warn(
-      `[security] global session revocation issued by uid=${operateur}, new global_min_ts=${String(versFlottantPy(t))}`,
+      `[security] global session revocation issued by uid=${operateur}, new global_min_ts=${String(t)}`,
     );
-    auditer(req, "admin.security.sessions.revoke_all", { global_min_ts: versFlottantPy(t) });
+    auditer(req, "admin.security.sessions.revoke_all", { global_min_ts: t });
     await publierRevocation(null);
-    return reponseJsonPy(rep, { ok: true, global_min_ts: versFlottantPy(t) });
+    return reponseJsonPy(rep, { ok: true, global_min_ts: t });
   }
 
   async function revoquerCompte(req: FastifyRequest, rep: FastifyReply): Promise<FastifyReply> {
@@ -181,7 +180,7 @@ export function creerFamilleAdminSecurite(dep: DependancesAdminSecurite): Famill
       );
       auditer(req, "admin.security.sessions.revoke_user", {
         target_user_id: cible,
-        session_min_ts: versFlottantPy(t),
+        session_min_ts: t,
         tokens_revoked: acces.tokens,
         oauth_revoked: acces.oauth,
       });
@@ -189,7 +188,7 @@ export function creerFamilleAdminSecurite(dep: DependancesAdminSecurite): Famill
       return reponseJsonPy(rep, {
         ok: true,
         user_id: cible,
-        session_min_ts: versFlottantPy(t),
+        session_min_ts: t,
         username: u.username,
       });
     } catch (e) {

@@ -4,7 +4,6 @@ import {
   bestEffort,
   ErreurPython,
   estDict,
-  FlottantPy,
   getPy,
   HttpError,
   inPy,
@@ -61,7 +60,6 @@ export interface DependancesAdminLlm {
 
 const SANS_CACHE = { "cache-control": "no-cache" } as const;
 const MODES = ["auto", "classic", "optimized"];
-const COLONNES_REELLES = ["created_at", "updated_at", "last_used"] as const;
 
 function route(
   methode: DefinitionRoute["methode"],
@@ -92,16 +90,6 @@ function cleApi(data: unknown): string {
   return s.trim();
 }
 
-/** Colonnes REAL d'un connecteur rendues en float Python (`1.0`), comme sqlite3 et psycopg. */
-function vueAdmin(c: Dict): Dict {
-  const out: Dict = { ...c };
-  for (const k of COLONNES_REELLES) {
-    const v = out[k];
-    if (typeof v === "number") out[k] = new FlottantPy(v);
-  }
-  return out;
-}
-
 /** Liste blanche relue sur la config (`_allowed_provider_types`). */
 function autorises(): string[] {
   return allowedProviderTypes();
@@ -118,7 +106,7 @@ function oublierMoteur(cid: number): void {
 
 async function listerConnecteurs(dep: DependancesAdminLlm): Promise<Dict> {
   return {
-    connectors: (await listSharedConnectors(dep.base)).map(vueAdmin),
+    connectors: await listSharedConnectors(dep.base),
     presets: presetsPublics(),
     all_provider_types: Object.keys(PROVIDER_PRESETS),
   };

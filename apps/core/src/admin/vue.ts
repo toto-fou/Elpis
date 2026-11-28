@@ -2,16 +2,7 @@
 /** apps/core/src/admin/vue.ts — vue d'ensemble de la console : sondes bornées, chiffres de 24 h, sauvegardes et alertes « À traiter » (admin/overview.py). */
 import { connect } from "node:net";
 
-import {
-  arrondiEntierPy,
-  bestEffort,
-  estDict,
-  fixePy,
-  hostname,
-  port,
-  urlsplit,
-  versFlottantPy,
-} from "@elpis/common";
+import { arrondiEntierPy, bestEffort, estDict, fixePy, hostname, port, urlsplit } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import {
   config,
@@ -446,7 +437,7 @@ export function faitsParDefaut(dep: DependancesFaits): Faits {
       const erreur = distante.lastSend["error"];
       const mostRecent = Math.max(local, okA);
       return {
-        at: mostRecent !== 0 ? versFlottantPy(mostRecent) : null,
+        at: mostRecent !== 0 ? mostRecent : null,
         remote_enabled: distante.enabled,
         remote_failed: echec,
         remote_error: echec && typeof erreur === "string" ? Array.from(erreur).slice(0, 120).join("") : "",
@@ -656,11 +647,11 @@ export async function collecter(
     },
   ];
   return {
-    generated_at: versFlottantPy(t),
+    generated_at: t,
     alerts: alertes,
     services,
     kpis,
-    backup: { at: a === null ? null : versFlottantPy(a), remote_enabled: sauvegarde["remote_enabled"] },
+    backup: { at: a, remote_enabled: sauvegarde["remote_enabled"] },
     setup: installation,
     restart: { pending: attente },
   };

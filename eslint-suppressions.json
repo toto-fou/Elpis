@@ -51,7 +51,7 @@
   },
   "apps/core/src/admin/config-sous-verrou.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 2
     }
   },
   "apps/core/src/admin/config.ts": {
@@ -62,16 +62,6 @@
   "apps/core/src/admin/executeurs.ts": {
     "elpis/no-python-shim": {
       "count": 11
-    }
-  },
-  "apps/core/src/admin/hotes-outils.ts": {
-    "elpis/no-python-shim": {
-      "count": 3
-    }
-  },
-  "apps/core/src/admin/journaux.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
     }
   },
   "apps/core/src/admin/prompts-systeme.ts": {
@@ -96,12 +86,12 @@
   },
   "apps/core/src/admin/routes-comptes.ts": {
     "elpis/no-python-shim": {
-      "count": 13
+      "count": 12
     }
   },
   "apps/core/src/admin/routes-config.ts": {
     "elpis/no-python-shim": {
-      "count": 22
+      "count": 19
     }
   },
   "apps/core/src/admin/routes-executeurs.ts": {
@@ -116,17 +106,17 @@
   },
   "apps/core/src/admin/routes-images.ts": {
     "elpis/no-python-shim": {
-      "count": 9
+      "count": 4
     }
   },
   "apps/core/src/admin/routes-integrations.ts": {
     "elpis/no-python-shim": {
-      "count": 13
+      "count": 12
     }
   },
   "apps/core/src/admin/routes-llm.ts": {
     "elpis/no-python-shim": {
-      "count": 9
+      "count": 8
     }
   },
   "apps/core/src/admin/routes-rattachement.ts": {
@@ -146,7 +136,7 @@
   },
   "apps/core/src/admin/routes-securite.ts": {
     "elpis/no-python-shim": {
-      "count": 7
+      "count": 6
     }
   },
   "apps/core/src/admin/routes-skins.ts": {
@@ -156,12 +146,12 @@
   },
   "apps/core/src/admin/routes-vue.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 4
     }
   },
   "apps/core/src/admin/trafic-llm.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 1
     }
   },
   "apps/core/src/admin/voix.ts": {
@@ -171,7 +161,7 @@
   },
   "apps/core/src/admin/vue.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 2
     }
   },
   "apps/core/src/appearance/comptes-perso.ts": {

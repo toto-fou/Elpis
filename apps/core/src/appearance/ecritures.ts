@@ -17,8 +17,6 @@ import {
   lireTextePy,
   ouPy,
   poserCle,
-  pyJsonDumps,
-  pyJsonLoads,
   reprPy,
   veritePy,
   safeSlice,
@@ -129,7 +127,7 @@ async function marquerDesactive(skinId: string): Promise<void> {
 }
 
 function manifesteJson(norm: Dict): string {
-  return `${pyJsonDumps(norm, { ensureAscii: false, indent: 2 })}\n`;
+  return `${JSON.stringify(norm, null, 2)}\n`;
 }
 
 const suffixe = (): string => randomBytes(4).toString("hex");
@@ -266,9 +264,9 @@ export async function importZip(octets: Uint8Array, overwrite = false): Promise<
       throw new SkinError(`assets/${nom} : contenu non conforme à l'extension.`);
   let manifeste: unknown;
   try {
-    manifeste = pyJsonLoads(decoderUtf8(manifesteBrut ?? Buffer.alloc(0)));
+    manifeste = JSON.parse(decoderUtf8(manifesteBrut ?? Buffer.alloc(0)));
   } catch (e) {
-    if (estErreurValeur(e)) throw new SkinError("skin.json : JSON invalide.");
+    if (e instanceof SyntaxError || estErreurValeur(e)) throw new SkinError("skin.json : JSON invalide.");
     throw e;
   }
   let cssTexte: string | null = null;

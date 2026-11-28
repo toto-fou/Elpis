@@ -7,16 +7,12 @@ import { getUsernameById } from "@elpis/auth";
 import {
   arrondiPy,
   comparePointsDeCode,
-  ErreurJsonPy,
   estDict,
-  FlottantPy,
   HttpError,
   lire,
   messageErreurPy,
   messageRmtree,
   ouPy,
-  pyJsonDumps,
-  pyJsonLoads,
   stMtimePy,
   strPy,
   bestEffort,
@@ -44,7 +40,7 @@ import type { MarkdownStore, StoreOpResult } from ".";
 import { auditLineSchema } from "./audit-schema";
 import type { JournalRecord } from "./journal-schema";
 import type { Origin } from "./journal";
-import { exigerUtf8, lireTextePy } from "./magasin";
+import { lireTextePy } from "./magasin";
 import { appendOrReport } from "./write-trace";
 import { rmtree } from "../skills/chemins";
 import type { Famille } from "../routes";
@@ -124,7 +120,7 @@ async function etatFichier(p: string): Promise<Dict> {
       path: p,
       limit,
       chars: 0,
-      usage_pct: new FlottantPy(0),
+      usage_pct: 0,
       entries: [],
       entry_ids: [],
       last_modified: null,
@@ -142,11 +138,11 @@ async function etatFichier(p: string): Promise<Dict> {
     path: p,
     limit,
     chars,
-    usage_pct: new FlottantPy(limit ? arrondiPy((100 * chars) / limit, 1) : 0),
+    usage_pct: limit ? arrondiPy((100 * chars) / limit, 1) : 0,
     n_entries: entries.length,
     entries,
     entry_ids: entryIds(entries),
-    last_modified: new FlottantPy(stMtimePy((await stat(p, { bigint: true })).mtimeNs)),
+    last_modified: stMtimePy((await stat(p, { bigint: true })).mtimeNs),
   };
 }
 
@@ -244,8 +240,7 @@ async function supprimerSousVerrou(p: string): Promise<[boolean, string | null, 
 /** `_audit` : ligne du journal lu par GET /api/memory/audit (best-effort). */
 async function auditer(dossier: string, ligne: Dict): Promise<void> {
   const ecrire = async (): Promise<void> => {
-    const texte = pyJsonDumps(ligne, { ensureAscii: false }) + "\n";
-    exigerUtf8(texte);
+    const texte = JSON.stringify(ligne) + "\n";
     const p = join(dossier, ".audit.jsonl");
     await mkdir(dirname(p), { recursive: true });
     await appendFile(p, texte, "utf8");
@@ -253,7 +248,7 @@ async function auditer(dossier: string, ligne: Dict): Promise<void> {
   await appendOrReport("[memory] audit write", ecrire);
 }
 
-const horodatage = (): FlottantPy => new FlottantPy(Date.now() / 1000);
+const horodatage = (): number => Date.now() / 1000;
 
 /** Champs communs d'une ligne d'audit d'écriture réussie ou refusée. */
 function ligneResultat(res: StoreOpResult): Dict {
@@ -358,10 +353,10 @@ async function lignesAudit(chemin: string, limite: number): Promise<unknown[]> {
     const ligne = brute.trim();
     if (!ligne) continue;
     try {
-      sortie.push(pyJsonLoads(ligne));
+      sortie.push(JSON.parse(ligne));
     } catch (e) {
-      if (e instanceof ErreurJsonPy) continue;
-      break;
+      if (e instanceof SyntaxError) continue;
+      throw e;
     }
   }
   return sortie;

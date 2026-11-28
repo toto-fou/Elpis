@@ -8,8 +8,6 @@ import {
   hostname,
   lireTextePy,
   port,
-  pyJsonDumps,
-  pyJsonLoads,
   trimEndChars,
   urlsplit,
   decimalFromText,
@@ -226,15 +224,15 @@ function retirerDe(chemin: string): boolean {
   if (!existePy(chemin)) return false;
   let d: unknown;
   try {
-    d = pyJsonLoads(lireTextePy(chemin) || "{}");
+    d = JSON.parse(lireTextePy(chemin) || "{}");
   } catch (e) {
-    if (estErreurValeur(e)) return false;
+    if (e instanceof SyntaxError || estErreurValeur(e)) return false;
     throw e;
   }
   const section = estDict(d) ? d["image"] : null;
   if (!estDict(d) || !estDict(section) || !Object.hasOwn(section, "api_key_enc")) return false;
   delete section["api_key_enc"];
   if (chemin === config.CONFIG_JSON_PATH) writeConfigJson(d);
-  else writeTextAtomic(chemin, pyJsonDumps(d, { ensureAscii: false, indent: 2 }));
+  else writeTextAtomic(chemin, JSON.stringify(d, null, 2) + "\n");
   return true;
 }

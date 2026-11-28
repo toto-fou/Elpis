@@ -145,9 +145,9 @@ describe("/api/system-events avec de vraies sessions", () => {
     b.evt.systemEvents.disconnectUser(ALICE, { type: "session_expired" });
     await f.fini;
     expect(f.texte()).toBe(
-      'data: {"type": "model_status", "data": {"\\u00e9": "x\\ny", "n": 1.5, "l": [1, null, true]}}\r\n\r\n' +
-        'data: {"type": "notification", "data": {"user_id": 1, "title": "\\ud83d\\ude00 \\u2028"}}\r\n\r\n' +
-        'data: {"type": "session_expired"}\r\n\r\n',
+      'data: {"type":"model_status","data":{"é":"x\\ny","n":1.5,"l":[1,null,true]}}\r\n\r\n' +
+        'data: {"type":"notification","data":{"user_id":1,"title":"😀 \u2028"}}\r\n\r\n' +
+        'data: {"type":"session_expired"}\r\n\r\n',
     );
     expect(b.evt.systemEvents.nombreClients).toBe(0);
   });
@@ -157,7 +157,7 @@ describe("/api/system-events avec de vraies sessions", () => {
     const f = await flux(`${b.base}/api/system-events`, await session(b, ALICE));
     await f.attendreTexte(/: ping - \d{4}-\d\d-\d\d \d\d:\d\d:\d\d(\.\d{6})?\+00:00\r\n\r\n/u);
     b.evt.systemEvents.broadcast({ type: "restart" });
-    await f.attendreTexte('data: {"type": "restart"}\r\n\r\n');
+    await f.attendreTexte('data: {"type":"restart"}\r\n\r\n');
     expect(f.texte()).toMatch(/^(: ping - [^\r\n]+\r\n\r\n|data: [^\r\n]+\r\n\r\n)+$/u);
   });
 
@@ -181,7 +181,7 @@ describe("/api/system-events avec de vraies sessions", () => {
     await attendreQue(() => b.evt.systemEvents.nombreClients === 3);
     expect(b.evt.systemEvents.aUnAbonneJournal).toBe(true);
     b.evt.systemEvents.fanout({ type: "log", message: "m", level: "INFO" });
-    await admin.attendreTexte('data: {"type": "log", "message": "m", "level": "INFO"}\r\n\r\n');
+    await admin.attendreTexte('data: {"type":"log","message":"m","level":"INFO"}\r\n\r\n');
     expect([alice.texte(), adminChat.texte()]).toEqual(["", ""]);
     admin.fermer();
     adminChat.fermer();
@@ -205,13 +205,13 @@ describe("/api/system-events avec de vraies sessions", () => {
     expect(b.evt.systemEvents.nombreClients).toBe(3);
     await revoquerSid(b.env.t.base, alice.sid, ALICE, Date.now() / 1000);
     await fAlice.fini;
-    expect(fAlice.texte()).toBe('data: {"type": "session_expired"}\r\n\r\n');
+    expect(fAlice.texte()).toBe('data: {"type":"session_expired"}\r\n\r\n');
     await leverMinSession(b.env.t.base, BOB, Date.now() / 1000 + 5);
     await fBob.fini;
-    expect(fBob.texte()).toBe('data: {"type": "session_expired"}\r\n\r\n');
+    expect(fBob.texte()).toBe('data: {"type":"session_expired"}\r\n\r\n');
     await b.env.t.base.run("UPDATE users SET is_admin=0 WHERE id=?", [ADMIN]);
     await fAdmin.fini;
-    expect(fAdmin.texte()).toBe('data: {"type": "session_expired"}\r\n\r\n');
+    expect(fAdmin.texte()).toBe('data: {"type":"session_expired"}\r\n\r\n');
     expect(b.evt.systemEvents.nombreClients).toBe(0);
   });
 
@@ -227,7 +227,7 @@ describe("/api/system-events avec de vraies sessions", () => {
     await new Promise((resume) => setTimeout(resume, 150));
     const persistent = failSessionLookups(b.env.dep.base, () => true);
     await f.fini;
-    expect(f.texte()).toBe('data: {"type": "session_expired"}\r\n\r\n');
+    expect(f.texte()).toBe('data: {"type":"session_expired"}\r\n\r\n');
     expect(persistent.count()).toBe(3);
     persistent.restore();
     expect(b.evt.systemEvents.nombreClients).toBe(0);
@@ -243,7 +243,7 @@ describe("/api/system-events avec de vraies sessions", () => {
       () => new Error("no such table: users"),
     );
     await f.fini;
-    expect(f.texte()).toBe('data: {"type": "session_expired"}\r\n\r\n');
+    expect(f.texte()).toBe('data: {"type":"session_expired"}\r\n\r\n');
     expect(broken.count()).toBe(1);
     broken.restore();
   });
@@ -255,10 +255,10 @@ describe("/api/system-events avec de vraies sessions", () => {
     await attendreQue(() => b.evt.systemEvents.nombreClients === 1);
     b.cycle.annoncerArret();
     await f.fini;
-    expect(f.texte()).toBe('data: {"type": "worker_recycling"}\r\n\r\n');
+    expect(f.texte()).toBe('data: {"type":"worker_recycling"}\r\n\r\n');
     const tardif = await flux(`${b.base}/api/system-events`, entetes);
     await tardif.fini;
-    expect(tardif.texte()).toBe('data: {"type": "worker_recycling"}\r\n\r\n');
+    expect(tardif.texte()).toBe('data: {"type":"worker_recycling"}\r\n\r\n');
     expect(b.evt.systemEvents.nombreClients).toBe(0);
   });
 
@@ -270,7 +270,7 @@ describe("/api/system-events avec de vraies sessions", () => {
     const f = await flux(`${b.base}/api/system-events`, await session(b, ADMIN));
     await attendreQue(() => b.evt.systemEvents.nombreClients === 1);
     b.evt.systemEvents.broadcast({ type: "restart", message: "m" });
-    await f.attendreTexte('data: {"type": "restart", "message": "m"}\r\n\r\n');
+    await f.attendreTexte('data: {"type":"restart","message":"m"}\r\n\r\n');
     const interne = await b.app.inject({
       method: "GET",
       url: "/api/internal/status",
@@ -293,7 +293,7 @@ describe("journal en direct : plafonds d'abonnés", () => {
     await attendreQue(() => b.evt.systemEvents.nombreAbonnesJournal === 2);
     const troisieme = await flux(url, entetes);
     await premier.fini;
-    expect(premier.texte()).toBe('data: {"type": "log_replaced"}\r\n\r\n');
+    expect(premier.texte()).toBe('data: {"type":"log_replaced"}\r\n\r\n');
     await attendreQue(() => b.evt.systemEvents.nombreAbonnesJournal === 2);
     expect(troisieme.texte()).not.toContain("log_unavailable");
     await flux(`${b.base}/api/system-events`, entetes);
@@ -491,13 +491,13 @@ describe("routes internes de main : accès interne (boucle locale et jeton inter
     const seq = b.evt.canal?.dernierSeq;
     const banniere = await poster('{"type": "restart", "message": "Le serveur redémarre"}');
     expect(banniere.json()).toEqual({ ok: true });
-    await un.attendreTexte('data: {"type": "restart", "message": "Le serveur red\\u00e9marre"}\r\n\r\n');
+    await un.attendreTexte('data: {"type":"restart","message":"Le serveur redémarre"}\r\n\r\n');
     expect(b.evt.canal?.dernierSeq).toBe(seq);
     expect((await poster('{"type": "model_cache_refresh"}')).json()).toEqual({ ok: true });
     expect(rafraichis).toEqual(["x"]);
     expect((await poster(`{"type": "session_revoked", "uid": "${ALICE}"}`)).json()).toEqual({ ok: true });
     await un.fini;
-    expect(un.texte()).toMatch(/data: \{"type": "session_expired"\}\r\n\r\n$/u);
+    expect(un.texte()).toMatch(/data: \{"type":"session_expired"\}\r\n\r\n$/u);
     expect(b.evt.systemEvents.nombreClients).toBe(1);
     expect(deux.texte()).not.toContain("session_expired");
     expect((await poster('{"type": "session_revoked", "uid": [1]}')).json()).toEqual({ ok: true });
@@ -554,8 +554,8 @@ describe("routes internes de main : accès interne (boucle locale et jeton inter
     }
     expect((await poster({ type: "notification", data: donnees })).json()).toEqual({ ok: true });
     const attendu =
-      'data: {"type": "notification", "data": {"user_id": 1, "id": 27, "kind": "daily_report", ' +
-      '"title": "Rapport quotidien", "body": "R\\u00e9sum\\u00e9", "ref_type": "", "ref_id": null, "unread": 3}}\r\n\r\n';
+      'data: {"type":"notification","data":{"user_id":1,"id":27,"kind":"daily_report",' +
+      '"title":"Rapport quotidien","body":"Résumé","ref_type":"","ref_id":null,"unread":3}}\r\n\r\n';
     await alice.attendreTexte(attendu);
     await alice2.attendreTexte(attendu);
     expect(
@@ -563,10 +563,10 @@ describe("routes internes de main : accès interne (boucle locale et jeton inter
     ).toEqual({
       ok: true,
     });
-    await bob.attendreTexte('"ref_id": "r-1"');
-    expect([bob.texte(), admin.texte()].map((t) => t.includes('"user_id": 1,'))).toEqual([false, false]);
+    await bob.attendreTexte('"ref_id":"r-1"');
+    expect([bob.texte(), admin.texte()].map((t) => t.includes('"user_id":1,'))).toEqual([false, false]);
     expect(admin.texte()).not.toContain("notification");
-    expect(alice.texte()).not.toContain('"user_id": 2');
+    expect(alice.texte()).not.toContain('"user_id":2');
     expect(b.evt.canal?.dernierSeq).toBe(seq);
   });
 });

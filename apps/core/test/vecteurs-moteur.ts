@@ -66,3 +66,13 @@ export function rejouer(f: () => unknown, attendu: Attendu, contexte: string): v
 export function astral(valeur: unknown): boolean {
   return /[\u{10000}-\u{10FFFF}]/u.test(JSON.stringify(valeur));
 }
+
+/** JSON text in one spelling with its keys in order, so a recording in Python's spelling (`", "`, `1.0`, `é`) compares with a native writer's; text that is not JSON is returned as is. */
+export function jsonInOneSpelling(text: string): string {
+  try {
+    return JSON.stringify(JSON.parse(text));
+  } catch (e) {
+    if (e instanceof SyntaxError) return text;
+    throw e;
+  }
+}

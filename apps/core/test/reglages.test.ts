@@ -426,6 +426,12 @@ describe.each(MOTEURS)("différentiel contre create_app() (%s)", (moteur) => {
       if (MCP_NON_MIGRES.has(i)) voulu.corps = corpsMcpNonMigre(voulu.corps) as typeof voulu.corps;
       if (HUGE_NUMBER_TEXT_PREFS.has(i))
         voulu.corps = withDefaultImagePrefs(voulu.corps) as typeof voulu.corps;
+      // The recording spells token dates as Python floats (`1.0`); the token routes serve numbers (`1`).
+      if (e.p?.startsWith("/api/tokens") && typeof voulu.corps === "string")
+        voulu.corps = voulu.corps.replace(
+          /("(?:created_at|expires_at|last_used_at)":)(-?\d+)\.0(?=[,}])/gu,
+          "$1$2",
+        ) as typeof voulu.corps;
       if (pyJsonDumps(obtenu) !== pyJsonDumps(voulu))
         ecarts.push(
           `${i} ${e.mode ?? ""} ${e.u ?? "-"} ${e.m} ${e.p}\n  attendu ${pyJsonDumps(voulu).slice(0, 1500)}\n  obtenu  ${pyJsonDumps(obtenu).slice(0, 1500)}`,

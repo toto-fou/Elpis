@@ -2,7 +2,7 @@
 /** apps/core/src/jobs/magasin.ts — tables `shell_jobs` et `shell_job_events` : commandes et sous-agents en fond enregistrés sous limites atomiques, états, événements dédoublonnés `(job_id, seq)`, prise atomique des non livrés, listes, purges. */
 import { randomBytes } from "node:crypto";
 
-import { bestEffort, estDict, pyJsonLoads } from "@elpis/common";
+import { bestEffort, estDict, parseStoredJson } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Base, Executeur } from "@elpis/db";
 
@@ -667,7 +667,7 @@ export async function lireConversation(
   const r = await x.get("SELECT title, meta_json FROM chats WHERE id=? AND user_id=?", [chatId, uid]);
   if (!r) return null;
   const m = bestEffort("[jobs] parse chat meta", () =>
-    typeof r["meta_json"] === "string" && r["meta_json"] ? pyJsonLoads(r["meta_json"]) : {},
+    typeof r["meta_json"] === "string" && r["meta_json"] ? parseStoredJson(r["meta_json"]) : {},
   );
   const meta: Dict = estDict(m) ? m : {};
   return { title: String(r["title"] ?? ""), meta };

@@ -14,7 +14,7 @@ const entryList = z
 /** A write the journal can name: a non-empty `op` token, the lists of entries before and after (absent or `null` mean none). */
 export const journalRecordSchema = z.object({
   op: z.string().min(1),
-  /** Not read: sent to the console as the file holds it (a whole-number float keeps its `.0`). */
+  /** Not read: sent to the console as the file holds it. */
   ts: z.unknown().optional(),
   action: optionalText,
   store: optionalText,

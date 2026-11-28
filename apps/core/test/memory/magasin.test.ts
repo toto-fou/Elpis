@@ -19,7 +19,7 @@ import path from "node:path";
 import { setTimeout as dormir } from "node:timers/promises";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
-import { strPy, isErrno } from "@elpis/common";
+import { isErrno } from "@elpis/common";
 import { surchargerConfig } from "@elpis/config";
 import { VerrouFichier } from "@elpis/locks";
 
@@ -139,12 +139,12 @@ describe("magasin : verrous bornés", () => {
     expect(await readFile(s.path, "utf8")).toBe("deux");
   });
 
-  it("usagePct est un flottant de Python", async () => {
+  it("usage percentage: a number rounded to one decimal, 0 without a limit", async () => {
     const d = await tmp();
     await new MarkdownStore(path.join(d, "MEMORY.md"), 10).add("12345");
-    const pct = await new MarkdownStore(path.join(d, "MEMORY.md"), 10).usagePct();
-    expect(strPy(pct)).toBe("50.0");
-    expect(strPy((await new MarkdownStore(path.join(d, "MEMORY.md"), 0).add("x")).usage_pct)).toBe("0.0");
+    expect(await new MarkdownStore(path.join(d, "MEMORY.md"), 10).usagePct()).toBe(50);
+    expect(await new MarkdownStore(path.join(d, "MEMORY.md"), 3).usagePct()).toBe(166.7);
+    expect((await new MarkdownStore(path.join(d, "MEMORY.md"), 0).add("x")).usage_pct).toBe(0);
   });
 
   it("l'id rendu préfixe la première ligne de l'entrée seulement", async () => {

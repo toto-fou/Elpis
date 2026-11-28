@@ -115,8 +115,8 @@ describe("SuiviJournalStaff", () => {
       }),
     );
     expect((await premier).value).toBe(
-      '{"type": "log", "message": "[admin/app] ligne \\u00e9mise ailleurs", "level": "WARNING", ' +
-        '"category": "app", "service": "admin", "ts": 1.5}',
+      '{"type":"log","message":"[admin/app] ligne émise ailleurs","level":"WARNING",' +
+        '"category":"app","service":"admin","ts":1.5}',
     );
     expect(ordinaire.taille).toBe(0);
     await staff.return();

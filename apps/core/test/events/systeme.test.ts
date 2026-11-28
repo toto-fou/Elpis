@@ -95,7 +95,7 @@ describe("routage (test_system_events_notifications)", () => {
     };
     bus.fanout({ type: "restart", message: compteur });
     expect(appels).toBe(1);
-    for (const f of files) expect(f.retirer()).toBe('{"type": "restart", "message": "m"}');
+    for (const f of files) expect(f.retirer()).toBe('{"type":"restart","message":"m"}');
   });
 
   it("un message non sérialisable est jeté sans casser le bus", () => {
@@ -104,7 +104,7 @@ describe("routage (test_system_events_notifications)", () => {
     cyclique["moi"] = cyclique;
     expect(bus.fanout(cyclique)).toBeNull();
     bus.broadcast({ type: "y" });
-    expect(files[0]?.contenu()).toEqual(['{"type": "y"}']);
+    expect(files[0]?.contenu()).toEqual(['{"type":"y"}']);
   });
 });
 
@@ -155,14 +155,14 @@ describe("saturation et sentinelle (test_system_events_queue_full)", () => {
 });
 
 describe("flux d'un client", () => {
-  it("le texte déjà sérialisé passe tel quel, un objet est sérialisé comme json.dumps", async () => {
+  it("text already serialized passes as is, an object is written as compact JSON", async () => {
     const bus = new SystemEvents();
     const flux = bus.listen({ userId: 1 });
     const attente = premier(flux);
     bus.broadcast({ type: "restart", message: "é" });
-    expect((await attente).value).toBe('{"type": "restart", "message": "\\u00e9"}');
+    expect((await attente).value).toBe('{"type":"restart","message":"é"}');
     bus.disconnectUser(1, { type: "session_expired", n: [1.5, null] });
-    expect((await flux.next()).value).toBe('{"type": "session_expired", "n": [1.5, null]}');
+    expect((await flux.next()).value).toBe('{"type":"session_expired","n":[1.5,null]}');
     expect((await flux.next()).done).toBe(true);
   });
 
@@ -189,7 +189,7 @@ describe("flux d'un client", () => {
       },
     });
     const attente = premier(flux);
-    expect((await attente).value).toBe('{"type": "session_expired"}');
+    expect((await attente).value).toBe('{"type":"session_expired"}');
     expect((await flux.next()).done).toBe(true);
     expect(bus.nombreClients).toBe(0);
     etat = "expire";
@@ -198,7 +198,7 @@ describe("flux d'un client", () => {
       validityCheck: valide,
     });
     const attente2 = premier(autre);
-    expect((await attente2).value).toBe('{"type": "session_expired"}');
+    expect((await attente2).value).toBe('{"type":"session_expired"}');
     expect((await autre.next()).done).toBe(true);
     expect(bus.nombreClients).toBe(0);
   });
@@ -220,10 +220,10 @@ describe("flux d'un client", () => {
     const bus = new SystemEvents();
     const avant = bus.listen({ userId: 1 });
     expect(bus.fermer({ type: "worker_recycling" })).toBe(1);
-    expect((await avant.next()).value).toBe('{"type": "worker_recycling"}');
+    expect((await avant.next()).value).toBe('{"type":"worker_recycling"}');
     expect((await avant.next()).done).toBe(true);
     const apres = bus.listen({ userId: 2, isStaff: true });
-    expect((await apres.next()).value).toBe('{"type": "worker_recycling"}');
+    expect((await apres.next()).value).toBe('{"type":"worker_recycling"}');
     expect((await apres.next()).done).toBe(true);
     expect(bus.nombreClients).toBe(0);
   });
@@ -286,8 +286,8 @@ describe("relais vers le canal interne", () => {
     bus.broadcast({ type: "notification", data: {} });
     bus.broadcast({ type: "notification", data: { user_id: 4 } });
     expect(relayes.map(([, d]) => d)).toEqual([
-      '{"type": "model_status", "data": {"n": 1}}',
-      '{"type": "notification", "data": {"user_id": 4}}',
+      '{"type":"model_status","data":{"n":1}}',
+      '{"type":"notification","data":{"user_id":4}}',
     ]);
     retirer();
     bus.broadcast({ type: "restart" });
@@ -300,9 +300,9 @@ describe("relais vers le canal interne", () => {
     const attente = premier(flux);
     bus.broadcast(
       { type: "restart", message: "x" },
-      { relais: false, donnees: '{"type": "restart", "message": "x"}' },
+      { relais: false, donnees: '{"type":"restart","message":"x"}' },
     );
-    expect((await attente).value).toBe('{"type": "restart", "message": "x"}');
+    expect((await attente).value).toBe('{"type":"restart","message":"x"}');
     await flux.return();
   });
 
@@ -316,7 +316,7 @@ describe("relais vers le canal interne", () => {
     const flux = bus.listen({ userId: 1 });
     const attente = premier(flux);
     bus.broadcast({ type: "restart" });
-    expect((await attente).value).toBe('{"type": "restart"}');
+    expect((await attente).value).toBe('{"type":"restart"}');
     await attendreQue(() => recus.length === 1);
     await flux.return();
   });

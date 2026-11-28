@@ -2,7 +2,7 @@
 /** apps/core/src/images/sdcpp.ts — API native `/sdcpp/v1` de sd-server : soumission, sondage du job (file, avancée réelle), annulation. */
 import { randomInt } from "node:crypto";
 
-import { arrondiPy, FlottantPy, trimEndChars } from "@elpis/common";
+import { arrondiPy, trimEndChars } from "@elpis/common";
 
 import { journal } from "../journal";
 import { CancelledError } from "../llm/client-http";
@@ -142,9 +142,7 @@ export class SdcppProvider implements ImageProvider {
       if (req.editMode === "ref") p["ref_images"] = [dataUrl(req.initImage)];
       else {
         p["init_image"] = dataUrl(req.initImage);
-        p["strength"] = new FlottantPy(
-          arrondiPy(Math.min(Math.max(req.strength !== 0 ? req.strength : 0.75, 0.05), 1.0), 2),
-        );
+        p["strength"] = arrondiPy(Math.min(Math.max(req.strength !== 0 ? req.strength : 0.75, 0.05), 1.0), 2);
       }
     }
     return p;

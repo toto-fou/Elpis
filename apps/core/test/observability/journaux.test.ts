@@ -96,12 +96,15 @@ describe("journal commun rejoué contre le Python", () => {
     const lignes = readFileSync(chemin, "utf8").split("\n");
     expect(lignes.pop()).toBe("");
     expect(normaliser(lignes.shift() as string)).toBe(
-      '{"ts": 1799999999.0, "service": "main", "level": "INFO", "category": "system", ' +
+      '{"ts": 1799999999, "service": "main", "level": "INFO", "category": "system", ' +
         `"message": "Service 'main' starting (pid=${process.pid})", "logger": "access_logging", "pid": 4242}`,
     );
     // Deviation: a message is cut at 2000 UTF-16 units, the recording cut at 2000 code points; only the all-astral message differs.
+    // The recording spells a whole-second timestamp as a Python float (`1.0`); the line writes it as an integer.
     const cutInUnits = (ligne: string): string =>
-      ligne.replace(/[\u{10000}-\u{10ffff}]{1001,}/gu, (run) => safeSlice(run, 0, 2000));
+      ligne
+        .replace(/[\u{10000}-\u{10ffff}]{1001,}/gu, (run) => safeSlice(run, 0, 2000))
+        .replace(/^\{"ts": (-?\d+)\.0,/u, '{"ts": $1,');
     expect(lignes.map(normaliser)).toEqual(S.evenements.map(cutInUnits));
   });
 

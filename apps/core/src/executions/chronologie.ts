@@ -3,21 +3,18 @@
 import {
   BLANC_PY,
   bestEffort,
-  ErreurJsonPy,
   estDict,
   motifPy,
   pyJsonDumps,
-  pyJsonLoads,
   readEach,
   readOne,
-  versFlottantPy,
   safeSlice,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Executeur } from "@elpis/db";
 
 import { getChat } from "../chat/stockage";
-import { getRun, lignePy } from "./registre";
+import { getRun } from "./registre";
 import {
   historyEntrySchema,
   readToolCalls,
@@ -78,6 +75,7 @@ export async function enfants(x: Executeur, runId: string, profondeur = 0): Prom
   return rendu;
 }
 
+/** Tool calls and results come from the chat history, decoded with float wrappers and long integers: shown with the serializer paired with that decoder. */
 const jsonPy = (v: unknown): string => pyJsonDumps(v, { ensureAscii: false });
 
 /** `_argument_principal` : l'argument qui résume l'appel (commande, chemin, requête…), tronqué. */
@@ -85,8 +83,8 @@ export function argumentPrincipal(argumentsBruts: unknown): string {
   if (argumentsBruts === null || argumentsBruts === undefined) return "";
   const args = bestEffort(
     "[executions] parse tool arguments",
-    () => (typeof argumentsBruts === "string" ? pyJsonLoads(argumentsBruts) : argumentsBruts),
-    (e) => e instanceof ErreurJsonPy,
+    () => (typeof argumentsBruts === "string" ? (JSON.parse(argumentsBruts) as unknown) : argumentsBruts),
+    (e) => e instanceof SyntaxError,
   );
   if (args === undefined) return safeSlice(String(argumentsBruts), 0, ARGUMENT_MAX);
   if (!estDict(args)) {
@@ -155,7 +153,7 @@ export async function timeline(x: Executeur, run: Dict): Promise<Dict> {
     const debut = t.ts - Math.trunc(t.duration_ms) / 1000.0;
     evenements.push({
       at: debut,
-      event: { type: "llm", at: versFlottantPy(debut), ...lignePy("usage_events", u) },
+      event: { type: "llm", at: debut, ...u },
     });
   }
   const appels =
@@ -173,8 +171,8 @@ export async function timeline(x: Executeur, run: Dict): Promise<Dict> {
       at: debut,
       event: {
         type: "tool",
-        at: versFlottantPy(debut),
-        ...lignePy("tool_call_metrics", r),
+        at: debut,
+        ...r,
         argument: detail["argument"] ?? "",
         result: detail["result"] ?? "",
       },
@@ -190,7 +188,7 @@ export async function timeline(x: Executeur, run: Dict): Promise<Dict> {
       at: debut,
       event: {
         type: "child",
-        at: versFlottantPy(debut),
+        at: debut,
         run_id: child.id,
         kind: child.kind,
         status: child.status,

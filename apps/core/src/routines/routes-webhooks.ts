@@ -4,15 +4,12 @@ import { createHmac } from "node:crypto";
 import { Readable } from "node:stream";
 
 import {
-  ErreurJsonPy,
-  ErreurLecturePy,
   ErreurValidation,
   estDict,
   estErreurAnnulation,
   HttpError,
   intPy,
   lire,
-  pyJsonLoads,
   reprPy,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
@@ -87,16 +84,16 @@ function idDuChemin(req: FastifyRequest): number | null {
   }
 }
 
-/** `json.loads(raw.decode("utf-8", errors="replace")) or {}`, `{}` hors dict ou sur ValueError. */
+/** The delivered JSON object (bytes decoded with replacement); text that is not JSON, or not an object, is `{}`. */
 function lirePayload(brut: Buffer): Dict {
+  let v: unknown;
   try {
-    const v = pyJsonLoads(brut.toString("utf8"));
-    return estDict(v) ? v : {};
+    v = JSON.parse(brut.toString("utf8"));
   } catch (e) {
-    if (e instanceof ErreurJsonPy || (e instanceof ErreurLecturePy && e.nature !== "RecursionError"))
-      return {};
+    if (e instanceof SyntaxError) return {};
     throw e;
   }
+  return estDict(v) ? v : {};
 }
 
 /** Reason the routine's filter refuses the delivery, `null` when it passes; a filter that cannot be read lets nothing through. */

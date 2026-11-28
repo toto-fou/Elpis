@@ -11,7 +11,7 @@ import {
   ligneUtilisateur,
 } from "@elpis/auth";
 import type { PorteFraicheur } from "@elpis/auth";
-import { bestEffort, estDict, HttpError, pyJsonDumps } from "@elpis/common";
+import { bestEffort, estDict, HttpError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
 
@@ -219,7 +219,7 @@ function erreurAdmission(e: unknown): boolean {
 
 /** Enveloppe d'un sous-agent en fond perdu avec le process (redémarrage du core) : `task_id` à reprendre. */
 export function enveloppePerdue(taskId: string, agent: string): string {
-  return pyJsonDumps(
+  return JSON.stringify(
     err(
       "task_lost",
       `background sub-agent '${agent}' was interrupted by a restart of the server before its report`,
@@ -1030,7 +1030,7 @@ export class ServiceJobs {
       declencheur: "killed",
       taskId: childId,
       agent: String(j.detail["agent"] ?? ""),
-      enveloppe: pyJsonDumps(
+      enveloppe: JSON.stringify(
         err("task_cancelled", "background sub-agent stopped by the user (it was no longer running)", {
           ...(childId ? { task_id: childId } : {}),
         }),

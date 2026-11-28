@@ -67,7 +67,7 @@ describe("mesures d'une exécution", () => {
       3, 12, 0, 40,
     ]);
     expect([ligne["tool_families"], ligne["tool_errors"], ligne["files_changed"]]).toEqual([
-      '{"other": 1, "\\u00e9": 1}',
+      '{"other":1,"é":1}',
       1,
       2,
     ]);

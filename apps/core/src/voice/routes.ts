@@ -10,10 +10,8 @@ import {
   encodeUtf8Strict,
   estDict,
   fixePy,
-  FlottantPy,
   getPy,
   HttpError,
-  reprFlottant,
   splitPy,
   strPy,
   veritePy,
@@ -199,7 +197,7 @@ export function controleDebit(route: "transcribe" | "speak", uid: number): void 
 
 /** `_cle_cache` : tout ce qui change le son (moteur, format, modèle, voix, débit) et le texte, haché. */
 export function cleCache(texte: string, tts: TtsConfig): string {
-  const parties = [tts.endpoint_url, tts.format, tts.model, tts.voice, reprFlottant(tts.speed), texte];
+  const parties = [tts.endpoint_url, tts.format, tts.model, tts.voice, String(tts.speed), texte];
   return createHash("sha256")
     .update(encodeUtf8Strict(parties.join("\x1f")))
     .digest("hex")
@@ -243,11 +241,7 @@ function erreurHttp(e: VoiceError): HttpError {
 function repondreAnnotee(rep: FastifyReply, valeur: Dict): FastifyReply {
   const propre: Dict = {};
   for (const [k, v] of Object.entries(valeur))
-    propre[k] =
-      (typeof v === "number" && !Number.isFinite(v)) ||
-      (v instanceof FlottantPy && !Number.isFinite(v.valeur))
-        ? null
-        : v;
+    propre[k] = typeof v === "number" && !Number.isFinite(v) ? null : v;
   return reponseJsonPy(rep, propre);
 }
 

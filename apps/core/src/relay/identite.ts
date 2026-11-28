@@ -3,15 +3,7 @@
 import { compteSuspendu, corruptSettingsMessage, reglagesEnJson, storedSettingsFromText } from "@elpis/auth";
 import type { StoredSettings } from "@elpis/auth";
 import { chargerConfigBac } from "@elpis/sandbox/shared";
-import {
-  ErreurJsonPy,
-  ErreurLecturePy,
-  estDict,
-  HttpError,
-  pyJsonLoads,
-  pyJsonLoadsOctets,
-  reprPy,
-} from "@elpis/common";
+import { estDict, HttpError, parseStoredJson, reprPy } from "@elpis/common";
 import { creerIdentite, IDENTITY_HEADER, sign } from "@elpis/security";
 import type { Identity } from "@elpis/security";
 
@@ -72,20 +64,20 @@ export async function entetesRelais(
   };
 }
 
-/** `repr(exc)` d'une exception, sous son nom Python, pour le journal. */
+/** An error for the log: its name and message. */
 function reprErreur(e: unknown): string {
   if (!(e instanceof Error)) return String(e);
-  const nom =
-    e instanceof ErreurJsonPy ? "JSONDecodeError" : e instanceof ErreurLecturePy ? e.nature : e.name;
-  return `${nom}(${reprPy(e.message)})`;
+  return `${e.name}(${reprPy(e.message)})`;
 }
 
-/** Réglages relus pour être réécrits : JSON illisible → `{}` (ValueError de Python) ; trop imbriqué pour ce lecteur fidèle → l'erreur annule l'écriture au lieu de vider la ligne. */
+const STRICT_UTF8 = new TextDecoder("utf-8", { fatal: true });
+
+/** Stored settings read to be rewritten, forms of the old core included: text that is not JSON is `{}`, with an error trace. */
 function reglagesAEcrire(uid: number, brut: unknown): Record<string, unknown> {
   if (typeof brut !== "string" || !brut) return {};
   let valeur: unknown;
   try {
-    valeur = pyJsonLoads(brut);
+    valeur = parseStoredJson(brut);
   } catch (e) {
     if (!(e instanceof SyntaxError)) throw e;
     journal("users").error(corruptSettingsMessage(uid));
@@ -101,7 +93,7 @@ export async function enregistrerChoixBac(
   j: Journal = journal("sandbox-relay"),
 ): Promise<void> {
   try {
-    const profil = appliedNetworkProfile(pyJsonLoadsOctets(corps));
+    const profil = appliedNetworkProfile(JSON.parse(STRICT_UTF8.decode(corps)) as unknown);
     if (profil === null) return;
     const profils = new Set(chargerConfigBac().network_profiles.map((p) => p.id));
     const refus = (): void => j.warn(`profil ${reprPy(profil)} de l'hôte non enregistré (uid=${uid})`);

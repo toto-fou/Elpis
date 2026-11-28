@@ -10,15 +10,12 @@ import type { Dispatcher } from "undici";
 import {
   hostname,
   port,
-  pyJsonDumps,
-  pyJsonLoads,
   quoteLatin1,
   urljoin,
   urlparse,
   urlsplit,
   urlunparse,
   bestEffort,
-  ErreurLecturePy,
   safeSlice,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
@@ -101,15 +98,14 @@ function texte(octets: Buffer): string {
   return DECODEUR.decode(octets);
 }
 
-/** `json.loads(raw) if raw else {}`, `{"_raw": raw[:500]}` si ce n'est pas du JSON. */
+/** The reply as JSON, `{}` when empty, `{"_raw": <first 500 characters>}` when it is not JSON. */
 function corpsJson(octets: Buffer): unknown {
   const brut = texte(octets);
   if (!brut) return {};
   try {
-    return pyJsonLoads(brut);
+    return JSON.parse(brut);
   } catch (e) {
-    const pasJson = e instanceof SyntaxError || e instanceof RangeError || e instanceof ErreurLecturePy;
-    if (pasJson) return { _raw: safeSlice(brut, 0, 500) };
+    if (e instanceof SyntaxError) return { _raw: safeSlice(brut, 0, 500) };
     throw e;
   }
 }
@@ -197,7 +193,7 @@ export async function httpJson(url: string, options: OptionsHttp = {}): Promise<
   let methode = options.method ?? "GET";
   let charge: string | undefined;
   if (options.body !== undefined) {
-    charge = pyJsonDumps(options.body);
+    charge = JSON.stringify(options.body);
     if (!Object.keys(entetes).some((k) => k.toLowerCase() === "content-type"))
       entetes["Content-Type"] = "application/json";
   }

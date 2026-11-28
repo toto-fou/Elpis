@@ -73,8 +73,14 @@ const V = lireVecteurs<{
 /** Sérialisation à la Python : un flottant entier (`usage_pct` 0.0) s'écrit comme dans le vecteur. */
 const enJson = (v: unknown): unknown => JSON.parse(pyJsonDumps(v));
 
-/** Lignes du fichier telles quelles (octets compris), horodatage et identifiant d'écriture neutralisés comme le fait le script Python. */
-async function lignes(chemin: string): Promise<string[]> {
+/** A JSONL line read as JSON, its date and write id neutralized as the Python script does (compared on values: the recording is Python's spelling). */
+function neutral(line: string): unknown {
+  const v = JSON.parse(line) as Record<string, unknown>;
+  return { ...v, ...("ts" in v ? { ts: 0 } : {}), ...("op" in v ? { op: "OP" } : {}) };
+}
+
+/** The lines of the file, read with `neutral`. */
+async function lignes(chemin: string): Promise<unknown[]> {
   let texte: string;
   try {
     texte = await readFile(chemin, "utf8");
@@ -85,7 +91,7 @@ async function lignes(chemin: string): Promise<string[]> {
   return texte
     .split("\n")
     .filter((l) => l)
-    .map((l) => l.replace(/"ts": -?[0-9][0-9.e+-]*/u, '"ts": 0').replace(/"op": "[^"]*"/u, '"op": "OP"'));
+    .map(neutral);
 }
 
 /** Steps of the vectors that pin a tolerance of the function called directly (a value read after case folding or unquoting, a text, a number or a boolean standing for another type), refused or read otherwise by the tool schema: not replayed. */
@@ -214,15 +220,14 @@ describe("outils memory et session_search rejoués sur les vecteurs Python", () 
     for (const c of comptes) {
       const dossier = path.join(racine, c, "memory");
       expect(await lignes(path.join(dossier, ".journal.jsonl")), `journal de ${c}`).toEqual(
-        V.journaux[c] ?? [],
+        (V.journaux[c] ?? []).map(neutral),
       );
       const audit = await lignes(path.join(dossier, ".audit.jsonl"));
       if (comptesAstral.has(c))
-        expect(
-          audit.map((l) => sansCompteurs(JSON.parse(l))),
-          `audit de ${c}`,
-        ).toEqual((V.audits[c] ?? []).map((l) => sansCompteurs(JSON.parse(l))));
-      else expect(audit, `audit de ${c}`).toEqual(V.audits[c] ?? []);
+        expect(audit.map(sansCompteurs), `audit de ${c}`).toEqual(
+          (V.audits[c] ?? []).map((l) => sansCompteurs(neutral(l))),
+        );
+      else expect(audit, `audit de ${c}`).toEqual((V.audits[c] ?? []).map(neutral));
     }
   });
 });

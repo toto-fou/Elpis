@@ -4,7 +4,7 @@ import type { ServerResponse } from "node:http";
 
 import { ipDuClient } from "@elpis/auth";
 import type { Reseau, Session } from "@elpis/auth";
-import { bestEffort, estErreurPython, intPy, reprPy, safeSlice } from "@elpis/common";
+import { bestEffort, estErreurPython, reprPy, safeSlice } from "@elpis/common";
 import { racineDepot } from "@elpis/config";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 
@@ -166,7 +166,7 @@ function compteDeSession(requete: FastifyRequest): number | null {
     bestEffort("[observability] access log session account", () => {
       const s = (requete as { session?: Session | null }).session;
       const sid = s?.contenu()["user_id"];
-      return sid === undefined || sid === null ? null : intPy(sid);
+      return typeof sid === "number" && Number.isSafeInteger(sid) ? sid : null;
     }) ?? null
   );
 }

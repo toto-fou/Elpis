@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/observability/rapports.ts — rapport quotidien d'usage : instantané des widgets curés, stockage par jour, digest idempotent notifié aux admins (daily_report.py, daily_reports_store.py). */
-import { bestEffort, FlottantPy, intPy, pyJsonDumps, pyJsonLoads, strPy } from "@elpis/common";
+import { bestEffort, FlottantPy, pyJsonDumps, pyJsonLoads } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { getAllUsers } from "@elpis/auth";
 import type { Base, Executeur } from "@elpis/db";
@@ -103,7 +103,7 @@ export async function getDailyReport(x: Executeur, date: string): Promise<unknow
 /** `list_daily_reports` : dates et horodatages des rapports récents, sans leur contenu. */
 export async function listDailyReports(x: Executeur, limit = 60): Promise<Dict[]> {
   const rows = await x.all("SELECT date, created_at FROM daily_usage_reports ORDER BY date DESC LIMIT ?", [
-    intPy(limit),
+    Math.trunc(limit),
   ]);
   return rows.map((r) => ({
     date: r["date"],
@@ -148,14 +148,22 @@ export async function buildDailyReport(
   };
 }
 
+/** A widget value or unit as shown: text, or a number as its digits; `null` for anything else. */
+function shownText(v: unknown): string | null {
+  return typeof v === "string" || typeof v === "number" || typeof v === "bigint" || v instanceof FlottantPy
+    ? String(v)
+    : null;
+}
+
 /** `_val` : valeur affichable d'un KPI (avec unité), « — » si absente ou en erreur. */
 function valeurAffichee(widgets: unknown, wid: string): string {
   const d = widgets !== null && typeof widgets === "object" ? (widgets as Dict)[wid] : undefined;
   if (d === null || typeof d !== "object" || Array.isArray(d)) return "—";
   const w = d as Dict;
   if (Object.hasOwn(w, "error") || w["value"] === null || w["value"] === undefined) return "—";
-  const unit = w["unit"] ? strPy(w["unit"]) : "";
-  return `${strPy(w["value"])} ${unit}`.trim();
+  const value = shownText(w["value"]);
+  if (value === null) return "—";
+  return `${value} ${shownText(w["unit"]) ?? ""}`.trim();
 }
 
 /** `_summary_text` : corps court de la notification aux admins. */
@@ -172,9 +180,8 @@ export function summaryText(payload: Dict): string {
 
 /** `_date_to_ref_id` : `AAAA-MM-JJ` → `AAAAMMJJ` (lien vers ce rapport), `null` si la date est inattendue. */
 export function dateToRefId(date: string): number | null {
-  return (
-    bestEffort("[observability] report date ref", () => intPy(date.replaceAll("-", "")), isBadValue) ?? null
-  );
+  const digits = date.replaceAll("-", "");
+  return /^[0-9]+$/u.test(digits) ? Number(digits) : null;
 }
 
 /** `_notify_admins` : une notification « Rapport d'usage IA » par admin ou modérateur ; rend leur nombre. */
@@ -184,7 +191,7 @@ async function notifierAdmins(base: Base, date: string, payload: Dict): Promise<
   const refId = dateToRefId(date);
   const admins = (await getAllUsers(base)).filter((u) => [1, 2].includes(Number(u.is_admin)));
   for (const u of admins)
-    await pousserNotification(base, intPy(u.id), "daily_report", titre, {
+    await pousserNotification(base, u.id, "daily_report", titre, {
       body: corps,
       refType: "daily_report",
       refId,

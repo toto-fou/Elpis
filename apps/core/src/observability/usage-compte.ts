@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/observability/usage-compte.ts — métriques d'usage du compte courant, jamais d'un autre : chats, tokens, messages, routines (shared_infra/observability/routes_usage.py). */
-import { arrondiEntierPy, estErreurPython, FlottantPy, floatPy, intPy, veritePy } from "@elpis/common";
+import { arrondiEntierPy, estErreurPython, FlottantPy, intPy } from "@elpis/common";
 import { getUsernameById } from "@elpis/auth";
 import { jsonGet } from "@elpis/db";
 import type { Executeur } from "@elpis/db";
 
 import { journal } from "../journal";
+import { storedAmount, storedCount } from "./figures-schema";
 import { tokenBreakdown } from "./usage-registre";
 
 const log = journal("usage");
@@ -30,7 +31,7 @@ export function fenetreJours(brut: string): number {
 }
 
 function entier(v: unknown): number {
-  return intPy(veritePy(v) ? v : 0);
+  return storedCount(v, "account usage figure");
 }
 
 /** Corps de `GET /api/usage/me` pour le compte `uid` sur `days` jours ; messages comptés par `user_id` (le nom seulement pour les lignes sans identifiant, écart au Python) ; chaque agrégat en échec garde ses zéros. */
@@ -141,7 +142,7 @@ export async function usageDuCompte(
       [uid, since],
     );
     [rN, rOk, rErr] = [entier(row[0]), entier(row[1]), entier(row[2])];
-    [rIn, rOut, rAvg] = [entier(row[3]), entier(row[4]), floatPy(veritePy(row[5]) ? row[5] : 0)];
+    [rIn, rOut, rAvg] = [entier(row[3]), entier(row[4]), storedAmount(row[5], "routine duration")];
   } catch (e) {
     log.debug(`[usage] routines agg failed: ${String(e)}`);
   }

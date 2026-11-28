@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/observability/series.ts — séries temporelles : calendrier explicite des seaux (frise datée, seaux vides à 0), agrégats SQL et rendu Chart.js (shared_infra/observability/metrics/series.py). */
-import { arrondiPy, comparePointsDeCode, FlottantPy, intPy, strPy } from "@elpis/common";
+import { arrondiPy, comparePointsDeCode, FlottantPy } from "@elpis/common";
 import { config } from "@elpis/config";
 import { castInt, localStrftime, utcStrftime } from "@elpis/db";
 import type { Executeur, Valeur } from "@elpis/db";
 
 import { journal } from "../journal";
+import { storedLabel } from "./figures-schema";
 import { heureLocale, zoneNommee } from "./fuseau";
 import type { Zone } from "./fuseau";
 
@@ -216,7 +217,7 @@ export function toChart(
   const kind = o.kind ?? "line";
   const stacked = o.stacked ?? false;
   const index = new Map<unknown, number>(plan.keys.map((k, i) => [k, i]));
-  const series = [...data.entries()].sort(([a], [b]) => comparePointsDeCode(strPy(a), strPy(b)));
+  const series = [...data.entries()].sort(([a], [b]) => comparePointsDeCode(storedLabel(a, ""), storedLabel(b, "")));
   const datasets: Record<string, unknown>[] = series.map(([serie, points], i) => {
     const valeurs: unknown[] = plan.keys.map(() => new FlottantPy(0.0));
     for (const [cle, val] of points) {
@@ -227,7 +228,7 @@ export function toChart(
     }
     const c = couleur(i);
     const etiquettes = o.labelsMap ?? {};
-    const parDefaut = serie !== "" ? strPy(serie) : "Total";
+    const parDefaut = serie !== "" ? storedLabel(serie, "") : "Total";
     const label =
       typeof serie === "string" && Object.hasOwn(etiquettes, serie)
         ? (etiquettes[serie] as string)
@@ -274,5 +275,5 @@ export function toChart(
 
 /** `granularity_for` : horaire jusqu'à 48 h, journalier au-delà. */
 export function granularityFor(hours: number): "hour" | "day" {
-  return intPy(hours) <= 48 ? "hour" : "day";
+  return Math.trunc(hours) <= 48 ? "hour" : "day";
 }

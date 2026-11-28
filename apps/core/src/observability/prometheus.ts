@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/observability/prometheus.ts — exposition Prometheus de `/api/admin/metrics/prometheus` : jauges de la base, de l'usage par fenêtre, du système, du process et du serveur LLM (routes/admin/metrics.py). */
-import { arrondiPy, bestEffort, intPy, reprFlottant, strPy, veritePy, safeSlice } from "@elpis/common";
+import { arrondiPy, bestEffort, reprFlottant, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Executeur, Valeur } from "@elpis/db";
 import { egauxEnTempsConstant } from "@elpis/security";
 
 import { lastHeartbeatAt } from "./echantillonneur";
 import type { Echantillons } from "./echantillonneur";
+import { storedCount, storedFigure, storedLabel } from "./figures-schema";
 import type { SystemeMetriques } from "./providers/base";
 import { businessSql } from "./providers/usage";
 
@@ -35,7 +36,7 @@ export function scrapeAutorise(
 /** `_esc` : valeur de label sans antislash ni guillemet, retours et caractères de contrôle remplacés par une espace (une métrique par ligne), « unknown » si vide, 120 caractères au plus. */
 function echapper(v: unknown): string {
   return safeSlice(
-    strPy(veritePy(v) ? v : "unknown")
+    storedLabel(v, "unknown")
       .replaceAll("\\", "")
       .replaceAll('"', "")
       // eslint-disable-next-line no-control-regex -- retours et caractères de contrôle retirés d'une étiquette
@@ -46,17 +47,19 @@ function echapper(v: unknown): string {
 }
 
 function entier(v: unknown): number {
-  return intPy(veritePy(v) ? v : 0);
+  return storedCount(v, "scrape count");
 }
 
-/** `round(x, n)` d'un flottant écrit comme Python, `0` entier pour une valeur absente ou nulle. */
+/** `round(x, n)` d'un flottant écrit comme Python, `0` pour une valeur absente, nulle ou illisible. */
 function arrondiOuZero(v: unknown, n: number): string {
-  return veritePy(v) ? reprFlottant(arrondiPy(Number(v), n)) : "0";
+  const x = storedFigure(v, "scrape average");
+  return x === undefined || x === 0 ? "0" : reprFlottant(arrondiPy(x, n));
 }
 
-/** Âge (s) arrondi à 0,1 d'un horodatage, `-1` s'il n'y en a pas. */
+/** Âge (s) arrondi à 0,1 d'un horodatage, `-1` s'il n'y en a pas ou s'il est illisible. */
 function age(maintenant: number, quand: unknown): string {
-  return veritePy(quand) ? reprFlottant(arrondiPy(maintenant - Number(quand), 1)) : "-1";
+  const t = storedFigure(quand, "scrape timestamp");
+  return t === undefined || t === 0 ? "-1" : reprFlottant(arrondiPy(maintenant - t, 1));
 }
 
 export interface SourcesPrometheus {
@@ -75,22 +78,20 @@ async function jaugesBase(x: Executeur, lignes: string[]): Promise<void> {
   const jauge = (nom: string, aide: string, valeur: string): void => {
     lignes.push(`# HELP ${nom} ${aide}`, `# TYPE ${nom} gauge`, `${nom} ${valeur}`);
   };
-  jauge("elpis_users_total", "Total registered users", strPy(await un("SELECT COUNT(*) FROM users")));
+  jauge("elpis_users_total", "Total registered users", String(entier(await un("SELECT COUNT(*) FROM users"))));
   jauge(
     "elpis_chats_active",
     "Total active chats",
-    strPy(await un("SELECT COUNT(*) FROM chats WHERE archived=0")),
+    String(entier(await un("SELECT COUNT(*) FROM chats WHERE archived=0"))),
   );
   jauge(
     "elpis_messages_total",
     "Total assistant messages",
-    strPy(
-      await un(`
+    String(entier(await un(`
             SELECT COUNT(*) FROM metric_events
             WHERE event_type='message_sent'
               AND tags_json LIKE '%"role": "assistant"%'
-        `),
-    ),
+        `))),
   );
   const depuis24h = maintenant() - 86400;
   const depuis1h = maintenant() - 3600;
@@ -106,18 +107,14 @@ async function jaugesBase(x: Executeur, lignes: string[]): Promise<void> {
   jauge(
     "elpis_rag_hits_24h",
     "RAG queries in last 24 hours",
-    strPy(
-      await un("SELECT COUNT(*) FROM metric_events WHERE event_type='rag_hit' AND created_at>?", [depuis24h]),
-    ),
+    String(entier(await un("SELECT COUNT(*) FROM metric_events WHERE event_type='rag_hit' AND created_at>?", [depuis24h]))),
   );
   jauge(
     "elpis_tool_calls_24h",
     "Tool calls in last 24 hours",
-    strPy(
-      await un("SELECT COUNT(*) FROM metric_events WHERE event_type='tool_call' AND created_at>?", [
+    String(entier(await un("SELECT COUNT(*) FROM metric_events WHERE event_type='tool_call' AND created_at>?", [
         depuis24h,
-      ]),
-    ),
+      ]))),
   );
   for (const [nom, aide] of [
     ["elpis_tokens_total", "Tokens consumed over the window"],
@@ -199,20 +196,21 @@ function jaugesLlm(h: Dict, lignes: string[]): void {
   lignes.push(
     "# HELP elpis_llm_server_up LLM server reachable",
     "# TYPE elpis_llm_server_up gauge",
-    `elpis_llm_server_up ${veritePy(h["server_reachable"]) ? 1 : 0}`,
+    `elpis_llm_server_up ${h["server_reachable"] === true ? 1 : 0}`,
   );
   const kv = Object.hasOwn(h, "kv_cache") ? h["kv_cache"] : {};
   if (kv === null || typeof kv !== "object" || Array.isArray(kv)) throw new Error("kv_cache illisible");
   const k = kv as Dict;
   const total = Object.hasOwn(k, "total") ? k["total"] : 0;
-  if (typeof total !== "number" || !(total > 0)) return;
+  if (typeof total !== "number" || !Number.isFinite(total) || !(total > 0)) return;
   lignes.push("# HELP elpis_kv_cache_used KV cache slots used", "# TYPE elpis_kv_cache_used gauge");
-  if (!Object.hasOwn(k, "used")) throw new Error("KeyError: 'used'");
-  lignes.push(`elpis_kv_cache_used ${strPy(k["used"])}`);
+  const used = storedFigure(k["used"], "kv cache used");
+  if (used === undefined) throw new Error("kv_cache.used illisible");
+  lignes.push(`elpis_kv_cache_used ${used}`);
   lignes.push(
     "# HELP elpis_kv_cache_total KV cache slots total",
     "# TYPE elpis_kv_cache_total gauge",
-    `elpis_kv_cache_total ${strPy(total)}`,
+    `elpis_kv_cache_total ${total}`,
   );
 }
 
@@ -222,7 +220,7 @@ export async function textePrometheus(s: SourcesPrometheus): Promise<string> {
   try {
     await jaugesBase(s.base, lignes);
   } catch (e) {
-    lignes.push(`# Error: ${e instanceof Error ? e.message : strPy(e)}`);
+    lignes.push(`# Error: ${e instanceof Error ? e.message : String(e)}`);
   }
   lignes.push("# HELP elpis_cpu_percent CPU usage percent", "# TYPE elpis_cpu_percent gauge");
   lignes.push(`elpis_cpu_percent ${reprFlottant(s.cpuPourcent())}`);

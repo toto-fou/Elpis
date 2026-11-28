@@ -7,23 +7,20 @@ import {
   comparePointsDeCode,
   estDict,
   fixePy,
-  intPy,
   reprFlottant,
-  strPy,
-  veritePy,
   warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { config, readConfigJson } from "@elpis/config";
+import { config, configFile } from "@elpis/config";
 import { jsonGet, localStrftime, round as roundSql } from "@elpis/db";
 import type { Executeur } from "@elpis/db";
 
 import { gaugeUnionParams, gaugeUnionSql } from "../echantillonneur";
+import { storedAmount, storedCount, storedFigure, storedLabel } from "../figures-schema";
 import {
   avgMetric,
   countMetric,
   distinctUsers,
-  entierOu,
   fillState,
   flt,
   fournisseur,
@@ -39,18 +36,15 @@ import type { Fournisseur } from "./base";
 const GO = 1024 ** 3;
 const MO = 1024 ** 2;
 
-/** Valeur SQL REAL rendue en flottant Python, `None` gardé. */
+/** Valeur SQL REAL rendue en flottant Python, `null` gardé (absente ou illisible). */
 function flottantOuNul(v: unknown): unknown {
-  return v === null || v === undefined ? null : flt(Number(v));
-}
-
-function entier(v: unknown): number {
-  return intPy(veritePy(v) ? v : 0);
+  const n = storedFigure(v, "chart value");
+  return n === undefined ? null : flt(n);
 }
 
 async function compter(x: Executeur, sql: string): Promise<number> {
   const [r] = await x.valeurs(sql);
-  return entier(r?.[0]);
+  return storedCount(r?.[0], "count");
 }
 
 /** Taille lisible : Go à deux décimales, Mo ou Ko arrondis à l'unité. */
@@ -99,7 +93,7 @@ export async function procTrendChart(
     if (rows.length > labels.length) labels = rows.map((r) => r[0]);
     datasets.push({
       label,
-      data: rows.map((r) => flt(Number(r[1]))),
+      data: rows.map((r) => flt(storedAmount(r[1], "chart value"))),
       borderColor: `rgb(${color})`,
       backgroundColor: `rgba(${color},0.1)`,
       tension: 0.4,
@@ -131,7 +125,7 @@ async function hourlyChart(
     datasets: [
       {
         label,
-        data: rows.map((r) => (agg === "COUNT" ? r[1] : flottantOuNul(r[1]))),
+        data: rows.map((r) => (agg === "COUNT" ? storedCount(r[1], "chart count") : flottantOuNul(r[1]))),
         backgroundColor: `rgba(${color},0.7)`,
         borderRadius: 4,
       },
@@ -153,7 +147,7 @@ async function dailyChart(
             FROM metric_events WHERE event_type=? AND created_at>? GROUP BY d ORDER BY MIN(created_at) ASC`,
     [eventType, maintenant() - days * 86400],
   );
-  const ds: Dict = { label, data: rows.map((r) => r[1]) };
+  const ds: Dict = { label, data: rows.map((r) => storedCount(r[1], "chart count")) };
   if (chartType === "bar") Object.assign(ds, { backgroundColor: `rgba(${color},0.7)`, borderRadius: 4 });
   else
     Object.assign(ds, {
@@ -534,7 +528,7 @@ export function fournisseursMoteur(): Fournisseur[] {
           "SELECT COALESCE(SUM(cache_reported_calls), 0), COALESCE(SUM(cache_hit_calls), 0) FROM usage_events WHERE ts > ?",
           [maintenant() - h * 3600],
         );
-        const [requetes, servies] = [entier(row?.[0]), entier(row?.[1])];
+        const [requetes, servies] = [storedCount(row?.[0], "cache requests"), storedCount(row?.[1], "cache hits")];
         if (!requetes)
           return valeur("—", "aucune requête mesurée", "slate", "ph-recycle", {
             detail: `sur ${scopeLabel(h)}`,
@@ -557,15 +551,15 @@ export function fournisseursMoteur(): Fournisseur[] {
       color: "indigo",
       category: "performance",
       getData: async (c, s) => {
-        const hours = entierOu(veritePy(s) ? s : 24, 24);
+        const hours = s ? Math.trunc(s) : 24;
         const [row] = await c.base.valeurs(
           `SELECT model, COUNT(*) AS c FROM usage_events
                    WHERE ts > ? AND model NOT IN ('', 'rag', 'RAG')
                    GROUP BY model ORDER BY c DESC LIMIT 1`,
           [maintenant() - hours * 3600],
         );
-        const brut = row?.[0];
-        const nom = row && veritePy(brut) ? (strPy(brut).split("/").pop() ?? "") : "—";
+        const brut = storedLabel(row?.[0], "");
+        const nom = brut ? (brut.split("/").pop() ?? "") : "—";
         return valeur(nomCourt(nom), "modèle dominant", "indigo", "ph-robot");
       },
     }),
@@ -582,7 +576,7 @@ export function fournisseursMoteur(): Fournisseur[] {
       getData: async (c) => {
         try {
           const h = await c.santeLlm();
-          if (!veritePy(h["server_reachable"]))
+          if (h["server_reachable"] !== true)
             return {
               value: "Hors ligne",
               unit: "serveur",
@@ -592,7 +586,7 @@ export function fournisseursMoteur(): Fournisseur[] {
             };
           const modeles = Object.hasOwn(h, "models_loaded") ? h["models_loaded"] : [];
           let nom = "—";
-          if (veritePy(modeles)) {
+          if (Array.isArray(modeles) && modeles.length > 0) {
             const premier = (modeles as unknown[])[0];
             const id = estDict(premier) && Object.hasOwn(premier, "id") ? premier["id"] : undefined;
             if (typeof id !== "string") throw new Error("models_loaded illisible");
@@ -1007,8 +1001,8 @@ export function fournisseursMoteur(): Fournisseur[] {
           [maintenant() - 604800],
         );
         return {
-          labels: rows.map((r) => (veritePy(r[0]) ? "." + strPy(r[0]) : "autre")),
-          datasets: [{ data: rows.map((r) => r[1]), backgroundColor: COULEURS_EXT.slice(0, rows.length) }],
+          labels: rows.map((r) => (storedLabel(r[0], "") ? "." + storedLabel(r[0], "") : "autre")),
+          datasets: [{ data: rows.map((r) => storedCount(r[1], "chart count")), backgroundColor: COULEURS_EXT.slice(0, rows.length) }],
         };
       },
     }),
@@ -1031,7 +1025,7 @@ export function fournisseursMoteur(): Fournisseur[] {
           datasets: [
             {
               label: "Fichiers",
-              data: rows.map((r) => r[1]),
+              data: rows.map((r) => storedCount(r[1], "chart count")),
               backgroundColor: COULEURS_USER.slice(0, rows.length),
               borderRadius: 4,
             },
@@ -1067,7 +1061,7 @@ export function fournisseursMoteur(): Fournisseur[] {
           datasets: [
             ligneDonnees(
               "Actifs",
-              rows.map((r) => r[1]),
+              rows.map((r) => storedCount(r[1], "chart count")),
               "#10b981",
               "rgba(16,185,129,0.1)",
               4,
@@ -1089,10 +1083,10 @@ export function fournisseursMoteur(): Fournisseur[] {
           [maintenant() - 604800],
         );
         return {
-          labels: rows.map((r) => (veritePy(r[0]) ? r[0] : "?")),
+          labels: rows.map((r) => storedLabel(r[0], "?")),
           datasets: [
             {
-              data: rows.map((r) => r[1]),
+              data: rows.map((r) => storedCount(r[1], "chart count")),
               backgroundColor: ["#ef4444", "#f97316", "#f59e0b", "#84cc16", "#06b6d4", "#8b5cf6"],
             },
           ],
@@ -1117,7 +1111,7 @@ export function fournisseursMoteur(): Fournisseur[] {
           datasets: [
             ligneDonnees(
               "Messages",
-              rows.map((r) => r[1]),
+              rows.map((r) => storedCount(r[1], "chart count")),
               "#3b82f6",
               "rgba(59,130,246,0.1)",
               3,
@@ -1141,7 +1135,7 @@ export function fournisseursMoteur(): Fournisseur[] {
                 GROUP BY d ORDER BY MIN(created_at) ASC`,
           [cutoff],
         ))
-          nouveaux.set(strPy(r[0]), r[1]);
+          nouveaux.set(storedLabel(r[0], ""), storedCount(r[1], "chart count"));
         const archives = new Map<string, unknown>();
         try {
           for (const r of await c.base.valeurs(
@@ -1150,7 +1144,7 @@ export function fournisseursMoteur(): Fournisseur[] {
                     GROUP BY d ORDER BY MIN(archived_at) ASC`,
             [cutoff],
           ))
-            archives.set(strPy(r[0]), r[1]);
+            archives.set(storedLabel(r[0], ""), storedCount(r[1], "chart count"));
         } catch {
           archives.clear();
         }
@@ -1196,11 +1190,7 @@ export function fournisseursMoteur(): Fournisseur[] {
         tailles.push([
           "Uploads",
           await auMieux(async () => {
-            const app = readConfigJsonSur()["app"];
-            const cfg = veritePy(app) ? app : {};
-            if (!estDict(cfg)) throw new Error("app n'est pas un dict");
-            const dossier = Object.hasOwn(cfg, "upload_dir") ? cfg["upload_dir"] : "user_db/uploads";
-            return c.systeme.tailleDossier(strPy(dossier));
+            return c.systeme.tailleDossier(configFile().app.upload_dir);
           }),
         ]);
         tailles.push(["Logs", await auMieux(() => c.systeme.tailleDossier("user_db/logs"))]);
@@ -1219,7 +1209,4 @@ export function fournisseursMoteur(): Fournisseur[] {
   ];
 }
 
-/** `(read_config_json() or {})` : config.json illisible = dict vide. */
-function readConfigJsonSur(): Dict {
-  return bestEffort("[observability] read config.json", () => readConfigJson()) ?? {};
-}
+

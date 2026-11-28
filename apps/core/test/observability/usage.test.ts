@@ -136,8 +136,8 @@ function tour(kw: Kw): TourUsage {
     ...(kw["model"] !== undefined ? { model: kw["model"] as string } : {}),
     ...(kw["path"] !== undefined ? { path: kw["path"] as string } : {}),
     ...(kw["connector"] !== undefined ? { connector: kw["connector"] as string } : {}),
-    ...(kw["duration_ms"] !== undefined ? { durationMs: kw["duration_ms"] } : {}),
-    ...(kw["iterations"] !== undefined ? { iterations: kw["iterations"] } : {}),
+    ...(kw["duration_ms"] !== undefined ? { durationMs: kw["duration_ms"] as number } : {}),
+    ...(kw["iterations"] !== undefined ? { iterations: kw["iterations"] as number } : {}),
     ...(kw["status"] !== undefined ? { status: kw["status"] as string } : {}),
     ...(kw["error_kind"] !== undefined ? { errorKind: kw["error_kind"] as string } : {}),
     ...(kw["input_tokens"] !== undefined ? { inputTokens: kw["input_tokens"] as number } : {}),
@@ -364,13 +364,13 @@ describe.each(MOTEURS)("registre et magasins rejoués contre le Python (%s)", (m
         status: kw["status"] as string,
         durationMs: kw["duration_ms"] as number,
         errorShort: (kw["error_short"] as string | undefined) ?? null,
-        callId: kw["call_id"],
+        callId: kw["call_id"] as string | undefined,
         startedAt: (kw["started_at"] as number | undefined) ?? null,
         category: (kw["category"] as string | undefined) ?? null,
         exitCode: (kw["exit_code"] as number | undefined) ?? null,
         argsBytes: (kw["args_bytes"] as number | undefined) ?? null,
         resultBytes: (kw["result_bytes"] as number | undefined) ?? null,
-        nodeId: kw["node_id"],
+        nodeId: kw["node_id"] as string | undefined,
       });
     }
     expect(await lignes(t.base, "tool_call_metrics")).toEqual(R("appels"));

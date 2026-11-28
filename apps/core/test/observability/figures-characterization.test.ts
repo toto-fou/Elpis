@@ -46,7 +46,7 @@ const FORMS: readonly (readonly [string, unknown, unknown, string])[] = [
   ['"12"', "12", 12, "12"],
   ['" 40 "', " 40 ", 40, "40"],
   ['"+7"', "+7", 7, "7"],
-  ['"1.5"', "1.5", 0, "1"],
+  ['"1.5"', "1.5", 0, "0"],
   ['""', "", 0, "0"],
   ['"abc"', "abc", 0, "0"],
   ["FlottantPy(5)", new FlottantPy(5), 5, "5"],
@@ -57,21 +57,21 @@ const FORMS: readonly (readonly [string, unknown, unknown, string])[] = [
   ["1e21", 1e21, 1e21, "1000000000000000 M"],
 ];
 
-/** Forms that Python's int() read and nothing real writes: kept as today's outcome here, retired with the reader that stops reading them. */
-const ODD_FORMS: readonly (readonly [string, unknown, unknown, string])[] = [
-  ["true", true, 1, "1"],
-  ['"1_0"', "1_0", 10, "10"],
-  ["Arabic-Indic digits", "١٢", 12, "12"],
+/** Forms that Python's int() read and nothing real writes: read as absent (count 0). */
+const RETIRED_FORMS: readonly (readonly [string, unknown])[] = [
+  ["true", true],
+  ['"1_0"', "1_0"],
+  ["Arabic-Indic digits", "\u0661\u0662"],
 ];
 
-/** Non-finite numbers: the count readers raise, the token formatter prints them. */
-const NON_FINITE: readonly (readonly [string, number, string])[] = [
-  ["Infinity", Number.POSITIVE_INFINITY, "inf M"],
-  ["-Infinity", Number.NEGATIVE_INFINITY, "0"],
+/** Non-finite numbers: not figures, absent. */
+const NON_FINITE: readonly (readonly [string, number])[] = [
+  ["Infinity", Number.POSITIVE_INFINITY],
+  ["-Infinity", Number.NEGATIVE_INFINITY],
 ];
 
 describe("a count read from a stored row or a usage report", () => {
-  it.each([...FORMS, ...ODD_FORMS])("%s", (_name, value, count, formatted) => {
+  it.each(FORMS)("%s", (_name, value, count, formatted) => {
     expect(outcome(() => entierPositif(value))).toBe(count);
     expect(outcome(() => tokenBreakdown(value, 0).input)).toBe(count);
     expect(outcome(() => normalizeUsage({ prompt_tokens: value }).input_tokens)).toBe(count);
@@ -83,9 +83,9 @@ describe("a count read from a stored row or a usage report", () => {
     expect(fmtTokens(value)).toBe(formatted);
   });
 
-  it.each(NON_FINITE)("%s", (_name, value, formatted) => {
-    expect(outcome(() => entierPositif(value))).toBe(`${THROWS} OverflowError`);
-    expect(fmtTokens(value)).toBe(formatted);
+  it.each([...RETIRED_FORMS, ...NON_FINITE])("%s is absent", (_name, value) => {
+    expect(entierPositif(value)).toBe(0);
+    expect(fmtTokens(value)).toBe("0");
   });
 
   it("a usage report is read key by key: the OpenAI and the Anthropic spellings, the first non-zero one wins", () => {

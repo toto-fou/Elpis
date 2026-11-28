@@ -2,10 +2,28 @@
 /** apps/core/test/events/schemas.test.ts — the staff log line schema, the revocation id and the log rotation variables: each form gives its reading, and a proof over 10,000 seeded values. */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { brancherJournal } from "@elpis/common";
+
+import { cronMatches } from "../../src/events/cron";
 import { logRecordToEvent } from "../../src/events/journal-staff";
 import { staffLogLineSchema } from "../../src/events/log-line-schema";
 import { applySessionRevocation } from "../../src/events/revocation";
 import type { SystemEvents } from "../../src/events/systeme";
+
+const warn = vi.fn();
+brancherJournal(() => ({ debug: vi.fn(), info: vi.fn(), warn, error: vi.fn() }));
+
+describe("cron field that does not read", () => {
+  it("never fires and leaves one warning that does not repeat the text", () => {
+    warn.mockClear();
+    const now = new Date(2026, 5, 4, 10, 30);
+    expect(cronMatches("\u0663\u0660 secret-x * * *", now)).toBe(false);
+    expect(cronMatches("\u0663\u0661 secret-x * * *", now)).toBe(false);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0]?.[0])).toContain("cron_expr");
+    expect(String(warn.mock.calls[0]?.[0])).not.toContain("secret-x");
+  });
+});
 
 describe("staff log line", () => {
   it.each([

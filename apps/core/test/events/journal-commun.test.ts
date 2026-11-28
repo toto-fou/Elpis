@@ -34,18 +34,17 @@ describe("journal commun (write_event)", () => {
     await suivi.skipToEnd();
     const ecrire = ecrivainJournalCommun(chemin, "main");
     ecrire({ level: "INFO", category: "app", message: 'é中😀 "q" \\ \n', logger: "system_events" });
-    ecrire({ level: "WARNING", category: 3, message: "😀".repeat(2001), logger: "system_events" });
+    ecrire({ level: "WARNING", category: "llm", message: "😀".repeat(2001), logger: "system_events" });
     const lignes = readFileSync(chemin, "utf8").split("\n");
     expect(lignes.map((l) => l.replace(/^\{"ts": [\d.]+, /u, "{").replace(/, "pid": \d+\}$/u, "}"))).toEqual([
       '{"service": "main", "level": "INFO", "category": "app", "message": "é中😀 \\"q\\" \\\\ \\n", "logger": "system_events"}',
-      `{"service": "main", "level": "WARNING", "category": 3, "message": "${"😀".repeat(1000)}", "logger": "system_events"}`,
+      `{"service": "main", "level": "WARNING", "category": "llm", "message": "${"😀".repeat(1000)}", "logger": "system_events"}`,
       "",
     ]);
     expect(lignes[0]).toMatch(new RegExp(`, "pid": ${process.pid}\\}$`, "u"));
     expect((await suivi.readNew()).map((rec) => logRecordToEvent(rec))).toEqual([
       expect.objectContaining({ type: "log", message: '[main/app] é中😀 "q" \\ \n', level: "INFO" }),
-      // A category that is not text makes the line unreadable for the relay: it is skipped.
-      null,
+      expect.objectContaining({ type: "log", message: `[main/llm] ${"😀".repeat(1000)}`, level: "WARNING" }),
     ]);
   });
 

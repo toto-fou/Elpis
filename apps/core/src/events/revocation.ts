@@ -37,7 +37,7 @@ export async function applySessionRevocation(
   const brut = payload["uid"] ?? null;
   const uid = brut === null ? null : accountId(brut);
   if (uid === undefined) {
-    cibles.journal?.warn(`[session_revoked] uid invalide dans le payload (${typeof brut})`);
+    cibles.journal?.warn(`[session_revoked] invalid uid in the payload (${typeof brut})`);
     return null;
   }
   const expire: Message = { type: "session_expired" };

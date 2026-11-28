@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/events/cron.ts — `_cron_matches` : expression à 5 champs comparée à l'heure locale (lundi = 1 … dimanche = 7). */
-import { estBlancPy } from "@elpis/common";
+import { estBlancPy, warnThrottled } from "@elpis/common";
 
 /** `str.split()` sans séparateur : découpe sur les blancs de Python, sans morceau vide. */
 function decouperPy(texte: string): string[] {
@@ -20,9 +20,14 @@ function decouperPy(texte: string): string[] {
 
 const WHOLE_NUMBER = /^[+-]?[0-9]+$/u;
 
-/** A field number: ASCII digits with an optional sign; anything else is `null`. */
+/** A field number: ASCII digits with an optional sign; anything else is `null`, with one throttled warning (never the text). */
 function fieldNumber(text: string): number | null {
-  return WHOLE_NUMBER.test(text) ? Number(text) : null;
+  if (WHOLE_NUMBER.test(text)) return Number(text);
+  warnThrottled(
+    "[events] routine cron_expr",
+    new Error("a field does not read as a number: the routine never fires"),
+  );
+  return null;
 }
 
 function champCorrespond(motif: string, valeur: number): boolean {
@@ -34,8 +39,8 @@ function champCorrespond(motif: string, valeur: number): boolean {
   if (motif.includes("-")) {
     const bornes = motif.split("-");
     if (bornes.length !== 2) return false;
-    const [bas, haut] = [fieldNumber(bornes[0] ?? ""), fieldNumber(bornes[1] ?? "")];
-    return bas !== null && haut !== null && bas <= valeur && valeur <= haut;
+    const [low, high] = [fieldNumber(bornes[0] ?? ""), fieldNumber(bornes[1] ?? "")];
+    return low !== null && high !== null && low <= valeur && valeur <= high;
   }
   if (motif.includes(",")) {
     const numbers = motif.split(",").map(fieldNumber);

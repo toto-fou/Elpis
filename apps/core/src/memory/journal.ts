@@ -94,8 +94,8 @@ export async function get(memDir: string, op: string): Promise<JournalRecord | n
 /** An undo line for `op` exists; a line whose other fields do not read counts too: it stays declared. */
 export async function isUndone(memDir: string, op: string): Promise<boolean> {
   return (await objectLines(memDir)).some((rec) => {
-    const lien = undoLinkSchema.safeParse(rec);
-    return lien.success && lien.data.undo_of === op;
+    const link = undoLinkSchema.safeParse(rec);
+    return link.success && link.data.undo_of === op;
   });
 }
 

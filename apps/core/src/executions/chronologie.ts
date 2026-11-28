@@ -200,18 +200,18 @@ export async function timeline(x: Executeur, run: Dict): Promise<Dict> {
   }
   const filles = await enfants(x, rid);
   for (const e of filles) {
-    const fille = viewOf(e);
-    if (fille === null) continue;
-    const debut = fille.started_at;
-    const fin = fille.ended_at || debut;
+    const child = viewOf(e);
+    if (child === null) continue;
+    const debut = child.started_at;
+    const fin = child.ended_at || debut;
     evenements.push({
       at: debut,
       event: {
         type: "child",
         at: versFlottantPy(debut),
-        run_id: fille.id,
-        kind: fille.kind,
-        status: fille.status,
+        run_id: child.id,
+        kind: child.kind,
+        status: child.status,
         duration_ms: Math.trunc((fin - debut) * 1000),
       },
     });

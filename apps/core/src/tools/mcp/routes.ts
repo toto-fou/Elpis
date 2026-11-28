@@ -82,7 +82,7 @@ import { outilsSkill } from "./famille-skill";
 import { dependancesTodo } from "../todo";
 import { outilsTodo } from "../todo/mcp";
 
-interface DependancesMcp {
+export interface DependancesMcp {
   readonly base: Base;
 }
 
@@ -300,7 +300,7 @@ function causeDeConnexion(e: unknown): unknown {
 }
 
 /** `_probe_mcp` : connexion jetable hors pool, liste des outils, 20 s au plus ; jamais d'exception. */
-async function sonderMcp(cfg: ConfigMcp): Promise<Dict> {
+export async function sonderMcp(cfg: ConfigMcp): Promise<Dict> {
   let client: ClientMcp | null;
   try {
     client = resoudreClientMcp(cfg);
@@ -425,7 +425,7 @@ async function tester(dep: DependancesMcp, req: FastifyRequest): Promise<Dict> {
   return resultat;
 }
 
-function creerFamilleMcp(dep: DependancesMcp): Famille {
+export function creerFamilleMcp(dep: DependancesMcp): Famille {
   const route = (
     methode: "GET" | "POST" | "PUT" | "DELETE",
     chemin: string,
@@ -448,7 +448,7 @@ function creerFamilleMcp(dep: DependancesMcp): Famille {
 }
 
 /** Pré-chauffage des outils MCP au démarrage de main seul, en arrière-plan (`prewarm_mcp_pool`) ; `MCP_PREWARM=0` le coupe. */
-function brancherPrechauffageMcp(
+export function brancherPrechauffageMcp(
   mode: ModeApp,
   cycle: CycleDeVie,
   env: NodeJS.ProcessEnv = process.env,

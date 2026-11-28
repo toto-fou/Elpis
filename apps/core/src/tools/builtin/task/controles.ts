@@ -33,7 +33,7 @@ export interface PortsHoteTache {
 }
 
 /** Navigateur joignable mais sans place pour un enfant : la cause et ce que le modèle doit faire. */
-interface IndisponibiliteNavigateur {
+export interface IndisponibiliteNavigateur {
   raison: string;
   fix: string;
 }
@@ -153,7 +153,7 @@ export const hoteTacheParDefaut: PortsHoteTache = {
 };
 
 /** Compte dont l'hôte du bac reçoit le nettoyage : son identité signe l'enveloppe. */
-interface CompteNettoyage {
+export interface CompteNettoyage {
   readonly id: number;
   readonly username: string;
 }

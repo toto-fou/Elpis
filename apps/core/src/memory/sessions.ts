@@ -79,14 +79,14 @@ export async function sessionIndexMessages(
 const SNIPPET_TOKENS = 32;
 const EXCERPT_CHARS = 220;
 export const SEARCH_ROLES: readonly string[] = ["user", "assistant", "tool", "tool_call"];
-const MESSAGE_MAX_CHARS = 6000;
+export const MESSAGE_MAX_CHARS = 6000;
 
 /** Ponctuation ramenée à des espaces avant l'analyse, côté index (`pgFtsDocument`) et côté requête (`FTS_PUNCT` de _schema.py). */
 export const PONCTUATION_FTS = "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~«»‘’“”…–—·•";
 const PONCTUATION: ReadonlySet<string> = new Set(Array.from(PONCTUATION_FTS));
 
 /** Résultat de `session_search_snippets` : extrait autour des mots trouvés et titre du chat (`""` hors chat). */
-interface ExtraitSession {
+export interface ExtraitSession {
   ref: number;
   app: string;
   session_id: string;
@@ -97,7 +97,7 @@ interface ExtraitSession {
 }
 
 /** Résultat de `session_message_by_ref` : le passage entier, plafonné à `MESSAGE_MAX_CHARS`. */
-interface MessageSession {
+export interface MessageSession {
   ref: number;
   app: string;
   session_id: string;

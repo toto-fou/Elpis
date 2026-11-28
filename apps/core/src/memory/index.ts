@@ -59,10 +59,11 @@ export {
   ftsSnippetSql,
   ftsTerms,
   manualExcerpt,
+  MESSAGE_MAX_CHARS,
   SEARCH_ROLES,
   sessionIndexMessage,
   sessionIndexMessages,
   sessionMessageByRef,
   sessionSearchSnippets,
 } from "./sessions";
-export type { MessageAIndexer } from "./sessions";
+export type { ExtraitSession, MessageAIndexer, MessageSession } from "./sessions";

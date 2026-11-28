@@ -58,7 +58,7 @@ export interface AttributsCookie {
   max_age: number;
 }
 
-interface PortsHttps {
+export interface PortsHttps {
   main: number;
   admin: number;
 }

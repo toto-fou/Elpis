@@ -25,7 +25,7 @@ export const MAX_FILE_BYTES = 50_000;
 const LETTRES_TEMPORAIRES = "abcdefghijklmnopqrstuvwxyz0123456789_";
 
 /** Erreur du système de fichiers (OSError de Python), à distinguer d'une erreur de décodage. */
-function estErreurOs(e: unknown): boolean {
+export function estErreurOs(e: unknown): boolean {
   return typeof (e as { code?: unknown } | null)?.code === "string";
 }
 

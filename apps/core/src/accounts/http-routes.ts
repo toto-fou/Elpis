@@ -36,7 +36,7 @@ import { existe } from "../skills/chemins";
 import { corpsJsonValeurs, reponseJsonPy } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 
-const TAILLE_MAX_CONFIG = 200_000;
+export const TAILLE_MAX_CONFIG = 200_000;
 /** Corps de PUT /api/config : 200 000 caractères au plus une fois réécrit, marge pour l'UTF-8 et les échappements. */
 const CORPS_CONFIG_MAX = 2 * 1024 * 1024;
 
@@ -93,7 +93,7 @@ const PEREMPTION_MS = 1000;
 let cacheInstance: { cle: string; valeur: Dict; a: number } | null = null;
 
 /** `config_view()` en valeurs Python : relu si la clé `stat` change ou après une seconde ; vue partagée, jamais modifiée. */
-async function vueConfigInstance(chemin: string = config.CONFIG_JSON_PATH): Promise<Dict> {
+export async function vueConfigInstance(chemin: string = config.CONFIG_JSON_PATH): Promise<Dict> {
   let st: BigIntStats;
   try {
     st = await stat(chemin, { bigint: true });
@@ -111,7 +111,7 @@ async function vueConfigInstance(chemin: string = config.CONFIG_JSON_PATH): Prom
 }
 
 /** `_read_json_file` des routes : toute valeur JSON, `{}` si le fichier manque ou se lit mal. */
-async function lireJsonFichier(chemin: string): Promise<unknown> {
+export async function lireJsonFichier(chemin: string): Promise<unknown> {
   if (!(await existe(chemin))) return {};
   try {
     return pyJsonLoads(await lireTextePy(chemin));
@@ -122,7 +122,7 @@ async function lireJsonFichier(chemin: string): Promise<unknown> {
 }
 
 /** `_write_json_atomic` : `json.dumps(indent=2, ensure_ascii=False)` dans `<fichier>.tmp` puis renommage. */
-function ecrireJsonAtomique(chemin: string, valeur: unknown): void {
+export function ecrireJsonAtomique(chemin: string, valeur: unknown): void {
   const octets = encodeUtf8Strict(pyJsonDumps(valeur, { ensureAscii: false, indent: 2 }));
   mkdirSync(dirname(chemin), { recursive: true });
   const tmp = `${chemin}.tmp`;
@@ -130,7 +130,7 @@ function ecrireJsonAtomique(chemin: string, valeur: unknown): void {
   renameSync(tmp, chemin);
 }
 
-interface DependancesConfig {
+export interface DependancesConfig {
   readonly auth: DependancesAuth;
   /** Racine du projet (`PROJECT_ROOT`) : fichiers des comptes sous `user_db/configs/<uid>.json`. */
   readonly racine: string;
@@ -138,7 +138,7 @@ interface DependancesConfig {
   readonly uidSession?: (req: FastifyRequest) => Promise<number | null>;
 }
 
-function cheminConfigCompte(racine: string, uid: number): string {
+export function cheminConfigCompte(racine: string, uid: number): string {
   return join(racine, "user_db", "configs", `${uid}.json`);
 }
 

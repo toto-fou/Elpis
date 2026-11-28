@@ -8,7 +8,7 @@ import type { Journal } from "../journal";
 import { staffLogLineSchema } from "./log-line-schema";
 import type { Message, SystemEvents } from "./systeme";
 
-const STAFF_LOG_POLL_MS = 250;
+export const STAFF_LOG_POLL_MS = 250;
 
 function cle(rec: Message, nom: string, defaut: unknown): unknown {
   return Object.hasOwn(rec, nom) ? rec[nom] : defaut;
@@ -155,7 +155,7 @@ export class FileTail {
   }
 }
 
-interface OptionsSuiviJournal {
+export interface OptionsSuiviJournal {
   pollMs?: number;
   arret?: AbortSignal;
   journal?: Journal;

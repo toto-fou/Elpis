@@ -13,7 +13,7 @@ export type EvenementMcp =
   | { type: "partage"; avant: ConfigMcp | null }
   | { type: "manifeste" };
 
-type RappelInvalidation = (e: EvenementMcp) => void | Promise<void>;
+export type RappelInvalidation = (e: EvenementMcp) => void | Promise<void>;
 
 const rappels = new Set<RappelInvalidation>();
 const log = (): ReturnType<typeof journalDe> => journalDe("MCP_POOL");

@@ -22,6 +22,9 @@ export {
   ID_PREFIX,
   InvalidPair,
   listShared,
+  MAX_PAIR_NAME,
+  MAX_PAIR_VALUE,
+  MAX_PAIRS,
   mergePairs,
   mergePersonalMcp,
   normalizeSecret,
@@ -30,11 +33,13 @@ export {
   personalPublic,
   personalToConfig,
   prechaufferGardeUrl,
+  personalUrlBlockReason,
   publicId,
   rawShared,
   repriseHeritee,
   resolveConfig,
   resolveForAgents,
+  resolveMany,
   resolvePersonal,
   sanitizePairs,
   secretsDeJson,
@@ -54,8 +59,10 @@ export type {
   ChampsPartage,
   EtatSecrets,
   FusionPerso,
+  Heritage,
   LecteurFernet,
   Paire,
+  PartieSecrete,
   RepriseHeritee,
 } from "./serveurs";
 export * from "./coffre";
@@ -70,7 +77,7 @@ export {
   storedItems,
   unreadablePlaceholder,
 } from "./stored-server-schema";
-export type { StoredServer } from "./stored-server-schema";
+export type { StoredItem, StoredServer } from "./stored-server-schema";
 export * from "./origines";
 export * from "./delegation";
 export {
@@ -78,6 +85,7 @@ export {
   CLEANUP_INTERVAL_SEC,
   codeMessageMcp,
   DRAINAGE_S,
+  EntreeEvincee,
   estAnnulation,
   estConfigIntegree,
   estErreurTransport,
@@ -90,9 +98,20 @@ export {
   McpFileSaturee,
   messageErreur,
   metaText,
+  nomErreur,
   PoolMcp,
 } from "./pool";
-export type { ClientMcp, OptionsAppel, OptionsAppelClient, OptionsPool, OutilMcp, SurJournal } from "./pool";
+export type {
+  ClientMcp,
+  OptionsAppel,
+  OptionsAppelClient,
+  OptionsPool,
+  OutilMcp,
+  Progression,
+  ResoudreClient,
+  SurJournal,
+  SurProgression,
+} from "./pool";
 export {
   course,
   DelaiDepasse,

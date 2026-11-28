@@ -130,7 +130,7 @@ export async function todoStatusReminder(username: string, chatId: string | null
 }
 
 /** Canal du parent vers un enfant en fond (`task_send`) : messages prêts à poser avant la prochaine requête, conclusion demandée. */
-interface CanalParent {
+export interface CanalParent {
   recevoir(): string[];
   readonly conclure: AbortSignal;
 }

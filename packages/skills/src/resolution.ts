@@ -9,7 +9,7 @@ import { discoverSkills, slugifyName } from "./decouverte";
 import type { SkillSpec } from "./decouverte";
 
 /** `PATH_MAX` de Linux : au-delà, le noyau refuse le chemin (ENAMETOOLONG). */
-const PATH_MAX = 4096;
+export const PATH_MAX = 4096;
 
 /** Skill visible de l'appelant (perso de `dossierPerso` > global ; learned exclu) : id qualifié, puis nom exact, puis slug ; et la liste vue. */
 export async function resoudreSkill(

@@ -22,8 +22,8 @@ import { accesPerimeDe, COLONNES_IDENTITE, compteSuspendu, JOINTURE_IDENTITE } f
 import type { PorteFraicheur } from "./etat-compte";
 
 export const PREFIXES = { tools: "ept_", vision: "evt_" } as const;
-type TypeJeton = keyof typeof PREFIXES;
-const TYPES: readonly TypeJeton[] = ["tools", "vision"];
+export type TypeJeton = keyof typeof PREFIXES;
+export const TYPES: readonly TypeJeton[] = ["tools", "vision"];
 export const FAMILLES_EXTERNES: readonly string[] = ["fs", "shell", "git", "desktop", "browser", "skill_run"];
 export const VISION_TTL_S = 12 * 3600;
 const VISION_MAX_PAR_COMPTE = 20;
@@ -42,7 +42,7 @@ export interface Politique {
   max_per_user: number;
 }
 
-interface Jeton {
+export interface Jeton {
   id: number;
   user_id: number;
   kind: string;
@@ -170,7 +170,7 @@ function toToken(r: Row): Jeton {
   };
 }
 
-async function verifierQuota(x: Executeur, userId: number, pol: Politique, t: number): Promise<void> {
+export async function verifierQuota(x: Executeur, userId: number, pol: Politique, t: number): Promise<void> {
   const r = await x.get<{ n: number }>(
     "SELECT COUNT(*) AS n FROM tool_tokens WHERE user_id=? AND kind<>'vision' AND (expires_at IS NULL OR expires_at>?)",
     [userId, t],

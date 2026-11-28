@@ -34,9 +34,9 @@ export const AUTH_MODES = ["", "basic", "raw", "bearer", "header"] as const;
 export const HTTP_TYPES = ["sse", "http"] as const;
 export const DEFAULT_HEADER_NAME = "X-API-Key";
 
-const MAX_PAIRS = 20;
-const MAX_PAIR_NAME = 128;
-const MAX_PAIR_VALUE = 8192;
+export const MAX_PAIRS = 20;
+export const MAX_PAIR_NAME = 128;
+export const MAX_PAIR_VALUE = 8192;
 
 const NOM_ENTETE_RE = /^[A-Za-z0-9!#$%&'*+.^_`|~-]{1,128}$/;
 const NOM_ENV_RE = /^[A-Za-z_][A-Za-z0-9_]{0,127}$/;
@@ -338,7 +338,7 @@ export function signalerServeurIgnore(nom: unknown, motif: MotifSecretMcp): void
 
 // ── Reprise des champs d'avant le coffre (Fernet, clair) ─────────────────────
 
-type PartieSecrete = "auth" | "headers" | "env";
+export type PartieSecrete = "auth" | "headers" | "env";
 
 /** Champs d'avant le coffre : chiffrés (Fernet, ou clair selon leur schéma), clair hérité (`authorization`, `basic_auth`, `headers`/`env` en objet), jeton saisi resté stocké. */
 export const CLES_HERITEES: readonly string[] = [
@@ -361,7 +361,7 @@ const CLES_DES_PARTIES: Readonly<Record<PartieSecrete, readonly string[]>> = {
   env: ["env_enc", "extra_scheme"],
 };
 
-interface Heritage {
+export interface Heritage {
   /** Parties lisibles : Fernet déchiffré avec la clé actuelle, ou clair hérité. */
   valeur: SecretsServeur;
   /** Parties dont le chiffré est illisible (clé changée, donnée altérée, clé Fernet absente). */
@@ -878,7 +878,7 @@ export async function resolveConfig(
 }
 
 /** `resolveConfig` sur des ids publics, ordre préservé, inconnus, désactivés et illisibles jetés, une seule requête. */
-async function resolveMany(
+export async function resolveMany(
   base: Base,
   publicIds: unknown,
   contexte?: ContexteSecretMcp,
@@ -944,7 +944,7 @@ export function personalPublic(e: StoredServer, etat: EtatSecrets = etatSansSecr
 const verdicts = new Map<string, [number, string | null]>();
 
 /** Motif de refus de l'URL d'un serveur perso d'un non-admin (garde SSRF stricte), mémorisé 60 s ; garde absente = refus. */
-async function personalUrlBlockReason(u: string): Promise<string | null> {
+export async function personalUrlBlockReason(u: string): Promise<string | null> {
   const maintenant = performance.now() / 1000;
   const vu = verdicts.get(u);
   if (vu !== undefined && maintenant - vu[0] < 60) return vu[1];

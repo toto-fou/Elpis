@@ -75,7 +75,7 @@ const SID_CAPTURE = /^[A-Za-z0-9_-]{8,64}$/;
 const TTL_S = 24 * 3600;
 
 /** `PW_OWNERS_DIR`, sinon `<ELPIS_RUNTIME_DIR ou /tmp>/elpis_pw_owners` (partagé par tous les processus). */
-function pwOwnersDir(): string {
+export function pwOwnersDir(): string {
   return (
     process.env["PW_OWNERS_DIR"] ||
     pyJoin((process.env["ELPIS_RUNTIME_DIR"] ?? "").trim() || "/tmp", "elpis_pw_owners")

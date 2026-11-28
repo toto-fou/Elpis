@@ -23,9 +23,9 @@ import type { SousAgentHote } from "./sous-agent";
 import { traceFailure } from "./trace";
 
 export const IDENTITY_HEADER = "x-elpis-identity";
-const MAX_SKEW_S = 60;
+export const MAX_SKEW_S = 60;
 export const DELEGATION_AUDIENCE = "elpis-mcp";
-const REGISTRY_MAX = 2048;
+export const REGISTRY_MAX = 2048;
 
 /** Champs du dataclass Python (forme signée) ; `is_admin` : admin plein (== 1), jamais le modérateur ; `forced_network_profile_id` : imposition vue par main, `null` = non transmise ; `subagent` : type, id et session de navigateur d'un sous-agent (propre au TS). */
 export interface Identity {
@@ -287,11 +287,11 @@ function corpsVerifie(
   return corps;
 }
 
-interface OptionsSignature {
+export interface OptionsSignature {
   now?: number;
 }
 
-interface OptionsVerification {
+export interface OptionsVerification {
   now?: number;
   maxSkewS?: number;
 }

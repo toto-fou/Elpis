@@ -15,7 +15,7 @@ const log = journal("image");
 
 export const PREFS_DEFAULTS = { ratio: "1:1", side: 1024, n: 1, enhance: false } as const;
 
-type PrefsImage = { ratio: string; side: number; n: number; enhance: boolean };
+export type PrefsImage = { ratio: string; side: number; n: number; enhance: boolean };
 
 /** Le compte est-il dans un groupe autorisé (ou l'accès ouvert) ? Groupes illisibles : refus journalisé. */
 export async function userAllowed(

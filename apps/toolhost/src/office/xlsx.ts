@@ -15,11 +15,11 @@ import { decimalNumber, wholeNumber } from "./ooxml-numbers";
 import { AnalyseurXml, ErreurXml, nomLocal, parcourir } from "./xml";
 import type { ElementXml } from "./xml";
 
-const NS_REL = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}";
-const SST_MAX_ITEMS = 2_000_000;
-const SST_MAX_CHARS = 64 * 1024 * 1024;
-const STYLES_MAX_XF = 65_536;
-const HEAD_BYTES = 16 * 1024;
+export const NS_REL = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}";
+export const SST_MAX_ITEMS = 2_000_000;
+export const SST_MAX_CHARS = 64 * 1024 * 1024;
+export const STYLES_MAX_XF = 65_536;
+export const HEAD_BYTES = 16 * 1024;
 const BLOC_ITERPARSE = 16 * 1024;
 const BLOC_PARSE = 64 * 1024;
 
@@ -70,12 +70,12 @@ class SpreadsheetNumberError extends Error {
 }
 
 /** `XlsxError` : classeur illisible (partie absente, entités refusées). */
-class ErreurXlsx extends Error {
+export class ErreurXlsx extends Error {
   override name = "XlsxError";
 }
 
 /** `_Prefixed` : flux « en-tête déjà lu + reste ». */
-class FluxPrefixe {
+export class FluxPrefixe {
   private pos = 0;
   readonly tete: Buffer;
   private readonly reste: FluxMembre;
@@ -105,7 +105,7 @@ class FluxPrefixe {
 }
 
 /** `_safe_open` : partie XML refusée si son en-tête déclare des entités. */
-async function ouvrirSur(zf: ArchiveOffice, nom: string): Promise<FluxPrefixe> {
+export async function ouvrirSur(zf: ArchiveOffice, nom: string): Promise<FluxPrefixe> {
   const info = zf.info(nom);
   if (info === undefined) throw new ErreurXlsx(`partie absente : ${nom}`);
   const f = zf.ouvrirMembre(info);
@@ -193,7 +193,7 @@ export async function workbookPart(zf: ArchiveOffice): Promise<string> {
   return "xl/workbook.xml";
 }
 
-interface Feuille {
+export interface Feuille {
   name: string;
   hidden: boolean;
   member: string;
@@ -424,7 +424,7 @@ export function stripSections(code: string): string {
 const RETIRE_LITTERAUX = /"[^"]*"|\\[^\n]/gu;
 
 /** `_jour_et_horloge` : (un jour ?, une horloge ?) d'un code en minuscules ; `m` après une heure ou avant des secondes = minutes. */
-function jourEtHorloge(low: string): [boolean, boolean] {
+export function jourEtHorloge(low: string): [boolean, boolean] {
   const net = low.replace(RETIRE_LITTERAUX, "");
   let jour = /[yd]/u.test(net);
   let horloge = net.includes("h") || net.includes("s");
@@ -473,7 +473,7 @@ export class Format {
   }
 }
 
-const GENERAL = new Format("General");
+export const GENERAL = new Format("General");
 
 /** `compile_formats` : un `Format` par code distinct. */
 export function compileFormats(codes: readonly string[]): Format[] {
@@ -599,12 +599,12 @@ export function formatValue(
 }
 
 /** `_espace_du_flux` : espace de noms de la feuille, lu dans son en-tête. */
-function espaceDuFlux(tete: Buffer): string {
+export function espaceDuFlux(tete: Buffer): string {
   const m = XMLNS_RE.exec(tete.toString("latin1"));
   return m ? `{${Buffer.from(m[1] ?? "", "latin1").toString("utf8")}}` : "";
 }
 
-interface OptionsLignes {
+export interface OptionsLignes {
   readonly maxCols: number;
   readonly cellChars: number;
   readonly stopRow?: number;

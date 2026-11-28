@@ -51,8 +51,8 @@ export const ASSET_RE =
 const VERSION_RE = /^[0-9A-Za-z.+-]{1,20}$/;
 const LICENSE_RE = /^[A-Za-z0-9.+ ()-]{1,40}$/;
 
-const MAX_TOKEN_VALUE = 200;
-const MAX_TOKENS_PER_MODE = 300;
+export const MAX_TOKEN_VALUE = 200;
+export const MAX_TOKENS_PER_MODE = 300;
 export const MAX_CSS_BYTES = 256 * 1024;
 export const MAX_ASSET_BYTES = 2 * 1024 * 1024;
 export const MAX_ASSETS = 50;
@@ -67,10 +67,10 @@ export const EXTRA_FILES: readonly string[] = ["README.md", "LICENSE", "LICENSE.
 export const EDITEUR_CSS = "editeur.css";
 
 /** `.elpis-skin-self` désigne le skin lui-même dans sa feuille (réécrit au rendu). */
-const SELF_ID = "self";
+export const SELF_ID = "self";
 export const SELF_CLASS = `.elpis-skin-${SELF_ID}`;
 /** Classe des habillages personnels : un skin importé ne peut pas la prendre. */
-const ID_PERSO = "perso";
+export const ID_PERSO = "perso";
 
 const AT_RULES_OK: ReadonlySet<string> = new Set([
   "media",
@@ -141,7 +141,7 @@ function fallbackMascots(): MascotEntry[] {
   ];
 }
 
-function manifesteIntegres(): string {
+export function manifesteIntegres(): string {
   return pyJoin(config.PROJECT_ROOT, "frontend/css/skins/skins.json");
 }
 
@@ -149,7 +149,7 @@ export function dossierCssIntegres(): string {
   return pyJoin(config.PROJECT_ROOT, "frontend/css/skins");
 }
 
-function registreMascottes(): string {
+export function registreMascottes(): string {
   return pyJoin(config.PROJECT_ROOT, "frontend/assets/mascotte/mascottes.json");
 }
 
@@ -540,7 +540,7 @@ export function normalizeManifest(data: unknown, options: { hasCss?: boolean } =
 }
 
 /** The editor's and importer's length caps (UTF-16 units) on a normalised manifest: applied when a skin is created, imported or edited, never when a stored one is loaded. */
-function checkManifestLimits(norm: Manifest): void {
+export function checkManifestLimits(norm: Manifest): void {
   borner(norm.label, "Nom", MAX_LABEL_SKIN);
   borner(norm.description, "Description", MAX_DESC_SKIN);
   borner(norm.author, "Auteur", 80);

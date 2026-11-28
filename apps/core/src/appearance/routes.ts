@@ -43,7 +43,7 @@ import { utilisateur } from "../accounts/routes";
 import { reponseJsonPy } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 
-interface DependancesApparence {
+export interface DependancesApparence {
   readonly base: Executeur;
   readonly mode: ModeApp;
 }

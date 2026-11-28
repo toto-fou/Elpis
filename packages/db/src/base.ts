@@ -72,7 +72,7 @@ const CONTROLE = new Set(["BEGIN", "START", "COMMIT", "END", "ROLLBACK", "SAVEPO
 const EN_COURS = "transaction imbriquée encore en cours à la fin de sa parente";
 
 /** Les transactions passent par transaction()/ecriture() : un BEGIN brut laisserait une connexion partagée en transaction. */
-function verifierInstruction(sql: string): void {
+export function verifierInstruction(sql: string): void {
   const mot = firstWord(sql);
   if (CONTROLE.has(mot)) {
     throw new ErreurProgrammation(
@@ -82,7 +82,7 @@ function verifierInstruction(sql: string): void {
 }
 
 /** Comme verifierInstruction pour chaque instruction d'un script, sans entrer dans le corps d'un CREATE TRIGGER … BEGIN … END. */
-function verifierScript(script: string): void {
+export function verifierScript(script: string): void {
   let trigger = false;
   for (const instr of splitStatements(script)) {
     if (trigger) {

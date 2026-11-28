@@ -167,7 +167,7 @@ function messageDe(e: unknown): string {
 }
 
 /** Les groupes d'erreurs dépliés (`AggregateError`), comme `flatten_exc` sur les ExceptionGroup. */
-function flattenExc(e: unknown): unknown[] {
+export function flattenExc(e: unknown): unknown[] {
   const out: unknown[] = [e];
   const sous = champ(e, "errors");
   if (Array.isArray(sous)) for (const s of sous) out.push(...flattenExc(s));
@@ -225,7 +225,7 @@ export function urlSansSecret(url: string): string {
   }
 }
 
-const ADRESSE_MASQUEE = "(adresse masquée)";
+export const ADRESSE_MASQUEE = "(adresse masquée)";
 
 function motifLitteral(texte: string): string {
   return texte.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -665,7 +665,7 @@ export class ClientMcpSse extends ClientMcpReseau {
 }
 
 /** Familles du compte servies par le serveur MCP de ce process (entrée `inprocess`), sans saut réseau. */
-class ClientMcpEnProcessus extends ClientMcpReseau {
+export class ClientMcpEnProcessus extends ClientMcpReseau {
   private readonly cfg: ConfigMcp;
 
   constructor(cfg: ConfigMcp) {
@@ -698,7 +698,7 @@ const borneFamille = (signal: AbortSignal): AbortSignal =>
   delaiFamille === null ? signal : AbortSignal.any([signal, AbortSignal.timeout(delaiFamille)]);
 
 /** Panne d'une famille rendue à l'appel : jamais classée panne de transport, l'entrée (les autres familles) reste ouverte. */
-class ErreurFamille extends Error {
+export class ErreurFamille extends Error {
   override name = "ErreurFamille";
 }
 
@@ -1186,9 +1186,9 @@ export function brancherInvalidationOutils(): void {
 }
 
 /** Attentes (s) avant chaque nouvel essai des entrées intégrées encore injoignables au pré-chauffage. */
-const RELANCES_PRECHAUFFAGE_S: readonly number[] = [2, 5, 15, 30, 60];
+export const RELANCES_PRECHAUFFAGE_S: readonly number[] = [2, 5, 15, 30, 60];
 
-interface BilanPrechauffage {
+export interface BilanPrechauffage {
   connectees: number;
   outils: number;
   injoignables: string[];
@@ -1337,7 +1337,7 @@ export function pickToolPayload(resultat: ToolCallResult): unknown {
   return contenu.map((item) => (isTextBlock(item) ? item.text : contentBlockText(item))).join("\n\n");
 }
 
-interface OptionsExecution {
+export interface OptionsExecution {
   meta?: Dict | null;
   onProgress?: OptionsAppelClient["onProgress"];
   onLog?: SurJournal | null;

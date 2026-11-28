@@ -94,7 +94,7 @@ export function readStoredServer(raw: unknown, where = "mcp_servers"): StoredSer
 }
 
 /** One item of the stored list, in its position: an entry that reads, or an object that does not (as stored). */
-type StoredItem =
+export type StoredItem =
   { readonly entry: StoredServer } | { readonly unreadable: Readonly<Record<string, unknown>> };
 
 /** The stored list item by item, in order; what is not an object is left out. A document that is not a list gives no item (one warning). */

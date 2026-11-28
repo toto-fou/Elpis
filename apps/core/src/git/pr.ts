@@ -15,7 +15,7 @@ import { gardeGit } from "./garde";
 import { httpJson } from "./http";
 
 /** Ce que l'hôte envoie : dépôt distant, branches, titre, corps, brouillon ; jamais d'identifiant. */
-interface DemandePrHote {
+export interface DemandePrHote {
   readonly remote_url: string;
   readonly head: string;
   readonly base: string;

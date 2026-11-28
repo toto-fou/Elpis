@@ -76,7 +76,7 @@ class RestoreRefusedError extends Error {
 }
 
 /** `_dest_under` : destination d'une entrée prouvée sous `base`, liens résolus (zip-slip refusé). */
-function destSous(base: string, rel: string): string {
+export function destSous(base: string, rel: string): string {
   const racine = realpathPy(base);
   const dest = realpathPy(pyJoin(racine, rel));
   const dessous = racine === "/" ? dest !== "/" : dest.startsWith(`${racine}/`);
@@ -115,7 +115,7 @@ export function mkdirParentsPy(p: string): void {
 }
 
 /** `_restore_db_from` : `integrity_check` de la copie puis API de sauvegarde de SQLite vers la base vivante (verrous de SQLite respectés, WAL gardé). */
-async function restaurerBase(source: string, dbPath: string): Promise<void> {
+export async function restaurerBase(source: string, dbPath: string): Promise<void> {
   const src = new Database(source);
   try {
     const verdict = src.prepare("PRAGMA integrity_check").raw().get() as unknown[] | undefined;
@@ -173,7 +173,7 @@ const PREFIXES: Readonly<Record<Portee, readonly string[]>> = {
   mcp: ["mcp_custom_servers/"],
 };
 
-interface ResultatRestauration {
+export interface ResultatRestauration {
   restored: string[];
   errors: string[];
   dbReplaced: boolean;

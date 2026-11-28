@@ -19,7 +19,7 @@ const SANS_CACHE = {
   expires: "0",
 };
 
-interface OptionsJeton {
+export interface OptionsJeton {
   secret?: string;
   maintenant?: number;
 }

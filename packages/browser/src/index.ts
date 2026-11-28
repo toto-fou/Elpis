@@ -53,7 +53,15 @@ export {
   verrouAx,
   wipeAll,
 } from "./ax";
-export type { LireUrlSession, IdentifiantSite, IdentifiantsDesSites, Selecteur } from "./ax";
+export type {
+  LireUrlSession,
+  IdentifiantSite,
+  IdentifiantsDesSites,
+  NoeudDom,
+  PageDom,
+  Selecteur,
+  Suppressions,
+} from "./ax";
 export * from "./ax-actions";
 export {
   avecProprietaire,

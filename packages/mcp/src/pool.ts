@@ -33,13 +33,13 @@ export const EXCLUSIVITE_NETTOYAGE_S = 0.1;
 
 export type OutilMcp = Dict;
 
-interface Progression {
+export interface Progression {
   progress: number;
   total?: number | undefined;
   message?: string | undefined;
 }
 
-type SurProgression = (p: Progression) => void | Promise<void>;
+export type SurProgression = (p: Progression) => void | Promise<void>;
 /** Notification de log MCP (`{level, logger, data}`) rendue à l'appel qui l'a produite. */
 export type SurJournal = (params: Dict) => void | Promise<void>;
 
@@ -61,7 +61,7 @@ export interface ClientMcp {
   incomplet?(): boolean;
 }
 
-type ResoudreClient = (cfg: ConfigMcp) => ClientMcp | null;
+export type ResoudreClient = (cfg: ConfigMcp) => ClientMcp | null;
 
 /** L'appel n'a pas été exécuté : attente en file ou (re)connexion au-delà de sa borne ; jamais imputé à l'outil. */
 export class McpFileSaturee extends Error {
@@ -69,7 +69,7 @@ export class McpFileSaturee extends Error {
 }
 
 /** Sentinelle interne : l'entrée a été fermée entre sa lecture et la prise de sa garde ; la requête n'est jamais partie. */
-class EntreeEvincee extends Error {
+export class EntreeEvincee extends Error {
   override name = "_EntryEvicted";
 }
 
@@ -840,7 +840,7 @@ export class PoolMcp {
   }
 }
 
-function nomErreur(e: unknown): string {
+export function nomErreur(e: unknown): string {
   const n = champ(e, "name");
   return typeof n === "string" && n ? n : typeof e;
 }

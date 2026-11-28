@@ -109,7 +109,7 @@ export function sansCache(reponse: FastifyReply): FastifyReply {
 }
 
 /** Nœud de l'arbre de l'explorateur (`_arbre`). */
-interface Noeud {
+export interface Noeud {
   name: string;
   path: string;
   type: "folder" | "file";

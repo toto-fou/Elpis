@@ -251,7 +251,7 @@ const SCALES = new Map<string, number>([
 ]);
 
 /** Nombre lu et unité éventuellement reconnue (« % », « € »). */
-class Num {
+export class Num {
   readonly value: number | null;
   readonly unit: string | null;
   readonly coerced: boolean;

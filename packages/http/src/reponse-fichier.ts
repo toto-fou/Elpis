@@ -12,7 +12,7 @@ const JOURS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MOIS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const MILLIARD = 1_000_000_000n;
 
-type OptionsFichier = {
+export type OptionsFichier = {
   mediaType: string;
   filename?: string | null;
   contentDispositionType?: string;
@@ -40,7 +40,7 @@ export class PlageInsatisfiable extends Error {
 }
 
 /** `st_mtime` de Python : `sec + nsec * 1e-9` en double. */
-function mtimePy(mtimeNs: bigint): number {
+export function mtimePy(mtimeNs: bigint): number {
   let sec = mtimeNs / MILLIARD;
   let nsec = mtimeNs % MILLIARD;
   if (nsec < 0n) [sec, nsec] = [sec - 1n, nsec + MILLIARD];
@@ -54,7 +54,7 @@ function arrondiDemiPair(x: number): number {
 }
 
 /** `email.utils.formatdate(t, usegmt=True)` : secondes de `datetime.fromtimestamp` (microsecondes arrondies au pair). */
-function formatdateGmt(t: number): string {
+export function formatdateGmt(t: number): string {
   let ip = Math.trunc(t);
   const fp = arrondiDemiPair((t - ip) * 1e6);
   if (fp >= 1e6) ip += 1;

@@ -149,7 +149,7 @@ export interface TurnResources {
   readonly memManager: MemoryManager | null;
 }
 
-interface PlanRag {
+export interface PlanRag {
   readonly collections: readonly string[];
   readonly mode: ReglageRagChat["mode"];
   readonly topK: number;

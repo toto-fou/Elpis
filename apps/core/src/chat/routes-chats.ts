@@ -4,7 +4,6 @@ import { randomBytes } from "node:crypto";
 
 import { getUsernameById } from "@elpis/auth";
 import {
-  ErreurPython,
   estDict,
   getPy,
   HttpError,
@@ -19,6 +18,7 @@ import { COLLECTIONS_CHAT_RAG_MAX, REGLAGE_RAG_CHAT_DEFAUT } from "@elpis/contra
 import type { Base } from "@elpis/db";
 
 import {
+  isChatSaveRefusal,
   archiveChat,
   deleteAllChats,
   deleteChat,
@@ -288,8 +288,7 @@ export function creerFamilleChats(dep: DependancesChats): Famille {
           try {
             await upsertChat(base, uid, chatId, valeurSql(titre), messages, maintenant());
           } catch (e) {
-            if (e instanceof ErreurPython && e.type === "ValueError")
-              throw new HttpError(409, "chat_id already exists for another user");
+            if (isChatSaveRefusal(e)) throw new HttpError(409, "chat_id already exists for another user");
             throw e;
           }
           return { ok: true };

@@ -119,7 +119,15 @@ export {
   messageRmtree,
   stMtimePy,
 } from "./fichiers";
-export { fnmatchPy, normpathPy, pyJoin, pyParent, pyPath, realpathPy } from "./chemins";
+export {
+  fnmatchPy,
+  normpathPy,
+  pyJoin,
+  pyParent,
+  pyPath,
+  realpathPy,
+  UnresolvablePathError,
+} from "./chemins";
 export {
   bitsInterdits,
   dossierDeConfiance,
@@ -191,3 +199,4 @@ export type { AdresseIp, Reseau } from "./adresse-ip";
 export { sansFormule } from "./csv";
 export { bestEffort, bestEffortDetached, isErrno, resetWarnThrottle, warnThrottled } from "./errors";
 export { safeSlice, trimChars, trimEndChars, trimStartChars } from "./text-slicing";
+export { encodeUtf8Strict, Utf8EncodeError } from "./utf8-strict";

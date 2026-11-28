@@ -1,19 +1,12 @@
 // SPDX-License-Identifier: MIT
-/** packages/security/test/outils.test.ts — strict UTF-8 both ways and the ASCII test; `getPy` and `ouPy` of @elpis/common. */
+/** packages/security/test/outils.test.ts — strict UTF-8 decoding and the ASCII test; `getPy` and `ouPy` of @elpis/common. */
 import { describe, expect, it } from "vitest";
 
 import { getPy, ouPy } from "@elpis/common";
 
-import { decodeUtf8Strict, encodeUtf8Strict, estAscii, Utf8EncodeError } from "../src/outils";
+import { decodeUtf8Strict, estAscii } from "../src/outils";
 
 describe("strict UTF-8", () => {
-  it("refuses to encode a lone surrogate instead of writing U+FFFD", () => {
-    expect(() => encodeUtf8Strict("a\ud800")).toThrow(Utf8EncodeError);
-    expect(() => encodeUtf8Strict("\udfffa")).toThrow(Utf8EncodeError);
-    expect(encodeUtf8Strict("é😀").toString("hex")).toBe("c3a9f09f9880");
-    expect(encodeUtf8Strict("\ufeffA").toString("hex")).toBe("efbbbf41");
-  });
-
   it("decodes strictly and keeps a leading byte-order mark in the text", () => {
     expect(decodeUtf8Strict(Buffer.from("efbbbf41", "hex"))).toBe("\ufeffA");
     expect(decodeUtf8Strict(Buffer.from("41efbbbf", "hex"))).toBe("A\ufeff");

@@ -5,7 +5,8 @@ import { readFileSync, writeSync } from "node:fs";
 import {
   bestEffort,
   ErreurLecturePy,
-  ErreurPython,
+  ErreurDecodage,
+  UnresolvablePathError,
   estDict,
   isErrno,
   existePy,
@@ -38,7 +39,13 @@ export function ecrireTout(fd: number, donnees: Buffer): void {
 
 /** Failures a config read may legitimately hit: filesystem errors, undecodable or invalid files. */
 export function isExpectedReadError(e: unknown): boolean {
-  if (e instanceof ErreurPython || e instanceof ErreurLecturePy || e instanceof SyntaxError) return true;
+  if (
+    e instanceof ErreurDecodage ||
+    e instanceof UnresolvablePathError ||
+    e instanceof ErreurLecturePy ||
+    e instanceof SyntaxError
+  )
+    return true;
   return estErreurSysteme(e);
 }
 
@@ -82,14 +89,14 @@ export function resolvePath(p: string, defaut: string, racine: string): string {
 
 const DECODEUR_UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
-/** `open(chemin, encoding="utf-8").read()` : UTF-8 strict (ValueError comme UnicodeDecodeError), BOM gardé, fins de ligne universelles. */
+/** `open(chemin, encoding="utf-8").read()` : UTF-8 strict (`ErreurDecodage` sur un octet invalide), BOM gardé, fins de ligne universelles. */
 export function lireTextePy(chemin: string): string {
   const octets = readFileSync(chemin);
   let texte: string;
   try {
     texte = DECODEUR_UTF8.decode(octets);
   } catch {
-    throw new ErreurPython("ValueError", `'utf-8' codec can't decode ${chemin}: invalid UTF-8`);
+    throw new ErreurDecodage(`'utf-8' codec can't decode ${chemin}: invalid UTF-8`);
   }
   return texte.replace(/\r\n?/g, "\n");
 }

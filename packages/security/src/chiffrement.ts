@@ -13,14 +13,14 @@ import {
 } from "node:fs";
 import { dirname, isAbsolute } from "node:path";
 
-import { trimKeyText } from "@elpis/common";
+import { encodeUtf8Strict, trimKeyText } from "@elpis/common";
 import { UNREADABLE } from "@elpis/config";
 import { avecVerrouSync } from "@elpis/locks";
 
 import { Base64DecodeError, urlsafeB64Decode, urlsafeB64Encode } from "./base64";
 import { fsyncDirectory } from "./fsync-directory";
 import { egauxEnTempsConstant } from "./mots-de-passe";
-import { decodeUtf8Strict, encodeUtf8Strict } from "./outils";
+import { decodeUtf8Strict } from "./outils";
 import { journalDe } from "./ports";
 
 export class InvalidToken extends Error {

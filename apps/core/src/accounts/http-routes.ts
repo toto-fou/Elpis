@@ -18,7 +18,7 @@ import {
 import type { DependancesAuth } from "@elpis/auth";
 import {
   clesOrdonnees,
-  encoderUtf8Py,
+  encodeUtf8Strict,
   estDict,
   getPy,
   HttpError,
@@ -123,7 +123,7 @@ export async function lireJsonFichier(chemin: string): Promise<unknown> {
 
 /** `_write_json_atomic` : `json.dumps(indent=2, ensure_ascii=False)` dans `<fichier>.tmp` puis renommage. */
 export function ecrireJsonAtomique(chemin: string, valeur: unknown): void {
-  const octets = encoderUtf8Py(pyJsonDumps(valeur, { ensureAscii: false, indent: 2 }));
+  const octets = encodeUtf8Strict(pyJsonDumps(valeur, { ensureAscii: false, indent: 2 }));
   mkdirSync(dirname(chemin), { recursive: true });
   const tmp = `${chemin}.tmp`;
   writeFileSync(tmp, octets);

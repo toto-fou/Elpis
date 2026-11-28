@@ -9,7 +9,7 @@ import {
   dateHeureLocale,
   decoderUtf8,
   ecrireZip,
-  encoderUtf8Py,
+  encodeUtf8Strict,
   ErreurZip,
   estDict,
   estErreurValeur,
@@ -151,8 +151,8 @@ export async function ecrireNouveauDossier(
   let tmp: string | null = pyJoin(racine, `.tmp-${id}-${suffixe()}`);
   try {
     mkdirSync(tmp);
-    writeFileSync(pyJoin(tmp, "skin.json"), encoderUtf8Py(manifesteJson(norm)));
-    if (css) writeFileSync(pyJoin(tmp, "skin.css"), encoderUtf8Py(css));
+    writeFileSync(pyJoin(tmp, "skin.json"), encodeUtf8Strict(manifesteJson(norm)));
+    if (css) writeFileSync(pyJoin(tmp, "skin.css"), encodeUtf8Strict(css));
     if (images.size > 0) {
       mkdirSync(pyJoin(tmp, "assets"));
       for (const [nom, octets] of images) writeFileSync(pyJoin(pyJoin(tmp, "assets"), nom), octets);
@@ -342,7 +342,7 @@ export async function saveFromEditor(payload: unknown): Promise<Dict> {
     const annexes = new Map<string, Buffer>();
     if (hasEditeur) {
       validateCss(editeurTexte, new Set(), EDITEUR_CSS);
-      annexes.set(EDITEUR_CSS, encoderUtf8Py(editeurTexte));
+      annexes.set(EDITEUR_CSS, encodeUtf8Strict(editeurTexte));
     }
     await ecrireNouveauDossier(norm, hasCss ? cssTexte : null, new Map(), annexes, false);
     await marquerDesactive(id);
@@ -390,7 +390,7 @@ export async function deleteSkin(skinId: string): Promise<void> {
 function entreeEcrite(nom: string, texte: string): EntreeZipEcrite {
   return {
     nom,
-    donnees: encoderUtf8Py(texte),
+    donnees: encodeUtf8Strict(texte),
     dateHeure: dateHeureLocale(Date.now()),
     attributsExternes: (0o600 << 16) >>> 0,
   };

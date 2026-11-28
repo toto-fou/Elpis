@@ -2,8 +2,6 @@
 /** packages/common/src/chemins.ts — chemins à la Python : `posixpath.normpath`, `PurePosixPath`, `os.path.realpath` non strict et `fnmatch.fnmatch` POSIX. */
 import { lstatSync, readlinkSync } from "node:fs";
 
-import { ErreurPython } from "./python";
-
 /** `posixpath.normpath`. */
 export function normpathPy(p: string): string {
   if (!p) return ".";
@@ -190,10 +188,18 @@ function messageSurrogate(p: string): string {
   return "surrogates not allowed";
 }
 
+/** A path that cannot be resolved: it holds a NUL or a lone surrogate. */
+export class UnresolvablePathError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "UnresolvablePathError";
+  }
+}
+
 /** `os.path.realpath(p)` non strict (Python 3.13) : liens suivis tant qu'ils existent, `..` physique. */
 export function realpathPy(p: string): string {
-  if (p.includes("\0")) throw new ErreurPython("ValueError", "lstat: embedded null character in path");
-  if (!p.isWellFormed()) throw new ErreurPython("ValueError", messageSurrogate(p));
+  if (p.includes("\0")) throw new UnresolvablePathError("lstat: embedded null character in path");
+  if (!p.isWellFormed()) throw new UnresolvablePathError(messageSurrogate(p));
   const reste: (string | null)[] = p.split("/").reverse();
   let aTraiter = reste.length;
   let chemin = p.startsWith("/") ? "/" : process.cwd();

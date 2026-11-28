@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/admin/routes-images.ts — console du moteur d'images : test et modèles sur les valeurs du formulaire, état et enregistrement de la clé, rangée dans le coffre pour l'origine du moteur (shared_infra/routes/admin/image.py). */
 import {
-  encoderUtf8Py,
+  encodeUtf8Strict,
   ErreurJsonPy,
   ErreurLecturePy,
   estDict,
@@ -173,7 +173,7 @@ async function enregistrerCle(data: Dict, base: Base, acteur: Acteur): Promise<D
   const url = fourni(data, "url") ? normUrl(data["url"]) : getImageConfig().url;
   if (key && (!engineOrigin(url) || origineExacte(url) === null))
     throw new HttpError(400, "Renseignez d'abord l'adresse du moteur.");
-  encoderUtf8Py(key);
+  encodeUtf8Strict(key);
   try {
     await enregistrerCleImages(base, key, url, acteur);
   } catch (e) {

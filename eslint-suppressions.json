@@ -694,12 +694,12 @@
   },
   "apps/core/src/memory/journal.ts": {
     "elpis/no-python-shim": {
-      "count": 6
+      "count": 3
     }
   },
   "apps/core/src/memory/magasin.ts": {
     "elpis/no-python-shim": {
-      "count": 8
+      "count": 7
     }
   },
   "apps/core/src/memory/migration.ts": {
@@ -709,12 +709,12 @@
   },
   "apps/core/src/memory/outil.ts": {
     "elpis/no-python-shim": {
-      "count": 10
+      "count": 8
     }
   },
   "apps/core/src/memory/routes.ts": {
     "elpis/no-python-shim": {
-      "count": 14
+      "count": 10
     }
   },
   "apps/core/src/memory/sessions.ts": {

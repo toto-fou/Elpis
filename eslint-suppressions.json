@@ -316,7 +316,7 @@
   },
   "apps/core/src/cli/base.ts": {
     "elpis/no-python-shim": {
-      "count": 8
+      "count": 6
     }
   },
   "apps/core/src/cli/diagnostic.ts": {
@@ -832,14 +832,9 @@
       "count": 1
     }
   },
-  "apps/core/src/ops/erreurs-os.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
   "apps/core/src/ops/restauration.ts": {
     "elpis/no-python-shim": {
-      "count": 7
+      "count": 6
     }
   },
   "apps/core/src/ops/sauvegarde-distante.ts": {
@@ -849,7 +844,7 @@
   },
   "apps/core/src/ops/sauvegarde.ts": {
     "elpis/no-python-shim": {
-      "count": 7
+      "count": 5
     }
   },
   "apps/core/src/ops/transfert.ts": {
@@ -3241,7 +3236,7 @@
   },
   "packages/common/test/python-texte.test.ts": {
     "elpis/no-python-shim": {
-      "count": 15
+      "count": 13
     }
   },
   "packages/common/test/python.test.ts": {

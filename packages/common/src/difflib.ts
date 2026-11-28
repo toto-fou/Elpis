@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/common/src/difflib.ts — `difflib.SequenceMatcher(None, a, b)` : plus longue correspondance, blocs communs, ratio ; `unified_diff` et `get_close_matches`. */
+/** packages/common/src/difflib.ts — `difflib.SequenceMatcher(None, a, b)`: longest match, matching blocks, ratio; `unified_diff` and `get_close_matches`. */
 import { comparePointsDeCode } from "./json";
 
 /** `Match(a, b, size)` : `a[i:i+taille] == b[j:j+taille]`. */

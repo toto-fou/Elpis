@@ -1,0 +1,1 @@
+- The HTTP layer gains native request readers (a JSON body read as strict UTF-8 standard JSON with one 400 "Corps JSON invalide." for anything unreadable, a body or path and query parameters parsed by a schema with one 422 list in French and no value echoed), and a reply holding NaN, ±Infinity or a lone surrogate is written as `null` or an escape instead of failing with a 500.

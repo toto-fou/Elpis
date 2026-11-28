@@ -4,7 +4,7 @@ import { warnThrottled } from "@elpis/common";
 import { z } from "zod";
 
 /** The placement of an account holds a host id as text; one that does not read is neither "no placement" nor a host to replace. */
-export class PlacementUnreadable extends Error {
+class PlacementUnreadable extends Error {
   constructor() {
     super("[relay] sandbox_placements.host_id cannot be read");
     this.name = "PlacementUnreadable";
@@ -27,5 +27,20 @@ export function parseHostCountRow(raw: unknown): [string, number] | null {
   const row = hostCountRowSchema.safeParse(raw);
   if (row.success) return [row.data.host_id, row.data.n];
   warnThrottled("[relay] sandbox_placements count row skipped", new Error("unexpected type"));
+  return null;
+}
+
+const listedPlacementSchema = z.object({
+  user_id: z.union([z.number().int(), z.bigint().transform(Number)]),
+  host_id: z.string(),
+  created_at: z.number(),
+  updated_at: z.number(),
+});
+
+/** A row of the full placement listing, or `null` (one throttled trace naming the table, never content) when it does not read. */
+export function parseListedPlacement(raw: unknown): z.output<typeof listedPlacementSchema> | null {
+  const row = listedPlacementSchema.safeParse(raw);
+  if (row.success) return row.data;
+  warnThrottled("[relay] sandbox_placements listed row skipped", new Error("unexpected type"));
   return null;
 }

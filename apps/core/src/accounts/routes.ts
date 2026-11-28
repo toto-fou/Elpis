@@ -15,6 +15,7 @@ import {
   getUserGroups,
   getUsernameById,
   getUsersLite,
+  mustChangePassword,
   ipDuClient,
   dureeMaxSession,
   leverMinSession,
@@ -305,7 +306,7 @@ export function creerFamilleComptes(dep: DependancesComptes): Famille {
           }
           const ligne = await ligneUtilisateur(base, uid);
           if (!ligne) return { logged_in: false };
-          if ((ligne.must_change_pwd ?? 0) !== 0)
+          if (mustChangePassword(ligne.must_change_pwd))
             return { logged_in: false, must_change_password: true, id: ligne.id, username: ligne.username };
           return {
             logged_in: true,
@@ -459,7 +460,7 @@ export function creerFamilleComptes(dep: DependancesComptes): Famille {
           return {
             ok: true,
             is_admin: ligne ? [1, 2].includes(Number(ligne.is_admin)) : false,
-            must_change_password: (ligne?.must_change_pwd ?? 0) !== 0,
+            must_change_password: mustChangePassword(ligne?.must_change_pwd),
           };
         },
       },
@@ -532,7 +533,7 @@ export function creerFamilleComptes(dep: DependancesComptes): Famille {
             );
           if (!aMotDePasseLocal(moi)) refusGere();
           if (!veritePy(ancien)) {
-            if ((moi.must_change_pwd ?? 0) === 0)
+            if (!mustChangePassword(moi.must_change_pwd))
               refuser("missing_old_password", new HttpError(400, "Ancien mot de passe requis"));
           } else if ((await verifyUser(base, String(moi.username), textePy(ancien))) === null) {
             refuser("bad_old_password", new HttpError(400, "Ancien mot de passe incorrect"));

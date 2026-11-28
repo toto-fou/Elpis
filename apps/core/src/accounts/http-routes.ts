@@ -11,6 +11,7 @@ import {
   getUsernameById,
   ligneUtilisateur,
   METHODES_MUTANTES,
+  mustChangePassword,
   sessionUserIdSchema,
   validerSession,
 } from "@elpis/auth";
@@ -53,8 +54,8 @@ function sectionsCompte(cfg: Dict): Dict {
 export function uidDeSession(lire: (cle: string) => unknown): number | null | undefined {
   const v = lire("user_id");
   if (v === null || v === undefined) return undefined;
-  const lu = sessionUserIdSchema.safeParse(v);
-  return lu.success ? lu.data : null;
+  const parsed = sessionUserIdSchema.safeParse(v);
+  return parsed.success ? parsed.data : null;
 }
 
 /** `_session_uid_any` : session valide (portes de deps.py) et, sur une écriture, mot de passe à jour (panne de base = 503) ; `null` sinon. */
@@ -71,7 +72,7 @@ export async function sessionUidAny(req: FastifyRequest, dep: DependancesAuth): 
     throw new HttpError(503, "Service momentanément indisponible, réessayez.");
   }
   const chemin = req.url.split("?")[0] ?? "";
-  if (ligne && (ligne.must_change_pwd ?? 0) !== 0 && !CHEMINS_SI_MOT_DE_PASSE_A_CHANGER.has(chemin))
+  if (ligne && mustChangePassword(ligne.must_change_pwd) && !CHEMINS_SI_MOT_DE_PASSE_A_CHANGER.has(chemin))
     return null;
   return uid;
 }

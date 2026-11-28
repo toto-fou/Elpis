@@ -33,7 +33,14 @@ export {
 export type { Reseau } from "./ip-client";
 export * from "./local";
 export * from "./revocations";
-export { accesPerime, accesPerimeDe, compteSuspendu, lireFraicheurs, localReserveDe } from "./etat-compte";
+export {
+  accesPerime,
+  accesPerimeDe,
+  compteSuspendu,
+  mustChangePassword,
+  lireFraicheurs,
+  localReserveDe,
+} from "./etat-compte";
 export type { Fraicheurs, PorteFraicheur } from "./etat-compte";
 export * from "./ouverture";
 export { sessionUserIdSchema } from "./session-schema";

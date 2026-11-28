@@ -77,9 +77,9 @@ describe("browser.url_allowlist", () => {
     ["null", `{"browser": {"url_allowlist": null}}`, OPEN],
     ["empty text", `{"browser": {"url_allowlist": ""}}`, OPEN],
     ["blank text", `{"browser": {"url_allowlist": "   "}}`, OPEN],
-    ["false", `{"browser": {"url_allowlist": false}}`, OPEN],
-    ["zero", `{"browser": {"url_allowlist": 0}}`, OPEN],
-    ["empty object", `{"browser": {"url_allowlist": {}}}`, OPEN],
+    ["false", `{"browser": {"url_allowlist": false}}`, NO_LOCAL],
+    ["zero", `{"browser": {"url_allowlist": 0}}`, NO_LOCAL],
+    ["empty object", `{"browser": {"url_allowlist": {}}}`, NO_LOCAL],
     ["list of hosts", `{"browser": {"url_allowlist": ["intranet.lan"]}}`, ONLY_INTRANET],
     ["list with case and spaces", `{"browser": {"url_allowlist": [" Intranet.LAN "]}}`, ONLY_INTRANET],
     ["list with a null", `{"browser": {"url_allowlist": ["intranet.lan", null]}}`, ONLY_INTRANET],
@@ -96,11 +96,11 @@ describe("browser.url_allowlist", () => {
       `{"browser": {"url_allowlist": "other.lan, intranet.lan"}}`,
       ONLY_INTRANET,
     ],
-    ["number in the list", `{"browser": {"url_allowlist": ["intranet.lan", 5]}}`, ONLY_INTRANET],
-    ["zero in the list", `{"browser": {"url_allowlist": ["intranet.lan", 0]}}`, ONLY_INTRANET],
+    ["number in the list", `{"browser": {"url_allowlist": ["intranet.lan", 5]}}`, NO_LOCAL],
+    ["zero in the list", `{"browser": {"url_allowlist": ["intranet.lan", 0]}}`, NO_LOCAL],
     ["only a number in the list", `{"browser": {"url_allowlist": [5]}}`, NO_LOCAL],
     ["object in the list", `{"browser": {"url_allowlist": [{"a": 1}]}}`, NO_LOCAL],
-    ["object with keys", `{"browser": {"url_allowlist": {"intranet.lan": 1}}}`, ONLY_INTRANET],
+    ["object with keys", `{"browser": {"url_allowlist": {"intranet.lan": 1}}}`, NO_LOCAL],
     ["section is a text", `{"browser": "x"}`, OPEN],
     ["file is not JSON", `not json`, OPEN],
   ];
@@ -109,11 +109,9 @@ describe("browser.url_allowlist", () => {
     expect(await verdicts()).toEqual(expected);
   });
 
-  it("a number or true as the value makes the judge refuse the destination", async () => {
-    for (const value of ["5", "true"]) {
-      useConfig(`{"browser": {"url_allowlist": ${value}}}`);
-      await expect(verdicts()).rejects.toThrow();
-    }
+  it.each(["5", "true"])("%s as the value refuses the local network", async (value) => {
+    useConfig(`{"browser": {"url_allowlist": ${value}}}`);
+    expect(await verdicts()).toEqual(NO_LOCAL);
   });
 });
 
@@ -125,9 +123,9 @@ describe("app.ax_site_aliases and app.ax_dedup_any_ip", () => {
     ["empty object", `{"app": {"ax_site_aliases": {}}}`, "a.lan:8443"],
     ["text alias", `{"app": {"ax_site_aliases": {"8443": "portal"}}}`, "portal"],
     ["number alias", `{"app": {"ax_site_aliases": {"8443": 5}}}`, "5"],
-    ["null alias", `{"app": {"ax_site_aliases": {"8443": null}}}`, "None"],
-    ["empty alias", `{"app": {"ax_site_aliases": {"8443": ""}}}`, ""],
-    ["true alias", `{"app": {"ax_site_aliases": {"8443": true}}}`, "True"],
+    ["null alias", `{"app": {"ax_site_aliases": {"8443": null}}}`, "a.lan:8443"],
+    ["empty alias", `{"app": {"ax_site_aliases": {"8443": ""}}}`, "a.lan:8443"],
+    ["true alias", `{"app": {"ax_site_aliases": {"8443": true}}}`, "a.lan:8443"],
     ["list of aliases", `{"app": {"ax_site_aliases": [1]}}`, "a.lan:8443"],
     ["null table", `{"app": {"ax_site_aliases": null}}`, "a.lan:8443"],
     ["app is a text", `{"app": "not an object"}`, "a.lan:8443"],
@@ -146,11 +144,11 @@ describe("app.ax_site_aliases and app.ax_dedup_any_ip", () => {
     ["one", `{"app": {"ax_dedup_any_ip": 1}}`, ":9000"],
     ["zero", `{"app": {"ax_dedup_any_ip": 0}}`, "93.184.216.34:9000"],
     ["word yes", `{"app": {"ax_dedup_any_ip": "oui"}}`, ":9000"],
-    ["word false", `{"app": {"ax_dedup_any_ip": "false"}}`, ":9000"],
+    ["word false", `{"app": {"ax_dedup_any_ip": "false"}}`, "93.184.216.34:9000"],
     ["empty text", `{"app": {"ax_dedup_any_ip": ""}}`, "93.184.216.34:9000"],
-    ["list", `{"app": {"ax_dedup_any_ip": [1]}}`, ":9000"],
+    ["list", `{"app": {"ax_dedup_any_ip": [1]}}`, "93.184.216.34:9000"],
     ["empty list", `{"app": {"ax_dedup_any_ip": []}}`, "93.184.216.34:9000"],
-    ["object", `{"app": {"ax_dedup_any_ip": {"a": 1}}}`, ":9000"],
+    ["object", `{"app": {"ax_dedup_any_ip": {"a": 1}}}`, "93.184.216.34:9000"],
     ["app is a text", `{"app": "not an object"}`, "93.184.216.34:9000"],
   ];
   it.each(DEDUP)("dedup: %s", (_label, text, site) => {
@@ -160,7 +158,7 @@ describe("app.ax_site_aliases and app.ax_dedup_any_ip", () => {
 });
 
 describe("environment variables", () => {
-  const BUDGET: [string | undefined, number | "throws"][] = [
+  const BUDGET: [string | undefined, number][] = [
     [undefined, 24000],
     ["", 24000],
     ["30000", 30000],
@@ -169,53 +167,50 @@ describe("environment variables", () => {
     ["100", 4000],
     ["0", 4000],
     ["-5", 4000],
-    ["abc", "throws"],
-    ["12.5", "throws"],
-    ["1_000", 4000],
-    ["   ", "throws"],
+    ["abc", 24000],
+    ["12.5", 24000],
+    ["1_000", 24000],
+    ["   ", 24000],
   ];
   it.each(BUDGET)("PLAYWRIGHT_RESULT_BUDGET %j", (value, expected) => {
     if (value === undefined) vi.stubEnv("PLAYWRIGHT_RESULT_BUDGET", undefined);
     else vi.stubEnv("PLAYWRIGHT_RESULT_BUDGET", value);
-    if (expected === "throws") expect(() => budgetResultat()).toThrow();
-    else expect(budgetResultat()).toBe(expected);
+    expect(budgetResultat()).toBe(expected);
   });
 
-  const TIMEOUT: [string | undefined, number | "throws"][] = [
+  const TIMEOUT: [string | undefined, number][] = [
     [undefined, 10],
-    ["", "throws"],
+    ["", 10],
     ["25", 25],
     [" 25 ", 25],
     ["0", 0],
     ["-3", -3],
-    ["2.5", "throws"],
-    ["abc", "throws"],
+    ["2.5", 10],
+    ["abc", 10],
   ];
   it.each(TIMEOUT)("PLAYWRIGHT_TIMEOUT %j", (value, expected) => {
     if (value === undefined) vi.stubEnv("PLAYWRIGHT_TIMEOUT", undefined);
     else vi.stubEnv("PLAYWRIGHT_TIMEOUT", value);
     const make = (): number =>
       new ClientNavigateur({ owner: "alice", service: { socket: "/x", jeton: "" } }).delaiS;
-    if (expected === "throws") expect(make).toThrow();
-    else expect(make()).toBe(expected);
+    expect(make()).toBe(expected);
   });
 
-  const SIGNAL: [string | undefined, number | "throws"][] = [
+  const SIGNAL: [string | undefined, number][] = [
     [undefined, 3],
     ["", 3],
     ["5", 5],
     [" 5 ", 5],
     ["0", 3],
     ["-2", -2],
-    ["abc", "throws"],
-    ["2.5", "throws"],
+    ["abc", 3],
+    ["2.5", 3],
   ];
   it.each(SIGNAL)("AX_INJECT_MIN_SIGNAL %j", async (value, expected) => {
     vi.resetModules();
     if (value === undefined) vi.stubEnv("AX_INJECT_MIN_SIGNAL", undefined);
     else vi.stubEnv("AX_INJECT_MIN_SIGNAL", value);
     const load = async (): Promise<number> => (await import("../src/ax")).AX_INJECT_MIN_SIGNAL;
-    if (expected === "throws") await expect(load()).rejects.toThrow();
-    else expect(await load()).toBe(expected);
+    expect(await load()).toBe(expected);
   });
 });

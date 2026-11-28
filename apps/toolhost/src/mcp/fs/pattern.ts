@@ -16,7 +16,7 @@ export type UnsupportedConstruct =
   | "possessive-quantifier";
 
 /** What a refusal is about, for a caller that words it for a person. */
-export type PatternRefusal =
+type PatternRefusal =
   | { readonly kind: "construct"; readonly construct: UnsupportedConstruct; readonly token: string }
   | { readonly kind: "engine" }
   | { readonly kind: "guard"; readonly guard: "too-long" | "nested-quantifier" }

@@ -65,8 +65,8 @@ export const TYPES_CONTROLE: ReadonlySet<string> = new Set([
 export const TYPES_ADMIN: ReadonlySet<string> = new Set([...TYPES_CONTROLE, "restart", "notification"]);
 
 const NOTIFICATION_INVALIDE = "Événement invalide : notification mal formée.";
-const TYPE_REQUIS = "Événement invalide : champ « type » requis.";
-const COMPTE_INVALIDE = "Événement invalide : champ « uid » entier attendu.";
+const TYPE_REQUIRED = "Événement invalide : champ « type » requis.";
+const INVALID_ACCOUNT_ID = "Événement invalide : champ « uid » entier attendu.";
 /** The account of a revocation or a suspension: a whole number, or null (or absent) for every account. */
 const accountEventSchema = z.object({ uid: z.int().nullable().optional() });
 const CHAMPS_NOTIFICATION: Readonly<Record<string, (v: unknown) => boolean>> = {
@@ -153,7 +153,7 @@ function routesMain(ctx: ContexteRoutes, main: ContexteMain): DefinitionRoute[] 
         const corps = readJsonBody(requete);
         const message: unknown = corps.present ? corps.value : undefined;
         if (!estDict(message) || typeof message["type"] !== "string" || message["type"] === "")
-          throw new HttpError(400, TYPE_REQUIS);
+          throw new HttpError(400, TYPE_REQUIRED);
         const type = message["type"];
         if (!TYPES_ADMIN.has(type))
           throw new HttpError(400, `Type d'événement refusé sur ce canal : ${type}`);
@@ -161,7 +161,7 @@ function routesMain(ctx: ContexteRoutes, main: ContexteMain): DefinitionRoute[] 
           (type === "session_revoked" || type === "account_suspended") &&
           !accountEventSchema.safeParse(message).success
         )
-          throw new HttpError(400, COMPTE_INVALIDE);
+          throw new HttpError(400, INVALID_ACCOUNT_ID);
         if (type === "session_revoked") await applySessionRevocation(message, main.cibles);
         else if (type === "account_suspended") await applyAccountSuspension(message, main.cibles);
         else if (type === "model_cache_refresh") main.rafraichirModeles?.();

@@ -63,10 +63,10 @@ export function creerFamilleJobs(dep: DependancesFamilleJobs): Famille {
         acces: "session",
         traiter: async (req) => {
           const chatId = chatDuChemin(req);
-          const { wake_disabled: valeur } = parseBody(req, schemaCorpsReveilChat);
-          if (!(await s.poserReveil(utilisateur(req), chatId, valeur)))
+          const { wake_disabled: disabled } = parseBody(req, schemaCorpsReveilChat);
+          if (!(await s.poserReveil(utilisateur(req), chatId, disabled)))
             throw new HttpError(404, "chat not found");
-          return { ok: true, wake_disabled: valeur };
+          return { ok: true, wake_disabled: disabled };
         },
       },
       {

@@ -105,7 +105,7 @@ export function forgetCapabilities(): void {
   capsCache.clear();
 }
 
-/** `_int(v, défaut)` : `int()` ; a value it refuses gives the default. */
+/** `_int(v, default)`: Python's `int()`; a value it refuses gives the default. */
 function entierOu(v: unknown, defaut: number): number {
   try {
     return intPy(v);

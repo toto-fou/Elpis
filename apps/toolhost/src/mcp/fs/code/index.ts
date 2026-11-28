@@ -103,7 +103,7 @@ function documentsYaml(texte: string): unknown[] {
 }
 
 /** Name of a YAML task or play as the outline shows it: a scalar as its text (number and boolean as written). */
-function nomYaml(v: unknown): string {
+function yamlNameText(v: unknown): string {
   if (typeof v === "string") return v;
   if (typeof v === "bigint" || typeof v === "number" || typeof v === "boolean") return String(v);
   throw new TypeError("unsupported YAML name");
@@ -122,10 +122,10 @@ function tachesYaml(texte: string, liste: unknown[], curseur: number, kind: stri
     if (!(t instanceof Map)) continue;
     const nomVal = vrai(t.get("name")) ? t.get("name") : "";
     const mod = vrai(moduleAnsible(t)) ? moduleAnsible(t) : "";
-    const tn = vrai(nomVal) ? nomYaml(nomVal) : vrai(mod) ? nomYaml(mod) : "<unnamed>";
+    const tn = vrai(nomVal) ? yamlNameText(nomVal) : vrai(mod) ? yamlNameText(mod) : "<unnamed>";
     let l: number;
-    if (vrai(nomVal)) l = localiserNom(texte, nomYaml(nomVal), curseur);
-    else if (vrai(mod)) l = localiserCle(texte, nomYaml(mod), curseur);
+    if (vrai(nomVal)) l = localiserNom(texte, yamlNameText(nomVal), curseur);
+    else if (vrai(mod)) l = localiserCle(texte, yamlNameText(mod), curseur);
     else l = curseur;
     curseur = l + 1;
     sortie.push({ kind, name: tn, line: l });
@@ -152,14 +152,14 @@ export function outlineYaml(texte: string): Dict[] {
         if (!(item instanceof Map)) return;
         if (item.has("hosts")) {
           const ligne = vrai(item.get("name"))
-            ? localiserNom(texte, nomYaml(item.get("name") || ""), curseur)
+            ? localiserNom(texte, yamlNameText(item.get("name") || ""), curseur)
             : localiserCle(texte, "hosts", curseur);
           curseur = ligne + 1;
           const play: Dict = {
             kind: "play",
             name: item.has("name")
               ? vrai(item.get("name"))
-                ? nomYaml(item.get("name"))
+                ? yamlNameText(item.get("name"))
                 : item.get("name")
               : `<play #${pi + 1}>`,
             line: ligne,
@@ -179,10 +179,14 @@ export function outlineYaml(texte: string): Dict[] {
         } else {
           const nomVal = vrai(item.get("name")) ? item.get("name") : "";
           const mod = vrai(moduleAnsible(item)) ? moduleAnsible(item) : "";
-          const tn = vrai(nomVal) ? nomYaml(nomVal) : vrai(mod) ? nomYaml(mod) : `<task #${pi + 1}>`;
+          const tn = vrai(nomVal)
+            ? yamlNameText(nomVal)
+            : vrai(mod)
+              ? yamlNameText(mod)
+              : `<task #${pi + 1}>`;
           let l: number;
-          if (vrai(nomVal)) l = localiserNom(texte, nomYaml(nomVal), curseur);
-          else if (vrai(mod)) l = localiserCle(texte, nomYaml(mod), curseur);
+          if (vrai(nomVal)) l = localiserNom(texte, yamlNameText(nomVal), curseur);
+          else if (vrai(mod)) l = localiserCle(texte, yamlNameText(mod), curseur);
           else l = curseur;
           curseur = l + 1;
           items.push({ kind: "task", name: tn, line: l });

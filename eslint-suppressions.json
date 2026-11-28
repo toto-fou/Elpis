@@ -451,12 +451,12 @@
   },
   "apps/core/src/executions/chronologie.ts": {
     "elpis/no-python-shim": {
-      "count": 9
+      "count": 6
     }
   },
   "apps/core/src/executions/registre.ts": {
     "elpis/no-python-shim": {
-      "count": 9
+      "count": 3
     }
   },
   "apps/core/src/executions/routes.ts": {

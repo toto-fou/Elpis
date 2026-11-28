@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/context/compression/serialiseur.ts — entrée du résumeur (budget dérivé du n_ctx) et registre déterministe des fichiers touchés. */
-import { strPy, veritePy, BLANC_PY, estDict, lire, splitlinesPy, safeSlice } from "@elpis/common";
+import { strPy, veritePy, estDict, lire, splitlinesPy, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { resultIsError } from "../../loop/contrat-resultat";
@@ -170,7 +170,7 @@ export function parseLedgerLines(text: string | null | undefined): string[] {
   return splitlinesPy(text.slice(debut + LEDGER_START.length, fin)).filter((l) => l.trim().startsWith("- "));
 }
 
-const NON_BLANC = BLANC_PY.replace(/^\[/, "[^");
+const NON_BLANC = "\\S";
 const LEDGER_KEY_RE = new RegExp(`^- (${NON_BLANC}+) ([^\\n]+?) \\(\\p{Nd}+ chars`, "u");
 
 /** `s.split(sep, n)` de Python : au plus n coupes, le reste en dernier morceau. */

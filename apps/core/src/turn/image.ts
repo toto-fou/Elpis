@@ -10,7 +10,6 @@ import {
   getOu,
   HttpError,
   intPy,
-  splitPy,
   strPy,
   veritePy,
   safeSlice,
@@ -269,7 +268,9 @@ export async function imageTurn(
     title: (existing?.title ?? "").trim(),
   };
   const titleGenerated = !base.title || base.title === "Nouveau chat";
-  const title = titleGenerated ? safeSlice(splitPy(prompt).join(" "), 0, 28) || "Images" : base.title;
+  const title = titleGenerated
+    ? safeSlice(prompt.trim().split(/\s+/).join(" "), 0, 28) || "Images"
+    : base.title;
   msgs.at(-1)!["image_request"] = sanitizeRequest({
     size: `${req.width}x${req.height}`,
     n: req.n,

@@ -18,13 +18,13 @@ export const CONV_HEADER = "X-Conversation-Id";
 /** Identifiant de session stable et non devinable : HMAC du secret d'instance sur `purpose:chat` (l'utilisateur n'y entre pas). */
 export function conversationId(_userId: unknown, chatId: unknown, purpose = "chat"): string {
   if (!veritePy(chatId)) return "";
-  let secret: unknown;
+  let secret: string;
   try {
     secret = config.SESSION_SECRET;
   } catch {
     secret = "";
   }
-  return createHmac("sha256", utf8Remplace(strPy(secret)))
+  return createHmac("sha256", utf8Remplace(secret))
     .update(utf8Remplace(`${purpose}:${strPy(chatId)}`))
     .digest("hex")
     .slice(0, 32);

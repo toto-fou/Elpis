@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/providers/llamacpp.ts — étages partagés des deux moteurs de flux : corps de requête llama.cpp et consommation du flux SSE (lu ligne à ligne). */
-import { intPy, strPy, veritePy, estDict, getPy, warnThrottled } from "@elpis/common";
+import { strPy, veritePy, estDict, warnThrottled } from "@elpis/common";
 import { config } from "@elpis/config";
 import type { Dict } from "@elpis/common";
 
@@ -40,7 +40,7 @@ export const STRICT_TEMPLATE_ANCHOR =
   "[SYSTEM] Mission in progress — the original request was summarized into the context above. Continue from there.";
 
 function role(m: unknown): unknown {
-  return estDict(m) ? getPy(m, "role") : undefined;
+  return estDict(m) ? m["role"] : undefined;
 }
 
 /** Au moins un `user` dès qu'il y a un échange (sinon le gabarit lève « No user query found in messages »). */
@@ -62,12 +62,9 @@ export function ensureUserQuery(msgs: unknown[]): unknown[] {
 }
 
 function texteMessage(m: Dict): string {
-  const c = getPy(m, "content");
+  const c = m["content"];
   if (Array.isArray(c))
-    return c
-      .filter((b) => estDict(b) && typeof getPy(b, "text") === "string")
-      .map((b) => getPy(b, "text", "") as string)
-      .join("\n");
+    return c.flatMap((b) => (estDict(b) && typeof b["text"] === "string" ? [b["text"]] : [])).join("\n");
   return c === null || c === undefined ? "" : strPy(c);
 }
 
@@ -130,7 +127,7 @@ export async function buildLlamaPayload(msgsEntree: unknown[], o: OptionsPayload
     const caps = await engineCaps();
     if (config.LLAMA_RETURN_PROGRESS && caps.payloadReturnProgress) payload["return_progress"] = true;
     const ping = config.LLAMA_SSE_PING_INTERVAL_S;
-    if (ping && ping > 0 && caps.payloadSsePing) payload["sse_ping_interval"] = intPy(ping);
+    if (ping && ping > 0 && caps.payloadSsePing) payload["sse_ping_interval"] = Math.trunc(ping);
     if (o.thinkingMode && config.LLAMA_REASONING_CONTROL && caps.payloadReasoningControl)
       payload["reasoning_control"] = true;
     if (typeof o.reasoningBudget === "number" && o.reasoningBudget >= 0)
@@ -173,12 +170,8 @@ export async function buildLlamaPayload(msgsEntree: unknown[], o: OptionsPayload
   }
   if (o.llamaNative && msgs.length > 0) {
     const dernier = msgs[msgs.length - 1];
-    if (
-      estDict(dernier) &&
-      getPy(dernier, "role") === "assistant" &&
-      veritePy(getPy(dernier, "reasoning_content"))
-    ) {
-      const c = getPy(dernier, "content");
+    if (estDict(dernier) && dernier["role"] === "assistant" && veritePy(dernier["reasoning_content"])) {
+      const c = dernier["content"];
       const texte = veritePy(c) ? c : "";
       if (typeof texte !== "string") throw new Error("'list' object has no attribute 'strip'");
       if (!texte.trim()) {
@@ -436,7 +429,7 @@ async function readChunk(r: SseStreamResult, chunk: OpenAiChunk, s: StreamState)
   const choice = chunk.choices?.[0];
   const slot = chunk.id_slot ?? choice?.id_slot;
   if (!s.slotLogged && slot !== undefined) {
-    log.info(`[LLM_REQ ${s.o.reqId}] SLOT=${slot} assigné (user=${strPy(s.o.userId)})`);
+    log.info(`[LLM_REQ ${s.o.reqId}] SLOT=${slot} assigné (user=${String(s.o.userId)})`);
     s.slotLogged = true;
   }
   if (choice === undefined) return;

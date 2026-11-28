@@ -2,17 +2,7 @@
 /** packages/mcp/src/pool.ts — pool unique du process : connexions MCP persistantes, cache des outils, concurrence par entrée et par compte, reconnexion sans rejeu d'un outil qui a peut-être agi. */
 import { createHash, createHmac, randomBytes } from "node:crypto";
 
-import {
-  comparePointsDeCode,
-  ErreurPython,
-  estAnnulationDemandee,
-  fixePy,
-  pyJsonDumps,
-  strPy,
-  veritePy,
-  estDict,
-  lire,
-} from "@elpis/common";
+import { canonicalJson, comparePointsDeCode, estAnnulationDemandee, fixePy, estDict } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { envFloat } from "@elpis/config";
 
@@ -200,94 +190,53 @@ export function estConfigIntegree(cfg: ConfigMcp): boolean {
   return type === "stdio" && (Object.hasOwn(cfg, "command") ? cfg["command"] : "") === BUILTIN_SENTINEL;
 }
 
-function partieTexte(v: unknown, i: number): string {
-  if (typeof v === "string") return v;
-  const type =
-    v === null || v === undefined
-      ? "NoneType"
-      : Array.isArray(v)
-        ? "list"
-        : typeof v === "object"
-          ? "dict"
-          : typeof v === "number"
-            ? Number.isInteger(v)
-              ? "int"
-              : "float"
-            : typeof v;
-  throw new ErreurPython("TypeError", `sequence item ${i}: expected str instance, ${type} found`);
-}
-
-function sha256Hex(texte: string): string {
-  if (!texte.isWellFormed())
-    throw new ErreurPython("ValueError", "'utf-8' codec can't encode character: surrogates not allowed");
-  return createHash("sha256").update(texte, "utf8").digest("hex");
-}
-
-/** Clé tirée au démarrage du process : une empreinte ou une clé de pool vue ailleurs ne permet pas d'éprouver un jeton. */
+/** Key drawn when the process starts: a fingerprint or pool key seen elsewhere cannot be used to test a token. */
 const CLE_EMPREINTE = randomBytes(32);
 
-function hmacHex(texte: string): string {
-  if (!texte.isWellFormed())
-    throw new ErreurPython("ValueError", "'utf-8' codec can't encode character: surrogates not allowed");
-  return createHmac("sha256", CLE_EMPREINTE).update(texte, "utf8").digest("hex");
+/** A fingerprint of `value` under the process key; the same value always gives the same fingerprint, whatever the order of its object keys. */
+function hmacHex(value: unknown): string {
+  return createHmac("sha256", CLE_EMPREINTE).update(canonicalJson(value), "utf8").digest("hex");
 }
 
-/** `sorted(liste)` : textes par points de code, nombres par valeur ; types mêlés → TypeError. */
-function trierPy(v: unknown): unknown[] {
-  if (!Array.isArray(v)) {
-    if (typeof v === "string") return Array.from(v).sort(comparePointsDeCode);
-    if (estDict(v)) return Object.keys(v).sort(comparePointsDeCode);
-    throw new ErreurPython("TypeError", "object is not iterable");
-  }
-  if (v.length < 2) return [...v];
-  if (v.every((x) => typeof x === "string")) return [...v].sort(comparePointsDeCode);
-  if (v.every((x) => typeof x === "number" || typeof x === "boolean"))
-    return [...v].sort((a, b) => Number(a) - Number(b));
-  throw new ErreurPython("TypeError", "'<' not supported between instances");
-}
-
-/** Empreinte des éléments d'auth (en-têtes, authorization, basic_auth, env), stable dans le process (HMAC à clé propre au process) : deux identités distinctes, deux entrées. */
+/** Fingerprint of the auth elements (headers, authorization, basic_auth, env), stable inside the process: two different identities, two entries. Held in memory only. */
 export function authFingerprint(cfg: ConfigMcp): string {
-  const materiau = {
-    headers: lire(cfg, "headers") ?? null,
-    authorization: lire(cfg, "authorization") ?? null,
-    basic_auth: lire(cfg, "basic_auth") ?? null,
-    env: lire(cfg, "env") ?? null,
-  };
-  return hmacHex(pyJsonDumps(materiau, { sortKeys: true })).slice(0, 12);
+  return hmacHex({
+    headers: cfg["headers"] ?? null,
+    authorization: cfg["authorization"] ?? null,
+    basic_auth: cfg["basic_auth"] ?? null,
+    env: cfg["env"] ?? null,
+  }).slice(0, 12);
 }
 
-/** Clé de pool d'une config : une entrée par entrée de manifeste intégrée, sinon type + adresse + empreinte d'auth (+ confiance). */
+/** Pool key of a config: one entry per built-in manifest entry, otherwise type + address + auth fingerprint (+ trust). Held in memory only. */
 export function makeKey(cfg: ConfigMcp): string {
-  const g = (k: string, d: unknown): unknown => (Object.hasOwn(cfg, k) ? cfg[k] : d);
-  const ctype = g("type", "sse");
+  const text = (k: string): string => (typeof cfg[k] === "string" ? cfg[k] : "");
+  const ctype = Object.hasOwn(cfg, "type") ? cfg["type"] : "sse";
   let parts: unknown[];
   if (ctype === "inprocess") {
-    const n = veritePy(g("manifest", null))
-      ? g("manifest", null)
-      : veritePy(g("name", null))
-        ? g("name", null)
-        : "elpis-app";
-    parts = [ctype, strPy(n)];
+    parts = [ctype, text("manifest") || text("name") || "elpis-app"];
   } else if (ctype === "stdio") {
-    if (g("command", "") === BUILTIN_SENTINEL) {
+    if (cfg["command"] === BUILTIN_SENTINEL) {
       parts = [ctype, BUILTIN_SENTINEL];
-      const mf = (veritePy(g("manifest", null)) ? strPy(g("manifest", null)) : "").trim();
+      const mf = text("manifest").trim();
       if (mf) parts.push(mf);
     } else {
+      const categories = cfg["filter_categories"] ?? [];
       parts = [
         ctype,
-        g("command", ""),
-        g("name", ""),
-        pyJsonDumps(trierPy(g("filter_categories", []))),
+        cfg["command"] ?? "",
+        cfg["name"] ?? "",
+        Array.isArray(categories)
+          ? [...categories].sort((a, b) => comparePointsDeCode(String(a), String(b)))
+          : categories,
         authFingerprint(cfg),
       ];
     }
   } else {
-    parts = [ctype, g("url", ""), authFingerprint(cfg)];
+    parts = [ctype, cfg["url"] ?? "", authFingerprint(cfg)];
     if (deConfiance(cfg)) parts.push("confiance");
   }
-  return sha256Hex(parts.map(partieTexte).join("|")).slice(0, 16);
+  return createHash("sha256").update(canonicalJson(parts), "utf8").digest("hex").slice(0, 16);
 }
 
 function nomCfg(cfg: ConfigMcp, defaut: string): string {
@@ -295,9 +244,9 @@ function nomCfg(cfg: ConfigMcp, defaut: string): string {
 }
 
 /** A text field of a call's `_meta`, `null` when it is missing, empty or not text. */
-export function metaText(meta: Dict | null | undefined, champ: string): string | null {
-  if (!estDict(meta) || !Object.hasOwn(meta, champ)) return null;
-  const v = meta[champ];
+export function metaText(meta: Dict | null | undefined, field: string): string | null {
+  if (!estDict(meta) || !Object.hasOwn(meta, field)) return null;
+  const v = meta[field];
   return typeof v === "string" && v !== "" ? v : null;
 }
 

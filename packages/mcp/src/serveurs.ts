@@ -3,7 +3,6 @@
 import {
   ErreurLecturePy,
   ErreurPython,
-  intPy,
   strPy,
   veritePy,
   ErreurCle,
@@ -24,6 +23,9 @@ import type { ActeurMcp, ContexteSecretMcp, MotifSecretMcp, SecretsServeur } fro
 import { BUILTIN_SENTINEL } from "./manifeste";
 import { texte } from "./outils";
 import { gardeUrlBranchee, journalDe, marquerConfiance } from "./ports";
+import { vaultSecretSchema } from "./vault-secret-schema";
+import { readSharedRow } from "./shared-server-row-schema";
+import type { SharedServerRow } from "./shared-server-row-schema";
 import { idSecretServeur, readStoredServer, readStoredServers } from "./stored-server-schema";
 import type { StoredServer } from "./stored-server-schema";
 
@@ -196,8 +198,8 @@ function pairesEnDict(pairs: unknown, kind: string): Record<string, string> {
 
 export const ID_PREFIX = "shared:";
 
-export function publicId(rowId: unknown): string {
-  return `${ID_PREFIX}${intPy(rowId)}`;
+export function publicId(rowId: number): string {
+  return `${ID_PREFIX}${rowId}`;
 }
 
 /** `"shared:3"` → 3 ; toute autre forme → `null`. */
@@ -224,7 +226,7 @@ export function secretsEnJson(v: SecretsServeur): string {
   return JSON.stringify(o);
 }
 
-/** Paires telles qu'enregistrées (liste `{name, value}` ou objet `{nom: valeur}`) : noms vérifiés à la connexion seulement (`pairesEnDict`), comme avant le coffre. */
+/** Paires d'un chiffré d'avant le coffre (liste `{name, value}` ou objet `{nom: valeur}`) : noms vérifiés à la connexion seulement (`pairesEnDict`). */
 function pairesBrutes(brut: unknown): Paire[] {
   const liste = estDict(brut) ? Object.entries(brut).map(([name, value]) => ({ name, value })) : brut;
   if (!Array.isArray(liste)) return [];
@@ -233,7 +235,7 @@ function pairesBrutes(brut: unknown): Paire[] {
     .map((p) => ({ name: texte(lire(p, "name")), value: texte(lire(p, "value")) }));
 }
 
-/** Valeur lue au coffre : un objet JSON (`auth`, `headers`, `env`) ; tout autre texte est le jeton d'authentification. */
+/** Valeur lue au coffre : un objet JSON (`auth`, `headers`, `env`) ; tout autre texte est le jeton d'authentification. Un objet qui n'est pas ce que `secretsEnJson` écrit est un secret illisible (jamais écrasé sans nouvelle saisie). */
 export function secretsDeJson(t: string): SecretsServeur {
   let o: unknown;
   try {
@@ -242,11 +244,9 @@ export function secretsDeJson(t: string): SecretsServeur {
     o = null;
   }
   if (!estDict(o)) return { auth: t.trim(), headers: [], env: [] };
-  return {
-    auth: typeof o["auth"] === "string" ? o["auth"] : "",
-    headers: pairesBrutes(o["headers"]),
-    env: pairesBrutes(o["env"]),
-  };
+  const lu = vaultSecretSchema.safeParse(o);
+  if (!lu.success) throw new SecretMcpIndisponible("undecryptable", "vault secret value unreadable");
+  return lu.data;
 }
 
 /** Secrets tels que lus : valeur (vide sans secret) et motif d'une lecture impossible (rien n'est alors écrasé sans nouvelle saisie). */
@@ -310,8 +310,14 @@ function colonne(r: Ligne, cle: string, defaut: unknown = ""): unknown {
 }
 
 /** Secrets d'un serveur de la bibliothèque partagée : secret d'instance, lu au coffre. */
-export function secretsPartage(base: Base, r: Ligne, contexte?: ContexteSecretMcp): Promise<EtatSecrets> {
-  return lireEtat(base, null, colonne(r, "secret_id", null), publicId(r["id"]), contexte);
+export async function secretsPartage(
+  base: Base,
+  r: Ligne,
+  contexte?: ContexteSecretMcp,
+): Promise<EtatSecrets> {
+  const row = readSharedRow(r);
+  if (row === null) return { valeur: secretsVides(), erreur: "undecryptable" };
+  return lireEtat(base, null, colonne(r, "secret_id", null), publicId(row.id), contexte);
 }
 
 const MOTIFS: Readonly<Record<MotifSecretMcp, string>> = {
@@ -632,15 +638,15 @@ function secretsMontres(r: RepriseHeritee | null, etat: EtatSecrets): SecretsSer
 }
 
 /** Vue sans secret ; un compte ordinaire n'a que de quoi reconnaître le serveur (`has_auth` : un secret est enregistré, sans le déchiffrer ; drapeau de la migration) ; l'admin : `has_auth`, `has_value` lisibles avec la clé actuelle (`etat`). */
-function vuePublique(r: Ligne, admin: boolean, etat: EtatSecrets | null): Dict {
+function vuePublique(row: SharedServerRow, admin: boolean, etat: EtatSecrets | null): Dict {
+  const r = row.raw;
   const d: Dict = {};
   for (const k of admin ? COLONNES_ADMIN : COLONNES_COMPTE) poserCle(d, k, r[k]);
-  d["id"] = publicId(d["id"]);
-  d["enabled"] = veritePy(d["enabled"]);
+  d["id"] = publicId(row.id);
+  d["enabled"] = row.enabled;
   d["shared"] = true;
   if (!admin || etat === null) {
-    d["has_auth"] =
-      idSecretServeur(colonne(r, "secret_id", null)) !== null || veritePy(colonne(r, "auth_enc"));
+    d["has_auth"] = idSecretServeur(colonne(r, "secret_id", null)) !== null || row.auth_enc !== "";
     const drapeau = drapeauSecret(r);
     if (drapeau !== null) d["secret_error"] = drapeau;
     return d;
@@ -665,8 +671,10 @@ export async function listShared(
   if (!inclure) sql += " WHERE enabled=1";
   sql += " ORDER BY name ASC, id ASC";
   const out: Dict[] = [];
-  for (const r of await base.all(sql))
-    out.push(vuePublique(r, admin, admin ? await secretsPartage(base, r) : null));
+  for (const r of await base.all(sql)) {
+    const row = readSharedRow(r);
+    if (row !== null) out.push(vuePublique(row, admin, admin ? await secretsPartage(base, r) : null));
+  }
   return out;
 }
 
@@ -676,9 +684,10 @@ export async function getShared(
   options: { admin?: boolean } = {},
 ): Promise<Dict | null> {
   const r = await base.get("SELECT * FROM mcp_shared_servers WHERE id=?", [serverId]);
-  if (!r) return null;
+  const row = r ? readSharedRow(r) : null;
+  if (!r || row === null) return null;
   const admin = options.admin ?? false;
-  return vuePublique(r, admin, admin ? await secretsPartage(base, r) : null);
+  return vuePublique(row, admin, admin ? await secretsPartage(base, r) : null);
 }
 
 // ── Bibliothèque partagée : écritures (admin) ────────────────────────────────
@@ -837,31 +846,33 @@ function appliquerModeAuth(cfg: Dict, mode: unknown, user: unknown, secret: stri
 }
 
 /** Ligne → config MCP de confiance, secrets lus au coffre, paires revérifiées. */
-export function ligneEnConfig(r: Ligne, secrets: SecretsServeur = secretsVides()): Dict {
+export function ligneEnConfig(r: SharedServerRow, secrets: SecretsServeur = secretsVides()): Dict {
   const cfg: Dict = marquerConfiance({
-    id: publicId(r["id"]),
-    name: r["name"],
-    type: r["type"],
-    url: r["url"],
-    command: r["command"],
+    id: publicId(r.id),
+    name: r.name,
+    type: r.type,
+    url: r.url,
+    command: r.command,
   });
-  if (!estHttp(r["type"])) {
+  if (!estHttp(r.type)) {
     const env = pairesEnDict(secrets.env, "env");
     if (Object.keys(env).length > 0) cfg["env"] = env;
     return cfg;
   }
   const headers = pairesEnDict(secrets.headers, "headers");
   if (Object.keys(headers).length > 0) cfg["headers"] = headers;
-  appliquerModeAuth(cfg, r["auth_mode"], r["auth_user"], normalizeSecret(r["auth_mode"], secrets.auth));
+  appliquerModeAuth(cfg, r.auth_mode, r.auth_user, normalizeSecret(r.auth_mode, secrets.auth));
   return cfg;
 }
 
 /** Ligne → config, secret lu au coffre ; illisible, retiré ou refusé : `null` (serveur ignoré, signalé). */
-async function ligneResolue(base: Base, r: Ligne, contexte?: ContexteSecretMcp): Promise<Dict | null> {
-  const etat = await secretsPartage(base, r, contexte);
-  const motif = etat.erreur ?? drapeauSecret(r);
+async function ligneResolue(base: Base, brut: Ligne, contexte?: ContexteSecretMcp): Promise<Dict | null> {
+  const r = readSharedRow(brut);
+  if (r === null) return null;
+  const etat = await secretsPartage(base, brut, contexte);
+  const motif = etat.erreur ?? drapeauSecret(brut);
   if (motif === null) return ligneEnConfig(r, etat.valeur);
-  signalerServeurIgnore(r["name"], motif);
+  signalerServeurIgnore(r.name, motif);
   return null;
 }
 
@@ -892,7 +903,11 @@ export async function resolveMany(
     `SELECT * FROM mcp_shared_servers WHERE enabled=1 AND id IN (${marques})`,
     rids,
   );
-  const parId = new Map(lignes.map((r) => [intPy(r["id"]), r]));
+  const parId = new Map<number, Ligne>();
+  for (const r of lignes) {
+    const row = readSharedRow(r);
+    if (row !== null) parId.set(row.id, r);
+  }
   const out: Dict[] = [];
   for (const rid of rids) {
     const r = parId.get(rid);

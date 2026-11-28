@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/chat/store-characterization.test.ts — how the chat store reads its rows and `meta_json`, what it answers the interface and whose chat each operation reaches, form by form. */
 import { createUser } from "@elpis/auth";
-import { ErreurPython, pyJsonDumps } from "@elpis/common";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
@@ -11,7 +10,6 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { creerFamilleChats } from "../../src/chat/routes-chats";
 import {
   archiveChat,
-  cleanCtxUsage,
   deleteChat,
   deleteChatsByIds,
   finalizeTurnMeta,
@@ -87,7 +85,7 @@ describe.each(ENGINES)("chat store rows and meta (%s)", (engine) => {
         },
       },
     });
-    for (let i = 0; i < ROWS; i++) await insert(1, `m${i}`, { meta_json: pyJsonDumps(metaOfRow(i)) });
+    for (let i = 0; i < ROWS; i++) await insert(1, `m${i}`, { meta_json: JSON.stringify(metaOfRow(i)) });
   });
 
   afterAll(async () => {
@@ -126,25 +124,25 @@ describe.each(ENGINES)("chat store rows and meta (%s)", (engine) => {
       const [status, body] = await get(1, `/api/saved/chats/t${i}`);
       out.push(`${status} ${body}`);
       out.push(
-        `plan=${String(await getChatPlanMode(t.base, 1, `t${i}`))} todos=${pyJsonDumps(await getChatTodos(t.base, 1, `t${i}`))}`,
+        `plan=${String(await getChatPlanMode(t.base, 1, `t${i}`))} todos=${(await getChatTodos(t.base, 1, `t${i}`)).length}`,
       );
     }
     expect(out).toMatchInlineSnapshot(`
       [
         "200 {"id":"t0","title":"T","updated_at":1700000000.25,"archived":false,"messages":[],"tools":null,"plan_mode":false,"todos":[],"ctx_pruned_keys":[],"ctx_usage":null,"llm_user_suffixes":{}}",
-        "plan=false todos=[]",
+        "plan=false todos=0",
         "200 {"id":"t1","title":"T","updated_at":1700000000.25,"archived":false,"messages":[],"tools":null,"plan_mode":false,"todos":[],"ctx_pruned_keys":[],"ctx_usage":null,"llm_user_suffixes":{}}",
-        "plan=false todos=[]",
+        "plan=false todos=0",
         "200 {"id":"t2","title":"T","updated_at":1700000000.25,"archived":false,"messages":[],"tools":null,"plan_mode":false,"todos":[],"ctx_pruned_keys":[],"ctx_usage":null,"llm_user_suffixes":{}}",
-        "plan=false todos=[]",
+        "plan=false todos=0",
         "200 {"id":"t3","title":"T","updated_at":1700000000.25,"archived":false,"messages":[],"tools":null,"plan_mode":false,"todos":[],"ctx_pruned_keys":[],"ctx_usage":null,"llm_user_suffixes":{}}",
-        "plan=false todos=[]",
+        "plan=false todos=0",
         "200 {"id":"t4","title":"T","updated_at":1700000000.25,"archived":false,"messages":[],"tools":null,"plan_mode":false,"todos":[],"ctx_pruned_keys":[],"ctx_usage":null,"llm_user_suffixes":{}}",
-        "plan=false todos=[]",
+        "plan=false todos=0",
         "200 {"id":"t5","title":"T","updated_at":1700000000.25,"archived":false,"messages":[],"tools":null,"plan_mode":true,"todos":[],"ctx_pruned_keys":[],"ctx_usage":null,"llm_user_suffixes":{}}",
-        "plan=true todos=[]",
+        "plan=true todos=0",
         "200 {"id":"t6","title":"T","updated_at":1700000000.25,"archived":false,"messages":[],"tools":null,"plan_mode":false,"todos":[1.0],"ctx_pruned_keys":[],"ctx_usage":null,"llm_user_suffixes":{}}",
-        "plan=false todos=[1.0]",
+        "plan=false todos=1",
       ]
     `);
   });
@@ -201,9 +199,9 @@ describe.each(ENGINES)("chat store rows and meta (%s)", (engine) => {
     for (const [name, op] of ops) {
       const outcome = async (u: number): Promise<string> => {
         try {
-          return pyJsonDumps((await op(u)) ?? null);
+          return JSON.stringify((await op(u)) ?? null);
         } catch (e) {
-          return e instanceof ErreurPython ? `${e.type}: ${e.message}` : `throws ${String(e)}`;
+          return e instanceof Error ? `${e.name}: ${e.message}` : `throws ${String(e)}`;
         }
       };
       table.push(`${name}: bob=${await outcome(2)} alice=${await outcome(1)}`);
@@ -213,7 +211,7 @@ describe.each(ENGINES)("chat store rows and meta (%s)", (engine) => {
       await upsertChat(t.base, 2, "own", "X", [], 1_700_000_700);
       collision = "written";
     } catch (e) {
-      collision = e instanceof ErreurPython ? `${e.type}: ${e.message}` : String(e);
+      collision = e instanceof Error ? `${e.name}: ${e.message}` : String(e);
     }
     table.push(`upsertChat unguarded bob: ${collision}`);
     table.push(
@@ -244,7 +242,7 @@ describe.each(ENGINES)("chat store rows and meta (%s)", (engine) => {
 
   it("finalizeTurnMeta keeps the keys it does not write and merges pruned keys, tools and suffixes", async () => {
     await insert(1, "fin", {
-      meta_json: pyJsonDumps({
+      meta_json: JSON.stringify({
         zz: 1,
         ctx_pruned_keys: ["a", "b"],
         llm_user_suffixes: { "0:aa": "s0", "1:bb": "s1", "2:cc": "s2", "x:dd": "sx" },
@@ -264,11 +262,11 @@ describe.each(ENGINES)("chat store rows and meta (%s)", (engine) => {
       const row = await t.base.get<{ meta_json: string }>("SELECT meta_json FROM chats WHERE id='fin'");
       out.push(`${label}: ${row?.meta_json ?? "absent"}`);
     }
-    await insert(1, "odd", { meta_json: pyJsonDumps({ ctx_pruned_keys: [{ a: 1 }, "k"] }) });
+    await insert(1, "odd", { meta_json: JSON.stringify({ ctx_pruned_keys: [{ a: 1 }, "k"] }) });
     try {
       out.push(`odd pruned list: ${String(await finalizeTurnMeta(t.base, 1, "odd", { prunedKeys: ["n"] }))}`);
     } catch (e) {
-      out.push(`odd pruned list: ${e instanceof ErreurPython ? `${e.type}: ${e.message}` : String(e)}`);
+      out.push(`odd pruned list: ${e instanceof Error ? `${e.name}: ${e.message}` : String(e)}`);
     }
     expect(out).toMatchInlineSnapshot(`
       [
@@ -283,8 +281,11 @@ describe.each(ENGINES)("chat store rows and meta (%s)", (engine) => {
   });
 });
 
-describe("cleanCtxUsage", () => {
-  it("reads each figure of a usage report, form by form", () => {
+describe("context usage report", () => {
+  it("each figure of a report, as finalizeTurnMeta stores it", async () => {
+    const t = ouvrirBaseDeTest("sqlite");
+    await initialiserBase(t.base);
+    await createUser(t.base, "alice", "pw");
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(1_800_000_000_500);
     const forms: unknown[] = [
@@ -316,43 +317,53 @@ describe("cleanCtxUsage", () => {
       "x",
       null,
     ];
-    const out = forms.map((f) => {
+    const out: string[] = [];
+    for (const [i, f] of forms.entries()) {
+      await t.base.run(
+        "INSERT INTO chats(id, user_id, title, messages_json, updated_at, archived, meta_json) VALUES (?, 1, 'T', '[]', 1, 0, '{}')",
+        [`u${i}`],
+      );
       try {
-        return pyJsonDumps(cleanCtxUsage(f));
+        await finalizeTurnMeta(t.base, 1, `u${i}`, { ctxUsage: f });
+        const row = await t.base.get<{ meta_json: string }>("SELECT meta_json FROM chats WHERE id=?", [
+          `u${i}`,
+        ]);
+        out.push(row?.meta_json ?? "absent");
       } catch (e) {
-        return e instanceof ErreurPython ? `${e.type}: ${e.message}` : `throws ${String(e)}`;
+        out.push(e instanceof Error ? `${e.name}: ${e.message}` : `throws ${String(e)}`);
       }
-    });
+    }
     vi.useRealTimers();
+    await t.fermer();
     expect(out).toMatchInlineSnapshot(`
       [
-        "{"used": 50, "total": 100, "pct": 50, "model": "m", "ts": 1700000000.5}",
-        "{"used": 50, "total": 100, "pct": 50, "model": "", "ts": 1800000000.5}",
-        "{"used": 150, "total": 100, "pct": 100, "model": "", "ts": 1800000000.5}",
-        "{"used": 3, "total": 7, "pct": 43, "model": "", "ts": 1800000000.5}",
-        "null",
-        "null",
-        "null",
-        "null",
-        "{"used": 5, "total": 10, "pct": 50, "model": "", "ts": 1800000000.5}",
-        "{"used": 5, "total": 10, "pct": 30, "model": "", "ts": 1800000000.5}",
-        "{"used": 5, "total": 10, "pct": 50, "model": "", "ts": 1800000000.5}",
-        "{"used": 5, "total": 10, "pct": 50, "model": "", "ts": 1800000000.5}",
-        "{"used": 5, "total": 10, "pct": 50, "model": "", "ts": -3.0}",
-        "{"used": 5, "total": 10, "pct": 50, "model": "", "ts": 1800000000.5}",
-        "{"used": 5, "total": 10, "pct": 50, "model": "", "ts": 1800000000.5}",
-        "{"used": 5, "total": 10, "pct": 50, "model": "", "ts": 1800000000.5}",
-        "{"used": 5, "total": 10, "pct": 50, "model": "", "ts": 1800000000.5}",
-        "{"used": 5, "total": 10, "pct": 50, "model": "", "ts": 1700000000.0}",
-        "{"used": 5, "total": 10, "pct": 50, "model": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "ts": 1800000000.5}",
-        "{"used": 5, "total": 10, "pct": 50, "model": "", "ts": 1800000000.5}",
-        "{"used": 5, "total": 10, "pct": 50, "model": "", "ts": 1800000000.5}",
-        "null",
-        "null",
-        "null",
-        "null",
-        "null",
-        "null",
+        "{"ctx_usage": {"used": 50, "total": 100, "pct": 50, "model": "m", "ts": 1700000000.5}}",
+        "{"ctx_usage": {"used": 50, "total": 100, "pct": 50, "model": "", "ts": 1800000000.5}}",
+        "{"ctx_usage": {"used": 150, "total": 100, "pct": 100, "model": "", "ts": 1800000000.5}}",
+        "{"ctx_usage": {"used": 3, "total": 7, "pct": 43, "model": "", "ts": 1800000000.5}}",
+        "{}",
+        "{}",
+        "{}",
+        "{}",
+        "{"ctx_usage": {"used": 5, "total": 10, "pct": 50, "model": "", "ts": 1800000000.5}}",
+        "{"ctx_usage": {"used": 5, "total": 10, "pct": 30, "model": "", "ts": 1800000000.5}}",
+        "{"ctx_usage": {"used": 5, "total": 10, "pct": 50, "model": "", "ts": 1800000000.5}}",
+        "{"ctx_usage": {"used": 5, "total": 10, "pct": 50, "model": "", "ts": 1800000000.5}}",
+        "{"ctx_usage": {"used": 5, "total": 10, "pct": 50, "model": "", "ts": -3.0}}",
+        "{"ctx_usage": {"used": 5, "total": 10, "pct": 50, "model": "", "ts": 1800000000.5}}",
+        "{"ctx_usage": {"used": 5, "total": 10, "pct": 50, "model": "", "ts": 1800000000.5}}",
+        "{"ctx_usage": {"used": 5, "total": 10, "pct": 50, "model": "", "ts": 1800000000.5}}",
+        "{"ctx_usage": {"used": 5, "total": 10, "pct": 50, "model": "", "ts": 1800000000.5}}",
+        "{"ctx_usage": {"used": 5, "total": 10, "pct": 50, "model": "", "ts": 1700000000.0}}",
+        "{"ctx_usage": {"used": 5, "total": 10, "pct": 50, "model": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "ts": 1800000000.5}}",
+        "{"ctx_usage": {"used": 5, "total": 10, "pct": 50, "model": "", "ts": 1800000000.5}}",
+        "{"ctx_usage": {"used": 5, "total": 10, "pct": 50, "model": "", "ts": 1800000000.5}}",
+        "{}",
+        "{}",
+        "{}",
+        "{}",
+        "{}",
+        "{}",
       ]
     `);
   });

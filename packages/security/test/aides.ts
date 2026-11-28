@@ -2,7 +2,6 @@
 /** packages/security/test/aides.ts — vecteurs Python, catégorie des erreurs levées et journal capturé. */
 import { readFileSync } from "node:fs";
 
-import { ErreurPython } from "@elpis/common";
 import { parseConfigFile } from "@elpis/config";
 import type { UNREADABLE } from "@elpis/config";
 
@@ -124,7 +123,6 @@ export function keyFromConfig(raw: unknown): string | typeof UNREADABLE {
 export function categorie(e: unknown): string {
   if (e instanceof InvalidToken) return "InvalidToken";
   if (RECORDED_AS_VALUE_ERROR.some((c) => e instanceof c)) return "ValueError";
-  if (e instanceof ErreurPython) return e.type;
   return e instanceof Error ? e.name : typeof e;
 }
 

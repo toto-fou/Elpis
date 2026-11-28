@@ -1,0 +1,45 @@
+// SPDX-License-Identifier: MIT
+/** apps/core/test/skills/limits-characterization.test.ts — how the environment sets the size limits of skill files and packages. */
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+const NAMES = [
+  "SKILL_FILE_MAX_BYTES",
+  "SKILL_ZIP_MAX_BYTES",
+  "SKILL_ZIP_MAX_UNCOMPRESSED",
+  "SKILL_ZIP_MAX_FILES",
+] as const;
+const DEFAULTS = [262_144, 26_214_400, 26_214_400, 500];
+
+async function limits(): Promise<number[]> {
+  vi.resetModules();
+  const m = await import("../../src/skills/bibliotheque");
+  return [m.SKILL_FILE_MAX_BYTES, m.SKILL_ZIP_MAX_BYTES, m.SKILL_ZIP_MAX_UNCOMPRESSED, m.SKILL_ZIP_MAX_FILES];
+}
+
+afterEach(() => vi.unstubAllEnvs());
+
+describe("size limits from the environment", () => {
+  it("unset: the defaults", async () => {
+    for (const n of NAMES) vi.stubEnv(n, undefined);
+    expect(await limits()).toEqual(DEFAULTS);
+  });
+
+  // text -> limit of SKILL_FILE_MAX_BYTES
+  const READ: [string, number][] = [
+    ["1000", 1000],
+    [" 1000 ", 1000],
+    ["+1000", 1000],
+    ["0", 0],
+    ["1_000", 1000],
+  ];
+  it.each(READ)("%j", async (text, expected) => {
+    vi.stubEnv("SKILL_FILE_MAX_BYTES", text);
+    expect((await limits())[0]).toBe(expected);
+  });
+
+  const REFUSED = ["", "  ", "12abc", "1.5", "1e3", "abc", "0x10"];
+  it.each(REFUSED)("%j makes the module fail to load", async (text) => {
+    vi.stubEnv("SKILL_ZIP_MAX_FILES", text);
+    await expect(limits()).rejects.toThrow();
+  });
+});

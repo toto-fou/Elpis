@@ -146,7 +146,7 @@
   },
   "apps/core/src/admin/routes-securite.ts": {
     "elpis/no-python-shim": {
-      "count": 10
+      "count": 7
     }
   },
   "apps/core/src/admin/routes-skins.ts": {
@@ -161,7 +161,7 @@
   },
   "apps/core/src/admin/securite.ts": {
     "elpis/no-python-shim": {
-      "count": 6
+      "count": 2
     }
   },
   "apps/core/src/admin/trafic-llm.ts": {
@@ -176,7 +176,7 @@
   },
   "apps/core/src/admin/vue.ts": {
     "elpis/no-python-shim": {
-      "count": 11
+      "count": 3
     }
   },
   "apps/core/src/appearance/comptes-perso.ts": {

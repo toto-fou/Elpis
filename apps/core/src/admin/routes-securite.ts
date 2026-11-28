@@ -11,32 +11,35 @@ import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
 import { MODES_COMPTES_SERVICES } from "@elpis/contracts";
 import {
   estErreurValeur,
-  floatPy,
   getPy,
   HttpError,
   JSONDecodeError,
-  poserCle,
   texteOu,
   veritePy,
   versFlottantPy,
   warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { readConfigJson, sousVerrouConfigJson, writeConfigJson } from "@elpis/config";
+import {
+  configFile,
+  configFileOf,
+  httpsEnabled,
+  httpsPorts,
+  readConfigJson,
+  sousVerrouConfigJson,
+  writeConfigJson,
+} from "@elpis/config";
 import type { Base } from "@elpis/db";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
-import { auditer, entierPy, lireConfigPourEcrire } from "./aides";
+import { auditer, lireConfigPourEcrire } from "./aides";
 import {
   caddyEcoute,
   hoteDEcoute,
   hotePublicDe,
-  httpsActif,
   modeEcoute,
-  portsHttps,
   redemarrerApp,
   sectionDict,
-  sousDict,
   urlsHttps,
 } from "./securite";
 import type { PortCycleVie } from "./securite";
@@ -116,7 +119,7 @@ export function creerFamilleAdminSecurite(dep: DependancesAdminSecurite): Famill
   }
 
   async function sessions(_req: FastifyRequest, rep: FastifyReply): Promise<FastifyReply> {
-    const sess = sousDict(sousDict(readConfigJson(), "security"), "session");
+    const sess = configFile().security.session;
     const revoques: Dict[] = [];
     try {
       const lignes = await base.valeurs<[unknown, unknown, unknown]>(
@@ -128,19 +131,19 @@ export function creerFamilleAdminSecurite(dep: DependancesAdminSecurite): Famill
         revoques.push({
           user_id: Number(id),
           username: String(nom),
-          session_min_ts: versFlottantPy(veritePy(ts) ? Number(ts) : 0),
+          session_min_ts: versFlottantPy(Number(ts)),
         });
     } catch (e) {
       dep.journal.warn(`admin_security_sessions_overview: ${e instanceof Error ? e.message : String(e)}`);
     }
     return reponseJsonPy(rep, {
       session_cfg: {
-        max_age_sec: entierPy(getPy(sess, "max_age_sec", 86400)),
-        idle_timeout_sec: entierPy(getPy(sess, "idle_timeout_sec", 0)),
-        cookie_name: texteOu(getPy(sess, "cookie_name", null), "mcpwebui_session"),
-        same_site: texteOu(getPy(sess, "same_site", null), "lax"),
-        https_only: veritePy(getPy(sess, "https_only", false)),
-        global_min_ts: versFlottantPy(floatPy(getPy(sess, "global_min_ts", versFlottantPy(0)))),
+        max_age_sec: sess.max_age_sec,
+        idle_timeout_sec: sess.idle_timeout_sec,
+        cookie_name: sess.cookie_name,
+        same_site: sess.same_site,
+        https_only: sess.https_only,
+        global_min_ts: versFlottantPy(sess.global_min_ts),
       },
       revoked_user_count: revoques.length,
       revoked_users: revoques,
@@ -153,7 +156,7 @@ export function creerFamilleAdminSecurite(dep: DependancesAdminSecurite): Famill
     await sousVerrouConfigJson(() => {
       const cfg = lireConfigPourEcrire();
       const sess = sectionDict(sectionDict(cfg, "security"), "session");
-      poserCle(sess, "global_min_ts", versFlottantPy(t));
+      sess["global_min_ts"] = versFlottantPy(t);
       writeConfigJson(cfg);
     });
     dep.journal.warn(
@@ -197,9 +200,8 @@ export function creerFamilleAdminSecurite(dep: DependancesAdminSecurite): Famill
   }
 
   async function etatHttps(req: FastifyRequest): Promise<Dict> {
-    const cfg = readConfigJson();
-    const ports = portsHttps(cfg);
-    const actif = httpsActif(cfg);
+    const ports = httpsPorts();
+    const actif = httpsEnabled();
     const proto = req.headers["x-forwarded-proto"];
     let schema = (((Array.isArray(proto) ? proto[0] : proto) ?? "").split(",")[0] ?? "").trim().toLowerCase();
     if (schema !== "http" && schema !== "https") schema = (req.protocol || "http").toLowerCase();
@@ -207,12 +209,12 @@ export function creerFamilleAdminSecurite(dep: DependancesAdminSecurite): Famill
       enabled: actif,
       ports,
       caddy: {
-        main: await sonder(ports["main"] as number),
-        admin: await sonder(ports["admin"] as number),
+        main: await sonder(ports.main),
+        admin: await sonder(ports.admin),
       },
       current_scheme: schema,
       urls: urlsHttps(hotePublicDe(req), actif, ports),
-      listen: modeEcoute(cfg),
+      listen: modeEcoute(readConfigJson()),
       client_local: clientLocal(req),
       ...(modeComptes() === null ? {} : { service_accounts: modeComptes() }),
     };
@@ -222,12 +224,11 @@ export function creerFamilleAdminSecurite(dep: DependancesAdminSecurite): Famill
     const operateur = utilisateur(req);
     const corps = corpsOuVide(req);
     const actif = veritePy(getPy(veritePy(corps) ? corps : {}, "enabled", null));
-    const avantCfg = readConfigJson();
-    const avant = httpsActif(avantCfg);
-    const ports = portsHttps(avantCfg);
+    const avant = httpsEnabled();
+    const ports = httpsPorts();
     if (actif) {
       const fermes: number[] = [];
-      for (const p of [ports["main"], ports["admin"]] as number[]) if (!(await sonder(p))) fermes.push(p);
+      for (const p of [ports.main, ports.admin]) if (!(await sonder(p))) fermes.push(p);
       if (fermes.length)
         throw new HttpError(
           409,
@@ -244,17 +245,16 @@ export function creerFamilleAdminSecurite(dep: DependancesAdminSecurite): Famill
         );
       const sec = sectionDict(cfg, "security");
       const https = sectionDict(sec, "https");
-      poserCle(https, "enabled", actif);
+      https["enabled"] = actif;
       for (const [cle, defaut] of [
         ["main_port", 443],
         ["admin_port", 8443],
       ] as const)
-        if (!Object.hasOwn(https, cle)) poserCle(https, cle, defaut);
+        if (!Object.hasOwn(https, cle)) https[cle] = defaut;
       delete https["rag_port"];
       const sess = sectionDict(sec, "session");
-      poserCle(sess, "https_only", actif);
-      if (!actif && texteOu(getPy(sess, "same_site", null), "").toLowerCase() === "none")
-        poserCle(sess, "same_site", "lax");
+      sess["https_only"] = actif;
+      if (!actif && configFileOf(cfg).security.session.same_site === "none") sess["same_site"] = "lax";
       writeConfigJson(cfg);
       return hoteDEcoute(cfg);
     });
@@ -281,10 +281,10 @@ export function creerFamilleAdminSecurite(dep: DependancesAdminSecurite): Famill
       const cfg = lireConfigPourEcrire();
       const sec = sectionDict(cfg, "security");
       avant = modeEcoute(cfg);
-      if (veritePy(getPy(sousDict(sec, "https"), "enabled", false)))
+      if (configFileOf(cfg).security.https.enabled)
         throw new HttpError(409, "HTTPS actif : l'application écoute déjà en local derrière Caddy.");
       if (ecoute === "local" && !clientLocal(req)) throw new HttpError(409, REFUS_LOCAL);
-      poserCle(sec, "listen", ecoute);
+      sec["listen"] = ecoute;
       writeConfigJson(cfg);
       return hoteDEcoute(cfg);
     });

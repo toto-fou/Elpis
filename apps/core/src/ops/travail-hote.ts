@@ -284,7 +284,7 @@ export function portTravailHote(x: Executeur, journal?: Journal): PortTravail {
     async sauvegarder(userId, arcroot, zip, skipped) {
       const incomplets: string[] = [];
       let fin: Dict;
-      let unreadable = 0;
+      let unreadable: number;
       let flux: FluxHote | null = null;
       try {
         const [hote, nom] = await hoteDuCompte(x, userId);

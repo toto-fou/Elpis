@@ -879,3 +879,22 @@ describe("lot complet et relances", () => {
     expect(rec.runToolHistory).toHaveLength(3);
   });
 });
+
+describe("identity keys of object arguments", () => {
+  it("the native round strips them from arguments that arrive as an object, keeping the others", async () => {
+    const prepared = await D.openNativeRound(contexte(), new RunRecord(), [], {
+      live: new LiveText(null),
+      msg: {},
+      toolCalls: [
+        {
+          id: "c1",
+          type: "function",
+          function: { name: "read_file", arguments: { path: "a", _username: "evil", _chat_id: "x" } },
+        },
+      ],
+      iterClean: "",
+      iteration: 1,
+    });
+    expect(prepared.map((p) => p.final_args)).toEqual([{ path: "a" }]);
+  });
+});

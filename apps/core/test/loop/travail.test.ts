@@ -79,4 +79,37 @@ describe("travailCanonique pairing", () => {
     const canon = travailCanonique(contexte(), rec, entree);
     expect(canon.map((m) => m["role"])).toEqual(["user"]);
   });
+
+  it("a result answers only its own call: the other call of the round is dropped with its place, a result of no call is dropped", () => {
+    const rec = new RunRecord();
+    rec.travail = [
+      { role: "user", content: "m" },
+      { role: "assistant", content: "texte", tool_calls: [call("c1"), call("c2")] },
+      { role: "tool", tool_call_id: "c1", content: "r1" },
+      { role: "tool", tool_call_id: "zz", content: "stray" },
+    ];
+    const canon = travailCanonique(contexte(), rec, entree);
+    expect(
+      canon.map((m) => [
+        m["role"],
+        m["tool_call_id"],
+        (m["tool_calls"] as Dict[] | undefined)?.map((c) => c["id"]),
+      ]),
+    ).toEqual([
+      ["user", undefined, undefined],
+      ["assistant", undefined, ["c1"]],
+      ["tool", "c1", undefined],
+    ]);
+  });
+
+  it("an interrupted batch takes the stored result of its own id only: another id's result gives the sentinel", () => {
+    const rec = new RunRecord();
+    rec.runToolHistory = [{ role: "tool", tool_call_id: "other", content: "r-other" }];
+    rec.ouvrirLot([{ call_id: "c1", tool_name: "read_file", final_args: {}, meta: null }]);
+    rec.materializeInterruptedBatch();
+    expect(rec.runToolHistory).toEqual([
+      { role: "tool", tool_call_id: "other", content: "r-other" },
+      { role: "tool", tool_call_id: "c1", content: SENTINELLE },
+    ]);
+  });
 });

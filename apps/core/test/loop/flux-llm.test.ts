@@ -285,6 +285,42 @@ describe("replis d'un 500", () => {
   });
 });
 
+describe("tool calls of a non-stream fallback reply", () => {
+  const withCall = (id: unknown): ReturnType<typeof reponse> =>
+    reponse(200, {
+      choices: [
+        {
+          finish_reason: "tool_calls",
+          message: {
+            content: null,
+            tool_calls: [{ id, type: "function", function: { name: "a", arguments: "{}" } }],
+          },
+        },
+      ],
+    });
+
+  it("a text id passes unchanged", async () => {
+    installer(new FauxClient([new FauxFlux([], { statut: 500 })], [withCall("n1")]));
+    const out = await F.llamaChatWithToolsStream(Q, [outil("a")]);
+    const message = (out["choices"] as Dict[])[0]!["message"] as Dict;
+    expect((message["tool_calls"] as Dict[])[0]!["id"]).toBe("n1");
+  });
+
+  it("an integer id is refused like the stream refuses it: the step fails and the next one answers", async () => {
+    installer(
+      new FauxClient(
+        [new FauxFlux([], { statut: 500 })],
+        [withCall(5), reponse(200, { choices: [{ finish_reason: "stop", message: { content: "texte" } }] })],
+      ),
+    );
+    const out = await F.llamaChatWithToolsStream(Q, [outil("a")]);
+    expect((out["choices"] as Dict[])[0]).toEqual({
+      finish_reason: "stop",
+      message: { role: "assistant", content: "texte" },
+    });
+  });
+});
+
 describe("partiels et reprise d'un flux coupé", () => {
   it("coupure pendant les arguments : pas de retry, deltas non rejoués", async () => {
     const deltas: unknown[] = [];

@@ -1,0 +1,1 @@
+- Git hosting services: the replies of GitHub, GitLab, Bitbucket and Gitea (connection test, repository list, pull request creation) are read through one typed reader each; an odd item of a list is skipped and traced instead of failing the whole call, and the body of a failed pull request call is only echoed when it is text.

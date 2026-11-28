@@ -132,7 +132,7 @@ async function moteurIntegreAccessible(base: Base, uid: number): Promise<boolean
   }
 }
 
-/** `routine_save` : compte du tour, arguments lus par leur schéma, validation partagée avec les routes, création en pause ; une `HttpError` revient en erreur lisible. */
+/** `routine_save`: the turn's account, arguments read by their schema, then the validation shared with the routes, created paused; an `HttpError` comes back as a readable error. */
 export async function routineSave(base: Base, uid: number, decoded: Dict): Promise<Dict> {
   const parsed = parseToolArguments(TOOL_NAME, routineSaveArgumentsSchema, decoded);
   if (!parsed.ok) return parsed.refusal;

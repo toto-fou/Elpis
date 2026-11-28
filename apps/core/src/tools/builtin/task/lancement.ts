@@ -45,7 +45,7 @@ interface Demande {
   readonly prioriteRun: Priorite;
 }
 
-/** Demande de l'appel (entrée dans `task` en temps monotone et mural, champs texte rognés, fond). */
+/** What the call asks for: entry into `task` (monotonic and wall clock), its text fields trimmed, background or not. */
 function lireDemande(
   t: TourTaches,
   a: Pick<TaskArguments, "description" | "prompt" | "subagent_type" | "task_id"> & {
@@ -246,7 +246,7 @@ async function lancer(
   return lancerEnFond(r, () => executer(r));
 }
 
-/** Handler de `task` : arguments lus par leur schéma, refus avant lancement, cadre et préparation de l'enfant, puis son lancement. */
+/** The `task` handler: arguments read by their schema, refusals before launch, the child's frame and preparation, then its launch. */
 export async function handleTask(t: TourTaches, args: Dict, appel?: AppelIntegre): Promise<string> {
   const parsed = parseToolArguments("task", taskArgumentsSchema, args);
   const d = lireDemande(t, parsed.ok ? parsed.value : taskIdentitySchema.parse(args), appel);

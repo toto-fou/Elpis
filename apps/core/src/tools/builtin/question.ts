@@ -51,12 +51,12 @@ export function definitionOutilQuestion(): Dict {
 checkBuiltinArguments(definitionOutilQuestion(), askUserArgumentsSchema);
 
 /** Questionnaire normalisé et borné ; ce qui dépasse est écarté et signalé dans `warning`. */
-export function askUser(brut: readonly unknown[]): Dict {
+export function askUser(questions: readonly unknown[]): Dict {
   const items: Dict[] = [];
   const coupes: string[] = [];
-  if (brut.length > ASK_MAX_QUESTIONS)
-    coupes.push(`${brut.length - ASK_MAX_QUESTIONS} question(s) dropped (max ${ASK_MAX_QUESTIONS})`);
-  for (const x of brut.slice(0, ASK_MAX_QUESTIONS)) {
+  if (questions.length > ASK_MAX_QUESTIONS)
+    coupes.push(`${questions.length - ASK_MAX_QUESTIONS} question(s) dropped (max ${ASK_MAX_QUESTIONS})`);
+  for (const x of questions.slice(0, ASK_MAX_QUESTIONS)) {
     if (!estDict(x)) continue;
     const d: Dict = x;
     const champ = (k: string): unknown => (Object.hasOwn(d, k) ? d[k] : undefined);

@@ -15,4 +15,3 @@ export const generateImageArgumentsSchema = z.object({
     .transform((v) => v ?? 1),
   ref_image_id: text().nullish(),
 });
-export type GenerateImageArguments = z.output<typeof generateImageArgumentsSchema>;

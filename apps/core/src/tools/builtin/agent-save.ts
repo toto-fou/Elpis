@@ -106,10 +106,10 @@ class Refus extends Error {
   }
 }
 
-/** Liste de chaînes rognées, vides écartées, dédupliquée, bornée. */
-function chaines(valeurs: readonly string[], cle: string, max: number): string[] {
-  const out = [...new Set(valeurs.map((v) => v.trim()).filter(Boolean))];
-  if (out.length > max) throw new Refus("invalid_argument", `${cle}: ${max} at most`);
+/** Texts trimmed, empty ones dropped, deduplicated, at most `max` of them. */
+function chaines(values: readonly string[], key: string, max: number): string[] {
+  const out = [...new Set(values.map((v) => v.trim()).filter(Boolean))];
+  if (out.length > max) throw new Refus("invalid_argument", `${key}: ${max} at most`);
   return out;
 }
 

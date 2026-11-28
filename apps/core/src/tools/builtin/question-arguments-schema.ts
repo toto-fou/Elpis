@@ -6,4 +6,3 @@ import { z } from "zod";
 export const askUserArgumentsSchema = z.strictObject({
   questions: list(forwarded(), { fromText: true, single: true }),
 });
-export type AskUserArguments = z.output<typeof askUserArgumentsSchema>;

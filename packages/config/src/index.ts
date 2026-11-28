@@ -39,8 +39,6 @@ export type {
   ToolEntry,
   ValeursBudget,
 } from "./context-config-schema";
-/** The readers of white space and number text, for the packages that import them from @elpis/config. */
-export { decimalFromText, integerFromText, trimWhiteSpace } from "@elpis/common";
 export type { ConfigFile, ExecutorsSection, NetworkProfileEntry } from "./config-file-schema";
 export { envFlag, envFloat, envInt, envText } from "./env";
 export * from "./contexte";

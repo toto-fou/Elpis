@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/loop/journal-llm.ts — journal des échanges avec le moteur (table `llm_calls`, anneau borné) lu par la console « Trafic LLM » ; capture best-effort, jamais le raisonnement. */
-import { FlottantPy, pyJsonDumps, estDict, safeSlice, warnThrottled } from "@elpis/common";
+import { FlottantPy, integerFromText, pyJsonDumps, estDict, safeSlice, warnThrottled } from "@elpis/common";
 import { config, trimWhiteSpace } from "@elpis/config";
 import type { Valeur } from "@elpis/db";
 
@@ -187,9 +187,10 @@ export interface EchangeLlm {
 /** Account of the call: the id given, else the name resolved in the database (a name made of digits is an id), else the account of the usage context. */
 async function resoudreUid(userId: unknown): Promise<number | null> {
   const text = typeof userId === "string" ? trimWhiteSpace(userId) : "";
+  const written = integerFromText(text, { unbounded: true });
   let uid: number | null = null;
   if (typeof userId === "number") uid = userId;
-  else if (/^[+-]?\d+$/u.test(text)) uid = Number(text);
+  else if (written !== undefined) uid = written;
   else if (text !== "" && typeof userId === "string") uid = await uidPourNom(userId);
   if (uid !== null) return uid;
   try {

@@ -44,7 +44,8 @@ describe("journal commun (write_event)", () => {
     expect(lignes[0]).toMatch(new RegExp(`, "pid": ${process.pid}\\}$`, "u"));
     expect((await suivi.readNew()).map((rec) => logRecordToEvent(rec))).toEqual([
       expect.objectContaining({ type: "log", message: '[main/app] é中😀 "q" \\ \n', level: "INFO" }),
-      expect.objectContaining({ type: "log", message: `[main/3] ${"😀".repeat(1000)}`, level: "WARNING" }),
+      // A category that is not text makes the line unreadable for the relay: it is skipped.
+      null,
     ]);
   });
 

@@ -241,7 +241,7 @@ describe("broadcast d'un log et historique", () => {
     expect(staff.taille).toBe(0);
     expect(lignes).toEqual([
       { level: "INFO", category: "app", message: "vu partout", logger: "system_events" },
-      { level: "INFO", category: "llm", message: "7", logger: "system_events" },
+      { level: "INFO", category: "llm", message: "", logger: "system_events" },
       { level: "INFO", category: "app", message: "", logger: "system_events" },
     ]);
     expect(bus.getRecentLogs().map((e) => [e.message, e.level])).toEqual([

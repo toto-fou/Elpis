@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/rappel.ts — rappels de l'hôte vers l'API interne du core (`/api/internal/*`, shared_infra/toolhost/client.py) : jeton de service, cache court, jamais d'exception ; secrets du coffre (résolution, recherche, déclencheur, reprise AX) jamais gardés ni journalisés. */
-import { estDict, pyJsonLoads, warnThrottled, trimEndChars } from "@elpis/common";
+import { estDict, pyJsonLoads, readEach, readOne, warnThrottled, trimEndChars } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { IMPORT_GARDE, parseGitCredential } from "@elpis/fichiers";
 import type { GitCredential, PorteeGit } from "@elpis/fichiers";
@@ -252,11 +252,11 @@ export class ClientRappel {
     const c = this.lu(cle);
     if (c.trouve) return [...((c.valeur as PorteeGit[] | null) ?? [])];
     const d = await this.appeler("GET", "/api/internal/git/connector-hosts", undefined, undefined, signe);
-    const portees = readItems(
-      connectorScopeSchema,
-      readReply(connectorScopesReplySchema, d)?.scopes,
-      "scope",
-    );
+    const scopes = readReply(connectorScopesReplySchema, d)?.scopes;
+    const portees =
+      scopes === undefined
+        ? null
+        : readEach(connectorScopeSchema, scopes, "callback: unreadable scope skipped");
     return [...(this.retenir(cle, portees, portees !== null && portees.length > 0) ?? [])];
   }
 
@@ -506,9 +506,12 @@ export class ClientRappel {
     appel: AppelSigne,
     demande: { origin: string; name?: string | null },
   ): Promise<ReponseCoffre<SecretApplicable[]>> {
-    return this.rappelCoffre("/api/internal/secrets/match", { ...demande }, appel, (d) =>
-      readItems(applicableSecretSchema, readReply(secretsListReplySchema, d)?.secrets, "secret"),
-    );
+    return this.rappelCoffre("/api/internal/secrets/match", { ...demande }, appel, (d) => {
+      const secrets = readReply(secretsListReplySchema, d)?.secrets;
+      return secrets === undefined
+        ? null
+        : readEach(applicableSecretSchema, secrets, "callback: unreadable secret skipped");
+    });
   }
 
   /** `POST /api/internal/secrets/tripwire` : session sécurisée fermée par le service ; le core détache le secret de la conversation de `appel` et journalise le refus ; vrai s'il était attaché. */
@@ -531,15 +534,14 @@ export class ClientRappel {
     );
     const res = r?.statut === 200 ? readReply(axImportReplySchema, r.donnees)?.results : undefined;
     if (res === undefined || res.length !== lignes.length) return null;
-    return res.map((x) => {
-      const line = axImportLineSchema.safeParse(x);
-      if (line.success) return line.data;
-      warnThrottled(
-        "callback: unreadable AX import line",
-        new Error(line.error.issues[0]?.path.join(".") || "(line)"),
-      );
-      return { status: "failed", reason: "", name: "" };
-    });
+    return res.map(
+      (x) =>
+        readOne(axImportLineSchema, x, "callback: unreadable AX import line") ?? {
+          status: "failed",
+          reason: "",
+          name: "",
+        },
+    );
   }
 
   /** Compte d'un nom (`/api/internal/identity`, `canonique` : le seul compte de cette forme canonique à défaut du nom exact) : connu, inconnu du core, ou core injoignable ; jamais gardé en cache. */
@@ -659,27 +661,7 @@ export interface IssueAx {
   readonly name: string;
 }
 
-/** `d` read by `schema`; `null` (traced by the path of the first issue, never the content) when the reply is missing or does not fit. */
+/** `d` read by `schema`; `null` when the reply is missing, and (traced by the issue paths, never the content) when it does not fit. */
 function readReply<T>(schema: z.ZodType<T>, d: unknown): T | null {
-  if (d === null || d === undefined) return null;
-  const r = schema.safeParse(d);
-  if (r.success) return r.data;
-  warnThrottled("callback: malformed response", new Error(r.error.issues[0]?.path.join(".") || "(reply)"));
-  return null;
-}
-
-/** `items` read one by one by `schema`: an item that does not read is skipped with a trace; `null` when there is no list. */
-function readItems<T>(schema: z.ZodType<T>, items: readonly unknown[] | undefined, what: string): T[] | null {
-  if (items === undefined) return null;
-  const lus: T[] = [];
-  for (const x of items) {
-    const r = schema.safeParse(x);
-    if (r.success) lus.push(r.data);
-    else
-      warnThrottled(
-        `callback: unreadable ${what} skipped`,
-        new Error(r.error.issues[0]?.path.join(".") || "(item)"),
-      );
-  }
-  return lus;
+  return d === null || d === undefined ? null : readOne(schema, d, "callback: malformed response");
 }

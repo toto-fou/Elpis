@@ -419,7 +419,7 @@ export class Planificateur {
   /** `_routines_loop` : un tick par minute ; seul le leader réconcilie, mesure les minutes sautées et évalue. */
   async boucle(signal: AbortSignal): Promise<void> {
     let derniere: string | null = null;
-    let heureDerniere: Date | null = null;
+    let lastTickTime: Date | null = null;
     let tick = 0;
     while (!signal.aborted) {
       try {
@@ -438,11 +438,11 @@ export class Planificateur {
           }
         }
         if (cle === derniere) continue;
-        if (derniere && heureDerniere) {
+        if (derniere && lastTickTime) {
           const depuis = derniere;
-          const heureDepuis = heureDerniere;
+          const sinceTime = lastTickTime;
           bestEffort("[routines] skipped minutes metric", () => {
-            const trou = minutesNonEvaluees(maintenant, heureDepuis);
+            const trou = minutesNonEvaluees(maintenant, sinceTime);
             if (trou > 0) {
               logMetric("scheduler_skip", trou, { from: depuis, to: cle });
               log.warn(`[ROUTINES] ${trou} minute(s) non évaluée(s) entre ${depuis} et ${cle}`);
@@ -450,7 +450,7 @@ export class Planificateur {
           });
         }
         derniere = cle;
-        heureDerniere = maintenant;
+        lastTickTime = maintenant;
         let routines: Routine[];
         try {
           routines = await listEnabledRoutines(this.base);

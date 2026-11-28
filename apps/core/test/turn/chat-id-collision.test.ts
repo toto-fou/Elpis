@@ -24,17 +24,17 @@ import { appTest } from "../aides";
 
 let t: BaseDeTest;
 let app: FastifyInstance;
-let dossier = "";
-let restaurerConfig: () => void;
+let dir = "";
+let restoreConfig: () => void;
 
 beforeAll(() => brancherGardeUrl(async () => null));
 afterAll(() => brancherGardeUrl(null));
 
 beforeEach(async () => {
-  dossier = mkdtempSync(join(tmpdir(), "elpis-collision-"));
-  chmodSync(dossier, 0o700);
-  restaurerConfig = surchargerConfig({});
-  reglerJournalPourTests({ dossier: join(dossier, "runs"), balayage: false });
+  dir = mkdtempSync(join(tmpdir(), "elpis-collision-"));
+  chmodSync(dir, 0o700);
+  restoreConfig = surchargerConfig({});
+  reglerJournalPourTests({ dossier: join(dir, "runs"), balayage: false });
   t = ouvrirBaseDeTest("sqlite");
   await initialiserBase(t.base);
   for (const nom of ["alice", "bob"])
@@ -62,12 +62,12 @@ beforeEach(async () => {
 afterEach(async () => {
   await app.close();
   await t.fermer();
-  restaurerConfig();
+  restoreConfig();
   reglerExecutionPourTests(null);
   reglerJournalPourTests(null);
   viderEtatPourTests();
   viderAdmissionPourTests();
-  rmSync(dossier, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true });
 });
 
 describe("chat id owned by another account", () => {
@@ -80,13 +80,13 @@ describe("chat id owned by another account", () => {
       payload: '{"chat_id": "partage", "messages": [{"role": "user", "content": "q"}]}',
     });
     expect(r.statusCode).toBe(200);
-    const dernier = JSON.parse(r.body.trim().split("\n").at(-1) as string) as Record<string, unknown>;
-    expect(dernier).toMatchObject({ type: "final", persisted: true, title: "q" });
-    expect(dernier["chat_id"]).toMatch(/^[0-9a-f]{24}$/u);
+    const last = JSON.parse(r.body.trim().split("\n").at(-1) as string) as Record<string, unknown>;
+    expect(last).toMatchObject({ type: "final", persisted: true, title: "q" });
+    expect(last["chat_id"]).toMatch(/^[0-9a-f]{24}$/u);
     const bob = await getChat(t.base, 2, "partage");
     expect(bob?.["messages"]).toEqual([{ role: "user", content: "secret de bob" }]);
     expect(await getChat(t.base, 1, "partage")).toBeNull();
-    const chatsAlice = await listChats(t.base, 1, 0);
-    expect(chatsAlice.map((c) => [c.id, c.title])).toEqual([[dernier["chat_id"], "q"]]);
+    const aliceChats = await listChats(t.base, 1, 0);
+    expect(aliceChats.map((c) => [c.id, c.title])).toEqual([[last["chat_id"], "q"]]);
   });
 });

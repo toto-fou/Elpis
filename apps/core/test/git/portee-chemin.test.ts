@@ -440,14 +440,14 @@ describe.each(MOTEURS)("comptes git à portée par chemin (%s)", (moteur) => {
         await appel(bob, "POST", "/api/git/connectors/parse", { url: "https://github.com/acme/api?x=1" })
       ).json(),
     ).toMatchObject({ ok: true, host: "github.com", path: "" });
-    const refusees = (
+    const refused = (
       await Promise.all(
         ["http://[::1/o/r", "http://[nope]/o/r"].map(
           async (url) => (await appel(bob, "POST", "/api/git/connectors/parse", { url })).json() as unknown,
         ),
       )
     ).map((r) => JSON.stringify(r));
-    expect(refusees).toEqual([
+    expect(refused).toEqual([
       '{"ok":true,"host":"[::1","path":"","detected_provider_type":"generic","api_base":"","scheme":"https"}',
       '{"ok":true,"host":"[nope]","path":"","detected_provider_type":"generic","api_base":"","scheme":"https"}',
     ]);

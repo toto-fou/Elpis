@@ -41,7 +41,7 @@ export interface Acces {
   manage_source: string;
 }
 
-/** Valeur refusée : message lisible destiné à un 400. */
+/** A refused value: a readable message meant for a 400. */
 export class ValeurInvalide extends Error {
   override name = "ValeurInvalide";
 }

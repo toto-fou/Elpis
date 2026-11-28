@@ -25,24 +25,24 @@ afterAll(async () => {
   await t.fermer();
 });
 
-async function refus(valeur: unknown): Promise<unknown> {
+async function refuse(value: unknown): Promise<unknown> {
   try {
-    await ecrireReglages(t.base, uid, { custom_agents: valeur }, "main", journalMuet);
+    await ecrireReglages(t.base, uid, { custom_agents: value }, "main", journalMuet);
   } catch (e) {
-    return { statut: (e as { statusCode?: number }).statusCode, detail: (e as { detail?: unknown }).detail };
+    return { status: (e as { statusCode?: number }).statusCode, detail: (e as { detail?: unknown }).detail };
   }
   return "accepted";
 }
 
 describe("custom_agents refused by the Settings page", () => {
   it("a value that is not a list: 400, French sentence", async () => {
-    expect(await refus("x")).toEqual({ statut: 400, detail: "custom_agents doit être une liste." });
-    expect(await refus({})).toEqual({ statut: 400, detail: "custom_agents doit être une liste." });
+    expect(await refuse("x")).toEqual({ status: 400, detail: "custom_agents doit être une liste." });
+    expect(await refuse({})).toEqual({ status: 400, detail: "custom_agents doit être une liste." });
   });
 
   it("an invalid name: 400, French sentence of the shared validation", async () => {
-    expect(await refus([{ name: "Mauvais Nom", prompt: "p" }])).toEqual({
-      statut: 400,
+    expect(await refuse([{ name: "Mauvais Nom", prompt: "p" }])).toEqual({
+      status: 400,
       detail:
         "agent 1 : nom invalide « mauvais nom » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique).",
     });
@@ -52,7 +52,7 @@ describe("custom_agents refused by the Settings page", () => {
     await mergeUserSettings(t.base, uid, (s) => {
       s["custom_agents"] = [{ name: "garde", description: "d", prompt: "p", tool_categories: ["fs"] }];
     });
-    await refus("x");
+    await refuse("x");
     expect(
       ((await getUserSettings(t.base, uid))["custom_agents"] as { name: string }[]).map((a) => a.name),
     ).toEqual(["garde"]);

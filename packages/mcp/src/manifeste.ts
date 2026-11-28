@@ -19,14 +19,19 @@ import { config, parseJsonPy } from "@elpis/config";
 import { APP_FAMILIES, FAMILY_CATEGORY, FAMILY_NAMES, parseFamilies } from "./familles";
 import {
   hostSchema,
-  normalizeSpellings,
+  ENTRY_TOLERATED,
+  HOST_TOLERATED,
   placementSchema,
+  PLACEMENT_TOLERATED,
+  prepareEntry,
+  prepareHost,
+  preparePlacement,
   readItem,
   SERVER_NAME_PATTERN,
   serverEntrySchema,
   showPath,
   versionSchema,
-  withoutNulls,
+  unknownKeys,
 } from "./manifest-schema";
 import type { HostDescriptor, Placement, ServerEntryFields, TYPE_ALIASES } from "./manifest-schema";
 import { journalDe, marquerConfiance } from "./ports";
@@ -343,6 +348,8 @@ export class Manifest {
   /** Every host key in declaration order, readable or not. */
   hostOrder: string[] = [];
   placement: Placement = {};
+  /** Entries that were declared but refused, with the role they declared: what counts "how many were declared" sees them. */
+  refused: { name: string; role: string }[] = [];
   /** The placement block is present but unreadable: no host is chosen implicitly. */
   placementBlocked = false;
   source = "synthesized";
@@ -355,6 +362,16 @@ export class Manifest {
 
   private entrees(): ServerEntry[] {
     return [...this.servers.values()];
+  }
+
+  /** A `role: toolhost` entry was declared and refused. */
+  declaresToolhost(): boolean {
+    return this.refused.some((r) => r.role === ROLE_TOOLHOST);
+  }
+
+  /** An entry that may be a built-in one (toolhost, app, or not even an object) was declared and refused. */
+  declaresBuiltin(): boolean {
+    return this.refused.some((r) => r.role === ROLE_TOOLHOST || r.role === ROLE_APP || r.role === "");
   }
 
   /** La première entrée `role: toolhost` (activée ou non) : transport et jeton de référence. */
@@ -435,7 +452,11 @@ export class Manifest {
       for (const f of e.families) want.add(f);
     }
     const out = FAMILY_NAMES.filter((f) => want.has(f));
-    return out.length > 0 ? out : this.builtins().length === 0 ? [...FAMILY_NAMES] : [];
+    return out.length > 0
+      ? out
+      : this.builtins().length === 0 && !this.declaresBuiltin()
+        ? [...FAMILY_NAMES]
+        : [];
   }
 
   toolhostFamilies(): string[] {
@@ -520,6 +541,7 @@ export interface DeclaredHosts {
   order: readonly string[];
 }
 
+/** The hosts, placement and unreadable hosts of the loaded manifest: what code that routes to a host reads, so every reader sees the same file the same way. */
 export function declaredHosts(): DeclaredHosts {
   const m = load();
   return {
@@ -582,6 +604,15 @@ function entryKind(alias: ServerEntryFields["type"], hasUrl: boolean, hasCommand
   return TYPE_HTTP;
 }
 
+/** Command-line words as text; a number that is not a whole number is read as its text, with a warning. */
+function wordsOf(words: readonly (string | number)[], where: string, warnings: string[]): string[] {
+  return words.map((w, i) => {
+    if (typeof w === "number" && !Number.isSafeInteger(w))
+      warnings.push(`${where}/${i} : decimal number read as its text`);
+    return String(w);
+  });
+}
+
 /** Header or variable map → texts: a whole number reads as its digits, an empty name is left out with a warning. */
 function textEntries(
   map: Record<string, string | number | null> | undefined,
@@ -592,7 +623,11 @@ function textEntries(
   for (const [k, v] of Object.entries(map ?? {})) {
     if (v === null) continue;
     if (k === "") warnings.push(`${where} : entry with an empty name ignored`);
-    else entries.push([k, String(v)]);
+    else {
+      if (typeof v === "number" && !Number.isSafeInteger(v))
+        warnings.push(`${where}/${k} : decimal number read as its text`);
+      entries.push([k, String(v)]);
+    }
   }
   return Object.fromEntries(entries);
 }
@@ -619,25 +654,47 @@ function selectedByDefault(value: string[] | string | boolean | undefined): bool
 
 /** Raw entry (already substituted) → `ServerEntry`, or `null` when it is refused (the reason is in `warnings`, naming keys and never values). */
 export function normalizeEntry(name: string, raw: unknown, warnings: string[]): ServerEntry | null {
+  return readEntry(name, raw, warnings).entry;
+}
+
+/** The role a refused entry declared, read from the raw object without the schema (`null`: not an object). */
+function declaredRole(raw: unknown): string | null {
+  if (!estDict(raw)) return null;
+  const xe = raw["x-elpis"];
+  const role = estDict(xe) ? xe["role"] : undefined;
+  return typeof role === "string" ? role.trim().toLowerCase() : ROLE_EXTERNAL;
+}
+
+/** An entry read, or refused: for a schema refusal, the role it declared (`""` when it is not an object), so what counts "declared" entries sees it. */
+interface EntryRead {
+  entry: ServerEntry | null;
+  refusedRole: string | null;
+}
+
+function readEntry(name: string, raw: unknown, warnings: string[]): EntryRead {
   if (!estDict(raw)) {
     warnings.push(`${name} : entrée ignorée (pas un objet)`);
-    return null;
+    return { entry: null, refusedRole: "" };
   }
-  const read = readItem(
-    serverEntrySchema,
-    normalizeSpellings(withoutNulls(raw, ["x-elpis", "serve", "fallback"])),
-    [name],
-  );
+  const prepared = prepareEntry(raw, name);
+  warnings.push(...prepared.notes);
+  const read = readItem(serverEntrySchema, prepared.value, [name], ENTRY_TOLERATED);
   if (!read.ok) {
     warnings.push(`${name} : entry skipped — ${read.reasons.join("; ")}`);
-    return null;
+    return { entry: null, refusedRole: declaredRole(raw) };
   }
+  const stripped = unknownKeys(serverEntrySchema, prepared.value);
+  if (stripped.length > 0) warnings.push(`${name} : unknown key ignored (${stripped.join(", ")})`);
   warnings.push(...read.warnings);
-  const e = read.value;
+  const entry = buildEntry(name, read.value, warnings);
+  return { entry, refusedRole: null };
+}
+
+function buildEntry(name: string, e: ServerEntryFields, warnings: string[]): ServerEntry | null {
   const xe = e["x-elpis"] ?? {};
   const url = (e.url ?? "").trim();
   const command = (e.command ?? "").trim();
-  const args = (e.args ?? []).map((a) => String(a));
+  const args = wordsOf(e.args ?? [], `${name}/args`, warnings);
   const role = xe.role ?? ROLE_EXTERNAL;
   let typ = entryKind(e.type, Boolean(url), Boolean(command));
   const isBuiltin = role === ROLE_TOOLHOST || role === ROLE_APP;
@@ -678,7 +735,7 @@ export function normalizeEntry(name: string, raw: unknown, warnings: string[]): 
       fallback = {
         type: TYPE_STDIO,
         command: fbCommand,
-        args: (fb.args ?? []).map((a) => String(a)),
+        args: wordsOf(fb.args ?? [], `${name}/x-elpis/fallback/args`, warnings),
         env: textEntries(fb.env, `${name}/x-elpis/fallback/env`, warnings),
       };
     else warnings.push(`${name} : fallback invalide (command manquante) — ignoré`);
@@ -784,7 +841,7 @@ function appliquerSurchargesEnv(m: Manifest, warnings: string[]): void {
   const choice = m.chooseHost("");
   const target = choice !== null && !choice.unreadable ? m.sandbox_hosts.get(choice.key) : undefined;
   const url = (process.env["LOCAL_MCP_URL"] || "").trim();
-  if (url && ths.length > 0) {
+  if (url && (ths.length > 0 || m.declaresToolhost())) {
     const base = stripMcpPath(url);
     const segs = urlsplit(trimEndChars(url, "/"))
       .path.split("/")
@@ -833,8 +890,44 @@ function deriverReplis(entries: ServerEntry[]): void {
   }
 }
 
-/** Reads the host sections: each host is its own item; an object that does not parse blocks its key. */
-function readHosts(m: Manifest, root: Dict, warnings: string[]): void {
+const JSON_TOKENS = /"(?:[^"\\]|\\.)*"|[{}[\]:,]|[^\s{}[\]:,"]+/gu;
+
+/** Keys of the `sandboxHosts` / `toolHosts` objects in the order of the text (a JS object puts whole-number keys first). */
+function hostKeyOrder(text: string): Map<string, string[]> {
+  const tokens = text.match(JSON_TOKENS) ?? [];
+  const order = new Map<string, string[]>();
+  let i = 0;
+  const value = (parent: string | null, depth: number): void => {
+    const token = tokens[i++];
+    if (token === "[") {
+      while (i < tokens.length && tokens[i] !== "]") {
+        value(null, depth + 1);
+        if (tokens[i] === ",") i++;
+      }
+      i++;
+    } else if (token === "{") {
+      const keys: string[] = [];
+      while (i < tokens.length && tokens[i] !== "}") {
+        const key: unknown = JSON.parse(tokens[i] ?? '""');
+        i += 2;
+        if (typeof key === "string" && !keys.includes(key)) keys.push(key);
+        value(depth === 0 && typeof key === "string" ? key : null, depth + 1);
+        if (tokens[i] === ",") i++;
+      }
+      i++;
+      if (depth === 1 && parent !== null) order.set(parent, keys);
+    }
+  };
+  try {
+    value(null, 0);
+  } catch {
+    order.clear();
+  }
+  return order;
+}
+
+/** Reads the host sections: each host is its own item; one that is not an object or does not parse leaves a tombstone on its key. */
+function readHosts(m: Manifest, root: Dict, order: Map<string, string[]>, warnings: string[]): void {
   for (const section of ["sandboxHosts", "toolHosts"]) {
     if (!Object.hasOwn(root, section)) continue;
     const declared = root[section];
@@ -842,20 +935,24 @@ function readHosts(m: Manifest, root: Dict, warnings: string[]): void {
       warnings.push(`${section} : ignored (not an object)`);
       continue;
     }
-    for (const [key, spec] of Object.entries(declared)) {
-      if (!estDict(spec)) {
-        warnings.push(`${section}/${key} : ignored (not an object)`);
-        continue;
-      }
+    const keys = order.get(section)?.filter((k) => Object.hasOwn(declared, k)) ?? Object.keys(declared);
+    for (const key of keys) {
+      const spec = declared[key];
       if (!m.hostOrder.includes(key)) m.hostOrder.push(key);
-      const read = readItem(hostSchema, withoutNulls(spec, ["serve"]), [section, key]);
+      const at = `${section}/${key}`;
+      const prepared = prepareHost(spec, at);
+      const read = estDict(spec)
+        ? readItem(hostSchema, prepared.value, [section, key], HOST_TOLERATED)
+        : { ok: false as const, reasons: [`${at} : expected an object`] };
       if (!read.ok) {
         m.unreadableHosts.add(key);
         m.sandbox_hosts.delete(key);
-        warnings.push(`${section}/${key} : host skipped — ${read.reasons.join("; ")}`);
+        warnings.push(`${at} : host skipped — ${read.reasons.join("; ")}`);
         continue;
       }
-      warnings.push(...read.warnings);
+      warnings.push(...prepared.notes, ...read.warnings);
+      const stripped = unknownKeys(hostSchema, prepared.value);
+      if (stripped.length > 0) warnings.push(`${at} : unknown key ignored (${stripped.join(", ")})`);
       if (!m.unreadableHosts.has(key))
         m.sandbox_hosts.set(key, { ...m.sandbox_hosts.get(key), ...read.value });
     }
@@ -864,18 +961,18 @@ function readHosts(m: Manifest, root: Dict, warnings: string[]): void {
 
 function readPlacement(m: Manifest, root: Dict, warnings: string[]): void {
   if (!Object.hasOwn(root, "placement") || root["placement"] === null) return;
-  const raw = root["placement"];
-  if (!estDict(raw)) {
-    warnings.push("placement : ignored (not an object)");
-    return;
-  }
-  const read = readItem(placementSchema, withoutNulls(raw), ["placement"]);
+  const prepared = preparePlacement(root["placement"]);
+  const read = estDict(root["placement"])
+    ? readItem(placementSchema, prepared.value, ["placement"], PLACEMENT_TOLERATED)
+    : { ok: false as const, reasons: ["placement : expected an object"] };
   if (!read.ok) {
     m.placementBlocked = true;
     warnings.push(`placement : block skipped, no host is chosen implicitly — ${read.reasons.join("; ")}`);
     return;
   }
-  warnings.push(...read.warnings);
+  warnings.push(...prepared.notes, ...read.warnings);
+  const stripped = unknownKeys(placementSchema, prepared.value);
+  if (stripped.length > 0) warnings.push(`placement : unknown key ignored (${stripped.join(", ")})`);
   m.placement = read.value;
 }
 
@@ -886,6 +983,7 @@ function construire(
   mtime: number,
   warnings: string[],
   errors: string[],
+  text = "",
 ): Manifest {
   const root = racineProjet();
   const sousAvert: string[] = [];
@@ -908,14 +1006,17 @@ function construire(
     if (!trimmed) continue;
     if (!SERVER_NAME_PATTERN.test(trimmed))
       warnings.push(`${showPath([rootKey ?? "servers", name])} : name outside the published pattern`);
-    const e = normalizeEntry(trimmed, spec, warnings);
-    if (e !== null) m.servers.set(e.name, e);
+    const { entry, refusedRole } = readEntry(trimmed, spec, warnings);
+    if (entry !== null) m.servers.set(entry.name, entry);
+    else if (refusedRole !== null) m.refused.push({ name: trimmed, role: refusedRole });
   }
-  readHosts(m, rawSub, warnings);
+  readHosts(m, rawSub, hostKeyOrder(text), warnings);
   readPlacement(m, rawSub, warnings);
   let ths = [...m.servers.values()].filter((e) => e.role === ROLE_TOOLHOST);
-  if (ths.length === 1 && ths[0] !== undefined && ths[0].families.length === 0)
+  if (ths.length === 1 && !m.declaresToolhost() && ths[0] !== undefined && ths[0].families.length === 0)
     ths[0].families = [...FAMILY_NAMES];
+  if (ths.length === 0 && m.declaresToolhost())
+    warnings.push("toolhost entries are declared but none can be read: no family is served");
   for (const e of ths)
     if (e.families.length === 0)
       warnings.push(`${e.name} : entrée toolhost sans x-elpis.families — aucun outil ne lui est rattaché`);
@@ -926,9 +1027,13 @@ function construire(
   deriverReplis(ths);
   let version = MANIFEST_VERSION;
   if (Object.hasOwn(rawSub, "version") && rawSub["version"] !== null) {
-    const v = versionSchema.safeParse(rawSub["version"]);
-    if (v.success) version = v.data;
-    else warnings.push("version : ignored (expected a whole number, 1 or more)");
+    const given = rawSub["version"];
+    const digits = typeof given === "string" && /^\d{1,15}$/.test(given.trim());
+    const v = versionSchema.safeParse(digits ? Number(given.trim()) : given);
+    if (v.success) {
+      version = v.data;
+      if (digits) warnings.push("version : whole number written as text, read as a number");
+    } else warnings.push("version : ignored (expected a whole number, 1 or more)");
   }
   Object.assign(m, { source, path: chemin, warnings, errors, loaded_at: Date.now() / 1000, mtime, version });
   return m;
@@ -968,8 +1073,10 @@ export function load(force = false): Manifest {
     const warnings: string[] = [];
     const errors: string[] = [];
     let raw: unknown;
+    let text = "";
     try {
-      raw = parseJsonPy(lireTexteUtf8(p));
+      text = lireTexteUtf8(p);
+      raw = parseJsonPy(text);
     } catch (e) {
       errors.push(`${path.basename(p)} illisible : ${e instanceof Error ? e.message : String(e)}`);
       raw = null;
@@ -984,9 +1091,9 @@ export function load(force = false): Manifest {
           "AttributeError",
           `'${Array.isArray(raw) ? "list" : raw === null ? "NoneType" : typeof raw}' object has no attribute 'get'`,
         );
-      m = construire(raw, "file", p, mtime, warnings, errors);
+      m = construire(raw, "file", p, mtime, warnings, errors, text);
       for (const w of errors) log().warn(`schéma : ${w}`);
-      if (m.toolhost() === null)
+      if (m.toolhost() === null && !m.declaresToolhost())
         m.warnings.push("aucune entrée role=toolhost : le service d'outils intégré n'est pas déclaré");
     }
     for (const w of m.warnings) log().warn(w);

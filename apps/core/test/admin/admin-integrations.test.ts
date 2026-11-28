@@ -113,6 +113,20 @@ function attenduB206(chemin: string, attendu: { statut: number; corps: string } 
     '"command":"<PY>","args":["-m","toolhost","--stdio",',
     '"command":"<NODE>","args":["<DEPOT>/apps/toolhost/dist/main.mjs","--stdio",',
   );
+  // Deviation: a family list holding an unknown name is read with a warning and no longer reported as a schema error.
+  corps = corps.replaceAll(
+    `"errors":["mcpServers/elpis-shell/x-elpis/families : ['shell', 'inconnue'] is not valid under any of the given schemas"]`,
+    '"errors":[]',
+  );
+  // Deviation: a `version` that is not a whole number is read as 1 with a warning.
+  corps = corps.replaceAll(
+    `"warnings":[],"errors":["version : 'x' is not of type 'integer'"]`,
+    `"warnings":["version : ignored (expected a whole number, 1 or more)"],"errors":[]`,
+  );
+  corps = corps.replaceAll(
+    `"errors":["version : 'x' is not of type 'integer'"],"warnings":[]`,
+    `"errors":[],"warnings":["version : ignored (expected a whole number, 1 or more)"]`,
+  );
   if (chemin.startsWith("/api/admin/mcp/manifest/export") && corps.startsWith('{"ok":true')) {
     const sse = chemin.includes("transport=sse");
     const omis = chemin.endsWith("transport=ws") ? ["elpis-fs", "elpis-shell"] : sse ? ["x-elpis-shell"] : [];

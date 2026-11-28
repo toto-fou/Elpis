@@ -225,6 +225,10 @@ function familles(env: NodeJS.ProcessEnv, raw: Dict, warnings: string[]): string
     );
   }
   if (servies.length > 0) return servies;
+  if (chargerManifeste().declaresToolhost()) {
+    warnings.push("toolhost entries are declared in the manifest but none can be read: no family is served");
+    return [];
+  }
   return FAMILY_NAMES.filter((f) => (SANDBOX_FAMILIES as readonly string[]).includes(f));
 }
 

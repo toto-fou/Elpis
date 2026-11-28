@@ -82,6 +82,9 @@ function avecSectionJobs(
   chemin: string,
   attendu: { statut: number; corps: string } | null | undefined,
 ): unknown {
+  // Deviation: a host's `relay` that is not a boolean is left out of the manifest, so the host list shows it unset.
+  if (attendu !== null && attendu !== undefined)
+    attendu = { ...attendu, corps: attendu.corps.replaceAll('"relay":"oui"', '"relay":null') };
   if (methode !== "GET" || chemin !== "/api/admin/executors" || attendu?.statut !== 200) return attendu;
   return {
     ...attendu,

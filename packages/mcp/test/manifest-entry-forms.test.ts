@@ -123,12 +123,12 @@ export const ENTRY_TABLES: EntryTable[] = [
       r("padded", "  value  ", { value: "value" }),
       r("absent", ABSENT, { value: "" }),
       r("integer", 5, {
-        refused: true,
-        w: ["n : entry skipped — n/description : Invalid input: expected string, received number"],
+        value: "",
+        w: ["n/description : ignored (Invalid input: expected string, received number)"],
       }),
       r("list", ["a", 1], {
-        refused: true,
-        w: ["n : entry skipped — n/description : Invalid input: expected string, received array"],
+        value: "",
+        w: ["n/description : ignored (Invalid input: expected string, received array)"],
       }),
     ],
   },
@@ -140,31 +140,40 @@ export const ENTRY_TABLES: EntryTable[] = [
     rows: [
       r("texts", ["a", "b"], { value: ["a", "b"] }),
       r("integers", ["--port", 8080], { value: ["--port", "8080"] }),
-      r("float", ["a", 1.5], { refused: true, w: ["n : entry skipped — n/args/1 : Invalid input"] }),
+      r("float", ["a", 1.5], { value: ["a", "1.5"], w: ["n/args/1 : decimal number read as its text"] }),
       r("whole float", ["a", 2], { value: ["a", "2"] }),
-      r("tiny float", ["a", 0.00001], { refused: true, w: ["n : entry skipped — n/args/1 : Invalid input"] }),
+      r("tiny float", ["a", 0.00001], {
+        value: ["a", "0.00001"],
+        w: ["n/args/1 : decimal number read as its text"],
+      }),
       r("large float", ["a", 1e21], {
-        refused: true,
-        w: ["n : entry skipped — n/args/1 : Too big: expected int to be <=9007199254740991"],
+        value: ["a", "1e+21"],
+        w: ["n/args/1 : decimal number read as its text"],
       }),
       r("negative zero", ["a", -0], { value: ["a", "0"] }),
-      r("NaN", ["a", Number.NaN], { refused: true, w: ["n : entry skipped — n/args/1 : Invalid input"] }),
-      r("Infinity", ["a", Infinity], { refused: true, w: ["n : entry skipped — n/args/1 : Invalid input"] }),
+      r("NaN", ["a", Number.NaN], {
+        refused: true,
+        w: ["n : entry skipped — n/args/1 : expected text or a number"],
+      }),
+      r("Infinity", ["a", Infinity], {
+        refused: true,
+        w: ["n : entry skipped — n/args/1 : expected text or a number"],
+      }),
       r("booleans", ["a", true, false], {
         refused: true,
-        w: ["n : entry skipped — n/args/1 : Invalid input; n/args/2 : Invalid input"],
+        w: ["n : entry skipped — n/args/1 : expected text or a number; n/args/2 : expected text or a number"],
       }),
       r("null item", ["a", null, "b"], {
         refused: true,
-        w: ["n : entry skipped — n/args/1 : Invalid input"],
+        w: ["n : entry skipped — n/args/1 : expected text or a number"],
       }),
       r("object item", ["a", { x: 1 }, "b"], {
         refused: true,
-        w: ["n : entry skipped — n/args/1 : Invalid input"],
+        w: ["n : entry skipped — n/args/1 : expected text or a number"],
       }),
       r("nested list", ["a", ["b"], "c"], {
         refused: true,
-        w: ["n : entry skipped — n/args/1 : Invalid input"],
+        w: ["n : entry skipped — n/args/1 : expected text or a number"],
       }),
       r("empty text item", ["a", "", "b"], { value: ["a", "", "b"] }),
       r("text with spaces", ["a b", "c"], { value: ["a b", "c"] }),
@@ -218,7 +227,7 @@ export const ENTRY_TABLES: EntryTable[] = [
       r(
         "float value",
         { "X-A": 1.5 },
-        { refused: true, w: ["n : entry skipped — n/headers/X-A : Invalid input"] },
+        { value: { "X-A": "1.5" }, w: ["n/headers/X-A : decimal number read as its text"] },
       ),
       r(
         "boolean value",
@@ -241,26 +250,30 @@ export const ENTRY_TABLES: EntryTable[] = [
         { "": "x", "X-B": "b" },
         { value: { "X-B": "b" }, w: ["n/headers : entry with an empty name ignored"] },
       ),
-      r("own __proto__ key", { ["__proto__"]: "p", "X-B": "b" }, { value: { "X-B": "b" } }),
+      r(
+        "own __proto__ key",
+        { ["__proto__"]: "p", "X-B": "b" },
+        { value: { "X-B": "b" }, w: ["n/headers : entry named __proto__ ignored"] },
+      ),
       r(
         "pairs",
         [
           { name: "A", value: "1" },
           { name: "B", value: 2 },
         ],
-        {
-          refused: true,
-          w: ["n : entry skipped — n/headers : Invalid input: expected record, received array"],
-        },
+        { value: { A: "1", B: "2" }, w: ["n/headers : pair list read as a table"] },
       ),
       r("pairs other shapes", [["A", "b"], "x", 5, null], {
-        refused: true,
-        w: ["n : entry skipped — n/headers : Invalid input: expected record, received array"],
+        value: {},
+        w: [
+          "n/headers/0 : pair ignored (expected a text name and a text, number or empty value)",
+          "n/headers/1 : pair ignored (expected a text name and a text, number or empty value)",
+          "n/headers/2 : pair ignored (expected a text name and a text, number or empty value)",
+          "n/headers/3 : pair ignored (expected a text name and a text, number or empty value)",
+          "n/headers : pair list read as a table",
+        ],
       }),
-      r("empty list", [], {
-        refused: true,
-        w: ["n : entry skipped — n/headers : Invalid input: expected record, received array"],
-      }),
+      r("empty list", [], { value: {} }),
       r("empty object", {}, { value: {} }),
       r("null", null, { value: {} }),
       r("absent", ABSENT, { value: {} }),
@@ -285,8 +298,8 @@ export const ENTRY_TABLES: EntryTable[] = [
       r("boolean value", { A: false }, { refused: true, w: ["n : entry skipped — n/env/A : Invalid input"] }),
       r("null value", { A: null }, { value: {} }),
       r("pairs", [{ name: "A", value: "1" }], {
-        refused: true,
-        w: ["n : entry skipped — n/env : Invalid input: expected record, received array"],
+        value: { A: "1" },
+        w: ["n/env : pair list read as a table"],
       }),
       r("empty name", { "": "x" }, { value: {}, w: ["n/env : entry with an empty name ignored"] }),
       r("null", null, { value: {} }),
@@ -367,7 +380,7 @@ export const ENTRY_TABLES: EntryTable[] = [
         refused: true,
         w: ["n : type inprocess réservé aux entrées intégrées — ignoré"],
       }),
-      r("upper case padded", " HTTP ", { value: "http" }),
+      r("upper case padded", " HTTP ", { value: "http", w: ["n/type : read in lower case"] }),
       r("unknown text", "magic", {
         value: "http",
         w: [
@@ -449,7 +462,10 @@ export const ENTRY_TABLES: EntryTable[] = [
       r("toolhost", "toolhost", { value: ["toolhost", "meta", "http"] }),
       r("app", "app", { value: ["app", "meta", "http"] }),
       r("external", "external", { value: ["external", "token", "http"] }),
-      r("upper case padded", " TOOLHOST ", { value: ["toolhost", "meta", "http"] }),
+      r("upper case padded", " TOOLHOST ", {
+        value: ["toolhost", "meta", "http"],
+        w: ["n/x-elpis/role : read in lower case"],
+      }),
       r("unknown text", "boss", {
         value: ["external", "token", "http"],
         w: ['n/x-elpis/role : ignored (Invalid option: expected one of "toolhost"|"app"|"external")'],
@@ -486,7 +502,7 @@ export const ENTRY_TABLES: EntryTable[] = [
     rows: [
       r("meta", "meta", { value: "meta" }),
       r("token", "token", { value: "token" }),
-      r("upper case padded", " META ", { value: "meta" }),
+      r("upper case padded", " META ", { value: "meta", w: ["n/x-elpis/identity : read in lower case"] }),
       r("unknown text", "x", {
         value: "meta",
         w: ['n/x-elpis/identity : ignored (Invalid option: expected one of "meta"|"token")'],
@@ -680,7 +696,10 @@ export const ENTRY_TABLES: EntryTable[] = [
       r(
         "env pairs",
         { command: "py", env: [{ name: "A", value: "1" }] },
-        { value: null, w: ["n/x-elpis/fallback : ignored (Invalid input)"] },
+        {
+          value: { type: "stdio", command: "py", args: [], env: { A: "1" } },
+          w: ["n/x-elpis/fallback/env : pair list read as a table"],
+        },
       ),
       r(
         "with type",
@@ -908,7 +927,7 @@ export const SHAPE_ROWS = [
     { value: { type: "stdio", url: "", command: "", role: "toolhost", identity: "meta", families: [] } },
   ),
   r(
-    "unknown top-level key kept",
+    "unknown top-level key",
     { url: "http://h", extra: { a: 1 } },
     {
       value: {
@@ -919,6 +938,7 @@ export const SHAPE_ROWS = [
         identity: "token",
         families: [],
       },
+      w: ["n : unknown key ignored (extra)"],
     },
   ),
 ];

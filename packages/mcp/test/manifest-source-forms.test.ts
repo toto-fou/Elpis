@@ -34,7 +34,6 @@ const NO_TOOLHOST_WARNING = "aucune entrée role=toolhost";
 
 function makeRoot(files: Record<string, string>): string {
   const root = mkdtempSync(path.join(tmpdir(), "elpis-char-mcp-"));
-  mkdirSync(path.join(root, "docs", "schemas"), { recursive: true });
   for (const [rel, content] of Object.entries(files)) {
     const p = path.join(root, rel);
     mkdirSync(path.dirname(p), { recursive: true });
@@ -125,7 +124,7 @@ const PROBES = [
 
 export const FILE_ROWS = [
   r("version", "integer 2", { version: 2, mcpServers: {} }, 2),
-  r("version", "text number", { version: "3", mcpServers: {} }, 1),
+  r("version", "text number", { version: "3", mcpServers: {} }, 3),
   r("version", "zero", { version: 0, mcpServers: {} }, 1),
   r("version", "negative", { version: -2, mcpServers: {} }, 1),
   r("version", "float", { version: 2.5, mcpServers: {} }, 1),
@@ -219,7 +218,7 @@ export const FILE_ROWS = [
   ),
   r(
     "server entries",
-    "one entry that throws takes the whole load down",
+    "a non-list args refuses that entry only",
     { mcpServers: { a: { url: "u", args: 5 }, b: { url: "u" } } },
     {
       servers: ["b"],
@@ -228,7 +227,7 @@ export const FILE_ROWS = [
   ),
   r(
     "hosts",
-    "invalid serve block kept as written",
+    "invalid serve block: bad leaves dropped",
     { toolHosts: { main: { url: "http://h", serve: { port: 70000, transport: "ws" } } } },
     { hosts: { main: { url: "http://h", serve: {} } }, host: { url: "http://h", serve: {} } },
   ),
@@ -264,13 +263,13 @@ export const FILE_ROWS = [
     "hosts",
     "unreadable host skipped",
     { toolHosts: { a: "x", b: { url: "http://b" }, c: null, d: [1] } },
-    { hosts: { b: { url: "http://b" } }, host: { url: "http://b" } },
+    { hosts: { b: { url: "http://b" } }, host: {} },
   ),
   r("hosts", "section is a list", { toolHosts: [{ url: "http://h" }] }, { hosts: {}, host: {} }),
   r("hosts", "section is text", { sandboxHosts: "x" }, { hosts: {}, host: {} }),
   r(
     "hosts",
-    "extra keys kept",
+    "extra keys of a host",
     {
       toolHosts: {
         main: { url: "http://h", note: "n", relay: "yes", families: "git", serve: { port: 1, extra: 2 } },
@@ -350,19 +349,19 @@ export const FILE_ROWS = [
     "placement",
     "named host is unreadable",
     { toolHosts: { a: { url: "http://a" }, b: "x" }, placement: { host: "b" } },
-    { host: { url: "http://a" }, hostBaseUrl: "http://a", hostToken: "", placement: { host: "b" } },
+    { host: {}, hostBaseUrl: "", hostToken: "", placement: { host: "b" } },
   ),
   r(
     "placement",
     "main is unreadable",
     { toolHosts: { main: 5, a: { url: "http://a" } } },
-    { host: { url: "http://a" }, hostBaseUrl: "http://a", hostToken: "", placement: {} },
+    { host: {}, hostBaseUrl: "", hostToken: "", placement: {} },
   ),
   r(
     "placement",
     "host integer",
     { toolHosts: { a: { url: "http://a" } }, placement: { host: 5 } },
-    { host: {}, hostBaseUrl: "", hostToken: "", placement: {} },
+    { host: { url: "http://a" }, hostBaseUrl: "http://a", hostToken: "", placement: { host: "5" } },
   ),
   r(
     "placement",
@@ -372,7 +371,7 @@ export const FILE_ROWS = [
   ),
   r(
     "placement",
-    "strategy and extra keys kept",
+    "strategy and an extra key",
     { placement: { strategy: "by_user", host: "m", extra: [1] } },
     {
       host: {},
@@ -385,14 +384,9 @@ export const FILE_ROWS = [
     "placement",
     "list",
     { placement: ["host"] },
-    { host: {}, hostBaseUrl: "http://127.0.0.1:8765", hostToken: "", placement: {} },
+    { host: {}, hostBaseUrl: "", hostToken: "", placement: {} },
   ),
-  r(
-    "placement",
-    "text",
-    { placement: "main" },
-    { host: {}, hostBaseUrl: "http://127.0.0.1:8765", hostToken: "", placement: {} },
-  ),
+  r("placement", "text", { placement: "main" }, { host: {}, hostBaseUrl: "", hostToken: "", placement: {} }),
   r(
     "placement",
     "null",
@@ -527,12 +521,15 @@ export const REGISTRY_ROWS = [
     },
   ),
   r(
-    "builtin flag keeps a network entry without url",
+    "builtin flag on a network entry without url",
     { a: { transport: "sse", builtin: true } },
-    { synthesized: [], warnings: ["deprecated", "a : serveur réseau sans url — ignoré"] },
+    {
+      synthesized: [],
+      warnings: ["deprecated", "a : unknown key ignored (builtin)", "a : serveur réseau sans url — ignoré"],
+    },
   ),
   r(
-    "extra keys and secrets kept",
+    "extra keys and secrets",
     { a: { transport: "sse", url: "http://a", headers: { Authorization: "Bearer s" }, env: { K: 1 } } },
     {
       synthesized: [

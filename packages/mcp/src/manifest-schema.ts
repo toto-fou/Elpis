@@ -19,8 +19,8 @@ export const TYPE_ALIASES = [
 ] as const;
 
 const text = z.string();
-/** A command-line word or a header/variable value: text, or a whole number written as a number; `null` leaves the key unset. */
-const word = z.union([text, z.int()]);
+/** A command-line word or a header/variable value: text, or a finite number written as a number (read as its text); `null` leaves the key unset. */
+const word = z.union([text, z.number()], { error: "expected text or a number" });
 const wordMap = z.record(z.string(), z.union([word, z.null()]));
 
 const familyList = z
@@ -132,19 +132,29 @@ export function manifestJsonSchema(): Record<string, unknown> {
 
 // ── Item reader ──────────────────────────────────────────────────────────────
 
-/** Keys whose problems never refuse the item: the key (or element) is left out, with a warning, and its default applies. */
-const TOLERATED = new Set([
-  "type",
-  "role",
-  "identity",
-  "families",
-  "default_on",
-  "prompt_fragments",
-  "serve",
-  "relay",
-  "strategy",
-  "fallback",
-]);
+/** A place in an item whose problems never refuse it: the offending value is left out (or the whole block when `cutAtPrefix`), with a warning, and its default applies. */
+interface Tolerated {
+  prefix: readonly string[];
+  cutAtPrefix?: boolean;
+}
+
+export const ENTRY_TOLERATED: readonly Tolerated[] = [
+  { prefix: ["type"] },
+  { prefix: ["description"] },
+  { prefix: ["x-elpis", "role"] },
+  { prefix: ["x-elpis", "identity"] },
+  { prefix: ["x-elpis", "families"] },
+  { prefix: ["x-elpis", "default_on"] },
+  { prefix: ["x-elpis", "prompt_fragments"] },
+  { prefix: ["x-elpis", "serve"] },
+  { prefix: ["x-elpis", "fallback"], cutAtPrefix: true },
+];
+export const HOST_TOLERATED: readonly Tolerated[] = [
+  { prefix: ["relay"] },
+  { prefix: ["families"] },
+  { prefix: ["serve"] },
+];
+export const PLACEMENT_TOLERATED: readonly Tolerated[] = [{ prefix: ["strategy"] }];
 
 type Path = PropertyKey[];
 
@@ -152,14 +162,8 @@ export function showPath(path: readonly PropertyKey[]): string {
   return path.map((p) => String(p)).join("/");
 }
 
-function isTolerated(path: Path): boolean {
-  return path.some((p) => typeof p === "string" && TOLERATED.has(p));
-}
-
-/** How deep an offending value is cut: the whole `fallback` object (a half-read command is never kept), otherwise the offending key or element. */
-function cutDepth(path: Path): number {
-  const at = path.indexOf("fallback");
-  return at >= 0 ? at + 1 : path.length;
+function toleranceOf(path: Path, tolerated: readonly Tolerated[]): Tolerated | null {
+  return tolerated.find((t) => t.prefix.every((p, i) => path[i] === p)) ?? null;
 }
 
 function isPlain(v: unknown): v is Record<string, unknown> {
@@ -182,14 +186,19 @@ type ItemRead<T> = { ok: true; value: T; warnings: string[] } | { ok: false; rea
 const MAX_REPAIRS = 32;
 
 /** Parses one item; a tolerated problem is repaired on a copy and reported, any other problem refuses the item (reasons name the path, never the value). The input is never changed. */
-export function readItem<S extends z.ZodType>(schema: S, raw: unknown, where: Path): ItemRead<z.output<S>> {
+export function readItem<S extends z.ZodType>(
+  schema: S,
+  raw: unknown,
+  where: Path,
+  tolerated: readonly Tolerated[],
+): ItemRead<z.output<S>> {
   const copy: unknown = structuredClone(raw);
   const warnings: string[] = [];
   for (let attempt = 0; attempt <= MAX_REPAIRS; attempt++) {
     const parsed = schema.safeParse(copy);
     if (parsed.success) return { ok: true, value: parsed.data, warnings };
     const refusing = parsed.error.issues.filter(
-      (i) => i.code !== "unrecognized_keys" && !isTolerated(i.path),
+      (i) => i.code !== "unrecognized_keys" && toleranceOf(i.path, tolerated) === null,
     );
     if (refusing.length > 0)
       return { ok: false, reasons: refusing.map((i) => `${showPath([...where, ...i.path])} : ${i.message}`) };
@@ -201,7 +210,8 @@ export function readItem<S extends z.ZodType>(schema: S, raw: unknown, where: Pa
         `${showPath([...where, ...issue.path])} : unknown key ignored (${issue.keys.join(", ")})`,
       );
     } else {
-      const cut = issue.path.slice(0, cutDepth(issue.path));
+      const t = toleranceOf(issue.path, tolerated);
+      const cut = issue.path.slice(0, t?.cutAtPrefix ? t.prefix.length : issue.path.length);
       removeAt(copy, cut);
       warnings.push(`${showPath([...where, ...cut])} : ignored (${issue.message})`);
     }
@@ -209,7 +219,14 @@ export function readItem<S extends z.ZodType>(schema: S, raw: unknown, where: Pa
   return { ok: false, reasons: [`${showPath(where)} : too many problems`] };
 }
 
-/** An object without its `null` keys (null reads as unset), also inside the sub-objects the schemas name. */
+// ── Spellings a hand-written file may use, read before the schema sees the item ──
+
+interface Prepared {
+  value: unknown;
+  notes: string[];
+}
+
+/** The object without its `null` keys (null reads as unset), and the same inside the sub-objects named. */
 export function withoutNulls(raw: unknown, nested: readonly string[] = []): unknown {
   if (!isPlain(raw)) return raw;
   const out: Record<string, unknown> = {};
@@ -225,21 +242,130 @@ export function withoutNulls(raw: unknown, nested: readonly string[] = []): unkn
   return out;
 }
 
-/** Spellings a hand-written file may use: `type`, `role` and `identity` trimmed and lower-cased. */
-export function normalizeSpellings(raw: unknown): unknown {
-  if (!isPlain(raw)) return raw;
-  const lower = (o: Record<string, unknown>, key: string): void => {
-    const v = o[key];
-    if (typeof v === "string") o[key] = v.trim().toLowerCase();
-  };
-  const out = { ...raw };
-  lower(out, "type");
-  const xe = out["x-elpis"];
-  if (isPlain(xe)) {
-    const copy = { ...xe };
-    lower(copy, "role");
-    lower(copy, "identity");
-    out["x-elpis"] = copy;
+const SERVE_ALIASES: Readonly<Record<string, string>> = {
+  streamable_http: "streamable-http",
+  streamablehttp: "streamable-http",
+};
+
+/** Lower-cases a text key of `o` (trimmed), noting the change. */
+function lowered(o: Record<string, unknown>, key: string, where: string, notes: string[]): void {
+  const v = o[key];
+  if (typeof v !== "string") return;
+  const next = v.trim().toLowerCase();
+  if (next !== v) {
+    o[key] = next;
+    notes.push(`${where}/${key} : read in lower case`);
+  }
+}
+
+/** A `{name, value}` pair list read as a table (names are text, values text, numbers or null; a pair that is not of that form is left out, with a warning); an empty list is an empty table. */
+function pairsAsTable(o: Record<string, unknown>, key: string, where: string, notes: string[]): void {
+  const v = o[key];
+  if (!Array.isArray(v)) return;
+  const pairs: [string, unknown][] = [];
+  v.forEach((item, i) => {
+    const value = isPlain(item) ? (item["value"] ?? null) : null;
+    const valid =
+      isPlain(item) &&
+      typeof item["name"] === "string" &&
+      item["name"] !== "" &&
+      (value === null || typeof value === "string" || typeof value === "number");
+    if (valid) pairs.push([item["name"] as string, value]);
+    else
+      notes.push(
+        `${where}/${key}/${i} : pair ignored (expected a text name and a text, number or empty value)`,
+      );
+  });
+  o[key] = Object.fromEntries(pairs);
+  if (v.length > 0) notes.push(`${where}/${key} : pair list read as a table`);
+}
+
+/** A table without the key `__proto__` (it cannot be kept), noting the loss. */
+function withoutProtoKey(o: Record<string, unknown>, key: string, where: string, notes: string[]): void {
+  const v = o[key];
+  if (isPlain(v) && Object.hasOwn(v, "__proto__")) {
+    const { ["__proto__"]: _dropped, ...rest } = v;
+    void _dropped;
+    o[key] = Object.fromEntries(Object.entries(rest));
+    notes.push(`${where}/${key} : entry named __proto__ ignored`);
+  }
+}
+
+function serveSpellings(serve: unknown, where: string, notes: string[]): unknown {
+  if (!isPlain(serve)) return serve;
+  const out = { ...serve };
+  const fix = (t: unknown): unknown =>
+    typeof t === "string" ? (SERVE_ALIASES[t.trim().toLowerCase()] ?? t.trim().toLowerCase()) : t;
+  if (typeof out["transport"] === "string") {
+    const next = fix(out["transport"]);
+    if (next !== out["transport"]) notes.push(`${where}/transport : read as ${String(next)}`);
+    out["transport"] = next;
+  }
+  if (Array.isArray(out["transports"])) {
+    const next = out["transports"].map(fix);
+    if (JSON.stringify(next) !== JSON.stringify(out["transports"]))
+      notes.push(`${where}/transports : spelling normalised`);
+    out["transports"] = next;
   }
   return out;
+}
+
+/** A server entry as the schema reads it: nulls unset, `type`/`role`/`identity` in lower case, pair lists as tables, `serve` spellings. */
+export function prepareEntry(raw: unknown, name: string): Prepared {
+  const notes: string[] = [];
+  const base = withoutNulls(raw, ["x-elpis", "serve", "fallback"]);
+  if (!isPlain(base)) return { value: base, notes };
+  const out = { ...base };
+  lowered(out, "type", name, notes);
+  pairsAsTable(out, "headers", name, notes);
+  pairsAsTable(out, "env", name, notes);
+  withoutProtoKey(out, "headers", name, notes);
+  withoutProtoKey(out, "env", name, notes);
+  const xe = out["x-elpis"];
+  if (isPlain(xe)) {
+    const x = { ...xe };
+    const at = `${name}/x-elpis`;
+    lowered(x, "role", at, notes);
+    lowered(x, "identity", at, notes);
+    if (x["serve"] !== undefined) x["serve"] = serveSpellings(x["serve"], `${at}/serve`, notes);
+    const fb = x["fallback"];
+    if (isPlain(fb)) {
+      const f = { ...fb };
+      pairsAsTable(f, "env", `${at}/fallback`, notes);
+      withoutProtoKey(f, "env", `${at}/fallback`, notes);
+      x["fallback"] = f;
+    }
+    out["x-elpis"] = x;
+  }
+  return { value: out, notes };
+}
+
+/** A host as the schema reads it: nulls unset, `serve` spellings. */
+export function prepareHost(raw: unknown, where: string): Prepared {
+  const notes: string[] = [];
+  const base = withoutNulls(raw, ["serve"]);
+  if (!isPlain(base)) return { value: base, notes };
+  const out = { ...base };
+  if (out["serve"] !== undefined) out["serve"] = serveSpellings(out["serve"], `${where}/serve`, notes);
+  return { value: out, notes };
+}
+
+/** The placement as the schema reads it: nulls unset, a whole `host` number read as its digits. */
+export function preparePlacement(raw: unknown): Prepared {
+  const notes: string[] = [];
+  const base = withoutNulls(raw);
+  if (!isPlain(base)) return { value: base, notes };
+  const out = { ...base };
+  if (typeof out["host"] === "number" && Number.isSafeInteger(out["host"])) {
+    out["host"] = String(out["host"]);
+    notes.push("placement/host : whole number read as its digits");
+  }
+  return { value: out, notes };
+}
+
+/** Keys of `raw` the schema does not name (a parsed copy drops them). */
+export function unknownKeys(schema: { shape: object }, raw: unknown): string[] {
+  if (!isPlain(raw)) return [];
+  const known = new Set(Object.keys(schema.shape));
+  return Object.keys(raw).filter((k) => !known.has(k));
 }

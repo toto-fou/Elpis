@@ -155,6 +155,18 @@ describe("configuration", () => {
       // mcp.json d'avant office (04/10) : office absent — l'étape --migrer-mcp de configure l'ajoute.
       const sansOffice = hote.filter((f) => f !== "office");
       expect(familles(ancien)).toEqual({ servies: sansOffice, natives: sansOffice });
+      // Toolhost entries declared and none readable: nothing is served, never the default families.
+      const refuse = {
+        version: 1,
+        mcpServers: {
+          "elpis-fs": {
+            url: "http://127.0.0.1:8765/mcp/fs",
+            enabled: "no",
+            "x-elpis": { role: "toolhost", families: ["fs"] },
+          },
+        },
+      };
+      expect(familles(refuse)).toEqual({ servies: [], natives: [] });
     } finally {
       nettoyer();
     }

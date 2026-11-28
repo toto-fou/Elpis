@@ -5,7 +5,7 @@ import type { Dict } from "@elpis/common";
 import { CONFIG_ILLISIBLE, lireConfigDisque } from "@elpis/config";
 
 const SUR_MAX = BigInt(Number.MAX_SAFE_INTEGER);
-const HORS_BORNES = "Paramètre hors bornes.";
+export const HORS_BORNES = "Paramètre hors bornes.";
 
 /** `int(v)` exact (bigint au-delà de 2^53) ; l'OverflowError devient le 400 du gestionnaire de server/app.py. */
 export function entierPy(v: unknown): number | bigint {

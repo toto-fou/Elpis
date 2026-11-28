@@ -27,7 +27,6 @@ import { setTimeout as attendre } from "node:timers/promises";
 import {
   bestEffort,
   ecrireSecret,
-  ErreurPython,
   estDict,
   estErreurAnnulation,
   FlottantPy,
@@ -289,6 +288,14 @@ export async function saveRemoteConfig(entrant: unknown): Promise<Dict> {
   };
 }
 
+/** A secret of the remote backup that cannot be stored: its text holds a line break or a lone surrogate. */
+export class BackupSecretError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "BackupSecretError";
+  }
+}
+
 /** `str.encode("utf-8")` d'un texte écrit : une demi-paire isolée lève l'`UnicodeEncodeError` (ValueError) de Python. */
 export function encoderTexte(s: string): Buffer {
   const points = Array.from(s);
@@ -301,7 +308,7 @@ export function encoderTexte(s: string): Buffer {
     j - i === 1
       ? `'utf-8' codec can't encode character '${hex(points[i] as string)}' in position ${i}: surrogates not allowed`
       : `'utf-8' codec can't encode characters in position ${i}-${j - 1}: surrogates not allowed`;
-  throw new ErreurPython("ValueError", raison);
+  throw new BackupSecretError(raison);
 }
 
 /** Secret de la sauvegarde distante (exclusif, aucun lien suivi) : 0600 ; sous le groupe de clé (lu par main et la console), à ce groupe, droits d'un fichier existant à ce compte gardés dans la limite de 0640, sinon 0640. */
@@ -367,7 +374,7 @@ export function storeRsyncPassword(motDePasse: string): boolean {
     return false;
   }
   if (motDePasse.includes("\n") || motDePasse.includes("\r"))
-    throw new ErreurPython("ValueError", "Le mot de passe ne peut pas contenir de saut de ligne");
+    throw new BackupSecretError("Le mot de passe ne peut pas contenir de saut de ligne");
   mkdirParentsPy(path.dirname(chemin));
   ecrireSecretSauvegarde(chemin, encoderTexte(`${motDePasse}\n`));
   return true;

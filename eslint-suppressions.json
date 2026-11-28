@@ -874,12 +874,12 @@
   },
   "apps/core/src/ops/sauvegarde-distante.ts": {
     "elpis/no-python-shim": {
-      "count": 6
+      "count": 5
     }
   },
   "apps/core/src/ops/sauvegarde.ts": {
     "elpis/no-python-shim": {
-      "count": 8
+      "count": 7
     }
   },
   "apps/core/src/ops/transfert.ts": {
@@ -1941,7 +1941,7 @@
   },
   "apps/core/test/memory/magasin.test.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/core/test/memory/outil.test.ts": {

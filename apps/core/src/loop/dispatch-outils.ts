@@ -34,7 +34,7 @@ import { z } from "zod";
 import type { Dict } from "@elpis/common";
 
 import { CTX } from "../context/config-contexte";
-import { callFunction, callId as idOf, callName } from "../context/history-message";
+import { callArguments, callId as idOf, callName } from "../context/history-message";
 import {
   ephemeral,
   prepareToolResultForModel,
@@ -65,6 +65,7 @@ import { looksLikePureToolCallText, stripToolCallMarkup, TOOL_MARKUP_TRACE_RE } 
 import type { AppelTexte } from "./analyse-appels";
 import { resultIsToolFailure } from "./contrat-resultat";
 import { emit } from "./evenements";
+import { comparableText, flagArg, textArg } from "./call-arguments";
 import { executeToolBatch } from "./execution-outils";
 import type { RappelsOutil } from "./execution-outils";
 import {
@@ -168,11 +169,6 @@ async function populateDesktopFrame(
   return ret;
 }
 
-function truthyArg(v: unknown): boolean {
-  if (typeof v === "string") return ["1", "true", "yes", "on"].includes(v.trim().toLowerCase());
-  return Boolean(v);
-}
-
 const SHA_RE = /^[0-9a-f]{64}$/u;
 
 function sha(v: unknown): string | null {
@@ -222,7 +218,7 @@ export function changedFilesOf(res: unknown): Dict[] {
 }
 
 /** Champs d'un `tool_result` pour l'éditeur : fichiers modifiés, chemin muté (`repo/path` pour `git_write`), essai à blanc, empreinte finale. */
-export function writeEventExtra(toolName: string, finalArgs: unknown, resultStr: unknown): Dict {
+export function writeEventExtra(toolName: string, finalArgs: Dict, resultStr: unknown): Dict {
   const out: Dict = {};
   let res: unknown;
   try {
@@ -236,15 +232,12 @@ export function writeEventExtra(toolName: string, finalArgs: unknown, resultStr:
     if (files.length) out["files"] = files;
   });
   bestEffort("[loop] write event extra", () => {
-    if (!estDict(finalArgs)) return;
     const tn = (toolName || "").toLowerCase();
     if (!(tn.includes("write") || tn.includes("edit") || tn.includes("save"))) return;
-    let wp = finalArgs["path"] || finalArgs["filename"];
-    if (!wp || typeof wp !== "string") return;
+    let wp = textArg(finalArgs, "path") || textArg(finalArgs, "filename");
+    if (!wp) return;
     if (tn.endsWith("git_write")) {
-      let repo = strPy(finalArgs["repo"] || "")
-        .trim()
-        .replaceAll("\\", "/");
+      let repo = (textArg(finalArgs, "repo") ?? "").trim().replaceAll("\\", "/");
       for (const pref of ["/work/", "work/"])
         if (repo.startsWith(pref)) {
           repo = repo.slice(pref.length);
@@ -258,7 +251,7 @@ export function writeEventExtra(toolName: string, finalArgs: unknown, resultStr:
       wp = joint;
     }
     out["path"] = wp;
-    if (truthyArg(finalArgs["dry_run"])) {
+    if (flagArg(finalArgs, "dry_run")) {
       out["dry_run"] = true;
       return;
     }
@@ -328,11 +321,10 @@ const DESKTOP_OBSERVE_TOOLS = [
 const CYCLE_DECAY_ITERS = 15;
 
 /** Signature d'une action desktop : outil | arguments stables | empreinte de l'écran résultant. */
-export function actionCycleSignature(toolName: string, toolArgs: unknown, frameSig: string): string {
-  const args = estDict(toolArgs) ? toolArgs : {};
+export function actionCycleSignature(toolName: string, args: Dict, frameSig: string): string {
   const parts = CYCLE_ARG_KEYS.filter(
     (k) => Object.hasOwn(args, k) && args[k] !== null && args[k] !== "",
-  ).map((k) => `${k}=${strPy(args[k])}`);
+  ).map((k) => `${k}=${comparableText(args[k])}`);
   return `${toolName || ""}|${parts.join(",")}|${frameSig || ""}`;
 }
 
@@ -360,7 +352,7 @@ export class CycleGuard {
   cleanStreak = 0;
 
   /** Action desktop exécutée : sa signature si elle confirme un cycle, `null` sinon (observations jamais comptées). */
-  observe(toolName: string, finalArgs: unknown, frameSig: string): string | null {
+  observe(toolName: string, finalArgs: Dict, frameSig: string): string | null {
     if (!(toolName || "").startsWith("desktop_") || DESKTOP_OBSERVE_TOOLS.includes(toolName)) return null;
     const sig = actionCycleSignature(toolName, finalArgs, frameSig);
     if (!detectActionCycle(this.buffer, sig)) return null;
@@ -545,7 +537,7 @@ async function suivreVisionPw(
   port: PortVisionBureau,
   userId: number | null,
   chatKey: string,
-  args: unknown,
+  args: Dict,
   resultat: string,
 ): Promise<void> {
   port.clearLastScreenshotFor(chatKey);
@@ -749,10 +741,8 @@ function sansIdentite(args: Dict): Dict {
 }
 
 /** `json.loads` des arguments natifs : valeurs exactes ; en échec, le message exact de Python (`JSONDecodeError` ou `TypeError`). */
-function argumentsNatifs(brut: unknown): unknown {
-  const texte = veritePy(brut) ? brut : "{}";
-  if (typeof texte !== "string")
-    throw new TypeError(`the JSON object must be str, bytes or bytearray, not ${nomTypePy(texte)}`);
+function argumentsNatifs(brut: string | null): unknown {
+  const texte = brut === null || brut === "" ? "{}" : brut;
   if (texte.startsWith("\uFEFF"))
     throw new ErreurJsonPy("Unexpected UTF-8 BOM (decode using utf-8-sig)", texte, 0);
   try {
@@ -766,10 +756,10 @@ function argumentsNatifs(brut: unknown): unknown {
 const ANY_OBJECT = z.looseObject({});
 
 /** The correction for arguments whose text decodes to JSON that is no object (an array, a number, text or a boolean); `null` means no argument. */
-function notAnObject(toolName: string, decoded: unknown): string | null {
+function notAnObject(toolName: string, decoded: unknown): Dict | null {
   if (decoded === null) return null;
   const r = parseToolArguments(toolName, ANY_OBJECT, decoded);
-  return r.ok ? null : String(r.refusal["message"]);
+  return r.ok ? null : r.refusal;
 }
 
 /** Canal natif : message assistant du tour (reste du texte direct émis d'abord ; réflexion rendue au moteur si « Raisonnement conservé » est activé, jamais persistée) et lot préparé. */
@@ -807,8 +797,8 @@ export async function openNativeRound(
     }
     const callId = idOf(tc) ?? `call_${o.iteration}_${idx}`;
     const toolName = callName(tc) ?? "";
-    let argsError: string | null = null;
-    const brut = callFunction(tc)?.["arguments"];
+    let argsError: string | Dict | null = null;
+    const brut = callArguments(tc);
     let args: unknown;
     try {
       args = estDict(brut) ? brut : argumentsNatifs(brut);
@@ -1185,7 +1175,7 @@ export async function runToolBatch(
       delete af["_vision_track"];
       if (suivi && port) await garde(port.trackLastScreenshotForVision(suivi[0], suivi[1]));
       await garde(emit(onEvent, af));
-      const sig = o.cycle.observe(toolName, finalArgs, strPy(af["sig"] || ""));
+      const sig = o.cycle.observe(toolName, finalArgs, typeof af["sig"] === "string" ? af["sig"] : "");
       if (sig !== null) {
         nudgeCycle = true;
         await garde(
@@ -1221,7 +1211,7 @@ export async function runToolBatch(
 
     if (!channel.vision) continue;
     const inspect =
-      (toolName === "pw_page" && estDict(finalArgs) && port?.pwVerbOf("pw_page", finalArgs) === "inspect") ||
+      (toolName === "pw_page" && port?.pwVerbOf("pw_page", finalArgs) === "inspect") ||
       toolName === "desktop_observe";
     if (ctx.c.modelHasVision && inspect && port) {
       if (toolName === "pw_page")

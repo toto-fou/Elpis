@@ -122,8 +122,8 @@ async function relayerJournal(
   callId: string,
   params: Dict,
 ): Promise<void> {
-  const level = params["level"] || "info";
-  const loggerName = params["logger"] || "";
+  const level = typeof params["level"] === "string" && params["level"] ? params["level"] : "info";
+  const loggerName = typeof params["logger"] === "string" ? params["logger"] : "";
   let data = params["data"];
   const extra = estDict(data) ? data["extra"] : undefined;
   if (estDict(extra) && extra["kind"] === "heartbeat") return;
@@ -146,19 +146,19 @@ async function relayerJournal(
       return;
     }
   }
-  let msg: string;
-  if (estDict(data) || Array.isArray(data)) {
-    msg =
-      bestEffort("[loop] tool log serialization", () =>
-        safeSlice(pyJsonDumps(data, { ensureAscii: false }), 0, 1000),
-      ) ?? safeSlice(strPy(data), 0, 1000);
-  } else msg = data !== null && data !== undefined ? safeSlice(strPy(data), 0, 1000) : "";
+  let logText = "";
+  if (typeof data === "string") logText = data;
+  else if (data !== null && data !== undefined)
+    logText =
+      bestEffort("[loop] tool log serialization", () => pyJsonDumps(data, { ensureAscii: false })) ??
+      String(data);
+  const msg = safeSlice(logText, 0, 1000);
   await emit(onEvent, {
     type: "tool_log",
     name: nom,
     call_id: callId,
-    level: strPy(level),
-    logger: strPy(loggerName),
+    level,
+    logger: loggerName,
     message: msg,
   });
 }
@@ -313,7 +313,9 @@ export async function executeToolBatch(
       try {
         demarres.add(idx);
         const r = p.args_error
-          ? { ok: false, error: p.args_error }
+          ? typeof p.args_error === "string"
+            ? { ok: false, error: p.args_error }
+            : p.args_error
           : await o.executeSingle(nom, p.final_args, {
               meta: p.meta,
               callId,

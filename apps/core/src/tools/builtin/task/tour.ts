@@ -18,6 +18,7 @@ import { LEGENDE_TASK_META } from "./definition";
 import { enfantsEnFondActifs, SLOTS_FOND } from "./fond";
 import { cle } from "./registre";
 import { reglagesAgents } from "./reglages";
+import { taskIdentitySchema } from "./task-arguments-schema";
 import type { AgentSpec } from "./roster";
 
 const log = journal("outils.taches-agents");
@@ -156,10 +157,13 @@ export function legendeSousLesYeux(appel: AppelIntegre | undefined): boolean {
 const LOT_WEB_MAX = 3;
 
 /** Sous-agents lancés ensemble par le lot : tous, sauf un lot contenant un agent `web` et sur llama.cpp où les slots du moteur les bornent (`total_slots − 1` pour tout le compte : les enfants en fond y comptent). */
-export async function tachesSimultanees(prepared: readonly Dict[], username: string): Promise<number> {
-  const taches = prepared.filter((p) => strPy(p["tool_name"]) === "task");
+export async function tachesSimultanees(
+  prepared: readonly { tool_name: string; final_args?: Dict }[],
+  username: string,
+): Promise<number> {
+  const taches = prepared.filter((p) => p.tool_name === "task");
   if (taches.length < 2) return 1;
-  const web = taches.some((p) => estDict(p["final_args"]) && p["final_args"]["subagent_type"] === "web");
+  const web = taches.some((p) => taskIdentitySchema.parse(p.final_args ?? {}).subagent_type === "web");
   const voulu = web ? Math.min(taches.length, LOT_WEB_MAX) : taches.length;
   const parSlots = await plafondParSlots(Number.MAX_SAFE_INTEGER);
   if (parSlots === Number.MAX_SAFE_INTEGER) return voulu;
@@ -170,6 +174,9 @@ export async function tachesSimultanees(prepared: readonly Dict[], username: str
 }
 
 /** Bornes propres du lot pour l'exécution des outils : les appels `task` consécutifs partent ensemble, au plus `tachesSimultanees`. */
-export async function bornesDuLot(prepared: readonly Dict[], username: string): Promise<Map<string, number>> {
+export async function bornesDuLot(
+  prepared: readonly { tool_name: string; final_args?: Dict }[],
+  username: string,
+): Promise<Map<string, number>> {
   return new Map([["task", await tachesSimultanees(prepared, username)]]);
 }

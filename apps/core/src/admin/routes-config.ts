@@ -400,10 +400,12 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
       }
       const d = disque as Dict;
       if (!force) {
+        // Starting values are those of the masked view the console reads; a conflict answers from that view too.
+        const [shown] = masquerSecrets(d);
         const conflits: Dict[] = [];
         for (const [parties, c] of lus) {
           if (estSecretMasque(parties)) continue;
-          const [trouve, actuel] = dig(d, parties);
+          const [trouve, actuel] = dig(shown, parties);
           if (veritePy(getPy(c, "from_absent", null))) {
             if (trouve) conflits.push({ path: parties.join("."), current: actuel });
           } else if (Object.hasOwn(c, "from")) {

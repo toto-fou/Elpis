@@ -614,7 +614,15 @@ describe("strict=true en mode détaché (harnais B-22)", () => {
       plancherDebord: () => 7920,
     };
     const ctx = { meta: { username: "alice" } } as unknown as ContexteAppel;
-    const base = { cwd: null, timeout_sec: null, stdin: "", stdin_b64: "", env: {}, save_stdout: "" };
+    const base = {
+      cwd: null,
+      timeout_sec: null,
+      stdin: "",
+      stdin_b64: "",
+      env: {},
+      save_stdout: "",
+      on_timeout: "kill" as const,
+    };
     for (const strict of [false, true])
       expect(
         await executeShell({ ...base, command: "make", background: true, strict }, ctx, appuis),
@@ -642,7 +650,16 @@ describe("strict=true en mode détaché (harnais B-22)", () => {
       refusDisque: async () => plein,
     };
     const ctx = { meta: { username: "alice" } } as unknown as ContexteAppel;
-    const args = { cwd: null, timeout_sec: null, stdin: "", stdin_b64: "", env: {}, save_stdout: "" };
+    const args = {
+      cwd: null,
+      timeout_sec: null,
+      stdin: "",
+      stdin_b64: "",
+      env: {},
+      save_stdout: "",
+      strict: false,
+      on_timeout: "kill" as const,
+    };
     const refus = await executeShell({ ...args, command: "npm run dev", background: true }, ctx, appuis);
     expect(refus).toMatchObject({ ok: false, error: "disk_full_risk" });
     expect(lances).toEqual([]);
@@ -712,6 +729,8 @@ describe("erreurs et refus", () => {
       env: {},
       save_stdout: "",
       background: false,
+      strict: false,
+      on_timeout: "kill" as const,
     };
     expect(await executeShell(args, ctx, appuis)).toMatchObject({ error: "cwd_outside_sandbox" });
   });
@@ -824,6 +843,8 @@ describe("purge déclenchée au plus une fois par heure et par compte (harnais S
       env: {},
       save_stdout: "",
       background: false,
+      strict: false,
+      on_timeout: "kill" as const,
     };
     const ctx = (u: string): ContexteAppel => ({ meta: { username: u } }) as unknown as ContexteAppel;
     let t = 1_000_000;

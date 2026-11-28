@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 
 import type { Dict } from "@elpis/common";
 import { ResultatBrut, ServeurOutils, ServiceMcpHttp } from "@elpis/mcp-tools";
-import type { ContexteAppel, DefinitionOutil } from "@elpis/mcp-tools";
+import type { ContexteAppel, ToolDefinition } from "@elpis/mcp-tools";
 import Fastify from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -35,6 +35,26 @@ function plain(v: unknown): unknown {
 
 const refused = (...types: string[]): { refused: string[] } => ({ refused: types });
 
+/** A form only Python's coercion read: the signature path hands `value` to the tool, a tool read by its own schema refuses it (`expected`). */
+const retired = (value: unknown, expected: string): { retired: unknown; expected: string } => ({
+  retired: value,
+  expected,
+});
+
+/** What the typed path expects where the signature path names a Pydantic error type. */
+const EXPECTED: Readonly<Record<string, string>> = {
+  int_parsing: "an integer",
+  int_type: "an integer",
+  int_from_float: "an integer",
+  bool_parsing: "true or false",
+  bool_type: "true or false",
+  string_type: "text",
+  list_type: "a list",
+  dict_type: "an object",
+  float_parsing: "a number",
+  float_type: "a number",
+};
+
 interface Received {
   readonly values: Dict;
   readonly raw: Dict;
@@ -43,7 +63,7 @@ interface Received {
 let received: Received | null = null;
 const rappel = new ClientRappel({ appUrl: "", jeton: "", journal: journalMuet });
 const tc = configTest();
-const FAMILIES: readonly (readonly [string, readonly DefinitionOutil[]])[] = [
+const FAMILIES: readonly (readonly [string, readonly ToolDefinition[]])[] = [
   ["fs", outilsFs()],
   ["shell", familleShell({}).outils],
   ["git", outilsGit(null)],
@@ -134,10 +154,39 @@ async function call(name: string, json: string): Promise<{ received: Received } 
 const withParam = (base: string, param: string, form: string): string =>
   base === "{}" ? `{"${param}": ${form}}` : `${base.slice(0, -1)}, "${param}": ${form}}`;
 
-/** The value handed to the tool for `param`, or the error types of the refusal. */
+/** The tool reads its arguments with its own schema (refusals are the `invalid_argument` envelope). */
+const isTyped = (name: string): boolean => "arguments" in (DEFINITIONS.get(name) ?? {});
+
+/** A refusal as a list: Pydantic error types on the signature path; on the typed path, per issue what was expected, `required` or `unknown argument`. */
+function refusalOf(text: string): { refused: string[] } {
+  if (!text.startsWith("{"))
+    return refused(...[...text.matchAll(/\[type=([a-z_]+)/gu)].map((m) => m[1] ?? ""));
+  const message = String((JSON.parse(text) as Dict)["message"]);
+  const issues = message.slice(message.indexOf(": ") + 2).split("; ");
+  return refused(
+    ...issues.map((issue) => {
+      const problem = issue.slice(issue.indexOf(": ") + 2);
+      if (problem.startsWith("expected "))
+        return problem.slice("expected ".length, problem.lastIndexOf(", got "));
+      return problem.startsWith("unknown argument") ? "unknown argument" : problem;
+    }),
+  );
+}
+
+/** A table row as `name` must read it: a retired form or a Pydantic refusal turned into the typed path's verdict. */
+function expectedFor(name: string, row: unknown): unknown {
+  const typed = isTyped(name);
+  if (row !== null && typeof row === "object" && "retired" in row && "expected" in row)
+    return typed ? refused(String(row.expected)) : row.retired;
+  if (typed && row !== null && typeof row === "object" && "refused" in row && Array.isArray(row.refused))
+    return refused(...row.refused.map((t: unknown) => EXPECTED[String(t)] ?? String(t)));
+  return row;
+}
+
+/** The value handed to the tool for `param`, or the refusal. */
 async function outcome(name: string, base: string, param: string, form: string): Promise<unknown> {
   const r = await call(name, withParam(base, param, form));
-  if ("error" in r) return refused(...[...r.error.matchAll(/\[type=([a-z_]+)/gu)].map((m) => m[1] ?? ""));
+  if ("error" in r) return refusalOf(r.error);
   return plain(r.received.values[param]);
 }
 
@@ -155,21 +204,21 @@ const INTEGER: Table = [
   ["5.0", 5],
   ["5.5", refused("int_from_float")],
   ["1e2", 100],
-  ["12345678901234567890", 12345678901234567000],
+  ["12345678901234567890", retired(12345678901234567000, "an integer")],
   ['"5"', 5],
   ['" 5 "', 5],
   ['"+5"', 5],
   ['"05"', 5],
   ['"5.0"', 5],
   ['"5.5"', refused("int_parsing")],
-  ['"1_000"', 1000],
+  ['"1_000"', retired(1000, "an integer")],
   ['"\\u0665"', refused("int_parsing")],
   ['"0x10"', refused("int_parsing")],
   ['"1e3"', refused("int_parsing")],
   ['""', refused("int_parsing")],
   ['"abc"', refused("int_parsing")],
-  ["true", 1],
-  ["false", 0],
+  ["true", retired(1, "an integer")],
+  ["false", retired(0, "an integer")],
   ["null", refused("int_type")],
   ["[5]", refused("int_type")],
   ['{"v": 5}', refused("int_type")],
@@ -362,7 +411,7 @@ describe("arguments by kind: form → value handed to the tool, or refusal", () 
         if (typeof kind === "string") continue;
         for (const [form, expected] of kind) {
           expect(await outcome(name, base, param, form), `${name}.${param} = ${form}`).toStrictEqual(
-            expected,
+            expectedFor(name, expected),
           );
           checked++;
         }
@@ -388,7 +437,11 @@ describe("arguments by kind: form → value handed to the tool, or refusal", () 
           expect(
             await outcome(name, base, param, JSON.stringify(form)),
             `${name}.${param} = ${form}`,
-          ).toStrictEqual(refused("literal_error"));
+          ).toStrictEqual(
+            refused(
+              isTyped(name) ? `one of ${values.map((v) => JSON.stringify(v)).join(", ")}` : "literal_error",
+            ),
+          );
         checked++;
       }
     }
@@ -406,7 +459,9 @@ describe("arguments by kind: form → value handed to the tool, or refusal", () 
       ['[["a"]]', refused("int_parsing")],
     ];
     for (const [form, expected] of lineRanges)
-      expect(await outcome("read_file", "{}", "line_ranges", form), form).toStrictEqual(expected);
+      expect(await outcome("read_file", "{}", "line_ranges", form), form).toStrictEqual(
+        expectedFor("read_file", expected),
+      );
     const edits: Table = [
       ['[{"old_str": "a", "new_str": 1.0}]', [{ old_str: "a", new_str: 1 }]],
       ["[]", []],
@@ -416,7 +471,9 @@ describe("arguments by kind: form → value handed to the tool, or refusal", () 
     ];
     const base = '{"path": "x", "action": "multi"}';
     for (const [form, expected] of edits)
-      expect(await outcome("edit_file", base, "edits", form), form).toStrictEqual(expected);
+      expect(await outcome("edit_file", base, "edits", form), form).toStrictEqual(
+        expectedFor("edit_file", expected),
+      );
   });
 
   it("number, optional list and optional object arguments of browser and skill_run", async () => {
@@ -443,13 +500,18 @@ describe("arguments by kind: form → value handed to the tool, or refusal", () 
   it("the raw form reaches the tool next to the validated value (`Any` parameters forward it)", async () => {
     const raw: Table = [
       ["5.0", "5.0"],
-      ["12345678901234567890", '"12345678901234567890n"'],
       ['"5"', '"5"'],
     ];
     for (const [form, expected] of raw)
       expect(await rawOutcome("read_file", "{}", "max_chars", form), form).toStrictEqual(expected);
     const office = '{"path": "x", "content": "x"}';
-    for (const [form, expected] of [...raw, ["NaN", "null"], ["-Infinity", "null"]] as const)
+    const forwarded: Table = [
+      ...raw,
+      ["12345678901234567890", '"12345678901234567890n"'],
+      ["NaN", "null"],
+      ["-Infinity", "null"],
+    ];
+    for (const [form, expected] of forwarded)
       expect(await rawOutcome("docx_create", office, "toc", form), form).toStrictEqual(expected);
     expect(await rawOutcome("skill_run_script", requiredBase("skill_run_script"), "env", '{"A": 1.0}')).toBe(
       '{"A":1.0}',
@@ -641,150 +703,111 @@ describe("absent arguments take their declared default", () => {
   });
 });
 
-describe("correction texts given back to the model (English, Pydantic 2.13 wording)", () => {
-  const block = (loc: string, msg: string, type: string, input: string, inputType: string): string =>
-    `${loc}\n  ${msg} [type=${type}, input_value=${input}, input_type=${inputType}]\n` +
-    `    For further information visit https://errors.pydantic.dev/2.13/v/${type}`;
-  const one = (fn: string, b: string): string => `1 validation error for call[${fn}]\n${b}`;
-  const INT_PARSING = "Input should be a valid integer, unable to parse string as an integer";
-  const UNEXPECTED = "Unexpected keyword argument";
+describe("correction texts given back to the model (English)", () => {
+  const READ_FILE_ARGUMENTS =
+    "path, paths, max_chars, start_line, end_line, head, tail, grep, grep_context, ignore_case, " +
+    "with_line_numbers, line_ranges, offset, length, encoding, format, as_base64";
+  const SHELL_ARGUMENTS =
+    "command, cwd, timeout_sec, stdin, stdin_b64, env, save_stdout, background, strict, on_timeout";
+  const envelope = (tool: string, message: string): Dict => ({
+    ok: false,
+    error: "invalid_argument",
+    message: `${tool}: ${message}`,
+    fix: `Call ${tool} again with these arguments corrected.`,
+  });
 
-  it("one text per call: count, title `call[<python function>]`, then per issue the location, message, type, input", async () => {
-    const texts: readonly (readonly [string, string, string])[] = [
+  it("a tool read by its own schema: one `invalid_argument` envelope, each issue with the argument, what was expected and the value", async () => {
+    const texts: readonly (readonly [string, string, Dict])[] = [
       [
         "read_file",
         '{"max_chars": "abc"}',
-        one("read_file", block("max_chars", INT_PARSING, "int_parsing", "'abc'", "str")),
+        envelope("read_file", 'max_chars: expected an integer, got "abc"'),
       ],
       [
         "read_file",
         '{"ignore_case": "maybe"}',
-        one(
-          "read_file",
-          block(
-            "ignore_case",
-            "Input should be a valid boolean, unable to interpret input",
-            "bool_parsing",
-            "'maybe'",
-            "str",
-          ),
-        ),
+        envelope("read_file", 'ignore_case: expected true or false, got "maybe"'),
       ],
-      [
-        "read_file",
-        '{"path": 5}',
-        one("read_file", block("path", "Input should be a valid string", "string_type", "5", "int")),
-      ],
+      ["read_file", '{"path": 5}', envelope("read_file", "path: expected text, got 5")],
       [
         "read_file",
         '{"format": "JSON"}',
-        one(
-          "read_file",
-          block("format", "Input should be '', 'json' or 'yaml'", "literal_error", "'JSON'", "str"),
-        ),
+        envelope("read_file", 'format: expected one of "", "json", "yaml", got "JSON"'),
       ],
-      [
-        "read_file",
-        '{"paths": "a.txt"}',
-        one("read_file", block("paths", "Input should be a valid list", "list_type", "'a.txt'", "str")),
-      ],
-      [
-        "read_file",
-        '{"max_chars": 5.5}',
-        one(
-          "read_file",
-          block(
-            "max_chars",
-            "Input should be a valid integer, got a number with a fractional part",
-            "int_from_float",
-            "5.5",
-            "float",
-          ),
-        ),
-      ],
-      [
-        "read_file",
-        '{"max_chars": null}',
-        one(
-          "read_file",
-          block("max_chars", "Input should be a valid integer", "int_type", "None", "NoneType"),
-        ),
-      ],
+      ["read_file", '{"paths": "a.txt"}', envelope("read_file", 'paths: expected a list, got "a.txt"')],
+      ["read_file", '{"max_chars": 5.5}', envelope("read_file", "max_chars: expected an integer, got 5.5")],
+      ["read_file", '{"max_chars": null}', envelope("read_file", "max_chars: expected an integer, got null")],
       [
         "read_file",
         '{"line_ranges": [[1, "x"]]}',
-        one("read_file", block("line_ranges.0.1", INT_PARSING, "int_parsing", "'x'", "str")),
+        envelope("read_file", 'line_ranges.0.1: expected an integer, got "x"'),
       ],
       [
         "read_file",
-        `{"max_chars": "${"é".repeat(40)}"}`,
-        one(
-          "read_file",
-          block("max_chars", INT_PARSING, "int_parsing", `'${"é".repeat(12)}...${"é".repeat(11)}'`, "str"),
-        ),
+        `{"max_chars": "${"é".repeat(60)}"}`,
+        envelope("read_file", `max_chars: expected an integer, got "${"é".repeat(48)}…`),
       ],
       [
         "read_file",
         '{"path": 5, "max_chars": "x", "foo": 1, "bar": [1]}',
-        "4 validation errors for call[read_file]\n" +
-          [
-            block("path", "Input should be a valid string", "string_type", "5", "int"),
-            block("max_chars", INT_PARSING, "int_parsing", "'x'", "str"),
-            block("foo", UNEXPECTED, "unexpected_keyword_argument", "1", "int"),
-            block("bar", UNEXPECTED, "unexpected_keyword_argument", "[1]", "list"),
-          ].join("\n"),
+        envelope(
+          "read_file",
+          'path: expected text, got 5; max_chars: expected an integer, got "x"; ' +
+            `foo: unknown argument (accepted: ${READ_FILE_ARGUMENTS}); ` +
+            `bar: unknown argument (accepted: ${READ_FILE_ARGUMENTS})`,
+        ),
       ],
       [
         "read_file",
         '{"__proto__": 1, "constructor": 2}',
-        "2 validation errors for call[read_file]\n" +
-          [
-            block("__proto__", UNEXPECTED, "unexpected_keyword_argument", "1", "int"),
-            block("constructor", UNEXPECTED, "unexpected_keyword_argument", "2", "int"),
-          ].join("\n"),
+        envelope(
+          "read_file",
+          `__proto__: unknown argument (accepted: ${READ_FILE_ARGUMENTS}); ` +
+            `constructor: unknown argument (accepted: ${READ_FILE_ARGUMENTS})`,
+        ),
       ],
-      [
-        "execute_shell",
-        "{}",
-        one("execute_shell", block("command", "Missing required argument", "missing_argument", "{}", "dict")),
-      ],
+      ["execute_shell", "{}", envelope("execute_shell", "command: required")],
       [
         "execute_shell",
         '{"command": "ls", "env": []}',
-        one("execute_shell", block("env", "Input should be a valid dictionary", "dict_type", "[]", "list")),
+        envelope("execute_shell", "env: expected an object, got []"),
       ],
       [
         "execute_shell",
         '{"command": "ls", "env": {"A": 1}}',
-        one("execute_shell", block("env.A", "Input should be a valid string", "string_type", "1", "int")),
+        envelope("execute_shell", "env.A: expected text, got 1"),
       ],
       [
         "execute_shell",
         '{"command": "ls", "_username": "bob"}',
-        one("execute_shell", block("_username", UNEXPECTED, "unexpected_keyword_argument", "'bob'", "str")),
+        envelope("execute_shell", `_username: unknown argument (accepted: ${SHELL_ARGUMENTS})`),
       ],
       [
         "execute_shell",
         '{"command": ["ls", "-l"]}',
-        one(
-          "execute_shell",
-          block("command", "Input should be a valid string", "string_type", "['ls', '-l']", "list"),
-        ),
+        envelope("execute_shell", 'command: expected text, got ["ls","-l"]'),
       ],
       [
         "shell_job",
         '{"action": "START"}',
-        one(
+        envelope(
           "shell_job",
-          block(
-            "action",
-            "Input should be 'start', 'status', 'logs', 'kill' or 'list'",
-            "literal_error",
-            "'START'",
-            "str",
-          ),
+          'action: expected one of "start", "status", "logs", "kill", "list", got "START"',
         ),
       ],
+    ];
+    for (const [name, json, expected] of texts) {
+      const r = await call(name, json);
+      expect("error" in r ? JSON.parse(r.error) : r, `${name} ${json}`).toStrictEqual(expected);
+    }
+  });
+
+  it("a tool still read by its signature: the Pydantic 2.13 text, title `call[<python function>]`", async () => {
+    const block = (loc: string, msg: string, type: string, input: string, inputType: string): string =>
+      `${loc}\n  ${msg} [type=${type}, input_value=${input}, input_type=${inputType}]\n` +
+      `    For further information visit https://errors.pydantic.dev/2.13/v/${type}`;
+    const one = (fn: string, b: string): string => `1 validation error for call[${fn}]\n${b}`;
+    const texts: readonly (readonly [string, string, string])[] = [
       [
         "docx_read",
         "{}",
@@ -802,7 +825,16 @@ describe("correction texts given back to the model (English, Pydantic 2.13 wordi
       [
         "desktop_wait",
         '{"timeout_ms": "soon"}',
-        one("wait", block("timeout_ms", INT_PARSING, "int_parsing", "'soon'", "str")),
+        one(
+          "wait",
+          block(
+            "timeout_ms",
+            "Input should be a valid integer, unable to parse string as an integer",
+            "int_parsing",
+            "'soon'",
+            "str",
+          ),
+        ),
       ],
     ];
     for (const [name, json, expected] of texts)

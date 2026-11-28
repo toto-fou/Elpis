@@ -13,6 +13,7 @@ import { verifierRegexSure } from "../mcp/fs/edition";
 import { PatternError } from "../mcp/fs/pattern";
 import { parseUtf8Json } from "../utf8-json";
 import { cheminHote, histEcrire, sousVerrouFichier } from "./aides";
+import { refusalMessage } from "./pattern-refusals";
 import { contextHit, mtimeS, parAgent, reponseJson, uidDe, une } from "./commun";
 import type { ContexteFichiers } from "./commun";
 import { quotaMb, sousVerrouQuota } from "./quota";
@@ -336,7 +337,7 @@ function guardPattern(query: string): void {
   try {
     verifierRegexSure(query);
   } catch (e) {
-    if (e instanceof PatternError) throw new HttpError(400, `Regex invalide : ${e.message}`);
+    if (e instanceof PatternError) throw new HttpError(400, refusalMessage(e));
     throw e;
   }
 }

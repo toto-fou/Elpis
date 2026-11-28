@@ -4,6 +4,7 @@ import { fnmatchPy, splitlinesPy } from "@elpis/common";
 
 import { compilePattern, escapeLiteral, parseTemplate, PatternError, substitute } from "../mcp/fs/pattern";
 import type { ModelPattern, TemplatePiece } from "../mcp/fs/pattern";
+import { refusalMessage } from "./pattern-refusals";
 
 export const REPLACE_MAX_SAMPLES = 5;
 export const GREP_MAX_FILE_BYTES = 5 * 1024 * 1024;
@@ -27,26 +28,11 @@ const JS_REF_RE = /\$(\$|&|\p{Nd}+)/gu;
 const FIN_DE_LIGNE = /(\r\n|\n|\r)$/u;
 const UTF8_STRICT = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
-/** Invalid replacement template: the template parser's message. */
-class ErreurGabarit extends Error {
-  override name = "ErreurGabarit";
-}
-
 /** `_replace_template` (expression) : `$1`, `$&`, `$$` du JavaScript traduits en gabarit `re`. */
 export function gabaritJs(remplacement: string): string {
   return remplacement.replace(JS_REF_RE, (_m, g: string) =>
     g === "$" ? "$" : g === "&" ? "\\g<0>" : `\\g<${g}>`,
   );
-}
-
-/** The person's template (`$1`, `$&`, `$$` spelled as `\g<1>`, `\g<0>`, `$`) parsed as the model's tools parse theirs. */
-function template(replacement: string, p: ModelPattern): TemplatePiece[] {
-  try {
-    return parseTemplate(gabaritJs(replacement), p);
-  } catch (e) {
-    if (e instanceof PatternError) throw new ErreurGabarit(e.message, { cause: e });
-    throw e;
-  }
 }
 
 /** Spécification d'un remplacement (corps de `/api/sandbox/replace`). */
@@ -66,7 +52,7 @@ export class Remplaceur {
     this.pattern = compilePattern(spec.regex ? spec.query : escapeLiteral(spec.query), {
       ignoreCase: !spec.caseSensitive,
     });
-    this.pieces = spec.regex ? template(spec.replacement, this.pattern) : [spec.replacement];
+    this.pieces = spec.regex ? parseTemplate(gabaritJs(spec.replacement), this.pattern) : [spec.replacement];
   }
 
   /** `[new text, number of replacements]`. */
@@ -75,13 +61,12 @@ export class Remplaceur {
   }
 }
 
-/** Pattern and template compiled as the route does; a refusal is `Regex invalide : …` or `Remplacement invalide : …`. */
+/** Pattern and template compiled as the route does; a refusal is worded for the person (`Regex invalide : …`, `Remplacement invalide : …`). */
 export function preparerRemplaceur(spec: SpecRemplacement): Remplaceur | { erreur: string } {
   try {
     return new Remplaceur(spec);
   } catch (e) {
-    if (e instanceof ErreurGabarit) return { erreur: `Remplacement invalide : ${e.message}` };
-    if (e instanceof PatternError) return { erreur: `Regex invalide : ${e.message}` };
+    if (e instanceof PatternError) return { erreur: refusalMessage(e) };
     throw e;
   }
 }

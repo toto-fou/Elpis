@@ -4,15 +4,61 @@ import "../moteur-environnement";
 
 import { describe, expect, it } from "vitest";
 
-import { pyJsonLoads } from "@elpis/common";
 import { boolean, parseToolArguments } from "@elpis/mcp-tools";
 import { z } from "zod";
-import { textOrJson } from "../../src/loop/call-arguments";
-import { actionCycleSignature, openNativeRound, writeEventExtra } from "../../src/loop/dispatch-outils";
+import {
+  actionCycleSignature,
+  openNativeRound,
+  textOrJson,
+  writeEventExtra,
+} from "../../src/loop/dispatch-outils";
 import { executeToolBatch } from "../../src/loop/execution-outils";
 import { RunContext, RunRecord } from "../../src/loop/run";
 import { LiveText } from "../../src/loop/texte-direct";
 import { tachesSimultanees } from "../../src/tools/builtin/task";
+
+/** The arguments of a call as the dispatch decodes them (long integers and float wrappers kept). */
+async function decodedArguments(text: string): Promise<Record<string, unknown>> {
+  const prepared = await openNativeRound(
+    new RunContext({
+      onEvent: null,
+      username: "u",
+      model: "m",
+      chatId: "c",
+      userId: null,
+      samplingOverride: null,
+      thinkingMode: false,
+      isCancelled: null,
+      signal: undefined,
+      slot: null,
+      compressionEnabled: false,
+      compactionMaxRounds: null,
+      priority: "high",
+      liveShell: false,
+      startTime: 0,
+      modelHasVision: false,
+      chatKeySuffix: "c",
+      runLogTok: "t",
+      toolsPayload: [],
+      toolCfgMap: new Map(),
+      builtinHandlers: new Map(),
+      toolsPayloadChars: 0,
+      maxIter: 10,
+      effectiveIterBudget: 10,
+      hardIterCap: 20,
+    }),
+    new RunRecord(),
+    [],
+    {
+      live: new LiveText(null),
+      msg: {},
+      toolCalls: [{ id: "c1", type: "function", function: { name: "t", arguments: text } }],
+      iterClean: "",
+      iteration: 1,
+    },
+  );
+  return prepared[0]!.final_args;
+}
 
 const SHA = "a".repeat(64);
 const OK = JSON.stringify({ ok: true, new_sha256: SHA });
@@ -142,8 +188,8 @@ describe("the dry run of the write event is the tool's own reading", () => {
     ["null", false],
   ];
   const tool = z.object({ dry_run: boolean().default(false) });
-  it.each(rows)("dry_run %s", (written, expected) => {
-    const decoded = pyJsonLoads(`{"path": "f.txt", "dry_run": ${written}}`) as Record<string, unknown>;
+  it.each(rows)("dry_run %s", async (written, expected) => {
+    const decoded = await decodedArguments(`{"path": "f.txt", "dry_run": ${written}}`);
     const event = "dry_run" in writeEventExtra("write_file", decoded, "{}");
     const read = parseToolArguments("write_file", tool, decoded);
     expect(event).toBe(expected);
@@ -155,10 +201,10 @@ describe("the dry run of the write event is the tool's own reading", () => {
 });
 
 describe("text of decoded values", () => {
-  it("long integers and float wrappers nested in a list or an object: no throw, stable text", () => {
-    const decoded = pyJsonLoads(
+  it("long integers and float wrappers nested in a list or an object: no throw, stable text", async () => {
+    const decoded = await decodedArguments(
       '{"keys": ["a", 9007199254740993, 1.0], "o": {"n": 1.0, "big": 9007199254740993}}',
-    ) as Record<string, unknown>;
+    );
     expect(textOrJson(decoded["keys"])).toBe('["a",9007199254740993,1.0]');
     expect(textOrJson(decoded["o"])).toBe('{"n":1.0,"big":9007199254740993}');
     expect(actionCycleSignature("desktop_act", decoded, "f")).toContain("keys=");

@@ -70,7 +70,7 @@ import { looksLikePureToolCallText, stripToolCallMarkup, TOOL_MARKUP_TRACE_RE } 
 import type { AppelTexte } from "./analyse-appels";
 import { resultIsToolFailure } from "./contrat-resultat";
 import { emit } from "./evenements";
-import { textOrJson, flagArg, textArg } from "./call-arguments";
+import { flagArg, textArg } from "./call-arguments";
 import { executeToolBatch } from "./execution-outils";
 import type { RappelsOutil } from "./execution-outils";
 import {
@@ -736,6 +736,13 @@ export const TEXTE: ChannelSpec = Object.freeze({
     "desktop_observe to re-read the real state, check you are targeting the right element, then try a DIFFERENT " +
     "approach.",
 });
+
+/** A value as text: text as written, anything else as JSON text by the serializer paired with the decoder of arguments (long integers and float wrappers included); nothing is lost and nothing throws. */
+export function textOrJson(v: unknown): string {
+  if (typeof v === "string") return v;
+  if (v === undefined) return "";
+  return pyJsonDumps(v, { ensureAscii: false, separators: [",", ":"] });
+}
 
 /** Arguments sans `_username`/`_chat_id` (l'identité voyage dans le `_meta`), ordre des clés gardé. */
 function sansIdentite(args: Dict): Dict {

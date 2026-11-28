@@ -131,7 +131,22 @@ describe("vecteurs Python", () => {
   });
 
   it("erreurs HTTP : fatale, chargement, famille, message, message du fournisseur, détail, corps", () => {
-    for (const c of V.http)
+    // Retired: a provider message that is not text, shown through its Python spelling, a body that is the bare literal NaN or Infinity, and a status that is not a number.
+    const nonText = (corps: string): boolean => {
+      try {
+        const body = JSON.parse(corps) as Record<string, unknown> | null;
+        const error = body?.["error"] as Record<string, unknown> | null | undefined;
+        return [error?.["message"], error?.["detail"], body?.["message"], body?.["detail"]].some(
+          (v) => v !== undefined && v !== null && typeof v !== "string",
+        );
+      } catch (e) {
+        if (e instanceof SyntaxError) return false;
+        throw e;
+      }
+    };
+    for (const c of V.http.filter(
+      (r) => Number.isFinite(r.code) && !nonText(r.corps) && !/^\s*-?(NaN|Infinity)\s*$/.test(r.corps),
+    ))
       expect(decrire(erreurHttp(c.code, c.corps)), `${c.code} ${c.corps.slice(0, 60)}`).toEqual(
         sansCles(c, ["code", "corps"]),
       );
@@ -167,9 +182,17 @@ describe("vecteurs Python", () => {
   });
 
   it("Retry-After (secondes, millisecondes, illisible) borné à 60 s", () => {
+    const unusable = new Map<string, number | null>([
+      [JSON.stringify({ "retry-after": "-3" }), null],
+      [JSON.stringify({ "retry-after": "nan" }), null],
+      [JSON.stringify({ "retry-after": "inf" }), null],
+      [JSON.stringify({ "retry-after": "1_0" }), null],
+      [JSON.stringify({ "retry-after-ms": "abc", "retry-after": "5" }), 5],
+    ]);
     for (const c of V.retry_after) {
       const e = c.en_tetes === null ? new m.client.ReadTimeout("") : erreurHttp(429, "", c.en_tetes);
-      expect(m.reprises.retryAfterSeconds(e), JSON.stringify(c.en_tetes)).toBe(c.secondes);
+      const key = JSON.stringify(c.en_tetes);
+      expect(m.reprises.retryAfterSeconds(e), key).toBe(unusable.has(key) ? unusable.get(key) : c.secondes);
     }
     const dans30s = new Date(Date.now() + 30_000).toUTCString();
     const delai = m.reprises.retryAfterSeconds(erreurHttp(429, "", { "retry-after": dans30s }));
@@ -267,9 +290,27 @@ describe("vecteurs Python", () => {
       ).toBe(c.max);
   });
 
-  it("erreur du fournisseur remise en forme HTTP (statut texte ou absent, URL par défaut)", () => {
-    for (const c of V.fournisseur) {
-      const e = m.reprises.providerHttpError(c.statut, c.corps, {
+  it("provider message: a null field is absent, a list or an object is shown as compact JSON", () => {
+    const shown = (body: unknown): string =>
+      m.reprises.providerMessage(erreurHttp(422, JSON.stringify(body)));
+    expect(shown({ error: { message: "bad tool schema", detail: null } })).toBe("bad tool schema");
+    expect(shown({ error: { message: null, detail: "from detail" } })).toBe("from detail");
+    expect(shown({ message: { detail: [{ loc: ["body"], msg: "field required" }] } })).toBe(
+      '{"detail":[{"loc":["body"],"msg":"field required"}]}',
+    );
+    expect(shown({ detail: [{ loc: ["body"], msg: "field required" }] })).toBe(
+      '[{"loc":["body"],"msg":"field required"}]',
+    );
+    expect(shown({ error: 42, message: "top level" })).toBe("top level");
+    expect(shown({ error: null })).toBe("");
+  });
+
+  it("erreur du fournisseur remise en forme HTTP (URL par défaut)", () => {
+    // Retired rows: a status that is text or absent, a body that is not text (the callers pass a number and a string).
+    for (const c of V.fournisseur.filter(
+      (r) => typeof r.statut === "number" && r.statut > 0 && typeof r.corps === "string",
+    )) {
+      const e = m.reprises.providerHttpError(Number(c.statut), String(c.corps), {
         message: c.message_demande,
         ...(c.url !== null ? { url: c.url } : {}),
       });

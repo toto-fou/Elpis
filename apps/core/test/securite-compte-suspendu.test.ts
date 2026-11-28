@@ -50,6 +50,8 @@ import { creerFamilleInterneToolhost } from "../src/relay/http-routes";
 import { creerFamilleWebhooks } from "../src/routines/routes-webhooks";
 import { createRoutine, setRoutineWebhook } from "../src/routines/magasin";
 import { Planificateur } from "../src/routines/planificateur";
+import { readRoutine } from "../src/routines/rows-schema";
+import type { Routine } from "../src/routines/rows-schema";
 import {
   arreterToursDuCompte,
   getActiveChatTask,
@@ -252,11 +254,11 @@ describe.each(MOTEURS)("compte suspendu : chemins d'accès (%s)", (moteur) => {
     };
     const ra = await createRoutine(t.base, alice, champs);
     const rb = await createRoutine(t.base, bob, champs);
-    const routine = async (id: number): Promise<Record<string, unknown>> =>
-      (await t.base.get<Record<string, unknown>>("SELECT * FROM editor_routines WHERE id=?", [id])) as Record<
-        string,
-        unknown
-      >;
+    const routine = async (id: number): Promise<Routine> => {
+      const row = await t.base.get("SELECT * FROM editor_routines WHERE id=?", [id]);
+      if (row === undefined) throw new Error("routine not found");
+      return readRoutine(row);
+    };
     const statuts = async (id: number): Promise<string[]> =>
       (
         await t.base.valeurs<[string]>(

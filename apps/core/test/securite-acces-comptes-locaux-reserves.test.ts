@@ -21,6 +21,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { creerFamilleWebhooks } from "../src/routines/routes-webhooks";
 import { createRoutine, setRoutineWebhook } from "../src/routines/magasin";
 import { Planificateur } from "../src/routines/planificateur";
+import { readRoutine } from "../src/routines/rows-schema";
+import type { Routine } from "../src/routines/rows-schema";
 import { appTest } from "./aides";
 import { MOTEURS } from "./identity/banc";
 import { ouvrirBancFournisseur } from "./identity/banc-fournisseur";
@@ -176,10 +178,11 @@ describe.each(MOTEURS)("accès non interactifs d'un compte local en mode réserv
         },
       });
     });
-    const routine = async (id: number): Promise<Record<string, unknown>> =>
-      (await b.t.base.get<Record<string, unknown>>("SELECT * FROM editor_routines WHERE id=?", [
-        id,
-      ])) as Record<string, unknown>;
+    const routine = async (id: number): Promise<Routine> => {
+      const row = await b.t.base.get("SELECT * FROM editor_routines WHERE id=?", [id]);
+      if (row === undefined) throw new Error("routine not found");
+      return readRoutine(row);
+    };
 
     it("routine planifiée : sautée en mode réservé pour un compte ordinaire, lancée pour un administrateur et au retour", async () => {
       const ro = await routine(await createRoutine(b.t.base, ordinaire, champs));

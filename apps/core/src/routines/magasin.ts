@@ -1,23 +1,9 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/routines/magasin.ts — routines planifiées et journal de leurs exécutions (scheduling/routines_store.py) : CRUD cloisonné par propriétaire, admission atomique, transitions terminales, rétention, dédup des webhooks, secret de webhook chiffré par le coffre. */
-import {
-  bestEffort,
-  entierOuNulPy,
-  ErreurJsonPy,
-  ErreurLecturePy,
-  estDict,
-  intPy,
-  pyJsonDumps,
-  pyJsonLoads,
-  reprPy,
-  strPy,
-  veritePy,
-  versFlottantPy,
-  safeSlice,
-} from "@elpis/common";
+import { estDict, pyJsonDumps, reprPy, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { aadWebhookRoutine, castInt, hasTable } from "@elpis/db";
-import type { Base, Executeur, Ligne, Valeur } from "@elpis/db";
+import type { Base, Executeur, Valeur } from "@elpis/db";
 import {
   chiffrerSecret,
   CleCoffreIndisponible,
@@ -27,6 +13,21 @@ import {
 
 import { journal } from "../journal";
 import { cleDeChiffrement } from "../secrets/stockage";
+import {
+  normKeep,
+  normNotifyOn,
+  readCount,
+  readEach,
+  readKeepRow,
+  readLastRun,
+  readRoutine,
+  readRun,
+  readRunningCount,
+  sanitizeRunFiles,
+  sanitizeSkills,
+  wholeCount,
+} from "./rows-schema";
+import type { LastRun, Routine, RoutineRun } from "./rows-schema";
 
 const log = journal("routines");
 
@@ -54,11 +55,6 @@ export const MCP_SECRET_KEYS: readonly string[] = [
 ];
 const SECRETS = new Set(MCP_SECRET_KEYS);
 
-export const NOTIFY_ON_VALUES: readonly string[] = ["all", "error", "none"];
-export const KEEP_MAX = 500;
-export const RUN_FILES_MAX = 40;
-export const RUN_FILE_PATH_MAX = 400;
-
 /** `time.time()`. */
 function maintenant(): number {
   return Date.now() / 1000;
@@ -66,64 +62,14 @@ function maintenant(): number {
 
 const dumps = (v: unknown): string => pyJsonDumps(v, { ensureAscii: false });
 
-/** `json.loads(x or défaut)` sous `except Exception` : vide ou illisible rend `defaut`. */
-function chargerOu(texte: unknown, defaut: () => unknown): unknown {
-  if (typeof texte !== "string" || !texte) return defaut();
-  const lu = bestEffort(
-    "[routines] parse stored json",
-    () => ({ valeur: pyJsonLoads(texte) }),
-    (e) => e instanceof ErreurJsonPy,
-  );
-  return lu === undefined ? defaut() : lu.valeur;
-}
-
-/** Ids de skills : textes non vides, rognés, dédupliqués dans l'ordre. */
-export function sanitizeSkills(value: unknown): string[] {
-  const out: string[] = [];
-  if (!Array.isArray(value)) return out;
-  for (const brut of value) {
-    if (typeof brut !== "string") continue;
-    const s = brut.trim();
-    if (s && !out.includes(s)) out.push(s);
-  }
-  return out;
-}
-
-export function normNotifyOn(value: unknown): string {
-  const v = strPy(veritePy(value) ? value : "all")
-    .trim()
-    .toLowerCase();
-  return NOTIFY_ON_VALUES.includes(v) ? v : "all";
-}
-
-/** Compteur « conservés » borné [0, KEEP_MAX] ; tout ce qui n'est pas un entier (booléen compris) vaut 0. */
-export function normKeep(value: unknown): number {
-  if (typeof value === "boolean") return 0;
-  const n = entierOuNulPy(value);
-  return n === null ? 0 : Math.max(0, Math.min(KEEP_MAX, n));
-}
-
 /** Titre d'une notification de fin de run : source unique de l'émetteur et du renommage. */
 export function routineNotificationTitle(
   name: string | null | undefined,
   routineId: number,
   ok: boolean,
 ): string {
-  const label = (name || "").trim() || `Routine #${intPy(routineId)}`;
+  const label = (name || "").trim() || `Routine #${routineId}`;
   return ok ? `Routine « ${label} » terminée` : `Routine « ${label} » en échec`;
-}
-
-/** Chemins produits par un run : textes non vides, rognés, tronqués, dédupliqués, bornés, dans l'ordre d'écriture. */
-export function sanitizeRunFiles(value: unknown): string[] {
-  const out: string[] = [];
-  if (!Array.isArray(value)) return out;
-  for (const brut of value) {
-    if (typeof brut !== "string") continue;
-    const p = safeSlice(brut.trim(), 0, RUN_FILE_PATH_MAX);
-    if (p && !out.includes(p)) out.push(p);
-    if (out.length >= RUN_FILES_MAX) break;
-  }
-  return out;
 }
 
 /** Forme des serveurs MCP gardée (type, url, catégories…), secrets retirés. */
@@ -135,50 +81,6 @@ export function stripMcpSecrets(servers: unknown): Dict[] {
     out.push(Object.fromEntries(Object.entries(s).filter(([k]) => !SECRETS.has(k))));
   }
   return out;
-}
-
-/** `float` des colonnes REAL : `1.0` reste `1.0` dans les réponses. */
-function flottant(v: unknown): unknown {
-  return typeof v === "number" ? versFlottantPy(v) : v;
-}
-
-/** `_row_to_routine` : JSON décodés, booléens et compteurs normalisés ; le secret du webhook (chiffré) ne sort jamais (seulement `webhook_has_secret`). */
-export function rowToRoutine(row: Ligne): Dict {
-  const d: Dict = { ...row };
-  for (const c of ["created_at", "updated_at"]) if (Object.hasOwn(d, c)) d[c] = flottant(d[c]);
-  d["mcp_snapshot"] = chargerOu(d["mcp_snapshot"], () => []);
-  d["skills"] = sanitizeSkills(chargerOu(d["skills"], () => []));
-  d["thinking_mode"] = veritePy(d["thinking_mode"]);
-  d["enabled"] = veritePy(d["enabled"]);
-  d["connector_id"] = veritePy(d["connector_id"]) ? intPy(d["connector_id"]) : null;
-  d["agents_enabled"] = false;
-  const secret = d["webhook_secret_enc"];
-  delete d["webhook_secret"];
-  delete d["webhook_secret_enc"];
-  d["webhook_has_secret"] = veritePy(secret);
-  d["webhook_enabled"] = veritePy(d["webhook_enabled"]);
-  delete d["webhook_mode"];
-  delete d["webhook_url"];
-  const filtre = chargerOu(d["webhook_filter"], () => ({}));
-  d["webhook_filter"] = estDict(filtre) ? filtre : {};
-  d["trigger_after_id"] = veritePy(d["trigger_after_id"]) ? entierOuNulPy(d["trigger_after_id"]) : null;
-  d["trigger_after_on"] = veritePy(d["trigger_after_on"]) ? d["trigger_after_on"] : "ok";
-  d["runs_keep"] = normKeep(d["runs_keep"]);
-  d["notify_on"] = normNotifyOn(d["notify_on"]);
-  d["notify_keep"] = normKeep(d["notify_keep"]);
-  return d;
-}
-
-/** Ligne d'un run telle que `dict(row)` : instants en flottants. */
-function ligneRun(row: Ligne): Dict {
-  const d: Dict = { ...row };
-  for (const c of ["started_at", "ended_at", "heartbeat_at"]) if (Object.hasOwn(d, c)) d[c] = flottant(d[c]);
-  return d;
-}
-
-/** Erreur de `json.loads` de la famille ValueError ; `RecursionError` remonte comme en Python. */
-function estValueError(e: unknown): boolean {
-  return e instanceof ErreurJsonPy || (e instanceof ErreurLecturePy && e.nature !== "RecursionError");
 }
 
 export async function purgeWebhookDeliveries(base: Base, ttlS = 86400.0): Promise<number> {
@@ -241,11 +143,11 @@ export async function createRoutine(base: Base, ownerUserId: number, c: ChampsRo
         "trigger_after_on, agents_enabled, runs_keep, notify_on, notify_keep) " +
         "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
       [
-        intPy(ownerUserId),
+        ownerUserId,
         c.name,
         c.cron_expr,
         c.model || null,
-        c.connector_id ? intPy(c.connector_id) : null,
+        c.connector_id || null,
         c.system_prompt || "",
         c.task_prompt || "",
         dumps(stripMcpSecrets(c.mcp_servers)),
@@ -254,7 +156,7 @@ export async function createRoutine(base: Base, ownerUserId: number, c: ChampsRo
         (c.enabled ?? true) ? 1 : 0,
         t,
         t,
-        c.trigger_after_id ? intPy(c.trigger_after_id) : null,
+        c.trigger_after_id || null,
         ["ok", "error", "always"].includes(on) ? on : "ok",
         c.agents_enabled ? 1 : 0,
         normKeep(c.runs_keep ?? 0),
@@ -265,52 +167,68 @@ export async function createRoutine(base: Base, ownerUserId: number, c: ChampsRo
   );
 }
 
+/** Routine of the list: its latest run and the number of runs in progress come with it. */
+export interface ListedRoutine extends Routine {
+  last_run: LastRun | null;
+  running_count: number;
+}
+
 /** Routines du compte, plus récentes d'abord, avec l'état de leur dernier run et le nombre de runs en cours (deux requêtes agrégées). */
-export async function listRoutines(x: Executeur, ownerUserId: number): Promise<Dict[]> {
-  const uid = intPy(ownerUserId);
-  const rows = (
-    await x.all("SELECT * FROM editor_routines WHERE owner_user_id=? ORDER BY created_at DESC", [uid])
-  ).map(rowToRoutine);
-  if (!rows.length) return rows;
-  const derniers = new Map<number, Dict>();
-  for (const rr of await x.all(
-    "SELECT routine_id, status, started_at, ended_at, duration_ms " +
-      "FROM editor_routine_runs r WHERE owner_user_id=? AND id=(" +
-      "  SELECT id FROM editor_routine_runs " +
-      "  WHERE routine_id=r.routine_id AND owner_user_id=r.owner_user_id " +
-      "  ORDER BY started_at DESC, id DESC LIMIT 1)",
-    [uid],
-  )) {
-    const d: Dict = { ...rr, started_at: flottant(rr["started_at"]), ended_at: flottant(rr["ended_at"]) };
-    derniers.set(intPy(d["routine_id"]), d);
-  }
-  const enCours = new Map<number, number>();
-  for (const rr of await x.all(
-    "SELECT routine_id, COUNT(*) AS n FROM editor_routine_runs " +
-      "WHERE owner_user_id=? AND status='running' GROUP BY routine_id",
-    [uid],
+export async function listRoutines(x: Executeur, ownerUserId: number): Promise<ListedRoutine[]> {
+  const rows = readEach(
+    await x.all("SELECT * FROM editor_routines WHERE owner_user_id=? ORDER BY created_at DESC", [
+      ownerUserId,
+    ]),
+    readRoutine,
+  );
+  if (!rows.length) return [];
+  const derniers = new Map<number, LastRun>();
+  for (const d of readEach(
+    await x.all(
+      "SELECT routine_id, status, started_at, ended_at, duration_ms " +
+        "FROM editor_routine_runs r WHERE owner_user_id=? AND id=(" +
+        "  SELECT id FROM editor_routine_runs " +
+        "  WHERE routine_id=r.routine_id AND owner_user_id=r.owner_user_id " +
+        "  ORDER BY started_at DESC, id DESC LIMIT 1)",
+      [ownerUserId],
+    ),
+    readLastRun,
   ))
-    enCours.set(intPy(rr["routine_id"]), intPy(rr["n"]));
-  for (const r of rows) {
-    r["last_run"] = derniers.get(intPy(r["id"])) ?? null;
-    r["running_count"] = enCours.get(intPy(r["id"])) ?? 0;
-  }
-  return rows;
+    derniers.set(d.routine_id, d);
+  const enCours = new Map<number, number>();
+  for (const rr of readEach(
+    await x.all(
+      "SELECT routine_id, COUNT(*) AS n FROM editor_routine_runs " +
+        "WHERE owner_user_id=? AND status='running' GROUP BY routine_id",
+      [ownerUserId],
+    ),
+    readRunningCount,
+  ))
+    enCours.set(rr.routine_id, rr.n);
+  return rows.map((r) => ({
+    ...r,
+    last_run: derniers.get(r.id) ?? null,
+    running_count: enCours.get(r.id) ?? 0,
+  }));
 }
 
 /** Cloisonnée : la routine n'est rendue qu'à son propriétaire. */
-export async function getRoutine(x: Executeur, routineId: number, ownerUserId: number): Promise<Dict | null> {
+export async function getRoutine(
+  x: Executeur,
+  routineId: number,
+  ownerUserId: number,
+): Promise<Routine | null> {
   const row = await x.get("SELECT * FROM editor_routines WHERE id=? AND owner_user_id=?", [
-    intPy(routineId),
-    intPy(ownerUserId),
+    routineId,
+    ownerUserId,
   ]);
-  return row ? rowToRoutine(row) : null;
+  return row ? readRoutine(row) : null;
 }
 
 /** Par id seul : réservé à l'exécuteur et à la livraison webhook, jamais à une route de compte. */
-export async function getRoutineInternal(x: Executeur, routineId: number): Promise<Dict | null> {
-  const row = await x.get("SELECT * FROM editor_routines WHERE id=?", [intPy(routineId)]);
-  return row ? rowToRoutine(row) : null;
+export async function getRoutineInternal(x: Executeur, routineId: number): Promise<Routine | null> {
+  const row = await x.get("SELECT * FROM editor_routines WHERE id=?", [routineId]);
+  return row ? readRoutine(row) : null;
 }
 
 const UPDATABLE = [
@@ -358,10 +276,11 @@ export async function updateRoutine(
     const brut = f[k];
     if ((brut === null || brut === undefined) && !NULLABLE.has(k)) continue;
     sets.push(`${k}=?`);
-    params.push(BOOLEENS.has(k) ? (veritePy(brut) ? 1 : 0) : ((brut ?? null) as Valeur));
+    if (BOOLEENS.has(k) && typeof brut !== "boolean") throw new TypeError(`${k} must be a boolean`);
+    params.push(typeof brut === "boolean" ? (brut ? 1 : 0) : ((brut ?? null) as Valeur));
   }
-  const rid = intPy(routineId);
-  const uid = intPy(ownerUserId);
+  const rid = routineId;
+  const uid = ownerUserId;
   if (!sets.length)
     return (
       (await base.get("SELECT 1 AS un FROM editor_routines WHERE id=? AND owner_user_id=?", [rid, uid])) !==
@@ -403,7 +322,7 @@ export async function setRoutineWebhook(
   }
   if (o.secret !== undefined) {
     sets.push("webhook_secret_enc=?", "webhook_secret=NULL");
-    params.push(chiffrerSecret(o.secret, aadWebhookRoutine(intPy(routineId)), await cleDeChiffrement(base)));
+    params.push(chiffrerSecret(o.secret, aadWebhookRoutine(routineId), await cleDeChiffrement(base)));
   }
   if (o.filter !== undefined) {
     sets.push("webhook_filter=?");
@@ -411,7 +330,7 @@ export async function setRoutineWebhook(
   }
   if (!sets.length) return false;
   sets.push("updated_at=?");
-  params.push(maintenant(), intPy(routineId), intPy(ownerUserId));
+  params.push(maintenant(), routineId, ownerUserId);
   const r = await base.run(
     `UPDATE editor_routines SET ${sets.join(", ")} WHERE id=? AND owner_user_id=?`,
     params,
@@ -421,7 +340,7 @@ export async function setRoutineWebhook(
 
 /** Secret déchiffré, par id seul : réservé à la vérification de la livraison publique ; illisible (clé du coffre) : `null`, journalisé. */
 export async function getRoutineWebhookSecret(x: Executeur, routineId: number): Promise<string | null> {
-  const id = intPy(routineId);
+  const id = routineId;
   const row = await x.get<{ webhook_secret_enc: unknown }>(
     "SELECT webhook_secret_enc FROM editor_routines WHERE id=?",
     [id],
@@ -450,7 +369,7 @@ export async function recordWebhookDelivery(
     const r = await tx.run(
       "INSERT INTO editor_webhook_deliveries(delivery_id, routine_id, received_at) VALUES(?,?,?) " +
         "ON CONFLICT(delivery_id, routine_id) DO NOTHING",
-      [safeSlice(deliveryId, 0, 128), intPy(routineId), t],
+      [safeSlice(deliveryId, 0, 128), routineId, t],
     );
     return r.changes > 0;
   });
@@ -466,7 +385,7 @@ export async function forgetWebhookDelivery(
   try {
     const r = await base.run("DELETE FROM editor_webhook_deliveries WHERE delivery_id=? AND routine_id=?", [
       id,
-      intPy(routineId),
+      routineId,
     ]);
     return r.changes > 0;
   } catch (e) {
@@ -486,15 +405,15 @@ export async function setRoutineEnabled(
 ): Promise<boolean> {
   const r = await base.run(
     "UPDATE editor_routines SET enabled=?, updated_at=? WHERE id=? AND owner_user_id=?",
-    [enabled ? 1 : 0, maintenant(), intPy(routineId), intPy(ownerUserId)],
+    [enabled ? 1 : 0, maintenant(), routineId, ownerUserId],
   );
   return r.changes > 0;
 }
 
 /** DELETE cloisonné (runs en CASCADE) ; même transaction : pointeurs d'enchaînement des avales, dédup webhook, récap. */
 export async function deleteRoutine(base: Base, routineId: number, ownerUserId: number): Promise<boolean> {
-  const rid = intPy(routineId);
-  const uid = intPy(ownerUserId);
+  const rid = routineId;
+  const uid = ownerUserId;
   return base.transaction(async (tx) => {
     const supprimee =
       (await tx.run("DELETE FROM editor_routines WHERE id=? AND owner_user_id=?", [rid, uid])).changes > 0;
@@ -515,17 +434,16 @@ export async function deleteRoutine(base: Base, routineId: number, ownerUserId: 
 }
 
 /** Toutes les routines actives, tous comptes (lu par le leader). */
-export async function listEnabledRoutines(x: Executeur): Promise<Dict[]> {
-  return (await x.all("SELECT * FROM editor_routines WHERE enabled=1")).map(rowToRoutine);
+export async function listEnabledRoutines(x: Executeur): Promise<Routine[]> {
+  return readEach(await x.all("SELECT * FROM editor_routines WHERE enabled=1"), readRoutine);
 }
 
 /** Routines avales actives pointant « après » cette routine. */
-export async function listChainedRoutines(x: Executeur, afterRoutineId: number): Promise<Dict[]> {
-  return (
-    await x.all("SELECT * FROM editor_routines WHERE enabled=1 AND trigger_after_id=?", [
-      intPy(afterRoutineId),
-    ])
-  ).map(rowToRoutine);
+export async function listChainedRoutines(x: Executeur, afterRoutineId: number): Promise<Routine[]> {
+  return readEach(
+    await x.all("SELECT * FROM editor_routines WHERE enabled=1 AND trigger_after_id=?", [afterRoutineId]),
+    readRoutine,
+  );
 }
 
 /** Garde anti-double déclenchement par routine et par minute, atomique entre process ; vrai si ce tick la gagne. */
@@ -536,7 +454,7 @@ export async function claimMinuteFire(base: Base, routineId: number, minuteKey: 
         await tx.run(
           "UPDATE editor_routines SET last_fire_minute=? " +
             "WHERE id=? AND (last_fire_minute IS NULL OR last_fire_minute != ?)",
-          [minuteKey, intPy(routineId), minuteKey],
+          [minuteKey, routineId, minuteKey],
         )
       ).changes > 0,
   );
@@ -550,16 +468,15 @@ export async function countRunningForRoutine(
 ): Promise<number> {
   const r =
     freshAfterS !== null
-      ? await x.get<{ n: unknown }>(
+      ? await x.get(
           "SELECT COUNT(*) AS n FROM editor_routine_runs " +
             "WHERE routine_id=? AND status='running' AND heartbeat_at >= ?",
-          [intPy(routineId), maintenant() - freshAfterS],
+          [routineId, maintenant() - freshAfterS],
         )
-      : await x.get<{ n: unknown }>(
-          "SELECT COUNT(*) AS n FROM editor_routine_runs WHERE routine_id=? AND status='running'",
-          [intPy(routineId)],
-        );
-  return intPy(r?.n ?? 0);
+      : await x.get("SELECT COUNT(*) AS n FROM editor_routine_runs WHERE routine_id=? AND status='running'", [
+          routineId,
+        ]);
+  return readCount(r);
 }
 
 export interface Admission {
@@ -576,23 +493,23 @@ export async function admitAndInsertRun(
   ownerUserId: number,
   a: Admission,
 ): Promise<number | null> {
-  const rid = intPy(routineId);
-  const uid = intPy(ownerUserId);
+  const rid = routineId;
+  const uid = ownerUserId;
   return base.ecriture(async (tx) => {
     const fraicheur = a.overlapFreshAfterS ?? null;
     if (fraicheur !== null) {
-      const actifs = await tx.get<{ n: unknown }>(
+      const actifs = await tx.get(
         "SELECT COUNT(*) AS n FROM editor_routine_runs " +
           "WHERE routine_id=? AND status='running' AND heartbeat_at >= ?",
         [rid, maintenant() - fraicheur],
       );
-      if (intPy(actifs?.n ?? 0) > 0) return null;
+      if (readCount(actifs) > 0) return null;
     }
-    const enCours = await tx.get<{ n: unknown }>(
+    const enCours = await tx.get(
       "SELECT COUNT(*) AS n FROM editor_routine_runs WHERE owner_user_id=? AND status='running'",
       [uid],
     );
-    if (intPy(enCours?.n ?? 0) >= intPy(a.cap)) return null;
+    if (!(readCount(enCours) < a.cap)) return null;
     const t = maintenant();
     return tx.insertId(
       "INSERT INTO editor_routine_runs(routine_id, owner_user_id, status, " +
@@ -616,7 +533,7 @@ export async function insertSkippedRun(
       "INSERT INTO editor_routine_runs(routine_id, owner_user_id, status, " +
         '"trigger", started_at, ended_at, duration_ms, error) ' +
         "VALUES(?,?,'skipped',?,?,?,0,?)",
-      [intPy(routineId), intPy(ownerUserId), o.trigger, t, t, safeSlice(o.reason || "", 0, 500)],
+      [routineId, ownerUserId, o.trigger, t, t, safeSlice(o.reason || "", 0, 500)],
     );
     await enforceRunsKeep(tx, runId);
     return runId;
@@ -625,15 +542,14 @@ export async function insertSkippedRun(
 
 /** `runs_keep` de la routine du run : seuls les runs terminés les plus récents restent ; un run `running` n'est ni compté ni supprimé. */
 export async function enforceRunsKeep(x: Executeur, runId: number): Promise<number> {
-  const row = await x.get<{ rid: unknown; keep: unknown }>(
+  const row = await x.get(
     "SELECT r.routine_id AS rid, t.runs_keep AS keep FROM editor_routine_runs r " +
       "JOIN editor_routines t ON t.id=r.routine_id WHERE r.id=?",
-    [intPy(runId)],
+    [runId],
   );
   if (!row) return 0;
-  const keep = normKeep(row.keep);
+  const { rid, keep } = readKeepRow(row);
   if (keep <= 0) return 0;
-  const rid = intPy(row.rid);
   const r = await x.run(
     "DELETE FROM editor_routine_runs WHERE routine_id=? AND status!='running' " +
       "AND id NOT IN (SELECT id FROM (SELECT id FROM editor_routine_runs WHERE routine_id=? " +
@@ -673,13 +589,13 @@ export async function markRunOk(
       "WHERE id=? AND status='running'",
     [
       maintenant(),
-      intPy(b.durationMs ?? 0),
-      intPy(b.inputTokens ?? 0),
-      intPy(b.outputTokens ?? 0),
+      wholeCount(b.durationMs),
+      wholeCount(b.inputTokens),
+      wholeCount(b.outputTokens),
       safeSlice(b.summary || "", 0, 4000),
       b.toolLimitReached ? 1 : 0,
       dumps(sanitizeRunFiles(b.files ?? null)),
-      intPy(runId),
+      runId,
     ],
   );
 }
@@ -698,13 +614,13 @@ export async function markRunError(
       "files=? WHERE id=? AND status='running'",
     [
       maintenant(),
-      intPy(b.durationMs ?? 0),
+      wholeCount(b.durationMs),
       safeSlice(b.error || "", 0, 1000),
       safeSlice(b.summary || "", 0, 4000),
-      intPy(b.inputTokens ?? 0),
-      intPy(b.outputTokens ?? 0),
+      wholeCount(b.inputTokens),
+      wholeCount(b.outputTokens),
       dumps(sanitizeRunFiles(b.files ?? null)),
-      intPy(runId),
+      runId,
     ],
   );
 }
@@ -719,7 +635,7 @@ export async function markRunSkipped(
     base,
     runId,
     "UPDATE editor_routine_runs SET status='skipped', ended_at=?, duration_ms=?, error=? WHERE id=? AND status='running'",
-    [maintenant(), intPy(o.durationMs ?? 0), safeSlice(o.reason || "", 0, 500), intPy(runId)],
+    [maintenant(), wholeCount(o.durationMs), safeSlice(o.reason || "", 0, 500), runId],
   );
 }
 
@@ -729,23 +645,23 @@ export async function markRunCancelled(base: Base, runId: number, durationMs = 0
     base,
     runId,
     "UPDATE editor_routine_runs SET status='cancelled', ended_at=?, duration_ms=? WHERE id=? AND status='running'",
-    [maintenant(), intPy(durationMs), intPy(runId)],
+    [maintenant(), wholeCount(durationMs), runId],
   );
 }
 
 /** Un run précis, cloisonné par propriétaire. */
-export async function getRun(x: Executeur, runId: number, ownerUserId: number): Promise<Dict | null> {
+export async function getRun(x: Executeur, runId: number, ownerUserId: number): Promise<RoutineRun | null> {
   const r = await x.get("SELECT * FROM editor_routine_runs WHERE id=? AND owner_user_id=?", [
-    intPy(runId),
-    intPy(ownerUserId),
+    runId,
+    ownerUserId,
   ]);
-  return r ? ligneRun(r) : null;
+  return r ? readRun(r) : null;
 }
 
 export async function heartbeatRun(base: Base, runId: number): Promise<boolean> {
   const r = await base.run("UPDATE editor_routine_runs SET heartbeat_at=? WHERE id=? AND status='running'", [
     maintenant(),
-    intPy(runId),
+    runId,
   ]);
   return r.changes > 0;
 }
@@ -769,24 +685,13 @@ export async function listRuns(
   routineId: number,
   ownerUserId: number,
   o: { limit?: number; offset?: number } = {},
-): Promise<Dict[]> {
-  const limite = Math.max(1, Math.min(intPy(o.limit || 50), 500));
-  const decalage = Math.max(0, intPy(o.offset || 0));
+): Promise<RoutineRun[]> {
+  const limite = Math.max(1, Math.min(Math.trunc(o.limit || 50), 500));
+  const decalage = Math.max(0, Math.trunc(o.offset || 0));
   const lignes = await x.all(
     "SELECT * FROM editor_routine_runs WHERE routine_id=? AND owner_user_id=? " +
       "ORDER BY started_at DESC, id DESC LIMIT ? OFFSET ?",
-    [intPy(routineId), intPy(ownerUserId), limite, decalage],
+    [routineId, ownerUserId, limite, decalage],
   );
-  return lignes.map((r) => {
-    const d = ligneRun(r);
-    try {
-      d["files"] = sanitizeRunFiles(
-        pyJsonLoads(typeof d["files"] === "string" && d["files"] ? d["files"] : "[]"),
-      );
-    } catch (e) {
-      if (!estValueError(e)) throw e;
-      d["files"] = [];
-    }
-    return d;
-  });
+  return readEach(lignes, readRun);
 }

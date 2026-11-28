@@ -148,7 +148,7 @@ describe.each(MOTEURS)("groupes et suppression d'un compte (%s)", (moteur) => {
       case "modifier":
         return updateGroup(b, e.id ?? 0, e.name ?? "", e.description ?? "");
       case "supprimer":
-        return deleteGroup(b, e.id ?? 0, (x) => deletePrincipalRows(x, "group", e.id, b));
+        return deleteGroup(b, e.id ?? 0, (x) => deletePrincipalRows(x, "group", e.id ?? 0, b));
       case "affecter":
         await setUserGroups(b, e.uid ?? 0, e.ids ?? []);
         return null;

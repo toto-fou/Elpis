@@ -5,6 +5,8 @@ import "./environnement-fournisseurs";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { decoder, lireVecteurs, rejouer } from "../vecteurs-moteur";
+import { ALLOWED_SAMPLING_KEYS } from "../../src/llm/parametres";
+import { hasNonNumber } from "./retired-forms";
 import { FauxServeur } from "./faux-serveur";
 import { moteurFrais, urlLlama } from "./moteur-frais";
 import type { Moteur } from "./moteur-frais";
@@ -78,7 +80,15 @@ describe("vecteurs Python", () => {
   });
 
   it("surcharge assainie clé par clé (bornes, textes, booléens, chiffres Unicode, clés hostiles)", () => {
-    for (const c of V.surcharges) {
+    // Retired rows: a sampling value written as a boolean or as text, read as a number by Python's int() and float() only.
+    for (const c of V.surcharges.filter(
+      (r) =>
+        typeof r.entree !== "object" ||
+        r.entree === null ||
+        !hasNonNumber(
+          Object.fromEntries(Object.entries(r.entree as Dict).filter(([k]) => ALLOWED_SAMPLING_KEYS.has(k))),
+        ),
+    )) {
       const ctx = JSON.stringify(c.entree);
       if ("erreur" in c)
         rejouer(() => m.parametres.sanitizeOverride(structuredClone(c.entree)), { erreur: c.erreur }, ctx);
@@ -92,7 +102,8 @@ describe("vecteurs Python", () => {
   });
 
   it("cascade props < profil de tâche < surcharge (repli prudent sans /props), sentinelles -1 normalisées", async () => {
-    for (const c of V.cascade) {
+    // Retired rows: a sampling override value written as text or as a boolean.
+    for (const c of V.cascade.filter((r) => !hasNonNumber(Object.values((r.surcharge ?? {}) as Dict)))) {
       m.parametres.propsCache.clear();
       m.parametres.propsCache.set("m", structuredClone(c.props));
       const effectif = await m.parametres.resolveSampling("m", c.tache, structuredClone(c.surcharge));
@@ -103,7 +114,14 @@ describe("vecteurs Python", () => {
   });
 
   it("détections : gabarit, reasoning_effort, preserve_reasoning, raisonnement par gabarit ou par nom", () => {
-    for (const c of V.detections) {
+    // Retired rows: a chat template that is not text, read through its Python spelling.
+    const text = (v: unknown): boolean => v === undefined || v === null || typeof v === "string";
+    const templateOf = (p: unknown): unknown[] => {
+      const o = p as Dict | null;
+      const gs = o?.["default_generation_settings"] as Dict | null | undefined;
+      return [o?.["chat_template"], gs?.["chat_template"]];
+    };
+    for (const c of V.detections.filter((r) => templateOf(r.props).every(text))) {
       const ctx = JSON.stringify(c.props);
       if (typeof c.gabarit === "object" && c.gabarit !== null)
         rejouer(() => m.parametres.propsChatTemplate(c.props), c.gabarit as { erreur: string }, ctx);

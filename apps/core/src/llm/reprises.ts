@@ -1,20 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/reprises.ts — pannes LLM : fatale ou transitoire, famille et message actionnable, `Retry-After`, attente du chargement, backoff à gigue complète. */
-import {
-  estDict,
-  floatPy,
-  getPy,
-  intPy,
-  maxPy,
-  minPy,
-  splitPy,
-  strPy,
-  veritePy,
-  warnThrottled,
-  ErreurPython,
-  safeSlice,
-} from "@elpis/common";
-import { config, parseJsonPy } from "@elpis/config";
+import { estDict, warnThrottled, safeSlice } from "@elpis/common";
+import { config } from "@elpis/config";
+import { z } from "zod";
 
 import { journal } from "../journal";
 import { currentTarget } from "./cible";
@@ -73,12 +61,7 @@ function cfg(nom: string, defaut: number): number {
 }
 
 function codeStatut(e: HTTPStatusError): number {
-  try {
-    return intPy(e.response.statusCode);
-  } catch (e2) {
-    warnThrottled("[llm] provider status code unreadable", e2);
-    return 0;
-  }
+  return e.response.statusCode;
 }
 
 /** Rejouer la MÊME requête reproduira l'erreur : 4xx hors 408, 409 et 429. */
@@ -144,30 +127,50 @@ export function errorBodyText(e: unknown, limit = 2000): string {
   }
 }
 
-/** Message LISIBLE du fournisseur (`{"error": {"message": …}}`, texte court d'une ligne), ou `""`. */
+/** Text of a message field: text as is, `null` as absent, any other value (a list, an object) as compact JSON. */
+const messageText = z
+  .unknown()
+  .optional()
+  .transform((v): string | undefined => {
+    if (v === null || v === undefined) return undefined;
+    return typeof v === "string" ? v : JSON.stringify(v);
+  });
+
+/** Message fields of a provider error body: `error` as text or as an object, then the top level; any other form of `error` carries no message. */
+const providerBodySchema = z.object({
+  error: z
+    .union([
+      z.string(),
+      z.object({ message: messageText, detail: messageText }),
+      z.unknown().transform((): undefined => undefined),
+    ])
+    .optional(),
+  message: messageText,
+  detail: messageText,
+});
+
+/** The provider's own explanation in the body of a failed call (`{"error": {"message": …}}`, or a short one-line text), or `""`. */
 export function providerMessage(e: unknown, limit = 220): string {
-  const brut = errorBodyText(e, 4000).trim();
-  if (!brut || brut.slice(0, 1) === "<") return "";
-  let message: unknown = "";
-  let donnees: unknown;
+  const body = errorBodyText(e, 4000).trim();
+  if (!body || body.slice(0, 1) === "<") return "";
+  let message = "";
+  let decoded: unknown = null;
   try {
-    donnees = parseJsonPy(brut);
-  } catch {
-    donnees = null;
+    decoded = JSON.parse(body);
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
   }
-  if (estDict(donnees)) {
-    const err = getPy(donnees, "error");
-    if (estDict(err)) {
-      const m = veritePy(getPy(err, "message")) ? getPy(err, "message") : getPy(err, "detail");
-      message = strPy(veritePy(m) ? m : "");
-    } else if (typeof err === "string") message = err;
-    if (!veritePy(message)) {
-      const m = veritePy(getPy(donnees, "message")) ? getPy(donnees, "message") : getPy(donnees, "detail");
-      message = strPy(veritePy(m) ? m : "");
-    }
-  } else if (donnees === null && [...brut].length <= limit && !brut.includes("\n")) message = brut;
-  const propre = splitPy(strPy(message)).join(" ");
-  return propre ? safeSlice(propre, 0, limit) : "";
+  if (estDict(decoded)) {
+    const fields = providerBodySchema.parse(decoded);
+    const err = fields.error;
+    message = typeof err === "string" ? err : err?.message || err?.detail || "";
+    if (!message) message = fields.message || fields.detail || "";
+  } else if (decoded === null && [...body].length <= limit && !body.includes("\n")) message = body;
+  const clean = message
+    .split(/\s+/)
+    .filter((word) => word !== "")
+    .join(" ");
+  return clean ? safeSlice(clean, 0, limit) : "";
 }
 
 /** Famille de panne, pour choisir le message montré à l'utilisateur. */
@@ -227,7 +230,7 @@ function nomType(e: unknown): string {
 }
 
 function texteErreur(e: unknown): string {
-  return e instanceof Error ? e.message : strPy(e);
+  return e instanceof Error ? e.message : String(e);
 }
 
 /** Motif TECHNIQUE (journaux, repli « Détails »), jamais la seule chose montrée. */
@@ -250,19 +253,17 @@ export class ProviderEventError extends Error {
   override name = "ProviderEventError";
 }
 
-/** Erreur reçue hors du code HTTP (événement SSE, adaptateur Anthropic) remise dans la forme que la taxonomie lit. */
+/** A provider error that arrived outside the HTTP status line (stream event, Anthropic adapter), in the shape the failure taxonomy reads. */
 export function providerHttpError(
-  status: unknown,
-  body: unknown,
+  status: number,
+  body: string,
   options: { url?: string; message?: string; headers?: EntetesInit | null } = {},
 ): ProviderError {
   const requete = { method: "POST", url: options.url || "http://llm.invalid/" };
-  const code = intPy(veritePy(status) ? status : 500);
-  const texte = strPy(veritePy(body) ? body : "");
   const entetes = new Headers(options.headers ?? undefined);
   if (!entetes.has("content-type")) entetes.set("content-type", "text/plain; charset=utf-8");
-  const reponse = new ReponseHttp({ statusCode: code, request: requete, text: texte, headers: entetes });
-  return new ProviderError(options.message || `${code}: ${safeSlice(texte, 0, 300)}`, {
+  const reponse = new ReponseHttp({ statusCode: status, request: requete, text: body, headers: entetes });
+  return new ProviderError(options.message || `${status}: ${safeSlice(body, 0, 300)}`, {
     request: requete,
     response: reponse,
   });
@@ -318,33 +319,32 @@ export function parseHttpDate(raw: string, nowS: number): number | null {
   return Date.UTC(year, month, day, h, mi, s) / 1000;
 }
 
-/** Délai d'un `Retry-After` (secondes ou date HTTP) ou `retry-after-ms`, borné à `RETRY_AFTER_CAP_S` ; `null` sans en-tête lisible. */
+const DECIMAL_SECONDS = /^\+?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/;
+
+/** A header value read as a delay: finite, non-negative decimal text; anything else is no usable header. */
+function headerNumber(text: string): number | null {
+  const trimmed = text.trim();
+  if (!DECIMAL_SECONDS.test(trimmed)) return null;
+  const n = Number(trimmed);
+  return Number.isFinite(n) ? n : null;
+}
+
+/** Delay of a `retry-after-ms` or `Retry-After` header (seconds or HTTP date), capped at `RETRY_AFTER_CAP_S`; the first usable header wins, `null` when none is. */
 export function retryAfterSeconds(
   e: unknown,
   maintenant: () => number = () => Date.now() / 1000,
 ): number | null {
   if (!(e instanceof HTTPStatusError)) return null;
-  let brut: string;
-  try {
-    brut = (e.response.headers.get("retry-after-ms") || "").trim();
-    if (brut) return maxPy(0.0, minPy(RETRY_AFTER_CAP_S, floatPy(brut) / 1000.0));
-    brut = (e.response.headers.get("retry-after") || "").trim();
-  } catch (e2) {
-    if (e2 instanceof ErreurPython) return null;
-    throw e2;
-  }
+  const capped = (seconds: number): number => Math.max(0.0, Math.min(RETRY_AFTER_CAP_S, seconds));
+  const ms = headerNumber(e.response.headers.get("retry-after-ms") ?? "");
+  if (ms !== null) return capped(ms / 1000.0);
+  const brut = (e.response.headers.get("retry-after") ?? "").trim();
+  const delay = headerNumber(brut);
+  if (delay !== null) return capped(delay);
   if (!brut) return null;
-  let secondes: number;
-  try {
-    secondes = floatPy(brut);
-  } catch (e2) {
-    if (!(e2 instanceof ErreurPython)) throw e2;
-    const now = maintenant();
-    const quand = parseHttpDate(brut, now);
-    if (quand === null) return null;
-    secondes = quand - now;
-  }
-  return maxPy(0.0, minPy(RETRY_AFTER_CAP_S, secondes));
+  const now = maintenant();
+  const quand = parseHttpDate(brut, now);
+  return quand === null ? null : capped(quand - now);
 }
 
 export type EstAnnule = (() => boolean) | null | undefined;

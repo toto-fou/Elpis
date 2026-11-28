@@ -41,6 +41,35 @@ const V = pyJsonLoads(readFileSync(new URL("../vecteurs/git.json", import.meta.u
 
 const json = (v: unknown): string => pyJsonDumps(v, { ensureAscii: false });
 
+const ITEM_RAISED = "an item that is not an object, or a link of the wrong type, raised an exception";
+/** Recorded listing rows retired (`provider reply-index`): they pin what the Python did with a malformed reply, a real forge never sends them; the readers' outcome for these forms is in provider-replies.test.ts. */
+const RETIRED_LISTINGS: ReadonlyMap<string, string> = new Map([
+  ...["github", "gitlab", "gitea"].flatMap((p) =>
+    [`${p} 2`, `${p} 10`].map((k) => [k, ITEM_RAISED] as const),
+  ),
+  ["bitbucket-cloud 11", ITEM_RAISED],
+  ["bitbucket-server 11", ITEM_RAISED],
+  ["bitbucket-server 8", ITEM_RAISED],
+  ["github 7", "a `private` of 0 was read as a public repository (a number read as a flag)"],
+  ["gitea 7", "a `private` of 0 was read as a public repository (a number read as a flag)"],
+]);
+/** Recorded pull request rows retired (`provider reply-index`), same rule. */
+const RETIRED_PRS: ReadonlyMap<string, string> = new Map([
+  ...["github", "gitlab", "bitbucket-cloud", "bitbucket-server", "gitea"].flatMap((p) =>
+    [`${p} 7`, `${p} 9`].map(
+      (k) =>
+        [k, "a reply body that is not text was copied raw into the error (now only a text body is)"] as const,
+    ),
+  ),
+  ...["github", "gitlab", "gitea"].map((p) => [`${p} 12`, ITEM_RAISED] as const),
+  ["gitea 13", ITEM_RAISED],
+  ["bitbucket-cloud 14", ITEM_RAISED],
+  ["bitbucket-cloud 15", ITEM_RAISED],
+  ["bitbucket-server 15", ITEM_RAISED],
+  ["bitbucket-server 16", ITEM_RAISED],
+  ["bitbucket-server 17", ITEM_RAISED],
+]);
+
 function typeErreur(e: unknown): string {
   return e instanceof ErreurPython ? e.type : e instanceof Error ? e.name : String(e);
 }
@@ -69,6 +98,7 @@ describe("fournisseurs (vecteurs)", () => {
 
   it("test de connexion et dépôts : mêmes appels, mêmes résultats, mêmes exceptions", async () => {
     for (const [t, i, jeton, login, methode, attendu] of V.appels) {
+      if (methode === "list_repos" && RETIRED_LISTINGS.has(`${t} ${i}`)) continue;
       const appels: unknown[] = [];
       const http = (url: string, options: { headers: Record<string, string> }): Promise<Dict> => {
         appels.push([url, options]);
@@ -95,6 +125,7 @@ describe("fournisseurs (vecteurs)", () => {
 describe("ouverture de PR (vecteurs)", () => {
   it("`create_pr` : mêmes appels (URL, méthode, corps, en-têtes), mêmes résultats, mêmes exceptions", async () => {
     for (const [t, i, j, jeton, login, attendu] of V.prs) {
+      if (RETIRED_PRS.has(`${t} ${i}`)) continue;
       const reponses = V.pr_reponses[i] ?? [];
       const appels: unknown[] = [];
       const http = (url: string, options: OptionsAppel): Promise<Dict> => {

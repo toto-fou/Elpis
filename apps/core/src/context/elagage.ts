@@ -33,6 +33,24 @@ import { journal } from "../journal";
 import { toolPolicy } from "../tools/categories";
 import { BUDGET } from "./budget";
 import {
+  callArguments,
+  callFunction,
+  callId,
+  callName,
+  callType,
+  contentParts,
+  hasFlag,
+  isEmptyContent,
+  isImageUrlPart,
+  reasoningContent,
+  resultId,
+  resultName,
+  roleOf,
+  textContent,
+  toolCallsOf,
+} from "./history-message";
+import type { HistoryMessage } from "./history-message";
+import {
   countMessagesTokensPerMsg,
   measuredPromptTokens,
   tokensToChars,
@@ -68,7 +86,7 @@ export function chargerJson(texte: string): { ok: true; valeur: unknown } | { ok
 export function truncateHeadTail(content: string, limit: number, reason = "tool history compaction"): string {
   const markerReserve = `\n…[${content.length} chars omitted — ${reason}]…\n`.length;
   const eff = Math.max(2, limit - markerReserve);
-  const headBudget = Math.max(1, intPy(eff * BUDGET.headSplit));
+  const headBudget = Math.max(1, Math.trunc(eff * BUDGET.headSplit));
   const tailBudget = Math.max(1, eff - headBudget);
   let head = safeSlice(content, 0, headBudget);
   let tail = safeSlice(content, Math.max(0, content.length - tailBudget));
@@ -138,18 +156,23 @@ function enLigne(v: string, n: number): string {
   return s.length > n ? `${safeSlice(s, 0, n)}…` : s;
 }
 
-function argumentsDict(appel: unknown): Dict | null {
-  const brut = lire(lire(appel, "function"), "arguments");
-  if (estDict(brut)) return brut;
-  if (typeof brut !== "string" || !brut.trimStart().startsWith("{")) return null;
-  const lu = chargerJson(brut);
+function argumentsDict(appel: unknown): HistoryMessage | null {
+  const raw = callArguments(appel);
+  if (typeof raw !== "string") return raw;
+  if (!raw.trimStart().startsWith("{")) return null;
+  const lu = chargerJson(raw);
   return lu.ok && estDict(lu.valeur) ? lu.valeur : null;
 }
 
 function nombre(v: unknown): string | null {
-  if (typeof v === "boolean") return null;
-  if (estEntierPy(v)) return strPy(v);
-  return typeof v === "number" && Number.isFinite(v) ? strPy(v) : null;
+  return typeof v === "bigint" || (typeof v === "number" && Number.isFinite(v)) ? String(v) : null;
+}
+
+/** An `error` field of a tool output that reports an error: anything but `null`, `false`, `0`, `""`, `[]` or `{}`. */
+function reportsError(err: unknown): boolean {
+  if (err === undefined || err === null || err === false || err === 0 || err === "") return false;
+  if (Array.isArray(err)) return err.length > 0;
+  return !estDict(err) || Object.keys(err).length > 0;
 }
 
 /** Statut et faits triviaux d'une sortie : JSON (`ok`, `error`, code retour, nombre de résultats) ou texte brut. */
@@ -160,23 +183,23 @@ function statutEtFaits(content: string): [string, string[]] {
   if (!lu.ok || !estDict(lu.valeur))
     return [/^(error|erreur|traceback|exception)\b/i.test(debut) ? "error" : "ok", []];
   const d = lu.valeur;
-  const err = lire(d, "error");
+  const err = d["error"];
   const echec =
     d["ok"] === false ||
     d["is_error"] === true ||
     d["isError"] === true ||
-    (d["ok"] !== true && veritePy(err));
+    (d["ok"] !== true && reportsError(err));
   const faits: string[] = [];
   if (echec && typeof err === "string" && err.trim()) faits.push(`error=${enLigne(err, 60)}`);
   const rendus = new Set<string>();
   for (const [cle, rendu] of FAITS_NUMERIQUES) {
-    const n = nombre(lire(d, cle));
+    const n = nombre(d[cle]);
     if (n === null || rendus.has(rendu)) continue;
     rendus.add(rendu);
     faits.push(rendu.startsWith(" ") ? n + rendu : rendu + n);
   }
   for (const cle of FAITS_LISTES) {
-    const v = lire(d, cle);
+    const v = d[cle];
     if (Array.isArray(v)) faits.push(`${v.length} ${cle}`);
   }
   return [echec ? "error" : "ok", faits.slice(0, 2)];
@@ -186,9 +209,9 @@ const condenses = new WeakMap<object, string>();
 
 /** Marqueur d'une ligne (anglais) : outil, ok/error, argument principal, taille, 1-2 faits ; stable pour une même sortie. */
 export function condensePrunedOutput(content: string, appel: unknown): string {
-  const nom = lire(lire(appel, "function"), "name");
+  const name = callName(appel);
   const [statut, faits] = statutEtFaits(content);
-  const parts = [`${typeof nom === "string" && nom.trim() ? enLigne(nom, 60) : "tool"} ${statut}`];
+  const parts = [`${name?.trim() ? enLigne(name, 60) : "tool"} ${statut}`];
   const args = argumentsDict(appel);
   const cle = args
     ? ARG_PRINCIPAL.find((k) => typeof args[k] === "string" && (args[k] as string).trim())
@@ -209,12 +232,12 @@ function marqueurDe(m: Dict, appel: unknown): string {
 
 /** Clé d'élagage des arguments d'un appel : id | longueur | 48 premiers | 48 derniers ; `null` sous le seuil ou sans id. */
 export function argsPruneKey(tc: unknown): string | null {
-  const id = lire(tc, "id");
-  const args = lire(lire(tc, "function"), "arguments");
-  if (!veritePy(id) || typeof args !== "string" || args.length <= ARGS_ELISION_MIN_CHARS) return null;
+  const id = callId(tc);
+  const args = callArguments(tc);
+  if (id === null || typeof args !== "string" || args.length <= ARGS_ELISION_MIN_CHARS) return null;
   const { length, head, tail } = keyEdges(args);
   if (length <= ARGS_ELISION_MIN_CHARS) return null;
-  return `${ARGS_CLE_PREFIXE}${strPy(id)}|${length}|${head}|${tail}`;
+  return `${ARGS_CLE_PREFIXE}${id}|${length}|${head}|${tail}`;
 }
 
 function eliderChamps(d: Dict): void {
@@ -237,19 +260,21 @@ export function condenseWriteArguments(args: string): string {
 }
 
 /** tool_calls dont les arguments marqués sont condensés ; le tableau d'origine si rien ne change. */
-function eliderAppels(tcs: unknown[], ks: ReadonlySet<string>): unknown[] {
+function eliderAppels(tcs: readonly unknown[], ks: ReadonlySet<string>): readonly unknown[] {
   let change = false;
   const out = tcs.map((tc) => {
     const k = argsPruneKey(tc);
     if (k === null || !ks.has(k)) return tc;
-    const fn = (tc as Dict)["function"] as Dict;
+    const fn = callFunction(tc);
+    const args = callArguments(tc);
+    if (!estDict(tc) || fn === null || typeof args !== "string") return tc;
     let condense = argsCondenses.get(fn);
     if (condense === undefined) {
-      condense = condenseWriteArguments(fn["arguments"] as string);
+      condense = condenseWriteArguments(args);
       argsCondenses.set(fn, condense);
     }
     change = true;
-    return { ...(tc as Dict), function: { ...fn, arguments: condense } };
+    return { ...tc, function: { ...fn, arguments: condense } };
   });
   return change ? out : tcs;
 }
@@ -271,33 +296,31 @@ function estOutilEcriture(nom: unknown): boolean {
 }
 
 /** Identité stable d'un tool_result : id | longueur | 48 premiers | 48 derniers points de code. */
-export function pruneKey(m: Dict): string | null {
-  const brut = m["content"];
-  if (typeof brut !== "string" || !brut) return null;
-  const c = sansJalonHarnais(brut);
+export function pruneKey(m: HistoryMessage): string | null {
+  const text = textContent(m);
+  if (!text) return null;
+  const c = sansJalonHarnais(text);
   if (!c) return null;
-  const id = lire(m, "tool_call_id");
   const { length, head, tail } = keyEdges(c);
-  return `${veritePy(id) ? strPy(id) : ""}|${length}|${head}|${tail}`;
+  return `${resultId(m) ?? ""}|${length}|${head}|${tail}`;
 }
 
 /** Contenu d'une question augmenté d'un suffixe réservé au modèle ; mêmes octets à l'injection et au rejeu. */
 export function mergeUserSuffix(content: unknown, suffix: string): unknown {
   if (Array.isArray(content)) return [...content, { type: "text", text: suffix }];
-  const txt =
-    typeof content === "string" ? content : content === null || content === undefined ? "" : strPy(content);
+  const txt = typeof content === "string" ? content : "";
   return txt.trim() ? `${txt}\n\n${suffix}` : suffix;
 }
 
 /** Rang de la question + empreinte sha1 (16 hex) de son contenu. */
 export function userSuffixSig(index: number, content: unknown): string {
   const raw = typeof content === "string" ? content : suffixSignatureJson(content);
-  return `${intPy(index)}:${createHash("sha1").update(utf8Remplace(raw)).digest("hex").slice(0, 16)}`;
+  return `${Math.trunc(index)}:${createHash("sha1").update(utf8Remplace(raw)).digest("hex").slice(0, 16)}`;
 }
 
 /** Message de contrôle injecté mi-tour (`_ephemeral`), jamais persisté ni compté comme un tour. */
 export function isEphemeral(m: unknown): boolean {
-  return estDict(m) && veritePy(lire(m, "_ephemeral"));
+  return hasFlag(m, "_ephemeral");
 }
 
 export function ephemeral(role: string, content: string): Dict {
@@ -335,17 +358,20 @@ function versEnsemble(keys: Iterable<string> | null | undefined): ReadonlySet<st
 
 /** Appel (tool_call) de chaque id, mis à jour au fil des messages : un `role:tool` voit l'appel qui le précède. */
 export class AppelsParId {
-  private readonly appels = new Map<unknown, unknown>();
+  private readonly appels = new Map<string, unknown>();
 
   noter(m: unknown): void {
-    const tcs = lire(m, "tool_calls");
-    if (lire(m, "role") !== "assistant" || !Array.isArray(tcs)) return;
-    for (const tc of tcs) if (estDict(tc) && veritePy(tc["id"])) this.appels.set(cleHash(tc["id"]), tc);
+    const calls = roleOf(m) === "assistant" ? toolCallsOf(m) : null;
+    if (!Array.isArray(calls)) return;
+    for (const tc of calls) {
+      const id = callId(tc);
+      if (id !== null) this.appels.set(id, tc);
+    }
   }
 
   marqueur(m: Dict): string {
-    const id = lire(m, "tool_call_id");
-    return marqueurDe(m, veritePy(id) ? this.appels.get(cleHash(id)) : undefined);
+    const id = resultId(m);
+    return marqueurDe(m, id === null ? undefined : this.appels.get(id));
   }
 }
 
@@ -357,25 +383,17 @@ export function applyPruneMarks(messages: unknown[], keys: Iterable<string> | nu
   return messages.map((m) => {
     if (!estDict(m)) return m;
     appels.noter(m);
-    if (
-      m["role"] === "tool" &&
-      typeof m["content"] === "string" &&
-      !estMarqueurElague(m["content"]) &&
-      ks.has(pruneKey(m) ?? "\0")
-    ) {
-      return { ...m, content: appels.marqueur(m) };
+    const role = roleOf(m);
+    if (role === "tool") {
+      const text = textContent(m);
+      const marked = text !== null && !estMarqueurElague(text) && ks.has(pruneKey(m) ?? "\0");
+      return marked ? { ...m, content: appels.marqueur(m) } : m;
     }
-    const tcs = m["role"] === "assistant" ? m["tool_calls"] : undefined;
-    if (Array.isArray(tcs) && tcs.length) {
-      const elides = eliderAppels(tcs, ks);
-      if (elides !== tcs) return { ...m, tool_calls: elides };
-    }
-    return m;
+    const calls = role === "assistant" ? toolCallsOf(m) : null;
+    if (!Array.isArray(calls)) return m;
+    const elides = eliderAppels(calls, ks);
+    return elides !== calls ? { ...m, tool_calls: elides } : m;
   });
-}
-
-function reglageEntier(v: unknown): number {
-  return intPy(veritePy(v) ? v : 0);
 }
 
 /** Sorties à effacer (Python) : toutes celles au-delà des `protect` jetons récents si le gain atteint `minGain` ; un lot d'appels parallèles n'est jamais coupé. */
@@ -415,47 +433,41 @@ export async function selectPruneKeys(
   const ctxSize = options.ctxSize;
   if (!ctxSize || ctxSize <= 0 || !workingMessages.length) return [];
   const marked = versEnsemble(options.alreadyMarked);
-  if (bestEffort("[context] prune enabled", () => veritePy(config.PRUNE_ENABLED ?? true)) === false)
-    return [];
-  let protect =
-    bestEffort("[context] prune protect tokens", () => reglageEntier(config.PRUNE_PROTECT_TOKENS)) ?? 0;
-  let minGain =
-    bestEffort("[context] prune minimum tokens", () => reglageEntier(config.PRUNE_MIN_TOKENS)) ?? 0;
-  if (protect <= 0) protect = intPy(ctxSize * 0.2);
-  if (minGain <= 0) minGain = Math.min(20_000, intPy(ctxSize * 0.1));
+  if (config.PRUNE_ENABLED === false) return [];
+  let protect = config.PRUNE_PROTECT_TOKENS;
+  let minGain = config.PRUNE_MIN_TOKENS;
+  if (protect <= 0) protect = Math.trunc(ctxSize * 0.2);
+  if (minGain <= 0) minGain = Math.min(20_000, Math.trunc(ctxSize * 0.1));
 
   const turnIdx: number[] = [];
   let turns = 0;
   let prevWasTool = false;
-  const toolNameById = new Map<unknown, unknown>();
+  const toolNameById = new Map<string, string>();
   const lotIdx: number[] = [];
   let appelCourant = -1;
   let lastSummaryI = -1;
   workingMessages.forEach((m, i) => {
-    const role = estDict(m) ? m["role"] : null;
+    const role = roleOf(m);
+    const calls = role === "assistant" ? toolCallsOf(m) : null;
     if (role === "user") {
       if (!isEphemeral(m)) turns++;
       prevWasTool = false;
     } else if (role === "assistant") {
-      const tcs = lire(m, "tool_calls");
-      if (veritePy(tcs)) {
+      if (calls !== null) {
         turns++;
-        for (const tc of Array.isArray(tcs) ? tcs : []) {
-          if (!estDict(tc)) continue;
-          const fn = lire(tc, "function");
-          const nom = lire(fn, "name");
-          if (veritePy(tc["id"]) && veritePy(nom)) toolNameById.set(cleHash(tc["id"]), nom);
+        for (const tc of calls === "malformed" ? [] : calls) {
+          const id = callId(tc);
+          const name = callName(tc);
+          if (id !== null && name !== null) toolNameById.set(id, name);
         }
       } else if (!prevWasTool) turns++;
       prevWasTool = false;
     } else if (role === "tool") {
       prevWasTool = true;
     } else if (role === "system") {
-      const c = lire(m, "content");
-      if (typeof c === "string" && c.includes("[COMPRESSED_SUMMARY_V1]")) lastSummaryI = i;
+      if (textContent(m)?.includes("[COMPRESSED_SUMMARY_V1]")) lastSummaryI = i;
     }
-    if (role === "user" || role === "assistant")
-      appelCourant = role === "assistant" && veritePy(lire(m, "tool_calls")) ? i : -1;
+    if (role === "user" || role === "assistant") appelCourant = calls !== null ? i : -1;
     turnIdx.push(turns);
     lotIdx.push(role === "tool" && appelCourant >= 0 ? appelCourant : -1 - i);
   });
@@ -463,9 +475,9 @@ export async function selectPruneKeys(
 
   const toolIndices: number[] = [];
   workingMessages.forEach((m, i) => {
-    if (estDict(m) && m["role"] === "tool" && typeof m["content"] === "string") toolIndices.push(i);
+    if (roleOf(m) === "tool" && textContent(m) !== null) toolIndices.push(i);
   });
-  const contenu = (i: number): string => (workingMessages[i] as Dict)["content"] as string;
+  const contenu = (i: number): string => textContent(workingMessages[i]) ?? "";
   const dejaMarquee = (i: number): boolean =>
     estMarqueurElague(contenu(i)) ||
     (marked.size > 0 && marked.has(pruneKey(workingMessages[i] as Dict) ?? "\0"));
@@ -485,9 +497,9 @@ export async function selectPruneKeys(
     const m = workingMessages[i] as Dict;
     if (turnIdx[i]! > totalTurns - 2) continue;
     if (i === protectedDesktop) continue;
-    const id = cleHash(veritePy(lire(m, "tool_call_id")) ? lire(m, "tool_call_id") : "");
-    const nom = toolNameById.get(id) ?? "";
-    if (typeof nom === "string" && PRUNE_PROTECTED_TOOL_PREFIXES.some((p) => nom.startsWith(p))) continue;
+    const id = resultId(m);
+    const name = (id === null ? undefined : toolNameById.get(id)) ?? "";
+    if (PRUNE_PROTECTED_TOOL_PREFIXES.some((p) => name.startsWith(p))) continue;
     candidates.push(i);
     lots.push(lotIdx[i]!);
   }
@@ -511,7 +523,7 @@ export async function selectPruneKeys(
   for (const i of toolIndices) {
     if (marquees.has(i)) continue;
     const m = workingMessages[i] as Dict;
-    if (estMarqueurElague(m["content"])) continue;
+    if (estMarqueurElague(contenu(i))) continue;
     const k = pruneKey(m);
     if (k !== null && !(marked.size && marked.has(k))) aGarder.add(k);
   }
@@ -535,13 +547,13 @@ function appelsAEliderDe(
   const out: [string, string][] = [];
   for (let i = messages.length - 1; i > frontiere; i--) {
     const m = messages[i];
-    const tcs = lire(m, "tool_calls");
-    if (lire(m, "role") !== "assistant" || !Array.isArray(tcs) || turnIdx[i]! > dernierTour) continue;
-    if (veritePy(lire(m, "_pinned"))) continue;
-    tcs.forEach((tc) => {
+    const calls = roleOf(m) === "assistant" ? toolCallsOf(m) : null;
+    if (!Array.isArray(calls) || turnIdx[i]! > dernierTour) continue;
+    calls.forEach((tc) => {
       const k = argsPruneKey(tc);
-      if (k !== null && !marked.has(k) && estOutilEcriture(lire(lire(tc, "function"), "name")))
-        out.push([k, lire(lire(tc, "function"), "arguments") as string]);
+      const args = callArguments(tc);
+      if (k !== null && typeof args === "string" && !marked.has(k) && estOutilEcriture(callName(tc)))
+        out.push([k, args]);
     });
   }
   return out;
@@ -577,8 +589,10 @@ const VISION_FRAME_PLACEHOLDER =
   "[previous screenshot elided to save context — call desktop_observe to see the current screen]";
 
 function porteImage(m: unknown): boolean {
-  const c = lire(m, "content");
-  return Array.isArray(c) && c.some((b) => estDict(b) && b["type"] === "image_url");
+  const parts = contentParts(m);
+  if (parts === null) return false;
+  for (const p of parts) if (isImageUrlPart(p)) return true;
+  return false;
 }
 
 /** Images gardées par la boucle : élaguées au-delà de `VISION_SEUIL`, jusqu'à `VISION_KEEP` (le préfixe ne bouge qu'une capture sur quatre). */
@@ -587,23 +601,25 @@ export const VISION_SEUIL = 5;
 
 /** Copie où, au-delà de `seuil` images, seules les `keep` dernières restent ; les plus anciennes deviennent un court texte. */
 export function pruneOldVisionFrames(messages: unknown[], keep = 2, seuil = keep): unknown[] {
-  const imgIdx = messages.flatMap((m, i) => (porteImage(m) ? [i] : []));
+  const imgIdx: number[] = [];
+  for (let i = 0; i < messages.length; i++) if (porteImage(messages[i])) imgIdx.push(i);
   if (imgIdx.length <= Math.max(0, keep, seuil)) return messages;
   const toStrip = new Set(keep <= 0 ? imgIdx : imgIdx.slice(0, -keep));
   return messages.map((m, i) => {
     if (!toStrip.has(i)) return m;
-    const d = m as Dict;
+    const parts = contentParts(m);
+    if (parts === null || !estDict(m)) return m;
     const kept: unknown[] = [];
     let stripped = false;
-    for (const b of d["content"] as unknown[]) {
-      if (estDict(b) && b["type"] === "image_url") {
+    for (const b of parts) {
+      if (isImageUrlPart(b)) {
         stripped = true;
         continue;
       }
       kept.push(b);
     }
     if (stripped) kept.push({ type: "text", text: VISION_FRAME_PLACEHOLDER });
-    return { ...d, content: kept };
+    return { ...m, content: kept };
   });
 }
 
@@ -727,9 +743,7 @@ export function prepareToolResultForModel(
   const prune = politiqueElagage(toolName);
   if (prune === "desktop" || (!prune && (toolName || "").startsWith("desktop_"))) {
     texte = compactDesktopElements(texte) as string;
-    const dkTokens = intPy(
-      veritePy(config.DESKTOP_TOOL_RESULT_MAX_TOKENS) ? config.DESKTOP_TOOL_RESULT_MAX_TOKENS : 0,
-    );
+    const dkTokens = config.DESKTOP_TOOL_RESULT_MAX_TOKENS;
     const dkFloor = dkTokens > 0 ? tokensToCharsStable(dkTokens) : config.DESKTOP_TOOL_RESULT_MAX_CHARS;
     cap = Math.max(cap, dkFloor);
   } else if (prune === "diff" || (!prune && (toolName === "edit_file" || toolName === "write_file"))) {
@@ -755,63 +769,65 @@ function argumentsValides(args: string): boolean {
 export function sanitizeMessageHistory(messages: unknown[]): unknown[] {
   if (!messages.length) return messages;
   let out: unknown[] = [];
-  const openIds = new Set<unknown>();
-  const seenIds = new Set<unknown>();
+  const openIds = new Set<string>();
+  const seenIds = new Set<string>();
   const anonOpen: string[] = [];
   const maxToolContent = tokensToCharsStable(BUDGET.sanitizeToolMaxTokens);
   for (const m of messages) {
     if (!estDict(m)) continue;
-    const role = m["role"];
-    if (role === "assistant" && veritePy(lire(m, "tool_calls"))) {
+    const role = roleOf(m);
+    const calls = role === "assistant" ? toolCallsOf(m) : null;
+    if (calls !== null) {
       const tcs: Dict[] = [];
-      const brut = m["tool_calls"];
-      for (const tc of Array.isArray(brut) ? brut : []) {
-        if (!estDict(tc)) continue;
-        const fnBrut = lire(tc, "function");
-        const fn: Dict = estDict(fnBrut) ? { ...fnBrut } : {};
-        if (!veritePy(lire(fn, "name"))) continue;
-        const args = lire(fn, "arguments");
-        if (estDict(args)) fn["arguments"] = pyJsonDumps(args, { ensureAscii: false });
-        else if (typeof args === "string") {
-          if (!argumentsValides(args)) fn["arguments"] = "{}";
-        } else fn["arguments"] = "{}";
-        let tcId = lire(tc, "id");
-        if (!veritePy(tcId)) {
-          tcId = `hist_${out.length}_${tcs.length}`;
-          anonOpen.push(tcId as string);
+      for (const tc of calls === "malformed" ? [] : calls) {
+        const fn = callFunction(tc);
+        const name = callName(tc);
+        if (!estDict(tc) || fn === null || name === null) continue;
+        const args = fn["arguments"];
+        const argsText = estDict(args)
+          ? pyJsonDumps(args, { ensureAscii: false })
+          : typeof args === "string" && argumentsValides(args)
+            ? args
+            : "{}";
+        let key = callId(tc);
+        let id: unknown = tc["id"];
+        if (key === null) {
+          key = `hist_${out.length}_${tcs.length}`;
+          id = key;
+          anonOpen.push(key);
         }
-        const type = lire(tc, "type");
-        tcs.push({
-          id: tcId,
-          type: veritePy(type) ? type : "function",
-          function: { name: fn["name"], arguments: fn["arguments"] },
-        });
-        openIds.add(cleHash(tcId));
-        seenIds.add(cleHash(tcId));
+        tcs.push({ id, type: callType(tc) ?? "function", function: { name, arguments: argsText } });
+        openIds.add(key);
+        seenIds.add(key);
       }
       const nm: Dict = clesInternes(m);
-      if (veritePy(lire(m, "reasoning_content"))) nm["reasoning_content"] = m["reasoning_content"];
-      Object.assign(nm, { role: "assistant", content: lire(m, "content") ?? null });
+      const reasoning = reasoningContent(m);
+      if (reasoning !== null) nm["reasoning_content"] = reasoning;
+      Object.assign(nm, { role: "assistant", content: m["content"] ?? null });
       if (tcs.length) nm["tool_calls"] = tcs;
-      else if (!veritePy(nm["content"])) nm["content"] = "";
+      else if (isEmptyContent(nm["content"])) nm["content"] = "";
       out.push(nm);
     } else if (role === "tool") {
-      let tcid = lire(m, "tool_call_id");
-      if (veritePy(tcid) && seenIds.has(cleHash(tcid)) && !openIds.has(cleHash(tcid))) continue;
-      if (!veritePy(tcid) || !openIds.has(cleHash(tcid))) {
-        while (anonOpen.length && !openIds.has(anonOpen[0])) anonOpen.shift();
-        if (!anonOpen.length) continue;
-        tcid = anonOpen.shift();
+      let key = resultId(m);
+      let id: unknown = m["tool_call_id"];
+      if (key !== null && seenIds.has(key) && !openIds.has(key)) continue;
+      if (key === null || !openIds.has(key)) {
+        while (anonOpen.length && !openIds.has(anonOpen[0]!)) anonOpen.shift();
+        const anon = anonOpen.shift();
+        if (anon === undefined) continue;
+        key = anon;
+        id = anon;
       }
-      let content = lire(m, "content") ?? null;
+      let content = m["content"] ?? null;
       if (typeof content === "string" && content.length > maxToolContent) {
         content = truncateHeadTail(content, maxToolContent, "oversized tool result");
       }
       const nt: Dict = clesInternes(m);
-      if (veritePy(lire(m, "name"))) nt["name"] = m["name"];
-      Object.assign(nt, { role: "tool", tool_call_id: tcid, content });
+      const name = resultName(m);
+      if (name !== null) nt["name"] = name;
+      Object.assign(nt, { role: "tool", tool_call_id: id, content });
       out.push(nt);
-      openIds.delete(cleHash(tcid));
+      openIds.delete(key);
     } else out.push(m);
   }
   if (openIds.size) out = dropUnansweredCalls(out, openIds);
@@ -819,15 +835,18 @@ export function sanitizeMessageHistory(messages: unknown[]): unknown[] {
 }
 
 /** Retire des assistants les tool_calls restés sans résultat (OpenAI et Anthropic répondent 400 sinon). */
-function dropUnansweredCalls(out: unknown[], unanswered: ReadonlySet<unknown>): unknown[] {
+function dropUnansweredCalls(out: unknown[], unanswered: ReadonlySet<string>): unknown[] {
   return out.map((m) => {
-    if (!estDict(m) || m["role"] !== "assistant" || !veritePy(lire(m, "tool_calls"))) return m;
-    const tcs = m["tool_calls"] as Dict[];
-    const kept = tcs.filter((tc) => !unanswered.has(cleHash(lire(tc, "id"))));
-    if (kept.length === tcs.length) return m;
+    const calls = roleOf(m) === "assistant" ? toolCallsOf(m) : null;
+    if (!estDict(m) || !Array.isArray(calls)) return m;
+    const kept = calls.filter((tc) => {
+      const id = callId(tc);
+      return id === null || !unanswered.has(id);
+    });
+    if (kept.length === calls.length) return m;
     const nm: Dict = Object.fromEntries(Object.entries(m).filter(([k]) => k !== "tool_calls"));
     if (kept.length) nm["tool_calls"] = kept;
-    else if (!veritePy(lire(nm, "content"))) nm["content"] = "";
+    else if (isEmptyContent(nm["content"])) nm["content"] = "";
     return nm;
   });
 }
@@ -841,22 +860,21 @@ export const LEADING_ANCHOR_TEXT =
 export function ensureUserAnchor(messages: unknown[]): unknown[] {
   let insertAt = 0;
   for (const m of messages) {
-    if (estDict(m) && m["role"] === "system") insertAt++;
+    if (roleOf(m) === "system") insertAt++;
     else break;
   }
-  if (messages.some((m) => estDict(m) && m["role"] === "user")) {
-    const first = insertAt < messages.length ? messages[insertAt] : null;
-    if (!(estDict(first) && (first["role"] === "assistant" || first["role"] === "tool"))) return messages;
+  if (messages.some((m) => roleOf(m) === "user")) {
+    const first = roleOf(insertAt < messages.length ? messages[insertAt] : null);
+    if (first !== "assistant" && first !== "tool") return messages;
     log.info(
-      `[sanitize] la conversation commence par un ${first["role"]} après les system — ancre user posée en ` +
+      `[sanitize] la conversation commence par un ${first} après les system — ancre user posée en ` +
         `position ${insertAt} (gabarits à alternance stricte)`,
     );
     const out = [...messages];
     out.splice(insertAt, 0, { role: "user", content: LEADING_ANCHOR_TEXT, _ephemeral: true });
     return out;
   }
-  if (!messages.some((m) => estDict(m) && (m["role"] === "assistant" || m["role"] === "tool")))
-    return messages;
+  if (!messages.some((m) => roleOf(m) === "assistant" || roleOf(m) === "tool")) return messages;
   log.warn(
     `[sanitize] historique sans aucun message user (${messages.length} messages) — ancre de tâche posée en ` +
       `position ${insertAt} ; sans elle le rendu du gabarit échoue en 500.`,
@@ -883,13 +901,13 @@ export function effectiveKeepRecent(nMsgs: number): number {
 export function taskAnchorIndex(messages: readonly unknown[]): number {
   for (let i = messages.length - 1; i >= 0; i--) {
     const m = messages[i];
-    if (!estDict(m) || m["role"] !== "user") continue;
-    if (veritePy(lire(m, "_task_anchor")) || !isEphemeral(m)) return i;
+    if (roleOf(m) !== "user") continue;
+    if (hasFlag(m, "_task_anchor") || !isEphemeral(m)) return i;
   }
   return -1;
 }
 
-/** Indices jamais retirés : `system`, épinglés, ancre de tâche (sauf si elle pèse plus de 15 % du budget). */
+/** Indices never dropped: `system` messages and the task anchor (unless it weighs more than 15 % of the budget). */
 export function protectedIndices(
   messages: readonly unknown[],
   perMsg: readonly number[] | null = null,
@@ -897,7 +915,7 @@ export function protectedIndices(
 ): Set<number> {
   const out = new Set<number>();
   messages.forEach((m, i) => {
-    if (estDict(m) && (m["role"] === "system" || veritePy(lire(m, "_pinned")))) out.add(i);
+    if (roleOf(m) === "system") out.add(i);
   });
   const anchor = taskAnchorIndex(messages);
   if (anchor >= 0) {
@@ -920,28 +938,28 @@ export function atomicGroups(messages: readonly unknown[]): number[][] {
   messages.forEach((m, i) => {
     if (owner.has(i) || !estDict(m)) return;
     const grp = [i];
-    if (m["role"] === "assistant" && veritePy(lire(m, "tool_calls"))) {
-      const brut = m["tool_calls"];
-      const ids = new Set<unknown>(
-        (Array.isArray(brut) ? brut : [])
-          .filter((tc) => estDict(tc) && veritePy(tc["id"]))
-          .map((tc) => cleHash((tc as Dict)["id"])),
-      );
+    const calls = roleOf(m) === "assistant" ? toolCallsOf(m) : null;
+    if (calls !== null) {
+      const ids = new Set<string>();
+      for (const tc of calls === "malformed" ? [] : calls) {
+        const id = callId(tc);
+        if (id !== null) ids.add(id);
+      }
       let contiguous = true;
-      const found = new Set<unknown>();
+      const found = new Set<string>();
       for (let j = i + 1; j < n; j++) {
         if (!contiguous && [...ids].every((x) => found.has(x))) break;
         const mj = messages[j];
-        if (!(estDict(mj) && mj["role"] === "tool")) {
+        if (roleOf(mj) !== "tool") {
           contiguous = false;
           continue;
         }
         if (owner.has(j)) continue;
-        const tcid = lire(mj, "tool_call_id");
-        if ((veritePy(tcid) && ids.has(cleHash(tcid))) || (contiguous && !veritePy(tcid))) {
+        const tcid = resultId(mj);
+        if ((tcid !== null && ids.has(tcid)) || (contiguous && tcid === null)) {
           grp.push(j);
           owner.set(j, i);
-          if (veritePy(tcid)) found.add(cleHash(tcid));
+          if (tcid !== null) found.add(tcid);
         }
       }
     }
@@ -961,10 +979,6 @@ export interface OptionsBudgetDur {
   signal?: AbortSignal | undefined;
 }
 
-function role(m: unknown): unknown {
-  return lire(m, "role");
-}
-
 /** Dernier rempart : retire les plus anciens groupes jusqu'au filigrane bas, sans toucher `system`, ancre, queue protégée. */
 export async function enforceContextBudget(
   messages: unknown[],
@@ -978,7 +992,7 @@ export async function enforceContextBudget(
     if (messages.length) note({ ctx_unknown: true });
     return messages;
   }
-  const fixed = Math.max(0, intPy(options.fixedOverheadTokens || 0));
+  const fixed = Math.max(0, Math.trunc(options.fixedOverheadTokens || 0));
   const reserve = BUDGET.reserveTokens(ctxSize, options.genCapTokens ?? null);
   const budget = ctxSize - reserve - fixed;
   if (budget <= 0) {
@@ -998,13 +1012,13 @@ export async function enforceContextBudget(
   const keepTailFrom = Math.max(0, n - effectiveKeepRecent(n));
   const prot = protectedIndices(messages, perMsg, budget);
   const droppable = atomicGroups(messages).filter(
-    (grp) => !grp.some((j) => j >= keepTailFrom || prot.has(j) || role(messages[j]) === "system"),
+    (grp) => !grp.some((j) => j >= keepTailFrom || prot.has(j) || roleOf(messages[j]) === "system"),
   );
   const dropped = new Set<number>();
   let k = 0;
   const anchor = taskAnchorIndex(messages);
-  const target = intPy(budget * DROP_LOW_WATERMARK);
-  const floor = droppable.slice(0, Math.max(0, intPy(options.dropFloor || 0)));
+  const target = Math.trunc(budget * DROP_LOW_WATERMARK);
+  const floor = droppable.slice(0, Math.max(0, Math.trunc(options.dropFloor || 0)));
   const dansCourant = (g: readonly number[]): boolean => anchor >= 0 && Math.min(...g) >= anchor;
   const retirer = (grp: readonly number[]): void => {
     for (const j of grp) dropped.add(j);
@@ -1029,9 +1043,8 @@ export async function enforceContextBudget(
   if (dropped.size) {
     for (let i = 0; i < n; i++) {
       const m = messages[i];
-      if (dropped.has(i) || role(m) === "system") continue;
-      if (role(m) !== "assistant" || veritePy(lire(m, "tool_calls")) || i >= keepTailFrom || prot.has(i))
-        break;
+      if (dropped.has(i) || roleOf(m) === "system") continue;
+      if (roleOf(m) !== "assistant" || toolCallsOf(m) !== null || i >= keepTailFrom || prot.has(i)) break;
       dropped.add(i);
       total -= perMsg[i]!;
     }
@@ -1107,7 +1120,7 @@ export async function fitContext(workingMessages: unknown[], options: OptionsFit
     const budget = BUDGET.promptBudget(ctxSize, genCap, options.toolsFixedTokens);
     if (budget > 0) {
       const projected =
-        intPy(reel) + measuredPromptTokens(out.slice(compte), { modelId: options.modelId ?? null });
+        Math.trunc(reel) + measuredPromptTokens(out.slice(compte), { modelId: options.modelId ?? null });
       if (projected <= budget * FASTPATH_MARGIN) {
         if (statsOut) {
           statsOut["fastpath"] = true;
@@ -1126,8 +1139,9 @@ export async function fitContext(workingMessages: unknown[], options: OptionsFit
     signal: options.signal,
   });
   if (statsOut) {
+    const recorded = statsOut["dropped"];
     statsOut["dropped"] = Math.max(
-      intPy(veritePy(statsOut["dropped"]) ? statsOut["dropped"] : 0),
+      typeof recorded === "number" ? recorded : 0,
       out.length - fitted.length,
       0,
     );

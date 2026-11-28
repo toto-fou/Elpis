@@ -161,7 +161,8 @@ accounts (moderators included) can choose there: `anthropic`, `openai`,
 `mistral`, `groq`, `openrouter`, `deepseek`, `moonshot`, `opencode`.
 
 - **Missing, empty or unreadable: none** (default since 0.1.0; before, all
-  cloud types were open). An offline instance thus lets no data
+  cloud types were open). An item of the list that is not one of these
+  types is left out and the others stay open; a key that is not a list opens none. An offline instance thus lets no data
   leave for a cloud service without an administrator decision.
 - **Administrator** accounts are not affected: their personal connectors
   keep all cloud types, and shared connectors

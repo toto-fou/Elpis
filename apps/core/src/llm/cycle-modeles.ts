@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/cycle-modeles.ts — charger, décharger, attendre l'inactivité des slots du llama-server (caches de modèle vidés au changement). */
-import { veritePy, lire, getPy } from "@elpis/common";
+import { estDict } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { journal } from "../journal";
@@ -14,22 +14,28 @@ function egalZero(v: unknown): boolean {
   return v === 0 || v === false;
 }
 
+/** An engine answer that names an error (a text or an object); `null`, `false` and `""` name none. */
+function hasError(r: Dict): boolean {
+  const error = r["error"];
+  return error !== undefined && error !== null && error !== false && error !== "";
+}
+
 function statutDans(r: Dict, codes: readonly number[]): boolean {
-  const st = lire(r, "_status");
+  const st = r["_status"];
   return typeof st === "number" && codes.includes(st);
 }
 
-/** `POST /models/load` ; succès → caches de modèle vidés (n_ctx, slots, paramètres, tokenisation). */
+/** `POST /models/load`; on success the model caches are emptied (n_ctx, slots, parameters, tokenisation). */
 export async function loadLlmModel(modelPath: string): Promise<Dict> {
   if (!modelPath.trim()) return { ok: false, error: "Chemin requis." };
   const r = await llamaPost("/models/load", { model: modelPath.trim() }, 180.0);
-  if (statutDans(r, [200, 201]) && !veritePy(lire(r, "error"))) {
+  if (statutDans(r, [200, 201]) && !hasError(r)) {
     invaliderAuChangementDeModele();
     return { ok: true, method: "models_load", detail: r };
   }
   return {
     ok: false,
-    error: getPy(r, "error", "Endpoint non disponible."),
+    error: r["error"] ?? "Endpoint non disponible.",
     hint: "Assurez-vous que llama-server est lancé en mode routeur (sans spécifier de modèle initial).",
   };
 }
@@ -51,7 +57,8 @@ export async function waitForSlotsIdle(
       const health = await llamaGet("/health", 3.0);
       if (health !== null) {
         joignable = true;
-        if (egalZero(getPy(health, "slots_processing", 0))) return true;
+        const processing = estDict(health) ? (health["slots_processing"] ?? 0) : 0;
+        if (egalZero(processing)) return true;
         await dormir(pollInterval, options.signal);
         muet = 0;
         continue;
@@ -95,7 +102,7 @@ export async function unloadLlmModel(modelId: string): Promise<Dict> {
   }
   return {
     ok: false,
-    error: getPy(r, "error", "Non supporté par ce build ou modèle introuvable."),
+    error: r["error"] ?? "Non supporté par ce build ou modèle introuvable.",
     hint: "Vérifiez que llama-server est en mode routeur et que le modèle est bien chargé.",
   };
 }

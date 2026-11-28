@@ -233,6 +233,27 @@ describe("chat write routes on the native HTTP layer", () => {
     expect((await getChat(t.base, 1, "c"))?.messages).toEqual(JSON.parse(sent));
   });
 
+  it("save-messages: a message nested more than 128 levels is out of bounds (422), never a 500", async () => {
+    const nested = (levels: number): string => "[".repeat(levels) + "]".repeat(levels);
+    const save = async (levels: number) => {
+      await upsertChat(t.base, 1, "c", "Titre", [], 1_700_000_000);
+      const message = `{"role":"user","content":"${"x".repeat(80)}","extra":${nested(levels)}}`;
+      return send(
+        "PUT",
+        "/api/saved/chats/c/save-messages",
+        `{"messages":[{"role":"user","content":"a"},${message}]}`,
+      );
+    };
+    const outOfBounds = {
+      status: 422,
+      json: { detail: [{ type: "too_big", loc: ["body", "messages", 1], msg: "hors bornes", input: null }] },
+    };
+    expect(await save(127)).toEqual({ status: 200, json: { ok: true } });
+    expect(await save(128)).toEqual(outOfBounds);
+    expect(await save(5_000)).toEqual(outOfBounds);
+    expect((await getChat(t.base, 1, "c"))?.messages).toEqual([]);
+  });
+
   it("path and query forms: ASCII digits only, an unsafe integer is out of bounds", async () => {
     const outcomes: Record<string, unknown> = {};
     for (const v of ["abc", "1.0", "%2B1", "9007199254740993"])

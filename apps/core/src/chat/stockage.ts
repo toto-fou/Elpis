@@ -200,7 +200,7 @@ export function isChatSaveRefusal(e: unknown): e is Error {
   return e instanceof ChatIdCollisionError || e instanceof Utf8EncodeError;
 }
 
-/** `upsert_chat` : vrai si écrit, faux sur conflit de la garde optimiste ou chat supprimé depuis la lecture (jamais recréé) ; un `chat_id` d'un autre compte lève ValueError. */
+/** `upsert_chat` : vrai si écrit, faux sur conflit de la garde optimiste ou chat supprimé depuis la lecture (jamais recréé) ; un `chat_id` d'un autre compte lève `ChatIdCollisionError`. */
 export async function upsertChat(
   x: Executeur,
   uid: number,

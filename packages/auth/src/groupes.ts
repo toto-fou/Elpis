@@ -14,7 +14,7 @@ import {
 } from "./account-rows-schema";
 import { storedSettingsFromText } from "./stored-settings-schema";
 
-/** Refus de `set_user_groups` : message rendu tel quel en 400. */
+/** A refused `set_user_groups`: the message is returned as is in a 400. */
 export class ErreurGroupe extends Error {
   override name = "ErreurGroupe";
 }

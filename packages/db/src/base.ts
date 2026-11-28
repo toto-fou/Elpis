@@ -97,7 +97,7 @@ export function verifierScript(script: string): void {
   }
 }
 
-/** Texte à demi-paire isolée : refusé pour les deux moteurs, au lieu d'écrire U+FFFD. */
+/** A text with a lone surrogate is refused for both engines instead of being written as U+FFFD. */
 function exigerUtf8(texte: string): void {
   if (texte.isWellFormed()) return;
   let position = 0;

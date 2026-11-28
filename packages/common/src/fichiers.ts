@@ -109,7 +109,7 @@ export function decoderUtf8Py(octets: Buffer): string {
   }
 }
 
-/** `UnicodeDecodeError` : une `ValueError` que certains `except` de Python distinguent. */
+/** An UTF-8 decoding refusal (invalid byte or truncated sequence). */
 export class ErreurDecodage extends Error {
   constructor(message: string) {
     super(message);

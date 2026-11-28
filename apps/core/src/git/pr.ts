@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/git/pr.ts — ouverture d'une PR pour l'hôte d'outils (bloc PR de `git_submit`, git_tools.py) : identifiant du compte résolu par hôte, dépôt et branches vérifiés avant l'API, api_base gardée en `critical_only`, appel par le client durci sous échéance, URL de repli ; le jeton de l'API ne quitte jamais main. */
-import { ErreurPython, safeSlice } from "@elpis/common";
+import { ErreurPython, safeSlice, Utf8EncodeError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import { GIT_REMOTE_SCHEMES } from "@elpis/security";
@@ -30,7 +30,10 @@ const VALEURS: ReadonlySet<string> = new Set(["ValueError", "UnicodeEncodeError"
 /** `str(e)` d'une exception, préfixé `unexpected: ` hors ValueError (`_err` de git_submit). */
 function messageErreur(e: unknown): string {
   const texte = e instanceof Error ? e.message : String(e);
-  const valeur = (e instanceof ErreurPython && VALEURS.has(e.type)) || e instanceof RangeError;
+  const valeur =
+    (e instanceof ErreurPython && VALEURS.has(e.type)) ||
+    e instanceof Utf8EncodeError ||
+    e instanceof RangeError;
   return valeur ? texte : `unexpected: ${texte}`;
 }
 

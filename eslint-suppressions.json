@@ -3326,7 +3326,7 @@
   },
   "packages/config/src/brut.ts": {
     "elpis/no-python-shim": {
-      "count": 8
+      "count": 7
     }
   },
   "packages/config/src/config-json.ts": {

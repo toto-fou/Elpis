@@ -89,7 +89,7 @@ export function resolvePath(p: string, defaut: string, racine: string): string {
 
 const DECODEUR_UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
-/** `open(chemin, encoding="utf-8").read()` : UTF-8 strict (ValueError comme UnicodeDecodeError), BOM gardé, fins de ligne universelles. */
+/** `open(chemin, encoding="utf-8").read()` : UTF-8 strict (`ErreurDecodage` sur un octet invalide), BOM gardé, fins de ligne universelles. */
 export function lireTextePy(chemin: string): string {
   const octets = readFileSync(chemin);
   let texte: string;

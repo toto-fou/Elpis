@@ -27,7 +27,7 @@ export async function resoudreSkill(
   return [spec, skills];
 }
 
-/** `_safe_skill_file` : `rel` résolu SOUS le dossier du skill (liens compris) ; `ValueError` en message, chemin au-delà de PATH_MAX signalé sans le résoudre. */
+/** `_safe_skill_file` : `rel` résolu SOUS le dossier du skill (liens compris) ; un chemin irrésoluble (`UnresolvablePathError`) rendu en message, chemin au-delà de PATH_MAX signalé sans le résoudre. */
 export function fichierSousSkill(
   dossier: string,
   rel: unknown,

@@ -25,7 +25,6 @@ import { readWebhookFilter } from "../../src/routines/rows-schema";
 import { Planificateur, rehydrateMcpSecrets } from "../../src/routines/planificateur";
 import type { REGLAGES } from "../../src/routines/planificateur";
 import { creerFamilleWebhooks } from "../../src/routines/routes-webhooks";
-import { brancheDe, resumeEvenement } from "../../src/routines/webhooks";
 import { appTest } from "../aides";
 
 configurerCoffre({
@@ -82,6 +81,7 @@ describe("settings read from the environment", () => {
       ["abc", "3"],
       ["1_0.5", "3"],
       ["1e999", "3"],
+      ["1e306", "3600"],
       ["  4  ", "4"],
       [".5", "0.5"],
       ["1e-3", "0.001"],
@@ -143,65 +143,12 @@ describe("MCP servers of the snapshot against the entries of the account", () =>
     }
     expect(got).toEqual(cases.map(([, , , expected]) => expected));
   });
-});
 
-describe("webhook payload fields", () => {
-  const summary = (event: string, text: string): [string, string | null] => {
-    const payload = JSON.parse(text) as Dict;
-    return [resumeEvenement(event, payload), brancheDe(event, payload)];
-  };
-  const pr = (extra: string): string => `{"pull_request":{${extra}},"action":"opened"}`;
-
-  it("pull request number and action: form → line", () => {
-    const forms: [string, string][] = [
-      [pr('"number":12,"title":"T"'), "- type: push\n- pull request #12: T\n- action: opened"],
-      [pr('"number":null,"title":"T"'), "- type: push\n- pull request #?: T\n- action: opened"],
-      [pr('"number":true,"title":"T"'), "- type: push\n- pull request #?: T\n- action: opened"],
-      [pr('"number":"7","title":"T"'), "- type: push\n- pull request #7: T\n- action: opened"],
-      ['{"pull_request":{"number":12,"title":"T"},"action":5}', "- type: push\n- pull request #12: T"],
-      ['{"pull_request":{"number":12,"title":"T"},"action":true}', "- type: push\n- pull request #12: T"],
-      ['{"pull_request":{"number":12,"title":"T"},"action":""}', "- type: push\n- pull request #12: T"],
-    ];
-    expect(forms.map(([text]) => summary("push", text))).toEqual(forms.map(([, line]) => [line, null]));
-  });
-
-  it("last commit message: form → line", () => {
-    const forms: [string, string][] = [
-      ['"first\\nsecond"', "- type: push\n- last commit: first"],
-      ['""', "- type: push"],
-      ["5", "- type: push"],
-      ["true", "- type: push"],
-      ["null", "- type: push"],
-      ['["x"]', "- type: push"],
-      ['"  \\n x"', "- type: push\n- last commit: x"],
-    ];
-    expect(forms.map(([m]) => summary("push", `{"head_commit":{"message":${m}}}`))).toEqual(
-      forms.map(([, line]) => [line, null]),
-    );
-    expect(summary("push", '{"head_commit":{"message":"   "}}')).toEqual(["- type: push", null]);
-  });
-
-  it("repository, ref, author and base branch: form → summary and branch", () => {
-    const forms: [string, [string, string | null]][] = [
-      ['{"ref":"refs/heads/a","repository":{"full_name":5}}', ["- type: push\n- ref: refs/heads/a", "a"]],
-      [
-        '{"ref":"refs/heads/a","repository":{"full_name":"o/r"},"pusher":{"login":7},"sender":{"login":"s"}}',
-        ["- type: push\n- repository: o/r\n- ref: refs/heads/a\n- author: s", "a"],
-      ],
-      ['{"ref":["a"],"pusher":"x"}', ["- type: push", null]],
-      ['{"ref":"x","pull_request":[1]}', ["- type: push\n- ref: x", "x"]],
-      ['{"ref":"x","pull_request":"str"}', ["- type: push\n- ref: x", "x"]],
-      ['{"ref":"x","pull_request":{"base":"main"}}', ["- type: push\n- ref: x\n- pull request #?: ", null]],
-      [
-        '{"ref":"x","pull_request":{"base":{"ref":5}}}',
-        ["- type: push\n- ref: x\n- pull request #?: ", null],
-      ],
-      [
-        '{"ref":"refs/heads/__proto__","constructor":1}',
-        ["- type: push\n- ref: refs/heads/__proto__", "__proto__"],
-      ],
-    ];
-    expect(forms.map(([text]) => summary("push", text))).toEqual(forms.map(([, out]) => out));
+  it("an account entry with a whole-number id is matched by its digits, before a same-named entry", async () => {
+    const wiki = (id: unknown, host: string) => entry({ id, url: `http://${host}.example.com/mcp` });
+    const settings = account([wiki(7, "a"), wiki("server_1_2", "b")]);
+    const kept = await rehydrateMcpSecrets(t.base, [{ id: "7", name: "Wiki" }], settings, false, 1);
+    expect(kept.map((c) => c["url"])).toEqual(["http://a.example.com/mcp"]);
   });
 });
 
@@ -274,6 +221,49 @@ describe("stored webhook filter against a delivery", () => {
       await t.fermer();
     }
     expect(got).toEqual(forms.map(([, answer]) => answer));
+  });
+});
+
+describe("stored webhook filter column that is not a JSON object", () => {
+  it.each(["{", "[]", "null", '"push"', 5])("%s lets no delivery through", async (raw) => {
+    const t = ouvrirBaseDeTest("sqlite");
+    await initialiserBase(t.base);
+    const uid = await t.base.insertId(
+      "INSERT INTO users(username, pass_salt, pass_hash, created_at, is_admin) VALUES('a','s','h',0,0)",
+    );
+    const planificateur = new Planificateur({
+      base: t.base,
+      meneur: { tenu: false, essayer: async () => false, rendre: async () => undefined },
+    });
+    vi.spyOn(planificateur, "lancerRun").mockResolvedValue(null);
+    const app = await appTest({ familles: [creerFamilleWebhooks({ base: t.base, planificateur })] });
+    try {
+      const rid = await createRoutine(t.base, uid, {
+        name: "r",
+        cron_expr: "",
+        model: null,
+        system_prompt: "",
+        task_prompt: "t",
+        mcp_servers: [],
+        enabled: true,
+      });
+      await setRoutineWebhook(t.base, rid, uid, { enabled: true, secret: "s" });
+      await t.base.run("UPDATE editor_routines SET webhook_filter=? WHERE id=?", [raw, rid]);
+      const r = await app.inject({
+        method: "POST",
+        url: `/api/webhooks/routines/${rid}?token=s`,
+        headers: { "content-type": "application/json", "x-github-event": "push" },
+        payload: JSON.stringify({ ref: "refs/heads/main" }),
+      });
+      expect([r.statusCode, r.body]).toEqual([
+        202,
+        `{"ok":true,"filtered":true,"reason":"event 'push' hors filtre"}`,
+      ]);
+      expect((await getRoutineInternal(t.base, rid))?.webhook_filter).toBeNull();
+    } finally {
+      await app.close();
+      await t.fermer();
+    }
   });
 });
 
@@ -378,6 +368,8 @@ describe("figures of the loop written to the run", () => {
 describe("unreadable forms are traced without their value", () => {
   let warnings: string[];
   beforeEach(() => {
+    brancherGardeUrl(async () => null);
+    oublierVerdictsUrl();
     warnings = [];
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(Date.now() + 72_000_000);
@@ -389,6 +381,8 @@ describe("unreadable forms are traced without their value", () => {
     }));
   });
   afterEach(() => {
+    brancherGardeUrl(null);
+    oublierVerdictsUrl();
     brancherJournal(null);
     vi.useRealTimers();
   });

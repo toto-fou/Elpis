@@ -206,12 +206,15 @@ describe("routine row: text, JSON and counters", () => {
     ];
     expect(forms.map(([f]) => readColumn("skills", "skills", f))).toEqual(forms.map(([, o]) => o));
   });
-  it("webhook_filter", () => {
+  it("webhook_filter: blank is no filter, a column that is not a JSON object is unreadable (null)", () => {
     const forms: [unknown, unknown][] = [
       ["{}", {}],
-      ["null", {}],
-      ["[1]", {}],
-      ["x", {}],
+      ["null", null],
+      ["[1]", null],
+      ["x", null],
+      ["{", null],
+      ['"push"', null],
+      [5, null],
       ["", {}],
       [null, {}],
       ['{"events":["push"],"branch":5}', { events: ["push"], branch: 5 }],

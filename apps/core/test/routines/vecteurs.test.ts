@@ -86,6 +86,7 @@ describe("normalisations du magasin", () => {
   /** Rows retired from the recorded matrix, by position: the form pins a side effect of Python's coercion, the float wrapper of the old reader, or a table that lacks columns. */
   const RETIRED_ROWS = new Set([
     1, // thinking_mode 2: Python truthiness of a count, a flag column holds 0 or 1
+    2, // webhook_filter "x": a stored filter that is not an object is unreadable (null), it no longer reads as no filter
     3, // mcp_snapshot "null": the snapshot is always a list
     5, // mcp_snapshot holding 1.0, a 30-digit integer and the keys "2" and "10": float wrapper and bigint of the old "values" reader, and Python key order (native JSON parsing moves integer-like keys first)
     8, // connector_id "7": text in an INTEGER column

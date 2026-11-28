@@ -765,7 +765,7 @@ const REFUSAL = { refused: ["invalid_argument"] };
 const isRefusal = (v: unknown): boolean =>
   v !== null && typeof v === "object" && Object.keys(v).join() === "refused";
 
-/** The value handed to the handler, or the one refusal every tool now gives (the correction envelope). */
+/** The value handed to the handler, or the one refusal every tool gives (the correction envelope). */
 async function outcomeNow(name: string, base: string, param: string, form: string): Promise<unknown> {
   const r = await call(name, withParam(base, param, form));
   if ("error" in r) {
@@ -789,7 +789,7 @@ const TABLE_LABELS = new Map<Table, string>([
   [ANY, "forwarded"],
 ]);
 
-/** Rows of the old tables that were accepted and are now refused (side effects of Python's coercion), by kind and form, with how many tool arguments each row touched. */
+/** Rows of the tables that the Python signature accepted and the schema refuses (side effects of Python's coercion), by kind and form, with how many tool arguments each row touched. */
 const RETIRED_ROWS: Record<string, number> = {
   'integer: "1_000"': 25,
   "integer: 12345678901234567890": 25,

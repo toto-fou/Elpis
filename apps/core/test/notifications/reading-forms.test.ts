@@ -44,7 +44,7 @@ describe("notifications store", () => {
     await clearAll(t.base, bob);
   });
 
-  it("a listing shows the columns in order, the references as stored and whole instants as floats", async () => {
+  it("a listing shows the columns in order, the references as stored and instants as numbers", async () => {
     vi.setSystemTime(1_700_000_000_000);
     await createNotification(t.base, alice, "routine_ok", "t1", "b", "routine", 5);
     vi.setSystemTime(1_700_000_010_250);
@@ -64,12 +64,11 @@ describe("notifications store", () => {
       "read_at",
       "created_at",
     ]);
-    // A whole instant is wrapped as a float (an object), a fractional one is a plain number.
-    expect(items.map((r) => [typeof r["created_at"], Number(r["created_at"])])).toEqual([
+    expect(items.map((r) => [typeof r["created_at"], r["created_at"]])).toEqual([
       ["number", 1700000010.25],
       ["number", 1700000010.25],
       ["number", 1700000010.25],
-      ["object", 1700000000],
+      ["number", 1700000000],
     ]);
     expect(items.map((r) => r["read_at"])).toEqual([null, null, null, null]);
   });

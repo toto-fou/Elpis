@@ -9,7 +9,7 @@ export type HistoryMessage = Readonly<Dict>;
 export type HistoryRole = "system" | "user" | "assistant" | "tool";
 
 /** A flag the harness sets on its own messages, always to `true`. */
-export type HarnessFlag = "_ephemeral" | "_task_anchor" | "_pinned";
+export type HarnessFlag = "_ephemeral" | "_task_anchor";
 
 /** An empty value (absent, `null`, `""`, `0`, `0.0` as the stored-row reader gives it, `false`, `[]`, `{}`): a history field holding one reads as unset, as stored histories have always been read. */
 export function isUnset(v: unknown): boolean {

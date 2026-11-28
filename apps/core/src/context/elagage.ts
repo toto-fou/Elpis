@@ -542,7 +542,6 @@ function appelsAEliderDe(
     const m = messages[i];
     const calls = roleOf(m) === "assistant" ? toolCallsOf(m) : null;
     if (!Array.isArray(calls) || turnIdx[i]! > dernierTour) continue;
-    if (hasFlag(m, "_pinned")) continue;
     calls.forEach((tc) => {
       const k = argsPruneKey(tc);
       const args = callArguments(tc);
@@ -897,7 +896,7 @@ export function taskAnchorIndex(messages: readonly unknown[]): number {
   return -1;
 }
 
-/** Indices jamais retirés : `system`, épinglés, ancre de tâche (sauf si elle pèse plus de 15 % du budget). */
+/** Indices never dropped: `system` messages and the task anchor (unless it weighs more than 15 % of the budget). */
 export function protectedIndices(
   messages: readonly unknown[],
   perMsg: readonly number[] | null = null,
@@ -905,7 +904,7 @@ export function protectedIndices(
 ): Set<number> {
   const out = new Set<number>();
   messages.forEach((m, i) => {
-    if (roleOf(m) === "system" || hasFlag(m, "_pinned")) out.add(i);
+    if (roleOf(m) === "system") out.add(i);
   });
   const anchor = taskAnchorIndex(messages);
   if (anchor >= 0) {

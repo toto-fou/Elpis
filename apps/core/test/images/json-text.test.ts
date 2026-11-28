@@ -110,7 +110,7 @@ describe.each(ENGINES)("stored image parameters and gallery (%s)", (engine) => {
     });
     const row = await base.get<{ params_json: string; created_at: number }>(
       "SELECT params_json, created_at FROM generated_images WHERE id=?",
-      [ref?.["id"]],
+      [ref?.["id"] ?? ""],
     );
     expect(JSON.parse(row?.params_json ?? "null")).toEqual({
       size: "64x48",

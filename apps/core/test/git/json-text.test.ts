@@ -34,7 +34,7 @@ describe("git API client JSON (fake server on the loopback, allowed here only)",
     brancherAdressesInterdites(null);
     await new Promise((ok) => srv.close(ok));
   });
-  const call = (path: string, body?: unknown): Promise<Record<string, unknown>> =>
+  const call = (path: string, body?: Record<string, unknown>): Promise<Record<string, unknown>> =>
     httpJson(`http://127.0.0.1:${port}${path}`, {
       ...(body === undefined ? {} : { method: "POST", body }),
       ssrfAllowHosts: [`127.0.0.1:${port}`],

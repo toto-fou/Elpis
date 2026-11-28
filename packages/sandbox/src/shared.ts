@@ -3,30 +3,26 @@
 export {
   ACCES_GIT,
   chargerConfigBac,
+  configBacDepuis,
   DOMAIN_RE,
   domainesEpingles,
   domainesPerimes,
+  gitRuleFrom,
   ipv4Canonique,
   netcfgHash,
+  networkProfileFrom,
   PROFILE_ID_RE,
   profilParId,
   protectionsDe,
   resolveurValide,
   serveurGitCanonique,
 } from "./profils";
-export { DEFAULT_IMAGE } from "./image";
-export {
-  configuredImage,
-  executorsSection,
-  profilReseauDepuis,
-  regleGitDepuis,
-  seuilsDisqueDepuis,
-} from "./raw-section";
+export { DEFAULT_IMAGE, effectiveImage } from "./image";
 export { profilFiltre, RUN_SPEC } from "./durcissement";
 export { WORK_SUBDIR } from "./travail";
 export { adressesEpinglables, PLAGES_LOCALES, PLAGES_METADONNEES, releveHote, resoudreIpv4 } from "./reseau";
 export { argsRunPermis, verifierMontages } from "./options-run";
-export { assainirSeuilsDisque } from "./seuils-disque";
+export { assainirSeuilsDisque, diskThresholdsFrom } from "./seuils-disque";
 export {
   messageSuppression,
   mettreBacDeCote,

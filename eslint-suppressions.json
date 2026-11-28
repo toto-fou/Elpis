@@ -61,22 +61,17 @@
   },
   "apps/core/src/admin/executeurs.ts": {
     "elpis/no-python-shim": {
-      "count": 12
+      "count": 11
     }
   },
   "apps/core/src/admin/hotes-outils.ts": {
     "elpis/no-python-shim": {
-      "count": 11
+      "count": 3
     }
   },
   "apps/core/src/admin/journaux.ts": {
     "elpis/no-python-shim": {
       "count": 5
-    }
-  },
-  "apps/core/src/admin/pilote-bac.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
     }
   },
   "apps/core/src/admin/prompts-systeme.ts": {
@@ -111,7 +106,7 @@
   },
   "apps/core/src/admin/routes-executeurs.ts": {
     "elpis/no-python-shim": {
-      "count": 10
+      "count": 6
     }
   },
   "apps/core/src/admin/routes-identite.ts": {

@@ -1,0 +1,1 @@
+- The console's sandbox settings screen shows the settings as the sandbox reads them (limits, protections, executor user, runtime, options, Git rule); a text such as "false" on a switch now reads as off. Replies of the tool host are read item by item.

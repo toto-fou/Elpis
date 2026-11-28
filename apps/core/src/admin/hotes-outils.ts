@@ -5,23 +5,17 @@ import { randomBytes } from "node:crypto";
 import {
   bestEffort,
   estDict,
-  floatPy,
   FlottantPy,
-  getPy,
-  intPy,
-  lire,
-  ouPy,
   pyJsonLoads,
-  strPy,
   texteJsonPy,
-  texteOu,
-  veritePy,
   warnThrottled,
   safeSlice,
   trimEndChars,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
+import type { HostDescriptor } from "@elpis/mcp";
 import type { Executeur } from "@elpis/db";
+import { z } from "zod";
 import { Agent, request } from "undici";
 import type { Dispatcher } from "undici";
 
@@ -29,6 +23,7 @@ import { ClientHttp, delais, getReasonPhrase, raiseForStatus } from "../llm/clie
 import { hostFromSpec, lireHotes } from "../relay/hotes";
 import type { HotesDeclares, SandboxHost } from "../relay/hotes";
 import { entetesRelais } from "../relay/identite";
+import { importedFileCount } from "./host-replies-schema";
 import { assign, placementOf } from "../relay/placement";
 
 const CHAMPS_SANTE = ["families", "tools", "uptime_s", "auth", "service"] as const;
@@ -40,13 +35,13 @@ export function hotesDeclares(): HotesDeclares {
 }
 
 /** `_probe` : `GET <url>/health` (2,5 s) ; `has_token` seulement, jamais le jeton ; une panne donne `reachable: false` et son message. */
-export async function sonderHote(id: string, spec: Dict): Promise<Dict> {
-  const url = trimEndChars(texteOu(lire(spec, "url"), ""), "/");
+export async function sonderHote(id: string, spec: HostDescriptor): Promise<Dict> {
+  const url = trimEndChars(spec.url ?? "", "/");
   const out: Dict = {
     id,
     url,
-    has_token: veritePy(lire(spec, "token")),
-    relay: lire(spec, "relay") ?? null,
+    has_token: Boolean(spec.token),
+    relay: spec.relay ?? null,
     reachable: null,
     health: null,
   };
@@ -57,8 +52,9 @@ export async function sonderHote(id: string, spec: Dict): Promise<Dict> {
     out["reachable"] = r.statusCode === 200;
     if (r.statusCode === 200) {
       const h = pyJsonLoads(texteJsonPy(r.content));
+      if (!estDict(h)) throw new TypeError("the health reply is not an object");
       const sante: Dict = {};
-      for (const k of CHAMPS_SANTE) sante[k] = getPy(h, k);
+      for (const k of CHAMPS_SANTE) sante[k] = Object.hasOwn(h, k) ? h[k] : null;
       out["health"] = sante;
     }
   } catch (e) {
@@ -79,7 +75,8 @@ export async function transportsParFamille(
   try {
     const r = await client.get(`${hote.url}/manifest`, { headers: await entetesRelais(hote, uid) });
     if (r.statusCode !== 200) return null;
-    const eps = getPy(pyJsonLoads(texteJsonPy(r.content)), "endpoints");
+    const manifest = pyJsonLoads(texteJsonPy(r.content));
+    const eps = estDict(manifest) && Object.hasOwn(manifest, "endpoints") ? manifest["endpoints"] : null;
     if (!estDict(eps)) return null;
     const out = new Map<string, Set<string>>();
     for (const [famille, v] of Object.entries(eps)) if (estDict(v)) out.set(famille, new Set(Object.keys(v)));
@@ -92,18 +89,43 @@ export async function transportsParFamille(
   }
 }
 
-/** `list_placements` : affectations triées par compte, dates en float Python ; base illisible : `[]`. */
-export async function listPlacements(base: Executeur): Promise<Dict[]> {
+/** One row of `sandbox_placements`: account, host, and the two dates as stored. */
+const placementRowSchema = z.tuple([
+  z.union([z.number().int(), z.bigint().transform(Number)]),
+  z.string(),
+  z.number(),
+  z.number(),
+]);
+
+export interface PlacementRow {
+  readonly user_id: number;
+  readonly host_id: string;
+  readonly created_at: FlottantPy;
+  readonly updated_at: FlottantPy;
+}
+
+/** `list_placements` : affectations triées par compte, dates en float Python ; une ligne illisible est sautée et signalée, base illisible : `[]`. */
+export async function listPlacements(base: Executeur): Promise<PlacementRow[]> {
   try {
     const lignes = await base.valeurs(
       "SELECT user_id, host_id, created_at, updated_at FROM sandbox_placements ORDER BY user_id",
     );
-    return lignes.map((r) => ({
-      user_id: intPy(r[0]),
-      host_id: strPy(r[1]),
-      created_at: new FlottantPy(floatPy(r[2])),
-      updated_at: new FlottantPy(floatPy(r[3])),
-    }));
+    const rows: PlacementRow[] = [];
+    for (const ligne of lignes) {
+      const r = placementRowSchema.safeParse(ligne);
+      if (!r.success) {
+        warnThrottled("[admin] sandbox placement row skipped", new Error("unexpected column types"));
+        continue;
+      }
+      const [user_id, host_id, created, updated] = r.data;
+      rows.push({
+        user_id,
+        host_id,
+        created_at: new FlottantPy(created),
+        updated_at: new FlottantPy(updated),
+      });
+    }
+    return rows;
   } catch (e) {
     warnThrottled("[admin] sandbox placements unreadable", e);
     return [];
@@ -117,14 +139,13 @@ export async function unassign(base: Executeur, uid: number): Promise<void> {
 
 /** `_host_spec` : hôte d'outils déclaré sous cet id, `null` sans URL. */
 function hoteDe(hostId: string): SandboxHost | null {
-  const spec = lireHotes().hotes.get(hostId);
-  return hostFromSpec(hostId, estDict(spec) ? spec : {});
+  return hostFromSpec(hostId, lireHotes().hotes.get(hostId) ?? {});
 }
 
 /** Hôte qui sert un compte sans affectation (`_local_export` du Python, sans bac à sable local en TS) : celui du placement, sinon le premier déclaré. */
 function hoteParDefaut(): string {
   const { hotes, placement } = lireHotes();
-  const id = texteOu(lire(placement, "host"), "");
+  const id = placement.host ?? "";
   return id && hotes.has(id) ? id : (hotes.keys().next().value ?? "");
 }
 
@@ -183,7 +204,7 @@ async function importerTravail(uid: number, hostId: string, archive: Buffer): Pr
     reasonPhrase: getReasonPhrase(r.statusCode),
     text: contenu.toString("utf8"),
   });
-  return intPy(ouPy(getPy(ouPy(pyJsonLoads(texteJsonPy(contenu)), {}), "files"), 0));
+  return importedFileCount(pyJsonLoads(texteJsonPy(contenu)));
 }
 
 /** `migrate_user` : `/work` exporté de l'hôte actuel, importé sur `vers`, puis réaffecté (l'ancien n'est pas détruit) ; miroir des skills poussé au mieux. */

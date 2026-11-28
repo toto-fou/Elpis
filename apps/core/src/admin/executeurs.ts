@@ -12,7 +12,6 @@ import {
   iterExige,
   nomTypePy,
   ouPy,
-  poserCle,
   reprPy,
   reseauPy,
   strPy,
@@ -27,38 +26,41 @@ import {
   adressesEpinglables,
   argsRunPermis,
   assainirSeuilsDisque,
-  configuredImage,
+  configBacDepuis,
   DEFAULT_IMAGE,
+  diskThresholdsFrom,
   DOMAIN_RE,
   domainesEpingles,
   domainesPerimes,
-  executorsSection,
+  effectiveImage,
+  gitRuleFrom,
   ipv4Canonique,
   netcfgHash,
+  networkProfileFrom,
   PROFILE_ID_RE,
   profilFiltre,
-  profilReseauDepuis,
   protectionsDe,
-  regleGitDepuis,
   resolveurValide,
   resoudreIpv4,
   RUN_SPEC,
   serveurGitCanonique,
-  seuilsDisqueDepuis,
 } from "@elpis/sandbox/shared";
 import type { ProfilReseau } from "@elpis/sandbox/shared";
+import { configFileOf, UNREADABLE } from "@elpis/config";
+import type { ExecutorsSection, NetworkProfileEntry } from "@elpis/config";
 import { hostAddressesRecent } from "@elpis/security";
 import type { HoteMachine } from "@elpis/security";
 
 import { assainirReglagesJobs, reglagesJobsDepuis } from "../jobs/reglages";
+import type { ReglagesJobs } from "../jobs/reglages";
 import { appelerConsole } from "./hote-console";
+import { labelUserId, runningContainerRows, stoppedContainerNames } from "./host-replies-schema";
 import type { Acteur } from "./hote-console";
 
 const MODES = ["none", "bridge", "allowlist_ip"];
 const EXEC_USER_RE = /^[0-9]{1,7}:[0-9]{1,7}$/u;
 const RUNTIME_RE = /^[A-Za-z0-9._-]+$/u;
 const LIEN_LOCAL = reseauPy("169.254.0.0/16") as Reseau;
-const LIMITES_PAR_DEFAUT = { memory_mb: 2048, cpu_quota_pct: 100, pids_max: 512, timeout_s: 600 };
 /** `get_image_load_state().to_dict()` du process admin, qui ne charge jamais d'image. */
 export const ETAT_CHARGEMENT_IMAGE = {
   status: "not_checked",
@@ -82,48 +84,47 @@ function profilIsoleDict(): Dict {
   };
 }
 
-/** `GET /api/admin/executors` : réglages tels qu'écrits dans config.json (profils non revalidés), image effective. */
-export function vueExecuteurs(cfg: Dict): Dict {
-  const bloc = ouPy(getPy(cfg, "executors"), {});
-  let profils = ouPy(getPy(bloc, "network_profiles"), []);
-  if (!veritePy(profils)) profils = [profilIsoleDict()];
-  profils = profilsPourConsole(profils);
-  const limites = ouPy(getPy(bloc, "limits"), { ...LIMITES_PAR_DEFAUT });
+const SILENT = (): void => undefined;
+
+/** A profile entry as the editor shows it: the forms the config schema reads (protections as the sandbox reads them, Git rule as applied); the built-in isolated profile shows its fixed network. */
+function profileForConsole(entry: NetworkProfileEntry): Dict {
+  const applied = networkProfileFrom(entry, SILENT);
+  if (applied?.id === "isolated") return { ...applied };
   return {
-    config: {
-      limits: limites,
-      force_user_docker: veritePy(getPy(bloc, "force_user_docker", false)),
-      idle_kill_hours: intPy(getPy(bloc, "idle_kill_hours", 24)),
-      network_profiles: profils,
-      exec_user: strPy(ouPy(getPy(bloc, "exec_user"), "10001:10001")),
-      runtime: strPy(ouPy(getPy(bloc, "runtime"), "")),
-      extra_run_args: iterExige(ouPy(getPy(bloc, "extra_run_args"), []))
-        .map(strPy)
-        .filter((x) => x.trim() !== ""),
-      allow_sudo: executorsSection(bloc).allow_sudo,
-      jobs: reglagesJobsDepuis(getPy(bloc, "jobs")),
-      disk: seuilsDisqueDepuis(getPy(bloc, "disk")),
-    },
-    image: configuredImage(getPy(bloc, "image")),
+    id: entry.id,
+    name: entry.name === UNREADABLE ? entry.id : entry.name,
+    mode: entry.mode,
+    ips: [...entry.ips],
+    description: entry.description,
+    domains: [...entry.domains],
+    ports: [...entry.ports],
+    dns: [...entry.dns],
+    block_metadata: entry.block_metadata,
+    block_lan: entry.block_lan,
+    block_host: entry.block_host,
+    ...gitRuleFrom(entry, entry.id, SILENT),
   };
 }
 
-/** Profils montrés à la console : protections et règle Git rendues telles que lues (une valeur éditée à la main ne casse pas l'écran). */
-function profilsPourConsole(profils: unknown): unknown {
-  if (!Array.isArray(profils)) return profils;
-  return profils.map((p: unknown) => {
-    if (p === null || typeof p !== "object" || Array.isArray(p)) return p;
-    const d: Dict = { ...(p as Dict) };
-    const [read] = executorsSection({ network_profiles: [d] }).network_profiles;
-    for (const k of ["block_metadata", "block_lan", "block_host"] as const)
-      if (read !== undefined && k in d && typeof d[k] !== "boolean") d[k] = read[k];
-    if ("git_access" in d || "git_servers" in d)
-      Object.assign(
-        d,
-        regleGitDepuis(d, "", () => undefined),
-      );
-    return d;
-  });
+/** `GET /api/admin/executors` : réglages des exécuteurs tels que la sandbox les lit (`section`, `jobs` : les lectures typées de config.json), image effective. */
+export function vueExecuteurs(section: ExecutorsSection, jobs: ReglagesJobs): Dict {
+  const applied = configBacDepuis(section, SILENT);
+  const profils = section.network_profiles.map(profileForConsole);
+  return {
+    config: {
+      limits: { ...section.limits },
+      force_user_docker: section.force_user_docker,
+      idle_kill_hours: section.idle_kill_hours,
+      network_profiles: profils.length > 0 ? profils : [profilIsoleDict()],
+      exec_user: applied.exec_user,
+      runtime: applied.runtime,
+      extra_run_args: applied.extra_run_args,
+      allow_sudo: section.allow_sudo,
+      jobs,
+      disk: diskThresholdsFrom(section.disk),
+    },
+    image: effectiveImage(section.image),
+  };
 }
 
 /** `(v or "").strip()` : un texte, AttributeError (500) pour une autre valeur vraie. */
@@ -301,24 +302,33 @@ const BORNES: readonly [string, number, number][] = [
 
 /** Suite de la validation, sur la section `executors` en place (`cur`) : un champ avancé absent du POST est conservé, l'image tierce aussi. */
 export function configAssainie(nouveau: Dict, cur: unknown, profils: Dict[]): Dict {
-  const execUser = strPy(
-    ouPy(getPy(nouveau, "exec_user", getPy(cur, "exec_user", "10001:10001")), "10001:10001"),
-  ).trim();
+  if (cur !== undefined && cur !== null && !estDict(cur))
+    throw new Error("the executors section of config.json is not an object");
+  const stored = configFileOf({ executors: cur }).executors;
+  const storedRaw = (cle: string): unknown =>
+    estDict(cur) && Object.hasOwn(cur, cle) ? cur[cle] : undefined;
+  const execUser = strPy(ouPy(getPy(nouveau, "exec_user", stored.exec_user), "10001:10001")).trim();
   if (!EXEC_USER_RE.test(execUser))
     throw new HttpError(400, "exec_user doit être au format UID:GID (ex. 10001:10001)");
-  const brutSudo = getPy(nouveau, "allow_sudo", getPy(cur, "allow_sudo", true));
+  const brutSudo = getPy(nouveau, "allow_sudo", stored.allow_sudo);
   if (typeof brutSudo !== "boolean") throw new HttpError(400, "allow_sudo doit valoir true ou false");
   const sudo = brutSudo;
   if (!sudo && /^0+:/u.test(execUser))
     throw new HttpError(400, "exec_user root refusé : sudo n'est pas permis dans les sandboxes");
+  const keepRuntime = !Object.hasOwn(nouveau, "runtime") && stored.runtime === UNREADABLE;
   const runtime = safeSlice(
-    strPy(ouPy(getPy(nouveau, "runtime", getPy(cur, "runtime", "")), "")).trim(),
+    strPy(ouPy(getPy(nouveau, "runtime", stored.runtime === UNREADABLE ? "" : stored.runtime), "")).trim(),
     0,
     64,
   );
   if (runtime && !RUNTIME_RE.test(runtime))
     throw new HttpError(400, "runtime invalide (lettres, chiffres, . _ - uniquement)");
-  const brutsExtra = getPy(nouveau, "extra_run_args", ouPy(getPy(cur, "extra_run_args"), []));
+  const keepExtra = !Object.hasOwn(nouveau, "extra_run_args") && stored.extra_run_args === UNREADABLE;
+  const brutsExtra = getPy(
+    nouveau,
+    "extra_run_args",
+    stored.extra_run_args === UNREADABLE ? [] : stored.extra_run_args,
+  );
   if (!Array.isArray(brutsExtra)) throw new HttpError(400, "extra_run_args doit être une liste de chaînes");
   const extra: string[] = [];
   for (const x of brutsExtra) {
@@ -352,16 +362,17 @@ export function configAssainie(nouveau: Dict, cur: unknown, profils: Dict[]): Di
     allow_sudo: sudo,
     network_profiles: profils,
   };
+  // A stored value the sandbox cannot read is written back as stored when the request does not name the key.
+  if (keepRuntime) assainie["runtime"] = storedRaw("runtime");
+  if (keepExtra) assainie["extra_run_args"] = storedRaw("extra_run_args");
   const jobs = getPy(nouveau, "jobs", null);
-  if (jobs !== null) poserCle(assainie, "jobs", assainirReglagesJobs(jobs));
-  else if (estDict(cur) && estDict(getPy(cur, "jobs")))
-    poserCle(assainie, "jobs", reglagesJobsDepuis(getPy(cur, "jobs")));
+  if (jobs !== null) assainie["jobs"] = assainirReglagesJobs(jobs);
+  else if (estDict(storedRaw("jobs"))) assainie["jobs"] = reglagesJobsDepuis(storedRaw("jobs"));
   const disque = getPy(nouveau, "disk", null);
-  if (disque !== null) poserCle(assainie, "disk", assainirSeuilsDisque(disque));
-  else if (estDict(cur) && estDict(getPy(cur, "disk")))
-    poserCle(assainie, "disk", seuilsDisqueDepuis(getPy(cur, "disk")));
-  const image = configuredImage(getPy(cur, "image"));
-  if (image !== DEFAULT_IMAGE) poserCle(assainie, "image", image);
+  if (disque !== null) assainie["disk"] = assainirSeuilsDisque(disque);
+  else if (estDict(storedRaw("disk"))) assainie["disk"] = diskThresholdsFrom(stored.disk);
+  const image = effectiveImage(stored.image);
+  if (image !== DEFAULT_IMAGE) assainie["image"] = image;
   for (const [cle, bas, haut] of BORNES) {
     const v = limites[cle] ?? 0;
     if (v < bas || v > haut) throw new HttpError(400, `${cle} doit être entre ${bas} et ${haut}`);
@@ -374,19 +385,19 @@ export function configAssainie(nouveau: Dict, cur: unknown, profils: Dict[]): Di
 /** `_find_stale_network_containers` : conteneurs en marche (relevés par l'hôte d'outils) dont le réseau (`elpis.netcfg`), la version des options (`elpis.spec`), le durcissement (`elpis.durci`) ou, quand `domaines` donne la résolution du moment d'un profil, les adresses épinglées de ses domaines (`elpis.resolved`) ne suivent plus les réglages ; toute erreur → `[]`. */
 export async function conteneursPerimes(
   acteur: Acteur | undefined,
-  profils: readonly Dict[],
+  profils: readonly ProfilReseau[],
   reglagesDe: (uid: number) => Promise<StoredSettings>,
   profilDe: (reglages: StoredSettings) => string,
   sudo: boolean,
   domaines: Readonly<Record<string, Readonly<Record<string, string[] | null>>>> = {},
 ): Promise<Dict[]> {
   try {
-    const parId = new Map<string, ProfilReseau>(profils.map((p) => [strPy(p["id"]), profilReseauDepuis(p)]));
+    const parId = new Map<string, ProfilReseau>(profils.map((p) => [p.id, p]));
     const releve = await appelerConsole(acteur, "GET", "/api/internal/sandboxes/running", { delaiS: 30 });
-    const lignes = getPy(releve, "containers");
-    if (!Array.isArray(lignes)) return [];
+    const lignes = runningContainerRows(releve);
+    if (lignes === null) return [];
     const perimes: Dict[] = [];
-    for (const parts of lignes as string[][]) {
+    for (const parts of lignes) {
       const [
         nomConteneur = "",
         uidTexte = "",
@@ -397,13 +408,8 @@ export async function conteneursPerimes(
         resolu = "",
       ] = parts;
       const etiquette = brut.trim();
-      let uid: number;
-      try {
-        uid = intPy(uidTexte);
-      } catch (e) {
-        if (estErreurPython(e, "ValueError")) continue;
-        throw e;
-      }
+      const uid = labelUserId(uidTexte);
+      if (uid === null) continue;
       const profil = parId.get(profilDe(await reglagesDe(uid))) ?? parId.get("isolated");
       if (profil === undefined) continue;
       const options = spec === RUN_SPEC && durci === (!sudo || profilFiltre(profil) ? "1" : "0");
@@ -568,8 +574,7 @@ export async function gcIdleContainers(acteur: Acteur | undefined, idleKillHours
       `/api/internal/sandboxes/gc?idle_kill_hours=${encodeURIComponent(String(idleKillHours))}`,
       { delaiS: 330 },
     );
-    const arretes = getPy(r, "stopped");
-    return Array.isArray(arretes) ? arretes.map((n) => strPy(n)) : [];
+    return stoppedContainerNames(r);
   } catch (e) {
     if (e instanceof HttpError) return [];
     throw e;

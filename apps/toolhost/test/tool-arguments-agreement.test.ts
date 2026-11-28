@@ -2,6 +2,7 @@
 /** apps/toolhost/test/tool-arguments-agreement.test.ts — the argument schema of every git, browser, office and skill_run tool agrees with the JSON Schema published to the model. */
 import type { Dict } from "@elpis/common";
 import type { ToolDefinition } from "@elpis/mcp-tools";
+import { parseToolArguments } from "@elpis/mcp-tools";
 import { argumentsDisagreements } from "@elpis/mcp-tools/test";
 import { describe, expect, it } from "vitest";
 
@@ -10,6 +11,7 @@ import { outilsGit } from "../src/mcp/git/famille";
 import { familleOffice } from "../src/mcp/office/famille";
 import { ClientRappel } from "../src/rappel";
 import { familleSkillRun } from "../src/mcp/skill-run/outil";
+import { skillRunScriptArgumentsSchema } from "../src/mcp/skill-run/skill-run-arguments-schema";
 import { configTest, journalMuet } from "./aides";
 
 const rappel = new ClientRappel({ appUrl: "", jeton: "", journal: journalMuet });
@@ -45,4 +47,18 @@ describe("argument schemas agree with the published tool definitions", () => {
         expect(unexpected, tool.nom).toEqual([]);
       }
     });
+});
+
+describe("narrower than the published schema, on purpose", () => {
+  it("skill_run: `args` items and `env` values are text or a finite number, which the published schema does not say", () => {
+    const base = { name: "n", script: "s" };
+    for (const extra of [{ args: ["a", 1] }, { env: { A: "1", B: 2 } }])
+      expect(
+        parseToolArguments("skill_run_script", skillRunScriptArgumentsSchema, { ...base, ...extra }).ok,
+      ).toBe(true);
+    for (const extra of [{ args: [true] }, { args: [null] }, { env: { A: [1] } }, { env: { A: {} } }])
+      expect(
+        parseToolArguments("skill_run_script", skillRunScriptArgumentsSchema, { ...base, ...extra }).ok,
+      ).toBe(false);
+  });
 });

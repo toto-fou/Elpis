@@ -6,6 +6,7 @@ import { pyJsonLoads } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { afterEach, describe, expect, it } from "vitest";
 
+import type { StoredChat } from "../../src/chat/stockage";
 import { PRUNE_CLEARED_MARKER, userSuffixSig } from "../../src/context/elagage";
 import { caption } from "../../src/images/messages";
 import { LlmTarget } from "../../src/llm/cible";
@@ -48,9 +49,27 @@ const V = pyJsonLoads(
 const E = V.entrees as Record<string, Dict[] & unknown[]>;
 const S = V.sorties;
 
+/** Recorded text rows whose content is not text: they pin Python's `str()` spelling (`5`, `{'a': 1}`), by index. */
+const RETIRED_TEXT_ROWS: Readonly<Record<number, string>> = {
+  3: "a number as content: Python's str() spelling; a content is text or parts",
+  4: "an object as content: Python's str() spelling; a content is text or parts",
+};
+/** Cells of the first recorded payload that pin Python truthiness of a flag (`1`, `"oui"`); the interface sends `true`. */
+const RETIRED_FLAG_CELLS = ["tool_history_delta", "thinkingTruncated"] as const;
+
 describe("payload client et greffe d'un tour stoppé", () => {
   it("normalisation : rôles et contenus valides, copies aux champs bornés (fichiers, jalons, pied, images)", () => {
-    expect(E["payloads"]!.map((p) => normalizeClientMessages(p))).toStrictEqual(S["normalises"]);
+    const expected = (S["normalises"] as [Dict[], Dict[]][]).map(([filtered, persisted], i) => [
+      filtered,
+      persisted.map((m, j) =>
+        i === 0 && j === 2
+          ? Object.fromEntries(
+              Object.entries(m).filter(([k]) => !(RETIRED_FLAG_CELLS as readonly string[]).includes(k)),
+            )
+          : m,
+      ),
+    ]);
+    expect(E["payloads"]!.map((p) => normalizeClientMessages(p))).toStrictEqual(expected);
   });
 
   it("greffe : même position, même question, même texte ou marqueur ; sinon rien", () => {
@@ -144,7 +163,8 @@ describe("expansion vers le modèle", () => {
   });
 
   it("texte d'un message, dernière question, questions récentes", () => {
-    const obtenu = (E["textes"] as unknown[]).map((t) => [
+    const rows = (E["textes"] as unknown[]).filter((_t, i) => !Object.hasOwn(RETIRED_TEXT_ROWS, i));
+    const obtenu = rows.map((t) => [
       msgText(t),
       lastUserText([{ role: "user", content: t }]),
       recentUserText(
@@ -156,7 +176,7 @@ describe("expansion vers le modèle", () => {
         3,
       ),
     ]);
-    expect(obtenu).toStrictEqual(S["textes"]);
+    expect(obtenu).toStrictEqual(S["textes"]!.filter((_t, i) => !Object.hasOwn(RETIRED_TEXT_ROWS, i)));
   });
 });
 
@@ -225,7 +245,11 @@ describe("messages persistés", () => {
     ).toStrictEqual(S["fc"]);
     expect(
       (E["suffixes"] as Dict[]).map((s) =>
-        suffixeQuestion(s["messages"] as L, (s["chat"] as Dict | null) ?? null, s["suffixe"] as Dict),
+        suffixeQuestion(
+          s["messages"] as L,
+          (s["chat"] as Pick<StoredChat, "llm_user_suffixes"> | null) ?? null,
+          s["suffixe"] as { text?: string },
+        ),
       ),
     ).toStrictEqual(S["suffixes"]);
     expect(

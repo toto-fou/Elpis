@@ -67,7 +67,7 @@ export interface Outcome {
 }
 
 /** An outcome with the reply as sent and the JSON files left in the account's folder, by name. */
-export interface Played extends Outcome {
+interface Played extends Outcome {
   raw: string;
   files: Record<string, string>;
 }

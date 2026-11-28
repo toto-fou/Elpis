@@ -3211,12 +3211,12 @@
   },
   "packages/browser/src/ax.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 1
     }
   },
   "packages/browser/src/client.ts": {
     "elpis/no-python-shim": {
-      "count": 10
+      "count": 8
     }
   },
   "packages/browser/src/index.ts": {
@@ -3241,7 +3241,7 @@
   },
   "packages/browser/src/url.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 1
     }
   },
   "packages/browser/test/client.test.ts": {

@@ -1,11 +1,9 @@
 // SPDX-License-Identifier: MIT
 /** packages/browser/src/client.ts — client du service navigateur (port des fonctions de llm_core/tools/firefox_tools.py) : propriétaire imposé à chaque requête, enveloppes d'erreur, rognage des résultats, DSL des cibles. */
 import {
-  clesOrdonnees,
   estDict,
   estErreurPython,
   intPy,
-  poserCle,
   pyJsonDumps,
   pyJsonLoads,
   quotePy,
@@ -15,6 +13,7 @@ import {
   safeSlice,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
+import { envInt, integerFromText } from "@elpis/config";
 import { clipText, err } from "@elpis/mcp-tools";
 
 import { requeteService } from "./mode";
@@ -96,11 +95,10 @@ const CODES_MESSAGE: readonly (readonly [RegExp, string])[] = [
 ];
 
 /** Code d'une erreur du TS : code déjà propre gardé, motif connu (message avec donnée), sinon slug du message fixe. */
-export function codeNavigateur(msg: unknown): string {
-  const texte = strPy(msg);
-  if (/^[a-z][a-z0-9_]{0,39}$/u.test(texte)) return texte;
-  for (const [motif, code] of CODES_MESSAGE) if (motif.test(texte)) return code;
-  const slug = texte
+export function codeNavigateur(msg: string): string {
+  if (/^[a-z][a-z0-9_]{0,39}$/u.test(msg)) return msg;
+  for (const [motif, code] of CODES_MESSAGE) if (motif.test(msg)) return code;
+  const slug = msg
     .toLowerCase()
     .replace(SLUG, "_")
     .replace(/^_+|_+$/gu, "")
@@ -110,13 +108,13 @@ export function codeNavigateur(msg: unknown): string {
 
 /** `_err` : code stable (`codeNavigateur`, écart voulu au slug Python pour les messages porteurs de données), message sans ANSI, correctif. */
 export function errPw(
-  msg: unknown,
+  msg: string,
   hint: string | null = "",
   options: { code?: string; message?: string; fix?: string | null; [cle: string]: unknown } = {},
 ): Dict {
   const { code, message, fix, ...contexte } = options;
   const correctif = (fix ? fix : hint) || null;
-  return err(code || codeNavigateur(msg), sansAnsi(message || strPy(msg)), { ...contexte, fix: correctif });
+  return err(code || codeNavigateur(msg), sansAnsi(message || msg), { ...contexte, fix: correctif });
 }
 
 // Erreur sans code d'un service ancien : motif connu, sinon `browser_error` (jamais un morceau du message).
@@ -141,10 +139,9 @@ function contexteDuService(c: Record<string, unknown>): Dict {
   return out;
 }
 
-/** `PLAYWRIGHT_RESULT_BUDGET` (24 000 par défaut, 4 000 au moins), lu à l'appel ; une valeur illisible lève comme `int()`. */
+/** `PLAYWRIGHT_RESULT_BUDGET` (24 000 par défaut, 4 000 au moins), lu à l'appel ; une valeur illisible est ignorée (avertissement). */
 export function budgetResultat(): number {
-  const brut = process.env["PLAYWRIGHT_RESULT_BUDGET"] ?? "24000";
-  return Math.max(4000, intPy(brut || 24000));
+  return Math.max(4000, envInt(process.env, "PLAYWRIGHT_RESULT_BUDGET") ?? 24000);
 }
 
 function longueurJson(obj: unknown): number | null {
@@ -165,9 +162,7 @@ export function clipResult(obj: unknown, strCap = 2000): unknown {
     if (profondeur > 12) return o;
     if (typeof o === "string") return o.length > strCap ? clipText(o, strCap, { label: "field" }) : o;
     if (estDict(o)) {
-      const d: Dict = {};
-      for (const k of clesOrdonnees(o)) poserCle(d, k, parcourir(o[k], profondeur + 1));
-      return d;
+      return Object.fromEntries(Object.entries(o).map(([k, v]) => [k, parcourir(v, profondeur + 1)]));
     }
     if (Array.isArray(o)) return o.map((v) => parcourir(v, profondeur + 1));
     return o;
@@ -310,7 +305,7 @@ export class ClientNavigateur {
     if (!o.owner) throw new Error("client du service navigateur sans propriétaire");
     this.owner = o.owner;
     this.service = o.service;
-    this.delaiS = o.delaiS ?? intPy(process.env["PLAYWRIGHT_TIMEOUT"] ?? "10");
+    this.delaiS = o.delaiS ?? envInt(process.env, "PLAYWRIGHT_TIMEOUT") ?? 10;
     this.captures = o.captures === true;
     this.vision = o.vision === true;
   }
@@ -509,12 +504,10 @@ export function parseTargetDsl(target: string): Dict {
     const v = morceau.slice(i + 1).replace(/\\\|/gu, "|");
     if (!DSL_KEYS.has(k)) continue;
     if (k !== "nth") out[k] = v;
-    else
-      try {
-        out[k] = intPy(v.trim());
-      } catch (e) {
-        if (!estErreurPython(e, "TypeError", "ValueError")) throw e;
-      }
+    else {
+      const n = integerFromText(v);
+      if (n !== undefined) out[k] = n;
+    }
   }
   return out;
 }
@@ -522,7 +515,10 @@ export function parseTargetDsl(target: string): Dict {
 /** `_dsl_to_selector` : sélecteur Playwright unique (ref, test_id, css, xpath, label, placeholder, texte, nom), `""` sinon. */
 export function dslToSelector(target: string): string {
   const d = parseTargetDsl(target);
-  const v = (k: string): string => (veritePy(d[k]) ? strPy(d[k]) : "");
+  const v = (k: string): string => {
+    const x = d[k];
+    return typeof x === "string" ? x : "";
+  };
   if (v("ref")) return `ref:${v("ref")}`;
   if (v("test_id")) return `[data-testid="${v("test_id")}"]`;
   if (v("css")) return v("css");

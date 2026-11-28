@@ -9,7 +9,7 @@ import type * as Config from "@elpis/config";
 import { describe, expect, it, vi } from "vitest";
 
 import { hostAddresses, jugeRelaisBac } from "../src/url";
-import type { HoteNavigateur } from "../src/url";
+import type { HoteNavigateur, ProfilRelais } from "../src/url";
 
 const vive = vi.hoisted(() => ({ valeur: [] as unknown, panne: false }));
 vi.mock("@elpis/config", async (original) => ({
@@ -37,7 +37,7 @@ const resoudre = async (nom: string): Promise<string[]> => {
   if (adresses === undefined) throw new Error(`getaddrinfo ENOTFOUND ${nom}`);
   return adresses;
 };
-const ouvert = (): { id: string; mode: string; ips: never[]; domains: never[]; ports: never[] } => ({
+const ouvert = (): ProfilRelais => ({
   id: "web",
   mode: "bridge",
   ips: [],

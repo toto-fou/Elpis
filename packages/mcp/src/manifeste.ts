@@ -4,15 +4,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 
-import {
-  comparePointsDeCode,
-  ErreurPython,
-  urlsplit,
-  urlunsplit,
-  estDict,
-  reprPy,
-  trimEndChars,
-} from "@elpis/common";
+import { comparePointsDeCode, urlsplit, urlunsplit, estDict, reprPy, trimEndChars } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config, parseJsonPy } from "@elpis/config";
 
@@ -1106,9 +1098,8 @@ export function load(force = false): Manifest {
       m = construire(synthetiser(warnings), "synthesized", p, mtime, warnings, errors);
     } else {
       if (!estDict(raw))
-        throw new ErreurPython(
-          "AttributeError",
-          `'${Array.isArray(raw) ? "list" : raw === null ? "NoneType" : typeof raw}' object has no attribute 'get'`,
+        throw new Error(
+          `the manifest must hold an object, got ${Array.isArray(raw) ? "a list" : raw === null ? "null" : typeof raw}`,
         );
       m = construire(raw, "file", p, mtime, warnings, errors, text);
       for (const w of errors) log().warn(`schéma : ${w}`);

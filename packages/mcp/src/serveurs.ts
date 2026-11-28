@@ -2,13 +2,11 @@
 /** packages/mcp/src/serveurs.ts — serveurs MCP des comptes : bibliothèque partagée (admin, en base) et serveurs perso ; leurs secrets (jeton, en-têtes, variables) forment un secret du coffre par serveur, relu à chaque connexion, jamais renvoyé au navigateur ; reprise des anciens champs (Fernet, clair). */
 import {
   ErreurLecturePy,
-  ErreurPython,
   strPy,
   veritePy,
   ErreurCle,
   estDict,
   lire,
-  nomTypePy,
   poserCle,
   reprPy,
   texteNet,
@@ -116,7 +114,7 @@ function quatreVingtsPremiers(raw: unknown): unknown[] {
   if (Array.isArray(raw)) return raw.slice(0, MAX_PAIRS * 4);
   if (typeof raw === "string") return [];
   if (estDict(raw)) throw new ErreurCle(`slice(None, ${MAX_PAIRS * 4}, None)`);
-  throw new ErreurPython("TypeError", `'${nomTypePy(raw)}' object is not subscriptable`);
+  throw new Error(`a list of pairs is expected, got ${typeof raw}`);
 }
 
 /** Liste client → paires propres ; `strict` lève `InvalidPair` sur un nom refusé ; doublons : la dernière valeur gagne, la première place reste. */

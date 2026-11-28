@@ -511,3 +511,11 @@ describe("keys the consumers read are in the schemas", () => {
       expect(Object.keys(serverEntrySchema.shape)).toContain(key);
   });
 });
+
+describe("a manifest that is readable JSON but not an object", () => {
+  it("is refused with a sentence naming what it holds", () => {
+    expect(() => loadText("[]")).toThrow("the manifest must hold an object, got a list");
+    expect(() => loadText("null")).toThrow("the manifest must hold an object, got null");
+    expect(() => loadText("5")).toThrow("the manifest must hold an object, got number");
+  });
+});

@@ -102,6 +102,9 @@ function issue(f: () => unknown): Issue {
   } catch (e) {
     if (e instanceof HttpError) return { http: [e.statusCode, e.detail] };
     if (e instanceof ErreurPython || e instanceof ErreurCle) return { erreur: e.name };
+    // The vector records Python's TypeError for a pair list that is not a list; the code raises a plain Error with a sentence.
+    if (e instanceof Error && e.message.startsWith("a list of pairs is expected, got "))
+      return { erreur: "TypeError" };
     throw e;
   }
 }

@@ -75,11 +75,6 @@ function serveurIntegre(cfg: ConfigMcp): boolean {
   return cfg["command"] === BUILTIN_SENTINEL || cfg["identity"] === "meta";
 }
 
-/** The text a config entry holds under a key, empty when it holds none. */
-function textOf(v: unknown): string {
-  return typeof v === "string" ? v : "";
-}
-
 /** Name of a server for the messages that name it. */
 function serverName(cfg: ConfigMcp, fallback: string): string {
   return typeof cfg["name"] === "string" ? cfg["name"] : fallback;
@@ -118,12 +113,14 @@ export function expandBuiltinConfigs(configs: readonly unknown[] | null | undefi
     }
     const seule = developpees.filter((e) => e["command"] === BUILTIN_SENTINEL).length === 1;
     for (let e of developpees) {
-      const cle = textOf(e["manifest"]) || textOf(e["command"]);
+      const entryKey = [e["manifest"], e["command"]].find((v) => typeof v === "string" && v !== "");
+      const cle = typeof entryKey === "string" ? entryKey : "";
       if (vus.has(cle)) continue;
       vus.add(cle);
       if (e["command"] === BUILTIN_SENTINEL) {
         e = { ...cfg, ...e };
-        if (seule) e["name"] = textOf(cfg["name"]) !== "" ? cfg["name"] : e["name"];
+        if (seule)
+          e["name"] = typeof cfg["name"] === "string" && cfg["name"] !== "" ? cfg["name"] : e["name"];
       }
       out.push(e);
     }

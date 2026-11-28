@@ -17,7 +17,7 @@ import type {
   ToolPolicy,
 } from "./category-registry-schema";
 import { manifesteMcp } from "./ports";
-import { readToolDescriptors, toolAnnotationsOf, toolMeta } from "./tool-descriptor-schema";
+import { readToolDescriptors, toolAnnotationsOf, toolMeta, toolText } from "./tool-descriptor-schema";
 import type { ToolDescriptor } from "./tool-descriptor-schema";
 
 /** What the panel shows of a tool; an absent field is one the tool does not declare. */
@@ -39,12 +39,7 @@ const STATIC_DISPLAY: Readonly<Record<string, Readonly<Dict>>> = {
 const GENERIC_DISPLAY = { icon: "ph-package", color: "slate", hidden: false } as const;
 const DISK_TTL_SEC = 5;
 
-/** The text when it is a non-empty string, else `fallback`. */
-function textOr(v: unknown, fallback: string): string {
-  return typeof v === "string" && v !== "" ? v : fallback;
-}
-
-/** `" ".join(s.split())[:n]`: runs of white space become one space, cut in UTF-16 units (never inside a surrogate pair). */
+/** `s` with each run of white space (Unicode White_Space) as one space, cut at `n` UTF-16 units (never inside a surrogate pair). */
 function resumer(s: string, n: number): string {
   return safeSlice(
     s
@@ -125,37 +120,18 @@ function lireCache(): CategoryRegistry | null {
   }
 }
 
-/** `category` of a descriptor's `_meta`, else the one FastMCP nests under `_fastmcp`; an empty text is no category. */
-function declaredCategory(meta: Dict): unknown {
-  const own = meta["category"];
-  if (own !== undefined && own !== null && own !== "") return own;
-  const fastmcp = meta["_fastmcp"];
-  return estDict(fastmcp) ? fastmcp["category"] : undefined;
-}
-
-/** Catégorie d'un outil et descripteur d'affichage expédié (`meta.category`), sinon le premier tag trié. */
+/** Category of a tool and the display descriptor it ships (`_meta.category`: a name, or an object with a name). */
 export function extractCategory(tool: ToolDescriptor): [string, Dict | null] | [null, null] {
-  const meta = toolMeta(tool);
-  if (meta !== null) {
-    const cat = declaredCategory(meta);
-    if (estDict(cat) && typeof cat["name"] === "string" && cat["name"] !== "")
-      return [cat["name"].trim().toLowerCase(), cat];
-    if (typeof cat === "string" && cat.trim()) return [cat.trim().toLowerCase(), null];
-  }
-  const tags = Array.isArray(tool.tags) ? tool.tags : [];
-  const liste = tags
-    .filter((t): t is string => typeof t === "string" && t.trim() !== "")
-    .map((t) => t.trim().toLowerCase())
-    .sort(comparePointsDeCode);
-  const connu = liste.find((t) => Object.hasOwn(STATIC_DISPLAY, t));
-  if (connu !== undefined) return [connu, null];
-  return liste.length > 0 ? [liste[0] ?? "", null] : [null, null];
+  const cat = toolMeta(tool)?.["category"];
+  if (estDict(cat) && typeof cat["name"] === "string" && cat["name"] !== "")
+    return [cat["name"].trim().toLowerCase(), cat];
+  if (typeof cat === "string" && cat.trim()) return [cat.trim().toLowerCase(), null];
+  return [null, null];
 }
 
-/** A flag a descriptor declares: a JSON boolean, or 0/1; anything else is not a flag. */
+/** A flag a server declares: a JSON boolean; anything else is not a flag. */
 function declaredFlag(v: unknown): boolean | undefined {
-  if (typeof v === "boolean") return v;
-  return v === 1 || v === 0 ? v === 1 : undefined;
+  return typeof v === "boolean" ? v : undefined;
 }
 
 /** A policy flag; one that is no flag takes the restrictive value, with one throttled warning naming the key. */
@@ -172,13 +148,13 @@ export function extractAnnotations(tool: ToolDescriptor): ToolAnnotations {
   const out: ToolAnnotations = {};
   const titre = ann["title"];
   if (typeof titre === "string" && titre !== "") out.title = resumer(titre, 80);
-  const declared = ann["readOnlyHint"] ?? ann["read_only_hint"];
+  const declared = ann["readOnlyHint"];
   if (declared !== undefined && declared !== null) {
     const flag = declaredFlag(declared);
     if (flag === undefined)
       warnThrottled(
-        "[tools] readOnlyHint is not a boolean, the tool is not read-only",
-        new Error(`tool '${tool.name}'`),
+        "[tools] a readOnlyHint is not a boolean, the tool is not read-only",
+        new Error("readOnlyHint"),
       );
     out.read_only = flag ?? false;
   }
@@ -209,13 +185,11 @@ function normaliserPolitique(cle: keyof ToolPolicy, v: unknown): ToolPolicy {
 
 const POLICY_KEYS = ["timeout_s", "serial", "replay_safe", "prune", "deny_for"] as const;
 
-/** `meta.policy` déclaré par le serveur (timeout, sériel, rejeu, élagage, rôles exclus), clés inconnues ignorées. */
+/** `_meta.policy` déclaré par le serveur (timeout, sériel, rejeu, élagage, rôles exclus), clés inconnues ignorées. */
 export function extractPolicy(tool: ToolDescriptor): ToolPolicy {
   const meta = toolMeta(tool);
   if (meta === null) return {};
-  const own = meta["policy"];
-  const fastmcp = meta["_fastmcp"];
-  const pol = own !== undefined && own !== null ? own : estDict(fastmcp) ? fastmcp["policy"] : undefined;
+  const pol = meta["policy"];
   if (!estDict(pol)) return {};
   let out: ToolPolicy = {};
   for (const cle of POLICY_KEYS) {
@@ -226,6 +200,11 @@ export function extractPolicy(tool: ToolDescriptor): ToolPolicy {
   return out;
 }
 
+/** A label, icon or colour a category ships: text, or the default when it is none (an empty text is kept). */
+function displayText(v: unknown, fallback: string): string {
+  return typeof v === "string" ? v : fallback;
+}
+
 /** Descripteur canonique d'une catégorie : expédié, sinon table statique, sinon générique ; `tools` à remplir. */
 export function normalizeDescriptor(name: string, shipped: Dict | null | undefined): CategoryDescriptor {
   const s = shipped ?? {};
@@ -234,9 +213,9 @@ export function normalizeDescriptor(name: string, shipped: Dict | null | undefin
   const masque = Object.hasOwn(s, "hidden") ? s["hidden"] === true : statique["hidden"] === true;
   return {
     name,
-    label: textOr(s["label"], textOr(statique["label"], name)),
-    icon: textOr(s["icon"], textOr(statique["icon"], GENERIC_DISPLAY.icon)),
-    color: textOr(s["color"], textOr(statique["color"], GENERIC_DISPLAY.color)),
+    label: displayText(s["label"], displayText(statique["label"], name)),
+    icon: displayText(s["icon"], displayText(statique["icon"], GENERIC_DISPLAY.icon)),
+    color: displayText(s["color"], displayText(statique["color"], GENERIC_DISPLAY.color)),
     hidden: masque,
     tools: [],
   };
@@ -292,8 +271,8 @@ export function ingestTools(
   const toolAnnotations = new Map<string, ToolAnnotations>();
   for (const tool of readToolDescriptors(tools ?? [], source ?? "")) {
     const tname = tool.name;
-    if (typeof tool.description === "string" && tool.description !== "")
-      toolDescriptions.set(tname, resumer(tool.description, 220));
+    const description = toolText(tool, "description");
+    if (description !== null && description !== "") toolDescriptions.set(tname, resumer(description, 220));
     const pol = extractPolicy(tool);
     if (Object.keys(pol).length > 0) toolPolicy.set(tname, pol);
     const ann = extractAnnotations(tool);

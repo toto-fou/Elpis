@@ -85,6 +85,7 @@ import { agentEpingle, CODE_REFUS, fetchPar, MESSAGE_REFUS } from "@elpis/http";
 import type { VerdictHote } from "@elpis/http";
 import type { Dict } from "@elpis/common";
 import { idText } from "../../context/history-message";
+import { toolText } from "../tool-descriptor-schema";
 import type { ToolDescriptor } from "../tool-descriptor-schema";
 
 const log = journal("mcp");
@@ -301,16 +302,12 @@ export function sanitizeSchemaForGrammar(node: unknown): unknown {
 
 /** Outil MCP → entrée `tools[]` OpenAI : schéma normalisé (`type`/`properties` par défaut), description surchargée par `context_config`. */
 export function mcpToolToOpenai(tool: ToolDescriptor): Dict {
-  const schema = estDict(tool.inputSchema)
-    ? tool.inputSchema
-    : estDict(tool.input_schema)
-      ? tool.input_schema
-      : {};
+  const schema = estDict(tool.inputSchema) ? tool.inputSchema : {};
   const parameters = sanitizeSchemaForGrammar(schema);
   const propre: Dict = estDict(parameters) ? { ...parameters } : {};
   if (!Object.hasOwn(propre, "type")) propre["type"] = "object";
   if (!Object.hasOwn(propre, "properties")) propre["properties"] = {};
-  let description = tool.description ?? "";
+  let description = toolText(tool, "description") ?? "";
   if (tool.name !== "unknown") {
     try {
       description = CTX.toolDescription(tool.name, description);
@@ -411,7 +408,7 @@ const ListeOutilsPermissive = z.looseObject({
 /** What a listed tool must hold: a name and an input schema that is an object (boolean sub-schemas inside are fine). */
 const ListedTool = z.looseObject({ name: z.string(), inputSchema: z.record(z.string(), z.unknown()) });
 
-/** The tools of a page that read, as the server sent them; each other one is skipped with one throttled warning naming the server and the position. */
+/** The tools of a page that read, as the server sent them; each other one is skipped (one warning per server per minute, naming the position). */
 function listedTools(
   page: readonly unknown[],
   server: string,
@@ -423,8 +420,10 @@ function listedTools(
       out.push({ raw: item, name: r.data.name, outputSchema: item["outputSchema"] });
     else
       warnThrottled(
-        `[mcp] tool of '${server}' not listed (position ${position})`,
-        new Error(`unreadable at ${r.success ? "(root)" : r.error.issues[0]?.path.join(".") || "(root)"}`),
+        `[mcp] tool of '${server}' not listed`,
+        new Error(
+          `position ${position}, unreadable at ${r.success ? "(root)" : r.error.issues[0]?.path.join(".") || "(root)"}`,
+        ),
       );
   });
   return out;
@@ -1367,15 +1366,15 @@ export function pickToolPayload(resultat: ToolCallResult): unknown {
       return { ...decode, ok: false };
     return { ok: false, error: safeSlice(txt, 0, 2000) };
   }
-  const [premier, ...suite] = contenu;
-  if (premier === undefined) return resultat.structuredContent ?? contenu;
-  if (suite.length === 0) {
-    if (!isTextBlock(premier)) return contentBlockText(premier);
+  const [first, ...rest] = contenu;
+  if (first === undefined) return resultat.structuredContent ?? contenu;
+  if (rest.length === 0) {
+    if (!isTextBlock(first)) return contentBlockText(first);
     try {
-      return parseJsonPy(premier.text);
+      return parseJsonPy(first.text);
     } catch (e) {
       if (!(e instanceof SyntaxError || e instanceof ErreurLecturePy)) throw e;
-      return premier.text;
+      return first.text;
     }
   }
   return contenu.map((item) => (isTextBlock(item) ? item.text : contentBlockText(item))).join("\n\n");

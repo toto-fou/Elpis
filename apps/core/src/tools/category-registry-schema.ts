@@ -30,9 +30,6 @@ export type CategoryDescriptor = z.output<typeof categoryDescriptorSchema>;
 
 const descriptorsSchema = z.record(z.string(), categoryDescriptorSchema);
 const toolToCategorySchema = z.record(z.string(), z.string());
-const toolDescriptionsSchema = z.record(z.string(), z.string());
-const toolPolicyTableSchema = z.record(z.string(), toolPolicySchema);
-const toolAnnotationsTableSchema = z.record(z.string(), toolAnnotationsSchema);
 
 export interface CategoryRegistry {
   descriptors: Record<string, CategoryDescriptor>;
@@ -57,18 +54,40 @@ function keyOr<S extends z.ZodType>(
   return undefined;
 }
 
+/** A table keyed by tool name, read entry by entry: an entry that does not parse is skipped (one throttled warning naming the table, never the entry). */
+function tableOr<S extends z.ZodType>(
+  file: Record<string, unknown>,
+  key: string,
+  entry: S,
+): Record<string, z.output<S>> | undefined {
+  if (!Object.hasOwn(file, key)) return undefined;
+  const table = file[key];
+  if (!estDict(table)) {
+    warnThrottled("[tools] category registry key unreadable", new Error(`key '${key}' ignored`));
+    return undefined;
+  }
+  const out: [string, z.output<S>][] = [];
+  for (const [name, value] of Object.entries(table)) {
+    const r = entry.safeParse(value);
+    if (r.success) out.push([name, r.data]);
+    else
+      warnThrottled("[tools] category registry entry unreadable", new Error(`an entry of '${key}' skipped`));
+  }
+  return Object.fromEntries(out);
+}
+
 /** The registry of a cache file; null when the file holds no readable `descriptors` and `tool_to_category` (the registry is then unknown, never "everything filtered"). */
 export function parseCategoryRegistry(raw: unknown): CategoryRegistry | null {
   if (!estDict(raw)) return null;
   const descriptors = descriptorsSchema.safeParse(raw["descriptors"]);
   const toolToCategory = toolToCategorySchema.safeParse(raw["tool_to_category"]);
   if (!descriptors.success || !toolToCategory.success) return null;
-  const annotations = keyOr(raw, "tool_annotations", toolAnnotationsTableSchema);
+  const annotations = tableOr(raw, "tool_annotations", toolAnnotationsSchema);
   return {
     descriptors: descriptors.data,
     tool_to_category: toolToCategory.data,
-    tool_descriptions: keyOr(raw, "tool_descriptions", toolDescriptionsSchema) ?? {},
-    tool_policy: keyOr(raw, "tool_policy", toolPolicyTableSchema) ?? {},
+    tool_descriptions: tableOr(raw, "tool_descriptions", z.string()) ?? {},
+    tool_policy: tableOr(raw, "tool_policy", toolPolicySchema) ?? {},
     ...(annotations === undefined ? {} : { tool_annotations: annotations }),
     source: keyOr(raw, "source", z.string()) ?? "live",
   };

@@ -18,7 +18,7 @@ import type { ConfigMcp, PoolMcp, ToolCallResult } from "@elpis/mcp";
 
 import { journal } from "../journal";
 import { extractCategory } from "./categories";
-import { readToolDescriptors, toolAnnotationsOf } from "./tool-descriptor-schema";
+import { readToolDescriptors, toolAnnotationsOf, toolText } from "./tool-descriptor-schema";
 import type { ToolDescriptor } from "./tool-descriptor-schema";
 import { toolTimeoutS } from "./delais";
 import {
@@ -111,11 +111,6 @@ export function clearCache(): void {
   cache.clear();
 }
 
-/** The text when it is a non-empty string. */
-function nonEmptyText(v: unknown): string | null {
-  return typeof v === "string" && v !== "" ? v : null;
-}
-
 /** Nom de composant sans collision entre outils (`[A-Za-z0-9._-]`). */
 function nomComposant(outil: string, genre: string, nom: string): string {
   return (genre ? `${outil}.${genre}.${nom}` : `${outil}.${nom}`).replace(/[^A-Za-z0-9._-]/gu, "_");
@@ -155,8 +150,8 @@ function remonterDefs(schema: Dict, outil: string, genre: string, composants: Di
     );
   };
   for (const [n, d] of Object.entries(defs)) composants[nomComposant(outil, genre, n)] = reecrire(d);
-  const reecrit = reecrire(copie);
-  return estDict(reecrit) ? reecrit : {};
+  const rewritten = reecrire(copie);
+  return estDict(rewritten) ? rewritten : {};
 }
 
 /** Résultat non-objet enveloppé par FastMCP (`x-fastmcp-wrap-result`) : `[schéma interne, true]`. */
@@ -229,11 +224,12 @@ export function buildSpec(
     } else schemaOk = { description: 'Tool result (JSON; plain text under "text").' };
 
     const ann = toolAnnotationsOf(t) ?? {};
-    const titre = nonEmptyText(t.title) ?? nonEmptyText(ann["title"]) ?? nom;
+    const annotationTitle = typeof ann["title"] === "string" ? ann["title"] : "";
+    const titre = toolText(t, "title") || annotationTitle || nom;
     const op: Dict = {
       operationId: nom,
       summary: titre,
-      description: nonEmptyText(t.description) ?? titre,
+      description: toolText(t, "description") || titre,
       tags: [family],
       requestBody: {
         required: true,

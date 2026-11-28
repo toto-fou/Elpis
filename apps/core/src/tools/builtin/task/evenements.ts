@@ -265,8 +265,8 @@ async function surResultat(r: RunEnfant, ev: Dict): Promise<void> {
   const apercu = apercuMasque(ev["result"] ?? null, 400);
   const correspond = (e: Dict): boolean => {
     if (e["status"] !== "running") return false;
-    const enCours = idText(e["call_id"]);
-    if (cid && enCours !== null) return enCours === cid;
+    const runningId = idText(e["call_id"]);
+    if (cid && runningId !== null) return runningId === cid;
     return e["tool"] === (ev["name"] ?? null);
   };
   for (let i = r.transcript.length - 1; i >= 0; i--)

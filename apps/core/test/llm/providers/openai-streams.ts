@@ -3,6 +3,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { ThinkTagSplitter } from "../../../src/loop/balises-flux";
+import { nativeJsonSpelling } from "../../vecteurs-moteur";
 import { jetons, lignesSse } from "../faux-vllm-sglang";
 import { moteurFrais, urlLlama } from "../moteur-frais";
 import type { Moteur } from "../moteur-frais";
@@ -683,7 +684,7 @@ export function describeReplays(title: string, cases: readonly Case[]): void {
         const got = await replay(c.base, c.alter(BASES[c.base]));
         expect(got.result).toEqual({ ...base.result, ...c.expect.result });
         expect(got.events).toEqual(c.expect.events ?? base.events);
-        expect(got.error).toEqual(c.expect.error ?? null);
+        expect(nativeJsonSpelling(got.error)).toEqual(nativeJsonSpelling(c.expect.error ?? null));
         expect(got.slot).toEqual(c.expect.slot ?? null);
       });
   });

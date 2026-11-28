@@ -94,8 +94,9 @@ table(
     false: cachedTokens(false),
     "empty array": cachedTokens([]),
     "empty object": cachedTokens({}),
-    "NaN literal": cachedTokens(Number.NaN),
-    "Infinity literal": cachedTokens(Infinity),
+    // Changed: a bare NaN or Infinity makes the line no JSON; it is skipped with a trace, as a truncated line is.
+    "NaN literal": NO_USAGE,
+    "Infinity literal": NO_USAGE,
     "number beyond float range": cachedTokens(Infinity),
     "integer beyond 2^53": cachedTokens(9007199254740992),
   },
@@ -116,8 +117,9 @@ table(CASES, "timings cache_n", "llamacpp", (v) => set(USAGE_AT, ["timings", "ca
   false: { result: { usage: LLAMA_USAGE, timings: {} } },
   "empty array": { result: { usage: LLAMA_USAGE, timings: {} } },
   "empty object": { result: { usage: LLAMA_USAGE, timings: {} } },
-  "NaN literal": { result: { usage: LLAMA_USAGE, timings: {} } },
-  "Infinity literal": { result: { usage: LLAMA_USAGE, timings: {} } },
+  // Changed: a bare NaN or Infinity makes the line no JSON; it is skipped with a trace, as a truncated line is.
+  "NaN literal": NO_USAGE,
+  "Infinity literal": NO_USAGE,
   "number beyond float range": { result: { usage: LLAMA_USAGE, timings: {} } },
   "integer beyond 2^53": { result: { usage: LLAMA_USAGE, timings: {} } },
 });

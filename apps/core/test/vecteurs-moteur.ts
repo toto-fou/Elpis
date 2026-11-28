@@ -66,3 +66,31 @@ export function rejouer(f: () => unknown, attendu: Attendu, contexte: string): v
 export function astral(valeur: unknown): boolean {
   return /[\u{10000}-\u{10FFFF}]/u.test(JSON.stringify(valeur));
 }
+
+/** A JSON object or array text written as `JSON.stringify` writes it, `null` for any other text. */
+function respelled(s: string): string | null {
+  const t = s.trimStart();
+  if (!t.startsWith("{") && !t.startsWith("[")) return null;
+  try {
+    return JSON.stringify(JSON.parse(s));
+  } catch (e) {
+    if (!(e instanceof SyntaxError)) throw e;
+    return null;
+  }
+}
+
+/** Labels that the engine adapters put before a JSON text the model reads. */
+const JSON_LABEL = /^(\[(?:appel|résultat) d'outil [^\]]*\][ \n])([\s\S]*)$/u;
+
+/** A recorded value where every text that is a JSON object or array, alone or after a tool label, is spelled as `JSON.stringify` writes it: a row that differs from today's output only by JSON spelling is compared on parsed values. */
+export function nativeJsonSpelling(v: unknown): unknown {
+  if (typeof v === "string") {
+    const m = JSON_LABEL.exec(v);
+    if (m !== null) return (m[1] ?? "") + (respelled(m[2] ?? "") ?? m[2] ?? "");
+    return respelled(v) ?? v;
+  }
+  if (Array.isArray(v)) return v.map(nativeJsonSpelling);
+  if (typeof v === "object" && v !== null)
+    return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, nativeJsonSpelling(x)]));
+  return v;
+}

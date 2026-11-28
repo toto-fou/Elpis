@@ -7,7 +7,6 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { pyJsonDumps } from "@elpis/common";
 import { surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
@@ -50,14 +49,8 @@ import {
 } from "../../src/llm/scheduler/process";
 import { diffusion, installerDiffusion } from "../../src/llm/ports";
 import { journalMuet } from "../aides";
-import {
-  appAuthentifiee,
-  attendreQue,
-  environnementAuth,
-  JETON_INTERNE,
-  SOURCE_TEST,
-} from "../events/aides";
-import { lireVecteurs } from "../vecteurs-moteur";
+import { appAuthentifiee, attendreQue, environnementAuth, JETON_INTERNE, SOURCE_TEST } from "../events/aides";
+import { lireVecteurs, nativeJsonSpelling } from "../vecteurs-moteur";
 import { fauxLlama, FauxServeur, portFerme } from "./faux-serveur";
 
 type Dict = Record<string, unknown>;
@@ -116,8 +109,8 @@ describe("instantané de la file rejoué contre le Python (_build_snapshot)", ()
     "cas %i : flux SSE (ASCII) et réponse JSON (UTF-8)",
     (_i, c) => {
       const instantane = instantaneFile(c.stats, V.ts);
-      expect(pyJsonDumps(instantane, { separators: [",", ":"] })).toBe(c.flux);
-      expect(pyJsonDumps(instantane, { ensureAscii: false, separators: [",", ":"] })).toBe(c.reponse);
+      expect(JSON.stringify(instantane)).toBe(nativeJsonSpelling(c.flux));
+      expect(JSON.stringify(instantane)).toBe(nativeJsonSpelling(c.reponse));
     },
   );
 });

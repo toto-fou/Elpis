@@ -23,14 +23,14 @@ describe("engine request body", () => {
   it("compact UTF-8: non-ASCII as is, long and small numbers", () => {
     const body = { s: "é ✓ 😀", i: 1, n: 1.5, big: 1e21, small: 1e-7, safe: 2 ** 53 + 2 };
     expect(corpsJsonSortant(body).toString("utf8")).toBe(
-      '{"s":"é ✓ 😀","i":1,"n":1.5,"big":1000000000000000000000,"small":1e-07,"safe":9007199254740994}',
+      '{"s":"é ✓ 😀","i":1,"n":1.5,"big":1e+21,"small":1e-7,"safe":9007199254740994}',
     );
   });
 
   it("a non-finite number and a lone surrogate", () => {
-    expect(thrown(() => corpsJsonSortant({ t: Number.NaN }))).toBe("RangeError");
-    expect(thrown(() => corpsJsonSortant({ t: Infinity }))).toBe("RangeError");
-    expect(thrown(() => corpsJsonSortant({ s: "a\ud800b" }))).toBe("UnicodeEncodeError");
+    expect(corpsJsonSortant({ t: Number.NaN }).toString("utf8")).toBe('{"t":null}');
+    expect(corpsJsonSortant({ t: Infinity }).toString("utf8")).toBe('{"t":null}');
+    expect(corpsJsonSortant({ s: "a\ud800b" }).toString("utf8")).toBe('{"s":"a\\ud800b"}');
   });
 });
 
@@ -38,7 +38,7 @@ describe("engine reply read as JSON", () => {
   it("a float written 1.0, a long integer, a bare NaN, text that is not JSON", () => {
     expect(reponse('{"a": 1.0, "s": "é"}').json()).toStrictEqual({ a: 1, s: "é" });
     expect(reponse('{"n": 12345678901234567890}').json()).toStrictEqual({ n: 12345678901234567000 });
-    expect(reponse('{"a": NaN}').json()).toStrictEqual({ a: Number.NaN });
+    expect(thrown(() => reponse('{"a": NaN}').json())).toBe("SyntaxError");
     expect(thrown(() => reponse("{").json())).toBe("SyntaxError");
   });
 });
@@ -46,14 +46,12 @@ describe("engine reply read as JSON", () => {
 describe("stream error body (what the failure taxonomy reads)", () => {
   it("non-ASCII message and a numeric code", () => {
     const e = sseError({ message: "modèle absent", code: 404, type: "not_found" });
-    expect(e.response?.text).toBe(
-      '{"error": {"message": "modèle absent", "code": 404, "type": "not_found"}}',
-    );
+    expect(e.response?.text).toBe('{"error":{"message":"modèle absent","code":404,"type":"not_found"}}');
   });
 });
 
 describe("Anthropic stream lines", () => {
-  it("a line with a bare NaN is decoded; a line that is not JSON is skipped", async () => {
+  it("a line with a bare NaN and a line that is not JSON are skipped", async () => {
     const lines = ['data: {"a": NaN}', "data: {", 'data: {"n": 1.0}'];
     const resp = {
       aiterLines: async function* () {
@@ -62,7 +60,7 @@ describe("Anthropic stream lines", () => {
     };
     const out: unknown[] = [];
     for await (const v of iterSse(resp)) out.push(v);
-    expect(out).toStrictEqual([{ a: Number.NaN }, { n: 1 }]);
+    expect(out).toStrictEqual([{ n: 1 }]);
   });
 });
 
@@ -80,13 +78,13 @@ describe("Anthropic messages without tools: tool results that are no text", () =
         role: "user",
         content: [
           { type: "text", text: "q" },
-          { type: "text", text: '[résultat d\'outil t]\n{"ok": true, "v": "é", "f": 2.5}' },
+          { type: "text", text: '[résultat d\'outil t]\n{"ok":true,"v":"é","f":2.5}' },
         ],
       },
     ]);
   });
 
-  it("tool call arguments text with a bare NaN is decoded into the tool input", () => {
+  it("tool call arguments text with a bare NaN is kept raw in the tool input", () => {
     const [, msgs] = toAnthropicMessages([
       { role: "user", content: "q" },
       {
@@ -97,7 +95,7 @@ describe("Anthropic messages without tools: tool results that are no text", () =
     ]);
     expect(msgs[1]).toStrictEqual({
       role: "assistant",
-      content: [{ type: "tool_use", id: "c1", name: "t", input: { x: Number.NaN, y: 1 } }],
+      content: [{ type: "tool_use", id: "c1", name: "t", input: { _raw: '{"x": NaN, "y": 1.0}' } }],
     });
   });
 });

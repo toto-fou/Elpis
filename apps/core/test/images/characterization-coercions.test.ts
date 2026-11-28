@@ -826,9 +826,9 @@ describe("accounts, groups and stored rows", () => {
     const [items, suivant, total] = await listImages(t.base, uid, { limit: 2 });
     expect(tab([...items.map((i) => [i]), [suivant, total]])).toMatchInlineSnapshot(`
       "
-      {"id":"dddddddddddddddddddddddddddddddd","url":"/api/images/...(44)","thumb_url":"/api/images/...(52)","width":8,"height":8,"mime":"image/png","chat_id":"chat-1","prompt":"p","model":"m","created_at":300.0}
-      {"id":"cccccccccccccccccccccccccccccccc","url":"/api/images/...(44)","thumb_url":"/api/images/...(52)","width":8,"height":8,"mime":"image/png","chat_id":null,"prompt":"","model":"","created_at":200.0}
-      200.0  ->  3
+      {"id":"dddddddddddddddddddddddddddddddd","url":"/api/images/...(44)","thumb_url":"/api/images/...(52)","width":8,"height":8,"mime":"image/png","chat_id":"chat-1","prompt":"p","model":"m","created_at":300}
+      {"id":"cccccccccccccccccccccccccccccccc","url":"/api/images/...(44)","thumb_url":"/api/images/...(52)","width":8,"height":8,"mime":"image/png","chat_id":null,"prompt":"","model":"","created_at":200}
+      200  ->  3
       "
     `);
   });

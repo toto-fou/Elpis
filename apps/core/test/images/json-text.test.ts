@@ -121,6 +121,9 @@ describe.each(ENGINES)("stored image parameters and gallery (%s)", (engine) => {
       seed: 42,
       revised_prompt: "un phare à l'aube",
     });
+    expect(row?.params_json).toBe(
+      '{"size":"64x48","provider":"sdcpp","negative_prompt":"flou, nuit étoilée","steps":0,"edit":false,"seed":42,"revised_prompt":"un phare à l\'aube"}',
+    );
     const [items] = await listImages(base, 1);
     expect(items.map((i) => [Number(i["created_at"]), i["revised_prompt"], i["seed"]])).toEqual([
       [row?.created_at, "un phare à l'aube", 42],
@@ -151,6 +154,7 @@ describe("old key removed from the configuration copy", () => {
     expect(await retirerCleHeritee()).toEqual([copy]);
     const text = readFileSync(copy, "utf-8");
     expect(text).toContain("Génération");
+    expect(text.endsWith("}\n")).toBe(true);
     expect(JSON.parse(text)).toEqual({ image: { label: "Génération" }, ratio: 1, big: 12345, list: [0.5] });
     expect(text.startsWith('{\n  "image": {\n    "label": "Génération"\n  },\n')).toBe(true);
   });

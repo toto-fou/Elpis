@@ -338,6 +338,18 @@ const executors = section({
   network_mode: text(""),
   network_allowlist: list(TEXT_FORM, "expected text"),
   disk: section({ warn_pct: int(85), refuse_pct: int(97) }),
+  // Limits of the background jobs: the defaults and bounds belong to apps/core, an unset key is `null` there.
+  jobs: section({
+    max_per_chat: intOrUnset(),
+    max_per_user: intOrUnset(),
+    max_depth: intOrUnset(),
+    wakes_per_hour: intOrUnset(),
+    max_runtime_h: intOrUnset(),
+    event_max_bytes: intOrUnset(),
+    wake_max_bytes: intOrUnset(),
+    wake_concurrency: intOrUnset(),
+    retention_days: intOrUnset(),
+  }),
 });
 
 const desktopTarget = z.object(
@@ -579,6 +591,8 @@ const app = section({
   sandbox_quota_mb: int(5120),
   /** Folder of uploaded files, relative to the project root. */
   upload_dir: text("user_db/uploads"),
+  /** Whether the chat offers the model selector to every account. */
+  enable_model_selector: flag(false),
   context_config_path: text("packages/config/context_config.json"),
   system_prompts: section({
     default: text("system_prompts/CHATBOT_SYSTEM.md"),
@@ -785,6 +799,15 @@ export const configFileSchema = z.object({
     user_max: failClosed(int(10), 0),
   }),
   memory: section({ enabled: flag(true), memory_char_limit: int(2200), user_char_limit: int(1375) }),
+  welcome: section({
+    scene: section({
+      mascottes_on: flag(true),
+      mascottes_actives: list(TEXT_FORM, "expected text"),
+      // The empty text is a value (no default mascot).
+      mascotte_defaut: textAsWritten(null),
+    }),
+  }),
+  app_info: section({ name: text("") }),
   security,
   image,
   voice,

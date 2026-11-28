@@ -318,7 +318,7 @@ function operation(op: unknown[], racine: string): () => Promise<unknown> {
     case "add_file":
       return () => addUserSkillFile(chemin(a[0]) ?? "", s(1), s(2), s(3));
     case "find_dir":
-      return () => findUserSkillDir(chemin(a[0]) ?? "", a[1]);
+      return () => findUserSkillDir(chemin(a[0]) ?? "", s(1));
     case "ensure_store":
       return () => ensureUserSkillsStore(chemin(a[0]) ?? "", chemin(a[1]));
     case "sync_mirror":

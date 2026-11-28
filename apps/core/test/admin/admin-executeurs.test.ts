@@ -51,7 +51,6 @@ import { DEFAUTS_JOBS } from "../../src/jobs/reglages";
 import { remplacerBase } from "../../src/base";
 import { composer } from "../../src/composition";
 import { creerFamilleAdminExecuteurs } from "../../src/admin/routes-executeurs";
-import { oublierHotes } from "../../src/relay/hotes";
 import { creerAppToolhost } from "../../../toolhost/src/app";
 import { delaisDocker, routesConsole } from "../../../toolhost/src/sandbox/console";
 import { configParDefaut } from "../../../toolhost/src/config";
@@ -59,6 +58,7 @@ import { appTest, journalMuet, lignesAuditRecentes } from "../aides";
 import { FauxServeur } from "../llm/faux-serveur";
 import type { RequeteRecue } from "../llm/faux-serveur";
 import { configuredImage, executorsSection, profilReseauDepuis } from "@elpis/sandbox/test";
+import { oublierManifeste } from "@elpis/mcp";
 
 type Dict = Record<string, unknown>;
 
@@ -478,7 +478,7 @@ describe.each(MOTEURS)("famille /api/admin des exécuteurs et hôtes d'outils (%
     process.env["APP_MCP_MANIFEST"] = path.join(d, "mcp.json");
     process.env["ELPIS_AUDIT_DIR"] = path.join(d, "audit");
     oublierConfigurationAudit();
-    oublierHotes();
+    oublierManifeste();
     restaurer = surchargerConfig({
       CONFIG_JSON_PATH: path.join(d, "config.json"),
       SANDBOX_DIR: path.join(d, "sb"),
@@ -521,7 +521,7 @@ describe.each(MOTEURS)("famille /api/admin des exécuteurs et hôtes d'outils (%
     await hoteOutils.close();
     restaurer();
     remplacerBase(undefined);
-    oublierHotes();
+    oublierManifeste();
     await hotes.arreter();
     await t.fermer();
     rmSync(d, { recursive: true, force: true });
@@ -1039,7 +1039,7 @@ describe.each(MOTEURS)("famille /api/admin des exécuteurs et hôtes d'outils (%
       expect((await etat()).corps["remote_toolhosts"]).toBe(false);
       const declarer = (hotesOutils: Dict): void => {
         preparer("MCP", { toolHosts: hotesOutils, mcpServers: {} });
-        oublierHotes();
+        oublierManifeste();
       };
       declarer({ main: { url: "{h}" }, voisin: { url: "http://192.0.2.10:8765" } });
       expect((await etat()).corps["remote_toolhosts"]).toBe(false);

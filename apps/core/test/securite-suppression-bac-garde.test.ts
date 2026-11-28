@@ -19,8 +19,8 @@ import { creerFauxDocker } from "@elpis/sandbox/test";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { oublierConfigurationAudit } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { oublierManifeste } from "@elpis/mcp";
 
-import { oublierHotes } from "../src/relay/hotes";
 import { MOTEURS, ouvrirConsole } from "./admin/aides-bac";
 import type { ConsoleDeTest } from "./admin/aides-bac";
 import { FauxToolhost, JETON } from "./relay/aides";
@@ -57,7 +57,7 @@ async function hoteDistant(): Promise<FauxToolhost> {
     }),
   );
   process.env["APP_MCP_MANIFEST"] = manifeste;
-  oublierHotes();
+  oublierManifeste();
   return distant;
 }
 
@@ -78,7 +78,7 @@ describe.each(MOTEURS)("compte supprimé : espace de travail jamais hérité (%s
     invalidateConfigCache();
     reglagesBac.attenteCreationMs = 0;
     process.env["APP_MCP_MANIFEST"] = join(tmp, "absent.json");
-    oublierHotes();
+    oublierManifeste();
     c = await ouvrirConsole(["pgarde"], moteur);
     compte = c.ids.get("pgarde") ?? 0;
   });
@@ -96,7 +96,7 @@ describe.each(MOTEURS)("compte supprimé : espace de travail jamais hérité (%s
     vi.unstubAllEnvs();
     if (manifesteAvant === undefined) delete process.env["APP_MCP_MANIFEST"];
     else process.env["APP_MCP_MANIFEST"] = manifesteAvant;
-    oublierHotes();
+    oublierManifeste();
     rmSync(tmp, { recursive: true, force: true });
   });
 

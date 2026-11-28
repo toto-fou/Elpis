@@ -138,6 +138,15 @@ describe.each(MOTEURS)("résolveur git et routes internes du bac (%s)", (moteur)
       ...(corps !== undefined ? { payload: JSON.stringify(corps) } : {}),
     });
 
+  it("quota du bac : une panne de la base n'est pas « aucune surcharge » (500, l'hôte lit un quota inconnu)", async () => {
+    await t.base.run("ALTER TABLE users RENAME TO users_away");
+    try {
+      expect((await appeler("GET", "/api/internal/sandbox/quota?user_id=2")).statusCode).toBe(500);
+    } finally {
+      await t.base.run("ALTER TABLE users_away RENAME TO users");
+    }
+  });
+
   it("quota du bac : surcharge du compte, sinon null ; jeton de service exigé", async () => {
     await t.base.run("UPDATE users SET settings_json=? WHERE id=?", [
       JSON.stringify({ sandbox_quota_mb: 250 }),

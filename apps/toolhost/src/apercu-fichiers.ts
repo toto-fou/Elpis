@@ -28,7 +28,7 @@ const ROOT_WALK_MAX = 8;
 const INTROUVABLE_A_LA_LECTURE = new Set(["not_found", "is_dir", "not_file", "too_large", "outside_root"]);
 const CORS: Readonly<Record<string, string>> = { "access-control-allow-origin": "*" };
 const UTF8 = new TextDecoder("utf-8", { ignoreBOM: true });
-// Forme émise par main (`makePreviewToken`) ; main accepte aussi blancs et chiffres Unicode (`int()`), jamais réinjectés ici.
+// Form issued by main (`makePreviewToken`); main accepts only this canonical spelling.
 const JETON_CANONIQUE = /^[0-9]+-[0-9]+-[0-9a-f]{32}$/u;
 
 /** Dossier de travail du compte sur l'hôte (`_get_work_path`) et agent de son conteneur (`agent_for`). */

@@ -1,0 +1,1 @@
+- The account routes read the session user id like the access guard does (a positive whole number, never text), `GET /api/settings` reads the welcome scene, the assistant name and the model selector through the config.json schema, and a stored welcome mascot that is not text falls back to the instance default.

@@ -1,48 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/loop/contrat-resultat.ts — un résultat d'outil dénote-t-il un échec, et de l'outil lui-même ? Source unique (boucle, compression, sous-agents). */
-import { estDict } from "@elpis/common";
+import { estDict, parseStoredJson } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-
-const CONSTANTES_PY = ["-Infinity", "Infinity", "NaN"] as const;
-const NOMBRE = /-?(?:0|[1-9]\d*)(\.\d+)?([eE][-+]?\d+)?/y;
-const MAX_CHIFFRES_INT = 4300;
-
-/** `json.loads` réduit à la structure : NaN et ±Infinity hors chaîne valent `null`, un entier de plus de 4 300 chiffres lève (comme `int()`). */
-function chargerJsonPy(texte: string): unknown {
-  if (!/NaN|Infinity|\d{4301}/.test(texte)) return JSON.parse(texte);
-  let sortie = "";
-  let debut = 0;
-  let i = 0;
-  while (i < texte.length) {
-    const c = texte.charAt(i);
-    if (c === '"') {
-      i++;
-      while (i < texte.length && texte.charAt(i) !== '"') i += texte.charAt(i) === "\\" ? 2 : 1;
-      i++;
-      continue;
-    }
-    const constante = CONSTANTES_PY.find((m) => texte.startsWith(m, i));
-    if (constante !== undefined) {
-      sortie += texte.slice(debut, i) + "null";
-      i += constante.length;
-      debut = i;
-      continue;
-    }
-    if (c === "-" || (c >= "0" && c <= "9")) {
-      NOMBRE.lastIndex = i;
-      const m = NOMBRE.exec(texte);
-      if (m !== null) {
-        const entier = m[1] === undefined && m[2] === undefined;
-        if (entier && m[0].replace("-", "").length > MAX_CHIFFRES_INT)
-          throw new RangeError("Exceeds the limit (4300 digits)");
-        i = NOMBRE.lastIndex;
-        continue;
-      }
-    }
-    i++;
-  }
-  return JSON.parse(sortie + texte.slice(debut));
-}
 
 let dernier: { texte: string; d: Dict | null } | null = null;
 
@@ -52,8 +11,9 @@ function analyser(contenu: unknown): Dict | null {
   if (dernier?.texte === contenu) return dernier.d;
   let valeur: unknown;
   try {
-    valeur = chargerJsonPy(contenu);
-  } catch {
+    valeur = parseStoredJson(contenu);
+  } catch (e) {
+    if (!(e instanceof SyntaxError)) throw e;
     valeur = null;
   }
   dernier = { texte: contenu, d: estDict(valeur) ? valeur : null };

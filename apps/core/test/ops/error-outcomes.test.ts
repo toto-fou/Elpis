@@ -1,0 +1,137 @@
+// SPDX-License-Identifier: MIT
+/** apps/core/test/ops/error-outcomes.test.ts — what an administrator gets from the backup, restore and database-switch refusals that are raised as errors: the message and the way it leaves the function, never the error class. */
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { surchargerConfig, invalidateConfigCache } from "@elpis/config";
+import { initialiserBase, ouvrirBase } from "@elpis/db";
+import type { Base } from "@elpis/db";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+import { writeDatabaseConfig } from "../../src/ops/bascule";
+import { makeBackupZip } from "../../src/ops/sauvegarde";
+import {
+  rsyncPasswordPath,
+  runTest,
+  saveRemoteConfig,
+  storeRsyncPassword,
+  storeSshKey,
+} from "../../src/ops/sauvegarde-distante";
+
+let root: string;
+let base: Base;
+let restore: () => void;
+
+beforeEach(async () => {
+  root = mkdtempSync(join(tmpdir(), "elpis-error-outcomes-"));
+  mkdirSync(join(root, "user_db"));
+  writeFileSync(join(root, "config.json"), "{}");
+  restore = surchargerConfig({
+    CONFIG_JSON_PATH: join(root, "config.json"),
+    DB_PATH: join(root, "user_db", "app.db"),
+    DB_BACKEND: "sqlite",
+    PROJECT_ROOT: root,
+    SANDBOX_DIR: join(root, "sb"),
+    MCP_SERVERS_DIR: join(root, "mcp"),
+    SKINS_DIR: join(root, "skins"),
+    USER_SKILLS_DIR: join(root, "skills"),
+  });
+  invalidateConfigCache();
+  base = ouvrirBase({ backend: "sqlite", path: join(root, "user_db", "app.db") });
+  await initialiserBase(base);
+});
+
+afterEach(async () => {
+  await base.fermer();
+  restore();
+  invalidateConfigCache();
+  rmSync(root, { recursive: true, force: true });
+});
+
+describe("secrets of the remote backup", () => {
+  it("a password holding a line break is refused with its French sentence, nothing written", () => {
+    expect(() => storeRsyncPassword("a\nb")).toThrow("Le mot de passe ne peut pas contenir de saut de ligne");
+    expect(() => storeRsyncPassword("a\rb")).toThrow("Le mot de passe ne peut pas contenir de saut de ligne");
+    expect(readdirSync(join(root, "user_db")).filter((n) => n.startsWith(".backup_rsync"))).toEqual([]);
+  });
+
+  it("a lone surrogate in a password or a key is refused with the encoder's sentence, nothing written", () => {
+    expect(() => storeRsyncPassword("pa\ud800ss")).toThrow(
+      "'utf-8' codec can't encode character '\\ud800' in position 2: surrogates not allowed",
+    );
+    expect(() => storeRsyncPassword("a\ud800\ud801")).toThrow(
+      "'utf-8' codec can't encode characters in position 1-2: surrogates not allowed",
+    );
+    expect(() => storeSshKey("-----BEGIN PRIVATE KEY-----\n\ud800", join(root, "cle"))).toThrow(
+      "'utf-8' codec can't encode character '\\ud800' in position 28: surrogates not allowed",
+    );
+    expect(readdirSync(join(root, "user_db")).filter((n) => n.startsWith(".backup_rsync"))).toEqual([]);
+  });
+
+  it("a stored rsync password that is not UTF-8 makes the connection test fail with the decoder's sentence", async () => {
+    await saveRemoteConfig({
+      enabled: true,
+      connector: "rsync",
+      host: "sauvegarde.lan",
+      user: "elpis",
+      remote_path: "/srv/sauvegardes",
+    });
+    writeFileSync(rsyncPasswordPath(), Buffer.from([0xff, 0xfe, 0x41]));
+    await expect(runTest()).rejects.toThrow(`'utf-8' codec can't decode ${rsyncPasswordPath()}`);
+  });
+});
+
+describe("database switch", () => {
+  it("a stored generation that is not an integer refuses the switch and leaves config.json untouched", async () => {
+    const texte = '{"database": {"generation": "deux"}}';
+    writeFileSync(join(root, "config.json"), texte);
+    invalidateConfigCache();
+    await expect(writeDatabaseConfig({ backend: "sqlite" }, true)).rejects.toThrow(
+      "database.generation is not an integer",
+    );
+    expect(readFileSync(join(root, "config.json"), "utf-8")).toBe(texte);
+  });
+
+  it("the same stored generation refuses a staged (not switched) target after the target is written under `pending`", async () => {
+    writeFileSync(join(root, "config.json"), '{"database": {"generation": "deux"}}');
+    invalidateConfigCache();
+    await expect(writeDatabaseConfig({ backend: "sqlite" }, false)).rejects.toThrow(
+      "database.generation is not an integer",
+    );
+    expect(JSON.parse(readFileSync(join(root, "config.json"), "utf-8"))).toEqual({
+      database: { generation: "deux", pending: { backend: "sqlite" } },
+    });
+  });
+
+  it("an integer, integer text or an absent generation is read and incremented", async () => {
+    writeFileSync(join(root, "config.json"), '{"database": {"generation": "4"}}');
+    invalidateConfigCache();
+    expect(await writeDatabaseConfig({ backend: "sqlite" }, true)).toBe(5);
+    writeFileSync(join(root, "config.json"), "{}");
+    invalidateConfigCache();
+    expect(await writeDatabaseConfig({ backend: "sqlite" }, true)).toBe(1);
+  });
+});
+
+describe("backup of a file with an impossible date", () => {
+  it("a modification time beyond what a calendar holds fails the backup with the platform's sentence, no archive left", async () => {
+    const fichier = join(root, "user_db", "lointain.txt");
+    writeFileSync(fichier, "x");
+    utimesSync(fichier, 1e13, 1e13);
+    const dossier = join(root, "archives");
+    mkdirSync(dossier);
+    await expect(makeBackupZip(base, "db", { dossier })).rejects.toThrow(
+      "timestamp out of range for platform time_t",
+    );
+    expect(readdirSync(dossier)).toEqual([]);
+  });
+});

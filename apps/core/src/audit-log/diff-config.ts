@@ -4,14 +4,13 @@ import { createHash } from "node:crypto";
 
 import { estDict, pyJsonDumps } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { masquerArgv, masquerCommandeShell } from "@elpis/security";
-
-import { estSecretMasque, MASQUE_SECRET, sameValue } from "../admin/config";
+import { estSecretMasque, sameValue } from "../admin/config";
 import {
+  isCommandKey,
   isSecretContainer,
-  isSecretKeyName,
   maskedAt,
-  MOTIF_SECRET,
+  presentedArgv,
+  presentedText,
   secretLevel,
 } from "../admin/config-secrets";
 
@@ -19,12 +18,6 @@ export const DIFF_MAX = 50;
 /** Budget des changements sérialisés (octets UTF-8) : la ligne du journal reste sous 4096 octets avec son enveloppe. */
 export const DIFF_OCTETS_MAX = 3000;
 const LONGUEUR_MAX = 200;
-/** Listes ou textes lus comme une ligne de commande (`--token X`, `--password=X`). */
-const COMMANDES = new Set(["args", "argv", "command", "cmd"]);
-/** Paramètre d'URL (`?token=…`, `&api_key=…`, `#access_token=…`), et noms courts de secrets propres aux URL. */
-const PARAMETRE_URL = /([?&#;])([^=&#?;\s]+)=([^&#;\s]*)/gu;
-const PARAMETRE_SECRET = /^(?:key|sig|signature)$/iu;
-
 /** Masquage : 2 = toute valeur non vide, 1 = textes, listes et objets non vides, 0 = aucun. */
 type Niveau = 0 | 1 | 2;
 
@@ -43,45 +36,6 @@ const json = (v: unknown): string => pyJsonDumps(v, { ensureAscii: false, sortKe
 const octets = (v: unknown): number =>
   Buffer.byteLength(pyJsonDumps(v, { ensureAscii: false, sortKeys: true, separators: [",", ":"] }), "utf8");
 
-/** Clé dont la valeur est un secret : dernière clé d'un secret connu, ou nom qui ressemble à un secret. */
-const cleSecrete = (cle: string): boolean => isSecretKeyName(cle) || MOTIF_SECRET.test(cle);
-
-/** Texte sans identifiants d'URL : userinfo remplacé par `***` si l'URL se lit, texte entier masqué sinon. */
-function sansIdentifiants(s: string): string {
-  const schema = s.indexOf("://");
-  if (schema === -1 || s.indexOf("@", schema + 3) === -1) return s;
-  let u: URL;
-  try {
-    u = new URL(s);
-  } catch (e) {
-    if (!(e instanceof TypeError)) throw e;
-    return MASQUE_SECRET;
-  }
-  const identifiants = u.username !== "" || u.password !== "";
-  u.username = "";
-  u.password = "";
-  if (/:\/\/[^/?#]*@/u.test(u.href)) return MASQUE_SECRET;
-  return identifiants ? u.href.replace("://", "://***@") : s;
-}
-
-/** Nom de paramètre décodé (`api%5Fkey`), tel quel s'il ne se décode pas. */
-function nomDecode(nom: string): string {
-  try {
-    return decodeURIComponent(nom.replace(/\+/gu, " "));
-  } catch (e) {
-    if (!(e instanceof URIError)) throw e;
-    return nom;
-  }
-}
-
-/** Texte présentable : identifiants d'URL retirés, valeur des paramètres d'URL au nom de secret remplacée par `***`. */
-function textePresentable(s: string): string {
-  return sansIdentifiants(s).replace(PARAMETRE_URL, (tout, sep: string, nom: string, valeur: string) => {
-    const n = nomDecode(nom);
-    return valeur && (cleSecrete(n) || PARAMETRE_SECRET.test(n)) ? `${sep}${nom}=***` : tout;
-  });
-}
-
 /** Copie présentable : à toute profondeur, secrets masqués selon leur clé, valeurs de `env`/`headers` masquées, lignes de commande et URL nettoyées. */
 function nettoyer(v: unknown, parties: readonly string[], sousConteneur = false): unknown {
   if (estDict(v))
@@ -93,10 +47,10 @@ function nettoyer(v: unknown, parties: readonly string[], sousConteneur = false)
       }),
     );
   if (sousConteneur) return maskedAt(v, 2);
-  const commande = COMMANDES.has(parties.at(-1) ?? "");
-  if (typeof v === "string") return textePresentable(commande ? masquerCommandeShell(v) : v);
+  const commande = isCommandKey(parties.at(-1));
+  if (typeof v === "string") return presentedText(v, commande);
   if (!Array.isArray(v)) return v;
-  if (commande && v.every((x) => typeof x === "string")) return masquerArgv(v).map(textePresentable);
+  if (commande && v.every((x) => typeof x === "string")) return presentedArgv(v);
   return v.map((x) => nettoyer(x, parties));
 }
 

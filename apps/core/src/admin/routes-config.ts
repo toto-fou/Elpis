@@ -162,7 +162,7 @@ function messageDe(e: unknown, chemin: string): string {
 }
 
 /** Text of the file page: as written when nothing in it is masked, else the masked view written as the console writes, or, for a file that is not a JSON object, the text masked from its key names. */
-function shownFileText(contenu: string): string {
+export function shownFileText(contenu: string): string {
   let cfg: unknown;
   try {
     cfg = pyJsonLoads(contenu);

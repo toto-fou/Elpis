@@ -2,6 +2,7 @@
 /** apps/core/src/admin/config-secrets.ts — secrets of config.json as the console shows them: one masking rule shared with the audit log, masked views, and masks restored on save. */
 import { copieDict, estDict } from "@elpis/common";
 import type { Dict } from "@elpis/common";
+import { masquerArgv, masquerCommandeShell } from "@elpis/security";
 
 import { dig, estSecretMasque, MASQUE_SECRET, SECRETS_MASQUES, sameValue } from "./config";
 
@@ -38,11 +39,12 @@ export const NOT_SECRET_SETTINGS: ReadonlySet<string> = new Set([
   "desktop.tool_result_max_tokens",
   "mcp.tokens",
   "security.password_policy",
+  "auth.providers.*.id_token_alg",
 ]);
-/** Last keys of those settings, left readable in a text that does not parse. */
-const NOT_SECRET_KEYS: ReadonlySet<string> = new Set(
-  [...NOT_SECRET_SETTINGS].map((p) => p.split(".").at(-1) ?? ""),
-);
+
+/** Dotted setting of `path`, a list position written `*`. */
+const settingOf = (path: readonly string[]): string =>
+  path.map((p) => (/^\d+$/u.test(p) ? "*" : p)).join(".");
 
 /** Objects whose every value is a secret, their keys readable (environment variables, HTTP headers). */
 const CONTENEURS_SECRETS: ReadonlySet<string> = new Set(["env", "environment", "headers"]);
@@ -54,7 +56,7 @@ export function secretLevel(path: readonly string[], underContainer: boolean): 0
   const key = path.at(-1);
   if (key === undefined) return 0;
   if (underContainer || estSecretMasque(path)) return 2;
-  if (NOT_SECRET_SETTINGS.has(path.join("."))) return 0;
+  if (NOT_SECRET_SETTINGS.has(settingOf(path))) return 0;
   if (isSecretKeyName(key)) return 2;
   return MOTIF_SECRET.test(key) ? 1 : 0;
 }
@@ -76,43 +78,93 @@ function consoleLevel(path: readonly string[], underContainer: boolean, value: u
   return path.join(".") === SCRAPE_TOKEN ? 0 : secretLevel(path, underContainer);
 }
 
-/** A URL's scheme and user, its non-empty password, and its `@` and host. */
-const URL_PASSWORD = /([a-z][a-z0-9+.-]*:\/\/[^\s/?#@:'"]*:)([^\s/?#@'"]+)(@[^\s/?#'"]*)/giu;
+/** Lists or texts read as a command line (`--token X`, `--password=X`). */
+const COMMANDES: ReadonlySet<string> = new Set(["args", "argv", "command", "cmd"]);
+export const isCommandKey = (key: string | undefined): boolean => key !== undefined && COMMANDES.has(key);
+/** A URL parameter (`?token=…`, `&api_key=…`, `#access_token=…`), and the short secret names of URLs. */
+const PARAMETRE_URL = /([?&#;])([^=&#?;\s]+)=([^&#;\s]*)/gu;
+const PARAMETRE_SECRET = /^(?:key|sig|signature)$/iu;
+/** A URL in a text read without its structure. */
+const URL_TEXT = /[a-z][a-z0-9+.-]*:\/\/[^\s'"]+/giu;
+/** The placeholder of a masked part of a text. */
+const TEXT_MASK = "***";
 
-/** `text` with the password of every URL user-info masked, the rest of the URL as written. */
-function maskUrlPasswords(text: string): string {
-  return text.includes("://")
-    ? text.replace(
-        URL_PASSWORD,
-        (_all, head: string, _password: string, tail: string) => `${head}${MASQUE_SECRET}${tail}`,
-      )
-    : text;
+/** A key whose value is a secret: the last key of a known secret, or a name that holds a secret word. */
+const cleSecrete = (cle: string): boolean => isSecretKeyName(cle) || MOTIF_SECRET.test(cle);
+
+/** A URL without its credentials: the user-info replaced by `***` when the URL reads, the whole text masked otherwise. */
+function sansIdentifiants(s: string): string {
+  const schema = s.indexOf("://");
+  if (schema === -1 || s.indexOf("@", schema + 3) === -1) return s;
+  let u: URL;
+  try {
+    u = new URL(s);
+  } catch (e) {
+    if (!(e instanceof TypeError)) throw e;
+    return MASQUE_SECRET;
+  }
+  const identifiants = u.username !== "" || u.password !== "";
+  u.username = "";
+  u.password = "";
+  if (/:\/\/[^/?#]*@/u.test(u.href)) return MASQUE_SECRET;
+  return identifiants ? u.href.replace("://", `://${TEXT_MASK}@`) : s;
 }
 
-/** `text` with each masked URL password taking the one stored for the same user and host in `stored`; `null` when one has none. */
-function restoreUrlPasswords(text: string, stored: unknown): string | null {
-  let missing = false;
-  const restored = text.replace(URL_PASSWORD, (all: string, head: string, password: string, tail: string) => {
-    if (password !== MASQUE_SECRET) return all;
-    const found = new Set<string>();
-    if (typeof stored === "string")
-      for (const m of stored.matchAll(URL_PASSWORD))
-        if (m[1] === head && m[3] === tail && m[2] !== MASQUE_SECRET) found.add(m[2] ?? "");
-    const [only] = found;
-    if (found.size !== 1 || only === undefined) {
-      missing = true;
-      return all;
-    }
-    return `${head}${only}${tail}`;
+/** A URL parameter name decoded (`api%5Fkey`), as written when it does not decode. */
+function nomDecode(nom: string): string {
+  try {
+    return decodeURIComponent(nom.replace(/\+/gu, " "));
+  } catch (e) {
+    if (!(e instanceof URIError)) throw e;
+    return nom;
+  }
+}
+
+/** `s` with the value of every URL parameter of a secret name `***`. */
+function sansParametresSecrets(s: string): string {
+  return s.replace(PARAMETRE_URL, (tout, sep: string, nom: string, valeur: string) => {
+    const n = nomDecode(nom);
+    return valeur && (cleSecrete(n) || PARAMETRE_SECRET.test(n)) ? `${sep}${nom}=${TEXT_MASK}` : tout;
   });
-  return missing ? null : restored;
+}
+
+/** A text as shown: URL credentials and secret URL parameters masked; a command line (`command`) has the values of its secret options masked first. */
+export function presentedText(s: string, command: boolean): string {
+  return sansParametresSecrets(sansIdentifiants(command ? masquerCommandeShell(s) : s));
+}
+
+/** Arguments of a command as shown: the value of each secret option masked, each argument presented. */
+export function presentedArgv(argv: readonly string[]): string[] {
+  return masquerArgv(argv).map((a) => presentedText(a, false));
+}
+
+const isTextList = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every((x) => typeof x === "string");
+
+/** A text, or the arguments of a command, as the console shows them at `path`; the same value when nothing in it is masked. */
+function shownText(value: string | string[], path: readonly string[]): string | string[] {
+  const command = isCommandKey(path.at(-1));
+  if (typeof value === "string") return presentedText(value, command);
+  const shown = presentedArgv(value);
+  return shown.some((x, i) => x !== value[i]) ? shown : value;
+}
+
+/** True when a text that shows no secret still holds a masked part where a secret was (its placeholder would be masked again if it were a value). */
+function holdsMaskedPart(value: string | string[], path: readonly string[]): boolean {
+  if (!sameValue(shownText(value, path), value)) return false;
+  const unmasked =
+    typeof value === "string"
+      ? value.replaceAll(TEXT_MASK, "x")
+      : value.map((x) => x.replaceAll(TEXT_MASK, "x"));
+  return !sameValue(shownText(unmasked, path), unmasked);
 }
 
 /** `value` at `path` as the console shows it; the same value when nothing in it is masked. */
 function shownValue(value: unknown, path: readonly string[], underContainer: boolean): unknown {
   const level = consoleLevel(path, underContainer, value);
   if (level !== 0) return maskedAt(value, level);
-  if (typeof value === "string") return maskUrlPasswords(value);
+  if (typeof value === "string" || (isCommandKey(path.at(-1)) && isTextList(value)))
+    return shownText(value, path);
   if (Array.isArray(value)) {
     const items = value.map((x, i) => shownValue(x, [...path, String(i)], false));
     return items.some((x, i) => x !== value[i]) ? items : value;
@@ -132,7 +184,7 @@ function shownDict(d: Dict, path: readonly string[]): Dict {
   return copy ?? d;
 }
 
-/** Copy where every secret is `MASQUE_SECRET` (`secretLevel`, URL passwords masked in place), but the scrape token; only what changes is copied: floats and big integers stay intact. */
+/** Copy where every secret is masked (`secretLevel` as `MASQUE_SECRET`, URL credentials, secret URL parameters and command options as `***`), but the scrape token; only what changes is copied: floats and big integers stay intact. */
 export function masquerSecrets(cfg: Dict): [Dict, boolean] {
   const shown = shownDict(cfg, []);
   return [shown, shown !== cfg];
@@ -190,13 +242,13 @@ function valueEnd(text: string, start: number): number {
   return text.length;
 }
 
-/** Masking level of a key in a text that does not parse, read from its name alone (a setting that holds no secret, and the scrape token, left readable). */
+/** Masking level of a key in a text that does not parse, read from its name alone (the scrape token left readable). */
 function textLevel(key: string): 0 | 1 | 2 {
   if (isSecretContainer(key) || isSecretKeyName(key)) return key === "scrape_token" ? 0 : 2;
-  return MOTIF_SECRET.test(key) && !NOT_SECRET_KEYS.has(key) ? 1 : 0;
+  return MOTIF_SECRET.test(key) ? 1 : 0;
 }
 
-/** Text of a `config.json` read without its structure: the non-empty value of every secret-named key, and of every `env` or `headers` key, masked whatever its form (at level 1 numbers and booleans kept), and every URL password masked. */
+/** Text of a `config.json` read without its structure: the non-empty value of every secret-named key, and of every `env` or `headers` key, masked whatever its form (at level 1 numbers and booleans kept), every URL's credentials and secret parameters masked. */
 export function masquerSecretsTexte(contenu: string): string {
   let out = "";
   let from = 0;
@@ -210,7 +262,7 @@ export function masquerSecretsTexte(contenu: string): string {
     out += contenu.slice(from, start) + (keep ? value : `"${MASQUE_SECRET}"`);
     from = end;
   }
-  return maskUrlPasswords(out + contenu.slice(from));
+  return sansParametresSecrets((out + contenu.slice(from)).replace(URL_TEXT, sansIdentifiants));
 }
 
 /** Lists of items that the reader also accepts written as one item alone. */
@@ -223,9 +275,13 @@ type MachineIssue =
   | { readonly kind: "unnamed"; readonly position: number }
   | { readonly kind: "missing"; readonly name: string };
 
-/** A mask left without its stored value, and the machine it belongs to when it is a machine's token. */
+/** Why a save is refused at a place: a mask without a stored value (`stored`), a mask where no secret is (`plain`), an address or a text whose masked part changed (`url`, `text`), a token typed for a machine without a unique name (`name`). */
+type UnmatchedReason = "stored" | "plain" | "url" | "text" | "name";
+
+/** A place where a save is refused, and the machine it belongs to when it is a machine's token. */
 export interface UnmatchedMask {
   readonly path: readonly string[];
+  readonly reason: UnmatchedReason;
   readonly machine?: MachineIssue;
 }
 
@@ -263,19 +319,34 @@ function restoreIn(
   machine?: MachineIssue,
 ): unknown {
   const level = consoleLevel(path, underContainer, incoming);
-  if (level !== 0 && incoming !== MASQUE_SECRET) {
-    for (const at of maskPaths(incoming, path)) unmatched.push({ path: at });
+  if (level !== 0) {
+    if (incoming !== MASQUE_SECRET) {
+      for (const at of maskPaths(incoming, path)) unmatched.push({ path: at, reason: "plain" });
+      return incoming;
+    }
+    if (disk !== undefined && maskedAt(disk, level) === MASQUE_SECRET) return disk;
+    unmatched.push(
+      machine !== undefined && path.at(-1) === "agent_token"
+        ? { path, reason: "stored", machine }
+        : { path, reason: "stored" },
+    );
     return incoming;
   }
-  if (level !== 0 && disk !== undefined && maskedAt(disk, level) === MASQUE_SECRET) return disk;
+  if (disk !== undefined) {
+    const shownDisk = shownValue(disk, path, underContainer);
+    if (shownDisk !== disk && sameValue(incoming, shownDisk)) return disk;
+  }
   if (incoming === MASQUE_SECRET) {
-    unmatched.push(machine !== undefined && path.at(-1) === "agent_token" ? { path, machine } : { path });
+    unmatched.push({ path, reason: "plain" });
     return incoming;
   }
-  if (typeof incoming === "string") {
-    const restored = restoreUrlPasswords(incoming, disk);
-    if (restored === null) unmatched.push({ path });
-    return restored ?? incoming;
+  if (typeof incoming === "string" || (isCommandKey(path.at(-1)) && isTextList(incoming))) {
+    if (holdsMaskedPart(incoming, path))
+      unmatched.push({
+        path,
+        reason: typeof incoming === "string" && incoming.includes("://") ? "url" : "text",
+      });
+    return incoming;
   }
   if (Array.isArray(incoming)) restoreItems(incoming, incoming, disk, path, unmatched);
   else if (estDict(incoming) && isItemListPath(path)) restoreItems([incoming], null, disk, path, unmatched);
@@ -295,6 +366,8 @@ function restoreItems(
   items.forEach((item, i) => {
     const at = list === null ? path : [...path, String(i)];
     const match = counterpart(items, i, stored, at);
+    if (isItemListPath(path) && typedTokenWithoutName(items, i))
+      unmatched.push({ path: [...at, "agent_token"], reason: "name" });
     if (estDict(item))
       restoreKeys(
         item,
@@ -345,6 +418,20 @@ function counterpart(
   return items.length === stored.length && sameValue(shownValue(item, at, false), shownValue(same, at, false))
     ? same
     : undefined;
+}
+
+/** True when the machine at `i` has a token typed in but no name of its own. */
+function typedTokenWithoutName(items: readonly unknown[], i: number): boolean {
+  const item = items[i];
+  if (!estDict(item) || !Object.hasOwn(item, "agent_token")) return false;
+  const token = item["agent_token"];
+  const name = nameOf(item);
+  return (
+    typeof token === "string" &&
+    token !== "" &&
+    token !== MASQUE_SECRET &&
+    (name === null || items.filter((x) => nameOf(x) === name).length > 1)
+  );
 }
 
 /** Why the token of the machine at `i` has no stored value. */
@@ -409,7 +496,22 @@ export function unmatchedMaskRefusal(
       return [`Le jeton de la machine « ${machine.name} » doit être saisi de nouveau.`];
     return [];
   });
-  const others = unmatched.filter((u) => u.machine === undefined).map((u) => readable(u.path));
+  if (unmatched.some((u) => u.reason === "name"))
+    sentences.push("Donnez un nom unique à chaque machine avant d'enregistrer son jeton.");
+  for (const u of unmatched)
+    if (u.reason === "plain")
+      sentences.push(`Valeur masquée refusée à ${readable(u.path)} : saisissez la valeur réelle.`);
+    else if (u.reason === "url")
+      sentences.push(
+        `Le secret de l'adresse ${readable(u.path)} doit être saisi de nouveau : l'adresse a changé.`,
+      );
+    else if (u.reason === "text")
+      sentences.push(
+        `Le secret masqué dans ${readable(u.path)} doit être saisi de nouveau : la valeur a changé.`,
+      );
+  const others = unmatched
+    .filter((u) => u.reason === "stored" && u.machine === undefined)
+    .map((u) => readable(u.path));
   if (others.length) sentences.push(`Secret masqué à saisir de nouveau : ${others.join(", ")}.`);
   return sentences.join(" ");
 }

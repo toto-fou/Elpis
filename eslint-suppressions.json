@@ -3074,14 +3074,9 @@
       "count": 2
     }
   },
-  "packages/browser/src/ax.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "packages/browser/src/client.ts": {
     "elpis/no-python-shim": {
-      "count": 7
+      "count": 6
     }
   },
   "packages/browser/src/index.ts": {
@@ -3095,11 +3090,6 @@
     }
   },
   "packages/browser/src/session.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "packages/browser/src/url-session.ts": {
     "elpis/no-python-shim": {
       "count": 1
     }

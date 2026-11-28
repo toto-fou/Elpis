@@ -144,7 +144,7 @@ function categories(req: FastifyRequest): Dict {
     const d: Dict = {};
     for (const [k, v] of Object.entries(c)) if (k !== "tools") d[k] = v;
     const outils = c.tools;
-    d["tools"] = (veritePy(outils) ? [...outils] : []).map((n) => toolInfo(n));
+    d["tools"] = (outils.length > 0 ? [...outils] : []).map((n) => toolInfo(n));
     return d;
   });
   return { ok: true, categories: out };
@@ -158,7 +158,7 @@ function serveursDuManifeste(req: FastifyRequest): Dict {
       name: e.name,
       description: e.description,
       type: e.type,
-      default_on: veritePy(e.default_on_self),
+      default_on: e.default_on_self,
     }));
   return { ok: true, servers };
 }

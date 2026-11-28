@@ -62,7 +62,9 @@ describe("backup of an unreadable folder", () => {
         const zf = await LecteurZip.ouvrir(chemin);
         expect(warn).toHaveBeenCalledWith(expect.stringContaining("entrée(s) ignorée(s)"));
         expect(nom).toMatch(/_incomplet\.zip$/u);
-        expect((await zf.lireNom("backup-warnings.txt")).toString()).toContain(secret);
+        expect((await zf.lireNom("backup-warnings.txt")).toString()).toBe(
+          `Fichiers ignorés (illisibles depuis l'hôte) :\n${secret} — PermissionError: [Errno 13] Permission denied\n`,
+        );
         await zf.fermer();
       } finally {
         chmodSync(secret, 0o700);

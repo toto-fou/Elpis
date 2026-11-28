@@ -361,7 +361,7 @@
   },
   "apps/core/src/ecoute.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 2
     }
   },
   "apps/core/src/events/cron.ts": {
@@ -2946,7 +2946,7 @@
   },
   "packages/browser/src/client.ts": {
     "elpis/no-python-shim": {
-      "count": 6
+      "count": 5
     }
   },
   "packages/browser/src/index.ts": {
@@ -3151,7 +3151,7 @@
   },
   "packages/config/src/brut.ts": {
     "elpis/no-python-shim": {
-      "count": 7
+      "count": 6
     }
   },
   "packages/config/src/config-json.ts": {
@@ -3636,7 +3636,7 @@
   },
   "packages/locks/src/verrou.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 1
     }
   },
   "packages/locks/test/verrou.test.ts": {
@@ -3736,7 +3736,7 @@
   },
   "packages/mcp/src/manifeste.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/mcp/src/outils.ts": {

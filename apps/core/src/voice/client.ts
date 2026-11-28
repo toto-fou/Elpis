@@ -306,11 +306,6 @@ export function multipartHttpx(
   return { octets: Buffer.concat(morceaux), type: `multipart/form-data; boundary=${frontiere}` };
 }
 
-/** Mean of the `avg_logprob` and maximum of the `no_speech_prob` of the segments of a transcription, `null` without a score. */
-export function confiance(charge: Record<string, unknown>): [number | null, number | null] {
-  return readScores(charge);
-}
-
 export type Transcription = { text: string; avg_logprob: number | null; no_speech_prob: number | null };
 
 /** WAV 16 kHz mono → texte et scores, dans le dialecte de la section (`whisper.cpp`, `openai`, `llama-audio`). */
@@ -357,19 +352,21 @@ export async function transcribe(wav: Uint8Array, cfg: SttConfig, dureeMs: numbe
     log.info("[voice] verbose_json refusé (HTTP 400) — repli sur json");
     reponse = await envoie(donnees.map(([k, v]) => [k, k === "response_format" ? "json" : v]));
   }
+  const plain = { text: texteHttpx(reponse).trim(), avg_logprob: null, no_speech_prob: null };
+  if (!/json/i.test(reponse.headers.get("content-type") ?? "")) return plain;
   let charge: unknown;
   try {
     charge = jsonReponse(reponse);
   } catch (e) {
     if (!estErreurJson(e)) throw e;
-    return { text: texteHttpx(reponse).trim(), avg_logprob: null, no_speech_prob: null };
+    return plain;
   }
   const text = parseTranscriptionText(charge);
   if (text === null)
     throw new VoiceRefus("Réponse inattendue du moteur vocal.", { detail: "transcription illisible" });
   const [logprob, silence] =
     typeof charge === "object" && charge !== null && !Array.isArray(charge)
-      ? confiance(charge as Record<string, unknown>)
+      ? readScores(charge as Record<string, unknown>)
       : [null, null];
   return { text, avg_logprob: logprob, no_speech_prob: silence };
 }
@@ -523,7 +520,7 @@ export async function sondeTts(cfg: TtsConfig): Promise<Dict> {
 /** Voix installées (`elpis-tts`, `piper-http`) ; `[]` sur toute panne, jamais bloquant. */
 export async function voixDisponibles(cfg: TtsConfig): Promise<string[]> {
   if ((cfg.format !== "elpis-tts" && cfg.format !== "piper-http") || cfg.endpoint_url === "") return [];
-  let liste: ListeModeles;
+  let liste: ModelList;
   try {
     liste = await listeModeles("tts", cfg);
   } catch (e) {
@@ -564,14 +561,14 @@ export function courant(
 }
 
 /** Modèles ou voix d'un service : `current` est l'élément en service, `source` la requête qui les a donnés. */
-export type ListeModeles = {
+export type ModelList = {
   models: { id: string; label: string }[];
   current: string | null;
   source: string;
   detail?: string;
 };
 
-async function modelesOpenai(cfg: SectionVoix): Promise<ListeModeles> {
+async function modelesOpenai(cfg: SectionVoix): Promise<ModelList> {
   const racine = racineMoteur(cfg.endpoint_url);
   const urls = racine.endsWith("/v1") ? [racine + "/models"] : [racine + "/v1/models", racine + "/models"];
   let reponse: ReponseHttp | null = null;
@@ -604,7 +601,7 @@ async function modelesOpenai(cfg: SectionVoix): Promise<ListeModeles> {
   };
 }
 
-async function modelesWhisper(cfg: SectionVoix): Promise<ListeModeles> {
+async function modelesWhisper(cfg: SectionVoix): Promise<ModelList> {
   const racine = racineMoteur(cfg.endpoint_url);
   let source = "GET /health";
   try {
@@ -628,7 +625,7 @@ async function modelesWhisper(cfg: SectionVoix): Promise<ListeModeles> {
   };
 }
 
-async function voixElpis(cfg: TtsConfig): Promise<ListeModeles> {
+async function voixElpis(cfg: TtsConfig): Promise<ModelList> {
   const { voices, announced } = parseElpisVoices(
     jsonAttendu(await lit(racineMoteur(cfg.endpoint_url) + "/voices", cfg)),
   );
@@ -644,7 +641,7 @@ async function voixElpis(cfg: TtsConfig): Promise<ListeModeles> {
   };
 }
 
-async function voixPiper(cfg: TtsConfig): Promise<ListeModeles> {
+async function voixPiper(cfg: TtsConfig): Promise<ModelList> {
   const racine = racineMoteur(cfg.endpoint_url);
   const modeles = parsePiperVoices(jsonAttendu(await lit(racine + "/voices", cfg))).map((v) => ({
     id: v.id,
@@ -668,7 +665,7 @@ async function voixPiper(cfg: TtsConfig): Promise<ListeModeles> {
 }
 
 /** `liste_modeles` : `{models, current, source, detail?}` selon la section et son format. */
-export async function listeModeles(section: "stt" | "tts", cfg: SectionVoix): Promise<ListeModeles> {
+export async function listeModeles(section: "stt" | "tts", cfg: SectionVoix): Promise<ModelList> {
   if (section === "stt") return cfg.format === "whisper.cpp" ? modelesWhisper(cfg) : modelesOpenai(cfg);
   if (!("voice" in cfg)) return modelesOpenai(cfg);
   if (cfg.format === "elpis-tts") return voixElpis(cfg);

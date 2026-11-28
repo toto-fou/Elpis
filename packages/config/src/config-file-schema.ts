@@ -630,15 +630,9 @@ const imageGroups = failClosed(
   ADMINS_ONLY,
 );
 
-/** A feature that only a JSON `true` turns on: absent, `null` and `false` are off, and so is any other form (traced). */
-const enabledByTrue = failClosed(
-  z.preprocess((v) => (v === null ? false : v), z.boolean({ error: "expected a boolean" }).default(false)),
-  false,
-);
-
 /** Image generation: the service address and limits (`api_key_enc` is the legacy encrypted key, only reported), and who may use it. */
 const image = section({
-  enabled: enabledByTrue,
+  enabled: guardFlag(false, false),
   provider: choice(["sdcpp", "openai"], "sdcpp"),
   // An address that cannot be read is no address: the engine is not ready.
   url: failClosed(text(""), ""),
@@ -669,7 +663,7 @@ const voiceService = {
   verify: failClosed(flag(true), true),
 };
 const voice = section({
-  enabled: enabledByTrue,
+  enabled: guardFlag(false, false),
   stt: section({
     ...voiceService,
     format: choice(["whisper.cpp", "openai", "llama-audio"], "whisper.cpp"),

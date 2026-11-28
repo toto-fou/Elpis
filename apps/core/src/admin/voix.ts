@@ -1,16 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/admin/voix.ts — tests du moteur vocal par la console : formulaire fusionné à la config enregistrée, écarts non enregistrés, avertissements, sondes et listes par le client vocal (shared_infra/routes/admin/integrations.py). */
-import {
-  estDict,
-  estErreurPython,
-  getPy,
-  intPy,
-  ouPy,
-  strPy,
-  texteOu,
-  veritePy,
-  trimEndChars,
-} from "@elpis/common";
+import { estDict, estErreurPython, getPy, intPy, ouPy, strPy, texteOu, trimEndChars } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { MASQUE_SECRET } from "./config";
@@ -36,32 +26,32 @@ function sansMasque(enregistree: SectionVoix, brut: Dict): Dict {
   return { ...brut, token: memeAdresse ? enregistree.token : "" };
 }
 
-/** Ce que le formulaire envoie d'une section : les textes, `verify` et le délai (lus du corps de la requête). */
-type Saisie = Partial<Record<(typeof CHAMPS_VOIX)[number], string>> & {
+/** What the form sends for a section: the texts, `verify` and the timeout (read from the request body). */
+type FormInput = Partial<Record<(typeof CHAMPS_VOIX)[number], string>> & {
   verify?: boolean;
   timeout_sec?: number;
 };
 
-function saisieDe(brut: Dict): Saisie {
-  const saisie: Saisie = {};
+function formInputOf(brut: Dict): FormInput {
+  const input: FormInput = {};
   for (const cle of CHAMPS_VOIX) {
     const v = getPy(brut, cle);
-    if (v !== null) saisie[cle] = strPy(v).trim();
+    if (v !== null) input[cle] = strPy(v).trim();
   }
   const verify = getPy(brut, "verify");
   if (verify !== null)
-    saisie.verify = verify !== false && !["false", "0"].includes(strPy(verify).trim().toLowerCase());
+    input.verify = verify !== false && !["false", "0"].includes(strPy(verify).trim().toLowerCase());
   try {
     const delai = getPy(brut, "timeout_sec");
-    if (delai !== null) saisie.timeout_sec = Math.max(2, Math.min(60, intPy(delai)));
+    if (delai !== null) input.timeout_sec = Math.max(2, Math.min(60, intPy(delai)));
   } catch (e) {
     if (!estErreurPython(e, "TypeError", "ValueError")) throw e;
   }
-  return saisie;
+  return input;
 }
 
-/** Les champs communs : adresse sans `/` final, format en minuscules, délai plafonné à 30 s pour un test. */
-function communs(base: SectionVoix, s: Saisie): Omit<SectionVoix, never> {
+/** The fields both sections share: address without a final `/`, format in lower case, timeout capped at 30 s for a test. */
+function sharedFields<T extends SectionVoix>(base: T, s: FormInput): T {
   return {
     ...base,
     endpoint_url: trimEndChars((s.endpoint_url ?? base.endpoint_url).trim(), "/"),
@@ -80,15 +70,15 @@ export function fusionVoix(enregistree: ConfigVoix, data: Dict, section: Section
 export function fusionVoix(enregistree: ConfigVoix, data: Dict, section: Section): SectionVoix {
   const saisi = getPy(data, section);
   const brut = estDict(saisi) ? sansMasque(enregistree[section], saisi) : saisi;
-  const s = estDict(brut) ? saisieDe(brut) : {};
+  const s = estDict(brut) ? formInputOf(brut) : {};
   if (section === "stt")
     return {
       ...enregistree.stt,
-      ...communs(enregistree.stt, s),
+      ...sharedFields(enregistree.stt, s),
       language: s.language ?? enregistree.stt.language,
       prompt: s.prompt ?? enregistree.stt.prompt,
     };
-  return { ...enregistree.tts, ...communs(enregistree.tts, s), voice: s.voice ?? enregistree.tts.voice };
+  return { ...enregistree.tts, ...sharedFields(enregistree.tts, s), voice: s.voice ?? enregistree.tts.voice };
 }
 
 /** `_ecarts_voix` : champs ENVOYÉS qui diffèrent de la config enregistrée (vide contre défaut n'en est pas un). */
@@ -165,7 +155,7 @@ export async function testerVoix(data: Dict, https: boolean, journal: Journal): 
   const drapeaux = drapeauxVoix(enregistree);
   const ecarts = ecartsVoix(enregistree, data);
   return {
-    ok: veritePy(stt["ok"]) && veritePy(tts["ok"]),
+    ok: stt["ok"] === true && tts["ok"] === true,
     stt,
     tts,
     enabled: enregistree.enabled,

@@ -48,7 +48,7 @@ export type ConfigVoix = { enabled: boolean; stt: SttConfig; tts: TtsConfig };
 const within = ([low, high]: readonly [number, number], v: number): number =>
   Math.max(low, Math.min(high, v));
 
-/** The `voice` section as applied: schema values within their bounds (integers rounded half to even, decimals to 3 places). */
+/** The `voice` section as applied: schema values within their bounds (a fractional integer key keeps its integer part, decimals are rounded to 3 places). */
 export function configVoix(vue: unknown = configView()): ConfigVoix {
   const v = configFileOf(vue).voice;
   const { stt, tts } = v;

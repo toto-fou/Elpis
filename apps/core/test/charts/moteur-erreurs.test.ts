@@ -2,8 +2,9 @@
 /** apps/core/test/charts/moteur-erreurs.test.ts — texts of the errors the engine raises on extreme values (durations, floor, log10), identical to what the recorded engine said. */
 import { describe, expect, it } from "vitest";
 
+import { runChart } from "../../src/charts/moteur/index";
 import { ChartDataError } from "../../src/charts/moteur/errors";
-import { plancherLog10 } from "../../src/charts/moteur/numerics";
+import { item, plancherLog10 } from "../../src/charts/moteur/numerics";
 import { dureeJours } from "../../src/charts/moteur/temps";
 
 /** The message of the data error `f` raises, "" when it raises none. */
@@ -38,5 +39,22 @@ describe("exceptions du moteur aux valeurs extrêmes", () => {
       "cannot convert float infinity to integer",
     );
     expect(plancherLog10(1234)).toBe(3);
+  });
+
+  it("les erreurs de données du moteur sont des ChartDataError (le modèle lit leur message)", () => {
+    expect(() => item([1], 3)).toThrow(ChartDataError);
+    expect(() => runChart({ type: "bar", data: "|---|---|\n|:--|--:|" })).toThrow(
+      new ChartDataError("list index out of range"),
+    );
+    const colonneTexte = {
+      type: "waterfall",
+      y: ["étape"],
+      data: [
+        { étape: "A", m: 10 },
+        { étape: "B", m: 5 },
+      ],
+    };
+    expect(() => runChart(colonneTexte)).toThrow(ChartDataError);
+    expect(() => runChart(colonneTexte)).toThrow("'étape'");
   });
 });

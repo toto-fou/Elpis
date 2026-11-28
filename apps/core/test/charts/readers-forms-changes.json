@@ -174,9 +174,10 @@
   "gantt group": [
     ["true", "python-spelling", "[{\"ok\": true, \"summary\": \"gantt · 2 tasks · from 2024-01-02 to 2024-01-09 (8 days)\", \"chart_type\": \"gantt\"}, \"2d0444c8\"]"],
     ["false", "python-spelling", "[{\"ok\": true, \"summary\": \"gantt · 2 tasks · from 2024-01-02 to 2024-01-09 (8 days)\", \"chart_type\": \"gantt\"}, \"4dd5b001\"]"],
-    ["null", "python-spelling", "[{\"ok\": true, \"summary\": \"gantt · 2 tasks · from 2024-01-02 to 2024-01-09 (8 days)\", \"chart_type\": \"gantt\"}, \"ed341124\"]"],
+    ["null", "python-spelling", "[{\"ok\": true, \"summary\": \"gantt · 2 tasks · from 2024-01-02 to 2024-01-09 (8 days)\", \"chart_type\": \"gantt\"}, \"af55adf7\"]"],
     ["[\"a\"]", "python-spelling", "[{\"ok\": true, \"summary\": \"gantt · 2 tasks · from 2024-01-02 to 2024-01-09 (8 days)\", \"chart_type\": \"gantt\"}, \"2870cb8a\"]"],
-    ["{\"a\": 1}", "python-spelling", "[{\"ok\": true, \"summary\": \"gantt · 2 tasks · from 2024-01-02 to 2024-01-09 (8 days)\", \"chart_type\": \"gantt\"}, \"404ad970\"]"]
+    ["{\"a\": 1}", "python-spelling", "[{\"ok\": true, \"summary\": \"gantt · 2 tasks · from 2024-01-02 to 2024-01-09 (8 days)\", \"chart_type\": \"gantt\"}, \"404ad970\"]"],
+    ["\"\"", "legend-names", "[{\"ok\": true, \"summary\": \"gantt · 2 tasks · from 2024-01-02 to 2024-01-09 (8 days)\", \"chart_type\": \"gantt\"}, \"908d96ab\"]"]
   ],
   "scatter name": [
     ["true", "python-spelling", "[{\"ok\": true, \"summary\": \"scatter · 3 points · x=x · y=y\", \"chart_type\": \"scatter\"}, \"434b61c7\"]"],

@@ -153,6 +153,7 @@ describe("forms the chart engine reads", () => {
       "python-spelling": 85,
       "flag-words": 34,
       "unhashable-lists": 4,
+      "legend-names": 1,
     });
   });
 });

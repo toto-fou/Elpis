@@ -281,6 +281,11 @@ interface Tache {
   groupe: string;
 }
 
+/** The series (and legend entry) of a group; a group without a name is the tasks. */
+function seriesName(group: string): string {
+  return group || "Tâches";
+}
+
 export function cGantt(spec: Spec, maintenant: Date): [Opt, string] {
   const cols = spec.cols;
   const dates = cols.filter((c) => c.kind === "date");
@@ -362,7 +367,7 @@ export function cGantt(spec: Spec, maintenant: Date): [Opt, string] {
     series.push({
       type: "bar",
       stack: `g${g}`,
-      name: g || "Tâches",
+      name: seriesName(g),
       data: span,
       barGap: "-100%",
       barMaxWidth: 18,
@@ -396,7 +401,7 @@ export function cGantt(spec: Spec, maintenant: Date): [Opt, string] {
   o["tooltip"] = { trigger: "item" };
   if (!(groups.length === 1 && groups[0] === ""))
     o["legend"] = {
-      data: [...groups],
+      data: groups.map(seriesName),
       top: o["title"] ? 30 : 4,
       icon: "roundRect",
       itemWidth: 12,

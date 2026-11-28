@@ -52,8 +52,10 @@ const NONE_SPELLINGS: readonly (readonly [string, string])[] = [
 
 function sansNone(texte: string): string {
   const reecrit = NONE_SPELLINGS.reduce((t, [ancien, nouveau]) => t.replaceAll(ancien, nouveau), texte);
-  // The legend of a Gantt lists the group names: the group of a null name is empty.
-  return reecrit.replace(/"legend": \{"data": \[[^\]]*\]/g, (legende) => legende.replaceAll('"None"', '""'));
+  // The legend of a Gantt names its entries like its series: an unnamed group is "Tâches".
+  return reecrit.replace(/"legend": \{"data": \[[^\]]*\]/g, (legende) =>
+    legende.replaceAll('"None"', '"Tâches"').replaceAll('""', '"Tâches"'),
+  );
 }
 
 type Obtenu = { exception: string } | { resultat: unknown; option: Opt | null; type: string | null };

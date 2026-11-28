@@ -9,6 +9,8 @@ export const RULES = {
   "c0-separators": "U+001C..U+001F read as white space in a date",
   "python-spelling":
     "a null, boolean, list or object used as text written the way Python writes it (None, True, ['a'])",
+  "legend-names":
+    'the legend entry of a Gantt group written "" had no series; it now has the name of its series',
   "flag-words": "a word or a number given as a yes/no option: only JSON booleans are read",
   truthiness: "0 and false read as 'nothing'; a number other than 1 read as yes",
   "unhashable-lists": "a list or object cell that stopped the engine with a TypeError",

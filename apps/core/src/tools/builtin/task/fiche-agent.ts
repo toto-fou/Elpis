@@ -44,18 +44,28 @@ export function freeAgentName(base: string, taken: ReadonlySet<string>): string 
   return `${sansBords(safeSlice(stem, 0, 20)) || "agent"}-${tokenHex(3)}`;
 }
 
-/** Iteration budget set by the agent, bounded to 1..200; `null` = follow the default, for text or a number that is not a usable integer (an infinity is traced). */
-export function normMaxIters(raw: unknown): number | null {
+/** Iteration budget of an agent being saved, bounded to 1..200; `null` = follow the default, for text or a number that is not a usable integer; an infinity raises the overflow error. */
+export function normMaxItersStrict(raw: unknown): number | null {
   if (raw === null || raw === undefined || raw === "") return null;
   let v: number;
   try {
     v = intPy(raw);
   } catch (e) {
-    if (!(e instanceof ErreurPython)) throw e;
-    if (e.type === "OverflowError") warnThrottled("[task_tool] max_iters ignored: not a finite number", e);
-    return null;
+    if (e instanceof ErreurPython && e.type !== "OverflowError") return null;
+    throw e;
   }
   return v <= 0 ? null : Math.min(v, CUSTOM_ITERS_MAX);
+}
+
+/** Iteration budget read from a stored agent: as `normMaxItersStrict`, and an infinity gives the default with one trace. */
+export function normMaxIters(raw: unknown): number | null {
+  try {
+    return normMaxItersStrict(raw);
+  } catch (e) {
+    if (!(e instanceof ErreurPython)) throw e;
+    warnThrottled("[task_tool] max_iters ignored: not a finite number", e);
+    return null;
+  }
 }
 
 /** Catégories d'outils lues en fermant (slugs valides, sans doublon). */

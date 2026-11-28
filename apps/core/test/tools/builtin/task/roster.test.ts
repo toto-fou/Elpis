@@ -13,6 +13,7 @@ import type { Dict } from "@elpis/common";
 import { CustomAgentsError } from "../../../../src/erreur-bilingue";
 import { installerFileLlm, installerTokenHex } from "../../../../src/loop/ports";
 import * as T from "../../../../src/tools/builtin/task";
+import { normMaxItersStrict } from "../../../../src/tools/builtin/task/fiche-agent";
 import { installerManifesteMcp } from "../../../../src/tools/ports";
 import { astral, lireVecteurs } from "../../../vecteurs-moteur";
 import { deplier } from "../../../loop/aides";
@@ -148,11 +149,13 @@ describe("agents du compte et définition (vecteurs Python)", () => {
     for (const [v, attendu] of V.budgets) expect(T.normMaxIters(v)).toBe(attendu);
   });
 
-  it("normMaxIters : tout ce qui n'est pas un entier utilisable donne null, un infini aussi", () => {
+  it("normMaxIters (lecture) : tout ce qui n'est pas un entier utilisable donne null, un infini aussi ; à l'écriture l'infini lève l'OverflowError", () => {
     for (const v of ["abc", Number.NaN, [], {}, "1e3", Infinity, -Infinity])
       expect(T.normMaxIters(v), String(v)).toBeNull();
-    expect(
-      T.validateCustomAgents([{ name: "agent-a", prompt: "p", max_iters: Infinity }], [])[0],
-    ).not.toHaveProperty("max_iters");
+    for (const v of [Infinity, -Infinity])
+      expect(() => normMaxItersStrict(v), String(v)).toThrow("cannot convert float infinity to integer");
+    expect(() => T.validateCustomAgents([{ name: "agent-a", prompt: "p", max_iters: Infinity }], [])).toThrow(
+      "cannot convert float infinity to integer",
+    );
   });
 });

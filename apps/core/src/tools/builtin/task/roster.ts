@@ -29,6 +29,7 @@ import {
   nomDe,
   normDesc,
   normMaxIters,
+  normMaxItersStrict,
   RESERVED_AGENT_NAMES,
 } from "./fiche-agent";
 import { modeReflexionLu, MODES_REFLEXION, reglagesAgents } from "./reglages";
@@ -244,7 +245,7 @@ export function validateCustomAgents(raw: unknown, stored: unknown): Dict[] {
       tool_categories: cats,
       mcp_server_ids: mcpIds,
     };
-    const iters = normMaxIters(e["max_iters"]);
+    const iters = normMaxItersStrict(e["max_iters"]);
     if (iters !== null) canon["max_iters"] = iters;
     if (e["enabled"] === false) canon["enabled"] = false;
     const ro = e["read_only"];

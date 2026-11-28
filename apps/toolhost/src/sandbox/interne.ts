@@ -12,11 +12,13 @@ import {
   which,
   WORK_SUBDIR,
 } from "@elpis/sandbox";
-import { estDict, HttpError, warnThrottled } from "@elpis/common";
+import { HttpError, warnThrottled } from "@elpis/common";
 import { config, pyJoin, realpathPy, safeSandboxName } from "@elpis/config";
 import { deleteOwnerCredentials, requeteService, urlCouranteDeSession } from "@elpis/browser";
+import { parseBody } from "@elpis/http";
 import { auditEvent, usernameFor } from "@elpis/security";
 import type { FastifyReply, FastifyRequest } from "fastify";
+import { z } from "zod";
 
 import type { DefinitionRoute } from "../app";
 import { baseHote } from "../base-hote";
@@ -24,24 +26,20 @@ import { serviceLu } from "../mcp/browser/bac";
 import { reponseJson } from "../socle";
 import { uidDe } from "./routes-me";
 import { redactedCause } from "../redacted-cause";
-import { parseUtf8Json } from "../utf8-json";
+
+/** Body the console sends with a set-aside folder: its stamp (absent from a set-aside: the host's clock). */
+const stampBodySchema = z.object({ stamp: z.number().int().optional() });
+/** Body of an orphan browser cleanup sent by the core: the age past which a child is closed. */
+const cleanupBodySchema = z.object({ older_than_ms: z.number() });
+/** Body of a session URL request sent by the core: the Playwright session id. */
+const sessionUrlBodySchema = z.object({ session_id: z.string() });
 
 /** Horodatage de mise de côté posé par la console dans le corps (`stamp`) ; absent : l'heure de l'hôte, sauf si `exige`. */
 function horodatageDuCorps(requete: FastifyRequest, exige: boolean): number {
-  let corps: unknown;
-  if (requete.corpsBrut.length > 0) {
-    try {
-      corps = parseUtf8Json(requete.corpsBrut);
-    } catch (e) {
-      if (!(e instanceof SyntaxError)) throw e;
-      throw new HttpError(400, "corps JSON invalide");
-    }
-  }
-  const brut = estDict(corps) ? corps["stamp"] : undefined;
-  if (brut === undefined && !exige) return Date.now();
-  if (typeof brut !== "number" || !Number.isSafeInteger(brut) || brut <= 0)
-    throw new HttpError(400, "horodatage invalide");
-  return brut;
+  const stamp = parseBody(requete, stampBodySchema.optional())?.stamp;
+  if (stamp === undefined && !exige) return Date.now();
+  if (stamp === undefined || stamp <= 0) throw new HttpError(400, "horodatage invalide");
+  return stamp;
 }
 
 /** Conteneur retiré, puis `P` et les instantanés renommés hors de portée des noms de comptes (récupérable par l'administrateur de l'hôte) ; refus → 502 avec la raison. */
@@ -50,6 +48,7 @@ async function mettreBacDeCoteDuCompte(
   reponse: FastifyReply,
 ): Promise<FastifyReply> {
   const uid = uidDe(requete);
+  const stamp = horodatageDuCorps(requete, false);
   const username = await usernameFor(uid);
   forgetPreviewIp(uid);
   const racine = realpathPy(config.SANDBOX_DIR);
@@ -58,12 +57,7 @@ async function mettreBacDeCoteDuCompte(
     await sb.destroy().catch((e: unknown) => {
       throw refusSuppression("sandbox: folder operation refused", e);
     });
-    const mis = await mettreBacDeCote(
-      racine,
-      safeSandboxName(username),
-      uid,
-      horodatageDuCorps(requete, false),
-    ).catch((e: unknown) => {
+    const mis = await mettreBacDeCote(racine, safeSandboxName(username), uid, stamp).catch((e: unknown) => {
       throw refusSuppression("sandbox: folder operation refused", e);
     });
     auditEvent({
@@ -156,26 +150,10 @@ async function purgerCompte(requete: FastifyRequest, reponse: FastifyReply): Pro
   return reponseJson(reponse, { ok: true, credentials });
 }
 
-/** Corps JSON de la requête en objet ; 400 s'il est illisible ou n'est pas un objet. */
-function corpsObjet(requete: FastifyRequest): Record<string, unknown> {
-  const corps = ((): unknown => {
-    try {
-      return JSON.parse(Buffer.from(requete.corpsBrut ?? "{}").toString("utf8") || "{}");
-    } catch (e) {
-      if (!(e instanceof SyntaxError)) throw e;
-      return null;
-    }
-  })();
-  if (typeof corps === "object" && corps !== null && !Array.isArray(corps))
-    return corps as Record<string, unknown>;
-  throw new HttpError(400, "corps JSON invalide");
-}
-
 /** `POST /cleanup_children` au service navigateur du bac du compte de l'enveloppe, sans le démarrer : `{cleaned}`, 0 si le service est arrêté ou muet. */
 async function fermerEnfantsOrphelins(requete: FastifyRequest, reponse: FastifyReply): Promise<FastifyReply> {
-  const age = corpsObjet(requete)["older_than_ms"];
-  if (typeof age !== "number" || !Number.isFinite(age) || age < 0)
-    throw new HttpError(400, "older_than_ms invalide");
+  const age = parseBody(requete, cleanupBodySchema).older_than_ms;
+  if (age < 0) throw new HttpError(400, "older_than_ms invalide");
   const username = await usernameFor(uidDe(requete));
   const cleaned = await requeteService(serviceLu(username), "/cleanup_children", {
     methode: "POST",
@@ -197,8 +175,8 @@ async function fermerEnfantsOrphelins(requete: FastifyRequest, reponse: FastifyR
 
 /** URL courante de la session Playwright `session_id` du compte de l'enveloppe, lue au service de son bac (sans le démarrer) ; `url` nul au moindre échec. */
 async function urlDeSession(requete: FastifyRequest, reponse: FastifyReply): Promise<FastifyReply> {
-  const id = corpsObjet(requete)["session_id"];
-  if (typeof id !== "string" || id === "") throw new HttpError(400, "session_id invalide");
+  const id = parseBody(requete, sessionUrlBodySchema).session_id;
+  if (id === "") throw new HttpError(400, "session_id invalide");
   const username = await usernameFor(uidDe(requete));
   const url = await urlCouranteDeSession(serviceLu(username), username, id).catch((e: unknown) => {
     warnThrottled("sandbox: reading the browser session URL", redactedCause(e));

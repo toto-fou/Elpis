@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** packages/mcp-tools/src/boite.ts — boîte à outils commune des familles (llm_core/tools/_toolkit.py) : enveloppes, coupes, tolérance d'entrée, identité, battement. */
 import {
-  arrondiPy,
+  fixedText,
   casefoldPy,
   estDict,
   fnmatchPy,
@@ -213,7 +213,7 @@ export class Heartbeat {
   }
 
   private charge(): Dict {
-    const p: Dict = { elapsed_s: arrondiPy((performance.now() - this.t0) / 1000, 1) };
+    const p: Dict = { elapsed_s: Number(fixedText((performance.now() - this.t0) / 1000, 1)) };
     if (this.callId) p["call_id"] = this.callId;
     if (this.logToken) p["log_token"] = this.logToken;
     return p;

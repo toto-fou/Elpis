@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { isErrno, journalDe, reprPy, warnThrottled } from "@elpis/common";
+import { isErrno, journalDe, warnThrottled } from "@elpis/common";
 import type { FabriqueJournal } from "@elpis/common";
 import { config, configFile, DB_BACKENDS_RETIRED, dbPassword, retiredBackendMessage } from "@elpis/config";
 import { VerrouFichier, VerrouOccupe } from "@elpis/locks";
@@ -26,7 +26,7 @@ export function reglagesBase(): ReglagesBase {
     throw new Error(retiredBackendMessage(config.DB_BACKEND));
   if (config.DB_BACKEND === "sqlite") return { backend: "sqlite", path: config.DB_PATH };
   if (config.DB_BACKEND !== "postgres")
-    throw new Error(`moteur serveur inconnu : ${reprPy(config.DB_BACKEND)}`);
+    throw new Error(`moteur serveur inconnu : ${JSON.stringify(config.DB_BACKEND)}`);
   return {
     backend: "postgres",
     host: config.DB_HOST,

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/charts/moteur/spec.ts — arguments d'appel (tolérants) → spécification canonique `Spec` (port de _chart/spec.py). */
-import { estDict, formatValeur, versFlottantPy } from "@elpis/common";
+import { estDict, generalText } from "@elpis/common";
 
 import { AMBIGUOUS, matchColumn, Notes, num, profile, resolveKind, toRecords } from "./normalise";
 import { cellKey, cellText, estDictOuLigne, flag, fold, lg, optionText, paires } from "./readers";
@@ -437,7 +437,7 @@ export function buildSpec(rawArgs: unknown): Spec {
 
 /** `f"{x:g}"`. */
 function formatG(x: number): string {
-  return formatValeur(versFlottantPy(x), "g");
+  return generalText(x, 6);
 }
 
 function normLines(lines: unknown, notes: Notes): LigneRepere[] {

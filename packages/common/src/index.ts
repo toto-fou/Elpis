@@ -100,9 +100,7 @@ export {
 export { clesOrdonnees, estCleEntiere, noterOrdreDesCles } from "./ordre";
 export { brancherJournal, journalDe, journalStderr } from "./journal";
 export type { FabriqueJournal, Journal } from "./journal";
-export { asciiPy, formatGabarit, formatPy } from "./format";
-export { ErreurFormat, formatValeur, formatValeursPy } from "./format-valeurs";
-export type { TypeErreurFormat, ValeurFormat } from "./format-valeurs";
+export { formatGabarit } from "./format";
 export { casefoldPy, nfcPy, sansAccentsPy } from "./unicode";
 export {
   decoderUtf8,
@@ -163,8 +161,8 @@ export {
   trouverTout,
 } from "./regex-py";
 export type { Correspondance, MotifPy, ReCompile } from "./regex-py";
-export { blocsCorrespondants, getCloseMatches, opcodes, opcodesGroupes, ratio, unifiedDiff } from "./difflib";
-export type { Bloc, Opcode } from "./difflib";
+export { blocsCorrespondants, getCloseMatches, ratio, unifiedDiff } from "./difflib";
+export type { Bloc } from "./difflib";
 export { finishTarArchive, paxRecord, signTarHeader, TAR_BLOCK_SIZE, tarPadding } from "./tar";
 export {
   ArchiveZip,
@@ -201,5 +199,6 @@ export { bestEffort, bestEffortDetached, isErrno, resetWarnThrottle, warnThrottl
 export { readEach, readOne } from "./read-items";
 export { safeSlice, trimChars, trimEndChars, trimStartChars } from "./text-slicing";
 export { decimalFromText, integerFromText } from "./number-text";
+export { fixedText, generalText } from "./number-format";
 export { trimWhiteSpace } from "./white-space";
 export { encodeUtf8Strict, Utf8EncodeError } from "./utf8-strict";

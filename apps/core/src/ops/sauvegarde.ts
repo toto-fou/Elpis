@@ -26,7 +26,7 @@ import { logMetric } from "../loop/ports";
 import { root as racineImages } from "../images/magasin";
 import type { Journal } from "../journal";
 import { cibleActive } from "./bascule";
-import { avecChemin, classeErreurPy, estErreurOs, texteErreurPy } from "./erreurs-os";
+import { errorLine, errorText, estErreurOs } from "./erreurs-os";
 import {
   ErreurCheminBac,
   etatEcritureAudit,
@@ -293,7 +293,7 @@ async function construire(
   };
   const signaler = (lieu: string, e: unknown): void => {
     if ((e as { code?: unknown }).code === "ENOENT") return;
-    consigner(lieu, `${classeErreurPy(e)}: ${texteErreurPy(e)}`);
+    consigner(lieu, errorLine(e));
   };
 
   /** `_safe_write` : `zf.write` du fichier (lien suivi ; sansLien : ouvert en O_NOFOLLOW, un lien consigné et jamais lu) ; fichier spécial, lien mort ou illisible consigné. */
@@ -309,16 +309,16 @@ async function construire(
         if ((e as { code?: unknown }).code === "ELOOP")
           consigner(
             abs,
-            `OSError: ${existePy(abs) ? "lien symbolique, non suivi" : "fichier spécial ou lien mort"}`,
+            existePy(abs) ? "lien symbolique, non suivi" : "fichier spécial ou lien mort",
             false,
           );
-        else signaler(abs, avecChemin(e, abs));
+        else signaler(abs, e);
         return;
       }
       st = fstatSync(fd, { bigint: true });
       if (!st.isFile()) {
         closeSync(fd);
-        skipped.push(`${abs} — OSError: fichier spécial ou lien mort`);
+        skipped.push(`${abs} — fichier spécial ou lien mort`);
         return;
       }
       try {
@@ -336,7 +336,7 @@ async function construire(
         return;
       }
       if (st === null) {
-        skipped.push(`${abs} — OSError: fichier spécial ou lien mort`);
+        skipped.push(`${abs} — fichier spécial ou lien mort`);
         return;
       }
       dateHeure = dateStricte(st);
@@ -344,7 +344,7 @@ async function construire(
         fd = openSync(abs, "r");
       } catch (e) {
         if (!estErreurOs(e)) throw e;
-        signaler(abs, avecChemin(e, abs));
+        signaler(abs, e);
         return;
       }
     }
@@ -487,7 +487,7 @@ async function construire(
           await ecrireFichier(snap, `db/${nomBase}`);
           dbOk = zip.noms.includes(`db/${nomBase}`);
         } catch (e) {
-          skipped.push(`base ${config.DB_BACKEND} — instantané impossible : ${texteErreurPy(e)}`);
+          skipped.push(`base ${config.DB_BACKEND} — instantané impossible : ${errorText(e)}`);
         } finally {
           rmSync(snapdir, { recursive: true, force: true });
           temporaires.delete(snapdir);

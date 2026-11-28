@@ -314,7 +314,9 @@ describe("restauration : base vivante et cas limites", () => {
     const r = await restoreFromZip(z, "full", dossiers(), base);
     expect([r.restored, r.errors]).toEqual([
       ["user_db/lie"],
-      [`user_db/dossier: [Errno 21] Is a directory: '${realpathSync(join(R, "user_db", "dossier"))}'`],
+      [
+        `user_db/dossier: EISDIR: illegal operation on a directory, open '${realpathSync(join(R, "user_db", "dossier"))}'`,
+      ],
     ]);
     expect([
       readFileSync(join(R, "user_db", "lie"), "utf8"),

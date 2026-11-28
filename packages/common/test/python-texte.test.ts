@@ -4,8 +4,7 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { cleHashPy, ErreurCle } from "../src/dict";
-import { formatPy } from "../src/format";
+import { cleHashPy } from "../src/dict";
 import { FlottantPy } from "../src/json";
 import { pyJsonLoads } from "../src/json-lecture";
 import {
@@ -99,31 +98,15 @@ describe("lettres et chiffres d'Unicode 15.1", () => {
 /** Mêmes vecteurs relus en valeurs Python (1.0, 2**64). */
 const VP = pyJsonLoads(readFileSync(new URL("./vecteurs/python_texte.json", import.meta.url), "utf-8")) as {
   decoupes: { texte: string; sep: string | null; max: number; morceaux?: string[]; erreur?: string }[];
-  formats: { gabarit: string; sortie?: string; erreur?: string; message?: string }[];
   cles: { valeurs: unknown[]; egales: number[][] };
 };
 
-describe("split, format et clés de dict (vecteurs)", () => {
+describe("str.split and dict keys (vectors)", () => {
   it("str.split(sep, maxsplit) : séparateur, blancs Unicode, reste après maxsplit, séparateur vide", () => {
     for (const c of VP.decoupes) {
       const appel = (): string[] => splitPy(c.texte, c.sep, c.max);
       if (c.erreur !== undefined) expect(appel, JSON.stringify(c)).toThrow(c.erreur);
       else expect(appel(), JSON.stringify(c)).toEqual(c.morceaux);
-    }
-  });
-
-  it("str.format(**champs) : sorties et erreurs (type et message) de Python", () => {
-    const champs = { username: "b\u00f6b\u{1f600}", root: "/srv/r" };
-    for (const c of VP.formats) {
-      let obtenu: { sortie?: string; erreur?: string; message?: string };
-      try {
-        obtenu = { sortie: formatPy(c.gabarit, champs) };
-      } catch (e) {
-        if (e instanceof ErreurPython) obtenu = { erreur: e.type, message: e.message };
-        else if (e instanceof ErreurCle) obtenu = { erreur: "KeyError", message: e.message };
-        else throw e;
-      }
-      expect({ gabarit: c.gabarit, ...obtenu }, c.gabarit).toEqual(c);
     }
   });
 

@@ -20,7 +20,7 @@ import {
 import { infoBase, ouvrirBase, reglagesBase } from "@elpis/db";
 
 import { cibleActive } from "../ops/bascule";
-import { classeErreurPy, texteErreurPy } from "../ops/erreurs-os";
+import { errorLine } from "../ops/erreurs-os";
 import { checkTarget, describe, ErreurTransfert, parseTarget, transferer } from "../ops/transfert";
 import type { Cible, CibleServeur } from "../ops/transfert";
 import { helpExit, parseCommandLine, usageExit } from "./arguments";
@@ -237,7 +237,7 @@ export async function commandeBase(argv: readonly string[], dep: DependancesBase
     }
   } catch (e) {
     if (e instanceof SaisieInterrompue) return 130;
-    s.erreur(`${classeErreurPy(e)}: ${texteErreurPy(e)}\n`);
+    s.erreur(`${errorLine(e)}\n`);
     return 1;
   }
 }

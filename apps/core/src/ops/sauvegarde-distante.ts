@@ -56,7 +56,7 @@ import { VerrouFichier } from "@elpis/locks";
 import type { CycleDeVie } from "../cycle";
 import type { Journal } from "../journal";
 import { lireConfigPourEcrire } from "../admin/aides";
-import { estErreurOs } from "./erreurs-os";
+import { errorText, estErreurOs } from "./erreurs-os";
 import { readLastSend } from "./last-send-schema";
 import type { LastSend } from "./last-send-schema";
 import { mkdirParentsPy } from "./restauration";
@@ -426,8 +426,7 @@ export async function executerCommande(
   try {
     sortie = await lancer(argv, delaiS, env);
   } catch (e) {
-    if ((e as { code?: unknown }).code === "ENOENT")
-      return [false, `Commande introuvable : [Errno 2] No such file or directory: '${argv[0] ?? ""}'`];
+    if ((e as { code?: unknown }).code === "ENOENT") return [false, `Commande introuvable : ${errorText(e)}`];
     throw e;
   }
   if (sortie === null) return [false, "Délai dépassé"];

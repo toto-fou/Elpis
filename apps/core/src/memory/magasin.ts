@@ -9,13 +9,13 @@ import {
   blocsCorrespondants,
   casefoldPy,
   fixePy,
-  FlottantPy,
-  formatValeursPy,
+  formatGabarit,
   nfcPy,
   trimKeyText,
   BLANC_PY,
   bestEffort,
   isErrno,
+  warnThrottled,
 } from "@elpis/common";
 import { realpathPy } from "@elpis/config";
 import { DelaiDepasse, Verrou } from "@elpis/mcp";
@@ -274,13 +274,20 @@ function temporaire(dossier: string): string {
   return path.join(dossier, `${nom}.tmp`);
 }
 
-/** En-tête du gabarit `memory.header_template` (`{label}`, `{chars}`, `{limit}`, `{pct}`) ; `null` s'il est vide ou invalide. */
+/** Header written from `memory.header_template`: `{label}`, `{chars}`, `{limit}`, `{pct}` and doubled braces; `null` (the default header) when it is empty or holds anything else, refused with one throttled warning that never quotes it. */
 function enTeteGabarit(label: string, chars: number, limit: number, pct: number): string | null {
-  const rendu = bestEffort("[memory] header template", () => {
-    const gabarit = CTX.override("memory.header_template", "");
-    return gabarit ? formatValeursPy(gabarit, { label, chars, limit, pct: new FlottantPy(pct) }) : null;
-  });
-  return rendu ?? null;
+  const gabarit = bestEffort("[memory] header template", () => CTX.override("memory.header_template", ""));
+  if (!gabarit) return null;
+  try {
+    return formatGabarit(gabarit, { label, chars: String(chars), limit: String(limit), pct: pct.toFixed(1) });
+  } catch (e) {
+    if (!(e instanceof Error)) throw e;
+    warnThrottled(
+      "[memory] memory.header_template",
+      new Error("only {label}, {chars}, {limit} and {pct} are read: the default header is used"),
+    );
+    return null;
+  }
 }
 
 export interface OptionsMagasin {

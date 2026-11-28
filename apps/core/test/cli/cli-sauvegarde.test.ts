@@ -182,7 +182,7 @@ describe("./elpis backup", () => {
       const r = await lancer(["db", "--dest", join(racine, "bl")]);
       expect(r.code).toBe(0);
       expect(await membres(r.sortie.trim())).toEqual(["db/app.db", "user_db/cle.txt", "backup-warnings.txt"]);
-      expect(r.erreur).toContain(`${R}/user_db/vers-dehors — OSError: lien symbolique, non suivi`);
+      expect(r.erreur).toContain(`${R}/user_db/vers-dehors — lien symbolique, non suivi`);
     } finally {
       unlinkSync(join(R, "user_db", "vers-dehors"));
     }
@@ -190,23 +190,31 @@ describe("./elpis backup", () => {
 
   it("un compte par service : archive écrite sur le descripteur reçu de root, rien gardé ni écrit dans backups/", async () => {
     const cible = join(racine, "recue.zip");
+    // A temporary root of its own, so the folders other test files create in the shared one stay out of the count.
+    const ownTmp = mkdtempSync(join(racine, "tmp-"));
+    const tmpBefore = process.env["TMPDIR"];
+    process.env["TMPDIR"] = ownTmp;
     const avant = readdirSync(tmpdir()).filter((n) => n.startsWith("elpis-sauvegarde-"));
     const fd = openSync(cible, "w", 0o600);
     const r = { sortie: "", erreur: "" };
     let code: number;
+    let apres: string[];
     try {
       code = await sauvegarder(["db"], {
         base,
         fdSortie: fd,
         sorties: { sortie: (t) => void (r.sortie += t), erreur: (t) => void (r.erreur += t) },
       });
+      apres = readdirSync(tmpdir()).filter((n) => n.startsWith("elpis-sauvegarde-"));
     } finally {
       closeSync(fd);
+      if (tmpBefore === undefined) delete process.env["TMPDIR"];
+      else process.env["TMPDIR"] = tmpBefore;
     }
     expect(code).toBe(0);
     expect(r.sortie).toBe("");
     expect(await membres(cible)).toEqual(["db/app.db", "user_db/cle.txt"]);
-    expect(readdirSync(tmpdir()).filter((n) => n.startsWith("elpis-sauvegarde-"))).toEqual(avant);
+    expect(apres).toEqual(avant);
   });
 
   it("arguments : erreur d'argparse, code 2, rien d'écrit", async () => {

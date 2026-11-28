@@ -80,6 +80,15 @@ it.each(V.reglages.ecritures.map((e, i) => [i, e] as const))("json.dumps des ré
   expect(reglagesEnJson(e.doc)).toBe(e.json);
 });
 
+it("reglagesEnJson: a native document reads back identical (text spelling is not pinned)", () => {
+  const docs: Record<string, unknown>[] = [
+    {},
+    { a: 1, b: "é ✓", c: [1, 2.5, null, true], d: { e: { f: [] } } },
+    { "10": 1, "2": 2, z: "x\ny\u2028", big: 9007199254740991, neg: -0.5 },
+  ];
+  for (const doc of docs) expect(JSON.parse(reglagesEnJson(doc))).toEqual(doc);
+});
+
 describe.each(MOTEURS)("comptes (%s)", (moteur) => {
   let t: BaseDeTest;
 

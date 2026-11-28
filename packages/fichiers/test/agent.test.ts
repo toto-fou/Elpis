@@ -11,7 +11,8 @@ import {
   unlinkSync,
   writeFileSync,
 } from "node:fs";
-import { createServer } from "node:net";
+import { createServer as createHttpServer } from "node:http";
+import { connect, createServer } from "node:net";
 import type { Server } from "node:net";
 import path from "node:path";
 
@@ -306,6 +307,8 @@ describe.skipIf(!PYTHON)("socket piégé, faux agent, relance", () => {
   }, 30_000);
 
   it("autre version : relancée une seule fois, appels concurrents compris", async () => {
+    reglagesAgent.relanceS = 30;
+    reglagesAgent.sondeS = 30;
     await new AgentClient(bac).hello();
     const premier = bac.agents[0];
     surchargerVersionAttendue("autre");
@@ -321,6 +324,39 @@ describe.skipIf(!PYTHON)("socket piégé, faux agent, relance", () => {
     expect(premier?.exitCode !== null || premier?.signalCode !== null).toBe(true);
     await c.stat(["x"]);
     expect(bac.demarrages).toBe(2);
+  }, 60_000);
+
+  it("autre version, ancien agent qui ignore l'arrêt : après relanceS on continue avec lui, sans second démarrage", async () => {
+    reglagesAgent.relanceS = 0.3;
+    const requetes: string[] = [];
+    const faux = createHttpServer((req, rep) => {
+      requetes.push(`${req.method} ${req.url}`);
+      req.resume();
+      rep.setHeader("content-type", "application/json");
+      rep.end(JSON.stringify(req.url === "/v1/hello" ? { version: "ancienne" } : { ok: true }));
+    });
+    await new Promise<void>((fin) => faux.listen(bac.socket, fin));
+    serveurs.push(faux);
+    surchargerVersionAttendue("autre");
+    await new AgentClient(bac).stat(["x"]).catch(() => undefined);
+    expect(bac.demarrages).toBe(0);
+    expect(requetes.filter((r) => r === "POST /v1/shutdown")).toHaveLength(1);
+  }, 30_000);
+
+  it("arrêt demandé par un client qui raccroche aussitôt : l'agent s'arrête quand même", async () => {
+    await new AgentClient(bac).hello();
+    const agent = bac.agents[0];
+    const sortie = new Promise<void>((fin) => agent?.once("exit", () => fin()));
+    const corps = JSON.stringify({});
+    const s = connect(bac.socket);
+    s.on("error", () => undefined);
+    s.once("connect", () => {
+      s.write(
+        `POST /v1/shutdown HTTP/1.1\r\nHost: a\r\nContent-Type: application/json\r\nContent-Length: ${corps.length}\r\n\r\n${corps}`,
+        () => s.destroy(),
+      );
+    });
+    await Promise.race([sortie, new Promise((_, rej) => setTimeout(() => rej(new Error("agent encore en vie")), 10_000))]);
   }, 30_000);
 
   it("agent mort (socket orphelin) : relancé", async () => {

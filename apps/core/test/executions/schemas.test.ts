@@ -4,13 +4,12 @@ import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { brancherJournal } from "@elpis/common";
+import { brancherJournal, readEach } from "@elpis/common";
 
 import { runAccessible, timeline } from "../../src/executions/chronologie";
 import { Execution, getRun, upsertRun } from "../../src/executions/registre";
 import {
   historyEntrySchema,
-  readItems,
   readToolCalls,
   runViewSchema,
   timingsSchema,
@@ -96,7 +95,7 @@ describe("run row and ownership", () => {
 
 describe("tool history", () => {
   it("keeps the entries and calls that read, skips the others with one trace naming the field", () => {
-    const entries = readItems(
+    const entries = readEach(
       historyEntrySchema,
       [{ role: "tool", tool_call_id: "a", content: "x" }, { role: 5 }, "text", { role: "assistant" }],
       "[test] history",

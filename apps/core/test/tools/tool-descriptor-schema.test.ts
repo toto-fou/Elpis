@@ -54,7 +54,7 @@ describe("reading the descriptors of a server", () => {
     const lines = warn.mock.calls.map((c) => String(c[0]));
     expect(lines).toHaveLength(1);
     expect(lines[0]).toContain("'files'");
-    expect(lines[0]).toContain("position 1");
+    expect(lines[0]).toContain("item 1 skipped");
     expect(lines.join("\n")).not.toContain(secret);
   });
 

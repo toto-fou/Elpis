@@ -5,12 +5,11 @@ import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { brancherJournal } from "@elpis/common";
+import { brancherJournal, readEach } from "@elpis/common";
 
 import { auditLineSchema } from "../../src/memory/audit-schema";
 import { append, isUndone, JOURNAL_NAME, MAX_RECORDS, records } from "../../src/memory/journal";
 import { journalRecordSchema, undoLinkSchema } from "../../src/memory/journal-schema";
-import { readRows } from "../../src/memory/read-rows";
 import { passageRowSchema, snippetRowSchema } from "../../src/memory/session-rows-schema";
 
 const warn = vi.fn();
@@ -138,7 +137,7 @@ describe("session rows", () => {
   });
   it("skips the rows that do not read and keeps the others, with one trace naming the field", () => {
     const rows = [row, { ...row, content: null }, { ...row, ts: "1" }, row];
-    expect(readRows(passageRowSchema, rows, "[test] rows")).toEqual([row, row]);
+    expect(readEach(passageRowSchema, rows, "[test] rows")).toEqual([row, row]);
     expect(warn).toHaveBeenCalledTimes(1);
     expect(String(warn.mock.calls[0]?.[0])).toContain("content");
     expect(String(warn.mock.calls[0]?.[0])).not.toContain('"1"');

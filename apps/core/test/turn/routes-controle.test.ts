@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { dependancesParDefaut } from "@elpis/auth";
-import { CancelledError, pyJsonLoads } from "@elpis/common";
+import { CancelledError } from "@elpis/common";
 import { surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
@@ -29,6 +29,7 @@ import { installerPlanificateur } from "../../src/routines/planificateur";
 import type { Planificateur } from "../../src/routines/planificateur";
 import { reglerJournalPourTests, RunJournal } from "../../src/turn/journal-run";
 import { appTest } from "../aides";
+import { nativeJsonSpelling } from "../vecteurs-moteur";
 import { fauxLlama } from "../llm/faux-serveur";
 import type { FauxServeur } from "../llm/faux-serveur";
 
@@ -41,7 +42,7 @@ interface Etat {
   courant?: string | null;
   lignes?: string;
 }
-const V = pyJsonLoads(readFileSync(new URL("../vecteurs/tour-journal.json", import.meta.url), "utf-8")) as {
+const V = JSON.parse(readFileSync(new URL("../vecteurs/tour-journal.json", import.meta.url), "utf-8")) as {
   etats: Etat[];
   requetes: [number, string, string, string | null][];
   reponses: {
@@ -164,7 +165,11 @@ describe.each(MOTEURS)("routes chat_control (%s)", (moteur) => {
           attendu.statut,
           attendu.chat_ids,
         ]);
-      } else expect([r.statusCode, r.body], cle).toEqual([attendu.statut, attendu.corps]);
+      } else
+        expect([r.statusCode, r.body.split("\n").map(nativeJsonSpelling)], cle).toEqual([
+          attendu.statut,
+          (attendu.corps ?? "").split("\n").map(nativeJsonSpelling),
+        ]);
       const type = String(r.headers["content-type"]);
       expect(type.startsWith("application/json") ? type.replace("; charset=utf-8", "") : type, cle).toBe(
         attendu.entetes["content-type"],

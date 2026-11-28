@@ -36,7 +36,7 @@ import type { Fournisseur } from "./base";
 const GO = 1024 ** 3;
 const MO = 1024 ** 2;
 
-/** Valeur SQL REAL rendue en flottant Python, `null` gardé (absente ou illisible). */
+/** A SQL REAL value as a float wrapper, `null` when it is absent or unreadable. */
 function flottantOuNul(v: unknown): unknown {
   const n = storedFigure(v, "chart value");
   return n === undefined ? null : flt(n);

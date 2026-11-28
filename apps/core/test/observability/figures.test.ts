@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/observability/figures.test.ts — figures read from stored cells and usage reports: absent when unreadable, never NaN, never a failed scrape. */
-import { FlottantPy } from "@elpis/common";
+import { pyJsonLoads } from "@elpis/common";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import { describe, expect, it, vi } from "vitest";
@@ -15,7 +15,7 @@ describe("storedFigure", () => {
     ["number", 12.5, 12.5],
     ["integer text", " 7 ", 7],
     ["bigint", 2n ** 60n, 2 ** 60],
-    ["float wrapper", new FlottantPy(3), 3],
+    ["float wrapper", pyJsonLoads("3.0"), 3],
     ["null", null, undefined],
     ["NaN", Number.NaN, undefined],
     ["Infinity", Number.POSITIVE_INFINITY, undefined],
@@ -31,12 +31,12 @@ describe("storedFigure", () => {
     expect(storedCount(-0.5)).toBe(0);
     expect(Object.is(storedCount(-0.5), 0)).toBe(true);
     expect(storedAmount(undefined)).toBe(0);
-    expect([storedLabel("", "f"), storedLabel(5, "f"), storedLabel(null, "f"), storedLabel("a", "f")]).toEqual([
-      "f",
-      "5",
-      "f",
-      "a",
-    ]);
+    expect([
+      storedLabel("", "f"),
+      storedLabel(5, "f"),
+      storedLabel(null, "f"),
+      storedLabel("a", "f"),
+    ]).toEqual(["f", "5", "f", "a"]);
   });
 });
 
@@ -47,8 +47,29 @@ describe("normalizeUsage", () => {
       seed = (seed * 1664525 + 1013904223) % 2 ** 32;
       return seed / 2 ** 32;
     };
-    const scalars = [null, undefined, true, "12", "x", "", -3, 4.7, Number.NaN, Infinity, 2n ** 70n, [], {}, "١٢"];
-    const keys = ["prompt_tokens", "completion_tokens", "cache_read_input_tokens", "tool_input_tokens", "__proto__"];
+    const scalars = [
+      null,
+      undefined,
+      true,
+      "12",
+      "x",
+      "",
+      -3,
+      4.7,
+      Number.NaN,
+      Infinity,
+      2n ** 70n,
+      [],
+      {},
+      "١٢",
+    ];
+    const keys = [
+      "prompt_tokens",
+      "completion_tokens",
+      "cache_read_input_tokens",
+      "tool_input_tokens",
+      "__proto__",
+    ];
     for (let i = 0; i < 10_000; i++) {
       const pick = (): unknown => scalars[Math.floor(next() * scalars.length)];
       const details: unknown = next() < 0.5 ? { reasoning_tokens: pick() } : pick();
@@ -57,8 +78,7 @@ describe("normalizeUsage", () => {
       const before = JSON.stringify(raw, (_k, v: unknown) => (typeof v === "bigint" ? String(v) : v));
       const input: unknown = next() < 0.1 ? pick() : raw;
       const report = normalizeUsage(input);
-      for (const n of Object.values(report))
-        expect(Number.isSafeInteger(n) && n >= 0).toBe(true);
+      for (const n of Object.values(report)) expect(Number.isSafeInteger(n) && n >= 0).toBe(true);
       expect(JSON.stringify(raw, (_k, v: unknown) => (typeof v === "bigint" ? String(v) : v))).toBe(before);
     }
   });
@@ -84,7 +104,11 @@ describe("a figure that does not read never fails a report", () => {
       bad.mockRestore();
       expect(texte).not.toMatch(/NaN|None|undefined/u);
       expect(texte).toContain("elpis_users_total 0");
-      vi.spyOn(t.base, "get").mockResolvedValue({ turns: "abc", input_tokens: Number.NaN, output_tokens: {} });
+      vi.spyOn(t.base, "get").mockResolvedValue({
+        turns: "abc",
+        input_tokens: Number.NaN,
+        output_tokens: {},
+      });
       const totals = await usageTotals(t.base, 0);
       expect(totals["total_tokens"]).toBe(0);
       expect(totals["response_tokens"]).toBe(0);

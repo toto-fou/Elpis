@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/observability/figures-characterization.test.ts — how the usage and metrics code reads a figure (a count, an amount, a label) and what a scrape prints for real rows: form → outcome tables and one Prometheus text. */
 import { createUser } from "@elpis/auth";
-import { FlottantPy } from "@elpis/common";
+import { pyJsonLoads } from "@elpis/common";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
@@ -49,8 +49,8 @@ const FORMS: readonly (readonly [string, unknown, unknown, string])[] = [
   ['"1.5"', "1.5", 0, "0"],
   ['""', "", 0, "0"],
   ['"abc"', "abc", 0, "0"],
-  ["FlottantPy(5)", new FlottantPy(5), 5, "5"],
-  ["FlottantPy(NaN)", new FlottantPy(Number.NaN), 0, "0"],
+  ["FlottantPy(5)", pyJsonLoads("5.0"), 5, "5"],
+  ["FlottantPy(NaN)", pyJsonLoads("NaN"), 0, "0"],
   ["[]", [], 0, "0"],
   ["{}", {}, 0, "0"],
   ["[3]", [3], 0, "0"],
@@ -71,7 +71,16 @@ const NON_FINITE: readonly (readonly [string, number])[] = [
 ];
 
 /** Forms the usage report reader counts as 0: it takes only safe integers (an engine sends no fraction, text, bigint or float wrapper). */
-const NOT_A_REPORT_COUNT = new Set(["12.9", "bigint 7", "bigint above 2^53", '"12"', '" 40 "', '"+7"', "FlottantPy(5)", "1e21"]);
+const NOT_A_REPORT_COUNT = new Set([
+  "12.9",
+  "bigint 7",
+  "bigint above 2^53",
+  '"12"',
+  '" 40 "',
+  '"+7"',
+  "FlottantPy(5)",
+  "1e21",
+]);
 
 describe("a count read from a stored row or a usage report", () => {
   it.each(FORMS)("%s", (name, value, count, formatted) => {

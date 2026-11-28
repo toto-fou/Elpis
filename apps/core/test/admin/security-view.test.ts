@@ -323,7 +323,7 @@ const NAME_ROWS: [unknown, unknown][] = [
 /** Stored `backup.remote` → the backup fact. */
 const REMOTE_ROWS: [unknown, unknown][] = [
   [{ enabled: true }, { at: null, remote_enabled: true, remote_failed: false, remote_error: "" }],
-  [{ enabled: "false" }, { at: null, remote_enabled: true, remote_failed: false, remote_error: "" }],
+  [{ enabled: "false" }, { at: null, remote_enabled: false, remote_failed: false, remote_error: "" }],
   [{ enabled: 1 }, { at: null, remote_enabled: true, remote_failed: false, remote_error: "" }],
   [{ enabled: null }, { at: null, remote_enabled: false, remote_failed: false, remote_error: "" }],
   [
@@ -352,7 +352,7 @@ const REMOTE_ROWS: [unknown, unknown][] = [
   ],
   [
     { enabled: true, schedule_enabled: true, last_send: { at: "x" } },
-    { at: null, remote_enabled: false, remote_failed: false, remote_error: "" },
+    { at: null, remote_enabled: true, remote_failed: false, remote_error: "" },
   ],
   [
     {

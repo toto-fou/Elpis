@@ -7,7 +7,6 @@ import {
   comparePointsDeCode,
   ErreurPython,
   floatPy,
-  FlottantPy,
   intPy,
   poserCle,
   splitlinesPy,
@@ -367,7 +366,7 @@ export async function listFiles(a: ListFilesArguments, ctx: ContexteAppel): Prom
       resultat["hint_excluded"] =
         "Dependency/build folders skipped by default (listed in excluded_default). exclude=[] does NOT disable this: pass any explicit exclude list that omits them, e.g. exclude=['.git'], to list them.";
     }
-    if (seuil !== null) resultat["since_cutoff"] = new FlottantPy(seuil);
+    if (seuil !== null) resultat["since_cutoff"] = seuil;
     if (a.since && seuil === null)
       resultat["warning"] =
         `since=${JSON.stringify(a.since)} was not understood and the time filter was ignored. Accepted: a relative duration (30m, 1h, 7d, 2w), a date (2025-01-01 or 2025-01-01 12:30:00) or an epoch in seconds.`;

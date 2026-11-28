@@ -464,6 +464,10 @@ describe("arguments by kind: form → value handed to the tool, or refusal", () 
       );
     const edits: Table = [
       ['[{"old_str": "a", "new_str": 1.0}]', [{ old_str: "a", new_str: 1 }]],
+      [
+        '[{"old_str": "a", "end_line": 12345678901234567890}]',
+        [{ old_str: "a", end_line: Number(12345678901234567890n) }],
+      ],
       ["[]", []],
       ['["a", "b"]', refused("dict_type", "dict_type")],
       ['{"old_str": "a"}', refused("list_type")],
@@ -753,8 +757,7 @@ describe("correction texts given back to the model (English)", () => {
         envelope(
           "read_file",
           'path: expected text, got 5; max_chars: expected an integer, got "x"; ' +
-            `foo: unknown argument (accepted: ${READ_FILE_ARGUMENTS}); ` +
-            `bar: unknown argument (accepted: ${READ_FILE_ARGUMENTS})`,
+            `foo: unknown argument; bar: unknown argument (accepted: ${READ_FILE_ARGUMENTS})`,
         ),
       ],
       [
@@ -762,8 +765,7 @@ describe("correction texts given back to the model (English)", () => {
         '{"__proto__": 1, "constructor": 2}',
         envelope(
           "read_file",
-          `__proto__: unknown argument (accepted: ${READ_FILE_ARGUMENTS}); ` +
-            `constructor: unknown argument (accepted: ${READ_FILE_ARGUMENTS})`,
+          `__proto__: unknown argument; constructor: unknown argument (accepted: ${READ_FILE_ARGUMENTS})`,
         ),
       ],
       ["execute_shell", "{}", envelope("execute_shell", "command: required")],

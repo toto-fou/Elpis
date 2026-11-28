@@ -28,7 +28,7 @@ import { gardeUrlBranchee, journalDe, marquerConfiance } from "./ports";
 import { vaultSecretSchema } from "./vault-secret-schema";
 import { readSharedRow } from "./shared-server-row-schema";
 import type { SharedServerRow } from "./shared-server-row-schema";
-import { entryKey, idSecretServeur, objectKey, readStoredServers } from "./stored-server-schema";
+import { entryKey, idSecretServeur, objectKey, readStoredServers, visibleOf } from "./stored-server-schema";
 import type { StoredServer } from "./stored-server-schema";
 
 export const SERVER_TYPES = ["sse", "stdio", "http"] as const;
@@ -930,6 +930,8 @@ export function personalPublic(e: StoredServer, etat: EtatSecrets = etatSansSecr
   const srv = e.raw;
   const out: Dict = {};
   for (const [k, v] of Object.entries(srv)) if (!CLES_PRIVEES_PERSO.has(k)) poserCle(out, k, v);
+  const visible = visibleOf(srv);
+  if (visible !== undefined && Object.hasOwn(out, "visible")) out["visible"] = visible;
   const r = repriseHeritee(srv);
   if (r?.mode) for (const [k, v] of Object.entries(r.mode)) poserCle(out, k, v);
   const vus = secretsMontres(r, etat);
@@ -1043,10 +1045,12 @@ export async function mergePersonalMcp(
 ): Promise<FusionPerso[]> {
   const confiance = options.confiance ?? false;
   const unreadableByKey = new Map<string, Record<string, unknown>>();
-  for (const u of options.unreadable ?? []) {
+  const unreadableList = options.unreadable ?? [];
+  for (const u of unreadableList) {
     const key = objectKey(u);
     if (key !== null) unreadableByKey.set(key, u);
   }
+  const kept = new Set<Record<string, unknown>>();
   const anciens = new Map<string, StoredServer>();
   const stdioSansId = new Map<string, StoredServer>();
   for (const s of stored) {
@@ -1058,10 +1062,24 @@ export async function mergePersonalMcp(
   const out: FusionPerso[] = [];
   for (const srv of Array.isArray(received) ? received : []) {
     if (!estDict(srv)) continue;
-    const placeholderKey = srv["unreadable"] === true ? objectKey(srv) : null;
-    if (placeholderKey !== null) {
-      const kept = unreadableByKey.get(placeholderKey);
-      if (kept !== undefined) out.push({ entree: { ...kept }, valeur: null, changee: false, asStored: true });
+    if (srv["unreadable"] === true) {
+      // A placeholder is never an entry, whatever other keys it carries: it designates a stored entry that does not read, by its id or, without a usable id, by its position among those entries.
+      const key = objectKey(srv);
+      const position = srv["position"];
+      const designated =
+        key !== null
+          ? unreadableByKey.get(key)
+          : typeof position === "number" && Number.isInteger(position)
+            ? unreadableList[position]
+            : undefined;
+      if (
+        designated !== undefined &&
+        !kept.has(designated) &&
+        (key !== null || objectKey(designated) === null)
+      ) {
+        kept.add(designated);
+        out.push({ entree: { ...designated }, valeur: null, changee: false, asStored: true });
+      }
       continue;
     }
     const entry: Dict = {};
@@ -1182,10 +1200,7 @@ export async function appliquerSecretsPerso(
   }
   for (const u of unreadable) {
     const sid = idSecretServeur(u["secret_id"]);
-    if (objectKey(u) === null) {
-      out.push({ ...u });
-      if (sid !== null) pris.add(sid);
-    } else if (sid !== null && !pris.has(sid))
+    if (sid !== null && !pris.has(sid))
       await coffre.supprimer(base, proprietaire, sid, serveurDePortee(u["id"]), acteur);
   }
   return out;

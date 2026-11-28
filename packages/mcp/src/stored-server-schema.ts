@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/mcp/src/stored-server-schema.ts — a personal MCP server as stored in the account settings (`mcp_servers`): one schema, read item by item. */
+import { booleanFromText } from "@elpis/config";
 import { z } from "zod";
 
 import { withoutNulls } from "./manifest-schema";
@@ -138,15 +139,28 @@ export function objectKey(o: Readonly<Record<string, unknown>>): string | null {
     : null;
 }
 
-/** What the public view shows of an entry that does not read: its identifier and, when it is text, its name; never its content. */
-export function unreadablePlaceholder(o: Readonly<Record<string, unknown>>): Record<string, unknown> {
+/** What the public view shows of an entry that does not read: its identifier, its name when it is text and its position among the entries that do not read (the way to name one that has no usable id); never its content. */
+export function unreadablePlaceholder(
+  o: Readonly<Record<string, unknown>>,
+  position: number,
+): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   const id = Object.hasOwn(o, "id") ? o["id"] : undefined;
   if (typeof id === "string" || typeof id === "number") out["id"] = id;
   const name = Object.hasOwn(o, "name") ? o["name"] : undefined;
   if (typeof name === "string") out["name"] = name;
   out["unreadable"] = true;
+  out["position"] = position;
   return out;
+}
+
+/** The `visible` flag of a stored entry as the view and the save read it: a boolean as it is, 0 and 1, a boolean word as `config.json` reads one; absent when the entry has none, shown (true) when it holds another form. */
+export function visibleOf(o: Readonly<Record<string, unknown>>): boolean | undefined {
+  if (!Object.hasOwn(o, "visible") || o["visible"] === null || o["visible"] === undefined) return undefined;
+  const v = o["visible"];
+  if (typeof v === "boolean") return v;
+  if (v === 0 || v === 1) return v === 1;
+  return (typeof v === "string" ? booleanFromText(v) : undefined) ?? true;
 }
 
 /** Why a received entry cannot be stored (null when it can): the fields the stored reader reads must have the forms it accepts, so that a save never writes what the reader refuses. */

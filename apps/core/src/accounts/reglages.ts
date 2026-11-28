@@ -227,11 +227,12 @@ export async function lireReglages(base: Base, uid: number, journal: Journal, mo
   const serveurs = saved["mcp_servers"];
   if (serveurs !== undefined && serveurs !== null) {
     const vues: Dict[] = [];
+    let ordinal = 0;
     for (const item of storedItems(serveurs))
       vues.push(
         "entry" in item
           ? personalPublic(item.entry, await secretsPerso(base, uid, item.entry))
-          : unreadablePlaceholder(item.unreadable),
+          : unreadablePlaceholder(item.unreadable, ordinal++),
       );
     saved["mcp_servers"] = vues;
   }
@@ -331,20 +332,26 @@ async function serveursMcp(
   journal: Journal,
 ): Promise<PlanMcp> {
   iterExige(ouPy(getOu(data, "mcp_servers", null), [])).forEach((s, i) => {
-    if (estDict(s) && strPy(ouPy(getOu(s, "id", null), "")).startsWith(ID_PREFIX)) {
+    if (
+      estDict(s) &&
+      s["unreadable"] !== true &&
+      strPy(ouPy(getOu(s, "id", null), "")).startsWith(ID_PREFIX)
+    ) {
       poserCle(s, "id", `server_local_${i}_${strPy(s["id"]).replaceAll(":", "_")}`);
       journal.warn(`[settings] id de serveur MCP perso dans l'espace partagé — renommé en ${strPy(s["id"])}`);
     }
   });
   const { entries: anciens, unreadable } = splitStoredServers(current["mcp_servers"]);
   const storedKeys = new Set(anciens.map((e) => entryKey(e)));
+  const unreadableKeys = new Set<string>();
   for (const u of unreadable) {
     const key = objectKey(u);
-    if (key !== null && storedKeys.has(key))
+    if (key !== null && (storedKeys.has(key) || unreadableKeys.has(key)))
       throw new HttpError(
         409,
         "Deux serveurs MCP enregistrés portent le même identifiant, l'un d'eux est illisible : supprimez l'entrée illisible avant d'enregistrer.",
       );
+    if (key !== null) unreadableKeys.add(key);
   }
   const recus = ouPy(getOu(data, "mcp_servers", []), []);
   for (const s of iterExige(recus)) {
@@ -391,12 +398,8 @@ async function serveursMcp(
     for (const sid of avant.keys())
       if (!apres.has(sid))
         throw new HttpError(403, "Suppression de serveur MCP réservée aux administrateurs.");
-    const kept = new Set(fusion.filter((f) => f.asStored === true).map((f) => objectKey(f.entree)));
-    for (const u of unreadable) {
-      const key = objectKey(u);
-      if (key !== null && !kept.has(key))
-        throw new HttpError(403, "Suppression de serveur MCP réservée aux administrateurs.");
-    }
+    if (fusion.filter((f) => f.asStored === true).length < unreadable.length)
+      throw new HttpError(403, "Suppression de serveur MCP réservée aux administrateurs.");
     for (const [sid, ancien] of avant) {
       const nouveau = apres.get(sid);
       if (nouveau === undefined) continue;

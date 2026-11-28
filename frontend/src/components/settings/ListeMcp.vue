@@ -8,6 +8,7 @@ import { ICONES_MCP } from "../../features/settings/mcp";
 import LigneMcp from "./LigneMcp.vue";
 
 const rg = domaineReglages();
+const admin = computed(() => rg.user?.role === "admin");
 const neuf = computed(() => (rg.mcpSel === "nouveau" ? rg.mcpForm : null));
 const rien = computed(() => !!rg.mcpSearch.trim() && !rg.mcpListePerso.length && !rg.mcpListePartages.length);
 
@@ -70,7 +71,13 @@ function clavier(e: KeyboardEvent): void {
         :cle="'p:' + s.id"
         :icone="ICONES_MCP[s.type] || 'ph-globe'"
         :nom="s.name || s.id"
-        :sous="s.unreadable === true ? 'Entrée illisible : supprimez-la ou recréez-la.' : undefined"
+        :sous="
+          s.unreadable === true
+            ? admin
+              ? 'Entrée illisible : supprimez-la ou recréez-la.'
+              : 'Entrée illisible : demandez à votre administrateur.'
+            : undefined
+        "
         :etat-id="s.id"
         :epingle="!!s.visible"
       />

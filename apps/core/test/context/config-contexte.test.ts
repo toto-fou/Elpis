@@ -7,7 +7,7 @@ import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { comparePointsDeCode } from "@elpis/common";
-import { CHARS_PER_TOKEN, config, readJsonFile } from "@elpis/config";
+import { CHARS_PER_TOKEN, config, isTextPath, readJsonFile } from "@elpis/config";
 
 import {
   chargerContextConfig,
@@ -16,8 +16,6 @@ import {
   reload,
   resolveText,
 } from "../../src/context/config-contexte";
-import { TEXT_PATHS } from "../../src/context/context-config-schema";
-import type { TextPath } from "../../src/context/context-config-schema";
 import { ingestTools, reinitialiserRegistre } from "../../src/tools/categories";
 import { lireVecteurs, rejouer } from "../vecteurs-moteur";
 import type { Attendu } from "../vecteurs-moteur";
@@ -108,8 +106,6 @@ const ASTRAL = /[\u{10000}-\u{10ffff}]/u;
 
 const NON_FINITE_RATIO = new Set(["nan_json", "tpc_nan_budget", "tpc_infini_leve"]);
 
-const isTextPath = (p: string): p is TextPath => (TEXT_PATHS as readonly string[]).includes(p);
-
 /** The node a dotted path names in a decoded file (the replay of the recorded text forms). */
 function nodeAt(raw: unknown, p: string): unknown {
   let node = raw;
@@ -124,9 +120,9 @@ const WHY_NODE = "a text node whose inline text is not text no longer reads in i
 const WHY_TPC =
   "a non-finite tokens_per_char is refused: the default ratio applies, so the estimates and the overrun check no longer fail";
 const WHY_SWITCH =
-  "one reader for the tool switch: an off word, an unreadable value or a declared entry that is not an object keeps the tool off for both readers";
+  "one switch set for the core and the tool host: an off word, null, blank or an unreadable value or entry is off";
 const WHY_TIMEOUT = "an infinite timeout is refused: no override";
-const WHY_GATED = "a gating map that is not an object, or a rule that is not text, reads as none";
+const WHY_GATED = "an unreadable gating map or rule keeps its categories gated instead of raising";
 const WHY_TOOLS = "a tools section that is not an object reads as no tool";
 /** Recorded rows whose outcome the typed reader changes, by `config › row`: the new outcome and why. */
 const CHANGED: Record<string, { now: Attendu; why: string }> = {
@@ -141,12 +137,13 @@ const CHANGED: Record<string, { now: Attendu; why: string }> = {
     why: WHY_SWITCH,
   },
   "complet › tool_timeout_s inf": { now: { valeur: 0 }, why: WHY_TIMEOUT },
+  "complet › category_gated_out nombre 5": { now: { valeur: true }, why: WHY_GATED },
   "complet › journal": {
     now: {
       valeur: [
         [
           "WARNING",
-          "[context_config] tool_gating.gated liste 5 catégorie(s) (accent, autre, browser, git, vide) mais le gating par mots-clés n'est PAS câblé : aucune catégorie ne sera masquée. Réglage sans effet — utilisez les toggles du panneau Outils, ou tools.<nom>.enabled=false pour retirer un outil.",
+          "[context_config] tool_gating.gated liste 6 catégorie(s) (accent, autre, browser, git, nombre, vide) mais le gating par mots-clés n'est PAS câblé : aucune catégorie ne sera masquée. Réglage sans effet — utilisez les toggles du panneau Outils, ou tools.<nom>.enabled=false pour retirer un outil.",
         ],
       ],
     },
@@ -157,7 +154,7 @@ const CHANGED: Record<string, { now: Attendu; why: string }> = {
       valeur: [
         [
           "WARNING",
-          "[context_config] tool_gating.gated liste 5 catégorie(s) (accent, autre, browser, git, vide) mais le gating par mots-clés n'est PAS câblé : aucune catégorie ne sera masquée. Réglage sans effet — utilisez les toggles du panneau Outils, ou tools.<nom>.enabled=false pour retirer un outil.",
+          "[context_config] tool_gating.gated liste 6 catégorie(s) (accent, autre, browser, git, nombre, vide) mais le gating par mots-clés n'est PAS câblé : aucune catégorie ne sera masquée. Réglage sans effet — utilisez les toggles du panneau Outils, ou tools.<nom>.enabled=false pour retirer un outil.",
         ],
       ],
     },
@@ -169,14 +166,14 @@ const CHANGED: Record<string, { now: Attendu; why: string }> = {
   "tpc_infini_leve › tpc": { now: { valeur: 0.30303030303030304 }, why: WHY_TPC },
   "tpc_infini_leve › validate": { now: { valeur: null }, why: WHY_TPC },
   "tpc_infini_leve › chargement": { now: { valeur: { ok: true } }, why: WHY_TPC },
-  "gating_liste › category_gated_out git bonjour": { now: { valeur: false }, why: WHY_GATED },
-  "gating_liste › category_gated_out git please COMMIT": { now: { valeur: false }, why: WHY_GATED },
+  "gating_liste › category_gated_out git bonjour": { now: { valeur: true }, why: WHY_GATED },
+  "gating_liste › category_gated_out git please COMMIT": { now: { valeur: true }, why: WHY_GATED },
   "gating_liste › journal": { now: { valeur: [] }, why: WHY_GATED },
   "gating_liste › journal du chargement": { now: { valeur: [] }, why: WHY_GATED },
-  "gating_nombre › category_gated_out git bonjour": { now: { valeur: false }, why: WHY_GATED },
-  "gating_nombre › category_gated_out git please COMMIT": { now: { valeur: false }, why: WHY_GATED },
-  "gating_texte › category_gated_out git bonjour": { now: { valeur: false }, why: WHY_GATED },
-  "gating_texte › category_gated_out git please COMMIT": { now: { valeur: false }, why: WHY_GATED },
+  "gating_nombre › category_gated_out git bonjour": { now: { valeur: true }, why: WHY_GATED },
+  "gating_nombre › category_gated_out git please COMMIT": { now: { valeur: true }, why: WHY_GATED },
+  "gating_texte › category_gated_out git bonjour": { now: { valeur: true }, why: WHY_GATED },
+  "gating_texte › category_gated_out git please COMMIT": { now: { valeur: true }, why: WHY_GATED },
   "gating_texte › journal": { now: { valeur: [] }, why: WHY_GATED },
   "gating_texte › journal du chargement": { now: { valeur: [] }, why: WHY_GATED },
   "tools_liste › disabled_tools": { now: { valeur: [] }, why: WHY_TOOLS },
@@ -185,11 +182,11 @@ const CHANGED: Record<string, { now: Attendu; why: string }> = {
       valeur: [
         [
           "WARNING",
-          "[context_config] tool_gating.gated liste 5 catégorie(s) (accent, autre, browser, git, vide) mais le gating par mots-clés n'est PAS câblé : aucune catégorie ne sera masquée. Réglage sans effet — utilisez les toggles du panneau Outils, ou tools.<nom>.enabled=false pour retirer un outil.",
+          "[context_config] tool_gating.gated liste 6 catégorie(s) (accent, autre, browser, git, nombre, vide) mais le gating par mots-clés n'est PAS câblé : aucune catégorie ne sera masquée. Réglage sans effet — utilisez les toggles du panneau Outils, ou tools.<nom>.enabled=false pour retirer un outil.",
         ],
         [
           "WARNING",
-          "[context_config] tool_gating.gated : catégorie(s) inconnue(s) du registre : accent, autre, browser, vide (connues : fs, git, task)",
+          "[context_config] tool_gating.gated : catégorie(s) inconnue(s) du registre : accent, autre, browser, nombre, vide (connues : fs, git, task)",
         ],
       ],
     },
@@ -200,22 +197,22 @@ const CHANGED: Record<string, { now: Attendu; why: string }> = {
       valeur: [
         [
           "WARNING",
-          "[context_config] tool_gating.gated liste 5 catégorie(s) (accent, autre, browser, git, vide) mais le gating par mots-clés n'est PAS câblé : aucune catégorie ne sera masquée. Réglage sans effet — utilisez les toggles du panneau Outils, ou tools.<nom>.enabled=false pour retirer un outil.",
+          "[context_config] tool_gating.gated liste 6 catégorie(s) (accent, autre, browser, git, nombre, vide) mais le gating par mots-clés n'est PAS câblé : aucune catégorie ne sera masquée. Réglage sans effet — utilisez les toggles du panneau Outils, ou tools.<nom>.enabled=false pour retirer un outil.",
         ],
         [
           "WARNING",
-          "[context_config] tool_gating.gated : catégorie(s) inconnue(s) du registre : accent, autre, browser, vide (connues : fs, git, task)",
+          "[context_config] tool_gating.gated : catégorie(s) inconnue(s) du registre : accent, autre, browser, nombre, vide (connues : fs, git, task)",
         ],
       ],
     },
     why: WHY_GATED,
   },
   "gating_liste (registre peuplé) › category_gated_out git bonjour": {
-    now: { valeur: false },
+    now: { valeur: true },
     why: WHY_GATED,
   },
   "gating_liste (registre peuplé) › category_gated_out git please COMMIT": {
-    now: { valeur: false },
+    now: { valeur: true },
     why: WHY_GATED,
   },
   "gating_liste (registre peuplé) › journal": { now: { valeur: [] }, why: WHY_GATED },
@@ -262,7 +259,7 @@ describe("vecteurs Python de llm_core/context_config.py", () => {
         );
       // Retired: `override` of a path no caller reads (the node forms are replayed by `text` above).
       for (const [p, a] of c.override.filter(([p]) => isTextPath(p)))
-        row(label, `override ${p}`, () => cfg.override(p as TextPath, "FALLBACK"), a);
+        row(label, `override ${p}`, () => (isTextPath(p) ? cfg.override(p, "FALLBACK") : null), a);
       for (const [n, a] of c.tool_enabled) row(label, `tool_enabled ${n}`, () => cfg.toolEnabled(n), a);
       row(
         c.nom,
@@ -286,7 +283,12 @@ describe("vecteurs Python de llm_core/context_config.py", () => {
         cfg.validate();
         return null;
       };
-      const validated = journal(() => row(label, "validate", valider, c.validate));
+      // Retired: the Python type of the overrun failure; it is the module's own Error, and its message is asserted.
+      const overrun = "erreur" in c.load && c.load.erreur === "ValueError" ? c.load.message : null;
+      const validated = journal(() => {
+        if (overrun === null) row(label, "validate", valider, c.validate);
+        else expect(valider, `${label} › validate`).toThrow(overrun);
+      });
       row(label, "journal", () => recordedLines(validated), { valeur: c.validate_journal });
       let charge: unknown = null;
       const loaded = journal(() => {
@@ -294,11 +296,11 @@ describe("vecteurs Python de llm_core/context_config.py", () => {
           chargerContextConfig(chemin);
           charge = { ok: true };
         } catch (e) {
-          charge = { erreur: (e as { type?: string }).type, message: (e as Error).message };
+          charge = { message: (e as Error).message };
         }
       });
       row(label, "journal du chargement", () => recordedLines(loaded), { valeur: c.load_journal });
-      row(label, "chargement", () => charge, { valeur: c.load });
+      row(label, "chargement", () => charge, { valeur: overrun === null ? c.load : { message: overrun } });
     });
   }
 

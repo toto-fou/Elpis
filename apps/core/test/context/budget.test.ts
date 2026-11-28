@@ -2,12 +2,11 @@
 /** apps/core/test/context/budget.test.ts — budget de la fenêtre et porte de compaction, rejoués sur les vecteurs Python. */
 import { parseStoredSettings } from "@elpis/auth";
 import { ErreurPython } from "@elpis/common";
-import { surchargerConfig } from "@elpis/config";
+import { parseContextConfig, surchargerConfig, windowBudget } from "@elpis/config";
+import type { ValeursBudget } from "@elpis/config";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { BUDGET, ContextBudget } from "../../src/context/budget";
-import type { ValeursBudget } from "../../src/context/budget";
-import { parseContextConfig } from "../../src/context/context-config-schema";
 import * as G from "../../src/context/porte-compaction";
 
 const settingsOf = (raw: Record<string, unknown>) => parseStoredSettings(raw).settings;
@@ -78,8 +77,18 @@ const pythonNumber = (v: unknown): boolean =>
 const RESERVE_KEYS = new Set(["output_reserve_ratio", "output_reserve_min", "reserve_ceiling_ratio"]);
 
 describe("budget de la fenêtre", () => {
+  it("a window size that is not a finite number fails loudly instead of leaving the window unbounded", () => {
+    const budget = new ContextBudget();
+    for (const n of [Number.POSITIVE_INFINITY, Number.NaN])
+      expect(() => budget.reserveTokens(n, 4096)).toThrow(RangeError);
+    expect(() => budget.promptBudget(32_768, Number.POSITIVE_INFINITY)).toThrow(RangeError);
+    expect(() => budget.promptBudget(32_768, 4096, Number.POSITIVE_INFINITY)).toThrow(RangeError);
+    // A NaN generation cap or overhead reads as none, as in the base (`n || 0`).
+    expect(budget.promptBudget(32_768, Number.NaN, Number.NaN)).toBe(budget.promptBudget(32_768, 0, 0));
+  });
+
   it.each(V.budgets.map((b, i) => [i, b] as const))("surcharges budgets n° %i", (_i, b) => {
-    const budget = new ContextBudget(parseContextConfig({ budgets: decoder(b.brut) }).view.budget);
+    const budget = new ContextBudget(windowBudget(parseContextConfig({ budgets: decoder(b.brut) }).file));
     for (const [cle, valeur] of Object.entries(b.valeurs))
       if (!pythonNumber(b.brut[cle])) expect(budget[NOMS[cle]!]).toBe(valeur);
     if (Object.keys(b.brut).some((k) => RESERVE_KEYS.has(k) && pythonNumber(b.brut[k]))) return;

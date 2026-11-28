@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { config, readJsonFile } from "@elpis/config";
+import { config, readJsonFile, windowBudget } from "@elpis/config";
 import { afterAll, describe, expect, it, vi } from "vitest";
 
 import { ContextBudget } from "../../src/context/budget";
@@ -157,7 +157,7 @@ const BUDGET_KEYS = [
 
 /** Window budget of a file: every value, the output reserve and the prompt budget of a 32k window. */
 function budgetOf(cfg: ContextConfig): unknown {
-  const b = new ContextBudget(cfg.view.budget);
+  const b = new ContextBudget(windowBudget(cfg.view));
   return [
     b.outputReserveRatio,
     b.outputReserveMin,
@@ -544,7 +544,7 @@ const EXPECTED: Record<string, unknown> = {
       ],
       '[[1,["WARNING [context_config]","WARNING [context_config]"]],[]]',
     ],
-    [["1", "true", '"oui"'], '[["throw:ValueError",[]],[]]'],
+    [["1", "true", '"oui"'], '[["throw:Error",[]],[]]'],
   ],
   output_reserve_ratio: [
     [["absent", "null", '""', '"  "'], "[[0.18,3072,0.75,16,2400,0.06,25000,50000,0.7,5898,26770],[]]"],
@@ -1004,16 +1004,14 @@ const EXPECTED: Record<string, unknown> = {
         "[]",
         '["git"]',
       ],
-      '["FB",["WARNING [context_config]","WARNING [context_config]"]]',
+      '["FB",["WARNING [context_config]"]]',
     ],
   ],
   "tools.enabled": [
     [["absent", "1", "true", '"oui"'], '[[true,"DOC",0,[]],[]]'],
-    [["null", "0", "false", '"false"'], '[[false,"DOC",0,["x"]],[]]'],
+    [["null", '""', '"  "', "0", "false", '"false"'], '[[false,"DOC",0,["x"]],[]]'],
     [
       [
-        '""',
-        '"  "',
         '"x"',
         '"0.5"',
         '"5"',
@@ -1114,7 +1112,7 @@ const EXPECTED: Record<string, unknown> = {
     [["2^64"], '[[true,"DOC",18446744073709552000,[]],[]]'],
   ],
   "tools.entry": [
-    [["absent", "null", '""', '"  "', "{}", '{"a": 1}'], '[[true,"DOC",0,[]],[]]'],
+    [["absent", "null", '""', '"  "', "1", "true", '"oui"', "{}", '{"a": 1}'], '[[true,"DOC",0,[]],[]]'],
     [
       [
         '"x"',
@@ -1127,26 +1125,21 @@ const EXPECTED: Record<string, unknown> = {
         '"nan"',
         '"inf"',
         "2.9",
-        "0",
-        "1",
         "7",
         "-4",
         "NaN",
         "Infinity",
         "1e400",
         "2^64",
-        "true",
-        "false",
-        '"false"',
-        '"oui"',
         "[]",
         '["git"]',
       ],
       '[[false,"DOC",0,["x"]],["WARNING [context_config]"]]',
     ],
+    [["0", "false", '"false"'], '[[false,"DOC",0,["x"]],[]]'],
   ],
   "tools.section": [
-    [["absent", "null", '""', '"  "', "{}"], '[[true,"DOC",0,[]],[]]'],
+    [["absent", "null", '""', '"  "', "{}", '{"a": 1}'], '[[true,"DOC",0,[]],[]]'],
     [
       [
         '"x"',
@@ -1176,7 +1169,6 @@ const EXPECTED: Record<string, unknown> = {
       ],
       '[[true,"DOC",0,[]],["WARNING [context_config]"]]',
     ],
-    [['{"a": 1}'], '[[true,"DOC",0,["a"]],["WARNING [context_config]"]]'],
   ],
   "gating.enabled": [
     [["absent", "null", '""', '"  "', "0", "false", '"false"'], "[[false,false,false],[]]"],
@@ -1235,17 +1227,15 @@ const EXPECTED: Record<string, unknown> = {
         '"oui"',
         "[]",
         '["git"]',
-        '{"a": 1}',
       ],
-      '[[true,false,false],["WARNING [context_config]"]]',
+      '[[true,true,true],["WARNING [context_config]"]]',
     ],
+    [['{"a": 1}'], '[[true,false,false],["WARNING [context_config]","WARNING [context_config]"]]'],
   ],
   "gating.rule": [
-    [["absent", "null"], "[[true,false,false],[]]"],
+    [["absent", "null", '""', '"  "'], "[[true,false,false],[]]"],
     [
       [
-        '""',
-        '"  "',
         '"x"',
         '"0.5"',
         '"5"',
@@ -1255,6 +1245,13 @@ const EXPECTED: Record<string, unknown> = {
         '"\\uFEFF5"',
         '"nan"',
         '"inf"',
+        '"false"',
+        '"oui"',
+      ],
+      '[[true,false,false],["WARNING [context_config]"]]',
+    ],
+    [
+      [
         "2.9",
         "0",
         "1",
@@ -1266,14 +1263,12 @@ const EXPECTED: Record<string, unknown> = {
         "2^64",
         "true",
         "false",
-        '"false"',
-        '"oui"',
         "[]",
         '["git"]',
         "{}",
         '{"a": 1}',
       ],
-      '[[true,false,false],["WARNING [context_config]"]]',
+      '[[true,true,true],["WARNING [context_config]","WARNING [context_config]"]]',
     ],
   ],
   "errors.entry": [

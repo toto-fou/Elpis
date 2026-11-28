@@ -790,16 +790,22 @@ describe("session settings and token policy keys (read by packages/auth)", () =>
   const session = (key: string, value: unknown) => read({ security: { session: { [key]: value } } });
   const tokens = (key: string, value: unknown) => read({ mcp: { tokens: { [key]: value } } });
 
-  it("session guards: a missing key takes the default; null, blank text or an unreadable value take the restrictive value, traced", () => {
+  it("session guards: a missing, null or blank key takes the default; an unreadable value takes the restrictive value, traced", () => {
     expect(read({}).file.security.session).toMatchObject({ idle_timeout_sec: 0, global_min_ts: 0 });
-    for (const value of [null, "", " ", "abc", true, [1], "1800.5"]) {
+    for (const value of [null, "", " "]) {
+      const idle = session("idle_timeout_sec", value);
+      expect([idle.file.security.session.idle_timeout_sec, idle.fallbacks]).toEqual([0, []]);
+      const floor = session("global_min_ts", value);
+      expect([floor.file.security.session.global_min_ts, floor.fallbacks]).toEqual([0, []]);
+    }
+    for (const value of ["abc", true, [1], "1800.5"]) {
       const idle = session("idle_timeout_sec", value);
       expect(idle.file.security.session.idle_timeout_sec).toBe(1);
       expect(idle.fallbacks.map((f) => [f.path, f.restrictive])).toEqual([
         ["security.session.idle_timeout_sec", true],
       ]);
     }
-    for (const value of [null, "", "abc", true, "nan", "inf", [1]]) {
+    for (const value of ["abc", true, "nan", "inf", [1]]) {
       const floor = session("global_min_ts", value);
       expect(floor.file.security.session.global_min_ts).toBe(Number.MAX_SAFE_INTEGER);
       expect(floor.fallbacks.map((f) => f.restrictive)).toEqual([true]);

@@ -124,16 +124,6 @@ function guardFlag(fallback: boolean, restrictive: boolean) {
   );
 }
 
-/** Integer that guards a protection: only an absent key takes `fallback`; `null`, blank text and any other unreadable value give `restrictive` (traced). */
-function guardInt(fallback: number, restrictive: number) {
-  return failClosed(INTEGER_FORMS.default(fallback), restrictive);
-}
-
-/** Same as `guardInt` for a decimal. */
-function guardDecimal(fallback: number, restrictive: number) {
-  return failClosed(DECIMAL_FORMS.default(fallback), restrictive);
-}
-
 /** `null` is an unset key; unlike `isUnset`, blank text stays a value (an empty list of families is no family). */
 const absentWhenNull = (v: unknown): unknown => (v === null ? undefined : v);
 
@@ -596,8 +586,8 @@ const security = section({
     same_site: failClosed(choice(["lax", "strict", "none"], "lax"), "strict"),
     https_only: guardFlag(false, true),
     max_age_sec: int(86400),
-    idle_timeout_sec: guardInt(0, 1),
-    global_min_ts: guardDecimal(0, Number.MAX_SAFE_INTEGER),
+    idle_timeout_sec: failClosed(int(0), 1),
+    global_min_ts: failClosed(decimal(0), Number.MAX_SAFE_INTEGER),
   }),
   https: section({
     enabled: guardFlag(false, true),

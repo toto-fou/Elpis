@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/terminal/quota.ts — base des sessions (celle de l'hôte), port de la jauge d'occupation du bac et plafond de quota du compte (réglages, puis config.json). */
-import { estDict, getPy, intPy, pyJsonLoads, warnThrottled } from "@elpis/common";
-import type { Dict } from "@elpis/common";
-import { configView } from "@elpis/config";
+import { readUserSettings } from "@elpis/auth";
+import { warnThrottled } from "@elpis/common";
+import { configFile } from "@elpis/config";
 import type { Base } from "@elpis/db";
 
 import { baseHote } from "../base-hote";
-import { isJsonParseError } from "../json-error";
 import { redactedCause } from "../redacted-cause";
 
 export const QUOTA_DEFAUT_MO = 5120;
@@ -41,26 +40,11 @@ export async function usageBac(uid: number, racine: string, quotaOctets: number)
   return mesure(uid, racine, quotaOctets);
 }
 
-/** `get_user_settings` sur la base de l'hôte : `{}` sans ligne, colonne vide ou illisible. */
-async function reglagesDuCompte(base: Base, uid: number): Promise<Dict> {
-  const r = await base.get<{ settings_json: unknown }>("SELECT settings_json FROM users WHERE id=?", [uid]);
-  const brut = r?.settings_json;
-  if (typeof brut !== "string" || !brut) return {};
-  try {
-    const v = pyJsonLoads(brut);
-    return estDict(v) ? v : {};
-  } catch (e) {
-    if (!isJsonParseError(e)) throw e;
-    return {};
-  }
-}
-
 /** Plafond en octets : réglage du compte, sinon `app.sandbox_quota_mb` de config.json, sinon 5 120 Mio ; toute erreur : 5 120 Mio. */
 export async function quotaOctets(base: () => Promise<Base>, uid: number): Promise<number> {
   try {
-    const qs = await reglagesDuCompte(await base(), uid);
-    const defaut = getPy(getPy(configView(), "app", {}), "sandbox_quota_mb", QUOTA_DEFAUT_MO);
-    return intPy(getPy(qs, "sandbox_quota_mb", defaut)) * MIO;
+    const compte = (await readUserSettings(await base(), uid)).sandbox_quota_mb;
+    return (compte ?? configFile().app.sandbox_quota_mb) * MIO;
   } catch (e) {
     warnThrottled("terminal: reading the quota", redactedCause(e));
     return QUOTA_DEFAUT_MO * MIO;

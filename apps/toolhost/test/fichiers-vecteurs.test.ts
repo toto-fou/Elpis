@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { HttpError, pyJsonDumps } from "@elpis/common";
+import type { GrepHit, ListEntry } from "@elpis/fichiers";
 import { describe, expect, it } from "vitest";
 
 import { arbre } from "../src/files/commun";
@@ -77,7 +78,7 @@ describe("remplacement : re.subn de Python", () => {
     const r = preparerRemplaceur({ query: "a", replacement: "A", regex: false, caseSensitive: false });
     if ("erreur" in r) throw new Error(r.erreur);
     for (const c of V["fichiers_remplaces"]!) {
-      const entree = (c["entree"] as { kind: unknown; link?: unknown } | undefined) ?? { kind: "file" };
+      const entree = (c["entree"] as { kind: string; link?: boolean } | undefined) ?? { kind: "file" };
       const brut =
         c["b64"] === undefined && c["brut"] === undefined ? null : Buffer.from(String(c["brut"]), "base64");
       const res = remplacement(entree, brut, r);
@@ -127,7 +128,12 @@ describe("chemins, champ et tailles", () => {
 
 describe("arbre, conflits, aperçus", () => {
   it("_arbre", () => {
-    for (const c of V["arbres"]!) expect(json(arbre(c["entrees"] as Dict[]))).toEqual(c["arbre"]);
+    for (const c of V["arbres"]!) {
+      const entrees = (c["entrees"] as Dict[]).map(
+        (e) => ({ size: 0, mtime_ns: 0, mode: 0, ...e }) as ListEntry,
+      );
+      expect(json(arbre(entrees))).toEqual(c["arbre"]);
+    }
   });
 
   it("_save_conflict", () => {
@@ -147,7 +153,7 @@ describe("arbre, conflits, aperçus", () => {
 
   it("aperçu de la recherche par contenu", () => {
     for (const c of V["apercus"]!)
-      expect(apercuRecherche(c["hit"] as Dict), JSON.stringify(c["hit"])).toEqual(c["item"]);
+      expect(apercuRecherche(c["hit"] as GrepHit), JSON.stringify(c["hit"])).toEqual(c["item"]);
   });
 });
 

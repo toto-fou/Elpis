@@ -3,8 +3,7 @@
 import { Readable } from "node:stream";
 
 import { estErreurAgent, PANNES_AGENT } from "@elpis/sandbox";
-import { FlottantPy, getPy, HttpError, intPy, quotePy, reprFlottant } from "@elpis/common";
-import type { Dict } from "@elpis/common";
+import { FlottantPy, HttpError, quotePy, reprFlottant } from "@elpis/common";
 import {
   AgentError,
   agentHttp,
@@ -14,25 +13,19 @@ import {
   TOO_BIG,
   verrouillageActif,
 } from "@elpis/fichiers";
-import type { AgentClient, ContenuHistorique } from "@elpis/fichiers";
+import type { AgentClient, ContenuHistorique, ReadStat, StatEntry } from "@elpis/fichiers";
 import type { ArchiveAgent, OptionsArchive } from "@elpis/sandbox";
 import type { FastifyReply } from "fastify";
 
 import type { Journal } from "../journal";
-import { entierDe, mtimeS, parAgent, une } from "./commun";
+import { mtimeS, parAgent, une } from "./commun";
 import { looksBinary, SNIFF_BYTES } from "./types";
 
 export const DOWNLOAD_SHA_MAX = 64 * 1024 * 1024;
 
 /** `_mtime_s` rendu en JSON comme un `float` de Python (`1.0`, jamais `1`). */
-export function mtimeF(ns: unknown): FlottantPy {
-  return new FlottantPy(mtimeS(typeof ns === "bigint" ? ns : intPy(ns ?? 0)));
-}
-
-/** `int(e.get("mtime_ns") or 0)` sans perte (entier exact de l'agent). */
-export function nsDe(e: Dict): number | bigint {
-  const v = getPy(e, "mtime_ns");
-  return typeof v === "bigint" ? v : entierDe(e, "mtime_ns");
+export function mtimeF(ns: number | bigint): FlottantPy {
+  return new FlottantPy(mtimeS(ns));
 }
 
 /** État d'un chemin vu de l'éditeur (`_etat_agent`). */
@@ -56,20 +49,19 @@ export async function etatAgent(agent: AgentClient, rel: string, shaMax: number)
   const e = une(
     await parAgent("Lecture", () => agent.stat([rel], { hash: shaMax > 0, hashMax: Math.max(shaMax, 1) })),
   );
-  const kind = getPy(e, "kind");
-  if (kind === "missing") return { kind: "missing" };
-  if (kind === "error") {
-    const code = String(getPy(e, "error") || "");
-    if (code === "not_dir") return { kind: "not_dir" };
-    if (code === "denied" || code === "io_error") return { kind: "unreadable" };
-    throw agentHttp(new AgentError(code, String(getPy(e, "message") || "")), "Lecture");
+  if (e.kind === "missing") return { kind: "missing" };
+  if (e.kind === "error") {
+    if (e.error === "not_dir") return { kind: "not_dir" };
+    if (e.error === "denied" || e.error === "io_error") return { kind: "unreadable" };
+    throw agentHttp(new AgentError(e.error, e.message), "Lecture");
   }
-  const ns = nsDe(e);
-  if (kind === "dir") return { kind: "dir", mtime: mtimeS(ns) };
-  if (kind !== "file") return { kind: "other", mtime: mtimeS(ns), size: entierDe(e, "size") };
-  const taille = entierDe(e, "size");
-  const brut = getPy(e, "sha256");
-  const sha = typeof brut === "string" ? brut : null;
+  // A link that is broken or leads outside /work has no date or size: it is neither a file nor a folder.
+  if (e.kind === "link") return { kind: "other", mtime: 0, size: 0 };
+  const ns = e.mtime_ns;
+  if (e.kind === "dir") return { kind: "dir", mtime: mtimeS(ns) };
+  const taille = Number(e.size);
+  if (e.kind !== "file") return { kind: "other", mtime: mtimeS(ns), size: taille };
+  const sha = e.sha256 ?? null;
   return {
     kind: "file",
     mtime: mtimeS(ns),
@@ -81,8 +73,8 @@ export async function etatAgent(agent: AgentClient, rel: string, shaMax: number)
 }
 
 /** `_stats_lots` : `stat` par lots de 10 000 chemins ; les refus de l'agent sont levés tels quels. */
-export async function statsLots(agent: AgentClient, rels: readonly string[]): Promise<Dict[]> {
-  const sortie: Dict[] = [];
+export async function statsLots(agent: AgentClient, rels: readonly string[]): Promise<StatEntry[]> {
+  const sortie: StatEntry[] = [];
   for (let i = 0; i < rels.length; i += 10_000) sortie.push(...(await agent.stat(rels.slice(i, i + 10_000))));
   return sortie;
 }
@@ -104,7 +96,7 @@ export async function binaireExistant(agent: AgentClient, rel: string): Promise<
 export async function histAvant(
   agent: AgentClient,
   rel: string,
-  st: { kind: string; size?: number },
+  st: { kind: string; size?: number | bigint },
 ): Promise<ContenuHistorique> {
   if (st.kind !== "file") return null;
   if ((st.size ?? 0) > MAX_FILE) return TOO_BIG;
@@ -159,12 +151,16 @@ const SANS_CACHE = {
 };
 
 /** `_entetes_telechargement` : pièce jointe, sans cache, `X-Mtime` / `X-Size` de la version servie. */
-export function entetesTelechargement(nom: string, st: Dict, exposes: string): Record<string, string> {
+export function entetesTelechargement(
+  nom: string,
+  st: Pick<ReadStat, "size" | "mtime_ns">,
+  exposes: string,
+): Record<string, string> {
   return {
     "content-disposition": pieceJointe(nom),
     ...SANS_CACHE,
-    "x-mtime": reprFlottant(mtimeS(nsDe(st))),
-    "x-size": String(entierDe(st, "size")),
+    "x-mtime": reprFlottant(mtimeS(st.mtime_ns)),
+    "x-size": String(st.size),
     "access-control-expose-headers": exposes,
   };
 }

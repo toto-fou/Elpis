@@ -372,6 +372,8 @@ const app = section({
   sandbox_dir: text("user_sandboxes"),
   session_secret: text(""),
   sandbox_import_max_pct: int(SANDBOX_IMPORT_MAX_PCT_DEFAULT),
+  /** Megabytes a sandbox may hold when the account has no override; 0 or less is unlimited. */
+  sandbox_quota_mb: int(5120),
   context_config_path: text("packages/config/context_config.json"),
   system_prompts: section({
     default: text("system_prompts/CHATBOT_SYSTEM.md"),
@@ -421,6 +423,26 @@ export const configFileSchema = z.object({
   maintenance,
   metrics,
   tools: section({ git: section({ timeout_s: int(60) }) }),
+  /** Editor previews of Office files: LibreOffice conversion, slots, size and cache limits (`max_mb`: megabytes per format). */
+  office_preview: section({
+    isolation: text("auto"),
+    soffice_bin: text(""),
+    cache_dir: text(""),
+    timeout_s: int(60),
+    wait_s: int(20),
+    slots: int(2),
+    slots_per_user: int(1),
+    max_pdf_mb: int(300),
+    max_mb: table(DECIMAL_FORMS),
+    xlsx_max_rows: int(200_000),
+    first_pages: int(12),
+    full_timeout_s: int(300),
+    max_pages: int(300),
+    xlsx_max_pages: int(50),
+    cache_mb: int(2048),
+    cache_user_mb: int(512),
+    cache_ttl_days: int(14),
+  }),
   skills: section({
     dir: text("skills"),
     user_dir: textOrUnset(),

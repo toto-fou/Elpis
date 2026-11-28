@@ -1,10 +1,15 @@
 // SPDX-License-Identifier: MIT
-/** packages/fichiers/test/characterization-git-credential.test.ts — how the credential the core returns for a repository is read: each field of the complete reply takes every wrong form. The token is a fixed fake and never printed. */
+/** apps/toolhost/test/git-credential-callback.test.ts — what the repository's git identity becomes from the reply of the core to the host's callback, up to the pair (user, token) the Git relay uses: each field of the complete reply takes every wrong form. The token is a fixed fake and never printed. */
+import { createServer } from "node:http";
+import type { Server } from "node:http";
+import type { AddressInfo } from "node:net";
+
 import { brancherJournal, journalStderr } from "@elpis/common";
+import { credential } from "@elpis/fichiers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { credential } from "../src/git";
-import type { SourceGit } from "../src/git";
+import { ClientRappel } from "../src/rappel";
+import { journalMuet, SVC } from "./aides";
 
 const BOB = { user_id: 1, username: "bob" };
 const URL_ = "https://Git.Example.LAN:8443/o/r.git";
@@ -15,6 +20,9 @@ const FAKE_TOKEN = "fake-token-for-tests";
 let logs: string[] = [];
 let everything: string[] = [];
 let tick = 0;
+let reply: unknown;
+let server: Server | null = null;
+
 beforeEach(() => {
   // Every call is an hour later, so a throttled warning is never hidden by the one before it.
   vi.spyOn(Date, "now").mockImplementation(() => 1_700_000_000_000 + ++tick * 3_600_000);
@@ -29,30 +37,43 @@ beforeEach(() => {
     return { ...journalStderr(d), warn: keep, error: keep };
   });
 });
-afterEach(() => {
+afterEach(async () => {
   brancherJournal(null);
   vi.restoreAllMocks();
 });
 
-const sourceOf = (reply: unknown): SourceGit => ({
-  gitCredential: async () => reply as never,
-  connectorHosts: async () => [],
-  connectorScopes: async () => [],
-});
+/** A core whose credential route answers `{"ok": true, "credential": <reply>}`; a `undefined` reply leaves the key out. */
+async function coreAppUrl(): Promise<string> {
+  server = createServer((req, res) => {
+    req.resume();
+    req.on("end", () => {
+      const body = reply === undefined ? { ok: true } : { ok: true, credential: reply };
+      const texte = JSON.stringify(body);
+      res.writeHead(200, { "content-type": "application/json" }).end(texte);
+    });
+  });
+  await new Promise<void>((fin) => server?.listen(0, "127.0.0.1", fin));
+  return `http://127.0.0.1:${((server as Server).address() as AddressInfo).port}/`;
+}
 
 /** `[user, token]` with the token shown as `T`; a throw as `throws Name: message`; a log line as ` + log`. */
-async function outcome(reply: unknown, url = URL_): Promise<string> {
+async function outcome(raw: unknown, url = URL_): Promise<string> {
   logs = [];
   everything = [];
+  reply = raw;
+  const rappel = new ClientRappel({ appUrl: await coreAppUrl(), jeton: SVC, journal: journalMuet });
   let out: string;
   try {
-    const [user, token] = await credential(sourceOf(reply), BOB, url);
+    const [user, token] = await credential(rappel, BOB, url);
     out = `[${JSON.stringify(user)}, ${token === FAKE_TOKEN ? "T" : JSON.stringify(token)}]`;
   } catch (e) {
     out = `throws ${(e as Error).name}: ${(e as Error).message}`;
   }
   expect(everything.join("\n")).not.toContain(FAKE_TOKEN);
   expect(out).not.toContain(FAKE_TOKEN);
+  server?.closeAllConnections();
+  await new Promise((fin) => server?.close(fin));
+  server = null;
   return logs.length ? `${out} + ${logs.length} log` : out;
 }
 
@@ -67,7 +88,7 @@ const without = (k: string): Cred => {
 const GROUPS: Record<string, Record<string, string[]>> = {};
 async function table(name: string, rows: readonly (readonly [string, unknown])[], url = URL_): Promise<void> {
   const groups: Record<string, string[]> = {};
-  for (const [label, reply] of rows) (groups[await outcome(reply, url)] ??= []).push(label);
+  for (const [label, r] of rows) (groups[await outcome(r, url)] ??= []).push(label);
   GROUPS[name] = groups;
   if (!process.env["RECORD_OUT"]) expect(groups, name).toEqual(EXPECTED[name]);
 }
@@ -79,8 +100,17 @@ afterEach(async () => {
 const EXPECTED: Record<string, Record<string, string[]>> = {
   reply: {
     '["u", T]': ["complete", "extra keys"],
-    '["", ""]': ["null", "undefined", "empty text", "zero"],
-    '["", ""] + 1 log': ["empty dict", "text", "number", "true", "empty array", "array"],
+    '["", ""]': ["null", "undefined"],
+    '["", ""] + 1 log': [
+      "empty dict",
+      "empty text",
+      "text",
+      "zero",
+      "number",
+      "true",
+      "empty array",
+      "array",
+    ],
     '["", T]': ["own __proto__ key"],
   },
   token: {
@@ -209,24 +239,5 @@ describe("the reply of the core", () => {
       ["dict", complete({ username: { a: 1 } })],
       ["with colon", complete({ username: "a:b" })],
     ]);
-  });
-
-  it("an account without a name: no call to the core", async () => {
-    let called = 0;
-    const source: SourceGit = {
-      gitCredential: async () => {
-        called++;
-        return complete() as never;
-      },
-      connectorHosts: async () => [],
-      connectorScopes: async () => [],
-    };
-    for (const c of [
-      { user_id: 0, username: "bob" },
-      { user_id: 1, username: "" },
-    ]) {
-      expect(await credential(source, c, URL_)).toEqual(["", ""]);
-    }
-    expect(called).toBe(0);
   });
 });

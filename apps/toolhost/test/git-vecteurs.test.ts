@@ -147,7 +147,9 @@ function fauxAgent(sc: Scenario, appels: unknown[]): AgentClient {
       const v = trouve(a.list, path);
       leve(v);
       const d = (v ?? {}) as { entries?: Dict[]; truncated?: boolean };
-      return { entries: [...(d.entries ?? [])], truncated: Boolean(d.truncated), errors: 0 };
+      // The agent always gives a list entry its size, date and mode.
+      const entries = (d.entries ?? []).map((e) => ({ size: 0, mtime_ns: 0, mode: 0, ...e }));
+      return { entries, truncated: Boolean(d.truncated), errors: 0 };
     },
     async readMany(
       paths: Iterable<string>,

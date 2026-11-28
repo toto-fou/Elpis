@@ -404,6 +404,51 @@ describe.skipIf(!PYTHON)("routes des aperçus Office (agent Python sans conteneu
     expect([v.statut, detail(v.corps)["message"]]).toEqual([422, "Classeur sans feuille lisible"]);
   });
 
+  it("a manifest with a part our writer does not write is rebuilt once, then read as it is, and the source file is untouched", async () => {
+    const d = (await preparer("docs/doc.pdf")).corps;
+    const dossierCle = path.join(dossier, "cache", "u", "alice", String(d["key"]));
+    const chemin = path.join(dossierCle, "manifest.json");
+    const source = readFileSync(path.join(work, "docs", "doc.pdf"));
+    const m = JSON.parse(readFileSync(chemin, "utf-8")) as Dict;
+    writeFileSync(chemin, JSON.stringify({ ...m, pages: { count: 1, rev: "2" }, extra: 1 }));
+    const refait = await preparer("docs/doc.pdf");
+    expect(refait.statut).toBe(200);
+    const apres = JSON.parse(readFileSync(chemin, "utf-8")) as Dict;
+    expect(apres["pages"]).toEqual({ count: null, truncated: false });
+    const encore = readFileSync(chemin, "utf-8");
+    expect((await preparer("docs/doc.pdf")).statut).toBe(200);
+    expect(readFileSync(chemin, "utf-8")).toBe(encore);
+    expect(readFileSync(path.join(work, "docs", "doc.pdf")).equals(source)).toBe(true);
+  });
+
+  it("a grid with an unreadable sheet entry is rebuilt once, then stable; cells without a usable value show what they can", async () => {
+    const lignes =
+      '<row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"/><c r="C1" t="s"><v>x</v></c><c r="D1"><v>nan</v></c><c r="E1"><v>2</v></c></row>' +
+      '<row r="x"><c r="A1"><v>9</v></c></row><row r="3"><c r="A3" t="s"><v>7</v></c></row>';
+    const classeur = ooxml(CT_XLSX, {
+      "xl/workbook.xml": '<workbook><sheets><sheet name="A"/></sheets></workbook>',
+      "xl/sharedStrings.xml": "<sst><si><t>first</t></si></sst>",
+      "xl/worksheets/sheet1.xml": `<worksheet><dimension ref="A1:E3"/><sheetData>${lignes}</sheetData></worksheet>`,
+      "_rels/.rels":
+        '<Relationships><Relationship Id="r1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>',
+    });
+    writeFileSync(path.join(work, "docs", "s.xlsx"), classeur);
+    const d = (await preparer("docs/s.xlsx")).corps;
+    const cle = String(d["key"]);
+    const chunk = await lire(`/api/sandbox/office/sheet/${cle}/0/0`);
+    expect(chunk.json()).toEqual([["first", "", "", "nan", "2"], [], []]);
+    const chemin = path.join(dossier, "cache", "u", "alice", cle, "manifest.json");
+    const m = JSON.parse(readFileSync(chemin, "utf-8")) as { grid: { sheets: Dict[] } };
+    m.grid.sheets[0] = { rows: "x" };
+    writeFileSync(chemin, JSON.stringify(m));
+    expect((await preparer("docs/s.xlsx")).statut).toBe(200);
+    const apres = readFileSync(chemin, "utf-8");
+    expect((JSON.parse(apres) as { grid: { sheets: Dict[] } }).grid.sheets[0]?.["complete"]).toBe(true);
+    expect((await preparer("docs/s.xlsx")).statut).toBe(200);
+    expect(readFileSync(chemin, "utf-8")).toBe(apres);
+    expect(readFileSync(path.join(work, "docs", "s.xlsx")).equals(classeur)).toBe(true);
+  });
+
   it("manifeste au format du Python (relu par lui)", async () => {
     const d = (await preparer("docs/t.xlsx")).corps;
     const brut = readFileSync(

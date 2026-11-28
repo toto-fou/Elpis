@@ -8,23 +8,21 @@ import {
   getPy,
   guessTypePy,
   HttpError,
-  poserCle,
   pyJsonLoadsOctets,
-  veritePy,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { agentHttp, fileEntry, getBlob, sessionInfo, sha256Bytes } from "@elpis/fichiers";
-import type { AgentClient } from "@elpis/fichiers";
+import type { AgentClient, GrepFound, GrepSummary, ReadStat } from "@elpis/fichiers";
 import { entrees, py } from "@elpis/http";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import type { DefinitionRoute } from "../app";
 import { fichierAgent, reponseAgent, typeAvecCharset } from "../reponse-agent";
-import { DOWNLOAD_SHA_MAX, entetesTelechargement, etatAgent, nsDe, ouvrirArchive, relayer } from "./aides";
+import { DOWNLOAD_SHA_MAX, entetesTelechargement, etatAgent, ouvrirArchive, relayer } from "./aides";
 import { avecFilCalcul, DelaiCalcul } from "./calcul-execution";
 import {
   arbre,
-  entierDe,
+  contextHit,
   mtimeS,
   parAgent,
   reponseJson,
@@ -122,10 +120,14 @@ async function agentDe(ctx: ContexteFichiers, uid: number, libelle: string): Pro
 }
 
 /** `_lecture_stable` : `[octets, stat]` d'un fichier ≤ 64 Mio lu d'un seul tenant, sinon `null` (trop gros, illisible, réécrit à chaque essai). */
-async function lectureStable(agent: AgentClient, rel: string, essais = 3): Promise<[Buffer, Dict] | null> {
+async function lectureStable(
+  agent: AgentClient,
+  rel: string,
+  essais = 3,
+): Promise<[Buffer, ReadStat] | null> {
   for (let i = 0; i < essais; i++) {
     let lu;
-    let apres: Dict;
+    let apres;
     try {
       lu = await agent.read(rel, { maxBytes: DOWNLOAD_SHA_MAX });
       const e = await agent.stat([rel]);
@@ -139,37 +141,38 @@ async function lectureStable(agent: AgentClient, rel: string, essais = 3): Promi
     }
     const st = lu.stat;
     if (
-      getPy(apres, "kind") === "file" &&
-      lu.data.length === Number(getPy(st, "size") ?? -1) &&
-      ["ino", "size", "mtime_ns"].every((k) => egalJson(getPy(apres, k), getPy(st, k)))
+      apres.kind === "file" &&
+      lu.data.length === Number(st.size) &&
+      BigInt(apres.ino) === BigInt(st.ino) &&
+      BigInt(apres.size) === BigInt(st.size) &&
+      BigInt(apres.mtime_ns) === BigInt(st.mtime_ns)
     )
       return [lu.data, st];
   }
   return null;
 }
 
-/** Égalité de deux valeurs lues du JSON (entiers exacts compris). */
-function egalJson(a: unknown, b: unknown): boolean {
-  if ((typeof a === "number" || typeof a === "bigint") && (typeof b === "number" || typeof b === "bigint"))
-    return BigInt(a) === BigInt(b);
-  return a === b;
-}
-
 /** Aperçu de recherche par contenu centré sur la première occurrence (`api_search_sandbox`). */
-export function apercuRecherche(h: Dict, apercu = 120): Dict {
-  const fenetre = String(getPy(h, "text"));
-  const col = Number(entierDe(h, "col") || 1);
-  const decalage = col - 1 - entierDe(h, "match_start");
+export function apercuRecherche(h: GrepFound, apercu = 120): Dict {
+  const {
+    text: fenetre,
+    file: f,
+    match_start: debutMatch,
+    match_end: finMatch,
+    line,
+    col: colonne,
+  } = contextHit(h);
+  const col = colonne || 1;
+  const decalage = col - 1 - debutMatch;
   const longueur = Array.from(fenetre).length;
-  const entiere = decalage === 0 && longueur - entierDe(h, "match_end") < apercu;
+  const entiere = decalage === 0 && longueur - finMatch < apercu;
   let preview = fenetre.trim();
   if (!entiere || Array.from(preview).length > apercu) {
     const debut = Math.max(0, col - 40);
     preview =
       (debut > 0 ? "…" : "") + tranchePy(fenetre, debut - decalage, debut - decalage + apercu).trim() + "…";
   }
-  const f = String(getPy(h, "file"));
-  return { path: f, name: f.slice(f.lastIndexOf("/") + 1), line: getPy(h, "line"), col, preview };
+  return { path: f, name: f.slice(f.lastIndexOf("/") + 1), line, col, preview };
 }
 
 /** `api_sandbox_check_mtimes` : états connus du front comparés au disque, empreintes demandées seulement si utiles (appels passifs). */
@@ -218,24 +221,23 @@ async function verifierEtats(ctx: ContexteFichiers, uid: number, corps: unknown)
   demandes.forEach((d, n) => {
     const e = etats[n];
     if (e === undefined) return;
-    const kind = getPy(e, "kind");
-    if (kind === "missing" || (kind === "error" && getPy(e, "error") === "not_dir")) {
+    if (e.kind === "missing" || (e.kind === "error" && e.error === "not_dir")) {
       stale.push({ path: d.path, missing: true });
       return;
     }
-    if (kind === "error") {
+    if (e.kind === "error") {
       stale.push({ path: d.path, unreadable: true });
       return;
     }
-    if (kind !== "file") {
+    if (e.kind !== "file") {
       stale.push({ path: d.path, not_file: true });
       return;
     }
-    const taille = entierDe(e, "size");
-    const mtime = mtimeS(nsDe(e));
+    const taille = Number(e.size);
+    const mtime = mtimeS(e.mtime_ns);
     const change =
       Math.abs(mtime - d.mtime) > SAVE_MTIME_EPS ||
-      (d.taille !== null && BigInt(d.taille) !== BigInt(taille));
+      (d.taille !== null && BigInt(d.taille) !== BigInt(e.size));
     if (taille <= CHECK_SHA_MAX && (change || d.sha !== null)) aHacher.push([stale.length, d.rel]);
     stale.push({
       path: d.path,
@@ -257,8 +259,7 @@ async function verifierEtats(ctx: ContexteFichiers, uid: number, corps: unknown)
       const e = empreintes[i];
       const d = stale[n];
       if (e === undefined || d === undefined) return;
-      const brut = getPy(e, "kind") === "file" ? getPy(e, "sha256") : null;
-      const sha = brut === null || brut === undefined ? null : brut;
+      const sha = e.kind === "file" ? (e.sha256 ?? null) : null;
       if (sha === null) {
         if (!d._changed) stale[n] = { path: d["path"], unreadable: true };
         return;
@@ -347,10 +348,11 @@ export function routesLecture(ctx: ContexteFichiers): DefinitionRoute[] {
             kinds: ["file", "other"],
           }),
         );
-        const items = liste.entries.map((e) => {
-          const p = String(e["path"]);
-          return { path: p, name: p.slice(p.lastIndexOf("/") + 1), type: "file" };
-        });
+        const items = liste.entries.map((e) => ({
+          path: e.path,
+          name: e.path.slice(e.path.lastIndexOf("/") + 1),
+          type: "file",
+        }));
         return reponseJson(r, { items, errors: liste.errors, truncated: liste.truncated });
       }
       const maxFile = 512 * 1024;
@@ -366,14 +368,11 @@ export function routesLecture(ctx: ContexteFichiers): DefinitionRoute[] {
           kinds: ["file"],
         });
         let fichiers = l.entries
-          .filter(
-            (e) =>
-              entierDe(e, "size") <= maxFile && !SKIP_EXTS.has(suffixeDe(String(e["path"])).toLowerCase()),
-          )
-          .map((e) => String(e["path"]));
+          .filter((e) => Number(e.size) <= maxFile && !SKIP_EXTS.has(suffixeDe(e.path).toLowerCase()))
+          .map((e) => e.path);
         const t = l.truncated || fichiers.length > maxScanned;
         fichiers = fichiers.slice(0, maxScanned);
-        const [tr, bi] = fichiers.length
+        const [tr, bi]: [GrepFound[], GrepSummary | null] = fichiers.length
           ? await agent.grep(fichiers, texte, {
               ignoreCase: true,
               maxFileBytes: maxFile,
@@ -381,12 +380,11 @@ export function routesLecture(ctx: ContexteFichiers): DefinitionRoute[] {
               context: apercu,
               deadlineS: Math.max(0.5, (echeance - performance.now()) / 1000),
             })
-          : [[], {}];
+          : [[], null];
         return [l, tr, bi, t] as const;
       });
-      const truncated =
-        tronque || veritePy(getPy(bilan, "hits_truncated")) || veritePy(getPy(bilan, "timed_out"));
-      const items = trouves.map((h) => apercuRecherche(h, apercu));
+      const truncated = tronque || bilan?.hits_truncated === true || bilan?.timed_out === true;
+      const items = await parAgent("Recherche", async () => trouves.map((h) => apercuRecherche(h, apercu)));
       return reponseJson(r, { items, errors: liste.errors, truncated });
     }),
     routeLecture("GET", "/api/sandbox/download", async (q, r) => {
@@ -396,7 +394,7 @@ export function routesLecture(ctx: ContexteFichiers): DefinitionRoute[] {
       const rel = relEditeur(racine, path);
       const agent = await agentDe(ctx, uid, "Téléchargement");
       let e = await statUn(agent, rel, "Téléchargement");
-      if (getPy(e, "kind") === "dir") {
+      if (e.kind === "dir") {
         const nom = nomDe(rel) || nomDe(racine);
         const flux = await ouvrirArchive(
           agent,
@@ -407,13 +405,13 @@ export function routesLecture(ctx: ContexteFichiers): DefinitionRoute[] {
         );
         return relayer(r, flux, `${nom}.zip`, "application/zip", ctx.journal);
       }
-      if (getPy(e, "kind") !== "file") {
-        if (getPy(e, "outside")) throw new HttpError(403, "Access denied");
+      if (e.kind !== "file") {
+        if (e.kind === "link" && e.outside === true) throw new HttpError(403, "Access denied");
         throw new HttpError(404, "Not found");
       }
       const nom = nomDe(rel);
       const mt = guessTypePy(nom)[0] || "text/plain";
-      if (q.headers["range"] === undefined && entierDe(e, "size") <= DOWNLOAD_SHA_MAX) {
+      if (q.headers["range"] === undefined && Number(e.size) <= DOWNLOAD_SHA_MAX) {
         const lu = await lectureStable(agent, rel);
         if (lu !== null) {
           const [donnees, st] = lu;
@@ -426,7 +424,7 @@ export function routesLecture(ctx: ContexteFichiers): DefinitionRoute[] {
             .send(donnees);
         }
         e = await statUn(agent, rel, "Téléchargement");
-        if (getPy(e, "kind") !== "file") throw new HttpError(404, "Not found");
+        if (e.kind !== "file") throw new HttpError(404, "Not found");
       }
       return reponseAgent(q, r, agent, rel, e, mt, (servie) =>
         entetesTelechargement(nom, servie, "X-Mtime, X-Size"),
@@ -462,8 +460,8 @@ export function routesLecture(ctx: ContexteFichiers): DefinitionRoute[] {
           maxBytes: 200 * MIO,
           maxFiles: 500,
         });
-        const n = getPy(flux.debut, "files");
-        if (veritePy(n))
+        const n = flux.debut["files"];
+        if (typeof n === "number" && n !== 0)
           return relayer(r, flux, "files.zip", "application/zip", ctx.journal, {
             "x-files-zipped": String(n),
           });
@@ -479,8 +477,8 @@ export function routesLecture(ctx: ContexteFichiers): DefinitionRoute[] {
       if (!rel.toLowerCase().endsWith(".docx")) throw new HttpError(400, "Pas un fichier .docx");
       const agent = await agentDe(ctx, uid, "Lecture");
       const e = await statUn(agent, rel, "Lecture");
-      if (getPy(e, "kind") !== "file") throw new HttpError(404, "Fichier introuvable");
-      const taille = entierDe(e, "size");
+      if (e.kind !== "file") throw new HttpError(404, "Fichier introuvable");
+      const taille = Number(e.size);
       const trop = (): HttpError => new HttpError(413, `Fichier trop gros (max ${DOCX_MAX_BYTES / MIO} MB)`);
       if (taille > DOCX_MAX_BYTES) throw trop();
       let donnees: Buffer;
@@ -541,7 +539,7 @@ export function routesLecture(ctx: ContexteFichiers): DefinitionRoute[] {
         if (st.kind === "file")
           courant = { exists: true, sha256: st.sha256, size: st.size, mtime: new FlottantPy(st.mtime) };
       }
-      poserCle(ent, "current", courant);
+      ent["current"] = courant;
       return reponseJson(sansCache(r), ent);
     }),
     routeLecture("GET", "/api/sandbox/history/blob", async (q, r) => {

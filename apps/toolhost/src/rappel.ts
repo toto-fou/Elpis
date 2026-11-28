@@ -11,8 +11,8 @@ import {
   trimEndChars,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { IMPORT_GARDE } from "@elpis/fichiers";
-import type { PorteeGit } from "@elpis/fichiers";
+import { IMPORT_GARDE, parseGitCredential } from "@elpis/fichiers";
+import type { GitCredential, PorteeGit } from "@elpis/fichiers";
 import { creerIdentite, IDENTITY_HEADER, sign, sousAgentEnDict } from "@elpis/security";
 import type { SousAgentHote } from "@elpis/security";
 import { request } from "undici";
@@ -21,6 +21,7 @@ import type { Dispatcher } from "undici";
 import type { Journal } from "./journal";
 import type { IssuePr } from "./mcp/git/travail";
 import { decrire } from "./decrire";
+import { quotaReplySchema } from "./rappel-schema";
 import { redactedCause } from "./redacted-cause";
 
 export const TTL_MS = 15_000;
@@ -199,12 +200,12 @@ export class ClientRappel {
   }
 
   /** `{username, token, host}` du compte de l'enveloppe signée, avec la conversation et le sous-agent de l'appel (politique du coffre) : SECRET, jamais journalisé ni gardé au-delà du TTL court, retenu par compte et par appelant signés. */
-  async gitCredential(compte: CompteSigne, remoteUrl: string): Promise<Dict | null> {
+  async gitCredential(compte: CompteSigne, remoteUrl: string): Promise<GitCredential | null> {
     const signe = compteGit(compte);
     if (signe === null || !remoteUrl) return null;
     const cle = `git:${cleAppelant(signe, remoteUrl)}`;
     const c = this.lu(cle);
-    if (c.trouve) return c.valeur as Dict | null;
+    if (c.trouve) return c.valeur as GitCredential | null;
     const d = await this.appeler(
       "GET",
       "/api/internal/git/credential",
@@ -212,8 +213,8 @@ export class ClientRappel {
       undefined,
       signe,
     );
-    const cred = d === null ? null : getPy(d, "credential");
-    return this.retenir(cle, estDict(cred) && veritePy(cred) ? { ...cred } : null);
+    const reply = d === null ? null : d["credential"];
+    return this.retenir(cle, reply === null || reply === undefined ? null : parseGitCredential(reply));
   }
 
   /** Un compte git fournit un jeton utilisable par cet appelant pour `remoteUrl`, sans le lire : rien n'est compté ni journalisé au coffre (messages des outils). */
@@ -278,8 +279,9 @@ export class ClientRappel {
     let q: number | null;
     try {
       if (d === null) throw new Error("core muet");
-      const brut = getPy(d, "quota_mb");
-      q = brut === null ? null : intPy(brut);
+      const r = quotaReplySchema.safeParse(d);
+      if (!r.success) throw new Error(r.error.issues[0]?.path.join(".") || "(reply)");
+      q = r.data.quota_mb === null || r.data.quota_mb === undefined ? null : Math.trunc(r.data.quota_mb);
     } catch (e) {
       // a silent core was already logged by the call
       if (d !== null) warnThrottled("callback: reading the quota response", redactedCause(e));

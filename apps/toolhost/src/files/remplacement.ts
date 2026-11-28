@@ -10,7 +10,6 @@ import {
   RE_IGNORECASE,
   RegexNonGeree,
   splitlinesPy,
-  veritePy,
 } from "@elpis/common";
 import type { ReCompile } from "@elpis/common";
 
@@ -231,11 +230,11 @@ export type ResultatRemplacement =
 
 /** `_remplacement` : un fichier lu par l'agent (`kind`, `link` de son entrée) ; liens et fichiers spéciaux ignorés, binaire ou non UTF-8 strict hors champ. */
 export function remplacement(
-  entree: { kind: unknown; link?: unknown },
+  entree: { kind: string; link?: boolean },
   brut: Uint8Array | null,
   r: Remplaceur,
 ): ResultatRemplacement {
-  if (entree.kind === "link" || veritePy(entree.link)) return "lien symbolique";
+  if (entree.kind === "link" || entree.link === true) return "lien symbolique";
   if (entree.kind !== "file") return "fichier spécial";
   if (brut === null || brut.length > GREP_MAX_FILE_BYTES || brut.subarray(0, 512).includes(0)) return null;
   let texte: string;

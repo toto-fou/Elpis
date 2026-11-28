@@ -23,6 +23,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import type { DefinitionRoute } from "../app";
 import { reponseJson } from "./commun";
 import { nomDe } from "./lecture";
+import { parseRuffDiagnostics } from "./ruff-schema";
 import { warnUnlessAbsent } from "../redacted-cause";
 
 const FORMAT_MAX_BYTES = 2 * 1024 * 1024;
@@ -103,20 +104,15 @@ async function analyser(q: FastifyRequest): Promise<Dict> {
     if (p.delaiDepasse) throw new Error(`Command '${ruff}' timed out after 10 seconds`);
     const brut = pyJsonLoads(p.stdout.length ? p.stdout.toString("utf-8") : "[]");
     if (!Array.isArray(brut)) throw new Error("diagnostics illisibles");
-    const diagnostics = brut.map((x: unknown) => {
-      const lieu = getPy(x, "location");
-      const fin = getPy(x, "end_location", {});
-      const c = getPy(x, "code");
-      return {
-        row: getPy(lieu, "row"),
-        col: getPy(lieu, "column"),
-        end_row: getPy(fin, "row", getPy(lieu, "row")),
-        end_col: getPy(fin, "column", Number(getPy(lieu, "column")) + 1),
-        code: c,
-        message: getPy(x, "message"),
-        severity: typeof c === "string" && (c.startsWith("E") || c.startsWith("F")) ? 8 : 4,
-      };
-    });
+    const diagnostics = parseRuffDiagnostics(brut).map((x) => ({
+      row: x.location.row,
+      col: x.location.column,
+      end_row: x.end_location?.row ?? x.location.row,
+      end_col: x.end_location?.column ?? x.location.column + 1,
+      code: x.code ?? null,
+      message: x.message,
+      severity: x.code?.startsWith("E") || x.code?.startsWith("F") ? 8 : 4,
+    }));
     return { diagnostics };
   } catch (e) {
     return { diagnostics: [], error: e instanceof Error ? e.message : String(e) };

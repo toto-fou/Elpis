@@ -3,10 +3,7 @@
 import {
   arrondiEntierPy,
   ErreurPython,
-  estChiffresPy,
   fixePy,
-  floatPy,
-  intPy,
   journalDe,
   pyJoin,
   pyParent,
@@ -15,6 +12,7 @@ import {
 } from "@elpis/common";
 
 import type { ArchiveOffice, FluxMembre } from "./archive";
+import { decimalNumber, wholeNumber } from "./ooxml-numbers";
 import { AnalyseurXml, ErreurXml, nomLocal, parcourir } from "./xml";
 import type { ElementXml } from "./xml";
 
@@ -239,11 +237,11 @@ export function colIndex(lettres: string): number {
   return Math.max(0, n - 1);
 }
 
-/** `_col_of` : colonne d'une référence `B7` (préfixe avant le premier chiffre au sens de `isdigit`). */
+/** `_col_of` : colonne d'une référence `B7` (préfixe avant le premier chiffre ASCII). */
 export function colOf(ref: string): number {
   let lettres = "";
   for (const c of ref) {
-    if (estChiffresPy(c)) break;
+    if (c >= "0" && c <= "9") break;
     lettres += c;
   }
   let col = COLONNES.get(lettres);
@@ -262,15 +260,7 @@ export function splitRef(ref: string): [number, number] {
   while (i < cps.length && /^\p{L}$/u.test(cps[i] as string)) i++;
   const col = i ? colOf(ref) : 0;
   const reste = cps.slice(i).join("");
-  let row = 0;
-  if (reste) {
-    try {
-      row = intPy(reste);
-    } catch (e) {
-      if (!(e instanceof ErreurPython && e.type === "ValueError")) throw e;
-    }
-  }
-  return [col, row];
+  return [col, wholeNumber(reste) ?? 0];
 }
 
 /** `dimension` : (lignes, colonnes) de `<dimension>`, lu dans les 16 premiers Kio ; `null` sans lui. */
@@ -400,23 +390,14 @@ export async function numberFormats(zf: ArchiveOffice): Promise<string[]> {
   const custom = new Map<number, string>();
   for (const fmt of parcourir(racine)) {
     if (nomLocal(fmt.tag) !== "numFmt") continue;
-    try {
-      custom.set(intPy(fmt.attrib.get("numFmtId") ?? "-1"), fmt.attrib.get("formatCode") ?? "");
-    } catch (e) {
-      if (!(e instanceof ErreurPython)) throw e;
-    }
+    const id = wholeNumber(fmt.attrib.get("numFmtId") ?? "-1");
+    if (id !== null) custom.set(id, fmt.attrib.get("formatCode") ?? "");
   }
   for (const xfs of parcourir(racine)) {
     if (nomLocal(xfs.tag) !== "cellXfs") continue;
     for (const xf of xfs.children) {
       if (nomLocal(xf.tag) !== "xf") continue;
-      let fid: number;
-      try {
-        fid = intPy(xf.attrib.get("numFmtId") ?? "0");
-      } catch (e) {
-        if (!(e instanceof ErreurPython)) throw e;
-        fid = 0;
-      }
+      const fid = wholeNumber(xf.attrib.get("numFmtId") ?? "0") ?? 0;
       codes.push(custom.get(fid) ?? BUILTIN_CODES.get(fid) ?? "General");
       if (codes.length >= STYLES_MAX_XF) break;
     }
@@ -607,15 +588,15 @@ export function formatValue(
   if (typeCellule === "s" || typeCellule === "str" || typeCellule === "inlineStr") return raw;
   if (typeCellule === "b") return ["0", "", "false", "FALSE"].includes(raw) ? "FAUX" : "VRAI";
   if (typeCellule === "e") return raw;
-  let valeur: number;
+  const valeur = decimalNumber(raw);
+  if (valeur === null) return raw;
+  const f = typeof fmt === "string" ? new Format(fmt) : fmt;
   try {
-    valeur = floatPy(raw);
+    return f.isDate ? fmtDate(valeur, f, date1904) : fmtNumber(valeur, f);
   } catch (e) {
-    if (e instanceof ErreurPython && (e.type === "ValueError" || e.type === "TypeError")) return raw;
+    if (e instanceof ErreurPython) return raw;
     throw e;
   }
-  const f = typeof fmt === "string" ? new Format(fmt) : fmt;
-  return f.isDate ? fmtDate(valeur, f, date1904) : fmtNumber(valeur, f);
 }
 
 /** `_espace_du_flux` : espace de noms de la feuille, lu dans son en-tête. */
@@ -657,12 +638,7 @@ export async function* iterRows(
   const [tagRow, tagC, tagV, tagT] = [ns + "row", ns + "c", ns + "v", ns + "t"];
   try {
     for await (const el of iterparse(f, (e) => e.tag === tagRow)) {
-      let r = 0;
-      try {
-        r = intPy(el.attrib.get("r") || 0);
-      } catch (e) {
-        if (!(e instanceof ErreurPython)) throw e;
-      }
+      const r = wholeNumber(el.attrib.get("r") ?? "") ?? 0;
       const cells: string[] = [];
       let tronquee = false;
       for (const c of el.children) {
@@ -686,26 +662,14 @@ export async function* iterRows(
               break;
             }
           if (t === "s") {
-            let j: number;
-            try {
-              j = intPy(raw || 0);
-            } catch (e) {
-              if (!(e instanceof ErreurPython)) throw e;
-              j = -1;
-            }
+            const j = wholeNumber(raw ?? "") ?? -1;
             txt = j >= 0 && j < sst.length ? (sst[j] as string) : "";
           } else {
             const si = c.attrib.get("s");
             let fmt: Format;
             if (si === undefined) fmt = formats[0] ?? GENERAL;
             else {
-              let k: number;
-              try {
-                k = intPy(si);
-              } catch (e) {
-                if (!(e instanceof ErreurPython)) throw e;
-                k = 0;
-              }
+              const k = wholeNumber(si) ?? 0;
               fmt = k >= 0 && k < formats.length ? (formats[k] as Format) : GENERAL;
             }
             txt = formatValue(raw, t, fmt, date1904);

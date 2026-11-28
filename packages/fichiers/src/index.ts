@@ -24,7 +24,18 @@ export {
   versionAttendue,
 } from "./agent";
 export type { AgentListing, AgentRead, GrepFound, ResultatGitAgent } from "./agent";
-export type { StatEntry } from "./agent-frames-schema";
+export type {
+  ExtractResult,
+  GrepFileHit,
+  GrepHit,
+  GrepSummary,
+  ListEntry,
+  ReadStat,
+  StatEntry,
+  WriteResult,
+} from "./agent-frames-schema";
+export { parseGitCredential } from "./git-credential-schema";
+export type { GitCredential } from "./git-credential-schema";
 export * from "./ecritures";
 export {
   connectorHosts,

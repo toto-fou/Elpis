@@ -127,6 +127,38 @@ describe("accepted forms", () => {
     }
   });
 
+  it("app.sandbox_quota_mb: 5120 when unset, an integer otherwise, 0 or less kept (unlimited)", () => {
+    expect(read({}).file.app.sandbox_quota_mb).toBe(5120);
+    expect(read({ app: { sandbox_quota_mb: null } }).file.app.sandbox_quota_mb).toBe(5120);
+    expect(read({ app: { sandbox_quota_mb: "20" } }).file.app.sandbox_quota_mb).toBe(20);
+    expect(read({ app: { sandbox_quota_mb: 0 } }).file.app.sandbox_quota_mb).toBe(0);
+    const bad = read({ app: { sandbox_quota_mb: "ten" } });
+    expect([bad.file.app.sandbox_quota_mb, bad.fallbacks.map((f) => f.path)]).toEqual([
+      5120,
+      ["app.sandbox_quota_mb"],
+    ]);
+  });
+
+  it("office_preview: defaults, integers, and max_mb as a table of megabytes where an unreadable entry is left out", () => {
+    const d = read({}).file.office_preview;
+    expect([
+      d.isolation,
+      d.soffice_bin,
+      d.cache_dir,
+      d.timeout_s,
+      d.slots,
+      d.max_pages,
+      d.cache_ttl_days,
+    ]).toEqual(["auto", "", "", 60, 2, 300, 14]);
+    expect(d.max_mb).toEqual({});
+    const r = read({
+      office_preview: { max_pages: "40", slots: 7.5, max_mb: { docx: "5", xlsx: "nan", pdf: 0.5 } },
+    });
+    expect([r.file.office_preview.max_pages, r.file.office_preview.slots]).toEqual([40, 2]);
+    expect(r.file.office_preview.max_mb).toEqual({ docx: 5, pdf: 0.5 });
+    expect(r.fallbacks.map((f) => f.path).sort()).toEqual(["office_preview.max_mb", "office_preview.slots"]);
+  });
+
   it("numbers: finite JSON numbers or decimal text; nan, inf and their spellings fall back", () => {
     for (const [value, expected] of [
       [1.5, 1.5],

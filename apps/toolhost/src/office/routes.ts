@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/office/routes.ts — aperçus Office et PDF de l'éditeur (sandbox/routes_office.py) : préparation (POST, sous CSRF côté main), PDF et morceaux de grille servis depuis le cache. */
 import { estErreurAgent } from "@elpis/sandbox";
-import { estDict, HttpError, pyJsonLoadsOctets, strPy } from "@elpis/common";
+import { estDict, HttpError, pyJsonLoadsOctets } from "@elpis/common";
 import { featureEnabled } from "@elpis/config";
 import { entrees, py, reponseFichier } from "@elpis/http";
 import type { FastifyReply, FastifyRequest } from "fastify";
@@ -132,8 +132,8 @@ async function morceau(
   if (fichier === null) throw http(new ErreurOffice("expired", 404, "Aperçu expiré"));
   const entetes = entetesCache();
   if (taille) {
-    entetes["x-office-rows"] = strPy(taille.rows ?? 0);
-    entetes["x-office-cols"] = strPy(taille.cols ?? 0);
+    entetes["x-office-rows"] = String(taille.rows);
+    entetes["x-office-cols"] = String(taille.cols);
     entetes["x-office-complete"] = taille.complete ? "1" : "0";
   }
   return servir(requete, reponse, fichier, { mediaType: "application/json", headers: entetes });

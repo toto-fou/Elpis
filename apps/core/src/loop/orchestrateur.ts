@@ -12,6 +12,7 @@ import {
 
 import { ephemeral, mergeUserSuffix } from "../context/elagage";
 import { assembleOperationalContext } from "../context/assemblage";
+import { roleOf } from "../context/history-message";
 import type { CompactionThreshold } from "../context/porte-compaction";
 import { LLAMA_MAX_TOOL_ITERATIONS } from "../llm/constantes";
 import { resolveContextWindow } from "../llm/fenetre-contexte";
@@ -291,14 +292,13 @@ async function runImpl(o: OptionsRun, acc: RunUsageAcc): Promise<SortieRun> {
   const suffixe = room === null || room === undefined ? brut : safeSlice(brut, 0, Math.max(0, room));
   if (suffixe) {
     const queue = workingMessages[workingMessages.length - 1];
-    if (estDict(queue) && queue["role"] === "user") {
+    if (queue !== undefined && roleOf(queue) === "user") {
       workingMessages[workingMessages.length - 1] = {
         ...queue,
         content: mergeUserSuffix(queue["content"], suffixe),
       };
       await emit(onEvent, { type: "llm_user_suffix", text: suffixe });
-    } else if (!(estDict(queue) && queue["role"] === "assistant"))
-      workingMessages.push(ephemeral("user", suffixe));
+    } else if (roleOf(queue) !== "assistant") workingMessages.push(ephemeral("user", suffixe));
   }
   const rec = new RunRecord();
   rec.demande = demande;

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/loop/reprise.ts — reprises automatiques d'une génération coupée (raisonnement, rédaction) : demande en attente, restitution, décision. */
 import { config } from "@elpis/config";
-import { veritePy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { currentTarget } from "../llm/cible";
@@ -33,7 +32,7 @@ export const AUCUNE_REPRISE: ResumeRequest = Object.freeze({ think: null, native
 
 export interface PlanReprise {
   live: LiveText;
-  finish: unknown;
+  finish: string;
   toolCalls: readonly unknown[];
   legacyCalls: readonly unknown[] | null;
   iterThinking: string;
@@ -79,7 +78,7 @@ export class ResumeState {
   /** Tour sans appel d'outil : `true` si une reprise est programmée pour le PROCHAIN appel. */
   async plan(ctx: RunContext, p: PlanReprise): Promise<boolean> {
     const parts = p.live.parts;
-    const coupe = String(p.finish ?? "") === "length";
+    const coupe = p.finish === "length";
     const sansAppel = !p.toolCalls.length && !(p.legacyCalls && p.legacyCalls.length);
     if (
       coupe &&
@@ -93,7 +92,7 @@ export class ResumeState {
         content: "",
         thinking: p.iterThinking,
         hadToolCalls: false,
-        partial: veritePy(p.rawResponse["partial"]),
+        partial: p.rawResponse["partial"] === true,
         resumesDone: this.thinkCount,
         thinkTokensDone: this.thinkTokens + p.usage.completion,
         ctxSize: p.gaugeCtxTotal || null,
@@ -103,7 +102,7 @@ export class ResumeState {
         this.thinkCount += 1;
         this.thinkTokens += p.usage.completion;
         this.pendingThink = p.iterThinking;
-        this.pendingNativeOk = veritePy(p.rawResponse["reasoning_channel_native"]);
+        this.pendingNativeOk = p.rawResponse["reasoning_channel_native"] === true;
         log.info(
           `[run_chat_multi_mcp] raisonnement coupé par le plafond → auto-reprise in-run (${pourquoi}, iter ${p.iteration}, ≈${this.thinkTokens} tk de thinking cumulés)`,
         );

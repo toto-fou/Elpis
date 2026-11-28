@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/loop/chat-commun.ts — ce que la boucle reprend de `_chat_classic.py` (E23) : raisonnement dans le texte, system unique, refus 4xx. */
-import { estDict, motifPy, strPy } from "@elpis/common";
+import { motifPy } from "@elpis/common";
+
+import { contentParts, partText, roleOf, textContent } from "../context/history-message";
 
 import { HTTPStatusError } from "../llm/client-http";
 import { ProviderError } from "../llm/reprises";
@@ -52,30 +54,28 @@ export function extractThinking(content: string, o: { truncated?: boolean } = {}
   return splitOrphanThinkClose(content) ?? ["", content];
 }
 
-function estSystem(m: unknown): boolean {
-  return estDict(m) && m["role"] === "system";
-}
-
-function enTexte(c: unknown): string {
-  if (typeof c === "string") return c;
-  if (Array.isArray(c))
-    return c
-      .filter((b) => estDict(b) && typeof b["text"] === "string")
-      .map((b) => (b as Record<string, string>)["text"])
-      .join("\n");
-  return c === null || c === undefined ? "" : strPy(c);
+/** Text of a message: its text content, or the text parts of a multimodal list joined by `separator`; no text otherwise. */
+export function messageText(m: unknown, separator: string): string {
+  const text = textContent(m);
+  if (text !== null) return text;
+  const texts: string[] = [];
+  for (const part of contentParts(m) ?? []) {
+    const t = partText(part);
+    if (t !== null) texts.push(t);
+  }
+  return texts.join(separator);
 }
 
 /** Tous les `system` fusionnés en un seul, en tête ; liste rendue telle quelle si elle est déjà conforme. */
 export function coalesceSystemMessages<T>(messages: T[]): T[] {
-  const positions = messages.flatMap((m, i) => (estSystem(m) ? [i] : []));
+  const positions = messages.flatMap((m, i) => (roleOf(m) === "system" ? [i] : []));
   if (positions.length === 0 || (positions.length === 1 && positions[0] === 0)) return messages;
   const texte = positions
-    .map((i) => enTexte((messages[i] as Record<string, unknown>)["content"]))
+    .map((i) => messageText(messages[i], "\n"))
     .filter((t) => t && t.trim())
     .join("\n\n");
   const sortie: T[] = texte ? [{ role: "system", content: texte } as T] : [];
-  for (const m of messages) if (!estSystem(m)) sortie.push(m);
+  for (const m of messages) if (roleOf(m) !== "system") sortie.push(m);
   return sortie;
 }
 

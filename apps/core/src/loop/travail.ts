@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/loop/travail.ts — messages de travail d'un run en forme canonique (ce que le moteur a vu, tête brute, paires appel/résultat complètes) : reprise d'un sous-agent. */
 import { config } from "@elpis/config";
-import { estDict, strPy } from "@elpis/common";
+import { estDict } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import {
@@ -10,14 +10,20 @@ import {
   prepareToolResultForModel,
   stripInternalKeys,
 } from "../context/elagage";
+import { callId, idText, resultId, roleOf, toolCallsOf } from "../context/history-message";
 import { isSummaryCarrier } from "../context/etat-compression";
 import { sansAlerteDisque } from "./dispatch-outils";
 import { contentText, SENTINELLE } from "./run";
 import type { RunContext, RunRecord } from "./run";
 
 function appelsDe(m: Dict): Dict[] {
-  const appels = m["role"] === "assistant" ? m["tool_calls"] : undefined;
+  const appels = roleOf(m) === "assistant" ? toolCallsOf(m) : null;
   return Array.isArray(appels) ? appels.filter(estDict) : [];
+}
+
+/** Ids as text, the calls and results without one left out. */
+function idsOf(ids: readonly (string | null)[]): Set<string> {
+  return new Set(ids.filter((id) => id !== null));
 }
 
 /** Résultats du lot interrompu que la boucle n'a pas rendus au modèle : celui obtenu, sinon la sentinelle « exécution NON confirmée » (l'appel a pu agir, la reprise ne le rejoue pas). */
@@ -27,12 +33,12 @@ function resultatsDuLotInterrompu(ctx: RunContext, rec: RunRecord, messages: rea
     if (appelsDe(m).length) dernier = i;
   });
   if (dernier < 0 || !messages.slice(dernier + 1).every((m) => m["role"] === "tool")) return [];
-  const demandes = new Set(appelsDe(messages[dernier]!).map((c) => strPy(c["id"])));
-  const presents = new Set(messages.slice(dernier + 1).map((m) => strPy(m["tool_call_id"])));
+  const demandes = idsOf(appelsDe(messages[dernier]!).map(callId));
+  const presents = idsOf(messages.slice(dernier + 1).map(resultId));
   const sortie: Dict[] = [];
   rec.batchPrepared.forEach((p, i) => {
-    const id = strPy(p["call_id"] ?? "");
-    if (!id || !demandes.has(id) || presents.has(id)) return;
+    const id = idText(p["call_id"]);
+    if (id === null || !demandes.has(id) || presents.has(id)) return;
     const brut = rec.batchPartial.get(i);
     if (brut === undefined) {
       sortie.push({ role: "tool", tool_call_id: p["call_id"], content: SENTINELLE });
@@ -43,7 +49,12 @@ function resultatsDuLotInterrompu(ctx: RunContext, rec: RunRecord, messages: rea
     sortie.push({
       role: "tool",
       tool_call_id: p["call_id"],
-      content: prepareToolResultForModel(strPy(p["tool_name"]), vu, rec.ctxSize, model),
+      content: prepareToolResultForModel(
+        typeof p["tool_name"] === "string" ? p["tool_name"] : "",
+        vu,
+        rec.ctxSize,
+        model,
+      ),
     });
   });
   return sortie;
@@ -51,7 +62,7 @@ function resultatsDuLotInterrompu(ctx: RunContext, rec: RunRecord, messages: rea
 
 /** Appels d'un lot jamais ouvert retirés (jamais un appel sans sa réponse), assistant vidé de ses appels gardé s'il porte du texte, résultats orphelins retirés. */
 function appelsRepondus(messages: readonly Dict[]): Dict[] {
-  const repondus = new Set(messages.filter((m) => m["role"] === "tool").map((m) => strPy(m["tool_call_id"])));
+  const repondus = idsOf(messages.filter((m) => roleOf(m) === "tool").map(resultId));
   const gardes = new Set<string>();
   const sortie: Dict[] = [];
   for (const m of messages) {
@@ -60,8 +71,8 @@ function appelsRepondus(messages: readonly Dict[]): Dict[] {
       sortie.push(m);
       continue;
     }
-    const vivants = appels.filter((c) => repondus.has(strPy(c["id"])));
-    for (const c of vivants) gardes.add(strPy(c["id"]));
+    const vivants = appels.filter((c) => repondus.has(callId(c) ?? ""));
+    for (const c of vivants) gardes.add(callId(c) ?? "");
     if (vivants.length === appels.length) sortie.push(m);
     else if (vivants.length) sortie.push({ ...m, tool_calls: vivants });
     else if (contentText(m["content"]).trim()) {
@@ -70,14 +81,14 @@ function appelsRepondus(messages: readonly Dict[]): Dict[] {
       sortie.push(reste);
     }
   }
-  return sortie.filter((m) => m["role"] !== "tool" || gardes.has(strPy(m["tool_call_id"])));
+  return sortie.filter((m) => roleOf(m) !== "tool" || gardes.has(resultId(m) ?? ""));
 }
 
 /** Messages système de tête de l'entrée de la boucle, sans les porteurs de résumé : ce que l'assemblage refusionne. */
 function teteBrute(entree: readonly unknown[]): Dict[] {
   const sortie: Dict[] = [];
   for (const m of entree) {
-    if (!estDict(m) || m["role"] !== "system") break;
+    if (!estDict(m) || roleOf(m) !== "system") break;
     if (!isSummaryCarrier(m)) sortie.push(m);
   }
   return sortie;

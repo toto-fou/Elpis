@@ -689,17 +689,12 @@
   },
   "apps/core/src/loop/appels-uniques.ts": {
     "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
-  "apps/core/src/loop/balises-flux.ts": {
-    "elpis/no-python-shim": {
-      "count": 3
+      "count": 1
     }
   },
   "apps/core/src/loop/chat-commun.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/core/src/loop/dispatch-outils.ts": {
@@ -737,11 +732,6 @@
       "count": 1
     }
   },
-  "apps/core/src/loop/reprise.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/core/src/loop/run.ts": {
     "elpis/no-python-shim": {
       "count": 1
@@ -765,11 +755,6 @@
   "apps/core/src/loop/tour-llm.ts": {
     "elpis/no-python-shim": {
       "count": 3
-    }
-  },
-  "apps/core/src/loop/travail.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
     }
   },
   "apps/core/src/memory/gestionnaire.ts": {

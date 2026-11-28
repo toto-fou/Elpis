@@ -5,7 +5,6 @@ import {
   CancelledError,
   estErreurAnnulation,
   splitlinesPy,
-  strPy,
   safeSlice,
   trimChars,
   trimEndChars,
@@ -23,6 +22,7 @@ import { llamaChatWithToolsStream } from "./flux-llm";
 import type { SurTexte } from "./flux-llm";
 import { fileLlm, recordTurnUsage } from "./ports";
 import { reconcileThinkingContent } from "./reconciliation-raisonnement";
+import { contentText } from "./run";
 
 const log = journal("boucle.appels-uniques");
 
@@ -35,7 +35,7 @@ export interface AffiniteSlot {
 }
 
 export interface OptionsAppelUnique extends AffiniteSlot {
-  userId?: unknown;
+  userId?: string | null;
   modelOverride?: string | null;
   samplingOverride?: Dict | null;
   thinkingMode?: boolean;
@@ -103,10 +103,10 @@ export async function llamaChatStreamTokens(
   const message = (choix["message"] || {}) as Dict;
   const usage = (reponse["usage"] || {}) as Dict;
   const reported = readReportedUsage(usage);
-  const finish = choix["finish_reason"] ?? "";
+  const finish = typeof choix["finish_reason"] === "string" ? choix["finish_reason"] : "";
   const brut = pensees.join("");
   let pensee = brut.trim();
-  let contenu = strPy(message["content"] || "").trim();
+  let contenu = contentText(message["content"]).trim();
   let extrait = false;
   if (!brut) {
     const orpheline = splitOrphanThinkClose(contenu);
@@ -116,7 +116,7 @@ export async function llamaChatStreamTokens(
   [pensee, contenu] = reconcileThinkingContent(pensee, contenu, {
     inThink: Boolean(reponse["in_think"]),
     hadToolCalls: false,
-    finish: strPy(finish || ""),
+    finish,
   });
   const promu = contenuVide && Boolean(contenu);
   if (promu)
@@ -255,7 +255,7 @@ export async function generateChatTitle(
     const lignes = splitlinesPy((r[1] || "").trim());
     if (!lignes.length) {
       log.info(
-        `[chat_title] sortie vide (finish=${strPy(r[2]["finish_reason"] ?? "")}${r[0] ? ", raisonnement seul" : ""}) — fallback tronqué`,
+        `[chat_title] sortie vide (finish=${String(r[2]["finish_reason"] ?? "")}${r[0] ? ", raisonnement seul" : ""}) — fallback tronqué`,
       );
       return null;
     }

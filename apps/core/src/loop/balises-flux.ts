@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/loop/balises-flux.ts — découpeur en flux des balises de raisonnement (`<think>`, `<|thinking|>`) coupées entre deux morceaux SSE. */
-import { ErreurPython, veritePy, nomTypePy } from "@elpis/common";
 
 import type { DecoupeurPensee } from "../llm/providers/llamacpp";
 
@@ -70,10 +69,8 @@ export class ThinkTagSplitter implements DecoupeurPensee {
     return this.enPensee;
   }
 
-  feed(morceau: unknown): Segment[] {
-    if (!veritePy(morceau)) return [];
-    if (typeof morceau !== "string")
-      throw new ErreurPython("TypeError", `can only concatenate str (not "${nomTypePy(morceau)}") to str`);
+  feed(morceau: string): Segment[] {
+    if (morceau === "") return [];
     const sortie: Segment[] = [];
     const data = this.retenu + morceau;
     this.retenu = "";

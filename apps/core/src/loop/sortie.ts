@@ -145,14 +145,14 @@ export async function finishOk(
     live: LiveText;
     msg: Dict;
     rawText: string;
-    finish: unknown;
+    finish: string;
     iterThinking: string;
     iteration: number;
     effectiveIter: number;
   },
 ): Promise<SortieRun> {
   const { onEvent, username, startTime, signal } = ctx.c;
-  const coupe = strPy(o.finish || "") === "length";
+  const coupe = o.finish === "length";
   const streame = o.live.parts.join("");
   const raisonnementFinal = strPy(o.msg["reasoning_content"] || "").trim();
   let finalThinking: string;
@@ -189,7 +189,7 @@ export async function finishOk(
   if (!(finalClean || "").trim() && (o.iterThinking || "").trim()) {
     let [, promu] = reconcileThinkingContent(o.iterThinking, finalClean, {
       hadToolCalls: false,
-      finish: strPy(o.finish || ""),
+      finish: o.finish,
     });
     if (promu) promu = stripToolCallMarkup(promu);
     if (promu) {
@@ -204,7 +204,7 @@ export async function finishOk(
     } else {
       truncatedInThink = true;
       log.warn(
-        `[run_chat_multi_mcp] raisonnement non promu en réponse (finish=${strPy(o.finish || "")}, ${(o.iterThinking || "").length} chars) — thinking gardé, Continuer armé (iter ${o.iteration}).`,
+        `[run_chat_multi_mcp] raisonnement non promu en réponse (finish=${o.finish}, ${(o.iterThinking || "").length} chars) — thinking gardé, Continuer armé (iter ${o.iteration}).`,
       );
     }
   }

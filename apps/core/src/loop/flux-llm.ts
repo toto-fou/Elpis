@@ -79,7 +79,7 @@ export type SurDelta =
 
 export interface OptionsFlux {
   modelOverride?: string | null;
-  userId?: unknown;
+  userId?: string | null;
   onThinkingToken?: SurTexte;
   onContentToken?: SurTexte;
   onToolCallDelta?: SurDelta;
@@ -494,7 +494,7 @@ export async function llamaChatWithToolsStream(
     return n + (typeof c === "string" ? c.length : 0);
   }, 0);
   log.info(
-    `[LLM_REQ ${reqId}] START_TOOLS user=${strPy(userId)} model=${targetModel} ${toolsPayload?.length ? `n_tools=${toolsPayload.length}` : "(pas d'outils)"} msgs=${msgs.length} prompt_chars=${promptChars}`,
+    `[LLM_REQ ${reqId}] START_TOOLS user=${userId} model=${targetModel} ${toolsPayload?.length ? `n_tools=${toolsPayload.length}` : "(pas d'outils)"} msgs=${msgs.length} prompt_chars=${promptChars}`,
   );
 
   const samplingParams = llamacppSrv
@@ -667,13 +667,13 @@ export async function llamaChatWithToolsStream(
       toolCallsAcc = sse.toolCallsAcc;
       usage = sse.usage;
       timings = sse.timings;
-      let finishReason: unknown = veritePy(sse.finishReason) ? sse.finishReason : "";
+      let finishReason = sse.finishReason ?? "";
       const preEmis = sse.streamPreEmittedThinking;
 
       let builtTcs: Dict[] = sse.builtToolCalls();
       const finalContent = contentParts.join("");
-      const silentCut = !veritePy(finishReason);
-      const tronque = strPy(finishReason || "") === "length" || silentCut;
+      const silentCut = finishReason === "";
+      const tronque = finishReason === "length" || silentCut;
       if (toolsPayload?.length && !builtTcs.length && !finalContent.trim() && !tronque) {
         const connus = new Set<string>();
         for (const t of toolsPayload ?? []) {
@@ -691,7 +691,7 @@ export async function llamaChatWithToolsStream(
         } else if (thinkingParts.join("").trim()) noterObservation(currentEngine(), "outils_avales");
       }
       log.info(
-        `[LLM_REQ ${reqId}] END_TOOLS user=${strPy(userId)} n_tool_calls=${builtTcs.length} content_chars=${finalContent.length} finish=${strPy(finishReason || "stop")}`,
+        `[LLM_REQ ${reqId}] END_TOOLS user=${userId} n_tool_calls=${builtTcs.length} content_chars=${finalContent.length} finish=${finishReason || "stop"}`,
       );
       if (silentCut && !builtTcs.length && !finalContent.trim() && !thinkingParts.join("").trim())
         throw new Error("flux SSE terminé sans finish_reason (0 token)");
@@ -701,13 +701,7 @@ export async function llamaChatWithToolsStream(
         );
         builtTcs = [];
       }
-      const fr = veritePy(finishReason)
-        ? finishReason
-        : builtTcs.length
-          ? "tool_calls"
-          : silentCut
-            ? "length"
-            : "stop";
+      const fr = finishReason ? finishReason : builtTcs.length ? "tool_calls" : silentCut ? "length" : "stop";
       detacher(
         captureLlmExchange({
           reqId,
@@ -720,7 +714,7 @@ export async function llamaChatWithToolsStream(
           toolCalls: builtTcs,
           usage,
           timings,
-          finishReason: strPy(fr),
+          finishReason: fr,
           status: "ok",
         }),
       );

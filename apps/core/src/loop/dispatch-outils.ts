@@ -957,10 +957,10 @@ export function openTextRound(
   ctx: RunContext,
   rec: RunRecord,
   workingMessages: Dict[],
-  o: { rawText: string; calls: AppelTexte[]; finish: unknown; iteration: number },
+  o: { rawText: string; calls: AppelTexte[]; finish: string; iteration: number },
 ): Dict[] {
   log.warn(
-    `[run_chat_multi_mcp] Fallback legacy tool-call sur itération ${o.iteration} (finish_reason='${strPy(o.finish)}')`,
+    `[run_chat_multi_mcp] Fallback legacy tool-call sur itération ${o.iteration} (finish_reason='${o.finish}')`,
   );
   const prepared: Dict[] = [];
   const vus = new Set<unknown>();

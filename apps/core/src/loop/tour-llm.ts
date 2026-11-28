@@ -24,6 +24,7 @@ import {
   noteRealUsage,
   payloadChars,
 } from "../context/tokens";
+import { callId, callName, hasFlag, roleOf, textContent, toolCallsOf } from "../context/history-message";
 import { currentTarget } from "../llm/cible";
 import { declaredWindow } from "../llm/fenetre-contexte";
 import { getModelContextSize } from "../llm/modeles";
@@ -43,12 +44,12 @@ import {
 } from "../llm/reprises";
 import { journal } from "../journal";
 import { stripToolCallMarkup } from "./analyse-appels";
-import { extractThinking } from "./chat-commun";
+import { extractThinking, messageText } from "./chat-commun";
 import { emit } from "./evenements";
 import { dormir, executionEnCours, logMetric, tokenHex } from "./ports";
 import type { ResumeRequest, ResumeState } from "./reprise";
 import { AUCUNE_REPRISE } from "./reprise";
-import { clipThinkingHistory } from "./run";
+import { clipThinkingHistory, contentText } from "./run";
 import type { LoopDeps, RunContext, RunRecord } from "./run";
 import { watchLlmCall } from "./surveillance";
 import { LiveText } from "./texte-direct";
@@ -75,30 +76,28 @@ export function llmErrorHiccupOk(kind: string, err: unknown, o: { flattenPending
   return !(kind === KIND_INVALID_REQUEST && !o.flattenPending);
 }
 
-/** Ids d'appel uniques sur tout l'historique (copie) : un id vide ou déjà vu en reçoit un neuf. */
+/** Unique tool call ids over the whole history (a copy): a call with no id, or one already seen, gets a new one; an id is matched by its text. */
 export function uniqueToolCallIds(toolCalls: readonly unknown[], history: readonly unknown[]): unknown[] {
   if (!toolCalls.length) return [...toolCalls];
-  const vus = new Set<unknown>();
-  for (const m of history ?? [])
-    if (estDict(m) && m["role"] === "assistant" && Array.isArray(m["tool_calls"]))
-      for (const tc of m["tool_calls"]) if (estDict(tc) && tc["id"]) vus.add(tc["id"]);
+  const seen = new Set<string>();
+  for (const m of history) {
+    const calls = roleOf(m) === "assistant" ? toolCallsOf(m) : null;
+    for (const tc of Array.isArray(calls) ? calls : []) {
+      const id = callId(tc);
+      if (id !== null) seen.add(id);
+    }
+  }
   return toolCalls.map((tc) => {
     if (!estDict(tc)) return tc;
-    let sortie: Dict = tc;
-    if (!tc["id"] || vus.has(tc["id"])) sortie = { ...tc, id: `call_${tokenHex(6)}` };
-    vus.add(sortie["id"]);
-    return sortie;
+    let id = callId(tc);
+    let call: Dict = tc;
+    if (id === null || seen.has(id)) {
+      id = `call_${tokenHex(6)}`;
+      call = { ...tc, id };
+    }
+    seen.add(id);
+    return call;
   });
-}
-
-function texteDe(m: Dict): string {
-  const c = m["content"];
-  if (Array.isArray(c))
-    return c
-      .filter((b) => estDict(b) && typeof b["text"] === "string")
-      .map((b) => (b as Record<string, string>)["text"])
-      .join(" ");
-  return strPy(c || "");
 }
 
 /** Dernier recours : tout l'historique d'outils en texte, forme conversationnelle stricte (system en tête, rôles alternés, jamais un assistant en dernier). */
@@ -110,8 +109,8 @@ export function flattenToolMessages(messages: readonly unknown[]): Dict[] {
     if (!t) return;
     const prev = body[body.length - 1];
     if (prev && prev["role"] === role) {
-      prev["content"] = `${strPy(prev["content"])}\n\n${t}`;
-      if (!(o.ephemeral && prev["_ephemeral"])) delete prev["_ephemeral"];
+      prev["content"] = `${textContent(prev) ?? ""}\n\n${t}`;
+      if (!(o.ephemeral && hasFlag(prev, "_ephemeral"))) delete prev["_ephemeral"];
       if (o.anchor) prev["_task_anchor"] = true;
       return;
     }
@@ -122,27 +121,24 @@ export function flattenToolMessages(messages: readonly unknown[]): Dict[] {
   };
   for (const m of messages) {
     if (!estDict(m)) continue;
-    const role = m["role"];
-    if (role === "system") systems.push({ ...m, content: texteDe(m) });
+    const role = roleOf(m);
+    if (role === "system") systems.push({ ...m, content: messageText(m, " ") });
     else if (role === "tool") {
-      let txt = texteDe(m);
+      let txt = messageText(m, " ");
       if (txt.length > 8000) txt = truncateHeadTail(txt, 8000);
       pousser("user", `[Tool result — previous turn]\n${txt}`, { ephemeral: true });
     } else if (role === "assistant") {
-      let content = texteDe(m);
-      const appels = m["tool_calls"];
-      if (Array.isArray(appels) && appels.length) {
-        const noms = appels.filter(estDict).map((tc) => {
-          const fn = tc["function"] || {};
-          return strPy(estDict(fn) && Object.hasOwn(fn, "name") ? fn["name"] : "?");
-        });
+      let content = messageText(m, " ");
+      const appels = toolCallsOf(m);
+      if (Array.isArray(appels)) {
+        const noms = appels.filter(estDict).map((tc) => callName(tc) ?? "?");
         content = (content + `\n[Tools called: ${noms.join(", ")}]`).trim();
       }
-      pousser("assistant", content || "(...)", { ephemeral: Boolean(m["_ephemeral"]) });
+      pousser("assistant", content || "(...)", { ephemeral: hasFlag(m, "_ephemeral") });
     } else {
-      pousser("user", texteDe(m), {
-        ephemeral: Boolean(m["_ephemeral"]),
-        anchor: Boolean(m["_task_anchor"]),
+      pousser("user", messageText(m, " "), {
+        ephemeral: hasFlag(m, "_ephemeral"),
+        anchor: hasFlag(m, "_task_anchor"),
       });
     }
   }
@@ -187,7 +183,7 @@ export class LLMTurnState {
     compactionMaxRounds: number | null;
     maxIter: number;
   }): LLMTurnState {
-    const parRun = Math.max(1, intPy(config.COMPACTIONS_PER_RUN_MAX || 2));
+    const parRun = Math.max(1, config.COMPACTIONS_PER_RUN_MAX || 2);
     const max = runCompactionBudget(
       Math.max(parRun, Math.min(64, Math.max(1, Math.floor(o.maxIter / 25)))),
       o.compactionMaxRounds,
@@ -212,7 +208,7 @@ export interface LLMTurn {
   errKind: string | null;
   rawResponse: Dict;
   usage: ReportedUsage;
-  finish: unknown;
+  finish: string;
   msg: Dict;
   toolCalls: unknown[];
   iterThinking: string;
@@ -403,7 +399,7 @@ export async function callLlm(
     }
     if (rec.toolsTokCounted === null && toolsPayload.length && rec.ctxSize)
       rec.toolsTokCounted = await countToolsTokensEx(toolsPayload, modele);
-    toolsFixedTok = rec.toolsTokCounted ? intPy(rec.toolsTokCounted[0]) : 0;
+    toolsFixedTok = rec.toolsTokCounted ? Math.trunc(rec.toolsTokCounted[0]) : 0;
 
     if (autoCompactionOn(ctx) && !st.comprCapped && st.compactionsThisRun < st.runCompactionMax) {
       const enBackoff =
@@ -516,7 +512,7 @@ export async function callLlm(
       }
     }
 
-    const tousLes = intPy(config.PRUNE_EVERY_ITERS || 0);
+    const tousLes = config.PRUNE_EVERY_ITERS || 0;
     if (tousLes > 0 && rec.ctxSize && iteration - st.lastPruneIter >= tousLes) {
       st.lastPruneIter = iteration;
       try {
@@ -778,7 +774,7 @@ export async function callLlm(
     timings,
     fit: { ...fitStats, fit_dropped: st.fitDropped },
   });
-  const kvTotal = intPy(rec.gaugeCtxTotal || 0);
+  const kvTotal = Math.trunc(rec.gaugeCtxTotal);
   if (ptReel > 0 && kvTotal > 0)
     await emit(onEvent, {
       type: "kv_cache",
@@ -823,16 +819,14 @@ export async function callLlm(
   st.emptyChoicesStreak = 0;
 
   const choice = choices[0] as Dict;
-  const finish = Object.hasOwn(choice, "finish_reason") ? choice["finish_reason"] : "";
+  const finish = typeof choice["finish_reason"] === "string" ? choice["finish_reason"] : "";
   const msg = (choice["message"] || {}) as Dict;
   const toolCalls = uniqueToolCallIds((msg["tool_calls"] || []) as unknown[], workingMessages);
   let iterThinking = thinkingParts.join("");
-  let rc = msg["content"];
-  if (Array.isArray(rc)) rc = rc.map((b) => (estDict(b) ? strPy(b["text"] || "") : strPy(b))).join("");
-  let rawContent = (rc !== null && rc !== undefined ? strPy(rc) : "").trim();
-  const rawContentExact = rc !== null && rc !== undefined ? strPy(rc) : "";
+  const rawContentExact = contentText(msg["content"]);
+  let rawContent = rawContentExact.trim();
   if (!iterThinking) {
-    [iterThinking, rawContent] = extractThinking(rawContent, { truncated: strPy(finish || "") === "length" });
+    [iterThinking, rawContent] = extractThinking(rawContent, { truncated: finish === "length" });
     if (iterThinking) {
       await emit(onEvent, { type: "thinking_content", text: iterThinking });
       await live.remplacer(rawContent);

@@ -59,7 +59,7 @@ const BOOLEAN_FORMS: [string, string][] = [
 ];
 const withKey = (text: string, key: string): string => text.replace('"k"', `"${key}"`);
 
-describe("decode of the column (getUserSettings, today: the values mode)", () => {
+describe("decode of the column (getUserSettings: plain JSON values)", () => {
   const TEXTS: [string, string | null][] = [
     ["SQL NULL", null],
     ["empty text", ""],
@@ -96,15 +96,15 @@ describe("decode of the column (getUserSettings, today: the values mode)", () =>
         "json null -> {} warned=0",
         "json string -> {} warned=0",
         "not json -> {} warned=1",
-        "float 1.0 and 1.5 -> {"a": 1.0, "b": 1.5} warned=0",
-        "exponent -> {"a": 1000.0, "b": Infinity} warned=0",
-        "unsafe integer -> {"a": 9007199254740993} warned=0",
-        "NaN, Infinity literals -> {"a": NaN, "b": Infinity, "c": -Infinity} warned=0",
+        "float 1.0 and 1.5 -> {"a": 1, "b": 1.5} warned=0",
+        "exponent -> {"a": 1000, "b": Infinity} warned=0",
+        "unsafe integer -> {"a": 9007199254740992} warned=0",
+        "NaN, Infinity literals -> {"a": null, "b": null, "c": null} warned=0",
         "own __proto__ key -> {"__proto__": {"x": 1}} warned=0",
         "own constructor key -> {"constructor": 1, "toString": "t"} warned=0",
-        "integer-like keys -> {"b": 1, "2": 2, "1": 3} warned=0",
+        "integer-like keys -> {"1": 3, "2": 2, "b": 1} warned=0",
         "duplicate key -> {"a": 2} warned=0",
-        "nested unknown -> {"mcp_servers": [{"id": "a", "n": 1.0}], "zz": {"y": [1.0]}} warned=0",
+        "nested unknown -> {"mcp_servers": [{"id": "a", "n": 1}], "zz": {"y": [1]}} warned=0",
       ]
     `);
   });
@@ -307,7 +307,7 @@ describe("other keys read through public functions", () => {
     expect(out).toMatchInlineSnapshot(`
       [
         "{"storage_mb": 10, "collections": 2}: {"storage_mb":10,"collections":2}",
-        "{"storage_mb": 10.0}: null",
+        "{"storage_mb": 10.0}: {"storage_mb":10}",
         "{"storage_mb": "10"}: null",
         "{"storage_mb": -1}: null",
         "{"storage_mb": 1e9}: null",
@@ -461,10 +461,10 @@ describe("GET /api/settings document (lireReglages)", () => {
         "assistant_icon": "(absent)",
         "dark_mode": "{"v": "yes"}",
         "editor_font_size": "{"v": "14"}",
-        "editor_tab_size": "{"v": 2.0}",
+        "editor_tab_size": "{"v": 2}",
         "enable_mcp": "{"v": 0}",
         "hide_thinking": "{"v": null}",
-        "old_key": "{"v": {"a": [1.0, NaN]}}",
+        "old_key": "{"v": {"a": [1, null]}}",
       }
     `);
     expect(Object.hasOwn(doc, "__proto__")).toBe(true);
@@ -576,17 +576,17 @@ describe("PUT /api/settings (ecrireReglages)", () => {
     `);
   });
 
-  it("unknown keys, floats and non-finite numbers already stored survive a save byte for byte", async () => {
+  it("unknown keys already stored survive a save; a float written 1.0 is rewritten 1, a bare NaN null", async () => {
     const before =
       '{"old_key": {"a": [1.0, 2.50]}, "nan": NaN, "big": 18446744073709551616, "enable_mcp": false, "assistant_icon": "i"}';
     const uid = await row(before);
     await ecrireReglages(t.base, uid, { dark_mode: true }, "main", journalMuet);
     expect(await stored(uid)).toBe(
-      '{"old_key": {"a": [1.0, 2.5]}, "nan": NaN, "big": 18446744073709551616, "enable_mcp": false, "assistant_icon": "i", "dark_mode": true}',
+      '{"old_key": {"a": [1, 2.5]}, "nan": null, "big": 18446744073709551616, "enable_mcp": false, "assistant_icon": "i", "dark_mode": true}',
     );
     await mergeUserSettings(t.base, uid, (s) => void (s["x"] = 1));
     expect(await stored(uid)).toBe(
-      '{"old_key": {"a": [1.0, 2.5]}, "nan": NaN, "big": 18446744073709551616, "enable_mcp": false, "assistant_icon": "i", "dark_mode": true, "x": 1}',
+      '{"old_key": {"a": [1, 2.5]}, "nan": null, "big": 18446744073709551616, "enable_mcp": false, "assistant_icon": "i", "dark_mode": true, "x": 1}',
     );
   });
 });

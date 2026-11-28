@@ -3026,11 +3026,6 @@
   },
   "packages/auth/src/comptes.ts": {
     "elpis/no-python-shim": {
-      "count": 3
-    }
-  },
-  "packages/auth/src/groupes.ts": {
-    "elpis/no-python-shim": {
       "count": 1
     }
   },
@@ -3052,11 +3047,6 @@
   "packages/auth/src/oauth.ts": {
     "elpis/no-python-shim": {
       "count": 19
-    }
-  },
-  "packages/auth/test/comptes.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
     }
   },
   "packages/auth/test/oauth.test.ts": {

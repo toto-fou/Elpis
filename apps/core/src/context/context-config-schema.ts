@@ -134,7 +134,7 @@ class Reader {
   object(raw: unknown, path: string): Raw | null {
     if (raw === undefined || isUnset(raw)) return null;
     const read = this.parsed<Raw | null>(path, raw, OBJECT_FORM, null);
-    if (read !== null && typeof raw === "object" && Object.hasOwn(raw, "__proto__"))
+    if (read !== null && typeof raw === "object" && raw !== null && Object.hasOwn(raw, "__proto__"))
       this.fallBack(path, "a key named __proto__ is not read", null);
     return read;
   }

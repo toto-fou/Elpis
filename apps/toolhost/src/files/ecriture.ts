@@ -14,17 +14,20 @@ import {
   comparePointsDeCode,
   ErreurValidation,
   estDict,
-  estErreurPython,
   fixePy,
-  getPy,
   HttpError,
-  intPy,
   poserCle,
-  veritePy,
   integerFromText,
 } from "@elpis/common";
 import type { Dict, ErreurPydantic } from "@elpis/common";
 import { config } from "@elpis/config";
+import {
+  schemaCorpsChemin,
+  schemaCorpsCopie,
+  schemaCorpsEnregistrement,
+  schemaCorpsPreControleEnvoi,
+  schemaCorpsRenommerFichier,
+} from "@elpis/contracts";
 import {
   AgentError,
   agentHttp,
@@ -39,13 +42,12 @@ import {
   sha256Bytes,
 } from ".";
 import type { AgentClient, ContenuHistorique, StatEntry, WriteResult } from ".";
-import { entrees, lireFormulaire, py } from "@elpis/http";
+import { intParam, lireFormulaire, parseBody, parseParams, textParam } from "@elpis/http";
 import type { FichierRecu } from "@elpis/http";
 import { resolveUsername } from "@elpis/security";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import type { DefinitionRoute } from "../app";
-import { parseUtf8Json, requestJson } from "../utf8-json";
 import {
   binaireExistant,
   cheminHote,
@@ -88,16 +90,6 @@ function route(
 
 async function agentDe(ctx: ContexteFichiers, uid: number, libelle: string): Promise<AgentClient> {
   return parAgent(libelle, () => ctx.bac.agent(uid));
-}
-
-/** The request body as JSON; a body that is not JSON is a 500, a form only `json.loads` read is a 400. */
-function corps(q: FastifyRequest): unknown {
-  return requestJson(q.corpsBrut);
-}
-
-/** `data.get(cle)` d'un corps qui doit être un dict (sinon AttributeError, 500). */
-function champ(d: unknown, cle: string, defaut: unknown = null): unknown {
-  return getPy(d, cle, defaut);
 }
 
 /** `_upload_tmp_rel` : fichier provisoire d'un envoi par morceaux (avec ou sans identifiant d'envoi). */
@@ -345,37 +337,28 @@ async function ajouterMorceau(
   }
 }
 
-/** `int(qp.get(cle, defaut))` d'un paramètre d'envoi par morceaux ; illisible : 400. */
-function entierParametre(q: FastifyRequest, cle: string, defaut: string): number {
-  const brut = (q.query as Record<string, unknown>)[cle];
-  const v = typeof brut === "string" ? brut : Array.isArray(brut) ? String(brut[brut.length - 1]) : defaut;
-  try {
-    return intPy(v);
-  } catch (e) {
-    if (estErreurPython(e, "ValueError")) throw new HttpError(400, "Paramètres chunk invalides");
-    throw e;
-  }
-}
-
-/** Paramètre de requête texte (`qp.get(cle) or ""`, dernière valeur). */
-function texteParametre(q: FastifyRequest, cle: string): string {
-  const brut = (q.query as Record<string, unknown>)[cle];
-  if (Array.isArray(brut)) return String(brut[brut.length - 1] ?? "");
-  return typeof brut === "string" ? brut : "";
-}
+/** Query of a chunk upload: target path, chunk index and count, total size, upload id. */
+const CHUNK_QUERY = {
+  path: textParam().default(""),
+  index: intParam().default(0),
+  total: intParam().default(1),
+  size: intParam().default(0),
+  upload_id: textParam().default(""),
+};
 
 /** `api_upload_sandbox_chunk` : un gros fichier par morceaux (1er : contrôle de capacité sous le verrou, dernier : promotion du provisoire). */
 async function envoyerMorceau(ctx: ContexteFichiers, q: FastifyRequest): Promise<Dict> {
   const uid = uidDe(q);
+  const p = parseParams(q, { query: CHUNK_QUERY }).query;
   const racine = await ctx.bac.racine(uid);
-  const relPath = texteParametre(q, "path");
-  const index = entierParametre(q, "index", "0");
-  const total = entierParametre(q, "total", "1");
-  const tailleTotale = entierParametre(q, "size", "0");
+  const relPath = p.path;
+  const index = p.index;
+  const total = p.total;
+  const tailleTotale = p.size;
   if (!relPath || total < 1 || index < 0 || index >= total || tailleTotale < 0)
     throw new HttpError(400, "Paramètres chunk invalides");
   const rel = relEditeur(racine, relPath);
-  const tmpRel = uploadTmpRel(relPath, texteParametre(q, "upload_id"));
+  const tmpRel = uploadTmpRel(relPath, p.upload_id);
   const tmp = relEditeur(racine, tmpRel);
   const donnees = q.corpsBrut;
   if (donnees.length > UPLOAD_CHUNK_HARD_CAP) throw new HttpError(413, "Chunk trop volumineux");
@@ -457,41 +440,16 @@ async function envoyerMorceau(ctx: ContexteFichiers, q: FastifyRequest): Promise
 async function preControle(ctx: ContexteFichiers, q: FastifyRequest): Promise<Dict> {
   const uid = uidDe(q);
   const racine = await ctx.bac.racine(uid);
-  let donnees: unknown;
-  try {
-    donnees = parseUtf8Json(q.corpsBrut);
-  } catch (e) {
-    if (!(e instanceof SyntaxError)) throw e;
-    throw new HttpError(400, "JSON invalide");
-  }
-  if (!estDict(donnees) || !Array.isArray(getPy(donnees, "files", [])))
-    throw new HttpError(400, "Corps invalide");
-  const brut = getPy(donnees, "files");
-  const fichiers = veritePy(brut) ? (brut as unknown[]) : [];
-  let declare: number;
-  try {
-    const t = getPy(donnees, "total_bytes");
-    declare = Math.max(0, intPy(veritePy(t) ? t : 0));
-  } catch (e) {
-    if (estErreurPython(e, "TypeError", "ValueError")) throw new HttpError(400, "total_bytes invalide");
-    throw e;
-  }
+  const donnees = parseBody(q, schemaCorpsPreControleEnvoi);
+  const fichiers = donnees.files ?? [];
+  const declare = Math.max(0, donnees.total_bytes ?? 0);
   const detaille = fichiers.length > 0 && fichiers.length <= PRECHECK_MAX_ENTRIES;
   const demandes: [number, string][] = [];
   let echappes = 0;
   if (detaille)
     for (const f of fichiers) {
-      if (!estDict(f) || typeof getPy(f, "path") !== "string") continue;
-      let taille: number;
       try {
-        const s = getPy(f, "size");
-        taille = Math.max(0, intPy(veritePy(s) ? s : 0));
-      } catch (e) {
-        if (!estErreurPython(e, "TypeError", "ValueError")) throw e;
-        taille = 0;
-      }
-      try {
-        demandes.push([taille, relEditeur(racine, getPy(f, "path") as string)]);
+        demandes.push([Math.max(0, f.size), relEditeur(racine, f.path)]);
       } catch (e) {
         if (!(e instanceof HttpError)) throw e;
         echappes += 1;
@@ -552,23 +510,20 @@ async function sauvegarder(ctx: ContexteFichiers, q: FastifyRequest): Promise<Di
     integerFromText(q.headers["content-length"] ?? "", { trim: false, sign: "none", unbounded: true }) ?? 0;
   if (longueurAnnoncee > SAVE_MAX_BYTES * 2)
     throw new HttpError(413, `Contenu trop volumineux pour l'éditeur (${SAVE_MAX_BYTES / MIO} Mo max)`);
-  // a bare NaN or Infinity is read as a date that never matches: a conflict (412), never a 500
-  const donnees = requestJson(q.corpsBrut, { nonFinite: true });
-  if (!estDict(donnees)) throw new HttpError(400, "Corps JSON (objet) requis");
-  const relPath = getPy(donnees, "path");
-  const contenu = getPy(donnees, "content");
+  const donnees = parseBody(q, schemaCorpsEnregistrement);
+  const relPath = donnees.path;
+  const contenu = donnees.content;
   let binaire: Buffer | null = null;
-  const b64 = getPy(donnees, "content_b64");
-  if (contenu === null && typeof b64 === "string") {
-    binaire = base64Strict(b64);
+  if (contenu === undefined && donnees.content_b64 !== undefined) {
+    binaire = base64Strict(donnees.content_b64);
     if (binaire === null) throw new HttpError(400, "content_b64 invalide");
     if (binaire.length > 8 * MIO) throw new HttpError(413, "contenu binaire trop volumineux (8 Mo max)");
   }
-  if (!veritePy(relPath) || typeof relPath !== "string") throw new HttpError(400, "Path required");
-  if (binaire === null && typeof contenu !== "string") throw new HttpError(400, "Content (string) required");
-  if (binaire === null && !(contenu as string).isWellFormed())
-    throw new HttpError(400, "Contenu invalide (caractère non encodable)");
-  const charge = binaire ?? Buffer.from(contenu as string, "utf-8");
+  if (!relPath) throw new HttpError(400, "Path required");
+  let charge: Buffer;
+  if (binaire !== null) charge = binaire;
+  else if (contenu !== undefined) charge = Buffer.from(contenu, "utf-8");
+  else throw new HttpError(400, "Content (string) required");
   if (charge.length > SAVE_MAX_BYTES)
     throw new HttpError(413, `Contenu trop volumineux pour l'éditeur (${SAVE_MAX_BYTES / MIO} Mo max)`);
   const racine = await ctx.bac.racine(uid);
@@ -576,19 +531,16 @@ async function sauvegarder(ctx: ContexteFichiers, q: FastifyRequest): Promise<Di
   const agent = await agentDe(ctx, uid, "Lecture");
   if (binaire === null && (await binaireExistant(agent, rel)))
     throw new HttpError(409, "Fichier binaire : sauvegarde refusée");
-  const siAbsent = veritePy(getPy(donnees, "if_absent"));
+  const siAbsent = donnees.if_absent === true;
   const existe = { code: "exists", message: "Un fichier porte déjà ce nom" };
-  const mtimeBrut = getPy(donnees, "expected_mtime");
-  if (mtimeBrut !== null && typeof mtimeBrut !== "number")
-    throw new HttpError(400, "expected_mtime invalide (nombre attendu)");
-  const attenduMtime = mtimeBrut;
-  let attenduSha = getPy(donnees, "expected_sha256");
+  const attenduMtime = donnees.expected_mtime ?? null;
+  let attenduSha = donnees.expected_sha256 ?? null;
   if (attenduSha !== null) {
-    if (typeof attenduSha !== "string" || !SHA_RE.test(attenduSha.toLowerCase()))
+    if (!SHA_RE.test(attenduSha.toLowerCase()))
       throw new HttpError(400, "expected_sha256 invalide (64 caractères hexadécimaux)");
     attenduSha = attenduSha.toLowerCase();
   }
-  const source = getPy(donnees, "source") === "restore" ? "restore" : "editor";
+  const source = donnees.source ?? "editor";
   const qMb = await quotaMb(ctx.rappel, uid);
   try {
     const [avant, nouveauMtime, duree] = await sousVerrouQuota(uid, () =>
@@ -596,7 +548,7 @@ async function sauvegarder(ctx: ContexteFichiers, q: FastifyRequest): Promise<Di
         const st = await etatAgent(agent, rel, DOWNLOAD_SHA_MAX);
         let condition: { ifSha256?: string; ifMtimeNs?: number | bigint; ifAbsent?: boolean } = {};
         if (attenduSha !== null || attenduMtime !== null) {
-          const conflit = saveConflict(st, attenduMtime, attenduSha as string | null);
+          const conflit = saveConflict(st, attenduMtime, attenduSha);
           if (conflit !== null) throw new HttpError(conflit[0], conflit[1]);
           if (st.kind === "file")
             condition = st.sha256 ? { ifSha256: st.sha256 } : { ifMtimeNs: st.mtime_ns };
@@ -665,7 +617,9 @@ export function routesEcriture(ctx: ContexteFichiers): DefinitionRoute[] {
     route("POST", "/api/sandbox/upload", async (q, r) => reponseJson(r, await envoyer(ctx, q))),
     route("POST", "/api/sandbox/upload-chunk", async (q, r) => reponseJson(r, await envoyerMorceau(ctx, q))),
     route("DELETE", "/api/sandbox/upload-chunk", async (q, r) => {
-      const p = entrees(q, { query: { path: py.str().defaut(""), upload_id: py.str().defaut("") } }).query;
+      const p = parseParams(q, {
+        query: { path: textParam().default(""), upload_id: textParam().default("") },
+      }).query;
       const uid = uidDe(q);
       if (!p.path) throw new HttpError(400, "Chemin requis");
       const racine = await ctx.bac.racine(uid);
@@ -681,7 +635,7 @@ export function routesEcriture(ctx: ContexteFichiers): DefinitionRoute[] {
     route("POST", "/api/sandbox/upload-precheck", async (q, r) => reponseJson(r, await preControle(ctx, q))),
     route("POST", "/api/sandbox/save", async (q, r) => reponseJson(r, await sauvegarder(ctx, q))),
     route("DELETE", "/api/sandbox/delete", async (q, r) => {
-      const { path } = entrees(q, { query: { path: py.str() } }).query;
+      const { path } = parseParams(q, { query: { path: textParam() } }).query;
       const uid = uidDe(q);
       const rel = relEditeur(await ctx.bac.racine(uid), path);
       const agent = await agentDe(ctx, uid, "Suppression");
@@ -708,43 +662,39 @@ export function routesEcriture(ctx: ContexteFichiers): DefinitionRoute[] {
     }),
     route("POST", "/api/sandbox/mkdir", async (q, r) => {
       const uid = uidDe(q);
-      const relPath = champ(corps(q), "path");
-      if (!veritePy(relPath)) throw new HttpError(400, "Path required");
-      relEditeur(await ctx.bac.racine(uid), relPath as string);
+      const relPath = parseBody(q, schemaCorpsChemin).path;
+      if (!relPath) throw new HttpError(400, "Path required");
+      relEditeur(await ctx.bac.racine(uid), relPath);
       return sinon500("Mkdir", async () => {
-        await sandboxMkdir(await agentDe(ctx, uid, "Création dossier"), relPath as string);
+        await sandboxMkdir(await agentDe(ctx, uid, "Création dossier"), relPath);
         return reponseJson(r, { ok: true });
       });
     }),
     route("POST", "/api/sandbox/rename", async (q, r) => {
       const uid = uidDe(q);
-      const d = corps(q);
-      const ancien = champ(d, "old_path");
-      const nouveau = champ(d, "new_path");
-      if (!veritePy(ancien) || !veritePy(nouveau)) throw new HttpError(400, "Old and new paths required");
+      const { old_path: ancien, new_path: nouveau } = parseBody(q, schemaCorpsRenommerFichier);
+      if (!ancien || !nouveau) throw new HttpError(400, "Old and new paths required");
       const racine = await ctx.bac.racine(uid);
-      const a = relEditeur(racine, ancien as string);
-      const b = relEditeur(racine, nouveau as string);
+      const a = relEditeur(racine, ancien);
+      const b = relEditeur(racine, nouveau);
       const agent = await agentDe(ctx, uid, "Renommage");
       if ((await statUn(agent, a, "Renommage")).kind === "missing")
         throw new HttpError(404, "Source not found");
       if (b !== a && (await statUn(agent, b, "Renommage")).kind !== "missing")
         throw new HttpError(409, "Un élément porte déjà ce nom à cet endroit");
       return sinon500("Rename", async () => {
-        await sandboxRename(agent, ancien as string, nouveau as string);
+        await sandboxRename(agent, ancien, nouveau);
         await recordMove(uid, a, b);
         return reponseJson(r, { ok: true });
       });
     }),
     route("POST", "/api/sandbox/copy", async (q, r) => {
       const uid = uidDe(q);
-      const d = corps(q);
-      const srcRel = champ(d, "src");
-      const dstRel = champ(d, "dst");
-      if (!veritePy(srcRel) || !veritePy(dstRel)) throw new HttpError(400, "Source et destination requises");
+      const { src: srcRel, dst: dstRel } = parseBody(q, schemaCorpsCopie);
+      if (!srcRel || !dstRel) throw new HttpError(400, "Source et destination requises");
       const racine = await ctx.bac.racine(uid);
-      const src = relEditeur(racine, srcRel as string);
-      const dst = relEditeur(racine, dstRel as string);
+      const src = relEditeur(racine, srcRel);
+      const dst = relEditeur(racine, dstRel);
       const agent = await agentDe(ctx, uid, "Copie");
       const e = await statUn(agent, src, "Copie");
       if (e.kind === "missing") throw new HttpError(404, "Source introuvable");
@@ -765,7 +715,7 @@ export function routesEcriture(ctx: ContexteFichiers): DefinitionRoute[] {
           const utilise = await sandboxUsageBytes(uid, racine, { quotaBytes: qMb * MIO });
           if (utilise + taille > qMb * MIO) throw new HttpError(413, `Quota sandbox dépassé (${qMb} Mo)`);
         }
-        await sandboxCopy(agent, srcRel as string, dstRel as string);
+        await sandboxCopy(agent, srcRel, dstRel);
         bumpSandboxUsage(uid, taille);
       });
       if (e.kind === "file" && !e.link) {

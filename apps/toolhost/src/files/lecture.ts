@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/files/lecture.ts — routes de lecture de l'éditeur (routes_files.py) : arbre, quota, service et téléchargement des fichiers, recherche par nom ou contenu, archives, état des onglets, historique de session, texte d'un .docx. */
 import { estErreurAgent, PANNES_AGENT, sandboxUsageBytes } from "@elpis/sandbox";
-import { arrondiPy, estDict, getPy, guessTypePy, HttpError } from "@elpis/common";
+import { arrondiPy, guessTypePy, HttpError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { agentHttp, fileEntry, getBlob, sessionInfo, sha256Bytes } from ".";
 import type { AgentClient, GrepFound, GrepSummary, ReadStat } from ".";
-import { entrees, py } from "@elpis/http";
+import { schemaCorpsVerifierEtats } from "@elpis/contracts";
+import { boolParam, parseBody, parseParams, textParam } from "@elpis/http";
 import type { FastifyReply, FastifyRequest } from "fastify";
+import { z } from "zod";
 
 import type { DefinitionRoute } from "../app";
-import { parseUtf8Json } from "../utf8-json";
 import { fichierAgent, reponseAgent, typeAvecCharset } from "../reponse-agent";
 import { DOWNLOAD_SHA_MAX, entetesTelechargement, etatAgent, ouvrirArchive, relayer } from "./aides";
 import { avecFilCalcul, DelaiCalcul } from "./calcul-execution";
@@ -36,6 +37,8 @@ const SHA_RE = /^[0-9a-f]{64}\n?$/u;
 const ZIP_DIR_MAX_BYTES = 1024 * MIO;
 const ZIP_DIR_MAX_FILES = 20_000;
 const DOCX_MAX_BYTES = 10 * MIO;
+/** Body of a multi-file download: the paths to put in the archive. */
+const downloadManyBodySchema = z.object({ paths: z.array(z.string()) });
 const SKIP_EXTS = new Set([
   ".png",
   ".jpg",
@@ -155,9 +158,12 @@ export function apercuRecherche(h: GrepFound, apercu = 120): Dict {
 }
 
 /** `api_sandbox_check_mtimes` : états connus du front comparés au disque, empreintes demandées seulement si utiles (appels passifs). */
-async function verifierEtats(ctx: ContexteFichiers, uid: number, corps: unknown): Promise<Dict> {
-  const fichiersBruts = estDict(corps) ? getPy(corps, "files") : null;
-  if (!Array.isArray(fichiersBruts)) throw new HttpError(400, "files doit être une liste");
+async function verifierEtats(
+  ctx: ContexteFichiers,
+  uid: number,
+  corps: z.output<typeof schemaCorpsVerifierEtats>,
+): Promise<Dict> {
+  const fichiersBruts = corps.files;
   const truncated = fichiersBruts.length > CHECK_MAX_FILES;
   const fichiers = fichiersBruts.slice(0, CHECK_MAX_FILES);
   const racine = await ctx.bac.racine(uid);
@@ -168,15 +174,9 @@ async function verifierEtats(ctx: ContexteFichiers, uid: number, corps: unknown)
     taille: number | null;
     sha: string | null;
   }[] = [];
-  for (const item of fichiers) {
-    if (!estDict(item)) continue;
-    const p = getPy(item, "path");
-    const m = getPy(item, "mtime");
-    if (typeof p !== "string" || Array.from(p).length > 1024) continue;
-    if (typeof m !== "number") continue;
-    const t = getPy(item, "size");
-    const s = getPy(item, "sha256");
-    const sha = typeof s === "string" && SHA_RE.test(s.toLowerCase()) ? s.toLowerCase() : null;
+  for (const { path: p, mtime: m, size: t, sha256: s } of fichiers) {
+    if (Array.from(p).length > 1024) continue;
+    const sha = s !== undefined && SHA_RE.test(s.toLowerCase()) ? s.toLowerCase() : null;
     let rel: string;
     try {
       rel = relEditeur(racine, p);
@@ -188,7 +188,7 @@ async function verifierEtats(ctx: ContexteFichiers, uid: number, corps: unknown)
       path: p,
       rel,
       mtime: m,
-      taille: typeof t === "number" && Number.isInteger(t) ? t : null,
+      taille: t ?? null,
       sha,
     });
   }
@@ -269,7 +269,9 @@ async function verifierEtats(ctx: ContexteFichiers, uid: number, corps: unknown)
 export function routesLecture(ctx: ContexteFichiers): DefinitionRoute[] {
   return [
     routeLecture("GET", "/api/sandbox/tree", async (q, r) => {
-      const { include_hidden } = entrees(q, { query: { include_hidden: py.bool().defaut(false) } }).query;
+      const { include_hidden } = parseParams(q, {
+        query: { include_hidden: boolParam().default(false) },
+      }).query;
       const uid = uidDe(q);
       const racine = await ctx.bac.racine(uid);
       const agent = await agentDe(ctx, uid, "Arborescence");
@@ -306,7 +308,7 @@ export function routesLecture(ctx: ContexteFichiers): DefinitionRoute[] {
       });
     }),
     routeLecture("GET", "/api/sandbox/serve/*", async (q, r) => {
-      const { path } = entrees(q, { path: { path: py.str().alias("*") } }).path;
+      const { "*": path } = parseParams(q, { path: { "*": textParam() } }).path;
       const uid = uidDe(q);
       const trouve = await fichierAgent(await ctx.bac.racine(uid), () => agentDe(ctx, uid, "Lecture"), path);
       if (trouve === null) throw new HttpError(404, "Not found");
@@ -314,8 +316,8 @@ export function routesLecture(ctx: ContexteFichiers): DefinitionRoute[] {
       return reponseAgent(q, r, agent, rel, e, guessTypePy(nomDe(rel))[0] || "text/plain");
     }),
     routeLecture("GET", "/api/sandbox/search", async (q, r) => {
-      const { q: texte, mode } = entrees(q, {
-        query: { q: py.str(), mode: py.str().defaut("content") },
+      const { q: texte, mode } = parseParams(q, {
+        query: { q: textParam(), mode: textParam().default("content") },
       }).query;
       const uid = uidDe(q);
       if (!texte) return reponseJson(r, { items: [] });
@@ -373,7 +375,7 @@ export function routesLecture(ctx: ContexteFichiers): DefinitionRoute[] {
       return reponseJson(r, { items, errors: liste.errors, truncated });
     }),
     routeLecture("GET", "/api/sandbox/download", async (q, r) => {
-      const { path } = entrees(q, { query: { path: py.str() } }).query;
+      const { path } = parseParams(q, { query: { path: textParam() } }).query;
       const uid = uidDe(q);
       const racine = await ctx.bac.racine(uid);
       const rel = relEditeur(racine, path);
@@ -418,20 +420,12 @@ export function routesLecture(ctx: ContexteFichiers): DefinitionRoute[] {
     routeLecture("POST", "/api/sandbox/download-multi", async (q, r) => {
       const uid = uidDe(q);
       const racine = await ctx.bac.racine(uid);
-      let corps: unknown;
-      try {
-        corps = parseUtf8Json(q.corpsBrut);
-      } catch (e) {
-        if (!(e instanceof SyntaxError)) throw e;
-        throw new HttpError(400, "Invalid JSON body");
-      }
-      const chemins = estDict(corps) ? getPy(corps, "paths") : null;
-      if (!Array.isArray(chemins) || !chemins.length)
-        throw new HttpError(400, "Missing 'paths' (non-empty list expected)");
+      const chemins = parseBody(q, downloadManyBodySchema).paths;
+      if (!chemins.length) throw new HttpError(400, "Missing 'paths' (non-empty list expected)");
       if (chemins.length > 500) throw new HttpError(413, "Too many paths (max 500)");
       const rels: string[] = [];
       for (const brut of chemins)
-        if (typeof brut === "string" && brut)
+        if (brut)
           try {
             rels.push(relEditeur(racine, brut));
           } catch (e) {
@@ -456,7 +450,7 @@ export function routesLecture(ctx: ContexteFichiers): DefinitionRoute[] {
       throw new HttpError(404, "No file could be added to the archive");
     }),
     routeLecture("GET", "/api/sandbox/read-docx", async (q, r) => {
-      const { path } = entrees(q, { query: { path: py.str() } }).query;
+      const { path } = parseParams(q, { query: { path: textParam() } }).query;
       const uid = uidDe(q);
       if (!path || Array.from(path).length > 1024) throw new HttpError(400, "Path invalide");
       const rel = relEditeur(await ctx.bac.racine(uid), path);
@@ -494,20 +488,13 @@ export function routesLecture(ctx: ContexteFichiers): DefinitionRoute[] {
     }),
     routeLecture("POST", "/api/sandbox/check-mtimes", async (q, r) => {
       const uid = uidDe(q);
-      let corps: unknown;
-      try {
-        corps = parseUtf8Json(q.corpsBrut);
-      } catch (e) {
-        if (!(e instanceof SyntaxError)) throw e;
-        throw new HttpError(400, "JSON requis");
-      }
-      return reponseJson(r, await verifierEtats(ctx, uid, corps));
+      return reponseJson(r, await verifierEtats(ctx, uid, parseBody(q, schemaCorpsVerifierEtats)));
     }),
     routeLecture("GET", "/api/sandbox/history", async (q, r) => {
       return reponseJson(sansCache(r), await sessionInfo(uidDe(q)));
     }),
     routeLecture("GET", "/api/sandbox/history/file", async (q, r) => {
-      const { path } = entrees(q, { query: { path: py.str().defaut("") } }).query;
+      const { path } = parseParams(q, { query: { path: textParam().default("") } }).query;
       const uid = uidDe(q);
       if (!path || Array.from(path).length > 1024) throw new HttpError(400, "Chemin requis");
       const ent = await fileEntry(uid, path);
@@ -529,7 +516,7 @@ export function routesLecture(ctx: ContexteFichiers): DefinitionRoute[] {
       return reponseJson(sansCache(r), ent);
     }),
     routeLecture("GET", "/api/sandbox/history/blob", async (q, r) => {
-      const { sha } = entrees(q, { query: { sha: py.str().defaut("") } }).query;
+      const { sha } = parseParams(q, { query: { sha: textParam().default("") } }).query;
       const donnees = await getBlob(uidDe(q), (sha || "").toLowerCase());
       if (donnees === null) throw new HttpError(404, "Version introuvable");
       let mt = "text/plain; charset=utf-8";

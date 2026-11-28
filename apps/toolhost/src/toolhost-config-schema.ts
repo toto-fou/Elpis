@@ -59,7 +59,7 @@ function section<S extends z.ZodRawShape>(shape: S) {
     });
 }
 
-export const toolhostFileSchema = z.object({
+const toolhostFileSchema = z.object({
   bind: section({
     host: key(textForm),
     port: key(portForm),
@@ -79,7 +79,7 @@ export const toolhostFileSchema = z.object({
 });
 
 /** The families key as it reads: a list (its items that are not text are counted, not kept) or a text in the grammar of `LOCAL_MCP_TOOL_FAMILIES`. */
-export type FamiliesKey =
+type FamiliesKey =
   | { readonly kind: "list"; readonly names: string[]; readonly skippedItems: number }
   | { readonly kind: "text"; readonly text: string };
 

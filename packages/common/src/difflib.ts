@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/common/src/difflib.ts — `difflib.SequenceMatcher(None, a, b)` : plus longue correspondance, blocs communs, ratio, opcodes ; `unified_diff` et `get_close_matches`. */
+/** packages/common/src/difflib.ts — `difflib.SequenceMatcher(None, a, b)` : plus longue correspondance, blocs communs, ratio ; `unified_diff` et `get_close_matches`. */
 import { comparePointsDeCode } from "./json";
 
 /** `Match(a, b, size)` : `a[i:i+taille] == b[j:j+taille]`. */
@@ -81,91 +81,57 @@ export function ratio(a: readonly string[], b: readonly string[], autojunk: bool
   return (2 * correspondances) / total;
 }
 
-/** Opcode `(tag, i1, i2, j1, j2)` de `get_opcodes`. */
-export type Opcode = readonly ["replace" | "delete" | "insert" | "equal", number, number, number, number];
-
-/** `get_opcodes()` : comment changer `a` en `b`, d'après les blocs communs. */
-export function opcodes(a: readonly string[], b: readonly string[], autojunk = true): Opcode[] {
-  let [i, j] = [0, 0];
-  const sortie: Opcode[] = [];
-  for (const [ai, bj, taille] of blocsCorrespondants(a, b, autojunk)) {
-    if (i < ai && j < bj) sortie.push(["replace", i, ai, j, bj]);
-    else if (i < ai) sortie.push(["delete", i, ai, j, bj]);
-    else if (j < bj) sortie.push(["insert", i, ai, j, bj]);
-    [i, j] = [ai + taille, bj + taille];
-    if (taille) sortie.push(["equal", ai, i, bj, j]);
-  }
-  return sortie;
+/** Hunk range `start,count` of a unified diff (`start` alone for one line, the line before for none). */
+function hunkRange(start: number, end: number): string {
+  const count = end - start;
+  if (count === 1) return `${start + 1}`;
+  return `${count ? start + 1 : start},${count}`;
 }
 
-/** `get_grouped_opcodes(n)` : groupes de changements avec `n` lignes de contexte. */
-export function opcodesGroupes(
-  a: readonly string[],
-  b: readonly string[],
-  n = 3,
-  autojunk = true,
-): Opcode[][] {
-  const codes: Opcode[] = opcodes(a, b, autojunk);
-  if (!codes.length) codes.push(["equal", 0, 1, 0, 1]);
-  const premier = codes[0] as Opcode;
-  if (premier[0] === "equal") {
-    const [t, i1, i2, j1, j2] = premier;
-    codes[0] = [t, Math.max(i1, i2 - n), i2, Math.max(j1, j2 - n), j2];
-  }
-  const dernier = codes[codes.length - 1] as Opcode;
-  if (dernier[0] === "equal") {
-    const [t, i1, i2, j1, j2] = dernier;
-    codes[codes.length - 1] = [t, i1, Math.min(i2, i1 + n), j1, Math.min(j2, j1 + n)];
-  }
-  const groupes: Opcode[][] = [];
-  let groupe: Opcode[] = [];
-  for (const code of codes) {
-    const [t, , i2, , j2] = code;
-    let [, i1, , j1] = code;
-    if (t === "equal" && i2 - i1 > n + n) {
-      groupe.push([t, i1, Math.min(i2, i1 + n), j1, Math.min(j2, j1 + n)]);
-      groupes.push(groupe);
-      groupe = [];
-      [i1, j1] = [Math.max(i1, i2 - n), Math.max(j1, j2 - n)];
-    }
-    groupe.push([t, i1, i2, j1, j2]);
-  }
-  if (groupe.length && !(groupe.length === 1 && groupe[0]?.[0] === "equal")) groupes.push(groupe);
-  return groupes;
+/** Changed lines `a[i1:i2]` → `b[j1:j2]` of one hunk, the first one at `(i1, j1)`, the last one ending at `(i2, j2)`. */
+interface Hunk {
+  readonly i1: number;
+  readonly j1: number;
+  i2: number;
+  j2: number;
+  readonly changes: (readonly [number, number, number, number])[];
 }
 
-function plageUnifiee(debut: number, fin: number): string {
-  let commencement = debut + 1;
-  const longueur = fin - debut;
-  if (longueur === 1) return `${commencement}`;
-  if (!longueur) commencement -= 1;
-  return `${commencement},${longueur}`;
-}
-
-/** `difflib.unified_diff(a, b, fromfile, tofile, n=3, lineterm="\n")` : lignes du diff, en-têtes compris. */
+/** `difflib.unified_diff(a, b, fromfile, tofile, n)` (junk heuristic on): `--- `/`+++ ` headers, then one hunk per run of changes less than `2n + 1` equal lines apart, with `n` context lines; lines are written as given, so a last line without its newline runs into the next. */
 export function unifiedDiff(
   a: readonly string[],
   b: readonly string[],
-  o: { fromfile?: string; tofile?: string; n?: number; lineterm?: string } = {},
+  o: { fromfile?: string; tofile?: string; n?: number } = {},
 ): string[] {
-  const fin = o.lineterm ?? "\n";
-  const sortie: string[] = [];
-  for (const groupe of opcodesGroupes(a, b, o.n ?? 3)) {
-    if (!sortie.length) sortie.push(`--- ${o.fromfile ?? ""}${fin}`, `+++ ${o.tofile ?? ""}${fin}`);
-    const [premier, dernier] = [groupe[0] as Opcode, groupe[groupe.length - 1] as Opcode];
-    sortie.push(
-      `@@ -${plageUnifiee(premier[1], dernier[2])} +${plageUnifiee(premier[3], dernier[4])} @@${fin}`,
-    );
-    for (const [t, i1, i2, j1, j2] of groupe) {
-      if (t === "equal") {
-        for (const ligne of a.slice(i1, i2)) sortie.push(" " + ligne);
-        continue;
-      }
-      if (t === "replace" || t === "delete") for (const ligne of a.slice(i1, i2)) sortie.push("-" + ligne);
-      if (t === "replace" || t === "insert") for (const ligne of b.slice(j1, j2)) sortie.push("+" + ligne);
+  const n = o.n ?? 3;
+  const hunks: Hunk[] = [];
+  let [i, j] = [0, 0];
+  for (const [ai, bj, size] of blocsCorrespondants(a, b, true)) {
+    if (i < ai || j < bj) {
+      let hunk = hunks.at(-1);
+      if (hunk === undefined || i - hunk.i2 > 2 * n)
+        hunks.push((hunk = { i1: i, j1: j, i2: ai, j2: bj, changes: [] }));
+      hunk.changes.push([i, ai, j, bj]);
+      [hunk.i2, hunk.j2] = [ai, bj];
     }
+    [i, j] = [ai + size, bj + size];
   }
-  return sortie;
+  const out = hunks.length ? [`--- ${o.fromfile ?? ""}\n`, `+++ ${o.tofile ?? ""}\n`] : [];
+  for (const h of hunks) {
+    const [from, to] = [Math.max(0, h.i1 - n), Math.min(a.length, h.i2 + n)];
+    out.push(
+      `@@ -${hunkRange(from, to)} +${hunkRange(Math.max(0, h.j1 - n), Math.min(b.length, h.j2 + n))} @@\n`,
+    );
+    let k = from;
+    for (const [i1, i2, j1, j2] of h.changes) {
+      for (const line of a.slice(k, i1)) out.push(" " + line);
+      for (const line of a.slice(i1, i2)) out.push("-" + line);
+      for (const line of b.slice(j1, j2)) out.push("+" + line);
+      k = i2;
+    }
+    for (const line of a.slice(k, to)) out.push(" " + line);
+  }
+  return out;
 }
 
 /** `difflib.get_close_matches(word, possibilities, n, cutoff)` sur les points de code : les `n` meilleures, la plus proche d'abord. */

@@ -50,6 +50,7 @@ import { llamaChatWithToolsStream } from "./flux-llm";
 import { compteSuspenduLu, portTodos, portVisionBureau, recordTurnUsage, tokenHex } from "./ports";
 import { ResumeState } from "./reprise";
 import { contentText, RunContext, RunRecord } from "./run";
+import type { PreparedCall } from "./prepared-call";
 import type { LoopDeps, RunUsageAcc } from "./run";
 import { finishOk, finishOnError, finishOnLimit } from "./sortie";
 import type { SortieRun } from "./sortie";
@@ -534,7 +535,7 @@ async function runImpl(o: OptionsRun, acc: RunUsageAcc): Promise<SortieRun> {
       continue;
     }
     let channel: ChannelSpec;
-    let prepared: Dict[];
+    let prepared: PreparedCall[];
     if (finish === "tool_calls" || toolCalls.length) {
       channel = NATIF;
       prepared = await openNativeRound(ctx, rec, workingMessages, {

@@ -130,7 +130,8 @@ export function readReportedUsage(report: unknown): ReportedUsage {
       parsed.output_tokens_details,
       { reasoning_tokens: parsed.reasoning_tokens, thinking_tokens: parsed.thinking_tokens },
     ]),
-    cacheReported: parsed.cache_read_input_tokens !== undefined || parsed.prompt_tokens_details !== undefined,
+    cacheReported:
+      Object.hasOwn(report, "cache_read_input_tokens") || parsed.prompt_tokens_details !== undefined,
     unreadable: parsed.prompt_tokens === BAD || parsed.completion_tokens === BAD,
     promptReported: typeof parsed.prompt_tokens === "number",
     completionReported: typeof parsed.completion_tokens === "number",
@@ -139,7 +140,7 @@ export function readReportedUsage(report: unknown): ReportedUsage {
 
 /** The engine reported the part of the input served by the cache, even as 0: the Anthropic key, `prompt_tokens_details` (vLLM, SGLang, OpenAI) or `timings.cache_n` (llama.cpp). */
 export function cacheReported(usage: ReportedUsage, timings: ReportedTimings): boolean {
-  return usage.cacheReported || timings.cacheN !== undefined;
+  return usage.cacheReported || timings.cacheNReported;
 }
 
 /** The llama-server timings the loop reads; a field left out, `null` or not a number is `undefined`. */
@@ -147,6 +148,8 @@ export interface ReportedTimings {
   readonly promptN: number | undefined;
   readonly predictedN: number | undefined;
   readonly cacheN: number | undefined;
+  /** `cache_n` is in the timings, even as `null`. */
+  readonly cacheNReported: boolean;
   readonly promptMs: number | undefined;
   readonly predictedMs: number | undefined;
   readonly promptPerTokenMs: number | undefined;
@@ -170,6 +173,7 @@ const NO_TIMINGS: ReportedTimings = {
   promptN: undefined,
   predictedN: undefined,
   cacheN: undefined,
+  cacheNReported: false,
   promptMs: undefined,
   predictedMs: undefined,
   promptPerTokenMs: undefined,
@@ -184,6 +188,7 @@ export function readReportedTimings(timings: unknown): ReportedTimings {
     promptN: known(t.prompt_n),
     predictedN: known(t.predicted_n),
     cacheN: known(t.cache_n),
+    cacheNReported: Object.hasOwn(timings, "cache_n"),
     promptMs: known(t.prompt_ms),
     predictedMs: known(t.predicted_ms),
     promptPerTokenMs: known(t.prompt_per_token_ms),

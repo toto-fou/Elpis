@@ -32,6 +32,7 @@ import type { SousAgent } from "@elpis/security";
 import type { Dict } from "@elpis/common";
 
 import { CTX } from "../context/config-contexte";
+import { callFunction, callId as idOf, callName } from "../context/history-message";
 import {
   ephemeral,
   prepareToolResultForModel,
@@ -74,6 +75,7 @@ import {
 } from "./ports";
 import type { PortVisionBureau } from "./ports";
 import type { LoopDeps, RunContext, RunRecord } from "./run";
+import type { PreparedCall } from "./prepared-call";
 import type { LiveText } from "./texte-direct";
 
 const log = journal("boucle.dispatch-outils");
@@ -111,7 +113,7 @@ export function desktopEventExtra(toolName: string, raw: unknown, withElements =
   }
   if (!estDict(obj)) return null;
   const out: Dict = {};
-  if (obj["sig"]) out["sig"] = strPy(obj["sig"]);
+  if (typeof obj["sig"] === "string" && obj["sig"]) out["sig"] = obj["sig"];
   const els = withElements ? obj["elements"] : undefined;
   if (Array.isArray(els))
     out["elements"] = els
@@ -183,7 +185,7 @@ export function changedFilesOf(res: unknown): Dict[] {
     if (typeof p !== "string" || !p) return null;
     const e: Dict = {
       path: safeSlice(p, 0, 1024),
-      change: safeSlice(strPy(change || d["change"] || "modified"), 0, 16),
+      change: safeSlice(change || (typeof d["change"] === "string" && d["change"]) || "modified", 0, 16),
       before: sha(d["old_sha256"]),
       after: sha(d["new_sha256"]),
     };
@@ -571,9 +573,9 @@ async function prefetchDesktopFrame(
 export function buildCallMeta(o: {
   isLocal: boolean;
   username: string;
-  chatId: unknown;
+  chatId: string | null;
   liveShell: boolean;
-  callId: unknown;
+  callId: string;
   runLogTok: string;
   userId?: number | null;
   subagent?: SousAgent | null;
@@ -583,12 +585,12 @@ export function buildCallMeta(o: {
   if (!o.isLocal) return null;
   const meta: Dict = { username: o.username };
   if (o.userId) meta["user_id"] = strPy(Math.trunc(o.userId));
-  if (o.chatId) meta["chat_id"] = strPy(o.chatId);
+  if (o.chatId) meta["chat_id"] = o.chatId;
   if (o.liveShell) meta["live_shell"] = "1";
   if (o.webCaptures) meta["web_captures"] = "1";
   if (o.vision) meta["vision"] = "1";
-  meta["call_id"] = strPy(o.callId);
-  meta["log_token"] = `${o.runLogTok}:${strPy(o.callId)}`;
+  meta["call_id"] = o.callId;
+  meta["log_token"] = `${o.runLogTok}:${o.callId}`;
   if (o.subagent) meta["subagent"] = sousAgentEnDict(o.subagent);
   return meta;
 }
@@ -772,7 +774,7 @@ export async function openNativeRound(
     iteration: number;
     iterThinking?: string;
   },
-): Promise<Dict[]> {
+): Promise<PreparedCall[]> {
   rec.deltaPendingIter = null;
   const avant = stripToolCallMarkup(o.live.parts.join(""));
   if (avant) await o.live.emitRest(avant, { replaceOnDivergence: false });
@@ -784,7 +786,7 @@ export async function openNativeRound(
     (ctx.c.reflexionRendue ?? reflexionDuTourRendue(currentEngine().profil, ctx.c.samplingOverride));
   workingMessages.push(rendue ? { ...round, reasoning_content: pensee } : round);
   rec.runToolHistory.push(round);
-  const prepared: Dict[] = [];
+  const prepared: PreparedCall[] = [];
   o.toolCalls.forEach((tc, idx) => {
     if (!estDict(tc)) {
       log.warn(
@@ -792,12 +794,10 @@ export async function openNativeRound(
       );
       return;
     }
-    const callId = tc["id"] || `call_${o.iteration}_${idx}`;
-    let fn = tc["function"] || {};
-    if (!estDict(fn)) fn = {};
-    const toolName = strPy((fn as Dict)["name"] || "");
+    const callId = idOf(tc) ?? `call_${o.iteration}_${idx}`;
+    const toolName = callName(tc) ?? "";
     let argsError: string | null = null;
-    const brut = (fn as Dict)["arguments"];
+    const brut = callFunction(tc)?.["arguments"];
     let args: unknown;
     try {
       args = estDict(brut) ? brut : argumentsNatifs(brut);
@@ -958,11 +958,11 @@ export function openTextRound(
   rec: RunRecord,
   workingMessages: Dict[],
   o: { rawText: string; calls: AppelTexte[]; finish: string; iteration: number },
-): Dict[] {
+): PreparedCall[] {
   log.warn(
     `[run_chat_multi_mcp] Fallback legacy tool-call sur itération ${o.iteration} (finish_reason='${o.finish}')`,
   );
-  const prepared: Dict[] = [];
+  const prepared: PreparedCall[] = [];
   const vus = new Set<unknown>();
   for (const m of workingMessages)
     if (estDict(m) && m["role"] === "assistant" && Array.isArray(m["tool_calls"]))
@@ -1004,9 +1004,9 @@ export function openTextRound(
     role: "assistant",
     content: stripToolCallMarkup(o.rawText) || null,
     tool_calls: prepared.map((p) => ({
-      id: p["call_id"],
+      id: p.call_id,
       type: "function",
-      function: { name: p["tool_name"], arguments: pyJsonDumps(p["final_args"], { ensureAscii: false }) },
+      function: { name: p.tool_name, arguments: pyJsonDumps(p.final_args, { ensureAscii: false }) },
     })),
   };
   workingMessages.push(round);
@@ -1065,7 +1065,7 @@ export async function runToolBatch(
   rec: RunRecord,
   deps: LoopDeps,
   workingMessages: Dict[],
-  prepared: Dict[],
+  prepared: PreparedCall[],
   o: { iteration: number; cycle: CycleGuard },
 ): Promise<BatchOutcome> {
   const { onEvent, username, signal } = ctx.c;
@@ -1080,11 +1080,11 @@ export async function runToolBatch(
   for (const p of prepared) {
     const evt: Dict = {
       type: "tool_call",
-      name: p["tool_name"],
-      args: p["final_args"],
-      call_id: p["call_id"] ?? null,
+      name: p.tool_name,
+      args: p.final_args,
+      call_id: p.call_id,
     };
-    if (toolIsInternal(strPy(p["tool_name"]))) evt["internal"] = true;
+    if (toolIsInternal(p.tool_name)) evt["internal"] = true;
     await emit(onEvent, evt);
   }
   const resultsOut = rec.ouvrirLot(prepared);
@@ -1128,9 +1128,9 @@ export async function runToolBatch(
   const visionsDifferees: Dict[] = [];
   const chatKey = `${username}:${ctx.c.chatKeySuffix}`;
   for (const [idx, p] of prepared.entries()) {
-    const toolName = strPy(p["tool_name"]);
-    const finalArgs = p["final_args"];
-    const callId = p["call_id"];
+    const toolName = p.tool_name;
+    const finalArgs = p.final_args;
+    const callId = p.call_id;
     const brut = resultats.get(idx) ?? pyJsonDumps({ error: "no_result" });
     const resultat = ctx.c.subagent ? sansAlerteDisque(brut) : brut;
     if (!resultIsToolFailure(resultat)) hadSuccess = true;
@@ -1139,7 +1139,7 @@ export async function runToolBatch(
       name: toolName,
       call_id: callId,
       result: safeSlice(resultat, 0, 2000),
-      duration_ms: p["duration_ms"] ?? null,
+      duration_ms: p.duration_ms ?? null,
     };
     const dk = desktopEventExtra(toolName, resultat, ctx.c.chatKeySuffix.startsWith("studio_"));
     if (dk) evt["desktop"] = dk;

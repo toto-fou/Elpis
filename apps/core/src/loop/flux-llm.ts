@@ -49,6 +49,7 @@ import {
   sanitizeReasoningEffort,
 } from "../llm/parametres";
 import { disjoncteur } from "../llm/ports";
+import { textContent } from "../context/history-message";
 import { aDialecteEtendu, texteReflexion } from "../llm/profils";
 import { noterObservation } from "../llm/sonde-moteur";
 import {
@@ -66,6 +67,7 @@ import { sanitizeSchemaForGrammar } from "../tools/mcp/clients";
 import { extractToolCalls, recoverToolCallsFromReasoning, stripToolCallMarkup } from "./analyse-appels";
 import { ThinkTagSplitter } from "./balises-flux";
 import { coalesceSystemMessages, extractThinking, http4xx } from "./chat-commun";
+import { contentText } from "./run";
 import { captureLlmExchange } from "./journal-llm";
 import { controleRaisonnement } from "./ports";
 import { buildContentResumeTail, buildResumeTail } from "./reprise-raisonnement";
@@ -270,7 +272,7 @@ async function resumeCutStream(
     return null;
   }
   log.warn(
-    `[LLM_REQ ${c.reqId}] flux coupé (${nom}) → REPRISE depuis le tampon du moteur (${strPy(ligne["total_bytes"])} octets déjà produits, terminé=${strPy(ligne["is_done"])})`,
+    `[LLM_REQ ${c.reqId}] flux coupé (${nom}) → REPRISE depuis le tampon du moteur (${String(ligne["total_bytes"])} octets déjà produits, terminé=${String(ligne["is_done"])})`,
   );
   const vusContenu = c.previous.contentParts.join("").length;
   const vusPensee = c.previous.thinkingParts.join("").length;
@@ -310,17 +312,25 @@ async function resumeCutStream(
   return fresh;
 }
 
-/** `d.get(k)` d'un objet qui doit être un dict (sinon `AttributeError` Python : l'étape de repli échoue). */
-function champ(d: unknown, k: string): unknown {
-  if (!estDict(d)) throw new TypeError(`'${typeof d}' object has no attribute 'get'`);
-  return d[k];
+/** The reply of an engine as a plain object; any other value fails the fallback step. */
+function replyOf(data: unknown): Dict {
+  if (!estDict(data)) throw new TypeError("the engine reply is not an object");
+  return data;
 }
 
-function premierChoix(data: unknown): unknown {
-  const choix = champ(data, "choices");
-  const liste = veritePy(choix) ? choix : [{}];
-  if (!Array.isArray(liste)) throw new TypeError("choices");
-  return liste[0];
+/** The first choice of a non-stream reply, `{}` when it has none; a `choices` that is not a list fails the step. */
+function firstChoice(reply: Dict): Dict {
+  const choices = reply["choices"];
+  if (choices === undefined || choices === null || (Array.isArray(choices) && choices.length === 0))
+    return {};
+  if (!Array.isArray(choices)) throw new TypeError("choices is not a list");
+  return replyOf(choices[0]);
+}
+
+/** The `message` of a choice, the original object (it is returned to the loop), `{}` when absent. */
+function messageOf(choice: Dict): Dict {
+  const message = choice["message"];
+  return estDict(message) ? message : {};
 }
 
 /** Repli d'un 500 sur flux + outils : sans flux avec outils, puis sans outils et appels lus dans le texte. */
@@ -337,14 +347,15 @@ async function repli500(
   try {
     const r = await client.post(url, { json: fb, headers: entetes, signal: o.signal });
     r.raiseForStatus();
-    const data = r.json();
-    const msg = champ(premierChoix(data), "message") || {};
+    const data = replyOf(r.json());
+    const msg = messageOf(firstChoice(data));
     let rc = texteReflexion(msg).trim();
-    if (rc && estDict(msg) && !veritePy(msg["reasoning_content"])) msg["reasoning_content"] = rc;
-    let ct = strPy(champ(msg, "content") || "").trim();
+    if (rc && (typeof msg["reasoning_content"] !== "string" || msg["reasoning_content"] === ""))
+      msg["reasoning_content"] = rc;
+    let ct = contentText(msg["content"]).trim();
     if (!rc) {
       [rc, ct] = extractThinking(ct);
-      if (rc && estDict(msg)) {
+      if (rc) {
         msg["content"] = ct;
         msg["reasoning_content"] = rc;
       }
@@ -353,7 +364,7 @@ async function repli500(
       const points = Array.from(rc);
       for (let i = 0; i < points.length; i += 40) await o.onThinkingToken(points.slice(i, i + 40).join(""));
     }
-    return data as Dict;
+    return data;
   } catch (fbErr) {
     if (estErreurAnnulation(fbErr)) throw fbErr;
     log.warn(
@@ -368,14 +379,14 @@ async function repli500(
   try {
     const r = await client.post(url, { json: sansOutils, headers: entetes, signal: o.signal });
     r.raiseForStatus();
-    const data = r.json();
-    const choix = premierChoix(data) || {};
-    const msg = champ(choix, "message") || {};
-    const texte = strPy(champ(msg, "content") || "");
-    const longueur = strPy(champ(choix, "finish_reason") || "") === "length";
-    const usage = champ(data, "usage") || {};
-    const timings = champ(data, "timings") || {};
-    const appels = veritePy(payload["tools"]) ? extractToolCalls(texte) : null;
+    const data = replyOf(r.json());
+    const choix = firstChoice(data);
+    const texte = contentText(messageOf(choix)["content"]);
+    const longueur = choix["finish_reason"] === "length";
+    const usage = data["usage"] ?? {};
+    const timings = data["timings"] ?? {};
+    const appels =
+      Array.isArray(payload["tools"]) && payload["tools"].length > 0 ? extractToolCalls(texte) : null;
     if (appels) {
       const propre = stripToolCallMarkup(texte);
       return {
@@ -490,8 +501,7 @@ export async function llamaChatWithToolsStream(
 
   const reqId = randomUUID().replace(/-/gu, "").slice(0, 8);
   const promptChars = msgs.reduce<number>((n, m) => {
-    const c = estDict(m) ? m["content"] : null;
-    return n + (typeof c === "string" ? c.length : 0);
+    return n + (textContent(m)?.length ?? 0);
   }, 0);
   log.info(
     `[LLM_REQ ${reqId}] START_TOOLS user=${userId} model=${targetModel} ${toolsPayload?.length ? `n_tools=${toolsPayload.length}` : "(pas d'outils)"} msgs=${msgs.length} prompt_chars=${promptChars}`,

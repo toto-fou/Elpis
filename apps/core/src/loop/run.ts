@@ -3,7 +3,7 @@
 import { config, envInt } from "@elpis/config";
 import { bestEffort, estDict, estErreurAnnulation, pyJsonDumps } from "@elpis/common";
 
-import { callFunction, partText, roleOf, toolCallsOf } from "../context/history-message";
+import { callFunction, partText, resultId, roleOf, toolCallsOf } from "../context/history-message";
 import { estTokensText, toolPromptTokens } from "../context/tokens";
 import { cacheReported, readReportedTimings, readReportedUsage } from "../llm/usage";
 import type { ReportedTimings, ReportedUsage } from "../llm/usage";
@@ -21,6 +21,7 @@ import type { OutilIntegre } from "../tools/catalogue";
 import type { LlamaChatFn } from "../context/compresseur";
 import type { CompactionThreshold } from "../context/porte-compaction";
 import type { OptionsFlux } from "./flux-llm";
+import type { PreparedCall } from "./prepared-call";
 import type { UsageRequete, UsageRun } from "./usage-requete";
 
 const log = journal("boucle.run");
@@ -292,7 +293,7 @@ export class RunRecord {
   /** Reçoit l'usage cumulé après chaque requête (`OptionsRun.surUsage`). */
   surUsage: ((u: UsageRun) => void) | null = null;
   batchPartial = new Map<number, string>();
-  batchPrepared: Dict[] = [];
+  batchPrepared: PreparedCall[] = [];
   deltaPendingIter: number | null = null;
   ctxSize = 0;
   gaugeCtxTotal = 0;
@@ -390,7 +391,7 @@ export class RunRecord {
   }
 
   /** Pose le lot EN COURS avant son exécution ; rend la table des résultats à remplir. */
-  ouvrirLot(prepared: Dict[]): Map<number, string> {
+  ouvrirLot(prepared: PreparedCall[]): Map<number, string> {
     this.batchPartial = new Map();
     this.batchPrepared = prepared;
     return this.batchPartial;
@@ -399,12 +400,14 @@ export class RunRecord {
   /** Matérialise le round interrompu : vrai résultat ou sentinelle pour chaque appel (idempotente). */
   materializeInterruptedBatch(): void {
     if (!this.batchPrepared.length) return;
-    const deja = new Map<unknown, Dict>();
-    for (const m of this.runToolHistory) if (m["role"] === "tool") deja.set(m["tool_call_id"], m);
+    const deja = new Map<string, Dict>();
+    for (const m of this.runToolHistory) {
+      const id = resultId(m);
+      if (roleOf(m) === "tool" && id !== null) deja.set(id, m);
+    }
     let reels = 0;
     this.batchPrepared.forEach((p, i) => {
-      const cid = p["call_id"];
-      if (!cid) return;
+      const cid = p.call_id;
       let res = this.batchPartial.get(i);
       const prev = deja.get(cid);
       if (prev !== undefined) {

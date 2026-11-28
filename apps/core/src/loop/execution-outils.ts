@@ -25,6 +25,7 @@ import { flattenExceptionMessage } from "../tools/mcp/clients";
 import { toolTraits } from "../tools/traits";
 import { emit } from "./evenements";
 import type { SurEvenement } from "./evenements";
+import type { PreparedCall } from "./prepared-call";
 import { executionEnCours, logMetric } from "./ports";
 import { watchToolCall } from "./surveillance";
 
@@ -77,8 +78,8 @@ function chargerDict(texte: string): Dict | null {
 }
 
 /** Statut d'un appel pour `tool_call_metrics` : `blocked`, `timeout`, `error` ou `success`. */
-export function callStatus(p: Dict, result: string, status: string): string {
-  if (p["args_error"]) return "blocked";
+export function callStatus(p: Pick<PreparedCall, "args_error">, result: string, status: string): string {
+  if (p.args_error) return "blocked";
   if (status !== "error") return "success";
   if (safeSlice(result, 0, 200).includes('"timeout"')) {
     const d = chargerDict(result);
@@ -222,7 +223,10 @@ export interface OptionsLot {
 }
 
 /** Exécute `prepared` (`{call_id, tool_name, final_args, meta, args_error}`) dans l'ordre du modèle ; rend `index → résultat JSON`. */
-export async function executeToolBatch(prepared: Dict[], o: OptionsLot): Promise<Map<number, string>> {
+export async function executeToolBatch(
+  prepared: PreparedCall[],
+  o: OptionsLot,
+): Promise<Map<number, string>> {
   const resultats = o.resultsOut ?? new Map<number, string>();
   const parallelisme = Math.max(1, LLAMA_TOOL_PARALLELISM);
   const sem = new Semaphore(parallelisme);
@@ -241,10 +245,10 @@ export async function executeToolBatch(prepared: Dict[], o: OptionsLot): Promise
     await o.onCancelSnapshot();
   };
 
-  const execOne = async (idx: number, p: Dict, signalLot?: AbortSignal): Promise<void> => {
-    const nom = strPy(p["tool_name"]);
+  const execOne = async (idx: number, p: PreparedCall, signalLot?: AbortSignal): Promise<void> => {
+    const nom = p.tool_name;
     const signal = signalLot ?? o.signal;
-    const callId = p["call_id"] === null || p["call_id"] === undefined ? null : strPy(p["call_id"]);
+    const callId = p.call_id;
     const rappels: RappelsOutil = emitProgressLog
       ? {
           onProgress: async (pr: Progression) => {
@@ -252,7 +256,7 @@ export async function executeToolBatch(prepared: Dict[], o: OptionsLot): Promise
               await emit(o.onEvent, {
                 type: "tool_progress",
                 name: nom,
-                ...(callId !== null ? { call_id: callId } : {}),
+                call_id: callId,
                 progress: Number(pr.progress),
                 total: pr.total !== undefined && pr.total !== null ? Number(pr.total) : null,
                 message: pr.message || "",
@@ -263,7 +267,7 @@ export async function executeToolBatch(prepared: Dict[], o: OptionsLot): Promise
           },
           onLog: async (params: Dict) => {
             try {
-              await relayerJournal(o.onEvent, nom, p["call_id"], params);
+              await relayerJournal(o.onEvent, nom, p.call_id, params);
             } catch (e) {
               if (estErreurAnnulation(e)) throw e;
               log.debug(`[tool_log emit] échec : ${String(e)}`);
@@ -308,10 +312,10 @@ export async function executeToolBatch(prepared: Dict[], o: OptionsLot): Promise
       const t0 = performance.now();
       try {
         demarres.add(idx);
-        const r = p["args_error"]
-          ? { ok: false, error: p["args_error"] }
-          : await o.executeSingle(nom, p["final_args"] as Dict, {
-              meta: (p["meta"] as Dict | null) ?? null,
+        const r = p.args_error
+          ? { ok: false, error: p.args_error }
+          : await o.executeSingle(nom, p.final_args, {
+              meta: p.meta,
               callId,
               ...rappelsOutil,
               signal,
@@ -333,7 +337,7 @@ export async function executeToolBatch(prepared: Dict[], o: OptionsLot): Promise
         );
       }
       duree = Math.trunc(performance.now() - t0);
-      p["duration_ms"] = duree;
+      p.duration_ms = duree;
     } finally {
       borne.rendre();
     }
@@ -347,16 +351,10 @@ export async function executeToolBatch(prepared: Dict[], o: OptionsLot): Promise
       );
       const ecrire = (): void => {
         logMetric("tool_call", 1, { tool: nom, user: o.username, status: statut });
-        const fa = p["final_args"];
-        const argsTxt =
-          typeof fa === "string"
-            ? fa
-            : fa !== null && fa !== undefined
-              ? pyJsonDumps(fa, { ensureAscii: false })
-              : "";
+        const argsTxt = pyJsonDumps(p.final_args, { ensureAscii: false });
         o.recordMetric(o.username, o.chatId, nom, etat, duree, {
           errorShort: etat !== "success" ? safeSlice(r, 0, 500) : null,
-          callId: p["call_id"],
+          callId: p.call_id,
           startedAt: debut,
           exitCode: exitCode(r),
           argsBytes: octetsUtf8(argsTxt),
@@ -404,7 +402,7 @@ export async function executeToolBatch(prepared: Dict[], o: OptionsLot): Promise
   };
 
   /** Lot parallèle : au premier échec (annulation réelle), les frères sont arrêtés ET attendus, puis un seul instantané. */
-  const executerEnParallele = async (items: [number, Dict][]): Promise<void> => {
+  const executerEnParallele = async (items: [number, PreparedCall][]): Promise<void> => {
     const arret = new AbortController();
     const signalLot = o.signal ? AbortSignal.any([o.signal, arret.signal]) : arret.signal;
     instantaneDuLot = true;
@@ -431,33 +429,33 @@ export async function executeToolBatch(prepared: Dict[], o: OptionsLot): Promise
   let i = 0;
   const n = prepared.length;
   while (i < n) {
-    const nomI = strPy(prepared[i]!["tool_name"]);
-    const meme = (k: number): boolean => strPy(prepared[k]!["tool_name"]) === nomI;
+    const nomI = prepared[i]!.tool_name;
+    const meme = (k: number): boolean => prepared[k]!.tool_name === nomI;
     if (semPropres.has(nomI) && limite(nomI) > 1 && i + 1 < n && meme(i + 1)) {
       let j = i;
       while (j < n && meme(j)) j++;
       log.info(
         `[execute_tool_batch] Iter ${o.iteration} : ${j - i} appels ${nomI} en parallèle (au plus ${limite(nomI)} à la fois)`,
       );
-      const items: [number, Dict][] = [];
+      const items: [number, PreparedCall][] = [];
       for (let k = i; k < j; k++) items.push([k, prepared[k]!]);
       await executerEnParallele(items);
       i = j;
       continue;
     }
-    if (toolTraits(strPy(prepared[i]!["tool_name"])).serial) {
+    if (toolTraits(prepared[i]!.tool_name).serial) {
       await execOne(i, prepared[i]!);
       i++;
       continue;
     }
     let j = i;
-    while (j < n && !toolTraits(strPy(prepared[j]!["tool_name"])).serial) j++;
+    while (j < n && !toolTraits(prepared[j]!.tool_name).serial) j++;
     if (j - i === 1) await execOne(i, prepared[i]!);
     else {
       log.info(
         `[execute_tool_batch] Iter ${o.iteration} : batch parallèle de ${j - i} tools (parallelism=${parallelisme})`,
       );
-      const items: [number, Dict][] = [];
+      const items: [number, PreparedCall][] = [];
       for (let k = i; k < j; k++) items.push([k, prepared[k]!]);
       await executerEnParallele(items);
     }

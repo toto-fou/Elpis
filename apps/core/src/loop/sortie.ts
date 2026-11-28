@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/loop/sortie.ts — les trois sorties d'un run : réponse finale, limite atteinte (tour de synthèse sans outils), erreur ; métriques et registre d'usage. */
 import { config } from "@elpis/config";
-import { estErreurAnnulation, splitPy, strPy } from "@elpis/common";
+import { estErreurAnnulation, splitPy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
+import { reasoningContent } from "../context/history-message";
 import { indexPrunedToolOutputs } from "../context/compresseur";
 import { fitContext, selectPruneKeys } from "../context/elagage";
 import { measureThinkingTokens } from "../llm/jetons-raisonnement";
@@ -69,8 +70,8 @@ export const WRAPUP_BY_KIND: Readonly<Record<string, string>> = {
 export type SortieRun = [string, Dict[], Dict];
 
 /** Forme de comparaison d'un raisonnement : blancs repliés. */
-export function normThinking(text: unknown): string {
-  return splitPy(strPy(text || "")).join(" ");
+export function normThinking(text: string): string {
+  return splitPy(text).join(" ");
 }
 
 function modeleDe(ctx: RunContext): string {
@@ -154,7 +155,7 @@ export async function finishOk(
   const { onEvent, username, startTime, signal } = ctx.c;
   const coupe = o.finish === "length";
   const streame = o.live.parts.join("");
-  const raisonnementFinal = strPy(o.msg["reasoning_content"] || "").trim();
+  const raisonnementFinal = (reasoningContent(o.msg) ?? "").trim();
   let finalThinking: string;
   let finalClean: string;
   if (raisonnementFinal) [finalThinking, finalClean] = [raisonnementFinal, o.rawText];
@@ -252,7 +253,7 @@ export async function finishOk(
   metrics["last_completion_tokens"] = rec.lastUsage.completion;
   if (allThinkingText) metrics["thinking"] = allThinkingText;
 
-  const modeleReel = strPy(metrics["model"] || modeleDe(ctx));
+  const modeleReel = modeleDe(ctx);
   recordTurnUsage({
     model: modeleReel,
     path: "tools",
@@ -404,7 +405,7 @@ export async function finishOnLimit(
       const choix = ((Array.isArray(brut["choices"]) && brut["choices"].length ? brut["choices"] : [{}])[0] ||
         {}) as Dict;
       const msg = (choix["message"] || {}) as Dict;
-      syntheseCoupee = Boolean(brut["partial"] || strPy(choix["finish_reason"] || "") === "length");
+      syntheseCoupee = brut["partial"] === true || choix["finish_reason"] === "length";
       const [pensee, texte] = extractThinking(contentText(msg["content"]).trim());
       if (pensee) {
         rec.allThinking.push(pensee);
@@ -550,7 +551,7 @@ export async function finishOnError(
   const detail =
     e instanceof LLMFailure
       ? e.detail
-      : `${nomErreur(e)}: ${Array.from(e instanceof Error ? e.message : strPy(e))
+      : `${nomErreur(e)}: ${Array.from(e instanceof Error ? e.message : String(e))
           .slice(0, 300)
           .join("")}`;
   await emit(onEvent, {

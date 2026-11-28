@@ -10,7 +10,7 @@ import {
   prepareToolResultForModel,
   stripInternalKeys,
 } from "../context/elagage";
-import { callId, idText, resultId, roleOf, toolCallsOf } from "../context/history-message";
+import { callId, resultId, roleOf, toolCallsOf } from "../context/history-message";
 import { isSummaryCarrier } from "../context/etat-compression";
 import { sansAlerteDisque } from "./dispatch-outils";
 import { contentText, SENTINELLE } from "./run";
@@ -37,24 +37,19 @@ function resultatsDuLotInterrompu(ctx: RunContext, rec: RunRecord, messages: rea
   const presents = idsOf(messages.slice(dernier + 1).map(resultId));
   const sortie: Dict[] = [];
   rec.batchPrepared.forEach((p, i) => {
-    const id = idText(p["call_id"]);
-    if (id === null || !demandes.has(id) || presents.has(id)) return;
+    const id = p.call_id;
+    if (!demandes.has(id) || presents.has(id)) return;
     const brut = rec.batchPartial.get(i);
     if (brut === undefined) {
-      sortie.push({ role: "tool", tool_call_id: p["call_id"], content: SENTINELLE });
+      sortie.push({ role: "tool", tool_call_id: p.call_id, content: SENTINELLE });
       return;
     }
     const vu = ctx.c.subagent ? sansAlerteDisque(brut) : brut;
     const model = ctx.c.model || config.LLAMA_MODEL || null;
     sortie.push({
       role: "tool",
-      tool_call_id: p["call_id"],
-      content: prepareToolResultForModel(
-        typeof p["tool_name"] === "string" ? p["tool_name"] : "",
-        vu,
-        rec.ctxSize,
-        model,
-      ),
+      tool_call_id: p.call_id,
+      content: prepareToolResultForModel(p.tool_name, vu, rec.ctxSize, model),
     });
   });
   return sortie;

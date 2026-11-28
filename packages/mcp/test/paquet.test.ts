@@ -290,7 +290,19 @@ describe("serveurs des comptes", () => {
   it("paires : nettoyage, fusion « vide = inchangé », vue publique", async () => {
     for (const cas of S["sanitize_pairs"] as Dict[])
       await rejouer(
-        () => sanitizePairs(cas["raw"], cas["kind"] as string, cas["strict"] as boolean),
+        () => {
+          try {
+            return sanitizePairs(cas["raw"], cas["kind"] as string, cas["strict"] as boolean);
+          } catch (e) {
+            // The vector records Python's TypeError for a value that is not a list; the code raises a plain Error with a sentence.
+            if (e instanceof Error && e.message.startsWith("a list of pairs is expected, got ")) {
+              const erreur = new Error(e.message);
+              erreur.name = "TypeError";
+              throw erreur;
+            }
+            throw e;
+          }
+        },
         cas["out"] as Issue,
         JSON.stringify(cas).slice(0, 200),
       );

@@ -461,7 +461,11 @@ describe("scénarios complets", () => {
             valeur: scenario(reload(), racine, "valeur" in attendu ? (attendu.valeur as Dict) : {}),
           };
         } catch (e) {
-          obtenu = { erreur: classePy(e) };
+          if (sc["nom"] === "fichier_liste") {
+            // The vector records Python's AttributeError; the code raises a plain Error with a sentence.
+            expect((e as Error).message).toBe("the manifest must hold an object, got a list");
+            obtenu = { erreur: "AttributeError" };
+          } else obtenu = { erreur: classePy(e) };
         }
         if (sc["nom"] === "fichier_json_casse" && "valeur" in obtenu && "valeur" in attendu) {
           const pub = (obtenu.valeur as Dict)["public"] as Dict;

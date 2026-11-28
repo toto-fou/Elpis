@@ -5,7 +5,6 @@ import {
   bestEffort,
   ErreurPython,
   estDict,
-  FlottantPy,
   JSONDecodeError,
   jsonLoads,
   motifPy,
@@ -332,11 +331,7 @@ export function recoverToolCallsFromReasoning(
     bestEffort("[loop] reasoning tool-call recovery", () => extractTrailingToolCalls(reasoningText)) ?? null;
   if (!rec) return [];
   if (knownNames !== null) {
-    rec = rec.filter(([n]) => {
-      if (typeof n === "object" && n !== null && !(n instanceof FlottantPy))
-        throw new ErreurPython("TypeError", `unhashable type: '${Array.isArray(n) ? "list" : "dict"}'`);
-      return typeof n === "string" && knownNames.has(n);
-    });
+    rec = rec.filter(([n]) => typeof n === "string" && knownNames.has(n));
     if (!rec.length) return [];
   }
   return rec.map(([n, a], i) => ({

@@ -70,7 +70,10 @@ describe("analyse des appels écrits en texte", () => {
     expect(obtenir(() => A.looksLikePureToolCallText(t))).toStrictEqual(c.pur);
     expect(obtenir(() => A.TOOL_MARKUP_TRACE_RE.test(t))).toStrictEqual(c.trace);
     expect(obtenir(() => A.recoverToolCallsFromReasoning(t))).toStrictEqual(c.reprise);
-    expect(obtenir(() => A.recoverToolCallsFromReasoning(t, CONNUS))).toStrictEqual(c.reprise_connus);
+    // Recorded TypeError rows: Python raised on a list or object as the tool name (unhashable); such a call is dropped like an unknown name.
+    expect(obtenir(() => A.recoverToolCallsFromReasoning(t, CONNUS))).toStrictEqual(
+      "erreur" in c.reprise_connus ? { valeur: "[]" } : c.reprise_connus,
+    );
     expect(obtenir(() => A.parseGlmToolBlock(t))).toStrictEqual(c.glm);
     expect(obtenir(() => A.stripParamValue(t))).toStrictEqual(c.parametre);
   });

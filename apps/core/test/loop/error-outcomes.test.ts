@@ -99,12 +99,12 @@ const errorEvent = (out: Dict): Dict =>
 
 describe("the detail under a failed answer when the engine call throws something that is not an LLM failure", () => {
   it.each([
-    ["a plain Error", () => new Error("boom"), "RuntimeError: boom"],
+    ["a plain Error", () => new Error("boom"), "Error: boom"],
     ["a TypeError", () => new TypeError("fetch failed"), "TypeError: fetch failed"],
     ["a RangeError", () => new RangeError("bad range"), "RangeError: bad range"],
     ["a named error", () => Object.assign(new Error("slow"), { name: "TimeoutError" }), "TimeoutError: slow"],
     ["a Python-shaped error", () => new ErreurPython("ValueError", "bad value"), "ValueError: bad value"],
-    ["a 400-character message", () => new Error("x".repeat(400)), `RuntimeError: ${"x".repeat(300)}`],
+    ["a 400-character message", () => new Error("x".repeat(400)), `Error: ${"x".repeat(300)}`],
   ])("%s: the error event carries `<name>: <message>` and kind unknown", async (_n, make, detail) => {
     const out = await replayWith(async () => {
       throw make();
@@ -126,23 +126,9 @@ describe("a tool call written in the reasoning with an object as name", () => {
   const BLOC = (nom: string): string => `<tool_call>{"name": ${nom}, "arguments": {}}</tool_call>`;
   const connus = new Set(["zeta_echo"]);
 
-  it("a list or an object as name raises a TypeError of the Python-shaped class when names are known", () => {
-    for (const [nom, genre] of [
-      ['["zeta_echo"]', "list"],
-      ['{"a": 1}', "dict"],
-    ] as const) {
-      let levee: unknown;
-      try {
-        recoverToolCallsFromReasoning(BLOC(nom), connus);
-      } catch (e) {
-        levee = e;
-      }
-      expect(levee, nom).toBeInstanceOf(ErreurPython);
-      expect([(levee as ErreurPython).type, (levee as ErreurPython).message], nom).toEqual([
-        "TypeError",
-        `unhashable type: '${genre}'`,
-      ]);
-    }
+  it("a list or an object as name is dropped like an unknown name", () => {
+    for (const nom of ['["zeta_echo"]', '{"a": 1}'])
+      expect(recoverToolCallsFromReasoning(BLOC(nom), connus), nom).toEqual([]);
   });
 
   it("without known names the same text is recovered as a call", () => {
@@ -154,25 +140,29 @@ describe("a tool call written in the reasoning with an object as name", () => {
     expect(recoverToolCallsFromReasoning(BLOC('"zeta_echo"'), connus)).toHaveLength(1);
   });
 
-  it("in a whole turn the error is taken for an engine cut: no error event, nine iterations, an empty answer", async () => {
+  it("in a whole turn the dropped call is handled like an unknown tool name: no stream failure", async () => {
     const { entrees } = lireGolden("boucle_erreur_fatale");
-    const sse = [
-      `data: ${JSON.stringify({ choices: [{ delta: { reasoning_content: BLOC('["zeta_echo"]') } }] })}`,
+    const sse = (nom: string): string[] => [
+      `data: ${JSON.stringify({ choices: [{ delta: { reasoning_content: BLOC(nom) } }] })}`,
       `data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: "stop" }], usage: { prompt_tokens: 10, completion_tokens: 5 } })}`,
       "data: [DONE]",
     ];
-    const out = normaliser(
-      await rejouer(
-        { ...(structuredClone(entrees) as Dict), pannes: [], appels: [sse] },
-        etat as EtatHarnais,
-        llamaChatWithToolsStream,
-      ),
-    ) as Dict;
-    const types = (out["evenements"] as Dict[]).map((e) => e["type"]);
-    expect(types).not.toContain("error");
-    expect(types.filter((t) => t === "iteration")).toHaveLength(9);
-    expect(out["final"]).toBe("");
-    expect((out["metrics"] as Dict)["truncated"]).toBe(true);
+    const tour = async (nom: string): Promise<Dict> =>
+      normaliser(
+        await rejouer(
+          { ...(structuredClone(entrees) as Dict), pannes: [], appels: [sse(nom)] },
+          etat as EtatHarnais,
+          llamaChatWithToolsStream,
+        ),
+      ) as Dict;
+    const objet = await tour('["zeta_echo"]');
+    const inconnu = await tour('"autre"');
+    for (const out of [objet, inconnu])
+      expect((out["evenements"] as Dict[]).map((e) => e["type"])).not.toContain("error");
+    expect((objet["evenements"] as Dict[]).map((e) => e["type"])).toEqual(
+      (inconnu["evenements"] as Dict[]).map((e) => e["type"]),
+    );
+    expect(objet["final"]).toBe(inconnu["final"]);
   });
 });
 

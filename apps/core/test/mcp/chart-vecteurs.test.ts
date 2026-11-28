@@ -10,6 +10,7 @@ import { parseToolArguments } from "@elpis/mcp-tools";
 import type { ContexteAppel } from "@elpis/mcp-tools";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
+import { ChartDataError } from "../../src/charts/moteur/errors";
 import { reinitialiserRefus } from "../../src/charts/moteur/index";
 import { outilsChart, ressourcesChart } from "../../src/tools/mcp/famille-chart";
 
@@ -77,7 +78,10 @@ function rejouer(c: Cas): { resultat: string; fichiers: Record<string, string> }
   try {
     obtenu = outil.traiter(r.value, (c.meta ? { meta: c.meta } : null) as unknown as ContexteAppel, args);
   } catch (e) {
-    obtenu = e instanceof ErreurPython ? { exception: e.type, message: e.message } : { exception: String(e) };
+    if (e instanceof ChartDataError) obtenu = { exception: e.name, message: e.message };
+    else
+      obtenu =
+        e instanceof ErreurPython ? { exception: e.type, message: e.message } : { exception: String(e) };
   }
   const apres = fichiers(cache);
   return {
@@ -103,7 +107,9 @@ describe("outils chart_<type> et ressource chart:// rejoués contre le Python", 
         return;
       }
       const o = rejouer(c);
-      expect(o.resultat).toBe(c.resultat.replaceAll("<RACINE>", racine));
+      // The engine's data errors carry the text of the recorded exception, not its Python class name.
+      const recorded = c.resultat.replace(/^\{"exception": "\w+Error"/, '{"exception": "ChartDataError"');
+      expect(o.resultat).toBe(recorded.replaceAll("<RACINE>", racine));
       expect(o.fichiers).toEqual(c.fichiers);
     });
 });

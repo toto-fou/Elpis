@@ -2,8 +2,9 @@
 /** apps/core/src/charts/moteur/compile/cartesien.ts — barres, courbes, aires et flux temporel (port de _chart/compile_echarts.py, c_bar_line et c_stream). */
 import { arrondiPy, fixePy, versFlottantPy } from "@elpis/common";
 
+import { item, sommeTermes } from "../numerics";
+
 import { monthKey, toDate } from "../normalise";
-import { el, sommeTermes } from "../py";
 import { dims } from "../spec";
 import type { Spec } from "../spec";
 import {
@@ -36,9 +37,9 @@ export function cBarLine(spec: Spec): [Opt, string] {
   const stack = spec.opts.stack;
   if (stack === "percent") {
     for (let i = 0; i < cats.length; i++) {
-      const tot = sommeTermes(series.map((s) => ou0(Math.abs(valN(el(s.data, i)) ?? 0)))).v;
+      const tot = sommeTermes(series.map((s) => ou0(Math.abs(valN(item(s.data, i)) ?? 0)))).v;
       for (const s of series) {
-        const v = el(s.data, i);
+        const v = item(s.data, i);
         s.data[i] = v === null || !tot ? null : versFlottantPy(arrondiPy((100 * val(v)) / tot, 2));
       }
     }
@@ -85,7 +86,7 @@ export function cBarLine(spec: Spec): [Opt, string] {
       }
       if (hl.size > 0)
         ser["data"] = cats.map((c, i) => {
-          const v = el(s.data, i);
+          const v = item(s.data, i);
           return hl.has(c) ? v : { value: v, itemStyle: { color: "@muted" } };
         });
     } else {
@@ -115,7 +116,7 @@ export function cBarLine(spec: Spec): [Opt, string] {
     out.push(ser);
   });
   const ml = markLines(spec, horizontal ? "xAxis" : "yAxis");
-  if (ml !== null) el(out, 0)["markLine"] = ml;
+  if (ml !== null) item(out, 0)["markLine"] = ml;
   if (spec.opts.trend && ["line", "area", "bar"].includes(kind)) {
     for (const s of series.slice(0, 3)) {
       const reg = regression(
@@ -173,7 +174,7 @@ export function cStream(spec: Spec): [Opt, string] {
     const mois = monthKey(k);
     return toDate(k) ?? (mois ? mois + "-01" : k);
   };
-  const data = series.flatMap((s) => cats.map((c, i) => [iso(c), ou0Nb(el(s.data, i)), s.name]));
+  const data = series.flatMap((s) => cats.map((c, i) => [iso(c), ou0Nb(item(s.data, i)), s.name]));
   o["singleAxis"] = {
     type: "time",
     top: o["title"] ? 60 : 40,

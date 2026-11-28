@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/charts/moteur/compile/parts.ts — parts d'un tout, jauge, avancement et chiffres clés (port de _chart/compile_echarts.py). */
-import { arrondiPy, fixePy, FlottantPy, strPy, versFlottantPy } from "@elpis/common";
+import { arrondiPy, fixePy, FlottantPy, versFlottantPy } from "@elpis/common";
+
+import { entier, flottant, item, maxListe, sommeTermes } from "../numerics";
+import type { Terme } from "../numerics";
 
 import { num, toNumber } from "../normalise";
-import { el, entier, flottant, lg, maxListe, sommeTermes } from "../py";
-import type { Terme } from "../py";
+import { cellText, lg } from "../readers";
 import { byName, dims, MAX_SERIES, measures, SpecError } from "../spec";
 import type { Spec } from "../spec";
 import {
@@ -34,8 +36,9 @@ export function cPie(spec: Spec): [Opt, string] {
     spec.group = null;
   }
   const [cats, series, , ynames] = cartesian(spec, false);
-  if (series.length > 1) spec.notes.warn(`a pie shows one measure: '${el(series, 0).name}' (others ignored)`);
-  const vals = el(series, 0).data;
+  if (series.length > 1)
+    spec.notes.warn(`a pie shows one measure: '${item(series, 0).name}' (others ignored)`);
+  const vals = item(series, 0).data;
   let items: [string, Nb][] = [];
   cats.forEach((c, i) => {
     const v = vals[i];
@@ -114,17 +117,17 @@ export function cFunnel(spec: Spec): [Opt, string] {
   const [cats, series] = cartesian(spec, false);
   const items: [string, Nb][] = [];
   cats.forEach((c, i) => {
-    const v = el(series, 0).data[i];
+    const v = item(series, 0).data[i];
     if (v !== null && v !== undefined) items.push([c, v]);
   });
-  const croissant = items.some((it, i) => i > 0 && val(it[1]) > val(el(items, i - 1)[1]));
+  const croissant = items.some((it, i) => i > 0 && val(it[1]) > val(item(items, i - 1)[1]));
   if (croissant)
     spec.notes.warn("stages are not decreasing: input order kept, percentages relative to the largest stage");
   const first: Nb =
     items.length > 0
       ? croissant
-        ? items.reduce((m, it) => (val(it[1]) > val(m) ? it[1] : m), el(items, 0)[1])
-        : el(items, 0)[1]
+        ? items.reduce((m, it) => (val(it[1]) > val(m) ? it[1] : m), item(items, 0)[1])
+        : item(items, 0)[1]
       : 1;
   const o = base(spec);
   const unit = spec.opts.unit;
@@ -154,7 +157,7 @@ export function cFunnel(spec: Spec): [Opt, string] {
     },
   ];
   o["tooltip"] = { trigger: "item" };
-  const dernier = items.length > 0 ? val(el(items, -1)[1]) : 0;
+  const dernier = items.length > 0 ? val(item(items, -1)[1]) : 0;
   const conv = items.length > 0 && val(first) ? fr((100 * dernier) / val(first), "%", 1) : "—";
   return [o, `funnel · ${items.length} stages · final conversion ${conv}`];
 }
@@ -170,8 +173,8 @@ export function cGauge(spec: Spec): [Opt, string] {
     spec.kind = "progress";
     return cProgress(spec);
   }
-  const r = el(spec.rows, 0);
-  const vNum = num(lg(r, el(vals, 0).name));
+  const r = item(spec.rows, 0);
+  const vNum = num(lg(r, item(vals, 0).name));
   const v: Nb = vNum ? versFlottantPy(vNum) : 0;
   const unit = spec.opts.unit;
   const mxLu = mxCol !== null ? num(lg(r, mxCol.name)) : null;
@@ -191,7 +194,7 @@ export function cGauge(spec: Spec): [Opt, string] {
   if (val(v) > mxN) spec.notes.warn(`value exceeds max (${fr(val(v), unit)} > ${fr(mxN, unit)}): gauge full`);
   const d = dims(spec.cols);
   const d0 = d[0];
-  const name = d0 !== undefined ? strPy(lg(r, d0.name)) : el(vals, 0).name;
+  const name = d0 !== undefined ? cellText(lg(r, d0.name)) : item(vals, 0).name;
   const o = base(spec);
   const ser: Opt = {
     type: "gauge",
@@ -239,7 +242,7 @@ export function cProgress(spec: Spec): [Opt, string] {
       .filter((c) => c !== mxCol)
       .slice(0, 1);
   const [cats, series, xname] = cartesian(spec, false);
-  const vals = el(series, 0).data;
+  const vals = item(series, 0).data;
   let maxes: number[];
   if (mxCol !== null) {
     const byCat = new Map<string, number | null>();
@@ -254,10 +257,10 @@ export function cProgress(spec: Spec): [Opt, string] {
     maxes = cats.map(() => g);
   }
   const pct: Nb[] = vals.map((v, i) => {
-    const mi = el(maxes, i);
+    const mi = item(maxes, i);
     return mi ? versFlottantPy(arrondiPy((100 * (valN(v) || 0)) / mi, 1)) : 0;
   });
-  const depasse = cats.filter((_, i) => val(el(pct, i)) > 100);
+  const depasse = cats.filter((_, i) => val(item(pct, i)) > 100);
   if (depasse.length > 0)
     spec.notes.warn(
       `done exceeds total for ${depasse.slice(0, 5).join(", ")}: bar cut at 100 %, label shows the real value`,
@@ -280,7 +283,7 @@ export function cProgress(spec: Spec): [Opt, string] {
       data: pct.map((p, i) => ({
         value: p,
         label: {
-          formatter: `${fr(valN(el(vals, i)), unit)} / ${fr(el(maxes, i), unit)}  (${fixePy(val(p), 0)} %)`,
+          formatter: `${fr(valN(item(vals, i)), unit)} / ${fr(item(maxes, i), unit)}  (${fixePy(val(p), 0)} %)`,
         },
       })),
       barWidth: 14,
@@ -294,7 +297,7 @@ export function cProgress(spec: Spec): [Opt, string] {
   grid(o);
   o["grid"].right = 150;
   const resume = cats
-    .map((c, i) => `${c} ${fixePy(val(el(pct, i)), 0)} %`)
+    .map((c, i) => `${c} ${fixePy(val(item(pct, i)), 0)} %`)
     .slice(0, 4)
     .join(", ");
   return [o, `progress · ${cats.length} bars · ${resume}`];
@@ -313,20 +316,20 @@ export function cKpi(spec: Spec): [Opt, string] {
   const unit = spec.opts.unit;
   const tiles: Opt[] = [];
   if (spec.rows.length === 1 && vcols.length > 1 && d.length === 0) {
-    const r = el(spec.rows, 0);
+    const r = item(spec.rows, 0);
     for (const c of vcols.slice(0, 8))
       tiles.push({ label: c.name, value: fr(num(lg(r, c.name)), c.unit || unit) });
   } else {
     for (const r of spec.rows.slice(0, 8)) {
-      const v0 = el(vcols, 0);
+      const v0 = item(vcols, 0);
       const raw = toNumber(lg(r, v0.name));
       const v = raw.value;
       const ru = raw.unit || v0.unit || unit;
       const d0 = d[0];
-      const t: Opt = { label: d0 !== undefined ? strPy(lg(r, d0.name)) : v0.name, value: fr(v, ru) };
+      const t: Opt = { label: d0 !== undefined ? cellText(lg(r, d0.name)) : v0.name, value: fr(v, ru) };
       if (prev !== null) {
         const p = num(lg(r, prev.name));
-        if (p === 0) spec.notes.warn(`previous = 0 for '${strPy(t["label"])}': change not computable`);
+        if (p === 0) spec.notes.warn(`previous = 0 for '${cellText(t["label"])}': change not computable`);
         if (p !== null && p !== 0 && v !== null) {
           const delta = (100 * (v - p)) / Math.abs(p);
           t["delta"] = (delta >= 0 ? "+" : "−") + fr(Math.abs(delta), "%", 1);

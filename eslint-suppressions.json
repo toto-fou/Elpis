@@ -216,12 +216,12 @@
   },
   "apps/core/src/charts/incrustation.ts": {
     "elpis/no-python-shim": {
-      "count": 8
+      "count": 5
     }
   },
   "apps/core/src/charts/moteur/cache.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 2
     }
   },
   "apps/core/src/charts/moteur/compile/cartesien.ts": {
@@ -231,37 +231,32 @@
   },
   "apps/core/src/charts/moteur/compile/commun.ts": {
     "elpis/no-python-shim": {
-      "count": 5
-    }
-  },
-  "apps/core/src/charts/moteur/compile/hierarchie.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
+      "count": 2
     }
   },
   "apps/core/src/charts/moteur/compile/parts.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 4
     }
   },
   "apps/core/src/charts/moteur/compile/polaires.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 1
     }
   },
   "apps/core/src/charts/moteur/compile/reseaux.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 2
     }
   },
   "apps/core/src/charts/moteur/compile/statistiques.ts": {
     "elpis/no-python-shim": {
-      "count": 12
+      "count": 3
     }
   },
   "apps/core/src/charts/moteur/compile/temporel.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 1
     }
   },
   "apps/core/src/charts/moteur/index.ts": {
@@ -271,27 +266,22 @@
   },
   "apps/core/src/charts/moteur/normalise.ts": {
     "elpis/no-python-shim": {
-      "count": 11
+      "count": 3
     }
   },
-  "apps/core/src/charts/moteur/py.ts": {
+  "apps/core/src/charts/moteur/readers.ts": {
     "elpis/no-python-shim": {
       "count": 3
     }
   },
   "apps/core/src/charts/moteur/spec.ts": {
     "elpis/no-python-shim": {
-      "count": 5
-    }
-  },
-  "apps/core/src/charts/moteur/temps.ts": {
-    "elpis/no-python-shim": {
       "count": 1
     }
   },
   "apps/core/src/charts/routes.ts": {
     "elpis/no-python-shim": {
-      "count": 7
+      "count": 2
     }
   },
   "apps/core/src/chat/gabarits.ts": {
@@ -1518,22 +1508,17 @@
   },
   "apps/core/test/charts/moteur-cache.test.ts": {
     "elpis/no-python-shim": {
-      "count": 3
-    }
-  },
-  "apps/core/test/charts/moteur-erreurs.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
+      "count": 2
     }
   },
   "apps/core/test/charts/moteur-graphiques.test.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 3
     }
   },
   "apps/core/test/charts/moteur-primitives.test.ts": {
     "elpis/no-python-shim": {
-      "count": 7
+      "count": 2
     }
   },
   "apps/core/test/charts/vecteurs-moteur.ts": {

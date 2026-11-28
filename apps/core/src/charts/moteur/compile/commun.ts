@@ -1,29 +1,23 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/charts/moteur/compile/commun.ts — briques communes des compilateurs ECharts : mise en forme française, catégories × séries, options de base (port de _chart/compile_echarts.py, début). */
-import {
-  comparePointsDeCode,
-  ErreurPython,
-  FlottantPy,
-  formatValeur,
-  strPy,
-  versFlottantPy,
-  trimEndChars,
-} from "@elpis/common";
+import { comparePointsDeCode, FlottantPy, formatValeur, versFlottantPy, trimEndChars } from "@elpis/common";
 
-import type { Column } from "../normalise";
-import { monthKey, num, toDate } from "../normalise";
+import { ChartDataError } from "../errors";
 import {
-  el,
+  compensatedSum,
   enFlottant,
   entier,
   flottant,
-  lg,
+  item,
   plancherLog10,
   puissance10,
-  sommePy,
   sommeTermes,
-} from "../py";
-import type { Terme } from "../py";
+} from "../numerics";
+import type { Terme } from "../numerics";
+
+import type { Column } from "../normalise";
+import { monthKey, num, toDate } from "../normalise";
+import { cellText, lg } from "../readers";
 import { dims, MAX_SERIES, measures, SpecError } from "../spec";
 import type { Spec } from "../spec";
 
@@ -121,7 +115,7 @@ export function niceCeil(v: number): { valeur: () => number; sortie: number | bi
 export function label(v: unknown): string {
   if (v === null || v === undefined) return "(vide)";
   if (v instanceof FlottantPy && Number.isFinite(v.valeur)) return BigInt(v.valeur).toString();
-  return strPy(v);
+  return cellText(v);
 }
 
 export interface Serie {
@@ -191,7 +185,7 @@ export function cartesian(spec: Spec, multi = true): [string[], Serie[], string,
   }
   spec.group = group;
   if (group !== null && ys.length > 1) {
-    notes.warn(`group + several y: only '${el(ys, 0).name}' is plotted`);
+    notes.warn(`group + several y: only '${item(ys, 0).name}' is plotted`);
     ys = ys.slice(0, 1);
   }
 
@@ -216,14 +210,14 @@ export function cartesian(spec: Spec, multi = true): [string[], Serie[], string,
   rows.forEach((r, i) => {
     const key = x !== null ? label(lg(r, x.name)) : `#${i + 1}`;
     const noms: [string, (typeof ys)[number]][] =
-      group !== null ? [[label(lg(r, group.name)), el(ys, 0)]] : ys.map((c) => [c.name, c]);
+      group !== null ? [[label(lg(r, group.name)), item(ys, 0)]] : ys.map((c) => [c.name, c]);
     for (const [sname, col] of noms) {
       const v = num(lg(r, col.name));
       if (v === null) {
         const brut = lg(r, col.name);
         const e = vides.get(col.name) ?? { n: 0, ex: [] };
         e.n++;
-        if (brut !== null && brut !== "" && e.ex.length < 5) e.ex.push(strPy(brut));
+        if (brut !== null && brut !== "" && e.ex.length < 5) e.ex.push(cellText(brut));
         vides.set(col.name, e);
       }
       let s = series.get(sname);
@@ -253,38 +247,40 @@ export function cartesian(spec: Spec, multi = true): [string[], Serie[], string,
     }),
   }));
 
-  const totals = keys.map((_, i) => sommeTermes(out.map((s) => ou0(abs(el(s.data, i))))).v);
+  const totals = keys.map((_, i) => sommeTermes(out.map((s) => ou0(abs(item(s.data, i))))).v);
   let order = keys.map((_, i) => i);
   if (spec.opts.sort === "asc" || spec.opts.sort === "desc") {
     const desc = spec.opts.sort === "desc";
-    order = [...order].sort((a, b) => (desc ? el(totals, b) - el(totals, a) : el(totals, a) - el(totals, b)));
+    order = [...order].sort((a, b) =>
+      desc ? item(totals, b) - item(totals, a) : item(totals, a) - item(totals, b),
+    );
   }
   const top = spec.opts.top;
   if (top > 0 && keys.length > top) {
-    const best = new Set([...order].sort((a, b) => el(totals, b) - el(totals, a)).slice(0, top));
+    const best = new Set([...order].sort((a, b) => item(totals, b) - item(totals, a)).slice(0, top));
     const keep = order.filter((i) => best.has(i));
     const rest = order.filter((i) => !best.has(i));
-    const newKeys = [...keep.map((i) => el(keys, i)), OTHER];
+    const newKeys = [...keep.map((i) => item(keys, i)), OTHER];
     for (const s of out)
       s.data = [
-        ...keep.map((i) => el(s.data, i)),
-        sortieTerme(sommeTermes(rest.map((i) => ou0(valN(el(s.data, i)))))),
+        ...keep.map((i) => item(s.data, i)),
+        sortieTerme(sommeTermes(rest.map((i) => ou0(valN(item(s.data, i)))))),
       ];
     notes.fix(`top ${top}: ${rest.length} categories folded into '${OTHER}'`);
     keys = newKeys;
   } else {
-    keys = order.map((i) => el(keys, i));
-    for (const s of out) s.data = order.map((i) => el(s.data, i));
+    keys = order.map((i) => item(keys, i));
+    for (const s of out) s.data = order.map((i) => item(s.data, i));
   }
 
   if (out.length > MAX_SERIES) {
-    const poids = (s: Serie): number => sommePy(s.data.map((v) => Math.abs(valN(v) ?? 0)));
+    const poids = (s: Serie): number => compensatedSum(s.data.map((v) => Math.abs(valN(v) ?? 0)));
     const ranked = [...out].sort((a, b) => poids(b) - poids(a));
     const keepS = new Set(ranked.slice(0, MAX_SERIES - 1));
     const restS = ranked.slice(MAX_SERIES - 1);
     const other: Serie = {
       name: OTHER,
-      data: keys.map((_, i) => sortieTerme(sommeTermes(restS.map((s) => ou0(valN(el(s.data, i))))))),
+      data: keys.map((_, i) => sortieTerme(sommeTermes(restS.map((s) => ou0(valN(item(s.data, i))))))),
     };
     out = [...out.filter((s) => keepS.has(s)), other];
     notes.fix(`${restS.length} series folded into '${OTHER}' (8 colours max)`);
@@ -293,8 +289,8 @@ export function cartesian(spec: Spec, multi = true): [string[], Serie[], string,
   if (out.length === 2 && group === null) {
     const echelle = (s: Serie): number =>
       s.data.reduce<number>((mx, v) => (v === null ? mx : Math.max(mx, Math.abs(val(v)))), 0);
-    const a = echelle(el(out, 0));
-    const b = echelle(el(out, 1));
+    const a = echelle(item(out, 0));
+    const b = echelle(item(out, 1));
     if (a && b && Math.max(a, b) / Math.min(a, b) > 25)
       notes.warn("two series with very different scales: one chart per series would read better");
   }
@@ -373,7 +369,7 @@ export function markLines(spec: Spec, axis: string): Opt | null {
 function carre(x: number): number {
   const r = x * x;
   if (!Number.isFinite(r) && Number.isFinite(x))
-    throw new ErreurPython("OverflowError", "(34, 'Numerical result out of range')");
+    throw new ChartDataError("(34, 'Numerical result out of range')");
   return r;
 }
 
@@ -389,14 +385,14 @@ export function regression(
   });
   if (pts.length < 3) return null;
   const n = pts.length;
-  const mx = sommePy(pts.map((p) => p[0])) / n;
-  const my = sommePy(pts.map((p) => p[1])) / n;
-  const sxx = sommePy(pts.map((p) => carre(p[0] - mx)));
+  const mx = compensatedSum(pts.map((p) => p[0])) / n;
+  const my = compensatedSum(pts.map((p) => p[1])) / n;
+  const sxx = compensatedSum(pts.map((p) => carre(p[0] - mx)));
   if (sxx === 0) return null;
-  const sxy = sommePy(pts.map((p) => (p[0] - mx) * (p[1] - my)));
+  const sxy = compensatedSum(pts.map((p) => (p[0] - mx) * (p[1] - my)));
   const a = sxy / sxx;
   const b = my - a * mx;
-  const ssTot = sommePy(pts.map((p) => carre(p[1] - my))) || 1;
-  const ssRes = sommePy(pts.map((p) => carre(p[1] - (a * p[0] + b))));
+  const ssTot = compensatedSum(pts.map((p) => carre(p[1] - my))) || 1;
+  const ssRes = compensatedSum(pts.map((p) => carre(p[1] - (a * p[0] + b))));
   return [a, b, 1 - ssRes / ssTot];
 }

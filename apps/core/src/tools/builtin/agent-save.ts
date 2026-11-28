@@ -6,7 +6,7 @@ import type { Base } from "@elpis/db";
 import { err, ok, parseToolArguments } from "@elpis/mcp-tools";
 import type { Dict } from "@elpis/common";
 
-import { texteModele } from "../../erreur-bilingue";
+import { CustomAgentsError, texteModele } from "../../erreur-bilingue";
 import type { OutilIntegre } from "../catalogue";
 import { agentSaveArgumentsSchema } from "./agent-save-arguments-schema";
 import type { AgentSaveArguments } from "./agent-save-arguments-schema";
@@ -207,7 +207,9 @@ export async function agentSave(
     });
   } catch (e) {
     if (e instanceof Refus) return err(e.code, e.message, { retryable: e.code === "invalid_argument" });
-    if (estErreurPython(e, "ValueError")) return err("invalid_argument", texteModele(e), { retryable: true });
+    // The ValueError of packages/db (a lone surrogate it cannot encode) is refused the same way; test its own class here once it has one.
+    if (e instanceof CustomAgentsError || estErreurPython(e, "ValueError"))
+      return err("invalid_argument", texteModele(e), { retryable: true });
     throw e;
   }
 }

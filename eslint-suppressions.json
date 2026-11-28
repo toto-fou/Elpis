@@ -16,7 +16,7 @@
   },
   "apps/core/src/accounts/reglages.ts": {
     "elpis/no-python-shim": {
-      "count": 16
+      "count": 15
     }
   },
   "apps/core/src/accounts/routes-jetons.ts": {
@@ -387,11 +387,6 @@
   "apps/core/src/ecoute.ts": {
     "elpis/no-python-shim": {
       "count": 3
-    }
-  },
-  "apps/core/src/erreur-bilingue.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
     }
   },
   "apps/core/src/events/canal.ts": {
@@ -2186,7 +2181,7 @@
   },
   "apps/core/test/tools/builtin/task/roster.test.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/core/test/tools/builtin/task/sous-agents.test.ts": {

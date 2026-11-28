@@ -421,7 +421,7 @@
   },
   "apps/core/src/events/cron.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 1
     }
   },
   "apps/core/src/events/journal-commun.ts": {
@@ -429,34 +429,24 @@
       "count": 4
     }
   },
-  "apps/core/src/events/journal-staff.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
   "apps/core/src/events/redemarrage.ts": {
     "elpis/no-python-shim": {
       "count": 1
     }
   },
-  "apps/core/src/events/revocation.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
   "apps/core/src/events/systeme.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 1
     }
   },
   "apps/core/src/executions/chronologie.ts": {
     "elpis/no-python-shim": {
-      "count": 9
+      "count": 6
     }
   },
   "apps/core/src/executions/registre.ts": {
     "elpis/no-python-shim": {
-      "count": 9
+      "count": 3
     }
   },
   "apps/core/src/executions/routes.ts": {
@@ -789,7 +779,7 @@
   },
   "apps/core/src/memory/http-routes.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 2
     }
   },
   "apps/core/src/memory/index.ts": {
@@ -799,12 +789,12 @@
   },
   "apps/core/src/memory/journal.ts": {
     "elpis/no-python-shim": {
-      "count": 11
+      "count": 6
     }
   },
   "apps/core/src/memory/magasin.ts": {
     "elpis/no-python-shim": {
-      "count": 10
+      "count": 9
     }
   },
   "apps/core/src/memory/mcp.ts": {
@@ -819,22 +809,17 @@
   },
   "apps/core/src/memory/outil.ts": {
     "elpis/no-python-shim": {
-      "count": 13
+      "count": 11
     }
   },
   "apps/core/src/memory/routes.ts": {
     "elpis/no-python-shim": {
-      "count": 19
+      "count": 14
     }
   },
   "apps/core/src/memory/sessions.ts": {
     "elpis/no-python-shim": {
-      "count": 6
-    }
-  },
-  "apps/core/src/notifications/envoi.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
+      "count": 2
     }
   },
   "apps/core/src/notifications/routes.ts": {
@@ -844,7 +829,7 @@
   },
   "apps/core/src/notifications/stockage.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 1
     }
   },
   "apps/core/src/observability/echantillonneur.ts": {
@@ -2062,11 +2047,6 @@
   "apps/core/test/mcp/routes-mcp.test.ts": {
     "elpis/no-python-shim": {
       "count": 6
-    }
-  },
-  "apps/core/test/memory/aides-sessions.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
     }
   },
   "apps/core/test/memory/magasin.test.ts": {

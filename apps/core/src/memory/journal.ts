@@ -4,22 +4,20 @@ import { randomBytes } from "node:crypto";
 import { appendFile, mkdir, rename, stat, unlink, writeFile } from "node:fs/promises";
 
 import {
-  ErreurPython,
   FlottantPy,
   pyJsonDumps,
   pyJsonLoads,
-  strPy,
-  veritePy,
   estDict,
-  iterPy,
-  lire,
   splitlinesPy,
   isErrno,
   bestEffort,
+  warnThrottled,
 } from "@elpis/common";
 import { avecVerrou } from "@elpis/locks";
 import type { Dict } from "@elpis/common";
 
+import { journalRecordSchema, undoLinkSchema } from "./journal-schema";
+import type { JournalRecord } from "./journal-schema";
 import { exigerUtf8, lireTextePy } from "./magasin";
 import { cheminPy } from "./portee";
 
@@ -56,38 +54,56 @@ async function lireLignes(chemin: string): Promise<string[]> {
   return texte === undefined ? [] : splitlinesPy(texte).filter((l) => l.trim() !== "");
 }
 
-/** Toutes les lignes lisibles (dict à `op` vrai), de la plus ancienne à la plus récente. */
-export async function records(memDir: string): Promise<Dict[]> {
+const LINE_SKIPPED = "[memory] journal line skipped";
+
+/** The lines that are JSON objects; any other is skipped (one trace a minute) and never removed from the file. */
+async function objectLines(memDir: string): Promise<Dict[]> {
   const out: Dict[] = [];
   for (const ligne of await lireLignes(journalPath(memDir))) {
     let rec: unknown;
     try {
       rec = pyJsonLoads(ligne);
     } catch (e) {
-      if (e instanceof SyntaxError) continue;
-      throw e;
+      if (!(e instanceof SyntaxError)) throw e;
+      warnThrottled(LINE_SKIPPED, new Error("not JSON"));
+      continue;
     }
-    if (estDict(rec) && veritePy(lire(rec, "op"))) out.push(rec);
+    if (estDict(rec)) out.push(rec);
+    else warnThrottled(LINE_SKIPPED, new Error("not an object"));
   }
   return out;
 }
 
-export async function get(memDir: string, op: unknown): Promise<Dict | null> {
-  const cle = (veritePy(op) ? strPy(op) : "").trim().toLowerCase();
-  if (!cle) return null;
-  return (await records(memDir)).findLast((r) => lire(r, "op") === cle) ?? null;
+/** Every readable line (a write named by its `op`), oldest first; a line with a field that does not read is skipped with a trace naming the field. */
+export async function records(memDir: string): Promise<JournalRecord[]> {
+  const out: JournalRecord[] = [];
+  for (const rec of await objectLines(memDir)) {
+    const r = journalRecordSchema.safeParse(rec);
+    if (r.success) out.push(r.data);
+    else warnThrottled(LINE_SKIPPED, new Error(`unreadable at ${r.error.issues[0]?.path.join(".") ?? "?"}`));
+  }
+  return out;
 }
 
-/** La ligne d'annulation de `op`, s'il y en a une. */
-export async function undoneBy(memDir: string, op: unknown): Promise<Dict | null> {
-  return (await records(memDir)).findLast((r) => egalPy(lire(r, "undo_of"), op)) ?? null;
+export async function get(memDir: string, op: string): Promise<JournalRecord | null> {
+  const token = op.trim().toLowerCase();
+  if (!token) return null;
+  return (await records(memDir)).findLast((r) => r.op === token) ?? null;
+}
+
+/** An undo line for `op` exists; a line whose other fields do not read counts too: it stays declared. */
+export async function isUndone(memDir: string, op: string): Promise<boolean> {
+  return (await objectLines(memDir)).some((rec) => {
+    const link = undoLinkSchema.safeParse(rec);
+    return link.success && link.data.undo_of === op;
+  });
 }
 
 export interface Ecriture {
   action: string;
   store: string;
-  before: Iterable<unknown>;
-  after: Iterable<unknown>;
+  before: Iterable<string>;
+  after: Iterable<string>;
   source?: string;
   chat_id?: string | null;
   title?: string | null;
@@ -96,8 +112,8 @@ export interface Ecriture {
 
 /** Ajoute une écriture et rend son `op` ; `null` si rien n'a changé (un ajout idempotent n'est pas une écriture). */
 export async function append(memDir: string, e: Ecriture): Promise<string | null> {
-  const avant = [...e.before].map((x) => strPy(x));
-  const apres = [...e.after].map((x) => strPy(x));
+  const avant = [...e.before];
+  const apres = [...e.after];
   if (avant.length === apres.length && avant.every((x, i) => x === apres[i])) return null;
   const op = sources.jeton();
   const rec: Dict = {
@@ -127,98 +143,42 @@ export async function append(memDir: string, e: Ecriture): Promise<string | null
   return op;
 }
 
-/** `x == y` de Python sur des valeurs JSON (flottants et entiers égaux par valeur, booléens comme 0 et 1). */
-function egalPy(a: unknown, b: unknown): boolean {
-  const nombre = (x: unknown): number | bigint | null =>
-    x instanceof FlottantPy
-      ? x.valeur
-      : typeof x === "number" || typeof x === "bigint"
-        ? x
-        : typeof x === "boolean"
-          ? Number(x)
-          : null;
-  const [na, nb] = [nombre(a), nombre(b)];
-  if (na !== null && nb !== null) {
-    if (typeof na === "number" && typeof nb === "number") return na === nb;
-    try {
-      return BigInt(na) === BigInt(nb);
-    } catch (e) {
-      if (e instanceof RangeError || e instanceof SyntaxError) return false;
-      throw e;
-    }
-  }
-  if (na !== null || nb !== null) return false;
-  if (Array.isArray(a) && Array.isArray(b))
-    return a.length === b.length && a.every((x, i) => egalPy(x, b[i]));
-  if (estDict(a) && estDict(b)) {
-    const ka = Object.keys(a);
-    return ka.length === Object.keys(b).length && ka.every((k) => Object.hasOwn(b, k) && egalPy(a[k], b[k]));
-  }
-  return a === b || (a === undefined && b === null) || (a === null && b === undefined);
-}
-
-/** `list(x)` de Python sur une valeur JSON : liste copiée, texte en caractères, dict en clés ; TypeError sinon. */
-function listePy(x: unknown): unknown[] {
-  const elements = iterPy(x);
-  if (elements === null) throw new ErreurPython("TypeError", "object is not iterable");
-  return [...elements];
-}
-
-function ou(x: unknown): unknown {
-  return veritePy(x) ? x : [];
-}
-
-/** Entrées ajoutées et retirées (différence de multisets, ordre gardé) : un `replace` = 1 retirée + 1 ajoutée. */
-export function diff(rec: Dict): { added: unknown[]; removed: unknown[] } {
-  const avant = listePy(ou(lire(rec, "before")));
-  const apres = listePy(ou(lire(rec, "after")));
-  const moins = (de: unknown[], retirer: unknown[]): unknown[] => {
-    const reste = [...retirer];
-    const out: unknown[] = [];
-    for (const x of de) {
-      const i = reste.findIndex((y) => egalPy(x, y));
-      if (i >= 0) reste.splice(i, 1);
+/** Entries added and removed (multiset difference, order kept): a `replace` is one removed and one added. */
+export function diff(rec: JournalRecord): { added: string[]; removed: string[] } {
+  const without = (from: readonly string[], removed: readonly string[]): string[] => {
+    const rest = [...removed];
+    const out: string[] = [];
+    for (const x of from) {
+      const i = rest.indexOf(x);
+      if (i >= 0) rest.splice(i, 1);
       else out.push(x);
     }
     return out;
   };
-  return { added: moins(apres, avant), removed: moins(avant, apres) };
+  return { added: without(rec.after, rec.before), removed: without(rec.before, rec.after) };
 }
 
-/** `x in conteneur` : élément d'une liste, sous-chaîne d'un texte, clé d'un dict ; TypeError comme Python sur un nombre. */
-function contient(conteneur: unknown, x: string): boolean {
-  if (Array.isArray(conteneur)) return conteneur.some((y) => egalPy(y, x));
-  if (typeof conteneur === "string") return conteneur.includes(x);
-  if (estDict(conteneur)) return Object.hasOwn(conteneur, x);
-  const type =
-    typeof conteneur === "boolean"
-      ? "bool"
-      : conteneur instanceof FlottantPy || (typeof conteneur === "number" && !Number.isInteger(conteneur))
-        ? "float"
-        : typeof conteneur === "number" || typeof conteneur === "bigint"
-          ? "int"
-          : "object";
-  throw new ErreurPython("TypeError", `argument of type '${type}' is not iterable`);
+/** The write that made a note appear: its date (as the file holds it), source, chat and `op`. */
+export interface Origin {
+  ts: unknown;
+  source: string | null;
+  chat_id: string | null;
+  op: string;
 }
 
-/** Pour chaque entrée actuelle : l'écriture qui l'a fait apparaître (`ts`, `source`, `chat_id`, `op`), `null` si antérieure. */
+/** For each current entry, the write that made it appear; `null` when it predates the journal. */
 export async function origins(
   memDir: string,
   store: string,
   entries: readonly string[],
-): Promise<(Dict | null)[]> {
-  const recs = (await records(memDir)).filter((r) => egalPy(lire(r, "store"), store));
+): Promise<(Origin | null)[]> {
+  const recs = (await records(memDir)).filter((r) => r.store === store);
   return entries.map((texte) => {
-    let trouve: Dict | null = null;
+    let trouve: Origin | null = null;
     for (const rec of recs.toReversed()) {
-      if (!contient(ou(lire(rec, "after")), texte) || contient(ou(lire(rec, "before")), texte)) continue;
-      const candidat: Dict = {
-        ts: lire(rec, "ts") ?? null,
-        source: lire(rec, "source") ?? null,
-        chat_id: lire(rec, "chat_id") ?? null,
-        op: lire(rec, "op") ?? null,
-      };
-      if (!egalPy(lire(rec, "source"), "undo")) return candidat;
+      if (!rec.after.includes(texte) || rec.before.includes(texte)) continue;
+      const candidat: Origin = { ts: rec.ts ?? null, source: rec.source, chat_id: rec.chat_id, op: rec.op };
+      if (rec.source !== "undo") return candidat;
       trouve ??= candidat;
     }
     return trouve;

@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/events/revocation.ts — `apply_session_revocation` : les flux déjà ouverts d'un compte révoqué se ferment. */
-import { intPy, reprPy } from "@elpis/common";
-
 import type { Journal } from "../journal";
 import type { Message, SystemEvents } from "./systeme";
 
@@ -20,17 +18,26 @@ export interface BilanRevocation {
   terminaux: number;
 }
 
+/** A revoked account's id: a whole number, or ASCII digits as the internal channel's body may carry it (removed when that route's body is typed); `undefined` for anything else, so nothing is closed by a guess. */
+function accountId(raw: unknown): number | undefined {
+  const n =
+    typeof raw === "number"
+      ? raw
+      : typeof raw === "string" && /^[0-9]+$/u.test(raw)
+        ? Number(raw)
+        : Number.NaN;
+  return Number.isSafeInteger(n) ? n : undefined;
+}
+
 /** `{"type": "session_revoked", "uid": N|null}` : `session_expired` puis fermeture ; avec `sid`, les seuls flux de cette session (les autres se ferment à leur revalidation) ; idempotent. */
 export async function applySessionRevocation(
   payload: Message,
   cibles: CiblesRevocation,
 ): Promise<BilanRevocation | null> {
   const brut = payload["uid"] ?? null;
-  let uid: number | null;
-  try {
-    uid = brut === null ? null : intPy(brut);
-  } catch {
-    cibles.journal?.warn(`[session_revoked] uid invalide dans le payload: ${reprPy(brut)}`);
+  const uid = brut === null ? null : accountId(brut);
+  if (uid === undefined) {
+    cibles.journal?.warn(`[session_revoked] invalid uid in the payload (${typeof brut})`);
     return null;
   }
   const expire: Message = { type: "session_expired" };

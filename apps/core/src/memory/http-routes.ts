@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/memory/http-routes.ts — mémoire AX des sites (interfaces apprises par le navigateur) : lecture pour tout compte (identifiants d'un site lus dans son coffre « Secrets »), purges pour l'équipe, effacement total pour l'admin (shared_infra/memory/routes_ax.py). */
 import { ligneUtilisateur } from "@elpis/auth";
-import { HttpError, veritePy } from "@elpis/common";
+import { HttpError } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import type { FastifyRequest } from "fastify";
 
@@ -121,7 +121,7 @@ export function creerFamilleAx(dep: DependancesAx): Famille {
           utilisateur(req);
           const s = site(req);
           const arbre = await getTreeJson(base, s);
-          if (!veritePy(arbre.paths) && (await getSiteStats(base, s)) === null) throw introuvable(s);
+          if (arbre.paths.length === 0 && (await getSiteStats(base, s)) === null) throw introuvable(s);
           return arbre;
         },
       },

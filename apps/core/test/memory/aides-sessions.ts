@@ -1,15 +1,10 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/memory/aides-sessions.ts — remplissage d'une base et rejeu des recherches de sessions décrites par la spec de migration-kit/vecteurs/memoire_sessions.py. */
-import { ErreurPython } from "@elpis/common";
 import type { Base, Executeur } from "@elpis/db";
 
 import { upsertChat } from "../../src/chat/stockage";
-import {
-  sessionIndexMessages,
-  sessionMessageByRef,
-  sessionSearchFts,
-  sessionSearchSnippets,
-} from "../../src/memory/sessions";
+import type { MessageAIndexer } from "../../src/memory/sessions";
+import { sessionIndexMessages, sessionMessageByRef, sessionSearchSnippets } from "../../src/memory/sessions";
 
 export interface Recherche {
   type: "fts" | "snippets" | "ref";
@@ -23,11 +18,23 @@ export interface Recherche {
 export interface SpecSessions {
   utilisateurs: string[];
   chats: [number, string, string][];
-  corpus: Record<string, unknown>[];
+  corpus: MessageAIndexer[];
   recherches: Recherche[];
 }
 
 export type Reponse = { valeur: unknown } | { erreur: string };
+
+const integerOrAbsent = (v: unknown): v is number | undefined => v === undefined || Number.isInteger(v);
+
+/** The vector gives `limit` or `ref` as text, a float, a boolean, `null` or a list: no caller passes one (the tool only forwards integers), so these rows are retired. */
+export function retiredRow(r: Recherche): boolean {
+  // The full-text search of whole messages has no caller and is gone: its rows are not replayed.
+  return (
+    r.type === "fts" ||
+    !integerOrAbsent("limit" in r ? r.limit : undefined) ||
+    (r.type === "ref" && !Number.isInteger(r.ref))
+  );
+}
 
 /** Comptes, chats et messages de la spec, dans l'ordre (ids 1…n comme en Python). */
 export async function remplirSessions(base: Base, spec: SpecSessions): Promise<void> {
@@ -41,28 +48,23 @@ export async function remplirSessions(base: Base, spec: SpecSessions): Promise<v
   if (n !== spec.corpus.length) throw new Error(`indexation partielle : ${n} sur ${spec.corpus.length}`);
 }
 
-/** Les recherches de la spec ; une erreur de type Python est rendue par son nom, comme le fait le script Python. */
-export async function rejouerRecherches(x: Executeur, recherches: readonly Recherche[]): Promise<Reponse[]> {
-  const sortie: Reponse[] = [];
+/** The searches of the spec in order; a retired row (see `retiredRow`) gives `null`. */
+export async function rejouerRecherches(
+  x: Executeur,
+  recherches: readonly Recherche[],
+): Promise<(Reponse | null)[]> {
+  const sortie: (Reponse | null)[] = [];
   for (const r of recherches) {
-    try {
-      let valeur: unknown;
-      if (r.type === "fts")
-        valeur = await sessionSearchFts(x, r.uid, r.query ?? "", "limit" in r ? r.limit : undefined);
-      else if (r.type === "snippets")
-        valeur = await sessionSearchSnippets(
-          x,
-          r.uid,
-          r.query ?? "",
-          "limit" in r ? r.limit : undefined,
-          r.roles ?? null,
-        );
-      else valeur = await sessionMessageByRef(x, r.uid, r.ref);
-      sortie.push({ valeur });
-    } catch (e) {
-      if (!(e instanceof ErreurPython)) throw e;
-      sortie.push({ erreur: e.type });
+    if (retiredRow(r)) {
+      sortie.push(null);
+      continue;
     }
+    const limit = "limit" in r && typeof r.limit === "number" ? r.limit : undefined;
+    let valeur: unknown;
+    if (r.type === "snippets")
+      valeur = await sessionSearchSnippets(x, r.uid, r.query ?? "", limit, r.roles ?? null);
+    else valeur = await sessionMessageByRef(x, r.uid, typeof r.ref === "number" ? r.ref : 0);
+    sortie.push({ valeur });
   }
   return sortie;
 }

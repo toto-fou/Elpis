@@ -80,13 +80,12 @@ async function rejouer(base: Base, operations: Dict[]): Promise<Dict[]> {
           String(c["type"]),
           {
             runId: String(c["cle"]),
-            userId: c["compte"],
-            chatId: c["chat"] ?? "",
+            userId: typeof c["compte"] === "number" ? c["compte"] : null,
+            chatId: String(c["chat"] ?? ""),
             routineId: (c["routine"] as number | undefined) ?? null,
             parentId: "dans" in c ? undefined : String(c["parent"] ?? ""),
             model: String(c["modele"] ?? ""),
             engine: String(c["moteur"] ?? ""),
-            sampleSandbox: false,
           },
           async (ex) => {
             toutes.push(ex);
@@ -105,19 +104,19 @@ async function rejouer(base: Base, operations: Dict[]): Promise<Dict[]> {
       e!.addUsage({
         source: String(c["source"]),
         status: String(c["statut"]),
-        input_tokens: c["entree"] ?? 0,
-        output_tokens: c["sortie"] ?? 0,
-        cache_read_tokens: c["cache_lu"] ?? 0,
-        cache_creation_tokens: c["cache_cree"] ?? 0,
-        thinking_tokens: c["reflexion"] ?? 0,
-        tool_tokens: c["outils"] ?? 0,
+        input_tokens: Number(c["entree"] ?? 0),
+        output_tokens: Number(c["sortie"] ?? 0),
+        cache_read_tokens: Number(c["cache_lu"] ?? 0),
+        cache_creation_tokens: Number(c["cache_cree"] ?? 0),
+        thinking_tokens: Number(c["reflexion"] ?? 0),
+        tool_tokens: Number(c["outils"] ?? 0),
         error_kind: String(c["type_erreur"] ?? ""),
       });
     } else if (nom === "appel_llm") {
       e!.addLlmCall(
         Object.fromEntries(["prompt_ms", "predicted_ms"].filter((k) => k in c).map((k) => [k, c[k]])),
       );
-    } else if (nom === "attente") e!.addWait(c["ms"]);
+    } else if (nom === "attente") e!.addWait(Number(c["ms"]));
     else if (nom === "outil") e!.addToolCall(String(c["categorie"]), String(c["statut"]));
     else if (nom === "fichiers") e!.addFiles(c["chemins"] as unknown[]);
     else if (nom === "issue") e!.finish(String(c["statut"]), String(c["type_erreur"] ?? ""));

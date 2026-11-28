@@ -8,8 +8,8 @@ import { pgFtsDocument, initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 
+import type { MessageAIndexer } from "../../src/memory/sessions";
 import {
-  ftsSearchSql,
   ftsSnippetSql,
   ftsTerms,
   manualExcerpt,
@@ -17,12 +17,11 @@ import {
   SEARCH_ROLES,
   sessionIndexMessages,
   sessionMessageByRef,
-  sessionSearchFts,
   sessionSearchSnippets,
 } from "../../src/memory/sessions";
 import { astral, lireVecteurs } from "../vecteurs-moteur";
 
-import { degraderPleinTexte, rejouerRecherches, remplirSessions } from "./aides-sessions";
+import { degraderPleinTexte, retiredRow, rejouerRecherches, remplirSessions } from "./aides-sessions";
 import type { Reponse, SpecSessions } from "./aides-sessions";
 
 type Dialecte = "sqlite" | "postgres";
@@ -58,10 +57,9 @@ describe("termes et SQL de la recherche de sessions (vecteurs Python)", () => {
     }
   });
 
-  it("_fts_search_sql et _fts_snippet_sql identiques, texte et paramètres, sur les deux moteurs", () => {
+  it("_fts_snippet_sql identique, texte et paramètres, sur les deux moteurs", () => {
     expect(V.sql.length).toBeGreaterThan(50);
     for (const c of V.sql) {
-      expect(ftsSearchSql(c.tokens, c.uid, c.lim, c.dialecte), JSON.stringify(c)).toEqual(c.recherche);
       expect(ftsSnippetSql(c.tokens, c.uid, c.roles, c.lim, c.dialecte), JSON.stringify(c)).toEqual(
         c.extraits,
       );
@@ -69,8 +67,9 @@ describe("termes et SQL de la recherche de sessions (vecteurs Python)", () => {
   });
 
   it("_manual_excerpt (repli sans plein texte) identique, positions de la forme repliée appliquées au texte comme Python", () => {
+    // Rows whose content is not text (a number, a list…) are retired: the rows read come from a text column.
     for (const c of V.extraits)
-      if (!astral(c.contenu))
+      if (typeof c.contenu === "string" && !astral(c.contenu))
         expect(manualExcerpt(c.contenu, c.tokens), JSON.stringify(c.contenu).slice(0, 60)).toBe(c.extrait);
   });
 
@@ -107,8 +106,13 @@ describe("recherches sur une base SQLite remplie comme celle de Python", () => {
   it("mêmes lignes, mêmes extraits, même ordre, mêmes erreurs de type, sur chaque recherche", async () => {
     const reponses = await rejouerRecherches(t.base, V.spec.recherches);
     expect(reponses).toHaveLength(V.resultats.length);
-    reponses.forEach((r, i) => expect(r, JSON.stringify(V.spec.recherches[i])).toEqual(V.resultats[i]));
-    expect(reponses.some((r) => "valeur" in r && Array.isArray(r.valeur) && r.valeur.length > 0)).toBe(true);
+    reponses.forEach((r, i) => {
+      if (r !== null) expect(r, JSON.stringify(V.spec.recherches[i])).toEqual(V.resultats[i]);
+    });
+    expect(reponses.filter((r) => r === null).length).toBe(V.spec.recherches.filter(retiredRow).length);
+    expect(reponses.some((r) => r && "valeur" in r && Array.isArray(r.valeur) && r.valeur.length > 0)).toBe(
+      true,
+    );
   });
 
   it("plein texte absent : repli LIKE et extraits de repli identiques à Python", async () => {
@@ -116,7 +120,9 @@ describe("recherches sur une base SQLite remplie comme celle de Python", () => {
     try {
       await degraderPleinTexte(d.base);
       const reponses = await rejouerRecherches(d.base, V.spec.recherches);
-      reponses.forEach((r, i) => expect(r, JSON.stringify(V.spec.recherches[i])).toEqual(V.degrade[i]));
+      reponses.forEach((r, i) => {
+        if (r !== null) expect(r, JSON.stringify(V.spec.recherches[i])).toEqual(V.degrade[i]);
+      });
     } finally {
       await d.fermer();
     }
@@ -124,7 +130,7 @@ describe("recherches sur une base SQLite remplie comme celle de Python", () => {
 });
 
 /** Aucune recherche ne sort des lignes d'un autre compte : propriétaire par `ref` (id = rang dans le corpus + 1), ou par contenu et session pour les messages entiers de `fts`. */
-function sansFuite(recherches: SpecSessions["recherches"], reponses: Reponse[]): void {
+function sansFuite(recherches: SpecSessions["recherches"], reponses: (Reponse | null)[]): void {
   const proprietaire = (ref: number): unknown => V.spec.corpus[ref - 1]?.["user_id"];
   const appartient = (uid: number | null, l: { content?: string; session_id?: string }): boolean =>
     V.spec.corpus.some(
@@ -133,7 +139,7 @@ function sansFuite(recherches: SpecSessions["recherches"], reponses: Reponse[]):
     );
   reponses.forEach((r, i) => {
     const q = recherches[i];
-    if (!q || !("valeur" in r) || r.valeur === null) return;
+    if (!q || r === null || !("valeur" in r) || r.valeur === null) return;
     const lignes = Array.isArray(r.valeur) ? r.valeur : [r.valeur];
     for (const l of lignes as { ref?: number; content?: string; session_id?: string }[]) {
       if (typeof l.ref === "number") expect(proprietaire(l.ref), JSON.stringify(q)).toBe(q.uid);
@@ -162,7 +168,7 @@ describe.each(PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as co
       const reponses = await rejouerRecherches(t.base, V.spec.recherches);
       sansFuite(V.spec.recherches, reponses);
       const trouvees = reponses.filter(
-        (r) => "valeur" in r && Array.isArray(r.valeur) && r.valeur.length > 0,
+        (r) => r && "valeur" in r && Array.isArray(r.valeur) && r.valeur.length > 0,
       );
       expect(trouvees.length).toBeGreaterThan(100);
       const apres = await t.base.get<{ n: number }>("SELECT COUNT(*) AS n FROM session_messages");
@@ -184,19 +190,13 @@ describe.each(PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as co
       ];
       const reponses = await rejouerRecherches(
         t.base,
-        pieges.flatMap((query) => [
-          { type: "fts" as const, uid: 2, query },
-          { type: "snippets" as const, uid: 2, query },
-        ]),
+        pieges.flatMap((query) => [{ type: "snippets" as const, uid: 2, query }]),
       );
       sansFuite(
-        pieges.flatMap((query) => [
-          { type: "fts" as const, uid: 2, query },
-          { type: "snippets" as const, uid: 2, query },
-        ]),
+        pieges.flatMap((query) => [{ type: "snippets" as const, uid: 2, query }]),
         reponses,
       );
-      expect(reponses.every((r) => "valeur" in r)).toBe(true);
+      expect(reponses.every((r) => r !== null && "valeur" in r)).toBe(true);
       expect(Number((await t.base.get<{ n: number }>("SELECT COUNT(*) AS n FROM session_messages"))?.n)).toBe(
         V.spec.corpus.length,
       );
@@ -209,7 +209,7 @@ describe.each(PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as co
         const reponses = await rejouerRecherches(d.base, V.spec.recherches);
         sansFuite(V.spec.recherches, reponses);
         expect(
-          reponses.filter((r) => "valeur" in r && Array.isArray(r.valeur) && r.valeur.length > 0).length,
+          reponses.filter((r) => r && "valeur" in r && Array.isArray(r.valeur) && r.valeur.length > 0).length,
         ).toBeGreaterThan(50);
       } finally {
         await d.fermer();
@@ -229,12 +229,7 @@ describe("cas des tests pytest de l'index FTS5 (session_search_fts)", () => {
         "INSERT INTO users(username, pass_salt, pass_hash, created_at, settings_json) VALUES (?,?,?,?,?)",
         [nom, "s", "h", 0, "{}"],
       );
-    const ligne = (
-      user_id: number,
-      app: string,
-      session_id: string,
-      content: string,
-    ): Record<string, unknown> => ({
+    const ligne = (user_id: number, app: string, session_id: string, content: string): MessageAIndexer => ({
       user_id,
       app,
       session_id,
@@ -256,34 +251,26 @@ describe("cas des tests pytest de l'index FTS5 (session_search_fts)", () => {
     await t.fermer();
   });
 
-  it("aller-retour : un mot retrouve son message entier ; la recherche couvre chat et agentic ; requête vide ou blanche : rien", async () => {
-    const nginx = await sessionSearchFts(t.base, 1, "nginx", 10);
-    expect(nginx).toHaveLength(1);
-    expect(nginx[0]).toMatchObject({ app: "chat", content: "comment configurer le serveur nginx" });
-    const bananes = await sessionSearchFts(t.base, 1, "banane", 10);
+  it("aller-retour : un mot retrouve son message ; la recherche couvre chat et agentic ; requête vide ou blanche : rien", async () => {
+    const nginx = await sessionSearchSnippets(t.base, 1, "nginx");
+    expect(nginx.map((r) => [r.app, r.session_id])).toEqual([["chat", "c1"]]);
+    const bananes = await sessionSearchSnippets(t.base, 1, "banane");
     expect(new Set(bananes.map((r) => r.app))).toEqual(new Set(["chat", "agentic"]));
-    expect(await sessionSearchFts(t.base, 1, "", 10)).toEqual([]);
-    expect(await sessionSearchFts(t.base, 1, "   ", 10)).toEqual([]);
-    expect(await sessionSearchFts(t.base, null, "nginx", 10)).toEqual([]);
+    expect(await sessionSearchSnippets(t.base, 1, "")).toEqual([]);
+    expect(await sessionSearchSnippets(t.base, 1, "   ")).toEqual([]);
+    expect(await sessionSearchSnippets(t.base, null, "nginx")).toEqual([]);
   });
 
   it("la recherche est limitée au compte, une ref d'un autre compte est inconnue", async () => {
-    expect(await sessionSearchFts(t.base, 1, "alpha", 10)).toHaveLength(1);
-    expect(await sessionSearchFts(t.base, 2, "alpha", 10)).toHaveLength(1);
+    expect(await sessionSearchSnippets(t.base, 1, "alpha")).toHaveLength(1);
+    expect(await sessionSearchSnippets(t.base, 2, "alpha")).toHaveLength(1);
     const [autre] = await sessionSearchSnippets(t.base, 2, "alpha");
     expect(autre?.ref).toBeGreaterThan(0);
-    expect(await sessionMessageByRef(t.base, 1, autre?.ref)).toBeNull();
-    expect(await sessionMessageByRef(t.base, 2, autre?.ref)).toMatchObject({
+    expect(await sessionMessageByRef(t.base, 1, autre?.ref ?? 0)).toBeNull();
+    expect(await sessionMessageByRef(t.base, 2, autre?.ref ?? 0)).toMatchObject({
       content: "secret alpha",
       truncated: false,
     });
-  });
-
-  it("un compte qui n'est pas un entier : snippets et ref rendent vide comme Python, sans lever", async () => {
-    for (const uid of ["abc", [], {}] as unknown[]) {
-      expect(await sessionSearchSnippets(t.base, uid as number, "nginx")).toEqual([]);
-      expect(await sessionMessageByRef(t.base, uid as number, 1)).toBeNull();
-    }
   });
 
   it("un contenu blanc n'est pas indexé", async () => {

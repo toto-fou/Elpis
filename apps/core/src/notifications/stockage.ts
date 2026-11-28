@@ -1,22 +1,24 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/notifications/stockage.ts — centre de notifications par compte, chaque accès filtré par propriétaire (shared_infra/notifications/store.py). */
-import { entierOuNulPy, estChiffresPy, intPy, versFlottantPy, safeSlice } from "@elpis/common";
-import type { Base, Executeur, Ligne, Valeur } from "@elpis/db";
+import { versFlottantPy, safeSlice } from "@elpis/common";
+import type { Base, Executeur, Ligne } from "@elpis/db";
 
 import { maintenant } from "../chat/stockage";
+import { countRowSchema, cursorRowSchema, notificationRowSchema, readRows } from "./row-schema";
+import type { NotificationRow } from "./row-schema";
 
 /** Rétention par compte : la purge a lieu à chaque création. */
 export const MAX_PER_USER = 200;
 
 const COLONNES = "SELECT id, kind, title, body, ref_type, ref_id, read_at, created_at FROM notifications";
 
-/** `_as_sqlite_row` : `ref_id` texte numérique rendu entier comme SQLite le range ; horodatages en flottants Python. */
-function commeSqlite(l: Ligne): Ligne {
-  const v = l["ref_id"];
-  if (typeof v === "string" && estChiffresPy(v.replace(/^-+/u, ""))) l["ref_id"] = intPy(v);
-  for (const c of ["read_at", "created_at"])
-    if (typeof l[c] === "number") l[c] = versFlottantPy(l[c] as number);
-  return l;
+/** Row as the console reads it: instants are floats (a whole instant keeps its `.0`). */
+function toResponse(r: NotificationRow): Ligne {
+  return {
+    ...r,
+    read_at: r.read_at === null ? null : versFlottantPy(r.read_at),
+    created_at: versFlottantPy(r.created_at),
+  };
 }
 
 /** Insère la notification puis ne garde que les `MAX_PER_USER` plus récentes du compte ; rend l'id créé. */
@@ -62,41 +64,41 @@ export async function listNotifications(
 ): Promise<Ligne[]> {
   let lignes: Ligne[];
   if (beforeId !== null) {
-    const curseur = intPy(beforeId);
-    const ref = await x.get<{ created_at: Valeur }>(
-      "SELECT created_at FROM notifications WHERE owner_user_id=? AND id=?",
-      [ownerUserId, curseur],
-    );
+    const row = await x.get("SELECT created_at FROM notifications WHERE owner_user_id=? AND id=?", [
+      ownerUserId,
+      beforeId,
+    ]);
+    const ref = readRows(cursorRowSchema, row === undefined ? [] : [row])[0];
     lignes =
       ref !== undefined
         ? await x.all(
             `${COLONNES} WHERE owner_user_id=? AND (created_at<? OR (created_at=? AND id<?)) ` +
               "ORDER BY created_at DESC, id DESC LIMIT ?",
-            [ownerUserId, ref.created_at, ref.created_at, curseur, intPy(limit)],
+            [ownerUserId, ref.created_at, ref.created_at, beforeId, limit],
           )
         : await x.all(
             `${COLONNES} WHERE owner_user_id=? AND id<? ORDER BY created_at DESC, id DESC LIMIT ?`,
-            [ownerUserId, curseur, intPy(limit)],
+            [ownerUserId, beforeId, limit],
           );
   } else {
     lignes = await x.all(`${COLONNES} WHERE owner_user_id=? ORDER BY created_at DESC, id DESC LIMIT ?`, [
       ownerUserId,
-      intPy(limit),
+      limit,
     ]);
   }
-  return lignes.map(commeSqlite);
+  return readRows(notificationRowSchema, lignes).map(toResponse);
 }
 
-/** Ne garde que les `keep` plus récentes d'une source (`refType`/`refId`) du compte ; `keep` illisible ou ≤ 0 : rien. */
+/** Keeps only the `keep` most recent notifications of one source (`refType`/`refId`) of the account; `keep` ≤ 0 removes nothing. */
 export async function pruneRefNotifications(
   x: Executeur,
   ownerUserId: number,
   refType: string,
   refId: number | string,
-  keep: unknown,
+  keep: number,
 ): Promise<number> {
-  const garder = entierOuNulPy(keep);
-  if (garder === null || garder <= 0) return 0;
+  const garder = Math.trunc(keep);
+  if (!(garder > 0)) return 0;
   const r = await x.run(
     "DELETE FROM notifications WHERE owner_user_id=? AND ref_type=? AND ref_id=? " +
       "AND id NOT IN (SELECT id FROM (SELECT id FROM notifications WHERE owner_user_id=? " +
@@ -107,11 +109,10 @@ export async function pruneRefNotifications(
 }
 
 export async function countUnread(x: Executeur, ownerUserId: number): Promise<number> {
-  const r = await x.get<{ n: unknown }>(
-    "SELECT COUNT(*) AS n FROM notifications WHERE owner_user_id=? AND read_at IS NULL",
-    [ownerUserId],
-  );
-  return intPy(r?.n ?? 0);
+  const r = await x.get("SELECT COUNT(*) AS n FROM notifications WHERE owner_user_id=? AND read_at IS NULL", [
+    ownerUserId,
+  ]);
+  return r === undefined ? 0 : countRowSchema.parse(r).n;
 }
 
 export async function markRead(x: Executeur, ownerUserId: number, notifId: number): Promise<boolean> {

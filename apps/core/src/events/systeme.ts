@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/events/systeme.ts — bus système en mémoire (`SystemEvents`) : diffusion, logs staff, notifications par compte. */
-import { ErreurPython, intPy, pyJsonDumps, strPy, veritePy, warnThrottled } from "@elpis/common";
+import { pyJsonDumps, warnThrottled } from "@elpis/common";
 
 import type { Journal } from "../journal";
 import { ABANDON, DELAI, FileAttente } from "./file";
@@ -47,7 +47,7 @@ export interface OptionsDiffusion {
 /** Ligne du journal JSONL commun (`access_logging.write_event`) ; `live: false` la garde hors de la console staff. */
 export interface LigneJournal {
   level: string;
-  category: unknown;
+  category: string;
   message: string;
   logger: string;
   extras?: Readonly<Record<string, unknown>> | null;
@@ -77,16 +77,15 @@ function cle(message: Message, nom: string, defaut: unknown): unknown {
   return Object.hasOwn(message, nom) ? message[nom] : defaut;
 }
 
-/** `int(data.get("user_id"))` d'une notification ; `null` si absent ou illisible. */
+/** The account an account-scoped event is for: `data.user_id`, a whole number; `null` when absent or not one. */
 function destinataire(message: Message): number | null {
-  const data = dict(message["data"]);
-  if (data === undefined) return null;
-  try {
-    return intPy(data["user_id"] ?? null);
-  } catch (e) {
-    if (!(e instanceof ErreurPython)) throw e;
-    return null;
-  }
+  const uid = dict(message["data"])?.["user_id"];
+  return typeof uid === "number" && Number.isSafeInteger(uid) ? uid : null;
+}
+
+/** Text of a log event field; absent, empty or not text gives `fallback`. */
+function logText(v: unknown, fallback: string): string {
+  return typeof v === "string" && v !== "" ? v : fallback;
 }
 
 /** Événements remis au seul compte de `data.user_id` : notifications, jobs et réveils des tâches de fond, indexation RAG. */
@@ -251,9 +250,9 @@ export class SystemEvents {
       });
       try {
         this.options.ecrireJournal?.({
-          level: strPy(veritePy(message["level"]) ? message["level"] : "INFO").toUpperCase(),
-          category: veritePy(message["category"]) ? message["category"] : "app",
-          message: strPy(cle(message, "message", "")),
+          level: logText(message["level"], "INFO").toUpperCase(),
+          category: logText(message["category"], "app"),
+          message: typeof message["message"] === "string" ? message["message"] : "",
           logger: "system_events",
         });
       } catch (e) {

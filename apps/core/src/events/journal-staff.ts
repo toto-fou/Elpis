@@ -2,9 +2,10 @@
 /** apps/core/src/events/journal-staff.ts — journal JSONL commun relayé en direct au staff (`_staff_log_tail_loop`). */
 import { open, stat } from "node:fs/promises";
 
-import { bestEffort, isErrno, strPy, veritePy } from "@elpis/common";
+import { bestEffort, isErrno, warnThrottled } from "@elpis/common";
 
 import type { Journal } from "../journal";
+import { staffLogLineSchema } from "./log-line-schema";
 import type { Message, SystemEvents } from "./systeme";
 
 export const STAFF_LOG_POLL_MS = 250;
@@ -13,14 +14,22 @@ function cle(rec: Message, nom: string, defaut: unknown): unknown {
   return Object.hasOwn(rec, nom) ? rec[nom] : defaut;
 }
 
-/** Ligne du journal → événement `log` de la console ; `null` pour une ligne forensique (`"live": false`). */
+/** A journal line as the console's `log` event; `null` for a forensic line (`"live": false`) or one whose `live`, `service`, `category` or `message` does not read (one warning). */
 export function logRecordToEvent(rec: Message): Message | null {
-  if (!veritePy(cle(rec, "live", true))) return null;
-  const service = strPy(cle(rec, "service", "?"));
-  const categorie = strPy(cle(rec, "category", "?"));
+  const line = staffLogLineSchema.safeParse(rec);
+  if (!line.success) {
+    warnThrottled(
+      "[events] staff log line skipped",
+      new Error(`unreadable at ${line.error.issues[0]?.path.join(".") ?? "?"}`),
+    );
+    return null;
+  }
+  if (!line.data.live) return null;
+  const service = line.data.service ?? "?";
+  const categorie = line.data.category ?? "?";
   return {
     type: "log",
-    message: `[${service}/${categorie}] ${strPy(cle(rec, "message", ""))}`,
+    message: `[${service}/${categorie}] ${line.data.message ?? ""}`,
     level: cle(rec, "level", "INFO"),
     category: cle(rec, "category", null),
     service: cle(rec, "service", null),

@@ -6,15 +6,9 @@ import { randomBytes } from "node:crypto";
 import {
   bestEffort,
   dormirMs,
-  ErreurPython,
   estErreurAnnulation,
-  floatPy,
-  intPy,
   pyJsonDumps,
   pyJsonLoads,
-  strPy,
-  texteOu,
-  veritePy,
   versFlottantPy,
   warnThrottled,
   safeSlice,
@@ -24,6 +18,7 @@ import { TABLES } from "@elpis/db";
 import type { Executeur, Valeur } from "@elpis/db";
 
 import { journal } from "../journal";
+import { timingsSchema } from "./run-schema";
 
 const log = journal("uvicorn.error");
 
@@ -37,14 +32,12 @@ const SOURCES: Readonly<Record<string, readonly string[]>> = {
   image: [],
 };
 const FICHIERS_MAX = 10000;
-export const ECHANTILLON_S = 10.0;
 const TEXTE_MAX = 191;
 /** Une exécution « running » plus vieille que ceci est tenue pour perdue par l'entretien. */
 export const RUNNING_STALE_S = 24 * 3600;
 
 let horloge: () => number = () => Date.now() / 1000;
 let base: Executeur | null = null;
-let echantillonneur: ((uid: number) => Promise<{ cpu_pct?: unknown; mem_mb?: unknown } | null>) | null = null;
 let dormir: (s: number, signal: AbortSignal) => Promise<void> = (s, signal) =>
   dormirMs(s * 1000, signal).catch((e: unknown) => {
     if (!estErreurAnnulation(e)) throw e;
@@ -53,13 +46,6 @@ let dormir: (s: number, signal: AbortSignal) => Promise<void> = (s, signal) =>
 /** Base où s'écrivent les lignes (`null` : aucune écriture, mesures en mémoire seulement). */
 export function installerBaseExecutions(x: Executeur | null): void {
   base = x;
-}
-
-/** `running_container_stats(uid)` des exécuteurs de la sandbox ; absent, rien n'est échantillonné. */
-export function installerEchantillonneurBac(
-  f: ((uid: number) => Promise<{ cpu_pct?: unknown; mem_mb?: unknown } | null>) | null,
-): void {
-  echantillonneur = f;
 }
 
 /** Tests : horloge logique et attente des relances. */
@@ -75,16 +61,9 @@ export function newRunId(kind: string, suffix = ""): string {
   return `${kind}-${suffix || randomBytes(8).toString("hex")}`;
 }
 
-/** `int(v or 0)`, négatif ou illisible ramené à 0. */
-function entier(v: unknown): number {
-  let n: number;
-  try {
-    n = intPy(veritePy(v) ? v : 0);
-  } catch (e) {
-    if (!(e instanceof ErreurPython)) throw e;
-    return 0;
-  }
-  return n > 0 ? n : 0;
+/** A count to add: whole and never negative; a value that is not finite adds nothing. */
+function counter(n: number): number {
+  return Number.isFinite(n) ? Math.max(0, Math.trunc(n)) : 0;
 }
 
 export class Execution {
@@ -143,46 +122,44 @@ export class Execution {
   addUsage(o: {
     source: string;
     status: string;
-    input_tokens?: unknown;
-    output_tokens?: unknown;
-    cache_read_tokens?: unknown;
-    cache_creation_tokens?: unknown;
-    thinking_tokens?: unknown;
-    tool_tokens?: unknown;
+    input_tokens?: number;
+    output_tokens?: number;
+    cache_read_tokens?: number;
+    cache_creation_tokens?: number;
+    thinking_tokens?: number;
+    tool_tokens?: number;
     error_kind?: string;
   }): void {
-    this.input_tokens += entier(o.input_tokens);
-    this.output_tokens += entier(o.output_tokens);
-    this.cache_read_tokens += entier(o.cache_read_tokens);
-    this.cache_creation_tokens += entier(o.cache_creation_tokens);
-    this.thinking_tokens += entier(o.thinking_tokens);
-    this.tool_tokens += entier(o.tool_tokens);
+    this.input_tokens += counter(o.input_tokens ?? 0);
+    this.output_tokens += counter(o.output_tokens ?? 0);
+    this.cache_read_tokens += counter(o.cache_read_tokens ?? 0);
+    this.cache_creation_tokens += counter(o.cache_creation_tokens ?? 0);
+    this.thinking_tokens += counter(o.thinking_tokens ?? 0);
+    this.tool_tokens += counter(o.tool_tokens ?? 0);
     if ((SOURCES[this.kind] ?? []).includes(o.source)) {
       this.statutLlm = (o.status || "ok").trim() || "ok";
       if (o.error_kind) this.error_kind = safeSlice(o.error_kind, 0, 120);
     }
   }
 
-  /** Un appel LLM abouti : `timings` de llama.cpp (`prompt_ms`, `predicted_ms`) quand le moteur les donne. */
+  /** A completed LLM call: the engine's `timings` (`prompt_ms`, `predicted_ms`) when it sends them; a report that does not read counts the call and no duration. */
   addLlmCall(timings: unknown): void {
-    const t: Dict =
-      timings !== null && typeof timings === "object" && !Array.isArray(timings) ? (timings as Dict) : {};
     this.llm_calls += 1;
-    for (const [cle, attr] of [
-      ["prompt_ms", "prefill_ms"],
-      ["predicted_ms", "decode_ms"],
-    ] as const) {
-      try {
-        const v = t[cle];
-        this[attr] += Math.max(0, intPy(floatPy(veritePy(v) ? v : 0)));
-      } catch (e) {
-        if (!(e instanceof ErreurPython)) throw e;
-      }
+    if (timings === null || timings === undefined) return;
+    const t = timingsSchema.safeParse(timings);
+    if (!t.success) {
+      warnThrottled(
+        "[executions] engine timings",
+        new Error(`report ignored, unreadable at ${t.error.issues[0]?.path.join(".") || "(root)"}`),
+      );
+      return;
     }
+    this.prefill_ms += counter(t.data.prompt_ms ?? 0);
+    this.decode_ms += counter(t.data.predicted_ms ?? 0);
   }
 
-  addWait(ms: unknown): void {
-    this.wait_ms += entier(ms);
+  addWait(ms: number): void {
+    this.wait_ms += counter(ms);
   }
 
   addToolCall(category: string, status: string): void {
@@ -198,13 +175,6 @@ export class Execution {
       const p = f !== null && typeof f === "object" && !Array.isArray(f) ? (f as Dict)["path"] : f;
       if (typeof p === "string" && p && this.fichiers.size < FICHIERS_MAX) this.fichiers.add(p);
     }
-  }
-
-  noteSandbox(cpuPct: unknown, memMb: unknown): void {
-    if (cpuPct !== null && cpuPct !== undefined)
-      this.sandbox_cpu_peak = Math.max(this.sandbox_cpu_peak ?? 0, floatPy(cpuPct));
-    if (memMb !== null && memMb !== undefined)
-      this.sandbox_mem_peak_mb = Math.max(this.sandbox_mem_peak_mb ?? 0, floatPy(memMb));
   }
 
   /** Pose l'issue (la première l'emporte) : celle donnée, sinon celle du dernier tour LLM de la source du propriétaire, sinon `ok`. */
@@ -310,7 +280,7 @@ export async function upsertRun(row: Record<string, Valeur>, x: Executeur | null
     );
     return true;
   } catch (e) {
-    log.debug(`[runs] écriture de ${strPy(row["id"])} impossible (non bloquant) : ${String(e)}`);
+    log.debug(`[runs] écriture de ${String(row["id"])} impossible (non bloquant) : ${String(e)}`);
     return false;
   }
 }
@@ -354,38 +324,15 @@ export async function markLostRuns(x: Executeur, maxAgeS: number = RUNNING_STALE
   }
 }
 
-/** Pics CPU / RAM de la sandbox du compte toutes les `ECHANTILLON_S` ; une mesure lente est abandonnée. */
-async function echantillonner(e: Execution, signal: AbortSignal): Promise<void> {
-  const uid = Math.trunc(e.user_id ?? 0);
-  while (!signal.aborted) {
-    await dormir(ECHANTILLON_S, signal);
-    if (signal.aborted || echantillonneur === null) return;
-    try {
-      const st = await Promise.race([
-        echantillonneur(uid),
-        new Promise<null>((ok) => {
-          const t = setTimeout(() => ok(null), ECHANTILLON_S * 1000);
-          t.unref();
-        }),
-      ]);
-      if (st) e.noteSandbox(st.cpu_pct, st.mem_mb);
-    } catch (err) {
-      if (signal.aborted || estErreurAnnulation(err)) return;
-      warnThrottled("[executions] sandbox sampling failed", err);
-    }
-  }
-}
-
 export interface OptionsPortee {
   runId?: string;
-  userId?: unknown;
-  chatId?: unknown;
+  userId?: number | null;
+  chatId?: string;
   routineId?: number | null;
   /** `undefined` : l'exécution englobante. */
   parentId?: string | null;
   model?: string;
   engine?: string;
-  sampleSandbox?: boolean;
 }
 
 function estDelai(e: unknown): boolean {
@@ -399,32 +346,20 @@ export async function runScope<T>(
   fn: (e: Execution) => Promise<T>,
 ): Promise<T> {
   const parent = currentRun();
-  let uid: number | null = null;
-  if (o.userId !== null && o.userId !== undefined)
-    try {
-      uid = intPy(o.userId);
-    } catch (e) {
-      if (!(e instanceof ErreurPython)) throw e;
-      uid = null;
-    }
+  const uid = o.userId ?? null;
   const e = new Execution({
     id: o.runId || newRunId(kind),
     kind,
     user_id: uid,
-    chat_id: texteOu(o.chatId, ""),
+    chat_id: o.chatId ?? "",
     routine_id: o.routineId ?? null,
     parent_id: o.parentId === undefined ? (parent?.id ?? "") : (o.parentId ?? ""),
     model: o.model ?? "",
     engine: o.engine ?? "",
   });
-  const arret = new AbortController();
   try {
     return await courante.run(e, async () => {
       e.ecrire();
-      if ((o.sampleSandbox ?? true) && uid && parent === null)
-        void echantillonner(e, arret.signal).catch((err: unknown) =>
-          warnThrottled("[executions] sandbox sampler stopped", err),
-        );
       return fn(e);
     });
   } catch (err) {
@@ -433,7 +368,6 @@ export async function runScope<T>(
     else e.finish("error");
     throw err;
   } finally {
-    arret.abort();
     e.finish();
     e.ecrire(true);
   }

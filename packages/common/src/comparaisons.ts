@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
-/** packages/common/src/comparaisons.ts — `==`, `<` et `sorted` de Python sur des valeurs JSON (`1 == 1.0 == True`, textes par points de code). */
-import { estDict, nomTypePy } from "./dict";
-import { FlottantPy, comparePointsDeCode } from "./json";
-import { ErreurPython } from "./python";
+/** packages/common/src/comparaisons.ts — Python's `==` on JSON values (`1 == 1.0 == True`). */
+import { estDict } from "./dict";
+import { FlottantPy } from "./json";
 
 function nombrePy(v: unknown): number | bigint | null {
   if (typeof v === "boolean") return v ? 1 : 0;
@@ -31,33 +30,4 @@ export function egalPy(a: unknown, b: unknown): boolean {
     return ka.every((k) => Object.hasOwn(b, k) && egalPy(a[k], b[k]));
   }
   return false;
-}
-
-/** `a < b` de Python : nombres entre eux, textes par points de code, listes dans l'ordre ; TypeError sinon. */
-export function inferieurPy(a: unknown, b: unknown): boolean {
-  const na = nombrePy(a);
-  const nb = nombrePy(b);
-  if (na !== null && nb !== null) return na < nb;
-  if (typeof a === "string" && typeof b === "string") return comparePointsDeCode(a, b) < 0;
-  if (Array.isArray(a) && Array.isArray(b)) {
-    for (let i = 0; i < Math.min(a.length, b.length); i++)
-      if (!egalPy(a[i], b[i])) return inferieurPy(a[i], b[i]);
-    return a.length < b.length;
-  }
-  throw new ErreurPython(
-    "TypeError",
-    `'<' not supported between instances of '${nomTypePy(a)}' and '${nomTypePy(b)}'`,
-  );
-}
-
-/** `sorted(liste, key=cle, reverse=…)` : tri stable, comparaisons de Python. */
-export function trierPy<T>(liste: T[], cle: (x: T) => unknown, inverse = false): T[] {
-  const cles = liste.map((x, i) => ({ x, k: cle(x), i }));
-  cles.sort((p, q) => {
-    const [a, b] = inverse ? [q.k, p.k] : [p.k, q.k];
-    if (inferieurPy(a, b)) return -1;
-    if (inferieurPy(b, a)) return 1;
-    return 0;
-  });
-  return cles.map((c) => c.x);
 }

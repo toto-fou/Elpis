@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/common/src/nombres.ts — arrondis et écritures de nombres de Python (`round`, `f"{x:.nf}"`), exacts sur la valeur binaire ; `int(x)` exact et `float(x)` strict. */
-import { FlottantPy } from "./json";
-import { ErreurPython, floatPy, intPy } from "./python";
+/** packages/common/src/nombres.ts — Python's number rounding and fixed writing (`round`, `f"{x:.nf}"`), exact on the binary value. */
 
 /** Valeur exacte d'un double fini et positif : `mantisse × 2^exposant`. */
 function decomposer(x: number): { mantisse: bigint; exposant: number } {
@@ -56,25 +54,4 @@ export function arrondiPy(x: number, n: number): number {
       : Number(entierArrondi(Math.abs(x), n) * (n === 0 ? 1n : 10n ** BigInt(-n)));
   if (!Number.isFinite(valeur)) throw new RangeError("rounded value too large to represent");
   return x < 0 || Object.is(x, -0) ? -valeur : valeur;
-}
-
-/** `int(x)` : un entier hors des entiers sûrs de JS reste exact (bigint), comme en Python. */
-export function entierExactPy(v: unknown): number | bigint {
-  if (typeof v === "bigint") return v;
-  if (v instanceof FlottantPy) return entierExactPy(v.valeur);
-  if (typeof v === "number" && Number.isFinite(v)) {
-    const t = Math.trunc(v);
-    return Number.isSafeInteger(t) ? t + 0 : BigInt(t);
-  }
-  return intPy(v);
-}
-
-/** `float(x)` : un entier trop grand pour un double lève OverflowError, comme Python. */
-export function flottantStrictPy(v: unknown): number {
-  if (typeof v === "bigint") {
-    const x = Number(v);
-    if (!Number.isFinite(x)) throw new ErreurPython("OverflowError", "int too large to convert to float");
-    return x;
-  }
-  return floatPy(v);
 }

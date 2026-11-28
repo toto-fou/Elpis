@@ -27,7 +27,6 @@ export {
   estChiffresPy,
   estEntierPy,
   estErreurPython,
-  findPy,
   floatPy,
   intPy,
   longueurPy,
@@ -38,13 +37,11 @@ export {
   nonVidePy,
   prefixePy,
   reprPy,
-  rfindPy,
   rstripPy,
   splitlinesPy,
   splitPy,
   stripPy,
   strPy,
-  suffixePy,
   texteUtf8,
   utf8Remplace,
   veritePy,
@@ -62,25 +59,20 @@ export {
   urlunsplit,
 } from "./url";
 export type { UrlDecoupee, UrlParsee } from "./url";
-export { arrondiEntierPy, arrondiPy, entierExactPy, fixePy, flottantStrictPy } from "./nombres";
+export { arrondiEntierPy, arrondiPy, fixePy } from "./nombres";
 export {
   cleHashPy,
-  contientPy,
   copieProfondePy,
   copieDict,
-  dictOuVide,
-  dictPy,
   ErreurCle,
   estDict,
   exigerDict,
   getOu,
   getPy,
   inPy,
-  itemPy,
   iterExige,
   iterPy,
   lire,
-  mettreAJourPy,
   nomTypePy,
   objetNu,
   ouPy,
@@ -104,7 +96,6 @@ export { formatGabarit } from "./format";
 export { casefoldPy, nfcPy, sansAccentsPy } from "./unicode";
 export {
   decoderUtf8,
-  decoderUtf8IgnorePy,
   decoderUtf8Py,
   ErreurDecodage,
   estDossierPy,
@@ -134,7 +125,7 @@ export {
   groupeDonnees,
   modePartage,
 } from "./droits";
-export { egalPy, inferieurPy, trierPy } from "./comparaisons";
+export { egalPy } from "./comparaisons";
 export { JSONDecodeError, jsonLoads, rawDecodePy } from "./json-brut";
 export { motifPy } from "./motifs";
 export { FICHIERS_CONNUS, guessTypePy, TypesMime } from "./mimetypes";

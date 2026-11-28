@@ -227,32 +227,6 @@ export function lowerPy(s: string): string {
   return sortie + s.slice(debut).toLowerCase();
 }
 
-/** `s[-n:]` en points de code (`n` nul : tout le texte, comme `s[-0:]`). */
-export function suffixePy(s: string, n: number): string {
-  if (n <= 0) return n === 0 ? s : Array.from(s).slice(-n).join("");
-  let debut = s.length;
-  for (let compte = 0; compte < n && debut > 0; compte++) {
-    const c = s.charCodeAt(debut - 1);
-    debut -=
-      c >= 0xdc00 && c <= 0xdfff && debut >= 2 && (s.charCodeAt(debut - 2) & 0xfc00) === 0xd800 ? 2 : 1;
-  }
-  return s.slice(debut);
-}
-
-function indexEnPoints(s: string, unites: number): number {
-  return unites < 0 ? -1 : longueurPy(s.slice(0, unites));
-}
-
-/** `s.find(sous)` : index en points de code, -1 si absente. */
-export function findPy(s: string, sous: string): number {
-  return indexEnPoints(s, s.indexOf(sous));
-}
-
-/** `s.rfind(sous)` : dernier index en points de code, -1 si absente. */
-export function rfindPy(s: string, sous: string): number {
-  return indexEnPoints(s, s.lastIndexOf(sous));
-}
-
 /** `isinstance(v, int)` : booléen, entier JS ou bigint ; un `FlottantPy` est un float. */
 export function estEntierPy(v: unknown): boolean {
   return typeof v === "boolean" || typeof v === "bigint" || (typeof v === "number" && Number.isInteger(v));

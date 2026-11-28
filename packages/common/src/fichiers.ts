@@ -44,36 +44,6 @@ function sequenceUtf8(premier: number): [number, number, number] | null {
   return null;
 }
 
-/** `octets.decode("utf-8", errors="ignore")` : chaque sous-partie maximale invalide est retirée, comme le décodeur de CPython. */
-export function decoderUtf8IgnorePy(octets: Buffer): string {
-  const morceaux: string[] = [];
-  let debut = 0;
-  let i = 0;
-  while (i < octets.length) {
-    const b = octets[i] ?? 0;
-    if (b < 0x80) {
-      i++;
-      continue;
-    }
-    const seq = sequenceUtf8(b);
-    let k = 1;
-    while (seq && k < seq[0] && i + k < octets.length) {
-      const c = octets[i + k] ?? 0;
-      if (k === 1 ? c < seq[1] || c > seq[2] : c < 0x80 || c > 0xbf) break;
-      k++;
-    }
-    if (seq && k === seq[0]) {
-      i += k;
-      continue;
-    }
-    morceaux.push(octets.subarray(debut, i).toString("utf8"));
-    i += k;
-    debut = i;
-  }
-  morceaux.push(octets.subarray(debut).toString("utf8"));
-  return morceaux.join("");
-}
-
 /** `octets.decode("utf-8")` strict ; l'erreur porte le message de `UnicodeDecodeError`. */
 export function decoderUtf8Py(octets: Buffer): string {
   try {

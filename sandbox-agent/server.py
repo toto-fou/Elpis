@@ -3535,8 +3535,8 @@ class _Gestionnaire(BaseHTTPRequestHandler):
             attendue = self._corps_json().get("if_version")
             if attendue and attendue != VERSION:         # déjà remplacé par un autre
                 raise Refus(409, "changed", "version différente", version=VERSION)
+            threading.Thread(target=self.server.shutdown, daemon=True).start()   # before the reply: a client that hangs up early must not cancel the stop
             self._json(200, {"ok": True})
-            threading.Thread(target=self.server.shutdown, daemon=True).start()
         else:
             raise Refus(404, "unknown_route", f"{self.command} {route}")
 

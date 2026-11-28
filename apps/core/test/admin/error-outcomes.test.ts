@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/admin/error-outcomes.test.ts — status and body the console gives for the refusals it raises as errors: backup secrets, a config section of the wrong shape, an unreadable reply of the tool host. */
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
-import { config, invalidateConfigCache } from "@elpis/config";
+import { config, invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { controleSante, listerConteneurs } from "../../src/admin/executeurs";
@@ -35,7 +37,7 @@ async function requete(methode: "GET" | "POST", url: string, corps?: unknown) {
   const r = await core.app.inject({
     method: methode,
     url,
-    headers: { cookie },
+    headers: { cookie, "x-elpis-console": "1" },
     ...(corps === undefined ? {} : { payload: corps as object }),
   });
   return { statut: r.statusCode, corps: r.body };
@@ -100,5 +102,25 @@ describe("tool host reply that is not an object", () => {
       statut: 500,
       corps: "Internal Server Error",
     });
+  });
+});
+
+describe("backup download of a file with an impossible date", () => {
+  it("400 with the out-of-bounds sentence, and no archive is served", async () => {
+    const racine = mkdtempSync(join(tmpdir(), "elpis-backup-date-"));
+    mkdirSync(join(racine, "user_db"));
+    const fichier = join(racine, "user_db", "lointain.txt");
+    writeFileSync(fichier, "x");
+    utimesSync(fichier, 1e13, 1e13);
+    const restaurer = surchargerConfig({ PROJECT_ROOT: racine });
+    try {
+      expect(await requete("GET", "/api/admin/backup?scope=db")).toEqual({
+        statut: 400,
+        corps: '{"detail":"Paramètre hors bornes."}',
+      });
+    } finally {
+      restaurer();
+      rmSync(racine, { recursive: true, force: true });
+    }
   });
 });

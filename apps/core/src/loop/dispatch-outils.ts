@@ -63,7 +63,7 @@ import { looksLikePureToolCallText, stripToolCallMarkup, TOOL_MARKUP_TRACE_RE } 
 import type { AppelTexte } from "./analyse-appels";
 import { resultIsToolFailure } from "./contrat-resultat";
 import { emit } from "./evenements";
-import { comparableText, flagArg, textArg } from "./call-arguments";
+import { textOf, flagArg, textArg } from "./call-arguments";
 import { executeToolBatch } from "./execution-outils";
 import type { RappelsOutil } from "./execution-outils";
 import {
@@ -322,7 +322,7 @@ const CYCLE_DECAY_ITERS = 15;
 export function actionCycleSignature(toolName: string, args: Dict, frameSig: string): string {
   const parts = CYCLE_ARG_KEYS.filter(
     (k) => Object.hasOwn(args, k) && args[k] !== null && args[k] !== "",
-  ).map((k) => `${k}=${comparableText(args[k])}`);
+  ).map((k) => `${k}=${textOf(args[k])}`);
   return `${toolName || ""}|${parts.join(",")}|${frameSig || ""}`;
 }
 
@@ -974,7 +974,7 @@ export function openTextRound(
     }
   }
   o.calls.forEach(([nom, brut], idx) => {
-    const toolName = typeof nom === "string" ? nom : "";
+    const toolName = textOf(nom);
     let callId = `legacy_${o.iteration}_${idx}`;
     if (vus.has(callId)) callId = `${callId}_${tokenHex(3)}`;
     vus.add(callId);
@@ -1206,7 +1206,7 @@ export async function runToolBatch(
         if (gabarit)
           contenu = formatGabarit(gabarit, {
             tool: toolName,
-            result: typeof contenu === "string" ? contenu : "",
+            result: textOf(contenu),
           });
       });
     }

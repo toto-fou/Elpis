@@ -17,8 +17,8 @@ export function flagArg(args: Dict, key: string): boolean {
   return r.success && r.data;
 }
 
-/** An argument as the text loop detection compares: text as written, a number or boolean in JSON form, anything else as JSON text. */
-export function comparableText(v: unknown): string {
+/** A value as text: text as written, anything else as its JSON text (nothing is lost). */
+export function textOf(v: unknown): string {
   if (typeof v === "string") return v;
   if (typeof v === "bigint") return String(v);
   return JSON.stringify(v) ?? "";

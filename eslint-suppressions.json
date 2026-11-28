@@ -16,7 +16,7 @@
   },
   "apps/core/src/accounts/reglages.ts": {
     "elpis/no-python-shim": {
-      "count": 12
+      "count": 10
     }
   },
   "apps/core/src/accounts/routes-jetons.ts": {
@@ -435,11 +435,6 @@
   "apps/core/src/git/http.ts": {
     "elpis/no-python-shim": {
       "count": 4
-    }
-  },
-  "apps/core/src/git/pr.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
     }
   },
   "apps/core/src/git/resolveur.ts": {
@@ -1197,7 +1192,7 @@
   },
   "apps/core/src/tools/builtin/task/roster.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 3
     }
   },
   "apps/core/src/tools/builtin/task/tour.ts": {
@@ -1217,7 +1212,7 @@
   },
   "apps/core/src/tools/mcp/clients.ts": {
     "elpis/no-python-shim": {
-      "count": 8
+      "count": 7
     }
   },
   "apps/core/src/tools/mcp/en-processus.ts": {
@@ -2236,7 +2231,7 @@
   },
   "apps/toolhost/src/files/aides.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 2
     }
   },
   "apps/toolhost/src/files/archives.ts": {

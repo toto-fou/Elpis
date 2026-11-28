@@ -149,8 +149,10 @@ describe("agents du compte et définition (vecteurs Python)", () => {
   });
 
   it("normMaxIters : tout ce qui n'est pas un entier utilisable donne null, un infini aussi", () => {
-    for (const v of ["abc", Number.NaN, [], {}, "1e3", Infinity, -Infinity]) expect(T.normMaxIters(v), String(v)).toBeNull();
-    expect(T.validateCustomAgents([{ name: "explore", max_iters: Infinity }], [])[0]).not.toHaveProperty("max_iters");
+    for (const v of ["abc", Number.NaN, [], {}, "1e3", Infinity, -Infinity])
+      expect(T.normMaxIters(v), String(v)).toBeNull();
+    expect(T.validateCustomAgents([{ name: "explore", max_iters: Infinity }], [])[0]).not.toHaveProperty(
+      "max_iters",
+    );
   });
-});
 });

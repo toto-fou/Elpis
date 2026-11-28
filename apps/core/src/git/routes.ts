@@ -1,17 +1,12 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/git/routes.ts — `/api/git/connectors*` : comptes git du compte et leur portée (tout l'hôte, une organisation ou un dépôt), jeton en écriture seule dans le coffre « Secrets », test et dépôts côté serveur sous garde SSRF (shared_infra/git/routes.py). */
-import {
-  copieDict,
-  getPy,
-  HttpError,
-  inPy,
-  poserCle,
-  strPy,
-  urlsplit,
-  veritePy,
-  safeSlice,
-} from "@elpis/common";
+import { copieDict, getPy, HttpError, poserCle, urlsplit, veritePy, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
+import {
+  schemaCorpsAnalyseUrlGit,
+  schemaCorpsConnecteurGit,
+  schemaCorpsMajConnecteurGit,
+} from "@elpis/contracts";
 import type { CodeErreurSecret } from "@elpis/contracts";
 import type { Base } from "@elpis/db";
 import type { auditEvent } from "@elpis/security";
@@ -19,7 +14,6 @@ import type { Resolveur } from "@elpis/security";
 import { cleServeurGit } from "@elpis/sandbox/shared";
 import type { FastifyRequest } from "fastify";
 
-import { textePy } from "../accounts/aides";
 import {
   cheminDeLUrl,
   cheminPourType,
@@ -46,7 +40,7 @@ import type { Famille } from "../routes";
 import { refusDeCle } from "../secrets/erreurs";
 import { cheminCouvre, cheminDepot } from "../secrets/portee";
 import { utilisateur } from "../accounts/routes";
-import { corpsJsonValeurs, entrees, py, reponseJsonPy } from "@elpis/http";
+import { intParam, parseBody, parseParams } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 
 const MAX = 200;
@@ -61,13 +55,13 @@ export interface DependancesGit {
   readonly auditer?: typeof auditEvent;
 }
 
-/** `_clean` : `str(s)` (None = ""), blancs retirés, `n` points de code au plus. */
-function nettoyer(s: unknown, n = MAX): string {
-  return safeSlice((s === null || s === undefined ? "" : strPy(s)).trim(), 0, n);
+/** `_clean`: absent or `null` is "", blanks trimmed, at most `n` code points. */
+function nettoyer(s: string | null | undefined, n = MAX): string {
+  return safeSlice((s ?? "").trim(), 0, n);
 }
 
 function cid(req: FastifyRequest): number {
-  return entrees(req, { path: { cid: py.int() } }).path.cid;
+  return parseParams(req, { path: { cid: intParam() } }).path.cid;
 }
 
 /** Garde SSRF commune au test et aux dépôts : seul l'hôte ENREGISTRÉ sort du réseau public, jamais vers la boucle ni le lien local ; non résolu, refusé avant toute requête. */
@@ -115,9 +109,9 @@ const REFUS_COFFRE: Readonly<Partial<Record<CodeErreurSecret, readonly [number, 
 };
 
 /** Portée saisie (`organisation` ou `organisation/dépôt`, absente ou vide : tout l'hôte), mise en forme, jamais tronquée ; illisible ou trop longue : 400. */
-function porteeSaisie(brut: unknown): string {
+function porteeSaisie(brut: string | null | undefined): string {
   if (brut === null || brut === undefined) return "";
-  const chemin = typeof brut === "string" && brut.length <= 300 ? cheminDepot(brut) : null;
+  const chemin = brut.length <= 300 ? cheminDepot(brut) : null;
   if (chemin === null)
     throw new HttpError(400, "Portée invalide : une organisation ou organisation/dépôt, sans espace.");
   return chemin;
@@ -228,15 +222,15 @@ export function creerFamilleGit(dep: DependancesGit): Famille {
       }),
       route("POST", "/api/git/connectors/parse", (req) => {
         utilisateur(req);
-        const data = corpsJsonValeurs(req);
-        const url = nettoyer(getPy(data, "url"), 500);
+        const data = parseBody(req, schemaCorpsAnalyseUrlGit);
+        const url = nettoyer(data.url, 500);
         if (!url) return { ok: false };
         const info = detectProvider(url);
         const host = (info?.host || normalizeHost(url) || "").toLowerCase();
         if (!host) return { ok: false };
         const scheme = schemaHttp(url);
         const detecte = defaultProviderType(info?.provider ?? "");
-        const type = nettoyer(getPy(data, "provider_type")) || detecte;
+        const type = nettoyer(data.provider_type) || detecte;
         let apiBase = getProvider(type).apiBase(host, "");
         if (scheme === "http" && apiBase && apiBase.includes(`://${host}`))
           apiBase = apiBase.replace("https://", "http://");
@@ -251,10 +245,10 @@ export function creerFamilleGit(dep: DependancesGit): Famille {
       }),
       route("POST", "/api/git/connectors", async (req) => {
         const uid = utilisateur(req);
-        const data = corpsJsonValeurs(req);
-        const type = nettoyer(getPy(data, "provider_type"));
-        const host = normalizeHost(nettoyer(getPy(data, "host"), 400));
-        const token = textePy(getPy(data, "token")).trim();
+        const data = parseBody(req, schemaCorpsConnecteurGit);
+        const type = nettoyer(data.provider_type);
+        const host = normalizeHost(nettoyer(data.host, 400));
+        const token = data.token.trim();
         if (!PROVIDER_TYPES.includes(type))
           throw new HttpError(
             400,
@@ -271,10 +265,10 @@ export function creerFamilleGit(dep: DependancesGit): Famille {
             host,
             {
               token,
-              path: porteeSaisie(getPy(data, "path")),
-              apiBase: nettoyer(getPy(data, "api_base"), 400),
-              label: nettoyer(getPy(data, "label")),
-              username: nettoyer(getPy(data, "username")),
+              path: porteeSaisie(data.path),
+              apiBase: nettoyer(data.api_base, 400),
+              label: nettoyer(data.label),
+              username: nettoyer(data.username),
             },
             acteur(req, uid),
           ),
@@ -285,20 +279,19 @@ export function creerFamilleGit(dep: DependancesGit): Famille {
       route("PUT", "/api/git/connectors/:cid", async (req) => {
         const uid = utilisateur(req);
         const id = cid(req);
-        const data = corpsJsonValeurs(req);
+        const data = parseBody(req, schemaCorpsMajConnecteurGit);
         const champs: ChampsConnecteur = {};
         for (const k of CHAMPS_MODIFIABLES) {
-          if (!inPy(k, data)) continue;
-          const v = nettoyer(getPy(data, k), k === "api_base" ? 400 : MAX);
+          if (data[k] === undefined) continue;
+          const v = nettoyer(data[k], k === "api_base" ? 400 : MAX);
           champs[k] = k === "host" ? normalizeHost(v) : v;
         }
         if (champs.provider_type && !PROVIDER_TYPES.includes(champs.provider_type))
           throw new HttpError(400, "provider_type invalide");
         if (champs.host) await exigerServeurPermis(base, uid, champs.host);
-        if (inPy("path", data) && getPy(data, "path") !== null)
-          champs.path = porteeSaisie(getPy(data, "path"));
-        if (inPy("token", data) && textePy(getPy(data, "token")).trim())
-          champs.token = (getPy(data, "token") as string).trim();
+        if (data.path !== undefined && data.path !== null) champs.path = porteeSaisie(data.path);
+        const token = (data.token ?? "").trim();
+        if (token) champs.token = token;
         if (!(await avecCoffre(() => updateConnector(base, uid, id, champs, acteur(req, uid)))))
           throw new HttpError(404, "Compte introuvable ou rien à modifier");
         auditer(req, uid, "git.connector.update", { connector_id: id });
@@ -312,7 +305,7 @@ export function creerFamilleGit(dep: DependancesGit): Famille {
         auditer(req, uid, "git.connector.delete", { connector_id: id });
         return { ok: true };
       }),
-      route("GET", "/api/git/connectors/:cid/repos", async (req, rep) => {
+      route("GET", "/api/git/connectors/:cid/repos", async (req) => {
         const uid = utilisateur(req);
         const id = cid(req);
         const ligne = await getConnector(base, uid, id);
@@ -337,9 +330,9 @@ export function creerFamilleGit(dep: DependancesGit): Famille {
               ? Object.keys(depots as object).length
               : 0,
         });
-        return reponseJsonPy(rep, res);
+        return res;
       }),
-      route("POST", "/api/git/connectors/:cid/test", async (req, rep) => {
+      route("POST", "/api/git/connectors/:cid/test", async (req) => {
         const uid = utilisateur(req);
         const id = cid(req);
         const ligne = await getConnector(base, uid, id);
@@ -360,7 +353,7 @@ export function creerFamilleGit(dep: DependancesGit): Famille {
           ok: veritePy(res["ok"]),
           status: Object.hasOwn(res, "status") ? res["status"] : null,
         });
-        return reponseJsonPy(rep, res);
+        return res;
       }),
     ],
   };

@@ -14,7 +14,7 @@ import {
 } from "./stockage";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
 import { utilisateur } from "../accounts/routes";
-import { entrees, py } from "@elpis/http";
+import { intParam, parseParams } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 import { installerPublicationNotifications } from "./envoi";
 
@@ -27,7 +27,7 @@ function route(methode: DefinitionRoute["methode"], chemin: string, traiter: Tra
 }
 
 const idNotification = (req: FastifyRequest): number =>
-  entrees(req, { path: { notif_id: py.int() } }).path.notif_id;
+  parseParams(req, { path: { notif_id: intParam() } }).path.notif_id;
 
 /** Chaque requête est filtrée par le compte : l'id d'une notification d'autrui ne change rien. */
 export function creerFamilleNotifications(dep: DependancesNotifications): Famille {
@@ -37,11 +37,11 @@ export function creerFamilleNotifications(dep: DependancesNotifications): Famill
     routes: [
       route("GET", "/api/notifications", async (req) => {
         const uid = utilisateur(req);
-        const { query } = entrees(req, {
-          query: { before: py.optional(py.int()).defaut(null), limit: py.int().defaut(50) },
+        const { query } = parseParams(req, {
+          query: { before: intParam().optional(), limit: intParam().default(50) },
         });
         const limite = Math.max(1, Math.min(query.limit, 100));
-        const items = await listNotifications(base, uid, limite, query.before);
+        const items = await listNotifications(base, uid, limite, query.before ?? null);
         return { items, unread: await countUnread(base, uid) };
       }),
       route("GET", "/api/notifications/unread-count", async (req) => ({

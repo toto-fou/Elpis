@@ -4,12 +4,13 @@ import { createHash } from "node:crypto";
 import { closeSync, fstatSync, readFileSync } from "node:fs";
 
 import { ligneUtilisateur } from "@elpis/auth";
-import { encodeUtf8Strict, HttpError, isErrno, warnThrottled } from "@elpis/common";
+import { encodeUtf8Strict, estDict, HttpError, isErrno, warnThrottled } from "@elpis/common";
 import { PREFIXE_PERSO } from "@elpis/contracts";
-import { corpsJson } from "@elpis/http";
+import { parseInput, parseParams, readJsonBody, textParam } from "@elpis/http";
 import { ouvrirDossierSous, ouvrirFeuille } from "@elpis/security";
 import type { Executeur } from "@elpis/db";
 import type { FastifyReply, FastifyRequest } from "fastify";
+import { z } from "zod";
 
 import {
   assetPath,
@@ -40,7 +41,6 @@ import { evaluerSkinPerso } from "./perso";
 import type { ModeApp } from "../mode";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
 import { utilisateur } from "../accounts/routes";
-import { reponseJsonPy } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 
 export interface DependancesApparence {
@@ -118,14 +118,18 @@ function lireImage(skinId: string, nom: string): Buffer | null {
   }
 }
 
-/** Corps d'écriture : le manifeste, plus `overwrite` (booléen) qui n'en fait pas partie. */
-function separer(corps: unknown): { habillage: unknown; ecraser: boolean } {
-  if (corps === null || typeof corps !== "object" || Array.isArray(corps))
-    return { habillage: corps, ecraser: false };
-  const { overwrite, ...habillage } = corps as Record<string, unknown>;
-  if (overwrite !== undefined && typeof overwrite !== "boolean")
-    throw new HttpError(400, "overwrite : booléen attendu.");
-  return { habillage, ecraser: overwrite === true };
+const pathSkinId = (req: FastifyRequest): string =>
+  parseParams(req, { path: { skin_id: textParam() } }).path.skin_id;
+
+const overwriteField = z.object({ overwrite: z.boolean().optional() });
+
+/** Write body: the manifest as sent (the report says what is wrong with it), plus `overwrite` (a boolean) that is not part of it; an absent body is the layer's 422 "champ requis". */
+function separer(req: FastifyRequest): { habillage: unknown; ecraser: boolean } {
+  const read = readJsonBody(req);
+  const corps: unknown = read.present ? read.value : parseInput("body", z.never(), undefined);
+  if (!estDict(corps)) return { habillage: corps, ecraser: false };
+  const { overwrite, ...habillage } = corps;
+  return { habillage, ecraser: parseInput("body", overwriteField, { overwrite }).overwrite === true };
 }
 
 export function creerFamilleApparence(dep: DependancesApparence): Famille {
@@ -144,23 +148,19 @@ export function creerFamilleApparence(dep: DependancesApparence): Famille {
     routes: [
       route("/api/skins", (req, rep) => {
         const uid = utilisateur(req);
-        return reponseJsonPy(
-          rep,
-          {
-            skins: [
-              ...listSkins(),
-              ...(dep.mode === "main" && persoActif()
-                ? listerPerso(uid).map((p) => ({ ...entreePerso(p), id: `${PREFIXE_PERSO}${p.id}` }))
-                : []),
-            ],
-            default: defaultSkin(),
-            mascottes: mascotsCatalogue(),
-          },
-          { "cache-control": "no-cache" },
-        );
+        return rep.header("cache-control", "no-cache").send({
+          skins: [
+            ...listSkins(),
+            ...(dep.mode === "main" && persoActif()
+              ? listerPerso(uid).map((p) => ({ ...entreePerso(p), id: `${PREFIXE_PERSO}${p.id}` }))
+              : []),
+          ],
+          default: defaultSkin(),
+          mascottes: mascotsCatalogue(),
+        });
       }),
       route("/api/skins/:skin_id/skin.css", async (req, rep) => {
-        const skinId = (req.params as { skin_id: string }).skin_id;
+        const skinId = pathSkinId(req);
         if (skinId && !ID_RE.test(skinId)) throw new HttpError(404, "Skin inconnu");
         await peutLire(req, skinId);
         const css = renderCss(skinId);
@@ -168,7 +168,7 @@ export function creerFamilleApparence(dep: DependancesApparence): Famille {
         return servirCss(req, rep, css);
       }),
       route("/api/skins/:skin_id/editeur.css", async (req, rep) => {
-        const skinId = (req.params as { skin_id: string }).skin_id;
+        const skinId = pathSkinId(req);
         if (!ID_RE.test(skinId)) throw new HttpError(404, "Skin inconnu");
         await peutLire(req, skinId);
         const css = renderEditeur(skinId);
@@ -178,28 +178,25 @@ export function creerFamilleApparence(dep: DependancesApparence): Famille {
       routeCompte("/api/skins/perso", (req, rep) => {
         const uid = utilisateur(req);
         exigerPerso();
-        return reponseJsonPy(
-          rep,
-          { skins: listerPerso(uid).map(entreePerso), max: persoMax() },
-          { "cache-control": "no-cache" },
-        );
+        return rep
+          .header("cache-control", "no-cache")
+          .send({ skins: listerPerso(uid).map(entreePerso), max: persoMax() });
       }),
       routeCompte(
         "/api/skins/perso/verifier",
-        (req, rep) => {
+        (req) => {
           utilisateur(req);
           exigerPerso();
-          const { habillage } = separer(corpsJson(req));
-          return reponseJsonPy(rep, evaluerSkinPerso(habillage).rapport);
+          return evaluerSkinPerso(separer(req).habillage).rapport;
         },
         "POST",
       ),
       routeCompte(
         "/api/skins/perso",
-        async (req, rep) => {
+        async (req) => {
           const uid = utilisateur(req);
           exigerPerso();
-          const { habillage, ecraser } = separer(corpsJson(req));
+          const { habillage, ecraser } = separer(req);
           const { rapport, manifeste } = evaluerSkinPerso(habillage);
           if (manifeste === null) throw new HttpError(400, rapport);
           const id = String(manifeste["id"]);
@@ -214,30 +211,31 @@ export function creerFamilleApparence(dep: DependancesApparence): Famille {
             throw new HttpError(409, `Plafond atteint : ${persoMax()} habillages par compte.`);
           const cree = listerPerso(uid).find((p) => p.id === id);
           if (cree === undefined) throw new HttpError(500, "Habillage illisible après écriture.");
-          return reponseJsonPy(rep, { ok: true, remplace, skin: entreePerso(cree), rapport });
+          return { ok: true, remplace, skin: entreePerso(cree), rapport };
         },
         "POST",
       ),
       routeCompte(
         "/api/skins/perso/:skin_id",
-        async (req, rep) => {
+        async (req) => {
           const uid = utilisateur(req);
           exigerPerso();
-          if (!(await supprimerPerso(uid, (req.params as { skin_id: string }).skin_id)))
-            throw new HttpError(404, "Habillage inconnu");
-          return reponseJsonPy(rep, { ok: true });
+          if (!(await supprimerPerso(uid, pathSkinId(req)))) throw new HttpError(404, "Habillage inconnu");
+          return { ok: true };
         },
         "DELETE",
       ),
       routeCompte("/api/skins/perso/:skin_id/skin.css", (req, rep) => {
         const uid = utilisateur(req);
         exigerPerso();
-        const f = feuillePerso(uid, (req.params as { skin_id: string }).skin_id);
+        const f = feuillePerso(uid, pathSkinId(req));
         if (f === null) throw new HttpError(404, "Habillage inconnu");
         return servirCss(req, rep, f.css);
       }),
       route("/api/skins/:skin_id/assets/:name", async (req, rep) => {
-        const { skin_id: skinId, name } = req.params as { skin_id: string; name: string };
+        const { skin_id: skinId, name } = parseParams(req, {
+          path: { skin_id: textParam(), name: textParam() },
+        }).path;
         if (assetPath(skinId, name) === null) throw new HttpError(404, "Image inconnue");
         await peutLire(req, skinId);
         const octets = lireImage(skinId, name);

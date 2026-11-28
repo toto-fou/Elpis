@@ -20,6 +20,7 @@ import { brancherAdressesInterdites } from "../../src/git/garde";
 import { COLONNES_SECRET, dechiffrerLigne } from "../../src/secrets/stockage";
 import type { LigneSecret } from "../../src/secrets/stockage";
 import { appTest } from "../aides";
+import { nativeLayerReply } from "../native-layer-replies";
 
 type Regle = "auth" | [number, string, Record<string, string>, string];
 const TEXTE = readFileSync(new URL("../vecteurs/git-routes.json", import.meta.url), "utf-8");
@@ -30,6 +31,49 @@ const V = JSON.parse(TEXTE) as {
   reponses: { statut: number; corps: string; audits: Record<string, unknown>[] }[];
   lignes: Record<string, unknown>[];
 };
+/** Replies of the native HTTP layer where the old one answered otherwise (a type the contract schema checks is the layer's 422; a 500 of a value that was not text is one too), by step. */
+const NATIVE_REPLIES: Readonly<Record<number, { statut: number; corps: string }>> = {
+  9: {
+    statut: 422,
+    corps:
+      '{"detail":[{"type":"invalid_type","loc":["body","url"],"msg":"type invalide (texte attendu)","input":null}]}',
+  },
+  11: {
+    statut: 422,
+    corps:
+      '{"detail":[{"type":"invalid_type","loc":["body"],"msg":"type invalide (objet attendu)","input":null}]}',
+  },
+  32: {
+    statut: 422,
+    corps: '{"detail":[{"type":"invalid_type","loc":["body","token"],"msg":"champ requis","input":null}]}',
+  },
+  33: {
+    statut: 422,
+    corps:
+      '{"detail":[{"type":"invalid_type","loc":["body","token"],"msg":"type invalide (texte attendu)","input":null}]}',
+  },
+  69: {
+    statut: 422,
+    corps:
+      '{"detail":[{"type":"invalid_type","loc":["body"],"msg":"type invalide (objet attendu)","input":null}]}',
+  },
+  70: {
+    statut: 422,
+    corps:
+      '{"detail":[{"type":"invalid_type","loc":["body"],"msg":"type invalide (objet attendu)","input":null}]}',
+  },
+  71: {
+    statut: 422,
+    corps:
+      '{"detail":[{"type":"invalid_type","loc":["body"],"msg":"type invalide (objet attendu)","input":null}]}',
+  },
+  72: {
+    statut: 422,
+    corps:
+      '{"detail":[{"type":"invalid_type","loc":["body","token"],"msg":"type invalide (texte attendu)","input":null}]}',
+  },
+};
+
 const ETAPES = (pyJsonLoads(TEXTE) as { etapes: [string, string, string, unknown][] }).etapes;
 const MOTEURS = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as const);
 /** Écart voulu (coffre) : changer l'hôte (64) ou le type (66) sans saisir de jeton efface le jeton que le Python gardait ; en 64, saisi à nouveau, il rejoint le Python (en 68, un nouveau jeton remplace celui du Python). */
@@ -173,6 +217,8 @@ describe.each(MOTEURS)("/api/git/connectors (%s)", (moteur) => {
       if (methode === "POST" && chemin === "/api/git/connectors" && r.statusCode === 200)
         crees.push((r.json() as { id: number }).id);
       let attendu = i === ETAPE_DOUBLON ? { ...REFUS_DOUBLON, audits: [] } : V.reponses[i];
+      const changed = NATIVE_REPLIES[i];
+      if (changed !== undefined && attendu !== undefined) attendu = { ...attendu, ...changed };
       if (i === STEP_LOGIN_NAN && attendu !== undefined)
         attendu = {
           ...attendu,
@@ -181,9 +227,10 @@ describe.each(MOTEURS)("/api/git/connectors (%s)", (moteur) => {
         };
       if (i === STEP_LOGIN_FLOAT && attendu !== undefined)
         attendu = { ...attendu, corps: attendu.corps.replace('"login":1.0', '"login":null') };
-      expect(r.statusCode, `étape ${i} ${methode} ${chemin}`).toBe(attendu?.statut);
+      const native = attendu && nativeLayerReply({ ...attendu, corps: versCoffre(attendu.corps) ?? "" });
+      expect(r.statusCode, `étape ${i} ${methode} ${chemin}`).toBe(native?.statut);
       expect(sansPortee(ordrePython(versPython(r.body))), `étape ${i} ${methode} ${chemin}`).toBe(
-        versCoffre(attendu?.corps),
+        native?.corps,
       );
       expect(JSON.parse(versPython(JSON.stringify(audits.slice(avant)))), `étape ${i}`).toEqual(
         attendu?.audits,

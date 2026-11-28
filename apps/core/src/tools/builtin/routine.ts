@@ -5,6 +5,7 @@ import type { Base } from "@elpis/db";
 import { BUILTIN_SENTINEL } from "@elpis/mcp";
 import { err, ok, parseToolArguments } from "@elpis/mcp-tools";
 import type { Dict } from "@elpis/common";
+import type { RoutineBody } from "@elpis/contracts";
 
 import { BUILTIN_KEY, canUseEngine } from "../../llm/acces-moteurs";
 import { getToolCategoriesDict } from "../categories";
@@ -113,11 +114,18 @@ function categoriesDemandees(demandees: readonly string[]): string[] {
 }
 
 /** Corps du formulaire avec forçages : en pause, modèle par défaut, ni connecteur, ni amont, ni agents, ni serveur externe. */
-export function corpsForce(a: RoutineSaveArguments, cats: string[]): Dict {
-  const corps: Dict = { name: a.name, cron_expr: a.cron_expr, task_prompt: a.task_prompt };
-  for (const k of ["system_prompt", "skills", "thinking_mode", "notify_on"] as const)
-    if (a[k] != null) corps[k] = a[k];
-  return Object.assign(corps, { enabled: false, mcp_servers: serveursLocaux(cats) });
+export function corpsForce(a: RoutineSaveArguments, cats: string[]): RoutineBody {
+  return {
+    name: a.name,
+    cron_expr: a.cron_expr,
+    task_prompt: a.task_prompt,
+    ...(a.system_prompt != null ? { system_prompt: a.system_prompt } : {}),
+    ...(a.skills != null ? { skills: a.skills } : {}),
+    ...(a.thinking_mode != null ? { thinking_mode: a.thinking_mode } : {}),
+    ...(a.notify_on != null ? { notify_on: a.notify_on } : {}),
+    enabled: false,
+    mcp_servers: serveursLocaux(cats),
+  };
 }
 
 const NOTE_PAUSE = "Routine created PAUSED: tell the user to review and switch it on from the Routines page.";

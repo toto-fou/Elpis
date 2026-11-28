@@ -2,26 +2,19 @@
 /** apps/core/src/routines/routes.ts — API des routines planifiées : CRUD, activation, run immédiat, journal et arrêt des runs, déclencheur webhook (shared_infra/scheduling/routes_routines.py). */
 import { randomBytes } from "node:crypto";
 
-import {
-  bestEffort,
-  estDict,
-  HttpError,
-  lire,
-  ouPy,
-  reprPy,
-  strPy,
-  veritePy,
-  safeSlice,
-} from "@elpis/common";
+import { bestEffort, HttpError, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
+import { schemaCorpsFiltreWebhook, schemaCorpsMajRoutine, schemaCorpsRoutine } from "@elpis/contracts";
+import type { RoutineUpdateBody, WebhookFilterBody } from "@elpis/contracts";
 import type { Base } from "@elpis/db";
+import { intParam, parseBody, parseParams } from "@elpis/http";
 import type { FastifyRequest } from "fastify";
 
 import { validateCron } from "./cron";
 import {
+  boundedText,
   chargeRoutine,
   PROMPT_MAX,
-  reqStr,
   validerAval,
   validerConnecteur,
   validerHistorique,
@@ -47,7 +40,6 @@ import type { Routine } from "./rows-schema";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
 import { refusDeCle } from "../secrets/erreurs";
 import { utilisateur } from "../accounts/routes";
-import { corpsJsonValeurs, entrees, py, reponseJsonPy } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 
 export interface DependancesRoutines {
@@ -66,70 +58,58 @@ function route(methode: DefinitionRoute["methode"], chemin: string, traiter: Tra
 }
 
 const idRoutine = (req: FastifyRequest): number =>
-  entrees(req, { path: { routine_id: py.int() } }).path.routine_id;
-
-/** `_json_dict` : toute erreur de lecture → 400 « corps JSON invalide », autre chose qu'un objet → 400. */
-function jsonDict(req: FastifyRequest): Dict {
-  let data: unknown;
-  try {
-    data = corpsJsonValeurs(req);
-  } catch {
-    throw new HttpError(400, "corps JSON invalide");
-  }
-  if (!estDict(data)) throw new HttpError(400, "objet JSON attendu");
-  return data;
-}
+  parseParams(req, { path: { routine_id: intParam() } }).path.routine_id;
 
 /** PUT partiel : une clé absente reste inchangée ; validations dans l'ordre de Python. */
 async function champsModifies(
   base: Base,
-  data: Dict,
+  data: RoutineUpdateBody,
   uid: number,
   rid: number,
 ): Promise<Record<string, unknown>> {
-  const a = (k: string): boolean => Object.hasOwn(data, k);
   const f: Record<string, unknown> = {};
-  if (a("name")) {
-    const nom = reqStr(data, "name").trim();
+  if (data.name !== undefined) {
+    const nom = data.name.trim();
     if (!nom) throw new HttpError(400, "Nom requis");
     f["name"] = safeSlice(nom, 0, 200);
   }
-  if (a("cron_expr") || a("cron")) {
-    const brut = (reqStr(data, "cron_expr") || reqStr(data, "cron")).trim();
+  if (data.cron_expr !== undefined || data.cron !== undefined) {
+    const brut = ((data.cron_expr ?? "") || (data.cron ?? "")).trim();
     f["cron_expr"] = brut ? validateCron(brut) : "";
   }
-  if (a("system_prompt")) f["system_prompt"] = reqStr(data, "system_prompt", PROMPT_MAX);
-  if (a("task_prompt")) f["task_prompt"] = reqStr(data, "task_prompt", PROMPT_MAX);
-  if (a("model")) f["model"] = reqStr(data, "model", 200);
-  if (a("connector_id")) f["connector_id"] = await validerConnecteur(base, data, uid);
-  for (const k of ["thinking_mode", "enabled"]) if (a(k)) f[k] = veritePy(data[k]);
-  if (Object.hasOwn(f, "model") && !f["model"]) f["model"] = null;
-  if (a("mcp_servers") || a("active_mcp_servers")) f["mcp_servers"] = referencesMcp(mcpDuCorps(data));
-  if (a("trigger_after_id") || a("trigger_after_on")) {
+  if (data.system_prompt !== undefined)
+    f["system_prompt"] = boundedText("system_prompt", data.system_prompt, PROMPT_MAX);
+  if (data.task_prompt !== undefined)
+    f["task_prompt"] = boundedText("task_prompt", data.task_prompt, PROMPT_MAX);
+  if (data.model !== undefined) f["model"] = boundedText("model", data.model, 200) || null;
+  if (data.connector_id !== undefined) f["connector_id"] = await validerConnecteur(base, data, uid);
+  if (data.thinking_mode !== undefined) f["thinking_mode"] = data.thinking_mode === true;
+  if (data.enabled !== undefined) f["enabled"] = data.enabled === true;
+  if (data.mcp_servers !== undefined || data.active_mcp_servers !== undefined)
+    f["mcp_servers"] = referencesMcp(mcpDuCorps(data));
+  if (data.trigger_after_id !== undefined || data.trigger_after_on !== undefined) {
     const [afterId, afterOn] = await validerAval(base, data, uid, rid);
-    if (a("trigger_after_id")) f["trigger_after_id"] = afterId;
-    if (a("trigger_after_on")) f["trigger_after_on"] = afterOn;
+    if (data.trigger_after_id !== undefined) f["trigger_after_id"] = afterId;
+    if (data.trigger_after_on !== undefined) f["trigger_after_on"] = afterOn;
   }
-  if (a("skills")) f["skills"] = await validerSkills(data, uid);
+  if (data.skills !== undefined) f["skills"] = await validerSkills(data.skills, uid);
   return Object.assign(f, validerHistorique(data));
 }
 
 /** `_validate_webhook_filter` : events normalisés (16 au plus), branche et dépôt bornés. */
-export function filtreWebhook(data: Dict): Dict {
-  const events = ouPy(lire(data, "events"), []);
-  if (!Array.isArray(events)) throw new HttpError(400, "events doit être une liste");
+export function filtreWebhook(data: WebhookFilterBody): Dict {
   const norm: string[] = [];
-  for (const brut of events) {
-    const e = strPy(brut).trim().toLowerCase();
+  for (const brut of data.events ?? []) {
+    const e = brut.trim().toLowerCase();
     if (!e) continue;
     if (!EVENEMENT_WEBHOOK.test(e))
-      throw new HttpError(400, `event invalide : ${reprPy(e)} (minuscules, chiffres, . _ : - ; 64 car. max)`);
+      throw new HttpError(400, `event invalide : '${e}' (minuscules, chiffres, . _ : - ; 64 car. max)`);
     if (!norm.includes(e)) norm.push(e);
   }
   if (norm.length > EVENEMENTS_WEBHOOK_MAX)
     throw new HttpError(400, `trop d'events (max ${EVENEMENTS_WEBHOOK_MAX})`);
-  const borne = (k: string): string => safeSlice(strPy(ouPy(lire(data, k), "")).trim(), 0, 200);
-  return { events: norm, branch: borne("branch"), repo: borne("repo") };
+  const borne = (v: string | null | undefined): string => safeSlice((v ?? "").trim(), 0, 200);
+  return { events: norm, branch: borne(data.branch), repo: borne(data.repo) };
 }
 
 /** Routines du compte seulement : la routine d'un autre répond 404, jamais 403. */
@@ -144,22 +124,20 @@ export function creerFamilleRoutines(dep: DependancesRoutines): Famille {
   return {
     nom: "routines",
     routes: [
-      route("GET", "/api/routines", async (req, rep) =>
-        reponseJsonPy(rep, { items: await listRoutines(base, utilisateur(req)) }),
-      ),
-      route("POST", "/api/routines", async (req, rep) => {
+      route("GET", "/api/routines", async (req) => ({ items: await listRoutines(base, utilisateur(req)) })),
+      route("POST", "/api/routines", async (req) => {
         const uid = utilisateur(req);
-        const p = await chargeRoutine(base, jsonDict(req), uid);
-        return reponseJsonPy(rep, { id: await createRoutine(base, uid, p), ok: true });
+        const p = await chargeRoutine(base, parseBody(req, schemaCorpsRoutine), uid);
+        return { id: await createRoutine(base, uid, p), ok: true };
       }),
-      route("GET", "/api/routines/:routine_id", async (req, rep) => {
+      route("GET", "/api/routines/:routine_id", async (req) => {
         const rid = idRoutine(req);
-        return reponseJsonPy(rep, await exiger(rid, utilisateur(req)));
+        return exiger(rid, utilisateur(req));
       }),
       route("PUT", "/api/routines/:routine_id", async (req) => {
         const rid = idRoutine(req);
         const uid = utilisateur(req);
-        const champs = await champsModifies(base, jsonDict(req), uid, rid);
+        const champs = await champsModifies(base, parseBody(req, schemaCorpsMajRoutine), uid, rid);
         if (!(await updateRoutine(base, rid, uid, champs))) throw new HttpError(404, INTROUVABLE);
         return { ok: true };
       }),
@@ -180,7 +158,7 @@ export function creerFamilleRoutines(dep: DependancesRoutines): Famille {
         if (!(await deleteRoutine(base, rid, utilisateur(req)))) throw new HttpError(404, INTROUVABLE);
         return { ok: true };
       }),
-      route("POST", "/api/routines/:routine_id/run-now", async (req, rep) => {
+      route("POST", "/api/routines/:routine_id/run-now", async (req) => {
         const rid = idRoutine(req);
         const uid = utilisateur(req);
         const r = await exiger(rid, uid);
@@ -193,36 +171,36 @@ export function creerFamilleRoutines(dep: DependancesRoutines): Famille {
             async () => (await listRuns(base, rid, uid, { limit: 1 }))[0],
           );
           if (dernier && dernier.status === "skipped" && dernier.error) raison = dernier.error;
-          return reponseJsonPy(rep, { ok: false, skipped: true, reason: raison });
+          return { ok: false, skipped: true, reason: raison };
         }
         return { ok: true, run_id: runId };
       }),
-      route("GET", "/api/routines/:routine_id/runs", async (req, rep) => {
-        const { path, query } = entrees(req, {
-          path: { routine_id: py.int() },
-          query: { limit: py.int().defaut(50), offset: py.int().defaut(0) },
+      route("GET", "/api/routines/:routine_id/runs", async (req) => {
+        const { path, query } = parseParams(req, {
+          path: { routine_id: intParam() },
+          query: { limit: intParam().default(50), offset: intParam().default(0) },
         });
         const uid = utilisateur(req);
         await exiger(path.routine_id, uid);
-        return reponseJsonPy(rep, {
+        return {
           items: await listRuns(base, path.routine_id, uid, { limit: query.limit, offset: query.offset }),
-        });
+        };
       }),
-      route("POST", "/api/routines/:routine_id/runs/:run_id/stop", async (req, rep) => {
-        const { path } = entrees(req, { path: { routine_id: py.int(), run_id: py.int() } });
+      route("POST", "/api/routines/:routine_id/runs/:run_id/stop", async (req) => {
+        const { path } = parseParams(req, { path: { routine_id: intParam(), run_id: intParam() } });
         const uid = utilisateur(req);
         const rid = path.routine_id;
         await exiger(rid, uid);
         const run = await getRun(base, path.run_id, uid);
         if (!run || run.routine_id !== rid) throw new HttpError(404, "Run introuvable");
         const statut = run.status;
-        if (statut !== "running") return reponseJsonPy(rep, { ok: true, stopping: false, status: statut });
+        if (statut !== "running") return { ok: true, stopping: false, status: statut };
         const hb = run.heartbeat_at;
         if (hb === null || Date.now() / 1000 - hb > ORPHAN_STALE_AFTER_S) {
           const debut = run.started_at || Date.now() / 1000;
           const duree = Math.trunc(Math.max(0, (hb !== null ? hb : debut) - debut) * 1000);
           const marque = await markRunCancelled(base, path.run_id, duree);
-          return reponseJsonPy(rep, { ok: true, stopping: false, status: marque ? "cancelled" : statut });
+          return { ok: true, stopping: false, status: marque ? "cancelled" : statut };
         }
         planificateur.demanderArret(uid, rid, path.run_id);
         return { ok: true, stopping: true };
@@ -254,14 +232,14 @@ export function creerFamilleRoutines(dep: DependancesRoutines): Famille {
           throw new HttpError(404, INTROUVABLE);
         return { ok: true, webhook_enabled: false };
       }),
-      route("POST", "/api/routines/:routine_id/webhook/filter", async (req, rep) => {
+      route("POST", "/api/routines/:routine_id/webhook/filter", async (req) => {
         const rid = idRoutine(req);
         const uid = utilisateur(req);
         await exiger(rid, uid);
-        const flt = filtreWebhook(jsonDict(req));
+        const flt = filtreWebhook(parseBody(req, schemaCorpsFiltreWebhook));
         if (!(await setRoutineWebhook(base, rid, uid, { filter: flt })))
           throw new HttpError(404, INTROUVABLE);
-        return reponseJsonPy(rep, { ok: true, webhook_filter: flt });
+        return { ok: true, webhook_filter: flt };
       }),
     ],
   };

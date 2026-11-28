@@ -2,6 +2,7 @@
 /** apps/core/src/memory/http-routes.ts — mémoire AX des sites (interfaces apprises par le navigateur) : lecture pour tout compte (identifiants d'un site lus dans son coffre « Secrets »), purges pour l'équipe, effacement total pour l'admin (shared_infra/memory/routes_ax.py). */
 import { ligneUtilisateur } from "@elpis/auth";
 import { HttpError } from "@elpis/common";
+import { schemaCorpsLotAx } from "@elpis/contracts";
 import type { Base } from "@elpis/db";
 import type { FastifyRequest } from "fastify";
 
@@ -25,7 +26,7 @@ import { genreAttachable } from "../secrets/attache";
 import { origines } from "../secrets/portee";
 import { listerSecrets } from "../secrets/stockage";
 import { utilisateur } from "../accounts/routes";
-import { entrees, py, reponseJsonPy } from "@elpis/http";
+import { boolParam, parseBody, parseParams, textParam } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 
 export interface DependancesAx {
@@ -33,7 +34,6 @@ export interface DependancesAx {
 }
 
 const PROCESSUS = ["main", "admin"] as const;
-const LOT_SITES = py.model({ sites: py.list(py.str()), include_credentials: py.bool().defaut(false) });
 
 /** Rôle relu en base (`is_admin` : 1 admin, 2 modérateur) ; 403 avec le message du Python sinon. */
 async function exigerRole(
@@ -76,7 +76,7 @@ async function identifiantsDuCoffre(base: Base, req: FastifyRequest): Promise<Id
 }
 
 function site(req: FastifyRequest): string {
-  return entrees(req, { path: { site: py.str() } }).path.site;
+  return parseParams(req, { path: { site: textParam() } }).path.site;
 }
 
 function introuvable(s: string): HttpError {
@@ -93,10 +93,10 @@ export function creerFamilleAx(dep: DependancesAx): Famille {
         chemin: "/api/ax/sites",
         processus: PROCESSUS,
         acces: "session",
-        traiter: async (req, rep) => {
+        traiter: async (req) => {
           utilisateur(req);
           const sites = await listSitesWithStats(base, await identifiantsDuCoffre(base, req));
-          return reponseJsonPy(rep, { sites, count: sites.length });
+          return { sites, count: sites.length };
         },
       },
       {
@@ -104,12 +104,12 @@ export function creerFamilleAx(dep: DependancesAx): Famille {
         chemin: "/api/ax/sites/:site/stats",
         processus: PROCESSUS,
         acces: "session",
-        traiter: async (req, rep) => {
+        traiter: async (req) => {
           utilisateur(req);
           const s = site(req);
           const stats = await getSiteStats(base, s, await identifiantsDuCoffre(base, req));
           if (stats === null) throw introuvable(s);
-          return reponseJsonPy(rep, stats);
+          return stats;
         },
       },
       {
@@ -146,9 +146,9 @@ export function creerFamilleAx(dep: DependancesAx): Famille {
         acces: "session",
         traiter: async (req) => {
           await exigerEquipe(base, req);
-          const { path, query } = entrees(req, {
-            path: { site: py.str() },
-            query: { include_credentials: py.bool().defaut(false) },
+          const { path, query } = parseParams(req, {
+            path: { site: textParam() },
+            query: { include_credentials: boolParam().default(false) },
           });
           const r = await deleteSite(base, path.site, query.include_credentials);
           if ("error" in r) throw new HttpError(500, r.error);
@@ -184,9 +184,9 @@ export function creerFamilleAx(dep: DependancesAx): Famille {
         acces: "session",
         traiter: async (req) => {
           await exigerEquipe(base, req);
-          const corps = entrees(req, { body: LOT_SITES }).body;
+          const corps = parseBody(req, schemaCorpsLotAx);
           if (corps.sites.length === 0) throw new HttpError(400, "No sites provided");
-          return deleteSitesBulk(base, corps.sites, corps.include_credentials);
+          return deleteSitesBulk(base, corps.sites, corps.include_credentials ?? false);
         },
       },
       {
@@ -196,7 +196,7 @@ export function creerFamilleAx(dep: DependancesAx): Famille {
         acces: "session",
         traiter: async (req) => {
           await exigerEquipe(base, req);
-          const corps = entrees(req, { body: LOT_SITES }).body;
+          const corps = parseBody(req, schemaCorpsLotAx);
           if (corps.sites.length === 0) throw new HttpError(400, "No sites provided");
           let total = 0;
           for (const s of corps.sites) {
@@ -213,7 +213,7 @@ export function creerFamilleAx(dep: DependancesAx): Famille {
         acces: "session",
         traiter: async (req) => {
           const uid = await exigerRole(base, req, [1], "Full admin required for wipe");
-          const { confirm } = entrees(req, { query: { confirm: py.str().defaut("") } }).query;
+          const { confirm } = parseParams(req, { query: { confirm: textParam().default("") } }).query;
           if (confirm !== "WIPE") throw new HttpError(400, "confirmation required : pass confirm=WIPE");
           const r = await wipeAll(base);
           if ("error" in r) throw new HttpError(500, r.error);

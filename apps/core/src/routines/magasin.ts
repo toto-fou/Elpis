@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/routines/magasin.ts — routines planifiées et journal de leurs exécutions (scheduling/routines_store.py) : CRUD cloisonné par propriétaire, admission atomique, transitions terminales, rétention, dédup des webhooks, secret de webhook chiffré par le coffre. */
-import { estDict, pyJsonDumps, reprPy, safeSlice } from "@elpis/common";
+import { estDict, reprPy, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { aadWebhookRoutine, castInt, hasTable } from "@elpis/db";
 import type { Base, Executeur, Valeur } from "@elpis/db";
@@ -59,9 +59,6 @@ const SECRETS = new Set(MCP_SECRET_KEYS);
 function maintenant(): number {
   return Date.now() / 1000;
 }
-
-/** The MCP snapshot holds request values decoded with float wrappers and long integers: it is written by the serializer paired with that decoder. */
-const dumps = (v: unknown): string => pyJsonDumps(v, { ensureAscii: false });
 
 /** Titre d'une notification de fin de run : source unique de l'émetteur et du renommage. */
 export function routineNotificationTitle(
@@ -151,7 +148,7 @@ export async function createRoutine(base: Base, ownerUserId: number, c: ChampsRo
         c.connector_id || null,
         c.system_prompt || "",
         c.task_prompt || "",
-        dumps(stripMcpSecrets(c.mcp_servers)),
+        JSON.stringify(stripMcpSecrets(c.mcp_servers)),
         JSON.stringify(sanitizeSkills(c.skills ?? null)),
         c.thinking_mode ? 1 : 0,
         (c.enabled ?? true) ? 1 : 0,
@@ -264,7 +261,7 @@ export async function updateRoutine(
 ): Promise<boolean> {
   const f: Record<string, unknown> = { ...champs };
   if (Object.hasOwn(f, "mcp_servers")) {
-    f["mcp_snapshot"] = dumps(stripMcpSecrets(f["mcp_servers"]));
+    f["mcp_snapshot"] = JSON.stringify(stripMcpSecrets(f["mcp_servers"]));
     delete f["mcp_servers"];
   }
   if (Object.hasOwn(f, "skills")) f["skills"] = JSON.stringify(sanitizeSkills(f["skills"]));

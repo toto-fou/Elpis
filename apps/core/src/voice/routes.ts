@@ -5,20 +5,12 @@ import { readFile } from "node:fs/promises";
 
 import { parseStoredSettings, readUserSettings } from "@elpis/auth";
 import type { StoredSettings } from "@elpis/auth";
-import {
-  arrondiEntierPy,
-  encodeUtf8Strict,
-  estDict,
-  fixePy,
-  getPy,
-  HttpError,
-  splitPy,
-  strPy,
-  veritePy,
-} from "@elpis/common";
+import { arrondiEntierPy, encodeUtf8Strict, fixePy, HttpError, splitPy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
+import { speakBodySchema } from "@elpis/contracts";
 import type { Executeur } from "@elpis/db";
 import type { FastifyReply, FastifyRequest } from "fastify";
+import { z } from "zod";
 
 import { journal } from "../journal";
 import type { Famille } from "../routes";
@@ -32,12 +24,17 @@ import { VoiceError } from "./erreurs";
 import { estBruit } from "./filtre";
 import { estPrononcable, pourLaVoix } from "./texte";
 import { utilisateur } from "../accounts/routes";
-import { corpsJsonValeurs, lireFormulaire, reponseJsonPy, valeursFormulaire } from "@elpis/http";
+import { lireFormulaire, parseBody, parseInput } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 import { CLIENT_VOIX } from "./client";
 import { installerClientVoix } from "./ports";
 
 const log = journal("voice");
+
+/** The dictation form: one recorded file part, as `lireFormulaire` gives it. */
+const transcribeForm = z.object({
+  file: z.object({ filename: z.string(), contentType: z.string(), chemin: z.string(), taille: z.number() }),
+});
 
 /** Moteur appelé par les routes : remplaçable dans les tests (`_TRANSPORT` de Python). */
 export interface MoteurVoix {
@@ -237,23 +234,15 @@ function erreurHttp(e: VoiceError): HttpError {
   return new HttpError(e.statut, e.message);
 }
 
-/** Réponse d'une route annotée (`-> Dict[str, Any]`) : NaN et ±inf écrits `null` comme FastAPI. */
-function repondreAnnotee(rep: FastifyReply, valeur: Dict): FastifyReply {
-  const propre: Dict = {};
-  for (const [k, v] of Object.entries(valeur))
-    propre[k] = typeof v === "number" && !Number.isFinite(v) ? null : v;
-  return reponseJsonPy(rep, propre);
-}
-
 export function creerFamilleVoix(dep: DependancesVoix): Famille {
   const moteur: MoteurVoix = dep.moteur ?? { transcribe, synthesize: (t, cfg) => synthesize(t, cfg) };
 
-  const statut = async (req: FastifyRequest, rep: FastifyReply): Promise<FastifyReply> => {
+  const statut = async (req: FastifyRequest): Promise<Dict> => {
     const uid = utilisateur(req);
     const cfg = configVoix();
     const [stt, tts] = drapeauxVoix(cfg);
     const r = await reglages(dep.base, uid);
-    return repondreAnnotee(rep, {
+    return {
       stt,
       tts,
       dictation: stt && r.voice_input_enabled,
@@ -264,14 +253,13 @@ export function creerFamilleVoix(dep: DependancesVoix): Famille {
       max_upload_mb: cfg.stt.max_upload_mb,
       max_chars: cfg.tts.max_chars,
       voice: cfg.tts.voice,
-    });
+    };
   };
 
-  const transcrire = async (req: FastifyRequest, rep: FastifyReply): Promise<FastifyReply> => {
+  const transcrire = async (req: FastifyRequest): Promise<Dict> => {
     const uid = utilisateur(req);
-    const { file } = valeursFormulaire(await lireFormulaire(req), {
-      file: { type: "fichier", requis: true },
-    });
+    const form = await lireFormulaire(req);
+    const { file } = parseInput("body", transcribeForm, { file: form.get("file") });
     const cfg = configVoix();
     const [sttActif] = drapeauxVoix(cfg);
     if (!sttActif) throw new HttpError(403, "La dictée est désactivée sur cette instance.");
@@ -291,7 +279,7 @@ export function creerFamilleVoix(dep: DependancesVoix): Famille {
       throw e;
     }
     const duree = dureeMs(entete);
-    if (duree < DUREE_MINIMALE_MS) return repondreAnnotee(rep, { text: "", rejected: "trop court" });
+    if (duree < DUREE_MINIMALE_MS) return { text: "", rejected: "trop court" };
     let resultat: Transcription;
     try {
       resultat = await sousPlafond(
@@ -307,16 +295,16 @@ export function creerFamilleVoix(dep: DependancesVoix): Famille {
     }
     const texte = (resultat.text || "").trim();
     const logprob = resultat.avg_logprob;
-    const rejet = (raison: string): FastifyReply => {
+    const rejet = (raison: string): Dict => {
       log.info(
         `[voice] énoncé écarté (${raison}) — ${fixePy(duree, 0)} ms, ${splitPy(texte).length} mot(s), ` +
           `logprob=${logprob === null ? "n/a" : fixePy(logprob, 2)}`,
       );
-      return repondreAnnotee(rep, { text: "", rejected: raison, duration_ms: arrondiEntierPy(duree) });
+      return { text: "", rejected: raison, duration_ms: arrondiEntierPy(duree) };
     };
     if (!texte || estBruit(texte, logprob, resultat.no_speech_prob)) return rejet("bruit");
     if (logprob !== null && logprob < stt.logprob_min) return rejet("confiance insuffisante");
-    return repondreAnnotee(rep, { text: texte, duration_ms: arrondiEntierPy(duree) });
+    return { text: texte, duration_ms: arrondiEntierPy(duree) };
   };
 
   const parler = async (req: FastifyRequest, rep: FastifyReply): Promise<FastifyReply> => {
@@ -324,19 +312,12 @@ export function creerFamilleVoix(dep: DependancesVoix): Famille {
     const cfg = configVoix();
     const [, ttsActif] = drapeauxVoix(cfg);
     if (!ttsActif) throw new HttpError(403, "La synthèse vocale est désactivée sur cette instance.");
-    let corps: unknown;
-    try {
-      corps = corpsJsonValeurs(req);
-    } catch {
-      corps = {};
-    }
-    if (!estDict(corps)) throw new HttpError(400, "Le payload doit être un objet JSON.");
-    if (getPy(corps, "auto") === true && !(await reglages(dep.base, uid)).voice_reply_enabled)
+    const corps = parseBody(req, speakBodySchema);
+    if (corps.auto === true && !(await reglages(dep.base, uid)).voice_reply_enabled)
       throw new HttpError(403, "La réponse vocale est désactivée dans vos paramètres.");
     controleDebit("speak", uid);
     const tts = cfg.tts;
-    const brut = getPy(corps, "text");
-    const texte = pourLaVoix(veritePy(brut) ? strPy(brut) : "", tts.max_chars);
+    const texte = pourLaVoix(corps.text ?? "", tts.max_chars);
     if (!estPrononcable(texte)) throw new HttpError(400, "Rien à lire dans ce texte.");
     const cle = cleCache(texte, tts);
     let audio: Uint8Array;

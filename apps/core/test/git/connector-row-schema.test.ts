@@ -136,7 +136,7 @@ describe("stored account row", () => {
     for (const [m] of warn.mock.calls) expect(String(m)).not.toContain(SECRET);
   });
 
-  it("the vault reference is read as stored: a number, a bigint that is safe, null; any other form skips the row", () => {
+  it("the vault reference is read as stored: a number or null; any other form skips the row", () => {
     const base = {
       id: 1,
       owner_user_id: 1,
@@ -153,7 +153,6 @@ describe("stored account row", () => {
       last_used: null,
     };
     expect(parseConnectorRow({ ...base, secret_id: 5 })?.secret_id).toBe(5);
-    expect(parseConnectorRow({ ...base, secret_id: 5n })?.secret_id).toBe(5);
     expect(parseConnectorRow({ ...base, secret_id: null })?.secret_id).toBeNull();
     for (const bad of ["abc", "5", 5.5, 2n ** 70n, true, undefined, {}])
       expect(parseConnectorRow({ ...base, secret_id: bad }), String(bad)).toBeNull();
@@ -177,7 +176,7 @@ describe("stored account row", () => {
       secret_id: null,
     };
     expect(
-      parseConnectorRow({ ...base, created_at: "x", updated_at: 3n, last_used: Number.NaN }),
+      parseConnectorRow({ ...base, created_at: "x", updated_at: 3, last_used: Number.NaN }),
     ).toMatchObject({ created_at: null, updated_at: 3, last_used: null });
   });
 });

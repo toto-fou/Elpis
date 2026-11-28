@@ -165,7 +165,7 @@ export async function listConnectors(x: Executeur, uid: number): Promise<Dict[]>
   return readableRows(lignes).map((l) => publique(l, secrets));
 }
 
-/** Compte git du compte `uid`, sans jeton ; `null` s'il n'existe pas. */
+/** Git account `cid` of `uid`, without token; `null` when it does not exist or its row cannot be read (traced). */
 export async function getConnector(x: Executeur, uid: number, cid: number): Promise<LigneConnecteur | null> {
   const r = await x.get<Record<string, unknown>>(
     "SELECT * FROM git_connectors WHERE id=? AND owner_user_id=?",
@@ -419,7 +419,7 @@ export async function deleteConnector(
   });
 }
 
-/** Comptes git de l'hôte (toutes portées, comptes sans portée compris), sans jeton, le plus récemment utilisé d'abord ; `unreadable` : lignes de l'hôte qu'on ne sait pas lire (ignorées, tracées), qui comptent comme des comptes déclarés. */
+/** The git accounts of the host (every scope, accounts without scope included), without token, most recently used first; `unreadable` counts the rows of the host that cannot be read (skipped, traced), which still count as declared accounts. */
 export async function findForHost(
   x: Executeur,
   uid: number,
@@ -592,9 +592,9 @@ async function compteDuDepot(
   if (!info) return null;
   const host = hoteJoint(remoteUrl, (info.host || "").toLowerCase());
   const chemin = cheminDeLUrl(remoteUrl);
-  const comptes = host ? await findForHost(base, uid, host) : null;
-  if (comptes === null || comptes.unreadable > 0) return null;
-  const l = compteCouvrant(comptes.accounts, chemin);
+  const accounts = host ? await findForHost(base, uid, host) : null;
+  if (accounts === null || accounts.unreadable > 0) return null;
+  const l = compteCouvrant(accounts.accounts, chemin);
   if (!l) return null;
   const apiBase = getProvider(l.provider_type).apiBase(host, l.api_base || "");
   const cible = chemin === null ? null : cheminPourType(chemin, l.provider_type);

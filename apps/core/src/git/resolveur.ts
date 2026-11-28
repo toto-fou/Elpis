@@ -1,14 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/git/resolveur.ts — identifiants git saisis dans l'éditeur, enregistrés dans le coffre pour l'hôte du dépôt, et import de l'ancien `.git-credentials.json` (shared_infra/git/resolver.py). */
-import {
-  clesOrdonnees,
-  hostname,
-  pyJsonLoads,
-  urlsplit,
-  ErreurPython,
-  warnThrottled,
-  ErreurLecturePy,
-} from "@elpis/common";
+import { hostname, pyJsonLoads, urlsplit, ErreurPython, warnThrottled, ErreurLecturePy } from "@elpis/common";
 import type { Base } from "@elpis/db";
 
 import { cheminCouvre, cheminDepot, hoteExact } from "../secrets/portee";
@@ -121,12 +113,13 @@ export async function importLegacyGitCredentials(
       return 0;
     throw e;
   }
-  const fichier = parseLegacyFile(entrees);
-  if (fichier === null) return 0;
+  const file = parseLegacyFile(entrees);
+  if (file === null) return 0;
   try {
+    // Every entry is read before any account is created: one that is refused leaves nothing created.
+    const parsed = Object.keys(file).map((cle) => [cle, parseLegacyEntry(file[cle])] as const);
     let crees = 0;
-    for (const cle of clesOrdonnees(fichier)) {
-      const entree = parseLegacyEntry(fichier[cle]);
+    for (const [cle, entree] of parsed) {
       if (entree === null) continue;
       const { token: jeton, url } = entree;
       if (!jeton) continue;
@@ -137,8 +130,8 @@ export async function importLegacyGitCredentials(
           ? (HOTE_CANONIQUE[fournisseur] as string)
           : "";
       if (!hote || hoteExact(hote) === null) continue;
-      const deja = await findForHost(base, uid, hote);
-      if (deja.accounts.length > 0 || deja.unreadable > 0) continue;
+      const existing = await findForHost(base, uid, hote);
+      if (existing.accounts.length > 0 || existing.unreadable > 0) continue;
       if (options.admis && !(await options.admis(hote))) {
         options.refus?.();
         continue;

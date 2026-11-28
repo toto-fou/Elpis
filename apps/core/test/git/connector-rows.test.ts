@@ -19,7 +19,7 @@ import {
   listConnectorScopes,
   resolveGitCredential,
 } from "../../src/git/connecteurs";
-import { importLegacyGitCredentials } from "../../src/git/resolveur";
+import { importLegacyGitCredentials, saveGitCredential } from "../../src/git/resolveur";
 
 interface Seed {
   readonly label: string;
@@ -279,10 +279,10 @@ const LEGACY: readonly (readonly [string, unknown, number, readonly string[]])[]
     [],
   ],
   [
-    "the entry after a good one is bad",
+    "the entry after a good one is bad (nothing is created)",
     { github: { token: "t" }, gitlab: { token: 5 } },
     -1,
-    ["github.com||github"],
+    [],
   ],
   ["top level that is not an object", ["a"], 0, []],
   ["empty object", {}, 0, []],
@@ -389,5 +389,32 @@ describe("an account row that cannot be read", () => {
     const data = Buffer.from(JSON.stringify({ github: { token: "x" } }));
     expect(await importLegacyGitCredentials(t.base, uid, data, acteur)).toBe(0);
     expect((await t.base.all("SELECT id FROM git_connectors WHERE host = 'github.com'")).length).toBe(1);
+  });
+
+  it("saves nothing over a host that holds an unreadable row, and leaves the row as stored", async () => {
+    const id = await createConnector(t.base, uid, "gitea", "save.example", { token: "t", path: "" }, acteur);
+    await t.base.run("UPDATE git_connectors SET secret_id = 'abc' WHERE id = ?", [id]);
+    expect(
+      await saveGitCredential(
+        t.base,
+        uid,
+        "https://save.example/o/r.git",
+        "u",
+        "new-token",
+        "gitea",
+        acteur,
+        "",
+      ),
+    ).toBeNull();
+    expect(await t.base.get("SELECT secret_id FROM git_connectors WHERE id = ?", [id])).toEqual({
+      secret_id: "abc",
+    });
+    expect((await t.base.all("SELECT id FROM git_connectors WHERE host = 'save.example'")).length).toBe(1);
+  });
+
+  it("a legacy file with one refused entry creates nothing, even from the entries before it", async () => {
+    const data = Buffer.from(JSON.stringify({ gitlab: { token: "t" }, github: { token: 5 } }));
+    expect(await importLegacyGitCredentials(t.base, uid, data, acteur)).toBe(-1);
+    expect((await t.base.all("SELECT id FROM git_connectors WHERE host = 'gitlab.com'")).length).toBe(0);
   });
 });

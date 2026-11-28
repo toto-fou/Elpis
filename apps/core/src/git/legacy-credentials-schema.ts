@@ -15,7 +15,7 @@ const legacyEntrySchema = z.object({
   url: TEXT.transform((v) => v.trim()),
   user: TEXT,
 });
-export type LegacyEntry = z.infer<typeof legacyEntrySchema>;
+type LegacyEntry = z.infer<typeof legacyEntrySchema>;
 
 const legacyFileSchema = z.record(z.string(), z.unknown());
 

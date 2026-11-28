@@ -1,23 +1,17 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/git/connector-row-schema.ts — one row of `git_connectors` (STORE, both database engines: integers as number or bigint, nullable columns as null). A row whose identity, scope or vault reference cannot be read is skipped with a trace naming the table and the columns, never content; a date that cannot be read reads as absent. The vault reference is only read, never repaired or dropped. */
+/** apps/core/src/git/connector-row-schema.ts — one row of `git_connectors` (STORE, both database engines: integers and dates as numbers, nullable columns as null). A row whose identity, scope or vault reference cannot be read is skipped with a trace naming the table and the columns, never content; a date that cannot be read reads as absent. The vault reference is only read, never repaired or dropped. */
 import { warnThrottled } from "@elpis/common";
 import { z } from "zod";
 
-/** An integer column: a number, or a bigint that is a safe integer (a larger one would read as another account). */
-const INTEGER = z
-  .union([
-    z.int(),
-    z.bigint().refine((n) => n >= BigInt(Number.MIN_SAFE_INTEGER) && n <= BigInt(Number.MAX_SAFE_INTEGER)),
-  ])
-  .transform(Number);
+/** An integer column: both drivers return a number (a value beyond the safe range is refused). */
+const INTEGER = z.number().int();
 
-/** A date column (seconds): a finite number or bigint; any other stored value reads as absent and is traced. */
+/** A date column (seconds): a finite number; any other stored value reads as absent and is traced. */
 const DATE = z
   .unknown()
   .optional()
   .transform((v): number | null => {
     if (v === undefined || v === null) return null;
-    if (typeof v === "bigint") return Number(v);
     if (typeof v === "number" && Number.isFinite(v)) return v;
     warnThrottled(
       "[git] git_connectors date unreadable (column created_at, updated_at or last_used)",

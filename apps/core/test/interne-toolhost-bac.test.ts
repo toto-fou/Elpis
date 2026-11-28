@@ -78,12 +78,14 @@ describe.each(MOTEURS)("résolveur git et routes internes du bac (%s)", (moteur)
   it("save_git_credential pour tout le serveur et import_legacy_git_credentials : mêmes valeurs, mêmes connecteurs que le Python", async () => {
     expect(ids).toEqual([1, 2, 3]);
     const valeurs: (number | null)[] = [];
+    /** Retired row (the vector is not edited): a numeric `user` (7) was read as the text "7", a side effect of Python's coercion that no writer of the file produced; the file is read with the text "7", and the number itself is refused below. */
+    const NUMERIC_USER = '"user": 7';
     for (const e of V.etapes) {
       // Écart voulu : sans portée demandée, un identifiant saisi ne remplace plus le compte de tout le serveur ; demandée (« "" »), la règle du Python vaut toujours.
       if (e[0] === "save")
         valeurs.push(await saveGitCredential(t.base, e[1], e[2], e[3], e[4], e[5], acteur, ""));
       else {
-        const brut = e[2];
+        const brut = e[2].replace(NUMERIC_USER, '"user": "7"');
         const donnees = brut.endsWith(":b64")
           ? Buffer.from(brut.slice(0, -4), "base64")
           : Buffer.from(brut, "utf-8");
@@ -104,6 +106,8 @@ describe.each(MOTEURS)("résolveur git et routes internes du bac (%s)", (moteur)
       })),
     );
     expect(lignes).toEqual(V.lignes);
+    const numeric = Buffer.from('{"gitlab": {"token": "t", "user": 7}}');
+    expect(await importLegacyGitCredentials(t.base, ids[2] as number, numeric, acteur)).toBe(-1);
   });
 
   /** POST interne git (`credential` ou `legacy-credentials`) au nom de `compte` (enveloppe signée au jeton de service). */
@@ -298,8 +302,9 @@ describe.each(MOTEURS)("résolveur git et routes internes du bac (%s)", (moteur)
       const booleen = Buffer.from(
         JSON.stringify({ gitea: { token: "t", user: true, url: "https://forge2.lan" } }),
       ).toString("base64");
+      // Retired expectation: a boolean `user` was read as "1" (a side effect of Python's coercion); the file is now refused.
       r = await enregistrer({ data_b64: booleen }, undefined, "legacy-credentials");
-      expect(r.json()).toEqual({ ok: true, created: 1 });
+      expect(r.json()).toEqual({ ok: false });
       const echec = Buffer.from(JSON.stringify({ github: { token: 5 } })).toString("base64");
       expect((await enregistrer({ data_b64: echec }, undefined, "legacy-credentials")).json()).toEqual({
         ok: false,

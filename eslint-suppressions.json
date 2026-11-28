@@ -1879,11 +1879,6 @@
       "count": 6
     }
   },
-  "apps/core/test/memory/magasin.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/core/test/memory/outil.test.ts": {
     "elpis/no-python-shim": {
       "count": 2

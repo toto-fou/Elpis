@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/sandbox/src/registre.ts — bacs du process par compte (`get_user_sandbox`), bac du compte courant d'après l'enveloppe (exec_bridge, routes_lifecycle) et IP d'aperçu. */
+/** packages/sandbox/src/registre.ts — the process's sandboxes by account (`get_user_sandbox`), the current account's sandbox from the envelope (exec_bridge, routes_lifecycle) and the preview IP. */
 import { HttpError, warnThrottled } from "@elpis/common";
 import { config, pyJoin, realpathPy, safeSandboxName } from "@elpis/config";
 import {

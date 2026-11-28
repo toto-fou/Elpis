@@ -1,15 +1,9 @@
 // SPDX-License-Identifier: MIT
-/** packages/sandbox/src/test.ts — faux binaire `docker` à état pour les essais (un conteneur par nom, options de `run` gardées, `find /work … -delete` joué sur le montage) : core, hôte TS et toolhost Python ; section `executors` écrite à la main lue comme config.json la lit. */
+/** packages/sandbox/src/test.ts — faux binaire `docker` à état pour les essais (un conteneur par nom, options de `run` gardées, `find /work … -delete` joué sur le montage) : core, hôte TS et toolhost Python. */
 import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { parseConfigFile } from "@elpis/config";
-import type { ExecutorsSection } from "@elpis/config";
-
-/** A hand-written executors section, read as config.json reads it (keys that fall back take their default or restrictive value). */
-export function executorsSection(raw: unknown): ExecutorsSection {
-  return parseConfigFile({ executors: raw }).file.executors;
-}
+export { executorsSection } from "./raw-section";
 
 /** Script shell : `$FAUX_DOCKER/<nom>.run` = argv du `docker run` ; `sans-image`, `demon-ko`, `run-ko` changent les réponses ; chaque appel journalisé. */
 const SCRIPT = `#!/bin/sh

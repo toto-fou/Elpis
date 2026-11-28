@@ -102,15 +102,16 @@ export function invalidateConfigCache(): void {
   typedView = null;
 }
 
-/** `raw` (a config.json view) typed by the schema, parsed once per raw object (an unreadable key at its default, warned while it keeps failing). */
+/** `raw` (a config.json view) typed by the schema (an unreadable key at its default, warned while it keeps failing): a frozen view, as `configView()` gives, is parsed once; any other object at each call, since it may change in place. */
 export function configFileOf(raw: unknown): ConfigFile {
-  if (typedView === null || raw !== typedViewOf) {
-    const { file, fallbacks } = parseConfigFile(raw);
-    reportConfigFallbacks(fallbacks);
+  if (typedView !== null && raw === typedViewOf) return typedView;
+  const { file, fallbacks } = parseConfigFile(raw);
+  reportConfigFallbacks(fallbacks);
+  if (Object.isFrozen(raw)) {
     typedView = file;
     typedViewOf = raw;
   }
-  return typedView;
+  return file;
 }
 
 /** config.json typed by its schema: the hot view of `configView()`. */

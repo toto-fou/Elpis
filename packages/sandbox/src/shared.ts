@@ -15,7 +15,13 @@ export {
   serveurGitCanonique,
 } from "./profils";
 export { DEFAULT_IMAGE } from "./image";
-export { configuredImage, profilReseauDepuis, regleGitDepuis, seuilsDisqueDepuis } from "./raw-section";
+export {
+  configuredImage,
+  executorsSection,
+  profilReseauDepuis,
+  regleGitDepuis,
+  seuilsDisqueDepuis,
+} from "./raw-section";
 export { profilFiltre, RUN_SPEC } from "./durcissement";
 export { WORK_SUBDIR } from "./travail";
 export { adressesEpinglables, PLAGES_LOCALES, PLAGES_METADONNEES, releveHote, resoudreIpv4 } from "./reseau";

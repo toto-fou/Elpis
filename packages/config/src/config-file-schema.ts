@@ -20,8 +20,9 @@ const BOOLEAN_WORDS: ReadonlyMap<string, boolean> = new Map([
   ["off", false],
 ]);
 
-const INTEGER_TEXT = /^\s*[+-]?\d+\s*$/;
-const DECIMAL_TEXT = /^\s*[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?\s*$/;
+/** Numbers written as text, with ASCII digits; only ASCII space, tab, CR and LF may surround them (U+FEFF and the other spaces are not read as whitespace). */
+const INTEGER_TEXT = /^[ \t\r\n]*[+-]?[0-9]+[ \t\r\n]*$/;
+const DECIMAL_TEXT = /^[ \t\r\n]*[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?[ \t\r\n]*$/;
 
 /** `null` or blank text: the key is unset and takes its default, without a trace. */
 export function isUnset(v: unknown): boolean {
@@ -70,15 +71,30 @@ const BOOLEAN_FORMS = z.union(
   BOOLEAN_ERROR,
 );
 const INTEGER_ERROR = { error: "expected an integer" };
-const INTEGER_FORMS = z.union(
-  [
-    z.number(INTEGER_ERROR).refine(Number.isSafeInteger, INTEGER_ERROR),
-    z
-      .string(INTEGER_ERROR)
-      .refine((s) => integerFromText(s) !== undefined, INTEGER_ERROR)
-      .transform(Number),
-  ],
-  INTEGER_ERROR,
+/** A finite fraction on an integer key (a console number field can store one) is traced with its integer part, which the parse writes in its place. */
+function integerPartOfFraction(v: unknown, ctx: z.RefinementCtx): unknown {
+  if (typeof v === "number" && Number.isFinite(v) && !Number.isInteger(v))
+    ctx.addIssue({
+      code: "custom",
+      message: "a fraction is read as its integer part",
+      input: v,
+      params: { replacement: Math.trunc(v) },
+    });
+  return v;
+}
+/** The one integer form of the schema: a safe integer, integer text, or a finite fraction read as its integer part (traced); a port element does not use it (a fractional port stays unreadable). */
+const INTEGER_FORMS = z.preprocess(
+  integerPartOfFraction,
+  z.union(
+    [
+      z.number(INTEGER_ERROR).refine(Number.isSafeInteger, INTEGER_ERROR),
+      z
+        .string(INTEGER_ERROR)
+        .refine((s) => integerFromText(s) !== undefined, INTEGER_ERROR)
+        .transform(Number),
+    ],
+    INTEGER_ERROR,
+  ),
 );
 const DECIMAL_ERROR = { error: "expected a number" };
 const DECIMAL_FORMS = z.union(
@@ -99,14 +115,22 @@ function failClosed<T extends z.ZodType>(schema: T, restrictive: z.output<T>): T
   return schema;
 }
 
-/** Guard key read as an integer: only a missing key takes the default; `null` and blank text do not parse, so the key falls back to its restrictive value. */
-function guardInt(fallback: number) {
-  return INTEGER_FORMS.default(fallback);
+/** Boolean that guards a protection: absent, `fallback`; `null`, false; a boolean, 0, 1 or a boolean word, as written; anything else, blank text included, `restrictive` (traced). */
+function guardFlag(fallback: boolean, restrictive: boolean) {
+  return failClosed(
+    z.preprocess((v) => (v === null ? false : v), BOOLEAN_FORMS.default(fallback)),
+    restrictive,
+  );
+}
+
+/** Integer that guards a protection: only an absent key takes `fallback`; `null`, blank text and any other unreadable value give `restrictive` (traced). */
+function guardInt(fallback: number, restrictive: number) {
+  return failClosed(INTEGER_FORMS.default(fallback), restrictive);
 }
 
 /** Same as `guardInt` for a decimal. */
-function guardDecimal(fallback: number) {
-  return DECIMAL_FORMS.default(fallback);
+function guardDecimal(fallback: number, restrictive: number) {
+  return failClosed(DECIMAL_FORMS.default(fallback), restrictive);
 }
 
 /** `null` is an unset key; unlike `isUnset`, blank text stays a value (an empty list of families is no family). */
@@ -123,11 +147,6 @@ const TEXT_LIST_FORMS = z
 
 function flag(fallback: boolean) {
   return z.preprocess(absentWhenUnset, BOOLEAN_FORMS.default(fallback));
-}
-
-/** A boolean whose default is the permissive value of a protection: only an absent key takes it; `null` and blank text are not read (wrap it in `failClosed`). */
-function flagWhenPresent(fallback: boolean) {
-  return BOOLEAN_FORMS.default(fallback);
 }
 
 function int(fallback: number) {
@@ -200,7 +219,7 @@ function isPlainObject(v: unknown): v is Record<string, unknown> {
 
 const isText = (v: unknown): v is string => typeof v === "string";
 
-/** A value JSON cannot hold: what an isolation setting takes when the file's value cannot be read, so that its reader refuses instead of guessing. */
+/** A value JSON cannot hold: what an isolation setting or a profile name takes when the file's value cannot be read, so that its reader decides (refuses, names the profile otherwise) instead of a default. */
 export const UNREADABLE = Symbol("unreadable config value");
 const UNREADABLE_FORM = z.custom<typeof UNREADABLE>((v) => v === UNREADABLE);
 
@@ -211,8 +230,38 @@ function unreadableMarked<T extends z.ZodType>(schema: T, error: string) {
 
 /** Text kept as written, blank included; absent or null: `fallback`. */
 function textAsWritten(fallback: string) {
-  return z.preprocess((v) => (v === null ? undefined : v), TEXT_FORM.default(fallback));
+  return z.preprocess(absentWhenNull, TEXT_FORM.default(fallback));
 }
+
+/** A profile id: text, or a non-zero safe integer as its digits; trimmed of ASCII space, tab, CR and LF only. */
+const PROFILE_ID = z
+  .union(
+    [
+      textAsWritten(""),
+      z
+        .number()
+        .refine((n) => Number.isSafeInteger(n) && n !== 0)
+        .transform(String),
+    ],
+    { error: "expected text" },
+  )
+  .transform((s) => s.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, ""));
+
+/** An empty value that is not text (0, false, [], {}): a cleared name. */
+function isEmptyNonText(v: unknown): boolean {
+  return (
+    v === 0 ||
+    v === false ||
+    (Array.isArray(v) && v.length === 0) ||
+    (isPlainObject(v) && Object.keys(v).length === 0)
+  );
+}
+
+/** A profile name: text as written, blank included; an empty value of another kind is no name (""); any other value is `UNREADABLE` (traced): the profile stays, under another name. */
+const PROFILE_NAME = unreadableMarked(
+  z.preprocess((v) => (isEmptyNonText(v) ? "" : v), textAsWritten("")),
+  "expected text",
+);
 
 /** A port as written: a safe integer or integer text; an element in any other form stays in place as null, so that its reader still sees a port was asked. */
 const PORT_ELEMENT = failClosed(
@@ -252,8 +301,8 @@ const RUN_ARGS = z.preprocess(
 /** An entry of `executors.network_profiles`: the forms each field may hold; packages/sandbox decides what a profile means. */
 const networkProfile = z.object(
   {
-    id: text(""),
-    name: text(""),
+    id: PROFILE_ID,
+    name: PROFILE_NAME,
     description: text(""),
     mode: text("none"),
     ips: list(TEXT_FORM, "expected text"),
@@ -261,9 +310,9 @@ const networkProfile = z.object(
     dns: list(TEXT_FORM, "expected text"),
     ports: PORTS,
     // Protections of an open profile: an unreadable value keeps each one on.
-    block_metadata: failClosed(flag(false), true),
-    block_lan: failClosed(flag(false), true),
-    block_host: failClosed(flag(false), true),
+    block_metadata: guardFlag(false, true),
+    block_lan: guardFlag(false, true),
+    block_host: guardFlag(false, true),
     // An unreadable Git rule reaches the listed servers only; blank text is a rule the sandbox does not know.
     git_access: failClosed(textAsWritten("all"), "servers"),
     git_servers: list(TEXT_FORM, "expected text"),
@@ -281,7 +330,7 @@ const executors = section({
   idle_kill_hours: int(24),
   force_user_docker: flag(false),
   // Sudo in the sandboxes whose network is not filtered: an unreadable value refuses it.
-  allow_sudo: failClosed(flagWhenPresent(true), false),
+  allow_sudo: guardFlag(true, false),
   network_profiles: z.preprocess(
     absentWhenUnset,
     z.array(z.preprocess(emptyWhenUnset, networkProfile), { error: "expected a list" }).default([]),
@@ -403,7 +452,7 @@ const llm = section({
   }),
   // Debug capture keeps request bodies: an unreadable value turns it off.
   debug: section({
-    enabled: failClosed(flagWhenPresent(true), false),
+    enabled: guardFlag(true, false),
     max_entries: int(500),
     max_body_chars: int(100000),
   }),
@@ -442,16 +491,16 @@ const desktop = section({
   tool_result_max_chars: int(60000),
   tool_result_max_tokens: int(0),
   expose_raw_tools: flag(false),
-  disable_shell: failClosed(flag(false), true),
+  disable_shell: guardFlag(false, true),
   targets: desktopTargets,
 });
 
-/** Personal tool tokens: `null` is unset; a key that does not parse takes the most restrictive value (tokens off, no family, one day, one token). `tools_families: null` means every external family. */
+/** Personal tool tokens: a key that does not parse takes the most restrictive value (tokens off, no family, one day, one token); a limit `null` or blank is unset; `tools_families: null` means every external family. */
 const mcpTokens = section({
-  tools_enabled: failClosed(z.preprocess(absentWhenNull, BOOLEAN_FORMS.default(true)), false),
+  tools_enabled: guardFlag(true, false),
   tools_families: failClosed(z.preprocess(absentWhenNull, TEXT_LIST_FORMS.nullable().default(null)), []),
-  max_days: failClosed(z.preprocess(absentWhenNull, INTEGER_FORMS.default(90)), 1),
-  max_per_user: failClosed(z.preprocess(absentWhenNull, INTEGER_FORMS.default(20)), 1),
+  max_days: failClosed(int(90), 1),
+  max_per_user: failClosed(int(20), 1),
 });
 
 const mcp = section({
@@ -528,13 +577,13 @@ const security = section({
   session: section({
     cookie_name: text("mcpwebui_session"),
     same_site: failClosed(choice(["lax", "strict", "none"], "lax"), "strict"),
-    https_only: failClosed(flag(false), true),
+    https_only: guardFlag(false, true),
     max_age_sec: int(86400),
-    idle_timeout_sec: failClosed(guardInt(0), 1),
-    global_min_ts: failClosed(guardDecimal(0), Number.MAX_SAFE_INTEGER),
+    idle_timeout_sec: guardInt(0, 1),
+    global_min_ts: guardDecimal(0, Number.MAX_SAFE_INTEGER),
   }),
   https: section({
-    enabled: failClosed(flag(false), true),
+    enabled: guardFlag(false, true),
     main_port: int(443),
     admin_port: int(8443),
   }),
@@ -684,6 +733,14 @@ function prototypeKeys(raw: unknown, schema: AnySchema, path: readonly string[])
   return [...here, ...below];
 }
 
+/** The value an issue asks the parse to write in place of the one it read (a fraction's integer part). */
+function replacementOf(issue: z.core.$ZodIssue): { value: unknown } | undefined {
+  const params: unknown = issue.code === "custom" ? issue.params : undefined;
+  return isPlainObject(params) && Object.hasOwn(params, "replacement")
+    ? { value: params["replacement"] }
+    : undefined;
+}
+
 /** The only config.json parser: a typed, deep-frozen view; an unreadable key takes its default (its restrictive value on a protection), an unreadable list or table entry is left out, and each is listed in `fallbacks`. */
 export function parseConfigFile(raw: unknown): ParsedConfigFile {
   const fallbacks: ConfigFallback[] = [];
@@ -697,13 +754,14 @@ export function parseConfigFile(raw: unknown): ParsedConfigFile {
   if (first.success) return { file: gelerProfond(first.data), fallbacks };
   const copy = isPlainObject(input) ? input : {};
   for (const issue of first.error.issues) {
-    const restrictive = restrictiveValue(issue.path);
+    const replacement = replacementOf(issue);
+    const restrictive = replacement === undefined ? restrictiveValue(issue.path) : undefined;
     fallbacks.push({
       path: declaredPath(issue.path),
       reason: issue.message,
       restrictive: restrictive !== undefined,
     });
-    replaceAt(copy, issue.path, restrictive === undefined ? null : restrictive.value);
+    replaceAt(copy, issue.path, (replacement ?? restrictive)?.value ?? null);
   }
   const second = configFileSchema.safeParse(copy);
   if (second.success) return { file: gelerProfond(second.data), fallbacks };

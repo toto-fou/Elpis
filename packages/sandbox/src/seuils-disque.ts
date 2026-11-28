@@ -49,7 +49,7 @@ export function diskThresholdsFrom(disk: ExecutorsSection["disk"]): SeuilsDisque
   return read.warn_pct < read.refuse_pct ? read : DEFAUTS_DISQUE;
 }
 
-/** Seuils en vigueur, relus dans la vue vivante de config.json. */
+/** Thresholds in force, read again from the live view of config.json. */
 export function seuilsDisque(): SeuilsDisque {
   return diskThresholdsFrom(configFile().executors.disk);
 }

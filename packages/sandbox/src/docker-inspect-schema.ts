@@ -8,7 +8,6 @@ export const entryInspectionSchema = z.tuple([
   z.array(z.string()).nullable(),
   z.array(z.string()).nullable(),
 ]);
-export type EntryInspection = z.infer<typeof entryInspectionSchema>;
 
 /** Label `elpis.resolved`: each domain and the IPv4 addresses pinned for it when the container was created. */
 export const pinnedAddressesSchema = z.record(z.string(), z.array(z.string()));

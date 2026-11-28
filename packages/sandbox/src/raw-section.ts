@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/sandbox/src/raw-section.ts — raw values of the executors section read through the config schema, for the console readers of apps/core/src/admin until they take the typed section. */
+/** packages/sandbox/src/raw-section.ts — raw values of the executors section read through the config schema, for the console readers of apps/core/src/admin until they take the typed section, and for test sections written by hand. */
 import { parseConfigFile } from "@elpis/config";
 import type { ExecutorsSection } from "@elpis/config";
 
@@ -14,6 +14,11 @@ function sectionFromRaw(raw: unknown, warn: Avertir): ExecutorsSection {
   const { file, fallbacks } = parseConfigFile({ executors: raw });
   for (const f of fallbacks) warn(`config.json › ${f.path}: ${f.reason}`);
   return file.executors;
+}
+
+/** A raw executors section read as config.json reads it, without warnings (keys that fall back take their default or restrictive value). */
+export function executorsSection(raw: unknown): ExecutorsSection {
+  return sectionFromRaw(raw, () => undefined);
 }
 
 /** One raw profile entry, read as config.json reads it; throws when the entry names no valid profile. */

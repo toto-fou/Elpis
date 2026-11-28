@@ -153,7 +153,7 @@ function addresses(
   for (const text of texts.map((x) => x.trim()).filter((x) => x !== "")) {
     const v = valid(text);
     if (v !== null) out.push(v);
-    else warn(`profil réseau ${reprPy(id)} : ${key} ${reprPy(text)} ignoré (IPv4 attendue)`);
+    else warn(`network profile ${reprPy(id)}: ${key} ${reprPy(text)} ignored (IPv4 expected)`);
   }
   return out;
 }
@@ -164,7 +164,7 @@ function validDomains(texts: readonly string[], id: string, warn: Avertir): stri
   for (const text of texts) {
     const dom = trimEndChars(text.trim().toLowerCase(), ".");
     if (dom && DOMAIN_RE.test(dom)) out.push(dom);
-    else if (dom) warn(`profil réseau ${reprPy(id)} : domaine ${reprPy(dom)} ignoré (invalide)`);
+    else if (dom) warn(`network profile ${reprPy(id)}: domain ${reprPy(dom)} ignored (invalid)`);
   }
   return out;
 }
@@ -179,7 +179,7 @@ export function gitRuleFrom(
   if (isGitAccess(entry.git_access)) access = entry.git_access;
   else
     warn(
-      `profil réseau ${reprPy(id)} : git_access ${reprPy(entry.git_access)} illisible, serveurs listés seuls`,
+      `network profile ${reprPy(id)}: git_access ${reprPy(entry.git_access)} unreadable, listed servers only`,
     );
   const servers: string[] = [];
   for (const text of entry.git_servers.map((x) => x.trim()).filter((x) => x !== "")) {
@@ -187,7 +187,7 @@ export function gitRuleFrom(
     if (v !== null) servers.push(v);
     else
       warn(
-        `profil réseau ${reprPy(id)} : serveur Git ${reprPy(text)} ignoré (hôte[:port][/organisation] attendu)`,
+        `network profile ${reprPy(id)}: Git server ${reprPy(text)} ignored (host[:port][/organization] expected)`,
       );
   }
   return { git_access: access, git_servers: servers };
@@ -217,29 +217,30 @@ function fallbackProfileFrom(entry: NetworkProfileEntry, name: string, warn: Ave
   };
 }
 
-/** The profile an entry describes, its identifier checked and its lists filtered (the fallback profile keeps its built-in network); `null` (warned) when the entry names no valid profile. */
+/** The profile an entry describes, its identifier checked and its lists filtered (the fallback profile keeps its built-in network); a name that is blank or not text gives way to the id; `null` (warned) when the entry has no id or no name, or an invalid id. */
 export function networkProfileFrom(
   entry: NetworkProfileEntry,
   warn: Avertir = signalerUneFois,
 ): ProfilReseau | null {
-  const id = safeSlice(entry.id.trim(), 0, 32);
-  const name = safeSlice(entry.name.trim(), 0, 60);
-  if (id === "" || name === "") {
+  const id = safeSlice(entry.id, 0, 32);
+  if (id === "" || entry.name === "") {
     warn("network profile ignored: no id or no name");
     return null;
   }
   if (!PROFILE_ID_RE.test(id)) {
-    warn(`profil réseau ignoré : identifiant de profil invalide : ${reprPy(id)}`);
+    warn(`network profile ignored: invalid profile id ${reprPy(id)}`);
     return null;
   }
+  const written = entry.name === UNREADABLE ? "" : safeSlice(entry.name.trim(), 0, 60);
+  const name = written === "" ? id : written;
   if (id === FALLBACK_PROFILE_ID) return fallbackProfileFrom(entry, name, warn);
   let mode: ProfilReseau["mode"] = "none";
   if (isNetworkMode(entry.mode)) mode = entry.mode;
   else warn(`network profile ${reprPy(id)}: unknown mode ${reprPy(entry.mode)}, no network`);
   const ports = entry.ports.filter((p): p is number => p !== null && p >= 1 && p <= 65535);
-  // Des ports demandés dont aucun n'est valide : profil fermé, plutôt qu'ouvert sur tous les ports.
+  // Ports asked and none valid: a closed profile, rather than one open on every port.
   const closed = entry.ports.length > 0 && ports.length === 0;
-  if (closed) warn(`profil réseau ${reprPy(id)} : aucun port valide, aucune destination gardée`);
+  if (closed) warn(`network profile ${reprPy(id)}: no valid port, no destination kept`);
   return {
     id,
     name,

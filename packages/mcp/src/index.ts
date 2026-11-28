@@ -66,7 +66,14 @@ export type {
   RepriseHeritee,
 } from "./serveurs";
 export * from "./coffre";
-export { idSecretServeur } from "./stored-server-schema";
+export {
+  entryKey,
+  idSecretServeur,
+  readStoredServer,
+  readStoredServers,
+  splitStoredServers,
+} from "./stored-server-schema";
+export type { StoredServer } from "./stored-server-schema";
 export * from "./origines";
 export * from "./delegation";
 export {

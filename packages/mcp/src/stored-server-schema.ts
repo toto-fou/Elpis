@@ -48,7 +48,15 @@ export const storedServerSchema = z.object({
   headers: legacy,
   env: legacy,
 });
-export type StoredServer = z.output<typeof storedServerSchema>;
+/** A stored entry that reads, with the object as stored (`raw`: what the public view and the write-back return, key order and unknown keys as stored, and what the pre-vault readers open). */
+export type StoredServer = z.output<typeof storedServerSchema> & {
+  readonly raw: Readonly<Record<string, unknown>>;
+};
+
+/** The identifier an entry is known by: its text or its number as text; `null` for an entry with no id (absent, empty or 0). */
+export function entryKey(e: Pick<StoredServer, "id">): string | null {
+  return e.id === undefined || e.id === "" || e.id === 0 ? null : String(e.id);
+}
 
 const log = (): ReturnType<typeof journalDe> => journalDe("mcp");
 
@@ -77,24 +85,34 @@ export function readStoredServer(raw: unknown, where = "mcp_servers"): StoredSer
     return null;
   }
   const parsed = storedServerSchema.safeParse(withoutNulls(raw));
-  if (parsed.success) return parsed.data;
+  if (parsed.success) return { ...parsed.data, raw: { ...raw } };
   warnOnce(
     `${where} : entry skipped — ${parsed.error.issues.map((i) => `${i.path.join("/")} : ${i.message}`).join("; ")}`,
   );
   return null;
 }
 
-/** The stored list, item by item: an entry that cannot be read is skipped, the others stay. */
-export function readStoredServers(raw: unknown): StoredServer[] {
-  if (raw === undefined || raw === null) return [];
+/** The stored list, item by item: an entry that cannot be read is skipped, the others stay; the objects that did not read are returned as stored, for the writers to put back. */
+export function splitStoredServers(raw: unknown): {
+  entries: StoredServer[];
+  unreadable: Record<string, unknown>[];
+} {
+  const entries: StoredServer[] = [];
+  const unreadable: Record<string, unknown>[] = [];
+  if (raw === undefined || raw === null) return { entries, unreadable };
   if (!Array.isArray(raw)) {
     warnOnce("mcp_servers : ignored (not a list)");
-    return [];
+    return { entries, unreadable };
   }
-  const out: StoredServer[] = [];
   raw.forEach((item, i) => {
     const e = readStoredServer(item, `mcp_servers/${i}`);
-    if (e !== null) out.push(e);
+    if (e !== null) entries.push(e);
+    else if (typeof item === "object" && item !== null && !Array.isArray(item)) unreadable.push({ ...item });
   });
-  return out;
+  return { entries, unreadable };
+}
+
+/** The stored list, item by item: an entry that cannot be read is skipped, the others stay. */
+export function readStoredServers(raw: unknown): StoredServer[] {
+  return splitStoredServers(raw).entries;
 }

@@ -26,7 +26,7 @@ import { gardeUrlBranchee, journalDe, marquerConfiance } from "./ports";
 import { vaultSecretSchema } from "./vault-secret-schema";
 import { readSharedRow } from "./shared-server-row-schema";
 import type { SharedServerRow } from "./shared-server-row-schema";
-import { idSecretServeur, readStoredServer, readStoredServers } from "./stored-server-schema";
+import { entryKey, idSecretServeur, readStoredServers } from "./stored-server-schema";
 import type { StoredServer } from "./stored-server-schema";
 
 export const SERVER_TYPES = ["sse", "stdio", "http"] as const;
@@ -276,8 +276,8 @@ async function lireEtat(
   }
 }
 
-/** Secrets of a stored personal server of `proprietaire`, read from the vault; without a known account a recorded secret counts as missing. */
-async function readVaultSecrets(
+/** Vault secrets of a stored personal server of `proprietaire`; without a known account a recorded secret counts as missing. */
+export async function secretsPerso(
   base: Base,
   proprietaire: number | null,
   e: StoredServer,
@@ -288,19 +288,6 @@ async function readVaultSecrets(
       ? etatSansSecret()
       : { valeur: secretsVides(), erreur: "missing" };
   return lireEtat(base, proprietaire, e.secret_id, serveurDePortee(e.id), contexte);
-}
-
-/** Vault secrets of a stored personal server of `proprietaire`; an entry that cannot be read reports its secret as unreadable, so a writer keeps what is stored instead of overwriting it. */
-export async function secretsPerso(
-  base: Base,
-  proprietaire: number | null,
-  srv: unknown,
-  contexte?: ContexteSecretMcp,
-): Promise<EtatSecrets> {
-  const e = readStoredServer(srv);
-  return e === null
-    ? { valeur: secretsVides(), erreur: "undecryptable" }
-    : readVaultSecrets(base, proprietaire, e, contexte);
 }
 
 /** Lecture tolérante d'une colonne (base pas encore migrée). */
@@ -933,8 +920,8 @@ const CLES_CLIENT_PERSO = [
 const CLES_PRIVEES_PERSO = new Set([...CLES_HERITEES, "has_auth", "secret_id", "secret_error"]);
 
 /** Vue navigateur d'un serveur perso : sans secret ni champ hérité ; `has_auth`, `has_value` lisibles avec la clé actuelle (coffre, et anciens champs encore en place, mode implicite compris) ; `secret_error` quand un secret ne peut pas être lu. */
-export function personalPublic(srv: unknown, etat: EtatSecrets = etatSansSecret()): Dict {
-  if (!estDict(srv)) return {};
+export function personalPublic(e: StoredServer, etat: EtatSecrets = etatSansSecret()): Dict {
+  const srv = e.raw;
   const out: Dict = {};
   for (const [k, v] of Object.entries(srv)) if (!CLES_PRIVEES_PERSO.has(k)) poserCle(out, k, v);
   const r = repriseHeritee(srv);
@@ -951,8 +938,7 @@ export function personalPublic(srv: unknown, etat: EtatSecrets = etatSansSecret(
 const verdicts = new Map<string, [number, string | null]>();
 
 /** Motif de refus de l'URL d'un serveur perso d'un non-admin (garde SSRF stricte), mémorisé 60 s ; garde absente = refus. */
-export async function personalUrlBlockReason(url: unknown): Promise<string | null> {
-  const u = texte(url);
+export async function personalUrlBlockReason(u: string): Promise<string | null> {
   const maintenant = performance.now() / 1000;
   const vu = verdicts.get(u);
   if (vu !== undefined && maintenant - vu[0] < 60) return vu[1];
@@ -969,11 +955,16 @@ export function oublierVerdictsUrl(): void {
   verdicts.clear();
 }
 
-/** Verdicts de la garde demandés d'avance (mémorisés 60 s) pour les adresses HTTP reçues neuves ou changées : la fusion, faite ensuite dans la transaction d'écriture, ne résout plus de nom. */
-export async function prechaufferGardeUrl(recus: unknown, anciens: unknown): Promise<void> {
+/** Verdicts de la garde demandés d'avance (mémorisés 60 s) pour les adresses HTTP reçues (corps de requête) neuves ou changées par rapport aux entrées enregistrées : la fusion, faite ensuite dans la transaction d'écriture, ne résout plus de nom. */
+export async function prechaufferGardeUrl(
+  recus: unknown,
+  enregistrees: readonly StoredServer[],
+): Promise<void> {
   const connues = new Map<string, string>();
-  for (const s of Array.isArray(anciens) ? anciens : [])
-    if (estDict(s) && veritePy(s["id"])) connues.set(strPy(s["id"]), texte(s["url"]));
+  for (const e of enregistrees) {
+    const cle = entryKey(e);
+    if (cle !== null) connues.set(cle, e.url ?? "");
+  }
   for (const srv of Array.isArray(recus) ? recus : []) {
     if (!estDict(srv)) continue;
     const type = texte(veritePy(srv["type"]) ? srv["type"] : "sse")
@@ -985,13 +976,13 @@ export async function prechaufferGardeUrl(recus: unknown, anciens: unknown): Pro
 }
 
 /** Stored entry → MCP config, secrets read from the vault by the caller; `confiance` (an administrator's entry): marked trusted, internal addresses allowed; without it, `stdio` and an internal URL give `{}`. */
-async function storedServerConfig(
+export async function personalToConfig(
   e: StoredServer,
   options: { confiance?: boolean; secrets?: SecretsServeur | null },
 ): Promise<Dict> {
   const confiance = options.confiance ?? false;
   if ((e.type ?? "").toLowerCase() === "stdio" && !confiance) return {};
-  if (estHttp(e.type) && !confiance && (await personalUrlBlockReason(e.url)) !== null) return {};
+  if (estHttp(e.type) && !confiance && (await personalUrlBlockReason(e.url ?? "")) !== null) return {};
   const cfg: Dict = confiance ? marquerConfiance({}) : {};
   const fields = {
     id: e.id,
@@ -1015,15 +1006,6 @@ async function storedServerConfig(
   return cfg;
 }
 
-/** Stored personal server → MCP config, vault secrets read by the caller; an entry that cannot be read gives `{}`. */
-export async function personalToConfig(
-  srv: unknown,
-  options: { confiance?: boolean; secrets?: SecretsServeur | null } = {},
-): Promise<Dict> {
-  const e = readStoredServer(srv);
-  return e === null ? {} : storedServerConfig(e, options);
-}
-
 /** Une entrée fusionnée : à enregistrer sans valeur secrète, et sa nouvelle valeur pour le coffre. */
 export interface FusionPerso {
   /** `secret_id` de l'ancienne entrée repris tel quel ; `appliquerSecretsPerso` le confirme, le remplace ou le retire. */
@@ -1036,21 +1018,21 @@ export interface FusionPerso {
 
 /** Fusionne la liste perso reçue avec celle en base : un secret n'est jamais pris des octets du client sans saisie (« vide = inchangé ») ; `secrets` : anciennes valeurs lues au coffre, par id ; un stdio déjà enregistré (même commande) est gardé tel quel, hors `visible`, tout autre est refusé. */
 export async function mergePersonalMcp(
-  oldList: unknown,
-  newList: unknown,
+  stored: readonly StoredServer[],
+  received: unknown,
   options: { confiance?: boolean; secrets?: ReadonlyMap<string, EtatSecrets> } = {},
 ): Promise<FusionPerso[]> {
   const confiance = options.confiance ?? false;
-  const anciens = new Map<string, Dict>();
-  const stdioSansId = new Map<string, Dict>();
-  for (const s of Array.isArray(oldList) ? oldList : []) {
-    if (!estDict(s)) continue;
-    if (veritePy(s["id"])) anciens.set(strPy(s["id"]), s);
-    else if (texte(s["type"]).trim().toLowerCase() === "stdio")
-      stdioSansId.set(`${texte(s["name"])}\u0000${texte(s["command"])}`, s);
+  const anciens = new Map<string, StoredServer>();
+  const stdioSansId = new Map<string, StoredServer>();
+  for (const s of stored) {
+    const cle = entryKey(s);
+    if (cle !== null) anciens.set(cle, s);
+    else if ((s.type ?? "").trim().toLowerCase() === "stdio")
+      stdioSansId.set(`${s.name ?? ""}\u0000${s.command ?? ""}`, s);
   }
   const out: FusionPerso[] = [];
-  for (const srv of Array.isArray(newList) ? newList : []) {
+  for (const srv of Array.isArray(received) ? received : []) {
     if (!estDict(srv)) continue;
     const entry: Dict = {};
     for (const k of CLES_CLIENT_PERSO) if (Object.hasOwn(srv, k)) poserCle(entry, k, srv[k]);
@@ -1065,12 +1047,12 @@ export async function mergePersonalMcp(
         : stdioSansId.get(`${texte(srv["name"])}\u0000${texte(srv["command"])}`);
       if (
         prec === undefined ||
-        texte(prec["type"]).trim().toLowerCase() !== "stdio" ||
-        texte(prec["command"]) !== texte(entry["command"])
+        (prec.type ?? "").trim().toLowerCase() !== "stdio" ||
+        (prec.command ?? "") !== texte(entry["command"])
       )
         throw new StdioRefused(STDIO_REFUSE);
       out.push({
-        entree: { ...prec, ...(typeof srv["visible"] === "boolean" ? { visible: srv["visible"] } : {}) },
+        entree: { ...prec.raw, ...(typeof srv["visible"] === "boolean" ? { visible: srv["visible"] } : {}) },
         valeur: null,
         changee: false,
       });
@@ -1079,7 +1061,7 @@ export async function mergePersonalMcp(
     if (estHttp(entry["type"]) && !confiance) {
       const prec = anciens.get(idClient);
       const url = prefixe(texte(entry["url"]), 2000);
-      if (prec === undefined || texte(prec["url"]) !== url) {
+      if (prec === undefined || (prec.url ?? "") !== url) {
         const why = await personalUrlBlockReason(url);
         if (why)
           throw new UrlNotAllowed(
@@ -1112,12 +1094,12 @@ export async function mergePersonalMcp(
         env: Object.hasOwn(srv, "env") ? srv["env"] : undefined,
       },
       ancien === undefined ? etatSansSecret() : (options.secrets?.get(idClient) ?? etatSansSecret()),
-      ancien === undefined ? null : secretsHerites(ancien),
+      ancien === undefined ? null : secretsHerites(ancien.raw),
     );
     if (ancien !== undefined) {
-      const sid = idSecretServeur(ancien["secret_id"]);
+      const sid = idSecretServeur(ancien.secret_id);
       if (sid !== null) poserCle(entry, "secret_id", sid);
-      garderIllisibles(entry, ancien, fusion.illisibles);
+      garderIllisibles(entry, ancien.raw, fusion.illisibles);
     }
     if (fusion.utilisateur !== null && entry["auth_mode"] === "basic" && !texte(entry["auth_user"]).trim())
       poserCle(entry, "auth_user", fusion.utilisateur);
@@ -1130,7 +1112,7 @@ export async function mergePersonalMcp(
 export async function appliquerSecretsPerso(
   base: Base,
   proprietaire: number,
-  anciens: readonly unknown[],
+  anciens: readonly StoredServer[],
   fusion: readonly FusionPerso[],
   acteur: ActeurMcp,
 ): Promise<Dict[]> {
@@ -1157,9 +1139,9 @@ export async function appliquerSecretsPerso(
     out.push(e);
   }
   for (const s of anciens) {
-    const sid = estDict(s) ? idSecretServeur(s["secret_id"]) : null;
+    const sid = idSecretServeur(s.secret_id);
     if (sid !== null && !pris.has(sid))
-      await coffre.supprimer(base, proprietaire, sid, serveurDePortee((s as Dict)["id"]), acteur);
+      await coffre.supprimer(base, proprietaire, sid, serveurDePortee(s.id), acteur);
   }
   return out;
 }
@@ -1190,13 +1172,13 @@ async function persoResolue(
   e: StoredServer,
   options: { confiance?: boolean; contexte?: ContexteSecretMcp },
 ): Promise<Dict | null> {
-  const etat = await readVaultSecrets(base, proprietaire, e, options.contexte);
+  const etat = await secretsPerso(base, proprietaire, e, options.contexte);
   const motif = etat.erreur ?? drapeauSecret(e);
   if (motif !== null) {
     signalerServeurIgnore(e.name ?? e.id, motif);
     return null;
   }
-  const cfg = await storedServerConfig(e, { confiance: options.confiance ?? false, secrets: etat.valeur });
+  const cfg = await personalToConfig(e, { confiance: options.confiance ?? false, secrets: etat.valeur });
   return Object.keys(cfg).length > 0 ? cfg : null;
 }
 

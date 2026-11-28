@@ -250,7 +250,42 @@ describe("routes Git rejouées (vecteurs Python)", () => {
   afterAll(async () => app?.close());
 
   // Rows retired by the rule "relayed data": a git line that does not read is skipped where Python answered 500.
-  const RETIRED = new Set(["status : numstat illisible", "log : horodatage illisible"]);
+  // Rows retired by the rule "Python's coercion of a malformed value" (the schema refuses it, 422): `n` written with spaces, a sign, an underscore, other digits or no digit; a field of another type; a strategy or an action outside the contract's list; a remote without its url.
+  // Row retired by the rule "an unreadable body is the one 400" (D3): invalid JSON.
+  const RETIRED = new Set([
+    "status : numstat illisible",
+    "log : horodatage illisible",
+    "log n=' 7 '",
+    "log n='x'",
+    "log n=''",
+    "log n='+4'",
+    "log n='1_0'",
+    "log n='\u0663'",
+    "init : dir non texte",
+    "init : corps liste",
+    "init : JSON invalide",
+    "clone : enregistrement en échec",
+    "stage : chemins invalides",
+    "stage : repo numérique",
+    "discard : chemins non liste",
+    "merge en conflit",
+    "merge-resolve : stratégie invalide",
+    "stash autre",
+    "stash 3",
+    "remote sans URL",
+  ]);
+
+  /** A body whose booleans the vectors write 0 or 1, as the interface sends it (`false`, `true`): the schema refuses numbers there. */
+  function realBody(corps: unknown): unknown {
+    if (corps === null || typeof corps !== "object" || Array.isArray(corps)) return corps;
+    return Object.fromEntries(
+      Object.entries(corps).map(([k, v]) =>
+        ["rebase", "force", "abort", "continue", "create"].includes(k) && (v === 0 || v === 1)
+          ? [k, v === 1]
+          : [k, v],
+      ),
+    );
+  }
 
   it(`${V.routes.length} scénarios : même statut, même corps, mêmes appels`, async () => {
     expect(V.routes.length).toBeGreaterThan(100);
@@ -292,7 +327,9 @@ describe("routes Git rejouées (vecteurs Python)", () => {
           ...entetes(1, s.username ?? "alice"),
           ...(s.methode === "POST" ? { "content-type": "application/json" } : {}),
         },
-        ...(s.methode === "POST" ? { payload: s.corps_brut ?? JSON.stringify(s.corps ?? null) } : {}),
+        ...(s.methode === "POST"
+          ? { payload: s.corps_brut ?? JSON.stringify(realBody(s.corps ?? null)) }
+          : {}),
       });
       expect(r.statusCode, `${s.nom} : ${r.body}`).toBe(s.sortie.statut);
       if (s.sortie.erreur === undefined) expect(r.json(), s.nom).toEqual(s.sortie.corps);

@@ -93,7 +93,7 @@ describe("/api/internal/browser/cleanup-children", () => {
     expect([sansBac.statusCode, sansBac.json()]).toEqual([200, { cleaned: 0 }]);
   });
 
-  it("401 sans enveloppe ou avec une enveloppe sans compte, 400 sur un âge invalide", async () => {
+  it("401 without an envelope or with one without an account, 422 for a missing or non-numeric age, 400 for a negative one", async () => {
     const sans = await h.app.inject({
       method: "POST",
       url: "/api/internal/browser/cleanup-children",
@@ -107,6 +107,7 @@ describe("/api/internal/browser/cleanup-children", () => {
       payload: { older_than_ms: 1 },
     });
     expect(sansCompte.statusCode).toBe(401);
+    const statuses: number[] = [];
     for (const payload of [{}, { older_than_ms: "x" }, { older_than_ms: -1 }]) {
       const r = await h.app.inject({
         method: "POST",
@@ -114,8 +115,9 @@ describe("/api/internal/browser/cleanup-children", () => {
         headers: entetes(),
         payload,
       });
-      expect(r.statusCode).toBe(400);
+      statuses.push(r.statusCode);
     }
+    expect(statuses).toEqual([422, 422, 400]);
   });
 });
 
@@ -153,8 +155,9 @@ describe("/api/internal/browser/session-url", () => {
     expect((await demander({ session_id: "s1" })).json()).toEqual({ url: null });
   });
 
-  it("401 sans enveloppe, 400 sans identifiant de session", async () => {
+  it("401 without an envelope, 422 without a session id, 400 for an empty one", async () => {
     expect((await demander({ session_id: "s1" }, false)).statusCode).toBe(401);
-    expect((await demander({})).statusCode).toBe(400);
+    expect((await demander({})).statusCode).toBe(422);
+    expect((await demander({ session_id: "" })).statusCode).toBe(400);
   });
 });

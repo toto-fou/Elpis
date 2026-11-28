@@ -344,7 +344,8 @@ describe("terminal de l'hôte (vrai PTY, faux docker)", () => {
       return { statut: r.status, corps: (await r.json()) as Record<string, unknown> };
     };
     const ids: string[] = [];
-    for (const corps of [undefined, { name: "  build  " }, {}, "pas du json"]) {
+    expect((await appel("POST", "/api/terminal/sessions", "pas du json")).statut).toBe(400);
+    for (const corps of [undefined, { name: "  build  " }, {}, { name: " " }]) {
       const r = await appel("POST", "/api/terminal/sessions", corps);
       expect(r.statut).toBe(200);
       expect(Object.keys(r.corps)).toEqual(["ok", "session", "max"]);

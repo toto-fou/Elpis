@@ -5,7 +5,6 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { estDict } from "@elpis/common";
-import type { HttpError } from "@elpis/common";
 import { surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
@@ -22,6 +21,7 @@ import {
   Terminaux,
   TERM_BOOTSTRAP,
 } from "../src/terminal/pty";
+import { schemaCorpsCreerSessionTerminal, schemaCorpsTailleTerminal } from "@elpis/contracts";
 import { lireTaille, nomDeCreation } from "../src/terminal/routes";
 import { nomParDefaut, SESSION_DB_RETENTION_S, sidValide } from "../src/terminal/sessions";
 import {
@@ -91,27 +91,36 @@ describe("vecteurs du terminal (Python)", () => {
   });
 
   it("nom retenu à la création (vide : premier libre après « Terminal 1 »)", () => {
-    // Row left out by the rule "a number given for a name was spelled by Python's str(float)": 1.0 is read as 1.
-    const kept = V.creation.filter((c) => !(estDict(c.corps) && c.corps["name"] === 1 && c.nom === "1.0"));
-    expect(kept).toHaveLength(V.creation.length - 1);
-    expect(kept.map((c) => nomDeCreation(c.corps) || nomParDefaut(["Terminal 1"]))).toEqual(
-      kept.map((c) => c.nom),
-    );
+    // Rows left out by the rule "a body that is not an object, or a name that is not text, was read through Python's truthiness and str()": the schema refuses them (422).
+    const retired = (c: { corps: unknown }): boolean =>
+      !estDict(c.corps) || (Object.hasOwn(c.corps, "name") && typeof c.corps["name"] !== "string");
+    const kept = V.creation.filter((c) => !retired(c));
+    expect(kept).toHaveLength(10);
+    expect(
+      V.creation.filter(retired).filter((c) => schemaCorpsCreerSessionTerminal.safeParse(c.corps).success),
+    ).toEqual([]);
+    expect(
+      kept.map(
+        (c) => nomDeCreation(schemaCorpsCreerSessionTerminal.parse(c.corps)) || nomParDefaut(["Terminal 1"]),
+      ),
+    ).toEqual(kept.map((c) => c.nom));
   });
 
-  it("taille demandée : valeurs posées, 400, tailles hors `unsigned short` ignorées", () => {
-    for (const c of V.taille) {
-      let obtenu: unknown;
-      try {
-        const [l, col] = lireTaille(c.corps);
-        const p = new FauxPty();
-        new Terminal(p.commeIPty(), 7, "s", "/tmp", "elpis-sb-x").redimensionner(l, col);
-        obtenu = { reponse: { ok: true }, pose: p.tailles[0] ?? null };
-      } catch (e) {
-        obtenu = { statut: (e as HttpError).statusCode, detail: (e as HttpError).detail, pose: null };
-      }
+  it("requested size: values set, sizes beyond `unsigned short` ignored", () => {
+    // Rows left out by the rule "numeric text, fractions, booleans, null and integers beyond 2^53 were read through Python's int()": the schema refuses them (422).
+    const retired = (c: { corps: unknown }): boolean =>
+      estDict(c.corps) && Object.values(c.corps).some((v) => !Number.isSafeInteger(v));
+    const kept = V.taille.filter((c) => !retired(c));
+    expect(kept).toHaveLength(4);
+    expect(
+      V.taille.filter(retired).filter((c) => schemaCorpsTailleTerminal.safeParse(c.corps).success),
+    ).toEqual([]);
+    for (const c of kept) {
+      const [l, col] = lireTaille(schemaCorpsTailleTerminal.parse(c.corps));
+      const p = new FauxPty();
+      new Terminal(p.commeIPty(), 7, "s", "/tmp", "elpis-sb-x").redimensionner(l, col);
       const { corps: _c, ...attendu } = c;
-      expect(obtenu, JSON.stringify(c.corps)).toEqual(attendu);
+      expect({ reponse: { ok: true }, pose: p.tailles[0] ?? null }, JSON.stringify(c.corps)).toEqual(attendu);
     }
   });
 });
@@ -141,10 +150,22 @@ describe("vecteurs du terminal : frappe par la route", () => {
     if (dossier) rmSync(dossier, { recursive: true, force: true });
   });
 
-  it.each(V.frappe.map((c, i) => [i, c] as const))("cas %i", async (_i, c) => {
+  // Rows left out: data that is not text, or a body that is not an object, was read through Python's truthiness (the schema refuses it, 422); invalid JSON and a lone surrogate are the 400 of an unreadable body.
+  const typing = V.frappe.filter(
+    (c) =>
+      estDict(c.corps) &&
+      (!Object.hasOwn(c.corps, "data") ||
+        (typeof c.corps["data"] === "string" && c.corps["data"].isWellFormed())),
+  );
+
+  it("rows kept", () => {
+    expect(typing).toHaveLength(5);
+  });
+
+  it.each(typing.map((c, i) => [i, c] as const))("cas %i", async (_i, c) => {
     const obtenir = vi.spyOn(h.composition.terminaux, "obtenir");
     const avant = faux.crees.reduce((n, p) => n + p.ecrits.length, 0);
-    const corps = c.corps === "<json invalide>" ? "{pas du json" : JSON.stringify(c.corps);
+    const corps = JSON.stringify(c.corps);
     const r = await h.app.inject({
       method: "POST",
       url: "/api/terminal/input",
@@ -160,7 +181,6 @@ describe("vecteurs du terminal : frappe par la route", () => {
     obtenir.mockRestore();
     const { corps: _c, type: _t, ...attendu } = c as typeof c & { type?: string };
     expect(obtenu).toEqual(attendu);
-    if (r.statusCode === 500) expect(r.body).toBe("Internal Server Error");
   });
 });
 

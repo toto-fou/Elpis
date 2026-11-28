@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/files/recherche.ts — recherche et remplacement multi-fichiers de l'éditeur (routes_files.py `/grep`, `/replace`) : parcours et présélection par l'agent du conteneur, expressions de Python, remplacements dans un thread. */
 import { bumpSandboxUsage, estErreurAgent, PANNES_AGENT, sandboxUsageBytes } from "@elpis/sandbox";
-import { comparePointsDeCode, getPy, HttpError, reprPy, veritePy } from "@elpis/common";
+import { comparePointsDeCode, HttpError, reprPy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
+import { schemaCorpsRechercheContenu, schemaCorpsRemplacement } from "@elpis/contracts";
+import { parseBody } from "@elpis/http";
 import { agentHttp, sha256Bytes } from ".";
 import type { AgentClient, GrepFound, GrepSummary, StatEntry, WriteResult } from ".";
 import { stripWorkPrefix } from "@elpis/security";
@@ -11,7 +13,6 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import type { DefinitionRoute } from "../app";
 import { verifierRegexSure } from "../mcp/fs/edition";
 import { PatternError } from "../mcp/fs/pattern";
-import { parseUtf8Json } from "../utf8-json";
 import { cheminHote, histEcrire, sousVerrouFichier } from "./aides";
 import { refusalMessage } from "./pattern-refusals";
 import { contextHit, mtimeS, parAgent, reponseJson, uidDe, une } from "./commun";
@@ -47,40 +48,23 @@ function route(
   return { methode: "POST", chemin, processus: ["toolhost"], acces: "enveloppe", traiter };
 }
 
-/** The request body as JSON; a body that does not read is a 400 « Body JSON requis ». */
-function corps(q: FastifyRequest): unknown {
-  try {
-    return parseUtf8Json(q.corpsBrut);
-  } catch (e) {
-    if (!(e instanceof SyntaxError)) throw e;
-    throw new HttpError(400, "Body JSON requis");
-  }
-}
-
-/** `body.get(cle) or ""` d'un corps qui doit être un dict. */
-function ou(d: unknown, cle: string, defaut: unknown): unknown {
-  const v = getPy(d, cle);
-  return veritePy(v) ? v : defaut;
-}
-
-/** `glob` : texte de 200 caractères au plus, sinon 400. */
-function motifNom(d: unknown): string {
-  const g = ou(d, "glob", "");
-  if (veritePy(g) && (typeof g !== "string" || longueurPy(g) > 200))
-    throw new HttpError(400, "glob invalide");
-  return g as string;
+/** `glob`: a name pattern of at most 200 characters, else 400. */
+function motifNom(glob: string | undefined): string {
+  const g = glob ?? "";
+  if (longueurPy(g) > 200) throw new HttpError(400, "glob invalide");
+  return g;
 }
 
 async function rechercher(ctx: ContexteFichiers, q: FastifyRequest): Promise<Dict> {
   const uid = uidDe(q);
-  const d = corps(q);
-  const query = ou(d, "query", "");
-  if (typeof query !== "string" || !query.trim()) throw new HttpError(400, "Query vide");
+  const d = parseBody(q, schemaCorpsRechercheContenu);
+  const query = d.query;
+  if (!query.trim()) throw new HttpError(400, "Query vide");
   if (longueurPy(query) > 1000) throw new HttpError(400, "Query trop longue (max 1000 caractères)");
-  const regex = veritePy(getPy(d, "regex", false));
-  const sensible = veritePy(getPy(d, "case_sensitive", false));
-  const motif = motifNom(d);
-  const caches = veritePy(getPy(d, "include_hidden", false));
+  const regex = d.regex === true;
+  const sensible = d.case_sensitive === true;
+  const motif = motifNom(d.glob);
+  const caches = d.include_hidden === true;
   const debut = performance.now();
   const [fichiers, tronque, trouves, bilan] = await parAgent("Recherche", async () => {
     const agent = await ctx.bac.agent(uid);
@@ -344,25 +328,21 @@ function guardPattern(query: string): void {
 
 async function remplacer(ctx: ContexteFichiers, q: FastifyRequest): Promise<Dict> {
   const uid = uidDe(q);
-  const d = corps(q);
-  const query = ou(d, "query", "");
-  if (typeof query !== "string" || !query) throw new HttpError(400, "Query vide");
+  const d = parseBody(q, schemaCorpsRemplacement);
+  const query = d.query;
+  if (!query) throw new HttpError(400, "Query vide");
   if (longueurPy(query) > 1000) throw new HttpError(400, "Query trop longue (max 1000 caractères)");
-  const remplacement = getPy(d, "replacement");
-  if (typeof remplacement !== "string") throw new HttpError(400, "replacement (texte) requis");
+  const remplacement = d.replacement;
   if (longueurPy(remplacement) > REPLACE_MAX_REPLACEMENT)
     throw new HttpError(400, "Texte de remplacement trop long (10 000 caractères max)");
-  const regex = veritePy(getPy(d, "regex", false));
-  const sensible = veritePy(getPy(d, "case_sensitive", false));
-  const caches = veritePy(getPy(d, "include_hidden", false));
-  const motifBrut = ou(d, "glob", "");
-  const aperçuSeul = veritePy(getPy(d, "dry_run", false));
-  const seuls = getPy(d, "paths");
-  if (veritePy(motifBrut) && (typeof motifBrut !== "string" || longueurPy(motifBrut) > 200))
-    throw new HttpError(400, "glob invalide");
+  const regex = d.regex === true;
+  const sensible = d.case_sensitive === true;
+  const caches = d.include_hidden === true;
+  const motif = motifNom(d.glob);
+  const aperçuSeul = d.dry_run === true;
+  const seuls = d.paths ?? [];
   if (!aperçuSeul) {
-    if (!(Array.isArray(seuls) && seuls.length && seuls.every((p) => typeof p === "string")))
-      throw new HttpError(400, "paths requis pour appliquer");
+    if (!seuls.length) throw new HttpError(400, "paths requis pour appliquer");
     if (seuls.length > REPLACE_MAX_FILES)
       throw new HttpError(400, `Trop de fichiers (${REPLACE_MAX_FILES} max par application)`);
   }
@@ -371,11 +351,10 @@ async function remplacer(ctx: ContexteFichiers, q: FastifyRequest): Promise<Dict
   const prepare = preparerRemplaceur(spec);
   if ("erreur" in prepare) throw new HttpError(400, prepare.erreur);
   const agent = await parAgent("Remplacement", () => ctx.bac.agent(uid));
-  const motif = motifBrut as string;
   return avecFilCalcul((fil) =>
     aperçuSeul
       ? apercu(fil, agent, spec, caches, motif)
-      : appliquer(fil, ctx, uid, agent, spec, seuls as string[], caches, motif),
+      : appliquer(fil, ctx, uid, agent, spec, seuls, caches, motif),
   );
 }
 

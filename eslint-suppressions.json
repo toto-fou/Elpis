@@ -1924,11 +1924,6 @@
       "count": 1
     }
   },
-  "apps/toolhost/src/captures.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/toolhost/src/config.ts": {
     "elpis/no-python-shim": {
       "count": 4
@@ -1946,7 +1941,7 @@
   },
   "apps/toolhost/src/files/ecriture.ts": {
     "elpis/no-python-shim": {
-      "count": 8
+      "count": 3
     }
   },
   "apps/toolhost/src/files/historique.ts": {
@@ -1961,17 +1956,17 @@
   },
   "apps/toolhost/src/files/lecture.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 2
     }
   },
   "apps/toolhost/src/files/outils.ts": {
     "elpis/no-python-shim": {
-      "count": 6
+      "count": 2
     }
   },
   "apps/toolhost/src/files/recherche.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 2
     }
   },
   "apps/toolhost/src/files/relais-git.ts": {
@@ -1989,14 +1984,9 @@
       "count": 1
     }
   },
-  "apps/toolhost/src/git/routes.ts": {
-    "elpis/no-python-shim": {
-      "count": 8
-    }
-  },
   "apps/toolhost/src/mandataire-apercu.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 1
     }
   },
   "apps/toolhost/src/mcp/browser/appel.ts": {
@@ -2169,11 +2159,6 @@
       "count": 3
     }
   },
-  "apps/toolhost/src/mcp/shell/jobs/routes.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/toolhost/src/mcp/shell/outil.ts": {
     "elpis/no-python-shim": {
       "count": 5
@@ -2204,11 +2189,6 @@
       "count": 2
     }
   },
-  "apps/toolhost/src/office/routes.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/toolhost/src/office/xlsx.ts": {
     "elpis/no-python-shim": {
       "count": 6
@@ -2221,12 +2201,12 @@
   },
   "apps/toolhost/src/sandbox/console.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 2
     }
   },
   "apps/toolhost/src/sandbox/instantanes.ts": {
     "elpis/no-python-shim": {
-      "count": 6
+      "count": 5
     }
   },
   "apps/toolhost/src/sandbox/interne.ts": {
@@ -2236,27 +2216,22 @@
   },
   "apps/toolhost/src/sandbox/routes-me.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 1
     }
   },
   "apps/toolhost/src/socle.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 2
     }
   },
   "apps/toolhost/src/terminal/routes.ts": {
     "elpis/no-python-shim": {
-      "count": 8
+      "count": 2
     }
   },
   "apps/toolhost/src/terminal/ws.ts": {
     "elpis/no-python-shim": {
       "count": 5
-    }
-  },
-  "apps/toolhost/src/trames.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
     }
   },
   "apps/toolhost/test/apercu-vecteurs.test.ts": {
@@ -2300,9 +2275,6 @@
   "apps/toolhost/test/contracts/fichiers.test.ts": {
     "elpis/no-python-shim": {
       "count": 1
-    },
-    "no-restricted-imports": {
-      "count": 1
     }
   },
   "apps/toolhost/test/contracts/git.test.ts": {
@@ -2337,9 +2309,6 @@
   },
   "apps/toolhost/test/fichiers-routes.test.ts": {
     "elpis/no-python-shim": {
-      "count": 1
-    },
-    "no-restricted-imports": {
       "count": 1
     }
   },
@@ -2485,11 +2454,6 @@
   },
   "apps/toolhost/test/office-worker-reel.test.ts": {
     "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/toolhost/test/office.test.ts": {
-    "no-restricted-imports": {
       "count": 1
     }
   },

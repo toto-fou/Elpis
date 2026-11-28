@@ -24,7 +24,7 @@ import {
   integerFromText,
 } from "@elpis/common";
 import { config, pyJoin, safeSandboxName } from "@elpis/config";
-import { py, entrees } from "@elpis/http";
+import { numberParam, parseParams, textParam } from "@elpis/http";
 import { z } from "zod";
 import { auditEvent, usernameFor } from "@elpis/security";
 import type { FastifyReply, FastifyRequest } from "fastify";
@@ -60,7 +60,7 @@ export const delaisDocker = {
 
 /** Démon (10 s), image chargée (10 s), archive sur disque ; l'état de chargement du process est ajouté par la console. */
 async function controleSante(requete: FastifyRequest, reponse: FastifyReply): Promise<FastifyReply> {
-  const image = entrees(requete, { query: { image: py.str() } }).query.image;
+  const image = parseParams(requete, { query: { image: textParam() } }).query.image;
   const r = await appelDocker(["version", "--format", "{{.Server.Version}}"], delaisDocker.version);
   if (r.delaiDepasse)
     return reponseJson(reponse, {
@@ -224,7 +224,7 @@ export async function arreterInactifs(
 }
 
 async function nettoyer(requete: FastifyRequest, reponse: FastifyReply): Promise<FastifyReply> {
-  const heures = entrees(requete, { query: { idle_kill_hours: py.float() } }).query.idle_kill_hours;
+  const heures = parseParams(requete, { query: { idle_kill_hours: numberParam() } }).query.idle_kill_hours;
   return reponseJson(reponse, { stopped: await arreterInactifs(heures) });
 }
 

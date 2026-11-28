@@ -3,8 +3,9 @@
 import { estErreurAgent, getUserSandbox, racineTravail } from "@elpis/sandbox";
 import { HttpError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { entrees, py } from "@elpis/http";
+import { parseBody } from "@elpis/http";
 import type { FastifyReply, FastifyRequest } from "fastify";
+import { z } from "zod";
 
 import type { DefinitionRoute, Famille } from "../../../app";
 import type { CompteSigne } from "../../../rappel";
@@ -13,14 +14,18 @@ import { agentJobs, ID_JOB, reglagesShellJob } from "./outil";
 import type { AgentJobs } from "./outil";
 import type { VeilleurJobs } from "./veilleur";
 
-const VEILLE = py.model({
-  job_ids: py.list(py.str({ max_length: 32 }), { max_length: 500 }).defaut([]),
-  since_seq: py.int({ ge: 0 }).defaut(0),
+/** Job ids sent by the core: at most 500, each at most 32 characters. */
+const jobIdsSchema = z.array(z.string().max(32)).max(500);
+/** Body of `POST /api/internal/jobs/watch` sent by the core. */
+const watchBodySchema = z.object({
+  job_ids: jobIdsSchema.default([]),
+  since_seq: z.number().int().min(0).default(0),
 });
-const ARRET = py.model({
-  job_ids: py.list(py.str({ max_length: 32 }), { max_length: 500 }),
-  by: py.literal("user", "core").defaut("core"),
-  purge: py.bool().defaut(false),
+/** Body of `POST /api/internal/jobs/kill` sent by the core. */
+const killBodySchema = z.object({
+  job_ids: jobIdsSchema,
+  by: z.enum(["user", "core"]).default("core"),
+  purge: z.boolean().default(false),
 });
 
 export interface DependancesRoutesJobs {
@@ -83,7 +88,7 @@ async function arreter(
   dep: DependancesRoutesJobs,
 ): Promise<FastifyReply> {
   const compte = compteDe(requete);
-  const c = entrees(requete, { body: ARRET }).body;
+  const c = parseBody(requete, killBodySchema);
   const ids = [...new Set(c.job_ids)].filter((id) => ID_JOB.test(id));
   let issues: (Dict | "conteneur" | "inconnu")[];
   try {
@@ -114,7 +119,7 @@ async function veiller(
   dep: DependancesRoutesJobs,
 ): Promise<FastifyReply> {
   const compte = compteDe(requete);
-  const c = entrees(requete, { body: VEILLE }).body;
+  const c = parseBody(requete, watchBodySchema);
   const v = dep.veilleur();
   const ids = c.job_ids.filter((id) => ID_JOB.test(id));
   return reponseJson(reponse, { ok: true, watching: v !== null && v.veiller(compte, ids, c.since_seq) });

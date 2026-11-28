@@ -36,6 +36,13 @@ export interface FakeHost {
     data?: Record<string, unknown>,
     script?: Script,
   ): Promise<Reply>;
+  /** A raw request to a Git route (`url` after `/api/sandbox/git/`), default script: status, `detail` (`"ok"` for a success) and the agent's calls. */
+  send(
+    method: "GET" | "POST",
+    url: string,
+    payload?: string | Buffer,
+    contentType?: string,
+  ): Promise<[number, unknown, Call[]]>;
   close(): Promise<void>;
 }
 
@@ -118,6 +125,24 @@ export async function fakeHost(): Promise<FakeHost> {
         ...(method === "POST" ? { payload: JSON.stringify(data ?? {}) } : {}),
       });
       return { status: r.statusCode, body: r.statusCode === 500 ? r.body : (r.json() as unknown), calls };
+    },
+    async send(method, url, payload, contentType = "application/json") {
+      script = {};
+      calls = [];
+      const r = await app.inject({
+        method,
+        url: `/api/sandbox/git/${url}`,
+        headers: {
+          ...entetes(1, "alice"),
+          ...(payload === undefined ? {} : { "content-type": contentType }),
+        },
+        ...(payload === undefined ? {} : { payload }),
+      });
+      if (r.statusCode < 300) return [r.statusCode, "ok", calls];
+      if (!String(r.headers["content-type"] ?? "").includes("json")) return [r.statusCode, r.body, calls];
+      const body: unknown = r.json();
+      const detail = body !== null && typeof body === "object" && "detail" in body ? body.detail : body;
+      return [r.statusCode, detail, calls];
     },
     async close() {
       Object.assign(reseauGit, origin);

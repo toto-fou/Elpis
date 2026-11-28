@@ -9,15 +9,15 @@ import {
   cheminDecode,
   corpsLu,
   decouperCible,
-  erreurValidation,
   installerCorpsBorne,
+  intParam,
+  parseInput,
   premierEntete,
-  py,
-  validerPy,
 } from "@elpis/http";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { Client } from "undici";
 import type { Dispatcher } from "undici";
+import { z } from "zod";
 
 import { exigerJetonCanonique } from "./apercu-fichiers";
 import type { Famille } from "./app";
@@ -124,17 +124,19 @@ export function requeteStarlette(cheminDecode: string, brute: string): string {
   return i < 0 ? "" : avant.slice(i + 1);
 }
 
-/** Segments du chemin décodé ; port validé comme le paramètre `port: int` de FastAPI (422), puis jeton de pvs sous la forme émise par main (403). */
+/** Port segment of a preview path: ASCII digits, a safe integer (422 otherwise). */
+const portSchema = z.object({ port: intParam() });
+
+/** Segments of the decoded path: an integer port (422), then a pvs token in the form main issues (403). */
 function segments(requete: FastifyRequest): Segments {
   const decode = cheminDecode(requete);
   const pvs = MOTIF_PVS.exec(decode);
   const m = (pvs ?? MOTIF_PREVIEW.exec(decode)) as RegExpExecArray;
-  const r = validerPy(py.int(), pvs ? pvs[2] : m[1], ["path", "port"]);
-  if (!r.ok) throw erreurValidation(r.erreurs);
+  const { port } = parseInput("path", portSchema, { port: pvs ? pvs[2] : m[1] });
   if (pvs) exigerJetonCanonique(pvs[1] ?? "");
   return {
     jeton: pvs ? (pvs[1] ?? "") : null,
-    port: r.horsBornes ? Infinity : r.valeur,
+    port,
     chemin: (pvs ? pvs[3] : m[2]) ?? "",
   };
 }

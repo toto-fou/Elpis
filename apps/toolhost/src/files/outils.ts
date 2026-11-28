@@ -5,22 +5,14 @@ import { accessSync, constants, statSync } from "node:fs";
 import path from "node:path";
 
 import { which } from "@elpis/sandbox";
-import {
-  getPy,
-  encodeUtf8Strict,
-  HttpError,
-  isErrno,
-  nomTypePy,
-  splitlinesPy,
-  strPy,
-  veritePy,
-} from "@elpis/common";
+import { encodeUtf8Strict, HttpError, isErrno, splitlinesPy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
+import { schemaCorpsDiagnostics } from "@elpis/contracts";
+import { parseBody } from "@elpis/http";
 import { interpreteurPython } from "@elpis/mcp";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import type { DefinitionRoute } from "../app";
-import { requestJson } from "../utf8-json";
 import { reponseJson } from "./commun";
 import { nomDe } from "./lecture";
 import { parseRuffDiagnostics } from "./ruff-schema";
@@ -86,16 +78,13 @@ function route(
 
 /** `api_sandbox_lint` : diagnostics de `ruff check` au format de Monaco ; toute panne rendue dans `error`. */
 async function analyser(q: FastifyRequest): Promise<Dict> {
-  const d = requestJson(q.corpsBrut);
-  const code = getPy(d, "content", "");
-  const nom = getPy(d, "filename", "file.py");
-  if (typeof nom !== "string") throw new TypeError(`'${nomTypePy(nom)}' object has no attribute 'endswith'`);
+  const d = parseBody(q, schemaCorpsDiagnostics);
+  const nom = d.filename ?? "file.py";
   if (!nom.endsWith(".py")) return { diagnostics: [] };
   const ruff = trouverRuff();
   if (ruff === null) return { diagnostics: [], error: "ruff not found on server" };
   try {
-    if (typeof code !== "string") throw new Error(`'${nomTypePy(code)}' object has no attribute 'encode'`);
-    const stdin = encodeUtf8Strict(code);
+    const stdin = encodeUtf8Strict(d.content);
     const p = await executer(
       [ruff, "check", "--stdin-filename", nom, "--output-format", "json", "--select", "E,F,W,I", "-"],
       stdin,
@@ -121,11 +110,9 @@ async function analyser(q: FastifyRequest): Promise<Dict> {
 
 /** `api_sandbox_format` : `ruff format` d'un fichier Python ; erreur de syntaxe en 422 avec le message de ruff. */
 async function formater(q: FastifyRequest): Promise<Dict> {
-  const d = requestJson(q.corpsBrut);
-  const code = getPy(d, "content");
-  const brutNom = getPy(d, "filename");
-  const nom = strPy(veritePy(brutNom) ? brutNom : "file.py");
-  if (typeof code !== "string") throw new HttpError(400, "content (texte) requis");
+  const d = parseBody(q, schemaCorpsDiagnostics);
+  const code = d.content;
+  const nom = d.filename || "file.py";
   if (!nom.endsWith(".py") && !nom.endsWith(".pyi"))
     throw new HttpError(400, "Formatage disponible pour Python seulement");
   const octets = encodeUtf8Strict(code);

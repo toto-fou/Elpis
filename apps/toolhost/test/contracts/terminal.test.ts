@@ -57,7 +57,7 @@ describe("contrats REST : terminal du bac (hôte d'outils réel, faux docker)", 
     expect((await ok("POST", "/api/terminal/input", { data: "echo ok\n" })).corps).toEqual({ ok: true });
     expect((await ok("POST", "/api/terminal/input", { data: "" })).corps).toEqual({ ok: true });
     expect((await ok("POST", "/api/terminal/resize", { rows: 30, cols: 100 })).corps).toEqual({ ok: true });
-    expect((await ok("POST", "/api/terminal/resize", { rows: "x" })).statut).toBe(400);
+    expect((await ok("POST", "/api/terminal/resize", { rows: "x" })).statut).toBe(422);
     expect((await ok("POST", "/api/terminal/kill")).corps).toEqual({ ok: true });
   });
 

@@ -324,7 +324,7 @@ async function trafic(
     {
       calls: appels,
       count: appels.length,
-      enabled: veritePy(config.LLM_DEBUG_ENABLED),
+      enabled: config.LLM_DEBUG_ENABLED,
       max_entries: config.LLM_DEBUG_MAX_ENTRIES,
     },
     SANS_CACHE,

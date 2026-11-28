@@ -43,7 +43,7 @@ export async function listLlmCalls(base: Executeur, f: FiltresTrafic): Promise<D
     params.push(f.chat_id);
   }
   const clause = where.length > 0 ? ` WHERE ${where.join(" AND ")}` : "";
-  const limite = Math.max(1, Math.min(intPy(veritePy(f.limit) ? f.limit : 100), 1000));
+  const limite = Math.max(1, Math.min(intPy(f.limit !== 0 ? f.limit : 100), 1000));
   const lignes = await base.all(
     `SELECT ${COLONNES_RESUME} FROM llm_calls${clause} ORDER BY id DESC LIMIT ?`,
     [...params, limite],

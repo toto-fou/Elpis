@@ -231,7 +231,7 @@ async function exporterManifeste(req: FastifyRequest): Promise<Dict> {
   const m = load();
   const entreesExport = q.scope !== "all" ? m.toolhosts() : m.builtins();
   const base = q.base_url.trim() || m.hostBaseUrl();
-  const jeton = veritePy(q.with_token) ? m.hostToken() : "";
+  const jeton = q.with_token !== 0 ? m.hostToken() : "";
   const doc = exportServers(entreesExport, {
     baseUrl: base,
     transport: q.transport,

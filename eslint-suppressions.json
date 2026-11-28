@@ -361,7 +361,7 @@
   },
   "apps/core/src/context/assemblage.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 2
     }
   },
   "apps/core/src/context/budget.ts": {

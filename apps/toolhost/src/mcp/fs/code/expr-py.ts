@@ -61,7 +61,7 @@ class Lecteur {
 
   private erreur(): ErreurSource {
     const t = this.t ?? this.j[this.j.length - 1];
-    return new ErreurSource("SyntaxError", "invalid syntax", t?.l1 ?? 1);
+    return new ErreurSource("invalid syntax", t?.l1 ?? 1);
   }
 
   private est(texte: string, type: "OP" | "NAME" = "OP"): boolean {
@@ -437,7 +437,7 @@ class Lecteur {
     const lus = morceaux.map(litteral);
     const octets = lus.filter((l) => l.octets !== null);
     if (octets.length && octets.length !== lus.length)
-      throw new ErreurSource("SyntaxError", "cannot mix bytes and nonbytes literals", morceaux[0]?.l1 ?? 1);
+      throw new ErreurSource("cannot mix bytes and nonbytes literals", morceaux[0]?.l1 ?? 1);
     if (octets.length)
       return { k: "Const", v: null, bytes: Buffer.concat(octets.map((l) => l.octets as Uint8Array)) };
     return { k: "Const", v: lus.map((l) => l.texte).join(""), u: lus[0]?.u ?? false };

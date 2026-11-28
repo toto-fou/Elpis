@@ -64,7 +64,7 @@ class Lecteur {
     for (;;) {
       const t = this.t;
       if (t.type === "ENDMARKER" || t.type === "DEDENT") break;
-      if (t.type === "INDENT") throw new ErreurSource("IndentationError", "unexpected indent", t.l1);
+      if (t.type === "INDENT") throw new ErreurSource("unexpected indent", t.l1);
       const l = this.ligneLogique();
       if (!l.length) continue;
       const premier = l[0] as Jeton;
@@ -79,7 +79,7 @@ class Lecteur {
       if (COMPOSES.has(mot) || asyncDef || soft) {
         const vrai = asyncDef ? (l[1] as Jeton).texte : mot;
         const deuxPoints = deuxPointsEnTete(l);
-        if (deuxPoints < 0) throw new ErreurSource("SyntaxError", "expected ':'", premier.l1);
+        if (deuxPoints < 0) throw new ErreurSource("expected ':'", premier.l1);
         const reste = l.slice(deuxPoints + 1);
         let corps: Instr[];
         if (reste.length) corps = simples(reste);
@@ -88,19 +88,14 @@ class Lecteur {
             const ligne =
               this.t.type === "ENDMARKER" ? Math.max(1, this.t.l1 - (this.finNl ? 1 : 0)) : this.t.l1;
             const quoi = DESCRIPTIONS[vrai] ?? `'${vrai}' statement`;
-            throw new ErreurSource(
-              "IndentationError",
-              `expected an indented block after ${quoi} on line ${premier.l1}`,
-              ligne,
-            );
+            throw new ErreurSource(`expected an indented block after ${quoi} on line ${premier.l1}`, ligne);
           }
           this.i++;
           corps = this.bloc();
           if ((this.j[this.i] as Jeton).type === "DEDENT") this.i++;
         }
         const genre = vrai === "def" ? "def" : vrai === "class" ? "class" : "compose";
-        if (decos.length && genre === "compose")
-          throw new ErreurSource("SyntaxError", "invalid syntax", premier.l1);
+        if (decos.length && genre === "compose") throw new ErreurSource("invalid syntax", premier.l1);
         const derniere = corps[corps.length - 1];
         sortie.push({
           genre,
@@ -113,10 +108,10 @@ class Lecteur {
         decos = [];
         continue;
       }
-      if (decos.length) throw new ErreurSource("SyntaxError", "invalid syntax", premier.l1);
+      if (decos.length) throw new ErreurSource("invalid syntax", premier.l1);
       sortie.push(...simples(l));
     }
-    if (decos.length) throw new ErreurSource("SyntaxError", "invalid syntax", this.t.l1);
+    if (decos.length) throw new ErreurSource("invalid syntax", this.t.l1);
     return sortie;
   }
 }

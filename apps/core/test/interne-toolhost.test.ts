@@ -403,7 +403,7 @@ describe.each(MOTEURS)("API interne de l'hôte d'outils (%s)", (moteur) => {
           url: "/api/v1/repos/o/r/pulls",
           auth: basic,
           type: "application/json",
-          corps: '{"title": "Ajoute X", "body": "corps", "head": "agent/x", "base": "main"}',
+          corps: '{"title":"Ajoute X","body":"corps","head":"agent/x","base":"main"}',
         },
       ]);
       desactivees = true;

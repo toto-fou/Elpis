@@ -66,10 +66,18 @@ describe("git API client JSON (fake server on the loopback, allowed here only)",
     expect(got).toEqual(forms.map(([name, , value]) => [name, true, value]));
   });
 
-  it("request body: the JSON of the value, non-ASCII as is or escaped", async () => {
+  it("an integer beyond 2^53 in a reply reads as the nearest number", async () => {
+    replies.set("/big", Buffer.from('{"id": 12345678901234567890}'));
+    expect((await call("/big"))["body"]).toEqual({ id: 12345678901234567000 });
+  });
+
+  it("request body: compact JSON, non-ASCII as is", async () => {
     received.length = 0;
     const body = { title: "Correctif — été", head: "fix", base: "main", draft: false, body: "日本" };
     await call("/post", body);
     expect(received.map((t) => JSON.parse(t) as unknown)).toEqual([body]);
+    expect(received[0]).toBe(
+      '{"title":"Correctif — été","head":"fix","base":"main","draft":false,"body":"日本"}',
+    );
   });
 });

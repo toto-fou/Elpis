@@ -26,12 +26,12 @@ export interface SkinPerso {
   rev: string;
 }
 
-/** `skins.user_custom` : la fonction est active sauf si l'administrateur l'a coupée ; une valeur illisible la coupe. */
+/** `skins.user_custom`: personal skins are on unless the administrator turned them off; an unreadable value turns them off. */
 export function persoActif(): boolean {
   return configFile().skins.user_custom;
 }
 
-/** `skins.user_max` : plafond d'habillages par compte, 10 par défaut ; une valeur illisible ou négative n'en permet aucun. */
+/** `skins.user_max`: personal skins allowed per account, 10 by default; an unreadable or negative value allows none. */
 export function persoMax(): number {
   return Math.max(0, configFile().skins.user_max);
 }

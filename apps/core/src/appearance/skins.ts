@@ -34,8 +34,6 @@ import {
 } from "./skin-schema";
 import type { AliasSkin, MascotEntry, SkinEntry } from "./skin-schema";
 
-export type { AliasSkin, MascotEntry, SkinEntry } from "./skin-schema";
-
 const log = journal("skins");
 
 /** Refus lisible, rendu tel quel à l'administrateur. */
@@ -115,7 +113,7 @@ export const IMAGE_MIME: Readonly<Record<string, string>> = {
 };
 
 /** The two skins served when the built-in registry cannot be read. */
-function builtinRepli(): SkinEntry[] {
+function fallbackBuiltinSkins(): SkinEntry[] {
   return [
     {
       id: "elpis",
@@ -139,7 +137,7 @@ function builtinRepli(): SkinEntry[] {
 }
 
 /** The five mascots served when the mascot registry cannot be read. */
-function mascottesRepli(): MascotEntry[] {
+function fallbackMascots(): MascotEntry[] {
   return [
     { id: "boite_or", label: "Coffre" },
     { id: "flamme", label: "Flamme" },
@@ -300,37 +298,37 @@ export function checkTokenValue(value: unknown, ou: string): string {
 }
 
 /** One token of a manifest: a valid name and a checked value, or `SkinError`. */
-function jetonVerifie(nom: string, valeur: unknown, ou: string): string {
-  if (!TOKEN_RE.test(nom))
+function checkedToken(name: string, value: unknown, ou: string): string {
+  if (!TOKEN_RE.test(name))
     throw new SkinError(
-      `${ou} : nom de jeton invalide ${reprPy(safeSlice(nom, 0, 60))} (--minuscules-chiffres-tirets).`,
+      `${ou} : nom de jeton invalide ${reprPy(safeSlice(name, 0, 60))} (--minuscules-chiffres-tirets).`,
     );
-  return jetonSansLimite(valeurRognee(valeur, `${ou} ${nom}`), `${ou} ${nom}`);
+  return jetonSansLimite(valeurRognee(value, `${ou} ${name}`), `${ou} ${name}`);
 }
 
 /** Tokens of one mode of a manifest being created or imported: all valid, or `SkinError`. */
 function jetonsVerifies(brut: unknown, ou: string): Record<string, string> {
   if (brut === null || brut === undefined) return {};
   if (!estDict(brut)) throw new SkinError(`${ou} : objet {"--jeton": "valeur"} attendu.`);
-  const noms = Object.keys(brut);
-  if (noms.length > MAX_TOKENS_PER_MODE)
+  const names = Object.keys(brut);
+  if (names.length > MAX_TOKENS_PER_MODE)
     throw new SkinError(`${ou} : ${MAX_TOKENS_PER_MODE} jetons au plus.`);
   const out: Record<string, string> = {};
-  for (const nom of noms) out[nom] = jetonVerifie(nom, brut[nom], ou);
+  for (const name of names) out[name] = checkedToken(name, brut[name], ou);
   return out;
 }
 
 /** Tokens of one mode of a stored manifest: a token that does not read is left out, traced; the count is not capped. */
-function jetonsLus(brut: unknown, ou: string, skinId: string): Record<string, string> {
+function readStoredTokens(brut: unknown, ou: string, skinId: string): Record<string, string> {
   if (brut === null || brut === undefined) return {};
   if (!estDict(brut)) {
     traceUnreadable(`skin ${skinId}`, `tokens ${ou}`);
     return {};
   }
   const out: Record<string, string> = {};
-  for (const nom of Object.keys(brut)) {
+  for (const name of Object.keys(brut)) {
     try {
-      out[nom] = jetonVerifie(nom, brut[nom], ou);
+      out[name] = checkedToken(name, brut[name], ou);
     } catch (e) {
       if (!(e instanceof SkinError)) throw e;
       traceUnreadable(`skin ${skinId}`, `a token of ${ou}`);
@@ -559,21 +557,21 @@ function readStoredManifest(data: unknown, hasCss: boolean): StoredManifest {
   const id = idField(data);
   const label = texteNettoye(ownValue(data, "label"), "Nom", true);
   const swatch = swatchField(data);
-  const optional = <T>(champ: string, lire: () => T, absent: T): T => {
+  const optional = <T>(field: string, read: () => T, absent: T): T => {
     try {
-      return lire();
+      return read();
     } catch (e) {
       if (!(e instanceof SkinError)) throw e;
-      traceUnreadable(`skin ${id}`, `field ${champ}`);
+      traceUnreadable(`skin ${id}`, `field ${field}`);
       return absent;
     }
   };
   const tokens = ((): StoredManifest["tokens"] => {
     try {
-      const jetons = tokensObject(data);
+      const modes = tokensObject(data);
       return {
-        light: jetonsLus(ownValue(jetons, "light"), "Jetons clairs", id),
-        dark: jetonsLus(ownValue(jetons, "dark"), "Jetons sombres", id),
+        light: readStoredTokens(ownValue(modes, "light"), "Jetons clairs", id),
+        dark: readStoredTokens(ownValue(modes, "dark"), "Jetons sombres", id),
       };
     } catch (e) {
       if (!(e instanceof SkinError)) throw e;
@@ -632,7 +630,7 @@ export function builtinSkins(): SkinEntry[] {
   } catch (e) {
     log.warn({ err: e }, `[skins] ${manifesteIntegres()} illisible : repli Elpis + Ardoise`);
   }
-  return builtinRepli();
+  return fallbackBuiltinSkins();
 }
 
 /** Anciens skins intégrés fusionnés (`alias` du manifeste) : id → skin et palette qui le remplacent. */
@@ -674,7 +672,7 @@ export function mascotsCatalogue(): MascotEntry[] {
   } catch (e) {
     log.warn({ err: e }, `[skins] ${registreMascottes()} illisible : repli sur les mascottes d'origine`);
   }
-  return mascottesRepli();
+  return fallbackMascots();
 }
 
 export function mascotIds(): string[] {
@@ -720,7 +718,7 @@ function aFeuilleEditeur(d: string): boolean {
 }
 
 /** A skin entry copied apart from the cached one. */
-function copieEntree(e: SkinEntry): SkinEntry {
+function copyEntry(e: SkinEntry): SkinEntry {
   return {
     ...e,
     sw: [...e.sw],
@@ -741,7 +739,7 @@ function chargerPlugin(d: string): SkinEntry | null {
     throw e;
   }
   const vu = cachePlugins.get(d);
-  if (vu && vu[0] === cle) return copieEntree(vu[1]);
+  if (vu && vu[0] === cle) return copyEntry(vu[1]);
   let man: StoredManifest;
   const hasCss = estFichierPy(pyJoin(d, "skin.css"));
   try {
@@ -773,7 +771,7 @@ function chargerPlugin(d: string): SkinEntry | null {
   };
   if (man.brand !== undefined) entree.brand = man.brand;
   cachePlugins.set(d, [cle, entree]);
-  return copieEntree(entree);
+  return copyEntry(entree);
 }
 
 /** Retire un dossier du cache des plugins (suppression). */

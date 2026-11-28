@@ -4,7 +4,8 @@ import { arrondiPy, versFlottantPy } from "@elpis/common";
 
 import { item, maxListe } from "../numerics";
 
-import { cellText, lg, num } from "../normalise";
+import { num } from "../normalise";
+import { cellText, lg } from "../readers";
 import { byName, dims, MAX_SERIES, measures, SpecError } from "../spec";
 import type { Spec } from "../spec";
 import { base, legend } from "./commun";

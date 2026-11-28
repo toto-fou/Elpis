@@ -21,12 +21,14 @@ import {
   truncFinite,
 } from "../numerics";
 
-import { cellKey, cellText, lg, num, toDate } from "../normalise";
+import { num, toDate } from "../normalise";
+import { cellKey, cellText, lg } from "../readers";
 import { byName, dims, MAX_SERIES, measures, SpecError } from "../spec";
 import type { Spec } from "../spec";
 import { base, fr, grid, label, legend, markLines, MONTHS_FR, OTHER, regression, zoom } from "./commun";
 import type { Opt } from "./commun";
-import type { Column, Ligne } from "../normalise";
+import type { Column } from "../normalise";
+import type { Ligne } from "../readers";
 
 /** `len({r.get(col) for r in rows})` : valeurs distinctes à l'égalité de Python. */
 function distincts(rows: readonly Ligne[], nom: string): number {

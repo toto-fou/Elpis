@@ -2,7 +2,8 @@
 /** apps/core/src/charts/moteur/compile/polaires.ts — coordonnées parallèles, radar, barres polaires et tableau (port de _chart/compile_echarts.py). */
 import { versFlottantPy } from "@elpis/common";
 
-import { cellKey, cellText, lg, num } from "../normalise";
+import { num } from "../normalise";
+import { cellKey, cellText, lg } from "../readers";
 import { dims, MAX_SERIES, measures, SpecError } from "../spec";
 import type { Spec } from "../spec";
 import { base, cartesian, label, legend, niceCeil, val } from "./commun";

@@ -2,24 +2,10 @@
 /** apps/core/src/charts/moteur/spec.ts — arguments d'appel (tolérants) → spécification canonique `Spec` (port de _chart/spec.py). */
 import { estDict, formatValeur, versFlottantPy } from "@elpis/common";
 
-import {
-  AMBIGUOUS,
-  cellKey,
-  cellText,
-  estDictOuLigne,
-  flag,
-  fold,
-  lg,
-  matchColumn,
-  Notes,
-  num,
-  optionText,
-  paires,
-  profile,
-  resolveKind,
-  toRecords,
-} from "./normalise";
-import type { Column, Ligne } from "./normalise";
+import { AMBIGUOUS, matchColumn, Notes, num, profile, resolveKind, toRecords } from "./normalise";
+import { cellKey, cellText, estDictOuLigne, flag, fold, lg, optionText, paires } from "./readers";
+import type { Column } from "./normalise";
+import type { Ligne } from "./readers";
 import type { GenreColonne } from "./normalise";
 import { compensatedSum } from "./numerics";
 

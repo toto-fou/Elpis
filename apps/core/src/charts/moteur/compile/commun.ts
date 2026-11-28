@@ -16,7 +16,8 @@ import {
 import type { Terme } from "../numerics";
 
 import type { Column } from "../normalise";
-import { cellText, lg, monthKey, num, toDate } from "../normalise";
+import { monthKey, num, toDate } from "../normalise";
+import { cellText, lg } from "../readers";
 import { dims, MAX_SERIES, measures, SpecError } from "../spec";
 import type { Spec } from "../spec";
 

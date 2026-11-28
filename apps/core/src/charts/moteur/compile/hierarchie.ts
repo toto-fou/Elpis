@@ -3,7 +3,8 @@
 import { entier, flottant, item, sommeTermes } from "../numerics";
 import type { Terme } from "../numerics";
 
-import { cellText, estDictOuLigne, fold, lg, num, paires } from "../normalise";
+import { num } from "../normalise";
+import { cellText, estDictOuLigne, fold, lg, paires } from "../readers";
 import { byName, dims, measures, SpecError } from "../spec";
 import type { Spec } from "../spec";
 import { base, fr, ou0, sortieTerme } from "./commun";

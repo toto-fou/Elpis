@@ -5,7 +5,8 @@ import { arrondiPy, fixePy, FlottantPy, versFlottantPy } from "@elpis/common";
 import { entier, flottant, item, maxListe, sommeTermes } from "../numerics";
 import type { Terme } from "../numerics";
 
-import { cellText, lg, num, toNumber } from "../normalise";
+import { num, toNumber } from "../normalise";
+import { cellText, lg } from "../readers";
 import { byName, dims, MAX_SERIES, measures, SpecError } from "../spec";
 import type { Spec } from "../spec";
 import {

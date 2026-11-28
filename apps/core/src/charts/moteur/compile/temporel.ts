@@ -6,7 +6,8 @@ import { ChartDataError } from "../errors";
 import { flottant, item } from "../numerics";
 import type { Terme } from "../numerics";
 
-import { cellText, fold, lg, num, toDate } from "../normalise";
+import { num, toDate } from "../normalise";
+import { cellText, fold, lg } from "../readers";
 import { byName, dims, MAX_SERIES, measures, SpecError } from "../spec";
 import type { Spec } from "../spec";
 import { base, cartesian, fr, grid, label, MONTHS_FR, ou0, sortieTerme, valN } from "./commun";

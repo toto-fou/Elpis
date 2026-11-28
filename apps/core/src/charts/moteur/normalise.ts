@@ -1,118 +1,19 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/charts/moteur/normalise.ts — lecture tolérante d'un appel d'outil « chart » (types, nombres, dates, lignes, colonnes ; port de _chart/normalise.py). */
 import {
-  clesOrdonnees,
   ErreurJsonPy,
   ErreurLecturePy,
   estDict,
-  FlottantPy,
   getCloseMatches,
   pyJsonLoads,
-  sansAccentsPy,
   trimChars,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { item, maxListe } from "./numerics";
+import { decimalNumber, estDictOuLigne, fold, lg, nameOr, numberOf, paires, scalarText } from "./readers";
+import type { Ligne } from "./readers";
 import { dateValide } from "./temps";
-
-/** One row of data: its columns in the order the model wrote them. */
-export type Ligne = Map<string, unknown>;
-
-/** A cell of the row, `null` when the column is absent. */
-export function lg(r: Ligne, nom: string): unknown {
-  return r.get(nom) ?? null;
-}
-
-/** An object the model sent or a row of the engine. */
-export function estDictOuLigne(v: unknown): v is Dict | Ligne {
-  return v instanceof Map || estDict(v);
-}
-
-/** The entries of an object the model sent (in the order it wrote them) or of a row. */
-export function paires(d: Dict | Ligne): [string, unknown][] {
-  if (d instanceof Map) return [...d.entries()];
-  return clesOrdonnees(d).map((k): [string, unknown] => [k, d[k]]);
-}
-
-/** A JSON number as decoded: an integer, a decimal, a decimal written with a point (`5.0`) or a long integer; booleans and text are not numbers. */
-function numberOf(v: unknown): number | null {
-  if (typeof v === "number") return v;
-  if (v instanceof FlottantPy) return v.valeur;
-  if (typeof v === "bigint") return Number(v);
-  return null;
-}
-
-/** A float as it is written: `5.0` for an integral one, the shortest round-trip digits otherwise. */
-function floatText(x: number): string {
-  const s = String(x);
-  return Number.isInteger(x) && !s.includes("e") ? `${s}.0` : s;
-}
-
-/** Text of a scalar: text as written, a number as its digits (`5.0` stays `5.0`), a boolean as `true` or `false`; `null` and containers give "". */
-function scalarText(v: unknown): string {
-  if (typeof v === "string") return v;
-  if (typeof v === "number") return String(v);
-  if (v instanceof FlottantPy) return Number.isFinite(v.valeur) ? floatText(v.valeur) : String(v.valeur);
-  if (typeof v === "bigint") return v.toString();
-  if (typeof v === "boolean") return v ? "true" : "false";
-  return "";
-}
-
-/** Text of a cell used as a name, label or category: a scalar as above, a list or an object as its JSON, `null` as "". */
-export function cellText(v: unknown): string {
-  if (Array.isArray(v) || estDictOuLigne(v))
-    return JSON.stringify(v, (_k, x: unknown) =>
-      x instanceof FlottantPy ? x.valeur : typeof x === "bigint" ? Number(x) : x,
-    );
-  return scalarText(v);
-}
-
-/** Identity of a cell when counting distinct values: numbers by value (`1` and `1.0` are one), text as written, everything else as its text. */
-export function cellKey(v: unknown): unknown {
-  if (typeof v === "bigint") return v;
-  const n = numberOf(v);
-  if (n !== null) return n;
-  if (typeof v === "string" || typeof v === "boolean" || v === null || v === undefined) return v;
-  return cellText(v);
-}
-
-/** « Polar Area », « polarArea », « polar-area » → « polar_area » : the text of a cell without accents or case, runs of other characters folded to one `_`. */
-export function fold(s: unknown): string {
-  const texte = cellText(s).replace(/([a-z0-9])([A-Z])/g, "$1_$2");
-  return sansAccentsPy(texte)
-    .toLowerCase()
-    .replace(/[^0-9a-zA-Z]+/g, "_")
-    .replace(/^_+|_+$/g, "");
-}
-
-const FLAG_WORDS: ReadonlySet<string> = new Set(["true", "yes", "oui", "1", "vrai", "on", "y"]);
-
-/** A yes/no option: a JSON boolean, the number 1 (0 and any other number are no), or one of the words `true yes oui 1 vrai on y` in any case; anything else is no. */
-export function flag(v: unknown): boolean {
-  if (typeof v === "boolean") return v;
-  const n = numberOf(v);
-  if (n !== null) return n === 1;
-  return typeof v === "string" && FLAG_WORDS.has(fold(v));
-}
-
-/** Text of an option (title, subtitle, unit), trimmed: text, or a number as its digits; anything else is empty. */
-export function optionText(v: unknown): string {
-  return typeof v === "string" || numberOf(v) !== null ? scalarText(v).trim() : "";
-}
-
-/** A name given by the model, or the fallback when it gave none (`null`, "", a list or an object). */
-function nameOr(v: unknown, fallback: string): string {
-  const t = scalarText(v);
-  return t !== "" ? t : fallback;
-}
-
-const DECIMAL = /^-?(?:\d+\.?\d*|\.\d+)$/;
-
-/** Decimal text of ASCII digits (`12`, `-1.5`, `.5`, `5.`) to its number; null for any other text. */
-function decimalNumber(text: string): number | null {
-  return DECIMAL.test(text) ? Number(text) : null;
-}
 
 /** Clé = type canonique ; valeurs = alias déjà « pliés ». */
 export const KINDS: Readonly<Record<string, readonly string[]>> = {

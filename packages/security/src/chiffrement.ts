@@ -14,6 +14,7 @@ import {
 import { dirname, isAbsolute } from "node:path";
 
 import { trimKeyText } from "@elpis/common";
+import { UNREADABLE } from "@elpis/config";
 import { avecVerrouSync } from "@elpis/locks";
 
 import { Base64DecodeError, urlsafeB64Decode, urlsafeB64Encode } from "./base64";
@@ -228,10 +229,11 @@ export function encryptionKeyPath(dbPath: string): string {
   return racine + parties.join("/");
 }
 
-/** APP_ENCRYPTION_KEY, `app.encryption_key` brut de config.json, et `encryptionKeyPath(DB_PATH)` (absolu). */
+/** APP_ENCRYPTION_KEY, `app.encryption_key` de config.json, et `encryptionKeyPath(DB_PATH)` (absolu). */
 export interface SourceCle {
   cleEnv?: string | null | undefined;
-  cleConfig?: unknown;
+  /** `app.encryption_key` as the config.json schema reads it: the text as written (`""` when unset), or `UNREADABLE` when it is not text. */
+  cleConfig?: string | typeof UNREADABLE | undefined;
   fichierCle: string;
   /** `APP_ENCRYPTION_KEY_PATH` : fichier explicite lu seulement (jamais créé, `fichierCle` ignoré). */
   fichierExplicite?: string | null | undefined;
@@ -386,10 +388,10 @@ let cleConfigSignalee = false;
 export function loadOrCreateKey(source: SourceCle): string | null {
   const env = texteDefini(source.cleEnv);
   if (env) return keyOfText(env, "APP_ENCRYPTION_KEY");
-  const config = source.cleConfig;
+  const config = source.cleConfig ?? "";
   const explicite = texteDefini(source.fichierExplicite);
   if (explicite) {
-    if (config !== null && config !== undefined && config !== "" && !cleConfigSignalee) {
+    if (config !== "" && !cleConfigSignalee) {
       cleConfigSignalee = true;
       journalDe("encryption").warn(
         "app.encryption_key de config.json ignorée : la clé vient de APP_ENCRYPTION_KEY_PATH (installation).",
@@ -397,12 +399,12 @@ export function loadOrCreateKey(source: SourceCle): string | null {
     }
     return lireCleExplicite(explicite);
   }
-  if (config !== null && config !== undefined && typeof config !== "string") {
+  if (config === UNREADABLE) {
     return critique(
       "app.encryption_key de config.json n'est pas un texte : clé refusée (l'écrire entre guillemets).",
     );
   }
-  const json = texteDefini(config as string | null | undefined);
+  const json = texteDefini(config);
   if (json) return keyOfText(json, "app.encryption_key (config.json)");
   const fichier = source.fichierCle;
   if (!isAbsolute(fichier)) return critique(`Chemin du fichier de clé non absolu, refusé : ${fichier}`);
@@ -455,8 +457,8 @@ function cleDuFichierSansCreer(fichier: string): string | null {
 function cleExistante(s: SourceCle): string | null {
   const env = texteDefini(s.cleEnv);
   if (env) return env.isWellFormed() ? coerceToFernetKey(env) : null;
-  if (s.cleConfig !== null && s.cleConfig !== undefined && typeof s.cleConfig !== "string") return null;
-  const json = texteDefini(s.cleConfig as string | null | undefined);
+  if (s.cleConfig === UNREADABLE) return null;
+  const json = texteDefini(s.cleConfig);
   if (json) return json.isWellFormed() ? coerceToFernetKey(json) : null;
   const explicite = texteDefini(s.fichierExplicite);
   if (explicite) return isAbsolute(explicite) ? cleDuFichierSansCreer(explicite) : null;

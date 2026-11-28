@@ -2,7 +2,7 @@
 /** apps/core/src/securite.ts — chiffrement des secrets du core : même clé et même précédence que le Python (env, config, fichier) ; clé du coffre « Secrets » (env, /etc/elpis/vault.key, repli à côté de la base). */
 import { dirname } from "node:path";
 
-import { bootRaw, config, deepGet } from "@elpis/config";
+import { bootConfigFile, config } from "@elpis/config";
 import {
   brancherJournal,
   configurerChiffrement,
@@ -27,7 +27,7 @@ export function configurerSecuriteDuCore(env: NodeJS.ProcessEnv = process.env): 
   brancherJournalVerrous(journal);
   configurerChiffrement({
     cleEnv: env["APP_ENCRYPTION_KEY"],
-    cleConfig: deepGet(bootRaw(), "app.encryption_key", ""),
+    cleConfig: bootConfigFile().app.encryption_key,
     fichierCle: encryptionKeyPath(config.DB_PATH),
     fichierExplicite: env["APP_ENCRYPTION_KEY_PATH"],
   });

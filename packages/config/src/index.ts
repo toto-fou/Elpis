@@ -4,7 +4,7 @@ import { config, remplacerConfig } from "./instance";
 import type { Reglages } from "./reglages";
 import { invalidateConfigCache, reinitialiserCaches } from "./vivant";
 
-export { bootRaw, config, racineDepot } from "./instance";
+export { bootConfigFile, bootRaw, config, racineDepot } from "./instance";
 export { decimalFromText, integerFromText, parseConfigFile, UNREADABLE } from "./config-file-schema";
 export {
   BUDGET_DEFAUTS,
@@ -48,7 +48,6 @@ export {
 } from "./reglages";
 export type { CibleDesktop, Reglages } from "./reglages";
 export {
-  deepGet,
   gelerProfond,
   parseJsonPy,
   pyJoin,

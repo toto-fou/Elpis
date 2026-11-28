@@ -29,8 +29,10 @@ import {
   trimChars,
 } from "@elpis/common";
 import type { ConfigMcp } from "@elpis/mcp";
+import { parseToolArguments } from "@elpis/mcp-tools";
 import { REFUS_TACHE_SOUS_AGENT, restaurerArgsOutil, sousAgentEnDict } from "@elpis/security";
 import type { SousAgent } from "@elpis/security";
+import { z } from "zod";
 import type { Dict } from "@elpis/common";
 
 import { CTX } from "../context/config-contexte";
@@ -771,6 +773,15 @@ function argumentsNatifs(brut: unknown): unknown {
   }
 }
 
+const ANY_OBJECT = z.looseObject({});
+
+/** The correction for arguments whose text decodes to JSON that is no object (an array, a number, text or a boolean); `null` means no argument. */
+function notAnObject(toolName: string, decoded: unknown): string | null {
+  if (decoded === null) return null;
+  const r = parseToolArguments(toolName, ANY_OBJECT, decoded);
+  return r.ok ? null : String(r.refusal["message"]);
+}
+
 /** Canal natif : message assistant du tour (reste du texte direct émis d'abord ; réflexion rendue au moteur si « Raisonnement conservé » est activé, jamais persistée) et lot préparé. */
 export async function openNativeRound(
   ctx: RunContext,
@@ -820,7 +831,10 @@ export async function openNativeRound(
         `invalid JSON arguments for '${toolName}' (${e.message}) — tool NOT executed; resend a valid JSON object ` +
         "(double quotes, no trailing comma)";
     }
-    if (!estDict(args)) args = {};
+    if (!estDict(args)) {
+      argsError = notAnObject(toolName, args);
+      args = {};
+    }
     prepared.push({
       call_id: callId,
       tool_name: toolName,
@@ -993,6 +1007,7 @@ export function openTextRound(
         args = { value: brut };
       }
     }
+    const argsError = estDict(args) || args === undefined ? null : notAnObject(toolName, args);
     if (!estDict(args)) args = {};
     prepared.push({
       call_id: callId,
@@ -1010,6 +1025,7 @@ export function openTextRound(
         webCaptures: ctx.c.webCaptures ?? false,
         vision: TEXTE.vision && ctx.c.modelHasVision,
       }),
+      ...(argsError !== null ? { args_error: argsError } : {}),
     });
   });
   const round: Dict = {

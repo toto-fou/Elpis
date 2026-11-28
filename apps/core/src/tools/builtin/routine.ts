@@ -3,7 +3,7 @@
 import { HttpError, pyJsonDumps, warnThrottled } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import { BUILTIN_SENTINEL } from "@elpis/mcp";
-import { err, ok } from "@elpis/mcp-tools";
+import { err, ok, parseToolArguments } from "@elpis/mcp-tools";
 import type { Dict } from "@elpis/common";
 
 import { BUILTIN_KEY, canUseEngine } from "../../llm/acces-moteurs";
@@ -12,19 +12,11 @@ import { texteModele } from "../../erreur-bilingue";
 import { createRoutine } from "../../routines/magasin";
 import { chargeRoutine } from "../../routines/validation";
 import type { OutilIntegre } from "../catalogue";
+import { checkBuiltinArguments } from "./published-arguments";
+import { routineSaveArgumentsSchema } from "./routine-arguments-schema";
+import type { RoutineSaveArguments } from "./routine-arguments-schema";
 
 export const TOOL_NAME = "routine_save";
-
-const CHAMPS = [
-  "name",
-  "task_prompt",
-  "cron_expr",
-  "system_prompt",
-  "skills",
-  "tool_categories",
-  "thinking_mode",
-  "notify_on",
-];
 
 export function definitionOutilRoutine(): Dict {
   return {
@@ -88,6 +80,8 @@ export function definitionOutilRoutine(): Dict {
   };
 }
 
+checkBuiltinArguments(definitionOutilRoutine(), routineSaveArgumentsSchema);
+
 /** Catégories locales ouvertes à une routine : visibles et pourvues d'au moins un outil dans le registre courant. */
 export function categoriesRoutine(): string[] {
   return Object.entries(getToolCategoriesDict(false))
@@ -103,12 +97,11 @@ function serveursLocaux(cats: string[]): Dict[] {
 }
 
 /** Catégories demandées, dédupliquées ; une inconnue lève une 400 qui liste les valeurs valides. */
-function categoriesDemandees(brut: unknown): string[] {
+function categoriesDemandees(demandees: readonly string[]): string[] {
   const connues = categoriesRoutine();
   const out: string[] = [];
-  if (brut != null && !Array.isArray(brut)) throw new HttpError(400, "tool_categories must be a list");
-  for (const c of brut ?? []) {
-    const n = String(c).trim().toLowerCase();
+  for (const c of demandees) {
+    const n = c.trim().toLowerCase();
     if (!connues.includes(n))
       throw new HttpError(
         400,
@@ -120,9 +113,9 @@ function categoriesDemandees(brut: unknown): string[] {
 }
 
 /** Corps du formulaire avec forçages : en pause, modèle par défaut, ni connecteur, ni amont, ni agents, ni serveur externe. */
-export function corpsForce(a: Dict, cats: string[]): Dict {
-  const corps: Dict = { name: a["name"], cron_expr: a["cron_expr"], task_prompt: a["task_prompt"] };
-  for (const k of ["system_prompt", "skills", "thinking_mode", "notify_on"])
+export function corpsForce(a: RoutineSaveArguments, cats: string[]): Dict {
+  const corps: Dict = { name: a.name, cron_expr: a.cron_expr, task_prompt: a.task_prompt };
+  for (const k of ["system_prompt", "skills", "thinking_mode", "notify_on"] as const)
     if (a[k] != null) corps[k] = a[k];
   return Object.assign(corps, { enabled: false, mcp_servers: serveursLocaux(cats) });
 }
@@ -139,17 +132,15 @@ async function moteurIntegreAccessible(base: Base, uid: number): Promise<boolean
   }
 }
 
-/** `routine_save` : compte du tour, arguments inconnus refusés, validation partagée, création en pause ; une `HttpError` revient en erreur lisible. */
-export async function routineSave(base: Base, uid: number, a: Dict): Promise<Dict> {
-  const inconnus = Object.keys(a).filter((k) => !CHAMPS.includes(k));
-  if (inconnus.length)
-    return err("invalid_argument", `unexpected argument(s): ${inconnus.join(", ")}`, { retryable: true });
+/** `routine_save` : compte du tour, arguments lus par leur schéma, validation partagée avec les routes, création en pause ; une `HttpError` revient en erreur lisible. */
+export async function routineSave(base: Base, uid: number, decoded: Dict): Promise<Dict> {
+  const parsed = parseToolArguments(TOOL_NAME, routineSaveArgumentsSchema, decoded);
+  if (!parsed.ok) return parsed.refusal;
+  const a = parsed.value;
   try {
-    if (!String(a["cron_expr"] ?? "").trim()) throw new HttpError(400, "cron_expr required");
-    if (!String(a["task_prompt"] ?? "").trim()) throw new HttpError(400, "task_prompt required");
-    if (a["thinking_mode"] != null && typeof a["thinking_mode"] !== "boolean")
-      throw new HttpError(400, "thinking_mode must be a boolean");
-    const cats = categoriesDemandees(a["tool_categories"]);
+    if (!a.cron_expr.trim()) throw new HttpError(400, "cron_expr required");
+    if (!a.task_prompt.trim()) throw new HttpError(400, "task_prompt required");
+    const cats = categoriesDemandees(a.tool_categories);
     const champs = await chargeRoutine(base, corpsForce(a, cats), uid);
     const id = await createRoutine(base, uid, champs);
     const note = (await moteurIntegreAccessible(base, uid))
@@ -177,9 +168,7 @@ export interface OptionsOutilRoutine {
 
 /** `{routine_save}` construit pour un tour, au nom du compte de la session. */
 export function buildRoutineBuiltinTool(o: OptionsOutilRoutine): Record<string, OutilIntegre> {
-  const handler = async (brut: Dict): Promise<string> => {
-    const args: Dict = brut !== null && typeof brut === "object" && !Array.isArray(brut) ? brut : {};
-    return pyJsonDumps(await routineSave(o.base, o.userId, args), { ensureAscii: false });
-  };
+  const handler = async (brut: Dict): Promise<string> =>
+    pyJsonDumps(await routineSave(o.base, o.userId, brut), { ensureAscii: false });
   return { [TOOL_NAME]: { definition: definitionOutilRoutine(), handler } };
 }

@@ -3,11 +3,14 @@
 import { mergeUserSettings } from "@elpis/auth";
 import { estDict, estErreurPython, pyJsonDumps } from "@elpis/common";
 import type { Base } from "@elpis/db";
-import { err, ok } from "@elpis/mcp-tools";
+import { err, ok, parseToolArguments } from "@elpis/mcp-tools";
 import type { Dict } from "@elpis/common";
 
 import { texteModele } from "../../erreur-bilingue";
 import type { OutilIntegre } from "../catalogue";
+import { agentSaveArgumentsSchema } from "./agent-save-arguments-schema";
+import type { AgentSaveArguments } from "./agent-save-arguments-schema";
+import { checkBuiltinArguments } from "./published-arguments";
 import { MODES_REFLEXION } from "./task/reglages";
 import { categoriesRoutine } from "./routine";
 import {
@@ -22,18 +25,6 @@ import {
 import { AGENTS, validateCustomAgents } from "./task/roster";
 
 export const TOOL_NAME = "agent_save";
-
-const CHAMPS = [
-  "name",
-  "description",
-  "prompt",
-  "tool_categories",
-  "mcp_server_ids",
-  "read_only",
-  "max_iters",
-  "thinking",
-  "replace",
-];
 
 const NOTE = "Agent saved DISABLED: tell the user to review it and switch it on from the Agents page.";
 const NOTE_REMPLACE =
@@ -104,6 +95,8 @@ export function definitionOutilAgent(): Dict {
   };
 }
 
+checkBuiltinArguments(definitionOutilAgent(), agentSaveArgumentsSchema);
+
 /** Refus lisible par le modèle (la boucle peut corriger l'argument et rappeler). */
 class Refus extends Error {
   readonly code: string;
@@ -113,24 +106,16 @@ class Refus extends Error {
   }
 }
 
-/** Liste de chaînes dédupliquée, bornée ; `null`/absent = vide. */
-function chaines(a: Dict, cle: string, max: number): string[] {
-  const brut = a[cle];
-  if (brut == null) return [];
-  if (!Array.isArray(brut) || brut.some((v) => typeof v !== "string"))
-    throw new Refus("invalid_argument", `${cle} must be a list of strings`);
-  const out = [...new Set(brut.map((v: string) => v.trim()).filter(Boolean))];
+/** Liste de chaînes rognées, vides écartées, dédupliquée, bornée. */
+function chaines(valeurs: readonly string[], cle: string, max: number): string[] {
+  const out = [...new Set(valeurs.map((v) => v.trim()).filter(Boolean))];
   if (out.length > max) throw new Refus("invalid_argument", `${cle}: ${max} at most`);
   return out;
 }
 
 /** Fiche demandée, contrôlée champ par champ (messages en anglais) avant la validation partagée des réglages. */
-function ficheDemandee(a: Dict, serveurs: readonly Dict[]): Dict {
-  const inconnus = Object.keys(a).filter((k) => !CHAMPS.includes(k));
-  if (inconnus.length) throw new Refus("invalid_argument", `unexpected argument(s): ${inconnus.join(", ")}`);
-  const name = String(a["name"] ?? "")
-    .trim()
-    .toLowerCase();
+function ficheDemandee(a: AgentSaveArguments, serveurs: readonly Dict[]): Dict {
+  const name = a.name.trim().toLowerCase();
   if (!AGENT_NAME_RE.test(name))
     throw new Refus(
       "invalid_argument",
@@ -138,18 +123,18 @@ function ficheDemandee(a: Dict, serveurs: readonly Dict[]): Dict {
     );
   if (RESERVED_AGENT_NAMES.has(name) || AGENTS.has(name))
     throw new Refus("invalid_argument", `'${name}' is a built-in agent name: choose another name`);
-  const prompt = String(a["prompt"] ?? "").trim();
+  const prompt = a.prompt.trim();
   if (!prompt) throw new Refus("invalid_argument", "prompt is required");
   if (prompt.length > CUSTOM_PROMPT_MAX)
     throw new Refus("invalid_argument", `prompt too long (${CUSTOM_PROMPT_MAX} characters at most)`);
-  const description = String(a["description"] ?? "").trim();
+  const description = a.description.trim();
   if (!description) throw new Refus("invalid_argument", "description is required");
   const connues = categoriesRoutine();
-  const cats = chaines(a, "tool_categories", CUSTOM_CATS_MAX).map((c) => c.toLowerCase());
+  const cats = chaines(a.tool_categories, "tool_categories", CUSTOM_CATS_MAX).map((c) => c.toLowerCase());
   const inconnue = cats.find((c) => !connues.includes(c));
   if (inconnue)
     throw new Refus("invalid_argument", `unknown tool category '${inconnue}' (valid: ${connues.join(", ")})`);
-  const ids = chaines(a, "mcp_server_ids", CUSTOM_MCP_MAX);
+  const ids = chaines(a.mcp_server_ids, "mcp_server_ids", CUSTOM_MCP_MAX);
   const valides = serveurs.filter((s) => typeof s["id"] === "string");
   const absent = ids.find((i) => !valides.some((s) => s["id"] === i));
   if (absent)
@@ -165,22 +150,9 @@ function ficheDemandee(a: Dict, serveurs: readonly Dict[]): Dict {
     mcp_server_ids: ids,
     enabled: false,
   };
-  for (const k of ["read_only", "replace"])
-    if (a[k] != null && typeof a[k] !== "boolean")
-      throw new Refus("invalid_argument", `${k} must be a boolean`);
-  if (typeof a["read_only"] === "boolean") fiche["read_only"] = a["read_only"];
-  const iters = a["max_iters"];
-  if (iters != null) {
-    if (typeof iters !== "number" || !Number.isInteger(iters) || iters < 1 || iters > CUSTOM_ITERS_MAX)
-      throw new Refus("invalid_argument", `max_iters must be an integer from 1 to ${CUSTOM_ITERS_MAX}`);
-    fiche["max_iters"] = iters;
-  }
-  const th = a["thinking"];
-  if (th != null) {
-    if (typeof th !== "string" || !(MODES_REFLEXION as readonly string[]).includes(th))
-      throw new Refus("invalid_argument", `thinking must be one of ${MODES_REFLEXION.join(", ")}`);
-    fiche["thinking"] = th;
-  }
+  if (a.read_only != null) fiche["read_only"] = a.read_only;
+  if (a.max_iters != null) fiche["max_iters"] = a.max_iters;
+  if (a.thinking != null) fiche["thinking"] = a.thinking;
   return fiche;
 }
 
@@ -196,11 +168,14 @@ const nomEntree = (e: unknown): string =>
 export async function agentSave(
   base: Base,
   uid: number,
-  a: Dict,
+  decoded: Dict,
   serveurs: () => Promise<readonly Dict[]>,
 ): Promise<Dict> {
+  const parsed = parseToolArguments(TOOL_NAME, agentSaveArgumentsSchema, decoded);
+  if (!parsed.ok) return parsed.refusal;
+  const a = parsed.value;
   try {
-    const fiche = ficheDemandee(a, a["mcp_server_ids"] == null ? [] : await serveurs());
+    const fiche = ficheDemandee(a, a.mcp_server_ids.length === 0 ? [] : await serveurs());
     const nom = String(fiche["name"]);
     let remplace = false;
     let enregistree: Dict = fiche;
@@ -209,7 +184,7 @@ export async function agentSave(
         ? [...(s["custom_agents"] as unknown[])]
         : [];
       const idx = liste.findIndex((e) => nomEntree(e) === nom);
-      if (idx >= 0 && a["replace"] !== true)
+      if (idx >= 0 && !a.replace)
         throw new Refus("agent_exists", `the user already has an agent named '${nom}'`);
       if (idx < 0 && liste.length >= CUSTOM_AGENTS_MAX)
         throw new Refus(
@@ -252,9 +227,8 @@ const REFUS_REVEIL =
 /** `{agent_save}` construit pour un tour, au nom du compte de la session. */
 export function buildAgentBuiltinTool(o: OptionsOutilAgent): Record<string, OutilIntegre> {
   const handler = async (brut: Dict): Promise<string> => {
-    const args: Dict = estDict(brut) ? brut : {};
     if (o.reveil) return pyJsonDumps(err("unavailable", REFUS_REVEIL), { ensureAscii: false });
-    return pyJsonDumps(await agentSave(o.base, o.userId, args, o.serveurs), { ensureAscii: false });
+    return pyJsonDumps(await agentSave(o.base, o.userId, brut, o.serveurs), { ensureAscii: false });
   };
   return { [TOOL_NAME]: { definition: definitionOutilAgent(), handler } };
 }

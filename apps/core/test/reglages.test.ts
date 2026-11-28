@@ -40,6 +40,7 @@ import { appTest, effacementUnifie, journalMuet } from "./aides";
 import { ecartAide } from "./ecart-aide";
 import { reponseSansAvatarAssistant, sansAvatarAssistant } from "./ecart-avatar-assistant";
 import { corpsSansFusion, documentSansFusion } from "./ecart-fusion-skins";
+import { jsonInOneSpelling } from "./vecteurs-moteur";
 
 type Fichier = { champ: string; nom: string; type: string; hex: string };
 type Etape = {
@@ -147,6 +148,12 @@ const SESSION_TEXT_ID = new Set([182]);
 const STDIO_REFUSE_EN_TS = new Set([109, 121, 124, 134, 135]);
 
 /** Réponse TS de `/api/settings/agent-templates` : en-têtes du Python, les cinq agents livrés avec la lecture seule de l'administrateur. */
+/** Steps whose recorded 500 came from a bare NaN stored in the settings (step → key holding it). */
+const STORED_NAN_SERVED_NULL: ReadonlyMap<number, string> = new Map([
+  [23, "enable_rag"],
+  [162, "x"],
+]);
+
 function modelesAgentsTs(obtenu: Reponse, voulu: Reponse, corps: string): boolean {
   if (obtenu.statut !== 200 || obtenu.type !== voulu.type || obtenu.cache !== voulu.cache) return false;
   const d = JSON.parse(corps) as { templates: Record<string, unknown>[]; read_only_policy: unknown };
@@ -432,6 +439,18 @@ describe.each(MOTEURS)("différentiel contre create_app() (%s)", (moteur) => {
           /("(?:created_at|expires_at|last_used_at)":)(-?\d+)\.0(?=[,}])/gu,
           "$1$2",
         ) as typeof voulu.corps;
+      // Deviation: a bare NaN stored in settings_json (old Python core, K18) reads as null, so the GET serves the document instead of the recorded 500.
+      const nanKey = STORED_NAN_SERVED_NULL.get(i);
+      if (nanKey !== undefined) {
+        const served = obtenu.statut === 200 ? (JSON.parse(String(obtenu.corps)) as Dict) : null;
+        if (voulu.statut !== 500 || served === null || served[nanKey] !== null)
+          ecarts.push(`${i} ${e.m} ${e.p} : the stored NaN of ${nanKey} is not served as null`);
+        continue;
+      }
+      // The stored settings are read as plain JSON values: a float written 1.0 is served 1, so bodies compare in one spelling.
+      if (typeof obtenu.corps === "string")
+        obtenu.corps = jsonInOneSpelling(obtenu.corps) as typeof obtenu.corps;
+      if (typeof voulu.corps === "string") voulu.corps = jsonInOneSpelling(voulu.corps) as typeof voulu.corps;
       if (pyJsonDumps(obtenu) !== pyJsonDumps(voulu))
         ecarts.push(
           `${i} ${e.mode ?? ""} ${e.u ?? "-"} ${e.m} ${e.p}\n  attendu ${pyJsonDumps(voulu).slice(0, 1500)}\n  obtenu  ${pyJsonDumps(obtenu).slice(0, 1500)}`,

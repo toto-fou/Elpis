@@ -7,15 +7,7 @@ import path from "node:path";
 import { setTimeout as dormirAsync } from "node:timers/promises";
 import { isMainThread } from "node:worker_threads";
 
-import {
-  bestEffort,
-  FlottantPy,
-  fixePy,
-  isErrno,
-  modePartage,
-  pyJsonLoads,
-  warnThrottled,
-} from "@elpis/common";
+import { bestEffort, fixePy, isErrno, modePartage, parseStoredJson, warnThrottled } from "@elpis/common";
 
 import { demarrerBattement } from "./battement";
 import {
@@ -210,22 +202,21 @@ export interface EtatFichier {
   interdit: boolean;
 }
 
-/** A whole number, as a JSON number or a big integer. */
+/** A whole JSON number. */
 function isWholeNumber(x: unknown): boolean {
-  return (typeof x === "number" && Number.isInteger(x)) || typeof x === "bigint";
+  return typeof x === "number" && Number.isInteger(x);
 }
 
-/** `int` ou `float` fini de Python (jamais un booléen), en nombre ; `null` sinon. */
+/** A finite JSON number (never a boolean), else `null`. */
 function nombreFini(x: unknown): number | null {
-  const n = x instanceof FlottantPy ? x.valeur : typeof x === "bigint" ? Number(x) : x;
-  return typeof n === "number" && Number.isFinite(n) ? n : null;
+  return typeof x === "number" && Number.isFinite(x) ? x : null;
 }
 
 /** Contenu d'une ligne de verrou, ou `null` si un champ obligatoire est invalide (`_decoder` de Python). */
 export function decoderContenu(brut: Uint8Array): Contenu | null {
   let d: unknown;
   try {
-    d = pyJsonLoads(DECODEUR.decode(brut));
+    d = parseStoredJson(DECODEUR.decode(brut));
   } catch (e) {
     if (!(e instanceof SyntaxError || e instanceof TypeError))
       warnThrottled("locks: lock content not decoded", e);

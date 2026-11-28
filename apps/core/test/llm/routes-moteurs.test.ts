@@ -285,8 +285,9 @@ describe("moteurs vLLM (intégré) et SGLang (connecteur) de bout en bout", () =
     const contenu = (fichier.json() as { content: string }).content;
     expect(contenu).not.toContain(CLE_VLLM);
     expect(JSON.parse(contenu)).toMatchObject({ llama: { api_key: "********", engine: "vllm" } });
-    expect(contenu).toContain('"temperature": 1.0');
-    expect(contenu).toContain('"graine": 9007199254740993');
+    // The file is shown as native JSON: 1.0 as 1, an integer beyond 2^53 as its nearest double.
+    expect(contenu).toContain('"temperature": 1');
+    expect(contenu).toContain('"graine": 9007199254740992');
     const ecrit = await appel(admin, ADMIN, "POST", "/api/admin/config-file", {
       type: "main",
       content: contenu,

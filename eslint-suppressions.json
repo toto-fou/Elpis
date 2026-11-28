@@ -739,7 +739,7 @@
   },
   "apps/core/src/loop/sortie.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/core/src/loop/surveillance.ts": {

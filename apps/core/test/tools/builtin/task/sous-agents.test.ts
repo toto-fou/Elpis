@@ -261,7 +261,7 @@ describe("manifeste d'un sous-agent : profil du type et lecture seule (SA-12, SA
         username: "a",
         chatId: "",
         liveShell: false,
-        callId: 1,
+        callId: "1",
         runLogTok: "r",
       }),
     ).not.toHaveProperty("subagent");

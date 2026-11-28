@@ -101,7 +101,17 @@ describe("fonctions pures du dispatch (vecteurs Python)", () => {
   });
 
   it("extras desktop, signatures et cycles d'action", () => {
-    for (const [o, r, w, attendu] of V.desktop) expect(D.desktopEventExtra(o, r, w)).toStrictEqual(attendu);
+    // Retired: a signature that is not text (the desktop sends text).
+    const sigIsText = (r: unknown): boolean => {
+      try {
+        const j: unknown = JSON.parse(String(r));
+        return !(typeof j === "object" && j !== null && "sig" in j && j.sig && typeof j.sig !== "string");
+      } catch {
+        return true;
+      }
+    };
+    for (const [o, r, w, attendu] of V.desktop.filter(([, r]) => sigIsText(r)))
+      expect(D.desktopEventExtra(o, r, w)).toStrictEqual(attendu);
     for (const [o, a, f, attendu] of V.signatures) expect(D.actionCycleSignature(o, a, f)).toBe(attendu);
     for (const [suite, detections, reste] of V.cycles) {
       const buf: string[] = [];
@@ -121,13 +131,13 @@ describe("fonctions pures du dispatch (vecteurs Python)", () => {
   });
 
   it("meta d'appel et outil local", () => {
-    // Retired: a call id that is a number, a chat id that is not text.
-    for (const [isLocal, userId, chatId, liveShell, callId, attendu] of V.metas.filter(
-      ([, , chat, , id]) => typeof id === "string" && (chat === null || typeof chat === "string"),
-    ))
+    for (const [isLocal, userId, chatId, liveShell, callId, attendu] of V.metas) {
+      // Retired: a call id that is a number, a chat id that is not text.
+      if (typeof callId !== "string" || (chatId !== null && typeof chatId !== "string")) continue;
       expect(
         D.buildCallMeta({ isLocal, username: "alice", chatId, liveShell, callId, runLogTok: "tok", userId }),
       ).toStrictEqual(attendu);
+    }
     for (const [cfg, attendu] of V.locaux) expect(D.isLocalTool(new Map([["t", cfg]]), "t")).toBe(attendu);
   });
 

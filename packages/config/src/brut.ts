@@ -8,6 +8,7 @@ import {
   UnresolvablePathError,
   estDict,
   isErrno,
+  parseJsonNonFinite,
   existePy,
   pyJoin,
   pyJsonLoads,
@@ -117,7 +118,7 @@ export function readJsonFile(chemin: string): Dict {
   return withFallback(
     "[config] read json file",
     () => {
-      const donnees: unknown = JSON.parse(lireTextePy(chemin));
+      const donnees = parseJsonNonFinite(lireTextePy(chemin));
       return estDict(donnees) ? donnees : {};
     },
     {},

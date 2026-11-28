@@ -2,7 +2,7 @@
 /** apps/core/src/ecoute.ts — adresse d'écoute d'un process du core. */
 import { existsSync, readFileSync } from "node:fs";
 
-import { strPy, veritePy } from "@elpis/common";
+import { parseJsonNonFinite, strPy, veritePy } from "@elpis/common";
 import { configFileOf } from "@elpis/config";
 
 import type { Journal } from "./journal";
@@ -31,7 +31,7 @@ export function hotePourConfig(cfg: Record<string, unknown>): string {
 export function hoteParDefaut(cheminConfig: string, journal?: Journal): string {
   if (!existsSync(cheminConfig)) return "127.0.0.1";
   try {
-    const cfg: unknown = JSON.parse(readFileSync(cheminConfig, "utf-8"));
+    const cfg = parseJsonNonFinite(readFileSync(cheminConfig, "utf-8"));
     if (cfg === null || typeof cfg !== "object" || Array.isArray(cfg))
       throw new TypeError("config.json n'est pas un objet");
     return hotePourConfig(cfg as Record<string, unknown>);

@@ -122,14 +122,14 @@ class Reader {
     return r.success ? r.data : this.fallBack(path, r.error.issues[0]?.message ?? "unreadable", fallback);
   }
 
-  /** An object of keys; absent or `null`, none; another form, none, traced. */
+  /** An object of keys; absent, `null` or blank text, none; another form, none, traced. */
   section(raw: unknown, path: string): Raw {
     return this.object(raw, path) ?? {};
   }
 
-  /** An object, or null when absent, `null` or unreadable (traced). */
+  /** An object, or null when absent, unset (`null`, blank text) or unreadable (traced). */
   object(raw: unknown, path: string): Raw | null {
-    if (raw === undefined || raw === null) return null;
+    if (raw === undefined || isUnset(raw)) return null;
     const read = this.parsed<Raw | null>(path, raw, OBJECT_FORM, null);
     if (read !== null && typeof raw === "object" && Object.hasOwn(raw, "__proto__"))
       this.fallBack(path, "a key named __proto__ is not read", null);
@@ -245,7 +245,7 @@ export function parseContextConfig(raw: unknown): {
   }
   const tools = new Map<string, ToolEntry>();
   for (const [name, entry] of entries(reader.section(root["tools"], "tools")))
-    if (entry !== null) tools.set(name, tool(reader, entry, `tools.${name}`));
+    if (!isUnset(entry)) tools.set(name, tool(reader, entry, `tools.${name}`));
   const gating = reader.section(root["tool_gating"], "tool_gating");
   const gated = new Map<string, string>();
   for (const [category, rule] of entries(reader.section(gating["gated"], "tool_gating.gated"))) {

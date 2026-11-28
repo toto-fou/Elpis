@@ -6,7 +6,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { decoderUtf8, isErrno, pyJsonLoads, warnThrottled } from "@elpis/common";
 import { PREFIXE_PERSO } from "@elpis/contracts";
 import type { Dict } from "@elpis/common";
-import { liveConfigValue, pyJoin } from "@elpis/config";
+import { configFile, pyJoin } from "@elpis/config";
 
 import type { ModeApp } from "../mode";
 import { estErreurOs, rmtree } from "../skills/chemins";
@@ -15,7 +15,6 @@ import { evaluerSkinPerso } from "./perso";
 import type { RapportPerso } from "./perso";
 import { defaultSkin, estDossierPy, existePy, ID_RE, resolveUserSkin, skinsDir } from "./skins";
 
-export const USER_MAX_DEFAUT = 10;
 const DOSSIER_COMPTES = "_comptes";
 
 export interface SkinPerso {
@@ -27,15 +26,14 @@ export interface SkinPerso {
   rev: string;
 }
 
-/** `skins.user_custom` : la fonction est active sauf si l'administrateur l'a coupée (`false`). */
+/** `skins.user_custom`: personal skins are on unless the administrator turned them off; an unreadable value turns them off. */
 export function persoActif(): boolean {
-  return liveConfigValue("skins.user_custom", true) !== false;
+  return configFile().skins.user_custom;
 }
 
-/** `skins.user_max` : plafond d'habillages par compte (entier ≥ 0), 10 par défaut. */
+/** `skins.user_max`: personal skins allowed per account, 10 by default; an unreadable or negative value allows none. */
 export function persoMax(): number {
-  const v = liveConfigValue("skins.user_max", USER_MAX_DEFAUT);
-  return typeof v === "number" && Number.isInteger(v) && v >= 0 ? v : USER_MAX_DEFAUT;
+  return Math.max(0, configFile().skins.user_max);
 }
 
 /** Dossier d'un compte (l'identifiant numérique ne sort jamais d'un chemin arbitraire). */

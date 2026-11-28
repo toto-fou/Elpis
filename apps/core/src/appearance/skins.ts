@@ -6,35 +6,27 @@ import type { Stats } from "node:fs";
 
 import {
   BLANC_PY,
-  clesOrdonnees,
   comparePointsDeCode,
-  copieDict,
   copieProfondePy,
   decoderUtf8,
-  dictPy,
   encoderUtf8Py,
   ErreurDecodage,
   estAlnumPy,
   estDict,
   estErreurValeur,
-  getOu,
-  getPy,
-  iterExige,
   lireTextePy,
-  ouPy,
-  poserCle,
   pyJsonLoads,
   reprPy,
-  strPy,
-  veritePy,
   warnThrottled,
   safeSlice,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { config, liveConfigValue, pyJoin, realpathPy } from "@elpis/config";
+import { config, configFile, pyJoin, realpathPy } from "@elpis/config";
 
 import { journal } from "../journal";
 import { estErreurOs } from "../skills/chemins";
+import { ownValue, parseAliasTable, parseBuiltinRegistry, parseMascotRegistry } from "./skin-schema";
+import type { AliasSkin, MascotEntry, SkinEntry } from "./skin-schema";
 
 const log = journal("skins");
 
@@ -114,31 +106,40 @@ export const IMAGE_MIME: Readonly<Record<string, string>> = {
   gif: "image/gif",
 };
 
-const BUILTIN_REPLI: readonly Dict[] = [
-  {
-    id: "elpis",
-    label: "Elpis",
-    desc: "",
-    sw: ["#f3efe8", "#fcfbf9", "#b88a3d"],
-    builtin: true,
-    enabled_by_default: true,
-  },
-  {
-    id: "",
-    label: "Ardoise",
-    desc: "",
-    sw: ["#0f172a", "#f8fafc", "#2563eb"],
-    builtin: true,
-    enabled_by_default: true,
-  },
-];
-const MASCOTTES_REPLI: readonly Dict[] = [
-  { id: "boite_or", label: "Coffre" },
-  { id: "flamme", label: "Flamme" },
-  { id: "flamme_bleue", label: "Flamme bleue", apercu: false },
-  { id: "fantome", label: "Fantôme" },
-  { id: "elpis", label: "Elpis" },
-];
+/** The two skins served when the built-in registry cannot be read. */
+function fallbackBuiltinSkins(): SkinEntry[] {
+  return [
+    {
+      id: "elpis",
+      label: "Elpis",
+      desc: "",
+      darkBase: false,
+      sw: ["#f3efe8", "#fcfbf9", "#b88a3d"],
+      builtin: true,
+      enabled_by_default: true,
+    },
+    {
+      id: "",
+      label: "Ardoise",
+      desc: "",
+      darkBase: false,
+      sw: ["#0f172a", "#f8fafc", "#2563eb"],
+      builtin: true,
+      enabled_by_default: true,
+    },
+  ];
+}
+
+/** The five mascots served when the mascot registry cannot be read. */
+function fallbackMascots(): MascotEntry[] {
+  return [
+    { id: "boite_or", label: "Coffre" },
+    { id: "flamme", label: "Flamme" },
+    { id: "flamme_bleue", label: "Flamme bleue", apercu: false },
+    { id: "fantome", label: "Fantôme" },
+    { id: "elpis", label: "Elpis" },
+  ];
+}
 
 export function manifesteIntegres(): string {
   return pyJoin(config.PROJECT_ROOT, "frontend/css/skins/skins.json");
@@ -182,11 +183,11 @@ export function existePy(chemin: string): boolean {
 }
 
 function message(e: unknown): string {
-  return e instanceof Error ? e.message : strPy(e);
+  return e instanceof Error ? e.message : String(e);
 }
 
 const cacheJson = new Map<string, [string, unknown]>();
-const cachePlugins = new Map<string, [string, Dict]>();
+const cachePlugins = new Map<string, [string, SkinEntry]>();
 
 /** Aide de test : caches remis à zéro, comme `_PLUGIN_CACHE.clear()`. */
 export function viderCachesSkins(): void {
@@ -290,20 +291,24 @@ export function checkTokenValue(value: unknown, ou: string): string {
   return jetonSansLimite(v, ou);
 }
 
-function jetonsVerifies(brut: unknown, ou: string): Dict {
-  if (brut === null || brut === undefined) return {};
-  if (!estDict(brut)) throw new SkinError(`${ou} : objet {"--jeton": "valeur"} attendu.`);
-  const cles = clesOrdonnees(brut);
-  if (cles.length > MAX_TOKENS_PER_MODE)
-    throw new SkinError(`${ou} : ${MAX_TOKENS_PER_MODE} jetons au plus.`);
-  const out: Dict = {};
-  for (const k of cles) {
-    if (!TOKEN_RE.test(k))
-      throw new SkinError(
-        `${ou} : nom de jeton invalide ${reprPy(safeSlice(k, 0, 60))} (--minuscules-chiffres-tirets).`,
-      );
-    poserCle(out, k, jetonSansLimite(valeurRognee(brut[k], `${ou} ${k}`), `${ou} ${k}`));
-  }
+/** One token of a manifest: a valid name and a checked value, or `SkinError`. */
+function checkedToken(name: string, value: unknown, where: string): string {
+  if (!TOKEN_RE.test(name))
+    throw new SkinError(
+      `${where} : nom de jeton invalide ${reprPy(safeSlice(name, 0, 60))} (--minuscules-chiffres-tirets).`,
+    );
+  return jetonSansLimite(valeurRognee(value, `${where} ${name}`), `${where} ${name}`);
+}
+
+/** Tokens of one mode of a manifest being created or imported: all valid, or `SkinError`. */
+function jetonsVerifies(raw: unknown, where: string): Record<string, string> {
+  if (raw === null || raw === undefined) return {};
+  if (!estDict(raw)) throw new SkinError(`${where} : objet {"--jeton": "valeur"} attendu.`);
+  const names = Object.keys(raw);
+  if (names.length > MAX_TOKENS_PER_MODE)
+    throw new SkinError(`${where} : ${MAX_TOKENS_PER_MODE} jetons au plus.`);
+  const out: Record<string, string> = {};
+  for (const name of names) out[name] = checkedToken(name, raw[name], where);
   return out;
 }
 
@@ -395,17 +400,15 @@ export function reecrireCss(texte: string, skinId: string): string {
 
 /** Ids réservés : skins intégrés et anciens skins fusionnés. */
 function idsIntegres(): Set<string> {
-  return new Set([...builtinSkins().map((s) => s["id"] as string), ...aliasIntegres().keys()]);
+  return new Set([...builtinSkins().map((s) => s.id), ...aliasIntegres().keys()]);
 }
 
 export const MAX_LABEL_SKIN = 40;
 export const MAX_DESC_SKIN = 200;
 
-/** Normalised manifest (known fields only, in Python's order) without the editor's length caps: what a stored skin must satisfy to keep loading. */
-export function normalizeManifest(data: unknown, options: { hasCss?: boolean } = {}): Dict {
-  const hasCss = options.hasCss ?? false;
-  if (!estDict(data)) throw new SkinError("skin.json : objet JSON attendu.");
-  const sid = getPy(data, "id");
+/** The id of a manifest: a valid, free one, or `SkinError`. */
+function idField(data: Dict): string {
+  const sid = ownValue(data, "id");
   if (typeof sid !== "string" || !ID_RE.test(sid))
     throw new SkinError(
       "Identifiant invalide : 2 à 32 caractères, minuscule en tête, puis minuscules, chiffres, - ou _.",
@@ -413,116 +416,172 @@ export function normalizeManifest(data: unknown, options: { hasCss?: boolean } =
   if (sid === SELF_ID) throw new SkinError("Identifiant réservé : self.");
   if (sid === ID_PERSO) throw new SkinError("Identifiant réservé : perso.");
   if (idsIntegres().has(sid)) throw new SkinError(`Identifiant déjà pris par un skin intégré : ${sid}.`);
-  const out: Dict = { id: sid };
-  out["label"] = texteNettoye(getPy(data, "label"), "Nom", true);
-  const desc = Object.hasOwn(data, "description") ? data["description"] : getPy(data, "desc");
-  out["description"] = texteNettoye(desc, "Description");
-  const version = texteNettoye(getPy(data, "version"), "Version");
+  return sid;
+}
+
+function descriptionField(data: Dict): string {
+  const desc = Object.hasOwn(data, "description") ? data["description"] : ownValue(data, "desc");
+  return texteNettoye(desc, "Description");
+}
+
+function versionField(data: Dict): string {
+  const version = texteNettoye(ownValue(data, "version"), "Version");
   borner(version, "Version", 20);
   if (version && !VERSION_RE.test(version))
     throw new SkinError("Version : chiffres, lettres, . + - seulement.");
-  out["version"] = version || "1.0.0";
-  out["author"] = texteNettoye(getPy(data, "author"), "Auteur");
-  const licence = texteNettoye(getPy(data, "license"), "Licence");
+  return version || "1.0.0";
+}
+
+function licenseField(data: Dict): string {
+  const licence = texteNettoye(ownValue(data, "license"), "Licence");
   borner(licence, "Licence", 40);
   if (licence && !LICENSE_RE.test(licence))
     throw new SkinError("Licence : identifiant SPDX attendu (ex. MIT, CC-BY-4.0).");
-  out["license"] = licence;
-  out["darkBase"] = veritePy(getPy(data, "darkBase"));
-  const sw = Object.hasOwn(data, "swatch") ? data["swatch"] : getPy(data, "sw");
+  return licence;
+}
+
+/** The number a whole-number float of the JSON reader stands for (a wrapper object); any other value as it is. */
+function numberOf(v: unknown): unknown {
+  return typeof v === "object" && v !== null && !estDict(v) && !Array.isArray(v) ? v.valueOf() : v;
+}
+
+/** A boolean, 0 or 1 (a whole-number float included); absent or null is false. */
+function darkBaseField(data: Dict): boolean {
+  const v = ownValue(data, "darkBase");
+  if (v === undefined || v === null) return false;
+  if (typeof v === "boolean") return v;
+  const n = numberOf(v);
+  if (n === 0 || n === 1) return n === 1;
+  throw new SkinError("darkBase : booléen attendu.");
+}
+
+function swatchField(data: Dict): string[] {
+  const sw = Object.hasOwn(data, "swatch") ? data["swatch"] : ownValue(data, "sw");
   if (!Array.isArray(sw) || sw.length !== 3)
     throw new SkinError("Pastilles : trois couleurs attendues [rail, fond, accent].");
-  out["swatch"] = sw.map((c: unknown, i) =>
+  return sw.map((c: unknown, i) =>
     jetonSansLimite(valeurRognee(c, `Pastille ${i + 1}`), `Pastille ${i + 1}`),
   );
-  const jetons = ouPy(getPy(data, "tokens"), {});
-  if (!estDict(jetons)) throw new SkinError("tokens : objet {light, dark} attendu.");
-  if (clesOrdonnees(jetons).some((k) => k !== "light" && k !== "dark"))
+}
+
+/** The `tokens` of a manifest: an object of modes; absent, null, zero or an empty list (how a writer that spells an empty map `[]` says no tokens) is no tokens. */
+function tokensField(data: Dict): Manifest["tokens"] {
+  const raw = ownValue(data, "tokens");
+  const none = raw === undefined || raw === null || (Array.isArray(raw) && raw.length === 0);
+  if (none || numberOf(raw) === 0) return { light: {}, dark: {} };
+  if (!estDict(raw)) throw new SkinError("tokens : objet {light, dark} attendu.");
+  if (Object.keys(raw).some((k) => k !== "light" && k !== "dark"))
     throw new SkinError("tokens : seules les clés light et dark sont admises.");
-  out["tokens"] = {
-    light: jetonsVerifies(getPy(jetons, "light"), "Jetons clairs"),
-    dark: jetonsVerifies(getPy(jetons, "dark"), "Jetons sombres"),
+  return {
+    light: jetonsVerifies(ownValue(raw, "light"), "Jetons clairs"),
+    dark: jetonsVerifies(ownValue(raw, "dark"), "Jetons sombres"),
   };
-  const css = getPy(data, "css");
+}
+
+/** `css` announces `skin.css` or nothing; the file must be there when announced. */
+function cssField(data: Dict, hasCss: boolean): void {
+  const css = ownValue(data, "css") ?? null;
   if (!(css === null || css === "" || css === "skin.css"))
     throw new SkinError("css : seule la valeur « skin.css » est admise.");
   if (css === "skin.css" && !hasCss) throw new SkinError("skin.json annonce skin.css, absent du paquet.");
-  if (hasCss) out["css"] = "skin.css";
-  const marque = getPy(data, "brand");
-  if (!(marque === null || marque === "" || (estDict(marque) && clesOrdonnees(marque).length === 0))) {
-    if (!estDict(marque)) throw new SkinError("brand : objet {name} attendu.");
-    const nom = texteNettoye(getPy(marque, "name"), "Nom de marque");
-    if (nom) out["brand"] = { name: nom };
-  }
-  return out;
+}
+
+function brandField(data: Dict): { name: string } | undefined {
+  const brand = ownValue(data, "brand") ?? null;
+  if (brand === null || brand === "" || (estDict(brand) && Object.keys(brand).length === 0)) return undefined;
+  if (!estDict(brand)) throw new SkinError("brand : objet {name} attendu.");
+  const name = texteNettoye(ownValue(brand, "name"), "Nom de marque");
+  return name ? { name } : undefined;
+}
+
+/** A manifest as stored: known fields only, in the order they are written. */
+type Manifest = {
+  id: string;
+  label: string;
+  description: string;
+  version: string;
+  author: string;
+  license: string;
+  darkBase: boolean;
+  swatch: string[];
+  tokens: { light: Record<string, string>; dark: Record<string, string> };
+  css?: "skin.css";
+  brand?: { name: string };
+};
+
+/** Normalised manifest (known fields only) without the editor's length caps: what a skin being created, imported or edited, and a stored skin, must satisfy. */
+export function normalizeManifest(data: unknown, options: { hasCss?: boolean } = {}): Manifest {
+  const hasCss = options.hasCss ?? false;
+  if (!estDict(data)) throw new SkinError("skin.json : objet JSON attendu.");
+  const id = idField(data);
+  const label = texteNettoye(ownValue(data, "label"), "Nom", true);
+  const description = descriptionField(data);
+  const version = versionField(data);
+  const author = texteNettoye(ownValue(data, "author"), "Auteur");
+  const license = licenseField(data);
+  const swatch = swatchField(data);
+  const tokens = tokensField(data);
+  cssField(data, hasCss);
+  const brand = brandField(data);
+  const darkBase = darkBaseField(data);
+  return {
+    id,
+    label,
+    description,
+    version,
+    author,
+    license,
+    darkBase,
+    swatch,
+    tokens,
+    ...(hasCss ? { css: "skin.css" as const } : {}),
+    ...(brand === undefined ? {} : { brand }),
+  };
 }
 
 /** The editor's and importer's length caps (UTF-16 units) on a normalised manifest: applied when a skin is created, imported or edited, never when a stored one is loaded. */
-export function checkManifestLimits(norm: Dict): void {
-  borner(norm["label"] as string, "Nom", MAX_LABEL_SKIN);
-  borner(norm["description"] as string, "Description", MAX_DESC_SKIN);
-  borner(norm["author"] as string, "Auteur", 80);
-  const marque = norm["brand"];
-  if (estDict(marque)) borner(marque["name"] as string, "Nom de marque", 40);
-  const pastilles = norm["swatch"] as string[];
-  pastilles.forEach((c, i) => {
+export function checkManifestLimits(norm: Manifest): void {
+  borner(norm.label, "Nom", MAX_LABEL_SKIN);
+  borner(norm.description, "Description", MAX_DESC_SKIN);
+  borner(norm.author, "Auteur", 80);
+  if (norm.brand !== undefined) borner(norm.brand.name, "Nom de marque", 40);
+  norm.swatch.forEach((c, i) => {
     borner(c, `Pastille ${i + 1}`, MAX_TOKEN_VALUE);
     if (c.length > 60) throw new SkinError("Pastilles : 60 caractères au plus.");
   });
-  const jetons = norm["tokens"] as Record<"light" | "dark", Dict>;
-  for (const [mode, ou] of [
+  for (const [mode, where] of [
     ["light", "Jetons clairs"],
     ["dark", "Jetons sombres"],
   ] as const)
-    for (const [k, v] of Object.entries(jetons[mode])) borner(v as string, `${ou} ${k}`, MAX_TOKEN_VALUE);
+    for (const [k, v] of Object.entries(norm.tokens[mode])) borner(v, `${where} ${k}`, MAX_TOKEN_VALUE);
 }
 
 /** Manifest of a skin being created, imported or edited: normalised then capped, or `SkinError`. */
-export function validateManifest(data: unknown, options: { hasCss?: boolean } = {}): Dict {
+export function validateManifest(data: unknown, options: { hasCss?: boolean } = {}): Manifest {
   const norm = normalizeManifest(data, options);
   checkManifestLimits(norm);
   return norm;
 }
 
 /** Skins intégrés dans l'ordre du manifeste ; repli Elpis + Ardoise si le registre est illisible. */
-export function builtinSkins(): Dict[] {
+export function builtinSkins(): SkinEntry[] {
   try {
-    const doc = lireJsonEnCache(manifesteIntegres());
-    const out: Dict[] = [];
-    for (const s of iterExige(ouPy(getPy(doc, "skins"), []))) {
-      if (!estDict(s) || typeof getOu(s, "id", null) !== "string") continue;
-      const e = copieDict(s);
-      poserCle(e, "builtin", true);
-      poserCle(e, "enabled_by_default", veritePy(getOu(s, "enabled_by_default", true)));
-      out.push(e);
-    }
-    if (out.some((e) => e["id"] === "")) return out;
+    const out = parseBuiltinRegistry(lireJsonEnCache(manifesteIntegres()));
+    if (out.some((e) => e.id === "")) return out;
   } catch (e) {
     log.warn({ err: e }, `[skins] ${manifesteIntegres()} illisible : repli Elpis + Ardoise`);
   }
-  return BUILTIN_REPLI.map((e) => copieProfondePy(e));
-}
-
-export interface AliasSkin {
-  readonly skin: string;
-  readonly palette: string;
+  return fallbackBuiltinSkins();
 }
 
 /** Anciens skins intégrés fusionnés (`alias` du manifeste) : id → skin et palette qui le remplacent. */
 function aliasIntegres(): ReadonlyMap<string, AliasSkin> {
-  const out = new Map<string, AliasSkin>();
   try {
-    const brut = getPy(lireJsonEnCache(manifesteIntegres()), "alias");
-    if (estDict(brut))
-      for (const k of clesOrdonnees(brut)) {
-        const skin = getOu(brut[k], "skin", null);
-        const palette = getOu(brut[k], "palette", "");
-        if (typeof skin === "string" && typeof palette === "string") out.set(k, { skin, palette });
-      }
+    return parseAliasTable(lireJsonEnCache(manifesteIntegres()));
   } catch (e) {
     warnThrottled("[appearance] built-in skin aliases unreadable", e);
+    return new Map();
   }
-  return out;
 }
 
 /** Alias visé par une valeur de réglage, s'il y en a un. */
@@ -532,9 +591,9 @@ export function aliasDe(valeur: unknown): AliasSkin | null {
 
 /** Palette retenue si le skin (intégré) la propose, sinon celle par défaut (id vide) : la classe du body ne vient que du manifeste. */
 export function paletteAdmise(skinId: string, palette: unknown): string {
-  const e = builtinSkins().find((s) => s["id"] === skinId);
-  const liste = e === undefined ? [] : iterExige(ouPy(getOu(e, "palettes", null), []));
-  return liste.some((p) => getOu(p, "id", null) === palette && palette !== "") ? (palette as string) : "";
+  if (typeof palette !== "string" || palette === "") return "";
+  const liste = builtinSkins().find((s) => s.id === skinId)?.palettes ?? [];
+  return liste.some((p) => estDict(p) && ownValue(p, "id") === palette) ? palette : "";
 }
 
 /** Palette d'un compte : celle de son ancien skin fusionné, sinon la sienne ; sans skin choisi, celle du défaut d'instance. */
@@ -543,30 +602,22 @@ export function paletteDuCompte(skinId: string, palette: unknown, skinStocke: un
   if (alias !== null) return paletteAdmise(skinId, alias.palette);
   const sansChoix = skinStocke === null || skinStocke === undefined;
   const parDefaut = sansChoix && (palette === null || palette === undefined);
-  return paletteAdmise(skinId, parDefaut ? aliasDe(defautBrut())?.palette : palette);
+  return paletteAdmise(skinId, parDefaut ? aliasDe(configFile().skins.default)?.palette : palette);
 }
 
 /** Registre des mascottes, repli sur les cinq d'origine. */
-export function mascotsCatalogue(): Dict[] {
+export function mascotsCatalogue(): MascotEntry[] {
   try {
-    const doc = lireJsonEnCache(registreMascottes());
-    const out: Dict[] = [];
-    for (const m of iterExige(ouPy(getPy(doc, "mascottes"), []))) {
-      const id = getOu(m, "id", null);
-      if (!estDict(m) || typeof id !== "string" || !id) continue;
-      const e: Dict = { id, label: strPy(ouPy(getOu(m, "label", null), id)) };
-      if (getOu(m, "apercu", null) === false) e["apercu"] = false;
-      out.push(e);
-    }
+    const out = parseMascotRegistry(lireJsonEnCache(registreMascottes()));
     if (out.length > 0) return out;
   } catch (e) {
     log.warn({ err: e }, `[skins] ${registreMascottes()} illisible : repli sur les mascottes d'origine`);
   }
-  return MASCOTTES_REPLI.map((m) => copieProfondePy(m));
+  return fallbackMascots();
 }
 
 export function mascotIds(): string[] {
-  return mascotsCatalogue().map((m) => m["id"] as string);
+  return mascotsCatalogue().map((m) => m.id);
 }
 
 /** État du dossier (mtime en ns et taille de skin.json, puis de skin.css ou `None`), au `repr` de Python. */
@@ -607,8 +658,20 @@ function aFeuilleEditeur(d: string): boolean {
   }
 }
 
+/** A skin entry copied apart from the cached one. */
+function copyEntry(e: SkinEntry): SkinEntry {
+  return {
+    ...e,
+    sw: [...e.sw],
+    ...(e.brand === undefined ? {} : { brand: { ...e.brand } }),
+    ...(e.tokens === undefined
+      ? {}
+      : { tokens: { light: { ...e.tokens.light }, dark: { ...e.tokens.dark } } }),
+  };
+}
+
 /** Plugin validé depuis son dossier, ou `null` (journalisé) ; relu seulement si ses fichiers ont changé. */
-function chargerPlugin(d: string): Dict | null {
+function chargerPlugin(d: string): SkinEntry | null {
   let cle: string;
   try {
     cle = clePlugin(d);
@@ -617,38 +680,39 @@ function chargerPlugin(d: string): Dict | null {
     throw e;
   }
   const vu = cachePlugins.get(d);
-  if (vu && vu[0] === cle) return copieProfondePy(vu[1]);
-  let man: Dict;
+  if (vu && vu[0] === cle) return copyEntry(vu[1]);
+  let man: Manifest;
+  const hasCss = estFichierPy(pyJoin(d, "skin.css"));
   try {
     const brut = readFileSync(pyJoin(d, "skin.json"));
     if (brut.length > MAX_JSON_BYTES) throw new SkinError("skin.json trop volumineux.");
-    man = normalizeManifest(pyJsonLoads(decoderUtf8(brut)), { hasCss: estFichierPy(pyJoin(d, "skin.css")) });
-    if (man["id"] !== nomDe(d))
-      throw new SkinError(`l'identifiant ${reprPy(man["id"])} ne correspond pas au dossier.`);
+    man = normalizeManifest(pyJsonLoads(decoderUtf8(brut)), { hasCss });
+    if (man.id !== nomDe(d))
+      throw new SkinError(`l'identifiant ${reprPy(man.id)} ne correspond pas au dossier.`);
   } catch (e) {
     if (!(e instanceof SkinError || estErreurValeur(e) || estErreurOs(e))) throw e;
     log.warn(`[skins] skin ignoré ${d} : ${message(e)}`);
     return null;
   }
-  const entree: Dict = {
-    id: man["id"],
-    label: man["label"],
-    desc: man["description"],
-    darkBase: man["darkBase"],
-    sw: man["swatch"],
+  const entree: SkinEntry = {
+    id: man.id,
+    label: man.label,
+    desc: man.description,
+    darkBase: man.darkBase,
+    sw: man.swatch,
     builtin: false,
     enabled_by_default: false,
-    version: man["version"],
-    author: man["author"],
-    license: man["license"],
-    tokens: man["tokens"],
-    has_css: Object.hasOwn(man, "css"),
+    version: man.version,
+    author: man.author,
+    license: man.license,
+    tokens: man.tokens,
+    has_css: hasCss,
     has_editeur: aFeuilleEditeur(d),
     rev: createHash("sha1").update(cle).digest("hex").slice(0, 10),
   };
-  if (Object.hasOwn(man, "brand")) entree["brand"] = man["brand"];
+  if (man.brand !== undefined) entree.brand = man.brand;
   cachePlugins.set(d, [cle, entree]);
-  return copieProfondePy(entree);
+  return copyEntry(entree);
 }
 
 /** Retire un dossier du cache des plugins (suppression). */
@@ -657,7 +721,7 @@ export function oublierPlugin(d: string): void {
 }
 
 /** Skins importés valides, triés par nom (`label.lower()`). */
-export function pluginSkins(): Dict[] {
+export function pluginSkins(): SkinEntry[] {
   const racine = skinsDir();
   if (!estDossierPy(racine)) return [];
   const reserves = idsIntegres();
@@ -673,45 +737,33 @@ export function pluginSkins(): Dict[] {
     if (estErreurOs(e)) return [];
     throw e;
   }
-  const out: Dict[] = [];
+  const out: SkinEntry[] = [];
   for (const d of dossiers) {
     const nom = nomDe(d);
     if (!ID_RE.test(nom) || reserves.has(nom)) continue;
     const e = chargerPlugin(d);
     if (e) out.push(e);
   }
-  return out.sort((a, b) =>
-    comparePointsDeCode((a["label"] as string).toLowerCase(), (b["label"] as string).toLowerCase()),
-  );
+  return out.sort((a, b) => comparePointsDeCode(a.label.toLowerCase(), b.label.toLowerCase()));
 }
 
 /** `_all_skins` : intégrés puis importés, par identifiant. */
-export function toutesLesSkins(): Map<string, Dict> {
-  const out = new Map<string, Dict>();
-  for (const e of builtinSkins()) out.set(e["id"] as string, e);
-  for (const e of pluginSkins()) if (!out.has(e["id"] as string)) out.set(e["id"] as string, e);
+export function toutesLesSkins(): Map<string, SkinEntry> {
+  const out = new Map<string, SkinEntry>();
+  for (const e of builtinSkins()) out.set(e.id, e);
+  for (const e of pluginSkins()) if (!out.has(e.id)) out.set(e.id, e);
   return out;
-}
-
-/** `skins.default` tel qu'écrit dans `config.json`. */
-function defautBrut(): unknown {
-  const brut = ouPy(liveConfigValue("skins", {}), {});
-  return estDict(brut) ? getOu(brut, "default", null) : null;
 }
 
 /** `config.json` › `skins`, relu à chaque appel : activations et défaut demandé, anciens skins fusionnés ramenés à leur cible. */
 function etat(): [Map<string, boolean>, string | null] {
-  let brut = ouPy(liveConfigValue("skins", {}), {});
-  if (!estDict(brut)) brut = {};
-  const actives = getOu(brut, "enabled", null);
-  const en = estDict(actives) ? actives : {};
-  const activations = new Map(clesOrdonnees(en).map((k) => [k, veritePy(en[k])]));
+  const { enabled, default: demande } = configFile().skins;
+  const activations = new Map(Object.entries(enabled));
   for (const [ancien, { skin }] of aliasIntegres()) if (activations.get(ancien)) activations.set(skin, true);
-  const d = defautBrut();
-  return [activations, typeof d === "string" ? (aliasDe(d)?.skin ?? d) : null];
+  return [activations, demande === null ? null : (aliasDe(demande)?.skin ?? demande)];
 }
 
-export function defautDe(connus: ReadonlyMap<string, Dict>, d: string | null): string {
+export function defautDe(connus: ReadonlyMap<string, SkinEntry>, d: string | null): string {
   if (d !== null && connus.has(d)) return d;
   return connus.has("elpis") ? "elpis" : "";
 }
@@ -722,7 +774,7 @@ export function defaultSkin(): string {
 }
 
 function activeDans(
-  connus: ReadonlyMap<string, Dict>,
+  connus: ReadonlyMap<string, SkinEntry>,
   en: ReadonlyMap<string, boolean>,
   defaut: string,
   sid: string,
@@ -732,19 +784,19 @@ function activeDans(
   if (e === undefined) return false;
   const choix = en.get(sid);
   if (choix !== undefined) return choix;
-  return veritePy(getOu(e, "builtin", null)) ? veritePy(getOu(e, "enabled_by_default", null)) : false;
+  return e.builtin ? e.enabled_by_default : false;
 }
 
-export function isEnabled(skinId: unknown): boolean {
+export function isEnabled(skinId: string): boolean {
   const connus = toutesLesSkins();
   const [en, d] = etat();
-  return activeDans(connus, en, defautDe(connus, d), strPy(skinId));
+  return activeDans(connus, en, defautDe(connus, d), skinId);
 }
 
 /** Skin effectif d'un compte : sa valeur si elle est activée, sinon le défaut. */
 export function resolveUserSkin(valeur: unknown): string {
-  if (valeur === null || valeur === undefined) return defaultSkin();
-  const v = aliasDe(valeur)?.skin ?? strPy(valeur);
+  if (typeof valeur !== "string") return defaultSkin();
+  const v = aliasDe(valeur)?.skin ?? valeur;
   return isEnabled(v) ? v : defaultSkin();
 }
 
@@ -754,32 +806,26 @@ export function dossierIntegre(id: string): string {
 }
 
 /** URL de la feuille d'éditeur d'un skin, si son dossier en a une : sinon l'éditeur reste classique. */
-function urlFeuilleEditeur(e: Dict): string | null {
-  const id = e["id"] as string;
-  if (!veritePy(getOu(e, "builtin", null)))
-    return veritePy(getOu(e, "has_editeur", null))
-      ? `/api/skins/${id}/${EDITEUR_CSS}?v=${strPy(getOu(e, "rev", ""))}`
-      : null;
-  return estFichierPy(pyJoin(dossierIntegre(id), EDITEUR_CSS))
-    ? `/static/css/skins/${id || "ardoise"}/${EDITEUR_CSS}`
+function urlFeuilleEditeur(e: SkinEntry): string | null {
+  if (!e.builtin) return e.has_editeur === true ? `/api/skins/${e.id}/${EDITEUR_CSS}?v=${e.rev ?? ""}` : null;
+  return estFichierPy(pyJoin(dossierIntegre(e.id), EDITEUR_CSS))
+    ? `/static/css/skins/${e.id || "ardoise"}/${EDITEUR_CSS}`
     : null;
 }
 
-function publique(e: Dict): Dict {
-  const id = e["id"] as string;
+function publique(e: SkinEntry): Dict {
   const out: Dict = {
-    id,
-    label: ouPy(getOu(e, "label", null), id),
-    desc: ouPy(getOu(e, "desc", null), ""),
-    darkBase: veritePy(getOu(e, "darkBase", null)),
-    sw: [...iterExige(ouPy(getOu(e, "sw", null), []))],
-    builtin: veritePy(getOu(e, "builtin", null)),
+    id: e.id,
+    label: e.label || e.id,
+    desc: e.desc,
+    darkBase: e.darkBase,
+    sw: [...e.sw],
+    builtin: e.builtin,
   };
-  if (veritePy(getOu(e, "brand", null))) out["brand"] = dictPy(e["brand"]);
-  if (veritePy(getOu(e, "mascot", null))) out["mascot"] = e["mascot"];
-  if (veritePy(getOu(e, "palettes", null))) out["palettes"] = e["palettes"];
-  if (!veritePy(getOu(e, "builtin", null)))
-    out["css_url"] = `/api/skins/${id}/skin.css?v=${strPy(getOu(e, "rev", ""))}`;
+  if (e.brand !== undefined) out["brand"] = { ...e.brand };
+  if (e.mascot !== undefined) out["mascot"] = e.mascot;
+  if (e.palettes !== undefined) out["palettes"] = e.palettes;
+  if (!e.builtin) out["css_url"] = `/api/skins/${e.id}/skin.css?v=${e.rev ?? ""}`;
   const feuille = urlFeuilleEditeur(e);
   if (feuille) out["editor_css_url"] = feuille;
   return out;
@@ -797,13 +843,13 @@ export function listSkins(includeDisabled = false): Dict[] {
     const p = publique(e);
     if (includeDisabled) {
       p["enabled"] = actif;
-      p["source"] = veritePy(getOu(e, "builtin", null)) ? "builtin" : "plugin";
+      p["source"] = e.builtin ? "builtin" : "plugin";
       p["is_default"] = sid === defaut;
       p["locked"] = sid === "" || sid === defaut;
-      p["enabled_by_default"] = veritePy(getOu(e, "enabled_by_default", null));
-      p["version"] = getOu(e, "version", "");
-      p["author"] = getOu(e, "author", "");
-      p["license"] = getOu(e, "license", "");
+      p["enabled_by_default"] = e.enabled_by_default;
+      p["version"] = e.version ?? "";
+      p["author"] = e.author ?? "";
+      p["license"] = e.license ?? "";
     }
     out.push(p);
   }
@@ -827,11 +873,10 @@ export function assetNames(d: string): string[] {
 /** Définition complète d'un skin importé (formulaire « Modifier » de la console). */
 export function skinDetail(skinId: string): Dict {
   const e = toutesLesSkins().get(skinId);
-  if (e === undefined || veritePy(getOu(e, "builtin", null)))
-    throw new SkinNotFoundError("Skin importé inconnu.");
+  if (e === undefined || e.builtin) throw new SkinNotFoundError("Skin importé inconnu.");
   const d = pyJoin(skinsDir(), skinId);
   let css = "";
-  if (veritePy(getOu(e, "has_css", null))) {
+  if (e.has_css === true) {
     try {
       css = lireTextePy(pyJoin(d, "skin.css"));
     } catch (x) {
@@ -839,16 +884,16 @@ export function skinDetail(skinId: string): Dict {
     }
   }
   const detail: Dict = {
-    id: e["id"],
-    label: e["label"],
-    description: e["desc"],
-    version: e["version"],
-    author: e["author"],
-    license: e["license"],
-    darkBase: e["darkBase"],
-    swatch: e["sw"],
-    tokens: e["tokens"],
-    brand: ouPy(getOu(e, "brand", null), {}),
+    id: e.id,
+    label: e.label,
+    description: e.desc,
+    version: e.version,
+    author: e.author,
+    license: e.license,
+    darkBase: e.darkBase,
+    swatch: e.sw,
+    tokens: e.tokens,
+    brand: e.brand ?? {},
     css,
     assets: assetNames(d),
   };
@@ -864,8 +909,8 @@ export function skinDetail(skinId: string): Dict {
 }
 
 /** `_token_block` : déclarations d'un mode, échelle des rayons ajoutée si `--radius` est posé seul. */
-export function blocJetons(selecteur: string, jetons: Dict): string {
-  const lignes = clesOrdonnees(jetons).map((k) => `    ${k}: ${strPy(jetons[k])};`);
+export function blocJetons(selecteur: string, jetons: Readonly<Record<string, string>>): string {
+  const lignes = Object.entries(jetons).map(([k, v]) => `    ${k}: ${v};`);
   if (Object.hasOwn(jetons, "--radius"))
     for (const [k, v] of RADIUS_DERIVES) if (!Object.hasOwn(jetons, k)) lignes.push(`    ${k}: ${v};`);
   return `${selecteur} {\n${lignes.join("\n")}\n}\n`;
@@ -875,7 +920,7 @@ export function blocJetons(selecteur: string, jetons: Dict): string {
 export function renderCss(skinId: string): string | null {
   const e = toutesLesSkins().get(skinId);
   if (e === undefined) return null;
-  if (veritePy(getOu(e, "builtin", null))) {
+  if (e.builtin) {
     if (!skinId) return "";
     try {
       return lireTextePy(pyJoin(pyJoin(dossierCssIntegres(), skinId), "skin.css"));
@@ -885,13 +930,13 @@ export function renderCss(skinId: string): string | null {
     }
   }
   const parties = [`/* Skin « ${skinId} » — feuille générée par Elpis. */\n`];
-  const jetons = ouPy(getOu(e, "tokens", null), {});
-  const clair = getOu(jetons, "light", null);
-  const sombre = getOu(jetons, "dark", null);
-  if (estDict(clair) && veritePy(clair)) parties.push(blocJetons(`body.elpis-skin-${skinId}`, clair));
-  if (estDict(sombre) && veritePy(sombre))
+  const clair = e.tokens?.light;
+  const sombre = e.tokens?.dark;
+  if (clair !== undefined && Object.keys(clair).length > 0)
+    parties.push(blocJetons(`body.elpis-skin-${skinId}`, clair));
+  if (sombre !== undefined && Object.keys(sombre).length > 0)
     parties.push(blocJetons(`body.elpis-skin-${skinId}.elpis-app-dark`, sombre));
-  if (veritePy(getOu(e, "has_css", null))) {
+  if (e.has_css === true) {
     const d = pyJoin(skinsDir(), skinId);
     try {
       const texte = lireTextePy(pyJoin(d, "skin.css"));
@@ -908,8 +953,7 @@ export function renderCss(skinId: string): string | null {
 /** Feuille d'éditeur d'un skin importé, revalidée puis réécrite ; `null` s'il n'en a pas (les intégrés sont servis en statique). */
 export function renderEditeur(skinId: string): string | null {
   const e = toutesLesSkins().get(skinId);
-  if (e === undefined || veritePy(getOu(e, "builtin", null)) || !veritePy(getOu(e, "has_editeur", null)))
-    return null;
+  if (e === undefined || e.builtin || e.has_editeur !== true) return null;
   const d = pyJoin(skinsDir(), skinId);
   try {
     const texte = lireTextePy(pyJoin(d, EDITEUR_CSS));

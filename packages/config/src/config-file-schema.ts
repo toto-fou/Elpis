@@ -181,17 +181,25 @@ function section<S extends z.ZodRawShape>(shape: S) {
 }
 
 /** Object whose keys the file chooses (feature names, tokens): an unset entry is skipped, an unreadable one is left out. */
-function table<T extends z.ZodType>(value: T) {
+function table<T extends z.ZodType>(value: T, options: { keepUnsetEntries?: true } = {}) {
   const withoutUnset = (v: unknown): unknown =>
     isUnset(v)
       ? undefined
-      : isPlainObject(v)
+      : isPlainObject(v) && options.keepUnsetEntries === undefined
         ? Object.fromEntries(Object.entries(v).filter(([, x]) => !isUnset(x)))
         : v;
   return z.preprocess(
     withoutUnset,
     tableRole(z.record(z.string(), value, { error: "expected an object" })).default({}),
   );
+}
+
+/** A per-entry on/off choice: a boolean form as written; null or blank text is off; any other form is off too, traced, so that an entry the file declares never falls back to a default that is on. */
+function offUnlessReadable(v: unknown, ctx: z.RefinementCtx): unknown {
+  if (isUnset(v)) return false;
+  if (BOOLEAN_FORMS.safeParse(v).success) return v;
+  ctx.addIssue({ code: "custom", message: BOOLEAN_ERROR.error, input: v, params: { replacement: false } });
+  return v;
 }
 
 const UNSET_ELEMENT = z.custom<null>((v) => isUnset(v)).transform(() => null);
@@ -220,8 +228,10 @@ function unreadableMarked<T extends z.ZodType>(schema: T, error: string) {
 }
 
 /** Text kept as written, blank included; absent or null: `fallback`. */
-function textAsWritten(fallback: string) {
-  return z.preprocess(absentWhenNull, TEXT_FORM.default(fallback));
+function textAsWritten(fallback: string): z.ZodType<string, unknown>;
+function textAsWritten(fallback: null): z.ZodType<string | null, unknown>;
+function textAsWritten(fallback: string | null): z.ZodType<string | null, unknown> {
+  return z.preprocess(absentWhenNull, TEXT_FORM.nullable().default(fallback));
 }
 
 /** A profile id: text, or a non-zero safe integer as its digits; without its surrounding white space. */
@@ -635,7 +645,16 @@ export const configFileSchema = z.object({
     char_budget: int(12000),
     index_max: int(100),
   }),
-  skins: section({ dir: textOrUnset() }),
+  skins: section({
+    dir: textOrUnset(),
+    // Per-skin choices: an entry that does not read is off (declared, so never the skin's own default).
+    enabled: table(z.preprocess(offUnlessReadable, BOOLEAN_FORMS), { keepUnsetEntries: true }),
+    // The empty text is a value (the slate skin has the empty id).
+    default: textAsWritten(null),
+    // Personal skins: an unreadable value turns them off and allows none.
+    user_custom: guardFlag(true, false),
+    user_max: failClosed(int(10), 0),
+  }),
   memory: section({ enabled: flag(true), memory_char_limit: int(2200), user_char_limit: int(1375) }),
   security,
   features: table(BOOLEAN_FORMS),

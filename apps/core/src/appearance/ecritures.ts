@@ -8,18 +8,13 @@ import {
   clesOrdonnees,
   dateHeureLocale,
   decoderUtf8,
-  dictPy,
   ecrireZip,
   encoderUtf8Py,
-  ErreurPython,
   ErreurZip,
   estDict,
   estErreurValeur,
-  getOu,
   getPy,
-  iterExige,
   lireTextePy,
-  nomTypePy,
   ouPy,
   poserCle,
   pyJsonDumps,
@@ -33,6 +28,7 @@ import { mettreAJourConfigJson, pyJoin, writeTextAtomic } from "@elpis/config";
 
 import { journal } from "../journal";
 import { estErreurOs, rmtree } from "../skills/chemins";
+import { ownValue } from "./skin-schema";
 import {
   ASSET_RE,
   assetNames,
@@ -74,11 +70,21 @@ function majConfig(mutateur: (cfg: Dict) => void): Promise<void> {
   return mettreAJourConfigJson(mutateur, (message) => new SkinError(message));
 }
 
+/** The `skins` section of the raw file (created when absent or null) with its `enabled` object; a value of another kind is refused rather than replaced. */
 function sectionSkins(cfg: Dict): Dict {
-  const lue = getOu(cfg, "skins", null);
-  const sk: Dict = estDict(lue) ? lue : {};
-  if (sk !== lue) poserCle(cfg, "skins", sk);
-  if (!estDict(getOu(sk, "enabled", null))) poserCle(sk, "enabled", {});
+  const existing = ownValue(cfg, "skins");
+  if (existing !== undefined && existing !== null && !estDict(existing))
+    throw new SkinError(
+      "config.json : la section « skins » n'est pas un objet : corrigez-la avant d'enregistrer.",
+    );
+  const sk: Dict = estDict(existing) ? existing : {};
+  if (sk !== existing) poserCle(cfg, "skins", sk);
+  const enabled = ownValue(sk, "enabled");
+  if (enabled !== undefined && enabled !== null && !estDict(enabled))
+    throw new SkinError(
+      "config.json : « skins.enabled » n'est pas un objet : corrigez-le avant d'enregistrer.",
+    );
+  if (!estDict(enabled)) poserCle(sk, "enabled", {});
   return sk;
 }
 
@@ -94,7 +100,7 @@ export async function setState(enabled: unknown = null, defaut: unknown = null):
   for (const sid of ids) if (!connus.has(sid)) throw new SkinError(`Skin inconnu : ${sid}.`);
   await majConfig((cfg) => {
     const sk = sectionSkins(cfg);
-    const actuel = getOu(sk, "default", null);
+    const actuel = ownValue(sk, "default");
     const effectif = demande ?? defautDe(connus, typeof actuel === "string" ? actuel : null);
     const en = sk["enabled"] as Dict;
     for (const sid of ids) {
@@ -273,7 +279,11 @@ export async function importZip(octets: Uint8Array, overwrite = false): Promise<
       if (estErreurValeur(e)) throw new SkinError("skin.css : UTF-8 attendu.");
       throw e;
     }
-    if (estDict(manifeste) && !veritePy(getPy(manifeste, "css"))) poserCle(manifeste, "css", "skin.css");
+    if (estDict(manifeste)) {
+      const announced = ownValue(manifeste, "css");
+      if (announced === undefined || announced === null || announced === "")
+        poserCle(manifeste, "css", "skin.css");
+    }
     validateCss(cssTexte, new Set(images.keys()));
   }
   if (editeurBrut !== null) {
@@ -364,8 +374,7 @@ export async function saveFromEditor(payload: unknown): Promise<Dict> {
 export async function deleteSkin(skinId: string): Promise<void> {
   const e = toutesLesSkins().get(skinId);
   if (e === undefined) throw new SkinNotFoundError("Skin inconnu.");
-  if (veritePy(getOu(e, "builtin", null)))
-    throw new SkinError("Un skin intégré ne se supprime pas : désactivez-le.");
+  if (e.builtin) throw new SkinError("Un skin intégré ne se supprime pas : désactivez-le.");
   if (skinId === defaultSkin())
     throw new SkinError("C'est le skin par défaut : choisissez-en un autre d'abord.");
   const racine = skinsDir();
@@ -409,13 +418,6 @@ function estLien(chemin: string): boolean {
   }
 }
 
-/** `texte[:n]` : une valeur qui n'est pas du texte lève comme en Python. */
-function tranche(v: unknown, n: number): string {
-  if (typeof v !== "string")
-    throw new ErreurPython("TypeError", `'${nomTypePy(v)}' object is not subscriptable`);
-  return safeSlice(v, 0, n);
-}
-
 /** Feuille d'éditeur d'un skin intégré pour son modèle : ses sélecteurs visent le skin lui-même ; vide s'il n'en a pas. */
 function feuilleEditeurModele(skinId: string): string {
   let css: string;
@@ -434,7 +436,7 @@ function feuilleEditeurModele(skinId: string): string {
 export function exportZip(skinId: string): [string, Buffer] {
   const e = toutesLesSkins().get(skinId);
   if (e === undefined) throw new SkinNotFoundError("Skin inconnu.");
-  if (veritePy(getOu(e, "builtin", null))) {
+  if (e.builtin) {
     const nouveau = `${skinId || "ardoise"}-perso`;
     let css = "";
     if (skinId) {
@@ -447,17 +449,17 @@ export function exportZip(skinId: string): [string, Buffer] {
     }
     const man: Dict = {
       id: nouveau,
-      label: `${tranche(ouPy(getOu(e, "label", null), nouveau), 32)} perso`,
-      description: tranche(ouPy(getOu(e, "desc", null), ""), 200),
+      label: `${safeSlice(e.label || nouveau, 0, 32)} perso`,
+      description: safeSlice(e.desc, 0, 200),
       version: "1.0.0",
       author: "",
       license: "MIT",
-      darkBase: veritePy(getOu(e, "darkBase", null)),
-      swatch: [...iterExige(ouPy(getOu(e, "sw", null), ["#0f172a", "#f8fafc", "#2563eb"]))],
+      darkBase: e.darkBase,
+      swatch: e.sw.length > 0 ? [...e.sw] : ["#0f172a", "#f8fafc", "#2563eb"],
       tokens: { light: {}, dark: {} },
     };
     if (css) man["css"] = "skin.css";
-    if (veritePy(getOu(e, "brand", null))) man["brand"] = dictPy(e["brand"]);
+    if (e.brand !== undefined) man["brand"] = { ...e.brand };
     const entrees = [entreeEcrite(`${nouveau}/skin.json`, manifesteJson(man))];
     if (css) entrees.push(entreeEcrite(`${nouveau}/skin.css`, css));
     const editeur = feuilleEditeurModele(skinId);

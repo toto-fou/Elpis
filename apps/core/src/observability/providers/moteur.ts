@@ -1,14 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/observability/providers/moteur.ts — widgets historiques du tableau de bord : activité, volume, performance, système et graphiques (shared_infra/observability/metrics/engine.py). */
-import {
-  arrondiEntierPy,
-  arrondiPy,
-  bestEffort,
-  comparePointsDeCode,
-  estDict,
-  fixePy,
-  warnThrottled,
-} from "@elpis/common";
+import { bestEffort, comparePointsDeCode, estDict, fixedText, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config, configFile } from "@elpis/config";
 import { jsonGet, localStrftime, round as roundSql } from "@elpis/db";
@@ -46,9 +38,9 @@ async function compter(x: Executeur, sql: string): Promise<number> {
 
 /** Taille lisible : Go à deux décimales, Mo ou Ko arrondis à l'unité. */
 function taille(n: number, color: string, icon: string): Dict {
-  if (n >= GO) return { value: fixePy(n / GO, 2), unit: "Go", color, icon };
-  if (n >= MO) return { value: fixePy(n / MO, 0), unit: "Mo", color, icon };
-  return { value: fixePy(n / 1024, 0), unit: "Ko", color, icon };
+  if (n >= GO) return { value: fixedText(n / GO, 2), unit: "Go", color, icon };
+  if (n >= MO) return { value: fixedText(n / MO, 0), unit: "Mo", color, icon };
+  return { value: fixedText(n / 1024, 0), unit: "Ko", color, icon };
 }
 
 function ligneDonnees(
@@ -358,7 +350,7 @@ export function fournisseursMoteur(): Fournisseur[] {
           const tableau = c.base.dialecte === "postgres" ? "messages_json::json" : "messages_json";
           const [r] = await c.base.valeurs(`SELECT AVG(json_array_length(${tableau})) FROM chats`);
           const v = r?.[0];
-          moyenne = typeof v === "number" && v ? arrondiPy(v, 1) : 0;
+          moyenne = typeof v === "number" && v ? Number(fixedText(v, 1)) : 0;
         } catch {
           moyenne = 0;
         }
@@ -423,7 +415,12 @@ export function fournisseursMoteur(): Fournisseur[] {
       eventTypes: ["message_sent"],
       getData: async (c) => {
         const n = await compter(c.base, "SELECT COUNT(*) FROM metric_events WHERE event_type='message_sent'");
-        return valeur(n >= 1000 ? `${fixePy(n / 1000, 1)}k` : String(n), "messages", "emerald", "ph-chats");
+        return valeur(
+          n >= 1000 ? `${fixedText(n / 1000, 1)}k` : String(n),
+          "messages",
+          "emerald",
+          "ph-chats",
+        );
       },
     }),
     fournisseur({
@@ -505,7 +502,7 @@ export function fournisseursMoteur(): Fournisseur[] {
           "amber",
           "ph-hourglass-medium",
           {
-            detail: `P95 ${arrondiEntierPy(Number(p95))} ms · attentes non nulles sur ${scopeLabel(h)}`,
+            detail: `P95 ${Number(fixedText(Number(p95), 0))} ms · attentes non nulles sur ${scopeLabel(h)}`,
           },
         );
       },
@@ -534,7 +531,7 @@ export function fournisseursMoteur(): Fournisseur[] {
             detail: `sur ${scopeLabel(h)}`,
           });
         return valeur(
-          `${arrondiPy((100.0 * servies) / requetes, 1).toFixed(1)} %`,
+          `${Number(fixedText((100.0 * servies) / requetes, 1)).toFixed(1)} %`,
           "des requêtes",
           "emerald",
           "ph-recycle",
@@ -617,8 +614,8 @@ export function fournisseursMoteur(): Fournisseur[] {
       getData: async (c) => {
         const d = c.systeme.diskUsage("/");
         return {
-          value: arrondiPy(d.used / GO, 1).toFixed(1),
-          unit: `/ ${arrondiPy(d.total / GO, 1).toFixed(1)} Go`,
+          value: Number(fixedText(d.used / GO, 1)).toFixed(1),
+          unit: `/ ${Number(fixedText(d.total / GO, 1)).toFixed(1)} Go`,
           color: d.percent < 80 ? "amber" : "red",
           icon: "ph-hard-drive",
           state: fillState(d.percent),
@@ -638,8 +635,8 @@ export function fournisseursMoteur(): Fournisseur[] {
       getData: async (c) => {
         const m = c.systeme.virtualMemory();
         return {
-          value: arrondiPy(m.used / GO, 1).toFixed(1),
-          unit: `/ ${arrondiPy(m.total / GO, 1).toFixed(1)} Go`,
+          value: Number(fixedText(m.used / GO, 1)).toFixed(1),
+          unit: `/ ${Number(fixedText(m.total / GO, 1)).toFixed(1)} Go`,
           color: m.percent < 80 ? "purple" : "red",
           icon: "ph-memory",
           state: fillState(m.percent),
@@ -717,9 +714,9 @@ export function fournisseursMoteur(): Fournisseur[] {
         try {
           logiques = c.systeme.cpuCountLogical() || 1;
           physiques = c.systeme.cpuCountCores() || logiques;
-          ramGo = arrondiPy(c.systeme.virtualMemory().total / GO, 1);
+          ramGo = Number(fixedText(c.systeme.virtualMemory().total / GO, 1));
           const f = c.systeme.cpuFreq();
-          ghz = f && f.current ? arrondiPy(f.current / 1000, 2) : null;
+          ghz = f && f.current ? Number(fixedText(f.current / 1000, 2)) : null;
         } catch {
           logiques = physiques = 0;
           ramGo = 0;
@@ -1203,7 +1200,7 @@ export function fournisseursMoteur(): Fournisseur[] {
           labels: tailles.map(([l]) => l),
           datasets: [
             {
-              data: tailles.map(([, v]) => arrondiPy(v / MO, 2)),
+              data: tailles.map(([, v]) => Number(fixedText(v / MO, 2))),
               backgroundColor: ["#06b6d4", "#f97316", "#8b5cf6", "#94a3b8"],
               label: "Mo",
             },

@@ -32,11 +32,10 @@ import {
   gidGroupeCle,
   isErrno,
   modePartage,
-  veritePy,
-  warnThrottled,
   safeSlice,
   trimEndChars,
   trimWhiteSpace,
+  warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import {
@@ -711,7 +710,7 @@ async function envoyer(base: Base, scope: unknown, trigger: string, journal?: Jo
   const cfg = currentRemoteConfig();
   const [ok, err] = validateRemoteConfig(cfg);
   if (!ok) return { ok: false, error: err };
-  const portee = veritePy(scope) ? scope : cfg.scope;
+  const portee = scope === undefined || scope === null || scope === "" ? cfg.scope : scope;
   if (!estPortee(portee)) return { ok: false, error: "Scope invalide" };
   // Envoi planifié : le journal de sécurité n'y part que sur demande (sa copie de référence est celle du collecteur).
   const inclureAudit = configFile().backup.remote.include_audit;

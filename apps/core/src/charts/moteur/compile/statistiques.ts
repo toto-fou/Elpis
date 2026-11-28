@@ -1,13 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/charts/moteur/compile/statistiques.ts — nuages, matrices, calendrier, boîtes, histogramme et chandeliers (port de _chart/compile_echarts.py). */
-import {
-  arrondiPy,
-  comparePointsDeCode,
-  fixePy,
-  fixedText,
-  generalText,
-  versFlottantPy,
-} from "@elpis/common";
+import { comparePointsDeCode, fixedText, generalText, versFlottantPy } from "@elpis/common";
 
 import { ChartDataError } from "../errors";
 import {
@@ -24,6 +17,7 @@ import {
   puissance10,
   quartilesExclusifs,
   quartilesInclusifs,
+  rounded,
   triee,
   truncFinite,
 } from "../numerics";
@@ -95,7 +89,7 @@ export function cScatter(spec: Spec): [Opt, string] {
     if (size !== null) {
       const sv = num(lg(r, size.name)) || 0;
       valeur.push(sv ? versFlottantPy(sv) : 0);
-      it["symbolSize"] = smax ? versFlottantPy(arrondiPy(8 + 40 * Math.sqrt(Math.max(sv, 0) / smax), 1)) : 10;
+      it["symbolSize"] = smax ? versFlottantPy(rounded(8 + 40 * Math.sqrt(Math.max(sv, 0) / smax), 1)) : 10;
     }
     if (nameCol !== null) it["name"] = cellText(lg(r, nameCol.name));
     const pt: Point = { it, x: typeof xv === "string" ? null : xv, y: yv };
@@ -141,7 +135,7 @@ export function cScatter(spec: Spec): [Opt, string] {
       const x1 = maxListe(xsNum);
       series.push({
         type: "line",
-        name: `Tendance (R² = ${fixePy(r2, 2)})`,
+        name: `Tendance (R² = ${fixedText(r2, 2)})`,
         symbol: "none",
         data: [
           [versFlottantPy(x0), versFlottantPy(a * x0 + b)],
@@ -152,7 +146,7 @@ export function cScatter(spec: Spec): [Opt, string] {
         tooltip: { show: false },
         silent: true,
       });
-      spec.notes.fix(`trend: y = ${generalText(a, 3)}*x + ${generalText(b, 3)} (R² = ${fixePy(r2, 2)})`);
+      spec.notes.fix(`trend: y = ${generalText(a, 3)}*x + ${generalText(b, 3)} (R² = ${fixedText(r2, 2)})`);
     }
   }
   if (spec.opts.trend && !xIsDate && !series.some((x) => String(x["name"]).startsWith("Tendance")))
@@ -512,7 +506,7 @@ export function cBoxplot(spec: Spec): [Opt, string] {
     names = [...groups.keys()];
     [...groups.values()].forEach((xs, gi) => {
       const [lo, q1, med, q3, hi, out] = quartiles(xs);
-      const arrondies = [lo, q1, med, q3, hi].map((v) => arrondiPy(v, 4));
+      const arrondies = [lo, q1, med, q3, hi].map((v) => rounded(v, 4));
       boxesNum.push(arrondies);
       boxes.push(arrondies.map((v) => versFlottantPy(v)));
       for (const v of out) outliers.push([gi, versFlottantPy(v)]);
@@ -760,7 +754,7 @@ export function cCandlestick(spec: Spec): [Opt, string] {
     const closes = data.map((d) => (d === "-" ? null : d[1]));
     const ma = closes.map((_, i) => {
       const win = closes.slice(Math.max(0, i - 4), i + 1).filter((v): v is number => v !== null);
-      return win.length === 5 ? versFlottantPy(arrondiPy(compensatedSum(win) / win.length, 4)) : "-";
+      return win.length === 5 ? versFlottantPy(rounded(compensatedSum(win) / win.length, 4)) : "-";
     });
     o["series"].push({
       type: "line",

@@ -4,7 +4,7 @@ import { writeFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { Writable } from "node:stream";
 
-import { bestEffort, ecrireSecret, intPy, modePartage, nomTypePy } from "@elpis/common";
+import { bestEffort, ecrireSecret, modePartage } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import {
   config,
@@ -250,7 +250,7 @@ async function info(s: Sorties): Promise<number> {
     const out = await infoBase(base, {
       location: describe(cibleActive()),
       ...(reglages.backend === "sqlite" ? { cheminSqlite: reglages.path } : {}),
-      generation: intPy(config.DB_GENERATION || 0),
+      generation: Math.trunc(config.DB_GENERATION || 0),
     });
     s.sortie(`${json({ ...out }, 2)}\n`);
     return 0;
@@ -315,7 +315,7 @@ async function utiliser(
     if (!Object.hasOwn(nouvelle, "database")) nouvelle["database"] = {};
     const db = nouvelle["database"];
     if (db === null || typeof db !== "object" || Array.isArray(db))
-      throw new TypeError(`'${nomTypePy(db)}' object does not support item assignment`);
+      throw new TypeError('config.json: "database" must be an object');
     (db as Dict)["backend"] = "sqlite";
   } else {
     const lue = await cible(texte);

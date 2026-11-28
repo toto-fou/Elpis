@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/observability/moniteur.ts — moniteur de fond : CPU, RAM, débit disque, charge et ressources du process toutes les 2 s, 300 points gardés (BackgroundMonitor). */
-import { arrondiPy, bestEffort } from "@elpis/common";
+import { bestEffort, fixedText } from "@elpis/common";
 
 import { isFsAbsent } from "./expected-errors";
 
@@ -115,15 +115,15 @@ export class MoniteurFond {
   echantillonner(precedentDisque: CompteursEs | null, precedentTemps: number, quand = new Date()): void {
     let dt = monotone() - precedentTemps;
     if (dt <= 0) dt = 2.0;
-    const cpu = arrondiPy(this.cpu.pourcentage(), 1);
-    const ram = arrondiPy(virtualMemory(this.racines).percent, 1);
+    const cpu = Number(fixedText(this.cpu.pourcentage(), 1));
+    const ram = Number(fixedText(virtualMemory(this.racines).percent, 1));
     const disque = diskIoCounters(this.racines, this.enrouleur);
     let [lecture, ecriture] = [0.0, 0.0];
     if (disque && precedentDisque) {
-      lecture = arrondiPy((disque.read_bytes - precedentDisque.read_bytes) / dt / MIO, 2);
-      ecriture = arrondiPy((disque.write_bytes - precedentDisque.write_bytes) / dt / MIO, 2);
+      lecture = Number(fixedText((disque.read_bytes - precedentDisque.read_bytes) / dt / MIO, 2));
+      ecriture = Number(fixedText((disque.write_bytes - precedentDisque.write_bytes) / dt / MIO, 2));
     }
-    const charge = arrondiPy((chargeUneMinute() / this.nbCpu) * 100, 1);
+    const charge = Number(fixedText((chargeUneMinute() / this.nbCpu) * 100, 1));
     const p = this.proc;
     this.history.push({
       time: heureLocale(quand),
@@ -132,7 +132,7 @@ export class MoniteurFond {
       disk_read: lecture,
       disk_write: ecriture,
       load: charge,
-      rss_mb: p ? auMieux("rss", () => arrondiPy(p.rss() / MIO, 1), 0.0) : 0.0,
+      rss_mb: p ? auMieux("rss", () => Number(fixedText(p.rss() / MIO, 1)), 0.0) : 0.0,
       num_fds: p ? auMieux("fds", () => p.numFds(), 0) : 0,
       num_threads: p ? auMieux("threads", () => p.numThreads(), 0) : 0,
     });

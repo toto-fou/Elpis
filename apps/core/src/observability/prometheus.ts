@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/observability/prometheus.ts — exposition Prometheus de `/api/admin/metrics/prometheus` : jauges de la base, de l'usage par fenêtre, du système, du process et du serveur LLM (routes/admin/metrics.py). */
-import { arrondiPy, bestEffort, safeSlice } from "@elpis/common";
+import { bestEffort, fixedText, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { jsonGet } from "@elpis/db";
 import type { Executeur, Valeur } from "@elpis/db";
@@ -58,14 +58,14 @@ function entier(v: unknown): string | null {
 function arrondiOuZero(v: unknown, n: number): string | null {
   if (v === null || v === undefined) return "0";
   const x = storedFigure(v, "scrape average");
-  return x === undefined ? null : x === 0 ? "0" : String(arrondiPy(x, n));
+  return x === undefined ? null : x === 0 ? "0" : String(Number(fixedText(x, n)));
 }
 
 /** Age (s) of a timestamp rounded to 0.1: `-1` when there is none (null or 0), `null` when the cell does not read. */
 function age(maintenant: number, quand: unknown): string | null {
   if (quand === null || quand === undefined) return "-1";
   const t = storedFigure(quand, "scrape timestamp");
-  return t === undefined ? null : t === 0 ? "-1" : String(arrondiPy(maintenant - t, 1));
+  return t === undefined ? null : t === 0 ? "-1" : String(Number(fixedText(maintenant - t, 1)));
 }
 
 /** One sample line, written only when its value reads. */

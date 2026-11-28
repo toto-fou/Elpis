@@ -10,19 +10,19 @@ import {
   dansReseau,
   delaiMinuterie,
   dormirMs,
-  estGlobaleIp,
-  fixePy,
-  hostname as hotePy,
-  port as portPy,
-  parseNetwork,
-  strPy,
-  urlsplit,
-  urlunsplit,
   estDict,
-  warnThrottled,
+  estGlobaleIp,
+  fixedText,
+  hostname as hotePy,
+  parseNetwork,
+  port as portPy,
   poserCle,
   safeSlice,
+  strPy,
   trimEndChars,
+  urlsplit,
+  urlunsplit,
+  warnThrottled,
 } from "@elpis/common";
 import { config } from "@elpis/config";
 import {
@@ -706,7 +706,7 @@ const doublonsSignales = new Set<string>();
 
 function raisonFamille(e: unknown): string {
   if (champ(e, "name") === "TimeoutError" && delaiFamille !== null)
-    return `pas de réponse en ${fixePy(delaiFamille / 1000, 0)} s`;
+    return `pas de réponse en ${fixedText(delaiFamille / 1000, 0)} s`;
   return friendlyMcpError(e);
 }
 
@@ -1252,7 +1252,7 @@ const logOutils = journal("tools");
 
 /** Enveloppe d'erreur `timeout` : l'attente est abandonnée, l'outil peut encore s'exécuter côté serveur. */
 export function toolTimeoutJson(toolName: string, timeoutS: number): string {
-  logOutils.warn(`'${toolName}' sans réponse après ${fixePy(timeoutS, 0)}s — appel annulé (timeout)`);
+  logOutils.warn(`'${toolName}' sans réponse après ${fixedText(timeoutS, 0)}s — appel annulé (timeout)`);
   return JSON.stringify({
     ok: false,
     error: "timeout",

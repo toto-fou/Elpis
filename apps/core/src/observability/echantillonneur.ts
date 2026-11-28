@@ -2,7 +2,7 @@
 /** apps/core/src/observability/echantillonneur.ts — échantillon persisté du process toutes les 5 min (une ligne `proc_sample`, dix jauges), lecture des deux formats (shared_infra/observability/metrics/process_sampler.py). */
 import { existsSync, statSync } from "node:fs";
 
-import { arrondiPy } from "@elpis/common";
+import { fixedText } from "@elpis/common";
 import { config } from "@elpis/config";
 import { jsonGetParamNum } from "@elpis/db";
 import type { Dialecte, Executeur, Valeur } from "@elpis/db";
@@ -55,7 +55,7 @@ function compteur(nom: keyof CompteursProcessus): number {
 export function walMo(chemin: string = config.DB_PATH): number {
   const wal = `${chemin}-wal`;
   if (!existsSync(wal)) return 0.0;
-  return arrondiPy(statSync(wal).size / MIO, 2);
+  return Number(fixedText(statSync(wal).size / MIO, 2));
 }
 
 export type Echantillons = readonly (readonly [string, () => number])[];
@@ -72,14 +72,14 @@ export function echantillonsDuProcess(proc: SondeProcessus | null = new SondePro
     ["proc_sse_clients", () => compteur("clientsSse")],
     ["proc_bg_tasks", () => compteur("tachesFond")],
     ["proc_routine_tasks", () => compteur("routines")],
-    ["proc_rss_mb", () => arrondiPy(exigerProc().rss() / MIO, 1)],
+    ["proc_rss_mb", () => Number(fixedText(exigerProc().rss() / MIO, 1))],
     ["proc_num_fds", () => exigerProc().numFds()],
     ["proc_num_threads", () => exigerProc().numThreads()],
     ["proc_sqlite_wal_mb", () => walMo()],
     ["proc_scheduler_alive", () => compteur("planificateurVivant")],
     // Propres au TS : latence de la boucle d'événements de la dernière minute (garde-fou de performance).
-    ["proc_event_loop_p99_ms", () => arrondiPy(exigerBoucle().p99_ms, 1)],
-    ["proc_event_loop_max_ms", () => arrondiPy(exigerBoucle().max_ms, 1)],
+    ["proc_event_loop_p99_ms", () => Number(fixedText(exigerBoucle().p99_ms, 1))],
+    ["proc_event_loop_max_ms", () => Number(fixedText(exigerBoucle().max_ms, 1))],
   ];
 }
 

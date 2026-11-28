@@ -2,7 +2,7 @@
 /** apps/core/src/ops/entretien.ts — passe d'entretien quotidienne de main (purges, balayages, checkpoint WAL, digest), boucle de fond résiliente (shared_infra/ops/maintenance.py). */
 import { setTimeout as attendre } from "node:timers/promises";
 
-import { estErreurAnnulation, reprPy } from "@elpis/common";
+import { estErreurAnnulation } from "@elpis/common";
 import { config, configFile } from "@elpis/config";
 import { walCheckpoint } from "@elpis/db";
 import type { Base } from "@elpis/db";
@@ -126,7 +126,7 @@ export async function runMaintenanceOnce(
     journal?.debug({ err: e }, "[maintenance] wal_checkpoint failed");
   }
   logMetric("maintenance_pass", 1, { ...out });
-  journal?.info(`[maintenance] passe quotidienne : ${reprPy(out)}`);
+  journal?.info(`[maintenance] passe quotidienne : ${JSON.stringify(out)}`);
   return out;
 }
 

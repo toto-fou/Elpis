@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/charts/moteur/compile/cartesien.ts — barres, courbes, aires et flux temporel (port de _chart/compile_echarts.py, c_bar_line et c_stream). */
-import { arrondiPy, fixePy, versFlottantPy } from "@elpis/common";
+import { fixedText, versFlottantPy } from "@elpis/common";
 
-import { item, sommeTermes } from "../numerics";
+import { item, rounded, sommeTermes } from "../numerics";
 
 import { monthKey, toDate } from "../normalise";
 import { dims } from "../spec";
@@ -40,7 +40,7 @@ export function cBarLine(spec: Spec): [Opt, string] {
       const tot = sommeTermes(series.map((s) => ou0(Math.abs(valN(item(s.data, i)) ?? 0)))).v;
       for (const s of series) {
         const v = item(s.data, i);
-        s.data[i] = v === null || !tot ? null : versFlottantPy(arrondiPy((100 * val(v)) / tot, 2));
+        s.data[i] = v === null || !tot ? null : versFlottantPy(rounded((100 * val(v)) / tot, 2));
       }
     }
     unit = "%";
@@ -129,13 +129,13 @@ export function cBarLine(spec: Spec): [Opt, string] {
           type: "line",
           name: `Tendance ${s.name}`,
           symbol: "none",
-          data: cats.map((_, i) => versFlottantPy(arrondiPy(a * i + b, 4))),
+          data: cats.map((_, i) => versFlottantPy(rounded(a * i + b, 4))),
           lineStyle: { type: "dashed", width: 1.5, color: "@ink2" },
           itemStyle: { color: "@ink2" },
           tooltip: { show: false },
           silent: true,
         });
-        spec.notes.fix(`trend '${s.name}': slope ${fr(a, unit)}/step, R² = ${fixePy(r2, 2)}`);
+        spec.notes.fix(`trend '${s.name}': slope ${fr(a, unit)}/step, R² = ${fixedText(r2, 2)}`);
       }
     }
   }

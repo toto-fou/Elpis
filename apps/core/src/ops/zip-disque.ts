@@ -11,7 +11,6 @@ import {
   finArchive,
   membresDuRepertoire,
   NOMS_COMPRESSION,
-  reprPy,
 } from "@elpis/common";
 import type { DateHeureZip, MembreZip } from "@elpis/common";
 
@@ -300,7 +299,7 @@ export class LecteurZip {
   async lireNom(nom: string): Promise<Buffer> {
     const m = this.parNom.get(nom);
     if (m === undefined)
-      throw new ErreurZip("KeyError", `There is no item named ${reprPy(nom)} in the archive`);
+      throw new ErreurZip("KeyError", `There is no item named ${JSON.stringify(nom)} in the archive`);
     return this.lire(m);
   }
 
@@ -341,14 +340,20 @@ export class LecteurZip {
     if (m.drapeaux & 0x20) throw new ErreurZip("NotImplementedError", "compressed patched data (flag bit 5)");
     if (m.drapeaux & 0x40) throw new ErreurZip("NotImplementedError", "strong encryption (flag bit 6)");
     if (decoderNom(brut, (tete.readUInt16LE(6) & 0x800) !== 0) !== m.nomOrigine)
-      throw new ErreurZip("BadZipFile", `File name in directory ${reprPy(m.nomOrigine)} and header differ.`);
+      throw new ErreurZip(
+        "BadZipFile",
+        `File name in directory ${JSON.stringify(m.nomOrigine)} and header differ.`,
+      );
     const position = h + 30 + ln + lx;
     if (position + m.tailleCompressee > m.finDecalage && m.finDecalage !== m.decalage)
-      throw new ErreurZip("BadZipFile", `Overlapped entries: ${reprPy(m.nomOrigine)} (possible zip bomb)`);
+      throw new ErreurZip(
+        "BadZipFile",
+        `Overlapped entries: ${JSON.stringify(m.nomOrigine)} (possible zip bomb)`,
+      );
     if (m.drapeaux & 0x1)
       throw new ErreurZip(
         "RuntimeError",
-        `File ${reprPy(m.nom)} is encrypted, password required for extraction`,
+        `File ${JSON.stringify(m.nom)} is encrypted, password required for extraction`,
       );
     if (m.methode !== 0 && m.methode !== 8) {
       if (m.methode === 12 || m.methode === 14)
@@ -372,11 +377,14 @@ export class LecteurZip {
       try {
         donnees = inflateRawSync(compresse, { maxOutputLength: Math.max(1, m.taille) }).subarray(0, m.taille);
       } catch (e) {
-        throw new ErreurZip("BadZipFile", `Bad CRC-32 for file ${reprPy(m.nom)} (${(e as Error).message})`);
+        throw new ErreurZip(
+          "BadZipFile",
+          `Bad CRC-32 for file ${JSON.stringify(m.nom)} (${(e as Error).message})`,
+        );
       }
     }
     if (crc32(donnees) >>> 0 !== m.crc)
-      throw new ErreurZip("BadZipFile", `Bad CRC-32 for file ${reprPy(m.nom)}`);
+      throw new ErreurZip("BadZipFile", `Bad CRC-32 for file ${JSON.stringify(m.nom)}`);
     return Buffer.from(donnees);
   }
 

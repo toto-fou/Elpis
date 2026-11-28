@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/observability/usage-compte.ts — métriques d'usage du compte courant, jamais d'un autre : chats, tokens, messages, routines (shared_infra/observability/routes_usage.py). */
-import { arrondiEntierPy, estErreurPython, intPy } from "@elpis/common";
+import { fixedText, integerFromText } from "@elpis/common";
 import { getUsernameById } from "@elpis/auth";
 import { jsonGet } from "@elpis/db";
 import type { Executeur } from "@elpis/db";
@@ -15,13 +15,7 @@ export const ALLOWED_DAYS = [1, 7, 30, 90] as const;
 
 /** `days` lu en texte puis ramené à la fenêtre autorisée la plus proche (égalité : la plus courte), 30 si illisible. */
 export function fenetreJours(brut: string): number {
-  let jours: number;
-  try {
-    jours = intPy(brut);
-  } catch (e) {
-    if (!estErreurPython(e, "TypeError", "ValueError")) throw e;
-    jours = 30;
-  }
+  const jours = integerFromText(brut, { unbounded: true }) ?? 30;
   if ((ALLOWED_DAYS as readonly number[]).includes(jours)) return jours;
   if (jours >= 90) return 90;
   if (jours <= 1) return 1;
@@ -172,7 +166,7 @@ export async function usageDuCompte(
       error: rErr,
       input_tokens: rIn,
       output_tokens: rOut,
-      avg_duration_ms: arrondiEntierPy(rAvg),
+      avg_duration_ms: Number(fixedText(rAvg, 0)),
     },
   };
 }

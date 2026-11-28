@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/charts/moteur/numerics.ts — sums, quartiles, powers of ten and integer conversions of the chart engine, with the exact rounding the chart outputs depend on. */
+import { fixedText } from "@elpis/common";
+
 import { ChartDataError } from "./errors";
+
+/** `x` rounded to `digits` decimals, ties to even; a non-finite `x` is returned as it is. */
+export function rounded(x: number, digits: number): number {
+  return Number.isFinite(x) ? Number(fixedText(x, digits)) : x;
+}
 
 /** Element `i` of a list (negative from the end); a list too short is data the engine cannot draw. */
 export function item<T>(a: readonly T[], i: number): T {

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/observability/providers/usage.ts — widgets branchés sur le registre d'usage : conso, attribution, plage de bureau, runs de routines, santé du planificateur (shared_infra/observability/metrics/_usage_providers.py). */
-import { arrondiEntierPy, arrondiPy, bestEffort, fixePy, integerFromText } from "@elpis/common";
+import { bestEffort, fixedText, integerFromText } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
 import { greatest, localPartInt } from "@elpis/db";
@@ -59,7 +59,7 @@ function since(hours: number): number {
 export function fmtTokens(v: unknown): string {
   const n = Math.max(0, storedAmount(v, "token figure"));
   const dec = (x: number, chiffres: number): string => {
-    let s = fixePy(x, chiffres);
+    let s = fixedText(x, chiffres);
     if (s.includes(".")) s = s.replace(/0+$/u, "").replace(/\.$/u, "");
     return s.replace(".", ",");
   };
@@ -168,9 +168,9 @@ export function fournisseursUsage(): Fournisseur[] {
           thinkingTokens: t["thinking_tokens"],
         });
         let detail = `${fmtTokens(b.input)} entrée`;
-        if (b.cache) detail += ` (cache ${arrondiEntierPy(b.cache_pct)} %)`;
+        if (b.cache) detail += ` (cache ${Number(fixedText(b.cache_pct, 0))} %)`;
         detail += ` · ${fmtTokens(b.output)} sortie`;
-        if (b.thinking) detail += ` (réflexion ${arrondiEntierPy((100.0 * b.thinking) / b.output)} %)`;
+        if (b.thinking) detail += ` (réflexion ${Number(fixedText((100.0 * b.thinking) / b.output, 0))} %)`;
         return {
           value: fmtTokens(t["total_tokens"]),
           unit: `tokens/${libelleFenetre(h)}`,
@@ -201,7 +201,7 @@ export function fournisseursUsage(): Fournisseur[] {
         const total = row ? storedAmount(row["total"], "token total") : 0.0;
         const dedans = row ? storedAmount(row["inside"], "token total") : 0.0;
         const dehors = total - dedans;
-        const pct = total > 0 ? arrondiPy((100.0 * dehors) / total, 1) : 0.0;
+        const pct = total > 0 ? Number(fixedText((100.0 * dehors) / total, 1)) : 0.0;
         const [debut, fin, jours] = businessHoursCfg();
         return {
           value: `${pct.toFixed(1)} %`,
@@ -247,7 +247,7 @@ export function fournisseursUsage(): Fournisseur[] {
         const t = await usageTotals(c.base, since(scope(s)));
         const tours = storedCount(t["turns"], "usage figure");
         const echecs = storedCount(t["failures"], "usage figure");
-        const pct = tours ? arrondiPy((100.0 * echecs) / tours, 1) : 0.0;
+        const pct = tours ? Number(fixedText((100.0 * echecs) / tours, 1)) : 0.0;
         return {
           value: `${pct.toFixed(1)} %`,
           unit: `${echecs}/${tours} tours`,
@@ -272,7 +272,7 @@ export function fournisseursUsage(): Fournisseur[] {
         if (lu === 0 && cree === 0)
           return { value: "—", unit: "non utilisé", color: "slate", icon: "ph-database" };
         const total = t.input_total;
-        const ratio = total ? arrondiPy((100.0 * lu) / total, 1) : 0.0;
+        const ratio = total ? Number(fixedText((100.0 * lu) / total, 1)) : 0.0;
         let detail = `${fmtTokens(lu)} lus`;
         if (cree) detail += ` · ${fmtTokens(cree)} écrits`;
         detail += ` · ${fmtTokens(Math.max(0, total - lu - cree))} hors cache`;
@@ -308,7 +308,7 @@ export function fournisseursUsage(): Fournisseur[] {
             detail: `${fmtTokens(sortie)} de sortie, tout en réponse`,
           };
         return {
-          value: `${arrondiPy((100.0 * reflexion) / sortie, 1).toFixed(1)} %`,
+          value: `${Number(fixedText((100.0 * reflexion) / sortie, 1)).toFixed(1)} %`,
           unit: "de la sortie",
           color: "amber",
           icon: "ph-brain",
@@ -691,7 +691,7 @@ export function fournisseursUsage(): Fournisseur[] {
             pic_tokens: fmtTokens(valeurPic),
             hors_plage:
               tokens > 0
-                ? `${arrondiPy((100.0 * storedAmount(r["off"], "token total")) / tokens, 1).toFixed(1)} %`
+                ? `${Number(fixedText((100.0 * storedAmount(r["off"], "token total")) / tokens, 1)).toFixed(1)} %`
                 : "—",
             echecs: storedCount(r["fails"], "failure count"),
           };

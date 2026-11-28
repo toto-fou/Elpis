@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/observability/usage-registre.ts — registre d'usage LLM, une ligne par tour : écriture best-effort, agrégats bornés dans le temps, purge (shared_infra/observability/usage_store.py). */
-import { arrondiPy, safeSlice } from "@elpis/common";
+import { fixedText, safeSlice } from "@elpis/common";
 import { greatest } from "@elpis/db";
 import type { Dialecte, Executeur, Ligne, Valeur } from "@elpis/db";
 
@@ -84,7 +84,7 @@ export function tokenBreakdown(
     output: out,
     thinking: think,
     response: out - think,
-    cache_pct: inp ? arrondiPy((100.0 * cache) / inp, 1) : 0,
+    cache_pct: inp ? Number(fixedText((100.0 * cache) / inp, 1)) : 0,
   };
 }
 

@@ -12,13 +12,12 @@ import {
   iterExige,
   nomTypePy,
   ouPy,
-  reprPy,
   parseNetwork,
+  safeSlice,
   strPy,
+  trimEndChars,
   veritePy,
   warnThrottled,
-  safeSlice,
-  trimEndChars,
 } from "@elpis/common";
 import type { Dict, Reseau } from "@elpis/common";
 import {
@@ -169,15 +168,18 @@ function validerListeBlanche(
   dns: readonly string[],
   avertissements: string[],
 ): number[] {
-  const p = reprPy(pid);
+  const p = JSON.stringify(pid);
   if (ips.length === 0 && domaines.length === 0)
     throw new HttpError(400, `Profil ${p} : allowlist_ip sans IP ni domaine`);
   for (const ip of ips) {
     const net = parseNetwork(ip);
     if (net === null)
-      throw new HttpError(400, `Profil ${p} : IP invalide ${reprPy(ip)} (utilise IP ou CIDR)`);
+      throw new HttpError(400, `Profil ${p} : IP invalide ${JSON.stringify(ip)} (utilise IP ou CIDR)`);
     if (net.version !== 4)
-      throw new HttpError(400, `Profil ${p} : ${reprPy(ip)} est une IPv6 (IPv4 ou CIDR IPv4 seulement)`);
+      throw new HttpError(
+        400,
+        `Profil ${p} : ${JSON.stringify(ip)} est une IPv6 (IPv4 ou CIDR IPv4 seulement)`,
+      );
     if (longueurPrefixe(net) === 0)
       avertissements.push(
         `Profil ${p} : ${ip} autorise TOUT internet — autant utiliser le mode Ouvert (bridge).`,
@@ -189,7 +191,8 @@ function validerListeBlanche(
   }
   if (ips.length > 64) throw new HttpError(400, `Profil ${p} : trop d'IPs (max 64)`);
   for (const dom of domaines)
-    if (!DOMAIN_RE.test(dom)) throw new HttpError(400, `Profil ${p} : domaine invalide ${reprPy(dom)}`);
+    if (!DOMAIN_RE.test(dom))
+      throw new HttpError(400, `Profil ${p} : domaine invalide ${JSON.stringify(dom)}`);
   if (domaines.length > 32) throw new HttpError(400, `Profil ${p} : trop de domaines (max 32)`);
   const ports: number[] = [];
   for (const x of portsBruts) {
@@ -198,16 +201,16 @@ function validerListeBlanche(
       port = intPy(x);
     } catch (e) {
       if (!estErreurPython(e, "TypeError", "ValueError")) throw e;
-      throw new HttpError(400, `Profil ${p} : port invalide ${reprPy(x)}`);
+      throw new HttpError(400, `Profil ${p} : port invalide ${JSON.stringify(x)}`);
     }
     if (!(port >= 1 && port <= 65535))
-      throw new HttpError(400, `Profil ${p} : port hors plage ${strPy(port)}`);
+      throw new HttpError(400, `Profil ${p} : port hors plage ${String(port)}`);
     ports.push(port);
   }
   if (ports.length > 32) throw new HttpError(400, `Profil ${p} : trop de ports (max 32)`);
   for (const ip of dns)
     if (resolveurValide(ip) === null)
-      throw new HttpError(400, `Profil ${p} : résolveur DNS invalide ${reprPy(ip)} (IPv4 attendue)`);
+      throw new HttpError(400, `Profil ${p} : résolveur DNS invalide ${JSON.stringify(ip)} (IPv4 attendue)`);
   if (dns.length > 4) throw new HttpError(400, `Profil ${p} : trop de résolveurs (max 4)`);
   return ports;
 }
@@ -216,21 +219,25 @@ function validerListeBlanche(
 function regleGitSaisie(pid: string, p: Dict): Dict {
   const acces = getPy(p, "git_access", "all") ?? "all";
   if (typeof acces !== "string" || !(ACCES_GIT as readonly string[]).includes(acces))
-    throw new HttpError(400, `Profil ${reprPy(pid)} : git_access invalide (all, servers ou accounts)`);
+    throw new HttpError(
+      400,
+      `Profil ${JSON.stringify(pid)} : git_access invalide (all, servers ou accounts)`,
+    );
   const listeServeurs = getPy(p, "git_servers", []) ?? [];
   if (!Array.isArray(listeServeurs))
-    throw new HttpError(400, `Profil ${reprPy(pid)} : git_servers doit être une liste`);
+    throw new HttpError(400, `Profil ${JSON.stringify(pid)} : git_servers doit être une liste`);
   const serveurs: string[] = [];
   for (const brut of textesNets(listeServeurs)) {
     const v = serveurGitCanonique(brut);
     if (v === null)
       throw new HttpError(
         400,
-        `Profil ${reprPy(pid)} : serveur Git invalide ${reprPy(brut)} (hôte[:port] ou hôte/organisation)`,
+        `Profil ${JSON.stringify(pid)} : serveur Git invalide ${JSON.stringify(brut)} (hôte[:port] ou hôte/organisation)`,
       );
     if (!serveurs.includes(v)) serveurs.push(v);
   }
-  if (serveurs.length > 32) throw new HttpError(400, `Profil ${reprPy(pid)} : trop de serveurs Git (max 32)`);
+  if (serveurs.length > 32)
+    throw new HttpError(400, `Profil ${JSON.stringify(pid)} : trop de serveurs Git (max 32)`);
   return { git_access: acces, git_servers: acces === "servers" ? serveurs : [] };
 }
 
@@ -246,13 +253,13 @@ export function profilsAssainis(nouveau: Dict, avertissements: string[]): Dict[]
     if (!PROFILE_ID_RE.test(pid))
       throw new HttpError(
         400,
-        `id de profil invalide : ${reprPy(pid)} (lettres minuscules, chiffres, _ ou -)`,
+        `id de profil invalide : ${JSON.stringify(pid)} (lettres minuscules, chiffres, _ ou -)`,
       );
-    if (vus.has(pid)) throw new HttpError(400, `id de profil dupliqué : ${reprPy(pid)}`);
+    if (vus.has(pid)) throw new HttpError(400, `id de profil dupliqué : ${JSON.stringify(pid)}`);
     vus.add(pid);
     let mode = getPy(p, "mode", "none");
     if (typeof mode !== "string" || !MODES.includes(mode))
-      throw new HttpError(400, `mode invalide pour profil ${reprPy(pid)}`);
+      throw new HttpError(400, `mode invalide pour profil ${JSON.stringify(pid)}`);
     if (pid === "isolated" && mode !== "none") {
       avertissements.push(
         "Le profil 'isolated' est le repli de sécurité : son mode est forcé à « Tout bloquer ».",

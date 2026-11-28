@@ -2,7 +2,7 @@
 /** apps/core/src/admin/vue.ts — vue d'ensemble de la console : sondes bornées, chiffres de 24 h, sauvegardes et alertes « À traiter » (admin/overview.py). */
 import { connect } from "node:net";
 
-import { arrondiEntierPy, bestEffort, estDict, fixePy, hostname, port, urlsplit } from "@elpis/common";
+import { bestEffort, estDict, fixedText, hostname, port, urlsplit } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import {
   config,
@@ -91,11 +91,11 @@ export function formatOctets(n: number): string {
   for (const unite of ["o", "Ko", "Mo", "Go", "To"]) {
     if (x < 1024 || unite === "To")
       return unite === "o" || unite === "Ko"
-        ? `${fixePy(x, 0)} ${unite}`
-        : `${fixePy(x, 1)} ${unite}`.replace(".", ",");
+        ? `${fixedText(x, 0)} ${unite}`
+        : `${fixedText(x, 1)} ${unite}`.replace(".", ",");
     x /= 1024;
   }
-  return `${fixePy(x, 0)} o`;
+  return `${fixedText(x, 0)} o`;
 }
 
 const pluriel = (n: number, mot: string): string => `${mot}${n > 1 ? "s" : ""}`;
@@ -592,7 +592,7 @@ export async function collecter(
     alertes.push({
       id: "tools",
       level: "warn",
-      title: `Appels d’outils : ${arrondiEntierPy((100 * echecs) / appels)} % en échec`,
+      title: `Appels d’outils : ${Number(fixedText((100 * echecs) / appels, 0))} % en échec`,
       detail: `${echecs} sur ${appels} en 24 h`,
       page: "tool-calls",
       action: "page",

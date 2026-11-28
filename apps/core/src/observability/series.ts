@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/observability/series.ts — séries temporelles : calendrier explicite des seaux (frise datée, seaux vides à 0), agrégats SQL et rendu Chart.js (shared_infra/observability/metrics/series.py). */
-import { arrondiPy, comparePointsDeCode } from "@elpis/common";
+import { comparePointsDeCode, fixedText } from "@elpis/common";
 import { config } from "@elpis/config";
 import { castInt, localStrftime, utcStrftime } from "@elpis/db";
 import type { Executeur, Valeur } from "@elpis/db";
@@ -226,7 +226,7 @@ export function toChart(
       const pos = index.get(cle);
       if (pos === undefined) continue;
       const arrondir = o.roundTo !== null && o.roundTo !== undefined && !Number.isInteger(val);
-      valeurs[pos] = arrondir ? arrondiPy(val, o.roundTo as number) : val;
+      valeurs[pos] = arrondir ? Number(fixedText(val, o.roundTo as number)) : val;
     }
     const c = couleur(i);
     const etiquettes = o.labelsMap ?? {};

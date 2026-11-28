@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/image.ts — outil `generate_image` du tour : le modèle génère des images, plafonnées par tour, rangées comme celles du tour « Images » (llm_core/tools/image_tool.py). */
-import { veritePy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import { parseToolArguments } from "@elpis/mcp-tools";
@@ -91,7 +90,7 @@ const refus = (error: string): string => JSON.stringify({ ok: false, error });
 export function buildImageBuiltinTool(o: OptionsOutilImage): Record<string, OutilIntegre> {
   const cfg = getImageConfig();
   if (!imageReady(cfg)) return {};
-  const side = cleanPrefs(veritePy(o.prefs) ? o.prefs : {}, cfg).side;
+  const side = cleanPrefs(o.prefs, cfg).side;
   const appels = { n: 0, images: 0 };
   const emettre = async (ev: Dict): Promise<void> => void (await o.onEvent?.(ev));
 

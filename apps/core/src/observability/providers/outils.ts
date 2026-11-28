@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/observability/providers/outils.ts — widgets des appels d'outils : taux d'erreur, volume, latence, échecs (shared_infra/observability/metrics/_v17_providers.py). */
-import { arrondiPy } from "@elpis/common";
+import { fixedText } from "@elpis/common";
 import { jsonGet } from "@elpis/db";
 
 import { journal } from "../../journal";
@@ -90,7 +90,7 @@ export function fournisseursOutils(): Fournisseur[] {
         }
         triables.sort((a, b) => b[1] - a[1] || b[2] - a[2]);
         const top = triables.slice(0, 10);
-        const taux = top.map(([, r]) => arrondiPy(r, 1));
+        const taux = top.map(([, r]) => Number(fixedText(r, 1)));
         return {
           labels: top.map(([t]) => t),
           datasets: [
@@ -100,7 +100,7 @@ export function fournisseursOutils(): Fournisseur[] {
               backgroundColor: taux.map(couleurTaux),
             },
           ],
-          tooltips: top.map(([t, r, n]) => ({ tool: t, rate: arrondiPy(r, 1), calls: n })),
+          tooltips: top.map(([t, r, n]) => ({ tool: t, rate: Number(fixedText(r, 1)), calls: n })),
           scope_hours: hours,
           scopes_available: [...AVAILABLE_SCOPES_HOURS],
         };
@@ -175,7 +175,7 @@ export function fournisseursOutils(): Fournisseur[] {
         } catch (e) {
           log.warn(`[v17/tool_call_latency] query failed: ${message(e)}`);
         }
-        const moyennes = rows.map((r) => arrondiPy(storedAmount(r[1], "tool latency"), 1));
+        const moyennes = rows.map((r) => Number(fixedText(storedAmount(r[1], "tool latency"), 1)));
         return {
           labels: rows.map((r) => r[0]),
           datasets: [
@@ -187,7 +187,7 @@ export function fournisseursOutils(): Fournisseur[] {
           ],
           tooltips: rows.map((r) => ({
             tool: r[0],
-            avg_ms: arrondiPy(storedAmount(r[1], "tool latency"), 1),
+            avg_ms: Number(fixedText(storedAmount(r[1], "tool latency"), 1)),
             calls: storedCount(r[2], "tool call count"),
           })),
           scope_hours: hours,

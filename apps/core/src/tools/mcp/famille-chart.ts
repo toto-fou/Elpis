@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/mcp/famille-chart.ts — famille `chart` servie en processus : 30 outils `chart_<type>` et ressource `chart://` (port de llm_core/tools/chart_tools.py). */
-import { egalPy, ErreurPython, estDict, intPy, messageErreurOs, veritePy } from "@elpis/common";
+import { egalPy, estDict, integerFromText, messageErreurOs } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import {
   err,
@@ -36,12 +36,8 @@ export const MAX_CELLS_DEFAUT = 60000;
 
 /** `max(1, int(os.environ.get(nom, défaut) or défaut))` ; une valeur illisible donne le défaut (Python ne démarrerait pas). */
 function entierEnv(nom: string, defaut: number): number {
-  try {
-    return Math.max(1, Number(intPy((process.env[nom] ?? "").trim() || defaut)));
-  } catch (e) {
-    if (e instanceof ErreurPython) return defaut;
-    throw e;
-  }
+  const brut = (process.env[nom] ?? "").trim();
+  return Math.max(1, brut === "" ? defaut : (integerFromText(brut) ?? defaut));
 }
 
 /** `MAX_ROWS` et `MAX_CELLS` (`TOOL_CHART_MAX_ROWS`, `TOOL_CHART_MAX_CELLS`), lus à l'appel. */
@@ -87,7 +83,7 @@ export function finish(kind: string, args: Dict, ctx: ContexteAppel | null): Dic
       fix: "Aggregate or downsample the rows before charting.",
     });
   const [result, option] = runChart({ type: kind, ...args }, session);
-  if (!veritePy(result["ok"])) return result;
+  if (result["ok"] !== true) return result;
   let chartId: string;
   try {
     chartId = saveChartConfig(option, username);

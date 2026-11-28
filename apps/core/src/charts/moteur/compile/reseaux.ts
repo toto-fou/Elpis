@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/charts/moteur/compile/reseaux.ts — flux, cordes et graphes de liens (port de _chart/compile_echarts.py). */
-import { arrondiPy, versFlottantPy } from "@elpis/common";
+import { versFlottantPy } from "@elpis/common";
 
-import { item, maxListe } from "../numerics";
+import { item, maxListe, rounded } from "../numerics";
 
 import { num } from "../normalise";
 import { cellText, lg } from "../readers";
@@ -165,7 +165,7 @@ export function cGraph(spec: Spec): [Opt, string] {
   const data: Opt[] = nodes.map((n) => {
     const it: Opt = {
       name: n,
-      symbolSize: versFlottantPy(arrondiPy(10 + 26 * Math.sqrt((deg.get(n) ?? 0) / mx), 1)),
+      symbolSize: versFlottantPy(rounded(10 + 26 * Math.sqrt((deg.get(n) ?? 0) / mx), 1)),
       value: versFlottantPy(deg.get(n) ?? 0),
     };
     if (cats.length > 0) {
@@ -182,7 +182,7 @@ export function cGraph(spec: Spec): [Opt, string] {
       source: a,
       target: b,
       value: versFlottantPy(v),
-      lineStyle: { width: versFlottantPy(arrondiPy(1 + (4 * v) / vmax, 2)) },
+      lineStyle: { width: versFlottantPy(rounded(1 + (4 * v) / vmax, 2)) },
     })),
     roam: true,
     draggable: true,

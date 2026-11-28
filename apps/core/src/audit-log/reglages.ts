@@ -12,7 +12,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 
-import { estDict, FlottantPy, HttpError, isErrno, modePartage, veritePy, warnThrottled } from "@elpis/common";
+import { estDict, FlottantPy, HttpError, isErrno, modePartage, warnThrottled } from "@elpis/common";
 import { liveConfigValue } from "@elpis/config";
 import type { ReglagesJournal as ReglagesJournalContrat } from "@elpis/contracts";
 import { texteBorne } from "@elpis/security";
@@ -79,9 +79,9 @@ export function reglagesDepuis(section: unknown): ReglagesJournalLus {
   const motif = d["hold_reason"];
   return {
     retention_days: Math.max(RETENTION_MIN, n),
-    hold: veritePy(d["hold"] ?? false),
+    hold: d["hold"] === true || d["hold"] === 1,
     hold_reason: typeof motif === "string" ? texteBorne(motif, MOTIF_GEL_MAX) : "",
-    forwarding_expected: veritePy(d["forwarding_expected"] ?? false),
+    forwarding_expected: d["forwarding_expected"] === true || d["forwarding_expected"] === 1,
     hors_bornes: lu !== null && (n < RETENTION_MIN || n > RETENTION_MAX),
     invalide: lu === null,
     depuis_temoin: false,

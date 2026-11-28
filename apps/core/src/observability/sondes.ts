@@ -4,7 +4,7 @@ import { existsSync, lstatSync, readdirSync, readFileSync, statfsSync, statSync 
 import { endianness, loadavg } from "node:os";
 import path from "node:path";
 
-import { arrondiPy, bestEffort, integerFromText } from "@elpis/common";
+import { bestEffort, fixedText, integerFromText } from "@elpis/common";
 
 import { sommePython } from "../llm/scheduler/etat";
 import { isFsAbsent } from "./expected-errors";
@@ -87,7 +87,7 @@ export function pourcentageCpu(t1: TempsCpu, t2: TempsCpu): number {
   const tout = totalCpu(delta);
   const occupe = tout - champ(delta, "idle") - champ(delta, "iowait");
   if (tout === 0) return 0.0;
-  return arrondiPy((occupe / tout) * 100, 1);
+  return Number(fixedText((occupe / tout) * 100, 1));
 }
 
 /** `cpu_percent(interval=None)` d'un appelant : écart depuis son relevé précédent (le premier compare deux relevés immédiats). */
@@ -161,7 +161,7 @@ export function taillePage(r: Racines = RACINES_SYSTEME): number {
 export function usagePercent(used: number, total: number, chiffres: number | null = null): number {
   if (total === 0) return 0.0;
   const ret = (used / total) * 100;
-  return chiffres === null ? ret : arrondiPy(ret, chiffres);
+  return chiffres === null ? ret : Number(fixedText(ret, chiffres));
 }
 
 function lireMeminfo(r: Racines): Map<string, number> {

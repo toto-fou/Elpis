@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/task/preparation.ts — ce qu'un enfant reçoit à son départ : sources d'outils, messages (neuf ou repris), échantillonnage et réflexion fixés à son lancement. */
 import type { ConfigMcp } from "@elpis/mcp";
-import { estErreurAnnulation, strPy } from "@elpis/common";
+import { estErreurAnnulation } from "@elpis/common";
 import { neutraliserMarqueursTour } from "@elpis/security";
 import type { Dict } from "@elpis/common";
 
@@ -57,7 +57,7 @@ function configsMcpEnfant(c: Cadre): ConfigMcp[] {
   }
   if (!configs.length) {
     log.warn(
-      `[task_tool] agent '${agentType}' : aucune source d'outils résolue (serveurs ${strPy(s.mcpServerIds)} introuvables) — repli sur le socle ${strPy([...CUSTOM_DEFAULT_CATEGORIES])}`,
+      `[task_tool] agent '${agentType}' : aucune source d'outils résolue (serveurs ${JSON.stringify(s.mcpServerIds)} introuvables) — repli sur le socle ${JSON.stringify([...CUSTOM_DEFAULT_CATEGORIES])}`,
     );
     configs.push({
       type: "stdio",

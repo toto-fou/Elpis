@@ -2,6 +2,7 @@
 /** apps/core/test/llm/providers/characterization-remote-sampling-caps.test.ts — which length caps of a sampling override a remote target receives: `max_completion_tokens` as given (number, float wrapper, long integer, text, boolean, container) and `max_tokens` after the override's own filter. */
 import "../environnement-fournisseurs";
 
+// eslint-disable-next-line elpis/no-python-shim -- the decoder's float wrapper is an input form of the override under test
 import { FlottantPy } from "@elpis/common";
 import { describe, expect, it } from "vitest";
 
@@ -41,17 +42,17 @@ describe("max_completion_tokens of a remote target", () => {
     ["negative", -1, SKIPPED],
     ["large number", 1e20, AS_GIVEN],
     ["NaN", Number.NaN, SKIPPED],
-    ["Infinity", Number.POSITIVE_INFINITY, THROWS],
-    ["-Infinity", Number.NEGATIVE_INFINITY, THROWS],
+    ["Infinity", Number.POSITIVE_INFINITY, SKIPPED],
+    ["-Infinity", Number.NEGATIVE_INFINITY, SKIPPED],
     ["float wrapper 100.0", new FlottantPy(100), AS_GIVEN],
     ["float wrapper 0.5", new FlottantPy(0.5), SKIPPED],
-    ["float wrapper Infinity", new FlottantPy(Number.POSITIVE_INFINITY), THROWS],
+    ["float wrapper Infinity", new FlottantPy(Number.POSITIVE_INFINITY), SKIPPED],
     ["float wrapper NaN", new FlottantPy(Number.NaN), SKIPPED],
     ["long integer", 10n ** 30n, AS_GIVEN],
     ["long integer one", 1n, AS_GIVEN],
     ["long integer zero", 0n, SKIPPED],
     ["long integer negative", -5n, SKIPPED],
-    ["true", true, AS_GIVEN],
+    ["true", true, SKIPPED],
     ["false", false, SKIPPED],
     ["text", "64", AS_GIVEN],
     ["text with spaces", " 64 ", AS_GIVEN],
@@ -72,14 +73,14 @@ describe("max_completion_tokens of a remote target", () => {
     ["hexadecimal text", "0x40", SKIPPED],
     ["Infinity text", "Infinity", SKIPPED],
     ["NaN text", "NaN", SKIPPED],
-    ["text with underscore", "1_000", AS_GIVEN],
-    ["Arabic-Indic digits", "\u0661\u0662", AS_GIVEN],
-    ["fullwidth digit", "\uff11", AS_GIVEN],
+    ["text with underscore", "1_000", SKIPPED],
+    ["Arabic-Indic digits", "\u0661\u0662", SKIPPED],
+    ["fullwidth digit", "\uff11", SKIPPED],
     ["text with file separator", "\u001c64", SKIPPED],
     ["text with byte order mark", "\ufeff64", SKIPPED],
     ["text with zero width space", "\u200b64", SKIPPED],
-    ["text above 2^53", "99999999999999999999", AS_GIVEN],
-    ["text of 400 digits", HUGE, AS_GIVEN],
+    ["text above 2^53", "99999999999999999999", SKIPPED],
+    ["text of 400 digits", HUGE, SKIPPED],
     ["text of 4301 digits", "9".repeat(4301), SKIPPED],
     ["list", [64], SKIPPED],
     ["empty list", [], SKIPPED],

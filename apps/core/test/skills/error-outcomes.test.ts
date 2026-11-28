@@ -36,6 +36,8 @@ beforeAll(async () => {
     "日本語/SKILL.md": SKILL("日本語"),
     "naïf/SKILL.md": SKILL("naïf"),
     "plain/SKILL.md": SKILL("plain"),
+    'a"b/SKILL.md': SKILL("a"),
+    "c\nd/SKILL.md": SKILL("c"),
   });
   const remettreEnv = poserEnv({
     APP_SKILLS_DIR: join(racine, "global"),
@@ -77,20 +79,35 @@ afterAll(async () => {
 });
 
 describe("export of a skill", () => {
-  it("a name made of Latin-1 characters is served as a zip named after it", async () => {
-    const r = await app.inject({ method: "GET", url: `/api/skills/${encodeURIComponent("naïf")}/export` });
-    expect([r.statusCode, r.headers["content-type"]]).toEqual([200, "application/zip"]);
-    expect(Buffer.from(String(r.headers["content-disposition"]), "latin1").toString("latin1")).toBe(
-      'attachment; filename="naïf.zip"',
-    );
+  const exporter = async (nom: string) => {
+    const r = await app.inject({ method: "GET", url: `/api/skills/${encodeURIComponent(nom)}/export` });
+    return [r.statusCode, r.headers["content-type"], r.headers["content-disposition"]];
+  };
+
+  it("a plain name keeps the plain header", async () => {
+    expect(await exporter("plain")).toEqual([200, "application/zip", 'attachment; filename="plain.zip"']);
   });
 
-  it("a name with a character above U+00FF cannot go in the header: the request answers 500", async () => {
-    const r = await app.inject({ method: "GET", url: `/api/skills/${encodeURIComponent("日本語")}/export` });
-    expect([r.statusCode, r.headers["content-type"], r.body]).toEqual([
-      500,
-      "text/plain; charset=utf-8",
-      "Internal Server Error",
+  it("any other name is carried by `filename*` (UTF-8, percent-encoded) with an ASCII fallback, never as it is", async () => {
+    expect(await exporter("naïf")).toEqual([
+      200,
+      "application/zip",
+      "attachment; filename=\"na_f.zip\"; filename*=UTF-8''na%C3%AFf.zip",
+    ]);
+    expect(await exporter("日本語")).toEqual([
+      200,
+      "application/zip",
+      "attachment; filename=\"___.zip\"; filename*=UTF-8''%E6%97%A5%E6%9C%AC%E8%AA%9E.zip",
+    ]);
+    expect(await exporter('a"b')).toEqual([
+      200,
+      "application/zip",
+      "attachment; filename=\"a_b.zip\"; filename*=UTF-8''a%22b.zip",
+    ]);
+    expect(await exporter("c\nd")).toEqual([
+      200,
+      "application/zip",
+      "attachment; filename=\"c_d.zip\"; filename*=UTF-8''c%0Ad.zip",
     ]);
   });
 

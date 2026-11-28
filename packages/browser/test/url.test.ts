@@ -3,7 +3,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { networkInterfaces } from "node:os";
 
-import { adresseIpOuNul, reseauPy } from "@elpis/common";
+import { adresseIpOuNul, parseNetwork } from "@elpis/common";
 import type { AdresseIp, Reseau } from "@elpis/common";
 import { parseConfigFile } from "@elpis/config";
 import type * as Config from "@elpis/config";
@@ -28,7 +28,7 @@ const hote: HoteNavigateur = {
   adresses: ["192.168.50.5", "2001:db8::5"]
     .map((a) => adresseIpOuNul(a))
     .filter((a): a is AdresseIp => a !== null),
-  reseaux: ["172.17.0.0/16"].map((r) => reseauPy(r)).filter((r): r is Reseau => r !== null),
+  reseaux: ["172.17.0.0/16"].map((r) => parseNetwork(r)).filter((r): r is Reseau => r !== null),
 };
 const TABLE: Record<string, string[]> = {
   "example.org": ["93.184.216.34"],

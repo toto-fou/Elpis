@@ -181,6 +181,14 @@ describe("caches sur le faux llama-server", () => {
   const gabarit =
     "{% if enable_thinking %}<think>{% endif %} reasoning_effort in ['low', 'high'] preserve_thinking";
 
+  it("a model id holding ! ' ( ) * reaches /props with only the quote escaped (by the URL parser)", async () => {
+    s.json("GET /props", { default_generation_settings: { params: { temperature: 0.4 } } });
+    await m.parametres.getCachedProps("m!'()* /x");
+    expect(s.sur("/props").at(-1)?.chemin).toBe("/props?model=m!%27()*%20%2Fx");
+    await m.parametres.fetchRawProps("m!'()* /x 2", { autoload: false });
+    expect(s.sur("/props").at(-1)?.chemin).toBe("/props?model=m!%27()*%20%2Fx%202&autoload=false");
+  });
+
   it("props : /props?model=X (charge le modèle) puis /props, cache 300 s ; injoignable = {} non retenu", async () => {
     s.json("GET /props", { default_generation_settings: { params: { temperature: 0.4, n_predict: 9 } } });
     expect(await m.parametres.getCachedProps("q")).toEqual({ temperature: 0.4 });

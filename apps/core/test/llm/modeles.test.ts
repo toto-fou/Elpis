@@ -66,6 +66,18 @@ function connecteurs(metas: Record<number, unknown>, appels: number[] = []): voi
 }
 
 describe("fenêtre par slot et slots", () => {
+  it("a model id holding ! ' ( ) * reaches /props and /slots with only the quote escaped (by the URL parser)", async () => {
+    s.json("GET /props", { default_generation_settings: { n_ctx: 8192 }, total_slots: 2 });
+    await m.modeles.getModelContextSize("m!'()* /x");
+    expect(s.sur("/props").at(-1)?.chemin).toBe("/props?model=m!%27()*%20%2Fx&autoload=false");
+    s.json("GET /props", { role: "router", max_instances: 2 });
+    s.json("GET /v1/models", { data: [{ id: "m!'()* /x", status: { value: "loaded" } }] });
+    s.json("GET /slots", [{ id: 0 }]);
+    m.caps.invalidate();
+    await m.capacites.detectLlamaCapabilities();
+    expect(s.sur("/slots").at(-1)?.chemin).toBe("/slots?model=m!%27()*%20%2Fx&autoload=false");
+  });
+
   it("LLAMA_N_CTX_PER_SLOT prime ; invalide = ignoré ; cache 300 s par (serveur, modèle)", async () => {
     s.json("GET /props", { default_generation_settings: { n_ctx: 8192 } });
     process.env["LLAMA_N_CTX_PER_SLOT"] = " 4096 ";

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/relay/chemins.ts — préfixes relayés, URL amont depuis le chemin brut, en-têtes retenus et codes de fermeture (port de relay.py). */
+import { percentDecode } from "@elpis/common";
 
 export const RELAY_PREFIXES = [
   "/api/sandbox/",
@@ -55,43 +56,9 @@ export function isPreviewPath(chemin: string): boolean {
   return PREVIEW_PREFIXES.some((p) => chemin.startsWith(p));
 }
 
-const HEX2 = /^[0-9A-Fa-f]{2}$/u;
-const DECODEUR_UTF8 = new TextDecoder("utf-8", { ignoreBOM: true });
-
 export function estAscii(texte: string): boolean {
   for (let i = 0; i < texte.length; i++) if (texte.charCodeAt(i) > 0x7f) return false;
   return true;
-}
-
-/** `_unquote_impl` sur une suite ASCII : `%XX` en octet, tout `%` mal formé gardé tel quel. */
-function octetsDeSuite(suite: string): Uint8Array {
-  const morceaux = suite.split("%");
-  const sortie: number[] = [...Buffer.from(morceaux[0] ?? "", "latin1")];
-  for (const morceau of morceaux.slice(1)) {
-    const deux = morceau.slice(0, 2);
-    if (HEX2.test(deux)) {
-      sortie.push(Number.parseInt(deux, 16), ...Buffer.from(morceau.slice(2), "latin1"));
-    } else {
-      sortie.push(0x25, ...Buffer.from(morceau, "latin1"));
-    }
-  }
-  return Uint8Array.from(sortie);
-}
-
-/** `urllib.parse.unquote` (UTF-8, `errors="replace"`) : suites ASCII décodées une à une, le reste recopié. */
-export function unquotePy(texte: string): string {
-  if (!texte.includes("%")) return texte;
-  let sortie = "";
-  let debut = 0;
-  while (debut < texte.length) {
-    const ascii = texte.charCodeAt(debut) <= 0x7f;
-    let fin = debut;
-    while (fin < texte.length && texte.charCodeAt(fin) <= 0x7f === ascii) fin++;
-    const suite = texte.slice(debut, fin);
-    sortie += ascii && suite.includes("%") ? DECODEUR_UTF8.decode(octetsDeSuite(suite)) : suite;
-    debut = fin;
-  }
-  return sortie;
 }
 
 /** `upstream_path` : chemin brut à relayer (sans requête), ou `null` s'il pourrait sortir des préfixes (`.`/`..` décodés, séparateur encodé). */
@@ -99,7 +66,7 @@ export function upstreamPath(entree: string): string | null {
   const brut = entree.split("?")[0] ?? "";
   const bas = brut.toLowerCase();
   if (bas.includes("%2f") || bas.includes("%5c") || brut.includes("\\")) return null;
-  const decode = unquotePy(brut);
+  const decode = percentDecode(brut);
   if (decode.split("/").some((s) => s === "." || s === "..") || !isRelayedPath(decode)) return null;
   return brut;
 }
@@ -115,9 +82,9 @@ export function urlAmont(base: string, brut: string, requete: string, apercu = f
   const chemin = upstreamPath(brut);
   if (chemin === null) return null;
   const url = new URL(base + chemin + (requete ? `?${requete}` : ""));
-  const final = unquotePy(url.pathname);
+  const final = percentDecode(url.pathname);
   if (!isRelayedPath(final)) return null;
-  const racine = apercu ? racineApercu(unquotePy(chemin)) : null;
+  const racine = apercu ? racineApercu(percentDecode(chemin)) : null;
   return !apercu || (racine !== null && racineApercu(final) === racine) ? url : null;
 }
 

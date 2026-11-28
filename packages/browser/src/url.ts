@@ -12,7 +12,7 @@ import {
   estNonSpecifieeIp,
   estReserveeIp,
   ipv4Mappee,
-  reseauPy,
+  parseNetwork,
   texteIp,
 } from "@elpis/common";
 import type { AdresseIp, Reseau } from "@elpis/common";
@@ -32,11 +32,11 @@ const RESEAUX_LOCAUX: readonly Reseau[] = [
   "100.64.0.0/10",
   "fc00::/7",
 ]
-  .map((n) => reseauPy(n))
+  .map((n) => parseNetwork(n))
   .filter((r): r is Reseau => r !== null);
 const RESERVEE = "address reserved to the host or its local network";
 const reseaux = (l: readonly string[]): Reseau[] =>
-  l.map((n) => reseauPy(n)).filter((r): r is Reseau => r !== null);
+  l.map((n) => parseNetwork(n)).filter((r): r is Reseau => r !== null);
 /** Protections d'un profil ouvert, comme dans le conteneur : métadonnées du cloud, réseau local (un profil protégé n'a pas d'IPv6). */
 const METADONNEES_PROFIL = reseaux(PLAGES_METADONNEES);
 const LOCAUX_PROFIL = reseaux(PLAGES_LOCALES);
@@ -81,7 +81,7 @@ function listeBlanche(entrees: readonly string[]): ListeBlanche {
   for (const e0 of entrees) {
     const e = e0.trim().toLowerCase();
     if (!e) continue;
-    const r = reseauPy(e);
+    const r = parseNetwork(e);
     if (r !== null) reseaux.push(r);
     else if (e.startsWith("*.")) suffixes.push(e.slice(1));
     else if (e.startsWith(".")) suffixes.push(e);
@@ -206,7 +206,7 @@ export function jugeRelaisBac(
         : listeBlanche(allowlist);
     const h = options.hote ?? (await hoteRecent());
     const reseauxProfil = p.ips
-      .map((x) => (typeof x === "string" ? reseauPy(x) : null))
+      .map((x) => (typeof x === "string" ? parseNetwork(x) : null))
       .filter((r): r is Reseau => r !== null);
     for (const a of adresses) {
       const ip = ipNav(a);

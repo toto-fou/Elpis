@@ -6,7 +6,7 @@ import path from "node:path";
 import { configBacDepuis, profilParId } from "@elpis/sandbox";
 import type { ProfilReseau } from "@elpis/sandbox";
 import { executorsSection } from "@elpis/sandbox/test";
-import { adresseIpOuNul, reseauPy } from "@elpis/common";
+import { adresseIpOuNul, parseNetwork } from "@elpis/common";
 import type { AdresseIp, Reseau } from "@elpis/common";
 import type { HoteMachine } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -232,7 +232,7 @@ describe("regleCouvre", () => {
 
 describe("gardeDepot : protections du profil", () => {
   const lue = (t: string): AdresseIp => adresseIpOuNul(t) as AdresseIp;
-  const net = (t: string): Reseau => reseauPy(t) as Reseau;
+  const net = (t: string): Reseau => parseNetwork(t) as Reseau;
   const machine = async (): Promise<HoteMachine> => ({
     adresses: [lue("192.0.2.7"), lue("172.18.0.1")],
     reseaux: [net("172.18.0.0/16")],

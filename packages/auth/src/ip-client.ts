@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/auth/src/ip-client.ts — IP réelle du client : X-Forwarded-For cru seulement depuis un mandataire de confiance, lu de droite à gauche (`ipDuClient`) ; port de `_resolve_client_ip` gardé pour les vecteurs. */
-import { adresseIpOuNul, dansReseau, reseauPy, trimWhiteSpace } from "@elpis/common";
+import { adresseIpOuNul, dansReseau, parseNetwork, trimWhiteSpace } from "@elpis/common";
 import type { Reseau } from "@elpis/common";
 
 import { entete } from "./csrf";
@@ -15,7 +15,7 @@ export function analyserMandataires(spec: string | null | undefined): Reseau[] {
   const reseaux: Reseau[] = [];
   for (const brut of (spec || "").split(",")) {
     const s = trimWhiteSpace(brut);
-    const r = s ? reseauPy(s) : null;
+    const r = s ? parseNetwork(s) : null;
     if (r) reseaux.push(r);
   }
   return reseaux;

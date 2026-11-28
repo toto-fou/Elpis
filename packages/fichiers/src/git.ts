@@ -10,7 +10,7 @@ import {
   ipv4Mappee,
   journalDe,
   port,
-  reseauPy,
+  parseNetwork,
   texteIp,
   urlsplit,
   trimEndChars,
@@ -115,7 +115,7 @@ const SANS_PROTECTION: ProtectionsGit = {
   permis: new Set(),
 };
 const reseaux = (l: readonly string[]): Reseau[] =>
-  l.map((n) => reseauPy(n)).filter((r): r is Reseau => r !== null);
+  l.map((n) => parseNetwork(n)).filter((r): r is Reseau => r !== null);
 const RESEAUX_PROFIL_LOCAL = reseaux(PLAGES_LOCALES);
 const RESEAUX_METADONNEES = reseaux(PLAGES_METADONNEES);
 

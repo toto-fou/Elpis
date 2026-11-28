@@ -10,6 +10,7 @@ import {
   comparePointsDeCode,
   generalText,
   hostname,
+  percentDecode,
   port,
   reprPy,
   urlsplit,
@@ -74,31 +75,6 @@ const SCHEMAS: Readonly<Record<string, string>> = {
   pg: "postgres",
 };
 
-/** `urllib.parse.unquote` : `%XX` relus en UTF-8, séquences invalides remplacées. */
-export function unquotePy(s: string): string {
-  if (!s.includes("%")) return s;
-  const octets: number[] = [];
-  const morceaux: string[] = [];
-  const vider = (): void => {
-    if (octets.length) morceaux.push(Buffer.from(octets).toString("utf8"));
-    octets.length = 0;
-  };
-  for (let i = 0; i < s.length;) {
-    const m = /^%([0-9A-Fa-f]{2})/u.exec(s.slice(i, i + 3));
-    if (m) {
-      octets.push(parseInt(m[1] as string, 16));
-      i += 3;
-      continue;
-    }
-    vider();
-    const c = String.fromCodePoint(s.codePointAt(i) ?? 0);
-    morceaux.push(c);
-    i += c.length;
-  }
-  vider();
-  return morceaux.join("");
-}
-
 function infoUtilisateur(netloc: string): [string | null, string | null] {
   const at = netloc.lastIndexOf("@");
   if (at < 0) return [null, null];
@@ -115,8 +91,8 @@ function valeursRequete(query: string, cle: string): string[] {
     if (egal < 0) continue;
     const valeur = paire.slice(egal + 1);
     if (!valeur) continue;
-    if (unquotePy(paire.slice(0, egal).replaceAll("+", " ")) === cle)
-      out.push(unquotePy(valeur.replaceAll("+", " ")));
+    if (percentDecode(paire.slice(0, egal).replaceAll("+", " ")) === cle)
+      out.push(percentDecode(valeur.replaceAll("+", " ")));
   }
   return out;
 }
@@ -140,9 +116,9 @@ export function parseTarget(texte: string | null, password?: string): Cible {
     backend,
     host: hote,
     port: port(u) || 5432,
-    name: unquotePy(trimChars(u.path, "/")),
-    user: unquotePy(utilisateur || "elpis"),
-    password: password !== undefined ? password : unquotePy(motDePasse || ""),
+    name: percentDecode(trimChars(u.path, "/")),
+    user: percentDecode(utilisateur || "elpis"),
+    password: password !== undefined ? password : percentDecode(motDePasse || ""),
     tls: valeursRequete(u.query, "tls")[0] ?? "off",
     timeout: 60.0,
     schema: null,

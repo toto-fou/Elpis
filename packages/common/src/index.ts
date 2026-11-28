@@ -52,6 +52,7 @@ export {
 export type { TypeErreurPython } from "./python";
 export {
   hostname,
+  percentDecode,
   port,
   quoteLatin1,
   quotePy,
@@ -166,7 +167,6 @@ export {
 export type { DateHeureZip, EntreeZipEcrite, MembreZip, TypeErreurZip } from "./zip";
 export {
   adresseIpOuNul,
-  adresseIpPy,
   dansReseau,
   estBoucleIp,
   estGlobaleIp,
@@ -176,10 +176,7 @@ export {
   estPriveeIp,
   estReserveeIp,
   ipv4Mappee,
-  ipv4Py,
-  ipv6Py,
-  masqueIp,
-  reseauPy,
+  parseNetwork,
   texteIp,
 } from "./adresse-ip";
 export type { AdresseIp, Reseau } from "./adresse-ip";

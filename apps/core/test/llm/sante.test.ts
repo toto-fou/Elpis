@@ -210,6 +210,14 @@ describe("vecteurs Python rejoués sur le faux serveur", () => {
 });
 
 describe("appels courts (llama-http)", () => {
+  it("router: a model id holding ! ' ( ) * goes into the query as it is, a space and a slash encoded", async () => {
+    const models = { data: [{ id: "m!'()* /x", status: { value: "loaded" } }] };
+    s.json("GET /props", { build_info: "b10545-abc", role: "router" });
+    s.json("GET /v1/models", models);
+    expect(await m.http.perModelPath("/metrics")).toBe("/metrics?model=m!'()*%20%2Fx&autoload=false");
+    expect(m.sante.routerMetricsPath(models)).toBe("/metrics?model=m!'()*%20%2Fx&autoload=false");
+  });
+
   it("GET : JSON, corps illisible en `_raw`, statut d'échec ou serveur muet = null", async () => {
     s.json("GET /props", { a: 1 });
     expect(await m.http.llamaGet("/props")).toEqual({ a: 1 });

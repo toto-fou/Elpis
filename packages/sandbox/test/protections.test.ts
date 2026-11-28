@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { adresseIpOuNul, brancherJournal, journalStderr, reseauPy } from "@elpis/common";
+import { adresseIpOuNul, brancherJournal, journalStderr, parseNetwork } from "@elpis/common";
 import type { AdresseIp, Reseau } from "@elpis/common";
 import { surchargerConfig } from "@elpis/config";
 import type { HoteMachine } from "@elpis/security";
@@ -213,7 +213,7 @@ describe("domaines épinglés à la création", () => {
 describe("adressesEpinglables : adresses d'un domaine de liste blanche", () => {
   const h: HoteMachine = {
     ...machine(["192.0.2.7", "172.17.0.1"]),
-    reseaux: [reseauPy("172.18.0.0/16") as Reseau],
+    reseaux: [parseNetwork("172.18.0.0/16") as Reseau],
   };
 
   it("boucle, lien local, non spécifiée, multidiffusion, métadonnées, machine et ses conteneurs : écartées ; LAN et internet : gardés", () => {

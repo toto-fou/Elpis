@@ -754,6 +754,8 @@ describe.each(MOTEURS)("famille /api/llm (%s)", (moteur) => {
       });
       expect((await props("r1%2Fq", `?engine=conn:${r}`)).json()).toEqual(PROPS_ROUTEUR);
       expect(routeur.sur("/props").at(-1)?.chemin).toBe("/props?model=r1%2Fq&autoload=false");
+      expect((await props("r!'()*%20x", `?engine=conn:${r}`)).json()).toEqual(PROPS_ROUTEUR);
+      expect(routeur.sur("/props").at(-1)?.chemin).toBe("/props?model=r!%27()*%20x&autoload=false");
       routeur.route("GET /props", repondreJson(404, {}));
       expect((await props("r1", `?engine=conn:${r}`)).json()).toEqual({
         detail: "Could not retrieve model properties",

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/git/fournisseurs.ts — fournisseurs git (GitHub, GitLab, Bitbucket Cloud et Server, Gitea, générique) : adresse d'API, test de connexion, dépôts accessibles, ouverture de PR et URL de comparaison (shared_infra/git/providers/). */
-import { adresseIpOuNul, encodeUtf8Strict, estGlobaleIp, quotePy, trimEndChars } from "@elpis/common";
+import { adresseIpOuNul, encodeUtf8Strict, estGlobaleIp, trimEndChars } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import {
@@ -215,7 +215,7 @@ const gitlab: Fournisseur = {
   },
   async createPr(http, d) {
     const hdr = { "PRIVATE-TOKEN": d.token };
-    const projet = quotePy(`${d.owner}/${d.repo}`, "");
+    const projet = encodeURIComponent(`${d.owner}/${d.repo}`);
     const r1 = readApiReply(
       await http(
         `${d.apiBase}/projects/${projet}/merge_requests?source_branch=${d.head}&target_branch=${d.base}&state=opened`,

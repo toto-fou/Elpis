@@ -6,6 +6,7 @@ import type { Stats } from "node:fs";
 
 import {
   BLANC_PY,
+  clesOrdonnees,
   comparePointsDeCode,
   copieProfondePy,
   decoderUtf8,
@@ -25,13 +26,7 @@ import { config, configFile, pyJoin, realpathPy } from "@elpis/config";
 
 import { journal } from "../journal";
 import { estErreurOs } from "../skills/chemins";
-import {
-  ownValue,
-  parseAliasTable,
-  parseBuiltinRegistry,
-  parseMascotRegistry,
-  traceUnreadable,
-} from "./skin-schema";
+import { ownValue, parseAliasTable, parseBuiltinRegistry, parseMascotRegistry } from "./skin-schema";
 import type { AliasSkin, MascotEntry, SkinEntry } from "./skin-schema";
 
 const log = journal("skins");
@@ -298,42 +293,23 @@ export function checkTokenValue(value: unknown, ou: string): string {
 }
 
 /** One token of a manifest: a valid name and a checked value, or `SkinError`. */
-function checkedToken(name: string, value: unknown, ou: string): string {
+function checkedToken(name: string, value: unknown, where: string): string {
   if (!TOKEN_RE.test(name))
     throw new SkinError(
-      `${ou} : nom de jeton invalide ${reprPy(safeSlice(name, 0, 60))} (--minuscules-chiffres-tirets).`,
+      `${where} : nom de jeton invalide ${reprPy(safeSlice(name, 0, 60))} (--minuscules-chiffres-tirets).`,
     );
-  return jetonSansLimite(valeurRognee(value, `${ou} ${name}`), `${ou} ${name}`);
+  return jetonSansLimite(valeurRognee(value, `${where} ${name}`), `${where} ${name}`);
 }
 
 /** Tokens of one mode of a manifest being created or imported: all valid, or `SkinError`. */
-function jetonsVerifies(brut: unknown, ou: string): Record<string, string> {
-  if (brut === null || brut === undefined) return {};
-  if (!estDict(brut)) throw new SkinError(`${ou} : objet {"--jeton": "valeur"} attendu.`);
-  const names = Object.keys(brut);
+function jetonsVerifies(raw: unknown, where: string): Record<string, string> {
+  if (raw === null || raw === undefined) return {};
+  if (!estDict(raw)) throw new SkinError(`${where} : objet {"--jeton": "valeur"} attendu.`);
+  const names = clesOrdonnees(raw);
   if (names.length > MAX_TOKENS_PER_MODE)
-    throw new SkinError(`${ou} : ${MAX_TOKENS_PER_MODE} jetons au plus.`);
+    throw new SkinError(`${where} : ${MAX_TOKENS_PER_MODE} jetons au plus.`);
   const out: Record<string, string> = {};
-  for (const name of names) out[name] = checkedToken(name, brut[name], ou);
-  return out;
-}
-
-/** Tokens of one mode of a stored manifest: a token that does not read is left out, traced; the count is not capped. */
-function readStoredTokens(brut: unknown, ou: string, skinId: string): Record<string, string> {
-  if (brut === null || brut === undefined) return {};
-  if (!estDict(brut)) {
-    traceUnreadable(`skin ${skinId}`, `tokens ${ou}`);
-    return {};
-  }
-  const out: Record<string, string> = {};
-  for (const name of Object.keys(brut)) {
-    try {
-      out[name] = checkedToken(name, brut[name], ou);
-    } catch (e) {
-      if (!(e instanceof SkinError)) throw e;
-      traceUnreadable(`skin ${skinId}`, `a token of ${ou}`);
-    }
-  }
+  for (const name of names) out[name] = checkedToken(name, raw[name], where);
   return out;
 }
 
@@ -465,12 +441,13 @@ function licenseField(data: Dict): string {
   return licence;
 }
 
-/** A boolean, 0 or 1; absent or null is false. */
+/** A boolean, 0 or 1 (a whole-number float included); absent or null is false. */
 function darkBaseField(data: Dict): boolean {
   const v = ownValue(data, "darkBase");
   if (v === undefined || v === null) return false;
   if (typeof v === "boolean") return v;
-  if (v === 0 || v === 1) return v === 1;
+  const n = typeof v === "object" ? v.valueOf() : v;
+  if (n === 0 || n === 1) return n === 1;
   throw new SkinError("darkBase : booléen attendu.");
 }
 
@@ -483,21 +460,18 @@ function swatchField(data: Dict): string[] {
   );
 }
 
-/** The `tokens` object of a manifest; absent, null or an empty list (how a writer that spells an empty map `[]` says no tokens) is an empty object. */
-function tokensObject(data: Dict): Dict {
-  const jetons = ownValue(data, "tokens");
-  if (jetons === undefined || jetons === null || (Array.isArray(jetons) && jetons.length === 0)) return {};
-  if (!estDict(jetons)) throw new SkinError("tokens : objet {light, dark} attendu.");
-  return jetons;
-}
-
-function tokensField(data: Dict): { light: Record<string, string>; dark: Record<string, string> } {
-  const jetons = tokensObject(data);
-  if (Object.keys(jetons).some((k) => k !== "light" && k !== "dark"))
+/** The `tokens` of a manifest: an object of modes; absent, null, zero or an empty list (how a writer that spells an empty map `[]` says no tokens) is no tokens. */
+function tokensField(data: Dict): Manifest["tokens"] {
+  const raw = ownValue(data, "tokens");
+  const none = raw === undefined || raw === null || (Array.isArray(raw) && raw.length === 0);
+  if (none || (typeof raw !== "object" && raw === 0) || (typeof raw === "object" && raw.valueOf() === 0))
+    return { light: {}, dark: {} };
+  if (!estDict(raw)) throw new SkinError("tokens : objet {light, dark} attendu.");
+  if (Object.keys(raw).some((k) => k !== "light" && k !== "dark"))
     throw new SkinError("tokens : seules les clés light et dark sont admises.");
   return {
-    light: jetonsVerifies(ownValue(jetons, "light"), "Jetons clairs"),
-    dark: jetonsVerifies(ownValue(jetons, "dark"), "Jetons sombres"),
+    light: jetonsVerifies(ownValue(raw, "light"), "Jetons clairs"),
+    dark: jetonsVerifies(ownValue(raw, "dark"), "Jetons sombres"),
   };
 }
 
@@ -510,36 +484,15 @@ function cssField(data: Dict, hasCss: boolean): void {
 }
 
 function brandField(data: Dict): { name: string } | undefined {
-  const marque = ownValue(data, "brand") ?? null;
-  if (marque === null || marque === "" || (estDict(marque) && Object.keys(marque).length === 0))
-    return undefined;
-  if (!estDict(marque)) throw new SkinError("brand : objet {name} attendu.");
-  const nom = texteNettoye(ownValue(marque, "name"), "Nom de marque");
-  return nom ? { name: nom } : undefined;
+  const brand = ownValue(data, "brand") ?? null;
+  if (brand === null || brand === "" || (estDict(brand) && Object.keys(brand).length === 0)) return undefined;
+  if (!estDict(brand)) throw new SkinError("brand : objet {name} attendu.");
+  const name = texteNettoye(ownValue(brand, "name"), "Nom de marque");
+  return name ? { name } : undefined;
 }
 
-/** Normalised manifest (known fields only) without the editor's length caps, for a skin being created, imported or edited. */
-export function normalizeManifest(data: unknown, options: { hasCss?: boolean } = {}): Dict {
-  const hasCss = options.hasCss ?? false;
-  if (!estDict(data)) throw new SkinError("skin.json : objet JSON attendu.");
-  const out: Dict = { id: idField(data) };
-  out["label"] = texteNettoye(ownValue(data, "label"), "Nom", true);
-  out["description"] = descriptionField(data);
-  out["version"] = versionField(data);
-  out["author"] = texteNettoye(ownValue(data, "author"), "Auteur");
-  out["license"] = licenseField(data);
-  out["darkBase"] = darkBaseField(data);
-  out["swatch"] = swatchField(data);
-  out["tokens"] = tokensField(data);
-  cssField(data, hasCss);
-  if (hasCss) out["css"] = "skin.css";
-  const marque = brandField(data);
-  if (marque !== undefined) out["brand"] = marque;
-  return out;
-}
-
-/** What a stored skin's `skin.json` gives: the id, name, swatch and the announced stylesheet must read (else `SkinError`); every other field that does not read is absent, traced. */
-interface StoredManifest {
+/** A manifest as stored: known fields only, in the order they are written. */
+type Manifest = {
   id: string;
   label: string;
   description: string;
@@ -549,74 +502,59 @@ interface StoredManifest {
   darkBase: boolean;
   swatch: string[];
   tokens: { light: Record<string, string>; dark: Record<string, string> };
+  css?: "skin.css";
   brand?: { name: string };
-}
+};
 
-function readStoredManifest(data: unknown, hasCss: boolean): StoredManifest {
+/** Normalised manifest (known fields only) without the editor's length caps: what a skin being created, imported or edited, and a stored skin, must satisfy. */
+export function normalizeManifest(data: unknown, options: { hasCss?: boolean } = {}): Manifest {
+  const hasCss = options.hasCss ?? false;
   if (!estDict(data)) throw new SkinError("skin.json : objet JSON attendu.");
   const id = idField(data);
   const label = texteNettoye(ownValue(data, "label"), "Nom", true);
+  const description = descriptionField(data);
+  const version = versionField(data);
+  const author = texteNettoye(ownValue(data, "author"), "Auteur");
+  const license = licenseField(data);
   const swatch = swatchField(data);
-  const optional = <T>(field: string, read: () => T, absent: T): T => {
-    try {
-      return read();
-    } catch (e) {
-      if (!(e instanceof SkinError)) throw e;
-      traceUnreadable(`skin ${id}`, `field ${field}`);
-      return absent;
-    }
-  };
-  const tokens = ((): StoredManifest["tokens"] => {
-    try {
-      const modes = tokensObject(data);
-      return {
-        light: readStoredTokens(ownValue(modes, "light"), "Jetons clairs", id),
-        dark: readStoredTokens(ownValue(modes, "dark"), "Jetons sombres", id),
-      };
-    } catch (e) {
-      if (!(e instanceof SkinError)) throw e;
-      traceUnreadable(`skin ${id}`, "field tokens");
-      return { light: {}, dark: {} };
-    }
-  })();
+  const tokens = tokensField(data);
   cssField(data, hasCss);
-  const marque = optional("brand", () => brandField(data), undefined);
+  const brand = brandField(data);
+  const darkBase = darkBaseField(data);
   return {
     id,
     label,
-    description: optional("description", () => descriptionField(data), ""),
-    version: optional("version", () => versionField(data), "1.0.0"),
-    author: optional("author", () => texteNettoye(ownValue(data, "author"), "Auteur"), ""),
-    license: optional("license", () => licenseField(data), ""),
-    darkBase: optional("darkBase", () => darkBaseField(data), false),
+    description,
+    version,
+    author,
+    license,
+    darkBase,
     swatch,
     tokens,
-    ...(marque === undefined ? {} : { brand: marque }),
+    ...(hasCss ? { css: "skin.css" as const } : {}),
+    ...(brand === undefined ? {} : { brand }),
   };
 }
 
 /** The editor's and importer's length caps (UTF-16 units) on a normalised manifest: applied when a skin is created, imported or edited, never when a stored one is loaded. */
-export function checkManifestLimits(norm: Dict): void {
-  borner(norm["label"] as string, "Nom", MAX_LABEL_SKIN);
-  borner(norm["description"] as string, "Description", MAX_DESC_SKIN);
-  borner(norm["author"] as string, "Auteur", 80);
-  const marque = norm["brand"];
-  if (estDict(marque)) borner(marque["name"] as string, "Nom de marque", 40);
-  const pastilles = norm["swatch"] as string[];
-  pastilles.forEach((c, i) => {
+export function checkManifestLimits(norm: Manifest): void {
+  borner(norm.label, "Nom", MAX_LABEL_SKIN);
+  borner(norm.description, "Description", MAX_DESC_SKIN);
+  borner(norm.author, "Auteur", 80);
+  if (norm.brand !== undefined) borner(norm.brand.name, "Nom de marque", 40);
+  norm.swatch.forEach((c, i) => {
     borner(c, `Pastille ${i + 1}`, MAX_TOKEN_VALUE);
     if (c.length > 60) throw new SkinError("Pastilles : 60 caractères au plus.");
   });
-  const jetons = norm["tokens"] as Record<"light" | "dark", Dict>;
-  for (const [mode, ou] of [
+  for (const [mode, where] of [
     ["light", "Jetons clairs"],
     ["dark", "Jetons sombres"],
   ] as const)
-    for (const [k, v] of Object.entries(jetons[mode])) borner(v as string, `${ou} ${k}`, MAX_TOKEN_VALUE);
+    for (const [k, v] of Object.entries(norm.tokens[mode])) borner(v, `${where} ${k}`, MAX_TOKEN_VALUE);
 }
 
 /** Manifest of a skin being created, imported or edited: normalised then capped, or `SkinError`. */
-export function validateManifest(data: unknown, options: { hasCss?: boolean } = {}): Dict {
+export function validateManifest(data: unknown, options: { hasCss?: boolean } = {}): Manifest {
   const norm = normalizeManifest(data, options);
   checkManifestLimits(norm);
   return norm;
@@ -740,12 +678,12 @@ function chargerPlugin(d: string): SkinEntry | null {
   }
   const vu = cachePlugins.get(d);
   if (vu && vu[0] === cle) return copyEntry(vu[1]);
-  let man: StoredManifest;
+  let man: Manifest;
   const hasCss = estFichierPy(pyJoin(d, "skin.css"));
   try {
     const brut = readFileSync(pyJoin(d, "skin.json"));
     if (brut.length > MAX_JSON_BYTES) throw new SkinError("skin.json trop volumineux.");
-    man = readStoredManifest(pyJsonLoads(decoderUtf8(brut)), hasCss);
+    man = normalizeManifest(pyJsonLoads(decoderUtf8(brut)), { hasCss });
     if (man.id !== nomDe(d))
       throw new SkinError(`l'identifiant ${reprPy(man.id)} ne correspond pas au dossier.`);
   } catch (e) {

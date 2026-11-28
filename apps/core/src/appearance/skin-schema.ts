@@ -35,7 +35,7 @@ export function ownValue(d: Dict, key: string): unknown {
 }
 
 /** Trace of a field or entry that does not read: where it is and what it is called, never what it holds. */
-export function traceUnreadable(where: string, what: string): void {
+function traceUnreadable(where: string, what: string): void {
   warnThrottled(`[skins] ${where}: ${what} unreadable`, new Error("read as absent"));
 }
 

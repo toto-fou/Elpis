@@ -70,11 +70,21 @@ function majConfig(mutateur: (cfg: Dict) => void): Promise<void> {
   return mettreAJourConfigJson(mutateur, (message) => new SkinError(message));
 }
 
+/** The `skins` section of the raw file (created when absent or null) with its `enabled` object; a value of another kind is refused rather than replaced. */
 function sectionSkins(cfg: Dict): Dict {
-  const lue = ownValue(cfg, "skins");
-  const sk: Dict = estDict(lue) ? lue : {};
-  if (sk !== lue) poserCle(cfg, "skins", sk);
-  if (!estDict(ownValue(sk, "enabled"))) poserCle(sk, "enabled", {});
+  const existing = ownValue(cfg, "skins");
+  if (existing !== undefined && existing !== null && !estDict(existing))
+    throw new SkinError(
+      "config.json : la section « skins » n'est pas un objet : corrigez-la avant d'enregistrer.",
+    );
+  const sk: Dict = estDict(existing) ? existing : {};
+  if (sk !== existing) poserCle(cfg, "skins", sk);
+  const enabled = ownValue(sk, "enabled");
+  if (enabled !== undefined && enabled !== null && !estDict(enabled))
+    throw new SkinError(
+      "config.json : « skins.enabled » n'est pas un objet : corrigez-le avant d'enregistrer.",
+    );
+  if (!estDict(enabled)) poserCle(sk, "enabled", {});
   return sk;
 }
 
@@ -270,8 +280,9 @@ export async function importZip(octets: Uint8Array, overwrite = false): Promise<
       throw e;
     }
     if (estDict(manifeste)) {
-      const annonce = ownValue(manifeste, "css");
-      if (annonce === undefined || annonce === null || annonce === "") poserCle(manifeste, "css", "skin.css");
+      const announced = ownValue(manifeste, "css");
+      if (announced === undefined || announced === null || announced === "")
+        poserCle(manifeste, "css", "skin.css");
     }
     validateCss(cssTexte, new Set(images.keys()));
   }

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/observability/rapports.ts — rapport quotidien d'usage : instantané des widgets curés, stockage par jour, digest idempotent notifié aux admins (daily_report.py, daily_reports_store.py). */
-import { bestEffort, FlottantPy, pyJsonDumps, pyJsonLoads } from "@elpis/common";
+import { bestEffort, FlottantPy, pyJsonDumps, pyJsonLoads, integerFromText } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { getAllUsers } from "@elpis/auth";
 import type { Base, Executeur } from "@elpis/db";
@@ -181,7 +181,7 @@ export function summaryText(payload: Dict): string {
 /** `_date_to_ref_id` : `AAAA-MM-JJ` → `AAAAMMJJ` (lien vers ce rapport), `null` si la date est inattendue. */
 export function dateToRefId(date: string): number | null {
   const digits = date.replaceAll("-", "");
-  return /^[0-9]+$/u.test(digits) ? Number(digits) : null;
+  return integerFromText(digits, { trim: false, sign: "none", unbounded: true }) ?? null;
 }
 
 /** `_notify_admins` : une notification « Rapport d'usage IA » par admin ou modérateur ; rend leur nombre. */

@@ -1,6 +1,15 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/providers/openai-compat.ts — transport OpenAI-compatible : endpoint, en-têtes, sampling distant validé, payload assaini hors llama.cpp (dialecte étendu de vLLM et SGLang gardé). */
-import { ErreurPython, intPy, strPy, urlsplit, veritePy, estDict, trimEndChars } from "@elpis/common";
+import {
+  FlottantPy,
+  integerFromText,
+  strPy,
+  urlsplit,
+  veritePy,
+  estDict,
+  trimEndChars,
+  warnThrottled,
+} from "@elpis/common";
 import { config } from "@elpis/config";
 import type { Dict } from "@elpis/common";
 
@@ -113,17 +122,25 @@ export function remoteSampling(
           : null;
     if (v === null || v === undefined) continue;
     if (k === "max_tokens" || k === "max_completion_tokens") {
-      try {
-        if (intPy(v) <= 0) continue;
-      } catch (e) {
-        if (e instanceof ErreurPython && (e.type === "TypeError" || e.type === "ValueError")) continue;
-        throw e;
+      const cap = capValue(v);
+      if (cap === undefined || cap < 1) {
+        if (cap !== 0 && cap !== -1)
+          warnThrottled(`[llm] sampling override ${k} ignored`, new Error("not a positive integer"));
+        continue;
       }
     }
     sortie[k] = v;
   }
   if (target !== null && aDialecteEtendu(target.providerType)) Object.assign(sortie, samplingEtendu(propre));
   return sortie;
+}
+
+/** The whole number a length cap holds (a finite number by its integer part, a float wrapper, a long integer, integer text), `undefined` for any other form; it is sent from 1, and 0 or -1 mean no cap. */
+function capValue(v: unknown): number | undefined {
+  if (v instanceof FlottantPy) return capValue(v.valeur);
+  if (typeof v === "number") return Number.isFinite(v) ? Math.trunc(v) + 0 : undefined;
+  if (typeof v === "bigint") return Number(v);
+  return typeof v === "string" ? integerFromText(v) : undefined;
 }
 
 /** `top_k` (0 = désactivé chez llama.cpp, refusé par SGLang : -1), `min_p`, `repeat_penalty` → `repetition_penalty`. */

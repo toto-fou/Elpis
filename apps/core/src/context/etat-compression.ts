@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/context/etat-compression.ts — état persisté de la compression (porteur du résumé, ligne META, tours couverts). */
-import { bestEffort, estDict } from "@elpis/common";
+import { bestEffort, estDict, integerFromText } from "@elpis/common";
 import { config } from "@elpis/config";
 import { neutraliserMarqueursTour } from "@elpis/security";
 import type { Dict } from "@elpis/common";
@@ -37,8 +37,7 @@ export function stateCount(
 
 /** A count of the META line: ASCII digits of a safe integer, as `buildStateSystemMessage` writes it; null otherwise. */
 function metaCount(digits: string): number | null {
-  const n = Number(digits);
-  return /^[0-9]+$/.test(digits) && Number.isSafeInteger(n) ? n : null;
+  return integerFromText(digits, { trim: false, sign: "none" }) ?? null;
 }
 
 /** A count written into the META line: the integer part of the number, refused beyond the safe integers `metaCount` reads back. */

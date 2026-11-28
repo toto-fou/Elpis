@@ -10,9 +10,10 @@ import {
   strPy,
   veritePy,
   safeSlice,
+  integerFromText,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { envInt, integerFromText } from "@elpis/config";
+import { envInt } from "@elpis/config";
 import { clipText, err } from "@elpis/mcp-tools";
 
 import { requeteService } from "./mode";

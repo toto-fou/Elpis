@@ -82,10 +82,3 @@ export function nameOr(v: unknown, fallback: string): string {
   const t = scalarText(v);
   return t !== "" ? t : fallback;
 }
-
-const DECIMAL = /^-?(?:\d+\.?\d*|\.\d+)$/;
-
-/** Decimal text of ASCII digits (`12`, `-1.5`, `.5`, `5.`) to its number; null for any other text. */
-export function decimalNumber(text: string): number | null {
-  return DECIMAL.test(text) ? Number(text) : null;
-}

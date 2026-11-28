@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/fs/fs-arguments-schema.ts — what each tool of the `fs` family accepts from the model, as `fs.golden.json` publishes it; the handlers receive the parsed values. */
-import { boolean, choice, forwarded, integer, list, map, text } from "@elpis/mcp-tools";
+import { trimWhiteSpace } from "@elpis/common";
+import { boolean, choice, forwarded, integer, list, text } from "@elpis/mcp-tools";
 import { z } from "zod";
 
 const texts = () => list(text()).default(() => []);
@@ -38,39 +39,80 @@ export const writeFileArgumentsSchema = z.strictObject({
 });
 export type WriteFileArguments = z.output<typeof writeFileArgumentsSchema>;
 
+/** The actions of one edit; `multi` runs a list of them. */
+const EDIT_ACTIONS = [
+  "str_replace",
+  "str_replace_ctx",
+  "regex",
+  "insert",
+  "delete",
+  "replace",
+  "anchor",
+  "indent",
+] as const;
+
+/** One of `values` in any case, surrounding white space ignored: how `edit_file` reads `action` and `position`. */
+function foldedChoice<const V extends readonly string[]>(...values: V) {
+  const expected = `one of ${values.map((v) => JSON.stringify(v)).join(", ")}`;
+  return forwarded().transform((v, ctx) => {
+    const folded = typeof v === "string" ? trimWhiteSpace(v).toLowerCase() : null;
+    const found = values.find((c): c is V[number] => c === folded);
+    if (found !== undefined) return found;
+    ctx.addIssue({ code: "custom", message: expected, params: { received: v } });
+    return z.NEVER;
+  });
+}
+
+/** The fields of one edit, read the same way at the top level of `edit_file` and in each item of `edits`. */
+const editFields = {
+  old_str: text(),
+  new_str: text(),
+  start_line: integer(),
+  end_line: integer(),
+  content: text(),
+  count: integer().nullable(),
+  pattern: text(),
+  replacement: text(),
+  flags: text(),
+  anchor_str: text(),
+  anchor_re: text(),
+  position: foldedChoice("before", "after"),
+  occurrence: integer(),
+  indent_delta: integer(),
+  before_context: list(text()),
+  after_context: list(text()),
+};
+
+/** One item of `edits`: an absent field takes the default of the item's action; keys an edit does not read are dropped, as the published schema allows them. */
+const editSchema = z.object({
+  action: foldedChoice(...EDIT_ACTIONS),
+  ...z.object(editFields).partial().shape,
+});
+export type Edit = z.output<typeof editSchema>;
+
 export const editFileArgumentsSchema = z.strictObject({
   path: text(),
-  action: choice(
-    "str_replace",
-    "str_replace_ctx",
-    "regex",
-    "insert",
-    "delete",
-    "replace",
-    "anchor",
-    "indent",
-    "multi",
-  ),
-  old_str: text().default(""),
-  new_str: text().default(""),
-  start_line: integer().default(0),
-  end_line: integer().default(0),
-  content: text().default(""),
-  count: integer().nullable().default(null),
-  pattern: text().default(""),
-  replacement: text().default(""),
-  flags: text().default(""),
-  edits: list(map(forwarded())).default(() => []),
+  action: foldedChoice(...EDIT_ACTIONS, "multi"),
+  old_str: editFields.old_str.default(""),
+  new_str: editFields.new_str.default(""),
+  start_line: editFields.start_line.default(0),
+  end_line: editFields.end_line.default(0),
+  content: editFields.content.default(""),
+  count: editFields.count.default(null),
+  pattern: editFields.pattern.default(""),
+  replacement: editFields.replacement.default(""),
+  flags: editFields.flags.default(""),
+  edits: list(editSchema).default(() => []),
   dry_run: boolean().default(false),
   expected_sha256: text().default(""),
-  anchor_str: text().default(""),
-  anchor_re: text().default(""),
-  position: choice("before", "after").default("after"),
-  occurrence: integer().default(1),
-  indent_delta: integer().default(0),
+  anchor_str: editFields.anchor_str.default(""),
+  anchor_re: editFields.anchor_re.default(""),
+  position: editFields.position.default("after"),
+  occurrence: editFields.occurrence.default(1),
+  indent_delta: editFields.indent_delta.default(0),
   auto_format: boolean().default(false),
-  before_context: texts(),
-  after_context: texts(),
+  before_context: editFields.before_context.default(() => []),
+  after_context: editFields.after_context.default(() => []),
 });
 export type EditFileArguments = z.output<typeof editFileArgumentsSchema>;
 

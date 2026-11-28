@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/charts/moteur/normalise.ts — lecture tolérante d'un appel d'outil « chart » (types, nombres, dates, lignes, colonnes ; port de _chart/normalise.py). */
 import {
+  decimalFromText,
   ErreurJsonPy,
   ErreurLecturePy,
   estDict,
@@ -12,17 +13,7 @@ import type { Dict } from "@elpis/common";
 
 import { ChartDataError } from "./errors";
 import { item, maxListe } from "./numerics";
-import {
-  cellText,
-  decimalNumber,
-  estDictOuLigne,
-  fold,
-  lg,
-  nameOr,
-  numberOf,
-  paires,
-  scalarText,
-} from "./readers";
+import { cellText, estDictOuLigne, fold, lg, nameOr, numberOf, paires, scalarText } from "./readers";
 import type { Ligne } from "./readers";
 import { dateValide } from "./temps";
 
@@ -328,8 +319,8 @@ export function toNumber(v: unknown): Num {
   } else if (s.split(",").length - 1 > 1) s = s.replaceAll(",", "");
   else if (s.includes(",")) s = s.replaceAll(",", ".");
   else if (s.split(".").length - 1 > 1) s = s.replaceAll(".", "");
-  const lu = decimalNumber(s);
-  if (lu === null) return new Num(null);
+  const lu = decimalFromText(s, { trim: false, unbounded: true });
+  if (lu === undefined) return new Num(null);
   let f = lu * mult;
   if (neg) f = -Math.abs(f);
   return new Num(Number.isFinite(f) ? f : null, unit, true);

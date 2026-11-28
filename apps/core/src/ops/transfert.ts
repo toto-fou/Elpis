@@ -15,8 +15,11 @@ import {
   reprPy,
   urlsplit,
   trimChars,
+  decimalFromText,
+  integerFromText,
+  trimWhiteSpace,
 } from "@elpis/common";
-import { dbPassword, decimalFromText, integerFromText, trimWhiteSpace } from "@elpis/config";
+import { dbPassword } from "@elpis/config";
 import {
   BASELINE_COVERS,
   bytesOrder,

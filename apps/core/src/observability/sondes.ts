@@ -4,7 +4,7 @@ import { existsSync, lstatSync, readdirSync, readFileSync, statfsSync, statSync 
 import { endianness, loadavg } from "node:os";
 import path from "node:path";
 
-import { arrondiPy, bestEffort } from "@elpis/common";
+import { arrondiPy, bestEffort, integerFromText } from "@elpis/common";
 
 import { sommePython } from "../llm/scheduler/etat";
 import { isFsAbsent } from "./expected-errors";
@@ -49,9 +49,9 @@ function mots(ligne: string): string[] {
 
 /** `int(texte)` d'un champ de /proc (chiffres, signe facultatif) ; ValueError comme Python sinon. */
 function entierProc(texte: string | undefined): number {
-  if (texte === undefined || !/^[+-]?\d+$/u.test(texte))
-    throw new Error(`invalid literal for int(): ${String(texte)}`);
-  return Number(texte);
+  const n = texte === undefined ? undefined : integerFromText(texte, { trim: false, unbounded: true });
+  if (n === undefined) throw new Error(`invalid literal for int(): ${String(texte)}`);
+  return n;
 }
 
 export interface TempsCpu {

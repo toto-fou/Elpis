@@ -1,13 +1,11 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/git/commun.ts — socle de la famille git (llm_core/tools/git_tools.py) : enveloppes, gardes des arguments, dépôt du compte, git par l'agent du bac et par le relais, branches et politique du dépôt. */
 import { randomBytes } from "node:crypto";
-import { readFileSync } from "node:fs";
 
 import type { Dict } from "@elpis/common";
 import {
   estBlancPy,
   fnmatchPy,
-  isErrno,
   journalDe,
   safeSlice,
   reprPy,
@@ -191,27 +189,6 @@ function partiesPosix(p: string): { absolu: boolean; parties: string[] } {
   return { absolu: p.startsWith("/"), parties: p.split("/").filter((x) => x !== "" && x !== ".") };
 }
 
-/** Comptes de /etc/passwd : `Path("~nom").expanduser()` n'aboutit que pour un compte connu. */
-function compteSysteme(nom: string): boolean {
-  try {
-    return readFileSync("/etc/passwd", "utf-8")
-      .split("\n")
-      .some((l) => l.split(":")[0] === nom);
-  } catch (e) {
-    if (!isErrno(e, "ENOENT")) warnThrottled("git: reading the system account list", redactedCause(e));
-    return false;
-  }
-}
-
-/** `Path(repo).expanduser()` réduit à ce que la garde observe : chemin absolu, ou `RuntimeError` du Python si le compte de `~nom` est inconnu. */
-export function etendreTilde(repo: string): string {
-  if (!repo.startsWith("~")) return repo;
-  const i = repo.indexOf("/");
-  const nom = i < 0 ? repo.slice(1) : repo.slice(1, i);
-  if (nom && !compteSysteme(nom)) throw new Error("Could not determine home directory.");
-  return "/" + (i < 0 ? "" : repo.slice(i + 1));
-}
-
 /** Conversation et sous-agent d'un appel d'outil, signés avec le compte dans chaque rappel git au core (politique et journal du coffre). */
 export interface AppelGit {
   readonly chat_id: string;
@@ -310,8 +287,8 @@ export async function depotSur(esp: Espace, repo: string): Promise<string> {
     throw new ToolRefusal(
       "repo required — pass repo='<path>' (relative to sandbox root, e.g. 'myproject' or 'code/web-app'). Use git_query(action='repos') to discover existing repos.",
     );
-  const { absolu, parties } = partiesPosix(etendreTilde(repo));
-  if (absolu)
+  const { absolu, parties } = partiesPosix(repo);
+  if (absolu || repo.startsWith("~"))
     throw new ToolRefusal(
       `repo must be a RELATIVE path, not absolute. Got: ${reprPy(repo)}. Pass just the path within your sandbox, e.g. 'myproject' or 'code/web-app'.`,
     );

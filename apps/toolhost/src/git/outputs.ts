@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/git/outputs.ts — readers of what git prints in a user's repository (a repository's content is the user's data and can be hostile): one line at a time, a line that does not read is skipped with a trace and never fails the view. */
-import { warnThrottled } from "@elpis/common";
-import { integerFromText } from "@elpis/config";
+import { warnThrottled, integerFromText } from "@elpis/common";
 
 /** Text of one line of output, a line that does not read is traced by `what` (never by its content). */
 function skipped(what: string, reason: string): void {

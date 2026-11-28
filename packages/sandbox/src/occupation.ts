@@ -4,7 +4,7 @@ import { execFile } from "node:child_process";
 import { lstat, readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 
-import { warnThrottled } from "@elpis/common";
+import { warnThrottled, integerFromText } from "@elpis/common";
 
 import { warnUnlessAbsent } from "./absence";
 import { which } from "./outils-hote";
@@ -52,7 +52,7 @@ function du(racine: string): Promise<number | null> {
   return new Promise((resolve) => {
     execFile("du", ["-sb", racine], { timeout: DU_DELAI_MS, encoding: "utf8" }, (erreur, sortie) => {
       const premier = !erreur && sortie.trim() ? sortie.split(/\s+/u)[0] : undefined;
-      resolve(premier !== undefined && /^\d+$/u.test(premier) ? Number(premier) : null);
+      resolve(integerFromText(premier ?? "", { trim: false, sign: "none", unbounded: true }) ?? null);
     });
   });
 }

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/mcp-tools/src/tool-arguments-schema.ts — what a tool accepts from the model: one constructor per argument kind (each names the forms it reads), the parse of a call's arguments, and the correction envelope given back to the model. */
-import { trimWhiteSpace } from "@elpis/config";
+import { decimalFromText, integerFromText, trimWhiteSpace } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { z } from "zod";
 
@@ -35,9 +35,6 @@ function reader<T>(expected: string, read: (value: unknown) => T | undefined): A
     });
 }
 
-const INTEGER_TEXT = /^[+-]?[0-9]+(?:\.0+)?$/u;
-const DECIMAL_TEXT = /^[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$/u;
-
 /** A whole number written in JSON (`5`, `5.0`) or as text of ASCII digits with an optional sign, optional `.0` and surrounding white space (`"5"`, `" +5 "`, `"5.0"`); `min`/`max` bound it. Not `true`, `"1_000"`, other digits, fractions or unsafe integers (2^53 and above). */
 export function integer(
   bounds: { readonly min?: number; readonly max?: number } = {},
@@ -52,9 +49,13 @@ export function integer(
           ? ` of at most ${max}`
           : "";
   return reader(`an integer${range}`, (v) => {
-    const bare = typeof v === "string" ? trimWhiteSpace(v) : null;
-    const n = typeof v === "number" ? v : bare !== null && INTEGER_TEXT.test(bare) ? Number(bare) : NaN;
-    if (!Number.isSafeInteger(n) || (min !== undefined && n < min) || (max !== undefined && n > max))
+    const n = typeof v === "string" ? integerFromText(v, { zeroFraction: true }) : v;
+    if (
+      typeof n !== "number" ||
+      !Number.isSafeInteger(n) ||
+      (min !== undefined && n < min) ||
+      (max !== undefined && n > max)
+    )
       return undefined;
     return n === 0 ? 0 : n;
   });
@@ -63,9 +64,8 @@ export function integer(
 /** A finite JSON number, or a decimal written as text (`"2.5"`, `" 1e3 "`). Not booleans, `"nan"`, `"inf"` or `"1_0.5"`. */
 export function number(): ArgumentSchema<number> {
   return reader("a number", (v) => {
-    const bare = typeof v === "string" ? trimWhiteSpace(v) : null;
-    const n = typeof v === "number" ? v : bare !== null && DECIMAL_TEXT.test(bare) ? Number(bare) : NaN;
-    return Number.isFinite(n) ? n : undefined;
+    const n = typeof v === "string" ? decimalFromText(v) : v;
+    return typeof n === "number" && Number.isFinite(n) ? n : undefined;
   });
 }
 

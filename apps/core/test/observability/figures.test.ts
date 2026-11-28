@@ -19,6 +19,8 @@ describe("storedFigure", () => {
     ["NaN", Number.NaN, undefined],
     ["Infinity", Number.POSITIVE_INFINITY, undefined],
     ["decimal text", "1.5", undefined],
+    ["integer text above 2^53", "99999999999999999999", 1e20],
+    ["integer text past the doubles", "9".repeat(400), undefined],
     ["boolean", true, undefined],
     ["list", [1], undefined],
   ])("%s", (_name, value, expected) => {

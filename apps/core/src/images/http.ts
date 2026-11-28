@@ -8,7 +8,15 @@ import { Agent, request } from "undici";
 import { z } from "zod";
 import type { Dispatcher } from "undici";
 
-import { bestEffort, journalDe, parseStoredJson, reprPy, safeSlice, texteJsonPy } from "@elpis/common";
+import {
+  bestEffort,
+  journalDe,
+  parseStoredJson,
+  reprPy,
+  safeSlice,
+  texteJsonPy,
+  integerFromText,
+} from "@elpis/common";
 import { certificatsPem } from "@elpis/http";
 
 import {
@@ -213,7 +221,8 @@ export async function fetch(
     entetesRecues = true;
     const annonce = r.headers["content-length"];
     const declare = Array.isArray(annonce) ? annonce[0] : annonce;
-    if (declare !== undefined && /^[0-9]+$/.test(declare) && Number(declare) > limit) {
+    const declared = integerFromText(declare ?? "", { trim: false, sign: "none", unbounded: true });
+    if (declared !== undefined && declared > limit) {
       r.body.destroy();
       throw new ImageError("Réponse du moteur trop volumineuse.", {
         code: "too_large",

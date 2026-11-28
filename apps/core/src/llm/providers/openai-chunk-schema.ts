@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/providers/openai-chunk-schema.ts — OpenAI-compatible stream chunks (llama-server, vLLM, SGLang, OpenAI, any connector's server): the fields the reader uses, parsed once per decoded line; usage, timings, prompt progress and error events read on their own. */
-import { estDict, warnThrottled } from "@elpis/common";
+import { estDict, warnThrottled, integerFromText } from "@elpis/common";
 import { z } from "zod";
 
 import { journal } from "../../journal";
@@ -235,7 +235,10 @@ const SSE_ERROR_STATUS: Readonly<Record<string, number>> = {
 const UNNAMED_ERROR = "erreur de flux";
 
 function statusOfCode(code: unknown): number {
-  const n = typeof code === "string" && /^[0-9]+$/u.test(code) ? Number(code) : code;
+  const n =
+    typeof code === "string"
+      ? (integerFromText(code, { trim: false, sign: "none", unbounded: true }) ?? code)
+      : code;
   return typeof n === "number" && Number.isInteger(n) && n >= 400 && n <= 599 ? n : 0;
 }
 

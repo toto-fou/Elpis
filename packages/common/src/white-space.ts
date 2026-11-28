@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/config/src/white-space.ts — the one definition of the white space around a value read from config.json or the environment. */
+/** packages/common/src/white-space.ts — the one definition of the white space around a value read from config.json, the environment, stored data or a tool argument. */
 const WHITE_SPACE = /^\p{White_Space}$/u;
 
 /** `text` without its surrounding white space: the characters of the Unicode White_Space property (U+FEFF is not white space). */

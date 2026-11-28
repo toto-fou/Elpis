@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/events/sse.ts — trames SSE de sse-starlette (`\r\n`), flux écrit à la main et analyseur côté client. */
+import { integerFromText } from "@elpis/common";
 import type { FastifyReply } from "fastify";
 
 import type { Journal } from "../journal";
@@ -213,6 +214,9 @@ export class AnalyseurSse {
     if (champ === "data") this.donnees.push(valeur);
     else if (champ === "event") this.type = valeur;
     else if (champ === "id" && !valeur.includes("\0")) this.idTampon = valeur;
-    else if (champ === "retry" && /^\d+$/u.test(valeur)) this.retry = Number(valeur);
+    else if (champ === "retry") {
+      const retry = integerFromText(valeur, { trim: false, sign: "none", unbounded: true });
+      if (retry !== undefined) this.retry = retry;
+    }
   }
 }

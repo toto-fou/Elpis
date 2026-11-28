@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/events/cron.ts — `_cron_matches` : expression à 5 champs comparée à l'heure locale (lundi = 1 … dimanche = 7). */
-import { estBlancPy, warnThrottled } from "@elpis/common";
+import { estBlancPy, integerFromText, warnThrottled } from "@elpis/common";
 
 /** `str.split()` sans séparateur : découpe sur les blancs de Python, sans morceau vide. */
 function decouperPy(texte: string): string[] {
@@ -18,11 +18,10 @@ function decouperPy(texte: string): string[] {
   return parties;
 }
 
-const WHOLE_NUMBER = /^[+-]?[0-9]+$/u;
-
 /** A field number: ASCII digits with an optional sign; anything else is `null`, with one throttled warning (never the text). */
 function fieldNumber(text: string): number | null {
-  if (WHOLE_NUMBER.test(text)) return Number(text);
+  const n = integerFromText(text, { trim: false, unbounded: true });
+  if (n !== undefined) return n;
   warnThrottled(
     "[events] routine cron_expr",
     new Error("a field does not read as a number: the routine never fires"),

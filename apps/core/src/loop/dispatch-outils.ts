@@ -753,7 +753,7 @@ function argumentsNatifs(brut: unknown): unknown {
   const texte = veritePy(brut) ? brut : "{}";
   if (typeof texte !== "string")
     throw new TypeError(`the JSON object must be str, bytes or bytearray, not ${nomTypePy(texte)}`);
-  if (texte.startsWith("﻿"))
+  if (texte.startsWith("\uFEFF"))
     throw new ErreurJsonPy("Unexpected UTF-8 BOM (decode using utf-8-sig)", texte, 0);
   try {
     return pyJsonLoads(texte);

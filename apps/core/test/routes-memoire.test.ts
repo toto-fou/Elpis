@@ -39,6 +39,7 @@ import {
 import { sessionIndexMessage } from "../src/memory/sessions";
 import { partiesRelatives, rglobTrie } from "../src/skills/chemins";
 import { appTest, journalMuet } from "./aides";
+import { jsonInOneSpelling } from "./vecteurs-moteur";
 
 type Contenu = string | { lien: string };
 /** [compte, méthode, chemin, corps, statut TS si écart, statut PostgreSQL si la réponse est propre à SQLite]. */
@@ -72,21 +73,11 @@ const MOTEURS = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as 
 const T0 = 1_800_000_000;
 const SECRETS = (V.ax["ax_credentials"] ?? []).map((c) => String(c["password"]));
 
-/** JSON text in one spelling, keys in their order (the recording spells a whole float `1.0` and Python separators); text that is not JSON as is. */
-function asJson(text: string): string {
-  try {
-    return JSON.stringify(JSON.parse(text));
-  } catch (e) {
-    if (e instanceof SyntaxError) return text;
-    throw e;
-  }
-}
-
-/** The memory folder compared to the recording: the lines of JSONL files through `asJson`, other files as text. */
+/** The memory folder compared to the recording: the lines of JSONL files through `jsonInOneSpelling`, other files as text. */
 const onValues = (tree: readonly [string, string][]): [string, string][] =>
   tree.map(([rel, content]) => [
     rel,
-    rel.endsWith(".jsonl") ? content.split("\n").map(asJson).join("\n") : content,
+    rel.endsWith(".jsonl") ? content.split("\n").map(jsonInOneSpelling).join("\n") : content,
   ]);
 
 function sansDates(corps: string): string {
@@ -314,13 +305,13 @@ describe.each(MOTEURS)("routes de la mémoire et de la mémoire AX (%s)", (moteu
       expect(
         {
           statut: r.statusCode,
-          corps: asJson(sansOrigineNulle(sansDates(r.body.replaceAll(racine, "<R>")))),
+          corps: jsonInOneSpelling(sansOrigineNulle(sansDates(r.body.replaceAll(racine, "<R>")))),
         },
         `étape ${i} : ${methode} ${chemin}`,
       ).toEqual(
         chemin.startsWith("/api/ax/") && attendu
-          ? { ...attendu, corps: asJson(sansIdentifiantsAx(attendu.corps)) }
-          : attendu && { ...attendu, corps: asJson(attendu.corps) },
+          ? { ...attendu, corps: jsonInOneSpelling(sansIdentifiantsAx(attendu.corps)) }
+          : attendu && { ...attendu, corps: jsonInOneSpelling(attendu.corps) },
       );
       for (const secret of SECRETS) expect(r.body).not.toContain(secret);
     }

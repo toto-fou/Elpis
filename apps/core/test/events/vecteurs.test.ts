@@ -20,6 +20,7 @@ import {
 import { encoderDonneeSse, tramePing } from "../../src/events/sse";
 import { CLIENT_CLOSED, SystemEvents } from "../../src/events/systeme";
 import type { ElementSysteme, Message } from "../../src/events/systeme";
+import { jsonInOneSpelling } from "../vecteurs-moteur";
 
 type Dict = Record<string, unknown>;
 
@@ -51,9 +52,6 @@ const V = JSON.parse(readFileSync(new URL("../vecteurs/evenements.json", import.
     files: { inscrit: boolean; elements: string[] }[];
   }[];
 };
-
-/** A frame compared on its JSON value with its keys in order (the recording is Python's spelling); the close marker as is. */
-const frameValue = (t: string): string => (t === "<FERME>" ? t : JSON.stringify(JSON.parse(t)));
 
 function rendu(element: ElementSysteme): string {
   if (element === CLIENT_CLOSED) return "<FERME>";
@@ -157,12 +155,12 @@ describe("SystemEvents._fanout", () => {
       for (const m of scenario.messages) if (!retire(m)) bus.fanout(m);
       const obtenu = files.map((f) => ({
         inscrit: bus.clients.has(f),
-        elements: f.contenu().map(rendu).map(frameValue),
+        elements: f.contenu().map(rendu).map(jsonInOneSpelling),
       }));
       expect(obtenu).toEqual(
         scenario.files.map((f) => ({
           ...f,
-          elements: f.elements.filter((e) => !retires.has(e)).map(frameValue),
+          elements: f.elements.filter((e) => !retires.has(e)).map(jsonInOneSpelling),
         })),
       );
     });

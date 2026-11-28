@@ -9,7 +9,14 @@ import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { MASQUE_SECRET, plant, SECRETS_MASQUES } from "../../src/admin/config";
+import {
+  CHEMINS_GERES_INSTALLATION,
+  dig,
+  MASQUE_SECRET,
+  plant,
+  SECRETS_MASQUES,
+  touchesOwned,
+} from "../../src/admin/config";
 import { creerFamilleAdminConfig } from "../../src/admin/routes-config";
 import { appTest, journalMuet } from "../aides";
 
@@ -253,6 +260,51 @@ describe("secrets of config.json through the configuration routes", () => {
         expect(r.body).not.toContain(MARK);
         expect(r.body).toContain(`"agent_token":"${MASQUE_SECRET}"`);
       }
+    });
+  });
+
+  describe("whole sections", () => {
+    it("a change above a masked secret or an installation-managed key is refused, forced or not, and nothing is written", async () => {
+      const sections = new Set<string>();
+      for (const c of [...SECRETS_MASQUES, ...CHEMINS_GERES_INSTALLATION])
+        for (let n = 1; n < c.length; n++) sections.add(c.slice(0, n).join("."));
+      expect(sections.size).toBeGreaterThan(5);
+      write(fileWithSecrets());
+      const before = disk();
+      for (const path of sections) {
+        const ownedElsewhere = touchesOwned(path.split("."));
+        for (const change of [{ to: { max_upload_mb: 60 } }, { to: null }, { delete: true }])
+          for (const force of [false, true]) {
+            const r = await patch([{ path, ...change }], force);
+            expect(r.statusCode, path).toBe(400);
+            if (!ownedElsewhere)
+              expect(r.body, path).toBe(
+                `{"detail":"Section entière refusée : ${path}. Modifiez les réglages un par un.","paths":["${path}"]}`,
+              );
+          }
+      }
+      expect(disk()).toBe(before);
+    });
+
+    it("a leaf next to a secret, a section without one and a section of lists are still written", async () => {
+      write(withMachines(machine("win-01", 1)));
+      const r = await patch(
+        [
+          { path: "app.max_upload_mb", to: 60 },
+          { path: "rag.embed.model", to: "m2" },
+          { path: "llm", to: { max_requests_per_user: 3 } },
+          { path: "desktop", to: { targets: [] } },
+        ],
+        true,
+      );
+      expect([r.statusCode, r.body]).toEqual([200, '{"ok":true,"applied":4}']);
+      const after = stored();
+      expect([after["llm"], after["desktop"], (after["app"] as Dict)["max_upload_mb"]]).toEqual([
+        { max_requests_per_user: 3 },
+        { targets: [] },
+        60,
+      ]);
+      for (const c of SECRETS_MASQUES) expect(dig(after, c), c.join(".")).toEqual(dig(fileWithSecrets(), c));
     });
   });
 });

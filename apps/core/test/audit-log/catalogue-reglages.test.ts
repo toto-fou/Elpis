@@ -155,7 +155,8 @@ describe("journal de sécurité : réglages et sécurité de la console", () => 
         changes: [
           { path: "mcp.local_client_tokens.Jeton-Client-Patch-2", to: "git,fs" },
           { path: "desktop.targets", to: [{ name: "p", agent_token: "Secret-Agent-1234567890abcdef" }] },
-          { path: "rag.embed", delete: true },
+          { path: "rag.embed.api_key", delete: true },
+          { path: "rag.embed.url", delete: true },
         ],
       },
     });

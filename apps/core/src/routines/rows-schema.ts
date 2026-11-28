@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/routines/rows-schema.ts — what a row of `editor_routines` or `editor_routine_runs` may hold on either engine (numbers, 1/0 flags, null columns, JSON text) and the typed row each reader returns: an unreadable column takes its default (its restrictive value on a flag), an unreadable identity makes the row unreadable. */
+/** apps/core/src/routines/rows-schema.ts — what a row of `editor_routines` or `editor_routine_runs` may hold on either engine (numbers, 1/0 flags, null columns, JSON text) and the typed row each reader returns: an unreadable column takes its default (its restrictive value on a flag), an unreadable wholeNumber makes the row unreadable. */
 import { bestEffort, estDict, parseStoredJson, safeSlice, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Ligne } from "@elpis/db";
@@ -7,11 +7,11 @@ import { z } from "zod";
 
 export const NOTIFY_ON_VALUES: readonly string[] = ["all", "error", "none"];
 export const KEEP_MAX = 500;
-export const RUN_FILES_MAX = 40;
-export const RUN_FILE_PATH_MAX = 400;
+const RUN_FILES_MAX = 40;
+const RUN_FILE_PATH_MAX = 400;
 
-/** A row whose identity (or a column that decides how it runs) cannot be read; names the table and the column, never the content. */
-export class StoredRowUnreadable extends Error {
+/** A row whose wholeNumber (or a column that decides how it runs) cannot be read; names the table and the column, never the content. */
+class StoredRowUnreadable extends Error {
   readonly table: string;
   readonly column: string;
 
@@ -48,6 +48,12 @@ export function sanitizeRunFiles(value: unknown): string[] {
   return out;
 }
 
+/** A usage figure written to a run: a whole number of at least 0; a value that is not a finite number is 0, so closing a run never fails on it. */
+export function wholeCount(v: unknown): number {
+  if (typeof v !== "number" || !Number.isFinite(v)) return 0;
+  return Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Math.trunc(v)));
+}
+
 /** The "kept" counters bounded to [0, KEEP_MAX]: a count is kept as a whole number, anything else is 0. */
 export function normKeep(value: unknown): number {
   if (typeof value === "bigint") return value > 0n ? KEEP_MAX : 0;
@@ -71,7 +77,6 @@ const FLAG = z.union([z.boolean(), z.literal([0, 1]).transform((n) => n === 1)],
 const flag = z.preprocess((v) => (v === null ? undefined : v), FLAG.default(false));
 
 const wholeNumber = z.int({ error: "expected a whole number" });
-const identity = z.int({ error: "expected a whole number" });
 const text = z.preprocess(
   (v) => (v === null ? undefined : v),
   z.string({ error: "expected text" }).default(""),
@@ -125,8 +130,8 @@ function jsonColumn<T extends z.ZodType>(shape: T, fallback: () => z.output<T>) 
 const TRIGGER_AFTER_ON = z.enum(["ok", "error", "always"], { error: "expected ok, error or always" });
 
 const routineColumns = z.object({
-  id: identity,
-  owner_user_id: identity,
+  id: wholeNumber,
+  owner_user_id: wholeNumber,
   name: text,
   cron_expr: text,
   model: textOrNull,
@@ -194,9 +199,9 @@ export interface Routine {
 }
 
 const runColumns = z.object({
-  id: identity,
-  routine_id: identity,
-  owner_user_id: identity,
+  id: wholeNumber,
+  routine_id: wholeNumber,
+  owner_user_id: wholeNumber,
   status: text,
   trigger: text,
   started_at: instant,
@@ -219,7 +224,7 @@ const runColumns = z.object({
 export type RoutineRun = z.output<typeof runColumns>;
 
 const lastRunColumns = z.object({
-  routine_id: identity,
+  routine_id: wholeNumber,
   status: text,
   started_at: instant,
   ended_at: instantOrNull,
@@ -230,13 +235,13 @@ const lastRunColumns = z.object({
 export type LastRun = z.output<typeof lastRunColumns>;
 
 const countColumns = z.object({ n: wholeNumber });
-const runningColumns = z.object({ routine_id: identity, n: wholeNumber });
-const keepColumns = z.object({ rid: identity, keep: keepCount });
+const runningColumns = z.object({ routine_id: wholeNumber, n: wholeNumber });
+const keepColumns = z.object({ rid: wholeNumber, keep: keepCount });
 
-/** Columns whose unreadable form makes the row unreadable: they are an identity, or decide which engine runs it. */
+/** Columns whose unreadable form makes the row unreadable: they are an wholeNumber, or decide which engine runs it. */
 const IDENTITY = new Set(["id", "owner_user_id", "routine_id", "rid", "connector_id", "n"]);
 
-/** Parses the columns of `row`; one that does not parse takes its default (flags: false) and is reported once a minute with its reason, never its value; an identity that does not parse throws. */
+/** Parses the columns of `row`; one that does not parse takes its default (flags: false) and is reported once a minute with its reason, never its value; an wholeNumber that does not parse throws. */
 function parseColumns<S extends z.ZodObject>(schema: S, table: string, row: Ligne): z.output<S> {
   const input: Record<string, unknown> = { ...row };
   const first = schema.safeParse(input);
@@ -253,7 +258,7 @@ function parseColumns<S extends z.ZodObject>(schema: S, table: string, row: Lign
   throw new StoredRowUnreadable(table, String(second.error.issues[0]?.path[0] ?? ""));
 }
 
-/** One `editor_routines` row; an unreadable identity or connector throws. The legacy plaintext secret and mode columns are not read. */
+/** One `editor_routines` row; an unreadable wholeNumber or connector throws. The legacy plaintext secret and mode columns are not read. */
 export function readRoutine(row: Ligne): Routine {
   const c = parseColumns(routineColumns, "editor_routines", row);
   return {

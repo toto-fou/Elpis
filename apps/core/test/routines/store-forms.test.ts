@@ -28,7 +28,7 @@ import {
   updateRoutine,
 } from "../../src/routines/magasin";
 import type { ChampsRoutine } from "../../src/routines/magasin";
-import { readRoutine, StoredRowUnreadable } from "../../src/routines/rows-schema";
+import { readRoutine } from "../../src/routines/rows-schema";
 
 configurerCoffre({
   cleEnv: randomBytes(32).toString("base64"),
@@ -72,7 +72,7 @@ function readColumn(column: string, field: string, form: unknown): unknown {
   try {
     return Reflect.get(readRoutine({ ...ROW, [column]: form }), field);
   } catch (e) {
-    if (e instanceof StoredRowUnreadable) return THROWS;
+    if (e instanceof Error && e.name === "StoredRowUnreadable") return THROWS;
     throw e;
   }
 }

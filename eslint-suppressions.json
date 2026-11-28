@@ -1242,17 +1242,17 @@
   },
   "apps/core/src/routines/planificateur.ts": {
     "elpis/no-python-shim": {
-      "count": 12
+      "count": 10
     }
   },
   "apps/core/src/routines/routes-webhooks.ts": {
     "elpis/no-python-shim": {
-      "count": 15
+      "count": 14
     }
   },
   "apps/core/src/routines/routes.ts": {
     "elpis/no-python-shim": {
-      "count": 10
+      "count": 8
     }
   },
   "apps/core/src/routines/validation.ts": {

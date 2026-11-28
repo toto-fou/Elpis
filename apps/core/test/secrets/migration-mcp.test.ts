@@ -9,7 +9,8 @@ import { initialiserBase } from "@elpis/db";
 import type { OptionsInit } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { resolveConfig, resolvePersonal, secretsPerso } from "@elpis/mcp";
+import { resolveConfig, resolvePersonal } from "@elpis/mcp";
+import { secretsPerso } from "@elpis/mcp/test";
 import type { Dict } from "@elpis/common";
 import {
   configurerChiffrement,

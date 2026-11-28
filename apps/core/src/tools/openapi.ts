@@ -78,7 +78,7 @@ export function familyCfg(family: string): ConfigMcp | null {
 
 /** Outils de la famille ; une entrée qui en sert plusieurs (manifeste hérité) est filtrée par catégorie, `skill_run` par préfixe. */
 function filtrerFamille(family: string, outils: ToolDescriptor[], cfg: ConfigMcp): ToolDescriptor[] {
-  const fams = Array.isArray(cfg["families"]) ? (cfg["families"] as unknown[]) : [];
+  const fams = cfg.families ?? [];
   if (fams.length === 1 && fams[0] === family) return outils;
   const voulue = FAMILY_CATEGORY[family] ?? family;
   let gardes = outils.filter((t) => extractCategory(t)[0] === voulue);

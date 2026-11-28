@@ -40,7 +40,7 @@ export class ErreurLancement extends Error {
 
   constructor(e: unknown, binaire: string) {
     super(messageErreurOs(e, binaire));
-    this.name = "OSError";
+    this.name = "ErreurLancement";
     this.code = String((e as { code?: unknown }).code ?? "");
   }
 }

@@ -31,6 +31,19 @@ const TYPES: Readonly<Record<string, string>> = {
   AttributeError: "AttributeError",
 };
 
+/** Role errors that stand for a Python ValueError in the recorded vectors. */
+const ROLES_VALUE_ERROR: ReadonlySet<string> = new Set([
+  "ErreurDecodage",
+  "Utf8EncodeError",
+  "UnresolvablePathError",
+]);
+
+/** The recorded category of a thrown error: the `type` of an `ErreurPython`, `ValueError` for the role errors above. */
+function categorie(e: unknown): unknown {
+  if (e instanceof Error && ROLES_VALUE_ERROR.has(e.name)) return "ValueError";
+  return (e as ErreurPython).type;
+}
+
 export type Attendu = { valeur: unknown } | { erreur: string };
 
 /** Rejoue `f` et compare à `{valeur}` ou `{erreur}` du vecteur Python (le `type` suffit : un import neuf recrée la classe). */
@@ -43,7 +56,7 @@ export function rejouer(f: () => unknown, attendu: Attendu, contexte: string): v
       levee = e;
     }
     expect(levee, contexte).toBeInstanceOf(Error);
-    expect((levee as ErreurPython).type, contexte).toBe(TYPES[attendu.erreur] ?? attendu.erreur);
+    expect(categorie(levee), contexte).toBe(TYPES[attendu.erreur] ?? attendu.erreur);
     return;
   }
   expect(f(), contexte).toEqual(decoder(attendu.valeur));

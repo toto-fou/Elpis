@@ -7,7 +7,7 @@ import type { FileHandle } from "node:fs/promises";
 
 import {
   bestEffort,
-  encoderUtf8Py,
+  encodeUtf8Strict,
   HttpError,
   isErrno,
   lireTextePy,
@@ -115,7 +115,7 @@ function echecEcriture(e: unknown, chemin: string, cible?: string): never {
 export async function ecrirePrompt(cible: string, contenu: string): Promise<void> {
   if (!estSousRacine(realpathPy(pyParent(cible)), realpathPy(dossierPromptsSysteme())))
     throw new HttpError(400, "path escapes system_prompts/");
-  const octets = encoderUtf8Py(contenu);
+  const octets = encodeUtf8Strict(contenu);
   const { fichier, chemin } = await temporaire(cible);
   let etape: "ecriture" | "remplacement" = "ecriture";
   try {

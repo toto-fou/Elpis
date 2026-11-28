@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/task/enfant.ts — un run d'enfant : cadre de l'appel (type, lecture seule, échéances), état suivi de son départ à son bilan. */
+import type { ConfigMcp } from "@elpis/mcp";
 import type { SessionNavigateur, SousAgent } from "@elpis/security";
 import type { Dict } from "@elpis/common";
 
@@ -74,7 +75,7 @@ export interface RunEnfant extends Cadre {
   readonly slotKey: string;
   readonly k: string;
   readonly arret: AbortController;
-  readonly childMcpConfigs: unknown[];
+  readonly childMcpConfigs: ConfigMcp[];
   readonly childAllowed: Set<string> | null;
   readonly childDeny: Set<string>;
   readonly childMessages: Dict[];
@@ -129,7 +130,7 @@ export interface RunEnfant extends Cadre {
 /** Ce que l'enfant reçoit à sa création, préparé par l'appel. */
 export interface PreparationEnfant {
   readonly childId: string;
-  readonly childMcpConfigs: unknown[];
+  readonly childMcpConfigs: ConfigMcp[];
   readonly childAllowed: Set<string> | null;
   readonly childDeny: Set<string>;
   readonly childMessages: Dict[];

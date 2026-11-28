@@ -491,7 +491,7 @@ describe.each(MOTEURS)("famille /api/mcp (%s)", (moteur) => {
         ],
         { confiance: true },
       );
-      const [stocke] = await appliquerSecretsPerso(t.base, ADMIN, [], fusion, {
+      const [stocke] = await appliquerSecretsPerso(t.base, ADMIN, [], [], fusion, {
         userId: ADMIN,
         username: "admin",
       });
@@ -591,7 +591,7 @@ describe.each(MOTEURS)("famille /api/mcp (%s)", (moteur) => {
           ],
           { confiance: true },
         );
-        const [stocke] = await appliquerSecretsPerso(t.base, ADMIN, [], fusion, {
+        const [stocke] = await appliquerSecretsPerso(t.base, ADMIN, [], [], fusion, {
           userId: ADMIN,
           username: "admin",
         });

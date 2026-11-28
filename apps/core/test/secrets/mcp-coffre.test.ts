@@ -12,23 +12,25 @@ import type { Base } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import {
-  appliquerSecretsPerso,
   brancherGardeUrl,
   createShared,
   deleteShared,
   getShared,
   listShared,
-  mergePersonalMcp,
-  personalPublic,
-  personalToConfig,
   resolveConfig,
   resolveForAgents,
   resolvePersonal,
-  secretsPerso,
   SecretMcpIndisponible,
   updateShared,
 } from "@elpis/mcp";
-import type { EtatSecrets } from "@elpis/mcp";
+import {
+  appliquerSecretsPerso,
+  mergePersonalMcp,
+  personalPublic,
+  personalToConfig,
+  secretsPerso,
+} from "@elpis/mcp/test";
+import type { ConfigMcp, EtatSecrets } from "@elpis/mcp";
 import type { Dict } from "@elpis/common";
 import {
   configurerChiffrement,
@@ -207,7 +209,7 @@ describe.each(MOTEURS)("secrets MCP au coffre (%s)", (moteur) => {
 
   const vue = async (srv: Dict, uid = alice): Promise<Dict> =>
     personalPublic(srv, await secretsPerso(t.base, uid, srv));
-  const config = async (srv: Dict, uid = alice): Promise<Dict> =>
+  const config = async (srv: Dict, uid = alice): Promise<ConfigMcp> =>
     personalToConfig(srv, { confiance: true, secrets: (await secretsPerso(t.base, uid, srv)).valeur });
 
   it("perso : un secret par serveur, réglages sans valeur, « vide = inchangé », retrait explicite, serveur retiré", async () => {

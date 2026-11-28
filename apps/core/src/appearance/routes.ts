@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { closeSync, fstatSync, readFileSync } from "node:fs";
 
 import { ligneUtilisateur } from "@elpis/auth";
-import { encoderUtf8Py, HttpError, isErrno, warnThrottled } from "@elpis/common";
+import { encodeUtf8Strict, HttpError, isErrno, warnThrottled } from "@elpis/common";
 import { PREFIXE_PERSO } from "@elpis/contracts";
 import { corpsJson } from "@elpis/http";
 import { ouvrirDossierSous, ouvrirFeuille } from "@elpis/security";
@@ -66,7 +66,7 @@ const ENTETES_CSS = { "cache-control": "private, max-age=60", "x-content-type-op
 
 /** Feuille servie avec son ETag, les mêmes en-têtes pour un skin importé et pour un habillage personnel. */
 function servirCss(req: FastifyRequest, rep: FastifyReply, css: string): FastifyReply {
-  const octets = encoderUtf8Py(css);
+  const octets = encodeUtf8Strict(css);
   return servir(req, rep, octets, "text/css; charset=utf-8", { etag: etag(octets), ...ENTETES_CSS });
 }
 

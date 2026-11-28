@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/mcp-tools/src/texte.ts — `str.title()` de Python et texte JSON de `pydantic_core.to_json` (résultats des outils). */
-import { clesOrdonnees, ErreurPython, estDict, FlottantPy, reprFlottant } from "@elpis/common";
+import { clesOrdonnees, estDict, FlottantPy, reprFlottant, Utf8EncodeError } from "@elpis/common";
 
 const CASSE = /\p{Cased}/u;
 
@@ -67,8 +67,7 @@ function flottantPydantic(x: number): string {
 }
 
 function chainePydantic(s: string): string {
-  if (!s.isWellFormed())
-    throw new ErreurPython("ValueError", "'utf-8' codec can't encode character: surrogates not allowed");
+  if (!s.isWellFormed()) throw new Utf8EncodeError();
   let sortie = '"';
   for (const c of s) {
     const p = c.codePointAt(0) ?? 0;

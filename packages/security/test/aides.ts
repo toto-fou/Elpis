@@ -8,7 +8,7 @@ import type { UNREADABLE } from "@elpis/config";
 import { Base64DecodeError } from "../src/base64";
 import { InvalidToken } from "../src/chiffrement";
 import { MissingServiceTokenError } from "../src/identite";
-import { Utf8EncodeError } from "../src/outils";
+import { Utf8EncodeError } from "@elpis/common";
 import { brancherJournal } from "../src/ports";
 import type { Journal } from "../src/ports";
 

@@ -26,7 +26,7 @@ import {
   resolvePersonal,
   sharedId,
 } from "@elpis/mcp";
-import type { CacheSecretsMcp } from "@elpis/mcp";
+import type { CacheSecretsMcp, ConfigMcp } from "@elpis/mcp";
 
 import { tokenHex } from "../loop/ports";
 import { getChat, getChatPlanMode, setTitleIfDefault, upsertChat } from "../chat/stockage";
@@ -92,7 +92,7 @@ export interface TurnPlan {
   readonly selectedModel: string | null;
   readonly thinkingMode: boolean;
   readonly samplingOverride: Dict | null;
-  readonly activeMcpServers: Dict[];
+  readonly activeMcpServers: ConfigMcp[];
   /** Secrets MCP déchiffrés pendant ce tour (serveurs actifs, sous-agents), oubliés avec lui. */
   readonly secretsMcp: CacheSecretsMcp;
   /** RAG du tour : collections actives lisibles au début du tour (aucune = aucun outil `rag_*`), réglage et sources déjà numérotées. */
@@ -185,7 +185,7 @@ export async function agentMcpConfigs(
   settings: Pick<StoredSettings, "mcp_servers" | "shared_mcp_visible">,
   uid: number | null,
   cache?: CacheSecretsMcp,
-): Promise<Dict[]> {
+): Promise<ConfigMcp[]> {
   return resolveForAgents(base, settings, {
     confiance: uid !== null ? await confianceDe(base, uid) : false,
     proprietaire: uid,
@@ -227,19 +227,19 @@ async function resoudreServeurs(
   settings: StoredSettings,
   actifs: unknown[],
   cache: CacheSecretsMcp,
-): Promise<Dict[]> {
+): Promise<ConfigMcp[]> {
   const enConfiance = await confianceDe(base, uid);
   const visibles = new Set(
     (Array.isArray(settings.shared_mcp_visible) ? settings.shared_mcp_visible : []).filter(
       (v): v is string => typeof v === "string",
     ),
   );
-  const resolus: Dict[] = [];
+  const resolus: ConfigMcp[] = [];
   for (const srv of actifs) {
     if (!estDict(srv)) continue;
     const cats = srv["filter_categories"];
-    const avecCats = (cfg: Dict): Dict => {
-      if (cats !== null && cats !== undefined) cfg["filter_categories"] = cats;
+    const avecCats = (cfg: ConfigMcp): ConfigMcp => {
+      if (cats !== null && cats !== undefined) cfg.filter_categories = cats;
       return cfg;
     };
     if (!veritePy(srv["id"])) {
@@ -247,12 +247,12 @@ async function resoudreServeurs(
       if (ref !== null) resolus.push(ref);
       else if (veritePy(srv["manifest"])) {
         const cfg = resolveExternalCfg(strPy(srv["manifest"]));
-        if (cfg) resolus.push(avecCats(cfg as Dict));
+        if (cfg) resolus.push(avecCats(cfg));
       }
       continue;
     }
     const rid = sharedId(srv["id"]);
-    let cfg: Dict | null;
+    let cfg: ConfigMcp | null;
     if (rid !== null) {
       if (!visibles.has(strPy(srv["id"]))) continue;
       cfg = await resolveConfig(base, rid, { cache });
@@ -349,7 +349,7 @@ export async function prepareTurn(
 ): Promise<[TurnPlan, TurnResources, PersistBaseline]> {
   const base = dep.base;
   const brut = veritePy(data["messages"]) ? data["messages"] : [];
-  let actifs = "active_mcp_servers" in data ? data["active_mcp_servers"] : [];
+  const actifs = "active_mcp_servers" in data ? data["active_mcp_servers"] : [];
   let uiToolCats: string[] = [];
   let uiExtIds: string[] = [];
   for (const srv of Array.isArray(actifs) ? (actifs as unknown[]) : []) {
@@ -418,9 +418,9 @@ export async function prepareTurn(
   const settings = await readUserSettings(base, uid);
   const username = (await getUsernameById(base, uid)) || `user_${uid}`;
   const secretsMcp: CacheSecretsMcp = new Map();
-  if (veritePy(actifs))
-    actifs = await resoudreServeurs(base, uid, settings, Array.isArray(actifs) ? actifs : [], secretsMcp);
-  let activeMcpServers = (Array.isArray(actifs) ? actifs : []) as Dict[];
+  let activeMcpServers: ConfigMcp[] = veritePy(actifs)
+    ? await resoudreServeurs(base, uid, settings, Array.isArray(actifs) ? actifs : [], secretsMcp)
+    : [];
   const memoryOn = Boolean(config.MEMORY_ENABLED) && settings.memory_enabled;
   let agentsOn = Boolean(config.AGENTS_ENABLED) && settings.agents_enabled;
   if (agentsOn) {
@@ -478,12 +478,12 @@ export async function prepareTurn(
     }
   }
   const routineToolOn = mcpOn && !planMode && !ephemeral && settings.routine_tool_enabled;
-  const aServeurLocal = activeMcpServers.some((s) => estDict(s) && s["command"] === "DEFAULT_LOCAL_PYTHON");
+  const aServeurLocal = activeMcpServers.some((s) => s.command === "DEFAULT_LOCAL_PYTHON");
   if (
     !aServeurLocal &&
     (memoryOn || (mcpOn && agentsOn && !activeMcpServers.length) || (mcpOn && activeMcpServers.length))
   )
-    activeMcpServers = [...activeMcpServers, builtinClientCfg([]) as Dict];
+    activeMcpServers = [...activeMcpServers, builtinClientCfg([])];
   const baseSys = (config.SYSTEM_PROMPT_DEFAULT || "").trim();
   const userSys = settings.system_prompt.trim();
   const customSys = baseSys && userSys ? `${baseSys}\n\n---\n\n${userSys}` : baseSys || userSys;
@@ -525,7 +525,7 @@ export async function prepareTurn(
   const n = new Date();
   const today = `${EN_MONTHS[n.getMonth()]} ${n.getDate()}, ${n.getFullYear()}`;
   const skillsOn = activeMcpServers.some((s) => {
-    const fc = estDict(s) ? s["filter_categories"] : null;
+    const fc = s.filter_categories;
     return fc === null || fc === undefined || (Array.isArray(fc) && fc.includes("skill"));
   });
   let modelLabel = (target.model || selectedModel || "").trim();

@@ -2,7 +2,7 @@
 /** packages/skills/src/chemins.ts — fichiers à la pathlib et shutil de Python 3.13 (rglob, tri des chemins, resolve, relative_to, rmtree, copytree, move) pour la bibliothèque de skills. */
 import { cp, lstat, readdir, rename, rm, stat } from "node:fs/promises";
 
-import { comparePointsDeCode, ErreurPython, isErrno, journalDe, warnThrottled } from "@elpis/common";
+import { comparePointsDeCode, isErrno, journalDe, UnresolvablePathError, warnThrottled } from "@elpis/common";
 import { pyJoin, pyPath, realpathPy } from "@elpis/config";
 
 /** `PurePosixPath(p)` découpé : racine (`""`, `/` ou `//`) et noms. */
@@ -53,7 +53,7 @@ export function estSous(p: string, base: string): boolean {
   try {
     return partiesRelatives(realpathPy(p), realpathPy(base)) !== null;
   } catch (e) {
-    if (!(e instanceof ErreurPython || estErreurOs(e))) throw e;
+    if (!(e instanceof UnresolvablePathError || estErreurOs(e))) throw e;
     journalDe("skills").debug(`path outside base or unresolvable: ${e instanceof Error ? e.name : "error"}`);
     return false;
   }

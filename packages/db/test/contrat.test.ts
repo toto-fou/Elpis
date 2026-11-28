@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { setTimeout as attendre } from "node:timers/promises";
 
-import { ErreurPython, FlottantPy } from "@elpis/common";
+import { FlottantPy, Utf8EncodeError } from "@elpis/common";
 
 import { ErreurIntegrite, ErreurProgrammation, estTableAbsente } from "../src/index";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "../src/test";
@@ -106,9 +106,9 @@ describe.each(MOTEURS)("%s", (moteur) => {
     expect(await t.base.get("SELECT COUNT(*) AS n FROM k WHERE nom = 'tardive'")).toEqual({ n: 1 });
   });
 
-  it("demi-paire isolée : ValueError comme sqlite3, ProgrammingError comme psycopg ; rien d'écrit", async () => {
+  it("demi-paire isolée : refusée pour les deux moteurs ; rien d'écrit", async () => {
     const essai = t.base.run("INSERT INTO k(nom) VALUES (?)", [`é\u{1f600}x${String.fromCharCode(0xdc00)}`]);
-    await expect(essai).rejects.toThrow(moteur === "sqlite" ? ErreurPython : ErreurProgrammation);
+    await expect(essai).rejects.toThrow(Utf8EncodeError);
     await expect(essai).rejects.toThrow(
       "'utf-8' codec can't encode character '\\udc00' in position 3: surrogates not allowed",
     );

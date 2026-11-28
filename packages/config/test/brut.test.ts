@@ -6,7 +6,7 @@ import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, w
 import path from "node:path";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
-import { ErreurPython } from "@elpis/common";
+import { ErreurDecodage, UnresolvablePathError } from "@elpis/common";
 
 import {
   existePy,
@@ -167,8 +167,8 @@ describe("chemins à la Python", () => {
   });
 
   it("un octet nul ou une demi-paire UTF-16 lèvent ValueError comme os.lstat", () => {
-    expect(() => realpathPy("/tmp/a\0b")).toThrow(ErreurPython);
-    expect(() => realpathPy(`/tmp/x${String.fromCharCode(0xd800)}`)).toThrow(ErreurPython);
+    expect(() => realpathPy("/tmp/a\0b")).toThrow(UnresolvablePathError);
+    expect(() => realpathPy(`/tmp/x${String.fromCharCode(0xd800)}`)).toThrow(UnresolvablePathError);
   });
 
   it("les messages sont ceux de Python (position en points de code, chemin à demi-paire après un caractère hors BMP)", () => {
@@ -221,7 +221,7 @@ describe("lecture de texte", () => {
     writeFileSync(fichier, Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from("a\r\nb\rc\n")]));
     expect(lireTextePy(fichier)).toBe(`${String.fromCharCode(0xfeff)}a\nb\nc\n`);
     writeFileSync(fichier, Buffer.from([0x61, 0xff]));
-    expect(() => lireTextePy(fichier)).toThrow(ErreurPython);
+    expect(() => lireTextePy(fichier)).toThrow(ErreurDecodage);
     expect(() => lireTextePy(path.join(path.dirname(fichier), "absent"))).toThrow(
       expect.objectContaining({ code: "ENOENT" }),
     );

@@ -9,7 +9,7 @@ import {
   comparePointsDeCode,
   copieProfondePy,
   decoderUtf8,
-  encoderUtf8Py,
+  encodeUtf8Strict,
   ErreurDecodage,
   estAlnumPy,
   estDict,
@@ -344,7 +344,7 @@ export function validateCss(
 ): string {
   if (texte === null || texte === undefined) return "";
   if (typeof texte !== "string") throw new SkinError(`${fichier} : texte attendu.`);
-  if (encoderUtf8Py(texte).length > MAX_CSS_BYTES)
+  if (encodeUtf8Strict(texte).length > MAX_CSS_BYTES)
     throw new SkinError(`${fichier} : ${Math.floor(MAX_CSS_BYTES / 1024)} Ko au plus.`);
   if (texte.includes("\0")) throw new SkinError(`${fichier} : octet nul interdit.`);
   for (const m of texte.matchAll(ECHAPPEMENT)) {

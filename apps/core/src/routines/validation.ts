@@ -136,7 +136,7 @@ export function referencesMcp(mcp: unknown): Dict[] {
     if (!estDict(raw)) continue;
     const ref = clientBuiltinRef(raw);
     if (ref !== null) {
-      out.push(ref);
+      out.push({ ...ref });
       continue;
     }
     const entree: Dict = {};

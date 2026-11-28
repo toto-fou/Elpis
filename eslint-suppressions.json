@@ -6,27 +6,22 @@
   },
   "apps/core/src/accounts/aides.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/core/src/accounts/http-routes.ts": {
     "elpis/no-python-shim": {
-      "count": 6
+      "count": 1
     }
   },
   "apps/core/src/accounts/reglages.ts": {
     "elpis/no-python-shim": {
-      "count": 10
-    }
-  },
-  "apps/core/src/accounts/routes-jetons.ts": {
-    "elpis/no-python-shim": {
-      "count": 3
+      "count": 2
     }
   },
   "apps/core/src/accounts/routes.ts": {
     "elpis/no-python-shim": {
-      "count": 7
+      "count": 2
     }
   },
   "apps/core/src/accounts/suppression.ts": {

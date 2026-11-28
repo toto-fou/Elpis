@@ -33,7 +33,8 @@ import {
   mandatairesDuJournal,
 } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons, Reseau } from "@elpis/auth";
-import { bestEffort, decoderUtf8Py, HttpError, isErrno, veritePy, warnThrottled } from "@elpis/common";
+import { bestEffort, decoderUtf8Py, HttpError, isErrno, warnThrottled } from "@elpis/common";
+import { schemaCorpsChangementMotDePasse, schemaCorpsConnexion, schemaCorpsReglages } from "@elpis/contracts";
 import { config } from "@elpis/config";
 import type { Base } from "@elpis/db";
 import {
@@ -54,10 +55,8 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import {
   enteteSuppressionCookie,
   extensionImage,
-  getPy,
   netlocServeur,
   rejeterInterSite,
-  textePy,
   validerMotDePasse,
 } from "./aides";
 import { DebitConnexion } from "./debit-connexion";
@@ -73,14 +72,12 @@ import { reglagesAgents } from "../tools/builtin/task/reglages";
 import { agentTemplates } from "../tools/builtin/task/roster";
 import type { Famille } from "../routes";
 import {
-  corpsJson,
-  corpsJsonValeurs,
   enregistrerBorne,
   entete,
   entetesStat,
   lireFormulaire,
+  parseBody,
   reponseFichier,
-  reponseJsonPy,
   valeursFormulaire,
 } from "@elpis/http";
 import type { FichierRecu } from "@elpis/http";
@@ -171,12 +168,12 @@ async function secretAmorcage(fichier: string, journal: Journal): Promise<string
 /** `_bootstrap_mode` : « local » depuis la machine elle-même, « file » avec le mot de passe initial, sinon refus. */
 async function modeAmorcage(
   requete: FastifyRequest,
-  motDePasse: unknown,
+  motDePasse: string,
   dep: DependancesComptes,
 ): Promise<"local" | "file" | null> {
   if (estLocalDirect(requete.socket.remoteAddress, requete.headers)) return "local";
   const attendu = await secretAmorcage(join(dep.racine, "user_db", ".bootstrap_admin"), dep.journal);
-  return attendu && compareDigest(Buffer.from(textePy(motDePasse), "utf8"), Buffer.from(attendu, "utf8"))
+  return attendu && compareDigest(Buffer.from(motDePasse, "utf8"), Buffer.from(attendu, "utf8"))
     ? "file"
     : null;
 }
@@ -343,14 +340,10 @@ export function creerFamilleComptes(dep: DependancesComptes): Famille {
         acces: "public",
         corps: { limite: CORPS_CONNEXION_MAX },
         traiter: async (req) => {
-          const data = corpsJson(req);
-          if (data === null || typeof data !== "object" || Array.isArray(data))
-            throw new HttpError(400, "Corps JSON invalide : objet attendu");
-          const username = textePy(getPy(data, "username", null)).trim();
-          const brut = getPy(data, "password", null);
-          const motDePasse: unknown = veritePy(brut) ? brut : "";
-          if (!username || !veritePy(motDePasse)) throw new HttpError(400, "username/password required");
-          const secret = textePy(motDePasse);
+          const body = parseBody(req, schemaCorpsConnexion);
+          const username = body.username.trim();
+          const secret = body.password;
+          if (!username || secret === "") throw new HttpError(400, "username/password required");
           const ip = adresseClient(req, dep);
           const ua = entete(req, "user-agent") ?? null;
           const arrivee = maintenant(dep);
@@ -368,7 +361,7 @@ export function creerFamilleComptes(dep: DependancesComptes): Famille {
               lireReglagesAuth().local.mode === "admins" ? await getUser(base, username) : undefined;
             const refuseParMode = compte !== undefined && Number(compte.is_admin) !== 1;
             if (refuseParMode) {
-              if (secret.isWellFormed()) await completerCoutRefus(secret, null);
+              await completerCoutRefus(secret, null);
               await auditerRefusConnexion(base, { username, ip, userAgent: ua, raison: "local_disabled" });
             }
             uid = refuseParMode ? null : await verifyUser(base, username, secret);
@@ -377,7 +370,7 @@ export function creerFamilleComptes(dep: DependancesComptes): Famille {
               uid = await sousVerrouAmorcage(async () => {
                 const comptes = await getAllUsers(base);
                 const amorcage = comptes.length === 0 && username.toLowerCase() === "admin";
-                const mode = amorcage ? await modeAmorcage(req, motDePasse, dep) : null;
+                const mode = amorcage ? await modeAmorcage(req, secret, dep) : null;
                 if (amorcage && mode) {
                   const cree = await createUser(base, username, secret, {
                     isAdmin: 1,
@@ -516,10 +509,10 @@ export function creerFamilleComptes(dep: DependancesComptes): Famille {
         traiter: async (req) => {
           const uid = utilisateur(req);
           rejeterInterSite((nom) => entete(req, nom), netlocServeur(req));
-          const data = corpsJson(req);
-          const nouveau = getPy(data, "new_password", null);
-          const ancien = getPy(data, "old_password", null);
-          if (!veritePy(nouveau)) throw new HttpError(400, "Mot de passe requis");
+          const body = parseBody(req, schemaCorpsChangementMotDePasse);
+          const motDePasse = body.new_password;
+          const ancien = body.old_password ?? "";
+          if (motDePasse === "") throw new HttpError(400, "Mot de passe requis");
           const moi = await ligneUtilisateur(base, uid);
           if (!moi) throw new HttpError(404, "Utilisateur non trouvé");
           const refuser = (reason: string, e: HttpError): never => {
@@ -532,13 +525,12 @@ export function creerFamilleComptes(dep: DependancesComptes): Famille {
               new HttpError(403, "Votre mot de passe est géré par votre organisation."),
             );
           if (!aMotDePasseLocal(moi)) refusGere();
-          if (!veritePy(ancien)) {
+          if (ancien === "") {
             if (!mustChangePassword(moi.must_change_pwd))
               refuser("missing_old_password", new HttpError(400, "Ancien mot de passe requis"));
-          } else if ((await verifyUser(base, String(moi.username), textePy(ancien))) === null) {
+          } else if ((await verifyUser(base, String(moi.username), ancien)) === null) {
             refuser("bad_old_password", new HttpError(400, "Ancien mot de passe incorrect"));
           }
-          const motDePasse = textePy(nouveau);
           try {
             validerMotDePasse(motDePasse, dep.auth.config());
           } catch (e) {
@@ -648,8 +640,11 @@ export function creerFamilleComptes(dep: DependancesComptes): Famille {
         chemin: "/api/settings",
         processus: ["main", "admin"],
         acces: "session",
-        traiter: async (req, rep) =>
-          reponseJsonPy(rep, await lireReglages(base, utilisateur(req), dep.journal, dep.mode), SANS_CACHE),
+        traiter: async (req, rep) => {
+          const document = await lireReglages(base, utilisateur(req), dep.journal, dep.mode);
+          void rep.headers(SANS_CACHE);
+          return document;
+        },
       },
       {
         methode: "PUT",
@@ -657,11 +652,18 @@ export function creerFamilleComptes(dep: DependancesComptes): Famille {
         processus: ["main", "admin"],
         acces: "session",
         traiter: async (req) => {
-          await ecrireReglages(base, utilisateur(req), corpsJsonValeurs(req), dep.mode, dep.journal, {
-            userId: req.utilisateur?.id ?? null,
-            username: req.utilisateur?.username ?? null,
-            ip: adresseClient(req, dep),
-          });
+          await ecrireReglages(
+            base,
+            utilisateur(req),
+            parseBody(req, schemaCorpsReglages),
+            dep.mode,
+            dep.journal,
+            {
+              userId: req.utilisateur?.id ?? null,
+              username: req.utilisateur?.username ?? null,
+              ip: adresseClient(req, dep),
+            },
+          );
           return { ok: true };
         },
       },

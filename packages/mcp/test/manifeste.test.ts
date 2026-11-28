@@ -103,7 +103,6 @@ const journal = capturerJournal();
 /** Racine temporaire : schéma sous `docs/schemas/`, puis les fichiers donnés. */
 function racineTemporaire(fichiers: Record<string, string>): string {
   const racine = mkdtempSync(path.join(tmpdir(), "elpis-vec-mcp-"));
-  mkdirSync(path.join(racine, "docs", "schemas"), { recursive: true });
   for (const [rel, contenu] of Object.entries(fichiers)) {
     const p = path.join(racine, rel);
     mkdirSync(path.dirname(p), { recursive: true });
@@ -256,7 +255,7 @@ const ENTRY_LOT: Record<string, { refused?: true; warnings: string[] }> = {
   cmd: {
     refused: true,
     warnings: [
-      "cmd : entry skipped — cmd/args/2 : Invalid input; cmd/args/3 : Invalid input; cmd/args/4 : Invalid input; cmd/args/5 : Invalid input",
+      "cmd : entry skipped — cmd/args/3 : expected text or a number; cmd/args/4 : expected text or a number; cmd/args/5 : expected text or a number",
     ],
   },
   "args-texte": {
@@ -269,6 +268,7 @@ const ENTRY_LOT: Record<string, { refused?: true; warnings: string[] }> = {
     refused: true,
     warnings: ["args-int : entry skipped — args-int/args : Invalid input: expected array, received number"],
   },
+  "type-alias": { warnings: ["type-alias/type : read in lower case"] },
   "type-inconnu": {
     warnings: [
       'type-inconnu/type : ignored (Invalid option: expected one of "http"|"streamable-http"|"streamable_http"|"streamablehttp"|"sse"|"stdio"|"inprocess"|"in-process"|"remote"|"local")',
@@ -276,7 +276,15 @@ const ENTRY_LOT: Record<string, { refused?: true; warnings: string[] }> = {
   },
   "role-inconnu": {
     warnings: [
+      "role-inconnu/x-elpis/role : read in lower case",
       'role-inconnu/x-elpis/role : ignored (Invalid option: expected one of "toolhost"|"app"|"external")',
+    ],
+  },
+  "role-maj": { warnings: ["role-maj/x-elpis/role : read in lower case"] },
+  identite: {
+    warnings: [
+      "identite/x-elpis/identity : read in lower case",
+      "identite : identity=meta refusée pour un serveur externe → token",
     ],
   },
   "identite-inconnue": {
@@ -291,7 +299,9 @@ const ENTRY_LOT: Record<string, { refused?: true; warnings: string[] }> = {
   divers: {
     refused: true,
     warnings: [
-      "divers : entry skipped — divers/headers : Invalid input: expected record, received array; divers/env/L : Invalid input; divers/enabled : Invalid input: expected boolean, received number",
+      "divers/headers/1 : pair ignored (expected a text name and a text, number or empty value)",
+      "divers/headers : pair list read as a table",
+      "divers : entry skipped — divers/env/L : Invalid input; divers/enabled : Invalid input: expected boolean, received number",
     ],
   },
   "xelpis-pas-dict": {
@@ -303,19 +313,10 @@ const ENTRY_LOT: Record<string, { refused?: true; warnings: string[] }> = {
 };
 
 /** Scenario rows the manifest schema lot changes on purpose (vector data untouched): each patches what the vector expects. */
-const PER_ENTRY_MAPS = ["entrees", "client_cfg", "endpoints", "resolve_external_cfg"];
 function setMessages(v: Dict, warnings: string[], errors: string[]): void {
   const pub = v["public"] as Dict;
   pub["warnings"] = warnings;
   pub["errors"] = errors;
-}
-function dropEntry(v: Dict, name: string): void {
-  for (const map of PER_ENTRY_MAPS) delete (v[map] as Dict)[name];
-  const pub = v["public"] as Dict;
-  pub["servers"] = (pub["servers"] as Dict[]).filter((e) => e["name"] !== name);
-  for (const list of ["externals", "default_on_externals"])
-    v[list] = (v[list] as string[]).filter((n) => n !== name);
-  (v["get"] as Dict)[name] = null;
 }
 function withoutServePort(v: unknown): unknown {
   if (Array.isArray(v)) return v.map(withoutServePort);
@@ -330,15 +331,18 @@ function withoutServePort(v: unknown): unknown {
 const SCHEMA_LOT: Record<string, (v: Dict) => Dict> = {
   sans_fichier_sse_extras: (v) => {
     const pub = v["public"] as Dict;
-    pub["warnings"] = [...(pub["warnings"] as string[]), "mcp.local_servers/casse : ignored (not an object)"];
+    pub["warnings"] = [
+      ...(pub["warnings"] as string[]),
+      "mcp.local_servers/casse : ignored (not an object)",
+      "meteo : unknown key ignored (expose_opencode)",
+    ];
     return v;
   },
   fichier_monolithique: (v) => {
-    dropEntry(v, "local");
     setMessages(
       v,
       [
-        "local : entry skipped — local/env : Invalid input: expected record, received array",
+        "local/env : pair list read as a table",
         'remote/x-elpis/role : ignored (Invalid option: expected one of "toolhost"|"app"|"external")',
         "remote : identity=meta refusée pour un serveur externe → token",
         "casse : entrée ignorée (pas un objet)",
@@ -365,10 +369,9 @@ const SCHEMA_LOT: Record<string, (v: Dict) => Dict> = {
   },
   fichier_servers_vscode: (v) => {
     const pub = v["public"] as Dict;
-    pub["version"] = 1;
     setMessages(
       v,
-      [...(pub["warnings"] as string[]), "version : ignored (expected a whole number, 1 or more)"],
+      [...(pub["warnings"] as string[]), "version : whole number written as text, read as a number"],
       [],
     );
     return v;

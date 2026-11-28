@@ -19,6 +19,9 @@ import {
   reload,
 } from "../src";
 import {
+  ENTRY_TOLERATED,
+  HOST_TOLERATED,
+  PLACEMENT_TOLERATED,
   hostSchema,
   manifestJsonSchema,
   placementSchema,
@@ -120,19 +123,19 @@ describe("what the file may hold: refused items, tolerated problems", () => {
       },
     ],
     [
-      "version and placement strategy fall back with a warning",
+      "a bad placement strategy is dropped with a warning; a whole number written as text is read as that number",
       { version: "1", mcpServers: { x: { url: "u" } }, placement: { strategy: "random" } },
       {
         errors: [],
         warnings: [
           'placement/strategy : ignored (Invalid option: expected one of "single"|"by_user"|"by_family")',
-          "version : ignored (expected a whole number, 1 or more)",
+          "version : whole number written as text, read as a number",
         ],
         servers: ["x"],
       },
     ],
     [
-      "no root key, a root key that is not an object, both keys",
+      "a root key that is not an object",
       { mcpServers: [] },
       { errors: ["mcpServers doit être un objet nom → serveur"], warnings: [], servers: [] },
     ],
@@ -174,6 +177,61 @@ describe("what the file may hold: refused items, tolerated problems", () => {
   });
 });
 
+describe("what was declared counts, readable or not", () => {
+  const TH = (families: string[]): Dict => ({
+    url: "http://h/mcp",
+    "x-elpis": { role: "toolhost", families },
+  });
+
+  it("a refused toolhost does not make the remaining one the single toolhost", () => {
+    const m = load({
+      mcpServers: {
+        good: { url: "http://h/mcp", "x-elpis": { role: "toolhost" } },
+        bad: { ...TH(["fs"]), enabled: "no" },
+      },
+    });
+    expect(m.servers.get("good")?.families).toEqual([]);
+    expect(m.declaresToolhost()).toBe(true);
+  });
+
+  it("entries declared and none readable: nothing is served, with a trace", () => {
+    const m = load({ mcpServers: { bad: { ...TH(["fs"]), enabled: "no" } } });
+    expect(m.toolhostFamilies()).toEqual([]);
+    expect(m.families()).toEqual([]);
+    expect(m.warnings).toContain("toolhost entries are declared but none can be read: no family is served");
+  });
+
+  it("nothing declared at all keeps the default of every family", () => {
+    expect(load({ mcpServers: {} }).families().length).toBeGreaterThan(0);
+  });
+});
+
+describe("tables written as pair lists", () => {
+  it("headers, env and fallback env read as tables, an empty list as no entries", () => {
+    const warnings: string[] = [];
+    const e = normalizeEntry(
+      "n",
+      {
+        url: "http://h",
+        headers: [{ name: "A", value: "1" }],
+        env: [],
+        "x-elpis": { fallback: { command: "c", env: [{ name: "K", value: 2 }] } },
+      },
+      warnings,
+    );
+    expect(e?.headers).toEqual({ A: "1" });
+    expect(e?.env).toEqual({});
+    expect(e?.fallback?.env).toEqual({ K: "2" });
+  });
+
+  it("an env variable named like a tolerated key is kept", () => {
+    expect(normalizeEntry("n", { command: "c", env: { type: "x", serve: "y" } }, [])?.env).toEqual({
+      type: "x",
+      serve: "y",
+    });
+  });
+});
+
 describe("command line words", () => {
   const entry = (extra: Dict): ReturnType<typeof normalizeEntry> =>
     normalizeEntry("n", { command: "c", ...extra }, []);
@@ -183,8 +241,22 @@ describe("command line words", () => {
     expect(entry({ env: { A: 1, B: null, C: "t" } })?.env).toEqual({ A: "1", C: "t" });
   });
 
+  it("a decimal number is read as its text, with a warning", () => {
+    const warnings: string[] = [];
+    expect(
+      normalizeEntry("n", { command: "c", args: ["--ratio", 0.5], env: { A: 1.25 } }, warnings),
+    ).toMatchObject({
+      args: ["--ratio", "0.5"],
+      env: { A: "1.25" },
+    });
+    expect(warnings).toEqual([
+      "n/args/1 : decimal number read as its text",
+      "n/env/A : decimal number read as its text",
+    ]);
+  });
+
   it("no Python spelling reaches a command line", () => {
-    for (const bad of [true, false, 1.5, Number.NaN, Infinity, null, { a: 1 }, ["a"]]) {
+    for (const bad of [true, false, Number.NaN, Infinity, null, { a: 1 }, ["a"]]) {
       const warnings: string[] = [];
       expect(normalizeEntry("n", { command: "c", args: ["a", bad] }, warnings), String(bad)).toBeNull();
       expect(warnings[0]).toContain("n/args/1");
@@ -214,9 +286,39 @@ describe("hosts: resolution and tombstones", () => {
   });
 
   it("a placement block that cannot be read chooses no host implicitly", () => {
-    const m = load({ mcpServers: SERVERS, toolHosts: { a: { url: "http://a" } }, placement: { host: 5 } });
+    const m = load({ mcpServers: SERVERS, toolHosts: { a: { url: "http://a" } }, placement: { host: true } });
     expect(m.host()).toEqual({});
     expect(m.host("a")).toEqual({ url: "http://a" });
+  });
+
+  it("a host or a placement that is not an object leaves a tombstone like an unreadable one", () => {
+    const m = load({
+      mcpServers: SERVERS,
+      toolHosts: { main: "text", other: { url: "http://other", token: "t" } },
+    });
+    expect(m.host()).toEqual({});
+    expect(m.hostToken()).toBe("");
+    const p = load({ mcpServers: SERVERS, toolHosts: { a: { url: "http://a" } }, placement: ["a"] });
+    expect(p.host()).toEqual({});
+    expect(p.host("a")).toEqual({ url: "http://a" });
+  });
+
+  it("a whole-number placement host is read as its digits", () => {
+    const m = load({
+      mcpServers: SERVERS,
+      toolHosts: { "5": { url: "http://five" }, a: { url: "http://a" } },
+      placement: { host: 5 },
+    });
+    expect(m.host()).toEqual({ url: "http://five" });
+    expect(m.warnings).toContain("placement/host : whole number read as its digits");
+  });
+
+  it("serve transports are read in lower case and under their known spelling", () => {
+    const m = load({
+      mcpServers: SERVERS,
+      toolHosts: { a: { url: "http://a", serve: { transports: ["HTTP", "streamable_http", "SSE"] } } },
+    });
+    expect(m.host("a").serve?.transports).toEqual(["http", "streamable-http", "sse"]);
   });
 
   it("a host that is not declared keeps falling to main, then to the first declared", () => {
@@ -360,17 +462,17 @@ function generator(seed: number): () => unknown {
 
 describe("proofs on arbitrary values", () => {
   const schemas = [
-    ["server entry", serverEntrySchema],
-    ["host", hostSchema],
-    ["placement", placementSchema],
+    ["server entry", serverEntrySchema, ENTRY_TOLERATED],
+    ["host", hostSchema, HOST_TOLERATED],
+    ["placement", placementSchema, PLACEMENT_TOLERATED],
   ] as const;
-  for (const [name, schema] of schemas)
+  for (const [name, schema, tolerated] of schemas)
     it(`${name}: 10000 values give a value that satisfies the schema or a refusal, and are never mutated`, () => {
       const next = generator(name.length * 7919);
       for (let i = 0; i < 10000; i++) {
         const v = next();
         const before = structuredClone(v);
-        const out = readItem(schema, v, ["n"]);
+        const out = readItem(schema, v, ["n"], tolerated);
         expect(v).toEqual(before);
         if (out.ok) expect(schema.safeParse(out.value).success).toBe(true);
         else expect(out.reasons.length).toBeGreaterThan(0);

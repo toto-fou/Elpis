@@ -371,6 +371,28 @@ describe.skipIf(!PYTHON)("outils fs : vrai agent, sans conteneur", () => {
     }
   });
 
+  it("edit_file multi: a long integer inside an edit reads as its nearest number (as before), on a CRLF file too", async () => {
+    writeFileSync(travail("l.txt"), "un\ndeux\n");
+    writeFileSync(travail("lc.txt"), "un\r\ndeux\r\n");
+    const { c, fermer } = await client();
+    try {
+      for (const [file, after] of [
+        ["l.txt", "UN\n"],
+        ["lc.txt", "UN\r\n"],
+      ] as const) {
+        const r = await appeler(c, "edit_file", {
+          path: file,
+          action: "multi",
+          edits: [{ action: "replace", start_line: 1, end_line: 2 ** 64, content: "UN\n" }],
+        });
+        expect(r, file).toMatchObject({ ok: true });
+        expect(readFileSync(travail(file), "utf8"), file).toBe(after);
+      }
+    } finally {
+      await fermer();
+    }
+  });
+
   it("list_files : liste, glob, détails, recherche, fichier, résumé, curseur", async () => {
     mkdirSync(travail("src/sub"), { recursive: true });
     mkdirSync(travail("node_modules/x"), { recursive: true });

@@ -31,9 +31,12 @@ import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import { InitializeRequestSchema, LATEST_PROTOCOL_VERSION } from "@modelcontextprotocol/sdk/types.js";
 import type { ServerNotification, ServerRequest, ServerResult } from "@modelcontextprotocol/sdk/types.js";
 import * as z from "zod/v4";
+import type { output } from "zod";
 
 import { validerArguments } from "./arguments";
 import type { Signature } from "./arguments";
+import { parseToolArguments } from "./tool-arguments-schema";
+import type { ToolArgumentsSchema } from "./tool-arguments-schema";
 import { avecJeton, NIVEAUX_JOURNAL } from "./contexte";
 import type { ContexteAppel, JetonAcces, NiveauJournal, OptionsJournal } from "./contexte";
 import { tokenIdentity } from "./boite";
@@ -120,6 +123,19 @@ export interface DefinitionOutil {
   readonly traiter: (args: Dict, ctx: ContexteAppel, brut: Dict) => unknown;
 }
 
+/** A tool whose own schema reads its arguments: `traiter` gets the parsed value (method syntax lets tools of different schemas share one registry; `typedToolFromGolden` pairs each handler with its schema). */
+export interface TypedToolDefinition<S extends ToolArgumentsSchema = ToolArgumentsSchema> {
+  readonly nom: string;
+  readonly famille: string;
+  /** The `Tool` object published to the model, as the golden freezes it. */
+  readonly definition: Dict;
+  readonly arguments: S;
+  traiter(args: output<S>, ctx: ContexteAppel, raw: Dict): unknown;
+}
+
+/** A tool of a family: read by its own argument schema, or by its Pydantic-lax signature. */
+export type ToolDefinition = DefinitionOutil | TypedToolDefinition;
+
 /** Ressource à gabarit d'URI d'une famille (`@mcp.resource("chart://{username}/{chart_id}")`) : lue en texte. */
 export interface DefinitionRessource {
   readonly nom: string;
@@ -133,7 +149,7 @@ export interface DefinitionRessource {
 /** Une famille d'une vague d'enregistrement : nom, outils et ressources à gabarit d'URI (facultatives). */
 export type FamilleAEnregistrer = readonly [
   string,
-  readonly DefinitionOutil[],
+  readonly ToolDefinition[],
   (readonly DefinitionRessource[])?,
 ];
 
@@ -314,7 +330,7 @@ function contenus(v: unknown): Dict[] {
 
 /** Résultat brut de l'outil → `CallToolResult` (enveloppe `result`, validation de la sortie comme le SDK Python). */
 function resultatAppel(
-  outil: DefinitionOutil,
+  outil: ToolDefinition,
   valeur: unknown,
   valideur: (sc: unknown) => string | null,
 ): Dict {
@@ -344,6 +360,17 @@ function resultatAppel(
   return { content: blocs, structuredContent: structure as Dict, isError: false };
 }
 
+/** A handler's own failure becomes the tool error the model reads; an `ErreurOutil` passes as it is. */
+async function runHandler(name: string, handler: () => unknown): Promise<unknown> {
+  try {
+    return await handler();
+  } catch (e) {
+    if (e instanceof ErreurOutil) throw e;
+    log().error(`Error calling tool '${name}'`, e);
+    throw new ErreurOutil(`Error calling tool ${reprPy(name)}: ${messageErreur(e)}`);
+  }
+}
+
 function messageErreur(e: unknown): string {
   if (e instanceof Error) return e.message;
   return strPy(e);
@@ -361,7 +388,7 @@ export class ServeurOutils {
   private readonly concurrence: LimiteConcurrence | null;
   private readonly eteintsVoulus: (() => Iterable<string>) | null;
   private readonly rappel: PortRappelIdentite | null;
-  private readonly outils = new Map<string, DefinitionOutil>();
+  private readonly outils = new Map<string, ToolDefinition>();
   private readonly ressources: DefinitionRessource[] = [];
   private readonly familles = new Set<string>();
   private readonly eteints = new Set<string>();
@@ -387,7 +414,7 @@ export class ServeurOutils {
   /** `register_family_on` : famille connue, une seule fois ; un nom d'outil déjà pris lève (FastMCP refuserait). */
   enregistrerFamille(
     famille: string,
-    outils: readonly DefinitionOutil[],
+    outils: readonly ToolDefinition[],
     ressources: readonly DefinitionRessource[] = [],
   ): boolean {
     return this.enregistrerFamilles([[famille, outils, ressources]]).length > 0;
@@ -408,7 +435,7 @@ export class ServeurOutils {
 
   private ajouterFamille(
     famille: string,
-    outils: readonly DefinitionOutil[],
+    outils: readonly ToolDefinition[],
     ressources: readonly DefinitionRessource[],
   ): boolean {
     if (!FAMILY_NAMES.includes(famille)) throw new Error(`famille d'outils inconnue : ${famille}`);
@@ -525,7 +552,7 @@ export class ServeurOutils {
     return ident;
   }
 
-  private valideur(outil: DefinitionOutil): (sc: unknown) => string | null {
+  private valideur(outil: ToolDefinition): (sc: unknown) => string | null {
     let v = this.valideurs.get(outil.nom);
     if (v === undefined) {
       const schema = outil.definition["outputSchema"];
@@ -543,25 +570,30 @@ export class ServeurOutils {
     return v;
   }
 
-  /** Cœur de l'appel : validation des arguments, traitement, conversion du résultat (erreurs rendues en `isError`). */
-  private async executer(outil: DefinitionOutil, recus: Dict, ctx: ContexteAppel): Promise<Dict> {
+  /** One call: arguments read (by the tool's schema, else by its signature), handler, result converted (failures given back as `isError`). */
+  private async executer(outil: ToolDefinition, recus: Dict, ctx: ContexteAppel): Promise<Dict> {
     const args = nonFinisEnNul(recus) as Dict;
-    const r = validerArguments(
-      {
-        fonction: outil.fonction ?? outil.nom,
-        parametres: outil.signature,
-        ...(outil.motsClesSeuls ? { motsClesSeuls: true } : {}),
-      },
-      args,
-    );
-    if (!r.ok) throw new ErreurOutil(r.texte);
     let valeur: unknown;
-    try {
-      valeur = await outil.traiter(restaurerArgsOutil(outil.nom, r.valeurs), ctx, args);
-    } catch (e) {
-      if (e instanceof ErreurOutil) throw e;
-      log().error(`Error calling tool '${outil.nom}'`, e);
-      throw new ErreurOutil(`Error calling tool ${reprPy(outil.nom)}: ${messageErreur(e)}`);
+    if ("arguments" in outil) {
+      const parsed = parseToolArguments(outil.nom, outil.arguments, args);
+      valeur = parsed.ok
+        ? await runHandler(outil.nom, () =>
+            outil.traiter(restaurerArgsOutil(outil.nom, parsed.value), ctx, args),
+          )
+        : parsed.refusal;
+    } else {
+      const r = validerArguments(
+        {
+          fonction: outil.fonction ?? outil.nom,
+          parametres: outil.signature,
+          ...(outil.motsClesSeuls ? { motsClesSeuls: true } : {}),
+        },
+        args,
+      );
+      if (!r.ok) throw new ErreurOutil(r.texte);
+      valeur = await runHandler(outil.nom, () =>
+        outil.traiter(restaurerArgsOutil(outil.nom, r.valeurs), ctx, args),
+      );
     }
     if (estEnveloppeErreur(valeur)) throw new ErreurOutil(pyJsonDumps(valeur, { ensureAscii: false }));
     if (valeur instanceof ResultatBrut && estEnveloppeErreur(valeur.structuredContent))
@@ -574,10 +606,10 @@ export class ServeurOutils {
     nom: string,
     args: Dict,
     requete: ContexteRequete,
-    fabriquerCtx: (outil: DefinitionOutil) => ContexteAppel,
+    fabriquerCtx: (outil: ToolDefinition) => ContexteAppel,
   ): Promise<Dict> {
     if (!this.appelable(nom, requete)) throw new ErreurProtocole(-32602, `Unknown tool: ${reprPy(nom)}`);
-    const outil = this.outils.get(nom) as DefinitionOutil;
+    const outil = this.outils.get(nom) as ToolDefinition;
     const ctx = fabriquerCtx(outil);
     return avecJeton(requete.jeton, async () => {
       let ident: Identity | null;

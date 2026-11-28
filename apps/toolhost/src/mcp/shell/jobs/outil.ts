@@ -25,6 +25,7 @@ import { PatternError } from "../../fs/pattern";
 import { ENV_BASE } from "../pont";
 import type { VeilleurJobs } from "./veilleur";
 import { bestEffortQuiet } from "../../../best-effort";
+import type { ShellJobArguments } from "../shell-arguments-schema";
 import { redactedCause } from "../../../redacted-cause";
 
 export const MAX_DECLENCHEURS = 6;
@@ -62,22 +63,6 @@ export const reglagesShellJob = {
   repriseEtatMs: 2_000,
   graceKillS: 5,
 };
-
-/** Arguments validés de `shell_job` (signature du golden). */
-export interface ArgsJob {
-  readonly action: "start" | "status" | "logs" | "kill" | "list";
-  readonly command: string;
-  readonly cwd: string | null;
-  readonly env: Readonly<Record<string, string>>;
-  readonly label: string;
-  readonly wake_on: readonly string[];
-  readonly resume_note: string;
-  readonly wake: boolean;
-  readonly job_id: string;
-  readonly tail: number;
-  readonly grep: string;
-  readonly signal: "TERM" | "KILL" | "INT";
-}
 
 /** Rappels au core dont se sert l'outil (`ClientRappel`). */
 export interface PortRappelJobs {
@@ -397,7 +382,7 @@ export interface Lance {
 
 /** Démarrage partagé par `shell_job` et `execute_shell(on_timeout)` : validation, enregistrement au core, lancement par l'agent (réponse perdue : fiche relue, jamais de second lancement), état confirmé, veille du compte ; un refus est rendu en enveloppe. */
 export async function lancer(
-  args: Pick<ArgsJob, "command" | "cwd" | "env" | "label" | "wake_on" | "resume_note" | "wake">,
+  args: Pick<ShellJobArguments, "command" | "cwd" | "env" | "label" | "wake_on" | "resume_note" | "wake">,
   a: AppuisJobs,
   compte: CompteSigne,
   chatId: string,
@@ -515,7 +500,7 @@ export function chaineDeReveils(reg: Dict): Dict {
 
 /** `start` : lancement partagé, puis réponse de l'outil. */
 async function demarrer(
-  args: ArgsJob,
+  args: ShellJobArguments,
   a: AppuisJobs,
   compte: CompteSigne,
   chatId: string,
@@ -579,7 +564,12 @@ async function jobDuChat(
 }
 
 /** `kill` : groupe du job et processus marqués arrêtés par l'agent (`by: "agent"`, JB-12). */
-async function tuer(args: ArgsJob, a: AppuisJobs, compte: CompteSigne, chatId: string): Promise<Dict> {
+async function tuer(
+  args: ShellJobArguments,
+  a: AppuisJobs,
+  compte: CompteSigne,
+  chatId: string,
+): Promise<Dict> {
   await jobDuChat(a, compte, chatId, args.job_id);
   let r: Dict;
   try {
@@ -649,7 +639,12 @@ function entree(j: Dict, f: Dict | undefined): Dict {
 }
 
 /** `status` (un job, ou ceux de la conversation) et `list` : registre du core et fiches de l'agent. */
-async function etat(args: ArgsJob, a: AppuisJobs, compte: CompteSigne, chatId: string): Promise<Dict> {
+async function etat(
+  args: ShellJobArguments,
+  a: AppuisJobs,
+  compte: CompteSigne,
+  chatId: string,
+): Promise<Dict> {
   const un = args.action === "status" && args.job_id !== "";
   const liste = await jobsDuChat(a, compte, chatId);
   if (liste === null) return REGISTRE_MUET();
@@ -680,7 +675,12 @@ function vue(ligne: string): [string, boolean] {
 }
 
 /** `logs` : fin du journal (`tail`) ou lignes qui contiennent `grep`, 4 Ko au plus (B-04), chemin du journal complet. */
-async function lire(args: ArgsJob, a: AppuisJobs, compte: CompteSigne, chatId: string): Promise<Dict> {
+async function lire(
+  args: ShellJobArguments,
+  a: AppuisJobs,
+  compte: CompteSigne,
+  chatId: string,
+): Promise<Dict> {
   await jobDuChat(a, compte, chatId, args.job_id);
   const rel = `.bg/job-${args.job_id}.log`;
   let agent: AgentJobs;
@@ -784,7 +784,7 @@ export async function compteDuChat(
 }
 
 /** `shell_job` : actions start, status, logs, kill, list ; erreurs rendues en enveloppe, jamais levées. */
-export async function shellJob(args: ArgsJob, ctx: ContexteAppel, a: AppuisJobs): Promise<Dict> {
+export async function shellJob(args: ShellJobArguments, ctx: ContexteAppel, a: AppuisJobs): Promise<Dict> {
   try {
     const c = await compteDuChat(ctx, a);
     if (c === null) return PAS_ICI();

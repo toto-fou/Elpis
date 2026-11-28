@@ -27,3 +27,17 @@ export { HTTP_MOUNT_PATH, MESSAGES_PATH, serialiserMessage, ServiceMcpHttp, SSE_
 export type { OptionsRequete, OptionsServiceHttp, TransformationEntetes } from "./http";
 export * from "./memoire";
 export * from "./goldens";
+export {
+  boolean,
+  checkArgumentNames,
+  choice,
+  forwarded,
+  integer,
+  invalidArguments,
+  list,
+  map,
+  number,
+  parseToolArguments,
+  text,
+} from "./tool-arguments-schema";
+export type { ArgumentIssue, ToolArgumentsSchema } from "./tool-arguments-schema";

@@ -36,6 +36,11 @@ describe("size limits from the environment", () => {
     expect((await limits())[0]).toBe(expected);
   });
 
+  it("a stored zero is the limit, not the default", async () => {
+    vi.stubEnv("SKILL_ZIP_MAX_FILES", "0");
+    expect((await limits())[3]).toBe(0);
+  });
+
   const DEFAULT_FORMS = ["", "  ", "12abc", "1.5", "1e3", "abc", "0x10", "1_000"];
   it.each(DEFAULT_FORMS)("%j gives the default", async (text) => {
     vi.stubEnv("SKILL_ZIP_MAX_FILES", text);

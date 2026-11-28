@@ -42,6 +42,16 @@ const toolCallFragmentSchema = z.object({
 });
 export type ToolCallFragment = z.infer<typeof toolCallFragmentSchema>;
 
+const wholeToolCallsSchema = z.array(toolCallFragmentSchema).nullish();
+
+/** The `tool_calls` of a non-stream reply message, read as the stream reads them: an id, name or arguments of the wrong type throws `ProviderEventError`. */
+export function assertToolCallsReadable(toolCalls: unknown): void {
+  const parsed = wholeToolCallsSchema.safeParse(toolCalls);
+  if (parsed.success) return;
+  const at = issuePath(parsed.error.issues);
+  throw new ProviderEventError(`choices.0.message.tool_calls is malformed${at ? ` at ${at}` : ""}`);
+}
+
 const choiceSchema = z.object({
   finish_reason: nullishText,
   id_slot: loggedInteger,

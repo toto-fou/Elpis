@@ -30,6 +30,27 @@ export function contentParts(m: unknown): readonly unknown[] | null {
   return Array.isArray(c) ? c : null;
 }
 
+/** A `content` value as text: the text itself, or the text of each part of a multimodal list (a bare string is a part); anything else is no text. */
+export function contentText(content: unknown): string {
+  if (Array.isArray(content))
+    return content
+      .map((part: unknown) => (typeof part === "string" ? part : (partText(part) ?? "")))
+      .join("");
+  return typeof content === "string" ? content : "";
+}
+
+/** Text of a message: its text content, or the text parts of a multimodal list joined by `separator`; no text otherwise. */
+export function messageText(m: unknown, separator: string): string {
+  const text = textContent(m);
+  if (text !== null) return text;
+  const texts: string[] = [];
+  for (const part of contentParts(m) ?? []) {
+    const t = partText(part);
+    if (t !== null) texts.push(t);
+  }
+  return texts.join(separator);
+}
+
 /** A content that holds nothing: absent, `null`, `""` or an empty list of parts. */
 export function isEmptyContent(c: unknown): boolean {
   return c === undefined || c === null || c === "" || (Array.isArray(c) && c.length === 0);

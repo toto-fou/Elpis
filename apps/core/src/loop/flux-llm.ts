@@ -11,7 +11,6 @@ import {
   pyJsonDumps,
   safeSlice,
   strPy,
-  veritePy,
   warnThrottled,
   trimEndChars,
 } from "@elpis/common";
@@ -36,6 +35,7 @@ import {
   noteAliveSignal,
   resumeRequest,
 } from "../llm/providers/llama-flux";
+import { assertToolCallsReadable } from "../llm/providers/openai-chunk-schema";
 import { buildLlamaPayload, consumeLlamaSse, SseStreamResult } from "../llm/providers/llamacpp";
 import * as oai from "../llm/providers/openai-compat";
 import { bornerLongueurALaFenetre } from "../llm/constantes";
@@ -49,6 +49,7 @@ import {
   sanitizeReasoningEffort,
 } from "../llm/parametres";
 import { disjoncteur } from "../llm/ports";
+import { contentText, textContent } from "../context/history-message";
 import { aDialecteEtendu, texteReflexion } from "../llm/profils";
 import { noterObservation } from "../llm/sonde-moteur";
 import {
@@ -79,7 +80,7 @@ export type SurDelta =
 
 export interface OptionsFlux {
   modelOverride?: string | null;
-  userId?: unknown;
+  userId?: string | null;
   onThinkingToken?: SurTexte;
   onContentToken?: SurTexte;
   onToolCallDelta?: SurDelta;
@@ -270,7 +271,7 @@ async function resumeCutStream(
     return null;
   }
   log.warn(
-    `[LLM_REQ ${c.reqId}] flux coupé (${nom}) → REPRISE depuis le tampon du moteur (${strPy(ligne["total_bytes"])} octets déjà produits, terminé=${strPy(ligne["is_done"])})`,
+    `[LLM_REQ ${c.reqId}] flux coupé (${nom}) → REPRISE depuis le tampon du moteur (${String(ligne["total_bytes"])} octets déjà produits, terminé=${String(ligne["is_done"])})`,
   );
   const vusContenu = c.previous.contentParts.join("").length;
   const vusPensee = c.previous.thinkingParts.join("").length;
@@ -310,17 +311,25 @@ async function resumeCutStream(
   return fresh;
 }
 
-/** `d.get(k)` d'un objet qui doit être un dict (sinon `AttributeError` Python : l'étape de repli échoue). */
-function champ(d: unknown, k: string): unknown {
-  if (!estDict(d)) throw new TypeError(`'${typeof d}' object has no attribute 'get'`);
-  return d[k];
+/** The reply of an engine as a plain object; any other value fails the fallback step. */
+function replyOf(data: unknown): Dict {
+  if (!estDict(data)) throw new TypeError("the engine reply is not an object");
+  return data;
 }
 
-function premierChoix(data: unknown): unknown {
-  const choix = champ(data, "choices");
-  const liste = veritePy(choix) ? choix : [{}];
-  if (!Array.isArray(liste)) throw new TypeError("choices");
-  return liste[0];
+/** The first choice of a non-stream reply, `{}` when it has none; a `choices` that is not a list fails the step. */
+function firstChoice(reply: Dict): Dict {
+  const choices = reply["choices"];
+  if (choices === undefined || choices === null || (Array.isArray(choices) && choices.length === 0))
+    return {};
+  if (!Array.isArray(choices)) throw new TypeError("choices is not a list");
+  return replyOf(choices[0]);
+}
+
+/** The `message` of a choice, the original object (it is returned to the loop), `{}` when absent. */
+function messageOf(choice: Dict): Dict {
+  const message = choice["message"];
+  return estDict(message) ? message : {};
 }
 
 /** Repli d'un 500 sur flux + outils : sans flux avec outils, puis sans outils et appels lus dans le texte. */
@@ -337,14 +346,16 @@ async function repli500(
   try {
     const r = await client.post(url, { json: fb, headers: entetes, signal: o.signal });
     r.raiseForStatus();
-    const data = r.json();
-    const msg = champ(premierChoix(data), "message") || {};
+    const data = replyOf(r.json());
+    const msg = messageOf(firstChoice(data));
+    assertToolCallsReadable(msg["tool_calls"]);
     let rc = texteReflexion(msg).trim();
-    if (rc && estDict(msg) && !veritePy(msg["reasoning_content"])) msg["reasoning_content"] = rc;
-    let ct = strPy(champ(msg, "content") || "").trim();
+    if (rc && (typeof msg["reasoning_content"] !== "string" || msg["reasoning_content"] === ""))
+      msg["reasoning_content"] = rc;
+    let ct = contentText(msg["content"]).trim();
     if (!rc) {
       [rc, ct] = extractThinking(ct);
-      if (rc && estDict(msg)) {
+      if (rc) {
         msg["content"] = ct;
         msg["reasoning_content"] = rc;
       }
@@ -353,7 +364,7 @@ async function repli500(
       const points = Array.from(rc);
       for (let i = 0; i < points.length; i += 40) await o.onThinkingToken(points.slice(i, i + 40).join(""));
     }
-    return data as Dict;
+    return data;
   } catch (fbErr) {
     if (estErreurAnnulation(fbErr)) throw fbErr;
     log.warn(
@@ -368,14 +379,14 @@ async function repli500(
   try {
     const r = await client.post(url, { json: sansOutils, headers: entetes, signal: o.signal });
     r.raiseForStatus();
-    const data = r.json();
-    const choix = premierChoix(data) || {};
-    const msg = champ(choix, "message") || {};
-    const texte = strPy(champ(msg, "content") || "");
-    const longueur = strPy(champ(choix, "finish_reason") || "") === "length";
-    const usage = champ(data, "usage") || {};
-    const timings = champ(data, "timings") || {};
-    const appels = veritePy(payload["tools"]) ? extractToolCalls(texte) : null;
+    const data = replyOf(r.json());
+    const choix = firstChoice(data);
+    const texte = contentText(messageOf(choix)["content"]);
+    const longueur = choix["finish_reason"] === "length";
+    const usage = data["usage"] ?? {};
+    const timings = data["timings"] ?? {};
+    const appels =
+      Array.isArray(payload["tools"]) && payload["tools"].length > 0 ? extractToolCalls(texte) : null;
     if (appels) {
       const propre = stripToolCallMarkup(texte);
       return {
@@ -490,11 +501,10 @@ export async function llamaChatWithToolsStream(
 
   const reqId = randomUUID().replace(/-/gu, "").slice(0, 8);
   const promptChars = msgs.reduce<number>((n, m) => {
-    const c = estDict(m) ? m["content"] : null;
-    return n + (typeof c === "string" ? c.length : 0);
+    return n + (textContent(m)?.length ?? 0);
   }, 0);
   log.info(
-    `[LLM_REQ ${reqId}] START_TOOLS user=${strPy(userId)} model=${targetModel} ${toolsPayload?.length ? `n_tools=${toolsPayload.length}` : "(pas d'outils)"} msgs=${msgs.length} prompt_chars=${promptChars}`,
+    `[LLM_REQ ${reqId}] START_TOOLS user=${userId} model=${targetModel} ${toolsPayload?.length ? `n_tools=${toolsPayload.length}` : "(pas d'outils)"} msgs=${msgs.length} prompt_chars=${promptChars}`,
   );
 
   const samplingParams = llamacppSrv
@@ -614,7 +624,7 @@ export async function llamaChatWithToolsStream(
         sse.thinkingParts = thinkingParts;
         sse.toolCallsAcc = toolCallsAcc;
         let thinkCb: SurTexte = o.onThinkingToken;
-        if (llamaNative && veritePy(payload["reasoning_control"]))
+        if (llamaNative && payload["reasoning_control"] === true)
           thinkCb = publishCompletion(thinkCb, sse, chatId, targetModel);
         const cap = reasoningCapChars(payload, {
           thinkingMode,
@@ -654,7 +664,7 @@ export async function llamaChatWithToolsStream(
           thinkingParts = sse.thinkingParts;
           toolCallsAcc = sse.toolCallsAcc;
         } finally {
-          if (chatId && veritePy(payload["reasoning_control"]))
+          if (chatId && payload["reasoning_control"] === true)
             await auMieux("reasoning_control.clear", () => controleRaisonnement().clearCompletion(chatId));
         }
       } finally {
@@ -667,13 +677,13 @@ export async function llamaChatWithToolsStream(
       toolCallsAcc = sse.toolCallsAcc;
       usage = sse.usage;
       timings = sse.timings;
-      let finishReason: unknown = veritePy(sse.finishReason) ? sse.finishReason : "";
+      let finishReason = sse.finishReason ?? "";
       const preEmis = sse.streamPreEmittedThinking;
 
       let builtTcs: Dict[] = sse.builtToolCalls();
       const finalContent = contentParts.join("");
-      const silentCut = !veritePy(finishReason);
-      const tronque = strPy(finishReason || "") === "length" || silentCut;
+      const silentCut = finishReason === "";
+      const tronque = finishReason === "length" || silentCut;
       if (toolsPayload?.length && !builtTcs.length && !finalContent.trim() && !tronque) {
         const connus = new Set<string>();
         for (const t of toolsPayload ?? []) {
@@ -691,7 +701,7 @@ export async function llamaChatWithToolsStream(
         } else if (thinkingParts.join("").trim()) noterObservation(currentEngine(), "outils_avales");
       }
       log.info(
-        `[LLM_REQ ${reqId}] END_TOOLS user=${strPy(userId)} n_tool_calls=${builtTcs.length} content_chars=${finalContent.length} finish=${strPy(finishReason || "stop")}`,
+        `[LLM_REQ ${reqId}] END_TOOLS user=${userId} n_tool_calls=${builtTcs.length} content_chars=${finalContent.length} finish=${finishReason || "stop"}`,
       );
       if (silentCut && !builtTcs.length && !finalContent.trim() && !thinkingParts.join("").trim())
         throw new Error("flux SSE terminé sans finish_reason (0 token)");
@@ -701,13 +711,7 @@ export async function llamaChatWithToolsStream(
         );
         builtTcs = [];
       }
-      const fr = veritePy(finishReason)
-        ? finishReason
-        : builtTcs.length
-          ? "tool_calls"
-          : silentCut
-            ? "length"
-            : "stop";
+      const fr = finishReason ? finishReason : builtTcs.length ? "tool_calls" : silentCut ? "length" : "stop";
       detacher(
         captureLlmExchange({
           reqId,
@@ -720,7 +724,7 @@ export async function llamaChatWithToolsStream(
           toolCalls: builtTcs,
           usage,
           timings,
-          finishReason: strPy(fr),
+          finishReason: fr,
           status: "ok",
         }),
       );

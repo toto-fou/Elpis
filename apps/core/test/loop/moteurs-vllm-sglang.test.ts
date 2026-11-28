@@ -13,6 +13,7 @@ import { calculateMetrics } from "../../src/loop/metriques";
 import { installerCrochetJournal } from "../../src/journal";
 import { LlmTarget, useLlmTarget } from "../../src/llm/cible";
 import { finDeFlux, SseStreamResult, timingsMesures } from "../../src/llm/providers/llamacpp";
+import { readReportedTimings } from "../../src/llm/usage";
 import { installerDisjoncteur, installerExecutions } from "../../src/llm/ports";
 import { oublierSondes } from "../../src/llm/sonde-moteur";
 import { lignesSse, reponseEntiere } from "../llm/faux-vllm-sglang";
@@ -321,7 +322,24 @@ describe("débits mesurés par Elpis (vLLM et SGLang ne rendent pas de `timings`
         }
         expect(avec).toMatchObject({ prompt_n: 1000, prompt_ms: 250, cache_n: 4000, source: "elpis" });
         expect(sans).toEqual({ predicted_n: 100, predicted_ms: 1000, source: "elpis" });
-        const bulle = (t: Dict | undefined) => calculateMetrics({ timings: t, usage: SANS_CACHE }, 3);
+        const bulle = (t: Dict | undefined) =>
+          calculateMetrics(
+            {
+              timings: readReportedTimings(t),
+              usage: {
+                prompt_tokens: 1000,
+                completion_tokens: 100,
+                cache_read_input_tokens: 0,
+                cache_creation_input_tokens: 0,
+                tool_input_tokens: 0,
+              },
+              model: "m",
+              thinking: "",
+              thinking_tokens: 0,
+              thinking_tokens_estimated: false,
+            },
+            3,
+          );
         expect(bulle(avec)).toMatchObject({ read_tps: 4000, write_tps: 100 });
         expect(bulle(sans)).toMatchObject({ read_tps: 0, write_tps: 100 });
         expect(durationMsFromTimings(sans)).toBe(1000);

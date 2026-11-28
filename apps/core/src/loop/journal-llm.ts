@@ -1,44 +1,22 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/loop/journal-llm.ts — journal des échanges avec le moteur (table `llm_calls`, anneau borné) lu par la console « Trafic LLM » ; capture best-effort, jamais le raisonnement. */
-import {
-  ErreurPython,
-  FlottantPy,
-  intPy,
-  pyJsonDumps,
-  strPy,
-  veritePy,
-  getPy,
-  estDict,
-  safeSlice,
-  warnThrottled,
-  floatPy,
-  ouPy,
-} from "@elpis/common";
-import { config } from "@elpis/config";
+import { FlottantPy, pyJsonDumps, estDict, safeSlice, warnThrottled } from "@elpis/common";
+import { config, trimWhiteSpace } from "@elpis/config";
 import type { Valeur } from "@elpis/db";
 
 import { base } from "../base";
 import { ErreurPortAbsent } from "../llm/ports";
+import { readReportedTimings, readReportedUsage } from "../llm/usage";
 import { contexteUsage } from "./ports";
 
 const MAX_UID_EN_CACHE = 512;
 const uidParNom = new Map<string, number | null>();
 
-function typeTolere(e: unknown): boolean {
-  return e instanceof ErreurPython && (e.type === "TypeError" || e.type === "ValueError");
-}
-
-/** Durée de l'appel d'après le serveur (`prompt_ms + predicted_ms`, tronquée en ms) ; `null` si absente, nulle ou illisible. */
+/** Duration of the call according to the server (`prompt_ms + predicted_ms`, truncated to ms); `null` when absent or zero. */
 export function durationMsFromTimings(timings: unknown): number | null {
-  if (!estDict(timings)) return null;
-  let total: number;
-  try {
-    total = floatPy(ouPy(getPy(timings, "prompt_ms"), 0)) + floatPy(ouPy(getPy(timings, "predicted_ms"), 0));
-  } catch (e) {
-    if (typeTolere(e)) return null;
-    throw e;
-  }
-  return total > 0 ? intPy(total) : null;
+  const t = readReportedTimings(timings);
+  const total = (t.promptMs ?? 0) + (t.predictedMs ?? 0);
+  return total > 0 ? Math.trunc(total) : null;
 }
 
 /** `_uid_for_username` : nom de compte → id, cache borné du process ; une base indisponible n'est pas mise en cache. */
@@ -47,8 +25,8 @@ export async function uidPourNom(nom: unknown): Promise<number | null> {
   if (uidParNom.has(nom)) return uidParNom.get(nom) ?? null;
   let uid: number | null;
   try {
-    const ligne = await base().get<{ id: unknown }>("SELECT id FROM users WHERE username=?", [nom]);
-    uid = ligne ? intPy(ligne.id) : null;
+    const ligne = await base().get<{ id: number | bigint }>("SELECT id FROM users WHERE username=?", [nom]);
+    uid = ligne ? Number(ligne.id) : null;
   } catch (e) {
     warnThrottled("[llm-journal] user lookup", e);
     return null;
@@ -123,24 +101,22 @@ export function jsonBorne(valeur: unknown, limite: number): string {
   return safeSlice(parties.join(""), 0, limite);
 }
 
-/** Valeur liée comme Python la lie : un entier (ou booléen) en INTEGER, pas en REAL (« 12 » et non « 12.0 » dans une colonne texte). */
-function valeurSql(v: unknown): Valeur {
-  if (typeof v === "boolean") return BigInt(v ? 1 : 0);
+/** A text or count bound to a column: an integer count as INTEGER, not REAL. */
+function sqlValue(v: string | number | null | undefined): Valeur {
   if (typeof v === "number" && Number.isSafeInteger(v)) return BigInt(v);
-  if (v instanceof FlottantPy) return v.valeur;
-  return (v ?? null) as Valeur;
+  return v ?? null;
 }
 
 export interface AppelLlm {
   reqId?: string | null;
   userId?: number | null;
-  chatId?: unknown;
-  model?: unknown;
-  path?: unknown;
+  chatId?: string | null;
+  model?: string | null;
+  path?: string;
   status?: string;
-  finishReason?: unknown;
-  promptTokens?: unknown;
-  completionTokens?: unknown;
+  finishReason?: string | null;
+  promptTokens?: number | null;
+  completionTokens?: number | null;
   durationMs?: number | null;
   nMessages?: number | null;
   nToolCalls?: number | null;
@@ -164,14 +140,14 @@ export async function recordLlmCall(a: AppelLlm): Promise<void> {
         [
           Date.now() / 1000,
           a.reqId ?? null,
-          a.userId !== null && a.userId !== undefined ? intPy(a.userId) : null,
-          valeurSql(a.chatId),
-          valeurSql(a.model),
-          valeurSql(a.path),
+          a.userId ?? null,
+          sqlValue(a.chatId),
+          sqlValue(a.model),
+          sqlValue(a.path),
           a.status ?? "ok",
-          valeurSql(a.finishReason),
-          valeurSql(a.promptTokens),
-          valeurSql(a.completionTokens),
+          sqlValue(a.finishReason),
+          sqlValue(a.promptTokens),
+          sqlValue(a.completionTokens),
           a.durationMs ?? null,
           a.nMessages ?? null,
           a.nToolCalls ?? null,
@@ -184,7 +160,7 @@ export async function recordLlmCall(a: AppelLlm): Promise<void> {
         await tx.run(
           "DELETE FROM llm_calls WHERE id < (SELECT id FROM " +
             "(SELECT id FROM llm_calls ORDER BY id DESC LIMIT 1 OFFSET ?) AS seuil)",
-          [intPy(maxEntries) - 1],
+          [Math.trunc(maxEntries) - 1],
         );
     });
   } catch (e) {
@@ -208,15 +184,13 @@ export interface EchangeLlm {
   error?: string | null;
 }
 
-/** Compte de l'appel : id donné, sinon le nom résolu en base, sinon le compte du contexte d'usage. */
+/** Account of the call: the id given, else the name resolved in the database (a name made of digits is an id), else the account of the usage context. */
 async function resoudreUid(userId: unknown): Promise<number | null> {
-  let uid: number | null;
-  try {
-    uid = userId !== null && userId !== undefined && strPy(userId).trim() !== "" ? intPy(userId) : null;
-  } catch (e) {
-    if (!typeTolere(e)) throw e;
-    uid = await uidPourNom(strPy(userId));
-  }
+  const text = typeof userId === "string" ? trimWhiteSpace(userId) : "";
+  let uid: number | null = null;
+  if (typeof userId === "number") uid = userId;
+  else if (/^[+-]?\d+$/u.test(text)) uid = Number(text);
+  else if (text !== "" && typeof userId === "string") uid = await uidPourNom(userId);
   if (uid !== null) return uid;
   try {
     return contexteUsage().utilisateurCourant();
@@ -234,19 +208,19 @@ export async function captureLlmExchange(e: EchangeLlm): Promise<void> {
     let requestJson: string | null = null;
     let nMessages: number | null = null;
     if (estDict(e.requestPayload)) {
-      const messages = getPy(e.requestPayload, "messages");
+      const messages = e.requestPayload["messages"];
       if (Array.isArray(messages)) nMessages = messages.length;
       requestJson = jsonBorne(e.requestPayload, maxBody);
     }
     const reponse = {
-      content: ouPy(e.content, ""),
-      tool_calls: ouPy(e.toolCalls, []),
-      usage: ouPy(e.usage, {}),
-      timings: ouPy(e.timings, {}),
+      content: e.content || "",
+      tool_calls: e.toolCalls ?? [],
+      usage: e.usage ?? {},
+      timings: e.timings ?? {},
       finish_reason: e.finishReason ?? null,
     };
     const responseJson = jsonBorne(reponse, maxBody);
-    const usage = estDict(e.usage) ? e.usage : {};
+    const usage = readReportedUsage(e.usage);
     const userId = await resoudreUid(e.userId);
     await recordLlmCall({
       reqId: e.reqId ?? null,
@@ -256,11 +230,11 @@ export async function captureLlmExchange(e: EchangeLlm): Promise<void> {
       path: e.path ?? "classic",
       status: e.status ?? "ok",
       finishReason: e.finishReason ?? null,
-      promptTokens: getPy(usage, "prompt_tokens"),
-      completionTokens: getPy(usage, "completion_tokens"),
+      promptTokens: usage.promptReported ? usage.prompt : null,
+      completionTokens: usage.completionReported ? usage.completion : null,
       durationMs: durationMsFromTimings(e.timings),
       nMessages,
-      nToolCalls: veritePy(e.toolCalls) ? (e.toolCalls ?? []).length : 0,
+      nToolCalls: e.toolCalls?.length ?? 0,
       requestJson,
       responseJson,
       error: e.error ?? null,

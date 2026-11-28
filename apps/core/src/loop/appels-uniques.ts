@@ -5,7 +5,6 @@ import {
   CancelledError,
   estErreurAnnulation,
   splitlinesPy,
-  strPy,
   safeSlice,
   trimChars,
   trimEndChars,
@@ -16,13 +15,14 @@ import type { Dict } from "@elpis/common";
 import type { LlamaChatFn } from "../context/compresseur";
 import type { Priorite } from "../llm/scheduler";
 import { llmErrorUserMessage, LLMFailure } from "../llm/reprises";
+import { cacheReported, readReportedTimings, readReportedUsage } from "../llm/usage";
 import { journal } from "../journal";
 import { splitOrphanThinkClose } from "./chat-commun";
 import { llamaChatWithToolsStream } from "./flux-llm";
 import type { SurTexte } from "./flux-llm";
 import { fileLlm, recordTurnUsage } from "./ports";
 import { reconcileThinkingContent } from "./reconciliation-raisonnement";
-import { cacheRapporte } from "./usage-requete";
+import { contentText } from "../context/history-message";
 
 const log = journal("boucle.appels-uniques");
 
@@ -35,7 +35,7 @@ export interface AffiniteSlot {
 }
 
 export interface OptionsAppelUnique extends AffiniteSlot {
-  userId?: unknown;
+  userId?: string | null;
   modelOverride?: string | null;
   samplingOverride?: Dict | null;
   thinkingMode?: boolean;
@@ -102,10 +102,11 @@ export async function llamaChatStreamTokens(
   const choix = ((reponse["choices"] as Dict[] | undefined) ?? [{}])[0] ?? {};
   const message = (choix["message"] || {}) as Dict;
   const usage = (reponse["usage"] || {}) as Dict;
-  const finish = choix["finish_reason"] ?? "";
+  const reported = readReportedUsage(usage);
+  const finish = typeof choix["finish_reason"] === "string" ? choix["finish_reason"] : "";
   const brut = pensees.join("");
   let pensee = brut.trim();
-  let contenu = strPy(message["content"] || "").trim();
+  let contenu = contentText(message["content"]).trim();
   let extrait = false;
   if (!brut) {
     const orpheline = splitOrphanThinkClose(contenu);
@@ -115,7 +116,7 @@ export async function llamaChatStreamTokens(
   [pensee, contenu] = reconcileThinkingContent(pensee, contenu, {
     inThink: Boolean(reponse["in_think"]),
     hadToolCalls: false,
-    finish: strPy(finish || ""),
+    finish,
   });
   const promu = contenuVide && Boolean(contenu);
   if (promu)
@@ -124,13 +125,13 @@ export async function llamaChatStreamTokens(
   recordTurnUsage({
     model: modele,
     path: "classic",
-    inputTokens: Number(usage["prompt_tokens"] ?? 0),
-    outputTokens: Number(usage["completion_tokens"] ?? 0),
-    submittedTokens: Number(usage["prompt_tokens"] ?? 0),
+    inputTokens: reported.prompt,
+    outputTokens: reported.completion,
+    submittedTokens: reported.prompt,
     thinkingTokens: 0,
     usage,
     cacheReportedCalls:
-      Number(usage["prompt_tokens"] ?? 0) > 0 && cacheRapporte(usage, reponse["timings"]) ? 1 : 0,
+      reported.prompt > 0 && cacheReported(reported, readReportedTimings(reponse["timings"])) ? 1 : 0,
     durationMs: Math.trunc(performance.now() - debut),
     iterations: 1,
     status: partiel ? "aborted" : "ok",
@@ -254,7 +255,7 @@ export async function generateChatTitle(
     const lignes = splitlinesPy((r[1] || "").trim());
     if (!lignes.length) {
       log.info(
-        `[chat_title] sortie vide (finish=${strPy(r[2]["finish_reason"] ?? "")}${r[0] ? ", raisonnement seul" : ""}) — fallback tronqué`,
+        `[chat_title] sortie vide (finish=${String(r[2]["finish_reason"] ?? "")}${r[0] ? ", raisonnement seul" : ""}) — fallback tronqué`,
       );
       return null;
     }

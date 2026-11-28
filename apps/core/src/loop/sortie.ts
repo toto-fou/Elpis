@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/loop/sortie.ts — les trois sorties d'un run : réponse finale, limite atteinte (tour de synthèse sans outils), erreur ; métriques et registre d'usage. */
 import { config } from "@elpis/config";
-import { estErreurAnnulation, intPy, splitPy, strPy } from "@elpis/common";
+import { estErreurAnnulation, splitPy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
+import { contentText, reasoningContent } from "../context/history-message";
 import { indexPrunedToolOutputs } from "../context/compresseur";
 import { fitContext, selectPruneKeys } from "../context/elagage";
-import { measureThinkingTokens, nativeReasoningTokens } from "../llm/jetons-raisonnement";
+import { measureThinkingTokens } from "../llm/jetons-raisonnement";
 import { currentEngine } from "../llm/moteurs";
+import { readReportedTimings, readReportedUsage } from "../llm/usage";
 import { llmErrorUserMessage, LLMFailure } from "../llm/reprises";
 import { noterObservation } from "../llm/sonde-moteur";
 import { journal } from "../journal";
@@ -18,7 +20,7 @@ import { calculateMetrics } from "./metriques";
 import { logMetric, portVisionBureau, recordTurnUsage } from "./ports";
 import { reconcileThinkingContent } from "./reconciliation-raisonnement";
 import type { ResumeState } from "./reprise";
-import { clipThinkingHistory, contentText } from "./run";
+import { clipThinkingHistory } from "./run";
 import type { LoopDeps, RunContext, RunRecord } from "./run";
 import type { LiveText } from "./texte-direct";
 import { usageRequeteCoupee } from "./usage-requete";
@@ -68,8 +70,8 @@ export const WRAPUP_BY_KIND: Readonly<Record<string, string>> = {
 export type SortieRun = [string, Dict[], Dict];
 
 /** Forme de comparaison d'un raisonnement : blancs repliés. */
-export function normThinking(text: unknown): string {
-  return splitPy(strPy(text || "")).join(" ");
+export function normThinking(text: string): string {
+  return splitPy(text).join(" ");
 }
 
 function modeleDe(ctx: RunContext): string {
@@ -127,7 +129,7 @@ function mesurerRaisonnement(ctx: RunContext, rec: RunRecord, texte: string): Pr
     ctx.c.onEvent,
     measureThinkingTokens(texte, {
       modelId: modeleDe(ctx),
-      usage: rec.cumulReasoning !== null ? { reasoning_tokens: rec.cumulReasoning } : null,
+      reasoning: rec.cumulReasoning,
       outputTokens: rec.cumulOut,
     }),
     ctx.c.signal,
@@ -144,16 +146,16 @@ export async function finishOk(
     live: LiveText;
     msg: Dict;
     rawText: string;
-    finish: unknown;
+    finish: string;
     iterThinking: string;
     iteration: number;
     effectiveIter: number;
   },
 ): Promise<SortieRun> {
   const { onEvent, username, startTime, signal } = ctx.c;
-  const coupe = strPy(o.finish || "") === "length";
+  const coupe = o.finish === "length";
   const streame = o.live.parts.join("");
-  const raisonnementFinal = strPy(o.msg["reasoning_content"] || "").trim();
+  const raisonnementFinal = (reasoningContent(o.msg) ?? "").trim();
   let finalThinking: string;
   let finalClean: string;
   if (raisonnementFinal) [finalThinking, finalClean] = [raisonnementFinal, o.rawText];
@@ -188,7 +190,7 @@ export async function finishOk(
   if (!(finalClean || "").trim() && (o.iterThinking || "").trim()) {
     let [, promu] = reconcileThinkingContent(o.iterThinking, finalClean, {
       hadToolCalls: false,
-      finish: strPy(o.finish || ""),
+      finish: o.finish,
     });
     if (promu) promu = stripToolCallMarkup(promu);
     if (promu) {
@@ -203,7 +205,7 @@ export async function finishOk(
     } else {
       truncatedInThink = true;
       log.warn(
-        `[run_chat_multi_mcp] raisonnement non promu en réponse (finish=${strPy(o.finish || "")}, ${(o.iterThinking || "").length} chars) — thinking gardé, Continuer armé (iter ${o.iteration}).`,
+        `[run_chat_multi_mcp] raisonnement non promu en réponse (finish=${o.finish}, ${(o.iterThinking || "").length} chars) — thinking gardé, Continuer armé (iter ${o.iteration}).`,
       );
     }
   }
@@ -221,7 +223,6 @@ export async function finishOk(
       throw e;
     }
   }
-  const timings = ((rec.lastRaw["timings"] || {}) as Dict) ?? {};
   const [thinkTok, thinkEst] = await mesurerRaisonnement(ctx, rec, allThinkingText);
   const metrics = calculateMetrics(
     {
@@ -232,7 +233,7 @@ export async function finishOk(
         cache_creation_input_tokens: rec.cumulCacheCreation,
         tool_input_tokens: rec.cumulToolIn,
       },
-      timings,
+      timings: rec.lastTimings,
       model: modeleDe(ctx),
       thinking: allThinkingText,
       thinking_tokens: thinkTok,
@@ -248,14 +249,11 @@ export async function finishOk(
   metrics["truncated_in_think"] = truncatedInThink;
   metrics["think_resumes"] = resume.thinkCount;
   if (resume.contentCount) metrics["content_resumes"] = resume.contentCount;
-  const dernier = (rec.lastRaw["usage"] || {}) as Dict;
-  metrics["last_prompt_tokens"] = Object.hasOwn(dernier, "prompt_tokens") ? dernier["prompt_tokens"] : 0;
-  metrics["last_completion_tokens"] = Object.hasOwn(dernier, "completion_tokens")
-    ? dernier["completion_tokens"]
-    : 0;
+  metrics["last_prompt_tokens"] = rec.lastUsage.promptUnknown ? null : rec.lastUsage.prompt;
+  metrics["last_completion_tokens"] = rec.lastUsage.completionUnknown ? null : rec.lastUsage.completion;
   if (allThinkingText) metrics["thinking"] = allThinkingText;
 
-  const modeleReel = strPy(metrics["model"] || modeleDe(ctx));
+  const modeleReel = modeleDe(ctx);
   recordTurnUsage({
     model: modeleReel,
     path: "tools",
@@ -356,7 +354,7 @@ export async function finishOnLimit(
   let syntheseCoupee = false;
   const consigne =
     (WRAPUP_BY_KIND[cause] ?? MAX_STEPS_WRAPUP) + (ctx.c.wrapupSuffix ? `\n${ctx.c.wrapupSuffix}` : "");
-  let dernierUsage: Dict = { ...((rec.lastRaw["usage"] || {}) as Dict) };
+  let dernierUsage = rec.lastUsage;
   /** Synthèse coupée (délai dur, annulation) : son usage tel que le flux l'a vu rapporté par le moteur. */
   const coupee: { flux: FluxCoupe | null; envoyee: boolean } = { flux: null, envoyee: false };
   if (
@@ -365,7 +363,7 @@ export async function finishOnLimit(
     !(ctx.c.isCancelled && ctx.c.isCancelled())
   ) {
     try {
-      const outilsTok = rec.toolsTokCounted ? intPy(rec.toolsTokCounted[0]) : 0;
+      const outilsTok = rec.toolsTokCounted ? Math.trunc(rec.toolsTokCounted[0]) : 0;
       const msgs = await fitContext([...workingMessages, { role: "user", content: consigne }], {
         ctxSize: rec.ctxSize,
         modelId: modeleDe(ctx) || null,
@@ -394,21 +392,20 @@ export async function finishOnLimit(
           toolChoice: "none",
         });
       }, signal);
-      const usage = (brut["usage"] || {}) as Dict;
-      if (intPy(usage["prompt_tokens"] || 0) > 0) dernierUsage = { ...usage };
-      rec.cumulIn += Number(usage["prompt_tokens"] ?? 0);
-      rec.cumulOut += Number(usage["completion_tokens"] ?? 0);
-      rec.cumulCacheRead += intPy(usage["cache_read_input_tokens"] || 0);
-      rec.cumulCacheCreation += intPy(usage["cache_creation_input_tokens"] || 0);
-      rec.compterRequete(usage, brut["timings"]);
-      rec.noteToolInput(msgs, toolsPayload, modeleDe(ctx), usage["prompt_tokens"] ?? 0);
+      const usage = readReportedUsage(brut["usage"]);
+      if (usage.prompt > 0) dernierUsage = usage;
+      rec.cumulIn += usage.prompt;
+      rec.cumulOut += usage.completion;
+      rec.cumulCacheRead += usage.cacheRead;
+      rec.cumulCacheCreation += usage.cacheCreation;
+      rec.compterRequete(usage, readReportedTimings(brut["timings"]));
+      rec.noteToolInput(msgs, toolsPayload, modeleDe(ctx), usage.prompt);
       rec.usageNote({ effectiveIter: a.effectiveIter, model: modeleDe(ctx) });
-      const rsn = nativeReasoningTokens(usage);
-      if (rsn !== null) rec.cumulReasoning = (rec.cumulReasoning ?? 0) + rsn;
+      if (usage.reasoning !== null) rec.cumulReasoning = (rec.cumulReasoning ?? 0) + usage.reasoning;
       const choix = ((Array.isArray(brut["choices"]) && brut["choices"].length ? brut["choices"] : [{}])[0] ||
         {}) as Dict;
       const msg = (choix["message"] || {}) as Dict;
-      syntheseCoupee = Boolean(brut["partial"] || strPy(choix["finish_reason"] || "") === "length");
+      syntheseCoupee = brut["partial"] === true || choix["finish_reason"] === "length";
       const [pensee, texte] = extractThinking(contentText(msg["content"]).trim());
       if (pensee) {
         rec.allThinking.push(pensee);
@@ -476,8 +473,8 @@ export async function finishOnLimit(
     tool_limit_kind: genre,
     tool_limit_stop_reason: cause,
     max_steps_wrapup: Boolean(synthese),
-    last_prompt_tokens: intPy(dernierUsage["prompt_tokens"] || 0),
-    last_completion_tokens: intPy(dernierUsage["completion_tokens"] || 0),
+    last_prompt_tokens: dernierUsage.prompt,
+    last_completion_tokens: dernierUsage.completion,
     input_tokens: rec.cumulIn,
     submitted_input_tokens: rec.cumulIn,
     output_tokens: rec.cumulOut,
@@ -554,7 +551,7 @@ export async function finishOnError(
   const detail =
     e instanceof LLMFailure
       ? e.detail
-      : `${nomErreur(e)}: ${Array.from(e instanceof Error ? e.message : strPy(e))
+      : `${nomErreur(e)}: ${Array.from(e instanceof Error ? e.message : String(e))
           .slice(0, 300)
           .join("")}`;
   await emit(onEvent, {
@@ -568,13 +565,12 @@ export async function finishOnError(
   let partiel = ((resume.pendingContent || "") + o.live.parts.join("")).trim();
   if (!partiel) partiel = rec.lastAssistantText();
   if (partiel) partiel = stripToolCallMarkup(partiel);
-  const dernier = (rec.lastRaw["usage"] || {}) as Dict;
   const metrics: Dict = {
     input_tokens: rec.cumulIn,
     submitted_input_tokens: rec.cumulIn,
     output_tokens: rec.cumulOut,
-    last_prompt_tokens: intPy(dernier["prompt_tokens"] || 0),
-    last_completion_tokens: intPy(dernier["completion_tokens"] || 0),
+    last_prompt_tokens: rec.lastUsage.prompt,
+    last_completion_tokens: rec.lastUsage.completion,
     model: modeleDe(ctx),
     iterations: o.effectiveIter,
     tool_iterations: o.iteration,

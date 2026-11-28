@@ -6,13 +6,13 @@ import {
   CancelledError,
   estDict,
   estErreurAnnulation,
-  intPy,
   safeSlice,
   pyJsonDumps,
 } from "@elpis/common";
 
 import { ephemeral, mergeUserSuffix } from "../context/elagage";
 import { assembleOperationalContext } from "../context/assemblage";
+import { contentText, roleOf } from "../context/history-message";
 import type { CompactionThreshold } from "../context/porte-compaction";
 import { LLAMA_MAX_TOOL_ITERATIONS } from "../llm/constantes";
 import { resolveContextWindow } from "../llm/fenetre-contexte";
@@ -49,8 +49,9 @@ import type { SurEvenement } from "./evenements";
 import { llamaChatWithToolsStream } from "./flux-llm";
 import { compteSuspenduLu, portTodos, portVisionBureau, recordTurnUsage, tokenHex } from "./ports";
 import { ResumeState } from "./reprise";
-import { contentText, RunContext, RunRecord } from "./run";
-import type { LoopDeps } from "./run";
+import { RunContext, RunRecord } from "./run";
+import type { PreparedCall } from "./prepared-call";
+import type { LoopDeps, RunUsageAcc } from "./run";
 import { finishOk, finishOnError, finishOnLimit } from "./sortie";
 import type { SortieRun } from "./sortie";
 import { callLlm, garderGenerationCoupee, LLMTurnState } from "./tour-llm";
@@ -205,36 +206,36 @@ export function derniereDemandeUtilisateur(messages: readonly unknown[]): string
 }
 
 /** Usage d'un run mort annulé ou sur une exception, s'il a consommé quelque chose et n'est pas déjà enregistré. */
-function usageRunInterrompu(acc: Dict, t0: number, status: string, errorKind = ""): void {
-  if (!Object.keys(acc).length || acc["recorded"]) return;
-  const entree = intPy(acc["in"] || 0) + intPy(acc["inflight_in"] || 0);
-  const sortie = intPy(acc["out"] || 0);
-  if (entree <= 0 && sortie <= 0) return;
+function usageRunInterrompu(acc: RunUsageAcc, t0: number, status: string, errorKind = ""): void {
+  if (!Object.keys(acc).length || acc.recorded) return;
+  const input = (acc.in ?? 0) + (acc.inflight_in ?? 0);
+  const output = acc.out ?? 0;
+  if (input <= 0 && output <= 0) return;
   recordTurnUsage({
-    model: String(acc["model"] || config.LLAMA_MODEL),
+    model: acc.model || config.LLAMA_MODEL,
     path: "tools",
-    inputTokens: entree,
-    outputTokens: sortie,
-    submittedTokens: entree,
+    inputTokens: input,
+    outputTokens: output,
+    submittedTokens: input,
     thinkingTokens: 0,
     usage: {
-      cache_read_input_tokens: intPy(acc["cache_read"] || 0),
-      cache_creation_input_tokens: intPy(acc["cache_creation"] || 0),
-      tool_input_tokens: intPy(acc["tool_in"] || 0),
+      cache_read_input_tokens: acc.cache_read ?? 0,
+      cache_creation_input_tokens: acc.cache_creation ?? 0,
+      tool_input_tokens: acc.tool_in ?? 0,
     },
-    cacheReportedCalls: intPy(acc["cache_reported"] || 0),
-    cacheHitCalls: intPy(acc["cache_hits"] || 0),
+    cacheReportedCalls: acc.cache_reported ?? 0,
+    cacheHitCalls: acc.cache_hits ?? 0,
     durationMs: Math.trunc((Date.now() / 1000 - t0) * 1000),
-    iterations: intPy(acc["iterations"] || 0),
+    iterations: acc.iterations ?? 0,
     status,
     errorKind,
   });
-  acc["recorded"] = true;
+  acc.recorded = true;
 }
 
 /** La boucle agentique : `[texte final, mutations de fichiers, métriques]` ; tracée parmi les runs du compte (attribution des fichiers des sous-agents), usage d'un run interrompu enregistré, capture libérée. */
 export async function runChatMultiMcp(o: OptionsRun): Promise<SortieRun> {
-  const acc: Dict = {};
+  const acc: RunUsageAcc = {};
   const t0 = Date.now() / 1000;
   const finBoucle = o.subagent ? null : debutBoucle(o.username ?? "guest", o.chatId ?? null, !o.readOnly);
   try {
@@ -251,7 +252,7 @@ export async function runChatMultiMcp(o: OptionsRun): Promise<SortieRun> {
   }
 }
 
-async function runImpl(o: OptionsRun, acc: Dict): Promise<SortieRun> {
+async function runImpl(o: OptionsRun, acc: RunUsageAcc): Promise<SortieRun> {
   const onEvent = o.onEvent ?? null;
   const username = o.username ?? "guest";
   const model = o.model ?? null;
@@ -292,14 +293,13 @@ async function runImpl(o: OptionsRun, acc: Dict): Promise<SortieRun> {
   const suffixe = room === null || room === undefined ? brut : safeSlice(brut, 0, Math.max(0, room));
   if (suffixe) {
     const queue = workingMessages[workingMessages.length - 1];
-    if (estDict(queue) && queue["role"] === "user") {
+    if (queue !== undefined && roleOf(queue) === "user") {
       workingMessages[workingMessages.length - 1] = {
         ...queue,
         content: mergeUserSuffix(queue["content"], suffixe),
       };
       await emit(onEvent, { type: "llm_user_suffix", text: suffixe });
-    } else if (!(estDict(queue) && queue["role"] === "assistant"))
-      workingMessages.push(ephemeral("user", suffixe));
+    } else if (roleOf(queue) !== "assistant") workingMessages.push(ephemeral("user", suffixe));
   }
   const rec = new RunRecord();
   rec.demande = demande;
@@ -372,8 +372,7 @@ async function runImpl(o: OptionsRun, acc: Dict): Promise<SortieRun> {
   /** Jalon du budget : dans le dernier résultat d'outil du lot quand la réflexion est rendue au moteur (un message `user` mi-tour lui ferait retirer cette réflexion par le gabarit), sinon message éphémère. */
   const injecterPointEtape = (natif: boolean): void => {
     const hardLeft = Math.max(0, capDur - hardIter);
-    const u = (rec.lastRaw["usage"] || {}) as Dict;
-    const occ = intPy(u["prompt_tokens"] || 0) + intPy(u["completion_tokens"] || 0);
+    const occ = rec.lastUsage.prompt + rec.lastUsage.completion;
     const ligne = harnessStatusLine(effectiveIter, budget, {
       wallLeftS: murRestantS(),
       hardLeft,
@@ -483,13 +482,12 @@ async function runImpl(o: OptionsRun, acc: Dict): Promise<SortieRun> {
       continue;
     }
     const iteration = hardIter;
-    const derniere = (rec.lastRaw["usage"] || {}) as Dict;
     await emit(onEvent, {
       type: "iteration",
       n: effectiveIter + 1,
       max: budget,
       tokens_used: rec.cumulIn + rec.cumulOut,
-      context_tokens: intPy(derniere["prompt_tokens"] || 0) + intPy(derniere["completion_tokens"] || 0),
+      context_tokens: rec.lastUsage.prompt + rec.lastUsage.completion,
     });
     await emit(onEvent, { type: "mode", text: "Réflexion…" });
 
@@ -537,7 +535,7 @@ async function runImpl(o: OptionsRun, acc: Dict): Promise<SortieRun> {
       continue;
     }
     let channel: ChannelSpec;
-    let prepared: Dict[];
+    let prepared: PreparedCall[];
     if (finish === "tool_calls" || toolCalls.length) {
       channel = NATIF;
       prepared = await openNativeRound(ctx, rec, workingMessages, {
@@ -589,6 +587,7 @@ async function runImpl(o: OptionsRun, acc: Dict): Promise<SortieRun> {
             iterClean,
             rawContentExact,
             rawResponse,
+            usage,
             gaugeCtxTotal: rec.gaugeCtxTotal,
             iteration,
           })

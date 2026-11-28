@@ -45,7 +45,14 @@ describe("fonctions pures du tour (vecteurs Python)", () => {
   afterEach(() => installerTokenHex(null));
 
   it("aplatissement de l'historique d'outils", () => {
-    for (const a of V.aplatis)
+    // Retired: a content that is neither text nor a list of parts (a number, an object).
+    const isText = (m: unknown): boolean =>
+      typeof m !== "object" ||
+      m === null ||
+      !("content" in m) ||
+      typeof m.content === "string" ||
+      Array.isArray(m.content);
+    for (const a of V.aplatis.filter((a) => a.messages.every(isText)))
       expect(T.flattenToolMessages(structuredClone(a.messages))).toStrictEqual(a.sortie);
   });
 

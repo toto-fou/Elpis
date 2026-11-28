@@ -9,14 +9,25 @@ import {
   comparePointsDeCode,
   estDict,
   fixePy,
-  intPy,
   isErrno,
   pyJsonDumps,
-  strPy,
   warnThrottled,
   safeSlice,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
+
+import {
+  callArguments,
+  callName,
+  contentParts,
+  isImageUrlPart,
+  partText,
+  resultId,
+  textContent,
+  toolCallsOf,
+} from "../context/history-message";
+import type { HistoryMessage } from "../context/history-message";
+import type { ReportedTimings, ReportedUsage } from "../llm/usage";
 
 const HEAD_CHARS = 160;
 const PRUNE_MARKER = "chars omitted — tool history compaction";
@@ -55,37 +66,38 @@ function ecrire(record: Dict): void {
   }
 }
 
-/** Résumé d'UN message du prompt assemblé (taille, marqueurs, extrait). */
-export function msgEntry(i: number, m: Dict): Dict {
+/** Summary of ONE message of the assembled prompt (size, markers, excerpt). */
+export function msgEntry(i: number, m: HistoryMessage): Dict {
   const role = m["role"];
-  const c = m["content"];
+  const text = textContent(m);
+  const parts = contentParts(m);
   const e: Dict = { i, role };
   const complet = drapeau("LLAMA_WATCH_FULL");
-  if (typeof c === "string") {
-    e["chars"] = c.length;
+  if (text !== null) {
+    e["chars"] = text.length;
     if (role === "tool") {
-      if (m["tool_call_id"]) e["tcid"] = m["tool_call_id"];
-      if (c.includes(PRUNE_MARKER)) e["pruned"] = true;
+      const id = resultId(m);
+      if (id !== null) e["tcid"] = id;
+      if (text.includes(PRUNE_MARKER)) e["pruned"] = true;
     }
-    if (complet) e["content"] = c;
-    else if (c) e["head"] = safeSlice(c, 0, HEAD_CHARS);
-  } else if (Array.isArray(c)) {
-    const txt = c
-      .filter((b) => estDict(b) && typeof b["text"] === "string")
-      .map((b) => (b as Record<string, string>)["text"])
-      .join("");
+    if (complet) e["content"] = text;
+    else if (text) e["head"] = safeSlice(text, 0, HEAD_CHARS);
+  } else if (parts !== null) {
+    const txt = parts.map((p) => partText(p) ?? "").join("");
     e["chars"] = txt.length;
-    e["imgs"] = c.filter((b) => estDict(b) && b["type"] === "image_url").length;
-    if (c.some((b) => estDict(b) && strPy(b["text"] || "").includes(VISION_MARKER)))
-      e["vision_pruned"] = true;
+    e["imgs"] = parts.filter(isImageUrlPart).length;
+    if (parts.some((p) => partText(p)?.includes(VISION_MARKER))) e["vision_pruned"] = true;
     if (complet) e["content"] = txt;
     else if (txt) e["head"] = safeSlice(txt, 0, HEAD_CHARS);
   }
-  const tcs = m["tool_calls"];
-  if (Array.isArray(tcs) && tcs.length)
-    e["tool_calls"] = tcs.filter(estDict).map((tc) => {
-      const fn = estDict(tc["function"]) ? tc["function"] : {};
-      return { name: fn["name"] ?? null, args_chars: strPy(fn["arguments"] || "").length };
+  const calls = toolCallsOf(m);
+  if (Array.isArray(calls))
+    e["tool_calls"] = calls.filter(estDict).map((tc) => {
+      const args = callArguments(tc);
+      return {
+        name: callName(tc),
+        args_chars: typeof args === "string" ? args.length : args === null ? 0 : JSON.stringify(args).length,
+      };
     });
   return e;
 }
@@ -97,16 +109,23 @@ export interface AppelSurveille {
   model: string | null;
   messages: readonly unknown[] | null;
   toolsPayload: readonly unknown[] | null;
-  usage: Dict | null;
-  timings: Dict | null;
+  usage: ReportedUsage;
+  timings: ReportedTimings;
   fit?: Dict | null;
   extra?: Dict | null;
 }
 
+const timingEntries = (t: ReportedTimings): [string, number | undefined][] => [
+  ["prompt_n", t.promptN],
+  ["prompt_ms", t.promptMs],
+  ["predicted_n", t.predictedN],
+  ["predicted_ms", t.predictedMs],
+  ["cache_n", t.cacheN],
+];
+
 /** Enregistrement d'UN appel LLM (vue envoyée + mesure réelle du serveur), sans horodatage. */
 export function recordLlmCall(a: AppelSurveille): Dict {
-  const usage = a.usage || {};
-  const timings = a.timings || {};
+  const { usage, timings } = a;
   const rec: Dict = {
     kind: "llm_call",
     chat: a.chatId || "",
@@ -117,7 +136,7 @@ export function recordLlmCall(a: AppelSurveille): Dict {
   if (a.messages && a.messages.length) {
     const entrees = a.messages.flatMap((m, i) => (estDict(m) ? [msgEntry(i, m)] : []));
     rec["n_msgs"] = entrees.length;
-    rec["total_chars"] = entrees.reduce((n, e) => n + intPy(e["chars"] ?? 0), 0);
+    rec["total_chars"] = entrees.reduce((n, e) => n + num(e["chars"]), 0);
     rec["head_chars"] = entrees.find((e) => e["role"] === "system")?.["chars"] ?? 0;
     rec["msgs"] = entrees;
   }
@@ -128,17 +147,11 @@ export function recordLlmCall(a: AppelSurveille): Dict {
     );
     rec["tools"] = chars === undefined ? { n: a.toolsPayload.length } : { n: a.toolsPayload.length, chars };
   }
-  const pt = intPy(usage["prompt_tokens"] || 0);
-  const ct = intPy(usage["completion_tokens"] || 0);
-  const pn = timings["prompt_n"];
-  rec["usage"] = { prompt_tokens: pt, completion_tokens: ct };
-  rec["timings"] = Object.fromEntries(
-    ["prompt_n", "prompt_ms", "predicted_n", "predicted_ms", "cache_n"]
-      .filter((k) => Object.hasOwn(timings, k))
-      .map((k) => [k, timings[k]]),
-  );
-  if (pt > 0 && typeof pn === "number" && pn >= 0) {
-    const reused = Math.max(0, pt - Math.trunc(pn));
+  const pt = usage.prompt;
+  rec["usage"] = { prompt_tokens: pt, completion_tokens: usage.completion };
+  rec["timings"] = Object.fromEntries(timingEntries(timings).filter(([, v]) => v !== undefined));
+  if (pt > 0 && timings.promptN !== undefined) {
+    const reused = Math.max(0, pt - timings.promptN);
     rec["kv"] = { reused, ratio: arrondiPy(reused / pt, 4) };
   }
   if (a.fit && Object.keys(a.fit).length) rec["fit"] = a.fit;
@@ -208,7 +221,9 @@ function charger(chemins: readonly string[]): Dict[] {
 }
 
 const champ = (r: Dict, k: string): Dict => (estDict(r[k]) ? r[k] : {});
-const nombre = (v: unknown): number => (typeof v === "number" ? v : Number(v || 0) || 0);
+/** A number of a trace line; anything else is 0. */
+const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
+const text = (v: unknown, fallback = ""): string => (typeof v === "string" ? v : fallback);
 
 /** Synthèse des traces par chat : volumétrie, efficacité du cache KV, pires itérations, messages et outils lourds. */
 export function report(chemins: readonly string[]): string {
@@ -217,18 +232,18 @@ export function report(chemins: readonly string[]): string {
   const calls = recs.filter((r) => r["kind"] === "llm_call");
   const tools = recs.filter((r) => r["kind"] === "tool");
   const lignes: string[] = [];
-  const chats = [...new Set(recs.map((r) => strPy(r["chat"] ?? "")))].sort(comparePointsDeCode);
+  const chats = [...new Set(recs.map((r) => text(r["chat"])))].sort(comparePointsDeCode);
   for (const chat of chats) {
     const cc = calls.filter((r) => r["chat"] === chat);
     const ct = tools.filter((r) => r["chat"] === chat);
     if (!cc.length && !ct.length) continue;
     lignes.push(`── chat ${chat || "(sans id)"} — ${cc.length} appel(s) LLM, ${ct.length} outil(s)`);
     if (cc.length) {
-      const pt = cc.reduce((n, r) => n + nombre(champ(r, "usage")["prompt_tokens"]), 0);
-      const gen = cc.reduce((n, r) => n + nombre(champ(r, "usage")["completion_tokens"]), 0);
-      const pn = cc.reduce((n, r) => n + Math.trunc(nombre(champ(r, "timings")["prompt_n"])), 0);
-      const pms = cc.reduce((n, r) => n + nombre(champ(r, "timings")["prompt_ms"]), 0);
-      const reused = cc.reduce((n, r) => n + nombre(champ(r, "kv")["reused"]), 0);
+      const pt = cc.reduce((n, r) => n + num(champ(r, "usage")["prompt_tokens"]), 0);
+      const gen = cc.reduce((n, r) => n + num(champ(r, "usage")["completion_tokens"]), 0);
+      const pn = cc.reduce((n, r) => n + Math.trunc(num(champ(r, "timings")["prompt_n"])), 0);
+      const pms = cc.reduce((n, r) => n + num(champ(r, "timings")["prompt_ms"]), 0);
+      const reused = cc.reduce((n, r) => n + num(champ(r, "kv")["reused"]), 0);
       lignes.push(
         `   tokens soumis Σ=${fmtK(pt)}  générés Σ=${fmtK(gen)}  re-préfillés Σ=${fmtK(pn)}  prefill Σ=${fixePy(pms / 1000, 1)}s`,
       );
@@ -239,19 +254,19 @@ export function report(chemins: readonly string[]): string {
       const pires = cc
         .filter((r) => Object.keys(champ(r, "kv")).length)
         .map((r, i) => [r, i] as const)
-        .sort(([a, i], [b, j]) => nombre(champ(a, "kv")["ratio"]) - nombre(champ(b, "kv")["ratio"]) || i - j)
+        .sort(([a, i], [b, j]) => num(champ(a, "kv")["ratio"]) - num(champ(b, "kv")["ratio"]) || i - j)
         .slice(0, 3)
         .map(([r]) => r);
       for (const r of pires)
         lignes.push(
-          `   pire ratio : iter=${strPy(r["iter"] ?? null)} ratio=${fixePy(100 * nombre(champ(r, "kv")["ratio"]), 0)} % (prompt=${fmtK(nombre(champ(r, "usage")["prompt_tokens"]))}, re-préfillé=${fmtK(Math.trunc(nombre(champ(r, "timings")["prompt_n"])))})`,
+          `   pire ratio : iter=${String(r["iter"] ?? null)} ratio=${fixePy(100 * num(champ(r, "kv")["ratio"]), 0)} % (prompt=${fmtK(num(champ(r, "usage")["prompt_tokens"]))}, re-préfillé=${fmtK(Math.trunc(num(champ(r, "timings")["prompt_n"])))})`,
         );
       const dernier = cc[cc.length - 1]!;
       const msgs = Array.isArray(dernier["msgs"]) ? (dernier["msgs"] as Dict[]) : [];
       if (msgs.length) {
         const lourds = msgs
           .map((e, i) => [e, i] as const)
-          .sort(([a, i], [b, j]) => nombre(b["chars"]) - nombre(a["chars"]) || i - j)
+          .sort(([a, i], [b, j]) => num(b["chars"]) - num(a["chars"]) || i - j)
           .slice(0, 5)
           .map(([e]) => e);
         lignes.push(
@@ -259,24 +274,24 @@ export function report(chemins: readonly string[]): string {
             lourds
               .map(
                 (e) =>
-                  `#${strPy(e["i"])} ${strPy(e["role"] ?? null)}${e["pruned"] ? "(élagué)" : ""} ${fmtK(nombre(e["chars"]))}c`,
+                  `#${String(e["i"])} ${text(e["role"], "null")}${e["pruned"] ? "(élagué)" : ""} ${fmtK(num(e["chars"]))}c`,
               )
               .join(", "),
         );
         lignes.push(
-          `   tête système : ${fmtK(nombre(dernier["head_chars"]))}c ; total : ${fmtK(nombre(dernier["total_chars"]))}c ; tools payload : ${fmtK(nombre(champ(dernier, "tools")["chars"]))}c`,
+          `   tête système : ${fmtK(num(dernier["head_chars"]))}c ; total : ${fmtK(num(dernier["total_chars"]))}c ; tools payload : ${fmtK(num(champ(dernier, "tools")["chars"]))}c`,
         );
       }
     }
     if (ct.length) {
       const parOutil = new Map<string, { n: number; out: number; max: number; ms: number; err: number }>();
       for (const t of ct) {
-        const nom = strPy(t["tool"] ?? "?");
+        const nom = text(t["tool"], "?");
         const a = parOutil.get(nom) ?? { n: 0, out: 0, max: 0, ms: 0, err: 0 };
         a.n += 1;
-        a.out += nombre(t["result_chars"]);
-        a.max = Math.max(a.max, nombre(t["result_chars"]));
-        a.ms += nombre(t["ms"]);
+        a.out += num(t["result_chars"]);
+        a.max = Math.max(a.max, num(t["result_chars"]));
+        a.ms += num(t["ms"]);
         a.err += t["status"] === "error" ? 1 : 0;
         parOutil.set(nom, a);
       }

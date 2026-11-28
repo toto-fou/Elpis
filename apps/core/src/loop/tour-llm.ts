@@ -26,10 +26,11 @@ import {
 } from "../context/tokens";
 import { currentTarget } from "../llm/cible";
 import { declaredWindow } from "../llm/fenetre-contexte";
-import { nativeReasoningTokens } from "../llm/jetons-raisonnement";
 import { getModelContextSize } from "../llm/modeles";
 import { currentEngine } from "../llm/moteurs";
 import { reflexionDuTourRendue } from "../llm/parametres";
+import { readPromptProgress, readReportedTimings, readReportedUsage } from "../llm/usage";
+import type { ReportedUsage } from "../llm/usage";
 import {
   errorBodyText,
   KIND_CONTEXT_OVERFLOW,
@@ -210,7 +211,7 @@ export interface LLMTurn {
   error: unknown;
   errKind: string | null;
   rawResponse: Dict;
-  usage: Dict;
+  usage: ReportedUsage;
   finish: unknown;
   msg: Dict;
   toolCalls: unknown[];
@@ -228,10 +229,6 @@ export function autoCompactionOn(ctx: RunContext): boolean {
     log.debug(`auto_compaction_reload : ${String(e)}`);
   }
   return Boolean(config.COMPRESSION_ENABLED ?? true);
-}
-
-function nombre(v: unknown): number {
-  return typeof v === "number" ? v : Number(v || 0) || 0;
 }
 
 /** Option de lancement qui fixe la fenêtre de chaque moteur, citée par l'avis de dépassement. */
@@ -325,7 +322,7 @@ export async function callLlm(
     error: null,
     errKind: null,
     rawResponse: {},
-    usage: {},
+    usage: readReportedUsage(undefined),
     finish: "",
     msg: {},
     toolCalls: [],
@@ -354,10 +351,8 @@ export async function callLlm(
   let ppDernier = 0;
   let ppJournalise = false;
   const onPromptProgress = async (pp: Dict): Promise<void> => {
-    const total = intPy(pp["total"] || 0);
-    const fait = intPy(pp["processed"] || 0);
-    const cache = intPy(pp["cache"] || 0);
-    if (rec.usageAcc !== null && total > 0) rec.usageAcc["inflight_in"] = total;
+    const { total, processed: fait, cache, timeMs } = readPromptProgress(pp);
+    if (rec.usageAcc !== null && total > 0) rec.usageAcc.inflight_in = total;
     const final = total > 0 && fait >= total;
     const maintenant = performance.now() / 1000;
     if (final || maintenant - ppDernier >= 0.5) {
@@ -367,7 +362,7 @@ export async function callLlm(
         total,
         processed: fait,
         cache,
-        time_ms: intPy(pp["time_ms"] || 0),
+        time_ms: Math.trunc(timeMs),
         iter: iteration,
       });
     }
@@ -742,21 +737,22 @@ export async function callLlm(
     return fin("fatal", { error: llmErr, errKind });
   }
 
-  rec.lastRaw = raw;
   st.llmHiccupStreak = 0;
   st.ctxOverflowRetries = 0;
-  const usage = (raw["usage"] || {}) as Dict;
-  rec.cumulIn += nombre(usage["prompt_tokens"] ?? 0);
-  rec.cumulOut += nombre(usage["completion_tokens"] ?? 0);
-  rec.cumulCacheRead += intPy(usage["cache_read_input_tokens"] || 0);
-  rec.cumulCacheCreation += intPy(usage["cache_creation_input_tokens"] || 0);
-  rec.compterRequete(usage, raw["timings"]);
-  rec.noteToolInput(compacted, toolsPayload, modele, usage["prompt_tokens"] ?? 0);
+  const usage = readReportedUsage(raw["usage"]);
+  const timings = readReportedTimings(raw["timings"]);
+  rec.lastUsage = usage;
+  rec.lastTimings = timings;
+  rec.cumulIn += usage.prompt;
+  rec.cumulOut += usage.completion;
+  rec.cumulCacheRead += usage.cacheRead;
+  rec.cumulCacheCreation += usage.cacheCreation;
+  rec.compterRequete(usage, timings);
+  rec.noteToolInput(compacted, toolsPayload, modele, usage.prompt);
   rec.usageNote({ effectiveIter: o.effectiveIter, model: modele });
-  const rsn = nativeReasoningTokens(usage);
-  if (rsn !== null) rec.cumulReasoning = (rec.cumulReasoning ?? 0) + rsn;
+  if (usage.reasoning !== null) rec.cumulReasoning = (rec.cumulReasoning ?? 0) + usage.reasoning;
 
-  const ptReel = intPy(usage["prompt_tokens"] || 0);
+  const ptReel = usage.prompt;
   if (ptReel > 0) {
     st.lastRealCtxTok = ptReel;
     try {
@@ -779,7 +775,7 @@ export async function callLlm(
     messages: compacted,
     toolsPayload,
     usage,
-    timings: (raw["timings"] || {}) as Dict,
+    timings,
     fit: { ...fitStats, fit_dropped: st.fitDropped },
   });
   const kvTotal = intPy(rec.gaugeCtxTotal || 0);

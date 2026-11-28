@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/loop/run.ts — état d'un run de la boucle : dépendances injectées, constantes du run, trace (historique d'outils borné, lot en cours, usage). */
-import { config } from "@elpis/config";
-import { bestEffort, estDict, estErreurAnnulation, intPy, pyJsonDumps, strPy } from "@elpis/common";
+import { config, envInt } from "@elpis/config";
+import { bestEffort, estDict, estErreurAnnulation, pyJsonDumps } from "@elpis/common";
 
+import { callFunction, partText, roleOf, toolCallsOf } from "../context/history-message";
 import { estTokensText, toolPromptTokens } from "../context/tokens";
+import { cacheReported, readReportedTimings, readReportedUsage } from "../llm/usage";
+import type { ReportedTimings, ReportedUsage } from "../llm/usage";
 import type { Slot } from "../llm/scheduler";
 import { avecPartDuCompte } from "../llm/part-compte";
 import { journal } from "../journal";
@@ -18,7 +21,6 @@ import type { OutilIntegre } from "../tools/catalogue";
 import type { LlamaChatFn } from "../context/compresseur";
 import type { CompactionThreshold } from "../context/porte-compaction";
 import type { OptionsFlux } from "./flux-llm";
-import { cacheRapporte } from "./usage-requete";
 import type { UsageRequete, UsageRun } from "./usage-requete";
 
 const log = journal("boucle.run");
@@ -27,7 +29,7 @@ export const THINKING_HISTORY_TRUNC_MARKER = "[…reasoning from earlier iterati
 
 /** Borne EN PLACE le raisonnement cumulé (suffixe gardé, dernier bloc toujours entier). */
 export function clipThinkingHistory(parts: string[]): void {
-  const max = Math.max(0, intPy(config.THINKING_HISTORY_MAX_CHARS || 0));
+  const max = Math.max(0, config.THINKING_HISTORY_MAX_CHARS);
   if (max <= 0 || parts.length <= 1) return;
   const total = parts.reduce((n, p) => n + p.length, 0);
   if (total <= max) return;
@@ -46,7 +48,7 @@ export function clipThinkingHistory(parts: string[]): void {
 
 export const RUN_TOOL_HISTORY_MAX_BYTES = Math.max(
   262_144,
-  intPy(process.env["RUN_TOOL_HISTORY_MAX_BYTES"] ?? String(8 * 1024 * 1024)),
+  envInt(process.env, "RUN_TOOL_HISTORY_MAX_BYTES") ?? 8 * 1024 * 1024,
 );
 
 function poidsJson(v: unknown): number {
@@ -56,11 +58,10 @@ function poidsJson(v: unknown): number {
 /** Poids des `tool_calls` d'un message (noms + arguments). */
 export function toolCallArgsWeight(msg: Dict): number {
   let total = 0;
-  const appels = msg["tool_calls"];
+  const appels = toolCallsOf(msg);
   for (const tc of Array.isArray(appels) ? appels : []) {
-    if (!estDict(tc)) continue;
-    const fn = tc["function"] || {};
-    if (!estDict(fn)) continue;
+    const fn = callFunction(tc);
+    if (fn === null) continue;
     if (typeof fn["name"] === "string") total += fn["name"].length;
     const args = fn["arguments"];
     if (typeof args === "string") total += args.length;
@@ -108,12 +109,13 @@ export function capRunToolHistory(hist: Dict[], maxBytes = RUN_TOOL_HISTORY_MAX_
     for (let i = 0; i < garde; i++) {
       if (total <= maxBytes) break;
       const m = out[i]!;
-      if (m["role"] !== "assistant" || !Array.isArray(m["tool_calls"]) || !m["tool_calls"].length) continue;
+      const calls = toolCallsOf(m);
+      if (roleOf(m) !== "assistant" || !Array.isArray(calls)) continue;
       const w = toolCallArgsWeight(m);
       if (w < 2048) continue;
-      const appels = (m["tool_calls"] as unknown[]).map((tc) => {
+      const appels = calls.map((tc: unknown) => {
         if (!estDict(tc)) return tc;
-        const fn: Dict = { ...(estDict(tc["function"]) ? tc["function"] : {}) };
+        const fn: Dict = { ...callFunction(tc) };
         const args = fn["arguments"];
         const n = typeof args === "string" ? args.length : 0;
         if (n >= 512)
@@ -132,15 +134,13 @@ export function capRunToolHistory(hist: Dict[], maxBytes = RUN_TOOL_HISTORY_MAX_
   return out;
 }
 
-/** `content` en texte : chaîne, ou blocs d'un fournisseur multimodal réduits à leur texte. */
+/** `content` as text: the text itself, or the text of each part of a multimodal list (a bare string is a part); anything else is no text. */
 export function contentText(content: unknown): string {
   if (Array.isArray(content))
-    return content.map((b) => (estDict(b) ? strPy(b["text"] || "") : strPy(b))).join("");
-  return typeof content === "string"
-    ? content
-    : content === null || content === undefined
-      ? ""
-      : strPy(content);
+    return content
+      .map((part: unknown) => (typeof part === "string" ? part : (partText(part) ?? "")))
+      .join("");
+  return typeof content === "string" ? content : "";
 }
 
 export type FluxFn = (
@@ -247,9 +247,24 @@ export const SENTINELLE = pyJsonDumps(
   { ensureAscii: false },
 );
 
+/** Usage of a run as it builds up, read when the run dies before it could be recorded. */
+export interface RunUsageAcc {
+  in?: number;
+  out?: number;
+  cache_read?: number;
+  cache_creation?: number;
+  tool_in?: number;
+  cache_reported?: number;
+  cache_hits?: number;
+  iterations?: number;
+  model?: string | null;
+  inflight_in?: number;
+  recorded?: boolean;
+}
+
 /** Trace d'un run, complétée par chaque phase de la boucle. */
 export class RunRecord {
-  usageAcc: Dict | null = null;
+  usageAcc: RunUsageAcc | null = null;
   events: Dict[] = [];
   runToolHistory: Dict[] = [];
   /** Liste de travail courante de la boucle (tête assemblée comprise), posée à chaque remplacement : compaction, aplatissement. */
@@ -259,7 +274,9 @@ export class RunRecord {
   /** Dernière demande de l'utilisateur, avant les blocs que le harnais lui ajoute (héritée par un sous-agent `inherit`). */
   demande = "";
   allThinking: string[] = [];
-  lastRaw: Dict = {};
+  /** Usage report and timings of the last reply the engine gave. */
+  lastUsage = readReportedUsage(undefined);
+  lastTimings = readReportedTimings(undefined);
   cumulIn = 0;
   cumulOut = 0;
   cumulCacheRead = 0;
@@ -294,18 +311,18 @@ export class RunRecord {
   noteToolInput(
     msgs: readonly unknown[],
     toolsPayload: readonly unknown[] | null,
-    model: unknown,
-    promptTokens: unknown,
+    model: string | null | undefined,
+    promptTokens: number,
   ): void {
     try {
       if (this.toolDefsTokens === null) {
-        if (this.toolsTokCounted) this.toolDefsTokens = intPy(this.toolsTokCounted[0]);
+        if (this.toolsTokCounted) this.toolDefsTokens = Math.trunc(this.toolsTokCounted[0]);
         else if (toolsPayload && toolsPayload.length)
           this.toolDefsTokens = estTokensText(pyJsonDumps(toolsPayload, { ensureAscii: false }));
         else this.toolDefsTokens = 0;
       }
-      const p = Math.max(0, intPy(promptTokens || 0));
-      const n = toolPromptTokens(msgs, model ? strPy(model) : null, { defsTokens: this.toolDefsTokens });
+      const p = Math.max(0, promptTokens);
+      const n = toolPromptTokens(msgs, model || null, { defsTokens: this.toolDefsTokens });
       this.cumulToolIn += Math.min(n, p);
     } catch (e) {
       log.debug(`tool_input_tokens : ${String(e)}`);
@@ -313,13 +330,13 @@ export class RunRecord {
   }
 
   /** Une requête aboutie : comptée si le moteur a rendu son entrée et rapporté le cache, servie par le cache si une part en vient. */
-  compterRequete(usage: Dict, timings: unknown): void {
-    if (!(Number(usage["prompt_tokens"] ?? 0) > 0) || !cacheRapporte(usage, timings)) return;
+  compterRequete(usage: ReportedUsage, timings: ReportedTimings): void {
+    if (usage.prompt <= 0 || !cacheReported(usage, timings)) return;
     this.cumulCacheReported += 1;
-    if (intPy(usage["cache_read_input_tokens"] || 0) > 0) this.cumulCacheHits += 1;
+    if (usage.cacheRead > 0) this.cumulCacheHits += 1;
   }
 
-  usageNote(o: { effectiveIter: number; model: unknown; recorded?: boolean }): void {
+  usageNote(o: { effectiveIter: number; model: string | null | undefined; recorded?: boolean }): void {
     if (this.usageAcc === null) return;
     Object.assign(this.usageAcc, {
       in: this.cumulIn,
@@ -333,7 +350,7 @@ export class RunRecord {
       model: o.model,
       inflight_in: 0,
     });
-    if (o.recorded) this.usageAcc["recorded"] = true;
+    if (o.recorded) this.usageAcc.recorded = true;
     this.publierUsage();
   }
 
@@ -437,8 +454,8 @@ export class RunRecord {
   lastAssistantText(): string {
     for (let i = this.runToolHistory.length - 1; i >= 0; i--) {
       const m = this.runToolHistory[i];
-      if (estDict(m) && m["role"] === "assistant") {
-        const t = contentText(m["content"]);
+      if (roleOf(m) === "assistant") {
+        const t = contentText(m?.["content"]);
         if (t.trim()) return t;
       }
     }

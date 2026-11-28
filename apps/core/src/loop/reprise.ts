@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/loop/reprise.ts — reprises automatiques d'une génération coupée (raisonnement, rédaction) : demande en attente, restitution, décision. */
 import { config } from "@elpis/config";
-import { intPy, veritePy } from "@elpis/common";
+import { veritePy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { currentTarget } from "../llm/cible";
 import { continueFinalSupport } from "../llm/parametres";
+import type { ReportedUsage } from "../llm/usage";
 import { journal } from "../journal";
 import { stripToolCallMarkup } from "./analyse-appels";
 import { emit } from "./evenements";
@@ -39,12 +40,9 @@ export interface PlanReprise {
   iterClean: string;
   rawContentExact: string;
   rawResponse: Dict;
+  usage: ReportedUsage;
   gaugeCtxTotal: number;
   iteration: number;
-}
-
-function entier(v: unknown): number {
-  return intPy(veritePy(v) ? v : 0);
 }
 
 /** Demande de reprise en attente et compteurs de la série en cours. */
@@ -90,7 +88,6 @@ export class ResumeState {
       (p.iterThinking || "").trim() &&
       !ctx.cancelled()
     ) {
-      const usage = (p.rawResponse["usage"] || {}) as Dict;
       const [ok, pourquoi] = shouldAutoResume({
         finish: "length",
         content: "",
@@ -98,13 +95,13 @@ export class ResumeState {
         hadToolCalls: false,
         partial: veritePy(p.rawResponse["partial"]),
         resumesDone: this.thinkCount,
-        thinkTokensDone: this.thinkTokens + entier(usage["completion_tokens"]),
-        ctxSize: entier(p.gaugeCtxTotal) || null,
-        windowTokens: entier(usage["prompt_tokens"]) + entier(usage["completion_tokens"]),
+        thinkTokensDone: this.thinkTokens + p.usage.completion,
+        ctxSize: p.gaugeCtxTotal || null,
+        windowTokens: p.usage.prompt + p.usage.completion,
       });
       if (ok) {
         this.thinkCount += 1;
-        this.thinkTokens += entier(usage["completion_tokens"]);
+        this.thinkTokens += p.usage.completion;
         this.pendingThink = p.iterThinking;
         this.pendingNativeOk = veritePy(p.rawResponse["reasoning_channel_native"]);
         log.info(
@@ -123,7 +120,6 @@ export class ResumeState {
         crRaw = resumePrefixJoin(p.iterClean, p.rawContentExact);
       const crText = stripToolCallMarkup(crRaw).trim();
       if (crText) {
-        const usage = (p.rawResponse["usage"] || {}) as Dict;
         let natifOk = false;
         try {
           natifOk = Boolean(
@@ -139,8 +135,8 @@ export class ResumeState {
           hadToolCalls: false,
           nativeOk: natifOk,
           resumesDone: this.contentCount,
-          ctxSize: entier(p.gaugeCtxTotal) || null,
-          windowTokens: entier(usage["prompt_tokens"]) + entier(usage["completion_tokens"]),
+          ctxSize: p.gaugeCtxTotal || null,
+          windowTokens: p.usage.prompt + p.usage.completion,
         });
         if (ok) {
           this.contentCount += 1;

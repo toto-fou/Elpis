@@ -421,7 +421,7 @@
   },
   "apps/core/src/events/cron.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 1
     }
   },
   "apps/core/src/events/journal-commun.ts": {
@@ -429,24 +429,14 @@
       "count": 4
     }
   },
-  "apps/core/src/events/journal-staff.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
   "apps/core/src/events/redemarrage.ts": {
     "elpis/no-python-shim": {
       "count": 1
     }
   },
-  "apps/core/src/events/revocation.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
   "apps/core/src/events/systeme.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 1
     }
   },
   "apps/core/src/executions/chronologie.ts": {

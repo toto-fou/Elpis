@@ -25,13 +25,17 @@ import {
   warnThrottled,
   safeSlice,
 } from "@elpis/common";
+import { envInt } from "@elpis/config";
 
 import type { EcrireJournal, LigneJournal } from "./systeme";
 
 /** Entier d'une variable d'environnement dans [min, max], le défaut sinon. */
 function entierEnv(nom: string, defaut: number, min: number, max: number): number {
-  const n = Number.parseInt(process.env[nom] ?? "", 10);
-  return Number.isFinite(n) && n >= min && n <= max ? n : defaut;
+  const n = envInt(process.env, nom);
+  if (n === undefined) return defaut;
+  if (n >= min && n <= max) return n;
+  warnThrottled(`[events] env ${nom}`, new Error(`outside ${min}..${max}, the default ${defaut} applies`));
+  return defaut;
 }
 
 /** Taille d'un fichier avant rotation (ELPIS_APP_LOG_MAX_MO, 8 Mo par défaut) et anciens fichiers gardés (ELPIS_APP_LOG_ROTATIONS, 3). */

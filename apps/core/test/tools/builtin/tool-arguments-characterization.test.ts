@@ -6,16 +6,18 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { getUserSettings } from "@elpis/auth";
+import { getUserSettings, mergeUserSettings } from "@elpis/auth";
 import type { Dict } from "@elpis/common";
 import { reinitialiserCaches, surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
+import { ATTENTE_DEFAUT_S, ATTENTE_MAX_S, TASK_CHILD_TIMEOUT_S } from "../../../src/llm/constantes";
 import { executeSingleToolCall, openNativeRound } from "../../../src/loop/dispatch-outils";
 import { executeToolBatch } from "../../../src/loop/execution-outils";
+import type { RappelsOutil } from "../../../src/loop/execution-outils";
 import type { OptionsRun } from "../../../src/loop/orchestrateur";
 import { RunContext, RunRecord } from "../../../src/loop/run";
 import { LiveText } from "../../../src/loop/texte-direct";
@@ -27,7 +29,11 @@ import { buildImageBuiltinTool } from "../../../src/tools/builtin/image";
 import { buildQuestionBuiltinTool } from "../../../src/tools/builtin/question";
 import { buildRoutineBuiltinTool } from "../../../src/tools/builtin/routine";
 import { buildTaskBuiltinTool } from "../../../src/tools/builtin/task";
-import { lireArgsTache } from "../../../src/tools/builtin/task/arguments";
+import { reserveSouple } from "../../../src/tools/builtin/task/echeances";
+import { CUSTOM_PROMPT_MAX } from "../../../src/tools/builtin/task/fiche-agent";
+import { FOND } from "../../../src/tools/builtin/task/fond";
+import type { EnFond } from "../../../src/tools/builtin/task/fond";
+import { cle } from "../../../src/tools/builtin/task/registre";
 import type { OutilIntegre } from "../../../src/tools/catalogue";
 import { ingestTools, reinitialiserRegistre } from "../../../src/tools/categories";
 import { installerManifesteMcp } from "../../../src/tools/ports";
@@ -92,7 +98,12 @@ function runContext(handlers: ReadonlyMap<string, OutilIntegre["handler"]>): Run
 }
 
 /** One native call of a built-in tool with `json` as its argument text; the result as the model gets it (decoded when it is JSON). */
-async function dispatch(tools: Record<string, OutilIntegre>, name: string, json: string): Promise<unknown> {
+async function dispatch(
+  tools: Record<string, OutilIntegre>,
+  name: string,
+  json: string,
+  call: RappelsOutil = {},
+): Promise<unknown> {
   const handlers = new Map(Object.entries(tools).map(([k, v]) => [k, v.handler] as const));
   const prepared = await openNativeRound(runContext(handlers), new RunRecord(), [], {
     live: new LiveText(null),
@@ -102,7 +113,7 @@ async function dispatch(tools: Record<string, OutilIntegre>, name: string, json:
     iteration: 0,
   });
   const results = await executeToolBatch(prepared, {
-    executeSingle: (n, a, r) => executeSingleToolCall(n, a, new Map(), handlers, r),
+    executeSingle: (n, a, r) => executeSingleToolCall(n, a, new Map(), handlers, { ...r, ...call }),
     recordMetric: () => undefined,
     isToolFailure: () => false,
     onEvent: null,
@@ -113,18 +124,6 @@ async function dispatch(tools: Record<string, OutilIntegre>, name: string, json:
   });
   const text = results.get(0) ?? "";
   return text.startsWith("{") ? JSON.parse(text) : text;
-}
-
-/** The arguments of a native call of `task` as the dispatch decodes them. */
-async function decodedArguments(json: string): Promise<Dict> {
-  const prepared = await openNativeRound(runContext(new Map()), new RunRecord(), [], {
-    live: new LiveText(null),
-    msg: {},
-    toolCalls: [{ id: "c1", function: { name: "task", arguments: json } }],
-    iterClean: "",
-    iteration: 0,
-  });
-  return prepared[0]?.["final_args"] as Dict;
 }
 
 let t: BaseDeTest;
@@ -199,6 +198,7 @@ describe("generate_image", () => {
     const table: readonly (readonly [string, unknown])[] = [
       ['{"prompt": "a cat"}', asked("a cat")],
       ['{"prompt": "  a cat  "}', asked("a cat")],
+      ['{"prompt": ""}', asked("")],
       ['{"prompt": 5}', asked("5")],
       ['{"prompt": true}', asked("True")],
       ['{"prompt": ["a"]}', asked("['a']")],
@@ -211,11 +211,13 @@ describe("generate_image", () => {
   });
 
   it("n: read as Python's int(), anything unreadable or not positive is 1, capped by the engine's maximum", async () => {
-    const table: readonly (readonly [string, number])[] = [
+    const table: readonly (readonly [string | null, number])[] = [
+      [null, 1],
       ["2", 2],
       ['"2"', 2],
       ['" 3 "', 3],
       ["2.0", 2],
+      ['"2.0"', 1],
       ["2.7", 2],
       ['"2.5"', 1],
       ['"deux"', 1],
@@ -227,28 +229,34 @@ describe("generate_image", () => {
       ["-1", 1],
       ["99", 4],
       ["null", 1],
+      ['""', 1],
       ["[2]", 1],
     ];
-    for (const [form, n] of table)
-      expect(await image(`{"prompt": "x", "n": ${form}}`), form).toStrictEqual(asked("x", { n }));
+    for (const [form, n] of table) {
+      const json = form === null ? '{"prompt": "x"}' : `{"prompt": "x", "n": ${form}}`;
+      expect(await image(json), json).toStrictEqual(asked("x", { n }));
+    }
   });
 
   it("aspect_ratio: one of the listed ratios exactly, anything else is 1:1", async () => {
-    const table: readonly (readonly [string, string])[] = [
+    const table: readonly (readonly [string | null, string])[] = [
+      [null, "1024x1024"],
+      ['"1:1"', "1024x1024"],
       ['"16:9"', "1024x576"],
       ['"16/9"', "1024x1024"],
       ['"landscape"', "1024x1024"],
       ['" 16:9"', "1024x1024"],
+      ['""', "1024x1024"],
       ["null", "1024x1024"],
       ["5", "1024x1024"],
     ];
-    for (const [form, size] of table)
-      expect(await image(`{"prompt": "x", "aspect_ratio": ${form}}`), form).toStrictEqual(
-        asked("x", { size }),
-      );
+    for (const [form, size] of table) {
+      const json = form === null ? '{"prompt": "x"}' : `{"prompt": "x", "aspect_ratio": ${form}}`;
+      expect(await image(json), json).toStrictEqual(asked("x", { size }));
+    }
   });
 
-  it("ref_image_id: an image id of the account; empty, 0 and null mean none; any other value is refused", async () => {
+  it("ref_image_id: an image id of the account; empty, 0, false and null mean none; any other value is refused", async () => {
     const table: readonly (readonly [string, unknown])[] = [
       [`"${"a".repeat(32)}"`, asked("x", { source: "png" })],
       [`"${"b".repeat(32)}"`, { ok: false, error: "Image to modify not found or expired." }],
@@ -256,6 +264,7 @@ describe("generate_image", () => {
       ["5", { ok: false, error: "Unknown ref_image_id." }],
       ['""', asked("x")],
       ["0", asked("x")],
+      ["false", asked("x")],
       ["null", asked("x")],
     ];
     for (const [form, expected] of table)
@@ -264,7 +273,7 @@ describe("generate_image", () => {
 });
 
 describe("ask_user", () => {
-  const shownTo = (count: number): Dict => ({
+  const shown = (count: number, warning: string | null = null): Dict => ({
     ok: true,
     displayed: true,
     count,
@@ -272,7 +281,10 @@ describe("ask_user", () => {
       "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence " +
       "(e.g. « Answer the questionnaire below 👇 ») without repeating the questions; the answers arrive in the next " +
       "user message.",
-    warning: null,
+    warning:
+      warning === null
+        ? null
+        : `Input clipped before display — ${warning}. Only what is listed in \`count\` was actually shown.`,
   });
   const REJECTED = {
     ok: false,
@@ -282,20 +294,32 @@ describe("ask_user", () => {
     next_action: null,
     retryable: null,
   };
+  const ask = (args: unknown): Promise<unknown> =>
+    dispatch(buildQuestionBuiltinTool(), "ask_user", JSON.stringify(args));
 
   it("questions: a list, a JSON list written as text or a single object; options likewise; q or question", async () => {
     const table: readonly (readonly [string, unknown])[] = [
-      ['{"questions": [{"q": "A?", "options": ["x", "y"], "multi": true}]}', shownTo(1)],
-      ['{"questions": "[{\\"q\\": \\"A?\\"}]"}', shownTo(1)],
-      ['{"questions": {"q": "A?"}}', shownTo(1)],
-      ['{"questions": [{"question": "B?"}]}', shownTo(1)],
-      ['{"questions": [{"q": 5}]}', shownTo(1)],
-      ['{"questions": [{"q": "A?", "options": "x"}]}', shownTo(1)],
-      ['{"questions": [{"q": "A?", "options": "[\\"x\\", \\"y\\"]"}]}', shownTo(1)],
-      ['{"questions": [{"q": "A?", "options": [5, null, "\\"z\\""]}]}', shownTo(1)],
-      ['{"questions": [{"q": "A?", "multi": "false"}]}', shownTo(1)],
-      ['{"questions": [{"q": "A?"}], "extra": 1}', shownTo(1)],
+      ['{"questions": [{"q": "A?", "options": ["x", "y"], "multi": true}]}', shown(1)],
+      ['{"questions": "[{\\"q\\": \\"A?\\"}]"}', shown(1)],
+      ['{"questions": " [{\\"q\\": \\"A?\\"}] "}', shown(1)],
+      ['{"questions": {"q": "A?"}}', shown(1)],
+      ['{"questions": [{"question": "B?"}]}', shown(1)],
+      ['{"questions": [{"q": "", "question": "B?"}]}', shown(1)],
+      ['{"questions": [{"q": 5}]}', shown(1)],
+      ['{"questions": [{"q": "A?"}, "B?", 5, null]}', shown(1)],
+      ['{"questions": [{"q": "A?", "options": "x"}]}', shown(1)],
+      ['{"questions": [{"q": "A?", "options": "[\\"x\\", \\"y\\"]"}]}', shown(1)],
+      ['{"questions": [{"q": "A?", "options": [5, null, "\\"z\\""]}]}', shown(1)],
+      ['{"questions": [{"q": "A?", "options": null}]}', shown(1)],
+      ['{"questions": [{"q": "A?", "multi": "false"}]}', shown(1)],
+      ['{"questions": [{"q": "A?", "multi": null}]}', shown(1)],
+      ['{"questions": [{"q": "A?"}], "extra": 1}', shown(1)],
+      ['{"questions": [{"q": "  "}]}', REJECTED],
+      ['{"questions": ["A?"]}', REJECTED],
       ['{"questions": "A?"}', REJECTED],
+      ['{"questions": "[1"}', REJECTED],
+      ['{"questions": "  "}', REJECTED],
+      ['{"questions": 5}', REJECTED],
       ['{"questions": []}', REJECTED],
       ['{"questions": null}', REJECTED],
       ["{}", REJECTED],
@@ -303,20 +327,37 @@ describe("ask_user", () => {
     for (const [json, expected] of table)
       expect(await dispatch(buildQuestionBuiltinTool(), "ask_user", json), json).toStrictEqual(expected);
   });
+
+  it("bounds: what exceeds them is dropped and named in the warning (multi is read, not part of the result)", async () => {
+    const q = (text: string, o: Dict = {}): Dict => ({ q: text, ...o });
+    expect(await ask({ questions: Array.from({ length: 9 }, (_, i) => q(`Q${i}?`)) })).toStrictEqual(
+      shown(8, "1 question(s) dropped (max 8)"),
+    );
+    expect(await ask({ questions: [q("A".repeat(301))] })).toStrictEqual(
+      shown(1, "question text cut at 300 chars"),
+    );
+    const options = Array.from({ length: 13 }, (_, i) => `o${i}`);
+    expect(await ask({ questions: [q("A?", { options })] })).toStrictEqual(
+      shown(1, "1 option(s) dropped on 'A?' (max 12)"),
+    );
+    expect(await ask({ questions: [q("A?", { options: ["o".repeat(500)] })] })).toStrictEqual(shown(1));
+  });
 });
 
 describe("task and its channel", () => {
   const children: Dict[] = [];
+  let started = 0;
   const runner = async (o: OptionsRun): Promise<[string, Dict[], Dict]> => {
-    const last = (o.messages as Dict[]).at(-1);
+    const content = String((o.messages as Dict[]).at(-1)?.["content"] ?? "");
     children.push({
-      brief: String(last?.["content"] ?? "")
-        .split("\n")
-        .at(-1),
+      brief: content.split("\n").at(-1),
+      readOnly: o.subagent?.read_only,
+      workS: Math.round(((o.echeanceMs ?? 0) - started) / 1000),
+      inherited: content.includes("User request: the parent's request"),
     });
     return ["Status: done\nfinished", [], {}];
   };
-  const tools = (): Record<string, OutilIntegre> =>
+  const tools = (usageSink: Dict = {}): Record<string, OutilIntegre> =>
     buildTaskBuiltinTool({
       username: "alice",
       chatId: "c1",
@@ -324,46 +365,95 @@ describe("task and its channel", () => {
       samplingOverride: null,
       isCancelled: null,
       onEvent: null,
-      usageSink: {},
+      usageSink,
       runner,
     });
+  const parent: RappelsOutil = {
+    parent: () => ({ demande: "the parent's request", envoye: [], outilsDuTour: [] }),
+  };
+  /** What a `task` call launched (label, brief, read-only, working seconds before the soft deadline, inherited block), or its refusal. */
   async function task(json: string): Promise<unknown> {
     children.length = 0;
-    const r = await dispatch(tools(), "task", json);
+    const sink: Dict = {};
+    started = performance.now();
+    const r = await dispatch(tools(sink), "task", json, parent);
     if (typeof r !== "string") return r;
-    return { launched: r.startsWith("<task ") ? "foreground" : r.slice(0, 40), child: children[0] ?? null };
+    const runs = Array.isArray(sink["runs"]) ? (sink["runs"] as Dict[]) : [];
+    return {
+      launched: r.startsWith("<task ") ? "foreground" : r.slice(0, 40),
+      label: runs[0]?.["label"],
+      child: children[0] ?? null,
+    };
   }
   const refusal = (error: string, message: string, fix: string): Dict => ({ ok: false, error, message, fix });
+  /** Seconds a child works before its soft deadline for a wall-clock budget of `s`. */
+  const work = (s: number): number => s - reserveSouple(s);
+  const launched = (
+    o: { label?: string; brief?: string; readOnly?: boolean; workS?: number; inherited?: boolean } = {},
+  ): Dict => ({
+    launched: "foreground",
+    label: o.label ?? "d",
+    child: {
+      brief: o.brief ?? "x",
+      readOnly: o.readOnly ?? false,
+      workS: o.workS ?? work(TASK_CHILD_TIMEOUT_S),
+      inherited: o.inherited ?? false,
+    },
+  });
+  const unknownAgent = (name: string): Dict => ({
+    ok: false,
+    error: "unknown_agent",
+    message: `'${name}' is not a valid subagent_type`,
+    fix: "pick one of the listed agent types",
+    valid_choices: ["explore", "implement", "verify", "web", "pr"],
+  });
+  const EMPTY_PROMPT = refusal(
+    "empty_prompt",
+    "the task prompt is empty",
+    "pass a complete, autonomous brief in `prompt`",
+  );
+  const notBoolean = (k: string): Dict =>
+    refusal("bad_args", `${k} must be a boolean`, `pass ${k}=true or omit it`);
+  const BAD_SECONDS = refusal(
+    "bad_args",
+    "max_seconds must be an integer of at least 30",
+    `pass 30..${TASK_CHILD_TIMEOUT_S} or omit it`,
+  );
+  const ARGS = '"subagent_type": "implement", "prompt": "x", "description": "d"';
 
-  it("text fields spelled as Python would; an exact agent type; booleans and max_seconds checked by hand", async () => {
-    const unknownAgent = (name: string): Dict => ({
-      ok: false,
-      error: "unknown_agent",
-      message: `'${name}' is not a valid subagent_type`,
-      fix: "pick one of the listed agent types",
-      valid_choices: ["explore", "implement", "verify", "web", "pr"],
-    });
-    const launched = (brief: string): Dict => ({ launched: "foreground", child: { brief } });
+  it("description, prompt, subagent_type, task_id: text fields spelled as Python would, trimmed; an exact agent type", async () => {
     const table: readonly (readonly [string, unknown])[] = [
-      ['{"subagent_type": "explore", "prompt": "x", "description": "d"}', launched("x")],
-      ['{"subagent_type": "explore", "prompt": 5}', launched("5")],
-      ['{"subagent_type": "explore", "prompt": true}', launched("True")],
-      ['{"subagent_type": "explore", "prompt": "x", "extra": 1}', launched("x")],
-      ['{"subagent_type": "explore", "prompt": "x", "background": "true"}', launched("x")],
-      ['{"subagent_type": "explore", "prompt": "x", "read_only": null}', launched("x")],
-      ['{"subagent_type": "Explore", "prompt": "x"}', unknownAgent("Explore")],
+      [`{${ARGS}}`, launched()],
+      ['{"subagent_type": "implement", "prompt": "x"}', launched({ label: "implement" })],
+      ['{"subagent_type": "implement", "prompt": "x", "description": 5}', launched({ label: "5" })],
+      [
+        '{"subagent_type": "implement", "prompt": "x", "description": "  "}',
+        launched({ label: "implement" }),
+      ],
+      [
+        '{"subagent_type": "implement", "prompt": "x", "description": null}',
+        launched({ label: "implement" }),
+      ],
+      [
+        `{"subagent_type": "implement", "prompt": "x", "description": "${"a".repeat(100)}"}`,
+        launched({ label: "a".repeat(90) }),
+      ],
+      ['{"subagent_type": "implement", "prompt": " x ", "description": "d"}', launched()],
+      ['{"subagent_type": "implement", "prompt": 5, "description": "d"}', launched({ brief: "5" })],
+      ['{"subagent_type": "implement", "prompt": true, "description": "d"}', launched({ brief: "True" })],
+      ['{"subagent_type": "implement", "prompt": ["x"], "description": "d"}', launched({ brief: "['x']" })],
+      ['{"subagent_type": "implement", "prompt": "  "}', EMPTY_PROMPT],
+      ['{"subagent_type": "implement", "prompt": null}', EMPTY_PROMPT],
+      ['{"subagent_type": "implement"}', EMPTY_PROMPT],
+      ['{"subagent_type": " implement ", "prompt": "x", "description": "d"}', launched()],
+      ['{"subagent_type": "Implement", "prompt": "x"}', unknownAgent("Implement")],
       ['{"subagent_type": 5, "prompt": "x"}', unknownAgent("5")],
+      ['{"subagent_type": null, "prompt": "x"}', unknownAgent("")],
       ['{"prompt": "x"}', unknownAgent("")],
+      [`{${ARGS}, "task_id": ""}`, launched()],
+      [`{${ARGS}, "task_id": null}`, launched()],
       [
-        '{"subagent_type": "explore", "prompt": "  "}',
-        refusal("empty_prompt", "the task prompt is empty", "pass a complete, autonomous brief in `prompt`"),
-      ],
-      [
-        '{"subagent_type": "explore"}',
-        refusal("empty_prompt", "the task prompt is empty", "pass a complete, autonomous brief in `prompt`"),
-      ],
-      [
-        '{"subagent_type": "explore", "prompt": "x", "task_id": 12}',
+        `{${ARGS}, "task_id": 12}`,
         refusal(
           "unknown_task_id",
           "no resumable agent '12' on this server (expired or never existed)",
@@ -371,79 +461,185 @@ describe("task and its channel", () => {
         ),
       ],
       [
-        '{"subagent_type": "explore", "prompt": "x", "read_only": "true"}',
-        refusal("bad_args", "read_only must be a boolean", "pass read_only=true or omit it"),
+        `{${ARGS}, "task_id": " t1 "}`,
+        refusal(
+          "unknown_task_id",
+          "no resumable agent 't1' on this server (expired or never existed)",
+          "omit task_id and start a fresh agent with a complete, autonomous brief",
+        ),
       ],
-      [
-        '{"subagent_type": "explore", "prompt": "x", "max_seconds": 10}',
-        refusal("bad_args", "max_seconds must be an integer of at least 30", "pass 30..3600 or omit it"),
-      ],
-      [
-        '{"subagent_type": "explore", "prompt": "x", "max_seconds": 60.0}',
-        refusal("bad_args", "max_seconds must be an integer of at least 30", "pass 30..3600 or omit it"),
-      ],
+      [`{${ARGS}, "extra": 1}`, launched()],
     ];
     for (const [json, expected] of table) expect(await task(json), json).toStrictEqual(expected);
   });
 
-  it('read_only, inherit and max_seconds as the launch reads them (decoded in "valeurs" mode)', async () => {
-    const ok = (o: { inherit?: boolean; readOnly?: boolean; maxSeconds?: number | null } = {}): Dict => ({
-      inherit: o.inherit ?? false,
-      readOnly: o.readOnly ?? false,
-      maxSeconds: o.maxSeconds ?? null,
-    });
-    const notBoolean = (k: string): Dict => ({
-      erreur: `${k} must be a boolean`,
-      fix: `pass ${k}=true or omit it`,
-    });
-    const badSeconds = {
-      erreur: "max_seconds must be an integer of at least 30",
-      fix: "pass 30..3600 or omit it",
-    };
+  it("read_only and inherit: strict booleans or null; background: only the JSON true", async () => {
+    const NO_BACKGROUND = refusal(
+      "not_available_here",
+      "background sub-agents need a saved conversation with an active top-level turn (not a routine or webhook)",
+      "run the agent without background=true",
+    );
     const table: readonly (readonly [string, unknown])[] = [
-      ['{"read_only": true}', ok({ readOnly: true })],
-      ['{"read_only": false}', ok()],
-      ['{"read_only": null}', ok()],
-      ['{"read_only": "true"}', notBoolean("read_only")],
-      ['{"read_only": 1}', notBoolean("read_only")],
-      ['{"read_only": ""}', notBoolean("read_only")],
-      ['{"inherit": true}', ok({ inherit: true })],
-      ['{"inherit": "yes"}', notBoolean("inherit")],
-      ['{"max_seconds": 30}', ok({ maxSeconds: 30 })],
-      ['{"max_seconds": "120"}', ok({ maxSeconds: 120 })],
-      ['{"max_seconds": " 120 "}', ok({ maxSeconds: 120 })],
-      ['{"max_seconds": 100000}', ok({ maxSeconds: 3600 })],
-      ['{"max_seconds": ""}', ok()],
-      ['{"max_seconds": null}', ok()],
-      ['{"max_seconds": 29}', badSeconds],
-      ['{"max_seconds": 60.5}', badSeconds],
-      ['{"max_seconds": 60.0}', badSeconds],
-      ['{"max_seconds": "120.0"}', badSeconds],
-      ['{"max_seconds": "abc"}', badSeconds],
-      ['{"max_seconds": true}', badSeconds],
+      [`{${ARGS}, "read_only": true}`, launched({ readOnly: true })],
+      [`{${ARGS}, "read_only": false}`, launched()],
+      [`{${ARGS}, "read_only": null}`, launched()],
+      [`{${ARGS}, "read_only": "true"}`, notBoolean("read_only")],
+      [`{${ARGS}, "read_only": 1}`, notBoolean("read_only")],
+      [`{${ARGS}, "read_only": ""}`, notBoolean("read_only")],
+      [`{${ARGS}, "inherit": true}`, launched({ inherited: true })],
+      [`{${ARGS}, "inherit": false}`, launched()],
+      [`{${ARGS}, "inherit": null}`, launched()],
+      [`{${ARGS}, "inherit": "yes"}`, notBoolean("inherit")],
+      [`{${ARGS}, "inherit": 1}`, notBoolean("inherit")],
+      [`{${ARGS}, "background": true}`, NO_BACKGROUND],
+      [`{${ARGS}, "background": false}`, launched()],
+      [`{${ARGS}, "background": null}`, launched()],
+      [`{${ARGS}, "background": "true"}`, launched()],
+      [`{${ARGS}, "background": 1}`, launched()],
+      [`{${ARGS}, "background": "yes"}`, launched()],
     ];
-    for (const [json, expected] of table)
-      expect(lireArgsTache(await decodedArguments(json), { maxSecondsCap: 3600 }), json).toStrictEqual(
-        expected,
-      );
+    for (const [json, expected] of table) expect(await task(json), json).toStrictEqual(expected);
   });
 
-  it("task_status, task_wait, task_send: task_id spelled as Python would, absent is empty", async () => {
+  it("max_seconds: a JSON number or ASCII digits, an integer of at least 30, capped; empty or null is the default", async () => {
+    const table: readonly (readonly [string, unknown])[] = [
+      ["30", launched({ workS: work(30) })],
+      ["60", launched({ workS: work(60) })],
+      ['"120"', launched({ workS: work(120) })],
+      ['" 120 "', launched({ workS: work(120) })],
+      ["100000", launched({ workS: work(TASK_CHILD_TIMEOUT_S) })],
+      ['""', launched()],
+      ["null", launched()],
+      ["29", BAD_SECONDS],
+      ["60.5", BAD_SECONDS],
+      ["60.0", BAD_SECONDS],
+      ['"120.0"', BAD_SECONDS],
+      ['"+120"', BAD_SECONDS],
+      ['"abc"', BAD_SECONDS],
+      ["true", BAD_SECONDS],
+      ["12345678901234567890", BAD_SECONDS],
+    ];
+    for (const [form, expected] of table)
+      expect(await task(`{${ARGS}, "max_seconds": ${form}}`), form).toStrictEqual(expected);
+  });
+
+  describe("channel tools on a sub-agent running in the background", () => {
+    const entries: EnFond[] = [];
+    /** A running background sub-agent `tb` of this conversation, which never ends by itself. */
+    function running(): EnFond {
+      const e: EnFond = {
+        uid: 7,
+        username: "alice",
+        chatId: "c1",
+        jobId: "j1",
+        taskId: "tb",
+        agent: "explore",
+        label: "l",
+        debut: Date.now() / 1000,
+        actif: true,
+        lire: () => ({ state: "running" }),
+        boite: [],
+        conclusion: new AbortController(),
+        recent: () => [],
+        fin: new Promise<void>(() => undefined),
+      };
+      FOND.set(cle("alice", "tb"), e);
+      entries.push(e);
+      return e;
+    }
+    afterEach(() => {
+      FOND.delete(cle("alice", "tb"));
+      entries.length = 0;
+      vi.useRealTimers();
+    });
     const unknown = (id: string): Dict =>
       refusal(
         "unknown_task_id",
         `no background sub-agent '${id}' in this conversation on this server`,
         "use the task_id returned by task(background=true)",
       );
-    const table: readonly (readonly [string, string, unknown])[] = [
-      ["task_status", '{"task_id": "t9"}', unknown("t9")],
-      ["task_status", '{"task_id": 9}', unknown("9")],
-      ["task_status", "{}", unknown("")],
-      ["task_wait", '{"task_id": "t9", "timeout_s": "5"}', unknown("t9")],
-      ["task_send", '{"task_id": "t9", "message": "m"}', unknown("t9")],
-    ];
-    for (const [name, json, expected] of table)
-      expect(await dispatch(tools(), name, json), `${name} ${json}`).toStrictEqual(expected);
+
+    it("task_id: text spelled as Python would and trimmed, absent or null is empty", async () => {
+      running();
+      const table: readonly (readonly [string, string, unknown])[] = [
+        ["task_status", '{"task_id": "tb"}', "running"],
+        ["task_status", '{"task_id": " tb "}', "running"],
+        ["task_status", '{"task_id": "t9"}', unknown("t9")],
+        ["task_status", '{"task_id": 9}', unknown("9")],
+        ["task_status", '{"task_id": null}', unknown("")],
+        ["task_status", "{}", unknown("")],
+        ["task_status", '{"task_id": "tb", "extra": 1}', "running"],
+        ["task_wait", '{"task_id": "t9", "timeout_s": "5"}', unknown("t9")],
+        ["task_wait", "{}", unknown("")],
+        ["task_send", '{"task_id": "t9", "message": "m"}', unknown("t9")],
+        ["task_send", '{"message": "m"}', unknown("")],
+      ];
+      for (const [name, json, expected] of table) {
+        const r = (await dispatch(tools(), name, json)) as Dict;
+        expect(r["ok"] === true ? r["state"] : r, `${name} ${json}`).toStrictEqual(expected);
+      }
+    });
+
+    it("task_wait timeout_s: a JSON number cut to an integer and clamped to 1..max; anything else is the default", async () => {
+      const table: readonly (readonly [string | null, number])[] = [
+        [null, ATTENTE_DEFAUT_S],
+        ["5", 5],
+        ["2.7", 2],
+        ["5.0", ATTENTE_DEFAUT_S],
+        ['"5"', ATTENTE_DEFAUT_S],
+        ["0", 1],
+        ["-3", 1],
+        ["99999", ATTENTE_MAX_S],
+        ["null", ATTENTE_DEFAUT_S],
+        ['"abc"', ATTENTE_DEFAUT_S],
+        ["true", ATTENTE_DEFAUT_S],
+      ];
+      for (const [form, seconds] of table) {
+        running();
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+        const json = form === null ? '{"task_id": "tb"}' : `{"task_id": "tb", "timeout_s": ${form}}`;
+        let result: unknown = undefined;
+        const call = dispatch(tools(), "task_wait", json).then((r) => (result = r));
+        for (let i = 0; i < 100 && result === undefined; i++) await vi.advanceTimersByTimeAsync(60_000);
+        await call;
+        vi.useRealTimers();
+        const note = String((result as Dict)["note"] ?? "");
+        expect(/^still running after (\d+) s/u.exec(note)?.[1], json).toBe(String(seconds));
+      }
+    });
+
+    it("task_send message: text spelled as Python would and trimmed; wrap_up: only the JSON true", async () => {
+      const EMPTY = refusal("empty_message", "message is empty", "write the instruction in message");
+      const TOO_LONG = refusal(
+        "message_too_long",
+        "message is longer than 4000 characters",
+        "shorten it, or write the details to a file under /work and name that file",
+      );
+      const table: readonly (readonly [string, unknown])[] = [
+        ['"message": "m"', { wrapUp: false, queued: ["m"] }],
+        ['"message": " m "', { wrapUp: false, queued: ["m"] }],
+        ['"message": 5', { wrapUp: false, queued: ["5"] }],
+        ['"message": true', { wrapUp: false, queued: ["True"] }],
+        ['"message": "  "', EMPTY],
+        ['"message": null', EMPTY],
+        ['"extra": 1', EMPTY],
+        [`"message": "${"a".repeat(4001)}"`, TOO_LONG],
+        ['"message": "m", "wrap_up": true', { wrapUp: true, queued: ["m"] }],
+        ['"message": "m", "wrap_up": false', { wrapUp: false, queued: ["m"] }],
+        ['"message": "m", "wrap_up": "true"', { wrapUp: false, queued: ["m"] }],
+        ['"message": "m", "wrap_up": 1', { wrapUp: false, queued: ["m"] }],
+        ['"message": "m", "wrap_up": null', { wrapUp: false, queued: ["m"] }],
+      ];
+      for (const [extra, expected] of table) {
+        const e = running();
+        const r = (await dispatch(tools(), "task_send", `{"task_id": "tb", ${extra}}`)) as Dict;
+        const seen =
+          r["ok"] === true
+            ? { wrapUp: e.conclusion.signal.aborted && r["wrap_up"], queued: [...e.boite] }
+            : r;
+        expect(seen, extra.slice(0, 60)).toStrictEqual(expected);
+      }
+    });
   });
 });
 
@@ -459,6 +655,8 @@ describe("routine_save", () => {
     if (typeof r["id"] !== "number") return r;
     const row = (await getRoutine(t.base, r["id"], uid)) as Dict | null;
     return {
+      name: row?.["name"],
+      cron_expr: row?.["cron_expr"],
       thinking_mode: row?.["thinking_mode"],
       notify_on: row?.["notify_on"],
       skills: row?.["skills"],
@@ -467,6 +665,8 @@ describe("routine_save", () => {
     };
   }
   const stored = (o: Dict = {}): Dict => ({
+    name: "Weekly",
+    cron_expr: "0 8 * * 1",
     thinking_mode: false,
     notify_on: "all",
     skills: [],
@@ -485,56 +685,107 @@ describe("routine_save", () => {
     const table: readonly (readonly [string, unknown])[] = [
       ["", stored()],
       [', "thinking_mode": true', stored({ thinking_mode: true })],
+      [', "thinking_mode": false', stored()],
       [', "thinking_mode": null', stored()],
       [', "thinking_mode": "true"', invalid("thinking_mode must be a boolean")],
+      [', "thinking_mode": "false"', invalid("thinking_mode must be a boolean")],
       [', "thinking_mode": 1', invalid("thinking_mode must be a boolean")],
+      [', "thinking_mode": 0', invalid("thinking_mode must be a boolean")],
+      [', "notify_on": "error"', stored({ notify_on: "error" })],
       [', "notify_on": "ERROR"', stored({ notify_on: "error" })],
       [', "notify_on": " none "', stored({ notify_on: "none" })],
       [', "notify_on": null', stored()],
       [', "notify_on": "bogus"', invalid("notify_on invalid (all | error | none)")],
+      [', "notify_on": ""', invalid("notify_on invalid (all | error | none)")],
+      [', "notify_on": 5', invalid("notify_on invalid (all | error | none)")],
       [', "skills": ["deploy"]', stored({ skills: ["deploy"] })],
+      [', "skills": [" deploy ", "deploy"]', stored({ skills: ["deploy"] })],
+      [', "skills": []', stored()],
       [', "skills": null', stored()],
       [', "skills": "deploy"', invalid("skills must be a list of identifiers")],
       [', "skills": [5]', invalid("skills: non-empty string identifiers expected")],
+      [', "skills": [""]', invalid("skills: non-empty string identifiers expected")],
+      [', "skills": ["nope"]', invalid("Skill not found: nope")],
+      [
+        `, "skills": ${JSON.stringify(Array.from({ length: 13 }, (_, i) => `s${i}`))}`,
+        invalid("skills: at most 12 skills per routine"),
+      ],
       [', "tool_categories": ["FS", " browser "]', stored({ tool_categories: ["fs", "browser"] })],
+      [', "tool_categories": ["fs", "FS"]', stored({ tool_categories: ["fs"] })],
+      [', "tool_categories": []', stored()],
       [', "tool_categories": null', stored()],
       [', "tool_categories": "fs"', invalid("tool_categories must be a list")],
       [
         ', "tool_categories": [5]',
         invalid("tool_categories: unknown category 5 (valid values: browser, fs, shell)"),
       ],
+      [
+        ', "tool_categories": ["nope"]',
+        invalid("tool_categories: unknown category nope (valid values: browser, fs, shell)"),
+      ],
+      [', "system_prompt": "S"', stored({ system_prompt: "S" })],
       [', "system_prompt": null', stored()],
       [', "system_prompt": 5', invalid("system_prompt must be a string")],
+      [
+        `, "system_prompt": "${"s".repeat(200_001)}"`,
+        invalid("system_prompt too long (max 200000 characters)"),
+      ],
       [', "extra": 1', invalid("unexpected argument(s): extra")],
+      [', "cron": "0 8 * * 1", "extra": 1', invalid("unexpected argument(s): cron, extra")],
       [', "_username": "eve"', stored()],
     ];
     for (const [extra, expected] of table)
-      expect(await routine(`{${BASE}${extra}}`), extra || "base").toStrictEqual(expected);
-    const required: readonly (readonly [string, unknown])[] = [
-      ['{"name": 5, "task_prompt": "x", "cron_expr": "0 8 * * 1"}', invalid("name must be a string")],
-      ['{"name": "n", "task_prompt": "x", "cron_expr": 5}', invalid("cron_expr must be a string")],
-      ['{"name": "n", "task_prompt": "x"}', invalid("cron_expr required")],
-      ['{"name": "n", "task_prompt": "  ", "cron_expr": "0 8 * * 1"}', invalid("task_prompt required")],
+      expect(await routine(`{${BASE}${extra}}`), extra.slice(0, 60) || "base").toStrictEqual(expected);
+  });
+
+  it("name, task_prompt, cron_expr: text, the two last required non-blank; cron checked; name trimmed and cut", async () => {
+    const PROMPT = '"task_prompt": "Summarise."';
+    const CRON = '"cron_expr": "0 8 * * 1"';
+    const table: readonly (readonly [string, unknown])[] = [
+      [`{"name": " Weekly ", ${PROMPT}, ${CRON}}`, stored()],
+      [`{"name": "${"n".repeat(250)}", ${PROMPT}, ${CRON}}`, stored({ name: "n".repeat(200) })],
+      [`{"name": 5, ${PROMPT}, ${CRON}}`, invalid("name must be a string")],
+      [`{"name": "  ", ${PROMPT}, ${CRON}}`, invalid("Name required")],
+      [`{"name": null, ${PROMPT}, ${CRON}}`, invalid("Name required")],
+      [`{${PROMPT}, ${CRON}}`, invalid("Name required")],
+      [`{"name": "Weekly", "task_prompt": 5, ${CRON}}`, invalid("task_prompt must be a string")],
+      [`{"name": "Weekly", "task_prompt": "  ", ${CRON}}`, invalid("task_prompt required")],
+      [`{"name": "Weekly", "task_prompt": null, ${CRON}}`, invalid("task_prompt required")],
+      [`{"name": "Weekly", ${CRON}}`, invalid("task_prompt required")],
       [
-        '{"name": "n", "task_prompt": "x", "cron_expr": "bad"}',
+        `{"name": "Weekly", "task_prompt": "${"p".repeat(200_001)}", ${CRON}}`,
+        invalid("task_prompt too long (max 200000 characters)"),
+      ],
+      [`{"name": "Weekly", ${PROMPT}, "cron_expr": " 0 8 * * 1 "}`, stored()],
+      [`{"name": "Weekly", ${PROMPT}, "cron_expr": 5}`, invalid("cron_expr must be a string")],
+      [`{"name": "Weekly", ${PROMPT}, "cron_expr": "  "}`, invalid("cron_expr required")],
+      [`{"name": "Weekly", ${PROMPT}, "cron_expr": null}`, invalid("cron_expr required")],
+      [`{"name": "Weekly", ${PROMPT}}`, invalid("cron_expr required")],
+      [
+        `{"name": "Weekly", ${PROMPT}, "cron_expr": "bad"}`,
         invalid("Invalid cron expression (5 fields required: minute hour day-of-month month day-of-week)"),
       ],
     ];
-    for (const [json, expected] of required) expect(await routine(json), json).toStrictEqual(expected);
+    for (const [json, expected] of table)
+      expect(await routine(json), json.slice(0, 80)).toStrictEqual(expected);
   });
 });
 
 describe("agent_save", () => {
   const CARD = '"description": "Reviews.", "prompt": "# Role\\nx"';
   let n = 0;
-  /** The saved card's fields the arguments decide, or the refusal. */
-  async function agent(json: string): Promise<unknown> {
-    const tool = buildAgentBuiltinTool({
+  const tool = (): Record<string, OutilIntegre> =>
+    buildAgentBuiltinTool({
       base: t.base,
       userId: uid,
       serveurs: async () => [{ id: "m1", name: "Jira" }],
     });
-    const r = (await dispatch(tool, "agent_save", json)) as Dict;
+  /** The saved card's fields the arguments decide, or the refusal; the account starts with no agent. */
+  async function agent(json: string): Promise<unknown> {
+    await mergeUserSettings(t.base, uid, (s) => {
+      s["custom_agents"] = [];
+    });
+    const r = (await dispatch(tool(), "agent_save", json)) as Dict;
     if (r["ok"] !== true) return r;
     const saved = ((await getUserSettings(t.base, uid))["custom_agents"] as Dict[]).find(
       (e) => e["name"] === r["name"],
@@ -557,48 +808,99 @@ describe("agent_save", () => {
     message,
     retryable: true,
   });
+  const badName = (name: string): Dict =>
+    invalid(
+      `invalid name '${name}': 1-32 characters a-z 0-9 - _, starting and ending with a letter or digit`,
+    );
 
-  it("strict booleans, integer and enum; text fields through String(); categories trimmed and case-folded", async () => {
+  it("strict booleans, integer and enum; lists of text trimmed, categories case-folded", async () => {
     const table: readonly (readonly [string, (name: string) => unknown])[] = [
       [', "read_only": true', (k) => card(k, { read_only: true })],
+      [', "read_only": false', (k) => card(k, { read_only: false })],
       [', "read_only": null', (k) => card(k)],
       [', "read_only": "true"', () => invalid("read_only must be a boolean")],
       [', "read_only": 1', () => invalid("read_only must be a boolean")],
       [', "replace": "true"', () => invalid("replace must be a boolean")],
+      [', "replace": 1', () => invalid("replace must be a boolean")],
+      [', "replace": true', (k) => card(k)],
       [', "max_iters": 12', (k) => card(k, { max_iters: 12 })],
       [', "max_iters": null', (k) => card(k)],
       [', "max_iters": "12"', () => invalid("max_iters must be an integer from 1 to 200")],
       [', "max_iters": 12.0', () => invalid("max_iters must be an integer from 1 to 200")],
       [', "max_iters": 1.5', () => invalid("max_iters must be an integer from 1 to 200")],
+      [', "max_iters": 0', () => invalid("max_iters must be an integer from 1 to 200")],
+      [', "max_iters": 201', () => invalid("max_iters must be an integer from 1 to 200")],
+      [', "max_iters": true', () => invalid("max_iters must be an integer from 1 to 200")],
       [', "thinking": "on"', (k) => card(k, { thinking: "on" })],
+      [', "thinking": "inherit"', (k) => card(k, { thinking: "inherit" })],
       [', "thinking": null', (k) => card(k)],
       [', "thinking": "ON"', () => invalid("thinking must be one of off, on, inherit")],
+      [', "thinking": 5', () => invalid("thinking must be one of off, on, inherit")],
       [', "tool_categories": ["FS"]', (k) => card(k, { tool_categories: ["fs"] })],
       [', "tool_categories": [" shell "]', (k) => card(k, { tool_categories: ["shell"] })],
+      [', "tool_categories": ["fs", "fs"]', (k) => card(k, { tool_categories: ["fs"] })],
+      [', "tool_categories": null', (k) => card(k)],
       [', "tool_categories": "fs"', () => invalid("tool_categories must be a list of strings")],
+      [', "tool_categories": [5]', () => invalid("tool_categories must be a list of strings")],
+      [
+        ', "tool_categories": ["nope"]',
+        () => invalid("unknown tool category 'nope' (valid: browser, fs, shell)"),
+      ],
       [', "mcp_server_ids": ["m1"]', (k) => card(k, { tool_categories: [], mcp_server_ids: ["m1"] })],
+      [', "mcp_server_ids": null', (k) => card(k)],
       [', "mcp_server_ids": "m1"', () => invalid("mcp_server_ids must be a list of strings")],
+      [', "mcp_server_ids": [5]', () => invalid("mcp_server_ids must be a list of strings")],
+      [', "mcp_server_ids": ["zz"]', () => invalid("unknown MCP server id 'zz' (valid: m1 (Jira))")],
       [', "extra": 1', () => invalid("unexpected argument(s): extra")],
     ];
     for (const [extra, expected] of table) {
       const name = `a${n++}`;
       expect(await agent(`{"name": "${name}", ${CARD}${extra}}`), extra).toStrictEqual(expected(name));
     }
-    const fields: readonly (readonly [string, unknown])[] = [
+  });
+
+  it("name, description, prompt: through String() and trimmed, the name case-folded and checked", async () => {
+    const table: readonly (readonly [string, unknown])[] = [
       [`{"name": 5, ${CARD}}`, card("5")],
+      [`{"name": " AB ", ${CARD}}`, card("ab")],
+      [`{"name": "Revue SQL", ${CARD}}`, badName("revue sql")],
+      [`{"name": null, ${CARD}}`, badName("")],
+      [`{${CARD}}`, badName("")],
+      [`{"name": "explore", ${CARD}}`, invalid("'explore' is a built-in agent name: choose another name")],
       ['{"name": "zz", "description": 5, "prompt": "x"}', card("zz", { description: "5", prompt: "x" })],
+      ['{"name": "zz", "description": " d ", "prompt": "x"}', card("zz", { description: "d", prompt: "x" })],
+      ['{"name": "zz", "description": "  ", "prompt": "x"}', invalid("description is required")],
+      ['{"name": "zz", "description": null, "prompt": "x"}', invalid("description is required")],
+      ['{"name": "zz", "prompt": "x"}', invalid("description is required")],
+      ['{"name": "zz", "description": "d", "prompt": ["x"]}', card("zz", { description: "d", prompt: "x" })],
+      ['{"name": "zz", "description": "d", "prompt": 5}', card("zz", { description: "d", prompt: "5" })],
+      ['{"name": "zz", "description": "d", "prompt": null}', invalid("prompt is required")],
+      ['{"name": "zz", "description": "d"}', invalid("prompt is required")],
       [
-        '{"name": "zz2", "description": "d", "prompt": ["x"]}',
-        card("zz2", { description: "d", prompt: "x" }),
-      ],
-      ['{"name": "zz3", "description": "d"}', invalid("prompt is required")],
-      [
-        `{"name": "Revue SQL", ${CARD}}`,
-        invalid(
-          "invalid name 'revue sql': 1-32 characters a-z 0-9 - _, starting and ending with a letter or digit",
-        ),
+        `{"name": "zz", "description": "d", "prompt": "${"p".repeat(CUSTOM_PROMPT_MAX + 1)}"}`,
+        invalid(`prompt too long (${CUSTOM_PROMPT_MAX} characters at most)`),
       ],
     ];
-    for (const [json, expected] of fields) expect(await agent(json), json).toStrictEqual(expected);
+    for (const [json, expected] of table)
+      expect(await agent(json), json.slice(0, 80)).toStrictEqual(expected);
+  });
+
+  it("replace on an agent of the same name: only the JSON true overwrites it", async () => {
+    const EXISTS = { ok: false, error: "agent_exists", message: "the user already has an agent named 'dup'" };
+    const table: readonly (readonly [string, unknown])[] = [
+      ["true", true],
+      ["false", EXISTS],
+      ["null", EXISTS],
+      ["absent", EXISTS],
+      ['"true"', invalid("replace must be a boolean")],
+      ["1", invalid("replace must be a boolean")],
+    ];
+    for (const [form, expected] of table) {
+      await agent(`{"name": "dup", ${CARD}}`);
+      const json =
+        form === "absent" ? `{"name": "dup", ${CARD}}` : `{"name": "dup", ${CARD}, "replace": ${form}}`;
+      const r = (await dispatch(tool(), "agent_save", json)) as Dict;
+      expect(r["ok"] === true ? r["replaced"] : r, form).toStrictEqual(expected);
+    }
   });
 });

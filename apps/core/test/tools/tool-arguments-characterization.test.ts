@@ -108,9 +108,20 @@ describe("argument text of a native tool call", () => {
       ["{}", decoded("{}")],
       ["null", decoded("{}")],
       ["5", decoded("{}")],
+      ["5.0", decoded("{}")],
+      ["true", decoded("{}")],
+      ["false", decoded("{}")],
       ["[1]", decoded("{}")],
+      ["[]", decoded("{}")],
       ['"x"', decoded("{}")],
+      ['""', decoded("{}")],
+      ["  ", invalidJson("Expecting value: line 1 column 3 (char 2)")],
+      ["\n", invalidJson("Expecting value: line 2 column 1 (char 1)")],
       [null, decoded("{}")],
+      [undefined, decoded("{}")],
+      [0, decoded("{}")],
+      [false, decoded("{}")],
+      [[], decoded("{}")],
       [{ a: 1.5 }, decoded('{"a":1.5}')],
       ["{bad", invalidJson("Expecting property name enclosed in double quotes: line 1 column 2 (char 1)")],
       [
@@ -124,23 +135,30 @@ describe("argument text of a native tool call", () => {
         invalidJson("Unexpected UTF-8 BOM (decode using utf-8-sig): line 1 column 1 (char 0)"),
       ],
       [5, invalidJson("the JSON object must be str, bytes or bytearray, not int")],
+      [true, invalidJson("the JSON object must be str, bytes or bytearray, not bool")],
       [[1], invalidJson("the JSON object must be str, bytes or bytearray, not list")],
     ];
     for (const [raw, expected] of table)
       expect(await nativeArguments(raw), JSON.stringify(raw)).toStrictEqual(expected);
   });
 
-  it("text channel: the call's arguments decoded the same way, unreadable text kept under `value`", () => {
+  it("text channel: the call's arguments decoded the same way, unreadable text kept under `value`, no refusal", () => {
     const table: readonly (readonly [unknown, string])[] = [
       ['{"n": 5.0}', '{"n":5.0}'],
       [{ n: 1.5 }, '{"n":1.5}'],
       ["{bad", '{"value":"{bad"}'],
       ["", '{"value":""}'],
+      ["  ", '{"value":"  "}'],
+      ["null", "{}"],
+      ["5", "{}"],
+      ["true", "{}"],
       ["[1]", "{}"],
       ['"x"', "{}"],
       [["x"], "{}"],
       [null, "{}"],
+      [undefined, "{}"],
       [5, "{}"],
+      [true, "{}"],
     ];
     for (const [raw, expected] of table) {
       const prepared = openTextRound(runContext(), new RunRecord(), [], {
@@ -149,7 +167,10 @@ describe("argument text of a native tool call", () => {
         finish: "stop",
         iteration: 0,
       });
-      expect(jsonText(prepared[0]?.["final_args"]), JSON.stringify(raw)).toBe(expected);
+      expect(
+        { args: jsonText(prepared[0]?.["final_args"]), error: prepared[0]?.["args_error"] },
+        JSON.stringify(raw),
+      ).toStrictEqual({ args: expected, error: undefined });
     }
   });
 

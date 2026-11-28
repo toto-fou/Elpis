@@ -5,7 +5,6 @@ import { createHash } from "node:crypto";
 import {
   clesOrdonnees,
   estEntierPy,
-  FlottantPy,
   intPy,
   nonVidePy,
   poserCle,
@@ -64,12 +63,6 @@ function keyEdges(s: string): { length: number; head: string; tail: string } {
   if (!/[\uD800-\uDFFF]/.test(s)) return { length: s.length, head: s.slice(0, 48), tail: s.slice(-48) };
   const pts = Array.from(s);
   return { length: pts.length, head: pts.slice(0, 48).join(""), tail: pts.slice(-48).join("") };
-}
-
-/** Clé d'ensemble ou de dict à l'égalité Python (`True == 1 == 1.0`). */
-export function cleHash(v: unknown): unknown {
-  if (typeof v === "boolean") return Number(v);
-  return v instanceof FlottantPy ? v.valeur : v;
 }
 
 /** `json.loads` sans lever : `{ok: false}` sur toute erreur de lecture. */

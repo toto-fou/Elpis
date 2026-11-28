@@ -1,17 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/context/compresseur.ts — compaction de conversation : résumé ancré par LLM, compaction partielle, gardes, événements et état. */
-import {
-  arrondiPy,
-  bestEffort,
-  ErreurPython,
-  estDict,
-  exigerDict,
-  intPy,
-  nomTypePy,
-  strPy,
-  veritePy,
-  lire,
-} from "@elpis/common";
+import { arrondiPy, bestEffort, estDict, reprPy } from "@elpis/common";
 import { config, reloadCompressionConfigFromDisk } from "@elpis/config";
 import { neutraliserMarqueursTour } from "@elpis/security";
 import type { Dict } from "@elpis/common";
@@ -20,6 +9,7 @@ import { journal } from "../journal";
 import { currentTarget } from "../llm/cible";
 import { ClientHttp, estAnnulation } from "../llm/client-http";
 import { getModelContextSize } from "../llm/modeles";
+import { ProviderEventError } from "../llm/reprises";
 import {
   computeSerializerBudget,
   computeSerializerBudgetTokens,
@@ -39,7 +29,17 @@ import {
   pruneKey,
   truncateHeadTail,
 } from "./elagage";
-import { hasFlag } from "./history-message";
+import {
+  callArguments,
+  callName,
+  contentParts,
+  hasFlag,
+  isEmptyContent,
+  partText,
+  roleOf,
+  textContent,
+  toolCallsOf,
+} from "./history-message";
 import {
   buildStateSystemMessage,
   countTurns,
@@ -47,6 +47,7 @@ import {
   formatSummaryAsSystemMessage,
   isSummaryCarrier,
   leadingTurnGroups,
+  stateCount,
   SUMMARY_MARKER_START,
   stripSummarySpan,
 } from "./etat-compression";
@@ -98,15 +99,19 @@ export async function closeEndpointClient(): Promise<void> {
   }
 }
 
-/** Résumé par un endpoint OpenAI-compatible dédié (non streamé, échantillonnage conservateur). */
-/** `v[0]` de Python pour une liste ou un texte ; un dict lève KeyError, un nombre n'est pas indexable. */
-function premierElement(v: unknown): unknown {
-  if (Array.isArray(v)) return v[0];
-  if (typeof v === "string") return Array.from(v)[0];
-  if (estDict(v)) throw new Error("0");
-  throw new ErreurPython("TypeError", `'${nomTypePy(v)}' object is not subscriptable`);
+/** Text of the endpoint's first choice, `""` when it holds no answer (no message, empty content); any other shape is refused. */
+function choiceText(choice: unknown): string {
+  if (!estDict(choice)) throw new ProviderEventError("summariser reply: the choice is not an object");
+  const message = choice["message"];
+  if (message === undefined || message === null) return "";
+  if (!estDict(message)) throw new ProviderEventError("summariser reply: the message is not an object");
+  const content = message["content"];
+  if (isEmptyContent(content)) return "";
+  if (typeof content !== "string") throw new ProviderEventError("summariser reply: the content is not text");
+  return content;
 }
 
+/** Résumé par un endpoint OpenAI-compatible dédié (non streamé, échantillonnage conservateur). */
 async function callExternalEndpoint(
   messages: Dict[],
   options: { url: string; model: string; timeoutSec: number; signal?: AbortSignal | undefined },
@@ -125,21 +130,19 @@ async function callExternalEndpoint(
     signal: options.signal,
   });
   resp.raiseForStatus();
-  const data = exigerDict(resp.json());
-  const choices = lire(data, "choices");
-  if (!veritePy(choices)) return ["", { model: options.model, error: "no_choices", external_endpoint: true }];
-  const message = lire(exigerDict(premierElement(choices)), "message");
-  const brut = lire(exigerDict(veritePy(message) ? message : {}), "content");
-  const content = veritePy(brut) ? brut : "";
-  if (typeof content !== "string") {
-    throw new ErreurPython("AttributeError", `'${nomTypePy(content)}' object has no attribute 'strip'`);
-  }
-  const usage = lire(data, "usage");
+  const data: unknown = resp.json();
+  if (!estDict(data)) throw new ProviderEventError("summariser reply: the body is not an object");
+  const choices = data["choices"];
+  if (choices === undefined || choices === null || (Array.isArray(choices) && choices.length === 0))
+    return ["", { model: options.model, error: "no_choices", external_endpoint: true }];
+  if (!Array.isArray(choices)) throw new ProviderEventError("summariser reply: the choices are not a list");
+  const content = choiceText(choices[0]);
+  const usage = data["usage"];
   return [
     content.trim(),
     {
       model: options.model,
-      usage: veritePy(usage) ? usage : {},
+      usage: estDict(usage) ? usage : {},
       external_endpoint: true,
       endpoint_url: options.url,
     },
@@ -178,11 +181,18 @@ const RE_THINK_BLOCK = new RegExp(`<${THINK}>[\\s\\S]*?</${THINK}>`, "gu");
 const RE_THINK_OPEN = new RegExp(`<${THINK}>`, "u");
 /** Raisonnement sans balise ouvrante (gabarit qui l'ouvre, serveur sans parseur) : tout jusqu'à la dernière fermante. */
 const RE_THINK_ORPHELIN = new RegExp(`^[\\s\\S]*</${THINK}>`, "u");
-const PARTIAL_TARGET_RATIO = 0.6;
 const EXPECTED_SUMMARY_TOKENS = 600;
 const ANCHOR_PIN_MAX_CHARS = 6000;
 const ANCHOR_FALLBACK_TEXT =
   "[SYSTEM] Mission in progress — the original request is summarized above. Continue from there.";
+
+/** Code points of a message's content as the compression statistics count them: the text, or the Python spelling of a list of parts. */
+function contentChars(m: unknown): number {
+  const text = textContent(m);
+  if (text !== null) return Array.from(text).length;
+  const parts = contentParts(m);
+  return parts === null || parts.length === 0 ? 0 : Array.from(reprPy(parts)).length;
+}
 
 /** Zones (system, à résumer, transition, récents) découpées par tours. */
 export function splitByTurnIndex(
@@ -190,17 +200,17 @@ export function splitByTurnIndex(
   keepRecentTurns: number,
   keepBridgeTurns: number,
 ): [Dict[], Dict[], Dict[], Dict[]] {
-  const systemMsgs = messages.filter((m) => m["role"] === "system");
-  const nonSystem = messages.filter((m) => m["role"] !== "system");
+  const systemMsgs = messages.filter((m) => roleOf(m) === "system");
+  const nonSystem = messages.filter((m) => roleOf(m) !== "system");
   const starts: number[] = [];
   let prevWasTool = false;
   nonSystem.forEach((m, i) => {
-    const role = m["role"];
+    const role = roleOf(m);
     if (role === "user") {
       if (!isEphemeral(m)) starts.push(i);
       prevWasTool = false;
     } else if (role === "assistant") {
-      if (veritePy(lire(m, "tool_calls")) || !prevWasTool) starts.push(i);
+      if (toolCallsOf(m) !== null || !prevWasTool) starts.push(i);
       prevWasTool = false;
     } else if (role === "tool") prevWasTool = true;
   });
@@ -222,7 +232,7 @@ export function splitByTurnIndex(
 function anchorMessage(messages: readonly unknown[]): Dict | null {
   for (let i = messages.length - 1; i >= 0; i--) {
     const m = messages[i];
-    if (!estDict(m) || m["role"] !== "user") continue;
+    if (!estDict(m) || roleOf(m) !== "user") continue;
     if (hasFlag(m, "_task_anchor") || !isEphemeral(m)) return m;
   }
   return null;
@@ -236,22 +246,18 @@ function anchorPin(content: string): Dict {
 export function pinTaskAnchor(kept: readonly unknown[], dropped: readonly unknown[], jobs = ""): Dict[] {
   const avecJobs = (t: string): string => (jobs ? `${t}\n\n${jobs}` : t);
   if (anchorMessage(kept) !== null) {
-    const first = kept.find(estDict);
-    if (first !== undefined && (first["role"] === "assistant" || first["role"] === "tool")) {
+    const first = roleOf(kept.find(estDict));
+    if (first === "assistant" || first === "tool") {
       return [{ role: "user", content: avecJobs(LEADING_ANCHOR_TEXT), _ephemeral: true }];
     }
     return [];
   }
   const src = anchorMessage(dropped);
   if (src === null) return [anchorPin(avecJobs(ANCHOR_FALLBACK_TEXT))];
-  let content: unknown = src["content"];
-  if (Array.isArray(content)) {
-    content = content
-      .filter((b) => estDict(b) && typeof b["text"] === "string")
-      .map((b) => (b as Dict)["text"] as string)
-      .join(" ");
-  }
-  let texte = strPy(veritePy(content) ? content : "").trim() || ANCHOR_FALLBACK_TEXT;
+  const parts = contentParts(src);
+  const content =
+    textContent(src) ?? (parts === null ? "" : parts.flatMap((p) => partText(p) ?? []).join(" "));
+  let texte = content.trim() || ANCHOR_FALLBACK_TEXT;
   if (texte.length > ANCHOR_PIN_MAX_CHARS) {
     texte = truncateHeadTail(texte, ANCHOR_PIN_MAX_CHARS, "mission épinglée");
   }
@@ -261,7 +267,7 @@ export function pinTaskAnchor(kept: readonly unknown[], dropped: readonly unknow
 /** JB-16 : sans ancre épinglée, la fenêtre gardée qui s'ouvre sur une question porte la ligne des jobs (copie, jamais deux `user` d'affilée). */
 export function jobsSurLaQuestion(kept: readonly Dict[], pins: readonly Dict[], jobs: string): Dict[] {
   const tete = kept[0];
-  if (!jobs || pins.length || tete === undefined || tete["role"] !== "user") return [...kept];
+  if (!jobs || pins.length || tete === undefined || roleOf(tete) !== "user") return [...kept];
   return [{ ...tete, content: mergeUserSuffix(tete["content"], jobs) }, ...kept.slice(1)];
 }
 
@@ -278,7 +284,7 @@ async function jobsDeLAncre(o: OptionsCompress): Promise<string> {
 }
 
 function messageErreur(e: unknown): string {
-  return Array.from(e instanceof Error ? e.message : strPy(e))
+  return Array.from(e instanceof Error ? e.message : String(e))
     .slice(0, 200)
     .join("");
 }
@@ -312,22 +318,19 @@ async function indexCoveredTurnsFts(
     const now = Date.now() / 1000;
     const rows: LigneIndexSession[] = [];
     for (const m of toCompress) {
-      if (!estDict(m)) continue;
-      if (m["role"] === "tool") {
-        const c = m["content"];
-        if (typeof c !== "string" || !c.trim() || estMarqueurElague(c)) continue;
+      const role = roleOf(m);
+      if (role === "tool") {
+        const c = textContent(m);
+        if (c === null || !c.trim() || estMarqueurElague(c)) continue;
         if (dejaIndexees?.size && dejaIndexees.has(pruneKey(m) ?? "\0")) continue;
         rows.push(ligneSortie(uid, app, sid, now, c));
-      } else if (m["role"] === "assistant") {
-        const tcs = lire(m, "tool_calls");
-        for (const tc of Array.isArray(tcs) ? tcs : []) {
-          if (!estDict(tc)) continue;
-          const fnBrut = lire(tc, "function");
-          const fn: Dict = estDict(fnBrut) ? fnBrut : {};
-          const name = lire(fn, "name");
-          if (!veritePy(name)) continue;
-          const args = lire(fn, "arguments");
-          const txt = `${strPy(name)} ${typeof args === "string" ? args : ""}`.trim();
+      } else if (role === "assistant") {
+        const calls = toolCallsOf(m);
+        for (const tc of Array.isArray(calls) ? calls : []) {
+          const name = callName(tc);
+          if (name === null) continue;
+          const args = callArguments(tc);
+          const txt = `${name} ${typeof args === "string" ? args : ""}`.trim();
           rows.push({
             user_id: uid,
             app,
@@ -360,14 +363,10 @@ export async function indexPrunedToolOutputs(
   app = "chat",
 ): Promise<number> {
   const voulues = new Set(cles);
-  const sorties = messages.filter(
-    (m): m is Dict =>
-      estDict(m) &&
-      m["role"] === "tool" &&
-      typeof m["content"] === "string" &&
-      m["content"].trim() !== "" &&
-      voulues.has(pruneKey(m) ?? "\0"),
-  );
+  const sorties = messages.flatMap((m) => {
+    const c = roleOf(m) === "tool" ? textContent(m) : null;
+    return c !== null && c.trim() !== "" && voulues.has(pruneKey(m) ?? "\0") ? [c] : [];
+  });
   if (!sorties.length) return 0;
   try {
     const port = portCompresseur();
@@ -375,9 +374,7 @@ export async function indexPrunedToolOutputs(
     if (uid === null) return 0;
     const sid = sessionId || "compressed";
     const now = Date.now() / 1000;
-    const n = await port.sessionIndexMessages(
-      sorties.map((m) => ligneSortie(uid, app, sid, now, m["content"] as string)),
-    );
+    const n = await port.sessionIndexMessages(sorties.map((c) => ligneSortie(uid, app, sid, now, c)));
     if (n)
       log.info(
         `[élagage] ${n} sortie(s) d'outil indexée(s) en FTS avant effacement (session ${sid.slice(0, 12)})`,
@@ -438,7 +435,7 @@ export class ConversationCompressor {
     const modelOverride = o.modelOverride ?? null;
     const endpointUrl = o.endpointUrl ?? null;
     const endpointModel = o.endpointModel ?? null;
-    const extraFixed = intPy(o.extraFixedTokens || 0);
+    const extraFixed = Math.trunc(o.extraFixedTokens || 0);
     const targetModel = o.countModel || modelOverride || endpointModel || config.LLAMA_MODEL || "";
     const avant =
       o.precomputedTokensBefore ?? (await countTokensAsyncEx(messages, targetModel || null, o.signal));
@@ -458,10 +455,7 @@ export class ConversationCompressor {
     let zoneTokens = 0;
     const usable = o.usableTokens ?? null;
     if (!o.force && usable && usable > 0) {
-      const ratio =
-        bestEffort("[context] partial target ratio", () => config.COMPACTION_PARTIAL_TARGET_RATIO) ??
-        PARTIAL_TARGET_RATIO;
-      targetAfter = intPy(usable * ratio);
+      targetAfter = Math.trunc(usable * config.COMPACTION_PARTIAL_TARGET_RATIO);
       const excess = tokensBefore + extraFixed - targetAfter;
       if (excess > 0) {
         const groups = leadingTurnGroups(toCompress) as Dict[][];
@@ -524,7 +518,7 @@ export class ConversationCompressor {
     }
     let prevLedger: string[] = [];
     const porteur = messages.find(isSummaryCarrier);
-    if (porteur !== undefined) prevLedger = parseLedgerLines((porteur["content"] as string) || "");
+    if (porteur !== undefined) prevLedger = parseLedgerLines(textContent(porteur) ?? "");
     const ledgerBlock = renderArtifactLedger(
       mergeLedgerLines(prevLedger, extractArtifactLedger(toCompress).map(renderEntry)),
     );
@@ -558,7 +552,7 @@ export class ConversationCompressor {
           signal: o.signal,
         });
         try {
-          portCompresseur().recordTurnUsage(lire(meta, "usage") ?? null, {
+          portCompresseur().recordTurnUsage(meta["usage"] ?? null, {
             model: modele,
             path: "compression",
             durationMs: Date.now() - tStart,
@@ -576,7 +570,7 @@ export class ConversationCompressor {
           usageScope: "compression",
           signal: o.signal,
         });
-        if (lire(meta, "error")) throw new Error(summaryText);
+        if (meta?.["error"]) throw new Error(summaryText);
       }
     } catch (e) {
       if (estAnnulation(e) || o.signal?.aborted) throw e;
@@ -606,8 +600,8 @@ export class ConversationCompressor {
 
     const systemSansResume: Dict[] = [];
     for (const m of systemMsgs) {
-      const c = veritePy(m["content"]) ? m["content"] : "";
-      if (!(typeof c === "string" && c.includes(SUMMARY_MARKER_START))) {
+      const c = textContent(m);
+      if (c === null || !c.includes(SUMMARY_MARKER_START)) {
         systemSansResume.push(m);
         continue;
       }
@@ -624,8 +618,7 @@ export class ConversationCompressor {
       ...jobsSurLaQuestion(gardes, pins, jobs),
     ];
 
-    const chars = (ms: readonly Dict[]): number =>
-      ms.reduce((a, m) => a + Array.from(strPy(veritePy(m["content"]) ? m["content"] : "")).length, 0);
+    const chars = (ms: readonly Dict[]): number => ms.reduce((a, m) => a + contentChars(m), 0);
     const originalChars = chars(messages);
     const compressedChars = chars(compressed);
     let tokensAfter: number;
@@ -686,7 +679,7 @@ export class ConversationCompressor {
       ratio: arrondiPy(compressedChars / Math.max(originalChars, 1), 3),
       had_previous_summary: prevSummary !== null,
       summary_coerced: summaryCoerced,
-      model_used: estDict(meta) ? (lire(meta, "model") ?? null) : null,
+      model_used: meta?.["model"] ?? null,
       path: usedPath,
       duration_ms: durationMs,
       ledger_block: ledgerBlock,
@@ -722,8 +715,8 @@ let reloadWarnedOnce = false;
 
 /** Vrai si la compression a été tentée pour de bon (succès ou échec coûteux) : sert au recul des échecs de la boucle. */
 export function compressionWasAttempted(stats: Dict): boolean {
-  if (veritePy(stats["compressed"])) return true;
-  const reason = strPy(stats["reason"] ?? "");
+  if (stats["compressed"] === true) return true;
+  const reason = typeof stats["reason"] === "string" ? stats["reason"] : "";
   return ATTEMPTED_FAILURE_PREFIXES.some((p) => reason.startsWith(p));
 }
 
@@ -802,7 +795,7 @@ export async function maybeCompressConversation(
   const logPrefix = o.logPrefix ?? "chat";
   const manual = o.manual ?? false;
   const overflow = o.triggeredByOverflow ?? false;
-  const extraFixed = intPy(o.extraFixedTokens || 0);
+  const extraFixed = Math.trunc(o.extraFixedTokens || 0);
   try {
     resynchroniser(logPrefix);
     const autoOn =
@@ -819,7 +812,7 @@ export async function maybeCompressConversation(
     if (usable === null && ctx && ctx > 0) usable = usableWindow(ctx, false);
     let trigger = usable;
     if (o.triggerTokens && o.triggerTokens > 0 && usable && usable > 0)
-      trigger = Math.min(intPy(o.triggerTokens), intPy(usable));
+      trigger = Math.min(Math.trunc(o.triggerTokens), Math.trunc(usable));
     const modelForCount =
       o.model || endpointModel || config.COMPRESSION_EXTERNAL_MODEL || config.LLAMA_MODEL || "";
     const real = o.realTokens;
@@ -831,7 +824,7 @@ export async function maybeCompressConversation(
       if (!(usable && usable > 0)) return [messages, { compressed: false, reason: "ctx_unknown" }];
       if (!overflow) {
         const occ = avecReel
-          ? intPy(real)
+          ? Math.trunc(real)
           : measuredPromptTokens(messages, { modelId: modelForCount || null, extraFixed });
         if (occ < trigger!) {
           return [
@@ -869,9 +862,9 @@ export async function maybeCompressConversation(
     }
     const maxRounds =
       o.maxRounds !== null && o.maxRounds !== undefined
-        ? intPy(o.maxRounds)
-        : intPy(config.COMPRESSION_MAX_PER_CHAT || 0);
-    const roundsDone = intPy(veritePy(lire(o.prevState ?? {}, "round")) ? lire(o.prevState, "round") : 0);
+        ? Math.trunc(o.maxRounds)
+        : config.COMPRESSION_MAX_PER_CHAT;
+    const roundsDone = stateCount(o.prevState, "round") ?? 0;
     if (maxRounds > 0 && roundsDone >= maxRounds) {
       log.info(
         `[${logPrefix}] compression bloquée : cap atteint (${roundsDone}/${maxRounds})${manual ? " [manuel]" : ""}`,
@@ -909,15 +902,15 @@ export async function maybeCompressConversation(
         turns: turnsBefore,
         tokens: tokensBefore + extraFixed,
         ctx_size: ctx || 0,
-        threshold: intPy(trigger || 0),
+        threshold: Math.trunc(trigger || 0),
         reason: manual ? "manual" : overflow ? "overflow" : "threshold",
       },
       o.signal,
     );
     log.info(
       `[${logPrefix}] compression triggered : path=${pathKind}, model=${compressModel}, turns=${turnsBefore}, ` +
-        `tokens≈${tokensBefore + extraFixed}, n_ctx=${strPy(ctx)}, seuil=${strPy(trigger)}` +
-        (trigger === usable ? "" : ` (plafond technique ${strPy(usable)})`),
+        `tokens≈${tokensBefore + extraFixed}, n_ctx=${String(ctx)}, seuil=${String(trigger)}` +
+        (trigger === usable ? "" : ` (plafond technique ${String(usable)})`),
     );
     const [compressed, stats] = await compressor.compress(messages, {
       modelOverride: config.COMPRESSION_EXTERNAL_MODEL || (o.model ?? null),
@@ -938,23 +931,23 @@ export async function maybeCompressConversation(
       countModel: modelForCount || null,
       signal: o.signal,
     });
-    if (veritePy(stats["compressed"])) {
+    if (stats["compressed"] === true) {
       const newRound = roundsDone + 1;
       const ps = o.prevState ?? {};
       const prevCov = Object.hasOwn(ps, "applied_drop_turns")
-        ? intPy(veritePy(ps["applied_drop_turns"]) ? ps["applied_drop_turns"] : 0)
-        : veritePy(ps["applied_drop"])
-          ? intPy(veritePy(ps["covered_turns"]) ? ps["covered_turns"] : 0)
+        ? (stateCount(ps, "applied_drop_turns") ?? 0)
+        : ps["applied_drop"] === true
+          ? (stateCount(ps, "covered_turns") ?? 0)
           : 0;
-      const turnsCompressed = intPy(veritePy(stats["turns_compressed"]) ? stats["turns_compressed"] : 0);
+      const turnsCompressed = typeof stats["turns_compressed"] === "number" ? stats["turns_compressed"] : 0;
       const newCovered = prevCov + turnsCompressed;
       stats["round"] = newRound;
       stats["max_rounds"] = maxRounds;
       const summaryXml = extractPreviousSummary(compressed) ?? "";
-      const ledger = veritePy(stats["ledger_block"]) ? stats["ledger_block"] : "";
+      const ledger = typeof stats["ledger_block"] === "string" ? stats["ledger_block"] : "";
       const porteur = compressed.findIndex(isSummaryCarrier);
       if (summaryXml && porteur >= 0)
-        compressed[porteur] = buildStateSystemMessage(summaryXml, newRound, newCovered, null, strPy(ledger));
+        compressed[porteur] = buildStateSystemMessage(summaryXml, newRound, newCovered, null, ledger);
       stats["new_state"] = {
         round: newRound,
         covered_turns: newCovered,
@@ -982,15 +975,17 @@ export async function maybeCompressConversation(
       { type: "compression_done", external: usesExternal, path: pathKind, stats },
       o.signal,
     );
-    if (veritePy(stats["compressed"])) {
+    if (stats["compressed"] === true) {
       log.info(
-        `[${logPrefix}] compression OK : ${strPy(stats["messages_before"])} → ${strPy(stats["messages_after"])} msgs, ` +
-          `${strPy(stats["tokens_before"])} → ${strPy(stats["tokens_after"])} tokens (−${strPy(stats["tokens_saved"])}), ` +
-          `${strPy(stats["duration_ms"])}ms, cumulatif=${strPy(stats["had_previous_summary"])}`,
+        `[${logPrefix}] compression OK : ${String(stats["messages_before"])} → ${String(stats["messages_after"])} msgs, ` +
+          `${String(stats["tokens_before"])} → ${String(stats["tokens_after"])} tokens (−${String(stats["tokens_saved"])}), ` +
+          `${String(stats["duration_ms"])}ms, cumulatif=${stats["had_previous_summary"] === true ? "True" : "False"}`,
       );
       return [compressed, stats];
     }
-    log.warn(`[${logPrefix}] compression attempted but not applied : ${strPy(stats["reason"] ?? "unknown")}`);
+    log.warn(
+      `[${logPrefix}] compression attempted but not applied : ${String(stats["reason"] ?? "unknown")}`,
+    );
     return [messages, stats];
   } catch (e) {
     if (estAnnulation(e) || o.signal?.aborted) throw e;

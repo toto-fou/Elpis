@@ -41,9 +41,19 @@ export function partText(p: unknown): string | null {
   return typeof t === "string" ? t : null;
 }
 
+/** A part of type `text`. */
+export function isTextPart(p: unknown): boolean {
+  return estDict(p) && p["type"] === "text";
+}
+
 /** A part holding an image as the vision frames send it. */
 export function isImageUrlPart(p: unknown): boolean {
   return estDict(p) && p["type"] === "image_url";
+}
+
+/** A part holding an image, in either spelling: `image_url`, or `image`. */
+export function isImagePart(p: unknown): boolean {
+  return estDict(p) && (p["type"] === "image_url" || p["type"] === "image");
 }
 
 /** `tool_calls` of a message: the list when it holds calls, null when absent, `null` or empty, `"malformed"` for any other value (a round whose calls cannot be read). */

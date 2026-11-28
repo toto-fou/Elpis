@@ -1,11 +1,26 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/context/compression/serialiseur.ts — entrée du résumeur (budget dérivé du n_ctx) et registre déterministe des fichiers touchés. */
-import { intPy, strPy, veritePy, BLANC_PY, estDict, lire, splitlinesPy, safeSlice } from "@elpis/common";
+import { reprPy, strPy, veritePy, BLANC_PY, estDict, lire, splitlinesPy, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { resultIsError } from "../../loop/contrat-resultat";
 import { toolTraits } from "../../tools/traits";
-import { chargerJson, cleHash, sansJalonHarnais, truncateHeadTail } from "../elagage";
+import { chargerJson, sansJalonHarnais, truncateHeadTail } from "../elagage";
+import {
+  callArguments,
+  callFunction,
+  callId,
+  callName,
+  contentParts,
+  isImagePart,
+  isTextPart,
+  partText,
+  resultId,
+  resultName,
+  roleOf,
+  textContent,
+  toolCallsOf,
+} from "../history-message";
 import { tokensToChars } from "../tokens";
 
 export const LEDGER_START = "[ARTIFACTS v=1]";
@@ -50,14 +65,16 @@ export function extractTargetPath(args: unknown): string {
 /** Budget en tokens par message : la moitié du n_ctx du résumeur répartie, bornée [600, 6000] ; plancher si inconnu. */
 export function computeSerializerBudgetTokens(nMessages: number, compressorCtxTokens: number | null): number {
   if (!compressorCtxTokens || compressorCtxTokens <= 0) return SER_BUDGET_FLOOR_TOKENS;
-  const perMsg = intPy((compressorCtxTokens * INPUT_CTX_SHARE) / Math.max(1, intPy(nMessages || 1)));
+  const perMsg = Math.trunc(
+    (compressorCtxTokens * INPUT_CTX_SHARE) / Math.max(1, Math.trunc(nMessages || 1)),
+  );
   return Math.max(SER_BUDGET_FLOOR_TOKENS, Math.min(SER_BUDGET_CEIL_TOKENS, perMsg));
 }
 
 /** Plafond total de l'entrée : moitié de la fenêtre du résumeur, 4096 tokens si elle est inconnue. */
 export function computeSerializerTotalBudgetTokens(compressorCtxTokens: number | null): number {
   if (!compressorCtxTokens || compressorCtxTokens <= 0) return SER_TOTAL_DEFAULT_TOKENS;
-  return Math.max(1, intPy(compressorCtxTokens * INPUT_CTX_SHARE));
+  return Math.max(1, Math.trunc(compressorCtxTokens * INPUT_CTX_SHARE));
 }
 
 /** Plus grand plafond c tel que Σ min(Lᵢ, c) ≤ available, ou `null` si tout tient. */
@@ -69,7 +86,7 @@ export function waterFillCap(lengths: readonly number[], available: number): num
   for (let i = 0; i < k; i++) {
     const share = remaining / (k - i);
     if (ordered[i]! <= share) remaining -= ordered[i]!;
-    else return intPy(share);
+    else return Math.trunc(share);
   }
   return null;
 }
@@ -94,37 +111,38 @@ export function renderEntry(e: ArtifactEntry): string {
   return `- ${e.op} ${e.path} (${e.sizeChars} chars, ${status})`;
 }
 
+/** Arguments of a call as the summariser reads them: the JSON text, or the Python spelling of an object (older histories); `""` without arguments. */
+function argumentsText(args: string | Dict | null): string {
+  if (args === null) return "";
+  return typeof args === "string" ? args : reprPy(args);
+}
+
 /** Appels mutants à chemin extractible des tours à résumer, statut tiré du résultat apparié (inconnu si illisible). */
 export function extractArtifactLedger(messages: readonly unknown[]): ArtifactEntry[] {
-  const resultById = new Map<unknown, string>();
+  const resultById = new Map<string, string>();
   for (const m of messages) {
-    if (!estDict(m) || m["role"] !== "tool") continue;
-    const id = lire(m, "tool_call_id");
-    const c = lire(m, "content");
-    if (veritePy(id) && typeof c === "string") resultById.set(cleHash(id), c);
+    if (roleOf(m) !== "tool") continue;
+    const id = resultId(m);
+    const c = textContent(m);
+    if (id !== null && c !== null) resultById.set(id, c);
   }
-  const statut = (tcId: unknown): boolean | null => {
-    const brut = resultById.get(cleHash(veritePy(tcId) ? tcId : ""));
-    const raw = brut === undefined ? brut : sansJalonHarnais(brut);
+  const status = (id: string | null): boolean | null => {
+    const text = id === null ? undefined : resultById.get(id);
+    const raw = text === undefined ? text : sansJalonHarnais(text);
     if (!raw || !chargerJson(raw).ok) return null;
     return !resultIsError(raw);
   };
   const entries: ArtifactEntry[] = [];
   for (const m of messages) {
-    if (!estDict(m) || m["role"] !== "assistant") continue;
-    const tcs = lire(m, "tool_calls");
-    for (const tc of Array.isArray(tcs) ? tcs : []) {
-      if (!estDict(tc)) continue;
-      const fnBrut = lire(tc, "function");
-      const fn: Dict = estDict(fnBrut) ? fnBrut : {};
-      const nom = lire(fn, "name");
-      const name = veritePy(nom) ? nom : "";
-      if (!toolTraits(strPy(name)).mutates) continue;
-      const args = lire(fn, "arguments");
+    const calls = roleOf(m) === "assistant" ? toolCallsOf(m) : null;
+    if (!Array.isArray(calls)) continue;
+    for (const tc of calls) {
+      const name = callName(tc);
+      if (name === null || !toolTraits(name).mutates) continue;
+      const args = callArguments(tc);
       const path = extractTargetPath(args);
       if (!path) continue;
-      const size = typeof args === "string" ? args.length : strPy(veritePy(args) ? args : "").length;
-      entries.push({ op: strPy(name), path, sizeChars: size, ok: statut(lire(tc, "id")) });
+      entries.push({ op: name, path, sizeChars: argumentsText(args).length, ok: status(callId(tc)) });
     }
   }
   return entries;
@@ -196,76 +214,70 @@ export function mergeLedgerLines(
 }
 
 /** Texte d'un message tel que sérialisé : parts texte jointes, images comptées. */
-export function contentText(m: Dict): string {
-  let content: unknown = veritePy(m["content"]) ? m["content"] : "";
-  if (Array.isArray(content)) {
-    const txt = content
-      .filter((p) => estDict(p) && p["type"] === "text")
-      .map((p) => {
-        const t = lire(p, "text");
-        return t === undefined ? "" : (t as string);
-      })
-      .join(" ");
-    const nImg = content.filter(
-      (p) => estDict(p) && (p["type"] === "image_url" || p["type"] === "image"),
-    ).length;
-    content = (txt + (nImg ? ` [${nImg} image(s) omitted]` : "")).trim();
-  }
-  return typeof content === "string" ? content : strPy(content);
+export function contentText(m: unknown): string {
+  const text = textContent(m);
+  if (text !== null) return text;
+  const parts = contentParts(m);
+  if (parts === null) return "";
+  const joined = parts
+    .filter(isTextPart)
+    .map((p) => partText(p) ?? "")
+    .join(" ");
+  const images = parts.filter(isImagePart).length;
+  return (joined + (images ? ` [${images} image(s) omitted]` : "")).trim();
+}
+
+/** Name a call line shows: its name, the empty name an engine's nameless call keeps, `?` without one. */
+function shownName(tc: unknown): string {
+  return callName(tc) ?? (callFunction(tc)?.["name"] === "" ? "" : "?");
 }
 
 function serializeCapped(messages: readonly Dict[], maxCharsPerMsg: number, argsMaxChars: number): string {
-  const idToName = new Map<unknown, unknown>();
+  const nameById = new Map<string, string>();
   for (const m of messages) {
-    if (m["role"] !== "assistant") continue;
-    const tcs = lire(m, "tool_calls");
-    for (const tc of Array.isArray(tcs) && veritePy(tcs) ? tcs : []) {
-      if (!estDict(tc)) continue;
-      const id = lire(tc, "id");
-      const nom = lire(lire(tc, "function"), "name");
-      if (veritePy(id) && veritePy(nom)) idToName.set(cleHash(id), nom);
+    const calls = roleOf(m) === "assistant" ? toolCallsOf(m) : null;
+    if (!Array.isArray(calls)) continue;
+    for (const tc of calls) {
+      const id = callId(tc);
+      const name = callName(tc);
+      if (id !== null && name !== null) nameById.set(id, name);
     }
   }
   const lines: string[] = [];
   for (const m of messages) {
-    const role = Object.hasOwn(m, "role") ? m["role"] : "unknown";
+    const role = roleOf(m);
+    if (role === null || role === "system") continue;
     let content = contentText(m);
-    const tcsBrut = lire(m, "tool_calls");
-    const toolCalls = veritePy(tcsBrut) && Array.isArray(tcsBrut) ? tcsBrut : [];
     if (content.length > maxCharsPerMsg) {
       const k = safeSlice(content, 0, maxCharsPerMsg);
       content = k + ` …[truncated ${content.length - k.length} chars]`;
     }
     if (role === "user") lines.push(`[USER] ${content}`);
     else if (role === "assistant") {
-      if (toolCalls.length) {
-        for (const tc of toolCalls as Dict[]) {
-          const fnBrut = lire(tc, "function");
-          const fn: Dict = estDict(fnBrut) && veritePy(fnBrut) ? fnBrut : {};
-          const nom = Object.hasOwn(fn, "name") ? fn["name"] : "?";
-          let args: unknown = Object.hasOwn(fn, "arguments") ? fn["arguments"] : "";
-          const path = toolTraits(typeof nom === "string" ? nom : null).mutates
-            ? extractTargetPath(args)
-            : "";
+      const calls = toolCallsOf(m);
+      if (Array.isArray(calls)) {
+        for (const tc of calls) {
+          const name = shownName(tc);
+          const raw = callArguments(tc);
+          const path = toolTraits(callName(tc)).mutates ? extractTargetPath(raw) : "";
           if (path) {
-            const sz = typeof args === "string" ? args.length : 0;
+            const sz = typeof raw === "string" ? raw.length : 0;
             lines.push(
-              `[ASSISTANT→TOOL] ${strPy(nom)}(path=${path} — arguments ${sz} chars omitted, see ARTIFACTS v=1)`,
+              `[ASSISTANT→TOOL] ${name}(path=${path} — arguments ${sz} chars omitted, see ARTIFACTS v=1)`,
             );
             continue;
           }
-          if (typeof args === "string" && args.length > argsMaxChars) {
+          let args = argumentsText(raw);
+          if (typeof raw === "string" && args.length > argsMaxChars)
             args = safeSlice(args, 0, argsMaxChars) + "…";
-          }
-          lines.push(`[ASSISTANT→TOOL] ${strPy(nom)}(${strPy(args)})`);
+          lines.push(`[ASSISTANT→TOOL] ${name}(${args})`);
         }
         if (content) lines.push(`[ASSISTANT] ${content}`);
       } else lines.push(`[ASSISTANT] ${content}`);
-    } else if (role === "tool") {
-      const nom = lire(m, "name");
-      const parId = idToName.get(cleHash(lire(m, "tool_call_id") ?? null));
-      const toolName = veritePy(nom) ? nom : veritePy(parId) ? parId : "tool";
-      lines.push(`[TOOL:${strPy(toolName)}] ${content}`);
+    } else {
+      const id = resultId(m);
+      const toolName = resultName(m) ?? (id === null ? undefined : nameById.get(id)) ?? "tool";
+      lines.push(`[TOOL:${toolName}] ${content}`);
     }
   }
   return lines.join("\n");

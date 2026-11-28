@@ -72,14 +72,14 @@ const CASES: readonly (readonly [string, Reply, Record<string, unknown>])[] = [
     },
   ],
   [
-    "success status with a JSON list",
+    "success status with a JSON list (a body that is not text is not echoed)",
     { status: 200, type: "application/json", body: '[1,{"a":null}]' },
     {
       outcome: "failed",
       error_code: "gitea_api_error",
       error: "unknown",
       status: 200,
-      api_response: "[1, {'a': None}]",
+      api_response: "",
     },
   ],
   [
@@ -106,7 +106,7 @@ const CASES: readonly (readonly [string, Reply, Record<string, unknown>])[] = [
       error_code: "gitea_api_error",
       error: "unknown",
       status: 200,
-      api_response: "None",
+      api_response: "",
     },
   ],
   [
@@ -123,7 +123,7 @@ const CASES: readonly (readonly [string, Reply, Record<string, unknown>])[] = [
   [
     "created pull request with odd field types",
     { status: 201, type: "application/json", body: '{"html_url":5,"number":"x"}' },
-    { outcome: "opened", provider_type: "gitea", pr_url: 5, pr_number: "x", already_open: false },
+    { outcome: "opened", provider_type: "gitea", pr_url: null, pr_number: null, already_open: false },
   ],
   [
     "pull requests disabled on the repository",
@@ -132,7 +132,7 @@ const CASES: readonly (readonly [string, Reply, Record<string, unknown>])[] = [
       outcome: "failed",
       error_code: "pull_requests_disabled",
       status: 404,
-      api_response: "None",
+      api_response: "",
     },
   ],
   [

@@ -61,5 +61,10 @@ describe("task envelopes written for the model", () => {
       task_id: "t-1",
     });
     expect(text).toContain("relecteur-");
+    expect(
+      text.startsWith(
+        '{"ok":false,"error":"task_lost","message":"background sub-agent \'relecteur-été\' was',
+      ),
+    ).toBe(true);
   });
 });

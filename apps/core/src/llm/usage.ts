@@ -4,6 +4,7 @@ import { warnThrottled } from "@elpis/common";
 import { z } from "zod";
 
 import { journal } from "../journal";
+import { lenient } from "./providers/schema-parts";
 
 /** Keys keep the names the loop reads and stores (OpenAI spelling); every count is a safe integer ≥ 0. */
 export interface Usage {
@@ -37,16 +38,9 @@ function lenientCount(field: string, accept: (v: number) => boolean = Number.isS
 const count = (field: string) => lenientCount(field);
 const duration = (field: string) => lenientCount(field, Number.isFinite);
 
-/** An object read through `schema`, anything else is as absent. */
-function nested<T>(schema: z.ZodType<T>) {
-  return z
-    .unknown()
-    .transform((v) => {
-      const parsed = schema.safeParse(v);
-      return parsed.success ? parsed.data : undefined;
-    })
-    .optional();
-}
+/** An object of counts read through `schema`; absent or `null` is absent, anything else is absent too, with one throttled warning naming the field. */
+const nested = <S extends z.ZodType>(schema: S, field: string) =>
+  lenient(schema, `[llm] ${field} that is not an object ignored`, log);
 
 const reasoningCounts = z.object({
   reasoning_tokens: count("reasoning_tokens"),
@@ -62,9 +56,9 @@ const usageReportSchema = z.object({
   tool_input_tokens: count("tool_input_tokens"),
   cache_read_input_tokens: count("cache_read_input_tokens"),
   cache_creation_input_tokens: count("cache_creation_input_tokens"),
-  prompt_tokens_details: nested(z.object({ cached_tokens: count("cached_tokens") })),
-  completion_tokens_details: nested(reasoningCounts),
-  output_tokens_details: nested(reasoningCounts),
+  prompt_tokens_details: nested(z.object({ cached_tokens: count("cached_tokens") }), "prompt_tokens_details"),
+  completion_tokens_details: nested(reasoningCounts, "completion_tokens_details"),
+  output_tokens_details: nested(reasoningCounts, "output_tokens_details"),
   reasoning_tokens: count("reasoning_tokens"),
   thinking_tokens: count("thinking_tokens"),
 });

@@ -2,7 +2,7 @@
 /** apps/core/src/voice/service-reply-schema.ts — what the speech services answer (MESSAGE readers): the transcribed text decides what the user dictates and is read strictly; confidence scores, model and voice lists, error details and health only feed a filter, a menu or a log, so an unreadable one is read as absent with one throttled warning that never holds a value (nothing of the audio or of the text goes to a trace). */
 import { z } from "zod";
 
-import { readEach } from "@elpis/common";
+import { readEach, readOne } from "@elpis/common";
 
 import { lenient } from "../llm/providers/schema-parts";
 
@@ -18,16 +18,15 @@ const segmentSchema = z.object({
 });
 const scoredSchema = z.object({ segments: lenient(z.array(z.unknown()), "[voice] transcription segments") });
 
-/** Mean of the `avg_logprob` and maximum of the `no_speech_prob` of the segments of a transcription, `null` without a score; a segment that is not an object, a score that is not a finite number and a `segments` that is not a list are read as absent. */
+/** Mean of the `avg_logprob` and maximum of the `no_speech_prob` of the segments of a transcription, `null` without a score; a segment that is not an object, a score that is not a finite number and a `segments` that is not a list are read as absent (traced). */
 export function readScores(payload: Rec): [number | null, number | null] {
   const parsed = scoredSchema.safeParse(payload);
   const logprobs: number[] = [];
   const silences: number[] = [];
-  for (const raw of (parsed.success ? parsed.data.segments : undefined) ?? []) {
-    const segment = segmentSchema.safeParse(raw);
-    if (!segment.success) continue;
-    if (segment.data.avg_logprob !== undefined) logprobs.push(segment.data.avg_logprob);
-    if (segment.data.no_speech_prob !== undefined) silences.push(segment.data.no_speech_prob);
+  const segments = (parsed.success ? parsed.data.segments : undefined) ?? [];
+  for (const segment of readEach(segmentSchema, segments, "[voice] transcription segment")) {
+    if (segment.avg_logprob !== undefined) logprobs.push(segment.avg_logprob);
+    if (segment.no_speech_prob !== undefined) silences.push(segment.no_speech_prob);
   }
   return [
     logprobs.length ? logprobs.reduce((a, b) => a + b, 0) / logprobs.length : null,
@@ -58,17 +57,14 @@ const chatReplySchema = z.object({
 });
 const partSchema = z.object({ text: z.string().optional() });
 
-/** The text of the first choice of a chat completion: its `content` as text, or the `text` of its parts joined by a space (an object part without a text counts as an empty one; any other part is left out); `null` when the reply holds no first choice with a message and a content. */
+/** The text of the first choice of a chat completion: its `content` as text, or the `text` of its parts joined by a space (an object part without a text counts as an empty one; any other part is left out, traced); `null` when the reply holds no first choice with a message and a content. */
 export function parseChatText(decoded: unknown): string | null {
   const parsed = chatReplySchema.safeParse(decoded);
   const content = parsed.success ? parsed.data.choices[0]?.message.content : undefined;
   if (content === undefined) return null;
   if (typeof content === "string") return content;
-  return content
-    .flatMap((part) => {
-      const one = partSchema.safeParse(part);
-      return one.success ? [one.data.text ?? ""] : [];
-    })
+  return readEach(partSchema, content, "[voice] chat reply part")
+    .map((part) => part.text ?? "")
     .join(" ");
 }
 
@@ -127,18 +123,17 @@ const elpisVoiceSchema = z.object({
   quality: lenient(z.string(), "[voice] voice quality"),
 });
 
-/** The voices of `GET /voices` of `elpis-tts` (`installed`: name and quality) and the one it announces as default; an entry without a name is left out; a body that is not an object holds none. */
+/** The voices of `GET /voices` of `elpis-tts` (`installed`: name and quality) and the one it announces as default; an entry without a name is left out; a body that is not an object holds none (both traced). */
 export function parseElpisVoices(decoded: unknown): {
   voices: { id: string; quality: string }[];
   announced: string;
 } {
-  const parsed = elpisVoicesSchema.safeParse(decoded);
-  const voices: { id: string; quality: string }[] = [];
-  for (const raw of (parsed.success ? parsed.data.installed : undefined) ?? []) {
-    const one = elpisVoiceSchema.safeParse(raw);
-    if (one.success) voices.push({ id: one.data.name, quality: (one.data.quality ?? "").trim() });
-  }
-  return { voices, announced: parsed.success ? (parsed.data.default ?? "") : "" };
+  const parsed = readOne(elpisVoicesSchema, decoded, "[voice] voices reply");
+  const voices = readEach(elpisVoiceSchema, parsed?.installed ?? [], "[voice] voices entry").map((one) => ({
+    id: one.name,
+    quality: (one.quality ?? "").trim(),
+  }));
+  return { voices, announced: parsed?.default ?? "" };
 }
 
 const piperVoiceSchema = z.object({

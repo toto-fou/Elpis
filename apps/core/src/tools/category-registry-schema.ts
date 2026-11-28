@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/category-registry-schema.ts — the tool category registry (STORE): what `.tool_categories_cache.json` holds, which this process writes and the admin process reads. */
-import { estDict, warnThrottled } from "@elpis/common";
+import { estDict, readOne, warnThrottled } from "@elpis/common";
 import { z } from "zod";
 
 /** What a tool declares about how it runs; every key is optional. */
@@ -47,10 +47,7 @@ function keyOr<S extends z.ZodType>(
   schema: S,
 ): z.output<S> | undefined {
   if (!Object.hasOwn(file, key)) return undefined;
-  const r = schema.safeParse(file[key]);
-  if (r.success) return r.data;
-  warnThrottled("[tools] category registry key unreadable", new Error(`key '${key}' ignored`));
-  return undefined;
+  return readOne(schema, file[key], `[tools] category registry key '${key}' unreadable`) ?? undefined;
 }
 
 /** A table keyed by tool name, read entry by entry: an entry that does not parse is skipped (one throttled warning naming the table, never the entry). */

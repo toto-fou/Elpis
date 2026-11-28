@@ -218,7 +218,7 @@ const ITEM_LIST_PATHS: ReadonlySet<string> = new Set(["desktop.targets"]);
 const isItemListPath = (path: readonly string[]): boolean => ITEM_LIST_PATHS.has(path.join("."));
 
 /** Why a machine's masked token has no stored value: renamed (its previous name), without a unique name (its position from 1), or neither. */
-export type MachineIssue =
+type MachineIssue =
   | { readonly kind: "renamed"; readonly previous: string }
   | { readonly kind: "unnamed"; readonly position: number }
   | { readonly kind: "missing"; readonly name: string };

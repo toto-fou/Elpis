@@ -3,17 +3,13 @@
 import {
   BLANC_PY,
   comparePointsDeCode,
-  estDict,
   FlottantPy,
-  intPy,
   journalDe,
   safeSlice,
-  strPy,
   urlsplit,
-  veritePy,
   warnThrottled,
 } from "@elpis/common";
-import { readConfigJson } from "@elpis/config";
+import { configFile, envInt } from "@elpis/config";
 import { castFloat, greatest, nullsFirst } from "@elpis/db";
 import type { Executeur } from "@elpis/db";
 import { Verrou } from "@elpis/mcp";
@@ -58,21 +54,10 @@ const USES_PARAMS: ReadonlySet<string> = new Set([
   "tel",
 ]);
 
-/** Bloc `app` de config.json, `{}` s'il manque ; lève comme Python s'il n'est pas un dict. */
-function blocApp(): Record<string, unknown> {
-  const cfg = readConfigJson();
-  const app = veritePy(cfg["app"]) ? cfg["app"] : {};
-  if (!estDict(app)) throw new TypeError("'app' n'est pas un dict");
-  return app;
-}
-
-/** `_load_site_aliases` : `{port: alias}` en textes ; `{}` sur toute erreur. */
+/** `app.ax_site_aliases` as a port to alias map; none when the configuration cannot be read. */
 function aliasesDeSites(): Map<string, string> {
   try {
-    const brut = blocApp()["ax_site_aliases"];
-    const aliases = veritePy(brut) ? brut : {};
-    if (!estDict(aliases)) return new Map();
-    return new Map(Object.entries(aliases).map(([k, v]) => [k, strPy(v)]));
+    return new Map(Object.entries(configFile().app.ax_site_aliases));
   } catch (e) {
     warnThrottled("[browser] site aliases unreadable, none applied", e);
     return new Map();
@@ -81,7 +66,7 @@ function aliasesDeSites(): Map<string, string> {
 
 function dedupToutesIp(): boolean {
   try {
-    return veritePy(blocApp()["ax_dedup_any_ip"] ?? false);
+    return configFile().app.ax_dedup_any_ip;
   } catch (e) {
     warnThrottled("[browser] dedup setting unreadable, disabled", e);
     return false;
@@ -504,8 +489,8 @@ export async function detectSessionUrl(
   }
 }
 
-/** Signal minimal avant d'injecter un site (`AX_INJECT_MIN_SIGNAL`, lu au chargement comme en Python). */
-export const AX_INJECT_MIN_SIGNAL = intPy(process.env["AX_INJECT_MIN_SIGNAL"] || "3") || 3;
+/** Minimum signal before a site is injected: `AX_INJECT_MIN_SIGNAL` read at load; unset, unreadable or 0 gives 3. */
+export const AX_INJECT_MIN_SIGNAL = envInt(process.env, "AX_INJECT_MIN_SIGNAL") || 3;
 
 /** `_site_signal` : vérifications des transitions + éléments non périmés ; le seuil lui-même si la lecture échoue. */
 export async function siteSignal(x: Executeur, site: string): Promise<number> {

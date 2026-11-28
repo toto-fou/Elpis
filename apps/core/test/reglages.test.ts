@@ -126,7 +126,10 @@ function normaliser(texte: unknown): unknown {
 }
 
 /** Étapes où le Python répond 500 (réglages ou configuration d'instance mal formés) et le core 200 : défauts Python corrigés en TS. */
-const CORRIGES_EN_TS = new Set([127, 155, 156]);
+const CORRIGES_EN_TS = new Set([127, 155, 156, 159]);
+
+/** Step whose session holds a text `user_id`: no longer a session (retired row: Python read the id with int()). */
+const SESSION_TEXT_ID = new Set([182]);
 
 /** Étapes où le Python enregistre ou refuse en 403 un serveur perso `stdio` : le core le refuse à tous en 400 (écart voulu) ; la lecture qui suit montre la liste sans lui. */
 const STDIO_REFUSE_EN_TS = new Set([109, 121, 124, 134, 135]);
@@ -202,6 +205,21 @@ function finauxMcpEnTs(texte: string): string {
     return ["auth_enc", "headers_enc", "env_enc"].some((k) => s[k]) ? { ...e, secret_id: "<coffre>" } : e;
   });
   return JSON.stringify(d);
+}
+
+/** Steps reading back image preferences whose `side` and `n` were stored as 400-digit number texts: Python's int() read them and clamped them to the largest values; unreadable here, they take the defaults (retired rows). */
+const HUGE_NUMBER_TEXT_PREFS = new Set([29, 146]);
+
+/** The account that stored those preferences: its final settings hold the same defaults. */
+const HUGE_NUMBER_TEXT_ACCOUNT = "eve";
+
+/** The expected reply with the image preferences that an unreadable `side` and `n` give: the default side, one image. */
+function withDefaultImagePrefs(body: unknown): unknown {
+  if (typeof body !== "string") return body;
+  return body.replace(
+    /("image_prefs":\{"ratio":"[^"]*","side":)\d+(,"n":)\d+/,
+    (_all, side: string, n: string) => `${side}1024${n}1`,
+  );
 }
 
 describe.each(MOTEURS)("différentiel contre create_app() (%s)", (moteur) => {
@@ -360,6 +378,10 @@ describe.each(MOTEURS)("différentiel contre create_app() (%s)", (moteur) => {
         }
         continue;
       }
+      if (SESSION_TEXT_ID.has(i)) {
+        if (r.body !== '{"logged_in":false}') ecarts.push(`${i} ${e.m} ${e.p} : ${r.body.slice(0, 80)}`);
+        continue;
+      }
       if (CORRIGES_EN_TS.has(i)) {
         if (obtenu.statut !== 200) ecarts.push(`${i} ${e.m} ${e.p} : ${obtenu.statut} au lieu de 200`);
         continue;
@@ -380,6 +402,8 @@ describe.each(MOTEURS)("différentiel contre create_app() (%s)", (moteur) => {
       obtenu.corps = corpsSansFusion(obtenu.corps) as typeof obtenu.corps;
       voulu.corps = corpsSansFusion(voulu.corps) as typeof voulu.corps;
       if (MCP_NON_MIGRES.has(i)) voulu.corps = corpsMcpNonMigre(voulu.corps) as typeof voulu.corps;
+      if (HUGE_NUMBER_TEXT_PREFS.has(i))
+        voulu.corps = withDefaultImagePrefs(voulu.corps) as typeof voulu.corps;
       if (pyJsonDumps(obtenu) !== pyJsonDumps(voulu))
         ecarts.push(
           `${i} ${e.mode ?? ""} ${e.u ?? "-"} ${e.m} ${e.p}\n  attendu ${pyJsonDumps(voulu).slice(0, 1500)}\n  obtenu  ${pyJsonDumps(obtenu).slice(0, 1500)}`,
@@ -406,6 +430,7 @@ describe.each(MOTEURS)("différentiel contre create_app() (%s)", (moteur) => {
         typeof brut[6] === "string"
           ? [...brut.slice(0, 6), documentSansFusion(sansAvatarAssistant(brut[6], { ensureAscii: false }))]
           : brut;
+      if (ligne[1] === HUGE_NUMBER_TEXT_ACCOUNT) voulu[6] = withDefaultImagePrefs(voulu[6]);
       const mcp = FINAUX_CORRIGES_EN_TS[String(c[1])];
       if (mcp === undefined) {
         const [obtenu, attendu] =

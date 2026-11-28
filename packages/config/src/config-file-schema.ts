@@ -338,6 +338,18 @@ const executors = section({
   network_mode: text(""),
   network_allowlist: list(TEXT_FORM, "expected text"),
   disk: section({ warn_pct: int(85), refuse_pct: int(97) }),
+  // Limits of the background jobs: the defaults and bounds belong to apps/core, an unset key is `null` there.
+  jobs: section({
+    max_per_chat: intOrUnset(),
+    max_per_user: intOrUnset(),
+    max_depth: intOrUnset(),
+    wakes_per_hour: intOrUnset(),
+    max_runtime_h: intOrUnset(),
+    event_max_bytes: intOrUnset(),
+    wake_max_bytes: intOrUnset(),
+    wake_concurrency: intOrUnset(),
+    retention_days: intOrUnset(),
+  }),
 });
 
 const desktopTarget = z.object(
@@ -566,6 +578,11 @@ const database = section({
 /** Default share of a sandbox quota one import may take, in percent. */
 export const SANDBOX_IMPORT_MAX_PCT_DEFAULT = 60;
 
+/** An AX site alias: text, or an integer written as a number; the key is the port it stands for. */
+const SITE_ALIAS = z.union([TEXT_FORM, z.number().refine(Number.isSafeInteger).transform(String)], {
+  error: "expected text",
+});
+
 const app = section({
   db_path: text("user_db/app.db"),
   max_recent_chats: int(100),
@@ -575,16 +592,40 @@ const app = section({
   cors_origins: originList(),
   session_secret: text(""),
   sandbox_import_max_pct: int(SANDBOX_IMPORT_MAX_PCT_DEFAULT),
+  /** Port to site name, for the AX memory; an entry that is null, blank or not text is no alias. */
+  ax_site_aliases: table(SITE_ALIAS),
+  /** AX memory: every IPv4 address stands for the same site (the port alone names it). */
+  ax_dedup_any_ip: flag(false),
   /** Megabytes a sandbox may hold when the account has no override; 0 or less is unlimited. */
   sandbox_quota_mb: int(5120),
   /** Folder of uploaded files, relative to the project root. */
   upload_dir: text("user_db/uploads"),
+  /** Whether the chat offers the model selector to every account. */
+  enable_model_selector: flag(false),
   context_config_path: text("packages/config/context_config.json"),
   system_prompts: section({
     default: text("system_prompts/CHATBOT_SYSTEM.md"),
     ax_memory_header: text("system_prompts/AX_MEMORY_HEADER.md"),
     compressor: text("system_prompts/COMPRESSOR_SYSTEM.md"),
   }),
+});
+
+/** The browser's local-network allowlist: a list of texts or text split on white space and commas. An element or a value of another form makes the list `UNREADABLE` (traced), which the browser reads as a list that matches nothing. */
+const ALLOWLIST_ERROR = "expected a list of texts or text";
+const ALLOWLIST_FORMS = z
+  .union(
+    [
+      TEXT_FORM.transform((s) => s.split(/[,\p{White_Space}]+/u).filter((entry) => entry !== "")),
+      z
+        .array(z.union([UNSET_ELEMENT, TEXT_FORM], { error: ALLOWLIST_ERROR }), { error: ALLOWLIST_ERROR })
+        .transform((items) => items.filter((item) => item !== null).map(trimWhiteSpace)),
+    ],
+    { error: ALLOWLIST_ERROR },
+  )
+  .default([]);
+
+const browser = section({
+  url_allowlist: unreadableMarked(z.preprocess(absentWhenUnset, ALLOWLIST_FORMS), ALLOWLIST_ERROR),
 });
 
 const maintenance = section({
@@ -743,6 +784,7 @@ export const configFileSchema = z.object({
   mcp,
   database,
   app,
+  browser,
   maintenance,
   backup,
   metrics,
@@ -785,6 +827,15 @@ export const configFileSchema = z.object({
     user_max: failClosed(int(10), 0),
   }),
   memory: section({ enabled: flag(true), memory_char_limit: int(2200), user_char_limit: int(1375) }),
+  welcome: section({
+    scene: section({
+      mascottes_on: flag(true),
+      mascottes_actives: list(TEXT_FORM, "expected text"),
+      // The empty text is a value (no default mascot).
+      mascotte_defaut: textAsWritten(null),
+    }),
+  }),
+  app_info: section({ name: text("") }),
   security,
   image,
   voice,

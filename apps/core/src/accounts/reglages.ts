@@ -31,7 +31,7 @@ import {
 import type { Dict } from "@elpis/common";
 import { PREFIXE_PERSO, SETTING_CHOICES, USER_SETTING_KEYS } from "@elpis/contracts";
 import type { BooleanSettingKey } from "@elpis/contracts";
-import { config, configView, pyJoin, realpathPy, safeSandboxName } from "@elpis/config";
+import { config, configFile, pyJoin, realpathPy, safeSandboxName } from "@elpis/config";
 import type { Base } from "@elpis/db";
 import {
   appliquerSecretsPerso,
@@ -159,36 +159,21 @@ function defauts(mascotte: string): [string, unknown][] {
   ];
 }
 
-/** `_reglage_mascottes` : (allumées, actives, défaut) réglés par l'admin ; liste vide = toutes ; `mascottes_on` faux coupe tout ; une scène qui n'est pas un objet est ignorée (le Python lève). */
+/** `_reglage_mascottes`: (on, active mascots, default) set by the administrator in `welcome.scene` of config.json; an empty list means all of them; `mascottes_on` false switches everything off. */
 export function reglageMascottes(): [boolean, string[], string] {
-  let scene: unknown;
-  try {
-    scene = ouPy(getPy(ouPy(getPy(ouPy(configView(), {}), "welcome"), {}), "scene"), {});
-  } catch {
-    scene = {};
-  }
-  if (!estDict(scene)) scene = {};
-  if (getPy(scene, "mascottes_on") === false) return [false, [], ""];
+  const scene = configFile().welcome.scene;
+  if (!scene.mascottes_on) return [false, [], ""];
   const toutes = mascotIds();
-  let actives = iterExige(ouPy(getPy(scene, "mascottes_actives"), [])).filter(
-    (m): m is string => typeof m === "string" && toutes.includes(m),
-  );
+  let actives = scene.mascottes_actives.filter((m) => toutes.includes(m));
   if (actives.length === 0) actives = [...toutes];
-  const d = getPy(scene, "mascotte_defaut");
-  const defaut = typeof d === "string" && actives.includes(d) ? d : d === "" ? "" : (actives[0] as string);
+  const d = scene.mascotte_defaut;
+  const defaut = d !== null && actives.includes(d) ? d : d === "" ? "" : (actives[0] as string);
   return [true, actives, defaut];
 }
 
 /** Nom de l'assistant : celui de l'application, réglé dans la console (`app_info.name`) ; vide ou absent : Elpis. */
 function nomAssistant(): string {
-  let nom: unknown;
-  try {
-    nom = getPy(ouPy(getPy(ouPy(configView(), {}), "app_info"), {}), "name");
-  } catch (e) {
-    warnThrottled("[accounts] assistant name unreadable, using the default", e);
-    return "Elpis";
-  }
-  return typeof nom === "string" && nom.trim() !== "" ? nom.trim() : "Elpis";
+  return configFile().app_info.name.trim() || "Elpis";
 }
 
 /** `str(SANDBOX_DIR / nom).resolve()` du dossier réel du compte (`safe_sandbox_name`) ; « Error path » si la résolution échoue. */
@@ -202,12 +187,7 @@ function cheminSandbox(username: string): string {
 }
 
 function selecteurDeModele(): boolean {
-  try {
-    return veritePy(getPy(getPy(ouPy(configView(), {}), "app", {}), "enable_model_selector", false));
-  } catch (e) {
-    warnThrottled("[accounts] model selector flag unreadable, disabled", e);
-    return false;
-  }
+  return configFile().app.enable_model_selector;
 }
 
 /** `GET /api/settings` : réglages enregistrés complétés des défauts et des valeurs calculées côté serveur. */
@@ -218,31 +198,31 @@ export async function lireReglages(base: Base, uid: number, journal: Journal, mo
   const liste = defauts("boite_or");
   const [allumees, actives, defautAdmin] = reglageMascottes();
   for (const [k, v] of liste)
-    if (!Object.hasOwn(saved, k)) poserCle(saved, k, k === "welcome_mascot" ? defautAdmin : v);
+    if (!Object.hasOwn(saved, k)) saved[k] = k === "welcome_mascot" ? defautAdmin : v;
   // Écart voulu au Python : le nom de l'assistant se règle dans la console ; un ancien choix du compte est ignoré.
-  poserCle(saved, "assistant_name", nomAssistant());
+  saved["assistant_name"] = nomAssistant();
   const mascotte = saved["welcome_mascot"];
-  if (veritePy(mascotte) && !(typeof mascotte === "string" && actives.includes(mascotte)))
-    poserCle(saved, "welcome_mascot", defautAdmin);
-  poserCle(saved, "mascottes_actives", actives);
-  poserCle(saved, "mascottes_catalogue", mascotsCatalogue());
-  const skinStocke = getOu(saved, "skin", null);
+  if (typeof mascotte !== "string" || (mascotte !== "" && !actives.includes(mascotte)))
+    saved["welcome_mascot"] = defautAdmin;
+  saved["mascottes_actives"] = actives;
+  saved["mascottes_catalogue"] = mascotsCatalogue();
+  const skinStocke = saved["skin"] ?? null;
   const skin = resolveSkinCompte(uid, skinStocke, mode);
-  poserCle(saved, "skin", skin);
-  poserCle(saved, "skin_palette", paletteDuCompte(skin, getOu(saved, "skin_palette", null), skinStocke));
-  poserCle(saved, "mascottes_on", allumees);
-  poserCle(saved, "sandbox_path_display", cheminSandbox((await getUsernameById(base, uid)) || "guest"));
-  poserCle(saved, "enable_model_selector", selecteurDeModele());
+  saved["skin"] = skin;
+  saved["skin_palette"] = paletteDuCompte(skin, saved["skin_palette"] ?? null, skinStocke);
+  saved["mascottes_on"] = allumees;
+  saved["sandbox_path_display"] = cheminSandbox((await getUsernameById(base, uid)) || "guest");
+  saved["enable_model_selector"] = selecteurDeModele();
   const cfg = getImageConfig();
   const pret = await readyFor(base, uid, cfg);
-  poserCle(saved, "image_ready", pret);
-  poserCle(saved, "image_available", pret && enabledIn(settings));
-  poserCle(saved, "image_prefs", cleanPrefs(getOu(saved, "image_prefs", null), cfg));
+  saved["image_ready"] = pret;
+  saved["image_available"] = pret && enabledIn(settings);
+  saved["image_prefs"] = cleanPrefs(saved["image_prefs"] ?? null, cfg);
   const serveurs = saved["mcp_servers"];
   if (Array.isArray(serveurs)) {
     const vues: Dict[] = [];
     for (const s of serveurs) if (estDict(s)) vues.push(personalPublic(s, await secretsPerso(base, uid, s)));
-    poserCle(saved, "mcp_servers", vues);
+    saved["mcp_servers"] = vues;
   }
   return saved;
 }

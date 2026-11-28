@@ -92,7 +92,7 @@ async function outilsDeFamille(family: string): Promise<Dict[]> {
     .map((t) =>
       estDict(t) ? Object.fromEntries(CLES_OUTIL.filter((k) => t[k] != null).map((k) => [k, t[k]])) : {},
     )
-    .filter((t) => veritePy(t["name"]));
+    .filter((t) => typeof t["name"] === "string" && t["name"] !== "");
   schemas.set(family, [performance.now() / 1000 + SCHEMA_TTL_S, items]);
   return items;
 }

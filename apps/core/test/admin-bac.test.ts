@@ -15,6 +15,7 @@ import { join } from "node:path";
 
 import { surchargerConfig } from "@elpis/config";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { oublierManifeste } from "@elpis/mcp";
 
 import {
   mettreBacDeCoteDuCompte,
@@ -25,7 +26,6 @@ import {
 } from "../src/admin/bac";
 import type { PortBac } from "../src/admin/bac";
 import { piloteBac } from "../src/admin/pilote-bac";
-import { oublierHotes } from "../src/relay/hotes";
 import type { SandboxHost } from "../src/relay/hotes";
 
 let dossier: string;
@@ -202,7 +202,7 @@ describe("un compte par service : bac de cette machine laissé à son hôte d'ou
     );
     vi.stubEnv("APP_MCP_MANIFEST", manifeste);
     vi.stubEnv("LOCAL_MCP_URL", "");
-    oublierHotes();
+    oublierManifeste();
     try {
       expect(await piloteBac().hoteIci?.()).toMatchObject({
         id: "ici",
@@ -212,7 +212,7 @@ describe("un compte par service : bac de cette machine laissé à son hôte d'ou
       vi.stubEnv("ELPIS_GROUPE_DONNEES", "");
       expect(await piloteBac().hoteIci?.()).toBeNull();
     } finally {
-      oublierHotes();
+      oublierManifeste();
     }
   });
 

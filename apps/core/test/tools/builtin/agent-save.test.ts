@@ -56,9 +56,9 @@ beforeEach(async () => {
   reinitialiserRegistre({ cheminCache: join(racine, "cache.json") });
   const meta = (cat: string): Dict => ({ category: { name: cat } });
   ingestTools([
-    { name: "read_file", meta: meta("fs") },
-    { name: "execute_shell", meta: meta("shell") },
-    { name: "web_search", meta: meta("browser") },
+    { name: "read_file", _meta: meta("fs") },
+    { name: "execute_shell", _meta: meta("shell") },
+    { name: "web_search", _meta: meta("browser") },
   ]);
 });
 

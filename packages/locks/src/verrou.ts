@@ -15,7 +15,6 @@ import {
   modePartage,
   pyJsonDumps,
   pyJsonLoads,
-  strPy,
   warnThrottled,
 } from "@elpis/common";
 
@@ -197,7 +196,7 @@ export interface Contenu {
   pid: number;
   hote: string;
   debut: number;
-  proc: unknown;
+  proc: string | undefined;
   boot: string | undefined;
   nspid: string | undefined;
   peremption: number | undefined;
@@ -212,7 +211,8 @@ export interface EtatFichier {
   interdit: boolean;
 }
 
-function estEntierPy(x: unknown): boolean {
+/** A whole number, as a JSON number or a big integer. */
+function isWholeNumber(x: unknown): boolean {
   return (typeof x === "number" && Number.isInteger(x)) || typeof x === "bigint";
 }
 
@@ -236,10 +236,11 @@ export function decoderContenu(brut: Uint8Array): Contenu | null {
   const o = d as Record<string, unknown>;
   const lire = (cle: string): unknown => (Object.hasOwn(o, cle) ? o[cle] : undefined);
   const v = lire("v");
-  if (!estEntierPy(v) || Number(v) !== VERSION) return null;
+  if (!isWholeNumber(v) || Number(v) !== VERSION) return null;
   const pid = lire("pid");
   if (typeof pid !== "number" || !Number.isInteger(pid) || pid <= 0 || pid >= 2 ** 31) return null;
   const hote = lire("hote");
+  const proc = lire("proc");
   const debut = nombreFini(lire("debut"));
   if (typeof hote !== "string" || debut === null) return null;
   const texte = (cle: string): string | undefined => {
@@ -250,7 +251,7 @@ export function decoderContenu(brut: Uint8Array): Contenu | null {
     pid,
     hote,
     debut,
-    proc: lire("proc"),
+    proc: typeof proc === "string" ? proc : undefined,
     boot: texte("boot"),
     nspid: texte("nspid"),
     peremption: nombreFini(lire("peremption")) ?? undefined,
@@ -442,7 +443,7 @@ export function raisonPerime(e: EtatFichier, peremptionMs: number, fixe = false)
     }
   }
   if (ageMs > limiteMs) {
-    const proc = c.proc === undefined ? "None" : strPy(c.proc);
+    const proc = c.proc ?? "None";
     return `inchangé depuis plus de ${fixePy(limiteMs / 1000, 0)} s (${proc}, pid ${c.pid}, ${c.hote})`;
   }
   return null;
@@ -793,7 +794,7 @@ export class VerrouFichier {
     } catch (e) {
       if (!estErreurSysteme(e)) throw e;
     }
-    const proc = c === null || c.proc === undefined ? "?" : strPy(c.proc);
+    const proc = c?.proc ?? "?";
     const ecoule = fixePy((performance.now() - debut) / 1000, 0);
     log().warn(
       `${this.chemin} attendu depuis ${ecoule} s : tenu par ${proc} (pid ${c?.pid ?? "?"}, ${c?.hote ?? "?"})`,

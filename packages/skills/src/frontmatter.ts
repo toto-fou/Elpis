@@ -2,16 +2,14 @@
 /** packages/skills/src/frontmatter.ts — frontmatter « YAML léger » (parseur maison) : dicts en Map, flottants en FlottantPy, à lire par strFrontmatter, veriteFrontmatter et frontmatterEnObjet. */
 import {
   BLANC_PY,
-  ErreurPython,
   FlottantPy,
   reprPy,
   splitlinesPy,
   trimChars,
   trimStartChars,
   veritePy,
-  floatPy,
-  intPy,
 } from "@elpis/common";
+import { decimalFromText, integerFromText } from "@elpis/config";
 
 export { FlottantPy };
 
@@ -75,10 +73,12 @@ export function parseValue(raw: string): ValeurFrontmatter {
     }
     return out;
   }
-  try {
-    return r.includes(".") || bas.includes("e") ? new FlottantPy(floatPy(r)) : intPy(r);
-  } catch (e) {
-    if (!(e instanceof ErreurPython && e.type === "ValueError")) throw e;
+  if (r.includes(".") || bas.includes("e")) {
+    const decimal = decimalFromText(r);
+    if (decimal !== undefined) return new FlottantPy(decimal);
+  } else {
+    const entier = integerFromText(r);
+    if (entier !== undefined) return entier;
   }
   if ((r.startsWith('"') && r.endsWith('"')) || (r.startsWith("'") && r.endsWith("'"))) return r.slice(1, -1);
   return r;

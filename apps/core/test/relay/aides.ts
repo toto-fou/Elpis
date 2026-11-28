@@ -17,13 +17,13 @@ import { IDENTITY_HEADER, verify } from "@elpis/security";
 import type { Identity } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 import WebSocket, { WebSocketServer } from "ws";
+import { oublierManifeste } from "@elpis/mcp";
 
 import { creerApp } from "../../src/app";
 import { remplacerBase } from "../../src/base";
 import { Journal } from "../../src/journal";
 import { creerRelais, familleJetonApercu } from "../../src/relay/index";
 import type { OptionsRelais, Relais } from "../../src/relay/index";
-import { oublierHotes } from "../../src/relay/hotes";
 import type { Famille } from "../../src/routes";
 import { poserIdentite } from "../aides-session";
 
@@ -296,7 +296,7 @@ export async function monterBanc(
       const chemin = join(dossier, `mcp-${Math.random().toString(16).slice(2)}.json`);
       writeFileSync(chemin, JSON.stringify({ mcpServers: {}, sandboxHosts: hotes, placement }), "utf-8");
       process.env["APP_MCP_MANIFEST"] = chemin;
-      oublierHotes();
+      oublierManifeste();
     },
     async connecter(uid, sid) {
       const r = await fetch(`${url}/test/connexion/${uid}${sid === undefined ? "" : `?sid=${sid}`}`, {
@@ -311,7 +311,7 @@ export async function monterBanc(
       await base.fermer();
       if (precedent === undefined) delete process.env["APP_MCP_MANIFEST"];
       else process.env["APP_MCP_MANIFEST"] = precedent;
-      oublierHotes();
+      oublierManifeste();
       rmSync(dossier, { recursive: true, force: true });
     },
   };

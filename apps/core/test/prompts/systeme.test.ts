@@ -161,9 +161,12 @@ describe("marqueurs de tour dans la tête système", () => {
 
 describe("fragments de capacité", () => {
   it("étages action et contenu, fragments déclarés par le manifeste", async () => {
+    // Retired rows: categories that are null or hold something other than text were read through Python's str() ("1", "None").
+    const texts = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string");
     for (const c of V.capacites) {
+      const cats = c.categories;
+      if (!texts(cats)) continue;
       contexte({ manifeste: c.manifeste });
-      const cats = c.categories as unknown[] | null;
       expect(await buildCapabilityBlock(cats), json(c)).toBe(c.bloc);
       expect(capabilityWantsRuntimeContext(cats), json(c)).toBe(c.runtime);
       for (const r of remises.splice(0).reverse()) r();
@@ -196,13 +199,15 @@ describe("blocs de skills hors du chat, catégories et personas", () => {
   it("index seul et skills attachés (paquet étendu à ses sous-skills)", async () => {
     contexte({});
     for (const c of V.index) expect(await buildSkillsIndexBlock(c.uid), json(c.uid)).toBe(c.bloc);
-    for (const c of V.attaches) expect(await buildAttachedSkillsBlock(c.uid, c.ids), json(c)).toBe(c.bloc);
+    // Retired row: a null list of identifiers (callers always pass a list).
+    for (const c of V.attaches.filter((c) => c.ids !== null))
+      expect(await buildAttachedSkillsBlock(c.uid, c.ids as string[]), json(c)).toBe(c.bloc);
   });
 
   it("skills attachés sous budget", async () => {
     contexte({ budget: 40 });
     for (const c of V.attaches_budget)
-      expect(await buildAttachedSkillsBlock(c.uid, c.ids), json(c)).toBe(c.bloc);
+      expect(await buildAttachedSkillsBlock(c.uid, c.ids as string[]), json(c)).toBe(c.bloc);
   });
 
   it("catégories connues et personas", async () => {

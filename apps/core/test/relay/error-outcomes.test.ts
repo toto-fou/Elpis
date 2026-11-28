@@ -75,7 +75,9 @@ describe("a preview token whose signature is not in the canonical form", () => {
 
   it("the HTTP request answers the 403 expired-preview refusal and nothing reaches the host", async () => {
     const [jeton] = makePreviewToken(1);
-    for (const tail of [encodeURIComponent("é"), "0"]) {
+    // A hex digit other than the signature's last one, so the altered token never equals the issued one.
+    const digit = jeton.endsWith("0") ? "1" : "0";
+    for (const tail of [encodeURIComponent("é"), digit]) {
       const r = await bench.app.inject({
         method: "GET",
         url: `/api/sandbox/pv/${jeton.slice(0, -1)}${tail}/a.css`,

@@ -46,6 +46,28 @@ const ECARTS: ReadonlyMap<string, string> = new Map([
 ]);
 /** Écart voulu (faille corrigée) : l'identifiant git et les hôtes des comptes git sont lus pour le compte de l'enveloppe signée, jamais pour un `user_id` de la requête. */
 const SANS_ENVELOPPE = '{"detail":"identity envelope missing or invalid"}';
+const MISSING_BODY = '{"detail":[{"type":"invalid_type","loc":["body"],"msg":"champ requis","input":null}]}';
+const NOT_OBJECT =
+  '{"detail":[{"type":"invalid_type","loc":["body"],"msg":"type invalide (objet attendu)","input":null}]}';
+/** Retired rows (introspection steps): the tool host always sends `{"token": <text>}`; a token that is not text, a missing one or a body that is not an object is a 422 list, an unreadable body the shared 400. */
+const RETIRED_STEPS: ReadonlyMap<number, readonly [number, string]> = new Map([
+  [
+    20,
+    [
+      422,
+      '{"detail":[{"type":"invalid_type","loc":["body","token"],"msg":"type invalide (texte attendu)","input":null}]}',
+    ],
+  ],
+  [
+    22,
+    [422, '{"detail":[{"type":"invalid_type","loc":["body","token"],"msg":"champ requis","input":null}]}'],
+  ],
+  [23, [422, MISSING_BODY]],
+  [24, [400, '{"detail":"Corps JSON invalide."}']],
+  [25, [422, NOT_OBJECT]],
+  [26, [422, NOT_OBJECT]],
+  [27, [422, NOT_OBJECT]],
+]);
 const estRouteGitSignee = (chemin: string, entetes: Record<string, string>, sans: boolean): boolean =>
   !sans &&
   (chemin.startsWith("/api/internal/git/credential?") ||
@@ -131,6 +153,11 @@ describe.each(MOTEURS)("API interne de l'hôte d'outils (%s)", (moteur) => {
         payload: charge,
       });
       const attendu = V.reponses[i];
+      const retired = RETIRED_STEPS.get(i);
+      if (retired !== undefined) {
+        expect([r.statusCode, r.body], `étape ${i} ${chemin}`).toEqual(retired);
+        continue;
+      }
       if (estRouteGitSignee(chemin, h, sans)) {
         expect(r.statusCode, `étape ${i} ${chemin}`).toBe(401);
         expect(r.body, `étape ${i} ${chemin}`).toBe(SANS_ENVELOPPE);

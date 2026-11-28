@@ -91,6 +91,10 @@ const BODY_FORMS = {
   notUtf8: Buffer.from([0x7b, 0x22, 0x61, 0x22, 0x3a, 0x22, 0xff, 0x22, 0x7d]),
 } as const;
 
+const UNREADABLE = [400, { detail: "Corps JSON invalide." }];
+const failed = (type: string, loc: string) => [422, [[type, loc]]];
+const NO_BODY = failed("invalid_type", "body");
+
 describe("internal relay routes: request forms", () => {
   it("token introspection: body bytes and the token field", async () => {
     expect(
@@ -102,20 +106,20 @@ describe("internal relay routes: request forms", () => {
         tokenUnknown: '{"token":"ept_inconnu"}',
       }),
     ).toEqual({
-      absent: [400, { detail: "token requis" }],
-      empty: [400, { detail: "token requis" }],
-      null: [400, { detail: "token requis" }],
-      list: [500, "Internal Server Error"],
-      truncated: [400, { detail: "token requis" }],
-      notUtf8: [400, { detail: "token requis" }],
-      tokenNumber: [200, { ok: false }],
-      tokenNull: [400, { detail: "token requis" }],
+      absent: NO_BODY,
+      empty: NO_BODY,
+      null: NO_BODY,
+      list: NO_BODY,
+      truncated: UNREADABLE,
+      notUtf8: UNREADABLE,
+      tokenNumber: failed("invalid_type", "body.token"),
+      tokenNull: failed("invalid_type", "body.token"),
       tokenBlank: [400, { detail: "token requis" }],
       tokenUnknown: [200, { ok: false }],
     });
   });
 
-  it("notification: body bytes and fields (Pydantic model)", async () => {
+  it("notification: body bytes and fields", async () => {
     const ok = (o: Record<string, unknown>) => JSON.stringify({ title: "Fin", ...o });
     const got = await outcomes("POST", "/api/internal/notifications", {
       ...BODY_FORMS,
@@ -134,23 +138,23 @@ describe("internal relay routes: request forms", () => {
       }),
     );
     expect(ids).toEqual({
-      absent: [422, [["missing", "body"]]],
-      empty: [422, [["missing", "body"]]],
-      null: [422, [["missing", "body"]]],
-      list: [422, [["model_attributes_type", "body"]]],
-      truncated: [422, [["json_invalid", "body.5"]]],
-      notUtf8: [400, { detail: "There was an error parsing the body" }],
-      nan: [500, "Internal Server Error"],
-      loneSurrogate: [500, "Internal Server Error"],
-      titleNumber: [422, [["string_type", "body.title"]]],
-      titleEmpty: [422, [["string_too_short", "body.title"]]],
-      kindOther: [422, [["literal_error", "body.kind"]]],
+      absent: NO_BODY,
+      empty: NO_BODY,
+      null: NO_BODY,
+      list: NO_BODY,
+      truncated: UNREADABLE,
+      notUtf8: UNREADABLE,
+      nan: UNREADABLE,
+      loneSurrogate: UNREADABLE,
+      titleNumber: failed("invalid_type", "body.title"),
+      titleEmpty: failed("too_small", "body.title"),
+      kindOther: failed("invalid_value", "body.kind"),
       extraKey: [200, true],
       minimal: [200, true],
     });
   });
 
-  it("pull request: fields (Pydantic model), a fallback once valid (no Git account)", async () => {
+  it("pull request: fields, a fallback once valid (no Git account)", async () => {
     const demand = {
       remote_url: "http://forge.lan/o/r.git",
       head: "agent/x",
@@ -170,10 +174,10 @@ describe("internal relay routes: request forms", () => {
       { ok: true, result: expect.objectContaining({ outcome: "fallback", host: "forge.lan" }) },
     ];
     expect(got).toEqual({
-      draftText: rule,
-      draftOne: rule,
-      titleEmpty: [422, [["string_too_short", "body.title"]]],
-      headAbsent: [422, [["missing", "body.head"]]],
+      draftText: failed("invalid_type", "body.draft"),
+      draftOne: failed("invalid_type", "body.draft"),
+      titleEmpty: failed("too_small", "body.title"),
+      headAbsent: failed("invalid_type", "body.head"),
       valid: rule,
     });
   });
@@ -191,11 +195,11 @@ describe("internal relay routes: request forms", () => {
         valid: body({ role: "button", center: [8.0, 5] }),
       }),
     ).toEqual({
-      absent: [422, [["missing", "body"]]],
-      centerText: [422, [["list_type", "body.center"]]],
-      centerLong: [422, [["too_long", "body.center"]]],
-      roleNumber: [422, [["string_type", "body.role"]]],
-      autoIdEmpty: [422, [["string_too_short", "body.auto_id"]]],
+      absent: NO_BODY,
+      centerText: failed("invalid_type", "body.center"),
+      centerLong: failed("too_big", "body.center"),
+      roleNumber: failed("invalid_type", "body.role"),
+      autoIdEmpty: failed("too_small", "body.auto_id"),
       valid: [200, { ok: true }],
     });
     expect({
@@ -204,8 +208,8 @@ describe("internal relay routes: request forms", () => {
       targetAbsent: await send("GET", "/api/internal/desktop/anchor?query=enregistrer"),
     }).toEqual({
       found: [200, { ok: true, anchor: { auto_id: "saveBtn", role: "button", center: [8, 5] } }],
-      queryAbsent: [422, [["missing", "query.query"]]],
-      targetAbsent: [422, [["missing", "query.target"]]],
+      queryAbsent: failed("invalid_type", "query.query"),
+      targetAbsent: failed("invalid_type", "query.target"),
     });
   });
 
@@ -229,11 +233,11 @@ describe("internal relay routes: request forms", () => {
       "/api/internal/sandbox/quota": 400,
       "/api/internal/sandbox/quota?user_id=0": 400,
       "/api/internal/sandbox/quota?user_id=1": 200,
-      "/api/internal/sandbox/quota?user_id=%2B1": 200,
-      "/api/internal/sandbox/quota?user_id=%201": 200,
-      "/api/internal/sandbox/quota?user_id=1.0": 200,
+      "/api/internal/sandbox/quota?user_id=%2B1": 422,
+      "/api/internal/sandbox/quota?user_id=%201": 422,
+      "/api/internal/sandbox/quota?user_id=1.0": 422,
       "/api/internal/sandbox/quota?user_id=abc": 422,
-      "/api/internal/sandbox/quota?user_id=9007199254740993": 400,
+      "/api/internal/sandbox/quota?user_id=9007199254740993": 422,
       "/api/internal/identity?username=": 400,
       "/api/internal/identity?username=bob": 200,
       "/api/internal/identity?username=BOB&canonical=1": 200,
@@ -259,16 +263,16 @@ describe("internal relay routes: request forms", () => {
         valid: saved({}),
       }),
     ).toEqual({
-      absent: [200, { ok: true, saved: false, connector_id: null, host: "", refus: "editor_only" }],
-      empty: [200, { ok: true, saved: false, connector_id: null, host: "", refus: "editor_only" }],
-      null: [200, { ok: true, saved: false, connector_id: null, host: "", refus: "editor_only" }],
-      list: [200, { ok: true, saved: false, connector_id: null, host: "", refus: "editor_only" }],
-      truncated: [200, { ok: true, saved: false, connector_id: null, host: "", refus: "editor_only" }],
-      notUtf8: [200, { ok: true, saved: false, connector_id: null, host: "", refus: "editor_only" }],
+      absent: NO_BODY,
+      empty: NO_BODY,
+      null: NO_BODY,
+      list: NO_BODY,
+      truncated: UNREADABLE,
+      notUtf8: UNREADABLE,
       originOther: [200, { ok: true, saved: false, connector_id: null, host: "", refus: "editor_only" }],
-      targetNumber: [200, { ok: true, saved: false, connector_id: null, host: "" }],
-      scopeNumber: [200, { ok: true, saved: true, connector_id: 1, host: "forge.lan" }],
-      valid: [200, { ok: true, saved: true, connector_id: 2, host: "forge.lan" }],
+      targetNumber: failed("invalid_type", "body.target"),
+      scopeNumber: failed("invalid_type", "body.scope"),
+      valid: [200, { ok: true, saved: true, connector_id: 1, host: "forge.lan" }],
     });
     expect(
       await outcomes("POST", "/api/internal/git/legacy-credentials", {
@@ -278,13 +282,13 @@ describe("internal relay routes: request forms", () => {
         dataEmpty: '{"data_b64":""}',
       }),
     ).toEqual({
-      absent: [400, { detail: "data_b64 requis" }],
-      empty: [400, { detail: "data_b64 requis" }],
-      null: [400, { detail: "data_b64 requis" }],
-      list: [400, { detail: "data_b64 requis" }],
-      truncated: [400, { detail: "data_b64 requis" }],
-      notUtf8: [400, { detail: "data_b64 requis" }],
-      dataNumber: [400, { detail: "data_b64 requis" }],
+      absent: NO_BODY,
+      empty: NO_BODY,
+      null: NO_BODY,
+      list: NO_BODY,
+      truncated: UNREADABLE,
+      notUtf8: UNREADABLE,
+      dataNumber: failed("invalid_type", "body.data_b64"),
       dataMalformed: [400, { detail: "data_b64 requis" }],
       dataEmpty: [200, { ok: true, created: 0 }],
     });

@@ -171,7 +171,7 @@ function ownObject(d: unknown, key: string): Dict | null {
   return estDict(d) && Object.hasOwn(d, key) && estDict(d[key]) ? d[key] : null;
 }
 
-/** Sampling d'une réponse `/props` : `default_generation_settings.params` (récent) sinon à plat, au-dessus de la racine. */
+/** Sampling of a `/props` reply: `default_generation_settings.params` (recent builds) or the flat settings, over the root. */
 export function extractSamplingFromProps(props: unknown): Dict {
   if (!estDict(props)) return {};
   const gs = ownObject(props, "default_generation_settings") ?? {};
@@ -192,31 +192,13 @@ export function normalizeLastNSentinels(params: Dict): Dict {
   return params;
 }
 
-const DECIMAL_TEXT = /^\s*[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?\s*$/;
-const INTEGER_TEXT = /^\s*[+-]?\d+\s*$/;
+const finiteNumber = z.number().refine(Number.isFinite);
+const integerNumber = finiteNumber.transform((n) => Math.trunc(n) + 0);
 
-const decimalForms = z.union([
-  z.number().refine(Number.isFinite),
-  z
-    .string()
-    .regex(DECIMAL_TEXT)
-    .transform((t) => Number(t)),
-]);
-const integerForms = z.union([
-  z
-    .number()
-    .refine(Number.isFinite)
-    .transform((n) => Math.trunc(n) + 0),
-  z
-    .string()
-    .regex(INTEGER_TEXT)
-    .transform((t) => Number(t)),
-]);
+const decimalIn = (min: number, max: number) => finiteNumber.pipe(z.number().min(min).max(max));
+const integerIn = (min: number, max: number) => integerNumber.pipe(z.number().min(min).max(max));
 
-const decimalIn = (min: number, max: number) => decimalForms.pipe(z.number().min(min).max(max));
-const integerIn = (min: number, max: number) => integerForms.pipe(z.number().min(min).max(max));
-
-/** What a sampling override may hold, per key: a number or its plain text, inside the bounds; anything else is ignored. */
+/** What a sampling override may hold, per key: a number inside the bounds; anything else is ignored. */
 const OVERRIDE_FORMS: Readonly<Record<string, z.ZodType<number>>> = {
   temperature: decimalIn(0, 2),
   top_p: decimalIn(0, 1),
@@ -238,10 +220,10 @@ const OVERRIDE_FORMS: Readonly<Record<string, z.ZodType<number>>> = {
   mirostat_tau: decimalIn(0, 10),
   mirostat_eta: decimalIn(0, 10),
   mirostat: integerIn(0, 2),
-  seed: integerForms,
+  seed: integerNumber,
 };
 
-/** Surcharge utilisateur filtrée : clés admises, valeurs converties et bornées ; le reste est ignoré. */
+/** The user's sampling override filtered: allowed keys with numbers inside their bounds; anything else is ignored. */
 export function sanitizeOverride(override: unknown): Dict {
   if (!estDict(override)) return {};
   const propre: Dict = {};

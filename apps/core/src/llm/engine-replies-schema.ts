@@ -140,10 +140,7 @@ const llamaPropsSchema = z.object({
   model: name,
   model_path: name,
   chat_template: name,
-  chat_template_caps: z.preprocess(
-    unset,
-    z.object({ supports_preserve_reasoning: lenientFlag }).optional(),
-  ),
+  chat_template_caps: z.preprocess(unset, z.object({ supports_preserve_reasoning: lenientFlag }).optional()),
   build_info: z.preprocess(unset, z.string().optional()),
 });
 
@@ -194,11 +191,12 @@ export function parseEngineInfo(raw: unknown): EngineInfo | null {
   return parseByField("engine info", engineInfoSchema, raw).value ?? null;
 }
 
-/** `failed` of a model status: a boolean or 0/1; anything else reads as not failed, the status keeps its value. */
+/** `failed` of a model status: a boolean or a number as written; any other form cannot be told from a failure, so it reads as failed (the status keeps its value). */
 const failedFlag = z.unknown().transform((v) => {
   if (v === null || v === undefined) return false;
   if (typeof v === "boolean") return v;
-  return typeof v === "number" && Number.isFinite(v) && v !== 0;
+  if (typeof v === "number" && Number.isFinite(v)) return v !== 0;
+  return true;
 });
 
 const modelStatusSchema = z.preprocess(

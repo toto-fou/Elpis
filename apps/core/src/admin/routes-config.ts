@@ -45,28 +45,33 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { auditer, entierPy, exigerTexte, lireConfigPourEcrire } from "./aides";
 import {
   applySectionOwnership,
-  carriesMask,
   cheminsGeresChanges,
-  dig,
   estSecretMasque,
   isAboveProtectedKey,
-  isThroughSecretList,
-  listItemRefusal,
-  masquerSecrets,
-  masquerSecretsTexte,
   PATCH_MAX_CHANGES,
   PATCH_PATH_RE,
   plant,
   refusGereInstallation,
   tropProfond,
   removePath,
-  restoreChangeMasks,
-  restoreMasks,
   sameValue,
   touchesOwned,
-  unmatchedMaskRefusal,
   wholeSectionRefusal,
 } from "./config";
+import {
+  carriesMask,
+  isThroughSecretList,
+  listItemRefusal,
+  masquerSecrets,
+  masquerSecretsTexte,
+  replacesMaskedValues,
+  restoreChangeMasks,
+  restoreMasks,
+  shownAt,
+  shownPath,
+  unmatchedMaskRefusal,
+} from "./config-secrets";
+import type { UnmatchedMask } from "./config-secrets";
 import { sectionDict } from "./securite";
 import { existePy } from "../appearance/skins";
 import { closeEndpointClient } from "../context/compresseur";
@@ -156,13 +161,37 @@ function messageDe(e: unknown, chemin: string): string {
       : String(e);
 }
 
+/** Text of the file page: as written when nothing in it is masked, else the masked view written as the console writes, or, for a file that is not a JSON object, the text masked from its key names. */
+function shownFileText(contenu: string): string {
+  let cfg: unknown;
+  try {
+    cfg = pyJsonLoads(contenu);
+  } catch (e) {
+    if (!(e instanceof ErreurJsonPy)) throw e;
+    warnThrottled("[admin] config.json is not valid JSON, masking as text", e);
+    return masquerSecretsTexte(contenu);
+  }
+  if (!estDict(cfg)) return masquerSecretsTexte(contenu);
+  const [masque, change] = masquerSecrets(cfg);
+  return change || masquerSecretsTexte(contenu) !== contenu
+    ? pyJsonDumps(masque, { ensureAscii: false, indent: 2 })
+    : contenu;
+}
+
+/** Refusal of masks without a stored value, with their paths. */
+const unmatchedReply = (unmatched: readonly UnmatchedMask[]): Dict => ({
+  detail: unmatchedMaskRefusal(unmatched, cheminLisible),
+  paths: unmatched.map((u) => cheminLisible(u.path)),
+});
+
 /** Outcome of a PATCH under the lock: unreadable file, conflicts, installation-managed keys, masks without a stored value, items of a list holding a secret, or the number of fields written. */
 type IssuePatch =
   | ["illisible"]
   | ["conflit", Dict[]]
   | ["gere", string[]]
-  | ["unmatched", string[]]
+  | ["unmatched", UnmatchedMask[]]
   | ["item", string[]]
+  | ["section", string[]]
   | ["ok", number];
 
 export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
@@ -286,21 +315,7 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
     } catch (e) {
       throw new HttpError(500, `Error reading file: ${messageDe(e, chemin)}`);
     }
-    return reponseJsonPy(rep, { content: contenuSansSecret(contenu) });
-  }
-
-  /** Le texte tel quel, sauf les secrets de `SECRETS_MASQUES` remplacés par un masque (réécrit au format des écritures de la console). */
-  function contenuSansSecret(contenu: string): string {
-    let cfg: unknown;
-    try {
-      cfg = pyJsonLoads(contenu);
-    } catch (e) {
-      warnThrottled("[admin] config.json is not valid JSON, masking as text", e);
-      return masquerSecretsTexte(contenu);
-    }
-    if (!estDict(cfg)) return contenu;
-    const [masque, change] = masquerSecrets(cfg);
-    return change ? pyJsonDumps(masque, { ensureAscii: false, indent: 2 }) : contenu;
+    return reponseJsonPy(rep, { content: shownFileText(contenu) });
   }
 
   async function ecrireFichier(req: FastifyRequest): Promise<Dict> {
@@ -346,8 +361,8 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
       }
       if (!disqueLu) disque = {};
       avantDisque = disque as Dict;
-      const unmatched = restoreMasks(entrant, disque).map(cheminLisible);
-      if (unmatched.length) throw new HttpError(400, unmatchedMaskRefusal(unmatched));
+      const unmatched = restoreMasks(entrant, disque);
+      if (unmatched.length) throw new HttpError(400, unmatchedMaskRefusal(unmatched, cheminLisible));
       let texte: string;
       try {
         if (Object.hasOwn(entrant, "llm") && !estDict(entrant["llm"])) poserCle(entrant, "llm", {});
@@ -426,28 +441,30 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
       const d = disque as Dict;
       const items = lus.filter(([p]) => isThroughSecretList(d, p)).map(([p]) => p.join("."));
       if (items.length) return ["item", items];
+      const sections = lus.filter(([p]) => replacesMaskedValues(d, p)).map(([p]) => p.join("."));
+      if (sections.length) return ["section", sections];
       if (!force) {
         // Starting values are those of the masked view the console reads; a conflict answers from that view too.
         const [shown] = masquerSecrets(d);
         const conflits: Dict[] = [];
         for (const [parties, c] of lus) {
           if (estSecretMasque(parties)) continue;
-          const [trouve, actuel] = dig(shown, parties);
+          const [trouve, actuel] = shownPath(shown, d, parties);
           if (veritePy(getPy(c, "from_absent", null))) {
             if (trouve) conflits.push({ path: parties.join("."), current: actuel });
           } else if (Object.hasOwn(c, "from")) {
-            if (!trouve || !sameValue(actuel, c["from"]))
+            if (!trouve || !sameValue(actuel, shownAt(c["from"], parties)))
               conflits.push({ path: parties.join("."), current: trouve ? actuel : null, absent: !trouve });
           }
         }
         if (conflits.length) return ["conflit", conflits];
       }
       const vise: Dict = {};
-      const unmatched: string[] = [];
+      const unmatched: UnmatchedMask[] = [];
       const values = lus.map(([parties, c]): unknown => {
         if (veritePy(getPy(c, "delete", null))) return undefined;
         const [value, missing] = restoreChangeMasks(c["to"], d, parties);
-        unmatched.push(...missing.map(cheminLisible));
+        unmatched.push(...missing);
         plant(vise, parties, value);
         return value;
       });
@@ -471,8 +488,9 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
       return reponseJsonPy(rep.code(400), { detail: refusGereInstallation(issue[1]), paths: issue[1] });
     if (issue[0] === "item")
       return reponseJsonPy(rep.code(400), { detail: listItemRefusal(issue[1]), paths: issue[1] });
-    if (issue[0] === "unmatched")
-      return reponseJsonPy(rep.code(400), { detail: unmatchedMaskRefusal(issue[1]), paths: issue[1] });
+    if (issue[0] === "section")
+      return reponseJsonPy(rep.code(400), { detail: wholeSectionRefusal(issue[1]), paths: issue[1] });
+    if (issue[0] === "unmatched") return reponseJsonPy(rep.code(400), unmatchedReply(issue[1]));
     if (issue[0] === "conflit")
       return reponseJsonPy(rep.code(409), { detail: "Modifié ailleurs entre-temps.", conflicts: issue[1] });
     invalidateConfigCache();

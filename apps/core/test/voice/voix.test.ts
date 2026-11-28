@@ -49,6 +49,7 @@ import { appTest } from "../aides";
 import { FauxLan, portFerme } from "../faux-lan";
 import type { ReponseScriptee, RequeteVue } from "../faux-lan";
 import { jsonInOneSpelling } from "../vecteurs-moteur";
+import { nativeLayerReply } from "../native-layer-replies";
 
 type Dict = Record<string, unknown>;
 type Issue = { valeur: unknown } | { erreur: string; message: string };
@@ -85,6 +86,58 @@ function engineRequest(v: RequeteVue): RequeteVue {
   const body = jsonInOneSpelling(Buffer.from(v.corps, "base64").toString("utf-8"));
   return { ...v, corps: Buffer.from(body, "utf-8").toString("base64") };
 }
+
+/** Replies of the native HTTP layer where the old one answered otherwise, by step. */
+const NATIVE_REPLIES: ReadonlyMap<number, { statut: number; corps: string }> = new Map([
+  // A text part where the recorded file is expected: the layer's 422 for an object.
+  [
+    14,
+    {
+      statut: 422,
+      corps:
+        '{"detail":[{"type":"invalid_type","loc":["body","file"],"msg":"type invalide (objet attendu)","input":null}]}',
+    },
+  ],
+  // A body that is not an object: the layer's 422.
+  [
+    53,
+    {
+      statut: 422,
+      corps:
+        '{"detail":[{"type":"invalid_type","loc":["body"],"msg":"type invalide (objet attendu)","input":null}]}',
+    },
+  ],
+  // An unreadable body is the layer's one 400; it was read as an empty object.
+  [54, { statut: 400, corps: '{"detail":"Corps JSON invalide."}' }],
+  // A lone surrogate is unreadable: the layer's one 400, no longer a 500.
+  [41, { statut: 400, corps: '{"detail":"Corps JSON invalide."}' }],
+]);
+
+/** A recorded JSON reply (base64 body) as the native layer gives it. */
+function nativeVoiceReply(
+  i: number,
+  r: { statut: number; type: string | null; corps: string },
+): { statut: number; type: string | null; corps: string } {
+  const changed = NATIVE_REPLIES.get(i);
+  if (changed === undefined && r.type !== "application/json") return r;
+  const n =
+    changed ??
+    nativeLayerReply({ statut: r.statut, corps: Buffer.from(r.corps, "base64").toString("utf-8") });
+  return {
+    statut: n.statut,
+    type: "application/json",
+    corps: Buffer.from(n.corps, "utf-8").toString("base64"),
+  };
+}
+
+/** Retired rows (bodies read natively): a field the old layer coerced is sent in the JSON form it stood for, by step. */
+const NATIVE_BODIES: ReadonlyMap<number, unknown> = new Map<number, unknown>([
+  // `auto: 1` was not `true`: a reply read on a click.
+  [49, { text: "Autre chose.", auto: false }],
+  // A number and a list were read as their Python spelling.
+  [55, { text: "12.0" }],
+  [56, { text: "['a', 1.5]" }],
+]);
 
 const brut = readFileSync(new URL("../vecteurs/voix.json", import.meta.url), "utf-8");
 const V = JSON.parse(brut) as { pures: Record<string, unknown[]> };
@@ -320,6 +373,9 @@ describe("voix : routes rejouées contre la vraie app FastAPI (faux services du 
         });
         payload = Buffer.from(c.octets);
         entetes["content-type"] = c.type;
+      } else if (NATIVE_BODIES.has(i)) {
+        payload = Buffer.from(JSON.stringify(NATIVE_BODIES.get(i)), "utf-8");
+        entetes["content-type"] = "application/json";
       } else if (e.json !== undefined) {
         payload = Buffer.from(pyJsonDumps(e.json, { ensureAscii: false }), "utf-8");
         entetes["content-type"] = "application/json";
@@ -339,19 +395,23 @@ describe("voix : routes rejouées contre la vraie app FastAPI (faux services du 
         continue;
       }
       const type = r.headers["content-type"] as string | undefined;
-      expect(
-        {
-          statut: r.statusCode,
-          type: type?.startsWith("application/json") ? "application/json" : (type ?? null),
-          cache: (r.headers["cache-control"] as string | undefined) ?? null,
-          voix: (r.headers["x-elpis-voice"] as string | undefined) ?? null,
-          car: (r.headers["x-elpis-chars"] as string | undefined) ?? null,
-          corps: r.rawPayload.toString("base64"),
-          vues: lan.vues.map(engineRequest),
-          restantes: lan.reponses.length,
-        },
-        `étape ${i} : ${e.m} ${e.p} ${JSON.stringify(e.json ?? e.corps ?? "")}`,
-      ).toEqual(attendu && { ...attendu, vues: attendu.vues.map(engineRequest) });
+      expect
+        .soft(
+          {
+            statut: r.statusCode,
+            type: type?.startsWith("application/json") ? "application/json" : (type ?? null),
+            cache: (r.headers["cache-control"] as string | undefined) ?? null,
+            voix: (r.headers["x-elpis-voice"] as string | undefined) ?? null,
+            car: (r.headers["x-elpis-chars"] as string | undefined) ?? null,
+            corps: r.rawPayload.toString("base64"),
+            vues: lan.vues.map(engineRequest),
+            restantes: lan.reponses.length,
+          },
+          `étape ${i} : ${e.m} ${e.p} ${JSON.stringify(e.json ?? e.corps ?? "")}`,
+        )
+        .toEqual(
+          attendu && { ...attendu, ...nativeVoiceReply(i, attendu), vues: attendu.vues.map(engineRequest) },
+        );
       n++;
     }
     expect(n).toBeGreaterThan(60);

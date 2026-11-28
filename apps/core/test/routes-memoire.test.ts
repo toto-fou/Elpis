@@ -40,6 +40,7 @@ import { sessionIndexMessage } from "../src/memory/sessions";
 import { partiesRelatives, rglobTrie } from "../src/skills/chemins";
 import { appTest, journalMuet } from "./aides";
 import { jsonInOneSpelling } from "./vecteurs-moteur";
+import { nativeLayerReply } from "./native-layer-replies";
 
 type Contenu = string | { lien: string };
 /** [compte, méthode, chemin, corps, statut TS si écart, statut PostgreSQL si la réponse est propre à SQLite]. */
@@ -182,6 +183,45 @@ describe("mémoire AX : fonctions pures (vecteurs)", () => {
   });
 });
 
+/** Retired rows (bodies read natively): a body field the old layer coerced is sent in the JSON form it stood for, so the scenario keeps its state; the vector's reply is expected. */
+const NATIVE_BODIES: Readonly<Record<number, unknown>> = {
+  // null and 0 counted as no entry, 1.0, true, an object and a list as their Python spelling.
+  29: {
+    entries: [
+      "  Préfère le français ",
+      "",
+      "1.0",
+      "True",
+      "{'a': 1, '2': [1e+16, 2.5]}",
+      "[1, 'b']",
+      "Nouveau §\nfait",
+      "ligne\n§\nseule",
+    ],
+  },
+  // null counted as no entry.
+  32: { entries: [" ", ""] },
+  // "on" read as true by the lax boolean.
+  83: { sites: ["jira", "", "nope"], include_credentials: true },
+};
+
+/** Replies of the native HTTP layer where the old one answered with the route's own text, by step number. */
+const NATIVE_REPLIES: Readonly<Record<number, { statut: number; corps: string }>> = {
+  23: { statut: 400, corps: '{"detail":"Corps JSON invalide."}' },
+  24: {
+    statut: 422,
+    corps:
+      '{"detail":[{"type":"invalid_type","loc":["body","entries"],"msg":"type invalide (liste attendu)","input":null}]}',
+  },
+  25: {
+    statut: 422,
+    corps:
+      '{"detail":[{"type":"invalid_type","loc":["body"],"msg":"type invalide (objet attendu)","input":null}]}',
+  },
+};
+
+/** Declared statuses that changed: an unsafe integer parameter is the layer's 422 "hors bornes", no longer the 400 of the old layer. */
+const NATIVE_STATUSES: Readonly<Record<number, number>> = { 8: 422 };
+
 /** Steps whose answer changed because a journal line that does not read is skipped instead of failing the whole read (the vector's 500 or its Python-typed values), by step number. */
 const SKIPPED_LINE_STEPS: Readonly<Record<number, { statut: number; corps: string }>> = {
   11: {
@@ -255,8 +295,10 @@ describe.each(MOTEURS)("routes de la mémoire et de la mémoire AX (%s)", (moteu
 
   it("rejoue les étapes et rend les mêmes réponses, au texte près (vecteurs)", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
-    for (const [i, [nom, methode, chemin, corps, statutTs, statutPg]] of V.etapes.entries()) {
+    for (const [i, [nom, methode, chemin, recordedBody, recordedStatus, statutPg]] of V.etapes.entries()) {
       vi.setSystemTime((T0 + 10 * i) * 1000);
+      const corps = Object.hasOwn(NATIVE_BODIES, i) ? NATIVE_BODIES[i] : recordedBody;
+      const statutTs = NATIVE_STATUSES[i] ?? recordedStatus;
       const entetes: Record<string, string> = { "x-uid": String(V.ids[nom]) };
       let payload: Buffer | undefined;
       if (typeof corps === "string" && corps.startsWith("<<"))
@@ -269,7 +311,7 @@ describe.each(MOTEURS)("routes de la mémoire et de la mémoire AX (%s)", (moteu
         headers: entetes,
         ...(payload ? { payload } : {}),
       });
-      const attenduVecteur = SKIPPED_LINE_STEPS[i] ?? V.reponses[i];
+      const attenduVecteur = SKIPPED_LINE_STEPS[i] ?? NATIVE_REPLIES[i] ?? V.reponses[i];
       // Audit lines are read one by one: a line that is not an object no longer fails the whole summary (the vector's 500), it is skipped and still listed.
       const nonObject = nom === "fred" && chemin.startsWith("/api/memory/audit");
       // Retired row: eve's only audit line holds a bare NaN, which only Python's parser read (no writer of the file writes it, and its reply was a 500); it is not JSON and is skipped.
@@ -304,17 +346,19 @@ describe.each(MOTEURS)("routes de la mémoire et de la mémoire AX (%s)", (moteu
         expect(r.statusCode, `étape ${i} (postgres) : ${methode} ${chemin}`).toBe(statutPg);
         continue;
       }
-      expect(
-        {
-          statut: r.statusCode,
-          corps: jsonInOneSpelling(sansOrigineNulle(sansDates(r.body.replaceAll(racine, "<R>")))),
-        },
-        `étape ${i} : ${methode} ${chemin}`,
-      ).toEqual(
-        chemin.startsWith("/api/ax/") && attendu
-          ? { ...attendu, corps: jsonInOneSpelling(sansIdentifiantsAx(attendu.corps)) }
-          : attendu && { ...attendu, corps: jsonInOneSpelling(attendu.corps) },
-      );
+      expect
+        .soft(
+          {
+            statut: r.statusCode,
+            corps: jsonInOneSpelling(sansOrigineNulle(sansDates(r.body.replaceAll(racine, "<R>")))),
+          },
+          `étape ${i} : ${methode} ${chemin}`,
+        )
+        .toEqual(
+          chemin.startsWith("/api/ax/") && attendu
+            ? nativeLayerReply({ ...attendu, corps: jsonInOneSpelling(sansIdentifiantsAx(attendu.corps)) })
+            : attendu && nativeLayerReply({ ...attendu, corps: jsonInOneSpelling(attendu.corps) }),
+        );
       for (const secret of SECRETS) expect(r.body).not.toContain(secret);
     }
     vi.useRealTimers();

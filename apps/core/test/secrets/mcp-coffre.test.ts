@@ -30,7 +30,7 @@ import {
   personalToConfig,
   secretsPerso,
 } from "@elpis/mcp/test";
-import type { EtatSecrets } from "@elpis/mcp";
+import type { ConfigMcp, EtatSecrets } from "@elpis/mcp";
 import type { Dict } from "@elpis/common";
 import {
   configurerChiffrement,
@@ -209,7 +209,7 @@ describe.each(MOTEURS)("secrets MCP au coffre (%s)", (moteur) => {
 
   const vue = async (srv: Dict, uid = alice): Promise<Dict> =>
     personalPublic(srv, await secretsPerso(t.base, uid, srv));
-  const config = async (srv: Dict, uid = alice): Promise<Dict> =>
+  const config = async (srv: Dict, uid = alice): Promise<ConfigMcp> =>
     personalToConfig(srv, { confiance: true, secrets: (await secretsPerso(t.base, uid, srv)).valeur });
 
   it("perso : un secret par serveur, réglages sans valeur, « vide = inchangé », retrait explicite, serveur retiré", async () => {

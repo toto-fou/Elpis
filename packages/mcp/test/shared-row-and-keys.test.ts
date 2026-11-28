@@ -64,7 +64,9 @@ describe("pool keys of real configurations", () => {
   it("the same URL with different secrets does not", () => {
     expect(makeKey(http)).not.toBe(makeKey({ ...http, headers: { "X-A": "1", "X-B": "other" } }));
     expect(makeKey(http)).not.toBe(makeKey({ type: "http", url: http.url }));
-    expect(authFingerprint({ basic_auth: "u:p" })).not.toBe(authFingerprint({ basic_auth: "u:q" }));
+    expect(authFingerprint({ basic_auth: { username: "u", token: "p" } })).not.toBe(
+      authFingerprint({ basic_auth: { username: "u", token: "q" } }),
+    );
   });
   it("a different header order shares its entry", () => {
     expect(makeKey(http)).toBe(makeKey({ ...http, headers: { "X-B": "2", "X-A": "1" } }));

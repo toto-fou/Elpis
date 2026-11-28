@@ -111,7 +111,7 @@ describe("développement de la sentinelle et porte de la mémoire", () => {
   it("_expand_builtin_configs : une config par entrée intégrée, dédoublonnées, nom conservé pour une entrée seule", () => {
     for (const c of V["developpes"] as Dict[]) {
       monde(MANIFESTES[c["manifeste"] as string] as Dict, []);
-      expect(expandBuiltinConfigs(c["configs"] as unknown[] | null), JSON.stringify(c)).toEqual(c["out"]);
+      expect(expandBuiltinConfigs(c["configs"] as ConfigMcp[] | null), JSON.stringify(c)).toEqual(c["out"]);
     }
   });
 });
@@ -139,7 +139,7 @@ describe("collecte des outils d'un tour", () => {
         : null;
       let obtenu: Dict;
       try {
-        const cat = await collectMcpTools(sc["configs"] as unknown[], integres, (e) => evenements.push(e), {
+        const cat = await collectMcpTools(sc["configs"] as ConfigMcp[], integres, (e) => evenements.push(e), {
           memoryEnabled: (sc["memory_enabled"] as boolean | undefined) ?? true,
           denyToolNames: sc["deny"] ? (sc["deny"] as string[]) : null,
           allowedToolNames: sc["allowed"] ? new Set(sc["allowed"] as string[]) : null,

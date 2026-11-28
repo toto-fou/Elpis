@@ -18,6 +18,7 @@ import {
   touchesOwned,
 } from "../../src/admin/config";
 import { creerFamilleAdminConfig } from "../../src/admin/routes-config";
+import { diffConfig } from "../../src/audit-log/diff-config";
 import { appTest, journalMuet } from "../aides";
 
 /** Every marker starts with this text: a body that contains it carries a secret. */
@@ -43,6 +44,8 @@ const machine = (name: string, n: number): Dict => ({
 });
 
 const withMachines = (...targets: Dict[]): Dict => ({ ...fileWithSecrets(), desktop: { targets } });
+
+const targetsOf = (cfg: Dict): Dict[] => (cfg["desktop"] as { targets: Dict[] }).targets;
 
 const tokensOf = (cfg: Dict): unknown[] =>
   ((cfg["desktop"] as { targets: Dict[] }).targets ?? []).map((t) => [t["name"], t["agent_token"]]);
@@ -125,8 +128,6 @@ describe("secrets of config.json through the configuration routes", () => {
   });
 
   describe("secrets inside lists", () => {
-    const targetsOf = (cfg: Dict): Dict[] => (cfg["desktop"] as { targets: Dict[] }).targets;
-
     it("the file page masks a secret-named key inside a list, at any depth, and shows an empty one", async () => {
       write({
         ...withMachines(machine("win-01", 1), { ...machine("win-02", 2), agent_token: "" }),
@@ -148,7 +149,7 @@ describe("secrets of config.json through the configuration routes", () => {
       expect(cfg["metrics"]).toEqual({ scrape_token: "shown" });
     });
 
-    it("the page of a file that does not parse masks a secret-named key inside a list, and no new key outside lists", async () => {
+    it("the page of a file that does not parse masks a secret-named key by its name, the scrape token left readable", async () => {
       write(
         `{"desktop": {"targets": [{"name": "w", "agent_token": "${MARK}t", "os": "win"}]}, "metrics": {"scrape_token": "shown"}, "x": `,
       );
@@ -179,18 +180,24 @@ describe("secrets of config.json through the configuration routes", () => {
     it("a masked token of a renamed machine, or of a machine with no stored token, is refused and nothing is written", async () => {
       write(withMachines(machine("win-01", 1), { ...machine("win-02", 2), agent_token: "" }));
       const before = disk();
-      for (const edit of [
-        (t: Dict[]) => [{ ...t[0], name: "win-01b" }, t[1]],
-        (t: Dict[]) => [t[0], { ...t[1], agent_token: MASQUE_SECRET }],
-        (t: Dict[]) => [...t, { ...machine("win-05", 5), agent_token: MASQUE_SECRET }],
-      ]) {
+      for (const [edit, detail] of [
+        [
+          (t: Dict[]) => [{ ...t[0], name: "win-01b" }, t[1]],
+          "Le jeton de la machine « win-01 » doit être saisi de nouveau : son nom a changé.",
+        ],
+        [
+          (t: Dict[]) => [t[0], { ...t[1], agent_token: MASQUE_SECRET }],
+          "Le jeton de la machine « win-02 » doit être saisi de nouveau.",
+        ],
+        [
+          (t: Dict[]) => [...t, { ...machine("win-05", 5), agent_token: MASQUE_SECRET }],
+          "Le jeton de la machine « win-05 » doit être saisi de nouveau.",
+        ],
+      ] as const) {
         const { cfg } = await view();
         (cfg["desktop"] as Dict)["targets"] = edit(targetsOf(cfg));
         const r = await saveFile(cfg);
-        expect(r.statusCode).toBe(400);
-        expect((r.json() as { detail: string }).detail).toMatch(
-          /^Secret masqué sans valeur enregistrée correspondante, à saisir de nouveau : desktop\.targets\.[0-2]\.agent_token\.$/u,
-        );
+        expect([r.statusCode, (r.json() as { detail: string }).detail]).toEqual([400, detail]);
         expect(disk()).toBe(before);
       }
     });
@@ -244,22 +251,20 @@ describe("secrets of config.json through the configuration routes", () => {
       write(withMachines(machine("win-01", 1)));
       const before = disk();
       const shown = targetsOf((await view()).cfg);
-      const r = await patch([{ path: "desktop", to: { targets: [{ ...shown[0], name: "other" }] } }]);
+      const r = await patch([{ path: "desktop.targets", to: [{ ...shown[0], name: "other" }] }]);
       expect([r.statusCode, r.body]).toEqual([
         400,
-        '{"detail":"Secret masqué sans valeur enregistrée correspondante, à saisir de nouveau : desktop.targets.0.agent_token.","paths":["desktop.targets.0.agent_token"]}',
+        '{"detail":"Le jeton de la machine « win-01 » doit être saisi de nouveau : son nom a changé.","paths":["desktop.targets.0.agent_token"]}',
       ]);
       expect(disk()).toBe(before);
     });
 
     it("a conflict on the machine list answers with every token masked", async () => {
       write(withMachines(machine("win-01", 1), machine("win-02", 2)));
-      for (const path of ["desktop.targets", "desktop"]) {
-        const r = await patch([{ path, from: "stale", to: [] }]);
-        expect(r.statusCode).toBe(409);
-        expect(r.body).not.toContain(MARK);
-        expect(r.body).toContain(`"agent_token":"${MASQUE_SECRET}"`);
-      }
+      const r = await patch([{ path: "desktop.targets", from: "stale", to: [] }]);
+      expect(r.statusCode).toBe(409);
+      expect(r.body).not.toContain(MARK);
+      expect(r.body).toContain(`"agent_token":"${MASQUE_SECRET}"`);
     });
   });
 
@@ -293,7 +298,7 @@ describe("secrets of config.json through the configuration routes", () => {
           { path: "app.max_upload_mb", to: 60 },
           { path: "rag.embed.model", to: "m2" },
           { path: "llm", to: { max_requests_per_user: 3 } },
-          { path: "desktop", to: { targets: [] } },
+          { path: "desktop.targets", to: [] },
         ],
         true,
       );
@@ -339,7 +344,7 @@ describe("secrets of config.json through the configuration routes", () => {
       const renamed = await saveFile(cfg);
       expect([renamed.statusCode, (renamed.json() as { detail: string }).detail]).toEqual([
         400,
-        "Secret masqué sans valeur enregistrée correspondante, à saisir de nouveau : desktop.targets.agent_token.",
+        "Le jeton de la machine « solo » doit être saisi de nouveau : son nom a changé.",
       ]);
       expect(disk()).toBe(before);
       (cfg["desktop"] as Dict)["targets"] = [{ ...machine("other", 2), agent_token: "typed" }, shownItem];
@@ -397,12 +402,187 @@ describe("secrets of config.json through the configuration routes", () => {
       const r = await saveFile(shown);
       expect([r.statusCode, (r.json() as { detail: string }).detail]).toEqual([
         400,
-        "Secret masqué sans valeur enregistrée correspondante, à saisir de nouveau : llama.api_key, voice.stt.token.",
+        "Secret masqué à saisir de nouveau : llama.api_key, voice.stt.token.",
       ]);
       for (const path of ["llama.api_key", "voice.stt.token"]) {
         const p = await patch([{ path, from: MASQUE_SECRET, to: MASQUE_SECRET }]);
         expect([p.statusCode, (p.json() as { paths: string[] }).paths], path).toEqual([400, [path]]);
       }
+      expect(disk()).toBe(before);
+    });
+  });
+
+  describe("sections and lists holding masked values", () => {
+    const withExtra = (): Dict => ({
+      ...withMachines(machine("win-01", 1)),
+      extra: { note: "n", hosts: [{ name: "h", password: `${MARK}host` }] },
+      mcp: { local_servers: { x: { env: { API_KEY: `${MARK}env`, MODE: "m" } } } },
+    });
+
+    it("a change replacing or removing a section that holds a masked value is refused, forced or not", async () => {
+      write(withExtra());
+      const before = disk();
+      for (const path of ["desktop", "extra", "mcp.local_servers", "mcp.local_servers.x.env"])
+        for (const change of [{ to: {} }, { to: null }, { delete: true }])
+          for (const force of [false, true]) {
+            const r = await patch([{ path, ...change }], force);
+            expect([r.statusCode, r.body], path).toEqual([
+              400,
+              `{"detail":"Section entière refusée : ${path}. Modifiez les réglages un par un.","paths":["${path}"]}`,
+            ]);
+          }
+      expect(disk()).toBe(before);
+    });
+
+    it("a list path and a single value inside such a section are still written, each mask kept", async () => {
+      write(withExtra());
+      const shown = (await view()).cfg;
+      const hosts = dig(shown, ["extra", "hosts"])[1] as Dict[];
+      const r = await patch([
+        { path: "extra.hosts", from: hosts, to: [...hosts, { name: "k", password: "typed" }] },
+        { path: "extra.note", from: "n", to: "m" },
+        { path: "mcp.local_servers.x.env.MODE", from: MASQUE_SECRET, to: "typed-mode" },
+      ]);
+      expect([r.statusCode, r.body]).toEqual([200, '{"ok":true,"applied":3}']);
+      expect(stored()["extra"]).toEqual({
+        note: "m",
+        hosts: [
+          { name: "h", password: `${MARK}host` },
+          { name: "k", password: "typed" },
+        ],
+      });
+      expect(dig(stored(), ["mcp", "local_servers", "x", "env"])).toEqual([
+        true,
+        { API_KEY: `${MARK}env`, MODE: "typed-mode" },
+      ]);
+    });
+
+    it("the console's own flow: a machine added with its token, saved, then another machine edited, saved", async () => {
+      write(withMachines(machine("win-01", 1)));
+      const shown = targetsOf((await view()).cfg);
+      const added = [...shown, { ...machine("win-02", 2), agent_token: "typed" }];
+      const first = await patch([{ path: "desktop.targets", from: shown, to: added }]);
+      expect(first.statusCode, first.body).toBe(200);
+      const edited = [{ ...added[0], os: "linux" }, added[1]];
+      const second = await patch([{ path: "desktop.targets", from: added, to: edited }]);
+      expect(second.statusCode, second.body).toBe(200);
+      expect(tokensOf(stored())).toEqual([
+        ["win-01", `${MARK}agent-1`],
+        ["win-02", "typed"],
+      ]);
+    });
+
+    it("an entry below a masked object guards its creation without its value being answered", async () => {
+      write(fileWithSecrets());
+      const taken = await patch([
+        { path: `mcp.local_client_tokens.${MARK}client`, from_absent: true, to: "x" },
+      ]);
+      expect([taken.statusCode, taken.body.includes(`${MARK}mapping`)]).toEqual([409, false]);
+      expect((taken.json() as { conflicts: Dict[] }).conflicts).toEqual([
+        { path: `mcp.local_client_tokens.${MARK}client`, current: MASQUE_SECRET },
+      ]);
+      const free = await patch([{ path: "mcp.local_client_tokens.other", from_absent: true, to: "y" }]);
+      expect(free.statusCode, free.body).toBe(200);
+    });
+
+    it("a mask left at a place that holds no secret is refused by both routes and never written", async () => {
+      write(fileWithSecrets());
+      const before = disk();
+      const shown = (await view()).cfg;
+      plant(shown, ["app", "note"], MASQUE_SECRET);
+      const r = await saveFile(shown);
+      expect([r.statusCode, (r.json() as { detail: string }).detail]).toEqual([
+        400,
+        "Secret masqué à saisir de nouveau : app.note.",
+      ]);
+      const p = await patch([{ path: "app.note", to: MASQUE_SECRET }]);
+      expect([p.statusCode, (p.json() as { paths: string[] }).paths]).toEqual([400, ["app.note"]]);
+      plant(shown, ["app", "note"], "n");
+      plant(shown, ["mcp", "local_client_tokens"], { t: MASQUE_SECRET });
+      const inner = await saveFile(shown);
+      expect([inner.statusCode, (inner.json() as { detail: string }).detail]).toEqual([
+        400,
+        "Secret masqué à saisir de nouveau : mcp.local_client_tokens.",
+      ]);
+      expect(disk()).toBe(before);
+    });
+
+    it("a machine without a unique name is named in the refusal by its place", async () => {
+      write(withMachines(machine("dup", 1), machine("dup", 2)));
+      const { cfg } = await view();
+      const [a, b] = targetsOf(cfg);
+      (cfg["desktop"] as Dict)["targets"] = [b, a];
+      const r = await saveFile(cfg);
+      expect((r.json() as { detail: string }).detail).toBe(
+        "Le jeton de la machine n° 1 doit être saisi de nouveau : donnez-lui un nom unique, puis saisissez son jeton. Le jeton de la machine n° 2 doit être saisi de nouveau : donnez-lui un nom unique, puis saisissez son jeton.",
+      );
+    });
+  });
+
+  describe("one masking rule for every secret of the file", () => {
+    const rich = (): Dict => ({
+      ...fileWithSecrets(),
+      rag: { embed: { url: `https://svc:${MARK}url@emb.test:8443/v1`, model: "m1" } },
+      mcp: {
+        local_servers: {
+          x: { env: { A: `${MARK}env-a`, B: "" }, headers: { Authorization: `${MARK}hdr` }, url: "http://x" },
+        },
+      },
+      extra: { client_secret: `${MARK}free`, nested: { secret_key: `${MARK}nested` }, budget_tokens: 5 },
+      desktop: { targets: [{ ...machine("win-01", 1), secret_key: `${MARK}item` }] },
+    });
+
+    it("the file page masks env and headers values, secret-named keys at any depth and URL passwords, nothing else", async () => {
+      write(rich());
+      const { body, cfg } = await view();
+      expect(body).not.toContain(MARK);
+      expect(dig(cfg, ["rag", "embed", "url"])).toEqual([
+        true,
+        `https://svc:${MASQUE_SECRET}@emb.test:8443/v1`,
+      ]);
+      expect(dig(cfg, ["mcp", "local_servers", "x"])).toEqual([
+        true,
+        { env: { A: MASQUE_SECRET, B: "" }, headers: { Authorization: MASQUE_SECRET }, url: "http://x" },
+      ]);
+      expect(cfg["extra"]).toEqual({
+        client_secret: MASQUE_SECRET,
+        nested: { secret_key: MASQUE_SECRET },
+        budget_tokens: 5,
+      });
+      expect(targetsOf(cfg)[0]).toMatchObject({ secret_key: MASQUE_SECRET, agent_token: MASQUE_SECRET });
+      expect(cfg["metrics"]).toEqual({ scrape_token: "shown" });
+    });
+
+    it("a save of the file page restores every one of them", async () => {
+      write(rich());
+      const before = JSON.parse(disk()) as Dict;
+      const { cfg } = await view();
+      expect((await saveFile(cfg)).statusCode).toBe(200);
+      expect(stored()).toEqual(before);
+    });
+
+    it("the audit log masks every value the file page masks", () => {
+      expect(JSON.stringify(diffConfig({}, rich()))).not.toContain(MARK);
+      expect(JSON.stringify(diffConfig(rich(), {}))).not.toContain(MARK);
+    });
+
+    it("a URL password goes back only to the same user and host", async () => {
+      write(rich());
+      const path = { path: "rag.embed.url", from: `https://svc:${MASQUE_SECRET}@emb.test:8443/v1` };
+      const kept = await patch([{ ...path, to: `https://svc:${MASQUE_SECRET}@emb.test:8443/v2` }]);
+      expect(kept.statusCode, kept.body).toBe(200);
+      expect(dig(stored(), ["rag", "embed", "url"])).toEqual([
+        true,
+        `https://svc:${MARK}url@emb.test:8443/v2`,
+      ]);
+      const before = disk();
+      const moved = await patch([
+        { path: "rag.embed.url", to: `https://svc:${MASQUE_SECRET}@elsewhere.test/v2` },
+      ]);
+      expect([moved.statusCode, (moved.json() as { paths: string[] }).paths]).toEqual([
+        400,
+        ["rag.embed.url"],
+      ]);
       expect(disk()).toBe(before);
     });
   });
@@ -433,6 +613,23 @@ describe("secrets of config.json through the configuration routes", () => {
       write("[]");
       expect((await saveFile(repaired)).body).toBe(REFUSAL);
       expect(disk()).toBe("[]");
+    });
+
+    it("every secret-named key is masked by its name alone, whatever comes before it or how it is written", async () => {
+      const page = async (text: string): Promise<string> => {
+        write(text);
+        const r = await app.inject({ method: "GET", url: "/api/admin/config-file?type=main" });
+        return (r.json() as { content: string }).content;
+      };
+      for (const text of [
+        `{"note": "unbalanced, "desktop": {"targets": [{"name": "w", "agent_token": "${MARK}a"}]}, "x": `,
+        `{"desktop": {"targets": [{"agent\\u005ftoken": "${MARK}b"}]}, "x": `,
+        `{'desktop': {'targets': [{'agent_token': '${MARK}c d'}]}, "x": `,
+        `{"mcp": {"local_servers": {"x": {"env": {"A": "${MARK}d"}}}}, "u": "http://u:${MARK}e@h/", "x": `,
+        `[{"agent_token": "${MARK}f"}]`,
+        `{"llama": {"api_key": "${MARK}g", "api_key": ""}}`,
+      ])
+        expect(await page(text), text).not.toContain(MARK);
     });
 
     it("a save of the file page with every value typed replaces a file that does not parse", async () => {

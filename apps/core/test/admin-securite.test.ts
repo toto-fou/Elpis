@@ -17,7 +17,7 @@ import { configureAudit, oublierConfigurationAudit } from "@elpis/security";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { masquerSecretsTexte } from "../src/admin/config";
+import { masquerSecretsTexte } from "../src/admin/config-secrets";
 import { caddyEcoute, redemarrerApp } from "../src/admin/securite";
 import { creerFamilleAdminConfig } from "../src/admin/routes-config";
 import { creerFamilleAdminSecurite } from "../src/admin/routes-securite";

@@ -34,30 +34,30 @@ import {
 } from "./rappel-schema";
 import { redactedCause } from "./redacted-cause";
 
-export const TTL_MS = 15_000;
-export const TTL_NEGATIF_MS = 5_000;
-export const DELAI_MS = 4_000;
+const TTL_MS = 15_000;
+const TTL_NEGATIF_MS = 5_000;
+const DELAI_MS = 4_000;
 /** Ouverture d'une PR par le core : deux appels à l'API du fournisseur (existante, création). */
 const DELAI_PR_MS = 60_000;
 /** Reprise des anciens identifiants AX : un compte par appel, chiffrement de chaque ligne au core. */
 const DELAI_IMPORT_MS = 30_000;
 const CACHE_MAX = 1024;
 
-export interface JetonIntrospecte {
+interface JetonIntrospecte {
   user_id: number;
   username: string;
   kind: string;
   families: string[];
 }
 
-export interface IdentiteDistante {
+interface IdentiteDistante {
   user_id: number;
   username: string;
   network_profile_id: string;
   is_admin: boolean;
 }
 
-export interface OptionsRappel {
+interface OptionsRappel {
   /** URL du core (`TOOLHOST_APP_URL` / `toolhost.json › app_url`), barre finale retirée. */
   readonly appUrl: string;
   readonly jeton: string;

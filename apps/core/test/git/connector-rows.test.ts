@@ -1,0 +1,329 @@
+// SPDX-License-Identifier: MIT
+/** apps/core/test/git/connector-rows.test.ts — stored git accounts as the server reads them: the columns of a row, which account serves which repository address (stored form × address asked), the scopes the sandbox Git rule is built from, and the import of the legacy credentials file. */
+import { randomBytes } from "node:crypto";
+
+import { createUser } from "@elpis/auth";
+import { initialiserBase } from "@elpis/db";
+import { ouvrirBaseDeTest } from "@elpis/db/test";
+import type { BaseDeTest } from "@elpis/db/test";
+import { configurerCoffre } from "@elpis/security";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+import {
+  contexteUtilisateur,
+  createConnector,
+  findForHost,
+  getConnector,
+  listConnectorHosts,
+  listConnectors,
+  listConnectorScopes,
+  resolveGitCredential,
+} from "../../src/git/connecteurs";
+import { importLegacyGitCredentials } from "../../src/git/resolveur";
+
+interface Seed {
+  readonly label: string;
+  readonly type: string;
+  readonly host: string;
+  readonly path?: string;
+  readonly apiBase?: string;
+  /** Raw column writes after the account is created (the stored form under test). */
+  readonly raw?: Readonly<Record<string, string | number | null>>;
+}
+
+/** Accounts of the owner, with the stored form each one exercises. */
+const SEEDS: readonly Seed[] = [
+  { label: "github", type: "github", host: "github.com", path: "" },
+  { label: "mixed", type: "gitea", host: "mixed.example", raw: { host: "Mixed.Example" } },
+  { label: "dot", type: "gitea", host: "dot.example", raw: { host: "dot.example." } },
+  { label: "lan", type: "gitea", host: "git.lan:8443" },
+  { label: "gl-all", type: "gitlab", host: "gitlab.acme.io", path: "" },
+  { label: "gl-g", type: "gitlab", host: "gitlab.acme.io", path: "g" },
+  { label: "gl-sub", type: "gitlab", host: "gitlab.acme.io", path: "g/sub" },
+  { label: "generic", type: "generic", host: "gen.example", path: "Org/Repo" },
+  { label: "text-secret", type: "github", host: "odd.example", raw: { secret_id: "abc" } },
+  { label: "dangling", type: "github", host: "dangling.example", raw: { secret_id: 99999 } },
+  { label: "inactive", type: "github", host: "inactive.example", raw: { path: null } },
+  { label: "text-dates", type: "github", host: "dates.example", raw: { created_at: "x", last_used: "y" } },
+  { label: "plain-api", type: "gitlab", host: "plain.example", apiBase: "http://plain.example/api/v4" },
+];
+
+/** Repository addresses asked, in the forms a clone can use. */
+const ASKED: readonly string[] = [
+  "https://github.com/o/r.git",
+  "https://GitHub.com/o/r",
+  "https://github.com:443/o/r",
+  "https://github.com./o/r",
+  "https://u:p@github.com/o/r",
+  "git@github.com:o/r.git",
+  "http://github.com/o/r",
+  "https://mixed.example/o/r",
+  "https://Mixed.Example/o/r",
+  "https://dot.example/o/r",
+  "https://dot.example./o/r",
+  "https://git.lan:8443/o/r",
+  "https://git.lan/o/r",
+  "http://git.lan:8443/o/r",
+  "https://gitlab.acme.io/g/sub/r",
+  "https://gitlab.acme.io/g/other/r",
+  "https://gitlab.acme.io/other/r",
+  "https://gitlab.acme.io/g",
+  "https://gitlab.acme.io/G/Sub/R",
+  "https://gen.example/Org/Repo",
+  "https://gen.example/org/repo",
+  "https://odd.example/o/r",
+  "https://dangling.example/o/r",
+  "https://inactive.example/o/r",
+  "https://dates.example/o/r",
+  "http://plain.example/o/r",
+  "https://plain.example/o/r",
+];
+
+/** Address asked → label of the account whose token is handed over (`null`: none). */
+const SERVED: Readonly<Record<string, string | null>> = {
+  "https://github.com/o/r.git": "github",
+  "https://GitHub.com/o/r": "github",
+  "https://github.com:443/o/r": null,
+  "https://github.com./o/r": null,
+  "https://u:p@github.com/o/r": "github",
+  "git@github.com:o/r.git": "github",
+  "http://github.com/o/r": null,
+  "https://mixed.example/o/r": null,
+  "https://Mixed.Example/o/r": null,
+  "https://dot.example/o/r": null,
+  "https://dot.example./o/r": null,
+  "https://git.lan:8443/o/r": null,
+  "https://git.lan/o/r": null,
+  "http://git.lan:8443/o/r": null,
+  "https://gitlab.acme.io/g/sub/r": "gl-sub",
+  "https://gitlab.acme.io/g/other/r": "gl-g",
+  "https://gitlab.acme.io/other/r": "gl-all",
+  "https://gitlab.acme.io/g": null,
+  "https://gitlab.acme.io/G/Sub/R": "gl-sub",
+  "https://gen.example/Org/Repo": "generic",
+  "https://gen.example/org/repo": null,
+  "https://odd.example/o/r": null,
+  "https://dangling.example/o/r": null,
+  "https://inactive.example/o/r": null,
+  "https://dates.example/o/r": null,
+  "http://plain.example/o/r": null,
+  "https://plain.example/o/r": null,
+};
+
+describe("stored git accounts: rows, verdicts and scopes", () => {
+  let t: BaseDeTest;
+  let uid = 0;
+  const ids = new Map<string, number>();
+  const acteur = { userId: 0, username: "alice" };
+
+  beforeAll(async () => {
+    configurerCoffre({
+      cleEnv: randomBytes(32).toString("base64"),
+      systeme: "/nonexistent/vault.key",
+      repli: "/nonexistent/.vault.key",
+    });
+    t = ouvrirBaseDeTest("sqlite");
+    await initialiserBase(t.base);
+    uid = await createUser(t.base, "alice", "mdp-alice", { isAdmin: 0 });
+    acteur.userId = uid;
+    for (const s of SEEDS) {
+      const id = await createConnector(
+        t.base,
+        uid,
+        s.type,
+        s.host,
+        {
+          token: `tok-${s.label}`,
+          label: s.label,
+          ...(s.path === undefined ? { path: s.label } : { path: s.path }),
+          ...(s.apiBase === undefined ? {} : { apiBase: s.apiBase }),
+        },
+        acteur,
+      );
+      ids.set(s.label, id);
+      for (const [col, v] of Object.entries(s.raw ?? {}))
+        await t.base.run(`UPDATE git_connectors SET ${col} = ? WHERE id = ?`, [v, id]);
+    }
+  });
+
+  afterAll(async () => t.fermer());
+
+  const labelOf = (id: number | undefined): string | null => [...ids].find(([, v]) => v === id)?.[0] ?? null;
+
+  it("address asked → account served (stored form × address)", async () => {
+    const got: Record<string, string | null> = {};
+    for (const url of ASKED) {
+      const c = await resolveGitCredential(t.base, uid, url, contexteUtilisateur(acteur));
+      got[url] = c === null ? null : labelOf(c.connector_id);
+    }
+    expect(got).toEqual(SERVED);
+  });
+
+  it("the account of another owner is never served", async () => {
+    const other = await createUser(t.base, "bob", "mdp-bob", { isAdmin: 0 });
+    for (const url of ASKED)
+      expect(await resolveGitCredential(t.base, other, url, contexteUtilisateur(acteur)), url).toBeNull();
+  });
+
+  it("scopes of the accounts (the sandbox Git rule) and hosts of the allow list", async () => {
+    const scopes = (await listConnectorScopes(t.base, uid))
+      .map((s) => `${s.host}|${s.path}|${s.exact}`)
+      .sort();
+    expect(scopes).toEqual([
+      "Mixed.Example|mixed|false",
+      "dangling.example|dangling|false",
+      "dates.example|text-dates|false",
+      "dot.example.|dot|false",
+      "gen.example|Org/Repo|true",
+      "git.lan:8443|lan|false",
+      "github.com||false",
+      "gitlab.acme.io|g/sub|false",
+      "gitlab.acme.io|g|false",
+      "gitlab.acme.io||false",
+      "inactive.example|inactive|false",
+      "odd.example|text-secret|false",
+      "plain.example|plain-api|false",
+    ]);
+    expect((await listConnectorHosts(t.base, uid)).sort()).toEqual([
+      "Mixed.Example",
+      "dangling.example",
+      "dates.example",
+      "dot.example.",
+      "gen.example",
+      "git.lan:8443",
+      "github.com",
+      "gitlab.acme.io",
+      "inactive.example",
+      "odd.example",
+      "plain.example",
+    ]);
+  });
+
+  it("public view of the rows and typed columns of a row", async () => {
+    const view: Record<string, unknown> = {};
+    for (const c of await listConnectors(t.base, uid)) {
+      const label = c["label"] as string;
+      view[label] = {
+        path: c["path"],
+        has_token: c["has_token"],
+        token_unreadable: c["token_unreadable"],
+        created_at: typeof c["created_at"] === "string" ? c["created_at"] : "number",
+        last_used: typeof c["last_used"] === "string" ? c["last_used"] : "number",
+      };
+    }
+    expect(view).toMatchObject({
+      github: {
+        path: "",
+        has_token: true,
+        token_unreadable: false,
+        created_at: "number",
+        last_used: "number",
+      },
+      inactive: { path: null, has_token: true, token_unreadable: false },
+      "text-secret": { path: "text-secret", has_token: false, token_unreadable: false },
+      dangling: { path: "dangling", has_token: false, token_unreadable: false },
+      "text-dates": { created_at: "x", last_used: "y" },
+    });
+    const row = await getConnector(t.base, uid, ids.get("github") as number);
+    expect(row).toMatchObject({ host: "github.com", provider_type: "github", path: "", username: "" });
+    expect(typeof row?.id === "number" && typeof row.owner_user_id === "number").toBe(true);
+    expect(typeof row?.secret_id).toBe("number");
+    expect((await getConnector(t.base, uid, ids.get("text-secret") as number))?.secret_id).toBeNaN();
+    expect((await getConnector(t.base, uid, ids.get("dangling") as number))?.secret_id).toBe(99999);
+    expect((await findForHost(t.base, uid, "GITLAB.acme.io")).map((c) => c.path).sort()).toEqual([
+      "",
+      "g",
+      "g/sub",
+    ]);
+  });
+});
+
+/** The legacy file forms and what they import: `[name, file text or value, result, accounts created as host|user|type]`. */
+const LEGACY: readonly (readonly [string, unknown, number, readonly string[]])[] = [
+  ["a provider key with a user", { github: { token: "t", user: "u" } }, 1, ["github.com|u|github"]],
+  ["provider key in any case", { GitLab: { token: "t" } }, 1, ["gitlab.com||gitlab"]],
+  ["unknown provider key without address", { corp: { token: "t" } }, 0, []],
+  [
+    "address gives the host, port and user info dropped",
+    { x: { token: "t", url: "https://u:p@Git.Acme.IO:8443/p" } },
+    1,
+    ["git.acme.io||generic"],
+  ],
+  ["token is trimmed, never empty", { github: { token: "  t  " } }, 1, ["github.com||github"]],
+  ["empty or missing token", { github: { token: "" }, gitlab: {}, bitbucket: { token: null } }, 0, []],
+  ["token of the wrong type: number", { github: { token: 5 } }, -1, []],
+  ["token of the wrong type: true", { github: { token: true } }, -1, []],
+  ["token of the wrong type: list", { github: { token: ["a"] } }, -1, []],
+  ["token of the wrong type: object", { github: { token: { a: 1 } } }, -1, []],
+  [
+    "falsy tokens: 0, false, [], {}",
+    { github: { token: 0 }, gitlab: { token: false }, bitbucket: { token: [] } },
+    0,
+    [],
+  ],
+  ["address of the wrong type", { github: { token: "t", url: 5 } }, -1, []],
+  ["user as a number", { github: { token: "t", user: 5 } }, 1, ["github.com|5|github"]],
+  ["user true", { github: { token: "t", user: true } }, 1, ["github.com|1|github"]],
+  ["user false, null, empty list", { github: { token: "t", user: false } }, 1, ["github.com||github"]],
+  ["user as a list", { github: { token: "t", user: ["a"] } }, -1, []],
+  ["user as an object", { github: { token: "t", user: { a: 1 } } }, -1, []],
+  [
+    "entries that are not objects are skipped",
+    { github: "x", gitlab: 5, bitbucket: null, other: ["a"] },
+    0,
+    [],
+  ],
+  [
+    "the entry after a good one is bad",
+    { github: { token: "t" }, gitlab: { token: 5 } },
+    -1,
+    ["github.com||github"],
+  ],
+  ["top level that is not an object", ["a"], 0, []],
+  ["empty object", {}, 0, []],
+  ["key __proto__ without address", JSON.parse('{"__proto__":{"token":"t"}}') as unknown, 0, []],
+];
+
+describe("legacy credentials file: forms → import result", () => {
+  let t: BaseDeTest;
+  let n = 0;
+  beforeAll(async () => {
+    configurerCoffre({
+      cleEnv: randomBytes(32).toString("base64"),
+      systeme: "/nonexistent/vault.key",
+      repli: "/nonexistent/.vault.key",
+    });
+    t = ouvrirBaseDeTest("sqlite");
+    await initialiserBase(t.base);
+  });
+  afterAll(async () => t.fermer());
+
+  it.each(LEGACY)("%s", async (_name, file, result, created) => {
+    const uid = await createUser(t.base, `legacy${n++}`, "mdp-legacy", { isAdmin: 0 });
+    const data = Buffer.from(typeof file === "string" ? file : JSON.stringify(file));
+    expect(await importLegacyGitCredentials(t.base, uid, data, { userId: uid, username: "x" })).toBe(result);
+    const rows = await t.base.all<{ host: string; username: string; provider_type: string }>(
+      "SELECT host, username, provider_type FROM git_connectors WHERE owner_user_id = ? ORDER BY id",
+      [uid],
+    );
+    expect(rows.map((r) => `${r.host}|${r.username}|${r.provider_type}`)).toEqual(created);
+  });
+
+  it("a file that is not JSON, and a host already present", async () => {
+    const uid = await createUser(t.base, `legacy${n++}`, "mdp-legacy", { isAdmin: 0 });
+    const acteur = { userId: uid, username: "x" };
+    expect(await importLegacyGitCredentials(t.base, uid, Buffer.from("{"), acteur)).toBe(0);
+    await createConnector(t.base, uid, "github", "github.com", { token: "real" }, acteur);
+    const data = Buffer.from(JSON.stringify({ github: { token: "t" } }));
+    expect(await importLegacyGitCredentials(t.base, uid, data, acteur)).toBe(0);
+    let refused = 0;
+    const other = Buffer.from(JSON.stringify({ gitlab: { token: "t" } }));
+    expect(
+      await importLegacyGitCredentials(t.base, uid, other, acteur, {
+        admis: () => Promise.resolve(false),
+        refus: () => void (refused += 1),
+      }),
+    ).toBe(0);
+    expect(refused).toBe(1);
+  });
+});

@@ -4,9 +4,10 @@ import { describe, expect, it } from "vitest";
 
 import type { Base } from "@elpis/db";
 
-import { brancherCoffreMcp } from "../src";
+import { brancherCoffreMcp, brancherGardeUrl, listShared, resolveForAgents, secretsPartage } from "../src";
+import { personalToConfig } from "./personal-aides";
 import { authFingerprint, makeKey } from "../src/pool";
-import { updateShared } from "../src/serveurs";
+import { oublierVerdictsUrl, updateShared } from "../src/serveurs";
 import { readSharedRow } from "../src/shared-server-row-schema";
 import { forgetStoredServerWarnings } from "../src/stored-server-schema";
 import { capturerJournal, coffreSimule } from "./aides";
@@ -114,6 +115,67 @@ describe("updateShared on a row that cannot be read", () => {
       expect(sql.join(" ")).not.toMatch(/secret_id|auth_enc|headers_enc|env_enc/u);
     } finally {
       brancherCoffreMcp(null);
+    }
+  });
+});
+
+describe("shared library rows: what is offered and with which secret", () => {
+  it("a row whose enabled flag is text or a boolean is not read, so never offered as enabled", async () => {
+    forgetStoredServerWarnings();
+    const rows = [
+      row({ id: 1, enabled: "false" }),
+      row({ id: 2, enabled: "yes" }),
+      row({ id: 3, enabled: true }),
+      row({ id: 4 }),
+    ];
+    const base = { all: async () => rows } as unknown as Base;
+    const listed = await listShared(base);
+    expect(listed.map((s) => s["id"])).toEqual(["shared:4"]);
+  });
+
+  it("a shared server is never given the secret of a personal server of the same name", async () => {
+    const sim = coffreSimule();
+    brancherCoffreMcp(sim.coffre);
+    try {
+      const personal = await sim.coffre.ecrire(
+        {} as Base,
+        1,
+        "shared:3",
+        { auth: "personal", headers: [], env: [] },
+        null,
+        {
+          userId: 1,
+          username: null,
+        },
+      );
+      const state = await secretsPartage({} as Base, row({ id: 3, secret_id: personal }));
+      expect(state.erreur).toBe("missing");
+      expect(state.valeur.auth).toBe("");
+    } finally {
+      brancherCoffreMcp(null);
+    }
+  });
+});
+
+describe("the URL guard on an address it cannot read", () => {
+  it("refuses that entry with a reason; the other entries of the account keep working", async () => {
+    brancherGardeUrl(async (url) => {
+      if (url.includes(":70000")) throw new RangeError("Port out of range: 70000");
+      return null;
+    });
+    try {
+      oublierVerdictsUrl();
+      const bad = { id: "bad", name: "Bad", type: "http", url: "https://x.example:70000/mcp" };
+      const good = { id: "good", name: "Good", type: "http", url: "https://y.example/mcp" };
+      expect(await personalToConfig(bad)).toEqual({});
+      const configs = await resolveForAgents(
+        {} as Base,
+        { mcp_servers: [bad, good] },
+        { proprietaire: null },
+      );
+      expect(configs.map((c) => c.id)).toEqual(["good"]);
+    } finally {
+      brancherGardeUrl(null);
     }
   });
 });

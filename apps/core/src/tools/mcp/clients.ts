@@ -20,10 +20,7 @@ import {
   strPy,
   urlsplit,
   urlunsplit,
-  veritePy,
   estDict,
-  lire,
-  splitlinesPy,
   warnThrottled,
   ErreurLecturePy,
   poserCle,
@@ -673,7 +670,7 @@ export class ClientMcpEnProcessus extends ClientMcpReseau {
   private readonly cfg: ConfigMcp;
 
   constructor(cfg: ConfigMcp) {
-    super(`inprocess:${strPy(lire(cfg, "name") ?? "elpis-app")}`);
+    super(`inprocess:${cfg.name ?? "elpis-app"}`);
     this.cfg = cfg;
   }
 
@@ -958,55 +955,22 @@ function urlFamille(url: string, famille: string): string | null {
 
 // ── Résolution d'une config en client ────────────────────────────────────────
 
-/** En-têtes de transport : `headers` (dict, paires ou texte « K: v »), puis `authorization` brut, puis `basic_auth`. */
+/** Transport headers: `headers`, then the raw `authorization`, then `basic_auth` (empty values are left out). */
 export function buildAuthHeaders(cfg: ConfigMcp): Record<string, string> {
   const out: Record<string, string> = {};
-  let brut = lire(cfg, "headers");
-  if (Array.isArray(brut)) {
-    const d = new Map<unknown, unknown>();
-    for (const p of brut) if (estDict(p) && veritePy(p["name"])) d.set(p["name"], p["value"]);
-    brut = Object.fromEntries([...d].filter(([k]) => typeof k === "string"));
+  for (const [k, v] of Object.entries(cfg.headers ?? {})) {
+    const sv = v.trim();
+    if (sv) poserCle(out, k, sv);
   }
-  if (estDict(brut)) {
-    for (const [k, v] of Object.entries(brut)) {
-      if (typeof v !== "string" && typeof v !== "number" && typeof v !== "boolean") continue;
-      const sv = strPy(v).trim();
-      if (sv) poserCle(out, k, sv);
-    }
-  } else if (typeof brut === "string") {
-    for (const ligneBrute of splitlinesPy(brut)) {
-      const ligne = ligneBrute.trim();
-      if (!ligne || !ligne.includes(":")) continue;
-      const i = ligne.indexOf(":");
-      poserCle(out, ligne.slice(0, i).trim(), ligne.slice(i + 1).trim());
-    }
-  }
-  const auth = texteNet(lire(cfg, "authorization"));
+  const auth = (cfg.authorization ?? "").trim();
   if (auth) out["Authorization"] = auth;
-  const basic = lire(cfg, "basic_auth");
-  if (estDict(basic)) {
-    const u = texteNet(basic["username"]);
-    const p = texteNet(veritePy(basic["password"]) ? basic["password"] : basic["token"]);
+  const basic = cfg.basic_auth;
+  if (basic) {
+    const u = basic.username.trim();
+    const p = basic.token.trim();
     if (u && p) out["Authorization"] = `Basic ${Buffer.from(`${u}:${p}`, "utf8").toString("base64")}`;
   }
   return out;
-}
-
-/** `(v or "").strip()` : une valeur vraie qui n'est pas un texte lève comme Python (config corrompue, pas un en-tête deviné). */
-function texteNet(v: unknown): string {
-  if (!veritePy(v)) return "";
-  if (typeof v === "string") return v.trim();
-  const type =
-    typeof v === "boolean"
-      ? "bool"
-      : typeof v === "number"
-        ? Number.isInteger(v)
-          ? "int"
-          : "float"
-        : Array.isArray(v)
-          ? "list"
-          : "dict";
-  throw new ErreurPython("AttributeError", `'${type}' object has no attribute 'strip'`);
 }
 
 function decoderPourcent(s: string): string {
@@ -1110,10 +1074,10 @@ function clientPour(
 
 /** Config de pool → client réseau, épinglé sous la garde stricte sauf config de confiance ; `null` si inexploitable ; stdio des comptes et MCP en processus refusés explicitement. */
 export function resoudreClientMcp(cfg: ConfigMcp): ClientMcp | null {
-  const ctype = Object.hasOwn(cfg, "type") ? cfg["type"] : "sse";
-  const nom = strPy(lire(cfg, "name") ?? "");
+  const ctype = cfg.type ?? "sse";
+  const nom = cfg.name ?? "";
   if (ctype === "stdio") {
-    if ((Object.hasOwn(cfg, "command") ? cfg["command"] : "") === BUILTIN_SENTINEL) return clientIntegre(cfg);
+    if (cfg.command === BUILTIN_SENTINEL) return clientIntegre(cfg);
     const message =
       `Serveur MCP « ${nom || "?"} » de type commande locale : non pris en charge. ` +
       "Remplacez-le par une adresse HTTP (streamable) ou SSE.";
@@ -1129,15 +1093,9 @@ export function resoudreClientMcp(cfg: ConfigMcp): ClientMcp | null {
     throw new TransportNonPrisEnCharge(message);
   }
   if (ctype === "sse" || ctype === "http" || ctype === "streamable-http") {
-    const url = lire(cfg, "url");
-    if (!veritePy(url)) return null;
-    return clientPour(
-      ctype === "sse" ? "sse" : "http",
-      strPy(url),
-      buildAuthHeaders(cfg),
-      nom,
-      !deConfiance(cfg),
-    );
+    const url = cfg.url;
+    if (!url) return null;
+    return clientPour(ctype === "sse" ? "sse" : "http", url, buildAuthHeaders(cfg), nom, !deConfiance(cfg));
   }
   return null;
 }
@@ -1147,7 +1105,7 @@ function clientIntegre(cfg: ConfigMcp): ClientMcp | null {
   let entree;
   try {
     const m = chargerManifeste();
-    const nom = strPy(veritePy(lire(cfg, "manifest")) ? lire(cfg, "manifest") : "").trim();
+    const nom = (cfg.manifest ?? "").trim();
     entree = nom ? m.get(nom) : null;
     if (entree === null || (entree.role !== ROLE_TOOLHOST && entree.role !== ROLE_APP)) {
       if (nom)
@@ -1262,7 +1220,7 @@ export async function prechaufferOutilsMcp(
         continue;
       }
       suivantes.push(cfg);
-      bilan.injoignables.push(`${strPy(lire(cfg, "name") ?? "?")} (${messageDe(issue.reason)})`);
+      bilan.injoignables.push(`${cfg.name ?? "?"} (${messageDe(issue.reason)})`);
     }
     restantes = suivantes;
   }
@@ -1393,11 +1351,11 @@ export interface OptionsExecution {
 /** Panne d'un appel vue par le modèle et le compte : l'adresse d'un serveur partagé y est masquée, le journal garde le message entier. */
 function erreurAppel(cfg: ConfigMcp, toolName: string, e: unknown): string {
   const complet = flattenExceptionMessage(e, Number.MAX_SAFE_INTEGER);
-  if (sharedId(lire(cfg, "id")) === null) return safeSlice(complet, 0, 300);
-  const masque = masquerAdresse(complet, lire(cfg, "url"));
+  if (sharedId(cfg.id) === null) return safeSlice(complet, 0, 300);
+  const masque = masquerAdresse(complet, cfg.url);
   if (masque !== complet)
     logOutils.warn(
-      `'${toolName}' sur le serveur partagé '${strPy(lire(cfg, "name") ?? "?")}' en échec : ${safeSlice(complet, 0, 300)}`,
+      `'${toolName}' sur le serveur partagé '${cfg.name ?? "?"}' en échec : ${safeSlice(complet, 0, 300)}`,
     );
   return safeSlice(masque, 0, 300);
 }

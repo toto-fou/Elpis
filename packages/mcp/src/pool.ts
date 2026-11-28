@@ -185,9 +185,8 @@ function maintenant(): number {
 
 /** Entrée de service intégré : sentinelle `DEFAULT_LOCAL_PYTHON` ou MCP interne de l'app (`inprocess`). */
 export function estConfigIntegree(cfg: ConfigMcp): boolean {
-  const type = Object.hasOwn(cfg, "type") ? cfg["type"] : "sse";
-  if (type === "inprocess") return true;
-  return type === "stdio" && (Object.hasOwn(cfg, "command") ? cfg["command"] : "") === BUILTIN_SENTINEL;
+  const type = cfg.type ?? "sse";
+  return type === "inprocess" || (type === "stdio" && cfg.command === BUILTIN_SENTINEL);
 }
 
 /** Key drawn when the process starts: a fingerprint or pool key seen elsewhere cannot be used to test a token. */
@@ -201,31 +200,30 @@ function hmacHex(value: unknown): string {
 /** Fingerprint of the auth elements (headers, authorization, basic_auth, env), stable inside the process: two different identities, two entries. Held in memory only. */
 export function authFingerprint(cfg: ConfigMcp): string {
   return hmacHex({
-    headers: cfg["headers"] ?? null,
-    authorization: cfg["authorization"] ?? null,
-    basic_auth: cfg["basic_auth"] ?? null,
-    env: cfg["env"] ?? null,
+    headers: cfg.headers ?? null,
+    authorization: cfg.authorization ?? null,
+    basic_auth: cfg.basic_auth ?? null,
+    env: cfg.env ?? null,
   }).slice(0, 12);
 }
 
 /** Pool key of a config: one entry per built-in manifest entry, otherwise type + address + auth fingerprint (+ trust). Held in memory only. */
 export function makeKey(cfg: ConfigMcp): string {
-  const text = (k: string): string => (typeof cfg[k] === "string" ? cfg[k] : "");
-  const ctype = Object.hasOwn(cfg, "type") ? cfg["type"] : "sse";
+  const ctype = cfg.type ?? "sse";
   let parts: unknown[];
   if (ctype === "inprocess") {
-    parts = [ctype, text("manifest") || text("name") || "elpis-app"];
+    parts = [ctype, cfg.manifest || cfg.name || "elpis-app"];
   } else if (ctype === "stdio") {
-    if (cfg["command"] === BUILTIN_SENTINEL) {
+    if (cfg.command === BUILTIN_SENTINEL) {
       parts = [ctype, BUILTIN_SENTINEL];
-      const mf = text("manifest").trim();
+      const mf = (cfg.manifest ?? "").trim();
       if (mf) parts.push(mf);
     } else {
-      const categories = cfg["filter_categories"] ?? [];
+      const categories = cfg.filter_categories ?? [];
       parts = [
         ctype,
-        cfg["command"] ?? "",
-        cfg["name"] ?? "",
+        cfg.command ?? "",
+        cfg.name ?? "",
         Array.isArray(categories)
           ? [...categories].sort((a, b) => comparePointsDeCode(String(a), String(b)))
           : categories,
@@ -233,14 +231,14 @@ export function makeKey(cfg: ConfigMcp): string {
       ];
     }
   } else {
-    parts = [ctype, cfg["url"] ?? "", authFingerprint(cfg)];
+    parts = [ctype, cfg.url ?? "", authFingerprint(cfg)];
     if (deConfiance(cfg)) parts.push("confiance");
   }
   return createHash("sha256").update(canonicalJson(parts), "utf8").digest("hex").slice(0, 16);
 }
 
 function nomCfg(cfg: ConfigMcp, defaut: string): string {
-  return String(Object.hasOwn(cfg, "name") ? cfg["name"] : defaut);
+  return cfg.name ?? defaut;
 }
 
 /** A text field of a call's `_meta`, `null` when it is missing, empty or not text. */
@@ -665,7 +663,7 @@ export class PoolMcp {
     const t = maintenant();
     const integree = estConfigIntegree(cfg);
     const conc = client.correle ? Math.max(1, Math.trunc(this.options.parallelisme())) : 1;
-    const libelle = `'${nomCfg(cfg, "?")}' (${String(Object.hasOwn(cfg, "type") ? cfg["type"] : "sse")})`;
+    const libelle = `'${nomCfg(cfg, "?")}' (${cfg.type ?? "sse"})`;
     this.pool.set(key, {
       key,
       libelle,

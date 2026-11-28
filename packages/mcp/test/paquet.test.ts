@@ -27,14 +27,11 @@ import {
   isFamilyName,
   makeKey,
   mergePairs,
-  mergePersonalMcp,
   normalizeSecret,
   originAllowed,
   oublierVerdictsUrl,
   pairsPublic,
   parseFamilies,
-  personalPublic,
-  personalToConfig,
   publicId,
   repriseHeritee,
   resolvePersonal,
@@ -42,11 +39,11 @@ import {
   SANDBOX_FAMILIES,
   secretsDeJson,
   secretsEnJson,
-  secretsPerso,
   serveurDePortee,
   sharedId,
   verifyDelegation,
 } from "../src";
+import { mergePersonalMcp, personalPublic, personalToConfig, secretsPerso } from "./personal-aides";
 import type { SecretsServeur } from "../src";
 import { metaText } from "../src/pool";
 import { ligneEnConfig, oublierAvertissementsPaires } from "../src/serveurs";

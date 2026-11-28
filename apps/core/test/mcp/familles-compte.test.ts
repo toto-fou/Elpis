@@ -12,6 +12,7 @@ import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { load, oublierManifeste } from "@elpis/mcp";
+import type { ConfigMcp } from "@elpis/mcp";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { getChatTodos, upsertChat } from "../../src/chat/stockage";
@@ -317,7 +318,7 @@ describe.each(MOTEURS)("familles todo et memory servies en processus (%s)", (mot
   });
 
   it("boucle : executerOutilMcp rend la charge utile JSON de chaque outil par le pool du process (todos gardés pour l'événement UI)", async () => {
-    const cfg = (entree: string): Dict => load().get(entree)?.clientCfg() ?? {};
+    const cfg = (entree: string): ConfigMcp => load().get(entree)?.clientCfg() ?? {};
     const outils = new Map([
       ["todowrite", cfg("elpis-todo")],
       ["memory", cfg("elpis-memory")],

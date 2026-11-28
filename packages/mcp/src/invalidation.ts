@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** packages/mcp/src/invalidation.ts — registre de rappels d'invalidation des caches MCP du process (réglages d'un compte, rechargement du manifeste). */
-import { estDict, pyJsonDumps } from "@elpis/common";
-import type { Dict } from "@elpis/common";
+import { pyJsonDumps } from "@elpis/common";
+import type { ConfigMcp } from "./manifeste";
 
 import { oublierManifeste } from "./manifeste";
 import type { PoolMcp } from "./pool";
@@ -9,8 +9,8 @@ import { deConfiance, journalDe, marquerConfiance } from "./ports";
 
 /** `reglages` : configs résolues (secrets du coffre compris) des serveurs perso d'un compte avant et après sauvegarde ; `partage` : serveur de la bibliothèque écrit (config résolue d'avant, `null` à la création) ; `manifeste` : `mcp.json` relu par l'administration. */
 export type EvenementMcp =
-  | { type: "reglages"; avant: unknown[]; apres: unknown[] }
-  | { type: "partage"; avant: Dict | null }
+  | { type: "reglages"; avant: ConfigMcp[]; apres: ConfigMcp[] }
+  | { type: "partage"; avant: ConfigMcp | null }
   | { type: "manifeste" };
 
 export type RappelInvalidation = (e: EvenementMcp) => void | Promise<void>;
@@ -38,11 +38,10 @@ export async function invaliderMcp(e: EvenementMcp): Promise<void> {
 }
 
 /** Configs keyed by their `id` (a non-empty text or a non-zero whole number); a config without one is left out. */
-function parId(liste: unknown[]): Map<string, Dict> {
-  const out = new Map<string, Dict>();
+function parId(liste: readonly ConfigMcp[]): Map<string, ConfigMcp> {
+  const out = new Map<string, ConfigMcp>();
   for (const s of liste) {
-    if (!estDict(s)) continue;
-    const id = s["id"];
+    const id = s.id;
     if ((typeof id === "string" && id !== "") || (typeof id === "number" && id !== 0)) out.set(String(id), s);
   }
   return out;
@@ -53,7 +52,7 @@ function canonique(v: unknown): string {
 }
 
 /** Ferme la connexion de la config sous ses deux clés de pool : de confiance et gardée. */
-async function invaliderVariantes(pool: PoolMcp, cfg: Dict): Promise<void> {
+async function invaliderVariantes(pool: PoolMcp, cfg: ConfigMcp): Promise<void> {
   await pool.invalidate(cfg);
   await pool.invalidate(deConfiance(cfg) ? { ...cfg } : marquerConfiance({ ...cfg }));
 }
@@ -61,8 +60,8 @@ async function invaliderVariantes(pool: PoolMcp, cfg: Dict): Promise<void> {
 /** Invalidation ciblée des serveurs perso modifiés, secret compris (ancienne et nouvelle clé) : configs résolues d'avant et d'après ; recyclage large si l'une n'a pas d'id. */
 export async function invaliderServeursPerso(
   pool: PoolMcp,
-  avant: unknown[],
-  apres: unknown[],
+  avant: readonly ConfigMcp[],
+  apres: readonly ConfigMcp[],
 ): Promise<void> {
   if (canonique(avant) === canonique(apres)) return;
   const anciens = parId(avant);

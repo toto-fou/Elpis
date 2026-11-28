@@ -8,6 +8,7 @@ export { bootConfigFile, bootRaw, config, racineDepot } from "./instance";
 export {
   absentWhenNull,
   absentWhenUnset,
+  booleanFromText,
   decimalFromText,
   failClosed,
   int,

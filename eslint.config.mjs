@@ -35,7 +35,10 @@ const ratioJetons = [
 ];
 /** Code de production : aucun fichier de test, sessions par @elpis/auth seulement (repris par la règle des bacs du cœur, qui remplace celle-ci). */
 const CHEMINS_PRODUCTION = [
-  { group: ["**/test/**"], message: "Le code de production n'importe aucun fichier de test." },
+  {
+    group: ["**/test/**", "@elpis/*/test", "@elpis/*/test/**"],
+    message: "Le code de production n'importe aucun fichier de test.",
+  },
   {
     group: ["**/packages/auth/src/session*"],
     message: "Les sessions s'ouvrent par @elpis/auth, jamais par son fichier interne.",

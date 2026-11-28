@@ -71,7 +71,7 @@ function fenetrePleine(
   ctxSize: number | null | undefined,
   windowTokens: number | null | undefined,
 ): string | null {
-  const fenetre = intPy(veritePy(windowTokens) ? windowTokens : 0);
+  const fenetre = intPy((windowTokens ?? 0) !== 0 ? windowTokens : 0);
   if (ctxSize && ctxSize > 0 && fenetre > 0 && fenetre + RESUME_HEADROOM_TOKENS >= ctxSize)
     return `fenêtre d'inférence pleine (${fenetre} + ${RESUME_HEADROOM_TOKENS} ≥ n_ctx=${ctxSize})`;
   return null;

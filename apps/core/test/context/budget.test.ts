@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { BUDGET, ContextBudget } from "../../src/context/budget";
 import type { ValeursBudget } from "../../src/context/budget";
+import { parseContextConfig } from "../../src/context/context-config-schema";
 import * as G from "../../src/context/porte-compaction";
 
 const settingsOf = (raw: Record<string, unknown>) => parseStoredSettings(raw).settings;
@@ -71,10 +72,17 @@ function appel(f: () => number): Resultat {
   }
 }
 
+/** Retired: a value Python's `int()`/`float()` read as a number (a boolean, `1_000`, non-ASCII digits); the key's default applies now. */
+const pythonNumber = (v: unknown): boolean =>
+  typeof v === "boolean" || (typeof v === "string" && (v.includes("_") || /\P{ASCII}/u.test(v)));
+const RESERVE_KEYS = new Set(["output_reserve_ratio", "output_reserve_min", "reserve_ceiling_ratio"]);
+
 describe("budget de la fenêtre", () => {
   it.each(V.budgets.map((b, i) => [i, b] as const))("surcharges budgets n° %i", (_i, b) => {
-    const budget = ContextBudget.depuis((cle) => decoder(b.brut[cle] ?? null));
-    for (const [cle, valeur] of Object.entries(b.valeurs)) expect(budget[NOMS[cle]!]).toBe(valeur);
+    const budget = new ContextBudget(parseContextConfig({ budgets: decoder(b.brut) }).view.budget);
+    for (const [cle, valeur] of Object.entries(b.valeurs))
+      if (!pythonNumber(b.brut[cle])) expect(budget[NOMS[cle]!]).toBe(valeur);
+    if (Object.keys(b.brut).some((k) => RESERVE_KEYS.has(k) && pythonNumber(b.brut[k]))) return;
     for (const [ctx, cap, surcout, reserve, dispo] of b.calculs) {
       expect(budget.reserveTokens(ctx as number, cap as number | null)).toBe(reserve);
       expect(budget.promptBudget(ctx as number, cap as number | null, (surcout ?? 0) as number)).toBe(dispo);

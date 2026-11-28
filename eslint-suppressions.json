@@ -364,11 +364,6 @@
       "count": 2
     }
   },
-  "apps/core/src/context/budget.ts": {
-    "elpis/no-python-shim": {
-      "count": 3
-    }
-  },
   "apps/core/src/context/compresseur.ts": {
     "elpis/no-python-shim": {
       "count": 1
@@ -381,7 +376,7 @@
   },
   "apps/core/src/context/config-contexte.ts": {
     "elpis/no-python-shim": {
-      "count": 10
+      "count": 1
     }
   },
   "apps/core/src/context/elagage.ts": {

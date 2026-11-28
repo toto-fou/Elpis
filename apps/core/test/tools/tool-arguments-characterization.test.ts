@@ -75,7 +75,7 @@ async function nativeArguments(raw: unknown): Promise<{ args: string; error: unk
     iterClean: "",
     iteration: 0,
   });
-  return { args: jsonText(prepared[0]?.["final_args"]), error: prepared[0]?.["args_error"] };
+  return { args: jsonText(prepared[0]?.["final_args"]), error: refusalText(prepared[0]?.["args_error"]) };
 }
 
 const invalidJson = (cause: string): { args: string; error: string } => ({
@@ -84,6 +84,9 @@ const invalidJson = (cause: string): { args: string; error: string } => ({
     `invalid JSON arguments for 't' (${cause}) — tool NOT executed; resend a valid JSON object ` +
     "(double quotes, no trailing comma)",
 });
+/** The text of a refusal: a text as is, the `message` of the tools' correction envelope (the model gets `invalid_argument`, this message and a fix). */
+const refusalText = (refusal: unknown): unknown =>
+  typeof refusal === "object" && refusal !== null && "message" in refusal ? refusal.message : refusal;
 const decoded = (args: string): { args: string; error: null } => ({ args, error: null });
 /** The correction for argument text that decodes to JSON that is no object (the tool does not run). */
 const notObject = (got: string): { args: string; error: string } => ({
@@ -177,7 +180,7 @@ describe("argument text of a native tool call", () => {
         iteration: 0,
       });
       expect(
-        { args: jsonText(prepared[0]?.["final_args"]), error: prepared[0]?.["args_error"] },
+        { args: jsonText(prepared[0]?.["final_args"]), error: refusalText(prepared[0]?.["args_error"]) },
         JSON.stringify(raw),
       ).toStrictEqual({ args: expected, error });
     }

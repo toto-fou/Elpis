@@ -1,17 +1,9 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/files/remplacement.ts — remplacement multi-fichiers de l'éditeur (routes_files.py `_replace_*`, `_remplacement*`) : `re.subn` de Python (expression traduite, gabarit `_parser.parse_template`, correspondances vides de `_sre`), lignes, échantillons. */
-import {
-  compilerReGroupes,
-  ErreurPyRe,
-  ErreurRe,
-  echapperPy,
-  fnmatchPy,
-  gabaritPy,
-  RE_IGNORECASE,
-  RegexNonGeree,
-  splitlinesPy,
-} from "@elpis/common";
-import type { ReCompile } from "@elpis/common";
+/** apps/toolhost/src/files/remplacement.ts — the editor's multi-file replace (routes_files.py `_replace_*`, `_remplacement*`): the person's pattern and template read as the model's tools read theirs (mcp/fs/pattern.ts), line by line, with samples. */
+import { fnmatchPy, splitlinesPy } from "@elpis/common";
+
+import { compilePattern, escapeLiteral, parseTemplate, PatternError, substitute } from "../mcp/fs/pattern";
+import type { ModelPattern, TemplatePiece } from "../mcp/fs/pattern";
 
 export const REPLACE_MAX_SAMPLES = 5;
 export const GREP_MAX_FILE_BYTES = 5 * 1024 * 1024;
@@ -35,8 +27,8 @@ const JS_REF_RE = /\$(\$|&|\p{Nd}+)/gu;
 const FIN_DE_LIGNE = /(\r\n|\n|\r)$/u;
 const UTF8_STRICT = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
-/** Erreur du gabarit ou de l'expression : message de `str(e)` (re.error ou IndexError). */
-export class ErreurGabarit extends Error {
+/** Invalid replacement template: the template parser's message. */
+class ErreurGabarit extends Error {
   override name = "ErreurGabarit";
 }
 
@@ -47,26 +39,14 @@ export function gabaritJs(remplacement: string): string {
   );
 }
 
-/** Morceau d'un gabarit : texte littéral, ou numéro de groupe de Python. */
-export type Morceau = string | number;
-
-/** `_parser.parse_template` de Python 3.13 (moteur `re` commun) : ses refus (`re.error`, `IndexError`) deviennent des erreurs du gabarit. */
-export function analyserGabarit(source: string, c: Pick<ReCompile, "groupes" | "noms">): Morceau[] {
+/** The person's template (`$1`, `$&`, `$$` spelled as `\g<1>`, `\g<0>`, `$`) parsed as the model's tools parse theirs. */
+function template(replacement: string, p: ModelPattern): TemplatePiece[] {
   try {
-    return gabaritPy(source, c);
+    return parseTemplate(gabaritJs(replacement), p);
   } catch (e) {
-    if (e instanceof ErreurRe || (e instanceof ErreurPyRe && e.name === "IndexError"))
-      throw new ErreurGabarit(e.message);
+    if (e instanceof PatternError) throw new ErreurGabarit(e.message, { cause: e });
     throw e;
   }
-}
-
-/** Indice au milieu d'une paire de substitution (entre ses deux unités UTF-16). */
-function dansPaire(t: string, i: number): boolean {
-  if (i <= 0 || i >= t.length) return false;
-  const bas = t.charCodeAt(i);
-  const haut = t.charCodeAt(i - 1);
-  return bas >= 0xdc00 && bas <= 0xdfff && haut >= 0xd800 && haut <= 0xdbff;
 }
 
 /** Spécification d'un remplacement (corps de `/api/sandbox/replace`). */
@@ -77,93 +57,31 @@ export interface SpecRemplacement {
   readonly caseSensitive: boolean;
 }
 
-/** `pat.subn(repl, texte)` de Python sur l'expression traduite ; construit en refusant comme `re.compile` puis `subn(repl, "")`. */
+/** Search and replace of one line: a JavaScript pattern (a literal search escaped), case folded unless `caseSensitive`, the template parsed once. */
 export class Remplaceur {
-  private readonly c: ReCompile;
-  private readonly global: RegExp;
-  private nonVide: RegExp | null = null;
-  private readonly morceaux: Morceau[] | null;
-  private readonly litteral: string;
+  private readonly pattern: ModelPattern;
+  private readonly pieces: readonly TemplatePiece[];
 
   constructor(spec: SpecRemplacement) {
-    const motif = spec.regex ? spec.query : echapperPy(spec.query);
-    this.c = compilerReGroupes(motif, spec.caseSensitive ? 0 : RE_IGNORECASE);
-    this.global = new RegExp(this.c.re.source, "gv");
-    this.litteral = spec.replacement;
-    this.morceaux = spec.regex ? analyserGabarit(gabaritJs(spec.replacement), this.c) : null;
+    this.pattern = compilePattern(spec.regex ? spec.query : escapeLiteral(spec.query), {
+      ignoreCase: !spec.caseSensitive,
+    });
+    this.pieces = spec.regex ? template(spec.replacement, this.pattern) : [spec.replacement];
   }
 
-  /** Correspondance non vide à `pos` exactement (`must_advance` de `_sre`), sinon `null`. */
-  private nonVideA(texte: string, pos: number): RegExpExecArray | null {
-    this.nonVide ??= new RegExp(
-      `(?=(?<elpisFin>[\\s\\S]*))(?:${this.c.sourceApres(1)})(?!\\k<elpisFin>(?![\\s\\S]))`,
-      "vy",
-    );
-    this.nonVide.lastIndex = pos;
-    return this.nonVide.exec(texte);
-  }
-
-  private developper(m: RegExpExecArray, decalage: number): string {
-    if (this.morceaux === null) return this.litteral;
-    let r = "";
-    for (const x of this.morceaux) {
-      if (typeof x === "string") r += x;
-      else r += (x === 0 ? m[0] : m[(this.c.versJs.get(x) ?? x) + decalage]) ?? "";
-    }
-    return r;
-  }
-
-  /** Prochaine correspondance à partir de `pos`, jamais au milieu d'une paire de substitution (Python compte en points de code). */
-  private chercher(texte: string, pos: number): RegExpExecArray | null {
-    this.global.lastIndex = pos;
-    for (;;) {
-      const m = this.global.exec(texte);
-      if (m === null || !dansPaire(texte, m.index)) return m;
-      this.global.lastIndex = m.index + 1;
-    }
-  }
-
-  /** `(nouveau texte, nombre de remplacements)`. */
+  /** `[new text, number of replacements]`. */
   subn(texte: string): [string, number] {
-    let sortie = "";
-    let n = 0;
-    let dernier = 0;
-    let pos = 0;
-    let avancer = false;
-    for (;;) {
-      let m: RegExpExecArray | null;
-      let decalage = 0;
-      if (avancer) {
-        m = this.nonVideA(texte, pos);
-        decalage = 1;
-        if (m === null) {
-          if (pos >= texte.length) break;
-          decalage = 0;
-          m = this.chercher(texte, pos + ((texte.codePointAt(pos) ?? 0) > 0xffff ? 2 : 1));
-        }
-      } else m = this.chercher(texte, pos);
-      if (m === null) break;
-      const debut = m.index;
-      const fin = debut + m[0].length;
-      sortie += texte.slice(dernier, debut) + this.developper(m, decalage);
-      n += 1;
-      dernier = fin;
-      avancer = debut === fin;
-      pos = fin;
-    }
-    return [sortie + texte.slice(dernier), n];
+    return substitute(this.pattern, this.pieces, texte);
   }
 }
 
-/** Compilation du motif et du gabarit comme la route : message de `str(e)`, `Regex invalide` ou `Remplacement invalide`. */
+/** Pattern and template compiled as the route does; a refusal is `Regex invalide : …` or `Remplacement invalide : …`. */
 export function preparerRemplaceur(spec: SpecRemplacement): Remplaceur | { erreur: string } {
   try {
     return new Remplaceur(spec);
   } catch (e) {
     if (e instanceof ErreurGabarit) return { erreur: `Remplacement invalide : ${e.message}` };
-    if (e instanceof RegexNonGeree)
-      return { erreur: "Regex invalide : motif sans équivalent JavaScript (conditionnelle, \\N{…})" };
-    if (e instanceof ErreurRe) return { erreur: `Regex invalide : ${e.message}` };
+    if (e instanceof PatternError) return { erreur: `Regex invalide : ${e.message}` };
     throw e;
   }
 }

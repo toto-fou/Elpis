@@ -9,6 +9,8 @@ import { stripWorkPrefix } from "@elpis/security";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import type { DefinitionRoute } from "../app";
+import { verifierRegexSure } from "../mcp/fs/edition";
+import { PatternError } from "../mcp/fs/pattern";
 import { parseUtf8Json } from "../utf8-json";
 import { cheminHote, histEcrire, sousVerrouFichier } from "./aides";
 import { contextHit, mtimeS, parAgent, reponseJson, uidDe, une } from "./commun";
@@ -329,6 +331,16 @@ function detailTexte(e: HttpError): string {
   return typeof e.detail === "string" ? e.detail : reprPy(e.detail);
 }
 
+/** The model tools' guard (length, nested quantifier) on the person's pattern, refused as an invalid pattern. */
+function guardPattern(query: string): void {
+  try {
+    verifierRegexSure(query);
+  } catch (e) {
+    if (e instanceof PatternError) throw new HttpError(400, `Regex invalide : ${e.message}`);
+    throw e;
+  }
+}
+
 async function remplacer(ctx: ContexteFichiers, q: FastifyRequest): Promise<Dict> {
   const uid = uidDe(q);
   const d = corps(q);
@@ -353,6 +365,7 @@ async function remplacer(ctx: ContexteFichiers, q: FastifyRequest): Promise<Dict
     if (seuls.length > REPLACE_MAX_FILES)
       throw new HttpError(400, `Trop de fichiers (${REPLACE_MAX_FILES} max par application)`);
   }
+  if (regex) guardPattern(query);
   const spec: SpecRemplacement = { query, replacement: remplacement, regex, caseSensitive: sensible };
   const prepare = preparerRemplaceur(spec);
   if ("erreur" in prepare) throw new HttpError(400, prepare.erreur);

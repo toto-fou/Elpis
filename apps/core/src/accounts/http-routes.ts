@@ -29,7 +29,7 @@ import { parseBody } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 
 export const TAILLE_MAX_CONFIG = 200_000;
-/** Corps de PUT /api/config : 200 000 caractères de JSON compact au plus, marge pour l'UTF-8 et les échappements. */
+/** PUT /api/config body cap: the config is at most 200,000 characters of compact JSON; margin for UTF-8 and escapes. */
 const CORPS_CONFIG_MAX = 2 * 1024 * 1024;
 
 /** Sections de config.json que `/api/public-config` rend déjà sans session : les seules qu'un compte reçoit ou garde dans son fichier. */
@@ -115,10 +115,10 @@ export async function lireJsonFichier(chemin: string): Promise<unknown> {
 
 /** `_write_json_atomic`: indented JSON written to `<file>.tmp`, then renamed over the file. */
 export function ecrireJsonAtomique(chemin: string, valeur: unknown): void {
-  const texte = JSON.stringify(valeur, null, 2);
+  const text = JSON.stringify(valeur, null, 2);
   mkdirSync(dirname(chemin), { recursive: true });
   const tmp = `${chemin}.tmp`;
-  writeFileSync(tmp, texte, "utf8");
+  writeFileSync(tmp, text, "utf8");
   renameSync(tmp, chemin);
 }
 

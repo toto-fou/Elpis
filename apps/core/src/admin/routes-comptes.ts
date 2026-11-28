@@ -101,11 +101,11 @@ function route(
 /** Level stored in `users.is_admin` for each role. */
 const LEVELS: Readonly<Record<Role, number>> = { user: 0, admin: 1, moderator: 2 };
 
-function cibleDe(requete: FastifyRequest): number {
+function targetIdOf(requete: FastifyRequest): number {
   return parseParams(requete, { path: { target_id: intParam() } }).path.target_id;
 }
 
-function groupeDe(requete: FastifyRequest): number {
+function groupIdOf(requete: FastifyRequest): number {
   return parseParams(requete, { path: { group_id: intParam() } }).path.group_id;
 }
 
@@ -180,7 +180,7 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
   /** Compte visé par une suspension : jamais l'opérateur. */
   async function cibleDeSuspension(req: FastifyRequest): Promise<number> {
     const operateur = utilisateur(req);
-    const cible = cibleDe(req);
+    const cible = targetIdOf(req);
     if (cible === operateur) throw new HttpError(400, "Vous ne pouvez pas suspendre votre propre compte.");
     if (!(await ligneUtilisateur(base, cible))) throw new HttpError(404, "Utilisateur introuvable");
     return cible;
@@ -249,7 +249,7 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
 
   async function changerRole(req: FastifyRequest): Promise<Dict> {
     const uid = utilisateur(req);
-    const cible = cibleDe(req);
+    const cible = targetIdOf(req);
     const { role } = parseBody(req, schemaCorpsRoleCompte);
     const niveau = LEVELS[role];
     const avant = await ligneUtilisateur(base, cible);
@@ -357,7 +357,7 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
   }
 
   async function machinesDuCompte(req: FastifyRequest): Promise<Dict> {
-    const cible = cibleDe(req);
+    const cible = targetIdOf(req);
     const compte = await ligneUtilisateur(base, cible);
     if (!compte) throw new HttpError(404, "Utilisateur introuvable");
     const { targets: noms } = parseBody(req, schemaCorpsMachinesCompte);
@@ -376,13 +376,13 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
   }
 
   async function accesLlmDuCompte(req: FastifyRequest): Promise<Dict> {
-    const cible = cibleDe(req);
+    const cible = targetIdOf(req);
     if (!(await ligneUtilisateur(base, cible))) throw new HttpError(404, "Utilisateur introuvable");
     return vueAccesLlm(base, cible);
   }
 
   async function definirAccesLlmDuCompte(req: FastifyRequest): Promise<Dict> {
-    const cible = cibleDe(req);
+    const cible = targetIdOf(req);
     const compte = await ligneUtilisateur(base, cible);
     if (!compte) throw new HttpError(404, "Utilisateur introuvable");
     const nouveau = await lireCorpsAccesLlm(base, req, await getPolicy(base, "user", cible));
@@ -397,7 +397,7 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
   }
 
   async function quotaDuBac(req: FastifyRequest): Promise<Dict> {
-    const cible = cibleDe(req);
+    const cible = targetIdOf(req);
     const { quota_mb: quota } = parseBody(req, schemaCorpsQuotaBac);
     if (quota !== -1 && quota < 0) throw new HttpError(400, "quota_mb must be >= 0 or -1 to reset");
     await mergeUserSettings(base, cible, (s) => {
@@ -408,7 +408,7 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
   }
 
   async function profilReseau(req: FastifyRequest): Promise<Dict> {
-    const cible = cibleDe(req);
+    const cible = targetIdOf(req);
     const profil = (parseBody(req, schemaCorpsProfilReseau).profile_id ?? "").trim();
     const connus = chargerConfigBac().network_profiles.map((p) => p.id);
     if (profil && !connus.includes(profil))
@@ -454,7 +454,7 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
   }
 
   async function accesDuCompte(req: FastifyRequest): Promise<Dict> {
-    const cible = cibleDe(req);
+    const cible = targetIdOf(req);
     if (!(await ligneUtilisateur(base, cible))) throw new HttpError(404, "Utilisateur introuvable");
     const jetons = await listerJetons(base, cible);
     let autorisations: Dict[];
@@ -485,7 +485,7 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
   }
 
   async function couperAcces(req: FastifyRequest): Promise<Dict> {
-    const cible = cibleDe(req);
+    const cible = targetIdOf(req);
     if (!(await ligneUtilisateur(base, cible))) throw new HttpError(404, "Utilisateur introuvable");
     const bilan = await revoquerTousAcces(auth, cible);
     auditer(req, "admin.users.access.revoke", { target_user_id: cible, ...bilan });
@@ -510,13 +510,13 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
   }
 
   /** Name and description of a group body, trimmed (no description: empty). */
-  function groupeRecu(req: FastifyRequest): { nom: string; description: string } {
+  function groupBody(req: FastifyRequest): { nom: string; description: string } {
     const body = parseBody(req, schemaCorpsGroupe);
     return { nom: body.name.trim(), description: (body.description ?? "").trim() };
   }
 
   async function creerGroupe(req: FastifyRequest): Promise<Dict> {
-    const { nom, description } = groupeRecu(req);
+    const { nom, description } = groupBody(req);
     if (!nom) throw new HttpError(400, "Nom requis");
     const id = await createGroup(base, nom, description, maintenant());
     auditer(req, "admin.group.create", { group_id: id, group_name: nom });
@@ -524,8 +524,8 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
   }
 
   async function modifierGroupe(req: FastifyRequest): Promise<Dict> {
-    const gid = groupeDe(req);
-    const { nom, description } = groupeRecu(req);
+    const gid = groupIdOf(req);
+    const { nom, description } = groupBody(req);
     if (!nom) throw new HttpError(400, "Nom requis");
     const avant = await getGroup(base, gid);
     if (!(await updateGroup(base, gid, nom, description))) throw new HttpError(404, "Groupe introuvable");
@@ -544,7 +544,7 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
   }
 
   async function supprimerGroupe(req: FastifyRequest): Promise<Dict> {
-    const gid = groupeDe(req);
+    const gid = groupIdOf(req);
     const purger = async (x: Executeur): Promise<void> => {
       await deletePrincipalRows(x, "group", gid, base);
       await purgerGroupeRag(x, gid);
@@ -558,7 +558,7 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
   }
 
   async function groupesDuCompte(req: FastifyRequest): Promise<Dict> {
-    const cible = cibleDe(req);
+    const cible = targetIdOf(req);
     const { group_ids: entiers } = parseBody(req, schemaCorpsGroupesCompte);
     if (!(await ligneUtilisateur(base, cible))) throw new HttpError(404, "Compte introuvable");
     const avant = (await getUserGroups(base, cible)).map((g) => Number(g.id));
@@ -583,13 +583,13 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
   }
 
   async function accesLlmDuGroupe(req: FastifyRequest): Promise<Dict> {
-    const gid = groupeDe(req);
+    const gid = groupIdOf(req);
     if (!(await getGroup(base, gid))) throw new HttpError(404, "Groupe introuvable");
     return { ...(await getPolicy(base, "group", gid)) };
   }
 
   async function definirAccesLlmDuGroupe(req: FastifyRequest): Promise<Dict> {
-    const gid = groupeDe(req);
+    const gid = groupIdOf(req);
     const groupe = await getGroup(base, gid);
     if (!groupe) throw new HttpError(404, "Groupe introuvable");
     const nouveau = await lireCorpsAccesLlm(base, req, await getPolicy(base, "group", gid));

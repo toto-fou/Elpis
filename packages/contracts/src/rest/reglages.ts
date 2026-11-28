@@ -88,7 +88,7 @@ export const USER_SETTING_KEYS: ReadonlySet<UserSettingKey> = new Set(
   Object.keys(reglagesEcrivables) as UserSettingKey[],
 );
 
-/** Corps du PUT : clés connues de la liste blanche, toutes facultatives (absente : valeur enregistrée gardée) ; les autres clés sont ignorées. */
+/** PUT body: the allowlisted keys, all optional (absent: the stored value is kept); other keys are dropped. */
 const reglagesFacultatifs = z.object(reglagesEcrivables).partial();
 export type UserSettings = z.infer<typeof reglagesFacultatifs>;
 export type UserSettingKey = keyof UserSettings;

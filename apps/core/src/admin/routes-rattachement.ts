@@ -53,7 +53,7 @@ function route(methode: "GET" | "POST" | "DELETE", chemin: string, traiter: Trai
 export function creerFamilleAdminRattachement(dep: DependancesAdminRattachement): Famille {
   const { base, auth } = dep;
   const maintenant = (): number => (auth.maintenant ? auth.maintenant() : Date.now() / 1000);
-  /** Fournisseur OIDC d'identifiant donné (allumé ou non) ; 404 s'il n'existe pas. */
+  /** The OIDC provider of that id (enabled or not); a 404 when there is none. */
   function fournisseurOidc(id: string): Fournisseur {
     const f = fournisseurParId(id);
     if (f === undefined) throw new HttpError(404, "Fournisseur introuvable.");

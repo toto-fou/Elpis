@@ -397,7 +397,7 @@ async function appliquerMcp(
   return () => invaliderMcp({ type: "reglages", avant, apres });
 }
 
-/** `PUT /api/settings` (body parsed by its contract schema) : valeurs ramenées aux bornes ou au jeu fermé, puis fusion atomique (secrets MCP au coffre dans la même transaction). */
+/** `PUT /api/settings` on the body its contract schema parsed: values brought within bounds, then an atomic merge (MCP secrets go to the vault in the same transaction). */
 export async function ecrireReglages(
   base: Base,
   uid: number,

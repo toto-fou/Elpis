@@ -63,7 +63,7 @@ export function saved(env: NodeJS.ProcessEnv = process.env): Dict {
   };
 }
 
-/** `_target` : formulaire → cible serveur (postgres seul) ; port absent, `null` ou 0 : 5432 ; mot de passe vide : celui déjà enregistré. */
+/** `_target`: the form's server target (postgres only); port absent, `null` or 0 is 5432; an empty password keeps the saved one. */
 export function cibleDuFormulaire(corps: CorpsCibleBase): Cible & Dict {
   const host = corps.host.trim();
   const name = corps.name.trim();
@@ -85,7 +85,7 @@ export function cibleDuFormulaire(corps: CorpsCibleBase): Cible & Dict {
 }
 
 /** The target of a database form body (parsed by its contract schema). */
-function cibleDeLaRequete(req: FastifyRequest): Cible & Dict {
+function targetOfRequest(req: FastifyRequest): Cible & Dict {
   return cibleDuFormulaire(parseBody(req, schemaCorpsCibleBase));
 }
 
@@ -142,7 +142,7 @@ export function creerFamilleAdminBase(dep: DependancesAdminBase): Famille {
         };
       }),
       route("POST", "/api/admin/database/test", async (req) => {
-        const cible = cibleDeLaRequete(req);
+        const cible = targetOfRequest(req);
         try {
           return await checkTarget(cible);
         } catch (e) {
@@ -150,13 +150,13 @@ export function creerFamilleAdminBase(dep: DependancesAdminBase): Famille {
         }
       }),
       route("POST", "/api/admin/database/save", async (req) => {
-        const cible = cibleDeLaRequete(req);
+        const cible = targetOfRequest(req);
         await writeDatabaseConfig(cible, false);
         dep.journal.info(`[database] réglages enregistrés par uid=${utilisateur(req)}`);
         return { ok: true, saved: saved(env()) };
       }),
       route("POST", "/api/admin/database/simulate", async (req) => {
-        const cible = cibleDeLaRequete(req);
+        const cible = targetOfRequest(req);
         try {
           return await transferer(cibleActive(), cible, { dryRun: true, journal: dep.journal });
         } catch (e) {
@@ -165,7 +165,7 @@ export function creerFamilleAdminBase(dep: DependancesAdminBase): Famille {
         }
       }),
       route("POST", "/api/admin/database/migrate", async (req) => {
-        const cible = cibleDeLaRequete(req);
+        const cible = targetOfRequest(req);
         if (!cible["password"]) {
           const pw = pendingPassword() || dbPassword();
           if (pw) cible["password"] = pw;

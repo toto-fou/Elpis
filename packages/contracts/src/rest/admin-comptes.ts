@@ -127,7 +127,7 @@ export const schemaReponseAccesLlmGroupeEcrit = schemaAccesLlmGroupe.extend({ ok
 /** `quota_mb` : -1 rétablit le quota global. */
 export const schemaCorpsQuotaBac = z.object({ quota_mb: entier });
 export const schemaReponseQuotaBac = z.object({ ok: z.literal(true), quota_mb: entier });
-/** `profile_id` vide, `null` ou absent : retire le profil imposé. */
+/** `profile_id` empty, `null` or absent removes the forced profile. */
 export const schemaCorpsProfilReseau = z.object({ profile_id: z.string().nullable().optional() });
 export const schemaReponseProfilReseau = z.object({
   ok: z.literal(true),

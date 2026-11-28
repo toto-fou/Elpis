@@ -101,7 +101,7 @@ export async function vueAccesLlm(base: Executeur, cibleId: number): Promise<Dic
   };
 }
 
-/** `_read_llm_access_body` : une clé absente du corps garde la valeur actuelle ; serveurs inconnus = 400. */
+/** `_read_llm_access_body`: a key absent from the body keeps the current value; unknown engines are a 400. */
 export async function lireCorpsAccesLlm(
   base: Executeur,
   requete: FastifyRequest,

@@ -57,7 +57,7 @@ describe("porte de l'API", () => {
       transports: [],
       auth: true,
     });
-    expect(r.body).toMatch(/"uptime_s":1[23]\.\d\b/u);
+    expect(r.body).toMatch(/"uptime_s":1[23](\.\d)?[,}]/u);
     expect(Object.keys(r.json() as object)).toEqual([
       "ok",
       "service",
@@ -95,7 +95,7 @@ describe("porte de l'API", () => {
     for (const [hdrs, statut, detail] of cas) {
       const r = await h.app.inject({ method: "GET", url: "/manifest", headers: hdrs });
       expect(r.statusCode, JSON.stringify(hdrs)).toBe(statut);
-      expect(r.body).toBe(`{"detail": "${detail}"}`);
+      expect(r.body).toBe(`{"detail":"${detail}"}`);
       expect(r.headers["www-authenticate"]).toBe("Bearer");
       expect(r.headers["content-type"]).toBe("application/json; charset=utf-8");
     }
@@ -297,10 +297,10 @@ describe("chemins MCP : portes du service avant le relais", () => {
   it("Origin non autorisée : 403 ; famille inconnue : 404 ; jamais la porte de l'API", async () => {
     let r = await h.app.inject({ method: "POST", url: "/mcp", headers: { origin: "https://evil.example" } });
     expect(r.statusCode).toBe(403);
-    expect(r.body).toBe('{"error": "origine non autorisée"}');
+    expect(r.body).toBe('{"error":"origine non autorisée"}');
     r = await h.app.inject({ method: "POST", url: "/mcp/ZZZ/" });
     expect(r.statusCode).toBe(404);
-    expect(r.body).toBe(`{"error": "famille d'outils inconnue : zzz"}`);
+    expect(r.body).toBe(`{"error":"famille d'outils inconnue : zzz"}`);
     r = await h.app.inject({ method: "GET", url: "/sse/fs/..%2F..%2Fmanifest" });
     expect(r.statusCode).toBe(404);
     expect(r.json()).toEqual({ error: "famille d'outils inconnue : fs/../../manifest" });

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/socle.ts — routes propres de l'hôte (toolhost/app.py) : `/health` ouvert, `/manifest` et la session d'historique ouverte par main au login. */
-import { arrondiPy, FlottantPy, pyJsonDumps } from "@elpis/common";
+import { arrondiPy, pyJsonDumps } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { entrees, py } from "@elpis/http";
 import { FAMILY_NAMES } from "@elpis/mcp";
@@ -82,7 +82,7 @@ export function sante(ctx: ContexteSocle, maintenant = Date.now() / 1000): Dict 
   return {
     ok: true,
     service: "elpis-toolhost",
-    uptime_s: new FlottantPy(arrondiPy(maintenant - (ctx.demarreA ?? DEMARRE_A), 1)),
+    uptime_s: arrondiPy(maintenant - (ctx.demarreA ?? DEMARRE_A), 1),
     families: famillesVivantes(ctx),
     tools: outils(ctx).size,
     ...chemins(ctx),

@@ -4,11 +4,9 @@ import { estErreurAgent, PANNES_AGENT, sandboxUsageBytes } from "@elpis/sandbox"
 import {
   arrondiPy,
   estDict,
-  FlottantPy,
   getPy,
   guessTypePy,
   HttpError,
-  pyJsonLoadsOctets,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { agentHttp, fileEntry, getBlob, sessionInfo, sha256Bytes } from "@elpis/fichiers";
@@ -17,6 +15,7 @@ import { entrees, py } from "@elpis/http";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import type { DefinitionRoute } from "../app";
+import { parseUtf8Json } from "../utf8-json";
 import { fichierAgent, reponseAgent, typeAvecCharset } from "../reponse-agent";
 import { DOWNLOAD_SHA_MAX, entetesTelechargement, etatAgent, ouvrirArchive, relayer } from "./aides";
 import { avecFilCalcul, DelaiCalcul } from "./calcul-execution";
@@ -80,20 +79,6 @@ export function suffixeDe(p: string): string {
   return i > 0 && i < nom.length - 1 ? nom.slice(i) : "";
 }
 
-/** `isinstance(v, int) and not isinstance(v, bool)`. */
-export function estEntierStrict(v: unknown): v is number | bigint {
-  return typeof v === "bigint" || (typeof v === "number" && Number.isInteger(v));
-}
-
-/** `isinstance(v, (int, float)) and not isinstance(v, bool)` (un `float` lu du JSON est un `number` ou un `FlottantPy`). */
-export function estNombre(v: unknown): v is number | bigint | FlottantPy {
-  return typeof v === "number" || typeof v === "bigint" || v instanceof FlottantPy;
-}
-
-export function valeurNombre(v: number | bigint | FlottantPy): number {
-  return v instanceof FlottantPy ? v.valeur : Number(v);
-}
-
 /** `s[a:b]` de Python sur les points de code (bornes négatives comptées depuis la fin). */
 export function tranchePy(s: string, a: number, b: number): string {
   const c = Array.from(s);
@@ -102,9 +87,9 @@ export function tranchePy(s: string, a: number, b: number): string {
   return c.slice(borne(a), borne(b)).join("");
 }
 
-/** `round(min(x, 100), 1)` : l'entier 100 au-delà du quota, sinon un flottant. */
-function pourcentage(x: number): number | FlottantPy {
-  return x > 100 ? 100 : new FlottantPy(arrondiPy(x, 1));
+/** `round(min(x, 100), 1)`: 100 beyond the quota. */
+function pourcentage(x: number): number {
+  return x > 100 ? 100 : arrondiPy(x, 1);
 }
 
 function routeLecture(
@@ -186,7 +171,7 @@ async function verifierEtats(ctx: ContexteFichiers, uid: number, corps: unknown)
     path: string;
     rel: string;
     mtime: number;
-    taille: number | bigint | null;
+    taille: number | null;
     sha: string | null;
   }[] = [];
   for (const item of fichiers) {
@@ -194,7 +179,7 @@ async function verifierEtats(ctx: ContexteFichiers, uid: number, corps: unknown)
     const p = getPy(item, "path");
     const m = getPy(item, "mtime");
     if (typeof p !== "string" || Array.from(p).length > 1024) continue;
-    if (!estNombre(m)) continue;
+    if (typeof m !== "number") continue;
     const t = getPy(item, "size");
     const s = getPy(item, "sha256");
     const sha = typeof s === "string" && SHA_RE.test(s.toLowerCase()) ? s.toLowerCase() : null;
@@ -205,7 +190,7 @@ async function verifierEtats(ctx: ContexteFichiers, uid: number, corps: unknown)
       if (e instanceof HttpError) continue;
       throw e;
     }
-    demandes.push({ path: p, rel, mtime: valeurNombre(m), taille: estEntierStrict(t) ? t : null, sha });
+    demandes.push({ path: p, rel, mtime: m, taille: typeof t === "number" && Number.isInteger(t) ? t : null, sha });
   }
   if (!demandes.length) return { stale: [], truncated };
   const agent = await agentDe(ctx, uid, "Vérification");
@@ -241,7 +226,7 @@ async function verifierEtats(ctx: ContexteFichiers, uid: number, corps: unknown)
     if (taille <= CHECK_SHA_MAX && (change || d.sha !== null)) aHacher.push([stale.length, d.rel]);
     stale.push({
       path: d.path,
-      new_mtime: new FlottantPy(mtime),
+      new_mtime: mtime,
       size: taille,
       sha256: null,
       _changed: change,
@@ -312,7 +297,7 @@ export function routesLecture(ctx: ContexteFichiers): DefinitionRoute[] {
       const usedMb = arrondiPy(utilise / MIO, 2);
       const quotaOctets = qMb > 0 ? qMb * MIO : 0;
       return reponseJson(r, {
-        used_mb: new FlottantPy(usedMb),
+        used_mb: usedMb,
         quota_mb: qMb,
         pct: qMb > 0 ? pourcentage((usedMb / qMb) * 100) : 0,
         used_bytes: utilise,
@@ -435,8 +420,9 @@ export function routesLecture(ctx: ContexteFichiers): DefinitionRoute[] {
       const racine = await ctx.bac.racine(uid);
       let corps: unknown;
       try {
-        corps = pyJsonLoadsOctets(q.corpsBrut);
-      } catch {
+        corps = parseUtf8Json(q.corpsBrut);
+      } catch (e) {
+        if (!(e instanceof SyntaxError)) throw e;
         throw new HttpError(400, "Invalid JSON body");
       }
       const chemins = estDict(corps) ? getPy(corps, "paths") : null;
@@ -510,8 +496,9 @@ export function routesLecture(ctx: ContexteFichiers): DefinitionRoute[] {
       const uid = uidDe(q);
       let corps: unknown;
       try {
-        corps = pyJsonLoadsOctets(q.corpsBrut);
-      } catch {
+        corps = parseUtf8Json(q.corpsBrut);
+      } catch (e) {
+        if (!(e instanceof SyntaxError)) throw e;
         throw new HttpError(400, "JSON requis");
       }
       return reponseJson(r, await verifierEtats(ctx, uid, corps));
@@ -537,7 +524,7 @@ export function routesLecture(ctx: ContexteFichiers): DefinitionRoute[] {
         const agent = await agentDe(ctx, uid, "Lecture");
         const st = await etatAgent(agent, rel, DOWNLOAD_SHA_MAX);
         if (st.kind === "file")
-          courant = { exists: true, sha256: st.sha256, size: st.size, mtime: new FlottantPy(st.mtime) };
+          courant = { exists: true, sha256: st.sha256, size: st.size, mtime: st.mtime };
       }
       ent["current"] = courant;
       return reponseJson(sansCache(r), ent);

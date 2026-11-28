@@ -2216,7 +2216,7 @@
   },
   "apps/toolhost/src/apercu-reecriture.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 2
     }
   },
   "apps/toolhost/src/captures.ts": {
@@ -2229,11 +2229,6 @@
       "count": 4
     }
   },
-  "apps/toolhost/src/files/aides.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
   "apps/toolhost/src/files/archives.ts": {
     "elpis/no-python-shim": {
       "count": 2
@@ -2241,27 +2236,22 @@
   },
   "apps/toolhost/src/files/ecriture.ts": {
     "elpis/no-python-shim": {
-      "count": 10
+      "count": 8
     }
   },
   "apps/toolhost/src/files/lecture.ts": {
     "elpis/no-python-shim": {
-      "count": 6
-    }
-  },
-  "apps/toolhost/src/files/metrique.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
+      "count": 4
     }
   },
   "apps/toolhost/src/files/outils.ts": {
     "elpis/no-python-shim": {
-      "count": 8
+      "count": 6
     }
   },
   "apps/toolhost/src/files/recherche.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 4
     }
   },
   "apps/toolhost/src/files/remplacement.ts": {
@@ -2271,7 +2261,7 @@
   },
   "apps/toolhost/src/git/routes.ts": {
     "elpis/no-python-shim": {
-      "count": 9
+      "count": 8
     }
   },
   "apps/toolhost/src/mandataire-apercu.ts": {
@@ -2291,7 +2281,7 @@
   },
   "apps/toolhost/src/mcp/browser/essais.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/toolhost/src/mcp/browser/fichiers.ts": {
@@ -2332,11 +2322,6 @@
   "apps/toolhost/src/mcp/desktop.ts": {
     "elpis/no-python-shim": {
       "count": 4
-    }
-  },
-  "apps/toolhost/src/mcp/facade.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
     }
   },
   "apps/toolhost/src/mcp/fs/acces.ts": {
@@ -2386,7 +2371,7 @@
   },
   "apps/toolhost/src/mcp/fs/liste.ts": {
     "elpis/no-python-shim": {
-      "count": 9
+      "count": 8
     }
   },
   "apps/toolhost/src/mcp/fs/navigation.ts": {
@@ -2471,7 +2456,7 @@
   },
   "apps/toolhost/src/mcp/skill-run/archive.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 4
     }
   },
   "apps/toolhost/src/mcp/skill-run/outil.ts": {
@@ -2481,7 +2466,7 @@
   },
   "apps/toolhost/src/office/apercu.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 1
     }
   },
   "apps/toolhost/src/office/archive.ts": {
@@ -2496,22 +2481,12 @@
   },
   "apps/toolhost/src/office/routes.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/toolhost/src/office/xlsx.ts": {
     "elpis/no-python-shim": {
       "count": 6
-    }
-  },
-  "apps/toolhost/src/porte.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/toolhost/src/rappel.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
     }
   },
   "apps/toolhost/src/reponse-agent.ts": {
@@ -2526,32 +2501,32 @@
   },
   "apps/toolhost/src/sandbox/instantanes.ts": {
     "elpis/no-python-shim": {
-      "count": 10
+      "count": 6
     }
   },
   "apps/toolhost/src/sandbox/interne.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 2
     }
   },
   "apps/toolhost/src/sandbox/routes-me.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 4
     }
   },
   "apps/toolhost/src/socle.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 3
     }
   },
   "apps/toolhost/src/terminal/routes.ts": {
     "elpis/no-python-shim": {
-      "count": 10
+      "count": 8
     }
   },
   "apps/toolhost/src/terminal/ws.ts": {
     "elpis/no-python-shim": {
-      "count": 7
+      "count": 5
     }
   },
   "apps/toolhost/src/trames.ts": {
@@ -2836,11 +2811,6 @@
       "count": 3
     }
   },
-  "apps/toolhost/test/silent-failures-infra.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 3
-    }
-  },
   "apps/toolhost/test/sous-agents.test.ts": {
     "no-restricted-imports": {
       "count": 1
@@ -2848,11 +2818,6 @@
   },
   "apps/toolhost/test/terminal.test.ts": {
     "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/toolhost/test/vecteurs-terminal.test.ts": {
-    "elpis/no-python-shim": {
       "count": 1
     }
   },

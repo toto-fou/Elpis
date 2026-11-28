@@ -9,7 +9,6 @@ import {
   intPy,
   nomTypePy,
   ouPy,
-  pyJsonLoadsOctets,
   strPy,
   urlsplit,
   veritePy,
@@ -36,6 +35,7 @@ import { ErreurCheminBac, lexicalRel, resolveUsername } from "@elpis/security";
 import type { FastifyRequest } from "fastify";
 
 import type { DefinitionRoute } from "../app";
+import { requestJson } from "../utf8-json";
 import { arbre, reponseJson, TREE_MAX_ENTRIES, uidDe, une } from "../files/commun";
 import type { ContexteFichiers } from "../files/commun";
 import { redactedCause } from "../redacted-cause";
@@ -137,9 +137,9 @@ function texteNu(v: unknown): string {
   return v.trim();
 }
 
-/** `await request.json()` du Python : JSON invalide levé (500), objet attendu ensuite par `data.get`. */
+/** The request body as JSON; a body that is not JSON is a 500, a form only `json.loads` read is a 400, a body that is not an object fails at `getPy`. */
 function corps(requete: FastifyRequest): unknown {
-  return pyJsonLoadsOctets(requete.corpsBrut);
+  return requestJson(requete.corpsBrut);
 }
 
 /** `request.query_params.get(nom, defaut)`. */

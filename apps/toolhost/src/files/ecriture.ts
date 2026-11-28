@@ -15,13 +15,11 @@ import {
   ErreurValidation,
   estDict,
   estErreurPython,
-  FlottantPy,
   fixePy,
   getPy,
   HttpError,
   intPy,
   poserCle,
-  pyJsonLoadsOctets,
   veritePy,
   integerFromText,
 } from "@elpis/common";
@@ -47,6 +45,7 @@ import { resolveUsername } from "@elpis/security";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import type { DefinitionRoute } from "../app";
+import { parseUtf8Json, requestJson } from "../utf8-json";
 import {
   binaireExistant,
   cheminHote,
@@ -54,14 +53,13 @@ import {
   etatAgent,
   histAvant,
   histEcrire,
-  mtimeF,
   sousVerrouFichier,
   statsLots,
 } from "./aides";
 import type { Etat } from "./aides";
-import { parAgent, relEditeur, reponseJson, statUn, uidDe } from "./commun";
+import { mtimeS, parAgent, relEditeur, reponseJson, statUn, uidDe } from "./commun";
 import type { ContexteFichiers } from "./commun";
-import { estNombre, suffixeDe, valeurNombre } from "./lecture";
+import { suffixeDe } from "./lecture";
 import { capaciteImport, quotaMb, sousVerrouQuota } from "./quota";
 
 const MIO = 1024 * 1024;
@@ -92,9 +90,9 @@ async function agentDe(ctx: ContexteFichiers, uid: number, libelle: string): Pro
   return parAgent(libelle, () => ctx.bac.agent(uid));
 }
 
-/** `await request.json()` du Python (illisible : panne 500). */
+/** The request body as JSON; a body that is not JSON is a 500, a form only `json.loads` read is a 400. */
 function corps(q: FastifyRequest): unknown {
-  return pyJsonLoadsOctets(q.corpsBrut);
+  return requestJson(q.corpsBrut);
 }
 
 /** `data.get(cle)` d'un corps qui doit être un dict (sinon AttributeError, 500). */
@@ -140,7 +138,7 @@ export function conflictDetail(
   return {
     code: "conflict",
     missing: manquant,
-    mtime: !manquant && etat !== null && "mtime" in etat ? new FlottantPy(etat.mtime) : null,
+    mtime: !manquant && etat !== null && "mtime" in etat ? etat.mtime : null,
     sha256: !manquant && etat?.kind === "file" ? etat.sha256 : null,
     message,
     ...extra,
@@ -312,7 +310,7 @@ async function envoyer(ctx: ContexteFichiers, q: FastifyRequest): Promise<Dict> 
         skipped.push({ path: relPath, reason: `exec_failed: ${texteDetail(detailRefus(refus))}` });
         return;
       }
-      poserCle(mtimes, relPath, mtimeF(r.mtime_ns));
+      poserCle(mtimes, relPath, mtimeS(r.mtime_ns));
       poserCle(hashes, relPath, sha256Bytes(octets));
       saved += 1;
       delta += octets.length - existant;
@@ -450,7 +448,7 @@ async function envoyerMorceau(ctx: ContexteFichiers, q: FastifyRequest): Promise
     ok: true,
     done: true,
     path: relPath,
-    mtime: "mtime" in st ? new FlottantPy(st.mtime) : null,
+    mtime: "mtime" in st ? st.mtime : null,
     sha256: st.kind === "file" ? st.sha256 : null,
   };
 }
@@ -461,8 +459,9 @@ async function preControle(ctx: ContexteFichiers, q: FastifyRequest): Promise<Di
   const racine = await ctx.bac.racine(uid);
   let donnees: unknown;
   try {
-    donnees = corps(q);
-  } catch {
+    donnees = parseUtf8Json(q.corpsBrut);
+  } catch (e) {
+    if (!(e instanceof SyntaxError)) throw e;
     throw new HttpError(400, "JSON invalide");
   }
   if (!estDict(donnees) || !Array.isArray(getPy(donnees, "files", [])))
@@ -553,7 +552,8 @@ async function sauvegarder(ctx: ContexteFichiers, q: FastifyRequest): Promise<Di
     integerFromText(q.headers["content-length"] ?? "", { trim: false, sign: "none", unbounded: true }) ?? 0;
   if (longueurAnnoncee > SAVE_MAX_BYTES * 2)
     throw new HttpError(413, `Contenu trop volumineux pour l'éditeur (${SAVE_MAX_BYTES / MIO} Mo max)`);
-  const donnees = corps(q);
+  // a bare NaN or Infinity is read as a date that never matches: a conflict (412), never a 500
+  const donnees = requestJson(q.corpsBrut, { nonFinite: true });
   if (!estDict(donnees)) throw new HttpError(400, "Corps JSON (objet) requis");
   const relPath = getPy(donnees, "path");
   const contenu = getPy(donnees, "content");
@@ -579,9 +579,9 @@ async function sauvegarder(ctx: ContexteFichiers, q: FastifyRequest): Promise<Di
   const siAbsent = veritePy(getPy(donnees, "if_absent"));
   const existe = { code: "exists", message: "Un fichier porte déjà ce nom" };
   const mtimeBrut = getPy(donnees, "expected_mtime");
-  if (mtimeBrut !== null && !estNombre(mtimeBrut))
+  if (mtimeBrut !== null && typeof mtimeBrut !== "number")
     throw new HttpError(400, "expected_mtime invalide (nombre attendu)");
-  const attenduMtime = mtimeBrut === null ? null : valeurNombre(mtimeBrut);
+  const attenduMtime = mtimeBrut;
   let attenduSha = getPy(donnees, "expected_sha256");
   if (attenduSha !== null) {
     if (typeof attenduSha !== "string" || !SHA_RE.test(attenduSha.toLowerCase()))
@@ -631,7 +631,7 @@ async function sauvegarder(ctx: ContexteFichiers, q: FastifyRequest): Promise<Di
         }
         bumpSandboxUsage(uid, netNouveau);
         const d = (Date.now() - t0) / 1000;
-        return [a, mtimeF(r.mtime_ns), d] as const;
+        return [a, mtimeS(r.mtime_ns), d] as const;
       }),
     );
     await histEcrire(uid, rel, avant, charge, source);

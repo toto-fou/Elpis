@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/rappel.ts — rappels de l'hôte vers l'API interne du core (`/api/internal/*`, shared_infra/toolhost/client.py) : jeton de service, cache court, jamais d'exception ; secrets du coffre (résolution, recherche, déclencheur, reprise AX) jamais gardés ni journalisés. */
-import { estDict, pyJsonLoads, readEach, readOne, warnThrottled, trimEndChars } from "@elpis/common";
+import { estDict, readEach, readOne, warnThrottled, trimEndChars } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { IMPORT_GARDE, parseGitCredential } from "@elpis/fichiers";
 import type { GitCredential, PorteeGit } from "@elpis/fichiers";
@@ -142,7 +142,7 @@ export class ClientRappel {
         this.journal.warn(`[toolhost.client] ${methode} ${chemin} → ${r.statusCode}`);
         return null;
       }
-      const donnees = pyJsonLoads(texte, { mode: "natif" });
+      const donnees: unknown = JSON.parse(texte);
       return estDict(donnees) && (!exigerOk || donnees["ok"] === true) ? donnees : null;
     } catch (e) {
       this.journal.warn(`[toolhost.client] ${methode} ${chemin} injoignable : ${decrire(e)}`);

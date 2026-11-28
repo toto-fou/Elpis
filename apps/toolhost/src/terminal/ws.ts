@@ -6,8 +6,6 @@ import {
   getPy,
   intPy,
   nomTypePy,
-  pyJsonDumps,
-  pyJsonLoads,
   veritePy,
   warnThrottled,
 } from "@elpis/common";
@@ -19,7 +17,6 @@ import type { Journal } from "../journal";
 import type { Consommateur, Terminal, Terminaux } from "./pty";
 import { quotaOctets, usageBac } from "./quota";
 import { redactedCause } from "../redacted-cause";
-import { isJsonParseError } from "../json-error";
 
 export const WS_INPUT_RATE_CAPACITY = 200;
 export const WS_INPUT_RATE_REFILL = 100.0;
@@ -91,11 +88,6 @@ export function abandonner(socket: WebSocket, tampon: Tampon, uid: number, ctx: 
   }
 }
 
-/** `ws.send_json` de Starlette : JSON compact, UTF-8 brut. */
-export function jsonCompact(valeur: unknown): string {
-  return pyJsonDumps(valeur, { separators: [",", ":"], ensureAscii: false });
-}
-
 function octets(donnees: RawData): Buffer {
   if (Buffer.isBuffer(donnees)) return donnees;
   if (Array.isArray(donnees)) return Buffer.concat(donnees);
@@ -153,7 +145,7 @@ export async function boucleWs(
     },
     fin: () => {
       if (fini) return;
-      envoyer(jsonCompact({ type: "exit" }), false);
+      envoyer(JSON.stringify({ type: "exit" }), false);
       terminer(1000);
     },
     remplace: () => {
@@ -214,10 +206,10 @@ export async function boucleWs(
     if (plusDePointsDeCode(texte, WS_MAX_CTRL_BYTES)) return;
     let obj: unknown;
     try {
-      obj = pyJsonLoads(texte);
+      obj = JSON.parse(texte);
     } catch (e) {
       // a malformed control frame from the client is ignored
-      if (!isJsonParseError(e)) warnThrottled("terminal: reading a control frame", redactedCause(e));
+      if (!(e instanceof SyntaxError)) warnThrottled("terminal: reading a control frame", redactedCause(e));
       return;
     }
     if (!estDict(obj)) {
@@ -238,7 +230,7 @@ export async function boucleWs(
         return;
       }
     } else if (op === "ping") {
-      envoyer(jsonCompact({ type: "pong" }), false);
+      envoyer(JSON.stringify({ type: "pong" }), false);
     }
   };
 
@@ -285,7 +277,7 @@ export async function boucleWs(
       fin();
     });
     tampon.liberer();
-    envoyer(jsonCompact({ type: "hello", fresh_shell: term.streamEpoch === 0 }), false);
+    envoyer(JSON.stringify({ type: "hello", fresh_shell: term.streamEpoch === 0 }), false);
     if (term.attacher(consommateur) < 0) return;
     for (const m of tampon.messages.splice(0)) recevoir(m.donnees, m.binaire);
     socket.on("message", recevoir);

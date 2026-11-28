@@ -25,13 +25,9 @@ import {
   decoderUtf8,
   estAlnumPy,
   estDict,
-  FlottantPy,
   HttpError,
   journalDe,
   messageErreurOs,
-  pyJsonDumps,
-  pyJsonLoads,
-  pyJsonLoadsOctets,
   strPy,
   warnThrottled,
   safeSlice,
@@ -46,7 +42,7 @@ import type { DefinitionRoute } from "../app";
 import { reponseJson } from "../socle";
 import { uidDe } from "./routes-me";
 import { redactedCause, warnUnlessAbsent } from "../redacted-cause";
-import { isJsonParseError } from "../json-error";
+import { parseUtf8Json } from "../utf8-json";
 import { creationEventSchema, readSnapshotCounts, readSnapshotMeta, SNAP_ID_RE } from "./snapshot-schema";
 import type { SnapshotMeta } from "./snapshot-schema";
 
@@ -166,7 +162,7 @@ function exigerId(snapId: string): void {
   if (!SNAP_ID_RE.test(snapId)) throw new HttpError(400, "Invalid snapshot id");
 }
 
-/** `_read_meta` : objet JSON relu comme `json.loads`, `null` si absent ou illisible (UTF-8 invalide : levée). */
+/** `_read_meta`: the JSON value of the file, `null` when absent or not JSON (invalid UTF-8 throws). */
 function lireMeta(chemin: string): unknown {
   let octets: Buffer;
   try {
@@ -177,9 +173,9 @@ function lireMeta(chemin: string): unknown {
   }
   const texte = decoderUtf8(octets);
   try {
-    return pyJsonLoads(texte, { mode: "natif" });
+    return JSON.parse(texte);
   } catch (e) {
-    if (!isJsonParseError(e)) throw e;
+    if (!(e instanceof SyntaxError)) throw e;
     warnThrottled("snapshots: a metadata file is not JSON", redactedCause(e));
     return null;
   }
@@ -227,9 +223,9 @@ async function elaguer(uid: number): Promise<number> {
   return n;
 }
 
-/** Une ligne NDJSON : `json.dumps(ensure_ascii=False, separators=(",", ":"))` + `\n`. */
+/** One NDJSON line: compact JSON and `\n`. */
 function ev(charge: Dict): string {
-  return pyJsonDumps(charge, { ensureAscii: false, separators: [",", ":"] }) + "\n";
+  return JSON.stringify(charge) + "\n";
 }
 
 /** `_message_agent` : refus ou panne de l'agent en message pour l'utilisateur. */
@@ -318,7 +314,7 @@ async function* fluxCreation(uid: number, nom: string): AsyncGenerator<string> {
         total_files: totalFichiers,
         bytes_done: octets,
         total_bytes: totalOctets,
-        pct: new FlottantPy(arrondiPy(Math.min(pct, 100), 1)),
+        pct: arrondiPy(Math.min(pct, 100), 1),
         current_file: x.current,
       });
     }
@@ -331,14 +327,14 @@ async function* fluxCreation(uid: number, nom: string): AsyncGenerator<string> {
       id: snapId,
       name: safeSlice(nom.trim(), 0, NAME_MAX_LEN) || nomParDefaut(),
       ts: Math.trunc(Date.now() / 1000),
-      duration_sec: new FlottantPy(arrondiPy(Date.now() / 1000 - debut, 2)),
+      duration_sec: arrondiPy(Date.now() / 1000 - debut, 2),
       file_count: endReport.files,
       src_bytes: Number(endReport.bytes),
       archive_bytes: lstatSync(provisoire).size,
     };
     renameSync(provisoire, final);
     provisoire = null;
-    ecrireNeuf(pyJoin(dossier, `${snapId}.json`), pyJsonDumps(meta, { ensureAscii: false, indent: 2 }));
+    ecrireNeuf(pyJoin(dossier, `${snapId}.json`), JSON.stringify(meta, null, 2) + "\n");
     const elaguees = await elaguer(uid);
     if (elaguees) meta["pruned"] = elaguees;
     yield ev({ event: "done", phase: "snapshot", snapshot: meta });
@@ -370,7 +366,7 @@ export async function creerSnapshot(uid: number, nom: string): Promise<Dict> {
   let meta: Dict | null = null;
   let erreur = "instantané interrompu";
   for await (const ligne of fluxCreation(uid, nom)) {
-    const evt = creationEventSchema.parse(pyJsonLoads(ligne, { mode: "natif" }));
+    const evt = creationEventSchema.parse(JSON.parse(ligne));
     if (evt.event === "done" && "snapshot" in evt) meta = evt.snapshot;
     else if (evt.event === "error" && "message" in evt && evt.message) erreur = evt.message;
   }
@@ -454,7 +450,7 @@ async function* fluxRestauration(uid: number, snapId: string): AsyncGenerator<st
     try {
       ecrireNeuf(
         pyJoin(dossier, RESTORE_MARKER_NAME),
-        pyJsonDumps({ snap_id: snapId, ts: new FlottantPy(Date.now() / 1000) }),
+        JSON.stringify({ snap_id: snapId, ts: Date.now() / 1000 }),
       );
     } catch (e) {
       warnThrottled("snapshots: writing the restore marker", redactedCause(e));
@@ -490,7 +486,7 @@ async function* fluxRestauration(uid: number, snapId: string): AsyncGenerator<st
       yield ev({
         event: "progress",
         phase: "extract",
-        pct: new FlottantPy(arrondiPy(Math.min(99, (envoye.n * 100) / taille), 1)),
+        pct: arrondiPy(Math.min(99, (envoye.n * 100) / taille), 1),
       });
     }
     const res = await tache;
@@ -550,11 +546,11 @@ export function routesInstantanes(arret?: AbortSignal): DefinitionRoute[] {
     route("POST", "/api/sandbox/snapshots/create", async (q, r) => {
       let nom = "";
       try {
-        const corps = pyJsonLoadsOctets(q.corpsBrut);
+        const corps = parseUtf8Json(q.corpsBrut);
         if (estDict(corps) && typeof corps["name"] === "string") nom = corps["name"];
       } catch (e) {
         // a missing or malformed body keeps the default name
-        if (!isJsonParseError(e)) throw e;
+        if (!(e instanceof SyntaxError)) throw e;
       }
       await diffuser(r, fluxCreation(uidDe(q), nom), arret);
     }),
@@ -564,7 +560,7 @@ export function routesInstantanes(arret?: AbortSignal): DefinitionRoute[] {
       const marqueur = pyJoin(await dossierCompte(uid), RESTORE_MARKER_NAME);
       let incomplet: unknown;
       try {
-        incomplet = pyJsonLoads(decoderUtf8(lireFichier(marqueur)));
+        incomplet = JSON.parse(decoderUtf8(lireFichier(marqueur)));
       } catch (e) {
         incomplet = (e as { code?: unknown }).code === "ENOENT" ? null : {};
       }

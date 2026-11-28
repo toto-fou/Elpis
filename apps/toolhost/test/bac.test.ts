@@ -521,7 +521,7 @@ describe("/api/sandbox/snapshots", () => {
       pct: 50.0,
       current_file: "a.txt",
     });
-    expect(c.body).toContain('"pct":50.0');
+    expect(c.body).toContain('"pct":50,');
     const meta = ev[4]?.["snapshot"] as Dict;
     expect(meta).toMatchObject({ name: "Avant refacto", file_count: 2, src_bytes: 10, archive_bytes: 10 });
     const dossier = path.join(tmp, "sb", "_snapshots", "hugo");

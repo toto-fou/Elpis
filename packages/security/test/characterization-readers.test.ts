@@ -15,6 +15,7 @@ import { join } from "node:path";
 
 import type * as NodeCrypto from "node:crypto";
 
+import { resetWarnThrottle } from "@elpis/common";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { auditEvent, configureAudit, oublierConfigurationAudit } from "../src/audit";
@@ -699,14 +700,24 @@ describe("Python-shaped errors: input → name and message thrown", () => {
 });
 
 describe("key text holding a lone surrogate (environment or config.json): refused, never thrown", () => {
-  it("read-only lookup: no key, nothing logged", () => {
+  it("read-only lookup: no key, the refused source traced by its reason class (changed: base logged nothing)", () => {
+    resetWarnThrottle();
     const lines = capturerJournal();
     const fichierCle = join(dir, "db", ".encryption_key");
     configurerChiffrement({ cleConfig: "a\ud800", fichierCle });
     expect(cleFernetPresente()).toBe(false);
     configurerChiffrement({ cleEnv: "a\ud800", fichierCle });
     expect(cleFernetPresente()).toBe(false);
-    expect(lines).toEqual([]);
+    expect(lines).toEqual([
+      [
+        "WARNING",
+        "[encryption] legacy master key: app.encryption_key (config.json) refused (malformed): Error: no master key",
+      ],
+      [
+        "WARNING",
+        "[encryption] legacy master key: APP_ENCRYPTION_KEY refused (malformed): Error: no master key",
+      ],
+    ]);
     expect(existsSync(join(dir, "db"))).toBe(false);
   });
 });

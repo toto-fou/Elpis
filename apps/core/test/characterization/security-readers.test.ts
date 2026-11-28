@@ -6,6 +6,7 @@ import { join } from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import { resetWarnThrottle } from "@elpis/common";
 import { invalidateConfigCache, rechargerConfig, surchargerConfig } from "@elpis/config";
 import { brancherJournal, cleFernetPresente, decryptStrict, Fernet } from "@elpis/security";
 
@@ -121,6 +122,11 @@ const CONFIG_FALLBACK =
   "WARNING [config] config.json › app.encryption_key: expected text; restrictive value used";
 const CONFIG_LOG_CHANGED_ROWS = 12 * 4;
 const configLogsOf = (kind: Kind): string[] => (kind === "not text" ? [CONFIG_FALLBACK] : []);
+/** Changed: the read-only lookup traces a refused config.json key by its reason class; base: no line. Rows: kinds "not text" and "lone surrogate", outside the environment context. */
+const CONFIG_REFUSED =
+  "WARNING [encryption] legacy master key: app.encryption_key (config.json) refused (malformed): Error: no master key";
+const refusalLogsOf = (kind: Kind, context: Context): string[] =>
+  (kind === "not text" || kind === "lone surrogate") && context !== "environment" ? [CONFIG_REFUSED] : [];
 
 /** Log lines of the given domains as `LEVEL [domain] message`, with the row folder written `<row>`. */
 function captureLines(row: string): string[] {
@@ -171,6 +177,7 @@ function run(
   const configLines = captureLines(row);
   rechargerConfig();
   const configLogs = configLines.filter((l) => l.includes("encryption_key"));
+  resetWarnThrottle();
   configurerSecuriteDuCore(env);
   const logs = captureLines(row);
   const candidates: Record<string, string> = {
@@ -223,7 +230,7 @@ describe("app.encryption_key: form → key used by the read-only lookup, log lin
         it(label, () => {
           const r = run(fileWith(label, json), context, derived);
           expect(r.used).toEqual(EXPECTED[kind][context]);
-          expect(r.logs).toEqual([]);
+          expect(r.logs).toEqual(refusalLogsOf(kind, context));
           expect(r.configLogs).toEqual(configLogsOf(kind));
         });
       }

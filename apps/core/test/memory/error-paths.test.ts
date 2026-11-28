@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
-import { brancherJournal } from "@elpis/common";
+import { brancherJournal, resetWarnThrottle } from "@elpis/common";
 import type { Executeur } from "@elpis/db";
 
 import {
@@ -15,6 +15,7 @@ import {
   memoryJournal,
   migrateLegacyMemory,
 } from "../../src/memory";
+import { CTX } from "../../src/context/config-contexte";
 import { appendOrReport } from "../../src/memory/write-trace";
 import { sessionMessageByRef, sessionSearchSnippets } from "../../src/memory/sessions";
 
@@ -139,5 +140,47 @@ describe("legacy migration", () => {
     const cible = await migrateLegacyMemory("/tmp/elpis\0bad", "alice");
     expect(typeof cible).toBe("string");
     expect(cible.endsWith("memory")).toBe(true);
+  });
+});
+
+describe("header template", () => {
+  it("a template with a format spec gives the default header and one throttled warning naming the key, never the template", async () => {
+    resetWarnThrottle();
+    const template = "## {label} {pct:08.3f} private-words";
+    const spy = vi
+      .spyOn(CTX, "override")
+      .mockImplementation((key: string, fallback = "") =>
+        key === "memory.header_template" ? template : fallback,
+      );
+    try {
+      const file = path.join(await tmp(), "MEMORY.md");
+      await writeFile(file, "alpha", "utf8");
+      const store = new MarkdownStore(file, 100, { label: "MEMORY.md" });
+      expect(await store.renderBlock()).toBe("## MEMORY.md  (5/100 chars \u00b7 5.0%)\n[be76] alpha");
+      expect(await store.renderBlock()).toBe("## MEMORY.md  (5/100 chars \u00b7 5.0%)\n[be76] alpha");
+      const lines = warn.mock.calls.map((c) => String(c[0])).filter((l) => l.includes("header_template"));
+      expect(lines).toEqual([
+        "[memory] memory.header_template: Error: only {label}, {chars}, {limit} and {pct} are read: the default header is used",
+      ]);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("reads {label}, {chars}, {limit}, {pct} and doubled braces", async () => {
+    const spy = vi
+      .spyOn(CTX, "override")
+      .mockImplementation((key: string, fallback = "") =>
+        key === "memory.header_template" ? "{{{label}}} {chars}/{limit} {pct}%" : fallback,
+      );
+    try {
+      const file = path.join(await tmp(), "MEMORY.md");
+      await writeFile(file, "alpha", "utf8");
+      expect(await new MarkdownStore(file, 100, { label: "MEMORY.md" }).renderBlock()).toBe(
+        "{MEMORY.md} 5/100 5.0%\n[be76] alpha",
+      );
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

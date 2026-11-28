@@ -201,18 +201,34 @@ describe("magasin : scénarios d'écriture (résultats et octets du fichier)", (
   });
 });
 
+/** Retired rows: templates with a format spec or a conversion. memory.header_template reads only {label}, {chars}, {limit}, {pct} and doubled braces, the forms its default and its documentation use, so these give the default header. */
+const SPEC_TEMPLATES: ReadonlySet<string> = new Set([
+  "{pct:.0f}|{chars:>6}|",
+  "{label!r} {limit:,}",
+  "{{label}} {label:*^12}",
+  "{pct:08.3f}",
+  "{chars:+d} {limit:x} {pct:e}",
+  "{pct} {pct:g} {pct:%}",
+  "{label:>3.2}",
+  "{chars:.2f}",
+]);
+
 describe("magasin : bloc du prompt système", () => {
   it("rend l'en-tête (gabarit compris) et les entrées préfixées", async () => {
     const espion = vi.spyOn(CTX, "override");
     try {
       for (const c of V.rendus) {
-        espion.mockImplementation((chemin: string, defaut = "") =>
-          chemin === "memory.header_template" ? c.gabarit : defaut,
-        );
         const chemin = path.join(await dossierTemporaire(), c.label);
         if (c.brut) await writeFile(chemin, c.brut, "utf8");
-        const rendu = await new MarkdownStore(chemin, c.limite, { label: c.label }).renderBlock();
-        if (astral(c)) expect(sansCompteurs(rendu), json(c)).toBe(sansCompteurs(c.rendu));
+        const renderWith = (template: string): Promise<string> => {
+          espion.mockImplementation((key: string, fallback = "") =>
+            key === "memory.header_template" ? template : fallback,
+          );
+          return new MarkdownStore(chemin, c.limite, { label: c.label }).renderBlock();
+        };
+        const rendu = await renderWith(c.gabarit);
+        if (SPEC_TEMPLATES.has(c.gabarit)) expect(rendu, json(c)).toBe(await renderWith(""));
+        else if (astral(c)) expect(sansCompteurs(rendu), json(c)).toBe(sansCompteurs(c.rendu));
         else expect(rendu, json(c)).toBe(c.rendu);
       }
     } finally {

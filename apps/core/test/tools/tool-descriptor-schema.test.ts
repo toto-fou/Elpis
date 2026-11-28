@@ -59,11 +59,15 @@ describe("reading the descriptors of a server", () => {
   });
 
   it("reads a title or description that is not text as absent, with one trace that names the field only", () => {
-    const [tool] = readToolDescriptors([{ name: "b", description: 5, title: ["x"] }], "s");
+    const marker = "sk-marker-tool-name-987654";
+    const [tool] = readToolDescriptors([{ name: marker, description: 5, title: ["x"] }], "s");
     if (tool === undefined) throw new Error("the descriptor does not read");
     expect(toolText(tool, "description")).toBeNull();
     expect(toolText(tool, "title")).toBeNull();
-    expect(warn.mock.calls.map((c) => String(c[0])).join("\n")).not.toContain("5");
+    const lines = warn.mock.calls.map((c) => String(c[0]));
+    expect(lines.length).toBeGreaterThan(0);
+    expect(lines.join("\n")).not.toContain(marker);
+    expect(lines.join("\n")).toContain("field 'description'");
   });
 
   it("traces an unreadable flag without the tool's name or the value", () => {

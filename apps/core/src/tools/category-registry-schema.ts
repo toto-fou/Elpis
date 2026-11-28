@@ -76,6 +76,63 @@ function tableOr<S extends z.ZodType>(
   return Object.fromEntries(out);
 }
 
+/** Roles a tool policy can deny a tool to: what a `deny_for` that does not read denies. */
+const KNOWN_ROLES = ["subagent", "routine"];
+
+/** A policy entry read key by key: a key that does not read takes its restrictive value (serial, no replay, denied to the known roles), with one throttled warning naming the table and the key. */
+function readPolicyEntry(value: unknown): ToolPolicy {
+  const trace = (key: string): void =>
+    warnThrottled(
+      "[tools] category registry policy key unreadable",
+      new Error(`key '${key}' of tool_policy`),
+    );
+  if (!estDict(value)) {
+    trace("(entry)");
+    return { serial: true, replay_safe: false, deny_for: [...KNOWN_ROLES] };
+  }
+  const out: ToolPolicy = {};
+  const present = (k: string): boolean => value[k] !== undefined && value[k] !== null;
+  if (present("timeout_s")) {
+    const t = z.number().safeParse(value["timeout_s"]);
+    if (t.success) out.timeout_s = t.data;
+    else trace("timeout_s");
+  }
+  for (const k of ["serial", "replay_safe"] as const) {
+    if (!present(k)) continue;
+    const b = z.boolean().safeParse(value[k]);
+    if (b.success) out[k] = b.data;
+    else {
+      trace(k);
+      out[k] = k === "serial";
+    }
+  }
+  if (present("prune")) {
+    const t = z.string().safeParse(value["prune"]);
+    if (t.success) out.prune = t.data;
+    else trace("prune");
+  }
+  if (present("deny_for")) {
+    const a = z.array(z.string()).safeParse(value["deny_for"]);
+    if (a.success) out.deny_for = a.data;
+    else {
+      trace("deny_for");
+      out.deny_for = [...KNOWN_ROLES];
+    }
+  }
+  return out;
+}
+
+/** `tool_policy` of the file: each entry read key by key; a table that is no object is absent. */
+function policyTable(file: Record<string, unknown>): Record<string, ToolPolicy> {
+  const table = file["tool_policy"];
+  if (table === undefined) return {};
+  if (!estDict(table)) {
+    warnThrottled("[tools] category registry key unreadable", new Error("key 'tool_policy' ignored"));
+    return {};
+  }
+  return Object.fromEntries(Object.entries(table).map(([name, v]) => [name, readPolicyEntry(v)]));
+}
+
 /** The registry of a cache file; null when the file holds no readable `descriptors` and `tool_to_category` (the registry is then unknown, never "everything filtered"). */
 export function parseCategoryRegistry(raw: unknown): CategoryRegistry | null {
   if (!estDict(raw)) return null;
@@ -87,7 +144,7 @@ export function parseCategoryRegistry(raw: unknown): CategoryRegistry | null {
     descriptors: descriptors.data,
     tool_to_category: toolToCategory.data,
     tool_descriptions: tableOr(raw, "tool_descriptions", z.string()) ?? {},
-    tool_policy: tableOr(raw, "tool_policy", toolPolicySchema) ?? {},
+    tool_policy: policyTable(raw),
     ...(annotations === undefined ? {} : { tool_annotations: annotations }),
     source: keyOr(raw, "source", z.string()) ?? "live",
   };

@@ -472,7 +472,7 @@ describe("cache file with values nothing writes", () => {
 
   it("a key that does not read is absent: its default, the rest of the file stays", () => {
     for (const key of ["tool_policy", "tool_descriptions", "tool_annotations"]) {
-      for (const bad of [["pas un dict"], "x", 5, { git_a: [1] }, { git_a: { serial: "false" } }]) {
+      for (const bad of [["pas un dict"], "x", 5]) {
         const reg = readCache({ ...base, tool_policy: { git_a: { serial: true } }, [key]: bad });
         expect(reg.tool_to_category, `${key} ${JSON.stringify(bad)}`).toEqual({ git_a: "git" });
         expect(reg.source).toBe("live");
@@ -482,19 +482,29 @@ describe("cache file with values nothing writes", () => {
     }
   });
 
-  it("a policy entry that does not read is skipped, the other entries stay", () => {
+  it("a policy key that does not read takes its restrictive value, the other keys stay", () => {
     const reg = readCache({
       ...base,
       tool_policy: {
-        good: { serial: true, deny_for: ["subagent"] },
-        bad: { serial: "false" },
-        nan: { timeout_s: NaN },
+        good: { serial: false, replay_safe: true, deny_for: ["routine"] },
+        b: { serial: "yes", replay_safe: false, deny_for: ["subagent"] },
+        c: { serial: false, replay_safe: "no", deny_for: "subagent" },
+        d: { timeout_s: "30", prune: 5 },
+        e: "not an object",
+        f: { timeout_s: null },
       },
     });
-    expect(reg.tool_policy).toEqual({ good: { serial: true, deny_for: ["subagent"] } });
+    expect(reg.tool_policy).toEqual({
+      good: { serial: false, replay_safe: true, deny_for: ["routine"] },
+      b: { serial: true, replay_safe: false, deny_for: ["subagent"] },
+      c: { serial: false, replay_safe: false, deny_for: ["subagent", "routine"] },
+      d: {},
+      e: { serial: true, replay_safe: false, deny_for: ["subagent", "routine"] },
+      f: {},
+    });
   });
 
-  it("a timeout that is not a finite number leaves no policy entry", () => {
+  it("a timeout that is not a finite number leaves the entry without it", () => {
     expect(
       readCache(
         '{"descriptors": {}, "tool_to_category": {"a": "fs"}, "tool_policy": {"a": {"timeout_s": NaN}}}',

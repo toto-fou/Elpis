@@ -69,24 +69,27 @@ export const schemaReponseServeursPartages = z.object({
 export const schemaReponseServeurPartage = z.object({ ok: z.literal(true), server: schemaServeurPartage });
 
 const schemaPaireMcp = z.object({ name: z.string(), value: z.string().optional() });
+/** A shared server as the console writes it: the server trims the texts and reads `type` and `auth_mode` in any letter case (`type` absent, empty or `null`: SSE); a missing name is refused by the route. */
 export const schemaCorpsServeurPartage = z.object({
-  name: z.string(),
-  type: z.enum(["sse", "http"]).optional(),
+  name: z.string().optional(),
+  type: z.string().nullable().optional(),
   url: z.string().optional(),
-  auth_mode: z.enum(["", "basic", "bearer", "raw", "header"]).optional(),
+  command: z.string().optional(),
+  auth_mode: z.string().optional(),
   auth_user: z.string().optional(),
   auth_secret: z.string().optional(),
   headers: z.array(schemaPaireMcp).optional(),
   env: z.array(schemaPaireMcp).optional(),
   enabled: z.boolean().optional(),
 });
+export type CorpsServeurPartage = z.infer<typeof schemaCorpsServeurPartage>;
 
 /** Brouillon d'un serveur à éprouver : `id` vise un serveur déjà enregistré (secret laissé vide = inchangé). */
 export const schemaCorpsTestMcp = z.looseObject({
   id: z.string().optional(),
   shared: z.boolean().optional(),
   name: z.string().optional(),
-  type: z.string().optional(),
+  type: z.string().nullable().optional(),
   url: z.string().optional(),
   command: z.string().optional(),
 });

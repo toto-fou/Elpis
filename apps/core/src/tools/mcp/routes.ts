@@ -3,15 +3,14 @@
 import { rmSync, statSync } from "node:fs";
 
 import { ligneUtilisateur, readUserSettings } from "@elpis/auth";
+import { schemaCorpsServeurPartage, schemaCorpsTestMcp } from "@elpis/contracts";
+import type { CorpsServeurPartage } from "@elpis/contracts";
 import {
   arrondiPy,
   estDict,
-  getPy,
   HttpError,
   messageErreurOs,
   reprPy,
-  strPy,
-  veritePy,
   warnThrottled,
   isErrno,
   bestEffort,
@@ -60,7 +59,7 @@ import { friendlyMcpError, masquerAdresse, resoudreClientMcp } from "./clients";
 import type { Famille } from "../../routes";
 import { refusMcpEnHttp } from "../../secrets/mcp";
 import { utilisateur } from "../../accounts/routes";
-import { corpsJson, entrees, py } from "@elpis/http";
+import { parseBody, parseInput, parseParams, textParam } from "@elpis/http";
 import type { CoreModule } from "../../core-module";
 import { brancherGardeUrl } from "@elpis/mcp";
 import { blockRemoteUrlReason } from "@elpis/security";
@@ -121,7 +120,7 @@ function messageDe(e: unknown): string {
 }
 
 function supprimerDossier(req: FastifyRequest): Dict {
-  const { name } = entrees(req, { path: { name: py.str() } }).path;
+  const { name } = parseParams(req, { path: { name: textParam() } }).path;
   if (!name || ["..", "/", "\\", "\0"].some((c) => name.includes(c)))
     throw new HttpError(400, "Nom invalide");
   const racine = realpathPy(config.MCP_SERVERS_DIR);
@@ -171,24 +170,20 @@ async function estAdmin(dep: DependancesMcp, uid: number): Promise<boolean> {
 }
 
 /** `_shared_payload` : corps validé et normalisé ; stdio refusé dès l'écriture (le core ne lance plus de commande, E22). */
-export function champsPartage(data: Dict): ChampsPartage {
-  const texte = (cle: string, defaut = ""): string => {
-    const v = Object.hasOwn(data, cle) ? data[cle] : null;
-    return strPy(veritePy(v) ? v : defaut);
-  };
-  const name = safeSlice(texte("name").trim(), 0, 120);
-  const type = texte("type", "sse").trim().toLowerCase();
+export function champsPartage(data: CorpsServeurPartage): ChampsPartage {
+  const name = safeSlice((data.name ?? "").trim(), 0, 120);
+  const type = (data.type || "sse").trim().toLowerCase();
   if (!(SERVER_TYPES as readonly string[]).includes(type))
     throw new HttpError(400, "type doit être 'sse' ou 'http'");
   if (type === "stdio") throw new HttpError(400, STDIO_REFUSE);
-  const url = safeSlice(texte("url").trim(), 0, 2000);
-  const command = safeSlice(texte("command").trim(), 0, 2000);
+  const url = safeSlice((data.url ?? "").trim(), 0, 2000);
+  const command = safeSlice((data.command ?? "").trim(), 0, 2000);
   if ((HTTP_TYPES as readonly string[]).includes(type) && !url)
     throw new HttpError(400, "URL requise pour un serveur SSE/HTTP");
-  const mode = texte("auth_mode").trim().toLowerCase();
+  const mode = (data.auth_mode ?? "").trim().toLowerCase();
   if (!(AUTH_MODES as readonly string[]).includes(mode))
     throw new HttpError(400, "auth_mode doit être '', 'basic', 'bearer', 'raw' ou 'header'");
-  let authUser = safeSlice(texte("auth_user").trim(), 0, 200);
+  let authUser = safeSlice((data.auth_user ?? "").trim(), 0, 200);
   if (mode === "header") {
     authUser = authUser || DEFAULT_HEADER_NAME;
     if (!headerNameOk(authUser)) throw new HttpError(400, `Nom d'en-tête invalide : ${authUser}`);
@@ -196,8 +191,8 @@ export function champsPartage(data: Dict): ChampsPartage {
   let headers: unknown[];
   let env: unknown[];
   try {
-    headers = sanitizePairs(getPy(data, "headers"), "headers", true);
-    env = sanitizePairs(getPy(data, "env"), "env", true);
+    headers = sanitizePairs(data.headers ?? [], "headers", true);
+    env = sanitizePairs(data.env ?? [], "env", true);
   } catch (e) {
     if (e instanceof InvalidPair)
       throw new HttpError(400, `Nom refusé (réservé ou mal formé) : ${e.message}`);
@@ -210,17 +205,11 @@ export function champsPartage(data: Dict): ChampsPartage {
     command,
     auth_mode: mode,
     auth_user: authUser,
-    auth_secret: texte("auth_secret"),
+    auth_secret: data.auth_secret ?? "",
     headers,
     env,
-    enabled: veritePy(Object.hasOwn(data, "enabled") ? data["enabled"] : true),
+    enabled: data.enabled ?? true,
   };
-}
-
-function corpsObjet(req: FastifyRequest): Dict {
-  const data = corpsJson(req);
-  if (!estDict(data)) throw new HttpError(400, "Le payload doit être un objet JSON.");
-  return data;
 }
 
 async function listerPartages(dep: DependancesMcp, req: FastifyRequest): Promise<Dict> {
@@ -243,7 +232,7 @@ function refusEcriture(e: unknown): unknown {
 }
 
 async function publier(dep: DependancesMcp, req: FastifyRequest): Promise<Dict> {
-  const p = champsPartage(corpsObjet(req));
+  const p = champsPartage(parseBody(req, schemaCorpsServeurPartage));
   if (!p.name) throw new HttpError(400, "Nom requis");
   let id: number;
   try {
@@ -256,7 +245,7 @@ async function publier(dep: DependancesMcp, req: FastifyRequest): Promise<Dict> 
 }
 
 function idPartage(req: FastifyRequest): number {
-  const { server_id } = entrees(req, { path: { server_id: py.str() } }).path;
+  const { server_id } = parseParams(req, { path: { server_id: textParam() } }).path;
   const rid = sharedId(server_id);
   if (rid === null) throw new HttpError(400, "Identifiant invalide");
   return rid;
@@ -264,7 +253,7 @@ function idPartage(req: FastifyRequest): number {
 
 async function modifierPartage(dep: DependancesMcp, req: FastifyRequest): Promise<Dict> {
   const rid = idPartage(req);
-  const p = champsPartage(corpsObjet(req));
+  const p = champsPartage(parseBody(req, schemaCorpsServeurPartage));
   if (!p.name) throw new HttpError(400, "Nom requis");
   const avant = await resolveConfig(dep.base, rid);
   let ok: boolean;
@@ -328,30 +317,34 @@ export async function sonderMcp(cfg: ConfigMcp): Promise<Dict> {
   }
 }
 
-/** `headers` / `env` : liste de paires attendue ; un objet, un nombre ou `true` faisait lever le Python (500), le TS répond 400. */
-function verifierPaires(data: Dict): void {
-  for (const champ of ["headers", "env"]) {
-    const v = getPy(data, champ);
-    if (veritePy(v) && !Array.isArray(v) && typeof v !== "string")
-      throw new HttpError(400, `Le champ « ${champ} » doit être une liste de paires {name, value}.`);
-  }
+/** Header and variable pairs of a personal draft, read as the console writes them for a shared server. */
+const DRAFT_PAIRS = schemaCorpsServeurPartage.pick({ headers: true, env: true });
+
+/** Text field of a stored or drafted server; any other value reads as absent. */
+function textField(s: Dict, key: string): string {
+  const v = Object.hasOwn(s, key) ? s[key] : undefined;
+  return typeof v === "string" ? v : "";
+}
+
+/** Id of a stored personal server as the interface sends it back: its text, or its number written out. */
+function storedId(s: Dict): string | null {
+  const id = Object.hasOwn(s, "id") ? s["id"] : undefined;
+  if (typeof id === "string") return id;
+  return typeof id === "number" ? String(id) : null;
 }
 
 /** Cible d'un serveur (type normalisé, adresse ou commande) : le bouton « Tester » ne joint jamais les secrets enregistrés d'un serveur à une autre cible. */
 function cibleServeur(s: Dict): string {
-  const brut = strPy(veritePy(getPy(s, "type")) ? getPy(s, "type") : "sse")
-    .trim()
-    .toLowerCase();
+  const brut = (textField(s, "type") || "sse").trim().toLowerCase();
   const type = (SERVER_TYPES as readonly string[]).includes(brut) ? brut : "sse";
-  const lieu = getPy(s, type === "stdio" ? "command" : "url");
-  return `${type}\u0000${safeSlice(strPy(veritePy(lieu) ? lieu : ""), 0, 2000)}`;
+  return `${type}\u0000${safeSlice(textField(s, type === "stdio" ? "command" : "url"), 0, 2000)}`;
 }
 
 async function tester(dep: DependancesMcp, req: FastifyRequest): Promise<Dict> {
   const uid = utilisateur(req);
-  const data = corpsObjet(req);
-  const rid = sharedId(getPy(data, "id"));
-  const partage = rid !== null || veritePy(getPy(data, "shared"));
+  const data = parseBody(req, schemaCorpsTestMcp);
+  const rid = sharedId(data.id);
+  const partage = rid !== null || data.shared === true;
   let ancien: Dict | null;
   let etat: EtatSecrets = etatSansSecret();
   let brouillon: Dict;
@@ -360,8 +353,7 @@ async function tester(dep: DependancesMcp, req: FastifyRequest): Promise<Dict> {
   if (partage) {
     if (!(await estAdmin(dep, uid))) throw new HttpError(403, "Admin required");
     admin = true;
-    verifierPaires(data);
-    const p = champsPartage(data);
+    const p = champsPartage(parseInput("body", schemaCorpsServeurPartage, data));
     url = p.url;
     ancien = rid !== null ? await rawShared(dep.base, rid) : null;
     if (ancien !== null && cibleServeur(ancien) !== cibleServeur({ type: p.type, url: p.url })) ancien = null;
@@ -369,11 +361,11 @@ async function tester(dep: DependancesMcp, req: FastifyRequest): Promise<Dict> {
     brouillon = { ...p, id: "t" };
   } else {
     const reglages = await readUserSettings(dep.base, uid);
-    const sid = strPy(veritePy(getPy(data, "id")) ? getPy(data, "id") : "");
+    const sid = data.id ?? "";
     const liste = reglages.mcp_servers;
     ancien = null;
     for (const s of Array.isArray(liste) ? liste : []) {
-      if (estDict(s) && strPy(getPy(s, "id")) === sid) {
+      if (estDict(s) && storedId(s) === sid) {
         ancien = s;
         break;
       }
@@ -388,11 +380,8 @@ async function tester(dep: DependancesMcp, req: FastifyRequest): Promise<Dict> {
           : await secretsPerso(dep.base, uid, parsed);
     }
     admin = await estAdmin(dep, uid);
-    const type = strPy(veritePy(getPy(brouillon, "type")) ? getPy(brouillon, "type") : "")
-      .trim()
-      .toLowerCase();
-    if (type === "stdio") throw new HttpError(400, STDIO_REFUSE);
-    verifierPaires(data);
+    if ((data.type ?? "").trim().toLowerCase() === "stdio") throw new HttpError(400, STDIO_REFUSE);
+    parseInput("body", DRAFT_PAIRS, data);
   }
   const anciens = readStoredServers(
     ancien !== null && Object.keys(ancien).length > 0 ? [{ ...ancien, id: "t" }] : [],

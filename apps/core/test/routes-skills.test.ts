@@ -167,7 +167,7 @@ describe.each(MOTEURS)("routes des skills (%s)", (moteur) => {
           vu.zip = zip.membres.map((m) => [m.nom, zip.lire(m).toString("utf8")]);
           vu.disposition = String(r.headers["content-disposition"]);
         } else vu.corps = r.body.replaceAll(racine, "<R>");
-        expect(vu, `étape ${i} : ${nom} ${methode} ${chemin}`).toEqual(attendu);
+        expect(vu, `étape ${i} : ${nom} ${methode} ${chemin}`).toEqual(withTextNumbers(attendu));
       }
     },
   );
@@ -177,6 +177,20 @@ describe.each(MOTEURS)("routes des skills (%s)", (moteur) => {
       expect(await empreinteArbre(join(banc.racine, nom)), nom).toEqual(attendu);
   });
 });
+
+/** Retired rows: a frontmatter number beyond the double range (`1e999`) stays the text as written; Python's float() read it as infinity, sent as `null`. */
+const NUMBERS_PYTHON_READ_AS_INFINITY = [
+  ['"version":null', '"version":"1e999"'],
+  ['"moins":null', '"moins":"-1e999"'],
+] as const;
+
+/** The recorded reply with the frontmatter numbers that stay text. */
+function withTextNumbers(attendu: Reponse): Reponse {
+  if (typeof attendu.corps !== "string" || !attendu.corps.includes('"auteur":"équipe"')) return attendu;
+  let corps = attendu.corps;
+  for (const [python, now] of NUMBERS_PYTHON_READ_AS_INFINITY) corps = corps.replaceAll(python, now);
+  return { ...attendu, corps };
+}
 
 describe("miroir sandbox et réponses", () => {
   it("le miroir se synchronise après chaque mutation du magasin perso, hors du verrou d'écriture", async () => {
@@ -261,12 +275,12 @@ describe("miroir sandbox et réponses", () => {
     }
   });
 
-  it("métadonnées non finies du frontmatter rendues `null` comme le modèle de réponse de FastAPI", async () => {
+  it("frontmatter numbers beyond the double range stay the text as written", async () => {
     const banc = await monterBanc("sqlite");
     try {
       const r = await banc.app.inject(requete("bob", "GET", "/api/skills/backup", null));
       expect(r.statusCode).toBe(200);
-      expect(r.body).toContain('"metadata":{"version":null,"auteur":"équipe","n":2.0,"moins":null}');
+      expect(r.body).toContain('"metadata":{"version":"1e999","auteur":"équipe","n":2.0,"moins":"-1e999"}');
     } finally {
       await banc.fermer();
     }

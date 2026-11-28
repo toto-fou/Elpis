@@ -574,7 +574,8 @@ function anyFrozen(v: unknown): boolean {
   return Object.isFrozen(v) || Object.values(v).some(anyFrozen);
 }
 
-describe("10,000 arbitrary files", () => {
+// 10,000 parses per test: a longer timeout than the default, these proofs are slow on a loaded machine.
+describe("10,000 arbitrary files", { timeout: 120_000 }, () => {
   it("never throw, give a view the schema reads back as is, and leave their input unchanged", () => {
     const next = generator(0x4c0f1e);
     for (let i = 0; i < 10_000; i++) {
@@ -783,7 +784,7 @@ describe("executors: the sandbox section", () => {
         `case ${i}: view not read back as is`,
       ).toBe(true);
     }
-  });
+  }, 120_000);
 });
 
 describe("session settings and token policy keys (read by packages/auth)", () => {

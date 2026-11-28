@@ -101,12 +101,13 @@ describe("lecture tolérante de config.json", () => {
     expect(readJsonFile(ecrire(Buffer.from('{"a": "\xff"}', "latin1")))).toEqual({});
   });
 
-  it("a bare NaN or Infinity is not JSON: the file reads as {}", () => {
-    expect(readJsonFile(ecrire('{"a": NaN, "b": [Infinity, -Infinity], "c": "x"}'))).toEqual({});
+  it("accepte NaN et les infinis que Python écrit et relit", () => {
+    const donnees = readJsonFile(ecrire('{"a": NaN, "b": [Infinity, -Infinity], "c": "x"}'));
+    expect(donnees).toEqual({ a: Number.NaN, b: [Infinity, -Infinity], c: "x" });
   });
 
   it("clé en double : la dernière valeur l'emporte ; __proto__ reste une clé", () => {
-    const donnees = readJsonFile(ecrire('{"a": 1, "__proto__": {"x": 1}, "a": 2}'));
+    const donnees = readJsonFile(ecrire('{"a": 1, "__proto__": {"x": 1}, "a": 2, "n": NaN}'));
     expect(donnees["a"]).toBe(2);
     expect(Object.hasOwn(donnees, "__proto__")).toBe(true);
     expect(Object.getPrototypeOf(donnees)).toBe(Object.prototype);

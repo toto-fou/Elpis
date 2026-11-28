@@ -327,9 +327,7 @@ describe("hôtes d'outils", () => {
       rmSync(dossier, { recursive: true, force: true });
     });
 
-    // Retired row `json_python`: a bare NaN in mcp.json is not a real form (no writer puts one there); such a file is unparsable and the inherited configuration is used.
-    const manifests = V.manifestes.filter((m) => m.nom !== "json_python");
-    it.each(manifests.map((m) => [m.nom, m] as const))("%s", async (nom, m) => {
+    it.each(V.manifestes.map((m) => [m.nom, m] as const))("%s", async (nom, m) => {
       const chemin = join(dossier, `${nom}.json`);
       writeFileSync(chemin, m.texte.replaceAll("<dossier>", dossier), "utf-8");
       for (const v of variables) delete process.env[v];

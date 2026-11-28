@@ -396,7 +396,7 @@
   },
   "apps/core/src/context/tokens.ts": {
     "elpis/no-python-shim": {
-      "count": 8
+      "count": 3
     }
   },
   "apps/core/src/ecoute.ts": {

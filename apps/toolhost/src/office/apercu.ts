@@ -18,13 +18,7 @@ import { copyFile, open, unlink } from "node:fs/promises";
 import path from "node:path";
 
 import { estErreurAgent } from "@elpis/sandbox";
-import {
-  estDict,
-  journalDe,
-  quotePy,
-  Utf8EncodeError,
-  warnThrottled,
-} from "@elpis/common";
+import { estDict, journalDe, Utf8EncodeError, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
 import type { AgentClient, StatEntry } from "@elpis/fichiers";
@@ -712,7 +706,7 @@ export function payload(m: Manifest, vue: string): Dict {
   const nom = radical(m.rel) || "document";
   let pages: Dict | null = null;
   if (m.pages !== null) {
-    const url = `/api/sandbox/office/pdf/${m.key}/${quotePy(nom + ".pdf")}`;
+    const url = `/api/sandbox/office/pdf/${m.key}/${encodeURIComponent(nom + ".pdf")}`;
     pages = {
       url: url + (m.pages.rev ? `?r=${m.pages.rev}` : ""),
       count: m.pages.raw["count"] ?? null,

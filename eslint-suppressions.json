@@ -2006,7 +2006,7 @@
   },
   "apps/toolhost/src/apercu-reecriture.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/toolhost/src/captures.ts": {
@@ -2252,11 +2252,6 @@
   "apps/toolhost/src/mcp/skill-run/outil.ts": {
     "elpis/no-python-shim": {
       "count": 10
-    }
-  },
-  "apps/toolhost/src/office/apercu.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
     }
   },
   "apps/toolhost/src/office/archive.ts": {

@@ -184,7 +184,12 @@ export function normaliserServeursMcp(brut: unknown): ServeurMcp[] {
     visible: s["visible"] !== undefined ? Boolean(s["visible"]) : true,
     type: typeof s["type"] === "string" && s["type"] ? s["type"] : "sse",
     command: typeof s["command"] === "string" ? s["command"] : "",
-    id: typeof s["id"] === "string" && s["id"] ? s["id"] : `server_${idx}_${Date.now()}`,
+    id:
+      typeof s["id"] === "string" && s["id"]
+        ? s["id"]
+        : s["unreadable"] === true && typeof s["id"] === "number"
+          ? String(s["id"])
+          : `server_${idx}_${Date.now()}`,
     name: typeof s["name"] === "string" ? s["name"] : "",
     url: typeof s["url"] === "string" ? s["url"] : "",
   }));

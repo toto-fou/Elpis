@@ -955,7 +955,7 @@ function urlFamille(url: string, famille: string): string | null {
 
 // ── Résolution d'une config en client ────────────────────────────────────────
 
-/** En-têtes de transport : `headers`, puis `authorization` brut, puis `basic_auth` (les valeurs vides sont omises). */
+/** Transport headers: `headers`, then the raw `authorization`, then `basic_auth` (empty values are left out). */
 export function buildAuthHeaders(cfg: ConfigMcp): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [k, v] of Object.entries(cfg.headers ?? {})) {

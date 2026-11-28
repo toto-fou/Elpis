@@ -53,9 +53,9 @@ export type StoredServer = z.output<typeof storedServerSchema> & {
   readonly raw: Readonly<Record<string, unknown>>;
 };
 
-/** The identifier an entry is known by: its text or its number as text; `null` for an entry with no id (absent, empty or 0). */
-export function entryKey(e: Pick<StoredServer, "id">): string | null {
-  return e.id === undefined || e.id === "" || e.id === 0 ? null : String(e.id);
+/** The identifier of an entry as the stored reader knows it: non-empty text or a number as text; `null` for an entry with none (absent, empty or 0). */
+export function entryKey(e: { readonly raw: Readonly<Record<string, unknown>> }): string | null {
+  return objectKey(e.raw);
 }
 
 const log = (): ReturnType<typeof journalDe> => journalDe("mcp");
@@ -92,27 +92,69 @@ export function readStoredServer(raw: unknown, where = "mcp_servers"): StoredSer
   return null;
 }
 
-/** The stored list, item by item: an entry that cannot be read is skipped, the others stay; the objects that did not read are returned as stored, for the writers to put back. */
+/** One item of the stored list, in its position: an entry that reads, or an object that does not (as stored). */
+export type StoredItem =
+  { readonly entry: StoredServer } | { readonly unreadable: Readonly<Record<string, unknown>> };
+
+/** The stored list item by item, in order; what is not an object is left out. A document that is not a list gives no item (one warning). */
+export function storedItems(raw: unknown): StoredItem[] {
+  if (raw === undefined || raw === null) return [];
+  if (!Array.isArray(raw)) {
+    warnOnce("mcp_servers : ignored (not a list)");
+    return [];
+  }
+  const out: StoredItem[] = [];
+  raw.forEach((item, i) => {
+    const e = readStoredServer(item, `mcp_servers/${i}`);
+    if (e !== null) out.push({ entry: e });
+    else if (typeof item === "object" && item !== null && !Array.isArray(item))
+      out.push({ unreadable: { ...item } });
+  });
+  return out;
+}
+
+/** The stored list split in the entries that read and the objects that do not (as stored). */
 export function splitStoredServers(raw: unknown): {
   entries: StoredServer[];
   unreadable: Record<string, unknown>[];
 } {
-  const entries: StoredServer[] = [];
-  const unreadable: Record<string, unknown>[] = [];
-  if (raw === undefined || raw === null) return { entries, unreadable };
-  if (!Array.isArray(raw)) {
-    warnOnce("mcp_servers : ignored (not a list)");
-    return { entries, unreadable };
-  }
-  raw.forEach((item, i) => {
-    const e = readStoredServer(item, `mcp_servers/${i}`);
-    if (e !== null) entries.push(e);
-    else if (typeof item === "object" && item !== null && !Array.isArray(item)) unreadable.push({ ...item });
-  });
-  return { entries, unreadable };
+  const items = storedItems(raw);
+  return {
+    entries: items.flatMap((i) => ("entry" in i ? [i.entry] : [])),
+    unreadable: items.flatMap((i) => ("unreadable" in i ? [{ ...i.unreadable }] : [])),
+  };
 }
 
 /** The stored list, item by item: an entry that cannot be read is skipped, the others stay. */
 export function readStoredServers(raw: unknown): StoredServer[] {
   return splitStoredServers(raw).entries;
+}
+
+/** The identifier of a stored or received object as the stored reader knows it: non-empty text or a number as text; `null` otherwise. */
+export function objectKey(o: Readonly<Record<string, unknown>>): string | null {
+  const id = Object.hasOwn(o, "id") ? o["id"] : undefined;
+  return (typeof id === "string" && id !== "") || (typeof id === "number" && Number.isFinite(id) && id !== 0)
+    ? String(id)
+    : null;
+}
+
+/** What the public view shows of an entry that does not read: its identifier and, when it is text, its name; never its content. */
+export function unreadablePlaceholder(o: Readonly<Record<string, unknown>>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  const id = Object.hasOwn(o, "id") ? o["id"] : undefined;
+  if (typeof id === "string" || typeof id === "number") out["id"] = id;
+  const name = Object.hasOwn(o, "name") ? o["name"] : undefined;
+  if (typeof name === "string") out["name"] = name;
+  out["unreadable"] = true;
+  return out;
+}
+
+/** Why a received entry cannot be stored (null when it can): the fields the stored reader reads must have the forms it accepts, so that a save never writes what the reader refuses. */
+export function receivedEntryProblem(raw: Readonly<Record<string, unknown>>): string | null {
+  const id = Object.hasOwn(raw, "id") ? raw["id"] : undefined;
+  if (id !== undefined && id !== null && id !== "" && !storedServerSchema.shape.id.safeParse(id).success)
+    return "id";
+  const visible = Object.hasOwn(raw, "visible") ? raw["visible"] : undefined;
+  if (visible !== undefined && visible !== null && typeof visible !== "boolean") return "visible";
+  return null;
 }

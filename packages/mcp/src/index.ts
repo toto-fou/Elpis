@@ -69,11 +69,15 @@ export * from "./coffre";
 export {
   entryKey,
   idSecretServeur,
+  objectKey,
   readStoredServer,
   readStoredServers,
+  receivedEntryProblem,
   splitStoredServers,
+  storedItems,
+  unreadablePlaceholder,
 } from "./stored-server-schema";
-export type { StoredServer } from "./stored-server-schema";
+export type { StoredItem, StoredServer } from "./stored-server-schema";
 export * from "./origines";
 export * from "./delegation";
 export {

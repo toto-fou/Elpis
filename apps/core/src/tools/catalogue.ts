@@ -110,9 +110,9 @@ export function expandBuiltinConfigs(configs: readonly ConfigMcp[] | null | unde
     }
     const seule = developpees.filter((e) => e.command === BUILTIN_SENTINEL).length === 1;
     for (let e of developpees) {
-      const cle = [e.manifest, e.command].find((v) => v !== undefined && v !== "") ?? "";
-      if (vus.has(cle)) continue;
-      vus.add(cle);
+      const key = [e.manifest, e.command].find((v) => v !== undefined && v !== "") ?? "";
+      if (vus.has(key)) continue;
+      vus.add(key);
       if (e.command === BUILTIN_SENTINEL) {
         e = { ...cfg, ...e };
         if (seule) e.name = cfg.name !== undefined && cfg.name !== "" ? cfg.name : e.name;

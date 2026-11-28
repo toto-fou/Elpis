@@ -39,12 +39,16 @@ import {
   personalPublic,
   personalToConfig,
   prechaufferGardeUrl,
+  objectKey,
   readStoredServer,
   readStoredServers,
+  receivedEntryProblem,
   repriseHeritee,
   secretsPerso,
   sharedId,
   splitStoredServers,
+  storedItems,
+  unreadablePlaceholder,
   UrlNotAllowed,
   StdioRefused,
 } from "@elpis/mcp";
@@ -221,10 +225,14 @@ export async function lireReglages(base: Base, uid: number, journal: Journal, mo
   saved["image_available"] = pret && enabledIn(settings);
   saved["image_prefs"] = cleanPrefs(saved["image_prefs"] ?? null, cfg);
   const serveurs = saved["mcp_servers"];
-  if (Array.isArray(serveurs)) {
+  if (serveurs !== undefined && serveurs !== null) {
     const vues: Dict[] = [];
-    for (const e of readStoredServers(serveurs))
-      vues.push(personalPublic(e, await secretsPerso(base, uid, e)));
+    for (const item of storedItems(serveurs))
+      vues.push(
+        "entry" in item
+          ? personalPublic(item.entry, await secretsPerso(base, uid, item.entry))
+          : unreadablePlaceholder(item.unreadable),
+      );
     saved["mcp_servers"] = vues;
   }
   return saved;
@@ -251,7 +259,7 @@ function porteUneValeur(s: Dict): boolean {
   return false;
 }
 
-/** Entrées issues de la fusion, par identifiant (texte non vide ou nombre non nul) ; une entrée sans identifiant est laissée de côté. */
+/** Entries of the merge by identifier (non-empty text or a non-zero number); an entry without one is left out. */
 function parIdentifiant(liste: readonly Dict[]): Map<string, Dict> {
   const out = new Map<string, Dict>();
   for (const s of liste) {
@@ -288,13 +296,13 @@ async function secretsDesEntrees(
 ): Promise<Map<string, EtatSecrets>> {
   const out = new Map<string, EtatSecrets>();
   for (const e of liste) {
-    const cle = entryKey(e);
-    if (cle !== null) out.set(cle, await secretsPerso(base, uid, e));
+    const key = entryKey(e);
+    if (key !== null) out.set(key, await secretsPerso(base, uid, e));
   }
   return out;
 }
 
-/** Configs de confiance (secrets compris) pour l'invalidation ciblée du pool ; une entrée qui ne se lit pas donne `{}`. */
+/** Trusted configurations (secrets included) for the targeted pool invalidation; an entry that does not read gives `{}`. */
 async function configsPerso(
   liste: readonly (StoredServer | null)[],
   valeur: (e: StoredServer, i: number) => EtatSecrets["valeur"] | null,
@@ -308,8 +316,8 @@ async function configsPerso(
 /** Bloc `mcp_servers` prêt à écrire : fusion faite, droits vérifiés ; les secrets restent à écrire au coffre. */
 interface PlanMcp {
   anciens: StoredServer[];
-  /** Entrées enregistrées qui ne se lisent pas : réécrites telles quelles, jamais retirées par un enregistrement. */
-  illisibles: Dict[];
+  /** Stored entries that do not read (as stored): kept by a received placeholder, otherwise removed like any server. */
+  unreadable: Dict[];
   fusion: FusionPerso[];
   secrets: Map<string, EtatSecrets>;
 }
@@ -328,8 +336,23 @@ async function serveursMcp(
       journal.warn(`[settings] id de serveur MCP perso dans l'espace partagé — renommé en ${strPy(s["id"])}`);
     }
   });
-  const { entries: anciens, unreadable: illisibles } = splitStoredServers(current["mcp_servers"]);
+  const { entries: anciens, unreadable } = splitStoredServers(current["mcp_servers"]);
+  const storedKeys = new Set(anciens.map((e) => entryKey(e)));
+  for (const u of unreadable) {
+    const key = objectKey(u);
+    if (key !== null && storedKeys.has(key))
+      throw new HttpError(
+        409,
+        "Deux serveurs MCP enregistrés portent le même identifiant, l'un d'eux est illisible : supprimez l'entrée illisible avant d'enregistrer.",
+      );
+  }
   const recus = ouPy(getOu(data, "mcp_servers", []), []);
+  for (const s of iterExige(recus)) {
+    if (!estDict(s)) continue;
+    const problem = receivedEntryProblem(s);
+    if (problem !== null)
+      throw new HttpError(400, `Serveur MCP refusé : le champ « ${problem} » n'a pas une forme acceptée.`);
+  }
   const vus = new Set<string>();
   for (const s of iterExige(recus)) {
     if (!estDict(s) || !veritePy(getOu(s, "id", null))) continue;
@@ -344,8 +367,8 @@ async function serveursMcp(
   if (!admin) {
     const parId = new Map<string, StoredServer>();
     for (const e of anciens) {
-      const cle = entryKey(e);
-      if (cle !== null) parId.set(cle, e);
+      const key = entryKey(e);
+      if (key !== null) parId.set(key, e);
     }
     for (const s of iterExige(recus)) {
       const id = estDict(s) ? strPy(getOu(s, "id", null)) : "";
@@ -356,7 +379,7 @@ async function serveursMcp(
   }
   let fusion: FusionPerso[];
   try {
-    fusion = await mergePersonalMcp(anciens, recus, { confiance: admin, secrets, unreadable: illisibles });
+    fusion = await mergePersonalMcp(anciens, recus, { confiance: admin, secrets, unreadable });
   } catch (e) {
     if (e instanceof StdioRefused) throw new HttpError(400, e.message);
     if (e instanceof UrlNotAllowed) throw new HttpError(403, e.message);
@@ -368,16 +391,22 @@ async function serveursMcp(
     for (const sid of avant.keys())
       if (!apres.has(sid))
         throw new HttpError(403, "Suppression de serveur MCP réservée aux administrateurs.");
+    const kept = new Set(fusion.filter((f) => f.asStored === true).map((f) => objectKey(f.entree)));
+    for (const u of unreadable) {
+      const key = objectKey(u);
+      if (key !== null && !kept.has(key))
+        throw new HttpError(403, "Suppression de serveur MCP réservée aux administrateurs.");
+    }
     for (const [sid, ancien] of avant) {
       const nouveau = apres.get(sid);
       if (nouveau === undefined) continue;
-      const champ = (d: Dict, k: string): unknown => (Object.hasOwn(d, k) ? d[k] : null);
+      const field = (d: Dict, k: string): unknown => (Object.hasOwn(d, k) ? d[k] : null);
       for (const k of new Set([...Object.keys(ancien), ...Object.keys(nouveau)]))
-        if (!MUTABLES_MCP.has(k) && !isDeepStrictEqual(champ(ancien, k), champ(nouveau, k)))
+        if (!MUTABLES_MCP.has(k) && !isDeepStrictEqual(field(ancien, k), field(nouveau, k)))
           throw new HttpError(403, REFUS_MODIFICATION);
     }
   }
-  return { anciens, illisibles, fusion, secrets };
+  return { anciens, unreadable, fusion, secrets };
 }
 
 /** Secrets écrits au coffre (dans la transaction du PUT) et liste à enregistrer ; rend l'invalidation ciblée du pool, à lancer une fois l'écriture validée. */
@@ -389,20 +418,23 @@ async function appliquerMcp(
   acteur: ActeurMcp,
 ): Promise<() => Promise<void>> {
   const valeurAvant = (e: StoredServer): EtatSecrets["valeur"] | null => {
-    const cle = entryKey(e);
-    return (cle === null ? undefined : plan.secrets.get(cle))?.valeur ?? null;
+    const key = entryKey(e);
+    return (key === null ? undefined : plan.secrets.get(key))?.valeur ?? null;
   };
   const avant = await configsPerso(plan.anciens, valeurAvant);
   let nouvelle: Dict[];
   try {
-    nouvelle = await appliquerSecretsPerso(base, uid, plan.anciens, plan.illisibles, plan.fusion, acteur);
+    nouvelle = await appliquerSecretsPerso(base, uid, plan.anciens, plan.unreadable, plan.fusion, acteur);
   } catch (e) {
     throw refusMcpEnHttp(e) ?? e;
   }
   poserCle(data, "mcp_servers", nouvelle);
+  const written = plan.fusion.flatMap((f, i) =>
+    f.asStored === true ? [] : [{ f, entry: readStoredServer(nouvelle[i] ?? {}) }],
+  );
   const apres = await configsPerso(
-    nouvelle.slice(0, nouvelle.length - plan.illisibles.length).map((s) => readStoredServer(s)),
-    (e, i) => plan.fusion[i]?.valeur ?? valeurAvant(e),
+    written.map((w) => w.entry),
+    (e, i) => written[i]?.f.valeur ?? valeurAvant(e),
   );
   if (pyJsonDumps(avant, { sortKeys: true }) === pyJsonDumps(apres, { sortKeys: true }))
     return () => Promise.resolve();

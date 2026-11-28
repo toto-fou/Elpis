@@ -16,7 +16,7 @@
   },
   "apps/core/src/accounts/reglages.ts": {
     "elpis/no-python-shim": {
-      "count": 15
+      "count": 12
     }
   },
   "apps/core/src/accounts/routes-jetons.ts": {

@@ -69,7 +69,8 @@ function clavier(e: KeyboardEvent): void {
         :key="s.id"
         :cle="'p:' + s.id"
         :icone="ICONES_MCP[s.type] || 'ph-globe'"
-        :nom="s.name"
+        :nom="s.name || s.id"
+        :sous="s.unreadable === true ? 'Entrée illisible : supprimez-la ou recréez-la.' : undefined"
         :etat-id="s.id"
         :epingle="!!s.visible"
       />

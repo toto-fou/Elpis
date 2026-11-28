@@ -12,6 +12,7 @@ import {
   poserCle,
   reprPy,
   texteNet,
+  warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { integerFromText, parseJsonPy } from "@elpis/config";
@@ -27,7 +28,7 @@ import { gardeUrlBranchee, journalDe, marquerConfiance } from "./ports";
 import { vaultSecretSchema } from "./vault-secret-schema";
 import { readSharedRow } from "./shared-server-row-schema";
 import type { SharedServerRow } from "./shared-server-row-schema";
-import { entryKey, idSecretServeur, readStoredServers } from "./stored-server-schema";
+import { entryKey, idSecretServeur, objectKey, readStoredServers } from "./stored-server-schema";
 import type { StoredServer } from "./stored-server-schema";
 
 export const SERVER_TYPES = ["sse", "stdio", "http"] as const;
@@ -949,7 +950,16 @@ export async function personalUrlBlockReason(u: string): Promise<string | null> 
   if (vu !== undefined && maintenant - vu[0] < 60) return vu[1];
   const garde = gardeUrlBranchee();
   if (garde === null) return "garde SSRF non branchée";
-  const why = await garde(u, ["http", "https"]);
+  let why: string | null;
+  try {
+    why = await garde(u, ["http", "https"]);
+  } catch (e) {
+    warnThrottled(
+      "[mcp] a personal server address could not be read, the entry is refused",
+      new Error(e instanceof Error ? e.name : "unreadable"),
+    );
+    why = "adresse illisible";
+  }
   if (verdicts.size > 512) verdicts.clear();
   verdicts.set(u, [maintenant, why]);
   return why;
@@ -960,15 +970,15 @@ export function oublierVerdictsUrl(): void {
   verdicts.clear();
 }
 
-/** Verdicts de la garde demandés d'avance (mémorisés 60 s) pour les adresses HTTP reçues (corps de requête) neuves ou changées par rapport aux entrées enregistrées : la fusion, faite ensuite dans la transaction d'écriture, ne résout plus de nom. */
+/** Asks the URL guard in advance (verdicts kept 60 s) for the HTTP addresses of the received body (a request body) that are new or changed against the stored entries: the merge, done afterwards in the write transaction, resolves no name. */
 export async function prechaufferGardeUrl(
   recus: unknown,
   enregistrees: readonly StoredServer[],
 ): Promise<void> {
   const connues = new Map<string, string>();
   for (const e of enregistrees) {
-    const cle = entryKey(e);
-    if (cle !== null) connues.set(cle, e.url ?? "");
+    const key = entryKey(e);
+    if (key !== null) connues.set(key, e.url ?? "");
   }
   for (const srv of Array.isArray(recus) ? recus : []) {
     if (!estDict(srv)) continue;
@@ -1016,6 +1026,8 @@ export interface FusionPerso {
   valeur: SecretsServeur | null;
   /** Valeur à écrire au coffre (ou à retirer si elle est vide). */
   changee: boolean;
+  /** The stored entry is kept byte for byte (a received placeholder of an entry that does not read): nothing of it is merged or written to the vault. */
+  asStored?: boolean;
 }
 
 /** Fusionne la liste perso reçue avec celle en base : un secret n'est jamais pris des octets du client sans saisie (« vide = inchangé ») ; `secrets` : anciennes valeurs lues au coffre, par id ; un stdio déjà enregistré (même commande) est gardé tel quel, hors `visible`, tout autre est refusé. */
@@ -1025,29 +1037,33 @@ export async function mergePersonalMcp(
   options: {
     confiance?: boolean;
     secrets?: ReadonlyMap<string, EtatSecrets>;
-    /** Stored entries that do not read (`splitStoredServers`): a received entry with the id of one of them is left out, the stored entry stays as stored. */
+    /** Stored entries that do not read (`splitStoredServers`): a received placeholder with the id of one of them keeps it as stored; any other received entry with that id is a new entry. */
     unreadable?: readonly Record<string, unknown>[];
   } = {},
 ): Promise<FusionPerso[]> {
   const confiance = options.confiance ?? false;
-  const reserves = new Set<string>();
+  const unreadableByKey = new Map<string, Record<string, unknown>>();
   for (const u of options.unreadable ?? []) {
-    const id = u["id"];
-    if ((typeof id === "string" && id !== "") || (typeof id === "number" && id !== 0))
-      reserves.add(String(id));
+    const key = objectKey(u);
+    if (key !== null) unreadableByKey.set(key, u);
   }
   const anciens = new Map<string, StoredServer>();
   const stdioSansId = new Map<string, StoredServer>();
   for (const s of stored) {
-    const cle = entryKey(s);
-    if (cle !== null) anciens.set(cle, s);
+    const key = entryKey(s);
+    if (key !== null) anciens.set(key, s);
     else if ((s.type ?? "").trim().toLowerCase() === "stdio")
       stdioSansId.set(`${s.name ?? ""}\u0000${s.command ?? ""}`, s);
   }
   const out: FusionPerso[] = [];
   for (const srv of Array.isArray(received) ? received : []) {
     if (!estDict(srv)) continue;
-    if (veritePy(srv["id"]) && reserves.has(strPy(srv["id"]))) continue;
+    const placeholderKey = srv["unreadable"] === true ? objectKey(srv) : null;
+    if (placeholderKey !== null) {
+      const kept = unreadableByKey.get(placeholderKey);
+      if (kept !== undefined) out.push({ entree: { ...kept }, valeur: null, changee: false, asStored: true });
+      continue;
+    }
     const entry: Dict = {};
     for (const k of CLES_CLIENT_PERSO) if (Object.hasOwn(srv, k)) poserCle(entry, k, srv[k]);
     const stype = texte(veritePy(entry["type"]) ? entry["type"] : "sse")
@@ -1122,7 +1138,7 @@ export async function mergePersonalMcp(
   return out;
 }
 
-/** Écrit au coffre les secrets fusionnés de `proprietaire` (création, nouvelle valeur, retrait) et rend les entrées à enregistrer, `secret_id` à jour, suivies des entrées enregistrées qui ne se lisent pas (`unreadable`, telles qu'enregistrées : jamais retirées par un enregistrement) ; les secrets des serveurs retirés de la liste sont supprimés. */
+/** Writes the merged secrets of `proprietaire` to the vault (creation, new value, removal) and returns the entries to store with their `secret_id`; the secrets of the stored entries that are not in the list, readable or not (`unreadable`), are deleted with them. */
 export async function appliquerSecretsPerso(
   base: Base,
   proprietaire: number,
@@ -1136,6 +1152,12 @@ export async function appliquerSecretsPerso(
   const out: Dict[] = [];
   for (const f of fusion) {
     const e = f.entree;
+    if (f.asStored === true) {
+      const kept = idSecretServeur(e["secret_id"]);
+      if (kept !== null) pris.add(kept);
+      out.push(e);
+      continue;
+    }
     const serveur = serveurDePortee(e["id"]);
     const repris = idSecretServeur(e["secret_id"]);
     let sid = repris !== null && !pris.has(repris) ? repris : null;
@@ -1158,7 +1180,15 @@ export async function appliquerSecretsPerso(
     if (sid !== null && !pris.has(sid))
       await coffre.supprimer(base, proprietaire, sid, serveurDePortee(s.id), acteur);
   }
-  return [...out, ...unreadable.map((u) => ({ ...u }))];
+  for (const u of unreadable) {
+    const sid = idSecretServeur(u["secret_id"]);
+    if (objectKey(u) === null) {
+      out.push({ ...u });
+      if (sid !== null) pris.add(sid);
+    } else if (sid !== null && !pris.has(sid))
+      await coffre.supprimer(base, proprietaire, sid, serveurDePortee(u["id"]), acteur);
+  }
+  return out;
 }
 
 /** Entrée « outils locaux » reçue d'un client → sentinelle reconstruite (nom et catégories seulement). */

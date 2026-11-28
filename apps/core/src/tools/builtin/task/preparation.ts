@@ -53,7 +53,7 @@ function configsMcpEnfant(c: Cadre): ConfigMcp[] {
     });
   if (s.mcpServerIds && s.mcpServerIds.length && userMcp && userMcp.length) {
     const voulus = new Set(s.mcpServerIds);
-    configs.push(...userMcp.filter((m) => voulus.has(String(m.id))));
+    configs.push(...userMcp.filter((m) => m.id !== undefined && voulus.has(String(m.id))));
   }
   if (!configs.length) {
     log.warn(

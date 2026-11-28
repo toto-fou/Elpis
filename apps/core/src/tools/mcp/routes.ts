@@ -381,11 +381,11 @@ async function tester(dep: DependancesMcp, req: FastifyRequest): Promise<Dict> {
     brouillon = { ...data, id: "t" };
     if (ancien !== null && cibleServeur(ancien) !== cibleServeur(brouillon)) ancien = null;
     if (ancien !== null) {
-      const lu = readStoredServer(ancien);
+      const parsed = readStoredServer(ancien);
       etat =
-        lu === null
+        parsed === null
           ? { valeur: { auth: "", headers: [], env: [] }, erreur: "undecryptable" }
-          : await secretsPerso(dep.base, uid, lu);
+          : await secretsPerso(dep.base, uid, parsed);
     }
     admin = await estAdmin(dep, uid);
     const type = strPy(veritePy(getPy(brouillon, "type")) ? getPy(brouillon, "type") : "")
@@ -416,9 +416,9 @@ async function tester(dep: DependancesMcp, req: FastifyRequest): Promise<Dict> {
       error:
         "Secret enregistré inutilisable (illisible, retiré du coffre ou clé indisponible) : ressaisissez-le.",
     };
-  const entree = readStoredServer(premier.entree);
+  const stored = readStoredServer(premier.entree);
   const resultat = await sonderMcp(
-    entree === null ? {} : await personalToConfig(entree, { confiance: admin, secrets: premier.valeur }),
+    stored === null ? {} : await personalToConfig(stored, { confiance: admin, secrets: premier.valeur }),
   );
   if (partage && typeof resultat["error"] === "string")
     resultat["error"] = masquerAdresse(resultat["error"], url);

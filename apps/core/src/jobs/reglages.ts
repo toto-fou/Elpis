@@ -62,7 +62,7 @@ export function assainirReglagesJobs(brut: unknown): ReglagesJobs {
   return out as unknown as ReglagesJobs;
 }
 
-/** Valeurs effectives de la section lue : une clé absente, illisible (déjà ramenée à `null` par le schéma de config.json) ou hors bornes retombe sur son défaut. */
+/** Effective values of the section: a key that is absent, unreadable (already `null` through the config.json schema) or out of bounds takes its default. */
 export function reglagesJobsDepuis(section: ExecutorsSection["jobs"]): ReglagesJobs {
   const out: Record<string, number> = {};
   for (const cle of CLES) {

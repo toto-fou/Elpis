@@ -6,7 +6,7 @@ import { base } from "../base";
 import { journal } from "../journal";
 import { parseHostCountRow, parsePlacementRow } from "./placement-row-schema";
 
-/** Hôte affecté au compte, ou `null` (aucune affectation) ; une erreur de base ou une affectation illisible remonte. */
+/** The host assigned to the account, or `null` (no assignment); a database error or an unreadable assignment is thrown. */
 export async function placementOf(uid: number): Promise<string | null> {
   const ligne = await base().get("SELECT host_id FROM sandbox_placements WHERE user_id=?", [uid]);
   return ligne ? parsePlacementRow(ligne) : null;
@@ -17,8 +17,8 @@ export async function countsByHost(): Promise<Map<string, number>> {
   const lignes = await base().all("SELECT host_id, COUNT(*) AS n FROM sandbox_placements GROUP BY host_id");
   return new Map(
     lignes.flatMap((l) => {
-      const entree = parseHostCountRow(l);
-      return entree === null ? [] : [entree];
+      const entry = parseHostCountRow(l);
+      return entry === null ? [] : [entry];
     }),
   );
 }

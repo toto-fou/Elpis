@@ -159,7 +159,7 @@ function defauts(mascotte: string): [string, unknown][] {
   ];
 }
 
-/** `_reglage_mascottes` : (allumées, actives, défaut) réglés par l'admin (`welcome.scene` de config.json) ; liste vide = toutes ; `mascottes_on` faux coupe tout. */
+/** `_reglage_mascottes`: (on, active mascots, default) set by the administrator in `welcome.scene` of config.json; an empty list means all of them; `mascottes_on` false switches everything off. */
 export function reglageMascottes(): [boolean, string[], string] {
   const scene = configFile().welcome.scene;
   if (!scene.mascottes_on) return [false, [], ""];

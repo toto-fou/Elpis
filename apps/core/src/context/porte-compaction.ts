@@ -33,36 +33,36 @@ function entierOuNul(v: unknown): number | null {
   }
 }
 
-/** Pourcentage de seuil d'un nombre : 0 (auto) ou [PCT_MIN, PCT_MAX] ; ≤ 0 → 0. */
+/** Threshold percentage of a number: 0 (auto) or within [PCT_MIN, PCT_MAX]; ≤ 0 gives 0. */
 function pctOf(n: number): number {
   const pct = Math.trunc(n);
   return pct <= 0 ? 0 : Math.max(PCT_MIN, Math.min(PCT_MAX, pct));
 }
 
-/** Seuil en tokens d'un nombre : 0 (auto) ou [TOKENS_MIN, TOKENS_MAX]. */
+/** Threshold in tokens of a number: 0 (auto) or within [TOKENS_MIN, TOKENS_MAX]. */
 function tokensOf(n: number): number {
   const tok = Math.trunc(n);
   return tok <= 0 ? 0 : Math.max(TOKENS_MIN, Math.min(TOKENS_MAX, tok));
 }
 
-/** Cap de compactions d'un nombre : 0 (auto), négatif → `MAX_ROUNDS_UNLIMITED`, sinon [1, MAX_ROUNDS_MAX]. */
+/** Compaction cap of a number: 0 (auto), negative gives `MAX_ROUNDS_UNLIMITED`, otherwise within [1, MAX_ROUNDS_MAX]. */
 function roundsOf(n: number): number {
   const rounds = Math.trunc(n);
   if (rounds < 0) return MAX_ROUNDS_UNLIMITED;
   return rounds === 0 ? 0 : Math.min(MAX_ROUNDS_MAX, rounds);
 }
 
-/** Pourcentage de seuil écrit par le compte (corps de requête) : 0 (auto) ou [PCT_MIN, PCT_MAX] ; illisible ou ≤ 0 → 0. */
+/** Threshold percentage written by the account (request body): 0 (auto) or within [PCT_MIN, PCT_MAX]; unreadable or ≤ 0 gives 0. */
 export function clampThresholdPct(value: unknown): number {
   return pctOf(entierOuNul(value) ?? 0);
 }
 
-/** Seuil en tokens écrit par le compte (corps de requête) : 0 (auto) ou [TOKENS_MIN, TOKENS_MAX]. */
+/** Threshold in tokens written by the account (request body): 0 (auto) or within [TOKENS_MIN, TOKENS_MAX]. */
 export function clampThresholdTokens(value: unknown): number {
   return tokensOf(entierOuNul(value) ?? 0);
 }
 
-/** Cap de compactions écrit par le compte (corps de requête) : 0 (auto), négatif → `MAX_ROUNDS_UNLIMITED`, sinon [1, MAX_ROUNDS_MAX]. */
+/** Compaction cap written by the account (request body): 0 (auto), negative gives `MAX_ROUNDS_UNLIMITED`, otherwise within [1, MAX_ROUNDS_MAX]. */
 export function clampMaxRounds(value: unknown): number {
   return roundsOf(entierOuNul(value) ?? 0);
 }
@@ -127,7 +127,10 @@ export function resolveThreshold(
     "compression_threshold_pct" | "compression_threshold_tokens"
   > | null = null,
 ): CompactionThreshold {
-  const own = thresholdFrom(userSettings?.compression_threshold_pct, userSettings?.compression_threshold_tokens);
+  const own = thresholdFrom(
+    userSettings?.compression_threshold_pct,
+    userSettings?.compression_threshold_tokens,
+  );
   if (own.isSet) return own;
   return new CompactionThreshold(config.COMPACTION_THRESHOLD_PCT, config.COMPACTION_THRESHOLD_TOKENS);
 }

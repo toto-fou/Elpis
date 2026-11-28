@@ -294,7 +294,7 @@ export function creerFamilleComptes(dep: DependancesComptes): Famille {
         acces: "public",
         traiter: async (req, rep) => {
           void rep.headers(SANS_CACHE);
-          const uid = uidDeSession((cle) => req.session.get(cle));
+          const uid = uidDeSession((key) => req.session.get(key));
           if (uid === undefined || uid === null) return { logged_in: false };
           try {
             if (!(await validerSession(req.session, uid, dependancesSession(dep.auth))).valide)
@@ -470,7 +470,7 @@ export function creerFamilleComptes(dep: DependancesComptes): Famille {
         acces: "public",
         corps: { limite: 0, avant: () => false },
         traiter: async (req, rep) => {
-          const uid = uidDeSession((cle) => req.session.get(cle)) ?? null;
+          const uid = uidDeSession((key) => req.session.get(key)) ?? null;
           const ua = entete(req, "user-agent") ?? null;
           try {
             const sid = req.session.get("_sid");

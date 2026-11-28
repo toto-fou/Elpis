@@ -49,7 +49,7 @@ function sectionsCompte(cfg: Dict): Dict {
   return out;
 }
 
-/** Identifiant de compte de la session (entier positif, comme la garde d'`@elpis/auth`) ; `undefined` si la session n'en porte pas, `null` si ce qu'elle porte n'en est pas un. */
+/** The account id of a session (a positive whole number, as the `@elpis/auth` guard reads it): `undefined` when the session holds none, `null` when what it holds is not an account id. */
 export function uidDeSession(lire: (cle: string) => unknown): number | null | undefined {
   const v = lire("user_id");
   if (v === null || v === undefined) return undefined;

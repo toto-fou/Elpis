@@ -2,9 +2,11 @@
 /** apps/toolhost/test/tool-arguments-characterization.test.ts — how the tool host reads the arguments a model gives to its tools, sent over its streamable HTTP transport: per argument kind, form → value handed to the tool, or the error types of the refusal, and the exact correction texts. */
 import type { AddressInfo } from "node:net";
 
+import { isDeepStrictEqual } from "node:util";
+
 import type { Dict } from "@elpis/common";
 import { ResultatBrut, ServeurOutils, ServiceMcpHttp } from "@elpis/mcp-tools";
-import type { ContexteAppel, DefinitionOutil } from "@elpis/mcp-tools";
+import type { ContexteAppel, ToolDefinition } from "@elpis/mcp-tools";
 import Fastify from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -43,7 +45,7 @@ interface Received {
 let received: Received | null = null;
 const rappel = new ClientRappel({ appUrl: "", jeton: "", journal: journalMuet });
 const tc = configTest();
-const FAMILIES: readonly (readonly [string, readonly DefinitionOutil[]])[] = [
+const FAMILIES: readonly (readonly [string, readonly ToolDefinition[]])[] = [
   ["fs", outilsFs()],
   ["shell", familleShell({}).outils],
   ["git", outilsGit(null)],
@@ -280,21 +282,6 @@ const NUMBER: Table = [
   ["[1]", refused("float_type")],
 ];
 
-const OPTIONAL_LIST: Table = [
-  ['["a", 1]', ["a", 1]],
-  ["null", null],
-  ["[]", []],
-  ['"a"', refused("list_type")],
-  ['{"a": 1}', refused("list_type")],
-];
-
-const OPTIONAL_MAP: Table = [
-  ['{"A": 1}', { A: 1 }],
-  ["null", null],
-  ['"{}"', refused("dict_type")],
-  ["[]", refused("dict_type")],
-];
-
 /** An argument whose declared type is `Any`: every JSON value is handed over as received. */
 const ANY: Table = [
   ['"a.txt"', "a.txt"],
@@ -342,11 +329,7 @@ function requiredBase(name: string): string {
 const SAMPLED = [
   ...(FAMILIES.find(([f]) => f === "fs")?.[1] ?? []).map((d) => d.nom),
   ...(FAMILIES.find(([f]) => f === "shell")?.[1] ?? []).map((d) => d.nom),
-  "git_query",
-  "docx_create",
-  "pw_wait",
   "desktop_wait",
-  "skill_run_script",
 ];
 
 describe("arguments by kind: form → value handed to the tool, or refusal", () => {
@@ -369,8 +352,8 @@ describe("arguments by kind: form → value handed to the tool, or refusal", () 
       }
     });
 
-  it("every argument of the sampled tools was checked (fs, shell, and one tool of each other family)", () => {
-    expect(checked).toBe(2030);
+  it("every argument of the sampled tools was checked (fs, shell and desktop)", () => {
+    expect(checked).toBe(1615);
   });
 
   it("an enum takes its exact values only (no case folding, no trim, no null)", async () => {
@@ -392,7 +375,7 @@ describe("arguments by kind: form → value handed to the tool, or refusal", () 
         checked++;
       }
     }
-    expect(checked).toBe(11);
+    expect(checked).toBe(10);
   });
 
   it("lists of lists and lists of objects (read_file.line_ranges, edit_file.edits)", async () => {
@@ -419,27 +402,6 @@ describe("arguments by kind: form → value handed to the tool, or refusal", () 
       expect(await outcome("edit_file", base, "edits", form), form).toStrictEqual(expected);
   });
 
-  it("number, optional list and optional object arguments of browser and skill_run", async () => {
-    for (const [form, expected] of OPTIONAL_LIST)
-      expect(
-        await outcome("skill_run_script", requiredBase("skill_run_script"), "args", form),
-        form,
-      ).toStrictEqual(expected);
-    for (const [form, expected] of OPTIONAL_MAP)
-      expect(
-        await outcome("skill_run_script", requiredBase("skill_run_script"), "env", form),
-        form,
-      ).toStrictEqual(expected);
-    const position: Table = [
-      ['{"x": 1, "y": 2.5}', { x: 1, y: 2.5 }],
-      ['{"x": "1"}', { x: 1 }],
-      ["null", null],
-      ['{"x": "a"}', refused("float_parsing")],
-    ];
-    for (const [form, expected] of position)
-      expect(await outcome("pw_act", requiredBase("pw_act"), "position", form), form).toStrictEqual(expected);
-  });
-
   it("the raw form reaches the tool next to the validated value (`Any` parameters forward it)", async () => {
     const raw: Table = [
       ["5.0", "5.0"],
@@ -451,9 +413,6 @@ describe("arguments by kind: form → value handed to the tool, or refusal", () 
     const office = '{"path": "x", "content": "x"}';
     for (const [form, expected] of [...raw, ["NaN", "null"], ["-Infinity", "null"]] as const)
       expect(await rawOutcome("docx_create", office, "toc", form), form).toStrictEqual(expected);
-    expect(await rawOutcome("skill_run_script", requiredBase("skill_run_script"), "env", '{"A": 1.0}')).toBe(
-      '{"A":1.0}',
-    );
   });
 });
 
@@ -786,20 +745,6 @@ describe("correction texts given back to the model (English, Pydantic 2.13 wordi
         ),
       ],
       [
-        "docx_read",
-        "{}",
-        one(
-          "docx_read",
-          block(
-            "path",
-            "Missing required keyword only argument",
-            "missing_keyword_only_argument",
-            "{}",
-            "dict",
-          ),
-        ),
-      ],
-      [
         "desktop_wait",
         '{"timeout_ms": "soon"}',
         one("wait", block("timeout_ms", INT_PARSING, "int_parsing", "'soon'", "str")),
@@ -815,13 +760,55 @@ const OWN_TOOLS = FAMILIES.filter(([f]) => OWN_FAMILIES.has(f)).flatMap(([, tool
   tools.map((d) => d.nom),
 );
 
+const REFUSAL = { refused: ["invalid_argument"] };
+
+const isRefusal = (v: unknown): boolean =>
+  v !== null && typeof v === "object" && Object.keys(v).join() === "refused";
+
+/** The value handed to the handler, or the one refusal every tool now gives (the correction envelope). */
+async function outcomeNow(name: string, base: string, param: string, form: string): Promise<unknown> {
+  const r = await call(name, withParam(base, param, form));
+  if ("error" in r) {
+    expect(JSON.parse(r.error), `${name}.${param} = ${form}`).toMatchObject({
+      ok: false,
+      error: "invalid_argument",
+    });
+    return REFUSAL;
+  }
+  return plain(r.received.values[param]);
+}
+
+const TABLE_LABELS = new Map<Table, string>([
+  [INTEGER, "integer"],
+  [BOOLEAN, "boolean"],
+  [TEXT, "text"],
+  [TEXT_LIST, "text list"],
+  [OPTIONAL_INTEGER, "optional integer"],
+  [OPTIONAL_TEXT, "optional text"],
+  [NUMBER, "number"],
+  [ANY, "forwarded"],
+]);
+
+/** Rows of the old tables that were accepted and are now refused (side effects of Python's coercion), by kind and form, with how many tool arguments each row touched. */
+const RETIRED_ROWS: Record<string, number> = {
+  'integer: "1_000"': 25,
+  "integer: 12345678901234567890": 25,
+  "integer: false": 25,
+  "integer: true": 25,
+  'number: "1_0.5"': 2,
+  'number: "inf"': 2,
+  'number: "nan"': 2,
+  "number: true": 2,
+};
+
 describe("every tool of git, office, browser and skill_run", () => {
   it("has 33 tools", () => {
     expect(OWN_TOOLS).toHaveLength(33);
   });
 
-  it("every argument follows the table of its kind (office: every argument is `Any`)", async () => {
+  it("every argument follows the table of its kind, except the retired rows (office: every argument is `Any`)", async () => {
     let checked = 0;
+    const changed: Record<string, number> = {};
     for (const name of OWN_TOOLS) {
       const base = requiredBase(name);
       const props = Object.keys(
@@ -831,14 +818,19 @@ describe("every tool of git, office, browser and skill_run", () => {
         const kind = kindOf(name, param);
         if (typeof kind === "string") continue;
         for (const [form, expected] of kind) {
-          expect(await outcome(name, base, param, form), `${name}.${param} = ${form}`).toStrictEqual(
-            expected,
-          );
+          const now = await outcomeNow(name, base, param, form);
+          const before = isRefusal(expected) ? REFUSAL : expected;
+          if (!isDeepStrictEqual(now, before)) {
+            expect(now, `${name}.${param} = ${form}`).toStrictEqual(REFUSAL);
+            const label = `${TABLE_LABELS.get(kind) ?? "?"}: ${form}`;
+            changed[label] = (changed[label] ?? 0) + 1;
+          }
           checked++;
         }
       }
     }
     expect(checked).toBe(CHECKED_OWN);
+    expect(changed).toStrictEqual(RETIRED_ROWS);
   });
 
   it("an enum takes its exact values only (git)", async () => {
@@ -849,13 +841,13 @@ describe("every tool of git, office, browser and skill_run", () => {
       for (const [param, p] of Object.entries(props)) {
         if (kindOf(name, param) !== "enum") continue;
         const values = (p as Dict)["enum"] as string[];
-        for (const v of values) expect(await outcome(name, base, param, JSON.stringify(v))).toBe(v);
+        for (const v of values) expect(await outcomeNow(name, base, param, JSON.stringify(v))).toBe(v);
         const first = values[0] ?? "";
         for (const form of [first.toUpperCase(), ` ${first}`, null, 1, true])
           expect(
-            await outcome(name, base, param, JSON.stringify(form)),
+            await outcomeNow(name, base, param, JSON.stringify(form)),
             `${name}.${param} = ${form}`,
-          ).toStrictEqual(refused("literal_error"));
+          ).toStrictEqual(REFUSAL);
         checked++;
       }
     }
@@ -863,89 +855,111 @@ describe("every tool of git, office, browser and skill_run", () => {
   });
 
   it("list, object and optional arguments that no kind table covers", async () => {
-    const filesForms: Table = [
-      ['["a", 1]', ["a", 1]],
-      ["null", null],
-      ["[]", []],
-      ['"a"', refused("list_type")],
-      ['{"a": 1}', refused("list_type")],
+    const cases: readonly (readonly [string, string, Table])[] = [
+      [
+        "pw_act",
+        "files",
+        [
+          ['["a", 1]', ["a", 1]],
+          ["null", null],
+          ["[]", []],
+          ['"a"', REFUSAL],
+          ['{"a": 1}', REFUSAL],
+        ],
+      ],
+      [
+        "pw_visual",
+        "mask",
+        [
+          ['["a"]', ["a"]],
+          ["null", null],
+          ["[]", []],
+          ["[1]", REFUSAL],
+          ['"a"', REFUSAL],
+        ],
+      ],
+      [
+        "pw_chain",
+        "actions",
+        [
+          ['[{"do": "click", "n": 1.0}]', [{ do: "click", n: 1 }]],
+          ["[]", []],
+          ['["a"]', REFUSAL],
+          ["[1]", REFUSAL],
+          ['{"do": "click"}', REFUSAL],
+          ['"[]"', REFUSAL],
+          ["null", REFUSAL],
+        ],
+      ],
+      [
+        "pw_act",
+        "position",
+        [
+          ['{"x": 1, "y": 2.5}', { x: 1, y: 2.5 }],
+          ['{"x": "1", "y": "2.5"}', { x: 1, y: 2.5 }],
+          ["null", null],
+          ["{}", {}],
+          ['{"x": "a"}', REFUSAL],
+          ['{"x": true}', REFUSAL],
+          ['{"x": "nan"}', REFUSAL],
+          ['"{}"', REFUSAL],
+          ["[]", REFUSAL],
+        ],
+      ],
+      [
+        "skill_run_script",
+        "env",
+        [
+          ['{"A": "1"}', { A: "1" }],
+          ["null", null],
+          ["{}", {}],
+          ['{"A": 1}', REFUSAL],
+          ['{"A": true}', REFUSAL],
+          ['{"A": null}', REFUSAL],
+          ['{"A": [1]}', REFUSAL],
+          ['"{}"', REFUSAL],
+          ["[]", REFUSAL],
+        ],
+      ],
+      [
+        "skill_run_script",
+        "args",
+        [
+          ['[1, [2], {"a": 3}, null, true]', [1, [2], { a: 3 }, null, true]],
+          ['["a", "b"]', ["a", "b"]],
+          ["[]", []],
+          ["null", null],
+          ['"a"', REFUSAL],
+          ['{"a": 1}', REFUSAL],
+        ],
+      ],
     ];
-    for (const [form, expected] of filesForms)
-      expect(await outcome("pw_act", requiredBase("pw_act"), "files", form), form).toStrictEqual(expected);
-    const mask: Table = [
-      ['["a"]', ["a"]],
-      ["null", null],
-      ["[]", []],
-      ["[1]", refused("string_type")],
-      ['"a"', refused("list_type")],
-    ];
-    for (const [form, expected] of mask)
-      expect(await outcome("pw_visual", requiredBase("pw_visual"), "mask", form), form).toStrictEqual(
-        expected,
-      );
-    const actions: Table = [
-      ['[{"do": "click", "n": 1.0}]', [{ do: "click", n: 1 }]],
-      ["[]", []],
-      ['["a"]', refused("dict_type")],
-      ["[1]", refused("dict_type")],
-      ['{"do": "click"}', refused("list_type")],
-      ['"[]"', refused("list_type")],
-      ["null", refused("list_type")],
-    ];
-    for (const [form, expected] of actions)
-      expect(await outcome("pw_chain", requiredBase("pw_chain"), "actions", form), form).toStrictEqual(
-        expected,
-      );
-    const position: Table = [
-      ['{"x": "1", "y": "2.5"}', { x: 1, y: 2.5 }],
-      ['{"x": true}', { x: 1 }],
-      ['{"x": "nan"}', { x: NaN }],
-      ["{}", {}],
-      ['"{}"', refused("dict_type")],
-      ["[]", refused("dict_type")],
-    ];
-    for (const [form, expected] of position)
-      expect(await outcome("pw_act", requiredBase("pw_act"), "position", form), form).toStrictEqual(expected);
-    const env: Table = [
-      ['{"A": "1", "B": true}', { A: "1", B: true }],
-      ['{"A": null}', { A: null }],
-      ['{"A": [1]}', { A: [1] }],
-    ];
-    for (const [form, expected] of env)
-      expect(
-        await outcome("skill_run_script", requiredBase("skill_run_script"), "env", form),
-        form,
-      ).toStrictEqual(expected);
-    for (const [form, expected] of [
-      ['[1, [2], {"a": 3}, null, true]', [1, [2], { a: 3 }, null, true]],
-      ['"a"', refused("list_type")],
-    ] as const)
-      expect(
-        await outcome("skill_run_script", requiredBase("skill_run_script"), "args", form),
-        form,
-      ).toStrictEqual(expected);
+    for (const [name, param, table] of cases)
+      for (const [form, expected] of table)
+        expect(
+          await outcomeNow(name, requiredBase(name), param, form),
+          `${name}.${param} = ${form}`,
+        ).toStrictEqual(expected);
   });
 
   it("unknown arguments are refused by every tool, and a missing required argument too", async () => {
     for (const name of OWN_TOOLS) {
       const base = requiredBase(name);
-      expect(refusedTypes(await call(name, withParam(base, "zz_unknown", "1"))), name).toStrictEqual(
-        refused("unexpected_keyword_argument"),
-      );
+      const unknown = await call(name, withParam(base, "zz_unknown", "1"));
+      expect("error" in unknown ? unknown.error : "accepted", name).toContain("zz_unknown: unknown argument");
       const required = ((DEFINITIONS.get(name)?.definition["inputSchema"] as Dict)["required"] ??
         []) as string[];
       for (const k of required) {
         const rest = JSON.stringify(
           Object.fromEntries(Object.entries(JSON.parse(base) as Dict).filter(([key]) => key !== k)),
         );
-        const types = refusedTypes(await call(name, rest)).refused;
-        expect(types.length, `${name} without ${k}`).toBe(1);
-        expect(types[0]).toMatch(/^missing_(keyword_only_)?argument$/u);
+        const r = await call(name, rest);
+        expect("error" in r ? r.error : "accepted", `${name} without ${k}`).toContain(`${k}: required`);
       }
     }
   });
 
-  it("the raw form of the arguments of each family reaches its handler next to the values", async () => {
+  it("the raw form of the arguments reaches the handler next to the values", async () => {
     for (const [name, base, param, form, expected] of [
       ["git_query", requiredBase("git_query"), "max_count", "5.0", "5.0"],
       ["pw_wait", "{}", "seconds", "2.0", "2.0"],
@@ -964,7 +978,7 @@ describe("every tool of git, office, browser and skill_run", () => {
     expect(out).toStrictEqual(OWN_DEFAULTS);
   });
 
-  it("correction texts of one tool per family", async () => {
+  it("correction texts of one tool per family: the one envelope", async () => {
     const got: Record<string, string> = {};
     for (const [name, json] of [
       ["git_query", '{"repo": "r", "action": "log", "max_count": "x"}'],
@@ -974,6 +988,7 @@ describe("every tool of git, office, browser and skill_run", () => {
       ["pw_act", '{"session_id": "s", "files": "a"}'],
       ["skill_run_script", '{"name": "n", "script": "s", "env": {"A": 1}}'],
       ["docx_read", '{"path": "p", "zz": [1]}'],
+      ["docx_read", "{}"],
     ] as const) {
       const r = await call(name, json);
       got[`${name} ${json}`] = "error" in r ? r.error : "accepted";
@@ -981,11 +996,6 @@ describe("every tool of git, office, browser and skill_run", () => {
     expect(got).toStrictEqual(CORRECTION_TEXTS);
   });
 });
-
-function refusedTypes(r: { received: Received } | { error: string }): { refused: string[] } {
-  if (!("error" in r)) return { refused: [] };
-  return refused(...[...r.error.matchAll(/\[type=([a-z_]+)/gu)].map((m) => m[1] ?? ""));
-}
 
 const CHECKED_OWN = 3238;
 const OWN_DEFAULTS: Record<string, unknown> = {
@@ -1248,17 +1258,20 @@ const OWN_DEFAULTS: Record<string, unknown> = {
   skill_run_script: { name: "x", script: "x", args: null, env: null, timeout_sec: null },
 };
 const CORRECTION_TEXTS: Record<string, string> = {
-  'git_query {"repo": "r", "action": "log", "max_count": "x"}':
-    "1 validation error for call[git_query]\nmax_count\n  Input should be a valid integer, unable to parse string as an integer [type=int_parsing, input_value='x', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.13/v/int_parsing",
-  'git_query {"repo": "r", "action": "LOG"}':
-    "1 validation error for call[git_query]\naction\n  Input should be 'status', 'log', 'diff', 'show', 'blame', 'branches', 'tags', 'remotes', 'conflicts', 'grep', 'files', 'find_text', 'read' or 'repos' [type=literal_error, input_value='LOG', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.13/v/literal_error",
-  'git_commit {"repo": "r"}':
-    "1 validation error for call[git_commit]\nmessage\n  Missing required argument [type=missing_argument, input_value={'repo': 'r'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/missing_argument",
-  'pw_wait {"seconds": "abc", "zz": 1}':
-    "2 validation errors for call[wait]\nseconds\n  Input should be a valid number, unable to parse string as a number [type=float_parsing, input_value='abc', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.13/v/float_parsing\nzz\n  Unexpected keyword argument [type=unexpected_keyword_argument, input_value=1, input_type=int]\n    For further information visit https://errors.pydantic.dev/2.13/v/unexpected_keyword_argument",
-  'pw_act {"session_id": "s", "files": "a"}':
-    "1 validation error for call[act]\nfiles\n  Input should be a valid list [type=list_type, input_value='a', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.13/v/list_type",
-  'skill_run_script {"name": "n", "script": "s", "env": {"A": 1}}': "accepted",
   'docx_read {"path": "p", "zz": [1]}':
-    "1 validation error for call[docx_read]\nzz\n  Unexpected keyword argument [type=unexpected_keyword_argument, input_value=[1], input_type=list]\n    For further information visit https://errors.pydantic.dev/2.13/v/unexpected_keyword_argument",
+    '{"ok": false, "error": "invalid_argument", "message": "docx_read: zz: unknown argument (accepted: path, find, start, limit, table)", "fix": "Call docx_read again with these arguments corrected."}',
+  "docx_read {}":
+    '{"ok": false, "error": "invalid_argument", "message": "docx_read: path: required", "fix": "Call docx_read again with these arguments corrected."}',
+  'git_commit {"repo": "r"}':
+    '{"ok": false, "error": "invalid_argument", "message": "git_commit: message: required", "fix": "Call git_commit again with these arguments corrected."}',
+  'git_query {"repo": "r", "action": "LOG"}':
+    '{"ok": false, "error": "invalid_argument", "message": "git_query: action: expected one of \\"status\\", \\"log\\", \\"diff\\", \\"show\\", \\"blame\\", \\"branches\\", \\"tags\\", \\"remotes\\", \\"conflicts\\", \\"grep\\", \\"files\\", \\"find_text\\", \\"read\\", \\"repos\\", got \\"LOG\\"", "fix": "Call git_query again with these arguments corrected."}',
+  'git_query {"repo": "r", "action": "log", "max_count": "x"}':
+    '{"ok": false, "error": "invalid_argument", "message": "git_query: max_count: expected an integer, got \\"x\\"", "fix": "Call git_query again with these arguments corrected."}',
+  'pw_act {"session_id": "s", "files": "a"}':
+    '{"ok": false, "error": "invalid_argument", "message": "pw_act: files: expected a list, got \\"a\\"", "fix": "Call pw_act again with these arguments corrected."}',
+  'pw_wait {"seconds": "abc", "zz": 1}':
+    '{"ok": false, "error": "invalid_argument", "message": "pw_wait: seconds: expected a number, got \\"abc\\"; zz: unknown argument (accepted: seconds, session_id, target, selector, condition, expected_text, attribute, expected_value, max_wait_s, poll_ms)", "fix": "Call pw_wait again with these arguments corrected."}',
+  'skill_run_script {"name": "n", "script": "s", "env": {"A": 1}}':
+    '{"ok": false, "error": "invalid_argument", "message": "skill_run_script: env.A: expected text, got 1", "fix": "Call skill_run_script again with these arguments corrected."}',
 };

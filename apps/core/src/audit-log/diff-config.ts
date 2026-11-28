@@ -6,18 +6,12 @@ import { estDict, pyJsonDumps } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { masquerArgv, masquerCommandeShell } from "@elpis/security";
 
-import { estSecretMasque, MASQUE_SECRET, SECRETS_MASQUES, sameValue } from "../admin/config";
+import { estSecretMasque, isSecretKeyName, MASQUE_SECRET, MOTIF_SECRET, sameValue } from "../admin/config";
 
 export const DIFF_MAX = 50;
 /** Budget des changements sérialisés (octets UTF-8) : la ligne du journal reste sous 4096 octets avec son enveloppe. */
 export const DIFF_OCTETS_MAX = 3000;
 const LONGUEUR_MAX = 200;
-const CLES_SECRETES = new Set(SECRETS_MASQUES.map((c) => c.at(-1) ?? ""));
-const NOMS_SECRETS =
-  "password|passwd|pwd|mot_?de_?passe|secret|token|api[_-]?key|key_enc|private[_-]?key|passphrase|credential|authorization|bindpw";
-const MOTIF_SECRET = new RegExp(`${NOMS_SECRETS}|_pw$`, "iu");
-/** Nom qui finit par le nom d'un secret (`bind_password`, `api_token`, `bindDN_pw`) : toute valeur masquée ; pas `buffer_tokens` ni `token_on`. */
-const FIN_SECRETE = new RegExp(`(?:${NOMS_SECRETS}|credentials|_pw)$`, "iu");
 /** Règles sur un secret, pas un secret (`security.password_policy`) : parcourues et lisibles. */
 const REGLES = /_polic(?:y|ies)$/iu;
 /** Objets dont chaque valeur est masquée, clés lisibles (variables d'environnement, en-têtes HTTP). */
@@ -47,13 +41,13 @@ const octets = (v: unknown): number =>
   Buffer.byteLength(pyJsonDumps(v, { ensureAscii: false, sortKeys: true, separators: [",", ":"] }), "utf8");
 
 /** Clé dont la valeur est un secret : dernière clé d'un secret connu, ou nom qui ressemble à un secret. */
-const cleSecrete = (cle: string): boolean => CLES_SECRETES.has(cle) || MOTIF_SECRET.test(cle);
+const cleSecrete = (cle: string): boolean => isSecretKeyName(cle) || MOTIF_SECRET.test(cle);
 const conteneurSecrets = (cle: string | undefined): boolean =>
   cle !== undefined && CONTENEURS_SECRETS.has(cle.toLowerCase());
 
 /** Niveau de masquage d'une clé : 2 pour un secret connu, un nom qui finit par un secret ou une valeur sous `env`/`headers` ; 1 pour un nom qui contient un secret. */
 function niveauCle(cle: string, parties: readonly string[], sousConteneur: boolean): Niveau {
-  if (sousConteneur || estSecretMasque(parties) || CLES_SECRETES.has(cle) || FIN_SECRETE.test(cle)) return 2;
+  if (sousConteneur || estSecretMasque(parties) || isSecretKeyName(cle)) return 2;
   return MOTIF_SECRET.test(cle) && !REGLES.test(cle) ? 1 : 0;
 }
 

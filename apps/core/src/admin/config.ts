@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/admin/config.ts — propriété des sections de config.json et écritures champ par champ de la console (admin/config.py). */
-import { egalPy, estDict, FlottantPy, poserCle, pyJsonDumps } from "@elpis/common";
+import { copieDict, egalPy, estDict, FlottantPy, poserCle, pyJsonDumps } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { CHEMINS_SECRETS_CONFIG } from "@elpis/contracts";
 
@@ -166,11 +166,40 @@ export const SECRETS_MASQUES: readonly (readonly string[])[] = CHEMINS_SECRETS_C
 );
 export const MASQUE_SECRET = "********";
 
-/** A secret key and its colon in the text of a `config.json` that is not valid JSON. */
-const SECRET_KEY_TEXT = new RegExp(
-  `"(?:${[...new Set(SECRETS_MASQUES.map((c) => c.at(-1)))].join("|")})"\\s*:\\s*`,
-  "gu",
-);
+/** Secret names, the single list of the console masks and of the audit log. */
+const NOMS_SECRETS =
+  "password|passwd|pwd|mot_?de_?passe|secret|token|api[_-]?key|key_enc|private[_-]?key|passphrase|credential|authorization|bindpw";
+/** A key name that contains a secret name (`max_tokens` too: the audit log masks such a key's text only). */
+export const MOTIF_SECRET = new RegExp(`${NOMS_SECRETS}|_pw$`, "iu");
+/** A key name that ends with a secret name (`bind_password`, `api_token`, `bindDN_pw`); not `buffer_tokens` nor `token_on`. */
+const FIN_SECRETE = new RegExp(`(?:${NOMS_SECRETS}|credentials|_pw)$`, "iu");
+/** Last keys of the masked secrets. */
+const CLES_SECRETES: ReadonlySet<string> = new Set(SECRETS_MASQUES.map((c) => c.at(-1) ?? ""));
+
+/** A key that names a secret wherever it stands: the last key of a masked secret, or a name that ends with a secret name. */
+export const isSecretKeyName = (key: string): boolean => CLES_SECRETES.has(key) || FIN_SECRETE.test(key);
+
+/** A key and its colon in a JSON-like text (a key holding a backslash is not read). */
+const KEY_TEXT = /"([^"\\]*)"\s*:\s*/gu;
+
+/** For offsets asked in increasing order, whether each lies inside a list of the JSON-like `text` (strings skipped). */
+function listContext(text: string): (offset: number) => boolean {
+  const open: string[] = [];
+  let pos = 0;
+  let inString = false;
+  return (offset) => {
+    for (; pos < offset; pos++) {
+      const c = text[pos];
+      if (inString) {
+        if (c === "\\") pos++;
+        else if (c === '"') inString = false;
+      } else if (c === '"') inString = true;
+      else if (c === "[" || c === "{") open.push(c);
+      else if (c === "]" || c === "}") open.pop();
+    }
+    return open.includes("[");
+  };
+}
 
 /** Values that hold no secret, kept as written. */
 const EMPTY_VALUE_TEXTS: ReadonlySet<string> = new Set(['""', "null", "[]", "{}"]);
@@ -198,11 +227,14 @@ function valueEnd(text: string, start: number): number {
   return text.length;
 }
 
-/** Text of a `config.json` that is not valid JSON, with the non-empty value of every secret key masked, whatever its form. */
+/** Text of a `config.json` that is not valid JSON, with the non-empty value masked, whatever its form, of every key a masked secret ends with and, inside a list, of every secret-named key. */
 export function masquerSecretsTexte(contenu: string): string {
   let out = "";
   let from = 0;
-  for (const m of contenu.matchAll(SECRET_KEY_TEXT)) {
+  const inList = listContext(contenu);
+  for (const m of contenu.matchAll(KEY_TEXT)) {
+    const key = m[1] ?? "";
+    if (!CLES_SECRETES.has(key) && !(isSecretKeyName(key) && inList(m.index))) continue;
     const start = m.index + m[0].length;
     if (start < from) continue;
     const end = valueEnd(contenu, start);
@@ -222,14 +254,84 @@ function holdsSecret(value: unknown): boolean {
   return !estDict(value) || Object.keys(value).length > 0;
 }
 
-/** Copy where every non-empty secret, whatever its form, is `MASQUE_SECRET` (only its path is copied: floats and big integers stay intact). */
+/** Copy where every non-empty secret, whatever its form, is `MASQUE_SECRET`: at each secret path and, below a list, at each secret-named key (only what changes is copied: floats and big integers stay intact). */
 export function masquerSecrets(cfg: Dict): [Dict, boolean] {
   let sortie = cfg;
   for (const chemin of SECRETS_MASQUES) {
     const [trouve, valeur] = dig(sortie, chemin);
     if (trouve && holdsSecret(valeur)) sortie = avecValeur(sortie, chemin, MASQUE_SECRET);
   }
-  return [sortie, sortie !== cfg];
+  const shown = maskKeysInLists(sortie, false);
+  return [shown, shown !== cfg];
+}
+
+/** `value` with every secret-named key below a list masked; the same value when nothing is. */
+function maskInLists(value: unknown, inList: boolean): unknown {
+  if (Array.isArray(value)) {
+    const items = value.map((x) => maskInLists(x, true));
+    return items.some((x, i) => x !== value[i]) ? items : value;
+  }
+  return estDict(value) ? maskKeysInLists(value, inList) : value;
+}
+
+function maskKeysInLists(d: Dict, inList: boolean): Dict {
+  let copy: Dict | null = null;
+  for (const [key, x] of Object.entries(d)) {
+    const shown =
+      inList && isSecretKeyName(key) ? (holdsSecret(x) ? MASQUE_SECRET : x) : maskInLists(x, inList);
+    if (shown === x) continue;
+    copy ??= copieDict(d);
+    poserCle(copy, key, shown);
+  }
+  return copy ?? d;
+}
+
+/** Each mask below a list of `incoming` takes the value of its stored counterpart in `disk`; returns the paths of the masks that have none, left in place. */
+export function restoreListSecrets(incoming: unknown, disk: unknown, path: readonly string[]): string[][] {
+  const unmatched: string[][] = [];
+  restoreIn(incoming, disk, [...path], false, unmatched);
+  return unmatched;
+}
+
+function restoreIn(
+  incoming: unknown,
+  disk: unknown,
+  path: string[],
+  inList: boolean,
+  unmatched: string[][],
+): void {
+  if (Array.isArray(incoming)) {
+    const stored = Array.isArray(disk) ? disk : [];
+    incoming.forEach((item, i) =>
+      restoreIn(item, counterpart(incoming, i, stored), [...path, String(i)], true, unmatched),
+    );
+    return;
+  }
+  if (!estDict(incoming)) return;
+  const on = estDict(disk) ? disk : null;
+  for (const [key, x] of Object.entries(incoming)) {
+    const stored = on !== null && Object.hasOwn(on, key) ? on[key] : undefined;
+    if (!(inList && isSecretKeyName(key))) restoreIn(x, stored, [...path, key], inList, unmatched);
+    else if (x === MASQUE_SECRET) {
+      if (stored !== undefined && holdsSecret(stored)) poserCle(incoming, key, stored);
+      else unmatched.push([...path, key]);
+    }
+  }
+}
+
+/** Stored item a list item stands for: the one of the same `name` when that name is unique in both lists, else the one at the same place when both lists have the same length and it shows the same. */
+function counterpart(items: readonly unknown[], i: number, stored: readonly unknown[]): unknown {
+  const item = items[i];
+  const name = estDict(item) && Object.hasOwn(item, "name") ? item["name"] : null;
+  if (typeof name === "string" && name !== "") {
+    const named = (x: unknown): boolean => estDict(x) && Object.hasOwn(x, "name") && x["name"] === name;
+    const onDisk = stored.filter(named);
+    if (onDisk.length === 1 && items.filter(named).length === 1) return onDisk[0];
+  }
+  const same = stored[i];
+  return items.length === stored.length && sameValue(maskInLists(item, true), maskInLists(same, true))
+    ? same
+    : undefined;
 }
 
 function avecValeur(d: Dict, chemin: readonly string[], valeur: unknown): Dict {
@@ -261,6 +363,10 @@ export function cheminsGeresChanges(entrant: Dict, disque: Dict): string[] {
 /** Refus de la console pour ces clés (texte pour l'administrateur). */
 export const refusGereInstallation = (chemins: readonly string[]): string =>
   `Géré par l'installation, pas par la console : ${chemins.join(", ")}.`;
+
+/** Refusal of masked values that match no stored value (text for the administrator). */
+export const unmatchedMaskRefusal = (paths: readonly string[]): string =>
+  `Secret masqué sans valeur enregistrée correspondante, à saisir de nouveau : ${paths.join(", ")}.`;
 
 /** Chemin d'un secret masqué ? */
 export function estSecretMasque(parties: readonly string[]): boolean {

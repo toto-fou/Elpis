@@ -58,8 +58,10 @@ import {
   tropProfond,
   removePath,
   restaurerSecretsMasques,
+  restoreListSecrets,
   sameValue,
   touchesOwned,
+  unmatchedMaskRefusal,
 } from "./config";
 import { sectionDict } from "./securite";
 import { existePy } from "../appearance/skins";
@@ -148,8 +150,9 @@ function messageDe(e: unknown, chemin: string): string {
       : String(e);
 }
 
-/** Issue d'un PATCH sous verrou : fichier illisible, conflits, clés gérées par l'installation, ou nombre de champs écrits. */
-type IssuePatch = ["illisible"] | ["conflit", Dict[]] | ["gere", string[]] | ["ok", number];
+/** Outcome of a PATCH under the lock: unreadable file, conflicts, installation-managed keys, masks without a stored value, or the number of fields written. */
+type IssuePatch =
+  ["illisible"] | ["conflit", Dict[]] | ["gere", string[]] | ["unmatched", string[]] | ["ok", number];
 
 export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
   const fermerClient = dep.fermerClientCompression ?? closeEndpointClient;
@@ -325,6 +328,8 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
       const disqueLu = estDict(disque);
       if (!disqueLu) disque = {};
       avantDisque = disque as Dict;
+      const unmatched = restoreListSecrets(entrant, disque, []).map(cheminLisible);
+      if (unmatched.length) throw new HttpError(400, unmatchedMaskRefusal(unmatched));
       let texte: string;
       try {
         restaurerSecretsMasques(entrant, disque as Dict);
@@ -416,7 +421,16 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
         if (conflits.length) return ["conflit", conflits];
       }
       const vise: Dict = {};
-      for (const [parties, c] of lus) if (!veritePy(getPy(c, "delete", null))) plant(vise, parties, c["to"]);
+      const unmatched: string[] = [];
+      for (const [parties, c] of lus) {
+        if (veritePy(getPy(c, "delete", null))) continue;
+        const [trouve, actuel] = dig(d, parties);
+        unmatched.push(
+          ...restoreListSecrets(c["to"], trouve ? actuel : undefined, parties).map(cheminLisible),
+        );
+        plant(vise, parties, c["to"]);
+      }
+      if (unmatched.length) return ["unmatched", unmatched];
       const geres = cheminsGeresChanges(vise, d);
       if (geres.length) return ["gere", geres];
       // Copie relue avant modification : le journal compare les deux configs entières, secrets masqués à toute profondeur.
@@ -434,6 +448,8 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
     if (issue[0] === "illisible") throw new HttpError(500, CONFIG_ILLISIBLE);
     if (issue[0] === "gere")
       return reponseJsonPy(rep.code(400), { detail: refusGereInstallation(issue[1]), paths: issue[1] });
+    if (issue[0] === "unmatched")
+      return reponseJsonPy(rep.code(400), { detail: unmatchedMaskRefusal(issue[1]), paths: issue[1] });
     if (issue[0] === "conflit")
       return reponseJsonPy(rep.code(409), { detail: "Modifié ailleurs entre-temps.", conflicts: issue[1] });
     invalidateConfigCache();

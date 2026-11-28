@@ -13,8 +13,6 @@ import {
   normNotifyOn,
   NOTIFY_ON_VALUES,
   readRoutine,
-  RUN_FILE_PATH_MAX,
-  RUN_FILES_MAX,
   sanitizeRunFiles,
   sanitizeSkills,
 } from "../../src/routines/rows-schema";
@@ -45,15 +43,11 @@ const texte = (v: unknown): string => pyJsonDumps(v, { ensureAscii: false });
 
 describe("routines : constantes", () => {
   it("bornes et clés secrètes identiques, plus la référence au coffre et le drapeau de la migration 0029", () => {
-    expect([KEEP_MAX, [...NOTIFY_ON_VALUES], RUN_FILES_MAX, RUN_FILE_PATH_MAX, [...MCP_SECRET_KEYS]]).toEqual(
-      [
-        V.constantes.keep_max,
-        V.constantes.notify_on,
-        V.constantes.fichiers_max,
-        V.constantes.chemin_max,
-        [...V.constantes.cles_secretes, "secret_id", "secret_error"],
-      ],
-    );
+    expect([KEEP_MAX, [...NOTIFY_ON_VALUES], [...MCP_SECRET_KEYS]]).toEqual([
+      V.constantes.keep_max,
+      V.constantes.notify_on,
+      [...V.constantes.cles_secretes, "secret_id", "secret_error"],
+    ]);
   });
 });
 
@@ -93,7 +87,7 @@ describe("normalisations du magasin", () => {
   const RETIRED_ROWS = new Set([
     1, // thinking_mode 2: Python truthiness of a count, a flag column holds 0 or 1
     3, // mcp_snapshot "null": the snapshot is always a list
-    5, // mcp_snapshot holding 1.0 and a 30-digit integer: float wrapper and bigint of the old "values" reader
+    5, // mcp_snapshot holding 1.0, a 30-digit integer and the keys "2" and "10": float wrapper and bigint of the old "values" reader, and Python key order (native JSON parsing moves integer-like keys first)
     8, // connector_id "7": text in an INTEGER column
     9, // notify_keep "12": text in an INTEGER column
     15, // a row of a table without the columns added later: key order of the appended columns

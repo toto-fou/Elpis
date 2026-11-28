@@ -25,6 +25,7 @@ import {
   readRunningCount,
   sanitizeRunFiles,
   sanitizeSkills,
+  wholeCount,
 } from "./rows-schema";
 import type { LastRun, Routine, RoutineRun } from "./rows-schema";
 
@@ -60,12 +61,6 @@ function maintenant(): number {
 }
 
 const dumps = (v: unknown): string => pyJsonDumps(v, { ensureAscii: false });
-
-/** A usage figure written to a run: a whole number of at least 0; a figure that is not a finite number is 0, so closing a run never fails on it. */
-function wholeCount(n: number | undefined): number {
-  if (n === undefined || !Number.isFinite(n)) return 0;
-  return Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Math.trunc(n)));
-}
 
 /** Titre d'une notification de fin de run : source unique de l'émetteur et du renommage. */
 export function routineNotificationTitle(

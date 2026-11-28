@@ -216,22 +216,22 @@ describe.each(MOTEURS)("familles todo et memory servies en processus (%s)", (mot
     expect(await getChatTodos(t.base, uid, "c1")).toEqual(avant);
   });
 
-  it("arguments validés comme pydantic avant l'appel : refus rendu en isError, rien d'écrit", async () => {
+  it("arguments lus par le schéma de l'outil avant l'appel : refus rendu en isError, rien d'écrit", async () => {
     const avant = await getChatTodos(t.base, uid, "c1");
     for (const [args, fragment] of [
-      [{ todos: "x" }, "Input should be a valid list"],
-      [{ todos: [5] }, "Input should be a valid dictionary or instance of TodoItem"],
-      [{ todos: [{ content: "a", status: 1 }] }, "Input should be a valid string"],
-      [{}, "Missing required argument"],
-      [{ todos: [], extra: 1 }, "Unexpected keyword argument"],
+      [{ todos: "x" }, "todos: expected a list"],
+      [{ todos: [5] }, "todos.0: expected a task"],
+      [{ todos: [{ content: "a", status: 1 }] }, "todos.0.status: expected text"],
+      [{}, "todos: required"],
+      [{ todos: [], extra: 1 }, "extra: unknown argument"],
     ] as const) {
       const r = await appeler("elpis-todo", "todowrite", args as Dict);
       expect(r["isError"], JSON.stringify(args)).toBe(true);
       expect(texteDe(r)).toContain(fragment);
-      expect(texteDe(r)).toContain("validation error");
+      expect(texteDe(r)).toContain("invalid_argument");
     }
     const r = await appeler("elpis-memory", "session_search", { query: "x", limit: "abc" });
-    expect(texteDe(r)).toContain("unable to parse string as an integer");
+    expect(texteDe(r)).toContain("limit: expected an integer");
     expect(await getChatTodos(t.base, uid, "c1")).toEqual(avant);
   });
 
@@ -264,7 +264,7 @@ describe.each(MOTEURS)("familles todo et memory servies en processus (%s)", (mot
     expect(readFileSync(join(dossier, "mem", "alice", "memory", "USER.md"), "utf8")).toContain("Sans nom");
     const rejet = await appeler("elpis-memory", "memory", { action: "frobnicate", store: "memory" });
     expect(rejet["isError"]).toBe(true);
-    expect(texteDe(rejet)).toContain("Input should be 'add', 'replace', 'remove' or 'rewrite'");
+    expect(texteDe(rejet)).toContain('action: expected one of "add", "replace", "remove", "rewrite"');
   });
 
   it("session_search : extraits du compte seulement, lecture par ref, requête vide, limite en chaîne", async () => {
@@ -304,7 +304,7 @@ describe.each(MOTEURS)("familles todo et memory servies en processus (%s)", (mot
     const requete = (rang: number, total: number): string =>
       Array.from({ length: total }, (_, i) => (i === rang ? "déploiement" : `mot${i}`)).join(" ");
     const chercher = (query: string): Promise<Dict> =>
-      sessionSearch(dep, { username: "alice", chatId: "" }, { query });
+      sessionSearch(dep, { username: "alice", chatId: "" }, { query, limit: 5, ref: null });
     const trouve = await chercher(requete(MAX_MOTS_REQUETE - 1, 6000));
     expect(trouve["count"]).toBe(2);
     const perdu = await chercher(requete(MAX_MOTS_REQUETE, 6000));
@@ -346,7 +346,7 @@ describe.each(MOTEURS)("familles todo et memory servies en processus (%s)", (mot
       await executerOutilMcp(outils, "memory", { action: "add" }, { meta, timeoutS: 30 }),
     ) as Dict;
     expect(refus["ok"]).toBe(false);
-    expect(String(refus["error"])).toContain("validation error");
+    expect(String(refus["error"])).toBe("invalid_argument");
     expect(toolTraits("todowrite")).toMatchObject({ serial: true, replaySafe: true, mutates: true });
     expect(toolTraits("memory")).toMatchObject({ serial: true, replaySafe: false, mutates: true });
     expect(toolTraits("session_search")).toMatchObject({ readOnly: true, mutates: false });

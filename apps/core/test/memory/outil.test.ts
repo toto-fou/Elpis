@@ -12,12 +12,12 @@ import { surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
+import { parseToolArguments } from "@elpis/mcp-tools";
 
 import { StoreBusyError } from "../../src/memory/magasin";
 import type { MarkdownStore } from "../../src/memory/magasin";
 import * as memoryJournal from "../../src/memory/journal";
 import {
-  asEnum,
   fmtEntry,
   identiteMemoire,
   isoDay,
@@ -26,9 +26,12 @@ import {
   sessionSearch,
   safeChatIdOutil,
   safeUsernameOutil,
-  unquote,
 } from "../../src/memory/outil";
-import type { DependancesMemoire } from "../../src/memory/outil";
+import {
+  memoryArgumentsSchema,
+  sessionSearchArgumentsSchema,
+} from "../../src/memory/memory-arguments-schema";
+import type { ArgsMemoire, ArgsSessionSearch, DependancesMemoire } from "../../src/memory/outil";
 import { storeFor } from "../../src/memory/portee";
 import { astral, lireVecteurs } from "../vecteurs-moteur";
 import { sansCompteurs } from "./aides-astral";
@@ -60,8 +63,6 @@ const V = lireVecteurs<{
   journaux: Record<string, string[]>;
   audits: Record<string, string[]>;
   aides: {
-    unquote: { entree: unknown; sortie: string }[];
-    as_enum: { entree: unknown; choix: string[]; defaut: string | null; sortie: string | null }[];
     noms: { entree: string | null; outil: string; sandbox: string }[];
     chats: { entree: string | null; outil: string; toolkit: string }[];
     fmt_entry: { id: string; texte: unknown; sortie: string }[];
@@ -87,6 +88,29 @@ async function lignes(chemin: string): Promise<string[]> {
     .map((l) => l.replace(/"ts": -?[0-9][0-9.e+-]*/u, '"ts": 0').replace(/"op": "[^"]*"/u, '"op": "OP"'));
 }
 
+/** Steps of the vectors that pin a tolerance of the function called directly (a value read after case folding or unquoting, a text, a number or a boolean standing for another type), refused or read otherwise by the tool schema: not replayed. */
+const RETIRED_STEPS: ReadonlySet<number> = new Set([12, 13, 16, 51, 52, 53, 54, 59, 63, 85, 86, 87, 88, 89]);
+
+/** Steps that wrote with such a tolerance: replayed with the exact form the schema accepts, the state they leave is the same. */
+const EXACT_FORMS: Readonly<Record<number, Record<string, unknown>>> = {
+  2: { store: "user" },
+  14: { action: "add", store: "memory" },
+  15: { action: "add", store: "user" },
+  17: { store: "memory" },
+};
+
+function memoryArgs(args: Record<string, unknown>, step: number): ArgsMemoire {
+  const r = parseToolArguments("memory", memoryArgumentsSchema, { ...args, ...EXACT_FORMS[step] });
+  if (!r.ok) throw new Error(JSON.stringify(r.refusal));
+  return r.value;
+}
+
+function searchArgs(args: Record<string, unknown>): ArgsSessionSearch {
+  const r = parseToolArguments("session_search", sessionSearchArgumentsSchema, args);
+  if (!r.ok) throw new Error(JSON.stringify(r.refusal));
+  return r.value;
+}
+
 describe("outils memory et session_search rejoués sur les vecteurs Python", () => {
   let t: BaseDeTest;
   let racine: string;
@@ -109,6 +133,7 @@ describe("outils memory et session_search rejoués sur les vecteurs Python", () 
     for (const [i, e] of V.spec.etapes.entries()) {
       const attendu = V.etapes[i];
       if (!attendu) throw new Error(`étape ${i} absente du vecteur`);
+      if (RETIRED_STEPS.has(i)) continue;
       const identite = { username: e.meta.username || "guest", chatId: e.meta.chat_id || "" };
       const infos: string[] = [];
       let dump: Record<string, unknown>;
@@ -138,7 +163,7 @@ describe("outils memory et session_search rejoués sur les vecteurs Python", () 
               throw new Error("boom");
             };
           }
-          dump = await memory(dep, identite, e.args);
+          dump = await memory(dep, identite, memoryArgs(e.args, i));
         } else {
           dump = await sessionSearch(
             {
@@ -150,7 +175,7 @@ describe("outils memory et session_search rejoués sur les vecteurs Python", () 
               },
             },
             identite,
-            e.args,
+            searchArgs(e.args),
           );
         }
       } finally {
@@ -203,12 +228,6 @@ describe("outils memory et session_search rejoués sur les vecteurs Python", () 
 });
 
 describe("aides des outils (vecteurs Python)", () => {
-  it("unquote et as_enum du toolkit", () => {
-    for (const c of V.aides.unquote) expect(unquote(c.entree), JSON.stringify(c.entree)).toBe(c.sortie);
-    for (const c of V.aides.as_enum)
-      expect(asEnum(c.entree, c.choix, c.defaut), JSON.stringify([c.entree, c.defaut])).toBe(c.sortie);
-  });
-
   it("noms de compte et de chat : memory_tools d'abord comme Python, puis la chaîne complète get_username → _identity", async () => {
     for (const n of V.aides.noms) {
       expect(safeUsernameOutil(n.entree), String(n.entree)).toBe(n.outil);
@@ -222,12 +241,6 @@ describe("aides des outils (vecteurs Python)", () => {
         safeChatIdOutil(c.toolkit),
       );
     }
-  });
-
-  it("unquote traite 20 000 couches de guillemets sans ralentir (linéaire en la longueur)", () => {
-    const couches = '"'.repeat(20_000);
-    expect(unquote(`${couches}x${couches}`)).toBe("x");
-    expect(unquote(`${couches}`)).toBe("");
   });
 
   it("_fmt_entry et _iso_day", () => {
@@ -269,7 +282,7 @@ describe("droits sur un autre compte", () => {
     },
   });
 
-  it("memory écrit chez le compte de l'identité, jamais chez celui que les arguments désignent", async () => {
+  it("memory écrit chez le compte de l'identité ; les arguments qui désignent un compte sont refusés par le schéma", async () => {
     const piege = {
       action: "add",
       store: "memory",
@@ -280,10 +293,12 @@ describe("droits sur un autre compte", () => {
       scope: "bob",
       chat_id: "d1",
     };
+    const refus = parseToolArguments("memory", memoryArgumentsSchema, piege);
+    expect(refus.ok ? "" : String(refus.refusal["message"])).toContain("username: unknown argument");
     const r = await memory(
       { racine, limites: () => [2200, 1375] },
       { username: "alice", chatId: "c1" },
-      piege,
+      memoryArgs({ action: "add", store: "memory", content: "note d'alice" }, -1),
     );
     expect(r["ok"]).toBe(true);
     expect(await readFile(path.join(racine, "alice", "memory", "MEMORY.md"), "utf8")).toBe("note d'alice");
@@ -295,7 +310,7 @@ describe("droits sur un autre compte", () => {
       const r = await memory(
         { racine, limites: () => [2200, 1375] },
         { username, chatId: "" },
-        { action: "add", store: "user", content: "x" },
+        memoryArgs({ action: "add", store: "user", content: "x" }, -1),
       );
       expect(r["ok"], username).toBe(true);
     }
@@ -303,32 +318,63 @@ describe("droits sur un autre compte", () => {
   });
 
   it("session_search ne lit que les messages du compte de l'identité, ref d'un autre compte compris", async () => {
-    const piege = { query: "café", username: "bob", user_id: 2, ref: undefined };
-    const alice = await sessionSearch(dep(), { username: "alice", chatId: "c1" }, piege);
+    const piege = { query: "café", username: "bob", user_id: 2 };
+    const refus = parseToolArguments("session_search", sessionSearchArgumentsSchema, piege);
+    expect(refus.ok).toBe(false);
+    const alice = await sessionSearch(
+      dep(),
+      { username: "alice", chatId: "c1" },
+      searchArgs({ query: "café" }),
+    );
     const refs = (alice["matches"] as { ref: number }[]).map((m) => m.ref);
     expect(refs).toEqual([4]);
-    const bob = await sessionSearch(dep(), { username: "bob", chatId: "d1" }, { query: "café" });
+    const bob = await sessionSearch(dep(), { username: "bob", chatId: "d1" }, searchArgs({ query: "café" }));
     expect((bob["matches"] as { ref: number }[]).map((m) => m.ref)).toEqual([9]);
-    const pieges = { ref: 9, username: "bob" };
-    const lecture = await sessionSearch(dep(), { username: "alice", chatId: "c1" }, pieges);
+    const lecture = await sessionSearch(dep(), { username: "alice", chatId: "c1" }, searchArgs({ ref: 9 }));
     expect(lecture).toMatchObject({ ok: false, error: "unknown_ref" });
-    const sienne = await sessionSearch(dep(), { username: "bob", chatId: "d1" }, { ref: 9 });
+    const sienne = await sessionSearch(dep(), { username: "bob", chatId: "d1" }, searchArgs({ ref: 9 }));
     expect(sienne).toMatchObject({ ok: true, count: 1 });
   });
 
-  it("ref et limit hors de la plage sûre (entiers Python) : ref inconnue citée en entier, limit bornée", async () => {
+  it("ref et limit hors de la plage : ref inconnue citée en entier, limit bornée ; au-delà de 2^53 le schéma refuse", async () => {
     const d = dep();
     const identite = { username: "alice", chatId: "c1" };
-    const grande = 10n ** 20n;
-    const lecture = await sessionSearch(d, identite, { query: "nginx", ref: grande });
+    const lecture = await sessionSearch(d, identite, searchArgs({ query: "nginx", ref: 10 ** 15 }));
     expect(lecture).toMatchObject({
       ok: false,
       error: "unknown_ref",
-      message: "no passage with ref 100000000000000000000",
+      message: "no passage with ref 1000000000000000",
     });
-    const haut = await sessionSearch(d, identite, { query: "plafond", limit: grande });
+    const haut = await sessionSearch(d, identite, searchArgs({ query: "plafond", limit: 10 ** 15 }));
     expect(haut["count"]).toBe(20);
-    const bas = await sessionSearch(d, identite, { query: "plafond", limit: -grande });
+    const bas = await sessionSearch(d, identite, searchArgs({ query: "plafond", limit: -(10 ** 15) }));
     expect(bas["count"]).toBe(1);
+    for (const args of [{ ref: 10n ** 20n }, { limit: 10n ** 20n }])
+      expect(parseToolArguments("session_search", sessionSearchArgumentsSchema, args).ok).toBe(false);
+  });
+
+  it("rows of the vectors that the tool schema refuses or reads otherwise", () => {
+    for (const args of [
+      { action: "memorize", store: "memory" },
+      { action: null, store: "memory" },
+      { action: "re-place", store: "memory" },
+      { query: "nginx", limit: true },
+      { query: "nginx", limit: 2.5 },
+      { query: "nginx", limit: null },
+      { query: null },
+      { query: 5 },
+      { ref: 2.5, query: "nginx" },
+      { ref: true, query: "nginx" },
+    ])
+      expect(
+        parseToolArguments(
+          "action" in args ? "memory" : "session_search",
+          "action" in args ? memoryArgumentsSchema : sessionSearchArgumentsSchema,
+          args,
+        ).ok,
+        JSON.stringify(args),
+      ).toBe(false);
+    expect(searchArgs({ query: "nginx", limit: "7" }).limit).toBe(7);
+    expect(searchArgs({ query: "nginx", ref: "3" }).ref).toBe(3);
   });
 });

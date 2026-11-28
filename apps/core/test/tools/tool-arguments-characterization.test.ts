@@ -7,7 +7,7 @@ import type { AddressInfo } from "node:net";
 import type { Dict } from "@elpis/common";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import { ResultatBrut, ServeurOutils, ServiceMcpHttp } from "@elpis/mcp-tools";
-import type { ContexteAppel, DefinitionOutil } from "@elpis/mcp-tools";
+import type { ContexteAppel, ToolDefinition } from "@elpis/mcp-tools";
 import Fastify from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -172,7 +172,7 @@ const database = ouvrirBaseDeTest("sqlite");
 let received: { values: Dict; raw: Dict } | null = null;
 const written: unknown[] = [];
 const server = new ServeurOutils({ version: "0", limiteDebit: null, limiteConcurrence: null });
-const capture = (d: DefinitionOutil): DefinitionOutil => ({
+const capture = (d: ToolDefinition): ToolDefinition => ({
   ...d,
   traiter: (values: Dict, _ctx: ContexteAppel, raw: Dict) => {
     received = { values, raw };

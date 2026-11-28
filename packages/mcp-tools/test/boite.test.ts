@@ -8,9 +8,7 @@ import { ErreurPython } from "@elpis/common";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
-  asBool,
   asEnum,
-  asInt,
   asList,
   asStr,
   brancherSurchargesErreurs,
@@ -170,10 +168,6 @@ describe("tolérance d'entrée (vecteurs)", () => {
     const v = detaguer(q.v);
     rejouer(() => unquote(v), q.unquote, "unquote");
     rejouer(() => asStr(v, "def"), q.as_str, "as_str");
-    rejouer(() => asInt(v, -1), q.as_int, "as_int");
-    rejouer(() => asInt(v), q.as_int_none, "as_int sans défaut");
-    rejouer(() => asBool(v), q.as_bool, "as_bool");
-    rejouer(() => asBool(v, true), q.as_bool_vrai, "as_bool vrai");
     rejouer(() => asList(v), q.as_list, "as_list");
     CHOIX.forEach((c, i) => {
       rejouer(() => asEnum(v, c, "def"), q.as_enum[i] as Essai, `as_enum ${i}`);

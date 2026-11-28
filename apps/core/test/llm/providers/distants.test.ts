@@ -136,7 +136,7 @@ describe("OpenAI-compatible (vecteurs Python)", () => {
     // Retired rows: a sampling value written as text or as a boolean.
     for (const c of V.openai.distant.filter(
       (r) =>
-        !Object.entries(r.entree as Record<string, unknown>).some(
+        !Object.entries((r.entree ?? {}) as Record<string, unknown>).some(
           ([k, v]) => ALLOWED_SAMPLING_KEYS.has(k) && hasNonNumber(v),
         ),
     ))

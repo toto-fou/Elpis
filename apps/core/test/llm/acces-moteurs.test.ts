@@ -96,27 +96,17 @@ describe("vecteurs Python", () => {
     for (const { key, ...attendu } of V.cles.filter((r) => !/\d{16}/.test(String(r.key))))
       expect(await issue(() => parseKey(key)), JSON.stringify(key).slice(0, 40)).toEqual(attendu);
     expect(parseKey("conn:012")).toEqual(["conn", 12]);
+    expect(parseKey("3")).toBeNull();
     expect(parseKey(`conn:${String.fromCodePoint(0x661, 0x662)}`)).toBeNull();
   });
 
-  it("connector_key", async () => {
-    // Retired: a boolean, a fractional or negative number, "1_0" and non-ASCII digits as connector ids; errors are native TypeErrors.
+  it("connector_key", () => {
+    // Retired rows: identifiers that are text, booleans, fractional or negative numbers, and the errors Python raised for them (the key is built from a number).
     for (const c of V.connector_key.filter(
-      (r) =>
-        "erreur" in r ||
-        (typeof r.id === "number" && Number.isInteger(r.id) && r.id >= 0) ||
-        (typeof r.id === "string" && /^\s*\d+\s*$/.test(r.id)),
-    )) {
-      const { id, ...attendu } = c;
-      if ("erreur" in c) {
-        expect(() => connectorKey(id), JSON.stringify(id)).toThrow(TypeError);
-        continue;
-      }
-      const r = await issue(() => connectorKey(id));
-      expect("erreur" in r ? { erreur: r.erreur } : r, JSON.stringify(id)).toEqual(
-        "erreur" in attendu ? { erreur: attendu.erreur } : attendu,
-      );
-    }
+      (r): r is typeof r & { valeur: string } =>
+        typeof r.id === "number" && Number.isInteger(r.id) && r.id >= 0,
+    ))
+      expect(connectorKey(Number(c.id)), JSON.stringify(c.id)).toBe(c.valeur);
   });
 
   it("normalize_engine_keys sans contrôle d'existence : dédoublonnage, « conn:012 » → « conn:12 », refus groupés", async () => {

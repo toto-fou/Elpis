@@ -138,8 +138,8 @@ describe("connector row resolved to a target", () => {
       );
   });
 
-  it("no row, an empty row", async () => {
+  // Retired row: an empty object standing for "no row"; the reader returns `null` when there is none.
+  it("no row", async () => {
     expect(await resolveRow(null)).toEqual({ unavailable: "missing" });
-    expect(await resolveRow({})).toEqual({ providerType: "generic", model: "", baseUrl: "", connectorId: 1 });
   });
 });

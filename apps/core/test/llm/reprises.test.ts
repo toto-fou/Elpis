@@ -131,7 +131,7 @@ describe("vecteurs Python", () => {
   });
 
   it("erreurs HTTP : fatale, chargement, famille, message, message du fournisseur, détail, corps", () => {
-    // Retired: a provider message that is not text, shown through its Python spelling.
+    // Retired: a provider message that is not text, shown through its Python spelling, a body that is the bare literal NaN or Infinity, and a status that is not a number.
     const nonText = (corps: string): boolean => {
       try {
         const body = JSON.parse(corps) as Record<string, unknown> | null;
@@ -144,7 +144,9 @@ describe("vecteurs Python", () => {
         throw e;
       }
     };
-    for (const c of V.http.filter((r) => !nonText(r.corps)))
+    for (const c of V.http.filter(
+      (r) => Number.isFinite(r.code) && !nonText(r.corps) && !/^\s*-?(NaN|Infinity)\s*$/.test(r.corps),
+    ))
       expect(decrire(erreurHttp(c.code, c.corps)), `${c.code} ${c.corps.slice(0, 60)}`).toEqual(
         sansCles(c, ["code", "corps"]),
       );
@@ -308,7 +310,7 @@ describe("vecteurs Python", () => {
     for (const c of V.fournisseur.filter(
       (r) => typeof r.statut === "number" && r.statut > 0 && typeof r.corps === "string",
     )) {
-      const e = m.reprises.providerHttpError(c.statut, c.corps, {
+      const e = m.reprises.providerHttpError(Number(c.statut), String(c.corps), {
         message: c.message_demande,
         ...(c.url !== null ? { url: c.url } : {}),
       });

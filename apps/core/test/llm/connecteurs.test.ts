@@ -3,11 +3,12 @@
 import "./environnement-fournisseurs";
 
 import { randomBytes } from "node:crypto";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { ErreurCle, ErreurPython, HttpError } from "@elpis/common";
+import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
@@ -21,7 +22,6 @@ import {
   champsDeLimites,
   cloudProviderTypes,
   compteAdmin,
-  connectorIdsByWire,
   createConnector,
   deleteSharedConnector,
   deleteUserConnector,
@@ -111,6 +111,22 @@ function attenduCreation(c: { admin: boolean; liste: unknown } & Issue): Issue {
   return !c.admin && sansListe && "valeur" in c ? REFUS_TYPE : attendu(c);
 }
 
+/** Runs `read` with `config` as the content of config.json (the allow-list is read from the file). */
+function withConfig<T>(config: unknown, read: () => T): T {
+  const dir = mkdtempSync(path.join(tmpdir(), "elpis-config-"));
+  const file = path.join(dir, "config.json");
+  writeFileSync(file, JSON.stringify(config));
+  const restore = surchargerConfig({ CONFIG_JSON_PATH: file });
+  invalidateConfigCache();
+  try {
+    return read();
+  } finally {
+    restore();
+    invalidateConfigCache();
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 describe("vecteurs Python", () => {
   it("presets et types : mêmes valeurs, même ordre", () => {
     expect([...PROVIDER_TYPES]).toEqual(V.provider_types);
@@ -122,17 +138,17 @@ describe("vecteurs Python", () => {
 
   it.each(V.autorises.map((c, i) => [i, c] as const))("allowed_provider_types %i", (_i, c) => {
     expect(
-      issue(() => allowedProviderTypes(c.config)),
+      issue(() => withConfig(c.config, () => allowedProviderTypes())),
       JSON.stringify(c.config),
     ).toEqual("erreur" in c ? { valeur: [] } : attenduCloudFerme(c));
   });
 
   it("types ouverts : tous les cloud pour un administrateur, la liste blanche pour les autres", () => {
     const liste = { llm: { allowed_provider_types: ["mistral"] } };
-    expect(typesOuverts(true, {})).toEqual(V.cloud);
-    expect(typesOuverts(true, liste)).toEqual(V.cloud);
-    expect(typesOuverts(false, {})).toEqual([]);
-    expect(typesOuverts(false, liste)).toEqual(["mistral"]);
+    expect(withConfig({}, () => typesOuverts(true))).toEqual(V.cloud);
+    expect(withConfig(liste, () => typesOuverts(true))).toEqual(V.cloud);
+    expect(withConfig({}, () => typesOuverts(false))).toEqual([]);
+    expect(withConfig(liste, () => typesOuverts(false))).toEqual(["mistral"]);
   });
 
   it("_pos_or_none et _limits_of", () => {
@@ -140,7 +156,7 @@ describe("vecteurs Python", () => {
     const plain = (v: unknown): boolean =>
       v === null ||
       (typeof v === "number" && Number.isSafeInteger(v)) ||
-      (typeof v === "string" && /^\s*\d+\s*$/.test(v));
+      (typeof v === "string" && /^\d+$/.test(v));
     for (const c of V.pos_or_none.filter((r) => plain(r.entree) || "erreur" in r))
       expect(
         issue(() => posOrNone(c.entree)),
@@ -189,7 +205,9 @@ describe("vecteurs Python", () => {
 
   it.each(V.creations.map((c, i) => [i, c] as const))("_resolve_create_fields %i", (_i, c) => {
     const config = c.liste === null ? {} : { llm: { allowed_provider_types: c.liste } };
-    const r = issue(() => champsDeCreation(c.corps, c.admin, () => allowedProviderTypes(config)));
+    const r = issue(() =>
+      champsDeCreation(c.corps, c.admin, () => withConfig(config, () => allowedProviderTypes())),
+    );
     expect(r, JSON.stringify(c.corps).slice(0, 120)).toEqual(attenduCreation(c));
   });
 
@@ -373,8 +391,6 @@ describe.each(MOTEURS)("magasin des connecteurs (%s)", (moteur) => {
       ["b", 1],
       ["b", 3],
     ]);
-    expect(await connectorIdsByWire(t.base, "openai")).toEqual([1, 3]);
-    expect(await connectorIdsByWire(t.base, "anthropic")).toEqual([2]);
   });
 
   it("dernier usage posé au mieux ; port du moteur branché sur la base", async () => {

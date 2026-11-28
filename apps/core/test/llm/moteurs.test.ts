@@ -160,14 +160,11 @@ describe("vecteurs Python de llm_core/engines.py et llm_core/_target.py", () => 
     // Retired: a sign, "_", non-ASCII digits or an integer beyond 2^53 in a key read as a number by Python's int().
     for (const c of v.cles.filter((r) => !/[+_]|\P{ASCII}|\d{16}/u.test(r.key ?? "")))
       expect(parseEngineKey(c.key), String(c.key)).toEqual(c.valeur);
-    // Retired: a boolean, a fractional or negative number, "1_0" and non-ASCII digits as identifiers; the remaining errors are native TypeErrors.
-    const plainId = (id: unknown): boolean =>
-      (typeof id === "number" && Number.isInteger(id) && id >= 0) ||
-      (typeof id === "string" && /^\s*\d+\s*$/.test(id));
-    for (const c of v.connector_key) {
-      if ("erreur" in c) expect(() => connectorKey(c.id), String(c.id)).toThrow(TypeError);
-      else if (plainId(c.id)) rejouer(() => connectorKey(c.id), c, String(c.id));
-    }
+    // Retired: identifiers that are text, booleans, fractional or negative numbers, and the errors raised for them (the key is built from a number).
+    for (const c of v.connector_key.filter(
+      (r) => typeof r.id === "number" && Number.isInteger(r.id) && r.id >= 0,
+    ))
+      rejouer(() => connectorKey(c.id as number), c, String(c.id));
     for (const c of v.base_root) expect(baseRoot(c.url), String(c.url)).toBe(c.racine);
   });
 
@@ -278,7 +275,8 @@ describe("vecteurs Python de llm_core/engines.py et llm_core/_target.py", () => 
       providerType: "vllm",
       label: "s",
     });
-    for (const c of v.courants) {
+    // Retired rows: a connector id written as text (the target carries a number).
+    for (const c of v.courants.filter((r) => typeof r.cible?.["connector_id"] !== "string")) {
       const cible = c.cible === null ? null : new LlmTarget(champs(c.cible));
       if (c.cible?.["connector_id"] === "x" && c.mode !== "surcharge") {
         // Deliberate divergence from the Python oracle: an unresolvable engine refuses the turn instead of using the built-in one.

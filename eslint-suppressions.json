@@ -4149,11 +4149,6 @@
       "count": 1
     }
   },
-  "packages/security/src/mots-de-passe.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
   "packages/security/test/aides.ts": {
     "elpis/no-python-shim": {
       "count": 1

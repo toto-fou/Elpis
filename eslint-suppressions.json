@@ -3176,7 +3176,7 @@
   },
   "packages/browser/src/client.ts": {
     "elpis/no-python-shim": {
-      "count": 8
+      "count": 7
     }
   },
   "packages/browser/src/index.ts": {
@@ -3716,7 +3716,7 @@
   },
   "packages/db/src/demarrage.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 1
     }
   },
   "packages/db/src/index.ts": {
@@ -3861,7 +3861,7 @@
   },
   "packages/locks/src/distants.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 1
     }
   },
   "packages/locks/src/index.ts": {
@@ -3871,7 +3871,7 @@
   },
   "packages/locks/src/verrou.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 4
     }
   },
   "packages/locks/test/verrou.test.ts": {
@@ -3981,7 +3981,7 @@
   },
   "packages/mcp/src/pool.ts": {
     "elpis/no-python-shim": {
-      "count": 6
+      "count": 1
     }
   },
   "packages/mcp/src/schema-json.ts": {
@@ -3991,7 +3991,7 @@
   },
   "packages/mcp/src/serveurs.ts": {
     "elpis/no-python-shim": {
-      "count": 12
+      "count": 11
     }
   },
   "packages/mcp/test/aides.ts": {
@@ -4191,7 +4191,7 @@
   },
   "packages/skills/src/frontmatter.ts": {
     "elpis/no-python-shim": {
-      "count": 7
+      "count": 4
     }
   },
   "packages/skills/src/index.ts": {

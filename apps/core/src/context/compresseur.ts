@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/context/compresseur.ts — compaction de conversation : résumé ancré par LLM, compaction partielle, gardes, événements et état. */
-import { arrondiPy, bestEffort, estDict, reprPy } from "@elpis/common";
+import { arrondiPy, bestEffort, estDict } from "@elpis/common";
 import { config, reloadCompressionConfigFromDisk } from "@elpis/config";
 import { neutraliserMarqueursTour } from "@elpis/security";
 import type { Dict } from "@elpis/common";
@@ -32,6 +32,7 @@ import {
 import {
   callArguments,
   callName,
+  callsOf,
   contentParts,
   hasFlag,
   isEmptyContent,
@@ -186,12 +187,13 @@ const ANCHOR_PIN_MAX_CHARS = 6000;
 const ANCHOR_FALLBACK_TEXT =
   "[SYSTEM] Mission in progress — the original request is summarized above. Continue from there.";
 
-/** Code points of a message's content as the compression statistics count them: the text, or the Python spelling of a list of parts. */
+/** Code points of a message's text as the compression statistics count them: its text content, or the text of its parts. */
 function contentChars(m: unknown): number {
   const text = textContent(m);
   if (text !== null) return Array.from(text).length;
-  const parts = contentParts(m);
-  return parts === null || parts.length === 0 ? 0 : Array.from(reprPy(parts)).length;
+  let n = 0;
+  for (const part of contentParts(m) ?? []) n += Array.from(partText(part) ?? "").length;
+  return n;
 }
 
 /** Zones (system, à résumer, transition, récents) découpées par tours. */
@@ -330,8 +332,7 @@ async function indexCoveredTurnsFts(
         if (dejaIndexees?.size && dejaIndexees.has(pruneKey(m) ?? "\0")) continue;
         rows.push(ligneSortie(uid, app, sid, now, c));
       } else if (role === "assistant") {
-        const calls = toolCallsOf(m);
-        for (const tc of Array.isArray(calls) ? calls : []) {
+        for (const tc of callsOf(m)) {
           const name = callName(tc);
           if (name === null) continue;
           const args = callArguments(tc);

@@ -64,6 +64,12 @@ export function toolCallsOf(m: unknown): readonly unknown[] | "malformed" | null
   return "malformed";
 }
 
+/** Calls of a message to read one by one: its list of calls, none when `tool_calls` is absent, empty or malformed. */
+export function callsOf(m: unknown): readonly unknown[] {
+  const calls = toolCallsOf(m);
+  return Array.isArray(calls) ? calls : [];
+}
+
 /** Text a call id or a result's `tool_call_id` is matched and keyed by: non-empty text, or a non-zero integer (an engine's id kept as sent) written as its digits; any other value is no id. */
 function idText(v: unknown): string | null {
   if (typeof v === "string") return v === "" ? null : v;

@@ -66,11 +66,11 @@ export function resolveMaxRounds(
 }
 
 /** Compactions autorisées dans UN run : le cap réglé par le compte compte dans le run, « illimité » vaut 1 000. */
-export function runCompactionBudget(autoBudget: unknown, maxRounds: number | null = null): number {
-  const base = Math.max(1, intPy(autoBudget || 1));
+export function runCompactionBudget(autoBudget: number | null, maxRounds: number | null = null): number {
+  const base = Math.max(1, Math.trunc(autoBudget || 1));
   if (maxRounds === null) return base;
-  if (intPy(maxRounds) <= 0) return Math.max(base, RUN_COMPACTION_UNBOUNDED);
-  return Math.max(base, intPy(maxRounds));
+  if (Math.trunc(maxRounds) <= 0) return Math.max(base, RUN_COMPACTION_UNBOUNDED);
+  return Math.max(base, Math.trunc(maxRounds));
 }
 
 export type ModeSeuil = "tokens" | "pct" | "auto";
@@ -98,7 +98,7 @@ export class CompactionThreshold {
   /** Seuil en tokens pour cette fenêtre, avant bornage par le plafond technique ; 0 = auto. */
   targetTokens(ctxSize: number): number {
     if (this.tokens > 0) return this.tokens;
-    if (this.pct > 0 && ctxSize > 0) return intPy((ctxSize * this.pct) / 100);
+    if (this.pct > 0 && ctxSize > 0) return Math.trunc((ctxSize * this.pct) / 100);
     return 0;
   }
 }
@@ -160,7 +160,7 @@ export function bufferTokens(ctxSize: number): number {
 
 /** Plafond technique : n_ctx − cap de génération − marge ; 0 si la fenêtre est inconnue. */
 export function usableWindow(ctxSize: number | null | undefined, thinkingMode = false): number {
-  const ctx = intPy(ctxSize || 0);
+  const ctx = Math.trunc(ctxSize || 0);
   if (ctx <= 0) return 0;
   return ctx - effectiveGenerationCap(thinkingMode, ctx) - bufferTokens(ctx);
 }
@@ -171,7 +171,7 @@ export function compactionGate(
   options: { thinkingMode?: boolean; threshold?: CompactionThreshold | null } = {},
 ): CompactionGate {
   const thr = options.threshold ?? AUTO;
-  const ctx = intPy(ctxSize || 0);
+  const ctx = Math.trunc(ctxSize || 0);
   const usable = usableWindow(ctx, options.thinkingMode ?? false);
   if (ctx <= 0 || usable <= 0) return new CompactionGate(Math.max(0, ctx), 0, 0, thr);
   const want = thr.targetTokens(ctx);
@@ -206,7 +206,7 @@ export function resumeFenetre(
   threshold: CompactionThreshold,
   compactionOn: boolean,
 ): ResumeFenetre {
-  const ctx = Math.max(0, intPy(ctxSize || 0));
+  const ctx = Math.max(0, Math.trunc(ctxSize || 0));
   const point = (thinkingMode: boolean): number =>
     compactionGate(ctx, { thinkingMode, threshold }).triggerTokens;
   return {

@@ -296,17 +296,31 @@ describe.skipIf(!PYTHON)("code outline: failures shown as an error element", () 
     }
   };
 
-  it("a YAML task or play named by a number carries the AttributeError text of the emulated re.escape", async () => {
-    const expected = [
+  it("a YAML task or play named by a number or a boolean shows that name as text", async () => {
+    expect(await outline("play.yml", "- name: 5\n  debug:\n    msg: x\n")).toEqual([
+      { kind: "task", name: "5", line: 1 },
+    ]);
+    expect(await outline("flag.yml", "- name: true\n  debug:\n    msg: x\n")).toEqual([
+      { kind: "task", name: "true", line: 1 },
+    ]);
+    expect(
+      await outline("play2.yml", "- hosts: all\n  name: 7\n  tasks:\n    - name: 1.5\n      debug: x\n"),
+    ).toEqual([
       {
-        kind: "error",
-        name: "outline_failed",
-        line: 1,
-        message: "AttributeError: 'int' object has no attribute 'translate'",
+        kind: "play",
+        name: "7",
+        line: 2,
+        children: [
+          { kind: "section", name: "tasks", line: 3, children: [{ kind: "task", name: "1.5", line: 4 }] },
+        ],
       },
-    ];
-    expect(await outline("play.yml", "- name: 5\n  debug:\n    msg: x\n")).toEqual(expected);
-    expect(await outline("play2.yml", "- hosts: 5\n  name: 7\n  tasks: []\n")).toEqual(expected);
+    ]);
+  });
+
+  it("a YAML task named by a list is an outline failure", async () => {
+    expect(await outline("list.yml", "- name: [a, b]\n  debug: x\n")).toEqual([
+      { kind: "error", name: "outline_failed", line: 1, message: "TypeError: unsupported YAML name" },
+    ]);
   });
 
   it("a YAML key that is not a scalar carries a TypeError text; duplicate keys are a yaml_error", async () => {

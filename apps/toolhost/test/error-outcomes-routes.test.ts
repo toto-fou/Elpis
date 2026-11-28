@@ -101,6 +101,17 @@ describe.skipIf(!PYTHON || trouverRuff() === null)("lint: a request field of the
   });
 });
 
+describe.skipIf(!PYTHON)("upload precheck: a per-file size that is not an integer", () => {
+  it("counts that file as 0 bytes, like a missing size", async () => {
+    const precheck = async (size: unknown): Promise<Record<string, unknown>> =>
+      JSON.parse((await post("/api/sandbox/upload-precheck", { files: [{ path: "a.txt", size }] })).text);
+    const bad = await precheck("x");
+    expect(bad).toMatchObject({ detailed: true, needed_bytes: 0 });
+    expect(await precheck(0)).toEqual(bad);
+    expect(await precheck(7)).toMatchObject({ needed_bytes: 7 });
+  });
+});
+
 describe("terminal size from a request body", () => {
   it("text that is not an integer is a 400, a missing field takes the default, a body that is no object is raised as is", () => {
     expect(lireTaille({})).toEqual([24, 80]);

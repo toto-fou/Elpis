@@ -17,7 +17,9 @@ describe("number formatters: the refusal and its text", () => {
   it("a general number that is not finite is refused with the integer-conversion text", () => {
     expect(() => fmtNumber(Number.NaN, GENERAL)).toThrow(NAN_TEXT);
     expect(() => fmtNumber(Number.POSITIVE_INFINITY, GENERAL)).toThrow(INF_TEXT);
-    expect(() => fmtNumber(Number.NEGATIVE_INFINITY, GENERAL)).toThrow("cannot convert -Infinity to an integer");
+    expect(() => fmtNumber(Number.NEGATIVE_INFINITY, GENERAL)).toThrow(
+      "cannot convert -Infinity to an integer",
+    );
   });
 
   it("a percent format prints a non-finite number instead of refusing it", () => {

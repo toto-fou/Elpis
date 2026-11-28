@@ -3,24 +3,12 @@
 import { open, readFile, stat } from "node:fs/promises";
 
 import { ligneUtilisateur } from "@elpis/auth";
-import {
-  dateHeureLocale,
-  ecrireZip,
-  ErreurPython,
-  ErreurValidation,
-  estDict,
-  HttpError,
-  lire,
-  messageErreurOs,
-  nomTypePy,
-  ouPy,
-  strPy,
-  veritePy,
-  trimChars,
-} from "@elpis/common";
-import type { Dict, ErreurPydantic } from "@elpis/common";
+import { dateHeureLocale, ecrireZip, HttpError, messageErreurOs, trimChars } from "@elpis/common";
+import { schemaCorpsPromotionSkill, schemaCorpsSkill } from "@elpis/contracts";
+import type { SkillBody } from "@elpis/contracts";
 import type { Base } from "@elpis/db";
 import type { FastifyReply, FastifyRequest } from "fastify";
+import { z } from "zod";
 
 import {
   avecVerrouEcriture,
@@ -56,17 +44,15 @@ import { splitFrontmatter, strFrontmatter, veriteFrontmatter } from "./frontmatt
 import type { Famille } from "../routes";
 import { utilisateur } from "../accounts/routes";
 import {
+  boolParam,
   contentDisposition,
-  corpsJsonValeurs,
-  entrees,
-  erreurValidation,
   lireFormulaire,
-  py,
-  repondreAnnote,
-  reponseJsonPy,
-  valeursFormulaire,
+  parseBody,
+  parseInput,
+  parseParams,
+  textParam,
 } from "@elpis/http";
-import type { ErreurPy, FichierRecu, Formulaire } from "@elpis/http";
+import type { Formulaire, ValeurFormulaire } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 import { getUsernameById } from "@elpis/auth";
 import { config, pyJoin, pyPath, realpathPy, safeSandboxName } from "@elpis/config";
@@ -86,11 +72,21 @@ interface Champs {
   domain: string;
 }
 
-type Charge = { brut: true; rawMd: string; filename: unknown } | ({ brut: false } & Champs);
+type Charge = { brut: true; rawMd: string; filename: string | null } | ({ brut: false } & Champs);
 
 const PLAFOND_LECTURE = 256 * 1024;
 const ERRNO_IGNORES = new Set(["ENOENT", "ENOTDIR", "EBADF", "ELOOP"]);
 const UTF8_REMPLACEMENT = new TextDecoder("utf-8", { ignoreBOM: true });
+
+/** A file part of a multipart form, as `lireFormulaire` gives it. */
+const receivedFile = z.object({
+  filename: z.string(),
+  contentType: z.string(),
+  chemin: z.string(),
+  taille: z.number(),
+});
+const importForm = z.object({ file: receivedFile });
+const folderForm = z.object({ files: z.array(receivedFile), paths: z.array(z.string()) });
 
 /** `_require_admin` : 403 « Admin required » hors admin. */
 async function exigerAdmin(base: Base, uid: number): Promise<void> {
@@ -98,36 +94,24 @@ async function exigerAdmin(base: Base, uid: number): Promise<void> {
   if (!moi || Number(moi.is_admin) !== 1) throw new HttpError(403, "Admin required");
 }
 
-/** `_json_body` : JSON illisible = `{}`, autre chose qu'un objet = 400. */
-function corpsObjet(req: FastifyRequest): Dict {
-  let data: unknown;
-  try {
-    data = corpsJsonValeurs(req);
-  } catch {
-    data = {};
-  }
-  if (!estDict(data)) throw new HttpError(400, "body JSON attendu");
-  return data;
-}
-
-/** `_validate_scope` : user, learned ou global (casse et blancs ignorés), 400 sinon ; une valeur non textuelle lève comme `.strip()`. */
-function scopeValide(scope: unknown, defaut = "user"): string {
-  const v = ouPy(scope, defaut);
-  if (typeof v !== "string")
-    throw new ErreurPython("AttributeError", `'${nomTypePy(v)}' object has no attribute 'strip'`);
-  const s = v.trim().toLowerCase();
+/** `_validate_scope`: user, learned or global (letter case and blanks ignored; absent or empty: `defaut`), else a 400. */
+function scopeValide(scope: string | null | undefined, defaut = "user"): string {
+  const s = (scope || defaut).trim().toLowerCase();
   if (s !== "user" && s !== "learned" && s !== "global")
     throw new HttpError(400, "scope doit être user, learned ou global");
   return s;
 }
 
-/** Paramètre de requête non déclaré (`request.query_params.get`) : la dernière valeur, `null` s'il manque. */
-function parametre(req: FastifyRequest, nom: string): string | null {
-  return entrees(req, { query: { [nom]: py.optional(py.str()).defaut(null) } }).query[nom] as string | null;
+/** Undeclared query parameters of the skill routes (the last value), `null` when absent. */
+function parametre(req: FastifyRequest, name: "scope" | "id"): string | null {
+  const { query } = parseParams(req, {
+    query: { scope: textParam().optional(), id: textParam().optional() },
+  });
+  return query[name] ?? null;
 }
 
 function nomDuChemin(req: FastifyRequest): string {
-  return entrees(req, { path: { name: py.str() } }).path.name;
+  return parseParams(req, { path: { name: textParam() } }).path.name;
 }
 
 /** `_require_user_skills_dir` : magasin perso protégé du compte, 500 s'il est introuvable. */
@@ -159,25 +143,25 @@ async function skillExiste(scope: string, uid: number, slug: string): Promise<bo
   return (await findGlobalEntry(slug)) !== null;
 }
 
-const texteDe = (data: Dict, cle: string): string => strPy(ouPy(lire(data, cle) ?? null, "")).trim();
+const texteDe = (v: string | null | undefined): string => (v ?? "").trim();
 const texteFm = (v: unknown): string => strFrontmatter(veriteFrontmatter(v) ? v : "").trim();
 
 /** `_parse_payload` : import d'un markdown complet (`raw_md`) ou champs, `name` et `body` exigés. */
-function lireCharge(data: Dict): Charge {
-  const rawMd = lire(data, "raw_md");
+function lireCharge(data: SkillBody): Charge {
+  const rawMd = data.raw_md;
   if (typeof rawMd === "string" && rawMd.trim())
-    return { brut: true, rawMd, filename: lire(data, "filename") ?? null };
-  const name = texteDe(data, "name");
+    return { brut: true, rawMd, filename: data.filename ?? null };
+  const name = texteDe(data.name);
   if (!name) throw new HttpError(400, "champ 'name' requis");
-  const body = texteDe(data, "body");
+  const body = texteDe(data.body);
   if (!body) throw new HttpError(400, "champ 'body' requis");
   return {
     brut: false,
     name,
-    description: texteDe(data, "description"),
+    description: texteDe(data.description),
     body,
-    tags: parseTags(lire(data, "tags") ?? null),
-    domain: texteDe(data, "domain"),
+    tags: parseTags(data.tags ?? null),
+    domain: texteDe(data.domain),
   };
 }
 
@@ -187,8 +171,8 @@ function champs(c: Charge): Champs {
   const [meta, brut] = splitFrontmatter(c.rawMd || "");
   const body = (brut || "").trim();
   let name = texteFm(meta.get("name"));
-  if (!name && veritePy(c.filename)) {
-    const f = strPy(c.filename);
+  if (!name && c.filename) {
+    const f = c.filename;
     const fname = f.slice(f.lastIndexOf("/") + 1);
     name = fname.toLowerCase().endsWith(".md") ? fname.slice(0, -3) : fname;
   }
@@ -262,42 +246,17 @@ async function scopeEtDestination(base: Base, uid: number, brut: string): Promis
   return [scope, await dossierPerso(uid)];
 }
 
-/** Erreurs d'un 422 à grouper avec d'autres (requête puis corps, comme FastAPI) ; toute autre erreur remonte. */
-function erreursValidation(e: unknown): ErreurPydantic[] {
-  if (e instanceof ErreurValidation) return e.erreurs;
-  throw e;
-}
-
-/** `List[UploadFile] = File(...)` ou `List[str] = Form(...)` : toutes les valeurs du nom, liste vide = absente. */
-function listeFormulaire(f: Formulaire, nom: string, type: "fichier" | "texte"): ErreurPy[] {
+/** Every value of a multipart list field; none at all is an absent field. */
+function listeFormulaire(f: Formulaire, nom: string): ValeurFormulaire[] | undefined {
   const valeurs = f.getAll(nom);
-  if (valeurs.length === 0)
-    return [{ type: "missing", loc: ["body", nom], msg: "Field required", input: null }];
-  const erreurs: ErreurPy[] = [];
-  valeurs.forEach((v, i) => {
-    if (type === "fichier" && typeof v === "string")
-      erreurs.push({
-        type: "value_error",
-        loc: ["body", nom, i],
-        msg: "Value error, Expected UploadFile, received: <class 'str'>",
-        input: v,
-        ctx: { error: {} },
-      });
-    else if (type === "texte" && typeof v !== "string")
-      erreurs.push({
-        type: "string_type",
-        loc: ["body", nom, i],
-        msg: "Input should be a valid string",
-        input: { filename: v.filename, size: v.taille },
-      });
-  });
-  return erreurs;
+  return valeurs.length === 0 ? undefined : valeurs;
 }
 
 /** Paramètres de requête communs aux deux imports. */
 function optionsImport(req: FastifyRequest): { scope: string; overwrite: boolean } {
-  return entrees(req, { query: { scope: py.str().defaut("user"), overwrite: py.bool().defaut(false) } })
-    .query;
+  return parseParams(req, {
+    query: { scope: textParam().default("user"), overwrite: boolParam().default(false) },
+  }).query;
 }
 
 /** `ZipFile.writestr` en mémoire (deflate, 0o600, date locale) : le dossier envoyé repasse par l'import .zip. */
@@ -354,7 +313,7 @@ function remonte(rel: string): boolean {
 
 /** Le 409 d'un import sans `overwrite` : skills déjà présents, pour que l'interface confirme. */
 function dejaPresents(rep: FastifyReply, e: SkillExistsError, scope: string): FastifyReply {
-  return reponseJsonPy(rep.code(409), { detail: e.message, name: e.names[0] ?? "", names: e.names, scope });
+  return rep.code(409).send({ detail: e.message, name: e.names[0] ?? "", names: e.names, scope });
 }
 
 export function creerFamilleSkills(dep: DependancesSkills): Famille {
@@ -379,13 +338,7 @@ export function creerFamilleSkills(dep: DependancesSkills): Famille {
       throw e;
     }
     if (scope === "user") await synchroniser(uid);
-    return repondreAnnote(rep, {
-      ok: true,
-      imported: importes,
-      count: importes.length,
-      name: importes[0] ?? "",
-      scope,
-    });
+    return rep.send({ ok: true, imported: importes, count: importes.length, name: importes[0] ?? "", scope });
   };
 
   return {
@@ -396,13 +349,13 @@ export function creerFamilleSkills(dep: DependancesSkills): Famille {
         chemin: "/api/skills",
         processus: ["main"],
         acces: "session",
-        traiter: async (req, rep) => {
+        traiter: async (req) => {
           const uid = utilisateur(req);
           const brut = parametre(req, "scope");
           const scope = brut ? scopeValide(brut) : null;
           const dossier = await userSkillsDir(uid);
           const specs = scope ? await discoverSkillsBySource(scope, dossier) : await discoverSkills(dossier);
-          return repondreAnnote(rep, { skills: specs.map(resumeSkill), count: specs.length });
+          return { skills: specs.map(resumeSkill), count: specs.length };
         },
       },
       {
@@ -410,14 +363,10 @@ export function creerFamilleSkills(dep: DependancesSkills): Famille {
         chemin: "/api/skills/file",
         processus: ["main"],
         acces: "session",
-        traiter: async (req, rep) => {
+        traiter: async (req) => {
           const uid = utilisateur(req);
-          const q = entrees(req, {
-            query: {
-              id: py.str(),
-              path: py.str().defaut("SKILL.md"),
-              scope: py.optional(py.str()).defaut(null),
-            },
+          const q = parseParams(req, {
+            query: { id: textParam(), path: textParam().default("SKILL.md"), scope: textParam().optional() },
           }).query;
           const spec = await trouverSpec(q.id, uid, q.scope ? scopeValide(q.scope) : null);
           if (spec === null) throw new HttpError(404, `skill introuvable : ${q.id}`);
@@ -425,7 +374,7 @@ export function creerFamilleSkills(dep: DependancesSkills): Famille {
           if (remonte(rel)) throw new HttpError(400, "chemin invalide");
           if (!spec.skillDir) {
             if (spec.path && (rel === "SKILL.md" || rel === nomDe(spec.path)))
-              return repondreAnnote(rep, { id: spec.id, path: rel, content: await lirePlafonne(spec.path) });
+              return { id: spec.id, path: rel, content: await lirePlafonne(spec.path) };
             throw new HttpError(404, "fichier introuvable");
           }
           let cible: string;
@@ -447,7 +396,7 @@ export function creerFamilleSkills(dep: DependancesSkills): Famille {
             if (estErreurOs(e)) throw new HttpError(503, `lecture échouée : ${messageOs(e)}`);
             throw e;
           }
-          return repondreAnnote(rep, { id: spec.id, path: rel, content });
+          return { id: spec.id, path: rel, content };
         },
       },
       {
@@ -455,14 +404,14 @@ export function creerFamilleSkills(dep: DependancesSkills): Famille {
         chemin: "/api/skills/:name",
         processus: ["main"],
         acces: "session",
-        traiter: async (req, rep) => {
+        traiter: async (req) => {
           const uid = utilisateur(req);
           const brut = parametre(req, "scope");
           const scope = brut ? scopeValide(brut) : null;
           const ident = (parametre(req, "id") || nomDuChemin(req)).trim();
           const spec = await trouverSpec(ident, uid, scope);
           if (spec === null) throw new HttpError(404, `Skill introuvable : ${ident}`);
-          return repondreAnnote(rep, { ...resumeSkill(spec), body: spec.body });
+          return { ...resumeSkill(spec), body: spec.body };
         },
       },
       {
@@ -470,10 +419,10 @@ export function creerFamilleSkills(dep: DependancesSkills): Famille {
         chemin: "/api/skills",
         processus: ["main"],
         acces: "session",
-        traiter: async (req, rep) => {
+        traiter: async (req) => {
           const uid = utilisateur(req);
-          const data = corpsObjet(req);
-          const scope = scopeValide(lire(data, "scope") ?? null);
+          const data = parseBody(req, schemaCorpsSkill);
+          const scope = scopeValide(data.scope);
           if (scope !== "user") await exigerAdmin(base, uid);
           const charge = lireCharge(data);
           const slug = slugDe(charge);
@@ -489,7 +438,7 @@ export function creerFamilleSkills(dep: DependancesSkills): Famille {
             }),
           );
           if (scope === "user") await synchroniser(uid);
-          return repondreAnnote(rep, { ok: true, name, path: dest, source: scope });
+          return { ok: true, name, path: dest, source: scope };
         },
       },
       {
@@ -497,13 +446,13 @@ export function creerFamilleSkills(dep: DependancesSkills): Famille {
         chemin: "/api/skills/:name",
         processus: ["main"],
         acces: "session",
-        traiter: async (req, rep) => {
+        traiter: async (req) => {
           const uid = utilisateur(req);
-          const data = { ...corpsObjet(req) };
+          const corps = parseBody(req, schemaCorpsSkill);
           const ident = trimChars((parametre(req, "id") || nomDuChemin(req)).trim(), "/");
           const feuille = ident.slice(ident.lastIndexOf("/") + 1);
-          if (!Object.hasOwn(data, "name")) data["name"] = feuille;
-          const scope = scopeValide(lire(data, "scope") ?? null);
+          const data = corps.name === undefined ? { ...corps, name: feuille } : corps;
+          const scope = scopeValide(data.scope);
           if (scope !== "user") await exigerAdmin(base, uid);
           const charge = lireCharge(data);
           const nouveau = slugDe(charge);
@@ -519,7 +468,7 @@ export function creerFamilleSkills(dep: DependancesSkills): Famille {
             }),
           );
           if (scope === "user") await synchroniser(uid);
-          return repondreAnnote(rep, { ok: true, name, path: dest, source: scope });
+          return { ok: true, name, path: dest, source: scope };
         },
       },
       {
@@ -527,7 +476,7 @@ export function creerFamilleSkills(dep: DependancesSkills): Famille {
         chemin: "/api/skills/:name",
         processus: ["main"],
         acces: "session",
-        traiter: async (req, rep) => {
+        traiter: async (req) => {
           const uid = utilisateur(req);
           const scope = scopeValide(parametre(req, "scope"));
           const ident = (parametre(req, "id") || nomDuChemin(req)).trim();
@@ -539,7 +488,7 @@ export function creerFamilleSkills(dep: DependancesSkills): Famille {
           }
           if (!supprime) throw new HttpError(404, `skill introuvable : ${ident}`);
           if (scope === "user") await synchroniser(uid);
-          return repondreAnnote(rep, { ok: true, name: ident, scope, deleted: true });
+          return { ok: true, name: ident, scope, deleted: true };
         },
       },
       {
@@ -547,11 +496,11 @@ export function creerFamilleSkills(dep: DependancesSkills): Famille {
         chemin: "/api/skills/promote",
         processus: ["main"],
         acces: "admin",
-        traiter: async (req, rep) => {
-          const name = texteDe(corpsObjet(req), "name");
+        traiter: async (req) => {
+          const name = texteDe(parseBody(req, schemaCorpsPromotionSkill).name);
           if (!name) throw new HttpError(400, "champ 'name' requis");
           const dest = await enHttp(409, () => promoteLearnedSkill(name));
-          return repondreAnnote(rep, { ok: true, name: stemDe(dest), path: dest, source: "global" });
+          return { ok: true, name: stemDe(dest), path: dest, source: "global" };
         },
       },
       {
@@ -562,20 +511,8 @@ export function creerFamilleSkills(dep: DependancesSkills): Famille {
         traiter: async (req, rep) => {
           const uid = utilisateur(req);
           const formulaire = await lireFormulaire(req);
-          const erreurs: ErreurPydantic[] = [];
-          let options = { scope: "user", overwrite: false };
-          try {
-            options = optionsImport(req);
-          } catch (e) {
-            erreurs.push(...erreursValidation(e));
-          }
-          let fichier: FichierRecu | null = null;
-          try {
-            fichier = valeursFormulaire(formulaire, { file: { type: "fichier", requis: true } }).file;
-          } catch (e) {
-            erreurs.push(...erreursValidation(e));
-          }
-          if (erreurs.length > 0 || fichier === null) throw new ErreurValidation(erreurs);
+          const options = optionsImport(req);
+          const fichier = parseInput("body", importForm, { file: formulaire.get("file") }).file;
           const [scope, dest] = await scopeEtDestination(base, uid, options.scope);
           let archive: Buffer;
           try {
@@ -594,22 +531,11 @@ export function creerFamilleSkills(dep: DependancesSkills): Famille {
         traiter: async (req, rep) => {
           const uid = utilisateur(req);
           const formulaire = await lireFormulaire(req);
-          const erreurs: ErreurPydantic[] = [];
-          let options = { scope: "user", overwrite: false };
-          try {
-            options = optionsImport(req);
-          } catch (e) {
-            erreurs.push(...erreursValidation(e));
-          }
-          erreurs.push(
-            ...erreurValidation([
-              ...listeFormulaire(formulaire, "files", "fichier"),
-              ...listeFormulaire(formulaire, "paths", "texte"),
-            ]).erreurs,
-          );
-          if (erreurs.length > 0) throw new ErreurValidation(erreurs);
-          const files = formulaire.getAll("files") as FichierRecu[];
-          const paths = formulaire.getAll("paths") as string[];
+          const options = optionsImport(req);
+          const { files, paths } = parseInput("body", folderForm, {
+            files: listeFormulaire(formulaire, "files"),
+            paths: listeFormulaire(formulaire, "paths"),
+          });
           const [scope, dest] = await scopeEtDestination(base, uid, options.scope);
           if (files.length !== paths.length)
             throw new HttpError(400, "upload invalide (files/paths dépareillés)");

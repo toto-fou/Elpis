@@ -174,11 +174,6 @@
       "count": 11
     }
   },
-  "apps/core/src/appearance/routes.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/core/src/appearance/skins.ts": {
     "elpis/no-python-shim": {
       "count": 6
@@ -902,7 +897,7 @@
   },
   "apps/core/src/skills/routes.ts": {
     "elpis/no-python-shim": {
-      "count": 17
+      "count": 3
     }
   },
   "apps/core/src/skills/validation.ts": {

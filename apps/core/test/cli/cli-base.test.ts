@@ -116,7 +116,7 @@ describe("./elpis db", () => {
         "attention : APP_DB_BACKEND est posé dans l'environnement et prime sur config.json.\n",
     );
     expect(readFileSync(join(racine, "config.json"), "utf-8")).toBe(
-      '{\n  "database": {\n    "backend": "sqlite",\n    "host": "h",\n    "generation": 3\n  },\n  "autre": [\n    "é"\n  ]\n}',
+      '{\n  "database": {\n    "backend": "sqlite",\n    "host": "h",\n    "generation": 3\n  },\n  "autre": [\n    "é"\n  ]\n}\n',
     );
   });
 

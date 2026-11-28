@@ -104,6 +104,17 @@ afterAll(() => {
   rmSync(dossier, { recursive: true, force: true });
 });
 
+/** A config.json text in one spelling (compact native JSON), so the recording and the native writer compare on values; a text that is not JSON is kept. */
+function configSpelling(text: string | null): string | null {
+  if (text === null) return null;
+  try {
+    return JSON.stringify(JSON.parse(text));
+  } catch (e) {
+    if (!(e instanceof SyntaxError)) throw e;
+    return text;
+  }
+}
+
 function cookie(uid: number): string {
   return `mcpwebui_session=${signerSession({ user_id: uid, _login_ts: T - 10 }, SECRET, T)}`;
 }
@@ -302,7 +313,7 @@ describe.each(MOTEURS)("famille /api/admin du moteur LLM (%s)", (moteur) => {
     }
     const audit = lignesAuditRecentes({ limit: 200, actionPrefix: "llm." }).map((l) => pyJsonDumps(l));
     vi.useRealTimers();
-    expect(readFileSync(configJson, "utf-8")).toBe(V.config_finale);
+    expect(configSpelling(readFileSync(configJson, "utf-8"))).toBe(configSpelling(V.config_finale));
     const lignes = await t.base.all(
       "SELECT id, scope, owner_user_id, provider_type, wire, label, base_url, key_scheme, default_model, models_json, " +
         "enabled, context_window, max_models, max_concurrency, created_at, updated_at FROM llm_connectors ORDER BY id",

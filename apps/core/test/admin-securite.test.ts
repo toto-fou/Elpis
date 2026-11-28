@@ -45,6 +45,17 @@ interface Sortie {
   bak: string | null;
 }
 
+/** A config.json text in one spelling (compact native JSON), so the recording and the native writer compare on values; a text that is not JSON is kept. */
+function configSpelling(text: string | null): string | null {
+  if (text === null) return null;
+  try {
+    return JSON.stringify(JSON.parse(text));
+  } catch (e) {
+    if (!(e instanceof SyntaxError)) throw e;
+    return text;
+  }
+}
+
 const V = JSON.parse(readFileSync(new URL("./vecteurs/admin-securite.json", import.meta.url), "utf-8")) as {
   comptes: [string, number][];
   t0: number;
@@ -61,6 +72,13 @@ function avecSecretsMasques(corps: string | undefined): string | undefined {
   if (corps === undefined) return undefined;
   const { content } = JSON.parse(corps) as { content: string };
   return JSON.stringify({ content: shownFileText(content) });
+}
+
+/** The file text of a config-file reply in one spelling (see `configSpelling`); any other reply as is. */
+function configFileReply(e: { m?: string; u?: string }, statut: number, corps: string): string {
+  if (e.m !== "GET" || !e.u?.startsWith("/api/admin/config-file") || statut !== 200) return corps;
+  const { content } = JSON.parse(corps) as { content: string };
+  return JSON.stringify({ content: configSpelling(content) });
 }
 
 function sansCharset(entetes: Record<string, string>): Record<string, string> {
@@ -203,7 +221,7 @@ describe.each(MOTEURS)("console : sécurité et configuration (%s)", (moteur) =>
           if (v !== undefined) vusEntetes[k] = String(v);
         }
         res.statut = r.statusCode;
-        res.corps = r.body;
+        res.corps = configFileReply(e, r.statusCode, r.body);
         res.entetes = sansCharset(vusEntetes);
       }
       const lignes = lignesAudit();
@@ -216,7 +234,7 @@ describe.each(MOTEURS)("console : sécurité et configuration (%s)", (moteur) =>
         ["bak", bak],
       ] as const) {
         const texte = lire(chemin);
-        res[cle] = texte !== avant[cle] && !ecrit ? texte : null;
+        res[cle] = texte !== avant[cle] && !ecrit ? configSpelling(texte) : null;
         avant[cle] = texte;
       }
       const recorded = V.sorties[i] as Sortie;
@@ -240,10 +258,15 @@ describe.each(MOTEURS)("console : sécurité et configuration (%s)", (moteur) =>
             '{"enabled":false,"ports":{"main":443,"admin":8443},"caddy":{"main":true,"admin":true},"current_scheme":"http","urls":{"main":"http://testserver:8001/","admin":"http://testserver:8002/admin"},"listen":"local","client_local":false}',
           entetes: { ...recorded.entetes, "content-type": "application/json; charset=utf-8" },
         };
-      const lu: Sortie = { ...vecteur, audit: (vecteur.audit as string[]).map(champsAuditV0) };
+      const lu: Sortie = {
+        ...vecteur,
+        audit: (vecteur.audit as string[]).map(champsAuditV0),
+        config: configSpelling(vecteur.config),
+        bak: configSpelling(vecteur.bak),
+      };
       const attendu: Sortie =
         e.m === "GET" && e.u?.startsWith("/api/admin/config-file") && lu.statut === 200
-          ? { ...lu, corps: avecSecretsMasques(lu.corps) as string }
+          ? { ...lu, corps: configFileReply(e, 200, avecSecretsMasques(lu.corps) as string) }
           : lu;
       expect(res, `étape ${i} : ${JSON.stringify(e).slice(0, 160)}`).toEqual(
         attendu.entetes ? { ...attendu, entetes: sansCharset(attendu.entetes) } : attendu,

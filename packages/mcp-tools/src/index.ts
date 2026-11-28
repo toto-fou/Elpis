@@ -29,6 +29,7 @@ export * from "./memoire";
 export * from "./goldens";
 export {
   boolean,
+  checkArgumentNames,
   choice,
   forwarded,
   integer,

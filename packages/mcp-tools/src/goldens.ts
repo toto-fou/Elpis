@@ -9,6 +9,7 @@ import type { output } from "zod";
 
 import type { ContexteAppel } from "./contexte";
 import type { DefinitionOutil, TypedToolDefinition } from "./serveur";
+import { checkArgumentNames } from "./tool-arguments-schema";
 import type { ToolArgumentsSchema } from "./tool-arguments-schema";
 
 export interface ParametrePython {
@@ -73,7 +74,7 @@ export function outilDuGolden(
   };
 }
 
-/** A tool of a ported family read by its own argument schema: the definition the golden freezes, the schema, the handler of the parsed value. */
+/** A tool of a ported family read by its own argument schema: the definition the golden freezes, the schema (same argument names and required ones, or it throws), the handler of the parsed value. */
 export function typedToolFromGolden<S extends ToolArgumentsSchema>(
   golden: Golden,
   name: string,
@@ -81,6 +82,7 @@ export function typedToolFromGolden<S extends ToolArgumentsSchema>(
 ): TypedToolDefinition<S> {
   const definition = golden.outils.find((d) => d["name"] === name);
   if (definition === undefined) throw new Error(`tool missing from the ${golden.famille} golden: ${name}`);
+  checkArgumentNames(name, definition["inputSchema"], o.arguments);
   return {
     nom: name,
     famille: golden.famille,

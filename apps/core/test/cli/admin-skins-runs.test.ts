@@ -158,6 +158,13 @@ function vue(r: { statusCode: number; headers: Dict; rawPayload: Buffer; body: s
   return { statut: r.statusCode, entetes, corps };
 }
 
+/** The recorded export is Python's two-space JSON (whole floats spelled `1.0`); the console writes the same document as native two-space JSON. */
+function nativeExport(v: Vue | undefined): Vue | undefined {
+  const texte = v?.corps.texte;
+  if (v === undefined || v.corps.json === undefined || typeof texte !== "string") return v;
+  return { ...v, corps: { ...v.corps, texte: JSON.stringify(JSON.parse(texte), null, 2) } };
+}
+
 function sansRevision(v: unknown): unknown {
   return JSON.parse(JSON.stringify(v).replace(/\?v=[0-9a-f]{10}/gu, "?v=<rev>"));
 }
@@ -303,7 +310,7 @@ for (const moteur of ["sqlite", "postgres"] as const) {
         // Écart voulu : les lectures tracées de la console exigent son en-tête (jamais envoyé par la référence Python).
         if (/^\/api\/admin\/runs\/[^/]+\/export/u.test(chemin)) headers["x-elpis-console"] = "1";
         const r = await app.inject({ method: "GET", url: chemin, headers });
-        expect(vue(r), `requête ${i} : ${qui} ${chemin}`).toEqual(V.runs[i]);
+        expect(vue(r), `requête ${i} : ${qui} ${chemin}`).toEqual(nativeExport(V.runs[i]));
       }
       // Journal de sécurité : seul l'export réussi (admin, exécution connue) laisse une ligne.
       expect(jDeTest.de("admin.runs.export").map((l) => l.details)).toEqual([{ run_id: "chat-aaa" }]);

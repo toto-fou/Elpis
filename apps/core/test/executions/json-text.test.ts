@@ -21,6 +21,7 @@ describe("tool families written by a run", () => {
     expect(typeof text).toBe("string");
     const parsed = JSON.parse(text as string) as Record<string, number>;
     expect([Object.keys(parsed), parsed]).toEqual([["fs", "shell", "é"], { fs: 1, shell: 2, é: 1 }]);
+    expect(text).toBe('{"fs":1,"shell":2,"é":1}');
   });
 });
 
@@ -61,6 +62,7 @@ describe.each(ENGINES)("run row read back (%s)", (engine) => {
     ["not JSON", "{oops", {}],
     ["counts", '{"fs": 2, "shell": 1}', { fs: 2, shell: 1 }],
     ["whole-number float of the old core", '{"fs": 2.0}', { fs: 2 }],
+    ["bare NaN of the old core", '{"fs": NaN, "shell": 1}', { fs: null, shell: 1 }],
     ["non-ASCII name", '{"\\u00e9": 1, "日本": 3}', { é: 1, 日本: 3 }],
   ];
   it.each(FORMS)("%s", async (_name, stored, served) => {

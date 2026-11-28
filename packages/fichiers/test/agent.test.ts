@@ -12,7 +12,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { createServer as createHttpServer } from "node:http";
-import { createServer } from "node:net";
+import { connect, createServer } from "node:net";
 import type { Server } from "node:net";
 import path from "node:path";
 
@@ -341,6 +341,22 @@ describe.skipIf(!PYTHON)("socket piégé, faux agent, relance", () => {
     await new AgentClient(bac).stat(["x"]).catch(() => undefined);
     expect(bac.demarrages).toBe(0);
     expect(requetes.filter((r) => r === "POST /v1/shutdown")).toHaveLength(1);
+  }, 30_000);
+
+  it("arrêt demandé par un client qui raccroche aussitôt : l'agent s'arrête quand même", async () => {
+    await new AgentClient(bac).hello();
+    const agent = bac.agents[0];
+    const sortie = new Promise<void>((fin) => agent?.once("exit", () => fin()));
+    const corps = JSON.stringify({});
+    const s = connect(bac.socket);
+    s.on("error", () => undefined);
+    s.once("connect", () => {
+      s.write(
+        `POST /v1/shutdown HTTP/1.1\r\nHost: a\r\nContent-Type: application/json\r\nContent-Length: ${corps.length}\r\n\r\n${corps}`,
+        () => s.destroy(),
+      );
+    });
+    await Promise.race([sortie, new Promise((_, rej) => setTimeout(() => rej(new Error("agent encore en vie")), 10_000))]);
   }, 30_000);
 
   it("agent mort (socket orphelin) : relancé", async () => {

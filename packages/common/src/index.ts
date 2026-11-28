@@ -198,5 +198,6 @@ export {
 export type { AdresseIp, Reseau } from "./adresse-ip";
 export { sansFormule } from "./csv";
 export { bestEffort, bestEffortDetached, isErrno, resetWarnThrottle, warnThrottled } from "./errors";
+export { readEach, readOne } from "./read-items";
 export { safeSlice, trimChars, trimEndChars, trimStartChars } from "./text-slicing";
 export { encodeUtf8Strict, Utf8EncodeError } from "./utf8-strict";

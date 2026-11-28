@@ -374,11 +374,6 @@
       "count": 3
     }
   },
-  "apps/core/src/events/canal.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/core/src/events/cron.ts": {
     "elpis/no-python-shim": {
       "count": 1
@@ -386,15 +381,10 @@
   },
   "apps/core/src/events/journal-commun.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 2
     }
   },
   "apps/core/src/events/redemarrage.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/core/src/events/systeme.ts": {
     "elpis/no-python-shim": {
       "count": 1
     }

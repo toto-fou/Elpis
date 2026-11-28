@@ -20,7 +20,6 @@ import {
   modePartage,
   pyJsonDumps,
   reprPy,
-  versFlottantPy,
   warnThrottled,
   safeSlice,
 } from "@elpis/common";
@@ -106,10 +105,10 @@ function extrasSurs(extras: Readonly<Record<string, unknown>>): Record<string, u
   return surs;
 }
 
-/** Texte d'une ligne `write_event` : `ts, service, level, category, message, logger, pid`, puis `live` et `extras` s'il y a lieu. */
+/** Text of a `write_event` line: `ts, service, level, category, message, logger, pid`, then `live` and `extras` when present; separators `", "` and `": "`, which the shipped rsyslog filter matches (`"logger": "http"`). */
 export function ligneJournal(entree: LigneJournal, service: string): string {
   const enregistrement: Record<string, unknown> = {
-    ts: versFlottantPy(Date.now() / 1000),
+    ts: Date.now() / 1000,
     service,
     level: entree.level,
     category: entree.category,

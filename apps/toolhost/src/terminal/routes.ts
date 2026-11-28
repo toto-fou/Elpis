@@ -32,7 +32,7 @@ import { nomBorne, nomParDefaut, sidValide } from "./sessions";
 import type { SessionsTerminal } from "./sessions";
 import { abandonner, boucleWs, fermer, tamponner } from "./ws";
 import { redactedCause } from "../redacted-cause";
-import { parseUtf8Json } from "../utf8-json";
+import { parseUtf8Json, requestJson } from "../utf8-json";
 
 export interface ContexteTerminal {
   readonly terminaux: Terminaux;
@@ -192,15 +192,15 @@ async function creerSession(
   return reponseJson(reponse, { ok: true, session: ligne, max: MAX_SESSIONS_PER_USER });
 }
 
-/** The request body as JSON; a body that does not read throws (a 500 of the host). */
+/** The request body as JSON; a body that is not JSON throws (a 500 of the host), a form only `json.loads` read is a 400. */
 function jsonBody(requete: FastifyRequest): unknown {
-  return parseUtf8Json(requete.corpsBrut);
+  return requestJson(requete.corpsBrut);
 }
 
 /** The request body as JSON, `{}` when it does not read. */
 function corpsOuVide(requete: FastifyRequest): unknown {
   try {
-    return jsonBody(requete);
+    return parseUtf8Json(requete.corpsBrut);
   } catch (e) {
     if (!(e instanceof SyntaxError)) throw e;
     return {};

@@ -45,7 +45,7 @@ import { resolveUsername } from "@elpis/security";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import type { DefinitionRoute } from "../app";
-import { parseUtf8Json } from "../utf8-json";
+import { parseUtf8Json, requestJson } from "../utf8-json";
 import {
   binaireExistant,
   cheminHote,
@@ -90,9 +90,9 @@ async function agentDe(ctx: ContexteFichiers, uid: number, libelle: string): Pro
   return parAgent(libelle, () => ctx.bac.agent(uid));
 }
 
-/** The request body as JSON; a body that does not read is a 500. */
+/** The request body as JSON; a body that is not JSON is a 500, a form only `json.loads` read is a 400. */
 function corps(q: FastifyRequest): unknown {
-  return parseUtf8Json(q.corpsBrut);
+  return requestJson(q.corpsBrut);
 }
 
 /** `data.get(cle)` d'un corps qui doit être un dict (sinon AttributeError, 500). */
@@ -459,7 +459,7 @@ async function preControle(ctx: ContexteFichiers, q: FastifyRequest): Promise<Di
   const racine = await ctx.bac.racine(uid);
   let donnees: unknown;
   try {
-    donnees = corps(q);
+    donnees = parseUtf8Json(q.corpsBrut);
   } catch (e) {
     if (!(e instanceof SyntaxError)) throw e;
     throw new HttpError(400, "JSON invalide");
@@ -552,7 +552,8 @@ async function sauvegarder(ctx: ContexteFichiers, q: FastifyRequest): Promise<Di
     integerFromText(q.headers["content-length"] ?? "", { trim: false, sign: "none", unbounded: true }) ?? 0;
   if (longueurAnnoncee > SAVE_MAX_BYTES * 2)
     throw new HttpError(413, `Contenu trop volumineux pour l'éditeur (${SAVE_MAX_BYTES / MIO} Mo max)`);
-  const donnees = corps(q);
+  // a bare NaN or Infinity is read as a date that never matches: a conflict (412), never a 500
+  const donnees = requestJson(q.corpsBrut, { nonFinite: true });
   if (!estDict(donnees)) throw new HttpError(400, "Corps JSON (objet) requis");
   const relPath = getPy(donnees, "path");
   const contenu = getPy(donnees, "content");

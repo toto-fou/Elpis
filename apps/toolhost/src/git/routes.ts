@@ -35,7 +35,7 @@ import { ErreurCheminBac, lexicalRel, resolveUsername } from "@elpis/security";
 import type { FastifyRequest } from "fastify";
 
 import type { DefinitionRoute } from "../app";
-import { parseUtf8Json } from "../utf8-json";
+import { requestJson } from "../utf8-json";
 import { arbre, reponseJson, TREE_MAX_ENTRIES, uidDe, une } from "../files/commun";
 import type { ContexteFichiers } from "../files/commun";
 import { redactedCause } from "../redacted-cause";
@@ -137,9 +137,9 @@ function texteNu(v: unknown): string {
   return v.trim();
 }
 
-/** The request body as JSON; a body that does not read is a 500, a body that is not an object fails at `getPy`. */
+/** The request body as JSON; a body that is not JSON is a 500, a form only `json.loads` read is a 400, a body that is not an object fails at `getPy`. */
 function corps(requete: FastifyRequest): unknown {
-  return parseUtf8Json(requete.corpsBrut);
+  return requestJson(requete.corpsBrut);
 }
 
 /** `request.query_params.get(nom, defaut)`. */

@@ -20,7 +20,7 @@ import { interpreteurPython } from "@elpis/mcp";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import type { DefinitionRoute } from "../app";
-import { parseUtf8Json } from "../utf8-json";
+import { requestJson } from "../utf8-json";
 import { reponseJson } from "./commun";
 import { nomDe } from "./lecture";
 import { parseRuffDiagnostics } from "./ruff-schema";
@@ -86,7 +86,7 @@ function route(
 
 /** `api_sandbox_lint` : diagnostics de `ruff check` au format de Monaco ; toute panne rendue dans `error`. */
 async function analyser(q: FastifyRequest): Promise<Dict> {
-  const d = parseUtf8Json(q.corpsBrut);
+  const d = requestJson(q.corpsBrut);
   const code = getPy(d, "content", "");
   const nom = getPy(d, "filename", "file.py");
   if (typeof nom !== "string") throw new TypeError(`'${nomTypePy(nom)}' object has no attribute 'endswith'`);
@@ -121,7 +121,7 @@ async function analyser(q: FastifyRequest): Promise<Dict> {
 
 /** `api_sandbox_format` : `ruff format` d'un fichier Python ; erreur de syntaxe en 422 avec le message de ruff. */
 async function formater(q: FastifyRequest): Promise<Dict> {
-  const d = parseUtf8Json(q.corpsBrut);
+  const d = requestJson(q.corpsBrut);
   const code = getPy(d, "content");
   const brutNom = getPy(d, "filename");
   const nom = strPy(veritePy(brutNom) ? brutNom : "file.py");

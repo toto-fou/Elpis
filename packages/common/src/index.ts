@@ -145,24 +145,13 @@ export {
   chercherRe,
   compilerPy,
   compilerRe,
-  compilerReGroupes,
   echapperPy,
-  EQUIVALENCES_CASSE,
   ErreurPyRe,
   ErreurRe,
-  gabaritPy,
-  RE_ASCII,
-  RE_DOTALL,
   RE_IGNORECASE,
-  RE_LOCALE,
-  RE_MULTILINE,
-  RE_UNICODE,
-  RE_VERBOSE,
   RegexNonGeree,
-  subn,
-  trouverTout,
 } from "./regex-py";
-export type { Correspondance, MotifPy, ReCompile } from "./regex-py";
+export type { MotifPy } from "./regex-py";
 export { blocsCorrespondants, getCloseMatches, opcodes, opcodesGroupes, ratio, unifiedDiff } from "./difflib";
 export type { Bloc, Opcode } from "./difflib";
 export { finishTarArchive, paxRecord, signTarHeader, TAR_BLOCK_SIZE, tarPadding } from "./tar";

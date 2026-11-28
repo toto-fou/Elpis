@@ -30,7 +30,6 @@ import {
   modePartage,
   reprFlottant,
   strPy,
-  veritePy,
 } from "@elpis/common";
 
 import { journalDe } from "./ports";
@@ -502,7 +501,7 @@ export function auditEvent(e: EvenementAudit): void {
     };
     let octets: Buffer;
     try {
-      const details = veritePy(e.details) ? e.details : {};
+      const details = e.details ?? {};
       octets = ligneV1(r, jsonDetails(details), s.cleHmac, s.kid);
       if (octets.length > PIPE_BUF) {
         const resumes = {

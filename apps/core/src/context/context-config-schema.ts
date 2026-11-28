@@ -119,7 +119,12 @@ class Reader {
 
   private parsed<T>(path: string, raw: unknown, schema: z.ZodType<T>, fallback: T): T {
     const r = schema.safeParse(raw);
-    return r.success ? r.data : this.fallBack(path, r.error.issues[0]?.message ?? "unreadable", fallback);
+    if (r.success) return r.data;
+    return this.fallBack(
+      path,
+      `${r.error.issues[0]?.message ?? "unreadable"}; the default applies`,
+      fallback,
+    );
   }
 
   /** An object of keys; absent, `null` or blank text, none; another form, none, traced. */
@@ -150,7 +155,8 @@ class Reader {
   offSwitch(raw: unknown, path: string, fallback: boolean): boolean {
     if (raw === undefined) return fallback;
     if (raw === null) return false;
-    return this.parsed(path, raw, BOOLEAN_FORMS, false);
+    const r = BOOLEAN_FORMS.safeParse(raw);
+    return r.success ? r.data : this.fallBack(path, "expected a boolean; the tool is off", false);
   }
 
   /** A finite fraction is read as its integer part, traced. */

@@ -59,7 +59,7 @@ export class ContextConfig {
     const { view, fallbacks } = parseContextConfig(raw);
     this.view = view;
     this.tpc = view.tokensPerChar;
-    for (const f of fallbacks) log.warn(`${f.path || "(file)"}: ${f.reason}; its default is used`);
+    for (const f of fallbacks) log.warn(`key ${f.path || "(file)"}: ${f.reason}`);
   }
 
   /** Résolution brute : `""` rendu tel quel (« omettre »). */

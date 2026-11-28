@@ -4,14 +4,14 @@ import "../moteur-environnement";
 
 import { describe, expect, it } from "vitest";
 
-import { readReportedTimings, readReportedUsage } from "../../src/llm/usage";
+import { cacheReported, readReportedTimings, readReportedUsage } from "../../src/llm/usage";
 import { lengthCutIsCtxFull } from "../../src/loop/dispatch-outils";
 import { durationMsFromTimings } from "../../src/loop/journal-llm";
 import { calculateMetrics } from "../../src/loop/metriques";
 import { ResumeState } from "../../src/loop/reprise";
 import { RunContext, RunRecord } from "../../src/loop/run";
 import { LiveText } from "../../src/loop/texte-direct";
-import { cacheRapporte, usageRequeteCoupee } from "../../src/loop/usage-requete";
+import { usageRequeteCoupee } from "../../src/loop/usage-requete";
 
 const CTX_SIZES = [0, null, 5700, 8192, 100000];
 
@@ -694,7 +694,7 @@ describe.each(REPORTS)("report: %s", (_name, usage, timings, expected) => {
 
   it("declared reasoning tokens, cache flags, duration", () => {
     expect(readReportedUsage(usage).reasoning).toBe(expected.reasoning);
-    expect(cacheRapporte(usage, timings)).toBe(expected.cacheReported);
+    expect(cacheReported(readReportedUsage(usage), readReportedTimings(timings))).toBe(expected.cacheReported);
     expect(durationMsFromTimings(timings)).toBe(expected.duration);
     const rec = new RunRecord();
     rec.compterRequete(readReportedUsage(usage), readReportedTimings(timings));

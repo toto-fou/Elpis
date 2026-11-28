@@ -19,16 +19,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 
-import {
-  bestEffort,
-  estAlnumPy,
-  estDict,
-  isErrno,
-  pyJsonDumps,
-  pyJsonLoads,
-  versFlottantPy,
-  warnThrottled,
-} from "@elpis/common";
+import { bestEffort, estAlnumPy, estDict, isErrno, pyJsonDumps, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { configFile } from "@elpis/config";
 
@@ -205,7 +196,7 @@ function ecrireJsonAtomique(chemin: string, data: Dict): void {
   const tmp = chemin.replace(/\.json$/u, ".tmp");
   const fd = openSync(tmp, "w", 0o600);
   try {
-    writeSync(fd, pyJsonDumps(data, { ensureAscii: false }));
+    writeSync(fd, JSON.stringify(data));
   } finally {
     closeSync(fd);
   }
@@ -285,7 +276,7 @@ export class RunJournal {
       run_id: this.runId,
       chat_id: this.chatId,
       user_id: this.userId,
-      started_at: versFlottantPy(maintenant),
+      started_at: maintenant,
       ...this.meta,
     });
   }
@@ -393,7 +384,7 @@ export class RunJournal {
 /** `current.json` d'un dossier de chat ; `null` quand il manque, illisible (tracé) sinon. */
 function lireCourant(d: string): unknown {
   try {
-    return pyJsonLoads(readFileSync(join(d, "current.json"), "utf8"));
+    return JSON.parse(readFileSync(join(d, "current.json"), "utf8")) as unknown;
   } catch (e) {
     if (!isErrno(e, "ENOENT")) warnThrottled("[run-journal] current.json unreadable", e);
     return null;
@@ -519,7 +510,7 @@ export function readLines(chemin: string, offset: number, max = READ_CHUNK_BYTES
     if (!brut.toString("latin1").trim()) continue;
     let item: unknown;
     try {
-      item = pyJsonLoads(decodeur.decode(brut));
+      item = JSON.parse(decodeur.decode(brut));
     } catch (e) {
       warnThrottled("[run-journal] unreadable line skipped", e);
       continue;

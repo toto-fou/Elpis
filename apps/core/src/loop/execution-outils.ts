@@ -5,9 +5,7 @@ import {
   CancelledError,
   estDict,
   estErreurAnnulation,
-  jsonLoads,
   pyJsonDumps,
-  pyJsonLoads,
   utf8Remplace,
   warnThrottled,
   safeSlice,
@@ -68,7 +66,7 @@ function enErreur(e: unknown): Error {
 
 function chargerDict(texte: string): Dict | null {
   try {
-    const v = pyJsonLoads(texte);
+    const v: unknown = JSON.parse(texte);
     return estDict(v) ? v : null;
   } catch (e) {
     if (!isJsonReadError(e)) throw e;
@@ -91,7 +89,6 @@ export function callStatus(p: Pick<PreparedCall, "args_error">, result: string, 
 export function exitCode(result: string): number | null {
   if (!result.includes('"returncode"')) return null;
   const rc = chargerDict(result)?.["returncode"];
-  if (typeof rc === "bigint") return Number(rc);
   return typeof rc === "number" && Number.isInteger(rc) ? rc : null;
 }
 
@@ -134,7 +131,7 @@ async function relayerJournal(
   if (typeof data === "string" && data.includes("__shell_output__")) {
     let lu: unknown;
     try {
-      lu = pyJsonLoads(data);
+      lu = JSON.parse(data);
     } catch (e) {
       if (!isJsonReadError(e)) throw e;
       lu = null;
@@ -148,9 +145,7 @@ async function relayerJournal(
   let logText = "";
   if (typeof data === "string") logText = data;
   else if (data !== null && data !== undefined)
-    logText =
-      bestEffort("[loop] tool log serialization", () => pyJsonDumps(data, { ensureAscii: false })) ??
-      String(data);
+    logText = bestEffort("[loop] tool log serialization", () => JSON.stringify(data)) ?? String(data);
   const msg = safeSlice(logText, 0, 1000);
   await emit(onEvent, {
     type: "tool_log",
@@ -194,13 +189,18 @@ function attendreMs(ms: number): Promise<void> {
 }
 
 /** Résultat d'un appel du lot qui n'a jamais démarré (place du sémaphore, appel suivant d'un lot en série) quand le tour s'arrête : rien n'a été fait. */
-export const NON_DEMARRE = pyJsonDumps(
-  {
-    error: "not_started",
-    message: "interrupted before starting: the tool was NOT run and nothing changed; run it again if needed",
-  },
-  { ensureAscii: false },
-);
+export const NON_DEMARRE = JSON.stringify({
+  error: "not_started",
+  message: "interrupted before starting: the tool was NOT run and nothing changed; run it again if needed",
+});
+
+/** A tool's result as the text the model reads: text as returned, any other value as its JSON (a value JSON cannot write throws). */
+function resultText(r: unknown): string {
+  if (typeof r === "string") return r;
+  const texte: string | undefined = JSON.stringify(r);
+  if (texte === undefined) throw new TypeError("tool result is not JSON");
+  return texte;
+}
 
 export interface OptionsLot {
   executeSingle: ExecuteSingle;
@@ -321,7 +321,7 @@ export async function executeToolBatch(
               ...rappelsOutil,
               signal,
             });
-        resultats.set(idx, typeof r === "string" ? r : pyJsonDumps(r));
+        resultats.set(idx, resultText(r));
       } catch (e) {
         if (annulationReelle(signalLot)) {
           deposerRendu();
@@ -331,10 +331,10 @@ export async function executeToolBatch(
         resultats.set(
           idx,
           estErreurAnnulation(e)
-            ? pyJsonDumps({
+            ? JSON.stringify({
                 error: `tool '${nom}': MCP transport interrupted (cancel-scope) — retry the call`,
               })
-            : pyJsonDumps({ error: flattenExceptionMessage(e) }),
+            : JSON.stringify({ error: flattenExceptionMessage(e) }),
         );
       }
       duree = Math.trunc(performance.now() - t0);
@@ -376,7 +376,7 @@ export async function executeToolBatch(
 
       if (nom === "todowrite" && statut === "ok") {
         try {
-          const charge = jsonLoads(r);
+          const charge: unknown = JSON.parse(r);
           if (estDict(charge) && Array.isArray(charge["todos"])) {
             await emit(o.onEvent, {
               type: "todo_updated",
@@ -385,7 +385,7 @@ export async function executeToolBatch(
             });
             if (Object.hasOwn(charge, "checklist")) {
               const mince = Object.fromEntries(Object.entries(charge).filter(([k]) => k !== "todos"));
-              resultats.set(idx, pyJsonDumps(mince, { ensureAscii: false }));
+              resultats.set(idx, JSON.stringify(mince));
             }
           }
         } catch (e) {

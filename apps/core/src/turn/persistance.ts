@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/turn/persistance.ts — enregistrement du tour : message assistant complet ou partiel (fusion d'un « Continuer »), écriture optimiste sur `updated_at` avec reprise du conflit bénin, décisions de méta de fin de tour (chatbot_app/turn/persistence.py). */
-import { arrondiPy, egalPy, estDict, FlottantPy, versFlottantPy, integerFromText } from "@elpis/common";
+import { arrondiPy, egalPy, estDict, integerFromText } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { SourceCiteeRag } from "@elpis/contracts";
 
@@ -36,7 +36,6 @@ export const CONTINUE_ADDITIVE_METRICS = [
 /** `isinstance(v, (int, float))` (booléens compris) → `[valeur, flottant ?]`, `null` sinon. */
 function nombre(v: unknown): [number, boolean] | null {
   if (typeof v === "boolean") return [v ? 1 : 0, false];
-  if (v instanceof FlottantPy) return [v.valeur, true];
   if (typeof v === "number") return [v, !Number.isInteger(v)];
   return null;
 }
@@ -50,7 +49,7 @@ export function mergeContinueMetrics(prev: unknown, cur: Dict): Dict {
     if (a === null && b === null) continue;
     const total = (a?.[0] ?? 0) + (b?.[0] ?? 0);
     if (k !== "duration") out[k] = Math.trunc(total);
-    else out[k] = a?.[1] || b?.[1] ? versFlottantPy(arrondiPy(total, 2)) : total;
+    else out[k] = a?.[1] || b?.[1] ? arrondiPy(total, 2) : total;
   }
   if (prev["thinking_tokens_estimated"] === true) out["thinking_tokens_estimated"] = true;
   out["segments"] = countOf(prev["segments"]) + 1;

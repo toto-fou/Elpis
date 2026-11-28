@@ -15,7 +15,7 @@ import {
   SENTINELLE,
 } from "../../src/loop/run";
 import type { ChampsRun } from "../../src/loop/run";
-import { lireVecteurs } from "../vecteurs-moteur";
+import { lireVecteurs, nativeJsonSpelling } from "../vecteurs-moteur";
 import { deplier } from "./aides";
 
 /** Écart voulu au Python (sentinelle sans attribution, en anglais pour le modèle) : la sentinelle des vecteurs ramenée au TS. */
@@ -44,7 +44,9 @@ const V = deplier(sentinelleTs(lireVecteurs<unknown>("boucle-run"))) as {
 describe("état d'un run", () => {
   it("historique d'outils borné : vieux résultats puis vieux arguments élagués", () => {
     for (const b of V.bornes.filter((_, i) => !RETIRED_BORNES.has(i)))
-      expect(capRunToolHistory(structuredClone(b.hist), b.max)).toStrictEqual(b.sortie);
+      expect(nativeJsonSpelling(capRunToolHistory(structuredClone(b.hist), b.max))).toStrictEqual(
+        nativeJsonSpelling(b.sortie),
+      );
   });
 
   it("raisonnement cumulé borné en place (suffixe, marqueur)", () => {
@@ -71,8 +73,8 @@ describe("état d'un run", () => {
       for (const e of l.etapes) {
         for (const [k, v] of Object.entries(e.partiel)) partiel.set(Number(k), v);
         rec.materializeInterruptedBatch();
-        expect(rec.runToolHistory).toStrictEqual(e.historique);
-        expect(rec.deltaSnapshot()).toStrictEqual(e.delta);
+        expect(nativeJsonSpelling(rec.runToolHistory)).toStrictEqual(nativeJsonSpelling(e.historique));
+        expect(nativeJsonSpelling(rec.deltaSnapshot())).toStrictEqual(nativeJsonSpelling(e.delta));
         expect(rec.lastAssistantText()).toBe(e.dernier_texte);
       }
     }

@@ -2,16 +2,7 @@
 /** apps/core/src/chat/routes.ts — génération d'un tour de chat en flux NDJSON : ouverture commune au tour « Images » et au réveilleur des jobs (`turn/ouverture.ts`), puis le tour (chatbot_app/routes/chats.py). */
 import { metaSession, revaliderFlux } from "@elpis/auth";
 import type { DependancesAuth } from "@elpis/auth";
-import {
-  ErreurJsonPy,
-  ErreurLecturePy,
-  estDict,
-  estErreurAnnulation,
-  HttpError,
-  pyJsonLoads,
-  texteJsonPy,
-  warnThrottled,
-} from "@elpis/common";
+import { estDict, estErreurAnnulation, HttpError, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
@@ -42,9 +33,9 @@ export interface DependancesChat extends DependancesOuverture {
 export function corpsDuTour(octets: Uint8Array): Dict {
   let data: unknown;
   try {
-    data = octets.length ? pyJsonLoads(texteJsonPy(octets)) : {};
+    data = octets.length ? JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(octets)) : {};
   } catch (e) {
-    if (!(e instanceof ErreurJsonPy || e instanceof ErreurLecturePy)) throw e;
+    if (!(e instanceof SyntaxError || e instanceof TypeError)) throw e;
     throw new HttpError(400, "invalid_json");
   }
   if (!estDict(data)) throw new HttpError(400, "invalid_json");

@@ -14,11 +14,12 @@ import {
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 
-import { estDict, pyJsonLoads } from "@elpis/common";
+import { estDict } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { verrousChat, viderEtatPourTests } from "../../src/turn/etat";
+import { nativeJsonSpelling } from "../vecteurs-moteur";
 import {
   currentRun,
   isEnded,
@@ -46,7 +47,8 @@ interface Obtenu {
   courant: string | null;
   fichiers: string[] | null;
 }
-const V = pyJsonLoads(readFileSync(new URL("../vecteurs/tour-journal.json", import.meta.url), "utf-8")) as {
+// Read as native JSON, as the journal reader reads its lines.
+const V = JSON.parse(readFileSync(new URL("../vecteurs/tour-journal.json", import.meta.url), "utf-8")) as {
   debut: Dict;
   journaux: Cas[];
   journaux_obtenus: Obtenu[];
@@ -108,9 +110,9 @@ describe("écriture du journal (vecteurs Python)", () => {
         ouvert,
         plafond: attendu.plafond,
         contenu: j.runId ? lire(j.path) : null,
-        courant: lire(join(j.dir, "current.json")),
+        courant: nativeJsonSpelling(lire(join(j.dir, "current.json"))),
         fichiers: existsSync(j.dir) ? readdirSync(j.dir).sort() : null,
-      }).toEqual(attendu);
+      }).toEqual({ ...attendu, courant: nativeJsonSpelling(attendu.courant) });
     },
   );
 

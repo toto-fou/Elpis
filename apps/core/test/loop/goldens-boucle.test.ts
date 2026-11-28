@@ -22,6 +22,7 @@ import type * as Sante from "../../src/llm/sante";
 import type * as LlamaHttp from "../../src/llm/llama-http";
 import { lireGolden, normaliser, RACINE_GOLDENS, rejouer } from "./harnais-boucle";
 import type { EtatHarnais } from "./harnais-boucle";
+import { nativeJsonSpelling } from "../vecteurs-moteur";
 
 /** Texte de la réponse figé, pas son découpage : jetons de contenu consécutifs réunis, et un `kv_cache` suivi de texte placé après lui (le texte court n'attend plus la fin de l'itération). */
 function jetonsReunis(v: unknown): unknown {
@@ -182,7 +183,7 @@ describe("goldens du harnais boucle", () => {
       const n = normaliser(obtenu);
       const dossier = process.env["GOLDEN_DIFF"];
       if (dossier) writeFileSync(path.join(dossier, `golden-ts-${nom}.json`), JSON.stringify(n, null, 2));
-      expect(jetonsReunis(n)).toStrictEqual(jetonsReunis(attendu));
+      expect(nativeJsonSpelling(jetonsReunis(n))).toStrictEqual(nativeJsonSpelling(jetonsReunis(attendu)));
     },
     30_000,
   );

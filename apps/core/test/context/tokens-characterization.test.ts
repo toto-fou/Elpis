@@ -107,6 +107,7 @@ function pin(name: string, actual: unknown, expected: unknown): void {
   expect(actual, name).toStrictEqual(expected);
 }
 
+// Changed: stored rows are read as native JSON: `1.0` is 1, `0.0` is 0, 2^64 the nearest double (not an id), NaN is null.
 const FORMS: readonly [string, string][] = [
   ["absent", ""],
   ["null", "null"],
@@ -216,7 +217,7 @@ const EXPECTED: Record<string, unknown> = {
       '0 ¦ 0 ¦ [8,8,8] ¦ [8,8,8] ¦ 27 ¦ 24 ¦ 13 ¦ 30 ¦ 0 ¦ ["user","assistant","tool"] ¦ [{"role":"user"},{"role":"assistant"},{"role":"tool","tool_call_id":"c1"}] ¦ [[10,12,10],0] ¦ [[10,12,10],0] ¦ 20',
     ],
     [
-      ["null"],
+      ["null", "NaN"],
       '0 ¦ 0 ¦ [8,8,8] ¦ [8,8,8] ¦ 27 ¦ 24 ¦ 13 ¦ 30 ¦ 0 ¦ ["user","assistant","tool"] ¦ [{"role":"user","content":null},{"role":"assistant","content":null},{"role":"tool","tool_call_id":"c1","content":null}] ¦ [[10,12,10],0] ¦ [[10,12,10],0] ¦ 20',
     ],
     [
@@ -237,15 +238,11 @@ const EXPECTED: Record<string, unknown> = {
     ],
     [
       ["1.0"],
-      '0 ¦ 0 ¦ [8,8,8] ¦ [8,8,8] ¦ 27 ¦ 24 ¦ 13 ¦ 30 ¦ 0 ¦ ["user","assistant","tool"] ¦ [{"role":"user","content":1.0},{"role":"assistant","content":1.0},{"role":"tool","tool_call_id":"c1","content":1.0}] ¦ [[10,12,10],0] ¦ [[10,12,10],0] ¦ 20',
+      '0 ¦ 0 ¦ [8,8,8] ¦ [8,8,8] ¦ 27 ¦ 24 ¦ 13 ¦ 30 ¦ 0 ¦ ["user","assistant","tool"] ¦ [{"role":"user","content":1},{"role":"assistant","content":1},{"role":"tool","tool_call_id":"c1","content":1}] ¦ [[10,12,10],0] ¦ [[10,12,10],0] ¦ 20',
     ],
     [
       ["2^64"],
-      '0 ¦ 0 ¦ [8,8,8] ¦ [8,8,8] ¦ 27 ¦ 24 ¦ 13 ¦ 30 ¦ 0 ¦ ["user","assistant","tool"] ¦ [{"role":"user","content":18446744073709551616},{"role":"assistant","content":18446744073709551616},{"role":"tool","tool_call_id":"c1","content":18446744073709551616}] ¦ [[10,12,10],0] ¦ [[10,12,10],0] ¦ 20',
-    ],
-    [
-      ["NaN"],
-      '0 ¦ 0 ¦ [8,8,8] ¦ [8,8,8] ¦ 27 ¦ 24 ¦ 13 ¦ 30 ¦ 0 ¦ ["user","assistant","tool"] ¦ <RangeError> ¦ [[10,12,10],0] ¦ [[10,12,10],0] ¦ 20',
+      '0 ¦ 0 ¦ [8,8,8] ¦ [8,8,8] ¦ 27 ¦ 24 ¦ 13 ¦ 30 ¦ 0 ¦ ["user","assistant","tool"] ¦ [{"role":"user","content":18446744073709552000},{"role":"assistant","content":18446744073709552000},{"role":"tool","tool_call_id":"c1","content":18446744073709552000}] ¦ [[10,12,10],0] ¦ [[10,12,10],0] ¦ 20',
     ],
     [
       ["true"],
@@ -270,7 +267,7 @@ const EXPECTED: Record<string, unknown> = {
       '1 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a"}] ¦ [[13],0] ¦ [[13],0] ¦ 9',
     ],
     [
-      ["null"],
+      ["null", "NaN"],
       '1 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a","tool_calls":null}] ¦ [[13],0] ¦ [[13],0] ¦ 9',
     ],
     [
@@ -291,15 +288,11 @@ const EXPECTED: Record<string, unknown> = {
     ],
     [
       ["1.0"],
-      '1 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a","tool_calls":1.0}] ¦ [[13],0] ¦ [[13],0] ¦ 9',
+      '1 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a","tool_calls":1}] ¦ [[13],0] ¦ [[13],0] ¦ 9',
     ],
     [
       ["2^64"],
-      '1 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a","tool_calls":18446744073709551616}] ¦ [[13],0] ¦ [[13],0] ¦ 9',
-    ],
-    [
-      ["NaN"],
-      '1 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ <RangeError> ¦ [[13],0] ¦ [[13],0] ¦ 9',
+      '1 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a","tool_calls":18446744073709552000}] ¦ [[13],0] ¦ [[13],0] ¦ 9',
     ],
     [
       ["true"],
@@ -332,7 +325,7 @@ const EXPECTED: Record<string, unknown> = {
       '6 ¦ 0 ¦ [9] ¦ [9] ¦ 12 ¦ 9 ¦ 6 ¦ 15 ¦ 0 ¦ ["assistant\\ngrep\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c2","type":"function","function":{"name":"grep","arguments":"{}"}}]}] ¦ [[16],0] ¦ [[16],0] ¦ 12',
     ],
     [
-      ["null"],
+      ["null", "NaN"],
       '6 ¦ 0 ¦ [9] ¦ [9] ¦ 12 ¦ 9 ¦ 6 ¦ 15 ¦ 0 ¦ ["assistant\\ngrep\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[null,{"id":"c2","type":"function","function":{"name":"grep","arguments":"{}"}}]}] ¦ [[16],0] ¦ [[16],0] ¦ 12',
     ],
     [
@@ -353,15 +346,11 @@ const EXPECTED: Record<string, unknown> = {
     ],
     [
       ["1.0"],
-      '6 ¦ 0 ¦ [9] ¦ [9] ¦ 12 ¦ 9 ¦ 6 ¦ 15 ¦ 0 ¦ ["assistant\\ngrep\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[1.0,{"id":"c2","type":"function","function":{"name":"grep","arguments":"{}"}}]}] ¦ [[16],0] ¦ [[16],0] ¦ 12',
+      '6 ¦ 0 ¦ [9] ¦ [9] ¦ 12 ¦ 9 ¦ 6 ¦ 15 ¦ 0 ¦ ["assistant\\ngrep\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[1,{"id":"c2","type":"function","function":{"name":"grep","arguments":"{}"}}]}] ¦ [[16],0] ¦ [[16],0] ¦ 12',
     ],
     [
       ["2^64"],
-      '6 ¦ 0 ¦ [9] ¦ [9] ¦ 12 ¦ 9 ¦ 6 ¦ 15 ¦ 0 ¦ ["assistant\\ngrep\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[18446744073709551616,{"id":"c2","type":"function","function":{"name":"grep","arguments":"{}"}}]}] ¦ [[16],0] ¦ [[16],0] ¦ 12',
-    ],
-    [
-      ["NaN"],
-      '6 ¦ 0 ¦ [9] ¦ [9] ¦ 12 ¦ 9 ¦ 6 ¦ 15 ¦ 0 ¦ ["assistant\\ngrep\\n{}"] ¦ <RangeError> ¦ [[16],0] ¦ [[16],0] ¦ 12',
+      '6 ¦ 0 ¦ [9] ¦ [9] ¦ 12 ¦ 9 ¦ 6 ¦ 15 ¦ 0 ¦ ["assistant\\ngrep\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[18446744073709552000,{"id":"c2","type":"function","function":{"name":"grep","arguments":"{}"}}]}] ¦ [[16],0] ¦ [[16],0] ¦ 12',
     ],
     [
       ["true"],
@@ -394,7 +383,7 @@ const EXPECTED: Record<string, unknown> = {
       '0 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function"}]}] ¦ [[12],0] ¦ [[12],0] ¦ 8',
     ],
     [
-      ["null"],
+      ["null", "NaN"],
       '0 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":null}]}] ¦ [[12],0] ¦ [[12],0] ¦ 8',
     ],
     [
@@ -415,15 +404,11 @@ const EXPECTED: Record<string, unknown> = {
     ],
     [
       ["1.0"],
-      '0 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":1.0}]}] ¦ [[12],0] ¦ [[12],0] ¦ 8',
+      '0 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":1}]}] ¦ [[12],0] ¦ [[12],0] ¦ 8',
     ],
     [
       ["2^64"],
-      '0 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":18446744073709551616}]}] ¦ [[12],0] ¦ [[12],0] ¦ 8',
-    ],
-    [
-      ["NaN"],
-      '0 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant"] ¦ <RangeError> ¦ [[12],0] ¦ [[12],0] ¦ 8',
+      '0 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":18446744073709552000}]}] ¦ [[12],0] ¦ [[12],0] ¦ 8',
     ],
     [
       ["true"],
@@ -456,7 +441,7 @@ const EXPECTED: Record<string, unknown> = {
       '2 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"arguments":"{}"}}]}] ¦ [[14],0] ¦ [[14],0] ¦ 10',
     ],
     [
-      ["null"],
+      ["null", "NaN"],
       '2 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":null,"arguments":"{}"}}]}] ¦ [[14],0] ¦ [[14],0] ¦ 10',
     ],
     [
@@ -477,15 +462,11 @@ const EXPECTED: Record<string, unknown> = {
     ],
     [
       ["1.0"],
-      '2 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":1.0,"arguments":"{}"}}]}] ¦ [[14],0] ¦ [[14],0] ¦ 10',
+      '2 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":1,"arguments":"{}"}}]}] ¦ [[14],0] ¦ [[14],0] ¦ 10',
     ],
     [
       ["2^64"],
-      '2 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":18446744073709551616,"arguments":"{}"}}]}] ¦ [[14],0] ¦ [[14],0] ¦ 10',
-    ],
-    [
-      ["NaN"],
-      '2 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\n{}"] ¦ <RangeError> ¦ [[14],0] ¦ [[14],0] ¦ 10',
+      '2 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":18446744073709552000,"arguments":"{}"}}]}] ¦ [[14],0] ¦ [[14],0] ¦ 10',
     ],
     [
       ["true"],
@@ -518,7 +499,7 @@ const EXPECTED: Record<string, unknown> = {
       '9 ¦ 0 ¦ [10] ¦ [10] ¦ 13 ¦ 10 ¦ 7 ¦ 16 ¦ 0 ¦ ["assistant\\nread_file"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file"}}]}] ¦ [[17],0] ¦ [[17],0] ¦ 13',
     ],
     [
-      ["null"],
+      ["null", "NaN"],
       '9 ¦ 0 ¦ [10] ¦ [10] ¦ 13 ¦ 10 ¦ 7 ¦ 16 ¦ 0 ¦ ["assistant\\nread_file"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":null}}]}] ¦ [[17],0] ¦ [[17],0] ¦ 13',
     ],
     [
@@ -539,15 +520,11 @@ const EXPECTED: Record<string, unknown> = {
     ],
     [
       ["1.0"],
-      '9 ¦ 0 ¦ [10] ¦ [10] ¦ 13 ¦ 10 ¦ 7 ¦ 16 ¦ 0 ¦ ["assistant\\nread_file"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":1.0}}]}] ¦ [[17],0] ¦ [[17],0] ¦ 13',
+      '9 ¦ 0 ¦ [10] ¦ [10] ¦ 13 ¦ 10 ¦ 7 ¦ 16 ¦ 0 ¦ ["assistant\\nread_file"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":1}}]}] ¦ [[17],0] ¦ [[17],0] ¦ 13',
     ],
     [
       ["2^64"],
-      '9 ¦ 0 ¦ [10] ¦ [10] ¦ 13 ¦ 10 ¦ 7 ¦ 16 ¦ 0 ¦ ["assistant\\nread_file"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":18446744073709551616}}]}] ¦ [[17],0] ¦ [[17],0] ¦ 13',
-    ],
-    [
-      ["NaN"],
-      '9 ¦ 0 ¦ [10] ¦ [10] ¦ 13 ¦ 10 ¦ 7 ¦ 16 ¦ 0 ¦ ["assistant\\nread_file"] ¦ <RangeError> ¦ [[17],0] ¦ [[17],0] ¦ 13',
+      '9 ¦ 0 ¦ [10] ¦ [10] ¦ 13 ¦ 10 ¦ 7 ¦ 16 ¦ 0 ¦ ["assistant\\nread_file"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":18446744073709552000}}]}] ¦ [[17],0] ¦ [[17],0] ¦ 13',
     ],
     [
       ["true"],
@@ -580,7 +557,7 @@ const EXPECTED: Record<string, unknown> = {
       '11 ¦ 0 ¦ [11] ¦ [10] ¦ 14 ¦ 10 ¦ 8 ¦ 17 ¦ 0 ¦ ["assistant\\nread_file\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"type":"function","function":{"name":"read_file","arguments":"{}"}}]}] ¦ [[19],0] ¦ [[19],0] ¦ 15',
     ],
     [
-      ["null"],
+      ["null", "NaN"],
       '11 ¦ 0 ¦ [11] ¦ [10] ¦ 14 ¦ 10 ¦ 8 ¦ 17 ¦ 0 ¦ ["assistant\\nread_file\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":null,"type":"function","function":{"name":"read_file","arguments":"{}"}}]}] ¦ [[19],0] ¦ [[19],0] ¦ 15',
     ],
     [
@@ -601,15 +578,11 @@ const EXPECTED: Record<string, unknown> = {
     ],
     [
       ["1.0"],
-      '11 ¦ 0 ¦ [11] ¦ [10] ¦ 14 ¦ 10 ¦ 8 ¦ 17 ¦ 0 ¦ ["assistant\\nread_file\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":1.0,"type":"function","function":{"name":"read_file","arguments":"{}"}}]}] ¦ [[19],0] ¦ [[19],0] ¦ 15',
+      '11 ¦ 0 ¦ [11] ¦ [10] ¦ 14 ¦ 10 ¦ 8 ¦ 17 ¦ 0 ¦ ["assistant\\nread_file\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":1,"type":"function","function":{"name":"read_file","arguments":"{}"}}]}] ¦ [[19],0] ¦ [[19],0] ¦ 15',
     ],
     [
       ["2^64"],
-      '11 ¦ 0 ¦ [11] ¦ [10] ¦ 14 ¦ 10 ¦ 8 ¦ 17 ¦ 0 ¦ ["assistant\\nread_file\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":18446744073709551616,"type":"function","function":{"name":"read_file","arguments":"{}"}}]}] ¦ [[19],0] ¦ [[19],0] ¦ 15',
-    ],
-    [
-      ["NaN"],
-      '11 ¦ 0 ¦ [11] ¦ [10] ¦ 14 ¦ 10 ¦ 8 ¦ 17 ¦ 0 ¦ ["assistant\\nread_file\\n{}"] ¦ <RangeError> ¦ [[19],0] ¦ [[19],0] ¦ 15',
+      '11 ¦ 0 ¦ [11] ¦ [10] ¦ 14 ¦ 10 ¦ 8 ¦ 17 ¦ 0 ¦ ["assistant\\nread_file\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":18446744073709552000,"type":"function","function":{"name":"read_file","arguments":"{}"}}]}] ¦ [[19],0] ¦ [[19],0] ¦ 15',
     ],
     [
       ["true"],
@@ -642,7 +615,7 @@ const EXPECTED: Record<string, unknown> = {
       '1 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a"}] ¦ [[13],0] ¦ [[13],0] ¦ 9',
     ],
     [
-      ["null"],
+      ["null", "NaN"],
       '1 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a","reasoning_content":null}] ¦ [[13],0] ¦ [[13],0] ¦ 9',
     ],
     [
@@ -663,15 +636,11 @@ const EXPECTED: Record<string, unknown> = {
     ],
     [
       ["1.0"],
-      '1 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a","reasoning_content":1.0}] ¦ [[13],0] ¦ [[13],0] ¦ 9',
+      '1 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a","reasoning_content":1}] ¦ [[13],0] ¦ [[13],0] ¦ 9',
     ],
     [
       ["2^64"],
-      '1 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a","reasoning_content":18446744073709551616}] ¦ [[13],0] ¦ [[13],0] ¦ 9',
-    ],
-    [
-      ["NaN"],
-      '1 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ <RangeError> ¦ [[13],0] ¦ [[13],0] ¦ 9',
+      '1 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a","reasoning_content":18446744073709552000}] ¦ [[13],0] ¦ [[13],0] ¦ 9',
     ],
     [
       ["true"],
@@ -704,7 +673,7 @@ const EXPECTED: Record<string, unknown> = {
       '7 ¦ 0 ¦ [10] ¦ [10] ¦ 13 ¦ 10 ¦ 5 ¦ 16 ¦ 0 ¦ ["texte é"] ¦ [{"content":"texte é"}] ¦ [[11],0] ¦ [[11],0] ¦ 7',
     ],
     [
-      ["null"],
+      ["null", "NaN"],
       '7 ¦ 0 ¦ [10] ¦ [10] ¦ 13 ¦ 10 ¦ 5 ¦ 16 ¦ 0 ¦ ["texte é"] ¦ [{"role":null,"content":"texte é"}] ¦ [[11],0] ¦ [[11],0] ¦ 7',
     ],
     [
@@ -725,15 +694,11 @@ const EXPECTED: Record<string, unknown> = {
     ],
     [
       ["1.0"],
-      '7 ¦ 0 ¦ [10] ¦ [10] ¦ 13 ¦ 10 ¦ 5 ¦ 16 ¦ 0 ¦ ["texte é"] ¦ [{"role":1.0,"content":"texte é"}] ¦ [[11],0] ¦ [[11],0] ¦ 7',
+      '7 ¦ 0 ¦ [10] ¦ [10] ¦ 13 ¦ 10 ¦ 5 ¦ 16 ¦ 0 ¦ ["texte é"] ¦ [{"role":1,"content":"texte é"}] ¦ [[11],0] ¦ [[11],0] ¦ 7',
     ],
     [
       ["2^64"],
-      '7 ¦ 0 ¦ [10] ¦ [10] ¦ 13 ¦ 10 ¦ 5 ¦ 16 ¦ 0 ¦ ["texte é"] ¦ [{"role":18446744073709551616,"content":"texte é"}] ¦ [[11],0] ¦ [[11],0] ¦ 7',
-    ],
-    [
-      ["NaN"],
-      '7 ¦ 0 ¦ [10] ¦ [10] ¦ 13 ¦ 10 ¦ 5 ¦ 16 ¦ 0 ¦ ["texte é"] ¦ <RangeError> ¦ [[11],0] ¦ [[11],0] ¦ 7',
+      '7 ¦ 0 ¦ [10] ¦ [10] ¦ 13 ¦ 10 ¦ 5 ¦ 16 ¦ 0 ¦ ["texte é"] ¦ [{"role":18446744073709552000,"content":"texte é"}] ¦ [[11],0] ¦ [[11],0] ¦ 7',
     ],
     [
       ["true"],
@@ -838,7 +803,7 @@ const EXPECTED: Record<string, unknown> = {
       '24 ¦ 0 ¦ [15] ¦ [14] ¦ 18 ¦ 14 ¦ 12 ¦ 21 ¦ 0 ¦ ["assistant\\nread_file\\n{\\"path\\": \\"a é\\"}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":"{\\"path\\": \\"a é\\"}"}}]}] ¦ [[25],0] ¦ [[25],0] ¦ 21',
     ],
     [
-      ["null"],
+      ["null", "NaN"],
       '24 ¦ 0 ¦ [15] ¦ [14] ¦ 18 ¦ 14 ¦ 12 ¦ 21 ¦ 0 ¦ ["assistant\\nread_file\\n{\\"path\\": \\"a é\\"}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":"{\\"path\\": \\"a é\\"}","x":null}}]}] ¦ [[25],0] ¦ [[25],0] ¦ 21',
     ],
     [
@@ -859,15 +824,11 @@ const EXPECTED: Record<string, unknown> = {
     ],
     [
       ["1.0"],
-      '24 ¦ 0 ¦ [15] ¦ [14] ¦ 18 ¦ 14 ¦ 12 ¦ 21 ¦ 0 ¦ ["assistant\\nread_file\\n{\\"path\\": \\"a é\\"}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":"{\\"path\\": \\"a é\\"}","x":1.0}}]}] ¦ [[25],0] ¦ [[25],0] ¦ 21',
+      '24 ¦ 0 ¦ [15] ¦ [14] ¦ 18 ¦ 14 ¦ 12 ¦ 21 ¦ 0 ¦ ["assistant\\nread_file\\n{\\"path\\": \\"a é\\"}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":"{\\"path\\": \\"a é\\"}","x":1}}]}] ¦ [[25],0] ¦ [[25],0] ¦ 21',
     ],
     [
       ["2^64"],
-      '24 ¦ 0 ¦ [15] ¦ [14] ¦ 18 ¦ 14 ¦ 12 ¦ 21 ¦ 0 ¦ ["assistant\\nread_file\\n{\\"path\\": \\"a é\\"}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":"{\\"path\\": \\"a é\\"}","x":18446744073709551616}}]}] ¦ [[25],0] ¦ [[25],0] ¦ 21',
-    ],
-    [
-      ["NaN"],
-      '24 ¦ 0 ¦ [15] ¦ [14] ¦ 18 ¦ 14 ¦ 12 ¦ 21 ¦ 0 ¦ ["assistant\\nread_file\\n{\\"path\\": \\"a é\\"}"] ¦ <RangeError> ¦ [[25],0] ¦ [[25],0] ¦ 21',
+      '24 ¦ 0 ¦ [15] ¦ [14] ¦ 18 ¦ 14 ¦ 12 ¦ 21 ¦ 0 ¦ ["assistant\\nread_file\\n{\\"path\\": \\"a é\\"}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":"{\\"path\\": \\"a é\\"}","x":18446744073709552000}}]}] ¦ [[25],0] ¦ [[25],0] ¦ 21',
     ],
     [
       ["true"],
@@ -895,9 +856,9 @@ const EXPECTED: Record<string, unknown> = {
     ],
   ],
   writer:
-    '124 ¦ 2 ¦ [11,3009,22,9,11,11,9,15] ¦ [11,3009,20,9,11,11,9,15] ¦ 3100 ¦ 3095 ¦ 47 ¦ 3103 ¦ 3000 ¦ ["system\\nS é 中文","user\\nlook é","assistant\\nthink 中\\nread_file\\nwrite_file\\n{\\"path\\": \\"b.txt\\"}\\n{}","tool\\nr0 😀","tool\\n{\\"ok\\": true}","tool\\nunknown tool","assistant\\nseen","user\\nunavailable tokenizer here"] ¦ [{"role":"system","content":"S é 中文"},{"role":"user","content":"look é"},{"role":"assistant","content":null,"reasoning_content":"think 中","tool_calls":[{"id":7,"type":"function","function":{"name":"read_file","arguments":{"path":"a.txt","n":1.0}}},{"id":"call_1","type":"function","function":{"name":"write_file","arguments":"{\\"path\\": \\"b.txt\\"}"}},{"id":"call_2","type":"function","function":{"name":"","arguments":"{}"}}]},{"role":"tool","tool_call_id":7,"content":"r0 😀"},{"role":"tool","tool_call_id":"call_1","content":"{\\"ok\\": true}"},{"role":"tool","tool_call_id":"call_2","content":"unknown tool"},{"role":"assistant","content":"seen"},{"role":"user","content":"unavailable tokenizer here"}] ¦ [[14,3013,37,12,16,16,15,15],1] ¦ [[14,3013,37,12,16,16,15,15],1] ¦ null',
+    '124 ¦ 2 ¦ [11,3009,22,9,11,11,9,15] ¦ [11,3009,20,9,11,11,9,15] ¦ 3100 ¦ 3095 ¦ 47 ¦ 3103 ¦ 3000 ¦ ["system\\nS é 中文","user\\nlook é","assistant\\nthink 中\\nread_file\\nwrite_file\\n{\\"path\\": \\"b.txt\\"}\\n{}","tool\\nr0 😀","tool\\n{\\"ok\\": true}","tool\\nunknown tool","assistant\\nseen","user\\nunavailable tokenizer here"] ¦ [{"role":"system","content":"S é 中文"},{"role":"user","content":"look é"},{"role":"assistant","content":null,"reasoning_content":"think 中","tool_calls":[{"id":7,"type":"function","function":{"name":"read_file","arguments":{"path":"a.txt","n":1}}},{"id":"call_1","type":"function","function":{"name":"write_file","arguments":"{\\"path\\": \\"b.txt\\"}"}},{"id":"call_2","type":"function","function":{"name":"","arguments":"{}"}}]},{"role":"tool","tool_call_id":7,"content":"r0 😀"},{"role":"tool","tool_call_id":"call_1","content":"{\\"ok\\": true}"},{"role":"tool","tool_call_id":"call_2","content":"unknown tool"},{"role":"assistant","content":"seen"},{"role":"user","content":"unavailable tokenizer here"}] ¦ [[14,3013,37,12,16,16,15,15],1] ¦ [[14,3013,37,12,16,16,15,15],1] ¦ null',
   measured: [
     4,
-    '124 ¦ 2 ¦ [10,3009,19,9,11,11,9,14] ¦ [11,3009,20,9,11,11,9,15] ¦ 3095 ¦ 3095 ¦ 45 ¦ 3097 ¦ 3000 ¦ ["system\\nS é 中文","user\\nlook é","assistant\\nthink 中\\nread_file\\nwrite_file\\n{\\"path\\": \\"b.txt\\"}\\n{}","tool\\nr0 😀","tool\\n{\\"ok\\": true}","tool\\nunknown tool","assistant\\nseen","user\\nunavailable tokenizer here"] ¦ [{"role":"system","content":"S é 中文"},{"role":"user","content":"look é"},{"role":"assistant","content":null,"reasoning_content":"think 中","tool_calls":[{"id":7,"type":"function","function":{"name":"read_file","arguments":{"path":"a.txt","n":1.0}}},{"id":"call_1","type":"function","function":{"name":"write_file","arguments":"{\\"path\\": \\"b.txt\\"}"}},{"id":"call_2","type":"function","function":{"name":"","arguments":"{}"}}]},{"role":"tool","tool_call_id":7,"content":"r0 😀"},{"role":"tool","tool_call_id":"call_1","content":"{\\"ok\\": true}"},{"role":"tool","tool_call_id":"call_2","content":"unknown tool"},{"role":"assistant","content":"seen"},{"role":"user","content":"unavailable tokenizer here"}] ¦ [[14,3013,37,12,16,16,15,14],1] ¦ [[14,3013,37,12,16,16,15,14],1] ¦ null',
+    '124 ¦ 2 ¦ [10,3009,19,9,11,11,9,14] ¦ [11,3009,20,9,11,11,9,15] ¦ 3095 ¦ 3095 ¦ 45 ¦ 3097 ¦ 3000 ¦ ["system\\nS é 中文","user\\nlook é","assistant\\nthink 中\\nread_file\\nwrite_file\\n{\\"path\\": \\"b.txt\\"}\\n{}","tool\\nr0 😀","tool\\n{\\"ok\\": true}","tool\\nunknown tool","assistant\\nseen","user\\nunavailable tokenizer here"] ¦ [{"role":"system","content":"S é 中文"},{"role":"user","content":"look é"},{"role":"assistant","content":null,"reasoning_content":"think 中","tool_calls":[{"id":7,"type":"function","function":{"name":"read_file","arguments":{"path":"a.txt","n":1}}},{"id":"call_1","type":"function","function":{"name":"write_file","arguments":"{\\"path\\": \\"b.txt\\"}"}},{"id":"call_2","type":"function","function":{"name":"","arguments":"{}"}}]},{"role":"tool","tool_call_id":7,"content":"r0 😀"},{"role":"tool","tool_call_id":"call_1","content":"{\\"ok\\": true}"},{"role":"tool","tool_call_id":"call_2","content":"unknown tool"},{"role":"assistant","content":"seen"},{"role":"user","content":"unavailable tokenizer here"}] ¦ [[14,3013,37,12,16,16,15,14],1] ¦ [[14,3013,37,12,16,16,15,14],1] ¦ null',
   ],
 };

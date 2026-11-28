@@ -78,9 +78,10 @@ describe("expected non-JSON text", () => {
     expect(warn).not.toHaveBeenCalled();
   });
 
+  // Changed: JSON.parse reads an integer over 4300 digits as Infinity, written null.
   it("an integer over 4300 digits in a tool result is not a failure of the loop", () => {
     const brut = `{"disk_warning":1,"x":${"9".repeat(5000)}}`;
-    expect(sansAlerteDisque(brut)).toBe(brut);
+    expect(sansAlerteDisque(brut)).toBe('{"x":null}');
     expect(warn).not.toHaveBeenCalled();
   });
 

@@ -4,6 +4,7 @@ import "../environnement-fournisseurs";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import { nativeJsonSpelling } from "../../vecteurs-moteur";
 import { FauxServeur } from "../faux-serveur";
 import { moteurFrais, urlLlama } from "../moteur-frais";
 import type { Moteur } from "../moteur-frais";
@@ -195,11 +196,11 @@ describe("stream error events today", () => {
       expect({
         status: error.response.statusCode,
         message: error.message,
-        body: error.response.text,
+        body: nativeJsonSpelling(error.response.text),
       }).toEqual({
         status,
         message: `${PREFIX} (${status}) : ${text}`,
-        body,
+        body: nativeJsonSpelling(body),
       });
     });
 });

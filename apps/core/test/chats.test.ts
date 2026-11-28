@@ -41,9 +41,32 @@ import { creerFamillePrompts } from "../src/prompts/routes";
 import { idGraphiqueSur, nomSur, refsGraphiques } from "../src/charts/incrustation";
 import { deleteForChats, root as racineImages } from "../src/images/magasin";
 import { appTest } from "./aides";
+import { nativeJsonSpelling } from "./vecteurs-moteur";
 
 /** [compte, méthode, chemin, corps, statut sous PostgreSQL si l'étape est propre à SQLite]. */
 type Etape = [string, string, string, unknown, number?];
+
+/** The vector step that reads a chat whose saved messages hold a NaN. */
+const STORED_NAN_STEP = 112;
+
+/** A store outcome whose result and JSON columns compare on parsed values (rows that differ only by JSON spelling). */
+function columnsRespelled(
+  o: { resultat?: string; ligne?: Record<string, unknown> | null } | undefined,
+): unknown {
+  if (o === undefined) return o;
+  const resultat = o.resultat === undefined ? {} : { resultat: nativeJsonSpelling(o.resultat) };
+  if (!o.ligne) return { ...o, ...resultat };
+  const { meta_json, messages_json } = o.ligne;
+  return {
+    ...o,
+    ...resultat,
+    ligne: {
+      ...o.ligne,
+      meta_json: nativeJsonSpelling(meta_json),
+      messages_json: nativeJsonSpelling(messages_json),
+    },
+  };
+}
 
 const V = pyJsonLoads(readFileSync(new URL("./vecteurs/chats.json", import.meta.url), "utf-8"), {
   mode: "valeurs",
@@ -89,16 +112,6 @@ function octetsSurrogatepass(texte: string): Buffer {
     else octets.push(0xf0 | (p >> 18), 0x80 | ((p >> 12) & 63), 0x80 | ((p >> 6) & 63), 0x80 | (p & 63));
   }
   return Buffer.from(octets);
-}
-
-/** A JSON text as `JSON.stringify` writes it (Python wrote `1.0`, `1e+16` and kept integer-like keys in place), or the text itself when it is not JSON. */
-function asJson(text: string): string {
-  try {
-    return JSON.stringify(JSON.parse(text));
-  } catch (e) {
-    if (e instanceof SyntaxError) return text;
-    throw e;
-  }
 }
 
 describe("références de graphiques et noms sûrs (vecteurs)", () => {
@@ -193,16 +206,23 @@ describe.each(MOTEURS)("conversations, prompts et templates (%s)", (moteur) => {
           r.headers[k] ? [[k, String(r.headers[k])]] : [],
         ),
       );
+      // Changed: a NaN saved by the previous step is read back as null (stored rows), so this chat loads instead of failing with 500.
+      if (i === STORED_NAN_STEP) {
+        expect(attendu?.statut).toBe(500);
+        expect([r.statusCode, (r.json() as { messages: unknown }).messages]).toEqual([
+          200,
+          [{ role: "user", content: "y".repeat(80), v: null }],
+        ]);
+        continue;
+      }
       if (moteur === "postgres" && statutPg !== undefined) {
         expect(r.statusCode, `étape ${i} (postgres) : ${methode} ${chemin}`).toBe(statutPg);
         continue;
       }
-      // Chart configurations embedded from the cache are read as plain JSON: a body holding charts is compared as a JSON value.
-      const chartsAsJson = (t: string): string => (t.includes('"charts":') ? asJson(t) : t);
       expect(
-        { statut: r.statusCode, corps: chartsAsJson(versPython(r.body)), entetes: vus },
+        { statut: r.statusCode, corps: nativeJsonSpelling(versPython(r.body)), entetes: vus },
         `étape ${i} : ${methode} ${chemin}`,
-      ).toEqual(attendu === undefined ? attendu : { ...attendu, corps: chartsAsJson(attendu.corps) });
+      ).toEqual({ ...attendu, corps: nativeJsonSpelling(attendu?.corps) });
     }
     expect(crees).toHaveLength(V.crees.length);
   });
@@ -279,7 +299,7 @@ describe.each(MOTEURS)("conversations, prompts et templates (%s)", (moteur) => {
         );
         obtenu.ligne = ligne ? { ...ligne, updated_at: versFlottantPy(Number(ligne["updated_at"])) } : null;
       }
-      expect(obtenu, `opération ${i} : ${nom}`).toEqual(V.magasin[i]);
+      expect(columnsRespelled(obtenu), `opération ${i} : ${nom}`).toEqual(columnsRespelled(V.magasin[i]));
     }
     const restants = (readdirSync(racine, { recursive: true, withFileTypes: true }) as Dirent[])
       .filter((d) => d.isFile())

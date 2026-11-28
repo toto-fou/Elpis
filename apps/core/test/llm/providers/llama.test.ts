@@ -8,7 +8,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { canonicalJson } from "@elpis/common";
 
 import type { DecoupeurPensee, SseStreamResult } from "../../../src/llm/providers/llamacpp";
-import { lireVecteurs } from "../../vecteurs-moteur";
+import { lireVecteurs, nativeJsonSpelling } from "../../vecteurs-moteur";
 import { attendre, FauxServeur, portFerme } from "../faux-serveur";
 import { moteurFrais, urlLlama } from "../moteur-frais";
 import type { Moteur } from "../moteur-frais";
@@ -295,7 +295,9 @@ describe("vecteurs Python : formes pures", () => {
     expect(V.llama.erreurs_sse.filter(retired)).toHaveLength(1);
     for (const c of V.llama.erreurs_sse.filter((x) => !retired(x))) {
       const { entree, ...attendu } = c;
-      expect(erreurDe(m.llamacpp.sseError(structuredClone(entree))), JSON.stringify(entree)).toEqual(attendu);
+      expect(erreurDe(m.llamacpp.sseError(structuredClone(entree))), JSON.stringify(entree)).toEqual(
+        nativeJsonSpelling(attendu),
+      );
     }
     expect(m.llamacpp.sseError({ type: "constructor" }).response.statusCode).toBe(500);
     expect(m.llamacpp.sseError({ code: "toString" }).response.statusCode).toBe(500);
@@ -367,9 +369,9 @@ describe("flux SSE de llama-server", () => {
         },
         aclose: () => Promise.resolve(),
       });
-      expect(r.erreur, c.nom).toEqual(c.erreur);
-      expect(r.evenements, c.nom).toEqual(c.evenements);
-      expect(r.resultat, c.nom).toEqual(c.resultat);
+      expect(nativeJsonSpelling(r.erreur), c.nom).toEqual(nativeJsonSpelling(c.erreur));
+      expect(nativeJsonSpelling(r.evenements), c.nom).toEqual(nativeJsonSpelling(c.evenements));
+      expect(nativeJsonSpelling(r.resultat), c.nom).toEqual(nativeJsonSpelling(c.resultat));
     }
   });
 
@@ -386,9 +388,9 @@ describe("flux SSE de llama-server", () => {
         const flux = await client.stream("POST", `${s.url}/v1/chat/completions`, { json: {} });
         try {
           const r = await consommer(flux);
-          expect(r.erreur, c.nom).toEqual(c.erreur);
-          expect(r.evenements, c.nom).toEqual(c.evenements);
-          expect(r.resultat, c.nom).toEqual(c.resultat);
+          expect(nativeJsonSpelling(r.erreur), c.nom).toEqual(nativeJsonSpelling(c.erreur));
+          expect(nativeJsonSpelling(r.evenements), c.nom).toEqual(nativeJsonSpelling(c.evenements));
+          expect(nativeJsonSpelling(r.resultat), c.nom).toEqual(nativeJsonSpelling(c.resultat));
         } finally {
           await flux.aclose();
         }

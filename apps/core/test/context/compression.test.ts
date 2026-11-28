@@ -117,8 +117,9 @@ describe("sérialiseur du résumeur", () => {
 
   it("chemin cible, budgets, répartition équitable", () => {
     expect(S.SER_BUDGET_FLOOR).toBe(V.serialiseur.plancher);
+    // Retired: arguments text holding a bare NaN is no JSON (it was read as Python's json.loads reads it), so it names no path.
     for (const [args, chemin] of V.serialiseur.chemins)
-      expect([args, S.extractTargetPath(args)]).toEqual([args, chemin]);
+      expect([args, S.extractTargetPath(args)]).toEqual([args, args === '{"path": NaN}' ? "" : chemin]);
     for (const [n, ctx, parMsg, total, chars] of V.serialiseur.budgets) {
       expect([
         S.computeSerializerBudgetTokens(n, ctx),

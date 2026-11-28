@@ -15,7 +15,7 @@ import { ingestTools, reinitialiserRegistre } from "../../src/tools/categories";
 import { executerOutilMcp, masquerAdresse, TOOL_QUEUE_WAIT_S } from "../../src/tools/mcp/clients";
 import { delaiEnAnglais } from "../ecart-delai-outil";
 import { outilIndisponibleEnAnglais } from "../ecart-outil-indisponible";
-import { decoder, lireVecteurs } from "../vecteurs-moteur";
+import { decoder, lireVecteurs, nativeJsonSpelling } from "../vecteurs-moteur";
 
 type Dict = Record<string, unknown>;
 
@@ -296,7 +296,7 @@ describe("exécution d'un appel MCP rendue en JSON", () => {
           pool: pool as unknown as PoolMcp,
         },
       );
-      expect(json).toBe(outilIndisponibleEnAnglais(delaiEnAnglais(sc["json"] as string)));
+      expect(json).toBe(nativeJsonSpelling(outilIndisponibleEnAnglais(delaiEnAnglais(sc["json"] as string))));
       expect(pool.appels).toEqual(sc["appels"]);
       expect(sc["file"]).toBe(TOOL_QUEUE_WAIT_S);
     });
@@ -318,7 +318,7 @@ describe("exécution d'un appel MCP rendue en JSON", () => {
       callTool: () => Promise.reject(new DOMException("interne", "AbortError")),
     } as unknown as PoolMcp;
     expect(await executerOutilMcp(carte, "read_file", {}, { timeoutS: 1, pool: interne })).toBe(
-      '{"error": "interne"}',
+      '{"error":"interne"}',
     );
   });
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/turn/historique.ts — l'historique du chat entre le client, la base et le modèle : normalisation du payload, champs portés par les messages, greffe d'un tour stoppé, « Continuer », expansion vers le format OpenAI (chatbot_app/turn/history.py). */
-import { BLANC_PY, egalPy, estDict, FlottantPy, motifPy, safeSlice } from "@elpis/common";
+import { BLANC_PY, egalPy, estDict, motifPy, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { neutraliserMarqueursTour } from "@elpis/security";
 
@@ -43,11 +43,10 @@ export function recentUserText(messages: unknown, k = 3): string {
   return textes.join("\n");
 }
 
-/** A number of a decoded message: a whole float comes as its wrapper. */
+/** A number of a decoded message. */
 function nombre(v: unknown): number | null {
-  return typeof v === "number" ? v : v instanceof FlottantPy ? v.valeur : null;
+  return typeof v === "number" ? v : null;
 }
-
 
 const estEntier = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v);
 
@@ -121,7 +120,7 @@ export function toolEntrySigs(h: unknown): Set<string> {
 }
 
 function cle(v: unknown): unknown {
-  return v === undefined ? null : v instanceof FlottantPy ? v.valeur : v;
+  return v === undefined ? null : v;
 }
 
 /** Text an entry is compared by: its text, or the JSON of a structured value (object arguments of older histories, parts). */

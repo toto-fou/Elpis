@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/chat/routes-compression.ts — compression manuelle d'une conversation hors flux : état pour le bouton, compaction `/compact` persistée en tête du chat (chatbot_app/routes/chat_compression.py). */
 import { getUsernameById, readUserSettings } from "@elpis/auth";
-import { estDict, HttpError, intPy, texteOu, versFlottantPy, safeSlice } from "@elpis/common";
+import { estDict, HttpError, intPy, texteOu, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config, reloadCompressionConfigFromDisk } from "@elpis/config";
 import type { Base } from "@elpis/db";
@@ -237,7 +237,7 @@ async function compresser(dep: DependancesChatCompression, req: FastifyRequest, 
       const jalon: Dict = {
         role: "notice",
         kind: "compaction",
-        ts: versFlottantPy(Date.now() / 1000),
+        ts: Date.now() / 1000,
         round: countOf(recu["round"]),
         tokens_after: apres,
         content: `Conversation compactée — contexte ≈ ${milliers(apres)} tokens`,

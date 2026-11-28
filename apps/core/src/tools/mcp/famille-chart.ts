@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/mcp/famille-chart.ts — famille `chart` servie en processus : 30 outils `chart_<type>` et ressource `chart://` (port de llm_core/tools/chart_tools.py). */
-import { egalPy, ErreurPython, estDict, intPy, messageErreurOs, pyJsonDumps, veritePy } from "@elpis/common";
+import { egalPy, ErreurPython, estDict, intPy, messageErreurOs, veritePy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import {
   err,
@@ -135,7 +135,7 @@ export function outilsChart(): ToolDefinition[] {
 function lireGraphique(username: string, chartId: string): string {
   const proprietaire = tokenIdentity();
   if (proprietaire && safeUsername(safeUsernameToolkit(proprietaire)) !== safeUsername(username))
-    return pyJsonDumps({ ok: false, error: "chart_not_found", chart_id: chartId });
+    return JSON.stringify({ ok: false, error: "chart_not_found", chart_id: chartId });
   return chartResource(username, chartId);
 }
 

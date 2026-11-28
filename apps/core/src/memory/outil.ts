@@ -8,7 +8,6 @@ import {
   FlottantPy,
   floatPy,
   pyJsonDumps,
-  reprPy,
   splitlinesPy,
   splitPy,
   strPy,
@@ -24,8 +23,10 @@ import {
 import type { Dict } from "@elpis/common";
 import { config, reloadMemoryConfigFromDisk } from "@elpis/config";
 import type { Executeur } from "@elpis/db";
+import type { z } from "zod";
 
 import * as memoryJournal from "./journal";
+import type { memoryArgumentsSchema, sessionSearchArgumentsSchema } from "./memory-arguments-schema";
 import { sanitizeEntryText, StoreBusyError } from "./magasin";
 import type { MarkdownStore, StoreOpResult } from "./magasin";
 import { cheminPy, safeUsername, storeFor } from "./portee";
@@ -36,12 +37,6 @@ const MEMORY_SCOPE = "user";
 /** Plafond de mots d'une requête de `session_search` (écart : Python les cherche tous dans un fil à part, ici le SQL bloque la boucle de main : 50 000 mots = 4 s). */
 export const MAX_MOTS_REQUETE = 1000;
 const ENTRY_EXCERPT_CHARS = 60;
-const PAIRES_DE_GUILLEMETS: readonly (readonly [string, string])[] = [
-  ['"', '"'],
-  ["'", "'"],
-  ["“", "”"],
-  ["‘", "’"],
-];
 
 /** Identité de l'appel telle que l'a résolue le socle (jeton, puis `_meta`, puis `guest`), jamais lue dans les arguments du modèle. */
 export interface IdentiteAppel {
@@ -49,22 +44,11 @@ export interface IdentiteAppel {
   chatId: string;
 }
 
-/** Arguments de l'outil `memory`, déjà validés par le socle (ou bruts, pour un appel direct). */
-export interface ArgsMemoire {
-  action?: unknown;
-  store?: unknown;
-  content?: unknown;
-  target?: unknown;
-  old_text?: unknown;
-  title?: unknown;
-}
+/** Arguments de l'outil `memory`, lus par le schéma de l'outil. */
+export type ArgsMemoire = z.output<typeof memoryArgumentsSchema>;
 
-/** Arguments de l'outil `session_search`. */
-export interface ArgsSessionSearch {
-  query?: unknown;
-  limit?: unknown;
-  ref?: unknown;
-}
+/** Arguments de l'outil `session_search`, lus par le schéma de l'outil. */
+export type ArgsSessionSearch = z.output<typeof sessionSearchArgumentsSchema>;
 
 export interface DependancesMemoire {
   /** `root_base` : dossier des bacs à sable, le magasin vit sous `<racine>/<compte>/memory`. */
@@ -84,41 +68,6 @@ export interface DependancesSessionSearch {
   base: Executeur;
   /** `get_user(username)["id"]`, `null` si le compte n'existe pas. */
   idUtilisateur(username: string): Promise<number | null>;
-}
-
-/** `_toolkit.unquote` : retire les guillemets dont un modèle entoure une valeur, couches imbriquées comprises. */
-export function unquote(s: unknown): string {
-  if (s === null || s === undefined) return "";
-  let t = strPy(s).trim();
-  let change = true;
-  while (change && t.length >= 2) {
-    change = false;
-    for (const [a, b] of PAIRES_DE_GUILLEMETS) {
-      if (t.startsWith(a) && t.endsWith(b)) {
-        t = t.slice(a.length, t.length - b.length).trim();
-        change = true;
-        break;
-      }
-    }
-  }
-  return t;
-}
-
-const normaliserChoix = (s: string): string => s.toLowerCase().replaceAll("-", "_").replaceAll(" ", "_");
-
-/** `_toolkit.as_enum` : la valeur de `choices` dont le nom normalisé (casse, tirets, espaces) égale celui de `v`, sinon `defaut`. */
-export function asEnum<D extends string | null>(
-  v: unknown,
-  choices: readonly string[],
-  defaut: D,
-): string | D {
-  const s = normaliserChoix(unquote(v));
-  return choices.find((c) => normaliserChoix(c) === s) ?? defaut;
-}
-
-/** `_opt_str` : paramètre facultatif en texte, `null` s'il est absent. */
-function optStr(v: unknown): string | null {
-  return v === null || v === undefined ? null : strPy(v);
 }
 
 const gardeSurs = (s: string): string =>
@@ -293,11 +242,8 @@ export async function memory(
 ): Promise<Dict> {
   const [username, chat] = identiteMemoire(identite);
   const limites = (dep.limites ?? limitesMemoire)();
-  const title = optStr(args.title);
-  const content = optStr(args.content);
-  const target = optStr(args.target);
-  const oldText = optStr(args.old_text);
-  const store = asEnum(args.store, ["memory", "user"], "memory");
+  const { title, content, target, store } = args;
+  const oldText = args.old_text;
   let memDir: string;
   let md: MarkdownStore;
   try {
@@ -308,11 +254,7 @@ export async function memory(
       retryable: true,
     });
   }
-  const act = asEnum(args.action, ["add", "replace", "remove", "rewrite"], null);
-  if (act === null)
-    return errEnvelope("bad_action", `unknown action: ${reprPy(args.action ?? null)}`, {
-      fix: "Use add, replace, remove or rewrite.",
-    });
+  const act = args.action;
   const tgt = trimKeyText(target || oldText || "");
   if ((act === "replace" || act === "remove") && !tgt)
     return errEnvelope("target_required", `${act} requires target`, {
@@ -396,11 +338,6 @@ export function isoDay(ts: unknown): string {
   }
 }
 
-/** Un entier qui n'est pas un booléen, comme `isinstance(v, int) and not isinstance(v, bool)`. */
-function entierPur(v: unknown): v is number | bigint {
-  return typeof v === "bigint" || (typeof v === "number" && Number.isInteger(v));
-}
-
 function correspondance(r: Dict): Dict {
   return {
     ref: r["ref"],
@@ -418,8 +355,8 @@ export async function sessionSearch(
   args: ArgsSessionSearch,
 ): Promise<Dict> {
   const [username] = identiteMemoire(identite);
-  const q = (optStr(args.query) ?? "").trim();
-  const ref = entierPur(args.ref) ? args.ref : null;
+  const q = args.query.trim();
+  const { ref } = args;
   if (ref !== null) {
     let hit;
     try {
@@ -446,7 +383,7 @@ export async function sessionSearch(
   try {
     const uid = await dep.idUtilisateur(username);
     if (uid === null) return { ok: true, query: q, matches: [], count: 0, error: null };
-    const lim = Math.max(1, Math.min(20, entierPur(args.limit) ? Number(args.limit) : 5));
+    const lim = Math.max(1, Math.min(20, args.limit));
     const mots = splitPy(q);
     const cherchee = mots.length > MAX_MOTS_REQUETE ? mots.slice(0, MAX_MOTS_REQUETE).join(" ") : q;
     rows = await sessionSearchSnippets(dep.base, uid, cherchee, lim);

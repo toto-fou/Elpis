@@ -4,11 +4,11 @@ import { resolve } from "node:path";
 
 import { config } from "@elpis/config";
 import type { Executeur } from "@elpis/db";
-import { py } from "@elpis/http";
 import golden from "./memory.golden.json" with { type: "json" };
-import { getChatId, getUsername, outilDuGolden } from "@elpis/mcp-tools";
-import type { DefinitionOutil, Golden } from "@elpis/mcp-tools";
+import { getChatId, getUsername, typedToolFromGolden } from "@elpis/mcp-tools";
+import type { Golden, ToolDefinition } from "@elpis/mcp-tools";
 
+import { memoryArgumentsSchema, sessionSearchArgumentsSchema } from "./memory-arguments-schema";
 import { memory, sessionSearch } from "./outil";
 import type { PortComptesMemoire } from "./ports";
 
@@ -27,31 +27,20 @@ export interface DependancesOutilsMemoire {
 }
 
 /** Outils de la famille `memory` (`memory`, `session_search`) ; seul le compte du jeton ou du `_meta` est lu, jamais les arguments. */
-export function outilsMemoire(dep: DependancesOutilsMemoire): DefinitionOutil[] {
+export function outilsMemoire(dep: DependancesOutilsMemoire): ToolDefinition[] {
   const g = golden as unknown as Golden;
   const identite = (ctx: Parameters<typeof getUsername>[0]): { username: string; chatId: string } => ({
     username: getUsername(ctx),
     chatId: getChatId(ctx),
   });
   return [
-    outilDuGolden(g, "memory", {
-      signature: {
-        action: py.literal("add", "replace", "remove", "rewrite"),
-        store: py.literal("memory", "user"),
-        content: py.optional(py.str()).defaut(null),
-        target: py.optional(py.str()).defaut(null),
-        old_text: py.optional(py.str()).defaut(null),
-        title: py.optional(py.str()).defaut(null),
-      },
+    typedToolFromGolden(g, "memory", {
+      arguments: memoryArgumentsSchema,
       traiter: (args, ctx) =>
         memory({ racine: (dep.racine ?? racineMemoire)(), info: (m) => ctx.info(m) }, identite(ctx), args),
     }),
-    outilDuGolden(g, "session_search", {
-      signature: {
-        query: py.str().defaut(""),
-        limit: py.int().defaut(5),
-        ref: py.optional(py.int()).defaut(null),
-      },
+    typedToolFromGolden(g, "session_search", {
+      arguments: sessionSearchArgumentsSchema,
       traiter: (args, ctx) =>
         sessionSearch(
           { base: dep.base, idUtilisateur: (nom) => dep.comptes.idUtilisateur(nom) },

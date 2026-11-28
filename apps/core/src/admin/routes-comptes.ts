@@ -30,31 +30,29 @@ import {
 } from "@elpis/auth";
 import { chargerConfigBac } from "@elpis/sandbox/shared";
 import type { DependancesAuth, DependancesJetons, StoredSettings } from "@elpis/auth";
-import {
-  arrondiPy,
-  comparePointsDeCode,
-  ErreurPython,
-  estDict,
-  getPy,
-  HttpError,
-  iterExige,
-  nomTypePy,
-  reprPy,
-  texteNet,
-  veritePy,
-  warnThrottled,
-} from "@elpis/common";
+import { arrondiPy, comparePointsDeCode, HttpError, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { configFile } from "@elpis/config";
+import {
+  schemaCorpsCreationCompte,
+  schemaCorpsGroupe,
+  schemaCorpsGroupesCompte,
+  schemaCorpsMachinesCompte,
+  schemaCorpsProfilReseau,
+  schemaCorpsQuotaBac,
+  schemaCorpsReinitialisationMotDePasse,
+  schemaCorpsRoleCompte,
+} from "@elpis/contracts";
+import type { Role } from "@elpis/contracts";
 import type { Base, Executeur } from "@elpis/db";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
-import { auditer, entierBase, entierPy, exigerTexte, niveauDuRole } from "./aides";
+import { auditer } from "./aides";
 import { mettreBacDeCoteDuCompte, sandboxUsageBytes, travailBac } from "./bac";
 import type { BacMisDeCote, PortBac } from "./bac";
 import { purgerCompteSurHotes } from "./pilote-bac";
 import { definirAccesBureau, lireCorpsAccesLlm, vueAccesLlm, vueCiblesBureau } from "./comptes";
-import { passwordPolicy, validerMotDePasse } from "../accounts/aides";
+import { validerMotDePasse } from "../accounts/aides";
 import { reactiver, suspendre } from "../accounts/etat";
 import { bacDuNomMisDeCote, deleteUserFull } from "../accounts/suppression";
 import { estPlusHaut, roleDuNiveau } from "../identity/correspondance";
@@ -74,7 +72,7 @@ import { invaliderAccesRag, purgerGroupeRag } from "../rag/acces";
 import { profilReseauDesReglages } from "../relay/identite";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
 import { utilisateur } from "../accounts/routes";
-import { corpsJsonValeurs, entrees, parametreRequete, py, reponseJsonPy } from "@elpis/http";
+import { boolParam, intParam, parseBody, parseParams, reponseJsonPy, textParam } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 import { piloteBac } from "./pilote-bac";
 import { brancherPurgeRevocations } from "../ops/purge-revocations";
@@ -100,30 +98,15 @@ function route(
   return { methode, chemin, processus: ["admin"], acces: "admin", traiter };
 }
 
-function cheminEntier(requete: FastifyRequest, nom: string): number {
-  return (entrees(requete, { path: { [nom]: py.int() } }).path as Record<string, number>)[nom] as number;
+/** Level stored in `users.is_admin` for each role. */
+const LEVELS: Readonly<Record<Role, number>> = { user: 0, admin: 1, moderator: 2 };
+
+function cibleDe(requete: FastifyRequest): number {
+  return parseParams(requete, { path: { target_id: intParam() } }).path.target_id;
 }
 
-/** `len(v)` d'une valeur JSON qui n'est pas un texte : liste ou dict, TypeError sinon. */
-function longueurNonTexte(v: unknown): number {
-  if (Array.isArray(v)) return v.length;
-  if (estDict(v)) return Object.keys(v).length;
-  throw new ErreurPython("TypeError", `object of type '${nomTypePy(v)}' has no len()`);
-}
-
-/** `validate_password` sur une valeur reçue : la longueur et les motifs n'acceptent qu'un texte (TypeError, 500), comme `len()` et `re.search`. */
-function validerMotDePasseRecu(v: unknown, config: unknown): void {
-  if (typeof v === "string") return validerMotDePasse(v, config);
-  const politique = passwordPolicy(config);
-  if (politique.minLength > 0 && longueurNonTexte(v) < politique.minLength)
-    throw new HttpError(400, `Le mot de passe doit faire au moins ${politique.minLength} caractères.`);
-  if (
-    politique.requireUppercase ||
-    politique.requireLowercase ||
-    politique.requireNumbers ||
-    politique.requireSpecial
-  )
-    throw new ErreurPython("TypeError", "expected string or bytes-like object, got '" + nomTypePy(v) + "'");
+function groupeDe(requete: FastifyRequest): number {
+  return parseParams(requete, { path: { group_id: intParam() } }).path.group_id;
 }
 
 export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille {
@@ -132,10 +115,14 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
 
   async function supprimerCompte(req: FastifyRequest): Promise<Dict> {
     const uid = utilisateur(req);
-    const cible = cheminEntier(req, "target_id");
+    const { path, query } = parseParams(req, {
+      path: { target_id: intParam() },
+      query: { delete_sandbox: boolParam().default(false) },
+    });
+    const cible = path.target_id;
+    const avecBac = query.delete_sandbox;
     if (uid === cible) throw new HttpError(400, "Vous ne pouvez pas vous supprimer vous-même.");
     await exigerAdminLocal(base, { sauf: cible });
-    const avecBac = (parametreRequete(req, "delete_sandbox") ?? "false").toLowerCase() === "true";
     const parti = await getUsernameById(base, cible);
     try {
       await dep.revoquer(cible);
@@ -193,7 +180,7 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
   /** Compte visé par une suspension : jamais l'opérateur. */
   async function cibleDeSuspension(req: FastifyRequest): Promise<number> {
     const operateur = utilisateur(req);
-    const cible = cheminEntier(req, "target_id");
+    const cible = cibleDe(req);
     if (cible === operateur) throw new HttpError(400, "Vous ne pouvez pas suspendre votre propre compte.");
     if (!(await ligneUtilisateur(base, cible))) throw new HttpError(404, "Utilisateur introuvable");
     return cible;
@@ -234,10 +221,10 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
   }
 
   async function creerCompte(req: FastifyRequest): Promise<Dict> {
-    const data = corpsJsonValeurs(req);
-    const username = exigerTexte(getPy(data, "username", "")).trim();
-    const password = exigerTexte(getPy(data, "password", "")).trim();
-    const niveau = niveauDuRole(getPy(data, "role", "user"));
+    const body = parseBody(req, schemaCorpsCreationCompte);
+    const username = body.username.trim();
+    const password = body.password.trim();
+    const niveau = LEVELS[body.role ?? "user"];
     if (!username || !password) throw new HttpError(400, "Données invalides");
     if (await getUser(base, username)) throw new HttpError(400, "L'utilisateur existe déjà");
     try {
@@ -260,12 +247,11 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
     return { ok: true };
   }
 
-  async function changerRole(req: FastifyRequest, rep: FastifyReply): Promise<FastifyReply> {
+  async function changerRole(req: FastifyRequest): Promise<Dict> {
     const uid = utilisateur(req);
-    const cible = cheminEntier(req, "target_id");
-    const data = corpsJsonValeurs(req);
-    const role = getPy(data, "role", "user");
-    const niveau = niveauDuRole(role);
+    const cible = cibleDe(req);
+    const { role } = parseBody(req, schemaCorpsRoleCompte);
+    const niveau = LEVELS[role];
     const avant = await ligneUtilisateur(base, cible);
     if (!avant) throw new HttpError(404, "Utilisateur non trouvé");
     if (cible === uid && niveau !== 1)
@@ -291,19 +277,13 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
       after: roleDuNiveau(niveau),
       ...(gere ? { role_managed: true } : {}),
     });
-    return reponseJsonPy(rep, { ok: true, role });
+    return { ok: true, role };
   }
 
   async function reinitialiserMotDePasse(req: FastifyRequest): Promise<Dict> {
-    const data = corpsJsonValeurs(req);
-    const brut = getPy(data, "target_id");
-    const mdp = getPy(data, "new_password");
-    if (!veritePy(brut) || !veritePy(mdp)) throw new HttpError(400, "Missing data");
-    validerMotDePasseRecu(mdp, auth.config());
-    const exact = entierPy(brut);
-    if (typeof mdp !== "string")
-      throw new ErreurPython("AttributeError", `'${nomTypePy(mdp)}' object has no attribute 'encode'`);
-    const cible = entierBase(exact);
+    const { target_id: cible, new_password: mdp } = parseBody(req, schemaCorpsReinitialisationMotDePasse);
+    if (cible === 0 || mdp === "") throw new HttpError(400, "Missing data");
+    validerMotDePasse(mdp, auth.config());
     // Compte inexistant : réponse `ok` comme le Python, sans ligne de succès au journal.
     let change: boolean;
     try {
@@ -325,7 +305,7 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
     return { ok: true };
   }
 
-  async function comptesEtGroupes(_req: FastifyRequest, rep: FastifyReply): Promise<FastifyReply> {
+  async function comptesEtGroupes(): Promise<Dict> {
     const quotaGlobal = configFile().app.sandbox_quota_mb;
     const profils = chargerConfigBac().network_profiles.map((p) => ({
       id: p.id,
@@ -373,48 +353,36 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
       u["role_managed"] = identite !== undefined && rolesGeres.has(identite.provider_id);
     }
     await describeUsers(base, comptes);
-    return reponseJsonPy(rep, {
-      users: comptes,
-      network_profiles: profils,
-      desktop_targets: vueCiblesBureau(),
-    });
+    return { users: comptes, network_profiles: profils, desktop_targets: vueCiblesBureau() };
   }
 
-  async function machinesDuCompte(req: FastifyRequest, rep: FastifyReply): Promise<FastifyReply> {
-    const cible = cheminEntier(req, "target_id");
+  async function machinesDuCompte(req: FastifyRequest): Promise<Dict> {
+    const cible = cibleDe(req);
     const compte = await ligneUtilisateur(base, cible);
     if (!compte) throw new HttpError(404, "Utilisateur introuvable");
-    let data: unknown;
-    try {
-      data = corpsJsonValeurs(req);
-    } catch {
-      throw new HttpError(400, "Corps JSON attendu");
-    }
-    const noms = estDict(data) ? getPy(data, "targets", null) : null;
-    if (!Array.isArray(noms) || !noms.every((n) => typeof n === "string"))
-      throw new HttpError(400, "targets : liste de noms de machines");
+    const { targets: noms } = parseBody(req, schemaCorpsMachinesCompte);
     const connues = new Set(vueCiblesBureau().map((t) => t["name"]));
-    const inconnues = (noms as string[]).filter((n) => !connues.has(n));
+    const inconnues = noms.filter((n) => !connues.has(n));
     if (inconnues.length) throw new HttpError(400, `Machine inconnue : ${inconnues[0] ?? ""}`);
     const username = String(compte.username);
-    const modifiees = await definirAccesBureau(username, new Set(noms as string[]));
+    const modifiees = await definirAccesBureau(username, new Set(noms));
     auditer(req, "admin.user.desktop_targets", {
       target_user_id: cible,
       target_username: username,
-      targets: [...(noms as string[])].sort(comparePointsDeCode),
+      targets: [...noms].sort(comparePointsDeCode),
       changed: modifiees,
     });
-    return reponseJsonPy(rep, { ok: true, changed: modifiees, desktop_targets: vueCiblesBureau() });
+    return { ok: true, changed: modifiees, desktop_targets: vueCiblesBureau() };
   }
 
   async function accesLlmDuCompte(req: FastifyRequest): Promise<Dict> {
-    const cible = cheminEntier(req, "target_id");
+    const cible = cibleDe(req);
     if (!(await ligneUtilisateur(base, cible))) throw new HttpError(404, "Utilisateur introuvable");
     return vueAccesLlm(base, cible);
   }
 
   async function definirAccesLlmDuCompte(req: FastifyRequest): Promise<Dict> {
-    const cible = cheminEntier(req, "target_id");
+    const cible = cibleDe(req);
     const compte = await ligneUtilisateur(base, cible);
     if (!compte) throw new HttpError(404, "Utilisateur introuvable");
     const nouveau = await lireCorpsAccesLlm(base, req, await getPolicy(base, "user", cible));
@@ -428,35 +396,25 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
     return { ok: true, ...(await vueAccesLlm(base, cible)) };
   }
 
-  async function quotaDuBac(req: FastifyRequest, rep: FastifyReply): Promise<FastifyReply> {
-    const cible = cheminEntier(req, "target_id");
-    const brut = getPy(corpsJsonValeurs(req), "quota_mb");
-    if (brut === null) throw new HttpError(400, "quota_mb required");
-    let quota: number | bigint;
-    try {
-      quota = entierPy(brut);
-    } catch (e) {
-      if (e instanceof ErreurPython && (e.type === "TypeError" || e.type === "ValueError"))
-        throw new HttpError(400, "quota_mb doit être un entier (Mo)");
-      throw e;
-    }
+  async function quotaDuBac(req: FastifyRequest): Promise<Dict> {
+    const cible = cibleDe(req);
+    const { quota_mb: quota } = parseBody(req, schemaCorpsQuotaBac);
     if (quota !== -1 && quota < 0) throw new HttpError(400, "quota_mb must be >= 0 or -1 to reset");
     await mergeUserSettings(base, cible, (s) => {
       if (quota === -1) delete s["sandbox_quota_mb"];
       else s["sandbox_quota_mb"] = quota;
     });
-    return reponseJsonPy(rep, { ok: true, quota_mb: quota });
+    return { ok: true, quota_mb: quota };
   }
 
   async function profilReseau(req: FastifyRequest): Promise<Dict> {
-    const cible = cheminEntier(req, "target_id");
-    const data = corpsJsonValeurs(req);
-    const profil = texteNet(estDict(data) ? getPy(data, "profile_id") : null);
+    const cible = cibleDe(req);
+    const profil = (parseBody(req, schemaCorpsProfilReseau).profile_id ?? "").trim();
     const connus = chargerConfigBac().network_profiles.map((p) => p.id);
     if (profil && !connus.includes(profil))
       throw new HttpError(
         400,
-        `Profil réseau ${reprPy(profil)} introuvable. Disponibles : ${reprPy(connus)}`,
+        `Profil réseau '${profil}' introuvable. Disponibles : [${connus.map((c) => `'${c}'`).join(", ")}]`,
       );
     const username = await getUsernameById(base, cible);
     if (!username) throw new HttpError(404, `User ${cible} introuvable`);
@@ -496,7 +454,7 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
   }
 
   async function accesDuCompte(req: FastifyRequest): Promise<Dict> {
-    const cible = cheminEntier(req, "target_id");
+    const cible = cibleDe(req);
     if (!(await ligneUtilisateur(base, cible))) throw new HttpError(404, "Utilisateur introuvable");
     const jetons = await listerJetons(base, cible);
     let autorisations: Dict[];
@@ -527,7 +485,7 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
   }
 
   async function couperAcces(req: FastifyRequest): Promise<Dict> {
-    const cible = cheminEntier(req, "target_id");
+    const cible = cibleDe(req);
     if (!(await ligneUtilisateur(base, cible))) throw new HttpError(404, "Utilisateur introuvable");
     const bilan = await revoquerTousAcces(auth, cible);
     auditer(req, "admin.users.access.revoke", { target_user_id: cible, ...bilan });
@@ -551,16 +509,14 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
     return { groups: liste };
   }
 
-  /** `(data.get(cle) or "").strip()`. */
-  function texteRecu(data: unknown, cle: string): string {
-    const v = getPy(data, cle);
-    return exigerTexte(veritePy(v) ? v : "").trim();
+  /** Name and description of a group body, trimmed (no description: empty). */
+  function groupeRecu(req: FastifyRequest): { nom: string; description: string } {
+    const body = parseBody(req, schemaCorpsGroupe);
+    return { nom: body.name.trim(), description: (body.description ?? "").trim() };
   }
 
   async function creerGroupe(req: FastifyRequest): Promise<Dict> {
-    const data = corpsJsonValeurs(req);
-    const nom = texteRecu(data, "name");
-    const description = texteRecu(data, "description");
+    const { nom, description } = groupeRecu(req);
     if (!nom) throw new HttpError(400, "Nom requis");
     const id = await createGroup(base, nom, description, maintenant());
     auditer(req, "admin.group.create", { group_id: id, group_name: nom });
@@ -568,10 +524,8 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
   }
 
   async function modifierGroupe(req: FastifyRequest): Promise<Dict> {
-    const gid = cheminEntier(req, "group_id");
-    const data = corpsJsonValeurs(req);
-    const nom = texteRecu(data, "name");
-    const description = texteRecu(data, "description");
+    const gid = groupeDe(req);
+    const { nom, description } = groupeRecu(req);
     if (!nom) throw new HttpError(400, "Nom requis");
     const avant = await getGroup(base, gid);
     if (!(await updateGroup(base, gid, nom, description))) throw new HttpError(404, "Groupe introuvable");
@@ -590,7 +544,7 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
   }
 
   async function supprimerGroupe(req: FastifyRequest): Promise<Dict> {
-    const gid = cheminEntier(req, "group_id");
+    const gid = groupeDe(req);
     const purger = async (x: Executeur): Promise<void> => {
       await deletePrincipalRows(x, "group", gid, base);
       await purgerGroupeRag(x, gid);
@@ -604,18 +558,9 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
   }
 
   async function groupesDuCompte(req: FastifyRequest): Promise<Dict> {
-    const cible = cheminEntier(req, "target_id");
-    const data = corpsJsonValeurs(req);
-    let ids: (number | bigint)[];
-    try {
-      ids = iterExige(getPy(data, "group_ids", [])).map((x) => entierPy(x));
-    } catch (e) {
-      if (e instanceof ErreurPython && (e.type === "TypeError" || e.type === "ValueError"))
-        throw new HttpError(400, "group_ids : identifiants entiers attendus");
-      throw e;
-    }
+    const cible = cibleDe(req);
+    const { group_ids: entiers } = parseBody(req, schemaCorpsGroupesCompte);
     if (!(await ligneUtilisateur(base, cible))) throw new HttpError(404, "Compte introuvable");
-    const entiers = ids.map((g) => entierBase(g));
     const avant = (await getUserGroups(base, cible)).map((g) => Number(g.id));
     try {
       await setUserGroups(base, cible, entiers);
@@ -638,13 +583,13 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
   }
 
   async function accesLlmDuGroupe(req: FastifyRequest): Promise<Dict> {
-    const gid = cheminEntier(req, "group_id");
+    const gid = groupeDe(req);
     if (!(await getGroup(base, gid))) throw new HttpError(404, "Groupe introuvable");
     return { ...(await getPolicy(base, "group", gid)) };
   }
 
   async function definirAccesLlmDuGroupe(req: FastifyRequest): Promise<Dict> {
-    const gid = cheminEntier(req, "group_id");
+    const gid = groupeDe(req);
     const groupe = await getGroup(base, gid);
     if (!groupe) throw new HttpError(404, "Groupe introuvable");
     const nouveau = await lireCorpsAccesLlm(base, req, await getPolicy(base, "group", gid));
@@ -663,7 +608,7 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
   }
 
   async function supprimerClientOauth(req: FastifyRequest): Promise<Dict> {
-    const { client_id: clientId } = entrees(req, { query: { client_id: py.str() } }).query;
+    const { client_id: clientId } = parseParams(req, { query: { client_id: textParam() } }).query;
     if (!(await deleteClient(base, clientId))) throw new HttpError(404, "Client introuvable.");
     auditer(req, "admin.oauth_client.delete", { client_id: clientId });
     return { ok: true };

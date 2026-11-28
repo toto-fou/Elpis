@@ -41,7 +41,7 @@
   },
   "apps/core/src/admin/comptes.ts": {
     "elpis/no-python-shim": {
-      "count": 8
+      "count": 7
     }
   },
   "apps/core/src/admin/config-sous-verrou.ts": {
@@ -81,7 +81,7 @@
   },
   "apps/core/src/admin/routes-comptes.ts": {
     "elpis/no-python-shim": {
-      "count": 12
+      "count": 2
     }
   },
   "apps/core/src/admin/routes-config.ts": {

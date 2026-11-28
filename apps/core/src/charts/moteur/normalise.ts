@@ -11,7 +11,17 @@ import {
 import type { Dict } from "@elpis/common";
 
 import { item, maxListe } from "./numerics";
-import { decimalNumber, estDictOuLigne, fold, lg, nameOr, numberOf, paires, scalarText } from "./readers";
+import {
+  cellText,
+  decimalNumber,
+  estDictOuLigne,
+  fold,
+  lg,
+  nameOr,
+  numberOf,
+  paires,
+  scalarText,
+} from "./readers";
 import type { Ligne } from "./readers";
 import { dateValide } from "./temps";
 

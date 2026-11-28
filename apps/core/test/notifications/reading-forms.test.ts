@@ -80,6 +80,8 @@ describe("notifications store", () => {
       vi.setSystemTime((1_700_000_000 + i) * 1000);
       ids.push(await createNotification(t.base, alice, "k", `n${i}`));
     }
+    // The foreign notification falls between the caller's rows in time: only the owner filter of the cursor lookup keeps it from cutting the listing there.
+    vi.setSystemTime(1_700_000_001_500);
     const theirs = await createNotification(t.base, bob, "k", "bob");
     const titles = async (before: number | null): Promise<unknown[]> =>
       (await listNotifications(t.base, alice, 10, before)).map((r) => r["title"]);

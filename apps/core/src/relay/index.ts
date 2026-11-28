@@ -3,7 +3,7 @@
 import { compteSuspendu, dependancesParDefaut, estInterSite, metaSession, revaliderFlux } from "@elpis/auth";
 import type { MetaSession } from "@elpis/auth";
 import type { DependancesAuth } from "@elpis/auth";
-import { HttpError } from "@elpis/common";
+import { HttpError, percentDecode } from "@elpis/common";
 import type { FastifyInstance, FastifyRequest, HTTPMethods } from "fastify";
 import { Agent } from "undici";
 import type { WebSocket } from "ws";
@@ -13,15 +13,7 @@ import type { CoreModule } from "../core-module";
 import { journal as journalDomaine } from "../journal";
 import type { Journal } from "../journal";
 import type { Acces, DefinitionRoute, Famille, Traitement, TraitementWs } from "../routes";
-import {
-  isPreviewPath,
-  isRelayedPath,
-  PREVIEW_PREFIXES,
-  RELAY_PREFIXES,
-  unquotePy,
-  urlAmont,
-  wsUrl,
-} from "./chemins";
+import { isPreviewPath, isRelayedPath, PREVIEW_PREFIXES, RELAY_PREFIXES, urlAmont, wsUrl } from "./chemins";
 import { familleJetonApercu, previewPathIssuedAt, previewPathUid } from "./apercu";
 import { sandboxHostFor } from "./hotes";
 import { refuser, relayerHttp } from "./http";
@@ -65,7 +57,7 @@ function estRouteApercu(requete: FastifyRequest): boolean {
 
 /** Chemin décodé comme `scope["path"]`. */
 function cheminDecode(requete: FastifyRequest): string {
-  return unquotePy(decouperCible(requete.originalUrl).chemin);
+  return percentDecode(decouperCible(requete.originalUrl).chemin);
 }
 
 /** Identité du chemin d'aperçu (décodé), ou celle de la session posée par la garde. */
@@ -173,7 +165,7 @@ export function creerRelais(options: OptionsRelais = {}): Relais {
       uid,
       url,
       entetes: await entetesRelais(hote, uid),
-      chemin: unquotePy(chemin),
+      chemin: percentDecode(chemin),
       sid: apercu ? undefined : sidDeSession(requete),
       revalider: revalidation(requete, uid, apercu),
     };
@@ -287,7 +279,6 @@ export {
   PREVIEW_PREFIXES,
   RELAY_PREFIXES,
   SERVIS_PAR_MAIN,
-  unquotePy,
   upstreamPath,
 } from "./chemins";
 export { hostFromSpec, isLoopback, lireHotes, sandboxHostFor } from "./hotes";

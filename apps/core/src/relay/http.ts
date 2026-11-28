@@ -7,10 +7,11 @@ import { request } from "undici";
 import type { Dispatcher } from "undici";
 
 import type { Journal } from "../journal";
-import { ENREGISTRES_PAR_MAIN, entetesReponse, entetesRequete, unquotePy, urlAmont } from "./chemins";
+import { ENREGISTRES_PAR_MAIN, entetesReponse, entetesRequete, urlAmont } from "./chemins";
 import type { SandboxHost } from "./hotes";
 import { enregistrerChoixBac, entetesRelais } from "./identite";
 import { corpsRelaye, decouperCible, entetesFlux } from "@elpis/http";
+import { percentDecode } from "@elpis/common";
 
 export const MESSAGE_INJOIGNABLE =
   "L'hôte d'outils ne répond pas. Vérifiez qu'il tourne et que mcp.json pointe dessus.";
@@ -110,7 +111,7 @@ export async function relayerHttp(
   if (requete.ip) entetes["x-forwarded-for"] = requete.ip;
   const brut = reponse.raw;
   const abandon = new AbortController();
-  let enregistre = requete.method === "POST" && ENREGISTRES_PAR_MAIN.includes(unquotePy(chemin));
+  let enregistre = requete.method === "POST" && ENREGISTRES_PAR_MAIN.includes(percentDecode(chemin));
   const surFermeture = (): void => {
     if (!brut.writableFinished && !enregistre) abandon.abort();
   };
@@ -158,7 +159,7 @@ export async function relayerHttp(
   const revalidation = (entetesAmont.get("content-type") ?? []).join(", ").includes("text/event-stream")
     ? revalider
     : undefined;
-  const terminal = unquotePy(chemin).startsWith("/api/terminal/");
+  const terminal = percentDecode(chemin).startsWith("/api/terminal/");
   reponse.hijack();
   const finir = (): void => abandon.abort();
   if (evenements) {

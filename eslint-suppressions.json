@@ -2565,7 +2565,7 @@
   },
   "apps/toolhost/test/fs-regex.test.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 4
     }
   },
   "apps/toolhost/test/fs.test.ts": {

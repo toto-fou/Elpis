@@ -20,10 +20,8 @@ import { manifesteMcp } from "./ports";
 import { readToolDescriptors, toolAnnotationsOf, toolMeta } from "./tool-descriptor-schema";
 import type { ToolDescriptor } from "./tool-descriptor-schema";
 
-export type { ToolAnnotations, ToolPolicy } from "./category-registry-schema";
-
 /** What the panel shows of a tool; an absent field is one the tool does not declare. */
-export type ToolInfo = { name: string; title?: string; read_only?: boolean; description?: string };
+type ToolInfo = { name: string; title?: string; read_only?: boolean; description?: string };
 
 const log = journal("MCP_CATEGORIES");
 

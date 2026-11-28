@@ -10,7 +10,7 @@ import { z } from "zod";
  * used), `_meta`, `annotations` and the FastMCP spellings (`meta`, `tags`, `input_schema`, which recorded
  * vectors pin) are narrowed there and never fail the descriptor.
  */
-export const toolDescriptorSchema = z.looseObject({
+const toolDescriptorSchema = z.looseObject({
   name: z.string().min(1),
   title: z.string().nullish(),
   description: z.string().nullish(),

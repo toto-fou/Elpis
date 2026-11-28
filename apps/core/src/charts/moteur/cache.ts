@@ -14,16 +14,8 @@ import {
 } from "node:fs";
 import path from "node:path";
 
-import {
-  encoderUtf8Py,
-  ErreurPython,
-  intPy,
-  modePartage,
-  pyJsonDumps,
-  bestEffort,
-  isErrno,
-} from "@elpis/common";
-import { pyPath } from "@elpis/config";
+import { encoderUtf8Py, ErreurPython, modePartage, pyJsonDumps, bestEffort, isErrno } from "@elpis/common";
+import { envInt, pyPath } from "@elpis/config";
 
 import { baseGraphiques, idGraphiqueSur, lireCacheGraphique, nomSur } from "../incrustation";
 
@@ -35,13 +27,7 @@ export const chartsBase = baseGraphiques;
 
 /** Nombre de configs gardées par compte (`TOOL_CHART_CACHE_MAX`, au moins 50 ; vide ou illisible : 1000). */
 function chartCacheMax(): number {
-  const brut = process.env["TOOL_CHART_CACHE_MAX"];
-  try {
-    return Math.max(50, brut ? Number(intPy(brut)) : 1000);
-  } catch (e) {
-    if (e instanceof ErreurPython) return 1000;
-    throw e;
-  }
+  return Math.max(50, envInt(process.env, "TOOL_CHART_CACHE_MAX") ?? 1000);
 }
 
 /** `Path.unlink()` dont l'échec est ignoré. */

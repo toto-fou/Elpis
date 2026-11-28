@@ -1,45 +1,36 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/charts/moteur/compile/statistiques.ts — nuages, matrices, calendrier, boîtes, histogramme et chandeliers (port de _chart/compile_echarts.py). */
-import {
-  arrondiPy,
-  cleHashPy,
-  comparePointsDeCode,
-  ErreurPython,
-  fixePy,
-  formatValeur,
-  strPy,
-  versFlottantPy,
-} from "@elpis/common";
+import { arrondiPy, comparePointsDeCode, fixePy, formatValeur, versFlottantPy } from "@elpis/common";
 
-import { num, toDate } from "../normalise";
+import { ChartDataError } from "../errors";
 import {
-  el,
-  ceilPy,
+  ceilFinite,
+  compensatedSum,
   enFlottant,
-  floorPy,
-  fmeanPy,
-  lg,
+  floorFinite,
+  item,
   maxListe,
-  medianePy,
+  arithmeticMean,
+  median,
   minListe,
   plancherLog10,
   puissance10,
   quartilesExclusifs,
   quartilesInclusifs,
-  sommePy,
   triee,
-  truncPy,
-} from "../py";
-import type { Ligne } from "../py";
+  truncFinite,
+} from "../numerics";
+
+import { cellKey, cellText, lg, num, toDate } from "../normalise";
 import { byName, dims, MAX_SERIES, measures, SpecError } from "../spec";
 import type { Spec } from "../spec";
 import { base, fr, grid, label, legend, markLines, MONTHS_FR, OTHER, regression, zoom } from "./commun";
 import type { Opt } from "./commun";
-import type { Column } from "../normalise";
+import type { Column, Ligne } from "../normalise";
 
 /** `len({r.get(col) for r in rows})` : valeurs distinctes à l'égalité de Python. */
 function distincts(rows: readonly Ligne[], nom: string): number {
-  return new Set(rows.map((r) => cleHashPy(lg(r, nom)))).size;
+  return new Set(rows.map((r) => cellKey(lg(r, nom)))).size;
 }
 
 /** `statistics.StatisticsError`. */
@@ -72,7 +63,7 @@ export function cScatter(spec: Spec): [Opt, string] {
   const d = dims(cols);
   let group = spec.group;
   if (group === null && d.length > 0) {
-    const cand = el(d, 0);
+    const cand = item(d, 0);
     const nUnique = distincts(spec.rows, cand.name);
     if (nUnique <= MAX_SERIES && nUnique < spec.rows.length) {
       group = cand;
@@ -94,7 +85,7 @@ export function cScatter(spec: Spec): [Opt, string] {
     const xv = xIsDate ? toDate(gx) : num(gx);
     const yv = num(lg(r, ys.name));
     if (xv === null || yv === null) continue;
-    const g = group !== null ? strPy(lg(r, group.name)) : ys.name;
+    const g = group !== null ? cellText(lg(r, group.name)) : ys.name;
     const valeur: unknown[] = [typeof xv === "string" ? xv : versFlottantPy(xv), versFlottantPy(yv)];
     const it: Opt = { value: valeur };
     if (size !== null) {
@@ -102,7 +93,7 @@ export function cScatter(spec: Spec): [Opt, string] {
       valeur.push(sv ? versFlottantPy(sv) : 0);
       it["symbolSize"] = smax ? versFlottantPy(arrondiPy(8 + 40 * Math.sqrt(Math.max(sv, 0) / smax), 1)) : 10;
     }
-    if (nameCol !== null) it["name"] = strPy(lg(r, nameCol.name));
+    if (nameCol !== null) it["name"] = cellText(lg(r, nameCol.name));
     const pt: Point = { it, x: typeof xv === "string" ? null : xv, y: yv };
     const pts = groups.get(g);
     if (pts === undefined) groups.set(g, [pt]);
@@ -165,7 +156,7 @@ export function cScatter(spec: Spec): [Opt, string] {
   if (spec.opts.trend && !xIsDate && !series.some((x) => String(x["name"]).startsWith("Tendance")))
     spec.notes.warn("trend needs at least 3 numeric points: skipped");
   const ml = markLines(spec, "yAxis");
-  if (ml !== null) el(series, 0)["markLine"] = ml;
+  if (ml !== null) item(series, 0)["markLine"] = ml;
   o["series"] = series;
   o["xAxis"] = {
     type: xIsDate ? "time" : "value",
@@ -194,8 +185,8 @@ export function cScatter(spec: Spec): [Opt, string] {
 function splitDim(vals: readonly unknown[]): [string[], string[], string] | null {
   for (const sep of [" × ", " x ", " / ", " - ", " – ", ", ", " "]) {
     const parts = vals.map((v): [string, string] | null => {
-      if (v === null || !strPy(v).includes(sep)) return null;
-      const s = strPy(v);
+      if (v === null || !cellText(v).includes(sep)) return null;
+      const s = cellText(v);
       const i = s.indexOf(sep);
       return [s.slice(0, i), s.slice(i + sep.length)];
     });
@@ -259,9 +250,9 @@ export function cHeatmap(spec: Spec): [Opt, string] {
     splitDim(rows.map((r) => lg(r, xcol.name))) !== null
   ) {
     const [a, b] = splitDim(rows.map((r) => lg(r, xcol.name))) ?? [[], [], ""];
-    rows.forEach((r, i) => cells.push([el(a, i), el(b, i), num(lg(r, vcol.name))]));
+    rows.forEach((r, i) => cells.push([item(a, i), item(b, i), num(lg(r, vcol.name))]));
     spec.notes.fix(
-      `'${xcol.name}' held both dimensions ('${strPy(lg(el(rows, 0), xcol.name))}'): split into rows x columns`,
+      `'${xcol.name}' held both dimensions ('${cellText(lg(item(rows, 0), xcol.name))}'): split into rows x columns`,
     );
   } else if (xcol === null || ycol === null || vcol === null) {
     throw new SpecError(
@@ -379,7 +370,7 @@ export function cCalendar(spec: Spec): [Opt, string] {
       const jour = date.slice(0, 10);
       pts.set(jour, (pts.get(jour) ?? 0) + v);
       if (typeof brut === "string" && /^\d{1,2}[/.-]\d{1,2}[/.-]\d{4}$/.test(brut.trim())) slash = true;
-    } else if (brut !== null && brut !== "") illisibles.push(strPy(brut));
+    } else if (brut !== null && brut !== "") illisibles.push(cellText(brut));
   }
   if (illisibles.length > 0)
     spec.notes.warn(
@@ -416,12 +407,12 @@ export function cCalendar(spec: Spec): [Opt, string] {
         .filter(([d]) => d.startsWith(y))
         .map(([d, v]) => ({
           value: [d, versFlottantPy(v)],
-          name: `${Number(d.slice(8))} ${el(MONTHS_FR, Number(d.slice(5, 7)) - 1)} ${d.slice(0, 4)} : ${fr(v, spec.opts.unit)}`,
+          name: `${Number(d.slice(8))} ${item(MONTHS_FR, Number(d.slice(5, 7)) - 1)} ${d.slice(0, 4)} : ${fr(v, spec.opts.unit)}`,
         })),
     });
   });
   const vals = [...pts.values()];
-  if (vals.length === 0) throw new ErreurPython("ValueError", "min() iterable argument is empty");
+  if (vals.length === 0) throw new ChartDataError("min() iterable argument is empty");
   o["visualMap"] = {
     min: versFlottantPy(minListe(vals)),
     max: versFlottantPy(maxListe(vals)),
@@ -448,7 +439,7 @@ function quartiles(donnees: readonly number[]): [number, number, number, number,
   const xs = triee(donnees);
   if (xs.length === 0) throw new ErreurStatistique("must have at least one data point");
   if (xs.length === 1) {
-    const v = el(xs, 0);
+    const v = item(xs, 0);
     return [v, v, v, v, v, []];
   }
   const [q1, med, q3] = quartilesInclusifs(xs);
@@ -456,7 +447,7 @@ function quartiles(donnees: readonly number[]): [number, number, number, number,
   const [loF, hiF] = [q1 - 1.5 * iqr, q3 + 1.5 * iqr];
   const inside = xs.filter((v) => loF <= v && v <= hiF);
   const out = xs.filter((v) => v < loF || v > hiF);
-  if (inside.length === 0) throw new ErreurPython("ValueError", "min() iterable argument is empty");
+  if (inside.length === 0) throw new ChartDataError("min() iterable argument is empty");
   return [minListe(inside), q1, med, q3, maxListe(inside), out];
 }
 
@@ -494,7 +485,7 @@ export function cBoxplot(spec: Spec): [Opt, string] {
     const vcols = spec.ys.length > 0 ? spec.ys : m;
     if (g !== null && vcols.length > 0) {
       for (const r of spec.rows) {
-        const v = num(lg(r, el(vcols, 0).name));
+        const v = num(lg(r, item(vcols, 0).name));
         if (v !== null) {
           const cle = label(lg(r, g.name));
           const xs = groups.get(cle);
@@ -571,12 +562,14 @@ export function cBoxplot(spec: Spec): [Opt, string] {
   o["tooltip"] = { trigger: "item" };
   legend(o, o["series"].length);
   grid(o, 36);
-  const medianes = names.slice(0, 4).map((n, i) => `${n} ${fr(el(boxesNum, i)[2] ?? null, spec.opts.unit)}`);
+  const medianes = names
+    .slice(0, 4)
+    .map((n, i) => `${n} ${fr(item(boxesNum, i)[2] ?? null, spec.opts.unit)}`);
   return [o, `boxplot · ${names.length} groups · medians: ` + medianes.join(", ")];
 }
 
-/** `a // b` de Python sur des flottants. */
-export function divEntierePy(vx: number, wx: number): number {
+/** Floor division of two floats (the quotient rounded down as the histogram bins need it). */
+export function floorDivide(vx: number, wx: number): number {
   const mod = vx % wx;
   let div = (vx - mod) / wx;
   if (mod && wx < 0 !== mod < 0) div -= 1;
@@ -623,7 +616,7 @@ export function cHistogram(spec: Spec): [Opt, string] {
   for (const r of spec.rows) {
     const v = num(lg(r, vcol.name));
     if (v !== null) {
-      const cle = group !== null ? strPy(lg(r, group.name)) : vcol.name;
+      const cle = group !== null ? cellText(lg(r, group.name)) : vcol.name;
       const vs = groups.get(cle);
       if (vs === undefined) groups.set(cle, [v]);
       else vs.push(v);
@@ -633,17 +626,17 @@ export function cHistogram(spec: Spec): [Opt, string] {
   if (allv.length < 2) throw new SpecError("histogram: at least 2 values");
   const [q1, , q3] = quartilesExclusifs(allv);
   const iqr = q3 - q1;
-  const [lo, hi] = [el(allv, 0), el(allv, -1)];
+  const [lo, hi] = [item(allv, 0), item(allv, -1)];
   const width =
     iqr > 0
       ? (2 * iqr) / allv.length ** (1 / 3)
-      : (hi - lo) / Math.max(1, ceilPy(Math.log2(allv.length) + 1));
-  let nb = width > 0 ? Math.max(5, Math.min(40, ceilPy((hi - lo) / width))) : 1;
+      : (hi - lo) / Math.max(1, ceilFinite(Math.log2(allv.length) + 1));
+  let nb = width > 0 ? Math.max(5, Math.min(40, ceilFinite((hi - lo) / width))) : 1;
   const pasBrut = nb && hi > lo ? (hi - lo) / nb : 1;
   const { n: step, entier } = pasRond(pasBrut, !(nb && hi > lo));
-  const startExact = entier === null ? null : BigInt(floorPy(lo / step)) * entier;
-  const start = startExact === null ? floorPy(lo / step) * step : enFlottant(startExact);
-  nb = Math.max(1, ceilPy((hi - start) / step + 1e-9));
+  const startExact = entier === null ? null : BigInt(floorFinite(lo / step)) * entier;
+  const start = startExact === null ? floorFinite(lo / step) * step : enFlottant(startExact);
+  nb = Math.max(1, ceilFinite((hi - start) / step + 1e-9));
   const depasse =
     startExact === null
       ? start + nb * step <= hi
@@ -654,16 +647,16 @@ export function cHistogram(spec: Spec): [Opt, string] {
   );
   const labels = Array.from(
     { length: nb },
-    (_, i) => `${fr(el(edges, i), "", 2)} – ${fr(el(edges, i + 1), "", 2)}`,
+    (_, i) => `${fr(item(edges, i), "", 2)} – ${fr(item(edges, i + 1), "", 2)}`,
   );
   const o = base(spec);
   const series: Opt[] = [];
   for (const [g, vs] of groups) {
     const counts = new Array<number>(nb).fill(0);
     for (const v of vs) {
-      const i = Math.min(nb - 1, truncPy(divEntierePy(v - start, step)));
+      const i = Math.min(nb - 1, truncFinite(floorDivide(v - start, step)));
       const idx = i < 0 ? nb + i : i;
-      if (idx < 0) throw new ErreurPython("IndexError", "list index out of range");
+      if (idx < 0) throw new ChartDataError("list index out of range");
       counts[idx] = (counts[idx] ?? 0) + 1;
     }
     series.push({
@@ -688,8 +681,8 @@ export function cHistogram(spec: Spec): [Opt, string] {
   };
   o["yAxis"] = { type: "value", name: "effectif", minInterval: 1 };
   o["tooltip"] = { trigger: "axis", axisPointer: { type: "shadow" } };
-  const mean = fmeanPy(allv);
-  const med = medianePy(allv);
+  const mean = arithmeticMean(allv);
+  const med = median(allv);
   o["_elpis"].unit = "";
   legend(o, series.length);
   grid(o, 44);
@@ -726,7 +719,7 @@ export function cCandlestick(spec: Spec): [Opt, string] {
   let bad = 0;
   for (const r of rows) {
     const valeurs = ohlc.map((c) => num(lg(r, c.name)));
-    const [ov, hv, lv0, cv] = [el(valeurs, 0), el(valeurs, 1), el(valeurs, 2), el(valeurs, 3)];
+    const [ov, hv, lv0, cv] = [item(valeurs, 0), item(valeurs, 1), item(valeurs, 2), item(valeurs, 3)];
     if (ov === null || hv === null || lv0 === null || cv === null) {
       data.push("-");
       continue;
@@ -765,7 +758,7 @@ export function cCandlestick(spec: Spec): [Opt, string] {
     const closes = data.map((d) => (d === "-" ? null : d[1]));
     const ma = closes.map((_, i) => {
       const win = closes.slice(Math.max(0, i - 4), i + 1).filter((v): v is number => v !== null);
-      return win.length === 5 ? versFlottantPy(arrondiPy(sommePy(win) / win.length, 4)) : "-";
+      return win.length === 5 ? versFlottantPy(arrondiPy(compensatedSum(win) / win.length, 4)) : "-";
     });
     o["series"].push({
       type: "line",

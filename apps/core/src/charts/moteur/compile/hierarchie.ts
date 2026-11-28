@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/charts/moteur/compile/hierarchie.ts — treemap, sunburst et arbre (port de _chart/compile_echarts.py). */
-import { strPy } from "@elpis/common";
+import { entier, flottant, item, sommeTermes } from "../numerics";
+import type { Terme } from "../numerics";
 
-import { fold, num } from "../normalise";
-import { el, entier, estDictOuLigne, flottant, lg, paires, sommeTermes } from "../py";
-import type { Terme } from "../py";
+import { cellText, estDictOuLigne, fold, lg, num, paires } from "../normalise";
 import { byName, dims, measures, SpecError } from "../spec";
 import type { Spec } from "../spec";
 import { base, fr, ou0, sortieTerme } from "./commun";
@@ -44,7 +43,7 @@ function nest(spec: Spec, levels: readonly Column[], valueCol: Column | null): N
     for (const lv of levels) {
       const key = lg(r, lv.name);
       if (key === null || key === "") break;
-      const nom = strPy(key);
+      const nom = cellText(key);
       let enfant = node.children.get(nom);
       if (enfant === undefined) {
         enfant = { name: nom, children: new Map(), value: flottant(0) };
@@ -81,7 +80,7 @@ function norm(n: unknown): Noeud {
   const valEntree = entrees.find(([k]) => ["value", "valeur", "v", "size"].includes(fold(k)));
   const val = valEntree === undefined ? null : num(valEntree[1]);
   const kids = entrees.find(([k]) => fold(k) === "children")?.[1];
-  const out: Noeud = { name: nomEntree === undefined ? "" : strPy(nomEntree[1]) };
+  const out: Noeud = { name: nomEntree === undefined ? "" : cellText(nomEntree[1]) };
   if (Array.isArray(kids) && kids.length > 0) {
     out.children = kids.filter((k: unknown) => estDictOuLigne(k)).map(norm);
     out.value = sommeTermes(out.children.map((c) => ouZero(c.value)));
@@ -113,7 +112,7 @@ function treeFromRows(spec: Spec): [Noeud[], number] {
     const nodes = new Map<string, Brut>();
     const doublons = new Set<string>();
     for (const r of spec.rows) {
-      const n = strPy(lg(r, nameCol.name));
+      const n = cellText(lg(r, nameCol.name));
       if (nodes.has(n)) doublons.add(n);
       nodes.set(n, {
         name: n,
@@ -125,8 +124,8 @@ function treeFromRows(spec: Spec): [Noeud[], number] {
     const roots: Brut[] = [];
     for (const n of nodes.values()) {
       const p = n.p;
-      const parentNode = p !== null && p !== "" ? nodes.get(strPy(p)) : undefined;
-      if (parentNode !== undefined && strPy(p) !== n.name) parentNode.children.push(n);
+      const parentNode = p !== null && p !== "" ? nodes.get(cellText(p)) : undefined;
+      if (parentNode !== undefined && cellText(p) !== n.name) parentNode.children.push(n);
       else roots.push(n);
     }
     if (doublons.size > 0)
@@ -239,7 +238,7 @@ export function cTreemap(spec: Spec): [Opt, string] {
 export function cTree(spec: Spec): [Opt, string] {
   const [nodes, profondeur] = treeFromRows(spec);
   const root: Noeud =
-    nodes.length === 1 ? el(nodes, 0) : { name: spec.opts.title || "Racine", children: nodes };
+    nodes.length === 1 ? item(nodes, 0) : { name: spec.opts.title || "Racine", children: nodes };
   const count = (n: Noeud): number => 1 + (n.children ?? []).reduce((acc, c) => acc + count(c), 0);
   const n = count(root);
   const o = base(spec);

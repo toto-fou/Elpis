@@ -1,12 +1,27 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/charts/moteur/spec.ts — arguments d'appel (tolérants) → spécification canonique `Spec` (port de _chart/spec.py). */
-import { cleHashPy, estDict, formatValeur, strPy, veritePy, versFlottantPy } from "@elpis/common";
+import { estDict, formatValeur, versFlottantPy } from "@elpis/common";
 
-import { fold, matchColumn, Notes, num, profile, resolveKind, toRecords } from "./normalise";
-import type { Column } from "./normalise";
+import {
+  AMBIGUOUS,
+  cellKey,
+  cellText,
+  estDictOuLigne,
+  flag,
+  fold,
+  lg,
+  matchColumn,
+  Notes,
+  num,
+  optionText,
+  paires,
+  profile,
+  resolveKind,
+  toRecords,
+} from "./normalise";
+import type { Column, Ligne } from "./normalise";
 import type { GenreColonne } from "./normalise";
-import { estDictOuLigne, lg, nombreBrut, paires, sommePy } from "./py";
-import type { Ligne } from "./py";
+import { compensatedSum } from "./numerics";
 
 export const MAX_ROWS = 10_000;
 /** Au-delà : repli « Autres » (pas de 9e couleur). */
@@ -180,13 +195,6 @@ export class SpecError extends Error {
   }
 }
 
-function boolPy(v: unknown): boolean {
-  if (typeof v === "boolean") return v;
-  const n = nombreBrut(v);
-  if (n !== null) return n !== 0;
-  return ["true", "yes", "oui", "1", "vrai", "on", "y"].includes(fold(v));
-}
-
 /** Renomme les arguments alias (`chart_type` → `type`…). */
 function canonicalArgs(raw: unknown, notes: Notes): Map<string, unknown> {
   const out = new Map<string, unknown>();
@@ -204,9 +212,9 @@ function canonicalArgs(raw: unknown, notes: Notes): Map<string, unknown> {
       continue;
     }
     if (canon !== k) notes.fix(`argument '${k}' read as '${canon}'`);
-    if (canon === "stack" && (fk === "stacked" || fk === "empile")) v = boolPy(v) ? "stacked" : "none";
+    if (canon === "stack" && (fk === "stacked" || fk === "empile")) v = flag(v) ? "stacked" : "none";
     else if (canon === "stack" && (fk === "percent" || fk === "normalize"))
-      v = boolPy(v) ? "percent" : (out.get("stack") ?? "none");
+      v = flag(v) ? "percent" : (out.get("stack") ?? "none");
     else if (canon === "horizontal" && ["orientation", "index_axis", "indexaxis"].includes(fk))
       v = ["horizontal", "y", "h"].includes(fold(v));
     out.set(canon, v);
@@ -268,11 +276,6 @@ export function dims(cols: readonly Column[]): Column[] {
 
 export function measures(cols: readonly Column[]): Column[] {
   return cols.filter((c) => c.kind === "number");
-}
-
-/** `str(v or "").strip()`. */
-function texteOuVide(v: unknown): string {
-  return strPy(veritePy(v) ? v : "").trim();
 }
 
 /** Valeur d'un argument absent ou nul (`args.get(nom)`). */
@@ -343,24 +346,24 @@ export function buildSpec(rawArgs: unknown): Spec {
   const [kind0, implicit, note0] = resolveKind(rawType);
   let kind = kind0;
   let note = note0;
-  if (kind === null && veritePy(implicit["_ambiguous"])) {
-    const barOuHisto = implicit["_ambiguous"] as readonly [string, string];
+  const barOuHisto = kind === null ? AMBIGUOUS.get(fold(rawType)) : undefined;
+  if (barOuHisto !== undefined) {
     kind =
       dims(cols).length === 0 && measures(cols).length === 1 && lignes.length >= 10
         ? barOuHisto[1]
         : barOuHisto[0];
-    note = `type '${strPy(rawType)}' read as '${kind}' (from the data)`;
+    note = `type '${cellText(rawType)}' read as '${kind}' (from the data)`;
   }
   if (kind === null) {
-    notes.warn(`unknown type '${strPy(rawType)}': chosen automatically`);
+    notes.warn(`unknown type '${cellText(rawType)}': chosen automatically`);
     kind = "auto";
   }
   notes.fix(note);
 
   const opts: OptionsSpec = {
-    title: texteOuVide(arg(args, "title")),
-    subtitle: texteOuVide(arg(args, "subtitle")),
-    unit: texteOuVide(arg(args, "unit")),
+    title: optionText(arg(args, "title")),
+    subtitle: optionText(arg(args, "subtitle")),
+    unit: optionText(arg(args, "unit")),
     stack: "none",
     horizontal: false,
     sort: "none",
@@ -374,33 +377,34 @@ export function buildSpec(rawArgs: unknown): Spec {
   };
   for (const k of ["smooth", "step", "horizontal"] as const)
     if (Object.hasOwn(implicit, k)) opts[k] = implicit[k] as boolean;
-  if (veritePy(implicit["stacked"])) opts.stack = veritePy(implicit["percent"]) ? "percent" : "stacked";
+  if (implicit["stacked"] === true) opts.stack = implicit["percent"] === true ? "percent" : "stacked";
 
   const st = args.get("stack");
   if (st !== undefined && st !== null) {
     let fs = typeof st === "boolean" ? (st ? "stacked" : "none") : fold(st);
     fs = STACK_ALIAS.get(fs) ?? fs;
     if (STACKS.has(fs)) opts.stack = fs;
-    else notes.warn(`unknown stack '${strPy(st)}' (none | stacked | percent): ignored`);
+    else notes.warn(`unknown stack '${cellText(st)}' (none | stacked | percent): ignored`);
   }
-  if (args.has("horizontal")) opts.horizontal = boolPy(args.get("horizontal"));
+  if (args.has("horizontal")) opts.horizontal = flag(args.get("horizontal"));
   if (args.has("sort")) {
     let fs = fold(args.get("sort"));
     fs = SORT_ALIAS.get(fs) ?? fs;
     if (SORTS.has(fs)) opts.sort = fs;
-    else notes.warn(`unknown sort '${strPy(args.get("sort"))}' (none | asc | desc): ignored`);
+    else notes.warn(`unknown sort '${cellText(args.get("sort"))}' (none | asc | desc): ignored`);
   }
   if (args.has("top")) {
     const t = num(args.get("top"));
     opts.top = t !== null && t > 0 ? Math.trunc(t) : 0;
   }
-  if (args.has("show_values")) opts.showValues = boolPy(args.get("show_values"));
+  if (args.has("show_values")) opts.showValues = flag(args.get("show_values"));
   const h = arg(args, "highlight");
   if (!(h === null || h === "" || (Array.isArray(h) && h.length === 0))) {
-    opts.highlight = Array.isArray(h) ? h.map((x: unknown) => strPy(x)) : [strPy(h)];
+    opts.highlight = Array.isArray(h) ? h.map((x: unknown) => cellText(x)) : [cellText(h)];
   }
-  if (veritePy(arg(args, "lines"))) opts.lines = normLines(arg(args, "lines"), notes);
-  if (args.has("trend")) opts.trend = boolPy(args.get("trend"));
+  const lines = arg(args, "lines");
+  if (lines !== null && lines !== "") opts.lines = normLines(lines, notes);
+  if (args.has("trend")) opts.trend = flag(args.get("trend"));
 
   const spec = new Spec(kind, lignes, cols, notes, opts, tree);
 
@@ -439,7 +443,7 @@ export function buildSpec(rawArgs: unknown): Spec {
   const nCoerced = cols.filter((c) => c.kind === "number").reduce((acc, c) => acc + c.nCoerced, 0);
   if (nCoerced > 0) {
     const ex = cols.find((c) => c.kind === "number" && c.example !== null)?.example ?? null;
-    const exs = ex === null ? "" : ` ('${strPy(ex[0])}' -> ${formatG(ex[1])})`;
+    const exs = ex === null ? "" : ` ('${ex[0]}' -> ${formatG(ex[1])})`;
     notes.fix(`${nCoerced} value(s) written as text read as numbers${exs}`);
   }
   return spec;
@@ -454,14 +458,14 @@ function normLines(lines: unknown, notes: Notes): LigneRepere[] {
   const out: LigneRepere[] = [];
   const items = Array.isArray(lines) ? lines : [lines];
   for (const it of items as unknown[]) {
-    if ((nombreBrut(it) !== null || typeof it === "string") && num(it) !== null) {
+    if (num(it) !== null) {
       out.push({ value: num(it) ?? 0, label: "" });
     } else if (estDict(it)) {
       let v: number | null = null;
       for (const [k, val] of paires(it))
         if (["value", "y", "valeur", "y_min", "ymin", "at", "seuil"].includes(fold(k))) v = num(val);
       const lab = paires(it).find(([k]) => ["label", "name", "libelle", "text", "nom"].includes(fold(k)));
-      if (v !== null) out.push({ value: v, label: lab === undefined ? "" : strPy(lab[1]) });
+      if (v !== null) out.push({ value: v, label: lab === undefined ? "" : cellText(lab[1]) });
       else notes.warn("reference line without a value: ignored");
     }
   }
@@ -485,12 +489,12 @@ function flattenTree(nodes: readonly unknown[]): Ligne[] {
 export function isNested(rows: readonly Ligne[], parent: Column, child: Column): boolean {
   const parentsOf = new Map<unknown, Set<unknown>>();
   for (const r of rows) {
-    const cle = cleHashPy(lg(r, child.name));
+    const cle = cellKey(lg(r, child.name));
     const ensemble = parentsOf.get(cle) ?? new Set<unknown>();
     parentsOf.set(cle, ensemble);
-    ensemble.add(cleHashPy(lg(r, parent.name)));
+    ensemble.add(cellKey(lg(r, parent.name)));
   }
-  const nPar = new Set(rows.map((r) => cleHashPy(lg(r, parent.name)))).size;
+  const nPar = new Set(rows.map((r) => cellKey(lg(r, parent.name)))).size;
   if (nPar < 2 || parentsOf.size <= nPar) return false;
   const shared = [...parentsOf.values()].filter((ps) => ps.size > 1).length;
   return shared / parentsOf.size < 0.5;
@@ -520,7 +524,7 @@ export function chooseKind(spec: Spec): string {
   if (m0 !== undefined && m.length === 1 && d.length === 1 && rows.length >= 2 && rows.length <= 6) {
     const vals = rows.map((r) => num(lg(r, m0.name)));
     if (vals.every((v) => v !== null && v >= 0)) {
-      const s = sommePy(vals as number[]);
+      const s = compensatedSum(vals as number[]);
       if (m0.unit === "%" || (s >= 98 && s <= 102)) return "donut";
     }
   }

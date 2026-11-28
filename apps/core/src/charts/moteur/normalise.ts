@@ -1,34 +1,117 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/charts/moteur/normalise.ts — lecture tolérante d'un appel d'outil « chart » (types, nombres, dates, lignes, colonnes ; port de _chart/normalise.py). */
 import {
-  BLANC_PY,
-  entierOuNulPy,
+  clesOrdonnees,
   ErreurJsonPy,
   ErreurLecturePy,
-  ErreurPython,
   estDict,
-  floatPy,
+  FlottantPy,
   getCloseMatches,
   pyJsonLoads,
   sansAccentsPy,
-  splitlinesPy,
-  strPy,
-  veritePy,
   trimChars,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
+import { item, maxListe } from "./numerics";
 import { dateValide } from "./temps";
-import { el, enFlottant, estDictOuLigne, estNombrePy, lg, maxListe, nombreBrut, paires } from "./py";
-import type { Ligne } from "./py";
 
-/** « Polar Area », « polarArea », « polar-area » → « polar_area ». */
+/** One row of data: its columns in the order the model wrote them. */
+export type Ligne = Map<string, unknown>;
+
+/** A cell of the row, `null` when the column is absent. */
+export function lg(r: Ligne, nom: string): unknown {
+  return r.get(nom) ?? null;
+}
+
+/** An object the model sent or a row of the engine. */
+export function estDictOuLigne(v: unknown): v is Dict | Ligne {
+  return v instanceof Map || estDict(v);
+}
+
+/** The entries of an object the model sent (in the order it wrote them) or of a row. */
+export function paires(d: Dict | Ligne): [string, unknown][] {
+  if (d instanceof Map) return [...d.entries()];
+  return clesOrdonnees(d).map((k): [string, unknown] => [k, d[k]]);
+}
+
+/** A JSON number as decoded: an integer, a decimal, a decimal written with a point (`5.0`) or a long integer; booleans and text are not numbers. */
+export function numberOf(v: unknown): number | null {
+  if (typeof v === "number") return v;
+  if (v instanceof FlottantPy) return v.valeur;
+  if (typeof v === "bigint") return Number(v);
+  return null;
+}
+
+/** A float as it is written: `5.0` for an integral one, the shortest round-trip digits otherwise. */
+function floatText(x: number): string {
+  const s = String(x);
+  return Number.isInteger(x) && !s.includes("e") ? `${s}.0` : s;
+}
+
+/** Text of a scalar: text as written, a number as its digits (`5.0` stays `5.0`), a boolean as `true` or `false`; `null` and containers give "". */
+function scalarText(v: unknown): string {
+  if (typeof v === "string") return v;
+  if (typeof v === "number") return String(v);
+  if (v instanceof FlottantPy) return Number.isFinite(v.valeur) ? floatText(v.valeur) : String(v.valeur);
+  if (typeof v === "bigint") return v.toString();
+  if (typeof v === "boolean") return v ? "true" : "false";
+  return "";
+}
+
+/** Text of a cell used as a name, label or category: a scalar as above, a list or an object as its JSON, `null` as "". */
+export function cellText(v: unknown): string {
+  if (Array.isArray(v) || estDictOuLigne(v))
+    return JSON.stringify(v, (_k, x: unknown) =>
+      x instanceof FlottantPy ? x.valeur : typeof x === "bigint" ? Number(x) : x,
+    );
+  return scalarText(v);
+}
+
+/** Identity of a cell when counting distinct values: numbers by value (`1` and `1.0` are one), text as written, everything else as its text. */
+export function cellKey(v: unknown): unknown {
+  if (typeof v === "bigint") return v;
+  const n = numberOf(v);
+  if (n !== null) return n;
+  if (typeof v === "string" || typeof v === "boolean" || v === null || v === undefined) return v;
+  return cellText(v);
+}
+
+/** « Polar Area », « polarArea », « polar-area » → « polar_area » : the text of a cell without accents or case, runs of other characters folded to one `_`. */
 export function fold(s: unknown): string {
-  const texte = strPy(veritePy(s) ? s : "").replace(/([a-z0-9])([A-Z])/g, "$1_$2");
+  const texte = cellText(s).replace(/([a-z0-9])([A-Z])/g, "$1_$2");
   return sansAccentsPy(texte)
     .toLowerCase()
     .replace(/[^0-9a-zA-Z]+/g, "_")
     .replace(/^_+|_+$/g, "");
+}
+
+const FLAG_WORDS: ReadonlySet<string> = new Set(["true", "yes", "oui", "1", "vrai", "on", "y"]);
+
+/** A yes/no option: a JSON boolean, the number 1 (0 and any other number are no), or one of the words `true yes oui 1 vrai on y` in any case; anything else is no. */
+export function flag(v: unknown): boolean {
+  if (typeof v === "boolean") return v;
+  const n = numberOf(v);
+  if (n !== null) return n === 1;
+  return typeof v === "string" && FLAG_WORDS.has(fold(v));
+}
+
+/** Text of an option (title, subtitle, unit), trimmed: text, or a number as its digits; anything else is empty. */
+export function optionText(v: unknown): string {
+  return scalarText(v).trim();
+}
+
+/** A name given by the model, or the fallback when it gave none (`null`, "", a list or an object). */
+export function nameOr(v: unknown, fallback: string): string {
+  const t = scalarText(v);
+  return t !== "" ? t : fallback;
+}
+
+const DECIMAL = /^-?(?:\d+\.?\d*|\.\d+)$/;
+
+/** Decimal text of ASCII digits (`12`, `-1.5`, `.5`, `5.`) to its number; null for any other text. */
+export function decimalNumber(text: string): number | null {
+  return DECIMAL.test(text) ? Number(text) : null;
 }
 
 /** Clé = type canonique ; valeurs = alias déjà « pliés ». */
@@ -152,8 +235,14 @@ export const KINDS: Readonly<Record<string, readonly string[]>> = {
   table: ["table", "tableau", "grid", "grille", "datatable"],
 };
 
+/** Un alias de type qui porte une ou plusieurs options en plus du type. */
+interface AliasOptions {
+  _kind: string;
+  [option: string]: string | boolean;
+}
+
 /** Alias qui portent une option en plus du type. */
-export const ALIAS_OPTIONS = new Map<string, Record<string, unknown>>([
+export const ALIAS_OPTIONS = new Map<string, AliasOptions>([
   ["stacked_bar", { _kind: "bar", stacked: true }],
   ["barres_empilees", { _kind: "bar", stacked: true }],
   ["stacked_column", { _kind: "bar", stacked: true }],
@@ -187,32 +276,33 @@ for (const [k, aliases] of Object.entries(KINDS)) for (const a of aliases) ALIAS
 export function resolveKind(raw: unknown): [string | null, Dict, string | null] {
   const f = fold(raw);
   if (!f) return ["auto", {}, null];
+  const written = cellText(raw);
   const direct = ALIAS_TO_KIND.get(f);
   if (direct !== undefined)
-    return [direct, {}, strPy(raw) === direct ? null : `type '${strPy(raw)}' read as '${direct}'`];
+    return [direct, {}, written === direct ? null : `type '${written}' read as '${direct}'`];
   const avecOptions = ALIAS_OPTIONS.get(f);
   if (avecOptions !== undefined) {
     const { _kind: k, ...o } = avecOptions;
     const extra = Object.entries(o)
-      .map(([a, b]) => `${a}=${strPy(b).toLowerCase()}`)
+      .map(([a, b]) => `${a}=${String(b).toLowerCase()}`)
       .join(", ");
-    return [strPy(k), o, `type '${strPy(raw)}' read as '${strPy(k)}' + ${extra}`];
+    return [k, o, `type '${written}' read as '${k}' + ${extra}`];
   }
   const ambigu = AMBIGUOUS.get(f);
   if (ambigu !== undefined) return [null, { _ambiguous: ambigu }, null];
   for (const suffix of ["_chart", "_graph", "_plot", "_diagram", "_diagramme"]) {
     const k = f.endsWith(suffix) ? ALIAS_TO_KIND.get(f.slice(0, -suffix.length)) : undefined;
-    if (k !== undefined) return [k, {}, `type '${strPy(raw)}' read as '${k}'`];
+    if (k !== undefined) return [k, {}, `type '${written}' read as '${k}'`];
   }
   const [proche] = getCloseMatches(f, [...ALIAS_TO_KIND.keys(), ...ALIAS_OPTIONS.keys()], 1, 0.78);
   if (proche !== undefined) {
     const options = ALIAS_OPTIONS.get(proche);
     if (options !== undefined) {
       const { _kind: k, ...o } = options;
-      return [strPy(k), o, `type '${strPy(raw)}' read as '${strPy(k)}' (closest match)`];
+      return [k, o, `type '${written}' read as '${k}' (closest match)`];
     }
     const k = ALIAS_TO_KIND.get(proche) ?? "";
-    return [k, {}, `type '${strPy(raw)}' read as '${k}' (closest match)`];
+    return [k, {}, `type '${written}' read as '${k}' (closest match)`];
   }
   return [null, {}, null];
 }
@@ -263,8 +353,8 @@ export class Num {
   }
 }
 
-const BLANC_CLASSE = BLANC_PY.slice(1, -1);
-const RE_PREFIXE_VALEUR = new RegExp(`^[+-]?[\\p{Nd}${BLANC_CLASSE}.,']+$`, "u");
+const BLANC_CLASSE = "\\p{White_Space}";
+const RE_PREFIXE_VALEUR = new RegExp(`^[+-]?[\\d${BLANC_CLASSE}.,']+$`, "u");
 const LETTRES_UNITE = new Set(Array.from("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzéèûµ°/²³"));
 
 /** `^([+-]?[\d\s.,']+)\s*([A-Za-zéèûµ°/²³]{1,8})\.?$` sans retour arrière quadratique : valeur et unité, ou null. */
@@ -277,17 +367,14 @@ function separerValeurUnite(s: string): [string, string] | null {
   const prefixe = corps.slice(0, debut);
   return RE_PREFIXE_VALEUR.test(prefixe) ? [prefixe, lettres] : null;
 }
-const RE_SEULEMENT_CHIFFRES = /^-?[\p{Nd}.,]+$/u;
+const RE_SEULEMENT_CHIFFRES = /^-?[\d.,]+$/;
 
 /** Lit un nombre « à la française » ou autre ; `value` est null si illisible. */
 export function toNumber(v: unknown): Num {
   if (v === null || v === undefined) return new Num(null);
-  if (typeof v === "boolean") return new Num(v ? 1 : 0, null, true);
-  if (estNombrePy(v)) {
-    const brut = nombreBrut(v);
-    const f = typeof v === "bigint" ? enFlottant(v) : (brut ?? 0);
-    return new Num(Number.isFinite(f) ? f : null, null, !Number.isFinite(f));
-  }
+  const written = numberOf(v);
+  if (written !== null)
+    return new Num(Number.isFinite(written) ? written : null, null, !Number.isFinite(written));
   if (typeof v !== "string") return new Num(null);
   let s = v.trim();
   if (NULLS.has(s.toLowerCase())) return new Num(null, null, true);
@@ -331,13 +418,9 @@ export function toNumber(v: unknown): Num {
   } else if (s.split(",").length - 1 > 1) s = s.replaceAll(",", "");
   else if (s.includes(",")) s = s.replaceAll(",", ".");
   else if (s.split(".").length - 1 > 1) s = s.replaceAll(".", "");
-  let f: number;
-  try {
-    f = floatPy(s) * mult;
-  } catch (e) {
-    if (e instanceof ErreurPython && e.type === "ValueError") return new Num(null);
-    throw e;
-  }
+  const lu = decimalNumber(s);
+  if (lu === null) return new Num(null);
+  let f = lu * mult;
   if (neg) f = -Math.abs(f);
   return new Num(Number.isFinite(f) ? f : null, unit, true);
 }
@@ -389,24 +472,17 @@ const MONTHS = new Map<string, number>(
   }),
 );
 
-const RE_ISO =
-  /^(\p{Nd}{4})-(\p{Nd}{2})-(\p{Nd}{2})(?:[ T](\p{Nd}{2}):(\p{Nd}{2})(?::(\p{Nd}{2}))?)?(Z|[+-]\p{Nd}{2}:?\p{Nd}{2})?$/u;
-const RE_JJMMAAAA = /^(\p{Nd}{1,2})[/.-](\p{Nd}{1,2})[/.-](\p{Nd}{4})$/u;
+const RE_ISO = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?(Z|[+-]\d{2}:?\d{2})?$/;
+const RE_JJMMAAAA = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/;
 const RE_JOUR_MOIS_AN = new RegExp(
-  `^(\\p{Nd}{1,2})(?:er)?${BLANC_PY}+([A-Za-zéèûôÉ.]+)${BLANC_PY}+(\\p{Nd}{4})$`,
+  `^(\\d{1,2})(?:er)?${BLANC_CLASSE}+([A-Za-zéèûôÉ.]+)${BLANC_CLASSE}+(\\d{4})$`,
   "u",
 );
-const RE_MOIS_AN = /^\p{Nd}{4}-\p{Nd}{2}$/u;
-const RE_NOM_MOIS_AN = new RegExp(`^([A-Za-zéèûôÉ.]+)\\.?${BLANC_PY}+(\\p{Nd}{4})$`, "u");
-
-/** `int(chiffres)` d'un groupe de chiffres Unicode ; null si un chiffre n'est pas décimal pour Python. */
-function chiffres(g: string | undefined): number | null {
-  return g === undefined ? null : entierOuNulPy(g);
-}
+const RE_MOIS_AN = /^\d{4}-\d{2}$/;
+const RE_NOM_MOIS_AN = new RegExp(`^([A-Za-zéèûôÉ.]+)\\.?${BLANC_CLASSE}+(\\d{4})$`, "u");
 
 /** Vrai si `datetime.fromisoformat` accepte la chaîne (qui a déjà la forme du motif ISO). */
 function isoAccepte(m: RegExpExecArray): boolean {
-  if (/\P{ASCII}/u.test(m[0])) return false;
   if (!dateValide(Number(m[1]), Number(m[2]), Number(m[3]))) return false;
   const tz = m[7];
   if (m[4] !== undefined) {
@@ -427,15 +503,15 @@ export function toDate(v: unknown): string | null {
   if (iso !== null) return isoAccepte(iso) ? s.replaceAll(" ", "T") : null;
   const fr = RE_JJMMAAAA.exec(s);
   if (fr !== null) {
-    const [d, mo, y] = [chiffres(fr[1]), chiffres(fr[2]), chiffres(fr[3])];
-    return d !== null && mo !== null && y !== null && dateValide(y, mo, d) ? dateIsoTexte(y, mo, d) : null;
+    const [d, mo, y] = [Number(fr[1]), Number(fr[2]), Number(fr[3])];
+    return dateValide(y, mo, d) ? dateIsoTexte(y, mo, d) : null;
   }
   const lettres = RE_JOUR_MOIS_AN.exec(s);
   if (lettres !== null) {
     const mo = MONTHS.get(fold(lettres[2]));
     if (mo !== undefined) {
-      const [d, y] = [chiffres(lettres[1]), chiffres(lettres[3])];
-      return d !== null && y !== null && dateValide(y, mo, d) ? dateIsoTexte(y, mo, d) : null;
+      const [d, y] = [Number(lettres[1]), Number(lettres[3])];
+      return dateValide(y, mo, d) ? dateIsoTexte(y, mo, d) : null;
     }
   }
   return null;
@@ -449,10 +525,10 @@ function dateIsoTexte(y: number, m: number, d: number): string {
 export function monthKey(v: unknown): string | null {
   if (typeof v !== "string") return null;
   const s = v.trim();
-  if (RE_MOIS_AN.test(s)) return s.split("-").every((p) => entierOuNulPy(p) !== null) ? s : null;
+  if (RE_MOIS_AN.test(s)) return s;
   const m = RE_NOM_MOIS_AN.exec(s);
   const mo = m === null ? undefined : MONTHS.get(fold(m[1]));
-  if (m === null || mo === undefined || chiffres(m[2]) === null) return null;
+  if (m === null || mo === undefined) return null;
   return `${m[2]}-${String(mo).padStart(2, "0")}`;
 }
 
@@ -470,7 +546,7 @@ export class Notes {
   }
 }
 
-const RE_LIGNE_SEPARATEUR = new RegExp(`^[${BLANC_CLASSE}:|-]+$`);
+const RE_LIGNE_SEPARATEUR = new RegExp(`^[${BLANC_CLASSE}:|-]+$`, "u");
 
 /** Longueur maximale d'un champ du module csv de Python. */
 const CSV_LIMITE_CHAMP = 131_072;
@@ -570,7 +646,7 @@ function lireCsv(lignes: readonly string[], delim: string): string[][] {
 }
 
 function rowsWithHeader(rows: readonly (readonly unknown[])[]): Ligne[] {
-  const header = el(rows, 0).map((h, i) => strPy(h).trim() || `col${i + 1}`);
+  const header = item(rows, 0).map((h, i) => scalarText(h).trim() || `col${i + 1}`);
   const out: Ligne[] = [];
   for (const r of rows.slice(1)) {
     if (!Array.isArray(r) || !r.some((x) => x !== null && x !== "")) continue;
@@ -581,10 +657,16 @@ function rowsWithHeader(rows: readonly (readonly unknown[])[]): Ligne[] {
   return out;
 }
 
+/** Line breaks of pasted text: CRLF, CR, LF, VT, FF, NEL, LS and PS. */
+const LINE_BREAK = /\r\n|[\n\v\f\r\x85\u2028\u2029]/;
+
 function parseTextTable(s: string, notes: Notes): Ligne[] | null {
-  const lines = splitlinesPy(s.trim()).filter((ln) => ln.trim() !== "");
+  const lines = s
+    .trim()
+    .split(LINE_BREAK)
+    .filter((ln) => ln.trim() !== "");
   if (lines.length < 2) return null;
-  if (el(lines, 0).trimStart().startsWith("|")) {
+  if (item(lines, 0).trimStart().startsWith("|")) {
     const rows: string[][] = [];
     for (const ln of lines) {
       if (RE_LIGNE_SEPARATEUR.test(ln)) continue;
@@ -615,7 +697,7 @@ function fromChartjs(labels: unknown, datasets: readonly (Dict | Ligne)[], notes
   const etiquettes: unknown[] = Array.isArray(labels) ? labels : [];
   const donnees = (d: Dict | Ligne): unknown[] => {
     const v = getCi(d, "data");
-    return veritePy(v) ? (v as unknown[]) : [];
+    return Array.isArray(v) ? v : [];
   };
   const n = maxListe([etiquettes.length, ...datasets.map((d) => donnees(d).length)]);
   if (datasets.some((d) => donnees(d).length !== etiquettes.length) && etiquettes.length > 0)
@@ -625,7 +707,7 @@ function fromChartjs(labels: unknown, datasets: readonly (Dict | Ligne)[], notes
     const row: Ligne = new Map([["libellé", i < etiquettes.length ? etiquettes[i] : `#${i + 1}`]]);
     datasets.forEach((d, j) => {
       const etiquette = getCi(d, "label");
-      const name = strPy(veritePy(etiquette) ? etiquette : `série ${j + 1}`);
+      const name = nameOr(etiquette, `série ${j + 1}`);
       const vals = donnees(d);
       row.set(name, i < vals.length ? vals[i] : null);
     });
@@ -699,7 +781,7 @@ export function toRecords(data: unknown, notes: Notes, labels: unknown = null): 
   }
   if (data.every((r) => Array.isArray(r))) {
     const listes = data as unknown[][];
-    const first = el(listes, 0);
+    const first = item(listes, 0);
     if (
       first.length > 0 &&
       first.every((x) => typeof x === "string") &&
@@ -717,7 +799,7 @@ export function toRecords(data: unknown, notes: Notes, labels: unknown = null): 
           ? ["x", "y", "valeur"]
           : Array.from({ length: width }, (_, i) => `col${i + 1}`);
     notes.fix(`rows without header: columns named ${names.join(", ")}`);
-    return listes.map((r) => new Map(r.map((x, i) => [el(names, i), x] as [string, unknown])));
+    return listes.map((r) => new Map(r.map((x, i) => [item(names, i), x] as [string, unknown])));
   }
   if (data.every((r) => !Array.isArray(r) && !estDict(r))) {
     if (Array.isArray(labels) && labels.length > 0) {
@@ -774,7 +856,7 @@ export class Column {
   nCoerced = 0;
   dates = false;
   months = false;
-  example: [unknown, number] | null = null;
+  example: [string, number] | null = null;
 
   constructor(name: string) {
     this.name = name;
@@ -816,12 +898,13 @@ export function profile(rows: readonly Ligne[]): Column[] {
     } else if (nOk >= 0.8 * vals.length) {
       c.kind = "number";
       c.unit = units.size === 1 ? ([...units][0] ?? null) : null;
-      c.nCoerced = vals.filter((v, i) => el(nums, i).value !== null && !estNombrePy(v)).length;
+      c.nCoerced = vals.filter((v, i) => item(nums, i).value !== null && numberOf(v) === null).length;
       if (DIM_NAMES.has(fold(name)) && nums.every((n) => n.value === null || Number.isInteger(n.value))) {
         c.kind = "text";
       } else {
-        const i = vals.findIndex((v, k) => el(nums, k).value !== null && typeof v === "string");
-        c.example = i < 0 ? null : [el(vals, i), el(nums, i).value ?? 0];
+        const i = vals.findIndex((v, k) => item(nums, k).value !== null && typeof v === "string");
+        const texte = i < 0 ? undefined : vals[i];
+        c.example = typeof texte === "string" ? [texte, item(nums, i).value ?? 0] : null;
       }
     }
     cols.push(c);
@@ -837,7 +920,7 @@ export function matchColumn(
   role: string,
 ): Column | null {
   if (wanted === null || wanted === undefined || wanted === "") return null;
-  const w = strPy(wanted);
+  const w = cellText(wanted);
   const exacte = cols.find((c) => c.name === w);
   if (exacte !== undefined) return exacte;
   const fw = fold(w);

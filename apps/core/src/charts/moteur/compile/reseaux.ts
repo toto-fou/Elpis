@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/charts/moteur/compile/reseaux.ts — flux, cordes et graphes de liens (port de _chart/compile_echarts.py). */
-import { arrondiPy, strPy, versFlottantPy } from "@elpis/common";
+import { arrondiPy, versFlottantPy } from "@elpis/common";
 
-import { num } from "../normalise";
-import { el, lg, maxListe } from "../py";
+import { item, maxListe } from "../numerics";
+
+import { cellText, lg, num } from "../normalise";
 import { byName, dims, MAX_SERIES, measures, SpecError } from "../spec";
 import type { Spec } from "../spec";
 import { base, legend } from "./commun";
@@ -35,7 +36,7 @@ function edges(spec: Spec): [Lien[], string, string] {
   for (const r of spec.rows) {
     const [a0, b0] = [lg(r, src.name), lg(r, tgt.name)];
     if (a0 === null || a0 === "" || b0 === null || b0 === "") continue;
-    const [a, b] = [strPy(a0), strPy(b0)];
+    const [a, b] = [cellText(a0), cellText(b0)];
     if (a === b) {
       selfLoops += 1;
       continue;
@@ -141,7 +142,7 @@ export function cGraph(spec: Spec): [Opt, string] {
   const catOf = new Map<string, string>();
   let cats: string[] = [];
   if (spec.group !== null) {
-    const srcCol = byName(spec.cols, "source", ["text", "date"]) ?? el(dims(spec.cols), 0);
+    const srcCol = byName(spec.cols, "source", ["text", "date"]) ?? item(dims(spec.cols), 0);
     const tgtCol =
       byName(spec.cols, "target", ["text", "date"]) ??
       dims(spec.cols).find((c) => c !== srcCol && c !== spec.group) ??
@@ -150,8 +151,8 @@ export function cGraph(spec: Spec): [Opt, string] {
       for (const r of spec.rows) {
         const g = lg(r, spec.group.name);
         if (col !== null && g !== null && g !== "") {
-          const cle = strPy(lg(r, col.name));
-          if (!catOf.has(cle)) catOf.set(cle, strPy(g));
+          const cle = cellText(lg(r, col.name));
+          if (!catOf.has(cle)) catOf.set(cle, cellText(g));
         }
       }
     }

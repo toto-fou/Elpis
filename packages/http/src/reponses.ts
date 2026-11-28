@@ -1,46 +1,11 @@
 // SPDX-License-Identifier: MIT
-/** packages/http/src/reponses.ts — corps JSON des réponses comme `JSONResponse` de Starlette : NaN, ±inf ou demi-paire ⇒ panne 500. */
+/** packages/http/src/reponses.ts — JSON reply bodies: the app's serializer (`JSON.stringify`) and the Python-compatible writers (`reponseJsonPy`, `repondreAnnote`). */
 import { clesOrdonnees, estDict, FlottantPy, noterOrdreDesCles, objetNu, pyJsonDumps } from "@elpis/common";
 import type { FastifyReply } from "fastify";
 
-const DEMI_PAIRE = /\\ud[89a-f][0-9a-f]{2}/g;
-
-/** Flottant non fini (que `JSON.stringify` écrit `null`), `toJSON` compris ; jamais appelé sur un cycle, qui a déjà levé. */
-function contientNonFini(racine: unknown): boolean {
-  const pile: unknown[] = [racine];
-  while (pile.length > 0) {
-    let v = pile.pop();
-    if (v !== null && typeof v === "object" && typeof (v as { toJSON?: unknown }).toJSON === "function")
-      v = (v as { toJSON: () => unknown }).toJSON();
-    if (typeof v === "number") {
-      if (!Number.isFinite(v)) return true;
-    } else if (v !== null && typeof v === "object") {
-      for (const x of Array.isArray(v) ? v : Object.values(v)) pile.push(x);
-    }
-  }
-  return false;
-}
-
-/** Demi-paire isolée : `JSON.stringify` l'écrit `\udXXX`, après un nombre pair de `\` (sinon c'est du texte échappé). */
-function contientDemiPaire(texte: string): boolean {
-  DEMI_PAIRE.lastIndex = 0;
-  for (let m = DEMI_PAIRE.exec(texte); m !== null; m = DEMI_PAIRE.exec(texte)) {
-    let barres = 0;
-    for (let j = m.index - 1; texte.charCodeAt(j) === 0x5c; j--) barres++;
-    if (barres % 2 === 0) return true;
-  }
-  return false;
-}
-
-/** `json.dumps(allow_nan=False)` puis `.encode("utf-8")` de `JSONResponse.render` : lève là où Starlette lève. */
+/** Reply body of a returned value: `JSON.stringify`, so NaN and ±Infinity are written `null` and a lone surrogate is escaped; a bigint or a cycle throws (a 500 that names the producer to fix). */
 export function serialiserReponse(charge: unknown): string {
-  const texte = JSON.stringify(charge) as string | undefined;
-  if (texte === undefined) return "null";
-  if (texte.includes("null") && contientNonFini(charge))
-    throw new Error("Out of range float values are not JSON compliant");
-  if (contientDemiPaire(texte))
-    throw new Error("'utf-8' codec can't encode character: surrogates not allowed");
-  return texte;
+  return (JSON.stringify(charge) as string | undefined) ?? "null";
 }
 
 /** `JSONResponse` d'une valeur relue par pyJsonLoads (FlottantPy, bigint, ordre Python des clés) : écrite par pyJsonDumps. */

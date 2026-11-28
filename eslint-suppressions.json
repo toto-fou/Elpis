@@ -539,7 +539,7 @@
   },
   "apps/core/src/jobs/reglages.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 3
     }
   },
   "apps/core/src/jobs/rendu.ts": {
@@ -559,7 +559,7 @@
   },
   "apps/core/src/jobs/service.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/core/src/llm/acces-moteurs.ts": {
@@ -1103,11 +1103,6 @@
   "apps/core/src/routines/webhooks.ts": {
     "elpis/no-python-shim": {
       "count": 4
-    }
-  },
-  "apps/core/src/secrets/attache.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
     }
   },
   "apps/core/src/secrets/migration-mcp.ts": {

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/jobs/settings-characterization.test.ts — what the `executors.jobs` section of config.json gives for each form of a key and of the section. */
+import { configFileOf } from "@elpis/config";
 import { describe, expect, it } from "vitest";
 
 import { DEFAUTS_JOBS, reglagesJobsDepuis } from "../../src/jobs/reglages";
@@ -7,7 +8,7 @@ import type { ReglagesJobs } from "../../src/jobs/reglages";
 
 /** The settings the section gives. */
 function read(section: unknown): ReglagesJobs {
-  return reglagesJobsDepuis(section);
+  return reglagesJobsDepuis(configFileOf({ executors: { jobs: section } }).executors.jobs);
 }
 
 describe("one key of the jobs section", () => {
@@ -28,7 +29,7 @@ describe("one key of the jobs section", () => {
     ["text", "abc", 3],
     ["a list", [], 3],
     ["an object", {}, 3],
-    ["true", true, 1],
+    ["true", true, 3],
     ["false", false, 3],
     ["infinity", Number.POSITIVE_INFINITY, 3],
     ["not a number", Number.NaN, 3],

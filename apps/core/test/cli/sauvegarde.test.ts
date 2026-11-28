@@ -106,6 +106,36 @@ function norm(s: string): string {
     .replace(zipTemporaire(), "<zip>");
 }
 
+/** Intended change: a system error reads with its Node message, without Python's class name and strerror (recorded line → line now). */
+const NODE_TEXTS: Readonly<Record<string, string>> = {
+  "<R>/sb/alice/illisible — PermissionError: [Errno 13] Permission denied: '/proc/self/fd/N'":
+    "<R>/sb/alice/illisible — EACCES: permission denied, open '/proc/self/fd/N'",
+  "<R>/user_db/illisible — PermissionError: [Errno 13] Permission denied: '<R>/user_db/illisible'":
+    "<R>/user_db/illisible — EACCES: permission denied, open '<R>/user_db/illisible'",
+  "<R>/user_db/fifo — OSError: fichier spécial ou lien mort":
+    "<R>/user_db/fifo — fichier spécial ou lien mort",
+  "<R>/user_db/lien-mort — OSError: fichier spécial ou lien mort":
+    "<R>/user_db/lien-mort — fichier spécial ou lien mort",
+  "<R>/user_db/lien-fichier — OSError: lien symbolique, non suivi":
+    "<R>/user_db/lien-fichier — lien symbolique, non suivi",
+  "user_db/secret.key/x: [Errno 17] File exists: '<R>/user_db/secret.key'":
+    "user_db/secret.key/x: EEXIST: file already exists, mkdir '<R>/user_db/secret.key'",
+};
+
+/** A recorded text with the lines of `NODE_TEXTS` written as they read now. */
+function nodeTexts(text: string): string {
+  return text
+    .split("\n")
+    .map((l) => NODE_TEXTS[l] ?? l)
+    .join("\n");
+}
+
+/** A recorded restoration with its errors written as they read now. */
+function restorationNow(recorded: Dict | undefined): Dict | undefined {
+  const errors = recorded?.["errors"];
+  return Array.isArray(errors) ? { ...recorded, errors: errors.map((x) => nodeTexts(String(x))) } : recorded;
+}
+
 /** Avertissements dans l'ordre de `readdir`, qui varie d'un arbre semé à l'autre : comparés triés, en-tête en tête. */
 function lignesTriees(textes: Dict): Dict {
   const out: Dict = {};
@@ -327,7 +357,14 @@ describe("sauvegarde, restauration et envoi distant (vecteurs du Python)", () =>
           ]),
         },
         scope,
-      ).toEqual({ ...attendu, textes: lignesTriees(attendu?.textes ?? {}) });
+      ).toEqual({
+        ...attendu,
+        textes: lignesTriees(
+          Object.fromEntries(
+            Object.entries(attendu?.textes ?? {}).map(([k, v]) => [k, nodeTexts(String(v))]),
+          ),
+        ),
+      });
     }
   });
 
@@ -381,7 +418,7 @@ describe("sauvegarde, restauration et envoi distant (vecteurs du Python)", () =>
           arbre: arbre(),
         },
         `restauration ${i}`,
-      ).toEqual(V.restaurations[i]);
+      ).toEqual(restorationNow(V.restaurations[i]));
       rmSync(z);
     }
     rmSync(cible);

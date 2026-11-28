@@ -182,7 +182,7 @@ describe("./elpis backup", () => {
       const r = await lancer(["db", "--dest", join(racine, "bl")]);
       expect(r.code).toBe(0);
       expect(await membres(r.sortie.trim())).toEqual(["db/app.db", "user_db/cle.txt", "backup-warnings.txt"]);
-      expect(r.erreur).toContain(`${R}/user_db/vers-dehors — OSError: lien symbolique, non suivi`);
+      expect(r.erreur).toContain(`${R}/user_db/vers-dehors — lien symbolique, non suivi`);
     } finally {
       unlinkSync(join(R, "user_db", "vers-dehors"));
     }

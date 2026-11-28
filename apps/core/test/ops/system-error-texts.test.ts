@@ -23,13 +23,13 @@ import { afterAll, describe, expect, it } from "vitest";
 import { ErreurZip } from "@elpis/common";
 import { ErreurCheminBac } from "@elpis/security";
 
-import { classeErreurPy, texteErreurPy } from "../../src/ops/erreurs-os";
+import { errorLine, errorText } from "../../src/ops/erreurs-os";
 import { executerCommande } from "../../src/ops/sauvegarde-distante";
 
 /** The text after a path in the backup report and after an entry in the restore errors. */
-const text = (e: unknown): string => texteErreurPy(e);
+const text = (e: unknown): string => errorText(e);
 /** The last line of a CLI command that fails. */
-const line = (e: unknown): string => `${classeErreurPy(e)}: ${texteErreurPy(e)}`;
+const line = (e: unknown): string => errorLine(e);
 
 const d = mkdtempSync(path.join(tmpdir(), "elpis-error-texts-"));
 writeFileSync(path.join(d, "f"), "x");
@@ -60,51 +60,46 @@ describe("system errors of Node", () => {
     [
       "ENOENT",
       () => readFileSync(path.join(d, "missing")),
-      `[Errno 2] No such file or directory: '${d}/missing'`,
-      `FileNotFoundError: [Errno 2] No such file or directory: '${d}/missing'`,
+      `ENOENT: no such file or directory, open '${d}/missing'`,
+      `ENOENT: no such file or directory, open '${d}/missing'`,
     ],
     [
       "EISDIR, no path",
       () => readFileSync(d),
-      "[Errno 21] Is a directory",
-      "IsADirectoryError: [Errno 21] Is a directory",
+      "EISDIR: illegal operation on a directory, read",
+      "EISDIR: illegal operation on a directory, read",
     ],
     [
       "ENOTDIR",
       () => readdirSync(path.join(d, "f")),
-      `[Errno 20] Not a directory: '${d}/f'`,
-      `NotADirectoryError: [Errno 20] Not a directory: '${d}/f'`,
+      `ENOTDIR: not a directory, scandir '${d}/f'`,
+      `ENOTDIR: not a directory, scandir '${d}/f'`,
     ],
     [
       "EEXIST",
       () => mkdirSync(path.join(d, "dir")),
-      `[Errno 17] File exists: '${d}/dir'`,
-      `FileExistsError: [Errno 17] File exists: '${d}/dir'`,
+      `EEXIST: file already exists, mkdir '${d}/dir'`,
+      `EEXIST: file already exists, mkdir '${d}/dir'`,
     ],
     [
       "ELOOP",
       () => openSync(path.join(d, "link"), constants.O_RDONLY | constants.O_NOFOLLOW),
-      `[Errno 40] Too many levels of symbolic links: '${d}/link'`,
-      `OSError: [Errno 40] Too many levels of symbolic links: '${d}/link'`,
+      `ELOOP: too many symbolic links encountered, open '${d}/link'`,
+      `ELOOP: too many symbolic links encountered, open '${d}/link'`,
     ],
     [
       "ENOTEMPTY, with a destination",
       () => renameSync(path.join(d, "dir"), path.join(d, "full")),
-      `[Errno 39] Directory not empty: '${d}/dir' -> '${d}/full'`,
-      `OSError: [Errno 39] Directory not empty: '${d}/dir' -> '${d}/full'`,
+      `ENOTEMPTY: directory not empty, rename '${d}/dir' -> '${d}/full'`,
+      `ENOTEMPTY: directory not empty, rename '${d}/dir' -> '${d}/full'`,
     ],
     [
       "ENOENT of a command",
       () => execFileSync(path.join(d, "missing-command")),
-      `[Errno 2] No such file or directory: '${d}/missing-command'`,
-      `FileNotFoundError: [Errno 2] No such file or directory: '${d}/missing-command'`,
+      `spawnSync ${d}/missing-command ENOENT`,
+      `spawnSync ${d}/missing-command ENOENT`,
     ],
-    [
-      "ESRCH, a code without a known text",
-      () => process.kill(2 ** 22 + 12345),
-      "[Errno 3] ESRCH",
-      "OSError: [Errno 3] ESRCH",
-    ],
+    ["ESRCH, a code without a known text", () => process.kill(2 ** 22 + 12345), "kill ESRCH", "kill ESRCH"],
   ];
 
   it.each(cases)("%s", (_name, call, expectedText, expectedLine) => {
@@ -115,8 +110,8 @@ describe("system errors of Node", () => {
   it.skipIf(process.getuid?.() === 0)("EACCES", () => {
     const e = thrown(() => readFileSync(path.join(d, "locked")));
     expect([text(e), line(e)]).toEqual([
-      `[Errno 13] Permission denied: '${d}/locked'`,
-      `PermissionError: [Errno 13] Permission denied: '${d}/locked'`,
+      `EACCES: permission denied, open '${d}/locked'`,
+      `EACCES: permission denied, open '${d}/locked'`,
     ]);
   });
 
@@ -125,14 +120,11 @@ describe("system errors of Node", () => {
       net.connect(1, "127.0.0.1").on("error", resolve);
     });
     expect([text(e), line(e)]).toEqual([
-      "[Errno 111] Connection refused",
-      "ConnectionRefusedError: [Errno 111] Connection refused",
+      "connect ECONNREFUSED 127.0.0.1:1",
+      "connect ECONNREFUSED 127.0.0.1:1",
     ]);
     const several = Object.assign(new AggregateError([e, e], ""), { code: "ECONNREFUSED" });
-    expect([text(several), line(several)]).toEqual([
-      "[Errno 111] Connection refused",
-      "ConnectionRefusedError: [Errno 111] Connection refused",
-    ]);
+    expect([text(several), line(several)]).toEqual(["ECONNREFUSED", "ECONNREFUSED"]);
   });
 });
 
@@ -140,7 +132,7 @@ describe("remote backup command", () => {
   it("a command that cannot be found", async () => {
     expect(await executerCommande([path.join(d, "missing-command")], 5)).toEqual([
       false,
-      `Commande introuvable : [Errno 2] No such file or directory: '${d}/missing-command'`,
+      `Commande introuvable : spawn ${d}/missing-command ENOENT`,
     ]);
   });
 });
@@ -169,7 +161,7 @@ describe("other errors", () => {
     ["Error", new Error("boom"), "boom", "Error: boom"],
     ["TypeError", new TypeError("wrong type"), "wrong type", "TypeError: wrong type"],
     ["empty message", new RangeError(""), "", "RangeError: "],
-    ["not an Error", "plain text", "plain text", "Exception: plain text"],
+    ["not an Error", "plain text", "plain text", "plain text"],
   ];
 
   it.each(cases)("%s", (_name, e, expectedText, expectedLine) => {

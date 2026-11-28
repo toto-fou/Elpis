@@ -63,7 +63,7 @@ describe("backup of an unreadable folder", () => {
         expect(warn).toHaveBeenCalledWith(expect.stringContaining("entrée(s) ignorée(s)"));
         expect(nom).toMatch(/_incomplet\.zip$/u);
         expect((await zf.lireNom("backup-warnings.txt")).toString()).toBe(
-          `Fichiers ignorés (illisibles depuis l'hôte) :\n${secret} — PermissionError: [Errno 13] Permission denied\n`,
+          `Fichiers ignorés (illisibles depuis l'hôte) :\n${secret} — EACCES: permission denied, opendir\n`,
         );
         await zf.fermer();
       } finally {

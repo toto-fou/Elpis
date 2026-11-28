@@ -144,9 +144,10 @@ describe("argument text of a native tool call", () => {
         '\uFEFF{"a": 1}',
         invalidJson("Unexpected UTF-8 BOM (decode using utf-8-sig): line 1 column 1 (char 0)"),
       ],
-      [5, invalidJson("the JSON object must be str, bytes or bytearray, not int")],
-      [true, invalidJson("the JSON object must be str, bytes or bytearray, not bool")],
-      [[1], invalidJson("the JSON object must be str, bytes or bytearray, not list")],
+      // Changed: arguments that are neither text nor an object (no engine sends them: the readers refuse them) are no arguments.
+      [5, decoded("{}")],
+      [true, decoded("{}")],
+      [[1], decoded("{}")],
     ];
     for (const [raw, expected] of table)
       expect(await nativeArguments(raw), JSON.stringify(raw)).toStrictEqual(expected);

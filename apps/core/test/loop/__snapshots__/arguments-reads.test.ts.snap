@@ -22,13 +22,13 @@ exports[`task batch bound reads the agent type > null 1`] = `5`;
 
 exports[`what the model sees for argument text that is no object > "text" 1`] = `
 [
-  "{"ok": false, "error": "read_file: arguments: expected an object, got \\"text\\""}",
+  "{"ok": false, "error": "invalid_argument", "message": "read_file: arguments: expected an object, got \\"text\\"", "fix": "Call read_file again with these arguments corrected."}",
 ]
 `;
 
 exports[`what the model sees for argument text that is no object > [1,2] 1`] = `
 [
-  "{"ok": false, "error": "read_file: arguments: expected an object, got [1,2]"}",
+  "{"ok": false, "error": "invalid_argument", "message": "read_file: arguments: expected an object, got [1,2]", "fix": "Call read_file again with these arguments corrected."}",
 ]
 `;
 
@@ -40,7 +40,7 @@ exports[`what the model sees for argument text that is no object > {bad 1`] = `
 
 exports[`what the model sees for argument text that is no object > 5 1`] = `
 [
-  "{"ok": false, "error": "read_file: arguments: expected an object, got 5"}",
+  "{"ok": false, "error": "invalid_argument", "message": "read_file: arguments: expected an object, got 5", "fix": "Call read_file again with these arguments corrected."}",
 ]
 `;
 
@@ -52,7 +52,7 @@ exports[`what the model sees for argument text that is no object > null 1`] = `
 
 exports[`what the model sees for argument text that is no object > true 1`] = `
 [
-  "{"ok": false, "error": "read_file: arguments: expected an object, got true"}",
+  "{"ok": false, "error": "invalid_argument", "message": "read_file: arguments: expected an object, got true", "fix": "Call read_file again with these arguments corrected."}",
 ]
 `;
 

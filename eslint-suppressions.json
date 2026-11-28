@@ -649,12 +649,12 @@
   },
   "apps/core/src/loop/dispatch-outils.ts": {
     "elpis/no-python-shim": {
-      "count": 12
+      "count": 10
     }
   },
   "apps/core/src/loop/execution-outils.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 3
     }
   },
   "apps/core/src/loop/flux-llm.ts": {
@@ -704,7 +704,7 @@
   },
   "apps/core/src/loop/tour-llm.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 1
     }
   },
   "apps/core/src/memory/gestionnaire.ts": {
@@ -1247,7 +1247,7 @@
   },
   "apps/core/src/tools/builtin/task/tour.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/core/src/tools/catalogue.ts": {

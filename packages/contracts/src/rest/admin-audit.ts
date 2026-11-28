@@ -70,7 +70,10 @@ export type PageJournal = z.infer<typeof schemaPageJournal>;
 
 const ligneEnCause = z.object({ file: z.string(), line: entier });
 
-export const schemaCorpsVerificationJournal = z.object({ from: z.string(), to: z.string() }).partial();
+/** An absent, `null` or empty bound leaves that end of the period open. */
+export const schemaCorpsVerificationJournal = z
+  .object({ from: z.string().nullable(), to: z.string().nullable() })
+  .partial();
 export const schemaVerificationJournal = z.object({
   from: z.string().nullable(),
   to: z.string().nullable(),

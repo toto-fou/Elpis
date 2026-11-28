@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/admin/config.ts — propriété des sections de config.json et écritures champ par champ de la console (admin/config.py). */
-import { egalPy, estDict, FlottantPy, poserCle, pyJsonDumps } from "@elpis/common";
+import { egalPy, estDict, poserCle, pyJsonDumps } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { CHEMINS_SECRETS_CONFIG } from "@elpis/contracts";
 
@@ -65,16 +65,6 @@ export function removePath(noeud: Dict, chemin: readonly string[]): void {
     if (!estDict(cur)) return;
   }
   delete (cur as Dict)[chemin[chemin.length - 1] as string];
-}
-
-type Nombre = { entier: bigint } | { flottant: number };
-
-function nombre(v: unknown): Nombre | null {
-  if (typeof v === "boolean") return { entier: v ? 1n : 0n };
-  if (typeof v === "bigint") return { entier: v };
-  if (v instanceof FlottantPy) return { flottant: v.valeur };
-  if (typeof v === "number") return Number.isInteger(v) ? { entier: BigInt(v) } : { flottant: v };
-  return null;
 }
 
 /** `v in (None, {}, [], "")`. */
@@ -150,12 +140,7 @@ export function touchesOwned(parties: readonly string[]): boolean {
 /** `_same_value` : 1 et 1.0 égaux, True et 1 non ; le reste comparé en JSON trié. */
 export function sameValue(a: unknown, b: unknown): boolean {
   if (typeof a === "boolean" || typeof b === "boolean") return a === b;
-  const na = nombre(a);
-  const nb = nombre(b);
-  if (na !== null && nb !== null) {
-    const f = (n: Nombre): number => ("entier" in n ? Number(n.entier) : n.flottant);
-    return f(na) === f(nb);
-  }
+  if (typeof a === "number" && typeof b === "number") return a === b;
   const texte = (v: unknown): string => pyJsonDumps(v, { sortKeys: true, ensureAscii: false });
   return texte(a) === texte(b);
 }

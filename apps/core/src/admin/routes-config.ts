@@ -5,27 +5,20 @@ import { readFileSync } from "node:fs";
 import {
   bestEffort,
   ecrireSecret,
-  egalPy,
-  ErreurPython,
   estDict,
-  floatPy,
-  getOu,
-  getPy,
   HttpError,
   lireTextePy,
-  maxPy,
   messageErreurOs,
-  minPy,
-  nomTypePy,
-  ouPy,
-  poserCle,
-  pyJsonDumps,
-  reprPy,
-  veritePy,
   warnThrottled,
   trimEndChars,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
+import {
+  schemaCorpsCompressionConfig,
+  schemaCorpsFichierConfig,
+  schemaCorpsModificationConfig,
+} from "@elpis/contracts";
+import type { ConfigChange } from "@elpis/contracts";
 import {
   cheminCopieConfigJson,
   config,
@@ -37,9 +30,10 @@ import {
   writeConfigJson,
   writeTextAtomic,
 } from "@elpis/config";
+import { parseBody, parseParams, textParam } from "@elpis/http";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
-import { auditer, entierPy, exigerTexte, lireConfigPourEcrire } from "./aides";
+import { auditer, lireConfigPourEcrire } from "./aides";
 import {
   applySectionOwnership,
   cheminsGeresChanges,
@@ -75,7 +69,6 @@ import { closeEndpointClient } from "../context/compresseur";
 import type { Journal } from "../journal";
 import { cheminLisible, diffConfig } from "../audit-log/diff-config";
 import type { Acces, DefinitionRoute, Famille, Traitement } from "../routes";
-import { corpsJsonValeurs, entrees, py, reponseJsonPy } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 
 export interface DependancesAdminConfig {
@@ -98,34 +91,9 @@ function route(
   return { methode, chemin, processus: ["admin"], acces, traiter };
 }
 
-/** `_bounded` : `int(val)` borné, la valeur courante si la conversion échoue. */
-function borneEntier(v: unknown, bas: number, haut: number, defaut: number): number {
-  let n: number | bigint;
-  try {
-    n = entierPy(v);
-  } catch (e) {
-    if (e instanceof ErreurPython && (e.type === "TypeError" || e.type === "ValueError")) return defaut;
-    throw e;
-  }
-  if (typeof n === "bigint") return n > BigInt(haut) ? haut : n < BigInt(bas) ? bas : Number(n);
-  return Math.max(bas, Math.min(haut, n));
-}
-
-/** `_bounded_float` : `max(lo, min(hi, float(val)))` (NaN donne `hi`, comme `min` de Python). */
-function borneFlottant(v: unknown, bas: number, haut: number, defaut: number): number {
-  let x: number;
-  try {
-    x = floatPy(v);
-  } catch (e) {
-    if (e instanceof ErreurPython && (e.type === "TypeError" || e.type === "ValueError")) return defaut;
-    throw e;
-  }
-  return maxPy(bas, minPy(haut, x));
-}
-
-/** `(body.get(cle) or "").strip()`. */
-function texteNettoye(corps: unknown, cle: string): string {
-  return exigerTexte(ouPy(getPy(corps, cle, null), "")).trim();
+/** A number field clamped to `[low, high]`; absent, `null` or cleared keeps `current`. */
+function bounded(v: number | "" | null | undefined, low: number, high: number, current: number): number {
+  return v == null || v === "" ? current : Math.max(low, Math.min(high, v));
 }
 
 function champsCompression(c: typeof config = config): Dict {
@@ -202,66 +170,52 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
     }
   }
 
-  async function lireCompression(_req: FastifyRequest, rep: FastifyReply): Promise<FastifyReply> {
+  async function lireCompression(_req: FastifyRequest, rep: FastifyReply): Promise<Dict> {
     recharger("reload_compression_config_from_disk échoué");
-    return reponseJsonPy(rep, champsCompression(), { "Cache-Control": "no-cache" });
+    void rep.headers({ "Cache-Control": "no-cache" });
+    return champsCompression();
   }
 
-  async function ecrireCompression(req: FastifyRequest, rep: FastifyReply): Promise<FastifyReply> {
-    let corps: unknown;
-    try {
-      corps = corpsJsonValeurs(req);
-    } catch {
-      throw new HttpError(400, "JSON body requis");
-    }
+  async function ecrireCompression(req: FastifyRequest): Promise<Dict> {
+    const corps = parseBody(req, schemaCorpsCompressionConfig);
     recharger("reload avant POST échoué");
     const c = { ...config };
     const avant = champsCompression();
-    c.COMPRESSION_ENABLED = veritePy(getPy(corps, "enabled", c.COMPRESSION_ENABLED));
-    c.COMPRESSION_KEEP_RECENT = borneEntier(
-      getPy(corps, "keep_recent_turns"),
-      2,
-      50,
-      c.COMPRESSION_KEEP_RECENT,
-    );
-    c.COMPRESSION_KEEP_BRIDGE = borneEntier(
-      getPy(corps, "keep_bridge_turns"),
-      0,
-      20,
-      c.COMPRESSION_KEEP_BRIDGE,
-    );
-    c.COMPRESSION_EXTERNAL_MODEL = texteNettoye(corps, "external_model");
-    let url = texteNettoye(corps, "endpoint_url");
+    c.COMPRESSION_ENABLED = corps.enabled ?? c.COMPRESSION_ENABLED;
+    c.COMPRESSION_KEEP_RECENT = bounded(corps.keep_recent_turns, 2, 50, c.COMPRESSION_KEEP_RECENT);
+    c.COMPRESSION_KEEP_BRIDGE = bounded(corps.keep_bridge_turns, 0, 20, c.COMPRESSION_KEEP_BRIDGE);
+    c.COMPRESSION_EXTERNAL_MODEL = (corps.external_model ?? "").trim();
+    let url = (corps.endpoint_url ?? "").trim();
     if (url) {
       const bas = url.toLowerCase();
       if (!bas.includes("/v1/chat/completions") && !bas.includes("/chat/completions"))
         url = `${trimEndChars(url, "/")}/v1/chat/completions`;
     }
     c.COMPRESSION_ENDPOINT_URL = url;
-    c.COMPRESSION_ENDPOINT_MODEL = texteNettoye(corps, "endpoint_model");
-    c.COMPRESSION_ENDPOINT_TIMEOUT_SEC = borneEntier(
-      getPy(corps, "endpoint_timeout_sec"),
+    c.COMPRESSION_ENDPOINT_MODEL = (corps.endpoint_model ?? "").trim();
+    c.COMPRESSION_ENDPOINT_TIMEOUT_SEC = bounded(
+      corps.endpoint_timeout_sec,
       10,
       600,
       c.COMPRESSION_ENDPOINT_TIMEOUT_SEC,
     );
-    c.COMPRESSION_MAX_PER_CHAT = borneEntier(getPy(corps, "max_per_chat"), 0, 10, c.COMPRESSION_MAX_PER_CHAT);
+    c.COMPRESSION_MAX_PER_CHAT = bounded(corps.max_per_chat, 0, 10, c.COMPRESSION_MAX_PER_CHAT);
     c.COMPACTION_BUFFER_TOKENS = Math.max(
       0,
-      borneEntier(getPy(corps, "buffer_tokens"), 0, 1_000_000, c.COMPACTION_BUFFER_TOKENS),
+      bounded(corps.buffer_tokens, 0, 1_000_000, c.COMPACTION_BUFFER_TOKENS),
     );
-    c.COMPACTION_PARTIAL_TARGET_RATIO = borneFlottant(
-      getPy(corps, "partial_target_ratio"),
+    c.COMPACTION_PARTIAL_TARGET_RATIO = bounded(
+      corps.partial_target_ratio,
       0.2,
       0.9,
       c.COMPACTION_PARTIAL_TARGET_RATIO,
     );
-    if (Object.hasOwn(corps as Dict, "threshold_pct")) {
-      const v = borneEntier(getPy(corps, "threshold_pct"), 0, 100, c.COMPACTION_THRESHOLD_PCT);
+    if (corps.threshold_pct !== undefined) {
+      const v = bounded(corps.threshold_pct, 0, 100, c.COMPACTION_THRESHOLD_PCT);
       c.COMPACTION_THRESHOLD_PCT = v <= 0 ? 0 : Math.max(30, v);
     }
-    if (Object.hasOwn(corps as Dict, "threshold_tokens")) {
-      const v = borneEntier(getPy(corps, "threshold_tokens"), 0, 4_000_000, c.COMPACTION_THRESHOLD_TOKENS);
+    if (corps.threshold_tokens !== undefined) {
+      const v = bounded(corps.threshold_tokens, 0, 4_000_000, c.COMPACTION_THRESHOLD_TOKENS);
       c.COMPACTION_THRESHOLD_TOKENS = v <= 0 ? 0 : Math.max(2_048, v);
     }
     await bestEffort("[admin] LLM client close", fermerClient);
@@ -298,32 +252,25 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
     for (const k of Object.keys(c))
       if (k.startsWith("COMPRESSION_") || k.startsWith("COMPACTION_")) (config as Dict)[k] = (c as Dict)[k];
     auditer(req, "admin.config.compression", { ...diffConfig(avant, champsCompression()) });
-    return reponseJsonPy(rep, champsCompression());
+    return champsCompression();
   }
 
-  async function lireFichier(req: FastifyRequest, rep: FastifyReply): Promise<FastifyReply> {
-    const { type } = entrees(req, { query: { type: py.str() } }).query;
+  async function lireFichier(req: FastifyRequest): Promise<Dict> {
+    const { type } = parseParams(req, { query: { type: textParam() } }).query;
     if (type !== "main") throw new HttpError(400, "Unknown config type");
     const chemin = config.CONFIG_JSON_PATH;
-    if (!existePy(chemin)) return reponseJsonPy(rep, { content: "{}" });
+    if (!existePy(chemin)) return { content: "{}" };
     let contenu: string;
     try {
       contenu = lireTextePy(chemin);
     } catch (e) {
       throw new HttpError(500, `Error reading file: ${messageDe(e, chemin)}`);
     }
-    return reponseJsonPy(rep, { content: shownFileText(contenu) });
+    return { content: shownFileText(contenu) };
   }
 
   async function ecrireFichier(req: FastifyRequest): Promise<Dict> {
-    const data = corpsJsonValeurs(req);
-    const type = getPy(data, "type");
-    const contenu = getPy(data, "content");
-    if (typeof contenu !== "string")
-      throw new ErreurPython(
-        "TypeError",
-        `the JSON object must be str, bytes or bytearray, not ${nomTypePy(contenu)}`,
-      );
+    const { content: contenu } = parseBody(req, schemaCorpsFichierConfig);
     let entrant: unknown;
     try {
       entrant = JSON.parse(contenu);
@@ -333,7 +280,6 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
     }
     if (!estDict(entrant)) throw new HttpError(400, "Le contenu doit être un objet JSON.");
     if (tropProfond(entrant)) throw new HttpError(400, MESSAGE_TROP_PROFOND);
-    if (type !== "main") throw new HttpError(400, "Unknown config type");
     const chemin = config.CONFIG_JSON_PATH;
     let avantDisque: Dict = {};
     let ecrit: unknown = {};
@@ -362,13 +308,14 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
       if (unmatched.length) throw new HttpError(400, unmatchedMaskRefusal(unmatched, cheminLisible));
       let texte: string;
       try {
-        if (Object.hasOwn(entrant, "llm") && !estDict(entrant["llm"])) poserCle(entrant, "llm", {});
+        if (Object.hasOwn(entrant, "llm") && !estDict(entrant["llm"])) entrant["llm"] = {};
         const restaures = applySectionOwnership(entrant, disque as Dict, disqueLu);
         if (restaures.length)
           dep.journal.info(
             `[admin] save config-file : ${restaures.length} section(s) restaurée(s) depuis le disque (le formulaire en portait une copie périmée) : ${restaures.join(", ")}`,
           );
-        if (egalPy(getOu(entrant, "llm", null), {})) delete entrant["llm"];
+        const llm = entrant["llm"];
+        if (estDict(llm) && Object.keys(llm).length === 0) delete entrant["llm"];
         texte = `${JSON.stringify(entrant, null, 2)}\n`;
       } catch (e) {
         dep.journal.warn(
@@ -391,35 +338,31 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
     return { ok: true };
   }
 
-  async function modifierChamps(req: FastifyRequest, rep: FastifyReply): Promise<FastifyReply> {
-    const corps = corpsJsonValeurs(req);
-    if (!estDict(corps)) throw new HttpError(400, "Le contenu doit être un objet JSON.");
-    const changements = getPy(corps, "changes", null);
-    const force = veritePy(getPy(corps, "force", null));
-    if (!Array.isArray(changements) || !changements.length)
-      throw new HttpError(400, "Aucune modification à enregistrer.");
+  async function modifierChamps(req: FastifyRequest, rep: FastifyReply): Promise<FastifyReply | Dict> {
+    const corps = parseBody(req, schemaCorpsModificationConfig);
+    const changements = corps.changes;
+    const force = corps.force === true;
+    if (!changements.length) throw new HttpError(400, "Aucune modification à enregistrer.");
     if (changements.length > PATCH_MAX_CHANGES)
       throw new HttpError(400, "Trop de modifications en une fois.");
-    const lus: [string[], Dict][] = [];
+    const lus: [string[], ConfigChange][] = [];
     for (const c of changements) {
-      if (!estDict(c)) throw new HttpError(400, "Modification mal formée.");
-      const chemin = getPy(c, "path", null);
-      if (typeof chemin !== "string" || !PATCH_PATH_RE.test(chemin))
-        throw new HttpError(400, `Chemin de réglage invalide : ${reprPy(chemin)}`);
-      if (!Object.hasOwn(c, "to") && !veritePy(getPy(c, "delete", null)))
-        throw new HttpError(400, `Valeur manquante pour ${chemin}.`);
-      if (tropProfond(c["to"])) throw new HttpError(400, MESSAGE_TROP_PROFOND);
-      lus.push([chemin.split("."), c]);
+      if (!PATCH_PATH_RE.test(c.path))
+        throw new HttpError(400, `Chemin de réglage invalide : ${JSON.stringify(c.path)}`);
+      if (!Object.hasOwn(c, "to") && c.delete !== true)
+        throw new HttpError(400, `Valeur manquante pour ${c.path}.`);
+      if (tropProfond(c.to)) throw new HttpError(400, MESSAGE_TROP_PROFOND);
+      lus.push([c.path.split("."), c]);
     }
     const possedes = lus.filter(([p]) => touchesOwned(p)).map(([p]) => p.join("."));
     if (possedes.length)
-      return reponseJsonPy(rep.code(400), {
+      return rep.code(400).send({
         detail: `Réglé par un autre écran : ${possedes.join(", ")}.`,
         paths: possedes,
       });
     const sections = lus.filter(([p]) => isAboveProtectedKey(p)).map(([p]) => p.join("."));
     if (sections.length)
-      return reponseJsonPy(rep.code(400), { detail: wholeSectionRefusal(sections), paths: sections });
+      return rep.code(400).send({ detail: wholeSectionRefusal(sections), paths: sections });
     const chemin = config.CONFIG_JSON_PATH;
     let ecrits: ReturnType<typeof diffConfig> = { changes: [] };
     const issue = await sousVerrouConfigJson((): IssuePatch => {
@@ -447,10 +390,10 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
         for (const [parties, c] of lus) {
           if (estSecretMasque(parties)) continue;
           const [trouve, actuel] = shownPath(shown, d, parties);
-          if (veritePy(getPy(c, "from_absent", null))) {
+          if (c.from_absent === true) {
             if (trouve) conflits.push({ path: parties.join("."), current: actuel });
           } else if (Object.hasOwn(c, "from")) {
-            if (!trouve || !sameValue(actuel, shownAt(c["from"], parties)))
+            if (!trouve || !sameValue(actuel, shownAt(c.from, parties)))
               conflits.push({ path: parties.join("."), current: trouve ? actuel : null, absent: !trouve });
           }
         }
@@ -459,8 +402,8 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
       const vise: Dict = {};
       const unmatched: UnmatchedMask[] = [];
       const values = lus.map(([parties, c]): unknown => {
-        if (veritePy(getPy(c, "delete", null))) return undefined;
-        const [value, missing] = restoreChangeMasks(c["to"], d, parties);
+        if (c.delete === true) return undefined;
+        const [value, missing] = restoreChangeMasks(c.to, d, parties);
         unmatched.push(...missing);
         plant(vise, parties, value);
         return value;
@@ -472,24 +415,24 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
       const relu: unknown = JSON.parse(texte);
       const avant = estDict(relu) ? relu : {};
       lus.forEach(([parties, c], i) => {
-        if (veritePy(getPy(c, "delete", null))) removePath(d, parties);
+        if (c.delete === true) removePath(d, parties);
         else plant(d, parties, values[i]);
       });
       ecrits = diffConfig(avant, d);
       copierConfigJson(chemin);
-      writeTextAtomic(chemin, `${pyJsonDumps(d, { ensureAscii: false, indent: 2 })}\n`);
+      writeTextAtomic(chemin, `${JSON.stringify(d, null, 2)}\n`);
       return ["ok", lus.length];
     });
     if (issue[0] === "illisible") throw new HttpError(500, CONFIG_ILLISIBLE);
     if (issue[0] === "gere")
-      return reponseJsonPy(rep.code(400), { detail: refusGereInstallation(issue[1]), paths: issue[1] });
+      return rep.code(400).send({ detail: refusGereInstallation(issue[1]), paths: issue[1] });
     if (issue[0] === "item")
-      return reponseJsonPy(rep.code(400), { detail: listItemRefusal(issue[1]), paths: issue[1] });
+      return rep.code(400).send({ detail: listItemRefusal(issue[1]), paths: issue[1] });
     if (issue[0] === "section")
-      return reponseJsonPy(rep.code(400), { detail: wholeSectionRefusal(issue[1]), paths: issue[1] });
-    if (issue[0] === "unmatched") return reponseJsonPy(rep.code(400), unmatchedReply(issue[1]));
+      return rep.code(400).send({ detail: wholeSectionRefusal(issue[1]), paths: issue[1] });
+    if (issue[0] === "unmatched") return rep.code(400).send(unmatchedReply(issue[1]));
     if (issue[0] === "conflit")
-      return reponseJsonPy(rep.code(409), { detail: "Modifié ailleurs entre-temps.", conflicts: issue[1] });
+      return rep.code(409).send({ detail: "Modifié ailleurs entre-temps.", conflicts: issue[1] });
     invalidateConfigCache();
     auditer(req, "admin.config.patch", { force, ...ecrits });
     dep.journal.info(
@@ -498,7 +441,7 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
         .join(", ")
         .slice(0, 400)}`,
     );
-    return reponseJsonPy(rep, { ok: true, applied: issue[1] });
+    return { ok: true, applied: issue[1] };
   }
 
   return {

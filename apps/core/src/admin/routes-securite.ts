@@ -8,16 +8,8 @@ import {
   revoquerTousAcces,
 } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
-import { MODES_COMPTES_SERVICES } from "@elpis/contracts";
-import {
-  estErreurValeur,
-  getPy,
-  HttpError,
-  JSONDecodeError,
-  texteOu,
-  veritePy,
-  warnThrottled,
-} from "@elpis/common";
+import { MODES_COMPTES_SERVICES, schemaCorpsEcoute, schemaCorpsHttps } from "@elpis/contracts";
+import { HttpError, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import {
   configFile,
@@ -29,7 +21,8 @@ import {
   writeConfigJson,
 } from "@elpis/config";
 import type { Base } from "@elpis/db";
-import type { FastifyReply, FastifyRequest } from "fastify";
+import { intParam, parseBody, parseParams } from "@elpis/http";
+import type { FastifyRequest } from "fastify";
 
 import { auditer, lireConfigPourEcrire } from "./aides";
 import {
@@ -46,7 +39,6 @@ import { reglagesAuthDepuis } from "../identity/reglages";
 import type { Journal } from "../journal";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
 import { utilisateur } from "../accounts/routes";
-import { corpsJsonValeurs, entrees, py, reponseJsonPy } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 import { portCycleVie } from "../ops/redemarrage";
 
@@ -74,26 +66,6 @@ function route(methode: "GET" | "POST", chemin: string, traiter: Traitement): De
   return { methode, chemin, processus: ["admin"], acces: "admin", traiter };
 }
 
-function cheminEntier(requete: FastifyRequest, nom: string): number {
-  return (entrees(requete, { path: { [nom]: py.int() } }).path as Record<string, number>)[nom] as number;
-}
-
-/** `await request.json()` sous `except Exception: body = {}`. */
-function corpsOuVide(requete: FastifyRequest): unknown {
-  try {
-    return corpsJsonValeurs(requete);
-  } catch (e) {
-    if (!(
-      e instanceof HttpError ||
-      e instanceof SyntaxError ||
-      e instanceof JSONDecodeError ||
-      estErreurValeur(e)
-    ))
-      throw e;
-    return {};
-  }
-}
-
 function clientLocal(requete: FastifyRequest): boolean {
   try {
     return estLocalDirect(requete.socket.remoteAddress, requete.headers);
@@ -117,7 +89,7 @@ export function creerFamilleAdminSecurite(dep: DependancesAdminSecurite): Famill
     }
   }
 
-  async function sessions(_req: FastifyRequest, rep: FastifyReply): Promise<FastifyReply> {
+  async function sessions(): Promise<Dict> {
     const sess = configFile().security.session;
     const revoques: Dict[] = [];
     try {
@@ -135,7 +107,7 @@ export function creerFamilleAdminSecurite(dep: DependancesAdminSecurite): Famill
     } catch (e) {
       dep.journal.warn(`admin_security_sessions_overview: ${e instanceof Error ? e.message : String(e)}`);
     }
-    return reponseJsonPy(rep, {
+    return {
       session_cfg: {
         max_age_sec: sess.max_age_sec,
         idle_timeout_sec: sess.idle_timeout_sec,
@@ -146,10 +118,10 @@ export function creerFamilleAdminSecurite(dep: DependancesAdminSecurite): Famill
       },
       revoked_user_count: revoques.length,
       revoked_users: revoques,
-    });
+    };
   }
 
-  async function revoquerTout(req: FastifyRequest, rep: FastifyReply): Promise<FastifyReply> {
+  async function revoquerTout(req: FastifyRequest): Promise<Dict> {
     const operateur = utilisateur(req);
     const t = maintenant();
     await sousVerrouConfigJson(() => {
@@ -163,12 +135,12 @@ export function creerFamilleAdminSecurite(dep: DependancesAdminSecurite): Famill
     );
     auditer(req, "admin.security.sessions.revoke_all", { global_min_ts: t });
     await publierRevocation(null);
-    return reponseJsonPy(rep, { ok: true, global_min_ts: t });
+    return { ok: true, global_min_ts: t };
   }
 
-  async function revoquerCompte(req: FastifyRequest, rep: FastifyReply): Promise<FastifyReply> {
+  async function revoquerCompte(req: FastifyRequest): Promise<Dict> {
     const operateur = utilisateur(req);
-    const cible = cheminEntier(req, "user_id");
+    const cible = parseParams(req, { path: { user_id: intParam() } }).path.user_id;
     const t = maintenant();
     try {
       const u = await ligneUtilisateur(base, cible);
@@ -185,12 +157,7 @@ export function creerFamilleAdminSecurite(dep: DependancesAdminSecurite): Famill
         oauth_revoked: acces.oauth,
       });
       await publierRevocation(cible);
-      return reponseJsonPy(rep, {
-        ok: true,
-        user_id: cible,
-        session_min_ts: t,
-        username: u.username,
-      });
+      return { ok: true, user_id: cible, session_min_ts: t, username: u.username };
     } catch (e) {
       if (e instanceof HttpError) throw e;
       dep.journal.error({ err: e }, "revoke-user failed");
@@ -221,8 +188,7 @@ export function creerFamilleAdminSecurite(dep: DependancesAdminSecurite): Famill
 
   async function basculerHttps(req: FastifyRequest): Promise<Dict> {
     const operateur = utilisateur(req);
-    const corps = corpsOuVide(req);
-    const actif = veritePy(getPy(veritePy(corps) ? corps : {}, "enabled", null));
+    const { enabled: actif } = parseBody(req, schemaCorpsHttps);
     const avant = httpsEnabled();
     const ports = httpsPorts();
     if (actif) {
@@ -270,11 +236,7 @@ export function creerFamilleAdminSecurite(dep: DependancesAdminSecurite): Famill
 
   async function changerEcoute(req: FastifyRequest): Promise<Dict> {
     const operateur = utilisateur(req);
-    const corps = corpsOuVide(req);
-    const ecoute = texteOu(getPy(veritePy(corps) ? corps : {}, "listen", null), "")
-      .trim()
-      .toLowerCase();
-    if (ecoute !== "local" && ecoute !== "lan") throw new HttpError(400, "listen : « local » ou « lan »");
+    const { listen: ecoute } = parseBody(req, schemaCorpsEcoute);
     let avant = "";
     const hote = await sousVerrouConfigJson(() => {
       const cfg = lireConfigPourEcrire();

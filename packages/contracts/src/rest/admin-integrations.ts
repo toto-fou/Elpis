@@ -4,10 +4,11 @@ import { z } from "zod";
 
 import { dictionnaire, entier, horodatage } from "./commun";
 
+/** An absent or `null` field takes the saved setting (`timeout` 0 too). */
 export const schemaCorpsEssaiRag = z.object({
-  url: z.string().optional(),
-  token: z.string().optional(),
-  timeout: z.number().optional(),
+  url: z.string().nullable().optional(),
+  token: z.string().nullable().optional(),
+  timeout: z.number().nullable().optional(),
 });
 /** Santé du service RAG telle qu'il la rend (champs libres) ; un échec reste un 200 `{ok: false, error}`. */
 export const schemaReponseEssaiRag = z.union([

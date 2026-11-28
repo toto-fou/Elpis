@@ -44,22 +44,20 @@ async function request(method: "GET" | "POST", url: string, body?: unknown) {
 }
 
 describe("backup secrets through the console", () => {
-  it("a password with a line break or a lone surrogate: 400 with the sentence as detail", async () => {
+  it("a password with a line break: 400 with the sentence as detail; a lone surrogate: the unreadable-body 400", async () => {
     expect(await request("POST", "/api/admin/backup/remote/password", { password: "a\nb" })).toEqual({
       status: 400,
       body: '{"detail":"Le mot de passe ne peut pas contenir de saut de ligne"}',
     });
     const r = await request("POST", "/api/admin/backup/remote/password", { password: "pa\ud800ss" });
     expect(r.status).toBe(400);
-    expect(JSON.parse(r.body)).toEqual({
-      detail: "'utf-8' codec can't encode character '\\ud800' in position 2: surrogates not allowed",
-    });
+    expect(JSON.parse(r.body)).toEqual({ detail: "Corps JSON invalide." });
   });
 
-  it("a key with a lone surrogate: 500, plain text", async () => {
+  it("a key with a lone surrogate: the unreadable-body 400", async () => {
     expect(
       await request("POST", "/api/admin/backup/remote/key", { key: "-----BEGIN PRIVATE KEY-----\n\ud800" }),
-    ).toEqual({ status: 500, body: "Internal Server Error" });
+    ).toEqual({ status: 400, body: '{"detail":"Corps JSON invalide."}' });
   });
 });
 

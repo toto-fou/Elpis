@@ -54,6 +54,19 @@ type Reponse = {
 };
 type Etape = [string, ...unknown[]];
 
+/** Console steps of a malformed body Python coerced into an effect (a probe sent, a key stored or erased): replayed with the body a client sends for that effect; admin/http-inputs-characterization.test.ts pins what the native layer answers to the recorded body. */
+const NATIVE_OPTIONS: ReadonlyMap<
+  number,
+  { entetes?: Record<string, string>; json?: unknown; corps?: string }
+> = new Map([
+  [104, { json: {} }],
+  [105, { json: {} }],
+  [107, { json: { provider: "inconnu", verify: "False", model: "12", timeout_sec: 900 } }],
+  [109, { json: { ca_pem: "pas un pem", verify: false } }],
+  [145, { json: { api_key: "12345", url: "{oa}" } }],
+  [147, { json: { api_key: "" } }],
+]);
+
 const V = pyJsonLoads(readFileSync(new URL("../vecteurs/images-routes.json", import.meta.url), "utf-8"), {
   mode: "natif",
 }) as {
@@ -334,13 +347,14 @@ describe.each(MOTEURS_BASE)("routes rejouées contre FastAPI (%s)", (moteurBase)
         forgetCapabilities();
         continue;
       }
-      const [nom, methode, chemin, options, statutVecteur] = etape as [
+      const [nom, methode, chemin, recorded, statutVecteur] = etape as [
         string | null,
         string,
         string,
         { entetes?: Record<string, string>; json?: unknown; corps?: string },
         number?,
       ];
+      const options = NATIVE_OPTIONS.get(i) ?? recorded;
       // Retired: an image whose `params_json` is not an object made its file and the gallery of its owner answer 500 (Python's AttributeError); it holds no seed and is served.
       const statutTs =
         nom === "carol" &&
@@ -466,7 +480,7 @@ describe("sonde du modèle et montage", () => {
     }
   });
 
-  it("clé : coffre indisponible → 503 sans rien écrire ; demi-paire → 500 ; config.json non modifié", async () => {
+  it("clé : coffre indisponible → 503 sans rien écrire ; demi-paire → 400 ; config.json non modifié", async () => {
     await preparer(t, dossier);
     writeFileSync(join(dossier, "config.json"), JSON.stringify({ image: { enabled: true, url: sd.url } }));
     invalidateConfigCache();
@@ -497,7 +511,7 @@ describe("sonde du modèle et montage", () => {
         headers: { "x-uid": "1", "content-type": "application/json" },
         payload: '{"api_key": "sk\\ud800"}',
       });
-      expect(s.statusCode).toBe(500);
+      expect(s.statusCode).toBe(400);
       expect(lireConfig()).toEqual({ image: { enabled: true, url: sd.url } });
       const k = await app.inject({
         method: "PUT",

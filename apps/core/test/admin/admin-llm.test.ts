@@ -37,6 +37,57 @@ type Etape = [string, string, string, unknown, number?];
 const TEXTE_V = readFileSync(new URL("../vecteurs/admin-llm.json", import.meta.url), "utf-8");
 /** Corps des étapes relus sans perte (`2.0` reste un flottant), réécrits comme `json.dumps`. */
 const CORPS = (pyJsonLoads(TEXTE_V) as { etapes: Etape[] }).etapes.map((e) => e[3]);
+
+/** Steps of a malformed form that changes nothing on either side: not replayed; admin/http-inputs-characterization.test.ts pins what the native layer answers. */
+const RETIRED_STEPS: ReadonlyMap<number, string> = new Map([
+  [4, "unreadable body: the one 400"],
+  [5, "body `[1]`: a 422, not a 500"],
+  [7, "`api_key` a number: a 422, not a 500"],
+  [15, "path id `abc`: a 422 in the native shape"],
+  [19, "`enabled` a text: a 422 before the bound check"],
+  [20, "`api_key` a list: a 422, not a 500"],
+  [21, "body `5`: a 422, not a 500"],
+  [22, "body a list: a 422, not a 500"],
+  [30, "path id `x`: a 422 in the native shape"],
+  [34, "path id `abc`: a 422 in the native shape"],
+  [38, "`allowed` a text: a 422"],
+  [39, "`allowed` absent: a 422"],
+  [40, "body `[1]`: a 422, not a 500"],
+  [41, "unreadable body: the one 400"],
+  [42, "an item that is a list: a 422, not a 500"],
+  [53, "unreadable body: the one 400"],
+  [54, "absent body: a 422"],
+  [55, "`mode` outside the enum: a 422"],
+  [56, "`mode` absent: a 422"],
+  [57, "`mode` a number: a 422, not a 500"],
+  [58, "body `[1]`: a 422, not a 500"],
+  [69, "`limit=abc`: a 422 in the native shape"],
+  [70, "an unsafe `limit`: a 422 `too_big`"],
+  [73, "`limit` and `user_id` not digits: a 422 in the native shape"],
+  [85, "an unsafe path id: a 422 `too_big`"],
+]);
+
+/** Steps of a malformed form Python coerced into an effect: replayed with the body a client sends for that effect. */
+const NATIVE_BODIES: ReadonlyMap<number, unknown> = new Map<number, unknown>([
+  [
+    18,
+    {
+      label: "  Nouveau  ",
+      base_url: "{llm}/v1",
+      enabled: false,
+      api_key: "  ",
+      models_json: "a,b",
+      max_models: "",
+    },
+  ],
+  [
+    23,
+    { label: "5", default_model: "", enabled: true, api_key: "sk-factice-nouvelle", max_concurrency: "4" },
+  ],
+  [25, { models_json: "2.0", default_model: "1e+16", max_models: 3 }],
+  [43, { allowed: ["openai", "llamacpp", "groq", "openai", "OPENAI", " groq"] }],
+  [59, { mode: "optimized" }],
+]);
 const V = JSON.parse(TEXTE_V) as {
   comptes: [string, number][];
   config_texte: string;
@@ -313,8 +364,14 @@ describe.each(MOTEURS)("famille /api/admin du moteur LLM (%s)", (moteur) => {
   it("rejoue les étapes et rend les mêmes réponses, au texte près (vecteurs)", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     for (const [i, [nom, methode, chemin, , statutTs]] of V.etapes.entries()) {
+      if (RETIRED_STEPS.has(i)) continue;
       vi.setSystemTime(Math.round((T0 + 10 * i) * 1000));
-      const r = await appel(V.ids[nom] ?? 0, methode, chemin, CORPS[i]);
+      const r = await appel(
+        V.ids[nom] ?? 0,
+        methode,
+        chemin,
+        NATIVE_BODIES.has(i) ? NATIVE_BODIES.get(i) : CORPS[i],
+      );
       if (statutTs !== undefined && statutTs !== null) {
         expect(r.statusCode, `étape ${i} (écart E19) : ${methode} ${chemin}`).toBe(statutTs);
         continue;

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/admin/routes-runs.ts — console › Supervision › Exécutions : coût par compte, liste, chronologie et export d'une exécution (routes/admin/runs.py). */
-import { estDict, HttpError, pyJsonDumps } from "@elpis/common";
+import { estDict, HttpError } from "@elpis/common";
 import type { Executeur, Valeur } from "@elpis/db";
 import type { FastifyRequest } from "fastify";
 
@@ -12,7 +12,7 @@ import { auditerRequete } from "../audit-log/auditer";
 import type { Famille } from "../routes";
 import { utilisateur } from "../accounts/routes";
 import { exigerLectureConsole } from "./garde-console";
-import { entrees, py, reponseJsonPy } from "@elpis/http";
+import { intParam, parseParams, textParam } from "@elpis/http";
 
 type Dict = Record<string, unknown>;
 
@@ -218,7 +218,7 @@ export function creerFamilleAdminRuns(dep: DependancesAdminRuns): Famille {
   /** `_run_admin` : identifiant au format, exécution existante (l'admin voit celles de tous les comptes). */
   const runAdmin = async (req: FastifyRequest): Promise<Dict> => {
     const uid = utilisateur(req);
-    const runId = (req.params as { run_id: string }).run_id;
+    const runId = parseParams(req, { path: { run_id: textParam() } }).path.run_id;
     if (!ID.test(runId)) throw new HttpError(404, "Exécution introuvable");
     const run = await getRun(dep.base, runId);
     if (run === null || !runAccessible(run, uid, true)) throw new HttpError(404, "Exécution introuvable");
@@ -233,8 +233,8 @@ export function creerFamilleAdminRuns(dep: DependancesAdminRuns): Famille {
         processus: ["admin"],
         acces: "staff",
         traiter: async (req) => {
-          const { query } = entrees(req, {
-            query: { hours: py.int().defaut(24), fresh: py.int().defaut(0) },
+          const { query } = parseParams(req, {
+            query: { hours: intParam().default(24), fresh: intParam().default(0) },
           });
           const h = heures(query.hours);
           const items = await comptes.lire(
@@ -251,19 +251,19 @@ export function creerFamilleAdminRuns(dep: DependancesAdminRuns): Famille {
         processus: ["admin"],
         acces: "staff",
         traiter: async (req) => {
-          const { query } = entrees(req, {
+          const { query } = parseParams(req, {
             query: {
-              hours: py.int().defaut(24),
-              user_id: py.optional(py.int()).defaut(null),
-              kind: py.str().defaut(""),
-              status: py.str().defaut(""),
-              limit: py.int().defaut(200),
-              offset: py.int().defaut(0),
-              q: py.str().defaut(""),
-              run_id: py.str().defaut(""),
-              sort: py.str().defaut(""),
-              dir: py.str().defaut(""),
-              count: py.int().defaut(1),
+              hours: intParam().default(24),
+              user_id: intParam().optional(),
+              kind: textParam().default(""),
+              status: textParam().default(""),
+              limit: intParam().default(200),
+              offset: intParam().default(0),
+              q: textParam().default(""),
+              run_id: textParam().default(""),
+              sort: textParam().default(""),
+              dir: textParam().default(""),
+              count: intParam().default(1),
             },
           });
           if (query.kind && !(KINDS as readonly string[]).includes(query.kind))
@@ -273,7 +273,7 @@ export function creerFamilleAdminRuns(dep: DependancesAdminRuns): Famille {
             throw new HttpError(400, "Identifiant d'exécution invalide");
           const filtre: FiltreListe = {
             hours: heures(query.hours),
-            userId: query.user_id,
+            userId: query.user_id ?? null,
             kind: query.kind,
             status: query.status,
             limit: Math.max(1, Math.min(1000, query.limit)),
@@ -297,8 +297,7 @@ export function creerFamilleAdminRuns(dep: DependancesAdminRuns): Famille {
         chemin: "/api/admin/runs/:run_id/timeline",
         processus: ["admin"],
         acces: "admin",
-        traiter: async (req, rep) =>
-          reponseJsonPy(rep, masquerObjet(await timeline(dep.base, await runAdmin(req)))),
+        traiter: async (req) => masquerObjet(await timeline(dep.base, await runAdmin(req))),
       },
       {
         methode: "GET",
@@ -316,7 +315,7 @@ export function creerFamilleAdminRuns(dep: DependancesAdminRuns): Famille {
               "content-disposition": `attachment; filename="execution-${String(run["id"])}.json"`,
               "cache-control": "no-store",
             })
-            .send(pyJsonDumps(corps, { ensureAscii: false, indent: 2 }));
+            .send(JSON.stringify(corps, null, 2));
         },
       },
     ],

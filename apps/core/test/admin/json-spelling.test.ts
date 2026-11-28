@@ -108,7 +108,7 @@ describe("config.json written by the console", () => {
     expect([broken.statusCode, broken.body]).toEqual([400, '{"detail":"Syntaxe JSON invalide."}']);
   });
 
-  it("field change: stored numbers read as JSON numbers, the sent float kept by the request decoder, a final newline", async () => {
+  it("field change: stored and sent numbers read and written as plain JSON numbers, a final newline", async () => {
     write('{"app": {"ratio": 1.0, "name": "Élise", "big": 12345678901234567890}}');
     const r = await send(
       "PATCH",
@@ -117,8 +117,8 @@ describe("config.json written by the console", () => {
     );
     expect([r.statusCode, r.body]).toEqual([200, '{"ok":true,"applied":1}']);
     expect(readFileSync(file, "utf-8")).toBe(
-      '{\n  "app": {\n    "ratio": 1,\n    "name": "Élise",\n    "big": 12345678901234567168,\n' +
-        '    "max_upload_mb": 2.0\n  }\n}\n',
+      '{\n  "app": {\n    "ratio": 1,\n    "name": "Élise",\n    "big": 12345678901234567000,\n' +
+        '    "max_upload_mb": 2\n  }\n}\n',
     );
   });
 

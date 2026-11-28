@@ -111,6 +111,93 @@ const SCHEMA_DIFFERENCES: {
     True: ["elpis/sandbox:1.8.0", "an image is text: a number or a boolean takes the shipped image"],
   },
   steps: {
+    13: [
+      { statut: 400, corps: '{"detail":"Corps JSON invalide."}' },
+      "an unreadable body: the one 400 of the native reader",
+    ],
+    14: [
+      {
+        statut: 422,
+        corps:
+          '{"detail":[{"type":"invalid_type","loc":["body"],"msg":"type invalide (objet attendu)","input":null}]}',
+      },
+      "a body that is not an object: a 422 of the contract schema",
+    ],
+    15: [
+      {
+        statut: 422,
+        corps:
+          '{"detail":[{"type":"invalid_type","loc":["body","executors"],"msg":"type invalide (objet attendu)","input":null}]}',
+      },
+      "`executors` that is not an object: a 422 of the contract schema",
+    ],
+    54: [
+      {
+        statut: 200,
+        corps:
+          '{"ok":true,"config":{"limits":{"memory_mb":2048,"cpu_quota_pct":100,"pids_max":64,"timeout_s":600},"force_user_docker":false,"idle_kill_hours":24,"exec_user":"0:0","runtime":"1","extra_run_args":["--shm-size","2","--hostname","10000000000000000","--add-host","True"],"allow_sudo":true,"network_profiles":[]},"warnings":[],"stale_containers":[]}',
+      },
+      "numbers in text fields reach the reader as plain JSON numbers: 1.0 is 1, 1e+16 is 10000000000000000",
+    ],
+    80: [
+      {
+        statut: 422,
+        corps:
+          '{"detail":[{"type":"invalid_type","loc":["path","user_id"],"msg":"type invalide (entier attendu)","input":null}]}',
+      },
+      "path id `abc`: a 422 in the native shape",
+    ],
+    95: [
+      {
+        statut: 422,
+        corps:
+          '{"detail":[{"type":"invalid_type","loc":["path","user_id"],"msg":"type invalide (entier attendu)","input":null}]}',
+      },
+      "path id `abc`: a 422 in the native shape",
+    ],
+    97: [
+      { statut: 400, corps: '{"detail":"Corps JSON invalide."}' },
+      "an unreadable body: the one 400 of the native reader",
+    ],
+    98: [
+      {
+        statut: 422,
+        corps:
+          '{"detail":[{"type":"invalid_type","loc":["body"],"msg":"type invalide (objet attendu)","input":null}]}',
+      },
+      "a body that is not an object: a 422, not a 500",
+    ],
+    99: [
+      {
+        statut: 422,
+        corps: '{"detail":[{"type":"invalid_type","loc":["body"],"msg":"champ requis","input":null}]}',
+      },
+      "an absent body: a 422 `champ requis`",
+    ],
+    100: [
+      {
+        statut: 422,
+        corps:
+          '{"detail":[{"type":"invalid_type","loc":["body"],"msg":"type invalide (objet attendu)","input":null}]}',
+      },
+      "a null body: a 422, not an unknown empty host",
+    ],
+    112: [
+      {
+        statut: 422,
+        corps:
+          '{"detail":[{"type":"invalid_type","loc":["path","user_id"],"msg":"type invalide (entier attendu)","input":null}]}',
+      },
+      "path id `x`: a 422 in the native shape",
+    ],
+    114: [
+      {
+        statut: 422,
+        corps:
+          '{"detail":[{"type":"invalid_type","loc":["path","user_id"],"msg":"type invalide (entier attendu)","input":null}]}',
+      },
+      "path id `abc`: a 422 in the native shape",
+    ],
     71: [
       { statut: 200, corps: '{"containers":[],"count":0}' },
       "a docker listing line without a container name is skipped with a trace instead of failing the whole listing (docker always prints the name)",

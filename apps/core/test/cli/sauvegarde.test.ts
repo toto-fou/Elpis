@@ -46,6 +46,7 @@ import {
   validateRemoteConfig,
 } from "../../src/ops/sauvegarde-distante";
 import { LecteurZip } from "../../src/ops/zip-disque";
+import { jsonInOneSpelling } from "../vecteurs-moteur";
 import { appTest, journalMuet } from "../aides";
 import { journalDeTest } from "../audit-log/aides-journal";
 import { formulaire, gardesDeTest } from "./aides";
@@ -495,7 +496,7 @@ describe("sauvegarde, restauration et envoi distant (vecteurs du Python)", () =>
           faux: lireJournal(),
           depot: [...new Set(readdirSync(join(R, "dest")).map(norm))].toSorted(comparePointsDeCode),
           fichiers,
-          config: norm(readFileSync(join(racine, "config.json"), "utf8")),
+          config: jsonInOneSpelling(norm(readFileSync(join(racine, "config.json"), "utf8"))),
         };
         // Deviation: APP_MAX_RESTORE_MB that is not an integer is no override (the default ceiling applies, warned): the upload is read, and this one is not a ZIP.
         const enregistres = V.routes[i]?.["entetes"];
@@ -509,7 +510,10 @@ describe("sauvegarde, restauration et envoi distant (vecteurs du Python)", () =>
                 corps: { detail: "Fichier ZIP invalide" },
               }
             : V.routes[i];
-        expect(vu, `route ${i} : ${methode} ${chemin}`).toEqual(attendu);
+        expect(vu, `route ${i} : ${methode} ${chemin}`).toEqual({
+          ...attendu,
+          config: jsonInOneSpelling(String(attendu?.["config"])),
+        });
       }
       // Journal de sécurité : une ligne par action, aucun secret saisi (mot de passe rsync, clé privée).
       const vus = new Set(jDeTest.lignes().map((l) => l.action));

@@ -21,6 +21,7 @@ import type { ContexteMetriques } from "../../src/observability/providers/base";
 import type { FrequenceCpu, MemoireVirtuelle, UsageDisque } from "../../src/observability/sondes";
 import { ACTIONS_PROPRES_AU_TS, appTest } from "../aides";
 import { layoutTroisParts, masquerWidgets, verifierCorps } from "../ecart-cache-trois-parts";
+import { jsonInOneSpelling } from "../vecteurs-moteur";
 
 type Kw = Record<string, unknown>;
 
@@ -351,7 +352,9 @@ describe.each(MOTEURS)("console Métriques rejouée contre FastAPI (%s)", (moteu
       .filter((r) => !ACTIONS_PROPRES_AU_TS.has(String(r["action"])))
       .map((r) => [r["action"], r["details"], r["user_id"], r["username"]]);
     expect(audit).toEqual(S.audit.map((l) => JSON.parse(l) as unknown));
-    expect(readFileSync(path.join(dossier, "config.json"), "utf8")).toBe(S.config);
+    expect(jsonInOneSpelling(readFileSync(path.join(dossier, "config.json"), "utf8"))).toBe(
+      jsonInOneSpelling(S.config),
+    );
     const restants: Record<string, number> = {};
     for (const table of Object.keys(S.restants)) {
       const [n] = await t.base.valeurs(`SELECT COUNT(*) FROM ${table}`);

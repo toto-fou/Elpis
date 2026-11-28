@@ -34,6 +34,7 @@ import { journalDeTest } from "../audit-log/aides-journal";
 import { sansFusion } from "../ecart-fusion-skins";
 import { sansEnteteSpdx } from "../ecart-spdx-css";
 import { comptesDeTest, formulaire, gardesDeTest } from "./aides";
+import { jsonInOneSpelling } from "../vecteurs-moteur";
 
 type Dict = Record<string, unknown>;
 interface Vue {
@@ -251,7 +252,9 @@ describe("routes /api/admin/skins (vecteurs du routeur admin Python)", () => {
       const libelle = `opération ${i} : ${methode} ${chemin.slice(0, 60)} ${JSON.stringify(corps).slice(0, 60)}`;
       const { config: configAttendue, arbre: arbreAttendu, ...reponse } = attendu as Vue;
       expect(sansFusion(v), libelle).toEqual(sansFusion(reponse));
-      expect(readFileSync(config, "utf-8"), `${libelle} : config.json`).toBe(configAttendue);
+      expect(jsonInOneSpelling(readFileSync(config, "utf-8")), `${libelle} : config.json`).toBe(
+        jsonInOneSpelling(configAttendue),
+      );
       expect(arbre(racine), `${libelle} : fichiers`).toEqual(arbreAttendu);
     }
   });

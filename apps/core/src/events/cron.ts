@@ -38,8 +38,8 @@ function champCorrespond(motif: string, valeur: number): boolean {
     return bas !== null && haut !== null && bas <= valeur && valeur <= haut;
   }
   if (motif.includes(",")) {
-    const valeurs = motif.split(",").map(fieldNumber);
-    return !valeurs.includes(null) && valeurs.includes(valeur);
+    const numbers = motif.split(",").map(fieldNumber);
+    return !numbers.includes(null) && numbers.includes(valeur);
   }
   return fieldNumber(motif) === valeur;
 }

@@ -14,7 +14,7 @@ function cle(rec: Message, nom: string, defaut: unknown): unknown {
   return Object.hasOwn(rec, nom) ? rec[nom] : defaut;
 }
 
-/** Ligne du journal → événement `log` de la console ; `null` pour une ligne forensique (`"live": false`) ou dont `live`, `service`, `category` ou `message` ne se lit pas (une trace). */
+/** A journal line as the console's `log` event; `null` for a forensic line (`"live": false`) or one whose `live`, `service`, `category` or `message` does not read (one warning). */
 export function logRecordToEvent(rec: Message): Message | null {
   const line = staffLogLineSchema.safeParse(rec);
   if (!line.success) {

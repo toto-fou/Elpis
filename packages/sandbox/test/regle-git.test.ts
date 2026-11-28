@@ -98,7 +98,7 @@ describe("regleGitDepuis : lecture d'un profil", () => {
       const { regle, avis } = lire({ git_access: valeur });
       expect(regle).toEqual({ git_access: "servers", git_servers: [] });
       expect(avis).toHaveLength(1);
-      expect(avis[0]).toContain("network profile 'web'");
+      expect(avis[0]).toContain('network profile "web"');
       expect(avis[0]).toContain("git_access");
       expect(avis[0]).toContain("unreadable");
     },
@@ -132,8 +132,8 @@ describe("regleGitDepuis : lecture d'un profil", () => {
     });
     expect(regle).toEqual({ git_access: "servers", git_servers: ["git.lan", "github.com/acme"] });
     expect(avis).toHaveLength(2);
-    expect(avis[0]).toContain("'user@git.lan'");
-    expect(avis[1]).toContain("'git.lan:70000'");
+    expect(avis[0]).toContain('"user@git.lan"');
+    expect(avis[1]).toContain('"git.lan:70000"');
     expect(avis[0]).toContain("ignored");
   });
 

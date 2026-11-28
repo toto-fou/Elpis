@@ -22,7 +22,7 @@ import {
 import { lstat, open, readdir, rmdir, unlink } from "node:fs/promises";
 import type { FileHandle } from "node:fs/promises";
 
-import { bestEffort, pyPath, realpathPy, reprPy, trimChars } from "@elpis/common";
+import { bestEffort, pyPath, realpathPy, trimChars } from "@elpis/common";
 
 import { errnoIn } from "./trace";
 
@@ -45,9 +45,9 @@ export function viaFd(fd: number, nom = ""): string {
 /** `_rel_parts` : composants d'un chemin relatif, sans absolu ni `..` ni NUL. */
 export function relParts(rel: string): string[] {
   if (rel.includes("\0")) throw new ErreurCheminBac("null byte in path");
-  if (rel.startsWith("/")) throw new ErreurCheminBac(`absolute path refused: ${reprPy(rel)}`);
+  if (rel.startsWith("/")) throw new ErreurCheminBac(`absolute path refused: ${JSON.stringify(rel)}`);
   const parts = rel.split("/").filter((x) => x !== "" && x !== ".");
-  if (parts.includes("..")) throw new ErreurCheminBac(`'..' component refused: ${reprPy(rel)}`);
+  if (parts.includes("..")) throw new ErreurCheminBac(`'..' component refused: ${JSON.stringify(rel)}`);
   return parts;
 }
 
@@ -134,7 +134,7 @@ export function ouvrirDossierSous(
   } catch (e) {
     closeSync(fd);
     if (["ELOOP", "ENOTDIR", "EMLINK"].includes(code(e)))
-      throw new ErreurCheminBac(`symlink or non-directory on the path: ${reprPy(parts.join("/"))}`);
+      throw new ErreurCheminBac(`symlink or non-directory on the path: ${JSON.stringify(parts.join("/"))}`);
     throw e;
   }
   return fd;
@@ -173,12 +173,12 @@ export function ouvrirFeuille(
     if (st.isFile()) return rouvrir(p);
     if (st.isDirectory() && options.dossierPermis) return rouvrir(p, O_RDONLY | O_DIRECTORY);
     if (st.isDirectory())
-      throw Object.assign(new Error(`[Errno 21] Is a directory: ${reprPy(nom)}`), {
+      throw Object.assign(new Error(`[Errno 21] Is a directory: ${JSON.stringify(nom)}`), {
         code: "EISDIR",
         errno: -21,
         path: nom,
       });
-    throw new ErreurCheminBac(`symlink or special file refused: ${reprPy(nom)}`);
+    throw new ErreurCheminBac(`symlink or special file refused: ${JSON.stringify(nom)}`);
   } finally {
     closeSync(p);
   }
@@ -439,7 +439,7 @@ export function relUnder(base: string, cible: string): string {
   if (direct !== null) return direct;
   const viaResolu = relatifA(t, realpathPy(base));
   if (viaResolu !== null) return viaResolu;
-  throw new ErreurCheminBac(`path outside the sandbox root: ${reprPy(cible)}`);
+  throw new ErreurCheminBac(`path outside the sandbox root: ${JSON.stringify(cible)}`);
 }
 
 export interface OptionsLexical {
@@ -460,7 +460,7 @@ export function lexicalRel(
   if ((o.tilde ?? true) && (s === "~" || s.startsWith("~/"))) s = s.slice(1).replace(/^\/+/u, "");
   if (s.startsWith("/")) {
     const b = [pyPath(base), realpathPy(base)].find((x) => s === x || s.startsWith(x + "/"));
-    if (b === undefined) throw new ErreurCheminBac(`path outside the sandbox root: ${reprPy(brut)}`);
+    if (b === undefined) throw new ErreurCheminBac(`path outside the sandbox root: ${JSON.stringify(brut)}`);
     s = s.slice(b.length);
   }
   const parties: string[] = [];
@@ -468,7 +468,7 @@ export function lexicalRel(
     if (c === "" || c === ".") continue;
     if (c !== "..") parties.push(c);
     else if (parties.length) parties.pop();
-    else throw new ErreurCheminBac(`path outside the sandbox root: ${reprPy(brut)}`);
+    else throw new ErreurCheminBac(`path outside the sandbox root: ${JSON.stringify(brut)}`);
   }
   if (!parties.length && !(o.allowRoot ?? true))
     throw new ErreurCheminBac("operation requires a path inside the sandbox, not its root");

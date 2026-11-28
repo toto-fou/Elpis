@@ -7,7 +7,6 @@ import {
   canonicalJson,
   comparePointsDeCode,
   journalDe,
-  reprPy,
   parseNetwork,
   texteIp,
   warnThrottled,
@@ -154,7 +153,8 @@ function addresses(
   for (const text of texts.map((x) => trimWhiteSpace(x)).filter((x) => x !== "")) {
     const v = valid(text);
     if (v !== null) out.push(v);
-    else warn(`network profile ${reprPy(id)}: ${key} ${reprPy(text)} ignored (IPv4 expected)`);
+    else
+      warn(`network profile ${JSON.stringify(id)}: ${key} ${JSON.stringify(text)} ignored (IPv4 expected)`);
   }
   return out;
 }
@@ -165,7 +165,8 @@ function validDomains(texts: readonly string[], id: string, warn: Avertir): stri
   for (const text of texts) {
     const dom = trimEndChars(trimWhiteSpace(text).toLowerCase(), ".");
     if (dom && DOMAIN_RE.test(dom)) out.push(dom);
-    else if (dom) warn(`network profile ${reprPy(id)}: domain ${reprPy(dom)} ignored (invalid)`);
+    else if (dom)
+      warn(`network profile ${JSON.stringify(id)}: domain ${JSON.stringify(dom)} ignored (invalid)`);
   }
   return out;
 }
@@ -180,7 +181,7 @@ export function gitRuleFrom(
   if (isGitAccess(entry.git_access)) access = entry.git_access;
   else
     warn(
-      `network profile ${reprPy(id)}: git_access ${reprPy(entry.git_access)} unreadable, listed servers only`,
+      `network profile ${JSON.stringify(id)}: git_access ${JSON.stringify(entry.git_access)} unreadable, listed servers only`,
     );
   const servers: string[] = [];
   for (const text of entry.git_servers.map((x) => trimWhiteSpace(x)).filter((x) => x !== "")) {
@@ -188,7 +189,7 @@ export function gitRuleFrom(
     if (v !== null) servers.push(v);
     else
       warn(
-        `network profile ${reprPy(id)}: Git server ${reprPy(text)} ignored (host[:port][/organization] expected)`,
+        `network profile ${JSON.stringify(id)}: Git server ${JSON.stringify(text)} ignored (host[:port][/organization] expected)`,
       );
   }
   return { git_access: access, git_servers: servers };
@@ -229,7 +230,7 @@ export function networkProfileFrom(
     return null;
   }
   if (!PROFILE_ID_RE.test(id)) {
-    warn(`network profile ignored: invalid profile id ${reprPy(id)}`);
+    warn(`network profile ignored: invalid profile id ${JSON.stringify(id)}`);
     return null;
   }
   const written = entry.name === UNREADABLE ? "" : safeSlice(trimWhiteSpace(entry.name), 0, 60);
@@ -237,11 +238,11 @@ export function networkProfileFrom(
   if (id === FALLBACK_PROFILE_ID) return fallbackProfileFrom(entry, name, warn);
   let mode: ProfilReseau["mode"] = "none";
   if (isNetworkMode(entry.mode)) mode = entry.mode;
-  else warn(`network profile ${reprPy(id)}: unknown mode ${reprPy(entry.mode)}, no network`);
+  else warn(`network profile ${JSON.stringify(id)}: unknown mode ${JSON.stringify(entry.mode)}, no network`);
   const ports = entry.ports.filter((p): p is number => p !== null && p >= 1 && p <= 65535);
   // Ports asked and none valid: a closed profile, rather than one open on every port.
   const closed = entry.ports.length > 0 && ports.length === 0;
-  if (closed) warn(`network profile ${reprPy(id)}: no valid port, no destination kept`);
+  if (closed) warn(`network profile ${JSON.stringify(id)}: no valid port, no destination kept`);
   return {
     id,
     name,
@@ -271,7 +272,7 @@ const EXEC_USER_DEFAUT = "10001:10001";
 function execUserValide(brut: string, sudo: boolean, avertir: Avertir): string {
   const texte = trimWhiteSpace(brut);
   if (!EXEC_USER_RE.test(texte)) {
-    avertir(`executors.exec_user ${reprPy(texte)} ignoré (uid:gid numérique attendu)`);
+    avertir(`executors.exec_user ${JSON.stringify(texte)} ignoré (uid:gid numérique attendu)`);
     return EXEC_USER_DEFAUT;
   }
   if (!sudo && /^0+:/u.test(texte)) {

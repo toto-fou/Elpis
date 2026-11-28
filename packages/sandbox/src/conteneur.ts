@@ -19,8 +19,7 @@ import {
 import {
   decoderUtf8,
   ErreurDecodage,
-  estChiffresPy,
-  fixePy,
+  fixedText,
   getPy,
   groupeDonnees,
   journalDe,
@@ -29,7 +28,6 @@ import {
   messageErreurOs,
   modePartage,
   ouPy,
-  splitPy,
   warnThrottled,
   safeSlice,
   integerFromText,
@@ -513,7 +511,11 @@ export class UserSandbox implements BacPourAgent {
       10,
     );
     if (rc !== 0) return null;
-    return splitPy(decoderRemplace(out))[0] ?? null;
+    return (
+      decoderRemplace(out)
+        .split(/\s+/u)
+        .find((t) => t !== "") ?? null
+    );
   }
 
   /** /work du conteneur monté sur `sandboxPath` (sources résolues) ; dans le doute (inspection, source absente ou introuvable) : vrai, sauf `exact`. */
@@ -566,7 +568,7 @@ export class UserSandbox implements BacPourAgent {
   private uidExec(): number | null {
     const u = this.utilisateurExec().split(":", 1)[0] ?? "";
     if (u === "root") return 0;
-    return estChiffresPy(u) ? Number(u) : null;
+    return integerFromText(u, { trim: false, sign: "none" }) ?? null;
   }
 
   /** /work du conteneur en marche monté sur `sandboxPath`, sinon recréé ; arbre refusé d'abord, sans rien résoudre ni retirer ; tenu pour vérifié une fois fait. */
@@ -977,7 +979,7 @@ export class UserSandbox implements BacPourAgent {
       "--log-opt",
       "max-file=2",
       "--cpus",
-      fixePy(this.cfg.cpu_quota_pct / 100, 2),
+      fixedText(this.cfg.cpu_quota_pct / 100, 2),
       "--pids-limit",
       String(this.cfg.pids_max),
       "-e",
@@ -1250,7 +1252,7 @@ export class UserSandbox implements BacPourAgent {
     if (!st.running) throw new ExecError(`${this.containerName} : conteneur arrêté, /work non vidé`);
     await this.exigerEntree(null);
     const uidExec = this.utilisateurExec().split(":", 1)[0] ?? "";
-    if (estChiffresPy(uidExec) && uidExec !== "0")
+    if (/^[0-9]+$/u.test(uidExec) && uidExec !== "0")
       await this.appel(["exec", ...ENTREE_ROOT, this.containerName, "pkill", "-KILL", "-U", uidExec], 15);
     const vider = async (): Promise<ReponseDocker> => {
       if (!(await this.workMountMatches(undefined, true)))

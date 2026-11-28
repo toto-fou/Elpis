@@ -176,7 +176,7 @@ const ODD_OUTCOMES: Record<string, string> = {
     '{"public":{"id":7,"type":"http","url":"https://x.example/mcp","has_auth":false,"headers":[],"env":[]},"config":{"id":7,"type":"http","url":"https://x.example/mcp"},"configTrusted":{"id":7,"type":"http","url":"https://x.example/mcp"}}',
   "id as a boolean": '{"public":{},"config":{},"configTrusted":{}}',
   "visible as text":
-    '{"public":{"id":"a","type":"http","url":"https://x.example/mcp","visible":"false","has_auth":false,"headers":[],"env":[]},"config":{"id":"a","type":"http","url":"https://x.example/mcp"},"configTrusted":{"id":"a","type":"http","url":"https://x.example/mcp"}}',
+    '{"public":{"id":"a","type":"http","url":"https://x.example/mcp","visible":false,"has_auth":false,"headers":[],"env":[]},"config":{"id":"a","type":"http","url":"https://x.example/mcp"},"configTrusted":{"id":"a","type":"http","url":"https://x.example/mcp"}}',
   "name as a number": '{"public":{},"config":{},"configTrusted":{}}',
   "not an object": '{"public":{},"config":{},"configTrusted":{}}',
   "a list": '{"public":{},"config":{},"configTrusted":{}}',

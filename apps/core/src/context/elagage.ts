@@ -297,7 +297,12 @@ export function pruneKey(m: HistoryMessage): string | null {
 /** Contenu d'une question augmenté d'un suffixe réservé au modèle ; mêmes octets à l'injection et au rejeu. */
 export function mergeUserSuffix(content: unknown, suffix: string): unknown {
   if (Array.isArray(content)) return [...content, { type: "text", text: suffix }];
-  const txt = typeof content === "string" ? content : "";
+  const txt =
+    typeof content === "string"
+      ? content
+      : typeof content === "number" || typeof content === "bigint"
+        ? String(content)
+        : "";
   return txt.trim() ? `${txt}\n\n${suffix}` : suffix;
 }
 

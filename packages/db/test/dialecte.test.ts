@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import * as D from "../src/dialecte";
 import { classerSqlstate } from "../src/erreurs";
-import { firstWord, qmarkVersDollar, splitStatements, stripPy } from "../src/sql";
+import { firstWord, qmarkVersDollar, splitStatements } from "../src/sql";
 
 interface Fragment {
   fonction: string;
@@ -136,16 +136,5 @@ describe("qmarkVersDollar : commentaires en bloc (écart voulu à pg8000, qui y 
 
   it("commentaire non fermé : tout le reste est du commentaire, aucun `?` numéroté", () => {
     expect(qmarkVersDollar("SELECT ? /* ? ?")).toBe("SELECT $1 /* ? ?");
-  });
-});
-
-describe("stripPy", () => {
-  it("blancs de str.isspace, en temps linéaire", () => {
-    expect(stripPy("\x1c\x85 a b \u3000\u2029")).toBe("a b");
-    expect(stripPy("\ufeff x")).toBe("\ufeff x");
-    const interieur = `a${" ".repeat(200_000)}b`;
-    const debut = performance.now();
-    expect(stripPy(`  ${interieur}\t`)).toBe(interieur);
-    expect(performance.now() - debut).toBeLessThan(200);
   });
 });

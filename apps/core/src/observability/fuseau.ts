@@ -3,7 +3,7 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 
-import { bestEffort } from "@elpis/common";
+import { bestEffort, integerFromText } from "@elpis/common";
 
 import { isFsAbsent } from "./expected-errors";
 
@@ -90,8 +90,8 @@ function dateTransition(texte: string, glibc: boolean): (annee: number) => numbe
   }
   const julien = date.startsWith("J");
   const chiffres = julien ? date.slice(1) : date;
-  if (!/^[+-]?\d+$/u.test(chiffres)) throw new Error(`Invalid dst start/end date: ${texte}`);
-  const n = Number(chiffres);
+  const n = integerFromText(chiffres, { trim: false, unbounded: true });
+  if (n === undefined) throw new Error(`Invalid dst start/end date: ${texte}`);
   if (n < (julien ? 1 : 0) || n > 365) throw new Error(`d out of range: ${texte}`);
   if (glibc)
     return (annee) => {

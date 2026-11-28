@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/observability/providers/usage.ts — widgets branchés sur le registre d'usage : conso, attribution, plage de bureau, runs de routines, santé du planificateur (shared_infra/observability/metrics/_usage_providers.py). */
-import { arrondiEntierPy, arrondiPy, bestEffort, fixePy, reprFlottant } from "@elpis/common";
+import { arrondiEntierPy, arrondiPy, bestEffort, fixePy, reprFlottant, integerFromText } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
 import { greatest, localPartInt } from "@elpis/db";
@@ -83,9 +83,8 @@ async function usernames(x: Executeur): Promise<Map<number, string>> {
 export function businessHoursCfg(): [number, number, number[]] {
   const jours: number[] = [];
   for (const brut of (config.METRICS_BUSINESS_DAYS || "").split(",")) {
-    const morceau = brut.trim();
-    if (/^[0-9]+$/u.test(morceau) && Number(morceau) >= 1 && Number(morceau) <= 7)
-      jours.push(Number(morceau));
+    const jour = integerFromText(brut.trim(), { trim: false, sign: "none", unbounded: true });
+    if (jour !== undefined && jour >= 1 && jour <= 7) jours.push(jour);
   }
   return [config.METRICS_BUSINESS_START, config.METRICS_BUSINESS_END, jours.length ? jours : [1, 2, 3, 4, 5]];
 }

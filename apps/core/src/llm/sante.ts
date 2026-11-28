@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/sante.ts — santé du serveur d'inférence : préflight de la cible, modèle chargé (cache 5 s), inventaire, métriques Prometheus. */
-import { estDict, quotePy, urlsplit, warnThrottled } from "@elpis/common";
+import { estDict, quotePy, urlsplit, warnThrottled, decimalFromText } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { journal } from "../journal";
@@ -162,11 +162,10 @@ export async function getRemoteModelsWithStatus(): Promise<Dict[]> {
   return [];
 }
 
-const PROMETHEUS_NUMBER = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/;
-
 /** A sample value of the Prometheus text format: a decimal, `NaN`, `+Inf` or `-Inf`; `undefined` for anything else. */
 function prometheusValue(text: string): number | undefined {
-  if (PROMETHEUS_NUMBER.test(text)) return Number(text);
+  const decimal = decimalFromText(text, { trim: false, unbounded: true });
+  if (decimal !== undefined) return decimal;
   if (/^nan$/i.test(text)) return Number.NaN;
   if (/^[+-]?inf(?:inity)?$/i.test(text))
     return text.startsWith("-") ? Number.NEGATIVE_INFINITY : Number.POSITIVE_INFINITY;

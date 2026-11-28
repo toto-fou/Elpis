@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/turn/persistance.ts — enregistrement du tour : message assistant complet ou partiel (fusion d'un « Continuer »), écriture optimiste sur `updated_at` avec reprise du conflit bénin, décisions de méta de fin de tour (chatbot_app/turn/persistence.py). */
-import { arrondiPy, egalPy, estDict, FlottantPy, versFlottantPy } from "@elpis/common";
+import { arrondiPy, egalPy, estDict, FlottantPy, versFlottantPy, integerFromText } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { SourceCiteeRag } from "@elpis/contracts";
 
@@ -314,8 +314,8 @@ export function suffixeQuestion(
   if (!questions.length) return [null, null];
   const rang = questions.length - 1;
   const stale = Object.keys(existingChat?.llm_user_suffixes ?? {}).some((k) => {
-    const head = k.split(":", 1)[0] ?? "";
-    return /^[0-9]+$/u.test(head) && Number(head) >= rang;
+    const head = integerFromText(k.split(":", 1)[0] ?? "", { trim: false, sign: "none", unbounded: true });
+    return head !== undefined && head >= rang;
   });
   const text = newUserSuffix.text ?? "";
   if (text || stale)

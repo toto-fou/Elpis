@@ -1,12 +1,9 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/notifications/row-schema.ts — columns of `notifications` as `@elpis/db` returns them on both engines (STORE): whole numbers are JS numbers, `ref_id` is a number or text (PostgreSQL keeps it as text, SQLite as it was written), instants are REAL numbers. */
-import { warnThrottled } from "@elpis/common";
+import { warnThrottled, integerFromText } from "@elpis/common";
 import { z } from "zod";
 
 const whole = z.number().int();
-
-/** Text that holds a whole number (what SQLite's integer affinity turns into a number), as a safe integer. */
-const DIGITS = /^-?[0-9]+$/u;
 
 export const notificationRowSchema = z.object({
   id: whole,
@@ -17,10 +14,10 @@ export const notificationRowSchema = z.object({
   ref_id: z
     .union([z.number(), z.string()])
     .nullable()
+    // Text that holds a whole number (what SQLite's integer affinity turns into a number) reads as that safe integer.
     .transform((v) => {
-      if (typeof v !== "string" || !DIGITS.test(v)) return v;
-      const n = Number(v);
-      return Number.isSafeInteger(n) ? n : v;
+      if (typeof v !== "string") return v;
+      return integerFromText(v, { trim: false, sign: "minus" }) ?? v;
     }),
   read_at: z.number().nullable(),
   created_at: z.number(),

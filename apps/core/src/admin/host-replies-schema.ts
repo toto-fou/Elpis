@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/admin/host-replies-schema.ts — replies of the tool host's console routes: an item that does not read is skipped with a warning; a reply without its list gives `null` (running containers), no names (stopped containers) or a refusal (imported file count), and an error reply without text detail gives `null`. */
-import { estDict, warnThrottled } from "@elpis/common";
+import { estDict, warnThrottled, integerFromText } from "@elpis/common";
 import { z } from "zod";
 
 /** One running container: `[name, user id, account name, netcfg label, spec label, hardening label, resolved label]`; a shorter row reads its missing columns as empty. */
@@ -40,9 +40,7 @@ export function stoppedContainerNames(reply: unknown): string[] {
 
 /** An account id written by a container label: ASCII digits only. */
 export function labelUserId(text: string): number | null {
-  const bare = text.trim();
-  const n = Number(bare);
-  return /^[0-9]+$/u.test(bare) && Number.isSafeInteger(n) ? n : null;
+  return integerFromText(text.trim(), { trim: false, sign: "none" }) ?? null;
 }
 
 const importReplySchema = z.object({ files: z.number().int().nonnegative().nullish() });

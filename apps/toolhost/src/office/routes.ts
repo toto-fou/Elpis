@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/office/routes.ts — aperçus Office et PDF de l'éditeur (sandbox/routes_office.py) : préparation (POST, sous CSRF côté main), PDF et morceaux de grille servis depuis le cache. */
 import { estErreurAgent } from "@elpis/sandbox";
-import { estDict, HttpError, pyJsonLoadsOctets } from "@elpis/common";
+import { estDict, HttpError } from "@elpis/common";
 import { featureEnabled } from "@elpis/config";
 import { entrees, py, reponseFichier } from "@elpis/http";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import path from "node:path";
 
 import type { DefinitionRoute } from "../app";
+import { parseUtf8Json } from "../utf8-json";
 import { reponseJson, uidDe } from "../files/commun";
 import type { ContexteFichiers } from "../files/commun";
 import { KEY_RE, kindOf, pdfFile, prepare, refusAgent, sheetChunk, wantSheet } from "./apercu";
@@ -65,8 +66,9 @@ async function preparer(
   const uid = uidDe(requete);
   let data: unknown;
   try {
-    data = pyJsonLoadsOctets(requete.corpsBrut);
-  } catch {
+    data = parseUtf8Json(requete.corpsBrut);
+  } catch (e) {
+    if (!(e instanceof SyntaxError)) throw e;
     throw invalide("Requête invalide");
   }
   if (!estDict(data)) throw invalide("Requête invalide");

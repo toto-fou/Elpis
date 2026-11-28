@@ -20,10 +20,7 @@ import path from "node:path";
 import { estErreurAgent } from "@elpis/sandbox";
 import {
   estDict,
-  FlottantPy,
   journalDe,
-  pyJsonDumps,
-  pyJsonLoadsOctets,
   quotePy,
   Utf8EncodeError,
   warnThrottled,
@@ -58,6 +55,7 @@ import { parseManifest } from "./manifest-schema";
 import type { Manifest, SheetSource } from "./manifest-schema";
 import { compileFormats, countRows, dimension, iterRows, numberFormats, sharedStrings, sheets } from "./xlsx";
 import { redactedCause, warnUnlessAbsent } from "../redacted-cause";
+import { parseUtf8Json } from "../utf8-json";
 
 const log = journalDe("office");
 
@@ -488,7 +486,7 @@ export async function buildXlsxSheet(
   let reste = o.budget ?? GRID_MAX_BYTES;
   const flush = (index: number, rows: string[][], plein = false): void => {
     if (plein) while (rows.length < CHUNK_ROWS) rows.push([]);
-    const data = Buffer.from(pyJsonDumps(rows, { ensureAscii: false, separators: [",", ":"] }), "utf8");
+    const data = Buffer.from(JSON.stringify(rows), "utf8");
     writeFileSync(path.join(sdir, `c${index}.json`), data);
     reste -= data.length;
   };
@@ -667,7 +665,7 @@ export async function ensureSheetBuilt(
   }
 }
 
-/** `read_manifest` : manifeste v1 (premier Mio relu comme `json.loads`), `null` sinon. */
+/** `read_manifest`: the v1 manifest (its first MiB read as UTF-8 JSON), `null` otherwise. */
 export async function readManifest(d: string): Promise<Manifest | null> {
   let data: unknown;
   try {
@@ -680,7 +678,7 @@ export async function readManifest(d: string): Promise<Manifest | null> {
     } finally {
       await fh.close();
     }
-    data = pyJsonLoadsOctets(brut);
+    data = parseUtf8Json(brut);
   } catch (e) {
     // an absent manifest is normal; a corrupt one is rebuilt and traced
     warnUnlessAbsent("office: reading a preview manifest", e);
@@ -692,7 +690,7 @@ export async function readManifest(d: string): Promise<Manifest | null> {
 /** `write_manifest` : écrit à côté puis remplace (jamais un manifeste à moitié écrit). */
 export function writeManifest(d: string, manifeste: Dict): void {
   const tmp = path.join(d, `.${MANIFEST}.${randomBytes(4).toString("hex")}`);
-  writeFileSync(tmp, pyJsonDumps(manifeste, { ensureAscii: false }), "utf8");
+  writeFileSync(tmp, JSON.stringify(manifeste), "utf8");
   renameSync(tmp, path.join(d, MANIFEST));
 }
 
@@ -866,8 +864,8 @@ function baseManifest(src: Source, cle: string, precedent: Dict | null): Dict {
     rel: src.rel,
     kind: src.kind,
     size: src.st.size,
-    mtime: new FlottantPy(src.st.mtime),
-    created: new FlottantPy(Date.now() / 1000),
+    mtime: src.st.mtime,
+    created: Date.now() / 1000,
   };
 }
 
@@ -1017,7 +1015,7 @@ async function convertToPdf(o: {
       ReduceImageResolution: { type: "boolean", value: "true" },
       MaxImageResolution: { type: "long", value: "150" },
     };
-    const convertTo = `pdf:${PDF_EXPORT_FILTERS[o.kind] ?? ""}:${pyJsonDumps(opts, { separators: [",", ":"] })}`;
+    const convertTo = `pdf:${PDF_EXPORT_FILTERS[o.kind] ?? ""}:${JSON.stringify(opts)}`;
     const argv = buildArgv({
       isolation: o.isolation,
       soffice: o.soffice,

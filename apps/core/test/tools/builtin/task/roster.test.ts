@@ -8,9 +8,9 @@ import path from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { ErreurPython } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
+import { CustomAgentsError } from "../../../../src/erreur-bilingue";
 import { installerFileLlm, installerTokenHex } from "../../../../src/loop/ports";
 import * as T from "../../../../src/tools/builtin/task";
 import { installerManifesteMcp } from "../../../../src/tools/ports";
@@ -99,8 +99,8 @@ describe("agents du compte et définition (vecteurs Python)", () => {
         } catch (e) {
           leve = e;
         }
-        expect(leve, JSON.stringify(v.entree)).toBeInstanceOf(ErreurPython);
-        expect((leve as ErreurPython).message).toBe(v.erreur);
+        expect(leve, JSON.stringify(v.entree)).toBeInstanceOf(CustomAgentsError);
+        expect((leve as Error).message).toBe(v.erreur);
       }
     }
   });

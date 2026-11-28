@@ -2,13 +2,13 @@
 /** apps/core/src/observability/usage-contexte.ts — qui consomme, pour le compte de quoi : contexte d'usage porté par l'appel et enregistrement d'un tour (shared_infra/observability/usage_ctx.py). */
 import { AsyncLocalStorage } from "node:async_hooks";
 
-import { bestEffort, estDict, estErreurPython, intPy, veritePy } from "@elpis/common";
+import { bestEffort } from "@elpis/common";
 import type { Executeur } from "@elpis/db";
 
-import { cacheRapporte } from "../loop/usage-requete";
+import { cacheReported, readReportedTimings, readReportedUsage } from "../llm/usage";
 import { journal } from "../journal";
 import { currentEngine } from "../llm/moteurs";
-import { recordUsage } from "./usage-registre";
+import { entierPositif, recordUsage } from "./usage-registre";
 
 const log = journal("usage");
 
@@ -80,40 +80,16 @@ export interface UsageNormalise {
   thinking_tokens: number;
 }
 
-/** `int(x or 0)` borné à zéro ; une valeur illisible vaut 0. */
-function compteur(u: Record<string, unknown>, cle: string): number {
-  let v: number;
-  try {
-    const brut = Object.hasOwn(u, cle) ? u[cle] : null;
-    v = intPy(veritePy(brut) ? brut : 0);
-  } catch (e) {
-    if (estErreurPython(e, "TypeError", "ValueError")) return 0;
-    throw e;
-  }
-  return v > 0 ? v : 0;
-}
-
-/** `normalize_usage` : compteurs réels d'un `usage` (forme OpenAI) ; cache et outils restent des sous-ensembles de l'entrée. */
+/** The real counts of a `usage` report (OpenAI or Anthropic spelling); cache and tool counts stay parts of the input. */
 export function normalizeUsage(usage: unknown): UsageNormalise {
-  const u = estDict(usage) ? usage : {};
-  const det = Object.hasOwn(u, "completion_tokens_details") ? u["completion_tokens_details"] : null;
-  let raisonnement = 0;
-  if (estDict(det)) {
-    try {
-      const brut = Object.hasOwn(det, "reasoning_tokens") ? det["reasoning_tokens"] : null;
-      raisonnement = Math.max(0, intPy(veritePy(brut) ? brut : 0));
-    } catch (e) {
-      if (!estErreurPython(e, "TypeError", "ValueError")) throw e;
-      raisonnement = 0;
-    }
-  }
+  const u = readReportedUsage(usage);
   return {
-    input_tokens: compteur(u, "prompt_tokens") || compteur(u, "input_tokens"),
-    output_tokens: compteur(u, "completion_tokens") || compteur(u, "output_tokens"),
-    cache_read_tokens: compteur(u, "cache_read_input_tokens"),
-    cache_creation_tokens: compteur(u, "cache_creation_input_tokens"),
-    tool_tokens: compteur(u, "tool_input_tokens"),
-    thinking_tokens: raisonnement,
+    input_tokens: u.prompt || u.input,
+    output_tokens: u.completion || u.output,
+    cache_read_tokens: u.cacheRead,
+    cache_creation_tokens: u.cacheCreation,
+    tool_tokens: u.toolInput,
+    thinking_tokens: u.reasoning ?? 0,
   };
 }
 
@@ -157,7 +133,7 @@ function cleMoteur(): string {
 
 function explicite(v: number | null | undefined, defaut: number): number {
   if (v === null || v === undefined) return defaut;
-  return Math.max(0, intPy(veritePy(v) ? v : 0));
+  return entierPositif(v);
 }
 
 export interface TourUsage {
@@ -165,8 +141,8 @@ export interface TourUsage {
   model?: string;
   path?: string;
   connector?: string;
-  durationMs?: unknown;
-  iterations?: unknown;
+  durationMs?: number;
+  iterations?: number;
   status?: string;
   errorKind?: string;
   inputTokens?: number | null;
@@ -190,7 +166,10 @@ export function recordTurnUsage(x: Executeur, t: TourUsage): Promise<boolean> {
     let thinkT = explicite(t.thinkingTokens, norm.thinking_tokens);
     if (outT) thinkT = Math.min(thinkT, outT);
     const toolT = Math.min(norm.tool_tokens, inT);
-    const mesurees = explicite(t.cacheReportedCalls, inT > 0 && cacheRapporte(t.usage) ? 1 : 0);
+    const mesurees = explicite(
+      t.cacheReportedCalls,
+      inT > 0 && cacheReported(readReportedUsage(t.usage), readReportedTimings(null)) ? 1 : 0,
+    );
     const servies = Math.min(explicite(t.cacheHitCalls, norm.cache_read_tokens > 0 ? 1 : 0), mesurees);
     const status = t.status ?? "ok";
     const errorKind = t.errorKind ?? "";

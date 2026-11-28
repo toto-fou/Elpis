@@ -11,7 +11,6 @@ import {
   FlottantPy,
   getPy,
   HttpError,
-  intPy,
   JSONDecodeError,
   maxPy,
   minPy,
@@ -64,7 +63,7 @@ function route(methode: DefinitionRoute["methode"], chemin: string, traiter: Tra
 }
 
 function messageDe(e: unknown): string {
-  return e instanceof Error ? e.message : strPy(e);
+  return e instanceof Error ? e.message : String(e);
 }
 
 /** `await request.json()` sous `except Exception` : corps illisible = `{}`. */
@@ -130,12 +129,7 @@ async function compterJetons(texte: string): Promise<[number, boolean]> {
     countTokensExact(texte),
   );
   if (typeof n === "number" && Number.isInteger(n) && n > 0) return [n, true];
-  try {
-    return [intPy(estTokensText(texte)), false];
-  } catch (e) {
-    warnThrottled("[admin] token estimate failed", e);
-    return [0, false];
-  }
+  return [estTokensText(texte), false];
 }
 
 async function apercuPrompt(req: FastifyRequest): Promise<Dict> {
@@ -200,8 +194,8 @@ async function vueManifeste(): Promise<Dict> {
   for (const ligne of vue["servers"] as Dict[]) {
     const url = ligne["url"];
     ligne["reachable"] =
-      veritePy(url) && (ligne["type"] === "http" || ligne["type"] === "sse")
-        ? await serviceJoignable(strPy(url), 400)
+      typeof url === "string" && url !== "" && (ligne["type"] === "http" || ligne["type"] === "sse")
+        ? await serviceJoignable(url, 400)
         : null;
   }
   try {
@@ -231,7 +225,7 @@ async function exporterManifeste(req: FastifyRequest): Promise<Dict> {
   const m = load();
   const entreesExport = q.scope !== "all" ? m.toolhosts() : m.builtins();
   const base = q.base_url.trim() || m.hostBaseUrl();
-  const jeton = veritePy(q.with_token) ? m.hostToken() : "";
+  const jeton = q.with_token !== 0 ? m.hostToken() : "";
   const doc = exportServers(entreesExport, {
     baseUrl: base,
     transport: q.transport,

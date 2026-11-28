@@ -19,13 +19,11 @@ import path from "node:path";
 import { parseStoredSettings, signerSession } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
 import {
-  configuredImage,
   DEFAUTS_DISQUE,
   DOMAIN_RE,
   etiquetteNetcfg,
   netcfgHash,
   plagesRefusees,
-  profilReseauDepuis,
   RUN_SPEC,
 } from "@elpis/sandbox";
 import { adresseIpOuNul, pyJsonDumps, pyJsonLoads } from "@elpis/common";
@@ -60,6 +58,7 @@ import { configParDefaut } from "../../../toolhost/src/config";
 import { appTest, journalMuet, lignesAuditRecentes } from "../aides";
 import { FauxServeur } from "../llm/faux-serveur";
 import type { RequeteRecue } from "../llm/faux-serveur";
+import { configuredImage, executorsSection, profilReseauDepuis } from "@elpis/sandbox/test";
 
 type Dict = Record<string, unknown>;
 
@@ -112,6 +111,106 @@ const SCHEMA_DIFFERENCES: {
     True: ["elpis/sandbox:1.8.0", "an image is text: a number or a boolean takes the shipped image"],
   },
   steps: {
+    48: [
+      { statut: 400, corps: '{"detail":"extra_run_args doit être une liste de chaînes"}' },
+      "the options stored in a form the sandbox cannot read are not emptied by the empty list the screen showed: the save is refused",
+    ],
+    49: [
+      {
+        statut: 200,
+        corps:
+          '{"config":{"limits":{"memory_mb":4096,"cpu_quota_pct":200,"pids_max":64,"timeout_s":600},"force_user_docker":true,"idle_kill_hours":12,"network_profiles":[{"id":"isolated","name":"Isolé","mode":"none","ips":[],"description":"","domains":[],"ports":[],"dns":[],"block_metadata":false,"block_lan":false,"block_host":false,"git_access":"all","git_servers":[]},{"id":"web","name":"Web","mode":"allowlist_ip","ips":["10.1.2.3","0.0.0.0/0","169.254.10.0/24"],"description":"Accès web","domains":["pypi.org","files.pythonhosted.org"],"ports":[443,80,8080,1],"dns":["10.0.0.1"],"block_metadata":false,"block_lan":false,"block_host":false,"git_access":"all","git_servers":[]},{"id":"lan","name":"LAN","mode":"bridge","ips":[],"description":"","domains":[],"ports":[],"dns":[],"block_metadata":false,"block_lan":false,"block_host":false,"git_access":"all","git_servers":[]}],"exec_user":"1000:1000","runtime":"runsc","extra_run_args":[],"allow_sudo":true,"jobs":{"max_per_chat":3,"max_per_user":5,"max_depth":5,"wakes_per_hour":12,"max_runtime_h":24,"event_max_bytes":3072,"wake_max_bytes":8192,"wake_concurrency":1,"retention_days":7},"disk":{"warn_pct":85,"refuse_pct":97}},"image":"registre.lan:5000/outils/bac:2"}',
+      },
+      "the stored section was not rewritten by the refused save",
+    ],
+    2: [
+      {
+        statut: 200,
+        corps:
+          '{"config":{"limits":{"memory_mb":1024,"cpu_quota_pct":50,"pids_max":512,"timeout_s":600},"force_user_docker":false,"idle_kill_hours":6,"network_profiles":[{"id":"isolated","name":"Isolé","mode":"none","ips":[],"description":"","domains":[],"ports":[],"dns":[],"block_metadata":false,"block_lan":false,"block_host":false,"git_access":"all","git_servers":[]},{"id":"web","name":"Web","mode":"allowlist_ip","ips":["10.0.0.0/8"],"description":"","domains":["pypi.org"],"ports":[443],"dns":[],"block_metadata":false,"block_lan":false,"block_host":false,"git_access":"all","git_servers":[]},{"id":"lan","name":"LAN","mode":"bridge","ips":[],"description":"","domains":[],"ports":[],"dns":[],"block_metadata":false,"block_lan":false,"block_host":false,"git_access":"all","git_servers":[]}],"exec_user":"1000:1000","runtime":"runsc","extra_run_args":[],"allow_sudo":true,"jobs":{"max_per_chat":3,"max_per_user":5,"max_depth":5,"wakes_per_hour":12,"max_runtime_h":24,"event_max_bytes":3072,"wake_max_bytes":8192,"wake_concurrency":1,"retention_days":7},"disk":{"warn_pct":85,"refuse_pct":97}},"image":"registre.lan:5000/outils/bac:2"}',
+      },
+      "the view shows the typed section: every limit, every key of each profile entry, extra_run_args and exec_user as the sandbox applies them",
+    ],
+    46: [
+      {
+        statut: 200,
+        corps:
+          '{"ok":true,"config":{"limits":{"memory_mb":4096,"cpu_quota_pct":200,"pids_max":64,"timeout_s":600},"force_user_docker":true,"idle_kill_hours":12,"exec_user":"1000:1000","runtime":"runsc","extra_run_args":["--shm-size",2.0,"  "],"allow_sudo":true,"network_profiles":[{"id":"isolated","name":"Isolé","mode":"none","ips":[],"domains":[],"ports":[],"dns":[],"description":"","git_access":"all","git_servers":[]},{"id":"web","name":"Web","mode":"allowlist_ip","ips":["10.1.2.3","0.0.0.0/0","169.254.10.0/24"],"domains":["pypi.org","files.pythonhosted.org"],"ports":[443,80,8080,1],"dns":["10.0.0.1"],"description":"Accès web","git_access":"all","git_servers":[]},{"id":"lan","name":"LAN","mode":"bridge","ips":[],"domains":[],"ports":[],"dns":[],"description":"","block_metadata":false,"block_lan":false,"block_host":false,"git_access":"all","git_servers":[]}],"image":"registre.lan:5000/outils/bac:2"},"warnings":["Le profil \'isolated\' est le repli de sécurité : son mode est forcé à « Tout bloquer ».","Profil \'web\' : 0.0.0.0/0 autorise TOUT internet — autant utiliser le mode Ouvert (bridge).","Profil \'web\' : 169.254.10.0/24 recouvre 169.254.0.0/16 (métadonnées cloud, ex. 169.254.169.254)."],"stale_containers":[{"user_id":3,"username":"bob","container":"elpis-sb-bob","profile_id":"web"},{"user_id":99,"username":null,"container":"elpis-sb-fantome","profile_id":"isolated"}]}',
+      },
+      "extra_run_args holding a number or a blank text is unreadable: a request that does not name it writes it back as stored",
+    ],
+    47: [
+      {
+        statut: 200,
+        corps:
+          '{"config":{"limits":{"memory_mb":4096,"cpu_quota_pct":200,"pids_max":64,"timeout_s":600},"force_user_docker":true,"idle_kill_hours":12,"network_profiles":[{"id":"isolated","name":"Isolé","mode":"none","ips":[],"description":"","domains":[],"ports":[],"dns":[],"block_metadata":false,"block_lan":false,"block_host":false,"git_access":"all","git_servers":[]},{"id":"web","name":"Web","mode":"allowlist_ip","ips":["10.1.2.3","0.0.0.0/0","169.254.10.0/24"],"description":"Accès web","domains":["pypi.org","files.pythonhosted.org"],"ports":[443,80,8080,1],"dns":["10.0.0.1"],"block_metadata":false,"block_lan":false,"block_host":false,"git_access":"all","git_servers":[]},{"id":"lan","name":"LAN","mode":"bridge","ips":[],"description":"","domains":[],"ports":[],"dns":[],"block_metadata":false,"block_lan":false,"block_host":false,"git_access":"all","git_servers":[]}],"exec_user":"1000:1000","runtime":"runsc","extra_run_args":[],"allow_sudo":true,"jobs":{"max_per_chat":3,"max_per_user":5,"max_depth":5,"wakes_per_hour":12,"max_runtime_h":24,"event_max_bytes":3072,"wake_max_bytes":8192,"wake_concurrency":1,"retention_days":7},"disk":{"warn_pct":85,"refuse_pct":97}},"image":"registre.lan:5000/outils/bac:2"}',
+      },
+      "the view shows the typed section: every limit, every key of each profile entry, extra_run_args and exec_user as the sandbox applies them",
+    ],
+    51: [
+      {
+        statut: 200,
+        corps:
+          '{"config":{"limits":{"memory_mb":2048,"cpu_quota_pct":100,"pids_max":512,"timeout_s":600},"force_user_docker":false,"idle_kill_hours":24,"network_profiles":[{"id":"isolated","name":"Isolé total","mode":"none","ips":[],"description":"Aucun accès réseau. Sécurité maximale.","domains":[],"ports":[],"dns":[]}],"exec_user":"0:0","runtime":"","extra_run_args":[],"allow_sudo":true,"jobs":{"max_per_chat":3,"max_per_user":5,"max_depth":5,"wakes_per_hour":12,"max_runtime_h":24,"event_max_bytes":3072,"wake_max_bytes":8192,"wake_concurrency":1,"retention_days":7},"disk":{"warn_pct":85,"refuse_pct":97}},"image":"elpis/sandbox:1.8.0"}',
+      },
+      "the view shows the typed section: a stored extra_run_args that is not a list of texts is shown as the empty list the sandbox applies",
+    ],
+    52: [
+      {
+        statut: 200,
+        corps:
+          '{"ok":true,"config":{"limits":{"memory_mb":2048,"cpu_quota_pct":100,"pids_max":512,"timeout_s":600},"force_user_docker":false,"idle_kill_hours":24,"exec_user":"0:0","runtime":"","extra_run_args":"pas une liste","allow_sudo":true,"network_profiles":[]},"warnings":[],"stale_containers":[]}',
+      },
+      "a stored extra_run_args that is not a list is written back as stored when the request does not name it, instead of failing the request",
+    ],
+    56: [
+      {
+        statut: 200,
+        corps:
+          '{"config":{"limits":{"memory_mb":2048,"cpu_quota_pct":100,"pids_max":512,"timeout_s":600},"force_user_docker":false,"idle_kill_hours":24,"network_profiles":[{"id":"isolated","name":"Isolé total","mode":"none","ips":[],"description":"Aucun accès réseau. Sécurité maximale.","domains":[],"ports":[],"dns":[]}],"exec_user":"10001:10001","runtime":"","extra_run_args":[],"allow_sudo":true,"jobs":{"max_per_chat":3,"max_per_user":5,"max_depth":5,"wakes_per_hour":12,"max_runtime_h":24,"event_max_bytes":3072,"wake_max_bytes":8192,"wake_concurrency":1,"retention_days":7},"disk":{"warn_pct":85,"refuse_pct":97}},"image":"elpis/sandbox:1.8.0"}',
+      },
+      "an executors section that is not an object reads as the defaults: the view answers instead of failing",
+    ],
+    58: [
+      {
+        statut: 200,
+        corps:
+          '{"daemon_ok":true,"server_version":"27.1.1","image":"elpis/sandbox:1.8.0","image_loaded":true,"archive_available":false,"archive_path":null,"image_load_state":{"status":"not_checked","image":null,"archive_path":null,"progress_msg":""}}',
+      },
+      "an executors section that is not an object reads as the defaults: the health check answers instead of failing",
+    ],
+    60: [
+      {
+        statut: 200,
+        corps:
+          '{"config":{"limits":{"memory_mb":2048,"cpu_quota_pct":100,"pids_max":512,"timeout_s":600},"force_user_docker":false,"idle_kill_hours":24,"network_profiles":[{"id":"Mauvais","name":"m","mode":"none","ips":[],"description":"","domains":[],"ports":[],"dns":[],"block_metadata":false,"block_lan":false,"block_host":false,"git_access":"all","git_servers":[]}],"exec_user":"10001:10001","runtime":"","extra_run_args":[],"allow_sudo":true,"jobs":{"max_per_chat":3,"max_per_user":5,"max_depth":5,"wakes_per_hour":12,"max_runtime_h":24,"event_max_bytes":3072,"wake_max_bytes":8192,"wake_concurrency":1,"retention_days":7},"disk":{"warn_pct":85,"refuse_pct":97}},"image":"elpis/sandbox:1.8.0"}',
+      },
+      "the view shows the typed section: limits.memory_mb that is not an integer shows its default",
+    ],
+    94: [
+      {
+        statut: 200,
+        corps:
+          '{"ok":true,"hosts":[{"id":"a","url":"{h}/a","has_token":true,"relay":true,"reachable":true,"health":{"families":["fs","shell"],"tools":12,"uptime_s":12.0,"auth":"token","service":"elpis-tools"},"accounts":1},{"id":"b","url":"{h}/b","has_token":true,"relay":true,"reachable":false,"health":null,"accounts":1},{"id":"l","url":"{h}/l","has_token":false,"relay":true,"reachable":false,"health":null,"error":"the health reply is not an object","accounts":0},{"id":"t","url":"{h}/t","has_token":false,"relay":null,"reachable":false,"health":null,"error":"Expecting value: line 1 column 1 (char 0)","accounts":0},{"id":"mort","url":"http://127.0.0.1:1","has_token":false,"relay":true,"reachable":false,"health":null,"error":"All connection attempts failed","accounts":0},{"id":"vide","url":"","has_token":true,"relay":null,"reachable":null,"health":null,"accounts":0}],"placement":{"strategy":"by_user","host":"a"},"placements":[{"user_id":3,"host_id":"b","created_at":1700000000.5,"updated_at":1700000001.25,"username":"bob"},{"user_id":5,"host_id":"a","created_at":1700000002.0,"updated_at":1700000003.0,"username":"Jean.Dupont"}]}',
+      },
+      "a health reply that is not an object: the error text is the one of the reader, not of the Python dict",
+    ],
+    104: [
+      {
+        statut: 200,
+        corps:
+          '{"ok":true,"hosts":[{"id":"a","url":"{h}/a","has_token":true,"relay":true,"reachable":true,"health":{"families":["fs","shell"],"tools":12,"uptime_s":12.0,"auth":"token","service":"elpis-tools"},"accounts":3},{"id":"b","url":"{h}/b","has_token":true,"relay":true,"reachable":false,"health":null,"accounts":1},{"id":"l","url":"{h}/l","has_token":false,"relay":true,"reachable":false,"health":null,"error":"the health reply is not an object","accounts":0},{"id":"t","url":"{h}/t","has_token":false,"relay":null,"reachable":false,"health":null,"error":"Expecting value: line 1 column 1 (char 0)","accounts":0},{"id":"mort","url":"http://127.0.0.1:1","has_token":false,"relay":true,"reachable":false,"health":null,"error":"All connection attempts failed","accounts":0},{"id":"vide","url":"","has_token":true,"relay":null,"reachable":null,"health":null,"accounts":0}],"placement":{"strategy":"by_user","host":"a"},"placements":[{"user_id":3,"host_id":"b","created_at":1700000000.5,"updated_at":1700000001.25,"username":"bob"},{"user_id":4,"host_id":"a","created_at":1800001010.5,"updated_at":1800001010.5,"username":"carol"},{"user_id":5,"host_id":"a","created_at":1700000002.0,"updated_at":1700000003.0,"username":"Jean.Dupont"},{"user_id":99,"host_id":"a","created_at":1800001020.5,"updated_at":1800001020.5,"username":""}]}',
+      },
+      "a health reply that is not an object: the error text is the one of the reader, not of the Python dict",
+    ],
+    116: [
+      {
+        statut: 200,
+        corps:
+          '{"ok":true,"hosts":[{"id":"a","url":"{h}/a","has_token":true,"relay":true,"reachable":true,"health":{"families":["fs","shell"],"tools":12,"uptime_s":12.0,"auth":"token","service":"elpis-tools"},"accounts":2},{"id":"b","url":"{h}/b","has_token":true,"relay":true,"reachable":false,"health":null,"accounts":1},{"id":"l","url":"{h}/l","has_token":false,"relay":true,"reachable":false,"health":null,"error":"the health reply is not an object","accounts":0},{"id":"t","url":"{h}/t","has_token":false,"relay":null,"reachable":false,"health":null,"error":"Expecting value: line 1 column 1 (char 0)","accounts":0},{"id":"mort","url":"http://127.0.0.1:1","has_token":false,"relay":true,"reachable":false,"health":null,"error":"All connection attempts failed","accounts":0},{"id":"vide","url":"","has_token":true,"relay":null,"reachable":null,"health":null,"accounts":0}],"placement":{"strategy":"by_user","host":"a"},"placements":[{"user_id":3,"host_id":"b","created_at":1700000000.5,"updated_at":1700000001.25,"username":"bob"},{"user_id":5,"host_id":"a","created_at":1700000002.0,"updated_at":1700000003.0,"username":"Jean.Dupont"},{"user_id":99,"host_id":"a","created_at":1800001020.5,"updated_at":1800001020.5,"username":""}]}',
+      },
+      "a health reply that is not an object: the error text is the one of the reader, not of the Python dict",
+    ],
     61: [
       {
         statut: 200,
@@ -130,9 +229,11 @@ const SCHEMA_DIFFERENCES: {
     calls: [
       "version --format {{.Server.Version}}",
       "image inspect elpis/sandbox:1.8.0",
+      "version --format {{.Server.Version}}",
+      "image inspect elpis/sandbox:1.8.0",
       "stop -t 5 elpis-sb-bob",
     ],
-    rule: "the calls of steps 61 and 62, which now run",
+    rule: "the calls of steps 58 and 61 (health checks that answer) and 62, which now run; the containers listing of step 48 (a save that is now refused) is replaced by the one of step 52 (a save that no longer fails)",
   },
 };
 
@@ -687,7 +788,7 @@ describe.each(MOTEURS)("famille /api/admin des exécuteurs et hôtes d'outils (%
     const poster = (profil: Dict): Promise<LightMyRequestResponse> =>
       appel(1, "POST", "/api/admin/executors", {
         executors: {
-          extra_run_args: [],
+          extra_run_args: ["--shm-size", "2g"],
           network_profiles: [{ id: "gitp", name: "G", mode: "none", ...profil }],
         },
       });
@@ -709,7 +810,8 @@ describe.each(MOTEURS)("famille /api/admin des exécuteurs et hôtes d'outils (%
   });
 
   it("executors view: allow_sudo shown as the sandbox reads it (a boolean form as written, null and anything else refused)", () => {
-    const vue = (executors: Dict): unknown => (vueExecuteurs({ executors })["config"] as Dict)["allow_sudo"];
+    const vue = (executors: Dict): unknown =>
+      (vueExecuteurs(executorsSection(executors), DEFAUTS_JOBS)["config"] as Dict)["allow_sudo"];
     expect(
       [true, false, "true", 1, "oui", "non", null, "", " ", "abc", []].map((v) => vue({ allow_sudo: v })),
     ).toEqual([true, false, true, true, true, false, false, false, false, false, false]);
@@ -726,7 +828,7 @@ describe.each(MOTEURS)("famille /api/admin des exécuteurs et hôtes d'outils (%
       preparer("DOCKER", { "ps-netcfg.out": `${lignes.join("\n")}\n` });
       const r = await conteneursPerimes(
         ACTEUR,
-        profils,
+        profils.map((p) => profilReseauDepuis(p)),
         async (uid) => parseStoredSettings({ network_profile_id: uid === 2 ? "web" : "isolated" }).settings,
         (reglages) => reglages.network_profile_id,
         sudo,
@@ -774,7 +876,7 @@ describe.each(MOTEURS)("famille /api/admin des exécuteurs et hôtes d'outils (%
       preparer("DOCKER", { "ps-netcfg.out": `${lignes.join("\n")}\n` });
       const r = await conteneursPerimes(
         ACTEUR,
-        profils,
+        profils.map((p) => profilReseauDepuis(p)),
         async (uid) => parseStoredSettings({ network_profile_id: chez[uid] ?? "isolated" }).settings,
         (reglages) => reglages.network_profile_id,
         sudo,

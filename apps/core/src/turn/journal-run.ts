@@ -23,23 +23,19 @@ import {
   bestEffort,
   estAlnumPy,
   estDict,
-  floatPy,
-  FlottantPy,
-  intPy,
   isErrno,
   pyJsonDumps,
   pyJsonLoads,
-  texteOu,
-  veritePy,
   versFlottantPy,
   warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { configView } from "@elpis/config";
+import { configFile } from "@elpis/config";
 
 import { journal } from "../journal";
 import { cheminExecution } from "../llm/acces-moteurs";
 import { verrousChat } from "./etat";
+import { countOf, textOf, wholeNumber } from "./fields";
 
 const log = journal("uvicorn.error");
 
@@ -98,20 +94,12 @@ export function runDir(): string {
   return reglages.dossier ?? cheminExecution("chat_runs", "ELPIS_CHAT_RUNS_DIR", "/tmp/elpis_chat_runs");
 }
 
-/** Égalité des clés de fusion comme les tuples Python (`1 == 1.0 == True`). */
-function egalPy(a: unknown, b: unknown): boolean {
-  const n = (v: unknown): boolean =>
-    typeof v === "number" || typeof v === "boolean" || v instanceof FlottantPy;
-  if (n(a) && n(b)) return floatPy(a) === floatPy(b);
-  return (a ?? null) === (b ?? null);
-}
-
 /** Clé de fusion de deux événements consécutifs (`null` : jamais fusionné). */
 function mergeKey(ev: Dict): unknown[] | null {
   const t = ev["type"];
   if (typeof t === "string" && COALESCABLE.has(t) && (!("text" in ev) || typeof ev["text"] === "string"))
     return [t];
-  if (t === "tool_call_delta" && !veritePy(ev["reset"])) return [t, ev["iter"], ev["index"]];
+  if (t === "tool_call_delta" && ev["reset"] !== true) return [t, ev["iter"], ev["index"]];
   return null;
 }
 
@@ -146,7 +134,9 @@ class Reveil {
 }
 
 function memesCles(a: unknown[] | null, b: unknown[] | null): boolean {
-  return a !== null && b !== null && a.length === b.length && a.every((x, i) => egalPy(x, b[i]));
+  return (
+    a !== null && b !== null && a.length === b.length && a.every((x, i) => (x ?? null) === (b[i] ?? null))
+  );
 }
 
 interface EnAttente extends Dict {
@@ -165,19 +155,16 @@ function joinParts(ev: EnAttente): Dict {
   return out;
 }
 
-/** `llm.run_journal_max_mb` (64 Mo par défaut, 1 Mo au moins). */
+/** Size cap of a run journal in bytes for a configured number of megabytes: 0 is the default (64 MB), any other value is at least 1 MB. */
+export function journalCapBytes(megabytes: number): number {
+  const mb = megabytes === 0 ? 64 : Math.max(megabytes, 1);
+  return Math.trunc(mb * 1024 * 1024);
+}
+
+/** `llm.run_journal_max_mb` as a size in bytes. */
 function maxBytes(): number {
   if (reglages.maxBytes !== null) return reglages.maxBytes();
-  let mb: number;
-  try {
-    const llm = configView()["llm"];
-    if (veritePy(llm) && !estDict(llm)) throw new TypeError("llm");
-    const v = estDict(llm) && "run_journal_max_mb" in llm ? llm["run_journal_max_mb"] : 64;
-    mb = floatPy(veritePy(v) ? v : 64);
-  } catch {
-    mb = 64;
-  }
-  return Math.trunc((mb > 1 ? mb : 1) * 1024 * 1024);
+  return journalCapBytes(configFile().llm.run_journal_max_mb);
 }
 
 /** La racine appartient-elle à ce compte, sans droits pour les autres ? Sinon le journal est désactivé (un tiers injecterait des événements). */
@@ -209,9 +196,9 @@ function chatDir(userId: number, chatId: string): string {
   return join(runDir(), `u${Math.trunc(userId)}-${h}`);
 }
 
-/** Identifiant de run : lettres et chiffres Unicode seulement, 32 au plus. */
+/** Run id: Unicode letters and digits only, 32 at most; a value that is not text gives none. */
 export function safeRunId(runId: unknown): string {
-  return Array.from(texteOu(runId, "")).filter(estAlnumPy).slice(0, 32).join("");
+  return Array.from(textOf(runId)).filter(estAlnumPy).slice(0, 32).join("");
 }
 
 function ecrireJsonAtomique(chemin: string, data: Dict): void {
@@ -313,21 +300,20 @@ export class RunJournal {
         dernier = { ...dernier };
         this.pending[this.pending.length - 1] = dernier;
         if (t === "tool_call_delta") {
-          const nom = texteOu(dernier["name_delta"], "");
-          const args = texteOu(dernier["args_delta"], "");
+          const nom = textOf(dernier["name_delta"]);
+          const args = textOf(dernier["args_delta"]);
           delete dernier["name_delta"];
           delete dernier["args_delta"];
           dernier._parts = [[nom], [args]];
-        } else dernier._parts = [texteOu(dernier["text"], "")];
+        } else dernier._parts = [textOf(dernier["text"])];
       }
       if (t === "tool_call_delta") {
         const p = dernier._parts as [string[], string[]];
-        p[0].push(texteOu(ev["name_delta"], ""));
-        p[1].push(texteOu(ev["args_delta"], ""));
+        p[0].push(textOf(ev["name_delta"]));
+        p[1].push(textOf(ev["args_delta"]));
       } else {
-        (dernier._parts as string[]).push(texteOu(ev["text"], ""));
-        dernier["n"] =
-          intPy(veritePy(dernier["n"]) ? dernier["n"] : 1) + intPy(veritePy(ev["n"]) ? ev["n"] : 1);
+        (dernier._parts as string[]).push(textOf(ev["text"]));
+        dernier["n"] = countOf(dernier["n"]) + countOf(ev["n"]);
       }
     } else this.pending.push(ev as EnAttente);
     if (this.pending.length >= FLUSH_MAX_EVENTS && this.ok) this.reveil.set();
@@ -336,7 +322,7 @@ export class RunJournal {
   /** Écrit `run_end` et la marque de fin ; idempotent. */
   async close(status = "done"): Promise<void> {
     if (!this.ok || this.closed) return;
-    this.append({ type: "run_end", status: texteOu(status, "done") });
+    this.append({ type: "run_end", status: status || "done" });
     this.closed = true;
     if (this.boucle !== null) {
       this.reveil.set();
@@ -414,17 +400,39 @@ function lireCourant(d: string): unknown {
   }
 }
 
+/** The latest run of a chat as `current.json` points to it: the fields read to attach to it, the forwarded ones as stored. */
+interface CurrentRun {
+  readonly run_id: string;
+  readonly ended: boolean;
+  readonly is_continue: boolean;
+  /** Question of the run; `""` when the pointer holds no text. */
+  readonly user_message: string;
+  /** Engine that serves it; `builtin` when the pointer names none. */
+  readonly engine_key: string;
+  readonly started_at: unknown;
+  readonly base_count: unknown;
+  readonly image_request: unknown;
+}
+
 /** Pointeur du dernier run de ce chat, enrichi de `ended` ; `null` sans journal. */
-export function currentRun(userId: number, chatId: string): Dict | null {
+export function currentRun(userId: number, chatId: string): CurrentRun | null {
   if (!baseOk(false)) return null;
   const d = chatDir(userId, chatId);
   const data = lireCourant(d);
   if (!estDict(data)) return null;
   const rid = safeRunId(data["run_id"]);
   if (!rid || !existsSync(join(d, `${rid}.jsonl`))) return null;
-  data["run_id"] = rid;
-  data["ended"] = existsSync(join(d, `${rid}.end`));
-  return data;
+  const engine = data["engine_key"];
+  return {
+    run_id: rid,
+    ended: existsSync(join(d, `${rid}.end`)),
+    is_continue: data["is_continue"] === true,
+    user_message: textOf(data["user_message"]),
+    engine_key: typeof engine === "string" && engine !== "" ? engine : "builtin",
+    started_at: data["started_at"],
+    base_count: data["base_count"],
+    image_request: data["image_request"],
+  };
 }
 
 /** Runs du chat dont le journal n'a ni marque de fin ni marque d'annonce (process mort sans l'avoir clos), les plus récemment écrits d'abord, `max` au plus ; `exclure` : le run qui commence. */
@@ -469,8 +477,16 @@ export function isEnded(userId: number, chatId: string, runId: string): boolean 
   return Boolean(rid) && existsSync(join(chatDir(userId, chatId), `${rid}.end`));
 }
 
+/** A line of a run journal: its number `s` and its event `e`, the decoded line kept whole. */
+export type JournalLine = Dict & { readonly e: Dict };
+
+/** Number of a journal line: its whole number, 0 when it holds none. */
+export function lineNumber(line: JournalLine): number {
+  return wholeNumber(line["s"]) ?? 0;
+}
+
 /** Lignes ENTIÈRES à partir de `offset` (octets) → `[entrées, nouvel offset]` ; une ligne partielle attend la lecture suivante. */
-export function readLines(chemin: string, offset: number, max = READ_CHUNK_BYTES): [Dict[], number] {
+export function readLines(chemin: string, offset: number, max = READ_CHUNK_BYTES): [JournalLine[], number] {
   const fd = openSync(chemin, "r");
   let morceau: Buffer;
   try {
@@ -490,7 +506,7 @@ export function readLines(chemin: string, offset: number, max = READ_CHUNK_BYTES
   if (!morceau.length) return [[], offset];
   const fin = morceau.lastIndexOf(0x0a);
   if (fin < 0) return [[], offset];
-  const out: Dict[] = [];
+  const out: JournalLine[] = [];
   const decodeur = new TextDecoder("utf-8", { fatal: true });
   let debut = 0;
   const utile = morceau.subarray(0, fin + 1);
@@ -501,14 +517,21 @@ export function readLines(chemin: string, offset: number, max = READ_CHUNK_BYTES
     debut = i + 1 + (c === 0x0d && utile[i + 1] === 0x0a ? 1 : 0);
     if (c === 0x0d && utile[i + 1] === 0x0a) i++;
     if (!brut.toString("latin1").trim()) continue;
+    let item: unknown;
     try {
-      const item = pyJsonLoads(decodeur.decode(brut));
-      if (estDict(item) && estDict(item["e"])) out.push(item);
-    } catch {
+      item = pyJsonLoads(decodeur.decode(brut));
+    } catch (e) {
+      warnThrottled("[run-journal] unreadable line skipped", e);
       continue;
     }
+    if (isJournalLine(item)) out.push(item);
+    else warnThrottled("[run-journal] line without an event skipped", "skipped");
   }
   return [out, offset + fin + 1];
+}
+
+function isJournalLine(item: unknown): item is JournalLine {
+  return estDict(item) && estDict(item["e"]);
 }
 
 /** Chats du compte dont un run est EN COURS : journal non terminé et verrou de présence tenu. */
@@ -527,7 +550,7 @@ export function listActiveChatIds(userId: number): string[] {
     const data = lireCourant(d);
     if (!estDict(data)) continue;
     const rid = safeRunId(data["run_id"]);
-    const cid = texteOu(data["chat_id"], "");
+    const cid = textOf(data["chat_id"]);
     if (!rid || !cid || existsSync(join(d, `${rid}.end`))) continue;
     if (verrousChat.isHeld("gen", Math.trunc(userId), cid)) out.push(cid);
   }

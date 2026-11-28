@@ -9,7 +9,6 @@ import {
   HttpError,
   inPy,
   nomTypePy,
-  poserCle,
   veritePy,
   safeSlice,
 } from "@elpis/common";
@@ -94,7 +93,7 @@ function cleApi(data: unknown): string {
 
 /** `cfg.setdefault(cle, {})` suivi d'une affectation dedans : TypeError (500) si la section n'est pas un dict. */
 function sectionModifiable(cfg: Dict, cle: string): Dict {
-  if (!Object.hasOwn(cfg, cle)) poserCle(cfg, cle, {});
+  if (!Object.hasOwn(cfg, cle)) cfg[cle] = {};
   const s = cfg[cle];
   if (!estDict(s))
     throw new ErreurPython("TypeError", `'${nomTypePy(s)}' object does not support item assignment`);
@@ -226,7 +225,7 @@ async function definirAutorises(req: FastifyRequest): Promise<Dict> {
     return typeof p === "string" && nuage.has(p);
   });
   await modifierConfigJson((cfg) => {
-    poserCle(sectionModifiable(cfg, "llm"), "allowed_provider_types", permis);
+    sectionModifiable(cfg, "llm")["allowed_provider_types"] = permis;
   });
   auditer(req, "llm.allowed_providers.set", { allowed: permis });
   return { ok: true, allowed: permis };
@@ -291,7 +290,7 @@ async function changerMode(dep: DependancesAdminLlm, req: FastifyRequest): Promi
   config.LLM_SCHEDULING_MODE = mode;
   try {
     await modifierConfigJson((cfg) => {
-      poserCle(sectionModifiable(cfg, "llm"), "scheduling_mode", mode);
+      sectionModifiable(cfg, "llm")["scheduling_mode"] = mode;
     });
   } catch (e) {
     dep.journal.warn(
@@ -323,7 +322,7 @@ async function trafic(
     {
       calls: appels,
       count: appels.length,
-      enabled: veritePy(config.LLM_DEBUG_ENABLED),
+      enabled: config.LLM_DEBUG_ENABLED,
       max_entries: config.LLM_DEBUG_MAX_ENTRIES,
     },
     SANS_CACHE,

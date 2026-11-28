@@ -62,6 +62,54 @@ const V = JSON.parse(readFileSync(new URL("./vecteurs/admin-vue.json", import.me
   routes: ({ statut: number; corps: string; cache: string | null; sondes: number } | null)[];
 };
 
+/** Recorded fact steps read differently now (the facts read the typed settings and the remote backup's own reader): the facts that differ, and why. */
+const FACT_DIFFERENCES: Readonly<Record<number, readonly [Record<string, unknown>, string]>> = {
+  16: [
+    {
+      sauvegarde: '{"at": 1800000000.0, "remote_enabled": true, "remote_failed": false, "remote_error": ""}',
+    },
+    "backup.remote.timeout_sec that is not a number no longer hides the remote backup settings: they are read as the remote backup reads them",
+  ],
+  18: [
+    {
+      sauvegarde: '{"at": 1799996000.0, "remote_enabled": true, "remote_failed": false, "remote_error": ""}',
+    },
+    "a last_send.at that is not a number does not hide the remote backup settings: the remote backup reads the rest",
+  ],
+  20: [
+    {
+      sauvegarde: '{"at": 1799999999.0, "remote_enabled": false, "remote_failed": true, "remote_error": ""}',
+      securite: '{"https": false, "policy_empty": true, "admin_must_change": 1, "instance_named": false}',
+    },
+    "an error text that is a list reads as no error text, and an app_info.name that is not text is no name",
+  ],
+  22: [
+    {
+      sauvegarde: '{"at": 1799996000.0, "remote_enabled": false, "remote_failed": true, "remote_error": ""}',
+    },
+    "an error text that is not text reads as no error text instead of failing",
+  ],
+  24: [
+    {
+      sauvegarde: '{"at": 1799996000.0, "remote_enabled": false, "remote_failed": false, "remote_error": ""}',
+    },
+    "a last_send.at that is not a number no longer fails the fact: the remote backup reads its settings",
+  ],
+  28: [
+    { securite: '{"https": false, "policy_empty": true, "admin_must_change": 1, "instance_named": false}' },
+    "a security section that is not an object reads as the default policy: the fact answers instead of failing",
+  ],
+};
+
+/** Bodies of the log routes that read differently now: a log line whose filtered field is not readable is skipped, the other lines are listed (the listing used to fail whole, and the route answered no events). */
+const LOG_BODIES: Readonly<Record<number, string>> = {
+  22: '{"logs":[{"id":1.0,"message":"12:00:00 - INFO - m","level":"INFO"},{"id":2.5,"message":"x","level":"WARNING"}],"events":[{"ts":1799999950.0,"service":"main","level":"INFO","category":"http","message":"a"},{"ts":1799999960.0,"service":"Admin","level":"warning","category":"Admin","message":"b"},{"ts":1799999980.0,"service":"admin","level":"INFO","category":"auth","message":"d é"}],"filters_applied":{"limit":5000,"services":null,"levels":["info","Warning"],"categories":null,"since_ts":null},"available_services":["main","admin"],"available_levels":["DEBUG","INFO","WARNING","ERROR","CRITICAL"],"available_categories":["http","auth","admin","security","system","app"]}',
+  23: '{"logs":[{"id":1.0,"message":"12:00:00 - INFO - m","level":"INFO"},{"id":2.5,"message":"x","level":"WARNING"}],"events":[{"ts":1799999960.0,"service":"Admin","level":"warning","category":"Admin","message":"b"},{"ts":1799999980.0,"service":"admin","level":"INFO","category":"auth","message":"d é"}],"filters_applied":{"limit":500,"services":["ADMIN"],"levels":null,"categories":["admin","auth"],"since_ts":null},"available_services":["main","admin"],"available_levels":["DEBUG","INFO","WARNING","ERROR","CRITICAL"],"available_categories":["http","auth","admin","security","system","app"]}',
+  24: '{"logs":[{"id":1.0,"message":"12:00:00 - INFO - m","level":"INFO"},{"id":2.5,"message":"x","level":"WARNING"}],"events":[{"ts":1799999970.0,"service":"main","level":"ERROR","category":"app","message":"c","x":1.0},{"ts":1799999980.0,"service":"admin","level":"INFO","category":"auth","message":"d é"}],"filters_applied":{"limit":500,"services":null,"levels":null,"categories":null,"since_ts":1799999965.0},"available_services":["main","admin"],"available_levels":["DEBUG","INFO","WARNING","ERROR","CRITICAL"],"available_categories":["http","auth","admin","security","system","app"]}',
+  29: '{"logs":[{"id":1.0,"message":"12:00:00 - INFO - m","level":"INFO"},{"id":2.5,"message":"x","level":"WARNING"}],"events":[{"ts":1799999500.0,"service":"main","level":"DEBUG","category":"system","message":"ancien"}],"filters_applied":{"limit":500,"services":null,"levels":null,"categories":null,"since_ts":1.0},"available_services":["main","admin"],"available_levels":["DEBUG","INFO","WARNING","ERROR","CRITICAL"],"available_categories":["http","auth","admin","security","system","app"]}',
+  32: '{"logs":[{"id":1.0,"message":"12:00:00 - INFO - m","level":"INFO"},{"id":2.5,"message":"x","level":"WARNING"}],"events":[{"ts":1799999500.0,"service":"main","level":"DEBUG","category":"system","message":"ancien"}],"filters_applied":{"limit":500,"services":["main"],"levels":null,"categories":null,"since_ts":null},"available_services":["main","admin"],"available_levels":["DEBUG","INFO","WARNING","ERROR","CRITICAL"],"available_categories":["http","auth","admin","security","system","app"]}',
+};
+
 const MOTEURS = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as const);
 
 function sondesDe(sc: Scenario, compteur?: { n: number }): Sondes {
@@ -246,7 +294,8 @@ describe.each(MOTEURS)("vue d'ensemble : faits relus et routes (%s)", (moteur) =
             obtenu[cle] = { erreur: x.type };
           }
         }
-        expect(obtenu, `étape ${i}`).toEqual(V.faits[i]);
+        const sur = FACT_DIFFERENCES[i]?.[0];
+        expect(obtenu, `étape ${i}`).toEqual(sur === undefined ? V.faits[i] : { ...V.faits[i], ...sur });
       }
     }
   });
@@ -278,7 +327,7 @@ describe.each(MOTEURS)("vue d'ensemble : faits relus et routes (%s)", (moteur) =
           sondes: compteur.n - avant,
         },
         `étape ${i} : ${JSON.stringify(e)}`,
-      ).toEqual(V.routes[i]);
+      ).toEqual(LOG_BODIES[i] === undefined ? V.routes[i] : { ...V.routes[i], corps: LOG_BODIES[i] });
     }
   });
 

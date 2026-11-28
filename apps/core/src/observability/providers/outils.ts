@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/observability/providers/outils.ts — widgets des appels d'outils : taux d'erreur, volume, latence, échecs (shared_infra/observability/metrics/_v17_providers.py). */
-import { arrondiPy, floatPy, intPy, strPy, veritePy } from "@elpis/common";
+import { arrondiPy } from "@elpis/common";
 import { jsonGet } from "@elpis/db";
 
 import { journal } from "../../journal";
-import { entierOu, flt, fournisseur, maintenant } from "./base";
+import { storedAmount, storedCount, storedLabel } from "../figures-schema";
+import { flt, fournisseur, maintenant } from "./base";
 import type { Fournisseur } from "./base";
 
 const log = journal("metrics");
@@ -19,12 +20,8 @@ export function scopeLabelOutils(hours: number): string {
 }
 
 /** `_read_scope_hours` : la fenêtre passée telle quelle (sans liste blanche), 24 h à défaut. */
-export function readScopeHours(override: unknown): number {
-  if (override !== null && override !== undefined) {
-    const h = entierOu(override, Number.NaN);
-    if (!Number.isNaN(h)) return h;
-  }
-  return 24;
+export function readScopeHours(override: number | null | undefined): number {
+  return override !== null && override !== undefined && Number.isFinite(override) ? Math.trunc(override) : 24;
 }
 
 function couleurTaux(taux: number): string {
@@ -75,11 +72,11 @@ export function fournisseursOutils(): Fournisseur[] {
             [maintenant() - hours * 3600],
           );
           for (const [tool, st, n] of rows) {
-            const nom = veritePy(tool) ? strPy(tool) : "unknown";
-            const nombre = intPy(n);
+            const nom = storedLabel(tool, "unknown");
+            const nombre = storedCount(n, "tool call count");
             let seau = comptes.get(nom);
             if (seau === undefined) comptes.set(nom, (seau = { ok: 0, error: 0, total: 0 }));
-            if ((veritePy(st) ? st : "ok") === "error") seau.error += nombre;
+            if (storedLabel(st, "ok") === "error") seau.error += nombre;
             else seau.ok += nombre;
             seau.total += nombre;
           }
@@ -140,7 +137,7 @@ export function fournisseursOutils(): Fournisseur[] {
           datasets: [
             {
               label: `appels / ${scopeLabelOutils(hours)}`,
-              data: rows.map((r) => intPy(r[1])),
+              data: rows.map((r) => storedCount(r[1], "tool call count")),
               backgroundColor: "#3B82F6",
             },
           ],
@@ -178,7 +175,7 @@ export function fournisseursOutils(): Fournisseur[] {
         } catch (e) {
           log.warn(`[v17/tool_call_latency] query failed: ${message(e)}`);
         }
-        const moyennes = rows.map((r) => arrondiPy(floatPy(r[1]), 1));
+        const moyennes = rows.map((r) => arrondiPy(storedAmount(r[1], "tool latency"), 1));
         return {
           labels: rows.map((r) => r[0]),
           datasets: [
@@ -190,8 +187,8 @@ export function fournisseursOutils(): Fournisseur[] {
           ],
           tooltips: rows.map((r) => ({
             tool: r[0],
-            avg_ms: flt(arrondiPy(floatPy(r[1]), 1)),
-            calls: intPy(r[2]),
+            avg_ms: flt(arrondiPy(storedAmount(r[1], "tool latency"), 1)),
+            calls: storedCount(r[2], "tool call count"),
           })),
           scope_hours: hours,
           scopes_available: [...AVAILABLE_SCOPES_HOURS],
@@ -214,7 +211,7 @@ export function fournisseursOutils(): Fournisseur[] {
             "SELECT COUNT(*) FROM tool_call_metrics WHERE ts > ? AND status != 'success'",
             [maintenant() - hours * 3600],
           );
-          n = intPy(r?.[0]);
+          n = storedCount(r?.[0], "tool failure count");
         } catch (e) {
           log.warn(`[v17/kpi_tool_failures] query failed: ${message(e)}`);
         }

@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/turn/journal-etapes.ts — ce que le direct montre d'un tour à outils et que la `tool_history` ne garde pas (durée, réflexion, capture, arrêt de chaque étape, réflexion finale), enregistré avec le message (`tool_meta`). */
-import { estDict, strPy, safeSlice } from "@elpis/common";
+import { estDict, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
+
+import { textOf } from "./fields";
 
 export const PREFIXE_CAPTURE = "/api/playwright/screenshot/";
 const ETAPES_MAX = 500;
@@ -14,9 +16,7 @@ const entierPositif = (v: unknown): number | null =>
 /** Appel rendu hors liste par le direct (délégation, mémoire modifiée, tâches) : la réflexion en cours reste au message. */
 function reflexionGardee(nom: string, args: unknown): boolean {
   if (nom === "task" || nom === "todowrite") return true;
-  return (
-    nom === "memory" && estDict(args) && MUTANTS_MEMOIRE.includes(strPy(args["action"] ?? "").toLowerCase())
-  );
+  return nom === "memory" && estDict(args) && MUTANTS_MEMOIRE.includes(textOf(args["action"]).toLowerCase());
 }
 
 export class JournalEtapes {
@@ -37,7 +37,7 @@ export class JournalEtapes {
         this.penseeDebut = this.penseeFin = null;
         this.apresAppel = false;
       }
-      const texte = strPy(ev["text"] ?? "");
+      const texte = textOf(ev["text"]);
       this.pensee = t === "thinking_content" ? texte : this.pensee + texte;
       this.penseeDebut ??= maintenant;
       this.penseeFin = null;
@@ -54,7 +54,7 @@ export class JournalEtapes {
     // Outil rendu hors liste (tâches, mémoire, sous-agent) : la réflexion lui est aussi notée et reste en attente.
     if (this.pensee) {
       Object.assign(entree, this.reflexion(maintenant));
-      if (!reflexionGardee(strPy(ev["name"] ?? ""), ev["args"])) {
+      if (!reflexionGardee(textOf(ev["name"]), ev["args"])) {
         this.pensee = "";
         this.penseeDebut = this.penseeFin = null;
       }
@@ -147,16 +147,16 @@ export function fusionnerMetaOutils(prec: unknown, suite: unknown): Dict | null 
 }
 
 /** Erreur d'un tour en échec, gardée sur son message : texte, détail technique, genre. */
-export function erreurPourMessage(texte: unknown, detail: unknown, kind: unknown): Dict {
+export function erreurPourMessage(texte: string, detail: string, kind: string): Dict {
   return {
-    text: safeSlice(strPy(texte ?? ""), 0, 2000),
-    detail: safeSlice(strPy(detail ?? ""), 0, 4000),
-    kind: safeSlice(strPy(kind ?? ""), 0, 40),
+    text: safeSlice(texte, 0, 2000),
+    detail: safeSlice(detail, 0, 4000),
+    kind: safeSlice(kind, 0, 40),
   };
 }
 
 /** Erreur persistée validée (elle revient du client) ; `null` sinon. */
 export function erreurPropre(brut: unknown): Dict | null {
   if (!estDict(brut) || typeof brut["text"] !== "string" || !brut["text"]) return null;
-  return erreurPourMessage(brut["text"], brut["detail"], brut["kind"]);
+  return erreurPourMessage(brut["text"], textOf(brut["detail"]), textOf(brut["kind"]));
 }

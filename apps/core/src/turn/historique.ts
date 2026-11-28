@@ -1,37 +1,25 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/turn/historique.ts — l'historique du chat entre le client, la base et le modèle : normalisation du payload, champs portés par les messages, greffe d'un tour stoppé, « Continuer », expansion vers le format OpenAI (chatbot_app/turn/history.py). */
-import {
-  BLANC_PY,
-  egalPy,
-  estDict,
-  floatPy,
-  FlottantPy,
-  intPy,
-  motifPy,
-  strPy,
-  texteOu,
-  veritePy,
-  safeSlice,
-} from "@elpis/common";
+import { BLANC_PY, egalPy, estDict, FlottantPy, motifPy, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { neutraliserMarqueursTour } from "@elpis/security";
 
 import { clipResumeThinking, RESUME_AFTER_THINK_INSTRUCTION } from "../loop/reprise-raisonnement";
 import { AppelsParId, mergeUserSuffix, pruneKey, userSuffixSig } from "../context/elagage";
+import { isEmptyContent, partText, resultId, roleOf, toolCallsOf } from "../context/history-message";
 import { copyFields } from "../images/messages";
 import { fusionnerSourcesRag, sourcesRagPropres } from "../rag/sources-message";
+import { nonEmptyList, nonEmptyText } from "./fields";
 import { erreurPropre, fusionnerMetaOutils, metaOutilsPropre } from "./journal-etapes";
 
-/** `_msg_text` : texte d'un contenu, parts `text` d'un contenu multimodal jointes par une espace. */
+/** `_msg_text`: text of a content, the texts of the `text` parts of a list joined by a space; any other value holds no text. */
 export function msgText(contenu: unknown): string {
-  if (contenu === null || contenu === undefined) return "";
   if (typeof contenu === "string") return contenu;
-  if (Array.isArray(contenu))
-    return contenu
-      .filter((p) => estDict(p) && p["type"] === "text")
-      .map((p) => strPy((p as Dict)["text"] ?? ""))
-      .join(" ");
-  return strPy(contenu);
+  if (!Array.isArray(contenu)) return "";
+  return contenu
+    .filter((p) => estDict(p) && p["type"] === "text")
+    .map((p) => partText(p) ?? "")
+    .join(" ");
 }
 
 /** Texte du DERNIER message utilisateur (multimodal compris), `""` sans question. */
@@ -55,9 +43,11 @@ export function recentUserText(messages: unknown, k = 3): string {
   return textes.join("\n");
 }
 
+/** A number of a decoded message: a whole float comes as its wrapper. */
 function nombre(v: unknown): number | null {
-  return typeof v === "number" || v instanceof FlottantPy ? floatPy(v) : null;
+  return typeof v === "number" ? v : v instanceof FlottantPy ? v.valeur : null;
 }
+
 
 const estEntier = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v);
 
@@ -97,7 +87,9 @@ const RESUME_ANSWER =
 
 /** Consigne de reprise selon la nature du dernier assistant (réponse entamée ou raisonnement seul). */
 export function resumeInstruction(contenu: unknown): string {
-  return THINK_ONLY_RE.test(texteOu(contenu, "")) ? RESUME_AFTER_THINK_INSTRUCTION : RESUME_ANSWER;
+  return THINK_ONLY_RE.test(typeof contenu === "string" ? contenu : "")
+    ? RESUME_AFTER_THINK_INSTRUCTION
+    : RESUME_ANSWER;
 }
 
 /** « Continuer » : texte joint à la consigne de reprise qui clôt les messages (ajoutée par `expandHistoryForLlm`, jamais enregistrée) ; sans elle (préremplissage natif), rien : l'historique n'est jamais réécrit. */
@@ -113,26 +105,31 @@ export function joindreALaReprise(msgs: Dict[], texte: string): boolean {
 export function toolEntrySigs(h: unknown): Set<string> {
   const sigs = new Set<string>();
   if (!estDict(h)) return sigs;
-  if (h["role"] === "assistant" && veritePy(h["tool_calls"])) {
-    for (const tc of Array.isArray(h["tool_calls"]) ? h["tool_calls"] : []) {
+  const role = roleOf(h);
+  if (role === "assistant") {
+    const calls = toolCallsOf(h);
+    for (const tc of Array.isArray(calls) ? calls : []) {
       if (!estDict(tc)) continue;
       const fn = estDict(tc["function"]) ? tc["function"] : {};
       sigs.add(
-        JSON.stringify([
-          "tc",
-          cle(tc["id"]),
-          cle(fn["name"]),
-          safeSlice(texteOu(fn["arguments"], ""), 0, 80),
-        ]),
+        JSON.stringify(["tc", cle(tc["id"]), cle(fn["name"]), safeSlice(entryText(fn["arguments"]), 0, 80)]),
       );
     }
-  } else if (h["role"] === "tool")
-    sigs.add(JSON.stringify(["tr", cle(h["tool_call_id"]), safeSlice(texteOu(h["content"], ""), 0, 80)]));
+  } else if (role === "tool")
+    sigs.add(JSON.stringify(["tr", cle(h["tool_call_id"]), safeSlice(entryText(h["content"]), 0, 80)]));
   return sigs;
 }
 
 function cle(v: unknown): unknown {
-  return v === undefined ? null : v instanceof FlottantPy ? floatPy(v) : v;
+  return v === undefined ? null : v instanceof FlottantPy ? v.valeur : v;
+}
+
+/** Text an entry is compared by: its text, or the JSON of a structured value (object arguments of older histories, parts). */
+function entryText(v: unknown): string {
+  if (typeof v === "string") return v;
+  if (v === null || v === undefined) return "";
+  const json = JSON.stringify(v, (_k, x: unknown) => (typeof x === "bigint" ? String(x) : x));
+  return json ?? "";
 }
 
 // ── Fichiers modifiés, jalons de compaction, segments d'un « Continuer » ──────
@@ -228,17 +225,16 @@ export function compactionPourMessage(c: Dict): Dict {
 
 function roundsDOutils(toolHistory: unknown): number {
   if (!Array.isArray(toolHistory)) return 0;
-  return toolHistory.filter((h) => estDict(h) && h["role"] === "assistant" && veritePy(h["tool_calls"]))
-    .length;
+  return toolHistory.filter((h) => roleOf(h) === "assistant" && Array.isArray(toolCallsOf(h))).length;
 }
 
 /** « Continuer » : `task_runs`, exécutions, jalons et images du segment tronqué EN TÊTE de ceux de la continuation ; mute `msg`. */
 export function mergePrevSegmentLists(prev: Dict, msg: Dict): void {
-  if (veritePy(prev["tool_history_delta"]) && Array.isArray(msg["compactions"])) {
+  if (prev["tool_history_delta"] === true && Array.isArray(msg["compactions"])) {
     const dec = roundsDOutils(prev["tool_history"]);
     if (dec)
       msg["compactions"] = (msg["compactions"] as unknown[]).map((c) =>
-        estDict(c) ? { ...c, round: intPy(veritePy(c["round"]) ? c["round"] : 0) + dec } : c,
+        estDict(c) ? { ...c, round: (typeof c["round"] === "number" ? c["round"] : 0) + dec } : c,
       );
   }
   const [pAnc, pNeuf] = [prev["pruned"], msg["pruned"]];
@@ -266,7 +262,7 @@ export function mergePrevSegmentLists(prev: Dict, msg: Dict): void {
 /** Tronc + delta de la continuation, concaténés ; delta seulement si aucun segment cumulatif (legacy) n'y entre. */
 export function mergeContinueToolHistory(prev: Dict, contHist: unknown, contIsDelta: boolean): Dict {
   const prevHist = Array.isArray(prev["tool_history"]) ? (prev["tool_history"] as unknown[]) : [];
-  const prevDelta = veritePy(prev["tool_history_delta"]);
+  const prevDelta = prev["tool_history_delta"] === true;
   const cont = Array.isArray(contHist) ? (contHist as unknown[]) : [];
   const merged = [...prevHist, ...cont];
   if (!merged.length) return {};
@@ -280,18 +276,19 @@ export function mergeContinueToolHistory(prev: Dict, contHist: unknown, contIsDe
 
 const CLIENT_ROLES = ["user", "assistant", "system", "tool", "notice"];
 const NOTICE_FIELDS = ["kind", "ts", "round", "tokens_after", "summary"];
-const GRAFT_KEYS = [
-  "tool_history",
-  "tool_history_delta",
-  "task_runs",
-  "resume_thinking",
-  "thinkingTruncated",
-  "run_ids",
-  "compactions",
-  "tool_images",
-  "rag_sources",
-  "tool_meta",
-  "error",
+/** Fields grafted back onto a truncated assistant message, each with the form its writers give it. */
+const GRAFT_FIELDS: readonly (readonly [string, (v: unknown) => boolean])[] = [
+  ["tool_history", nonEmptyList],
+  ["tool_history_delta", (v) => v === true],
+  ["task_runs", nonEmptyList],
+  ["resume_thinking", nonEmptyText],
+  ["thinkingTruncated", (v) => v === true],
+  ["run_ids", nonEmptyList],
+  ["compactions", nonEmptyList],
+  ["tool_images", nonEmptyList],
+  ["rag_sources", nonEmptyList],
+  ["tool_meta", estDict],
+  ["error", estDict],
 ];
 
 /** Recolle aux assistants TRONQUÉS du payload l'état d'outils que seule la base connaît (même position, même question, même texte) ; rend le nombre de messages complétés. */
@@ -303,9 +300,10 @@ export function graftStoppedTurnState(filtres: Dict[], persistables: Dict[], dbM
     if (i === 0) continue;
     const m = filtres[i]!;
     const d: unknown = dbMsgs[i];
-    if (!(estDict(d) && m["role"] === "assistant" && d["role"] === "assistant" && veritePy(d["isTruncated"])))
+    if (!(estDict(d) && m["role"] === "assistant" && d["role"] === "assistant" && d["isTruncated"] === true))
       continue;
-    if (veritePy(m["tool_history"]) || !(veritePy(d["tool_history"]) || veritePy(d["task_runs"]))) continue;
+    if (nonEmptyList(m["tool_history"]) || !(nonEmptyList(d["tool_history"]) || nonEmptyList(d["task_runs"])))
+      continue;
     const prevC = filtres[i - 1]!;
     const prevD: unknown = dbMsgs[i - 1];
     if (!(estDict(prevD) && egalPy(prevC["role"] ?? null, prevD["role"] ?? null))) continue;
@@ -320,7 +318,7 @@ export function graftStoppedTurnState(filtres: Dict[], persistables: Dict[], dbM
     ))
       continue;
     const ajout: Dict = {};
-    for (const k of GRAFT_KEYS) if (veritePy(d[k]) && !veritePy(m[k])) ajout[k] = d[k];
+    for (const [k, holds] of GRAFT_FIELDS) if (holds(d[k]) && !holds(m[k])) ajout[k] = d[k];
     if (!Object.keys(ajout).length) continue;
     if (!("isTruncated" in ajout)) ajout["isTruncated"] = true;
     filtres[i] = { ...m, ...ajout };
@@ -336,7 +334,12 @@ export function greffeSourcesRag(persistables: Dict[], dbMsgs: unknown): number 
   let n = 0;
   persistables.forEach((m, i) => {
     const d: unknown = dbMsgs[i];
-    if (m["role"] !== "assistant" || veritePy(m["rag_sources"]) || !estDict(d) || d["role"] !== "assistant")
+    if (
+      m["role"] !== "assistant" ||
+      nonEmptyList(m["rag_sources"]) ||
+      !estDict(d) ||
+      d["role"] !== "assistant"
+    )
       return;
     if (!egalPy(m["content"] ?? null, d["content"] ?? null)) return;
     const sources = sourcesRagPropres(d["rag_sources"]);
@@ -359,21 +362,18 @@ export function normalizeClientMessages(messages: unknown): [Dict[], Dict[]] {
   const persistables: Dict[] = [];
   for (const m of filtres) {
     const mm: Dict = { role: m["role"], content: "content" in m ? m["content"] : "" };
-    if (veritePy(m["tool_history"])) {
+    if (nonEmptyList(m["tool_history"])) {
       mm["tool_history"] = m["tool_history"];
-      if (veritePy(m["tool_history_delta"])) mm["tool_history_delta"] = true;
+      if (m["tool_history_delta"] === true) mm["tool_history_delta"] = true;
     }
-    if (veritePy(m["thinking"])) mm["thinking"] = m["thinking"];
-    if (typeof m["resume_thinking"] === "string" && m["resume_thinking"])
-      mm["resume_thinking"] = m["resume_thinking"];
-    if (veritePy(m["thinkingTruncated"])) mm["thinkingTruncated"] = true;
-    if (veritePy(m["images"])) mm["images"] = m["images"];
-    const fcl = veritePy(m["files_changed"]) ? fcList(m) : [];
+    if (nonEmptyText(m["thinking"])) mm["thinking"] = m["thinking"];
+    if (nonEmptyText(m["resume_thinking"])) mm["resume_thinking"] = m["resume_thinking"];
+    if (m["thinkingTruncated"] === true) mm["thinkingTruncated"] = true;
+    if (nonEmptyList(m["images"])) mm["images"] = m["images"];
+    const fcl = fcList(m);
     if (fcl.length) mm["files_changed"] = fcl;
-    if (veritePy(m["task_runs"])) {
-      const runs = taskRunsForPersist(m["task_runs"]);
-      if (runs.length) mm["task_runs"] = runs;
-    }
+    const runs = taskRunsForPersist(m["task_runs"]);
+    if (runs.length) mm["task_runs"] = runs;
     if (Array.isArray(m["run_ids"])) {
       const rids = (m["run_ids"] as unknown[])
         .filter((r): r is string => typeof r === "string" && r.length > 0 && r.length <= 64)
@@ -444,8 +444,8 @@ function resultatRejoue(contenu: unknown): unknown {
   );
 }
 
-function suiteDeReprise(rt: unknown, resumeNative: boolean): Dict[] {
-  const clip = clipResumeThinking(strPy(rt));
+function suiteDeReprise(rt: string, resumeNative: boolean): Dict[] {
+  const clip = clipResumeThinking(rt);
   if (resumeNative) return [{ role: "assistant", content: "", reasoning_content: clip }];
   return [
     { role: "assistant", content: "<think>\n" + clip + "\n</think>" },
@@ -470,14 +470,17 @@ export function expandHistoryForLlm(messages: Dict[], o: OptionsExpansion = {}):
   let dernier = messages.length - 1;
   while (dernier >= 0 && (messages[dernier] ?? {})["role"] === "notice") dernier -= 1;
   const reprise = (contenu: unknown, m: Dict): void => {
-    const c = veritePy(contenu) ? strPy(contenu).trim() : "";
-    if (c && c !== CANCEL_PLACEHOLDER) {
+    const prose =
+      typeof contenu === "string"
+        ? contenu.trim() !== "" && contenu.trim() !== CANCEL_PLACEHOLDER
+        : nonEmptyList(contenu);
+    const resume = m["resume_thinking"];
+    if (prose) {
       out.push(
         { role: "assistant", content: contenu },
         { role: "user", content: resumeInstruction(contenu) },
       );
-    } else if (veritePy(m["resume_thinking"]))
-      out.push(...suiteDeReprise(m["resume_thinking"], o.resumeNative ?? false));
+    } else if (nonEmptyText(resume)) out.push(...suiteDeReprise(resume, o.resumeNative ?? false));
   };
   messages.forEach((m, i) => {
     const role = m["role"];
@@ -486,7 +489,7 @@ export function expandHistoryForLlm(messages: Dict[], o: OptionsExpansion = {}):
     const hist = m["tool_history"];
     if (role === "assistant" && Array.isArray(hist) && hist.length) {
       let debut = 0;
-      if (!veritePy(m["tool_history_delta"])) {
+      if (m["tool_history_delta"] !== true) {
         for (const [k, h] of hist.entries()) {
           const sigs = toolEntrySigs(h);
           if (!sigs.size) continue;
@@ -506,9 +509,9 @@ export function expandHistoryForLlm(messages: Dict[], o: OptionsExpansion = {}):
         const e: Dict = { role: hr };
         if ("content" in h)
           e["content"] = hr === "tool" ? resultatRejoue(h["content"] ?? null) : (h["content"] ?? null);
-        if (hr === "assistant" && veritePy(h["tool_calls"])) e["tool_calls"] = h["tool_calls"];
+        if (hr === "assistant" && Array.isArray(toolCallsOf(h))) e["tool_calls"] = h["tool_calls"];
         appels.noter(h);
-        if (hr === "tool" && veritePy(h["tool_call_id"])) {
+        if (hr === "tool" && resultId(h) !== null) {
           e["tool_call_id"] = h["tool_call_id"];
           if (pruned.size) {
             const cle = pruneKey(h);
@@ -519,7 +522,7 @@ export function expandHistoryForLlm(messages: Dict[], o: OptionsExpansion = {}):
         for (const s of toolEntrySigs(h)) vues.add(s);
       }
       if (isContinue && i === dernier) reprise(contenu, m);
-      else if (veritePy(contenu)) out.push({ role: "assistant", content: contenu });
+      else if (!isEmptyContent(contenu)) out.push({ role: "assistant", content: contenu });
       return;
     }
     if (isContinue && i === dernier && role === "assistant") {
@@ -528,7 +531,8 @@ export function expandHistoryForLlm(messages: Dict[], o: OptionsExpansion = {}):
     }
     if (role === "user" && avecSuffixes && (i < derniereQuestion || isContinue)) {
       const sig = userSuffixSig(rangQuestion, contenu);
-      if (Object.hasOwn(suffixes, sig)) contenu = mergeUserSuffix(contenu, suffixes[sig] as string);
+      const suffix = Object.hasOwn(suffixes, sig) ? suffixes[sig] : undefined;
+      if (typeof suffix === "string") contenu = mergeUserSuffix(contenu, suffix);
     }
     if (role === "user") rangQuestion += 1;
     out.push({ role, content: contenu ?? null });

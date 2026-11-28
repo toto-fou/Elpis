@@ -1,19 +1,11 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/observability/usage-registre.ts — registre d'usage LLM, une ligne par tour : écriture best-effort, agrégats bornés dans le temps, purge (shared_infra/observability/usage_store.py). */
-import {
-  arrondiPy,
-  estErreurPython,
-  FlottantPy,
-  floatPy,
-  intPy,
-  strPy,
-  veritePy,
-  safeSlice,
-} from "@elpis/common";
+import { arrondiPy, FlottantPy, safeSlice } from "@elpis/common";
 import { greatest } from "@elpis/db";
 import type { Dialecte, Executeur, Ligne, Valeur } from "@elpis/db";
 
 import { journal } from "../journal";
+import { storedCount, storedFigure } from "./figures-schema";
 
 const log = journal("usage");
 
@@ -44,16 +36,9 @@ export function metricExpr(metrique: string, d: Dialecte): string | undefined {
   return Object.hasOwn(exprs, metrique) ? exprs[metrique] : undefined;
 }
 
-/** `_int` : `int(v or 0)` borné à zéro, une valeur illisible vaut 0. */
+/** A count of tokens, turns or milliseconds: the stored or reported figure's integer part, 0 when it is absent, unreadable or negative. */
 export function entierPositif(v: unknown): number {
-  let n: number;
-  try {
-    n = intPy(veritePy(v) ? v : 0);
-  } catch (e) {
-    if (estErreurPython(e, "TypeError", "ValueError")) return 0;
-    throw e;
-  }
-  return n > 0 ? n : 0;
+  return Math.max(0, storedCount(v, "usage count"));
 }
 
 export interface Decoupe {
@@ -104,33 +89,29 @@ export function tokenBreakdown(
 }
 
 export interface LigneUsage {
-  userId?: unknown;
+  userId?: number | null;
   source?: string | null;
-  originId?: unknown;
-  parentId?: unknown;
-  model?: unknown;
-  connector?: unknown;
-  path?: unknown;
-  inputTokens?: unknown;
-  outputTokens?: unknown;
-  submittedTokens?: unknown;
-  thinkingTokens?: unknown;
-  toolTokens?: unknown;
-  cacheReadTokens?: unknown;
-  cacheCreationTokens?: unknown;
-  durationMs?: unknown;
-  iterations?: unknown;
+  originId?: string | null;
+  parentId?: string | null;
+  model?: string | null;
+  connector?: string | null;
+  path?: string | null;
+  inputTokens?: number | null;
+  outputTokens?: number | null;
+  submittedTokens?: number | null;
+  thinkingTokens?: number | null;
+  toolTokens?: number | null;
+  cacheReadTokens?: number | null;
+  cacheCreationTokens?: number | null;
+  durationMs?: number | null;
+  iterations?: number | null;
   status?: string | null;
-  errorKind?: unknown;
+  errorKind?: string | null;
   ts?: number | null;
-  runId?: unknown;
+  runId?: string | null;
   /** Requêtes au moteur dont il a rapporté le cache, et celles dont une part de l'entrée en venait. */
-  cacheReportedCalls?: unknown;
-  cacheHitCalls?: unknown;
-}
-
-function texte(v: unknown): string {
-  return veritePy(v) ? strPy(v) : "";
+  cacheReportedCalls?: number | null;
+  cacheHitCalls?: number | null;
 }
 
 /** `record_usage` : un tour sans jeton ni erreur n'est pas enregistré ; best-effort, faux au lieu de lever. */
@@ -142,13 +123,8 @@ export async function recordUsage(x: Executeur, l: LigneUsage): Promise<boolean>
     : entierPositif(l.thinkingTokens ?? 0);
   const st = (l.status || "ok").trim() || "ok";
   if (inT === 0 && outT === 0 && st === "ok") return false;
-  let uid: number | null;
-  try {
-    uid = l.userId === null || l.userId === undefined ? null : intPy(l.userId);
-  } catch (e) {
-    if (!estErreurPython(e, "TypeError", "ValueError")) throw e;
-    uid = null;
-  }
+  const id = storedFigure(l.userId, "user id");
+  const uid = id === undefined ? null : Math.trunc(id);
   try {
     await x.run(
       "INSERT INTO usage_events(ts, user_id, source, origin_id, parent_id, model, connector, path, " +
@@ -156,14 +132,14 @@ export async function recordUsage(x: Executeur, l: LigneUsage): Promise<boolean>
         "cache_creation_tokens, duration_ms, iterations, status, error_kind, run_id, tool_tokens, " +
         "cache_reported_calls, cache_hit_calls) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
       [
-        floatPy(l.ts ?? Date.now() / 1000),
+        l.ts ?? Date.now() / 1000,
         uid,
         (l.source || "unknown").trim() || "unknown",
-        texte(l.originId),
-        texte(l.parentId),
-        texte(l.model),
-        texte(l.connector),
-        texte(l.path),
+        l.originId || "",
+        l.parentId || "",
+        l.model || "",
+        l.connector || "",
+        l.path || "",
         inT,
         outT,
         entierPositif(l.submittedTokens ?? 0),
@@ -173,8 +149,8 @@ export async function recordUsage(x: Executeur, l: LigneUsage): Promise<boolean>
         entierPositif(l.durationMs ?? 0),
         entierPositif(l.iterations ?? 0),
         st,
-        safeSlice(texte(l.errorKind), 0, 120),
-        safeSlice(texte(l.runId), 0, 191),
+        safeSlice(l.errorKind ?? "", 0, 120),
+        safeSlice(l.runId ?? "", 0, 191),
         Math.min(entierPositif(l.toolTokens ?? 0), inT),
         entierPositif(l.cacheReportedCalls ?? 0),
         Math.min(entierPositif(l.cacheHitCalls ?? 0), entierPositif(l.cacheReportedCalls ?? 0)),
@@ -196,10 +172,10 @@ function clauseWhere(
   filtres: FiltresUsage,
 ): [string, Valeur[]] {
   const sql = ["ts > ?"];
-  const params: Valeur[] = [floatPy(since)];
+  const params: Valeur[] = [since];
   if (until !== null && until !== undefined) {
     sql.push("ts <= ?");
-    params.push(floatPy(until));
+    params.push(until);
   }
   for (const [cle, val] of Object.entries(filtres)) {
     if (val === null || val === undefined || !Object.hasOwn(GROUP_COLUMNS, cle)) continue;
@@ -213,10 +189,6 @@ function clauseWhere(
     }
   }
   return [sql.join(" AND "), params];
-}
-
-function entier(v: unknown): number {
-  return intPy(veritePy(v) ? v : 0);
 }
 
 /** `usage_totals` : tokens, tours, échecs, cache et durée sur la fenêtre, plus total, réponse et entrée utile dérivés. */
@@ -243,7 +215,8 @@ export async function usageTotals(
     params,
   );
   const out: Ligne = { ...(row ?? {}) };
-  const lu = (cle: string): number => entier(Object.hasOwn(out, cle) ? out[cle] : 0);
+  const lu = (cle: string): number =>
+    storedCount(Object.hasOwn(out, cle) ? out[cle] : null, `usage total ${cle}`);
   out["total_tokens"] = lu("input_tokens") + lu("output_tokens");
   out["response_tokens"] = Math.max(0, lu("output_tokens") - lu("thinking_tokens"));
   out["input_new_tokens"] = Math.max(0, lu("input_tokens") - lu("cache_read_tokens"));
@@ -259,9 +232,9 @@ export async function usageCacheTotals(
 ): Promise<{ cache_read_tokens: number; cache_creation_tokens: number; input_total: number }> {
   const t = await usageTotals(x, since, until, filtres);
   return {
-    cache_read_tokens: entier(t["cache_read_tokens"]),
-    cache_creation_tokens: entier(t["cache_creation_tokens"]),
-    input_total: entier(t["input_tokens"]),
+    cache_read_tokens: storedCount(t["cache_read_tokens"]),
+    cache_creation_tokens: storedCount(t["cache_creation_tokens"]),
+    input_total: storedCount(t["input_tokens"]),
   };
 }
 
@@ -291,7 +264,7 @@ export async function usageGroup(
                    COALESCE(SUM(CASE WHEN status != 'ok' THEN 1 ELSE 0 END), 0) AS failures
             FROM usage_events WHERE ${where}
             GROUP BY ${col} ORDER BY value DESC LIMIT ?`,
-    [...params, Math.max(1, intPy(o.limit ?? 10))],
+    [...params, Math.max(1, Math.trunc(o.limit ?? 10))],
   );
 }
 
@@ -305,11 +278,11 @@ export async function deleteUsageEvents(
   const params: Valeur[] = [];
   if (fromTs !== null) {
     sql.push("ts >= ?");
-    params.push(floatPy(fromTs));
+    params.push(fromTs);
   }
   if (toTs !== null) {
     sql.push("ts <= ?");
-    params.push(floatPy(toTs));
+    params.push(toTs);
   }
   const r = await x.run(`DELETE FROM usage_events WHERE ${sql.join(" AND ")}`, params);
   return r.changes || 0;

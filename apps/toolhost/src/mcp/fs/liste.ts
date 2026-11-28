@@ -35,6 +35,7 @@ import {
 import { suffixe } from "./code";
 import { decoderPy } from "./codecs";
 import { errFs, estValueError } from "./edition";
+import type { ListFilesArguments } from "./fs-arguments-schema";
 import { MAX_GREP } from "./lecture";
 import { cleParcours, comparerCles, encodageBom, estTexte } from "./texte";
 
@@ -46,24 +47,6 @@ export const DEFAULT_DEP_EXCLUDES = [
   "node_modules", "site-packages", "dist-info", "__pycache__", ".venv", "venv", ".tox", ".nox",
   ".mypy_cache", ".pytest_cache", ".ruff_cache", ".gradle", "vendor", "target",
 ] as const; // prettier-ignore
-
-/** Arguments validés de `list_files`. */
-export interface ArgsListe {
-  readonly path: string;
-  readonly pattern: string;
-  readonly search_text: string;
-  readonly recursive: boolean;
-  readonly ignore_case: boolean;
-  readonly max_results: number;
-  readonly details: boolean;
-  readonly exclude: readonly string[];
-  readonly sort_by: string;
-  readonly include_hidden: boolean;
-  readonly summary: boolean;
-  readonly cursor: string;
-  readonly since: string;
-  readonly include_git_status: boolean;
-}
 
 const DUREE = new RegExp(`^(\\p{Nd}+)${BLANC_PY}*([smhdw])$`, "u");
 const UNITES: Readonly<Record<string, number>> = { s: 1, m: 60, h: 3600, d: 86400, w: 604800 };
@@ -176,7 +159,7 @@ function lienDe(e: Dict): Dict {
 }
 
 /** `list_files` : enfants d'un dossier (ou arbre), glob, grep, ou métadonnées d'un fichier. */
-export async function listFiles(a: ArgsListe, ctx: ContexteAppel): Promise<Dict> {
+export async function listFiles(a: ListFilesArguments, ctx: ContexteAppel): Promise<Dict> {
   const username = getUsername(ctx);
   let relRacine = "";
   let espace: Espace | null = null;

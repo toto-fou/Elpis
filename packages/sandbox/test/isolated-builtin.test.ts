@@ -8,13 +8,8 @@ import { brancherJournal } from "@elpis/common";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import {
-  chargerConfigBac,
-  netcfgHash,
-  oublierSignalements,
-  profilParId,
-  profilReseauDepuis,
-} from "../src/index";
+import { chargerConfigBac, netcfgHash, oublierSignalements, profilParId } from "../src/index";
+import { profilReseauDepuis } from "../src/test";
 
 const OPEN_ISOLATED = {
   id: "isolated",

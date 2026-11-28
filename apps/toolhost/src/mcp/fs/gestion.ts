@@ -26,18 +26,8 @@ import {
   strErreur,
 } from "./acces";
 import { errFs, estValueError } from "./edition";
+import type { ManageFilesArguments } from "./fs-arguments-schema";
 import { MAX_WALK } from "./liste";
-
-/** Arguments validés de `manage_files`. */
-export interface ArgsGestion {
-  readonly action: string;
-  readonly path: string;
-  readonly dest: string;
-  readonly recursive: boolean;
-  readonly paths: readonly string[];
-  readonly overwrite: boolean;
-  readonly dry_run: boolean;
-}
 
 type Instantane = [string, Buffer | typeof TOO_BIG][];
 
@@ -52,7 +42,7 @@ function genre(e: Dict): string {
 }
 
 /** `manage_files`. */
-export async function manageFiles(a: ArgsGestion, ctx: ContexteAppel): Promise<Dict> {
+export async function manageFiles(a: ManageFilesArguments, ctx: ContexteAppel): Promise<Dict> {
   const username = getUsername(ctx);
   let rel = "";
   try {

@@ -9,11 +9,11 @@ import {
   SCOPE_LOCAL_TOOLS,
 } from "@elpis/mcp-tools";
 import type {
-  DefinitionOutil,
   DefinitionRessource,
   FamilleAEnregistrer,
   JetonAcces,
   OptionsServeur,
+  ToolDefinition,
 } from "@elpis/mcp-tools";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 
@@ -52,7 +52,7 @@ export function serviceEnProcessus(): ServiceMcpHttp | null {
 /** Famille du compte portée en TS (B3-05 et suivants) : enregistrée sur le serveur du process. */
 export function enregistrerFamilleEnProcessus(
   famille: string,
-  outils: readonly DefinitionOutil[],
+  outils: readonly ToolDefinition[],
   ressources: readonly DefinitionRessource[] = [],
 ): boolean {
   if (serveur === null) throw new Error("serveur MCP en processus absent (composition de main)");

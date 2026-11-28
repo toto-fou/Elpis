@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/observability/metriques-evenements.ts — table `metric_events` : écriture best-effort d'un événement, compte rattaché par son nom, purge de rétention (shared_infra/db/_connection.py). */
-import { bestEffort, intPy, pyJsonDumps, veritePy } from "@elpis/common";
+import { bestEffort, pyJsonDumps } from "@elpis/common";
 import type { Executeur } from "@elpis/db";
 
 import { journal } from "../journal";
+import { storedFigure } from "./figures-schema";
 
 const log = journal("metrics");
 
@@ -16,7 +17,8 @@ export async function uidPourNomMetrique(x: Executeur, nom: unknown): Promise<nu
   if (uidParNom.has(nom)) return uidParNom.get(nom) ?? null;
   const lu = await bestEffort("[observability] metric event user lookup", async () => {
     const ligne = await x.get<{ id: unknown }>("SELECT id FROM users WHERE username=?", [nom]);
-    return { uid: ligne ? intPy(ligne.id) : null };
+    const id = ligne ? storedFigure(ligne.id, "user id") : undefined;
+    return { uid: id === undefined ? null : Math.trunc(id) };
   });
   if (lu === undefined) return null;
   const uid = lu.uid;
@@ -46,7 +48,7 @@ export async function logMetric(
     const uid = userId ?? (await uidPourNomMetrique(x, tagUtilisateur(tags)));
     await x.run(
       "INSERT INTO metric_events(event_type, value, tags_json, created_at, user_id) VALUES(?,?,?,?,?)",
-      [eventType, Number(value), pyJsonDumps(veritePy(tags) ? tags : {}), Date.now() / 1000, uid],
+      [eventType, Number(value), pyJsonDumps(tags ?? {}), Date.now() / 1000, uid],
     );
   } catch (e) {
     log.error(`Metric Error: ${e instanceof Error ? e.message : String(e)}`);

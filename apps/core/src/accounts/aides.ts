@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/accounts/aides.ts — aides des routes de comptes : politique de mot de passe, garde cross-site, images, cookie effacé, URL de base. */
 import { enteteEffacement, netlocUrl } from "@elpis/auth";
-import { getPy, HttpError, intPy, veritePy, trimEndChars } from "@elpis/common";
+import { getPy, HttpError, veritePy, trimEndChars } from "@elpis/common";
+import { configFileOf } from "@elpis/config";
 import type { AttributsCookie } from "@elpis/config";
 import type { FastifyRequest } from "fastify";
 import { entete } from "@elpis/http";
@@ -19,20 +20,39 @@ export function textePy(v: unknown): string {
   return v;
 }
 
+/** `security.password_policy` of a configuration, read as `validerMotDePasse` applies it: minimum length (0: none) and the four required character classes. */
+interface PasswordPolicy {
+  readonly minLength: number;
+  readonly requireUppercase: boolean;
+  readonly requireLowercase: boolean;
+  readonly requireNumbers: boolean;
+  readonly requireSpecial: boolean;
+}
+
+export function passwordPolicy(config: unknown): PasswordPolicy {
+  const policy = configFileOf(config).security.password_policy;
+  return {
+    minLength: policy.min_length,
+    requireUppercase: policy.require_uppercase,
+    requireLowercase: policy.require_lowercase,
+    requireNumbers: policy.require_numbers,
+    requireSpecial: policy.require_special,
+  };
+}
+
 /** `validate_password` : politique `security.password_policy` relue à chaque appel (longueur en points de code, `\d` Unicode). */
 export function validerMotDePasse(motDePasse: string, config: unknown): void {
-  const politique = getPy(getPy(config, "security", {}), "password_policy", {});
-  const longueur = intPy(getPy(politique, "min_length", 0));
-  const exige = (cle: string): boolean => veritePy(getPy(politique, cle, false));
+  const politique = passwordPolicy(config);
+  const longueur = politique.minLength;
   if (longueur > 0 && Array.from(motDePasse).length < longueur)
     throw new HttpError(400, `Le mot de passe doit faire au moins ${longueur} caractères.`);
-  if (exige("require_uppercase") && !/[A-Z]/u.test(motDePasse))
+  if (politique.requireUppercase && !/[A-Z]/u.test(motDePasse))
     throw new HttpError(400, "Le mot de passe doit contenir au moins une majuscule (A-Z).");
-  if (exige("require_lowercase") && !/[a-z]/u.test(motDePasse))
+  if (politique.requireLowercase && !/[a-z]/u.test(motDePasse))
     throw new HttpError(400, "Le mot de passe doit contenir au moins une minuscule (a-z).");
-  if (exige("require_numbers") && !/\p{Nd}/u.test(motDePasse))
+  if (politique.requireNumbers && !/\p{Nd}/u.test(motDePasse))
     throw new HttpError(400, "Le mot de passe doit contenir au moins un chiffre (0-9).");
-  if (exige("require_special") && !SPECIAL.test(motDePasse))
+  if (politique.requireSpecial && !SPECIAL.test(motDePasse))
     throw new HttpError(400, "Le mot de passe doit contenir au moins un caractère spécial.");
 }
 

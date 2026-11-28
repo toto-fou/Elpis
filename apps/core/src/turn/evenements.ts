@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/turn/evenements.ts — pompe NDJSON du tour : file bornée du worker, drain coalescé avec ping, filtre après un Stop, suivi réel du chargement d'un modèle, arrêt de la session du moteur (chatbot_app/turn/events.py). */
-import { arrondiPy, egalPy, estDict, intPy, veritePy, versFlottantPy } from "@elpis/common";
+import { arrondiPy, egalPy, estDict, versFlottantPy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
 
@@ -12,6 +12,7 @@ import { watchLoad } from "../llm/providers/llama-modeles";
 import { builtinEngine, resolveEngineForUser } from "../llm/moteurs";
 import type { EngineRef } from "../llm/moteurs";
 import { isChatCancelled } from "./etat";
+import { countOf, textOf } from "./fields";
 import { currentRun } from "./journal-run";
 
 const log = journal("uvicorn.error");
@@ -22,8 +23,7 @@ export async function cancelEngineStream(uid: number, chatId: string): Promise<v
     if (!config.LLAMA_RESUMABLE_STREAM) return;
     let engine: EngineRef = builtinEngine();
     try {
-      const cur = currentRun(uid, chatId);
-      const cle = String((cur?.["engine_key"] as string | undefined) || "builtin");
+      const cle = currentRun(uid, chatId)?.engine_key ?? "builtin";
       if (cle !== "builtin") {
         const resolu = await resolveEngineForUser(uid, cle);
         if (resolu === null) return;
@@ -119,7 +119,7 @@ function cleFusion(e: unknown): unknown[] | null {
   if (!estDict(e)) return null;
   const t = e["type"];
   if (t === "content_token" || t === "thinking_token") return [t];
-  if (t === "tool_call_delta" && !veritePy(e["reset"])) return [t, e["iter"] ?? null, e["index"] ?? null];
+  if (t === "tool_call_delta" && e["reset"] !== true) return [t, e["iter"] ?? null, e["index"] ?? null];
   return null;
 }
 
@@ -174,8 +174,8 @@ export async function* drainCoalesced(q: FileEvenements, o: OptionsDrain = {}): 
       }
       if (groupe.length > 1) {
         if (cle[0] === "tool_call_delta") {
-          const noms = groupe.map((g) => (veritePy(g["name_delta"]) ? String(g["name_delta"]) : "")).join("");
-          const args = groupe.map((g) => (veritePy(g["args_delta"]) ? String(g["args_delta"]) : "")).join("");
+          const noms = groupe.map((g) => textOf(g["name_delta"])).join("");
+          const args = groupe.map((g) => textOf(g["args_delta"])).join("");
           const fusion: Dict = { ...ev };
           delete fusion["name_delta"];
           delete fusion["args_delta"];
@@ -183,7 +183,7 @@ export async function* drainCoalesced(q: FileEvenements, o: OptionsDrain = {}): 
           if (args) fusion["args_delta"] = args;
           ev = fusion;
         } else {
-          const n = groupe.reduce((s, g) => s + intPy(veritePy(g["n"]) ? g["n"] : 1), 0);
+          const n = groupe.reduce((s, g) => s + countOf(g["n"]), 0);
           ev = { ...ev, text: groupe.map((g) => String(g["text"] ?? "")).join(""), n };
         }
       }

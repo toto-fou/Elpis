@@ -1,30 +1,18 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/observability/providers/usage.ts — widgets branchés sur le registre d'usage : conso, attribution, plage de bureau, runs de routines, santé du planificateur (shared_infra/observability/metrics/_usage_providers.py). */
-import {
-  arrondiEntierPy,
-  arrondiPy,
-  bestEffort,
-  estChiffresPy,
-  fixePy,
-  floatPy,
-  intPy,
-  maxPy,
-  reprFlottant,
-  strPy,
-  veritePy,
-} from "@elpis/common";
+import { arrondiEntierPy, arrondiPy, bestEffort, fixePy, reprFlottant } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
 import { greatest, localPartInt } from "@elpis/db";
 import type { Dialecte, Executeur } from "@elpis/db";
 
 import { lastHeartbeatAt } from "../echantillonneur";
-import { isBadValue } from "../expected-errors";
+import { storedAmount, storedCount, storedLabel } from "../figures-schema";
 import { aggregateSeries, couleur, granularityFor, planBuckets, resolveTz, toChart } from "../series";
 import type { Agregat } from "../series";
 import { tokenBreakdown, usageCacheTotals, usageGroup, usageTotals } from "../usage-registre";
 import type { Decoupe } from "../usage-registre";
-import { entierOu, flt, fournisseur, maintenant } from "./base";
+import { flt, fournisseur, maintenant } from "./base";
 import type { Fournisseur } from "./base";
 
 export const DEFAULT_SCOPE_HOURS = 24;
@@ -58,11 +46,8 @@ const PURGE_USAGE: Dict = { target: "usage_events" };
 const PURGE_RUNS: Dict = { target: "editor_routine_runs", destructive: true };
 
 /** `_scope` : 24, 168 ou 720, 24 sinon. */
-export function scope(override: unknown = null): number {
-  const h =
-    override === null || override === undefined
-      ? DEFAULT_SCOPE_HOURS
-      : entierOu(override, DEFAULT_SCOPE_HOURS);
+export function scope(override: number | null = null): number {
+  const h = Math.trunc(override ?? DEFAULT_SCOPE_HOURS);
   return (AVAILABLE_SCOPES as readonly number[]).includes(h) ? h : DEFAULT_SCOPE_HOURS;
 }
 
@@ -72,12 +57,7 @@ function since(hours: number): number {
 
 /** `_fmt_tokens` : « 845 », « 12,3 k », « 245 k », « 1,2 M » (même format que le front). */
 export function fmtTokens(v: unknown): string {
-  const n = bestEffort(
-    "[observability] format tokens",
-    () => maxPy(0.0, floatPy(veritePy(v) ? v : 0)),
-    isBadValue,
-  );
-  if (n === undefined) return "0";
+  const n = Math.max(0, storedAmount(v, "token figure"));
   const dec = (x: number, chiffres: number): string => {
     let s = fixePy(x, chiffres);
     if (s.includes(".")) s = s.replace(/0+$/u, "").replace(/\.$/u, "");
@@ -85,15 +65,15 @@ export function fmtTokens(v: unknown): string {
   };
   if (n >= 999_500) return dec(n / 1_000_000, n >= 1e8 ? 0 : 1) + " M";
   if (n >= 1000) return dec(n / 1000, n >= 1e5 ? 0 : 1) + " k";
-  return String(intPy(n));
+  return String(Math.trunc(n));
 }
 
 /** `_usernames` : id → nom en une requête ; table illisible = aucun nom. */
 async function usernames(x: Executeur): Promise<Map<number, string>> {
   const lignes = await bestEffort("[observability] usage usernames", async () =>
     (await x.valeurs("SELECT id, username FROM users")).map((r): [number, string] => [
-      intPy(r[0]),
-      strPy(r[1]),
+      storedCount(r[0], "user id"),
+      storedLabel(r[1], ""),
     ]),
   );
   return new Map(lignes ?? []);
@@ -104,13 +84,10 @@ export function businessHoursCfg(): [number, number, number[]] {
   const jours: number[] = [];
   for (const brut of (config.METRICS_BUSINESS_DAYS || "").split(",")) {
     const morceau = brut.trim();
-    if (estChiffresPy(morceau) && intPy(morceau) >= 1 && intPy(morceau) <= 7) jours.push(intPy(morceau));
+    if (/^[0-9]+$/u.test(morceau) && Number(morceau) >= 1 && Number(morceau) <= 7)
+      jours.push(Number(morceau));
   }
-  return [
-    intPy(config.METRICS_BUSINESS_START),
-    intPy(config.METRICS_BUSINESS_END),
-    jours.length ? jours : [1, 2, 3, 4, 5],
-  ];
+  return [config.METRICS_BUSINESS_START, config.METRICS_BUSINESS_END, jours.length ? jours : [1, 2, 3, 4, 5]];
 }
 
 /** `business_sql` : prédicat « dans la plage de bureau » à l'heure locale (`%w`, dimanche = 0). */
@@ -120,10 +97,6 @@ export function businessSql(d: Dialecte, tsCol = "ts"): string {
   const h = localPartInt("%H", tsCol, d);
   const dow = localPartInt("%w", tsCol, d);
   return `(${h} >= ${debut} AND ${h} < ${fin} AND ${dow} IN (${wdays}))`;
-}
-
-function entier(v: unknown): number {
-  return intPy(veritePy(v) ? v : 0);
 }
 
 function libelleFenetre(h: number): string {
@@ -226,8 +199,8 @@ export function fournisseursUsage(): Fournisseur[] {
                     FROM usage_events WHERE ts > ?`,
           [since(h)],
         );
-        const total = row ? floatPy(veritePy(row["total"]) ? row["total"] : 0) : 0.0;
-        const dedans = row ? floatPy(veritePy(row["inside"]) ? row["inside"] : 0) : 0.0;
+        const total = row ? storedAmount(row["total"], "token total") : 0.0;
+        const dedans = row ? storedAmount(row["inside"], "token total") : 0.0;
         const dehors = total - dedans;
         const pct = total > 0 ? arrondiPy((100.0 * dehors) / total, 1) : 0.0;
         const [debut, fin, jours] = businessHoursCfg();
@@ -251,14 +224,14 @@ export function fournisseursUsage(): Fournisseur[] {
       purgeSpec: PURGE_USAGE,
       getData: async (c, s) => {
         const t = await usageTotals(c.base, since(scope(s)));
-        const tours = entier(t["turns"]);
-        const parTour = tours ? Math.trunc(entier(t["total_tokens"]) / tours) : 0;
+        const tours = storedCount(t["turns"], "usage figure");
+        const parTour = tours ? Math.trunc(storedCount(t["total_tokens"], "usage figure") / tours) : 0;
         return {
           value: tours,
           unit: "tours",
           color: "sky",
           icon: "ph-arrows-clockwise",
-          detail: `${fmtTokens(parTour)} tokens/tour · ${entier(t["iterations"])} itérations`,
+          detail: `${fmtTokens(parTour)} tokens/tour · ${storedCount(t["iterations"], "usage figure")} itérations`,
         };
       },
     }),
@@ -273,8 +246,8 @@ export function fournisseursUsage(): Fournisseur[] {
       purgeSpec: PURGE_USAGE,
       getData: async (c, s) => {
         const t = await usageTotals(c.base, since(scope(s)));
-        const tours = entier(t["turns"]);
-        const echecs = entier(t["failures"]);
+        const tours = storedCount(t["turns"], "usage figure");
+        const echecs = storedCount(t["failures"], "usage figure");
         const pct = tours ? arrondiPy((100.0 * echecs) / tours, 1) : 0.0;
         return {
           value: `${reprFlottant(pct)} %`,
@@ -324,8 +297,8 @@ export function fournisseursUsage(): Fournisseur[] {
       purgeSpec: PURGE_USAGE,
       getData: async (c, s) => {
         const t = await usageTotals(c.base, since(scope(s)));
-        const sortie = entier(t["output_tokens"]);
-        const reflexion = entier(t["thinking_tokens"]);
+        const sortie = storedCount(t["output_tokens"], "usage figure");
+        const reflexion = storedCount(t["thinking_tokens"], "usage figure");
         if (sortie <= 0) return { value: "—", unit: "aucune sortie", color: "slate", icon: "ph-brain" };
         if (reflexion <= 0)
           return {
@@ -361,9 +334,9 @@ export function fournisseursUsage(): Fournisseur[] {
                    FROM editor_routine_runs WHERE started_at > ?`,
           [since(scope(s))],
         );
-        const n = entier(row?.["n"]);
-        const ko = entier(row?.["ko"]);
-        const perdus = entier(row?.["lost"]);
+        const n = storedCount(row?.["n"], "usage figure");
+        const ko = storedCount(row?.["ko"], "usage figure");
+        const perdus = storedCount(row?.["lost"], "usage figure");
         return {
           value: n,
           unit: "runs",
@@ -393,8 +366,8 @@ export function fournisseursUsage(): Fournisseur[] {
           "SELECT COALESCE(SUM(value),0) FROM metric_events WHERE event_type='scheduler_skip' AND created_at>?",
           [now - 86400],
         );
-        const dernierEntretien = entretien && veritePy(entretien[0]) ? floatPy(entretien[0]) : 0.0;
-        const nSauts = sauts ? entier(sauts[0]) : 0;
+        const dernierEntretien = storedAmount(entretien?.[0], "maintenance time");
+        const nSauts = storedCount(sauts?.[0], "skipped minutes");
         if (!(dernierBattement > 0 && now - dernierBattement < 900))
           return {
             value: "Arrêtée",
@@ -545,9 +518,7 @@ export function fournisseursUsage(): Fournisseur[] {
             const cle = r["key"];
             return typeof cle === "string" && Object.hasOwn(SOURCE_LABELS, cle)
               ? SOURCE_LABELS[cle]
-              : veritePy(cle)
-                ? cle
-                : "?";
+              : storedLabel(cle, "?");
           }),
           datasets: [
             {
@@ -575,11 +546,7 @@ export function fournisseursUsage(): Fournisseur[] {
           cacheEcrit: true,
         });
         return stackedPostes(
-          rows.map((r) =>
-            Array.from(strPy(veritePy(r["key"]) ? r["key"] : "inconnu"))
-              .slice(0, 38)
-              .join(""),
-          ),
+          rows.map((r) => Array.from(storedLabel(r["key"], "inconnu")).slice(0, 38).join("")),
           rows,
         );
       },
@@ -628,7 +595,10 @@ export function fournisseursUsage(): Fournisseur[] {
         const jours = ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"];
         const grille = new Map<string, number>();
         for (const r of rows)
-          grille.set(`${intPy(r["dow"])}:${intPy(r["hh"])}`, floatPy(veritePy(r["v"]) ? r["v"] : 0));
+          grille.set(
+            `${storedCount(r["dow"], "weekday")}:${storedCount(r["hh"], "hour")}`,
+            storedAmount(r["v"], "token total"),
+          );
         const heures = Array.from({ length: 24 }, (_v, i) => i);
         return {
           labels: heures.map((hh) => `${String(hh).padStart(2, "0")}h`),
@@ -705,22 +675,26 @@ export function fournisseursUsage(): Fournisseur[] {
         const libelles = new Map<unknown, string>(plan.keys.map((k, i) => [k, humain(plan.labels[i] ?? "")]));
         const lignes = totaux.map((r) => {
           const uid = r["user_id"];
-          const serie = pics.get(uid) ?? pics.get(strPy(uid)) ?? new Map<unknown, number>();
+          const serie =
+            (uid === null || uid === undefined ? undefined : (pics.get(uid) ?? pics.get(String(uid)))) ??
+            new Map<unknown, number>();
           let [cle, valeurPic, vu]: [unknown, number, boolean] = ["", 0.0, false];
           for (const [k, v] of serie) if (!vu || v > valeurPic) [cle, valeurPic, vu] = [k, v, true];
-          const tokens = floatPy(veritePy(r["tokens"]) ? r["tokens"] : 0);
+          const tokens = storedAmount(r["tokens"], "token total");
           return {
             utilisateur:
-              uid === null || uid === undefined ? "non attribué" : (noms.get(intPy(uid)) ?? "non attribué"),
+              uid === null || uid === undefined
+                ? "non attribué"
+                : (noms.get(storedCount(uid, "user id")) ?? "non attribué"),
             tokens: fmtTokens(tokens),
-            tours: entier(r["turns"]),
+            tours: storedCount(r["turns"], "turn count"),
             pic: libelles.get(cle) ?? "—",
             pic_tokens: fmtTokens(valeurPic),
             hors_plage:
               tokens > 0
-                ? `${reprFlottant(arrondiPy((100.0 * floatPy(veritePy(r["off"]) ? r["off"] : 0)) / tokens, 1))} %`
+                ? `${reprFlottant(arrondiPy((100.0 * storedAmount(r["off"], "token total")) / tokens, 1))} %`
                 : "—",
-            echecs: entier(r["fails"]),
+            echecs: storedCount(r["fails"], "failure count"),
           };
         });
         return {

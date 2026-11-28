@@ -8,7 +8,6 @@ import {
   FlottantPy,
   getOu,
   HttpError,
-  inPy,
   intPy,
   strPy,
   veritePy,
@@ -31,6 +30,7 @@ import type { CacheSecretsMcp } from "@elpis/mcp";
 
 import { tokenHex } from "../loop/ports";
 import { getChat, getChatPlanMode, setTitleIfDefault, upsertChat } from "../chat/stockage";
+import type { StoredChat } from "../chat/stockage";
 import { applyPersistedState, extractCompressionState } from "../context/etat-compression";
 import { mergeUserSuffix } from "../context/elagage";
 import { compactionActive, resolveMaxRounds, resolveThreshold } from "../context/porte-compaction";
@@ -116,7 +116,7 @@ export interface TurnPlan {
   readonly msgs: Dict[];
   readonly msgsForLlm: Dict[];
   readonly lastUserText: string;
-  readonly existingChat: Dict | null;
+  readonly existingChat: StoredChat | null;
   readonly chatReadFailed: boolean;
   readonly title: string;
   readonly titleWasGenerated: boolean;
@@ -158,7 +158,7 @@ export interface PlanRag {
 
 /** Base de l'enregistrement optimiste et état de compression précédent ; recalée après une passation et par le tour. */
 export interface PersistBaseline {
-  updatedAt: unknown;
+  updatedAt: number | null;
   messages: unknown;
   title: string;
   comprPrevState: Dict | null;
@@ -230,7 +230,9 @@ async function resoudreServeurs(
 ): Promise<Dict[]> {
   const enConfiance = await confianceDe(base, uid);
   const visibles = new Set(
-    (Array.isArray(settings.shared_mcp_visible) ? settings.shared_mcp_visible : []).map(strPy),
+    (Array.isArray(settings.shared_mcp_visible) ? settings.shared_mcp_visible : []).filter(
+      (v): v is string => typeof v === "string",
+    ),
   );
   const resolus: Dict[] = [];
   for (const srv of actifs) {
@@ -442,7 +444,7 @@ export async function prepareTurn(
   if (uiExcl.length) denyTools = new Set([...(denyTools ?? []), ...uiExcl]);
 
   const chatId = chatIdDemande || tokenHex(12);
-  let existingChat: Dict | null = null;
+  let existingChat: StoredChat | null = null;
   let chatReadFailed = false;
   try {
     existingChat = await getChat(base, uid, chatId);
@@ -464,7 +466,7 @@ export async function prepareTurn(
   }
   const planMode = chatReadFailed
     ? await getChatPlanMode(base, uid, chatId)
-    : veritePy((existingChat ?? {})["plan_mode"]);
+    : (existingChat?.plan_mode ?? false);
   if (planMode)
     denyTools = new Set([...(denyTools ?? []), "task", "generate_image", "routine_save", "agent_save"]);
   let imageToolOn = false;
@@ -491,11 +493,11 @@ export async function prepareTurn(
   if (!messages.length) throw new HttpError(400, "messages: aucun message valide dans le payload");
   if (existingChat && !chatReadFailed) {
     try {
-      graftStoppedTurnState(messages, msgs, existingChat["messages"]);
+      graftStoppedTurnState(messages, msgs, existingChat.messages);
     } catch (e) {
       log.debug(`[chat.graft_stopped_tool_history] ${String(e)}`);
     }
-    greffeSourcesRag(msgs, existingChat["messages"]);
+    greffeSourcesRag(msgs, existingChat.messages);
   }
   if (messages.every((m) => m["role"] === "notice"))
     throw new HttpError(400, "messages: aucun message valide dans le payload");
@@ -524,7 +526,7 @@ export async function prepareTurn(
   const today = `${EN_MONTHS[n.getMonth()]} ${n.getDate()}, ${n.getFullYear()}`;
   const skillsOn = activeMcpServers.some((s) => {
     const fc = estDict(s) ? s["filter_categories"] : null;
-    return fc === null || fc === undefined || inPy("skill", fc);
+    return fc === null || fc === undefined || (Array.isArray(fc) && fc.includes("skill"));
   });
   let modelLabel = (target.model || selectedModel || "").trim();
   if (!modelLabel && target.isDefault) {
@@ -544,9 +546,7 @@ export async function prepareTurn(
       modelLabel,
     })
   ).map((m) => ({ ...m }));
-  const prunedKeys = Array.isArray((existingChat ?? {})["ctx_pruned_keys"])
-    ? ((existingChat ?? {})["ctx_pruned_keys"] as unknown[])
-    : [];
+  const prunedKeys = existingChat?.ctx_pruned_keys ?? [];
   let resumeNative = false;
   if (isContinue && target.profil.capacites.props) {
     try {
@@ -560,14 +560,14 @@ export async function prepareTurn(
       isContinue,
       prunedKeys,
       resumeNative,
-      userSuffixes: (existingChat ?? {})["llm_user_suffixes"],
+      userSuffixes: existingChat?.llm_user_suffixes,
     }),
   );
   let comprPrevState: Dict | null = null;
   try {
     if (existingChat) {
       comprPrevState = extractCompressionState(
-        Array.isArray(existingChat["messages"]) ? existingChat["messages"] : [],
+        Array.isArray(existingChat.messages) ? existingChat.messages : [],
       ) as Dict | null;
       if (comprPrevState) {
         const [m, etat] = applyPersistedState(msgsForLlm, comprPrevState);
@@ -585,7 +585,7 @@ export async function prepareTurn(
   if (!ephemeral && (existingChat || chatReadFailed)) {
     const reglage = chatReadFailed
       ? await lireReglageRagChat(base, uid, chatId)
-      : reglageRagDe((existingChat ?? {})["rag"]);
+      : reglageRagDe(existingChat?.rag);
     const actives = reglage ? await collectionsActivesRag(base, uid, reglage.collections) : [];
     if (actives.length && reglage)
       rag = {
@@ -593,15 +593,13 @@ export async function prepareTurn(
         mode: reglage.mode,
         topK: reglage.top_k,
         precedentes: sourcesRagDesMessages([
-          ...(Array.isArray((existingChat ?? {})["messages"])
-            ? ((existingChat ?? {})["messages"] as unknown[])
-            : []),
+          ...(Array.isArray(existingChat?.messages) ? existingChat.messages : []),
           ...messages,
         ]),
       };
     if (!isContinue && reveil === null && !chatReadFailed) {
       const rang = messages.filter((m) => m["role"] === "user").length - 1;
-      const derniere = derniereAnnonceRag(messages, (existingChat ?? {})["llm_user_suffixes"], rang);
+      const derniere = derniereAnnonceRag(messages, existingChat?.llm_user_suffixes, rang);
       // Annonce résumée par la compaction : le modèle ne la voit plus, elle est refaite.
       ragSuffix = annonceRagDuTour(
         actives,
@@ -620,12 +618,12 @@ export async function prepareTurn(
           existe: existingChat !== null,
           annoncer: !isContinue,
           messages,
-          suffixes: (existingChat ?? {})["llm_user_suffixes"],
+          suffixes: existingChat?.llm_user_suffixes,
           msgsForLlm,
         });
 
   let title = "Nouveau chat";
-  const existingTitle = (veritePy((existingChat ?? {})["title"]) ? strPy(existingChat!["title"]) : "").trim();
+  const existingTitle = (existingChat?.title ?? "").trim();
   let titleContent: string | null = null;
   let titleWasGenerated = false;
   if (existingTitle && existingTitle !== "Nouveau chat") title = existingTitle;
@@ -742,9 +740,9 @@ export async function prepareTurn(
     plan,
     { persistChat, memManager },
     {
-      updatedAt: ex ? ex["updated_at"] : null,
-      messages: ex ? ex["messages"] : null,
-      title: ex ? strPy(veritePy(ex["title"]) ? ex["title"] : "") : "",
+      updatedAt: ex ? ex.updated_at : null,
+      messages: ex ? ex.messages : null,
+      title: ex ? ex.title : "",
       comprPrevState,
     },
   ];

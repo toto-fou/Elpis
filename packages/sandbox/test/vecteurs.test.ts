@@ -11,12 +11,10 @@ import {
   CAPABILITIES,
   candidateTarPaths,
   CaptureBornee,
-  configuredImage,
   DEFAULT_IMAGE,
   definirFabriqueAgent,
   ExecError,
   netcfgHash,
-  profilReseauDepuis,
   reglagesBac,
   reglagesMontages,
   reglagesNavigateurBac,
@@ -31,7 +29,7 @@ import { ENVELOPPE_EXEC } from "../src/conteneur";
 import { racineDepot } from "@elpis/config";
 import { dossierTemporaire, FauxCli } from "./aides";
 import type { Regle } from "./aides";
-import { executorsSection } from "../src/test";
+import { configuredImage, executorsSection, profilReseauDepuis } from "../src/test";
 
 const { AGENT_VECTEURS, DEMARRAGE_FIGE } = vi.hoisted(() => ({
   AGENT_VECTEURS: "/opt/app/shared_infra/sandbox/agent",

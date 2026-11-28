@@ -1255,3 +1255,110 @@ describe("voice section: the speech services and their limits", () => {
     expect(JSON.stringify(fallbacks)).not.toContain(secret);
   });
 });
+
+describe("keys read by the observability and operations folders of the core", () => {
+  it("take their defaults when absent, null or blank", () => {
+    for (const raw of [
+      {},
+      { maintenance: null, metrics: null, app: null },
+      { metrics: { scrape_token: " " } },
+    ]) {
+      const { file, fallbacks } = read(raw);
+      expect(file.metrics.scrape_token).toBe("");
+      expect(file.maintenance.daily_digest_enabled).toBe(true);
+      expect(file.app.upload_dir).toBe("user_db/uploads");
+      expect(fallbacks).toEqual([]);
+    }
+  });
+
+  it("read the digest flag as a boolean, 0/1 or a word, and fall back to enabled with a trace otherwise", () => {
+    const digest = (value: unknown) => read({ maintenance: { daily_digest_enabled: value } });
+    for (const [value, expected] of [
+      [false, false],
+      [0, false],
+      ["off", false],
+      [" No ", false],
+      [1, true],
+      ["yes", true],
+    ] as const)
+      expect(digest(value).file.maintenance.daily_digest_enabled).toBe(expected);
+    const bad = digest([1]);
+    expect(bad.file.maintenance.daily_digest_enabled).toBe(true);
+    expect(bad.fallbacks).toEqual([
+      { path: "maintenance.daily_digest_enabled", reason: "expected a boolean", restrictive: false },
+    ]);
+  });
+
+  it("keep the scrape token as written and fall back to no token (scraping off) when it is not text", () => {
+    expect(read({ metrics: { scrape_token: " tok " } }).file.metrics.scrape_token).toBe(" tok ");
+    const bad = read({ metrics: { scrape_token: 12 } });
+    expect(bad.file.metrics.scrape_token).toBe("");
+    expect(bad.fallbacks).toEqual([
+      { path: "metrics.scrape_token", reason: "expected text", restrictive: false },
+    ]);
+  });
+
+  it("fall back to the default uploads folder when upload_dir is not text", () => {
+    expect(read({ app: { upload_dir: "data/up" } }).file.app.upload_dir).toBe("data/up");
+    expect(read({ app: { upload_dir: ["x"] } }).file.app.upload_dir).toBe("user_db/uploads");
+  });
+});
+
+describe("backup keys read by the operations folder of the core", () => {
+  it("default to a remote backup that is off, strict about host keys, and audit included locally", () => {
+    const { file, fallbacks } = read({});
+    expect(file.backup.include_audit).toBe(true);
+    expect(file.backup.remote).toMatchObject({
+      enabled: false,
+      strict_host_key_checking: true,
+      connector: "sftp",
+      scope: "full",
+      port: 22,
+      schedule_every: 1,
+      schedule_unit: "days",
+      timeout_sec: 300,
+      include_audit: false,
+    });
+    expect(fallbacks).toEqual([]);
+  });
+
+  it("read the two protection flags with the restrictive value on an unreadable form", () => {
+    const remote = (key: string, value: unknown) => read({ backup: { remote: { [key]: value } } });
+    for (const value of [[1], "maybe", " ", {}]) {
+      expect(remote("enabled", value).file.backup.remote.enabled).toBe(false);
+      expect(remote("strict_host_key_checking", value).file.backup.remote.strict_host_key_checking).toBe(
+        true,
+      );
+    }
+    expect(remote("enabled", "true").file.backup.remote.enabled).toBe(true);
+    expect(remote("enabled", "false").file.backup.remote.enabled).toBe(false);
+    expect(remote("enabled", null).file.backup.remote.enabled).toBe(false);
+    expect(remote("strict_host_key_checking", "off").file.backup.remote.strict_host_key_checking).toBe(false);
+    expect(remote("strict_host_key_checking", null).file.backup.remote.strict_host_key_checking).toBe(false);
+    expect(remote("strict_host_key_checking", "maybe").fallbacks).toEqual([
+      { path: "backup.remote.strict_host_key_checking", reason: "expected a boolean", restrictive: true },
+    ]);
+  });
+
+  it("read the port and the delays as integers, and fall back to the defaults with a trace otherwise", () => {
+    const { file, fallbacks } = read({
+      backup: { remote: { port: "2200", timeout_sec: "x", schedule_every: 2.9 } },
+    });
+    expect([
+      file.backup.remote.port,
+      file.backup.remote.timeout_sec,
+      file.backup.remote.schedule_every,
+    ]).toEqual([2200, 300, 2]);
+    expect(fallbacks.map((f) => f.path).sort()).toEqual([
+      "backup.remote.schedule_every",
+      "backup.remote.timeout_sec",
+    ]);
+  });
+
+  it("read database.pending.backend as text", () => {
+    expect(read({ database: { pending: { backend: "postgres" } } }).file.database.pending.backend).toBe(
+      "postgres",
+    );
+    expect(read({ database: { pending: null } }).file.database.pending.backend).toBe("");
+  });
+});

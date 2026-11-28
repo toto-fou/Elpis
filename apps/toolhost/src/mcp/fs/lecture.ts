@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/fs/lecture.ts — `read_file` (fs_tools.py) : un fichier ou un lot, texte (modes, auto-troncature, JSON/YAML) ou binaire, gros texte lu en flux par plages de l'agent. */
 import { estErreurAgent } from "@elpis/sandbox";
-import { ErreurPython, intPy, poserCle, safeSlice, splitlinesPy, strPy, veritePy } from "@elpis/common";
+import { poserCle, safeSlice, splitlinesPy, strPy, veritePy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { asList, getUsername, ok } from "@elpis/mcp-tools";
+import { getUsername, ok } from "@elpis/mcp-tools";
 import type { ContexteAppel } from "@elpis/mcp-tools";
 import { toContainer } from "@elpis/security";
 
@@ -14,6 +14,7 @@ import { decoderPy } from "./codecs";
 import { errFs, estValueError, verifierRegexSure } from "./edition";
 import { compilePattern, PatternError } from "./pattern";
 import { conventions, encodageBom, estTexte, formaterLignes, tronquer, tronquerSur } from "./texte";
+import type { ReadFileArguments } from "./fs-arguments-schema";
 import { jsonView, yamlView } from "./structured-view";
 
 export const MAX_READ_CHARS = 2_000_000;
@@ -64,27 +65,6 @@ function noterCoupes(r: Dict): Dict {
 /** Au-delà, un fichier texte n'est jamais chargé en entier : lu en flux. */
 export const STREAM_READ_OVER = 16 * 1024 * 1024;
 const BLOC_FLUX = 4 << 20;
-
-/** Arguments validés de `read_file` (signature du golden). */
-export interface ArgsLecture {
-  readonly path: string;
-  readonly paths: unknown;
-  readonly max_chars: number;
-  readonly start_line: number;
-  readonly end_line: number;
-  readonly head: number;
-  readonly tail: number;
-  readonly grep: string;
-  readonly grep_context: number;
-  readonly ignore_case: boolean;
-  readonly with_line_numbers: boolean;
-  readonly line_ranges: unknown;
-  readonly offset: number;
-  readonly length: number;
-  readonly encoding: string;
-  readonly format: string;
-  readonly as_base64: boolean;
-}
 
 /** `{n:,}`. */
 export function milliers(n: number): string {
@@ -212,7 +192,7 @@ async function lireGrosTexte(
   esp: Espace,
   rel: string,
   infoAppelant: Dict,
-  a: ArgsLecture,
+  a: ReadFileArguments,
   enc: string,
   fil: SessionCalcul,
 ): Promise<Dict> {
@@ -315,7 +295,7 @@ async function lireGrosTexte(
   if (a.grep) {
     verifierRegexSure(a.grep);
     const motif = compilePattern(a.grep, { ignoreCase: a.ignore_case });
-    const ctxN = Math.max(0, intPy(a.grep_context || 0));
+    const ctxN = Math.max(0, a.grep_context);
     const avant = new FileBornee<[number, number, string | null]>(Number.MAX_SAFE_INTEGER);
     let garde = 0;
     const sortie: string[] = [];
@@ -534,8 +514,8 @@ function plagesRendues(
 /** `_read_one_file` : un chemin ; un `ValueError` du chemin remonte à l'appelant. */
 async function lireUn(
   chemin: string,
-  a: ArgsLecture,
-  plages: unknown[],
+  a: ReadFileArguments,
+  plages: readonly (readonly number[])[],
   esp: Espace,
   fil: SessionCalcul,
 ): Promise<Dict> {
@@ -661,16 +641,11 @@ async function lireUn(
     const brutes: [number, number][] = [];
     const ajustements: string[] = [];
     for (const rng of plages) {
-      let s: number;
-      let e: number;
-      try {
-        if (!Array.isArray(rng) || rng.length < 1) throw new TypeError("plage");
-        s = Math.max(intPy(rng[0]) - 1, 0);
-        e = rng.length > 1 && intPy(rng[1]) > 0 ? intPy(rng[1]) : total;
-      } catch (e) {
-        if (!(e instanceof TypeError || e instanceof ErreurPython)) throw e;
+      const [first, last] = rng;
+      if (first === undefined)
         return errFs("bad_line_range", "line_ranges=[[start,end],...] (1-based inclusive)");
-      }
+      const s = Math.max(first - 1, 0);
+      const e = last !== undefined && last > 0 ? last : total;
       const demande = JSON.stringify(rng);
       if (s >= total) {
         ajustements.push(`${demande} dropped: starts after the last line (${total})`);
@@ -831,13 +806,13 @@ async function lireUn(
 }
 
 /** `read_file` : un chemin ou un lot (`paths`), échecs indépendants dans un lot. */
-export async function readFile(a: ArgsLecture, ctx: ContexteAppel): Promise<Dict> {
+export async function readFile(a: ReadFileArguments, ctx: ContexteAppel): Promise<Dict> {
   const username = getUsername(ctx);
   const fil = new SessionCalcul();
   try {
     const esp = await Espace.pour(username);
-    const plages = asList(a.line_ranges);
-    const chemins = asList(a.paths);
+    const plages = a.line_ranges;
+    const chemins = a.paths;
     if (chemins.length) {
       if (a.path) return errFs("conflict", "Pass either path=<single> OR paths=[...], not both.");
       if (chemins.length > MAX_BATCH_PATHS)

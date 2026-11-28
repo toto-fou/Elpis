@@ -3,8 +3,15 @@
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { ErreurPython, HttpError, intPy, strPy, veritePy } from "@elpis/common";
-import { config, DB_BACKENDS_RETIRED, dbPassword, readConfigJson } from "@elpis/config";
+import { ErreurPython, estDict, HttpError, intPy, strPy, veritePy } from "@elpis/common";
+import {
+  config,
+  configFile,
+  configView,
+  parseConfigFile,
+  DB_BACKENDS_RETIRED,
+  dbPassword,
+} from "@elpis/config";
 import { infoBase } from "@elpis/db";
 import type { Base } from "@elpis/db";
 
@@ -43,29 +50,25 @@ function ou<T>(v: unknown, defaut: T): unknown {
   return veritePy(v) ? v : defaut;
 }
 
-/** `_saved` : cible enregistrée sans bascule (`database.pending`), sinon la base active ; jamais le mot de passe. */
+/** The target saved without a switch (`database.pending`), else the active database, both read through the config schema; never the password. */
 export function saved(env: NodeJS.ProcessEnv = process.env): Dict {
-  const active = ou(get(readConfigJson(), "database"), {});
-  let pending = ou(get(active, "pending"), {});
-  if (
-    DB_BACKENDS_RETIRED.includes(
-      strPy(ou(get(pending, "backend"), ""))
-        .trim()
-        .toLowerCase(),
-    )
-  )
-    pending = {};
-  const enAttente = veritePy(pending);
-  const db = enAttente ? pending : active;
-  const fichier = enAttente ? ".db_password.pending" : ".db_password";
+  const stored = configView()["database"];
+  const rawPending = estDict(stored) && Object.hasOwn(stored, "pending") ? stored["pending"] : undefined;
+  let pending =
+    estDict(rawPending) && Object.keys(rawPending).length > 0
+      ? parseConfigFile({ database: rawPending }).file.database
+      : null;
+  if (pending !== null && DB_BACKENDS_RETIRED.includes(pending.backend.trim().toLowerCase())) pending = null;
+  const db = pending ?? configFile().database;
+  const fichier = pending === null ? ".db_password" : ".db_password.pending";
   return {
-    backend: ou(get(db, "backend"), "sqlite"),
-    host: ou(get(db, "host"), "127.0.0.1"),
-    port: intPy(ou(get(db, "port"), 0)) || null,
-    name: ou(get(db, "name"), "elpis"),
-    user: ou(get(db, "user"), "elpis"),
-    tls: ou(get(db, "tls"), "off"),
-    pending: enAttente,
+    backend: db.backend,
+    host: db.host,
+    port: db.port || null,
+    name: db.name,
+    user: db.user,
+    tls: db.tls,
+    pending: pending !== null,
     password_present: Boolean(env["APP_DB_PASSWORD"]) || existsSync(join(dirname(config.DB_PATH), fichier)),
   };
 }
@@ -134,7 +137,7 @@ export function creerFamilleAdminBase(dep: DependancesAdminBase): Famille {
             ...(await infoBase(dep.base, {
               location: describe(cibleActive()),
               ...(dep.base.dialecte === "sqlite" ? { cheminSqlite: config.DB_PATH } : {}),
-              generation: intPy(config.DB_GENERATION || 0),
+              generation: config.DB_GENERATION,
             })),
           };
         } catch (e) {
@@ -172,7 +175,7 @@ export function creerFamilleAdminBase(dep: DependancesAdminBase): Famille {
       }),
       route("POST", "/api/admin/database/migrate", async (req) => {
         const cible = cibleDuFormulaire(corpsJsonValeurs(req));
-        if (!veritePy(cible["password"])) {
+        if (!cible["password"]) {
           const pw = pendingPassword() || dbPassword();
           if (pw) cible["password"] = pw;
         }

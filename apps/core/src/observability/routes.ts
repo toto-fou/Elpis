@@ -10,7 +10,6 @@ import {
   floatPy,
   FlottantPy,
   HttpError,
-  intPy,
   sansFormule,
   strPy,
   veritePy,
@@ -19,7 +18,7 @@ import {
   safeSlice,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { readConfigJson, sousVerrouConfigJson, writeConfigJson } from "@elpis/config";
+import { configFile, sousVerrouConfigJson, trimWhiteSpace, writeConfigJson } from "@elpis/config";
 
 import { lireConfigPourEcrire } from "../admin/aides";
 import { localDatetime, walCheckpoint } from "@elpis/db";
@@ -34,6 +33,7 @@ import { rechercheSousPlafond } from "../admin/routes-audit";
 import { exigerLectureConsole } from "../admin/garde-console";
 import { clauseTri, conditionRecherche, decalage } from "../admin/liste-paginee";
 import { echantillonsDuProcess } from "./echantillonneur";
+import { storedCount } from "./figures-schema";
 import type { Echantillons } from "./echantillonneur";
 import type { ContexteMetriques } from "./providers/base";
 import { scrapeAutorise, textePrometheus } from "./prometheus";
@@ -122,13 +122,9 @@ function corpsTolere(req: FastifyRequest): unknown {
 /** `_scrape_token` : jeton de scrape configuré, vide sinon. */
 function jetonScrape(): string {
   return (
-    bestEffort("[observability] read scrape token", () => {
-      const metrics = readConfigJson()["metrics"];
-      const m = veritePy(metrics) ? metrics : {};
-      if (!estDict(m)) return "";
-      const jeton = m["scrape_token"];
-      return strPy(veritePy(jeton) ? jeton : "").trim();
-    }) ?? ""
+    bestEffort("[observability] read scrape token", () =>
+      trimWhiteSpace(configFile().metrics.scrape_token),
+    ) ?? ""
   );
 }
 
@@ -173,11 +169,11 @@ async function purger(x: Executeur, cibles: readonly string[], corps: Dict, simu
     const [table, where, params] = clausePurge(cible, corps);
     try {
       const [r] = await x.valeurs(`SELECT COUNT(*) FROM ${table} WHERE ${where}`, params);
-      comptes[cible] = r ? intPy(r[0]) : 0;
+      comptes[cible] = r ? storedCount(r[0], "purge count") : 0;
       if (!simulation)
         supprimees[cible] = (await x.run(`DELETE FROM ${table} WHERE ${where}`, params)).changes || 0;
     } catch (e) {
-      log.warn(`[metrics/purge] ${cible} : ${e instanceof Error ? e.message : strPy(e)}`);
+      log.warn(`[metrics/purge] ${cible} : ${e instanceof Error ? e.message : String(e)}`);
       if (!Object.hasOwn(comptes, cible)) comptes[cible] = 0;
     }
   }
@@ -187,7 +183,7 @@ async function purger(x: Executeur, cibles: readonly string[], corps: Dict, simu
 /** `csv.writer` (dialecte excel) : champ cité s'il contient `,`, `;` (séparateur d'un Excel français), `"`, `\r` ou `\n`, guillemets doublés, lignes en `\r\n` ; un texte en forme de formule est neutralisé. */
 export function ligneCsvPy(champs: readonly unknown[]): string {
   const textes = champs.map((c) =>
-    c === null || c === undefined ? "" : sansFormule(c instanceof FlottantPy ? c.valeur : c, strPy(c)),
+    c === null || c === undefined ? "" : sansFormule(c instanceof FlottantPy ? c.valeur : c, String(c)),
   );
   return (
     textes
@@ -282,7 +278,7 @@ async function calculerSyntheseOutils(
   heures: number,
   limite: number,
 ): Promise<SyntheseOutils> {
-  const entier = (v: unknown): number => intPy(veritePy(v) ? v : 0);
+  const entier = (v: unknown): number => storedCount(v, "tool call figure");
   const depuis = Date.now() / 1000 - heures * 3600;
   const lignes = await base.valeurs(
     `SELECT tool_name, ${AGREGATS_OUTILS}, SUM(CASE WHEN status!='success' THEN 1 ELSE 0 END) AS n_failed ` +
@@ -290,12 +286,12 @@ async function calculerSyntheseOutils(
     [depuis, limite],
   );
   const perTool = lignes.map((r) => {
-    const [n, total] = [intPy(r[1]), intPy(r[2])];
+    const [n, total] = [entier(r[1]), entier(r[2])];
     return {
       tool_name: r[0],
       n,
       total_ms: total,
-      n_failed: intPy(r[6]),
+      n_failed: entier(r[6]),
       avg_ms: n ? Math.floor(total / n) : 0,
     };
   });
@@ -490,9 +486,10 @@ export function creerFamilleMetriques(dep: DependancesMetriques): Famille {
           }
           const jour = aujourdhui();
           const stocke = await getDailyReport(base, jour);
-          const rapport = veritePy(stocke)
-            ? stocke
-            : await buildDailyReport(dep.contexte, 24, jour, registre);
+          const rapport =
+            stocke != null && Object.keys(stocke).length > 0
+              ? stocke
+              : await buildDailyReport(dep.contexte, 24, jour, registre);
           return reponseJsonPy(rep, rapport, SANS_CACHE);
         },
       },
@@ -523,11 +520,7 @@ export function creerFamilleMetriques(dep: DependancesMetriques): Famille {
         processus: PROCESSUS,
         acces: "staff",
         traiter: async (_req, rep) => {
-          const cfg = readConfigJson();
-          const m = Object.hasOwn(cfg, "maintenance") ? cfg["maintenance"] : {};
-          let actif = true;
-          if (estDict(m))
-            actif = veritePy(Object.hasOwn(m, "daily_digest_enabled") ? m["daily_digest_enabled"] : true);
+          const actif = configFile().maintenance.daily_digest_enabled;
           void rep.headers(SANS_CACHE);
           return { enabled: actif };
         },
@@ -630,10 +623,10 @@ export function creerFamilleMetriques(dep: DependancesMetriques): Famille {
               `SELECT COUNT(*) FROM tool_call_metrics WHERE ${where.join(" AND ")}`,
               params,
             );
-            total = intPy(n?.[0]);
+            total = storedCount(n?.[0], "tool failure count");
           } catch (e) {
             // Une base en échec n'est pas « aucune erreur » : la console doit le dire.
-            log.warn(`[obs/tool-failures] query failed: ${e instanceof Error ? e.message : strPy(e)}`);
+            log.warn(`[obs/tool-failures] query failed: ${e instanceof Error ? e.message : String(e)}`);
             throw new HttpError(503, "Lecture des appels d'outils impossible");
           }
           void rep.headers(SANS_CACHE);
@@ -659,7 +652,7 @@ export function creerFamilleMetriques(dep: DependancesMetriques): Famille {
               query.fresh === 1,
             );
           } catch (e) {
-            log.warn(`[obs/tool-summary] query failed: ${e instanceof Error ? e.message : strPy(e)}`);
+            log.warn(`[obs/tool-summary] query failed: ${e instanceof Error ? e.message : String(e)}`);
             throw new HttpError(503, "Lecture des appels d'outils impossible");
           }
           const { totals, perTool } = synthese;

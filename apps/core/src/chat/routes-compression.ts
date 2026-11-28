@@ -1,17 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/chat/routes-compression.ts — compression manuelle d'une conversation hors flux : état pour le bouton, compaction `/compact` persistée en tête du chat (chatbot_app/routes/chat_compression.py). */
 import { getUsernameById, readUserSettings } from "@elpis/auth";
-import {
-  estDict,
-  floatPy,
-  HttpError,
-  intPy,
-  strPy,
-  texteOu,
-  veritePy,
-  versFlottantPy,
-  safeSlice,
-} from "@elpis/common";
+import { estDict, HttpError, intPy, texteOu, versFlottantPy, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config, reloadCompressionConfigFromDisk } from "@elpis/config";
 import type { Base } from "@elpis/db";
@@ -20,6 +10,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { horsTour, llamaChatCompaction } from "../loop/appels-uniques";
 import { avecPartDuCompte } from "../llm/part-compte";
 import { clearChatCtxUsage, getChat, upsertChat } from "./stockage";
+import type { StoredChat } from "./stockage";
 import type { LlamaChatFn } from "../context/compresseur";
 import { maybeCompressConversation } from "../context/compresseur";
 import {
@@ -43,6 +34,7 @@ import { usageScope } from "../observability/usage-contexte";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
 import { manualCompressionActive, manualCompressionBegin, manualCompressionEnd } from "../turn/admission";
 import { isGenerationActive } from "../turn/etat";
+import { countOf, wholeNumber } from "../turn/fields";
 import { expandHistoryForLlm } from "../turn/historique";
 import { utilisateur } from "../accounts/routes";
 import { corpsJson, entrees, py, reponseJsonPy } from "@elpis/http";
@@ -74,21 +66,20 @@ function rechargerConfig(): void {
 }
 
 /** Bulles persistées (sans les system) développées pour le modèle, état de compression ré-appliqué. */
-function vueModele(chat: Dict): { vue: Dict[]; etat: Dict | null; persistes: unknown[] } {
-  const persistes = Array.isArray(chat["messages"]) ? (chat["messages"] as unknown[]) : [];
+function vueModele(chat: StoredChat): { vue: Dict[]; etat: Dict | null; persistes: unknown[] } {
+  const persistes: unknown[] = Array.isArray(chat.messages) ? chat.messages : [];
   const bulles = persistes.filter((m): m is Dict => estDict(m) && m["role"] !== "system");
-  const cles = Array.isArray(chat["ctx_pruned_keys"]) ? (chat["ctx_pruned_keys"] as unknown[]) : [];
   return {
-    vue: expandHistoryForLlm(bulles, { prunedKeys: cles }),
+    vue: expandHistoryForLlm(bulles, { prunedKeys: chat.ctx_pruned_keys }),
     etat: extractCompressionState(persistes) as Dict | null,
     persistes,
   };
 }
 
-const maxParChat = (userMax: number | null): number =>
-  userMax !== null
-    ? userMax
-    : intPy(veritePy(config.COMPRESSION_MAX_PER_CHAT) ? config.COMPRESSION_MAX_PER_CHAT : 0);
+const maxParChat = (userMax: number | null): number => userMax ?? config.COMPRESSION_MAX_PER_CHAT;
+
+/** Round of the compression state read with the chat: 0 without one. */
+const roundOf = (etat: Dict | null | undefined): number => wholeNumber((etat ?? {})["round"]) ?? 0;
 
 /** État pour le bouton manuel : tour, plafond, possibilité et raison, tours et estimation de l'historique seul. */
 async function etatCompression(dep: DependancesChatCompression, req: FastifyRequest, rep: FastifyReply) {
@@ -107,10 +98,10 @@ async function etatCompression(dep: DependancesChatCompression, req: FastifyRequ
       log.warn(`[compression-state] apply état échoué (vue brute) : ${String(e)}`);
     }
   }
-  const tour = intPy(veritePy((etat ?? {})["round"]) ? (etat ?? {})["round"] : 0);
+  const tour = roundOf(etat);
   const max = maxParChat(resolveMaxRounds(await readUserSettings(dep.base, uid)));
   const tours = countTurns(vue);
-  const minimum = intPy(config.COMPRESSION_KEEP_RECENT) + intPy(config.COMPRESSION_KEEP_BRIDGE);
+  const minimum = config.COMPRESSION_KEEP_RECENT + config.COMPRESSION_KEEP_BRIDGE;
   let reason: string;
   if (max > 0 && tour >= max) reason = "max_reached";
   else if (isGenerationActive(uid, chatId)) reason = "generation_running";
@@ -230,24 +221,27 @@ async function compresser(dep: DependancesChatCompression, req: FastifyRequest, 
           ),
       ),
     );
-    const compresse = veritePy(stats["compressed"]);
-    if (compresse && veritePy(recu["summary_xml"])) {
-      const apres = intPy(veritePy(stats["tokens_after"]) ? stats["tokens_after"] : 0);
+    const compresse = stats["compressed"] === true;
+    const summary = typeof recu["summary_xml"] === "string" ? recu["summary_xml"] : "";
+    if (compresse && summary) {
+      const apres = wholeNumber(stats["tokens_after"]) ?? 0;
+      const turns = recu["turns_compressed"];
+      const ledger = recu["ledger_block"];
       const etatMsg = buildStateSystemMessage(
-        strPy(recu["summary_xml"]),
-        intPy(veritePy(recu["round"]) ? recu["round"] : 1),
-        intPy(veritePy(recu["covered_turns"]) ? recu["covered_turns"] : 0),
-        (recu["turns_compressed"] ?? null) as number | null,
-        veritePy(recu["ledger_block"]) ? strPy(recu["ledger_block"]) : "",
+        summary,
+        countOf(recu["round"]),
+        wholeNumber(recu["covered_turns"]) ?? 0,
+        typeof turns === "number" ? turns : null,
+        typeof ledger === "string" ? ledger : "",
       );
       const jalon: Dict = {
         role: "notice",
         kind: "compaction",
         ts: versFlottantPy(Date.now() / 1000),
-        round: intPy(veritePy(recu["round"]) ? recu["round"] : 1),
+        round: countOf(recu["round"]),
         tokens_after: apres,
         content: `Conversation compactée — contexte ≈ ${milliers(apres)} tokens`,
-        summary: safeSlice(texteOu(recu["summary_xml"], ""), 0, 12000),
+        summary: safeSlice(summary, 0, 12000),
       };
       const nouveaux = [etatMsg, ...stripSummaryMessages(persistes), jalon];
       try {
@@ -255,12 +249,10 @@ async function compresser(dep: DependancesChatCompression, req: FastifyRequest, 
           dep.base,
           uid,
           chatId,
-          veritePy(chat["title"]) ? strPy(chat["title"]) : "Nouveau chat",
+          chat.title || "Nouveau chat",
           nouveaux,
           Date.now() / 1000,
-          chat["updated_at"] === null || chat["updated_at"] === undefined
-            ? null
-            : floatPy(chat["updated_at"]),
+          chat.updated_at,
         );
         if (!ok) {
           rep.code(409);
@@ -288,15 +280,11 @@ async function compresser(dep: DependancesChatCompression, req: FastifyRequest, 
         tokens_saved: get("tokens_saved"),
         tokens_estimated: get("tokens_estimated"),
         turns_compressed: get("turns_compressed"),
-        round: veritePy(stats["round"])
-          ? stats["round"]
-          : intPy(veritePy((etat ?? {})["round"]) ? (etat ?? {})["round"] : 0),
+        round: wholeNumber(stats["round"]) || roundOf(etat),
         max: maxParChat(userMax),
-        duration_ms: veritePy(stats["duration_ms"])
-          ? stats["duration_ms"]
-          : Math.trunc((Date.now() / 1000 - t0) * 1000),
+        duration_ms: wholeNumber(stats["duration_ms"]) || Math.trunc((Date.now() / 1000 - t0) * 1000),
         path: get("path"),
-        summary_xml: safeSlice(texteOu(recu["summary_xml"], ""), 0, 12000),
+        summary_xml: safeSlice(summary, 0, 12000),
       },
     });
   } finally {

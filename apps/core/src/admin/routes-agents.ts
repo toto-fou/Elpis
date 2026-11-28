@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/admin/routes-agents.ts — `/api/admin/agents` (propre au TS) : lecture seule et réflexion des sous-agents par type, budget de réflexion et plafonds par tour, section `agents` de config.json. */
-import { estDict, getPy, poserCle } from "@elpis/common";
+import { estDict, getPy } from "@elpis/common";
+import { configView } from "@elpis/config";
 import type { Dict } from "@elpis/common";
 import { TYPES_AGENTS_REGLABLES } from "@elpis/security";
 import type { FastifyRequest } from "fastify";
 
-import { lireConfigJson, modifierConfigJson } from "./config-sous-verrou";
+import { modifierConfigJson } from "./config-sous-verrou";
 import {
   assainirReglagesAgents,
   BORNES_BUDGET_REFLEXION,
@@ -47,8 +48,11 @@ async function enregistrer(dep: DependancesAdminAgents, req: FastifyRequest): Pr
   const nouveau = estDict(corps) ? getPy(corps, "agents", null) : null;
   let r: ReglagesAgents | null = null;
   await modifierConfigJson((cfg) => {
-    r = assainirReglagesAgents(nouveau, reglagesAgentsDepuis(getPy(cfg, "agents", null)));
-    poserCle(cfg, "agents", r);
+    r = assainirReglagesAgents(
+      nouveau,
+      reglagesAgentsDepuis(Object.hasOwn(cfg, "agents") ? cfg["agents"] : null),
+    );
+    cfg["agents"] = r;
   });
   const ecrit = r as unknown as ReglagesAgents;
   auditerRequete(req, "admin.agents.update", {
@@ -70,9 +74,7 @@ export function creerFamilleAdminAgents(dep: DependancesAdminAgents): Famille {
   return {
     nom: "admin-agents",
     routes: [
-      route("GET", "/api/admin/agents", () =>
-        vue(reglagesAgentsDepuis(getPy(lireConfigJson(), "agents", null))),
-      ),
+      route("GET", "/api/admin/agents", () => vue(reglagesAgentsDepuis(configView()["agents"] ?? null))),
       route("POST", "/api/admin/agents", (req) => enregistrer(dep, req)),
     ],
   };

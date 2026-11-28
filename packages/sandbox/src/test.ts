@@ -1,9 +1,59 @@
 // SPDX-License-Identifier: MIT
-/** packages/sandbox/src/test.ts — faux binaire `docker` à état pour les essais (un conteneur par nom, options de `run` gardées, `find /work … -delete` joué sur le montage) : core, hôte TS et toolhost Python. */
+/** packages/sandbox/src/test.ts — test entry: raw `executors` literals read as config.json reads them, and a stateful fake `docker` binary (one container per name, `run` options kept, `find /work … -delete` played on the mount) for the core, the TS host and the Python toolhost. */
 import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-export { executorsSection } from "./raw-section";
+import { parseConfigFile } from "@elpis/config";
+import type { ExecutorsSection } from "@elpis/config";
+
+import { effectiveImage } from "./image";
+import { gitRuleFrom, networkProfileFrom, signalerUneFois } from "./profils";
+import type { Avertir, ProfilReseau } from "./profils";
+import { diskThresholdsFrom } from "./seuils-disque";
+import type { SeuilsDisque } from "./seuils-disque";
+
+// ── Sections written by hand: the typed view of a raw literal, for tests of the readers ──
+
+/** `raw` read as the `executors` section of config.json; each key that fell back is warned by its path. */
+function sectionFromRaw(raw: unknown, warn: Avertir): ExecutorsSection {
+  const { file, fallbacks } = parseConfigFile({ executors: raw });
+  for (const f of fallbacks) warn(`config.json › ${f.path}: ${f.reason}`);
+  return file.executors;
+}
+
+/** A raw executors section read as config.json reads it, without warnings (keys that fall back take their default or restrictive value). */
+export function executorsSection(raw: unknown): ExecutorsSection {
+  return sectionFromRaw(raw, () => undefined);
+}
+
+/** One raw profile entry, read as config.json reads it; throws when the entry names no valid profile. */
+export function profilReseauDepuis(raw: unknown, warn: Avertir = signalerUneFois): ProfilReseau {
+  const [entry] = sectionFromRaw({ network_profiles: [raw] }, warn).network_profiles;
+  const profile = entry === undefined ? null : networkProfileFrom(entry, warn);
+  if (profile === null) throw new RangeError("network profile not read");
+  return profile;
+}
+
+/** Git rule of one raw profile entry, read as config.json reads it. */
+export function regleGitDepuis(
+  raw: unknown,
+  id: string,
+  warn: Avertir,
+): Pick<ProfilReseau, "git_access" | "git_servers"> {
+  const [entry] = sectionFromRaw({ network_profiles: [raw] }, warn).network_profiles;
+  if (entry === undefined) throw new RangeError("network profile not read");
+  return gitRuleFrom(entry, id, warn);
+}
+
+/** Disk thresholds of a raw `disk` value, read as config.json reads it. */
+export function seuilsDisqueDepuis(raw: unknown): SeuilsDisque {
+  return diskThresholdsFrom(sectionFromRaw({ disk: raw }, signalerUneFois).disk);
+}
+
+/** Image of a raw `image` value, read as config.json reads it. */
+export function configuredImage(raw: unknown): string {
+  return effectiveImage(sectionFromRaw({ image: raw }, signalerUneFois).image);
+}
 
 /** Script shell : `$FAUX_DOCKER/<nom>.run` = argv du `docker run` ; `sans-image`, `demon-ko`, `run-ko` changent les réponses ; chaque appel journalisé. */
 const SCRIPT = `#!/bin/sh

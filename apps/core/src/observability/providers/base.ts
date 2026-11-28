@@ -5,12 +5,13 @@ import type { Dirent } from "node:fs";
 import { lstat, opendir, stat } from "node:fs/promises";
 import path from "node:path";
 
-import { arrondiPy, bestEffort, estErreurPython, FlottantPy, intPy, isErrno, veritePy } from "@elpis/common";
+import { arrondiPy, bestEffort, FlottantPy, isErrno } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { jsonGet } from "@elpis/db";
 import type { Executeur } from "@elpis/db";
 
 import { isFsAbsent } from "../expected-errors";
+import { storedCount } from "../figures-schema";
 import type { PointSysteme } from "../moniteur";
 import type { FrequenceCpu, MemoireVirtuelle, UsageDisque } from "../sondes";
 
@@ -54,7 +55,7 @@ export interface Fournisseur {
   readonly ttlMs?: number;
   /** Vrai si le résultat ne dépend pas de la période : un seul résultat gardé pour toutes les périodes. */
   readonly sansPeriode?: boolean;
-  getData(ctx: ContexteMetriques, scopeHours?: unknown): Promise<Dict>;
+  getData(ctx: ContexteMetriques, scopeHours?: number): Promise<Dict>;
 }
 
 export interface DefinitionFournisseur {
@@ -69,7 +70,7 @@ export interface DefinitionFournisseur {
   purgeSpec?: Dict | null;
   ttlMs?: number;
   sansPeriode?: boolean;
-  getData(ctx: ContexteMetriques, scopeHours?: unknown): Promise<Dict>;
+  getData(ctx: ContexteMetriques, scopeHours?: number): Promise<Dict>;
 }
 
 /** Valeurs par défaut de `MetricProvider` : demi-largeur, catégorie générale, purge par les types d'événements suivis. */
@@ -98,19 +99,9 @@ export function fournisseur(d: DefinitionFournisseur): Fournisseur {
 
 export const SCOPE_HOURS_CHOICES = [24, 168, 720] as const;
 
-/** `int(v)` ou le défaut si la valeur est illisible. */
-export function entierOu(v: unknown, defaut: number): number {
-  try {
-    return intPy(v);
-  } catch (e) {
-    if (estErreurPython(e, "TypeError", "ValueError")) return defaut;
-    throw e;
-  }
-}
-
 /** `_scope_hours` : 24, 168 ou 720 ; toute autre fenêtre retombe sur 24 h. */
-export function scopeHours(override: unknown = null): number {
-  const h = override === null || override === undefined ? 24 : entierOu(override, Number.NaN);
+export function scopeHours(override: number | null = null): number {
+  const h = Math.trunc(override ?? 24);
   return (SCOPE_HOURS_CHOICES as readonly number[]).includes(h) ? h : 24;
 }
 
@@ -127,17 +118,13 @@ export function maintenant(): number {
   return Date.now() / 1000;
 }
 
-function entier(v: unknown): number {
-  return intPy(veritePy(v) ? v : 0);
-}
-
 /** `_count_metric` : événements d'un type sur la fenêtre. */
 export async function countMetric(x: Executeur, eventType: string, hours = 24): Promise<number> {
   const [r] = await x.valeurs("SELECT COUNT(*) FROM metric_events WHERE event_type=? AND created_at>?", [
     eventType,
     maintenant() - hours * 3600,
   ]);
-  return r ? entier(r[0]) : 0;
+  return r ? storedCount(r[0], "metric count") : 0;
 }
 
 /** `_avg_metric` : moyenne arrondie à 0,1 (flottant), 0 entier sans événement. */
@@ -183,7 +170,7 @@ export async function percentilesMetric(
             `FROM metric_events WHERE ${filtre}) t WHERE rn IN (${percentiles.map(() => RANG_SQLITE).join(",")})`,
           [...params, ...params, ...percentiles.flatMap((p) => [p, p])],
         );
-  const n = lignes[0] ? entier(lignes[0][2]) : 0;
+  const n = lignes[0] ? storedCount(lignes[0][2], "metric count") : 0;
   if (n <= 0) return percentiles.map(() => 0);
   const rangs = percentiles.map((p) => Math.max(0, Math.min(n - 1, Math.trunc((n * p) / 100))));
   const parRang = new Map(lignes.map((l) => [Number(l[0]), l[1]]));
@@ -213,7 +200,7 @@ export async function distinctUsers(x: Executeur, hours: number): Promise<number
       `  AND ${user} IS NOT NULL   AND ${user} != ''`,
     [maintenant() - hours * 3600],
   );
-  return r ? entier(r[0]) : 0;
+  return r ? storedCount(r[0], "metric count") : 0;
 }
 
 /** `_db_size_bytes` : fichier SQLite et ses fichiers -wal et -shm ; 0 si illisible. */

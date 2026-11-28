@@ -12,7 +12,8 @@ import { describe, expect, it } from "vitest";
 import { contenuRendu, statsLignes } from "../src/mcp/changements";
 import { enAnglaisProfond } from "./ecart-anglais-shell-git";
 import { b64Valide, clipMarked, errShell, executeShell } from "../src/mcp/shell/outil";
-import type { AppuisShell, ArgsShell } from "../src/mcp/shell/outil";
+import type { AppuisShell } from "../src/mcp/shell/outil";
+import type { ExecuteShellArguments } from "../src/mcp/shell/shell-arguments-schema";
 import { FluxShell, formatResult, PontExec } from "../src/mcp/shell/pont";
 import type { BacShell } from "../src/mcp/shell/pont";
 
@@ -345,7 +346,7 @@ describe("vecteurs shell : outil execute_shell", () => {
         plancherDebord: () => 7920,
       };
       const args = sc["args"] as Brut;
-      const valeurs: ArgsShell = {
+      const valeurs: ExecuteShellArguments = {
         command: args["command"] as string,
         cwd: (args["cwd"] as string | undefined) ?? null,
         timeout_sec: (args["timeout_sec"] as number | undefined) ?? null,
@@ -354,6 +355,8 @@ describe("vecteurs shell : outil execute_shell", () => {
         env: (args["env"] as Record<string, string> | undefined) ?? {},
         save_stdout: (args["save_stdout"] as string | undefined) ?? "",
         background: (args["background"] as boolean | undefined) ?? false,
+        strict: false,
+        on_timeout: "kill",
       };
       const sortie = await executeShell(valeurs, ctxTest(sc["meta"] as Dict), appuis);
       meme(normaliser(sortie), avecCodesB07(enAnglaisProfond(sc["sortie"])));

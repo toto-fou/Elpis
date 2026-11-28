@@ -17,7 +17,7 @@ const GOLDEN = JSON.parse(
   readFileSync(new URL("./url-verdicts.golden.json", import.meta.url), "utf-8"),
 ) as Golden;
 
-/** Inputs whose outcome is not the recorded one, as `input: recorded -> now` (first 20). */
+/** Inputs whose outcome is not the recorded one, as `input: recorded -> computed` (first 20). */
 async function differences(
   name: string,
   inputs: readonly string[],
@@ -28,9 +28,9 @@ async function differences(
   const out: string[] = [];
   for (const [i, input] of inputs.entries()) {
     const recorded = column.values[column.index[i] ?? -1];
-    const now = await outcome(input, f);
-    if (now !== recorded && out.length < 20)
-      out.push(`${JSON.stringify(input)}: ${JSON.stringify(recorded)} -> ${JSON.stringify(now)}`);
+    const computed = await outcome(input, f);
+    if (computed !== recorded && out.length < 20)
+      out.push(`${JSON.stringify(input)}: ${JSON.stringify(recorded)} -> ${JSON.stringify(computed)}`);
   }
   return out;
 }

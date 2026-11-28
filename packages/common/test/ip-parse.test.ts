@@ -49,7 +49,7 @@ function prefixLength(mask: bigint): number {
   return n;
 }
 
-/** The row today's functions give for `s`. */
+/** The row the functions give for `s`. */
 function rowOf(s: string): Row {
   const a: AdresseIp | null = adresseIpOuNul(s);
   const r = parseNetwork(s);

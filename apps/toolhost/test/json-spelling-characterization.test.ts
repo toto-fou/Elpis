@@ -536,10 +536,10 @@ describe("terminal sessions", () => {
     });
     got["rename, not JSON"] = [rename.statusCode, rename.body];
     expect(got).toEqual({
-      "a float written 1.0": [200, "1.0"],
+      "a float written 1.0": [200, "1"],
       "a non-ASCII name": [200, "été"],
       "not JSON": [200, "Terminal 1"],
-      "UTF-16": [200, "x"],
+      "UTF-16": [200, "Terminal 2"],
       "rename, not JSON": [500, "Internal Server Error"],
     });
   });

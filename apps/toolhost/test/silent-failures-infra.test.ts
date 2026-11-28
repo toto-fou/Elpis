@@ -4,18 +4,18 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { brancherJournal, pyJsonLoads, pyJsonLoadsOctets, texteJsonPy } from "@elpis/common";
+import { brancherJournal } from "@elpis/common";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { chargerConfig, lireFichierJeton } from "../src/config";
 import { RAPPEL_ABSENT } from "../src/files/commun";
 import { bornee, espaceLibre, quotaOctetsImport, remplissageVolume } from "../src/files/quota";
-import { isJsonParseError } from "../src/json-error";
 import { countPdfPages, readLogTail } from "../src/office/conversion";
 import { fallbackUnlessAbsent, warnUnlessAbsent } from "../src/redacted-cause";
 import { ptyMaxParCompte } from "../src/terminal/pty";
 import { quotaOctets } from "../src/terminal/quota";
 import { SessionsTerminal } from "../src/terminal/sessions";
+import { parseUtf8Json } from "../src/utf8-json";
 
 const warn = vi.fn();
 let racine = "";
@@ -50,20 +50,6 @@ describe("warnUnlessAbsent", () => {
   });
 });
 
-describe("isJsonParseError", () => {
-  it("recognises parse failures only", () => {
-    let failure: unknown;
-    try {
-      JSON.parse("{");
-    } catch (e) {
-      failure = e;
-    }
-    expect(isJsonParseError(failure)).toBe(true);
-    expect(isJsonParseError(new TypeError("x"))).toBe(false);
-    expect(isJsonParseError("x")).toBe(false);
-  });
-});
-
 describe("hostile JSON bodies", () => {
   const corps: [string, Uint8Array][] = [
     ["duplicate keys", Buffer.from('{"a":1,"a":2}')],
@@ -79,13 +65,11 @@ describe("hostile JSON bodies", () => {
     ["lone surrogate", Buffer.from('"\\ud800"')],
     ["NUL bytes", Buffer.from("\u0000\u0000")],
   ];
-  it.each(corps)("%s: parsed or rejected as a JSON failure, never another error", (_nom, octets) => {
-    for (const lire of [() => pyJsonLoadsOctets(octets), () => pyJsonLoads(texteJsonPy(octets))]) {
-      try {
-        lire();
-      } catch (e) {
-        expect(isJsonParseError(e), String(e)).toBe(true);
-      }
+  it.each(corps)("%s: parsed or rejected as a SyntaxError, never another error", (_nom, octets) => {
+    try {
+      parseUtf8Json(octets);
+    } catch (e) {
+      expect(e, String(e)).toBeInstanceOf(SyntaxError);
     }
   });
 });

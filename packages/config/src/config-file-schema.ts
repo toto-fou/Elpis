@@ -604,6 +604,62 @@ const security = section({
   }),
 });
 
+/** Group ids that open the image engine to administrators only: no group has the id 0. */
+const ADMINS_ONLY = [0];
+/** An id of the `groups` list: a safe integer or integer text; any other element stays in place as null, so that the list still says some group was asked. */
+const GROUP_ELEMENT = failClosed(
+  z.union(
+    [z.number().refine(Number.isSafeInteger), textAs(integerFromText, "expected a group id"), z.null()],
+    { error: "expected a group id" },
+  ),
+  null,
+);
+
+/** Groups allowed to generate images: an empty or absent list is open to everyone; a list that names groups but holds no usable id (the first 200 are read), and any form but a list, is administrators only. */
+const imageGroups = failClosed(
+  z.preprocess(
+    absentWhenUnset,
+    z
+      .array(GROUP_ELEMENT, { error: "expected a list of group ids" })
+      .transform((items) => {
+        const ids = [...new Set(items.slice(0, 200).filter((id) => id !== null && id > 0))];
+        return items.length > 0 && ids.length === 0 ? ADMINS_ONLY : ids;
+      })
+      .default([]),
+  ),
+  ADMINS_ONLY,
+);
+
+/** The engine is on only for a JSON `true`: absent, `null` and `false` are off, and so is any other form (traced). */
+const imageEnabled = failClosed(
+  z.preprocess((v) => (v === null ? false : v), z.boolean({ error: "expected a boolean" }).default(false)),
+  false,
+);
+
+/** Image generation: the service address and limits (`api_key_enc` is the legacy encrypted key, only reported), and who may use it. */
+const image = section({
+  enabled: imageEnabled,
+  provider: choice(["sdcpp", "openai"], "sdcpp"),
+  // An address that cannot be read is no address: the engine is not ready.
+  url: failClosed(text(""), ""),
+  model: text(""),
+  api_key_enc: text(""),
+  verify: failClosed(flag(true), true),
+  ca_pem: failClosed(text(""), ""),
+  timeout_sec: int(180),
+  max_concurrent: failClosed(int(1), 1),
+  max_n: failClosed(int(4), 1),
+  max_side: failClosed(int(2048), 256),
+  default_side: int(1024),
+  size_policy: failClosed(choice(["free", "fixed"], "free"), "fixed"),
+  sizes: list(TEXT_FORM, "expected text"),
+  edit_mode: choice(["init", "ref"], "init"),
+  keep_per_user: int(50),
+  groups: imageGroups,
+  tool_max_calls: failClosed(int(4), 1),
+  enhance_enabled: flag(true),
+});
+
 /** Keys of config.json read by this package; unknown keys are dropped from the view (writers keep the raw file). */
 export const configFileSchema = z.object({
   llama,
@@ -646,6 +702,7 @@ export const configFileSchema = z.object({
   skins: section({ dir: textOrUnset() }),
   memory: section({ enabled: flag(true), memory_char_limit: int(2200), user_char_limit: int(1375) }),
   security,
+  image,
   features: table(BOOLEAN_FORMS),
   executors,
 });

@@ -9,8 +9,8 @@ import path from "node:path";
 import {
   bestEffort,
   ecrireSecret,
-  ErreurPython,
   UnresolvablePathError,
+  Utf8EncodeError,
   FlottantPy,
   groupeDonnees,
   isErrno,
@@ -308,7 +308,7 @@ export async function restoreFromZip(
           } catch (e) {
             if (
               !(e instanceof Database.SqliteError) &&
-              !(e instanceof RestoreRefusedError || (e instanceof ErreurPython && e.type === "ValueError"))
+              !(e instanceof RestoreRefusedError || e instanceof Utf8EncodeError)
             )
               throw e;
             errors.push(`${entree}: ${e.message}`);

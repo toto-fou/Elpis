@@ -5,7 +5,7 @@ import { lstat, mkdir, readdir, readFile, rename, stat, unlink, writeFile } from
 
 import {
   dossierDeConfiance,
-  ErreurPython,
+  Utf8EncodeError,
   journalDe,
   modePartage,
   isErrno,
@@ -31,8 +31,7 @@ const empreinte = (texte: string): string =>
 export function pwOwner(username: string | null | undefined): string {
   const u = (username || "").trim() || "guest";
   if (OWNER_OK.test(u) && !OWNER_DERIVE.test(u)) return u;
-  if (!u.isWellFormed())
-    throw new ErreurPython("ValueError", "'utf-8' codec can't encode character: surrogates not allowed");
+  if (!u.isWellFormed()) throw new Utf8EncodeError();
   return OWNER_OK.test(u) ? "r_" + empreinte(`reserve\u0000${u}`) : "u_" + empreinte(u);
 }
 

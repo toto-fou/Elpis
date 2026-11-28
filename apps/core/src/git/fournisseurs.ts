@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/git/fournisseurs.ts — fournisseurs git (GitHub, GitLab, Bitbucket Cloud et Server, Gitea, générique) : adresse d'API, test de connexion, dépôts accessibles, ouverture de PR et URL de comparaison (shared_infra/git/providers/). */
-import { adresseIpOuNul, encoderUtf8Py, estGlobaleIp, quotePy, trimEndChars } from "@elpis/common";
+import { adresseIpOuNul, encodeUtf8Strict, estGlobaleIp, quotePy, trimEndChars } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import {
@@ -77,7 +77,7 @@ const SUFFIXES_INTERNES = [".local", ".internal", ".lan", ".home", ".corp", ".in
 
 /** `basic_auth_header` : `Basic base64("user:jeton")` en UTF-8 (une demi-paire lève). */
 export function basicAuthHeader(user: string, token: string): string {
-  return "Basic " + encoderUtf8Py(`${user}:${token}`).toString("base64");
+  return "Basic " + encodeUtf8Strict(`${user}:${token}`).toString("base64");
 }
 
 function sansBarreFinale(s: string): string {

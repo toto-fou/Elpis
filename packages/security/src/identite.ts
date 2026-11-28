@@ -3,13 +3,20 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHmac } from "node:crypto";
 
-import { canonicalJson, estDict, estErreurAnnulation, warnThrottled } from "@elpis/common";
+import {
+  canonicalJson,
+  encodeUtf8Strict,
+  estDict,
+  estErreurAnnulation,
+  Utf8EncodeError,
+  warnThrottled,
+} from "@elpis/common";
 import type { z } from "zod";
 
 import { Base64DecodeError, urlsafeB64Decode, urlsafeB64EncodeSansRembourrage } from "./base64";
 import { callMetaSchema, identityPayloadSchema } from "./identity-schema";
 import { compareDigest } from "./mots-de-passe";
-import { decodeUtf8Strict, encodeUtf8Strict, Utf8EncodeError } from "./outils";
+import { decodeUtf8Strict } from "./outils";
 import { comptesBranches, journalDe } from "./ports";
 import { sousAgentEnDict } from "./sous-agent";
 import type { SousAgentHote } from "./sous-agent";

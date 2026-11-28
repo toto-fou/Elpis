@@ -3,6 +3,7 @@
 import { readFileSync, statSync } from "node:fs";
 
 import { UnresolvablePathError } from "./chemins";
+import { Utf8EncodeError } from "./utf8-strict";
 import { ErreurJsonPy, ErreurLecturePy } from "./json-lecture";
 import { ErreurPython } from "./python";
 
@@ -136,6 +137,7 @@ export function estErreurValeur(e: unknown): boolean {
     e instanceof ErreurJsonPy ||
     e instanceof UnresolvablePathError ||
     e instanceof ErreurDecodage ||
+    e instanceof Utf8EncodeError ||
     (e instanceof ErreurLecturePy && e.nature !== "RecursionError") ||
     (e instanceof ErreurPython && e.type === "ValueError")
   );

@@ -19,6 +19,7 @@ import {
   veritePy,
   versFlottantPy,
   safeSlice,
+  Utf8EncodeError,
   warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
@@ -186,6 +187,19 @@ function sansRaisonnement(messages: unknown): unknown[] {
   });
 }
 
+/** A chat id that already belongs to another account: the save is refused. */
+export class ChatIdCollisionError extends Error {
+  constructor(chatId: string) {
+    super(`chat_id collision: chat ${reprPy(chatId)} exists for a different user`);
+    this.name = "ChatIdCollisionError";
+  }
+}
+
+/** A save the callers answer by another chat id or a 409: the id belongs to another account, or the text holds a lone surrogate that the database layer refuses. */
+export function isChatSaveRefusal(e: unknown): e is Error {
+  return e instanceof ChatIdCollisionError || e instanceof Utf8EncodeError;
+}
+
 /** `upsert_chat` : vrai si écrit, faux sur conflit de la garde optimiste ou chat supprimé depuis la lecture (jamais recréé) ; un `chat_id` d'un autre compte lève ValueError. */
 export async function upsertChat(
   x: Executeur,
@@ -213,10 +227,7 @@ export async function upsertChat(
   if (await x.get("SELECT 1 FROM chats WHERE id=? AND user_id=?", [chatId, uid]))
     return expectedUpdatedAt === null;
   if (expectedUpdatedAt !== null && !(await x.get("SELECT 1 FROM chats WHERE id=?", [chatId]))) return false;
-  throw new ErreurPython(
-    "ValueError",
-    `chat_id collision: chat ${reprPy(chatId)} exists for a different user`,
-  );
+  throw new ChatIdCollisionError(chatId);
 }
 
 /** `_merge_meta_json` : lecture, `muter` en place et réécriture sous un même verrou d'écriture ; faux si le chat n'est pas à ce compte. */

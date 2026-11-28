@@ -2,7 +2,7 @@
 /** apps/core/src/charts/moteur/index.ts — moteur des outils graphiques `chart_<type>` : appel tolérant → option ECharts, garde-fou anti-boucle (port de _chart/__init__.py). */
 import { createHash } from "node:crypto";
 
-import { encoderUtf8Py, pyJsonDumps } from "@elpis/common";
+import { encodeUtf8Strict, pyJsonDumps } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { compileOption } from "./compile-echarts";
@@ -26,7 +26,7 @@ export function reinitialiserRefus(): void {
 function empreinte(session: string, args: unknown): string {
   const canon = pyJsonDumps(args, { ensureAscii: false, sortKeys: true });
   return createHash("sha1")
-    .update(encoderUtf8Py(`${session}\x00${canon}`))
+    .update(encodeUtf8Strict(`${session}\x00${canon}`))
     .digest("hex");
 }
 

@@ -16,7 +16,7 @@ import {
 import {
   bestEffort,
   copieProfondePy,
-  ErreurPython,
+  Utf8EncodeError,
   isErrno,
   warnThrottled,
   pyJsonDumps,
@@ -256,8 +256,7 @@ function supprimerSiPossible(chemin: string): void {
 export function writeTextAtomic(chemin: string, contenu: string): void {
   const dossier = pyParent(chemin);
   mkdirSync(dossier, { recursive: true });
-  if (!contenu.isWellFormed())
-    throw new ErreurPython("ValueError", "'utf-8' codec can't encode a lone surrogate");
+  if (!contenu.isWellFormed()) throw new Utf8EncodeError("'utf-8' codec can't encode a lone surrogate");
   const nom = pyPath(chemin).split("/").pop() ?? "";
   const { fd, chemin: temporaire } = creerTemporaire(dossier, `${nom}.`, ".tmp");
   let aNettoyer: string | null = temporaire;

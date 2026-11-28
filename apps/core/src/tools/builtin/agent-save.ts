@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/agent-save.ts — outil `agent_save` du tour : enregistre un agent personnel toujours désactivé, par la validation partagée des réglages (`custom_agents`). */
 import { mergeUserSettings } from "@elpis/auth";
-import { estDict, estErreurPython, pyJsonDumps } from "@elpis/common";
+import { estDict, pyJsonDumps, Utf8EncodeError } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import { err, ok, parseToolArguments } from "@elpis/mcp-tools";
 import type { Dict } from "@elpis/common";
@@ -207,8 +207,8 @@ export async function agentSave(
     });
   } catch (e) {
     if (e instanceof Refus) return err(e.code, e.message, { retryable: e.code === "invalid_argument" });
-    // A lone surrogate in a field is refused by the database layer with a ValueError, answered like a refused list.
-    if (e instanceof CustomAgentsError || estErreurPython(e, "ValueError"))
+    // A lone surrogate in a field is refused by the database layer, answered like a refused list.
+    if (e instanceof CustomAgentsError || e instanceof Utf8EncodeError)
       return err("invalid_argument", texteModele(e), { retryable: true });
     throw e;
   }

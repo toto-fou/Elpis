@@ -6,7 +6,6 @@ import {
   arrondiEntierPy,
   CancelledError,
   dormirMs,
-  ErreurPython,
   estDict,
   bestEffort,
   estErreurAnnulation,
@@ -26,6 +25,7 @@ import {
   enforceRecentChatsCap,
   finalizeTurnMeta,
   getChat,
+  isChatSaveRefusal,
   setTitleIfDefault,
   SUFFIXE_LLM_MAX,
 } from "../chat/stockage";
@@ -811,7 +811,7 @@ export async function* runTurn(
           issueJobs.message = issueJobs.reponse = true;
         }
       } catch (e) {
-        if (e instanceof ErreurPython && e.type === "ValueError") {
+        if (isChatSaveRefusal(e)) {
           const nouveau = tokenHex(12);
           log.warn(
             `[chat_stream] collision chat_id cross-user — bascule sur un nouvel id serveur user_id=${uid} ancien=${court(chatId)} nouveau=${nouveau.slice(0, 12)} : ${e.message}`,

@@ -99,6 +99,15 @@ const FACT_DIFFERENCES: Readonly<Record<number, readonly [Record<string, unknown
   ],
 };
 
+/** Bodies of the log routes that read differently now: a log line whose filtered field is not readable is skipped, the other lines are listed (the listing used to fail whole, and the route answered no events). */
+const LOG_BODIES: Readonly<Record<number, string>> = {
+  22: '{"logs":[{"id":1.0,"message":"12:00:00 - INFO - m","level":"INFO"},{"id":2.5,"message":"x","level":"WARNING"}],"events":[{"ts":1799999950.0,"service":"main","level":"INFO","category":"http","message":"a"},{"ts":1799999960.0,"service":"Admin","level":"warning","category":"Admin","message":"b"},{"ts":1799999980.0,"service":"admin","level":"INFO","category":"auth","message":"d é"}],"filters_applied":{"limit":5000,"services":null,"levels":["info","Warning"],"categories":null,"since_ts":null},"available_services":["main","admin"],"available_levels":["DEBUG","INFO","WARNING","ERROR","CRITICAL"],"available_categories":["http","auth","admin","security","system","app"]}',
+  23: '{"logs":[{"id":1.0,"message":"12:00:00 - INFO - m","level":"INFO"},{"id":2.5,"message":"x","level":"WARNING"}],"events":[{"ts":1799999960.0,"service":"Admin","level":"warning","category":"Admin","message":"b"},{"ts":1799999980.0,"service":"admin","level":"INFO","category":"auth","message":"d é"}],"filters_applied":{"limit":500,"services":["ADMIN"],"levels":null,"categories":["admin","auth"],"since_ts":null},"available_services":["main","admin"],"available_levels":["DEBUG","INFO","WARNING","ERROR","CRITICAL"],"available_categories":["http","auth","admin","security","system","app"]}',
+  24: '{"logs":[{"id":1.0,"message":"12:00:00 - INFO - m","level":"INFO"},{"id":2.5,"message":"x","level":"WARNING"}],"events":[{"ts":1799999970.0,"service":"main","level":"ERROR","category":"app","message":"c","x":1.0},{"ts":1799999980.0,"service":"admin","level":"INFO","category":"auth","message":"d é"}],"filters_applied":{"limit":500,"services":null,"levels":null,"categories":null,"since_ts":1799999965.0},"available_services":["main","admin"],"available_levels":["DEBUG","INFO","WARNING","ERROR","CRITICAL"],"available_categories":["http","auth","admin","security","system","app"]}',
+  29: '{"logs":[{"id":1.0,"message":"12:00:00 - INFO - m","level":"INFO"},{"id":2.5,"message":"x","level":"WARNING"}],"events":[{"ts":1799999500.0,"service":"main","level":"DEBUG","category":"system","message":"ancien"}],"filters_applied":{"limit":500,"services":null,"levels":null,"categories":null,"since_ts":1.0},"available_services":["main","admin"],"available_levels":["DEBUG","INFO","WARNING","ERROR","CRITICAL"],"available_categories":["http","auth","admin","security","system","app"]}',
+  32: '{"logs":[{"id":1.0,"message":"12:00:00 - INFO - m","level":"INFO"},{"id":2.5,"message":"x","level":"WARNING"}],"events":[{"ts":1799999500.0,"service":"main","level":"DEBUG","category":"system","message":"ancien"}],"filters_applied":{"limit":500,"services":["main"],"levels":null,"categories":null,"since_ts":null},"available_services":["main","admin"],"available_levels":["DEBUG","INFO","WARNING","ERROR","CRITICAL"],"available_categories":["http","auth","admin","security","system","app"]}',
+};
+
 const MOTEURS = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as const);
 
 function sondesDe(sc: Scenario, compteur?: { n: number }): Sondes {
@@ -316,7 +325,7 @@ describe.each(MOTEURS)("vue d'ensemble : faits relus et routes (%s)", (moteur) =
           sondes: compteur.n - avant,
         },
         `étape ${i} : ${JSON.stringify(e)}`,
-      ).toEqual(V.routes[i]);
+      ).toEqual(LOG_BODIES[i] === undefined ? V.routes[i] : { ...V.routes[i], corps: LOG_BODIES[i] });
     }
   });
 

@@ -86,7 +86,18 @@ const SAVED_ROWS: [unknown, unknown][] = [
       pending: false,
     },
   ],
-  [{ port: "x" }, "ValueError"],
+  [
+    { port: "x" },
+    {
+      backend: "sqlite",
+      host: "127.0.0.1",
+      port: null,
+      name: "elpis",
+      user: "elpis",
+      tls: "off",
+      pending: false,
+    },
+  ],
   [
     { port: 5432.7 },
     {
@@ -116,7 +127,7 @@ const SAVED_ROWS: [unknown, unknown][] = [
     {
       backend: "sqlite",
       host: "127.0.0.1",
-      port: 1,
+      port: null,
       name: "elpis",
       user: "elpis",
       tls: "off",
@@ -131,7 +142,7 @@ const SAVED_ROWS: [unknown, unknown][] = [
       port: null,
       name: "elpis",
       user: "elpis",
-      tls: true,
+      tls: "require",
       pending: false,
     },
   ],
@@ -143,7 +154,7 @@ const SAVED_ROWS: [unknown, unknown][] = [
       port: null,
       name: "elpis",
       user: "elpis",
-      tls: 5,
+      tls: "require",
       pending: false,
     },
   ],
@@ -161,11 +172,27 @@ const SAVED_ROWS: [unknown, unknown][] = [
   ],
   [
     { backend: 5 },
-    { backend: 5, host: "127.0.0.1", port: null, name: "elpis", user: "elpis", tls: "off", pending: false },
+    {
+      backend: "sqlite",
+      host: "127.0.0.1",
+      port: null,
+      name: "elpis",
+      user: "elpis",
+      tls: "off",
+      pending: false,
+    },
   ],
   [
     { host: ["a"] },
-    { backend: "sqlite", host: ["a"], port: null, name: "elpis", user: "elpis", tls: "off", pending: false },
+    {
+      backend: "sqlite",
+      host: "127.0.0.1",
+      port: null,
+      name: "elpis",
+      user: "elpis",
+      tls: "off",
+      pending: false,
+    },
   ],
   [
     { name: null },
@@ -179,7 +206,18 @@ const SAVED_ROWS: [unknown, unknown][] = [
       pending: false,
     },
   ],
-  ["x", "TypeError"],
+  [
+    "x",
+    {
+      backend: "sqlite",
+      host: "127.0.0.1",
+      port: null,
+      name: "elpis",
+      user: "elpis",
+      tls: "off",
+      pending: false,
+    },
+  ],
   [
     null,
     {
@@ -244,7 +282,18 @@ const SAVED_ROWS: [unknown, unknown][] = [
       pending: false,
     },
   ],
-  [{ pending: "x" }, "TypeError"],
+  [
+    { pending: "x" },
+    {
+      backend: "sqlite",
+      host: "127.0.0.1",
+      port: null,
+      name: "elpis",
+      user: "elpis",
+      tls: "off",
+      pending: false,
+    },
+  ],
   [
     { pending: null },
     {
@@ -271,9 +320,28 @@ const SAVED_ROWS: [unknown, unknown][] = [
   ],
   [
     { pending: { backend: 5 } },
-    { backend: 5, host: "127.0.0.1", port: null, name: "elpis", user: "elpis", tls: "off", pending: true },
+    {
+      backend: "sqlite",
+      host: "127.0.0.1",
+      port: null,
+      name: "elpis",
+      user: "elpis",
+      tls: "off",
+      pending: true,
+    },
   ],
-  [{ pending: { port: "x" } }, "ValueError"],
+  [
+    { pending: { port: "x" } },
+    {
+      backend: "sqlite",
+      host: "127.0.0.1",
+      port: null,
+      name: "elpis",
+      user: "elpis",
+      tls: "off",
+      pending: true,
+    },
+  ],
   [
     { pending: { port: "6000", tls: "verify" } },
     {
@@ -300,7 +368,7 @@ const LOG_ROWS: [unknown, Record<string, string>][] = [
   ],
   [
     { service: 5, level: "INFO", ts: 7 },
-    { none: "kept", services: "AttributeError", levels: "kept", categories: "dropped", since: "kept" },
+    { none: "kept", services: "dropped", levels: "kept", categories: "dropped", since: "kept" },
   ],
   [
     { level: "INFO" },
@@ -308,15 +376,15 @@ const LOG_ROWS: [unknown, Record<string, string>][] = [
   ],
   [
     { service: "core", level: null, ts: 8 },
-    { none: "kept", services: "kept", levels: "AttributeError", categories: "dropped", since: "kept" },
+    { none: "kept", services: "kept", levels: "dropped", categories: "dropped", since: "kept" },
   ],
   [
     { service: "core", ts: "9" },
-    { none: "kept", services: "kept", levels: "dropped", categories: "dropped", since: "TypeError" },
+    { none: "kept", services: "kept", levels: "dropped", categories: "dropped", since: "dropped" },
   ],
   [
     { service: "core", ts: null },
-    { none: "kept", services: "kept", levels: "dropped", categories: "dropped", since: "TypeError" },
+    { none: "kept", services: "kept", levels: "dropped", categories: "dropped", since: "dropped" },
   ],
   [
     { service: "core", ts: true },
@@ -330,46 +398,10 @@ const LOG_ROWS: [unknown, Record<string, string>][] = [
     'RAW:{"service":"core","ts":2.0}',
     { none: "kept", services: "kept", levels: "dropped", categories: "dropped", since: "dropped" },
   ],
-  [
-    [],
-    {
-      none: "kept",
-      services: "AttributeError",
-      levels: "AttributeError",
-      categories: "AttributeError",
-      since: "AttributeError",
-    },
-  ],
-  [
-    "x",
-    {
-      none: "kept",
-      services: "AttributeError",
-      levels: "AttributeError",
-      categories: "AttributeError",
-      since: "AttributeError",
-    },
-  ],
-  [
-    5,
-    {
-      none: "kept",
-      services: "AttributeError",
-      levels: "AttributeError",
-      categories: "AttributeError",
-      since: "AttributeError",
-    },
-  ],
-  [
-    null,
-    {
-      none: "kept",
-      services: "AttributeError",
-      levels: "AttributeError",
-      categories: "AttributeError",
-      since: "AttributeError",
-    },
-  ],
+  [[], { none: "kept", services: "dropped", levels: "dropped", categories: "dropped", since: "dropped" }],
+  ["x", { none: "kept", services: "dropped", levels: "dropped", categories: "dropped", since: "dropped" }],
+  [5, { none: "kept", services: "dropped", levels: "dropped", categories: "dropped", since: "dropped" }],
+  [null, { none: "kept", services: "dropped", levels: "dropped", categories: "dropped", since: "dropped" }],
 ];
 
 /** Column text → what the LLM call screen shows. */
@@ -380,7 +412,7 @@ const JSON_ROWS: [unknown, unknown][] = [
   ["[1]", [1]],
   ["x", "x"],
   ["nul", "nul"],
-  [5, 5],
+  [5, null],
   [[], null],
   [{}, null],
   ["1e999", Infinity],
@@ -396,7 +428,7 @@ const DESKTOP_ROWS: [unknown, unknown][] = [
     { name: "a", access: "list", allowed_users: ["bob", " ", 5, null, "carol"] },
     {
       changed: ["a"],
-      written: { name: "a", access: "list", allowed_users: ["5", "None", "bob", "carol", "zed"] },
+      written: { name: "a", access: "list", allowed_users: ["bob", "carol", "zed", 5, null] },
     },
   ],
   [
@@ -409,11 +441,11 @@ const DESKTOP_ROWS: [unknown, unknown][] = [
   ],
   [
     { name: "a", access: "list", allowed_users: "bob" },
-    { changed: ["a"], written: { name: "a", access: "list", allowed_users: ["b", "o", "zed"] } },
+    { changed: [], written: { name: "a", access: "list", allowed_users: "bob" } },
   ],
   [
     { name: "a", access: "LIST", allowed_users: [] },
-    { changed: [], written: { name: "a", access: "LIST", allowed_users: [] } },
+    { changed: ["a"], written: { name: "a", access: "LIST", allowed_users: ["zed"] } },
   ],
   [
     { name: "a", access: "all", allowed_users: [] },
@@ -421,7 +453,7 @@ const DESKTOP_ROWS: [unknown, unknown][] = [
   ],
   [
     { name: "a", access: 5, allowed_users: [] },
-    { changed: [], written: { name: "a", access: 5, allowed_users: [] } },
+    { changed: ["a"], written: { name: "a", access: 5, allowed_users: ["zed"] } },
   ],
   [
     { name: "a", access: null, allowed_users: [] },
@@ -433,7 +465,7 @@ const DESKTOP_ROWS: [unknown, unknown][] = [
   ],
   [
     { name: "a", access: "x", allowed_users: [] },
-    { changed: [], written: { name: "a", access: "x", allowed_users: [] } },
+    { changed: ["a"], written: { name: "a", access: "x", allowed_users: ["zed"] } },
   ],
   [
     { name: 5, access: "list", allowed_users: [] },
@@ -452,7 +484,7 @@ const DESKTOP_ROWS: [unknown, unknown][] = [
 ];
 
 const DESKTOP_SHAPES: [unknown, unknown][] = [
-  ["x", "AttributeError"],
+  ["x", []],
   [null, []],
   [[], []],
   [{ targets: null }, []],

@@ -26,7 +26,7 @@ export const routes: readonly ContratToolhost[] = [
     fichiers.schemaReponseEnregistrement,
     fichiers.schemaCorpsEnregistrement,
   ),
-  t("bac-fichiers", "DELETE", "/api/sandbox/delete", schemaOk, fichiers.schemaCorpsChemin),
+  t("bac-fichiers", "DELETE", "/api/sandbox/delete", schemaOk),
   t("bac-fichiers", "POST", "/api/sandbox/clear", fichiers.schemaReponseViderBac),
   t("bac-fichiers", "POST", "/api/sandbox/mkdir", schemaOk, fichiers.schemaCorpsChemin),
   t("bac-fichiers", "POST", "/api/sandbox/rename", schemaOk, fichiers.schemaCorpsRenommerFichier),

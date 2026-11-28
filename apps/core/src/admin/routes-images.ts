@@ -1,18 +1,11 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/admin/routes-images.ts — console du moteur d'images : test et modèles sur les valeurs du formulaire, état et enregistrement de la clé, rangée dans le coffre pour l'origine du moteur (shared_infra/routes/admin/image.py). */
-import {
-  encodeUtf8Strict,
-  estDict,
-  getOu,
-  HttpError,
-  safeSlice,
-  strPy,
-  veritePy,
-  trimEndChars,
-} from "@elpis/common";
+import { HttpError, safeSlice, trimEndChars } from "@elpis/common";
 import type { Dict } from "@elpis/common";
+import { schemaCorpsCleImages, schemaCorpsEssaiImages } from "@elpis/contracts";
 import type { Base } from "@elpis/db";
-import type { FastifyRequest } from "fastify";
+import { parseBody } from "@elpis/http";
+import type { z } from "zod";
 
 import { journal } from "../journal";
 import { ImageError } from "../images/base";
@@ -26,7 +19,6 @@ import { refusEcritureCle } from "../llm/cle-coffre";
 import { origineExacte } from "../secrets/portee";
 import type { Acteur } from "../secrets/stockage";
 import { acteurDe } from "../secrets/routes";
-import { repondreAnnote } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 
 export interface DependancesAdminImages {
@@ -39,44 +31,29 @@ const KEY_MAX = 4096;
 const CA_MAX = 64 * 1024;
 const SANS_ADRESSE = "Aucune adresse renseignée.";
 const ERREUR_INTERNE = "Erreur interne (voir le journal).";
-/** Request bodies: strict UTF-8, a leading BOM dropped. */
-const UTF8 = new TextDecoder("utf-8", { fatal: true });
 
-/** The request body as an object: text that is not UTF-8 JSON, or another value than an object, gives `{}`. */
-function corpsObjet(req: FastifyRequest): Dict {
-  let data: unknown;
-  try {
-    data = JSON.parse(UTF8.decode(req.corpsBrut));
-  } catch (e) {
-    if (e instanceof SyntaxError || e instanceof TypeError) return {};
-    throw e;
-  }
-  return estDict(data) ? data : {};
+type ImageForm = z.infer<typeof schemaCorpsEssaiImages>;
+
+/** Address without surrounding blanks nor final `/`. */
+function normUrl(url: string): string {
+  return trimEndChars(url.trim(), "/");
 }
 
-/** `str(url or "").strip().rstrip("/")`. */
-function normUrl(url: unknown): string {
-  return trimEndChars(strPy(veritePy(url) ? url : "").trim(), "/");
+/** `verify` off when sent `false`, or as the text `false` or `0`. */
+function verifyOf(v: boolean | string): boolean {
+  return typeof v === "string" ? !["false", "0"].includes(v.trim().toLowerCase()) : v;
 }
-
-const fourni = (data: Dict, cle: string): boolean => getOu(data, cle, null) !== null;
 
 /** Configuration enregistrée + surcharges du formulaire ; la clé saisie, sinon celle du coffre si sa portée couvre l'adresse testée. */
-async function merged(data: Dict, base: Base): Promise<EngineConfig> {
+async function merged(data: ImageForm, base: Base): Promise<EngineConfig> {
   const cfg: EngineConfig = { ...getImageConfig() };
-  const choix = getOu(data, "provider", null);
-  const provider = strPy(veritePy(choix) ? choix : "")
-    .trim()
-    .toLowerCase();
+  const provider = (data.provider ?? "").trim().toLowerCase();
   if ((PROVIDERS as readonly string[]).includes(provider)) cfg.provider = provider;
-  if (fourni(data, "url")) cfg.url = normUrl(data["url"]);
-  if (fourni(data, "model")) cfg.model = strPy(data["model"]).trim();
-  if (fourni(data, "verify"))
-    cfg.verify =
-      data["verify"] !== false && !["false", "0"].includes(strPy(data["verify"]).trim().toLowerCase());
-  if (fourni(data, "ca_pem")) cfg.ca_pem = safeSlice(strPy(data["ca_pem"]).trim(), 0, CA_MAX);
-  const typee = getOu(data, "api_key", null);
-  const saisie = strPy(veritePy(typee) ? typee : "").trim();
+  if (data.url != null) cfg.url = normUrl(data.url);
+  if (data.model != null) cfg.model = data.model.trim();
+  if (data.verify != null) cfg.verify = verifyOf(data.verify);
+  if (data.ca_pem != null) cfg.ca_pem = safeSlice(data.ca_pem.trim(), 0, CA_MAX);
+  const saisie = (data.api_key ?? "").trim();
   cfg.api_key = saisie || (await cleImages(cfg, base));
   cfg.timeout_sec = Math.min(cfg.timeout_sec, 30);
   return cfg;
@@ -92,7 +69,7 @@ function echec(route: string, e: unknown): string {
   return ERREUR_INTERNE;
 }
 
-async function tester(data: Dict, base: Base): Promise<Dict> {
+async function tester(data: ImageForm, base: Base): Promise<Dict> {
   const saved = getImageConfig();
   const cfg = await merged(data, base);
   const out: Dict = {
@@ -139,7 +116,7 @@ async function tester(data: Dict, base: Base): Promise<Dict> {
   return out;
 }
 
-async function modeles(data: Dict, base: Base): Promise<Dict> {
+async function modeles(data: ImageForm, base: Base): Promise<Dict> {
   const cfg = await merged(data, base);
   if (cfg.url === "") return { ok: false, models: [], error: SANS_ADRESSE };
   try {
@@ -161,14 +138,16 @@ async function retirerAncienne(): Promise<void> {
 }
 
 /** `{api_key, url?}` : clé rangée dans le coffre pour l'origine de `url` (sinon de l'adresse enregistrée), `""` l'efface. */
-async function enregistrerCle(data: Dict, base: Base, acteur: Acteur): Promise<Dict> {
-  const brute = getOu(data, "api_key", null);
-  const key = strPy(veritePy(brute) ? brute : "").trim();
+async function enregistrerCle(
+  data: z.infer<typeof schemaCorpsCleImages>,
+  base: Base,
+  acteur: Acteur,
+): Promise<Dict> {
+  const key = data.api_key.trim();
   if (key.length > KEY_MAX) throw new HttpError(400, "Clé trop longue.");
-  const url = fourni(data, "url") ? normUrl(data["url"]) : getImageConfig().url;
+  const url = data.url == null ? getImageConfig().url : normUrl(data.url);
   if (key && (!engineOrigin(url) || origineExacte(url) === null))
     throw new HttpError(400, "Renseignez d'abord l'adresse du moteur.");
-  encodeUtf8Strict(key);
   try {
     await enregistrerCleImages(base, key, url, acteur);
   } catch (e) {
@@ -191,17 +170,15 @@ export function creerFamilleAdminImages(dep: DependancesAdminImages): Famille {
   return {
     nom: "admin-images",
     routes: [
-      route("POST", "/api/admin/image/test", async (req, rep) =>
-        repondreAnnote(rep, await tester(corpsObjet(req), base)),
+      route("POST", "/api/admin/image/test", (req) =>
+        tester(parseBody(req, schemaCorpsEssaiImages.optional()) ?? {}, base),
       ),
-      route("POST", "/api/admin/image/models", async (req, rep) =>
-        repondreAnnote(rep, await modeles(corpsObjet(req), base)),
+      route("POST", "/api/admin/image/models", (req) =>
+        modeles(parseBody(req, schemaCorpsEssaiImages.optional()) ?? {}, base),
       ),
-      route("GET", "/api/admin/image/key", async (_req, rep) =>
-        repondreAnnote(rep, await etatCleImages(getImageConfig(), base)),
-      ),
-      route("PUT", "/api/admin/image/key", async (req, rep) =>
-        repondreAnnote(rep, await enregistrerCle(corpsObjet(req), base, acteurDe(req))),
+      route("GET", "/api/admin/image/key", () => etatCleImages(getImageConfig(), base)),
+      route("PUT", "/api/admin/image/key", (req) =>
+        enregistrerCle(parseBody(req, schemaCorpsCleImages), base, acteurDe(req)),
       ),
     ],
   };

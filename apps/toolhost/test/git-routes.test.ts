@@ -481,3 +481,38 @@ describe.skipIf(!PYTHON)("routes locales par l'agent", () => {
     expect(arrete.demarrages).toBe(0);
   }, 60_000);
 });
+
+describe.skipIf(!PYTHON)("log, commit-diff and merge-preview with separators inside a field", () => {
+  function commit(cwd: string, author: string, subject: string, date: string): string {
+    const env = {
+      ...process.env,
+      GIT_AUTHOR_NAME: author,
+      GIT_AUTHOR_EMAIL: "a@x",
+      GIT_AUTHOR_DATE: `${date} +0000`,
+      GIT_COMMITTER_NAME: "c",
+      GIT_COMMITTER_EMAIL: "c@x",
+      GIT_COMMITTER_DATE: `${date} +0000`,
+    };
+    spawnSync("git", ["commit", "-q", "--allow-empty", "-m", subject], { cwd, env });
+    return spawnSync("git", ["rev-parse", "HEAD"], { cwd, encoding: "utf-8" }).stdout.trim();
+  }
+
+  it("a `|`, a tab or a quote in an author or a subject is kept; dates and authors are the right ones", async () => {
+    git(work, "init", "-q", "-b", "main", "p");
+    const p = path.join(work, "p");
+    commit(p, "A | B", "first | with pipe", "1700000000");
+    const hash = commit(p, "C", 'tab\there "quoted"', "1700000100");
+    git(p, "switch", "-q", "-c", "dev");
+    commit(p, "D | E", "side | change", "1700000200");
+    git(p, "switch", "-q", "main");
+    const log = await appel("GET", "log", { repo: "p" });
+    expect(log.corps["commits"]).toMatchObject([
+      { author: "C", message: 'tab\there "quoted"', timestamp: 1700000100 },
+      { author: "A | B", message: "first | with pipe", timestamp: 1700000000 },
+    ]);
+    const info = await appel("GET", "commit-diff", { repo: "p", hash });
+    expect(info.corps).toMatchObject({ message: 'tab\there "quoted"', author: "C", timestamp: 1700000100 });
+    const preview = await appel("GET", "merge-preview", { repo: "p", branch: "dev" });
+    expect(preview.corps["commits"]).toMatchObject([{ message: "side | change", author: "D | E" }]);
+  }, 60_000);
+});

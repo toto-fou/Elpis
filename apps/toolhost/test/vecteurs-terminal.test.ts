@@ -82,7 +82,7 @@ describe("vecteurs du terminal (Python)", () => {
   });
 
   it("noms par défaut", () => {
-    // Retired rows: a name that is not text (a database column holds text) and "Terminal" followed by digits of another script read as numbers only through Python's `int()`.
+    // Rows left out by the rule "non-ASCII digits and non-text names read as numbers only through Python's int()".
     const kept = V.noms.flatMap((c) => {
       const names = c.noms.filter((n): n is string => typeof n === "string");
       const retired =

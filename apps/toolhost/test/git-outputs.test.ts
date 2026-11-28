@@ -66,28 +66,30 @@ describe("git output readers", () => {
 
   it("readLog keeps the commits with six fields and a readable date; the message keeps its separators", () => {
     expect(
-      readLog("h|s|An|a@x|1700000000|a|b|c\nh|s|An|a@x|-5|\nshort|x\nh|s|An|a@x|x|m\nh|s|An|a@x|1_0|m\n"),
+      readLog(
+        "h\u0000s\u0000A | B\u0000a@x\u00001700000000\u0000a | b\tc\nh\u0000s\u0000An\u0000a@x\u0000-5\u0000\nshort\u0000x\nh\u0000s\u0000An\u0000a@x\u0000x\u0000m\nh\u0000s\u0000An\u0000a@x\u00001_0\u0000m\n",
+      ),
     ).toEqual([
-      { hash: "h", short: "s", author: "An", email: "a@x", timestamp: 1700000000, message: "a|b|c" },
+      { hash: "h", short: "s", author: "A | B", email: "a@x", timestamp: 1700000000, message: "a | b\tc" },
       { hash: "h", short: "s", author: "An", email: "a@x", timestamp: -5, message: "" },
     ]);
   });
 
   it("readCommitInfo reads message, author and date, or nothing", () => {
-    expect(readCommitInfo("msg|bob|1700000001")).toEqual({
-      message: "msg",
+    expect(readCommitInfo("msg | x\u0000bob\u00001700000001")).toEqual({
+      message: "msg | x",
       author: "bob",
       timestamp: 1700000001,
     });
-    expect(readCommitInfo("a|b|c|1")).toBeNull();
-    expect(readCommitInfo("m|b")).toBeNull();
-    expect(readCommitInfo("m|b|x")).toBeNull();
+    expect(readCommitInfo("a\u0000b\u0000c\u00001")).toBeNull();
+    expect(readCommitInfo("m\u0000b")).toBeNull();
+    expect(readCommitInfo("m\u0000b\u0000x")).toBeNull();
   });
 
   it("readShortLog and readNameStatus keep the lines with all their fields", () => {
-    expect(readShortLog("abc|msg|bob\nseul\nd|a|b|c\n")).toEqual([
+    expect(readShortLog("abc\u0000msg\u0000bob\nseul\nd\u0000a | x\u0000b | c\n")).toEqual([
       { short: "abc", message: "msg", author: "bob" },
-      { short: "d", message: "a", author: "b|c" },
+      { short: "d", message: "a | x", author: "b | c" },
     ]);
     expect(readNameStatus("A\ta.txt\nR100\tx\ty\nseul\n")).toEqual([
       { status: "A", path: "a.txt" },
@@ -105,6 +107,7 @@ describe("git output readers", () => {
       "+",
       "_",
       "|",
+      "\u0000",
       "\t",
       "\n",
       "\r",

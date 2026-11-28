@@ -59,12 +59,12 @@ describe("core reply schemas", () => {
     });
   });
 
-  it("refuse a flag that is not a boolean and an unknown outcome", () => {
+  it("refuse a flag that is not a boolean; an outcome this build does not know is still read", () => {
     expect(identityReplySchema.safeParse({ user_id: 5, username: "u", is_admin: 1 }).success).toBe(false);
     expect(identityReplySchema.safeParse({ user_id: 5, username: "u", is_admin: "false" }).success).toBe(
       false,
     );
-    expect(pullRequestReplySchema.safeParse({ result: { outcome: "weird" } }).success).toBe(false);
+    expect(pullRequestReplySchema.safeParse({ result: { outcome: "weird" } }).success).toBe(true);
     expect(connectorScopeSchema.safeParse({ host: "h", exact: "true" }).success).toBe(false);
   });
 

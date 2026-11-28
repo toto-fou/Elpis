@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/test/snapshots-host.ts — the snapshot routes of one account on a fake sandbox agent (a scripted archive and extraction) and a temporary sandbox folder: no container is started, `docker` is the fake of the suite. */
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { definirFabriqueAgent, resetUserSandboxCache } from "@elpis/sandbox";
-import type { AgentBac, ArchiveAgent } from "@elpis/sandbox";
+import type { AgentBac, ArchiveAgent, ArchiveCounts, ExtractReport } from "@elpis/sandbox";
 import { creerFauxDocker } from "@elpis/sandbox/test";
 import type { Dict } from "@elpis/common";
 import { surchargerConfig } from "@elpis/config";
@@ -26,17 +26,20 @@ export interface MetaFile {
 
 export interface Spec {
   name: string;
-  flow: "list" | "create" | "restore";
+  flow: "list" | "create" | "restore" | "delete";
   metas?: MetaFile[];
   /** Value of `app.sandbox_max_snapshots` in config.json; absent: the key is not written. */
   max?: unknown;
   env?: Record<string, string>;
-  debut?: Dict;
-  progress?: Dict[];
-  fin?: Dict | null;
+  debut?: ArchiveCounts;
+  progress?: (ArchiveCounts & { current: string })[];
+  fin?: ArchiveCounts | null;
   /** What the agent answers to an extraction. */
-  extraction?: unknown;
+  extraction?: ExtractReport;
+  /** The snapshot id of a restore or a delete. */
   restoreId?: string;
+  /** Files created under the sandbox folder before the run, by path: what a delete must not reach. */
+  plant?: string[];
 }
 
 export interface Outcome {
@@ -47,6 +50,8 @@ export interface Outcome {
   left: string[];
   /** Options the agent received. */
   agent: unknown;
+  /** For each planted file, whether it still exists. */
+  planted: Record<string, boolean>;
 }
 
 const NEW_ID = /^[0-9a-f]{32}$/u;
@@ -78,18 +83,22 @@ export async function play(host: HoteTest, spec: Spec): Promise<Outcome> {
       );
     if (m.archive !== false) writeFileSync(path.join(folder, `${m.id}.tar.gz`), "archive");
   }
+  for (const f of spec.plant ?? []) {
+    mkdirSync(path.dirname(path.join(tmp, "sb", f)), { recursive: true });
+    writeFileSync(path.join(tmp, "sb", f), "planted");
+  }
   const received: Record<string, unknown> = {};
   definirFabriqueAgent((): AgentBac => ({
     hello: async () => ({}),
     archive: async (_paths, o): Promise<ArchiveAgent> => {
       received["archive"] = { maxBytes: o.maxBytes, maxFiles: o.maxFiles };
-      const a: ArchiveAgent & { fin: Dict | null } = {
-        debut: spec.debut ?? { start: true, files: 2, dirs: 1, bytes: 10 },
+      const a: ArchiveAgent & { fin: ArchiveCounts | null } = {
+        debut: spec.debut ?? { files: 2, bytes: 10 },
         fin: null,
         async fermer() {},
         async *[Symbol.asyncIterator]() {
-          for (const p of spec.progress ?? [{ progress: true, files: 1, bytes: 5, current: "a.txt" }])
-            yield p;
+          for (const p of spec.progress ?? [{ files: 1, bytes: 5, current: "a.txt" }])
+            yield { progress: true as const, ...p };
           yield Buffer.from("tgz");
           a.fin = spec.fin === undefined ? { files: 2, bytes: 10 } : spec.fin;
         },
@@ -99,11 +108,7 @@ export async function play(host: HoteTest, spec: Spec): Promise<Outcome> {
     extract: async (_p, d, o) => {
       received["extract"] = { maxBytes: o.maxBytes, maxFile: o.maxFile, maxMembers: o.maxMembers };
       if (typeof d === "object" && "flux" in d) for await (const _ of d.flux) void _;
-      return (
-        spec.extraction === undefined
-          ? { files: 2, bytes: 10, conflicts: 0, conflict_paths: [] }
-          : spec.extraction
-      ) as Dict;
+      return spec.extraction ?? { files: 2, bytes: 10, conflicts: 0, conflict_paths: [] };
     },
   }));
   const identity = creerIdentite({
@@ -119,10 +124,13 @@ export async function play(host: HoteTest, spec: Spec): Promise<Outcome> {
         ? "/api/sandbox/snapshots"
         : spec.flow === "create"
           ? "/api/sandbox/snapshots/create"
-          : `/api/sandbox/snapshots/${spec.restoreId ?? "1".repeat(32)}/restore`;
-    const r = await host.app.inject({ method: spec.flow === "list" ? "GET" : "POST", url, headers });
+          : spec.flow === "delete"
+            ? `/api/sandbox/snapshots/${spec.restoreId ?? "1".repeat(32)}`
+            : `/api/sandbox/snapshots/${spec.restoreId ?? "1".repeat(32)}/restore`;
+    const method = spec.flow === "list" ? "GET" : spec.flow === "delete" ? "DELETE" : "POST";
+    const r = await host.app.inject({ method, url, headers });
     let body: unknown;
-    if (spec.flow === "list") body = r.statusCode === 500 ? r.body : r.json();
+    if (spec.flow === "list" || spec.flow === "delete") body = r.statusCode === 500 ? r.body : r.json();
     else
       body = r.body
         .split("\n")
@@ -134,7 +142,10 @@ export async function play(host: HoteTest, spec: Spec): Promise<Outcome> {
       .map((f) => f.slice(0, -".tar.gz".length))
       .map((id) => (known.has(id) ? id : NEW_ID.test(id) ? "<new>" : id))
       .sort();
-    return { status: r.statusCode, body: mask(body), left, agent: received };
+    const planted = Object.fromEntries(
+      (spec.plant ?? []).map((f) => [f, existsSync(path.join(tmp, "sb", f))]),
+    );
+    return { status: r.statusCode, body: mask(body), left, agent: received, planted };
   } finally {
     definirFabriqueAgent(null);
     resetUserSandboxCache();

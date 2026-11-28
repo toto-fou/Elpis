@@ -18,7 +18,7 @@ import { composer } from "../../src/composition";
 import { appTest, journalMuet } from "../aides";
 
 const SECRET = "test-session-secret-0123456789abcdef";
-export const T0 = 1_800_000_000;
+const T0 = 1_800_000_000;
 
 /** Accounts created in every harness: name, password, admin level. */
 const ACCOUNTS = [
@@ -27,7 +27,7 @@ const ACCOUNTS = [
   ["bob", "Bob-pass-1", 0],
   ["carol", "Carol-pass-1", 0],
 ] as const;
-export type AccountName = (typeof ACCOUNTS)[number][0];
+type AccountName = (typeof ACCOUNTS)[number][0];
 
 export interface Harness {
   readonly t: BaseDeTest;
@@ -119,7 +119,7 @@ export interface Call {
   readonly as?: AccountName;
 }
 
-export interface Outcome {
+interface Outcome {
   readonly status: number;
   readonly json: unknown;
   readonly text: string;

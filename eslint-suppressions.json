@@ -121,7 +121,7 @@
   },
   "apps/core/src/admin/routes-images.ts": {
     "elpis/no-python-shim": {
-      "count": 11
+      "count": 10
     }
   },
   "apps/core/src/admin/routes-integrations.ts": {
@@ -512,24 +512,9 @@
       "count": 1
     }
   },
-  "apps/core/src/images/acces.ts": {
-    "elpis/no-python-shim": {
-      "count": 5
-    }
-  },
-  "apps/core/src/images/base.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
-  "apps/core/src/images/cle.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/core/src/images/config.ts": {
     "elpis/no-python-shim": {
-      "count": 11
+      "count": 6
     }
   },
   "apps/core/src/images/enrichissement.ts": {
@@ -539,37 +524,32 @@
   },
   "apps/core/src/images/http.ts": {
     "elpis/no-python-shim": {
-      "count": 6
+      "count": 2
     }
   },
   "apps/core/src/images/magasin.ts": {
     "elpis/no-python-shim": {
-      "count": 13
+      "count": 6
     }
   },
   "apps/core/src/images/messages.ts": {
     "elpis/no-python-shim": {
-      "count": 6
-    }
-  },
-  "apps/core/src/images/openai.ts": {
-    "elpis/no-python-shim": {
-      "count": 3
+      "count": 4
     }
   },
   "apps/core/src/images/routes.ts": {
     "elpis/no-python-shim": {
-      "count": 8
+      "count": 3
     }
   },
   "apps/core/src/images/sdcpp.ts": {
     "elpis/no-python-shim": {
-      "count": 7
+      "count": 2
     }
   },
   "apps/core/src/images/service.ts": {
     "elpis/no-python-shim": {
-      "count": 8
+      "count": 7
     }
   },
   "apps/core/src/jobs/magasin.ts": {

@@ -2,13 +2,14 @@
 /** apps/core/src/images/acces.ts — qui peut générer (instance, groupes autorisés, cases du compte) et préférences ramenées aux limites du moteur (shared_infra/image/access.py). */
 import { getUserGroups, ligneUtilisateur, readUserSettings } from "@elpis/auth";
 import type { StoredSettings } from "@elpis/auth";
-import { ErreurPython, estDict, getOu, intPy, strPy, veritePy } from "@elpis/common";
-import type { Dict } from "@elpis/common";
+import { integerFromText } from "@elpis/config";
 import type { Executeur } from "@elpis/db";
+import { z } from "zod";
 
 import { journal } from "../journal";
 import { effectiveMaxN, getImageConfig, imageReady, RATIOS, sidesFor } from "./config";
 import type { ConfigImage } from "./config";
+import { lenient } from "./lenient-schema";
 
 const log = journal("image");
 
@@ -28,8 +29,8 @@ export async function userAllowed(
   let miens: Set<number>;
   try {
     const row = await ligneUtilisateur(base, Math.trunc(userId));
-    if (row !== undefined && Number(row["is_admin"]) === 1) return true;
-    miens = new Set((await getUserGroups(base, Math.trunc(userId))).map((g) => intPy(g.id)));
+    if (row !== undefined && Number(row.is_admin) === 1) return true;
+    miens = new Set((await getUserGroups(base, Math.trunc(userId))).map((g) => Number(g.id)));
   } catch (e) {
     log.warn({ err: e }, `groupes du compte ${userId} illisibles : accès refusé`);
     return false;
@@ -63,36 +64,41 @@ export function toolEnabledIn(settings: StoredSettings | null): boolean {
   return settings !== null && settings.image_enabled && settings.image_tool_enabled;
 }
 
-/** `int(v)` ; TypeError, ValueError et OverflowError donnent `null`. */
-function entierOuNul(v: unknown): number | null {
-  try {
-    return intPy(v);
-  } catch (e) {
-    if (e instanceof ErreurPython && ["TypeError", "ValueError", "OverflowError"].includes(e.type))
-      return null;
-    throw e;
-  }
-}
+const wholeNumber = z.union([
+  z.number().refine(Number.isFinite).transform(Math.trunc),
+  z.string().transform((text, ctx) => {
+    const n = integerFromText(text);
+    if (n !== undefined) return n;
+    ctx.addIssue({ code: "custom", message: "expected a whole number", input: text });
+    return z.NEVER;
+  }),
+]);
+
+/** What an account stored (or sent) as image preferences: each field apart, an unreadable one is read as absent (traced). */
+const prefsSchema = z.object({
+  ratio: lenient(
+    z.string().transform((t) => t.trim()),
+    "image preference ratio",
+  ),
+  side: lenient(wholeNumber, "image preference side"),
+  n: lenient(wholeNumber, "image preference n"),
+  enhance: lenient(z.boolean(), "image preference enhance"),
+});
 
 /** Préférences du compte ramenées aux limites du moteur : format connu, taille proposée la plus proche, nombre borné. */
 export function cleanPrefs(raw: unknown, cfg?: ConfigImage | null): PrefsImage {
   const c = cfg ?? getImageConfig();
-  const brut: Dict = estDict(raw) ? raw : {};
-  const choix = getOu(brut, "ratio", null);
-  let ratio = strPy(veritePy(choix) ? choix : "").trim();
-  if (!(RATIOS as readonly string[]).includes(ratio)) ratio = PREFS_DEFAULTS.ratio;
+  const parsed = prefsSchema.safeParse(raw);
+  const p = parsed.success ? parsed.data : undefined;
+  const ratio =
+    p?.ratio !== undefined && (RATIOS as readonly string[]).includes(p.ratio)
+      ? p.ratio
+      : PREFS_DEFAULTS.ratio;
   const cotes = sidesFor(c);
-  const brutCote = getOu(brut, "side", null);
-  const entier = entierOuNul(brutCote) ?? (c.default_side || PREFS_DEFAULTS.side);
-  const voulu =
-    typeof brutCote === "bigint"
-      ? brutCote
-      : Number.isFinite(entier)
-        ? BigInt(entier)
-        : (entier > 0 ? 1n : -1n) << 1100n;
-  const ecart = (s: number): bigint => (BigInt(s) > voulu ? BigInt(s) - voulu : voulu - BigInt(s));
-  let side = cotes[0] ?? c.max_side;
-  for (const s of cotes) if (ecart(s) < ecart(side) || (ecart(s) === ecart(side) && s < side)) side = s;
-  const n = Math.max(1, Math.min(entierOuNul(getOu(brut, "n", null)) ?? 1, effectiveMaxN(c)));
-  return { ratio, side, n, enhance: getOu(brut, "enhance", null) === true };
+  const [plusPetit, plusGrand] = [cotes[0] ?? c.max_side, cotes[cotes.length - 1] ?? c.max_side];
+  const voulu = Math.max(plusPetit, Math.min(plusGrand, p?.side ?? (c.default_side || PREFS_DEFAULTS.side)));
+  let side = plusPetit;
+  for (const s of cotes) if (Math.abs(s - voulu) < Math.abs(side - voulu)) side = s;
+  const n = Math.max(1, Math.min(p?.n ?? 1, effectiveMaxN(c)));
+  return { ratio, side, n, enhance: p?.enhance === true };
 }

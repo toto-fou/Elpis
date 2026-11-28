@@ -1,12 +1,20 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/images/openai.ts — moteur « OpenAI-compatible » : `/v1/images/generations` et `/edits`, appel synchrone sans file visible. */
-import { comparePointsDeCode, strPy, veritePy, estDict, lire, trimEndChars } from "@elpis/common";
-import type { Dict } from "@elpis/common";
+import { comparePointsDeCode, trimEndChars } from "@elpis/common";
 
 import { CancelledError } from "../llm/client-http";
-import { HINT_ADMIN, HORLOGES_SYSTEME, ImageError, toResult } from "./base";
-import type { Horloges, ImageProvider, ImageRequest, ImageResult, ModeleImage, SuiviProgres } from "./base";
+import { HINT_ADMIN, HORLOGES_SYSTEME, ImageError, toResult, unreadableImage } from "./base";
+import type {
+  Horloges,
+  ImageCapabilities,
+  ImageProvider,
+  ImageRequest,
+  ImageResult,
+  ModeleImage,
+  SuiviProgres,
+} from "./base";
 import { engineOrigin } from "./config";
+import { parseImageEntry, parseImagesData, parseModelIds } from "./engine-reply-schema";
 import { avecClient, fetch, jsonBody, LARGE_BYTES, raiseForStatus } from "./http";
 import type { ClientImages } from "./http";
 
@@ -62,7 +70,7 @@ export class OpenAIProvider implements ImageProvider {
     return endpoint(this.url, suffix);
   }
 
-  async capabilities(signal?: AbortSignal): Promise<Dict> {
+  async capabilities(signal?: AbortSignal): Promise<ImageCapabilities> {
     const models = await this.listModels(signal);
     return { model: this.model, mode: "img_gen", limits: {}, defaults: {}, models: models.map((m) => m.id) };
   }
@@ -72,17 +80,18 @@ export class OpenAIProvider implements ImageProvider {
       fetch(c, "GET", this.endpoint("/v1/models"), { headers: this.entetes, signal }),
     );
     raiseForStatus(r, "models");
-    const data = jsonBody(r, "models");
-    const items = estDict(data) ? lire(data, "data") : undefined;
-    if (!Array.isArray(items)) throw new ImageError("Liste de modèles illisible.", { code: "engine" });
-    const ids = new Set<string>();
-    for (const m of items) if (estDict(m) && veritePy(lire(m, "id"))) ids.add(strPy(lire(m, "id")));
-    return [...ids].sort(comparePointsDeCode).map((id) => ({ id, label: id }));
+    const ids = parseModelIds(jsonBody(r, "models"));
+    if (ids === null) throw new ImageError("Liste de modèles illisible.", { code: "engine" });
+    return ids.sort(comparePointsDeCode).map((id) => ({ id, label: id }));
   }
 
   /** Champs envoyés : `response_format` sauf pour gpt-image (base64 d'office). */
-  buildPayload(req: ImageRequest): Dict {
-    const p: Dict = { prompt: req.prompt, n: Math.max(1, req.n), size: `${req.width}x${req.height}` };
+  buildPayload(req: ImageRequest): Record<string, string | number> {
+    const p: Record<string, string | number> = {
+      prompt: req.prompt,
+      n: Math.max(1, req.n),
+      size: `${req.width}x${req.height}`,
+    };
     if (this.model) p["model"] = this.model;
     if (!SANS_RESPONSE_FORMAT.test(this.model || "")) p["response_format"] = "b64_json";
     return p;
@@ -95,21 +104,19 @@ export class OpenAIProvider implements ImageProvider {
       const what = req.initImage ? "images/edits" : "images/generations";
       const r = await this.appelBorne(c, req, signal);
       raiseForStatus(r, what);
-      const body = jsonBody(r, what);
-      const items = estDict(body) ? lire(body, "data") : undefined;
-      if (!Array.isArray(items) || items.length === 0)
+      const items = parseImagesData(jsonBody(r, what));
+      if (items === null || items.length === 0)
         throw new ImageError("Le moteur n'a renvoyé aucune image.", { code: "engine" });
       const out: ImageResult[] = [];
       for (const item of items.slice(0, Math.max(1, req.n))) {
-        if (!estDict(item)) continue;
-        let raw: unknown;
-        if (veritePy(lire(item, "b64_json"))) raw = lire(item, "b64_json");
-        else if (veritePy(lire(item, "url"))) raw = await this.download(c, strPy(lire(item, "url")), signal);
+        const entry = parseImageEntry(item);
+        if (entry === null) continue;
+        if (entry === "unreadable") throw unreadableImage("an image or its address is not text");
+        let raw: Uint8Array | string;
+        if (entry.b64 !== "") raw = entry.b64;
+        else if (entry.url !== "") raw = await this.download(c, entry.url, signal);
         else continue;
-        const revise = lire(item, "revised_prompt");
-        out.push(
-          toResult(raw, [req.width, req.height], { revisedPrompt: strPy(veritePy(revise) ? revise : "") }),
-        );
+        out.push(toResult(raw, [req.width, req.height], { revisedPrompt: entry.revisedPrompt }));
       }
       if (out.length === 0) throw new ImageError("Le moteur n'a renvoyé aucune image.", { code: "engine" });
       return out;
@@ -131,7 +138,7 @@ export class OpenAIProvider implements ImageProvider {
     try {
       const charge = this.buildPayload(req);
       if (req.initImage) {
-        const champs = Object.entries(charge).map(([k, v]) => [k, strPy(v)] as const);
+        const champs = Object.entries(charge).map(([k, v]) => [k, String(v)] as const);
         return await fetch(c, "POST", this.endpoint("/v1/images/edits"), {
           headers: this.entetes,
           limit: LARGE_BYTES,

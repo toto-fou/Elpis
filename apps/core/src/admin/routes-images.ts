@@ -7,7 +7,6 @@ import {
   estDict,
   getOu,
   HttpError,
-  intPy,
   safeSlice,
   pyJsonLoads,
   pyJsonLoadsOctets,
@@ -22,8 +21,10 @@ import type { FastifyRequest } from "fastify";
 
 import { journal } from "../journal";
 import { ImageError } from "../images/base";
+import type { ImageCapabilities } from "../images/base";
 import { cleImages, enregistrerCleImages, etatCleImages } from "../images/cle";
 import { engineOrigin, getImageConfig, imageReady, PROVIDERS, retirerCleHeritee } from "../images/config";
+import type { EngineConfig } from "../images/config";
 import { forgetCapabilities, getProvider } from "../images/service";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
 import { refusEcritureCle } from "../llm/cle-coffre";
@@ -66,23 +67,23 @@ function normUrl(url: unknown): string {
 const fourni = (data: Dict, cle: string): boolean => getOu(data, cle, null) !== null;
 
 /** Configuration enregistrée + surcharges du formulaire ; la clé saisie, sinon celle du coffre si sa portée couvre l'adresse testée. */
-async function merged(data: Dict, base: Base): Promise<Dict> {
-  const cfg: Dict = { ...getImageConfig() };
+async function merged(data: Dict, base: Base): Promise<EngineConfig> {
+  const cfg: EngineConfig = { ...getImageConfig() };
   const choix = getOu(data, "provider", null);
   const provider = strPy(veritePy(choix) ? choix : "")
     .trim()
     .toLowerCase();
-  if ((PROVIDERS as readonly string[]).includes(provider)) cfg["provider"] = provider;
-  if (fourni(data, "url")) cfg["url"] = normUrl(data["url"]);
-  if (fourni(data, "model")) cfg["model"] = strPy(data["model"]).trim();
+  if ((PROVIDERS as readonly string[]).includes(provider)) cfg.provider = provider;
+  if (fourni(data, "url")) cfg.url = normUrl(data["url"]);
+  if (fourni(data, "model")) cfg.model = strPy(data["model"]).trim();
   if (fourni(data, "verify"))
-    cfg["verify"] =
+    cfg.verify =
       data["verify"] !== false && !["false", "0"].includes(strPy(data["verify"]).trim().toLowerCase());
-  if (fourni(data, "ca_pem")) cfg["ca_pem"] = safeSlice(strPy(data["ca_pem"]).trim(), 0, CA_MAX);
+  if (fourni(data, "ca_pem")) cfg.ca_pem = safeSlice(strPy(data["ca_pem"]).trim(), 0, CA_MAX);
   const typee = getOu(data, "api_key", null);
   const saisie = strPy(veritePy(typee) ? typee : "").trim();
-  cfg["api_key"] = saisie || (await cleImages(cfg, base));
-  cfg["timeout_sec"] = Math.min(intPy(veritePy(cfg["timeout_sec"]) ? cfg["timeout_sec"] : 30), 30);
+  cfg.api_key = saisie || (await cleImages(cfg, base));
+  cfg.timeout_sec = Math.min(cfg.timeout_sec, 30);
   return cfg;
 }
 
@@ -101,18 +102,18 @@ async function tester(data: Dict, base: Base): Promise<Dict> {
   const cfg = await merged(data, base);
   const out: Dict = {
     ok: false,
-    provider: cfg["provider"],
+    provider: cfg.provider,
     ...(await etatCleImages(saved, base)),
     enabled: saved.enabled,
     ready: imageReady(saved),
   };
-  if (!veritePy(cfg["url"])) {
+  if (cfg.url === "") {
     out["error"] = SANS_ADRESSE;
     return out;
   }
   forgetCapabilities();
   const t0 = performance.now();
-  let caps: Dict;
+  let caps: ImageCapabilities;
   try {
     caps = await getProvider(cfg).capabilities();
   } catch (e) {
@@ -120,26 +121,24 @@ async function tester(data: Dict, base: Base): Promise<Dict> {
     return out;
   }
   const warnings: string[] = [];
-  const val = (cle: string): unknown => getOu(caps, cle, null);
   out["ok"] = true;
   out["latency_ms"] = Math.trunc(performance.now() - t0);
-  out["model"] = veritePy(val("model")) ? val("model") : cfg["model"];
-  out["mode"] = veritePy(val("mode")) ? val("mode") : "";
-  out["limits"] = veritePy(val("limits")) ? val("limits") : {};
-  out["defaults"] = veritePy(val("defaults")) ? val("defaults") : {};
-  const mode = val("mode");
-  if (cfg["provider"] === "sdcpp" && veritePy(mode) && mode !== "img_gen") {
+  out["model"] = caps.model || cfg.model;
+  out["mode"] = caps.mode;
+  out["limits"] = caps.limits;
+  out["defaults"] = caps.defaults;
+  if (cfg.provider === "sdcpp" && caps.mode !== "" && caps.mode !== "img_gen") {
     out["ok"] = false;
-    out["error"] = `Ce sd-server est en mode « ${strPy(mode)} » : lancez-le avec un modèle d'images.`;
+    out["error"] = `Ce sd-server est en mode « ${caps.mode} » : lancez-le avec un modèle d'images.`;
   }
-  if (cfg["provider"] === "openai") {
-    const models = val("models");
-    if (!veritePy(cfg["model"])) warnings.push("Choisissez un modèle.");
-    else if (veritePy(models) && !(models as unknown[]).includes(cfg["model"]))
-      warnings.push(`Modèle « ${strPy(cfg["model"])} » absent de la liste du service.`);
+  if (cfg.provider === "openai") {
+    const models = caps.models ?? [];
+    if (cfg.model === "") warnings.push("Choisissez un modèle.");
+    else if (models.length > 0 && !models.includes(cfg.model))
+      warnings.push(`Modèle « ${cfg.model} » absent de la liste du service.`);
   }
   if (!saved.enabled) warnings.push("Génération désactivée.");
-  if (cfg["url"] !== saved.url || cfg["provider"] !== saved.provider || cfg["model"] !== saved.model)
+  if (cfg.url !== saved.url || cfg.provider !== saved.provider || cfg.model !== saved.model)
     warnings.push("Configuration non enregistrée : le test porte sur le formulaire.");
   out["warnings"] = warnings;
   return out;
@@ -147,7 +146,7 @@ async function tester(data: Dict, base: Base): Promise<Dict> {
 
 async function modeles(data: Dict, base: Base): Promise<Dict> {
   const cfg = await merged(data, base);
-  if (!veritePy(cfg["url"])) return { ok: false, models: [], error: SANS_ADRESSE };
+  if (cfg.url === "") return { ok: false, models: [], error: SANS_ADRESSE };
   try {
     return { ok: true, models: await getProvider(cfg).listModels() };
   } catch (e) {

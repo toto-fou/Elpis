@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/images/routes.ts — routes utilisateur des images : état proposé au compte, galerie, fichier (vignette), suppression ; images d'autrui en 404 (shared_infra/image/routes.py). */
-import { ErreurLecturePy, estAlnumPy, getPy, HttpError, pyJsonLoads, strPy, veritePy } from "@elpis/common";
+import { estAlnumPy, HttpError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import type { FastifyReply } from "fastify";
@@ -30,7 +30,7 @@ const STATUS_PROBE_S = 3.0;
 const INTROUVABLE = "Image introuvable ou expirée.";
 
 /** Nom proposé au téléchargement, celui de l'interface : `<description>-<graine>.<ext>`, les 8 premiers caractères de l'id à défaut de graine. */
-export function downloadName(prompt: string, seed: unknown, mime: string, imageId = ""): string {
+export function downloadName(prompt: string, seed: number | null, mime: string, imageId = ""): string {
   let slug = "";
   let tiret = false;
   for (const c of prompt || "") {
@@ -47,15 +47,12 @@ export function downloadName(prompt: string, seed: unknown, mime: string, imageI
     .join("")
     .replace(/-+$/, "");
   slug ||= "image";
-  const entier =
-    (typeof seed === "number" && Number.isInteger(seed)) ||
-    typeof seed === "bigint" ||
-    typeof seed === "boolean";
-  const tag = entier
-    ? strPy(seed)
-    : Array.from(imageId || "")
-        .slice(0, 8)
-        .join("");
+  const tag =
+    seed !== null
+      ? String(seed)
+      : Array.from(imageId || "")
+          .slice(0, 8)
+          .join("");
   const ext = EXT[mime] ?? "png";
   return tag ? `${slug}-${tag}.${ext}` : `${slug}.${ext}`;
 }
@@ -84,26 +81,13 @@ async function announcedModel(cfg: ConfigImage): Promise<string> {
     controle.signal.addEventListener("abort", () => refus(controle.signal.reason), { once: true }),
   );
   try {
-    return modelName({}, await Promise.race([capabilities(cfg, controle.signal), delai]));
+    return modelName({ model: "" }, await Promise.race([capabilities(cfg, controle.signal), delai]));
   } catch (e) {
     if (e instanceof ImageError || controle.signal.aborted) return "";
     throw e;
   } finally {
     clearTimeout(minuterie);
   }
-}
-
-/** `json.loads(params_json or "{}").get("seed")` : JSON illisible → `null`, autre chose qu'un objet → AttributeError. */
-function graine(paramsJson: unknown): unknown {
-  let params: unknown;
-  try {
-    params = pyJsonLoads(strPy(veritePy(paramsJson) ? paramsJson : "{}"));
-  } catch (e) {
-    if (e instanceof SyntaxError || (e instanceof ErreurLecturePy && e.nature !== "RecursionError"))
-      return null;
-    throw e;
-  }
-  return getPy(params, "seed");
 }
 
 /** Fichier purgé entre la lecture de la ligne et l'envoi : 404 comme une image expirée (Python : 500). */
@@ -129,7 +113,7 @@ export function creerFamilleImages(dep: DependancesImages): Famille {
       route("GET", "/api/image/status", async (req, rep) => {
         const uid = utilisateur(req);
         const out = await statusFor(base, uid);
-        if (veritePy(out["ready"]) && out["provider"] === "sdcpp")
+        if (out["ready"] === true && out["provider"] === "sdcpp")
           out["model"] = await announcedModel(getImageConfig());
         return repondreAnnote(rep, out);
       }),
@@ -174,11 +158,9 @@ export function creerFamilleImages(dep: DependancesImages): Famille {
         };
         if (query.thumb && row.thumb_path)
           return envoyerImage(req, rep, row.thumb_path, { mediaType: "image/webp", headers });
-        const seed = graine(row["params_json"]);
-        const prompt = veritePy(row["prompt"]) ? strPy(row["prompt"]) : "";
         return envoyerImage(req, rep, row.path, {
           mediaType: row.mime,
-          filename: downloadName(prompt, seed, row.mime, imageId),
+          filename: downloadName(row.prompt, row.seed, row.mime, imageId),
           contentDispositionType: "inline",
           headers,
         });

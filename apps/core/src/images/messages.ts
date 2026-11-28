@@ -1,15 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/images/messages.ts — champs « image » des messages du chat, assainis à chaque aller-retour : références refaites depuis l'id, demande, méta, erreur, légende lue par le modèle (shared_infra/image/messages.py). */
-import {
-  arrondiPy,
-  estDict,
-  floatPy,
-  FlottantPy,
-  splitPy,
-  texteOu,
-  versFlottantPy,
-  safeSlice,
-} from "@elpis/common";
+import { arrondiPy, estDict, FlottantPy, splitPy, versFlottantPy, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { urlFor, validId } from "./magasin";
@@ -45,7 +36,8 @@ function entier(v: unknown): number | null {
 }
 
 function nombre(v: unknown): number | null {
-  return typeof v === "number" || v instanceof FlottantPy ? floatPy(v) : null;
+  if (typeof v === "number") return v;
+  return v instanceof FlottantPy ? v.valeur : null;
 }
 
 /** Références d'images venues du client : champs connus, URL refaites. */
@@ -72,7 +64,7 @@ export function sanitizeRefs(value: unknown): Dict[] {
 export function sanitizeRequest(value: unknown): Dict | null {
   if (!estDict(value)) return null;
   const out: Dict = {};
-  const size = safeSlice(texteOu(value["size"], ""), 0, 16);
+  const size = typeof value["size"] === "string" ? safeSlice(value["size"], 0, 16) : "";
   if (size) out["size"] = size;
   for (const k of ["n", "seed", "steps", "side"]) {
     const v = entier(value[k]);
@@ -106,7 +98,7 @@ export function sanitizeError(value: unknown): Dict | null {
   const code = ERROR_CODES.includes(value["code"] as string) ? value["code"] : "engine";
   return {
     code,
-    message: safeSlice(texteOu(value["message"], ""), 0, 400),
+    message: typeof value["message"] === "string" ? safeSlice(value["message"], 0, 400) : "",
     retryable: value["retryable"] !== false,
   };
 }

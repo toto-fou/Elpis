@@ -1,0 +1,1 @@
+- Tool host: the fs and git tools refuse with one ToolRefusal error; a YAML task named by a number or boolean is outlined by its text; git read of a missing file or folder answers with its code.

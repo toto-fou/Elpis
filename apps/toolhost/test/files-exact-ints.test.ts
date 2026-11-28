@@ -19,6 +19,10 @@ interface Scripted {
   readStat: Entry;
   reads: Record<string, unknown>[];
   writes: Record<string, unknown>[];
+  /** Entries per path, for routes that look at two paths (the others get `stat`). */
+  statByPath: Record<string, Entry>;
+  fsops: [string, Record<string, unknown>][];
+  duReply: Entry;
 }
 
 const fileEntry = (over: Entry = {}): Entry => ({
@@ -35,7 +39,14 @@ const fileEntry = (over: Entry = {}): Entry => ({
 
 function scriptedAgent(s: Scripted): AgentClient {
   return {
-    stat: async () => s.stat,
+    stat: async (paths: Iterable<string>) => {
+      const p = [...paths];
+      return Object.keys(s.statByPath).length > 0 ? p.map((x) => s.statByPath[x] ?? s.stat[0]) : s.stat;
+    },
+    fsop: async (op: string, a: Record<string, unknown> = {}) => {
+      s.fsops.push([op, a]);
+      return op === "du" ? s.duReply : { ok: true };
+    },
     read: async (_p: string, o: Record<string, unknown> = {}) => {
       s.reads.push(o);
       return { data: Buffer.from("hello"), stat: s.readStat };
@@ -67,6 +78,9 @@ beforeEach(async () => {
     readStat: { size: 5, mtime_ns: NS, ino: INO, dev: 1, mode: 0o644 },
     reads: [],
     writes: [],
+    statByPath: {},
+    fsops: [],
+    duReply: { ok: true, bytes: 5, entries: 1, complete: true },
   };
   h = await hoteTest(configTest(), {
     bacFichiers: { racine: async () => path.join(tmp, "work"), agent: async () => scriptedAgent(script) },
@@ -161,5 +175,34 @@ describe("read preconditions", () => {
     const r = await call("GET", "/api/sandbox/download?path=f.txt");
     expect(r.headers["x-mtime"]).toBe("1764000000.1234567");
     expect(r.headers["x-size"]).toBe("5");
+  });
+});
+
+describe("replies of the agent that are not what it sends", () => {
+  it("a copy whose size reply has no byte count is an agent error and nothing is copied", async () => {
+    script.statByPath = {
+      "a.txt": fileEntry({ path: "a.txt" }),
+      "b.txt": { path: "b.txt", kind: "missing" },
+    };
+    script.duReply = { ok: true };
+    const r = await call("POST", "/api/sandbox/copy", { src: "a.txt", dst: "b.txt" });
+    expect(r.statusCode).toBeGreaterThanOrEqual(500);
+    expect(r.statusCode).not.toBe(500);
+    expect(script.fsops.map(([op]) => op)).toEqual(["du"]);
+    script.duReply = { ok: true, bytes: 5, entries: 1, complete: true };
+    script.fsops = [];
+    expect((await call("POST", "/api/sandbox/copy", { src: "a.txt", dst: "b.txt" })).statusCode).toBe(200);
+    expect(script.fsops.map(([op]) => op)).toEqual(["du", "copy"]);
+  });
+
+  it("a chunked upload whose stat reply has the wrong number of entries is an agent error", async () => {
+    script.stat = [
+      { path: "f.txt", kind: "missing" },
+      { path: "f.txt.part", kind: "missing" },
+      { path: "x", kind: "missing" },
+    ];
+    const r = await call("POST", "/api/sandbox/upload-chunk?path=f.txt&index=0&total=1&size=0");
+    expect(r.statusCode).toBeGreaterThanOrEqual(500);
+    expect(r.statusCode).not.toBe(500);
   });
 });

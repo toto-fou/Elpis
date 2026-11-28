@@ -50,7 +50,7 @@ describe("aperçu : vecteurs du Python", () => {
   });
 
   it("plage `Range` à une plage : chiffres Unicode, suffixe, bornes, 416", () => {
-    // Retired: headers written with non-ASCII digits, which only Python's int() and \d read; no client sends them.
+    // Headers in non-ASCII digits are not asserted: only Python's int() and \d read them and no client sends them.
     for (const c of V.plage.filter((r) => !/\P{ASCII}/u.test(r.entete ?? "")))
       expect(plage(c.entete, c.taille), `${c.entete} / ${c.taille}`).toEqual(c.sortie);
   });
@@ -59,7 +59,7 @@ describe("aperçu : vecteurs du Python", () => {
     for (const v of V.versions) {
       const nom = `${v.mtime_ns}`;
       expect(reprFlottant(mtimeS(v.mtime_ns)), nom).toBe(v.mtime);
-      // Retired: the version without an inode, which the agent never sends for a file it read.
+      // A version without an inode is not asserted: the agent always sends the inode of a file it read.
       if (v.ino !== null) expect(etagAgent(v.taille, v.mtime_ns, v.ino), nom).toBe(v.etag);
       if (typeof v.last_modified === "string")
         expect(dateHttp(mtimeS(v.mtime_ns)), nom).toBe(v.last_modified);

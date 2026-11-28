@@ -312,7 +312,7 @@ describe("client de rappel", () => {
   it("quota du compte (en cache), identifiant git enregistré et anciens identifiants importés (jamais en cache)", async () => {
     lignesJournal.length = 0;
     const c0 = await core({
-      "/api/internal/sandbox/quota": [200, '{"ok":true,"quota_mb":"250"}'],
+      "/api/internal/sandbox/quota": [200, '{"ok":true,"quota_mb":250}'],
       "/api/internal/git/credential": [200, '{"ok":true,"saved":true,"connector_id":4,"host":"h"}'],
       "/api/internal/git/legacy-credentials": [200, '{"ok":true,"created":2}'],
     });

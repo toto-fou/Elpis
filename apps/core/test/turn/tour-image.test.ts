@@ -40,6 +40,7 @@ import { currentRun, reglerJournalPourTests } from "../../src/turn/journal-run";
 import { appTest } from "../aides";
 import { FauxMoteur } from "../images/faux-moteur";
 import { portFerme } from "../llm/faux-serveur";
+import { nativeJsonSpelling } from "../vecteurs-moteur";
 
 type Scenario = {
   nom: string;
@@ -404,7 +405,9 @@ describe("vecteurs du Python", () => {
     for (const [i, sc] of V.entrees.scenarios.entries())
       expect(n.scenarios[i], `scénario ${sc.nom}`).toEqual(V.sorties.scenarios[i]);
     for (const [i, cas] of V.entrees.outil.entries())
-      expect(n.outil[i], `outil ${cas.nom}`).toEqual(V.sorties.outil[i]);
+      expect(nativeJsonSpelling(n.outil[i]), `outil ${cas.nom}`).toEqual(
+        nativeJsonSpelling(V.sorties.outil[i]),
+      );
   }, 120_000);
 
   it("taille demandée par l'outil et source d'une édition", () => {

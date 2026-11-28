@@ -1,0 +1,1 @@
+- Tools: the boundary that reads what the model gives a tool (`@elpis/mcp-tools`): one constructor per argument kind, one correction envelope (`invalid_argument`) and a check against the JSON Schema published to the model; every tool keeps its current reading until its family is moved to it.

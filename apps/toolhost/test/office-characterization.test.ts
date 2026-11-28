@@ -266,14 +266,15 @@ const grid = (sheets: unknown): Record<string, unknown> => ({ chunk: 200, sheets
 
 describe("the preview manifest", () => {
   it("its version", async () => {
+    const ID = `"key":"${KEY}","rel":"a.docx"`;
     const forms: [string, string][] = [
-      ["1", '{"v":1}'],
-      ["1.0", '{"v":1.0}'],
-      ["true", '{"v":true}'],
-      ["text 1", '{"v":"1"}'],
-      ["2", '{"v":2}'],
-      ["null", '{"v":null}'],
-      ["absent", "{}"],
+      ["1", '{"v":1,' + ID + "}"],
+      ["1.0", '{"v":1.0,' + ID + "}"],
+      ["true", '{"v":true,' + ID + "}"],
+      ["text 1", '{"v":"1",' + ID + "}"],
+      ["2", '{"v":2,' + ID + "}"],
+      ["null", '{"v":null,' + ID + "}"],
+      ["absent", "{" + ID + "}"],
       ["an array", "[1]"],
       ["a number", "1"],
       ["null document", "null"],
@@ -554,9 +555,8 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
     '"OfficeError unsupported 415"': ["a format that is not supported"],
   },
   "manifest version": {
+    true: ["1", "1.0"],
     false: [
-      "1",
-      "1.0",
       "true",
       "text 1",
       "2",

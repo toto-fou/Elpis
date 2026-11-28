@@ -107,7 +107,7 @@ describe("formats d'affichage (office_xlsx.Format)", () => {
   });
 
   it(`${V.formats.valeurs.length} valeurs rendues comme le tableur`, async () => {
-    // Retired: cell texts that only Python's float() reads (underscores, non-ASCII digits, nan and inf); the preview shows them as written.
+    // Cell texts that only Python's float() reads (underscores, non-ASCII digits, nan and inf) are not asserted: the preview shows them as written.
     for (const v of V.formats.valeurs.filter((r: { brut: string }) => !PYTHON_ONLY_NUMBERS.has(r.brut)))
       attendre(
         await essai(() => formatValue(v.brut, null, new Format(v.code), v.date1904)),
@@ -124,7 +124,7 @@ describe("formats d'affichage (office_xlsx.Format)", () => {
   it("références de cellule", () => {
     for (const r of V.refs) {
       expect(colOf(r.ref), r.ref).toBe(r.col);
-      // Retired: a row written in non-ASCII digits, which only Python's int() reads.
+      // A row written in non-ASCII digits is not asserted: only Python's int() reads it.
       if (!/(?![0-9])\p{Nd}/u.test(r.ref)) expect(splitRef(r.ref), r.ref).toEqual(r.split);
       expect(colIndex(r.ref), r.ref).toBe(r.index);
     }
@@ -236,7 +236,7 @@ describe("contrôles OOXML et PDF, pages, clés, formats pris en charge, manifes
 });
 
 describe("texte d'un .docx (_texte_docx, python-docx 1.2)", () => {
-  // Retired: documents python-docx fails on (a table that does not line up, a width that is no number); the preview shows what it can read instead.
+  // Two documents python-docx fails on (a table that does not line up, a width that is no number) are not asserted: the preview shows what it can read instead.
   for (const d of V.docx.filter((r: { nom: string }) => !["xml_2", "xml_4"].includes(r.nom)))
     it(d.nom, () => {
       const donnees = Buffer.from(d.b64, "base64");

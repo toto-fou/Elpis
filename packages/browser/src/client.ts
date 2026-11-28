@@ -7,7 +7,6 @@ import {
   pyJsonDumps,
   pyJsonLoads,
   quotePy,
-  reprPy,
   strPy,
   veritePy,
   safeSlice,
@@ -174,7 +173,7 @@ export function clipResult(obj: unknown, strCap = 2000): unknown {
       ok: true,
       _truncated: true,
       note: "page result too large even after clipping — use level='lite', viewport_only=True, or a narrower selector/target",
-      partial: safeSlice(reprPy(rogne), 0, budget),
+      partial: safeSlice(JSON.stringify(rogne), 0, budget),
     };
   return rogne;
 }

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/mcp-tools/src/boite.ts — boîte à outils commune des familles (llm_core/tools/_toolkit.py) : enveloppes, coupes, tolérance d'entrée, identité, battement, politique. */
+/** packages/mcp-tools/src/boite.ts — boîte à outils commune des familles (llm_core/tools/_toolkit.py) : enveloppes, coupes, tolérance d'entrée, identité, battement. */
 import {
   arrondiPy,
   casefoldPy,
@@ -52,8 +52,16 @@ export function err(code: string, message: string, options: OptionsErr = {}): Di
   try {
     const ov = surchargesErreurs?.(code);
     if (estDict(ov)) {
-      if (typeof ov["message"] === "string" && ov["message"] !== "") e["message"] = ov["message"];
-      if (typeof ov["fix"] === "string" && ov["fix"] !== "") e["fix"] = ov["fix"];
+      for (const champ of ["message", "fix"] as const) {
+        const v = ov[champ];
+        if (typeof v === "string") {
+          if (v !== "") e[champ] = v;
+        } else if (v !== undefined && v !== null)
+          warnThrottled(
+            `[mcp] error text override ${code}.${champ} is not text, original text kept`,
+            new Error(champ),
+          );
+      }
     }
   } catch (e) {
     warnThrottled("[mcp] error text override failed, original text kept", e);

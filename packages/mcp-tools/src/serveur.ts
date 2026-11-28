@@ -801,12 +801,12 @@ function apparierModele(chemin: string, modele: string): Record<string, string> 
   return params;
 }
 
-const estTitre = (v: unknown): boolean => typeof v === "string" && v !== "";
+const isTitle = (v: unknown): boolean => typeof v === "string" && v !== "";
 
 /** Titre d'affichage rempli (TitleFiller) sans écraser `title` ni `annotations.title`, clés dans l'ordre du `Tool` pydantic. */
 function avecTitre(definition: Dict): Dict {
   const ann = definition["annotations"];
-  if (estTitre(definition["title"]) || (estDict(ann) && estTitre(ann["title"]))) return definition;
+  if (isTitle(definition["title"]) || (estDict(ann) && isTitle(ann["title"]))) return definition;
   const nom = typeof definition["name"] === "string" ? definition["name"] : "";
   const titre = titlePy(nom.replaceAll("_", " ").trim()) || nom;
   const sortie: Dict = { name: definition["name"], title: titre };

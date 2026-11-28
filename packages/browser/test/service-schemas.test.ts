@@ -6,7 +6,7 @@ import type { Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { brancherJournal, journalStderr } from "@elpis/common";
+import { brancherJournal, journalStderr, readEach, resetWarnThrottle } from "@elpis/common";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -22,7 +22,6 @@ import {
   parseScreenshotReply,
   parseServiceError,
   parseSnapshot,
-  readItems,
 } from "../src/service-reply-schema";
 import {
   extractPwScreenshotUrl,
@@ -107,6 +106,7 @@ const threeTexts = (n: unknown): boolean =>
 let warnings: string[] = [];
 beforeEach(() => {
   warnings = [];
+  resetWarnThrottle();
   brancherJournal((d) => ({ ...journalStderr(d), warn: (...a: unknown[]) => warnings.push(a.join(" ")) }));
 });
 afterEach(() => brancherJournal(null));
@@ -403,13 +403,13 @@ describe("AX rows", () => {
     Number.isSafeInteger(l["verified_count"]) &&
     (l["last_ok"] === null || (typeof l["last_ok"] === "number" && Number.isFinite(l["last_ok"]))) &&
     (l["stale"] === 0 || l["stale"] === 1);
-  it(`readItems on rows: ${N} arbitrary rows, a row that does not match is skipped and traced`, () => {
+  it(`readEach on rows: ${N} arbitrary rows, a row that does not match is skipped and traced`, () => {
     const r = mulberry32(99);
     const rows = Array.from({ length: N }, () =>
       r() < 0.5 ? anything(r, goods(r), 0.9) : anything(r, goods(r)),
     );
     const before = structuredClone(rows);
-    const output = readItems(axNodeRowSchema, rows, "[test] row");
+    const output = readEach(axNodeRowSchema, rows, "[test] row");
     expect(rows).toEqual(before);
     expect(output.length).toBe(rows.filter(oracle).length);
     expect(output.length).toBeGreaterThan(N / 100);

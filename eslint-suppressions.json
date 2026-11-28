@@ -497,11 +497,6 @@
       "count": 7
     }
   },
-  "apps/core/src/jobs/magasin.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/core/src/jobs/reglages.ts": {
     "elpis/no-python-shim": {
       "count": 3
@@ -520,11 +515,6 @@
   "apps/core/src/jobs/routes.ts": {
     "elpis/no-python-shim": {
       "count": 2
-    }
-  },
-  "apps/core/src/jobs/service.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
     }
   },
   "apps/core/src/llm/acces-moteurs.ts": {

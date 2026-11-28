@@ -22,10 +22,10 @@ import * as calcul from "../src/files/calcul-execution";
 import {
   compilePattern,
   matcher,
+  matches,
   parseTemplate,
   PatternError,
   substitute,
-  toRegExp,
 } from "../src/mcp/fs/pattern";
 import { Espace, installerFabriqueEspace } from "../src/mcp/espace";
 import { outilsFs } from "../src/mcp/fs/famille";
@@ -409,7 +409,7 @@ describe("SessionCalcul : recherches de motifs", () => {
           vus++;
           expect(await fil.present(m, texte)).toBe(matcher(m)(texte));
           expect([...(await fil.occurrences(m, texte))]).toEqual(
-            [...texte.matchAll(toRegExp(m))].flatMap((c) => [c.index, c.index + c[0].length]),
+            [...matches(m, texte)].flatMap((c) => [c.index, c.index + c[0].length]),
           );
           expect(await fil.subn(m, "<\\g<0>>", texte)).toEqual(substitute(m, gabarit, texte));
           expect(await fil.subn(m, "X", texte, 1)).toEqual(substitute(m, un, texte, 1));

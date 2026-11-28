@@ -387,7 +387,8 @@ export async function* tramesArchive(
 }
 
 /** `AgentArchive` : `debut` (plan), puis octets de l'archive ou objets (`progress`, `entry` en `raw`) ; `fin` (bilan) une fois tout lu. */
-class ArchiveEnFlux implements ArchiveAgent {
+/** An archive as the agent client reads it: the plan and the end report are the frames the agent sent, read by their schemas (the sandbox port types only the counts it needs). */
+export class ArchiveEnFlux implements ArchiveAgent {
   debut: ArchiveStart = { start: true, files: 0, dirs: 0, bytes: 0, truncated: false };
   fin: ArchiveDone | null = null;
   private readonly iterateur: AsyncIterator<[string, Buffer]>;
@@ -1104,7 +1105,7 @@ export class AgentClient implements AgentBac {
   }
 
   /** Archive `zip`, `tgz` ou `raw` de `paths`, produite par l'agent ; `fermer()` à appeler en `finally`. Un zip porte l'heure locale de l'hôte. */
-  async archive(paths: readonly string[] = [""], o: OptionsArchive): Promise<ArchiveAgent> {
+  async archive(paths: readonly string[] = [""], o: OptionsArchive): Promise<ArchiveEnFlux> {
     const chemins = paths.map(chemin);
     const format = o.format ?? "zip";
     const maxi = o.maxBytes + Math.floor(o.maxBytes / 64) + o.maxFiles * 10240 + (1 << 20);

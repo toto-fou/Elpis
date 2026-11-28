@@ -371,12 +371,12 @@
   },
   "apps/core/src/context/compresseur.ts": {
     "elpis/no-python-shim": {
-      "count": 9
+      "count": 1
     }
   },
   "apps/core/src/context/compression/serialiseur.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 4
     }
   },
   "apps/core/src/context/config-contexte.ts": {
@@ -386,12 +386,7 @@
   },
   "apps/core/src/context/elagage.ts": {
     "elpis/no-python-shim": {
-      "count": 16
-    }
-  },
-  "apps/core/src/context/etat-compression.ts": {
-    "elpis/no-python-shim": {
-      "count": 4
+      "count": 15
     }
   },
   "apps/core/src/context/porte-compaction.ts": {
@@ -401,7 +396,7 @@
   },
   "apps/core/src/context/tokens.ts": {
     "elpis/no-python-shim": {
-      "count": 8
+      "count": 2
     }
   },
   "apps/core/src/ecoute.ts": {

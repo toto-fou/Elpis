@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/context/porte-compaction.ts — les deux seuils de la compaction (plafond technique, seuil du compte) et le cap par conversation. */
 import type { StoredSettings } from "@elpis/auth";
-import { bestEffort, estErreurPython, intPy } from "@elpis/common";
+import { estErreurPython, intPy } from "@elpis/common";
 import { config } from "@elpis/config";
 
 import { effectiveGenerationCap, LLAMA_GEN_CAP_FLOOR } from "../llm/constantes";
@@ -66,11 +66,11 @@ export function resolveMaxRounds(
 }
 
 /** Compactions autorisées dans UN run : le cap réglé par le compte compte dans le run, « illimité » vaut 1 000. */
-export function runCompactionBudget(autoBudget: unknown, maxRounds: number | null = null): number {
-  const base = Math.max(1, intPy(autoBudget || 1));
+export function runCompactionBudget(autoBudget: number | null, maxRounds: number | null = null): number {
+  const base = Math.max(1, Math.trunc(autoBudget || 1));
   if (maxRounds === null) return base;
-  if (intPy(maxRounds) <= 0) return Math.max(base, RUN_COMPACTION_UNBOUNDED);
-  return Math.max(base, intPy(maxRounds));
+  if (Math.trunc(maxRounds) <= 0) return Math.max(base, RUN_COMPACTION_UNBOUNDED);
+  return Math.max(base, Math.trunc(maxRounds));
 }
 
 export type ModeSeuil = "tokens" | "pct" | "auto";
@@ -98,7 +98,7 @@ export class CompactionThreshold {
   /** Seuil en tokens pour cette fenêtre, avant bornage par le plafond technique ; 0 = auto. */
   targetTokens(ctxSize: number): number {
     if (this.tokens > 0) return this.tokens;
-    if (this.pct > 0 && ctxSize > 0) return intPy((ctxSize * this.pct) / 100);
+    if (this.pct > 0 && ctxSize > 0) return Math.trunc((ctxSize * this.pct) / 100);
     return 0;
   }
 }
@@ -121,11 +121,7 @@ export function resolveThreshold(
     userSettings?.compression_threshold_tokens,
   );
   if (own.isSet) return own;
-  return (
-    bestEffort("[context] compaction threshold", () =>
-      thresholdFrom(config.COMPACTION_THRESHOLD_PCT, config.COMPACTION_THRESHOLD_TOKENS),
-    ) ?? AUTO
-  );
+  return new CompactionThreshold(config.COMPACTION_THRESHOLD_PCT, config.COMPACTION_THRESHOLD_TOKENS);
 }
 
 /** Les deux seuils résolus pour une fenêtre ; `ctxSize <= 0` → tout à 0 (pas de compaction auto). */
@@ -158,15 +154,13 @@ export class CompactionGate {
 
 /** Marge sous le plafond : `llm.compaction.buffer_tokens`, 0 = auto `min(20k, 10 % du n_ctx)`. */
 export function bufferTokens(ctxSize: number): number {
-  let buf =
-    bestEffort("[context] compaction buffer tokens", () => intPy(config.COMPACTION_BUFFER_TOKENS || 0)) ?? 0;
-  if (buf <= 0) buf = Math.min(20_000, intPy(ctxSize * 0.1));
-  return buf;
+  const buf = config.COMPACTION_BUFFER_TOKENS;
+  return buf > 0 ? buf : Math.min(20_000, Math.trunc(ctxSize * 0.1));
 }
 
 /** Plafond technique : n_ctx − cap de génération − marge ; 0 si la fenêtre est inconnue. */
 export function usableWindow(ctxSize: number | null | undefined, thinkingMode = false): number {
-  const ctx = intPy(ctxSize || 0);
+  const ctx = Math.trunc(ctxSize || 0);
   if (ctx <= 0) return 0;
   return ctx - effectiveGenerationCap(thinkingMode, ctx) - bufferTokens(ctx);
 }
@@ -177,7 +171,7 @@ export function compactionGate(
   options: { thinkingMode?: boolean; threshold?: CompactionThreshold | null } = {},
 ): CompactionGate {
   const thr = options.threshold ?? AUTO;
-  const ctx = intPy(ctxSize || 0);
+  const ctx = Math.trunc(ctxSize || 0);
   const usable = usableWindow(ctx, options.thinkingMode ?? false);
   if (ctx <= 0 || usable <= 0) return new CompactionGate(Math.max(0, ctx), 0, 0, thr);
   const want = thr.targetTokens(ctx);
@@ -212,7 +206,7 @@ export function resumeFenetre(
   threshold: CompactionThreshold,
   compactionOn: boolean,
 ): ResumeFenetre {
-  const ctx = Math.max(0, intPy(ctxSize || 0));
+  const ctx = Math.max(0, Math.trunc(ctxSize || 0));
   const point = (thinkingMode: boolean): number =>
     compactionGate(ctx, { thinkingMode, threshold }).triggerTokens;
   return {

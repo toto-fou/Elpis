@@ -1,13 +1,17 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/context/etat-compression.ts — état persisté de la compression (porteur du résumé, ligne META, tours couverts). */
-import { bestEffort, intPy, strPy, veritePy, estDict, lire } from "@elpis/common";
+import { bestEffort, estDict } from "@elpis/common";
 import { config } from "@elpis/config";
 import { neutraliserMarqueursTour } from "@elpis/security";
 import type { Dict } from "@elpis/common";
 
+import { journal } from "../journal";
 import { parseLedgerLines, renderArtifactLedger } from "./compression/serialiseur";
 import { CTX } from "./config-contexte";
 import { isEphemeral } from "./elagage";
+import { roleOf, textContent, toolCallsOf } from "./history-message";
+
+const log = journal("elpis.compressor");
 
 export const SUMMARY_MARKER_START = "[COMPRESSED_SUMMARY_V1]";
 export const SUMMARY_MARKER_END = "[/COMPRESSED_SUMMARY_V1]";
@@ -22,13 +26,34 @@ export interface CompressionState {
   ledger_block: string;
 }
 
+/** A count of the compression state its callers hand over, an integer ≥ 0 as the state is built; null for anything else. */
+export function stateCount(
+  state: Dict | null | undefined,
+  key: "round" | "covered_turns" | "applied_drop_turns",
+): number | null {
+  const v = state?.[key];
+  return typeof v === "number" && Number.isSafeInteger(v) && v >= 0 ? v : null;
+}
+
+/** A count of the META line: ASCII digits of a safe integer, as `buildStateSystemMessage` writes it; null otherwise. */
+function metaCount(digits: string): number | null {
+  const n = Number(digits);
+  return /^[0-9]+$/.test(digits) && Number.isSafeInteger(n) ? n : null;
+}
+
+/** A count written into the META line: the integer part of the number, refused beyond the safe integers `metaCount` reads back. */
+function writtenCount(n: number): number {
+  const v = Math.trunc(n);
+  if (!Number.isSafeInteger(v)) throw new RangeError("compression state count out of range");
+  return v;
+}
+
 /** Résumé brut (entre les marqueurs) du premier message system qui en porte un ; `null` sinon. */
 export function extractPreviousSummary(messages: readonly unknown[]): string | null {
   for (const m of messages) {
-    if (lire(m, "role") !== "system") continue;
-    const brut = lire(m, "content");
-    const content = veritePy(brut) ? brut : "";
-    if (typeof content !== "string" || !content.includes(SUMMARY_MARKER_START)) continue;
+    if (roleOf(m) !== "system") continue;
+    const content = textContent(m);
+    if (content === null || !content.includes(SUMMARY_MARKER_START)) continue;
     const start = content.indexOf(SUMMARY_MARKER_START) + SUMMARY_MARKER_START.length;
     const end = content.indexOf(SUMMARY_MARKER_END, start);
     if (end < 0) continue;
@@ -52,24 +77,23 @@ export function formatSummaryAsSystemMessage(
   ledgerBlock = "",
 ): Dict {
   let note =
-    `(Compressed memory of ${strPy(turnsCompressed)} earlier turns. The facts above are the source of truth for that ` +
+    `(Compressed memory of ${String(turnsCompressed)} earlier turns. The facts above are the source of truth for that ` +
     "period. The messages that follow are the most recent, up-to-date ones.)";
   const ov = noteSurchargee();
-  if (ov) note = ov.includes("{n}") ? ov.replaceAll("{n}", strPy(turnsCompressed)) : ov;
+  if (ov) note = ov.includes("{n}") ? ov.replaceAll("{n}", String(turnsCompressed)) : ov;
   let body = `${SUMMARY_MARKER_START}\n${neutraliserMarqueursTour(summaryXml.trim())}\n${SUMMARY_MARKER_END}\n\n${note}`;
   if ((ledgerBlock || "").trim()) body += `\n\n${neutraliserMarqueursTour(ledgerBlock.trim())}`;
   return { role: "system", content: body };
 }
 
-/** `{round, covered_turns, summary_xml, ledger_block}` du premier porteur ; sans ligne META : round 1, 0 tour couvert. */
+/** `{round, covered_turns, summary_xml, ledger_block}` of the first stored carrier; without a META line (older carriers): round 1, no turn covered; a META line whose counts cannot be read: no state, traced. */
 export function extractCompressionState(
   messages: readonly unknown[] | null | undefined,
 ): CompressionState | null {
   for (const m of messages ?? []) {
-    if (!estDict(m) || m["role"] !== "system") continue;
-    const brut = lire(m, "content");
-    const content = veritePy(brut) ? brut : "";
-    if (typeof content !== "string" || !content.includes(SUMMARY_MARKER_START)) continue;
+    if (roleOf(m) !== "system") continue;
+    const content = textContent(m);
+    if (content === null || !content.includes(SUMMARY_MARKER_START)) continue;
     const start = content.indexOf(SUMMARY_MARKER_START) + SUMMARY_MARKER_START.length;
     const end = content.indexOf(SUMMARY_MARKER_END, start);
     if (end < 0) continue;
@@ -77,10 +101,14 @@ export function extractCompressionState(
     const lignes = parseLedgerLines(content);
     const ledger = lignes.length ? renderArtifactLedger(lignes) : "";
     const mt = COMPRESSION_META_RE.exec(content);
-    if (mt) {
-      return { round: intPy(mt[1]), covered_turns: intPy(mt[2]), summary_xml: summary, ledger_block: ledger };
+    if (!mt) return { round: 1, covered_turns: 0, summary_xml: summary, ledger_block: ledger };
+    const round = metaCount(mt[1]!);
+    const covered = metaCount(mt[2]!);
+    if (round === null || covered === null) {
+      log.warn("[compression-state] stored summary carrier with unreadable META counts: read as no state");
+      return null;
     }
-    return { round: 1, covered_turns: 0, summary_xml: summary, ledger_block: ledger };
+    return { round, covered_turns: covered, summary_xml: summary, ledger_block: ledger };
   }
   return null;
 }
@@ -94,16 +122,16 @@ export function buildStateSystemMessage(
   ledgerBlock = "",
 ): Dict {
   const base = formatSummaryAsSystemMessage(summaryXml, turnsCompressed ?? coveredTurns, ledgerBlock);
-  const meta = `[COMPRESSION_META v=1 round=${intPy(roundNo)} covered_turns=${intPy(coveredTurns)}]`;
+  const meta = `[COMPRESSION_META v=1 round=${writtenCount(roundNo)} covered_turns=${writtenCount(coveredTurns)}]`;
   base["content"] = `${meta}\n${base["content"] as string}`;
   return base;
 }
 
 /** Message system dont le contenu texte porte un bloc `[COMPRESSED_SUMMARY_V1]`. */
 export function isSummaryCarrier(msg: unknown): boolean {
-  if (!estDict(msg) || msg["role"] !== "system") return false;
-  const c = msg["content"];
-  return typeof c === "string" && c.includes(SUMMARY_MARKER_START);
+  if (roleOf(msg) !== "system") return false;
+  const c = textContent(msg);
+  return c !== null && c.includes(SUMMARY_MARKER_START);
 }
 
 function derniereMeta(texte: string): RegExpExecArray | null {
@@ -144,8 +172,8 @@ export function stripSummaryMessages(messages: readonly unknown[]): unknown[] {
       out.push(m);
       continue;
     }
-    const stripped = stripSummarySpan(((m as Dict)["content"] as string) || "");
-    if (stripped) out.push({ ...(m as Dict), content: stripped });
+    const stripped = stripSummarySpan(textContent(m) ?? "");
+    if (stripped && estDict(m)) out.push({ ...m, content: stripped });
   }
   return out;
 }
@@ -155,13 +183,12 @@ export function countTurns(messages: readonly unknown[]): number {
   let turns = 0;
   let prevWasTool = false;
   for (const m of messages) {
-    if (!estDict(m)) continue;
-    const role = m["role"];
+    const role = roleOf(m);
     if (role === "user") {
       if (!isEphemeral(m)) turns++;
       prevWasTool = false;
     } else if (role === "assistant") {
-      if (veritePy(lire(m, "tool_calls"))) turns++;
+      if (toolCallsOf(m) !== null) turns++;
       else if (!prevWasTool) turns++;
       prevWasTool = false;
     } else if (role === "tool") prevWasTool = true;
@@ -175,13 +202,13 @@ export function leadingTurnGroups(messages: readonly unknown[]): unknown[][] {
   let cur: unknown[] = [];
   let prevWasTool = false;
   for (const m of messages) {
-    const role = estDict(m) ? m["role"] : null;
+    const role = roleOf(m);
     let isNew = false;
     if (role === "user") {
       isNew = !isEphemeral(m);
       prevWasTool = false;
     } else if (role === "assistant") {
-      isNew = veritePy(lire(m, "tool_calls")) || !prevWasTool;
+      isNew = toolCallsOf(m) !== null || !prevWasTool;
       prevWasTool = false;
     } else if (role === "tool") prevWasTool = true;
     if (isNew && cur.length) {
@@ -200,7 +227,7 @@ export function dropLeadingTurns(messages: readonly unknown[], nTurns: number): 
   let turns = 0;
   let prevWasTool = false;
   for (const m of messages) {
-    const role = estDict(m) ? m["role"] : null;
+    const role = roleOf(m);
     if (role === "system") {
       out.push(m);
       continue;
@@ -209,7 +236,7 @@ export function dropLeadingTurns(messages: readonly unknown[], nTurns: number): 
       if (!isEphemeral(m)) turns++;
       prevWasTool = false;
     } else if (role === "assistant") {
-      if (veritePy(lire(m, "tool_calls"))) turns++;
+      if (toolCallsOf(m) !== null) turns++;
       else if (!prevWasTool) turns++;
       prevWasTool = false;
     } else if (role === "tool") prevWasTool = true;
@@ -218,45 +245,36 @@ export function dropLeadingTurns(messages: readonly unknown[], nTurns: number): 
   return out;
 }
 
-/** Zones conservées après le drop : `COMPRESSION_KEEP_RECENT + COMPRESSION_KEEP_BRIDGE` (9 si illisible). */
-function toursConserves(): number {
-  return (
-    bestEffort(
-      "[context] kept turns",
-      () => intPy(config.COMPRESSION_KEEP_RECENT) + intPy(config.COMPRESSION_KEEP_BRIDGE),
-    ) ?? 9
-  );
-}
-
 /** Ré-applique l'état : résumé dédoublonné, tours couverts retirés (drop partiel si l'historique a bougé), porteur inséré après les system de tête. */
 export function applyPersistedState(
   messages: readonly unknown[] | null | undefined,
   state: Dict | null | undefined,
 ): [unknown[], Dict | null | undefined] {
-  const summary = state ? lire(state, "summary_xml") : undefined;
-  if (!state || !(veritePy(summary) ? (summary as string) : "").trim()) return [messages as unknown[], state];
+  const summary = state?.["summary_xml"];
+  if (!state || typeof summary !== "string" || !summary.trim()) return [messages as unknown[], state];
   let msgs = stripSummaryMessages([...(messages ?? [])]);
-  const covered = Math.max(0, intPy(veritePy(state["covered_turns"]) ? state["covered_turns"] : 0));
+  const covered = stateCount(state, "covered_turns") ?? 0;
   let appliedDrop = false;
   let droppedTurns = 0;
   if (covered > 0) {
-    droppedTurns = Math.min(covered, Math.max(0, countTurns(msgs) - toursConserves()));
+    const kept = config.COMPRESSION_KEEP_RECENT + config.COMPRESSION_KEEP_BRIDGE;
+    droppedTurns = Math.min(covered, Math.max(0, countTurns(msgs) - kept));
     if (droppedTurns > 0) {
       msgs = dropLeadingTurns(msgs, droppedTurns);
       appliedDrop = true;
     }
   }
-  const ledger = lire(state, "ledger_block");
+  const ledger = state["ledger_block"];
   const stateMsg = buildStateSystemMessage(
-    summary as string,
-    intPy(veritePy(state["round"]) ? state["round"] : 1),
+    summary,
+    stateCount(state, "round") ?? 1,
     covered,
     null,
-    veritePy(ledger) ? (ledger as string) : "",
+    typeof ledger === "string" ? ledger : "",
   );
   let insertAt = 0;
   for (let i = 0; i < msgs.length; i++) {
-    if (lire(msgs[i], "role") === "system") insertAt = i + 1;
+    if (roleOf(msgs[i]) === "system") insertAt = i + 1;
     else break;
   }
   msgs.splice(insertAt, 0, stateMsg);

@@ -62,9 +62,19 @@ export function partText(p: unknown): string | null {
   return typeof t === "string" ? t : null;
 }
 
+/** A part of type `text`. */
+export function isTextPart(p: unknown): boolean {
+  return estDict(p) && p["type"] === "text";
+}
+
 /** A part holding an image as the vision frames send it. */
 export function isImageUrlPart(p: unknown): boolean {
   return estDict(p) && p["type"] === "image_url";
+}
+
+/** A part holding an image, in either spelling: `image_url`, or `image`. */
+export function isImagePart(p: unknown): boolean {
+  return estDict(p) && (p["type"] === "image_url" || p["type"] === "image");
 }
 
 /** `tool_calls` of a message: the list when it holds calls, null when absent, `null` or empty, `"malformed"` for any other value (a round whose calls cannot be read). */
@@ -73,6 +83,12 @@ export function toolCallsOf(m: unknown): readonly unknown[] | "malformed" | null
   if (v === undefined || v === null) return null;
   if (Array.isArray(v)) return v.length > 0 ? v : null;
   return "malformed";
+}
+
+/** Calls of a message to read one by one: its list of calls, none when `tool_calls` is absent, empty or malformed. */
+export function callsOf(m: unknown): readonly unknown[] {
+  const calls = toolCallsOf(m);
+  return Array.isArray(calls) ? calls : [];
 }
 
 /** Text a call id or a result's `tool_call_id` is matched and keyed by: non-empty text, or a non-zero integer (an engine's id kept as sent) written as its digits; any other value is no id. */

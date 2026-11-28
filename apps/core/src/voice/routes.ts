@@ -24,7 +24,7 @@ import { VoiceError } from "./erreurs";
 import { estBruit } from "./filtre";
 import { estPrononcable, pourLaVoix } from "./texte";
 import { utilisateur } from "../accounts/routes";
-import { lireFormulaire, parseBody, parseInput } from "@elpis/http";
+import { lireFormulaire, parseBody, parseInput, receivedFile } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 import { CLIENT_VOIX } from "./client";
 import { installerClientVoix } from "./ports";
@@ -32,9 +32,7 @@ import { installerClientVoix } from "./ports";
 const log = journal("voice");
 
 /** The dictation form: one recorded file part, as `lireFormulaire` gives it. */
-const transcribeForm = z.object({
-  file: z.object({ filename: z.string(), contentType: z.string(), chemin: z.string(), taille: z.number() }),
-});
+const transcribeForm = z.object({ file: receivedFile });
 
 /** Moteur appelé par les routes : remplaçable dans les tests (`_TRANSPORT` de Python). */
 export interface MoteurVoix {

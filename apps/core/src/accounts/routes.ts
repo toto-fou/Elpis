@@ -77,9 +77,11 @@ import {
   entetesStat,
   lireFormulaire,
   parseBody,
+  parseInput,
+  receivedFile,
   reponseFichier,
-  valeursFormulaire,
 } from "@elpis/http";
+import { z } from "zod";
 import type { FichierRecu } from "@elpis/http";
 import { memoKey } from "../core-module";
 import type { CoreContext, CoreModule } from "../core-module";
@@ -259,14 +261,15 @@ async function imageValide(f: FichierRecu): Promise<string> {
   return ext;
 }
 
+/** The avatar form: one image file part. */
+const avatarForm = z.object({ file: receivedFile });
+
 async function enregistrerAvatar(
   requete: FastifyRequest,
   dep: DependancesComptes,
   prefixe: string,
 ): Promise<string> {
-  const { file } = valeursFormulaire(await lireFormulaire(requete), {
-    file: { type: "fichier", requis: true },
-  });
+  const { file } = parseInput("body", avatarForm, { file: (await lireFormulaire(requete)).get("file") });
   const ext = await imageValide(file);
   const nom = `${prefixe}${Math.floor(maintenant(dep))}${ext}`;
   const dfd = ouvrirDossierAvatars(dep, true);

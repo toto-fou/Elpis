@@ -117,6 +117,23 @@ describe("serveurs perso modifiés", () => {
     expect(new Set(invalides).size).toBe(4);
     expect(invalides).toEqual([makeKey(avant), makeKey({ ...avant }), makeKey(apres), makeKey({ ...apres })]);
   });
+
+  it("comparison rows: nested key order and `1`/`1.0` are equal; array order, text/number and null/absent differ", async () => {
+    const base = { id: "a", name: "A", type: "http", url: "https://a/mcp" } as unknown as ConfigMcp;
+    const avec = (extra: Record<string, unknown>): ConfigMcp => ({ ...base, ...extra }) as ConfigMcp;
+    const cas: [string, ConfigMcp, ConfigMcp, boolean][] = [
+      ["nested key order", avec({ env: { x: 1, y: 2 } }), avec({ env: { y: 2, x: 1 } }), false],
+      ["array order", avec({ args: ["a", "b"] }), avec({ args: ["b", "a"] }), true],
+      ["number to text", avec({ n: 1 }), avec({ n: "1" }), true],
+      ["null to absent", avec({ n: null }), base, true],
+      ["same value", avec({ n: 2.5, args: ["a"] }), avec({ args: ["a"], n: 2.5 }), false],
+    ];
+    for (const [nom, avant, apres, change] of cas) {
+      const { pool, invalides } = fauxPool();
+      await invaliderServeursPerso(pool, [avant], [apres]);
+      expect([nom, invalides.length > 0]).toEqual([nom, change]);
+    }
+  });
 });
 
 describe("pool abonné", () => {

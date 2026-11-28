@@ -10,7 +10,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import type { Famille } from "../src/routes";
 import { appTest } from "./aides";
-import { corpsJson, enregistrerBorne, lireFormulaire, valeursFormulaire } from "@elpis/http";
+import { corpsJson, enregistrerBorne, lireFormulaire, parseInput, receivedFile } from "@elpis/http";
+import { z } from "zod";
 
 type Partie = {
   nom: string;
@@ -59,6 +60,9 @@ function corps(c: Cas): Buffer {
   return Buffer.concat(morceaux);
 }
 
+const locs = (corps: unknown): unknown[] =>
+  (corps as { detail: { loc: unknown }[] }).detail.map((d) => d.loc);
+
 const manquant = (nom: string) => ({
   type: "missing",
   loc: ["body", nom],
@@ -75,6 +79,10 @@ const ECARTS: Record<string, (c: Cas) => [number, unknown]> = {
   preambule: () => [200, { filename: "a.png", content_type: "image/png", taille: 3, debut: "YWJj" }],
 };
 
+const formFichier = z.object({ file: receivedFile });
+const formFichierNom = z.object({ file: receivedFile, nom: z.string() });
+const formFichierFacultatif = z.object({ file: receivedFile.optional() });
+
 const famille: Famille = {
   nom: "formulaires",
   routes: [
@@ -84,9 +92,7 @@ const famille: Famille = {
       processus: ["main"],
       acces: "public",
       traiter: async (req) => {
-        const { file } = valeursFormulaire(await lireFormulaire(req), {
-          file: { type: "fichier", requis: true },
-        });
+        const { file } = parseInput("body", formFichier, { file: (await lireFormulaire(req)).get("file") });
         const data = await readFile(file.chemin);
         return {
           filename: file.filename,
@@ -102,10 +108,8 @@ const famille: Famille = {
       processus: ["main"],
       acces: "public",
       traiter: async (req) => {
-        const v = valeursFormulaire(await lireFormulaire(req), {
-          file: { type: "fichier", requis: true },
-          nom: { type: "texte", requis: true },
-        });
+        const f = await lireFormulaire(req);
+        const v = parseInput("body", formFichierNom, { file: f.get("file"), nom: f.get("nom") });
         return { filename: v.file.filename, nom: v.nom.slice(0, 20), taille_nom: v.nom.length };
       },
     },
@@ -115,10 +119,10 @@ const famille: Famille = {
       processus: ["main"],
       acces: "public",
       traiter: async (req) => {
-        const { file } = valeursFormulaire(await lireFormulaire(req), {
-          file: { type: "fichier", requis: false },
+        const { file } = parseInput("body", formFichierFacultatif, {
+          file: (await lireFormulaire(req)).get("file"),
         });
-        return { file: file === null ? null : file.filename };
+        return { file: file === undefined ? null : file.filename };
       },
     },
     {
@@ -134,9 +138,7 @@ const famille: Famille = {
       processus: ["main"],
       acces: "public",
       traiter: async (req) => {
-        const { file } = valeursFormulaire(await lireFormulaire(req), {
-          file: { type: "fichier", requis: true },
-        });
+        const { file } = parseInput("body", formFichier, { file: (await lireFormulaire(req)).get("file") });
         const destination = join(String(req.headers["x-dossier"]), "copie.bin");
         return { octets: await enregistrerBorne(file, destination, 5 * 1024 * 1024), chemin: file.chemin };
       },
@@ -157,7 +159,13 @@ afterAll(async () => {
 describe("multipart : vecteurs FastAPI 0.136 / Starlette 1.0", () => {
   it.each(V.cas.map((c) => [c.nom, c] as const))("%s", async (_n, c) => {
     const r = await app.inject({ method: "POST", url: c.url, headers: c.entetes, payload: corps(c) });
-    expect([r.statusCode, r.json()]).toEqual(ECARTS[c.nom]?.(c) ?? [c.statut, c.reponse]);
+    const [statut, reponse] = ECARTS[c.nom]?.(c) ?? [c.statut, c.reponse];
+    // 422: the native layer words the items its own way (D1); the failing fields stay the same.
+    if (statut === 422) {
+      expect([r.statusCode, locs(r.json())]).toEqual([422, locs(reponse)]);
+      return;
+    }
+    expect([r.statusCode, r.json()]).toEqual([statut, reponse]);
   });
 });
 

@@ -61,7 +61,6 @@ async function appFor(frontend: string): Promise<FastifyInstance> {
             chemin: "/static/*",
             processus: ["main"],
             acces: "public",
-            montage: true,
             traiter: servirStatique(frontend),
           },
         ],

@@ -10,16 +10,9 @@ import {
   sandboxUsageBytes,
   UPLOAD_TMP_SUFFIX,
 } from "@elpis/sandbox";
-import {
-  comparePointsDeCode,
-  ErreurValidation,
-  estDict,
-  fixedText,
-  HttpError,
-  poserCle,
-  integerFromText,
-} from "@elpis/common";
-import type { Dict, ErreurPydantic } from "@elpis/common";
+import { comparePointsDeCode, estDict, fixedText, HttpError, poserCle, integerFromText } from "@elpis/common";
+import type { Dict } from "@elpis/common";
+import { z } from "zod";
 import { config } from "@elpis/config";
 import {
   schemaCorpsChemin,
@@ -42,8 +35,16 @@ import {
   sha256Bytes,
 } from ".";
 import type { AgentClient, ContenuHistorique, StatEntry, WriteResult } from ".";
-import { intParam, lireFormulaire, parseBody, parseParams, textParam } from "@elpis/http";
-import type { FichierRecu } from "@elpis/http";
+import {
+  intParam,
+  lireFormulaire,
+  parseBody,
+  parseInput,
+  parseParams,
+  receivedFile,
+  textParam,
+} from "@elpis/http";
+import type { FichierRecu, ValeurFormulaire } from "@elpis/http";
 import { resolveUsername } from "@elpis/security";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
@@ -195,39 +196,17 @@ async function lireEnvoiBorne(f: FichierRecu, maxi: number): Promise<Buffer> {
   return readFile(f.chemin);
 }
 
-/** `files: List[UploadFile] = File(...)`, `paths: List[str] = Form(...)` : un 422 groupé comme FastAPI. */
+/** `files: List[UploadFile] = File(...)`, `paths: List[str] = Form(...)` : un 422 groupé ; une valeur vide compte comme absente. */
+const envoiForm = z.object({ files: z.array(receivedFile), paths: z.array(z.string()) });
+
 async function formulaireEnvoi(q: FastifyRequest): Promise<{ fichiers: FichierRecu[]; chemins: string[] }> {
   const f = await lireFormulaire(q, { limiteFichier: config.MAX_UPLOAD_BYTES + 1 });
-  const erreurs: ErreurPydantic[] = [];
-  const fichiers = f.getAll("files").filter((v) => v !== "");
-  const chemins = f.getAll("paths").filter((v) => v !== "");
-  if (!fichiers.length)
-    erreurs.push({ type: "missing", loc: ["body", "files"], msg: "Field required", input: null });
-  else
-    fichiers.forEach((v, i) => {
-      if (typeof v === "string")
-        erreurs.push({
-          type: "value_error",
-          loc: ["body", "files", i],
-          msg: "Value error, Expected UploadFile, received: <class 'str'>",
-          input: v,
-          ctx: { error: {} },
-        });
-    });
-  if (!chemins.length)
-    erreurs.push({ type: "missing", loc: ["body", "paths"], msg: "Field required", input: null });
-  else
-    chemins.forEach((v, i) => {
-      if (typeof v !== "string")
-        erreurs.push({
-          type: "string_type",
-          loc: ["body", "paths", i],
-          msg: "Input should be a valid string",
-          input: { filename: v.filename, size: v.taille },
-        });
-    });
-  if (erreurs.length) throw new ErreurValidation(erreurs);
-  return { fichiers: fichiers as FichierRecu[], chemins: chemins as string[] };
+  const liste = (nom: string): ValeurFormulaire[] | undefined => {
+    const valeurs = f.getAll(nom).filter((v) => v !== "");
+    return valeurs.length === 0 ? undefined : valeurs;
+  };
+  const { files, paths } = parseInput("body", envoiForm, { files: liste("files"), paths: liste("paths") });
+  return { fichiers: files, chemins: paths };
 }
 
 /** `api_upload_sandbox_files` : chaque fichier écrit par l'agent (UID du conteneur), refusé seul (chemin, dossier, taille, quota) sans arrêter le lot. */

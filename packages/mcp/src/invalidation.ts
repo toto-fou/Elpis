@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** packages/mcp/src/invalidation.ts — registre de rappels d'invalidation des caches MCP du process (réglages d'un compte, rechargement du manifeste). */
-import { pyJsonDumps } from "@elpis/common";
+import { isDeepStrictEqual } from "node:util";
+
 import type { ConfigMcp } from "./manifeste";
 
 import { oublierManifeste } from "./manifeste";
@@ -47,10 +48,6 @@ function parId(liste: readonly ConfigMcp[]): Map<string, ConfigMcp> {
   return out;
 }
 
-function canonique(v: unknown): string {
-  return pyJsonDumps(v ?? null, { sortKeys: true });
-}
-
 /** Ferme la connexion de la config sous ses deux clés de pool : de confiance et gardée. */
 async function invaliderVariantes(pool: PoolMcp, cfg: ConfigMcp): Promise<void> {
   await pool.invalidate(cfg);
@@ -63,7 +60,7 @@ export async function invaliderServeursPerso(
   avant: readonly ConfigMcp[],
   apres: readonly ConfigMcp[],
 ): Promise<void> {
-  if (canonique(avant) === canonique(apres)) return;
+  if (isDeepStrictEqual(avant, apres)) return;
   const anciens = parId(avant);
   const nouveaux = parId(apres);
   if (anciens.size !== avant.length || nouveaux.size !== apres.length) {
@@ -72,7 +69,7 @@ export async function invaliderServeursPerso(
     return;
   }
   const touches = [...new Set([...anciens.keys(), ...nouveaux.keys()])].filter(
-    (sid) => canonique(anciens.get(sid)) !== canonique(nouveaux.get(sid)),
+    (sid) => !isDeepStrictEqual(anciens.get(sid), nouveaux.get(sid)),
   );
   let fermees = 0;
   for (const sid of touches) {

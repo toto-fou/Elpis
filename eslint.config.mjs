@@ -303,6 +303,7 @@ const PLUGIN_ELPIS = {
     "reglages-vifs": regleReglagesVifs,
     "no-silent-failure": regleErreurs,
     "no-python-shim": builtinRules.get("no-restricted-imports"),
+    "frozen-http-layer": builtinRules.get("no-restricted-imports"),
   },
 };
 const REGLES_ERREURS = {
@@ -458,4 +459,51 @@ export default defineConfig(
   },
   // The helpers' own definitions are not uses.
   { files: ["packages/common/src/**"], rules: { "elpis/no-python-shim": "off" } },
+  // The Python-shaped HTTP layer (step 4.8) lives on only for the frozen zones; a new use anywhere else is refused (DETTE.md, row "Old HTTP layer exports").
+  {
+    files: ["apps/*/src/**/*.ts", "packages/*/src/**/*.ts"],
+    ignores: [
+      "apps/core/src/familles/bureau.ts",
+      "apps/toolhost/src/mcp/desktop.ts",
+      "apps/core/src/rag/**",
+      "apps/core/src/tools/mcp/routes-oauth.ts",
+      "apps/core/src/admin/routes-comptes.ts",
+      "packages/http/src/**",
+      "packages/mcp-tools/src/serveur.ts",
+    ],
+    rules: {
+      "elpis/frozen-http-layer": [
+        "error",
+        {
+          paths: [
+            {
+              name: "@elpis/http",
+              importNames: [
+                "py",
+                "SchemaPy",
+                "valider",
+                "validerPy",
+                "erreurValidation",
+                "horsBornes",
+                "entrees",
+                "corpsJson",
+                "corpsJsonValeurs",
+                "lireCorps",
+                "reponseJsonPy",
+              ],
+              message:
+                "Python-shaped HTTP layer, kept for the frozen zones only (bureau, desktop, rag, OAuth): use parseBody, parseParams and a plain reply.",
+            },
+          ],
+          patterns: [
+            {
+              regex: "(^|/)arguments$",
+              importNames: ["validerArguments", "tronquerEntree", "texteValidationError", "VERSION_PYDANTIC"],
+              message: "Pydantic-shaped tool-argument validation, kept for the MCP tool server only.",
+            },
+          ],
+        },
+      ],
+    },
+  },
 );

@@ -97,15 +97,15 @@ describe("decode of the column (getUserSettings: plain JSON values)", () => {
         "json null -> {} warned=0",
         "json string -> {} warned=0",
         "not json -> {} warned=1",
-        "float 1.0 and 1.5 -> {"a": 1, "b": 1.5} warned=0",
-        "exponent -> {"a": 1000, "b": Infinity} warned=0",
-        "unsafe integer -> {"a": 9007199254740992} warned=0",
-        "NaN, Infinity literals -> {"a": null, "b": null, "c": null} warned=0",
-        "own __proto__ key -> {"__proto__": {"x": 1}} warned=0",
-        "own constructor key -> {"constructor": 1, "toString": "t"} warned=0",
-        "integer-like keys -> {"1": 3, "2": 2, "b": 1} warned=0",
-        "duplicate key -> {"a": 2} warned=0",
-        "nested unknown -> {"mcp_servers": [{"id": "a", "n": 1}], "zz": {"y": [1]}} warned=0",
+        "float 1.0 and 1.5 -> {"a":1,"b":1.5} warned=0",
+        "exponent -> {"a":1000,"b":null} warned=0",
+        "unsafe integer -> {"a":9007199254740992} warned=0",
+        "NaN, Infinity literals -> {"a":null,"b":null,"c":null} warned=0",
+        "own __proto__ key -> {"__proto__":{"x":1}} warned=0",
+        "own constructor key -> {"constructor":1,"toString":"t"} warned=0",
+        "integer-like keys -> {"1":3,"2":2,"b":1} warned=0",
+        "duplicate key -> {"a":2} warned=0",
+        "nested unknown -> {"mcp_servers":[{"id":"a","n":1}],"zz":{"y":[1]}} warned=0",
       ]
     `);
   });
@@ -460,12 +460,12 @@ describe("GET /api/settings document (lireReglages)", () => {
     expect(picked).toMatchInlineSnapshot(`
       {
         "assistant_icon": "(absent)",
-        "dark_mode": "{"v": "yes"}",
-        "editor_font_size": "{"v": "14"}",
-        "editor_tab_size": "{"v": 2}",
-        "enable_mcp": "{"v": 0}",
-        "hide_thinking": "{"v": null}",
-        "old_key": "{"v": {"a": [1, null]}}",
+        "dark_mode": "{"v":"yes"}",
+        "editor_font_size": "{"v":"14"}",
+        "editor_tab_size": "{"v":2}",
+        "enable_mcp": "{"v":0}",
+        "hide_thinking": "{"v":null}",
+        "old_key": "{"v":{"a":[1,null]}}",
       }
     `);
     expect(Object.hasOwn(doc, "__proto__")).toBe(true);
@@ -577,11 +577,11 @@ describe("PUT /api/settings (ecrireReglages)", () => {
     const uid = await row(before);
     await ecrireReglages(t.base, uid, { dark_mode: true }, "main", journalMuet);
     expect(await stored(uid)).toBe(
-      '{"old_key": {"a": [1, 2.5]}, "nan": null, "big": 18446744073709551616, "enable_mcp": false, "assistant_icon": "i", "dark_mode": true}',
+      '{"old_key":{"a":[1,2.5]},"nan":null,"big":18446744073709552000,"enable_mcp":false,"assistant_icon":"i","dark_mode":true}',
     );
     await mergeUserSettings(t.base, uid, (s) => void (s["x"] = 1));
     expect(await stored(uid)).toBe(
-      '{"old_key": {"a": [1, 2.5]}, "nan": null, "big": 18446744073709551616, "enable_mcp": false, "assistant_icon": "i", "dark_mode": true, "x": 1}',
+      '{"old_key":{"a":[1,2.5]},"nan":null,"big":18446744073709552000,"enable_mcp":false,"assistant_icon":"i","dark_mode":true,"x":1}',
     );
   });
 });

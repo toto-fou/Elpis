@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** packages/http/src/url.ts — chemin et requête lus comme uvicorn (httptools) et Starlette : `unquote`, `parse_qsl`, routage sur le chemin décodé. */
+import type { FastifyRequest } from "fastify";
+
 const decodeurRemplacement = new TextDecoder("utf-8", { ignoreBOM: true });
 const HEX = /^[0-9A-Fa-f]{2}/;
 
@@ -20,6 +22,11 @@ function octetsDesechappes(ascii: string): Uint8Array {
     }
   }
   return Uint8Array.from(octets);
+}
+
+/** Chemin décodé de la cible d'une requête (`scope["path"]` d'uvicorn, forme absolue comprise) : la porte du relais, de l'aperçu et de l'hôte d'outils décide dessus. */
+export function cheminDecode(requete: FastifyRequest): string {
+  return desechapper(decouperCible(requete.originalUrl).chemin);
 }
 
 /** `urllib.parse.unquote(s)` : octets UTF-8 invalides remplacés, `%` sans deux chiffres hexadécimaux gardé tel quel. */

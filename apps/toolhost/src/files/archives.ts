@@ -8,10 +8,11 @@ import { HttpError, pyParent } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { agentHttp } from ".";
 import type { ExtractResult } from ".";
-import { lireFormulaire, valeursFormulaire } from "@elpis/http";
+import { lireFormulaire, parseInput, receivedFile } from "@elpis/http";
 import type { FichierRecu } from "@elpis/http";
 import { invalidateSkillsScanCache } from "@elpis/skills";
 import type { FastifyReply, FastifyRequest } from "fastify";
+import { z } from "zod";
 
 import type { DefinitionRoute } from "../app";
 import { creerSnapshot } from "../sandbox/instantanes";
@@ -37,10 +38,12 @@ function route(
   return { methode, chemin, processus: ["toolhost"], acces: "enveloppe", traiter };
 }
 
+const archiveForm = z.object({ archive: receivedFile });
+
 /** `archive: UploadFile = File(...)` ; au-delà de `maxi`, le fichier reçu est tronqué (la route juge sa taille). */
 async function archiveRecue(q: FastifyRequest, maxi: number): Promise<FichierRecu> {
   const f = await lireFormulaire(q, { limiteFichier: maxi + 1 });
-  return valeursFormulaire(f, { archive: { type: "fichier", requis: true } }).archive;
+  return parseInput("body", archiveForm, { archive: f.get("archive") }).archive;
 }
 
 /** `time.strftime("Avant import du %d/%m/%Y %H:%M")` à l'heure locale de l'hôte. */

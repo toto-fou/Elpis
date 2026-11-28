@@ -213,7 +213,6 @@ export function creerFamilleInterface(mode: ModeApp, methodes?: MethodesConnexio
       chemin: "/static/*",
       processus: ["main", "admin"],
       acces: "public",
-      montage: true,
       traiter: servirStatique(frontend),
     },
     {

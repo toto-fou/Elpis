@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/auth/src/comptes.ts — comptes (accounts/users.py, hors suppression complète) et groupes d'un compte (groups.py). */
-import { parseStoredJson, pyJsonDumps } from "@elpis/common";
+import { parseStoredJson } from "@elpis/common";
 import { groupConcat } from "@elpis/db";
 import type { Base, Executeur } from "@elpis/db";
 import { completerCoutRefus, hachageAJour, hashPassword, tokenHex, verifyPassword } from "@elpis/security";
@@ -261,7 +261,7 @@ export async function getUserSettings(
 }
 
 export function reglagesEnJson(reglages: Record<string, unknown>): string {
-  return pyJsonDumps(reglages, { ensureAscii: false });
+  return JSON.stringify(reglages);
 }
 
 /** `merge_user_settings` : lecture, `muter` en place et réécriture sous un même verrou d'écriture ; `{}` si le compte n'existe pas. */

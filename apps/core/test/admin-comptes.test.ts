@@ -349,7 +349,7 @@ describe.each(MOTEURS)("console : comptes, groupes, clients OAuth (%s)", (moteur
           const quota = retired.quota;
           if (quota !== undefined) {
             const target = Number(/\/users\/(\d+)\//u.exec(e.u ?? "")?.[1]);
-            await mergeUserSettings(t.base, target, (doc) => void (doc["sandbox_quota_mb"] = quota));
+            await mergeUserSettings(t.base, target, (doc) => void (doc["sandbox_quota_mb"] = Number(quota)));
           }
           vus = lignesAudit().length;
           configAvant = existsSync(configJson) ? readFileSync(configJson, "utf-8") : null;
@@ -396,7 +396,23 @@ describe.each(MOTEURS)("console : comptes, groupes, clients OAuth (%s)", (moteur
               corps: body.replace("12345678901234567890123", "12345678901234567741440"),
             }
           : attenduNormalise;
-      expect(asValues(res), `étape ${i} : ${JSON.stringify(e).slice(0, 160)}`).toEqual(asValues(expected));
+      // Stored settings are written by JSON.stringify (compact): the recording's Python spelling is compared by value.
+      const reglagesParValeur = <T extends { lignes?: string }>(r: T): T =>
+        r.lignes === undefined
+          ? r
+          : {
+              ...r,
+              lignes: JSON.stringify(
+                (JSON.parse(r.lignes) as unknown[][]).map((l) =>
+                  l.map((c) =>
+                    typeof c === "string" && c.startsWith("{") ? JSON.stringify(JSON.parse(c)) : c,
+                  ),
+                ),
+              ),
+            };
+      expect(asValues(reglagesParValeur(res)), `étape ${i} : ${JSON.stringify(e).slice(0, 160)}`).toEqual(
+        asValues(reglagesParValeur(expected)),
+      );
     }
   });
 });

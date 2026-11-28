@@ -368,7 +368,11 @@ describe.skipIf(!PYTHON)("routes de fichiers de l'hôte TS (agent Python réel)"
       },
     );
     expect(manque.statusCode).toBe(422);
-    expect(manque.json().detail[0]).toMatchObject({ type: "missing", loc: ["body", "files"] });
+    expect(manque.json().detail[0]).toMatchObject({
+      type: "invalid_type",
+      msg: "champ requis",
+      loc: ["body", "files"],
+    });
   });
 
   it("envoi par morceaux : deux morceaux promus, taille incohérente, annulation", async () => {

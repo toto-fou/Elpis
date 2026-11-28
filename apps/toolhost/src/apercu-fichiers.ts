@@ -92,7 +92,8 @@ async function servirApercu(
   requete: FastifyRequest,
   reponse: FastifyReply,
 ): Promise<FastifyReply> {
-  const m = MOTIF_PV.exec(cheminDecode(requete)) as RegExpExecArray;
+  const m = MOTIF_PV.exec(cheminDecode(requete));
+  if (m === null) throw new HttpError(404, "Not Found");
   const [jeton, chemin] = [m[1] ?? "", m[2] ?? ""];
   exigerJetonCanonique(jeton);
   const uid = Math.trunc(requete.identite?.user_id ?? 0);
@@ -138,7 +139,6 @@ export function creerFamilleApercuFichiers(bac: BacDuCompte): Famille {
       {
         methode: "GET",
         chemin: CHEMIN_PV,
-        motifsStarlette: [MOTIF_PV],
         processus: ["toolhost"],
         acces: "enveloppe",
         traiter: (req, rep) => servirApercu(bac, req, rep),

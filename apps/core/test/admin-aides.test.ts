@@ -1,41 +1,11 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/admin-aides.test.ts — aides des routes de la console : entiers à la Python, bornes des identifiants, config.json illisible. */
+/** apps/core/test/admin-aides.test.ts — aides des routes de la console : config.json relu sur disque, écriture de valeurs natives seulement. */
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { ErreurPython, FlottantPy, HttpError } from "@elpis/common";
 import { lireConfigDisque, surchargerConfig, writeConfigJson } from "@elpis/config";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-
-import { entierBase, entierPy, niveauDuRole } from "../src/admin/aides";
-
-describe("entiers", () => {
-  it("`int()` exact : grands entiers en bigint, textes Python, OverflowError en 400", () => {
-    expect(entierPy(" 1_000 ")).toBe(1000);
-    expect(entierPy(new FlottantPy(7.9))).toBe(7);
-    expect(entierPy(true)).toBe(1);
-    expect(entierPy("123456789012345678901234567890")).toBe(123456789012345678901234567890n);
-    expect(entierPy(2 ** 60)).toBe(2n ** 60n);
-    expect(() => entierPy(new FlottantPy(Number.POSITIVE_INFINITY))).toThrow(HttpError);
-    expect(() => entierPy("abc")).toThrow(ErreurPython);
-    expect(() => entierPy([1])).toThrow(ErreurPython);
-  });
-
-  it("identifiant en base : au-delà de 2^53, 400 « Paramètre hors bornes. »", () => {
-    expect(entierBase(42)).toBe(42);
-    expect(entierBase(2n ** 53n - 1n)).toBe(2 ** 53 - 1);
-    expect(() => entierBase(2n ** 53n + 1n)).toThrow("Paramètre hors bornes.");
-    expect(() => entierBase(-(2n ** 60n))).toThrow("Paramètre hors bornes.");
-  });
-
-  it("rôle : chaînes connues seulement, liste ou dict = TypeError", () => {
-    expect(niveauDuRole("admin")).toBe(1);
-    expect(niveauDuRole("moderator")).toBe(2);
-    expect(niveauDuRole(1)).toBe(0);
-    expect(() => niveauDuRole(["admin"])).toThrow(ErreurPython);
-  });
-});
 
 describe("config.json relu sur disque", () => {
   let dossier: string;
@@ -63,15 +33,11 @@ describe("config.json relu sur disque", () => {
     expect(lireConfigDisque()).toEqual({ a: 1 });
   });
 
-  it("writeConfigJson accepts request-body values of the values mode: a long integer as its digits, the float wrapper as its number", () => {
-    writeConfigJson({
-      big: 12345678901234567890n,
-      one: new FlottantPy(1),
-      half: new FlottantPy(2.5),
-      n: [new FlottantPy(Number.NaN)],
-    });
+  it("writeConfigJson writes native values as JSON.stringify does; a bigint is refused, never written as digits", () => {
+    writeConfigJson({ big: 2 ** 53, one: 1, half: 2.5, n: [Number.NaN], s: "é" });
     expect(readFileSync(join(dossier, "config.json"), "utf-8")).toBe(
-      '{\n  "big": 12345678901234567890,\n  "one": 1,\n  "half": 2.5,\n  "n": [\n    null\n  ]\n}\n',
+      '{\n  "big": 9007199254740992,\n  "one": 1,\n  "half": 2.5,\n  "n": [\n    null\n  ],\n  "s": "é"\n}\n',
     );
+    expect(() => writeConfigJson({ big: 12345678901234567890n })).toThrow(TypeError);
   });
 });

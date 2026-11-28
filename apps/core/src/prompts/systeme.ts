@@ -4,11 +4,11 @@ import { readdir, stat } from "node:fs/promises";
 
 import { bestEffort, comparePointsDeCode, isErrno, safeSlice, strPy, warnThrottled } from "@elpis/common";
 import { config, pyJoin, racineDepot } from "@elpis/config";
+import type { TextPath } from "@elpis/config";
 import { FAMILY_CATEGORY, load as chargerManifeste } from "@elpis/mcp";
 import { neutraliserMarqueursTour } from "@elpis/security";
 
 import { CTX } from "../context/config-contexte";
-import type { TextPath } from "../context/context-config-schema";
 import { journal } from "../journal";
 import { lireTextePy } from "../memory/magasin";
 import { discoverSkills, userSkillsDir } from "../skills/bibliotheque";

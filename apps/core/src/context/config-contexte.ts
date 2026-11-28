@@ -2,13 +2,25 @@
 /** apps/core/src/context/config-contexte.ts — textes et réglages injectés au LLM (`context_config.json`), chargés au démarrage : défaut = littéral de l'appelant. */
 import { readFileSync } from "node:fs";
 
-import { comparePointsDeCode, ErreurPython, bestEffort, isErrno, warnThrottled } from "@elpis/common";
-import { cheminContextConfig, config, readJsonFile, resolveRel, trimWhiteSpace } from "@elpis/config";
+import { comparePointsDeCode, bestEffort, isErrno, warnThrottled } from "@elpis/common";
+import {
+  cheminContextConfig,
+  config,
+  errorLabelOf,
+  parseContextConfig,
+  readJsonFile,
+  readTextNode,
+  resolveRel,
+  textNodeAt,
+  toolEntryOf,
+  toolsSwitchedOff,
+  trimWhiteSpace,
+  UNREADABLE,
+} from "@elpis/config";
+import type { ContextConfigFile, ErrorLabel, TextNode, TextPath } from "@elpis/config";
 
 import { journal } from "../journal";
 import { getCategories, manifestSource } from "../tools/categories";
-import { parseContextConfig, readTextNode } from "./context-config-schema";
-import type { ContextConfigView, ErrorLabel, TextNode, TextPath } from "./context-config-schema";
 
 const log = journal("context_config");
 /** env `APP_CONTEXT_CONFIG` > `app.context_config_path` de config.json > défaut ; lu au chargement. */
@@ -32,8 +44,8 @@ function nodeText(node: TextNode | null | undefined, defaut: string): string {
   if (!node) return defaut;
   if (node.kind === "text") return node.text;
   if (node.file !== null) {
-    const texte = lirePrompt(resolveRel(node.file, config.PROJECT_ROOT));
-    if (texte.trim()) return texte;
+    const text = lirePrompt(resolveRel(node.file, config.PROJECT_ROOT));
+    if (trimWhiteSpace(text)) return text;
   }
   return node.inline !== null && trimWhiteSpace(node.inline) !== "" ? node.inline : defaut;
 }
@@ -46,64 +58,68 @@ export function resolveText(node: unknown, defaut = ""): string {
 /** The text of a node that overrides a literal: a blank or absent text keeps `fallback`. */
 function overrideText(node: TextNode | null | undefined, fallback: string): string {
   if (!node) return fallback;
-  const texte = nodeText(node, fallback);
-  return trimWhiteSpace(texte) ? texte : fallback;
+  const text = nodeText(node, fallback);
+  return trimWhiteSpace(text) ? text : fallback;
 }
 
 /** Accès typés à `context_config.json`, résolution des textes, interrupteurs d'outils et gating par catégorie. */
 export class ContextConfig {
-  readonly view: ContextConfigView;
+  /** The file as the shared schema reads it, deep-frozen. */
+  readonly view: ContextConfigFile;
   readonly tpc: number;
 
   constructor(raw: unknown) {
-    const { view, fallbacks } = parseContextConfig(raw);
-    this.view = view;
-    this.tpc = view.tokensPerChar;
+    const { file, fallbacks } = parseContextConfig(raw);
+    this.view = file;
+    this.tpc = file.budgets.tokens_per_char;
     for (const f of fallbacks) log.warn(`key ${f.path || "(file)"}: ${f.reason}`);
   }
 
   /** Résolution brute : `""` rendu tel quel (« omettre »). */
   text(chemin: TextPath, defaut = ""): string {
-    return nodeText(this.view.texts.get(chemin), defaut);
+    return nodeText(textNodeAt(this.view, chemin), defaut);
   }
 
   /** Valeur vide ou absente → `fallback` (le littéral du code) ; seule une valeur non vide surcharge. */
   override(chemin: TextPath, fallback = ""): string {
-    return overrideText(this.view.texts.get(chemin), fallback);
+    return overrideText(textNodeAt(this.view, chemin), fallback);
   }
 
-  /** Off when `tools.<name>.enabled` reads as off (`false`, `0`, `null`, an off word, an unreadable value or entry). */
+  /** On unless the file switches the tool off: `enabled` absent is on; `false`, `0`, an off word, `null`, blank text or an unreadable value is off. */
   toolEnabled(name: string): boolean {
-    return this.view.tools.get(name)?.enabled ?? true;
+    return toolEntryOf(this.view, name)?.enabled ?? true;
   }
 
-  /** Names whose switch reads as off, by the reader of `toolEnabled`. */
+  /** Names whose switch reads as off: the tool host's switch set too. */
   disabledTools(): Set<string> {
-    return new Set([...this.view.tools].filter(([, t]) => !t.enabled).map(([name]) => name));
+    return toolsSwitchedOff(this.view);
   }
 
   toolDescription(name: string, fallback = ""): string {
-    return overrideText(this.view.tools.get(name)?.description, fallback);
+    return overrideText(toolEntryOf(this.view, name)?.description, fallback);
   }
 
   /** Délai par outil en secondes ; 0 = pas de surcharge (le défaut global s'applique). */
   toolTimeoutS(name: string): number {
-    return this.view.tools.get(name)?.timeoutS ?? 0;
+    return toolEntryOf(this.view, name)?.timeout_s ?? 0;
   }
 
   /** Message and fix that replace the wording of error `code`, or null. */
   errorLabel(code: string): ErrorLabel | null {
-    return this.view.errors.get(code) ?? null;
+    return errorLabelOf(this.view, code);
   }
 
   gatingEnabled(): boolean {
-    return this.view.gatingEnabled;
+    return this.view.tool_gating.enabled;
   }
 
-  /** Vrai si une catégorie listée dans `tool_gating.gated` (`keyword:a,b`) n'a aucun de ses mots-clés dans le texte. */
+  /** Vrai si une catégorie listée dans `tool_gating.gated` (`keyword:a,b`) n'a aucun de ses mots-clés dans le texte ; un gate illisible la garde masquée. */
   categoryGatedOut(category: string | null | undefined, keywordsText: string | null = ""): boolean {
     if (!category || !this.gatingEnabled()) return false;
-    const regle = this.view.gated.get(category);
+    const gated = this.view.tool_gating.gated;
+    if (gated === UNREADABLE) return true;
+    const regle = Object.hasOwn(gated, category) ? gated[category] : undefined;
+    if (regle === UNREADABLE) return true;
     if (regle === undefined || !regle.startsWith("keyword:")) return false;
     const mots = regle
       .slice("keyword:".length)
@@ -123,14 +139,14 @@ export class ContextConfig {
   /** Budgets d'avertissement au chargement (`fail_on_overrun` lève), puis signal du gating inerte. */
   validate(): void {
     for (const [cheminTexte, budget] of [
-      ["system_prompt", this.view.warnSystemTotal],
-      ["compression.system_prompt", this.view.warnCompressionSummary],
+      ["system_prompt", this.view.budgets.warn_system_total],
+      ["compression.system_prompt", this.view.budgets.warn_compression_summary],
     ] as const) {
       if (budget <= 0) continue;
       const n = this.estTokens(this.text(cheminTexte));
       if (n <= budget) continue;
       const message = `${cheminTexte}: ~${n} tok > budget ${budget}`;
-      if (this.view.failOnOverrun) throw new ErreurPython("ValueError", `[context_config] ${message}`);
+      if (this.view.budgets.fail_on_overrun) throw new Error(`[context_config] ${message}`);
       log.warn(message);
     }
     this.signalerGatingInerte();
@@ -138,8 +154,9 @@ export class ContextConfig {
 
   /** `tool_gating.gated` n'a aucun effet (gating par mots-clés non câblé) : le dire une fois au chargement. */
   private signalerGatingInerte(): void {
-    if (!this.gatingEnabled() || this.view.gated.size === 0) return;
-    const noms = [...this.view.gated.keys()];
+    const gated = this.view.tool_gating.gated;
+    const noms = gated === UNREADABLE ? [] : Object.keys(gated);
+    if (!this.gatingEnabled() || noms.length === 0) return;
     log.warn(
       `tool_gating.gated liste ${noms.length} catégorie(s) (${[...noms].sort(comparePointsDeCode).join(", ")}) ` +
         "mais le gating par mots-clés n'est PAS câblé : aucune catégorie ne sera masquée. Réglage sans effet — " +
@@ -169,7 +186,7 @@ export function chargerContextConfig(chemin: string = CONTEXT_CONFIG_PATH): Cont
   try {
     cfg.validate();
   } catch (e) {
-    if (cfg.view.failOnOverrun) throw e;
+    if (cfg.view.budgets.fail_on_overrun) throw e;
     log.error({ err: e }, "validation soft-failed");
   }
   return cfg;

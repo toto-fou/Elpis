@@ -1,31 +1,10 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/context/budget.ts — ratios et planchers de la fenêtre de contexte (`context_config.json › budgets`). */
+import { BUDGET_DEFAUTS, windowBudget } from "@elpis/config";
+import type { ValeursBudget } from "@elpis/config";
+
 import { effectiveGenerationCap } from "../llm/constantes";
 import { CTX } from "./config-contexte";
-
-export interface ValeursBudget {
-  readonly outputReserveRatio: number;
-  readonly outputReserveMin: number;
-  readonly reserveCeilingRatio: number;
-  readonly keepRecentMsgs: number;
-  readonly emitCapMinTokens: number;
-  readonly emitCapRatio: number;
-  readonly emitCapMaxTokens: number;
-  readonly sanitizeToolMaxTokens: number;
-  readonly headSplit: number;
-}
-
-export const BUDGET_DEFAUTS: ValeursBudget = Object.freeze({
-  outputReserveRatio: 0.18,
-  outputReserveMin: 3072,
-  reserveCeilingRatio: 0.75,
-  keepRecentMsgs: 16,
-  emitCapMinTokens: 2400,
-  emitCapRatio: 0.06,
-  emitCapMaxTokens: 25_000,
-  sanitizeToolMaxTokens: 50_000,
-  headSplit: 0.7,
-});
 
 /** Whole tokens of a computed size; a size that is not a finite number fails loudly instead of leaving the window unbounded. */
 function wholeTokens(n: number): number {
@@ -59,9 +38,9 @@ export class ContextBudget implements ValeursBudget {
     Object.freeze(this);
   }
 
-  /** The defaults, overridden by the values `budgets` of context_config.json sets. */
+  /** The window budget of context_config.json (`budgets`), its defaults where the file sets none. */
   static load(): ContextBudget {
-    return new ContextBudget(CTX.view.budget);
+    return new ContextBudget(windowBudget(CTX.view));
   }
 
   /** Réserve de sortie : max(plancher, ratio·n_ctx, cap de génération), plafonnée à `reserveCeilingRatio`·n_ctx. */

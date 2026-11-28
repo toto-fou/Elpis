@@ -919,7 +919,7 @@
   },
   "apps/core/src/prompts/systeme.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 2
     }
   },
   "apps/core/src/rag/acces.ts": {

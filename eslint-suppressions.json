@@ -474,7 +474,7 @@
   },
   "apps/core/src/git/connecteurs.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 2
     }
   },
   "apps/core/src/git/fournisseurs.ts": {
@@ -494,7 +494,7 @@
   },
   "apps/core/src/git/resolveur.ts": {
     "elpis/no-python-shim": {
-      "count": 7
+      "count": 4
     }
   },
   "apps/core/src/git/routes.ts": {

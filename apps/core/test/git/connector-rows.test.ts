@@ -230,7 +230,7 @@ describe("stored git accounts: rows, verdicts and scopes", () => {
     expect(typeof row?.secret_id).toBe("number");
     expect((await getConnector(t.base, uid, ids.get("text-secret") as number))?.secret_id).toBeNaN();
     expect((await getConnector(t.base, uid, ids.get("dangling") as number))?.secret_id).toBe(99999);
-    expect((await findForHost(t.base, uid, "GITLAB.acme.io")).map((c) => c.path).sort()).toEqual([
+    expect((await findForHost(t.base, uid, "GITLAB.acme.io")).accounts.map((c) => c.path).sort()).toEqual([
       "",
       "g",
       "g/sub",

@@ -2,12 +2,8 @@
 /** apps/core/src/git/resolveur.ts — identifiants git saisis dans l'éditeur, enregistrés dans le coffre pour l'hôte du dépôt, et import de l'ancien `.git-credentials.json` (shared_infra/git/resolver.py). */
 import {
   clesOrdonnees,
-  estDict,
-  getPy,
   hostname,
-  ouPy,
   pyJsonLoads,
-  strPy,
   urlsplit,
   ErreurPython,
   warnThrottled,
@@ -30,6 +26,7 @@ import {
 } from "./connecteurs";
 import type { LigneConnecteur } from "./connecteurs";
 import { defaultProviderType, detectProvider, normalizeHost } from "./detection";
+import { parseLegacyEntry, parseLegacyFile } from "./legacy-credentials-schema";
 
 const HOTE_CANONIQUE: Readonly<Record<string, string>> = {
   github: "github.com",
@@ -76,7 +73,8 @@ export async function saveGitCredential(
   const [hote, detecte] = hoteEtFournisseur(cible);
   if (!hote) return null;
   const net = jeton.trim();
-  const comptes = await findForHost(base, uid, hote);
+  const { accounts: comptes, unreadable } = await findForHost(base, uid, hote);
+  if (unreadable > 0) return null;
   const chemin = porteeDesSaisis(comptes, cheminDeLUrl(cible), portee);
   if (chemin === null) return null;
   const existant = comptes.find((c) => c.path === cheminPourType(chemin, c.provider_type));
@@ -101,13 +99,6 @@ export async function saveGitCredential(
   );
 }
 
-/** `(v or "").strip()` d'une valeur de l'ancien fichier ; un non-texte lève (import en échec, comme le Python). */
-function texte(v: unknown): string {
-  const w = ouPy(v, "");
-  if (typeof w !== "string") throw new TypeError("valeur non textuelle dans .git-credentials.json");
-  return w.trim();
-}
-
 /** `import_legacy_git_credentials` : comptes git créés depuis l'ancien fichier du bac (que l'agent peut écrire), jetons dans le coffre à vérifier par l'utilisateur (`unverified`, source `sandbox-file`) : aucun ne sert avant ; un hôte déjà présent est gardé, un hôte non `admis` compté par `refus` ; `-1` si l'import échoue (fichier gardé). */
 export async function importLegacyGitCredentials(
   base: Base,
@@ -130,15 +121,15 @@ export async function importLegacyGitCredentials(
       return 0;
     throw e;
   }
-  if (!estDict(entrees)) return 0;
+  const fichier = parseLegacyFile(entrees);
+  if (fichier === null) return 0;
   try {
     let crees = 0;
-    for (const cle of clesOrdonnees(entrees)) {
-      const entree = entrees[cle];
-      if (!estDict(entree)) continue;
-      const jeton = texte(getPy(entree, "token"));
+    for (const cle of clesOrdonnees(fichier)) {
+      const entree = parseLegacyEntry(fichier[cle]);
+      if (entree === null) continue;
+      const { token: jeton, url } = entree;
       if (!jeton) continue;
-      const url = texte(getPy(entree, "url"));
       const fournisseur = cle.toLowerCase();
       const hote = url
         ? (hostname(urlsplit(url)) ?? "").toLowerCase()
@@ -146,14 +137,12 @@ export async function importLegacyGitCredentials(
           ? (HOTE_CANONIQUE[fournisseur] as string)
           : "";
       if (!hote || hoteExact(hote) === null) continue;
-      if ((await findForHost(base, uid, hote)).length) continue;
+      const deja = await findForHost(base, uid, hote);
+      if (deja.accounts.length > 0 || deja.unreadable > 0) continue;
       if (options.admis && !(await options.admis(hote))) {
         options.refus?.();
         continue;
       }
-      const user = ouPy(getPy(entree, "user"), "");
-      if (typeof user !== "string" && typeof user !== "number" && typeof user !== "boolean")
-        throw new TypeError("identifiant non textuel dans .git-credentials.json");
       await createConnector(
         base,
         uid,
@@ -161,7 +150,7 @@ export async function importLegacyGitCredentials(
         hote,
         {
           token: jeton,
-          username: user === true ? "1" : strPy(user),
+          username: entree.user,
           label: "imported",
           source: "sandbox-file",
         },

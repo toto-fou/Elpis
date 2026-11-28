@@ -204,7 +204,7 @@ describe.each(MOTEURS)("conversations, prompts et templates (%s)", (moteur) => {
       clear_chat_ctx_usage: ([u, c]) => clearChatCtxUsage(b, u, c),
       set_chat_plan_mode: ([u, c, v]) => setChatPlanMode(b, u, c, v),
       get_chat_plan_mode: ([u, c]) => getChatPlanMode(b, u, c),
-      delete_for_chats: ([u, ids]) => deleteForChats(b, u as number, ids as unknown as unknown[]),
+      delete_for_chats: ([u, ids]) => deleteForChats(b, u as number, ids as unknown as string[]),
       delete_chat: ([u, c]) => deleteChat(b, u, c),
     };
     const racine = racineImages();

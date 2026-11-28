@@ -1,28 +1,25 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/images/config.ts — bloc `image` de config.json relu à chaque appel (défauts, bornes) ; la clé API est dans le coffre (`images/cle.ts`), l'ancienne `api_key_enc` n'est plus que lue puis retirée. */
+/** apps/core/src/images/config.ts — the `image` section of config.json read at each call through its schema (bounds applied); the API key is in the vault (`images/cle.ts`), the legacy `api_key_enc` is only reported, then removed. */
 import {
   arrondiEntierPy,
-  ErreurPython,
+  estDict,
   estErreurValeur,
   existePy,
-  floatPy,
   hostname,
   lireTextePy,
   port,
   pyJsonDumps,
   pyJsonLoads,
-  strPy,
-  urlsplit,
-  veritePy,
-  estDict,
-  lire,
-  intPy,
   trimEndChars,
+  urlsplit,
+  ErreurPython,
 } from "@elpis/common";
 import {
   cheminCopieConfigJson,
   config,
+  configFileOf,
   configView,
+  decimalFromText,
   sousVerrouConfigJson,
   writeConfigJson,
   writeTextAtomic,
@@ -30,32 +27,8 @@ import {
 import type { Dict } from "@elpis/common";
 
 export const PROVIDERS = ["sdcpp", "openai"] as const;
-export const EDIT_MODES = ["init", "ref"] as const;
-export const SIZE_POLICIES = ["free", "fixed"] as const;
 
-export const IMAGE_DEFAULTS = {
-  enabled: false,
-  provider: "sdcpp",
-  url: "",
-  model: "",
-  api_key_enc: "",
-  verify: true,
-  ca_pem: "",
-  timeout_sec: 180,
-  max_concurrent: 1,
-  max_n: 4,
-  max_side: 2048,
-  default_side: 1024,
-  size_policy: "free",
-  sizes: [] as string[],
-  edit_mode: "init",
-  keep_per_user: 50,
-  groups: [] as number[],
-  tool_max_calls: 4,
-  enhance_enabled: true,
-} as const;
-
-const BORNES: Readonly<Record<string, readonly [number, number]>> = {
+const BORNES = {
   timeout_sec: [10, 1800],
   max_concurrent: [1, 8],
   max_n: [1, 8],
@@ -63,10 +36,9 @@ const BORNES: Readonly<Record<string, readonly [number, number]>> = {
   default_side: [256, 4096],
   keep_per_user: [1, 1000],
   tool_max_calls: [1, 20],
-};
+} as const;
 
-/** `\d` de `re` est Unicode : chaque chiffre est ensuite relu par `int()` (Unicode 15.1, comme Python 3.13). */
-const SIZE_RE = /^(\p{Nd}{2,4})x(\p{Nd}{2,4})$/u;
+const SIZE_RE = /^([0-9]{2,4})x([0-9]{2,4})$/;
 export const SIZE_MIN = 64;
 export const SIZE_MAX = 4096;
 export const SIZE_STEP = 64;
@@ -78,7 +50,7 @@ const FIXED_SIZES_DEFAUT = ["1024x1024", "1536x1024", "1024x1536"];
 const DALLE3 = /^dall-e-3/iu;
 const CA_MAX = 64 * 1024;
 
-/** Configuration coercée ; `api_key_enc` : ancienne clé chiffrée de config.json, jamais lue comme clé (seulement signalée, puis rangée dans le coffre au démarrage). */
+/** The `image` section as applied: schema values within their bounds. `api_key_enc` is the legacy encrypted key of config.json, never read as a key (only reported, then moved to the vault at startup). */
 export type ConfigImage = {
   enabled: boolean;
   provider: string;
@@ -101,47 +73,17 @@ export type ConfigImage = {
   enhance_enabled: boolean;
 };
 
-/** `str(x or "")`. */
-const chaine = (x: unknown): string => strPy(veritePy(x) ? x : "");
+/** What a call to an image engine needs: the configuration, and the key the console form typed (the vault key is looked up otherwise). */
+export type EngineConfig = ConfigImage & { api_key?: string };
 
-function texte(valeur: unknown, defaut: string): string {
-  if (valeur === null || valeur === undefined) return defaut;
-  return strPy(valeur).trim() || defaut;
-}
+const within = ([low, high]: readonly [number, number], v: number): number =>
+  Math.max(low, Math.min(high, v));
 
-function booleen(valeur: unknown, defaut: boolean): boolean {
-  if (valeur === null || valeur === undefined) return defaut;
-  if (typeof valeur === "boolean") return valeur;
-  const t = strPy(valeur).trim().toLowerCase();
-  if (!t) return defaut;
-  return !["false", "0", "non", "no", "off"].includes(t);
-}
-
-/** `float()` puis `int()` (non fini : défaut), borné ; une valeur que `float()` refuse donne le défaut. */
-function entier(cle: string, valeur: unknown, defaut: number): number {
-  const [bas, haut] = BORNES[cle] ?? [Number.NEGATIVE_INFINITY, Number.POSITIVE_INFINITY];
-  let v: number;
-  try {
-    const f = floatPy(valeur);
-    v = Number.isFinite(f) ? Math.trunc(f) : Math.trunc(defaut);
-  } catch {
-    v = Math.trunc(defaut);
-  }
-  return Math.max(bas, Math.min(haut, v));
-}
-
-/** `"1024x768"` → `[1024, 768]` ; `null` si la forme est invalide. */
+/** `"1024x768"` → `[1024, 768]`; `null` when the form is invalid or the value is not text. */
 export function parseSize(size: unknown): [number, number] | null {
-  const m = SIZE_RE.exec(chaine(size).trim().toLowerCase());
+  const m = typeof size === "string" ? SIZE_RE.exec(size.trim().toLowerCase()) : null;
   if (!m) return null;
-  let w: number;
-  let h: number;
-  try {
-    [w, h] = [intPy(m[1] ?? ""), intPy(m[2] ?? "")];
-  } catch (e) {
-    if (e instanceof ErreurPython) return null;
-    throw e;
-  }
+  const [w, h] = [Number(m[1]), Number(m[2])];
   if (!(SIZE_MIN <= w && w <= SIZE_MAX && SIZE_MIN <= h && h <= SIZE_MAX)) return null;
   return [w, h];
 }
@@ -150,100 +92,71 @@ export function roundStep(v: number): number {
   return Math.max(SIZE_STEP, arrondiEntierPy(v / SIZE_STEP) * SIZE_STEP);
 }
 
-/** `a, b = (float(x) for x in r.split(":", 1))` ; deux membres positifs, sinon `(1, 1)`. */
-function membresRatio(r: string): [number, number] {
-  const deux = r.indexOf(":");
-  if (deux < 0) return [1.0, 1.0];
-  try {
-    const [a, b] = [floatPy(r.slice(0, deux)), floatPy(r.slice(deux + 1))];
-    return a <= 0 || b <= 0 ? [1.0, 1.0] : [a, b];
-  } catch (e) {
-    if (e instanceof ErreurPython) return [1.0, 1.0];
-    throw e;
-  }
+/** Two positive numbers around the first ":", else `(1, 1)`. */
+function ratioSides(r: string): [number, number] {
+  const colon = r.indexOf(":");
+  if (colon < 0) return [1, 1];
+  const [a, b] = [decimalFromText(r.slice(0, colon)), decimalFromText(r.slice(colon + 1))];
+  return a === undefined || b === undefined || a <= 0 || b <= 0 ? [1, 1] : [a, b];
 }
 
-/** `("16:9", 1024)` → `[1024, 576]` ; ratio inconnu → carré. */
-export function sizeForRatio(ratio: unknown, longSide: number): [number, number] {
-  const brut = chaine(ratio).trim();
-  const r = Object.hasOwn(ALIAS, brut.toLowerCase()) ? (ALIAS[brut.toLowerCase()] ?? brut) : brut;
-  const [a, b] = membresRatio(r);
+/** `("16:9", 1024)` → `[1024, 576]`; an unknown ratio is a square. */
+export function sizeForRatio(ratio: string, longSide: number): [number, number] {
+  const raw = ratio.trim();
+  const r = Object.hasOwn(ALIAS, raw.toLowerCase()) ? (ALIAS[raw.toLowerCase()] ?? raw) : raw;
+  const [a, b] = ratioSides(r);
   if (a >= b) return [roundStep(longSide), roundStep((longSide * b) / a)];
   return [roundStep((longSide * a) / b), roundStep(longSide)];
 }
 
-function groupes(valeur: unknown): number[] {
-  if (!Array.isArray(valeur)) return [];
-  const out: number[] = [];
-  for (const v of valeur.slice(0, 200)) {
-    let g: number;
-    try {
-      g = intPy(v);
-    } catch (e) {
-      if (e instanceof ErreurPython && e.type === "OverflowError") throw e;
-      continue;
-    }
-    if (g > 0 && !out.includes(g)) out.push(g);
-  }
-  return out;
-}
-
-function tailles(valeur: unknown): string[] {
-  if (!Array.isArray(valeur)) return [];
+/** The first 20 sizes, each read as `WxH`, once. */
+function sizeList(sizes: readonly string[]): string[] {
   const out: string[] = [];
-  for (const v of valeur.slice(0, 20)) {
+  for (const v of sizes.slice(0, 20)) {
     const wh = parseSize(v);
     if (wh && !out.includes(`${wh[0]}x${wh[1]}`)) out.push(`${wh[0]}x${wh[1]}`);
   }
   return out;
 }
 
-/** `get_image_config()` : défauts et bornes appliqués à la lecture ; `enabled` strict ; sd-server : tailles libres, un créneau. */
+/** The `image` section of config.json through its schema, bounds applied at each read; sd-server: free sizes, one slot. */
 export function getImageConfig(vue: unknown = configView()): ConfigImage {
-  const section = estDict(vue) ? lire(vue, "image") : undefined;
-  const brut: Dict = estDict(section) ? section : {};
-  const d = IMAGE_DEFAULTS;
-  let provider = texte(brut["provider"], d.provider).toLowerCase();
-  if (!(PROVIDERS as readonly string[]).includes(provider)) provider = d.provider;
-  let editMode = texte(brut["edit_mode"], d.edit_mode).toLowerCase();
-  if (!(EDIT_MODES as readonly string[]).includes(editMode)) editMode = d.edit_mode;
-  let policy = texte(brut["size_policy"], d.size_policy).toLowerCase();
-  if (!(SIZE_POLICIES as readonly string[]).includes(policy)) policy = d.size_policy;
-  if (provider === "sdcpp") policy = "free";
-  const maxSide = entier("max_side", brut["max_side"], d.max_side);
-  const ca = chaine(brut["ca_pem"]).trim();
-  const fixes = tailles(brut["sizes"]);
+  const s = configFileOf(vue).image;
+  const provider = s.provider;
+  const policy = provider === "sdcpp" ? "free" : s.size_policy;
+  const maxSide = within(BORNES.max_side, s.max_side);
+  const ca = s.ca_pem.trim();
+  const fixes = sizeList(s.sizes);
   return {
-    enabled: brut["enabled"] === true,
+    enabled: s.enabled,
     provider,
-    url: trimEndChars(texte(brut["url"], ""), "/"),
-    model: texte(brut["model"], ""),
-    api_key_enc: chaine(brut["api_key_enc"]).trim(),
-    verify: booleen(brut["verify"], d.verify),
+    url: trimEndChars(s.url.trim(), "/"),
+    model: s.model.trim(),
+    api_key_enc: s.api_key_enc.trim(),
+    verify: s.verify,
     ca_pem: ca.length <= CA_MAX ? ca : "",
-    timeout_sec: entier("timeout_sec", brut["timeout_sec"], d.timeout_sec),
-    max_concurrent:
-      provider === "openai" ? entier("max_concurrent", brut["max_concurrent"], d.max_concurrent) : 1,
-    max_n: entier("max_n", brut["max_n"], d.max_n),
+    timeout_sec: within(BORNES.timeout_sec, s.timeout_sec),
+    max_concurrent: provider === "openai" ? within(BORNES.max_concurrent, s.max_concurrent) : 1,
+    max_n: within(BORNES.max_n, s.max_n),
     max_side: maxSide,
-    default_side: Math.min(maxSide, entier("default_side", brut["default_side"], d.default_side)),
+    default_side: Math.min(maxSide, within(BORNES.default_side, s.default_side)),
     size_policy: policy,
     sizes: fixes.length > 0 ? fixes : policy === "fixed" ? [...FIXED_SIZES_DEFAUT] : [],
-    edit_mode: editMode,
-    keep_per_user: entier("keep_per_user", brut["keep_per_user"], d.keep_per_user),
-    groups: groupes(brut["groups"]),
-    tool_max_calls: entier("tool_max_calls", brut["tool_max_calls"], d.tool_max_calls),
-    enhance_enabled: booleen(brut["enhance_enabled"], d.enhance_enabled),
+    edit_mode: s.edit_mode,
+    keep_per_user: within(BORNES.keep_per_user, s.keep_per_user),
+    groups: [...s.groups],
+    tool_max_calls: within(BORNES.tool_max_calls, s.tool_max_calls),
+    enhance_enabled: s.enhance_enabled,
   };
 }
 
-/** `schéma://hôte:port` (port par défaut explicite, minuscules) ; `""` si ce n'est pas une adresse http(s). */
-export function engineOrigin(url: unknown): string {
+/** `scheme://host:port` (explicit default port, lower case); `""` when it is not an http(s) address. */
+export function engineOrigin(url: string): string {
   let scheme: string;
   let host: string;
   let p: number | null;
   try {
-    const parts = urlsplit(chaine(url).trim());
+    const parts = urlsplit(url.trim());
     scheme = parts.scheme.toLowerCase();
     host = (hostname(parts) ?? "").toLowerCase();
     p = port(parts) || ({ http: 80, https: 443 } as Readonly<Record<string, number>>)[scheme] || null;
@@ -255,35 +168,27 @@ export function engineOrigin(url: unknown): string {
   return `${scheme}://${host}:${p}`;
 }
 
-/** Moteur activé ET adresse renseignée ; sans configuration donnée, celle du disque. */
-export function imageReady(cfg?: Readonly<Dict> | ConfigImage | null): boolean {
-  const c = (veritePy(cfg) ? cfg : getImageConfig()) as Readonly<Dict>;
-  return veritePy(c["enabled"]) && veritePy(c["url"]);
+/** Engine enabled AND an address set; without a configuration given, the one on disk. */
+export function imageReady(cfg?: Pick<ConfigImage, "enabled" | "url">): boolean {
+  const c = cfg ?? getImageConfig();
+  return c.enabled && c.url !== "";
 }
 
 /** Ce que le moteur configuré comprend : l'interface n'offre que ça. */
-export function features(cfg: Readonly<Dict> | ConfigImage): {
+export function features(cfg: Pick<ConfigImage, "provider" | "edit_mode">): {
   seed: boolean;
   negative: boolean;
   steps: boolean;
   strength: boolean;
   edit: boolean;
 } {
-  const c = cfg as Readonly<Dict>;
-  const sd = c["provider"] === "sdcpp";
-  return { seed: sd, negative: sd, steps: sd, strength: sd && c["edit_mode"] === "init", edit: true };
+  const sd = cfg.provider === "sdcpp";
+  return { seed: sd, negative: sd, steps: sd, strength: sd && cfg.edit_mode === "init", edit: true };
 }
 
 /** Images par demande : borne de l'administrateur, 1 pour dall-e-3. */
-export function effectiveMaxN(cfg: Readonly<Dict> | ConfigImage): number {
-  const c = cfg as Readonly<Dict>;
-  const modele = veritePy(c["model"]) ? c["model"] : "";
-  if (c["provider"] === "openai") {
-    if (typeof modele !== "string")
-      throw new ErreurPython("TypeError", "expected string or bytes-like object");
-    if (DALLE3.test(modele)) return 1;
-  }
-  return intPy(veritePy(c["max_n"]) ? c["max_n"] : 1);
+export function effectiveMaxN(cfg: Pick<ConfigImage, "provider" | "model" | "max_n">): number {
+  return cfg.provider === "openai" && DALLE3.test(cfg.model) ? 1 : cfg.max_n;
 }
 
 export function sidesFor(cfg: ConfigImage): number[] {
@@ -317,7 +222,7 @@ export async function retirerCleHeritee(): Promise<string[]> {
   );
 }
 
-/** `image.api_key_enc` retirée d'un fichier de configuration relu sur disque (réécriture atomique, mode gardé) ; vrai s'il la portait ; illisible : laissé tel quel. */
+/** `image.api_key_enc` removed from a configuration file read from disk (atomic rewrite, mode kept); true if it held one; unreadable: left as is. */
 function retirerDe(chemin: string): boolean {
   if (!existePy(chemin)) return false;
   let d: unknown;
@@ -327,7 +232,7 @@ function retirerDe(chemin: string): boolean {
     if (estErreurValeur(e)) return false;
     throw e;
   }
-  const section = estDict(d) ? lire(d, "image") : null;
+  const section = estDict(d) ? d["image"] : null;
   if (!estDict(d) || !estDict(section) || !Object.hasOwn(section, "api_key_enc")) return false;
   delete section["api_key_enc"];
   if (chemin === config.CONFIG_JSON_PATH) writeConfigJson(d);

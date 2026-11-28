@@ -5,20 +5,10 @@ import { createSecureContext, getCACertificates, rootCertificates } from "node:t
 import type { SecureContext } from "node:tls";
 
 import { Agent, request } from "undici";
+import { z } from "zod";
 import type { Dispatcher } from "undici";
 
-import {
-  chargerJsonPy,
-  reprPy,
-  strPy,
-  texteJsonPy,
-  veritePy,
-  estDict,
-  lire,
-  bestEffort,
-  journalDe,
-  safeSlice,
-} from "@elpis/common";
+import { bestEffort, journalDe, parseStoredJson, reprPy, safeSlice, texteJsonPy } from "@elpis/common";
 import { certificatsPem } from "@elpis/http";
 
 import {
@@ -123,9 +113,9 @@ export class Reply {
     this.content = content;
   }
 
-  /** `json.loads(content or b"null")` : NaN admis, flottants entiers en `FlottantPy` ; lève comme `ValueError`. */
+  /** The body as plain JSON values (an empty body is `null`); a bare `NaN` or `Infinity` reads as `null`, any other malformed text throws. */
   json(): unknown {
-    return chargerJsonPy(this.content.length ? texteJsonPy(this.content) : "null");
+    return parseStoredJson(this.content.length ? texteJsonPy(this.content) : "null");
   }
 
   get text(): string {
@@ -264,6 +254,13 @@ export async function fetch(
   }
 }
 
+const errorBodySchema = z.object({
+  error: z.unknown().optional(),
+  message: z.unknown().optional(),
+  detail: z.unknown().optional(),
+});
+const errorMessageSchema = z.object({ message: z.string().min(1) });
+
 /** Message lisible d'une réponse en erreur (journal seulement) ; corps non JSON : son texte. */
 export function errorExcerpt(reply: Reply): string {
   let body: unknown;
@@ -272,14 +269,14 @@ export function errorExcerpt(reply: Reply): string {
   } catch {
     body = null;
   }
-  if (estDict(body)) {
-    const err = lire(body, "error");
-    if (estDict(err) && veritePy(lire(err, "message"))) return safeSlice(strPy(lire(err, "message")), 0, 300);
-    if (typeof err === "string") return safeSlice(err, 0, 300);
-    for (const k of ["message", "detail"]) {
-      const v = lire(body, k);
-      if (veritePy(v)) return safeSlice(strPy(v), 0, 300);
-    }
+  const parsed = errorBodySchema.safeParse(body);
+  if (parsed.success) {
+    const { error, message, detail } = parsed.data;
+    if (typeof error === "string") return safeSlice(error, 0, 300);
+    const inner = errorMessageSchema.safeParse(error);
+    if (inner.success) return safeSlice(inner.data.message, 0, 300);
+    for (const text of [message, detail])
+      if (typeof text === "string" && text !== "") return safeSlice(text, 0, 300);
   }
   return safeSlice(reply.text.trim(), 0, 300);
 }

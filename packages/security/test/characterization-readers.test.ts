@@ -116,27 +116,37 @@ describe("audit `details`: form given by the caller → `details` bytes of the v
     ["empty object", () => ({}), "{}"],
     ["object", () => ({ b: 1, a: "é" }), '{"a":"é","b":1}'],
     ["null-prototype object without keys", () => Object.create(null), "{}"],
-    ["false", () => false, "{}"],
     ["true", () => true, "true"],
-    ["0", () => 0, "{}"],
-    ["-0", () => -0, "{}"],
     ["1", () => 1, "1"],
     ["NaN", () => Number.NaN, "null"],
-    ["empty text", () => "", "{}"],
     ["text", () => "x", '"x"'],
     ["blank text", () => " ", '" "'],
-    ["empty list", () => [], "{}"],
     ["list", () => [1], "[1]"],
     ["empty Map", () => new Map(), "{}"],
     ["Map with an entry", () => new Map([[1, 2]]), "{}"],
     ["Set with an item", () => new Set([1]), "{}"],
-    ["Date", () => new Date(0), "{}"],
     ["class instance without own keys", () => new Empty(), "{}"],
     ["class instance with an own key", () => new WithKey(), '{"hits":1}'],
-    ["0n", () => 0n, "{}"],
     ["1n", () => 1n, "1"],
   ];
-  for (const [label, make, expected] of FORMS) {
+  /** Forms whose bytes this step changes (no caller passes them: every caller gives a record or nothing): base `details`, `details` now. */
+  const FORMS_CHANGED: [string, () => unknown, string, string][] = [
+    ["false", () => false, "{}", "false"],
+    ["0", () => 0, "{}", "0"],
+    ["-0", () => -0, "{}", "0"],
+    ["empty text", () => "", "{}", '""'],
+    ["empty list", () => [], "{}", "[]"],
+    ["Date", () => new Date(0), "{}", '"1970-01-01T00:00:00.000Z"'],
+    ["0n", () => 0n, "{}", "0"],
+  ];
+  it("changed rows: 7 (only absent and null read as no details)", () => {
+    expect(FORMS_CHANGED).toHaveLength(7);
+  });
+  const rows: [string, () => unknown, string][] = [
+    ...FORMS,
+    ...FORMS_CHANGED.map(([label, make, , now]): [string, () => unknown, string] => [label, make, now]),
+  ];
+  for (const [label, make, expected] of rows) {
     it(label, () => {
       const value = make();
       const event = {
@@ -224,6 +234,64 @@ describe("audit chain written by this version (K1): same bytes, and it verifies 
       maintenant: () => 1764000012.25,
     });
     expect([r.statut, r.lignes, r.valides, r.signees]).toEqual(["intact", 3, 3, 3]);
+  });
+});
+
+describe("oversized details: the summary is the details as JSON, cut at 500 characters (K1)", () => {
+  /** Written by the base version: its summary is the Python repr of the details. */
+  const BASE_CHAIN =
+    '{"v":1,"time":"2025-11-24T16:00:00.250Z","ts":1764000000.25,"host":"host-1","service":"main","boot":"abababababababab","seq":1,"action":"audit.writer.start","outcome":"success","user_id":null,"username":null,"ip":null,"details":{"pid":1,"prev":null},"kid":"2a8abfa8","hmac":"e277ba353ecd9c954e77f3a67f7b848187d4da370b9e1d5337152bdb9898f409"}\n{"v":1,"time":"2025-11-24T16:00:01.250Z","ts":1764000001.25,"host":"host-1","service":"main","boot":"abababababababab","seq":2,"action":"x.y","outcome":"success","user_id":7,"username":"alice","ip":null,"details":{"_orig_len":7538,"_truncated":true,"summary":"{\'text\': \'é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀"},"kid":"2a8abfa8","hmac":"cd22642f2e1304b006a9d6331c686c7cd664bd4c87aa78e52b9bc590e3b1c4e0"}\n{"v":1,"time":"2025-11-24T16:00:02.250Z","ts":1764000002.25,"host":"host-1","service":"main","boot":"abababababababab","seq":3,"action":"audit.writer.stop","outcome":"success","user_id":null,"username":null,"ip":null,"details":{"pid":1},"kid":"2a8abfa8","hmac":"bb1ba5fc956e27b3f516f42db9cad275bd6577eb14432b59b1c2ad367a4f0edf"}\n';
+  /** Written by this version from the same events. */
+  const CHAIN =
+    '{"v":1,"time":"2025-11-24T16:00:00.250Z","ts":1764000000.25,"host":"host-1","service":"main","boot":"abababababababab","seq":1,"action":"audit.writer.start","outcome":"success","user_id":null,"username":null,"ip":null,"details":{"pid":1,"prev":null},"kid":"2a8abfa8","hmac":"e277ba353ecd9c954e77f3a67f7b848187d4da370b9e1d5337152bdb9898f409"}\n{"v":1,"time":"2025-11-24T16:00:01.250Z","ts":1764000001.25,"host":"host-1","service":"main","boot":"abababababababab","seq":2,"action":"x.y","outcome":"success","user_id":7,"username":"alice","ip":null,"details":{"_orig_len":7538,"_truncated":true,"summary":"{\\"n\\":1,\\"quote\\":\\"it\'s\\",\\"text\\":\\"é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀"},"kid":"2a8abfa8","hmac":"891cc49f12eb297ef883e9aa7be06e04a6e84d429816a9b7c363c3849e58aede"}\n{"v":1,"time":"2025-11-24T16:00:02.250Z","ts":1764000002.25,"host":"host-1","service":"main","boot":"abababababababab","seq":3,"action":"audit.writer.stop","outcome":"success","user_id":null,"username":null,"ip":null,"details":{"pid":1},"kid":"2a8abfa8","hmac":"bb1ba5fc956e27b3f516f42db9cad275bd6577eb14432b59b1c2ad367a4f0edf"}\n';
+  const events = (): { at: number; event: Parameters<typeof auditEvent>[0] }[] => [
+    {
+      at: 1764000000.25,
+      event: { userId: null, username: null, action: "audit.writer.start", details: { pid: 1, prev: null } },
+    },
+    {
+      at: 1764000001.25,
+      event: {
+        userId: 7,
+        username: "alice",
+        action: "x.y",
+        details: { text: "é😀".repeat(1200), n: 1, quote: "it's" },
+      },
+    },
+    {
+      at: 1764000002.25,
+      event: { userId: null, username: null, action: "audit.writer.stop", details: { pid: 1 } },
+    },
+  ];
+  const verifies = async (file: string): Promise<unknown[]> => {
+    mkdirSync(join(dir, "copy"), { recursive: true });
+    writeFileSync(join(dir, "copy", "audit-2025-11-24.jsonl"), file);
+    const r = await verifierJournalAudit({
+      dossier: join(dir, "copy"),
+      cles: [Buffer.from(AUDIT_KEY_TEXT.trim())],
+      maintenant: () => 1764000012.25,
+    });
+    return [r.statut, r.lignes, r.valides];
+  };
+
+  it("a chain the base version wrote, with an oversized line, still verifies intact", async () => {
+    expect(BASE_CHAIN).toContain(`"summary":"{'text': 'é😀`);
+    expect(await verifies(BASE_CHAIN)).toEqual(["intact", 3, 3]);
+  });
+
+  it("this version writes the pinned chain, which verifies intact", async () => {
+    expect(auditFile(events(), true)).toBe(CHAIN);
+    expect(await verifies(CHAIN)).toEqual(["intact", 3, 3]);
+  });
+
+  it("the summary is the first 500 code points of the line's details JSON, never half a surrogate pair", () => {
+    const line = CHAIN.split("\n")[1] ?? "";
+    const summary = (JSON.parse(line) as { details: { summary: string } }).details.summary;
+    const full = JSON.stringify({ n: 1, quote: "it's", text: "é😀".repeat(1200) });
+    expect([...summary]).toHaveLength(500);
+    expect(full.startsWith(summary)).toBe(true);
+    expect(summary.isWellFormed()).toBe(true);
+    expect(summary.endsWith("é") || summary.endsWith("😀")).toBe(true);
   });
 });
 

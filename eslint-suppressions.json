@@ -4156,7 +4156,7 @@
   },
   "packages/security/test/audit-serialisation.test.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 3
     }
   },
   "packages/security/test/garde-travail.test.ts": {
@@ -4166,7 +4166,7 @@
   },
   "packages/security/test/outils.test.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 2
     }
   },
   "packages/security/test/ssrf.test.ts": {

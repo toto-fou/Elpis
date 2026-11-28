@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** packages/browser/src/service-reply-schema.ts — what the package reads of the replies of the browser service (MESSAGE). The envelope the service builds is strict (a reply that does not match is malformed, never repaired); what comes from the page (items, ancestors) is read item by item, an odd item is skipped with a trace. Every other field is only forwarded. */
+import { readEach, readOne } from "@elpis/common";
 import { z } from "zod";
-
-import { warnIssues } from "./trace";
 
 const anObject = z.record(z.string(), z.unknown());
 
@@ -17,17 +16,9 @@ function readReply<S extends z.ZodType>(
   decoded: unknown,
   label: string,
 ): Reply<z.output<S>> | null {
-  const o = anObject.safeParse(decoded);
-  if (!o.success) {
-    warnIssues(label, o.error);
-    return null;
-  }
-  const r = schema.safeParse(o.data);
-  if (!r.success) {
-    warnIssues(label, r.error);
-    return null;
-  }
-  return { fields: r.data, raw: o.data };
+  const raw = readOne(anObject, decoded, label);
+  const fields = raw === null ? null : readOne(schema, raw, label);
+  return raw === null || fields === null ? null : { fields, raw };
 }
 
 const serviceErrorSchema = z.object({
@@ -73,32 +64,13 @@ type InspectedItem = z.infer<typeof inspectedItemSchema>;
 export function parseInspection(decoded: unknown): { items: InspectedItem[]; complete: boolean } | null {
   const reply = readReply(inspectionSchema, decoded, "[browser] inspection reply");
   if (reply === null) return null;
-  const items = readItems(inspectedItemSchema, reply.fields.interactives, "[browser] inspection item");
+  const items = readEach(inspectedItemSchema, reply.fields.interactives, "[browser] inspection item");
   return { items, complete: items.length === reply.fields.interactives.length };
 }
 
 const ancestorSchema = z.object({ tag: z.string(), role: z.string(), name: z.string() });
 /** DOM ancestors of the element an action reached; they come from the page: an odd one is skipped and traced, and a value that is not a list has none. */
 export function parseAncestors(decoded: unknown): z.infer<typeof ancestorSchema>[] {
-  const list = z.array(z.unknown()).safeParse(decoded);
-  if (!list.success) {
-    warnIssues("[browser] ancestors of an action reply", list.error);
-    return [];
-  }
-  return readItems(ancestorSchema, list.data, "[browser] ancestor");
-}
-
-/** The items that match `schema`; one that does not is skipped with a warning naming its fields (never its values). */
-export function readItems<S extends z.ZodType>(
-  schema: S,
-  items: readonly unknown[],
-  label: string,
-): z.output<S>[] {
-  const out: z.output<S>[] = [];
-  for (const item of items) {
-    const r = schema.safeParse(item);
-    if (r.success) out.push(r.data);
-    else warnIssues(label, r.error);
-  }
-  return out;
+  const list = readOne(z.array(z.unknown()), decoded, "[browser] ancestors of an action reply");
+  return list === null ? [] : readEach(ancestorSchema, list, "[browser] ancestor");
 }

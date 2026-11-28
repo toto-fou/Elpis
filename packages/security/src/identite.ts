@@ -8,8 +8,8 @@ import {
   encodeUtf8Strict,
   estDict,
   estErreurAnnulation,
+  readOne,
   Utf8EncodeError,
-  warnThrottled,
 } from "@elpis/common";
 import type { z } from "zod";
 
@@ -72,16 +72,13 @@ export function identityToDict(identite: Identity): Record<string, unknown> {
   };
 }
 
-/** Reads a message with its schema: own properties only (an inherited property never completes it), `null` when it does not fit, the path of the first problem traced and never a value. */
+/** Reads a message with its schema: own properties only (an inherited property never completes it), `null` when it does not fit, the issue paths traced and never a value. */
 function readMessage<T>(schema: z.ZodType<T>, raw: unknown, what: string): T | null {
   const own =
     typeof raw === "object" && raw !== null && !Array.isArray(raw)
       ? Object.assign(Object.create(null), raw)
       : raw;
-  const r = schema.safeParse(own);
-  if (r.success) return r.data;
-  warnThrottled(`[security] ${what} refused`, new Error(r.error.issues[0]?.path.join(".") ?? ""));
-  return null;
+  return readOne(schema, own, `[security] ${what} refused`);
 }
 
 /** Identity of a verified envelope body; `null` when the body does not fit `identityPayloadSchema`. */

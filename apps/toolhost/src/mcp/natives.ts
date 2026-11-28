@@ -11,7 +11,7 @@ import {
   ServeurOutils,
   ServiceMcpHttp,
 } from "@elpis/mcp-tools";
-import type { DefinitionOutil } from "@elpis/mcp-tools";
+import type { ToolDefinition } from "@elpis/mcp-tools";
 
 import type { ToolhostConfig } from "../config";
 import type { Journal } from "../journal";
@@ -21,7 +21,7 @@ import type { ClientRappel } from "../rappel";
 /** Famille portée en TS servie par l'hôte : ses outils (définitions du golden, traitements). */
 export interface FamilleNative {
   readonly famille: string;
-  readonly outils: readonly DefinitionOutil[];
+  readonly outils: readonly ToolDefinition[];
 }
 
 /** Fabrique d'une famille native, appelée seulement si la configuration la demande. */

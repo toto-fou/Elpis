@@ -204,6 +204,24 @@ function table<T extends z.ZodType>(value: T) {
   );
 }
 
+/** A per-entry on/off choice: a boolean form as written; null or blank text is off; any other form is off too, traced, so that an entry the file declares never falls back to a default that is on. */
+function offUnlessReadable(v: unknown, ctx: z.RefinementCtx): unknown {
+  if (isUnset(v)) return false;
+  if (BOOLEAN_FORMS.safeParse(v).success) return v;
+  ctx.addIssue({ code: "custom", message: BOOLEAN_ERROR.error, input: v, params: { replacement: false } });
+  return v;
+}
+
+/** Object of on/off choices keyed by a name the file chooses (skin ids); every declared entry is read, none is left out. */
+function choiceTable() {
+  return z.preprocess(
+    (v) => (isUnset(v) ? undefined : v),
+    tableRole(
+      z.record(z.string(), z.preprocess(offUnlessReadable, BOOLEAN_FORMS), { error: "expected an object" }),
+    ).default({}),
+  );
+}
+
 const UNSET_ELEMENT = z.custom<null>((v) => isUnset(v)).transform(() => null);
 
 /** List of scalars; an unset element is skipped, an unreadable one is left out. */
@@ -232,6 +250,11 @@ function unreadableMarked<T extends z.ZodType>(schema: T, error: string) {
 /** Text kept as written, blank included; absent or null: `fallback`. */
 function textAsWritten(fallback: string) {
   return z.preprocess(absentWhenNull, TEXT_FORM.default(fallback));
+}
+
+/** Text kept as written, blank included; absent, null or unreadable: null. */
+function textAsWrittenOrNull() {
+  return z.preprocess(absentWhenNull, TEXT_FORM.nullable().default(null));
 }
 
 /** A profile id: text, or a non-zero safe integer as its digits; without its surrounding white space. */
@@ -643,7 +666,16 @@ export const configFileSchema = z.object({
     char_budget: int(12000),
     index_max: int(100),
   }),
-  skins: section({ dir: textOrUnset() }),
+  skins: section({
+    dir: textOrUnset(),
+    // Per-skin choices: an entry that does not read is off (declared, so never the skin's own default).
+    enabled: choiceTable(),
+    // The empty text is a value (the slate skin has the empty id).
+    default: textAsWrittenOrNull(),
+    // Personal skins: an unreadable value turns them off and allows none.
+    user_custom: guardFlag(true, false),
+    user_max: guardInt(10, 0),
+  }),
   memory: section({ enabled: flag(true), memory_char_limit: int(2200), user_char_limit: int(1375) }),
   security,
   features: table(BOOLEAN_FORMS),

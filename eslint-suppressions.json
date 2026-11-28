@@ -281,22 +281,17 @@
   },
   "apps/core/src/chat/gabarits.ts": {
     "elpis/no-python-shim": {
-      "count": 5
-    }
-  },
-  "apps/core/src/chat/prompts.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
+      "count": 4
     }
   },
   "apps/core/src/chat/routes-chats.ts": {
     "elpis/no-python-shim": {
-      "count": 8
+      "count": 7
     }
   },
   "apps/core/src/chat/routes-compression.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 4
     }
   },
   "apps/core/src/chat/routes-controle.ts": {
@@ -304,14 +299,9 @@
       "count": 5
     }
   },
-  "apps/core/src/chat/routes.ts": {
-    "elpis/no-python-shim": {
-      "count": 4
-    }
-  },
   "apps/core/src/chat/stockage.ts": {
     "elpis/no-python-shim": {
-      "count": 15
+      "count": 12
     }
   },
   "apps/core/src/cli/base.ts": {

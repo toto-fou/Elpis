@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/chat/gabarits.ts — templates de prompt d'un compte (shared_infra/chat/prompt_templates_store.py), appelés par « /template <nom> ». */
-import { estDict, getOu, splitPy, strPy, veritePy, versFlottantPy, safeSlice } from "@elpis/common";
+import { estDict, getOu, splitPy, strPy, veritePy, safeSlice } from "@elpis/common";
 import { ErreurIntegrite } from "@elpis/db";
 import type { Base, Executeur, Ligne } from "@elpis/db";
 
-import { flottants } from "./prompts";
 import { maintenant } from "./stockage";
 
 const NOM = /^[a-z0-9][a-z0-9_-]{0,39}$/;
@@ -54,9 +53,7 @@ export function normaliser(data: unknown): Gabarit {
 }
 
 export async function listTemplates(x: Executeur, uid: number): Promise<Ligne[]> {
-  return (await x.all(`SELECT ${COLONNES} FROM prompt_templates WHERE user_id=? ORDER BY name`, [uid])).map(
-    (l) => flottants(l, "created_at", "updated_at"),
-  );
+  return x.all(`SELECT ${COLONNES} FROM prompt_templates WHERE user_id=? ORDER BY name`, [uid]);
 }
 
 function doublon(name: string): ErreurGabarit {
@@ -87,7 +84,7 @@ export async function createTemplate(
       if (e instanceof ErreurIntegrite) throw doublon(t.name);
       throw e;
     }
-    return { id, ...t, created_at: versFlottantPy(quand), updated_at: versFlottantPy(quand) };
+    return { id, ...t, created_at: quand, updated_at: quand };
   });
 }
 
@@ -117,7 +114,7 @@ export async function updateTemplate(
     templateId,
     uid,
   ]);
-  return l ? flottants(l, "created_at", "updated_at") : null;
+  return l ?? null;
 }
 
 export async function deleteTemplate(x: Executeur, uid: number, templateId: number): Promise<boolean> {

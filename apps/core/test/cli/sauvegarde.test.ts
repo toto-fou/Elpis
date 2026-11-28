@@ -106,7 +106,7 @@ function norm(s: string): string {
     .replace(zipTemporaire(), "<zip>");
 }
 
-/** Intended change: a system error reads with its Node message, without Python's class name and strerror (recorded line → line now). */
+/** Recorded lines Elpis writes otherwise: a system error reads with its Node message, without Python's class name and strerror (recorded line → line written). */
 const NODE_TEXTS: Readonly<Record<string, string>> = {
   "<R>/sb/alice/illisible — PermissionError: [Errno 13] Permission denied: '/proc/self/fd/N'":
     "<R>/sb/alice/illisible — EACCES: permission denied, open '/proc/self/fd/N'",
@@ -122,7 +122,7 @@ const NODE_TEXTS: Readonly<Record<string, string>> = {
     "user_db/secret.key/x: EEXIST: file already exists, mkdir '<R>/user_db/secret.key'",
 };
 
-/** A recorded text with the lines of `NODE_TEXTS` written as they read now. */
+/** A recorded text, its lines found in `NODE_TEXTS` replaced by the lines Elpis writes. */
 function nodeTexts(text: string): string {
   return text
     .split("\n")
@@ -130,8 +130,8 @@ function nodeTexts(text: string): string {
     .join("\n");
 }
 
-/** A recorded restoration with its errors written as they read now. */
-function restorationNow(recorded: Dict | undefined): Dict | undefined {
+/** A recorded restoration, its errors passed through `nodeTexts`. */
+function restorationAsWritten(recorded: Dict | undefined): Dict | undefined {
   const errors = recorded?.["errors"];
   return Array.isArray(errors) ? { ...recorded, errors: errors.map((x) => nodeTexts(String(x))) } : recorded;
 }
@@ -418,7 +418,7 @@ describe("sauvegarde, restauration et envoi distant (vecteurs du Python)", () =>
           arbre: arbre(),
         },
         `restauration ${i}`,
-      ).toEqual(restorationNow(V.restaurations[i]));
+      ).toEqual(restorationAsWritten(V.restaurations[i]));
       rmSync(z);
     }
     rmSync(cible);

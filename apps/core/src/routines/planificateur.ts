@@ -185,14 +185,14 @@ export function cleMinute(d: Date): string {
 }
 
 /** Minutes jamais évaluées entre la dernière clé et maintenant, en heures murales naïves comme `datetime` (changements d'heure compris). */
-export function minutesNonEvaluees(maintenant: Date, derniere: string): number {
-  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/u.exec(derniere);
-  if (m === null)
-    throw new ErreurPython(
-      "ValueError",
-      `time data ${reprPy(derniere)} does not match format '%Y-%m-%dT%H:%M'`,
-    );
-  const avant = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]));
+export function minutesNonEvaluees(maintenant: Date, derniere: Date): number {
+  const avant = Date.UTC(
+    derniere.getFullYear(),
+    derniere.getMonth(),
+    derniere.getDate(),
+    derniere.getHours(),
+    derniere.getMinutes(),
+  );
   const apres = Date.UTC(
     maintenant.getFullYear(),
     maintenant.getMonth(),
@@ -419,6 +419,7 @@ export class Planificateur {
   /** `_routines_loop` : un tick par minute ; seul le leader réconcilie, mesure les minutes sautées et évalue. */
   async boucle(signal: AbortSignal): Promise<void> {
     let derniere: string | null = null;
+    let heureDerniere: Date | null = null;
     let tick = 0;
     while (!signal.aborted) {
       try {
@@ -437,10 +438,11 @@ export class Planificateur {
           }
         }
         if (cle === derniere) continue;
-        if (derniere) {
+        if (derniere && heureDerniere) {
           const depuis = derniere;
+          const heureDepuis = heureDerniere;
           bestEffort("[routines] skipped minutes metric", () => {
-            const trou = minutesNonEvaluees(maintenant, depuis);
+            const trou = minutesNonEvaluees(maintenant, heureDepuis);
             if (trou > 0) {
               logMetric("scheduler_skip", trou, { from: depuis, to: cle });
               log.warn(`[ROUTINES] ${trou} minute(s) non évaluée(s) entre ${depuis} et ${cle}`);
@@ -448,6 +450,7 @@ export class Planificateur {
           });
         }
         derniere = cle;
+        heureDerniere = maintenant;
         let routines: Routine[];
         try {
           routines = await listEnabledRoutines(this.base);

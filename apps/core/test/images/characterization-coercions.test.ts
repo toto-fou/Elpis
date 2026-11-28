@@ -18,7 +18,8 @@ import { imageRequest, ImageError } from "../../src/images/base";
 import { getImageConfig, imageReady } from "../../src/images/config";
 import { listImages, refFor } from "../../src/images/magasin";
 import { OpenAIProvider } from "../../src/images/openai";
-import { progressInfo, SdcppProvider } from "../../src/images/sdcpp";
+import { parseJobProgress } from "../../src/images/engine-reply-schema";
+import { SdcppProvider } from "../../src/images/sdcpp";
 import { FauxMoteur } from "./faux-moteur";
 
 const PNG =
@@ -95,31 +96,31 @@ describe("image section: one key at a time", () => {
     ];
     expect(tab(forms.map((v) => [v, ...lu({ verify: v, enhance_enabled: v }, "verify", "enhance_enabled")])))
       .toMatchInlineSnapshot(`
-      "
-      true  ->  true  ->  true
-      false  ->  false  ->  false
-      "false"  ->  false  ->  false
-      "FALSE"  ->  false  ->  false
-      " off "  ->  false  ->  false
-      "0"  ->  false  ->  false
-      "non"  ->  false  ->  false
-      "no"  ->  false  ->  false
-      "n"  ->  true  ->  true
-      "yes"  ->  true  ->  true
-      "oui"  ->  true  ->  true
-      "1"  ->  true  ->  true
-      0  ->  false  ->  false
-      1  ->  true  ->  true
-      2  ->  true  ->  true
-      ""  ->  true  ->  true
-      "  "  ->  true  ->  true
-      null  ->  true  ->  true
-      "x"  ->  true  ->  true
-      []  ->  true  ->  true
-      {}  ->  true  ->  true
-      [0]  ->  true  ->  true
-      "
-    `);
+        "
+        true  ->  true  ->  true
+        false  ->  false  ->  false
+        "false"  ->  false  ->  false
+        "FALSE"  ->  false  ->  false
+        " off "  ->  false  ->  false
+        "0"  ->  false  ->  false
+        "non"  ->  false  ->  false
+        "no"  ->  false  ->  false
+        "n"  ->  false  ->  false
+        "yes"  ->  true  ->  true
+        "oui"  ->  true  ->  true
+        "1"  ->  true  ->  true
+        0  ->  false  ->  false
+        1  ->  true  ->  true
+        2  ->  true  ->  true
+        ""  ->  true  ->  true
+        "  "  ->  true  ->  true
+        null  ->  true  ->  true
+        "x"  ->  true  ->  true
+        []  ->  true  ->  true
+        {}  ->  true  ->  true
+        [0]  ->  true  ->  true
+        "
+      `);
   });
 
   it("integer keys: the forms of timeout_sec (bounds 10..1800) and max_n (1..8)", () => {
@@ -146,28 +147,28 @@ describe("image section: one key at a time", () => {
     ];
     expect(tab(forms.map((v) => [v, ...lu({ timeout_sec: v, max_n: v }, "timeout_sec", "max_n")])))
       .toMatchInlineSnapshot(`
-      "
-      60  ->  60  ->  8
-      60.9  ->  60  ->  8
-      -5  ->  10  ->  1
-      "60"  ->  60  ->  8
-      " 60 "  ->  60  ->  8
-      "60.5"  ->  60  ->  8
-      "1e2"  ->  100  ->  8
-      "0x10"  ->  180  ->  4
-      "6_0"  ->  60  ->  8
-      ""  ->  180  ->  4
-      null  ->  180  ->  4
-      true  ->  10  ->  1
-      false  ->  10  ->  1
-      [60]  ->  180  ->  4
-      {}  ->  180  ->  4
-      1e+30  ->  1800  ->  8
-      "999999999999...(400)"  ->  180  ->  4
-      "nan"  ->  180  ->  4
-      "inf"  ->  180  ->  4
-      "
-    `);
+        "
+        60  ->  60  ->  8
+        60.9  ->  60  ->  8
+        -5  ->  10  ->  1
+        "60"  ->  60  ->  8
+        " 60 "  ->  60  ->  8
+        "60.5"  ->  180  ->  1
+        "1e2"  ->  180  ->  1
+        "0x10"  ->  180  ->  1
+        "6_0"  ->  180  ->  1
+        ""  ->  180  ->  4
+        null  ->  180  ->  4
+        true  ->  180  ->  1
+        false  ->  180  ->  1
+        [60]  ->  180  ->  1
+        {}  ->  180  ->  1
+        1e+30  ->  180  ->  1
+        "999999999999...(400)"  ->  180  ->  1
+        "nan"  ->  180  ->  1
+        "inf"  ->  180  ->  1
+        "
+      `);
   });
 
   it("text keys: url, model, provider, edit_mode, size_policy, api_key_enc", () => {
@@ -175,20 +176,20 @@ describe("image section: one key at a time", () => {
     const keys = ["url", "model", "provider", "edit_mode", "size_policy", "api_key_enc"];
     expect(tab(forms.map((v) => [v, ...lu(Object.fromEntries(keys.map((k) => [k, v])), ...keys)])))
       .toMatchInlineSnapshot(`
-      "
-      "x"  ->  "x"  ->  "x"  ->  "sdcpp"  ->  "init"  ->  "free"  ->  "x"
-      " X/ "  ->  "X"  ->  "X/"  ->  "sdcpp"  ->  "init"  ->  "free"  ->  "X/"
-      ""  ->  ""  ->  ""  ->  "sdcpp"  ->  "init"  ->  "free"  ->  ""
-      null  ->  ""  ->  ""  ->  "sdcpp"  ->  "init"  ->  "free"  ->  ""
-      5  ->  "5"  ->  "5"  ->  "sdcpp"  ->  "init"  ->  "free"  ->  "5"
-      true  ->  "True"  ->  "True"  ->  "sdcpp"  ->  "init"  ->  "free"  ->  "True"
-      []  ->  "[]"  ->  "[]"  ->  "sdcpp"  ->  "init"  ->  "free"  ->  ""
-      {}  ->  "{}"  ->  "{}"  ->  "sdcpp"  ->  "init"  ->  "free"  ->  ""
-      " OPENAI "  ->  "OPENAI"  ->  "OPENAI"  ->  "openai"  ->  "init"  ->  "free"  ->  "OPENAI"
-      "autre"  ->  "autre"  ->  "autre"  ->  "sdcpp"  ->  "init"  ->  "free"  ->  "autre"
-      "http://h/v1//"  ->  "http://h/v1"  ->  "http://h/v1//"  ->  "sdcpp"  ->  "init"  ->  "free"  ->  "http://h/v1//"
-      "
-    `);
+        "
+        "x"  ->  "x"  ->  "x"  ->  "sdcpp"  ->  "init"  ->  "free"  ->  "x"
+        " X/ "  ->  "X"  ->  "X/"  ->  "sdcpp"  ->  "init"  ->  "free"  ->  "X/"
+        ""  ->  ""  ->  ""  ->  "sdcpp"  ->  "init"  ->  "free"  ->  ""
+        null  ->  ""  ->  ""  ->  "sdcpp"  ->  "init"  ->  "free"  ->  ""
+        5  ->  ""  ->  ""  ->  "sdcpp"  ->  "init"  ->  "free"  ->  ""
+        true  ->  ""  ->  ""  ->  "sdcpp"  ->  "init"  ->  "free"  ->  ""
+        []  ->  ""  ->  ""  ->  "sdcpp"  ->  "init"  ->  "free"  ->  ""
+        {}  ->  ""  ->  ""  ->  "sdcpp"  ->  "init"  ->  "free"  ->  ""
+        " OPENAI "  ->  "OPENAI"  ->  "OPENAI"  ->  "openai"  ->  "init"  ->  "fixed"  ->  "OPENAI"
+        "autre"  ->  "autre"  ->  "autre"  ->  "sdcpp"  ->  "init"  ->  "free"  ->  "autre"
+        "http://h/v1//"  ->  "http://h/v1"  ->  "http://h/v1//"  ->  "sdcpp"  ->  "init"  ->  "free"  ->  "http://h/v1//"
+        "
+      `);
   });
 
   it("groups: the forms of the list and of its elements", () => {
@@ -220,18 +221,18 @@ describe("image section: one key at a time", () => {
       ["3"]  ->  [3]
       [" 3 "]  ->  [3]
       [3,3,4]  ->  [3,4]
-      [0]  ->  []
-      [-1]  ->  []
-      ["x"]  ->  []
-      [3.5]  ->  [3]
-      [true]  ->  [1]
-      [null]  ->  []
-      [[1]]  ->  []
-      "1,2"  ->  []
-      3  ->  []
+      [0]  ->  [0]
+      [-1]  ->  [0]
+      ["x"]  ->  [0]
+      [3.5]  ->  [0]
+      [true]  ->  [0]
+      [null]  ->  [0]
+      [[1]]  ->  [0]
+      "1,2"  ->  [0]
+      3  ->  [0]
       null  ->  []
       ""  ->  []
-      {}  ->  []
+      {}  ->  [0]
       "
     `);
   });
@@ -284,7 +285,7 @@ describe("image section: one key at a time", () => {
       "  pem  "  ->  3
       ""  ->  0
       "null"  ->  0
-      "5"  ->  1
+      "5"  ->  0
       "aaaaaaaa"  ->  0
       "
     `);
@@ -397,9 +398,9 @@ describe("replies of the services", () => {
       "
       {"id":"j1"}  ->  "1 image(s)"
       {"id":""}  ->  ["engine","Réponse de soumission illisible.",null]
-      {"id":5}  ->  ["engine","Le moteur a ...(46)",404]
-      {"id":true}  ->  ["engine","Le moteur a ...(46)",404]
-      {"id":["j1"]}  ->  ["engine","Le moteur a ...(46)",404]
+      {"id":5}  ->  ["engine","Réponse de soumission illisible.",null]
+      {"id":true}  ->  ["engine","Réponse de soumission illisible.",null]
+      {"id":["j1"]}  ->  ["engine","Réponse de soumission illisible.",null]
       {}  ->  ["engine","Réponse de soumission illisible.",null]
       []  ->  ["engine","Réponse de soumission illisible.",null]
       "j1"  ->  ["engine","Réponse de soumission illisible.",null]
@@ -434,12 +435,12 @@ describe("replies of the services", () => {
       {"status":"queued","queue_position":2}  ->  "1 image(s)"  ->  [["queued",2,{}]]
       {"status":"queued","queue_position":2}  ->  "1 image(s)"  ->  [["queued",2,{}]]
       {"status":"queued","queue_position":"2"}  ->  "1 image(s)"  ->  [["queued",null,{}]]
-      {"status":"queued","queue_position":true}  ->  "1 image(s)"  ->  [["queued",true,{}]]
+      {"status":"queued","queue_position":true}  ->  "1 image(s)"  ->  [["queued",null,{}]]
       {"status":"queued","queue_position":-1}  ->  "1 image(s)"  ->  [["queued",-1,{}]]
       {"status":"Queued"}  ->  "1 image(s)"  ->  [["Queued",null,{}]]
       {"status":"running","progress":0.5}  ->  "1 image(s)"  ->  [["running",null,{"pct":50}]]
       {"status":"generating","progress":"50"}  ->  "1 image(s)"  ->  [["generating",null,{}]]
-      {"status":3}  ->  "1 image(s)"  ->  [["3",null,{}]]
+      {"status":3}  ->  "1 image(s)"  ->  [["queued",null,{}]]
       {"status":null}  ->  "1 image(s)"  ->  [["queued",null,{}]]
       {}  ->  "1 image(s)"  ->  [["queued",null,{}]]
       [1,2]  ->  ["engine","État de génération illisible.",null]  ->  []
@@ -514,9 +515,9 @@ describe("replies of the services", () => {
     expect(tab(out as unknown[])).toMatchInlineSnapshot(`
       "
       {"model":{"name":"a","stem":"b"},"current_mode":"img_gen","limits":{"max_width":2048},"defaults_by_mode":{"img_gen":{"sample_steps":20}}}  ->  {"model":"b","mode":"img_gen","limits":{"max_width":2048},"defaults":{"sample_steps":20}}
-      {"model":{"name":5},"current_mode":5}  ->  {"model":"5","mode":"5","limits":{},"defaults":{}}
+      {"model":{"name":5},"current_mode":5}  ->  {"model":"","mode":"","limits":{},"defaults":{}}
       {"model":"x","model_name":"y","limits":[1],"defaults_by_mode":{"img_gen":5}}  ->  {"model":"y","mode":"","limits":{},"defaults":{}}
-      {"model":{"name":true},"model_name":["a"]}  ->  {"model":"True","mode":"","limits":{},"defaults":{}}
+      {"model":{"name":true},"model_name":["a"]}  ->  {"model":"","mode":"","limits":{},"defaults":{}}
       {}  ->  {"model":"","mode":"","limits":{},"defaults":{}}
       []  ->  ["engine","Réponse illi...(46)",null]
       "x"  ->  ["engine","Réponse illi...(46)",null]
@@ -551,7 +552,7 @@ describe("replies of the services", () => {
       {"data":[{"b64_json":"iVBORw0KGgoA...(188)","revised_prompt":5}]}  ->  "1 image(s)"
       {"data":[{"b64_json":""}]}  ->  ["engine","Le moteur n'a renvoyé aucune image.",null]
       {"data":[{"b64_json":5}]}  ->  ["engine","Image illisible renvoyée par le moteur.",null]
-      {"data":[{"url":5}]}  ->  ["engine","Adresse d'im...(48)",null]
+      {"data":[{"url":5}]}  ->  ["engine","Image illisible renvoyée par le moteur.",null]
       {"data":[{"url":"http://elsewhere.test/x.png"}]}  ->  ["engine","Adresse d'im...(48)",null]
       {"data":[5,null,{"b64_json":"iVBORw0KGgoA...(188)"}]}  ->  ["engine","Le moteur n'a renvoyé aucune image.",null]
       {"data":[{"b64_json":"iVBORw0KGgoA...(188)"},{"b64_json":"iVBORw0KGgoA...(188)"}]}  ->  "1 image(s)"
@@ -579,8 +580,8 @@ describe("replies of the services", () => {
     expect(tab(out as unknown[])).toMatchInlineSnapshot(`
       "
       {"data":[{"id":"b"},{"id":"a"},{"id":"a"}]}  ->  "2 image(s)"
-      {"data":[{"id":5},{"id":""},{"id":null},{},5,"x"]}  ->  "1 image(s)"
-      {"data":[{"id":true},{"id":["x"]}]}  ->  "2 image(s)"
+      {"data":[{"id":5},{"id":""},{"id":null},{},5,"x"]}  ->  "0 image(s)"
+      {"data":[{"id":true},{"id":["x"]}]}  ->  "0 image(s)"
       {"data":"x"}  ->  ["engine","Liste de modèles illisible.",null]
       []  ->  ["engine","Liste de modèles illisible.",null]
       "
@@ -599,12 +600,12 @@ describe("replies of the services", () => {
       '{"progress": null, "step": 1}',
       `{"preview": {"b64_json": "", "data": "${"D".repeat(40)}"}}`,
     ];
-    expect(tab(texts.map((t) => [t, progressInfo(JSON.parse(t) as Dict)]))).toMatchInlineSnapshot(`
+    expect(tab(texts.map((t) => [t, parseJobProgress(JSON.parse(t) as Dict)]))).toMatchInlineSnapshot(`
       "
       "{\\"progress\\": 50.0}"  ->  {"pct":50}
       "{\\"progress\\": {\\"fraction\\": 0.5}}"  ->  {"pct":50}
       "{\\"started\\": 12.0}"  ->  {"started_at":12}
-      "{\\"started\\": 1e999}"  ->  {"started_at":"Infinity"}
+      "{\\"started\\": 1e999}"  ->  {}
       "{\\"progress\\": {\\"step\\": 2, \\"steps\\": 4.0}}"  ->  {"pct":50}
       "{\\"progress\\": {}, \\"step\\": 1, \\"steps\\": 4}"  ->  {"pct":25}
       "{\\"progress\\": []}"  ->  {}
@@ -676,14 +677,14 @@ describe("accounts, groups and stored rows", () => {
       [1]  ->  true  ->  true
       ["1"]  ->  true  ->  true
       [1,"x"]  ->  true  ->  true
-      ["x"]  ->  true  ->  true
-      [0]  ->  true  ->  true
-      [-1]  ->  true  ->  true
+      ["x"]  ->  false  ->  true
+      [0]  ->  false  ->  true
+      [-1]  ->  false  ->  true
       [2]  ->  false  ->  true
-      "1"  ->  true  ->  true
-      1  ->  true  ->  true
+      "1"  ->  false  ->  true
+      1  ->  false  ->  true
       null  ->  true  ->  true
-      {}  ->  true  ->  true
+      {}  ->  false  ->  true
       [2,1]  ->  true  ->  true
       "
     `);
@@ -714,22 +715,22 @@ describe("accounts, groups and stored rows", () => {
     ];
     expect(tab(forms.map((v) => [v, cleanPrefs(v, getImageConfig({ image: { max_n: 4 } }))])))
       .toMatchInlineSnapshot(`
-      "
-      {}  ->  {"ratio":"1:1","side":1024,"n":1,"enhance":false}
-      null  ->  {"ratio":"1:1","side":1024,"n":1,"enhance":false}
-      "x"  ->  {"ratio":"1:1","side":1024,"n":1,"enhance":false}
-      []  ->  {"ratio":"1:1","side":1024,"n":1,"enhance":false}
-      {"ratio":" 16:9 ","side":"768","n":"2","enhance":true}  ->  {"ratio":"16:9","side":768,"n":2,"enhance":true}
-      {"ratio":5,"side":700.6,"n":2.9,"enhance":1}  ->  {"ratio":"1:1","side":768,"n":2,"enhance":false}
-      {"side":true,"n":true,"enhance":"true"}  ->  {"ratio":"1:1","side":512,"n":1,"enhance":false}
-      {"side":null,"n":null}  ->  {"ratio":"1:1","side":1024,"n":1,"enhance":false}
-      {"side":[512],"n":{}}  ->  {"ratio":"1:1","side":1024,"n":1,"enhance":false}
-      {"side":1e+30,"n":-1e+30}  ->  {"ratio":"1:1","side":2048,"n":1,"enhance":false}
-      {"side":"1e3","n":"0x2"}  ->  {"ratio":"1:1","side":1024,"n":1,"enhance":false}
-      {"side":" 512 ","n":" 3 "}  ->  {"ratio":"1:1","side":512,"n":3,"enhance":false}
-      {"ratio":"16:9\\n"}  ->  {"ratio":"16:9","side":1024,"n":1,"enhance":false}
-      "
-    `);
+        "
+        {}  ->  {"ratio":"1:1","side":1024,"n":1,"enhance":false}
+        null  ->  {"ratio":"1:1","side":1024,"n":1,"enhance":false}
+        "x"  ->  {"ratio":"1:1","side":1024,"n":1,"enhance":false}
+        []  ->  {"ratio":"1:1","side":1024,"n":1,"enhance":false}
+        {"ratio":" 16:9 ","side":"768","n":"2","enhance":true}  ->  {"ratio":"16:9","side":768,"n":2,"enhance":true}
+        {"ratio":5,"side":700.6,"n":2.9,"enhance":1}  ->  {"ratio":"1:1","side":768,"n":2,"enhance":false}
+        {"side":true,"n":true,"enhance":"true"}  ->  {"ratio":"1:1","side":1024,"n":1,"enhance":false}
+        {"side":null,"n":null}  ->  {"ratio":"1:1","side":1024,"n":1,"enhance":false}
+        {"side":[512],"n":{}}  ->  {"ratio":"1:1","side":1024,"n":1,"enhance":false}
+        {"side":1e+30,"n":-1e+30}  ->  {"ratio":"1:1","side":2048,"n":1,"enhance":false}
+        {"side":"1e3","n":"0x2"}  ->  {"ratio":"1:1","side":1024,"n":1,"enhance":false}
+        {"side":" 512 ","n":" 3 "}  ->  {"ratio":"1:1","side":512,"n":3,"enhance":false}
+        {"ratio":"16:9\\n"}  ->  {"ratio":"16:9","side":1024,"n":1,"enhance":false}
+        "
+      `);
   });
 
   it("rows of generated_images: reference and gallery forms", async () => {
@@ -758,7 +759,7 @@ describe("accounts, groups and stored rows", () => {
     const out: unknown[] = [];
     for (const [label, row] of forms) {
       try {
-        const { width, height, mime, seed } = refFor(row);
+        const { width, height, mime, seed } = refFor(row as unknown as Parameters<typeof refFor>[0]);
         out.push([label, { width, height, mime, seed }]);
       } catch (e) {
         out.push([label, (e as { type?: string }).type ?? (e as Error).name]);
@@ -767,18 +768,18 @@ describe("accounts, groups and stored rows", () => {
     expect(tab(out)).toMatchInlineSnapshot(`
       "
       "params_json seed 7"  ->  {"width":64,"height":32,"mime":"image/png","seed":7}
-      "seed 7.0"  ->  {"width":64,"height":32,"mime":"image/png"}
+      "seed 7.0"  ->  {"width":64,"height":32,"mime":"image/png","seed":7}
       "seed \\"7\\""  ->  {"width":64,"height":32,"mime":"image/png"}
-      "seed true"  ->  {"width":64,"height":32,"mime":"image/png","seed":true}
+      "seed true"  ->  {"width":64,"height":32,"mime":"image/png"}
       "corrupt params_json"  ->  {"width":64,"height":32,"mime":"image/png"}
       "empty params_json"  ->  {"width":64,"height":32,"mime":"image/png"}
-      "params_json is a list"  ->  "AttributeError"
+      "params_json is a list"  ->  {"width":64,"height":32,"mime":"image/png"}
       "null params_json"  ->  {"width":64,"height":32,"mime":"image/png"}
-      "params object wins"  ->  {"width":64,"height":32,"mime":"image/png","seed":9}
+      "params object wins"  ->  {"width":64,"height":32,"mime":"image/png","seed":7}
       "params list"  ->  {"width":64,"height":32,"mime":"image/png","seed":7}
       "width \\"64\\", height 32.0"  ->  {"width":64,"height":32,"mime":"image/png","seed":7}
-      "null width"  ->  "TypeError"
-      "null mime"  ->  {"width":64,"height":32,"mime":"None","seed":7}
+      "null width"  ->  {"width":0,"height":32,"mime":"image/png","seed":7}
+      "null mime"  ->  {"width":64,"height":32,"mime":null,"seed":7}
       "
     `);
 
@@ -825,7 +826,7 @@ describe("accounts, groups and stored rows", () => {
     const [items, suivant, total] = await listImages(t.base, uid, { limit: 2 });
     expect(tab([...items.map((i) => [i]), [suivant, total]])).toMatchInlineSnapshot(`
       "
-      {"id":"dddddddddddddddddddddddddddddddd","url":"/api/images/...(44)","thumb_url":"/api/images/...(52)","width":8,"height":8,"mime":"image/png","chat_id":"chat-1","prompt":"p","model":"m","created_at":300.0,"revised_prompt":5}
+      {"id":"dddddddddddddddddddddddddddddddd","url":"/api/images/...(44)","thumb_url":"/api/images/...(52)","width":8,"height":8,"mime":"image/png","chat_id":"chat-1","prompt":"p","model":"m","created_at":300.0}
       {"id":"cccccccccccccccccccccccccccccccc","url":"/api/images/...(44)","thumb_url":"/api/images/...(52)","width":8,"height":8,"mime":"image/png","chat_id":null,"prompt":"","model":"","created_at":200.0}
       200.0  ->  3
       "

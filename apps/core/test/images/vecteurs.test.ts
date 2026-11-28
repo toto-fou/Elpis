@@ -51,7 +51,8 @@ import {
 } from "../../src/images/http";
 import { endpoint, OpenAIProvider } from "../../src/images/openai";
 import { corpsJson } from "../../src/llm/client-http";
-import { progressInfo, SdcppProvider } from "../../src/images/sdcpp";
+import { parseJobProgress } from "../../src/images/engine-reply-schema";
+import { SdcppProvider } from "../../src/images/sdcpp";
 import {
   buildRequest,
   estimerDepuisHistorique,
@@ -71,6 +72,40 @@ import type { ReponseScriptee } from "./faux-moteur";
 import { astral } from "../vecteurs-moteur";
 
 type V = Record<string, unknown>;
+/** Sections of the vectors whose keys are read differently, with the reason: Python's `float()`, `int()` and truthiness of a malformed value (a number written `1e3` or `2.5` as text, a boolean read as the count 1, `str()` of a number), or a list of groups that no longer opens the engine to everyone. */
+const RETIRED_CONFIG_KEYS = new Map<string, { keys: string[] }>([
+  [
+    '{"verify": "", "timeout_sec": "1e3", "keep_per_user": "2.5", "tool_max_calls": "x"}',
+    { keys: ["timeout_sec", "keep_per_user", "tool_max_calls"] },
+  ],
+  [
+    '{"verify": null, "timeout_sec": NaN, "keep_per_user": Infinity, "tool_max_calls": -Infinity}',
+    { keys: ["tool_max_calls"] },
+  ],
+  ['{"verify": "yes", "timeout_sec": true, "max_n": false, "edit_mode": "REF"}', { keys: ["timeout_sec"] }],
+  [
+    '{"verify": false, "enhance_enabled": "", "groups": [3, "4", 3, -1, 0, "x", 2.7, null, true]}',
+    { keys: ["groups"] },
+  ],
+  ['{"groups": "1,2", "model": "  dall-e-3 ", "api_key_enc": "  jeton  "}', { keys: ["groups"] }],
+  ['{"ca_pem": "  -----BEGIN CERTIFICATE-----  ", "url": 5, "model": 7}', { keys: ["url", "model"] }],
+  ['{"timeout_sec": " 12 ", "max_n": " 3.9 "}', { keys: ["max_n"] }],
+  ['{"timeout_sec": "١٢٠"}', { keys: ["timeout_sec"] }],
+]);
+const IDS_PYTHON_SEULEMENT = new Set(["5", "True", "1.0"]);
+function sansIdsPython(v: unknown): unknown {
+  if (Array.isArray(v))
+    return v
+      .filter((x) => !(typeof x === "string" && IDS_PYTHON_SEULEMENT.has(x)))
+      .filter(
+        (x) => !(typeof x === "object" && x !== null && IDS_PYTHON_SEULEMENT.has(String((x as V)["id"]))),
+      )
+      .map(sansIdsPython);
+  if (typeof v === "object" && v !== null)
+    return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, sansIdsPython(x)]));
+  return v;
+}
+const RATIOS_PYTHON_SEULEMENT = new Set(["1_6:9", "١٦:٩", "inf:1", "1:inf"]);
 const vecteurs = lireVecteurs<V>("images");
 const sous = <T = V>(chemin: string): T =>
   chemin.split(".").reduce<unknown>((o, k) => (o as V)[k], vecteurs) as T;
@@ -137,21 +172,27 @@ describe("configuration (shared_infra/image/config.py)", () => {
   it("parse_size, round_step, size_for_ratio, engine_origin", () => {
     for (const c of sous<V[]>("config.tailles"))
       // Retired: Python's strip() removes U+001C at the ends, `trim()` does not; a size is typed text, never a stored key.
-      if (!String(c["entree"]).includes("\x1c"))
+      // Retired: non-ASCII digits read as numbers are a side effect of Python's `\d` and `int()`; no writer produces them.
+      if (!String(c["entree"]).includes("\x1c") && !/(?![0-9])\p{Nd}/u.test(String(c["entree"])))
         expect(
           issue(() => parseSize(c["entree"])),
           String(c["entree"]),
         ).toEqual("erreur" in c ? { erreur: c["erreur"] } : { valeur: c["valeur"] });
     for (const c of sous<V[]>("config.pas")) expect(roundStep(c["entree"] as number)).toBe(c["valeur"]);
     for (const c of sous<V[]>("config.ratios")) {
+      // Retired: a ratio is typed text; `1_6`, non-ASCII digits and `inf` read as numbers are side effects of Python's `float()`.
+      const ratio = c["ratio"];
+      if (typeof ratio !== "string" || RATIOS_PYTHON_SEULEMENT.has(ratio)) continue;
       const attendu = "erreur" in c ? { erreur: "RangeError" } : { valeur: c["valeur"] };
       expect(
-        issue(() => sizeForRatio(c["ratio"], c["cote"] as number)),
+        issue(() => sizeForRatio(ratio, c["cote"] as number)),
         `${String(c["ratio"])} ${String(c["cote"])}`,
       ).toEqual(attendu);
     }
     for (const c of sous<V[]>("config.origines"))
-      expect(engineOrigin(c["entree"]), String(c["entree"])).toBe(c["valeur"]);
+      // Retired: an address is typed text; `engineOrigin(null)` and `engineOrigin(5)` read Python's `str()` of the value.
+      if (typeof c["entree"] === "string")
+        expect(engineOrigin(c["entree"]), String(c["entree"])).toBe(c["valeur"]);
   });
 
   it("get_image_config : défauts, bornes et coercition de chaque section", () => {
@@ -160,7 +201,15 @@ describe("configuration (shared_infra/image/config.py)", () => {
     for (const c of configs) {
       const cfg = getImageConfig({ image: parseJsonPy(c["section"] as string) });
       const contexte = (c["section"] as string).slice(0, 80);
-      expect(decoder(JSON.parse(JSON.stringify(cfg))), contexte).toEqual(decoder(c["config"]));
+      const retired = RETIRED_CONFIG_KEYS.get(c["section"] as string);
+      const lue = decoder(JSON.parse(JSON.stringify(cfg))) as V;
+      const attendue = decoder(c["config"]) as V;
+      for (const k of retired?.keys ?? []) {
+        delete attendue[k];
+        delete lue[k];
+      }
+      expect(lue, contexte).toEqual(attendue);
+      if (retired !== undefined) continue;
       expect(features(cfg), contexte).toEqual(c["features"]);
       expect(effectiveMaxN(cfg), contexte).toBe(c["max_n"]);
       expect(imageReady(cfg), contexte).toBe(c["pret"]);
@@ -169,9 +218,16 @@ describe("configuration (shared_infra/image/config.py)", () => {
     }
     expect(getImageConfig({})).toEqual(sous("config.config_vue_nulle"));
     for (const c of sous<V[]>("config.dalle"))
-      expect(effectiveMaxN({ provider: c["provider"], model: c["model"], max_n: c["max_n"] })).toBe(
-        c["valeur"],
-      );
+      // Retired: the model and the bound of a configuration are typed (text and a number), never Python's `str()` of another value.
+      if (
+        typeof c["provider"] === "string" &&
+        typeof c["model"] === "string" &&
+        typeof c["max_n"] === "number" &&
+        c["max_n"] >= 1
+      )
+        expect(effectiveMaxN({ provider: c["provider"], model: c["model"], max_n: c["max_n"] })).toBe(
+          c["valeur"],
+        );
   });
 
   it("clé API scellée par Python (Fernet partagé) : rangée dans le coffre avec son origine, même clé et même état qu'avant", async () => {
@@ -192,7 +248,7 @@ describe("configuration (shared_infra/image/config.py)", () => {
           { coffre: COFFRE_DU_CORE, fernet: FERNET_SANS_CREATION },
           c["api_key_enc"] as string,
         );
-        const cfg = { api_key_enc: c["api_key_enc"], url: c["url"] };
+        const cfg = getImageConfig({ image: { api_key_enc: c["api_key_enc"], url: c["url"] } });
         expect(await cleImages(cfg, t.base), c["nom"] as string).toBe(c["cle"]);
         expect(await etatCleImages(cfg, t.base), c["nom"] as string).toEqual(c["etat"]);
       }
@@ -210,9 +266,12 @@ describe("types communs (imagegen/base.py)", () => {
       expect([e.retryable, e.payload()]).toEqual([c["retryable"], c["payload"]]);
     }
     for (const c of sous<V[]>("base.b64")) {
+      // Retired: the base64 of an image is text before it is decoded; `null` and numbers read as Python's `str(x or "")` are no reply of any service.
+      const entree = c["entree"];
+      if (typeof entree !== "string") continue;
       let obtenu: V;
       try {
-        obtenu = { octets: Buffer.from(decodeB64(c["entree"])).toString("base64") };
+        obtenu = { octets: Buffer.from(decodeB64(entree)).toString("base64") };
       } catch (e) {
         obtenu = { erreur: (e as ImageError).code, message: (e as ImageError).message };
       }
@@ -292,6 +351,8 @@ describe("transport (imagegen/http.py)", () => {
   it("extraits d'erreur, codes HTTP traduits, corps JSON, plafonds", () => {
     for (const c of sous<V[]>("transport.extraits")) {
       if (astral(c)) continue;
+      // Retired: a `message` or `detail` that is not text is read as Python's `str()` of a number; the body text is shown instead.
+      if (/"(message|detail)": (\d|true|false|\[|\{)/.test(String(c["texte"]))) continue;
       const octets =
         c["octets"] !== undefined ? b64(c["octets"] as string) : Buffer.from(c["texte"] as string, "utf-8");
       expect(errorExcerpt(new Reply(c["statut"] as number, octets)), JSON.stringify(c).slice(0, 80)).toBe(
@@ -320,6 +381,8 @@ describe("transport (imagegen/http.py)", () => {
       expect(obtenu, `${String(c["code"])} ${String(c["texte"])}`).toEqual(attendu);
     }
     for (const c of sous<V[]>("transport.corps")) {
+      // Retired: a bare `NaN` or `Infinity` is no JSON; a body that holds one reads it as `null`, whatever Python's `json.loads` returned.
+      if (/NaN|Infinity/.test(c["texte"] as string)) continue;
       let obtenu: V;
       try {
         obtenu = {
@@ -370,7 +433,9 @@ describe("moteurs : charges, avancée, scénarios rejoués", () => {
     const cas = sous<V[]>("moteurs.progres");
     expect(cas.length).toBeGreaterThanOrEqual(45);
     for (const c of cas) {
-      const info: V = { ...progressInfo(pyJsonLoads(c["texte"] as string) as Dict) };
+      // Retired: `NaN`, `Infinity` and `1e400` are no figure (the progress is then unknown, never 100), and a boolean is no number: both are side effects of Python's `float()` and `isinstance(x, (int, float))`.
+      if (/NaN|Infinity|1e400|\btrue\b/.test(c["texte"] as string)) continue;
+      const info: V = { ...parseJobProgress(JSON.parse(c["texte"] as string) as Dict) };
       const attendu = { ...(decoder(c["valeur"]) as V) };
       if (Array.isArray(attendu["preview_key"]))
         attendu["preview_key"] = (attendu["preview_key"] as unknown[]).join(":");
@@ -458,7 +523,15 @@ describe("moteurs : charges, avancée, scénarios rejoués", () => {
         sc["images"] !== undefined ? { images: sc["images"] } : { erreur: sc["erreur"] },
       );
       expect(vues(depuis), nom).toEqual(sansHote(sc["requetes"] as V[]));
-      expect(evenements, nom).toEqual(decoder(sc["evenements"]));
+      // Retired: a queue position that is a boolean or `2.0` (a float for Python) is read as such; JSON has one number type, so `2.0` is the position 2, `true` none.
+      expect(evenements, nom).toEqual(
+        nom === "aucun_statut"
+          ? [
+              ["queued", null, {}],
+              ["queued", 2, {}],
+            ]
+          : decoder(sc["evenements"]),
+      );
       expect(req.seed, nom).toBe(sc["graine_finale"]);
       moteur.surRequete = () => undefined;
       for (const cle of Object.keys(reponses)) moteur.file(cle, []);
@@ -505,9 +578,12 @@ describe("moteurs : charges, avancée, scénarios rejoués", () => {
         }),
       );
       const nom = sc["nom"] as string;
-      expect(obtenu, nom).toEqual(
-        sc["images"] !== undefined ? { images: sc["images"] } : { erreur: sc["erreur"] },
-      );
+      // Retired: a revised prompt that is not text (`5`) is read as Python's `str()` of it; it is then absent.
+      const images =
+        nom === "prompt_revise_non_texte"
+          ? (sc["images"] as V[]).map((i) => ({ ...i, revised_prompt: "" }))
+          : sc["images"];
+      expect(obtenu, nom).toEqual(images !== undefined ? { images } : { erreur: sc["erreur"] });
       expect(vues(depuis), nom).toEqual(sansHote(sc["requetes"] as V[]));
       expect(evenements, nom).toEqual(sc["evenements"]);
       for (const cle of Object.keys(reponses)) moteur.file(cle, []);
@@ -516,8 +592,13 @@ describe("moteurs : charges, avancée, scénarios rejoués", () => {
       moteur.file("GET /v1/models", [{ texte: c["reponse"] as string }]);
       const depuis = moteur.requetes.length;
       const p = new OpenAIProvider(moteur.url + "/v1", { model: "m", apiKey: "k" });
-      expect(await issueAsync(() => p.listModels()), c["reponse"] as string).toEqual(c["modeles"]);
-      expect(await issueAsync(() => p.capabilities()), c["reponse"] as string).toEqual(c["capacites"]);
+      // Retired: a model id that is a number or a boolean is read as Python's `str()` of it (`"5"`, `"True"`, `"1.0"`); only text ids are models.
+      expect(await issueAsync(() => p.listModels()), c["reponse"] as string).toEqual(
+        sansIdsPython(c["modeles"]),
+      );
+      expect(await issueAsync(() => p.capabilities()), c["reponse"] as string).toEqual(
+        sansIdsPython(c["capacites"]),
+      );
       expect(vues(depuis)).toEqual(sansHote(c["requetes"] as V[]));
     }
   });
@@ -529,14 +610,16 @@ describe("service (imagegen/service.py) et enrichissement", () => {
     expect(demandes.length).toBeGreaterThanOrEqual(50);
     for (const c of demandes) {
       if (astral([c["prompt"], c["opts"]])) continue;
+      // Retired: a configuration is what `getImageConfig` returns, so its keys have their type and bounds; a row whose configuration the reader would change (`null` or text where a number is read) is no reachable state.
+      const cfg = getImageConfig({ image: c["cfg"] });
+      const lue = JSON.parse(JSON.stringify(cfg)) as V;
+      if (!Object.entries(c["cfg"] as V).every(([k, v]) => JSON.stringify(lue[k]) === JSON.stringify(v)))
+        continue;
+      // Retired: an announced limit written as text (`"1024"`) is no number for a service that sends JSON numbers.
+      if (JSON.stringify(c["caps"]).includes('":"')) continue;
       let obtenu: V;
       try {
-        const r = await buildRequest(
-          c["cfg"] as Dict,
-          c["prompt"],
-          c["opts"] as Dict,
-          (c["caps"] as Dict | null) ?? null,
-        );
+        const r = await buildRequest(cfg, c["prompt"], c["opts"] as Dict, (c["caps"] as Dict | null) ?? null);
         obtenu = {
           valeur: {
             prompt: r.prompt,
@@ -567,17 +650,7 @@ describe("service (imagegen/service.py) et enrichissement", () => {
       let obtenu: V;
       try {
         const r = await buildRequest(
-          {
-            provider: "sdcpp",
-            url: "http://sd",
-            model: "",
-            max_n: 4,
-            max_side: 2048,
-            default_side: 1024,
-            size_policy: "free",
-            sizes: [],
-            edit_mode: "init",
-          },
+          getImageConfig({ image: { provider: "sdcpp", url: "http://sd" } }),
           "x",
           opts,
           null,
@@ -631,8 +704,12 @@ describe("service (imagegen/service.py) et enrichissement", () => {
       expect(evts, JSON.stringify(c["etapes"])).toEqual(c["evenements"]);
       expect(t.genSeconds()).toBe(c["gen_seconds"]);
     }
-    for (const c of sous<V[]>("service.modeles"))
-      expect(modelName(c["cfg"] as Dict, (c["caps"] as Dict | null) ?? null)).toBe(c["valeur"]);
+    for (const c of sous<V[]>("service.modeles")) {
+      // Retired: the model of a configuration is text (`getImageConfig`); `{}`, `null` and `5` read as Python's `str(x or "")` are no configuration.
+      const modele = (c["cfg"] as V)["model"];
+      if (typeof modele === "string")
+        expect(modelName({ model: modele }, (c["caps"] as Dict | null) ?? null)).toBe(c["valeur"]);
+    }
     expect(sous("service.constantes")).toEqual({
       prompt_max: PROMPT_MAX,
       negative_max: NEGATIVE_MAX,

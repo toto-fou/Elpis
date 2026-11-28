@@ -13,6 +13,7 @@ import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 
 import { imageRequest } from "../../src/images/base";
+import { getImageConfig } from "../../src/images/config";
 import type { ImageError } from "../../src/images/base";
 import { enhancePrompt, systemPrompt } from "../../src/images/enrichissement";
 import { recentTimings, root, saveImages } from "../../src/images/magasin";
@@ -36,6 +37,8 @@ const PNG = Buffer.from(
 const json = (v: unknown): { texte: string } => ({ texte: JSON.stringify(v) });
 const attendre = (ms: number): Promise<void> => new Promise((ok) => setTimeout(ok, ms));
 const sansSuivi = (): void => undefined;
+/** The engine configuration as the `image` section of config.json gives it. */
+const engine = (section: Record<string, unknown>) => getImageConfig({ image: section });
 
 let moteur: FauxMoteur;
 beforeAll(async () => {
@@ -50,21 +53,21 @@ describe("capacités du moteur", () => {
 
   it("gardées 60 s ; un échec de connexion gardé 10 s (pas de nouvelle tentative)", async () => {
     moteur.file("GET /sdcpp/v1/capabilities", [json({ model: { name: "m" }, limits: {} })]);
-    const cfg = { provider: "sdcpp", url: moteur.url };
+    const cfg = engine({ provider: "sdcpp", url: moteur.url });
     const avant = moteur.sur("/sdcpp/v1/capabilities").length;
     expect((await capabilities(cfg))["model"]).toBe("m");
     expect((await capabilities(cfg))["model"]).toBe("m");
     expect(moteur.sur("/sdcpp/v1/capabilities").length - avant).toBe(1);
-    const panne = { provider: "sdcpp", url: `http://127.0.0.1:${await portFerme()}` };
+    const panne = engine({ provider: "sdcpp", url: `http://127.0.0.1:${await portFerme()}` });
     const premiere = await capabilities(panne).catch((e: unknown) => e);
     for (let i = 0; i < 3; i++) await expect(capabilities(panne)).rejects.toBe(premiere);
     expect((premiere as ImageError).code).toBe("unavailable");
-    expect(await capabilities({ provider: "openai", url: moteur.url })).toEqual({});
+    expect(await capabilities(engine({ provider: "openai", url: moteur.url }))).toEqual({});
   });
 
   it("réponse inattendue : `{}` sans cache (le moteur tranchera à la soumission)", async () => {
     moteur.file("GET /sdcpp/v1/capabilities", [{ statut: 500, texte: "x" }]);
-    const cfg = { provider: "sdcpp", url: moteur.url, verify: true };
+    const cfg = engine({ provider: "sdcpp", url: moteur.url, verify: true });
     const avant = moteur.sur("/sdcpp/v1/capabilities").length;
     expect(await capabilities(cfg)).toEqual({});
     expect(await capabilities(cfg)).toEqual({});
@@ -157,7 +160,7 @@ describe("créneaux : un serveur d'images de plus dans la file commune", () => {
     const m = await FauxMoteur.demarrer();
     try {
       m.route("POST /v1/images/generations", () => undefined);
-      const cfg = { provider: "openai", url: m.url, model: "m", max_concurrent: 1, timeout_sec: 60 };
+      const cfg = engine({ provider: "openai", url: m.url, model: "m", max_concurrent: 1, timeout_sec: 60 });
       const stop = new AbortController();
       const etats: string[] = [];
       const p = runGeneration(
@@ -190,7 +193,7 @@ describe("créneaux : un serveur d'images de plus dans la file commune", () => {
       json({ status: "completed", result: { images: [PNG.toString("base64")] } }),
     ]);
     const out = await runGeneration(
-      { provider: "sdcpp", url: moteur.url, max_concurrent: 1 },
+      engine({ provider: "sdcpp", url: moteur.url, max_concurrent: 1 }),
       imageRequest({ prompt: "x", width: 64, height: 64, seed: 4 }),
       sansSuivi,
     );
@@ -315,7 +318,7 @@ describe("génération rangée par compte (magasin)", () => {
     const tracker = new ProgressTracker(req, null, { monotone: () => (horloge.t += 0.5), murale: () => 0 });
     const vus: string[] = [];
     const { refs, meta } = await generateAndStore(
-      { provider: "sdcpp", url: moteur.url, model: "cfg-modele", keep_per_user: 10 },
+      engine({ provider: "sdcpp", url: moteur.url, model: "cfg-modele", keep_per_user: 10 }),
       req,
       {
         userId: 2,

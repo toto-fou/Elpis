@@ -43,7 +43,7 @@ describe("max_completion_tokens of a remote target", () => {
     ["NaN", Number.NaN, SKIPPED],
     ["Infinity", Number.POSITIVE_INFINITY, SKIPPED],
     ["-Infinity", Number.NEGATIVE_INFINITY, SKIPPED],
-    // Retired: float wrappers and long integers came from the "valeurs" decoder of the turn body, which reads native JSON now (`100.0` is the number 100).
+    // Retired: float wrappers and long integers are no form of the turn body, read as native JSON (`100.0` is the number 100).
     ["true", true, SKIPPED],
     ["false", false, SKIPPED],
     ["text", "64", AS_GIVEN],
@@ -92,7 +92,7 @@ describe("max_tokens of a remote target", () => {
     ["zero", 0, SKIPPED],
     ["minus one", -1, SKIPPED],
     ["above the bound", 10_000_000, SKIPPED],
-    // Retired: float wrappers and long integers came from the "valeurs" decoder of the turn body, which reads native JSON now (`100.0` is the number 100).
+    // Retired: float wrappers and long integers are no form of the turn body, read as native JSON (`100.0` is the number 100).
     ["text", "128", SKIPPED],
     ["true", true, SKIPPED],
     ["null", null, SKIPPED],

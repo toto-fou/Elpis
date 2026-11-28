@@ -29,10 +29,12 @@ describe("turn body", () => {
       '{"message":"é","t":1,"n":12345678901234567000}',
     );
     expect(outcome(() => corpsDuTour(utf8('{"t": NaN}')))).toBe("HttpError 400 invalid_json");
-    expect(outcome(() => corpsDuTour(utf8('﻿{"a": 1}')))).toStrictEqual({ a: 1 });
+    expect(outcome(() => corpsDuTour(utf8('\ufeff{"a": 1}')))).toStrictEqual({ a: 1 });
     expect(outcome(() => corpsDuTour(utf8("{")))).toBe("HttpError 400 invalid_json");
     expect(outcome(() => corpsDuTour(utf8("[1]")))).toBe("HttpError 400 invalid_json");
     expect(outcome(() => corpsDuTour(Buffer.from([0x7b, 0xff, 0x7d])))).toBe("HttpError 400 invalid_json");
+    const badText = Buffer.concat([utf8('{"a": "'), Buffer.from([0xff]), utf8('"}')]);
+    expect(outcome(() => corpsDuTour(badText))).toBe("HttpError 400 invalid_json");
     expect(outcome(() => corpsDuTour(Buffer.alloc(0)))).toStrictEqual({});
   });
 });

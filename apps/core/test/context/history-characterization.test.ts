@@ -160,7 +160,7 @@ function list(v: unknown): unknown[] {
 }
 
 /** The forms a stored field may hold, as JSON text; `absent` drops the key. */
-// Changed: stored rows are read as native JSON: `1.0` is 1, `0.0` is 0, 2^64 the nearest double (no longer an id), NaN is null.
+// Changed: stored rows are read as native JSON: `1.0` is 1, `0.0` is 0, 2^64 the nearest double (not an id), NaN is null.
 const FORMS: readonly [string, string][] = [
   ["absent", ""],
   ["null", "null"],

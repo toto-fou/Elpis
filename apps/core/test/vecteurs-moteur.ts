@@ -111,7 +111,7 @@ function respelled(s: string): string | null {
 /** Labels that the engine adapters put before a JSON text the model reads. */
 const JSON_LABEL = /^(\[(?:appel|résultat) d'outil [^\]]*\][ \n])([\s\S]*)$/u;
 
-/** A recorded value where every text that is a JSON object or array, alone or after a tool label, is spelled as `JSON.stringify` writes it: a row that differs from today's output only by JSON spelling is compared on parsed values. */
+/** A recorded value where every text that is a JSON object or array, alone or after a tool label, is spelled as `JSON.stringify` writes it: a row that differs from the code's output only by JSON spelling is compared on parsed values. */
 export function nativeJsonSpelling(v: unknown): unknown {
   if (typeof v === "string") {
     const m = JSON_LABEL.exec(v);

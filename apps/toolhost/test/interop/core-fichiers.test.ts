@@ -13,7 +13,7 @@ import { composer as composerCore, creerApp, Journal } from "@elpis/core";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { AgentClient, importLegacyCredentials, oublierAnciensVus } from "@elpis/fichiers";
+import { AgentClient, importLegacyCredentials, oublierAnciensVus } from "../../src/files";
 import { oublierManifeste } from "@elpis/mcp";
 import { configurerCoffre } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
@@ -21,7 +21,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { remplacerBase } from "../../../core/src/base";
 import { createConnector, listConnectors } from "../../../core/src/git/connecteurs";
-import { BacTest, PYTHON } from "../../../../packages/fichiers/test/aides";
+import { BacTest, PYTHON } from "../files/aides";
 import { arreterFilsCalcul } from "../../src/files/calcul-execution";
 import { configTest, hoteTest, SVC } from "../aides";
 import type { HoteTest } from "../aides";

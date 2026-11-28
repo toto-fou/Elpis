@@ -3,7 +3,7 @@
 
 import type { Dict } from "@elpis/common";
 import { intPy, splitlinesPy, warnThrottled, safeSlice } from "@elpis/common";
-import { AgentError } from "@elpis/fichiers";
+import { AgentError } from "../../files";
 import { globMatch, ok, unquote } from "@elpis/mcp-tools";
 
 import type { Espace } from "../espace";

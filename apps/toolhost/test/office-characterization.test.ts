@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import type { AgentClient } from "@elpis/fichiers";
+import type { AgentClient } from "../src/files";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { maxBytes, openSource, payload, readManifest, sheetChunk, sheetIsBuilt } from "../src/office/apercu";

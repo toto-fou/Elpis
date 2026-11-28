@@ -28,7 +28,7 @@ import {
 import { surchargerConfig } from "@elpis/config";
 import type { ExecResult, OptionsExec, PortProfilRappel } from "@elpis/sandbox";
 import type { Dict } from "@elpis/common";
-import { AgentClient, AgentError, fileEntry, startSession } from "@elpis/fichiers";
+import { AgentClient, AgentError, fileEntry, startSession } from "../src/files";
 import { construireTable, ouvrirEnMemoire, ServeurOutils, VerificateurJetons } from "@elpis/mcp-tools";
 import type { ContexteAppel, Golden } from "@elpis/mcp-tools";
 import goldenShell from "../src/mcp/shell/shell.golden.json" with { type: "json" };
@@ -40,7 +40,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ClientMcpHttp, pickToolPayload } from "../../core/src/tools/mcp/clients";
 import { RAPPEL_ABSENT } from "../src/files/commun";
 import { NOTE_CONCURRENTE } from "../src/mcp/changements";
-import { BacTest, dossierTemporaire, PYTHON } from "../../../packages/fichiers/test/aides";
+import { BacTest, dossierTemporaire, PYTHON } from "./files/aides";
 import { demarrerTs } from "../../../packages/mcp-tools/test/differentiel";
 import { emitCapMinTokens, oublierPlancherDebord, plancherDebord } from "../src/mcp/shell/budget";
 import { brancherRappelProfil, Espace, installerFabriqueEspace } from "../src/mcp/espace";

@@ -18,7 +18,7 @@ export type { ToolhostConfig } from "./config";
 export { composer, stdioParDefaut } from "./composition";
 export type { Composition, OptionsComposition } from "./composition";
 export { CycleDeVie } from "./cycle";
-export { currentSession, startSession } from "@elpis/fichiers";
+export { currentSession, startSession } from "./files";
 export { endpointsView, exportMcpServers } from "./manifeste";
 export type { CommandeStdio, VueHote } from "./manifeste";
 export { creerServiceNatif, famillesNativesActives, ServiceNatif } from "./mcp/natives";

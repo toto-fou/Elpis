@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { racinePrivee } from "@elpis/sandbox";
-import { prendreVerrouEcriture } from "@elpis/fichiers";
+import { prendreVerrouEcriture } from "../src/files";
 import { getPwSessionOwner, pwOwnerPath, registerPwSessionOwner } from "@elpis/browser";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 

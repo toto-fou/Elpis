@@ -3,7 +3,7 @@
 import { agentFor, estErreurAgent, racineTravail } from "@elpis/sandbox";
 import type { AgentBac } from "@elpis/sandbox";
 import { guessTypePy, HttpError } from "@elpis/common";
-import { agentHttp, parAgent } from "@elpis/fichiers";
+import { agentHttp, parAgent } from "./files";
 import { cheminDecode } from "@elpis/http";
 import { stripWorkPrefix, usernameFor } from "@elpis/security";
 import type { FastifyReply, FastifyRequest } from "fastify";

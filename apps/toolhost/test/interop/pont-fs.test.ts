@@ -11,14 +11,14 @@ import { composer as composerCore, creerApp, Journal } from "@elpis/core";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { AgentClient } from "@elpis/fichiers";
+import { AgentClient } from "../../src/files";
 import { oublierManifeste } from "@elpis/mcp";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { BacTest, PYTHON } from "../../../../packages/fichiers/test/aides";
+import { BacTest, PYTHON } from "../files/aides";
 import { remplacerBase } from "../../../core/src/base";
 import { Espace, installerFabriqueEspace } from "../../src/mcp/espace";
 import { configTest, hoteTest, SVC } from "../aides";

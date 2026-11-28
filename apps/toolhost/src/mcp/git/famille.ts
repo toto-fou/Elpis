@@ -2,7 +2,7 @@
 /** apps/toolhost/src/mcp/git/famille.ts — famille `git` servie par l'hôte (llm_core/tools/git_tools.py) : 10 outils, définitions figées par le golden, compte de l'appel, identifiants (lus, jamais reçus) et PR par rappel au core. */
 import type { PortProfilRappel } from "@elpis/sandbox";
 import type { Dict } from "@elpis/common";
-import type { CompteRappel, SourceGit } from "@elpis/fichiers";
+import type { CompteRappel, SourceGit } from "../../files";
 import { getUsername, typedToolFromGolden } from "@elpis/mcp-tools";
 import type { ContexteAppel, Golden, ToolDefinition } from "@elpis/mcp-tools";
 import type { z } from "zod";

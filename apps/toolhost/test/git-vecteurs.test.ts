@@ -4,8 +4,9 @@ import { readFileSync } from "node:fs";
 
 import { HttpError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { AgentError, GitResult, RelayRefused } from "@elpis/fichiers";
-import type { AgentClient } from "@elpis/fichiers";
+import { RelayRefused } from "@elpis/sandbox/shared";
+import { AgentError, GitResult } from "../src/files";
+import type { AgentClient } from "../src/files";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import type { FastifyInstance } from "fastify";

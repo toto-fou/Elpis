@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import type { ExecResult, OptionsExec } from "@elpis/sandbox";
 import type { Dict } from "@elpis/common";
 import { safeSandboxName } from "@elpis/config";
-import { AgentError, TOO_BIG, UNKNOWN } from "@elpis/fichiers";
+import { AgentError, TOO_BIG, UNKNOWN } from "../src/files";
 import type { ContexteAppel, OptionsJournal } from "@elpis/mcp-tools";
 import { describe, expect, it } from "vitest";
 

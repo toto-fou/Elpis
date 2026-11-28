@@ -353,9 +353,9 @@ describe("4.4 exclusions and guarantees of the tool", () => {
     "apps/core/src/memory/magasin.ts": ["computeEntryId"],
     "apps/core/src/context/elagage.ts": ["userSuffixSig"],
     "packages/sandbox/src/profils.ts": ["netcfgHash", "etiquetteDomaines"],
-    "packages/fichiers/src/agent.ts": ["objetJson", "entierBorne", "entreeValide"],
+    "apps/toolhost/src/files/agent.ts": ["objetJson", "entierBorne", "entreeValide"],
     "apps/toolhost/src/reponse-agent.ts": ["etagAgent", "mtimeS", "entier", "entierPy", "reponseAgent"],
-    "packages/fichiers/src/ecritures.ts": ["sandboxStatMtime"],
+    "apps/toolhost/src/files/ecritures.ts": ["sandboxStatMtime"],
   };
   const fnLine = (n: string): string => `export function ${n}(v: boolean) { return veritePy(v); }`;
   const withHead = (lines: string[]): string => `${HEAD}${lines.join("\n")}\n`;

@@ -17,14 +17,14 @@ import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { AgentClient } from "@elpis/fichiers";
+import { AgentClient } from "../../src/files";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { oublierManifeste } from "@elpis/mcp";
 
 import { remplacerBase } from "../../../core/src/base";
 import { portTravailHote } from "../../../core/src/ops/travail-hote";
 import { EcrivainZip, LecteurZip } from "../../../core/src/ops/zip-disque";
-import { BacTest, PYTHON } from "../../../../packages/fichiers/test/aides";
+import { BacTest, PYTHON } from "../files/aides";
 import { configTest, hoteTest, SVC } from "../aides";
 import type { HoteTest } from "../aides";
 import { portLibre } from "./aides-python";

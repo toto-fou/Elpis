@@ -13,14 +13,14 @@ import { composer as composerCore, creerApp, Journal } from "@elpis/core";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { AgentClient } from "@elpis/fichiers";
+import { AgentClient } from "../../src/files";
 import { oublierManifeste } from "@elpis/mcp";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { remplacerBase } from "../../../core/src/base";
 import { injectionsNavigateurBac } from "../../src/mcp/browser/bac";
-import { BacTest, PYTHON } from "@elpis/fichiers/test";
+import { BacTest, PYTHON } from "../files/aides";
 import { configTest, hoteTest, SVC } from "../aides";
 import type { HoteTest } from "../aides";
 

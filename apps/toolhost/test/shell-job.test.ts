@@ -5,13 +5,13 @@ import { createServer } from "node:net";
 import path from "node:path";
 
 import type { Dict } from "@elpis/common";
-import { AgentClient } from "@elpis/fichiers";
+import { AgentClient } from "../src/files";
 import { ouvrirEnMemoire, ServeurOutils } from "@elpis/mcp-tools";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { BacTest, dossierTemporaire, PYTHON } from "../../../packages/fichiers/test/aides";
+import { BacTest, dossierTemporaire, PYTHON } from "./files/aides";
 import { creerAppToolhost } from "../src/app";
 import { appuisParDefaut, outilsShell } from "../src/mcp/shell/outil";
 import type { AppuisShell } from "../src/mcp/shell/outil";

@@ -4,7 +4,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 import { erreurAgent } from "@elpis/sandbox";
-import { AgentError, RelayRefused } from "@elpis/fichiers";
+import { RelayRefused } from "@elpis/sandbox/shared";
+import { AgentError } from "../src/files";
 import { describe, expect, it } from "vitest";
 
 import { agentEnAnglais, enAnglais, strErreurAnglais } from "../src/mcp/anglais";

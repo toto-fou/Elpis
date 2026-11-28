@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/test/git-fake-host.ts — the Git routes on a fake sandbox agent: scripted stat and git replies, every call recorded, no process and no container. */
-import { GitResult } from "@elpis/fichiers";
-import type { AgentClient } from "@elpis/fichiers";
+import { GitResult } from "../src/files";
+import type { AgentClient } from "../src/files";
 import type { FastifyInstance } from "fastify";
 
 import { creerAppToolhost } from "../src/app";

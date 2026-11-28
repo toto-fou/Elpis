@@ -4,7 +4,7 @@ import type { Readable, Writable } from "node:stream";
 
 import { arreterReadinessCache, definirFabriqueAgent } from "@elpis/sandbox";
 import { rechargerConfig } from "@elpis/config";
-import { AgentClient } from "@elpis/fichiers";
+import { AgentClient } from "./files";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { Agent } from "undici";
 

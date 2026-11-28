@@ -5,7 +5,7 @@ import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 
 import { brancherJournal, journalStderr } from "@elpis/common";
-import { credential } from "@elpis/fichiers";
+import { credential } from "../src/files";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ClientRappel } from "../src/rappel";

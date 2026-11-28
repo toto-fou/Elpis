@@ -14,7 +14,7 @@ import path from "node:path";
 
 import type { Dict } from "@elpis/common";
 import { compilerSchema, meilleureErreur } from "@elpis/mcp";
-import { AgentClient, AgentError, fileEntry } from "@elpis/fichiers";
+import { AgentClient, AgentError, fileEntry } from "../src/files";
 import { construireTable, ouvrirEnMemoire, ServeurOutils, VerificateurJetons } from "@elpis/mcp-tools";
 import type { Golden } from "@elpis/mcp-tools";
 import goldenFs from "../src/mcp/fs/fs.golden.json" with { type: "json" };
@@ -22,7 +22,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ClientMcpHttp, pickToolPayload } from "../../core/src/tools/mcp/clients";
-import { BacTest, dossierTemporaire, PYTHON } from "../../../packages/fichiers/test/aides";
+import { BacTest, dossierTemporaire, PYTHON } from "./files/aides";
 import { demarrerTs } from "../../../packages/mcp-tools/test/differentiel";
 import { Espace, installerFabriqueEspace } from "../src/mcp/espace";
 import { errAgent, ERREURS_AGENT, INJOIGNABLE, typeAffiche } from "../src/mcp/fs/acces";

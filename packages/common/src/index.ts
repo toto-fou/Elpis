@@ -171,6 +171,7 @@ export type { AdresseIp, Reseau } from "./adresse-ip";
 export { sansFormule } from "./csv";
 export { bestEffort, bestEffortDetached, isErrno, resetWarnThrottle, warnThrottled } from "./errors";
 export { readEach, readOne } from "./read-items";
+export { warnNameOnly, warnUnlessMissing } from "./trace";
 export { safeSlice, trimChars, trimEndChars, trimStartChars } from "./text-slicing";
 export { decimalFromText, integerFromText } from "./number-text";
 export { fixedText, generalText } from "./number-format";

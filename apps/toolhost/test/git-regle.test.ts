@@ -7,14 +7,14 @@ import { configBacDepuis, profilParId } from "@elpis/sandbox";
 import type { ProfilReseau } from "@elpis/sandbox";
 import { executorsSection } from "@elpis/sandbox/test";
 import type { Dict } from "@elpis/common";
-import { AgentClient, arreterRelais } from "@elpis/fichiers";
+import { AgentClient, arreterRelais } from "../src/files";
 import { ouvrirEnMemoire, ServeurOutils } from "@elpis/mcp-tools";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { BacTest, dossierTemporaire, PYTHON } from "../../../packages/fichiers/test/aides";
-import { demarrerAmont, git, JETON } from "../../../packages/fichiers/test/amont-git";
-import type { Amont } from "../../../packages/fichiers/test/amont-git";
+import { BacTest, dossierTemporaire, PYTHON } from "./files/aides";
+import { demarrerAmont, git, JETON } from "./files/amont-git";
+import type { Amont } from "./files/amont-git";
 import { brancherRappelProfil, Espace, installerFabriqueEspace } from "../src/mcp/espace";
 import { familleGit } from "../src/mcp/git/famille";
 import type { RappelGit } from "../src/mcp/git/famille";

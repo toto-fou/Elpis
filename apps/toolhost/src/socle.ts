@@ -9,7 +9,7 @@ import type { FastifyReply } from "fastify";
 import type { Famille } from "./app";
 import { publicDict } from "./config";
 import type { ToolhostConfig } from "./config";
-import { currentSession, startSession } from "@elpis/fichiers";
+import { currentSession, startSession } from "./files";
 import { endpointsView, exportMcpServers } from "./manifeste";
 import type { CommandeStdio, VueHote } from "./manifeste";
 import type { ServiceNatif } from "./mcp/natives";

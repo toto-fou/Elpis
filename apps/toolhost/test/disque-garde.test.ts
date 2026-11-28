@@ -5,12 +5,12 @@ import path from "node:path";
 
 import type { Dict } from "@elpis/common";
 import { surchargerConfig } from "@elpis/config";
-import { AgentClient } from "@elpis/fichiers";
+import { AgentClient } from "../src/files";
 import { ouvrirEnMemoire, ServeurOutils } from "@elpis/mcp-tools";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { BacTest, dossierTemporaire, PYTHON } from "../../../packages/fichiers/test/aides";
+import { BacTest, dossierTemporaire, PYTHON } from "./files/aides";
 import { RAPPEL_ABSENT } from "../src/files/commun";
 import { ATTENTE_DISQUE_MS, gardeDisque } from "../src/mcp/disque";
 import type { GardeDisque } from "../src/mcp/disque";

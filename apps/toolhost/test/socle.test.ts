@@ -11,7 +11,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import type { Famille } from "../src/app";
 import { creerAppToolhost } from "../src/app";
 import { composer } from "../src/composition";
-import { AgentClient, currentSession } from "@elpis/fichiers";
+import { AgentClient, currentSession } from "../src/files";
 import {
   configTest,
   dossierTemporaire,

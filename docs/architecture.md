@@ -2452,7 +2452,7 @@ Settings › Secrets › Git accounts (`/api/git/connectors`). Providers: `githu
 - **Anti-SSRF** (`packages/security/src/ssrf.ts`, `apps/core/src/git/garde.ts`)
   on remote URLs.
 - Authentication is added by the host's Git relay
-  (`packages/fichiers/src/relais-git.ts`) — no credential enters the
+  (`apps/toolhost/src/files/relais-git.ts`) — no credential enters the
   sandbox.
 
 ### LLM connector and image engine keys

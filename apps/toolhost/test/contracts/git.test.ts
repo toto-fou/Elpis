@@ -6,13 +6,13 @@ import type { AddressInfo, Server } from "node:net";
 import { networkInterfaces } from "node:os";
 import path from "node:path";
 
-import { AgentClient, arreterRelais, oublierAnciensVus } from "@elpis/fichiers";
+import { AgentClient, arreterRelais, oublierAnciensVus } from "../../src/files";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { dossierTemporaire } from "../aides";
-import { BacTest, PYTHON } from "../../../../packages/fichiers/test/aides";
-import { demarrerAmont, git, JETON } from "../../../../packages/fichiers/test/amont-git";
-import type { Amont } from "../../../../packages/fichiers/test/amont-git";
+import { BacTest, PYTHON } from "../files/aides";
+import { demarrerAmont, git, JETON } from "../files/amont-git";
+import type { Amont } from "../files/amont-git";
 import { appelerHote, hoteTest, routesDuDomaine, verifierToolhost } from "./aides";
 import type { HoteTest } from "./aides";
 

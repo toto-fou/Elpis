@@ -304,7 +304,7 @@ short, a change must never:
   invariants (lock, cancellation, recording) and the order of NDJSON
   events;
 - touch the content of `/work` from the host: everything goes through the
-  sandbox agent (`@elpis/sandbox`, `@elpis/fichiers`); a host `open`, `readdir`, `rm` or
+  sandbox agent (`@elpis/sandbox`, `apps/toolhost/src/files/`); a host `open`, `readdir`, `rm` or
   `chmod` on a path would follow links that the container can
   place at any time. The only exceptions (creation of `P/work`,
   usage, last activity, account deletion) go through the

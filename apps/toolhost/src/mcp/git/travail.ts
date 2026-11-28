@@ -2,8 +2,8 @@
 /** apps/toolhost/src/mcp/git/travail.ts — outils d'intention de git_tools.py : git_inspect, git_start_work, git_commit, git_submit (push par le relais, PR ouverte par le core), git_abandon. */
 import type { Dict } from "@elpis/common";
 import { BLANC_PY, reprPy, splitlinesPy, strPy, warnThrottled, safeSlice } from "@elpis/common";
-import { RelayRefused } from "@elpis/fichiers";
-import type { CompteRappel } from "@elpis/fichiers";
+import { RelayRefused } from "@elpis/sandbox/shared";
+import type { CompteRappel } from "../../files";
 import { ok } from "@elpis/mcp-tools";
 
 import { enAnglais } from "../anglais";

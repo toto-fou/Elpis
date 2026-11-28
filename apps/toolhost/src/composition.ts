@@ -12,7 +12,7 @@ import {
 import type { IpConteneurApercu } from "@elpis/sandbox";
 import { liveConfigValue } from "@elpis/config";
 import type { Base } from "@elpis/db";
-import { AgentClient, installerImportAncien } from "@elpis/fichiers";
+import { AgentClient, installerImportAncien } from "./files";
 import { commandeStdioHote } from "@elpis/mcp";
 import { Agent } from "undici";
 

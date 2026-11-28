@@ -3,12 +3,12 @@
 import { readFileSync } from "node:fs";
 
 import type { Dict } from "@elpis/common";
-import { AgentClient, AgentError } from "@elpis/fichiers";
+import { AgentClient, AgentError } from "../src/files";
 import { ouvrirEnMemoire, ServeurOutils } from "@elpis/mcp-tools";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { BacTest, dossierTemporaire } from "../../../packages/fichiers/test/aides";
+import { BacTest, dossierTemporaire } from "./files/aides";
 import { reglagesDetache } from "../src/mcp/shell/jobs/detache";
 import { reglagesShellJob } from "../src/mcp/shell/jobs/outil";
 import type { AppuisJobs } from "../src/mcp/shell/jobs/outil";

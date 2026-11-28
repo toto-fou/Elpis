@@ -6,10 +6,10 @@ import path from "node:path";
 
 import { oublierOccupations } from "@elpis/sandbox";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { AgentClient } from "@elpis/fichiers";
+import { AgentClient } from "../src/files";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { BacTest, PYTHON } from "@elpis/fichiers/test";
+import { BacTest, PYTHON } from "./files/aides";
 import { arreterFilsCalcul } from "../src/files/calcul-execution";
 import { plage } from "../src/reponse-agent";
 import { configTest, dossierTemporaire, entetes, hoteTest } from "./aides";

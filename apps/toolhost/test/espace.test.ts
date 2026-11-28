@@ -12,7 +12,7 @@ import {
   resetUserSandboxCache,
 } from "@elpis/sandbox";
 import { surchargerConfig } from "@elpis/config";
-import { AgentClient, fileEntry } from "@elpis/fichiers";
+import { AgentClient, fileEntry } from "../src/files";
 import { avecIdentite, creerIdentite } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -26,7 +26,7 @@ import {
   WorkChanges,
 } from "../src/mcp/changements";
 import { brancherRappelProfil, Espace, installerFabriqueEspace } from "../src/mcp/espace";
-import { BacTest, dossierTemporaire, PYTHON } from "../../../packages/fichiers/test/aides";
+import { BacTest, dossierTemporaire, PYTHON } from "./files/aides";
 
 let racine: string;
 let nettoyer: () => void;

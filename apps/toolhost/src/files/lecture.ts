@@ -1,16 +1,10 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/files/lecture.ts — routes de lecture de l'éditeur (routes_files.py) : arbre, quota, service et téléchargement des fichiers, recherche par nom ou contenu, archives, état des onglets, historique de session, texte d'un .docx. */
 import { estErreurAgent, PANNES_AGENT, sandboxUsageBytes } from "@elpis/sandbox";
-import {
-  arrondiPy,
-  estDict,
-  getPy,
-  guessTypePy,
-  HttpError,
-} from "@elpis/common";
+import { arrondiPy, estDict, getPy, guessTypePy, HttpError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { agentHttp, fileEntry, getBlob, sessionInfo, sha256Bytes } from "@elpis/fichiers";
-import type { AgentClient, GrepFound, GrepSummary, ReadStat } from "@elpis/fichiers";
+import { agentHttp, fileEntry, getBlob, sessionInfo, sha256Bytes } from ".";
+import type { AgentClient, GrepFound, GrepSummary, ReadStat } from ".";
 import { entrees, py } from "@elpis/http";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
@@ -190,7 +184,13 @@ async function verifierEtats(ctx: ContexteFichiers, uid: number, corps: unknown)
       if (e instanceof HttpError) continue;
       throw e;
     }
-    demandes.push({ path: p, rel, mtime: m, taille: typeof t === "number" && Number.isInteger(t) ? t : null, sha });
+    demandes.push({
+      path: p,
+      rel,
+      mtime: m,
+      taille: typeof t === "number" && Number.isInteger(t) ? t : null,
+      sha,
+    });
   }
   if (!demandes.length) return { stale: [], truncated };
   const agent = await agentDe(ctx, uid, "Vérification");
@@ -523,8 +523,7 @@ export function routesLecture(ctx: ContexteFichiers): DefinitionRoute[] {
       if (rel !== null) {
         const agent = await agentDe(ctx, uid, "Lecture");
         const st = await etatAgent(agent, rel, DOWNLOAD_SHA_MAX);
-        if (st.kind === "file")
-          courant = { exists: true, sha256: st.sha256, size: st.size, mtime: st.mtime };
+        if (st.kind === "file") courant = { exists: true, sha256: st.sha256, size: st.size, mtime: st.mtime };
       }
       ent["current"] = courant;
       return reponseJson(sansCache(r), ent);

@@ -19,7 +19,6 @@
     "@elpis/common": "*",
     "@elpis/config": "*",
     "@elpis/db": "*",
-    "@elpis/fichiers": "*",
     "@elpis/http": "*",
     "@elpis/images": "*",
     "@elpis/mcp": "*",

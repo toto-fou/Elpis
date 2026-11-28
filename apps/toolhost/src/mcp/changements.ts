@@ -12,8 +12,8 @@ import {
   shaOf,
   TOO_BIG,
   UNKNOWN,
-} from "@elpis/fichiers";
-import type { ContenuHistorique } from "@elpis/fichiers";
+} from "../files";
+import type { ContenuHistorique } from "../files";
 import { userIdFor } from "@elpis/security";
 
 import { Espace } from "./espace";

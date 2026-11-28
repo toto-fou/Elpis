@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { RAPPEL_ABSENT } from "../src/files/commun";
 import { alerteRemplissage, refusRemplissage, reglagesRemplissage } from "../src/files/quota";
 import { ATTENTE_DISQUE_MS, auPlus } from "../src/mcp/disque";
-import { dossierTemporaire } from "../../../packages/fichiers/test/aides";
+import { dossierTemporaire } from "./files/aides";
 
 const MIO = 1024 * 1024;
 const quota = (q: number | null | undefined) => ({ ...RAPPEL_ABSENT, quotaCompte: () => Promise.resolve(q) });

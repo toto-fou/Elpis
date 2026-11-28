@@ -21,7 +21,7 @@ import { estErreurAgent } from "@elpis/sandbox";
 import { estDict, journalDe, Utf8EncodeError, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
-import type { AgentClient, StatEntry } from "@elpis/fichiers";
+import type { AgentClient, StatEntry } from "../files";
 import { ErreurCheminBac, lexicalRel } from "@elpis/security";
 
 import { OFFICE_KINDS } from "../files/types";

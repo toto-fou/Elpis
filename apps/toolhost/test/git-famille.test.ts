@@ -5,16 +5,16 @@ import { networkInterfaces } from "node:os";
 import path from "node:path";
 
 import type { Dict } from "@elpis/common";
-import { AgentClient, arreterRelais, fileEntry } from "@elpis/fichiers";
+import { AgentClient, arreterRelais, fileEntry } from "../src/files";
 import { ouvrirEnMemoire, ServeurOutils } from "@elpis/mcp-tools";
 import type { Golden } from "@elpis/mcp-tools";
 import goldenGit from "../src/mcp/git/git.golden.json" with { type: "json" };
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { BacTest, dossierTemporaire, PYTHON } from "../../../packages/fichiers/test/aides";
-import { BASIC, demarrerAmont, git, JETON } from "../../../packages/fichiers/test/amont-git";
-import type { Amont } from "../../../packages/fichiers/test/amont-git";
+import { BacTest, dossierTemporaire, PYTHON } from "./files/aides";
+import { BASIC, demarrerAmont, git, JETON } from "./files/amont-git";
+import type { Amont } from "./files/amont-git";
 import { brancherRappelProfil, Espace, installerFabriqueEspace } from "../src/mcp/espace";
 import { errGit, intentionValide, slugIntention } from "../src/mcp/git/commun";
 import { familleGit } from "../src/mcp/git/famille";

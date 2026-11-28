@@ -3,8 +3,8 @@
 import { bacDuCompte } from "@elpis/sandbox";
 import { comparePointsDeCode } from "@elpis/common";
 import { envInt } from "@elpis/config";
-import { AgentClient, AgentError, parAgent as parAgentFichiers } from "@elpis/fichiers";
-import type { GrepFileHit, GrepHit, ListEntry, SourceGit, StatEntry } from "@elpis/fichiers";
+import { AgentClient, AgentError, parAgent as parAgentFichiers } from ".";
+import type { GrepFileHit, GrepHit, ListEntry, SourceGit, StatEntry } from ".";
 import type { FastifyReply } from "fastify";
 
 import { BAC_DU_COMPTE } from "../apercu-fichiers";

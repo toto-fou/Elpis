@@ -14,8 +14,9 @@ import {
   warnThrottled,
 } from "@elpis/common";
 import { config, parseJsonPy } from "@elpis/config";
-import { AgentError, RelayRefused } from "@elpis/fichiers";
-import type { CompteRappel, GitResult, SourceGit } from "@elpis/fichiers";
+import { RelayRefused } from "@elpis/sandbox/shared";
+import { AgentError } from "../../files";
+import type { CompteRappel, GitResult, SourceGit } from "../../files";
 import { err, ok } from "@elpis/mcp-tools";
 import type { ContexteAppel } from "@elpis/mcp-tools";
 import { current, lireSousAgent, userIdFor } from "@elpis/security";

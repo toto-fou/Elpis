@@ -3,7 +3,7 @@
 import { estErreurAgent } from "@elpis/sandbox";
 import { intPy, veritePy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import type { TOO_BIG } from "@elpis/fichiers";
+import type { TOO_BIG } from "../../files";
 import { getUsername, ok } from "@elpis/mcp-tools";
 import type { ContexteAppel } from "@elpis/mcp-tools";
 import { toContainer } from "@elpis/security";

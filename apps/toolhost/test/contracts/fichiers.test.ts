@@ -10,7 +10,7 @@ import { creerFauxDocker } from "@elpis/sandbox/test";
 import type { FauxDocker } from "@elpis/sandbox/test";
 import { ecrireZip } from "@elpis/common";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { AgentClient } from "@elpis/fichiers";
+import { AgentClient } from "../../src/files";
 import { interpreteurPython } from "@elpis/mcp";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { vi } from "vitest";
@@ -19,7 +19,7 @@ import { schemaDetailRefusEnregistrement } from "@elpis/contracts";
 import { attendreTachesOffice } from "../../src/office/apercu";
 import { arreterFilsCalcul } from "../../src/files/calcul-execution";
 import { configTest, dossierTemporaire } from "../aides";
-import { BacTest, PYTHON } from "../../../../packages/fichiers/test/aides";
+import { BacTest, PYTHON } from "../files/aides";
 import { appelerHote, hoteTest, routesDuDomaine, verifierToolhost } from "./aides";
 import type { HoteTest } from "./aides";
 

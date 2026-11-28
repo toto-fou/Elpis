@@ -52,7 +52,7 @@ links (`packages/security/src/confinement.ts`).
   `<user>/.elpis-agent/agent.sock`). The host opens the socket without
   following links and treats every response as untrusted: sizes and timeouts
   are bounded, and a host path is never taken from a response
-  (`@elpis/fichiers`, `packages/fichiers/src/agent.ts`).
+  (`apps/toolhost/src/files/agent.ts`).
 - Passive call (editor polling): does not restart a stopped container and
   does not count as sandbox activity.
 - `/v1` API: `hello`, `stat`, `read`, `list`, `grep`, `readmany`, `write`,
@@ -65,11 +65,11 @@ links (`packages/security/src/confinement.ts`).
 
 ## Git
 
-- `git` runs in the container (`packages/fichiers/src/git.ts`, through the
+- `git` runs in the container (`apps/toolhost/src/files/git.ts`, through the
   agent): sandbox UID, `HOME=/work`; for Elpis commands, no hooks, no
   monitor, no signing, no credential prompt; the default identity is
   "Elpis", which the user's configuration overrides.
-- Network (`packages/fichiers/src/relais-git.ts`):
+- Network (`apps/toolhost/src/files/relais-git.ts`):
   - each app process listens on `user_sandboxes/.elpis-relay/<pid>.sock`, a
     folder mounted read-only at `/run/elpis-relay`;
   - an Elpis network operation receives a ticket (a random token kept in

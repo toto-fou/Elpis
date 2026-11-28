@@ -4,7 +4,7 @@ import { writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import type { AgentClient } from "@elpis/fichiers";
+import type { AgentClient } from "../src/files";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { configTest, dossierTemporaire, entetes, hoteTest } from "./aides";

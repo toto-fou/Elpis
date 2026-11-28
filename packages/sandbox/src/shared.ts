@@ -32,3 +32,6 @@ export {
 } from "./suppression";
 export { oublierOccupations, sandboxUsageBytes, tailleBac } from "./occupation";
 export type { ProfilReseau } from "./profils";
+export { cleServeurGit, regleCouvre, regleDuProfil } from "./regle-git";
+export type { PorteeGit, RegleGit } from "./regle-git";
+export { amont, RelayRefused } from "./url-depot";

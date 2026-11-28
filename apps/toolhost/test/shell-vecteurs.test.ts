@@ -182,7 +182,7 @@ function bacDuScenario(sc: Brut, journal: unknown[]): BacShell {
     archive: async () => {
       throw new Error("inutile");
     },
-    extract: async () => ({}),
+    extract: async () => ({ files: 0, bytes: 0, conflicts: 0, conflict_paths: [] }),
     stat: async () => [],
     changesBegin: async () => ({}),
     changesEnd: async () => [[], {}],

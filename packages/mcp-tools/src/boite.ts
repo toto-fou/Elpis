@@ -1,46 +1,27 @@
 // SPDX-License-Identifier: MIT
-/** packages/mcp-tools/src/boite.ts — boîte à outils commune des familles (llm_core/tools/_toolkit.py) : enveloppes, coupes, tolérance d'entrée, identité, battement, politique. */
-import { opendirSync, statSync } from "node:fs";
-
+/** packages/mcp-tools/src/boite.ts — boîte à outils commune des familles (llm_core/tools/_toolkit.py) : enveloppes, coupes, tolérance d'entrée, identité, battement. */
 import {
   arrondiPy,
   casefoldPy,
-  comparePointsDeCode,
   ErreurJsonPy,
-  ErreurPython,
   estDict,
-  floatPy,
   fnmatchPy,
-  intPy,
   pyJsonLoads,
-  reprPy,
   safeSlice,
   sansAccentsPy,
-  splitlinesPy,
   strPy,
-  veritePy,
-  warnThrottled,
   trimChars,
+  warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { pyJoin, realpathPy, safeSandboxName } from "@elpis/config";
+import { envFloat, envInt, safeSandboxName } from "@elpis/config";
+import { metaText } from "@elpis/mcp";
 
-import { warnUnlessAbsent } from "./absence";
 import { getAccessToken } from "./contexte";
 import type { ContexteAppel } from "./contexte";
 
-/** `_env_int` : entier ≥ 1 lu dans l'environnement, défaut si illisible. */
-function entierEnv(nom: string, defaut: number): number {
-  try {
-    return Math.max(1, intPy((process.env[nom] ?? "").trim() || defaut));
-  } catch (e) {
-    warnThrottled(`[mcp] ${nom} unreadable, default used`, e);
-    return defaut;
-  }
-}
-
-export const TEXT_BUDGET = entierEnv("TOOL_TEXT_BUDGET", 6000);
-export const LIST_BUDGET = entierEnv("TOOL_LIST_BUDGET", 50);
+/** `TOOL_TEXT_BUDGET`: characters a tool text keeps (at least 1; unset or unreadable: 6000, with a warning when unreadable). */
+const TEXT_BUDGET = Math.max(1, envInt(process.env, "TOOL_TEXT_BUDGET") ?? 6000);
 
 export function ok(champs: Dict = {}): Dict {
   return { ok: true, ...champs };
@@ -64,15 +45,23 @@ export function brancherSurchargesErreurs(f: ((code: string) => unknown) | null)
 export function err(code: string, message: string, options: OptionsErr = {}): Dict {
   const { fix, next_action: suite, retryable, ...contexte } = options;
   const e: Dict = { ok: false, error: code, message };
-  if (veritePy(fix)) e["fix"] = fix;
-  if (veritePy(suite)) e["next_action"] = suite;
+  if (fix) e["fix"] = fix;
+  if (suite) e["next_action"] = suite;
   if (retryable) e["retryable"] = true;
   for (const [k, v] of Object.entries(contexte)) e[k] = v;
   try {
     const ov = surchargesErreurs?.(code);
     if (estDict(ov)) {
-      if (veritePy(ov["message"])) e["message"] = ov["message"];
-      if (veritePy(ov["fix"])) e["fix"] = ov["fix"];
+      for (const champ of ["message", "fix"] as const) {
+        const v = ov[champ];
+        if (typeof v === "string") {
+          if (v !== "") e[champ] = v;
+        } else if (v !== undefined && v !== null)
+          warnThrottled(
+            `[mcp] error text override ${code}.${champ} is not text, original text kept`,
+            new Error(champ),
+          );
+      }
     }
   } catch (e) {
     warnThrottled("[mcp] error text override failed, original text kept", e);
@@ -82,12 +71,10 @@ export function err(code: string, message: string, options: OptionsErr = {}): Di
 
 /** Cuts a text in UTF-16 units, never inside a surrogate pair, and says how much was left out. */
 export function clipText(
-  texte: unknown,
+  full: string,
   maxChars: number | null = null,
   options: { label?: string } = {},
 ): string {
-  if (texte === null || texte === undefined) return "";
-  const full = strPy(texte);
   const limite = maxChars ?? TEXT_BUDGET;
   if (full.length <= limite) return full;
   const kept = safeSlice(full, 0, limite);
@@ -96,41 +83,6 @@ export function clipText(
     `\n…[${options.label ?? "content"} truncated: ${full.length - kept.length} characters omitted out of ` +
     `${full.length} — narrow the query (range, filter) to see the rest]`
   );
-}
-
-/** Garde le début et la fin d'une longue sortie, le milieu est remplacé par un repère. */
-export function headTail(
-  texte: unknown,
-  options: { headLines?: number; tailLines?: number; label?: string } = {},
-): string {
-  if (texte === null || texte === undefined) return "";
-  const tete = options.headLines ?? 40;
-  const queue = options.tailLines ?? 20;
-  const lignes = splitlinesPy(strPy(texte));
-  if (lignes.length <= tete + queue) return strPy(texte);
-  const omises = lignes.length - tete - queue;
-  return [
-    ...lignes.slice(0, tete),
-    `…[${options.label ?? "output"}: ${omises} middle lines omitted out of ${lignes.length}]`,
-    ...lignes.slice(-queue),
-  ].join("\n");
-}
-
-/** Enveloppe de pagination commune : fenêtre, total, décalage, limite et décalage suivant. */
-export function page<T>(items: readonly T[], options: { offset?: unknown; limit?: unknown } = {}): Dict {
-  const offset = Math.max(0, intPy(veritePy(options.offset) ? options.offset : 0));
-  const limit =
-    options.limit === null || options.limit === undefined ? LIST_BUDGET : Math.max(1, intPy(options.limit));
-  const total = items.length;
-  const encore = offset + limit < total;
-  return {
-    items: items.slice(offset, offset + limit),
-    total,
-    offset,
-    limit,
-    has_more: encore,
-    next_offset: encore ? offset + limit : null,
-  };
 }
 
 const PAIRES_GUILLEMETS: readonly (readonly [string, string])[] = [
@@ -181,52 +133,32 @@ export function asList(v: unknown): unknown[] {
   return [v];
 }
 
-const normaliserChoix = (s: string): string => s.toLowerCase().replaceAll("-", "_").replaceAll(" ", "_");
-
-/** Une des `choix` (casse, tirets et espaces normalisés par défaut), sinon `defaut`. */
-export function asEnum(
-  v: unknown,
-  choix: Iterable<string>,
-  defaut: string | null = null,
-  options: { normalize?: boolean } = {},
-): string | null {
-  const liste = [...choix];
-  const s = unquote(v);
-  if (options.normalize ?? true) {
-    const norm = new Map<string, string>();
-    for (const c of liste) norm.set(normaliserChoix(c), c);
-    return norm.get(normaliserChoix(s)) ?? defaut;
-  }
-  return liste.includes(s) ? s : defaut;
-}
-
 export function safeUsername(username: string | null | undefined): string {
   return safeSandboxName(username);
 }
 
-export function safeChatId(chatId: unknown): string {
-  if (!veritePy(chatId)) return "default";
-  return strPy(chatId).replace(/[^A-Za-z0-9_-]/gu, "") || "default";
+function safeChatId(chatId: string): string {
+  return chatId.replace(/[^A-Za-z0-9_-]/gu, "") || "default";
 }
 
-/** `ctx.request_context.meta[field]` en texte, `null` s'il manque ou est vide. */
+/** `ctx.request_context.meta[field]` as text, `null` when missing or empty. */
 export function readMetaField(
   ctx: Pick<ContexteAppel, "meta"> | null | undefined,
   champ: string,
 ): string | null {
-  const meta = ctx?.meta;
-  if (!estDict(meta) || !Object.hasOwn(meta, champ)) return null;
-  const v = meta[champ];
-  return veritePy(v) ? strPy(v) : null;
+  return metaText(ctx?.meta, champ);
 }
 
-/** Compte lié au jeton Bearer d'un client externe ; `null` hors authentification et pour le jeton de service. */
+/** Account bound to the Bearer token of an external client; `null` without authentication and for the service token. */
 export function tokenIdentity(): string | null {
   const jeton = getAccessToken();
   if (jeton === null) return null;
-  if (veritePy(jeton.claims["trusted_meta"])) return null;
-  const u = veritePy(jeton.claims["username"]) ? jeton.claims["username"] : jeton.client_id;
-  return veritePy(u) ? strPy(u) : null;
+  if (jeton.claims.trusted_meta === true) return null;
+  const u =
+    jeton.claims.username !== undefined && jeton.claims.username !== ""
+      ? jeton.claims.username
+      : jeton.client_id;
+  return u === "" ? null : u;
 }
 
 /** Jeton client, puis `_meta.username` (client de confiance), puis l'argument hérité, puis `guest`. */
@@ -246,14 +178,10 @@ export const LIVE_LOGGER_HEARTBEAT = "elpis.heartbeat";
 export const LIVE_KIND_SHELL = "shell_output";
 export const LIVE_KIND_HEARTBEAT = "heartbeat";
 
+/** `ELPIS_TOOL_HEARTBEAT_S`: seconds between beats; set to the empty text it is 0 (no beat); unset or unreadable: 15. */
 function battementEnv(): number {
-  try {
-    const brut = process.env["ELPIS_TOOL_HEARTBEAT_S"] ?? "15";
-    return brut ? floatPy(brut) : 0;
-  } catch (e) {
-    warnThrottled("[mcp] ELPIS_TOOL_HEARTBEAT_S unreadable, 15 s used", e);
-    return 15;
-  }
+  if (process.env["ELPIS_TOOL_HEARTBEAT_S"] === "") return 0;
+  return envFloat(process.env, "ELPIS_TOOL_HEARTBEAT_S") ?? 15;
 }
 
 export const HEARTBEAT_S = battementEnv();
@@ -325,122 +253,6 @@ export class Heartbeat {
   }
 }
 
-export const POLICY_KEYS = ["timeout_s", "serial", "replay_safe", "prune", "deny_for"] as const;
-
-/** Arguments d'enregistrement d'un outil : `tags` (ensemble, trié), `meta`, `annotations`. */
-export interface KwOutil {
-  tags: string[];
-  meta: Dict;
-  annotations?: Dict;
-}
-
-export type Politique = Partial<Record<(typeof POLICY_KEYS)[number], unknown>> & Record<string, unknown>;
-
-/** Copie de `kw` avec `meta.policy` enrichi ; une clé inconnue lève `ValueError`. */
-export function withPolicy(kw: KwOutil, politique: Politique = {}): KwOutil {
-  const mauvaises = Object.keys(politique).filter((k) => !(POLICY_KEYS as readonly string[]).includes(k));
-  if (mauvaises.length > 0)
-    throw new ErreurPython("ValueError", `clé de politique inconnue : ${reprPy(mauvaises)}`);
-  const meta: Dict = { ...kw.meta };
-  const pol: Dict = estDict(meta["policy"]) ? { ...meta["policy"] } : {};
-  for (const [k, brut] of Object.entries(politique)) {
-    if (brut === null || brut === undefined) continue;
-    pol[k] =
-      k === "deny_for" ? [...new Set(iterable(brut).map((x) => strPy(x)))].sort(comparePointsDeCode) : brut;
-  }
-  if (Object.hasOwn(pol, "serial") && !Object.hasOwn(pol, "replay_safe"))
-    pol["replay_safe"] = !veritePy(pol["serial"]);
-  meta["policy"] = pol;
-  return { ...kw, meta };
-}
-
-/** `v or ()` itéré : liste, ensemble, ou caractères d'un texte. */
-function iterable(v: unknown): unknown[] {
-  if (typeof v === "string") return Array.from(v);
-  if (Array.isArray(v) || v instanceof Set) return [...(v as Iterable<unknown>)];
-  return [];
-}
-
-export type Categorie = Dict & { name: string };
-
-export function toolKw(categorie: Categorie, politique: Politique = {}): KwOutil {
-  const base: KwOutil = { tags: [categorie.name], meta: { category: categorie } };
-  return Object.keys(politique).length > 0 ? withPolicy(base, politique) : base;
-}
-
-interface Indices {
-  title?: string | null;
-  readOnly?: boolean;
-  destructive?: boolean;
-  idempotent?: boolean;
-  openWorld?: boolean;
-}
-
-function annote(categorie: Categorie, indices: Indices, politique: Politique): KwOutil {
-  const base = toolKw(categorie, politique);
-  const annotations: Dict = {
-    readOnlyHint: indices.readOnly ?? false,
-    destructiveHint: indices.destructive ?? false,
-    idempotentHint: indices.idempotent ?? false,
-    openWorldHint: indices.openWorld ?? false,
-  };
-  if (veritePy(indices.title)) annotations["title"] = indices.title;
-  return { ...base, annotations };
-}
-
-export function toolKwReadonly(
-  categorie: Categorie,
-  o: { title?: string | null } = {},
-  p: Politique = {},
-): KwOutil {
-  return annote(categorie, { title: o.title ?? null, readOnly: true, idempotent: true }, p);
-}
-
-export function toolKwDestructive(
-  categorie: Categorie,
-  o: { title?: string | null; openWorld?: boolean } = {},
-  p: Politique = {},
-): KwOutil {
-  return annote(categorie, { title: o.title ?? null, destructive: true, openWorld: o.openWorld ?? false }, p);
-}
-
-export function toolKwIdempotent(
-  categorie: Categorie,
-  o: { title?: string | null; openWorld?: boolean } = {},
-  p: Politique = {},
-): KwOutil {
-  return annote(categorie, { title: o.title ?? null, idempotent: true, openWorld: o.openWorld ?? false }, p);
-}
-
-export function toolKwMutating(
-  categorie: Categorie,
-  o: { title?: string | null; openWorld?: boolean } = {},
-  p: Politique = {},
-): KwOutil {
-  return annote(categorie, { title: o.title ?? null, openWorld: o.openWorld ?? false }, p);
-}
-
-export function toolKwOpenworld(
-  categorie: Categorie,
-  o: { title?: string | null; readOnly?: boolean; idempotent?: boolean } = {},
-  p: Politique = {},
-): KwOutil {
-  return annote(
-    categorie,
-    {
-      title: o.title ?? null,
-      readOnly: o.readOnly ?? false,
-      idempotent: o.idempotent ?? false,
-      openWorld: true,
-    },
-    p,
-  );
-}
-
-export function tagKw(categorie: Categorie): { tags: string[] } {
-  return { tags: [categorie.name] };
-}
-
 /** Glob d'un chemin relatif POSIX : sans `/` sur le nom à toute profondeur, sinon segment par segment avec `**`. */
 export function globMatch(rel: string, motif: string): boolean {
   if (!motif) return true;
@@ -471,64 +283,6 @@ export function globMatch(rel: string, motif: string): boolean {
 /** Forme canonique insensible aux accents et à la casse. */
 export function foldConfusable(s: string): string {
   return casefoldPy(sansAccentsPy(s));
-}
-
-/** Avertit si créer `cible` (sous `racine`) ajoute un voisin qui ne diffère que par les accents ou la casse. */
-export function unicodeTwinWarning(cible: string, racine: string, maxScan = 500): string | null {
-  let rel: string[];
-  try {
-    const c = realpathPy(cible);
-    const r = realpathPy(racine);
-    if (c !== r && !c.startsWith(r === "/" ? "/" : r + "/")) return null;
-    rel = c === r ? [] : c.slice(r === "/" ? 1 : r.length + 1).split("/");
-  } catch (e) {
-    warnUnlessAbsent("[mcp] twin check skipped, path unreadable", e);
-    return null;
-  }
-  const jumeaux: [string, string][] = [];
-  let parent = racine;
-  for (const comp of rel) {
-    const cur = pyJoin(parent, comp);
-    try {
-      if (!existe(cur) && estDossier(parent)) {
-        const pli = foldConfusable(comp);
-        const dossier = opendirSync(parent);
-        try {
-          for (let i = 0; i < maxScan; i++) {
-            const entree = dossier.readSync();
-            if (entree === null) break;
-            if (entree.name !== comp && foldConfusable(entree.name) === pli)
-              jumeaux.push([entree.name, comp]);
-          }
-        } finally {
-          dossier.closeSync();
-        }
-      }
-    } catch (e) {
-      warnUnlessAbsent("[mcp] twin scan interrupted, never blocking", e);
-    }
-    parent = cur;
-  }
-  return twinMessage(jumeaux);
-}
-
-function existe(p: string): boolean {
-  try {
-    statSync(p);
-    return true;
-  } catch (e) {
-    warnUnlessAbsent("[mcp] path not statable", e);
-    return false;
-  }
-}
-
-function estDossier(p: string): boolean {
-  try {
-    return statSync(p).isDirectory();
-  } catch (e) {
-    warnUnlessAbsent("[mcp] path not statable", e);
-    return false;
-  }
 }
 
 /** Avertissement pour des paires `(existant, nouveau)`, `null` sans paire. */

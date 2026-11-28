@@ -15,6 +15,7 @@ import {
   getUserGroups,
   getUsernameById,
   getUsersLite,
+  mustChangePassword,
   ipDuClient,
   dureeMaxSession,
   leverMinSession,
@@ -32,17 +33,7 @@ import {
   mandatairesDuJournal,
 } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons, Reseau } from "@elpis/auth";
-import {
-  bestEffort,
-  decoderUtf8Py,
-  ErreurPython,
-  HttpError,
-  intPy,
-  isErrno,
-  strPy,
-  veritePy,
-  warnThrottled,
-} from "@elpis/common";
+import { bestEffort, decoderUtf8Py, HttpError, isErrno, veritePy, warnThrottled } from "@elpis/common";
 import { config } from "@elpis/config";
 import type { Base } from "@elpis/db";
 import {
@@ -70,6 +61,7 @@ import {
   validerMotDePasse,
 } from "./aides";
 import { DebitConnexion } from "./debit-connexion";
+import { uidDeSession } from "./http-routes";
 import { ConnexionRefusee, etablirConnexion } from "./ouverture";
 import { ecrireReglages, lireReglages } from "./reglages";
 import { lireReglagesAuth } from "../identity/reglages";
@@ -303,21 +295,18 @@ export function creerFamilleComptes(dep: DependancesComptes): Famille {
         acces: "public",
         traiter: async (req, rep) => {
           void rep.headers(SANS_CACHE);
-          const brut = req.session.get("user_id");
-          if (!veritePy(brut)) return { logged_in: false };
-          let uid: number;
+          const uid = uidDeSession((key) => req.session.get(key));
+          if (uid === undefined || uid === null) return { logged_in: false };
           try {
-            uid = intPy(brut);
             if (!(await validerSession(req.session, uid, dependancesSession(dep.auth))).valide)
               return { logged_in: false };
           } catch (e) {
-            if (!(e instanceof ErreurPython))
-              warnThrottled("[auth] session status check failed, logged out", e);
+            warnThrottled("[auth] session status check failed, logged out", e);
             return { logged_in: false };
           }
           const ligne = await ligneUtilisateur(base, uid);
           if (!ligne) return { logged_in: false };
-          if (veritePy(ligne.must_change_pwd))
+          if (mustChangePassword(ligne.must_change_pwd))
             return { logged_in: false, must_change_password: true, id: ligne.id, username: ligne.username };
           return {
             logged_in: true,
@@ -471,7 +460,7 @@ export function creerFamilleComptes(dep: DependancesComptes): Famille {
           return {
             ok: true,
             is_admin: ligne ? [1, 2].includes(Number(ligne.is_admin)) : false,
-            must_change_password: veritePy(ligne?.must_change_pwd),
+            must_change_password: mustChangePassword(ligne?.must_change_pwd),
           };
         },
       },
@@ -482,19 +471,13 @@ export function creerFamilleComptes(dep: DependancesComptes): Famille {
         acces: "public",
         corps: { limite: 0, avant: () => false },
         traiter: async (req, rep) => {
-          let uid: number | null;
-          try {
-            const brut = req.session.get("user_id");
-            uid = brut === null || brut === undefined ? null : intPy(brut);
-          } catch {
-            uid = null;
-          }
+          const uid = uidDeSession((key) => req.session.get(key)) ?? null;
           const ua = entete(req, "user-agent") ?? null;
           try {
             const sid = req.session.get("_sid");
-            if (veritePy(sid)) {
+            if (typeof sid === "string" && sid !== "") {
               const exp = req.session.get("_exp");
-              await revoquerSid(base, strPy(sid), uid, maintenant(dep), typeof exp === "number" ? exp : 0);
+              await revoquerSid(base, sid, uid, maintenant(dep), typeof exp === "number" ? exp : 0);
             }
           } catch (e) {
             dep.journal.warn({ err: e }, "[auth] révocation de session au logout échouée");
@@ -502,8 +485,8 @@ export function creerFamilleComptes(dep: DependancesComptes): Famille {
           let logoutUrl: string | null = null;
           try {
             const sid = req.session.get("_sid");
-            if (veritePy(sid) && dep.finDeSessionSso !== undefined)
-              logoutUrl = await dep.finDeSessionSso(strPy(sid));
+            if (typeof sid === "string" && sid !== "" && dep.finDeSessionSso !== undefined)
+              logoutUrl = await dep.finDeSessionSso(sid);
           } catch (e) {
             dep.journal.warn({ err: e }, "[auth] fin de session SSO au logout échouée");
           }
@@ -550,7 +533,7 @@ export function creerFamilleComptes(dep: DependancesComptes): Famille {
             );
           if (!aMotDePasseLocal(moi)) refusGere();
           if (!veritePy(ancien)) {
-            if (!veritePy(moi.must_change_pwd))
+            if (!mustChangePassword(moi.must_change_pwd))
               refuser("missing_old_password", new HttpError(400, "Ancien mot de passe requis"));
           } else if ((await verifyUser(base, String(moi.username), textePy(ancien))) === null) {
             refuser("bad_old_password", new HttpError(400, "Ancien mot de passe incorrect"));

@@ -5,7 +5,22 @@ import type { Reglages } from "./reglages";
 import { invalidateConfigCache, reinitialiserCaches } from "./vivant";
 
 export { bootConfigFile, bootRaw, config, racineDepot } from "./instance";
-export { decimalFromText, integerFromText, parseConfigFile, UNREADABLE } from "./config-file-schema";
+export {
+  absentWhenNull,
+  absentWhenUnset,
+  decimalFromText,
+  failClosed,
+  int,
+  integerFromText,
+  intOrUnset,
+  parseConfigFile,
+  parseJsonFile,
+  section,
+  textOrUnset,
+  UNREADABLE,
+  UNREADABLE_FORM,
+} from "./config-file-schema";
+export type { ConfigFallback } from "./config-file-schema";
 export {
   BUDGET_DEFAUTS,
   errorLabelOf,

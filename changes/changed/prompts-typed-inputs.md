@@ -1,0 +1,1 @@
+- The capability and attached-skill blocks of the system prompt take lists of text (active categories, skill identifiers); the bytes of the prompt are unchanged for every real input.

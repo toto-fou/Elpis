@@ -5,6 +5,7 @@ import { networkInterfaces } from "node:os";
 
 import { adresseIpOuNul, reseauPy } from "@elpis/common";
 import type { AdresseIp, Reseau } from "@elpis/common";
+import { parseConfigFile } from "@elpis/config";
 import type * as Config from "@elpis/config";
 import { describe, expect, it, vi } from "vitest";
 
@@ -12,13 +13,16 @@ import { hostAddresses, jugeRelaisBac } from "../src/url";
 import type { HoteNavigateur, ProfilRelais } from "../src/url";
 
 const vive = vi.hoisted(() => ({ valeur: [] as unknown, panne: false }));
-vi.mock("@elpis/config", async (original) => ({
-  ...(await original<typeof Config>()),
-  liveConfigValue: (chemin: string, defaut: unknown) => {
-    if (vive.panne) throw new Error("config unreadable");
-    return chemin === "browser.url_allowlist" ? vive.valeur : defaut;
-  },
-}));
+vi.mock("@elpis/config", async (original) => {
+  const real = await original<typeof Config>();
+  return {
+    ...real,
+    configFile: () => {
+      if (vive.panne) throw new Error("config unreadable");
+      return real.parseConfigFile({ browser: { url_allowlist: vive.valeur } }).file;
+    },
+  };
+});
 
 const hote: HoteNavigateur = {
   adresses: ["192.168.50.5", "2001:db8::5"]
@@ -45,7 +49,8 @@ const ouvert = (): ProfilRelais => ({
   ports: [],
 });
 const motif = async (nom: string, allowlist: unknown = []): Promise<string | null> => {
-  const v = await jugeRelaisBac(ouvert, { allowlist, hote, resoudre })(nom, 443);
+  const lue = parseConfigFile({ browser: { url_allowlist: allowlist } }).file.browser.url_allowlist;
+  const v = await jugeRelaisBac(ouvert, { allowlist: lue, hote, resoudre })(nom, 443);
   return v.ok ? null : v.motif;
 };
 

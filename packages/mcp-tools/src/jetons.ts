@@ -2,12 +2,13 @@
 /** packages/mcp-tools/src/jetons.ts — vérification Bearer du service d'outils : jeton de service (`trusted_meta`), jetons clients, jetons d'outils `ept_` (base puis introspection), délégation `dlg_`. */
 import { createHash, timingSafeEqual } from "node:crypto";
 
-import { intPy, journalDe, strPy, veritePy } from "@elpis/common";
-import type { Dict } from "@elpis/common";
+import { journalDe } from "@elpis/common";
 import { config } from "@elpis/config";
 import { DELEGATION_TOKEN_PREFIX, verifyDelegation } from "@elpis/mcp";
 
 import type { JetonAcces } from "./contexte";
+import { delegatedGrantSchema } from "./token-claims-schema";
+import type { DelegatedGrant, TokenClaims } from "./token-claims-schema";
 
 export const SCOPE_LOCAL_TOOLS = "local-tools";
 export const TOOLS_TOKEN_PREFIX = "ept_";
@@ -28,7 +29,7 @@ export type ResolveurJetonPersonnel = (jeton: string) => Promise<IdentiteJeton |
 /** `toolhost.client.introspect_token` : rappel vers `/api/internal/tokens/introspect` (hôte distant). */
 export interface PortIntrospection {
   readonly actif: boolean;
-  introspectToken(jeton: string): Promise<{ username: unknown; kind?: unknown; families?: unknown } | null>;
+  introspectToken(jeton: string): Promise<IdentiteJeton | null>;
 }
 
 /** `build_token_table` : jeton de service (`trusted_meta`) et jetons clients liés à un compte (familles éventuelles). */
@@ -36,13 +37,13 @@ export function construireTable(
   jetonService: string,
   jetonsClients: Readonly<Record<string, string>>,
   famillesParJeton: Readonly<Record<string, readonly string[]>> = {},
-): Map<string, Dict> {
-  const table = new Map<string, Dict>();
+): Map<string, TokenClaims> {
+  const table = new Map<string, TokenClaims>();
   if (jetonService)
     table.set(jetonService, { client_id: "elpis-app", scopes: [SCOPE_LOCAL_TOOLS], trusted_meta: true });
   for (const [jeton, compte] of Object.entries(jetonsClients)) {
     if (!jeton || !compte || jeton === jetonService) continue;
-    const claims: Dict = {
+    const claims: TokenClaims = {
       client_id: `ext:${compte}`,
       scopes: [SCOPE_LOCAL_TOOLS],
       username: compte,
@@ -84,34 +85,27 @@ export function chargerJetons(): {
 const empreinte = (s: string): Buffer => createHash("sha256").update(s, "utf8").digest();
 
 /** `delegated_access_token` : revendications qu'aurait eues le jeton du client, plus son id et `delegated`. */
-export function jetonDelegue(jeton: string, deleg: Dict): JetonAcces {
-  const compte = strPy(veritePy(deleg["sub"]) ? deleg["sub"] : "");
-  const type = strPy(veritePy(deleg["kind"]) ? deleg["kind"] : "");
-  const prefixe = type === "tools" ? TOOLS_CLIENT_PREFIX : `${type}:`;
-  const claims: Dict = {
-    username: compte,
-    trusted_meta: false,
-    client_kind: type,
-    delegated: true,
-    scopes: [SCOPE_LOCAL_TOOLS],
-  };
-  try {
-    claims["user_id"] = intPy(veritePy(deleg["uid"]) ? deleg["uid"] : 0);
-  } catch {
-    claims["user_id"] = 0;
-  }
-  claims["families"] = (Array.isArray(deleg["families"]) ? deleg["families"] : []).map((f) => strPy(f));
+export function jetonDelegue(jeton: string, deleg: DelegatedGrant): JetonAcces {
+  const prefixe = deleg.kind === "tools" ? TOOLS_CLIENT_PREFIX : `${deleg.kind}:`;
   return {
     token: jeton,
-    client_id: `${prefixe}${compte}`,
+    client_id: `${prefixe}${deleg.sub}`,
     scopes: [SCOPE_LOCAL_TOOLS],
     expires_at: null,
-    claims,
+    claims: {
+      username: deleg.sub,
+      trusted_meta: false,
+      client_kind: deleg.kind,
+      delegated: true,
+      scopes: [SCOPE_LOCAL_TOOLS],
+      user_id: deleg.uid,
+      families: [...deleg.families],
+    },
   };
 }
 
 export interface OptionsVerificateur {
-  readonly table: Map<string, Dict>;
+  readonly table: Map<string, TokenClaims>;
   readonly resoudre?: ResolveurJetonPersonnel | null;
   readonly introspection?: PortIntrospection | null;
   /** Horloge des délégations (secondes), pour les tests. */
@@ -120,7 +114,7 @@ export interface OptionsVerificateur {
 
 /** `AppTokenVerifier` : délégation, table statique (comparée en temps constant), puis jetons personnels (cache 15 s, 5 s si inconnu). */
 export class VerificateurJetons {
-  private readonly entrees: { empreinte: Buffer; claims: Dict }[];
+  private readonly entrees: { empreinte: Buffer; claims: TokenClaims }[];
   private readonly jetonService: string;
   private readonly resoudre: ResolveurJetonPersonnel | null;
   private readonly introspection: PortIntrospection | null;
@@ -129,16 +123,16 @@ export class VerificateurJetons {
 
   constructor(o: OptionsVerificateur) {
     this.entrees = [...o.table].map(([jeton, claims]) => ({ empreinte: empreinte(jeton), claims }));
-    this.jetonService = [...o.table].find(([, c]) => veritePy(c["trusted_meta"]))?.[0] ?? "";
+    this.jetonService = [...o.table].find(([, c]) => c.trusted_meta === true)?.[0] ?? "";
     this.resoudre = o.resoudre ?? null;
     this.introspection = o.introspection ?? null;
     this.maintenant = o.maintenant ?? null;
   }
 
   /** Revendications de la table pour `jeton`, toutes les entrées comparées (aucune fuite de position ni de longueur). */
-  private dansTable(jeton: string): Dict | null {
+  private dansTable(jeton: string): TokenClaims | null {
     const e = empreinte(jeton);
-    let trouve: Dict | null = null;
+    let trouve: TokenClaims | null = null;
     for (const entree of this.entrees) if (timingSafeEqual(entree.empreinte, e)) trouve = entree.claims;
     return trouve;
   }
@@ -154,7 +148,7 @@ export class VerificateurJetons {
       journalDe("outils-mcp").warn(`vérification du jeton personnel impossible : ${String(e)}`);
       ident = null;
     }
-    if (ident !== null && !veritePy(ident.username)) ident = null;
+    if (ident !== null && ident.username === "") ident = null;
     this.cache.set(jeton, { ident, expire: t + (ident ? TTL_JETON_S : TTL_JETON_NEGATIF_S) });
     if (this.cache.size > 512)
       for (const [k] of [...this.cache].filter(([, v]) => v.expire <= t).slice(0, 256)) this.cache.delete(k);
@@ -169,14 +163,15 @@ export class VerificateurJetons {
         this.jetonService,
         this.maintenant ? { now: this.maintenant() } : {},
       );
-      return deleg ? jetonDelegue(jeton, deleg) : null;
+      const grant = delegatedGrantSchema.safeParse(deleg);
+      return grant.success ? jetonDelegue(jeton, grant.data) : null;
     }
     const claims = this.dansTable(jeton);
     if (claims !== null)
       return {
         token: jeton,
-        client_id: strPy(claims["client_id"]),
-        scopes: Array.isArray(claims["scopes"]) ? claims["scopes"].map((s) => strPy(s)) : [],
+        client_id: claims.client_id ?? "",
+        scopes: claims.scopes ?? [],
         expires_at: null,
         claims,
       };
@@ -185,14 +180,7 @@ export class VerificateurJetons {
     if (ident === null && this.introspection?.actif) {
       try {
         const d = await this.introspection.introspectToken(jeton);
-        ident =
-          d && typeof d.username === "string" && d.username.trim() !== ""
-            ? {
-                username: d.username,
-                kind: strPy(veritePy(d.kind) ? d.kind : ""),
-                families: (Array.isArray(d.families) ? d.families : []).map((f) => strPy(f)),
-              }
-            : null;
+        ident = d !== null && d.username.trim() !== "" ? d : null;
       } catch {
         ident = null;
       }
@@ -208,7 +196,7 @@ export class VerificateurJetons {
         username: compte,
         trusted_meta: false,
         client_kind: "tools",
-        families: ident.families.map((f) => f),
+        families: [...ident.families],
         scopes: [SCOPE_LOCAL_TOOLS],
       },
     };

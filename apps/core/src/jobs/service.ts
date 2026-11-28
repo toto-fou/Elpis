@@ -11,7 +11,7 @@ import {
   ligneUtilisateur,
 } from "@elpis/auth";
 import type { PorteFraicheur } from "@elpis/auth";
-import { bestEffort, estDict, HttpError, poserCle, pyJsonDumps } from "@elpis/common";
+import { bestEffort, estDict, HttpError, pyJsonDumps } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
 
@@ -1194,7 +1194,9 @@ export class ServiceJobs {
 
   /** `PUT /api/saved/chats/:chat_id/wake` ; coupé, un réveil en file est retiré ; réactivé, les événements en attente peuvent réveiller. */
   async poserReveil(uid: number, chatId: string, coupe: boolean): Promise<boolean> {
-    const ok = await mergeMetaJson(this.base, uid, chatId, (meta) => poserCle(meta, "wake_disabled", coupe));
+    const ok = await mergeMetaJson(this.base, uid, chatId, (meta) => {
+      meta["wake_disabled"] = coupe;
+    });
     if (ok && coupe) await this.retirerDeLaFile(uid, chatId, "wake_disabled");
     if (ok && !coupe) {
       this.vus.delete(cle(uid, chatId));

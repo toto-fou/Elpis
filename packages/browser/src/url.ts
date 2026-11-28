@@ -12,17 +12,13 @@ import {
   estNonSpecifieeIp,
   estReserveeIp,
   ipv4Mappee,
-  iterExige,
   reseauPy,
-  splitPy,
-  strPy,
   texteIp,
-  veritePy,
 } from "@elpis/common";
 import type { AdresseIp, Reseau } from "@elpis/common";
 import { PLAGES_LOCALES, PLAGES_METADONNEES } from "@elpis/sandbox/shared";
 import type { ProfilReseau } from "@elpis/sandbox/shared";
-import { liveConfigValue } from "@elpis/config";
+import { configFile, UNREADABLE } from "@elpis/config";
 import { hostAddresses } from "@elpis/security";
 import type { HoteMachine, Resolveur } from "@elpis/security";
 
@@ -50,8 +46,8 @@ export type HoteNavigateur = HoteMachine;
 export { hostAddresses };
 
 export interface OptionsGardeNavigateur {
-  /** Liste blanche du réseau local ; `null`/absente : `browser.url_allowlist`, relue à chaud. */
-  allowlist?: unknown;
+  /** Allowlist of the local network, as `browser.url_allowlist` reads; absent: that key, read live. */
+  allowlist?: readonly string[] | typeof UNREADABLE;
   hote?: HoteNavigateur;
   resoudre?: Resolveur;
 }
@@ -77,17 +73,13 @@ async function resoudreSysteme(nom: string): Promise<string[]> {
   return (await lookup(domainToASCII(nom) || nom, { all: true, order: "verbatim" })).map((r) => r.address);
 }
 
-/** `_liste_blanche` : texte séparé par blancs ou virgules, ou itérable ; réseaux, suffixes (`*.x`, `.x`) et noms exacts. */
-function listeBlanche(entrees: unknown): ListeBlanche {
-  const brut =
-    typeof entrees === "string"
-      ? splitPy(entrees.replaceAll(",", " "))
-      : iterExige(veritePy(entrees) ? entrees : []);
+/** Allowlist entries as networks, suffixes (`*.x`, `.x`) and exact names, in lower case. */
+function listeBlanche(entrees: readonly string[]): ListeBlanche {
   const hotes = new Set<string>();
   const suffixes: string[] = [];
   const reseaux: Reseau[] = [];
-  for (const e0 of brut) {
-    const e = (veritePy(e0) ? strPy(e0) : "").trim().toLowerCase();
+  for (const e0 of entrees) {
+    const e = e0.trim().toLowerCase();
     if (!e) continue;
     const r = reseauPy(e);
     if (r !== null) reseaux.push(r);
@@ -200,17 +192,18 @@ export function jugeRelaisBac(
         );
     }
     let allowlist = options.allowlist;
-    let illisible = false;
-    if (allowlist === undefined || allowlist === null) {
+    if (allowlist === undefined) {
       try {
-        allowlist = liveConfigValue("browser.url_allowlist", []) || [];
+        allowlist = configFile().browser.url_allowlist;
       } catch (e) {
         warnNameOnly("[browser] url allowlist unreadable, local networks refused", e);
-        allowlist = [];
-        illisible = true;
+        allowlist = UNREADABLE;
       }
     }
-    const liste = illisible ? { ...listeBlanche(allowlist), fermee: true } : listeBlanche(allowlist);
+    const liste =
+      allowlist === UNREADABLE
+        ? { hotes: new Set<string>(), suffixes: [], reseaux: [], fermee: true }
+        : listeBlanche(allowlist);
     const h = options.hote ?? (await hoteRecent());
     const reseauxProfil = p.ips
       .map((x) => (typeof x === "string" ? reseauPy(x) : null))

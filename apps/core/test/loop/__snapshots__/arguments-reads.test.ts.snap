@@ -1,0 +1,161 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`desktop loop detection signature > {"button":"left","query":"ok"} 1`] = `"desktop_act|query=ok,button=left|frame1"`;
+
+exports[`desktop loop detection signature > {"op":"click","id":5,"x":10,"y":20.5} 1`] = `"desktop_act|op=click,id=5,x=10,y=20.5|frame1"`;
+
+exports[`desktop loop detection signature > {"text":"a b","keys":"","label":null} 1`] = `"desktop_act|text=a b|frame1"`;
+
+exports[`desktop loop detection signature > {} 1`] = `"desktop_act||frame1"`;
+
+exports[`task batch bound reads the agent type > " web " 1`] = `3`;
+
+exports[`task batch bound reads the agent type > "" 1`] = `5`;
+
+exports[`task batch bound reads the agent type > "Web" 1`] = `5`;
+
+exports[`task batch bound reads the agent type > "explore" 1`] = `5`;
+
+exports[`task batch bound reads the agent type > "web" 1`] = `3`;
+
+exports[`task batch bound reads the agent type > 5 1`] = `5`;
+
+exports[`task batch bound reads the agent type > null 1`] = `5`;
+
+exports[`what the model sees for argument text that is no object > "text" 1`] = `
+[
+  "{"ok": false, "error": "invalid_argument", "message": "read_file: arguments: expected an object, got \\"text\\"", "fix": "Call read_file again with these arguments corrected."}",
+]
+`;
+
+exports[`what the model sees for argument text that is no object > [1,2] 1`] = `
+[
+  "{"ok": false, "error": "invalid_argument", "message": "read_file: arguments: expected an object, got [1,2]", "fix": "Call read_file again with these arguments corrected."}",
+]
+`;
+
+exports[`what the model sees for argument text that is no object > {bad 1`] = `
+[
+  "{"ok": false, "error": "invalid JSON arguments for 'read_file' (Expecting property name enclosed in double quotes: line 1 column 2 (char 1)) \\u2014 tool NOT executed; resend a valid JSON object (double quotes, no trailing comma)"}",
+]
+`;
+
+exports[`what the model sees for argument text that is no object > 5 1`] = `
+[
+  "{"ok": false, "error": "invalid_argument", "message": "read_file: arguments: expected an object, got 5", "fix": "Call read_file again with these arguments corrected."}",
+]
+`;
+
+exports[`what the model sees for argument text that is no object > null 1`] = `
+[
+  "{"ok": true, "ran": true}",
+]
+`;
+
+exports[`what the model sees for argument text that is no object > true 1`] = `
+[
+  "{"ok": false, "error": "invalid_argument", "message": "read_file: arguments: expected an object, got true", "fix": "Call read_file again with these arguments corrected."}",
+]
+`;
+
+exports[`write event extra: path, repo, dry run, final digest > edit_file {"filename":"b.txt"} 1`] = `
+{
+  "path": "b.txt",
+}
+`;
+
+exports[`write event extra: path, repo, dry run, final digest > git_write {"repo":"","path":"/x.py"} 1`] = `
+{
+  "path": "x.py",
+}
+`;
+
+exports[`write event extra: path, repo, dry run, final digest > git_write {"repo":"/work/r","path":"x.py"} 1`] = `
+{
+  "path": "r/x.py",
+}
+`;
+
+exports[`write event extra: path, repo, dry run, final digest > git_write {"repo":"r","path":"../x"} 1`] = `
+{
+  "path": "x",
+}
+`;
+
+exports[`write event extra: path, repo, dry run, final digest > git_write {"repo":"work","path":"x.py"} 1`] = `
+{
+  "path": "x.py",
+}
+`;
+
+exports[`write event extra: path, repo, dry run, final digest > read_file {"path":"a"} 1`] = `{}`;
+
+exports[`write event extra: path, repo, dry run, final digest > write_file {"path":""} 1`] = `{}`;
+
+exports[`write event extra: path, repo, dry run, final digest > write_file {"path":"a","dry_run":"1"} 1`] = `
+{
+  "dry_run": true,
+  "path": "a",
+}
+`;
+
+exports[`write event extra: path, repo, dry run, final digest > write_file {"path":"a","dry_run":"false"} 1`] = `
+{
+  "path": "a",
+}
+`;
+
+exports[`write event extra: path, repo, dry run, final digest > write_file {"path":"a","dry_run":"true"} 1`] = `
+{
+  "dry_run": true,
+  "path": "a",
+}
+`;
+
+exports[`write event extra: path, repo, dry run, final digest > write_file {"path":"a","dry_run":"yes"} 1`] = `
+{
+  "dry_run": true,
+  "path": "a",
+}
+`;
+
+exports[`write event extra: path, repo, dry run, final digest > write_file {"path":"a","dry_run":0} 1`] = `
+{
+  "path": "a",
+}
+`;
+
+exports[`write event extra: path, repo, dry run, final digest > write_file {"path":"a","dry_run":1} 1`] = `
+{
+  "dry_run": true,
+  "path": "a",
+}
+`;
+
+exports[`write event extra: path, repo, dry run, final digest > write_file {"path":"a","dry_run":false} 1`] = `
+{
+  "path": "a",
+}
+`;
+
+exports[`write event extra: path, repo, dry run, final digest > write_file {"path":"a","dry_run":null} 1`] = `
+{
+  "path": "a",
+}
+`;
+
+exports[`write event extra: path, repo, dry run, final digest > write_file {"path":"a","dry_run":true} 1`] = `
+{
+  "dry_run": true,
+  "path": "a",
+}
+`;
+
+exports[`write event extra: path, repo, dry run, final digest > write_file {"path":"a.txt"} 1`] = `
+{
+  "path": "a.txt",
+  "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+}
+`;
+
+exports[`write event extra: path, repo, dry run, final digest > write_file {"path":5} 1`] = `{}`;

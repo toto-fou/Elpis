@@ -11,21 +11,19 @@ import {
   getUsernameById,
   ligneUtilisateur,
   METHODES_MUTANTES,
+  mustChangePassword,
+  sessionUserIdSchema,
   validerSession,
 } from "@elpis/auth";
 import type { DependancesAuth } from "@elpis/auth";
 import {
   clesOrdonnees,
   encoderUtf8Py,
-  ErreurPython,
   estDict,
   getPy,
   HttpError,
-  intPy,
-  poserCle,
   pyJsonDumps,
   pyJsonLoads,
-  veritePy,
   warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
@@ -48,20 +46,16 @@ const SECTIONS_COMPTE: readonly string[] = ["welcome", "app_info", "login_page"]
 /** Copie réduite à `SECTIONS_COMPTE` : toute autre section, présente ou future, reste côté instance. */
 function sectionsCompte(cfg: Dict): Dict {
   const out: Dict = {};
-  for (const cle of clesOrdonnees(cfg)) if (SECTIONS_COMPTE.includes(cle)) poserCle(out, cle, cfg[cle]);
+  for (const cle of clesOrdonnees(cfg)) if (SECTIONS_COMPTE.includes(cle)) out[cle] = cfg[cle];
   return out;
 }
 
-/** `user_id` converti par `int()` ; `undefined` s'il manque, `null` si la conversion échoue. */
+/** The account id of a session (a positive whole number, as the `@elpis/auth` guard reads it): `undefined` when the session holds none, `null` when what it holds is not an account id. */
 export function uidDeSession(lire: (cle: string) => unknown): number | null | undefined {
   const v = lire("user_id");
   if (v === null || v === undefined) return undefined;
-  try {
-    return intPy(v);
-  } catch (e) {
-    if (!(e instanceof ErreurPython)) throw e;
-    return null;
-  }
+  const parsed = sessionUserIdSchema.safeParse(v);
+  return parsed.success ? parsed.data : null;
 }
 
 /** `_session_uid_any` : session valide (portes de deps.py) et, sur une écriture, mot de passe à jour (panne de base = 503) ; `null` sinon. */
@@ -78,7 +72,8 @@ export async function sessionUidAny(req: FastifyRequest, dep: DependancesAuth): 
     throw new HttpError(503, "Service momentanément indisponible, réessayez.");
   }
   const chemin = req.url.split("?")[0] ?? "";
-  if (ligne && veritePy(ligne.must_change_pwd) && !CHEMINS_SI_MOT_DE_PASSE_A_CHANGER.has(chemin)) return null;
+  if (ligne && mustChangePassword(ligne.must_change_pwd) && !CHEMINS_SI_MOT_DE_PASSE_A_CHANGER.has(chemin))
+    return null;
   return uid;
 }
 
@@ -157,7 +152,7 @@ export function creerFamilleConfig(dep: DependancesConfig): Famille {
     const connu = connectes.get(req);
     if (connu !== undefined) return connu;
     const uid = await uidSession(req);
-    if (uid === null || !veritePy(await nomDe(uid))) throw new HttpError(401, "not logged in");
+    if (uid === null || !(await nomDe(uid))) throw new HttpError(401, "not logged in");
     connectes.set(req, uid);
     return uid;
   };
@@ -173,12 +168,12 @@ export function creerFamilleConfig(dep: DependancesConfig): Famille {
           const uid = await uidSession(req);
           const defaut = sectionsCompte(await vueConfigInstance());
           const username = await nomDe(uid);
-          if (uid === null || !veritePy(username)) throw new HttpError(401, "not logged in");
+          if (uid === null || !username) throw new HttpError(401, "not logged in");
           const chemin = cheminConfigCompte(dep.racine, uid);
           if (!(await existe(chemin))) ecrireJsonAtomique(chemin, defaut);
           const fichier = await lireJsonFichier(chemin);
           let cfgCompte: Dict = estDict(fichier) ? sectionsCompte(fichier) : {};
-          if (!veritePy(cfgCompte)) cfgCompte = defaut;
+          if (Object.keys(cfgCompte).length === 0) cfgCompte = defaut;
           return reponseJsonPy(
             rep,
             {

@@ -21,6 +21,7 @@ import { surchargerConfig } from "@elpis/config";
 import { initialiserBase, ouvrirBase } from "@elpis/db";
 import type { Base } from "@elpis/db";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { oublierManifeste } from "@elpis/mcp";
 
 import { remplacerBase } from "../../src/base";
 import { CycleDeVie } from "../../src/cycle";
@@ -30,7 +31,6 @@ import { brancherTravail, makeBackupZip, nettoyerTemporaires, portTravail } from
 import type { PortTravail } from "../../src/ops/sauvegarde";
 import { brancherTravailDesComptes, portTravailHote } from "../../src/ops/travail-hote";
 import { EcrivainZip, LecteurZip } from "../../src/ops/zip-disque";
-import { oublierHotes } from "../../src/relay/hotes";
 import { FauxToolhost, JETON } from "../relay/aides";
 
 let racine: string;
@@ -250,7 +250,7 @@ describe("flux de l'hôte d'outils", () => {
       JSON.stringify({ mcpServers: {}, sandboxHosts: { main: { url: hote.url, token: JETON } } }),
     );
     process.env["APP_MCP_MANIFEST"] = join(d, "mcp.json");
-    oublierHotes();
+    oublierManifeste();
     remplacerBase(base);
   });
 
@@ -259,7 +259,7 @@ describe("flux de l'hôte d'outils", () => {
     remplacerBase(undefined);
     if (manifesteAvant === undefined) delete process.env["APP_MCP_MANIFEST"];
     else process.env["APP_MCP_MANIFEST"] = manifesteAvant;
-    oublierHotes();
+    oublierManifeste();
     rmSync(d, { recursive: true, force: true });
   });
 

@@ -2,6 +2,8 @@
 /** apps/toolhost/src/mcp/fs/code/index.ts — code_intel.py : langage d'après l'extension, plans, symboles, définitions, références et résumé (Python par un analyseur TS, autres langages par les replis sans tree-sitter). */
 import type { Dict } from "@elpis/common";
 import { estAlnumPy, splitlinesPy, safeSlice } from "@elpis/common";
+import { isMap, isScalar, isSeq } from "yaml";
+import type { YAMLMap } from "yaml";
 
 import { compilePattern, escapeLiteral, matcher } from "../pattern";
 import { parseYamlDocuments, yamlValue } from "../yaml-read";
@@ -94,6 +96,7 @@ function documentsYaml(texte: string): unknown[] {
   }
   return docs.map((d) => {
     try {
+      if (isSeq(d.contents)) for (const item of d.contents.items) if (isMap(item)) markNames(item);
       return yamlValue(d);
     } catch (e) {
       if (e instanceof Error) throw new YamlRefuse(e.message, 1);
@@ -102,15 +105,58 @@ function documentsYaml(texte: string): unknown[] {
   });
 }
 
-/** `re.escape` n'accepte qu'une chaîne : une autre valeur lève comme Python. */
-function texteAEchapper(v: unknown): string {
+/** A number or boolean scalar of a name position, kept with its text as written in the file (the value alone would print `2.0` as `2`). */
+class SourceScalar {
+  readonly source: string;
+  readonly value: unknown;
+
+  constructor(source: string, value: unknown) {
+    this.source = source;
+    this.value = value;
+  }
+
+  toJSON(): SourceScalar {
+    return this;
+  }
+}
+
+function markScalar(node: unknown): void {
+  if (!isScalar(node) || typeof node.source !== "string") return;
+  if (typeof node.value === "number" || typeof node.value === "bigint" || typeof node.value === "boolean")
+    node.value = new SourceScalar(node.source, node.value);
+}
+
+const TASK_SECTIONS = ["pre_tasks", "tasks", "post_tasks", "handlers"];
+
+/** Marks the scalars the outline prints as names (`name:` values and non-text keys such as a module) of a play or task map, and of the tasks under a play. */
+function markNames(map: YAMLMap): void {
+  const sections: unknown[] = [];
+  for (const pair of map.items) {
+    const key = isScalar(pair.key) ? pair.key : null;
+    if (key === null) continue;
+    if (key.value === "name") markScalar(pair.value);
+    else if (typeof key.value !== "string") markScalar(key);
+    else if (TASK_SECTIONS.includes(key.value)) sections.push(pair.value);
+  }
+  for (const section of sections)
+    if (isSeq(section)) for (const item of section.items) if (isMap(item)) markNames(item);
+}
+
+/** Name of a YAML task or play as the outline shows it: a scalar as its text as written in the file. */
+function yamlNameText(v: unknown): string {
+  if (v instanceof SourceScalar) return v.source;
   if (typeof v === "string") return v;
-  const nom =
-    typeof v === "bigint" || typeof v === "number" ? "int" : v === true || v === false ? "bool" : "object";
-  throw new Error(`AttributeError: '${nom}' object has no attribute 'translate'`);
+  if (typeof v === "bigint" || typeof v === "number" || typeof v === "boolean") return String(v);
+  throw new TypeError("unsupported YAML name");
+}
+
+/** A name value that is not printed as a name (empty or zero) without its marker. */
+function unmarked(v: unknown): unknown {
+  return v instanceof SourceScalar ? v.source : v;
 }
 
 function vrai(v: unknown): boolean {
+  if (v instanceof SourceScalar) return vrai(v.value);
   if (v === null || v === undefined || v === false || v === "" || v === 0n || v === 0) return false;
   if (Array.isArray(v)) return v.length > 0;
   if (v instanceof Map) return v.size > 0;
@@ -123,10 +169,10 @@ function tachesYaml(texte: string, liste: unknown[], curseur: number, kind: stri
     if (!(t instanceof Map)) continue;
     const nomVal = vrai(t.get("name")) ? t.get("name") : "";
     const mod = vrai(moduleAnsible(t)) ? moduleAnsible(t) : "";
-    const tn = vrai(nomVal) ? nomVal : vrai(mod) ? mod : "<unnamed>";
+    const tn = vrai(nomVal) ? yamlNameText(nomVal) : vrai(mod) ? yamlNameText(mod) : "<unnamed>";
     let l: number;
-    if (vrai(nomVal)) l = localiserNom(texte, texteAEchapper(nomVal), curseur);
-    else if (vrai(mod)) l = localiserCle(texte, texteAEchapper(mod), curseur);
+    if (vrai(nomVal)) l = localiserNom(texte, yamlNameText(nomVal), curseur);
+    else if (vrai(mod)) l = localiserCle(texte, yamlNameText(mod), curseur);
     else l = curseur;
     curseur = l + 1;
     sortie.push({ kind, name: tn, line: l });
@@ -153,12 +199,16 @@ export function outlineYaml(texte: string): Dict[] {
         if (!(item instanceof Map)) return;
         if (item.has("hosts")) {
           const ligne = vrai(item.get("name"))
-            ? localiserNom(texte, texteAEchapper(item.get("name") || ""), curseur)
+            ? localiserNom(texte, yamlNameText(item.get("name") || ""), curseur)
             : localiserCle(texte, "hosts", curseur);
           curseur = ligne + 1;
           const play: Dict = {
             kind: "play",
-            name: item.has("name") ? item.get("name") : `<play #${pi + 1}>`,
+            name: item.has("name")
+              ? vrai(item.get("name"))
+                ? yamlNameText(item.get("name"))
+                : unmarked(item.get("name"))
+              : `<play #${pi + 1}>`,
             line: ligne,
           };
           const enfants: Dict[] = [];
@@ -176,10 +226,14 @@ export function outlineYaml(texte: string): Dict[] {
         } else {
           const nomVal = vrai(item.get("name")) ? item.get("name") : "";
           const mod = vrai(moduleAnsible(item)) ? moduleAnsible(item) : "";
-          const tn = vrai(nomVal) ? nomVal : vrai(mod) ? mod : `<task #${pi + 1}>`;
+          const tn = vrai(nomVal)
+            ? yamlNameText(nomVal)
+            : vrai(mod)
+              ? yamlNameText(mod)
+              : `<task #${pi + 1}>`;
           let l: number;
-          if (vrai(nomVal)) l = localiserNom(texte, texteAEchapper(nomVal), curseur);
-          else if (vrai(mod)) l = localiserCle(texte, texteAEchapper(mod), curseur);
+          if (vrai(nomVal)) l = localiserNom(texte, yamlNameText(nomVal), curseur);
+          else if (vrai(mod)) l = localiserCle(texte, yamlNameText(mod), curseur);
           else l = curseur;
           curseur = l + 1;
           items.push({ kind: "task", name: tn, line: l });

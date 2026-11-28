@@ -7,6 +7,7 @@ import path from "node:path";
 import { which } from "@elpis/sandbox";
 import {
   getPy,
+  encodeUtf8Strict,
   HttpError,
   isErrno,
   nomTypePy,
@@ -95,10 +96,10 @@ async function analyser(q: FastifyRequest): Promise<Dict> {
   if (ruff === null) return { diagnostics: [], error: "ruff not found on server" };
   try {
     if (typeof code !== "string") throw new Error(`'${nomTypePy(code)}' object has no attribute 'encode'`);
-    if (!code.isWellFormed()) throw new Error("'utf-8' codec can't encode character: surrogates not allowed");
+    const stdin = encodeUtf8Strict(code);
     const p = await executer(
       [ruff, "check", "--stdin-filename", nom, "--output-format", "json", "--select", "E,F,W,I", "-"],
-      Buffer.from(code, "utf-8"),
+      stdin,
       10,
     );
     if (p.delaiDepasse) throw new Error(`Command '${ruff}' timed out after 10 seconds`);
@@ -128,8 +129,7 @@ async function formater(q: FastifyRequest): Promise<Dict> {
   if (typeof code !== "string") throw new HttpError(400, "content (texte) requis");
   if (!nom.endsWith(".py") && !nom.endsWith(".pyi"))
     throw new HttpError(400, "Formatage disponible pour Python seulement");
-  if (!code.isWellFormed()) throw new Error("'utf-8' codec can't encode character: surrogates not allowed");
-  const octets = Buffer.from(code, "utf-8");
+  const octets = encodeUtf8Strict(code);
   if (octets.length > FORMAT_MAX_BYTES)
     throw new HttpError(413, "Fichier trop gros pour le formatage (2 Mo max)");
   const ruff = trouverRuff();

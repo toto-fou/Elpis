@@ -11,8 +11,9 @@ import { ErreurSource } from "../fs/code/jetons-py";
 import type { Jeton } from "../fs/code/jetons-py";
 import { lireModule } from "../fs/code/python";
 import { MAX_WALK } from "../fs/liste";
-import { depotSur, errGit, estErreurValeur, fichierDuDepot, strExc } from "./commun";
+import { depotSur, errGit, fichierDuDepot, strExc } from "./commun";
 import type { CompteGit } from "./commun";
+import { ToolRefusal } from "../../tool-refusal";
 import { redactedCause } from "../../redacted-cause";
 
 const RF_LIB_EXTENSIONS = new Set([".py", ".robot", ".resource"]);
@@ -571,7 +572,7 @@ export async function gitRf(c: CompteGit, a: ArgsRf): Promise<Dict> {
   try {
     return await rfDepot(c, (a.action || "").trim().toLowerCase(), a);
   } catch (e) {
-    if (estErreurValeur(e)) return errGit(e.message);
+    if (e instanceof ToolRefusal) return errGit(e.message);
     return errGit(`unexpected: ${strExc(e)}`);
   }
 }

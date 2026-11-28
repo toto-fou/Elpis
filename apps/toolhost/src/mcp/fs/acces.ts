@@ -4,15 +4,7 @@ import path from "node:path";
 
 import { estErreurAgent } from "@elpis/sandbox";
 import type { ErreurAgent } from "@elpis/sandbox";
-import {
-  comparePointsDeCode,
-  ErreurPython,
-  guessTypePy,
-  intPy,
-  veritePy,
-  warnThrottled,
-  safeSlice,
-} from "@elpis/common";
+import { comparePointsDeCode, guessTypePy, intPy, veritePy, warnThrottled, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import {
   AgentError,
@@ -29,6 +21,7 @@ import type { ContenuHistorique } from "@elpis/fichiers";
 import { unquote } from "@elpis/mcp-tools";
 import { lexicalRel, toContainer } from "@elpis/security";
 
+import { ToolRefusal } from "../../tool-refusal";
 import { agentEnAnglais } from "../anglais";
 import type { Espace } from "../espace";
 import { errFs, HASH_PERIME } from "./edition";
@@ -48,10 +41,10 @@ export type Etat = [Dict, Contenu, string];
 /** `_rel` : chemin du modèle relatif à /work, sans lire le disque (guillemets tolérés, contrôle, NUL et vide refusés). */
 export function relDe(racine: string, chemin: unknown, allowRoot = true): string {
   const p = unquote(chemin);
-  if (!p) throw new ErreurPython("ValueError", "path required");
-  if (p.includes("\0")) throw new ErreurPython("ValueError", "null byte in path");
+  if (!p) throw new ToolRefusal("path required");
+  if (p.includes("\0")) throw new ToolRefusal("null byte in path");
   for (const c of p)
-    if (c.charCodeAt(0) < 32 && c !== "\t") throw new ErreurPython("ValueError", "control character in path");
+    if (c.charCodeAt(0) < 32 && c !== "\t") throw new ToolRefusal("control character in path");
   return lexicalRel(racine, p, { allowRoot });
 }
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/git/ecriture.ts — `git_write` (git_tools.py) : écrire ou remplacer dans un fichier de dépôt par l'agent du bac, sous le verrou partagé avec l'éditeur et fs, historique de session et `files_changed`. */
 import type { Dict } from "@elpis/common";
-import { intPy, warnThrottled } from "@elpis/common";
+import { intPy, Utf8EncodeError, warnThrottled } from "@elpis/common";
 import { AgentError, MAX_FILE, TOO_BIG } from "@elpis/fichiers";
 import type { ContenuHistorique } from "@elpis/fichiers";
 import { ok } from "@elpis/mcp-tools";
@@ -13,18 +13,10 @@ import { verifierRegexSure } from "../fs/edition";
 import { compilePattern, PatternError } from "../fs/pattern";
 import type { ModelPattern } from "../fs/pattern";
 import { statsDiff } from "../fs/texte";
-import {
-  depotSur,
-  erreurValeur,
-  errGit,
-  estErreurValeur,
-  fichierDuDepot,
-  MAX_FILE_READ,
-  MAX_FILE_WRITE,
-  strExc,
-} from "./commun";
+import { depotSur, errGit, fichierDuDepot, MAX_FILE_READ, MAX_FILE_WRITE, strExc } from "./commun";
 import type { CompteGit } from "./commun";
-import { ErreurFichierGit, octetsSous } from "./requete";
+import { octetsSous } from "./requete";
+import { ToolRefusal } from "../../tool-refusal";
 import { redactedCause } from "../../redacted-cause";
 
 export interface ArgsEcritureGit {
@@ -46,7 +38,7 @@ export function octetsRemplaces(s: string): Buffer {
   return Buffer.from(s.replace(DEMI_PAIRE, "?"), "utf-8");
 }
 
-/** `len(s.encode())` : UTF-8 strict, `UnicodeEncodeError` (ValueError) du Python sur une demi-paire isolée. */
+/** `len(s.encode())`: strict UTF-8 length; a lone surrogate gives a `Utf8EncodeError` with its position. */
 function longueurStricte(s: string): number {
   const pos: number[] = [];
   let i = 0;
@@ -59,7 +51,7 @@ function longueurStricte(s: string): number {
     let fin = premier;
     while (pos.includes(fin + 1)) fin++;
     const code = [...s][premier]?.charCodeAt(0) ?? 0;
-    throw erreurValeur(
+    throw new Utf8EncodeError(
       fin === premier
         ? `'utf-8' codec can't encode character '\\u${code.toString(16)}' in position ${premier}: surrogates not allowed`
         : `'utf-8' codec can't encode characters in position ${premier}-${fin}: surrogates not allowed`,
@@ -74,7 +66,7 @@ async function texteExact(esp: Espace, rel: string): Promise<string> {
   try {
     return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(brut);
   } catch {
-    throw erreurValeur(
+    throw new ToolRefusal(
       "not_utf8: this file is not UTF-8 text — rewriting it would corrupt it; use execute_shell (iconv, sed) instead",
     );
   }
@@ -94,17 +86,17 @@ async function contenuHistorique(esp: Espace, rel: string): Promise<ContenuHisto
   }
 }
 
-/** `_write_atomic` : verrou de fichier partagé, mode du fichier remplacé conservé ; refus de l'agent → `ValueError(code)`. */
+/** `_write_atomic` : verrou de fichier partagé, mode du fichier remplacé conservé ; an agent refusal becomes a `ToolRefusal` carrying its code. */
 async function ecrireAtomique(esp: Espace, rel: string, contenu: string): Promise<void> {
   const b = octetsRemplaces(contenu);
-  if (b.length > MAX_FILE_WRITE) throw erreurValeur(`too_large: ${b.length}B`);
+  if (b.length > MAX_FILE_WRITE) throw new ToolRefusal(`too_large: ${b.length}B`);
   try {
     await avecVerrou(esp, rel, async () => {
       const mode = modeEcrit(await esp.stat(rel));
       await esp.ecrire(rel, b, { parents: true, ...(mode === undefined ? {} : { mode }) });
     });
   } catch (e) {
-    if (e instanceof AgentError) throw erreurValeur(e.code);
+    if (e instanceof AgentError) throw new ToolRefusal(e.code);
     throw e;
   }
 }
@@ -205,12 +197,12 @@ async function ecrireDepot(c: CompteGit, a: ArgsEcritureGit): Promise<Dict> {
   return errGit("unknown action", "Use: write|replace");
 }
 
-/** `git_write` : `ValueError`, fichier absent ou dossier → enveloppe de leur message ; toute autre panne → `unexpected: …`. */
+/** `git_write`: a `ToolRefusal` or `Utf8EncodeError` → enveloppe de leur message ; toute autre panne → `unexpected: …`. */
 export async function gitWrite(c: CompteGit, a: ArgsEcritureGit): Promise<Dict> {
   try {
     return await ecrireDepot(c, a);
   } catch (e) {
-    if (estErreurValeur(e) || e instanceof ErreurFichierGit) return errGit(e.message);
+    if (e instanceof ToolRefusal || e instanceof Utf8EncodeError) return errGit(e.message);
     return errGit(`unexpected: ${strExc(e)}`);
   }
 }

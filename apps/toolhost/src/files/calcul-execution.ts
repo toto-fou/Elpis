@@ -4,7 +4,9 @@ import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
 
-import { ErreurPython, HttpError } from "@elpis/common";
+import { HttpError } from "@elpis/common";
+
+import { ToolRefusal } from "../tool-refusal";
 
 import { parseTemplate } from "../mcp/fs/pattern";
 import type { ModelPattern } from "../mcp/fs/pattern";
@@ -90,7 +92,7 @@ export class SessionCalcul {
     this.w ??= this.demarrer();
     const w = this.w;
     if (w === null) {
-      if (requete.op === "regex") throw new ErreurPython("ValueError", REGEX_SANS_FIL);
+      if (requete.op === "regex") throw new ToolRefusal(REGEX_SANS_FIL);
       return Promise.resolve(traiter(requete));
     }
     vivantes.add(this);
@@ -145,9 +147,9 @@ export class SessionCalcul {
     return resultat(await this.executer({ op: "docx", donnees }, delaiMs), "docx");
   }
 
-  /** Recherche d'un motif compilé ; échéance dépassée : thread tué, `ValueError` lue par le modèle, et plus aucune recherche pour cet appel. */
+  /** Recherche d'un motif compilé ; échéance dépassée : thread tué, `ToolRefusal` lue par le modèle, et plus aucune recherche pour cet appel. */
   private async regex<T extends ResultatRegex>(motif: ModelPattern, action: ActionRegex): Promise<T> {
-    if (this.budgetRegex <= 0) throw new ErreurPython("ValueError", REGEX_LENTE);
+    if (this.budgetRegex <= 0) throw new ToolRefusal(REGEX_LENTE);
     const debut = Date.now();
     try {
       const delai = Math.min(delaiRegex, this.budgetRegex);
@@ -155,7 +157,7 @@ export class SessionCalcul {
     } catch (e) {
       if (!(e instanceof DelaiCalcul)) throw e;
       this.budgetRegex = 0;
-      throw new ErreurPython("ValueError", REGEX_LENTE);
+      throw new ToolRefusal(REGEX_LENTE);
     } finally {
       this.budgetRegex -= Date.now() - debut;
     }

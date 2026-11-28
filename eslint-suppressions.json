@@ -434,7 +434,7 @@
   },
   "apps/core/src/git/http.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 3
     }
   },
   "apps/core/src/git/resolveur.ts": {
@@ -2239,16 +2239,6 @@
       "count": 2
     }
   },
-  "apps/toolhost/src/files/calcul-execution.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/toolhost/src/files/commun.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/toolhost/src/files/ecriture.ts": {
     "elpis/no-python-shim": {
       "count": 10
@@ -2351,7 +2341,7 @@
   },
   "apps/toolhost/src/mcp/fs/acces.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 3
     }
   },
   "apps/toolhost/src/mcp/fs/code/autres.ts": {
@@ -2376,7 +2366,7 @@
   },
   "apps/toolhost/src/mcp/fs/ecriture.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 2
     }
   },
   "apps/toolhost/src/mcp/fs/edition.ts": {
@@ -2421,7 +2411,7 @@
   },
   "apps/toolhost/src/mcp/git/commun.ts": {
     "elpis/no-python-shim": {
-      "count": 7
+      "count": 6
     }
   },
   "apps/toolhost/src/mcp/git/ecriture.ts": {
@@ -2491,7 +2481,7 @@
   },
   "apps/toolhost/src/office/apercu.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 4
     }
   },
   "apps/toolhost/src/office/archive.ts": {
@@ -2511,7 +2501,7 @@
   },
   "apps/toolhost/src/office/xlsx.ts": {
     "elpis/no-python-shim": {
-      "count": 7
+      "count": 6
     }
   },
   "apps/toolhost/src/porte.ts": {
@@ -2828,11 +2818,6 @@
       "count": 1
     },
     "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "apps/toolhost/test/securite-regex-sans-fil.test.ts": {
-    "elpis/no-python-shim": {
       "count": 1
     }
   },
@@ -3336,7 +3321,7 @@
   },
   "packages/config/test/brut.test.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 4
     }
   },
   "packages/config/test/vecteurs.test.ts": {

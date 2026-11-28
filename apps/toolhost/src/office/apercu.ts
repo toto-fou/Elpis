@@ -19,13 +19,13 @@ import path from "node:path";
 
 import { estErreurAgent } from "@elpis/sandbox";
 import {
-  ErreurPython,
   estDict,
   FlottantPy,
   journalDe,
   pyJsonDumps,
   pyJsonLoadsOctets,
   quotePy,
+  Utf8EncodeError,
   warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
@@ -259,8 +259,7 @@ function encoderSurrogateEscape(s: string): Buffer {
       }
     }
     if (c < 0xd800 || c > 0xdfff) continue;
-    if (c < 0xdc80 || c > 0xdcff)
-      throw new Error("'utf-8' codec can't encode character: surrogates not allowed");
+    if (c < 0xdc80 || c > 0xdcff) throw new Utf8EncodeError();
     morceaux.push(Buffer.from(s.slice(debut, i), "utf8"), Buffer.from([c - 0xdc00]));
     debut = i + 1;
   }
@@ -316,7 +315,7 @@ async function ouvrirZip(chemin: string): Promise<ArchiveOffice> {
     return await ArchiveOffice.ouvrir(chemin);
   } catch (e) {
     const type = (e as { type?: unknown }).type;
-    if (type === "NotImplementedError" || e instanceof ErreurPython) throw e;
+    if (type === "NotImplementedError") throw e;
     if (
       type === "BadZipFile" ||
       type === "UnicodeDecodeError" ||

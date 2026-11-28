@@ -20,14 +20,21 @@ const MULTI = new Set(["shift_jis", "sjis", "euc-jp", "gbk", "big5", "euc-kr", "
 /** Codecs Python que le port ne connaît pas (écart consigné : « unknown encoding »). */
 const ABSENTS = new Set(["utf_7"]);
 
+/** Test-only: the Python class name the recorded vectors give each codec failure. */
+const RECORDED_NAME = {
+  decode: "UnicodeDecodeError",
+  encode: "UnicodeEncodeError",
+  lookup: "LookupError",
+} as const;
+
 function dec(b: Buffer, enc: string, errors: "strict" | "replace"): Resultat {
   try {
     return { texte: decoderPy(b, enc, errors) };
   } catch (e) {
     if (!(e instanceof ErreurCodec)) throw e;
-    return e.name === "LookupError"
-      ? { erreur: e.name, message: e.message }
-      : { erreur: e.name, start: e.start ?? -1 };
+    return e.kind === "lookup"
+      ? { erreur: RECORDED_NAME[e.kind], message: e.message }
+      : { erreur: RECORDED_NAME[e.kind], start: e.start ?? -1 };
   }
 }
 
@@ -36,9 +43,9 @@ function enc(t: string, e: string): Resultat {
     return { hex: encoderPy(t, e).toString("hex") };
   } catch (x) {
     if (!(x instanceof ErreurCodec)) throw x;
-    return x.name === "LookupError"
-      ? { erreur: x.name, message: x.message }
-      : { erreur: x.name, start: x.start ?? -1, message: x.message };
+    return x.kind === "lookup"
+      ? { erreur: RECORDED_NAME[x.kind], message: x.message }
+      : { erreur: RECORDED_NAME[x.kind], start: x.start ?? -1, message: x.message };
   }
 }
 

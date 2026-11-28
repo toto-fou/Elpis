@@ -3,7 +3,7 @@
 import { spawn } from "node:child_process";
 
 import { estErreurAgent, which } from "@elpis/sandbox";
-import { estDict, ErreurPython, nomTypePy } from "@elpis/common";
+import { estDict } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { TOO_BIG } from "@elpis/fichiers";
 import { err, estContenuElide, getUsername, ok } from "@elpis/mcp-tools";
@@ -149,7 +149,7 @@ export async function essayerFormat(
 
 /** Message d'`encoding_mismatch` : position de l'octet ou du caractère fautif quand Python la connaît. */
 function position(e: ErreurCodec): number | null {
-  return e.name === "LookupError" ? null : e.start;
+  return e.kind === "lookup" ? null : e.start;
 }
 
 /** `write_file` : écriture atomique (write, append, b64), conventions gardées, verrou optimiste. */
@@ -366,13 +366,6 @@ export async function writeFile(a: WriteFileArguments, ctx: ContexteAppel): Prom
   }
 }
 
-/** `_apply_one_edit` sur un élément de lot : un non-dict lève l'AttributeError de `edit.get`. */
-async function appliquer(texte: string, ed: unknown, fil: SessionCalcul): Promise<[string, Dict]> {
-  if (!estDict(ed))
-    throw new ErreurPython("AttributeError", `'${nomTypePy(ed)}' object has no attribute 'get'`);
-  return appliquerEdition(texte, ed, fil);
-}
-
 const UNITAIRES = [
   "str_replace",
   "str_replace_ctx",
@@ -430,7 +423,7 @@ export async function editFile(a: EditFileArguments, ctx: ContexteAppel): Promis
     const fichierCrlf = crlf && lfSeuls === 0;
     const ancien = crlf ? brutTexte.replaceAll("\r\n", "\n") : brutTexte;
     const act = (a.action || "").trim().toLowerCase();
-    let edits: unknown[] = a.edits;
+    let edits: Dict[] = a.edits;
     let avant = a.before_context;
     let apres = a.after_context;
     let { old_str: oldStr, new_str: newStr, content, replacement, anchor_str: ancre } = a;
@@ -449,7 +442,7 @@ export async function editFile(a: EditFileArguments, ctx: ContexteAppel): Promis
       if (!edits.length) return errFs("edits_required", "Pass edits=[{action:...}, ...]");
       if (edits.length > MAX_MULTI_EDITS) return errFs("too_many_edits", `Max ${MAX_MULTI_EDITS} per call.`);
       if (crlf) edits = edits.map(normEditionCrlf);
-      let ordre: [number, unknown][];
+      let ordre: [number, Dict][];
       try {
         ordre = ordonnerMulti(edits);
       } catch (x) {
@@ -463,7 +456,7 @@ export async function editFile(a: EditFileArguments, ctx: ContexteAppel): Promis
       appliquees = [];
       for (const [i, ed] of ordre) {
         try {
-          const [t, info] = await appliquer(courant, ed, fil);
+          const [t, info] = await appliquerEdition(courant, ed, fil);
           courant = t;
           appliquees.push({ index: i, ...info });
         } catch (x) {

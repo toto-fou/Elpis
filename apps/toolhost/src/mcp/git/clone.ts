@@ -10,7 +10,6 @@ import {
   baseParDefaut,
   brancheValide,
   errGit,
-  estErreurValeur,
   etendreTilde,
   executerReseau,
   jetonDisponible,
@@ -18,6 +17,7 @@ import {
   strExc,
 } from "./commun";
 import type { CompteGit } from "./commun";
+import { ToolRefusal } from "../../tool-refusal";
 import { redactedCause } from "../../redacted-cause";
 
 /** Marche à suivre rendue à l'agent quand un dépôt exige un identifiant : seul l'utilisateur en saisit, dans ses réglages. */
@@ -128,7 +128,7 @@ export async function gitClone(c: CompteGit, a: ArgsClone): Promise<Dict> {
     if (jumeau) out["warning"] = jumeau;
     return out;
   } catch (e) {
-    if (estErreurValeur(e)) return errGit(e.message);
+    if (e instanceof ToolRefusal) return errGit(e.message);
     return errGit(`unexpected: ${strExc(e)}`);
   }
 }

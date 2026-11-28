@@ -209,9 +209,9 @@ describe("historique de reprise canonique (travailCanonique)", () => {
     ];
     rec
       .ouvrirLot([
-        { call_id: "b", tool_name: "read_file" },
-        { call_id: "c", tool_name: "read_file" },
-        { call_id: "d", tool_name: "read_file" },
+        { call_id: "b", tool_name: "read_file", final_args: {}, meta: null },
+        { call_id: "c", tool_name: "read_file", final_args: {}, meta: null },
+        { call_id: "d", tool_name: "read_file", final_args: {}, meta: null },
       ])
       .set(1, "rc");
     const canon = travailCanonique(contexte(), rec, entree);

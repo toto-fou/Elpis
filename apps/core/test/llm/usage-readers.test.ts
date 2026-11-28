@@ -159,6 +159,7 @@ describe("readReportedTimings and readPromptProgress", () => {
       promptN: 900,
       promptMs: 300.5,
       cacheN: 0,
+      cacheNReported: true,
       predictedPerTokenMs: 20,
       predictedN: undefined,
       predictedMs: undefined,

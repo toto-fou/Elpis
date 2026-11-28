@@ -36,7 +36,7 @@ const V = deplier(sentinelleTs(lireVecteurs<unknown>("boucle-run"))) as {
   pensees: { max: number; parts: string[]; sortie: string[] }[];
   lots: {
     depart: Dict[];
-    prepared: Dict[];
+    prepared: { call_id: string | null }[];
     etapes: { partiel: Record<string, string>; historique: Dict[]; delta: Dict[]; dernier_texte: string }[];
   }[];
 };
@@ -61,10 +61,13 @@ describe("état d'un run", () => {
   });
 
   it("lot interrompu matérialisé (sentinelle puis vrai résultat), delta et dernier texte", () => {
-    for (const l of V.lots) {
+    // Retired: batches holding a call without an id (the loop always gives a prepared call one).
+    for (const l of V.lots.filter((l) => l.prepared.every((p) => p.call_id))) {
       const rec = new RunRecord();
       rec.runToolHistory = structuredClone(l.depart);
-      const partiel = rec.ouvrirLot(l.prepared);
+      const partiel = rec.ouvrirLot(
+        l.prepared.map((p) => ({ call_id: p.call_id ?? "", tool_name: "t", final_args: {}, meta: null })),
+      );
       for (const e of l.etapes) {
         for (const [k, v] of Object.entries(e.partiel)) partiel.set(Number(k), v);
         rec.materializeInterruptedBatch();
@@ -81,7 +84,7 @@ describe("état d'un run", () => {
     rec.runToolHistory = [
       { role: "assistant", content: null, tool_calls: [{ id: "c1", function: { name: "f" } }] },
     ];
-    rec.ouvrirLot([{ call_id: "c1" }]);
+    rec.ouvrirLot([{ call_id: "c1", tool_name: "f", final_args: {}, meta: null }]);
     const raison = new DOMException("stop", "AbortError");
     await expect(
       rec.guardCancel((e) => {

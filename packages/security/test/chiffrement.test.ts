@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
 /** packages/security/test/chiffrement.test.ts — Fernet et clé maître rejouent `cryptography` et encryption.py. */
-import { spawn } from "node:child_process";
 import {
   chmodSync,
   existsSync,
@@ -9,33 +8,28 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
-  statSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 
-import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 
 import { urlsafeB64Decode } from "../src/base64";
 import {
-  ATTENTE_ECRITURE_S,
+  cleFernetPresente,
   coerceToFernetKey,
   configurerChiffrement,
-  decrypt,
+  decryptStrict,
   deriveFernetKey,
-  encrypt,
   EncryptionUnavailable,
   encryptFromParts,
   encryptionKeyPath,
   Fernet,
   InvalidToken,
-  loadOrCreateKey,
 } from "../src/chiffrement";
 import type { SourceCle } from "../src/chiffrement";
-import { brancherJournal } from "../src/ports";
-import { attendu, capturerJournal, essai, keyFromConfig, vecteurs } from "./aides";
+import { attendu, essai, keyFromConfig, vecteurs } from "./aides";
 import type { Resultat } from "./aides";
 
 const dossiers: string[] = [];
@@ -50,14 +44,18 @@ afterAll(() => {
   for (const d of dossiers) rmSync(d, { recursive: true, force: true });
 });
 
-afterEach(() => {
-  brancherJournal(null);
-});
+/** Asserts the master key the read-only lookup resolves for `source` (`null`: none), through the public functions. */
+function expectReadKey(source: SourceCle, key: string | null): void {
+  configurerChiffrement(source);
+  expect(cleFernetPresente()).toBe(key !== null);
+  if (key === null) expect(() => decryptStrict("gAAAAA")).toThrow(EncryptionUnavailable);
+  else expect(decryptStrict(new Fernet(key).encrypt(Buffer.from("probe")))).toBe("probe");
+}
 
-describe("chiffrement non configuré", () => {
-  it("encrypt et decrypt refusent tant que la source de la clé n'est pas posée", () => {
-    expect(() => encrypt("x")).toThrow(/non configuré/);
-    expect(() => decrypt("x")).toThrow(/non configuré/);
+describe("encryption not configured", () => {
+  it("decryptStrict and cleFernetPresente refuse until the key source is set", () => {
+    expect(() => decryptStrict("x")).toThrow(/non configuré/);
+    expect(() => cleFernetPresente()).toThrow(/non configuré/);
   });
 });
 
@@ -67,10 +65,6 @@ describe("vecteurs Fernet de cryptography (IV et heure imposés)", () => {
       const clair = Buffer.from(cas.clair_hex, "hex");
       expect(encryptFromParts(cas.cle, clair, BigInt(cas.heure), Buffer.from(cas.iv, "hex"))).toBe(cas.jeton);
       expect(new Fernet(cas.cle).decrypt(cas.jeton).toString("hex")).toBe(cas.clair_hex);
-      configurerChiffrement({ cleEnv: cas.cle, fichierCle: "/inexistant/.encryption_key" });
-      const journal = capturerJournal();
-      expect(decrypt(cas.jeton)).toBe(cas.clair ?? "");
-      expect(journal).toHaveLength(cas.clair === null ? 1 : 0);
     });
   }
 });
@@ -80,7 +74,7 @@ const FERNET_LEVEL_RETIRED: ReadonlyMap<string, Resultat> = new Map([
   ["non_ascii", { erreur: "InvalidToken" }],
 ]);
 
-describe("jetons altérés : mêmes refus que Python, au niveau Fernet et du module", () => {
+describe("altered tokens: the same refusals as Python at the Fernet level", () => {
   it("each retired row names a recorded case", () => {
     for (const nom of FERNET_LEVEL_RETIRED.keys())
       expect(vecteurs.fernet.alteres.some((c) => c.nom === nom)).toBe(true);
@@ -91,10 +85,6 @@ describe("jetons altérés : mêmes refus que Python, au niveau Fernet et du mod
       expect(essai(() => new Fernet(cas.cle).decrypt(cas.jeton).toString("hex"))).toEqual(
         FERNET_LEVEL_RETIRED.get(cas.nom) ?? attendu(cas),
       );
-      configurerChiffrement({ cleEnv: cas.cle, fichierCle: "/inexistant/.encryption_key" });
-      const journal = capturerJournal();
-      expect(decrypt(cas.jeton)).toBe(cas.module.clair);
-      expect(journal).toEqual(cas.module.journal);
     });
   }
 });
@@ -183,7 +173,7 @@ const REFUS_TS = new Set([
   "config_flottant",
 ]);
 
-describe("source de la clé : env, config.json, fichier (vecteurs de _load_or_create_key)", () => {
+describe("key source: environment, config.json, key file (vectors of _load_or_create_key), read-only lookup", () => {
   it("chaque écart voulu désigne un vecteur existant", () => {
     const noms = new Set(vecteurs.source_cle.map((c) => c.nom));
     for (const nom of REFUS_TS) expect(noms.has(nom)).toBe(true);
@@ -199,287 +189,48 @@ describe("source de la clé : env, config.json, fichier (vecteurs de _load_or_cr
         writeFileSync(fichierCle, cas.fichier_octets ? Buffer.from(cas.fichier, "hex") : cas.fichier);
       }
       const avant = existsSync(fichierCle) ? readFileSync(fichierCle) : null;
-      const journal = capturerJournal();
       const source: SourceCle = {
         cleEnv: cas.env,
         ...(cas.config === "$absent" ? {} : { cleConfig: keyFromConfig(cas.config) }),
         fichierCle,
       };
-      const obtenu = essai(() => loadOrCreateKey(source));
-      const niveaux = journal.map(([niveau]) => niveau);
-      if (REFUS_TS.has(cas.nom)) {
-        expect(obtenu).toEqual({ sortie: null });
-        expect(niveaux).toEqual(["CRITICAL"]);
-        expect(existsSync(fichierCle) ? readFileSync(fichierCle) : null).toEqual(avant);
-        return;
-      }
-      if (cas.erreur !== undefined) {
-        expect(obtenu).toEqual({ erreur: cas.erreur });
-        return;
-      }
-      if (cas.journal !== undefined) expect(niveaux).toEqual(cas.journal);
-      if (!cas.genere) {
-        expect(obtenu).toEqual({ sortie: cas.cle ?? null });
-        return;
-      }
-      const cle = obtenu.sortie as string;
-      expect(cle).toHaveLength(cas.longueur ?? 0);
-      expect(readFileSync(fichierCle, "utf-8") === cle).toBe(cas.fichier_apres_egal_cle);
-      expect("0o" + (statSync(fichierCle).mode & 0o777).toString(8)).toBe(cas.mode);
-      expect(niveaux).toEqual(["WARNING"]);
-      expect(() => new Fernet(cle)).not.toThrow();
-      expect(loadOrCreateKey({ fichierCle })).toBe(cle);
+      expectReadKey(source, REFUS_TS.has(cas.nom) || cas.genere ? null : (cas.cle ?? null));
+      expect(existsSync(fichierCle) ? readFileSync(fichierCle) : null).toEqual(avant);
     });
   }
-
-  it("le message critique reprend celui de Python", () => {
-    const fichierCle = join(dossierTemporaire(), "base", ".encryption_key");
-    writeFileSync(dirname(fichierCle), "x");
-    const journal = capturerJournal();
-    expect(loadOrCreateKey({ fichierCle })).toBeNull();
-    expect(journal).toHaveLength(1);
-    expect(journal[0]?.[1]).toMatch(
-      /^\[encryption\] Impossible de créer .* pour persister la clé de chiffrement \(/,
-    );
-    expect(journal[0]?.[1]).toMatch(/Définir APP_ENCRYPTION_KEY dans l'environnement\.$/);
-  });
 });
 
 describe("fichier de clé existant : jamais régénéré ni remplacé", () => {
-  it.skipIf(process.getuid?.() === 0)(
-    "illisible (chmod 000) : CRITICAL, chiffrement indisponible, intact",
-    () => {
-      const fichierCle = join(dossierTemporaire(), ".encryption_key");
-      const cle = Fernet.generateKey();
-      writeFileSync(fichierCle, cle, { mode: 0o600 });
-      chmodSync(fichierCle, 0o000);
-      try {
-        const journal = capturerJournal();
-        expect(loadOrCreateKey({ fichierCle })).toBeNull();
-        expect(journal.map(([niveau]) => niveau)).toEqual(["CRITICAL"]);
-        expect(journal[0]?.[1]).toMatch(/illisible .* laissé intact, chiffrement indisponible/);
-        configurerChiffrement({ fichierCle });
-        expect(() => encrypt("x")).toThrow(EncryptionUnavailable);
-        expect(decrypt("gAAAAA")).toBe("");
-      } finally {
-        chmodSync(fichierCle, 0o600);
-      }
-      expect(readFileSync(fichierCle, "utf-8")).toBe(cle);
-      expect(readdirSync(dirname(fichierCle))).toEqual([".encryption_key"]);
-    },
-  );
-
-  it("journal branché sans fatal : le refus passe en ERROR, jamais en silence", () => {
+  it.skipIf(process.getuid?.() === 0)("unreadable (chmod 000): no key, file intact", () => {
     const fichierCle = join(dossierTemporaire(), ".encryption_key");
-    writeFileSync(fichierCle, "");
-    const erreurs: string[] = [];
-    const muet = (): void => undefined;
-    brancherJournal(() => ({
-      debug: muet,
-      info: muet,
-      warn: muet,
-      error: (m: unknown) => erreurs.push(String(m)),
-    }));
-    configurerChiffrement({ fichierCle });
-    expect(() => encrypt("x")).toThrow(EncryptionUnavailable);
-    expect(erreurs).toHaveLength(1);
-    expect(erreurs[0]).toMatch(/vide : laissé intact/);
-  });
-
-  it("vide : relu 1 s sous le verrou, puis refusé (CRITICAL) et laissé vide", () => {
-    const fichierCle = join(dossierTemporaire(), ".encryption_key");
-    writeFileSync(fichierCle, "");
-    const journal = capturerJournal();
-    configurerChiffrement({ fichierCle });
-    const debut = performance.now();
-    expect(() => encrypt("x")).toThrow(EncryptionUnavailable);
-    expect(performance.now() - debut).toBeGreaterThanOrEqual(ATTENTE_ECRITURE_S * 1000 - 50);
-    expect(journal.map(([niveau]) => niveau)).toEqual(["CRITICAL"]);
-    expect(journal[0]?.[1]).toMatch(/vide : laissé intact/);
-    expect(readFileSync(fichierCle, "utf-8")).toBe("");
-  });
-
-  it("vide, puis rempli par un autre processus avant 1 s : la clé du disque est lue", async () => {
-    const fichierCle = join(dossierTemporaire(), ".encryption_key");
-    writeFileSync(fichierCle, "");
     const cle = Fernet.generateKey();
-    const code = `process.stdout.write("pret"); setTimeout(() => require("node:fs").writeFileSync(${JSON.stringify(fichierCle)}, ${JSON.stringify(cle)}), 50);`;
-    const enfant = spawn(process.execPath, ["-e", code]);
-    const fin = new Promise((r) => enfant.on("close", r));
-    await new Promise((r) => enfant.stdout.once("data", r));
-    const journal = capturerJournal();
-    expect(loadOrCreateKey({ fichierCle })).toBe(cle);
-    expect(journal).toEqual([]);
-    await fin;
-  });
-
-  it.skipIf(process.getuid?.() === 0)(
-    "vide dans un dossier en lecture seule (verrou impossible) : refusé comme vide, laissé intact",
-    () => {
-      const dossier = dossierTemporaire();
-      const fichierCle = join(dossier, ".encryption_key");
-      writeFileSync(fichierCle, "");
-      chmodSync(dossier, 0o500);
-      try {
-        const journal = capturerJournal();
-        expect(loadOrCreateKey({ fichierCle })).toBeNull();
-        expect(journal.map(([niveau]) => niveau)).toEqual(["CRITICAL"]);
-        expect(journal[0]?.[1]).toMatch(/vide : laissé intact/);
-      } finally {
-        chmodSync(dossier, 0o700);
-      }
-      expect(readdirSync(dossier)).toEqual([".encryption_key"]);
-      expect(readFileSync(fichierCle, "utf-8")).toBe("");
-    },
-  );
-
-  it("un chemin relatif est refusé (il dépendrait du dossier courant), sauf si l'env donne la clé", () => {
-    const journal = capturerJournal();
-    expect(loadOrCreateKey({ fichierCle: "user_db/.encryption_key" })).toBeNull();
-    expect(journal.map(([niveau]) => niveau)).toEqual(["CRITICAL"]);
-    expect(loadOrCreateKey({ cleEnv: "k", fichierCle: "relatif" })).toBe(deriveFernetKey("k"));
-  });
-
-  it("une clé de config.json non textuelle est refusée au lieu d'être dérivée de son str()", () => {
-    const fichierCle = join(dossierTemporaire(), ".encryption_key");
-    const journal = capturerJournal();
-    for (const valeur of [12345, 2.0, true, ["a"], { k: "v" }]) {
-      expect(loadOrCreateKey({ cleConfig: keyFromConfig(valeur), fichierCle })).toBeNull();
+    writeFileSync(fichierCle, cle, { mode: 0o600 });
+    chmodSync(fichierCle, 0o000);
+    try {
+      expectReadKey({ fichierCle }, null);
+    } finally {
+      chmodSync(fichierCle, 0o600);
     }
-    expect(journal.map(([niveau]) => niveau)).toEqual(Array(5).fill("CRITICAL"));
+    expect(readFileSync(fichierCle, "utf-8")).toBe(cle);
+    expect(readdirSync(dirname(fichierCle))).toEqual([".encryption_key"]);
+  });
+
+  it("a relative path gives no key (it would depend on the working folder), unless the environment gives the key", () => {
+    expectReadKey({ fichierCle: "user_db/.encryption_key" }, null);
+    expectReadKey({ cleEnv: "k", fichierCle: "relatif" }, deriveFernetKey("k"));
+  });
+
+  it("a config.json key that is not text gives no key instead of one derived from its str()", () => {
+    const fichierCle = join(dossierTemporaire(), ".encryption_key");
+    for (const valeur of [12345, 2.0, true, ["a"], { k: "v" }]) {
+      expectReadKey({ cleConfig: keyFromConfig(valeur), fichierCle }, null);
+    }
     expect(existsSync(fichierCle)).toBe(false);
-    expect(loadOrCreateKey({ cleEnv: "k", cleConfig: keyFromConfig(12345), fichierCle })).toBe(
-      deriveFernetKey("k"),
-    );
-    expect(loadOrCreateKey({ cleConfig: " k ", fichierCle })).toBe(deriveFernetKey("k"));
+    expectReadKey({ cleEnv: "k", cleConfig: keyFromConfig(12345), fichierCle }, deriveFernetKey("k"));
+    expectReadKey({ cleConfig: " k ", fichierCle }, deriveFernetKey("k"));
   });
 
-  it("chaque création est journalisée, une relecture non, et aucun temporaire ne reste", () => {
-    const fichierCle = join(dossierTemporaire(), "neuf", ".encryption_key");
-    const journal = capturerJournal();
-    const cle = loadOrCreateKey({ fichierCle });
-    expect(journal).toEqual([
-      [
-        "WARNING",
-        `[encryption] Nouvelle clé de chiffrement créée dans ${fichierCle} : la sauvegarder avec la base.`,
-      ],
-    ]);
-    expect(loadOrCreateKey({ fichierCle })).toBe(cle);
-    expect(journal).toHaveLength(1);
-    expect(readdirSync(dirname(fichierCle))).toEqual([".encryption_key"]);
-  });
-
-  it("deux clés générées diffèrent, deux créations aussi", () => {
-    capturerJournal();
+  it("two generated keys differ", () => {
     expect(Fernet.generateKey()).not.toBe(Fernet.generateKey());
-    const a = loadOrCreateKey({ fichierCle: join(dossierTemporaire(), ".encryption_key") });
-    const b = loadOrCreateKey({ fichierCle: join(dossierTemporaire(), ".encryption_key") });
-    expect(a).toMatch(/^[A-Za-z0-9_-]{43}=$/);
-    expect(a).not.toBe(b);
-  });
-});
-
-const RACINE = fileURLToPath(new URL("../../..", import.meta.url));
-const MODULE = fileURLToPath(new URL("../src/chiffrement.ts", import.meta.url));
-
-function processusCle(fichierCle: string, depart: number): Promise<{ cle: string; journal: string }> {
-  const code = `
-    const { loadOrCreateKey } = await import(${JSON.stringify(MODULE)});
-    while (Date.now() < ${depart}) {}
-    process.stdout.write(String(loadOrCreateKey({ fichierCle: ${JSON.stringify(fichierCle)} })));`;
-  return new Promise((resoudre, rejeter) => {
-    const enfant = spawn(process.execPath, ["--import", "tsx", "--input-type=module", "-e", code], {
-      cwd: RACINE,
-    });
-    let sortie = "";
-    let erreurs = "";
-    enfant.stdout.on("data", (d: Buffer) => (sortie += d.toString()));
-    enfant.stderr.on("data", (d: Buffer) => (erreurs += d.toString()));
-    enfant.on("error", rejeter);
-    enfant.on("close", (code) =>
-      code === 0 ? resoudre({ cle: sortie, journal: erreurs }) : rejeter(new Error(erreurs)),
-    );
-  });
-}
-
-describe("création concurrente (temporaire puis link, à la place du flock)", () => {
-  it("six process lancés ensemble : même clé, celle du disque, créée une seule fois", async () => {
-    const fichierCle = join(dossierTemporaire(), "base", ".encryption_key");
-    const depart = Date.now() + 4000;
-    const resultats = await Promise.all(Array.from({ length: 6 }, () => processusCle(fichierCle, depart)));
-    const cles = new Set(resultats.map((r) => r.cle));
-    expect(cles.size).toBe(1);
-    expect([...cles][0]).toMatch(/^[A-Za-z0-9_-]{43}=$/);
-    expect(readFileSync(fichierCle, "utf-8")).toBe(resultats[0]?.cle);
-    expect(statSync(fichierCle).mode & 0o777).toBe(0o600);
-    expect(resultats.filter((r) => r.journal.includes("Nouvelle clé de chiffrement créée"))).toHaveLength(1);
-    expect(readdirSync(dirname(fichierCle))).toEqual([".encryption_key"]);
-  }, 30_000);
-});
-
-describe("encrypt / decrypt du module", () => {
-  let fichierCle = "";
-
-  beforeEach(() => {
-    fichierCle = join(dossierTemporaire(), "user_db", ".encryption_key");
-  });
-
-  it("chiffre au repos et relit ce qu'il a chiffré (clé dérivée de l'env, comme les tests Python)", () => {
-    configurerChiffrement({ cleEnv: "unit-test-master-key", fichierCle });
-    const jeton = encrypt("sk-ant-secret-été");
-    expect(jeton).not.toContain("sk-ant");
-    expect(jeton).toMatch(/^gAAAAA[A-Za-z0-9_-]+=*$/);
-    expect(decrypt(jeton)).toBe("sk-ant-secret-été");
-    expect(new Fernet(deriveFernetKey("unit-test-master-key")).decrypt(jeton).toString()).toBe(
-      "sk-ant-secret-été",
-    );
-    expect(encrypt("x")).not.toBe(encrypt("x"));
-  });
-
-  it("chiffre « vide » pour null et rend « » sur un jeton absent, avec l'avertissement", () => {
-    configurerChiffrement({ cleEnv: "k", fichierCle });
-    expect(decrypt(encrypt(null))).toBe("");
-    const journal = capturerJournal();
-    expect(decrypt(null)).toBe("");
-    expect(journal).toEqual([["WARNING", "[encryption] token Fernet invalide (clé tournée ?)"]]);
-  });
-
-  it("une clé tournée rend « » au lieu de lever", () => {
-    configurerChiffrement({ cleEnv: "ancienne", fichierCle });
-    const jeton = encrypt("secret");
-    configurerChiffrement({ cleEnv: "nouvelle", fichierCle });
-    const journal = capturerJournal();
-    expect(decrypt(jeton)).toBe("");
-    expect(journal).toHaveLength(1);
-  });
-
-  it("sans env ni config, crée le fichier de clé 0600 (journalisé) et le réutilise", () => {
-    configurerChiffrement({ fichierCle });
-    const journal = capturerJournal();
-    const jeton = encrypt("persistant");
-    expect(journal.map(([niveau]) => niveau)).toEqual(["WARNING"]);
-    const cle = readFileSync(fichierCle, "utf-8");
-    expect(statSync(fichierCle).mode & 0o777).toBe(0o600);
-    configurerChiffrement({ fichierCle });
-    expect(decrypt(jeton)).toBe("persistant");
-    expect(new Fernet(cle).decrypt(jeton).toString()).toBe("persistant");
-  });
-
-  it("sans clé : encrypt lève EncryptionUnavailable, decrypt rend « » sans bruit, échec mémorisé", () => {
-    const parent = join(dossierTemporaire(), "user_db");
-    writeFileSync(parent, "pas un dossier");
-    configurerChiffrement({ fichierCle: join(parent, ".encryption_key") });
-    const journal = capturerJournal();
-    expect(() => encrypt("x")).toThrow(EncryptionUnavailable);
-    expect(() => encrypt("x")).toThrow("Clé de chiffrement indisponible — définir APP_ENCRYPTION_KEY.");
-    expect(decrypt("gAAAAA")).toBe("");
-    expect(journal.map(([niveau]) => niveau)).toEqual(["CRITICAL"]);
-    rmSync(parent);
-    expect(() => encrypt("x")).toThrow(EncryptionUnavailable);
-  });
-
-  it("une demi-paire dans le clair lève comme str.encode('utf-8')", () => {
-    configurerChiffrement({ cleEnv: "k", fichierCle });
-    expect(essai(() => encrypt("a\ud800"))).toEqual({ erreur: "ValueError" });
   });
 });

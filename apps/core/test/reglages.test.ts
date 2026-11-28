@@ -24,7 +24,12 @@ import type { BaseDeTest } from "@elpis/db/test";
 import type { Valeur } from "@elpis/db";
 import { resolvePersonal, surInvalidationMcp } from "@elpis/mcp";
 import type { EvenementMcp } from "@elpis/mcp";
-import { configurerChiffrement, configurerCoffre, decrypt, oublierConfigurationAudit } from "@elpis/security";
+import {
+  configurerChiffrement,
+  configurerCoffre,
+  decryptStrict,
+  oublierConfigurationAudit,
+} from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -121,7 +126,7 @@ function normaliser(texte: unknown): unknown {
     for (const s of serveurs)
       if (estDict(s))
         for (const k of CHIFFRES)
-          if (typeof s[k] === "string" && s[k]) s[k] = { $dechiffre: decrypt(s[k] as string) };
+          if (typeof s[k] === "string" && s[k]) s[k] = { $dechiffre: decryptStrict(s[k] as string) };
   return pyJsonDumps(d, { ensureAscii: false });
 }
 

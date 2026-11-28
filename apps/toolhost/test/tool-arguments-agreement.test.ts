@@ -37,6 +37,29 @@ const WIDE_BY_DESIGN = new Set([
   "office_export",
 ]);
 
+/** edit_file reads `action` and `position` in any case, surrounding white space ignored: the published enums list neither form. */
+const FOLDED_ENUMS: Readonly<Record<string, readonly string[]>> = {
+  action: [
+    "str_replace",
+    "str_replace_ctx",
+    "regex",
+    "insert",
+    "delete",
+    "replace",
+    "anchor",
+    "indent",
+    "multi",
+  ],
+  position: ["before", "after"],
+};
+const FOLDED = new Set(
+  Object.entries(FOLDED_ENUMS).flatMap(([k, values]) =>
+    values.flatMap((v) =>
+      [` ${v}`, v.toUpperCase()].map((f) => `${k}: ${JSON.stringify(f)} accepted, not published`),
+    ),
+  ),
+);
+
 describe("argument schemas agree with the published tool definitions", () => {
   for (const [family, tools, count] of FAMILIES)
     it(`${family}: ${count} tools, every one typed and in agreement`, () => {
@@ -46,9 +69,12 @@ describe("argument schemas agree with the published tool definitions", () => {
         if (!("arguments" in tool)) continue;
         const found = argumentsDisagreements((tool.definition as Dict)["inputSchema"], tool.arguments);
         const unexpected = found.filter(
-          (d) => !(WIDE_BY_DESIGN.has(tool.nom) && d.endsWith("accepted, not published")),
+          (d) =>
+            !(WIDE_BY_DESIGN.has(tool.nom) && d.endsWith("accepted, not published")) &&
+            !(tool.nom === "edit_file" && FOLDED.has(d)),
         );
         expect(unexpected, tool.nom).toEqual([]);
+        if (tool.nom === "edit_file") expect(new Set(found)).toEqual(FOLDED);
       }
     });
 });

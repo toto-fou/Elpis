@@ -10,7 +10,6 @@ import {
   baseParDefaut,
   brancheValide,
   errGit,
-  etendreTilde,
   executerReseau,
   jetonDisponible,
   reussi,
@@ -32,8 +31,7 @@ export interface ArgsClone {
 }
 
 /** `PurePosixPath(p)` : absolu ?, parties sans `.` ni vides, `as_posix()`. */
-function cheminPosix(brut: string): { absolu: boolean; parties: string[]; posix: string } {
-  const p = etendreTilde(brut);
+function cheminPosix(p: string): { absolu: boolean; parties: string[]; posix: string } {
   const parties = p.split("/").filter((x) => x !== "" && x !== ".");
   const absolu = p.startsWith("/");
   return { absolu, parties, posix: (absolu ? "/" : "") + parties.join("/") || "." };
@@ -50,7 +48,7 @@ export async function gitClone(c: CompteGit, a: ArgsClone): Promise<Dict> {
       dest = m[1] as string;
     }
     const p = cheminPosix(dest);
-    if (p.absolu || p.parties.includes(".."))
+    if (p.absolu || p.parties.includes("..") || dest.startsWith("~"))
       return errGit("bad_into_path", "into_path must be relative + no '..'.");
     const rel = p.posix;
     let e: Dict;

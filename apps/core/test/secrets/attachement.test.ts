@@ -11,11 +11,12 @@ import { initialiserBase, ouvrirBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import {
+  coerceToFernetKey,
   configurerChiffrement,
   configurerCoffre,
   configureAudit,
   creerIdentite,
-  encrypt,
+  Fernet,
   IDENTITY_HEADER,
   oublierConfigurationAudit,
   sign,
@@ -32,6 +33,10 @@ import { appTest } from "../aides";
 const SVC = "jeton-de-service-des-essais-de-l-attachement";
 const VALEUR = "Mot-De-Passe-Attache-9";
 const ORIGINE = "https://intranet.lan:8443";
+
+/** Fernet token of `text` under the master key that the environment value `key` gives. */
+const masterToken = (text: string, key = "cle-fernet-des-essais"): string =>
+  new Fernet(coerceToFernetKey(key)).encrypt(Buffer.from(text, "utf8"));
 
 let t: BaseDeTest;
 let app: FastifyInstance;
@@ -446,10 +451,8 @@ describe("reprise des anciens identifiants AX", () => {
 
   it("/import-ax : jeton Fernet remis tel que stocké par l'hôte, déchiffré par le core ; illisible : écarté (`undecryptable`) ; clé absente du core : `failed` (`no_key`), gardé par l'hôte", async () => {
     configurerChiffrement({ cleEnv: "cle-fernet-des-essais", fichierCle: join(dossier, "fernet.key") });
-    const fernet = encrypt("mdp-chiffre-88");
-    configurerChiffrement({ cleEnv: "autre-cle-fernet", fichierCle: join(dossier, "fernet.key") });
-    const illisible = encrypt("mdp-perdu-66");
-    configurerChiffrement({ cleEnv: "cle-fernet-des-essais", fichierCle: join(dossier, "fernet.key") });
+    const fernet = masterToken("mdp-chiffre-88");
+    const illisible = masterToken("mdp-perdu-66", "autre-cle-fernet");
     const rows = [
       { site: "https://chiffre.lan", username: "u", password: fernet },
       { site: "https://perdu.lan", username: "u", password: illisible },
@@ -492,10 +495,8 @@ describe("reprise des anciens identifiants AX", () => {
         "INSERT INTO users(username, pass_salt, pass_hash, created_at) VALUES ('jean.dupont', '', '', 0)",
       );
       configurerChiffrement({ cleEnv: "cle-fernet-des-essais", fichierCle: join(dossier, "fernet.key") });
-      const fernet = encrypt("mdp-chiffre-77");
-      configurerChiffrement({ cleEnv: "autre-cle-fernet", fichierCle: join(dossier, "fernet.key") });
-      const illisible = encrypt("mdp-perdu-55");
-      configurerChiffrement({ cleEnv: "cle-fernet-des-essais", fichierCle: join(dossier, "fernet.key") });
+      const fernet = masterToken("mdp-chiffre-77");
+      const illisible = masterToken("mdp-perdu-55", "autre-cle-fernet");
       const lignes: [string, string, string, string][] = [
         ["jeandupont", "https://intranet.lan:8443", "admin", "mdp-clair-11"],
         ["jeandupont", "https://srv.lan", "svc", fernet],
@@ -592,8 +593,7 @@ describe("reprise des anciens identifiants AX", () => {
       await b.run(
         "INSERT INTO users(username, pass_salt, pass_hash, created_at) VALUES ('alice', '', '', 0)",
       );
-      configurerChiffrement({ cleEnv: "cle-fernet-des-essais", fichierCle: join(dossier, "fernet.key") });
-      const fernet = encrypt("mdp-chiffre-77");
+      const fernet = masterToken("mdp-chiffre-77");
       configurerChiffrement({ cleEnv: "", cleConfig: UNREADABLE, fichierCle: join(dossier, "fernet.key") });
       await b.run(
         "INSERT INTO ax_credentials(owner, site, username, password) VALUES ('alice', 'https://a.lan', 'u', 'clair-1')",

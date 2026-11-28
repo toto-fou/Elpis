@@ -4,9 +4,7 @@ import {
   BLANC_PY,
   ErreurLecturePy,
   ErreurPython,
-  estDict,
   getCloseMatches,
-  intPy,
   splitlinesPy,
   warnThrottled,
   safeSlice,
@@ -17,6 +15,7 @@ import { ErreurCheminBac } from "@elpis/security";
 
 import type { SessionCalcul } from "../../files/calcul-execution";
 import { ErreurCodec } from "./codecs";
+import type { Edit } from "./fs-arguments-schema";
 import { compilePattern, PatternError } from "./pattern";
 import { redactedCause } from "../../redacted-cause";
 import { ToolRefusal } from "../../tool-refusal";
@@ -83,13 +82,11 @@ export const CODES_MESSAGE: readonly (readonly [RegExp, string])[] = [
   [/bad regex|bad pattern|bad replacement/u, "bad_regex"],
   [/regex_timeout:/u, "regex_timeout"],
   [/provide anchor_str or anchor_re/u, "anchor_required"],
-  [/anchor: position must be/u, "invalid_position"],
   [/anchor: occurrence=/u, "occurrence_out_of_range"],
   [/start_line (?:required|must be)/u, "invalid_line"],
   [/start_line \S+ > total/u, "line_out_of_range"],
   [/edits \S+ and \S+ overlap/u, "edits_overlap"],
   [/leading spaces, can't dedent/u, "indent_underflow"],
-  [/unknown action/u, "unknown_action"],
   [/invalid literal for int\(\)/u, "invalid_integer"],
   [/codec can't encode/u, "invalid_text"],
 ];
@@ -457,85 +454,46 @@ export async function resoudreAncre(
   return [compterNl(texte, pos) + 1, pos];
 }
 
-const ADRESSEES = ["insert", "delete", "replace", "indent"];
+/** Actions addressed by line numbers, ordered bottom-up in a batch. */
+const isLineEdit = (a: Edit["action"]): a is "insert" | "delete" | "replace" | "indent" =>
+  a === "insert" || a === "delete" || a === "replace" || a === "indent";
 
-function action(ed: unknown): string {
-  if (!estDict(ed)) return "";
-  return texteOuVide(ed["action"], "strip").trim().toLowerCase();
+/** `_norm_edit_crlf`: the text fields of one edit of a batch, with LF line ends. */
+export function normEditionCrlf(ed: Edit): Edit {
+  const lf = (s: string | undefined): string | undefined => s?.replaceAll("\r\n", "\n");
+  return {
+    ...ed,
+    old_str: lf(ed.old_str),
+    new_str: lf(ed.new_str),
+    content: lf(ed.content),
+    replacement: lf(ed.replacement),
+    anchor_str: lf(ed.anchor_str),
+    before_context: ed.before_context?.map((x) => x.replaceAll("\r\n", "\n")),
+    after_context: ed.after_context?.map((x) => x.replaceAll("\r\n", "\n")),
+  };
 }
 
-/** `(x or "")` d'une chaîne attendue ; un autre type lève un `TypeError` au texte de la méthode appelée ensuite. */
-function texteOuVide(v: unknown, methode = "lower"): string {
-  if (v === null || v === undefined || v === "" || v === false || v === 0) return "";
-  if (typeof v !== "string") throw new TypeError(`'${nomType(v)}' object has no attribute '${methode}'`);
-  return v;
-}
-
-function nomType(v: unknown): string {
-  if (v === null || v === undefined) return "NoneType";
-  if (typeof v === "number") return Number.isInteger(v) ? "int" : "float";
-  if (typeof v === "boolean") return "bool";
-  if (typeof v === "string") return "str";
-  return Array.isArray(v) ? "list" : "dict";
-}
-
-function entierOu(ed: Dict, cle: string, defaut: number): number {
-  return intPy(Object.hasOwn(ed, cle) ? ed[cle] : defaut);
-}
-
-/** `_norm_edit_crlf` : champs texte d'une édition de `multi` ramenés en LF. */
-export function normEditionCrlf(ed: Dict): Dict {
-  const sortie: Dict = { ...ed };
-  for (const k of ["old_str", "new_str", "content", "replacement", "anchor_str"])
-    if (typeof sortie[k] === "string") sortie[k] = (sortie[k] as string).replaceAll("\r\n", "\n");
-  for (const k of ["before_context", "after_context"])
-    if (Array.isArray(sortie[k]))
-      sortie[k] = (sortie[k] as unknown[]).map((x) => strEdit(x).replaceAll("\r\n", "\n"));
-  return sortie;
-}
-
-function strEdit(x: unknown): string {
-  return typeof x === "string" ? x : JSON.stringify(x);
-}
-
-/** `_order_multi_edits` : éditions par ligne de bas en haut (sur le fichier lu), puis éditions par contenu dans l'ordre. */
-export function ordonnerMulti<T>(edits: readonly T[]): [number, T][] {
-  const parLigne: [number, number, Dict, number, number, T][] = [];
-  const autres: [number, T][] = [];
+/** `_order_multi_edits`: line edits bottom-up (on the file as read), then the other edits in their order. */
+export function ordonnerMulti(edits: readonly Edit[]): [number, Edit][] {
+  const parLigne: [number, number, Edit, number, number][] = [];
+  const autres: [number, Edit][] = [];
   edits.forEach((ed, i) => {
-    const act = estDict(ed) ? action(ed) : "";
-    if (!ADRESSEES.includes(act)) {
+    const act = ed.action;
+    if (!isLineEdit(act)) {
       autres.push([i, ed]);
       return;
     }
-    const d = ed as Dict;
-    let s: number;
-    try {
-      s = entierOu(d, "start_line", act === "insert" ? -1 : 0);
-    } catch (e) {
-      if (e instanceof ErreurPython && (e.type === "TypeError" || e.type === "ValueError")) {
-        autres.push([i, ed]);
-        return;
-      }
-      throw e;
-    }
+    const s = ed.start_line ?? (act === "insert" ? -1 : 0);
     if (act === "insert") {
       const cle = s === -1 ? Infinity : Math.max(s, 0);
-      parLigne.push([cle, i, d, cle, cle, ed]);
+      parLigne.push([cle, i, ed, cle, cle]);
     } else {
-      let e: number;
-      try {
-        const v = d["end_line"];
-        e = intPy(v === undefined || v === null || v === 0 || v === "" || v === false ? s : v);
-      } catch (x) {
-        if (x instanceof ErreurPython && (x.type === "TypeError" || x.type === "ValueError")) e = s;
-        else throw x;
-      }
-      parLigne.push([s, i, d, s, Math.max(e, s), ed]);
+      const e = ed.end_line === undefined || ed.end_line === 0 ? s : ed.end_line;
+      parLigne.push([s, i, ed, s, Math.max(e, s)]);
     }
   });
   const plages = parLigne
-    .map(([, i, ed, lo, hi]) => [lo, hi, i, texteOuVide(ed["action"]).toLowerCase()] as const)
+    .map(([, i, ed, lo, hi]) => [lo, hi, i, ed.action] as const)
     .sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || (a[3] < b[3] ? -1 : a[3] > b[3] ? 1 : 0));
   for (let k = 0; k + 1 < plages.length; k++) {
     const [lo1, hi1, i1, a1] = plages[k] as (typeof plages)[number];
@@ -556,31 +514,22 @@ export function ordonnerMulti<T>(edits: readonly T[]): [number, T][] {
         `edits ${i1} and ${i2} overlap (lines ${Math.trunc(lo1)}-${Math.trunc(hi1)} and ${Math.trunc(lo2)}-${Math.trunc(hi2)})`,
       );
   }
-  const ins = (ed: Dict): number => (action(ed) === "insert" ? 0 : 1);
+  const ins = (ed: Edit): number => (ed.action === "insert" ? 0 : 1);
   parLigne.sort((a, b) => b[0] - a[0] || ins(b[2]) - ins(a[2]) || b[1] - a[1]);
-  return [...parLigne.map(([, i, , , , ed]) => [i, ed] as [number, T]), ...autres];
-}
-
-function lire(ed: Dict, cle: string, defaut: unknown): unknown {
-  return Object.hasOwn(ed, cle) ? ed[cle] : defaut;
-}
-
-function texteExige(v: unknown, quoi: string): string {
-  if (typeof v === "string") return v;
-  throw new TypeError(`${quoi} must be str, not ${nomType(v)}`);
+  return [...parLigne.map(([, i, ed]): [number, Edit] => [i, ed]), ...autres];
 }
 
 /** `_apply_one_edit` : (nouveau texte, info) ou `ErreurEdition` avec l'indice de correction ; motifs exécutés dans `fil`. */
 export async function appliquerEdition(
   ancien: string,
-  edit: Dict,
+  edit: Edit,
   fil: SessionCalcul,
 ): Promise<[string, Dict]> {
-  const act = action(edit);
+  const act = edit.action;
   if (act === "str_replace") {
-    const old = texteExige(lire(edit, "old_str", ""), "old_str");
-    const neu = texteExige(lire(edit, "new_str", ""), "new_str");
-    const count = intPy(lire(edit, "count", 1));
+    const old = edit.old_str ?? "";
+    const neu = edit.new_str ?? "";
+    const count = edit.count ?? 1;
     if (!old) throw new ErreurEdition("str_replace: old_str required");
     const occ = compter(ancien, old);
     if (occ === 0) {
@@ -628,10 +577,10 @@ export async function appliquerEdition(
     return [remplacerN(ancien, old, neu, count), { action: "str_replace", replacements: count }];
   }
   if (act === "str_replace_ctx") {
-    const old = texteExige(lire(edit, "old_str", ""), "old_str");
-    const neu = texteExige(lire(edit, "new_str", ""), "new_str");
-    const avant = (lire(edit, "before_context", []) || []) as string[];
-    const apres = (lire(edit, "after_context", []) || []) as string[];
+    const old = edit.old_str ?? "";
+    const neu = edit.new_str ?? "";
+    const avant = edit.before_context ?? [];
+    const apres = edit.after_context ?? [];
     if (!old) throw new ErreurEdition("str_replace_ctx: old_str required");
     if (!avant.length && !apres.length)
       throw new ErreurEdition(
@@ -659,11 +608,10 @@ export async function appliquerEdition(
     ];
   }
   if (act === "regex") {
-    const motif = texteExige(lire(edit, "pattern", ""), "pattern");
-    const repl = texteExige(lire(edit, "replacement", ""), "replacement");
-    let count = intPy(lire(edit, "count", 0));
-    if (count < 0) count = 0;
-    const drapeaux = texteOuVide(edit["flags"]).toLowerCase();
+    const motif = edit.pattern ?? "";
+    const repl = edit.replacement ?? "";
+    const count = Math.max(edit.count ?? 0, 0);
+    const drapeaux = (edit.flags ?? "").toLowerCase();
     if (!motif) throw new ErreurEdition("regex: pattern required");
     const options = {
       ignoreCase: drapeaux.includes("i"),
@@ -690,10 +638,10 @@ export async function appliquerEdition(
     return [sortie, { action: "regex", replacements: n }];
   }
   if (act === "insert") {
-    let contenu = texteExige(lire(edit, "content", lire(edit, "new_str", "")), "content");
+    let contenu = edit.content ?? edit.new_str ?? "";
     if (contenu === "") throw new ErreurEdition("insert: content required");
     if (!contenu.endsWith("\n")) contenu += "\n";
-    const debut = intPy(lire(edit, "start_line", -1));
+    const debut = edit.start_line ?? -1;
     const lignes = splitlinesGarde(ancien);
     if (debut === -1) {
       if (lignes.length && !(lignes[lignes.length - 1] as string).endsWith("\n"))
@@ -711,11 +659,10 @@ export async function appliquerEdition(
     return [lignes.join(""), { action: "insert", at: debut }];
   }
   if (act === "delete" || act === "replace" || act === "indent") {
-    const debut = intPy(lire(edit, "start_line", 0));
-    const v = lire(edit, "end_line", 0);
-    const fin = intPy(v === null || v === 0 || v === "" || v === false ? debut : v);
+    const debut = edit.start_line ?? 0;
+    const fin = edit.end_line === undefined || edit.end_line === 0 ? debut : edit.end_line;
     if (act === "indent") {
-      const delta = intPy(lire(edit, "indent_delta", 0));
+      const delta = edit.indent_delta ?? 0;
       if (debut < 1) throw new ErreurEdition("indent: start_line required (1-based)");
       if (delta === 0) return [ancien, { action: "indent", lines_changed: 0, delta: 0 }];
       return indenter(ancien, debut, fin, delta);
@@ -734,42 +681,35 @@ export async function appliquerEdition(
       lignes.splice(s, Math.max(0, e - s));
       return [lignes.join(""), { action: "delete", lines_removed: retirees }];
     }
-    const contenu = texteExige(lire(edit, "content", lire(edit, "new_str", "")), "content");
+    const contenu = edit.content ?? edit.new_str ?? "";
     const morceau = contenu.endsWith("\n") ? contenu : contenu + "\n";
     lignes.splice(s, Math.max(0, e - s), ...(contenu ? [morceau] : []));
     return [lignes.join(""), { action: "replace", lines_replaced: e - s }];
   }
-  if (act === "anchor") {
-    const ancreStr = texteExige(lire(edit, "anchor_str", ""), "anchor_str");
-    const ancreRe = texteExige(lire(edit, "anchor_re", ""), "anchor_re");
-    const position = (texteOuVide(edit["position"]) || "after").toLowerCase();
-    const occurrence = intPy(lire(edit, "occurrence", 1));
-    let contenu = texteExige(lire(edit, "content", lire(edit, "new_str", "")), "content");
-    if (position !== "before" && position !== "after")
-      throw new ErreurEdition("anchor: position must be 'before' or 'after'");
-    if (!contenu) throw new ErreurEdition("anchor: content required");
-    const [ligne, pos0] = await resoudreAncre(
-      ancien,
-      { str: ancreStr, re: ancreRe, pos: position, occurrence },
-      fil,
-    );
-    let pos = pos0;
-    if (position === "after" && !(pos > 0 && ancien[pos - 1] === "\n")) {
-      const nl = ancien.indexOf("\n", pos);
-      pos = nl >= 0 ? nl + 1 : ancien.length;
-    } else {
-      const prec = pos > 0 ? ancien.lastIndexOf("\n", pos - 1) : -1;
-      pos = prec >= 0 ? prec + 1 : 0;
-    }
-    if (!contenu.endsWith("\n")) contenu += "\n";
-    return [
-      ancien.slice(0, pos) + contenu + ancien.slice(pos),
-      { action: "anchor", position, anchor_line: ligne, occurrence },
-    ];
-  }
-  throw new ErreurEdition(
-    `unknown action '${act}' — use str_replace|regex|insert|delete|replace|anchor|indent`,
+  const ancreStr = edit.anchor_str ?? "";
+  const ancreRe = edit.anchor_re ?? "";
+  const position = edit.position ?? "after";
+  const occurrence = edit.occurrence ?? 1;
+  let contenu = edit.content ?? edit.new_str ?? "";
+  if (!contenu) throw new ErreurEdition("anchor: content required");
+  const [ligne, pos0] = await resoudreAncre(
+    ancien,
+    { str: ancreStr, re: ancreRe, pos: position, occurrence },
+    fil,
   );
+  let pos = pos0;
+  if (position === "after" && !(pos > 0 && ancien[pos - 1] === "\n")) {
+    const nl = ancien.indexOf("\n", pos);
+    pos = nl >= 0 ? nl + 1 : ancien.length;
+  } else {
+    const prec = pos > 0 ? ancien.lastIndexOf("\n", pos - 1) : -1;
+    pos = prec >= 0 ? prec + 1 : 0;
+  }
+  if (!contenu.endsWith("\n")) contenu += "\n";
+  return [
+    ancien.slice(0, pos) + contenu + ancien.slice(pos),
+    { action: "anchor", position, anchor_line: ligne, occurrence },
+  ];
 }
 
 function indenter(ancien: string, debut: number, fin: number, delta: number): [string, Dict] {

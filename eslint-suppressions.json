@@ -2341,7 +2341,7 @@
   },
   "apps/toolhost/src/mcp/fs/edition.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 3
     }
   },
   "apps/toolhost/src/mcp/fs/gestion.ts": {

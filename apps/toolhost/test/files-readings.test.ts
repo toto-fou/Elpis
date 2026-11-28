@@ -70,8 +70,8 @@ describe("ruff diagnostics, entry by entry", () => {
     ["row as text", diag({ location: { row: "3", column: 5 } }), "location.row"],
     ["column fractional", diag({ location: { row: 3, column: 5.5 } }), "location.column"],
     ["code a number", diag({ code: 5 }), "code"],
-    ["not an object", "x", "(entry)"],
-    ["null", null, "(entry)"],
+    ["not an object", "x", "(root)"],
+    ["null", null, "(root)"],
   ])("%s: skipped alone, one warning with the key path and never a value", (_label, entry, path) => {
     const r = parseRuffDiagnostics([diag({ message: "first" }), entry, diag({ message: "last" })]);
     expect(r.map((d) => d.message)).toEqual(["first", "last"]);

@@ -1117,7 +1117,7 @@
   },
   "apps/core/src/skills/bibliotheque.ts": {
     "elpis/no-python-shim": {
-      "count": 13
+      "count": 11
     }
   },
   "apps/core/src/skills/chemins.ts": {

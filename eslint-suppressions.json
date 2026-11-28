@@ -2321,7 +2321,7 @@
   },
   "apps/toolhost/src/config.ts": {
     "elpis/no-python-shim": {
-      "count": 14
+      "count": 7
     }
   },
   "apps/toolhost/src/files/aides.ts": {
@@ -2376,7 +2376,7 @@
   },
   "apps/toolhost/src/git/routes.ts": {
     "elpis/no-python-shim": {
-      "count": 11
+      "count": 9
     }
   },
   "apps/toolhost/src/mandataire-apercu.ts": {
@@ -2631,7 +2631,7 @@
   },
   "apps/toolhost/src/rappel.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 1
     }
   },
   "apps/toolhost/src/reponse-agent.ts": {

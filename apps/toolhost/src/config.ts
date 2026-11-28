@@ -6,23 +6,14 @@ import path from "node:path";
 
 import {
   decoderJsonPy,
-  ErreurPython,
-  estDict,
-  estErreurPython,
   estFichierPy,
-  floatPy,
-  intPy,
   isErrno,
   lireTextePy,
   reprPy,
-  splitlinesPy,
-  strPy,
-  veritePy,
   warnThrottled,
   trimEndChars,
 } from "@elpis/common";
-import type { Dict } from "@elpis/common";
-import { config, pyJoin, pyPath, realpathPy } from "@elpis/config";
+import { config, envInt, envText, pyJoin, pyPath, realpathPy, trimWhiteSpace } from "@elpis/config";
 import {
   compilerSchema,
   erreursSchema,
@@ -32,6 +23,8 @@ import {
   SANDBOX_FAMILIES,
 } from "@elpis/mcp";
 import { redactedCause, warnUnlessAbsent } from "./redacted-cause";
+import { NO_FILE, parseToolhostFile } from "./toolhost-config-schema";
+import type { ToolhostFile } from "./toolhost-config-schema";
 
 export const NOM_FICHIER = "toolhost.json";
 export const CHEMIN_SCHEMA = path.join("docs", "schemas", "toolhost.schema.json");
@@ -56,7 +49,6 @@ export interface ToolhostConfig {
   source: "file" | "defaults";
   path: string | null;
   warnings: string[];
-  raw: Dict;
 }
 
 /** `ToolhostConfig()` du Python : défauts du dataclass. */
@@ -79,7 +71,6 @@ export function configParDefaut(): ToolhostConfig {
     source: "defaults",
     path: null,
     warnings: [],
-    raw: {},
   };
 }
 
@@ -88,7 +79,7 @@ export function estReseau(tc: ToolhostConfig): boolean {
 }
 
 /** `public_dict` : jamais le jeton, seulement sa présence. */
-export function publicDict(tc: ToolhostConfig): Dict {
+export function publicDict(tc: ToolhostConfig): Record<string, unknown> {
   return {
     host: tc.host,
     port: tc.port,
@@ -127,8 +118,8 @@ export function configPath(env: NodeJS.ProcessEnv = process.env): string {
 }
 
 /** `_rel` : vide → vide ; absolu gardé (normalisé) ; relatif résolu sous la racine (liens suivis). */
-function relatif(valeur: unknown, defaut: string): string {
-  const s = strPy(veritePy(valeur) ? valeur : defaut || "").trim();
+function relatif(valeur: string | undefined, defaut: string): string {
+  const s = trimWhiteSpace(valeur ?? defaut);
   if (!s) return "";
   const q = pyPath(expanduser(s));
   return q.startsWith("/") ? q : realpathPy(pyJoin(racine(), q));
@@ -137,8 +128,7 @@ function relatif(valeur: unknown, defaut: string): string {
 /** `_read_token_file` : première ligne nettoyée, `""` si absent ; un fichier présent mais illisible refuse le démarrage. */
 export function lireFichierJeton(p: string): string {
   try {
-    const lignes = splitlinesPy(lireTextePy(p));
-    return (lignes[0] ?? "").trim();
+    return (lireTextePy(p).split(/\r\n|\r|\n/u, 1)[0] ?? "").trim();
   } catch (e) {
     if (isErrno(e, "ENOENT")) return "";
     throw new Error(
@@ -148,49 +138,35 @@ export function lireFichierJeton(p: string): string {
   }
 }
 
-/** `(x or y or …).strip()` : premier opérande vrai, qui doit être un texte (le Python lève sinon). */
-function premierTexte(cle: string, ...valeurs: unknown[]): string {
-  const v = valeurs.find((x) => veritePy(x)) ?? valeurs[valeurs.length - 1];
-  if (typeof v !== "string")
-    throw new ErreurPython("AttributeError", `${cle} : texte attendu, reçu ${JSON.stringify(v)}`);
-  return v.trim();
+/** First of the candidates that holds text once trimmed, trimmed; the environment, the file and the shared settings give them in that order. */
+function premierTexte(...candidats: (string | undefined)[]): string | undefined {
+  return candidats.map((c) => (c === undefined ? "" : trimWhiteSpace(c))).find((c) => c !== "");
 }
 
-function lire(d: Dict, cle: string): unknown {
-  return Object.hasOwn(d, cle) ? d[cle] : undefined;
-}
-
-/** `int(x)` ; ValueError → 8765 comme le Python, TypeError lève. */
-function port(env: NodeJS.ProcessEnv, bind: Dict): number {
-  const v = [env["LOCAL_MCP_PORT"], lire(bind, "port"), config.LOCAL_MCP_PORT].find((x) => veritePy(x));
-  try {
-    return intPy(v ?? 8765);
-  } catch (e) {
-    if (estErreurPython(e, "ValueError")) return 8765;
-    throw e;
-  }
+/** Port: `LOCAL_MCP_PORT`, then `bind.port`, then the shared setting (a 0 in the file or the settings is no value); 8765 otherwise. */
+function port(env: NodeJS.ProcessEnv, file: ToolhostFile): number {
+  return (
+    envInt(env, "LOCAL_MCP_PORT") ?? (file.port || undefined) ?? (config.LOCAL_MCP_PORT || undefined) ?? 8765
+  );
 }
 
 /** Transports réseau : env, puis `bind.transports`, puis `serve.transports` du manifeste, sinon http + sse. */
-function transportsReseau(env: NodeJS.ProcessEnv, bind: Dict): unknown[] | null {
+function transportsReseau(env: NodeJS.ProcessEnv, file: ToolhostFile): readonly string[] | null {
   const brut = env["TOOLHOST_TRANSPORTS"];
   if (brut !== undefined) return brut.replaceAll(";", ",").split(",");
-  const liste = lire(bind, "transports");
-  if (Array.isArray(liste)) return liste;
+  if (file.transports !== undefined) return file.transports;
   try {
-    const serve = lire(chargerManifeste().host(), "serve");
-    const t = estDict(serve) ? lire(serve, "transports") : undefined;
-    return Array.isArray(t) ? t : null;
+    return chargerManifeste().host().serve?.transports ?? null;
   } catch (e) {
     warnThrottled("config: reading the manifest transports", redactedCause(e));
     return null;
   }
 }
 
-function normaliserTransports(liste: readonly unknown[]): string[] {
+function normaliserTransports(liste: readonly string[]): string[] {
   const out: string[] = [];
   for (const brut of liste) {
-    let t = strPy(brut).trim().toLowerCase();
+    let t = trimWhiteSpace(brut).toLowerCase();
     if (t === "streamable-http" || t === "streamable_http") t = "http";
     if ((TRANSPORTS_RESEAU as readonly string[]).includes(t) && !out.includes(t)) out.push(t);
   }
@@ -198,20 +174,23 @@ function normaliserTransports(liste: readonly unknown[]): string[] {
 }
 
 /** Familles servies : env, sinon toolhost.json, sinon les entrées `role: toolhost` du manifeste (celles du compte vivent dans le core), sans elles celles du bac ; manifeste présent mais illisible : le démarrage est refusé. */
-function familles(env: NodeJS.ProcessEnv, raw: Dict, warnings: string[]): string[] {
+function familles(env: NodeJS.ProcessEnv, file: ToolhostFile, warnings: string[]): string[] {
   const avertir = (m: string): void => {
     warnings.push(m);
   };
   const envFam = env["LOCAL_MCP_TOOL_FAMILIES"];
   if (envFam !== undefined) return parseFamilies(envFam, avertir);
-  const fr = lire(raw, "families");
-  if (fr !== undefined && fr !== null) {
-    if (!Array.isArray(fr)) return parseFamilies(strPy(fr), avertir);
-    const voulues = new Set(fr.map((x) => strPy(x).trim().toLowerCase()));
+  const declaree = file.families;
+  if (declaree !== undefined) {
+    if (declaree.kind === "text") return parseFamilies(declaree.text, avertir);
+    if (declaree.skippedItems > 0)
+      warnings.push(`${NOM_FICHIER}: families: ${declaree.skippedItems} item(s) that are not text ignored`);
+    const voulues = new Set(declaree.names.map((x) => trimWhiteSpace(x).toLowerCase()));
     for (const u of [...voulues].filter((x) => !FAMILY_NAMES.includes(x)).sort())
       warnings.push(`famille inconnue ignorée : ${reprPy(u)}`);
     return FAMILY_NAMES.filter((f) => voulues.has(f));
   }
+  if (file.unreadable.includes("families")) return [];
   let servies: string[];
   try {
     const m = chargerManifeste();
@@ -249,32 +228,25 @@ export function nativesPortees(servies: readonly string[]): string[] {
 }
 
 /** Toutes les familles portées de `families` sont natives ; `familles_natives` de toolhost.json (elpis-tools n'existe plus) est signalé et ignoré. */
-function famillesNatives(raw: Dict, servies: readonly string[], warnings: string[]): string[] {
-  const brut = lire(raw, "familles_natives");
-  if (brut !== undefined && brut !== null)
+function famillesNatives(file: ToolhostFile, servies: readonly string[], warnings: string[]): string[] {
+  if (file.nativeFamiliesDeclared)
     warnings.push(
       "familles_natives ignoré : toute famille portée en TypeScript de families est servie par l'hôte (retirez une famille de families pour ne pas la servir)",
     );
   return nativesPortees(servies);
 }
 
-/** `float(x or 60.0)` ; TypeError/ValueError → 60. */
-function decalage(raw: Dict, warnings: string[]): number {
-  const v = lire(raw, "identity_max_skew_s");
-  let x: number;
-  try {
-    x = floatPy(veritePy(v) ? v : 60);
-  } catch (e) {
-    if (estErreurPython(e, "TypeError", "ValueError")) return 60;
-    throw e;
-  }
-  if (Number.isFinite(x) && x >= 1) return x;
+/** Clock skew the identity envelope tolerates: 60 s when unset (0 included) or unreadable, the value when it is at least 1, 60 s with a warning below 1. */
+function decalage(file: ToolhostFile, warnings: string[]): number {
+  const x = file.identityMaxSkewS;
+  if (x === undefined || x === 0) return 60;
+  if (x >= 1) return x;
   warnings.push(`identity_max_skew_s=${String(x)} refusé (fini, au moins 1) : 60 s`);
   return 60;
 }
 
 /** Erreurs du schéma `docs/schemas/toolhost.schema.json` (Ajv) ; le Python ne valide pas : de simples avertissements. */
-export function erreursDuSchema(raw: Dict): string[] {
+export function erreursDuSchema(raw: unknown): string[] {
   let schema: unknown;
   try {
     schema = JSON.parse(readFileSync(path.join(racine(), CHEMIN_SCHEMA), "utf-8"));
@@ -290,12 +262,12 @@ export function erreursDuSchema(raw: Dict): string[] {
 }
 
 /** `mcp_upstream*` : elpis-tools n'existe plus, un amont déclaré (env ou fichier) est signalé et ignoré. */
-function signalerAmontObsolete(env: NodeJS.ProcessEnv, raw: Dict, warnings: string[]): void {
-  for (const [variable, cle] of [
-    ["TOOLHOST_MCP_UPSTREAM", "mcp_upstream"],
-    ["TOOLHOST_MCP_UPSTREAM_SSE", "mcp_upstream_sse"],
+function signalerAmontObsolete(env: NodeJS.ProcessEnv, file: ToolhostFile, warnings: string[]): void {
+  for (const [variable, cle, declare] of [
+    ["TOOLHOST_MCP_UPSTREAM", "mcp_upstream", file.upstream],
+    ["TOOLHOST_MCP_UPSTREAM_SSE", "mcp_upstream_sse", file.upstreamSse],
   ] as const)
-    if (veritePy(env[variable] || lire(raw, cle)))
+    if (envText(env, variable) !== undefined || declare)
       warnings.push(`${cle} ignoré : elpis-tools n'existe plus, les familles sont servies par l'hôte`);
 }
 
@@ -310,77 +282,70 @@ function lireJsonPy(texte: string): unknown {
 export function chargerConfig(chemin?: string, env: NodeJS.ProcessEnv = process.env): ToolhostConfig {
   const p = chemin ?? configPath(env);
   const warnings: string[] = [];
-  let raw: Dict = {};
   let source: ToolhostConfig["source"] = "defaults";
+  let lu: unknown = {};
   const nom = path.basename(p);
   if (estFichierPy(p)) {
     try {
-      const lu = lireJsonPy(lireTextePy(p));
-      if (estDict(lu)) {
-        raw = lu;
-        source = "file";
-      } else warnings.push(`${nom} : objet JSON attendu`);
+      lu = lireJsonPy(lireTextePy(p));
+      source = "file";
     } catch (e) {
-      warnings.push(`${nom} illisible : ${e instanceof Error ? e.message : strPy(e)}`);
+      warnings.push(`${nom} illisible : ${e instanceof Error ? e.message : "erreur"}`);
     }
   }
-  if (source === "file") warnings.push(...erreursDuSchema(raw));
-  const bindBrut = lire(raw, "bind");
-  const bind: Dict = estDict(bindBrut) ? bindBrut : {};
-  const host = premierTexte(
-    "bind.host",
-    env["LOCAL_MCP_HOST"],
-    lire(bind, "host"),
-    config.LOCAL_MCP_HOST,
-    "127.0.0.1",
-  );
-  let transport = premierTexte(
-    "bind.transport",
-    env["LOCAL_MCP_TRANSPORT"],
-    lire(bind, "transport"),
-    "streamable-http",
+  let file = parseToolhostFile(lu);
+  if (file === null) {
+    warnings.push(`${nom} : objet JSON attendu`);
+    source = "defaults";
+    file = NO_FILE;
+  }
+  if (source === "file") warnings.push(...erreursDuSchema(lu));
+  for (const cle of file.unreadable)
+    if (cle !== "families") warnings.push(`${nom}: ${cle}: unreadable form, the default is used`);
+  if (file.unreadable.includes("families"))
+    warnings.push(`${nom}: families: unreadable form, no family is served`);
+  const host = premierTexte(envText(env, "LOCAL_MCP_HOST"), file.host, config.LOCAL_MCP_HOST) ?? "127.0.0.1";
+  let transport = (
+    premierTexte(envText(env, "LOCAL_MCP_TRANSPORT"), file.transport) ?? "streamable-http"
   ).toLowerCase();
   if (transport === "http" || transport === "streamable_http") transport = "streamable-http";
-  let transports = normaliserTransports(transportsReseau(env, bind) ?? ["http", "sse"]);
+  let transports = normaliserTransports(transportsReseau(env, file) ?? ["http", "sse"]);
   if (transport === "stdio") transports = [];
   else if (transports.length === 0) {
     transports = ["http"];
     warnings.push("aucun transport réseau reconnu — repli sur http");
   }
-  const tokenFile = relatif(lire(raw, "token_file"), config.LOCAL_MCP_TOKEN_FILE || "");
+  const tokenFile = relatif(file.tokenFile, config.LOCAL_MCP_TOKEN_FILE || "");
   const tokenEnv = (env["LOCAL_MCP_TOKEN"] ?? "").trim();
   let token = tokenFile ? tokenEnv || lireFichierJeton(tokenFile) : tokenEnv;
   if (!token) token = (config.LOCAL_MCP_TOKEN || "").trim();
   if (token && ![...token].every((c) => c.charCodeAt(0) < 0x80))
     warnings.push("jeton de service non ASCII : aucune requête ne peut le présenter, API fermée");
-  const fams = familles(env, raw, warnings);
-  const sandboxDir = relatif(lire(raw, "sandbox_dir"), env["APP_SANDBOX_DIR"] || config.SANDBOX_DIR || "");
-  let dbPath = relatif(lire(raw, "db_path"), "");
+  const fams = familles(env, file, warnings);
+  const sandboxDir = relatif(file.sandboxDir, env["APP_SANDBOX_DIR"] || config.SANDBOX_DIR || "");
+  let dbPath = relatif(file.dbPath, "");
   if (source === "file" && !dbPath) dbPath = realpathPy(pyJoin(racine(), "user_db/toolhost.db"));
-  const assetsBrut = lire(raw, "assets");
-  const assets: Dict = estDict(assetsBrut) ? assetsBrut : {};
-  const texte = (variable: string, valeur: unknown): string =>
-    (env[variable] || (veritePy(valeur) ? strPy(valeur) : "")).trim();
-  signalerAmontObsolete(env, raw, warnings);
+  const texte = (variable: string, valeur: string | undefined): string =>
+    trimWhiteSpace(envText(env, variable) ?? valeur ?? "");
+  signalerAmontObsolete(env, file, warnings);
   return {
     host,
-    port: port(env, bind),
+    port: port(env, file),
     transport,
     transports,
     token,
     token_file: tokenFile,
     families: fams,
-    familles_natives: famillesNatives(raw, fams, warnings),
+    familles_natives: famillesNatives(file, fams, warnings),
     sandbox_dir: sandboxDir,
     db_path: dbPath,
-    app_url: trimEndChars(texte("TOOLHOST_APP_URL", lire(raw, "app_url")), "/"),
-    pw_dir: texte("PW_SCREENS_DIR", lire(assets, "pw_dir")),
-    desktop_dir: texte("DESKTOP_SCREENS_DIR", lire(assets, "desktop_dir")),
-    identity_max_skew_s: decalage(raw, warnings),
+    app_url: trimEndChars(texte("TOOLHOST_APP_URL", file.appUrl), "/"),
+    pw_dir: texte("PW_SCREENS_DIR", file.pwDir),
+    desktop_dir: texte("DESKTOP_SCREENS_DIR", file.desktopDir),
+    identity_max_skew_s: decalage(file, warnings),
     source,
     path: source === "file" ? p : null,
     warnings,
-    raw,
   };
 }
 

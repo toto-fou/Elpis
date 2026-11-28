@@ -84,6 +84,11 @@ const invalidJson = (cause: string): { args: string; error: string } => ({
     "(double quotes, no trailing comma)",
 });
 const decoded = (args: string): { args: string; error: null } => ({ args, error: null });
+/** The correction for argument text that decodes to JSON that is no object (the tool does not run). */
+const notObject = (got: string): { args: string; error: string } => ({
+  args: "{}",
+  error: `t: arguments: expected an object, got ${got}`,
+});
 
 describe("argument text of a native tool call", () => {
   it('decoded in "valeurs" mode: floats written with a point stay floats, long integers become bigint', async () => {
@@ -102,15 +107,27 @@ describe("argument text of a native tool call", () => {
     for (const [raw, expected] of table) expect(await nativeArguments(raw), raw).toStrictEqual(expected);
   });
 
-  it("text that is no object: empty or JSON of another type runs the tool with no argument; other text is refused", async () => {
+  // Changed: JSON that is no object (array, number, text, boolean) is refused instead of running the tool with no argument.
+  it("text that is no object: empty, none or null runs the tool with no argument; JSON of another type and other text are refused", async () => {
     const table: readonly (readonly [unknown, unknown])[] = [
       ["", decoded("{}")],
       ["{}", decoded("{}")],
       ["null", decoded("{}")],
-      ["5", decoded("{}")],
-      ["[1]", decoded("{}")],
-      ['"x"', decoded("{}")],
+      ["5", notObject("5")],
+      ["5.0", notObject("5")],
+      ["true", notObject("true")],
+      ["false", notObject("false")],
+      ["[1]", notObject("[1]")],
+      ["[]", notObject("[]")],
+      ['"x"', notObject('"x"')],
+      ['""', notObject('""')],
+      ["  ", invalidJson("Expecting value: line 1 column 3 (char 2)")],
+      ["\n", invalidJson("Expecting value: line 2 column 1 (char 1)")],
       [null, decoded("{}")],
+      [undefined, decoded("{}")],
+      [0, decoded("{}")],
+      [false, decoded("{}")],
+      [[], decoded("{}")],
       [{ a: 1.5 }, decoded('{"a":1.5}')],
       ["{bad", invalidJson("Expecting property name enclosed in double quotes: line 1 column 2 (char 1)")],
       [
@@ -124,32 +141,44 @@ describe("argument text of a native tool call", () => {
         invalidJson("Unexpected UTF-8 BOM (decode using utf-8-sig): line 1 column 1 (char 0)"),
       ],
       [5, invalidJson("the JSON object must be str, bytes or bytearray, not int")],
+      [true, invalidJson("the JSON object must be str, bytes or bytearray, not bool")],
       [[1], invalidJson("the JSON object must be str, bytes or bytearray, not list")],
     ];
     for (const [raw, expected] of table)
       expect(await nativeArguments(raw), JSON.stringify(raw)).toStrictEqual(expected);
   });
 
-  it("text channel: the call's arguments decoded the same way, unreadable text kept under `value`", () => {
-    const table: readonly (readonly [unknown, string])[] = [
+  // Changed: JSON that is no object (array, number, text, boolean) is refused instead of running the tool with no argument.
+  it("text channel: the call's arguments decoded the same way, unreadable text kept under `value`; JSON that is no object refused", () => {
+    const refused = (got: string): string => `t: arguments: expected an object, got ${got}`;
+    const table: readonly (readonly [unknown, string, string?])[] = [
       ['{"n": 5.0}', '{"n":5.0}'],
       [{ n: 1.5 }, '{"n":1.5}'],
       ["{bad", '{"value":"{bad"}'],
       ["", '{"value":""}'],
-      ["[1]", "{}"],
-      ['"x"', "{}"],
-      [["x"], "{}"],
+      ["  ", '{"value":"  "}'],
+      ["null", "{}"],
+      ["5", "{}", refused("5")],
+      ["true", "{}", refused("true")],
+      ["[1]", "{}", refused("[1]")],
+      ['"x"', "{}", refused('"x"')],
+      [["x"], "{}", refused('["x"]')],
       [null, "{}"],
-      [5, "{}"],
+      [undefined, "{}"],
+      [5, "{}", refused("5")],
+      [true, "{}", refused("true")],
     ];
-    for (const [raw, expected] of table) {
+    for (const [raw, expected, error] of table) {
       const prepared = openTextRound(runContext(), new RunRecord(), [], {
         rawText: "",
         calls: [["t", raw]],
         finish: "stop",
         iteration: 0,
       });
-      expect(jsonText(prepared[0]?.["final_args"]), JSON.stringify(raw)).toBe(expected);
+      expect(
+        { args: jsonText(prepared[0]?.["final_args"]), error: prepared[0]?.["args_error"] },
+        JSON.stringify(raw),
+      ).toStrictEqual({ args: expected, error });
     }
   });
 

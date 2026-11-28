@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/task/canal.ts — outils du parent sur un enfant en fond de sa conversation : `task_status` (lire), `task_wait` (attendre son rapport), `task_send` (lui parler, le faire conclure). */
-import { CancelledError, estDict, pyJsonDumps, strPy, texteOu } from "@elpis/common";
+import { CancelledError, pyJsonDumps, strPy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
+import { parseToolArguments } from "@elpis/mcp-tools";
 
 import { ATTENTE_DEFAUT_S, ATTENTE_MAX_S } from "../../../llm/constantes";
 import type { AppelIntegre } from "../../catalogue";
@@ -13,6 +14,11 @@ import type { EnFond } from "./fond";
 import { cle } from "./registre";
 import { resumeLookup } from "./reprise";
 import type { OptionsTache } from "./tour";
+import {
+  taskSendArgumentsSchema,
+  taskStatusArgumentsSchema,
+  taskWaitArgumentsSchema,
+} from "./task-arguments-schema";
 
 /** Messages en attente d'un enfant au plus : au-delà, il ne lit plus assez vite (la conclusion reste permise). */
 const BOITE_MAX = 20;
@@ -122,14 +128,11 @@ async function rapportOuEtat(
   });
 }
 
-/** `task_id` des arguments d'un outil du canal. */
-function idDe(args: Dict): string {
-  return texteOu(estDict(args) ? args["task_id"] : "", "").trim();
-}
-
 /** `task_status` : progression d'un enfant en fond, ou son rapport s'il est fini et pas encore remis. */
 export async function statutTache(o: OptionsTache, args: Dict, appel?: AppelIntegre): Promise<string> {
-  const taskId = idDe(args);
+  const parsed = parseToolArguments("task_status", taskStatusArgumentsSchema, args);
+  if (!parsed.ok) return pyJsonDumps(parsed.refusal);
+  const taskId = parsed.value.task_id.trim();
   const e = enFondDuChat(o, taskId);
   if (e === null) return inconnu(o, taskId);
   if (!e.actif) return rapportOuEtat(o, taskId, e, signalDe(o, appel));
@@ -142,13 +145,13 @@ export async function statutTache(o: OptionsTache, args: Dict, appel?: AppelInte
 
 /** `task_wait` : rapport d'un enfant en fond attendu au plus `timeout_s`, sinon sa progression. */
 export async function attendreTache(o: OptionsTache, args: Dict, appel?: AppelIntegre): Promise<string> {
-  const taskId = idDe(args);
+  const parsed = parseToolArguments("task_wait", taskWaitArgumentsSchema, args);
+  if (!parsed.ok) return pyJsonDumps(parsed.refusal);
+  const taskId = parsed.value.task_id.trim();
   const e = enFondDuChat(o, taskId);
   if (e === null) return inconnu(o, taskId);
   const signal = signalDe(o, appel);
-  const brutS = estDict(args) ? args["timeout_s"] : undefined;
-  const voulu = typeof brutS === "number" && Number.isFinite(brutS) ? Math.trunc(brutS) : ATTENTE_DEFAUT_S;
-  const attenteS = Math.min(ATTENTE_MAX_S, Math.max(1, voulu));
+  const attenteS = Math.min(ATTENTE_MAX_S, Math.max(1, parsed.value.timeout_s ?? ATTENTE_DEFAUT_S));
   if (e.actif && !(await attendreBorne(e.fin, attenteS * 1000, signal)))
     return pyJsonDumps({
       ok: true,
@@ -161,7 +164,9 @@ export async function attendreTache(o: OptionsTache, args: Dict, appel?: AppelIn
 
 /** `task_send` : message remis à l'enfant en fond avant sa prochaine requête au moteur ; `wrap_up` le fait conclure (génération et appel d'outil en cours coupés, comme à l'échéance souple). */
 export async function envoyerTache(o: OptionsTache, args: Dict): Promise<string> {
-  const taskId = idDe(args);
+  const parsed = parseToolArguments("task_send", taskSendArgumentsSchema, args);
+  if (!parsed.ok) return pyJsonDumps(parsed.refusal);
+  const taskId = parsed.value.task_id.trim();
   const e = enFondDuChat(o, taskId);
   if (e === null) return inconnu(o, taskId);
   if (!e.actif)
@@ -176,7 +181,7 @@ export async function envoyerTache(o: OptionsTache, args: Dict): Promise<string>
         fix: "wait for its report, then resume it with task(task_id=…) if more is needed",
       }),
     );
-  const message = texteOu(estDict(args) ? args["message"] : "", "").trim();
+  const message = parsed.value.message.trim();
   if (!message)
     return pyJsonDumps(err("empty_message", "message is empty", { fix: "write the instruction in message" }));
   if (message.length > TASK_SEND_MAX)
@@ -185,7 +190,7 @@ export async function envoyerTache(o: OptionsTache, args: Dict): Promise<string>
         fix: "shorten it, or write the details to a file under /work and name that file",
       }),
     );
-  const conclure = estDict(args) && args["wrap_up"] === true;
+  const conclure = parsed.value.wrap_up;
   if (!conclure && e.boite.length >= BOITE_MAX)
     return pyJsonDumps(
       err("mailbox_full", `sub-agent '${taskId}' has ${BOITE_MAX} unread messages`, {

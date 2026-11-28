@@ -1167,7 +1167,7 @@
   },
   "apps/core/src/tools/builtin/image.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 2
     }
   },
   "apps/core/src/tools/builtin/question.ts": {
@@ -1192,7 +1192,7 @@
   },
   "apps/core/src/tools/builtin/task/canal.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 2
     }
   },
   "apps/core/src/tools/builtin/task/conclusion.ts": {
@@ -1232,7 +1232,7 @@
   },
   "apps/core/src/tools/builtin/task/lancement.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 3
     }
   },
   "apps/core/src/tools/builtin/task/magasin-reprise.ts": {

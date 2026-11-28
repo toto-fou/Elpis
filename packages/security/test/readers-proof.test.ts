@@ -46,7 +46,7 @@ describe("hexBytes", () => {
 
   it("any other text: null, or bytes whose hex is the text in lower case", () => {
     const random = seeded(2);
-    const pool = ["0", "7", "a", "F", "g", " ", "\t", "\n", "é", "　", "\ud800"];
+    const pool = ["0", "7", "a", "F", "g", " ", "\t", "\n", "é", "\u3000", "\ud800"];
     for (let n = 0; n < CASES; n++) {
       const text = textOf(random, pool, 9);
       const read = hexBytes(text);
@@ -107,7 +107,7 @@ describe("urlsafeB64Decode", () => {
 describe("app.encryption_key read by the config.json schema", () => {
   it('text exactly as written, "" when unset, else UNREADABLE; never throws; input unchanged', () => {
     const random = seeded(6);
-    const pool = ["k", "é", " ", "\n", "　", "﻿", "\ud800", "8", "="];
+    const pool = ["k", "é", " ", "\n", "\u3000", "\ufeff", "\ud800", "8", "="];
     const scalar = (): unknown => {
       const pick = Math.floor(random() * 9);
       if (pick === 0) return null;

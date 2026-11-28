@@ -11,12 +11,12 @@ describe("strict UTF-8", () => {
     expect(() => encodeUtf8Strict("a\ud800")).toThrow(Utf8EncodeError);
     expect(() => encodeUtf8Strict("\udfffa")).toThrow(Utf8EncodeError);
     expect(encodeUtf8Strict("é😀").toString("hex")).toBe("c3a9f09f9880");
-    expect(encodeUtf8Strict("﻿A").toString("hex")).toBe("efbbbf41");
+    expect(encodeUtf8Strict("\ufeffA").toString("hex")).toBe("efbbbf41");
   });
 
   it("decodes strictly and keeps a leading byte-order mark in the text", () => {
-    expect(decodeUtf8Strict(Buffer.from("efbbbf41", "hex"))).toBe("﻿A");
-    expect(decodeUtf8Strict(Buffer.from("41efbbbf", "hex"))).toBe("A﻿");
+    expect(decodeUtf8Strict(Buffer.from("efbbbf41", "hex"))).toBe("\ufeffA");
+    expect(decodeUtf8Strict(Buffer.from("41efbbbf", "hex"))).toBe("A\ufeff");
     expect(decodeUtf8Strict(Buffer.from("c3a9f09f9880", "hex"))).toBe("é😀");
     expect(decodeUtf8Strict(Buffer.alloc(0))).toBe("");
     expect(decodeUtf8Strict(Buffer.from("eda080", "hex"))).toBeUndefined();

@@ -318,6 +318,7 @@ async function indexCoveredTurnsFts(
     const now = Date.now() / 1000;
     const rows: LigneIndexSession[] = [];
     for (const m of toCompress) {
+      if (!estDict(m)) continue;
       const role = roleOf(m);
       if (role === "tool") {
         const c = textContent(m);
@@ -364,7 +365,8 @@ export async function indexPrunedToolOutputs(
 ): Promise<number> {
   const voulues = new Set(cles);
   const sorties = messages.flatMap((m) => {
-    const c = roleOf(m) === "tool" ? textContent(m) : null;
+    if (!estDict(m) || roleOf(m) !== "tool") return [];
+    const c = textContent(m);
     return c !== null && c.trim() !== "" && voulues.has(pruneKey(m) ?? "\0") ? [c] : [];
   });
   if (!sorties.length) return 0;

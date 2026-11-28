@@ -60,6 +60,8 @@ const entry = (ts: string): string =>
   `{"original": {"exists": true, "sha": "${"b".repeat(64)}", "size": 1}, "versions": [${version(ts)}], "created": ${ts}}`;
 const BAD = `{"original": "${SECRET_MARK}", "versions": 5}`;
 const buf = (t: string): Buffer => Buffer.from(t);
+/** The text as the index writer spells it: compact JSON. */
+const compact = (t: string): string => JSON.stringify(JSON.parse(t));
 
 describe("an unreadable entry beside readable ones", () => {
   it("is skipped by the readers, with one warning naming the path and no value", async () => {
@@ -81,16 +83,20 @@ describe("an unreadable entry beside readable ones", () => {
     seed(`{"b": ${BAD}, "c": ${c}, "a": ${entry("2.0")}}`);
     await recordWrite(1, "a", buf("x"), buf("y"), "editor");
     const after = readIndex();
-    expect(after.startsWith(`{"b": ${BAD}, "c": ${c}, "a": {`)).toBe(true);
-    expect(after).toContain('"source": "editor"');
+    expect(after.startsWith(`{"b":${compact(BAD)},"c":${compact(c)},"a":{`)).toBe(true);
+    expect(after).toContain('"source":"editor"');
     expect(lines.filter((l) => l.startsWith("error"))).toEqual([]);
   });
 
-  it("a readable neighbour is rewritten from the raw decode: its `2.0`, its unknown key and its order survive", async () => {
+  it("a readable neighbour is rewritten from the plain decode: its values, its unknown key and its order survive, 2.0 as 2", async () => {
     const neighbour = `{"original": {"exists": true, "sha": null, "size": 0}, "versions": [], "created": 2.0, "extra": {"k": [1, 2.0]}}`;
     seed(`{"n": ${neighbour}, "a": ${entry("1.5")}}`);
     await recordWrite(1, "a", buf("x"), buf("y"), "editor");
-    expect(readIndex().startsWith(`{"n": ${neighbour}, "a": {`)).toBe(true);
+    expect(
+      readIndex().startsWith(
+        '{"n":{"original":{"exists":true,"sha":null,"size":0},"versions":[],"created":2,"extra":{"k":[1,2]}},"a":{',
+      ),
+    ).toBe(true);
   });
 
   it("each writer warns about the entries it skips", async () => {
@@ -120,10 +126,10 @@ describe("an unreadable entry beside readable ones", () => {
     seed(`{"d/bad": ${BAD}, "d/ok": ${entry("1.5")}}`);
     await recordMove(1, "d", "e");
     const after = readIndex();
-    expect(after).toContain(`"d/bad": ${BAD}`);
+    expect(after).toContain(`"d/bad":${compact(BAD)}`);
     expect(after).toContain('"e/ok"');
-    expect(after).not.toContain(`"d/ok": {`);
-    expect(after).toContain('"moved_from": "d/ok"');
+    expect(after).not.toContain('"d/ok":{');
+    expect(after).toContain('"moved_from":"d/ok"');
   });
 });
 
@@ -194,16 +200,25 @@ describe("an index that cannot be read", () => {
   });
 });
 
-describe("what is forwarded keeps its exact form", () => {
-  it("whole-number timestamps stay floats in the reply (`started`, `last_ts`, entries)", async () => {
+describe("what is forwarded", () => {
+  it("whole-number timestamps are plain numbers in the reply (`started`, `last_ts`, entries)", async () => {
     seed(`{"a": ${entry("2.0")}}`);
     const info = await sessionInfo(1);
-    const [f] = info["files"] as { last_ts: { constructor: { name: string }; valeur: number } }[];
-    expect(info["started"]).toMatchObject({ valeur: 100 });
-    expect(info["started"]?.constructor.name).toBe("FlottantPy");
-    expect(f?.last_ts.constructor.name).toBe("FlottantPy");
+    const [f] = info["files"] as { last_ts: unknown }[];
+    expect(info["started"]).toBe(100);
+    expect(f?.last_ts).toBe(2);
     const e = await fileEntry(1, "a");
-    expect(e?.["created"]?.constructor.name).toBe("FlottantPy");
+    expect(e?.["created"]).toBe(2);
+  });
+
+  it("the index writes a non-ASCII path as is and a lone surrogate as its escape", async () => {
+    seed(null);
+    await recordWrite(1, "été", buf("x"), buf("y"), "editor");
+    await recordWrite(1, `x${String.fromCharCode(0xd800)}`, buf("x"), buf("y"), "editor");
+    const text = readIndex();
+    expect(text).toContain('"été":{');
+    expect(text).toContain('"x\\ud800":{');
+    expect(lines.filter((l) => l.startsWith("error"))).toEqual([]);
   });
 
   it("a `started` that is not a number is not forwarded; the id still counts", async () => {

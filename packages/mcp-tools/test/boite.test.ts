@@ -133,6 +133,16 @@ describe("tolérance d'entrée (vecteurs)", () => {
   });
 });
 
+describe("asList: a list written as JSON text", () => {
+  it("reads plain JSON values: 1.0 as 1, an integer beyond 2^53 as its nearest double, text as is", () => {
+    expect(asList('[1.0, "é", 9007199254740993]')).toEqual([1, "é", 9007199254740992]);
+  });
+
+  it("a text that is not JSON (a bare NaN) is the one item", () => {
+    expect(asList("[NaN]")).toEqual(["[NaN]"]);
+  });
+});
+
 describe("unquote sur des guillemets imbriqués", () => {
   it("reste linéaire : 200 000 couches s'ôtent en moins d'une seconde", () => {
     const profond = '"'.repeat(100_000) + "x" + '"'.repeat(100_000);

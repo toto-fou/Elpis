@@ -52,9 +52,8 @@ interface Recu {
   json: unknown;
   type: string | null;
 }
-const v = pyJsonLoads(
-  readFileSync(new URL("./vecteurs/navigateur_client.json", import.meta.url), "utf-8"),
-) as {
+const VECTOR_TEXT = readFileSync(new URL("./vecteurs/navigateur_client.json", import.meta.url), "utf-8");
+const v = pyJsonLoads(VECTOR_TEXT) as {
   budget: number;
   timeout: number;
   erreurs: { msg: unknown; kw: Dict; valeur: Dict }[];
@@ -81,6 +80,17 @@ const v = pyJsonLoads(
   script: Record<string, [number, string, string, number]>;
   transport: Record<"req" | "req_status", { appel: Appel; resultat: unknown; recu: Recu[] }[]>;
 };
+/** Transport rows read as plain JSON values, as the client reads replies: `1.0` reads 1, an integer beyond 2^53 its nearest double. */
+const transportRows = (JSON.parse(VECTOR_TEXT) as typeof v).transport;
+
+/** The parser's wording for an unreadable reply is not compared (the recording holds Python's): only that there is one. */
+function withoutParserMessage(r: unknown): unknown {
+  if (r === null || typeof r !== "object" || Array.isArray(r) || (r as Dict)["error"] !== "invalid_response")
+    return r;
+  const { message, ...rest } = r as Dict;
+  expect(typeof message === "string" && message !== "").toBe(true);
+  return rest;
+}
 
 /** Écart voulu (ecarts-python.md de la v0.1.2, « Outils web ») : code fixe à la place du slug Python d'un message porteur de données. */
 const CODES_TS: Readonly<Record<string, string>> = {
@@ -345,15 +355,17 @@ describe("transport contre un faux service navigateur", () => {
     new ClientNavigateur({ owner: "alice", service: service(a.ferme), delaiS: v.timeout });
 
   it("req : mêmes résultats et mêmes requêtes reçues que _req (propriétaire imposé)", async () => {
-    for (const c of v.transport.req) {
+    for (const [i, c] of v.transport.req.entries()) {
       recu = [];
       const r = await client(c.appel).req(c.appel.m, c.appel.e, {
         json: c.appel.json,
         params: c.appel.params,
         timeout: c.appel.timeout,
       });
-      expect(withoutPartial(r), JSON.stringify(c.appel)).toEqual(
-        c.appel.ferme ? SERVICE_ABSENT : withoutPartial(versTs(c.resultat)),
+      expect(withoutParserMessage(withoutPartial(r)), JSON.stringify(c.appel)).toEqual(
+        c.appel.ferme
+          ? SERVICE_ABSENT
+          : withoutParserMessage(withoutPartial(versTs(transportRows.req[i]?.resultat))),
       );
       const attendu = c.recu.map((x) =>
         typeof x.json === "object" && x.json !== null
@@ -365,14 +377,14 @@ describe("transport contre un faux service navigateur", () => {
   }, 30_000);
 
   it("req_status : statut et corps bruts, -1 sur échec de transport", async () => {
-    for (const c of v.transport.req_status) {
+    for (const [i, c] of v.transport.req_status.entries()) {
       recu = [];
       const r = await client(c.appel).reqStatus(c.appel.m, c.appel.e, {
         json: c.appel.json,
         params: c.appel.params,
         timeout: c.appel.timeout,
       });
-      expect(r, JSON.stringify(c.appel)).toEqual(c.resultat);
+      expect(r, JSON.stringify(c.appel)).toEqual(transportRows.req_status[i]?.resultat);
       expect(recu, JSON.stringify(c.appel)).toEqual(c.recu);
     }
   }, 30_000);
@@ -382,7 +394,7 @@ describe("transport contre un faux service navigateur", () => {
     recu = [];
     expect(await c.finishAct({ ok: true }, "s1", true, 500)).toEqual({
       ok: true,
-      page_after: pyJsonLoads(v.script["/ok"]![2]),
+      page_after: JSON.parse(v.script["/ok"]![2]) as unknown,
     });
     expect(recu[0]?.query).toEqual([
       ["session_id", "s1"],

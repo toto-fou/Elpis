@@ -29,7 +29,6 @@ import {
   messageErreurOs,
   modePartage,
   ouPy,
-  pyJsonLoads,
   splitPy,
   warnThrottled,
   safeSlice,
@@ -1543,7 +1542,7 @@ export class UserSandbox implements BacPourAgent {
     );
     if (rc !== 0) return {};
     try {
-      return pyJsonLoads(decoderUtf8(out).trim());
+      return JSON.parse(decoderUtf8(out).trim()) as unknown;
     } catch (e) {
       warnThrottled("[sandbox] docker stats output unreadable", e);
       return {};

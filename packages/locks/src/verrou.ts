@@ -13,7 +13,6 @@ import {
   fixePy,
   isErrno,
   modePartage,
-  pyJsonDumps,
   pyJsonLoads,
   warnThrottled,
 } from "@elpis/common";
@@ -277,7 +276,7 @@ export function ligneVerrou(
     nspid,
     peremption: Math.trunc(peremptionMs),
   };
-  return Buffer.from(pyJsonDumps(contenu, { ensureAscii: false, separators: [",", ":"] }) + "\n", "utf8");
+  return Buffer.from(`${JSON.stringify(contenu)}\n`, "utf8");
 }
 
 /** État du fichier, `null` s'il est absent ; une erreur d'E/S autre que « interdit » ou « lien » remonte. */

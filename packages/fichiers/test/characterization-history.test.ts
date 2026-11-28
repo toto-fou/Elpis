@@ -181,15 +181,15 @@ const EXPECTED: Record<string, Record<string, Grouped>> = {
         "empty dict",
         "NaN value",
       ],
-      '{"session": "20260101-000000-aaaaaa", "started": 100.5, "files": [{"path": "b", "versions": 1, "original_exists": true, "deleted": false, "last_ts": 1.5, "last_source": "editor"}, {"path": "10", "versions": 1, "original_exists": true, "deleted": false, "last_ts": 1.5, "last_source": "editor"}, {"path": "2", "versions": 1, "original_exists": true, "deleted": false, "last_ts": 1.5, "last_source": "editor"}, {"path": "a", "versions": 1, "original_exists": true, "deleted": false, "last_ts": 1.5, "last_source": "editor"}]}':
+      '{"session": "20260101-000000-aaaaaa", "started": 100.5, "files": [{"path": "2", "versions": 1, "original_exists": true, "deleted": false, "last_ts": 1.5, "last_source": "editor"}, {"path": "10", "versions": 1, "original_exists": true, "deleted": false, "last_ts": 1.5, "last_source": "editor"}, {"path": "b", "versions": 1, "original_exists": true, "deleted": false, "last_ts": 1.5, "last_source": "editor"}, {"path": "a", "versions": 1, "original_exists": true, "deleted": false, "last_ts": 1.5, "last_source": "editor"}]}':
         ["integer-like keys around"],
     },
     recordWrite: {
-      '{"a": {"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [{"exists": true, "sha": "<sha old>", "size": 1, "ts": 1.5, "source": "editor"}, {"exists": true, "sha": "<sha x>", "size": 1, "ts": 1700000000.0, "source": "other"}, {"exists": true, "sha": "<sha y>", "size": 1, "ts": 1700000000.0, "source": "editor"}], "created": 1.5}}':
+      '{"a":{"original":{"exists":true,"sha":"<sha old>","size":1},"versions":[{"exists":true,"sha":"<sha old>","size":1,"ts":1.5,"source":"editor"},{"exists":true,"sha":"<sha x>","size":1,"ts":1700000000,"source":"other"},{"exists":true,"sha":"<sha y>","size":1,"ts":1700000000,"source":"editor"}],"created":1.5}}':
         ["complete entry", "duplicate key, last wins"],
-      '{"a": {"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [{"exists": true, "sha": "<sha old>", "size": 1, "ts": 1.5, "source": "editor"}, {"exists": true, "sha": "<sha x>", "size": 1, "ts": 1700000000.0, "source": "other"}, {"exists": true, "sha": "<sha y>", "size": 1, "ts": 1700000000.0, "source": "editor"}, {"exists": true, "sha": "<sha x>", "size": 1, "ts": 1700000000.0, "source": "other"}, {"exists": true, "sha": "<sha y>", "size": 1, "ts": 1700000000.0, "source": "editor"}], "created": 1.5}}':
+      '{"a":{"original":{"exists":true,"sha":"<sha old>","size":1},"versions":[{"exists":true,"sha":"<sha old>","size":1,"ts":1.5,"source":"editor"},{"exists":true,"sha":"<sha x>","size":1,"ts":1700000000,"source":"other"},{"exists":true,"sha":"<sha y>","size":1,"ts":1700000000,"source":"editor"},{"exists":true,"sha":"<sha x>","size":1,"ts":1700000000,"source":"other"},{"exists":true,"sha":"<sha y>","size":1,"ts":1700000000,"source":"editor"}],"created":1.5}}':
         ["no file"],
-      '{"a": {"original": {"exists": true, "sha": "<sha x>", "size": 1}, "versions": [{"exists": true, "sha": "<sha y>", "size": 1, "ts": 1700000000.0, "source": "editor"}], "created": 1700000000.0}} + 1 log(s)':
+      '{"a":{"original":{"exists":true,"sha":"<sha x>","size":1},"versions":[{"exists":true,"sha":"<sha y>","size":1,"ts":1700000000,"source":"editor"}],"created":1700000000}} + 1 log(s)':
         [
           "empty file",
           "truncated",
@@ -202,14 +202,14 @@ const EXPECTED: Record<string, Record<string, Grouped>> = {
           "text",
           "true",
         ],
-      '{"a": {"original": {"exists": true, "sha": "<sha x>", "size": 1}, "versions": [{"exists": true, "sha": "<sha y>", "size": 1, "ts": 1700000000.0, "source": "editor"}], "created": 1700000000.0}}':
+      '{"a":{"original":{"exists":true,"sha":"<sha x>","size":1},"versions":[{"exists":true,"sha":"<sha y>","size":1,"ts":1700000000,"source":"editor"}],"created":1700000000}}':
         ["empty dict"],
       "unchanged + 1 log(s)": ["NaN value"],
-      '{"b": {"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [{"exists": true, "sha": "<sha old>", "size": 1, "ts": 1.5, "source": "editor"}], "created": 1.5}, "10": {"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [{"exists": true, "sha": "<sha old>", "size": 1, "ts": 1.5, "source": "editor"}], "created": 1.5}, "2": {"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [{"exists": true, "sha": "<sha old>", "size": 1, "ts": 1.5, "source": "editor"}], "created": 1.5}, "a": {"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [{"exists": true, "sha": "<sha old>", "size": 1, "ts": 1.5, "source": "editor"}, {"exists": true, "sha": "<sha x>", "size": 1, "ts": 1700000000.0, "source": "other"}, {"exists": true, "sha": "<sha y>", "size": 1, "ts": 1700000000.0, "source": "editor"}], "created": 1.5}}':
+      '{"2":{"original":{"exists":true,"sha":"<sha old>","size":1},"versions":[{"exists":true,"sha":"<sha old>","size":1,"ts":1.5,"source":"editor"}],"created":1.5},"10":{"original":{"exists":true,"sha":"<sha old>","size":1},"versions":[{"exists":true,"sha":"<sha old>","size":1,"ts":1.5,"source":"editor"}],"created":1.5},"b":{"original":{"exists":true,"sha":"<sha old>","size":1},"versions":[{"exists":true,"sha":"<sha old>","size":1,"ts":1.5,"source":"editor"}],"created":1.5},"a":{"original":{"exists":true,"sha":"<sha old>","size":1},"versions":[{"exists":true,"sha":"<sha old>","size":1,"ts":1.5,"source":"editor"},{"exists":true,"sha":"<sha x>","size":1,"ts":1700000000,"source":"other"},{"exists":true,"sha":"<sha y>","size":1,"ts":1700000000,"source":"editor"}],"created":1.5}}':
         ["integer-like keys around"],
     },
     recordMove: {
-      '{"b": {"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [{"exists": true, "sha": "<sha old>", "size": 1, "ts": 1.5, "source": "editor"}], "created": 1.5, "moved_from": "a"}}':
+      '{"b":{"original":{"exists":true,"sha":"<sha old>","size":1},"versions":[{"exists":true,"sha":"<sha old>","size":1,"ts":1.5,"source":"editor"}],"created":1.5,"moved_from":"a"}}':
         ["complete entry", "no file", "duplicate key, last wins"],
       unchanged: [
         "empty file",
@@ -256,21 +256,21 @@ const EXPECTED: Record<string, Record<string, Grouped>> = {
         ],
     },
     recordWrite: {
-      '{"b": 5, "a": {"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [{"exists": true, "sha": "<sha old>", "size": 1, "ts": 1.5, "source": "editor"}, {"exists": true, "sha": "<sha x>", "size": 1, "ts": 1700000000.0, "source": "other"}, {"exists": true, "sha": "<sha y>", "size": 1, "ts": 1700000000.0, "source": "editor"}], "created": 1.5}}':
+      '{"b":5,"a":{"original":{"exists":true,"sha":"<sha old>","size":1},"versions":[{"exists":true,"sha":"<sha old>","size":1,"ts":1.5,"source":"editor"},{"exists":true,"sha":"<sha x>","size":1,"ts":1700000000,"source":"other"},{"exists":true,"sha":"<sha y>","size":1,"ts":1700000000,"source":"editor"}],"created":1.5}}':
         ["number"],
-      '{"b": "x", "a": {"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [{"exists": true, "sha": "<sha old>", "size": 1, "ts": 1.5, "source": "editor"}, {"exists": true, "sha": "<sha x>", "size": 1, "ts": 1700000000.0, "source": "other"}, {"exists": true, "sha": "<sha y>", "size": 1, "ts": 1700000000.0, "source": "editor"}], "created": 1.5}}':
+      '{"b":"x","a":{"original":{"exists":true,"sha":"<sha old>","size":1},"versions":[{"exists":true,"sha":"<sha old>","size":1,"ts":1.5,"source":"editor"},{"exists":true,"sha":"<sha x>","size":1,"ts":1700000000,"source":"other"},{"exists":true,"sha":"<sha y>","size":1,"ts":1700000000,"source":"editor"}],"created":1.5}}':
         ["text"],
-      '{"b": null, "a": {"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [{"exists": true, "sha": "<sha old>", "size": 1, "ts": 1.5, "source": "editor"}, {"exists": true, "sha": "<sha x>", "size": 1, "ts": 1700000000.0, "source": "other"}, {"exists": true, "sha": "<sha y>", "size": 1, "ts": 1700000000.0, "source": "editor"}], "created": 1.5}}':
+      '{"b":null,"a":{"original":{"exists":true,"sha":"<sha old>","size":1},"versions":[{"exists":true,"sha":"<sha old>","size":1,"ts":1.5,"source":"editor"},{"exists":true,"sha":"<sha x>","size":1,"ts":1700000000,"source":"other"},{"exists":true,"sha":"<sha y>","size":1,"ts":1700000000,"source":"editor"}],"created":1.5}}':
         ["null"],
-      '{"b": [], "a": {"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [{"exists": true, "sha": "<sha old>", "size": 1, "ts": 1.5, "source": "editor"}, {"exists": true, "sha": "<sha x>", "size": 1, "ts": 1700000000.0, "source": "other"}, {"exists": true, "sha": "<sha y>", "size": 1, "ts": 1700000000.0, "source": "editor"}], "created": 1.5}}':
+      '{"b":[],"a":{"original":{"exists":true,"sha":"<sha old>","size":1},"versions":[{"exists":true,"sha":"<sha old>","size":1,"ts":1.5,"source":"editor"},{"exists":true,"sha":"<sha x>","size":1,"ts":1700000000,"source":"other"},{"exists":true,"sha":"<sha y>","size":1,"ts":1700000000,"source":"editor"}],"created":1.5}}':
         ["array"],
-      '{"b": {}, "a": {"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [{"exists": true, "sha": "<sha old>", "size": 1, "ts": 1.5, "source": "editor"}, {"exists": true, "sha": "<sha x>", "size": 1, "ts": 1700000000.0, "source": "other"}, {"exists": true, "sha": "<sha y>", "size": 1, "ts": 1700000000.0, "source": "editor"}], "created": 1.5}}':
+      '{"b":{},"a":{"original":{"exists":true,"sha":"<sha old>","size":1},"versions":[{"exists":true,"sha":"<sha old>","size":1,"ts":1.5,"source":"editor"},{"exists":true,"sha":"<sha x>","size":1,"ts":1700000000,"source":"other"},{"exists":true,"sha":"<sha y>","size":1,"ts":1700000000,"source":"editor"}],"created":1.5}}':
         ["empty dict"],
-      '{"b": {"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": "abc", "created": 1.5}, "a": {"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [{"exists": true, "sha": "<sha old>", "size": 1, "ts": 1.5, "source": "editor"}, {"exists": true, "sha": "<sha x>", "size": 1, "ts": 1700000000.0, "source": "other"}, {"exists": true, "sha": "<sha y>", "size": 1, "ts": 1700000000.0, "source": "editor"}], "created": 1.5}}':
+      '{"b":{"original":{"exists":true,"sha":"<sha old>","size":1},"versions":"abc","created":1.5},"a":{"original":{"exists":true,"sha":"<sha old>","size":1},"versions":[{"exists":true,"sha":"<sha old>","size":1,"ts":1.5,"source":"editor"},{"exists":true,"sha":"<sha x>","size":1,"ts":1700000000,"source":"other"},{"exists":true,"sha":"<sha y>","size":1,"ts":1700000000,"source":"editor"}],"created":1.5}}':
         ["versions text"],
-      '{"b": {"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [5], "created": 1.5}, "a": {"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [{"exists": true, "sha": "<sha old>", "size": 1, "ts": 1.5, "source": "editor"}, {"exists": true, "sha": "<sha x>", "size": 1, "ts": 1700000000.0, "source": "other"}, {"exists": true, "sha": "<sha y>", "size": 1, "ts": 1700000000.0, "source": "editor"}], "created": 1.5}}':
+      '{"b":{"original":{"exists":true,"sha":"<sha old>","size":1},"versions":[5],"created":1.5},"a":{"original":{"exists":true,"sha":"<sha old>","size":1},"versions":[{"exists":true,"sha":"<sha old>","size":1,"ts":1.5,"source":"editor"},{"exists":true,"sha":"<sha x>","size":1,"ts":1700000000,"source":"other"},{"exists":true,"sha":"<sha y>","size":1,"ts":1700000000,"source":"editor"}],"created":1.5}}':
         ["versions of numbers"],
-      '{"b": {"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [{"exists": true, "sha": "<sha old>", "size": 1, "ts": "x", "source": "editor"}], "created": 1.5}, "a": {"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [{"exists": true, "sha": "<sha old>", "size": 1, "ts": 1.5, "source": "editor"}, {"exists": true, "sha": "<sha x>", "size": 1, "ts": 1700000000.0, "source": "other"}, {"exists": true, "sha": "<sha y>", "size": 1, "ts": 1700000000.0, "source": "editor"}], "created": 1.5}}':
+      '{"b":{"original":{"exists":true,"sha":"<sha old>","size":1},"versions":[{"exists":true,"sha":"<sha old>","size":1,"ts":"x","source":"editor"}],"created":1.5},"a":{"original":{"exists":true,"sha":"<sha old>","size":1},"versions":[{"exists":true,"sha":"<sha old>","size":1,"ts":1.5,"source":"editor"},{"exists":true,"sha":"<sha x>","size":1,"ts":1700000000,"source":"other"},{"exists":true,"sha":"<sha y>","size":1,"ts":1700000000,"source":"editor"}],"created":1.5}}':
         ["last version ts text"],
     },
     recordMove: {
@@ -302,7 +302,7 @@ const EXPECTED: Record<string, Record<string, Grouped>> = {
         "true",
         "array",
       ],
-      '{"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [], "created": 1.5, "extra": {"k": [1, 2.0]}, "path": "a"}':
+      '{"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [], "created": 1.5, "extra": {"k": [1, 2]}, "path": "a"}':
         ["unknown keys kept"],
       '{"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [], "created": 1.5, "moved_from": "z", "path": "a"}':
         ["moved_from"],
@@ -328,7 +328,7 @@ const EXPECTED: Record<string, Record<string, Grouped>> = {
         ["unknown keys kept", "moved_from"],
     },
     recordWrite: {
-      '{"a": {"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [{"exists": true, "sha": "<sha old>", "size": 1, "ts": 1.5, "source": "editor"}, {"exists": true, "sha": "<sha x>", "size": 1, "ts": 1700000000.0, "source": "other"}, {"exists": true, "sha": "<sha y>", "size": 1, "ts": 1700000000.0, "source": "editor"}], "created": 1.5}}':
+      '{"a":{"original":{"exists":true,"sha":"<sha old>","size":1},"versions":[{"exists":true,"sha":"<sha old>","size":1,"ts":1.5,"source":"editor"},{"exists":true,"sha":"<sha x>","size":1,"ts":1700000000,"source":"other"},{"exists":true,"sha":"<sha y>","size":1,"ts":1700000000,"source":"editor"}],"created":1.5}}':
         ["complete"],
       "unchanged + 1 log(s)": [
         "null",
@@ -342,15 +342,15 @@ const EXPECTED: Record<string, Record<string, Grouped>> = {
         "true",
         "array",
       ],
-      '{"a": {"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [{"exists": true, "sha": "<sha x>", "size": 1, "ts": 1700000000.0, "source": "other"}, {"exists": true, "sha": "<sha y>", "size": 1, "ts": 1700000000.0, "source": "editor"}], "created": 1.5, "extra": {"k": [1, 2.0]}}}':
+      '{"a":{"original":{"exists":true,"sha":"<sha old>","size":1},"versions":[{"exists":true,"sha":"<sha x>","size":1,"ts":1700000000,"source":"other"},{"exists":true,"sha":"<sha y>","size":1,"ts":1700000000,"source":"editor"}],"created":1.5,"extra":{"k":[1,2]}}}':
         ["unknown keys kept"],
-      '{"a": {"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [{"exists": true, "sha": "<sha x>", "size": 1, "ts": 1700000000.0, "source": "other"}, {"exists": true, "sha": "<sha y>", "size": 1, "ts": 1700000000.0, "source": "editor"}], "created": 1.5, "moved_from": "z"}}':
+      '{"a":{"original":{"exists":true,"sha":"<sha old>","size":1},"versions":[{"exists":true,"sha":"<sha x>","size":1,"ts":1700000000,"source":"other"},{"exists":true,"sha":"<sha y>","size":1,"ts":1700000000,"source":"editor"}],"created":1.5,"moved_from":"z"}}':
         ["moved_from"],
-      '{"a": {"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [{"exists": true, "sha": "<sha old>", "size": 1, "ts": 1.5, "source": "editor"}, {"exists": true, "sha": "<sha x>", "size": 1, "ts": 1700000000.0, "source": "other"}, {"exists": true, "sha": "<sha y>", "size": 1, "ts": 1700000000.0, "source": "editor"}]}}':
+      '{"a":{"original":{"exists":true,"sha":"<sha old>","size":1},"versions":[{"exists":true,"sha":"<sha old>","size":1,"ts":1.5,"source":"editor"},{"exists":true,"sha":"<sha x>","size":1,"ts":1700000000,"source":"other"},{"exists":true,"sha":"<sha y>","size":1,"ts":1700000000,"source":"editor"}]}}':
         ["no created"],
     },
     recordMove: {
-      '{"b": {"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [{"exists": true, "sha": "<sha old>", "size": 1, "ts": 1.5, "source": "editor"}], "created": 1.5, "moved_from": "a"}}':
+      '{"b":{"original":{"exists":true,"sha":"<sha old>","size":1},"versions":[{"exists":true,"sha":"<sha old>","size":1,"ts":1.5,"source":"editor"}],"created":1.5,"moved_from":"a"}}':
         ["complete"],
       unchanged: [
         "null",
@@ -364,11 +364,11 @@ const EXPECTED: Record<string, Record<string, Grouped>> = {
         "true",
         "array",
       ],
-      '{"b": {"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [], "created": 1.5, "extra": {"k": [1, 2.0]}, "moved_from": "a"}}':
+      '{"b":{"original":{"exists":true,"sha":"<sha old>","size":1},"versions":[],"created":1.5,"extra":{"k":[1,2]},"moved_from":"a"}}':
         ["unknown keys kept"],
-      '{"b": {"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [], "created": 1.5, "moved_from": "a"}}':
+      '{"b":{"original":{"exists":true,"sha":"<sha old>","size":1},"versions":[],"created":1.5,"moved_from":"a"}}':
         ["moved_from"],
-      '{"b": {"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [{"exists": true, "sha": "<sha old>", "size": 1, "ts": 1.5, "source": "editor"}], "moved_from": "a"}}':
+      '{"b":{"original":{"exists":true,"sha":"<sha old>","size":1},"versions":[{"exists":true,"sha":"<sha old>","size":1,"ts":1.5,"source":"editor"}],"moved_from":"a"}}':
         ["no created"],
     },
   },
@@ -414,9 +414,9 @@ const EXPECTED: Record<string, Record<string, Grouped>> = {
         "version then null",
         "null then version",
       ],
-      '{"a": {"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [{"exists": true, "sha": "<sha x>", "size": 1, "ts": 1700000000.0, "source": "other"}, {"exists": true, "sha": "<sha y>", "size": 1, "ts": 1700000000.0, "source": "editor"}], "created": 1.5}}':
+      '{"a":{"original":{"exists":true,"sha":"<sha old>","size":1},"versions":[{"exists":true,"sha":"<sha x>","size":1,"ts":1700000000,"source":"other"},{"exists":true,"sha":"<sha y>","size":1,"ts":1700000000,"source":"editor"}],"created":1.5}}':
         ["empty array"],
-      '{"a": {"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [{"exists": true, "sha": "<sha old>", "size": 1, "ts": 1.5, "source": "editor"}, {"exists": true, "sha": "<sha x>", "size": 1, "ts": 1700000000.0, "source": "other"}, {"exists": true, "sha": "<sha y>", "size": 1, "ts": 1700000000.0, "source": "editor"}], "created": 1.5}}':
+      '{"a":{"original":{"exists":true,"sha":"<sha old>","size":1},"versions":[{"exists":true,"sha":"<sha old>","size":1,"ts":1.5,"source":"editor"},{"exists":true,"sha":"<sha x>","size":1,"ts":1700000000,"source":"other"},{"exists":true,"sha":"<sha y>","size":1,"ts":1700000000,"source":"editor"}],"created":1.5}}':
         ["one version"],
     },
     recordMove: {
@@ -437,9 +437,9 @@ const EXPECTED: Record<string, Record<string, Grouped>> = {
         "version then null",
         "null then version",
       ],
-      '{"b": {"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [], "created": 1.5, "moved_from": "a"}}':
+      '{"b":{"original":{"exists":true,"sha":"<sha old>","size":1},"versions":[],"created":1.5,"moved_from":"a"}}':
         ["empty array"],
-      '{"b": {"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [{"exists": true, "sha": "<sha old>", "size": 1, "ts": 1.5, "source": "editor"}], "created": 1.5, "moved_from": "a"}}':
+      '{"b":{"original":{"exists":true,"sha":"<sha old>","size":1},"versions":[{"exists":true,"sha":"<sha old>","size":1,"ts":1.5,"source":"editor"}],"created":1.5,"moved_from":"a"}}':
         ["one version"],
     },
   },
@@ -473,11 +473,11 @@ const EXPECTED: Record<string, Record<string, Grouped>> = {
         "array",
         "array of number",
       ],
-      '{"a": {"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [{"exists": true, "sha": "<sha x>", "size": 1, "ts": 1700000000.0, "source": "other"}, {"exists": true, "sha": "<sha y>", "size": 1, "ts": 1700000000.0, "source": "editor"}], "created": 1.5}}':
+      '{"a":{"original":{"exists":true,"sha":"<sha old>","size":1},"versions":[{"exists":true,"sha":"<sha x>","size":1,"ts":1700000000,"source":"other"},{"exists":true,"sha":"<sha y>","size":1,"ts":1700000000,"source":"editor"}],"created":1.5}}':
         ["exists"],
-      '{"a": {"original": {"exists": false, "sha": null, "size": 0}, "versions": [{"exists": true, "sha": "<sha x>", "size": 1, "ts": 1700000000.0, "source": "other"}, {"exists": true, "sha": "<sha y>", "size": 1, "ts": 1700000000.0, "source": "editor"}], "created": 1.5}}':
+      '{"a":{"original":{"exists":false,"sha":null,"size":0},"versions":[{"exists":true,"sha":"<sha x>","size":1,"ts":1700000000,"source":"other"},{"exists":true,"sha":"<sha y>","size":1,"ts":1700000000,"source":"editor"}],"created":1.5}}':
         ["does not exist"],
-      '{"a": {"original": {"exists": true, "sha": "<sha x>", "size": 1}, "versions": [{"exists": true, "sha": "<sha y>", "size": 1, "ts": 1700000000.0, "source": "editor"}], "created": 1.5}}':
+      '{"a":{"original":{"exists":true,"sha":"<sha x>","size":1},"versions":[{"exists":true,"sha":"<sha y>","size":1,"ts":1700000000,"source":"editor"}],"created":1.5}}':
         ["sha equal to the written one"],
     },
     recordMove: {
@@ -492,11 +492,11 @@ const EXPECTED: Record<string, Record<string, Grouped>> = {
         "array",
         "array of number",
       ],
-      '{"b": {"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [], "created": 1.5, "moved_from": "a"}}':
+      '{"b":{"original":{"exists":true,"sha":"<sha old>","size":1},"versions":[],"created":1.5,"moved_from":"a"}}':
         ["exists"],
-      '{"b": {"original": {"exists": false, "sha": null, "size": 0}, "versions": [], "created": 1.5, "moved_from": "a"}}':
+      '{"b":{"original":{"exists":false,"sha":null,"size":0},"versions":[],"created":1.5,"moved_from":"a"}}':
         ["does not exist"],
-      '{"b": {"original": {"exists": true, "sha": "<sha x>", "size": 1}, "versions": [], "created": 1.5, "moved_from": "a"}}':
+      '{"b":{"original":{"exists":true,"sha":"<sha x>","size":1},"versions":[],"created":1.5,"moved_from":"a"}}':
         ["sha equal to the written one"],
     },
   },
@@ -525,9 +525,9 @@ const EXPECTED: Record<string, Record<string, Grouped>> = {
     },
     recordWrite: {
       "unchanged + 1 log(s)": ["absent", "zero", "one", "text false", "empty text", "null", "empty array"],
-      '{"a": {"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [{"exists": false, "sha": "<sha old>", "size": 1, "ts": 1.5, "source": "editor"}, {"exists": true, "sha": "<sha x>", "size": 1, "ts": 1700000000.0, "source": "other"}, {"exists": true, "sha": "<sha y>", "size": 1, "ts": 1700000000.0, "source": "editor"}], "created": 1.5}}':
+      '{"a":{"original":{"exists":true,"sha":"<sha old>","size":1},"versions":[{"exists":false,"sha":"<sha old>","size":1,"ts":1.5,"source":"editor"},{"exists":true,"sha":"<sha x>","size":1,"ts":1700000000,"source":"other"},{"exists":true,"sha":"<sha y>","size":1,"ts":1700000000,"source":"editor"}],"created":1.5}}':
         ["false"],
-      '{"a": {"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [{"exists": true, "sha": "<sha old>", "size": 1, "ts": 1.5, "source": "editor"}, {"exists": true, "sha": "<sha x>", "size": 1, "ts": 1700000000.0, "source": "other"}, {"exists": true, "sha": "<sha y>", "size": 1, "ts": 1700000000.0, "source": "editor"}], "created": 1.5}}':
+      '{"a":{"original":{"exists":true,"sha":"<sha old>","size":1},"versions":[{"exists":true,"sha":"<sha old>","size":1,"ts":1.5,"source":"editor"},{"exists":true,"sha":"<sha x>","size":1,"ts":1700000000,"source":"other"},{"exists":true,"sha":"<sha y>","size":1,"ts":1700000000,"source":"editor"}],"created":1.5}}':
         ["true"],
     },
   },
@@ -550,13 +550,13 @@ const EXPECTED: Record<string, Record<string, Grouped>> = {
     },
     recordWrite: {
       "unchanged + 1 log(s)": ["absent", "number", "array"],
-      '{"a": {"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [{"exists": true, "sha": null, "size": 1, "ts": 1.5, "source": "editor"}, {"exists": true, "sha": "<sha x>", "size": 1, "ts": 1700000000.0, "source": "other"}, {"exists": true, "sha": "<sha y>", "size": 1, "ts": 1700000000.0, "source": "editor"}], "created": 1.5}}':
+      '{"a":{"original":{"exists":true,"sha":"<sha old>","size":1},"versions":[{"exists":true,"sha":null,"size":1,"ts":1.5,"source":"editor"},{"exists":true,"sha":"<sha x>","size":1,"ts":1700000000,"source":"other"},{"exists":true,"sha":"<sha y>","size":1,"ts":1700000000,"source":"editor"}],"created":1.5}}':
         ["null"],
-      '{"a": {"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [{"exists": true, "sha": "", "size": 1, "ts": 1.5, "source": "editor"}, {"exists": true, "sha": "<sha x>", "size": 1, "ts": 1700000000.0, "source": "other"}, {"exists": true, "sha": "<sha y>", "size": 1, "ts": 1700000000.0, "source": "editor"}], "created": 1.5}}':
+      '{"a":{"original":{"exists":true,"sha":"<sha old>","size":1},"versions":[{"exists":true,"sha":"","size":1,"ts":1.5,"source":"editor"},{"exists":true,"sha":"<sha x>","size":1,"ts":1700000000,"source":"other"},{"exists":true,"sha":"<sha y>","size":1,"ts":1700000000,"source":"editor"}],"created":1.5}}':
         ["empty text"],
-      '{"a": {"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [{"exists": true, "sha": "<sha x>", "size": 1, "ts": 1.5, "source": "editor"}, {"exists": true, "sha": "<sha y>", "size": 1, "ts": 1700000000.0, "source": "editor"}], "created": 1.5}}':
+      '{"a":{"original":{"exists":true,"sha":"<sha old>","size":1},"versions":[{"exists":true,"sha":"<sha x>","size":1,"ts":1.5,"source":"editor"},{"exists":true,"sha":"<sha y>","size":1,"ts":1700000000,"source":"editor"}],"created":1.5}}':
         ["equal to the written one"],
-      '{"a": {"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [{"exists": true, "sha": "2D711642B726B04401627CA9FBAC32F5C8530FB1903CC4DB02258717921A4881", "size": 1, "ts": 1.5, "source": "editor"}, {"exists": true, "sha": "<sha x>", "size": 1, "ts": 1700000000.0, "source": "other"}, {"exists": true, "sha": "<sha y>", "size": 1, "ts": 1700000000.0, "source": "editor"}], "created": 1.5}}':
+      '{"a":{"original":{"exists":true,"sha":"<sha old>","size":1},"versions":[{"exists":true,"sha":"2D711642B726B04401627CA9FBAC32F5C8530FB1903CC4DB02258717921A4881","size":1,"ts":1.5,"source":"editor"},{"exists":true,"sha":"<sha x>","size":1,"ts":1700000000,"source":"other"},{"exists":true,"sha":"<sha y>","size":1,"ts":1700000000,"source":"editor"}],"created":1.5}}':
         ["upper case of the written one"],
     },
   },
@@ -565,36 +565,28 @@ const EXPECTED: Record<string, Record<string, Grouped>> = {
       '{"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [{"exists": true, "sha": "<sha old>", "size": 1, "source": "editor"}], "created": 1.5, "path": "a"}':
         ["absent"],
       '{"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [{"exists": true, "sha": "<sha old>", "size": 1, "ts": null, "source": "editor"}], "created": 1.5, "path": "a"}':
-        ["null"],
+        ["null", "NaN"],
       '{"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [{"exists": true, "sha": "<sha old>", "size": 1, "ts": 0, "source": "editor"}], "created": 1.5, "path": "a"}':
         ["zero"],
       '{"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [{"exists": true, "sha": "<sha old>", "size": 1, "ts": 1.5, "source": "editor"}], "created": 1.5, "path": "a"}':
         ["float"],
       '{"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [{"exists": true, "sha": "<sha old>", "size": 1, "ts": 2, "source": "editor"}], "created": 1.5, "path": "a"}':
-        ["integer"],
-      '{"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [{"exists": true, "sha": "<sha old>", "size": 1, "ts": 2.0, "source": "editor"}], "created": 1.5, "path": "a"}':
-        ["whole float"],
+        ["integer", "whole float"],
       null: ["text", "true", "false", "infinite", "dict", "array"],
-      '{"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [{"exists": true, "sha": "<sha old>", "size": 1, "ts": 9007199254740993, "source": "editor"}], "created": 1.5, "path": "a"}':
-        ["integer beyond 2^53"],
-      '{"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [{"exists": true, "sha": "<sha old>", "size": 1, "ts": 9007199254740992.0, "source": "editor"}], "created": 1.5, "path": "a"}':
-        ["whole float beyond 2^53"],
-      '{"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [{"exists": true, "sha": "<sha old>", "size": 1, "ts": NaN, "source": "editor"}], "created": 1.5, "path": "a"}':
-        ["NaN"],
+      '{"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [{"exists": true, "sha": "<sha old>", "size": 1, "ts": 9007199254740992, "source": "editor"}], "created": 1.5, "path": "a"}':
+        ["integer beyond 2^53", "whole float beyond 2^53"],
       '{"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [{"exists": true, "sha": "<sha old>", "size": 1, "ts": -1, "source": "editor"}], "created": 1.5, "path": "a"}':
         ["negative"],
     },
     sessionInfo: {
       '{"session": "20260101-000000-aaaaaa", "started": 100.5, "files": [{"path": "a", "versions": 1, "original_exists": true, "deleted": false, "last_ts": null, "last_source": "editor"}]}':
-        ["absent", "null"],
+        ["absent", "null", "NaN"],
       '{"session": "20260101-000000-aaaaaa", "started": 100.5, "files": [{"path": "a", "versions": 1, "original_exists": true, "deleted": false, "last_ts": 0, "last_source": "editor"}]}':
         ["zero"],
       '{"session": "20260101-000000-aaaaaa", "started": 100.5, "files": [{"path": "a", "versions": 1, "original_exists": true, "deleted": false, "last_ts": 1.5, "last_source": "editor"}]}':
         ["float"],
       '{"session": "20260101-000000-aaaaaa", "started": 100.5, "files": [{"path": "a", "versions": 1, "original_exists": true, "deleted": false, "last_ts": 2, "last_source": "editor"}]}':
-        ["integer"],
-      '{"session": "20260101-000000-aaaaaa", "started": 100.5, "files": [{"path": "a", "versions": 1, "original_exists": true, "deleted": false, "last_ts": 2.0, "last_source": "editor"}]}':
-        ["whole float"],
+        ["integer", "whole float"],
       '{"session": "20260101-000000-aaaaaa", "started": 100.5, "files": []}': [
         "text",
         "true",
@@ -603,36 +595,26 @@ const EXPECTED: Record<string, Record<string, Grouped>> = {
         "dict",
         "array",
       ],
-      '{"session": "20260101-000000-aaaaaa", "started": 100.5, "files": [{"path": "a", "versions": 1, "original_exists": true, "deleted": false, "last_ts": 9007199254740993, "last_source": "editor"}]}':
-        ["integer beyond 2^53"],
-      '{"session": "20260101-000000-aaaaaa", "started": 100.5, "files": [{"path": "a", "versions": 1, "original_exists": true, "deleted": false, "last_ts": 9007199254740992.0, "last_source": "editor"}]}':
-        ["whole float beyond 2^53"],
-      '{"session": "20260101-000000-aaaaaa", "started": 100.5, "files": [{"path": "a", "versions": 1, "original_exists": true, "deleted": false, "last_ts": NaN, "last_source": "editor"}]}':
-        ["NaN"],
+      '{"session": "20260101-000000-aaaaaa", "started": 100.5, "files": [{"path": "a", "versions": 1, "original_exists": true, "deleted": false, "last_ts": 9007199254740992, "last_source": "editor"}]}':
+        ["integer beyond 2^53", "whole float beyond 2^53"],
       '{"session": "20260101-000000-aaaaaa", "started": 100.5, "files": [{"path": "a", "versions": 1, "original_exists": true, "deleted": false, "last_ts": -1, "last_source": "editor"}]}':
         ["negative"],
     },
     recordWrite: {
-      '{"a": {"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [{"exists": true, "sha": "<sha old>", "size": 1, "source": "editor"}, {"exists": true, "sha": "<sha x>", "size": 1, "ts": 1700000000.0, "source": "other"}, {"exists": true, "sha": "<sha y>", "size": 1, "ts": 1700000000.0, "source": "editor"}], "created": 1.5}}':
+      '{"a":{"original":{"exists":true,"sha":"<sha old>","size":1},"versions":[{"exists":true,"sha":"<sha old>","size":1,"source":"editor"},{"exists":true,"sha":"<sha x>","size":1,"ts":1700000000,"source":"other"},{"exists":true,"sha":"<sha y>","size":1,"ts":1700000000,"source":"editor"}],"created":1.5}}':
         ["absent"],
-      '{"a": {"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [{"exists": true, "sha": "<sha old>", "size": 1, "ts": null, "source": "editor"}, {"exists": true, "sha": "<sha x>", "size": 1, "ts": 1700000000.0, "source": "other"}, {"exists": true, "sha": "<sha y>", "size": 1, "ts": 1700000000.0, "source": "editor"}], "created": 1.5}}':
-        ["null"],
-      '{"a": {"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [{"exists": true, "sha": "<sha old>", "size": 1, "ts": 0, "source": "editor"}, {"exists": true, "sha": "<sha x>", "size": 1, "ts": 1700000000.0, "source": "other"}, {"exists": true, "sha": "<sha y>", "size": 1, "ts": 1700000000.0, "source": "editor"}], "created": 1.5}}':
+      '{"a":{"original":{"exists":true,"sha":"<sha old>","size":1},"versions":[{"exists":true,"sha":"<sha old>","size":1,"ts":null,"source":"editor"},{"exists":true,"sha":"<sha x>","size":1,"ts":1700000000,"source":"other"},{"exists":true,"sha":"<sha y>","size":1,"ts":1700000000,"source":"editor"}],"created":1.5}}':
+        ["null", "NaN"],
+      '{"a":{"original":{"exists":true,"sha":"<sha old>","size":1},"versions":[{"exists":true,"sha":"<sha old>","size":1,"ts":0,"source":"editor"},{"exists":true,"sha":"<sha x>","size":1,"ts":1700000000,"source":"other"},{"exists":true,"sha":"<sha y>","size":1,"ts":1700000000,"source":"editor"}],"created":1.5}}':
         ["zero"],
-      '{"a": {"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [{"exists": true, "sha": "<sha old>", "size": 1, "ts": 1.5, "source": "editor"}, {"exists": true, "sha": "<sha x>", "size": 1, "ts": 1700000000.0, "source": "other"}, {"exists": true, "sha": "<sha y>", "size": 1, "ts": 1700000000.0, "source": "editor"}], "created": 1.5}}':
+      '{"a":{"original":{"exists":true,"sha":"<sha old>","size":1},"versions":[{"exists":true,"sha":"<sha old>","size":1,"ts":1.5,"source":"editor"},{"exists":true,"sha":"<sha x>","size":1,"ts":1700000000,"source":"other"},{"exists":true,"sha":"<sha y>","size":1,"ts":1700000000,"source":"editor"}],"created":1.5}}':
         ["float"],
-      '{"a": {"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [{"exists": true, "sha": "<sha old>", "size": 1, "ts": 2, "source": "editor"}, {"exists": true, "sha": "<sha x>", "size": 1, "ts": 1700000000.0, "source": "other"}, {"exists": true, "sha": "<sha y>", "size": 1, "ts": 1700000000.0, "source": "editor"}], "created": 1.5}}':
-        ["integer"],
-      '{"a": {"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [{"exists": true, "sha": "<sha old>", "size": 1, "ts": 2.0, "source": "editor"}, {"exists": true, "sha": "<sha x>", "size": 1, "ts": 1700000000.0, "source": "other"}, {"exists": true, "sha": "<sha y>", "size": 1, "ts": 1700000000.0, "source": "editor"}], "created": 1.5}}':
-        ["whole float"],
+      '{"a":{"original":{"exists":true,"sha":"<sha old>","size":1},"versions":[{"exists":true,"sha":"<sha old>","size":1,"ts":2,"source":"editor"},{"exists":true,"sha":"<sha x>","size":1,"ts":1700000000,"source":"other"},{"exists":true,"sha":"<sha y>","size":1,"ts":1700000000,"source":"editor"}],"created":1.5}}':
+        ["integer", "whole float"],
       "unchanged + 1 log(s)": ["text", "true", "false", "infinite", "dict", "array"],
-      '{"a": {"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [{"exists": true, "sha": "<sha old>", "size": 1, "ts": 9007199254740993, "source": "editor"}, {"exists": true, "sha": "<sha x>", "size": 1, "ts": 1700000000.0, "source": "other"}, {"exists": true, "sha": "<sha y>", "size": 1, "ts": 1700000000.0, "source": "editor"}], "created": 1.5}}':
-        ["integer beyond 2^53"],
-      '{"a": {"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [{"exists": true, "sha": "<sha old>", "size": 1, "ts": 9007199254740992.0, "source": "editor"}, {"exists": true, "sha": "<sha x>", "size": 1, "ts": 1700000000.0, "source": "other"}, {"exists": true, "sha": "<sha y>", "size": 1, "ts": 1700000000.0, "source": "editor"}], "created": 1.5}}':
-        ["whole float beyond 2^53"],
-      '{"a": {"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [{"exists": true, "sha": "<sha old>", "size": 1, "ts": NaN, "source": "editor"}, {"exists": true, "sha": "<sha x>", "size": 1, "ts": 1700000000.0, "source": "other"}, {"exists": true, "sha": "<sha y>", "size": 1, "ts": 1700000000.0, "source": "editor"}], "created": 1.5}}':
-        ["NaN"],
-      '{"a": {"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [{"exists": true, "sha": "<sha old>", "size": 1, "ts": -1, "source": "editor"}, {"exists": true, "sha": "<sha x>", "size": 1, "ts": 1700000000.0, "source": "other"}, {"exists": true, "sha": "<sha y>", "size": 1, "ts": 1700000000.0, "source": "editor"}], "created": 1.5}}':
+      '{"a":{"original":{"exists":true,"sha":"<sha old>","size":1},"versions":[{"exists":true,"sha":"<sha old>","size":1,"ts":9007199254740992,"source":"editor"},{"exists":true,"sha":"<sha x>","size":1,"ts":1700000000,"source":"other"},{"exists":true,"sha":"<sha y>","size":1,"ts":1700000000,"source":"editor"}],"created":1.5}}':
+        ["integer beyond 2^53", "whole float beyond 2^53"],
+      '{"a":{"original":{"exists":true,"sha":"<sha old>","size":1},"versions":[{"exists":true,"sha":"<sha old>","size":1,"ts":-1,"source":"editor"},{"exists":true,"sha":"<sha x>","size":1,"ts":1700000000,"source":"other"},{"exists":true,"sha":"<sha y>","size":1,"ts":1700000000,"source":"editor"}],"created":1.5}}':
         ["negative"],
     },
   },
@@ -654,12 +636,12 @@ const EXPECTED: Record<string, Record<string, Grouped>> = {
         ["empty text"],
     },
     recordWrite: {
-      '{"a": {"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [{"exists": true, "sha": "<sha old>", "size": 1, "ts": 1.5}, {"exists": true, "sha": "<sha x>", "size": 1, "ts": 1700000000.0, "source": "other"}, {"exists": true, "sha": "<sha y>", "size": 1, "ts": 1700000000.0, "source": "editor"}], "created": 1.5}}':
+      '{"a":{"original":{"exists":true,"sha":"<sha old>","size":1},"versions":[{"exists":true,"sha":"<sha old>","size":1,"ts":1.5},{"exists":true,"sha":"<sha x>","size":1,"ts":1700000000,"source":"other"},{"exists":true,"sha":"<sha y>","size":1,"ts":1700000000,"source":"editor"}],"created":1.5}}':
         ["absent"],
-      '{"a": {"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [{"exists": true, "sha": "<sha old>", "size": 1, "ts": 1.5, "source": null}, {"exists": true, "sha": "<sha x>", "size": 1, "ts": 1700000000.0, "source": "other"}, {"exists": true, "sha": "<sha y>", "size": 1, "ts": 1700000000.0, "source": "editor"}], "created": 1.5}}':
+      '{"a":{"original":{"exists":true,"sha":"<sha old>","size":1},"versions":[{"exists":true,"sha":"<sha old>","size":1,"ts":1.5,"source":null},{"exists":true,"sha":"<sha x>","size":1,"ts":1700000000,"source":"other"},{"exists":true,"sha":"<sha y>","size":1,"ts":1700000000,"source":"editor"}],"created":1.5}}':
         ["null"],
       "unchanged + 1 log(s)": ["number", "array"],
-      '{"a": {"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [{"exists": true, "sha": "<sha old>", "size": 1, "ts": 1.5, "source": ""}, {"exists": true, "sha": "<sha x>", "size": 1, "ts": 1700000000.0, "source": "other"}, {"exists": true, "sha": "<sha y>", "size": 1, "ts": 1700000000.0, "source": "editor"}], "created": 1.5}}':
+      '{"a":{"original":{"exists":true,"sha":"<sha old>","size":1},"versions":[{"exists":true,"sha":"<sha old>","size":1,"ts":1.5,"source":""},{"exists":true,"sha":"<sha x>","size":1,"ts":1700000000,"source":"other"},{"exists":true,"sha":"<sha y>","size":1,"ts":1700000000,"source":"editor"}],"created":1.5}}':
         ["empty text"],
     },
   },
@@ -682,18 +664,16 @@ const EXPECTED: Record<string, Record<string, Grouped>> = {
     },
     recordWrite: {
       "unchanged + 1 log(s)": ["absent", "null", "integer beyond 2^53", "text", "float"],
-      '{"a": {"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [{"exists": true, "sha": "<sha old>", "size": -1, "ts": 1.5, "source": "editor"}, {"exists": true, "sha": "<sha x>", "size": 1, "ts": 1700000000.0, "source": "other"}, {"exists": true, "sha": "<sha y>", "size": 1, "ts": 1700000000.0, "source": "editor"}], "created": 1.5}}':
+      '{"a":{"original":{"exists":true,"sha":"<sha old>","size":1},"versions":[{"exists":true,"sha":"<sha old>","size":-1,"ts":1.5,"source":"editor"},{"exists":true,"sha":"<sha x>","size":1,"ts":1700000000,"source":"other"},{"exists":true,"sha":"<sha y>","size":1,"ts":1700000000,"source":"editor"}],"created":1.5}}':
         ["minus one"],
     },
   },
   started: {
     sessionInfo: {
-      "100": ["integer"],
-      null: ["absent", "null", "text", "true", "array"],
+      "100": ["whole float", "integer"],
+      null: ["absent", "null", "text", "true", "array", "NaN"],
       "100.5": ["float"],
-      "100.0": ["whole float"],
-      "9007199254740993": ["integer beyond 2^53"],
-      NaN: ["NaN"],
+      "9007199254740992": ["integer beyond 2^53"],
     },
   },
   id: {
@@ -714,13 +694,13 @@ const EXPECTED: Record<string, Record<string, Grouped>> = {
   },
   keys: {
     recordWrite: {
-      '{"keys":["z","constructor","toString","__proto__","12","1e3","-1","hasOwnProperty"],"listed":["z","constructor","toString","__proto__","12","1e3","-1","hasOwnProperty"],"found":[true,true,true,true]}':
+      '{"keys":["12","z","constructor","toString","__proto__","1e3","-1","hasOwnProperty"],"listed":["12","z","constructor","toString","__proto__","1e3","-1","hasOwnProperty"],"found":[true,true,true,true]}':
         ["all"],
     },
   },
   move: {
     recordMove: {
-      '{"d/a": {"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [{"exists": true, "sha": "<sha old>", "size": 1, "ts": 1.5, "source": "editor"}], "created": 1.5}, "db": {"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [{"exists": true, "sha": "<sha old>", "size": 1, "ts": 1.5, "source": "editor"}], "created": 1.5}, "e/a": {"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [{"exists": true, "sha": "<sha old>", "size": 1, "ts": 1.5, "source": "editor"}], "created": 1.5}, "z": {"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [{"exists": true, "sha": "<sha old>", "size": 1, "ts": 1.5, "source": "editor"}], "created": 1.5}, "e/b": {"original": {"exists": true, "sha": "<sha old>", "size": 1}, "versions": [{"exists": true, "sha": "<sha old>", "size": 1, "ts": 1.5, "source": "editor"}], "created": 1.5, "moved_from": "d/b"}}':
+      '{"d/a":{"original":{"exists":true,"sha":"<sha old>","size":1},"versions":[{"exists":true,"sha":"<sha old>","size":1,"ts":1.5,"source":"editor"}],"created":1.5},"db":{"original":{"exists":true,"sha":"<sha old>","size":1},"versions":[{"exists":true,"sha":"<sha old>","size":1,"ts":1.5,"source":"editor"}],"created":1.5},"e/a":{"original":{"exists":true,"sha":"<sha old>","size":1},"versions":[{"exists":true,"sha":"<sha old>","size":1,"ts":1.5,"source":"editor"}],"created":1.5},"z":{"original":{"exists":true,"sha":"<sha old>","size":1},"versions":[{"exists":true,"sha":"<sha old>","size":1,"ts":1.5,"source":"editor"}],"created":1.5},"e/b":{"original":{"exists":true,"sha":"<sha old>","size":1},"versions":[{"exists":true,"sha":"<sha old>","size":1,"ts":1.5,"source":"editor"}],"created":1.5,"moved_from":"d/b"}}':
         ["all"],
     },
   },
@@ -993,7 +973,7 @@ describe("paths as keys and the order of the file", () => {
     for (const k of ["z", "constructor", "toString", "__proto__", "12", "1e3", "-1", "hasOwnProperty"])
       await recordWrite(1, k, Buffer.from("x"), Buffer.from("y"), "editor");
     const text = readFileSync(indexPath(), "utf-8");
-    const keys = [...text.matchAll(/"([^"]+)": \{"original"/gu)].map((m) => m[1]);
+    const keys = [...text.matchAll(/"([^"]+)":\{"original"/gu)].map((m) => m[1]);
     const listed = ((await sessionInfo(1))["files"] as { path: string }[]).map((f) => f.path);
     const found = await Promise.all(
       ["constructor", "toString", "__proto__", "12"].map(async (k) => (await fileEntry(1, k)) !== null),

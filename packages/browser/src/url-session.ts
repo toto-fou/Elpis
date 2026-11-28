@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: MIT
 /** packages/browser/src/url-session.ts — URL courante d'une session Playwright, demandée au service navigateur du bac (appel réseau, hors de l'entrée `./shared`). */
-import { pyJsonLoads } from "@elpis/common";
-
 import { requeteService } from "./mode";
 import type { ServiceNavigateur } from "./mode";
 import { pwOwner } from "./session";
@@ -25,6 +23,6 @@ export async function urlCouranteDeSession(
     ...(signal ? { signal } : {}),
   });
   if (r.statut !== 200) return null;
-  const snapshot = parseSnapshot(pyJsonLoads(new TextDecoder("utf-8", { fatal: true }).decode(r.corps)));
+  const snapshot = parseSnapshot(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(r.corps)));
   return snapshot?.fields.url || null;
 }

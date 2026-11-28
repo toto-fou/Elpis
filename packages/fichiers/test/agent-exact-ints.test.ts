@@ -48,8 +48,8 @@ describe("agent JSON answers", () => {
   it("reads a float-spelled integer as the plain number", () => {
     expect(objetJson(bytes('{"size":1.0}'))).toEqual({ size: 1 });
   });
-  it("decodes a UTF-8 BOM and UTF-16 frames", () => {
+  it("decodes a UTF-8 BOM; refuses a UTF-16 frame (the agent writes UTF-8)", () => {
     expect(objetJson(Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), bytes('{"a":2}')]))).toEqual({ a: 2 });
-    expect(objetJson(Buffer.from('{"a":1}', "utf16le"))).toEqual({ a: 1 });
+    expect(objetJson(Buffer.from('{"a":1}', "utf16le"))).toBeNull();
   });
 });

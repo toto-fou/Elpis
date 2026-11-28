@@ -2,7 +2,7 @@
 /** packages/auth/test/comptes.test.ts — comptes : vecteurs Python (noms, réglages, liste « lite ») rejoués sur SQLite et PostgreSQL. */
 import { readFileSync } from "node:fs";
 
-import { ErreurLecturePy } from "@elpis/common";
+import { parseStoredJson } from "@elpis/common";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
@@ -26,6 +26,10 @@ import {
 import { revoquerOauthDuCompte } from "../src/oauth";
 
 type Dict = Record<string, unknown>;
+
+/** Settings text as the values it stores, signed zeros merged. */
+const storedValues = (text: unknown): unknown =>
+  typeof text === "string" ? (JSON.parse(JSON.stringify(parseStoredJson(text))) as unknown) : text;
 interface VecteursComptes {
   comptes: [string, number][];
   groupes: string[];
@@ -128,31 +132,36 @@ describe.each(MOTEURS)("comptes (%s)", (moteur) => {
     expect(avis[0]).toMatch(/^\[users\] settings_json corrompu pour uid=\d+ — retour aux défauts/u);
   });
 
-  it("réglages trop imbriqués : RecursionError propagée, ligne intacte ; entier de 4 301 chiffres : ValueError → {}", async () => {
+  it("deeply nested settings are read and merged; an integer of 4,301 digits reads as Infinity, written back as such", async () => {
     const profond = `{"a": ${"[".repeat(10_000)}${"]".repeat(10_000)}}`;
     const uid = await insererBrut(t, "profond", profond);
     const avis: string[] = [];
-    await expect(getUserSettings(t.base, uid, (m) => avis.push(m))).rejects.toMatchObject({
-      nature: "RecursionError",
-    });
-    await expect(mergeUserSettings(t.base, uid, (s) => void (s.x = 1))).rejects.toThrow(ErreurLecturePy);
-    expect((await t.base.get("SELECT settings_json AS s FROM users WHERE id=?", [uid]))?.s).toBe(profond);
-    expect(avis).toEqual([]);
+    expect(Object.keys(await getUserSettings(t.base, uid, (m) => avis.push(m)))).toEqual(["a"]);
+    expect(Object.keys(await mergeUserSettings(t.base, uid, (s) => void (s.x = 1)))).toEqual(["a", "x"]);
     const geant = await insererBrut(t, "geant", `{"n": ${"9".repeat(4301)}}`);
-    expect(await getUserSettings(t.base, geant, (m) => avis.push(m))).toEqual({});
-    expect(avis).toHaveLength(1);
-    expect(await mergeUserSettings(t.base, geant, (s) => void (s.x = 1))).toEqual({ x: 1 });
+    expect(await getUserSettings(t.base, geant, (m) => avis.push(m))).toEqual({ n: Infinity });
+    expect(await mergeUserSettings(t.base, geant, (s) => void (s.x = 1))).toEqual({ n: Infinity, x: 1 });
+    expect((await t.base.get("SELECT settings_json AS s FROM users WHERE id=?", [geant]))?.s).toBe(
+      '{"n": Infinity, "x": 1}',
+    );
+    expect(avis).toEqual([]);
   });
 
-  it("réglages relus et fusionnés sans perte : NaN, ±Infinity, flottants entiers, grands entiers (vecteurs)", async () => {
+  it("settings read and merged as plain JSON values: 1.0 reads 1, -0.0 reads 0, a bare NaN or Infinity null, an integer beyond 2^53 its nearest double (vectors compared on those values)", async () => {
     for (const [i, c] of V.reglages.fideles.entries()) {
       const uid = await insererBrut(t, `fidele${i}`, c.settings_json);
-      expect(reglagesEnJson(await getUserSettings(t.base, uid))).toBe(c.relu);
+      expect(storedValues(reglagesEnJson(await getUserSettings(t.base, uid)))).toEqual(storedValues(c.relu));
       await mergeUserSettings(t.base, uid, (s) => {
         s["assistant_avatar"] = "bot_1_2.png";
       });
-      expect((await t.base.get("SELECT settings_json AS s FROM users WHERE id=?", [uid]))?.s).toBe(c.fusion);
+      const stored = (await t.base.get("SELECT settings_json AS s FROM users WHERE id=?", [uid]))?.s;
+      expect(storedValues(stored)).toEqual(storedValues(c.fusion));
     }
+    const uid = await insererBrut(t, "spellings", '{"a": 1.0, "e": "é", "h": 9007199254740993, "r": NaN}');
+    await mergeUserSettings(t.base, uid, (s) => void (s.x = 1));
+    expect((await t.base.get("SELECT settings_json AS s FROM users WHERE id=?", [uid]))?.s).toBe(
+      '{"a": 1, "e": "é", "h": 9007199254740992, "r": null, "x": 1}',
+    );
   });
 
   it("base peuplée : ids, liste « lite », groupes, verify_user, get_all_users (vecteurs)", async () => {

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/auth/src/comptes.ts — comptes (accounts/users.py, hors suppression complète) et groupes d'un compte (groups.py). */
-import { ErreurLecturePy, pyJsonDumps, pyJsonLoads } from "@elpis/common";
+import { parseStoredJson, pyJsonDumps } from "@elpis/common";
 import { groupConcat } from "@elpis/db";
 import type { Base, Executeur } from "@elpis/db";
 import { completerCoutRefus, hachageAJour, hashPassword, tokenHex, verifyPassword } from "@elpis/security";
@@ -203,15 +203,14 @@ export async function updateUserAvatar(x: Executeur, uid: number, fichier: strin
   await x.run("UPDATE users SET avatar=? WHERE id=?", [fichier, uid]);
 }
 
-/** `json.loads(texte)` réduit aux dict (NaN, flottants et grands entiers gardés) ; ValueError de Python → `{}` signalé à `corrompu`, RecursionError propagée. */
+/** The stored settings document as plain JSON values (a bare NaN or Infinity of the old Python core read as null), objects only; a text that is not JSON gives `{}`, reported to `corrompu`. */
 export function reglagesDepuis(texte: unknown, corrompu?: () => void): Record<string, unknown> {
   if (typeof texte !== "string" || !texte) return {};
   let v: unknown;
   try {
-    v = pyJsonLoads(texte);
+    v = parseStoredJson(texte);
   } catch (e) {
-    if (!(e instanceof SyntaxError || (e instanceof ErreurLecturePy && e.nature !== "RecursionError")))
-      throw e;
+    if (!(e instanceof SyntaxError)) throw e;
     corrompu?.();
     return {};
   }

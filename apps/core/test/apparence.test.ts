@@ -75,6 +75,17 @@ const V = pyJsonLoads(readFileSync(new URL("./vecteurs/skins.json", import.meta.
   sortie: (Resultat & { config: string; arbre: [string, string][] })[];
 };
 
+/** A config.json text in one spelling (compact native JSON), so the recording and the native writer compare on values; a text that is not JSON is kept. */
+function configSpelling(text: string | null): string | null {
+  if (text === null) return null;
+  try {
+    return JSON.stringify(JSON.parse(text));
+  } catch (e) {
+    if (!(e instanceof SyntaxError)) throw e;
+    return text;
+  }
+}
+
 function sha1(octets: Buffer | string): string {
   return createHash("sha1").update(octets).digest("hex");
 }
@@ -477,8 +488,8 @@ describe("scénario du moteur et routes /api/skins (vecteurs)", () => {
           net(ecrit ? sansRevision(resultat) : resultat),
         );
       }
-      expect(readFileSync(config, "utf-8"), `${libelle} : config.json`).toBe(
-        configSansFusion(attendu.config),
+      expect(configSpelling(readFileSync(config, "utf-8")), `${libelle} : config.json`).toBe(
+        configSpelling(configSansFusion(attendu.config)),
       );
       expect(arbre(racine), `${libelle} : fichiers`).toEqual(attendu.arbre);
     }

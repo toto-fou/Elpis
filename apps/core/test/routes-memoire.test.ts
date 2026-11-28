@@ -79,6 +79,18 @@ function sansDates(corps: string): string {
 /** Écarts voulus aux vecteurs Python, dont toutes les lignes d'identifiants sont d'anciennes clés sans origine : champ `cred_origin` nul, aucun indice au modèle (jamais remplies). */
 const sansOrigineNulle = (json: string): string => json.replace(/"cred_origin": ?null, ?/g, "");
 const sansIndice = (rendu: string): string => rendu.replace(/^CREDENTIALS KNOWN: .*\n/gm, "");
+/** A recorded text with plain numbers (1.0 read as 1), as the AX store returns its REAL values. */
+const plainNumbers = (json: string): string => pyJsonDumps(JSON.parse(json), { ensureAscii: false });
+/** An AX reply body in one compact native spelling, so a REAL value written 1.0 compares with 1; other replies as they are. */
+function axSpelling(route: string, body: string): string {
+  if (!route.startsWith("/api/ax/")) return body;
+  try {
+    return JSON.stringify(JSON.parse(body));
+  } catch (e) {
+    if (!(e instanceof SyntaxError)) throw e;
+    return body;
+  }
+}
 /** Écart voulu (coffre « Secrets ») : les identifiants d'un site viennent du coffre du compte qui consulte, plus d'`ax_credentials` ; ces vecteurs n'ont aucun secret. */
 const sansIdentifiantsAx = (json: string): string =>
   json
@@ -236,10 +248,10 @@ describe.each(MOTEURS)("routes de la mémoire et de la mémoire AX (%s)", (moteu
       expect(
         sansOrigineNulle(pyJsonDumps(await getSiteStats(b, s), { ensureAscii: false })),
         `${s} ${o}`,
-      ).toBe(sansIdentifiantsAx(attendu));
+      ).toBe(plainNumbers(sansIdentifiantsAx(attendu)));
     for (const [o, attendu] of V.fonctions.listes)
       expect(sansOrigineNulle(pyJsonDumps(await listSitesWithStats(b), { ensureAscii: false })), o).toBe(
-        sansIdentifiantsAx(attendu),
+        plainNumbers(sansIdentifiantsAx(attendu)),
       );
   });
 
@@ -287,11 +299,14 @@ describe.each(MOTEURS)("routes de la mémoire et de la mémoire AX (%s)", (moteu
         continue;
       }
       expect(
-        { statut: r.statusCode, corps: sansOrigineNulle(sansDates(r.body.replaceAll(racine, "<R>"))) },
+        {
+          statut: r.statusCode,
+          corps: axSpelling(chemin, sansOrigineNulle(sansDates(r.body.replaceAll(racine, "<R>")))),
+        },
         `étape ${i} : ${methode} ${chemin}`,
       ).toEqual(
         chemin.startsWith("/api/ax/") && attendu
-          ? { ...attendu, corps: sansIdentifiantsAx(attendu.corps) }
+          ? { ...attendu, corps: axSpelling(chemin, sansIdentifiantsAx(attendu.corps)) }
           : attendu,
       );
       for (const secret of SECRETS) expect(r.body).not.toContain(secret);

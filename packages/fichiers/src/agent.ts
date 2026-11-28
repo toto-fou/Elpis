@@ -24,13 +24,11 @@ import {
   fixePy,
   journalDe,
   pyJoin,
-  pyJsonDumps,
   parseJsonExactInts,
   pyParent,
   pyPath,
   readEach,
   readOne,
-  texteJsonPy,
   trimEndChars,
   warnThrottled,
 } from "@elpis/common";
@@ -238,10 +236,12 @@ export function relSous(p: unknown, base: string): boolean {
   return !base || p.startsWith(trimEndChars(base, "/") + "/");
 }
 
-/** `_objet` : objet JSON (entiers exacts), sinon `null`. */
+const UTF8_STRICT = new TextDecoder("utf-8", { fatal: true });
+
+/** `_objet`: a JSON object (exact integers) of UTF-8 bytes, else `null`. */
 export function objetJson(brut: Uint8Array): Dict | null {
   try {
-    const d = parseJsonExactInts(texteJsonPy(brut));
+    const d = parseJsonExactInts(UTF8_STRICT.decode(brut));
     return estDict(d) ? d : null;
   } catch (e) {
     warnNameOnly("[files] agent response is not a JSON object", e);
@@ -1323,7 +1323,7 @@ export class AgentClient implements AgentBac {
     if (passif || o.sansActivite) Object.assign(entetes, PASSIF);
     let corpsJson: Buffer | null = null;
     if (o.json !== undefined) {
-      corpsJson = Buffer.from(pyJsonDumps(o.json, { separators: [",", ":"] }), "utf-8");
+      corpsJson = Buffer.from(JSON.stringify(o.json), "utf-8");
       entetes["content-type"] = "application/json";
     }
     if (o.corps) entetes["content-length"] = String(o.corps.taille);
@@ -1517,7 +1517,7 @@ export class AgentClient implements AgentBac {
         path: "/v1/shutdown",
         method: "POST",
         headers: { ...EN_TETES, "content-type": "application/json" },
-        body: pyJsonDumps({ if_version: version }, { separators: [",", ":"] }),
+        body: JSON.stringify({ if_version: version }),
         signal: AbortSignal.timeout(reglagesAgent.sondeS * 1000),
       });
       jeterCorps(r.body);

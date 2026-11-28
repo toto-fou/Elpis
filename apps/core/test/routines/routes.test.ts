@@ -23,6 +23,7 @@ import { invalidateSkillsScanCache } from "../../src/skills/bibliotheque";
 import { appTest } from "../aides";
 import { sansAgentsDeRoutine } from "../ecart-routines-sans-agents";
 import { ecrireArbre, poserEnv } from "../skills/arbre";
+import { nativeLayerReply } from "../native-layer-replies";
 import { astral } from "../vecteurs-moteur";
 
 /** Clé du coffre de l'essai (secrets de webhook chiffrés), jamais celle du système. */
@@ -48,6 +49,205 @@ const V = JSON.parse(readFileSync(new URL("../vecteurs/routes-routines.json", im
   reponses: { statut: number; corps: string }[];
   annules: [number, string][];
 };
+
+/** Retired rows, by step: the reply of the native HTTP layer and why it differs from the recording. */
+const NATIVE_REPLIES: Readonly<Record<number, { statut: number; corps: string }>> = {
+  // Unreadable body (invalid JSON, Infinity, NaN): the layer's one 400.
+  3: { statut: 400, corps: '{"detail":"Corps JSON invalide."}' },
+  19: { statut: 400, corps: '{"detail":"Corps JSON invalide."}' },
+  20: { statut: 400, corps: '{"detail":"Corps JSON invalide."}' },
+  67: { statut: 400, corps: '{"detail":"Corps JSON invalide."}' },
+  124: { statut: 400, corps: '{"detail":"Corps JSON invalide."}' },
+  // Body absent or not an object: the layer's 422.
+  4: {
+    statut: 422,
+    corps:
+      '{"detail":[{"type":"invalid_type","loc":["body"],"msg":"type invalide (objet attendu)","input":null}]}',
+  },
+  5: {
+    statut: 422,
+    corps: '{"detail":[{"type":"invalid_type","loc":["body"],"msg":"champ requis","input":null}]}',
+  },
+  6: {
+    statut: 422,
+    corps:
+      '{"detail":[{"type":"invalid_type","loc":["body"],"msg":"type invalide (objet attendu)","input":null}]}',
+  },
+  // A type the contract schema checks: the layer's 422.
+  7: {
+    statut: 422,
+    corps:
+      '{"detail":[{"type":"invalid_type","loc":["body","name"],"msg":"type invalide (texte attendu)","input":null}]}',
+  },
+  9: {
+    statut: 422,
+    corps: '{"detail":[{"type":"invalid_type","loc":["body","name"],"msg":"champ requis","input":null}]}',
+  },
+  11: {
+    statut: 422,
+    corps:
+      '{"detail":[{"type":"invalid_type","loc":["body","cron"],"msg":"type invalide (texte attendu)","input":null}]}',
+  },
+  12: {
+    statut: 422,
+    corps:
+      '{"detail":[{"type":"invalid_type","loc":["body","cron"],"msg":"type invalide (texte attendu)","input":null}]}',
+  },
+  15: {
+    statut: 422,
+    corps:
+      '{"detail":[{"type":"invalid_type","loc":["body","mcp_servers"],"msg":"type invalide (liste attendu)","input":null}]}',
+  },
+  16: {
+    statut: 422,
+    corps:
+      '{"detail":[{"type":"invalid_type","loc":["body","active_mcp_servers"],"msg":"type invalide (liste attendu)","input":null}]}',
+  },
+  18: {
+    statut: 422,
+    corps:
+      '{"detail":[{"type":"invalid_union","loc":["body","trigger_after_id"],"msg":"valeur invalide","input":null}]}',
+  },
+  28: {
+    statut: 422,
+    corps:
+      '{"detail":[{"type":"invalid_type","loc":["body","trigger_after_on"],"msg":"type invalide (texte attendu)","input":null}]}',
+  },
+  37: {
+    statut: 422,
+    corps:
+      '{"detail":[{"type":"invalid_type","loc":["body","notify_on"],"msg":"type invalide (texte attendu)","input":null}]}',
+  },
+  39: {
+    statut: 422,
+    corps:
+      '{"detail":[{"type":"invalid_type","loc":["body","model"],"msg":"type invalide (texte attendu)","input":null}]}',
+  },
+  41: {
+    statut: 422,
+    corps:
+      '{"detail":[{"type":"invalid_type","loc":["body","system_prompt"],"msg":"type invalide (texte attendu)","input":null}]}',
+  },
+  45: {
+    statut: 422,
+    corps:
+      '{"detail":[{"type":"invalid_type","loc":["body","task_prompt"],"msg":"type invalide (texte attendu)","input":null}]}',
+  },
+  47: {
+    statut: 422,
+    corps:
+      '{"detail":[{"type":"invalid_type","loc":["body","skills"],"msg":"type invalide (liste attendu)","input":null}]}',
+  },
+  49: {
+    statut: 422,
+    corps:
+      '{"detail":[{"type":"invalid_type","loc":["body","skills",0],"msg":"type invalide (texte attendu)","input":null}]}',
+  },
+  126: {
+    statut: 422,
+    corps:
+      '{"detail":[{"type":"invalid_type","loc":["body","events"],"msg":"type invalide (liste attendu)","input":null}]}',
+  },
+  128: {
+    statut: 422,
+    corps:
+      '{"detail":[{"type":"invalid_type","loc":["body","events",0],"msg":"type invalide (texte attendu)","input":null}]}',
+  },
+  // 2.5 is not an integer (Python truncated it to 2).
+  22: {
+    statut: 422,
+    corps:
+      '{"detail":[{"type":"invalid_union","loc":["body","trigger_after_id"],"msg":"valeur invalide","input":null}]}',
+  },
+  // Spaces and underscores are not decimal digits (Python's int() read them).
+  23: { statut: 400, corps: '{"detail":"trigger_after_id invalide"}' },
+  // An integer beyond 2^53 in the body or the path: the layer's 422 "hors bornes".
+  24: {
+    statut: 422,
+    corps:
+      '{"detail":[{"type":"too_big","loc":["body","trigger_after_id"],"msg":"hors bornes","input":null}]}',
+  },
+  35: {
+    statut: 422,
+    corps: '{"detail":[{"type":"too_big","loc":["body","notify_keep"],"msg":"hors bornes","input":null}]}',
+  },
+  65: {
+    statut: 422,
+    corps: '{"detail":[{"type":"too_big","loc":["path","routine_id"],"msg":"hors bornes","input":null}]}',
+  },
+  // Decimal text beyond 2^53: the field's own 400.
+  25: { statut: 400, corps: '{"detail":"trigger_after_id invalide"}' },
+  // `true` and `[3]` are not a count (Python counted True as 1).
+  29: {
+    statut: 422,
+    corps:
+      '{"detail":[{"type":"invalid_union","loc":["body","runs_keep"],"msg":"valeur invalide","input":null}]}',
+  },
+  33: {
+    statut: 422,
+    corps:
+      '{"detail":[{"type":"invalid_union","loc":["body","runs_keep"],"msg":"valeur invalide","input":null}]}',
+  },
+  // A path integer written "+1" or "1.0" is not ASCII digits.
+  63: {
+    statut: 422,
+    corps:
+      '{"detail":[{"type":"invalid_type","loc":["path","routine_id"],"msg":"type invalide (entier attendu)","input":null}]}',
+  },
+  64: {
+    statut: 422,
+    corps:
+      '{"detail":[{"type":"invalid_type","loc":["path","routine_id"],"msg":"type invalide (entier attendu)","input":null}]}',
+  },
+  // 2.0 is the integer 2 in JSON and is accepted (see NATIVE_BODIES): the refused case is a fraction.
+  30: {
+    statut: 422,
+    corps:
+      '{"detail":[{"type":"invalid_union","loc":["body","runs_keep"],"msg":"valeur invalide","input":null}]}',
+  },
+};
+
+/** The recorded body of step `i` with each `[from, to]` replaced once. */
+function respelled(i: number, ...pairs: readonly (readonly [string, string])[]): string {
+  let body = V.etapes[i]?.[3];
+  if (typeof body !== "string") throw new Error(`step ${i} has no body`);
+  for (const [from, to] of pairs) {
+    if (!body.includes(from)) throw new Error(`step ${i} does not hold ${from}`);
+    body = body.replace(from, to);
+  }
+  return body;
+}
+
+/** Retired rows whose old reading changed the scenario's state: the body is sent in the JSON form the old layer read it as, so the later steps keep their meaning. */
+const NATIVE_BODIES: Readonly<Record<number, string>> = {
+  // 2.0 is accepted as the integer 2: a fraction is what is never rounded.
+  30: respelled(30, ['"runs_keep": 2.0', '"runs_keep": 2.5']),
+  // A server that is not an object was skipped; `shared: 1` and `thinking_mode: 1` were true; a number id and a list name were their Python spelling.
+  53: respelled(
+    53,
+    ['"shared": 1,', '"shared": true,'],
+    [' "pas un dict",', ""],
+    ['{"id": 12.0, "name": ["liste"], "type": 5}', '{"id": "12.0", "name": "[\'liste\']", "type": 5}'],
+    ['"thinking_mode": 1,', '"thinking_mode": true,'],
+  ),
+  // `false` meant no server; Arabic-Indic digits were read as 12 by Python's int().
+  55: respelled(
+    55,
+    ['"connector_id": false', '"connector_id": null'],
+    ['"notify_keep": "\u0661\u0662"', '"notify_keep": "12"'],
+  ),
+  // 0 and "" were false.
+  73: respelled(73, ['"thinking_mode": 0', '"thinking_mode": false'], ['"enabled": ""', '"enabled": false']),
+  // 1 was true.
+  82: respelled(82, ['"enabled": 1,', '"enabled": true,']),
+  // null, 1.0 and true were spelled "None", "1.0" and "True".
+  131: respelled(131, ['"", null, 1.0, true,', '"", "None", "1.0", "True",']),
+  // 0 was the empty text, a list its Python spelling.
+  133: respelled(133, ['"branch": 0', '"branch": ""'], ['"repo": ["a"]', '"repo": "[\'a\']"']),
+};
+
+/** Declared statuses that changed: an integer beyond 2^53 is the layer's 422 "hors bornes", no longer the old 400. */
+const NATIVE_STATUSES: Readonly<Record<number, number>> = { 26: 422, 66: 422, 104: 422 };
 
 const MOTEURS = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as const);
 const JETON = "5ec2e7".repeat(10) + "abcd";
@@ -131,7 +331,9 @@ describe.each(MOTEURS)("routes des routines rejouées contre le Python (%s)", (m
       const lances = vi.spyOn(banc.planificateur, "executerRun").mockResolvedValue(undefined);
       vi.useFakeTimers({ toFake: ["Date"] });
       let saut = 0;
-      for (const [i, [nom, methode, chemin, corps, statutTs]] of V.etapes.entries()) {
+      for (const [i, [nom, methode, chemin, recordedBody, recordedStatus]] of V.etapes.entries()) {
+        const corps = NATIVE_BODIES[i] ?? recordedBody;
+        const statutTs = NATIVE_STATUSES[i] ?? recordedStatus;
         if (methode === "AVANCER") {
           saut += chemin as number;
           continue;
@@ -151,12 +353,11 @@ describe.each(MOTEURS)("routes des routines rejouées contre le Python (%s)", (m
           expect(r.statusCode, `${etiquette} (écart déclaré)`).toBe(statutTs);
           continue;
         }
-        const attendu = V.reponses[i]!;
+        const attendu = NATIVE_REPLIES[i] ?? V.reponses[i]!;
         if (astral(attendu)) continue;
-        expect({ statut: r.statusCode, corps: r.body.replaceAll(JETON, "<secret>") }, etiquette).toEqual({
-          ...attendu,
-          corps: sansAgentsDeRoutine(attendu.corps),
-        });
+        expect({ statut: r.statusCode, corps: r.body.replaceAll(JETON, "<secret>") }, etiquette).toEqual(
+          nativeLayerReply({ ...attendu, corps: sansAgentsDeRoutine(attendu.corps) }),
+        );
       }
       expect(lances.mock.calls.map((c) => c[1])).toEqual([1, 3, 5]);
       const annules = (banc.planificateur as unknown as { annulations: Map<string, number> }).annulations;
@@ -217,7 +418,7 @@ describe("validations sans équivalent dans les vecteurs", () => {
 
   it("historique et filtre : seules les clés présentes, events dédupliqués", () => {
     expect(validerHistorique({})).toEqual({});
-    expect(validerHistorique({ runs_keep: 3n as unknown as number, notify_on: null })).toEqual({
+    expect(validerHistorique({ runs_keep: 3, notify_on: null })).toEqual({
       runs_keep: 3,
       notify_on: "all",
     });

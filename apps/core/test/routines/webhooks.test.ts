@@ -20,6 +20,7 @@ import { Planificateur } from "../../src/routines/planificateur";
 import { brancheDe, LimiteurDebit, resumeEvenement } from "../../src/routines/webhooks";
 import { appTest } from "../aides";
 import { astral } from "../vecteurs-moteur";
+import { nativeLayerReply } from "../native-layer-replies";
 
 /** Clé du coffre de l'essai (secrets de webhook chiffrés), jamais celle du système. */
 configurerCoffre({
@@ -229,7 +230,7 @@ describe.each(MOTEURS)("livraison rejouée contre le Python (%s)", (moteur) => {
           expect(r.statusCode, `${etiquette} (écart déclaré)`).toBe(statutTs);
           continue;
         }
-        expect({ statut: r.statusCode, corps: r.body }, etiquette).toEqual(V.reponses[i]);
+        expect({ statut: r.statusCode, corps: r.body }, etiquette).toEqual(nativeLayerReply(V.reponses[i]!));
       }
       expect(banc.lancements).toEqual(V.lancements);
       const livraisons = await banc.t.base.valeurs(

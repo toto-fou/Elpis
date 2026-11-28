@@ -16,7 +16,7 @@ import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { DelaiDepasse, McpFileSaturee, oublierManifeste } from "@elpis/mcp";
-import type { ConfigMcp } from "@elpis/mcp";
+import type { ConfigMcp, ToolCallResult } from "@elpis/mcp";
 import { tokenDigest } from "@elpis/security";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
@@ -68,7 +68,7 @@ const T0 = 1_800_000_000;
 /** Pool simulé, mêmes comportements que celui du générateur ; `retenir` bloque `echo` pour le test de concurrence. */
 function poolSimule(retenir?: Promise<void>): PoolOutils & { appels: { nom: string; options: Dict }[] } {
   const appels: { nom: string; options: Dict }[] = [];
-  const texte = (t: string): Dict => ({ content: [{ type: "text", text: t }] });
+  const texte = (t: string): ToolCallResult => ({ content: [{ type: "text", text: t }] });
   return {
     appels,
     getOrConnect: async (cfg: ConfigMcp) => {
@@ -76,7 +76,12 @@ function poolSimule(retenir?: Promise<void>): PoolOutils & { appels: { nom: stri
         throw Object.assign(new Error("connect ECONNREFUSED"), { code: "ECONNREFUSED" });
       return [null as never, V.outils_fs];
     },
-    callTool: async (_cfg: ConfigMcp, nom: string, args: Dict, options: Dict = {}) => {
+    callTool: async (
+      _cfg: ConfigMcp,
+      nom: string,
+      args: Dict,
+      options: Dict = {},
+    ): Promise<ToolCallResult> => {
       appels.push({ nom, options });
       const meta = (options["meta"] ?? {}) as Record<string, string>;
       switch (nom) {

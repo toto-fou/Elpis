@@ -44,10 +44,10 @@ export interface IdentiteAppel {
   chatId: string;
 }
 
-/** Arguments de l'outil `memory`, lus par le schéma de l'outil. */
+/** Arguments of the `memory` tool, read by its schema. */
 export type ArgsMemoire = z.output<typeof memoryArgumentsSchema>;
 
-/** Arguments de l'outil `session_search`, lus par le schéma de l'outil. */
+/** Arguments of the `session_search` tool, read by its schema. */
 export type ArgsSessionSearch = z.output<typeof sessionSearchArgumentsSchema>;
 
 export interface DependancesMemoire {

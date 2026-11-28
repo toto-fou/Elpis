@@ -4,7 +4,7 @@ import { open, stat } from "node:fs/promises";
 
 import { getCloseMatches, messageErreurOs, safeSlice } from "@elpis/common";
 import { config, pyJoin, pyParent, realpathPy, safeSandboxName } from "@elpis/config";
-import { asStr } from "@elpis/mcp-tools";
+import { unquote } from "@elpis/mcp-tools";
 import { fichierSousSkill, resoudreSkill as resoudreSkillVisible } from "@elpis/skills";
 import type { Dict } from "@elpis/common";
 
@@ -80,11 +80,11 @@ export async function magasinPerso(username: string): Promise<string> {
 }
 
 export async function skillSave(args: ArgsSkillSave, a: AppelSkill): Promise<Dict> {
-  const nom = asStr(args.name);
-  const description = safeSlice(asStr(args.description), 0, MAX_DESC_LEN);
-  const corps = safeSlice(asStr(args.body), 0, MAX_BODY_LEN);
-  const tags = (args.tags ?? []).map((t) => asStr(t)).filter((t) => t);
-  const domaine = cutName(asStr(args.domain)) || null;
+  const nom = unquote(args.name);
+  const description = safeSlice(unquote(args.description), 0, MAX_DESC_LEN);
+  const corps = safeSlice(unquote(args.body), 0, MAX_BODY_LEN);
+  const tags = (args.tags ?? []).map((t) => unquote(t)).filter((t) => t);
+  const domaine = cutName(unquote(args.domain)) || null;
   let magasin: string;
   let chemin: string;
   try {
@@ -122,7 +122,7 @@ export async function skillAddFile(
   let cible: string;
   try {
     magasin = await magasinPerso(a.username);
-    cible = await addUserSkillFile(magasin, asStr(args.name), asStr(args.path), asStr(args.content));
+    cible = await addUserSkillFile(magasin, unquote(args.name), unquote(args.path), unquote(args.content));
   } catch (e) {
     if (e instanceof SkillSaveError)
       return enveloppe("skill_add_file_rejected", e.en, {
@@ -134,9 +134,9 @@ export async function skillAddFile(
   }
   await syncUserSkillsMirror(magasin, racineSandboxDuCompte(a.username));
   pousserMiroirDuCompte(a.username, magasin, a.login ?? null);
-  const relatif = asStr(args.path).replaceAll("\\", "/").trim().replace(/^\/+/u, "");
+  const relatif = unquote(args.path).replaceAll("\\", "/").trim().replace(/^\/+/u, "");
   await a.info(`skill_add_file: ${relatif} written to user store`);
-  const nom = asStr(args.name);
+  const nom = unquote(args.name);
   return {
     ok: true,
     name: nom,
@@ -174,8 +174,8 @@ export async function skillGet(args: { name: string }, a: AppelSkill): Promise<D
   }
   const [spec, skills] = trouve;
   if (spec === null)
-    return enveloppe("skill_not_found", `no skill named '${asStr(args.name)}'.`, {
-      fix: fixNomInconnu(asStr(args.name), skills),
+    return enveloppe("skill_not_found", `no skill named '${unquote(args.name)}'.`, {
+      fix: fixNomInconnu(unquote(args.name), skills),
     });
   let note: string | null = null;
   if (spec.isFolder && spec.files.length > 0)
@@ -249,8 +249,8 @@ export async function skillReadFile(args: { name: string; path: string }, a: App
     return enveloppe("skill_read_failed", `read failed: ${texteExc(e)}`, { retryable: true });
   }
   if (spec === null)
-    return enveloppe("skill_not_found", `no skill named '${asStr(args.name)}'.`, {
-      fix: fixNomInconnu(asStr(args.name), visibles),
+    return enveloppe("skill_not_found", `no skill named '${unquote(args.name)}'.`, {
+      fix: fixNomInconnu(unquote(args.name), visibles),
     });
   if (!spec.skillDir)
     return enveloppe("skill_no_files", "this skill bundles no files.", {
@@ -263,7 +263,7 @@ export async function skillReadFile(args: { name: string; path: string }, a: App
     });
   if ("tropLong" in sous) throw new Error(messageErreurOs({ code: "ENAMETOOLONG" }, sous.tropLong));
   if (!(await estFichierPy(sous.chemin)))
-    return enveloppe("skill_file_not_found", `file not found: ${asStr(args.path)}`, {
+    return enveloppe("skill_file_not_found", `file not found: ${unquote(args.path)}`, {
       fix: "Use a path listed in `files` (skill_get).",
     });
   let lu: { taille: number; contenu: string };
@@ -273,11 +273,11 @@ export async function skillReadFile(args: { name: string; path: string }, a: App
     if (!estErreurOs(e)) throw e;
     return enveloppe("skill_read_failed", `read failed: ${texteExc(e, sous.chemin)}`, { retryable: true });
   }
-  await a.info(`skill_read_file: ${spec.name}/${asStr(args.path)} (${lu.taille} bytes)`);
+  await a.info(`skill_read_file: ${spec.name}/${unquote(args.path)} (${lu.taille} bytes)`);
   return {
     ok: true,
     name: spec.name,
-    path: asStr(args.path),
+    path: unquote(args.path),
     content: lu.contenu,
     size: lu.taille,
     truncated: lu.taille > SKILL_FILE_READ_CAP,

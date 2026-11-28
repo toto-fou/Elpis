@@ -253,7 +253,7 @@ describe("routes /api/admin/skins (vecteurs du routeur admin Python)", () => {
       const { config: configAttendue, arbre: arbreAttendu, ...reponse } = attendu as Vue;
       expect(sansFusion(v), libelle).toEqual(sansFusion(reponse));
       expect(jsonInOneSpelling(readFileSync(config, "utf-8")), `${libelle} : config.json`).toBe(
-        jsonInOneSpelling(configAttendue),
+        configAttendue === undefined ? undefined : jsonInOneSpelling(configAttendue),
       );
       expect(arbre(racine), `${libelle} : fichiers`).toEqual(arbreAttendu);
     }

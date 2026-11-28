@@ -1,20 +1,16 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/admin/routes-llm.ts — `/api/admin` du moteur LLM : connecteurs partagés et liste blanche, capacités et mode d'ordonnancement, trafic capturé (shared_infra/routes/admin/llm_connectors.py, llm.py, llm_traffic.py). */
-import {
-  bestEffort,
-  ErreurPython,
-  estDict,
-  getPy,
-  HttpError,
-  inPy,
-  nomTypePy,
-  veritePy,
-  safeSlice,
-} from "@elpis/common";
+import { bestEffort, HttpError, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
+import {
+  schemaCorpsConnecteurPartage,
+  schemaCorpsFournisseursAutorises,
+  schemaCorpsMajConnecteurPartage,
+  schemaCorpsModeOrdonnancement,
+} from "@elpis/contracts";
 import { config, liveConfigValue } from "@elpis/config";
 import type { Base } from "@elpis/db";
-
+import { intParam, parseBody, parseParams, textParam } from "@elpis/http";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import { modifierConfigJson } from "./config-sous-verrou";
@@ -50,7 +46,6 @@ import { dernierRapportIntegre, sonderMoteur } from "../llm/sonde-moteur";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
 import { exigerLectureConsole } from "./garde-console";
 import { acteurDe } from "../secrets/routes";
-import { corpsJsonValeurs, entrees, parametreRequete, py, reponseJsonPy } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 
 export interface DependancesAdminLlm {
@@ -59,7 +54,6 @@ export interface DependancesAdminLlm {
 }
 
 const SANS_CACHE = { "cache-control": "no-cache" } as const;
-const MODES = ["auto", "classic", "optimized"];
 
 function route(
   methode: DefinitionRoute["methode"],
@@ -79,15 +73,6 @@ export function refusStockage(prefixe: string, e: unknown): HttpError {
   const refus = refusEcritureCle(e);
   if (refus !== null) return new HttpError(refus.statut, `${prefixe} : ${refus.message}`);
   return new HttpError(503, `${prefixe} : ${safeSlice(e instanceof Error ? e.message : String(e), 0, 160)}`);
-}
-
-/** `(data.get("api_key") or "").strip()` : un texte, AttributeError (500) pour une autre valeur vraie. */
-function cleApi(data: unknown): string {
-  const v = getPy(data, "api_key");
-  const s = veritePy(v) ? v : "";
-  if (typeof s !== "string")
-    throw new ErreurPython("AttributeError", `'${nomTypePy(s)}' object has no attribute 'strip'`);
-  return s.trim();
 }
 
 /** Liste blanche relue sur la config (`_allowed_provider_types`). */
@@ -113,9 +98,9 @@ async function listerConnecteurs(dep: DependancesAdminLlm): Promise<Dict> {
 }
 
 async function creerConnecteur(dep: DependancesAdminLlm, req: FastifyRequest): Promise<Dict> {
-  const data = corpsJsonValeurs(req);
+  const data = parseBody(req, schemaCorpsConnecteurPartage);
   const champs = champsDeCreation(data, true, autorises);
-  const apiKey = cleApi(data);
+  const apiKey = (data.api_key ?? "").trim();
   let cid: number;
   try {
     cid = await createConnector(
@@ -149,13 +134,13 @@ async function creerConnecteur(dep: DependancesAdminLlm, req: FastifyRequest): P
 }
 
 async function modifierConnecteur(dep: DependancesAdminLlm, req: FastifyRequest): Promise<Dict> {
-  const { cid } = entrees(req, { path: { cid: py.int() } }).path;
-  const data = corpsJsonValeurs(req);
+  const { cid } = parseParams(req, { path: { cid: intParam() } }).path;
+  const data = parseBody(req, schemaCorpsMajConnecteurPartage);
   const champs: ChampsMiseAJour = {};
   for (const k of ["label", "base_url", "default_model", "models_json"] as const)
-    if (inPy(k, data)) champs[k] = nettoyer(getPy(data, k), k === "models_json" ? 4000 : 500);
-  if (inPy("enabled", data)) champs.enabled = veritePy(getPy(data, "enabled"));
-  const cle = cleApi(data);
+    if (data[k] !== undefined) champs[k] = nettoyer(data[k], k === "models_json" ? 4000 : 500);
+  if (data.enabled !== undefined) champs.enabled = data.enabled;
+  const cle = (data.api_key ?? "").trim();
   if (cle) champs.api_key = cle;
   Object.assign(champs, champsDeLimites(data));
   let ok: boolean;
@@ -172,7 +157,7 @@ async function modifierConnecteur(dep: DependancesAdminLlm, req: FastifyRequest)
 }
 
 async function supprimerConnecteur(dep: DependancesAdminLlm, req: FastifyRequest): Promise<Dict> {
-  const { cid } = entrees(req, { path: { cid: py.int() } }).path;
+  const { cid } = parseParams(req, { path: { cid: intParam() } }).path;
   if (!(await deleteSharedConnector(dep.base, cid, acteurDe(req))))
     throw new HttpError(404, "Connecteur introuvable");
   oublierServeur(connectorKey(cid));
@@ -188,22 +173,19 @@ async function supprimerConnecteur(dep: DependancesAdminLlm, req: FastifyRequest
 }
 
 async function testerConnecteur(dep: DependancesAdminLlm, req: FastifyRequest): Promise<Dict> {
-  const { cid } = entrees(req, { path: { cid: py.int() } }).path;
-  const ligne = await getSharedSecret(dep.base, cid);
+  const { path, query } = parseParams(req, {
+    path: { cid: intParam() },
+    query: { sonde: textParam().optional() },
+  });
+  const ligne = await getSharedSecret(dep.base, path.cid);
   if (!ligne) throw new HttpError(404, "Connecteur introuvable");
-  return testConnector(ligne, { sonde: sondeDemandee(req) });
+  return testConnector(ligne, { sonde: query.sonde === "1" || query.sonde === "true" });
 }
 
 async function definirAutorises(req: FastifyRequest): Promise<Dict> {
-  const data = corpsJsonValeurs(req);
-  const brut = getPy(data, "allowed");
-  if (!Array.isArray(brut)) throw new HttpError(400, "'allowed' doit être une liste de provider_type");
+  const { allowed } = parseBody(req, schemaCorpsFournisseursAutorises);
   const nuage = new Set(cloudProviderTypes());
-  const permis = brut.filter((p) => {
-    if (Array.isArray(p) || estDict(p))
-      throw new ErreurPython("TypeError", `unhashable type: '${nomTypePy(p)}'`);
-    return typeof p === "string" && nuage.has(p);
-  });
+  const permis = allowed.filter((p) => nuage.has(p));
   await modifierConfigJson((cfg) => {
     sectionDict(cfg, "llm")["allowed_provider_types"] = permis;
   });
@@ -213,60 +195,38 @@ async function definirAutorises(req: FastifyRequest): Promise<Dict> {
 
 // ── Capacités et mode d'ordonnancement (llm.py) ─────────────────────────────
 
-function capacites(rep: FastifyReply): FastifyReply {
-  return reponseJsonPy(
-    rep,
-    {
-      capabilities: getLlamaCapabilities(),
-      configured_mode: liveConfigValue("llm.scheduling_mode", config.LLM_SCHEDULING_MODE),
-      effective_mode: resolveSchedulingMode(),
-    },
-    SANS_CACHE,
-  );
+function capacites(rep: FastifyReply): Dict {
+  void rep.headers(SANS_CACHE);
+  return {
+    capabilities: getLlamaCapabilities(),
+    configured_mode: liveConfigValue("llm.scheduling_mode", config.LLM_SCHEDULING_MODE),
+    effective_mode: resolveSchedulingMode(),
+  };
 }
 
-async function sonderCapacites(rep: FastifyReply): Promise<FastifyReply> {
+async function sonderCapacites(rep: FastifyReply): Promise<Dict> {
   const caps = await detectLlamaCapabilities(3.0);
-  return reponseJsonPy(rep, { capabilities: caps }, SANS_CACHE);
-}
-
-/** `?sonde=1` : le test d'un connecteur rend aussi le rapport du profil de son moteur. */
-function sondeDemandee(req: FastifyRequest): boolean {
-  const v = parametreRequete(req, "sonde");
-  return v === "1" || v === "true";
+  void rep.headers(SANS_CACHE);
+  return { capabilities: caps };
 }
 
 /** Moteur intégré : dernier rapport de ce process, sinon une sonde sans génération. */
-async function rapportIntegre(rep: FastifyReply): Promise<FastifyReply> {
+async function rapportIntegre(rep: FastifyReply): Promise<Dict> {
   const rapport = dernierRapportIntegre() ?? (await sonderMoteur(builtinEngine()));
-  return reponseJsonPy(rep, { rapport }, SANS_CACHE);
+  void rep.headers(SANS_CACHE);
+  return { rapport };
 }
 
 /** Bouton « Tester » : sonde complète du moteur intégré, complétion d'un jeton comprise (jetons en cache de vLLM). */
-async function testerIntegre(req: FastifyRequest, rep: FastifyReply): Promise<FastifyReply> {
+async function testerIntegre(req: FastifyRequest, rep: FastifyReply): Promise<Dict> {
   const rapport = await sonderMoteur(builtinEngine(), { generation: true });
   auditer(req, "llm.engine.test", { type: rapport.type, joignable: rapport.joignable }, !!rapport.joignable);
-  return reponseJsonPy(rep, { rapport }, SANS_CACHE);
-}
-
-/** `body.get("mode") or ""` puis `.lower().strip()` : AttributeError (500) hors dict ou pour un mode non textuel. */
-function modeDemande(corps: unknown): string {
-  const v = getPy(corps, "mode");
-  const s = veritePy(v) ? v : "";
-  if (typeof s !== "string")
-    throw new ErreurPython("AttributeError", `'${nomTypePy(s)}' object has no attribute 'lower'`);
-  return s.toLowerCase().trim();
+  void rep.headers(SANS_CACHE);
+  return { rapport };
 }
 
 async function changerMode(dep: DependancesAdminLlm, req: FastifyRequest): Promise<Dict> {
-  let corps: unknown;
-  try {
-    corps = corpsJsonValeurs(req);
-  } catch {
-    throw new HttpError(400, "Body JSON requis");
-  }
-  const mode = modeDemande(corps);
-  if (!MODES.includes(mode)) throw new HttpError(400, "mode doit être auto, classic ou optimized");
+  const { mode } = parseBody(req, schemaCorpsModeOrdonnancement);
   config.LLM_SCHEDULING_MODE = mode;
   try {
     await modifierConfigJson((cfg) => {
@@ -282,44 +242,40 @@ async function changerMode(dep: DependancesAdminLlm, req: FastifyRequest): Promi
 
 // ── Trafic LLM (llm_traffic.py) ──────────────────────────────────────────────
 
-async function trafic(
-  dep: DependancesAdminLlm,
-  req: FastifyRequest,
-  rep: FastifyReply,
-): Promise<FastifyReply> {
-  const { query } = entrees(req, {
+async function trafic(dep: DependancesAdminLlm, req: FastifyRequest, rep: FastifyReply): Promise<Dict> {
+  const { query } = parseParams(req, {
     query: {
-      limit: py.int().defaut(100),
-      user_id: py.optional(py.int()).defaut(null),
-      model: py.optional(py.str()).defaut(null),
-      status: py.optional(py.str()).defaut(null),
-      chat_id: py.optional(py.str()).defaut(null),
+      limit: intParam().default(100),
+      user_id: intParam().optional(),
+      model: textParam().optional(),
+      status: textParam().optional(),
+      chat_id: textParam().optional(),
     },
   });
-  const appels = await listLlmCalls(dep.base, query);
-  return reponseJsonPy(
-    rep,
-    {
-      calls: appels,
-      count: appels.length,
-      enabled: config.LLM_DEBUG_ENABLED,
-      max_entries: config.LLM_DEBUG_MAX_ENTRIES,
-    },
-    SANS_CACHE,
-  );
+  const appels = await listLlmCalls(dep.base, {
+    limit: query.limit,
+    user_id: query.user_id ?? null,
+    model: query.model ?? null,
+    status: query.status ?? null,
+    chat_id: query.chat_id ?? null,
+  });
+  void rep.headers(SANS_CACHE);
+  return {
+    calls: appels,
+    count: appels.length,
+    enabled: config.LLM_DEBUG_ENABLED,
+    max_entries: config.LLM_DEBUG_MAX_ENTRIES,
+  };
 }
 
-async function detailTrafic(
-  dep: DependancesAdminLlm,
-  req: FastifyRequest,
-  rep: FastifyReply,
-): Promise<FastifyReply> {
+async function detailTrafic(dep: DependancesAdminLlm, req: FastifyRequest, rep: FastifyReply): Promise<Dict> {
   exigerLectureConsole(req);
-  const { call_id: id } = entrees(req, { path: { call_id: py.int() } }).path;
+  const { call_id: id } = parseParams(req, { path: { call_id: intParam() } }).path;
   const ligne = await getLlmCall(dep.base, id);
   if (ligne === null) throw new HttpError(404, "échange introuvable");
   auditerRequete(req, "admin.llm_traffic.read", { call_id: id });
-  return reponseJsonPy(rep, ligne, SANS_CACHE);
+  void rep.headers(SANS_CACHE);
+  return ligne;
 }
 
 export function creerFamilleAdminLlm(dep: DependancesAdminLlm): Famille {

@@ -78,7 +78,11 @@ async function jaugesBase(x: Executeur, lignes: string[]): Promise<void> {
   const jauge = (nom: string, aide: string, valeur: string): void => {
     lignes.push(`# HELP ${nom} ${aide}`, `# TYPE ${nom} gauge`, `${nom} ${valeur}`);
   };
-  jauge("elpis_users_total", "Total registered users", String(entier(await un("SELECT COUNT(*) FROM users"))));
+  jauge(
+    "elpis_users_total",
+    "Total registered users",
+    String(entier(await un("SELECT COUNT(*) FROM users"))),
+  );
   jauge(
     "elpis_chats_active",
     "Total active chats",
@@ -87,11 +91,15 @@ async function jaugesBase(x: Executeur, lignes: string[]): Promise<void> {
   jauge(
     "elpis_messages_total",
     "Total assistant messages",
-    String(entier(await un(`
+    String(
+      entier(
+        await un(`
             SELECT COUNT(*) FROM metric_events
             WHERE event_type='message_sent'
               AND tags_json LIKE '%"role": "assistant"%'
-        `))),
+        `),
+      ),
+    ),
   );
   const depuis24h = maintenant() - 86400;
   const depuis1h = maintenant() - 3600;
@@ -107,14 +115,24 @@ async function jaugesBase(x: Executeur, lignes: string[]): Promise<void> {
   jauge(
     "elpis_rag_hits_24h",
     "RAG queries in last 24 hours",
-    String(entier(await un("SELECT COUNT(*) FROM metric_events WHERE event_type='rag_hit' AND created_at>?", [depuis24h]))),
+    String(
+      entier(
+        await un("SELECT COUNT(*) FROM metric_events WHERE event_type='rag_hit' AND created_at>?", [
+          depuis24h,
+        ]),
+      ),
+    ),
   );
   jauge(
     "elpis_tool_calls_24h",
     "Tool calls in last 24 hours",
-    String(entier(await un("SELECT COUNT(*) FROM metric_events WHERE event_type='tool_call' AND created_at>?", [
-        depuis24h,
-      ]))),
+    String(
+      entier(
+        await un("SELECT COUNT(*) FROM metric_events WHERE event_type='tool_call' AND created_at>?", [
+          depuis24h,
+        ]),
+      ),
+    ),
   );
   for (const [nom, aide] of [
     ["elpis_tokens_total", "Tokens consumed over the window"],

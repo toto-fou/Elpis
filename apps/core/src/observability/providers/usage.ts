@@ -1,12 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/observability/providers/usage.ts — widgets branchés sur le registre d'usage : conso, attribution, plage de bureau, runs de routines, santé du planificateur (shared_infra/observability/metrics/_usage_providers.py). */
-import {
-  arrondiEntierPy,
-  arrondiPy,
-  bestEffort,
-  fixePy,
-  reprFlottant,
-} from "@elpis/common";
+import { arrondiEntierPy, arrondiPy, bestEffort, fixePy, reprFlottant } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
 import { greatest, localPartInt } from "@elpis/db";
@@ -90,13 +84,10 @@ export function businessHoursCfg(): [number, number, number[]] {
   const jours: number[] = [];
   for (const brut of (config.METRICS_BUSINESS_DAYS || "").split(",")) {
     const morceau = brut.trim();
-    if (/^[0-9]+$/u.test(morceau) && Number(morceau) >= 1 && Number(morceau) <= 7) jours.push(Number(morceau));
+    if (/^[0-9]+$/u.test(morceau) && Number(morceau) >= 1 && Number(morceau) <= 7)
+      jours.push(Number(morceau));
   }
-  return [
-    config.METRICS_BUSINESS_START,
-    config.METRICS_BUSINESS_END,
-    jours.length ? jours : [1, 2, 3, 4, 5],
-  ];
+  return [config.METRICS_BUSINESS_START, config.METRICS_BUSINESS_END, jours.length ? jours : [1, 2, 3, 4, 5]];
 }
 
 /** `business_sql` : prédicat « dans la plage de bureau » à l'heure locale (`%w`, dimanche = 0). */
@@ -555,11 +546,7 @@ export function fournisseursUsage(): Fournisseur[] {
           cacheEcrit: true,
         });
         return stackedPostes(
-          rows.map((r) =>
-            Array.from(storedLabel(r["key"], "inconnu"))
-              .slice(0, 38)
-              .join(""),
-          ),
+          rows.map((r) => Array.from(storedLabel(r["key"], "inconnu")).slice(0, 38).join("")),
           rows,
         );
       },
@@ -608,7 +595,10 @@ export function fournisseursUsage(): Fournisseur[] {
         const jours = ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"];
         const grille = new Map<string, number>();
         for (const r of rows)
-          grille.set(`${storedCount(r["dow"], "weekday")}:${storedCount(r["hh"], "hour")}`, storedAmount(r["v"], "token total"));
+          grille.set(
+            `${storedCount(r["dow"], "weekday")}:${storedCount(r["hh"], "hour")}`,
+            storedAmount(r["v"], "token total"),
+          );
         const heures = Array.from({ length: 24 }, (_v, i) => i);
         return {
           labels: heures.map((hh) => `${String(hh).padStart(2, "0")}h`),
@@ -693,7 +683,9 @@ export function fournisseursUsage(): Fournisseur[] {
           const tokens = storedAmount(r["tokens"], "token total");
           return {
             utilisateur:
-              uid === null || uid === undefined ? "non attribué" : (noms.get(storedCount(uid, "user id")) ?? "non attribué"),
+              uid === null || uid === undefined
+                ? "non attribué"
+                : (noms.get(storedCount(uid, "user id")) ?? "non attribué"),
             tokens: fmtTokens(tokens),
             tours: storedCount(r["turns"], "turn count"),
             pic: libelles.get(cle) ?? "—",

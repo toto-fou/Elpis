@@ -528,7 +528,10 @@ export function fournisseursMoteur(): Fournisseur[] {
           "SELECT COALESCE(SUM(cache_reported_calls), 0), COALESCE(SUM(cache_hit_calls), 0) FROM usage_events WHERE ts > ?",
           [maintenant() - h * 3600],
         );
-        const [requetes, servies] = [storedCount(row?.[0], "cache requests"), storedCount(row?.[1], "cache hits")];
+        const [requetes, servies] = [
+          storedCount(row?.[0], "cache requests"),
+          storedCount(row?.[1], "cache hits"),
+        ];
         if (!requetes)
           return valeur("—", "aucune requête mesurée", "slate", "ph-recycle", {
             detail: `sur ${scopeLabel(h)}`,
@@ -1002,7 +1005,12 @@ export function fournisseursMoteur(): Fournisseur[] {
         );
         return {
           labels: rows.map((r) => (storedLabel(r[0], "") ? "." + storedLabel(r[0], "") : "autre")),
-          datasets: [{ data: rows.map((r) => storedCount(r[1], "chart count")), backgroundColor: COULEURS_EXT.slice(0, rows.length) }],
+          datasets: [
+            {
+              data: rows.map((r) => storedCount(r[1], "chart count")),
+              backgroundColor: COULEURS_EXT.slice(0, rows.length),
+            },
+          ],
         };
       },
     }),
@@ -1208,5 +1216,3 @@ export function fournisseursMoteur(): Fournisseur[] {
     }),
   ];
 }
-
-

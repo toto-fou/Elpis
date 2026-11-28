@@ -217,7 +217,9 @@ export function toChart(
   const kind = o.kind ?? "line";
   const stacked = o.stacked ?? false;
   const index = new Map<unknown, number>(plan.keys.map((k, i) => [k, i]));
-  const series = [...data.entries()].sort(([a], [b]) => comparePointsDeCode(storedLabel(a, ""), storedLabel(b, "")));
+  const series = [...data.entries()].sort(([a], [b]) =>
+    comparePointsDeCode(storedLabel(a, ""), storedLabel(b, "")),
+  );
   const datasets: Record<string, unknown>[] = series.map(([serie, points], i) => {
     const valeurs: unknown[] = plan.keys.map(() => new FlottantPy(0.0));
     for (const [cle, val] of points) {

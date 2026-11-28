@@ -215,7 +215,8 @@ export async function usageTotals(
     params,
   );
   const out: Ligne = { ...(row ?? {}) };
-  const lu = (cle: string): number => storedCount(Object.hasOwn(out, cle) ? out[cle] : null, `usage total ${cle}`);
+  const lu = (cle: string): number =>
+    storedCount(Object.hasOwn(out, cle) ? out[cle] : null, `usage total ${cle}`);
   out["total_tokens"] = lu("input_tokens") + lu("output_tokens");
   out["response_tokens"] = Math.max(0, lu("output_tokens") - lu("thinking_tokens"));
   out["input_new_tokens"] = Math.max(0, lu("input_tokens") - lu("cache_read_tokens"));

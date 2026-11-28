@@ -45,6 +45,17 @@ for (const sc of V.scenarios) {
   );
   sc.sortie.messages[i] = { ...sc.sortie.messages[i], content: `${meta}\n${note}` };
 }
+/** Malformed endpoint replies keep their outcome (`llm_error`, nothing compressed, no usage); the reason names the field instead of quoting a Python exception. */
+const REPLY_REASONS: Record<string, string> = {
+  endpoint_corps_liste: "the body is not an object",
+  endpoint_message_texte: "the message is not an object",
+  endpoint_contenu_nombre: "the content is not text",
+  endpoint_choix_dict: "the choices are not a list",
+};
+for (const sc of V.scenarios) {
+  const reason = REPLY_REASONS[sc.nom];
+  if (reason !== undefined) sc.sortie.stats["reason"] = `llm_error: summariser reply: ${reason}`;
+}
 const etat: { sc: Scenario | null; comptages: unknown[] } = { sc: null, comptages: [] };
 
 function conversation(sc: Scenario): Dict[] {

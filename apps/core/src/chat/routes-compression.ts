@@ -88,7 +88,7 @@ function vueModele(chat: Dict): { vue: Dict[]; etat: Dict | null; persistes: unk
 const maxParChat = (userMax: number | null): number =>
   userMax !== null
     ? userMax
-    : intPy(veritePy(config.COMPRESSION_MAX_PER_CHAT) ? config.COMPRESSION_MAX_PER_CHAT : 0);
+    : intPy(config.COMPRESSION_MAX_PER_CHAT !== 0 ? config.COMPRESSION_MAX_PER_CHAT : 0);
 
 /** État pour le bouton manuel : tour, plafond, possibilité et raison, tours et estimation de l'historique seul. */
 async function etatCompression(dep: DependancesChatCompression, req: FastifyRequest, rep: FastifyReply) {

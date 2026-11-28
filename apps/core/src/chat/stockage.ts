@@ -69,7 +69,7 @@ function resume(r: LigneResume): ResumeChat {
     id: r.id,
     title: r.title,
     updated_at: versFlottantPy(Number(r.updated_at)),
-    archived: veritePy(r.archived),
+    archived: r.archived !== 0,
   };
 }
 
@@ -163,7 +163,7 @@ export async function getChat(x: Executeur, uid: number, chatId: string): Promis
     id: r.id,
     title: r.title,
     updated_at: versFlottantPy(Number(r.updated_at)),
-    archived: veritePy(r.archived),
+    archived: r.archived !== 0,
     messages: pyJsonLoads(messages),
     tools: listeOu(getOu(meta, "tools", null), null),
     plan_mode: veritePy(getOu(meta, "plan_mode", null)),

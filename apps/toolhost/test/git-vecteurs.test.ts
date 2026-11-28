@@ -127,6 +127,19 @@ function resultat(v: unknown): {
   return { returncode: rc, stdout: out, stderr: err, truncated: tronque, timed_out: delai, duration_ms: 1 };
 }
 
+/** `line` with its first `n` pipes turned into NUL: the recorded formats separate fields with a pipe, the routes ask for NUL. */
+function firstPipesToNul(line: string, n: number): string {
+  let out = line;
+  let from = 0;
+  for (let i = 0; i < n; i++) {
+    const at = out.indexOf("|", from);
+    if (at < 0) break;
+    out = `${out.slice(0, at)}\0${out.slice(at + 1)}`;
+    from = at + 1;
+  }
+  return out;
+}
+
 /** Faux agent : mêmes réponses et même relevé d'appels que celui du générateur Python. */
 function fauxAgent(sc: Scenario, appels: unknown[]): AgentClient {
   const a = sc.agent ?? {};
@@ -175,11 +188,21 @@ function fauxAgent(sc: Scenario, appels: unknown[]): AgentClient {
       args: Iterable<string>,
       o: { timeoutS?: number; maxOut?: number; passive?: boolean } = {},
     ) {
-      const g = [...args];
+      const g = [...args].map((x) => x.replaceAll("%x00", "|"));
       appels.push(["git", cwd, g, o.timeoutS ?? 60, o.maxOut ?? 1 << 20, o.passive ?? false]);
       const v = trouve(a.git, [cwd, g]);
       leve(v);
-      return resultat(v ?? [0, "", ""]);
+      const sortie = resultat(v ?? [0, "", ""]);
+      const fields = [...args].find((x) => x.startsWith("--format=") && x.includes("%x00"));
+      if (fields === undefined) return sortie;
+      const n = fields.split("%x00").length - 1;
+      return {
+        ...sortie,
+        stdout: sortie.stdout
+          .split("\n")
+          .map((l) => firstPipesToNul(l, n))
+          .join("\n"),
+      };
     },
   } as unknown as AgentClient;
 }
@@ -225,10 +248,13 @@ describe("routes Git rejouées (vecteurs Python)", () => {
   afterEach(() => Object.assign(reseauGit, origine));
   afterAll(async () => app?.close());
 
+  // Rows retired by the rule "relayed data": a git line that does not read is skipped where Python answered 500.
+  const RETIRED = new Set(["status : numstat illisible", "log : horodatage illisible"]);
+
   it(`${V.routes.length} scénarios : même statut, même corps, mêmes appels`, async () => {
     expect(V.routes.length).toBeGreaterThan(100);
     for (const s of V.routes) {
-      if (s.username === null) continue;
+      if (s.username === null || RETIRED.has(s.nom)) continue;
       sc = s;
       appels = [];
       reseauGit.runNetwork = async (_a, cwd, args, o) => {

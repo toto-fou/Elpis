@@ -1434,3 +1434,27 @@ describe("keys read by the browser package", () => {
     ]);
   });
 });
+
+describe("database.generation (read by the database start)", () => {
+  const generation = (value: unknown) => read({ database: { generation: value } });
+
+  it("reads a whole number, its digits or a fraction's integer part, and defaults to 0 when absent or blank", () => {
+    for (const [value, expected] of [
+      [undefined, 0],
+      [null, 0],
+      [" ", 0],
+      [3, 3],
+      [" 4 ", 4],
+      [3.7, 3],
+    ] as const)
+      expect(generation(value).file.database.generation, JSON.stringify(value)).toBe(expected);
+  });
+
+  it("falls back to 0 with a trace for any other form", () => {
+    for (const value of ["x", true, [3], { a: 1 }, "1_0"]) {
+      const { file, fallbacks } = generation(value);
+      expect(file.database.generation, JSON.stringify(value)).toBe(0);
+      expect(fallbacks.map((f) => f.path)).toEqual(["database.generation"]);
+    }
+  });
+});

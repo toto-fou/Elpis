@@ -412,24 +412,9 @@
       "count": 3
     }
   },
-  "apps/core/src/git/connecteurs.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/core/src/git/fournisseurs.ts": {
     "elpis/no-python-shim": {
       "count": 1
-    }
-  },
-  "apps/core/src/git/http.ts": {
-    "elpis/no-python-shim": {
-      "count": 3
-    }
-  },
-  "apps/core/src/git/resolveur.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
     }
   },
   "apps/core/src/git/routes.ts": {

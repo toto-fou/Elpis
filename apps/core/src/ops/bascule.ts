@@ -6,7 +6,6 @@ import { dirname, join } from "node:path";
 import {
   bestEffort,
   ecrireSecret,
-  ErreurPython,
   isErrno,
   modePartage,
   pyJsonDumps,
@@ -73,7 +72,7 @@ function storedGeneration(v: unknown): number {
   if (v === undefined || v === null) return 0;
   const n = typeof v === "string" ? integerFromText(v) : v;
   if (typeof n === "number" && Number.isSafeInteger(n)) return n;
-  throw new ErreurPython("ValueError", "database.generation is not an integer");
+  throw new Error("database.generation is not an integer");
 }
 
 export function processGeneration(): number {

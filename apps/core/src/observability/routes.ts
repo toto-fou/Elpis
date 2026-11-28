@@ -21,6 +21,7 @@ import type { Dict } from "@elpis/common";
 import { configFile, sousVerrouConfigJson, trimWhiteSpace, writeConfigJson } from "@elpis/config";
 
 import { lireConfigPourEcrire } from "../admin/aides";
+import { sectionDict } from "../admin/securite";
 import { localDatetime, walCheckpoint } from "@elpis/db";
 import type { Base, Executeur, Valeur } from "@elpis/db";
 import { etatEcritureAudit } from "@elpis/security";
@@ -375,11 +376,7 @@ export function creerFamilleMetriques(dep: DependancesMetriques): Famille {
           const jeton = action === "revoke" ? "" : genererJeton();
           await sousVerrouConfigJson(() => {
             const cfg = lireConfigPourEcrire();
-            if (!Object.hasOwn(cfg, "metrics")) cfg["metrics"] = {};
-            const m = cfg["metrics"];
-            if (!estDict(m))
-              throw new ErreurPython("TypeError", "'metrics' does not support item assignment");
-            m["scrape_token"] = jeton;
+            sectionDict(cfg, "metrics")["scrape_token"] = jeton;
             writeConfigJson(cfg);
           });
           auditerRequete(req, `admin.metrics.scrape_token.${action}`);

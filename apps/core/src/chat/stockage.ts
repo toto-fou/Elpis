@@ -402,8 +402,7 @@ export async function setChatTodos(
 ): Promise<boolean> {
   const liste = veritePy(todos) ? todos : [];
   if (estDict(liste)) throw new ErreurCle("slice(None, 50, None)");
-  if (!Array.isArray(liste) && typeof liste !== "string")
-    throw new ErreurPython("TypeError", `'${nomTypePy(liste)}' object is not subscriptable`);
+  if (!Array.isArray(liste) && typeof liste !== "string") throw new Error("the todo list is not a list");
   const propres: Dict[] = [];
   for (const t of iterExige(liste).slice(0, 50)) {
     if (!estDict(t)) continue;

@@ -546,7 +546,7 @@ function lireTexte(chemin: string): string {
     texte = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(readFileSync(chemin));
   } catch (e) {
     if (estErreurOs(e)) throw e;
-    throw new ErreurPython("ValueError", `'utf-8' codec can't decode ${chemin}`);
+    throw new Error(`'utf-8' codec can't decode ${chemin}`, { cause: e });
   }
   return texte.replace(/\r\n?/gu, "\n");
 }

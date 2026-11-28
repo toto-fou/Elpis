@@ -165,7 +165,7 @@ describe.each(ENGINES)("chat store rows and meta (%s)", (engine) => {
       [
         "200 {"id":"x0","title":"T","updated_at":1700000100.5,"archived":false,"messages":[],"tools":null,"plan_mode":false,"todos":[],"ctx_pruned_keys":[],"ctx_usage":null,"llm_user_suffixes":{}}",
         "200 {"id":"x1","title":"T","updated_at":1700000100,"archived":true,"messages":[],"tools":null,"plan_mode":false,"todos":[],"ctx_pruned_keys":[],"ctx_usage":null,"llm_user_suffixes":{}}",
-        "200 {"id":"x2","title":"T","updated_at":1700000100.5,"archived":true,"messages":[1,2,18446744073709551616,null,0,10000000000000000],"tools":null,"plan_mode":false,"todos":[],"ctx_pruned_keys":[],"ctx_usage":null,"llm_user_suffixes":{}}",
+        "200 {"id":"x2","title":"T","updated_at":1700000100.5,"archived":true,"messages":[1,2,18446744073709552000,null,0,10000000000000000],"tools":null,"plan_mode":false,"todos":[],"ctx_pruned_keys":[],"ctx_usage":null,"llm_user_suffixes":{}}",
         "200 {"id":"x3","title":"T","updated_at":1700000100,"archived":false,"messages":{},"tools":null,"plan_mode":false,"todos":[],"ctx_pruned_keys":[],"ctx_usage":null,"llm_user_suffixes":{}}",
         "200 {"id":"x4","title":"T","updated_at":1700000100.5,"archived":true,"messages":"abc","tools":null,"plan_mode":false,"todos":[],"ctx_pruned_keys":[],"ctx_usage":null,"llm_user_suffixes":{}}",
         "500 Internal Server Error",

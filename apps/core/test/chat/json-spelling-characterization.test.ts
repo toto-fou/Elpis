@@ -23,19 +23,23 @@ const outcome = (f: () => unknown): unknown => {
 
 describe("turn body", () => {
   it("non-ASCII, a float written 1.0, a long integer, NaN, a BOM, invalid text and bytes", () => {
-    const utf8 = (s: string): Buffer => Buffer.from(s, "utf8");
+    const utf8 = (s: string): { corpsBrut: Buffer } => ({ corpsBrut: Buffer.from(s, "utf8") });
+    const bytes = (b: Buffer): { corpsBrut: Buffer } => ({ corpsBrut: b });
     const lu = corpsDuTour(utf8('{"message": "é", "t": 1.0, "n": 12345678901234567890}'));
     expect(JSON.stringify(lu, (_k, v: unknown) => (typeof v === "bigint" ? `${v}n` : v))).toBe(
       '{"message":"é","t":1,"n":12345678901234567000}',
     );
-    expect(outcome(() => corpsDuTour(utf8('{"t": NaN}')))).toBe("HttpError 400 invalid_json");
+    expect(outcome(() => corpsDuTour(utf8('{"t": NaN}')))).toBe("HttpError 400 Corps JSON invalide.");
     expect(outcome(() => corpsDuTour(utf8('\ufeff{"a": 1}')))).toStrictEqual({ a: 1 });
-    expect(outcome(() => corpsDuTour(utf8("{")))).toBe("HttpError 400 invalid_json");
+    expect(outcome(() => corpsDuTour(utf8("{")))).toBe("HttpError 400 Corps JSON invalide.");
     expect(outcome(() => corpsDuTour(utf8("[1]")))).toBe("HttpError 400 invalid_json");
-    expect(outcome(() => corpsDuTour(Buffer.from([0x7b, 0xff, 0x7d])))).toBe("HttpError 400 invalid_json");
-    const badText = Buffer.concat([utf8('{"a": "'), Buffer.from([0xff]), utf8('"}')]);
-    expect(outcome(() => corpsDuTour(badText))).toBe("HttpError 400 invalid_json");
-    expect(outcome(() => corpsDuTour(Buffer.alloc(0)))).toStrictEqual({});
+    expect(outcome(() => corpsDuTour(bytes(Buffer.from([0x7b, 0xff, 0x7d]))))).toBe(
+      "HttpError 400 Corps JSON invalide.",
+    );
+    const badText = Buffer.concat([Buffer.from('{"a": "'), Buffer.from([0xff]), Buffer.from('"}')]);
+    expect(outcome(() => corpsDuTour(bytes(badText)))).toBe("HttpError 400 Corps JSON invalide.");
+    expect(outcome(() => corpsDuTour(bytes(Buffer.alloc(0))))).toStrictEqual({});
+    expect(outcome(() => corpsDuTour(utf8('{"a": "\\ud800"}')))).toBe("HttpError 400 Corps JSON invalide.");
   });
 });
 
@@ -94,7 +98,7 @@ describe("chat rows (sqlite)", () => {
     const r = await app.inject({ method: "GET", url: "/api/saved/chats/c3" });
     expect(r.body).toBe(
       '{"id":"c3","title":"T","updated_at":1700000000,"archived":false,' +
-        '"messages":[{"role":"user","content":"é","x":1,"n":12345678901234567168}],' +
+        '"messages":[{"role":"user","content":"é","x":1,"n":12345678901234567000}],' +
         '"tools":null,"plan_mode":false,"todos":[],"ctx_pruned_keys":[],"ctx_usage":null,"llm_user_suffixes":{}}',
     );
     const withNan = await app.inject({ method: "GET", url: "/api/saved/chats/c1" });

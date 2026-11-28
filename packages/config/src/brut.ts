@@ -5,7 +5,7 @@ import { readFileSync, writeSync } from "node:fs";
 import {
   bestEffort,
   ErreurLecturePy,
-  ErreurPython,
+  ErreurDecodage,
   UnresolvablePathError,
   estDict,
   isErrno,
@@ -50,7 +50,7 @@ export function deepGet(d: unknown, chemin: string, defaut: unknown): unknown {
 /** Failures a config read may legitimately hit: filesystem errors, undecodable or invalid files. */
 export function isExpectedReadError(e: unknown): boolean {
   if (
-    e instanceof ErreurPython ||
+    e instanceof ErreurDecodage ||
     e instanceof UnresolvablePathError ||
     e instanceof ErreurLecturePy ||
     e instanceof SyntaxError
@@ -106,7 +106,7 @@ export function lireTextePy(chemin: string): string {
   try {
     texte = DECODEUR_UTF8.decode(octets);
   } catch {
-    throw new ErreurPython("ValueError", `'utf-8' codec can't decode ${chemin}: invalid UTF-8`);
+    throw new ErreurDecodage(`'utf-8' codec can't decode ${chemin}: invalid UTF-8`);
   }
   return texte.replace(/\r\n?/g, "\n");
 }

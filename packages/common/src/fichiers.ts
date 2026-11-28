@@ -109,9 +109,10 @@ export function decoderUtf8Py(octets: Buffer): string {
 }
 
 /** `UnicodeDecodeError` : une `ValueError` que certains `except` de Python distinguent. */
-export class ErreurDecodage extends ErreurPython {
+export class ErreurDecodage extends Error {
   constructor(message: string) {
-    super("ValueError", message);
+    super(message);
+    this.name = "ErreurDecodage";
   }
 }
 
@@ -134,6 +135,7 @@ export function estErreurValeur(e: unknown): boolean {
   return (
     e instanceof ErreurJsonPy ||
     e instanceof UnresolvablePathError ||
+    e instanceof ErreurDecodage ||
     (e instanceof ErreurLecturePy && e.nature !== "RecursionError") ||
     (e instanceof ErreurPython && e.type === "ValueError")
   );

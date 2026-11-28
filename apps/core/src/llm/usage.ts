@@ -83,6 +83,9 @@ export interface ReportedUsage {
   /** The report carries `prompt_tokens` / `completion_tokens`, even as 0 (absent is not 0 where a figure is stored). */
   readonly promptReported: boolean;
   readonly completionReported: boolean;
+  /** The key is there but holds no count (`null` or not a number): a stored figure is then unknown, not 0. */
+  readonly promptUnknown: boolean;
+  readonly completionUnknown: boolean;
 }
 
 const NO_USAGE: ReportedUsage = {
@@ -96,6 +99,8 @@ const NO_USAGE: ReportedUsage = {
   unreadable: false,
   promptReported: false,
   completionReported: false,
+  promptUnknown: false,
+  completionUnknown: false,
 };
 
 const figure = (v: number | undefined | typeof BAD): number => (typeof v === "number" ? v : 0);
@@ -135,6 +140,9 @@ export function readReportedUsage(report: unknown): ReportedUsage {
     unreadable: parsed.prompt_tokens === BAD || parsed.completion_tokens === BAD,
     promptReported: typeof parsed.prompt_tokens === "number",
     completionReported: typeof parsed.completion_tokens === "number",
+    promptUnknown: Object.hasOwn(report, "prompt_tokens") && typeof parsed.prompt_tokens !== "number",
+    completionUnknown:
+      Object.hasOwn(report, "completion_tokens") && typeof parsed.completion_tokens !== "number",
   };
 }
 

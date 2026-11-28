@@ -619,6 +619,14 @@ describe.skipIf(!OPENSSL_DISPONIBLE).each(MOTEURS)("connexion par SSO OIDC (%s)"
       expect(await lignes("SELECT COUNT(*) FROM auth_flows")).toEqual([[0]]);
     });
 
+    it("an unreadable body: 400 `Corps JSON invalide.`, no flow", async () => {
+      for (const corps of ["{cassé", '{"target":NaN}']) {
+        const r = (await b.demarrer({ corps })).reponse;
+        expect([r.statusCode, r.json()], corps).toEqual([400, { detail: "Corps JSON invalide." }]);
+      }
+      expect(await lignes("SELECT COUNT(*) FROM auth_flows")).toEqual([[0]]);
+    });
+
     it("requête inter-site refusée, même sans cookie de session ; aucun flux", async () => {
       for (const entetes of [
         { "sec-fetch-site": "cross-site" },

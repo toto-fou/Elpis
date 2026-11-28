@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/task/lancement.ts — appel `task` : lecture et refus avant lancement, cadre de l'enfant (lecture seule, session web, échéances), inscription parmi les runs actifs, puis run attendu ou détaché en fond. */
-import { estErreurAnnulation, intPy, pyJsonDumps, strPy, safeSlice } from "@elpis/common";
+import { estErreurAnnulation, intPy, strPy, safeSlice } from "@elpis/common";
 import { parseToolArguments } from "@elpis/mcp-tools";
 import type { SessionNavigateur } from "@elpis/security";
 import type { Dict } from "@elpis/common";
@@ -72,13 +72,7 @@ function lireDemande(
 }
 
 /** Refus avant lancement : la ligne de l'appel est close par une étape finale (même `call_id`), le run échoué inscrit à l'usage du tour, puis l'enveloppe rendue au modèle. */
-async function refuser(
-  t: TourTaches,
-  d: Demande,
-  enveloppe: Dict,
-  bilan: Bilan,
-  ascii = true,
-): Promise<string> {
+async function refuser(t: TourTaches, d: Demande, enveloppe: Dict, bilan: Bilan): Promise<string> {
   await emitFinalStep(t.o.onEvent, "", d.agentType, "failed", 0, {}, 0, { callId: d.callId, harness: bilan });
   const sink = t.o.usageSink;
   if (sink) {
@@ -103,7 +97,7 @@ async function refuser(
       harness: bilan,
     });
   }
-  return pyJsonDumps(enveloppe, { ensureAscii: ascii });
+  return JSON.stringify(enveloppe);
 }
 
 /** Refus d'un appel mal formé ou impossible (`error`). */
@@ -193,7 +187,6 @@ async function refusNavigateur(c: Cadre, d: Demande): Promise<string | null> {
       harness: bilan,
     }),
     bilan,
-    false,
   );
 }
 

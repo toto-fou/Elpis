@@ -1,14 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/task/bilan.ts — bloc du harnais d'un run de `task` : statut, fichiers, git et erreurs relevés sur les outils de l'enfant, rapport masqué et plafonné, rendu `<task>`. */
-import {
-  estDict,
-  jsonLoads,
-  pyJsonDumps,
-  strPy,
-  JSONDecodeError,
-  ErreurPython,
-  safeSlice,
-} from "@elpis/common";
+import { estDict, jsonLoads, strPy, JSONDecodeError, ErreurPython, safeSlice } from "@elpis/common";
 import { masquerSecretsTexte, relatifBac } from "@elpis/security";
 import type { Dict } from "@elpis/common";
 
@@ -217,7 +209,7 @@ export function noteDebord(total: number, chemin: string | null): string {
 
 /** `<task …>` d'une mission aboutie : bloc du harnais (JSON sans `<` ni `>`) puis rapport aux balises du harnais neutralisées (il ne peut pas en imiter une). */
 export function rendreTache(childId: string, etat: string, bilan: Bilan, rapport: string): string {
-  const meta = pyJsonDumps(bilan, { ensureAscii: false }).replace(/</gu, "\\u003c").replace(/>/gu, "\\u003e");
+  const meta = JSON.stringify(bilan).replace(/</gu, "\\u003c").replace(/>/gu, "\\u003e");
   return (
     `<task id="${childId}" state="${etat}">\n` +
     `<task_meta>${meta}</task_meta>\n` +

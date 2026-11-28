@@ -1060,11 +1060,6 @@
       "count": 1
     }
   },
-  "apps/core/src/tools/builtin/agent-save.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/core/src/tools/builtin/format-todo.ts": {
     "elpis/no-python-shim": {
       "count": 1
@@ -1072,22 +1067,17 @@
   },
   "apps/core/src/tools/builtin/image.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/core/src/tools/builtin/question.ts": {
     "elpis/no-python-shim": {
-      "count": 3
-    }
-  },
-  "apps/core/src/tools/builtin/routine.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
+      "count": 2
     }
   },
   "apps/core/src/tools/builtin/task/bilan.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 2
     }
   },
   "apps/core/src/tools/builtin/task/brief.ts": {
@@ -1096,11 +1086,6 @@
     }
   },
   "apps/core/src/tools/builtin/task/canal.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
-  "apps/core/src/tools/builtin/task/conclusion.ts": {
     "elpis/no-python-shim": {
       "count": 1
     }
@@ -1130,19 +1115,9 @@
       "count": 4
     }
   },
-  "apps/core/src/tools/builtin/task/fond.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/core/src/tools/builtin/task/lancement.ts": {
     "elpis/no-python-shim": {
-      "count": 3
-    }
-  },
-  "apps/core/src/tools/builtin/task/magasin-reprise.ts": {
-    "elpis/no-python-shim": {
-      "count": 4
+      "count": 2
     }
   },
   "apps/core/src/tools/builtin/task/preparation.ts": {
@@ -1170,11 +1145,6 @@
       "count": 1
     }
   },
-  "apps/core/src/tools/categories.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/core/src/tools/delais.ts": {
     "elpis/no-python-shim": {
       "count": 2
@@ -1182,7 +1152,7 @@
   },
   "apps/core/src/tools/mcp/clients.ts": {
     "elpis/no-python-shim": {
-      "count": 7
+      "count": 4
     }
   },
   "apps/core/src/tools/mcp/en-processus.ts": {
@@ -1192,7 +1162,7 @@
   },
   "apps/core/src/tools/mcp/famille-chart.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 4
     }
   },
   "apps/core/src/tools/mcp/routes-oauth.ts": {
@@ -1205,14 +1175,9 @@
       "count": 7
     }
   },
-  "apps/core/src/tools/openapi.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
   "apps/core/src/tools/routes-openapi.ts": {
     "elpis/no-python-shim": {
-      "count": 6
+      "count": 1
     }
   },
   "apps/core/src/tools/routes.ts": {

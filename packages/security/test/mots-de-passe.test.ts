@@ -5,11 +5,11 @@ import { pbkdf2Sync } from "node:crypto";
 import { afterEach, describe, expect, it } from "vitest";
 
 import {
-  bytesFromHex,
   compareDigest,
   egauxEnTempsConstant,
   hachageAJour,
   hashPassword,
+  hexBytes,
   maxWorkers,
   PASSWORD_ITERATIONS,
   runPasswordOp,
@@ -38,11 +38,24 @@ describe("vecteurs Python de _hash_password (format historique : 150 000 itérat
     expect(PASSWORD_ITERATIONS).toBe(600_000);
   });
 
+  it("retired: the salt written with white space (bytes.fromhex read it; `.hex()` never writes it)", () => {
+    expect(
+      vecteurs.mots_de_passe.filter((c) => /\s/u.test(c.sel) && c.sortie !== undefined).map((c) => c.sel),
+    ).toEqual([" 00 11\t22\n"]);
+  });
+
   for (const [i, cas] of vecteurs.mots_de_passe.entries()) {
-    it(`${i} sel ${JSON.stringify(cas.sel)} : empreinte historique toujours vérifiée, à rehacher ; erreurs du Python gardées`, async () => {
+    if (/\s/u.test(cas.sel) && cas.sortie !== undefined) continue;
+    it(`${i} sel ${JSON.stringify(cas.sel)} : empreinte historique toujours vérifiée, à rehacher ; refus gardés`, async () => {
       if (cas.sortie === undefined) {
-        expect(await essaiAsync(() => hashPassword(cas.mot_de_passe, cas.sel))).toEqual(attendu(cas));
-        expect(await essaiAsync(() => verifyPassword(cas.mot_de_passe, cas.sel, "00"))).toEqual(attendu(cas));
+        // Changed: a salt that is not hexadecimal makes hashing a RangeError and the check a refusal (false), never an exception.
+        const saltRefused = hexBytes(cas.sel) === null;
+        expect(await essaiAsync(() => hashPassword(cas.mot_de_passe, cas.sel))).toEqual(
+          saltRefused ? { erreur: "RangeError" } : attendu(cas),
+        );
+        expect(await essaiAsync(() => verifyPassword(cas.mot_de_passe, cas.sel, "00"))).toEqual({
+          sortie: false,
+        });
         return;
       }
       expect(await verifyPassword(cas.mot_de_passe, cas.sel, cas.sortie)).toBe(true);
@@ -102,19 +115,29 @@ describe("verifyPassword (le calcul de verify_user)", () => {
     expect(await verifyPassword("s3cr3t!", sel, empreinte.slice(1))).toBe(false);
   });
 
-  it("une empreinte stockée non ASCII lève, comme compare_digest sur deux str", async () => {
-    expect(await essaiAsync(() => verifyPassword("s3cr3t!", sel, "é"))).toEqual({ erreur: "TypeError" });
+  it("a stored digest that is not ASCII refuses the login (no exception)", async () => {
+    expect(await essaiAsync(() => verifyPassword("s3cr3t!", sel, "é"))).toEqual({ sortie: false });
   });
 
-  it("un sel illisible lève (ValueError de bytes.fromhex)", async () => {
-    expect(await essaiAsync(() => verifyPassword("x", "zz", empreinte))).toEqual({ erreur: "ValueError" });
+  it("a salt column that is not hexadecimal refuses the login (no exception)", async () => {
+    expect(await essaiAsync(() => verifyPassword("x", "zz", empreinte))).toEqual({ sortie: false });
   });
 });
 
-describe("bytes.fromhex, compare_digest et tokens.digest", () => {
+describe("stored hex, compare_digest et tokens.digest", () => {
+  /** Retired: white space that bytes.fromhex skipped; salts and digests are written by `.hex()`, which never writes it. */
+  const WHITE_SPACE_RETIRED = (text: string): boolean => /[ \t\n\v\f\r]/u.test(text);
+  it("retired rows: 8, each holding white space", () => {
+    expect(vecteurs.hex.filter((c) => WHITE_SPACE_RETIRED(c.entree) && c.sortie !== undefined)).toHaveLength(
+      8,
+    );
+  });
+
   for (const cas of vecteurs.hex) {
-    it(`fromhex ${JSON.stringify(cas.entree)}`, () => {
-      expect(essai(() => bytesFromHex(cas.entree).toString("hex"))).toEqual(attendu(cas));
+    it(`hex ${JSON.stringify(cas.entree)}`, () => {
+      const read = hexBytes(cas.entree);
+      if (WHITE_SPACE_RETIRED(cas.entree)) expect(read).toBeNull();
+      else expect(read?.toString("hex") ?? null).toBe(cas.sortie ?? null);
     });
   }
 

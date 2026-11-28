@@ -33,7 +33,7 @@ import {
   loadOrCreateKey,
 } from "../src/chiffrement";
 import { creerIdentite, sign, signClaims, verify, verifyClaims } from "../src/identite";
-import { bytesFromHex, compareDigest, hashPassword, tokenDigest, verifyPassword } from "../src/mots-de-passe";
+import { compareDigest, hashPassword, hexBytes, tokenDigest, verifyPassword } from "../src/mots-de-passe";
 import { brancherJournal } from "../src/ports";
 import { capturerJournal } from "./aides";
 
@@ -434,16 +434,6 @@ describe("Python-shaped errors: input → name and message thrown", () => {
       ["InvalidToken", "jeton Fernet invalide"],
     ],
     [
-      "hex: not hexadecimal",
-      () => bytesFromHex("zz"),
-      ["ValueError", "non-hexadecimal number found in fromhex() arg at position 0"],
-    ],
-    [
-      "hex: odd length",
-      () => bytesFromHex("0"),
-      ["ValueError", "non-hexadecimal number found in fromhex() arg at position 1"],
-    ],
-    [
       "digest comparison: non-ASCII texts",
       () => compareDigest("é", "é"),
       ["TypeError", "comparing strings with non-ASCII characters is not supported"],
@@ -453,7 +443,6 @@ describe("Python-shaped errors: input → name and message thrown", () => {
       () => compareDigest("a", Buffer.from("a")),
       ["TypeError", "a bytes-like object is required, not 'str'"],
     ],
-    ["token digest: lone surrogate", () => tokenDigest("\ud800"), SURROGATE],
   ];
   for (const [label, f, thrown] of ROWS) {
     it(label, () => {
@@ -606,6 +595,34 @@ describe("Python-shaped errors: input → name and message thrown", () => {
       { value: null },
       "a refusal, never an exception (traced)",
     ],
+    [
+      "hex: not hexadecimal",
+      () => hexBytes("zz"),
+      { thrown: ["ValueError", "non-hexadecimal number found in fromhex() arg at position 0"] },
+      { value: null },
+      "the strict reader answers null",
+    ],
+    [
+      "hex: odd length",
+      () => hexBytes("0"),
+      { thrown: ["ValueError", "non-hexadecimal number found in fromhex() arg at position 1"] },
+      { value: null },
+      "the strict reader answers null",
+    ],
+    [
+      "hex: white space between pairs",
+      () => hexBytes("00 ff"),
+      { value: Buffer.from([0x00, 0xff]) },
+      { value: null },
+      "`.hex()` never writes white space",
+    ],
+    [
+      "token digest: lone surrogate",
+      () => tokenDigest("\ud800"),
+      { thrown: [...SURROGATE] },
+      { thrown: [...ENCODE] },
+      "the strict encoder's role error",
+    ],
   ];
   /** Rows retired: the call no longer type-checks, so no run-time check is kept for it. */
   const ROWS_RETIRED: [string, string][] = [
@@ -613,8 +630,8 @@ describe("Python-shaped errors: input → name and message thrown", () => {
     ["Fernet encrypt: data that is not bytes", "the signature requires bytes"],
     ["Fernet decrypt: token that is neither text nor bytes", "the signature requires text or bytes"],
   ];
-  it("changed rows: 19, retired rows: 3", () => {
-    expect([ROWS_CHANGED.length, ROWS_RETIRED.length]).toEqual([19, 3]);
+  it("changed rows: 23, retired rows: 3", () => {
+    expect([ROWS_CHANGED.length, ROWS_RETIRED.length]).toEqual([23, 3]);
   });
   for (const [label, f, , now] of ROWS_CHANGED) {
     it(label, () => {
@@ -627,10 +644,10 @@ describe("Python-shaped errors: input → name and message thrown", () => {
     expect(outcome(() => encrypt("a\ud800"))).toEqual({ thrown: [...ENCODE] });
   });
 
-  it("password hashing: lone surrogate, salt that is not hexadecimal", async () => {
-    expect(await outcomeAsync(() => hashPassword("\ud800", "00"))).toEqual({ thrown: [...SURROGATE] });
+  it("password hashing: lone surrogate, salt that is not hexadecimal (changed: role and native errors)", async () => {
+    expect(await outcomeAsync(() => hashPassword("\ud800", "00"))).toEqual({ thrown: [...ENCODE] });
     expect(await outcomeAsync(() => hashPassword("x", "zz"))).toEqual({
-      thrown: ["ValueError", "non-hexadecimal number found in fromhex() arg at position 0"],
+      thrown: ["RangeError", "password salt is not hexadecimal text"],
     });
   });
 });
@@ -664,6 +681,7 @@ describe("stored password form → `verifyPassword` (each stored format this ver
   const CURRENT = `pbkdf2_sha256$600000$${SALT}$1f4e098a4b4ec0c3eb3a2f38581687cb4d46573b8a2edcf9ff3445d476cd0f87`;
   const FEWER = `pbkdf2_sha256$1000$${SALT}$264ac5a25f8ae81153edd0777a3a51c150f8e039e26fa98a917bbad0d49ade6c`;
   const LEGACY = "6466b0b44d78f4478b90cfa0c45382442bdb48cdb0030be74507b0179488f5e8";
+  const SPACED_SALT = "a1 b2 c3 d4 e5 f6 07 18 29 3a 4b 5c 6d 7e 8f 90";
 
   it("the current format is written with the same bytes", async () => {
     expect(await hashPassword(PASSWORD, SALT)).toBe(CURRENT);
@@ -678,12 +696,18 @@ describe("stored password form → `verifyPassword` (each stored format this ver
     ["versioned, salt not hexadecimal", PASSWORD, "", "pbkdf2_sha256$1$zz$00", { value: false }],
     ["versioned, digest not ASCII", PASSWORD, "", "pbkdf2_sha256$1$00$é", { value: false }],
     ["versioned, lone surrogate in the password", "\ud800", "", "pbkdf2_sha256$1$00$00", { value: false }],
+    ["versioned, iteration count unreadable", PASSWORD, "", `pbkdf2_sha256$0$${SALT}$00`, { value: false }],
+  ];
+  /** Rows whose outcome this step changes: base outcome, outcome now, reason. */
+  const ROWS_CHANGED: [string, string, string, string, Outcome, Outcome, string][] = [
     [
       "legacy, salt column not hexadecimal",
       PASSWORD,
       "zz",
       LEGACY,
       { thrown: ["ValueError", "non-hexadecimal number found in fromhex() arg at position 0"] },
+      { value: false },
+      "an unreadable stored part refuses the login (no HTTP 500)",
     ],
     [
       "legacy, stored digest not ASCII",
@@ -691,8 +715,38 @@ describe("stored password form → `verifyPassword` (each stored format this ver
       SALT,
       "é",
       { thrown: ["TypeError", "comparing strings with non-ASCII characters is not supported"] },
+      { value: false },
+      "an unreadable stored part refuses the login (no HTTP 500)",
+    ],
+    [
+      "legacy, salt column with white space between pairs",
+      PASSWORD,
+      SPACED_SALT,
+      LEGACY,
+      { value: true },
+      { value: false },
+      "`.hex()` never writes white space",
     ],
   ];
+
+  it("an unreadable stored part: one throttled warning that names the part, never its text", async () => {
+    const lines = capturerJournal();
+    expect(await verifyPassword(PASSWORD, "zz-stored-salt", LEGACY)).toBe(false);
+    expect(await verifyPassword(PASSWORD, "", "pbkdf2_sha256$1$00$digest-é")).toBe(false);
+    expect(lines).toEqual([
+      ["WARNING", "[best-effort] [security] password check refused: Error: stored hash unreadable: salt"],
+    ]);
+  });
+
+  it("changed rows: 3", () => {
+    expect(ROWS_CHANGED).toHaveLength(3);
+  });
+  for (const [label, password, saltColumn, stored, , now] of ROWS_CHANGED) {
+    it(label, async () => {
+      expect(await outcomeAsync(() => verifyPassword(password, saltColumn, stored))).toEqual(now);
+    });
+  }
+
   for (const [label, password, saltColumn, stored, expected] of ROWS) {
     it(label, async () => {
       expect(await outcomeAsync(() => verifyPassword(password, saltColumn, stored))).toEqual(expected);

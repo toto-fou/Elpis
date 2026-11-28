@@ -3,8 +3,7 @@
 import { readFileSync } from "node:fs";
 
 import {
-  adresseIpPy,
-  ErreurPython,
+  adresseIpOuNul,
   estBoucleIp,
   estGlobaleIp,
   estLienLocalIp,
@@ -58,12 +57,13 @@ async function garde(c: Garde, figee: boolean): Promise<{ motif?: string | null;
 describe("ipaddress (vecteurs)", () => {
   it("analyse, str et prédicats de CPython 3.13, IPv4 encapsulée comprise", () => {
     for (const c of V.adresses) {
+      const a = adresseIpOuNul(c.texte);
       if ("erreur" in c) {
-        expect(() => adresseIpPy(c.texte), c.texte).toThrow(ErreurPython);
-        expect(() => adresseIpPy(c.texte), c.texte).toThrow(c.erreur);
+        expect(a, c.texte).toBeNull();
         continue;
       }
-      const a = adresseIpPy(c.texte);
+      expect(a, c.texte).not.toBeNull();
+      if (a === null) continue;
       const m = ipv4Mappee(a);
       expect(
         {

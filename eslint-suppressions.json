@@ -4014,11 +4014,6 @@
       "count": 2
     }
   },
-  "packages/security/test/ssrf.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
   "packages/skills/src/chemins.ts": {
     "elpis/no-python-shim": {
       "count": 3

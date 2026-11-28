@@ -18,7 +18,7 @@ import {
   retenirChoixProfil,
 } from "@elpis/sandbox";
 import type { ConfigSandbox, EtatBac, UserSandbox } from "@elpis/sandbox";
-import { decoderUtf8, HttpError, journalDe, reprPy, warnThrottled, safeSlice } from "@elpis/common";
+import { decoderUtf8, HttpError, journalDe, warnThrottled, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { safeSandboxName } from "@elpis/config";
 import { schemaCorpsBacMoi } from "@elpis/contracts";
@@ -257,7 +257,7 @@ async function mePost(requete: FastifyRequest, log: Journal): Promise<Dict> {
   let mode = corps.mode ?? "docker";
   const requestedProfile = corps.network_profile_id;
   if (mode !== "folder" && mode !== "docker")
-    throw new HttpError(400, `mode doit être 'docker' (reçu ${reprPy(mode)})`);
+    throw new HttpError(400, `mode doit être 'docker' (reçu ${JSON.stringify(mode)})`);
   if (mode === "folder") {
     log.info("[sandbox] mode 'folder' demandé par client legacy → forcé à 'docker'");
     mode = "docker";
@@ -271,12 +271,12 @@ async function mePost(requete: FastifyRequest, log: Journal): Promise<Dict> {
   if (impose && profil !== impose)
     throw new HttpError(
       403,
-      `Votre profil réseau est imposé par l'administrateur (${reprPy(impose)}) et ne peut pas être changé ici.`,
+      `Votre profil réseau est imposé par l'administrateur (${JSON.stringify(impose)}) et ne peut pas être changé ici.`,
     );
   if (!cfg.network_profiles.some((p) => p.id === profil))
     throw new HttpError(
       400,
-      `Profil réseau ${reprPy(profil)} introuvable. Disponibles : ${reprPy(cfg.network_profiles.map((p) => p.id))}`,
+      `Profil réseau ${JSON.stringify(profil)} introuvable. Disponibles : ${JSON.stringify(cfg.network_profiles.map((p) => p.id))}`,
     );
   // Sans imposition transmise (main sans base), un changement de profil ne peut pas être vérifié : refusé.
   if (resolveForcedNetworkProfileId(uid) === null && profil !== ancienProfil)

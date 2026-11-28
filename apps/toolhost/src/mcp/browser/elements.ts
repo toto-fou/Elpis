@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/browser/elements.ts — `pw_find`, `pw_act` (crochets de la mémoire AX avant et après le geste) et `pw_chain` : cibles en DSL traduites pour le service. */
-import { estDict, reprPy, veritePy } from "@elpis/common";
+import { estDict, veritePy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import { messageErreur } from "@elpis/mcp";
@@ -206,7 +206,7 @@ export function pwAct(s: ServicesBrowser) {
       });
     if (!Object.hasOwn(GESTES, geste))
       return errPw(
-        `action=${reprPy(geste)} unknown`,
+        `action=${JSON.stringify(geste)} unknown`,
         `use: ${[...Object.keys(GESTES), ...Object.keys(NAV), "pick"].join("|")}`,
       );
     const [charge, resolus] = buildLocatorPayload({

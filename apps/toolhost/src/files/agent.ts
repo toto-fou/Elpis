@@ -21,7 +21,7 @@ import type {
 } from "@elpis/sandbox";
 import {
   estDict,
-  fixePy,
+  fixedText,
   journalDe,
   parseJsonExactInts,
   pyJoin,
@@ -1332,7 +1332,7 @@ export class AgentClient implements AgentBac {
     minuterie.unref();
     const delaiDepasse = (): AgentError => {
       this.versionOk = false;
-      return new AgentError("timeout", `opération de plus de ${fixePy(delai, 0)} s`);
+      return new AgentError("timeout", `opération de plus de ${fixedText(delai, 0)} s`);
     };
     const traduire = (e: unknown, rendu: boolean): AgentError | "connexion" => {
       if (arret.signal.aborted || e instanceof DelaiDepasse) return delaiDepasse();

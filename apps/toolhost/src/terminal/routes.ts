@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/terminal/routes.ts — `/api/terminal/*` et `/ws/terminal[/{sid}]` (terminal/routes.py) sous jeton de service et enveloppe : session par défaut (frappe, taille, flux SSE, arrêt), sessions nommées, WebSocket. */
 import { estInterSite } from "@elpis/auth";
-import { HttpError, reprPy, utf8Remplace, warnThrottled } from "@elpis/common";
+import { HttpError, utf8Remplace, warnThrottled } from "@elpis/common";
 import {
   schemaCorpsCreerSessionTerminal,
   schemaCorpsRenommerSessionTerminal,
@@ -238,7 +238,9 @@ async function terminalWs(
     fermer(socket, code, raison);
   };
   if (estInterSite(requete.headers)) {
-    ctx.journal.warn(`[PTY-WS] handshake cross-site refusé origin=${reprPy(requete.headers.origin ?? null)}`);
+    ctx.journal.warn(
+      `[PTY-WS] handshake cross-site refusé origin=${JSON.stringify(requete.headers.origin ?? null)}`,
+    );
     return refuser(4003, "cross-site refused");
   }
   const sid = nomme ? sidDe(requete) : DEFAULT_SID;

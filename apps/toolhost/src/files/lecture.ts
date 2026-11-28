@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/files/lecture.ts — routes de lecture de l'éditeur (routes_files.py) : arbre, quota, service et téléchargement des fichiers, recherche par nom ou contenu, archives, état des onglets, historique de session, texte d'un .docx. */
 import { estErreurAgent, PANNES_AGENT, sandboxUsageBytes } from "@elpis/sandbox";
-import { arrondiPy, guessTypePy, HttpError } from "@elpis/common";
+import { fixedText, guessTypePy, HttpError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { agentHttp, fileEntry, getBlob, sessionInfo, sha256Bytes } from ".";
 import type { AgentClient, GrepFound, GrepSummary, ReadStat } from ".";
@@ -86,7 +86,7 @@ export function tranchePy(s: string, a: number, b: number): string {
 
 /** `round(min(x, 100), 1)`: 100 beyond the quota. */
 function pourcentage(x: number): number {
-  return x > 100 ? 100 : arrondiPy(x, 1);
+  return x > 100 ? 100 : Number(fixedText(x, 1));
 }
 
 function routeLecture(
@@ -296,7 +296,7 @@ export function routesLecture(ctx: ContexteFichiers): DefinitionRoute[] {
       const racine = await ctx.bac.racine(uid);
       const qMb = await quotaMb(ctx.rappel, uid);
       const utilise = await sandboxUsageBytes(uid, racine);
-      const usedMb = arrondiPy(utilise / MIO, 2);
+      const usedMb = Number(fixedText(utilise / MIO, 2));
       const quotaOctets = qMb > 0 ? qMb * MIO : 0;
       return reponseJson(r, {
         used_mb: usedMb,

@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/browser/memoire.ts — `pw_memory` : requêtes compactes sur la mémoire AX de la base de l'hôte (sites du compte, chemin connu, recherche, éléments d'une page). */
-import { reprPy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import { messageErreur } from "@elpis/mcp";
@@ -98,7 +97,7 @@ async function interroger(ax: Base, op: string, a: MemoryArgs): Promise<unknown>
     if (!site || !a.path) return errPw("page requires site= and path=");
     return elementsDePage(ax, site, a.path, a.limit);
   }
-  return errPw(`unknown action ${reprPy(op)}`, "use: sites|path|find|page");
+  return errPw(`unknown action ${JSON.stringify(op)}`, "use: sites|path|find|page");
 }
 
 /** `pw_memory` : sans session ni service navigateur ; mémoire AX éteinte (base de l'hôte absente) = refus. */

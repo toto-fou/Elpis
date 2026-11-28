@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/browser/fichiers.ts — fichiers d'un upload de `pw_act` : chemins lus dans le `/work` du compte par l'agent de son bac (garde des outils fichiers), ou contenus base64 fournis ; le service navigateur ne reçoit que des contenus. */
 import { estErreurAgent } from "@elpis/sandbox";
-import { guessTypePy, strPy } from "@elpis/common";
+import { guessTypePy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { errPw } from "@elpis/browser";
 import { toContainer } from "@elpis/security";
@@ -37,7 +37,7 @@ async function lireDuBac(esp: Espace, chemin: string, reste: number): Promise<Fi
     rel = relDe(esp.racine, chemin, false);
   } catch (e) {
     return errPw("path_outside_sandbox", "", {
-      message: `The path '${chemin}' is not a file path inside your sandbox (/work): ${e instanceof Error ? e.message : strPy(e)}.`,
+      message: `The path '${chemin}' is not a file path inside your sandbox (/work): ${e instanceof Error ? e.message : String(e)}.`,
       fix: "Pass a path inside /work (relative, or starting with /work/), without '..'.",
       path: chemin,
     });
@@ -63,7 +63,7 @@ async function lireDuBac(esp: Espace, chemin: string, reste: number): Promise<Fi
     const nom = rel.split("/").pop() as string;
     return { name: nom, mime_type: typeDe(nom), content_base64: data.toString("base64") };
   } catch (e) {
-    const code = estErreurAgent(e) ? strPy((e as { code: unknown }).code) : "";
+    const code = estErreurAgent(e) ? e.code : "";
     if (code.includes("outside") || code.includes("symlink"))
       return errPw("path_outside_sandbox", "", {
         message: `The path '${p}' leaves your sandbox (/work).`,
@@ -71,7 +71,7 @@ async function lireDuBac(esp: Espace, chemin: string, reste: number): Promise<Fi
         path: p,
       });
     return errPw("file_read_failed", "", {
-      message: `Could not read '${p}' from your sandbox: ${e instanceof Error ? e.message : strPy(e)}.`,
+      message: `Could not read '${p}' from your sandbox: ${e instanceof Error ? e.message : String(e)}.`,
       path: p,
     });
   }
@@ -121,7 +121,7 @@ export async function fichiersUpload(brut: unknown, username: string): Promise<R
         } catch (e) {
           return {
             refus: errPw("sandbox_unavailable", "", {
-              message: `Your sandbox could not be reached to read the files: ${e instanceof Error ? e.message : strPy(e)}.`,
+              message: `Your sandbox could not be reached to read the files: ${e instanceof Error ? e.message : String(e)}.`,
             }),
           };
         }

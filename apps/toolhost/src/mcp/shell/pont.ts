@@ -8,7 +8,7 @@ import { bacDeLOutil, erreurAgent, estErreurAgent } from "@elpis/sandbox";
 import type { PortProfilRappel } from "@elpis/sandbox";
 import type { AgentBac, DonneesEnvoi, ExecResult, OptionsExec } from "@elpis/sandbox";
 import { decoderRemplace, PATH_COMPTE, PREFIXE_NPM } from "@elpis/sandbox";
-import { fixePy, journalDe, reprPy, safeSlice, warnThrottled } from "@elpis/common";
+import { fixedText, journalDe, safeSlice, warnThrottled } from "@elpis/common";
 import type { Dict, Journal } from "@elpis/common";
 import {
   err,
@@ -379,7 +379,7 @@ export function formatResult(r: ResultatExec, cmd: unknown, maxOutput: number, c
     return {
       ok: false,
       error: "timeout",
-      hint: `Exceeded ${fixePy(r.duration_s, 1)}s.`,
+      hint: `Exceeded ${fixedText(r.duration_s, 1)}s.`,
       cmd,
       cwd,
       returncode: 124,
@@ -648,7 +648,7 @@ export class PontExec {
     // Journal et audit ne gardent jamais un secret tapé sur la ligne de commande, ni son empreinte (devinable hors ligne).
     const argv = masquerArgv(o.tokens);
     this.journal.info(
-      `[bridge] execute_shell user=${reprPy(o.username)} user_id=${o.userId} tokens=${reprPy(argv.slice(0, 3))} ` +
+      `[bridge] execute_shell user=${JSON.stringify(o.username)} user_id=${o.userId} tokens=${JSON.stringify(argv.slice(0, 3))} ` +
         `→ docker exec ${sb.containerName} (profile=${sb.networkProfileId || "isolated"})`,
     );
     sansAttente(ctx?.info(`shell → ${sb.containerName}: ${apercu}`));

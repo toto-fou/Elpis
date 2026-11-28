@@ -14,7 +14,7 @@ import {
   comparePointsDeCode,
   ErreurValidation,
   estDict,
-  fixePy,
+  fixedText,
   HttpError,
   poserCle,
   integerFromText,
@@ -111,7 +111,7 @@ export function fmtOctets(n: number): string {
   ] as const)
     if (v >= seuil)
       return (
-        fixePy(v / seuil, 1)
+        fixedText(v / seuil, 1)
           .replace(".", ",")
           .replaceAll(",0", "") +
         " " +

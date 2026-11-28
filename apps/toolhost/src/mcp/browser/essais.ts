@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/browser/essais.ts — outils d'essai d'IHM : `pw_mock`, `pw_recorder`, `pw_observe`, `pw_a11y`, `pw_visual`. */
-import { reprPy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { dslToSelector, errPw, first } from "@elpis/browser";
 import type { ContexteAppel } from "@elpis/mcp-tools";
@@ -53,7 +52,7 @@ export function pwMock(s: ServicesBrowser) {
     if (action === "clear") return client.req("POST", "/mock/clear", { json: { session_id: sid } });
     if (action === "remove")
       return client.req("POST", "/mock/remove", { json: { session_id: sid, url_pattern: a.url_pattern } });
-    return errPw(`unknown action ${reprPy(action)}`, "use: add|list|clear|remove");
+    return errPw(`unknown action ${JSON.stringify(action)}`, "use: add|list|clear|remove");
   };
 }
 
@@ -70,7 +69,7 @@ export function pwRecorder(s: ServicesBrowser) {
     if (action === "dump")
       return client.req("GET", "/recorder/dump", { params: { session_id: sid, format: a.format } });
     if (action === "status") return client.req("GET", "/recorder/status", { params: { session_id: sid } });
-    return errPw(`unknown action ${reprPy(action)}`, "use: start|stop|dump|clear|status");
+    return errPw(`unknown action ${JSON.stringify(action)}`, "use: start|stop|dump|clear|status");
   };
 }
 

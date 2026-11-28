@@ -28,6 +28,7 @@ import type { Base, Executeur, Valeur } from "@elpis/db";
 
 import { deleteForChats } from "../images/magasin";
 import { journal } from "../journal";
+import { finiteNumber, wholeNumber } from "../turn/fields";
 import { parseChatMeta, parseChatRow, parseChatSummaryRow } from "./rows-schema";
 import type { ChatSummaryRow } from "./rows-schema";
 
@@ -299,30 +300,21 @@ export async function addChatPrunedKeys(
   return mergeMetaJson(base, uid, chatId, (meta) => fusionnerClesElaguees(meta, cles, cap));
 }
 
-/** A figure of a usage report: a finite number (a whole one may come as a float wrapper); anything else reads as absent. */
-function usageNumber(v: unknown): number | null {
-  const n = v instanceof FlottantPy ? v.valeur : v;
-  return typeof n === "number" && Number.isFinite(n) ? n : null;
-}
-
-/** A count of a usage report: the integer part of its figure. */
-function usageCount(v: unknown): number | null {
-  const n = usageNumber(v);
-  return n === null ? null : Math.trunc(n) + 0;
-}
+/** A figure of a usage report as its number: a whole one may come as a float wrapper. */
+const figure = (v: unknown): unknown => (v instanceof FlottantPy ? v.valeur : v);
 
 /** `clean_ctx_usage`: `{used, total, pct, model, ts}` of a context usage report (real occupancy, only `pct` bounded), `null` when it cannot be used; an absent, zero or non-finite instant becomes now. */
 export function cleanCtxUsage(brut: unknown): Dict | null {
   if (!estDict(brut)) return null;
-  const used = usageCount(brut["used"]);
-  const total = usageCount(brut["total"]);
+  const used = wholeNumber(figure(brut["used"]));
+  const total = wholeNumber(figure(brut["total"]));
   if (used === null || total === null || used <= 0 || total <= 0) return null;
-  const given = usageCount(brut["pct"]);
+  const given = wholeNumber(figure(brut["pct"]));
   const pct =
     given !== null && given >= 0 && given <= 100
       ? given
       : Math.min(100, arrondiEntierPy((used / total) * 100));
-  const ts = usageNumber(brut["ts"]);
+  const ts = finiteNumber(figure(brut["ts"]));
   const model = brut["model"];
   return {
     used,

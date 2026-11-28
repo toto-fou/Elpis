@@ -34,6 +34,7 @@ import { usageScope } from "../observability/usage-contexte";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
 import { manualCompressionActive, manualCompressionBegin, manualCompressionEnd } from "../turn/admission";
 import { isGenerationActive } from "../turn/etat";
+import { countOf, wholeNumber } from "../turn/fields";
 import { expandHistoryForLlm } from "../turn/historique";
 import { utilisateur } from "../accounts/routes";
 import { corpsJson, entrees, py, reponseJsonPy } from "@elpis/http";
@@ -77,13 +78,8 @@ function vueModele(chat: StoredChat): { vue: Dict[]; etat: Dict | null; persiste
 
 const maxParChat = (userMax: number | null): number => userMax ?? config.COMPRESSION_MAX_PER_CHAT;
 
-/** A count a compression event or its stats carry: a finite number, cut to its integer part; anything else is `fallback`. */
-function countOr(v: unknown, fallback: number): number {
-  return typeof v === "number" && Number.isFinite(v) && v !== 0 ? Math.trunc(v) : fallback;
-}
-
 /** Round of the compression state read with the chat: 0 without one. */
-const roundOf = (etat: Dict | null | undefined): number => countOr((etat ?? {})["round"], 0);
+const roundOf = (etat: Dict | null | undefined): number => wholeNumber((etat ?? {})["round"]) ?? 0;
 
 /** État pour le bouton manuel : tour, plafond, possibilité et raison, tours et estimation de l'historique seul. */
 async function etatCompression(dep: DependancesChatCompression, req: FastifyRequest, rep: FastifyReply) {
@@ -228,13 +224,13 @@ async function compresser(dep: DependancesChatCompression, req: FastifyRequest, 
     const compresse = stats["compressed"] === true;
     const summary = typeof recu["summary_xml"] === "string" ? recu["summary_xml"] : "";
     if (compresse && summary) {
-      const apres = countOr(stats["tokens_after"], 0);
+      const apres = wholeNumber(stats["tokens_after"]) ?? 0;
       const turns = recu["turns_compressed"];
       const ledger = recu["ledger_block"];
       const etatMsg = buildStateSystemMessage(
         summary,
-        countOr(recu["round"], 1),
-        countOr(recu["covered_turns"], 0),
+        countOf(recu["round"]),
+        wholeNumber(recu["covered_turns"]) ?? 0,
         typeof turns === "number" ? turns : null,
         typeof ledger === "string" ? ledger : "",
       );
@@ -242,7 +238,7 @@ async function compresser(dep: DependancesChatCompression, req: FastifyRequest, 
         role: "notice",
         kind: "compaction",
         ts: versFlottantPy(Date.now() / 1000),
-        round: countOr(recu["round"], 1),
+        round: countOf(recu["round"]),
         tokens_after: apres,
         content: `Conversation compactée — contexte ≈ ${milliers(apres)} tokens`,
         summary: safeSlice(summary, 0, 12000),
@@ -284,9 +280,9 @@ async function compresser(dep: DependancesChatCompression, req: FastifyRequest, 
         tokens_saved: get("tokens_saved"),
         tokens_estimated: get("tokens_estimated"),
         turns_compressed: get("turns_compressed"),
-        round: countOr(stats["round"], 0) || roundOf(etat),
+        round: wholeNumber(stats["round"]) || roundOf(etat),
         max: maxParChat(userMax),
-        duration_ms: countOr(stats["duration_ms"], 0) || Math.trunc((Date.now() / 1000 - t0) * 1000),
+        duration_ms: wholeNumber(stats["duration_ms"]) || Math.trunc((Date.now() / 1000 - t0) * 1000),
         path: get("path"),
         summary_xml: safeSlice(summary, 0, 12000),
       },

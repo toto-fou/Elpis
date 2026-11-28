@@ -5,9 +5,17 @@ import path from "node:path";
 
 import type { Dict } from "@elpis/common";
 import { racineDepot } from "@elpis/config";
-import { py } from "@elpis/http";
-import { err, getChatId, getUsername, outilDuGolden } from "@elpis/mcp-tools";
-import type { ContexteAppel, DefinitionOutil, Golden } from "@elpis/mcp-tools";
+import { err, getChatId, getUsername, typedToolFromGolden } from "@elpis/mcp-tools";
+import type { ContexteAppel, Golden, ToolArgumentsSchema } from "@elpis/mcp-tools";
+import {
+  docxCreateArgumentsSchema,
+  docxEditArgumentsSchema,
+  docxReadArgumentsSchema,
+  officeExportArgumentsSchema,
+  pptxCreateArgumentsSchema,
+  pptxEditArgumentsSchema,
+  pptxReadArgumentsSchema,
+} from "./office-arguments-schema";
 import goldenOffice from "./office.golden.json" with { type: "json" };
 import { userIdFor } from "@elpis/security";
 
@@ -35,17 +43,8 @@ function scriptRendu(): string {
   return path.join(racineDepot(), "office", "elpis_office", "echarts_ssr.mts");
 }
 
-/** Paramètres `Annotated[Any, …]` du Python : facultatifs à `None` par défaut, tels que le golden les fige. */
-function signatureDe(nom: string): DefinitionOutil["signature"] {
-  const fonction = GOLDEN.fonctions[nom];
-  if (fonction === undefined) throw new Error(`outil absent du golden office : ${nom}`);
-  return Object.fromEntries(
-    fonction.parametres.map((p) => [p.nom, p.requis ? py.any() : py.any().defaut(p.defaut ?? null)]),
-  );
-}
-
 function traiterOffice(nom: string, journal: Journal) {
-  return async (_args: Dict, ctx: ContexteAppel, brut: Dict): Promise<Dict> => {
+  return async (_args: unknown, ctx: ContexteAppel, brut: Dict): Promise<Dict> => {
     const username = getUsername(ctx);
     const args = Object.fromEntries(Object.entries(brut).filter(([, v]) => v !== null && v !== undefined));
     const soffice = sofficeBin() !== "";
@@ -85,15 +84,20 @@ function traiterOffice(nom: string, journal: Journal) {
   };
 }
 
-/** Famille `office` de l'hôte : définitions et signatures des goldens, un worker Python partagé par tous les comptes. */
+/** Famille `office` de l'hôte : définitions des goldens, un worker Python partagé par tous les comptes ; les arguments vont tels que reçus au worker. */
 export const familleOffice: FabriqueNative = ({ journal }) => {
-  const outils = GOLDEN.outils.map((d) => {
-    const nom = String(d["name"]);
-    return outilDuGolden(GOLDEN, nom, {
-      signature: signatureDe(nom),
-      motsClesSeuls: true,
-      traiter: traiterOffice(nom, journal),
-    });
-  });
-  return { famille: "office", outils };
+  const tool = <S extends ToolArgumentsSchema>(name: string, schema: S) =>
+    typedToolFromGolden(GOLDEN, name, { arguments: schema, traiter: traiterOffice(name, journal) });
+  return {
+    famille: "office",
+    outils: [
+      tool("docx_create", docxCreateArgumentsSchema),
+      tool("docx_read", docxReadArgumentsSchema),
+      tool("docx_edit", docxEditArgumentsSchema),
+      tool("pptx_create", pptxCreateArgumentsSchema),
+      tool("pptx_read", pptxReadArgumentsSchema),
+      tool("pptx_edit", pptxEditArgumentsSchema),
+      tool("office_export", officeExportArgumentsSchema),
+    ],
+  };
 };

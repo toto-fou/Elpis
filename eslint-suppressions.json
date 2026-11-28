@@ -2491,7 +2491,7 @@
   },
   "apps/toolhost/src/mcp/browser/essais.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 2
     }
   },
   "apps/toolhost/src/mcp/browser/fichiers.ts": {
@@ -2624,11 +2624,6 @@
       "count": 1
     }
   },
-  "apps/toolhost/src/mcp/git/famille.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
   "apps/toolhost/src/mcp/git/requete.ts": {
     "elpis/no-python-shim": {
       "count": 3
@@ -2647,11 +2642,6 @@
   "apps/toolhost/src/mcp/office/cadres.ts": {
     "elpis/no-python-shim": {
       "count": 2
-    }
-  },
-  "apps/toolhost/src/mcp/office/famille.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
     }
   },
   "apps/toolhost/src/mcp/office/rappels.ts": {
@@ -2696,7 +2686,7 @@
   },
   "apps/toolhost/src/mcp/skill-run/outil.ts": {
     "elpis/no-python-shim": {
-      "count": 11
+      "count": 10
     }
   },
   "apps/toolhost/src/office/apercu.ts": {

@@ -137,8 +137,8 @@ export function entierEnv(nom: string, defaut: string): number {
 }
 
 /** Entier validé borné à [bas, haut] (`max(bas, min(int(v), haut))`). */
-export function borne(v: unknown, bas: number, haut: number): number {
-  return Math.max(bas, Math.min(Number(v), haut));
+export function borne(v: number, bas: number, haut: number): number {
+  return Math.max(bas, Math.min(v, haut));
 }
 
 /** `d.get(k) or d.get(k2) or …` sur un dictionnaire, `""` à défaut. */

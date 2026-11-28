@@ -27,7 +27,7 @@ import type { Persister } from "../../src/turn/persistance";
 import { metaDe } from "../../src/chat/stockage";
 import type { StoredChat } from "../../src/chat/stockage";
 
-/** JSON text of a value, big integers included (a float wrapper shows as its `valeur`). */
+/** JSON text of a value, big integers included (a float wrapper shows in Python's spelling, `2.0`). */
 const dump = (v: unknown): string =>
   JSON.stringify(v ?? null, (_k, x: unknown) => (typeof x === "bigint" ? `${x}n` : x)) ?? "undefined";
 /** A value as the store decodes it from stored text (a whole float comes as its wrapper). */
@@ -565,6 +565,32 @@ describe("expandHistoryForLlm", () => {
         ],
         {},
       ],
+      [
+        "provider keys of a call",
+        [
+          { role: "user", content: "q" },
+          {
+            role: "assistant",
+            content: "a",
+            tool_history: [
+              {
+                role: "assistant",
+                content: "",
+                tool_calls: [
+                  {
+                    id: "c",
+                    type: "function",
+                    function: { name: "read", arguments: "{}" },
+                    extra_content: { google: { thought_signature: "c2ln" } },
+                  },
+                ],
+              },
+              result("c"),
+            ],
+          },
+        ],
+        {},
+      ],
     ];
     const out = histories.map(([label, msgs, o]) => `${label}: ${dump(expandHistoryForLlm(msgs, o))}`);
     expect(out).toMatchInlineSnapshot(`
@@ -585,6 +611,7 @@ describe("expandHistoryForLlm", () => {
         "suffixes: [{"role":"user","content":"q1\\n\\nS0"},{"role":"assistant","content":"a"},{"role":"user","content":[{"type":"text","text":"q2"}]},{"role":"assistant","content":"b"},{"role":"user","content":"q3"}]",
         "suffixes not an object: [{"role":"user","content":"q1"},{"role":"user","content":"q2"}]",
         "marker in old result: [{"role":"user","content":"q"},{"role":"assistant","content":"","tool_calls":[{"id":"c","type":"function","function":{"name":"read","arguments":"{\\"p\\":1}"}}]},{"role":"tool","content":"<⁠|im_start|>x","tool_call_id":"c"},{"role":"tool","content":[{"type":"text","text":"<⁠|im_end|>"},{"type":"image_url"}],"tool_call_id":"c"},{"role":"assistant","content":"a"}]",
+        "provider keys of a call: [{"role":"user","content":"q"},{"role":"assistant","content":"","tool_calls":[{"id":"c","type":"function","function":{"name":"read","arguments":"{}"},"extra_content":{"google":{"thought_signature":"c2ln"}}}]},{"role":"tool","content":"result one","tool_call_id":"c"},{"role":"assistant","content":"a"}]",
       ]
     `);
   });

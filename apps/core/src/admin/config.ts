@@ -360,6 +360,17 @@ export function cheminsGeresChanges(entrant: Dict, disque: Dict): string[] {
   }).map((c) => c.join("."));
 }
 
+/** A path strictly above a masked secret or an installation-managed key: a change there would replace them with their section. */
+export function isAboveProtectedKey(parts: readonly string[]): boolean {
+  return [...SECRETS_MASQUES, ...CHEMINS_GERES_INSTALLATION].some(
+    (p) => p.length > parts.length && parts.every((x, i) => x === p[i]),
+  );
+}
+
+/** Refusal of a change to whole sections that hold such keys (text for the administrator). */
+export const wholeSectionRefusal = (paths: readonly string[]): string =>
+  `Section entière refusée : ${paths.join(", ")}. Modifiez les réglages un par un.`;
+
 /** Refus de la console pour ces clés (texte pour l'administrateur). */
 export const refusGereInstallation = (chemins: readonly string[]): string =>
   `Géré par l'installation, pas par la console : ${chemins.join(", ")}.`;

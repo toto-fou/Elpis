@@ -48,6 +48,7 @@ import {
   cheminsGeresChanges,
   dig,
   estSecretMasque,
+  isAboveProtectedKey,
   MASQUE_SECRET,
   masquerSecrets,
   masquerSecretsTexte,
@@ -62,6 +63,7 @@ import {
   sameValue,
   touchesOwned,
   unmatchedMaskRefusal,
+  wholeSectionRefusal,
 } from "./config";
 import { sectionDict } from "./securite";
 import { existePy } from "../appearance/skins";
@@ -388,6 +390,9 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
         detail: `Réglé par un autre écran : ${possedes.join(", ")}.`,
         paths: possedes,
       });
+    const sections = lus.filter(([p]) => isAboveProtectedKey(p)).map(([p]) => p.join("."));
+    if (sections.length)
+      return reponseJsonPy(rep.code(400), { detail: wholeSectionRefusal(sections), paths: sections });
     const chemin = config.CONFIG_JSON_PATH;
     let ecrits: ReturnType<typeof diffConfig> = { changes: [] };
     const issue = await sousVerrouConfigJson((): IssuePatch => {

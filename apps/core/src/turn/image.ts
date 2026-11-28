@@ -80,9 +80,8 @@ export function sourceFromMessage(content: unknown): Uint8Array | null {
   if (!Array.isArray(content)) return null;
   for (const part of content) {
     if (!estDict(part) || part["type"] !== "image_url") continue;
-    const iu = veritePy(part["image_url"]) ? part["image_url"] : {};
-    if (!estDict(iu)) throw new Error(`'${typeof iu}' object has no attribute 'get'`);
-    const url = strPy(veritePy(iu["url"]) ? iu["url"] : "");
+    const iu = part["image_url"];
+    const url = estDict(iu) && typeof iu["url"] === "string" ? iu["url"] : "";
     if (!url.startsWith("data:")) continue;
     if (!SOURCE_URL.test(url))
       throw new ImageError("Image jointe : PNG, JPEG ou WEBP seulement.", { code: "invalid", status: 400 });
@@ -98,13 +97,7 @@ function compressionCarry(existing: StoredChat | null): Dict[] {
     const st = extractCompressionState(Array.isArray(existing.messages) ? existing.messages : []);
     if (!st || !st.summary_xml) return [];
     return [
-      buildStateSystemMessage(
-        st.summary_xml,
-        intPy(st.round || 1),
-        intPy(st.covered_turns || 0),
-        null,
-        st.ledger_block || "",
-      ),
+      buildStateSystemMessage(st.summary_xml, st.round || 1, st.covered_turns, null, st.ledger_block || ""),
     ];
   } catch (e) {
     log.warn(`état de compaction illisible : persisté sans (${String(e)})`);
@@ -361,11 +354,7 @@ class TourImage {
       if (ev["type"] === "final") {
         const j = this.journalRun;
         this.journalRun = null;
-        const statut = veritePy(ev["cancelled"])
-          ? "cancelled"
-          : veritePy(ev["image_error"])
-            ? "error"
-            : "done";
+        const statut = ev["cancelled"] === true ? "cancelled" : estDict(ev["image_error"]) ? "error" : "done";
         bestEffortDetached("[image] run journal close", () => j.close(statut));
       }
     }
@@ -497,7 +486,8 @@ class TourImage {
       image_meta: meta,
       persisted,
       metrics: {
-        model: veritePy(meta["model"]) ? meta["model"] : modelName(cfg, caps),
+        model:
+          typeof meta["model"] === "string" && meta["model"] !== "" ? meta["model"] : modelName(cfg, caps),
         duration_s: meta["duration_s"] ?? null,
       },
     };
@@ -562,7 +552,7 @@ class TourImage {
         is_continue: false,
         base_count: this.c.rawCount,
         user_message: safeSlice(this.c.prompt, 0, 20000),
-        image_request: veritePy(demande) ? demande : {},
+        image_request: estDict(demande) ? demande : {},
       };
       const j = new RunJournal(this.c.uid, this.c.chatId, this.c.runId, meta);
       if (await j.open({ ...meta, chat_id: this.c.chatId })) this.journalRun = j;

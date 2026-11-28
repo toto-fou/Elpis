@@ -8,14 +8,8 @@ import {
   dormirMs,
   ErreurPython,
   estDict,
-  FlottantPy,
   bestEffort,
   estErreurAnnulation,
-  floatPy,
-  intPy,
-  strPy,
-  veritePy,
-  versFlottantPy,
   warnThrottled,
   safeSlice,
 } from "@elpis/common";
@@ -75,6 +69,7 @@ import {
   startLoadWatch,
   stopLoadWatch,
 } from "./evenements";
+import { countOf, nonEmptyList } from "./fields";
 import { CANCEL_PLACEHOLDER, compactionPourMessage, fcMerge } from "./historique";
 import { erreurPourMessage, JournalEtapes } from "./journal-etapes";
 import { marquerAnnonce, RunJournal } from "./journal-run";
@@ -86,6 +81,7 @@ import {
   planModeShouldEnd,
   suffixeQuestion,
 } from "./persistance";
+import type { ContextUsageSnapshot } from "./persistance";
 import { jobsTour } from "./ports-jobs";
 import { agentMcpConfigs, suffixeDeQuestion } from "./preparation";
 import type { PersistBaseline, TurnPlan, TurnResources } from "./preparation";
@@ -220,19 +216,18 @@ export function shouldDetachRun(o: {
   return o.detachEnabled || Boolean(o.toolsRan);
 }
 
+/** Token count a turn's metrics report: a finite number, cut to its integer part; anything else reports none. */
+function tokenCount(v: unknown): number | null {
+  return typeof v === "number" && Number.isFinite(v) ? Math.trunc(v) + 0 : null;
+}
+
 /** Occupation du contexte à pousser dans la jauge : le dernier prompt envoyé, sinon l'entrée d'un appel unique ; 0 = rien de fiable. */
 export function kvGaugeUsedTokens(metrics: unknown): number {
   if (!estDict(metrics)) return 0;
-  const lp = metrics["last_prompt_tokens"];
-  if ((typeof lp === "number" || typeof lp === "boolean" || lp instanceof FlottantPy) && floatPy(lp) > 0)
-    return Math.trunc(floatPy(lp));
-  if ("submitted_input_tokens" in metrics || veritePy(metrics["tool_limit_reached"])) return 0;
-  try {
-    return Math.max(0, intPy(veritePy(metrics["input_tokens"]) ? metrics["input_tokens"] : 0));
-  } catch (e) {
-    if (!(e instanceof ErreurPython)) throw e;
-    return 0;
-  }
+  const last = tokenCount(metrics["last_prompt_tokens"]);
+  if (last !== null && last > 0) return last;
+  if ("submitted_input_tokens" in metrics || metrics["tool_limit_reached"] === true) return 0;
+  return Math.max(0, tokenCount(metrics["input_tokens"]) ?? 0);
 }
 
 /** Occupation RÉELLE du contexte en fin de tour (`{used, total, pct, model, ts}`), sur un moteur qui annonce sa fenêtre ; seul `pct` est borné. */
@@ -240,7 +235,7 @@ export async function ctxUsageSnapshot(
   metrics: unknown,
   model: string | null,
   target: LlmTarget,
-): Promise<Dict | null> {
+): Promise<ContextUsageSnapshot | null> {
   if (!estDict(metrics) || !Object.keys(metrics).length || target.profil.capacites.contexte === "aucune")
     return null;
   const used = kvGaugeUsedTokens(metrics);
@@ -256,7 +251,7 @@ export async function ctxUsageSnapshot(
     total,
     pct: Math.min(100, arrondiEntierPy((used / total) * 100)),
     model: safeSlice(model || "", 0, 120),
-    ts: versFlottantPy(Date.now() / 1000),
+    ts: Date.now() / 1000,
   };
 }
 
@@ -285,25 +280,44 @@ export function payloadFinal(
   const p: Dict = {
     type: "final",
     assistant,
-    run_ids: veritePy(msg["run_ids"]) ? msg["run_ids"] : [o.execId],
-    ...(veritePy(msg["files_changed"]) ? { files_changed: msg["files_changed"] } : {}),
-    ...(veritePy(msg["compactions"]) ? { compactions: msg["compactions"] } : {}),
-    ...(veritePy(msg["pruned"]) ? { pruned: msg["pruned"] } : {}),
-    ...(veritePy(msg["tool_images"]) ? { tool_images: msg["tool_images"] } : {}),
-    ...(veritePy(msg["rag_sources"]) ? { rag_sources: msg["rag_sources"] } : {}),
-    ...(veritePy(msg["tool_meta"]) ? { tool_meta: msg["tool_meta"] } : {}),
+    run_ids: nonEmptyList(msg["run_ids"]) ? msg["run_ids"] : [o.execId],
+    ...(nonEmptyList(msg["files_changed"]) ? { files_changed: msg["files_changed"] } : {}),
+    ...(nonEmptyList(msg["compactions"]) ? { compactions: msg["compactions"] } : {}),
+    ...(typeof msg["pruned"] === "number" && msg["pruned"] !== 0 ? { pruned: msg["pruned"] } : {}),
+    ...(nonEmptyList(msg["tool_images"]) ? { tool_images: msg["tool_images"] } : {}),
+    ...(nonEmptyList(msg["rag_sources"]) ? { rag_sources: msg["rag_sources"] } : {}),
+    ...(estDict(msg["tool_meta"]) ? { tool_meta: msg["tool_meta"] } : {}),
     chat_id: o.chatId,
     ...(o.planDone ? { plan_mode_done: true } : {}),
     ...(o.titleWasGenerated ? { title: o.finalTitle } : {}),
     metrics: metriques,
     thinking: "thinking" in msg ? msg["thinking"] : thinkingText,
-    tool_limit_reached: avec && veritePy(metrics["tool_limit_reached"]),
-    truncated: avec && (veritePy(metrics["truncated"]) || veritePy(metrics["tool_limit_reached"])),
-    truncated_in_think: avec && veritePy(metrics["truncated_in_think"]),
+    tool_limit_reached: avec && metrics["tool_limit_reached"] === true,
+    truncated: avec && (metrics["truncated"] === true || metrics["tool_limit_reached"] === true),
+    truncated_in_think: avec && metrics["truncated_in_think"] === true,
     persisted: o.persisted,
   };
   if (!o.persisted && o.persistError) p["persist_error"] = o.persistError;
   return p;
+}
+
+/** State message a persisted turn starts with, from a `compression_state` event or the stored state; `null` without a summary. */
+function stateMessage(st: Readonly<Dict>): Dict | null {
+  const summary = st["summary_xml"];
+  if (typeof summary !== "string" || summary === "") return null;
+  const [round, covered, turns, ledger] = [
+    st["round"],
+    st["covered_turns"],
+    st["turns_compressed"],
+    st["ledger_block"],
+  ];
+  return buildStateSystemMessage(
+    summary,
+    countOf(round),
+    typeof covered === "number" ? Math.trunc(covered) + 0 : 0,
+    typeof turns === "number" ? turns : null,
+    typeof ledger === "string" ? ledger : "",
+  );
 }
 
 /** `p` borné à `s` secondes : `undefined` à l'échéance ; la minuterie tombe avec la course. */
@@ -421,7 +435,7 @@ export async function* runTurn(
         covered_turns: ev["covered_turns"] ?? null,
         summary_xml: ev["summary_xml"] ?? null,
         turns_compressed: ev["turns_compressed"] ?? null,
-        ledger_block: veritePy(ev["ledger_block"]) ? ev["ledger_block"] : "",
+        ledger_block: typeof ev["ledger_block"] === "string" ? ev["ledger_block"] : "",
       };
       return;
     }
@@ -438,34 +452,37 @@ export async function* runTurn(
       };
     } else if (t === "compression_done") {
       const st = estDict(ev["stats"]) ? ev["stats"] : {};
-      if (veritePy(st["compressed"]))
+      if (st["compressed"] === true)
         compactions.push(compactionPourMessage({ ...st, ...compactionEnCours, path: ev["path"] ?? null }));
       compactionEnCours = {};
     }
-    if ((t === "tool_result" || t === "task_step") && veritePy(ev["files"])) fcMerge(fichiers, ev["files"]);
+    if (t === "tool_result" || t === "task_step") fcMerge(fichiers, ev["files"]);
     if (dropEventAfterCancel(t, isChatCancelled(uid, chatId), ev["status"])) return;
     etapes.noter(ev);
     if (t === "tool_call" || t === "tool_result") drapeaux.outils = true;
     else if (t === "final") drapeaux.finalEnvoye = true;
+    const text = typeof ev["text"] === "string" ? ev["text"] : "";
     if (t === "content_token") {
-      contenuPartiel.push(strPy(ev["text"] ?? ""));
+      contenuPartiel.push(text);
       if (contenuPartiel.length > 512)
         contenuPartiel.splice(0, contenuPartiel.length, contenuPartiel.join(""));
-    } else if (t === "content_replace")
-      contenuPartiel.splice(0, contenuPartiel.length, strPy(ev["text"] ?? ""));
+    } else if (t === "content_replace") contenuPartiel.splice(0, contenuPartiel.length, text);
     else if (t === "thinking_token") {
-      raisonnementPartiel.push(strPy(ev["text"] ?? ""));
+      raisonnementPartiel.push(text);
       if (raisonnementPartiel.length > 512)
         raisonnementPartiel.splice(0, raisonnementPartiel.length, raisonnementPartiel.join(""));
     }
     if (journalRun !== null) {
       journalRun.append(ev);
       if (t === "final") {
-        const statut = veritePy(ev["cancelled"])
-          ? "cancelled"
-          : ev["persisted"] === false && veritePy(ev["persist_error"])
-            ? "error"
-            : "done";
+        const statut =
+          ev["cancelled"] === true
+            ? "cancelled"
+            : ev["persisted"] === false &&
+                typeof ev["persist_error"] === "string" &&
+                ev["persist_error"] !== ""
+              ? "error"
+              : "done";
         void journalRun.close(statut);
       }
     }
@@ -489,18 +506,9 @@ export async function* runTurn(
           );
         }
       }
-      let st: Dict | null = null;
-      if (veritePy(nouvelEtatCompression["summary_xml"])) st = nouvelEtatCompression;
-      else if (comprPrevState && veritePy(comprPrevState["summary_xml"])) st = comprPrevState;
-      if (!st) return full;
-      const etat = buildStateSystemMessage(
-        strPy(st["summary_xml"]),
-        intPy(veritePy(st["round"]) ? st["round"] : 1),
-        intPy(veritePy(st["covered_turns"]) ? st["covered_turns"] : 0),
-        (st["turns_compressed"] ?? null) as number | null,
-        veritePy(st["ledger_block"]) ? strPy(st["ledger_block"]) : "",
-      );
-      return [etat, ...(stripSummaryMessages(full) as Dict[])];
+      const etat =
+        stateMessage(nouvelEtatCompression) ?? (comprPrevState ? stateMessage(comprPrevState) : null);
+      return etat === null ? full : [etat, ...(stripSummaryMessages(full) as Dict[])];
     } catch (e) {
       log.warn(`[chat_stream] _with_compr_state échoué (persist sans état) : ${String(e)}`);
       return full;
@@ -578,7 +586,10 @@ export async function* runTurn(
       await persisterQuestion();
       const parts: string[] = [];
       if (plan.activeMcpServers.length)
-        parts.push("MCP: " + plan.activeMcpServers.map((s) => strPy(s["name"] ?? "?")).join(", "));
+        parts.push(
+          "MCP: " +
+            plan.activeMcpServers.map((s) => (typeof s["name"] === "string" ? s["name"] : "?")).join(", "),
+        );
       if (plan.rag) parts.push("Documents");
       if (plan.imageToolOn) parts.push("Images");
       await onEvent({ type: "mode", text: parts.length ? parts.join(" + ") : "Génération en cours…" });
@@ -608,7 +619,7 @@ export async function* runTurn(
       const surAttente = async (attendu: number): Promise<void> => {
         const qs: Dict = { ...(await reglages.etatFile(selectedModel, target)) };
         delete qs["type"];
-        qs["kind"] = veritePy(qs["kind"]) ? qs["kind"] : "waiting";
+        qs["kind"] = typeof qs["kind"] === "string" && qs["kind"] !== "" ? qs["kind"] : "waiting";
         qs["waited_ms"] = Math.trunc(attendu * 1000);
         fileAnnoncee.v = true;
         await onEvent({ type: "queue_status", ...qs });
@@ -744,8 +755,9 @@ export async function* runTurn(
             });
             thinkingText =
               estDict(metrics) && typeof metrics["thinking"] === "string" ? metrics["thinking"] : "";
-            if (veritePy(taskUsage["tasks"]))
-              logMetric("task_runs", Number(taskUsage["tasks"]), { user: plan.username });
+            const tasks = taskUsage["tasks"];
+            if (typeof tasks === "number" && tasks !== 0)
+              logMetric("task_runs", tasks, { user: plan.username });
           },
         ),
       );
@@ -756,7 +768,7 @@ export async function* runTurn(
           warnThrottled("[turn] LLM duration record", e);
         }
       }
-      let ctxSnap: Dict | null = null;
+      let ctxSnap: ContextUsageSnapshot | null = null;
       try {
         ctxSnap = await ctxUsageSnapshot(metrics, selectedModel, target);
       } catch (e) {
@@ -984,10 +996,10 @@ export async function* runTurn(
           const final: Dict = {
             type: "final",
             assistant: p.message["content"],
-            run_ids: veritePy(p.message["run_ids"]) ? p.message["run_ids"] : [plan.execId],
-            ...(veritePy(p.message["tool_images"]) ? { tool_images: p.message["tool_images"] } : {}),
-            ...(veritePy(p.message["rag_sources"]) ? { rag_sources: p.message["rag_sources"] } : {}),
-            ...(veritePy(p.message["tool_meta"]) ? { tool_meta: p.message["tool_meta"] } : {}),
+            run_ids: nonEmptyList(p.message["run_ids"]) ? p.message["run_ids"] : [plan.execId],
+            ...(nonEmptyList(p.message["tool_images"]) ? { tool_images: p.message["tool_images"] } : {}),
+            ...(nonEmptyList(p.message["rag_sources"]) ? { rag_sources: p.message["rag_sources"] } : {}),
+            ...(estDict(p.message["tool_meta"]) ? { tool_meta: p.message["tool_meta"] } : {}),
             chat_id: chatId,
             metrics: null,
             thinking: "thinking" in p.message ? p.message["thinking"] : p.raisonnement,

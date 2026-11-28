@@ -8,7 +8,6 @@ import {
   FlottantPy,
   getOu,
   HttpError,
-  inPy,
   intPy,
   strPy,
   veritePy,
@@ -231,7 +230,9 @@ async function resoudreServeurs(
 ): Promise<Dict[]> {
   const enConfiance = await confianceDe(base, uid);
   const visibles = new Set(
-    (Array.isArray(settings.shared_mcp_visible) ? settings.shared_mcp_visible : []).map(strPy),
+    (Array.isArray(settings.shared_mcp_visible) ? settings.shared_mcp_visible : []).filter(
+      (v): v is string => typeof v === "string",
+    ),
   );
   const resolus: Dict[] = [];
   for (const srv of actifs) {
@@ -525,7 +526,7 @@ export async function prepareTurn(
   const today = `${EN_MONTHS[n.getMonth()]} ${n.getDate()}, ${n.getFullYear()}`;
   const skillsOn = activeMcpServers.some((s) => {
     const fc = estDict(s) ? s["filter_categories"] : null;
-    return fc === null || fc === undefined || inPy("skill", fc);
+    return fc === null || fc === undefined || (Array.isArray(fc) && fc.includes("skill"));
   });
   let modelLabel = (target.model || selectedModel || "").trim();
   if (!modelLabel && target.isDefault) {

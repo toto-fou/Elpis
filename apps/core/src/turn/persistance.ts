@@ -9,7 +9,7 @@ import { clipResumeThinking } from "../loop/reprise-raisonnement";
 import { estCleArguments, userSuffixSig } from "../context/elagage";
 import { journal } from "../journal";
 import { marquerCiteesRag, sourcesRagPropres } from "../rag/sources-message";
-import { nonEmptyList, textOf } from "./fields";
+import { countOf, nonEmptyList, textOf } from "./fields";
 import {
   CANCEL_PLACEHOLDER,
   mergeContinueToolHistory,
@@ -53,10 +53,7 @@ export function mergeContinueMetrics(prev: unknown, cur: Dict): Dict {
     else out[k] = a?.[1] || b?.[1] ? versFlottantPy(arrondiPy(total, 2)) : total;
   }
   if (prev["thinking_tokens_estimated"] === true) out["thinking_tokens_estimated"] = true;
-  const segments = prev["segments"];
-  out["segments"] =
-    (typeof segments === "number" && Number.isFinite(segments) && segments !== 0 ? Math.trunc(segments) : 1) +
-    1;
+  out["segments"] = countOf(prev["segments"]) + 1;
   return out;
 }
 
@@ -130,6 +127,15 @@ export function planModeShouldEnd(
   return true;
 }
 
+/** Real context occupancy at the end of a turn, as the gauge shows it and the chat meta keeps it (`ts` in seconds). */
+export type ContextUsageSnapshot = {
+  readonly used: number;
+  readonly total: number;
+  readonly pct: number;
+  readonly model: string;
+  readonly ts: number;
+};
+
 export interface AccumulateursTour {
   readonly execId: string;
   readonly taskUsage: Dict;
@@ -166,7 +172,10 @@ export function messageAssistant(
   assistant: string,
   thinkingText: string,
   metrics: Dict | null | undefined,
-  a: AccumulateursTour & { readonly ctxSnap: Dict | null; readonly pruneKeys: readonly unknown[] },
+  a: AccumulateursTour & {
+    readonly ctxSnap: ContextUsageSnapshot | null;
+    readonly pruneKeys: readonly unknown[];
+  },
 ): [Dict, Dict[], Dict[], string] {
   const msg: Dict = { role: "assistant", content: assistant, run_ids: [a.execId] };
   const avecMetriques = estDict(metrics) && Object.keys(metrics).length > 0;

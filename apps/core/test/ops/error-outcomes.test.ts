@@ -92,13 +92,13 @@ describe("secrets of the remote backup", () => {
 
 describe("database switch", () => {
   it("a stored generation that is not an integer refuses the switch and leaves config.json untouched", async () => {
-    const texte = '{"database": {"generation": "deux"}}';
-    writeFileSync(join(root, "config.json"), texte);
+    const text = '{"database": {"generation": "deux"}}';
+    writeFileSync(join(root, "config.json"), text);
     invalidateConfigCache();
     await expect(writeDatabaseConfig({ backend: "sqlite" }, true)).rejects.toThrow(
       "database.generation is not an integer",
     );
-    expect(readFileSync(join(root, "config.json"), "utf-8")).toBe(texte);
+    expect(readFileSync(join(root, "config.json"), "utf-8")).toBe(text);
   });
 
   it("the same stored generation refuses a staged (not switched) target after the target is written under `pending`", async () => {
@@ -124,14 +124,14 @@ describe("database switch", () => {
 
 describe("backup of a file with an impossible date", () => {
   it("a modification time beyond what a calendar holds fails the backup with the platform's sentence, no archive left", async () => {
-    const fichier = join(root, "user_db", "lointain.txt");
-    writeFileSync(fichier, "x");
-    utimesSync(fichier, 1e13, 1e13);
-    const dossier = join(root, "archives");
-    mkdirSync(dossier);
-    await expect(makeBackupZip(base, "db", { dossier })).rejects.toThrow(
+    const file = join(root, "user_db", "far.txt");
+    writeFileSync(file, "x");
+    utimesSync(file, 1e13, 1e13);
+    const folder = join(root, "archives");
+    mkdirSync(folder);
+    await expect(makeBackupZip(base, "db", { dossier: folder })).rejects.toThrow(
       "timestamp out of range for platform time_t",
     );
-    expect(readdirSync(dossier)).toEqual([]);
+    expect(readdirSync(folder)).toEqual([]);
   });
 });

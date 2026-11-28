@@ -207,7 +207,7 @@ export async function agentSave(
     });
   } catch (e) {
     if (e instanceof Refus) return err(e.code, e.message, { retryable: e.code === "invalid_argument" });
-    // The ValueError of packages/db (a lone surrogate it cannot encode) is refused the same way; test its own class here once it has one.
+    // A lone surrogate in a field is refused by the database layer with a ValueError, answered like a refused list.
     if (e instanceof CustomAgentsError || estErreurPython(e, "ValueError"))
       return err("invalid_argument", texteModele(e), { retryable: true });
     throw e;

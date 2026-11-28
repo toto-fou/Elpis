@@ -33,46 +33,46 @@ afterAll(async () => {
   await core.fermer();
 });
 
-async function requete(methode: "GET" | "POST", url: string, corps?: unknown) {
+async function request(method: "GET" | "POST", url: string, body?: unknown) {
   const r = await core.app.inject({
-    method: methode,
+    method: method,
     url,
     headers: { cookie, "x-elpis-console": "1" },
-    ...(corps === undefined ? {} : { payload: corps as object }),
+    ...(body === undefined ? {} : { payload: body as object }),
   });
-  return { statut: r.statusCode, corps: r.body };
+  return { status: r.statusCode, body: r.body };
 }
 
 describe("backup secrets through the console", () => {
   it("a password with a line break or a lone surrogate: 400 with the sentence as detail", async () => {
-    expect(await requete("POST", "/api/admin/backup/remote/password", { password: "a\nb" })).toEqual({
-      statut: 400,
-      corps: '{"detail":"Le mot de passe ne peut pas contenir de saut de ligne"}',
+    expect(await request("POST", "/api/admin/backup/remote/password", { password: "a\nb" })).toEqual({
+      status: 400,
+      body: '{"detail":"Le mot de passe ne peut pas contenir de saut de ligne"}',
     });
-    const r = await requete("POST", "/api/admin/backup/remote/password", { password: "pa\ud800ss" });
-    expect(r.statut).toBe(400);
-    expect(JSON.parse(r.corps)).toEqual({
+    const r = await request("POST", "/api/admin/backup/remote/password", { password: "pa\ud800ss" });
+    expect(r.status).toBe(400);
+    expect(JSON.parse(r.body)).toEqual({
       detail: "'utf-8' codec can't encode character '\\ud800' in position 2: surrogates not allowed",
     });
   });
 
   it("a key with a lone surrogate: 500, plain text", async () => {
     expect(
-      await requete("POST", "/api/admin/backup/remote/key", { key: "-----BEGIN PRIVATE KEY-----\n\ud800" }),
-    ).toEqual({ statut: 500, corps: "Internal Server Error" });
+      await request("POST", "/api/admin/backup/remote/key", { key: "-----BEGIN PRIVATE KEY-----\n\ud800" }),
+    ).toEqual({ status: 500, body: "Internal Server Error" });
   });
 });
 
 describe("config.json section of the wrong shape", () => {
   it("revoking every session when `security` is not an object: 500, config.json intact", async () => {
-    const texte = '{"security": 5}';
-    writeFileSync(config.CONFIG_JSON_PATH, texte);
+    const text = '{"security": 5}';
+    writeFileSync(config.CONFIG_JSON_PATH, text);
     invalidateConfigCache();
-    expect(await requete("POST", "/api/admin/security/sessions/revoke-all")).toEqual({
-      statut: 500,
-      corps: "Internal Server Error",
+    expect(await request("POST", "/api/admin/security/sessions/revoke-all")).toEqual({
+      status: 500,
+      body: "Internal Server Error",
     });
-    expect(readFileSync(config.CONFIG_JSON_PATH, "utf-8")).toBe(texte);
+    expect(readFileSync(config.CONFIG_JSON_PATH, "utf-8")).toBe(text);
     writeFileSync(config.CONFIG_JSON_PATH, "{}");
     invalidateConfigCache();
   });
@@ -80,9 +80,9 @@ describe("config.json section of the wrong shape", () => {
   it("revoking every session when `security.session` is not an object: 500", async () => {
     writeFileSync(config.CONFIG_JSON_PATH, '{"security": {"session": []}}');
     invalidateConfigCache();
-    expect(await requete("POST", "/api/admin/security/sessions/revoke-all")).toEqual({
-      statut: 500,
-      corps: "Internal Server Error",
+    expect(await request("POST", "/api/admin/security/sessions/revoke-all")).toEqual({
+      status: 500,
+      body: "Internal Server Error",
     });
     writeFileSync(config.CONFIG_JSON_PATH, "{}");
     invalidateConfigCache();
@@ -90,37 +90,57 @@ describe("config.json section of the wrong shape", () => {
 });
 
 describe("tool host reply that is not an object", () => {
-  const acteur = { id: 1, username: "zoe" };
+  const actor = { id: 1, username: "zoe" };
 
   it("health check and container list refuse it with the host sentence", async () => {
-    await expect(controleSante(acteur, "image:1")).rejects.toThrow("réponse de l'hôte illisible");
-    await expect(listerConteneurs(acteur)).rejects.toThrow("réponse de l'hôte illisible");
+    await expect(controleSante(actor, "image:1")).rejects.toThrow("réponse de l'hôte illisible");
+    await expect(listerConteneurs(actor)).rejects.toThrow("réponse de l'hôte illisible");
   });
 
   it("through the console: 500, plain text", async () => {
-    expect(await requete("GET", "/api/admin/sandbox/containers")).toEqual({
-      statut: 500,
-      corps: "Internal Server Error",
+    expect(await request("GET", "/api/admin/sandbox/containers")).toEqual({
+      status: 500,
+      body: "Internal Server Error",
     });
+  });
+});
+
+describe("backup download of a file dated before 1980", () => {
+  it("answers 500, plain text", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "elpis-backup-old-"));
+    mkdirSync(join(dir, "user_db"));
+    const file = join(dir, "user_db", "old.txt");
+    writeFileSync(file, "x");
+    utimesSync(file, 100, 100);
+    const undo = surchargerConfig({ PROJECT_ROOT: dir });
+    try {
+      expect(await request("GET", "/api/admin/backup?scope=db")).toEqual({
+        status: 500,
+        body: "Internal Server Error",
+      });
+    } finally {
+      undo();
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 
 describe("backup download of a file with an impossible date", () => {
   it("400 with the out-of-bounds sentence, and no archive is served", async () => {
-    const racine = mkdtempSync(join(tmpdir(), "elpis-backup-date-"));
-    mkdirSync(join(racine, "user_db"));
-    const fichier = join(racine, "user_db", "lointain.txt");
-    writeFileSync(fichier, "x");
-    utimesSync(fichier, 1e13, 1e13);
-    const restaurer = surchargerConfig({ PROJECT_ROOT: racine });
+    const root = mkdtempSync(join(tmpdir(), "elpis-backup-date-"));
+    mkdirSync(join(root, "user_db"));
+    const file = join(root, "user_db", "far.txt");
+    writeFileSync(file, "x");
+    utimesSync(file, 1e13, 1e13);
+    const undo = surchargerConfig({ PROJECT_ROOT: root });
     try {
-      expect(await requete("GET", "/api/admin/backup?scope=db")).toEqual({
-        statut: 400,
-        corps: '{"detail":"Paramètre hors bornes."}',
+      expect(await request("GET", "/api/admin/backup?scope=db")).toEqual({
+        status: 400,
+        body: '{"detail":"Paramètre hors bornes."}',
       });
     } finally {
-      restaurer();
-      rmSync(racine, { recursive: true, force: true });
+      undo();
+      rmSync(root, { recursive: true, force: true });
     }
   });
 });

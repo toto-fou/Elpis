@@ -5,18 +5,18 @@ import { describe, expect, it } from "vitest";
 import { cheminDeLUrl, hoteJoint } from "../../src/git/connecteurs";
 import { engineOrigin } from "../../src/images/config";
 
-const ADRESSES_REFUSEES = ["http://[::1/x", "http://[nope]/o/r", "https://h:99999/o/r", "https://h:abc/o/r"];
+const REFUSED_ADDRESSES = ["http://[::1/x", "http://[nope]/o/r", "https://h:99999/o/r", "https://h:abc/o/r"];
 
 describe("address readers on an address the splitter refuses", () => {
   it("the path of the repository is null", () => {
-    expect(ADRESSES_REFUSEES.map((u) => cheminDeLUrl(u))).toEqual([null, null, "o/r", "o/r"]);
+    expect(REFUSED_ADDRESSES.map((u) => cheminDeLUrl(u))).toEqual([null, null, "o/r", "o/r"]);
   });
 
   it("the joined host is empty", () => {
-    expect(ADRESSES_REFUSEES.map((u) => hoteJoint(u, "h"))).toEqual(["", "", "", ""]);
+    expect(REFUSED_ADDRESSES.map((u) => hoteJoint(u, "h"))).toEqual(["", "", "", ""]);
   });
 
   it("the origin of an image engine is empty", () => {
-    expect(ADRESSES_REFUSEES.map((u) => engineOrigin(u))).toEqual(["", "", "", ""]);
+    expect(REFUSED_ADDRESSES.map((u) => engineOrigin(u))).toEqual(["", "", "", ""]);
   });
 });

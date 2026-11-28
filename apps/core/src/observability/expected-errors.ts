@@ -9,7 +9,7 @@ export function isFsAbsent(e: unknown): boolean {
   return ABSENT_CODES.some((code) => isErrno(e, code));
 }
 
-/** True when a stored value could not be parsed or converted (malformed row or payload). */
+/** True when a stored value is not JSON (malformed row or payload). */
 export function isBadValue(e: unknown): boolean {
   return e instanceof ErreurJsonPy;
 }

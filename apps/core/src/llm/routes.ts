@@ -639,10 +639,8 @@ async function proprietes(
             break;
           }
         }
-        if (!veritePy(resultat) && veritePy(modeles)) {
-          if (!Array.isArray(modeles)) throw new TypeError("modèles illisibles");
+        if (!veritePy(resultat) && Array.isArray(modeles) && modeles.length > 0)
           resultat = { openai_compat: true, ...(modeles[0] as Dict) };
-        }
       }
     } catch {
       if (!veritePy(resultat)) resultat = null;

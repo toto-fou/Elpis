@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/memory/gestionnaire.ts — orchestrateur des fournisseurs de mémoire (bloc système, crochets, index des sessions), port de llm_core/memory/_manager.py. */
-import { ErreurPython, bestEffort } from "@elpis/common";
+import { bestEffort } from "@elpis/common";
 import { config } from "@elpis/config";
 
 import { journal } from "../journal";
@@ -38,7 +38,7 @@ export class MemoryManager {
 
   register(provider: MemoryProvider): this {
     if (provider.isExternal && this.fournisseurs.some((p) => p.isExternal))
-      throw new ErreurPython("ValueError", "Only one external memory provider is allowed at a time");
+      throw new Error("Only one external memory provider is allowed at a time");
     this.fournisseurs.push(provider);
     return this;
   }

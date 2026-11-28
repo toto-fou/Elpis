@@ -15,8 +15,9 @@ import { auditerRequete } from "../audit-log/auditer";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
 import { dossiersInstance, restoreFromZip } from "../ops/restauration";
 import type { DossiersRestauration } from "../ops/restauration";
-import { backupIncomplete, estPortee, makeBackupZip } from "../ops/sauvegarde";
+import { BackupTimestampError, backupIncomplete, estPortee, makeBackupZip } from "../ops/sauvegarde";
 import {
+  BackupSecretError,
   getRemoteConfig,
   keyFingerprint,
   normalizeRemoteConfig,
@@ -27,6 +28,7 @@ import {
   storeSshKey,
   validateRemoteConfig,
 } from "../ops/sauvegarde-distante";
+import { HORS_BORNES } from "./aides";
 import { exigerLectureConsole } from "./garde-console";
 import {
   corpsJson,
@@ -67,7 +69,15 @@ export function creerFamilleSauvegarde(dep: DependancesSauvegarde): Famille {
     exigerLectureConsole(req);
     const { query } = entrees(req, { query: { scope: py.str().defaut("full") } });
     if (!estPortee(query.scope)) throw new HttpError(400, "scope invalide");
-    const { chemin, nom } = await makeBackupZip(dep.base, query.scope, journal ? { journal } : {});
+    let archive: { chemin: string; nom: string };
+    try {
+      archive = await makeBackupZip(dep.base, query.scope, journal ? { journal } : {});
+    } catch (e) {
+      if (!(e instanceof BackupTimestampError)) throw e;
+      journal?.warn(`[400] paramètre hors bornes sur /api/admin/backup : ${e.message}`);
+      throw new HttpError(400, HORS_BORNES);
+    }
+    const { chemin, nom } = archive;
     rep.raw.once("close", () => rmSync(chemin, { force: true }));
     const r = await send(req.raw, encodeURIComponent(basename(chemin)), {
       root: dirname(chemin),
@@ -160,7 +170,7 @@ export function creerFamilleSauvegarde(dep: DependancesSauvegarde): Famille {
     try {
       present = storeRsyncPassword(mdp);
     } catch (e) {
-      if (e instanceof Error && e.name === "ValueError") throw new HttpError(400, e.message);
+      if (e instanceof BackupSecretError) throw new HttpError(400, e.message);
       throw e;
     }
     auditerRequete(req, "admin.backup.remote.password", {});

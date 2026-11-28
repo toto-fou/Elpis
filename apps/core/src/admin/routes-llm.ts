@@ -19,6 +19,7 @@ import type { Base } from "@elpis/db";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import { modifierConfigJson } from "./config-sous-verrou";
+import { sectionDict } from "./securite";
 import { clearLlmCalls, getLlmCall, listLlmCalls } from "./trafic-llm";
 import type { Journal } from "../journal";
 import { auditerRequete } from "../audit-log/auditer";
@@ -89,15 +90,6 @@ function cleApi(data: unknown): string {
   if (typeof s !== "string")
     throw new ErreurPython("AttributeError", `'${nomTypePy(s)}' object has no attribute 'strip'`);
   return s.trim();
-}
-
-/** `cfg.setdefault(cle, {})` suivi d'une affectation dedans : TypeError (500) si la section n'est pas un dict. */
-function sectionModifiable(cfg: Dict, cle: string): Dict {
-  if (!Object.hasOwn(cfg, cle)) cfg[cle] = {};
-  const s = cfg[cle];
-  if (!estDict(s))
-    throw new ErreurPython("TypeError", `'${nomTypePy(s)}' object does not support item assignment`);
-  return s;
 }
 
 /** Colonnes REAL d'un connecteur rendues en float Python (`1.0`), comme sqlite3 et psycopg. */
@@ -225,7 +217,7 @@ async function definirAutorises(req: FastifyRequest): Promise<Dict> {
     return typeof p === "string" && nuage.has(p);
   });
   await modifierConfigJson((cfg) => {
-    sectionModifiable(cfg, "llm")["allowed_provider_types"] = permis;
+    sectionDict(cfg, "llm")["allowed_provider_types"] = permis;
   });
   auditer(req, "llm.allowed_providers.set", { allowed: permis });
   return { ok: true, allowed: permis };
@@ -290,7 +282,7 @@ async function changerMode(dep: DependancesAdminLlm, req: FastifyRequest): Promi
   config.LLM_SCHEDULING_MODE = mode;
   try {
     await modifierConfigJson((cfg) => {
-      sectionModifiable(cfg, "llm")["scheduling_mode"] = mode;
+      sectionDict(cfg, "llm")["scheduling_mode"] = mode;
     });
   } catch (e) {
     dep.journal.warn(

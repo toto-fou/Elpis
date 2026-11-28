@@ -109,11 +109,7 @@ function corpsJson(octets: Buffer): unknown {
   try {
     return pyJsonLoads(brut);
   } catch (e) {
-    const pasJson =
-      e instanceof SyntaxError ||
-      e instanceof RangeError ||
-      e instanceof ErreurPython ||
-      e instanceof ErreurLecturePy;
+    const pasJson = e instanceof SyntaxError || e instanceof RangeError || e instanceof ErreurLecturePy;
     if (pasJson) return { _raw: safeSlice(brut, 0, 500) };
     throw e;
   }

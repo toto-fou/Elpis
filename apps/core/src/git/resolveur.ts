@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/git/resolveur.ts — identifiants git saisis dans l'éditeur, enregistrés dans le coffre pour l'hôte du dépôt, et import de l'ancien `.git-credentials.json` (shared_infra/git/resolver.py). */
-import { hostname, pyJsonLoads, urlsplit, ErreurPython, warnThrottled, ErreurLecturePy } from "@elpis/common";
+import { hostname, pyJsonLoads, urlsplit, warnThrottled, ErreurLecturePy } from "@elpis/common";
 import type { Base } from "@elpis/db";
 
 import { cheminCouvre, cheminDepot, hoteExact } from "../secrets/portee";
@@ -104,13 +104,7 @@ export async function importLegacyGitCredentials(
   try {
     entrees = pyJsonLoads(new TextDecoder("utf-8", { ignoreBOM: true }).decode(donnees), { mode: "natif" });
   } catch (e) {
-    if (
-      e instanceof SyntaxError ||
-      e instanceof RangeError ||
-      e instanceof ErreurPython ||
-      e instanceof ErreurLecturePy
-    )
-      return 0;
+    if (e instanceof SyntaxError || e instanceof RangeError || e instanceof ErreurLecturePy) return 0;
     throw e;
   }
   const file = parseLegacyFile(entrees);

@@ -12,7 +12,6 @@ import {
   pyJsonLoads,
   trimEndChars,
   urlsplit,
-  ErreurPython,
 } from "@elpis/common";
 import {
   cheminCopieConfigJson,
@@ -161,7 +160,7 @@ export function engineOrigin(url: string): string {
     host = (hostname(parts) ?? "").toLowerCase();
     p = port(parts) || ({ http: 80, https: 443 } as Readonly<Record<string, number>>)[scheme] || null;
   } catch (e) {
-    if (e instanceof RangeError || e instanceof ErreurPython) return "";
+    if (e instanceof RangeError) return "";
     throw e;
   }
   if ((scheme !== "http" && scheme !== "https") || !host || !p) return "";

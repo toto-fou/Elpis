@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/routines/webhooks.ts — pièces pures de la livraison webhook (scheduling/routes_webhooks.py) : résumé d'événement, branche visée, limiteur de débit par IP. */
-import { ErreurPython, estDict, safeSlice, pyJsonDumps, reprPy, splitlinesPy } from "@elpis/common";
+import { estDict, safeSlice, pyJsonDumps, reprPy, splitlinesPy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 export const CORPS_MAX = 1024 * 1024;
@@ -41,8 +41,7 @@ function serialiser(payload: Dict, indent?: number): string {
       indent === undefined ? { ensureAscii: false } : { ensureAscii: false, indent },
     );
   } catch (e) {
-    if (e instanceof TypeError || (e instanceof ErreurPython && e.type === "ValueError"))
-      return reprPy(payload);
+    if (e instanceof TypeError) return reprPy(payload);
     throw e;
   }
 }

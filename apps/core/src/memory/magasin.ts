@@ -8,7 +8,6 @@ import {
   arrondiPy,
   blocsCorrespondants,
   casefoldPy,
-  ErreurPython,
   fixePy,
   FlottantPy,
   formatValeursPy,
@@ -85,8 +84,7 @@ export function exigerUtf8(texte: string): void {
   for (const c of texte) {
     const code = c.codePointAt(0) ?? 0;
     if (code >= 0xd800 && code <= 0xdfff)
-      throw new ErreurPython(
-        "ValueError",
+      throw new Error(
         `'utf-8' codec can't encode character '\\u${code.toString(16)}' in position ${position}: surrogates not allowed`,
       );
     position++;

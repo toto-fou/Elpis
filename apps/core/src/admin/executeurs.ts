@@ -552,14 +552,14 @@ export async function controleSante(acteur: Acteur | undefined, image: string): 
     if (!(e instanceof HttpError)) throw e;
     return { daemon_ok: false, error: e.message, hint: INDICE_HOTE };
   }
-  if (!estDict(r)) throw new ErreurPython("TypeError", "réponse de l'hôte illisible");
+  if (!estDict(r)) throw new Error("réponse de l'hôte illisible");
   return r["daemon_ok"] === true ? { ...r, image_load_state: { ...ETAT_CHARGEMENT_IMAGE } } : r;
 }
 
 /** `GET /api/admin/sandbox/containers` : conteneurs étiquetés `elpis.user_id` relevés par l'hôte d'outils ; 502 si `docker ps` échoue. */
 export async function listerConteneurs(acteur: Acteur | undefined): Promise<Dict> {
   const r = await appelerConsole(acteur, "GET", "/api/internal/sandboxes/containers", { delaiS: 120 });
-  if (!estDict(r)) throw new ErreurPython("TypeError", "réponse de l'hôte illisible");
+  if (!estDict(r)) throw new Error("réponse de l'hôte illisible");
   return r;
 }
 

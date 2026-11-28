@@ -273,7 +273,7 @@ describe("parité des payloads avec les goldens Python", () => {
           localLlamacpp: false,
         },
       ),
-    ).rejects.toMatchObject({ type: "AttributeError" });
+    ).rejects.toThrow("'list' object has no attribute 'strip'");
   });
 });
 

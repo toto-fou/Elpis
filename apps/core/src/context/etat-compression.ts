@@ -41,7 +41,7 @@ function metaCount(digits: string): number | null {
   return /^[0-9]+$/.test(digits) && Number.isSafeInteger(n) ? n : null;
 }
 
-/** A count written into the META line: the integer part of a number whose ASCII digits `metaCount` reads back. */
+/** A count written into the META line: the integer part of the number, refused beyond the safe integers `metaCount` reads back. */
 function writtenCount(n: number): number {
   const v = Math.trunc(n);
   if (!Number.isSafeInteger(v)) throw new RangeError("compression state count out of range");

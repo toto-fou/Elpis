@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/providers/decouverte.ts — découverte des modèles et test de connexion d'un connecteur (OpenAI-compatible ou Anthropic), sans jamais rendre la clé. */
-import { veritePy, splitlinesPy, getPy } from "@elpis/common";
+import { splitlinesPy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { journal } from "../../journal";
 import { LlmTarget } from "../cible";
 import { parseModelList } from "../engine-replies-schema";
 import { motifCle } from "../cle-coffre";
+import { parseId } from "../identifiers";
 import { getLlmClient } from "../client-http";
 import { engineForTarget } from "../moteurs";
 import { sonderMoteur } from "../sonde-moteur";
@@ -41,20 +42,20 @@ function ordonner(providerType: string, ids: readonly string[]): string[] {
 }
 
 function texte(row: Dict, cle: string, defaut = ""): string {
-  const v = getPy(row, cle);
-  return (veritePy(v) ? v : defaut) as string;
+  const v = Object.hasOwn(row, cle) ? row[cle] : undefined;
+  return typeof v === "string" && v !== "" ? v : defaut;
 }
 
 /** Ligne de connecteur → cible (non par défaut). */
 export function rowToTarget(row: Dict): LlmTarget {
-  const id = getPy(row, "id");
+  const id = parseId(Object.hasOwn(row, "id") ? row["id"] : null);
   return new LlmTarget({
     wire: texte(row, "wire", "openai"),
     providerType: texte(row, "provider_type", "generic"),
     baseUrl: texte(row, "base_url").trim(),
     apiKey: texte(row, "api_key"),
     model: texte(row, "default_model"),
-    connectorId: (id ?? null) as number | null,
+    connectorId: id,
     isDefault: false,
   });
 }
@@ -83,7 +84,7 @@ export async function fetchModels(row: Dict, options: { timeout?: number } = {})
   let base = texte(row, "base_url");
   if (!base && rowToTarget(row).wire === "anthropic") base = "https://api.anthropic.com";
   const client = getLlmClient(base || null);
-  const anthropic = getPy(row, "wire") === "anthropic";
+  const anthropic = row["wire"] === "anthropic";
   try {
     const r = await client.get(url, { headers: entetes, timeout: options.timeout ?? 8.0 });
     if (r.statusCode === 200) {
@@ -123,13 +124,13 @@ export async function testConnector(
   const res = await fetchModels(row, options);
   const statut = res["status"];
   const sortie: Dict = {
-    ok: veritePy(res["ok"]) && statut !== 401 && statut !== 403,
+    ok: res["ok"] === true && statut !== 401 && statut !== 403,
     status: statut,
-    models_count: (veritePy(res["models"]) ? (res["models"] as unknown[]) : []).length,
+    models_count: Array.isArray(res["models"]) ? res["models"].length : 0,
   };
-  if (veritePy(res["fallback"])) sortie["fallback"] = res["fallback"];
+  if (res["fallback"]) sortie["fallback"] = res["fallback"];
   if (!sortie["ok"]) {
-    sortie["error"] = veritePy(res["error"]) ? res["error"] : "échec";
+    sortie["error"] = res["error"] || "échec";
     if (statut === 401 || statut === 403)
       sortie["hint"] = "401/403 : clé API refusée. Vérifie la clé du fournisseur.";
     else if (statut === 0 || statut === null || statut === undefined)

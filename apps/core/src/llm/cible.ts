@@ -2,9 +2,10 @@
 /** apps/core/src/llm/cible.ts — cible d'inférence de la requête (`LlmTarget`) portée par AsyncLocalStorage, et sa résolution par connecteur. */
 import { AsyncLocalStorage } from "node:async_hooks";
 
-import { strPy, veritePy, estChiffresPy, bestEffort, warnThrottled, intPy } from "@elpis/common";
+import { bestEffort, warnThrottled } from "@elpis/common";
 import { config } from "@elpis/config";
 
+import { parseId } from "./identifiers";
 import { connecteurs } from "./ports";
 import type { ConnecteurSecret, PortConnecteurs } from "./ports";
 import { profilDuType } from "./profils";
@@ -133,17 +134,19 @@ export async function resolveLlmTarget(
     if (model) t.model = model;
     return t;
   };
-  if (!veritePy(connectorId)) return parDefaut();
+  if (connectorId === null || connectorId === undefined || connectorId === 0 || connectorId === "")
+    return parDefaut();
   let ligne: ConnecteurSecret | null;
   let raison: Exclude<RaisonIndisponible, "forbidden"> = "missing";
   let port: PortConnecteurs | null = null;
   let uid: number | null = null;
+  let cid: number | null = null;
   try {
     port = connecteurs();
-    const texte = userId === null || userId === undefined ? null : strPy(userId);
-    uid = texte !== null && estChiffresPy(texte) ? intPy(userId) : null;
-    ligne = uid !== null ? await port.getSecretForUser(uid, intPy(connectorId)) : null;
-    if (ligne !== null && Object.keys(ligne).length === 0) ligne = null;
+    uid = parseId(userId);
+    cid = parseId(connectorId);
+    if (uid !== null && cid === null) raison = "key";
+    ligne = uid !== null && cid !== null ? await port.getSecretForUser(uid, cid) : null;
   } catch (e) {
     warnThrottled("[llm] connector lookup failed", e);
     ligne = null;
@@ -160,13 +163,14 @@ export async function resolveLlmTarget(
     ligne = null;
     raison = "key";
   }
-  if (ligne === null || !actif(ligne) || port === null) {
+  if (ligne === null || !actif(ligne) || port === null || cid === null) {
     if (options.strict) throw new EngineUnavailable(raison, MESSAGES[raison]);
     return parDefaut();
   }
   const choisi = (model || ligne.default_model || "").trim();
   const connecteursActifs = port;
-  const toucher = async (): Promise<void> => connecteursActifs.bumpLastUsed(intPy(connectorId));
+  const idConnecteur = cid;
+  const toucher = async (): Promise<void> => connecteursActifs.bumpLastUsed(idConnecteur);
   if (options.touch ?? true) await bestEffort("[llm] connector last-used update failed", toucher);
   return new LlmTarget({
     wire: ligne.wire || "openai",
@@ -174,7 +178,7 @@ export async function resolveLlmTarget(
     baseUrl: (ligne.base_url || "").trim(),
     apiKey: ligne.api_key || "",
     model: choisi,
-    connectorId: intPy(connectorId),
+    connectorId: idConnecteur,
     isDefault: false,
   });
 }

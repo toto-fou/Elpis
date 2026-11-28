@@ -2,10 +2,11 @@
 /** apps/core/src/llm/moteurs.ts — serveur d'inférence visé par un appel (`EngineRef`) : intégré, connecteur de la cible, ou surcharge explicite. */
 import { AsyncLocalStorage } from "node:async_hooks";
 
-import { ErreurPython, urlsplit, veritePy, warnThrottled, intPy, trimEndChars } from "@elpis/common";
+import { urlsplit, warnThrottled, trimEndChars } from "@elpis/common";
 import { config } from "@elpis/config";
 
 import { cibleDuContexte, EngineUnavailable, resolveLlmTarget } from "./cible";
+import { parseId } from "./identifiers";
 import { connecteurs } from "./ports";
 import { profilDuType } from "./profils";
 import type { ProfilMoteur } from "./profils";
@@ -82,8 +83,11 @@ export class EngineRef {
   }
 }
 
+/** `conn:<id>` of a connector identifier; an identifier that is not one throws. */
 export function connectorKey(connectorId: unknown): string {
-  return `${CONN_PREFIX}${intPy(connectorId)}`;
+  const id = parseId(connectorId);
+  if (id === null) throw new TypeError("connector identifier expected");
+  return `${CONN_PREFIX}${id}`;
 }
 
 /** `"builtin"` ou vide → `["builtin", null]` ; `"conn:3"` → `["conn", 3]` ; sinon `null`. */
@@ -91,13 +95,8 @@ export function parseEngineKey(key: string | null | undefined): ["builtin", null
   const k = (key || "").trim();
   if (!k || k === BUILTIN_KEY) return [BUILTIN_KEY, null];
   if (!k.startsWith(CONN_PREFIX)) return null;
-  let cid: number;
-  try {
-    cid = intPy(k.slice(CONN_PREFIX.length));
-  } catch (e) {
-    if (e instanceof ErreurPython && e.type === "ValueError") return null;
-    throw e;
-  }
+  const cid = parseId(k.slice(CONN_PREFIX.length));
+  if (cid === null) return null;
   return cid > 0 ? ["conn", cid] : null;
 }
 
@@ -153,30 +152,25 @@ export function builtinEngine(): EngineRef {
 
 /** Ce que `engineForTarget` lit d'une cible (une `LlmTarget` ou tout objet de même forme). */
 export interface CibleMoteur {
-  isDefault?: unknown;
+  isDefault?: boolean;
   apiKey?: string | null;
-  connectorId?: unknown;
+  connectorId?: number | null;
   baseUrl?: string | null;
   providerType?: string | null;
 }
 
 /** Serveur d'une cible ; cible absente ou par défaut ⇒ intégré. */
 export function engineForTarget(target: CibleMoteur | null | undefined): EngineRef {
-  if (
-    target === null ||
-    target === undefined ||
-    veritePy(target.isDefault === undefined ? true : target.isDefault)
-  )
-    return builtinEngine();
+  if (target === null || target === undefined || (target.isDefault ?? true)) return builtinEngine();
   const apiKey = target.apiKey || "";
   const cid = target.connectorId;
-  const avecId = veritePy(cid);
+  const avecId = cid !== null && cid !== undefined && cid !== 0;
   return new EngineRef({
     key: avecId ? connectorKey(cid) : `url:${baseRoot(target.baseUrl)}`,
     baseRoot: baseRoot(target.baseUrl || ""),
     providerType: target.providerType || "generic",
     headers: apiKey ? [["Authorization", `Bearer ${apiKey}`]] : [],
-    connectorId: avecId ? intPy(cid) : null,
+    connectorId: avecId ? cid : null,
   });
 }
 
@@ -218,19 +212,15 @@ export async function resolveEngineForUser(
   return engineForTarget(cible);
 }
 
-function entierOu(v: unknown, defaut: number): number {
-  return intPy(veritePy(v) ? v : defaut);
+/** The whole number `v` holds, `defaut` when it holds none or zero. */
+function entierOu(v: number | null | undefined, defaut: number): number {
+  return v !== null && v !== undefined && Number.isFinite(v) && Math.trunc(v) !== 0 ? Math.trunc(v) : defaut;
 }
 
 /** `[max_models, max_concurrency]` déclarés pour ce serveur ; 0 = non déclaré (l'appelant découvre ou retombe sur 1). */
 export async function engineLimits(engine: EngineRef): Promise<[number, number]> {
   if (engine.isBuiltin) {
-    try {
-      return [entierOu(config.LLAMA_MAX_MODELS, 1), entierOu(config.LLAMA_MAX_CONCURRENCY, 1)];
-    } catch (e) {
-      warnThrottled("[llm] built-in engine limits unreadable", e);
-      return [1, 1];
-    }
+    return [entierOu(config.LLAMA_MAX_MODELS, 1), entierOu(config.LLAMA_MAX_CONCURRENCY, 1)];
   }
   if (!engine.connectorId) return [0, 0];
   let meta;

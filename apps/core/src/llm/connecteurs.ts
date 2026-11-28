@@ -5,20 +5,18 @@ import {
   getPy,
   HttpError,
   intPy,
-  itemPy,
-  nomTypePy,
   reprPy,
   strPy,
-  veritePy,
   warnThrottled,
   safeSlice,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { readConfigJson } from "@elpis/config";
+import { configFile, parseConfigFile } from "@elpis/config";
 import type { Base, Executeur } from "@elpis/db";
 
 import type { Acteur } from "../secrets/stockage";
 import { ACTEUR_SYSTEME, ecrireCle, lireCle, lireLien, SELECT_CONNECTEUR, supprimerCle } from "./cle-coffre";
+import { parseId } from "./identifiers";
 import type { ConnecteurPublic, ConnecteurSecret, PortConnecteurs } from "./ports";
 
 export const PROVIDER_TYPES = [
@@ -75,13 +73,6 @@ export const PROVIDER_PRESETS: Readonly<Record<string, Preset>> = Object.freeze(
   generic: local("OpenAI-compatible (custom)"),
 });
 
-/** `p in PROVIDER_PRESETS` : un texte est cherché, une liste ou un dict lève (non hachable), le reste est absent. */
-function estPreset(p: unknown): p is string {
-  if (Array.isArray(p) || (typeof p === "object" && p !== null))
-    throw new ErreurPython("TypeError", `unhashable type: '${nomTypePy(p)}'`);
-  return typeof p === "string" && Object.hasOwn(PROVIDER_PRESETS, p);
-}
-
 /** Types ajoutables par un compte : fournisseurs cloud, base_url verrouillée par le preset. */
 export function cloudProviderTypes(): string[] {
   return Object.entries(PROVIDER_PRESETS)
@@ -91,19 +82,23 @@ export function cloudProviderTypes(): string[] {
 
 /** `llm.allowed_provider_types` (config donnée, sinon relue à chaud) : types ouverts aux comptes non admin ; absente, vide ou illisible = aucun (écart au Python : tous). */
 export function allowedProviderTypes(cfg: unknown = null): string[] {
-  let conf = cfg;
-  if (conf === null || conf === undefined) {
-    try {
-      const lue = readConfigJson();
-      conf = veritePy(lue) ? lue : {};
-    } catch (e) {
-      warnThrottled("[llm] config read failed, no provider type allowed", e);
-      return [];
+  let types: readonly string[];
+  try {
+    if (cfg === null || cfg === undefined) types = configFile().llm.allowed_provider_types;
+    else {
+      const { file, fallbacks } = parseConfigFile(cfg);
+      for (const f of fallbacks)
+        warnThrottled(
+          "[llm] config key unreadable, read as its default",
+          new Error(`${f.path}: ${f.reason}`),
+        );
+      types = file.llm.allowed_provider_types;
     }
+  } catch (e) {
+    warnThrottled("[llm] config read failed, no provider type allowed", e);
+    return [];
   }
-  const llm = getPy(conf, "llm");
-  const val = getPy(veritePy(llm) ? llm : {}, "allowed_provider_types");
-  return Array.isArray(val) ? val.filter(estPreset) : [];
+  return types.filter((p) => Object.hasOwn(PROVIDER_PRESETS, p));
 }
 
 /** Types de connecteur personnel permis à un compte : tous les cloud pour un administrateur, la liste blanche sinon. */
@@ -152,7 +147,7 @@ function entierOuNul(v: unknown): number | null {
 
 /** Entier > 0, sinon `null` (découverte automatique). */
 export function posOrNone(v: unknown): number | null {
-  const n = entierOuNul(v);
+  const n = parseId(v);
   return n !== null && n > 0 ? n : null;
 }
 
@@ -166,9 +161,17 @@ export function limitsOf(row: Dict): Dict {
   return out;
 }
 
+/** A 0/1 column (or a boolean) as a boolean; anything else is not set. */
+function isSet(v: unknown): boolean {
+  return v === true || (typeof v === "number" && v !== 0) || (typeof v === "bigint" && v !== 0n);
+}
+
 function colonnesPubliques(row: Dict): Dict {
   const d: Dict = {};
-  for (const k of PUBLIC_COLS) d[k] = itemPy(row, k);
+  for (const k of PUBLIC_COLS) {
+    if (!Object.hasOwn(row, k)) throw new Error(`connector row has no column ${k}`);
+    d[k] = row[k];
+  }
   return d;
 }
 
@@ -178,14 +181,14 @@ export function vuePublique(row: Dict): Dict {
   const { cle, erreur } = lireCle(row);
   d["has_key"] = erreur === null && cle !== "";
   d["key_error"] = erreur;
-  d["enabled"] = veritePy(d["enabled"]);
+  d["enabled"] = isSet(d["enabled"]);
   return { ...d, ...limitsOf(row) };
 }
 
 /** Vue AVEC clé déchiffrée du coffre (`_with_key`) : côté serveur seulement, jamais sérialisée vers HTTP ; clé inutilisable : `api_key` vide et `key_error`. */
 export function vueAvecCle(row: Dict): Dict {
   const d = colonnesPubliques(row);
-  d["enabled"] = veritePy(d["enabled"]);
+  d["enabled"] = isSet(d["enabled"]);
   const { cle, erreur } = lireCle(row);
   return { ...d, ...limitsOf(row), api_key: cle, key_error: erreur };
 }
@@ -204,14 +207,14 @@ export async function listSharedConnectors(base: Executeur): Promise<Dict[]> {
 }
 
 /** Identifiants des connecteurs (toutes portées) qui parlent `wire`. */
-export async function connectorIdsByWire(base: Executeur, wire: unknown): Promise<number[]> {
-  const lignes = await base.valeurs("SELECT id FROM llm_connectors WHERE wire=? ORDER BY id", [strPy(wire)]);
-  return lignes.map((r) => intPy(r[0]));
+export async function connectorIdsByWire(base: Executeur, wire: string): Promise<number[]> {
+  const lignes = await base.valeurs("SELECT id FROM llm_connectors WHERE wire=? ORDER BY id", [wire]);
+  return lignes.map((r) => parseId(r[0])).filter((id) => id !== null);
 }
 
 /** Vue publique d'un connecteur quelle que soit sa portée (réglages lus côté serveur, sans contrôle d'accès). */
-export async function getMeta(base: Executeur, connectorId: unknown): Promise<Dict | null> {
-  const r = await base.get(`${SELECT_CONNECTEUR} WHERE c.id=?`, [intPy(connectorId)]);
+export async function getMeta(base: Executeur, connectorId: number): Promise<Dict | null> {
+  const r = await base.get(`${SELECT_CONNECTEUR} WHERE c.id=?`, [connectorId]);
   return r ? vuePublique(r) : null;
 }
 

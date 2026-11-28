@@ -604,7 +604,7 @@
   },
   "apps/core/src/llm/acces-moteurs.ts": {
     "elpis/no-python-shim": {
-      "count": 6
+      "count": 2
     }
   },
   "apps/core/src/llm/cache-modeles.ts": {
@@ -617,11 +617,6 @@
       "count": 1
     }
   },
-  "apps/core/src/llm/cible.ts": {
-    "elpis/no-python-shim": {
-      "count": 4
-    }
-  },
   "apps/core/src/llm/client-http.ts": {
     "elpis/no-python-shim": {
       "count": 3
@@ -629,7 +624,7 @@
   },
   "apps/core/src/llm/connecteurs.ts": {
     "elpis/no-python-shim": {
-      "count": 8
+      "count": 5
     }
   },
   "apps/core/src/llm/jetons-raisonnement.ts": {
@@ -652,11 +647,6 @@
       "count": 1
     }
   },
-  "apps/core/src/llm/moteurs.ts": {
-    "elpis/no-python-shim": {
-      "count": 3
-    }
-  },
   "apps/core/src/llm/parametres.ts": {
     "elpis/no-python-shim": {
       "count": 1
@@ -669,7 +659,7 @@
   },
   "apps/core/src/llm/providers/decouverte.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 1
     }
   },
   "apps/core/src/llm/providers/llama-flux.ts": {

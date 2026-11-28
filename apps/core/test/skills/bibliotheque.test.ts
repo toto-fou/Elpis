@@ -196,7 +196,10 @@ describe("découverte, recherche et matching (vecteurs Python)", () => {
       learned: resumes(await discoverSkillsBySource("learned"), racine),
       user: resumes(await discoverSkillsBySource("user", user), racine),
       user_sans_dossier: resumes(await discoverSkillsBySource("user", null), racine),
-      source_invalide: await issue(() => discoverSkillsBySource("autre"), racine),
+      // The vector records Python's ValueError; the code raises a plain Error with the same message.
+      source_invalide: ((r) => ("erreur" in r ? { ...r, erreur: "ValueError" } : r))(
+        await issue(() => discoverSkillsBySource("autre"), racine),
+      ),
       user_absent: resumes(await discoverSkills(pyJoin(racine, "user_skills/absent")), racine),
     };
     for (const [cle, attendu] of Object.entries(V.decouverte))

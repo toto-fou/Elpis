@@ -53,7 +53,7 @@ export function preparerSuivi(
   if (cur === null || !runId || cur["run_id"] !== runId) throw new HttpError(404, "run_not_found");
   let fromSeq: number;
   try {
-    fromSeq = Math.max(0, intPy(veritePy(from) ? from : 0));
+    fromSeq = Math.max(0, intPy(from ? from : 0));
   } catch {
     fromSeq = 0;
   }

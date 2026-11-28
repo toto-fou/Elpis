@@ -336,7 +336,7 @@ export class RunJournal {
   /** Écrit `run_end` et la marque de fin ; idempotent. */
   async close(status = "done"): Promise<void> {
     if (!this.ok || this.closed) return;
-    this.append({ type: "run_end", status: texteOu(status, "done") });
+    this.append({ type: "run_end", status: status || "done" });
     this.closed = true;
     if (this.boucle !== null) {
       this.reveil.set();

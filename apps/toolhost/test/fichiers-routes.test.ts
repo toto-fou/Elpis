@@ -266,6 +266,23 @@ describe.skipIf(!PYTHON)("routes de fichiers de l'hôte TS (agent Python réel)"
     expect((await appel("POST", "/api/sandbox/save", { path: "x", content_b64: "@@" })).json()).toEqual({
       detail: "content_b64 invalide",
     });
+    expect(
+      (await appel("POST", "/api/sandbox/save", { path: "x", content: "", expected_sha256: "zz" })).json(),
+    ).toEqual({
+      detail: "expected_sha256 invalide (64 caractères hexadécimaux)",
+    });
+    expect(
+      (await appel("POST", "/api/sandbox/save", { path: "x", content: "", expected_sha256: 5 })).json(),
+    ).toEqual({
+      detail: [
+        {
+          type: "invalid_type",
+          loc: ["body", "expected_sha256"],
+          msg: "type invalide (texte attendu)",
+          input: null,
+        },
+      ],
+    });
     expect((await appel("POST", "/api/sandbox/save", { path: "../x", content: "x" })).statusCode).toBe(403);
     expect((await appel("POST", "/api/sandbox/save", { content: "x" })).json()).toEqual({
       detail: [{ type: "invalid_type", loc: ["body", "path"], msg: "champ requis", input: null }],

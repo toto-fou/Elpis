@@ -298,7 +298,7 @@ describe.skipIf(!PYTHON)("fs tools: codecs and the since filter", () => {
     const s = await session("fs");
     try {
       const text = (await s.call("list_files", { path: ".", since: "1735689600" })).text;
-      expect(text).toMatch(/"since_cutoff": ?1735689600\.0[,}]/u);
+      expect(text).toMatch(/"since_cutoff": ?1735689600[,}]/u);
     } finally {
       await s.close();
     }

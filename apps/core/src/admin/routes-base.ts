@@ -4,7 +4,14 @@ import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { ErreurPython, estDict, HttpError, intPy, strPy, veritePy } from "@elpis/common";
-import { config, configFile, configFileOf, configView, DB_BACKENDS_RETIRED, dbPassword } from "@elpis/config";
+import {
+  config,
+  configFile,
+  configView,
+  parseConfigFile,
+  DB_BACKENDS_RETIRED,
+  dbPassword,
+} from "@elpis/config";
 import { infoBase } from "@elpis/db";
 import type { Base } from "@elpis/db";
 
@@ -49,7 +56,7 @@ export function saved(env: NodeJS.ProcessEnv = process.env): Dict {
   const rawPending = estDict(stored) && Object.hasOwn(stored, "pending") ? stored["pending"] : undefined;
   let pending =
     estDict(rawPending) && Object.keys(rawPending).length > 0
-      ? configFileOf({ database: rawPending }).database
+      ? parseConfigFile({ database: rawPending }).file.database
       : null;
   if (pending !== null && DB_BACKENDS_RETIRED.includes(pending.backend.trim().toLowerCase())) pending = null;
   const db = pending ?? configFile().database;

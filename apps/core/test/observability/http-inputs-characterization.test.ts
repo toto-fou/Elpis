@@ -57,6 +57,19 @@ const BODY_FORMS = {
   notUtf8: Buffer.from([0x7b, 0x22, 0x61, 0x22, 0x3a, 0x22, 0xff, 0x22, 0x7d]),
 } as const;
 
+const UNREADABLE = [400, { detail: "Corps JSON invalide." }];
+const issue = (type: string, loc: readonly (string | number)[], msg: string) => [
+  422,
+  { detail: [{ type, loc: ["body", ...loc], msg, input: null }] },
+];
+const invalid = (loc: readonly (string | number)[], msg: string) => issue("invalid_type", loc, msg);
+const REQUIRED_BODY = invalid([], "champ requis");
+const NOT_OBJECT = invalid([], "type invalide (objet attendu)");
+const TEXT = (...loc: (string | number)[]) => invalid(loc, "type invalide (texte attendu)");
+const BOOLEAN = (field: string) => invalid([field], "type invalide (booléen attendu)");
+const NUMBER = (field: string) => invalid([field], "type invalide (nombre attendu)");
+const NOT_ALLOWED = (field: string) => issue("invalid_value", [field], "valeur non permise");
+
 function storedConfig(): Record<string, Record<string, unknown>> {
   return JSON.parse(readFileSync(config.CONFIG_JSON_PATH, "utf-8")) as Record<
     string,
@@ -65,7 +78,7 @@ function storedConfig(): Record<string, Record<string, unknown>> {
 }
 
 describe("console metrics request forms", () => {
-  it("integer query parameters: Python integer text, out-of-range text, absent", async () => {
+  it("integer query parameters: ASCII digits only, out-of-range text, absent", async () => {
     expect(
       await statuses([
         "/api/admin/stats-dynamic?layout=1",
@@ -91,17 +104,17 @@ describe("console metrics request forms", () => {
       ]),
     ).toEqual({
       "/api/admin/stats-dynamic?layout=1": 200,
-      "/api/admin/stats-dynamic?layout=%2B1": 200,
-      "/api/admin/stats-dynamic?layout=%201": 200,
-      "/api/admin/stats-dynamic?layout=1.0": 200,
-      "/api/admin/stats-dynamic?layout=1_0": 200,
+      "/api/admin/stats-dynamic?layout=%2B1": 422,
+      "/api/admin/stats-dynamic?layout=%201": 422,
+      "/api/admin/stats-dynamic?layout=1.0": 422,
+      "/api/admin/stats-dynamic?layout=1_0": 422,
       "/api/admin/stats-dynamic?layout=1&scope_hours=abc": 422,
       "/api/admin/stats-dynamic?layout=1&scope_hours=": 422,
-      "/api/admin/stats-dynamic?layout=1&scope_hours=9007199254740993": 400,
+      "/api/admin/stats-dynamic?layout=1&scope_hours=9007199254740993": 422,
       "/api/admin/export-metrics?days=abc": 422,
       "/api/admin/export-metrics?days=7&target=bogus": 400,
       "/api/admin/report/daily/list?limit=abc": 422,
-      "/api/admin/report/daily/list?limit=%2B5": 200,
+      "/api/admin/report/daily/list?limit=%2B5": 422,
       "/api/admin/report/daily?date=1999-01-01": 404,
       "/api/admin/observability/tool-failures?hours=abc": 422,
       "/api/admin/observability/tool-failures?status=bogus": 400,
@@ -129,16 +142,16 @@ describe("console metrics request forms", () => {
     expect(got).toEqual({
       absent: [200, true],
       empty: [200, true],
-      null: [200, true],
-      emptyList: [200, true],
-      list: [500, "Internal Server Error"],
-      truncated: [200, true],
-      notUtf8: [200, true],
+      null: NOT_OBJECT,
+      emptyList: NOT_OBJECT,
+      list: NOT_OBJECT,
+      truncated: UNREADABLE,
+      notUtf8: UNREADABLE,
       revoke: [200, false],
-      actionEmpty: [200, true],
-      actionNull: [200, true],
-      actionNumber: [400, { detail: "Action inconnue" }],
-      actionOther: [400, { detail: "Action inconnue" }],
+      actionEmpty: NOT_ALLOWED("action"),
+      actionNull: NOT_ALLOWED("action"),
+      actionNumber: NOT_ALLOWED("action"),
+      actionOther: NOT_ALLOWED("action"),
     });
     expect(typeof storedConfig()["metrics"]?.["scrape_token"]).toBe("string");
   });
@@ -164,24 +177,24 @@ describe("console metrics request forms", () => {
       got[name] = status === 200 ? [200, (reply as { dry_run: boolean }).dry_run] : [status, reply];
     }
     expect(got).toEqual({
-      absent: [400, { detail: "Aucune cible : précisez « targets »" }],
-      empty: [400, { detail: "Aucune cible : précisez « targets »" }],
-      null: [400, { detail: "Corps JSON attendu" }],
-      emptyList: [400, { detail: "Corps JSON attendu" }],
-      list: [400, { detail: "Corps JSON attendu" }],
-      truncated: [400, { detail: "Aucune cible : précisez « targets »" }],
-      notUtf8: [400, { detail: "Aucune cible : précisez « targets »" }],
-      targetsText: [400, { detail: "Aucune cible : précisez « targets »" }],
+      absent: REQUIRED_BODY,
+      empty: REQUIRED_BODY,
+      null: NOT_OBJECT,
+      emptyList: NOT_OBJECT,
+      list: NOT_OBJECT,
+      truncated: UNREADABLE,
+      notUtf8: UNREADABLE,
+      targetsText: invalid(["targets"], "type invalide (liste attendu)"),
       targetsEmpty: [400, { detail: "Aucune cible : précisez « targets »" }],
-      targetObject: [500, "Internal Server Error"],
-      targetUnknown: [400, { detail: "Cible inconnue : x, 5" }],
+      targetObject: TEXT("targets", 0),
+      targetUnknown: TEXT("targets", 1),
       dryRunDefault: [200, true],
-      dryRunZero: [200, false],
-      dryRunText: [200, true],
-      fromText: [400, { detail: "Bornes temporelles invalides" }],
-      fromNumericText: [200, true],
-      fromTrue: [200, true],
-      eventTypeNumber: [200, true],
+      dryRunZero: BOOLEAN("dry_run"),
+      dryRunText: BOOLEAN("dry_run"),
+      fromText: NUMBER("from"),
+      fromNumericText: NUMBER("from"),
+      fromTrue: NUMBER("from"),
+      eventTypeNumber: TEXT("event_types", 0),
     });
   });
 
@@ -199,19 +212,19 @@ describe("console metrics request forms", () => {
       got[name] = status === 200 ? [200, (reply as { enabled: boolean }).enabled] : [status, reply];
     }
     expect(got).toEqual({
-      absent: [400, { detail: "Corps JSON invalide : Expecting value: line 1 column 1 (char 0)" }],
-      empty: [400, { detail: "Corps JSON invalide : Expecting value: line 1 column 1 (char 0)" }],
-      null: [200, false],
-      emptyList: [200, false],
-      list: [500, "Internal Server Error"],
-      truncated: [400, { detail: "Corps JSON invalide : Expecting value: line 1 column 6 (char 5)" }],
-      notUtf8: [500, "Internal Server Error"],
+      absent: REQUIRED_BODY,
+      empty: REQUIRED_BODY,
+      null: NOT_OBJECT,
+      emptyList: NOT_OBJECT,
+      list: NOT_OBJECT,
+      truncated: UNREADABLE,
+      notUtf8: UNREADABLE,
       emptyObject: [200, false],
       enabledTrue: [200, true],
-      enabledOne: [200, true],
-      enabledText: [200, true],
-      enabledNull: [200, false],
+      enabledOne: BOOLEAN("enabled"),
+      enabledText: BOOLEAN("enabled"),
+      enabledNull: BOOLEAN("enabled"),
     });
-    expect(storedConfig()["maintenance"]?.["daily_digest_enabled"]).toBe(false);
+    expect(storedConfig()["maintenance"]?.["daily_digest_enabled"]).toBe(true);
   });
 });

@@ -5,17 +5,7 @@ import "../moteur-environnement";
 import { describe, expect, it, vi } from "vitest";
 
 import { llamaChatWithToolsStream } from "../../src/loop/flux-llm";
-import type * as Tokens from "../../src/context/tokens";
-import type * as Categories from "../../src/tools/categories";
-import type * as Config from "@elpis/config";
 import type { Dict } from "@elpis/common";
-import type * as Constantes from "../../src/llm/constantes";
-import type * as Capacites from "../../src/llm/providers/llama-capacites";
-import type * as OpenaiCompat from "../../src/llm/providers/openai-compat";
-import type * as Modeles from "../../src/llm/modeles";
-import type * as Parametres from "../../src/llm/parametres";
-import type * as Sante from "../../src/llm/sante";
-import type * as LlamaHttp from "../../src/llm/llama-http";
 import { rejouer } from "./harnais-boucle";
 import type { EtatHarnais } from "./harnais-boucle";
 
@@ -28,67 +18,23 @@ const etat = vi.hoisted(() => ({
 }));
 
 vi.mock("../../src/llm/sante", async (orig) => ({
-  ...(await orig<typeof Sante>()),
+  ...(await orig<Record<string, unknown>>()),
   verifyLlmAvailability: async () => undefined,
 }));
 vi.mock("../../src/llm/modeles", async (orig) => ({
-  ...(await orig<typeof Modeles>()),
+  ...(await orig<Record<string, unknown>>()),
   getModelContextSize: async () => etat.ctx,
 }));
 vi.mock("../../src/llm/parametres", async (orig) => ({
-  ...(await orig<typeof Parametres>()),
+  ...(await orig<Record<string, unknown>>()),
   resolveSampling: async () => ({}),
 }));
 vi.mock("../../src/llm/constantes", async (orig) => ({
-  ...(await orig<typeof Constantes>()),
+  ...(await orig<Record<string, unknown>>()),
   resolveSlotIdAsync: async () => -1,
 }));
-vi.mock("../../src/llm/providers/llama-capacites", async (orig) => {
-  const reel = await orig<typeof Capacites>();
-  return { ...reel, engineCaps: async () => reel.UNKNOWN };
-});
-vi.mock("../../src/llm/llama-http", async (orig) => ({
-  ...(await orig<typeof LlamaHttp>()),
-  llamaPost: async () => ({ _status: 0, error: "indisponible (goldens)", error_type: "ConnectError" }),
-}));
-vi.mock("../../src/llm/providers/openai-compat", async (orig) => {
-  const reel = await orig<typeof OpenaiCompat>();
-  return {
-    ...reel,
-    endpoint: (t: Parameters<typeof reel.endpoint>[0]) => [
-      etat.client,
-      reel.chatCompletionsUrl(t),
-      reel.headers(t),
-    ],
-  };
-});
-vi.mock("../../src/context/tokens", async (orig) => {
-  const reel = await orig<typeof Tokens>();
-  return {
-    ...reel,
-    noteRealUsage: (...a: Parameters<typeof reel.noteRealUsage>) =>
-      etat.ratioGele ? undefined : reel.noteRealUsage(...a),
-    countTokensForMessages: async (messages: readonly unknown[], ...reste: unknown[]) => {
-      if (!etat.comptageFactice) return reel.countTokensForMessages(messages, ...(reste as [null]));
-      let total = 0;
-      for (const m of messages) {
-        const c = (m as Dict)["content"];
-        if (typeof c === "string") total += Array.from(c).length;
-      }
-      return Math.max(1, Math.floor(total / 3));
-    },
-  };
-});
-vi.mock("../../src/tools/categories", async (orig) => {
-  const reel = await orig<typeof Categories>();
-  return {
-    ...reel,
-    categorize: (n: string | null | undefined) =>
-      etat.categories ? (etat.categories[n ?? ""] ?? "other") : reel.categorize(n),
-  };
-});
 vi.mock("@elpis/config", async (orig) => ({
-  ...(await orig<typeof Config>()),
+  ...(await orig<Record<string, unknown>>()),
   reloadCompressionConfigFromDisk: () => false,
 }));
 

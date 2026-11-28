@@ -709,7 +709,7 @@
   },
   "apps/core/src/loop/flux-llm.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 3
     }
   },
   "apps/core/src/loop/journal-llm.ts": {

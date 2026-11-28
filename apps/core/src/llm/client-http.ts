@@ -403,9 +403,19 @@ function contexteTls(autorites: readonly string[]): tls.SecureContext {
   return ctx;
 }
 
-/** Request body: compact JSON in UTF-8 (a non-finite number is written `null`, a lone surrogate as its escape). */
+/** The escape `JSON.stringify` writes for a lone surrogate (a well-formed pair is written as is), after an even run of backslashes. */
+const LONE_SURROGATE_ESCAPE = /(?<!\\)(?:\\\\)*\\ud[89a-f][0-9a-f]{2}/u;
+
+/** Request body: compact JSON in UTF-8 (a non-finite number is written `null`); a lone surrogate is refused, as UTF-8 cannot carry it. */
 export function corpsJsonSortant(valeur: unknown): Buffer {
-  return Buffer.from(JSON.stringify(valeur), "utf-8");
+  const texte = JSON.stringify(valeur);
+  if (LONE_SURROGATE_ESCAPE.test(texte))
+    throw new ErreurEncodage("'utf-8' codec can't encode character: surrogates not allowed");
+  return Buffer.from(texte, "utf-8");
+}
+
+export class ErreurEncodage extends Error {
+  override name = "UnicodeEncodeError";
 }
 
 /** `urlencode` (`quote_plus`) des paramètres, ajoutés à l'URL comme httpx. */

@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 
 import { ErreurPython, intPy, isErrno, journalDe, reprPy, veritePy, warnThrottled } from "@elpis/common";
 import type { FabriqueJournal } from "@elpis/common";
-import { config, configView, DB_BACKENDS_RETIRED, dbPassword, retiredBackendMessage } from "@elpis/config";
+import { config, configFile, DB_BACKENDS_RETIRED, dbPassword, retiredBackendMessage } from "@elpis/config";
 import { VerrouFichier, VerrouOccupe } from "@elpis/locks";
 
 import type { Base } from "./base";
@@ -39,23 +39,20 @@ export function reglagesBase(): ReglagesBase {
   };
 }
 
+/** `generation` of the switchover flag, a whole number. */
 function entier(valeur: unknown): number {
   try {
     return intPy(veritePy(valeur) ? valeur : 0);
   } catch (e) {
     if (!(e instanceof ErreurPython)) throw e;
-    warnThrottled("db: generation in config.json is not an integer, taken as 0", e);
+    warnThrottled("db: generation of the switchover flag is not an integer, taken as 0", e);
     return 0;
   }
 }
 
 /** Génération publiée : `database.generation` de config.json, ou celle du drapeau de bascule s'il est marqué publié. */
 export function generationPubliee(): number {
-  const section = configView()["database"];
-  const depuisConfig =
-    section !== null && typeof section === "object" && !Array.isArray(section)
-      ? entier((section as Record<string, unknown>)["generation"])
-      : 0;
+  const depuisConfig = configFile().database.generation;
   let depuisDrapeau = 0;
   try {
     const drapeau = JSON.parse(

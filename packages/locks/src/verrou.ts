@@ -212,7 +212,8 @@ export interface EtatFichier {
   interdit: boolean;
 }
 
-function estEntierPy(x: unknown): boolean {
+/** A whole number, as a JSON number or a big integer. */
+function estEntier(x: unknown): boolean {
   return (typeof x === "number" && Number.isInteger(x)) || typeof x === "bigint";
 }
 
@@ -236,7 +237,7 @@ export function decoderContenu(brut: Uint8Array): Contenu | null {
   const o = d as Record<string, unknown>;
   const lire = (cle: string): unknown => (Object.hasOwn(o, cle) ? o[cle] : undefined);
   const v = lire("v");
-  if (!estEntierPy(v) || Number(v) !== VERSION) return null;
+  if (!estEntier(v) || Number(v) !== VERSION) return null;
   const pid = lire("pid");
   if (typeof pid !== "number" || !Number.isInteger(pid) || pid <= 0 || pid >= 2 ** 31) return null;
   const hote = lire("hote");

@@ -1,0 +1,27 @@
+// SPDX-License-Identifier: MIT
+/** apps/core/test/tools/mcp/error-outcomes.test.ts — the MCP client's URL helpers on an address that does not read: a neutral text, never a raise. */
+import { describe, expect, it } from "vitest";
+
+import { masquerAdresse, serviceJoignable, urlSansSecret } from "../../../src/tools/mcp/clients";
+
+describe("MCP client URL helpers", () => {
+  it("urlSansSecret drops credentials and query, and names an unreadable URL as such", () => {
+    expect(urlSansSecret("https://u:p@exemple.org:8443/mcp?token=abc")).toBe(
+      "https://exemple.org:8443/mcp?…",
+    );
+    for (const url of ["http://[::1", "http://a]b/", "http://[::1]x/"])
+      expect(urlSansSecret(url), url).toBe("(url illisible)");
+  });
+
+  it("masquerAdresse hides the address of a shared server in a message, also when the URL does not read", () => {
+    expect(masquerAdresse("échec sur https://exemple.org:8443/mcp", "https://exemple.org:8443/mcp")).toBe(
+      "échec sur (adresse masquée)",
+    );
+    expect(masquerAdresse("échec sur http://[::1", "http://[::1")).toBe("échec sur (adresse masquée)");
+  });
+
+  it("serviceJoignable answers false for an address that does not read", async () => {
+    for (const url of ["http://[::1", "http://h:abc/", "http://h:99999/"])
+      expect(await serviceJoignable(url, 50), url).toBe(false);
+  });
+});

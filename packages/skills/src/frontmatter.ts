@@ -9,10 +9,7 @@ import {
   trimStartChars,
   veritePy,
 } from "@elpis/common";
-import { integerFromText } from "@elpis/config";
-
-/** A decimal scalar written with ASCII digits; one beyond the range of a double reads as infinity, which the metadata then shows as null. */
-const DECIMAL_SCALAR = /^[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$/u;
+import { decimalFromText, integerFromText } from "@elpis/config";
 
 export { FlottantPy };
 
@@ -77,7 +74,8 @@ export function parseValue(raw: string): ValeurFrontmatter {
     return out;
   }
   if (r.includes(".") || bas.includes("e")) {
-    if (DECIMAL_SCALAR.test(r)) return new FlottantPy(Number(r));
+    const decimal = decimalFromText(r);
+    if (decimal !== undefined) return new FlottantPy(decimal);
   } else {
     const entier = integerFromText(r);
     if (entier !== undefined) return entier;

@@ -303,7 +303,9 @@ function completerConfig(brut: Noeud): ConfigAdmin {
   });
 
   const desktop = section(c, "desktop");
-  if (!Array.isArray(desktop["targets"])) desktop["targets"] = [];
+  // One machine written alone is a list of one, as the server reads it.
+  const targets = desktop["targets"];
+  if (!Array.isArray(targets)) desktop["targets"] = estObjet(targets) ? [targets] : [];
   completer(desktop, { screenshot_format: "png", screenshot_quality: 85 });
   return c as ConfigAdmin;
 }

@@ -259,11 +259,6 @@
       "count": 3
     }
   },
-  "apps/core/src/charts/moteur/spec.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/core/src/charts/routes.ts": {
     "elpis/no-python-shim": {
       "count": 2
@@ -306,7 +301,7 @@
   },
   "apps/core/src/cli/base.ts": {
     "elpis/no-python-shim": {
-      "count": 6
+      "count": 4
     }
   },
   "apps/core/src/cli/diagnostic.ts": {
@@ -649,7 +644,7 @@
   },
   "apps/core/src/memory/magasin.ts": {
     "elpis/no-python-shim": {
-      "count": 7
+      "count": 5
     }
   },
   "apps/core/src/memory/migration.ts": {
@@ -764,7 +759,7 @@
   },
   "apps/core/src/ops/restauration.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 2
     }
   },
   "apps/core/src/ops/sauvegarde-distante.ts": {
@@ -1579,11 +1574,6 @@
   "apps/core/test/faux-lan.ts": {
     "elpis/no-python-shim": {
       "count": 1
-    }
-  },
-  "apps/core/test/format-py.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
     }
   },
   "apps/core/test/git/garde.test.ts": {

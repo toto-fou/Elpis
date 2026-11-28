@@ -6,14 +6,12 @@ import { getUsernameById } from "@elpis/auth";
 import {
   ErreurPython,
   estDict,
-  getOu,
   getPy,
   HttpError,
-  intPy,
   iterExige,
-  nomTypePy,
   strPy,
   veritePy,
+  versFlottantPy,
   safeSlice,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
@@ -38,6 +36,8 @@ import {
   upsertChat,
   valeurSql,
 } from "./stockage";
+import type { StoredChat } from "./stockage";
+import type { ChatSummaryRow } from "./rows-schema";
 import { listSharedPrompts } from "./prompts";
 import {
   buildStateSystemMessage,
@@ -46,6 +46,7 @@ import {
 } from "../context/etat-compression";
 import { embedChartConfigs } from "../charts/incrustation";
 import { ecrireReglageRagChat, idsLisiblesRag, reglageRagDe } from "../rag/chat";
+import { contentParts, partText, roleOf, textContent } from "../context/history-message";
 import { journal } from "../journal";
 import type { Famille } from "../routes";
 import { utilisateur } from "../accounts/routes";
@@ -71,54 +72,36 @@ export interface DependancesChats {
   readonly reveilCoupe?: (uid: number, chatId: string) => Promise<boolean | null>;
 }
 
-/** `_content_len` : texte des messages (hors system et notice), une part non textuelle compte 1. */
-function longueurContenu(messages: unknown): number {
+/** `_content_len`: length of the text of the messages (system and notices aside), a part without text counting 1. */
+function longueurContenu(messages: readonly unknown[]): number {
   let total = 0;
-  for (const m of iterExige(messages)) {
-    if (!estDict(m)) continue;
-    const role = getOu(m, "role", null);
-    if (role === "system" || role === "notice") continue;
-    const c = getOu(m, "content", null);
-    if (typeof c === "string") total += c.length;
-    else if (Array.isArray(c)) {
-      for (const part of c) {
-        if (!estDict(part)) continue;
-        const t = getOu(part, "text", null);
-        total += typeof t === "string" ? t.length : 1;
-      }
-    }
+  for (const m of messages) {
+    if (!estDict(m) || roleOf(m) === "system" || m["role"] === "notice") continue;
+    const text = textContent(m);
+    if (text !== null) total += text.length;
+    for (const part of contentParts(m) ?? []) if (estDict(part)) total += partText(part)?.length ?? 1;
   }
   return total;
 }
 
 /** Le message system d'état de compression n'est jamais renvoyé par le client : repris de la version stockée. */
-function avecEtatCompression(existant: Dict, messages: unknown): unknown {
+function avecEtatCompression(existant: StoredChat, messages: unknown): unknown {
   try {
-    const stockes = getOu(existant, "messages", null);
-    const etat: unknown = extractCompressionState(iterExige(veritePy(stockes) ? stockes : []));
-    if (!estDict(etat)) return messages;
-    const champ = (cle: string, defaut: unknown): unknown => {
-      const v = getOu(etat, cle, null);
-      return veritePy(v) ? v : defaut;
-    };
-    const resume = champ("summary_xml", "");
-    if (typeof resume !== "string")
-      throw new ErreurPython("AttributeError", `'${nomTypePy(resume)}' object has no attribute 'strip'`);
-    if (!resume.trim()) return messages;
+    const etat = extractCompressionState(Array.isArray(existant.messages) ? existant.messages : []);
+    if (etat === null || !etat.summary_xml.trim()) return messages;
     return [
-      buildStateSystemMessage(
-        resume,
-        intPy(champ("round", 1)),
-        intPy(champ("covered_turns", 0)),
-        null,
-        strPy(champ("ledger_block", "")),
-      ),
+      buildStateSystemMessage(etat.summary_xml, etat.round || 1, etat.covered_turns, null, etat.ledger_block),
       ...stripSummaryMessages(iterExige(messages)),
     ];
   } catch (e) {
     log.warn({ err: e }, "[save-messages] carry-forward état compression échoué");
     return messages;
   }
+}
+
+/** A list row as the interface reads it: instants spelled as the Python core wrote them. */
+function spelledSummary(r: ChatSummaryRow): Dict {
+  return { id: r.id, title: r.title, updated_at: versFlottantPy(r.updated_at), archived: r.archived };
 }
 
 function ids(data: unknown): unknown[] {
@@ -144,7 +127,7 @@ export function creerFamilleChats(dep: DependancesChats): Famille {
           const { archived } = entrees(req, { query: { archived: py.int().defaut(0) } }).query;
           return reponseJsonPy(
             rep,
-            { items: await listChats(base, uid, archived) },
+            { items: (await listChats(base, uid, archived)).map(spelledSummary) },
             { "cache-control": "no-cache" },
           );
         },
@@ -160,7 +143,9 @@ export function creerFamilleChats(dep: DependancesChats): Famille {
             query: { q: py.str(), archived: py.int().defaut(0), deep: py.int().defaut(0) },
           }).query;
           if (!q) return { items: [] };
-          return reponseJsonPy(rep, { items: await searchChats(base, uid, q, archived, deep !== 0) });
+          return reponseJsonPy(rep, {
+            items: (await searchChats(base, uid, q, archived, deep !== 0)).map(spelledSummary),
+          });
         },
       },
       {
@@ -213,13 +198,14 @@ export function creerFamilleChats(dep: DependancesChats): Famille {
           const uid = utilisateur(req);
           const c = await getChat(base, uid, chatIdDe(req));
           if (!c) throw new HttpError(404, "chat not found");
-          const coupe = dep.reveilCoupe ? await dep.reveilCoupe(uid, String(c["id"])) : null;
-          if (coupe !== null) c["wake_disabled"] = coupe;
-          if ("rag" in c) {
-            const reglage = reglageRagDe(c["rag"]);
-            c["rag"] = { ...reglage, collections: await idsLisiblesRag(base, uid, reglage.collections) };
+          const answer: Dict = { ...c, updated_at: versFlottantPy(c.updated_at) };
+          const coupe = dep.reveilCoupe ? await dep.reveilCoupe(uid, c.id) : null;
+          if (coupe !== null) answer["wake_disabled"] = coupe;
+          if (c.rag !== undefined) {
+            const reglage = reglageRagDe(c.rag);
+            answer["rag"] = { ...reglage, collections: await idsLisiblesRag(base, uid, reglage.collections) };
           }
-          return reponseJsonPy(rep, c, SANS_CACHE_STRICT);
+          return reponseJsonPy(rep, answer, SANS_CACHE_STRICT);
         },
       },
       {
@@ -289,11 +275,9 @@ export function creerFamilleChats(dep: DependancesChats): Famille {
             );
             return { ok: true, skipped: "absent" };
           }
-          if (!veritePy(titre)) titre = getOu(existant, "title", TITRE_PAR_DEFAUT);
-          if (
-            Array.isArray(messages) &&
-            longueurContenu(messages) < longueurContenu(getOu(existant, "messages", []))
-          ) {
+          if (!veritePy(titre)) titre = existant.title;
+          const stored = Array.isArray(existant.messages) ? existant.messages : [];
+          if (Array.isArray(messages) && longueurContenu(messages) < longueurContenu(stored)) {
             log.info(
               `[save-messages] payload périmé ignoré pour chat=${safeSlice(chatId, 0, 12)} (contenu entrant plus court que le stocké) — garde anti-écrasement de la sauvegarde finale.`,
             );

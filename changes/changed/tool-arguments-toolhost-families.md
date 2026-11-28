@@ -1,0 +1,1 @@
+- The git, browser, office and skill_run tools read the arguments the model gives them through one schema per family: a number written as `"1_000"`, `true` for a number, an integer beyond 2^53, `"nan"` or `"inf"` is now refused with the common correction message.

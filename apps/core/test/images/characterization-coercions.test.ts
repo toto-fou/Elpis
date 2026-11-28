@@ -49,22 +49,22 @@ function lu(section: unknown, ...cles: string[]): unknown[] {
 }
 
 describe("image section: one key at a time", () => {
-  it("enabled: only the JSON true opens the engine", () => {
+  it("enabled: forms of the gate", () => {
     const forms: unknown[] = [true, false, "true", "yes", 1, 0, null, "", " true ", [], {}, "TRUE"];
     expect(tab(forms.map((v) => [v, ...lu({ enabled: v }, "enabled")]))).toMatchInlineSnapshot(`
       "
       true  ->  true
       false  ->  false
-      "true"  ->  false
-      "yes"  ->  false
-      1  ->  false
+      "true"  ->  true
+      "yes"  ->  true
+      1  ->  true
       0  ->  false
       null  ->  false
       ""  ->  false
-      " true "  ->  false
+      " true "  ->  true
       []  ->  false
       {}  ->  false
-      "TRUE"  ->  false
+      "TRUE"  ->  true
       "
     `);
   });
@@ -327,7 +327,7 @@ describe("image section: derived values", () => {
       "
       {"enabled":true,"url":"http://h"}  ->  true
       {"enabled":true}  ->  false
-      {"enabled":"true","url":"http://h"}  ->  false
+      {"enabled":"true","url":"http://h"}  ->  true
       {"url":"http://h"}  ->  false
       "
     `);

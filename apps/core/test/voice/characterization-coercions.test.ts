@@ -4,14 +4,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import type { Dict } from "@elpis/common";
 
-import {
-  confiance,
-  detailHttp,
-  listeModeles,
-  synthesize,
-  transcribe,
-  silenceWav,
-} from "../../src/voice/client";
+import { detailHttp, listeModeles, synthesize, transcribe, silenceWav } from "../../src/voice/client";
+import { readScores } from "../../src/voice/service-reply-schema";
 import { configVoix, drapeauxVoix } from "../../src/voice/config";
 import type { SttConfig, TtsConfig } from "../../src/voice/config";
 import { VoiceError } from "../../src/voice/erreurs";
@@ -39,7 +33,7 @@ function lu(voice: unknown, section: "stt" | "tts", ...cles: string[]): unknown[
 }
 
 describe("voice section: one key at a time", () => {
-  it("enabled: only the JSON true turns the voice on; an address is needed for each service", () => {
+  it("enabled: forms of the gate; an address is needed for each service", () => {
     const forms: unknown[] = [true, false, "true", "yes", 1, 0, null, "", [], {}];
     expect(
       tab(
@@ -54,9 +48,9 @@ describe("voice section: one key at a time", () => {
       "
       true  ->  true  ->  [true,true]
       false  ->  false  ->  [false,false]
-      "true"  ->  false  ->  [false,false]
-      "yes"  ->  false  ->  [false,false]
-      1  ->  false  ->  [false,false]
+      "true"  ->  true  ->  [true,true]
+      "yes"  ->  true  ->  [true,true]
+      1  ->  true  ->  [true,true]
       0  ->  false  ->  [false,false]
       null  ->  false  ->  [false,false]
       ""  ->  false  ->  [false,false]
@@ -554,7 +548,7 @@ describe("replies of the speech services", () => {
       { segments: [1, "x", null, []] },
       {},
     ];
-    expect(tab(forms.map((f) => [f, confiance(f)]))).toMatchInlineSnapshot(`
+    expect(tab(forms.map((f) => [f, readScores(f)]))).toMatchInlineSnapshot(`
       "
       {"segments":[{"avg_logprob":-0.5,"no_speech_prob":0.2}]}  ->  [-0.5,0.2]
       {"segments":[{"avg_logprob":true},{"avg_logprob":false}]}  ->  [null,null]

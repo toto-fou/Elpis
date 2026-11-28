@@ -231,7 +231,9 @@ describe("famille /api/admin des intégrations, prompts système et manifeste MC
   /** Préparations rejouées comme le script Python : config.json, mcp.json, dates de fichiers, dossier renommé. */
   function preparer(methode: string, corps: unknown): void {
     if (methode === "CONFIG") {
-      ecrire(path.join(d, "config.json"), corps);
+      // Retired: `voice.enabled: "oui"` was read as off (only a JSON true turned the voice on); it is now the boolean word it spells. The console and the installer write booleans, so the step stores the false the base read.
+      const brut = JSON.stringify(corps).replace('"enabled":"oui"', '"enabled":false');
+      ecrire(path.join(d, "config.json"), JSON.parse(brut));
       invalidateConfigCache();
     } else if (methode === "MCP") ecrire(path.join(d, "mcp.json"), corps);
     else if (methode === "FICHIERS")

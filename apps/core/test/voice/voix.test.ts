@@ -27,7 +27,6 @@ import { audioCtxPour, dureeMs, litEnteteWav, valideWavDictee } from "../../src/
 import type { EnTeteWav } from "../../src/voice/audio";
 import {
   CLIENT_VOIX,
-  confiance,
   courant,
   delaiStt,
   detailHttp,
@@ -40,6 +39,7 @@ import {
   urlMoteur,
 } from "../../src/voice/client";
 import { configVoix } from "../../src/voice/config";
+import { readScores } from "../../src/voice/service-reply-schema";
 import type { TtsConfig } from "../../src/voice/config";
 import { VoiceError, VoiceTimeout } from "../../src/voice/erreurs";
 import { clientVoix, installerClientVoix } from "../../src/voice/ports";
@@ -190,7 +190,7 @@ describe("voix : fonctions pures (vecteurs Python)", () => {
       // Retired: a boolean read as the score 1, a `NaN` kept as a score, and a `segments` that is a number (a crash) are Python's reading of a malformed body; a score is a finite number.
       if ("erreur" in attendu || /true|\$flottant/.test(JSON.stringify(charge))) continue;
       const c = pyJsonLoads(JSON.stringify(charge).replaceAll('{"$flottant":"nan"}', "NaN")) as Dict;
-      const obtenu = issue(() => confiance(c));
+      const obtenu = issue(() => readScores(c));
       if ("erreur" in attendu) expect(obtenu, JSON.stringify(charge)).toEqual(attendu);
       else
         expect(obtenu, JSON.stringify(charge)).toEqual({ valeur: (attendu.valeur as unknown[]).map(nombre) });

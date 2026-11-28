@@ -75,6 +75,11 @@ type V = Record<string, unknown>;
 /** Sections of the vectors whose keys are read differently, with the reason: Python's `float()`, `int()` and truthiness of a malformed value (a number written `1e3` or `2.5` as text, a boolean read as the count 1, `str()` of a number), or a list of groups that no longer opens the engine to everyone. */
 const RETIRED_CONFIG_KEYS = new Map<string, { keys: string[] }>([
   [
+    '{"enabled": "true", "provider": "OpenAI", "url": "http://oa/v1/", "max_concurrent": 4, "size_policy": "fixed"}',
+    { keys: ["enabled"] },
+  ],
+  ['{"enabled": 1, "provider": "bad", "max_concurrent": 9}', { keys: ["enabled"] }],
+  [
     '{"verify": "", "timeout_sec": "1e3", "keep_per_user": "2.5", "tool_max_calls": "x"}',
     { keys: ["timeout_sec", "keep_per_user", "tool_max_calls"] },
   ],

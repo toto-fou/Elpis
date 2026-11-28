@@ -888,13 +888,21 @@ describe("image section: the engine, its limits and who may generate", () => {
     for (const section of [null, "x", [], 5]) expect(image(section).file.image.max_n).toBe(4);
   });
 
-  it("enabled: only a JSON true opens the engine; every other form is off, traced unless it is false or unset", () => {
-    expect(keyOf("enabled", true).file.image.enabled).toBe(true);
-    for (const value of [false, null, undefined]) {
+  it("enabled: the boolean family (JSON booleans, 0/1, words); null is off, any other form is off and traced as restrictive", () => {
+    for (const [value, expected] of [
+      [true, true],
+      ["yes", true],
+      ["Oui", true],
+      [1, true],
+      [false, false],
+      ["no", false],
+      [0, false],
+      [null, false],
+    ] as const) {
       const r = keyOf("enabled", value);
-      expect([r.file.image.enabled, r.fallbacks]).toEqual([false, []]);
+      expect([r.file.image.enabled, r.fallbacks], JSON.stringify(value)).toEqual([expected, []]);
     }
-    for (const value of ["true", "yes", 1, "", " ", [], {}, "false"]) {
+    for (const value of ["", " ", [], {}, "maybe", 2]) {
       const r = keyOf("enabled", value);
       expect([r.file.image.enabled, r.fallbacks.map((f) => [f.path, f.restrictive])]).toEqual([
         false,
@@ -1050,9 +1058,16 @@ describe("voice section: the speech services and their limits", () => {
     });
   });
 
-  it("enabled: only a JSON true turns the voice on", () => {
-    expect(voice({ enabled: true }).file.voice.enabled).toBe(true);
-    for (const value of ["true", "yes", 1, "", [], "false"]) {
+  it("enabled: the boolean family; any other form turns the voice off, traced as restrictive", () => {
+    for (const [value, expected] of [
+      [true, true],
+      ["on", true],
+      [1, true],
+      ["off", false],
+      [null, false],
+    ] as const)
+      expect(voice({ enabled: value }).file.voice.enabled).toBe(expected);
+    for (const value of ["", [], "maybe"]) {
       const r = voice({ enabled: value });
       expect([r.file.voice.enabled, r.fallbacks.map((f) => [f.path, f.restrictive])]).toEqual([
         false,

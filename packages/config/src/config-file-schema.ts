@@ -578,6 +578,11 @@ const database = section({
 /** Default share of a sandbox quota one import may take, in percent. */
 export const SANDBOX_IMPORT_MAX_PCT_DEFAULT = 60;
 
+/** An AX site alias: text, or an integer written as a number; the key is the port it stands for. */
+const SITE_ALIAS = z.union([TEXT_FORM, z.number().refine(Number.isSafeInteger).transform(String)], {
+  error: "expected text",
+});
+
 const app = section({
   db_path: text("user_db/app.db"),
   max_recent_chats: int(100),
@@ -587,6 +592,10 @@ const app = section({
   cors_origins: originList(),
   session_secret: text(""),
   sandbox_import_max_pct: int(SANDBOX_IMPORT_MAX_PCT_DEFAULT),
+  /** Port to site name, for the AX memory; an entry that is null, blank or not text is no alias. */
+  ax_site_aliases: table(SITE_ALIAS),
+  /** AX memory: every IPv4 address stands for the same site (the port alone names it). */
+  ax_dedup_any_ip: flag(false),
   /** Megabytes a sandbox may hold when the account has no override; 0 or less is unlimited. */
   sandbox_quota_mb: int(5120),
   /** Folder of uploaded files, relative to the project root. */
@@ -599,6 +608,24 @@ const app = section({
     ax_memory_header: text("system_prompts/AX_MEMORY_HEADER.md"),
     compressor: text("system_prompts/COMPRESSOR_SYSTEM.md"),
   }),
+});
+
+/** The browser's local-network allowlist: a list of texts or text split on white space and commas. An element or a value of another form makes the list `UNREADABLE` (traced), which the browser reads as a list that matches nothing. */
+const ALLOWLIST_ERROR = "expected a list of texts or text";
+const ALLOWLIST_FORMS = z
+  .union(
+    [
+      TEXT_FORM.transform((s) => s.split(/[,\p{White_Space}]+/u).filter((entry) => entry !== "")),
+      z
+        .array(z.union([UNSET_ELEMENT, TEXT_FORM], { error: ALLOWLIST_ERROR }), { error: ALLOWLIST_ERROR })
+        .transform((items) => items.filter((item) => item !== null).map(trimWhiteSpace)),
+    ],
+    { error: ALLOWLIST_ERROR },
+  )
+  .default([]);
+
+const browser = section({
+  url_allowlist: unreadableMarked(z.preprocess(absentWhenUnset, ALLOWLIST_FORMS), ALLOWLIST_ERROR),
 });
 
 const maintenance = section({
@@ -757,6 +784,7 @@ export const configFileSchema = z.object({
   mcp,
   database,
   app,
+  browser,
   maintenance,
   backup,
   metrics,

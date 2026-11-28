@@ -8,6 +8,7 @@ import { join } from "node:path";
 
 import { adresseIpOuNul, brancherJournal, journalStderr } from "@elpis/common";
 import type { AdresseIp } from "@elpis/common";
+import { parseConfigFile } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
@@ -663,7 +664,11 @@ describe("browser destination verdicts", () => {
   ): Promise<unknown> => {
     const v = await jugeRelaisBac(
       () => ({ id: "web", mode: "bridge", ips: [], domains: [], ports: [], ...profile }) as never,
-      { allowlist, hote: host, resoudre: resolveHost },
+      {
+        allowlist: parseConfigFile({ browser: { url_allowlist: allowlist } }).file.browser.url_allowlist,
+        hote: host,
+        resoudre: resolveHost,
+      },
     )(name, port);
     return v.ok ? { ok: true, adresses: v.adresses } : { ok: false, motif: v.motif };
   };

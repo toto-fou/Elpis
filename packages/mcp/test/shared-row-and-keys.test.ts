@@ -1,0 +1,117 @@
+// SPDX-License-Identifier: MIT
+/** packages/mcp/test/shared-row-and-keys.test.ts — a stored shared-server row as both database engines return it, and the pool keys of real configurations. */
+import { describe, expect, it } from "vitest";
+
+import type { Base } from "@elpis/db";
+
+import { brancherCoffreMcp } from "../src";
+import { authFingerprint, makeKey } from "../src/pool";
+import { updateShared } from "../src/serveurs";
+import { readSharedRow } from "../src/shared-server-row-schema";
+import { forgetStoredServerWarnings } from "../src/stored-server-schema";
+import { capturerJournal, coffreSimule } from "./aides";
+
+const row = (over: Record<string, unknown>): Record<string, unknown> => ({
+  id: 3,
+  name: "Docs",
+  type: "http",
+  url: "https://docs.example/mcp",
+  command: "",
+  auth_mode: "bearer",
+  auth_user: "",
+  auth_enc: "",
+  enabled: 1,
+  created_at: 1.5,
+  updated_at: 2.5,
+  ...over,
+});
+
+describe("readSharedRow", () => {
+  const FORMS: [string, Record<string, unknown>, { id: number; enabled: boolean } | null][] = [
+    ["SQLite row", row({}), { id: 3, enabled: true }],
+    ["PostgreSQL ids as text", row({ id: "3", enabled: "1" }), { id: 3, enabled: true }],
+    ["big integers", row({ id: 3n, enabled: 0n }), { id: 3, enabled: false }],
+    ["disabled", row({ enabled: 0 }), { id: 3, enabled: false }],
+    ["nulls in text columns", row({ name: null, auth_enc: null }), { id: 3, enabled: true }],
+    ["column of a database not migrated", { id: 3, name: "x", type: "sse" }, { id: 3, enabled: false }],
+    ["id as a fraction", row({ id: 3.5 }), null],
+    ["id as non-digit text", row({ id: "3x" }), null],
+    ["id absent", row({ id: undefined }), null],
+    ["enabled as a list", row({ enabled: [1] }), null],
+    ["name as a number", row({ name: 5 }), null],
+  ];
+  it.each(FORMS)("%s", (_label, raw, expected) => {
+    forgetStoredServerWarnings();
+    const r = readSharedRow(raw);
+    if (expected === null) expect(r).toBeNull();
+    else expect(r).toMatchObject(expected);
+  });
+
+  it("an unreadable row is traced by its id, never by a value", () => {
+    forgetStoredServerWarnings();
+    const log = capturerJournal();
+    expect(readSharedRow(row({ id: 7, name: ["secret-looking"] }))).toBeNull();
+    const lines = log.filter((l) => l.niveau === "warn").map((l) => l.message);
+    expect(lines.some((l) => l.includes("mcp_shared_servers/7") && !l.includes("secret-looking"))).toBe(true);
+  });
+});
+
+describe("pool keys of real configurations", () => {
+  const http = { type: "http", url: "https://a.example/mcp", headers: { "X-A": "1", "X-B": "2" } };
+  it("the same server twice shares its entry", () => {
+    expect(makeKey({ ...http })).toBe(makeKey({ ...http, headers: { ...http.headers } }));
+  });
+  it("the same URL with different secrets does not", () => {
+    expect(makeKey(http)).not.toBe(makeKey({ ...http, headers: { "X-A": "1", "X-B": "other" } }));
+    expect(makeKey(http)).not.toBe(makeKey({ type: "http", url: http.url }));
+    expect(authFingerprint({ basic_auth: "u:p" })).not.toBe(authFingerprint({ basic_auth: "u:q" }));
+  });
+  it("a different header order shares its entry", () => {
+    expect(makeKey(http)).toBe(makeKey({ ...http, headers: { "X-B": "2", "X-A": "1" } }));
+  });
+  it("another address or a trusted config gets its own entry", () => {
+    expect(makeKey(http)).not.toBe(makeKey({ ...http, url: "https://b.example/mcp" }));
+  });
+  it("stdio servers: the order of the filtered categories does not matter, the command does", () => {
+    const s = { type: "stdio", command: "npx srv", name: "n", filter_categories: ["b", "a"] };
+    expect(makeKey(s)).toBe(makeKey({ ...s, filter_categories: ["a", "b"] }));
+    expect(makeKey(s)).not.toBe(makeKey({ ...s, command: "npx other" }));
+  });
+});
+
+describe("updateShared on a row that cannot be read", () => {
+  it("keeps the row and its vault secret", async () => {
+    const sim = coffreSimule();
+    brancherCoffreMcp(sim.coffre);
+    try {
+      const secretId = await sim.coffre.ecrire(
+        {} as Base,
+        null,
+        "shared:3",
+        { auth: "t", headers: [], env: [] },
+        null,
+        {
+          userId: null,
+          username: null,
+        },
+      );
+      const unreadable = row({ id: 3, enabled: [1], secret_id: secretId });
+      const sql: string[] = [];
+      const base = {
+        ecriture: async (fn: (x: unknown) => Promise<boolean>) =>
+          fn({
+            get: async () => unreadable,
+            run: async (q: string) => {
+              sql.push(q);
+              return { changes: 1 };
+            },
+          }),
+      } as unknown as Base;
+      await updateShared(base, 3, { name: "renamed" }, { userId: null, username: null });
+      expect(sim.secrets.has(secretId)).toBe(true);
+      expect(sql.join(" ")).not.toMatch(/secret_id|auth_enc|headers_enc|env_enc/u);
+    } finally {
+      brancherCoffreMcp(null);
+    }
+  });
+});

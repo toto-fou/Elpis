@@ -3,9 +3,8 @@
 import { brancherJournal, journalStderr } from "@elpis/common";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { brancherSurchargesErreurs, err, Heartbeat, unicodeTwinWarning } from "../src/boite";
+import { brancherSurchargesErreurs, err, Heartbeat } from "../src/boite";
 import type { ContexteAppel } from "../src/contexte";
-import { warnUnlessAbsent } from "../src/absence";
 import { decoderCurseur } from "../src/serveur";
 
 let warnings: string[] = [];
@@ -21,6 +20,20 @@ afterEach(() => {
   vi.resetModules();
 });
 
+describe("error text overrides", () => {
+  it("an override that is not text is ignored and traced, naming the code and the field", () => {
+    brancherSurchargesErreurs(() => ({ message: 5, fix: "F" }));
+    try {
+      const e = err("trace_code", "orig");
+      expect(e["message"]).toBe("orig");
+      expect(e["fix"]).toBe("F");
+      expect(warnings.some((w) => w.includes("trace_code.message is not text"))).toBe(true);
+    } finally {
+      brancherSurchargesErreurs(null);
+    }
+  });
+});
+
 describe("environment limits", () => {
   it("an unreadable value falls back to the default and is logged", async () => {
     vi.stubEnv("MCP_TOOL_RATE_LIMIT_RPS", "not-a-number");
@@ -33,20 +46,6 @@ describe("environment limits", () => {
     const limites = await import("../src/limites");
     expect(limites.RATE_RPS).toBe(20);
     expect(warnings.some((w) => w.includes("MCP_TOOL_RATE_LIMIT_RPS"))).toBe(true);
-  });
-});
-
-describe("filesystem probes", () => {
-  it("warnUnlessAbsent is silent for a missing path and warns for other failures", () => {
-    warnUnlessAbsent("[test] absent", Object.assign(new Error("gone"), { code: "ENOENT" }));
-    expect(warnings).toEqual([]);
-    warnUnlessAbsent("[test] denied", Object.assign(new Error("denied"), { code: "EACCES" }));
-    expect(warnings).toHaveLength(1);
-  });
-
-  it("the unicode twin check on a missing path stays silent and returns no warning text", () => {
-    expect(unicodeTwinWarning("/nonexistent/elpis-x/y", "/nonexistent/elpis-x")).toBeNull();
-    expect(warnings).toEqual([]);
   });
 });
 

@@ -89,7 +89,7 @@ export async function listNotifications(
   return readRows(notificationRowSchema, lignes).map(toResponse);
 }
 
-/** Ne garde que les `keep` plus récentes d'une source (`refType`/`refId`) du compte ; `keep` ≤ 0 : rien. */
+/** Keeps only the `keep` most recent notifications of one source (`refType`/`refId`) of the account; `keep` ≤ 0 removes nothing. */
 export async function pruneRefNotifications(
   x: Executeur,
   ownerUserId: number,

@@ -81,7 +81,7 @@ import type { Acces, DefinitionRoute, Famille, Traitement } from "../routes";
 import { corpsJsonValeurs, entrees, py, reponseJsonPy } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 
-export interface DependancesAdminConfig {
+interface DependancesAdminConfig {
   readonly journal: Journal;
   /** `close_endpoint_client` du compresseur (client HTTP recréé avec la nouvelle adresse). */
   readonly fermerClientCompression?: () => Promise<void>;

@@ -54,7 +54,7 @@ import type { DefinitionRoute, Famille, Traitement } from "../routes";
 import { corpsJsonValeurs, entrees, nonFinisEnNul, py } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 
-export interface DependancesAdminIntegrations {
+interface DependancesAdminIntegrations {
   readonly journal: Journal;
 }
 

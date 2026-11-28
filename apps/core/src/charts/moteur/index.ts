@@ -31,12 +31,7 @@ function empreinte(session: string, args: unknown): string {
 }
 
 /** `_refus` : note un refus ; au 2e envoi identique, le dit en toutes lettres (partagé avec les outils Office). */
-export function refus(
-  session: string | null | undefined,
-  args: unknown,
-  out: Dict,
-  nextAction?: string,
-): Dict {
+function refus(session: string | null | undefined, args: unknown, out: Dict, nextAction?: string): Dict {
   if (!session) return out;
   const k = empreinte(session, args);
   const n = (REFUS.get(k) ?? 0) + 1;
@@ -61,7 +56,7 @@ export function refus(
 }
 
 /** Résultat d'un appel : retour pour le modèle, option ECharts (null si refus) et type tracé. */
-export type ResultatGraphique = [Dict, Opt | null, string | null];
+type ResultatGraphique = [Dict, Opt | null, string | null];
 
 /** `run_chart` : exécute un appel ; le retour d'échec suit l'enveloppe d'Elpis (`ok/error/message/fix`) complétée de `example`. */
 export function runChart(

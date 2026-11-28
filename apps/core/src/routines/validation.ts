@@ -31,7 +31,7 @@ import { KEEP_MAX, NOTIFY_ON_VALUES } from "./rows-schema";
 
 const log = journal("routines");
 
-export const SKILLS_MAX = 12;
+const SKILLS_MAX = 12;
 export const PROMPT_MAX = 200_000;
 
 /** `_req_str` : absent ou `null` → "", autre chose qu'une chaîne → 400, bornée en points de code. */
@@ -50,14 +50,14 @@ export function reqStr(data: Dict, cle: string, max = 0): string {
 }
 
 /** `raw in (None, "", 0, "0")` en égalité Python (False et 0.0 valent 0). */
-export function idVide(v: unknown): boolean {
+function idVide(v: unknown): boolean {
   if (v === undefined || v === null || v === "" || v === "0" || v === false) return true;
   if (v instanceof FlottantPy) return v.valeur === 0;
   return v === 0;
 }
 
 /** `int(x)` d'un champ du corps : TypeError/ValueError → 400 `message` ; OverflowError ou au-delà de 2^53 → 400 « Paramètre hors bornes. » (E19). */
-export function entierCorps(v: unknown, message: string): number {
+function entierCorps(v: unknown, message: string): number {
   let n: number;
   try {
     n = intPy(v);
@@ -69,7 +69,7 @@ export function entierCorps(v: unknown, message: string): number {
   return n;
 }
 
-export async function skillsConnus(uid: number): Promise<Set<string> | null> {
+async function skillsConnus(uid: number): Promise<Set<string> | null> {
   let specs;
   try {
     specs = await discoverSkills(await userSkillsDir(uid), { includeLearned: false });

@@ -34,7 +34,7 @@ import { acteurDe } from "../secrets/routes";
 import { repondreAnnote } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 
-export interface DependancesAdminImages {
+interface DependancesAdminImages {
   readonly base: Base;
 }
 

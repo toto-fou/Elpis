@@ -63,7 +63,7 @@ const SANS_CACHE_STRICT = {
   expires: "0",
 };
 
-export interface DependancesChats {
+interface DependancesChats {
   readonly base: Base;
   readonly logMetric?: (nom: string, valeur: number, etiquettes: Record<string, unknown>) => void;
   /** `is_generation_active` : un run tient ce chat et le persiste lui-même (B1-20b) ; absent = faux. */

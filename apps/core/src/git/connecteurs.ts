@@ -78,7 +78,7 @@ export function contexteUtilisateur(acteur: Acteur): ContexteGit {
 }
 
 /** Provenance d'un jeton qu'aucun humain n'a saisi : le fichier `/work/.git-credentials.json` du bac, que l'agent peut écrire. */
-export type SourceJeton = "sandbox-file";
+type SourceJeton = "sandbox-file";
 
 /** Public columns of an account (never the token nor the vault reference); dates are floats, as the list returns them. */
 function colonnes(l: LigneConnecteur): Dict {

@@ -95,7 +95,7 @@ const CLOTURE_S = 10.0;
 const monotone = (): number => performance.now() / 1000;
 const court = (s: string): string => Array.from(s).slice(0, 12).join("");
 
-export interface OptionsAdmission {
+interface OptionsAdmission {
   readonly model: string | null;
   readonly target: LlmTarget;
   readonly signal: AbortSignal;
@@ -354,7 +354,7 @@ async function cloturerRun(
   }
 }
 
-export interface DependancesExecution {
+interface DependancesExecution {
   readonly base: Base;
 }
 

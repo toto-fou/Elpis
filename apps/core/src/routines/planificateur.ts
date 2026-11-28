@@ -115,7 +115,7 @@ export const TICK_SECONDS = 60;
 export const HEARTBEAT_SECONDS = 60;
 export const RECONCILE_EVERY_TICKS = 5;
 export const ORPHAN_STALE_AFTER_S = 300.0;
-export const DRAIN_TIMEOUT_S = 10.0;
+const DRAIN_TIMEOUT_S = 10.0;
 const HEARTBEAT_MAX_FAILURES = 3;
 const HEARTBEAT_OP_TIMEOUT_S = 10.0;
 const STATUTS_FIN = new Set(["ok", "error", "skipped", "cancelled"]);
@@ -131,7 +131,7 @@ export const REGLAGES = {
 };
 
 /** Identité de ce process dans les runs qu'il admet (diagnostic). */
-export const BOOT_ID = randomBytes(8).toString("hex");
+const BOOT_ID = randomBytes(8).toString("hex");
 
 /** `str(e)` de Python. */
 function texte(e: unknown): string {
@@ -353,7 +353,7 @@ export interface DependancesPlanificateur {
   readonly localReserve?: () => boolean;
 }
 
-export interface Lancement {
+interface Lancement {
   readonly trigger: string;
   readonly context?: string | null;
   readonly chainDepth?: number;

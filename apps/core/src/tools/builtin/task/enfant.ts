@@ -51,14 +51,14 @@ export interface Cadre {
 }
 
 /** Job d'un enfant en fond (posé à son inscription). */
-export interface Inscription {
+interface Inscription {
   jobId: string;
   runId: string;
   entree: Dict | null;
 }
 
 /** Points de reprise : mémoire après chaque lot d'outils fini, disque au plus toutes les `TASK_CHECKPOINT_S` s. */
-export interface PointsReprise {
+interface PointsReprise {
   resultats: number;
   dernierMs: number;
   minuterie: ReturnType<typeof setTimeout> | null;

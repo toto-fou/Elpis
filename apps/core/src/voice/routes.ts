@@ -47,7 +47,7 @@ export interface MoteurVoix {
   synthesize(texte: string, cfg: TtsConfig): Promise<[Uint8Array, string]>;
 }
 
-export interface DependancesVoix {
+interface DependancesVoix {
   readonly base: Executeur;
   readonly moteur?: MoteurVoix;
 }
@@ -62,7 +62,7 @@ export const REGLAGES_VOIX = {
 };
 
 /** Délai d'attente d'un créneau dépassé (`asyncio.TimeoutError`). */
-export class AttenteDepassee extends Error {
+class AttenteDepassee extends Error {
   override name = "TimeoutError";
 }
 

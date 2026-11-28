@@ -5,7 +5,7 @@ import type { Dict } from "@elpis/common";
 import { CHEMINS_SECRETS_CONFIG } from "@elpis/contracts";
 
 /** `_OWNED_PATHS` : un seul endpoint en est l'auteur, la valeur du disque gagne toujours. */
-export const OWNED_PATHS: readonly (readonly string[])[] = [
+const OWNED_PATHS: readonly (readonly string[])[] = [
   ["security", "https"],
   ["security", "session", "https_only"],
   ["security", "listen"],
@@ -21,7 +21,7 @@ export const OWNED_PATHS: readonly (readonly string[])[] = [
 ];
 
 /** `_PRESERVE_IF_ABSENT` : restaurées seulement si le formulaire ne les porte pas (ou les porte vides). */
-export const PRESERVE_IF_ABSENT: readonly (readonly string[])[] = [
+const PRESERVE_IF_ABSENT: readonly (readonly string[])[] = [
   ["llm", "compression"],
   ["llm", "scheduling_mode"],
   ["llm", "allowed_provider_types"],
@@ -123,7 +123,7 @@ const PROPRES_AU_TS: ReadonlySet<string> = new Set(["security.audit", "agents", 
 /** Parmi elles, celles que l'éditeur ne crée pas même sur un disque illisible (une réparation de config.json n'allume aucun fournisseur d'identité). */
 const JAMAIS_PAR_L_EDITEUR: ReadonlySet<string> = new Set(["auth"]);
 
-export const PROFONDEUR_MAX = 64;
+const PROFONDEUR_MAX = 64;
 
 /** Vrai si la valeur JSON s'imbrique de plus de `PROFONDEUR_MAX` niveaux (parcours sans récursion). */
 export function tropProfond(valeur: unknown): boolean {

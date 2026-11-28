@@ -2,7 +2,7 @@
 /** apps/core/src/context/tokens.ts — SEUL compteur de tokens : exact via la tokenisation du moteur de la cible (selon son profil), repli estimé (chars pondérés, ratio mesuré). */
 import { createHash } from "node:crypto";
 
-import { arrondiEntierPy, bestEffort, pyJsonDumps, utf8Remplace, estDict, safeSlice } from "@elpis/common";
+import { bestEffort, pyJsonDumps, utf8Remplace, estDict, safeSlice } from "@elpis/common";
 import { CHARS_PER_TOKEN, config } from "@elpis/config";
 import type { Dict } from "@elpis/common";
 
@@ -15,6 +15,7 @@ import {
   callArguments,
   callId,
   callName,
+  callsOf,
   contentParts,
   isImagePart,
   partText,
@@ -45,7 +46,7 @@ export function weightedLen(s: string | null | undefined): number {
   if (estAscii(s)) return s.length;
   const larges = s.match(WIDE_CHARS_RE)?.length ?? 0;
   if (larges === 0) return s.length;
-  return s.replace(WIDE_CHARS_RE, "").length + arrondiEntierPy(larges * WIDE_CHAR_WEIGHT);
+  return s.replace(WIDE_CHARS_RE, "").length + Math.round(larges * WIDE_CHAR_WEIGHT);
 }
 
 const RATIO_ALPHA = 0.3;
@@ -99,12 +100,6 @@ function reflexionRenvoyee(m: Dict): string {
   return reasoningContent(m) ?? "";
 }
 
-/** Calls of a message the counter reads: its list of calls, none for a malformed value. */
-function callsOf(m: unknown): readonly unknown[] {
-  const calls = toolCallsOf(m);
-  return Array.isArray(calls) ? calls : [];
-}
-
 /** Text arguments of a call; an object (older histories) or anything else counts as none. */
 function textArguments(tc: unknown): string {
   const args = callArguments(tc);
@@ -138,7 +133,7 @@ export function countImageBlocks(messages: readonly unknown[] | null | undefined
 }
 
 /** Forfait d'un bloc image (`CTX_IMAGE_TOKEN_COST`, plancher 256), relu à l'usage. */
-export function imageTokenCost(): number {
+function imageTokenCost(): number {
   return config.CTX_IMAGE_TOKEN_COST;
 }
 
@@ -165,8 +160,8 @@ export function toolPromptTokens(
     if (!estDict(m)) continue;
     if (roleOf(m) === "tool") n += estTokensMessageMeasured(m, modelId);
     else {
-      const calls = toolCallsOf(m);
-      if (Array.isArray(calls)) n += Math.trunc(payloadChars([{ tool_calls: calls }]) / ratio);
+      const calls = callsOf(m);
+      if (calls.length) n += Math.trunc(payloadChars([{ tool_calls: calls }]) / ratio);
     }
   }
   return n;

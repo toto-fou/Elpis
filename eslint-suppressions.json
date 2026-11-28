@@ -1252,7 +1252,7 @@
   },
   "apps/core/src/turn/evenements.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 2
     }
   },
   "apps/core/src/turn/execution.ts": {
@@ -1267,7 +1267,7 @@
   },
   "apps/core/src/turn/historique.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 2
     }
   },
   "apps/core/src/turn/image.ts": {
@@ -1277,7 +1277,7 @@
   },
   "apps/core/src/turn/journal-run.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 2
     }
   },
   "apps/core/src/turn/ndjson.ts": {
@@ -1292,12 +1292,12 @@
   },
   "apps/core/src/turn/persistance.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 2
     }
   },
   "apps/core/src/turn/preparation.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 4
     }
   },
   "apps/core/src/turn/suivi-run.ts": {
@@ -2134,22 +2134,7 @@
       "count": 2
     }
   },
-  "apps/core/test/turn/historique.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/core/test/turn/journal-run.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/core/test/turn/routes-compression.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/core/test/turn/routes-controle.test.ts": {
     "elpis/no-python-shim": {
       "count": 1
     }

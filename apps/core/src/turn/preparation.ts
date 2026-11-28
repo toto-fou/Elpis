@@ -5,7 +5,6 @@ import type { StoredSettings } from "@elpis/auth";
 import {
   bestEffortDetached,
   estDict,
-  FlottantPy,
   getOu,
   HttpError,
   intPy,
@@ -217,8 +216,7 @@ const EN_MONTHS = [
 ];
 const egal0 = (v: unknown): boolean =>
   v === null || v === undefined || v === "" || v === "0" || v === false || (nombre(v) ?? 1) === 0;
-const nombre = (v: unknown): number | null =>
-  typeof v === "number" ? v : v instanceof FlottantPy ? v.valeur : null;
+const nombre = (v: unknown): number | null => (typeof v === "number" ? v : null);
 
 /** Serveurs MCP actifs résolus CÔTÉ SERVEUR (jamais repris du client), secrets lus au coffre à chaque tour (une fois par tour : `cache`), catégories demandées gardées. */
 async function resoudreServeurs(

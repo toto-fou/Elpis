@@ -72,6 +72,21 @@ describe("integerFromText", () => {
   ])("untrimmed, %j reads as %j", (text, expected) => {
     expect(integerFromText(text, { trim: false })).toBe(expected);
   });
+
+  it.each<[string, "any" | "minus" | "none", number | undefined]>([
+    ["12", "none", 12],
+    [" 12 ", "none", 12],
+    ["+12", "none", undefined],
+    ["-12", "none", undefined],
+    ["-0", "none", undefined],
+    [" +1", "none", undefined],
+    ["12", "minus", 12],
+    ["-12", "minus", -12],
+    ["+12", "minus", undefined],
+    ["+12", "any", 12],
+  ])("%j with sign %s reads as %j", (text, sign, expected) => {
+    expect(integerFromText(text, { sign })).toBe(expected);
+  });
 });
 
 describe("decimalFromText", () => {
@@ -179,6 +194,10 @@ describe("proof over generated texts", () => {
       }
       const unbounded = integerFromText(text, { unbounded: true });
       if (unbounded !== undefined) expect(Number.isNaN(unbounded), text).toBe(false);
+      if (integerFromText(text, { sign: "none" }) !== undefined)
+        expect(trimWhiteSpace(text), text).toMatch(/^[0-9]+$/u);
+      if (integerFromText(text, { sign: "minus" }) !== undefined)
+        expect(trimWhiteSpace(text), text).toMatch(/^-?[0-9]+$/u);
     }
   });
 

@@ -23,6 +23,7 @@ import {
   poserCle,
   pyJsonLoadsOctets,
   veritePy,
+  integerFromText,
 } from "@elpis/common";
 import type { Dict, ErreurPydantic } from "@elpis/common";
 import { config } from "@elpis/config";
@@ -548,9 +549,8 @@ async function preControle(ctx: ContexteFichiers, q: FastifyRequest): Promise<Di
 /** `api_save_sandbox_file` : texte (ou binaire `content_b64`) écrit par l'agent sous les verrous du compte et du fichier, précondition revérifiée au remplacement. */
 async function sauvegarder(ctx: ContexteFichiers, q: FastifyRequest): Promise<Dict> {
   const uid = uidDe(q);
-  const longueurAnnoncee = /^\d+$/u.test(q.headers["content-length"] ?? "")
-    ? Number(q.headers["content-length"])
-    : 0;
+  const longueurAnnoncee =
+    integerFromText(q.headers["content-length"] ?? "", { trim: false, sign: "none", unbounded: true }) ?? 0;
   if (longueurAnnoncee > SAVE_MAX_BYTES * 2)
     throw new HttpError(413, `Contenu trop volumineux pour l'éditeur (${SAVE_MAX_BYTES / MIO} Mo max)`);
   const donnees = corps(q);

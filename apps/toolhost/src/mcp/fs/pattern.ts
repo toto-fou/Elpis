@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/fs/pattern.ts — model-supplied regex patterns: JavaScript regular expressions in Unicode mode, plus the Python spellings models write; Python-style replacement templates. */
+import { integerFromText } from "@elpis/common";
 
 /** Invalid pattern or template: a message the model can act on. */
 export class PatternError extends Error {
@@ -270,7 +271,8 @@ function namedReference(
   if (end < 0) throw new PatternError(`missing >, unterminated name at position ${i + 3}`);
   const name = repl.slice(i + 3, end);
   if (name === "") throw new PatternError(`missing group name at position ${i + 3}`);
-  if (/^[0-9]+$/u.test(name)) return [groupReference(Number(name), i + 3, p), end + 1];
+  const index = integerFromText(name, { trim: false, sign: "none", unbounded: true });
+  if (index !== undefined) return [groupReference(index, i + 3, p), end + 1];
   if (!p.names.includes(name)) throw new PatternError(`unknown group name '${name}'`);
   return [{ group: name }, end + 1];
 }

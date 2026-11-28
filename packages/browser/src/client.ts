@@ -4,7 +4,6 @@ import {
   estDict,
   estErreurPython,
   intPy,
-  pyJsonDumps,
   quotePy,
   strPy,
   veritePy,
@@ -143,10 +142,10 @@ export function budgetResultat(): number {
   return Math.max(4000, envInt(process.env, "PLAYWRIGHT_RESULT_BUDGET") ?? 24000);
 }
 
-/** Length of the result in the spelling the budget was set for (ASCII escapes, spaced separators), or `null` with a warning. */
+/** Length of the result as JSON text, or `null` with a warning. */
 function longueurJson(obj: unknown): number | null {
   try {
-    return pyJsonDumps(obj).length;
+    return JSON.stringify(obj).length;
   } catch (e) {
     warnNameOnly("[browser] result length not measured", e);
     return null;
@@ -174,7 +173,7 @@ export function clipResult(obj: unknown, strCap = 2000): unknown {
       ok: true,
       _truncated: true,
       note: "page result too large even after clipping — use level='lite', viewport_only=True, or a narrower selector/target",
-      partial: safeSlice(pyJsonDumps(rogne), 0, budget),
+      partial: safeSlice(JSON.stringify(rogne), 0, budget),
     };
   return rogne;
 }

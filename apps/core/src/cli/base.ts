@@ -4,15 +4,7 @@ import { writeFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { Writable } from "node:stream";
 
-import {
-  bestEffort,
-  ecrireSecret,
-  intPy,
-  modePartage,
-  nomTypePy,
-  pyJsonDumps,
-  versFlottantPy,
-} from "@elpis/common";
+import { bestEffort, ecrireSecret, intPy, modePartage, nomTypePy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import {
   config,
@@ -192,12 +184,9 @@ export function saisieMasquee(invite: string): Promise<string> {
   });
 }
 
-/** Rapport en JSON indenté comme `json.dumps(…, ensure_ascii=False, indent=2)` ; durées en flottants Python. */
+/** Report as JSON: compact on one line, or indented by `indent` spaces. */
 function json(d: Dict, indent?: number): string {
-  const copie: Dict = { ...d };
-  for (const k of ["connect_ms", "query_ms", "seconds"])
-    if (typeof copie[k] === "number") copie[k] = versFlottantPy(copie[k]);
-  return pyJsonDumps(copie, { ensureAscii: false, ...(indent === undefined ? {} : { indent }) });
+  return JSON.stringify(d, null, indent);
 }
 
 function message(e: unknown): string {

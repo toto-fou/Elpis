@@ -316,7 +316,7 @@
   },
   "apps/core/src/cli/base.ts": {
     "elpis/no-python-shim": {
-      "count": 8
+      "count": 6
     }
   },
   "apps/core/src/cli/diagnostic.ts": {
@@ -331,7 +331,7 @@
   },
   "apps/core/src/cli/lanceur.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 3
     }
   },
   "apps/core/src/cli/sauvegarde.ts": {

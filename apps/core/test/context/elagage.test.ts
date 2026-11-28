@@ -107,6 +107,13 @@ function avecCondenses(entree: readonly unknown[], sortie: readonly unknown[]): 
 // Écart voulu au Python : une sortie déjà marquée est sautée au lieu d'arrêter le parcours (le Python rendait [] ici).
 const SELECTIONS_MARQUES_EPARSES = new Set([4, 12, 13, 22, 39, 40]);
 
+// Python-only forms of the vectors, read natively: an id that is not text is no id (Python matched `True == 1`), a harness flag counts only when `true`, nothing writes `_pinned`, and a question content that is neither text, parts nor a number brings no Python spelling before the suffix.
+const KEYS_NON_TEXT_ID = new Set([4]);
+const EPHEMERAL_NOT_TRUE = new Set([2]);
+const SANITIZE_NON_TEXT_IDS = new Set([13]);
+const GROUPS_PINNED = new Set([7]);
+const SUFFIXES_PYTHON_SPELLING = new Set([8, 9, 12]);
+
 /** Vue rechargée : les sorties marquées portent leur condensé au lieu d'être nommées par `alreadyMarked`. */
 function rechargee(messages: readonly unknown[], deja: readonly string[]): unknown[] {
   return messages.map((m) =>
@@ -132,12 +139,15 @@ describe("fonctions pures", () => {
   });
 
   it("clés d'élagage, suffixes de question, éphémères", () => {
-    for (const [m, cle] of V.purs.cles) expect(P.pruneKey(m)).toBe(cle);
-    for (const [contenu, fusion, sigs] of V.purs.suffixes) {
-      expect(P.mergeUserSuffix(contenu, "<todo_status>x</todo_status>")).toStrictEqual(fusion);
+    for (const [i, [m, cle]] of V.purs.cles.entries())
+      if (!KEYS_NON_TEXT_ID.has(i)) expect(P.pruneKey(m)).toBe(cle);
+    for (const [i, [contenu, fusion, sigs]] of V.purs.suffixes.entries()) {
+      if (!SUFFIXES_PYTHON_SPELLING.has(i))
+        expect(P.mergeUserSuffix(contenu, "<todo_status>x</todo_status>")).toStrictEqual(fusion);
       expect([0, 3, 12].map((i) => P.userSuffixSig(i, contenu))).toStrictEqual(sigs);
     }
-    for (const [m, attendu] of V.purs.ephemeres) expect(P.isEphemeral(m)).toBe(attendu);
+    for (const [i, [m, attendu]] of V.purs.ephemeres.entries())
+      if (!EPHEMERAL_NOT_TRUE.has(i)) expect(P.isEphemeral(m)).toBe(attendu);
     expect(
       P.stripInternalKeys([
         { role: "user", _e: 1, content: "a" },
@@ -278,7 +288,8 @@ describe("fonctions pures", () => {
   });
 
   it("hygiène structurelle (idempotente)", () => {
-    for (const [entree, sortie] of V.purs.sanitize) {
+    for (const [i, [entree, sortie]] of V.purs.sanitize.entries()) {
+      if (SANITIZE_NON_TEXT_IDS.has(i)) continue;
       const attendu = deplier(entree, sortie);
       const vu = P.sanitizeMessageHistory(entree);
       expect(vu).toStrictEqual(attendu);
@@ -287,9 +298,10 @@ describe("fonctions pures", () => {
   });
 
   it("groupes atomiques, ancre de tâche, indices protégés, queue protégée", () => {
-    for (const g of V.purs.groupes) {
+    for (const [i, g] of V.purs.groupes.entries()) {
       expect(P.atomicGroups(g.messages)).toStrictEqual(g.groupes);
       expect(P.taskAnchorIndex(g.messages)).toBe(g.ancre);
+      if (GROUPS_PINNED.has(i)) continue;
       expect([...P.protectedIndices(g.messages)].sort((a, b) => a - b)).toStrictEqual(g.proteges);
       const lourds = g.messages.map(() => 10 ** 6);
       expect([...P.protectedIndices(g.messages, lourds, 1000)].sort((a, b) => a - b)).toStrictEqual(
@@ -297,6 +309,45 @@ describe("fonctions pures", () => {
       );
     }
     for (const [n, k] of V.purs.garde) expect(P.effectiveKeepRecent(n)).toBe(k);
+  });
+
+  it("Python-only forms of the vectors: ids that are not text, flags that are not true, Python spellings, _pinned", () => {
+    expect(V.purs.cles[4]![1]).toBe("7|1|a|a");
+    expect(P.pruneKey(V.purs.cles[4]![0])).toBe("|1|a|a");
+    expect(V.purs.ephemeres[2]).toStrictEqual([{ _ephemeral: 1 }, true]);
+    expect(P.isEphemeral(V.purs.ephemeres[2]![0])).toBe(false);
+    const spelled = [...SUFFIXES_PYTHON_SPELLING].map((i) => V.purs.suffixes[i]!);
+    expect(spelled.map(([, fusion]) => fusion)).toStrictEqual([
+      "True\n\n<todo_status>x</todo_status>",
+      "{'b': 1, 'a': 'é'}\n\n<todo_status>x</todo_status>",
+      "{'z': [1, {'y': None}]}\n\n<todo_status>x</todo_status>",
+    ]);
+    for (const [contenu] of spelled)
+      expect(P.mergeUserSuffix(contenu, "<todo_status>x</todo_status>")).toBe("<todo_status>x</todo_status>");
+    const [entree] = V.purs.sanitize[13]!;
+    expect(P.sanitizeMessageHistory(entree)).toStrictEqual([
+      entree[0],
+      {
+        role: "assistant",
+        content: null,
+        tool_calls: [
+          { id: "hist_1_0", type: "function", function: { name: "f", arguments: "{}" } },
+          { id: "hist_1_1", type: "function", function: { name: "g", arguments: "{}" } },
+        ],
+      },
+      { role: "tool", tool_call_id: "hist_1_0", content: "r1" },
+      { role: "tool", tool_call_id: "hist_1_1", content: "r0" },
+    ]);
+    const g = V.purs.groupes[7]!;
+    expect([g.proteges, g.proteges_lourde]).toStrictEqual([[0, 1], [1]]);
+    expect([...P.protectedIndices(g.messages)]).toStrictEqual([0]);
+    expect([
+      ...P.protectedIndices(
+        g.messages,
+        g.messages.map(() => 10 ** 6),
+        1000,
+      ),
+    ]).toStrictEqual([]);
   });
 });
 

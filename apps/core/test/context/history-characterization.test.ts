@@ -759,61 +759,61 @@ describe("invariants on a long history", () => {
 });
 
 // Outcomes of the code under test, written as literals.
+// An id that is not text reads as no id: the call is renamed and paired by position, its keys carry no id.
 const EXPECTED_IDS: Groups = [
   [
-    ["absent", "null", '""', "0", "0.0", "false", "[]", "{}"],
+    [
+      "absent",
+      "null",
+      '""',
+      "0",
+      "1",
+      "7",
+      "1.0",
+      "0.0",
+      "2^64",
+      "NaN",
+      "true",
+      "false",
+      "[]",
+      '["c1"]',
+      "{}",
+      '{"a": 1}',
+    ],
     '[{"role":"assistant","content":null,"tool_calls":[{"id":"hist_1_0","type":"function","function":FN}]},{"role":"tool","tool_call_id":"hist_1_0","content":"{\\"ok\\": true}"}] ¦ |12|{"ok": true}|{"ok": true} ¦ null ¦ [[0],[1,2]] ¦ [cleared: tool ok, 12 chars]',
   ],
   [
     ['"c1"'],
     '[{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":FN}]},{"role":"tool","tool_call_id":"c1","content":"{\\"ok\\": true}"}] ¦ c1|12|{"ok": true}|{"ok": true} ¦ @args|c1|2132 ¦ [[0],[1,2]] ¦ [cleared: write_file ok, path=a.txt, 12 chars]',
   ],
-  [
-    ["1"],
-    '[{"role":"assistant","content":null,"tool_calls":[{"id":1,"type":"function","function":FN}]},{"role":"tool","tool_call_id":1,"content":"{\\"ok\\": true}"}] ¦ 1|12|{"ok": true}|{"ok": true} ¦ @args|1|2132 ¦ [[0],[1,2]] ¦ [cleared: write_file ok, path=a.txt, 12 chars]',
-  ],
-  [
-    ["7"],
-    '[{"role":"assistant","content":null,"tool_calls":[{"id":7,"type":"function","function":FN}]},{"role":"tool","tool_call_id":7,"content":"{\\"ok\\": true}"}] ¦ 7|12|{"ok": true}|{"ok": true} ¦ @args|7|2132 ¦ [[0],[1,2]] ¦ [cleared: write_file ok, path=a.txt, 12 chars]',
-  ],
-  [
-    ["1.0"],
-    '[{"role":"assistant","content":null,"tool_calls":[{"id":1.0,"type":"function","function":FN}]},{"role":"tool","tool_call_id":1.0,"content":"{\\"ok\\": true}"}] ¦ 1.0|12|{"ok": true}|{"ok": true} ¦ @args|1.0|2132 ¦ [[0],[1,2]] ¦ [cleared: write_file ok, path=a.txt, 12 chars]',
-  ],
-  [
-    ["2^64"],
-    '[{"role":"assistant","content":null,"tool_calls":[{"id":18446744073709551616,"type":"function","function":FN}]},{"role":"tool","tool_call_id":18446744073709551616,"content":"{\\"ok\\": true}"}] ¦ 18446744073709551616|12|{"ok": true}|{"ok": true} ¦ @args|18446744073709551616|2132 ¦ [[0],[1,2]] ¦ [cleared: write_file ok, path=a.txt, 12 chars]',
-  ],
-  [
-    ["NaN"],
-    '<RangeError> ¦ nan|12|{"ok": true}|{"ok": true} ¦ @args|nan|2132 ¦ [[0],[1,2]] ¦ [cleared: write_file ok, path=a.txt, 12 chars]',
-  ],
-  [
-    ["true"],
-    '[{"role":"assistant","content":null,"tool_calls":[{"id":true,"type":"function","function":FN}]},{"role":"tool","tool_call_id":true,"content":"{\\"ok\\": true}"}] ¦ True|12|{"ok": true}|{"ok": true} ¦ @args|True|2132 ¦ [[0],[1,2]] ¦ [cleared: write_file ok, path=a.txt, 12 chars]',
-  ],
-  [
-    ['["c1"]'],
-    '[{"role":"assistant","content":""}] ¦ [\'c1\']|12|{"ok": true}|{"ok": true} ¦ @args|[\'c1\']|2132 ¦ [[0],[1],[2]] ¦ [cleared: tool ok, 12 chars]',
-  ],
-  [
-    ['{"a": 1}'],
-    '[{"role":"assistant","content":""}] ¦ {\'a\': 1}|12|{"ok": true}|{"ok": true} ¦ @args|{\'a\': 1}|2132 ¦ [[0],[1],[2]] ¦ [cleared: tool ok, 12 chars]',
-  ],
 ];
 
+// A result id that is not text reads as no id: the result joins the group of the call before it.
 const EXPECTED_RESULT_IDS: Groups = [
   [
-    ["absent", "null", '""', "0", "0.0", "false", "[]", "{}"],
+    [
+      "absent",
+      "null",
+      '""',
+      "0",
+      "1",
+      "7",
+      "1.0",
+      "0.0",
+      "2^64",
+      "NaN",
+      "true",
+      "false",
+      "[]",
+      '["c1"]',
+      "{}",
+      '{"a": 1}',
+    ],
     '[{"role":"assistant","content":""}] ¦ [[0],[1,2]] ¦ [cleared: tool ok, 1 chars]',
   ],
   [
     ['"c1"'],
     '[{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":FN}]},{"role":"tool","tool_call_id":"c1","content":"r"}] ¦ [[0],[1,2]] ¦ [cleared: write_file ok, path=a.txt, 1 chars]',
-  ],
-  [
-    ["1", "7", "1.0", "2^64", "NaN", "true", '["c1"]', '{"a": 1}'],
-    '[{"role":"assistant","content":""}] ¦ [[0],[1],[2]] ¦ [cleared: tool ok, 1 chars]',
   ],
 ];
 
@@ -896,6 +896,7 @@ const EXPECTED_REASONING_AND_NAME: Groups = [
   ],
 ];
 
+// A question whose content is neither text, parts nor a number takes the suffix alone.
 const EXPECTED_CONTENT: Groups = [
   [
     ["absent"],
@@ -927,11 +928,11 @@ const EXPECTED_CONTENT: Groups = [
   ],
   [
     ["1.0"],
-    '{"role":"assistant","content":1.0} ¦ {"role":"tool","tool_call_id":"c1","content":1.0} ¦ null ¦ "1.0\\n\\nS" ¦ "2:e8dc057d3346e56a" ¦ [{"role":"system","content":"OP"},USER]',
+    '{"role":"assistant","content":1.0} ¦ {"role":"tool","tool_call_id":"c1","content":1.0} ¦ null ¦ "S" ¦ "2:e8dc057d3346e56a" ¦ [{"role":"system","content":"OP"},USER]',
   ],
   [
     ["0.0"],
-    '{"role":"assistant","content":""} ¦ {"role":"tool","tool_call_id":"c1","content":0.0} ¦ null ¦ "0.0\\n\\nS" ¦ "2:38f6d7875e3195bd" ¦ [{"role":"system","content":"OP"},USER]',
+    '{"role":"assistant","content":""} ¦ {"role":"tool","tool_call_id":"c1","content":0.0} ¦ null ¦ "S" ¦ "2:38f6d7875e3195bd" ¦ [{"role":"system","content":"OP"},USER]',
   ],
   [
     ["2^64"],
@@ -939,15 +940,15 @@ const EXPECTED_CONTENT: Groups = [
   ],
   [
     ["NaN"],
-    '<RangeError> ¦ <RangeError> ¦ null ¦ "nan\\n\\nS" ¦ "2:f7fd9c68f804acda" ¦ [{"role":"system","content":"OP"},USER]',
+    '<RangeError> ¦ <RangeError> ¦ null ¦ "S" ¦ "2:f7fd9c68f804acda" ¦ [{"role":"system","content":"OP"},USER]',
   ],
   [
     ["true"],
-    '{"role":"assistant","content":true} ¦ {"role":"tool","tool_call_id":"c1","content":true} ¦ null ¦ "True\\n\\nS" ¦ "2:5ffe533b830f08a0" ¦ [{"role":"system","content":"OP"},USER]',
+    '{"role":"assistant","content":true} ¦ {"role":"tool","tool_call_id":"c1","content":true} ¦ null ¦ "S" ¦ "2:5ffe533b830f08a0" ¦ [{"role":"system","content":"OP"},USER]',
   ],
   [
     ["false"],
-    '{"role":"assistant","content":""} ¦ {"role":"tool","tool_call_id":"c1","content":false} ¦ null ¦ "False\\n\\nS" ¦ "2:7cb6efb98ba5972a" ¦ [{"role":"system","content":"OP"},USER]',
+    '{"role":"assistant","content":""} ¦ {"role":"tool","tool_call_id":"c1","content":false} ¦ null ¦ "S" ¦ "2:7cb6efb98ba5972a" ¦ [{"role":"system","content":"OP"},USER]',
   ],
   [
     ["[]"],
@@ -959,11 +960,11 @@ const EXPECTED_CONTENT: Groups = [
   ],
   [
     ["{}"],
-    '{"role":"assistant","content":""} ¦ {"role":"tool","tool_call_id":"c1","content":{}} ¦ null ¦ "{}\\n\\nS" ¦ "2:bf21a9e8fbc5a384" ¦ [{"role":"system","content":"OP"},USER]',
+    '{"role":"assistant","content":""} ¦ {"role":"tool","tool_call_id":"c1","content":{}} ¦ null ¦ "S" ¦ "2:bf21a9e8fbc5a384" ¦ [{"role":"system","content":"OP"},USER]',
   ],
   [
     ['{"a": 1}'],
-    '{"role":"assistant","content":{"a":1}} ¦ {"role":"tool","tool_call_id":"c1","content":{"a":1}} ¦ null ¦ "{\'a\': 1}\\n\\nS" ¦ "2:e4ad4daad53a2eec" ¦ [{"role":"system","content":"OP"},USER]',
+    '{"role":"assistant","content":{"a":1}} ¦ {"role":"tool","tool_call_id":"c1","content":{"a":1}} ¦ null ¦ "S" ¦ "2:e4ad4daad53a2eec" ¦ [{"role":"system","content":"OP"},USER]',
   ],
 ];
 
@@ -1030,12 +1031,30 @@ const EXPECTED_PARTS: Groups = [
   ],
 ];
 
+// A harness flag counts only when it is `true`; `_pinned` is not read.
 const EXPECTED_FLAGS: Groups = [
   [
-    ["absent", "null", '""', "0", "0.0", "false", "[]", "{}"],
+    [
+      "absent",
+      "null",
+      '""',
+      '"c1"',
+      "0",
+      "1",
+      "7",
+      "1.0",
+      "0.0",
+      "2^64",
+      "NaN",
+      "false",
+      "[]",
+      '["c1"]',
+      "{}",
+      '{"a": 1}',
+    ],
     'false ¦ 0 ¦ [6] ¦ ["w1|2|ok","@args|w1|2132"]',
   ],
-  [['"c1"', "1", "7", "1.0", "2^64", "NaN", "true", '["c1"]', '{"a": 1}'], 'true ¦ 1 ¦ [2,6] ¦ ["w1|2|ok"]'],
+  [["true"], 'true ¦ 1 ¦ [6] ¦ ["w1|2|ok","@args|w1|2132"]'],
 ];
 
 const EXPECTED_MESSAGES: Groups = [
@@ -1129,12 +1148,13 @@ const EXPECTED_MESSAGES: Groups = [
   ],
 ];
 
+// Numbers of the facts are written as JavaScript writes them (`0.00001`, `1e-7`).
 const EXPECTED_FACTS: Groups = [
   [['{"count": 3}'], "[cleared: grep ok, path=src, 12 chars, count=3]"],
   [['{"count": 3.0}', '{"count": "3"}', '{"count": NaN}'], "[cleared: grep ok, path=src, 14 chars]"],
   [['{"count": 0.5}'], "[cleared: grep ok, path=src, 14 chars, count=0.5]"],
-  [['{"count": 1e-05}'], "[cleared: grep ok, path=src, 16 chars, count=1e-05]"],
-  [['{"count": 0.0000001}'], "[cleared: grep ok, path=src, 20 chars, count=1e-07]"],
+  [['{"count": 1e-05}'], "[cleared: grep ok, path=src, 16 chars, count=0.00001]"],
+  [['{"count": 0.0000001}'], "[cleared: grep ok, path=src, 20 chars, count=1e-7]"],
   [
     ['{"count": 123456789012345678901234}'],
     "[cleared: grep ok, path=src, 35 chars, count=123456789012345678901234]",
@@ -1163,17 +1183,15 @@ const EXPECTED_FACTS: Groups = [
   [["[1, 2]"], "[cleared: grep ok, path=src, 6 chars]"],
 ];
 
+// A size that is not finite is truncated like any other number instead of throwing.
 const EXPECTED_NUMBERS: Groups = [
   [
     ["1000", "1000.7"],
     "2400 ¦ 836 ¦ 12b596708df0bc19 ¦ 3b5af1977b4261c5 ¦ 12b596708df0bc19 ¦ 4b931186e41d1824",
   ],
   [["-5", "0"], "2400 ¦ 51 ¦ 3b5af1977b4261c5 ¦ 3b5af1977b4261c5 ¦ 12b596708df0bc19 ¦ []"],
-  [["NaN"], "2400 ¦ throw:ValueError ¦ 3b5af1977b4261c5 ¦ 3b5af1977b4261c5 ¦ 12b596708df0bc19 ¦ []"],
-  [
-    ["Infinity"],
-    "throw:OverflowError ¦ throw:OverflowError ¦ throw:OverflowError ¦ throw:OverflowError ¦ throw:OverflowError ¦ throw:OverflowError",
-  ],
+  [["NaN"], "2400 ¦ 547 ¦ 3b5af1977b4261c5 ¦ 3b5af1977b4261c5 ¦ 12b596708df0bc19 ¦ []"],
+  [["Infinity"], "throw:OverflowError ¦ 1050 ¦ 12b596708df0bc19 ¦ 3b5af1977b4261c5 ¦ 12b596708df0bc19 ¦ []"],
 ];
 
 const EXPECTED_CALL_MEMBERS: Record<string, Groups> = {

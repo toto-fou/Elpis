@@ -6,6 +6,7 @@ import { brancherJournal, resetWarnThrottle } from "@elpis/common";
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { extractAnnotations, extractPolicy } from "../../src/tools/categories";
 import {
   readToolDescriptors,
   toolAnnotationsOf,

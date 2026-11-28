@@ -4,6 +4,7 @@ import { racineTravail } from "@elpis/sandbox";
 import type { PortProfilRappel } from "@elpis/sandbox";
 import {
   clesOrdonnees,
+  estDict,
   estDossierPy,
   estFichierPy,
   existePy,
@@ -70,8 +71,11 @@ export const RUNNER =
   'SKILL_DIR="$d" "$i" "$d/$r" "$@" </dev/null; rc=$?; ' +
   'cd /; rm -rf "$d"; trap - EXIT; exit $rc';
 
-/** Arguments validés de `skill_run_script`. */
-export type ArgsSkillRun = z.output<typeof skillRunScriptArgumentsSchema>;
+/** Arguments validés de `skill_run_script` : `args` et `env` sous leur forme reçue (`1.0`, entier long), chaque valeur prise en texte par `skillRunScript`. */
+export type ArgsSkillRun = Omit<z.output<typeof skillRunScriptArgumentsSchema>, "args" | "env"> & {
+  readonly args: unknown[] | null;
+  readonly env: Dict | null;
+};
 
 /** Points d'appui de l'outil (doublés par les tests comme les `monkeypatch` du Python). */
 export interface AppuisSkillRun {
@@ -126,7 +130,7 @@ export function dossierPersoDuCompte(username: string): string {
 }
 
 /** Environnement du script : `null` et l'enveloppe de refus, ou les variables retenues (valeurs coupées à 4 096 caractères). */
-function environnement(env: ArgsSkillRun["env"]): [Dict | null, Record<string, string>] {
+function environnement(env: Dict | null): [Dict | null, Record<string, string>] {
   const retenu = Object.create(null) as Record<string, string>;
   if (env === null) return [null, retenu];
   const cles = clesOrdonnees(env);
@@ -303,13 +307,21 @@ export function appuisParDefaut(pont: PontExec): AppuisSkillRun {
   };
 }
 
-/** Outil de la famille `skill_run` sur ses points d'appui ; `args` est lu sous sa forme reçue (`1.0`, entier long), chaque élément pris en texte par `skillRunScript`. */
+/** Outil de la famille `skill_run` sur ses points d'appui ; `args` et `env` sont lus sous leur forme reçue (`1.0`, entier long). */
 export function outilsSkillRun(a: AppuisSkillRun): ToolDefinition[] {
   return [
     typedToolFromGolden(goldenSkillRun as Golden, "skill_run_script", {
       arguments: skillRunScriptArgumentsSchema,
       traiter: (args, ctx, raw) =>
-        skillRunScript({ ...args, args: Array.isArray(raw["args"]) ? raw["args"] : args.args }, ctx, a),
+        skillRunScript(
+          {
+            ...args,
+            args: Array.isArray(raw["args"]) ? raw["args"] : args.args,
+            env: estDict(raw["env"]) ? raw["env"] : args.env,
+          },
+          ctx,
+          a,
+        ),
     }),
   ];
 }

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/task/fiche-agent.ts — fiche d'un agent du compte (`custom_agents`) : bornes, nom libre, description, budget, catégories et serveurs MCP normalisés. */
-import { ErreurPython, estErreurPython, intPy, splitPy, texteOu, safeSlice } from "@elpis/common";
+import { estErreurPython, intPy, splitPy, texteOu, safeSlice } from "@elpis/common";
 
 import { tokenHex } from "../../../loop/ports";
 import { manifesteMcp } from "../../ports";
@@ -55,11 +55,6 @@ export function normMaxIters(raw: unknown): number | null {
     throw e;
   }
   return v <= 0 ? null : Math.min(v, CUSTOM_ITERS_MAX);
-}
-
-/** Faute saisissable dans une fiche (`ValueError`, message rendu tel quel). */
-export function erreurValeur(message: string): never {
-  throw new ErreurPython("ValueError", message);
 }
 
 /** Catégories d'outils lues en fermant (slugs valides, sans doublon). */

@@ -24,7 +24,6 @@ import {
   CUSTOM_MCP_MAX,
   CUSTOM_PROMPT_MAX,
   customDefaultCategories,
-  erreurValeur,
   freeAgentName,
   mcpIdsOf,
   nomDe,
@@ -291,38 +290,46 @@ export function validateCustomAgents(raw: unknown, stored: unknown): Dict[] {
 function specsFromCustom(customAgents: readonly unknown[] | null | undefined): Map<string, AgentSpec> {
   const sortie = new Map<string, AgentSpec>();
   const demandes = new Set((customAgents ?? []).filter(estDict).map((e) => nomDe(e["name"])));
+  const ignore = (raison: string): void => log.warn(`[task_tool] agent custom ignoré : ${raison}`);
   for (const entry of customAgents ?? []) {
+    if (!estDict(entry)) {
+      ignore("entrée non-objet");
+      continue;
+    }
     try {
-      if (!estDict(entry)) erreurValeur("entrée non-objet");
-      const e = entry as Dict;
-      let name = nomDe(e["name"]);
+      let name = nomDe(entry["name"]);
       if (AGENTS.has(name)) continue;
-      if (e["enabled"] === false) continue;
+      if (entry["enabled"] === false) continue;
       if (AGENT_NAME_RE.test(name) && RESERVED_AGENT_NAMES.has(name))
         name = freeAgentName(name, new Set([...sortie.keys(), ...demandes]));
-      const prompt = texteOu(e["prompt"], "").trim();
-      if (!AGENT_NAME_RE.test(name) || RESERVED_AGENT_NAMES.has(name) || sortie.has(name))
-        erreurValeur(`nom invalide/réservé/dupliqué : '${name}'`);
-      if (!prompt) erreurValeur(`prompt vide : '${name}'`);
-      let cats = catsOf(e["tool_categories"]);
-      const mcpIds = mcpIdsOf(e["mcp_server_ids"]);
+      const prompt = texteOu(entry["prompt"], "").trim();
+      if (!AGENT_NAME_RE.test(name) || RESERVED_AGENT_NAMES.has(name) || sortie.has(name)) {
+        ignore(`nom invalide/réservé/dupliqué : '${name}'`);
+        continue;
+      }
+      if (!prompt) {
+        ignore(`prompt vide : '${name}'`);
+        continue;
+      }
+      let cats = catsOf(entry["tool_categories"]);
+      const mcpIds = mcpIdsOf(entry["mcp_server_ids"]);
       if (!cats.length && !mcpIds.length) cats = customDefaultCategories();
       sortie.set(name, {
         personaStem: "",
-        summary: normDesc(e["description"]) || "custom agent",
+        summary: normDesc(entry["description"]) || "custom agent",
         filterCategories: cats,
         allowedToolNames: null,
-        maxIters: normMaxIters(e["max_iters"]) || TASK_MAX_ITERS_CUSTOM,
+        maxIters: normMaxIters(entry["max_iters"]) || TASK_MAX_ITERS_CUSTOM,
         denyExtra: new Set(),
         personaText: safeSlice(prompt, 0, CUSTOM_PROMPT_MAX),
         mcpServerIds: mcpIds,
-        readOnlyUser: typeof e["read_only"] === "boolean" ? e["read_only"] : null,
-        thinkingUser: modeReflexionLu(e["thinking"]),
-        userBrowser: e["user_browser_session"] === true,
+        readOnlyUser: typeof entry["read_only"] === "boolean" ? entry["read_only"] : null,
+        thinkingUser: modeReflexionLu(entry["thinking"]),
+        userBrowser: entry["user_browser_session"] === true,
       });
     } catch (err) {
       if (!(err instanceof ErreurPython)) throw err;
-      log.warn(`[task_tool] agent custom ignoré : ${err.message}`);
+      ignore(err.message);
     }
   }
   return sortie;
@@ -340,6 +347,14 @@ export function agentsRoster(customAgents: readonly unknown[] | null | undefined
       roster.delete(name);
       continue;
     }
+    let maxIters: number | null;
+    try {
+      maxIters = normMaxIters(entry["max_iters"]);
+    } catch (err) {
+      if (!(err instanceof ErreurPython)) throw err;
+      log.warn(`[task_tool] override of the built-in agent '${name}' ignored: ${err.message}`);
+      continue;
+    }
     const prompt = safeSlice(texteOu(entry["prompt"], "").trim(), 0, CUSTOM_PROMPT_MAX);
     const cats = catsOf(entry["tool_categories"]);
     const mcpIds = mcpIdsOf(entry["mcp_server_ids"]);
@@ -348,7 +363,7 @@ export function agentsRoster(customAgents: readonly unknown[] | null | undefined
       personaText: prompt || null,
       summary: normDesc(entry["description"]) || base.summary,
       filterCategories: cats.length ? cats : base.filterCategories,
-      maxIters: normMaxIters(entry["max_iters"]) || base.maxIters,
+      maxIters: maxIters || base.maxIters,
       mcpServerIds: mcpIds.length ? mcpIds : null,
       readOnlyUser: typeof entry["read_only"] === "boolean" ? entry["read_only"] : null,
       thinkingUser: modeReflexionLu(entry["thinking"]),

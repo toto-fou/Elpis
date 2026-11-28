@@ -97,17 +97,18 @@ describe("a stored custom agent that does not read", () => {
     ]);
   });
 
-  it("an infinite max_iters on the override of a built-in agent leaves agentsRoster as the overflow error", () => {
-    let levee: unknown;
-    try {
-      agentsRoster([{ name: "explore", max_iters: Infinity }]);
-    } catch (e) {
-      levee = e;
-    }
-    expect(levee).toBeInstanceOf(ErreurPython);
-    expect([(levee as ErreurPython).type, (levee as ErreurPython).message]).toEqual([
-      "OverflowError",
-      "cannot convert float infinity to integer",
+  it("an infinite max_iters on the override of a built-in agent skips that override with one trace and keeps the others", () => {
+    const base = agentsRoster([]);
+    const roster = agentsRoster([
+      { name: "explore", prompt: "mine", max_iters: Infinity },
+      { name: "verify", max_iters: 7 },
+    ]);
+    expect(roster.get("explore")).toEqual(base.get("explore"));
+    expect(roster.get("verify")?.maxIters).toBe(7);
+    expect(lignes.filter((l) => l.includes("override of the built-in agent"))).toEqual([
+      expect.stringContaining(
+        "override of the built-in agent 'explore' ignored: cannot convert float infinity to integer",
+      ),
     ]);
   });
 

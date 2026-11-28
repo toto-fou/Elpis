@@ -3,12 +3,23 @@
 import { rmSync } from "node:fs";
 import { basename, dirname } from "node:path";
 
-import { egalPy, ErreurZip, getPy, HttpError, ouPy, veritePy } from "@elpis/common";
+import { isDeepStrictEqual } from "node:util";
+
+import { ErreurZip, HttpError } from "@elpis/common";
 import { envInt } from "@elpis/config";
 import type { Dict } from "@elpis/common";
+import {
+  schemaCorpsCleSauvegarde,
+  schemaCorpsEnvoiSauvegarde,
+  schemaCorpsMotDePasseSauvegarde,
+  schemaCorpsSauvegardeDistante,
+} from "@elpis/contracts";
 import type { Base } from "@elpis/db";
+import { lireFormulaire, parseBody, parseInput, parseParams, textParam } from "@elpis/http";
+import type { ValeurFormulaire } from "@elpis/http";
 import { send } from "@fastify/send";
 import type { FastifyReply, FastifyRequest } from "fastify";
+import { z } from "zod";
 
 import type { Journal } from "../journal";
 import { auditerRequete } from "../audit-log/auditer";
@@ -30,15 +41,6 @@ import {
 } from "../ops/sauvegarde-distante";
 import { HORS_BORNES } from "./aides";
 import { exigerLectureConsole } from "./garde-console";
-import {
-  corpsJson,
-  corpsJsonValeurs,
-  entrees,
-  lireFormulaire,
-  py,
-  reponseJsonPy,
-  valeursFormulaire,
-} from "@elpis/http";
 
 const MO = 1024 * 1024;
 
@@ -55,10 +57,15 @@ function route(methode: "GET" | "POST", chemin: string, traiter: Traitement): De
   return { methode, chemin, processus: ["admin"], acces: "admin", traiter };
 }
 
-/** `(body or {})` : un corps vrai qui n'est pas un dict fait lever `.get` (AttributeError → 500). */
-function champ(corps: unknown, cle: string): unknown {
-  return getPy(ouPy(corps, {}), cle);
-}
+/** The restore form: an uploaded archive and an optional scope text. */
+const RESTORE_FORM = z.object({
+  file: z.object({ chemin: z.string(), taille: z.number() }),
+  scope: z.string().optional(),
+});
+
+/** A form field as the restore form reads it: an empty text counts as absent. */
+const formField = (v: ValeurFormulaire | undefined): ValeurFormulaire | undefined =>
+  v === "" ? undefined : v;
 
 export function creerFamilleSauvegarde(dep: DependancesSauvegarde): Famille {
   const env = (): NodeJS.ProcessEnv => dep.env ?? process.env;
@@ -67,7 +74,7 @@ export function creerFamilleSauvegarde(dep: DependancesSauvegarde): Famille {
   /** `FileResponse(..., background=os.remove)` : archive servie puis supprimée à la fermeture de la réponse. */
   const telecharger = async (req: FastifyRequest, rep: FastifyReply): Promise<FastifyReply> => {
     exigerLectureConsole(req);
-    const { query } = entrees(req, { query: { scope: py.str().defaut("full") } });
+    const { query } = parseParams(req, { query: { scope: textParam().default("full") } });
     if (!estPortee(query.scope)) throw new HttpError(400, "scope invalide");
     let archive: { chemin: string; nom: string };
     try {
@@ -100,9 +107,9 @@ export function creerFamilleSauvegarde(dep: DependancesSauvegarde): Famille {
   const restaurer = async (req: FastifyRequest, rep: FastifyReply): Promise<FastifyReply> => {
     const max = (envInt(env(), "APP_MAX_RESTORE_MB") ?? 500) * MO;
     const formulaire = await lireFormulaire(req, { limiteFichier: Math.max(0, max) + 1 });
-    const { file, scope } = valeursFormulaire(formulaire, {
-      file: { type: "fichier", requis: true },
-      scope: { type: "texte", requis: false },
+    const { file, scope } = parseInput("body", RESTORE_FORM, {
+      file: formField(formulaire.get("file")),
+      scope: formField(formulaire.get("scope")),
     });
     const portee = scope ?? "full";
     if (!estPortee(portee)) throw new HttpError(400, "scope invalide");
@@ -137,26 +144,28 @@ export function creerFamilleSauvegarde(dep: DependancesSauvegarde): Famille {
     });
   };
 
-  const lireConfig = (_req: FastifyRequest, rep: FastifyReply): FastifyReply =>
-    reponseJsonPy(rep, getRemoteConfig(), { "cache-control": "no-cache" });
+  const lireConfig = (_req: FastifyRequest, rep: FastifyReply): Dict => {
+    void rep.headers({ "cache-control": "no-cache" });
+    return getRemoteConfig();
+  };
 
-  const enregistrerConfig = async (req: FastifyRequest, rep: FastifyReply): Promise<FastifyReply> => {
-    const corps = corpsJsonValeurs(req);
+  const enregistrerConfig = async (req: FastifyRequest): Promise<Dict> => {
+    const corps = parseBody(req, schemaCorpsSauvegardeDistante);
     const [ok, err] = validateRemoteConfig(normalizeRemoteConfig(corps));
-    if (!ok && veritePy(champ(corps, "enabled"))) throw new HttpError(400, err);
+    if (!ok && corps.enabled === true) throw new HttpError(400, err);
     const avant = getRemoteConfig();
     const config = await saveRemoteConfig(corps);
     const calcules = new Set(["key_present", "password_present", "next_run_at", "last_send"]);
     const changed = Object.keys(config)
-      .filter((k) => !calcules.has(k) && !egalPy(avant[k], config[k]))
+      .filter((k) => !calcules.has(k) && !isDeepStrictEqual(avant[k], config[k]))
       .sort();
     auditerRequete(req, "admin.backup.remote.update", { changed });
-    return reponseJsonPy(rep, { ok: true, config });
+    return { ok: true, config };
   };
 
   const cle = async (req: FastifyRequest, rep: FastifyReply): Promise<FastifyReply> => {
-    const texte = ouPy(champ(corpsJson(req), "key"), "");
-    if (typeof texte !== "string" || !texte.includes("PRIVATE KEY"))
+    const texte = parseBody(req, schemaCorpsCleSauvegarde).key;
+    if (!texte.includes("PRIVATE KEY"))
       throw new HttpError(400, "Clé privée invalide (format PEM/OpenSSH attendu)");
     const chemin = storeSshKey(texte);
     auditerRequete(req, "admin.backup.remote.key", {});
@@ -164,8 +173,8 @@ export function creerFamilleSauvegarde(dep: DependancesSauvegarde): Famille {
   };
 
   const motDePasse = (req: FastifyRequest, rep: FastifyReply): FastifyReply => {
-    const mdp = champ(corpsJson(req), "password");
-    if (typeof mdp !== "string" || mdp.length > 1024) throw new HttpError(400, "Mot de passe invalide");
+    const mdp = parseBody(req, schemaCorpsMotDePasseSauvegarde).password;
+    if (mdp.length > 1024) throw new HttpError(400, "Mot de passe invalide");
     let present: boolean;
     try {
       present = storeRsyncPassword(mdp);
@@ -177,22 +186,17 @@ export function creerFamilleSauvegarde(dep: DependancesSauvegarde): Famille {
     return rep.send({ ok: true, password_present: present });
   };
 
-  const tester = async (req: FastifyRequest, rep: FastifyReply): Promise<FastifyReply> => {
+  const tester = async (req: FastifyRequest): Promise<Dict> => {
     const res = await runTest();
     auditerRequete(req, "admin.backup.remote.test", { ok: res["ok"] === true });
-    return reponseJsonPy(rep, res);
+    return res;
   };
 
-  const envoyer = async (req: FastifyRequest, rep: FastifyReply): Promise<FastifyReply> => {
-    let corps: unknown;
-    try {
-      corps = corpsJsonValeurs(req);
-    } catch {
-      corps = {};
-    }
-    const res: Dict = await runSend(dep.base, champ(corps, "scope"), journal ? { journal } : {});
+  const envoyer = async (req: FastifyRequest): Promise<Dict> => {
+    const corps = parseBody(req, schemaCorpsEnvoiSauvegarde.optional()) ?? {};
+    const res: Dict = await runSend(dep.base, corps.scope, journal ? { journal } : {});
     auditerRequete(req, "admin.backup.remote.send", { ok: res["ok"] === true });
-    return reponseJsonPy(rep, res);
+    return res;
   };
 
   return {

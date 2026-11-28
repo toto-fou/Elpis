@@ -80,7 +80,7 @@ export interface UsageNormalise {
   thinking_tokens: number;
 }
 
-/** `normalize_usage` : compteurs réels d'un `usage` (forme OpenAI ou Anthropic) ; cache et outils restent des sous-ensembles de l'entrée. */
+/** The real counts of a `usage` report (OpenAI or Anthropic spelling); cache and tool counts stay parts of the input. */
 export function normalizeUsage(usage: unknown): UsageNormalise {
   const u = readReportedUsage(usage);
   return {

@@ -1,8 +1,15 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/observability/figures-schema.ts — the figures of the usage and metrics tables and of usage reports: a count, an amount or a label read from a stored cell; one that does not read is absent, with one throttled trace, never a failed report. */
-import { FlottantPy, warnThrottled } from "@elpis/common";
+import { warnThrottled } from "@elpis/common";
 import { trimWhiteSpace } from "@elpis/config";
 import { z } from "zod";
+
+/** A float as the JSON decoder wraps it (`{ valeur }`): the number it holds. */
+function wrappedFloat(v: unknown): number | undefined {
+  return typeof v === "object" && v !== null && "valeur" in v && typeof v.valeur === "number"
+    ? v.valeur
+    : undefined;
+}
 
 const INTEGER_TEXT = /^[+-]?[0-9]+$/;
 
@@ -10,7 +17,7 @@ const INTEGER_TEXT = /^[+-]?[0-9]+$/;
 export const figureSchema = z.union([
   z.number().transform((n) => n),
   z.bigint().transform((n) => Number(n)),
-  z.instanceof(FlottantPy).transform((f) => f.valeur),
+  z.custom<object>((v) => wrappedFloat(v) !== undefined).transform((f) => wrappedFloat(f) ?? 0),
   z
     .string()
     .transform(trimWhiteSpace)

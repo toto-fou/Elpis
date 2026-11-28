@@ -50,13 +50,13 @@ function entier(v: unknown): number {
   return storedCount(v, "scrape count");
 }
 
-/** `round(x, n)` d'un flottant écrit comme Python, `0` pour une valeur absente, nulle ou illisible. */
+/** `round(x, n)` of a float spelled like Python, `0` for an absent, null or unreadable value. */
 function arrondiOuZero(v: unknown, n: number): string {
   const x = storedFigure(v, "scrape average");
   return x === undefined || x === 0 ? "0" : reprFlottant(arrondiPy(x, n));
 }
 
-/** Âge (s) arrondi à 0,1 d'un horodatage, `-1` s'il n'y en a pas ou s'il est illisible. */
+/** Age (s) of a timestamp rounded to 0.1, `-1` when there is none or it is unreadable. */
 function age(maintenant: number, quand: unknown): string {
   const t = storedFigure(quand, "scrape timestamp");
   return t === undefined || t === 0 ? "-1" : reprFlottant(arrondiPy(maintenant - t, 1));

@@ -121,7 +121,7 @@ export function creerFamilleAx(dep: DependancesAx): Famille {
           utilisateur(req);
           const s = site(req);
           const arbre = await getTreeJson(base, s);
-          if (!(arbre.paths.length > 0) && (await getSiteStats(base, s)) === null) throw introuvable(s);
+          if (arbre.paths.length === 0 && (await getSiteStats(base, s)) === null) throw introuvable(s);
           return arbre;
         },
       },

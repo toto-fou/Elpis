@@ -864,7 +864,7 @@
   },
   "apps/core/src/memory/http-routes.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 2
     }
   },
   "apps/core/src/memory/index.ts": {
@@ -874,12 +874,12 @@
   },
   "apps/core/src/memory/journal.ts": {
     "elpis/no-python-shim": {
-      "count": 11
+      "count": 6
     }
   },
   "apps/core/src/memory/magasin.ts": {
     "elpis/no-python-shim": {
-      "count": 10
+      "count": 9
     }
   },
   "apps/core/src/memory/mcp.ts": {
@@ -899,12 +899,12 @@
   },
   "apps/core/src/memory/routes.ts": {
     "elpis/no-python-shim": {
-      "count": 19
+      "count": 14
     }
   },
   "apps/core/src/memory/sessions.ts": {
     "elpis/no-python-shim": {
-      "count": 6
+      "count": 2
     }
   },
   "apps/core/src/notifications/envoi.ts": {
@@ -2137,11 +2137,6 @@
   "apps/core/test/mcp/routes-mcp.test.ts": {
     "elpis/no-python-shim": {
       "count": 6
-    }
-  },
-  "apps/core/test/memory/aides-sessions.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
     }
   },
   "apps/core/test/memory/magasin.test.ts": {

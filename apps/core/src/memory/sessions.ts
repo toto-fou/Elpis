@@ -1,20 +1,20 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/memory/sessions.ts — index plein texte de l'historique des sessions : écriture, recherche (messages entiers, extraits, lecture par référence) en FTS5 et PostgreSQL (shared_infra/memory/store.py). */
-import {
-  casefoldPy,
-  ErreurPython,
-  floatPy,
-  intPy,
-  splitPy,
-  texteOu,
-  warnThrottled,
-  safeSlice,
-} from "@elpis/common";
+import { casefoldPy, splitPy, warnThrottled, safeSlice } from "@elpis/common";
 import { ciLike } from "@elpis/db";
 import type { Base, Dialecte, Executeur, Valeur } from "@elpis/db";
 
 import { journal } from "../journal";
 import type { MessageIndexe } from "./ports";
+import type { PassageRow } from "./session-rows-schema";
+import { readRows } from "./read-rows";
+import {
+  chatTitleRowSchema,
+  passageRowSchema,
+  sessionMessageRowSchema,
+  snippetRowSchema,
+  titleOnlySchema,
+} from "./session-rows-schema";
 
 /** Message à indexer : champs absents ou vides remplacés comme en Python (`app or "chat"`…). */
 export type MessageAIndexer = Partial<Omit<MessageIndexe, "user_id" | "ts">> & {
@@ -22,62 +22,52 @@ export type MessageAIndexer = Partial<Omit<MessageIndexe, "user_id" | "ts">> & {
   ts?: number | null;
 };
 
+const INSERT_MESSAGE =
+  "INSERT INTO session_messages(user_id, app, session_id, scope_key, role, content, ts) VALUES(?,?,?,?,?,?,?)";
+
+/** Insert parameters of a message; `null` when its content is empty or its account unknown. */
+function insertParams(m: MessageAIndexer, now: number): Valeur[] | null {
+  const content = (m.content || "").trim();
+  if (!content || m.user_id === null) return null;
+  return [
+    Math.trunc(m.user_id),
+    m.app || "chat",
+    m.session_id || "",
+    m.scope_key || "",
+    m.role || "user",
+    content,
+    m.ts ?? now,
+  ];
+}
+
 /** Indexe un message de session ; best-effort : 0 si le contenu est vide, le compte inconnu ou l'écriture en échec. */
 export async function sessionIndexMessage(x: Executeur, m: MessageAIndexer): Promise<number> {
-  const contenu = (m.content || "").trim();
-  if (!contenu || m.user_id === null) return 0;
+  const params = insertParams(m, Date.now() / 1000);
+  if (params === null) return 0;
   try {
-    return await x.insertId(
-      "INSERT INTO session_messages(user_id, app, session_id, scope_key, role, content, ts) VALUES(?,?,?,?,?,?,?)",
-      [
-        Math.trunc(m.user_id),
-        m.app || "chat",
-        m.session_id || "",
-        m.scope_key || "",
-        m.role || "user",
-        contenu,
-        m.ts ?? Date.now() / 1000,
-      ],
-    );
+    return await x.insertId(INSERT_MESSAGE, params);
   } catch (e) {
     journal("memory").debug(`[memory_store] index failed: ${e instanceof Error ? e.message : String(e)}`);
     return 0;
   }
 }
 
-/** `session_index_messages` : un lot en une transaction (entrées invalides ou vides sautées) ; best-effort : 0 si l'écriture échoue. */
+/** `session_index_messages`: a batch in one transaction (rows with no content or no account skipped); best-effort: 0 when the write fails. */
 export async function sessionIndexMessages(
   x: Base,
-  lignes: readonly unknown[] | null | undefined,
+  lignes: readonly MessageAIndexer[],
   maintenant: () => number = () => Date.now() / 1000,
 ): Promise<number> {
   const t = maintenant();
   const params: Valeur[][] = [];
-  for (const r of lignes ?? []) {
-    if (r === null || typeof r !== "object" || Array.isArray(r)) continue;
-    const l = r as Record<string, unknown>;
-    const contenu = texteOu(l["content"], "").trim();
-    const uid = l["user_id"];
-    if (!contenu || uid === null || uid === undefined) continue;
-    const ts = l["ts"];
-    params.push([
-      intPy(uid),
-      texteOu(l["app"], "chat"),
-      texteOu(l["session_id"], ""),
-      texteOu(l["scope_key"], ""),
-      texteOu(l["role"], "user"),
-      contenu,
-      floatPy(ts !== null && ts !== undefined ? ts : t),
-    ]);
+  for (const l of lignes) {
+    const p = insertParams(l, t);
+    if (p !== null) params.push(p);
   }
   if (!params.length) return 0;
   try {
     return await x.transaction(async (tx) => {
-      for (const p of params)
-        await tx.run(
-          "INSERT INTO session_messages(user_id, app, session_id, scope_key, role, content, ts) VALUES(?,?,?,?,?,?,?)",
-          p,
-        );
+      for (const p of params) await tx.run(INSERT_MESSAGE, p);
       return params.length;
     });
   } catch (e) {
@@ -214,20 +204,8 @@ export function ftsSnippetSql(
 }
 
 /** `" ".join(texte.split())` : blancs de Python repliés. */
-function replier(texte: unknown): string {
-  return splitPy(texteOu(texte, "")).join(" ");
-}
-
-/** `_row_to_dict`. */
-function ligneSession(r: Record<string, unknown>): LigneSession {
-  return {
-    app: r["app"] as string,
-    session_id: r["session_id"] as string,
-    scope_key: r["scope_key"] as string,
-    role: r["role"] as string,
-    content: r["content"] as string,
-    ts: r["ts"] as number,
-  };
+function replier(texte: string): string {
+  return splitPy(texte).join(" ");
 }
 
 /** `session_search_fts` : messages entiers de ce compte, du mieux classé au moins bon ; repli LIKE si le plein texte manque ou refuse la requête, `[]` si la requête est vide ou tout échoue. */
@@ -235,24 +213,24 @@ export async function sessionSearchFts(
   x: Executeur,
   userId: number | null | undefined,
   query: string,
-  limit: unknown = 10,
+  limit = 10,
 ): Promise<LigneSession[]> {
   if (!query || !query.trim() || userId === null || userId === undefined) return [];
-  const lim = Math.max(1, Math.min(100, intPy(limit)));
+  const lim = Math.max(1, Math.min(100, limit));
   const brut = splitPy(query).filter((t) => t.trim());
   if (!brut.length) return [];
   try {
-    const [sql, params] = ftsSearchSql(brut, intPy(userId), lim, x.dialecte);
-    return (await x.all(sql, params)).map(ligneSession);
+    const [sql, params] = ftsSearchSql(brut, userId, lim, x.dialecte);
+    return readRows(sessionMessageRowSchema, await x.all(sql, params), "[memory] session search row");
   } catch (e) {
     warnThrottled("[memory] full-text session search", e);
     try {
       const rows = await x.all(
         "SELECT app, session_id, scope_key, role, content, ts FROM session_messages " +
           `WHERE user_id = ? AND ${ciLike("content", x.dialecte)} ORDER BY ts DESC LIMIT ?`,
-        [intPy(userId), `%${query.trim()}%`, lim],
+        [userId, `%${query.trim()}%`, lim],
       );
-      return rows.map(ligneSession);
+      return readRows(sessionMessageRowSchema, rows, "[memory] session search row");
     } catch (e2) {
       warnThrottled("[memory] session search", e2);
       return [];
@@ -261,7 +239,7 @@ export async function sessionSearchFts(
 }
 
 /** `_manual_excerpt` : repli sans plein texte, ~220 caractères autour de la première occurrence (positions de la forme repliée appliquées au texte, comme Python). */
-export function manualExcerpt(content: unknown, tokens: readonly string[]): string {
+export function manualExcerpt(content: string, tokens: readonly string[]): string {
   const text = replier(content);
   const low = casefoldPy(text);
   let pos = -1;
@@ -287,7 +265,7 @@ async function titresDesChats(
       `SELECT id, title FROM chats WHERE user_id = ? AND id IN (${ids.map(() => "?").join(",")})`,
       [userId, ...ids],
     );
-    return new Map(rows.map((r) => [r["id"] as string, texteOu(r["title"], "")]));
+    return new Map(readRows(chatTitleRowSchema, rows, "[memory] chat title row").map((r) => [r.id, r.title]));
   } catch (e) {
     warnThrottled("[memory] chat titles lookup", e);
     return new Map();
@@ -299,32 +277,34 @@ export async function sessionSearchSnippets(
   x: Executeur,
   userId: number | null | undefined,
   query: string,
-  limit: unknown = 5,
+  limit = 5,
   roles: readonly string[] | null = SEARCH_ROLES,
 ): Promise<ExtraitSession[]> {
   if (!query || !query.trim() || userId === null || userId === undefined) return [];
-  const lim = Math.max(1, Math.min(50, intPy(limit)));
+  const lim = Math.max(1, Math.min(50, limit));
   const brut = splitPy(query).filter((t) => t.trim());
   if (!brut.length) return [];
   const rolesRetenus = roles && roles.length ? roles : SEARCH_ROLES;
-  let uid: number;
+  const uid = userId;
   const out: Omit<ExtraitSession, "title">[] = [];
-  const ligne = (r: Record<string, unknown>, snippet: string): Omit<ExtraitSession, "title"> => ({
-    ref: r["id"] as number,
-    app: r["app"] as string,
-    session_id: r["session_id"] as string,
-    role: r["role"] as string,
-    ts: r["ts"] as number,
+  const ligne = (
+    r: { id: number; app: string; session_id: string; role: string; ts: number },
+    snippet: string,
+  ): Omit<ExtraitSession, "title"> => ({
+    ref: r.id,
+    app: r.app,
+    session_id: r.session_id,
+    role: r.role,
+    ts: r.ts,
     snippet,
   });
   try {
-    uid = intPy(userId);
     const [sql, params] = ftsSnippetSql(brut, uid, rolesRetenus, lim, x.dialecte);
-    for (const r of await x.all(sql, params)) out.push(ligne(r, replier(r["snip"])));
+    for (const r of readRows(snippetRowSchema, await x.all(sql, params), "[memory] snippet row"))
+      out.push(ligne(r, replier(r.snip)));
   } catch (e) {
     warnThrottled("[memory] full-text snippet search", e);
     try {
-      uid = intPy(userId);
       const rows = await x.all(
         "SELECT id, app, session_id, role, content, ts FROM session_messages " +
           `WHERE user_id = ? AND ${ciLike("content", x.dialecte)} AND role IN (${rolesRetenus.map(() => "?").join(",")}) ` +
@@ -332,7 +312,8 @@ export async function sessionSearchSnippets(
         [uid, `%${query.trim()}%`, ...rolesRetenus, lim],
       );
       out.length = 0;
-      for (const r of rows) out.push(ligne(r, manualExcerpt(r["content"], brut)));
+      for (const r of readRows(passageRowSchema, rows, "[memory] snippet row"))
+        out.push(ligne(r, manualExcerpt(r.content, brut)));
     } catch (e2) {
       warnThrottled("[memory] snippet search", e2);
       return [];
@@ -347,50 +328,40 @@ export async function sessionSearchSnippets(
 export async function sessionMessageByRef(
   x: Executeur,
   userId: number | null | undefined,
-  ref: unknown,
+  ref: number,
 ): Promise<MessageSession | null> {
-  let rid: number;
+  if (userId === null || userId === undefined || ref <= 0) return null;
+  const uid = userId;
+  let r: PassageRow | undefined;
   try {
-    rid = intPy(ref);
-  } catch (e) {
-    if (e instanceof ErreurPython && (e.type === "TypeError" || e.type === "ValueError")) return null;
-    throw e;
-  }
-  if (userId === null || userId === undefined || rid <= 0) return null;
-  let uid: number;
-  let r: Record<string, unknown> | undefined;
-  try {
-    uid = intPy(userId);
-    r = await x.get(
+    const row = await x.get(
       "SELECT id, app, session_id, role, content, ts FROM session_messages WHERE id = ? AND user_id = ?",
-      [rid, uid],
+      [ref, uid],
     );
+    r = readRows(passageRowSchema, row === undefined ? [] : [row], "[memory] session message row")[0];
   } catch (e) {
     warnThrottled("[memory] session message read", e);
     return null;
   }
   if (!r) return null;
-  const content = texteOu(r["content"], "");
   let title = "";
-  if (r["app"] === "chat") {
+  if (r.app === "chat") {
     try {
-      const t = await x.get("SELECT title FROM chats WHERE user_id = ? AND id = ?", [
-        uid,
-        r["session_id"] as string,
-      ]);
-      title = t ? texteOu(t["title"], "") : "";
+      const row = await x.get("SELECT title FROM chats WHERE user_id = ? AND id = ?", [uid, r.session_id]);
+      title =
+        readRows(titleOnlySchema, row === undefined ? [] : [row], "[memory] chat title row")[0]?.title ?? "";
     } catch {
       title = "";
     }
   }
   return {
-    ref: r["id"] as number,
-    app: r["app"] as string,
-    session_id: r["session_id"] as string,
-    role: r["role"] as string,
-    ts: r["ts"] as number,
-    content: safeSlice(content, 0, MESSAGE_MAX_CHARS),
-    truncated: content.length > MESSAGE_MAX_CHARS,
+    ref: r.id,
+    app: r.app,
+    session_id: r.session_id,
+    role: r.role,
+    ts: r.ts,
+    content: safeSlice(r.content, 0, MESSAGE_MAX_CHARS),
+    truncated: r.content.length > MESSAGE_MAX_CHARS,
     title,
   };
 }

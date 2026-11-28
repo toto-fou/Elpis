@@ -15,7 +15,6 @@ import {
   nfcPy,
   reprFlottant,
   trimKeyText,
-  strPy,
   BLANC_PY,
   bestEffort,
   isErrno,
@@ -405,9 +404,9 @@ export class MarkdownStore {
   }
 
   /** Remplace tout le magasin par `entries` (déjà découpées) ; vide et dépassement refusés ; répare un fichier illisible. */
-  async setEntries(entries: readonly unknown[] | null | undefined): Promise<StoreOpResult> {
+  async setEntries(entries: readonly string[] | null | undefined): Promise<StoreOpResult> {
     const parts = (entries ?? [])
-      .map((e) => trimKeyText(strPy(e)))
+      .map((e) => trimKeyText(e))
       .filter((e) => e !== "")
       .map((e) => sanitizeEntryText(e));
     return this.transaction(async () => {
@@ -436,12 +435,12 @@ export class MarkdownStore {
 
   /** Compare-and-set d'une annulation : remet `entries` si le magasin vaut encore `expected`, sinon `changed`. */
   async restore(
-    expected: readonly unknown[] | null | undefined,
-    entries: readonly unknown[] | null | undefined,
+    expected: readonly string[] | null | undefined,
+    entries: readonly string[] | null | undefined,
   ): Promise<StoreOpResult> {
-    const voulu = (expected ?? []).map((e) => trimKeyText(strPy(e))).filter((e) => e !== "");
+    const voulu = (expected ?? []).map((e) => trimKeyText(e)).filter((e) => e !== "");
     const parts = (entries ?? [])
-      .map((e) => trimKeyText(strPy(e)))
+      .map((e) => trimKeyText(e))
       .filter((e) => e !== "")
       .map((e) => sanitizeEntryText(e));
     return this.transaction(async () => {

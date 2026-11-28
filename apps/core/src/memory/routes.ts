@@ -8,22 +8,17 @@ import {
   arrondiPy,
   comparePointsDeCode,
   ErreurJsonPy,
-  ErreurPython,
   estDict,
   FlottantPy,
   HttpError,
-  iterPy,
   lire,
   messageErreurPy,
   messageRmtree,
-  nomTypePy,
   ouPy,
-  poserCle,
   pyJsonDumps,
   pyJsonLoads,
   stMtimePy,
   strPy,
-  veritePy,
   bestEffort,
   isErrno,
   warnThrottled,
@@ -45,7 +40,11 @@ import {
   StoreBusyError,
 } from ".";
 import type { MarkdownStore, StoreOpResult } from ".";
+import { auditLineSchema } from "./audit-schema";
+import type { JournalRecord } from "./journal-schema";
+import type { Origin } from "./journal";
 import { exigerUtf8, lireTextePy } from "./magasin";
+import { readRows } from "./read-rows";
 import { appendOrReport } from "./write-trace";
 import { rmtree } from "../skills/chemins";
 import type { Famille } from "../routes";
@@ -167,10 +166,10 @@ async function titresDesChats(base: Base, uid: number, ids: readonly string[]): 
   }
 }
 
-/** `_add_origins` : date, source et chat de chaque note ; un `chat_id` non textuel n'a pas de titre, un mélange de types lève comme `sorted`. */
+/** `_add_origins` : date, source et chat de chaque note ; le chat ajoute son titre et s'il existe encore. */
 async function ajouterOrigines(base: Base, uid: number, dossier: string, out: Dict): Promise<void> {
-  const parMagasin: [Dict, (Dict | null)[]][] = [];
-  const chats: unknown[] = [];
+  const parMagasin: [Dict, (Origin | null)[]][] = [];
+  const chats: string[] = [];
   for (const [kind, cle] of [
     ["user", "user_md"],
     ["memory", "memory_md"],
@@ -182,26 +181,13 @@ async function ajouterOrigines(base: Base, uid: number, dossier: string, out: Di
       (etat["entries"] as string[] | undefined) ?? [],
     );
     parMagasin.push([etat, origines]);
-    for (const o of origines) {
-      const chat = o === null ? null : lire(o, "chat_id");
-      if (!veritePy(chat)) continue;
-      if (Array.isArray(chat) || estDict(chat))
-        throw new ErreurPython("TypeError", `unhashable type: '${nomTypePy(chat)}'`);
-      chats.push(chat);
-    }
+    for (const o of origines) if (o?.chat_id) chats.push(o.chat_id);
   }
-  const textes = chats.filter((c): c is string => typeof c === "string");
-  if (textes.length > 0 && textes.length < chats.length)
-    throw new ErreurPython("TypeError", "'<' not supported between instances of 'int' and 'str'");
-  const titres = await titresDesChats(base, uid, textes);
+  const titres = await titresDesChats(base, uid, chats);
   for (const [etat, origines] of parMagasin) {
-    for (const o of origines) {
-      const chat = o === null ? null : lire(o, "chat_id");
-      if (o === null || !veritePy(chat)) continue;
-      poserCle(o, "chat_title", typeof chat === "string" ? (titres.get(chat) ?? "") : "");
-      poserCle(o, "chat_exists", typeof chat === "string" && titres.has(chat));
-    }
-    poserCle(etat, "origins", origines);
+    etat["origins"] = origines.map((o) =>
+      o?.chat_id ? { ...o, chat_title: titres.get(o.chat_id) ?? "", chat_exists: titres.has(o.chat_id) } : o,
+    );
   }
 }
 
@@ -282,51 +268,34 @@ function ligneResultat(res: StoreOpResult): Dict {
   };
 }
 
-/** `list(x)` de Python sur une valeur JSON : TypeError hors itérable. */
-function listePy(x: unknown): unknown[] {
-  const elements = iterPy(x);
-  if (elements === null) throw new ErreurPython("TypeError", `'${nomTypePy(x)}' object is not iterable`);
-  return [...elements];
-}
-
-/** `len(x)` de Python sur une valeur JSON. */
-function longueurValeurPy(x: unknown): number {
-  if (typeof x === "string") return x.length;
-  if (Array.isArray(x)) return x.length;
-  if (estDict(x)) return Object.keys(x).length;
-  throw new ErreurPython("TypeError", `object of type '${nomTypePy(x)}' has no len()`);
-}
-
 /** `_op_view` : entrées ajoutées et retirées, annulée ou non, annulable si le magasin est resté dans l'état « après ». */
-async function vueOp(dossier: string, username: string, rec: Dict): Promise<Dict> {
+async function vueOp(dossier: string, username: string, rec: JournalRecord): Promise<Dict> {
   const d = memoryJournal.diff(rec);
-  const annulation = await memoryJournal.undoneBy(dossier, rec["op"]);
+  const undone = await memoryJournal.isUndone(dossier, rec.op);
   let courant: string[] | null;
   try {
-    const store = ouPy(lire(rec, "store"), "memory");
-    courant = await magasinDe(username, store === "user" ? "user" : "memory").entries();
+    courant = await magasinDe(username, rec.store === "user" ? "user" : "memory").entries();
   } catch {
     courant = null;
   }
-  const apres = listePy(ouPy(lire(rec, "after"), []));
   return {
-    op: rec["op"],
-    ts: lire(rec, "ts") ?? null,
-    action: lire(rec, "action") ?? null,
-    store: lire(rec, "store") ?? null,
-    source: lire(rec, "source") ?? null,
-    title: lire(rec, "title") ?? null,
+    op: rec.op,
+    ts: rec.ts ?? null,
+    action: rec.action,
+    store: rec.store,
+    source: rec.source,
+    title: rec.title,
     added: d.added,
     removed: d.removed,
-    n_before: longueurValeurPy(ouPy(lire(rec, "before"), [])),
-    n_after: longueurValeurPy(ouPy(lire(rec, "after"), [])),
-    undone: annulation !== null,
+    n_before: rec.before.length,
+    n_after: rec.after.length,
+    undone,
     can_undo:
-      annulation === null &&
-      lire(rec, "source") !== "undo" &&
+      !undone &&
+      rec.source !== "undo" &&
       courant !== null &&
-      courant.length === apres.length &&
-      courant.every((e, i) => e === apres[i]),
+      courant.length === rec.after.length &&
+      courant.every((e, i) => e === rec.after[i]),
   };
 }
 
@@ -351,26 +320,19 @@ function resumeAudit(entries: readonly unknown[]): Dict {
     no_match: 0,
     store_busy: 0,
   };
-  const compter = (cle: unknown): void => {
-    if (Array.isArray(cle) || estDict(cle))
-      throw new ErreurPython("TypeError", `unhashable type: '${nomTypePy(cle)}'`);
+  const compter = (cle: string | null | undefined): void => {
     if (typeof cle === "string" && Object.hasOwn(counts, cle)) counts[cle] = (counts[cle] ?? 0) + 1;
   };
-  for (const e of entries) {
-    if (!estDict(e))
-      throw new ErreurPython("AttributeError", `'${nomTypePy(e)}' object has no attribute 'get'`);
-    compter(lire(e, "action") ?? null);
-    if (veritePy(lire(e, "ok"))) {
+  for (const e of readRows(auditLineSchema, entries, "[memory] audit line")) {
+    compter(e.action);
+    if (e.ok) {
       counts["ok"] = (counts["ok"] ?? 0) + 1;
       continue;
     }
     counts["failed"] = (counts["failed"] ?? 0) + 1;
-    let c: unknown = lire(e, "error_code") ?? null;
-    if (!veritePy(c)) {
-      const brut = ouPy(lire(e, "error") ?? null, "");
-      if (typeof brut !== "string")
-        throw new ErreurPython("AttributeError", `'${nomTypePy(brut)}' object has no attribute 'lower'`);
-      const err = brut.toLowerCase();
+    let c = e.error_code || null;
+    if (c === null) {
+      const err = (e.error ?? "").toLowerCase();
       if (err.includes("over char limit")) c = "over_limit";
       else if (err.includes("ambiguous")) c = "ambiguous";
       else if (err.includes("no entry")) c = "no_match";
@@ -582,17 +544,12 @@ export function creerFamilleMemoire(dep: DependancesMemoire): Famille {
           const dossier = await dossierMemoire(username);
           const rec = await memoryJournal.get(dossier, op);
           if (rec === null) throw new HttpError(404, OP_INCONNUE);
-          if (lire(rec, "source") === "undo") throw new HttpError(409, "une annulation ne s'annule pas");
-          if ((await memoryJournal.undoneBy(dossier, op)) !== null)
-            throw new HttpError(409, "écriture déjà annulée");
-          const store = lire(rec, "store");
-          const kind = store === "user" || store === "memory" ? store : "memory";
+          if (rec.source === "undo") throw new HttpError(409, "une annulation ne s'annule pas");
+          if (await memoryJournal.isUndone(dossier, op)) throw new HttpError(409, "écriture déjà annulée");
+          const kind = rec.store === "user" || rec.store === "memory" ? rec.store : "memory";
           let res: StoreOpResult;
           try {
-            res = await magasinDe(username, kind).restore(
-              listePy(ouPy(lire(rec, "after") ?? null, [])),
-              listePy(ouPy(lire(rec, "before") ?? null, [])),
-            );
+            res = await magasinDe(username, kind).restore(rec.after, rec.before);
           } catch (e) {
             if (e instanceof StoreBusyError) throw new HttpError(409, OCCUPE_ECRITURE);
             throw e;
@@ -610,7 +567,7 @@ export function creerFamilleMemoire(dep: DependancesMemoire): Famille {
               after: res.entries,
               source: "undo",
               undo_of: op,
-              chat_id: (lire(rec, "chat_id") ?? null) as string | null,
+              chat_id: rec.chat_id,
             }),
           );
           await auditer(dossier, {

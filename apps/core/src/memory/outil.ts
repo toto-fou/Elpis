@@ -424,7 +424,7 @@ export async function sessionSearch(
     let hit;
     try {
       const uid = await dep.idUtilisateur(username);
-      hit = uid !== null ? await sessionMessageByRef(dep.base, uid, ref) : null;
+      hit = uid !== null ? await sessionMessageByRef(dep.base, uid, Number(ref)) : null;
     } catch (e) {
       return errEnvelope("search_failed", `search failed: ${messageDe(e)}`, { retryable: true });
     }

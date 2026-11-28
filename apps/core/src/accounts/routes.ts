@@ -317,7 +317,7 @@ export function creerFamilleComptes(dep: DependancesComptes): Famille {
           }
           const ligne = await ligneUtilisateur(base, uid);
           if (!ligne) return { logged_in: false };
-          if (veritePy(ligne.must_change_pwd))
+          if ((ligne.must_change_pwd ?? 0) !== 0)
             return { logged_in: false, must_change_password: true, id: ligne.id, username: ligne.username };
           return {
             logged_in: true,
@@ -471,7 +471,7 @@ export function creerFamilleComptes(dep: DependancesComptes): Famille {
           return {
             ok: true,
             is_admin: ligne ? [1, 2].includes(Number(ligne.is_admin)) : false,
-            must_change_password: veritePy(ligne?.must_change_pwd),
+            must_change_password: (ligne?.must_change_pwd ?? 0) !== 0,
           };
         },
       },
@@ -550,7 +550,7 @@ export function creerFamilleComptes(dep: DependancesComptes): Famille {
             );
           if (!aMotDePasseLocal(moi)) refusGere();
           if (!veritePy(ancien)) {
-            if (!veritePy(moi.must_change_pwd))
+            if (!((moi.must_change_pwd ?? 0) !== 0))
               refuser("missing_old_password", new HttpError(400, "Ancien mot de passe requis"));
           } else if ((await verifyUser(base, String(moi.username), textePy(ancien))) === null) {
             refuser("bad_old_password", new HttpError(400, "Ancien mot de passe incorrect"));

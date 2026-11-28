@@ -78,7 +78,8 @@ export async function sessionUidAny(req: FastifyRequest, dep: DependancesAuth): 
     throw new HttpError(503, "Service momentanément indisponible, réessayez.");
   }
   const chemin = req.url.split("?")[0] ?? "";
-  if (ligne && veritePy(ligne.must_change_pwd) && !CHEMINS_SI_MOT_DE_PASSE_A_CHANGER.has(chemin)) return null;
+  if (ligne && (ligne.must_change_pwd ?? 0) !== 0 && !CHEMINS_SI_MOT_DE_PASSE_A_CHANGER.has(chemin))
+    return null;
   return uid;
 }
 
@@ -157,7 +158,7 @@ export function creerFamilleConfig(dep: DependancesConfig): Famille {
     const connu = connectes.get(req);
     if (connu !== undefined) return connu;
     const uid = await uidSession(req);
-    if (uid === null || !veritePy(await nomDe(uid))) throw new HttpError(401, "not logged in");
+    if (uid === null || !(await nomDe(uid))) throw new HttpError(401, "not logged in");
     connectes.set(req, uid);
     return uid;
   };
@@ -173,7 +174,7 @@ export function creerFamilleConfig(dep: DependancesConfig): Famille {
           const uid = await uidSession(req);
           const defaut = sectionsCompte(await vueConfigInstance());
           const username = await nomDe(uid);
-          if (uid === null || !veritePy(username)) throw new HttpError(401, "not logged in");
+          if (uid === null || !username) throw new HttpError(401, "not logged in");
           const chemin = cheminConfigCompte(dep.racine, uid);
           if (!(await existe(chemin))) ecrireJsonAtomique(chemin, defaut);
           const fichier = await lireJsonFichier(chemin);

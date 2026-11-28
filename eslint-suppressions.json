@@ -221,7 +221,7 @@
   },
   "apps/core/src/charts/moteur/cache.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 2
     }
   },
   "apps/core/src/charts/moteur/compile/cartesien.ts": {
@@ -266,7 +266,12 @@
   },
   "apps/core/src/charts/moteur/normalise.ts": {
     "elpis/no-python-shim": {
-      "count": 6
+      "count": 3
+    }
+  },
+  "apps/core/src/charts/moteur/readers.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
     }
   },
   "apps/core/src/charts/moteur/spec.ts": {
@@ -1503,7 +1508,7 @@
   },
   "apps/core/test/charts/moteur-cache.test.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 2
     }
   },
   "apps/core/test/charts/moteur-graphiques.test.ts": {

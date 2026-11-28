@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/providers/openai-compat.ts — transport OpenAI-compatible : endpoint, en-têtes, sampling distant validé, payload assaini hors llama.cpp (dialecte étendu de vLLM et SGLang gardé). */
-import { ErreurPython, intPy, strPy, urlsplit, veritePy, estDict, trimEndChars } from "@elpis/common";
+import { FlottantPy, integerFromText, strPy, urlsplit, veritePy, estDict, trimEndChars } from "@elpis/common";
 import { config } from "@elpis/config";
 import type { Dict } from "@elpis/common";
 
@@ -112,18 +112,19 @@ export function remoteSampling(
             : null
           : null;
     if (v === null || v === undefined) continue;
-    if (k === "max_tokens" || k === "max_completion_tokens") {
-      try {
-        if (intPy(v) <= 0) continue;
-      } catch (e) {
-        if (e instanceof ErreurPython && (e.type === "TypeError" || e.type === "ValueError")) continue;
-        throw e;
-      }
-    }
+    if ((k === "max_tokens" || k === "max_completion_tokens") && !isPositiveCap(v)) continue;
     sortie[k] = v;
   }
   if (target !== null && aDialecteEtendu(target.providerType)) Object.assign(sortie, samplingEtendu(propre));
   return sortie;
+}
+
+/** A length cap that limits the reply: a finite number of at least 1 (a float wrapper too), a long integer above 0, or integer text above 0; any other form is not sent. */
+function isPositiveCap(v: unknown): boolean {
+  if (v instanceof FlottantPy) return isPositiveCap(v.valeur);
+  if (typeof v === "number") return Number.isFinite(v) && v >= 1;
+  if (typeof v === "bigint") return v > 0n;
+  return typeof v === "string" && (integerFromText(v) ?? 0) > 0;
 }
 
 /** `top_k` (0 = désactivé chez llama.cpp, refusé par SGLang : -1), `min_p`, `repeat_penalty` → `repetition_penalty`. */

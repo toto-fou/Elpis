@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/turn/enfants-interrompus.ts — sous-agents d'un run coupé net (redémarrage brutal du core) : lus dans les journaux du chat restés sans fin, gardés s'ils ont encore un enregistrement de reprise, annoncés une fois au tour suivant pour que « reprends » ait un `task_id`. */
-import { estDict, splitPy, strPy, safeSlice } from "@elpis/common";
+import { estDict, splitPy, safeSlice } from "@elpis/common";
 import { neutraliserMarqueursTour } from "@elpis/security";
 
+import { idText } from "../context/history-message";
 import { TASK_RESUME_TTL_S } from "../llm/constantes";
 import { peekTs } from "../tools/builtin/task/magasin-reprise";
+import { textOf } from "./fields";
 import { journalPath, readLines, runsSansFin } from "./journal-run";
 
 /** Octets de journaux lus au plus, tous runs confondus (un journal plus gros est lu jusque-là). */
@@ -44,20 +46,17 @@ export function enfantsInterrompus(
         for (const ligne of lignes) {
           const e = ligne["e"];
           if (!estDict(e)) continue;
-          if (e["type"] === "tool_call" && e["name"] === "task" && estDict(e["args"]) && e["call_id"])
-            libelles.set(strPy(e["call_id"]), strPy(e["args"]["description"] ?? ""));
+          const [callId, childId] = [idText(e["call_id"]) ?? "", textOf(e["child_id"])];
+          if (e["type"] === "tool_call" && e["name"] === "task" && estDict(e["args"]) && callId)
+            libelles.set(callId, textOf(e["args"]["description"]));
           else if (
             e["type"] === "task_step" &&
             e["status"] === "spawned" &&
-            e["child_id"] &&
+            childId &&
             e["background"] !== true
           )
-            ouverts.set(strPy(e["child_id"]), {
-              agent: strPy(e["agent"] ?? ""),
-              appel: strPy(e["call_id"] ?? ""),
-            });
-          else if (e["type"] === "task_step" && e["status"] === "final" && e["child_id"])
-            ouverts.delete(strPy(e["child_id"]));
+            ouverts.set(childId, { agent: textOf(e["agent"]), appel: callId });
+          else if (e["type"] === "task_step" && e["status"] === "final" && childId) ouverts.delete(childId);
         }
       }
       restant -= offset;

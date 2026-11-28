@@ -178,18 +178,18 @@ function generationStatus(req: FastifyRequest, rep: FastifyReply): FastifyReply 
   const out: Dict = { generation_running: running, run_id: null, resumable: false };
   try {
     const cur = currentRun(uid, chatId);
-    if (cur !== null && veritePy(cur["ended"])) out["generation_running"] = running = false;
+    if (cur !== null && cur.ended) out["generation_running"] = running = false;
     if (cur !== null && running) {
       Object.assign(out, {
-        run_id: cur["run_id"] ?? null,
+        run_id: cur.run_id,
         resumable: true,
-        started_at: cur["started_at"] ?? null,
-        base_count: cur["base_count"] ?? null,
-        is_continue: veritePy(cur["is_continue"]),
-        user_message: veritePy(cur["user_message"]) ? cur["user_message"] : "",
-        engine_key: veritePy(cur["engine_key"]) ? cur["engine_key"] : "builtin",
+        started_at: cur.started_at ?? null,
+        base_count: cur.base_count ?? null,
+        is_continue: cur.is_continue,
+        user_message: cur.user_message,
+        engine_key: cur.engine_key,
       });
-      if (estDict(cur["image_request"])) out["image_request"] = cur["image_request"];
+      if (estDict(cur.image_request)) out["image_request"] = cur.image_request;
     }
   } catch (e) {
     log.debug(`[chat.generation_status.journal] ${String(e).slice(0, 120)}`);

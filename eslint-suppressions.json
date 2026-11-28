@@ -306,12 +306,12 @@
   },
   "apps/core/src/chat/routes-chats.ts": {
     "elpis/no-python-shim": {
-      "count": 11
+      "count": 9
     }
   },
   "apps/core/src/chat/routes-compression.ts": {
     "elpis/no-python-shim": {
-      "count": 8
+      "count": 5
     }
   },
   "apps/core/src/chat/routes-controle.ts": {
@@ -326,7 +326,7 @@
   },
   "apps/core/src/chat/stockage.ts": {
     "elpis/no-python-shim": {
-      "count": 18
+      "count": 15
     }
   },
   "apps/core/src/cli/base.ts": {
@@ -1352,27 +1352,22 @@
   },
   "apps/core/src/turn/admission.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/core/src/turn/enfants-interrompus.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
-  "apps/core/src/turn/etat.ts": {
     "elpis/no-python-shim": {
       "count": 1
     }
   },
   "apps/core/src/turn/evenements.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 3
     }
   },
   "apps/core/src/turn/execution.ts": {
     "elpis/no-python-shim": {
-      "count": 8
+      "count": 2
     }
   },
   "apps/core/src/turn/fichiers-joints.ts": {
@@ -1382,7 +1377,7 @@
   },
   "apps/core/src/turn/historique.ts": {
     "elpis/no-python-shim": {
-      "count": 8
+      "count": 3
     }
   },
   "apps/core/src/turn/image.ts": {
@@ -1390,14 +1385,9 @@
       "count": 5
     }
   },
-  "apps/core/src/turn/journal-etapes.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/core/src/turn/journal-run.ts": {
     "elpis/no-python-shim": {
-      "count": 9
+      "count": 4
     }
   },
   "apps/core/src/turn/ndjson.ts": {
@@ -1412,17 +1402,17 @@
   },
   "apps/core/src/turn/persistance.ts": {
     "elpis/no-python-shim": {
-      "count": 9
+      "count": 4
     }
   },
   "apps/core/src/turn/preparation.ts": {
     "elpis/no-python-shim": {
-      "count": 6
+      "count": 5
     }
   },
   "apps/core/src/turn/suivi-run.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/core/src/voice/audio.ts": {

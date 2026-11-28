@@ -37,7 +37,6 @@ describe("annulation", () => {
   it("chat absent ou vide : clé `__none__`", () => {
     expect(normChatId("")).toBe("__none__");
     expect(normChatId(null)).toBe("__none__");
-    expect(normChatId(0)).toBe("__none__");
     markChatCancelled(1, "");
     expect(isChatCancelled(1, "__none__")).toBe(true);
   });

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/turn/etat.ts — état des tours du process : annulations, contrôleurs actifs, verrous de présence et complétion qui raisonne (routes/_state.py, runtime/chat_locks.py, llm/reasoning_control.py ; en mémoire, v9 §7). */
-import { bestEffort, CancelledError, strPy } from "@elpis/common";
+import { bestEffort, CancelledError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import type { PortControleRaisonnement } from "../loop/ports";
@@ -17,8 +17,8 @@ interface Entree<T> {
 const maintenant = (): number => Date.now() / 1000;
 
 /** `_norm_chat_id` : sans identifiant (premier message d'un chat neuf), la clé `__none__`. */
-export function normChatId(chatId: unknown): string {
-  return chatId ? strPy(chatId) : "__none__";
+export function normChatId(chatId: string | null): string {
+  return chatId || "__none__";
 }
 
 const cle = (uid: number, cid: string): string => `${uid}\x00${cid}`;
@@ -152,14 +152,14 @@ export type JetonVerrou = symbol;
 
 const verrous = new Map<string, JetonVerrou>();
 
-function cleVerrou(kind: string, uid: number, chatId: unknown): string {
+function cleVerrou(kind: string, uid: number, chatId: string | null): string {
   const sur = kind.toLowerCase().replace(/[^a-z0-9_]/gu, "_");
   return `${Array.from(sur).slice(0, 16).join("") || "lock"}\x00${Math.trunc(uid)}\x00${normChatId(chatId)}`;
 }
 
 export const verrousChat = {
   /** Jeton, ou `null` si le verrou est DÉJÀ tenu. */
-  acquire(kind: string, uid: number, chatId: unknown): JetonVerrou | null {
+  acquire(kind: string, uid: number, chatId: string | null): JetonVerrou | null {
     const k = cleVerrou(kind, uid, chatId);
     if (verrous.has(k)) return null;
     const jeton = Symbol(k);
@@ -170,7 +170,7 @@ export const verrousChat = {
     if (jeton === null) return;
     for (const [k, j] of verrous) if (j === jeton) verrous.delete(k);
   },
-  isHeld(kind: string, uid: number, chatId: unknown): boolean {
+  isHeld(kind: string, uid: number, chatId: string | null): boolean {
     return verrous.has(cleVerrou(kind, uid, chatId));
   },
   /** Verrous `kind` tenus, d'un compte ou de tous. */

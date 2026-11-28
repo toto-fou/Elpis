@@ -3,11 +3,12 @@
 import { statSync } from "node:fs";
 import { performance } from "node:perf_hooks";
 
-import { dormirMs, estErreurAnnulation, HttpError, intPy, veritePy } from "@elpis/common";
+import { dormirMs, estErreurAnnulation, HttpError, intPy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { verrousChat } from "./etat";
-import { currentRun, isEnded, journalPath, readLines } from "./journal-run";
+import { currentRun, isEnded, journalPath, lineNumber, readLines } from "./journal-run";
+import type { JournalLine } from "./journal-run";
 
 const PAUSE_S = 0.15;
 const GRACE_S = 3.0;
@@ -49,11 +50,11 @@ export function preparerSuivi(
   from: string | null,
 ): SuiviRun {
   const cur = currentRun(uid, chatId);
-  const runId = (runIdDemande ?? "").trim() || (cur?.["run_id"] as string | undefined);
-  if (cur === null || !runId || cur["run_id"] !== runId) throw new HttpError(404, "run_not_found");
+  const runId = (runIdDemande ?? "").trim() || cur?.run_id;
+  if (cur === null || !runId || cur.run_id !== runId) throw new HttpError(404, "run_not_found");
   let fromSeq: number;
   try {
-    fromSeq = Math.max(0, intPy(veritePy(from) ? from : 0));
+    fromSeq = Math.max(0, intPy(from ? from : 0));
   } catch {
     fromSeq = 0;
   }
@@ -79,11 +80,11 @@ export async function* evenementsDuRun(s: SuiviRun, options: OptionsSuivi): Asyn
   let lastPing = reglages.maintenant();
   let lastCheck = lastPing;
   let lastHeldProbe = 0.0;
-  const rendre = function* (items: Dict[]): Generator<Dict, boolean> {
+  const rendre = function* (items: readonly JournalLine[]): Generator<Dict, boolean> {
     for (const it of items) {
-      const seq = intPy(veritePy(it["s"]) ? it["s"] : 0);
+      const seq = lineNumber(it);
       if (seq < s.fromSeq) continue;
-      const ev: Dict = { ...(it["e"] as Dict), _s: seq };
+      const ev: Dict = { ...it.e, _s: seq };
       yield ev;
       if (ev["type"] === "run_end") return true;
     }
@@ -100,7 +101,7 @@ export async function* evenementsDuRun(s: SuiviRun, options: OptionsSuivi): Asyn
       }
       grew = true;
     }
-    let items: Dict[] = [];
+    let items: JournalLine[] = [];
     if (grew) {
       try {
         [items, offset] = readLines(s.chemin, offset);

@@ -4,13 +4,11 @@ import {
   arrondiEntierPy,
   clesOrdonnees,
   copieDict,
-  entierOuNulPy,
   ErreurCle,
   ErreurPython,
   estDict,
-  floatPy,
+  FlottantPy,
   getOu,
-  intPy,
   iterExige,
   nomTypePy,
   poserCle,
@@ -21,38 +19,39 @@ import {
   veritePy,
   versFlottantPy,
   safeSlice,
+  warnThrottled,
 } from "@elpis/common";
-import type { Dict, FlottantPy } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { maxRecentChats } from "@elpis/config";
 import { ciLike } from "@elpis/db";
 import type { Base, Executeur, Valeur } from "@elpis/db";
 
 import { deleteForChats } from "../images/magasin";
 import { journal } from "../journal";
+import { finiteNumber, wholeNumber } from "../turn/fields";
+import { parseChatMeta, parseChatRow, parseChatSummaryRow } from "./rows-schema";
+import type { ChatSummaryRow } from "./rows-schema";
 
 const log = journal("chats");
 
 export const TITRE_PAR_DEFAUT = "Nouveau chat";
 
-type LigneChat = {
+/** A chat as the store reads it: columns typed, `messages` the decoded originals ("valeurs" mode), meta keys read for meaning. */
+export type StoredChat = {
   id: string;
-  user_id: number;
   title: string;
-  messages_json: unknown;
   updated_at: number;
-  archived: number;
-  archived_at: number | null;
-  meta_json: unknown;
-};
-
-type LigneResume = { id: string; title: string; updated_at: number; archived: number };
-
-export interface ResumeChat {
-  id: string;
-  title: string;
-  updated_at: number | FlottantPy;
   archived: boolean;
-}
+  messages: unknown;
+  tools: unknown[] | null;
+  plan_mode: boolean;
+  todos: unknown[];
+  ctx_pruned_keys: unknown[];
+  ctx_usage: Dict | null;
+  llm_user_suffixes: Dict;
+  rag?: Dict;
+  secrets?: unknown[];
+};
 
 /** `time.time()`. */
 export function maintenant(): number {
@@ -62,15 +61,6 @@ export function maintenant(): number {
 /** Valeur liée telle quelle : le moteur refuse ce que sqlite3 ou psycopg refuseraient (liste, dict…). */
 export function valeurSql(v: unknown): Valeur {
   return v as Valeur;
-}
-
-function resume(r: LigneResume): ResumeChat {
-  return {
-    id: r.id,
-    title: r.title,
-    updated_at: versFlottantPy(Number(r.updated_at)),
-    archived: veritePy(r.archived),
-  };
 }
 
 /** `_purge_images` : après le commit ; une panne ici ne défait pas la suppression (l'entretien rattrape). */
@@ -112,21 +102,17 @@ async function apresSuppression(base: Base, uid: number, ids: readonly string[])
   }
 }
 
-/** `_chat_meta` : `meta_json` relu ; illisible ou pas un objet, `{}`. */
+/** `_chat_meta`: `meta_json` decoded as stored (writers rewrite this object); blank, not JSON or not an object reads as `{}`. */
 export function metaDe(brut: unknown): Dict {
-  const texte = veritePy(brut) ? brut : "{}";
-  if (typeof texte !== "string") return {};
+  if (typeof brut !== "string" || brut === "") return {};
   try {
-    const d = pyJsonLoads(texte);
+    const d = pyJsonLoads(brut);
     return estDict(d) ? d : {};
   } catch (e) {
-    if (e instanceof SyntaxError) return {};
-    throw e;
+    if (!(e instanceof SyntaxError)) throw e;
+    warnThrottled("[chats] meta_json is not JSON: read as empty", e);
+    return {};
   }
-}
-
-function listeOu<T>(v: unknown, defaut: T): unknown[] | T {
-  return Array.isArray(v) ? v : defaut;
 }
 
 export async function getChatTodos(x: Executeur, uid: number, chatId: string): Promise<unknown[]> {
@@ -134,8 +120,7 @@ export async function getChatTodos(x: Executeur, uid: number, chatId: string): P
     chatId,
     uid,
   ]);
-  if (!r) return [];
-  return listeOu(getOu(metaDe(r.meta_json), "todos", null), []);
+  return r ? parseChatMeta(metaDe(r.meta_json)).todos : [];
 }
 
 export async function getChatPlanMode(x: Executeur, uid: number, chatId: string): Promise<boolean> {
@@ -144,44 +129,38 @@ export async function getChatPlanMode(x: Executeur, uid: number, chatId: string)
     chatId,
     uid,
   ]);
-  return r ? veritePy(getOu(metaDe(r.meta_json), "plan_mode", null)) : false;
+  return r ? parseChatMeta(metaDe(r.meta_json)).plan_mode : false;
 }
 
 /** `get_chat` : la conversation et ses réglages par chat, `null` si elle n'est pas à ce compte. */
-export async function getChat(x: Executeur, uid: number, chatId: string): Promise<Dict | null> {
-  const r = await x.get<LigneChat>("SELECT * FROM chats WHERE id=? AND user_id=?", [chatId, uid]);
+export async function getChat(x: Executeur, uid: number, chatId: string): Promise<StoredChat | null> {
+  const r = await x.get("SELECT * FROM chats WHERE id=? AND user_id=?", [chatId, uid]);
   if (!r) return null;
-  const meta = metaDe(r.meta_json);
-  const messages = veritePy(r.messages_json) ? r.messages_json : "[]";
-  if (typeof messages !== "string")
-    throw new ErreurPython("TypeError", "the JSON object must be str, bytes or bytearray");
-  const usage = getOu(meta, "ctx_usage", null);
-  const suffixes = getOu(meta, "llm_user_suffixes", null);
-  const rag = getOu(meta, "rag", null);
-  const secrets = getOu(meta, "secrets", null);
+  const row = parseChatRow(r);
+  const meta = parseChatMeta(metaDe(row.meta_json));
   return {
-    id: r.id,
-    title: r.title,
-    updated_at: versFlottantPy(Number(r.updated_at)),
-    archived: veritePy(r.archived),
-    messages: pyJsonLoads(messages),
-    tools: listeOu(getOu(meta, "tools", null), null),
-    plan_mode: veritePy(getOu(meta, "plan_mode", null)),
-    todos: listeOu(getOu(meta, "todos", null), []),
-    ctx_pruned_keys: listeOu(getOu(meta, "ctx_pruned_keys", null), []),
-    ctx_usage: estDict(usage) ? usage : null,
-    llm_user_suffixes: estDict(suffixes) ? suffixes : {},
-    ...(estDict(rag) ? { rag } : {}),
-    ...(Array.isArray(secrets) ? { secrets } : {}),
+    id: row.id,
+    title: row.title,
+    updated_at: row.updated_at,
+    archived: row.archived,
+    messages: pyJsonLoads(row.messages_json === "" ? "[]" : row.messages_json),
+    tools: meta.tools,
+    plan_mode: meta.plan_mode,
+    todos: meta.todos,
+    ctx_pruned_keys: meta.ctx_pruned_keys,
+    ctx_usage: meta.ctx_usage,
+    llm_user_suffixes: meta.llm_user_suffixes,
+    ...(meta.rag ? { rag: meta.rag } : {}),
+    ...(meta.secrets ? { secrets: meta.secrets } : {}),
   };
 }
 
-export async function listChats(x: Executeur, uid: number, archived: number): Promise<ResumeChat[]> {
-  const lignes = await x.all<LigneResume>(
+export async function listChats(x: Executeur, uid: number, archived: number): Promise<ChatSummaryRow[]> {
+  const lignes = await x.all(
     "SELECT id,title,updated_at,archived FROM chats WHERE user_id=? AND archived=? ORDER BY updated_at DESC",
     [uid, archived],
   );
-  const out = lignes.map(resume);
+  const out = lignes.map(parseChatSummaryRow);
   return archived === 0 ? out.slice(0, maxRecentChats()) : out;
 }
 
@@ -197,7 +176,7 @@ function sansRaisonnement(messages: unknown): unknown[] {
   return iterExige(messages).map((m) => {
     let message = m;
     if (estDict(message) && Object.hasOwn(message, "thinking")) message = sansCle(message, "thinking");
-    const metriques = estDict(message) ? getOu(message, "metrics", null) : null;
+    const metriques = estDict(message) ? message["metrics"] : null;
     if (estDict(message) && estDict(metriques) && Object.hasOwn(metriques, "thinking")) {
       const avec = copieDict(message);
       poserCle(avec, "metrics", sansCle(metriques, "thinking"));
@@ -264,13 +243,11 @@ export async function mergeMetaJson(
   });
 }
 
-/** `[str(t)[:64] for t in (tools or []) if isinstance(t, str) and t.strip()][:max]`. */
-function outilsPropres(tools: unknown, max: number): string[] {
-  const propres: string[] = [];
-  for (const t of veritePy(tools) ? iterExige(tools) : []) {
-    if (typeof t === "string" && t.trim()) propres.push(safeSlice(t, 0, 64));
-  }
-  return propres.slice(0, max);
+/** Non-blank names of a tool selection, each cut to 64 code points, `max` at most. */
+function outilsPropres(tools: readonly unknown[], max: number): string[] {
+  const names: string[] = [];
+  for (const t of tools) if (typeof t === "string" && t.trim()) names.push(safeSlice(t, 0, 64));
+  return names.slice(0, max);
 }
 
 /** `set_chat_tools` : catégories et exclusions d'outils du chat (192 au plus), sans toucher à `updated_at`. */
@@ -278,38 +255,38 @@ export async function setChatTools(
   base: Base,
   uid: number,
   chatId: string,
-  tools: unknown,
+  tools: readonly unknown[],
 ): Promise<boolean> {
-  const propres = outilsPropres(tools, 192);
-  return mergeMetaJson(base, uid, chatId, (meta) => poserCle(meta, "tools", propres));
+  const names = outilsPropres(tools, 192);
+  return mergeMetaJson(base, uid, chatId, (meta) => {
+    meta["tools"] = names;
+  });
 }
 
 export async function setChatPlanMode(
   base: Base,
   uid: number,
   chatId: string,
-  planMode: unknown,
+  planMode: boolean,
 ): Promise<boolean> {
-  const valeur = veritePy(planMode);
-  return mergeMetaJson(base, uid, chatId, (meta) => poserCle(meta, "plan_mode", valeur));
+  return mergeMetaJson(base, uid, chatId, (meta) => {
+    meta["plan_mode"] = planMode;
+  });
 }
 
-/** Clés d'élagage fusionnées sans doublon, ordre d'arrivée, plafonnées aux `cap` dernières. */
+/** Prune keys merged without duplicates in arrival order, the last `cap` kept; stored entries stay as they are. */
 function fusionnerClesElaguees(meta: Dict, cles: readonly unknown[], cap: number): void {
-  const actuelles = getOu(meta, "ctx_pruned_keys", null);
-  let fusion = Array.isArray(actuelles) ? [...actuelles] : [];
-  for (const e of fusion)
-    if (estDict(e) || Array.isArray(e))
-      throw new ErreurPython("TypeError", `unhashable type: '${nomTypePy(e)}'`);
-  const vues = new Set(fusion);
+  const stored = meta["ctx_pruned_keys"];
+  let merged = Array.isArray(stored) ? [...stored] : [];
+  const seen = new Set(merged);
   for (const k of cles) {
-    if (typeof k === "string" && k && !vues.has(k)) {
-      fusion.push(k);
-      vues.add(k);
+    if (typeof k === "string" && k && !seen.has(k)) {
+      merged.push(k);
+      seen.add(k);
     }
   }
-  if (fusion.length > cap) fusion = fusion.slice(-cap);
-  poserCle(meta, "ctx_pruned_keys", fusion);
+  if (merged.length > cap) merged = merged.slice(-cap);
+  meta["ctx_pruned_keys"] = merged;
 }
 
 export async function addChatPrunedKeys(
@@ -323,31 +300,28 @@ export async function addChatPrunedKeys(
   return mergeMetaJson(base, uid, chatId, (meta) => fusionnerClesElaguees(meta, cles, cap));
 }
 
-/** `clean_ctx_usage` : `{used, total, pct, model, ts}` nettoyé (occupation réelle, seul `pct` borné), `null` si la mesure est inexploitable. */
+/** A figure of a usage report as its number: a whole one may come as a float wrapper. */
+const figure = (v: unknown): unknown => (v instanceof FlottantPy ? v.valeur : v);
+
+/** `clean_ctx_usage`: `{used, total, pct, model, ts}` of a context usage report (real occupancy, only `pct` bounded), `null` when it cannot be used; an absent, zero or non-finite instant becomes now. */
 export function cleanCtxUsage(brut: unknown): Dict | null {
   if (!estDict(brut)) return null;
-  const used = entierOuNulPy(veritePy(getOu(brut, "used", null)) ? getOu(brut, "used", null) : 0);
-  const total = entierOuNulPy(veritePy(getOu(brut, "total", null)) ? getOu(brut, "total", null) : 0);
+  const used = wholeNumber(figure(brut["used"]));
+  const total = wholeNumber(figure(brut["total"]));
   if (used === null || total === null || used <= 0 || total <= 0) return null;
-  const pctBrut = getOu(brut, "pct", null);
-  let pct = pctBrut === null ? null : entierOuNulPy(pctBrut);
-  if (pct === null || !(pct >= 0 && pct <= 100)) pct = Math.min(100, arrondiEntierPy((used / total) * 100));
-  let ts: number;
-  try {
-    const t = getOu(brut, "ts", null);
-    const f = floatPy(veritePy(t) ? t : 0);
-    ts = f !== 0 ? f : maintenant();
-  } catch (e) {
-    if (!(e instanceof ErreurPython && (e.type === "TypeError" || e.type === "ValueError"))) throw e;
-    ts = maintenant();
-  }
-  const modele = getOu(brut, "model", null);
+  const given = wholeNumber(figure(brut["pct"]));
+  const pct =
+    given !== null && given >= 0 && given <= 100
+      ? given
+      : Math.min(100, arrondiEntierPy((used / total) * 100));
+  const ts = finiteNumber(figure(brut["ts"]));
+  const model = brut["model"];
   return {
     used,
     total,
     pct,
-    model: typeof modele === "string" && modele ? safeSlice(modele, 0, 120) : "",
-    ts: versFlottantPy(ts),
+    model: typeof model === "string" && model ? safeSlice(model, 0, 120) : "",
+    ts: versFlottantPy(ts !== null && ts !== 0 ? ts : maintenant()),
   };
 }
 
@@ -359,7 +333,7 @@ export async function clearChatCtxUsage(base: Base, uid: number, chatId: string)
 
 export interface FinTour {
   prunedKeys?: readonly unknown[] | null;
-  tools?: unknown;
+  tools?: readonly unknown[] | null;
   planModeOff?: boolean;
   cap?: number;
   ctxUsage?: unknown;
@@ -376,13 +350,13 @@ function fusionnerSuffixes(
   ajouts: Dict | null | undefined,
   depuisRang: number | null | undefined,
 ): void {
-  const actuels = getOu(meta, "llm_user_suffixes", null);
+  const actuels = meta["llm_user_suffixes"];
   const fusion: Dict = {};
   if (estDict(actuels)) for (const k of clesOrdonnees(actuels)) poserCle(fusion, k, actuels[k]);
   if (depuisRang !== null && depuisRang !== undefined) {
     for (const k of [...clesOrdonnees(fusion)]) {
-      const rang = entierOuNulPy(k.split(":", 1)[0] ?? "");
-      if (rang !== null && rang >= intPy(depuisRang)) delete fusion[k];
+      const head = k.split(":", 1)[0] ?? "";
+      if (/^[0-9]+$/u.test(head) && Number(head) >= Math.trunc(depuisRang)) delete fusion[k];
     }
   }
   if (ajouts) {
@@ -395,7 +369,7 @@ function fusionnerSuffixes(
   }
   const garde: Dict = {};
   for (const k of clesOrdonnees(fusion).slice(-40)) poserCle(garde, k, fusion[k]);
-  poserCle(meta, "llm_user_suffixes", garde);
+  meta["llm_user_suffixes"] = garde;
 }
 
 /** `finalize_turn_meta` : écritures de fin de tour en une transaction ; chaque volet absent reste intact. */
@@ -410,9 +384,9 @@ export async function finalizeTurnMeta(
   const cap = fin.cap ?? 500;
   return mergeMetaJson(base, uid, chatId, (meta) => {
     if (fin.prunedKeys && fin.prunedKeys.length > 0) fusionnerClesElaguees(meta, fin.prunedKeys, cap);
-    if (tools !== null) poserCle(meta, "tools", tools);
-    if (fin.planModeOff) poserCle(meta, "plan_mode", false);
-    if (usage !== null) poserCle(meta, "ctx_usage", usage);
+    if (tools !== null) meta["tools"] = tools;
+    if (fin.planModeOff) meta["plan_mode"] = false;
+    if (usage !== null) meta["ctx_usage"] = usage;
     const ajouts = fin.userSuffixes && clesOrdonnees(fin.userSuffixes).length > 0 ? fin.userSuffixes : null;
     if (ajouts || (fin.suffixDropFromRank !== null && fin.suffixDropFromRank !== undefined))
       fusionnerSuffixes(meta, ajouts, fin.suffixDropFromRank);
@@ -447,10 +421,8 @@ export async function setChatTodos(
 }
 
 /** `delete_chats_by_ids` : une transaction, `IN` par tranches de 500 ; rend le nombre de lignes supprimées. */
-export async function deleteChatsByIds(base: Base, uid: number, chatIds: unknown): Promise<number> {
-  const ids = iterExige(veritePy(chatIds) ? chatIds : [])
-    .map((c) => strPy(c))
-    .filter((c) => c !== "");
+export async function deleteChatsByIds(base: Base, uid: number, chatIds: readonly string[]): Promise<number> {
+  const ids = chatIds.filter((c) => c !== "");
   if (ids.length === 0) return 0;
   const total = await base.transaction(async (tx) => {
     let n = 0;
@@ -573,23 +545,23 @@ export async function searchChats(
   query: string,
   archived = 0,
   deep = false,
-): Promise<ResumeChat[]> {
+): Promise<ChatSummaryRow[]> {
   const q = (query || "").trim();
   if (!q) return [];
   const cap = Math.max(50, maxRecentChats());
   const motif = `%${q}%`;
   const lignes =
     deep && q.length >= 3
-      ? await x.all<LigneResume>(
+      ? await x.all(
           "SELECT id, title, updated_at, archived FROM chats " +
             `WHERE user_id=? AND archived=? AND (${ciLike("title", x.dialecte)} OR ${ciLike("messages_json", x.dialecte)}) ` +
             "ORDER BY updated_at DESC LIMIT ?",
           [uid, archived, motif, motif, cap],
         )
-      : await x.all<LigneResume>(
+      : await x.all(
           "SELECT id, title, updated_at, archived FROM chats " +
             `WHERE user_id=? AND archived=? AND ${ciLike("title", x.dialecte)} ORDER BY updated_at DESC LIMIT ?`,
           [uid, archived, motif, cap],
         );
-  return lignes.map(resume);
+  return lignes.map(parseChatSummaryRow);
 }

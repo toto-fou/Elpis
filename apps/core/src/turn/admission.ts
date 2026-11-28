@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/turn/admission.ts — gardes d'entrée d'un tour : verrou de présence « une génération à la fois par conversation », passation après un Stop, réservation jusqu'à la réclamation par le tour, compressions manuelles en vol (chatbot_app/turn/admission.py). */
-import { egalPy, estDict, HttpError, veritePy } from "@elpis/common";
+import { egalPy, estDict, HttpError } from "@elpis/common";
 import { performance } from "node:perf_hooks";
 
 import { journal } from "../journal";
@@ -68,7 +68,7 @@ export function reclamerVerrou(uid: number, chatId: string): Reservation | null 
 function tronque(m: unknown): boolean {
   if (!estDict(m) || m["role"] !== "assistant") return false;
   const err = m["image_error"];
-  return veritePy(m["isTruncated"]) || (estDict(err) && err["code"] === "cancelled");
+  return m["isTruncated"] === true || (estDict(err) && err["code"] === "cancelled");
 }
 
 /** Le chat relu après une passation ne diffère-t-il de la base que par le partiel du run stoppé (ajouté, ou remplaçant le dernier assistant) ? */

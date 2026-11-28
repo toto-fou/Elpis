@@ -9,7 +9,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { put } from "../../src/tools/builtin/task/magasin-reprise";
-import { enfantsInterrompus } from "../../src/turn/enfants-interrompus";
+import { enfantsInterrompus, preparerAnnonceEnfants } from "../../src/turn/enfants-interrompus";
 import { reglerJournalPourTests, RunJournal } from "../../src/turn/journal-run";
 
 let dossier = "";
@@ -53,5 +53,18 @@ describe("sous-agents d'un run coupé", () => {
     expect(enfantsInterrompus(1, "c1", "alice")).toEqual([
       { id: "t1-aa", agent: "explore", label: "mission t1-aa", run: "r1" },
     ]);
+  });
+
+  it("a call id written as an integer by an older version keeps the sub-agent's description", async () => {
+    const j = new RunJournal(1, "c1", "r1");
+    expect(await j.open({ type: "run_started" })).toBe(true);
+    j.append({ type: "tool_call", name: "task", call_id: 5, args: { description: "mission t1-aa" } });
+    j.append({ type: "task_step", child_id: "t1-aa", agent: "explore", call_id: 5, status: "spawned", depth: 0 });
+    await j.flush();
+    put("alice", "t1-aa", { agent: "explore", messages: [], ts: Date.now() / 1000 });
+    expect(enfantsInterrompus(1, "c1", "alice")).toEqual([
+      { id: "t1-aa", agent: "explore", label: "mission t1-aa", run: "r1" },
+    ]);
+    expect(preparerAnnonceEnfants(1, "c1", "alice")?.texte).toContain("running: t1-aa (explore: mission t1-aa).");
   });
 });

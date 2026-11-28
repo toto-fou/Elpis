@@ -92,7 +92,7 @@ export function callsOf(m: unknown): readonly unknown[] {
 }
 
 /** Text a call id or a result's `tool_call_id` is matched and keyed by: non-empty text, or a non-zero integer (an engine's id kept as sent) written as its digits; any other value is no id. */
-function idText(v: unknown): string | null {
+export function idText(v: unknown): string | null {
   if (typeof v === "string") return v === "" ? null : v;
   if (typeof v === "number") return Number.isSafeInteger(v) && v !== 0 ? String(v) : null;
   return typeof v === "bigint" && v !== 0n ? String(v) : null;

@@ -1,24 +1,15 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/turn/persistance.ts — enregistrement du tour : message assistant complet ou partiel (fusion d'un « Continuer »), écriture optimiste sur `updated_at` avec reprise du conflit bénin, décisions de méta de fin de tour (chatbot_app/turn/persistence.py). */
-import {
-  arrondiPy,
-  egalPy,
-  estChiffresPy,
-  estDict,
-  floatPy,
-  FlottantPy,
-  intPy,
-  strPy,
-  veritePy,
-  versFlottantPy,
-} from "@elpis/common";
+import { arrondiPy, egalPy, estDict, FlottantPy, versFlottantPy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { SourceCiteeRag } from "@elpis/contracts";
 
+import type { StoredChat } from "../chat/stockage";
 import { clipResumeThinking } from "../loop/reprise-raisonnement";
 import { estCleArguments, userSuffixSig } from "../context/elagage";
 import { journal } from "../journal";
 import { marquerCiteesRag, sourcesRagPropres } from "../rag/sources-message";
+import { countOf, nonEmptyList, textOf } from "./fields";
 import {
   CANCEL_PLACEHOLDER,
   mergeContinueToolHistory,
@@ -61,8 +52,8 @@ export function mergeContinueMetrics(prev: unknown, cur: Dict): Dict {
     if (k !== "duration") out[k] = Math.trunc(total);
     else out[k] = a?.[1] || b?.[1] ? versFlottantPy(arrondiPy(total, 2)) : total;
   }
-  if (veritePy(prev["thinking_tokens_estimated"])) out["thinking_tokens_estimated"] = true;
-  out["segments"] = intPy(veritePy(prev["segments"]) ? prev["segments"] : 1) + 1;
+  if (prev["thinking_tokens_estimated"] === true) out["thinking_tokens_estimated"] = true;
+  out["segments"] = countOf(prev["segments"]) + 1;
   return out;
 }
 
@@ -77,13 +68,12 @@ export type Persister = (
 ) => Promise<boolean | null>;
 
 export interface BaseOptimiste {
-  readonly baselineUpdatedAt: unknown;
+  /** `updated_at` of the chat as last read or written by this turn; `null` for a chat not yet stored. */
+  readonly baselineUpdatedAt: number | null;
   readonly baselineMessages: unknown;
   readonly baselineTitle: string;
-  readonly readChat: (uid: number, chatId: string) => Promise<Dict | null>;
+  readonly readChat: (uid: number, chatId: string) => Promise<StoredChat | null>;
 }
-
-const instant = (v: unknown): number | null => (v === null || v === undefined ? null : floatPy(v));
 
 /** Écriture sous garde optimiste ; un conflit sans nouveau message (renommage) est réécrit sur la nouvelle base, titre choisi entre-temps gardé. */
 export async function persistTurn(
@@ -94,9 +84,9 @@ export async function persistTurn(
   messages: unknown[],
   b: BaseOptimiste,
 ): Promise<[boolean | null, string]> {
-  let ret = await persist(uid, chatId, title, messages, Date.now() / 1000, instant(b.baselineUpdatedAt));
-  if (ret !== false || b.baselineUpdatedAt === null || b.baselineUpdatedAt === undefined) return [ret, title];
-  let current: Dict | null;
+  let ret = await persist(uid, chatId, title, messages, Date.now() / 1000, b.baselineUpdatedAt);
+  if (ret !== false || b.baselineUpdatedAt === null) return [ret, title];
+  let current: StoredChat | null;
   try {
     current = await b.readChat(uid, chatId);
   } catch (e) {
@@ -111,15 +101,18 @@ export async function persistTurn(
     );
     return [false, title];
   }
-  if (!egalPy(current["messages"] ?? null, b.baselineMessages ?? null)) return [false, title];
-  const stocke = strPy(veritePy(current["title"]) ? current["title"] : "").trim();
+  if (!egalPy(current.messages ?? null, b.baselineMessages ?? null)) return [false, title];
+  const stocke = current.title.trim();
   if (stocke && stocke !== (b.baselineTitle || "").trim()) title = stocke;
   log.info(
     `[chat_stream] conflit bénin (chat modifié sans nouveau message, ex. renommage) chat=${Array.from(chatId).slice(0, 12).join("")} — réécriture sur la nouvelle base`,
   );
-  ret = await persist(uid, chatId, title, messages, Date.now() / 1000, instant(current["updated_at"]));
+  ret = await persist(uid, chatId, title, messages, Date.now() / 1000, current.updated_at);
   return [ret, title];
 }
+
+/** A loop flag that keeps plan mode on: `true` or 1 set it; absent, `false`, 0 and `null` clear it; any other value keeps plan mode. */
+const keepsPlanMode = (v: unknown): boolean => !(v === undefined || v === null || v === false || v === 0);
 
 /** Mode plan ONE-SHOT : le tour abouti, persisté, hors session éphémère et non tronqué coupe le mode. */
 export function planModeShouldEnd(
@@ -129,9 +122,19 @@ export function planModeShouldEnd(
   metrics: Dict | null | undefined,
 ): boolean {
   if (!planMode || !persisted || ephemeral) return false;
-  if (metrics && (veritePy(metrics["truncated"]) || veritePy(metrics["tool_limit_reached"]))) return false;
+  if (metrics && (keepsPlanMode(metrics["truncated"]) || keepsPlanMode(metrics["tool_limit_reached"])))
+    return false;
   return true;
 }
+
+/** Real context occupancy at the end of a turn, as the gauge shows it and the chat meta keeps it (`ts` in seconds). */
+export type ContextUsageSnapshot = {
+  readonly used: number;
+  readonly total: number;
+  readonly pct: number;
+  readonly model: string;
+  readonly ts: number;
+};
 
 export interface AccumulateursTour {
   readonly execId: string;
@@ -150,7 +153,7 @@ export interface AccumulateursTour {
 }
 
 function champsDuTour(msg: Dict, a: AccumulateursTour): void {
-  if (veritePy(a.taskUsage["runs"])) msg["task_runs"] = taskRunsForPersist(a.taskUsage["runs"]);
+  if (nonEmptyList(a.taskUsage["runs"])) msg["task_runs"] = taskRunsForPersist(a.taskUsage["runs"]);
   if (a.filesChanged.size) msg["files_changed"] = [...a.filesChanged.values()];
   if (a.compactions.length) msg["compactions"] = [...a.compactions];
   if (a.toolImages?.length) msg["tool_images"] = [...a.toolImages];
@@ -169,7 +172,10 @@ export function messageAssistant(
   assistant: string,
   thinkingText: string,
   metrics: Dict | null | undefined,
-  a: AccumulateursTour & { readonly ctxSnap: Dict | null; readonly pruneKeys: readonly unknown[] },
+  a: AccumulateursTour & {
+    readonly ctxSnap: ContextUsageSnapshot | null;
+    readonly pruneKeys: readonly unknown[];
+  },
 ): [Dict, Dict[], Dict[], string] {
   const msg: Dict = { role: "assistant", content: assistant, run_ids: [a.execId] };
   const avecMetriques = estDict(metrics) && Object.keys(metrics).length > 0;
@@ -181,13 +187,13 @@ export function messageAssistant(
     msg["metrics"] = m;
   }
   if (thinkingText) msg["thinking"] = thinkingText;
-  if (avecMetriques && veritePy(metrics["truncated_in_think"]) && thinkingText) {
+  if (avecMetriques && metrics["truncated_in_think"] === true && thinkingText) {
     msg["resume_thinking"] = clipResumeThinking(thinkingText);
     msg["thinkingTruncated"] = true;
   }
-  if (avecMetriques && veritePy(metrics["tool_history"])) {
+  if (avecMetriques && nonEmptyList(metrics["tool_history"])) {
     msg["tool_history"] = metrics["tool_history"];
-    if (veritePy(metrics["tool_history_delta"])) msg["tool_history_delta"] = true;
+    if (metrics["tool_history_delta"] === true) msg["tool_history_delta"] = true;
   }
   champsDuTour(msg, a);
   const sorties = a.pruneKeys.filter((k) => !estCleArguments(k)).length;
@@ -200,25 +206,19 @@ export function messageAssistant(
   if (Object.keys(prev).length) {
     [avant, apres] = [debut, fin];
     msg["content"] = troncPourReprise(prev) + assistant;
-    const mth = mergeContinueToolHistory(prev, msg["tool_history"], veritePy(msg["tool_history_delta"]));
+    const mth = mergeContinueToolHistory(prev, msg["tool_history"], msg["tool_history_delta"] === true);
     delete msg["tool_history"];
     delete msg["tool_history_delta"];
     Object.assign(msg, mth);
-    if (veritePy(msg["metrics"]))
-      msg["metrics"] = mergeContinueMetrics(
-        veritePy(prev["metrics"]) ? prev["metrics"] : {},
-        msg["metrics"] as Dict,
-      );
+    const merged = msg["metrics"];
+    if (estDict(merged) && Object.keys(merged).length > 0)
+      msg["metrics"] = mergeContinueMetrics(prev["metrics"], merged);
     mergePrevSegmentLists(prev, msg);
-    const fusion = (veritePy(prev["thinking"]) ? strPy(prev["thinking"]) : "") + (thinkingText || "");
+    const fusion = textOf(prev["thinking"]) + (thinkingText || "");
     if (fusion) msg["thinking"] = fusion;
-    if (avecMetriques && veritePy(metrics["truncated_in_think"])) {
-      const prevRt = veritePy(prev["resume_thinking"])
-        ? prev["resume_thinking"]
-        : veritePy(prev["thinking"])
-          ? prev["thinking"]
-          : "";
-      msg["resume_thinking"] = clipResumeThinking(strPy(prevRt) + (thinkingText || ""));
+    if (avecMetriques && metrics["truncated_in_think"] === true) {
+      const prevRt = textOf(prev["resume_thinking"]) || textOf(prev["thinking"]);
+      msg["resume_thinking"] = clipResumeThinking(prevRt + (thinkingText || ""));
       msg["thinkingTruncated"] = true;
     } else {
       delete msg["resume_thinking"];
@@ -226,7 +226,7 @@ export function messageAssistant(
     }
     assistant = msg["content"] as string;
   }
-  if (avecMetriques && veritePy(metrics["tool_limit_reached"])) {
+  if (avecMetriques && metrics["tool_limit_reached"] === true) {
     msg["isTruncated"] = true;
     msg["toolLoopTruncated"] = true;
     const get = (k: string, d: unknown): unknown => (k in metrics ? metrics[k] : d);
@@ -235,9 +235,9 @@ export function messageAssistant(
       hard_iterations: get("tool_limit_iters", 0),
       max_iterations: get("tool_limit_max", 0),
       tool_calls_done: get("tool_limit_calls", 0),
-      stop_reason: veritePy(metrics["tool_limit_stop_reason"]) ? metrics["tool_limit_stop_reason"] : "",
+      stop_reason: textOf(metrics["tool_limit_stop_reason"]),
     };
-  } else if (avecMetriques && veritePy(metrics["truncated"])) msg["isTruncated"] = true;
+  } else if (avecMetriques && metrics["truncated"] === true) msg["isTruncated"] = true;
   marquerSources(msg);
   return [msg, avant, apres, assistant];
 }
@@ -271,7 +271,7 @@ export function messagePartiel(
     prev = pp;
     [avant, apres] = [bp, ap];
     partiel = troncPourReprise(prev) + partiel;
-    if (veritePy(prev["thinking"])) raisonnementPrec = strPy(prev["thinking"]);
+    raisonnementPrec = textOf(prev["thinking"]);
   }
   const fusion = raisonnementPrec + (raisonnement || "");
   const msg: Dict = {
@@ -307,27 +307,18 @@ export function messagePartiel(
 /** Entrée de `llm_user_suffixes` pour la DERNIÈRE question : `[{signature: suffixe ou null}, rang]`, ou `[null, null]` sans changement. */
 export function suffixeQuestion(
   messages: readonly Dict[],
-  existingChat: Dict | null,
-  newUserSuffix: Dict,
+  existingChat: Pick<StoredChat, "llm_user_suffixes"> | null,
+  newUserSuffix: { readonly text?: string },
 ): [Dict | null, number | null] {
   const questions = messages.filter((m) => (m ?? {})["role"] === "user");
   if (!questions.length) return [null, null];
   const rang = questions.length - 1;
-  const prec = (existingChat ?? {})["llm_user_suffixes"];
-  const perime =
-    estDict(prec) &&
-    Object.keys(prec).some((k) => {
-      const tete = k.split(":", 1)[0] ?? "";
-      return estChiffresPy(tete) && intPy(tete) >= rang;
-    });
-  if (veritePy(newUserSuffix["text"]) || perime)
-    return [
-      {
-        [userSuffixSig(rang, questions.at(-1)!["content"] ?? null)]: veritePy(newUserSuffix["text"])
-          ? newUserSuffix["text"]
-          : null,
-      },
-      rang,
-    ];
+  const stale = Object.keys(existingChat?.llm_user_suffixes ?? {}).some((k) => {
+    const head = k.split(":", 1)[0] ?? "";
+    return /^[0-9]+$/u.test(head) && Number(head) >= rang;
+  });
+  const text = newUserSuffix.text ?? "";
+  if (text || stale)
+    return [{ [userSuffixSig(rang, questions.at(-1)!["content"] ?? null)]: text || null }, rang];
   return [null, null];
 }

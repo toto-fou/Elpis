@@ -58,7 +58,6 @@ export type {
 export { comptesMemoire, indexSessions, installerComptesMemoire, installerIndexSessions } from "./ports";
 export type { MessageIndexe, PortComptesMemoire, PortIndexSessions } from "./ports";
 export {
-  ftsSearchSql,
   ftsSnippetSql,
   ftsTerms,
   manualExcerpt,
@@ -67,7 +66,6 @@ export {
   sessionIndexMessage,
   sessionIndexMessages,
   sessionMessageByRef,
-  sessionSearchFts,
   sessionSearchSnippets,
 } from "./sessions";
-export type { ExtraitSession, LigneSession, MessageAIndexer, MessageSession } from "./sessions";
+export type { ExtraitSession, MessageAIndexer, MessageSession } from "./sessions";

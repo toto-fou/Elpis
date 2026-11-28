@@ -271,8 +271,11 @@ describe("journal (vecteurs Python)", () => {
     expect(json(recs.map((r) => journalMemoire.diff(r)))).toBe(
       json(L.diff.filter((_x, i) => lisible(L.records[i]))),
     );
-    for (const o of L.origins.filter((c) => c.store !== "user"))
-      expect(json(await journalMemoire.origins(d, o.store, o.entries)), o.store).toBe(json(o.origins));
+    for (const o of L.origins) {
+      // Retired expectation: the vector's `user` case is fed by the one line with text for lists (`dddd4444`), which is skipped, so no entry has an origin.
+      const attendu = o.store === "user" ? o.entries.map(() => null) : o.origins;
+      expect(json(await journalMemoire.origins(d, o.store, o.entries)), o.store).toBe(json(attendu));
+    }
   });
 });
 

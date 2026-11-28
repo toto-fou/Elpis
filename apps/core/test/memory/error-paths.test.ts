@@ -16,7 +16,7 @@ import {
   migrateLegacyMemory,
 } from "../../src/memory";
 import { appendOrReport } from "../../src/memory/write-trace";
-import { sessionMessageByRef, sessionSearchFts, sessionSearchSnippets } from "../../src/memory/sessions";
+import { sessionMessageByRef, sessionSearchSnippets } from "../../src/memory/sessions";
 
 const debug = vi.fn();
 const warn = vi.fn();
@@ -107,14 +107,6 @@ describe("session search on a failing database", () => {
     get: () => Promise.reject(new Error("db down")),
   } as unknown as Executeur;
 
-  it("logs both attempts of the full-text search before returning no rows", async () => {
-    expect(await sessionSearchFts(broken, 1, "hello world")).toEqual([]);
-    const lines = warn.mock.calls.map((c) => String(c[0]));
-    expect(lines).toContainEqual(
-      expect.stringContaining("[memory] full-text session search: Error: db down"),
-    );
-    expect(lines).toContainEqual(expect.stringContaining("[memory] session search: Error: db down"));
-  });
   it("logs the snippet search failure", async () => {
     expect(await sessionSearchSnippets(broken, 1, "hello world")).toEqual([]);
     const lines = warn.mock.calls.map((c) => String(c[0]));

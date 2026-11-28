@@ -331,9 +331,9 @@ const EXPECTED_PATH: Record<string, string[]> = {
 };
 const EXPECTED_REPLIES: Record<string, string[]> = {
   plain: ['200 {"a":1,"s":"é"}', '200 {"a":1,"s":"é"}'],
-  NaN: ["500 Internal Server Error", "500 Internal Server Error"],
-  Infinity: ["500 Internal Server Error", "500 Internal Server Error"],
-  "lone surrogate": ["500 Internal Server Error", "500 Internal Server Error"],
+  NaN: ['200 {"x":null}', "500 Internal Server Error"],
+  Infinity: ['200 {"x":[null]}', "500 Internal Server Error"],
+  "lone surrogate": ['200 {"x":"\\ud800"}', "500 Internal Server Error"],
   bigint: ["500 Internal Server Error", '200 {"x":10}'],
   "float wrapper 1.0": ['200 {"x":1.0}', '200 {"x":1.0}'],
   "-0": ['200 {"x":0}', '200 {"x":0}'],

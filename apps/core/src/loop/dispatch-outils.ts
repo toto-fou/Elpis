@@ -32,7 +32,14 @@ import { z } from "zod";
 import type { Dict } from "@elpis/common";
 
 import { CTX } from "../context/config-contexte";
-import { callArguments, callId as idOf, callName, roleOf, toolCallsOf } from "../context/history-message";
+import {
+  callArguments,
+  callFunction,
+  callId as idOf,
+  callName,
+  roleOf,
+  toolCallsOf,
+} from "../context/history-message";
 import {
   ephemeral,
   prepareToolResultForModel,
@@ -63,7 +70,7 @@ import { looksLikePureToolCallText, stripToolCallMarkup, TOOL_MARKUP_TRACE_RE } 
 import type { AppelTexte } from "./analyse-appels";
 import { resultIsToolFailure } from "./contrat-resultat";
 import { emit } from "./evenements";
-import { textOf, flagArg, textArg } from "./call-arguments";
+import { textOrJson, flagArg, textArg } from "./call-arguments";
 import { executeToolBatch } from "./execution-outils";
 import type { RappelsOutil } from "./execution-outils";
 import {
@@ -322,7 +329,7 @@ const CYCLE_DECAY_ITERS = 15;
 export function actionCycleSignature(toolName: string, args: Dict, frameSig: string): string {
   const parts = CYCLE_ARG_KEYS.filter(
     (k) => Object.hasOwn(args, k) && args[k] !== null && args[k] !== "",
-  ).map((k) => `${k}=${textOf(args[k])}`);
+  ).map((k) => `${k}=${textOrJson(args[k])}`);
   return `${toolName || ""}|${parts.join(",")}|${frameSig || ""}`;
 }
 
@@ -797,6 +804,7 @@ export async function openNativeRound(
     const toolName = callName(tc) ?? "";
     let argsError: string | Dict | null = null;
     const brut = callArguments(tc);
+    const rawArguments = callFunction(tc)?.["arguments"];
     let args: unknown;
     try {
       args = estDict(brut) ? brut : argumentsNatifs(brut);
@@ -810,6 +818,9 @@ export async function openNativeRound(
     if (!estDict(args)) {
       argsError = notAnObject(toolName, args);
       args = {};
+    }
+    if (rawArguments !== undefined && rawArguments !== null && brut === null) {
+      argsError = notAnObject(toolName, rawArguments);
     }
     prepared.push({
       call_id: callId,
@@ -974,7 +985,7 @@ export function openTextRound(
     }
   }
   o.calls.forEach(([nom, brut], idx) => {
-    const toolName = textOf(nom);
+    const toolName = textOrJson(nom);
     let callId = `legacy_${o.iteration}_${idx}`;
     if (vus.has(callId)) callId = `${callId}_${tokenHex(3)}`;
     vus.add(callId);
@@ -1206,7 +1217,7 @@ export async function runToolBatch(
         if (gabarit)
           contenu = formatGabarit(gabarit, {
             tool: toolName,
-            result: textOf(contenu),
+            result: textOrJson(contenu),
           });
       });
     }

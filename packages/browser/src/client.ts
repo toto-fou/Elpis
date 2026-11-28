@@ -139,7 +139,7 @@ function contexteDuService(c: Record<string, unknown>): Dict {
   return out;
 }
 
-/** `PLAYWRIGHT_RESULT_BUDGET` (24 000 par défaut, 4 000 au moins), lu à l'appel ; une valeur illisible est ignorée (avertissement). */
+/** `PLAYWRIGHT_RESULT_BUDGET` read at each call: 24,000 by default, 4,000 at least; an unreadable value is ignored with a warning. */
 export function budgetResultat(): number {
   return Math.max(4000, envInt(process.env, "PLAYWRIGHT_RESULT_BUDGET") ?? 24000);
 }

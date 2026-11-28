@@ -54,7 +54,7 @@ const USES_PARAMS: ReadonlySet<string> = new Set([
   "tel",
 ]);
 
-/** `app.ax_site_aliases` : `{port: alias}` ; aucun alias si la configuration est illisible. */
+/** `app.ax_site_aliases` as a port to alias map; none when the configuration cannot be read. */
 function aliasesDeSites(): Map<string, string> {
   try {
     return new Map(Object.entries(configFile().app.ax_site_aliases));
@@ -489,7 +489,7 @@ export async function detectSessionUrl(
   }
 }
 
-/** Signal minimal avant d'injecter un site (`AX_INJECT_MIN_SIGNAL`, lu au chargement ; 0 ou absent : 3). */
+/** Minimum signal before a site is injected: `AX_INJECT_MIN_SIGNAL` read at load; unset, unreadable or 0 gives 3. */
 export const AX_INJECT_MIN_SIGNAL = envInt(process.env, "AX_INJECT_MIN_SIGNAL") || 3;
 
 /** `_site_signal` : vérifications des transitions + éléments non périmés ; le seuil lui-même si la lecture échoue. */

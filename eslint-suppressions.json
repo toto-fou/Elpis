@@ -1467,7 +1467,7 @@
   },
   "apps/core/src/turn/journal-run.ts": {
     "elpis/no-python-shim": {
-      "count": 6
+      "count": 4
     }
   },
   "apps/core/src/turn/ndjson.ts": {

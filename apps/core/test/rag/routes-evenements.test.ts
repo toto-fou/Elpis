@@ -108,7 +108,7 @@ describe("rag_job par /api/system-events", () => {
       expect(depot.statusCode, depot.body).toBe(200);
       const job = depot.json<{ job: { id: string } }>().job;
 
-      await alice.f.attendreTexte('"type": "rag_job"');
+      await alice.f.attendreTexte('"type":"rag_job"');
       const recus = trames(alice.f).filter((t) => t.type === "rag_job");
       expect(recus.length).toBeGreaterThanOrEqual(1);
       for (const t of recus) {

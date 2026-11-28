@@ -562,11 +562,6 @@
       "count": 1
     }
   },
-  "apps/core/src/memory/http-routes.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
   "apps/core/src/memory/index.ts": {
     "elpis/no-python-shim": {
       "count": 2
@@ -594,7 +589,7 @@
   },
   "apps/core/src/memory/routes.ts": {
     "elpis/no-python-shim": {
-      "count": 10
+      "count": 4
     }
   },
   "apps/core/src/memory/sessions.ts": {
@@ -1137,7 +1132,7 @@
   },
   "apps/core/src/voice/routes.ts": {
     "elpis/no-python-shim": {
-      "count": 9
+      "count": 3
     }
   },
   "apps/core/src/voice/texte.ts": {

@@ -7,14 +7,10 @@ import { getUsernameById } from "@elpis/auth";
 import {
   arrondiPy,
   comparePointsDeCode,
-  estDict,
   HttpError,
-  lire,
   messageErreurPy,
   messageRmtree,
-  ouPy,
   stMtimePy,
-  strPy,
   bestEffort,
   isErrno,
   readEach,
@@ -23,6 +19,7 @@ import {
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config, reloadMemoryConfigFromDisk } from "@elpis/config";
+import { schemaCorpsEcritureMemoire } from "@elpis/contracts";
 import type { Base } from "@elpis/db";
 import type { FastifyRequest } from "fastify";
 
@@ -45,7 +42,7 @@ import { appendOrReport } from "./write-trace";
 import { rmtree } from "../skills/chemins";
 import type { Famille } from "../routes";
 import { utilisateur } from "../accounts/routes";
-import { corpsJsonValeurs, entrees, py, reponseJsonPy } from "@elpis/http";
+import { intParam, parseBody, parseParams, textParam } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 import { getUser } from "@elpis/auth";
 import { installerComptesMemoire, installerIndexSessions } from ".";
@@ -364,8 +361,9 @@ async function lignesAudit(chemin: string, limite: number): Promise<unknown[]> {
 
 export function creerFamilleMemoire(dep: DependancesMemoire): Famille {
   const base = dep.base;
-  const parametre = (req: FastifyRequest, nom: string): string =>
-    entrees(req, { path: { [nom]: py.str() } }).path[nom] as string;
+  const pathKind = (req: FastifyRequest): string =>
+    parseParams(req, { path: { kind: textParam() } }).path.kind;
+  const pathOp = (req: FastifyRequest): string => parseParams(req, { path: { op: textParam() } }).path.op;
   return {
     nom: "memoire",
     routes: [
@@ -374,9 +372,9 @@ export function creerFamilleMemoire(dep: DependancesMemoire): Famille {
         chemin: "/api/memory/state",
         processus: ["main"],
         acces: "session",
-        traiter: async (req, rep) => {
+        traiter: async (req) => {
           const uid = utilisateur(req);
-          return reponseJsonPy(rep, await etatMemoire(base, uid, await nomDuCompte(base, uid)));
+          return etatMemoire(base, uid, await nomDuCompte(base, uid));
         },
       },
       {
@@ -384,21 +382,14 @@ export function creerFamilleMemoire(dep: DependancesMemoire): Famille {
         chemin: "/api/memory/state/:kind",
         processus: ["main"],
         acces: "session",
-        traiter: async (req, rep) => {
+        traiter: async (req) => {
           const uid = utilisateur(req);
-          const kind = parametre(req, "kind");
+          const kind = pathKind(req);
           if (kind !== "user" && kind !== "memory") throw new HttpError(404, "magasin inconnu");
           const username = await nomDuCompte(base, uid);
-          let charge: unknown;
-          try {
-            charge = corpsJsonValeurs(req);
-          } catch {
-            throw new HttpError(400, "corps JSON invalide");
-          }
-          const brut = estDict(charge) ? lire(charge, "entries") : undefined;
-          if (!Array.isArray(brut)) throw new HttpError(400, "champ « entries » manquant (liste attendue)");
+          const brut = parseBody(req, schemaCorpsEcritureMemoire).entries;
           if (brut.length > MAX_ENTREES) throw new HttpError(400, `trop d'entrées (max ${MAX_ENTREES})`);
-          const entries = brut.map((e) => trimKeyText(strPy(ouPy(e, "")))).filter((e) => e !== "");
+          const entries = brut.map((e) => trimKeyText(e)).filter((e) => e !== "");
           if (entries.reduce((n, e) => n + e.length, 0) > MAX_CARACTERES)
             throw new HttpError(400, "contenu démesuré");
           const dossier = await dossierMemoire(username);
@@ -429,7 +420,7 @@ export function creerFamilleMemoire(dep: DependancesMemoire): Famille {
               n_entries: 0,
               cleared: supprime,
             });
-            return reponseJsonPy(rep, { ok: true, state: await etatFichier(chemin) });
+            return { ok: true, state: await etatFichier(chemin) };
           }
           let res: StoreOpResult;
           try {
@@ -456,7 +447,7 @@ export function creerFamilleMemoire(dep: DependancesMemoire): Famille {
               source: "settings",
             }),
           );
-          return reponseJsonPy(rep, { ok: true, state: await etatFichier(chemin) });
+          return { ok: true, state: await etatFichier(chemin) };
         },
       },
       {
@@ -464,18 +455,13 @@ export function creerFamilleMemoire(dep: DependancesMemoire): Famille {
         chemin: "/api/memory/audit",
         processus: ["main"],
         acces: "session",
-        traiter: async (req, rep) => {
+        traiter: async (req) => {
           const uid = utilisateur(req);
-          const { limit } = entrees(req, { query: { limit: py.int().defaut(50) } }).query;
+          const { limit } = parseParams(req, { query: { limit: intParam().default(50) } }).query;
           const username = await nomDuCompte(base, uid);
           const lim = Math.max(1, Math.min(1000, limit));
           const entries = await lignesAudit(join(await dossierMemoire(username), ".audit.jsonl"), lim);
-          return reponseJsonPy(rep, {
-            username,
-            count: entries.length,
-            summary: resumeAudit(entries),
-            entries,
-          });
+          return { username, count: entries.length, summary: resumeAudit(entries), entries };
         },
       },
       {
@@ -517,14 +503,14 @@ export function creerFamilleMemoire(dep: DependancesMemoire): Famille {
         chemin: "/api/memory/ops/:op",
         processus: ["main"],
         acces: "session",
-        traiter: async (req, rep) => {
+        traiter: async (req) => {
           const uid = utilisateur(req);
-          const op = opValide(parametre(req, "op"));
+          const op = opValide(pathOp(req));
           const username = await nomDuCompte(base, uid);
           const dossier = await dossierMemoire(username);
           const rec = await memoryJournal.get(dossier, op);
           if (rec === null) throw new HttpError(404, OP_INCONNUE);
-          return reponseJsonPy(rep, await vueOp(dossier, username, rec));
+          return vueOp(dossier, username, rec);
         },
       },
       {
@@ -532,9 +518,9 @@ export function creerFamilleMemoire(dep: DependancesMemoire): Famille {
         chemin: "/api/memory/ops/:op/undo",
         processus: ["main"],
         acces: "session",
-        traiter: async (req, rep) => {
+        traiter: async (req) => {
           const uid = utilisateur(req);
-          const op = opValide(parametre(req, "op"));
+          const op = opValide(pathOp(req));
           const username = await nomDuCompte(base, uid);
           const dossier = await dossierMemoire(username);
           const rec = await memoryJournal.get(dossier, op);
@@ -580,7 +566,7 @@ export function creerFamilleMemoire(dep: DependancesMemoire): Famille {
             n_entries: res.n_entries,
             undo_of: op,
           });
-          return reponseJsonPy(rep, { ok: true, op: await vueOp(dossier, username, rec) });
+          return { ok: true, op: await vueOp(dossier, username, rec) };
         },
       },
     ],

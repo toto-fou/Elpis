@@ -17,6 +17,11 @@ export const schemaReponseEtatVoix = z.object({
   max_chars: z.unknown(),
   voice: z.unknown(),
 });
+/** Body of `POST /api/voice/speak`: the text to read; `auto` marks a reply read without a click, which the account's setting must allow; `null` stands for an absent field. */
+export const speakBodySchema = z.object({
+  text: z.string().nullable().optional(),
+  auto: z.boolean().nullable().optional(),
+});
 /** Un énoncé écarté (trop court, bruit, confiance faible) répond 200 avec `text` vide et `rejected`. */
 export const schemaReponseTranscription = z.object({
   text: z.string(),

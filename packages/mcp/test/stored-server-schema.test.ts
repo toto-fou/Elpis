@@ -2,16 +2,78 @@
 /** packages/mcp/test/stored-server-schema.test.ts — the stored personal server schema: item-by-item reading, traces without values, proofs on arbitrary values, and the delegation claims reader. */
 import "./environnement";
 
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { brancherCoffreMcp, delegationToken, personalToConfig, verifyDelegation } from "../src";
-import { readStoredServer, readStoredServers, storedServerSchema } from "../src/stored-server-schema";
+import type { Base } from "@elpis/db";
+
+import {
+  appliquerSecretsPerso,
+  brancherCoffreMcp,
+  delegationToken,
+  mergePersonalMcp,
+  personalToConfig,
+  secretsPerso,
+  serveurDePortee,
+  verifyDelegation,
+} from "../src";
+import type { EtatSecrets } from "../src";
+import {
+  forgetStoredServerWarnings,
+  readStoredServer,
+  readStoredServers,
+  storedServerSchema,
+} from "../src/stored-server-schema";
 import { capturerJournal, coffreSimule } from "./aides";
 
 const journal = capturerJournal();
 afterEach(() => brancherCoffreMcp(null));
 
+beforeEach(() => forgetStoredServerWarnings());
+
 const GOOD = { id: "a", name: "A", type: "http", url: "https://a/mcp", visible: true };
+
+describe("an unreadable stored entry survives a save", () => {
+  const BASE = {} as Base;
+  const MOI = { userId: 7, username: "moi" };
+
+  async function save(old: Record<string, unknown>[], sent: unknown[]) {
+    const secrets = new Map<string, EtatSecrets>();
+    for (const s of old) secrets.set(String(s["id"]), await secretsPerso(BASE, 7, s));
+    const fusion = await mergePersonalMcp(old, sent, { confiance: true, secrets });
+    return appliquerSecretsPerso(BASE, 7, old, fusion, MOI);
+  }
+
+  it("a stored entry the schema refuses keeps its vault secret when the list is saved unchanged", async () => {
+    for (const odd of [{ visible: 1 }, { name: 5 }, { type: true }]) {
+      const sim = coffreSimule();
+      brancherCoffreMcp(sim.coffre);
+      const id = await sim.coffre.ecrire(
+        BASE,
+        7,
+        serveurDePortee("p1"),
+        { auth: "tok", headers: [], env: [] },
+        null,
+        MOI,
+      );
+      const stored = {
+        id: "p1",
+        name: "A",
+        type: "http",
+        url: "https://a/mcp",
+        auth_mode: "bearer",
+        secret_id: id,
+        ...odd,
+      };
+      const saved = await save(
+        [stored],
+        [{ id: "p1", name: "A", type: "http", url: "https://a/mcp", auth_mode: "bearer" }],
+        sim,
+      );
+      expect(saved[0]?.["secret_id"], JSON.stringify(odd)).toBe(id);
+      expect(sim.secrets.get(id)?.v.auth, JSON.stringify(odd)).toBe("tok");
+    }
+  });
+});
 
 describe("stored list, item by item", () => {
   it("an entry that cannot be read is skipped and the others stay", () => {
@@ -25,16 +87,24 @@ describe("stored list, item by item", () => {
     ]);
     expect(list.map((e) => e.id)).toEqual(["a", "c"]);
     expect(journal.filter((l) => l.niveau === "warn").map((l) => l.message)).toEqual([
-      "mcp_servers/1 : entry skipped — secret_id : Invalid string: must match pattern /^[1-9]\\d{0,15}$/",
+      "mcp_servers/1 : entry skipped — secret_id : expected a positive whole number",
       "mcp_servers/2 : entry skipped (not an object)",
       "mcp_servers/3 : entry skipped (not an object)",
     ]);
   });
 
+  it("the warning for a skipped entry is given once, not on every read", () => {
+    journal.length = 0;
+    for (let i = 0; i < 5; i++) readStoredServer({ ...GOOD, name: 5 });
+    expect(journal.filter((l) => l.niveau === "warn")).toHaveLength(1);
+  });
+
   it("a list that is not a list gives no server, and a trace never carries a value", () => {
     journal.length = 0;
     expect(readStoredServers("secret-text-value")).toEqual([]);
-    expect(readStoredServer({ ...GOOD, name: "secret-name-value", visible: "secret-flag-value" })).toBeNull();
+    expect(
+      readStoredServer({ ...GOOD, name: { k: "secret-name-value" }, url: ["secret-flag-value"] }),
+    ).toBeNull();
     expect(journal.map((l) => l.message).join("\n")).not.toMatch(/secret-(text|name|flag)-value/);
   });
 

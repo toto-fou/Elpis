@@ -306,9 +306,21 @@ const ENTRY_TABLES: { field: string; rows: [string, unknown, unknown][] }[] = [
         config: { id: "p1", name: "Srv", type: "http", url: "https://x/mcp", auth_mode: "", auth_user: "" },
         resolved: "same",
       }),
-      r("0", 0, { flag: null, config: {}, resolved: null }),
-      r("1", 1, { flag: null, config: {}, resolved: null }),
-      r("'false'", "false", { flag: null, config: {}, resolved: null }),
+      r("0", 0, {
+        flag: null,
+        config: { id: "p1", name: "Srv", type: "http", url: "https://x/mcp", auth_mode: "", auth_user: "" },
+        resolved: "same",
+      }),
+      r("1", 1, {
+        flag: null,
+        config: { id: "p1", name: "Srv", type: "http", url: "https://x/mcp", auth_mode: "", auth_user: "" },
+        resolved: "same",
+      }),
+      r("'false'", "false", {
+        flag: null,
+        config: { id: "p1", name: "Srv", type: "http", url: "https://x/mcp", auth_mode: "", auth_user: "" },
+        resolved: "same",
+      }),
       r("null", null, {
         flag: null,
         config: { id: "p1", name: "Srv", type: "http", url: "https://x/mcp", auth_mode: "", auth_user: "" },

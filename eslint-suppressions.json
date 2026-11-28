@@ -3296,7 +3296,7 @@
   },
   "packages/config/src/config-json.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 2
     }
   },
   "packages/config/src/index.ts": {
@@ -3316,7 +3316,7 @@
   },
   "packages/config/src/vivant.ts": {
     "elpis/no-python-shim": {
-      "count": 6
+      "count": 5
     }
   },
   "packages/config/test/brut.test.ts": {
@@ -3331,7 +3331,7 @@
   },
   "packages/config/test/vivant.test.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/contracts/src/index.ts": {

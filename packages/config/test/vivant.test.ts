@@ -17,7 +17,7 @@ import {
 import path from "node:path";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ErreurDecodage, poserCle, pyJsonDumps } from "@elpis/common";
+import { ErreurDecodage, poserCle } from "@elpis/common";
 
 import {
   config,
@@ -146,30 +146,33 @@ describe("readConfigJson et liveConfigValue rendent des copies", () => {
 });
 
 describe("writeConfigJson et writeTextAtomic", () => {
-  it("écrit comme json.dumps(indent=2, ensure_ascii=False) et se relit aussitôt", () => {
+  it("writes two-space JSON with non-ASCII text as is and a final newline, read back at once", () => {
     const donnees = readConfigJson();
     donnees["features"] = { truc: false };
     donnees["app"] = { nom: "Élpis", ratio: 0.5 };
     writeConfigJson(donnees);
     expect(featureEnabled("truc")).toBe(false);
     expect((readConfigJson()["features"] as Record<string, unknown>)["truc"]).toBe(false);
-    expect(readFileSync(fichier, "utf-8")).toBe(pyJsonDumps(donnees, { ensureAscii: false, indent: 2 }));
-    expect(readFileSync(fichier, "utf-8")).toContain('"nom": "Élpis"');
+    expect(readFileSync(fichier, "utf-8")).toBe(
+      '{\n  "security": {\n    "session": {\n      "max_age_sec": 111\n    }\n  },\n  "features": {\n    "truc": false\n  },\n  "app": {\n    "nom": "Élpis",\n    "ratio": 0.5\n  }\n}\n',
+    );
   });
 
-  it("lire-modifier-écrire garde l'ordre Python des clés, entières comprises (texte inchangé hors ajouts)", () => {
+  it("a rewrite puts integer-like keys first, in ascending order, then the others in insertion order", () => {
     const avant =
       '{\n  "llm": {\n    "slots": {\n      "b": 1,\n      "10": 2,\n      "2": 3\n    }\n  },\n  "0": "zero",\n  "app": {\n    "nom": "Élpis"\n  }\n}';
     writeFileSync(fichier, avant);
     reinitialiserCaches();
     writeConfigJson(readConfigJson());
-    expect(readFileSync(fichier, "utf-8")).toBe(avant);
+    expect(readFileSync(fichier, "utf-8")).toBe(
+      '{\n  "0": "zero",\n  "llm": {\n    "slots": {\n      "2": 3,\n      "10": 2,\n      "b": 1\n    }\n  },\n  "app": {\n    "nom": "Élpis"\n  }\n}\n',
+    );
     const donnees = readConfigJson();
     poserCle((donnees["llm"] as { slots: object }).slots, "7", 4);
     poserCle(donnees, "features", { "5": true, a: false });
     writeConfigJson(donnees);
     expect(readFileSync(fichier, "utf-8")).toBe(
-      '{\n  "llm": {\n    "slots": {\n      "b": 1,\n      "10": 2,\n      "2": 3,\n      "7": 4\n    }\n  },\n  "0": "zero",\n  "app": {\n    "nom": "Élpis"\n  },\n  "features": {\n    "5": true,\n    "a": false\n  }\n}',
+      '{\n  "0": "zero",\n  "llm": {\n    "slots": {\n      "2": 3,\n      "7": 4,\n      "10": 2,\n      "b": 1\n    }\n  },\n  "app": {\n    "nom": "Élpis"\n  },\n  "features": {\n    "5": true,\n    "a": false\n  }\n}\n',
     );
   });
 

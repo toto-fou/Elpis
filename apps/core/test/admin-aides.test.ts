@@ -60,6 +60,6 @@ describe("config.json relu sur disque", () => {
     writeFileSync(join(dossier, "config.json"), "[1]");
     expect(lireConfigDisque()).toEqual({});
     writeFileSync(join(dossier, "config.json"), '{"a": 1.0}');
-    expect(String((lireConfigDisque() as { a: unknown }).a)).toBe("1.0");
+    expect(lireConfigDisque()).toEqual({ a: 1 });
   });
 });

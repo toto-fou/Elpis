@@ -535,7 +535,7 @@ const BOOT_READ_PATHS_TODAY: readonly string[] = [
   "vision.prompt", "vision.response_map", "vision.timeout_sec",
 ];
 
-/** An unchanged save of this text (the writer's own format) rewrites the same bytes. */
+/** A file of the Python-era writer (`json.dumps(indent=2, ensure_ascii=False)`): floats written `30.0` and `1e-05`, an integer beyond 2^53, integer-like keys in insertion order. */
 const WRITER_FORMAT = [
   "{",
   '  "llama": {',
@@ -562,6 +562,36 @@ const WRITER_FORMAT = [
   '    "empty": {}',
   "  }",
   "}",
+].join("\n");
+
+/** The same settings as the native writer writes them. */
+const NATIVE_FORMAT = [
+  "{",
+  '  "llama": {',
+  '    "port": "8080",',
+  '    "timeout_sec": 600',
+  "  },",
+  '  "database": {',
+  '    "timeout": 30,',
+  '    "ratio": 0.6,',
+  '    "tiny": 0.00001,',
+  '    "big": 12345678901234567000,',
+  '    "schema": null',
+  "  },",
+  '  "llm": {',
+  '    "slots": {',
+  '      "2": 3,',
+  '      "10": 2,',
+  '      "b": 1',
+  "    }",
+  "  },",
+  '  "app": {',
+  '    "name": "Élpis \u2028 \u{1f600}",',
+  '    "list": [],',
+  '    "empty": {}',
+  "  }",
+  "}",
+  "",
 ].join("\n");
 
 let tmp = "";
@@ -767,11 +797,12 @@ describe("mettreAJourConfigJson: an unchanged save", () => {
     return readFileSync(file, "utf8");
   }
 
-  it("leaves a file in the writer's format byte-identical (floats, big integers, null, integer-like keys, Unicode)", async () => {
-    expect(await saveUnchanged(WRITER_FORMAT)).toBe(WRITER_FORMAT);
+  it("leaves a file in the writer's format byte-identical (two-space indent, final newline, null, Unicode)", async () => {
+    expect(await saveUnchanged(NATIVE_FORMAT)).toBe(NATIVE_FORMAT);
   });
 
-  it("drops the final newline deploy/configure.py writes (json.dumps + newline)", async () => {
-    expect(await saveUnchanged(`${WRITER_FORMAT}\n`)).toBe(WRITER_FORMAT);
+  it("rewrites a Python-era file: 30.0 written 30, 1e-05 written 0.00001, the big integer as its nearest double, integer-like keys first, a final newline", async () => {
+    expect(await saveUnchanged(WRITER_FORMAT)).toBe(NATIVE_FORMAT);
+    expect(await saveUnchanged(`${WRITER_FORMAT}\n`)).toBe(NATIVE_FORMAT);
   });
 });

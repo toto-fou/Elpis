@@ -1014,3 +1014,112 @@ describe("image section: the engine, its limits and who may generate", () => {
     expect(JSON.stringify(fallbacks)).not.toContain(secret);
   });
 });
+
+describe("voice section: the speech services and their limits", () => {
+  const voice = (section: unknown) => read({ voice: section });
+
+  it("an unset section reads as the shipped defaults, with no address and the voice off", () => {
+    expect(read({}).file.voice).toEqual({
+      enabled: false,
+      stt: {
+        endpoint_url: "",
+        model: "",
+        token: "",
+        timeout_sec: 30,
+        verify: true,
+        format: "whisper.cpp",
+        language: "fr",
+        prompt: "",
+        logprob_min: -1,
+        max_upload_mb: 10,
+        max_utterance_sec: 30,
+        max_concurrent: 1,
+      },
+      tts: {
+        endpoint_url: "",
+        model: "",
+        token: "",
+        timeout_sec: 30,
+        verify: true,
+        format: "elpis-tts",
+        voice: "fr_FR-siwis-medium",
+        speed: 1,
+        max_chars: 4000,
+        max_concurrent: 2,
+      },
+    });
+  });
+
+  it("enabled: only a JSON true turns the voice on", () => {
+    expect(voice({ enabled: true }).file.voice.enabled).toBe(true);
+    for (const value of ["true", "yes", 1, "", [], "false"]) {
+      const r = voice({ enabled: value });
+      expect([r.file.voice.enabled, r.fallbacks.map((f) => [f.path, f.restrictive])]).toEqual([
+        false,
+        [["voice.enabled", true]],
+      ]);
+    }
+  });
+
+  it("limits: unreadable gives the restrictive value (upload 1 MB, utterance 3 s, 200 characters, one slot), a fraction its integer part", () => {
+    const LIMITS: readonly (readonly [string, string, number, number])[] = [
+      ["stt", "max_upload_mb", 10, 1],
+      ["stt", "max_utterance_sec", 30, 3],
+      ["stt", "max_concurrent", 1, 1],
+      ["tts", "max_chars", 4000, 200],
+      ["tts", "max_concurrent", 2, 1],
+    ];
+    for (const [service, key, fallback, restrictive] of LIMITS) {
+      const at = (value: unknown) => voice({ [service]: { [key]: value } }).file.voice;
+      expect(at(undefined)[service as "stt"]).toMatchObject({ [key]: fallback });
+      for (const value of ["abc", true, [3], "2.5", "1e2", "nan", 1e30]) {
+        const r = voice({ [service]: { [key]: value } });
+        expect(r.file.voice[service as "stt"], `${key} ${JSON.stringify(value)}`).toMatchObject({
+          [key]: restrictive,
+        });
+        expect(r.fallbacks.map((f) => [f.path, f.restrictive])).toEqual([[`voice.${service}.${key}`, true]]);
+      }
+      expect(at(" 5 ")[service as "stt"]).toMatchObject({ [key]: 5 });
+      expect(at(5.9)[service as "stt"]).toMatchObject({ [key]: 5 });
+    }
+  });
+
+  it("address and TLS verification: an unreadable address is no address, an unreadable verify keeps verification on", () => {
+    for (const service of ["stt", "tts"] as const) {
+      const a = voice({ [service]: { endpoint_url: 5 } });
+      expect([a.file.voice[service].endpoint_url, a.fallbacks.map((f) => f.restrictive)]).toEqual([
+        "",
+        [true],
+      ]);
+      for (const [value, expected] of [
+        ["off", false],
+        ["n", false],
+        [0, false],
+        ["oui", true],
+        [null, true],
+        ["", true],
+      ] as const)
+        expect(voice({ [service]: { verify: value } }).file.voice[service].verify).toBe(expected);
+      const v = voice({ [service]: { verify: "maybe" } });
+      expect([v.file.voice[service].verify, v.fallbacks.map((f) => f.restrictive)]).toEqual([true, [true]]);
+    }
+  });
+
+  it("formats: trimmed and in any case, an unknown word takes the default; decimals are finite numbers or decimal text", () => {
+    expect(voice({ stt: { format: " OpenAI " } }).file.voice.stt.format).toBe("openai");
+    expect(voice({ stt: { format: "piper-http" } }).file.voice.stt.format).toBe("whisper.cpp");
+    expect(voice({ tts: { format: "PIPER-HTTP" } }).file.voice.tts.format).toBe("piper-http");
+    expect(voice({ tts: { speed: "1.25" } }).file.voice.tts.speed).toBe(1.25);
+    expect(voice({ stt: { logprob_min: "-0.5" } }).file.voice.stt.logprob_min).toBe(-0.5);
+    for (const value of ["nan", "inf", true, [1]]) {
+      const r = voice({ tts: { speed: value } });
+      expect([r.file.voice.tts.speed, r.fallbacks.map((f) => f.path)]).toEqual([1, ["voice.tts.speed"]]);
+    }
+  });
+
+  it("no value reaches a trace", () => {
+    const secret = "tok-very-secret";
+    const { fallbacks } = voice({ stt: { token: [secret], endpoint_url: { a: secret } }, enabled: secret });
+    expect(JSON.stringify(fallbacks)).not.toContain(secret);
+  });
+});

@@ -10,7 +10,7 @@ import { brancherJournal } from "@elpis/common";
 import { pruneCharts } from "../src/charts/moteur/cache";
 import { slugFromSkillMd } from "../src/skills/bibliotheque";
 import { voixDisponibles } from "../src/voice/client";
-import type { SectionVoix } from "../src/voice/client";
+import { configVoix } from "../src/voice/config";
 import { reecrireUrlLocale } from "../src/web/urls-publiques";
 
 const warn = vi.fn();
@@ -54,10 +54,11 @@ describe("skills", () => {
 describe("voice", () => {
   it("an unreachable engine lists no voice and logs why", async () => {
     const cfg = {
+      ...configVoix({}).tts,
       format: "piper-http",
       endpoint_url: "http://127.0.0.1:1",
       timeout_sec: 0.5,
-    } as unknown as SectionVoix;
+    };
     expect(await voixDisponibles(cfg)).toEqual([]);
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("[voice] voice list unavailable"));
   });

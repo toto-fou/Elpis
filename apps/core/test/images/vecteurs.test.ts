@@ -9,7 +9,7 @@ import { inflateSync } from "node:zlib";
 import pngjs from "pngjs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { FlottantPy, pyJsonLoads } from "@elpis/common";
+import { FlottantPy } from "@elpis/common";
 import { parseJsonPy } from "@elpis/config";
 import { initialiserBase, semerCleImages } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";

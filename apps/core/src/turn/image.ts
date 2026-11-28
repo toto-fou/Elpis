@@ -415,7 +415,6 @@ class TourImage {
           chatId: this.c.chatId,
           model: modelName(cfg, caps),
           engine: cfg.provider,
-          sampleSandbox: false,
         },
         (run) =>
           usageScope("chat", { userId: this.c.uid, originId: this.c.chatId }, async () => {

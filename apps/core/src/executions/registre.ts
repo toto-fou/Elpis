@@ -32,14 +32,12 @@ const SOURCES: Readonly<Record<string, readonly string[]>> = {
   image: [],
 };
 const FICHIERS_MAX = 10000;
-export const ECHANTILLON_S = 10.0;
 const TEXTE_MAX = 191;
 /** Une exécution « running » plus vieille que ceci est tenue pour perdue par l'entretien. */
 export const RUNNING_STALE_S = 24 * 3600;
 
 let horloge: () => number = () => Date.now() / 1000;
 let base: Executeur | null = null;
-let echantillonneur: ((uid: number) => Promise<{ cpu_pct: number; mem_mb: number } | null>) | null = null;
 let dormir: (s: number, signal: AbortSignal) => Promise<void> = (s, signal) =>
   dormirMs(s * 1000, signal).catch((e: unknown) => {
     if (!estErreurAnnulation(e)) throw e;
@@ -48,13 +46,6 @@ let dormir: (s: number, signal: AbortSignal) => Promise<void> = (s, signal) =>
 /** Base où s'écrivent les lignes (`null` : aucune écriture, mesures en mémoire seulement). */
 export function installerBaseExecutions(x: Executeur | null): void {
   base = x;
-}
-
-/** `running_container_stats(uid)` des exécuteurs de la sandbox ; absent, rien n'est échantillonné. */
-export function installerEchantillonneurBac(
-  f: ((uid: number) => Promise<{ cpu_pct: number; mem_mb: number } | null>) | null,
-): void {
-  echantillonneur = f;
 }
 
 /** Tests : horloge logique et attente des relances. */
@@ -184,16 +175,6 @@ export class Execution {
       const p = f !== null && typeof f === "object" && !Array.isArray(f) ? (f as Dict)["path"] : f;
       if (typeof p === "string" && p && this.fichiers.size < FICHIERS_MAX) this.fichiers.add(p);
     }
-  }
-
-  /** Raises the CPU and memory peaks; a sample that is not finite is ignored. */
-  noteSandbox(cpuPct: number, memMb: number): void {
-    if (!Number.isFinite(cpuPct) || !Number.isFinite(memMb)) {
-      warnThrottled("[executions] sandbox sample", new Error("sample ignored, not a finite number"));
-      return;
-    }
-    this.sandbox_cpu_peak = Math.max(this.sandbox_cpu_peak ?? 0, cpuPct);
-    this.sandbox_mem_peak_mb = Math.max(this.sandbox_mem_peak_mb ?? 0, memMb);
   }
 
   /** Pose l'issue (la première l'emporte) : celle donnée, sinon celle du dernier tour LLM de la source du propriétaire, sinon `ok`. */
@@ -343,28 +324,6 @@ export async function markLostRuns(x: Executeur, maxAgeS: number = RUNNING_STALE
   }
 }
 
-/** Pics CPU / RAM de la sandbox du compte toutes les `ECHANTILLON_S` ; une mesure lente est abandonnée. */
-async function echantillonner(e: Execution, signal: AbortSignal): Promise<void> {
-  const uid = Math.trunc(e.user_id ?? 0);
-  while (!signal.aborted) {
-    await dormir(ECHANTILLON_S, signal);
-    if (signal.aborted || echantillonneur === null) return;
-    try {
-      const st = await Promise.race([
-        echantillonneur(uid),
-        new Promise<null>((ok) => {
-          const t = setTimeout(() => ok(null), ECHANTILLON_S * 1000);
-          t.unref();
-        }),
-      ]);
-      if (st) e.noteSandbox(st.cpu_pct, st.mem_mb);
-    } catch (err) {
-      if (signal.aborted || estErreurAnnulation(err)) return;
-      warnThrottled("[executions] sandbox sampling failed", err);
-    }
-  }
-}
-
 export interface OptionsPortee {
   runId?: string;
   userId?: number | null;
@@ -374,7 +333,6 @@ export interface OptionsPortee {
   parentId?: string | null;
   model?: string;
   engine?: string;
-  sampleSandbox?: boolean;
 }
 
 function estDelai(e: unknown): boolean {
@@ -399,14 +357,9 @@ export async function runScope<T>(
     model: o.model ?? "",
     engine: o.engine ?? "",
   });
-  const arret = new AbortController();
   try {
     return await courante.run(e, async () => {
       e.ecrire();
-      if ((o.sampleSandbox ?? true) && uid && parent === null)
-        void echantillonner(e, arret.signal).catch((err: unknown) =>
-          warnThrottled("[executions] sandbox sampler stopped", err),
-        );
       return fn(e);
     });
   } catch (err) {
@@ -415,7 +368,6 @@ export async function runScope<T>(
     else e.finish("error");
     throw err;
   } finally {
-    arret.abort();
     e.finish();
     e.ecrire(true);
   }

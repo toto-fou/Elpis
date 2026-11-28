@@ -47,7 +47,7 @@ export const historyEntrySchema = z.object({
   tool_call_id: z.string().nullish(),
   content: z.unknown().optional(),
 });
-export type ToolCall = z.infer<typeof toolCallSchema>;
+type ToolCall = z.infer<typeof toolCallSchema>;
 
 /** The items that match `schema`; one that does not is skipped with one throttled warning naming the label and the field (never a value). */
 export function readItems<S extends z.ZodType>(

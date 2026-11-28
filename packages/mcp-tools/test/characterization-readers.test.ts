@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 /** packages/mcp-tools/test/characterization-readers.test.ts — how the package reads its environment variables, the `_meta` of a call, token claims, delegation grants, introspection replies and error overrides; one table per source, form to outcome. */
 import type { Dict } from "@elpis/common";
-import type * as Boite from "../src/boite";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { JetonAcces } from "../src/contexte";
+import type { ContexteAppel } from "../src/contexte";
 import { jetonDelegue, VerificateurJetons } from "../src/jetons";
 import type { IdentiteJeton } from "../src/jetons";
 import { delegatedGrantSchema, parseTokenClaims } from "../src/token-claims-schema";
@@ -20,7 +20,7 @@ afterEach(() => {
 const setEnv = (name: string, value: string | undefined): void => {
   vi.stubEnv(name, value);
 };
-const loadBoite = async (): Promise<typeof Boite> => {
+const loadBoite = async () => {
   vi.resetModules();
   return import("../src/boite");
 };
@@ -101,7 +101,7 @@ describe("environment variables", () => {
   });
 });
 
-const meta = (value: unknown): Parameters<typeof Boite.readMetaField>[0] => ({
+const meta = (value: unknown): Pick<ContexteAppel, "meta"> => ({
   meta: { f: value },
 });
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/browser/session.ts — `pw_session` : ouverture (garde de l'adresse ; quand un secret attaché couvre l'origine, session ordinaire ouverte pour lui avec le TLS de sa politique et un `http-auth` appliqué, liée à ce secret et reprise pour lui ensuite ; propriété posée par l'outil), arrêt, état, liste, nettoyage ; aucun identifiant n'est accepté ni retenu. */
-import { ErreurPython, estDict, intPy, nomTypePy, reprPy, strPy, veritePy } from "@elpis/common";
+import { ErreurPython, estDict, intPy, nomTypePy, strPy, veritePy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { randomBytes } from "node:crypto";
 
@@ -298,6 +298,9 @@ export function pwSession(s: ServicesBrowser) {
             fix: "use action='cleanup' to close your own sessions.",
           });
     if (action === "health") return client.req("GET", "/health");
-    return errPw(`unknown action ${reprPy(action)}`, "use: start|stop|save_state|list|cleanup|health");
+    return errPw(
+      `unknown action ${JSON.stringify(action)}`,
+      "use: start|stop|save_state|list|cleanup|health",
+    );
   };
 }

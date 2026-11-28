@@ -1,14 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/office/xlsx.ts — classeur .xlsx lu en flux (sandbox/office_xlsx.py) : feuilles, `<dimension>`, chaînes partagées, formats, valeurs « telles qu'affichées ». */
-import {
-  arrondiEntierPy,
-  fixePy,
-  journalDe,
-  pyJoin,
-  pyParent,
-  pyPath,
-  reprFlottant,
-} from "@elpis/common";
+import { arrondiEntierPy, fixedText, journalDe, pyJoin, pyParent, pyPath, reprFlottant } from "@elpis/common";
 
 import type { ArchiveOffice, FluxMembre } from "./archive";
 import { decimalNumber, wholeNumber } from "./ooxml-numbers";
@@ -506,7 +498,7 @@ export function fmtNumber(valeur: number, fmt: Format): string {
   }
   let v = valeur;
   if (fmt.percent) v *= 100.0;
-  let s = fixePy(v, fmt.decimals);
+  let s = fixedText(v, fmt.decimals);
   if (fmt.thousands && Number.isFinite(v)) {
     const signe = s.startsWith("-") ? "-" : "";
     const corps = signe ? s.slice(1) : s;

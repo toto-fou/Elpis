@@ -1836,12 +1836,12 @@
   },
   "apps/toolhost/src/config.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 3
     }
   },
   "apps/toolhost/src/files/agent.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 3
     }
   },
   "apps/toolhost/src/files/archives.ts": {
@@ -1851,7 +1851,7 @@
   },
   "apps/toolhost/src/files/ecriture.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 2
     }
   },
   "apps/toolhost/src/files/historique.ts": {
@@ -1866,7 +1866,7 @@
   },
   "apps/toolhost/src/files/lecture.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/toolhost/src/files/outils.ts": {
@@ -1876,7 +1876,7 @@
   },
   "apps/toolhost/src/files/recherche.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/toolhost/src/files/relais-git.ts": {
@@ -1906,17 +1906,12 @@
   },
   "apps/toolhost/src/mcp/browser/elements.ts": {
     "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
-  "apps/toolhost/src/mcp/browser/essais.ts": {
-    "elpis/no-python-shim": {
       "count": 1
     }
   },
   "apps/toolhost/src/mcp/browser/fichiers.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/toolhost/src/mcp/browser/index.ts": {
@@ -1929,19 +1924,14 @@
       "count": 2
     }
   },
-  "apps/toolhost/src/mcp/browser/memoire.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/toolhost/src/mcp/browser/page.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 2
     }
   },
   "apps/toolhost/src/mcp/browser/session.ts": {
     "elpis/no-python-shim": {
-      "count": 7
+      "count": 6
     }
   },
   "apps/toolhost/src/mcp/changements.ts": {
@@ -2016,17 +2006,12 @@
   },
   "apps/toolhost/src/mcp/git/action.ts": {
     "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
-  "apps/toolhost/src/mcp/git/clone.ts": {
-    "elpis/no-python-shim": {
       "count": 1
     }
   },
   "apps/toolhost/src/mcp/git/commun.ts": {
     "elpis/no-python-shim": {
-      "count": 6
+      "count": 5
     }
   },
   "apps/toolhost/src/mcp/git/ecriture.ts": {
@@ -2046,7 +2031,7 @@
   },
   "apps/toolhost/src/mcp/git/travail.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 3
     }
   },
   "apps/toolhost/src/mcp/office/cadres.ts": {
@@ -2074,11 +2059,6 @@
       "count": 5
     }
   },
-  "apps/toolhost/src/mcp/shell/pont.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
   "apps/toolhost/src/mcp/skill-run/archive.ts": {
     "elpis/no-python-shim": {
       "count": 4
@@ -2086,12 +2066,7 @@
   },
   "apps/toolhost/src/mcp/skill-run/outil.ts": {
     "elpis/no-python-shim": {
-      "count": 10
-    }
-  },
-  "apps/toolhost/src/office/archive.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
+      "count": 9
     }
   },
   "apps/toolhost/src/office/conversion.ts": {
@@ -2101,7 +2076,7 @@
   },
   "apps/toolhost/src/office/xlsx.ts": {
     "elpis/no-python-shim": {
-      "count": 6
+      "count": 5
     }
   },
   "apps/toolhost/src/reponse-agent.ts": {
@@ -2116,7 +2091,7 @@
   },
   "apps/toolhost/src/sandbox/instantanes.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 4
     }
   },
   "apps/toolhost/src/sandbox/interne.ts": {
@@ -2124,19 +2099,14 @@
       "count": 2
     }
   },
-  "apps/toolhost/src/sandbox/routes-me.ts": {
+  "apps/toolhost/src/socle.ts": {
     "elpis/no-python-shim": {
       "count": 1
     }
   },
-  "apps/toolhost/src/socle.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
   "apps/toolhost/src/terminal/routes.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/toolhost/src/terminal/ws.ts": {
@@ -2272,11 +2242,6 @@
       "count": 6
     }
   },
-  "apps/toolhost/test/git-famille.test.ts": {
-    "no-restricted-imports": {
-      "count": 3
-    }
-  },
   "apps/toolhost/test/git-regle.test.ts": {
     "no-restricted-imports": {
       "count": 3
@@ -2314,7 +2279,7 @@
   },
   "apps/toolhost/test/interop/core.test.ts": {
     "no-restricted-imports": {
-      "count": 4
+      "count": 2
     }
   },
   "apps/toolhost/test/interop/familles-core.test.ts": {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/git/action.ts — `git_action` (git_tools.py) : init, clone, switch, stage, unstage, restore, fetch, pull, stash, merge, cherry_check ; aucun commit ni push ici. */
 import type { Dict } from "@elpis/common";
-import { reprPy, splitlinesPy } from "@elpis/common";
+import { splitlinesPy } from "@elpis/common";
 import { RelayRefused } from "@elpis/sandbox/shared";
 import { AgentError } from "../../files";
 import { ok } from "@elpis/mcp-tools";
@@ -93,7 +93,7 @@ async function echecFusion(c: CompteGit, rp: string, b: string, courante: string
     return echecGit(
       r,
       "not_fast_forward",
-      `${reprPy(ici)} and ${reprPy(b)} have diverged, so a fast-forward is impossible; nothing was changed. Either create a merge commit: git_action(action='merge', branch=${reprPy(b)}, strategy='no-ff') (or strategy='squash', then git_commit), or rebase ${reprPy(ici)} onto ${reprPy(b)} instead of merging (\`git rebase ${b}\` with execute_shell).`,
+      `${JSON.stringify(ici)} and ${JSON.stringify(b)} have diverged, so a fast-forward is impossible; nothing was changed. Either create a merge commit: git_action(action='merge', branch=${JSON.stringify(b)}, strategy='no-ff') (or strategy='squash', then git_commit), or rebase ${JSON.stringify(ici)} onto ${JSON.stringify(b)} instead of merging (\`git rebase ${b}\` with execute_shell).`,
       { branch: b, current_branch: ici },
     );
   const cr = await lectureGit(c, rp, ["diff", "--name-only", "--diff-filter=U"]);
@@ -113,16 +113,16 @@ function nomInvalide(repo: string): Dict | null {
     return errGit("repo required", "Pass repo='<n>' — a folder name to create at your sandbox root (/work).");
   if (repo.includes("/") || repo.includes("\\") || repo.includes(".."))
     return errGit(
-      `invalid repo name: ${reprPy(repo)}`,
+      `invalid repo name: ${JSON.stringify(repo)}`,
       "Repo name must be a single folder name (no slashes, no '..').",
     );
   if (!/^[A-Za-z0-9._-]+$/u.test(repo))
     return errGit(
-      `invalid repo name: ${reprPy(repo)}`,
+      `invalid repo name: ${JSON.stringify(repo)}`,
       "Allowed chars: letters, digits, dot, dash, underscore.",
     );
   if (repo.startsWith(".") || repo === ".git")
-    return errGit(`invalid repo name: ${reprPy(repo)}`, "Cannot start with '.' or be named '.git'.");
+    return errGit(`invalid repo name: ${JSON.stringify(repo)}`, "Cannot start with '.' or be named '.git'.");
   return null;
 }
 
@@ -141,7 +141,7 @@ async function initOuClone(c: CompteGit, act: string, a: ArgsActionGit): Promise
     if (existe)
       return errGit(
         `repo_exists: ${repo}`,
-        `Folder already exists. Use a different repo name or remove it first via manage_files(action='delete', path=${reprPy(repo)}, recursive=True).`,
+        `Folder already exists. Use a different repo name or remove it first via manage_files(action='delete', path=${JSON.stringify(repo)}, recursive=True).`,
       );
     const branche = a.branch ? brancheValide(a.branch) : "main";
     const cmd = ["git", "init", "-q", "-b", branche, repo];
@@ -287,8 +287,8 @@ async function actionDepot(c: CompteGit, act: string, a: ArgsActionGit): Promise
       const ici = b ? (await brancheCourante(c, rp)) || "" : "";
       if (b && b !== ici && estProtegee(ici, await politique(c, rp)))
         return errGit(
-          `protected_branch: HEAD is on protected branch ${reprPy(ici)}; git_action never pulls another branch into it (any strategy, dry_run included)`,
-          `Pull into your own work branch instead: git_start_work(repo, branch_intent), then git_action(action="pull", branch=${reprPy(b)}); changes reach a protected branch through git_submit. Only if the user explicitly asks for it, run \`git pull ${remote} ${b}\` with execute_shell.`,
+          `protected_branch: HEAD is on protected branch ${JSON.stringify(ici)}; git_action never pulls another branch into it (any strategy, dry_run included)`,
+          `Pull into your own work branch instead: git_start_work(repo, branch_intent), then git_action(action="pull", branch=${JSON.stringify(b)}); changes reach a protected branch through git_submit. Only if the user explicitly asks for it, run \`git pull ${remote} ${b}\` with execute_shell.`,
           { branch: ici, pull_branch: b },
         );
       if (a.dry_run)
@@ -325,7 +325,7 @@ async function actionDepot(c: CompteGit, act: string, a: ArgsActionGit): Promise
       const ici = (await brancheCourante(c, rp)) || "";
       if (estProtegee(ici, await politique(c, rp)))
         return errGit(
-          `protected_branch: HEAD is on protected branch ${reprPy(ici)}; git_action never merges into it (any strategy, dry_run included)`,
+          `protected_branch: HEAD is on protected branch ${JSON.stringify(ici)}; git_action never merges into it (any strategy, dry_run included)`,
           `Changes reach a protected branch through review: from the agent branch, git_submit(repo, title, body) pushes it and opens a pull request. Only if the user explicitly asks for a local merge, run \`git merge ${b}\` with execute_shell.`,
           { branch: ici, merge_branch: b },
         );

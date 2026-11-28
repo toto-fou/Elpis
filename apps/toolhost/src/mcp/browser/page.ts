@@ -2,7 +2,7 @@
 /** apps/toolhost/src/mcp/browser/page.ts — `pw_page` (inspection relevée par la mémoire AX, captures, texte, onglets…), `pw_dialog`, `pw_wait` (pause ou condition sondée par tranches, battement) et `pw_expect`. */
 import { setTimeout as dormir } from "node:timers/promises";
 
-import { estDict, reprPy, strPy, veritePy } from "@elpis/common";
+import { estDict, strPy, veritePy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import {
   axExtractNodesFromInspect,
@@ -162,7 +162,7 @@ export function pwPage(s: ServicesBrowser) {
     }
     if (op === "pdf") return client.req("POST", "/print_pdf", { json: { session_id: sid } });
     return errPw(
-      `action=${reprPy(op)} unknown`,
+      `action=${JSON.stringify(op)} unknown`,
       "use: inspect|screenshot|wait|eval|extract|text|element|frames|tabs|tab_new|tab_switch|tab_close|network|pdf",
     );
   };
@@ -175,7 +175,7 @@ export function pwDialog(s: ServicesBrowser) {
     if (o.refus !== null) return o.refus;
     const action = first(a.action) || "status";
     if (!["accept", "dismiss", "status", "reset"].includes(action))
-      return errPw(`action=${reprPy(action)} unknown`, "use: accept|dismiss|status|reset");
+      return errPw(`action=${JSON.stringify(action)} unknown`, "use: accept|dismiss|status|reset");
     return o.appel.client.req("POST", "/dialog", {
       json: {
         session_id: a.session_id,
@@ -205,7 +205,7 @@ async function attendreCondition(
     );
   const condition = a.condition;
   if (!CONDITIONS.includes(condition))
-    return errPw(`condition=${reprPy(condition)} unknown`, `use: ${CONDITIONS.join("|")}`);
+    return errPw(`condition=${JSON.stringify(condition)} unknown`, `use: ${CONDITIONS.join("|")}`);
   const maxS = entierEnv("PLAYWRIGHT_WAIT_MAX_S", "300");
   const trancheMs = entierEnv("PLAYWRIGHT_WAIT_CHUNK_MS", "8000");
   const budget = borne(a.max_wait_s, 1, maxS);

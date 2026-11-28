@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/files/recherche.ts — recherche et remplacement multi-fichiers de l'éditeur (routes_files.py `/grep`, `/replace`) : parcours et présélection par l'agent du conteneur, expressions de Python, remplacements dans un thread. */
 import { bumpSandboxUsage, estErreurAgent, PANNES_AGENT, sandboxUsageBytes } from "@elpis/sandbox";
-import { comparePointsDeCode, HttpError, reprPy } from "@elpis/common";
+import { comparePointsDeCode, HttpError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { schemaCorpsRechercheContenu, schemaCorpsRemplacement } from "@elpis/contracts";
 import { parseBody } from "@elpis/http";
@@ -313,7 +313,7 @@ async function appliquer(
 
 /** `str(agent_http(ex, …).detail)`. */
 function detailTexte(e: HttpError): string {
-  return typeof e.detail === "string" ? e.detail : reprPy(e.detail);
+  return typeof e.detail === "string" ? e.detail : JSON.stringify(e.detail);
 }
 
 /** The model tools' guard (length, nested quantifier) on the person's pattern, refused as an invalid pattern. */

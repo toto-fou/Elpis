@@ -11,14 +11,6 @@ type HistoryRole = "system" | "user" | "assistant" | "tool";
 /** A flag the harness sets on its own messages, always to `true`. */
 type HarnessFlag = "_ephemeral" | "_task_anchor";
 
-/** An empty value (absent, `null`, `""`, `0`, `0.0` as the stored-row reader gives it, `false`, `[]`, `{}`): a history field holding one reads as unset, as stored histories have always been read. */
-export function isUnset(v: unknown): boolean {
-  if (v === undefined || v === null || v === false || v === "" || v === 0 || v === 0n) return true;
-  if (Array.isArray(v)) return v.length === 0;
-  if (estDict(v)) return Object.keys(v).length === 0;
-  return typeof v === "object" && Number(v) === 0;
-}
-
 /** Role of a plain-object message when it is one the context code acts on; null for anything else, passed through unread. */
 export function roleOf(m: unknown): HistoryRole | null {
   if (!estDict(m)) return null;
@@ -38,6 +30,11 @@ export function contentParts(m: unknown): readonly unknown[] | null {
   return Array.isArray(c) ? c : null;
 }
 
+/** A content that holds nothing: absent, `null`, `""` or an empty list of parts. */
+export function isEmptyContent(c: unknown): boolean {
+  return c === undefined || c === null || c === "" || (Array.isArray(c) && c.length === 0);
+}
+
 /** `text` of a part that carries text, with or without `type: "text"`. */
 export function partText(p: unknown): string | null {
   const t = estDict(p) ? p["text"] : undefined;
@@ -49,24 +46,27 @@ export function isImageUrlPart(p: unknown): boolean {
   return estDict(p) && p["type"] === "image_url";
 }
 
-/** `tool_calls` of a message: the list when it holds calls, null when unset, `"malformed"` for any other value (a round whose calls cannot be read). */
+/** `tool_calls` of a message: the list when it holds calls, null when absent, `null` or empty, `"malformed"` for any other value (a round whose calls cannot be read). */
 export function toolCallsOf(m: unknown): readonly unknown[] | "malformed" | null {
   const v = estDict(m) ? m["tool_calls"] : undefined;
+  if (v === undefined || v === null) return null;
   if (Array.isArray(v)) return v.length > 0 ? v : null;
-  return isUnset(v) ? null : "malformed";
+  return "malformed";
 }
 
-/** A call id or a result's `tool_call_id`: the non-empty text every writer produces; any other value reads as no id. */
+/** Text a call id or a result's `tool_call_id` is matched and keyed by: non-empty text, or a non-zero integer (an engine's id kept as sent) written as its digits; any other value is no id. */
 function idText(v: unknown): string | null {
-  return typeof v === "string" && v !== "" ? v : null;
+  if (typeof v === "string") return v === "" ? null : v;
+  if (typeof v === "number") return Number.isSafeInteger(v) && v !== 0 ? String(v) : null;
+  return typeof v === "bigint" && v !== 0n ? String(v) : null;
 }
 
-/** Id of a call. */
+/** Id of a call, as the text it is matched by. */
 export function callId(tc: unknown): string | null {
   return estDict(tc) ? idText(tc["id"]) : null;
 }
 
-/** `tool_call_id` of a tool result. */
+/** `tool_call_id` of a tool result, as the text it is matched by. */
 export function resultId(m: unknown): string | null {
   return estDict(m) ? idText(m["tool_call_id"]) : null;
 }
@@ -83,10 +83,28 @@ export function callName(tc: unknown): string | null {
   return typeof name === "string" && name !== "" ? name : null;
 }
 
+/** `type` of a call when it is non-empty text. */
+export function callType(tc: unknown): string | null {
+  const type = estDict(tc) ? tc["type"] : undefined;
+  return typeof type === "string" && type !== "" ? type : null;
+}
+
 /** Arguments of a call as written: JSON text, or an object (older histories); null for anything else. */
 export function callArguments(tc: unknown): string | HistoryMessage | null {
   const args = callFunction(tc)?.["arguments"];
   return typeof args === "string" || estDict(args) ? args : null;
+}
+
+/** Reasoning an assistant message gives back to the engine, when it is non-empty text. */
+export function reasoningContent(m: unknown): string | null {
+  const r = estDict(m) ? m["reasoning_content"] : undefined;
+  return typeof r === "string" && r !== "" ? r : null;
+}
+
+/** `name` of a tool result, which older histories carry, when it is non-empty text. */
+export function resultName(m: unknown): string | null {
+  const name = estDict(m) ? m["name"] : undefined;
+  return typeof name === "string" && name !== "" ? name : null;
 }
 
 /** A harness flag set on a message. */

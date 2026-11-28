@@ -30,9 +30,10 @@ export const schemaReponseConnecteursGit = z.object({
   provider_types: z.array(z.string()),
 });
 
+/** `null` stands for an absent field. */
 export const schemaCorpsAnalyseUrlGit = z.object({
-  url: z.string().optional(),
-  provider_type: z.string().optional(),
+  url: z.string().nullable().optional(),
+  provider_type: z.string().nullable().optional(),
 });
 /** Analyse d'une URL de dépôt : hôte, chemin du dépôt (vide s'il ne se lit pas), type détecté et base d'API ; `{ok: false}` si l'URL ne dit rien. */
 export const schemaReponseAnalyseUrlGit = z.union([
@@ -47,23 +48,25 @@ export const schemaReponseAnalyseUrlGit = z.union([
   z.object({ ok: z.literal(false) }),
 ]);
 
+/** `null` stands for an absent optional field (`path`: the whole host). */
 export const schemaCorpsConnecteurGit = z.object({
   provider_type: z.string(),
   host: z.string(),
-  path: z.string().optional(),
+  path: z.string().nullable().optional(),
   token: z.string(),
-  api_base: z.string().optional(),
-  label: z.string().optional(),
-  username: z.string().optional(),
+  api_base: z.string().nullable().optional(),
+  label: z.string().nullable().optional(),
+  username: z.string().nullable().optional(),
 });
+/** Partial update: an absent field is unchanged; `null` clears a text field, keeps `path` and `token`. */
 export const schemaCorpsMajConnecteurGit = z.object({
-  provider_type: z.string().optional(),
-  host: z.string().optional(),
-  path: z.string().optional(),
-  token: z.string().optional(),
-  api_base: z.string().optional(),
-  label: z.string().optional(),
-  username: z.string().optional(),
+  provider_type: z.string().nullable().optional(),
+  host: z.string().nullable().optional(),
+  path: z.string().nullable().optional(),
+  token: z.string().nullable().optional(),
+  api_base: z.string().nullable().optional(),
+  label: z.string().nullable().optional(),
+  username: z.string().nullable().optional(),
 });
 export const schemaReponseConnecteurGitCree = z.object({ ok: z.literal(true), id: entier });
 

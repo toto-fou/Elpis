@@ -384,7 +384,7 @@
   },
   "apps/core/src/git/routes.ts": {
     "elpis/no-python-shim": {
-      "count": 9
+      "count": 3
     }
   },
   "apps/core/src/identity/reglages.ts": {
@@ -607,11 +607,6 @@
       "count": 2
     }
   },
-  "apps/core/src/notifications/routes.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/core/src/observability/echantillonneur.ts": {
     "elpis/no-python-shim": {
       "count": 1
@@ -720,11 +715,6 @@
   "apps/core/src/ops/zip-disque.ts": {
     "elpis/no-python-shim": {
       "count": 1
-    }
-  },
-  "apps/core/src/prompts/routes.ts": {
-    "elpis/no-python-shim": {
-      "count": 10
     }
   },
   "apps/core/src/prompts/systeme.ts": {

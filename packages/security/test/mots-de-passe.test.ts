@@ -46,7 +46,7 @@ describe("vecteurs Python de _hash_password (format historique : 150 000 itérat
 
   for (const [i, cas] of vecteurs.mots_de_passe.entries()) {
     if (/\s/u.test(cas.sel) && cas.sortie !== undefined) continue;
-    it(`${i} sel ${JSON.stringify(cas.sel)} : empreinte historique toujours vérifiée, à rehacher ; refus gardés`, async () => {
+    it(`${i} salt ${JSON.stringify(cas.sel)}: legacy digest still verified, to rehash; refusals kept`, async () => {
       if (cas.sortie === undefined) {
         // Changed: a salt that is not hexadecimal makes hashing a RangeError and the check a refusal (false), never an exception.
         const saltRefused = hexBytes(cas.sel) === null;
@@ -124,7 +124,7 @@ describe("verifyPassword (le calcul de verify_user)", () => {
   });
 });
 
-describe("stored hex, compare_digest et tokens.digest", () => {
+describe("stored hex, compare_digest and tokens.digest", () => {
   /** Retired: white space that bytes.fromhex skipped; salts and digests are written by `.hex()`, which never writes it. */
   const WHITE_SPACE_RETIRED = (text: string): boolean => /[ \t\n\v\f\r]/u.test(text);
   it("retired rows: 8, each holding white space", () => {

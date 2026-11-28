@@ -145,6 +145,7 @@ function list(v: unknown): Dict[] {
   return v;
 }
 
+// Changed: stored rows are read as native JSON: `1.0` is 1, `0.0` is 0, 2^64 the nearest double (not an id), NaN is null.
 const FORMS: readonly [string, string][] = [
   ["absent", ""],
   ["null", "null"],
@@ -483,11 +484,11 @@ const EXPECTED: Record<string, unknown> = {
   ],
   "ser.ids": [
     [
-      ["absent", "null", '""', "0", "1.0", "0.0", "NaN", "true", "false", "[]", '["c1"]', "{}", '{"a": 1}'],
+      ["absent", "null", '""', "0", "0.0", "2^64", "NaN", "true", "false", "[]", '["c1"]', "{}", '{"a": 1}'],
       '[USER] q\n[ASSISTANT→TOOL] read_file({"path": "a"})\n[ASSISTANT→TOOL] write_file(path=b — arguments 13 chars omitted, see ARTIFACTS v=1)\n[TOOL:tool] {"ok": true} ¦ [{"op":"write_file","path":"b","sizeChars":13,"ok":null}] ¦ [2,2,2]',
     ],
     [
-      ['"c1"', "7", "2^64"],
+      ['"c1"', "7", "1.0"],
       '[USER] q\n[ASSISTANT→TOOL] read_file({"path": "a"})\n[ASSISTANT→TOOL] write_file(path=b — arguments 13 chars omitted, see ARTIFACTS v=1)\n[TOOL:write_file] {"ok": true} ¦ [{"op":"write_file","path":"b","sizeChars":13,"ok":true}] ¦ [2,2,2]',
     ],
   ],
@@ -552,7 +553,7 @@ const EXPECTED: Record<string, unknown> = {
   "ser.path": [
     [["absent"], "[USER] q\n[ASSISTANT→TOOL] write_file({}) ¦ [] ¦ [2,2,1]"],
     [
-      ["null"],
+      ["null", "NaN"],
       '[USER] q\n[ASSISTANT→TOOL] write_file({"path":null,"paths":null,"name":null,"repo":null}) ¦ [] ¦ [2,2,1]',
     ],
     [
@@ -563,26 +564,21 @@ const EXPECTED: Record<string, unknown> = {
       ['"c1"'],
       '[USER] q\n[ASSISTANT→TOOL] write_file(path=c1:c1 — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":"c1:c1","sizeChars":50,"ok":null}] ¦ [2,2,1]',
     ],
-    [["0"], '[USER] q\n[ASSISTANT→TOOL] write_file({"path":0,"paths":0,"name":0,"repo":0}) ¦ [] ¦ [2,2,1]'],
+    [
+      ["0", "0.0"],
+      '[USER] q\n[ASSISTANT→TOOL] write_file({"path":0,"paths":0,"name":0,"repo":0}) ¦ [] ¦ [2,2,1]',
+    ],
     [
       ["7"],
       '[USER] q\n[ASSISTANT→TOOL] write_file(path=7:7 — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":"7:7","sizeChars":38,"ok":null}] ¦ [2,2,1]',
     ],
     [
       ["1.0"],
-      '[USER] q\n[ASSISTANT→TOOL] write_file(path=1.0:1.0 — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":"1.0:1.0","sizeChars":46,"ok":null}] ¦ [2,2,1]',
-    ],
-    [
-      ["0.0"],
-      '[USER] q\n[ASSISTANT→TOOL] write_file({"path":0.0,"paths":0.0,"name":0.0,"repo":0.0}) ¦ [] ¦ [2,2,1]',
+      '[USER] q\n[ASSISTANT→TOOL] write_file(path=1:1 — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":"1:1","sizeChars":38,"ok":null}] ¦ [2,2,1]',
     ],
     [
       ["2^64"],
       '[USER] q\n[ASSISTANT→TOOL] write_file(path=18446744073709551616:18446744073709551616 — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":"18446744073709551616:18446744073709551616","sizeChars":114,"ok":null}] ¦ [2,2,1]',
-    ],
-    [
-      ["NaN"],
-      '[USER] q\n[ASSISTANT→TOOL] write_file(path=nan:nan — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":"nan:nan","sizeChars":50,"ok":null}] ¦ [2,2,1]',
     ],
     [
       ["true"],
@@ -615,7 +611,7 @@ const EXPECTED: Record<string, unknown> = {
       '[USER] q\n[ASSISTANT→TOOL] write_file(path=b — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":"b","sizeChars":15,"ok":null}] ¦ [2,2,1]',
     ],
     [
-      ["null"],
+      ["null", "NaN"],
       '[USER] q\n[ASSISTANT→TOOL] write_file(path= (+1) — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":" (+1)","sizeChars":20,"ok":null}] ¦ [2,2,1]',
     ],
     [
@@ -627,7 +623,7 @@ const EXPECTED: Record<string, unknown> = {
       '[USER] q\n[ASSISTANT→TOOL] write_file(path=c1 (+1) — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":"c1 (+1)","sizeChars":20,"ok":null}] ¦ [2,2,1]',
     ],
     [
-      ["0"],
+      ["0", "0.0"],
       '[USER] q\n[ASSISTANT→TOOL] write_file(path= (+1) — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":" (+1)","sizeChars":17,"ok":null}] ¦ [2,2,1]',
     ],
     [
@@ -636,19 +632,11 @@ const EXPECTED: Record<string, unknown> = {
     ],
     [
       ["1.0"],
-      '[USER] q\n[ASSISTANT→TOOL] write_file(path=1.0 (+1) — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":"1.0 (+1)","sizeChars":19,"ok":null}] ¦ [2,2,1]',
-    ],
-    [
-      ["0.0"],
-      '[USER] q\n[ASSISTANT→TOOL] write_file(path= (+1) — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":" (+1)","sizeChars":19,"ok":null}] ¦ [2,2,1]',
+      '[USER] q\n[ASSISTANT→TOOL] write_file(path=1 (+1) — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":"1 (+1)","sizeChars":17,"ok":null}] ¦ [2,2,1]',
     ],
     [
       ["2^64"],
       '[USER] q\n[ASSISTANT→TOOL] write_file(path=18446744073709551616 (+1) — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":"18446744073709551616 (+1)","sizeChars":36,"ok":null}] ¦ [2,2,1]',
-    ],
-    [
-      ["NaN"],
-      '[USER] q\n[ASSISTANT→TOOL] write_file(path=nan (+1) — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":"nan (+1)","sizeChars":20,"ok":null}] ¦ [2,2,1]',
     ],
     [
       ["true"],
@@ -738,11 +726,11 @@ const EXPECTED: Record<string, unknown> = {
   ],
   "ser.afterResult": [
     [
-      ["absent", "null", "[]"],
+      ["absent", "null", "NaN", "[]"],
       "[USER] q\n[ASSISTANT→TOOL] read_file({})\n[TOOL:read_file] r\n[ASSISTANT] a\n[USER] q2 ¦ [] ¦ [3,3,4]",
     ],
     [
-      ['""', '"c1"', "0", "7", "1.0", "0.0", "2^64", "NaN", "true", "false", "{}", '{"a": 1}'],
+      ['""', '"c1"', "0", "7", "1.0", "0.0", "2^64", "true", "false", "{}", '{"a": 1}'],
       "[USER] q\n[ASSISTANT→TOOL] read_file({})\n[TOOL:read_file] r\n[ASSISTANT] a\n[USER] q2 ¦ [] ¦ [4,4,4]",
     ],
     [
@@ -837,7 +825,7 @@ const EXPECTED: Record<string, unknown> = {
       '[[{"role":"system","content":"S"},{"role":"user","content":"q"},{"role":"assistant","content":"a"},{"role":"user","content":"q2"},{"role":"assistant","content":"a2"}],{"round":2,"covered_turns":1,"ledger_block":"[ARTIFACTS v=1]\\n- write_file a.txt (3 chars, ok)\\n[/ARTIFACTS]"}]',
     ],
     [
-      ["summary_xml=null"],
+      ["summary_xml=null", "summary_xml=NaN"],
       '[[{"role":"system","content":"S"},{"role":"user","content":"q"},{"role":"assistant","content":"a"},{"role":"user","content":"q2"},{"role":"assistant","content":"a2"}],{"summary_xml":null,"round":2,"covered_turns":1,"ledger_block":"[ARTIFACTS v=1]\\n- write_file a.txt (3 chars, ok)\\n[/ARTIFACTS]"}]',
     ],
     [
@@ -849,7 +837,7 @@ const EXPECTED: Record<string, unknown> = {
       '[[{"role":"system","content":"S"},{"role":"system","content":"[COMPRESSION_META v=1 round=2 covered_turns=1]\\n[COMPRESSED_SUMMARY_V1]\\nc1\\n[/COMPRESSED_SUMMARY_V1]\\n\\n(Compressed memory of 1 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\\n\\n[ARTIFACTS v=1]\\n- write_file a.txt (3 chars, ok)\\n[/ARTIFACTS]"},{"role":"assistant","content":"a"},{"role":"user","content":"q2"},{"role":"assistant","content":"a2"}],{"summary_xml":"c1","round":2,"covered_turns":1,"ledger_block":"[ARTIFACTS v=1]\\n- write_file a.txt (3 chars, ok)\\n[/ARTIFACTS]","applied_drop":true,"applied_drop_turns":1}]',
     ],
     [
-      ["summary_xml=0"],
+      ["summary_xml=0", "summary_xml=0.0"],
       '[[{"role":"system","content":"S"},{"role":"user","content":"q"},{"role":"assistant","content":"a"},{"role":"user","content":"q2"},{"role":"assistant","content":"a2"}],{"summary_xml":0,"round":2,"covered_turns":1,"ledger_block":"[ARTIFACTS v=1]\\n- write_file a.txt (3 chars, ok)\\n[/ARTIFACTS]"}]',
     ],
     [
@@ -858,17 +846,12 @@ const EXPECTED: Record<string, unknown> = {
     ],
     [
       ["summary_xml=1.0"],
-      '[[{"role":"system","content":"S"},{"role":"user","content":"q"},{"role":"assistant","content":"a"},{"role":"user","content":"q2"},{"role":"assistant","content":"a2"}],{"summary_xml":1.0,"round":2,"covered_turns":1,"ledger_block":"[ARTIFACTS v=1]\\n- write_file a.txt (3 chars, ok)\\n[/ARTIFACTS]"}]',
-    ],
-    [
-      ["summary_xml=0.0"],
-      '[[{"role":"system","content":"S"},{"role":"user","content":"q"},{"role":"assistant","content":"a"},{"role":"user","content":"q2"},{"role":"assistant","content":"a2"}],{"summary_xml":0.0,"round":2,"covered_turns":1,"ledger_block":"[ARTIFACTS v=1]\\n- write_file a.txt (3 chars, ok)\\n[/ARTIFACTS]"}]',
+      '[[{"role":"system","content":"S"},{"role":"user","content":"q"},{"role":"assistant","content":"a"},{"role":"user","content":"q2"},{"role":"assistant","content":"a2"}],{"summary_xml":1,"round":2,"covered_turns":1,"ledger_block":"[ARTIFACTS v=1]\\n- write_file a.txt (3 chars, ok)\\n[/ARTIFACTS]"}]',
     ],
     [
       ["summary_xml=2^64"],
-      '[[{"role":"system","content":"S"},{"role":"user","content":"q"},{"role":"assistant","content":"a"},{"role":"user","content":"q2"},{"role":"assistant","content":"a2"}],{"summary_xml":18446744073709551616,"round":2,"covered_turns":1,"ledger_block":"[ARTIFACTS v=1]\\n- write_file a.txt (3 chars, ok)\\n[/ARTIFACTS]"}]',
+      '[[{"role":"system","content":"S"},{"role":"user","content":"q"},{"role":"assistant","content":"a"},{"role":"user","content":"q2"},{"role":"assistant","content":"a2"}],{"summary_xml":18446744073709552000,"round":2,"covered_turns":1,"ledger_block":"[ARTIFACTS v=1]\\n- write_file a.txt (3 chars, ok)\\n[/ARTIFACTS]"}]',
     ],
-    [["summary_xml=NaN", "round=NaN", "covered_turns=NaN", "ledger_block=NaN"], "<RangeError>"],
     [
       ["summary_xml=true"],
       '[[{"role":"system","content":"S"},{"role":"user","content":"q"},{"role":"assistant","content":"a"},{"role":"user","content":"q2"},{"role":"assistant","content":"a2"}],{"summary_xml":true,"round":2,"covered_turns":1,"ledger_block":"[ARTIFACTS v=1]\\n- write_file a.txt (3 chars, ok)\\n[/ARTIFACTS]"}]',
@@ -898,7 +881,7 @@ const EXPECTED: Record<string, unknown> = {
       '[[{"role":"system","content":"S"},{"role":"system","content":"[COMPRESSION_META v=1 round=1 covered_turns=1]\\n[COMPRESSED_SUMMARY_V1]\\nsummary\\n[/COMPRESSED_SUMMARY_V1]\\n\\n(Compressed memory of 1 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\\n\\n[ARTIFACTS v=1]\\n- write_file a.txt (3 chars, ok)\\n[/ARTIFACTS]"},{"role":"assistant","content":"a"},{"role":"user","content":"q2"},{"role":"assistant","content":"a2"}],{"summary_xml":"summary","covered_turns":1,"ledger_block":"[ARTIFACTS v=1]\\n- write_file a.txt (3 chars, ok)\\n[/ARTIFACTS]","applied_drop":true,"applied_drop_turns":1}]',
     ],
     [
-      ["round=null"],
+      ["round=null", "round=NaN"],
       '[[{"role":"system","content":"S"},{"role":"system","content":"[COMPRESSION_META v=1 round=1 covered_turns=1]\\n[COMPRESSED_SUMMARY_V1]\\nsummary\\n[/COMPRESSED_SUMMARY_V1]\\n\\n(Compressed memory of 1 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\\n\\n[ARTIFACTS v=1]\\n- write_file a.txt (3 chars, ok)\\n[/ARTIFACTS]"},{"role":"assistant","content":"a"},{"role":"user","content":"q2"},{"role":"assistant","content":"a2"}],{"summary_xml":"summary","round":null,"covered_turns":1,"ledger_block":"[ARTIFACTS v=1]\\n- write_file a.txt (3 chars, ok)\\n[/ARTIFACTS]","applied_drop":true,"applied_drop_turns":1}]',
     ],
     [
@@ -910,7 +893,7 @@ const EXPECTED: Record<string, unknown> = {
       '[[{"role":"system","content":"S"},{"role":"system","content":"[COMPRESSION_META v=1 round=1 covered_turns=1]\\n[COMPRESSED_SUMMARY_V1]\\nsummary\\n[/COMPRESSED_SUMMARY_V1]\\n\\n(Compressed memory of 1 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\\n\\n[ARTIFACTS v=1]\\n- write_file a.txt (3 chars, ok)\\n[/ARTIFACTS]"},{"role":"assistant","content":"a"},{"role":"user","content":"q2"},{"role":"assistant","content":"a2"}],{"summary_xml":"summary","round":"c1","covered_turns":1,"ledger_block":"[ARTIFACTS v=1]\\n- write_file a.txt (3 chars, ok)\\n[/ARTIFACTS]","applied_drop":true,"applied_drop_turns":1}]',
     ],
     [
-      ["round=0"],
+      ["round=0", "round=0.0"],
       '[[{"role":"system","content":"S"},{"role":"system","content":"[COMPRESSION_META v=1 round=0 covered_turns=1]\\n[COMPRESSED_SUMMARY_V1]\\nsummary\\n[/COMPRESSED_SUMMARY_V1]\\n\\n(Compressed memory of 1 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\\n\\n[ARTIFACTS v=1]\\n- write_file a.txt (3 chars, ok)\\n[/ARTIFACTS]"},{"role":"assistant","content":"a"},{"role":"user","content":"q2"},{"role":"assistant","content":"a2"}],{"summary_xml":"summary","round":0,"covered_turns":1,"ledger_block":"[ARTIFACTS v=1]\\n- write_file a.txt (3 chars, ok)\\n[/ARTIFACTS]","applied_drop":true,"applied_drop_turns":1}]',
     ],
     [
@@ -919,15 +902,11 @@ const EXPECTED: Record<string, unknown> = {
     ],
     [
       ["round=1.0"],
-      '[[{"role":"system","content":"S"},{"role":"system","content":"[COMPRESSION_META v=1 round=1 covered_turns=1]\\n[COMPRESSED_SUMMARY_V1]\\nsummary\\n[/COMPRESSED_SUMMARY_V1]\\n\\n(Compressed memory of 1 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\\n\\n[ARTIFACTS v=1]\\n- write_file a.txt (3 chars, ok)\\n[/ARTIFACTS]"},{"role":"assistant","content":"a"},{"role":"user","content":"q2"},{"role":"assistant","content":"a2"}],{"summary_xml":"summary","round":1.0,"covered_turns":1,"ledger_block":"[ARTIFACTS v=1]\\n- write_file a.txt (3 chars, ok)\\n[/ARTIFACTS]","applied_drop":true,"applied_drop_turns":1}]',
-    ],
-    [
-      ["round=0.0"],
-      '[[{"role":"system","content":"S"},{"role":"system","content":"[COMPRESSION_META v=1 round=1 covered_turns=1]\\n[COMPRESSED_SUMMARY_V1]\\nsummary\\n[/COMPRESSED_SUMMARY_V1]\\n\\n(Compressed memory of 1 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\\n\\n[ARTIFACTS v=1]\\n- write_file a.txt (3 chars, ok)\\n[/ARTIFACTS]"},{"role":"assistant","content":"a"},{"role":"user","content":"q2"},{"role":"assistant","content":"a2"}],{"summary_xml":"summary","round":0.0,"covered_turns":1,"ledger_block":"[ARTIFACTS v=1]\\n- write_file a.txt (3 chars, ok)\\n[/ARTIFACTS]","applied_drop":true,"applied_drop_turns":1}]',
+      '[[{"role":"system","content":"S"},{"role":"system","content":"[COMPRESSION_META v=1 round=1 covered_turns=1]\\n[COMPRESSED_SUMMARY_V1]\\nsummary\\n[/COMPRESSED_SUMMARY_V1]\\n\\n(Compressed memory of 1 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\\n\\n[ARTIFACTS v=1]\\n- write_file a.txt (3 chars, ok)\\n[/ARTIFACTS]"},{"role":"assistant","content":"a"},{"role":"user","content":"q2"},{"role":"assistant","content":"a2"}],{"summary_xml":"summary","round":1,"covered_turns":1,"ledger_block":"[ARTIFACTS v=1]\\n- write_file a.txt (3 chars, ok)\\n[/ARTIFACTS]","applied_drop":true,"applied_drop_turns":1}]',
     ],
     [
       ["round=2^64"],
-      '[[{"role":"system","content":"S"},{"role":"system","content":"[COMPRESSION_META v=1 round=1 covered_turns=1]\\n[COMPRESSED_SUMMARY_V1]\\nsummary\\n[/COMPRESSED_SUMMARY_V1]\\n\\n(Compressed memory of 1 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\\n\\n[ARTIFACTS v=1]\\n- write_file a.txt (3 chars, ok)\\n[/ARTIFACTS]"},{"role":"assistant","content":"a"},{"role":"user","content":"q2"},{"role":"assistant","content":"a2"}],{"summary_xml":"summary","round":18446744073709551616,"covered_turns":1,"ledger_block":"[ARTIFACTS v=1]\\n- write_file a.txt (3 chars, ok)\\n[/ARTIFACTS]","applied_drop":true,"applied_drop_turns":1}]',
+      '[[{"role":"system","content":"S"},{"role":"system","content":"[COMPRESSION_META v=1 round=1 covered_turns=1]\\n[COMPRESSED_SUMMARY_V1]\\nsummary\\n[/COMPRESSED_SUMMARY_V1]\\n\\n(Compressed memory of 1 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\\n\\n[ARTIFACTS v=1]\\n- write_file a.txt (3 chars, ok)\\n[/ARTIFACTS]"},{"role":"assistant","content":"a"},{"role":"user","content":"q2"},{"role":"assistant","content":"a2"}],{"summary_xml":"summary","round":18446744073709552000,"covered_turns":1,"ledger_block":"[ARTIFACTS v=1]\\n- write_file a.txt (3 chars, ok)\\n[/ARTIFACTS]","applied_drop":true,"applied_drop_turns":1}]',
     ],
     [
       ["round=true"],
@@ -958,7 +937,7 @@ const EXPECTED: Record<string, unknown> = {
       '[[{"role":"system","content":"S"},{"role":"system","content":"[COMPRESSION_META v=1 round=2 covered_turns=0]\\n[COMPRESSED_SUMMARY_V1]\\nsummary\\n[/COMPRESSED_SUMMARY_V1]\\n\\n(Compressed memory of 0 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\\n\\n[ARTIFACTS v=1]\\n- write_file a.txt (3 chars, ok)\\n[/ARTIFACTS]"},{"role":"user","content":"q"},{"role":"assistant","content":"a"},{"role":"user","content":"q2"},{"role":"assistant","content":"a2"}],{"summary_xml":"summary","round":2,"ledger_block":"[ARTIFACTS v=1]\\n- write_file a.txt (3 chars, ok)\\n[/ARTIFACTS]","applied_drop":false,"applied_drop_turns":0}]',
     ],
     [
-      ["covered_turns=null"],
+      ["covered_turns=null", "covered_turns=NaN"],
       '[[{"role":"system","content":"S"},{"role":"system","content":"[COMPRESSION_META v=1 round=2 covered_turns=0]\\n[COMPRESSED_SUMMARY_V1]\\nsummary\\n[/COMPRESSED_SUMMARY_V1]\\n\\n(Compressed memory of 0 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\\n\\n[ARTIFACTS v=1]\\n- write_file a.txt (3 chars, ok)\\n[/ARTIFACTS]"},{"role":"user","content":"q"},{"role":"assistant","content":"a"},{"role":"user","content":"q2"},{"role":"assistant","content":"a2"}],{"summary_xml":"summary","round":2,"covered_turns":null,"ledger_block":"[ARTIFACTS v=1]\\n- write_file a.txt (3 chars, ok)\\n[/ARTIFACTS]","applied_drop":false,"applied_drop_turns":0}]',
     ],
     [
@@ -970,7 +949,7 @@ const EXPECTED: Record<string, unknown> = {
       '[[{"role":"system","content":"S"},{"role":"system","content":"[COMPRESSION_META v=1 round=2 covered_turns=0]\\n[COMPRESSED_SUMMARY_V1]\\nsummary\\n[/COMPRESSED_SUMMARY_V1]\\n\\n(Compressed memory of 0 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\\n\\n[ARTIFACTS v=1]\\n- write_file a.txt (3 chars, ok)\\n[/ARTIFACTS]"},{"role":"user","content":"q"},{"role":"assistant","content":"a"},{"role":"user","content":"q2"},{"role":"assistant","content":"a2"}],{"summary_xml":"summary","round":2,"covered_turns":"c1","ledger_block":"[ARTIFACTS v=1]\\n- write_file a.txt (3 chars, ok)\\n[/ARTIFACTS]","applied_drop":false,"applied_drop_turns":0}]',
     ],
     [
-      ["covered_turns=0"],
+      ["covered_turns=0", "covered_turns=0.0"],
       '[[{"role":"system","content":"S"},{"role":"system","content":"[COMPRESSION_META v=1 round=2 covered_turns=0]\\n[COMPRESSED_SUMMARY_V1]\\nsummary\\n[/COMPRESSED_SUMMARY_V1]\\n\\n(Compressed memory of 0 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\\n\\n[ARTIFACTS v=1]\\n- write_file a.txt (3 chars, ok)\\n[/ARTIFACTS]"},{"role":"user","content":"q"},{"role":"assistant","content":"a"},{"role":"user","content":"q2"},{"role":"assistant","content":"a2"}],{"summary_xml":"summary","round":2,"covered_turns":0,"ledger_block":"[ARTIFACTS v=1]\\n- write_file a.txt (3 chars, ok)\\n[/ARTIFACTS]","applied_drop":false,"applied_drop_turns":0}]',
     ],
     [
@@ -979,15 +958,11 @@ const EXPECTED: Record<string, unknown> = {
     ],
     [
       ["covered_turns=1.0"],
-      '[[{"role":"system","content":"S"},{"role":"system","content":"[COMPRESSION_META v=1 round=2 covered_turns=0]\\n[COMPRESSED_SUMMARY_V1]\\nsummary\\n[/COMPRESSED_SUMMARY_V1]\\n\\n(Compressed memory of 0 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\\n\\n[ARTIFACTS v=1]\\n- write_file a.txt (3 chars, ok)\\n[/ARTIFACTS]"},{"role":"user","content":"q"},{"role":"assistant","content":"a"},{"role":"user","content":"q2"},{"role":"assistant","content":"a2"}],{"summary_xml":"summary","round":2,"covered_turns":1.0,"ledger_block":"[ARTIFACTS v=1]\\n- write_file a.txt (3 chars, ok)\\n[/ARTIFACTS]","applied_drop":false,"applied_drop_turns":0}]',
-    ],
-    [
-      ["covered_turns=0.0"],
-      '[[{"role":"system","content":"S"},{"role":"system","content":"[COMPRESSION_META v=1 round=2 covered_turns=0]\\n[COMPRESSED_SUMMARY_V1]\\nsummary\\n[/COMPRESSED_SUMMARY_V1]\\n\\n(Compressed memory of 0 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\\n\\n[ARTIFACTS v=1]\\n- write_file a.txt (3 chars, ok)\\n[/ARTIFACTS]"},{"role":"user","content":"q"},{"role":"assistant","content":"a"},{"role":"user","content":"q2"},{"role":"assistant","content":"a2"}],{"summary_xml":"summary","round":2,"covered_turns":0.0,"ledger_block":"[ARTIFACTS v=1]\\n- write_file a.txt (3 chars, ok)\\n[/ARTIFACTS]","applied_drop":false,"applied_drop_turns":0}]',
+      '[[{"role":"system","content":"S"},{"role":"system","content":"[COMPRESSION_META v=1 round=2 covered_turns=1]\\n[COMPRESSED_SUMMARY_V1]\\nsummary\\n[/COMPRESSED_SUMMARY_V1]\\n\\n(Compressed memory of 1 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\\n\\n[ARTIFACTS v=1]\\n- write_file a.txt (3 chars, ok)\\n[/ARTIFACTS]"},{"role":"assistant","content":"a"},{"role":"user","content":"q2"},{"role":"assistant","content":"a2"}],{"summary_xml":"summary","round":2,"covered_turns":1,"ledger_block":"[ARTIFACTS v=1]\\n- write_file a.txt (3 chars, ok)\\n[/ARTIFACTS]","applied_drop":true,"applied_drop_turns":1}]',
     ],
     [
       ["covered_turns=2^64"],
-      '[[{"role":"system","content":"S"},{"role":"system","content":"[COMPRESSION_META v=1 round=2 covered_turns=0]\\n[COMPRESSED_SUMMARY_V1]\\nsummary\\n[/COMPRESSED_SUMMARY_V1]\\n\\n(Compressed memory of 0 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\\n\\n[ARTIFACTS v=1]\\n- write_file a.txt (3 chars, ok)\\n[/ARTIFACTS]"},{"role":"user","content":"q"},{"role":"assistant","content":"a"},{"role":"user","content":"q2"},{"role":"assistant","content":"a2"}],{"summary_xml":"summary","round":2,"covered_turns":18446744073709551616,"ledger_block":"[ARTIFACTS v=1]\\n- write_file a.txt (3 chars, ok)\\n[/ARTIFACTS]","applied_drop":false,"applied_drop_turns":0}]',
+      '[[{"role":"system","content":"S"},{"role":"system","content":"[COMPRESSION_META v=1 round=2 covered_turns=0]\\n[COMPRESSED_SUMMARY_V1]\\nsummary\\n[/COMPRESSED_SUMMARY_V1]\\n\\n(Compressed memory of 0 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\\n\\n[ARTIFACTS v=1]\\n- write_file a.txt (3 chars, ok)\\n[/ARTIFACTS]"},{"role":"user","content":"q"},{"role":"assistant","content":"a"},{"role":"user","content":"q2"},{"role":"assistant","content":"a2"}],{"summary_xml":"summary","round":2,"covered_turns":18446744073709552000,"ledger_block":"[ARTIFACTS v=1]\\n- write_file a.txt (3 chars, ok)\\n[/ARTIFACTS]","applied_drop":false,"applied_drop_turns":0}]',
     ],
     [
       ["covered_turns=true"],
@@ -1018,7 +993,7 @@ const EXPECTED: Record<string, unknown> = {
       '[[{"role":"system","content":"S"},{"role":"system","content":"[COMPRESSION_META v=1 round=2 covered_turns=1]\\n[COMPRESSED_SUMMARY_V1]\\nsummary\\n[/COMPRESSED_SUMMARY_V1]\\n\\n(Compressed memory of 1 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)"},{"role":"assistant","content":"a"},{"role":"user","content":"q2"},{"role":"assistant","content":"a2"}],{"summary_xml":"summary","round":2,"covered_turns":1,"applied_drop":true,"applied_drop_turns":1}]',
     ],
     [
-      ["ledger_block=null"],
+      ["ledger_block=null", "ledger_block=NaN"],
       '[[{"role":"system","content":"S"},{"role":"system","content":"[COMPRESSION_META v=1 round=2 covered_turns=1]\\n[COMPRESSED_SUMMARY_V1]\\nsummary\\n[/COMPRESSED_SUMMARY_V1]\\n\\n(Compressed memory of 1 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)"},{"role":"assistant","content":"a"},{"role":"user","content":"q2"},{"role":"assistant","content":"a2"}],{"summary_xml":"summary","round":2,"covered_turns":1,"ledger_block":null,"applied_drop":true,"applied_drop_turns":1}]',
     ],
     [
@@ -1030,7 +1005,7 @@ const EXPECTED: Record<string, unknown> = {
       '[[{"role":"system","content":"S"},{"role":"system","content":"[COMPRESSION_META v=1 round=2 covered_turns=1]\\n[COMPRESSED_SUMMARY_V1]\\nsummary\\n[/COMPRESSED_SUMMARY_V1]\\n\\n(Compressed memory of 1 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\\n\\nc1"},{"role":"assistant","content":"a"},{"role":"user","content":"q2"},{"role":"assistant","content":"a2"}],{"summary_xml":"summary","round":2,"covered_turns":1,"ledger_block":"c1","applied_drop":true,"applied_drop_turns":1}]',
     ],
     [
-      ["ledger_block=0"],
+      ["ledger_block=0", "ledger_block=0.0"],
       '[[{"role":"system","content":"S"},{"role":"system","content":"[COMPRESSION_META v=1 round=2 covered_turns=1]\\n[COMPRESSED_SUMMARY_V1]\\nsummary\\n[/COMPRESSED_SUMMARY_V1]\\n\\n(Compressed memory of 1 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)"},{"role":"assistant","content":"a"},{"role":"user","content":"q2"},{"role":"assistant","content":"a2"}],{"summary_xml":"summary","round":2,"covered_turns":1,"ledger_block":0,"applied_drop":true,"applied_drop_turns":1}]',
     ],
     [
@@ -1039,15 +1014,11 @@ const EXPECTED: Record<string, unknown> = {
     ],
     [
       ["ledger_block=1.0"],
-      '[[{"role":"system","content":"S"},{"role":"system","content":"[COMPRESSION_META v=1 round=2 covered_turns=1]\\n[COMPRESSED_SUMMARY_V1]\\nsummary\\n[/COMPRESSED_SUMMARY_V1]\\n\\n(Compressed memory of 1 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)"},{"role":"assistant","content":"a"},{"role":"user","content":"q2"},{"role":"assistant","content":"a2"}],{"summary_xml":"summary","round":2,"covered_turns":1,"ledger_block":1.0,"applied_drop":true,"applied_drop_turns":1}]',
-    ],
-    [
-      ["ledger_block=0.0"],
-      '[[{"role":"system","content":"S"},{"role":"system","content":"[COMPRESSION_META v=1 round=2 covered_turns=1]\\n[COMPRESSED_SUMMARY_V1]\\nsummary\\n[/COMPRESSED_SUMMARY_V1]\\n\\n(Compressed memory of 1 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)"},{"role":"assistant","content":"a"},{"role":"user","content":"q2"},{"role":"assistant","content":"a2"}],{"summary_xml":"summary","round":2,"covered_turns":1,"ledger_block":0.0,"applied_drop":true,"applied_drop_turns":1}]',
+      '[[{"role":"system","content":"S"},{"role":"system","content":"[COMPRESSION_META v=1 round=2 covered_turns=1]\\n[COMPRESSED_SUMMARY_V1]\\nsummary\\n[/COMPRESSED_SUMMARY_V1]\\n\\n(Compressed memory of 1 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)"},{"role":"assistant","content":"a"},{"role":"user","content":"q2"},{"role":"assistant","content":"a2"}],{"summary_xml":"summary","round":2,"covered_turns":1,"ledger_block":1,"applied_drop":true,"applied_drop_turns":1}]',
     ],
     [
       ["ledger_block=2^64"],
-      '[[{"role":"system","content":"S"},{"role":"system","content":"[COMPRESSION_META v=1 round=2 covered_turns=1]\\n[COMPRESSED_SUMMARY_V1]\\nsummary\\n[/COMPRESSED_SUMMARY_V1]\\n\\n(Compressed memory of 1 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)"},{"role":"assistant","content":"a"},{"role":"user","content":"q2"},{"role":"assistant","content":"a2"}],{"summary_xml":"summary","round":2,"covered_turns":1,"ledger_block":18446744073709551616,"applied_drop":true,"applied_drop_turns":1}]',
+      '[[{"role":"system","content":"S"},{"role":"system","content":"[COMPRESSION_META v=1 round=2 covered_turns=1]\\n[COMPRESSED_SUMMARY_V1]\\nsummary\\n[/COMPRESSED_SUMMARY_V1]\\n\\n(Compressed memory of 1 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)"},{"role":"assistant","content":"a"},{"role":"user","content":"q2"},{"role":"assistant","content":"a2"}],{"summary_xml":"summary","round":2,"covered_turns":1,"ledger_block":18446744073709552000,"applied_drop":true,"applied_drop_turns":1}]',
     ],
     [
       ["ledger_block=true"],
@@ -1075,11 +1046,11 @@ const EXPECTED: Record<string, unknown> = {
     ],
   ],
   writer: {
-    serialised: "161a43e84b670231",
+    serialised: "4f132fe477eaba2a",
     ledger:
       '[{"op":"write_file","path":"b.txt","sizeChars":30,"ok":true},{"op":"write_file","path":"f0.txt","sizeChars":37,"ok":true},{"op":"write_file","path":"f1.txt","sizeChars":37,"ok":true},{"op":"write_file","path":"f2.txt","sizeChars":37,"ok":true},{"op":"write_file","path":"f3.txt","sizeChars":37,"ok":true},{"op":"write_file","path":"f4.txt","sizeChars":37,"ok":true},{"op":"write_file","path":"f5.txt","sizeChars":37,"ok":true}]',
     result:
-      'c8dd574698c2704b ¦ 7148b90a1ccd6df7 ¦ {"compressed":true,"turns_compressed":11,"messages_before":31,"messages_after":10,"chars_before":2707,"chars_after":1498,"tokens_before":6225,"tokens_after":1638,"tokens_saved":4587,"tokens_estimated":false,"ratio":0.553,"had_previous_summary":false,"summary_coerced":false,"model_used":"m","path":"self","duration_ms":0,"ledger_block":"[ARTIFACTS v=1]\\n- write_file b.txt (30 chars, ok)\\n- write_file f0.txt (37 chars, ok)\\n- write_file f1.txt (37 chars, ok)\\n- write_file f2.txt (37 chars, ok)\\n- write_file f3.txt (37 chars, ok)\\n[/ARTIFACTS]","target_after_tokens":0,"target_reached":true,"zone_tokens":0,"defer_retry":false,"round":1,"max_rounds":3,"new_state":{"round":1,"covered_turns":11,"summary_xml":"## Context\\nThe user asked six questions; files f0 to f5 were written.\\n## Next\\nNothing.","turns_compressed":11,"ledger_block":"[ARTIFACTS v=1]\\n- write_file b.txt (30 chars, ok)\\n- write_file f0.txt (37 chars, ok)\\n- write_file f1.txt (37 chars, ok)\\n- write_file f2.txt (37 chars, ok)\\n- write_file f3.txt (37 chars, ok)\\n[/ARTIFACTS]"}} ¦ 8ccf8fdad223cc88',
+      '8cf7e25d824bbd17 ¦ 7148b90a1ccd6df7 ¦ {"compressed":true,"turns_compressed":11,"messages_before":31,"messages_after":10,"chars_before":2707,"chars_after":1498,"tokens_before":6225,"tokens_after":1638,"tokens_saved":4587,"tokens_estimated":false,"ratio":0.553,"had_previous_summary":false,"summary_coerced":false,"model_used":"m","path":"self","duration_ms":0,"ledger_block":"[ARTIFACTS v=1]\\n- write_file b.txt (30 chars, ok)\\n- write_file f0.txt (37 chars, ok)\\n- write_file f1.txt (37 chars, ok)\\n- write_file f2.txt (37 chars, ok)\\n- write_file f3.txt (37 chars, ok)\\n[/ARTIFACTS]","target_after_tokens":0,"target_reached":true,"zone_tokens":0,"defer_retry":false,"round":1,"max_rounds":3,"new_state":{"round":1,"covered_turns":11,"summary_xml":"## Context\\nThe user asked six questions; files f0 to f5 were written.\\n## Next\\nNothing.","turns_compressed":11,"ledger_block":"[ARTIFACTS v=1]\\n- write_file b.txt (30 chars, ok)\\n- write_file f0.txt (37 chars, ok)\\n- write_file f1.txt (37 chars, ok)\\n- write_file f2.txt (37 chars, ok)\\n- write_file f3.txt (37 chars, ok)\\n[/ARTIFACTS]"}} ¦ 8ccf8fdad223cc88',
   },
   prevState: [
     [
@@ -1090,7 +1061,6 @@ const EXPECTED: Record<string, unknown> = {
         'applied_drop_turns=""',
         'applied_drop_turns="c1"',
         "applied_drop_turns=0",
-        "applied_drop_turns=1.0",
         "applied_drop_turns=0.0",
         "applied_drop_turns=2^64",
         "applied_drop_turns=NaN",
@@ -1110,7 +1080,6 @@ const EXPECTED: Record<string, unknown> = {
         'round=""',
         'round="c1"',
         "round=0",
-        "round=1.0",
         "round=0.0",
         "round=2^64",
         "round=NaN",
@@ -1140,10 +1109,19 @@ const EXPECTED: Record<string, unknown> = {
     ],
     [["round=7"], '{"compressed":false,"reason":"max_rounds_reached","round":7,"max":3}'],
     [
+      ["round=1.0"],
+      '{"compressed":true,"turns_compressed":11,"messages_before":31,"messages_after":10,"chars_before":2707,"chars_after":1498,"tokens_before":6225,"tokens_after":1638,"tokens_saved":4587,"tokens_estimated":false,"ratio":0.553,"had_previous_summary":false,"summary_coerced":false,"model_used":"m","path":"self","duration_ms":0,"ledger_block":"[ARTIFACTS v=1]\\n- write_file b.txt (30 chars, ok)\\n- write_file f0.txt (37 chars, ok)\\n- write_file f1.txt (37 chars, ok)\\n- write_file f2.txt (37 chars, ok)\\n- write_file f3.txt (37 chars, ok)\\n[/ARTIFACTS]","target_after_tokens":0,"target_reached":true,"zone_tokens":0,"defer_retry":false,"round":2,"max_rounds":3,"new_state":{"round":2,"covered_turns":13,"summary_xml":"## Context\\nThe user asked six questions; files f0 to f5 were written.\\n## Next\\nNothing.","turns_compressed":11,"ledger_block":"[ARTIFACTS v=1]\\n- write_file b.txt (30 chars, ok)\\n- write_file f0.txt (37 chars, ok)\\n- write_file f1.txt (37 chars, ok)\\n- write_file f2.txt (37 chars, ok)\\n- write_file f3.txt (37 chars, ok)\\n[/ARTIFACTS]"}}',
+    ],
+    [
       ["applied_drop_turns=7"],
       '{"compressed":true,"turns_compressed":11,"messages_before":31,"messages_after":10,"chars_before":2707,"chars_after":1498,"tokens_before":6225,"tokens_after":1638,"tokens_saved":4587,"tokens_estimated":false,"ratio":0.553,"had_previous_summary":false,"summary_coerced":false,"model_used":"m","path":"self","duration_ms":0,"ledger_block":"[ARTIFACTS v=1]\\n- write_file b.txt (30 chars, ok)\\n- write_file f0.txt (37 chars, ok)\\n- write_file f1.txt (37 chars, ok)\\n- write_file f2.txt (37 chars, ok)\\n- write_file f3.txt (37 chars, ok)\\n[/ARTIFACTS]","target_after_tokens":0,"target_reached":true,"zone_tokens":0,"defer_retry":false,"round":1,"max_rounds":3,"new_state":{"round":1,"covered_turns":18,"summary_xml":"## Context\\nThe user asked six questions; files f0 to f5 were written.\\n## Next\\nNothing.","turns_compressed":11,"ledger_block":"[ARTIFACTS v=1]\\n- write_file b.txt (30 chars, ok)\\n- write_file f0.txt (37 chars, ok)\\n- write_file f1.txt (37 chars, ok)\\n- write_file f2.txt (37 chars, ok)\\n- write_file f3.txt (37 chars, ok)\\n[/ARTIFACTS]"}}',
     ],
+    [
+      ["applied_drop_turns=1.0"],
+      '{"compressed":true,"turns_compressed":11,"messages_before":31,"messages_after":10,"chars_before":2707,"chars_after":1498,"tokens_before":6225,"tokens_after":1638,"tokens_saved":4587,"tokens_estimated":false,"ratio":0.553,"had_previous_summary":false,"summary_coerced":false,"model_used":"m","path":"self","duration_ms":0,"ledger_block":"[ARTIFACTS v=1]\\n- write_file b.txt (30 chars, ok)\\n- write_file f0.txt (37 chars, ok)\\n- write_file f1.txt (37 chars, ok)\\n- write_file f2.txt (37 chars, ok)\\n- write_file f3.txt (37 chars, ok)\\n[/ARTIFACTS]","target_after_tokens":0,"target_reached":true,"zone_tokens":0,"defer_retry":false,"round":1,"max_rounds":3,"new_state":{"round":1,"covered_turns":12,"summary_xml":"## Context\\nThe user asked six questions; files f0 to f5 were written.\\n## Next\\nNothing.","turns_compressed":11,"ledger_block":"[ARTIFACTS v=1]\\n- write_file b.txt (30 chars, ok)\\n- write_file f0.txt (37 chars, ok)\\n- write_file f1.txt (37 chars, ok)\\n- write_file f2.txt (37 chars, ok)\\n- write_file f3.txt (37 chars, ok)\\n[/ARTIFACTS]"}}',
+    ],
   ],
+  // Changed: a bare NaN makes the endpoint's reply no JSON: the summariser fails as on any unreadable reply.
   reply: [
     [["normal"], 'compressed=true ¦ {"prompt_tokens":9}'],
     [["no usage", "usage null", "usage list"], "compressed=true ¦ {}"],
@@ -1158,7 +1136,6 @@ const EXPECTED: Record<string, unknown> = {
         "choices=1.0",
         "choices=0.0",
         "choices=2^64",
-        "choices=NaN",
         "choices=true",
         "choices=false",
         "choices={}",
@@ -1166,6 +1143,7 @@ const EXPECTED: Record<string, unknown> = {
       ],
       "llm_error: summariser reply: the choices are not a list ¦ ",
     ],
+    [["choices=NaN"], 'llm_error: Unexpected token \'N\', "{"choices": NaN}" is not valid JSON ¦ '],
     [
       ['choices=["c1"]', "choice not an object"],
       "llm_error: summariser reply: the choice is not an object ¦ ",
@@ -1193,7 +1171,6 @@ const EXPECTED: Record<string, unknown> = {
         "message=1.0",
         "message=0.0",
         "message=2^64",
-        "message=NaN",
         "message=true",
         "message=false",
         "message=[]",
@@ -1201,6 +1178,7 @@ const EXPECTED: Record<string, unknown> = {
       ],
       "llm_error: summariser reply: the message is not an object ¦ ",
     ],
+    [["message=NaN"], 'llm_error: Unexpected token \'N\', ..."message": NaN}]}" is not valid JSON ¦ '],
     [
       [
         "content=0",
@@ -1208,7 +1186,6 @@ const EXPECTED: Record<string, unknown> = {
         "content=1.0",
         "content=0.0",
         "content=2^64",
-        "content=NaN",
         "content=true",
         "content=false",
         'content=["c1"]',
@@ -1218,5 +1195,6 @@ const EXPECTED: Record<string, unknown> = {
       ],
       "llm_error: summariser reply: the content is not text ¦ ",
     ],
+    [["content=NaN"], 'llm_error: Unexpected token \'N\', ..."content": NaN}}]}" is not valid JSON ¦ '],
   ],
 };

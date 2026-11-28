@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/task/fond.ts — sous-agents lancés en fond par ce process : registre, inscription parmi les jobs, progression, fin inscrite, arrêt ciblé. */
-import { pyJsonDumps, warnThrottled, safeSlice } from "@elpis/common";
+import { warnThrottled, safeSlice } from "@elpis/common";
 import { masquerSecretsTexte } from "@elpis/security";
 import type { Dict } from "@elpis/common";
 
@@ -205,7 +205,7 @@ export async function inscrireFond(r: RunEnfant): Promise<RefusFond | null> {
       declencheur: "killed",
       taskId: r.childId,
       agent: r.agentType,
-      enveloppe: pyJsonDumps(err("task_busy", message)),
+      enveloppe: JSON.stringify(err("task_busy", message)),
       detail: { ...detail, state: "cancelled" },
       resume: "refusé : agent déjà en cours",
       dureeS: 0,
@@ -292,14 +292,14 @@ export function lancerEnFond(r: RunEnfant, executer: () => Promise<string>): str
     .catch((e: unknown) => {
       log.warn(`[task_tool] sous-agent en fond '${r.agentType}' ${r.childId} en échec : ${String(e)}`);
       r.etat = "failed";
-      return pyJsonDumps(err("task_failed", safeSlice(String(e), 0, 300), { task_id: r.childId }));
+      return JSON.stringify(err("task_failed", safeSlice(String(e), 0, 300), { task_id: r.childId }));
     })
     .then((out) => terminerFond(r, lance.jobId, out))
     .finally(() => {
       if (enFond) enFond.actif = false;
       r.finFond();
     });
-  return pyJsonDumps({
+  return JSON.stringify({
     ok: true,
     task_id: r.childId,
     job_id: lance.jobId,

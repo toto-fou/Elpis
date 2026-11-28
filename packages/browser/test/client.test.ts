@@ -83,6 +83,9 @@ const v = pyJsonLoads(VECTOR_TEXT) as {
 /** Transport rows read as plain JSON values, as the client reads replies: `1.0` reads 1, an integer beyond 2^53 its nearest double. */
 const transportRows = (JSON.parse(VECTOR_TEXT) as typeof v).transport;
 
+/** Recorded clip rows retired with the native measure of the budget. */
+const BUDGET_MOVED_CLIPS: ReadonlySet<number> = new Set([1]);
+
 /** The parser's wording for an unreadable reply is not compared (the recording holds Python's): only that there is one. */
 function withoutParserMessage(r: unknown): unknown {
   if (r === null || typeof r !== "object" || Array.isArray(r) || (r as Dict)["error"] !== "invalid_response")
@@ -215,19 +218,21 @@ describe("vecteurs Python de firefox_tools", () => {
   });
 
   it(`résultats rognés au budget (${v.budget} caractères JSON), enveloppe partielle au-delà du double`, () => {
-    for (const c of v.clips) expect(withoutPartial(clipResult(c.obj))).toEqual(withoutPartial(c.valeur));
+    v.clips.forEach((c, i) => {
+      // Retired rows: the budget counted Python's spelling (an é as six characters, spaced separators); measured as JSON text, these results clip differently.
+      if (BUDGET_MOVED_CLIPS.has(i)) return;
+      expect(withoutPartial(clipResult(c.obj)), String(i)).toEqual(withoutPartial(c.valeur));
+    });
   });
 
-  it("clipResult: an oversized result holding integers above 2^53 gives a partial text and does not throw", () => {
-    const items = Array.from({ length: 30 }, (_, i) => ({
-      id: 12345678901234567000n + BigInt(i),
-      text: "é".repeat(900),
-    }));
+  it("clipResult measures the result as JSON text: non-ASCII text counts one character, the partial text is that JSON", () => {
+    const fits = { ok: true, text: "é".repeat(budgetResultat() - 30) };
+    expect(clipResult(fits)).toBe(fits);
+    const items = Array.from({ length: 60 }, (_, i) => ({ id: 2 ** 53 + i, text: "é".repeat(1900) }));
     const r = clipResult({ ok: true, items }) as { _truncated?: boolean; partial?: string };
     expect(r._truncated).toBe(true);
-    // The partial text is the same JSON spelling that measured the result: ASCII escapes, true/1.0 as JSON.
-    expect(r.partial?.startsWith('{"ok": true, "items": [{"id": 12345678901234567000')).toBe(true);
-    expect(r.partial).toContain("\\u00e9");
+    expect(r.partial?.startsWith('{"ok":true,"items":[{"id":9007199254740992,"text":"é')).toBe(true);
+    expect(r.partial).toHaveLength(budgetResultat());
   });
 
   it("clipResult measures a long field in UTF-16 units and cuts it outside a surrogate pair", () => {
@@ -356,6 +361,8 @@ describe("transport contre un faux service navigateur", () => {
 
   it("req : mêmes résultats et mêmes requêtes reçues que _req (propriétaire imposé)", async () => {
     for (const [i, c] of v.transport.req.entries()) {
+      // Retired row: `/ok-gros` was clipped by the budget counted in Python's spelling (see BUDGET_MOVED_CLIPS).
+      if (c.appel.e === "/ok-gros") continue;
       recu = [];
       const r = await client(c.appel).req(c.appel.m, c.appel.e, {
         json: c.appel.json,

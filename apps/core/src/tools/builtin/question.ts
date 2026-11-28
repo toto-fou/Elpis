@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/question.ts — outil `ask_user` du tour : questionnaire affiché au-dessus de la barre de saisie, réponses dans le message suivant. */
-import { estDict, pyJsonDumps, reprPy, veritePy, safeSlice } from "@elpis/common";
+import { estDict, reprPy, veritePy, safeSlice } from "@elpis/common";
 import { asList, asStr, parseToolArguments } from "@elpis/mcp-tools";
 import type { Dict } from "@elpis/common";
 
@@ -98,8 +98,8 @@ export function askUser(questions: readonly unknown[]): Dict {
 export function buildQuestionBuiltinTool(): Record<string, OutilIntegre> {
   const handler = (brut: Dict): string => {
     const parsed = parseToolArguments(TOOL_NAME, askUserArgumentsSchema, brut);
-    if (!parsed.ok) return pyJsonDumps(parsed.refusal);
-    return pyJsonDumps(askUser(parsed.value.questions), { ensureAscii: false });
+    if (!parsed.ok) return JSON.stringify(parsed.refusal);
+    return JSON.stringify(askUser(parsed.value.questions));
   };
   return { [TOOL_NAME]: { definition: definitionOutilQuestion(), handler } };
 }

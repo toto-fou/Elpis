@@ -178,7 +178,7 @@ describe("handler task", () => {
     expect(sink).toMatchObject({ input_tokens: 1200, output_tokens: 30 });
   });
 
-  it("arguments manquants ou inconnus : enveloppes d'erreur ASCII", async () => {
+  it("missing or unknown arguments: error envelopes written as raw text, non-ASCII included", async () => {
     const { appeler } = construire(async () => ["", [], {}]);
     expect(JSON.parse(await appeler({ subagent_type: "explore", prompt: "  " }))).toMatchObject({
       ok: false,
@@ -191,7 +191,7 @@ describe("handler task", () => {
     expect(
       JSON.parse(await appeler({ subagent_type: "explore", prompt: "x", task_id: "t9-zz" })),
     ).toMatchObject({ error: "unknown_task_id" });
-    expect(await appeler({ subagent_type: "é", prompt: "x" })).toContain("\\u00e9");
+    expect(await appeler({ subagent_type: "é", prompt: "x" })).toContain("'é' is not a valid subagent_type");
   });
 
   it("mission aboutie : boucle enfant isolée, task_step relayés, enveloppe, record, reprise par task_id", async () => {

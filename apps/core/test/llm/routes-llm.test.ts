@@ -973,9 +973,9 @@ describe.each(MOTEURS)("famille /api/llm (%s)", (moteur) => {
       suivi.headers["x-accel-buffering"],
     ]).toEqual(["text/event-stream; charset=utf-8", "no-cache", "no"]);
     expect(suivi.body).toBe(
-      'data: {"pct": 50.0, "stage": "text_model", "stages": ["text_model", "mmproj"]}\n\n' +
-        'data: {"pct": 25.0, "stage": "download", "stages": ["download"]}\n\n' +
-        'data: {"done": true, "loaded": true}\n\n',
+      'data: {"pct":50,"stage":"text_model","stages":["text_model","mmproj"]}\n\n' +
+        'data: {"pct":25,"stage":"download","stages":["download"]}\n\n' +
+        'data: {"done":true,"loaded":true}\n\n',
     );
     llama.json("GET /props", { build_info: "b9000-ancien" });
     oublierCaps();
@@ -1037,17 +1037,17 @@ describe.each(MOTEURS)("famille /api/llm (%s)", (moteur) => {
     });
   });
 
-  it("état de la file : instantané du serveur intégré (flottants Python, compact), génération en cours comptée", async () => {
+  it("état de la file : instantané du serveur intégré (compact), génération en cours comptée", async () => {
     const vide = await appel(BOB, "GET", "/api/llm/queue-status");
     expect(vide.headers["cache-control"]).toBe("no-cache");
     expect(vide.headers["content-type"]).toMatch(/^application\/json/u);
     expect(vide.body).toMatch(
-      /^\{"llm":\{"in_flight":0,"waiting":0,"capacity":0,"saturation_ratio":0\.0,"models":\[\]\},"chat":\{"active_estimate":0\},"ts":\d+\.\d+\}$/u,
+      /^\{"llm":\{"in_flight":0,"waiting":0,"capacity":0,"saturation_ratio":0,"models":\[\]\},"chat":\{"active_estimate":0\},"ts":\d+(?:\.\d+)?\}$/u,
     );
     const generation = tenir("golden-model");
     await generation.tenu;
     expect((await appel(BOB, "GET", "/api/llm/queue-status")).body).toMatch(
-      /^\{"llm":\{"in_flight":1,"waiting":0,"capacity":1,"saturation_ratio":1\.0,"models":\[\{"model":"golden-model","holders":1,"max":1,"waiters":0\}\]\},"chat":\{"active_estimate":1\},"ts":\d+\.\d+\}$/u,
+      /^\{"llm":\{"in_flight":1,"waiting":0,"capacity":1,"saturation_ratio":1,"models":\[\{"model":"golden-model","holders":1,"max":1,"waiters":0\}\]\},"chat":\{"active_estimate":1\},"ts":\d+(?:\.\d+)?\}$/u,
     );
     generation.lacher();
     await generation.fini;
@@ -1070,7 +1070,7 @@ describe.each(MOTEURS)("famille /api/llm (%s)", (moteur) => {
       ]).toEqual([200, "text/event-stream; charset=utf-8", "no-cache, no-transform", "no"]);
       await flux.attendreTexte('"in_flight":0');
       expect(flux.texte()).toMatch(
-        /^data: \{"llm":\{"in_flight":0,"waiting":0,"capacity":0,"saturation_ratio":0\.0,/u,
+        /^data: \{"llm":\{"in_flight":0,"waiting":0,"capacity":0,"saturation_ratio":0,/u,
       );
       const generation = tenir("golden-model");
       await generation.tenu;

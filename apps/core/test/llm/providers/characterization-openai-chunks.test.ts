@@ -81,7 +81,8 @@ rows(CASES, "lines", "llamacpp", [
     insert(4, 'data: {"__proto__": {"choices": [{"delta": {"content": "X"}}]}}'),
     SAME,
   ],
-  ["NaN literal in a field the reader ignores", set(4, ["created"], raw("NaN")), SAME],
+  // Changed: a bare NaN or Infinity makes the line no JSON; it is skipped with a trace, as a truncated line is.
+  ["NaN literal in a field the reader ignores", set(4, ["created"], raw("NaN")), CONTENT_SKIPPED],
   ["unknown top-level field", set(4, ["x_groq"], { id: "req_1" }), SAME],
   ["chunk of another kind", insert(4, data({ object: "chat.completion.heartbeat" })), SAME],
   [
@@ -155,7 +156,8 @@ table(
     array: failsBeforeContent(streamFailure(500, '[1,"a"]', '{"error": {"message": "[1,\\"a\\"]"}}')),
     "empty object": SAME,
     object: failsBeforeContent(streamFailure(500, "erreur de flux", '{"error": {"a": 1}}')),
-    "NaN literal": failsBeforeContent(streamFailure(500, "NaN", '{"error": {"message": "NaN"}}')),
+    // Changed: a bare NaN or Infinity makes the line no JSON; it is skipped with a trace, as a truncated line is.
+    "NaN literal": SAME,
     "own __proto__ key": failsBeforeContent(
       streamFailure(500, "erreur de flux", '{"error": {"__proto__": {"a": 1}}}'),
     ),
@@ -264,7 +266,8 @@ table(CASES, "id_slot of the chunk", "llamacpp", (v) => set(4, ["id_slot"], v), 
   fraction: SAME,
   true: SAME,
   object: SAME,
-  "NaN literal": SAME,
+  // Changed: a bare NaN or Infinity makes the line no JSON; it is skipped with a trace, as a truncated line is.
+  "NaN literal": CONTENT_SKIPPED,
 });
 
 table(CASES, "id_slot of the choice", "llamacpp", (v) => set(4, ["choices", 0, "id_slot"], v), {
@@ -287,7 +290,8 @@ table(CASES, "choices of a content chunk", "llamacpp", (v) => set(4, ["choices"]
   array: failsBeforeContent(refused("choices.0")),
   "empty object": failsBeforeContent(refused("choices")),
   object: failsBeforeContent(refused("choices")),
-  "NaN literal": failsBeforeContent(refused("choices")),
+  // Changed: a bare NaN or Infinity makes the line no JSON; it is skipped with a trace, as a truncated line is.
+  "NaN literal": CONTENT_SKIPPED,
   "own __proto__ key": failsBeforeContent(refused("choices")),
 });
 
@@ -317,7 +321,8 @@ table(CASES, "finish_reason", "llamacpp", (v) => set(8, ["choices", 0, "finish_r
   array: failsAtFinish(refused("choices.0.finish_reason")),
   "empty object": failsAtFinish(refused("choices.0.finish_reason")),
   object: failsAtFinish(refused("choices.0.finish_reason")),
-  "NaN literal": failsAtFinish(refused("choices.0.finish_reason")),
+  // Changed: a bare NaN or Infinity makes the line no JSON; it is skipped with a trace, as a truncated line is.
+  "NaN literal": NO_FINISH,
 });
 
 rows(CASES, "finish_reason values", "llamacpp", [
@@ -356,7 +361,8 @@ table(CASES, "delta", "llamacpp", (v) => set(4, DELTA, v), {
   array: failsBeforeContent(refused("choices.0.delta")),
   "empty object": CONTENT_SKIPPED,
   object: CONTENT_SKIPPED,
-  "NaN literal": failsBeforeContent(refused("choices.0.delta")),
+  // Changed: a bare NaN or Infinity makes the line no JSON; it is skipped with a trace, as a truncated line is.
+  "NaN literal": CONTENT_SKIPPED,
   "own __proto__ key": CONTENT_SKIPPED,
 });
 
@@ -385,7 +391,8 @@ table(CASES, "content", "llamacpp", (v) => set(4, CONTENT, v), {
   array: failsBeforeContent(refused("choices.0.delta.content")),
   "empty object": failsBeforeContent(refused("choices.0.delta.content")),
   object: failsBeforeContent(refused("choices.0.delta.content")),
-  "NaN literal": failsBeforeContent(refused("choices.0.delta.content")),
+  // Changed: a bare NaN or Infinity makes the line no JSON; it is skipped with a trace, as a truncated line is.
+  "NaN literal": CONTENT_SKIPPED,
   "own __proto__ key": failsBeforeContent(refused("choices.0.delta.content")),
 });
 
@@ -481,7 +488,8 @@ table(CASES, "tool_calls", "llamacpp", (v) => set(5, [...DELTA, "tool_calls"], v
   array: failsAtToolOpening(refused("choices.0.delta.tool_calls.0")),
   "empty object": failsAtToolOpening(refused("choices.0.delta.tool_calls")),
   object: failsAtToolOpening(refused("choices.0.delta.tool_calls")),
-  "NaN literal": failsAtToolOpening(refused("choices.0.delta.tool_calls")),
+  // Changed: a bare NaN or Infinity makes the line no JSON; it is skipped with a trace, as a truncated line is.
+  "NaN literal": OPENING_SKIPPED,
 });
 
 table(CASES, "tool call fragment", "llamacpp", (v) => set(6, TOOL, v), {
@@ -667,14 +675,16 @@ table(CASES, "arguments of a continuation fragment", "llamacpp", (v) => set(6, [
   "empty array": failsAtFragment(refused("choices.0.delta.tool_calls.0.function.arguments")),
   array: failsAtFragment(refused("choices.0.delta.tool_calls.0.function.arguments")),
   "empty object": FRAGMENT_SKIPPED,
+  // Changed: an arguments object is written as JSON.stringify writes it (compact, integer-like keys first).
   object: {
-    result: { tool_calls: [call(LLAMA_ID, "read_file", '{"a": 1}"a.txt"}')] },
-    events: splice("llamacpp", 5, 1, ["tool", 0, "", '{"a": 1}']),
+    result: { tool_calls: [call(LLAMA_ID, "read_file", '{"a":1}"a.txt"}')] },
+    events: splice("llamacpp", 5, 1, ["tool", 0, "", '{"a":1}']),
   },
-  "NaN literal": failsAtFragment(refused("choices.0.delta.tool_calls.0.function.arguments")),
+  // Changed: a bare NaN or Infinity makes the line no JSON; it is skipped with a trace, as a truncated line is.
+  "NaN literal": FRAGMENT_SKIPPED,
   "own __proto__ key": {
-    result: { tool_calls: [call(LLAMA_ID, "read_file", '{"__proto__": {"a": 1}}"a.txt"}')] },
-    events: splice("llamacpp", 5, 1, ["tool", 0, "", '{"__proto__": {"a": 1}}']),
+    result: { tool_calls: [call(LLAMA_ID, "read_file", '{"__proto__":{"a":1}}"a.txt"}')] },
+    events: splice("llamacpp", 5, 1, ["tool", 0, "", '{"__proto__":{"a":1}}']),
   },
 });
 
@@ -685,17 +695,19 @@ rows(CASES, "arguments", "llamacpp", [
       set(6, [...FN, "arguments"], raw('{"b": 1, "1": 2, "é": "ü"}')),
       set(7, [...FN, "arguments"], ABSENT),
     ),
+    // Changed: an arguments object is written as JSON.stringify writes it (compact, integer-like keys first).
     {
-      result: { tool_calls: [call(LLAMA_ID, "read_file", '{"b": 1, "1": 2, "é": "ü"}')] },
-      events: splice("llamacpp", 5, 2, ["tool", 0, "", '{"b": 1, "1": 2, "é": "ü"}']),
+      result: { tool_calls: [call(LLAMA_ID, "read_file", '{"1":2,"b":1,"é":"ü"}')] },
+      events: splice("llamacpp", 5, 2, ["tool", 0, "", '{"1":2,"b":1,"é":"ü"}']),
     },
   ],
   [
     "a complete object in the opening fragment",
     chain(set(5, [...FN, "arguments"], { path: "a.txt" }), remove(6), remove(6)),
+    // Changed: an arguments object is written as JSON.stringify writes it.
     {
-      result: { tool_calls: [call(LLAMA_ID, "read_file", '{"path": "a.txt"}')] },
-      events: splice("llamacpp", 4, 3, ["tool", 0, "read_file", '{"path": "a.txt"}']),
+      result: { tool_calls: [call(LLAMA_ID, "read_file", '{"path":"a.txt"}')] },
+      events: splice("llamacpp", 4, 3, ["tool", 0, "read_file", '{"path":"a.txt"}']),
     },
   ],
   [

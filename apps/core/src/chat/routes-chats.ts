@@ -3,16 +3,7 @@
 import { randomBytes } from "node:crypto";
 
 import { getUsernameById } from "@elpis/auth";
-import {
-  estDict,
-  getPy,
-  HttpError,
-  iterExige,
-  strPy,
-  veritePy,
-  versFlottantPy,
-  safeSlice,
-} from "@elpis/common";
+import { estDict, getPy, HttpError, iterExige, strPy, veritePy, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { COLLECTIONS_CHAT_RAG_MAX, REGLAGE_RAG_CHAT_DEFAUT } from "@elpis/contracts";
 import type { Base } from "@elpis/db";
@@ -99,9 +90,9 @@ function avecEtatCompression(existant: StoredChat, messages: unknown): unknown {
   }
 }
 
-/** A list row as the interface reads it: instants spelled as the Python core wrote them. */
+/** A list row as the interface reads it. */
 function spelledSummary(r: ChatSummaryRow): Dict {
-  return { id: r.id, title: r.title, updated_at: versFlottantPy(r.updated_at), archived: r.archived };
+  return { id: r.id, title: r.title, updated_at: r.updated_at, archived: r.archived };
 }
 
 function ids(data: unknown): unknown[] {
@@ -198,7 +189,7 @@ export function creerFamilleChats(dep: DependancesChats): Famille {
           const uid = utilisateur(req);
           const c = await getChat(base, uid, chatIdDe(req));
           if (!c) throw new HttpError(404, "chat not found");
-          const answer: Dict = { ...c, updated_at: versFlottantPy(c.updated_at) };
+          const answer: Dict = { ...c };
           const coupe = dep.reveilCoupe ? await dep.reveilCoupe(uid, c.id) : null;
           if (coupe !== null) answer["wake_disabled"] = coupe;
           if (c.rag !== undefined) {

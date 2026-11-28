@@ -11,7 +11,7 @@ import path from "node:path";
 import * as tls from "node:tls";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { lireVecteurs } from "../vecteurs-moteur";
+import { lireVecteurs, nativeJsonSpelling } from "../vecteurs-moteur";
 import { attendre, FauxServeur, portFerme } from "./faux-serveur";
 import { moteurFrais } from "./moteur-frais";
 import type { Moteur } from "./moteur-frais";
@@ -90,11 +90,11 @@ describe("vecteurs httpx", () => {
     }
   });
 
-  it("corps json= : compact, UTF-8, octets identiques", () => {
+  it("corps json= : compact, UTF-8, mêmes valeurs (nombres écrits comme JSON.stringify)", () => {
     for (const c of V.corps_json) {
       const attendu = Buffer.from(c.octets, "base64").toString("utf-8");
       if (c.valeur === null) expect(attendu).toBe("");
-      else expect(m.client.corpsJson(c.valeur).toString("utf-8")).toBe(attendu);
+      else expect(m.client.corpsJson(c.valeur).toString("utf-8")).toBe(nativeJsonSpelling(attendu));
     }
   });
 
@@ -150,7 +150,8 @@ describe("requêtes réelles sur un faux serveur", () => {
     await c.aclose();
   });
 
-  it("libellé vide du serveur gardé tel quel (comme httpx) ; .text garde le BOM, json() le saute et lit NaN", async () => {
+  // Changed: a bare NaN in a reply is no JSON (it was read as Python's json.loads reads it).
+  it("libellé vide du serveur gardé tel quel (comme httpx) ; .text garde le BOM, json() le saute et refuse NaN", async () => {
     const corps = Buffer.from('\ufeff{"a": NaN}', "utf-8");
     const tete = `HTTP/1.1 418 \r\ncontent-type: application/json\r\ncontent-length: ${corps.length}\r\n\r\n`;
     const brut = createServer((sock) => {
@@ -162,7 +163,7 @@ describe("requêtes réelles sur un faux serveur", () => {
       const r = await c.get(`http://127.0.0.1:${(brut.address() as AddressInfo).port}/x`);
       expect(r.reasonPhrase).toBe("");
       expect(r.text).toBe('\ufeff{"a": NaN}');
-      expect(r.json()).toEqual({ a: Number.NaN });
+      expect(() => r.json()).toThrow(SyntaxError);
       expect(() => r.raiseForStatus()).toThrow(/^Client error '418 ' for url/);
     } finally {
       await c.aclose();

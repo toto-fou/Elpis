@@ -14,7 +14,7 @@ import {
 } from "../../src/chat/rows-schema";
 import { finalizeTurnMeta, getChat, getChatPlanMode, metaDe, setChatTools } from "../../src/chat/stockage";
 
-/** A value as the store decodes it from stored text (a whole float comes as its wrapper). */
+/** A value as the store decodes it from stored text (native JSON: `4.0` is 4, NaN is null). */
 const decoded = (json: string): unknown => metaDe(`{"v": ${json}}`)["v"];
 /** JSON text of a test value, big integers included. */
 const text = (v: unknown): string =>
@@ -105,8 +105,10 @@ describe("parseChatMeta", () => {
       }),
     ).toEqual(defaults);
     for (const form of [1, true]) expect(parseChatMeta({ plan_mode: form }).plan_mode).toBe(true);
-    for (const form of [0, false, null]) expect(parseChatMeta({ plan_mode: form }).plan_mode).toBe(false);
-    for (const form of ["false", "", [], {}, 2, decoded("0.0")])
+    // Changed: a stored `0.0` is the number 0 (native JSON), off like 0.
+    for (const form of [0, false, null, decoded("0.0")])
+      expect(parseChatMeta({ plan_mode: form }).plan_mode).toBe(false);
+    for (const form of ["false", "", [], {}, 2])
       expect(parseChatMeta({ plan_mode: form }).plan_mode, text(form)).toBe(true);
   });
 
@@ -186,8 +188,6 @@ describe("writers keep the stored meta", () => {
     await finalizeTurnMeta(t.base, 1, "k", { prunedKeys: ["p"] });
     await setChatTools(t.base, 1, "k", ["web"]);
     const row = await t.base.get<{ meta_json: string }>("SELECT meta_json FROM chats WHERE id='k'");
-    expect(row?.meta_json).toBe(
-      '{"plan_mode": "x", "zz": [1.5], "tools": ["web"], "ctx_pruned_keys": ["p"]}',
-    );
+    expect(row?.meta_json).toBe('{"plan_mode":"x","zz":[1.5],"tools":["web"],"ctx_pruned_keys":["p"]}');
   });
 });

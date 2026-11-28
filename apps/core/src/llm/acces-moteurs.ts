@@ -3,7 +3,7 @@
 import { closeSync, mkdirSync, openSync, renameSync, statSync, utimesSync } from "node:fs";
 import { join } from "node:path";
 
-import { comparePointsDeCode, HttpError, pyJsonDumps, parseStoredJson } from "@elpis/common";
+import { comparePointsDeCode, HttpError, parseStoredJson } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
 import type { Base, Executeur } from "@elpis/db";
@@ -264,7 +264,7 @@ export async function setPolicy(
     [
       type,
       principalId,
-      keys === null ? null : pyJsonDumps(keys),
+      keys === null ? null : JSON.stringify(keys),
       gestion === null || gestion === undefined ? null : gestion ? 1 : 0,
       Date.now() / 1000,
     ],
@@ -333,7 +333,7 @@ export async function purgeEngineKey(base: Base, key: unknown): Promise<number> 
       if (!keys.includes(cle)) continue;
       await tx.run(
         "UPDATE llm_engine_policies SET engine_keys=?, updated_at=? WHERE principal_type=? AND principal_id=?",
-        [pyJsonDumps(keys.filter((k) => k !== cle)), Date.now() / 1000, String(r[0]), parseId(r[1])],
+        [JSON.stringify(keys.filter((k) => k !== cle)), Date.now() / 1000, String(r[0]), parseId(r[1])],
       );
       changes += 1;
     }

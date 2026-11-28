@@ -63,6 +63,14 @@ describe("store de reprise des sous-agents", () => {
     expect(readdirSync(dossier)).toEqual([]);
   });
 
+  it("the asynchronous write refuses a record whose JSON text exceeds the cap, and one it cannot write", async () => {
+    expect(await R.putAsync("alice", "gros-async", { ts: 1, blob: "x".repeat(R.MAX_BYTES) })).toBe(false);
+    const rond: Record<string, unknown> = { ts: 1 };
+    rond["moi"] = rond;
+    expect(await R.putAsync("alice", "rond-async", rond)).toBe(false);
+    expect(readdirSync(dossier)).toEqual([]);
+  });
+
   it("get retire un record périmé ou illisible, garde un non-objet", () => {
     R.put("alice", "vieux", { ts: Date.now() / 1000 - 100 });
     expect(R.get("alice", "vieux", 50)).toBeNull();

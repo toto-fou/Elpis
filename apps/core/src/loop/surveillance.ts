@@ -58,7 +58,7 @@ function ecrire(record: Dict): void {
     mkdirSync(d, { recursive: true });
     appendFileSync(
       path.join(d, `watch-${jour()}-${process.pid}.ndjson`),
-      pyJsonDumps(record, { ensureAscii: false, separators: [",", ":"] }) + "\n",
+      JSON.stringify(record) + "\n",
       "utf-8",
     );
   } catch (e) {

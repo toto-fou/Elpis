@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/task/canal.ts — outils du parent sur un enfant en fond de sa conversation : `task_status` (lire), `task_wait` (attendre son rapport), `task_send` (lui parler, le faire conclure). */
-import { CancelledError, pyJsonDumps, strPy } from "@elpis/common";
+import { CancelledError, strPy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { parseToolArguments } from "@elpis/mcp-tools";
 
@@ -91,7 +91,7 @@ function etatFond(taskId: string, e: EnFond): Dict {
 
 /** Refus `unknown_task_id` : la reprise est conseillée si l'agent est reprenable. */
 function inconnu(o: OptionsTache, taskId: string): string {
-  return pyJsonDumps(
+  return JSON.stringify(
     err("unknown_task_id", `no background sub-agent '${taskId}' in this conversation on this server`, {
       fix:
         taskId && resumeLookup(o.username, taskId) !== null
@@ -121,7 +121,7 @@ async function rapportOuEtat(
       : null;
   if (signal?.aborted) throw new CancelledError("task report call abandoned");
   if (rapport) return rapport;
-  return pyJsonDumps({
+  return JSON.stringify({
     ok: true,
     ...etatFond(taskId, e),
     report: "already delivered in this conversation (job event)",
@@ -131,12 +131,12 @@ async function rapportOuEtat(
 /** `task_status` : progression d'un enfant en fond, ou son rapport s'il est fini et pas encore remis. */
 export async function statutTache(o: OptionsTache, args: Dict, appel?: AppelIntegre): Promise<string> {
   const parsed = parseToolArguments("task_status", taskStatusArgumentsSchema, args);
-  if (!parsed.ok) return pyJsonDumps(parsed.refusal);
+  if (!parsed.ok) return JSON.stringify(parsed.refusal);
   const taskId = parsed.value.task_id.trim();
   const e = enFondDuChat(o, taskId);
   if (e === null) return inconnu(o, taskId);
   if (!e.actif) return rapportOuEtat(o, taskId, e, signalDe(o, appel));
-  return pyJsonDumps({
+  return JSON.stringify({
     ok: true,
     ...etatFond(taskId, e),
     note: "still running: its report will be delivered automatically, do not poll",
@@ -146,14 +146,14 @@ export async function statutTache(o: OptionsTache, args: Dict, appel?: AppelInte
 /** `task_wait` : rapport d'un enfant en fond attendu au plus `timeout_s`, sinon sa progression. */
 export async function attendreTache(o: OptionsTache, args: Dict, appel?: AppelIntegre): Promise<string> {
   const parsed = parseToolArguments("task_wait", taskWaitArgumentsSchema, args);
-  if (!parsed.ok) return pyJsonDumps(parsed.refusal);
+  if (!parsed.ok) return JSON.stringify(parsed.refusal);
   const taskId = parsed.value.task_id.trim();
   const e = enFondDuChat(o, taskId);
   if (e === null) return inconnu(o, taskId);
   const signal = signalDe(o, appel);
   const attenteS = Math.min(ATTENTE_MAX_S, Math.max(1, parsed.value.timeout_s ?? ATTENTE_DEFAUT_S));
   if (e.actif && !(await attendreBorne(e.fin, attenteS * 1000, signal)))
-    return pyJsonDumps({
+    return JSON.stringify({
       ok: true,
       ...etatFond(taskId, e),
       timed_out: true,
@@ -165,41 +165,43 @@ export async function attendreTache(o: OptionsTache, args: Dict, appel?: AppelIn
 /** `task_send` : message remis à l'enfant en fond avant sa prochaine requête au moteur ; `wrap_up` le fait conclure (génération et appel d'outil en cours coupés, comme à l'échéance souple). */
 export async function envoyerTache(o: OptionsTache, args: Dict): Promise<string> {
   const parsed = parseToolArguments("task_send", taskSendArgumentsSchema, args);
-  if (!parsed.ok) return pyJsonDumps(parsed.refusal);
+  if (!parsed.ok) return JSON.stringify(parsed.refusal);
   const taskId = parsed.value.task_id.trim();
   const e = enFondDuChat(o, taskId);
   if (e === null) return inconnu(o, taskId);
   if (!e.actif)
-    return pyJsonDumps(
+    return JSON.stringify(
       err("not_running", `sub-agent '${taskId}' has already finished`, {
         fix: `read its report; resume it with task(task_id="${taskId}", prompt=…) if more is needed`,
       }),
     );
   if (e.conclusion.signal.aborted)
-    return pyJsonDumps(
+    return JSON.stringify(
       err("wrapping_up", `sub-agent '${taskId}' is already writing its final report`, {
         fix: "wait for its report, then resume it with task(task_id=…) if more is needed",
       }),
     );
   const message = parsed.value.message.trim();
   if (!message)
-    return pyJsonDumps(err("empty_message", "message is empty", { fix: "write the instruction in message" }));
+    return JSON.stringify(
+      err("empty_message", "message is empty", { fix: "write the instruction in message" }),
+    );
   if (message.length > TASK_SEND_MAX)
-    return pyJsonDumps(
+    return JSON.stringify(
       err("message_too_long", `message is longer than ${TASK_SEND_MAX} characters`, {
         fix: "shorten it, or write the details to a file under /work and name that file",
       }),
     );
   const conclure = parsed.value.wrap_up;
   if (!conclure && e.boite.length >= BOITE_MAX)
-    return pyJsonDumps(
+    return JSON.stringify(
       err("mailbox_full", `sub-agent '${taskId}' has ${BOITE_MAX} unread messages`, {
         fix: "wait for it to read them (task_status), or send wrap_up=true to make it conclude",
       }),
     );
   e.boite.push(message);
   if (conclure) e.conclusion.abort();
-  return pyJsonDumps({
+  return JSON.stringify({
     ok: true,
     task_id: taskId,
     queued: true,

@@ -120,10 +120,9 @@ export function capRunToolHistory(hist: Dict[], maxBytes = RUN_TOOL_HISTORY_MAX_
         const args = fn["arguments"];
         const n = typeof args === "string" ? args.length : 0;
         if (n >= 512)
-          fn["arguments"] = pyJsonDumps(
-            { _elided: `arguments pruned — ${n} characters (tool_history budget reached)` },
-            { ensureAscii: false },
-          );
+          fn["arguments"] = JSON.stringify({
+            _elided: `arguments pruned — ${n} characters (tool_history budget reached)`,
+          });
         return { ...tc, function: fn };
       });
       out[i] = { ...m, tool_calls: appels, args_elided: true };
@@ -231,13 +230,10 @@ export class RunContext {
 }
 
 /** Résultat d'un appel dont l'exécution a été interrompue sans confirmation (matérialisation du lot, reprise d'un sous-agent). */
-export const SENTINELLE = pyJsonDumps(
-  {
-    error:
-      "interrupted before completion: execution NOT confirmed (the tool may have partly acted); check the state before running it again",
-  },
-  { ensureAscii: false },
-);
+export const SENTINELLE = JSON.stringify({
+  error:
+    "interrupted before completion: execution NOT confirmed (the tool may have partly acted); check the state before running it again",
+});
 
 /** Usage of a run as it builds up, read when the run dies before it could be recorded. */
 export interface RunUsageAcc {

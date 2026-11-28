@@ -1,15 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/chat/prompts.ts — prompts enregistrés et partagés (shared_infra/chat/prompts_store.py). */
-import { versFlottantPy } from "@elpis/common";
 import type { Base, Executeur, Ligne } from "@elpis/db";
 
 import { maintenant, valeurSql } from "./stockage";
-
-/** Colonnes REAL relues comme `float` (un horodatage entier s'écrit `100.0`). */
-export function flottants(l: Ligne, ...colonnes: string[]): Ligne {
-  for (const c of colonnes) if (typeof l[c] === "number") l[c] = versFlottantPy(l[c]);
-  return l;
-}
 
 export async function savePrompt(x: Executeur, uid: number, title: string, content: string): Promise<number> {
   return x.insertId("INSERT INTO saved_prompts(user_id, title, content, created_at) VALUES(?,?,?,?)", [
@@ -21,9 +14,7 @@ export async function savePrompt(x: Executeur, uid: number, title: string, conte
 }
 
 export async function listSavedPrompts(x: Executeur, uid: number): Promise<Ligne[]> {
-  return (await x.all("SELECT * FROM saved_prompts WHERE user_id=? ORDER BY created_at DESC", [uid])).map(
-    (l) => flottants(l, "created_at"),
-  );
+  return x.all("SELECT * FROM saved_prompts WHERE user_id=? ORDER BY created_at DESC", [uid]);
 }
 
 export async function deletePrompt(x: Executeur, uid: number, promptId: number): Promise<boolean> {
@@ -32,7 +23,7 @@ export async function deletePrompt(x: Executeur, uid: number, promptId: number):
 
 export async function getPromptById(x: Executeur, uid: number, promptId: number): Promise<Ligne | null> {
   const l = await x.get("SELECT * FROM saved_prompts WHERE id=? AND user_id=?", [promptId, uid]);
-  return l ? flottants(l, "created_at") : null;
+  return l ?? null;
 }
 
 /** `share_prompt_to_users` : une copie par destinataire, en une transaction. */
@@ -55,13 +46,11 @@ export async function sharePromptToUsers(
 }
 
 export async function listSharedPrompts(x: Executeur, uid: number): Promise<Ligne[]> {
-  return (
-    await x.all(
-      "SELECT sp.id, sp.title, sp.content, sp.created_at, u.username as from_username FROM shared_prompts sp " +
-        "JOIN users u ON sp.from_user_id = u.id WHERE sp.to_user_id = ? ORDER BY sp.created_at DESC",
-      [uid],
-    )
-  ).map((l) => flottants(l, "created_at"));
+  return x.all(
+    "SELECT sp.id, sp.title, sp.content, sp.created_at, u.username as from_username FROM shared_prompts sp " +
+      "JOIN users u ON sp.from_user_id = u.id WHERE sp.to_user_id = ? ORDER BY sp.created_at DESC",
+    [uid],
+  );
 }
 
 export async function deleteSharedPrompt(x: Executeur, uid: number, promptId: number): Promise<boolean> {

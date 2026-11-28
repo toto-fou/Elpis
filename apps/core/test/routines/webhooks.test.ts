@@ -337,6 +337,32 @@ describe("livraison : cas hors vecteurs", () => {
     }
   });
 
+  it("a payload nested deeper than 1000 levels is a sender's mistake: 400 at any depth, nothing launched", async () => {
+    const banc = await monterBanc("sqlite");
+    try {
+      const secret = banc.secrets.get(1) as string;
+      const deliver = (payload: string) =>
+        banc.app.inject({ method: "POST", url: `/api/webhooks/routines/1?token=${secret}`, payload });
+      const objects = (n: number): string => `${'{"a":'.repeat(n)}1${"}".repeat(n)}`;
+      for (const n of [4_500, 10_000]) {
+        const r = await deliver(objects(n));
+        expect([n, r.statusCode, r.json()]).toEqual([n, 400, { ok: false, error: "payload trop imbriqué" }]);
+      }
+      const arrays = await deliver(`${"[".repeat(10_000)}${"]".repeat(10_000)}`);
+      expect([arrays.statusCode, arrays.json()]).toEqual([
+        400,
+        { ok: false, error: "payload trop imbriqué" },
+      ]);
+      expect(banc.lancements).toEqual([]);
+      const limit = await deliver(objects(1_000));
+      expect(limit.statusCode).toBe(202);
+      expect(banc.lancements.map(([rid, trigger]) => [rid, trigger])).toEqual([[1, "webhook"]]);
+    } finally {
+      await banc.app.close();
+      await banc.t.fermer();
+    }
+  });
+
   it("a body nested past any parser limit is text that is not JSON: read as `{}`, the run starts", async () => {
     const banc = await monterBanc("sqlite");
     try {

@@ -1,14 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/loop/journal-llm.ts — journal des échanges avec le moteur (table `llm_calls`, anneau borné) lu par la console « Trafic LLM » ; capture best-effort, jamais le raisonnement. */
-import {
-  FlottantPy,
-  integerFromText,
-  pyJsonDumps,
-  estDict,
-  safeSlice,
-  warnThrottled,
-  trimWhiteSpace,
-} from "@elpis/common";
+import { integerFromText, estDict, safeSlice, warnThrottled, trimWhiteSpace } from "@elpis/common";
 import { config } from "@elpis/config";
 import type { Valeur } from "@elpis/db";
 
@@ -49,9 +41,9 @@ export function viderCacheUids(): void {
   uidParNom.clear();
 }
 
-/** Valeur telle que `pyJsonDumps` l'écrit : `toJSON()` appliqué, sauf à un `FlottantPy`. */
+/** A value as `JSON.stringify` writes it: `toJSON()` applied. */
 function serialisable(v: unknown): unknown {
-  if (v instanceof FlottantPy || v === null || typeof v !== "object") return v;
+  if (v === null || typeof v !== "object") return v;
   const versJson = (v as { toJSON?: unknown }).toJSON;
   return typeof versJson === "function" ? (versJson as () => unknown).call(v) : v;
 }
@@ -60,7 +52,7 @@ function saute(v: unknown): boolean {
   return v === undefined || typeof v === "function" || typeof v === "symbol";
 }
 
-/** Les `limite` premières unités UTF-16 de `pyJsonDumps(valeur, { ensureAscii: false })` sans rien écrire au-delà de la limite (un texte n'est échappé que sur le préfixe utile). */
+/** The first `limite` UTF-16 units of `JSON.stringify(valeur)`, written no further than the limit (a text is escaped on its useful prefix only). */
 export function jsonBorne(valeur: unknown, limite: number): string {
   const parties: string[] = [];
   let compte = 0;
@@ -72,13 +64,12 @@ export function jsonBorne(valeur: unknown, limite: number): string {
   };
   const texte = (t: string): boolean => {
     const debut = safeSlice(t, 0, Math.max(0, limite - compte));
-    const echappe = pyJsonDumps(debut, { ensureAscii: false });
+    const echappe = JSON.stringify(debut);
     return pousser(debut.length === t.length ? echappe : echappe.slice(0, -1));
   };
   const ecrire = (v: unknown): boolean => {
     if (typeof v === "string") return texte(v);
-    if (v === null || typeof v !== "object" || v instanceof FlottantPy)
-      return pousser(pyJsonDumps(v, { ensureAscii: false }));
+    if (v === null || typeof v !== "object") return pousser(JSON.stringify(v));
     if (enCours.has(v)) throw new TypeError("référence circulaire détectée");
     enCours.add(v);
     try {
@@ -86,7 +77,7 @@ export function jsonBorne(valeur: unknown, limite: number): string {
         if (pousser("[")) return true;
         for (let i = 0; i < v.length; i++) {
           const w = serialisable(v[i]);
-          if ((i > 0 && pousser(", ")) || (saute(w) ? pousser("null") : ecrire(w))) return true;
+          if ((i > 0 && pousser(",")) || (saute(w) ? pousser("null") : ecrire(w))) return true;
         }
         return pousser("]");
       }
@@ -95,7 +86,7 @@ export function jsonBorne(valeur: unknown, limite: number): string {
       for (const cle of Object.keys(v)) {
         const w = serialisable((v as Record<string, unknown>)[cle]);
         if (saute(w)) continue;
-        if ((!premier && pousser(", ")) || texte(cle) || pousser(": ") || ecrire(w)) return true;
+        if ((!premier && pousser(",")) || texte(cle) || pousser(":") || ecrire(w)) return true;
         premier = false;
       }
       return pousser("}");

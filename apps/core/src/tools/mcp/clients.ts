@@ -14,19 +14,17 @@ import {
   fixePy,
   hostname as hotePy,
   port as portPy,
-  pyJsonDumps,
   reseauPy,
   strPy,
   urlsplit,
   urlunsplit,
   estDict,
   warnThrottled,
-  ErreurLecturePy,
   poserCle,
   safeSlice,
   trimEndChars,
 } from "@elpis/common";
-import { config, parseJsonPy } from "@elpis/config";
+import { config } from "@elpis/config";
 import {
   brancherInvalidationPool,
   BUILTIN_SENTINEL,
@@ -358,9 +356,9 @@ export class RouteurJournal {
     if (typeof data !== "string" || !data.includes("__shell_output__")) return null;
     let charge: unknown;
     try {
-      charge = parseJsonPy(data);
+      charge = JSON.parse(data);
     } catch (e) {
-      if (!(e instanceof SyntaxError || e instanceof ErreurLecturePy)) throw e;
+      if (!(e instanceof SyntaxError)) throw e;
       return null;
     }
     const inner = estDict(charge) ? charge["__shell_output__"] : null;
@@ -1255,19 +1253,16 @@ const logOutils = journal("tools");
 /** Enveloppe d'erreur `timeout` : l'attente est abandonnée, l'outil peut encore s'exécuter côté serveur. */
 export function toolTimeoutJson(toolName: string, timeoutS: number): string {
   logOutils.warn(`'${toolName}' sans réponse après ${fixePy(timeoutS, 0)}s — appel annulé (timeout)`);
-  return pyJsonDumps(
-    {
-      ok: false,
-      error: "timeout",
-      message:
-        `Tool '${toolName}' did not answer within ${Math.trunc(timeoutS)} s: ` +
-        "the wait was abandoned and it may still be running on the server.",
-      fix:
-        "Check the state (files, repository, processes) before retrying, then retry a narrower or faster " +
-        "action, or split the work into smaller steps.",
-    },
-    { ensureAscii: false },
-  );
+  return JSON.stringify({
+    ok: false,
+    error: "timeout",
+    message:
+      `Tool '${toolName}' did not answer within ${Math.trunc(timeoutS)} s: ` +
+      "the wait was abandoned and it may still be running on the server.",
+    fix:
+      "Check the state (files, repository, processes) before retrying, then retry a narrower or faster " +
+      "action, or split the work into smaller steps.",
+  });
 }
 
 type ContentBlock = ToolCallResult["content"][number];
@@ -1301,9 +1296,9 @@ export function contentBlockText(item: Exclude<ContentBlock, TextBlock>): string
 
 function jsonOuNul(texte: string): unknown {
   try {
-    return parseJsonPy(texte);
+    return JSON.parse(texte) as unknown;
   } catch (e) {
-    if (!(e instanceof SyntaxError || e instanceof ErreurLecturePy)) throw e;
+    if (!(e instanceof SyntaxError)) throw e;
     return null;
   }
 }
@@ -1328,9 +1323,9 @@ export function pickToolPayload(resultat: ToolCallResult): unknown {
   if (rest.length === 0) {
     if (!isTextBlock(first)) return contentBlockText(first);
     try {
-      return parseJsonPy(first.text);
+      return JSON.parse(first.text) as unknown;
     } catch (e) {
-      if (!(e instanceof SyntaxError || e instanceof ErreurLecturePy)) throw e;
+      if (!(e instanceof SyntaxError)) throw e;
       return first.text;
     }
   }
@@ -1368,7 +1363,7 @@ export async function executerOutilMcp(
 ): Promise<string> {
   const cfg = toolCfgMap.get(toolName);
   if (cfg === undefined || Object.keys(cfg).length === 0)
-    return pyJsonDumps(
+    return JSON.stringify(
       err(
         "tool_not_available",
         `${toolName} is not available in this run (unknown, disabled or not offered here)`,
@@ -1378,7 +1373,6 @@ export async function executerOutilMcp(
             "'Left open' in its report; otherwise tell the user which tool is missing.",
         },
       ),
-      { ensureAscii: false },
     );
   const pool = options.pool ?? poolMcp;
   try {
@@ -1391,22 +1385,19 @@ export async function executerOutilMcp(
       queueTimeoutS: options.queueTimeoutS ?? TOOL_QUEUE_WAIT_S,
       signal: options.signal,
     });
-    return pyJsonDumps(pickToolPayload(res), { ensureAscii: false });
+    return JSON.stringify(pickToolPayload(res));
   } catch (e) {
     if (estAnnulation(e, options.signal)) throw e;
     if (e instanceof DelaiDepasse) return toolTimeoutJson(toolName, options.timeoutS);
     if (e instanceof McpFileSaturee)
-      return pyJsonDumps(
-        {
-          ok: false,
-          error: e.message,
-          fix:
-            "Le serveur d'outils est saturé par d'autres appels — " +
-            "l'outil n'a PAS été exécuté. Réduis le parallélisme ou " +
-            "réessaie dans un instant.",
-        },
-        { ensureAscii: false },
-      );
-    return pyJsonDumps({ error: erreurAppel(cfg, toolName, e) }, { ensureAscii: false });
+      return JSON.stringify({
+        ok: false,
+        error: e.message,
+        fix:
+          "Le serveur d'outils est saturé par d'autres appels — " +
+          "l'outil n'a PAS été exécuté. Réduis le parallélisme ou " +
+          "réessaie dans un instant.",
+      });
+    return JSON.stringify({ error: erreurAppel(cfg, toolName, e) });
   }
 }

@@ -5,15 +5,8 @@ import * as tls from "node:tls";
 import { Agent, request } from "undici";
 import type { Dispatcher } from "undici";
 
-import {
-  CancelledError,
-  estErreurAnnulation,
-  pyJsonDumps,
-  quotePy,
-  bestEffort,
-  trimEndChars,
-} from "@elpis/common";
-import { config, parseJsonPy } from "@elpis/config";
+import { CancelledError, estErreurAnnulation, quotePy, bestEffort, trimEndChars } from "@elpis/common";
+import { config } from "@elpis/config";
 import { autoritesTls } from "@elpis/http";
 
 export { autoritesTls, CancelledError, corpsJsonSortant as corpsJson, estErreurAnnulation as estAnnulation };
@@ -209,9 +202,9 @@ function decoderTexte(contenu: Uint8Array, headers: Headers): string {
   return new TextDecoder(encodage, { ignoreBOM: encodage === "utf-8" }).decode(contenu);
 }
 
-/** `json.loads(contenu)` : BOM ignoré, NaN et Infinity acceptés comme en Python. */
-function lireJsonPy(contenu: Uint8Array): unknown {
-  return parseJsonPy(new TextDecoder("utf-8").decode(contenu));
+/** JSON of a UTF-8 body, a leading BOM skipped; text that is not JSON throws a SyntaxError. */
+function decodeJson(contenu: Uint8Array): unknown {
+  return JSON.parse(new TextDecoder("utf-8").decode(contenu)) as unknown;
 }
 
 /** Réponse lue en entier (`httpx.Response`). */
@@ -245,7 +238,7 @@ export class ReponseHttp implements ReponseLisible {
   }
 
   json(): unknown {
-    return lireJsonPy(this.content);
+    return decodeJson(this.content);
   }
 
   get isSuccess(): boolean {
@@ -342,7 +335,7 @@ export class ReponseFlux implements ReponseLisible {
 
   json(): unknown {
     if (this.contenu === null) throw new ResponseNotRead();
-    return lireJsonPy(this.contenu);
+    return decodeJson(this.contenu);
   }
 
   raiseForStatus(): this {
@@ -410,10 +403,13 @@ function contexteTls(autorites: readonly string[]): tls.SecureContext {
   return ctx;
 }
 
-/** Encodage `json=` de httpx 0.28 : compact, UTF-8, NaN refusé. */
+/** The escape `JSON.stringify` writes for a lone surrogate (a well-formed pair is written as is), after an even run of backslashes. */
+const LONE_SURROGATE_ESCAPE = /(?<!\\)(?:\\\\)*\\ud[89a-f][0-9a-f]{2}/u;
+
+/** Request body: compact JSON in UTF-8 (a non-finite number is written `null`); a lone surrogate is refused, as UTF-8 cannot carry it. */
 export function corpsJsonSortant(valeur: unknown): Buffer {
-  const texte = pyJsonDumps(valeur, { ensureAscii: false, separators: [",", ":"], allowNan: false });
-  if (!texte.isWellFormed())
+  const texte = JSON.stringify(valeur);
+  if (LONE_SURROGATE_ESCAPE.test(texte))
     throw new ErreurEncodage("'utf-8' codec can't encode character: surrogates not allowed");
   return Buffer.from(texte, "utf-8");
 }

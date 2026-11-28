@@ -4,7 +4,6 @@ import { readFileSync, writeSync } from "node:fs";
 
 import {
   bestEffort,
-  ErreurLecturePy,
   ErreurDecodage,
   UnresolvablePathError,
   estDict,
@@ -39,12 +38,7 @@ export function ecrireTout(fd: number, donnees: Buffer): void {
 
 /** Failures a config read may legitimately hit: filesystem errors, undecodable or invalid files. */
 export function isExpectedReadError(e: unknown): boolean {
-  if (
-    e instanceof ErreurDecodage ||
-    e instanceof UnresolvablePathError ||
-    e instanceof ErreurLecturePy ||
-    e instanceof SyntaxError
-  )
+  if (e instanceof ErreurDecodage || e instanceof UnresolvablePathError || e instanceof SyntaxError)
     return true;
   return estErreurSysteme(e);
 }
@@ -123,7 +117,7 @@ export function readJsonFile(chemin: string): Dict {
   return withFallback(
     "[config] read json file",
     () => {
-      const donnees = parseJsonPy(lireTextePy(chemin));
+      const donnees: unknown = JSON.parse(lireTextePy(chemin));
       return estDict(donnees) ? donnees : {};
     },
     {},

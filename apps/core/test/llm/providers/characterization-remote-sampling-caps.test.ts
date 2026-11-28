@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/llm/providers/characterization-remote-sampling-caps.test.ts — which length caps of a sampling override a remote target receives: `max_completion_tokens` as given (number, float wrapper, long integer, text, boolean, container) and `max_tokens` after the override's own filter. */
+/** apps/core/test/llm/providers/characterization-remote-sampling-caps.test.ts — which length caps of a sampling override a remote target receives: `max_completion_tokens` as given (number, text, boolean, container) and `max_tokens` after the override's own filter. */
 import "../environnement-fournisseurs";
 
-// eslint-disable-next-line elpis/no-python-shim -- the decoder's float wrapper is an input form of the override under test
-import { brancherJournal, FlottantPy, resetWarnThrottle } from "@elpis/common";
+import { brancherJournal, resetWarnThrottle } from "@elpis/common";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { remoteSampling } from "../../../src/llm/providers/openai-compat";
@@ -44,14 +43,7 @@ describe("max_completion_tokens of a remote target", () => {
     ["NaN", Number.NaN, SKIPPED],
     ["Infinity", Number.POSITIVE_INFINITY, SKIPPED],
     ["-Infinity", Number.NEGATIVE_INFINITY, SKIPPED],
-    ["float wrapper 100.0", new FlottantPy(100), AS_GIVEN],
-    ["float wrapper 0.5", new FlottantPy(0.5), SKIPPED],
-    ["float wrapper Infinity", new FlottantPy(Number.POSITIVE_INFINITY), SKIPPED],
-    ["float wrapper NaN", new FlottantPy(Number.NaN), SKIPPED],
-    ["long integer", 10n ** 30n, AS_GIVEN],
-    ["long integer one", 1n, AS_GIVEN],
-    ["long integer zero", 0n, SKIPPED],
-    ["long integer negative", -5n, SKIPPED],
+    // Retired: float wrappers and long integers are no form of the turn body, read as native JSON (`100.0` is the number 100).
     ["true", true, SKIPPED],
     ["false", false, SKIPPED],
     ["text", "64", AS_GIVEN],
@@ -100,8 +92,7 @@ describe("max_tokens of a remote target", () => {
     ["zero", 0, SKIPPED],
     ["minus one", -1, SKIPPED],
     ["above the bound", 10_000_000, SKIPPED],
-    ["float wrapper", new FlottantPy(128), SKIPPED],
-    ["long integer", 128n, SKIPPED],
+    // Retired: float wrappers and long integers are no form of the turn body, read as native JSON (`100.0` is the number 100).
     ["text", "128", SKIPPED],
     ["true", true, SKIPPED],
     ["null", null, SKIPPED],

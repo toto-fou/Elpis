@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/routine.ts — outil `routine_save` du tour : crée une routine planifiée toujours en pause, par la validation partagée du formulaire. */
-import { HttpError, pyJsonDumps, warnThrottled } from "@elpis/common";
+import { HttpError, warnThrottled } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import { BUILTIN_SENTINEL } from "@elpis/mcp";
 import { err, ok, parseToolArguments } from "@elpis/mcp-tools";
@@ -169,6 +169,6 @@ export interface OptionsOutilRoutine {
 /** `{routine_save}` construit pour un tour, au nom du compte de la session. */
 export function buildRoutineBuiltinTool(o: OptionsOutilRoutine): Record<string, OutilIntegre> {
   const handler = async (brut: Dict): Promise<string> =>
-    pyJsonDumps(await routineSave(o.base, o.userId, brut), { ensureAscii: false });
+    JSON.stringify(await routineSave(o.base, o.userId, brut));
   return { [TOOL_NAME]: { definition: definitionOutilRoutine(), handler } };
 }

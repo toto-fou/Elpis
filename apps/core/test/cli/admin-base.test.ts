@@ -36,6 +36,7 @@ import {
 import type { Cible } from "../../src/ops/transfert";
 import { appTest, journalMuet } from "../aides";
 import { gardesDeTest } from "./aides";
+import { jsonInOneSpelling } from "../vecteurs-moteur";
 
 type Dict = Record<string, unknown>;
 type Code = { i?: string; f?: string; s?: string; x?: string; b?: boolean } | null;
@@ -352,7 +353,10 @@ describe("transfert, bascule et routes (base semée, vecteurs)", () => {
         expect(r, libelle).toEqual({ ok: expect.objectContaining({ backend: "sqlite", port: null }) });
       else if (attendu.r !== null && "erreur" in attendu.r) expect(r && "erreur" in r, libelle).toBe(true);
       else expect(r, libelle).toEqual(attendu.r);
-      expect(readFileSync(conf, "utf-8"), `${libelle} : config.json`).toBe(attendu.config);
+      // config.json compares in one spelling: the writer writes 1.0 as 1 and a final newline.
+      expect(jsonInOneSpelling(readFileSync(conf, "utf-8")), `${libelle} : config.json`).toBe(
+        jsonInOneSpelling(attendu.config),
+      );
       expect(mots(), `${libelle} : mots de passe`).toEqual(attendu.mots);
     }
     writeFileSync(conf, "{}");
@@ -449,10 +453,13 @@ describe("transfert, bascule et routes (base semée, vecteurs)", () => {
       const vu = {
         statut: r.statusCode,
         corps: normaliser(json ? JSON.parse(r.body) : r.body),
-        config: readFileSync(conf, "utf-8"),
+        config: jsonInOneSpelling(readFileSync(conf, "utf-8")),
         mots: mots(),
       };
-      expect(vu, `requête ${i} : ${qui} ${methode} ${chemin} ${JSON.stringify(corps)}`).toEqual(attendu);
+      expect(vu, `requête ${i} : ${qui} ${methode} ${chemin} ${JSON.stringify(corps)}`).toEqual({
+        ...attendu,
+        config: jsonInOneSpelling(String(attendu["config"])),
+      });
     }
     expect(rechargements).toBe(V.rechargements);
     reinitialiserBascule();

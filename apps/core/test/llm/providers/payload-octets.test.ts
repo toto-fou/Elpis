@@ -9,7 +9,7 @@ import type * as ModuleCapacites from "../../../src/llm/providers/llama-capacite
 import type * as ModuleModeles from "../../../src/llm/modeles";
 import type * as ModuleParametres from "../../../src/llm/parametres";
 import { corpsSansPlafondExplicite } from "../../ecart-longueur-explicite";
-import { lireVecteurs } from "../../vecteurs-moteur";
+import { lireVecteurs, nativeJsonSpelling } from "../../vecteurs-moteur";
 import { moteurFrais } from "../moteur-frais";
 import type { Moteur } from "../moteur-frais";
 
@@ -102,7 +102,7 @@ describe("corps de requête llama.cpp (vecteurs Python : octets de httpx)", () =
         attendu = corpsSansPlafondExplicite(python, c.sampling);
         expect(attendu, `${c.nom} : l'écart admis existe encore`).not.toBe(python);
       }
-      expect(m.client.corpsJson(p).toString("utf-8"), c.nom).toBe(attendu);
+      expect(m.client.corpsJson(p).toString("utf-8"), c.nom).toBe(nativeJsonSpelling(attendu));
     }
   });
 });

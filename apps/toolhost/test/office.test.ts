@@ -404,6 +404,23 @@ describe.skipIf(!PYTHON)("routes des aperçus Office (agent Python sans conteneu
     expect([v.statut, detail(v.corps)["message"]]).toEqual([422, "Classeur sans feuille lisible"]);
   });
 
+  it("a manifest with a part our writer does not write is rebuilt once, then read as it is, and the source file is untouched", async () => {
+    const d = (await preparer("docs/doc.pdf")).corps;
+    const dossierCle = path.join(dossier, "cache", "u", "alice", String(d["key"]));
+    const chemin = path.join(dossierCle, "manifest.json");
+    const source = readFileSync(path.join(work, "docs", "doc.pdf"));
+    const m = JSON.parse(readFileSync(chemin, "utf-8")) as Dict;
+    writeFileSync(chemin, JSON.stringify({ ...m, pages: { count: 1, rev: "2" }, extra: 1 }));
+    const refait = await preparer("docs/doc.pdf");
+    expect(refait.statut).toBe(200);
+    const apres = JSON.parse(readFileSync(chemin, "utf-8")) as Dict;
+    expect(apres["pages"]).toEqual({ count: null, truncated: false });
+    const encore = readFileSync(chemin, "utf-8");
+    expect((await preparer("docs/doc.pdf")).statut).toBe(200);
+    expect(readFileSync(chemin, "utf-8")).toBe(encore);
+    expect(readFileSync(path.join(work, "docs", "doc.pdf")).equals(source)).toBe(true);
+  });
+
   it("manifeste au format du Python (relu par lui)", async () => {
     const d = (await preparer("docs/t.xlsx")).corps;
     const brut = readFileSync(

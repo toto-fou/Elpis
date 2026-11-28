@@ -179,15 +179,9 @@ function firstHref(raw: unknown, where: string): string | null {
   return null;
 }
 
-/** The object `raw` read with `schema`, `fallback` when absent or not an object (a trace for the latter). */
-const nested = <T>(schema: z.ZodType<T>, raw: unknown, fallback: T, where: string): T =>
-  soft(schema, raw, fallback, where);
-
-const hrefOnly = z.object({ href: FIELD }).transform((h) => text(h.href, "link.href"));
-
 const cloudLinksSchema = z
   .object({ clone: FIELD, html: FIELD })
-  .transform((l) => ({ clone: cloneLinks(l.clone), html: nested(hrefOnly, l.html, null, "links.html") }));
+  .transform((l) => ({ clone: cloneLinks(l.clone), html: soft(hrefSchema, l.html, null, "links.html") }));
 const cloudRepoSchema = z
   .object({
     full_name: FIELD,
@@ -197,7 +191,7 @@ const cloudRepoSchema = z
     links: FIELD,
   })
   .transform((r) => {
-    const links = nested(cloudLinksSchema, r.links, { clone: [], html: null }, "repository.links");
+    const links = soft(cloudLinksSchema, r.links, { clone: [], html: null }, "repository.links");
     return summary({
       full_name: text(r.full_name, "repository.full_name"),
       clone_url: cloneAddress(links.clone, "https"),
@@ -222,8 +216,8 @@ const serverRepoSchema = z
     links: FIELD,
   })
   .transform((r) => {
-    const links = nested(serverLinksSchema, r.links, { clone: [], self: null }, "repository.links");
-    const key = nested(projectKeySchema, r.project, null, "repository.project");
+    const links = soft(serverLinksSchema, r.links, { clone: [], self: null }, "repository.links");
+    const key = soft(projectKeySchema, r.project, null, "repository.project");
     const slug = text(r.slug, "repository.slug") || text(r.name, "repository.name") || "";
     return summary({
       full_name: key ? `${key}/${slug}` : slug,
@@ -304,24 +298,24 @@ const giteaPrSchema = z
   .transform((r): PullRequest => ({
     url: text(r.html_url, "pull.html_url"),
     number: integer(r.number, "pull.number"),
-    from: nested(refSchema, r.head, null, "pull.head"),
-    to: nested(refSchema, r.base, null, "pull.base"),
+    from: soft(refSchema, r.head, null, "pull.head"),
+    to: soft(refSchema, r.base, null, "pull.base"),
   }));
 
 const branchNameSchema = z.object({ name: FIELD }).transform((n) => text(n.name, "branch.name"));
 const branchSchema = z
   .object({ branch: FIELD })
-  .transform((b) => nested(branchNameSchema, b.branch, null, "branch"));
+  .transform((b) => soft(branchNameSchema, b.branch, null, "branch"));
 const htmlLinkSchema = z
   .object({ html: FIELD })
-  .transform((l) => nested(hrefOnly, l.html, null, "links.html"));
+  .transform((l) => soft(hrefSchema, l.html, null, "links.html"));
 const cloudPrSchema = z
   .object({ source: FIELD, destination: FIELD, links: FIELD, id: FIELD })
   .transform((r): PullRequest => ({
-    url: nested(htmlLinkSchema, r.links, null, "pull.links"),
+    url: soft(htmlLinkSchema, r.links, null, "pull.links"),
     number: integer(r.id, "pull.id"),
-    from: nested(branchSchema, r.source, null, "pull.source"),
-    to: nested(branchSchema, r.destination, null, "pull.destination"),
+    from: soft(branchSchema, r.source, null, "pull.source"),
+    to: soft(branchSchema, r.destination, null, "pull.destination"),
   }));
 
 const displayIdSchema = z.object({ displayId: FIELD }).transform((r) => text(r.displayId, "ref.displayId"));
@@ -329,10 +323,10 @@ const selfLinkSchema = z.object({ self: FIELD }).transform((l) => firstHref(l.se
 const serverPrSchema = z
   .object({ fromRef: FIELD, toRef: FIELD, links: FIELD, id: FIELD })
   .transform((r): PullRequest => ({
-    url: nested(selfLinkSchema, r.links, null, "pull.links"),
+    url: soft(selfLinkSchema, r.links, null, "pull.links"),
     number: integer(r.id, "pull.id"),
-    from: nested(displayIdSchema, r.fromRef, null, "pull.fromRef"),
-    to: nested(displayIdSchema, r.toRef, null, "pull.toRef"),
+    from: soft(displayIdSchema, r.fromRef, null, "pull.fromRef"),
+    to: soft(displayIdSchema, r.toRef, null, "pull.toRef"),
   }));
 
 export type PrKind = "github" | "gitlab" | "gitea" | "bitbucket-cloud" | "bitbucket-server";

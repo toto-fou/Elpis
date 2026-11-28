@@ -4,7 +4,7 @@ import { open, stat } from "node:fs/promises";
 
 import { getCloseMatches, messageErreurOs, safeSlice } from "@elpis/common";
 import { config, pyJoin, pyParent, realpathPy, safeSandboxName } from "@elpis/config";
-import { asList, asStr } from "@elpis/mcp-tools";
+import { asStr } from "@elpis/mcp-tools";
 import { fichierSousSkill, resoudreSkill as resoudreSkillVisible } from "@elpis/skills";
 import type { Dict } from "@elpis/common";
 
@@ -83,9 +83,7 @@ export async function skillSave(args: ArgsSkillSave, a: AppelSkill): Promise<Dic
   const nom = asStr(args.name);
   const description = safeSlice(asStr(args.description), 0, MAX_DESC_LEN);
   const corps = safeSlice(asStr(args.body), 0, MAX_BODY_LEN);
-  const tags = asList(args.tags)
-    .map((t) => asStr(t))
-    .filter((t) => t);
+  const tags = (args.tags ?? []).map((t) => asStr(t)).filter((t) => t);
   const domaine = cutName(asStr(args.domain)) || null;
   let magasin: string;
   let chemin: string;

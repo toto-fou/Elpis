@@ -8,7 +8,7 @@ import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { lireConfigJson } from "../../src/admin/config-sous-verrou";
+import { lireConfigJson, modifierConfigJson } from "../../src/admin/config-sous-verrou";
 import { lireEvenementsRecents } from "../../src/admin/journaux";
 import { creerFamilleAdminConfig } from "../../src/admin/routes-config";
 import { peutEtreJson } from "../../src/admin/trafic-llm";
@@ -128,6 +128,46 @@ describe("config.json written by the console", () => {
     expect(r.statusCode).toBe(500);
     expect(readFileSync(file, "utf-8")).toBe("{ x");
   });
+
+  it.each([
+    ["truncated", '{"llama": {"api_key": "marker-key", "label": '],
+    ["holding a bare NaN", '{"llama": {"api_key": "marker-key", "label": NaN}}'],
+  ])(
+    "config.json on disk %s: the outcome of a file that does not parse at each console site",
+    async (_form, text) => {
+      write(text);
+      const view = await send("GET", "/api/admin/config-file?type=main");
+      expect(view.statusCode).toBe(200);
+      expect((JSON.parse(view.body) as { content: string }).content).toBe(
+        text.replace("marker-key", "********"),
+      );
+      const change = await send(
+        "PATCH",
+        "/api/admin/config",
+        '{"changes": [{"path": "app.name", "to": "a"}]}',
+      );
+      expect(change.statusCode).toBe(500);
+      expect(readFileSync(file, "utf-8")).toBe(text);
+      const masked = await send(
+        "POST",
+        "/api/admin/config-file",
+        JSON.stringify({ type: "main", content: '{"llama": {"api_key": "********"}}' }),
+      );
+      expect(masked.statusCode).toBe(409);
+      expect(readFileSync(file, "utf-8")).toBe(text);
+      const save = await send(
+        "POST",
+        "/api/admin/config-file",
+        JSON.stringify({ type: "main", content: '{"a": 1}' }),
+      );
+      expect(save.statusCode).toBe(200);
+      expect(readFileSync(file, "utf-8")).toBe('{\n  "a": 1\n}\n');
+      write(text);
+      expect(lireConfigJson()).toEqual({});
+      await expect(modifierConfigJson(() => undefined)).rejects.toMatchObject({ statusCode: 500 });
+      expect(readFileSync(file, "utf-8")).toBe(text);
+    },
+  );
 
   it("file page view of a file holding a secret: masked text with plain JSON numbers and a final newline", async () => {
     write('{"llama": {"api_key": "marker-key", "temperature": 1.0, "label": "é"}}');

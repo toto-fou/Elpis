@@ -183,42 +183,56 @@ describe("restore of entries whose names hold a NUL or a lone surrogate", () => 
   });
 });
 
+/** A database-only restore of a fresh SQLite copy, with config.json holding `config`. */
+async function restoreDatabaseOnly(config: string) {
+  writeFileSync(join(root, "config.json"), config);
+  invalidateConfigCache();
+  const p = join(root, "elpis-copie.db");
+  const copie = ouvrirBase({ backend: "sqlite", path: p });
+  await initialiserBase(copie);
+  await copie.exec("PRAGMA wal_checkpoint(TRUNCATE)");
+  await copie.fermer();
+  const z = join(root, "r2.zip");
+  writeFileSync(
+    z,
+    ecrireZip([
+      {
+        nom: "db/app.db",
+        donnees: readFileSync(p),
+        dateHeure: [2020, 1, 1, 0, 0, 0],
+        attributsExternes: (0o600 << 16) >>> 0,
+      },
+    ]),
+  );
+  return restoreFromZip(
+    z,
+    "db",
+    {
+      dbPath: join(root, "user_db", "app.db"),
+      userDbDir: join(root, "user_db"),
+      sandboxDir: join(root, "sb"),
+      memoryDir: join(root, "memoire"),
+      mcpDir: join(root, "mcp"),
+      skinsDir: join(root, "skins"),
+      skillsDir: join(root, "skills"),
+    },
+    base,
+  );
+}
+
+describe("restore while config.json does not parse", () => {
+  it.each([
+    ["truncated", '{"security": {"session": '],
+    ["holding a bare NaN", '{"security": {"session": {"global_min_ts": NaN}}}'],
+  ])("%s: the session cut fails and the restore with it, config.json left as it was", async (_form, text) => {
+    await expect(restoreDatabaseOnly(text)).rejects.toThrow(SyntaxError);
+    expect(readFileSync(join(root, "config.json"), "utf-8")).toBe(text);
+  });
+});
+
 describe("restore while config.json holds an escaped lone surrogate", () => {
   it("the database is restored and the sessions are cut, the surrogate written back escaped", async () => {
-    writeFileSync(join(root, "config.json"), '{"note": "\\ud800"}');
-    invalidateConfigCache();
-    const p = join(root, "elpis-copie.db");
-    const copie = ouvrirBase({ backend: "sqlite", path: p });
-    await initialiserBase(copie);
-    await copie.exec("PRAGMA wal_checkpoint(TRUNCATE)");
-    await copie.fermer();
-    const octets = readFileSync(p);
-    const z = join(root, "r2.zip");
-    writeFileSync(
-      z,
-      ecrireZip([
-        {
-          nom: "db/app.db",
-          donnees: octets,
-          dateHeure: [2020, 1, 1, 0, 0, 0],
-          attributsExternes: (0o600 << 16) >>> 0,
-        },
-      ]),
-    );
-    const r = await restoreFromZip(
-      z,
-      "db",
-      {
-        dbPath: join(root, "user_db", "app.db"),
-        userDbDir: join(root, "user_db"),
-        sandboxDir: join(root, "sb"),
-        memoryDir: join(root, "memoire"),
-        mcpDir: join(root, "mcp"),
-        skinsDir: join(root, "skins"),
-        skillsDir: join(root, "skills"),
-      },
-      base,
-    );
+    const r = await restoreDatabaseOnly('{"note": "\\ud800"}');
     expect([r.restored, r.errors, r.dbReplaced]).toEqual([["db/app.db"], [], true]);
     const written = readFileSync(join(root, "config.json"), "utf-8");
     expect(written.startsWith('{\n  "note": "\\ud800",\n  "security": {\n')).toBe(true);

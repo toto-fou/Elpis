@@ -248,8 +248,8 @@ export async function finishOk(
   metrics["truncated_in_think"] = truncatedInThink;
   metrics["think_resumes"] = resume.thinkCount;
   if (resume.contentCount) metrics["content_resumes"] = resume.contentCount;
-  metrics["last_prompt_tokens"] = rec.lastUsage.prompt;
-  metrics["last_completion_tokens"] = rec.lastUsage.completion;
+  metrics["last_prompt_tokens"] = rec.lastUsage.promptUnknown ? null : rec.lastUsage.prompt;
+  metrics["last_completion_tokens"] = rec.lastUsage.completionUnknown ? null : rec.lastUsage.completion;
   if (allThinkingText) metrics["thinking"] = allThinkingText;
 
   const modeleReel = strPy(metrics["model"] || modeleDe(ctx));

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/mcp/src/serveurs.ts — serveurs MCP des comptes : bibliothèque partagée (admin, en base) et serveurs perso ; leurs secrets (jeton, en-têtes, variables) forment un secret du coffre par serveur, relu à chaque connexion, jamais renvoyé au navigateur ; reprise des anciens champs (Fernet, clair). */
 import {
-  ErreurLecturePy,
   strPy,
   veritePy,
   ErreurCle,
@@ -14,7 +13,6 @@ import {
   integerFromText,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { parseJsonPy } from "@elpis/config";
 import type { Base, LectureFernet, Ligne } from "@elpis/db";
 import { decryptStrict, EncryptionUnavailable, InvalidToken } from "@elpis/security";
 
@@ -410,9 +408,9 @@ function pairesChiffrees(
   if (!t) return [];
   let data: unknown;
   try {
-    data = parseJsonPy(t);
+    data = JSON.parse(t);
   } catch (e) {
-    if (!(e instanceof SyntaxError || e instanceof ErreurLecturePy)) throw e;
+    if (!(e instanceof SyntaxError)) throw e;
     journalDe("MCP_SERVERS").warn(
       `legacy encrypted ${contexte.kind} of server '${contexte.nom}' is not valid JSON: ${e.name}`,
     );

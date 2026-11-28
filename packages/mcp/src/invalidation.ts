@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/mcp/src/invalidation.ts — registre de rappels d'invalidation des caches MCP du process (réglages d'un compte, rechargement du manifeste). */
-import { pyJsonDumps } from "@elpis/common";
+import { canonicalJson } from "@elpis/common";
 import type { ConfigMcp } from "./manifeste";
 
 import { oublierManifeste } from "./manifeste";
@@ -47,8 +47,9 @@ function parId(liste: readonly ConfigMcp[]): Map<string, ConfigMcp> {
   return out;
 }
 
+/** One text per config whatever its key order, as the pool keys are built (`makeKey`). */
 function canonique(v: unknown): string {
-  return pyJsonDumps(v ?? null, { sortKeys: true });
+  return canonicalJson(v ?? null);
 }
 
 /** Ferme la connexion de la config sous ses deux clés de pool : de confiance et gardée. */

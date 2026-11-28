@@ -475,10 +475,19 @@ describe.each(MOTEURS)("comptes git sur le coffre (%s)", (moteur) => {
 
   it("enregistrement interne : seul le clone de l'éditeur écrit (dans le coffre) ; une autre origine est refusée", async () => {
     const env = enveloppe(alice, "alice");
+    // The tool host always names the origin; a body without one is refused by the schema and saves nothing.
+    const sansOrigine = await interne("POST", "/api/internal/git/credential", env, {
+      target: "https://agent.lan/o/r.git",
+      token: "tok-agent",
+      username: "a",
+    });
+    expect(sansOrigine.statusCode).toBe(422);
     const refus = await interne("POST", "/api/internal/git/credential", env, {
       target: "https://agent.lan/o/r.git",
       token: "tok-agent",
       username: "a",
+      provider_type: "gitea",
+      origine: "agent",
     });
     expect(refus.json()).toEqual({
       ok: true,
@@ -492,6 +501,7 @@ describe.each(MOTEURS)("comptes git sur le coffre (%s)", (moteur) => {
       target: "https://Forge2.lan/o/r.git",
       token: " tok-ed ",
       username: "alice-git",
+      provider_type: "gitea",
       origine: "editeur",
     });
     const d = r.json() as { saved: boolean; connector_id: number; host: string };
@@ -502,6 +512,8 @@ describe.each(MOTEURS)("comptes git sur le coffre (%s)", (moteur) => {
     const encore = await interne("POST", "/api/internal/git/credential", env, {
       target: "https://forge2.lan/o/autre.git",
       token: "tok-ed-2",
+      username: "alice-git",
+      provider_type: "gitea",
       origine: "editeur",
     });
     // Un compte tient déjà tout l'hôte : il n'est pas remplacé d'office, les identifiants vont au parent du dépôt.
@@ -520,6 +532,8 @@ describe.each(MOTEURS)("comptes git sur le coffre (%s)", (moteur) => {
           await interne("POST", "/api/internal/git/credential", env, {
             target,
             token,
+            username: "alice-git",
+            provider_type: "gitea",
             origine: "editeur",
             ...(scope === undefined ? {} : { scope }),
           })

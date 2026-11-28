@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/task/tour.ts — état de `task` pour un tour : options, compteurs et plafonds du tour, slots des enfants, légende du bloc déjà donnée. */
-import { estDict, estErreurAnnulation, intPy, strPy, warnThrottled } from "@elpis/common";
+import { estErreurAnnulation, intPy, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import type { SurEvenement } from "../../../loop/evenements";

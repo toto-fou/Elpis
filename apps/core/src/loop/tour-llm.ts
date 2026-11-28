@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/loop/tour-llm.ts — un tour LLM de la boucle : rappels de flux, compaction, élagage, ajustement au contexte, appel dans le slot, récupérations, décodage. */
 import { config, reloadCompressionConfigFromDisk } from "@elpis/config";
-import { arrondiEntierPy, CancelledError, estDict, estErreurAnnulation, intPy, strPy } from "@elpis/common";
+import { arrondiEntierPy, CancelledError, estDict, estErreurAnnulation } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import {

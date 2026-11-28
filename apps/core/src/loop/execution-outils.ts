@@ -8,7 +8,6 @@ import {
   jsonLoads,
   pyJsonDumps,
   pyJsonLoads,
-  strPy,
   utf8Remplace,
   warnThrottled,
   safeSlice,

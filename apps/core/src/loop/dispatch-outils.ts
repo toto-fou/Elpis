@@ -15,14 +15,12 @@ import {
   estErreurAnnulation,
   formatGabarit,
   jsonLoads,
-  nomTypePy,
   normpathPy,
   poserCle,
   pyJsonDumps,
   pyJsonLoads,
   reprPy,
   strPy,
-  veritePy,
   safeSlice,
   trimChars,
 } from "@elpis/common";
@@ -34,7 +32,7 @@ import { z } from "zod";
 import type { Dict } from "@elpis/common";
 
 import { CTX } from "../context/config-contexte";
-import { callArguments, callId as idOf, callName } from "../context/history-message";
+import { callArguments, callId as idOf, callName, roleOf, toolCallsOf } from "../context/history-message";
 import {
   ephemeral,
   prepareToolResultForModel,
@@ -967,12 +965,16 @@ export function openTextRound(
     `[run_chat_multi_mcp] Fallback legacy tool-call sur itération ${o.iteration} (finish_reason='${o.finish}')`,
   );
   const prepared: PreparedCall[] = [];
-  const vus = new Set<unknown>();
-  for (const m of workingMessages)
-    if (estDict(m) && m["role"] === "assistant" && Array.isArray(m["tool_calls"]))
-      for (const tc of m["tool_calls"]) if (estDict(tc)) vus.add(tc["id"] ?? null);
+  const vus = new Set<string>();
+  for (const m of workingMessages) {
+    const calls = roleOf(m) === "assistant" ? toolCallsOf(m) : null;
+    for (const tc of Array.isArray(calls) ? calls : []) {
+      const id = idOf(tc);
+      if (id !== null) vus.add(id);
+    }
+  }
   o.calls.forEach(([nom, brut], idx) => {
-    const toolName = strPy(nom);
+    const toolName = typeof nom === "string" ? nom : "";
     let callId = `legacy_${o.iteration}_${idx}`;
     if (vus.has(callId)) callId = `${callId}_${tokenHex(3)}`;
     vus.add(callId);
@@ -1201,7 +1203,11 @@ export async function runToolBatch(
     if (channel.fallbackWrapper) {
       bestEffort("[loop] fallback wrapper", () => {
         const gabarit = CTX.override("result_formatting.fallback_wrapper", "");
-        if (gabarit) contenu = formatGabarit(gabarit, { tool: toolName, result: strPy(contenu) });
+        if (gabarit)
+          contenu = formatGabarit(gabarit, {
+            tool: toolName,
+            result: typeof contenu === "string" ? contenu : "",
+          });
       });
     }
     contenu = await avecEvenementsJobs(ctx.c.userId, ctx.c.chatId, contenu);

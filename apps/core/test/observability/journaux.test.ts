@@ -31,7 +31,7 @@ type Kw = Record<string, unknown>;
 const TEXTE = readFileSync(new URL("../vecteurs/observabilite-journaux.json", import.meta.url), "utf8");
 const { entrees: E } = pyJsonLoads(TEXTE) as {
   entrees: {
-    evenements: [string, unknown, string, string, Kw | null, boolean][];
+    evenements: [string, string, string, string, Kw | null, boolean][];
     explicites: [string, string, string, boolean, Kw][];
     requetes: [string, string, string, Record<string, string>][];
     lectures: [number, string[] | null, string[] | null, string[] | null, number | null][];

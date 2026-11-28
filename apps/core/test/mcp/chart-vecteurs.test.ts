@@ -113,7 +113,7 @@ describe("outils chart_<type> et ressource chart:// rejoués contre le Python", 
       if (c.type === "ressource") {
         vi.stubEnv("CHART_CACHE_DIR", join(racine, "cache"));
         const lu = ressourcesChart()[0]?.lire({ username: c.username ?? "", chart_id: c.chart_id ?? "" });
-        expect(asJson(lu ?? ""), c.nom).toBe(asJson(c.resultat));
+        expect(typeof lu === "string" ? asJson(lu) : lu, c.nom).toBe(asJson(c.resultat));
         return;
       }
       const o = rejouer(c);

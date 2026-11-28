@@ -56,13 +56,12 @@ function asJson(text: string): string {
 }
 
 /** The JSON texts of a step (body, config.json and its copy) compared as values. */
-function asValues(s: Sortie): Sortie {
-  const text = (t: string | null | undefined) => (typeof t === "string" ? asJson(t) : t);
+function asValues(s: Partial<Sortie>): Partial<Sortie> {
   return {
     ...s,
-    corps: text(s.corps) ?? undefined,
-    config: text(s.config) ?? null,
-    bak: text(s.bak) ?? null,
+    ...(typeof s.corps === "string" ? { corps: asJson(s.corps) } : {}),
+    ...(typeof s.config === "string" ? { config: asJson(s.config) } : {}),
+    ...(typeof s.bak === "string" ? { bak: asJson(s.bak) } : {}),
   };
 }
 

@@ -27,6 +27,7 @@ describe("voice engines JSON (fake LAN engine)", () => {
     ["byte order mark", b64([0xef, 0xbb, 0xbf], '{"text": "bonjour"}'), "bonjour"],
     ["bare NaN score", b64('{"text": "bonjour", "no_speech_prob": NaN}'), "bonjour"],
     ["not JSON", b64("bonjour à tous"), "bonjour à tous"],
+    ["invalid UTF-8", b64('{"text": "a', [0xff], '"}'), '{"text": "a\ufffd"}'],
   ];
   it.each(FORMS)("transcription reply: %s", async (_name, bytes, text) => {
     const cfg = { ...configVoix({}).stt, endpoint_url: lan.url };
@@ -43,5 +44,11 @@ describe("voice engines JSON (fake LAN engine)", () => {
       voice: "fr_FR-siwis-medium",
       speed: 1.25,
     });
+    lan.reponses = [{ statut: 200, octets: "UklGRg==" }];
+    lan.vues.length = 0;
+    await synthesize("x", { ...configVoix({}).tts, endpoint_url: lan.url, speed: 1 });
+    expect(Buffer.from(lan.vues[0]?.corps ?? "", "base64").toString()).toBe(
+      '{"text":"x","voice":"fr_FR-siwis-medium","speed":1}',
+    );
   });
 });

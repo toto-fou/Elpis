@@ -4,6 +4,7 @@ import { estDict, warnThrottled } from "@elpis/common";
 import { z } from "zod";
 
 import { journal } from "../journal";
+import { issuePath, nullishCount, nullishText } from "./providers/schema-parts";
 
 const log = journal("engine_replies");
 
@@ -14,16 +15,9 @@ class EngineReplyError extends Error {
   override name = "EngineReplyError";
 }
 
-function nullIsAbsent(v: unknown): unknown {
-  return v === null ? undefined : v;
-}
-
-function blankIsAbsent(v: unknown): unknown {
+/** `null` and blank text read as absent. */
+function unset(v: unknown): unknown {
   return v === null || (typeof v === "string" && v.trim() === "") ? undefined : v;
-}
-
-function emptyIsAbsent(v: unknown): unknown {
-  return v === null || v === "" ? undefined : v;
 }
 
 const ASCII_INTEGER = /^\s*[+-]?\d+\s*$/;
@@ -43,14 +37,11 @@ const integerForms = z
   .refine((n) => Math.abs(n) <= MAX_COUNT);
 
 /** Count of the llama.cpp replies: integer forms, plus a boolean (the recorded vectors read `true` as 1). */
-const llamaCount = z.preprocess(
-  blankIsAbsent,
-  z.union([integerForms, z.boolean().transform(Number)]).optional(),
-);
+const llamaCount = z.preprocess(unset, z.union([integerForms, z.boolean().transform(Number)]).optional());
 
 /** Count of the vLLM and SGLang replies: a JSON number only. */
 const engineCount = z.preprocess(
-  nullIsAbsent,
+  unset,
   z
     .number()
     .refine(Number.isFinite)
@@ -61,7 +52,7 @@ const engineCount = z.preprocess(
 
 /** A flag an engine may write as a boolean, a number or text (the recorded vectors read `"oui"` as set). */
 const lenientFlag = z.preprocess(
-  nullIsAbsent,
+  unset,
   z
     .union([
       z.boolean(),
@@ -74,10 +65,10 @@ const lenientFlag = z.preprocess(
     .optional(),
 );
 
-const strictFlag = z.preprocess(nullIsAbsent, z.boolean().optional());
+const strictFlag = z.preprocess(unset, z.boolean().optional());
 
 /** A non-empty name or text; `null` and `""` are absent. */
-const name = z.preprocess(emptyIsAbsent, z.string().optional());
+const name = z.preprocess(unset, z.string().optional());
 
 /** The positive count, `undefined` when a reply gave none (zero, negative, absent). */
 export function positive(count: number | undefined): number | undefined {
@@ -137,7 +128,7 @@ function parseByField<S extends z.ZodType>(label: string, schema: S, raw: unknow
   }
   const copy = structuredClone(raw);
   const fields = first.error.issues.map((issue) => fieldPath(issue.path));
-  const dropped = [...new Set(fields.map((path) => path.map(String).join(".")))];
+  const dropped = [...new Set(first.error.issues.map((issue) => issuePath([issue])))];
   for (const path of fields) dropAt(copy, path);
   const second = schema.safeParse(copy);
   if (!second.success) {
@@ -151,12 +142,12 @@ function parseByField<S extends z.ZodType>(label: string, schema: S, raw: unknow
 /** The sub-objects of `/props`: the generation settings of the loaded model. */
 const generationSchema = z.object({
   n_ctx: llamaCount,
-  params: z.preprocess(nullIsAbsent, z.object({ n_ctx: llamaCount }).optional()),
+  params: z.preprocess(unset, z.object({ n_ctx: llamaCount }).optional()),
   model: name,
 });
 
 const llamaPropsSchema = z.object({
-  default_generation_settings: z.preprocess(nullIsAbsent, generationSchema.optional()),
+  default_generation_settings: z.preprocess(unset, generationSchema.optional()),
   n_ctx: llamaCount,
   total_slots: llamaCount,
   max_instances: llamaCount,
@@ -181,7 +172,7 @@ export function parseLlamaProps(raw: unknown): LlamaProps | null {
 }
 
 const slotSchema = z.object({
-  id: z.preprocess(nullIsAbsent, integerForms.optional()),
+  id: z.preprocess(unset, integerForms.optional()),
   is_processing: lenientFlag,
   state: z
     .unknown()
@@ -189,10 +180,11 @@ const slotSchema = z.object({
     .transform((v) => v === 1 || v === true || v === "processing" || v === "PROCESSING"),
 });
 
-/** Id and busy flag of a `/slots` entry (`is_processing`, else `state`); `null` when the entry has no readable id. */
+/** Id and busy flag of a `/slots` entry (`is_processing`, else `state`; an `is_processing` that cannot be read counts as busy); `null` when the entry has no readable id. */
 export function parseSlotEntry(raw: unknown): { readonly id: number; readonly busy: boolean } | null {
-  const { value } = parseByField("llama.cpp /slots entry", slotSchema, raw);
+  const { value, dropped } = parseByField("llama.cpp /slots entry", slotSchema, raw);
   if (value?.id === undefined) return null;
+  if (dropped.includes("is_processing")) return { id: value.id, busy: true };
   return { id: value.id, busy: value.is_processing ?? value.state };
 }
 
@@ -214,15 +206,16 @@ export function parseEngineInfo(raw: unknown): EngineInfo | null {
   return parseByField("engine info", engineInfoSchema, raw).value ?? null;
 }
 
-/** `failed` of a model status: a boolean, a number or text like the other flags; anything else reads as not failed, the status keeps its value. */
+/** `failed` of a model status: a boolean or a number as written; any other form cannot be told from a failure, so it reads as failed. */
 const failedFlag = z.unknown().transform((v) => {
+  if (v === null || v === undefined) return false;
   if (typeof v === "boolean") return v;
-  if (typeof v === "number") return Number.isFinite(v) && v !== 0;
-  return typeof v === "string" && v !== "";
+  if (typeof v === "number" && Number.isFinite(v)) return v !== 0;
+  return true;
 });
 
 const modelStatusSchema = z.preprocess(
-  nullIsAbsent,
+  unset,
   z
     .union([
       z.string().transform((value) => ({ value: value === "" ? undefined : value, failed: false })),
@@ -279,10 +272,10 @@ export function parseModelList(raw: unknown): ModelEntry[] | null {
   return entries;
 }
 
-const downloadPartSchema = z.object({
-  done: z.preprocess(blankIsAbsent, integerForms.optional()),
-  total: z.preprocess(blankIsAbsent, integerForms.optional()),
-});
+/** Bytes of a download: any whole number from 0 to 2^53 - 1 (model files are larger than a token count can be). */
+const byteCount = z.preprocess(unset, nullishCount);
+
+const downloadPartSchema = z.object({ done: byteCount, total: byteCount });
 
 /** `{done, total}` bytes of each URL of a download progress; a part that does not parse is left out; `null` when there is no part. */
 export function parseDownloadParts(raw: unknown): { done: number; total: number }[] | null {
@@ -297,8 +290,8 @@ export function parseDownloadParts(raw: unknown): { done: number; total: number 
 }
 
 const loadProgressSchema = z.object({
-  value: z.preprocess(nullIsAbsent, z.number().refine(Number.isFinite).optional()),
-  stages: z.preprocess(nullIsAbsent, z.array(z.string()).optional()),
+  value: z.preprocess(unset, z.number().refine(Number.isFinite).optional()),
+  stages: z.preprocess(unset, z.array(z.string()).optional()),
   current: name,
   stage: name,
 });
@@ -313,14 +306,14 @@ interface LoadProgress {
 
 /** The progress of a loading event; anything unreadable in it reads as no progress. */
 export function parseLoadProgress(raw: unknown): LoadProgress {
-  const parsed = parseByField("model load progress", loadProgressSchema, nullIsAbsent(raw) ?? {}).value;
+  const parsed = parseByField("model load progress", loadProgressSchema, unset(raw) ?? {}).value;
   return { value: parsed?.value, stages: parsed?.stages ?? [], step: parsed?.current ?? parsed?.stage ?? "" };
 }
 
 const modelEventSchema = z.object({
-  model: z.string().optional(),
-  event: z.string().optional(),
-  data: z.preprocess(nullIsAbsent, z.object({ status: name, progress: z.unknown().optional() }).optional()),
+  model: nullishText,
+  event: nullishText,
+  data: z.preprocess(unset, z.object({ status: name, progress: z.unknown().optional() }).optional()),
 });
 
 interface ModelEvent {
@@ -346,7 +339,7 @@ export function parseModelEvent(raw: unknown): ModelEvent | null {
 }
 
 const cachedTokensSchema = z.object({
-  usage: z.preprocess(nullIsAbsent, z.object({ prompt_tokens_details: z.object({}) }).optional()),
+  usage: z.preprocess(unset, z.object({ prompt_tokens_details: z.object({}) }).optional()),
 });
 
 /** Whether a completion reply (or its `usage`) reports `prompt_tokens_details` as an object; `null` when the reply is not an object. */

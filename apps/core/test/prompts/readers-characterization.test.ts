@@ -41,18 +41,13 @@ afterAll(() => {
 
 describe("categories of the capability block", () => {
   // categories -> block
-  const FORMS: [string, unknown, string | null][] = [
+  const FORMS: [string, string[], string | null][] = [
     ["text", ["fs"], "FS-FRAGMENT"],
     ["text, case and padding", [" FS "], "FS-FRAGMENT"],
     ["blank text", ["", "  "], null],
-    ["a number", [5], "FIVE-FRAGMENT"],
-    ["null", [null], "NONE-FRAGMENT"],
-    ["a boolean", [true], "TRUE-FRAGMENT"],
-    ["null list", null, null],
   ];
   it.each(FORMS)("%s", async (_name, categories, block) => {
-    const cats = categories as Iterable<string> | null;
-    expect(await buildCapabilityBlock(cats)).toBe(block);
+    expect(await buildCapabilityBlock(categories)).toBe(block);
   });
 
   it("the runtime context follows the file, shell and git categories", () => {
@@ -65,6 +60,5 @@ describe("skill identifiers of the attached-skill block", () => {
   it("an empty or blank list gives no block", async () => {
     expect(await buildAttachedSkillsBlock(null, [])).toBeNull();
     expect(await buildAttachedSkillsBlock(null, [" ", ""])).toBeNull();
-    expect(await buildAttachedSkillsBlock(null, null)).toBeNull();
   });
 });

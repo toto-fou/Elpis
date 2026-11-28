@@ -35,12 +35,12 @@ function signature(corps: string, secret: string): string {
 }
 
 /** The only form a signature can take: 32 lowercase hexadecimal characters. */
-const FORME_SIGNATURE = /^[0-9a-f]{32}$/u;
+const SIGNATURE_FORM = /^[0-9a-f]{32}$/u;
 
 /** True when `sig` is the expected signature; any other form is refused before the constant-time comparison of two equal-length texts. */
-function signatureValide(sig: string, attendue: string): boolean {
+function isSignatureValid(sig: string, attendue: string): boolean {
   return (
-    FORME_SIGNATURE.test(sig) &&
+    SIGNATURE_FORM.test(sig) &&
     egauxEnTempsConstant(Buffer.from(sig, "latin1"), Buffer.from(attendue, "latin1"))
   );
 }
@@ -67,7 +67,7 @@ export function checkPreviewToken(jeton: string, options: OptionsJeton = {}): nu
   const exp = wholeNumber(expTexte);
   if (uid === null || exp === null) return null;
   const secret = options.secret ?? config.SESSION_SECRET;
-  if (!signatureValide(sig, signature(`${uid}-${exp}`, secret))) return null;
+  if (!isSignatureValid(sig, signature(`${uid}-${exp}`, secret))) return null;
   if (exp < (options.maintenant ?? Date.now() / 1000)) return null;
   return uid;
 }

@@ -13,9 +13,9 @@ import { importZip } from "../../src/appearance/ecritures";
 import { assetPath, listSkins, viderCachesSkins } from "../../src/appearance/skins";
 
 const JSON_SKIN = JSON.stringify({ id: "brume", label: "Brume", swatch: ["#111111", "#eeeeee", "#0088ff"] });
-const INVALIDE = Buffer.from([0xff, 0xfe, 0x41]);
+const INVALID = Buffer.from([0xff, 0xfe, 0x41]);
 
-function paquet(fichiers: Record<string, Buffer | string>): Buffer {
+function archive(fichiers: Record<string, Buffer | string>): Buffer {
   const entrees: EntreeZipEcrite[] = Object.entries(fichiers).map(([nom, contenu]) => ({
     nom: `brume/${nom}`,
     donnees: typeof contenu === "string" ? Buffer.from(contenu, "utf-8") : contenu,
@@ -27,27 +27,27 @@ function paquet(fichiers: Record<string, Buffer | string>): Buffer {
 
 const ids = (): string[] => listSkins(true).map((s) => String(s["id"]));
 
-let dossier: string;
-let restaurer: () => void;
+let folder: string;
+let restore: () => void;
 
 beforeEach(() => {
-  dossier = mkdtempSync(join(tmpdir(), "elpis-skins-errors-"));
-  const config = join(dossier, "config.json");
+  folder = mkdtempSync(join(tmpdir(), "elpis-skins-errors-"));
+  const config = join(folder, "config.json");
   writeFileSync(config, "{}");
-  restaurer = surchargerConfig({ CONFIG_JSON_PATH: config, SKINS_DIR: join(dossier, "user_skins") });
+  restore = surchargerConfig({ CONFIG_JSON_PATH: config, SKINS_DIR: join(folder, "user_skins") });
   viderCachesSkins();
 });
 
 afterEach(() => {
-  restaurer();
+  restore();
   viderCachesSkins();
-  rmSync(dossier, { recursive: true, force: true });
+  rmSync(folder, { recursive: true, force: true });
 });
 
 describe("import of a skin package", () => {
-  const refus = async (fichiers: Record<string, Buffer | string>): Promise<string> => {
+  const refusal = async (fichiers: Record<string, Buffer | string>): Promise<string> => {
     try {
-      await importZip(paquet(fichiers));
+      await importZip(archive(fichiers));
     } catch (e) {
       return `${(e as Error).name}: ${(e as Error).message}`;
     }
@@ -55,24 +55,24 @@ describe("import of a skin package", () => {
   };
 
   it("a manifest that is not JSON, holds an integer of more than 4300 digits, or is not UTF-8 is refused with one sentence", async () => {
-    const phrase = "SkinError: skin.json : JSON invalide.";
-    expect(await refus({ "skin.json": "{not json" })).toBe(phrase);
-    expect(await refus({ "skin.json": `{"id": "brume", "n": ${"9".repeat(4301)}}` })).toBe(phrase);
-    expect(await refus({ "skin.json": INVALIDE })).toBe(phrase);
+    const sentence = "SkinError: skin.json : JSON invalide.";
+    expect(await refusal({ "skin.json": "{not json" })).toBe(sentence);
+    expect(await refusal({ "skin.json": `{"id": "brume", "n": ${"9".repeat(4301)}}` })).toBe(sentence);
+    expect(await refusal({ "skin.json": INVALID })).toBe(sentence);
     expect(ids()).not.toContain("brume");
   });
 
   it("an integer of 4300 digits is read: the manifest is judged on its content", async () => {
-    expect(await refus({ "skin.json": `{"id": "brume", "label": "B", "n": ${"9".repeat(4300)}}` })).not.toBe(
-      "SkinError: skin.json : JSON invalide.",
-    );
+    expect(
+      await refusal({ "skin.json": `{"id": "brume", "label": "B", "n": ${"9".repeat(4300)}}` }),
+    ).not.toBe("SkinError: skin.json : JSON invalide.");
   });
 
   it("a stylesheet or an editor stylesheet that is not UTF-8 is refused and named", async () => {
-    expect(await refus({ "skin.json": JSON_SKIN, "skin.css": INVALIDE })).toBe(
+    expect(await refusal({ "skin.json": JSON_SKIN, "skin.css": INVALID })).toBe(
       "SkinError: skin.css : UTF-8 attendu.",
     );
-    expect(await refus({ "skin.json": JSON_SKIN, "editeur.css": INVALIDE })).toBe(
+    expect(await refusal({ "skin.json": JSON_SKIN, "editeur.css": INVALID })).toBe(
       "SkinError: editeur.css : UTF-8 attendu.",
     );
     expect(ids()).not.toContain("brume");
@@ -80,22 +80,22 @@ describe("import of a skin package", () => {
 });
 
 describe("scan of the skins folder", () => {
-  const poser = (fichiers: Record<string, Buffer | string>): void => {
-    const dir = join(dossier, "user_skins", "brume");
+  const place = (fichiers: Record<string, Buffer | string>): void => {
+    const dir = join(folder, "user_skins", "brume");
     mkdirSync(dir, { recursive: true });
     for (const [nom, contenu] of Object.entries(fichiers)) writeFileSync(join(dir, nom), contenu);
     viderCachesSkins();
   };
 
   it("a hand-placed skin whose manifest is not JSON, not UTF-8 or too big in digits is ignored", () => {
-    for (const manifeste of ["{not json", INVALIDE, `{"id": "brume", "n": ${"9".repeat(4301)}}`]) {
-      poser({ "skin.json": manifeste });
-      expect(ids(), String(manifeste).slice(0, 20)).not.toContain("brume");
+    for (const manifest of ["{not json", INVALID, `{"id": "brume", "n": ${"9".repeat(4301)}}`]) {
+      place({ "skin.json": manifest });
+      expect(ids(), String(manifest).slice(0, 20)).not.toContain("brume");
     }
   });
 
   it("the same skin with a readable manifest is listed", () => {
-    poser({ "skin.json": JSON_SKIN });
+    place({ "skin.json": JSON_SKIN });
     expect(ids()).toContain("brume");
   });
 

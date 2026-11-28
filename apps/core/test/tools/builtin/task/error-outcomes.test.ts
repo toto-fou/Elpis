@@ -2,7 +2,7 @@
 /** apps/core/test/tools/builtin/task/error-outcomes.test.ts — what the sub-agent code does with an unreadable JSON text, a stored agent entry that does not read and a number it cannot read. */
 import "../../../moteur-environnement";
 
-import { ErreurPython, JSONDecodeError, jsonLoads } from "@elpis/common";
+import { JSONDecodeError, jsonLoads } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -13,11 +13,11 @@ import { agentsRoster } from "../../../../src/tools/builtin/task/roster";
 import { normMaxIters } from "../../../../src/tools/builtin/task/fiche-agent";
 import { DEFAUTS_AGENTS, reglagesAgentsDepuis } from "../../../../src/tools/builtin/task/reglages";
 
-let lignes: string[] = [];
+let lines: string[] = [];
 
 beforeEach(() => {
-  lignes = [];
-  installerCrochetJournal((niveau, message) => void lignes.push(`${niveau} ${message}`));
+  lines = [];
+  installerCrochetJournal((niveau, message) => void lines.push(`${niveau} ${message}`));
 });
 afterEach(() => installerCrochetJournal(null));
 
@@ -25,46 +25,51 @@ const DIGITS = "9".repeat(4301);
 
 describe("JSON text of a tool call or result that does not read", () => {
   it("the digit-limit error of the JSON reader is the one Python-shaped error these readers can meet", () => {
-    expect(() => jsonLoads(`{"path": ${DIGITS}}`)).toThrow(ErreurPython);
+    expect(() => jsonLoads(`{"path": ${DIGITS}}`)).toThrow("Exceeds the limit (4300 digits)");
     expect(() => jsonLoads('{"path": ')).toThrow(JSONDecodeError);
     expect(() => jsonLoads("9".repeat(4300))).not.toThrow();
   });
 
   it("traceDuTour skips the arguments of a call whose JSON does not read, whatever the reason", () => {
-    const appel = (args: string): Dict => ({
+    const call = (args: string): Dict => ({
       role: "assistant",
       tool_calls: [{ id: "c", function: { name: "read_file", arguments: args } }],
     });
     for (const args of ['{"path": ', `{"path": ${DIGITS}}`, "[1,", ""])
-      expect(traceDuTour([appel(args)]), args.slice(0, 20)).toEqual({ chemins: [], git: null });
-    expect(traceDuTour([appel('{"path": "a.txt"}')])).toEqual({ chemins: ["a.txt"], git: null });
+      expect(traceDuTour([call(args)]), args.slice(0, 20)).toEqual({ chemins: [], git: null });
+    expect(traceDuTour([call('{"path": "a.txt"}')])).toEqual({ chemins: ["a.txt"], git: null });
   });
 
   it("traceDuTour reads no branch from the result of a git call whose JSON does not read", () => {
-    const sortie = (contenu: string): Dict[] => [
+    const output = (contenu: string): Dict[] => [
       {
         role: "assistant",
         tool_calls: [{ id: "g", function: { name: "git_status", arguments: '{"repo": "/work"}' } }],
       },
       { role: "tool", tool_call_id: "g", content: contenu },
     ];
-    expect(traceDuTour(sortie('{"branch": "dev"}')).git).toEqual({ depot: "/work", branche: "dev" });
+    expect(traceDuTour(output('{"branch": "dev"}')).git).toEqual({ depot: "/work", branche: "dev" });
     for (const contenu of ['{"branch": ', `{"branch": "dev", "n": ${DIGITS}}`])
-      expect(traceDuTour(sortie(contenu)).git, contenu.slice(0, 20)).toEqual({
+      expect(traceDuTour(output(contenu)).git, contenu.slice(0, 20)).toEqual({
         depot: "/work",
         branche: null,
       });
   });
 
   it("SuiviOutils.appel and .resultat return without raising on such text", () => {
-    const suivi = new SuiviOutils();
+    const tracker = new SuiviOutils();
     for (const args of ['{"repo": ', `{"repo": ${DIGITS}}`]) {
-      expect(() => suivi.appel("git_status", args, "k"), args.slice(0, 20)).not.toThrow();
-      expect(() => suivi.resultat("git_status", args, false, [], "k"), args.slice(0, 20)).not.toThrow();
+      expect(() => tracker.appel("git_status", args, "k"), args.slice(0, 20)).not.toThrow();
+      expect(() => tracker.resultat("git_status", args, false, [], "k"), args.slice(0, 20)).not.toThrow();
     }
-    expect([suivi.appels, suivi.gitOuShell, suivi.branche, suivi.depot]).toEqual([2, true, null, null]);
-    suivi.resultat("git_status", '{"branch": "dev"}', false, []);
-    expect(suivi.branche).toBe("dev");
+    expect([tracker.appels, tracker.gitOuShell, tracker.branche, tracker.depot]).toEqual([
+      2,
+      true,
+      null,
+      null,
+    ]);
+    tracker.resultat("git_status", '{"branch": "dev"}', false, []);
+    expect(tracker.branche).toBe("dev");
   });
 });
 
@@ -80,7 +85,7 @@ describe("a stored custom agent that does not read", () => {
     ]);
     expect(roster.has("good-agent")).toBe(true);
     expect([...roster.keys()].filter((k) => /bad|ok-agent|5/iu.test(k))).toEqual([]);
-    expect(lignes).toEqual(
+    expect(lines).toEqual(
       expect.arrayContaining([
         expect.stringContaining("agent custom ignoré : entrée non-objet"),
         expect.stringContaining("agent custom ignoré : nom invalide/réservé/dupliqué : 'bad name!'"),
@@ -92,7 +97,7 @@ describe("a stored custom agent that does not read", () => {
   it("an infinite max_iters on a custom entry skips the entry with the overflow text traced", () => {
     const roster = agentsRoster([{ name: "agent-a", prompt: PROMPT, max_iters: Infinity }]);
     expect(roster.has("agent-a")).toBe(false);
-    expect(lignes.filter((l) => l.includes("agent custom ignoré"))).toEqual([
+    expect(lines.filter((l) => l.includes("agent custom ignoré"))).toEqual([
       expect.stringContaining("agent custom ignoré : cannot convert float infinity to integer"),
     ]);
   });
@@ -105,7 +110,7 @@ describe("a stored custom agent that does not read", () => {
     ]);
     expect(roster.get("explore")).toEqual(base.get("explore"));
     expect(roster.get("verify")?.maxIters).toBe(7);
-    expect(lignes.filter((l) => l.includes("override of the built-in agent"))).toEqual([
+    expect(lines.filter((l) => l.includes("override of the built-in agent"))).toEqual([
       expect.stringContaining(
         "override of the built-in agent 'explore' ignored: cannot convert float infinity to integer",
       ),
@@ -116,7 +121,7 @@ describe("a stored custom agent that does not read", () => {
     for (const v of ["abc", Number.NaN, [], {}, "1e3", "", null, undefined, 0, -3])
       expect(normMaxIters(v), String(v)).toBeNull();
     expect([normMaxIters(5), normMaxIters("7"), normMaxIters(10_000)]).toEqual([5, 7, 200]);
-    expect(() => normMaxIters(Infinity)).toThrow(ErreurPython);
+    expect(() => normMaxIters(Infinity)).toThrow("cannot convert float infinity to integer");
   });
 });
 

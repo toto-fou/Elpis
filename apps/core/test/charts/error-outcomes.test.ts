@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { buildSpec, compileOption, PER_TYPE, runChart, toolDescription } from "../../src/charts/moteur/index";
 
 /** `[class name, message]` of what `f` raises, `null` when it returns. */
-function leve(f: () => unknown): [string, string] | null {
+function raises(f: () => unknown): [string, string] | null {
   try {
     f();
   } catch (e) {
@@ -16,7 +16,7 @@ function leve(f: () => unknown): [string, string] | null {
 
 describe("box plot", () => {
   it("a numeric column with no number never reaches the quartile function: the plot is drawn without it or refused as an invalid spec", () => {
-    const formes: Record<string, unknown> = {
+    const shapes: Record<string, unknown> = {
       "two columns, one empty": {
         type: "boxplot",
         y: ["a", "b"],
@@ -45,8 +45,8 @@ describe("box plot", () => {
       "grouped, text values": { type: "boxplot", x: "t", y: ["v"], data: [{ t: "A", v: "n/a" }] },
       "no rows": { type: "boxplot", y: ["v"], data: [] },
     };
-    const sortie = Object.fromEntries(
-      Object.entries(formes).map(([nom, appel]) => {
+    const output = Object.fromEntries(
+      Object.entries(shapes).map(([nom, appel]) => {
         try {
           const [res] = runChart(appel as Record<string, unknown>);
           return [nom, [res["ok"], res["error"] ?? null]];
@@ -55,7 +55,7 @@ describe("box plot", () => {
         }
       }),
     );
-    expect(sortie).toEqual({
+    expect(output).toEqual({
       "two columns, one empty": [true, null],
       "only the empty column": [false, "invalid_chart_spec"],
       "grouped, all null": [false, "invalid_chart_spec"],
@@ -78,12 +78,12 @@ describe("chart type lookups", () => {
   });
 
   it("an unknown type has no description: a plain Error with a neutral text", () => {
-    expect(leve(() => toolDescription("nope"))).toEqual(["Error", "unknown chart type 'nope'"]);
+    expect(raises(() => toolDescription("nope"))).toEqual(["Error", "unknown chart type 'nope'"]);
   });
 
   it("an unknown type reaching the compiler raises the same kind of plain Error", () => {
     const spec = buildSpec({ type: "bar", data: [{ a: "x", b: 1 }] });
     spec.kind = "nope";
-    expect(leve(() => compileOption(spec))).toEqual(["Error", "unknown chart type 'nope'"]);
+    expect(raises(() => compileOption(spec))).toEqual(["Error", "unknown chart type 'nope'"]);
   });
 });

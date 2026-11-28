@@ -18,7 +18,7 @@ afterAll(async () => {
   await core.fermer();
 });
 
-async function envoyer(methode: "POST" | "PUT", url: string, payload: string): Promise<[number, string]> {
+async function send(methode: "POST" | "PUT", url: string, payload: string): Promise<[number, string]> {
   const r = await core.app.inject({
     method: methode,
     url,
@@ -32,16 +32,16 @@ describe("POST /api/tokens with a body that does not read as a JSON object", () 
   const DIGITS = "9".repeat(4301);
 
   it("a body with an integer of more than 4300 digits is treated as an empty object, like a body that is not JSON", async () => {
-    const vide = await envoyer("POST", "/api/tokens", "{}");
-    const illisible = await envoyer("POST", "/api/tokens", "{not json");
-    const enorme = await envoyer("POST", "/api/tokens", `{"name": "x", "days": ${DIGITS}}`);
-    expect(vide).toEqual([422, '{"detail":"Cochez au moins une famille d\'outils."}']);
-    expect(enorme).toEqual(vide);
-    expect(illisible).toEqual(vide);
+    const empty = await send("POST", "/api/tokens", "{}");
+    const unreadable = await send("POST", "/api/tokens", "{not json");
+    const huge = await send("POST", "/api/tokens", `{"name": "x", "days": ${DIGITS}}`);
+    expect(empty).toEqual([422, '{"detail":"Cochez au moins une famille d\'outils."}']);
+    expect(huge).toEqual(empty);
+    expect(unreadable).toEqual(empty);
   });
 
   it("an integer of 4300 digits is read: the request is a normal one", async () => {
-    const [statut, corps] = await envoyer(
+    const [statut, corps] = await send(
       "POST",
       "/api/tokens",
       `{"name": "lu", "families": ["fs"], "days": 5}`,
@@ -53,13 +53,13 @@ describe("POST /api/tokens with a body that does not read as a JSON object", () 
 
 describe("PUT /api/settings shared_mcp_visible", () => {
   it("a list or a text is read, a number or a boolean answers 500", async () => {
-    expect((await envoyer("PUT", "/api/settings", '{"shared_mcp_visible": []}'))[0]).toBe(200);
-    expect((await envoyer("PUT", "/api/settings", '{"shared_mcp_visible": "ab"}'))[0]).toBe(200);
-    for (const valeur of ["5", "true", '{"a": 1}'])
-      expect(await envoyer("PUT", "/api/settings", `{"shared_mcp_visible": ${valeur}}`), valeur).toEqual([
+    expect((await send("PUT", "/api/settings", '{"shared_mcp_visible": []}'))[0]).toBe(200);
+    expect((await send("PUT", "/api/settings", '{"shared_mcp_visible": "ab"}'))[0]).toBe(200);
+    for (const value of ["5", "true", '{"a": 1}'])
+      expect(await send("PUT", "/api/settings", `{"shared_mcp_visible": ${value}}`), value).toEqual([
         500,
         "Internal Server Error",
       ]);
-    expect((await envoyer("PUT", "/api/settings", '{"shared_mcp_visible": 0}'))[0]).toBe(200);
+    expect((await send("PUT", "/api/settings", '{"shared_mcp_visible": 0}'))[0]).toBe(200);
   });
 });

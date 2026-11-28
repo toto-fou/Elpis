@@ -1020,9 +1020,20 @@ export interface FusionPerso {
 export async function mergePersonalMcp(
   stored: readonly StoredServer[],
   received: unknown,
-  options: { confiance?: boolean; secrets?: ReadonlyMap<string, EtatSecrets> } = {},
+  options: {
+    confiance?: boolean;
+    secrets?: ReadonlyMap<string, EtatSecrets>;
+    /** Stored entries that do not read (`splitStoredServers`): a received entry with the id of one of them is left out, the stored entry stays as stored. */
+    unreadable?: readonly Record<string, unknown>[];
+  } = {},
 ): Promise<FusionPerso[]> {
   const confiance = options.confiance ?? false;
+  const reserves = new Set<string>();
+  for (const u of options.unreadable ?? []) {
+    const id = u["id"];
+    if ((typeof id === "string" && id !== "") || (typeof id === "number" && id !== 0))
+      reserves.add(String(id));
+  }
   const anciens = new Map<string, StoredServer>();
   const stdioSansId = new Map<string, StoredServer>();
   for (const s of stored) {
@@ -1034,6 +1045,7 @@ export async function mergePersonalMcp(
   const out: FusionPerso[] = [];
   for (const srv of Array.isArray(received) ? received : []) {
     if (!estDict(srv)) continue;
+    if (veritePy(srv["id"]) && reserves.has(strPy(srv["id"]))) continue;
     const entry: Dict = {};
     for (const k of CLES_CLIENT_PERSO) if (Object.hasOwn(srv, k)) poserCle(entry, k, srv[k]);
     const stype = texte(veritePy(entry["type"]) ? entry["type"] : "sse")
@@ -1108,11 +1120,12 @@ export async function mergePersonalMcp(
   return out;
 }
 
-/** Écrit au coffre les secrets fusionnés de `proprietaire` (création, nouvelle valeur, retrait) et rend les entrées à enregistrer, `secret_id` à jour ; les secrets des serveurs retirés de la liste sont supprimés. */
+/** Écrit au coffre les secrets fusionnés de `proprietaire` (création, nouvelle valeur, retrait) et rend les entrées à enregistrer, `secret_id` à jour, suivies des entrées enregistrées qui ne se lisent pas (`unreadable`, telles qu'enregistrées : jamais retirées par un enregistrement) ; les secrets des serveurs retirés de la liste sont supprimés. */
 export async function appliquerSecretsPerso(
   base: Base,
   proprietaire: number,
   anciens: readonly StoredServer[],
+  unreadable: readonly Record<string, unknown>[],
   fusion: readonly FusionPerso[],
   acteur: ActeurMcp,
 ): Promise<Dict[]> {
@@ -1143,7 +1156,7 @@ export async function appliquerSecretsPerso(
     if (sid !== null && !pris.has(sid))
       await coffre.supprimer(base, proprietaire, sid, serveurDePortee(s.id), acteur);
   }
-  return out;
+  return [...out, ...unreadable.map((u) => ({ ...u }))];
 }
 
 /** Entrée « outils locaux » reçue d'un client → sentinelle reconstruite (nom et catégories seulement). */

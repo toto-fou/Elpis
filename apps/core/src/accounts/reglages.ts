@@ -9,15 +9,12 @@ import {
   readUserSettingsDocument,
 } from "@elpis/auth";
 import {
-  cleHashPy,
   clesOrdonnees,
   comparePointsDeCode,
-  egalPy,
   ErreurPython,
   estDict,
   estErreurPython,
   getOu,
-  getPy,
   HttpError,
   iterExige,
   nomTypePy,
@@ -359,7 +356,7 @@ async function serveursMcp(
   }
   let fusion: FusionPerso[];
   try {
-    fusion = await mergePersonalMcp(anciens, recus, { confiance: admin, secrets });
+    fusion = await mergePersonalMcp(anciens, recus, { confiance: admin, secrets, unreadable: illisibles });
   } catch (e) {
     if (e instanceof StdioRefused) throw new HttpError(400, e.message);
     if (e instanceof UrlNotAllowed) throw new HttpError(403, e.message);
@@ -398,13 +395,13 @@ async function appliquerMcp(
   const avant = await configsPerso(plan.anciens, valeurAvant);
   let nouvelle: Dict[];
   try {
-    nouvelle = await appliquerSecretsPerso(base, uid, plan.anciens, plan.fusion, acteur);
+    nouvelle = await appliquerSecretsPerso(base, uid, plan.anciens, plan.illisibles, plan.fusion, acteur);
   } catch (e) {
     throw refusMcpEnHttp(e) ?? e;
   }
-  poserCle(data, "mcp_servers", [...nouvelle, ...plan.illisibles]);
+  poserCle(data, "mcp_servers", nouvelle);
   const apres = await configsPerso(
-    nouvelle.map((s) => readStoredServer(s)),
+    nouvelle.slice(0, nouvelle.length - plan.illisibles.length).map((s) => readStoredServer(s)),
     (e, i) => plan.fusion[i]?.valeur ?? valeurAvant(e),
   );
   if (pyJsonDumps(avant, { sortKeys: true }) === pyJsonDumps(apres, { sortKeys: true }))

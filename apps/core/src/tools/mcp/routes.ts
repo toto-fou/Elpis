@@ -37,6 +37,8 @@ import {
   mergePersonalMcp,
   personalToConfig,
   rawShared,
+  readStoredServer,
+  readStoredServers,
   resolveConfig,
   sanitizePairs,
   secretsPartage,
@@ -378,7 +380,13 @@ async function tester(dep: DependancesMcp, req: FastifyRequest): Promise<Dict> {
     }
     brouillon = { ...data, id: "t" };
     if (ancien !== null && cibleServeur(ancien) !== cibleServeur(brouillon)) ancien = null;
-    if (ancien !== null) etat = await secretsPerso(dep.base, uid, ancien);
+    if (ancien !== null) {
+      const lu = readStoredServer(ancien);
+      etat =
+        lu === null
+          ? { valeur: { auth: "", headers: [], env: [] }, erreur: "undecryptable" }
+          : await secretsPerso(dep.base, uid, lu);
+    }
     admin = await estAdmin(dep, uid);
     const type = strPy(veritePy(getPy(brouillon, "type")) ? getPy(brouillon, "type") : "")
       .trim()
@@ -386,7 +394,9 @@ async function tester(dep: DependancesMcp, req: FastifyRequest): Promise<Dict> {
     if (type === "stdio") throw new HttpError(400, STDIO_REFUSE);
     verifierPaires(data);
   }
-  const anciens = ancien !== null && Object.keys(ancien).length > 0 ? [{ ...ancien, id: "t" }] : [];
+  const anciens = readStoredServers(
+    ancien !== null && Object.keys(ancien).length > 0 ? [{ ...ancien, id: "t" }] : [],
+  );
   let fusion: Awaited<ReturnType<typeof mergePersonalMcp>>;
   try {
     fusion = await mergePersonalMcp(anciens, [brouillon], {
@@ -406,8 +416,9 @@ async function tester(dep: DependancesMcp, req: FastifyRequest): Promise<Dict> {
       error:
         "Secret enregistré inutilisable (illisible, retiré du coffre ou clé indisponible) : ressaisissez-le.",
     };
+  const entree = readStoredServer(premier.entree);
   const resultat = await sonderMcp(
-    await personalToConfig(premier.entree, { confiance: admin, secrets: premier.valeur }),
+    entree === null ? {} : await personalToConfig(entree, { confiance: admin, secrets: premier.valeur }),
   );
   if (partage && typeof resultat["error"] === "string")
     resultat["error"] = masquerAdresse(resultat["error"], url);

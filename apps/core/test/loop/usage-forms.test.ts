@@ -753,3 +753,12 @@ describe.each(REPORTS)("report: %s", (_name, usage, timings, expected) => {
     expect(seen).toEqual(expected.plan);
   });
 });
+
+describe("a count sent as null", () => {
+  it("is unknown (not 0) where a figure is stored; an absent count is 0", () => {
+    const u = readReportedUsage({ prompt_tokens: null, completion_tokens: 3900 });
+    expect([u.prompt, u.promptUnknown, u.completion, u.completionUnknown]).toEqual([0, true, 3900, false]);
+    const absent = readReportedUsage({ completion_tokens: 5 });
+    expect([absent.prompt, absent.promptUnknown]).toEqual([0, false]);
+  });
+});

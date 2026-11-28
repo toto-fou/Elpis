@@ -4,7 +4,14 @@ import { describe, expect, it } from "vitest";
 
 import type { Base } from "@elpis/db";
 
-import { brancherCoffreMcp, brancherGardeUrl, listShared, resolveForAgents, secretsPartage } from "../src";
+import {
+  brancherCoffreMcp,
+  brancherGardeUrl,
+  listShared,
+  resolveConfig,
+  resolveForAgents,
+  secretsPartage,
+} from "../src";
 import { personalToConfig } from "./personal-aides";
 import { authFingerprint, makeKey } from "../src/pool";
 import { oublierVerdictsUrl, updateShared } from "../src/serveurs";
@@ -176,6 +183,32 @@ describe("the URL guard on an address it cannot read", () => {
       expect(configs.map((c) => c.id)).toEqual(["good"]);
     } finally {
       brancherGardeUrl(null);
+    }
+  });
+});
+
+describe("a shared server resolved for a chat never takes the personal secret of the same name", () => {
+  it("resolveConfig ignores the server (its secret reads as missing) instead of connecting it with that secret", async () => {
+    const sim = coffreSimule();
+    brancherCoffreMcp(sim.coffre);
+    try {
+      const personal = await sim.coffre.ecrire(
+        {} as Base,
+        1,
+        "shared:3",
+        { auth: "personal", headers: [], env: [] },
+        null,
+        {
+          userId: 1,
+          username: null,
+        },
+      );
+      const base = {
+        get: async () => row({ id: 3, auth_mode: "bearer", secret_id: personal }),
+      } as unknown as Base;
+      expect(await resolveConfig(base, 3)).toBeNull();
+    } finally {
+      brancherCoffreMcp(null);
     }
   });
 });

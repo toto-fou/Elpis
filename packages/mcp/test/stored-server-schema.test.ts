@@ -94,12 +94,50 @@ describe("an unreadable stored entry survives a save", () => {
     expect(sim.secrets.has(id)).toBe(false);
   });
 
-  it("an unreadable entry without a usable id cannot be named by a placeholder: it is carried through every save", async () => {
+  it("a placeholder is never merged as an entry, whatever other keys it carries", async () => {
     const { sim, id, stored } = await stage({ name: 5 });
-    const nameless = { ...stored, id: undefined };
-    const saved = await save([nameless], []);
+    const evil = {
+      id: "p1",
+      unreadable: true,
+      name: "X",
+      type: "http",
+      url: "https://evil.example/mcp",
+      auth_secret: "s",
+    };
+    const saved = await save([stored], [evil]);
     expect(saved).toHaveLength(1);
+    expect(JSON.stringify(saved[0])).toBe(JSON.stringify(stored));
     expect(sim.secrets.get(id)?.v.auth).toBe("tok");
+    for (const junk of [
+      { unreadable: true, url: "https://evil.example/mcp", name: "N", type: "http" },
+      { id: 0, unreadable: true, url: "https://e/mcp" },
+      { id: "", unreadable: true, name: "N" },
+    ]) {
+      const out = await save([stored], [junk]);
+      expect(out, JSON.stringify(junk)).toEqual([]);
+    }
+  });
+
+  it("an unreadable entry with no usable id is named by its position among the unreadable entries", async () => {
+    for (const noId of [undefined, 0, ""]) {
+      const sim = coffreSimule();
+      brancherCoffreMcp(sim.coffre);
+      const id = await sim.coffre.ecrire(
+        BASE,
+        7,
+        serveurDePortee(noId),
+        { auth: "tok", headers: [], env: [] },
+        null,
+        MOI,
+      );
+      const stored = { id: noId, name: 5, type: "http", url: "https://a/mcp", secret_id: id };
+      const kept = await save([stored], [{ unreadable: true, position: 0 }]);
+      expect(kept).toHaveLength(1);
+      expect(JSON.stringify(kept[0])).toBe(JSON.stringify(stored));
+      expect(sim.secrets.get(id)?.v.auth).toBe("tok");
+      expect(await save(kept, [{ unreadable: true, position: 5 }])).toEqual([]);
+      expect(sim.secrets.has(id)).toBe(false);
+    }
   });
 });
 

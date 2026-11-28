@@ -135,8 +135,8 @@ describe("personal MCP entries through the settings route", () => {
     ]);
     const placeholders = (await shown()).filter((s) => s["unreadable"] === true);
     expect(placeholders.map((s) => Object.keys(s).sort())).toEqual([
-      ["id", "name", "unreadable"],
-      ["id", "unreadable"],
+      ["id", "name", "position", "unreadable"],
+      ["id", "position", "unreadable"],
     ]);
   });
 
@@ -234,5 +234,73 @@ describe("personal MCP entries through the settings route", () => {
     expect(await stored()).toBe("oops");
     await save([good]);
     expect((await stored()).map((s) => s["id"])).toEqual(["g"]);
+  });
+
+  it("a placeholder is never saved as an entry: with no usable id it names its stored entry by position, and extra keys are ignored", async () => {
+    for (const noId of [
+      { name: "N", type: "http", url: 5 },
+      { id: 0, type: "http", url: 5 },
+      { id: "", type: "http", url: 5 },
+    ]) {
+      await poser([good, noId]);
+      const view = await shown();
+      expect(view[1]).toMatchObject({ unreadable: true, position: 0 });
+      for (let i = 0; i < 3; i++) await save(await shown());
+      expect(await stored()).toEqual([good, noId]);
+      await save([
+        ...(await shown()),
+        { unreadable: true, url: "https://evil.example/mcp", name: "Evil", type: "http" },
+      ]);
+      expect(await stored()).toEqual([good, noId]);
+    }
+  });
+
+  it("a placeholder whose id starts with shared: still names its stored entry (and its vault secret)", async () => {
+    await save([
+      {
+        id: "s",
+        name: "Secret",
+        type: "http",
+        url: "https://s.example/mcp",
+        auth_mode: "bearer",
+        auth_secret: "tok",
+      },
+    ]);
+    const [e] = await stored();
+    await poser([{ ...e, id: "shared:1", url: 5 }]);
+    const view = await shown();
+    expect(view).toMatchObject([{ id: "shared:1", unreadable: true }]);
+    await save(view);
+    expect((await stored())[0]).toEqual({ ...e, id: "shared:1", url: 5 });
+    expect(await vaultCount()).toBe(1);
+  });
+
+  it("a stored visible flag is shown as the boolean the reader reads, and the view can be saved back", async () => {
+    const forms: [unknown, boolean][] = [
+      ["false", false],
+      [0, false],
+      ["0", false],
+      ["true", true],
+      [1, true],
+      [false, false],
+      ["odd", true],
+    ];
+    for (const [stored_, shownAs] of forms) {
+      await poser([{ ...good, visible: stored_ }]);
+      const view = await shown();
+      expect(view[0]?.["visible"], String(stored_)).toBe(shownAs);
+      await save(view);
+      expect((await stored())[0]?.["visible"], String(stored_)).toBe(shownAs);
+    }
+  });
+
+  it("two unreadable entries with the same id refuse the save (409) and nothing is deleted", async () => {
+    const pair = [
+      { id: "d", url: 5 },
+      { id: "d", url: 6 },
+    ];
+    await poser(pair);
+    await expect(save([good])).rejects.toMatchObject({ statusCode: 409 });
+    expect(await stored()).toEqual(pair);
   });
 });

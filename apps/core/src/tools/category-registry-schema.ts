@@ -4,14 +4,13 @@ import { estDict, warnThrottled } from "@elpis/common";
 import { z } from "zod";
 
 /** What a tool declares about how it runs; every key is optional. */
-const toolPolicySchema = z.object({
-  timeout_s: z.number().optional(),
-  serial: z.boolean().optional(),
-  replay_safe: z.boolean().optional(),
-  prune: z.string().optional(),
-  deny_for: z.array(z.string()).optional(),
-});
-export type ToolPolicy = z.output<typeof toolPolicySchema>;
+export type ToolPolicy = {
+  timeout_s?: number;
+  serial?: boolean;
+  replay_safe?: boolean;
+  prune?: string;
+  deny_for?: string[];
+};
 
 /** Title and read-only hint a tool declares. */
 const toolAnnotationsSchema = z.object({ title: z.string().optional(), read_only: z.boolean().optional() });

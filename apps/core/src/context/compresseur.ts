@@ -200,20 +200,25 @@ export function splitByTurnIndex(
   keepRecentTurns: number,
   keepBridgeTurns: number,
 ): [Dict[], Dict[], Dict[], Dict[]] {
-  const systemMsgs = messages.filter((m) => roleOf(m) === "system");
-  const nonSystem = messages.filter((m) => roleOf(m) !== "system");
+  const systemMsgs: Dict[] = [];
+  const nonSystem: Dict[] = [];
   const starts: number[] = [];
   let prevWasTool = false;
-  nonSystem.forEach((m, i) => {
+  for (const m of messages) {
     const role = roleOf(m);
+    if (role === "system") {
+      systemMsgs.push(m);
+      continue;
+    }
     if (role === "user") {
-      if (!isEphemeral(m)) starts.push(i);
+      if (!isEphemeral(m)) starts.push(nonSystem.length);
       prevWasTool = false;
     } else if (role === "assistant") {
-      if (toolCallsOf(m) !== null || !prevWasTool) starts.push(i);
+      if (toolCallsOf(m) !== null || !prevWasTool) starts.push(nonSystem.length);
       prevWasTool = false;
     } else if (role === "tool") prevWasTool = true;
-  });
+    nonSystem.push(m);
+  }
   const total = starts.length;
   if (total <= keepRecentTurns + keepBridgeTurns) return [systemMsgs, [], [], nonSystem];
   const recentIdx = total - keepRecentTurns;
@@ -229,11 +234,10 @@ export function splitByTurnIndex(
 }
 
 /** Dernier `user` porteur de la demande (ou ancre ré-épinglée). */
-function anchorMessage(messages: readonly unknown[]): Dict | null {
+function anchorMessage(messages: readonly unknown[]): unknown {
   for (let i = messages.length - 1; i >= 0; i--) {
     const m = messages[i];
-    if (!estDict(m) || roleOf(m) !== "user") continue;
-    if (hasFlag(m, "_task_anchor") || !isEphemeral(m)) return m;
+    if (roleOf(m) === "user" && (hasFlag(m, "_task_anchor") || !isEphemeral(m))) return m;
   }
   return null;
 }

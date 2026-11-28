@@ -129,7 +129,9 @@ export function buildStateSystemMessage(
 
 /** Message system dont le contenu texte porte un bloc `[COMPRESSED_SUMMARY_V1]`. */
 export function isSummaryCarrier(msg: unknown): boolean {
-  return roleOf(msg) === "system" && (textContent(msg)?.includes(SUMMARY_MARKER_START) ?? false);
+  if (roleOf(msg) !== "system") return false;
+  const c = textContent(msg);
+  return c !== null && c.includes(SUMMARY_MARKER_START);
 }
 
 function derniereMeta(texte: string): RegExpExecArray | null {

@@ -208,6 +208,18 @@ describe("vecteurs Python de firefox_tools", () => {
     for (const c of v.clips) expect(withoutPartial(clipResult(c.obj))).toEqual(withoutPartial(c.valeur));
   });
 
+  it("clipResult: an oversized result holding integers above 2^53 gives a partial text and does not throw", () => {
+    const items = Array.from({ length: 30 }, (_, i) => ({
+      id: 12345678901234567000n + BigInt(i),
+      text: "é".repeat(900),
+    }));
+    const r = clipResult({ ok: true, items }) as { _truncated?: boolean; partial?: string };
+    expect(r._truncated).toBe(true);
+    // The partial text is the same JSON spelling that measured the result: ASCII escapes, true/1.0 as JSON.
+    expect(r.partial?.startsWith('{"ok": true, "items": [{"id": 12345678901234567000')).toBe(true);
+    expect(r.partial).toContain("\\u00e9");
+  });
+
   it("clipResult measures a long field in UTF-16 units and cuts it outside a surrogate pair", () => {
     const champ = "😀".repeat(1500); // 3000 units: over the 2000 cap although only 1500 code points
     const r = clipResult({ texte: champ, bourrage: "x".repeat(budgetResultat()) }, 2000) as { texte: string };

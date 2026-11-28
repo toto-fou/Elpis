@@ -2,10 +2,14 @@
 /** packages/mcp/test/shared-row-and-keys.test.ts — a stored shared-server row as both database engines return it, and the pool keys of real configurations. */
 import { describe, expect, it } from "vitest";
 
+import type { Base } from "@elpis/db";
+
+import { brancherCoffreMcp } from "../src";
 import { authFingerprint, makeKey } from "../src/pool";
+import { updateShared } from "../src/serveurs";
 import { readSharedRow } from "../src/shared-server-row-schema";
 import { forgetStoredServerWarnings } from "../src/stored-server-schema";
-import { capturerJournal } from "./aides";
+import { capturerJournal, coffreSimule } from "./aides";
 
 const row = (over: Record<string, unknown>): Record<string, unknown> => ({
   id: 3,
@@ -72,5 +76,42 @@ describe("pool keys of real configurations", () => {
     const s = { type: "stdio", command: "npx srv", name: "n", filter_categories: ["b", "a"] };
     expect(makeKey(s)).toBe(makeKey({ ...s, filter_categories: ["a", "b"] }));
     expect(makeKey(s)).not.toBe(makeKey({ ...s, command: "npx other" }));
+  });
+});
+
+describe("updateShared on a row that cannot be read", () => {
+  it("keeps the row and its vault secret", async () => {
+    const sim = coffreSimule();
+    brancherCoffreMcp(sim.coffre);
+    try {
+      const secretId = await sim.coffre.ecrire(
+        {} as Base,
+        null,
+        "shared:3",
+        { auth: "t", headers: [], env: [] },
+        null,
+        {
+          userId: null,
+          username: null,
+        },
+      );
+      const unreadable = row({ id: 3, enabled: [1], secret_id: secretId });
+      const sql: string[] = [];
+      const base = {
+        ecriture: async (fn: (x: unknown) => Promise<boolean>) =>
+          fn({
+            get: async () => unreadable,
+            run: async (q: string) => {
+              sql.push(q);
+              return { changes: 1 };
+            },
+          }),
+      } as unknown as Base;
+      await updateShared(base, 3, { name: "renamed" }, { userId: null, username: null });
+      expect(sim.secrets.has(secretId)).toBe(true);
+      expect(sql.join(" ")).not.toMatch(/secret_id|auth_enc|headers_enc|env_enc/u);
+    } finally {
+      brancherCoffreMcp(null);
+    }
   });
 });

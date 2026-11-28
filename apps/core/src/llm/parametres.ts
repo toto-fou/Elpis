@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/parametres.ts — sampling effectif (props du modèle < profil de tâche < surcharge validée) et capacités lues sur `/props` (raisonnement, effort, raisonnement conservé). */
-import { quotePy, estDict, warnThrottled } from "@elpis/common";
+import { estDict, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { z } from "zod";
 
@@ -281,7 +281,7 @@ export async function getCachedProps(
   let props: unknown;
   if (modelId) {
     props = await llamaGet(
-      `/props?model=${quotePy(modelId, "")}${await probeSuffix(options.autoload ?? true)}`,
+      `/props?model=${encodeURIComponent(modelId)}${await probeSuffix(options.autoload ?? true)}`,
       3.0,
     );
     if (!hasFields(props)) props = await llamaGet("/props", 3.0);
@@ -361,7 +361,7 @@ export async function fetchRawProps(
 async function readRawProps(modelId: string | null | undefined, autoload: boolean): Promise<Dict> {
   try {
     let brut: unknown = modelId
-      ? await llamaGet(`/props?model=${quotePy(modelId, "")}${await probeSuffix(autoload)}`, 3.0)
+      ? await llamaGet(`/props?model=${encodeURIComponent(modelId)}${await probeSuffix(autoload)}`, 3.0)
       : null;
     if (!hasFields(brut)) brut = await llamaGet("/props", 3.0);
     if (!estDict(brut)) return {};

@@ -11,7 +11,6 @@ import {
   intPy,
   HttpError,
   nomTypePy,
-  quotePy,
   strPy,
   veritePy,
   warnThrottled,
@@ -599,7 +598,9 @@ async function proprietes(
   if (eng.profil.capacites.contexte === "modeles") return proprietesAnnoncees(eng, modelId);
   if (!eng.isBuiltin) {
     if (!eng.profil.capacites.props) throw new HttpError(404, "Propriétés indisponibles pour ce serveur");
-    const props = await llamaGet(`/props?model=${quotePy(modelId, "")}&autoload=false`, 5.0, { engine: eng });
+    const props = await llamaGet(`/props?model=${encodeURIComponent(modelId)}&autoload=false`, 5.0, {
+      engine: eng,
+    });
     if (!veritePy(props)) throw new HttpError(404, "Could not retrieve model properties");
     return props;
   }

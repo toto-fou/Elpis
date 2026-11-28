@@ -387,11 +387,6 @@
       "count": 3
     }
   },
-  "apps/core/src/git/fournisseurs.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/core/src/git/routes.ts": {
     "elpis/no-python-shim": {
       "count": 9
@@ -467,11 +462,6 @@
       "count": 2
     }
   },
-  "apps/core/src/llm/capacites.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/core/src/llm/client-http.ts": {
     "elpis/no-python-shim": {
       "count": 1
@@ -482,22 +472,7 @@
       "count": 5
     }
   },
-  "apps/core/src/llm/llama-http.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/core/src/llm/metriques-moteur.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/core/src/llm/modeles.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/core/src/llm/parametres.ts": {
     "elpis/no-python-shim": {
       "count": 1
     }
@@ -524,12 +499,7 @@
   },
   "apps/core/src/llm/routes.ts": {
     "elpis/no-python-shim": {
-      "count": 10
-    }
-  },
-  "apps/core/src/llm/sante.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
+      "count": 9
     }
   },
   "apps/core/src/loop/analyse-appels.ts": {

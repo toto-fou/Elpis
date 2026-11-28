@@ -2,7 +2,7 @@
 /** apps/core/src/llm/llama-http.ts — appels courts au serveur d'inférence (client d'administration partagé) : GET, POST, DELETE, routes par modèle d'un routeur. */
 import { setTimeout as attendre } from "node:timers/promises";
 
-import { quotePy, raisonAnnulation, estDict, bestEffort, warnThrottled, safeSlice } from "@elpis/common";
+import { raisonAnnulation, estDict, bestEffort, warnThrottled, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { journal } from "../journal";
@@ -104,7 +104,7 @@ async function routeToLoaded(path: string, engine?: EngineRef | null): Promise<s
   }
   if (!loaded) return null;
   const suffixe = caps.autoloadParam ? "&autoload=false" : "";
-  return `${path}?model=${quotePy(loaded, "")}${suffixe}`;
+  return `${path}?model=${encodeURIComponent(loaded)}${suffixe}`;
 }
 
 /** GET → JSON (`{"_raw": …}` s'il est illisible), `null` sur toute panne. */

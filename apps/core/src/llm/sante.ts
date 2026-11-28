@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/sante.ts — santé du serveur d'inférence : préflight de la cible, modèle chargé (cache 5 s), inventaire, métriques Prometheus. */
-import { estDict, quotePy, urlsplit, warnThrottled, decimalFromText } from "@elpis/common";
+import { estDict, urlsplit, warnThrottled, decimalFromText } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { journal } from "../journal";
@@ -195,7 +195,7 @@ export function routerMetricsPath(models: unknown): string | null {
   const entries = parseModelList(models);
   if (entries === null || !entries.some((m) => m.status !== undefined)) return "/metrics";
   const loaded = entries.find((m) => m.status?.value === "loaded");
-  return loaded === undefined ? null : `/metrics?model=${quotePy(loaded.id, "")}&autoload=false`;
+  return loaded === undefined ? null : `/metrics?model=${encodeURIComponent(loaded.id)}&autoload=false`;
 }
 
 /** Fenêtre annoncée par `/v1/models` (`max_model_len` de vLLM et SGLang) pour `modele`, sinon la première connue. */

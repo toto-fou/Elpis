@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/capacites.ts — capacités du llama-server intégré (`/props`, `/slots`) et mode d'ordonnancement effectif (`auto` re-sondé après un échec). */
-import { quotePy, estDict, bestEffort, warnThrottled } from "@elpis/common";
+import { estDict, bestEffort, warnThrottled } from "@elpis/common";
 import { config, liveConfigValue } from "@elpis/config";
 import type { Dict } from "@elpis/common";
 
@@ -120,7 +120,7 @@ export async function detectLlamaCapabilities(timeoutS = 3.0): Promise<Dict> {
         caps["loaded_model"] = charge;
         caps["slots_endpoint"] = await essayerSlots(
           client,
-          `${baseUrl}/slots?model=${quotePy(charge, "")}&autoload=false`,
+          `${baseUrl}/slots?model=${encodeURIComponent(charge)}&autoload=false`,
           headers,
         );
       } else caps["slots_pending"] = true;

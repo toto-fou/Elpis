@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/modeles.ts — fenêtre par slot, nombre de slots et slots occupés du serveur de la cible (caches du process à TTL) ; invalidation globale par registre. */
-import { quotePy, warnThrottled } from "@elpis/common";
+import { warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { envInt } from "@elpis/config";
 
@@ -44,7 +44,7 @@ export function extractNCtx(props: LlamaProps | null): number {
 }
 
 function cheminProps(modelId: string, suffixe: string): string {
-  return `/props?model=${quotePy(modelId, "")}${suffixe}`;
+  return `/props?model=${encodeURIComponent(modelId)}${suffixe}`;
 }
 
 /** Fenêtre d'une requête d'après le profil : `/props` de llama.cpp (par slot), `max_model_len` de vLLM et SGLang ; 0 = inconnue. */

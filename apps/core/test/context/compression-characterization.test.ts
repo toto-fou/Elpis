@@ -27,6 +27,7 @@ import {
   dropLeadingTurns,
   extractCompressionState,
   leadingTurnGroups,
+  stripSummaryMessages,
 } from "../../src/context/etat-compression";
 import { installerPortCompresseur } from "../../src/context/ports";
 import { corpsJsonSortant } from "../../src/llm/client-http";
@@ -205,6 +206,37 @@ describe("serialised text and ledger", () => {
       pin(`ser.${name}`, grouped(rows), EXPECTED[`ser.${name}`]);
     });
   }
+
+  it("an integer call id and its digits as the result id", async () => {
+    const h = list(
+      await decoded([
+        USER,
+        '{"role": "assistant", "content": null, "tool_calls": [{"id": 7, "type": "function", "function": {"name": "write_file", "arguments": "{\\"path\\": \\"b\\"}"}}]}',
+        '{"role": "tool", "tool_call_id": "7", "content": "{\\"ok\\": true}"}',
+      ]),
+    );
+    pin("mixedIds", [ser(h), ledger(h)], EXPECTED["mixedIds"]);
+  });
+
+  it("the turn split and the list without summary hold the original messages", async () => {
+    const h = list(
+      await decoded([
+        '{"role": "system", "content": "S"}',
+        `{"role": "system", "content": "${CARRIER}"}`,
+        USER,
+        '{"role": "assistant", "content": "a"}',
+        '{"role": "user", "content": "q2"}',
+        '{"role": "assistant", "content": "a2"}',
+      ]),
+    );
+    const [system, compressible, , recent] = splitByTurnIndex(h, 1, 0);
+    expect(system[0]).toBe(h[0]);
+    expect(compressible[0]).toBe(h[2]);
+    expect(recent.at(-1)).toBe(h[5]);
+    const stripped = stripSummaryMessages(h);
+    expect(stripped.length).toBe(5);
+    expect(stripped[1]).toBe(h[2]);
+  });
 
   it("an entry that is not an object", async () => {
     const values = await decoded(
@@ -514,128 +546,125 @@ const EXPECTED: Record<string, unknown> = {
     [["{}"], "[USER] q\n[ASSISTANT→TOOL] read_file({})\n[ASSISTANT→TOOL] write_file({}) ¦ [] ¦ [2,2,1]"],
     [
       ['{"a": 1}'],
-      "[USER] q\n[ASSISTANT→TOOL] read_file({'a': 1})\n[ASSISTANT→TOOL] write_file({'a': 1}) ¦ [] ¦ [2,2,1]",
+      '[USER] q\n[ASSISTANT→TOOL] read_file({"a":1})\n[ASSISTANT→TOOL] write_file({"a":1}) ¦ [] ¦ [2,2,1]',
     ],
   ],
   "ser.path": [
     [["absent"], "[USER] q\n[ASSISTANT→TOOL] write_file({}) ¦ [] ¦ [2,2,1]"],
     [
       ["null"],
-      "[USER] q\n[ASSISTANT→TOOL] write_file({'path': None, 'paths': None, 'name': None, 'repo': None}) ¦ [] ¦ [2,2,1]",
+      '[USER] q\n[ASSISTANT→TOOL] write_file({"path":null,"paths":null,"name":null,"repo":null}) ¦ [] ¦ [2,2,1]',
     ],
     [
       ['""'],
-      "[USER] q\n[ASSISTANT→TOOL] write_file({'path': '', 'paths': '', 'name': '', 'repo': ''}) ¦ [] ¦ [2,2,1]",
+      '[USER] q\n[ASSISTANT→TOOL] write_file({"path":"","paths":"","name":"","repo":""}) ¦ [] ¦ [2,2,1]',
     ],
     [
       ['"c1"'],
-      '[USER] q\n[ASSISTANT→TOOL] write_file(path=c1:c1 — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":"c1:c1","sizeChars":57,"ok":null}] ¦ [2,2,1]',
+      '[USER] q\n[ASSISTANT→TOOL] write_file(path=c1:c1 — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":"c1:c1","sizeChars":50,"ok":null}] ¦ [2,2,1]',
     ],
-    [
-      ["0"],
-      "[USER] q\n[ASSISTANT→TOOL] write_file({'path': 0, 'paths': 0, 'name': 0, 'repo': 0}) ¦ [] ¦ [2,2,1]",
-    ],
+    [["0"], '[USER] q\n[ASSISTANT→TOOL] write_file({"path":0,"paths":0,"name":0,"repo":0}) ¦ [] ¦ [2,2,1]'],
     [
       ["7"],
-      '[USER] q\n[ASSISTANT→TOOL] write_file(path=7:7 — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":"7:7","sizeChars":45,"ok":null}] ¦ [2,2,1]',
+      '[USER] q\n[ASSISTANT→TOOL] write_file(path=7:7 — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":"7:7","sizeChars":38,"ok":null}] ¦ [2,2,1]',
     ],
     [
       ["1.0"],
-      '[USER] q\n[ASSISTANT→TOOL] write_file(path=1.0:1.0 — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":"1.0:1.0","sizeChars":53,"ok":null}] ¦ [2,2,1]',
+      '[USER] q\n[ASSISTANT→TOOL] write_file(path=1.0:1.0 — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":"1.0:1.0","sizeChars":46,"ok":null}] ¦ [2,2,1]',
     ],
     [
       ["0.0"],
-      "[USER] q\n[ASSISTANT→TOOL] write_file({'path': 0.0, 'paths': 0.0, 'name': 0.0, 'repo': 0.0}) ¦ [] ¦ [2,2,1]",
+      '[USER] q\n[ASSISTANT→TOOL] write_file({"path":0.0,"paths":0.0,"name":0.0,"repo":0.0}) ¦ [] ¦ [2,2,1]',
     ],
     [
       ["2^64"],
-      '[USER] q\n[ASSISTANT→TOOL] write_file(path=18446744073709551616:18446744073709551616 — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":"18446744073709551616:18446744073709551616","sizeChars":121,"ok":null}] ¦ [2,2,1]',
+      '[USER] q\n[ASSISTANT→TOOL] write_file(path=18446744073709551616:18446744073709551616 — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":"18446744073709551616:18446744073709551616","sizeChars":114,"ok":null}] ¦ [2,2,1]',
     ],
     [
       ["NaN"],
-      '[USER] q\n[ASSISTANT→TOOL] write_file(path=nan:nan — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":"nan:nan","sizeChars":53,"ok":null}] ¦ [2,2,1]',
+      '[USER] q\n[ASSISTANT→TOOL] write_file(path=nan:nan — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":"nan:nan","sizeChars":50,"ok":null}] ¦ [2,2,1]',
     ],
     [
       ["true"],
-      '[USER] q\n[ASSISTANT→TOOL] write_file(path=True:True — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":"True:True","sizeChars":57,"ok":null}] ¦ [2,2,1]',
+      '[USER] q\n[ASSISTANT→TOOL] write_file(path=True:True — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":"True:True","sizeChars":50,"ok":null}] ¦ [2,2,1]',
     ],
     [
       ["false"],
-      "[USER] q\n[ASSISTANT→TOOL] write_file({'path': False, 'paths': False, 'name': False, 'repo': False}) ¦ [] ¦ [2,2,1]",
+      '[USER] q\n[ASSISTANT→TOOL] write_file({"path":false,"paths":false,"name":false,"repo":false}) ¦ [] ¦ [2,2,1]',
     ],
     [
       ["[]"],
-      "[USER] q\n[ASSISTANT→TOOL] write_file({'path': [], 'paths': [], 'name': [], 'repo': []}) ¦ [] ¦ [2,2,1]",
+      '[USER] q\n[ASSISTANT→TOOL] write_file({"path":[],"paths":[],"name":[],"repo":[]}) ¦ [] ¦ [2,2,1]',
     ],
     [
       ['["c1"]'],
-      '[USER] q\n[ASSISTANT→TOOL] write_file(path=[\'c1\']:[\'c1\'] — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":"[\'c1\']:[\'c1\']","sizeChars":65,"ok":null}] ¦ [2,2,1]',
+      '[USER] q\n[ASSISTANT→TOOL] write_file(path=[\'c1\']:[\'c1\'] — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":"[\'c1\']:[\'c1\']","sizeChars":58,"ok":null}] ¦ [2,2,1]',
     ],
     [
       ["{}"],
-      "[USER] q\n[ASSISTANT→TOOL] write_file({'path': {}, 'paths': {}, 'name': {}, 'repo': {}}) ¦ [] ¦ [2,2,1]",
+      '[USER] q\n[ASSISTANT→TOOL] write_file({"path":{},"paths":{},"name":{},"repo":{}}) ¦ [] ¦ [2,2,1]',
     ],
     [
       ['{"a": 1}'],
-      '[USER] q\n[ASSISTANT→TOOL] write_file(path={\'a\': 1}:{\'a\': 1} — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":"{\'a\': 1}:{\'a\': 1}","sizeChars":73,"ok":null}] ¦ [2,2,1]',
+      '[USER] q\n[ASSISTANT→TOOL] write_file(path={\'a\': 1}:{\'a\': 1} — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":"{\'a\': 1}:{\'a\': 1}","sizeChars":62,"ok":null}] ¦ [2,2,1]',
     ],
   ],
   "ser.pathList": [
     [
       ["absent"],
-      '[USER] q\n[ASSISTANT→TOOL] write_file(path=b — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":"b","sizeChars":16,"ok":null}] ¦ [2,2,1]',
+      '[USER] q\n[ASSISTANT→TOOL] write_file(path=b — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":"b","sizeChars":15,"ok":null}] ¦ [2,2,1]',
     ],
     [
       ["null"],
-      '[USER] q\n[ASSISTANT→TOOL] write_file(path= (+1) — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":" (+1)","sizeChars":22,"ok":null}] ¦ [2,2,1]',
-    ],
-    [
-      ['""', "[]", "{}"],
       '[USER] q\n[ASSISTANT→TOOL] write_file(path= (+1) — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":" (+1)","sizeChars":20,"ok":null}] ¦ [2,2,1]',
     ],
     [
+      ['""', "[]", "{}"],
+      '[USER] q\n[ASSISTANT→TOOL] write_file(path= (+1) — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":" (+1)","sizeChars":18,"ok":null}] ¦ [2,2,1]',
+    ],
+    [
       ['"c1"'],
-      '[USER] q\n[ASSISTANT→TOOL] write_file(path=c1 (+1) — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":"c1 (+1)","sizeChars":22,"ok":null}] ¦ [2,2,1]',
+      '[USER] q\n[ASSISTANT→TOOL] write_file(path=c1 (+1) — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":"c1 (+1)","sizeChars":20,"ok":null}] ¦ [2,2,1]',
     ],
     [
       ["0"],
-      '[USER] q\n[ASSISTANT→TOOL] write_file(path= (+1) — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":" (+1)","sizeChars":19,"ok":null}] ¦ [2,2,1]',
+      '[USER] q\n[ASSISTANT→TOOL] write_file(path= (+1) — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":" (+1)","sizeChars":17,"ok":null}] ¦ [2,2,1]',
     ],
     [
       ["7"],
-      '[USER] q\n[ASSISTANT→TOOL] write_file(path=7 (+1) — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":"7 (+1)","sizeChars":19,"ok":null}] ¦ [2,2,1]',
+      '[USER] q\n[ASSISTANT→TOOL] write_file(path=7 (+1) — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":"7 (+1)","sizeChars":17,"ok":null}] ¦ [2,2,1]',
     ],
     [
       ["1.0"],
-      '[USER] q\n[ASSISTANT→TOOL] write_file(path=1.0 (+1) — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":"1.0 (+1)","sizeChars":21,"ok":null}] ¦ [2,2,1]',
+      '[USER] q\n[ASSISTANT→TOOL] write_file(path=1.0 (+1) — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":"1.0 (+1)","sizeChars":19,"ok":null}] ¦ [2,2,1]',
     ],
     [
       ["0.0"],
-      '[USER] q\n[ASSISTANT→TOOL] write_file(path= (+1) — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":" (+1)","sizeChars":21,"ok":null}] ¦ [2,2,1]',
+      '[USER] q\n[ASSISTANT→TOOL] write_file(path= (+1) — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":" (+1)","sizeChars":19,"ok":null}] ¦ [2,2,1]',
     ],
     [
       ["2^64"],
-      '[USER] q\n[ASSISTANT→TOOL] write_file(path=18446744073709551616 (+1) — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":"18446744073709551616 (+1)","sizeChars":38,"ok":null}] ¦ [2,2,1]',
+      '[USER] q\n[ASSISTANT→TOOL] write_file(path=18446744073709551616 (+1) — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":"18446744073709551616 (+1)","sizeChars":36,"ok":null}] ¦ [2,2,1]',
     ],
     [
       ["NaN"],
-      '[USER] q\n[ASSISTANT→TOOL] write_file(path=nan (+1) — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":"nan (+1)","sizeChars":21,"ok":null}] ¦ [2,2,1]',
+      '[USER] q\n[ASSISTANT→TOOL] write_file(path=nan (+1) — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":"nan (+1)","sizeChars":20,"ok":null}] ¦ [2,2,1]',
     ],
     [
       ["true"],
-      '[USER] q\n[ASSISTANT→TOOL] write_file(path=True (+1) — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":"True (+1)","sizeChars":22,"ok":null}] ¦ [2,2,1]',
+      '[USER] q\n[ASSISTANT→TOOL] write_file(path=True (+1) — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":"True (+1)","sizeChars":20,"ok":null}] ¦ [2,2,1]',
     ],
     [
       ["false"],
-      '[USER] q\n[ASSISTANT→TOOL] write_file(path= (+1) — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":" (+1)","sizeChars":23,"ok":null}] ¦ [2,2,1]',
+      '[USER] q\n[ASSISTANT→TOOL] write_file(path= (+1) — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":" (+1)","sizeChars":21,"ok":null}] ¦ [2,2,1]',
     ],
     [
       ['["c1"]'],
-      '[USER] q\n[ASSISTANT→TOOL] write_file(path=[\'c1\'] (+1) — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":"[\'c1\'] (+1)","sizeChars":24,"ok":null}] ¦ [2,2,1]',
+      '[USER] q\n[ASSISTANT→TOOL] write_file(path=[\'c1\'] (+1) — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":"[\'c1\'] (+1)","sizeChars":22,"ok":null}] ¦ [2,2,1]',
     ],
     [
       ['{"a": 1}'],
-      '[USER] q\n[ASSISTANT→TOOL] write_file(path={\'a\': 1} (+1) — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":"{\'a\': 1} (+1)","sizeChars":26,"ok":null}] ¦ [2,2,1]',
+      '[USER] q\n[ASSISTANT→TOOL] write_file(path={\'a\': 1} (+1) — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":"{\'a\': 1} (+1)","sizeChars":23,"ok":null}] ¦ [2,2,1]',
     ],
   ],
   "ser.toolName": [
@@ -720,6 +749,10 @@ const EXPECTED: Record<string, unknown> = {
       ['["c1"]'],
       "[USER] q\n[ASSISTANT→TOOL] read_file({})\n[TOOL:read_file] r\n[ASSISTANT→TOOL] ?()\n[ASSISTANT] a\n[USER] q2 ¦ [] ¦ [4,4,4]",
     ],
+  ],
+  mixedIds: [
+    '[USER] q\n[ASSISTANT→TOOL] write_file(path=b — arguments 13 chars omitted, see ARTIFACTS v=1)\n[TOOL:write_file] {"ok": true}',
+    '[{"op":"write_file","path":"b","sizeChars":13,"ok":true}]',
   ],
   entry: [
     [
@@ -1042,11 +1075,11 @@ const EXPECTED: Record<string, unknown> = {
     ],
   ],
   writer: {
-    serialised: "3abc14125f1d96f2",
+    serialised: "161a43e84b670231",
     ledger:
-      '[{"op":"write_file","path":"b.txt","sizeChars":33,"ok":true},{"op":"write_file","path":"f0.txt","sizeChars":37,"ok":true},{"op":"write_file","path":"f1.txt","sizeChars":37,"ok":true},{"op":"write_file","path":"f2.txt","sizeChars":37,"ok":true},{"op":"write_file","path":"f3.txt","sizeChars":37,"ok":true},{"op":"write_file","path":"f4.txt","sizeChars":37,"ok":true},{"op":"write_file","path":"f5.txt","sizeChars":37,"ok":true}]',
+      '[{"op":"write_file","path":"b.txt","sizeChars":30,"ok":true},{"op":"write_file","path":"f0.txt","sizeChars":37,"ok":true},{"op":"write_file","path":"f1.txt","sizeChars":37,"ok":true},{"op":"write_file","path":"f2.txt","sizeChars":37,"ok":true},{"op":"write_file","path":"f3.txt","sizeChars":37,"ok":true},{"op":"write_file","path":"f4.txt","sizeChars":37,"ok":true},{"op":"write_file","path":"f5.txt","sizeChars":37,"ok":true}]',
     result:
-      'f317795f7295ac4e ¦ 2b39ff5c587e19de ¦ {"compressed":true,"turns_compressed":11,"messages_before":31,"messages_after":10,"chars_before":2859,"chars_after":1498,"tokens_before":6225,"tokens_after":1638,"tokens_saved":4587,"tokens_estimated":false,"ratio":0.524,"had_previous_summary":false,"summary_coerced":false,"model_used":"m","path":"self","duration_ms":0,"ledger_block":"[ARTIFACTS v=1]\\n- write_file b.txt (33 chars, ok)\\n- write_file f0.txt (37 chars, ok)\\n- write_file f1.txt (37 chars, ok)\\n- write_file f2.txt (37 chars, ok)\\n- write_file f3.txt (37 chars, ok)\\n[/ARTIFACTS]","target_after_tokens":0,"target_reached":true,"zone_tokens":0,"defer_retry":false,"round":1,"max_rounds":3,"new_state":{"round":1,"covered_turns":11,"summary_xml":"## Context\\nThe user asked six questions; files f0 to f5 were written.\\n## Next\\nNothing.","turns_compressed":11,"ledger_block":"[ARTIFACTS v=1]\\n- write_file b.txt (33 chars, ok)\\n- write_file f0.txt (37 chars, ok)\\n- write_file f1.txt (37 chars, ok)\\n- write_file f2.txt (37 chars, ok)\\n- write_file f3.txt (37 chars, ok)\\n[/ARTIFACTS]"}} ¦ eaf8431a8f213e18',
+      'c8dd574698c2704b ¦ 7148b90a1ccd6df7 ¦ {"compressed":true,"turns_compressed":11,"messages_before":31,"messages_after":10,"chars_before":2707,"chars_after":1498,"tokens_before":6225,"tokens_after":1638,"tokens_saved":4587,"tokens_estimated":false,"ratio":0.553,"had_previous_summary":false,"summary_coerced":false,"model_used":"m","path":"self","duration_ms":0,"ledger_block":"[ARTIFACTS v=1]\\n- write_file b.txt (30 chars, ok)\\n- write_file f0.txt (37 chars, ok)\\n- write_file f1.txt (37 chars, ok)\\n- write_file f2.txt (37 chars, ok)\\n- write_file f3.txt (37 chars, ok)\\n[/ARTIFACTS]","target_after_tokens":0,"target_reached":true,"zone_tokens":0,"defer_retry":false,"round":1,"max_rounds":3,"new_state":{"round":1,"covered_turns":11,"summary_xml":"## Context\\nThe user asked six questions; files f0 to f5 were written.\\n## Next\\nNothing.","turns_compressed":11,"ledger_block":"[ARTIFACTS v=1]\\n- write_file b.txt (30 chars, ok)\\n- write_file f0.txt (37 chars, ok)\\n- write_file f1.txt (37 chars, ok)\\n- write_file f2.txt (37 chars, ok)\\n- write_file f3.txt (37 chars, ok)\\n[/ARTIFACTS]"}} ¦ 8ccf8fdad223cc88',
   },
   prevState: [
     [
@@ -1069,7 +1102,7 @@ const EXPECTED: Record<string, unknown> = {
         'applied_drop_turns={"a": 1}',
         "covered_turns=absent",
       ],
-      '{"compressed":true,"turns_compressed":11,"messages_before":31,"messages_after":10,"chars_before":2859,"chars_after":1498,"tokens_before":6225,"tokens_after":1638,"tokens_saved":4587,"tokens_estimated":false,"ratio":0.524,"had_previous_summary":false,"summary_coerced":false,"model_used":"m","path":"self","duration_ms":0,"ledger_block":"[ARTIFACTS v=1]\\n- write_file b.txt (33 chars, ok)\\n- write_file f0.txt (37 chars, ok)\\n- write_file f1.txt (37 chars, ok)\\n- write_file f2.txt (37 chars, ok)\\n- write_file f3.txt (37 chars, ok)\\n[/ARTIFACTS]","target_after_tokens":0,"target_reached":true,"zone_tokens":0,"defer_retry":false,"round":1,"max_rounds":3,"new_state":{"round":1,"covered_turns":11,"summary_xml":"## Context\\nThe user asked six questions; files f0 to f5 were written.\\n## Next\\nNothing.","turns_compressed":11,"ledger_block":"[ARTIFACTS v=1]\\n- write_file b.txt (33 chars, ok)\\n- write_file f0.txt (37 chars, ok)\\n- write_file f1.txt (37 chars, ok)\\n- write_file f2.txt (37 chars, ok)\\n- write_file f3.txt (37 chars, ok)\\n[/ARTIFACTS]"}}',
+      '{"compressed":true,"turns_compressed":11,"messages_before":31,"messages_after":10,"chars_before":2707,"chars_after":1498,"tokens_before":6225,"tokens_after":1638,"tokens_saved":4587,"tokens_estimated":false,"ratio":0.553,"had_previous_summary":false,"summary_coerced":false,"model_used":"m","path":"self","duration_ms":0,"ledger_block":"[ARTIFACTS v=1]\\n- write_file b.txt (30 chars, ok)\\n- write_file f0.txt (37 chars, ok)\\n- write_file f1.txt (37 chars, ok)\\n- write_file f2.txt (37 chars, ok)\\n- write_file f3.txt (37 chars, ok)\\n[/ARTIFACTS]","target_after_tokens":0,"target_reached":true,"zone_tokens":0,"defer_retry":false,"round":1,"max_rounds":3,"new_state":{"round":1,"covered_turns":11,"summary_xml":"## Context\\nThe user asked six questions; files f0 to f5 were written.\\n## Next\\nNothing.","turns_compressed":11,"ledger_block":"[ARTIFACTS v=1]\\n- write_file b.txt (30 chars, ok)\\n- write_file f0.txt (37 chars, ok)\\n- write_file f1.txt (37 chars, ok)\\n- write_file f2.txt (37 chars, ok)\\n- write_file f3.txt (37 chars, ok)\\n[/ARTIFACTS]"}}',
     ],
     [
       [
@@ -1103,12 +1136,12 @@ const EXPECTED: Record<string, unknown> = {
         "covered_turns={}",
         'covered_turns={"a": 1}',
       ],
-      '{"compressed":true,"turns_compressed":11,"messages_before":31,"messages_after":10,"chars_before":2859,"chars_after":1498,"tokens_before":6225,"tokens_after":1638,"tokens_saved":4587,"tokens_estimated":false,"ratio":0.524,"had_previous_summary":false,"summary_coerced":false,"model_used":"m","path":"self","duration_ms":0,"ledger_block":"[ARTIFACTS v=1]\\n- write_file b.txt (33 chars, ok)\\n- write_file f0.txt (37 chars, ok)\\n- write_file f1.txt (37 chars, ok)\\n- write_file f2.txt (37 chars, ok)\\n- write_file f3.txt (37 chars, ok)\\n[/ARTIFACTS]","target_after_tokens":0,"target_reached":true,"zone_tokens":0,"defer_retry":false,"round":1,"max_rounds":3,"new_state":{"round":1,"covered_turns":13,"summary_xml":"## Context\\nThe user asked six questions; files f0 to f5 were written.\\n## Next\\nNothing.","turns_compressed":11,"ledger_block":"[ARTIFACTS v=1]\\n- write_file b.txt (33 chars, ok)\\n- write_file f0.txt (37 chars, ok)\\n- write_file f1.txt (37 chars, ok)\\n- write_file f2.txt (37 chars, ok)\\n- write_file f3.txt (37 chars, ok)\\n[/ARTIFACTS]"}}',
+      '{"compressed":true,"turns_compressed":11,"messages_before":31,"messages_after":10,"chars_before":2707,"chars_after":1498,"tokens_before":6225,"tokens_after":1638,"tokens_saved":4587,"tokens_estimated":false,"ratio":0.553,"had_previous_summary":false,"summary_coerced":false,"model_used":"m","path":"self","duration_ms":0,"ledger_block":"[ARTIFACTS v=1]\\n- write_file b.txt (30 chars, ok)\\n- write_file f0.txt (37 chars, ok)\\n- write_file f1.txt (37 chars, ok)\\n- write_file f2.txt (37 chars, ok)\\n- write_file f3.txt (37 chars, ok)\\n[/ARTIFACTS]","target_after_tokens":0,"target_reached":true,"zone_tokens":0,"defer_retry":false,"round":1,"max_rounds":3,"new_state":{"round":1,"covered_turns":13,"summary_xml":"## Context\\nThe user asked six questions; files f0 to f5 were written.\\n## Next\\nNothing.","turns_compressed":11,"ledger_block":"[ARTIFACTS v=1]\\n- write_file b.txt (30 chars, ok)\\n- write_file f0.txt (37 chars, ok)\\n- write_file f1.txt (37 chars, ok)\\n- write_file f2.txt (37 chars, ok)\\n- write_file f3.txt (37 chars, ok)\\n[/ARTIFACTS]"}}',
     ],
     [["round=7"], '{"compressed":false,"reason":"max_rounds_reached","round":7,"max":3}'],
     [
       ["applied_drop_turns=7"],
-      '{"compressed":true,"turns_compressed":11,"messages_before":31,"messages_after":10,"chars_before":2859,"chars_after":1498,"tokens_before":6225,"tokens_after":1638,"tokens_saved":4587,"tokens_estimated":false,"ratio":0.524,"had_previous_summary":false,"summary_coerced":false,"model_used":"m","path":"self","duration_ms":0,"ledger_block":"[ARTIFACTS v=1]\\n- write_file b.txt (33 chars, ok)\\n- write_file f0.txt (37 chars, ok)\\n- write_file f1.txt (37 chars, ok)\\n- write_file f2.txt (37 chars, ok)\\n- write_file f3.txt (37 chars, ok)\\n[/ARTIFACTS]","target_after_tokens":0,"target_reached":true,"zone_tokens":0,"defer_retry":false,"round":1,"max_rounds":3,"new_state":{"round":1,"covered_turns":18,"summary_xml":"## Context\\nThe user asked six questions; files f0 to f5 were written.\\n## Next\\nNothing.","turns_compressed":11,"ledger_block":"[ARTIFACTS v=1]\\n- write_file b.txt (33 chars, ok)\\n- write_file f0.txt (37 chars, ok)\\n- write_file f1.txt (37 chars, ok)\\n- write_file f2.txt (37 chars, ok)\\n- write_file f3.txt (37 chars, ok)\\n[/ARTIFACTS]"}}',
+      '{"compressed":true,"turns_compressed":11,"messages_before":31,"messages_after":10,"chars_before":2707,"chars_after":1498,"tokens_before":6225,"tokens_after":1638,"tokens_saved":4587,"tokens_estimated":false,"ratio":0.553,"had_previous_summary":false,"summary_coerced":false,"model_used":"m","path":"self","duration_ms":0,"ledger_block":"[ARTIFACTS v=1]\\n- write_file b.txt (30 chars, ok)\\n- write_file f0.txt (37 chars, ok)\\n- write_file f1.txt (37 chars, ok)\\n- write_file f2.txt (37 chars, ok)\\n- write_file f3.txt (37 chars, ok)\\n[/ARTIFACTS]","target_after_tokens":0,"target_reached":true,"zone_tokens":0,"defer_retry":false,"round":1,"max_rounds":3,"new_state":{"round":1,"covered_turns":18,"summary_xml":"## Context\\nThe user asked six questions; files f0 to f5 were written.\\n## Next\\nNothing.","turns_compressed":11,"ledger_block":"[ARTIFACTS v=1]\\n- write_file b.txt (30 chars, ok)\\n- write_file f0.txt (37 chars, ok)\\n- write_file f1.txt (37 chars, ok)\\n- write_file f2.txt (37 chars, ok)\\n- write_file f3.txt (37 chars, ok)\\n[/ARTIFACTS]"}}',
     ],
   ],
   reply: [

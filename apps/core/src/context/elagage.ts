@@ -36,6 +36,7 @@ import {
   callFunction,
   callId,
   callName,
+  callsOf,
   callType,
   contentParts,
   hasFlag,
@@ -354,9 +355,8 @@ export class AppelsParId {
   private readonly appels = new Map<string, unknown>();
 
   noter(m: unknown): void {
-    const calls = roleOf(m) === "assistant" ? toolCallsOf(m) : null;
-    if (!Array.isArray(calls)) return;
-    for (const tc of calls) {
+    if (roleOf(m) !== "assistant") return;
+    for (const tc of callsOf(m)) {
       const id = callId(tc);
       if (id !== null) this.appels.set(id, tc);
     }

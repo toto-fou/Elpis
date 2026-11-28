@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/context/compression/serialiseur.ts — entrée du résumeur (budget dérivé du n_ctx) et registre déterministe des fichiers touchés. */
-import { reprPy, strPy, veritePy, BLANC_PY, estDict, lire, splitlinesPy, safeSlice } from "@elpis/common";
+import { strPy, veritePy, BLANC_PY, estDict, lire, splitlinesPy, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { resultIsError } from "../../loop/contrat-resultat";
@@ -11,6 +11,7 @@ import {
   callFunction,
   callId,
   callName,
+  callsOf,
   contentParts,
   isImagePart,
   isTextPart,
@@ -19,7 +20,6 @@ import {
   resultName,
   roleOf,
   textContent,
-  toolCallsOf,
 } from "../history-message";
 import { tokensToChars } from "../tokens";
 
@@ -111,10 +111,13 @@ export function renderEntry(e: ArtifactEntry): string {
   return `- ${e.op} ${e.path} (${e.sizeChars} chars, ${status})`;
 }
 
-/** Arguments of a call as the summariser reads them: the JSON text, or the Python spelling of an object (older histories); `""` without arguments. */
+const rawJson = Reflect.get(JSON, "rawJSON") as (text: string) => unknown;
+
+/** Arguments of a call as the summariser reads them: the JSON text, or an object (older histories) written as JSON (integers beyond 2^53 and floats as stored); `""` without arguments. */
 function argumentsText(args: string | Dict | null): string {
   if (args === null) return "";
-  return typeof args === "string" ? args : reprPy(args);
+  if (typeof args === "string") return args;
+  return JSON.stringify(args, (_key, v: unknown) => (typeof v === "bigint" ? rawJson(v.toString()) : v));
 }
 
 /** Appels mutants à chemin extractible des tours à résumer, statut tiré du résultat apparié (inconnu si illisible). */
@@ -134,9 +137,8 @@ export function extractArtifactLedger(messages: readonly unknown[]): ArtifactEnt
   };
   const entries: ArtifactEntry[] = [];
   for (const m of messages) {
-    const calls = roleOf(m) === "assistant" ? toolCallsOf(m) : null;
-    if (!Array.isArray(calls)) continue;
-    for (const tc of calls) {
+    if (roleOf(m) !== "assistant") continue;
+    for (const tc of callsOf(m)) {
       const name = callName(tc);
       if (name === null || !toolTraits(name).mutates) continue;
       const args = callArguments(tc);
@@ -235,9 +237,8 @@ function shownName(tc: unknown): string {
 function serializeCapped(messages: readonly Dict[], maxCharsPerMsg: number, argsMaxChars: number): string {
   const nameById = new Map<string, string>();
   for (const m of messages) {
-    const calls = roleOf(m) === "assistant" ? toolCallsOf(m) : null;
-    if (!Array.isArray(calls)) continue;
-    for (const tc of calls) {
+    if (roleOf(m) !== "assistant") continue;
+    for (const tc of callsOf(m)) {
       const id = callId(tc);
       const name = callName(tc);
       if (id !== null && name !== null) nameById.set(id, name);
@@ -254,8 +255,8 @@ function serializeCapped(messages: readonly Dict[], maxCharsPerMsg: number, args
     }
     if (role === "user") lines.push(`[USER] ${content}`);
     else if (role === "assistant") {
-      const calls = toolCallsOf(m);
-      if (Array.isArray(calls)) {
+      const calls = callsOf(m);
+      if (calls.length) {
         for (const tc of calls) {
           const name = shownName(tc);
           const raw = callArguments(tc);

@@ -18,7 +18,7 @@ type Instance = Record<string, number>;
 interface Vecteurs {
   budgets: { brut: Record<string, unknown>; valeurs: Record<string, number>; calculs: unknown[][] }[];
   clamps: { valeur: unknown; pct: Resultat; tokens: Resultat; max_rounds: Resultat }[];
-  runs: [unknown, number | null, number][];
+  runs: [number | null, number | null, number][];
   seuils: { pct: number; tokens: number; mode: string; is_set: boolean; cibles: [number, number][] }[];
   resolution: {
     instance: Instance;

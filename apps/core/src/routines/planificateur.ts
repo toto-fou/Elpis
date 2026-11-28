@@ -17,7 +17,6 @@ import {
   CancelledError,
   cleHashPy,
   dormirMs,
-  entierOuNulPy,
   ErreurPython,
   estDict,
   estErreurAnnulation,
@@ -25,7 +24,6 @@ import {
   floatPy,
   intPy,
   iterExige,
-  lire,
   ouPy,
   reprPy,
   strPy,
@@ -82,6 +80,7 @@ import {
   reconcileOrphans,
   routineNotificationTitle,
 } from "./magasin";
+import type { Routine } from "./rows-schema";
 import { RAISON_PEREMPTION, signalerPeremption } from "./peremption";
 import { dansPorteeRoutine } from "./ports";
 
@@ -185,12 +184,9 @@ export function filesWritten(events: unknown): string[] {
 }
 
 /** Politique `notify_on` : `all` (défaut, valeur inconnue comprise), `error` (échecs seulement), `none`. */
-export function notifyWanted(routine: Dict, ok: boolean): boolean {
-  const mode = strPy(veritePy(lire(routine, "notify_on")) ? lire(routine, "notify_on") : "all")
-    .trim()
-    .toLowerCase();
-  if (mode === "none") return false;
-  if (mode === "error") return !ok;
+export function notifyWanted(routine: Pick<Routine, "notify_on">, ok: boolean): boolean {
+  if (routine.notify_on === "none") return false;
+  if (routine.notify_on === "error") return !ok;
   return true;
 }
 
@@ -372,17 +368,6 @@ interface RunActif {
   fini: Promise<void>;
 }
 
-/** `owner_user_id` d'une routine ; 0 si illisible (le run lui-même échoue plus loin sur cette valeur). */
-function proprietaire(routine: Dict): number {
-  return (
-    bestEffort(
-      "[routines] read run owner",
-      () => intPy(routine["owner_user_id"]),
-      (e) => e instanceof ErreurPython,
-    ) ?? 0
-  );
-}
-
 /** Planificateur d'un process : un seul leader évalue les crons ; tout process lance les runs qu'on lui demande (run-now, webhook, chaîne). */
 export class Planificateur {
   private readonly base: Base;
@@ -457,7 +442,7 @@ export class Planificateur {
           });
         }
         derniere = cle;
-        let routines: Dict[];
+        let routines: Routine[];
         try {
           routines = await listEnabledRoutines(this.base);
         } catch (e) {
@@ -474,7 +459,7 @@ export class Planificateur {
 
   /** `_evaluate_due_routines` : cron, prise atomique de la minute, santé du moteur intégré (routines sans connecteur, une sonde par tick au plus), lancement. */
   async evaluer(
-    routines: readonly Dict[],
+    routines: readonly Routine[],
     maintenant: Date,
     cle: string,
     signal?: AbortSignal,
@@ -483,21 +468,21 @@ export class Planificateur {
     for (const r of routines) {
       if (signal?.aborted) return;
       try {
-        if (!cronMatches(strPy(ouPy(r["cron_expr"], "")), maintenant)) continue;
-        if (!(await claimMinuteFire(this.base, intPy(r["id"]), cle))) continue;
-        const integre = !veritePy(r["connector_id"]);
+        if (!cronMatches(r.cron_expr, maintenant)) continue;
+        if (!(await claimMinuteFire(this.base, r.id, cle))) continue;
+        const integre = r.connector_id === null;
         if (integre) llmUp ??= await this.sonde();
         if (integre && llmUp === false) {
-          await insertSkippedRun(this.base, intPy(r["id"]), intPy(r["owner_user_id"]), {
+          await insertSkippedRun(this.base, r.id, r.owner_user_id, {
             trigger: "schedule",
             reason: "LLM injoignable au déclenchement (démarrage en cours ?)",
           });
-          log.info(`[ROUTINES] SKIP routine=${strPy(r["id"])} : LLM injoignable`);
+          log.info(`[ROUTINES] SKIP routine=${r.id} : LLM injoignable`);
           continue;
         }
         await this.lancerRun(r, { trigger: "schedule" });
       } catch (e) {
-        log.warn(`[ROUTINES] évaluation routine ${strPy(r["id"])} échouée : ${texte(e)}`);
+        log.warn(`[ROUTINES] évaluation routine ${r.id} échouée : ${texte(e)}`);
       }
     }
   }
@@ -513,9 +498,9 @@ export class Planificateur {
   }
 
   /** `launch_run` : admission atomique (plafond du compte, garde anti-chevauchement) puis run dans ce process ; `null` = run `skipped` journalisé. */
-  async lancerRun(routine: Dict, o: Lancement): Promise<number | null> {
-    const uid = intPy(routine["owner_user_id"]);
-    const rid = intPy(routine["id"]);
+  async lancerRun(routine: Routine, o: Lancement): Promise<number | null> {
+    const uid = routine.owner_user_id;
+    const rid = routine.id;
     const acces = await ligneAcces(this.base, uid);
     if (
       o.trigger !== "manual" &&
@@ -552,7 +537,7 @@ export class Planificateur {
       await bestEffort("[routines] record skipped run (admission refused)", () =>
         insertSkippedRun(this.base, rid, uid, { trigger: o.trigger, reason: raison }),
       );
-      log.info(`[ROUTINES] SKIP routine=${strPy(routine["id"])} user=${uid} (${raison})`);
+      log.info(`[ROUTINES] SKIP routine=${rid} user=${uid} (${raison})`);
       return null;
     }
     const entree: RunActif = {
@@ -640,9 +625,14 @@ export class Planificateur {
   }
 
   /** `_execute_routine_run_mesure` : le run dans sa portée d'exécution, statut final relu en base. */
-  private async executerMesure(routine: Dict, runId: number, o: Lancement, entree: RunActif): Promise<void> {
-    const rid = intPy(routine["id"]);
-    const uid = intPy(routine["owner_user_id"]);
+  private async executerMesure(
+    routine: Routine,
+    runId: number,
+    o: Lancement,
+    entree: RunActif,
+  ): Promise<void> {
+    const rid = routine.id;
+    const uid = routine.owner_user_id;
     let moteur = BUILTIN_KEY;
     await dansPorteeRoutine(
       {
@@ -650,7 +640,7 @@ export class Planificateur {
         userId: uid,
         routineId: rid,
         chatId: runChatKey(rid, runId),
-        model: strPy(ouPy(routine["model"], "")),
+        model: routine.model ?? "",
       },
       () =>
         this.executerRun(routine, runId, {
@@ -663,7 +653,7 @@ export class Planificateur {
       async () => {
         try {
           const ligne = await getRun(this.base, runId, uid);
-          const statut = ligne === null ? "" : strPy(ligne["status"]);
+          const statut = ligne === null ? "" : ligne.status;
           return { statut: STATUTS_FIN.has(statut) ? statut : null, moteur };
         } catch (e) {
           log.debug(`[ROUTINES] issue du run ${runId} non relue (${texte(e)})`);
@@ -675,7 +665,7 @@ export class Planificateur {
 
   /** `execute_routine_run` : un run en headless puis son bilan ; une annulation remonte après journalisation (arrêt utilisateur = `cancelled`). */
   async executerRun(
-    routineDemandee: Dict,
+    routineDemandee: Routine,
     runId: number,
     o: Partial<Lancement> & { entree?: RunActif; surMoteur?: (cle: string) => void } = {},
   ): Promise<void> {
@@ -683,7 +673,7 @@ export class Planificateur {
     const ms = (): number => Math.trunc((Date.now() / 1000 - t0) * 1000);
     const chainDepth = o.chainDepth ?? 0;
     const entree = o.entree ?? {
-      uid: proprietaire(routineDemandee),
+      uid: routineDemandee.owner_user_id,
       controleur: new AbortController(),
       enregistre: false,
       termine: false,
@@ -696,7 +686,7 @@ export class Planificateur {
     let cle: string | null = null;
     const battement = new AbortController();
     try {
-      uid = intPy(routine["owner_user_id"]);
+      uid = routine.owner_user_id;
       const compte = uid;
       const username = await getUsernameById(this.base, compte);
       verifier();
@@ -704,7 +694,7 @@ export class Planificateur {
         await markRunError(this.base, runId, { error: "utilisateur introuvable", durationMs: ms() });
         return;
       }
-      const fraiche = await getRoutineInternal(this.base, intPy(routine["id"]));
+      const fraiche = await getRoutineInternal(this.base, routine.id);
       verifier();
       if (fraiche === null) {
         await markRunSkipped(this.base, runId, {
@@ -713,7 +703,7 @@ export class Planificateur {
         });
         return;
       }
-      if (!veritePy(fraiche["enabled"])) {
+      if (!fraiche.enabled) {
         await markRunSkipped(this.base, runId, {
           reason: "routine désactivée avant démarrage",
           durationMs: ms(),
@@ -751,13 +741,13 @@ export class Planificateur {
       }
       const mcpConfigs = await rehydrateMcpSecrets(
         this.base,
-        routine["mcp_snapshot"] ?? [],
+        routine.mcp_snapshot,
         reglages,
         enConfiance,
         compte,
       );
       verifier();
-      const connId = veritePy(routine["connector_id"]) ? routine["connector_id"] : null;
+      const connId = routine.connector_id;
       let autorise = true;
       try {
         autorise = await canUseEngine(
@@ -779,11 +769,7 @@ export class Planificateur {
         });
         return;
       }
-      let model: string | null = veritePy(routine["model"])
-        ? strPy(routine["model"])
-        : connId !== null
-          ? null
-          : config.LLAMA_MODEL;
+      let model: string | null = routine.model ? routine.model : connId !== null ? null : config.LLAMA_MODEL;
       let cible: LlmTarget | null = null;
       if (connId !== null) {
         try {
@@ -802,22 +788,22 @@ export class Planificateur {
       const suite = async (): Promise<void> => {
         o.surMoteur?.(currentEngine().key);
         const messages: Dict[] = [];
-        if (veritePy(routine["system_prompt"]))
+        if (routine.system_prompt)
           messages.push({
             role: "system",
-            content: neutraliserMarqueursTour(strPy(routine["system_prompt"])),
+            content: neutraliserMarqueursTour(routine.system_prompt),
           });
-        let contenu = strPy(ouPy(routine["task_prompt"], ""));
+        let contenu = routine.task_prompt;
         if (o.context) {
           const bloc = blocEvenement(strPy(o.context));
           contenu = contenu ? `${contenu}\n\n${bloc}` : bloc;
         }
         messages.push({ role: "user", content: neutraliserMarqueursTour(contenu) });
-        const skills = ouPy(routine["skills"], []);
-        if (veritePy(skills)) {
+        const skills = routine.skills;
+        if (skills.length > 0) {
           let bloc: string | null;
           try {
-            bloc = await buildAttachedSkillsBlock(compte, skills as unknown[]);
+            bloc = await buildAttachedSkillsBlock(compte, skills);
           } catch (e) {
             if (estErreurAnnulation(e)) throw e;
             log.warn(`[ROUTINES] run ${runId} : bloc skills non construit : ${reprErreur(e)}`);
@@ -831,7 +817,7 @@ export class Planificateur {
           }
         }
         verifier();
-        const cleRun = runChatKey(routine["id"], runId);
+        const cleRun = runChatKey(routine.id, runId);
         cle = cleRun;
         const estAnnule = (): boolean => this.annule(compte, cleRun);
         entree.enregistre = true;
@@ -859,7 +845,7 @@ export class Planificateur {
                 isCancelled: estAnnule,
                 signal,
                 chatId: cleRun,
-                thinkingMode: veritePy(routine["thinking_mode"]),
+                thinkingMode: routine.thinking_mode,
                 priority: "low",
                 memoryEnabled: memoire,
                 denyToolNames: refuses,
@@ -945,7 +931,7 @@ export class Planificateur {
         )) ?? false;
       if (marque) {
         await bestEffort("[routines] failure notification", () =>
-          this.notifierFin(routine, intPy(routine["owner_user_id"]), false, safeSlice(detail, 0, 300)),
+          this.notifierFin(routine, routine.owner_user_id, false, safeSlice(detail, 0, 300)),
         );
         await this.declencherAval(routine, runId, "error", detail, chainDepth);
       }
@@ -987,11 +973,11 @@ export class Planificateur {
   }
 
   /** `_notify_run_end` : selon `notify_on`, puis plafond `notify_keep` de la routine (purge après l'émission). */
-  async notifierFin(routine: Dict, uid: number, ok: boolean, detail: string): Promise<void> {
+  async notifierFin(routine: Routine, uid: number, ok: boolean, detail: string): Promise<void> {
     if (!notifyWanted(routine, ok)) return;
-    const rid = intPy(routine["id"]);
-    await this.emettreNotification(uid, rid, strPy(ouPy(routine["name"], "")), ok, detail);
-    const garder = entierOuNulPy(ouPy(routine["notify_keep"], 0)) ?? 0;
+    const rid = routine.id;
+    await this.emettreNotification(uid, rid, routine.name, ok, detail);
+    const garder = routine.notify_keep;
     if (garder > 0) {
       try {
         await pruneRefNotifications(this.base, uid, "routine", rid, garder);
@@ -1028,42 +1014,42 @@ export class Planificateur {
 
   /** `_fire_chained_routines` : avales selon leur condition, même propriétaire, profondeur bornée ; au mieux. */
   async declencherAval(
-    routine: Dict,
+    routine: Routine,
     runId: number,
     statut: string,
     summary: string,
     chainDepth: number,
   ): Promise<void> {
-    let avales: Dict[];
+    let avales: Routine[];
     try {
-      avales = await listChainedRoutines(this.base, intPy(ouPy(routine["id"], 0)));
+      avales = await listChainedRoutines(this.base, routine.id);
     } catch (e) {
       log.warn(`[ROUTINES] enchaînement run ${runId} : lookup KO : ${texte(e)}`);
       return;
     }
     for (const d of avales) {
-      const condition = ouPy(d["trigger_after_on"], "ok");
+      const condition = d.trigger_after_on;
       if (condition === "ok" && statut !== "ok") continue;
       if (condition === "error" && statut !== "error") continue;
-      if (intPy(ouPy(d["owner_user_id"], 0)) !== intPy(ouPy(routine["owner_user_id"], -1))) continue;
+      if (d.owner_user_id !== routine.owner_user_id) continue;
       if (chainDepth + 1 > REGLAGES.chainMaxDepth) {
         log.warn(
-          `[ROUTINES] chaîne coupée (profondeur > ${REGLAGES.chainMaxDepth}) : ${strPy(routine["id"])} → ${strPy(d["id"])}`,
+          `[ROUTINES] chaîne coupée (profondeur > ${REGLAGES.chainMaxDepth}) : ${routine.id} → ${d.id}`,
         );
         await bestEffort("[routines] record skipped run (chain depth)", () =>
-          insertSkippedRun(this.base, intPy(d["id"]), intPy(d["owner_user_id"]), {
+          insertSkippedRun(this.base, d.id, d.owner_user_id, {
             trigger: "chain",
             reason: `profondeur d'enchaînement max (${REGLAGES.chainMaxDepth})`,
           }),
         );
         continue;
       }
-      let contexte = `- upstream routine: ${strPy(ouPy(routine["name"], ""))} (run #${runId})\n- status: ${statut}`;
+      let contexte = `- upstream routine: ${routine.name} (run #${runId})\n- status: ${statut}`;
       if (summary) contexte += `\n- summary:\n${safeSlice(summary, 0, 1000)}`;
       try {
         await this.lancerRun(d, { trigger: "chain", context: contexte, chainDepth: chainDepth + 1 });
       } catch (e) {
-        log.warn(`[ROUTINES] enchaînement ${strPy(routine["id"])} → ${strPy(d["id"])} KO : ${texte(e)}`);
+        log.warn(`[ROUTINES] enchaînement ${routine.id} → ${d.id} KO : ${texte(e)}`);
       }
     }
   }

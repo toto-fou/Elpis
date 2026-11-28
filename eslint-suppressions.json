@@ -1237,7 +1237,7 @@
   },
   "apps/core/src/routines/magasin.ts": {
     "elpis/no-python-shim": {
-      "count": 10
+      "count": 2
     }
   },
   "apps/core/src/routines/planificateur.ts": {

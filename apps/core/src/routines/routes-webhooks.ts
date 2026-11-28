@@ -20,7 +20,6 @@ import {
   pyJsonLoads,
   reprPy,
   strPy,
-  veritePy,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
@@ -36,6 +35,7 @@ import {
   recordWebhookDelivery,
 } from "./magasin";
 import type { Planificateur } from "./planificateur";
+import type { Routine } from "./rows-schema";
 import { brancheDe, CORPS_MAX, LimiteurDebit, resumeEvenement } from "./webhooks";
 import type { Famille } from "../routes";
 import { entrees, py, reponseJsonPy } from "@elpis/http";
@@ -113,8 +113,8 @@ function lirePayload(brut: Buffer): Dict {
 }
 
 /** Raison du refus du filtre de la routine, `null` si la livraison passe. */
-function horsFiltre(r: Dict, event: string, payload: Dict): string | null {
-  const flt = ouPy(r["webhook_filter"], {});
+function horsFiltre(r: Routine, event: string, payload: Dict): string | null {
+  const flt = r.webhook_filter;
   const events: string[] = [];
   for (const e of iterExige(ouPy(getPy(flt, "events"), []))) {
     const s = strPy(e).trim();
@@ -194,14 +194,14 @@ export function creerFamilleWebhooks(dep: DependancesWebhooks): Famille {
     if (id === null) return ok(rep);
     const r = await getRoutineInternal(base, id);
     const secret = r ? await getRoutineWebhookSecret(base, id) : null;
-    if (!r || !veritePy(r["enabled"]) || !veritePy(r["webhook_enabled"]) || !secret) return ok(rep);
+    if (!r || !r.enabled || !r.webhook_enabled || !secret) return ok(rep);
     const ip = hoteClient(req);
     const [authentifie, nature] = authentifier(req, secret, brut);
     if (!authentifie) {
       log.warn(`[webhooks] secret invalide routine=${id} ip=${ip} (${nature})`);
       return ok(rep);
     }
-    if (compteSuspendu(await ligneUtilisateur(base, intPy(r["owner_user_id"])))) return ok(rep);
+    if (compteSuspendu(await ligneUtilisateur(base, r.owner_user_id))) return ok(rep);
     let event = (
       entete(req, "x-gitea-event") ||
       entete(req, "x-github-event") ||

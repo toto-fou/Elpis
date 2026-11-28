@@ -25,8 +25,9 @@ import { HttpErrorEn } from "../erreur-bilingue";
 import { journal } from "../journal";
 import { discoverSkills, userSkillsDir } from "../skills/bibliotheque";
 import { validateCron } from "./cron";
-import { getRoutine, KEEP_MAX, NOTIFY_ON_VALUES } from "./magasin";
+import { getRoutine } from "./magasin";
 import type { ChampsRoutine } from "./magasin";
+import { KEEP_MAX, NOTIFY_ON_VALUES } from "./rows-schema";
 
 const log = journal("routines");
 

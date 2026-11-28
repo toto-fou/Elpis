@@ -346,7 +346,7 @@
   },
   "apps/core/src/context/elagage.ts": {
     "elpis/no-python-shim": {
-      "count": 15
+      "count": 11
     }
   },
   "apps/core/src/context/porte-compaction.ts": {
@@ -356,7 +356,7 @@
   },
   "apps/core/src/context/tokens.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/core/src/ecoute.ts": {

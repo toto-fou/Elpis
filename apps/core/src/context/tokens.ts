@@ -2,7 +2,7 @@
 /** apps/core/src/context/tokens.ts — SEUL compteur de tokens : exact via la tokenisation du moteur de la cible (selon son profil), repli estimé (chars pondérés, ratio mesuré). */
 import { createHash } from "node:crypto";
 
-import { bestEffort, pyJsonDumps, utf8Remplace, estDict, safeSlice } from "@elpis/common";
+import { bestEffort, utf8Remplace, estDict, safeSlice } from "@elpis/common";
 import { CHARS_PER_TOKEN, config } from "@elpis/config";
 import type { Dict } from "@elpis/common";
 
@@ -607,7 +607,7 @@ export async function countToolsTokensEx(
   if (!toolsPayload || toolsPayload.length === 0) return [0, false];
   return (
     (await bestEffort("[context] tools payload tokens", async (): Promise<[number, boolean]> => {
-      const tj = pyJsonDumps(toolsPayload, { ensureAscii: false });
+      const tj = JSON.stringify(toolsPayload);
       const tt = await countTokensExact(tj, modelId, { timeout: 5.0 });
       if (tt !== null) return [tt, false];
       return [Math.max(1, estTokensText(tj)), true];

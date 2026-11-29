@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/admin/prompts-systeme.ts — system prompts seen and edited by the console: category checked and confined to the shipped folder, the version in force read, atomic write to the console versions folder (`user_db/systems`), back to the shipped text. */
-import { randomBytes } from "node:crypto";
+import { randomInt } from "node:crypto";
 import { lstatSync, mkdirSync, statSync } from "node:fs";
 import { chmod, open, rename, unlink } from "node:fs/promises";
 import type { FileHandle } from "node:fs/promises";
@@ -130,9 +130,10 @@ async function temporaire(cible: string): Promise<{ fichier: FileHandle; chemin:
   const dossier = pyParent(cible);
   const nom = cible.slice(cible.lastIndexOf("/") + 1);
   for (;;) {
-    const lettres = [...randomBytes(8)]
-      .map((o) => LETTRES_TEMPORAIRES[o % LETTRES_TEMPORAIRES.length])
-      .join("");
+    const lettres = Array.from(
+      { length: 8 },
+      () => LETTRES_TEMPORAIRES[randomInt(LETTRES_TEMPORAIRES.length)],
+    ).join("");
     const chemin = pyJoin(dossier, `.${nom}.${lettres}.tmp`);
     try {
       return { fichier: await open(chemin, "wx", 0o600), chemin };

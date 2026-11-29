@@ -25,7 +25,7 @@ export function reinitialiserRefus(): void {
 
 function empreinte(session: string, args: unknown): string {
   const canon = pyJsonDumps(args, { ensureAscii: false, sortKeys: true });
-  return createHash("sha1")
+  return createHash("sha256")
     .update(encodeUtf8Strict(`${session}\x00${canon}`))
     .digest("hex");
 }

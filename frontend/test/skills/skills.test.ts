@@ -16,7 +16,7 @@ const BASE = {
   domain: "",
   path: null,
   body_preview: "",
-  origin: "",
+  origin: "" as const,
   body_length: 0,
   is_folder: false,
   skill_dir: null,

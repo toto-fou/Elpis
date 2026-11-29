@@ -165,8 +165,8 @@ function attenduB206(chemin: string, attendu: { statut: number; corps: string } 
 }
 
 /** Console versions live in user_db/systems, which the recordings predate: list items carry `modified` and a write answers with the override file; both are mapped back before the comparison. */
-function withoutOverrides(corps: string): string {
-  return corps.replace(/,"modified":(?:true|false)/gu, "").replaceAll("/user_db/systems/", "/systems/");
+function withoutOverrides(body: string): string {
+  return body.replace(/,"modified":(?:true|false)/gu, "").replaceAll("/user_db/systems/", "/systems/");
 }
 
 function cookie(uid: number): string {
@@ -383,10 +383,10 @@ describe("famille /api/admin des intégrations, prompts système et manifeste MC
     expect(attendues).toHaveLength(11);
     const montees = app.elpis.routes.filter((r) => r.famille === "admin-integrations");
     expect(montees).toHaveLength(12);
-    const retour = montees.find(
+    const revert = montees.find(
       (x) => x.chemin === "/api/admin/system-prompts/:category" && x.methodes[0] === "DELETE",
     );
-    expect(retour?.acces).toBe("admin");
+    expect(revert?.acces).toBe("admin");
     const anonyme = await app.inject({ method: "DELETE", url: "/api/admin/system-prompts/CHATBOT_SYSTEM" });
     expect([anonyme.statusCode, anonyme.json()]).toEqual([401, { detail: "not logged in" }]);
     for (const r of attendues) {

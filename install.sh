@@ -1095,11 +1095,11 @@ installer_prerequis "${GROUPES_APT[@]}"
 # sandboxes : chaque /work appartient à l'utilisateur du conteneur (seul
 # l'agent y écrit) ; seuls user_sandboxes et chaque dossier de compte, sans
 # récursion. Un chown -R ici rendait /work illisible en écriture à l'agent
-# jusqu'au redémarrage de son conteneur. Sous des unités à un compte par service : ni les bacs ni les dossiers que les services écrivent (état, prompts, skills, sauvegardes), propriétaire seul changé.
+# jusqu'au redémarrage de son conteneur. Sous des unités à un compte par service : ni les bacs ni les dossiers que les services écrivent (état, sauvegardes), propriétaire seul changé.
 chown_depot() {
     local qui="$APP_USER:" etat=()
     unites_separees && { qui="$APP_USER"; etat=(-o -path "$ROOT/user_db" -o -path "$ROOT/logs" -o -path "$ROOT/user_skins" -o -path "$ROOT/user_skills"
-                                                -o -path "$ROOT/system_prompts" -o -path "$ROOT/skills" -o -path "$ROOT/backups"); }
+                                                -o -path "$ROOT/backups"); }
     find "$ROOT" \( -path "$ROOT/user_sandboxes" "${etat[@]}" \) -prune -o -exec chown -h "$qui" {} +
     if [ -d "$ROOT/user_sandboxes" ] && [ "${#etat[@]}" -eq 0 ]; then
         chown "$APP_USER": "$ROOT/user_sandboxes"

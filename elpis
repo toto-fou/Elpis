@@ -283,7 +283,7 @@ _ligne_env() {
 # Dossiers que la console écrit, comme son unité : état de la racine, journaux, config.json, dossier de la base et chemins fixés par les unités (validés par chemins_separes).
 ecritures_console() {
     local e
-    printf '%s\n' "$ROOT/user_db" "$LOG_DIR" "$ROOT/system_prompts" "$ROOT/skills" "$ROOT/user_skins" "$ROOT/user_skills" \
+    printf '%s\n' "$ROOT/user_db" "$LOG_DIR" "$ROOT/user_skins" "$ROOT/user_skills" \
         "$AUDIT_DIR_SYS" "$APPLOG_DIR_SYS" "$CONFIG_SYS" "/run/$UNIT_PREFIX" "$(dirname -- "${DB_FICHIER:-$ROOT/user_db/app.db}")"
     for e in "${CHEMINS_FIXES[@]}"; do [ "${e%%=*}" = APP_DB_PATH ] || printf '%s\n' "${e#*=}"; done
 }
@@ -634,7 +634,7 @@ chemins_separes() {
     CHART_DIR="$(chemin_absolu "${CHART_CACHE_DIR:-$RUN_DIR/charts}")"
     CHEMINS_FIXES=("APP_SANDBOX_DIR=$SANDBOX_DIR" "APP_DB_PATH=$DB_FICHIER" "RAG_STORE_DIR=$RAG_STORE" "CHART_CACHE_DIR=$CHART_DIR"
         "APP_MEMORY_DIR=$(chemin_absolu "${APP_MEMORY_DIR:-user_db/memoire}")"
-        "APP_SKILLS_DIR=$(chemin_absolu "${APP_SKILLS_DIR:-skills}")"
+        "APP_SKILLS_DIR=$(chemin_absolu "${APP_SKILLS_DIR:-user_db/global_skills}")"
         "APP_USER_SKILLS_DIR=$(chemin_absolu "${APP_USER_SKILLS_DIR:-$(defaut_donnees "$base" user_skills user_skills)}")"
         "APP_SKINS_DIR=$(chemin_absolu "${APP_SKINS_DIR:-$(defaut_donnees "$base" user_skins user_skins)}")"
         "MCP_SERVERS_DIR=$(chemin_absolu "${MCP_SERVERS_DIR:-$(defaut_donnees "$base" mcp_custom_servers ../mcp_custom_servers)}")"
@@ -997,8 +997,8 @@ _chemins_hors_depot() {
 _ecritures_du_service() {
     local d s l=() vu=" " ro=()
     case "$1" in
-        main|admin) l=("$ROOT/user_db" "$LOG_DIR" "$ROOT/system_prompts" "$ROOT/skills" "$ROOT/user_skins"
-                       "$ROOT/user_skills" "$RAG_STORE" "$CHART_DIR" "$AUDIT_DIR_SYS" "$APPLOG_DIR_SYS")
+        main|admin) l=("$ROOT/user_db" "$LOG_DIR" "$ROOT/user_skins" "$ROOT/user_skills" "$RAG_STORE" "$CHART_DIR"
+                       "$AUDIT_DIR_SYS" "$APPLOG_DIR_SYS")
                     if [ "$MODE_COMPTES" = separes ]; then ro=("$(fixe APP_FILE_HISTORY_DIR)" "$(fixe APP_OFFICE_CACHE_DIR)"); else l+=("$SANDBOX_DIR"); fi
                     [ "$1" = main ] || l+=("$CONFIG_SYS") ;;
         toolhost)   l=("$ROOT/user_db" "$LOG_DIR" "$SANDBOX_DIR" "$CHART_DIR" "$AUDIT_DIR_SYS") ;;
@@ -1014,7 +1014,7 @@ _ecritures_du_service() {
         [ -n "$d" ] || continue
         _chemin_unite "Dossier d'écriture de $1" "$d"
         case "$vu" in *" $d "*) continue ;; esac
-        case "$d" in "$AUDIT_DIR_SYS"|"$APPLOG_DIR_SYS"|"$CONFIG_SYS"|"$ROOT/system_prompts"|"$ROOT/skills") ;; *) chemin_etat_sur "$d" || continue ;; esac
+        case "$d" in "$AUDIT_DIR_SYS"|"$APPLOG_DIR_SYS"|"$CONFIG_SYS") ;; *) chemin_etat_sur "$d" || continue ;; esac
         vu+="$d "
         printf 'ReadWritePaths=-%s\n' "$d"
     done
@@ -1367,7 +1367,7 @@ droits_separes() {
     admis="$legs $UNIT_PREFIX-main $UNIT_PREFIX-admin $UNIT_PREFIX-toolhost"
     local cle=(.vault.key .vault.key.lock .encryption_key .encryption_key.lock .session_secret .session_secret.lock)
     local partages=(.local_mcp_token) prives=(.rag_service_token) base_console=('.db_password*') envois=(.backup_ssh_key .backup_rsync_password)
-    local fixes=("$U" "$LOG_DIR" "$ROOT/backups" "$ROOT/system_prompts" "$ROOT/skills") commun=() hors=() geres=() hote=() sauf_hote=() bacs=() motifs=() c charts=()
+    local fixes=("$U" "$LOG_DIR" "$ROOT/backups") commun=() hors=() geres=() hote=() sauf_hote=() bacs=() motifs=() c charts=()
     commun=(--comptes "$legs" --comptes-dossiers root
             --prive "$UNIT_PREFIX-main:$U/run/chat_runs" --prive "$UNIT_PREFIX-main:$U/run/task_resume"
             --prive "$UNIT_PREFIX-toolhost:$U/run/office_locks" --prive "$UNIT_PREFIX-toolhost:$U/run/navigateur")
@@ -1439,11 +1439,6 @@ droits_separes() {
     { dossier_donnees "$LOG_DIR" 2770 "$admis" && poser_droits arbre "$LOG_DIR" "$G" g+rwX,o-rwx g+rwXs,o-rwx "${commun[@]}" --sauf browser-relay-ca; } || e=1
     { poser_droits dossier "$ROOT/backups" 00700 "$op" "$og" --admis "$admis" --creer \
         && poser_droits arbre "$ROOT/backups" "$og" go-rwx go-rwxs --proprio "$op" --comptes "root $legs"; } || e=1
-    for d in "$ROOT/system_prompts" "$ROOT/skills"; do
-        [ -d "$d" ] && [ ! -L "$d" ] || continue
-        { poser_droits dossier "$d" 2770 "$(stat -c %U -- "$d")" "$G" --admis "$admis" \
-            && poser_droits arbre "$d" "$G" g+rwX,o-rwx g+rwXs,o-rwx "${commun[@]}" --sauf browser-relay-ca; } || e=1
-    done
     if [ -n "$R" ]; then
         if [ -n "$sousR" ]; then
             { poser_droits dossier "$R" 2770 "$UNIT_PREFIX-main" "$GROUPE_RAG" --admis "$legs" --creer --sous "$sousR" \
@@ -1496,6 +1491,13 @@ adopter_skills() {
     [ -n "$1" ] && [ -n "$2" ] && [ -d "$1" ] || return 0
     poser_droits skills "$1" "$2" \
         || warn "Skills de comptes laissés dans $1 (voir ci-dessus) : à reprendre à la main."
+}
+
+# Repository skills/ folder of the versions before apps/core/skills: learned drafts and the administrators' skills taken into the instance library LIBRARY by root, services stopped, by deploy/droits.py, only towards the default library (user_db/global_skills), without following a link; the files those versions shipped stay there (removable); what is left is reported, nothing is stopped.
+adopt_global_skills() {
+    [ -d "$ROOT/skills" ] && [ ! -L "$ROOT/skills" ] && [ "${1%/}" = "$ROOT/user_db/global_skills" ] || return 0
+    poser_droits global-skills "$ROOT/skills" "$1" \
+        || warn "Skills de l'ancien dossier $ROOT/skills pas tous repris (voir ci-dessus) : à reprendre à la main."
 }
 
 # Un compte par service, services arrêtés : conteneurs des sandboxes en marche de cette instance (étiquette elpis.user_id, /work monté sous SANDBOXES) arrêtés par le seul client docker (stop, sinon kill), identifiants et chemins vérifiés ; redémarrés au premier usage une fois leurs montages revérifiés, couche du conteneur gardée ; un arrêt en échec fait échouer l'étape.
@@ -1769,6 +1771,7 @@ cmd_service() {
             if [ "$MODE_COMPTES" = separes ]; then
                 deplacer_memoire "$SANDBOX_DIR" "$(fixe APP_MEMORY_DIR)" "" "$run_user $ancien"
                 adopter_skills "$SANDBOX_DIR" "$(fixe APP_USER_SKILLS_DIR)"
+                adopt_global_skills "$(fixe APP_SKILLS_DIR)"
                 arreter_conteneurs_bacs "$SANDBOX_DIR" \
                     || warn "Conteneurs des sandboxes pas tous arrêtés (voir ci-dessus) : relancez sudo ./elpis service install une fois corrigé."
                 # Secret de session créé ici (0640 au groupe de la clé) : créé par main, il resterait illisible pour la console ; clés remises par systemd : déjà au magasin.
@@ -1776,6 +1779,7 @@ cmd_service() {
                     || warn "Secret de session non créé dans $BASE_DONNEES (voir ci-dessus)."
                 droits_separes "$BASE_DONNEES" "$run_user" "$ancien" || warn "Droits du mode séparé incomplets (voir ci-dessus) : relancez sudo ./elpis service install une fois corrigé."
             else
+                adopt_global_skills "$(core_cmd config SKILLS_DIR 2>/dev/null)"
                 droits_unique "$BASE_DONNEES" "$run_user" "$ancien" \
                     || warn "Droits du compte unique incomplets (voir ci-dessus) : relancez sudo ./elpis service install une fois corrigé."
                 deplacer_memoire "$SANDBOX_DIR" "$(core_cmd config MEMORY_DIR 2>/dev/null)" "$run_user"

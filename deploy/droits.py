@@ -55,6 +55,10 @@ USAGE = """usage : droits.py arbre DOSSIER GROUPE FICHIERS DOSSIERS [--proprio C
           ancien magasin skills/ de chaque compte de SANDBOXES renommé en MAGASIN/<compte> si ce dernier manque (sinon c'est
           le miroir du magasin, laissé), sans suivre de lien ; lien, fichier ou dossier qu'un service peut changer : laissé,
           signalé ; autre système de fichiers ou refus : laissé, signalé (code 1)
+        droits.py global-skills OLD LIBRARY
+          entries of the repository's old skills/ folder OLD taken into the instance library LIBRARY (created): those of
+          learned/ into LIBRARY/learned, the others except the files the old versions shipped (left, listed), renamed when
+          their name is free, without following a link; name taken, other file system or refusal: left, traced (code 1)
         droits.py ecarter SANDBOXES
           entrée de SANDBOXES ou de SANDBOXES/_snapshots qui n'est pas un dossier, entrée de SANDBOXES/_snapshots/<compte>
           qui n'est ni un fichier ordinaire ni un dossier, et work ou .elpis-agent qui n'est pas un dossier dans un dossier de
@@ -1137,6 +1141,72 @@ def skills(args: list[str]) -> bool:
     return _deplacer_par_compte(args, False, _adopter_skills)
 
 
+# Entries of the repository's old skills/ folder that the versions before apps/core/skills shipped: never taken over.
+OLD_SHIPPED_SKILLS = frozenset({"README.md", "_TEMPLATE.md", "apparence", "creer-un-agent", "creer-un-skill",
+                                "creer-une-routine"})
+
+
+def _take_entry(sfd: int, name: str, src: str, tfd: int, dest: str) -> bool:
+    """Entry NAME of folder SFD renamed to the same name in folder TFD when the name is free there and both are on the same file system, without following a link; True when moved, False when left (traced)."""
+    st = _etat(sfd, name)
+    if not (stat.S_ISDIR(st.st_mode) or stat.S_ISREG(st.st_mode)):
+        _dire(f"[elpis] {src} laissé (lien ou fichier spécial) : à reprendre à la main.")
+        return False
+    if os.path.lexists(f"/proc/self/fd/{tfd}/{name}"):
+        _dire(f"[elpis] {src} laissé : {dest} existe déjà (à fusionner à la main).")
+        return False
+    if os.fstat(tfd).st_dev != st.st_dev:
+        raise Refus(f"autre système de fichiers que {dest} : déplacez-le à la main")
+    os.rename(name, name, src_dir_fd=sfd, dst_dir_fd=tfd)
+    _dire(f"[elpis] Skill repris : {src} → {dest}.")
+    return True
+
+
+def global_skills(args: list[str]) -> bool:
+    """Old repository folder skills/ (OLD): the entries of learned/ and the entries the old versions did not ship renamed into the instance library LIBRARY (learned/ kept as such) when their name is free there, without following a link; the old shipped files are left in place; True when nothing is left to report."""
+    old, library = _net(args[0]), _net(args[1])
+    try:
+        ofd = ouvrir_dossier(old, strict=False)
+    except FileNotFoundError:
+        return True
+    except (Refus, OSError) as e:
+        return _refus(old, e)
+    opened: list[int] = [ofd]
+    ok, left = True, []
+    try:
+        lib_fd = ouvrir_dossier(library, strict=False, creer=0o700)
+        opened.append(lib_fd)
+        for name in _noms(ofd):
+            src, dest = os.path.join(old, name), os.path.join(library, name)
+            try:
+                if name in OLD_SHIPPED_SKILLS:
+                    left.append(name)
+                elif name != "learned":
+                    ok = _take_entry(ofd, name, src, lib_fd, dest) and ok
+                elif not stat.S_ISDIR(_etat(ofd, name).st_mode):
+                    _dire(f"[elpis] {src} laissé (lien ou fichier, pas un dossier) : à reprendre à la main.")
+                    ok = False
+                else:
+                    drafts_fd = os.open(name, os.O_PATH | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=ofd)
+                    opened.append(drafts_fd)
+                    target_fd = ouvrir_dossier(dest, strict=False, creer=0o700)
+                    opened.append(target_fd)
+                    for draft in _noms(drafts_fd):
+                        if draft != ".gitkeep":
+                            ok = _take_entry(drafts_fd, draft, os.path.join(src, draft), target_fd,
+                                             os.path.join(dest, draft)) and ok
+            except (Refus, OSError) as e:
+                ok = _refus(src, e if isinstance(e, Refus) else Refus(e.strerror or str(e))) and ok
+        if left:
+            _dire(f"[elpis] Laissés dans {old} (livrés par les versions précédentes, à retirer) : {', '.join(left)}.")
+        return ok
+    except (Refus, OSError) as e:
+        return _refus(library, e if isinstance(e, Refus) else Refus(e.strerror or str(e)))
+    finally:
+        for fd in opened:
+            os.close(fd)
+
+
 def _a_part(dfd: int, nom: str, affiche: str) -> bool:
     """NOM du dossier DFD renommé à part en « .ecarte-<date>-NOM » du même dossier (255 octets au plus), sans le suivre ; vrai si c'est fait."""
     date = time.strftime("%Y%m%d-%H%M%S")
@@ -1591,7 +1661,8 @@ if __name__ == "__main__":
                  "ranger": (ranger, 2), "reprendre": (reprendre, 4), "retirer": (retirer, 1), "sur": (sur, 1),
                  "pid": (pid, 2), "mdp-base": (mdp_base, 3), "filtre": (filtre, 0), "journal": (journal, 1),
                  "cle": (cle, 2), "cle-rendre": (cle_rendre, 6), "cle-etat": (cle_etat, 1), "copier": (copier, 3),
-                 "memoire": (memoire, 2), "skills": (skills, 2), "ecarter": (ecarter, 1)}
+                 "memoire": (memoire, 2), "skills": (skills, 2), "ecarter": (ecarter, 1),
+                 "global-skills": (global_skills, 2)}
     if len(sys.argv) < 2 or sys.argv[1] not in commandes or len(sys.argv) - 2 < commandes[sys.argv[1]][1]:
         raise SystemExit(USAGE)
     code = commandes[sys.argv[1]][0](sys.argv[2:])

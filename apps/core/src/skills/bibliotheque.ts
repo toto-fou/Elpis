@@ -9,10 +9,8 @@ import {
   dateHeureLocale,
   ecrireZip,
   ErreurZip,
-  fixePy,
   FlottantPy,
   groupeDonnees,
-  reprPy,
   sansAccentsPy,
   BLANC_PY,
   trimChars,
@@ -22,6 +20,7 @@ import {
   warnThrottled,
   poserCle,
   safeSlice,
+  fixedText,
 } from "@elpis/common";
 import type { EntreeZipEcrite, MembreZip, Dict } from "@elpis/common";
 import { config, envInt, pyJoin, pyParent, pyPath, realpathPy, safeSandboxName } from "@elpis/config";
@@ -98,7 +97,7 @@ const ERRNO: Readonly<Record<string, [number, string]>> = {
 function messageOs(e: unknown, chemin: string, chemin2?: string): string {
   const code = String((e as { code?: unknown }).code ?? "");
   const [numero, raison] = ERRNO[code] ?? [Math.abs(Number((e as { errno?: unknown }).errno) || 0), code];
-  return `[Errno ${numero}] ${raison}: ${reprPy(chemin)}${chemin2 === undefined ? "" : ` -> ${reprPy(chemin2)}`}`;
+  return `[Errno ${numero}] ${raison}: ${JSON.stringify(chemin)}${chemin2 === undefined ? "" : ` -> ${JSON.stringify(chemin2)}`}`;
 }
 
 /** `a or b` sur une valeur de frontmatter. */
@@ -1023,7 +1022,7 @@ function membresSurs(zf: ArchiveZip, maxFichiers: number, maxDecompresse: number
   const membres: [string, MembreZip][] = [];
   for (const i of infos) {
     const arc = i.nom.replaceAll("\\", "/");
-    if (arc.includes("\0")) throw new SkillSaveError(`chemin d'archive invalide : ${reprPy(arc)}`);
+    if (arc.includes("\0")) throw new SkillSaveError(`chemin d'archive invalide : ${JSON.stringify(arc)}`);
     const absolu = arc.startsWith("/");
     const parts = arc.split("/").filter((p) => p !== "" && p !== ".");
     if (parts.length === 0 && !absolu) continue;
@@ -1052,7 +1051,7 @@ export async function installSkillZip(
   if (octets.length === 0) throw new SkillSaveError("fichier .zip vide");
   if (octets.length > SKILL_ZIP_MAX_BYTES)
     throw new SkillSaveError(
-      `archive trop volumineuse (${fixePy(octets.length / 1048576, 1)} Mo > ${fixePy(SKILL_ZIP_MAX_BYTES / 1048576, 0)} Mo)`,
+      `archive trop volumineuse (${fixedText(octets.length / 1048576, 1)} Mo > ${fixedText(SKILL_ZIP_MAX_BYTES / 1048576, 0)} Mo)`,
     );
   let zf: ArchiveZip;
   try {
@@ -1148,7 +1147,7 @@ export async function installSkillZip(
     }
     for (const [, bak] of miseDeCote) await rmtree(bak, true);
   });
-  log().info(`installed ${dossiersSkills.length} skill(s) (${source}) → ${reprPy(dossiersSkills)}`);
+  log().info(`installed ${dossiersSkills.length} skill(s) (${source}) → ${JSON.stringify(dossiersSkills)}`);
   invalidateSkillsScanCache();
   return dossiersSkills;
 }

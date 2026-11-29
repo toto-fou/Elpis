@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/routines/webhooks.ts — pièces pures de la livraison webhook (scheduling/routes_webhooks.py) : résumé d'événement, branche visée, limiteur de débit par IP. */
-import { estDict, safeSlice, splitlinesPy } from "@elpis/common";
+import { estDict, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 export const CORPS_MAX = 1024 * 1024;
@@ -61,8 +61,8 @@ export function resumeEvenement(event: string, payload: Dict): string {
     const action = text(field(payload, "action"));
     if (action) lignes.push(`- action: ${action}`);
   }
-  const premiere = splitlinesPy(text(field(field(payload, "head_commit"), "message")).trim())[0];
-  if (premiere !== undefined) lignes.push("- last commit: " + safeSlice(premiere, 0, 200));
+  const subject = text(field(field(payload, "head_commit"), "message")).trim();
+  if (subject !== "") lignes.push("- last commit: " + safeSlice(subject.split(/\r\n|[\r\n]/u)[0] ?? "", 0, 200));
   const auteur =
     text(field(field(payload, "pusher"), "login")) || text(field(field(payload, "sender"), "login"));
   if (auteur) lignes.push(`- author: ${auteur}`);

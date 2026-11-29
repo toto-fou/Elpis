@@ -2,7 +2,7 @@
 /** apps/core/src/ecoute.ts — adresse d'écoute d'un process du core. */
 import { existsSync, readFileSync } from "node:fs";
 
-import { parseJsonNonFinite, strPy, veritePy } from "@elpis/common";
+import { parseJsonNonFinite, trimWhiteSpace } from "@elpis/common";
 import { configFileOf } from "@elpis/config";
 
 import type { Journal } from "./journal";
@@ -13,18 +13,20 @@ const PORTS: Readonly<Record<ModeApp, number>> = { main: 8001, admin: 8002 };
 /** Règle de `_bind_host.host_for` : HTTPS → boucle locale ; `listen` absent → 0.0.0.0 ; « lan » → 0.0.0.0, sinon boucle locale. */
 export function hotePourConfig(cfg: Record<string, unknown>): string {
   const brut = cfg["security"];
-  const securite = veritePy(brut) ? brut : {};
+  const securite = brut ?? {};
   if (securite === null || typeof securite !== "object" || Array.isArray(securite)) {
     throw new TypeError("section security illisible");
   }
   const s = securite as Record<string, unknown>;
-  const https = veritePy(s["https"]) ? s["https"] : {};
+  const https = s["https"] ?? {};
   if (https === null || typeof https !== "object" || Array.isArray(https))
     throw new TypeError("section https illisible");
   if (configFileOf({ security: { https } }).security.https.enabled) return "127.0.0.1";
   const listen = s["listen"];
   if (listen === undefined || listen === null) return "0.0.0.0";
-  return strPy(listen).trim().toLowerCase() === "lan" ? "0.0.0.0" : "127.0.0.1";
+  return typeof listen === "string" && trimWhiteSpace(listen).toLowerCase() === "lan"
+    ? "0.0.0.0"
+    : "127.0.0.1";
 }
 
 /** Hôte par défaut selon `config.json` : absent ou illisible → boucle locale (prudence), `BIND` reste le recours. */

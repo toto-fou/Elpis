@@ -3,7 +3,7 @@
 import { compteSuspendu, corruptSettingsMessage, reglagesEnJson, storedSettingsFromText } from "@elpis/auth";
 import type { StoredSettings } from "@elpis/auth";
 import { chargerConfigBac } from "@elpis/sandbox/shared";
-import { estDict, HttpError, parseStoredJson, reprPy } from "@elpis/common";
+import { estDict, HttpError, parseStoredJson } from "@elpis/common";
 import { creerIdentite, IDENTITY_HEADER, sign } from "@elpis/security";
 import type { Identity } from "@elpis/security";
 
@@ -67,7 +67,7 @@ export async function entetesRelais(
 /** An error for the log: its name and message. */
 function reprErreur(e: unknown): string {
   if (!(e instanceof Error)) return String(e);
-  return `${e.name}(${reprPy(e.message)})`;
+  return `${e.name}(${JSON.stringify(e.message)})`;
 }
 
 const STRICT_UTF8 = new TextDecoder("utf-8", { fatal: true });
@@ -96,7 +96,8 @@ export async function enregistrerChoixBac(
     const profil = appliedNetworkProfile(JSON.parse(STRICT_UTF8.decode(corps)) as unknown);
     if (profil === null) return;
     const profils = new Set(chargerConfigBac().network_profiles.map((p) => p.id));
-    const refus = (): void => j.warn(`profil ${reprPy(profil)} de l'hôte non enregistré (uid=${uid})`);
+    const refus = (): void =>
+      j.warn(`profil ${JSON.stringify(profil)} de l'hôte non enregistré (uid=${uid})`);
     if (!profils.has(profil)) return refus();
     await base().ecriture(async (x) => {
       const ligne = await x.get<{ settings_json: unknown }>("SELECT settings_json FROM users WHERE id=?", [

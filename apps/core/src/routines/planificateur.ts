@@ -16,10 +16,8 @@ import {
   bestEffort,
   CancelledError,
   dormirMs,
-  ErreurPython,
   estDict,
   estErreurAnnulation,
-  reprPy,
   warnThrottled,
   safeSlice,
 } from "@elpis/common";
@@ -140,13 +138,12 @@ function texte(e: unknown): string {
 
 /** `type(e).__name__`. */
 function nomType(e: unknown): string {
-  if (e instanceof ErreurPython) return e.type;
   return e instanceof Error ? e.name : typeof e;
 }
 
 /** `repr(e)` d'une exception. */
 function reprErreur(e: unknown): string {
-  return `${nomType(e)}(${reprPy(texte(e))})`;
+  return `${nomType(e)}(${JSON.stringify(texte(e))})`;
 }
 
 /** Clé synthétique d'un run = clé d'annulation : source unique de l'exécuteur et de la route « stop ». */
@@ -298,7 +295,7 @@ export async function rehydrateMcpSecrets(
       if (Object.keys(complete).length > 0) out.push(complete);
     } else {
       log.warn(
-        `[ROUTINES] serveur MCP du snapshot sans correspondance (${reprPy(safeSlice(name || id || "?", 0, 80))}) : ignoré`,
+        `[ROUTINES] serveur MCP du snapshot sans correspondance (${JSON.stringify(safeSlice(name || id || "?", 0, 80))}) : ignoré`,
       );
     }
   }

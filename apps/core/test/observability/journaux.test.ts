@@ -351,6 +351,6 @@ describe("descripteur gardé et copie des journaux du process", () => {
       { level: "INFO", category: "app", message: "m", logger: "l", extras: { f: () => 1, ok: 1 } },
       "main",
     );
-    expect(pyJsonLoads(ligne, { mode: "natif" })).toMatchObject({ extras: { f: "() => 1", ok: 1 } });
+    expect(pyJsonLoads(ligne, { mode: "natif" })).toMatchObject({ extras: { f: "[Function: f]", ok: 1 } });
   });
 });

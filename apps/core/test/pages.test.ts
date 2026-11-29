@@ -133,7 +133,7 @@ describe("entrées Vite (@entree)", () => {
     rmSync(join(frontend, "dist"), { recursive: true, force: true });
     const sans = pages.rendre("entree.html");
     expect(sans).toContain("<!-- @entree: main absente du build -->");
-    expect(sans).toContain("<!-- @entree: invalid name '../x' -->");
+    expect(sans).toContain('<!-- @entree: invalid name "../x" -->');
     expect(sans).not.toContain("static/dist/");
     expect(sans).not.toContain("<script");
     ecrireManifeste(manifeste, 5_000);

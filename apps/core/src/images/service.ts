@@ -2,17 +2,7 @@
 /** apps/core/src/images/service.ts — orchestration : moteur configuré, capacités en cache, validation, créneaux de la file commune, génération, magasin. */
 import { createHash } from "node:crypto";
 
-import {
-  arrondiEntierPy,
-  arrondiPy,
-  ErreurPython,
-  floatPy,
-  strPy,
-  veritePy,
-  warnThrottled,
-  intPy,
-  safeSlice,
-} from "@elpis/common";
+import { warnThrottled, safeSlice, fixedText, integerFromText, decimalFromText } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import { prepareSource } from "@elpis/images";
 import type { Dict } from "@elpis/common";
@@ -105,14 +95,15 @@ export function forgetCapabilities(): void {
   capsCache.clear();
 }
 
-/** `_int(v, default)`: Python's `int()`; a value it refuses gives the default. */
+/** An integer option written as a number or as number text; anything else gives `defaut`. */
 function entierOu(v: unknown, defaut: number): number {
-  try {
-    return intPy(v);
-  } catch (e) {
-    if (e instanceof ErreurPython) return defaut;
-    throw e;
-  }
+  const n =
+    typeof v === "number"
+      ? v
+      : typeof v === "string"
+        ? integerFromText(v, { zeroFraction: true })
+        : undefined;
+  return n !== undefined && Number.isSafeInteger(n) ? n : defaut;
 }
 
 const refus = (message: string): ImageError => new ImageError(message, { code: "invalid", status: 400 });
@@ -125,11 +116,13 @@ export async function buildRequest(
   caps: Readonly<Dict> | null = null,
   source: Uint8Array | null = null,
 ): Promise<ImageRequest> {
-  const texte = strPy(veritePy(prompt) ? prompt : "").trim();
+  const texte = (typeof prompt === "string" ? prompt : "").trim();
   if (!texte) throw refus("Décrivez l'image à générer.");
   if (texte.length > PROMPT_MAX) throw refus(`Description trop longue (${PROMPT_MAX} caractères au plus).`);
   const cote = cfg.default_side;
-  const wh = parseSize(veritePy(opts["size"]) ? opts["size"] : `${cote}x${cote}`);
+  const wh = parseSize(
+    typeof opts["size"] === "string" && opts["size"] !== "" ? opts["size"] : `${cote}x${cote}`,
+  );
   if (wh === null) throw refus("Format d'image invalide.");
   let [w, h] = wh;
   if (cfg.size_policy === "fixed") {
@@ -159,12 +152,8 @@ export async function buildRequest(
     req.initImage = await prepareSource(source, w, h);
     req.editMode = cfg.edit_mode;
     const force = opts["strength"];
-    let st: number;
-    try {
-      st = force !== null && force !== undefined ? floatPy(force) : 0.0;
-    } catch {
-      st = 0.0;
-    }
+    const st =
+      typeof force === "number" ? force : typeof force === "string" ? (decimalFromText(force) ?? 0.0) : 0.0;
     req.strength = 0.05 <= st && st <= 1.0 ? st : 0.75;
   }
   if (traits.seed) {
@@ -173,7 +162,7 @@ export async function buildRequest(
   }
   if (traits.negative) {
     const negatif = opts["negative_prompt"];
-    req.negativePrompt = safeSlice(strPy(veritePy(negatif) ? negatif : "").trim(), 0, NEGATIVE_MAX);
+    req.negativePrompt = safeSlice((typeof negatif === "string" ? negatif : "").trim(), 0, NEGATIVE_MAX);
   }
   if (traits.steps) {
     const etapes = entierOu(opts["steps"] ?? null, 0);
@@ -368,7 +357,7 @@ export class ProgressTracker {
       state: this.state,
       queue_position: this.qp,
       elapsed_s: Math.trunc(this.horloges.monotone() - this.t0),
-      eta_s: this.etaS ? arrondiEntierPy(this.etaS) : null,
+      eta_s: this.etaS ? Number(fixedText(this.etaS, 0)) : null,
       pct: this.pctReal !== null ? Math.trunc(this.pctReal) : null,
       pct_real: this.pctReal !== null,
       width: this.w,
@@ -425,7 +414,7 @@ export async function generateAndStore(
     ...(o.priorite === undefined ? {} : { priorite: o.priorite }),
   });
   const gs = o.tracker.genSeconds();
-  const duree = gs && gs > 0.2 ? arrondiPy(gs, 2) : null;
+  const duree = gs && gs > 0.2 ? Number(fixedText(gs, 2)) : null;
   const params: Dict = {
     size: `${req.width}x${req.height}`,
     provider: cfg.provider,
@@ -444,6 +433,6 @@ export async function generateAndStore(
     durationS: duree,
   });
   const meta: Dict = { model };
-  if (duree !== null) meta["duration_s"] = arrondiPy(duree, 1);
+  if (duree !== null) meta["duration_s"] = Number(fixedText(duree, 1));
   return { refs, meta };
 }

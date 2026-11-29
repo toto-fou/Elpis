@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/images/messages.ts — champs « image » des messages du chat, assainis à chaque aller-retour : références refaites depuis l'id, demande, méta, erreur, légende lue par le modèle (shared_infra/image/messages.py). */
-import { arrondiPy, estDict, splitPy, safeSlice } from "@elpis/common";
+import { estDict, splitPy, safeSlice, fixedText } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { urlFor, validId } from "./magasin";
@@ -75,7 +75,7 @@ export function sanitizeRequest(value: unknown): Dict | null {
   if (typeof neg === "string" && neg.trim()) out["negative_prompt"] = safeSlice(neg.trim(), 0, 2000);
   if (value["enhance"] === true) out["enhance"] = true;
   const st = nombre(value["strength"]);
-  if (st !== null && st >= 0.05 && st <= 1.0) out["strength"] = arrondiPy(st, 2);
+  if (st !== null && st >= 0.05 && st <= 1.0) out["strength"] = Number(fixedText(st, 2));
   if (validId(value["ref_image_id"])) out["ref_image_id"] = value["ref_image_id"];
   const model = value["model"];
   if (typeof model === "string" && model.trim()) out["model"] = safeSlice(model.trim(), 0, 200);
@@ -87,7 +87,7 @@ export function sanitizeMeta(value: unknown): Dict | null {
   const out: Dict = {};
   if (typeof value["model"] === "string") out["model"] = safeSlice(value["model"], 0, 200);
   const d = nombre(value["duration_s"]);
-  if (d !== null && d >= 0 && d < 86400) out["duration_s"] = arrondiPy(d, 1);
+  if (d !== null && d >= 0 && d < 86400) out["duration_s"] = Number(fixedText(d, 1));
   return Object.keys(out).length ? out : null;
 }
 

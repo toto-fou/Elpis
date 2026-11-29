@@ -13,16 +13,9 @@ import {
   writeSync,
 } from "node:fs";
 import path from "node:path";
+import { inspect } from "node:util";
 
-import {
-  bestEffort,
-  isErrno,
-  modePartage,
-  pyJsonDumps,
-  reprPy,
-  warnThrottled,
-  safeSlice,
-} from "@elpis/common";
+import { bestEffort, isErrno, modePartage, pyJsonDumps, warnThrottled, safeSlice } from "@elpis/common";
 import { envInt } from "@elpis/config";
 
 import type { EcrireJournal, LigneJournal } from "./systeme";
@@ -99,7 +92,7 @@ function extrasSurs(extras: Readonly<Record<string, unknown>>): Record<string, u
       surs[cle] = valeur;
     } catch (e) {
       if (!(e instanceof TypeError || e instanceof RangeError)) throw e;
-      surs[cle] = safeSlice(reprPy(valeur), 0, 200);
+      surs[cle] = safeSlice(inspect(valeur), 0, 200);
     }
   }
   return surs;

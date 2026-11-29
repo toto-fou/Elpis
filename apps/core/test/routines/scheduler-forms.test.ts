@@ -166,7 +166,7 @@ describe("stored webhook filter against a delivery", () => {
     vi.spyOn(planificateur, "lancerRun").mockResolvedValue(null);
     const app = await appTest({ familles: [creerFamilleWebhooks({ base: t.base, planificateur })] });
     const PASSES = [202, '{"ok":true,"skipped":true}'];
-    const EVENT = [202, `{"ok":true,"filtered":true,"reason":"event 'push' hors filtre"}`];
+    const EVENT = [202, `{"ok":true,"filtered":true,"reason":"event \\"push\\" hors filtre"}`];
     const BRANCH = [202, '{"ok":true,"filtered":true,"reason":"branche hors filtre"}'];
     const REPO = [202, '{"ok":true,"filtered":true,"reason":"dépôt hors filtre"}'];
     const forms: [unknown, unknown[]][] = [
@@ -257,7 +257,7 @@ describe("stored webhook filter column that is not a JSON object", () => {
       });
       expect([r.statusCode, r.body]).toEqual([
         202,
-        `{"ok":true,"filtered":true,"reason":"event 'push' hors filtre"}`,
+        `{"ok":true,"filtered":true,"reason":"event \\"push\\" hors filtre"}`,
       ]);
       expect((await getRoutineInternal(t.base, rid))?.webhook_filter).toBeNull();
     } finally {

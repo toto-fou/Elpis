@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/voice/config.ts — the `voice` section of config.json read at each call through its schema (bounds applied), and the flags for the front. */
-import { arrondiPy, trimEndChars } from "@elpis/common";
+import { trimEndChars, fixedText } from "@elpis/common";
 import { configFileOf, configView } from "@elpis/config";
 
 const BORNES = {
@@ -61,7 +61,7 @@ export function configVoix(vue: unknown = configView()): ConfigVoix {
       language: stt.language.trim(),
       prompt: Array.from(stt.prompt).slice(0, 2000).join(""),
       token: stt.token.trim(),
-      logprob_min: arrondiPy(within(BORNES.logprob_min, stt.logprob_min), 3),
+      logprob_min: Number(fixedText(within(BORNES.logprob_min, stt.logprob_min), 3)),
       timeout_sec: within(BORNES.timeout_sec, stt.timeout_sec),
       max_upload_mb: within(BORNES.max_upload_mb, stt.max_upload_mb),
       max_utterance_sec: within(BORNES.max_utterance_sec, stt.max_utterance_sec),
@@ -74,7 +74,7 @@ export function configVoix(vue: unknown = configView()): ConfigVoix {
       model: tts.model.trim(),
       token: tts.token.trim(),
       voice: tts.voice.trim(),
-      speed: arrondiPy(within(BORNES.speed, tts.speed), 3),
+      speed: Number(fixedText(within(BORNES.speed, tts.speed), 3)),
       timeout_sec: within(BORNES.timeout_sec, tts.timeout_sec),
       max_chars: within(BORNES.max_chars, tts.max_chars),
       max_concurrent: within(BORNES.max_concurrent, tts.max_concurrent),

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/routines/magasin.ts — routines planifiées et journal de leurs exécutions (scheduling/routines_store.py) : CRUD cloisonné par propriétaire, admission atomique, transitions terminales, rétention, dédup des webhooks, secret de webhook chiffré par le coffre. */
-import { estDict, reprPy, safeSlice } from "@elpis/common";
+import { estDict, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { aadWebhookRoutine, castInt, hasTable } from "@elpis/db";
 import type { Base, Executeur, Valeur } from "@elpis/db";
@@ -389,7 +389,7 @@ export async function forgetWebhookDelivery(
   } catch (e) {
     log.warn(
       { err: e },
-      `[webhooks] dédup non retirée pour la livraison ${reprPy(id)} (routine ${routineId}) — un retry sera ignoré`,
+      `[webhooks] dédup non retirée pour la livraison ${JSON.stringify(id)} (routine ${routineId}) — un retry sera ignoré`,
     );
     return false;
   }

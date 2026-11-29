@@ -68,8 +68,8 @@ table(CASES, "prompt_tokens", "llamacpp", (v) => set(USAGE_AT, ["usage", "prompt
   false: NO_USAGE,
   "empty array": NO_USAGE,
   "empty object": NO_USAGE,
-  "NaN literal": NO_USAGE,
-  "Infinity literal": NO_USAGE,
+  "NaN literal": promptTokens(null),
+  "Infinity literal": promptTokens(null),
   "number beyond float range": NO_USAGE,
   "integer beyond 2^53": NO_USAGE,
 });
@@ -94,9 +94,8 @@ table(
     false: cachedTokens(false),
     "empty array": cachedTokens([]),
     "empty object": cachedTokens({}),
-    // Changed: a bare NaN or Infinity makes the line no JSON; it is skipped with a trace, as a truncated line is.
-    "NaN literal": NO_USAGE,
-    "Infinity literal": NO_USAGE,
+    "NaN literal": cachedTokens(null),
+    "Infinity literal": cachedTokens(null),
     "number beyond float range": cachedTokens(Infinity),
     "integer beyond 2^53": cachedTokens(9007199254740992),
   },
@@ -117,9 +116,8 @@ table(CASES, "timings cache_n", "llamacpp", (v) => set(USAGE_AT, ["timings", "ca
   false: { result: { usage: LLAMA_USAGE, timings: {} } },
   "empty array": { result: { usage: LLAMA_USAGE, timings: {} } },
   "empty object": { result: { usage: LLAMA_USAGE, timings: {} } },
-  // Changed: a bare NaN or Infinity makes the line no JSON; it is skipped with a trace, as a truncated line is.
-  "NaN literal": NO_USAGE,
-  "Infinity literal": NO_USAGE,
+  "NaN literal": cacheN(null),
+  "Infinity literal": cacheN(null),
   "number beyond float range": { result: { usage: LLAMA_USAGE, timings: {} } },
   "integer beyond 2^53": { result: { usage: LLAMA_USAGE, timings: {} } },
 });
@@ -291,7 +289,11 @@ rows(CASES, "prompt_progress fields", "llamacpp", [
     set(1, ["prompt_progress", "processed"], null),
     progressRead({ total: 48, cache: 32, processed: null, time_ms: 6.25 }),
   ],
-  ["time_ms NaN", set(1, ["prompt_progress", "time_ms"], raw("NaN")), PROGRESS_SKIPPED],
+  [
+    "time_ms NaN",
+    set(1, ["prompt_progress", "time_ms"], raw("NaN")),
+    progressRead({ total: 48, cache: 32, processed: 48, time_ms: null }),
+  ],
   ["a content delta in the progress chunk", set(1, DELTA, { content: "perdu" }), SAME],
   ["a malformed first choice in the progress chunk", set(1, ["choices"], [5]), SAME],
   ["a content that is not text in the progress chunk", set(1, DELTA, { content: 5 }), SAME],
@@ -326,7 +328,7 @@ table(
     "digit text": { result: { usage: {}, timings: {} } },
     fraction: { result: { usage: {}, timings: {} } },
     true: { result: { usage: {}, timings: {} } },
-    "NaN literal": { result: { usage: {}, timings: {} } },
+    "NaN literal": { result: { usage: { ...VLLM_USAGE, completion_tokens: null }, timings: {} } },
     "number beyond float range": { result: { usage: {}, timings: {} } },
   },
 );

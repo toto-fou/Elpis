@@ -14,6 +14,7 @@ import {
   formatGabarit,
   jsonLoads,
   normpathPy,
+  parseStoredJson,
   poserCle,
   pyJsonDumps,
   strPy,
@@ -99,10 +100,10 @@ const DESKTOP_EVENT_KEYS = [
   "label_source",
 ];
 
-/** A tool result as JSON: text decoded by `JSON.parse`, any other value as it is. */
+/** A tool result as JSON: text decoded by `parseStoredJson` (a bare NaN or Infinity reads as null), any other value as it is. */
 function lireJson(raw: unknown): unknown {
   if (typeof raw !== "string") return raw;
-  return JSON.parse(raw) as unknown;
+  return parseStoredJson(raw);
 }
 
 /** `sig` et éléments allégés d'un `desktop_act`/`desktop_observe`, hors de la coupe à 2000 caractères de `result`. */
@@ -594,7 +595,7 @@ export function sansAlerteDisque(resultat: string): string {
   if (!resultat.includes('"disk_warning"')) return resultat;
   let d: unknown;
   try {
-    d = JSON.parse(resultat);
+    d = parseStoredJson(resultat);
   } catch (e) {
     if (!isJsonReadError(e)) throw e;
     return resultat;
@@ -754,6 +755,12 @@ function argumentsNatifs(brut: string | null): unknown {
 
 const ANY_OBJECT = z.looseObject({});
 
+/** The failure text of unparsable arguments the model reads: fixed wording plus the character position when the parser gives one, never the parser's own message (it varies with the Node version and quotes the input). */
+function jsonFailure(error: SyntaxError): string {
+  const position = /\bposition (\d+)/u.exec(error.message)?.[1];
+  return position === undefined ? "not valid JSON" : `not valid JSON at position ${position}`;
+}
+
 /** The correction for arguments whose text decodes to JSON that is no object (an array, a number, text or a boolean); `null` means no argument. */
 function notAnObject(toolName: string, decoded: unknown): Dict | null {
   if (decoded === null) return null;
@@ -806,7 +813,7 @@ export async function openNativeRound(
       if (!(e instanceof SyntaxError)) throw e;
       args = {};
       argsError =
-        `invalid JSON arguments for '${toolName}' (${e.message}) — tool NOT executed; resend a valid JSON object ` +
+        `invalid JSON arguments for '${toolName}': ${jsonFailure(e)} — tool NOT executed; resend a valid JSON object ` +
         "(double quotes, no trailing comma)";
     }
     if (!estDict(args)) {

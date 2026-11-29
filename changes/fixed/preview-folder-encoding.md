@@ -1,0 +1,1 @@
+- Preview pages in a folder whose name holds `!`, `'`, `(`, `)` or `*` keep their relative references (CSS `url(...)`, `@import`, quoted attributes): those characters are percent-encoded in the preview path.

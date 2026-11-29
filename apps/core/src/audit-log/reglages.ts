@@ -13,6 +13,7 @@ import {
 import { join } from "node:path";
 
 import { estDict, FlottantPy, HttpError, isErrno, modePartage, warnThrottled } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { liveConfigValue } from "@elpis/config";
 import type { ReglagesJournal as ReglagesJournalContrat } from "@elpis/contracts";
 import { texteBorne } from "@elpis/security";
@@ -70,20 +71,31 @@ function jours(v: unknown): number | null {
   return Number.isFinite(n) && n >= 0 ? Math.ceil(n) : null;
 }
 
-/** Section lue avec ses défauts : sous 180 jours relevée à 180, au-dessus de 1095 gardée (rien n'est supprimé plus tôt que voulu) ; toute valeur vraie gèle. */
+/** A freezing flag: off only when absent, `null`, `false` or `0`; any other value freezes and is reported as invalid, so a mistyped flag never lets deletion proceed. */
+function gel(section: Dict, cle: string): { actif: boolean; illisible: boolean } {
+  const v = section[cle];
+  if (v === undefined || v === null || v === false || v === 0) return { actif: false, illisible: false };
+  if (v === true || v === 1) return { actif: true, illisible: false };
+  warnThrottled(`[audit] ${cle} is not a boolean, retention frozen`, new Error("unreadable flag"));
+  return { actif: true, illisible: true };
+}
+
+/** Section lue avec ses défauts : sous 180 jours relevée à 180, au-dessus de 1095 gardée (rien n'est supprimé plus tôt que voulu) ; `hold` et `forwarding_expected` gèlent pour toute valeur autre que absente, `null`, `false` ou `0`. */
 export function reglagesDepuis(section: unknown): ReglagesJournalLus {
   const d = estDict(section) ? section : {};
   const present = Object.hasOwn(d, "retention_days") && d["retention_days"] !== null;
   const lu = present ? jours(d["retention_days"]) : RETENTION_DEFAUT;
   const n = lu ?? RETENTION_DEFAUT;
   const motif = d["hold_reason"];
+  const hold = gel(d, "hold");
+  const forwarding = gel(d, "forwarding_expected");
   return {
     retention_days: Math.max(RETENTION_MIN, n),
-    hold: d["hold"] === true || d["hold"] === 1,
+    hold: hold.actif,
     hold_reason: typeof motif === "string" ? texteBorne(motif, MOTIF_GEL_MAX) : "",
-    forwarding_expected: d["forwarding_expected"] === true || d["forwarding_expected"] === 1,
+    forwarding_expected: forwarding.actif,
     hors_bornes: lu !== null && (n < RETENTION_MIN || n > RETENTION_MAX),
-    invalide: lu === null,
+    invalide: lu === null || hold.illisible || forwarding.illisible,
     depuis_temoin: false,
   };
 }

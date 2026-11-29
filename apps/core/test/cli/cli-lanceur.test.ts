@@ -59,18 +59,18 @@ describe("réglages du lanceur (scripts Python figés)", () => {
         env: { APP_CONFIG_PATH: chemin, ...c.env },
         existe: (p: string) => (p.endsWith(".service") ? c.unites.includes(p) : existePy(p)),
       };
-      // Retired: a bare NaN in config.json (no writer produces it), read by Python's json; it reads as a file that does not parse.
-      const unparsable = new Map<string, string>();
+      // A bare NaN in config.json answers as the same file with a finite number there.
+      const finite = new Map<string, string>();
       if (c.config === NAN_CONFIG) {
-        writeFileSync(chemin, "{ x", "utf-8");
-        for (const q of FIGEES) unparsable.set(q, repondre(q, sources));
+        writeFileSync(chemin, (contenu ?? "").replace(": NaN}", ": 0}"), "utf-8");
+        for (const q of FIGEES) finite.set(q, repondre(q, sources));
       }
       if (contenu === null || contenu === undefined) {
         if (existePy(chemin)) unlinkSync(chemin);
       } else writeFileSync(chemin, contenu, "utf-8");
       for (const q of FIGEES) {
         const obtenue = repondre(q, sources);
-        const voulue = unparsable.get(q) ?? attendue(q, c.reponses[q] as { code: number; sortie: string });
+        const voulue = finite.get(q) ?? attendue(q, c.reponses[q] as { code: number; sortie: string });
         if (obtenue !== voulue)
           ecarts.push({ config: contenu, env: c.env, unites: c.unites, q, obtenue, voulue });
       }
@@ -101,6 +101,16 @@ describe("dossiers d'écriture hors du dépôt", () => {
       "toolhost\t/e",
     );
     expect(avec({ backup: { remote: { connector: "sftp", dest_path: "/mnt/s" } } })).toBe("");
+  });
+
+  it("a bare NaN elsewhere in config.json does not hide the write folders", () => {
+    const chemin = join(dossier, "nan.json");
+    writeFileSync(
+      chemin,
+      '{"llm": {"temperature": NaN}, "office_preview": {"cache_dir": "/srv/o"}}',
+      "utf-8",
+    );
+    expect(ecritures({ env: { APP_CONFIG_PATH: chemin } })).toBe("toolhost\t/srv/o");
   });
 
   it("chemins de config.json pour les avertissements d'un compte par service : valeur à caractère de contrôle écartée", () => {

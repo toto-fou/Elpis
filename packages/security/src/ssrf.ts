@@ -56,10 +56,22 @@ export function adresseCritique(ip: AdresseIp): boolean {
   return estBoucleIp(ip) || estLienLocalIp(ip) || estNonSpecifieeIp(ip) || estMulticastIp(ip);
 }
 
-/** Strict : tout ce qui n'est pas globalement routable ; `criticalOnly` : `adresseCritique`. */
+/** The IPv4 addresses an IPv6 address carries: NAT64 `64:ff9b::/96`, the IPv4-compatible `::a.b.c.d`, 6to4 `2002::/16`, and Teredo `2001::/32` (server and obfuscated client). */
+function embeddedIpv4(ip: AdresseIp): AdresseIp[] {
+  if (ip.version !== 6) return [];
+  const v4 = (valeur: bigint): AdresseIp => ({ version: 4, valeur: valeur & 0xffffffffn, zone: null });
+  const top32 = ip.valeur >> 96n;
+  const found: AdresseIp[] = [];
+  if (ip.valeur >> 32n === 0x64ff9b0000000000000000n || ip.valeur >> 32n === 0n) found.push(v4(ip.valeur));
+  if (ip.valeur >> 112n === 0x2002n) found.push(v4(ip.valeur >> 80n));
+  if (top32 === 0x20010000n) found.push(v4(ip.valeur >> 64n), v4(~ip.valeur));
+  return found;
+}
+
+/** Strict : tout ce qui n'est pas globalement routable ; `criticalOnly` : `adresseCritique` ; dans les deux cas, une IPv4 portée par l'adresse est jugée comme une adresse IPv4. */
 function ipBloquee(ip: AdresseIp, critique: boolean): boolean {
-  if (critique) return adresseCritique(ip);
-  return !estGlobaleIp(ip);
+  const own = critique ? adresseCritique(ip) : !estGlobaleIp(ip);
+  return own || embeddedIpv4(ip).some((v4) => (critique ? adresseCritique(v4) : !estGlobaleIp(v4)));
 }
 
 /** `block_remote_url_reason` : motif de blocage, ou `null` si l'URL est sûre ; un port illisible lève comme `p.port`. */

@@ -166,7 +166,7 @@ describe("fonctions pures du dispatch (vecteurs Python)", () => {
     const sameRefusal = (text: unknown): unknown =>
       typeof text === "string"
         ? text.replace(
-            /invalid JSON arguments for 't' \((?:[^()]|\([^()]*\))*\) — tool NOT executed/gu,
+            /invalid JSON arguments for 't'(?: \((?:[^()]|\([^()]*\))*\)|: not valid JSON(?: at position \d+)?) — tool NOT executed/gu,
             "invalid JSON arguments for 't' (<parse error>) — tool NOT executed",
           )
         : text;

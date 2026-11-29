@@ -151,7 +151,7 @@ describe("requêtes réelles sur un faux serveur", () => {
   });
 
   // Changed: a bare NaN in a reply is no JSON (it was read as Python's json.loads reads it).
-  it("libellé vide du serveur gardé tel quel (comme httpx) ; .text garde le BOM, json() le saute et refuse NaN", async () => {
+  it("libellé vide du serveur gardé tel quel (comme httpx) ; .text garde le BOM, json() le saute et lit NaN comme null", async () => {
     const corps = Buffer.from('\ufeff{"a": NaN}', "utf-8");
     const tete = `HTTP/1.1 418 \r\ncontent-type: application/json\r\ncontent-length: ${corps.length}\r\n\r\n`;
     const brut = createServer((sock) => {
@@ -163,7 +163,7 @@ describe("requêtes réelles sur un faux serveur", () => {
       const r = await c.get(`http://127.0.0.1:${(brut.address() as AddressInfo).port}/x`);
       expect(r.reasonPhrase).toBe("");
       expect(r.text).toBe('\ufeff{"a": NaN}');
-      expect(() => r.json()).toThrow(SyntaxError);
+      expect(r.json()).toEqual({ a: null });
       expect(() => r.raiseForStatus()).toThrow(/^Client error '418 ' for url/);
     } finally {
       await c.aclose();

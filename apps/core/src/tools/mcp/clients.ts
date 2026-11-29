@@ -7,14 +7,11 @@ import { runInNewContext } from "node:vm";
 
 import {
   adresseIpOuNul,
-  dansReseau,
   delaiMinuterie,
   dormirMs,
   estDict,
-  estGlobaleIp,
   fixedText,
   hostname as hotePy,
-  parseNetwork,
   port as portPy,
   poserCle,
   safeSlice,
@@ -1011,16 +1008,7 @@ async function resoudreSysteme(hote: string): Promise<string[]> {
   return (await lookup(hote, { all: true, order: "verbatim" })).map((r) => r.address);
 }
 
-const NAT64 = parseNetwork("64:ff9b::/96");
-
-/** Adresse du préfixe NAT64 bien connu dont l'IPv4 traduite n'est pas globale. */
-function nat64NonGlobale(brute: string): boolean {
-  const ip = adresseIpOuNul(brute);
-  if (ip === null || NAT64 === null || !dansReseau(ip, NAT64)) return false;
-  return !estGlobaleIp({ version: 4, valeur: ip.valeur & 0xffffffffn, zone: null });
-}
-
-/** Règle de `personalUrlBlockReason` (garde stricte) rejouée à chaque connexion : adresses globales seules (IPv4 traduite par NAT64 comprise), celles de cette résolution. */
+/** Règle de `personalUrlBlockReason` (garde stricte) rejouée à chaque connexion : adresses globales seules (celles de cette résolution). */
 async function jugerStrict(hote: string, port: number): Promise<VerdictHote> {
   let vues: string[] = [];
   const motif = await blockRemoteUrlReason(`http://${hote.includes(":") ? `[${hote}]` : hote}:${port}/`, {
@@ -1029,8 +1017,6 @@ async function jugerStrict(hote: string, port: number): Promise<VerdictHote> {
   });
   if (motif !== null) return { motif, adresses: [] };
   const adresses = adresseIpOuNul(hote) !== null ? [hote] : vues.filter((a) => adresseIpOuNul(a) !== null);
-  const traduite = adresses.find(nat64NonGlobale);
-  if (traduite !== undefined) return { motif: `resolves_to_blocked (${traduite})`, adresses: [] };
   return { motif: null, adresses };
 }
 

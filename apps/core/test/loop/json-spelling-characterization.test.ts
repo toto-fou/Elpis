@@ -5,7 +5,7 @@ import "../moteur-environnement";
 import { describe, expect, it } from "vitest";
 
 import { resultIsError } from "../../src/loop/contrat-resultat";
-import { sansAlerteDisque } from "../../src/loop/dispatch-outils";
+import { desktopEventExtra, sansAlerteDisque } from "../../src/loop/dispatch-outils";
 import { NON_DEMARRE } from "../../src/loop/execution-outils";
 import { jsonBorne } from "../../src/loop/journal-llm";
 import { SENTINELLE } from "../../src/loop/run";
@@ -22,11 +22,11 @@ describe("fixed results the model reads", () => {
 });
 
 describe("a result seen by a sub-agent (disk warning removed)", () => {
-  it("non-ASCII, a float written 1.0, a long integer; NaN; invalid text kept", () => {
+  it("non-ASCII, a float written 1.0, a long integer; a bare NaN read as null; invalid text kept", () => {
     expect(
       sansAlerteDisque('{"ok": true, "disk_warning": "x", "v": "é", "f": 1.0, "n": 12345678901234567890}'),
     ).toBe('{"ok":true,"v":"é","f":1,"n":12345678901234567000}');
-    expect(sansAlerteDisque('{"disk_warning": "x", "z": NaN}')).toBe('{"disk_warning": "x", "z": NaN}');
+    expect(sansAlerteDisque('{"disk_warning": "x", "z": NaN}')).toBe('{"z":null}');
     expect(sansAlerteDisque('{"disk_warning": oops')).toBe('{"disk_warning": oops');
   });
 });
@@ -45,5 +45,11 @@ describe("bounded JSON of the LLM traffic log", () => {
     expect(jsonBorne(v, 1000)).toBe('{"messages":[{"role":"user","content":"é"}],"t":1.5,"n":[1,null,true]}');
     expect(jsonBorne(v, 20)).toBe('{"messages":[{"role"');
     expect(jsonBorne({ x: Number.NaN }, 100)).toBe('{"x":null}');
+  });
+});
+
+describe("a desktop result holding a bare NaN", () => {
+  it("still gives its signature", () => {
+    expect(desktopEventExtra("desktop_observe", '{"sig": "s1", "load": NaN}', false)).toEqual({ sig: "s1" });
   });
 });

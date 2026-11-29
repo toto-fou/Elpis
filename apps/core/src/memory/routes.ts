@@ -335,7 +335,7 @@ function resumeAudit(entries: readonly unknown[]): Dict {
 }
 
 /** Les `limite` dernières lignes JSON lisibles de `.audit.jsonl` ; une ligne non JSON est sautée, une erreur arrête la lecture. */
-async function lignesAudit(chemin: string, limite: number): Promise<unknown[]> {
+export async function lignesAudit(chemin: string, limite: number): Promise<unknown[]> {
   const sortie: unknown[] = [];
   if (!(await existePy(chemin))) return sortie;
   let lignes: string[];
@@ -352,8 +352,8 @@ async function lignesAudit(chemin: string, limite: number): Promise<unknown[]> {
     try {
       sortie.push(JSON.parse(ligne));
     } catch (e) {
-      if (e instanceof SyntaxError) continue;
-      throw e;
+      if (!(e instanceof SyntaxError)) throw e;
+      warnThrottled("[memory] audit line skipped", new Error("not valid JSON"));
     }
   }
   return sortie;

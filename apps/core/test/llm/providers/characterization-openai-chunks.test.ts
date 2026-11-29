@@ -81,8 +81,7 @@ rows(CASES, "lines", "llamacpp", [
     insert(4, 'data: {"__proto__": {"choices": [{"delta": {"content": "X"}}]}}'),
     SAME,
   ],
-  // Changed: a bare NaN or Infinity makes the line no JSON; it is skipped with a trace, as a truncated line is.
-  ["NaN literal in a field the reader ignores", set(4, ["created"], raw("NaN")), CONTENT_SKIPPED],
+  ["NaN literal in a field the reader ignores", set(4, ["created"], raw("NaN")), SAME],
   ["unknown top-level field", set(4, ["x_groq"], { id: "req_1" }), SAME],
   ["chunk of another kind", insert(4, data({ object: "chat.completion.heartbeat" })), SAME],
   [
@@ -266,8 +265,7 @@ table(CASES, "id_slot of the chunk", "llamacpp", (v) => set(4, ["id_slot"], v), 
   fraction: SAME,
   true: SAME,
   object: SAME,
-  // Changed: a bare NaN or Infinity makes the line no JSON; it is skipped with a trace, as a truncated line is.
-  "NaN literal": CONTENT_SKIPPED,
+  "NaN literal": SAME,
 });
 
 table(CASES, "id_slot of the choice", "llamacpp", (v) => set(4, ["choices", 0, "id_slot"], v), {

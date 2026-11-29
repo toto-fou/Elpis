@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/providers/llamacpp.ts — étages partagés des deux moteurs de flux : corps de requête llama.cpp et consommation du flux SSE (lu ligne à ligne). */
-import { strPy, veritePy, estDict, warnThrottled } from "@elpis/common";
+import { strPy, veritePy, estDict, parseStoredJson, warnThrottled } from "@elpis/common";
 import { config } from "@elpis/config";
 import type { Dict } from "@elpis/common";
 
@@ -334,7 +334,7 @@ function lineValue(line: string): unknown {
   else if (SSE_FIELD.test(line)) return NO_VALUE;
   if (!payload || payload === "[DONE]") return NO_VALUE;
   try {
-    return JSON.parse(payload) as unknown;
+    return parseStoredJson(payload);
   } catch (e) {
     if (!(e instanceof SyntaxError)) throw e;
     warnThrottled("[llm] stream line is not JSON, skipped", e, log);

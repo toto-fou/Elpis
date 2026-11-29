@@ -5,7 +5,7 @@ import type { Executeur, Valeur } from "@elpis/db";
 import type { FastifyRequest } from "fastify";
 
 import { exporter, masquer, runAccessible, timeline } from "../executions/chronologie";
-import { getRun, KINDS } from "../executions/registre";
+import { getRun, KINDS, numberColumns } from "../executions/registre";
 import { CacheLecture } from "../observability/cache-lecture";
 import { clauseTri, conditionRecherche, decalage } from "./liste-paginee";
 import { auditerRequete } from "../audit-log/auditer";
@@ -74,7 +74,7 @@ export async function parCompte(
       .split(" ")
       .map((c) => `a.${c}`)
       .join(", ");
-  return x.all(
+  const lignes = await x.all(
     `SELECT a.user_id, u.username, ${colonnes} ` +
       "FROM (SELECT r.user_id, " +
       "SUM(CASE WHEN r.parent_id = '' THEN 1 ELSE 0 END) AS runs, " +
@@ -100,6 +100,7 @@ export async function parCompte(
       `LEFT JOIN users u ON u.id = a.user_id ORDER BY a.llm_ms DESC, a.input_tokens DESC, a.user_id`,
     [maintenant - hours * 3600],
   );
+  return lignes.map(numberColumns);
 }
 
 export interface FiltreListe {
@@ -183,12 +184,13 @@ export async function liste(
     { expr: "r.started_at", sens: "DESC" },
     "r.id",
   );
-  return x.all(
+  const lignes = await x.all(
     `SELECT ${COLONNES_LISTE.map((c) => `r.${c}`).join(", ")}, u.username ` +
       `FROM runs r LEFT JOIN users u ON u.id = r.user_id WHERE ${where.join(" AND ")} ` +
       `${ordre} LIMIT ? OFFSET ?`,
     [...params, filtre.limit, decalage(filtre.offset ?? 0)],
   );
+  return lignes.map(numberColumns);
 }
 
 /** Nombre de lignes de la liste pour les mêmes filtres (toujours bornée par la période). */

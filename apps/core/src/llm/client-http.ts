@@ -5,7 +5,14 @@ import * as tls from "node:tls";
 import { Agent, request } from "undici";
 import type { Dispatcher } from "undici";
 
-import { CancelledError, estErreurAnnulation, quotePy, bestEffort, trimEndChars } from "@elpis/common";
+import {
+  CancelledError,
+  estErreurAnnulation,
+  quotePy,
+  bestEffort,
+  parseStoredJson,
+  trimEndChars,
+} from "@elpis/common";
 import { config } from "@elpis/config";
 import { autoritesTls } from "@elpis/http";
 
@@ -204,7 +211,7 @@ function decoderTexte(contenu: Uint8Array, headers: Headers): string {
 
 /** JSON of a UTF-8 body, a leading BOM skipped; text that is not JSON throws a SyntaxError. */
 function decodeJson(contenu: Uint8Array): unknown {
-  return JSON.parse(new TextDecoder("utf-8").decode(contenu)) as unknown;
+  return parseStoredJson(new TextDecoder("utf-8").decode(contenu));
 }
 
 /** Réponse lue en entier (`httpx.Response`). */

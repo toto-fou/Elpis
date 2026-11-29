@@ -81,7 +81,7 @@ async function nativeArguments(raw: unknown): Promise<{ args: string; error: unk
 const invalidJson = (cause: string): { args: string; error: string } => ({
   args: "{}",
   error:
-    `invalid JSON arguments for 't' (${cause}) — tool NOT executed; resend a valid JSON object ` +
+    `invalid JSON arguments for 't': ${cause} — tool NOT executed; resend a valid JSON object ` +
     "(double quotes, no trailing comma)",
 });
 /** The text of a refusal: a text as is, the `message` of the tools' correction envelope (the model gets `invalid_argument`, this message and a fix). */
@@ -103,8 +103,8 @@ describe("argument text of a native tool call", () => {
       ['{"n": 5.5}', decoded('{"n":5.5}')],
       ['{"n": -0.0}', decoded('{"n":0}')],
       ['{"n": 12345678901234567890}', decoded('{"n":12345678901234567000}')],
-      ['{"n": NaN}', invalidJson('Unexpected token \'N\', "{"n": NaN}" is not valid JSON')],
-      ['{"n": Infinity}', invalidJson('Unexpected token \'I\', "{"n": Infinity}" is not valid JSON')],
+      ['{"n": NaN}', invalidJson("not valid JSON")],
+      ['{"n": Infinity}', invalidJson("not valid JSON")],
       ['{"a": "\\ud800"}', decoded('{"a":"\\ud800"}')],
       ['{"__proto__": {"x": 1}, "a": 1}', decoded('{"__proto__":{"x":1},"a":1}')],
       ['{"_username": "eve", "_chat_id": "z", "a": 1}', decoded('{"a":1}')],
@@ -127,25 +127,19 @@ describe("argument text of a native tool call", () => {
       ['"x"', notObject('"x"')],
       ['""', notObject('""')],
       // Changed: the parse error is JSON.parse's message (it was Python's json.loads one).
-      ["  ", invalidJson("Unexpected end of JSON input")],
-      ["\n", invalidJson("Unexpected end of JSON input")],
+      ["  ", invalidJson("not valid JSON")],
+      ["\n", invalidJson("not valid JSON")],
       [null, decoded("{}")],
       [undefined, decoded("{}")],
       [0, notObject("0")],
       [false, notObject("false")],
       [[], notObject("[]")],
       [{ a: 1.5 }, decoded('{"a":1.5}')],
-      ["{bad", invalidJson("Expected property name or '}' in JSON at position 1 (line 1 column 2)")],
-      ["{'a': 1}", invalidJson("Expected property name or '}' in JSON at position 1 (line 1 column 2)")],
-      [
-        '{"a": 1,}',
-        invalidJson("Expected double-quoted property name in JSON at position 8 (line 1 column 9)"),
-      ],
-      [
-        '{"a": 1} trailing',
-        invalidJson("Unexpected non-whitespace character after JSON at position 9 (line 1 column 10)"),
-      ],
-      ['\uFEFF{"a": 1}', invalidJson('Unexpected token \'\uFEFF\', "\uFEFF{"a": 1}" is not valid JSON')],
+      ["{bad", invalidJson("not valid JSON at position 1")],
+      ["{'a': 1}", invalidJson("not valid JSON at position 1")],
+      ['{"a": 1,}', invalidJson("not valid JSON at position 8")],
+      ['{"a": 1} trailing', invalidJson("not valid JSON at position 9")],
+      ['\uFEFF{"a": 1}', invalidJson("not valid JSON")],
       // Changed: arguments that are neither text nor an object (no engine sends them: the readers refuse them) get the correction.
       [5, notObject("5")],
       [true, notObject("true")],

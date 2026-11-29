@@ -4,6 +4,8 @@ import { parseStoredJson } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Executeur, Valeur } from "@elpis/db";
 
+import { numberColumns } from "../executions/registre";
+
 const COLONNES_RESUME =
   "id, ts, req_id, user_id, chat_id, model, path, status, finish_reason, " +
   "prompt_tokens, completion_tokens, duration_ms, n_messages, n_tool_calls, error";
@@ -42,7 +44,7 @@ export async function listLlmCalls(base: Executeur, f: FiltresTrafic): Promise<D
     `SELECT ${COLONNES_RESUME} FROM llm_calls${clause} ORDER BY id DESC LIMIT ?`,
     [...params, limite],
   );
-  return lignes;
+  return lignes.map(numberColumns);
 }
 
 /** A stored exchange column: its JSON (the bare NaN and Infinity of older rows read as null), the text as is when it is not JSON, `null` when empty. */
@@ -61,7 +63,11 @@ export async function getLlmCall(base: Executeur, callId: number): Promise<Dict 
   const r = await base.get("SELECT * FROM llm_calls WHERE id=?", [callId]);
   if (!r) return null;
   const { request_json: requete, response_json: reponse, ...reste } = r;
-  return { ...reste, request: peutEtreJson(requete ?? null), response: peutEtreJson(reponse ?? null) };
+  return {
+    ...numberColumns(reste),
+    request: peutEtreJson(requete ?? null),
+    response: peutEtreJson(reponse ?? null),
+  };
 }
 
 /** `clear_llm_calls` : vide la table et rend le nombre de lignes supprimées. */

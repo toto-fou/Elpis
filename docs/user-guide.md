@@ -560,7 +560,7 @@ What to know:
 
 ### Letting the application compact by itself
 
-By default, nothing is compacted without you. To automate it, open Paramètres › **Avancé** (Advanced) › **Compaction** (the **Avancé** group unfolds with a click):
+By default, nothing is compacted without you. To automate it, open Paramètres › **Assistant** › **Compaction**:
 
 - **Compaction automatique** (Automatic compaction): the assistant summarizes the older turns when the threshold is reached.
 - **Seuil** (Threshold): **Auto** (when the model's window is full), **Pourcentage** (Percentage; a share of the window, from 30 to 95%) or **Jetons** (a number of context tokens).
@@ -632,7 +632,7 @@ Archiving removes a conversation from the list without deleting it.
 1. In the conversation menu, click **Archiver**. It leaves the list at once, without confirmation.
 2. A message, for example "« Budget formation 2027 » archivée" ("Budget formation 2027" archived), offers **Annuler** (Undo) for a few seconds.
 
-Archives are found in Paramètres (Settings) › **Avancé** (Advanced) › **Archives**. **Restaurer** (Restore) puts a conversation back in the list, **Supprimer** deletes it permanently. **Sélection** (Select) lets you tick several, then restore or delete them together.
+Archives are found in Paramètres (Settings) › **Outils et données** (Tools and data) › **Archives**. **Restaurer** (Restore) puts a conversation back in the list, **Supprimer** deletes it permanently. **Sélection** (Select) lets you tick several, then restore or delete them together.
 
 ### Deleting
 
@@ -947,7 +947,7 @@ Right-clicking a tab offers **Fermer**, **Fermer les autres**, **Fermer ceux à 
 
 - The **Versions** button, at the end of the file path, compares the tab with **La sauvegarde** (what is saved), **Le dernier commit** (in a Git repository) or **L'original** (the file at the start of your session). The differences are shown in color; click the same choice again to return to the code.
 - The **Historique** view of the explorer lists the files modified since you logged in, by you or by the assistant. Unfold a file: each version can be compared with the tab or restored into it.
-- When the assistant writes a file, the editor opens it and briefly tints the modified lines; the **Ouverture automatique** (Automatic opening) and **Surbrillance des modifications** (Change highlighting) settings, in Paramètres › **Fonctionnalités** › **Éditeur** (Editor), turn either one off. If it rewrites a file that you are editing, a banner says so: your changes are kept, **Comparer** (Compare) shows them and **Restaurer** (Restore) takes them back.
+- When the assistant writes a file, the editor opens it and briefly tints the modified lines; the **Ouverture automatique** (Automatic opening) and **Surbrillance des modifications** (Change highlighting) settings, in Paramètres › **Fonctionnalités** › **Éditeur de code** (Code editor), turn either one off. If it rewrites a file that you are editing, a banner says so: your changes are kept, **Comparer** (Compare) shows them and **Restaurer** (Restore) takes them back.
 - If an open file changes on disk, after a terminal command for example, a banner offers **Comparer**, **Recharger** (Reload) or **Écraser** (Overwrite).
 
 ### The AI actions
@@ -969,7 +969,7 @@ These actions need a model that can complete code. If a message says that comple
 
 [Show an HTML page next to the code and watch it follow your typing](media/aide/editeur-apercu.webm)
 
-The web page preview is turned on once, in Paramètres › **Fonctionnalités** › **Éditeur** › **Aperçu** (Preview).
+The web page preview is turned on once, in Paramètres › **Fonctionnalités** › **Éditeur de code** › **Aperçu** (Preview).
 
 1. Open an HTML file, then **Plus d'actions** (« ⋯ ») › **Aperçu à côté** (Preview alongside). The page appears to the right of the code.
 2. Click **Live**: the page is saved and reloaded while you type. Without **Live**, it reloads each time you save.
@@ -1047,7 +1047,7 @@ To go back to it, click the **Restaurer** icon of the snapshot, then confirm wit
 
 ### The editor style
 
-The editor takes the style of the skin, or keeps the classic editor: the choice and its **Thème sombre** (Dark theme) are set in Paramètres › **Apparence** (Appearance) › **Éditeur** (see [Appearance](#appearance)). You can also switch in the editor, without losing any change in progress: « ⋯ » › **Éditeur classique**, then "+" › **Éditeur du skin** to come back. The classic editor names a few menu entries differently, for example **Sauvegarder** or **Snapshots de la sandbox**.
+The editor takes the style of the skin, or keeps the classic editor: the choice and its **Thème sombre** (Dark theme) are set in Paramètres › **Apparence** (Appearance) › **Allure de l'éditeur** (see [Appearance](#appearance)). You can also switch in the editor, without losing any change in progress: « ⋯ » › **Éditeur classique**, then "+" › **Éditeur du skin** to come back. The classic editor names a few menu entries differently, for example **Sauvegarder** or **Snapshots de la sandbox**.
 
 ### Getting the most out of it
 
@@ -1056,7 +1056,7 @@ The editor takes the style of the skin, or keeps the classic editor: the choice 
 - Multiple selection in the explorer: `Ctrl`+click adds a file, `Shift`+click selects a range. Right-clicking then offers **Joindre au chat**, **Télécharger (zip)** and **Supprimer**.
 - Replace in all files: run a content search, click **Remplacer dans les fichiers** (Replace in files), enter the new text, then **Aperçu** (Preview). Clear the files to spare and click **Remplacer** (Replace).
 - Two files side by side: right-click a tab › **Ouvrir à droite (vue scindée)**.
-- Paramètres › **Fonctionnalités** › **Éditeur** sets the font and its size, indentation, line wrapping, the minimap, line numbers, **Sauvegarde automatique** (Autosave) (after 30 s, 1 min or 2 min without typing, or when focus is lost), **Suivre le fichier ouvert** (Follow the open file) and **Mémoriser les onglets** (Remember tabs).
+- Paramètres › **Fonctionnalités** › **Éditeur de code** sets the font and its size, indentation, line wrapping, the minimap, line numbers, **Sauvegarde automatique** (Autosave) (after 30 s, 1 min or 2 min without typing, or when focus is lost), **Suivre le fichier ouvert** (Follow the open file) and **Mémoriser les onglets** (Remember tabs).
 - Before handing a long task to the assistant, take a snapshot or make a commit. Afterwards, the **Git** or **Historique** view shows exactly what it changed.
 
 ### How it works
@@ -1069,7 +1069,7 @@ Each account has an isolated, persistent sandbox. Your working folder there is `
 - **A disk quota applies**; the editor's gauge shows it.
 - **An inactive sandbox is stopped automatically** and restarts on your next action. Your files do not move.
 
-Paramètres › **Avancé** (Advanced) › **Sandbox** shows the state of the sandbox, its consumption, its limits and the **Réseau** (Network) profile. **Redémarrer** (Restart) restarts it. **Détruire** (Destroy) deletes it without touching your working folder: it will be recreated at next use. **Vider** (Empty), at the bottom of the page, permanently deletes all your files; your skills and your memory are not affected.
+Paramètres › **Outils et données** (Tools and data) › **Sandbox** shows the state of the sandbox, its consumption, its limits and the **Réseau** (Network) profile. **Redémarrer** (Restart) restarts it. **Détruire** (Destroy) deletes it without touching your working folder: it will be recreated at next use. **Vider** (Empty), at the bottom of the page, permanently deletes all your files; your skills and your memory are not affected.
 
 ## The terminal
 <!-- aide: terminal -->
@@ -1748,14 +1748,14 @@ The search ignores accents and knows the former names of the tabs. If nothing ma
 
 The rail arranges the tabs in four groups; each tab is detailed in the section indicated.
 
-- **Général** (General): **Profil** (Profile) (photo and password, see below); **Apparence** (Appearance) (see [Appearance](#appearance)); **Chat**, with three parts: **Conversation** (**Prompt système** (System prompt), **Largeur** (Width) of the thread, **Terminal en direct** (Live terminal), wake-up of background tasks, **Notifications système** (System notifications), **Effacer les conversations** (Clear conversations)), **Affichage** (Display) and **Voix** (Voice); **Fonctionnalités** (Features), with **Modules**, **Images** and **Éditeur** (Editor).
-- **Assistant**: **Modèles IA** (AI models), **Prompts**, **Skills** and **Mémoire** (Memory). See [Models and providers](#models-and-providers), [Prompts](#prompts), [Skills](#skills) and [Memory](#memory).
-- **Accès** (Access): **Secrets**, with **Secrets web** (Web secrets), **Comptes Git** (Git accounts) and **Jetons MCP** (MCP tokens). See [Secrets and Git accounts](#secrets-and-git-accounts).
-- **Avancé** (Advanced), collapsed: click it to see **Compaction** (see [The conversation context](#the-conversation-context)), **Sandbox** (see [The sandbox and the code editor](#the-sandbox-and-the-code-editor)), **Archives** (see [Conversations](#conversations)) and **Utilisation** (Usage).
+- **Mon compte** (My account): **Profil** (Profile) (photo and password, see below) and **Utilisation** (Usage).
+- **Interface**: **Apparence** (see [Appearance](#appearance)); **Chat**, with three parts: **Conversation** (**Prompt système** (System prompt), **Largeur** (Width) of the thread, **Terminal en direct** (Live terminal), wake-up of background tasks, **Notifications système** (System notifications), **Effacer les conversations** (Clear conversations)), **Affichage** (Display) and **Voix** (Voice); **Fonctionnalités** (Features), with **Modules**, **Images** and **Éditeur de code** (Code editor).
+- **Assistant**: **Modèles IA** (AI models), **Prompts**, **Skills**, **Mémoire** (Memory) and **Compaction**. See [Models and providers](#models-and-providers), [Prompts](#prompts), [Skills](#skills), [Memory](#memory) and [The conversation context](#the-conversation-context).
+- **Outils et données** (Tools and data): **Sandbox** (see [The sandbox and the code editor](#the-sandbox-and-the-code-editor)), **Secrets**, with **Secrets web** (Web secrets), **Comptes Git** (Git accounts) and **Jetons MCP** (MCP tokens) (see [Secrets and Git accounts](#secrets-and-git-accounts)), and **Archives** (see [Conversations](#conversations)).
 
-Paramètres › **Fonctionnalités** › **Modules** turns on or off **MCP** (all the assistant's tools), **Images**, **Sandbox** (the code panel) and **Créer des routines** (Create routines) (the assistant can save a routine, always paused, after your approval). The **Images** and **Éditeur** parts only appear if the feature is available and active.
+Paramètres › **Fonctionnalités** › **Modules** turns on or off **MCP** (all the assistant's tools), **Images**, **Sandbox** (the code panel) and **Créer des routines** (Create routines) (the assistant can save a routine, always paused, after your approval). A part whose feature is off or unavailable stays listed with a padlock, and says why.
 
-Paramètres › **Avancé** › **Utilisation** shows your tokens, conversations, messages and routine runs over 1, 7, 30 or 90 days. This data is aggregated locally and never sent outside.
+Paramètres › **Mon compte** › **Utilisation** shows your tokens, conversations, messages and routine runs over 1, 7, 30 or 90 days. This data is aggregated locally and never sent outside.
 
 Subagents have no tab: they are set in the **Agents** page of the **Plus** (More) menu (see [Subagents](#subagents)). Your MCP servers are managed in the [MCP panel](#tools-and-the-mcp-panel).
 
@@ -1858,8 +1858,8 @@ The thread's **Largeur** (Width) is set in Settings › **Chat** › **Conversat
 
 The **Apparence** tab has two other parts.
 
-- **Éditeur** (Editor): **Selon le skin** (According to the skin) (the default) gives the code editor the skin's style, **Classique** keeps the original editor; a skin with no editor style keeps the classic editor. **Thème sombre** (Dark theme) applies to the editor alone, independently of the page's mode.
-- **Mascotte** (Mascot): **Accueil d'un nouveau chat** (New chat welcome) chooses what is shown above the composer. **Logo** keeps the logo; a character from the list animates it. Untick **Animer l'accueil** (Animate the welcome) for a still image. A skin that brings its own mascot shows it as long as you have not turned it off. This part is absent if your administrator has removed the mascots.
+- **Allure de l'éditeur** (Editor style): **Selon le skin** (According to the skin) (the default) gives the code editor the skin's style, **Classique** keeps the original editor; a skin with no editor style keeps the classic editor. **Thème sombre** (Dark theme) applies to the editor alone, independently of the page's mode.
+- **Mascotte** (Mascot): **Accueil d'un nouveau chat** (New chat welcome) chooses what is shown above the composer. **Logo** keeps the logo; a character from the list animates it. Untick **Animer l'accueil** (Animate the welcome) for a still image. A skin that brings its own mascot shows it as long as you have not turned it off. If your administrator has removed the mascots, this part shows a padlock.
 
 ### Getting the most out of it
 
@@ -1867,7 +1867,7 @@ The **Apparence** tab has two other parts.
 - On a small screen, combine **Densité** **Compacte** and **Métriques** **Essentielles (modèle, durée)**: more messages fit on the screen.
 - To follow a long line of reasoning, set **Réflexions** to **Dépliées** or **Déroulé** to **Chronologie**. To keep only the answers, choose **Masquées**.
 - If your workstation reduces animations but you like to see panels slide, choose **Complètes**: the setting applies only to the application.
-- You can work in light mode with a dark editor: turn on **Thème sombre** in Settings › **Apparence** › **Éditeur**.
+- You can work in light mode with a dark editor: turn on **Thème sombre** in Settings › **Apparence** › **Allure de l'éditeur**.
 - Trying costs nothing: change skin, look, then click **Annuler** in the **Enregistré** message to get the previous one back.
 - Type `/settings` in the composer and choose **Apparence** to arrive here from the chat.
 
@@ -2049,7 +2049,7 @@ Your settings are saved on your account: they apply to all your conversations, n
 
 The panel contains:
 
-- **Contexte** (Context): a gauge of the space used in the model's window. **Régler** (Adjust) opens the compaction threshold, in Paramètres (Settings) › **Avancé** (Advanced) › **Compaction** (see [The conversation context](#the-conversation-context)).
+- **Contexte** (Context): a gauge of the space used in the model's window. **Régler** (Adjust) opens the compaction threshold, in Paramètres (Settings) › **Assistant** › **Compaction** (see [The conversation context](#the-conversation-context)).
 - **Sortie** (Output): **Température** (Temperature) (the higher it is, the more varied the answers) and **Longueur** (Length). **Auto** lets the application choose according to the space available; **Limiter** (Limit) sets a maximum in tokens.
 - **Réflexion** (Reasoning), if the model can reason: the **Réflexion** switch, the **Effort**, the **Budget** in tokens and **Raisonnement conservé** (Reasoning kept).
 - **Outils** (Tools): **Tours d'outils** (Tool turns), the number of calls to the model within a single answer when it uses tools.
@@ -2255,7 +2255,7 @@ After a stop during reasoning, there is nothing to continue: click **Régénére
 
 #### How do I know what I am consuming?
 
-Under each answer, a line shows the duration, the speed, the reasoning tokens and the share reread from the cache. Leave the pointer on it for the detail of input and output. For an overview over 1, 7, 30 or 90 days, open Paramètres › **Avancé** (Advanced) › **Utilisation** (Usage), or type `/usage`.
+Under each answer, a line shows the duration, the speed, the reasoning tokens and the share reread from the cache. Leave the pointer on it for the detail of input and output. For an overview over 1, 7, 30 or 90 days, open Paramètres › **Mon compte** (My account) › **Utilisation** (Usage), or type `/usage`.
 
 ### Conversations and tools
 
@@ -2363,7 +2363,7 @@ The `@` list shows the files of your sandbox: it is empty if the sandbox is not 
 
 #### A command fails with "connexion refusée" (connection refused), or the assistant says it has no network
 
-Your sandbox only has the network access that its profile allows. When several profiles are offered to you, choose another one on the **Réseau** (Network) row of Paramètres › **Avancé** (Advanced) › **Sandbox**. Otherwise, ask your administrator to open the destination.
+Your sandbox only has the network access that its profile allows. When several profiles are offered to you, choose another one on the **Réseau** (Network) row of Paramètres › **Outils et données** (Tools and data) › **Sandbox**. Otherwise, ask your administrator to open the destination.
 
 #### A server preview shows a connection error
 

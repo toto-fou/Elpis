@@ -23,7 +23,12 @@ const SHIM =
 
 /** `<prefixe>~r/d<dossier encodé>/` ; `d` seul pour la racine (un segment « . » serait normalisé par le navigateur). */
 export function resolverBase(prefixe: string, dossier: string): string {
-  return `${prefixe}${RESOLVER}/d${encodeURIComponent(trimChars(dossier, "/"))}/`;
+  // `!'()*` stay literal in encodeURIComponent and would end a CSS url(...) or a quoted attribute.
+  const encoded = encodeURIComponent(trimChars(dossier, "/")).replace(
+    /[!'()*]/gu,
+    (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
+  return `${prefixe}${RESOLVER}/d${encoded}/`;
 }
 
 /** `d<dossier>/<chemin>` → `[dossier, chemin]`, ou `null`. */

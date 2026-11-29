@@ -24,6 +24,8 @@ export const schemaResumeSkill = z.object({
   id: z.string(),
   parent_id: z.string().nullable(),
   depth: entier,
+  /** Global skills: shipped, modified (instance copy over a shipped one) or instance; empty for the other sources. */
+  origin: z.enum(["", "shipped", "modified", "instance"]),
 });
 export type ResumeSkill = z.infer<typeof schemaResumeSkill>;
 export const schemaReponseListeSkills = z.object({ skills: z.array(schemaResumeSkill), count: entier });

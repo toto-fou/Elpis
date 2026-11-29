@@ -406,6 +406,8 @@ function poserDeclencheur(el: unknown): void {
                 <span class="skl-badge" :class="ks.skillDetail.source === 'learned' && 'skl-badge--learned'">
                   {{ ks.scopeLabel(ks.skillDetail.source || "user") }}
                 </span>
+                <span v-if="ks.skillDetail.origin === 'shipped'" class="skl-badge">livré</span>
+                <span v-else-if="ks.skillDetail.origin === 'modified'" class="skl-badge">modifié</span>
               </div>
               <p class="text-xs text-slate-500 mt-1">
                 {{ ks.skillDetail.description || "(sans description)" }}

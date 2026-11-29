@@ -472,7 +472,10 @@ export function creerFamilleSkills(dep: DependancesSkills): Famille {
           if (scope === "user") supprime = await deleteUserSkill(await dossierPerso(uid), ident);
           else {
             await exigerAdmin(base, uid);
-            supprime = scope === "learned" ? await deleteLearnedSkill(ident) : await deleteGlobalSkill(ident);
+            supprime =
+              scope === "learned"
+                ? await deleteLearnedSkill(ident)
+                : await enHttp(409, () => deleteGlobalSkill(ident));
           }
           if (!supprime) throw new HttpError(404, `skill introuvable : ${ident}`);
           if (scope === "user") await synchroniser(uid);

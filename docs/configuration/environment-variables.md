@@ -27,7 +27,7 @@ as missing.
 | `LLAMA_THINKING_BUDGET_TOKENS` | `llama.thinking_budget_tokens` | `8192` | Thinking budget (plain chat; clamped `[512..131072]`, llama.cpp alias `reasoning_budget_tokens`) |
 | `LLAMA_MAX_TOKENS_CHAT` | `llama.max_tokens_chat` | `16384` | Theoretical generation cap (chat mode): "Auto" length and output reserve. A length chosen in the Generation panel is bounded only by the free room in the window (window − estimated prompt − margin), for all engines |
 | `LLAMA_MAX_TOKENS_THINKING` | `llama.max_tokens_thinking` | `24576` | Theoretical cap (thinking mode) — mostly serves the **prompt reserve** since `thinking_output_uncapped` |
-| `LLAMA_THINKING_OUTPUT_UNCAPPED` | `llama.thinking_output_uncapped` | `true` | **Local** thinking mode: no `max_tokens` sent (long reasoning not cut off; aligned with Open WebUI / the llama.cpp webui) |
+| `LLAMA_THINKING_OUTPUT_UNCAPPED` | `llama.thinking_output_uncapped` | `true` | **Local** thinking mode: no `max_tokens` sent (long reasoning is not cut off) |
 | `LLAMA_THINK_RESUME_MAX` | `llama.think_resume_max` | `6` | Max auto-resumes of a cut-off reasoning (`finish=length` in the middle of `<think>`) per LLM call; `0` = off |
 | `LLAMA_THINK_RESUME_TOTAL_TOKENS` | `llama.think_resume_total_tokens` | `131072` | Total thinking budget accumulated across a chain of auto-resumes |
 

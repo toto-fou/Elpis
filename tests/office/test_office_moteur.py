@@ -1443,3 +1443,14 @@ def test_alt_text_drops_exactly_the_xml_illegal_code_points(sb):
     shapes.set_alt_text(shape, "".join(map(chr, every)))
     dropped = {*range(0x00, 0x09), 0x0B, 0x0C, *range(0x0E, 0x20), 0xFFFE, 0xFFFF}
     assert shapes._c_nv_pr(shape).get("descr") == "".join(chr(c) for c in every if c not in dropped)
+
+
+@pytest.mark.parametrize(("module", "noncharacters"), [("_docx", range(0xFDD0, 0xFDE0)), ("_pptx", range(0xFDD0, 0xFDF0))])
+def test_sanitize_text_breaks_vertical_blanks_and_drops_exactly_the_xml_unsafe_code_points(module, noncharacters):
+    import importlib
+    sanitize_text = importlib.import_module(f"elpis_office.{module}.ooxml.util").sanitize_text
+    dropped = {*range(0x00, 0x09), *range(0x0E, 0x20), 0x7F, *range(0xD800, 0xE000), *noncharacters, 0xFFFE, 0xFFFF}
+    vertical = {0x0B, 0x0C, 0x2028, 0x2029}
+    expected = "".join("\n" if c in vertical else "" if c in dropped else chr(c) for c in range(0x110000))
+    assert sanitize_text("".join(map(chr, range(0x110000)))) == expected
+    assert sanitize_text(None) is None and sanitize_text(5) == 5

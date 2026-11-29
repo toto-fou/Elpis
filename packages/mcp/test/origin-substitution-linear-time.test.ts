@@ -98,7 +98,7 @@ describe("placeholder substitution", () => {
     ["${env:${root}}", "}", [missing("${root")]],
     ["${root:${env:LINEAR_A}", "<root>", []],
     ["${env:LINEAR_A${root}", "", [missing("LINEAR_A${root")]],
-    ["${env:LINEAR_A}é\u{1F600}${root}", "alphaé\u{1F600}<root>", []],
+    ["${env:LINEAR_A}\u00e9\u{1F600}${root}", "alpha\u00e9\u{1F600}<root>", []],
     ["${env:LINEAR_MISSING}-${env:LINEAR_GONE}", "-", [missing("LINEAR_MISSING"), missing("LINEAR_GONE")]],
   ])("%j gives %j", (value, expected, warnings) => {
     process.env["LINEAR_A"] = "alpha";

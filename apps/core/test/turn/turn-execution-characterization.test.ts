@@ -14,7 +14,7 @@ import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { createShared } from "@elpis/mcp";
 import type { FastifyInstance } from "fastify";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { creerFamilleChatControle } from "../../src/chat/routes-controle";
 import { invalidateCache } from "../../src/llm/acces-moteurs";
@@ -698,6 +698,8 @@ describe("gates a stored chat and the posted servers open", () => {
   let dir = "";
   let restore: () => void;
   beforeAll(async () => {
+    // The skills block of the system text lists the shipped library: these rows read the real one.
+    vi.stubEnv("APP_SHIPPED_SKILLS_DIR", join(import.meta.dirname, "..", "..", "skills"));
     dir = mkdtempSync(join(tmpdir(), "elpis-gates-char-"));
     restore = surchargerConfig({ DB_PATH: join(dir, "user_db", "app.db") });
     t = ouvrirBaseDeTest("sqlite");
@@ -720,6 +722,7 @@ describe("gates a stored chat and the posted servers open", () => {
     );
   });
   afterAll(async () => {
+    vi.unstubAllEnvs();
     restore();
     invalidateCache(t.base);
     await t.fermer();
@@ -797,60 +800,60 @@ describe("gates a stored chat and the posted servers open", () => {
       }
     expect(out).toMatchInlineSnapshot(`
       [
-        "plan=null cats=["fs","skill"] -> {"plan":false,"deny":null,"routine":true,"agent":true,"question":true,"system":[7487]}",
+        "plan=null cats=["fs","skill"] -> {"plan":false,"deny":null,"routine":true,"agent":true,"question":true,"system":[7488]}",
         "plan=null cats=["fs"] -> {"plan":false,"deny":null,"routine":true,"agent":true,"question":true,"system":[5345]}",
-        "plan=null cats="skills" -> {"plan":false,"deny":null,"routine":true,"agent":true,"question":true,"system":[7487]}",
-        "plan=null cats={"skill":1} -> {"plan":false,"deny":null,"routine":true,"agent":true,"question":true,"system":[7487]}",
-        "plan=null cats=null -> {"plan":false,"deny":null,"routine":true,"agent":true,"question":true,"system":[7487]}",
-        "plan=null cats=null -> {"plan":false,"deny":null,"routine":true,"agent":true,"question":true,"system":[7487]}",
-        "plan=true cats=["fs","skill"] -> {"plan":true,"deny":["task","generate_image","routine_save","agent_save"],"routine":false,"agent":false,"question":true,"system":[8991]}",
+        "plan=null cats="skills" -> {"plan":false,"deny":null,"routine":true,"agent":true,"question":true,"system":[7488]}",
+        "plan=null cats={"skill":1} -> {"plan":false,"deny":null,"routine":true,"agent":true,"question":true,"system":[7488]}",
+        "plan=null cats=null -> {"plan":false,"deny":null,"routine":true,"agent":true,"question":true,"system":[7488]}",
+        "plan=null cats=null -> {"plan":false,"deny":null,"routine":true,"agent":true,"question":true,"system":[7488]}",
+        "plan=true cats=["fs","skill"] -> {"plan":true,"deny":["task","generate_image","routine_save","agent_save"],"routine":false,"agent":false,"question":true,"system":[8992]}",
         "plan=true cats=["fs"] -> {"plan":true,"deny":["task","generate_image","routine_save","agent_save"],"routine":false,"agent":false,"question":true,"system":[6849]}",
-        "plan=true cats="skills" -> {"plan":true,"deny":["task","generate_image","routine_save","agent_save"],"routine":false,"agent":false,"question":true,"system":[8991]}",
-        "plan=true cats={"skill":1} -> {"plan":true,"deny":["task","generate_image","routine_save","agent_save"],"routine":false,"agent":false,"question":true,"system":[8991]}",
-        "plan=true cats=null -> {"plan":true,"deny":["task","generate_image","routine_save","agent_save"],"routine":false,"agent":false,"question":true,"system":[8991]}",
-        "plan=true cats=null -> {"plan":true,"deny":["task","generate_image","routine_save","agent_save"],"routine":false,"agent":false,"question":true,"system":[8991]}",
-        "plan=false cats=["fs","skill"] -> {"plan":false,"deny":null,"routine":true,"agent":true,"question":true,"system":[7487]}",
+        "plan=true cats="skills" -> {"plan":true,"deny":["task","generate_image","routine_save","agent_save"],"routine":false,"agent":false,"question":true,"system":[8992]}",
+        "plan=true cats={"skill":1} -> {"plan":true,"deny":["task","generate_image","routine_save","agent_save"],"routine":false,"agent":false,"question":true,"system":[8992]}",
+        "plan=true cats=null -> {"plan":true,"deny":["task","generate_image","routine_save","agent_save"],"routine":false,"agent":false,"question":true,"system":[8992]}",
+        "plan=true cats=null -> {"plan":true,"deny":["task","generate_image","routine_save","agent_save"],"routine":false,"agent":false,"question":true,"system":[8992]}",
+        "plan=false cats=["fs","skill"] -> {"plan":false,"deny":null,"routine":true,"agent":true,"question":true,"system":[7488]}",
         "plan=false cats=["fs"] -> {"plan":false,"deny":null,"routine":true,"agent":true,"question":true,"system":[5345]}",
-        "plan=false cats="skills" -> {"plan":false,"deny":null,"routine":true,"agent":true,"question":true,"system":[7487]}",
-        "plan=false cats={"skill":1} -> {"plan":false,"deny":null,"routine":true,"agent":true,"question":true,"system":[7487]}",
-        "plan=false cats=null -> {"plan":false,"deny":null,"routine":true,"agent":true,"question":true,"system":[7487]}",
-        "plan=false cats=null -> {"plan":false,"deny":null,"routine":true,"agent":true,"question":true,"system":[7487]}",
-        "plan=null cats=["fs","skill"] -> {"plan":false,"deny":null,"routine":true,"agent":true,"question":true,"system":[7487]}",
+        "plan=false cats="skills" -> {"plan":false,"deny":null,"routine":true,"agent":true,"question":true,"system":[7488]}",
+        "plan=false cats={"skill":1} -> {"plan":false,"deny":null,"routine":true,"agent":true,"question":true,"system":[7488]}",
+        "plan=false cats=null -> {"plan":false,"deny":null,"routine":true,"agent":true,"question":true,"system":[7488]}",
+        "plan=false cats=null -> {"plan":false,"deny":null,"routine":true,"agent":true,"question":true,"system":[7488]}",
+        "plan=null cats=["fs","skill"] -> {"plan":false,"deny":null,"routine":true,"agent":true,"question":true,"system":[7488]}",
         "plan=null cats=["fs"] -> {"plan":false,"deny":null,"routine":true,"agent":true,"question":true,"system":[5345]}",
-        "plan=null cats="skills" -> {"plan":false,"deny":null,"routine":true,"agent":true,"question":true,"system":[7487]}",
-        "plan=null cats={"skill":1} -> {"plan":false,"deny":null,"routine":true,"agent":true,"question":true,"system":[7487]}",
-        "plan=null cats=null -> {"plan":false,"deny":null,"routine":true,"agent":true,"question":true,"system":[7487]}",
-        "plan=null cats=null -> {"plan":false,"deny":null,"routine":true,"agent":true,"question":true,"system":[7487]}",
-        "plan=1 cats=["fs","skill"] -> {"plan":true,"deny":["task","generate_image","routine_save","agent_save"],"routine":false,"agent":false,"question":true,"system":[8991]}",
+        "plan=null cats="skills" -> {"plan":false,"deny":null,"routine":true,"agent":true,"question":true,"system":[7488]}",
+        "plan=null cats={"skill":1} -> {"plan":false,"deny":null,"routine":true,"agent":true,"question":true,"system":[7488]}",
+        "plan=null cats=null -> {"plan":false,"deny":null,"routine":true,"agent":true,"question":true,"system":[7488]}",
+        "plan=null cats=null -> {"plan":false,"deny":null,"routine":true,"agent":true,"question":true,"system":[7488]}",
+        "plan=1 cats=["fs","skill"] -> {"plan":true,"deny":["task","generate_image","routine_save","agent_save"],"routine":false,"agent":false,"question":true,"system":[8992]}",
         "plan=1 cats=["fs"] -> {"plan":true,"deny":["task","generate_image","routine_save","agent_save"],"routine":false,"agent":false,"question":true,"system":[6849]}",
-        "plan=1 cats="skills" -> {"plan":true,"deny":["task","generate_image","routine_save","agent_save"],"routine":false,"agent":false,"question":true,"system":[8991]}",
-        "plan=1 cats={"skill":1} -> {"plan":true,"deny":["task","generate_image","routine_save","agent_save"],"routine":false,"agent":false,"question":true,"system":[8991]}",
-        "plan=1 cats=null -> {"plan":true,"deny":["task","generate_image","routine_save","agent_save"],"routine":false,"agent":false,"question":true,"system":[8991]}",
-        "plan=1 cats=null -> {"plan":true,"deny":["task","generate_image","routine_save","agent_save"],"routine":false,"agent":false,"question":true,"system":[8991]}",
-        "plan=0 cats=["fs","skill"] -> {"plan":false,"deny":null,"routine":true,"agent":true,"question":true,"system":[7487]}",
+        "plan=1 cats="skills" -> {"plan":true,"deny":["task","generate_image","routine_save","agent_save"],"routine":false,"agent":false,"question":true,"system":[8992]}",
+        "plan=1 cats={"skill":1} -> {"plan":true,"deny":["task","generate_image","routine_save","agent_save"],"routine":false,"agent":false,"question":true,"system":[8992]}",
+        "plan=1 cats=null -> {"plan":true,"deny":["task","generate_image","routine_save","agent_save"],"routine":false,"agent":false,"question":true,"system":[8992]}",
+        "plan=1 cats=null -> {"plan":true,"deny":["task","generate_image","routine_save","agent_save"],"routine":false,"agent":false,"question":true,"system":[8992]}",
+        "plan=0 cats=["fs","skill"] -> {"plan":false,"deny":null,"routine":true,"agent":true,"question":true,"system":[7488]}",
         "plan=0 cats=["fs"] -> {"plan":false,"deny":null,"routine":true,"agent":true,"question":true,"system":[5345]}",
-        "plan=0 cats="skills" -> {"plan":false,"deny":null,"routine":true,"agent":true,"question":true,"system":[7487]}",
-        "plan=0 cats={"skill":1} -> {"plan":false,"deny":null,"routine":true,"agent":true,"question":true,"system":[7487]}",
-        "plan=0 cats=null -> {"plan":false,"deny":null,"routine":true,"agent":true,"question":true,"system":[7487]}",
-        "plan=0 cats=null -> {"plan":false,"deny":null,"routine":true,"agent":true,"question":true,"system":[7487]}",
-        "plan="" cats=["fs","skill"] -> {"plan":true,"deny":["task","generate_image","routine_save","agent_save"],"routine":false,"agent":false,"question":true,"system":[8991]}",
+        "plan=0 cats="skills" -> {"plan":false,"deny":null,"routine":true,"agent":true,"question":true,"system":[7488]}",
+        "plan=0 cats={"skill":1} -> {"plan":false,"deny":null,"routine":true,"agent":true,"question":true,"system":[7488]}",
+        "plan=0 cats=null -> {"plan":false,"deny":null,"routine":true,"agent":true,"question":true,"system":[7488]}",
+        "plan=0 cats=null -> {"plan":false,"deny":null,"routine":true,"agent":true,"question":true,"system":[7488]}",
+        "plan="" cats=["fs","skill"] -> {"plan":true,"deny":["task","generate_image","routine_save","agent_save"],"routine":false,"agent":false,"question":true,"system":[8992]}",
         "plan="" cats=["fs"] -> {"plan":true,"deny":["task","generate_image","routine_save","agent_save"],"routine":false,"agent":false,"question":true,"system":[6849]}",
-        "plan="" cats="skills" -> {"plan":true,"deny":["task","generate_image","routine_save","agent_save"],"routine":false,"agent":false,"question":true,"system":[8991]}",
-        "plan="" cats={"skill":1} -> {"plan":true,"deny":["task","generate_image","routine_save","agent_save"],"routine":false,"agent":false,"question":true,"system":[8991]}",
-        "plan="" cats=null -> {"plan":true,"deny":["task","generate_image","routine_save","agent_save"],"routine":false,"agent":false,"question":true,"system":[8991]}",
-        "plan="" cats=null -> {"plan":true,"deny":["task","generate_image","routine_save","agent_save"],"routine":false,"agent":false,"question":true,"system":[8991]}",
-        "plan="x" cats=["fs","skill"] -> {"plan":true,"deny":["task","generate_image","routine_save","agent_save"],"routine":false,"agent":false,"question":true,"system":[8991]}",
+        "plan="" cats="skills" -> {"plan":true,"deny":["task","generate_image","routine_save","agent_save"],"routine":false,"agent":false,"question":true,"system":[8992]}",
+        "plan="" cats={"skill":1} -> {"plan":true,"deny":["task","generate_image","routine_save","agent_save"],"routine":false,"agent":false,"question":true,"system":[8992]}",
+        "plan="" cats=null -> {"plan":true,"deny":["task","generate_image","routine_save","agent_save"],"routine":false,"agent":false,"question":true,"system":[8992]}",
+        "plan="" cats=null -> {"plan":true,"deny":["task","generate_image","routine_save","agent_save"],"routine":false,"agent":false,"question":true,"system":[8992]}",
+        "plan="x" cats=["fs","skill"] -> {"plan":true,"deny":["task","generate_image","routine_save","agent_save"],"routine":false,"agent":false,"question":true,"system":[8992]}",
         "plan="x" cats=["fs"] -> {"plan":true,"deny":["task","generate_image","routine_save","agent_save"],"routine":false,"agent":false,"question":true,"system":[6849]}",
-        "plan="x" cats="skills" -> {"plan":true,"deny":["task","generate_image","routine_save","agent_save"],"routine":false,"agent":false,"question":true,"system":[8991]}",
-        "plan="x" cats={"skill":1} -> {"plan":true,"deny":["task","generate_image","routine_save","agent_save"],"routine":false,"agent":false,"question":true,"system":[8991]}",
-        "plan="x" cats=null -> {"plan":true,"deny":["task","generate_image","routine_save","agent_save"],"routine":false,"agent":false,"question":true,"system":[8991]}",
-        "plan="x" cats=null -> {"plan":true,"deny":["task","generate_image","routine_save","agent_save"],"routine":false,"agent":false,"question":true,"system":[8991]}",
-        "plan=[] cats=["fs","skill"] -> {"plan":true,"deny":["task","generate_image","routine_save","agent_save"],"routine":false,"agent":false,"question":true,"system":[8991]}",
+        "plan="x" cats="skills" -> {"plan":true,"deny":["task","generate_image","routine_save","agent_save"],"routine":false,"agent":false,"question":true,"system":[8992]}",
+        "plan="x" cats={"skill":1} -> {"plan":true,"deny":["task","generate_image","routine_save","agent_save"],"routine":false,"agent":false,"question":true,"system":[8992]}",
+        "plan="x" cats=null -> {"plan":true,"deny":["task","generate_image","routine_save","agent_save"],"routine":false,"agent":false,"question":true,"system":[8992]}",
+        "plan="x" cats=null -> {"plan":true,"deny":["task","generate_image","routine_save","agent_save"],"routine":false,"agent":false,"question":true,"system":[8992]}",
+        "plan=[] cats=["fs","skill"] -> {"plan":true,"deny":["task","generate_image","routine_save","agent_save"],"routine":false,"agent":false,"question":true,"system":[8992]}",
         "plan=[] cats=["fs"] -> {"plan":true,"deny":["task","generate_image","routine_save","agent_save"],"routine":false,"agent":false,"question":true,"system":[6849]}",
-        "plan=[] cats="skills" -> {"plan":true,"deny":["task","generate_image","routine_save","agent_save"],"routine":false,"agent":false,"question":true,"system":[8991]}",
-        "plan=[] cats={"skill":1} -> {"plan":true,"deny":["task","generate_image","routine_save","agent_save"],"routine":false,"agent":false,"question":true,"system":[8991]}",
-        "plan=[] cats=null -> {"plan":true,"deny":["task","generate_image","routine_save","agent_save"],"routine":false,"agent":false,"question":true,"system":[8991]}",
-        "plan=[] cats=null -> {"plan":true,"deny":["task","generate_image","routine_save","agent_save"],"routine":false,"agent":false,"question":true,"system":[8991]}",
+        "plan=[] cats="skills" -> {"plan":true,"deny":["task","generate_image","routine_save","agent_save"],"routine":false,"agent":false,"question":true,"system":[8992]}",
+        "plan=[] cats={"skill":1} -> {"plan":true,"deny":["task","generate_image","routine_save","agent_save"],"routine":false,"agent":false,"question":true,"system":[8992]}",
+        "plan=[] cats=null -> {"plan":true,"deny":["task","generate_image","routine_save","agent_save"],"routine":false,"agent":false,"question":true,"system":[8992]}",
+        "plan=[] cats=null -> {"plan":true,"deny":["task","generate_image","routine_save","agent_save"],"routine":false,"agent":false,"question":true,"system":[8992]}",
       ]
     `);
   });

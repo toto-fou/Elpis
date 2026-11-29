@@ -24,6 +24,7 @@ const GOLDEN = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
   "..",
   "..",
+  "..",
   "apps",
   "toolhost",
   "src",

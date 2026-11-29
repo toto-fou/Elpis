@@ -9,8 +9,7 @@
   },
   "workspaces": [
     "packages/*",
-    "apps/*",
-    "apps/frontend"
+    "apps/*"
   ],
   "scripts": {
     "typecheck": "tsc -p tsconfig.json && tsc -p services/browser && npm run typecheck -w @elpis/web",

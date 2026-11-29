@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: MIT
-/** vitest.config.mts — TypeScript tests of the workspace: one project per workspace (apps/*, packages/*), the tools project and the web project (apps/frontend/). */
+/** vitest.config.mts — TypeScript tests of the workspace: one project per workspace (apps/*, packages/*), the tools project and the web project of apps/frontend. */
 import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
 
 import { defineConfig } from "vitest/config";
 
+/** The web app: its own project (happy-dom, Vite config). */
+const WEB = "apps/frontend";
 /** One project per Node workspace that has a test folder, named after its folder. */
 const WORKSPACES = ["apps", "packages"].flatMap((root) =>
   readdirSync(path.join(import.meta.dirname, root))
     .filter((name) => existsSync(path.join(import.meta.dirname, root, name, "test")))
-    .map((name) => `${root}/${name}`),
+    .map((name) => `${root}/${name}`)
+    .filter((dir) => dir !== WEB),
 );
 
 export default defineConfig({
@@ -31,7 +34,7 @@ export default defineConfig({
           environment: "node" as const,
         },
       })),
-      "./apps/frontend/vitest.config.mts",
+      `./${WEB}/vitest.config.mts`,
     ],
   },
 });

@@ -3,7 +3,7 @@
 import { z } from "zod";
 
 import { modeReflexionAgent, schemaLectureSeuleAgents, schemaReflexionAgents } from "./admin-agents";
-import { dictionnaire, entier } from "./commun";
+import { dictionnaire, entier, nestedDeeperThan } from "./commun";
 
 /** Every key added here becomes writable by the account through PUT /api/settings; server-owned or computed keys belong in `schemaReglages` only. */
 const reglagesEcrivables = {
@@ -88,11 +88,23 @@ export const USER_SETTING_KEYS: ReadonlySet<UserSettingKey> = new Set(
   Object.keys(reglagesEcrivables) as UserSettingKey[],
 );
 
+/** Deepest nesting a settings document may have (same bound as a saved chat message): every save rewrites the whole stored text. */
+const REGLAGES_MAX_DEPTH = 128;
+
 /** PUT body: the allowlisted keys, all optional (absent: the stored value is kept); other keys are dropped. */
 const reglagesFacultatifs = z.object(reglagesEcrivables).partial();
 export type UserSettings = z.infer<typeof reglagesFacultatifs>;
 export type UserSettingKey = keyof UserSettings;
-export const schemaCorpsReglages = reglagesFacultatifs;
+export const schemaCorpsReglages = reglagesFacultatifs.superRefine((reglages, ctx) => {
+  if (nestedDeeperThan(reglages, REGLAGES_MAX_DEPTH))
+    ctx.addIssue({
+      code: "too_big",
+      origin: "object",
+      maximum: REGLAGES_MAX_DEPTH,
+      inclusive: true,
+      message: "nesting too deep",
+    });
+});
 export const schemaMascotteCatalogue = z.object({
   id: z.string(),
   label: z.string(),

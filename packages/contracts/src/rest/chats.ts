@@ -2,7 +2,7 @@
 /** packages/contracts/src/rest/chats.ts — historique des conversations (`/api/saved/chats*`) et boîte de réception. */
 import { z } from "zod";
 
-import { dictionnaire, entier, horodatage } from "./commun";
+import { dictionnaire, entier, horodatage, nestedDeeperThan } from "./commun";
 import { COLLECTIONS_CHAT_RAG_MAX, schemaReglageRagChat, schemaUuidRag } from "./rag";
 
 export const schemaResumeChat = z.object({
@@ -70,18 +70,6 @@ export const schemaReponseModePlan = z.object({ ok: z.literal(true), plan_mode: 
 
 /** Deepest nesting of arrays and objects a saved message may have: every later turn rewrites the stored history, real messages stay far below. */
 const SAVED_MESSAGE_MAX_DEPTH = 128;
-
-/** Whether `value` nests arrays and objects more than `max` levels deep (iterative: the depth costs no stack). */
-function nestedDeeperThan(value: unknown, max: number): boolean {
-  const stack: [unknown, number][] = [[value, 0]];
-  for (let top = stack.pop(); top !== undefined; top = stack.pop()) {
-    const [v, depth] = top;
-    if (v === null || typeof v !== "object") continue;
-    if (depth >= max) return true;
-    for (const child of Array.isArray(v) ? v : Object.values(v)) stack.push([child, depth + 1]);
-  }
-  return false;
-}
 
 /** Each message is stored as sent: an item is never parsed into a copy (key order and values of the history stay as they are); one nested too deep is out of bounds. */
 export const schemaCorpsSauvegardeMessages = z.object({

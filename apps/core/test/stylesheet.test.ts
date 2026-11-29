@@ -222,7 +222,7 @@ describe("malformed import list", () => {
       writeFileSync(join(outside, "a.css"), ".a{}\n");
       symlinkSync(join(outside, "a.css"), join(dir, "css/a.css"));
       writeFileSync(join(dir, "css/style.css"), '@import "a.css";\n');
-      expect(() => new ExpandedStylesheet(dir).current()).toThrow(/outside apps/frontend/);
+      expect(() => new ExpandedStylesheet(dir).current()).toThrow(/outside apps\/frontend\//);
     } finally {
       rmSync(dir, { recursive: true, force: true });
       rmSync(outside, { recursive: true, force: true });

@@ -37,17 +37,26 @@ const STATUTS_LUS: ReadonlyMap<string, "done" | "partial" | "blocked"> = new Map
   ["bloquée", "blocked"],
 ]);
 
-const LIGNE_STATUT =
-  /^[ \t]{0,3}(?:(?:[-*+]|#{1,6})[ \t]*)?[*_`]*(?:status|statut)[*_`]*[ \t]*:[ \t]*[*_`]*(.*)$/iu;
-const LIGNE_VERDICT =
-  /^[ \t]{0,3}(?:(?:[-*+]|#{1,6})[ \t]*)?[*_`]*(?:verdict)[*_`]*[ \t]*:[ \t]*[*_`]*(.*)$/iu;
+/** Start of a `Status:` or `Verdict:` line, up to its colon; `declaredValue` reads the rest. */
+const LIGNE_STATUT = /^[ \t]{0,3}(?:(?:[-*+]|#{1,6})[ \t]*)?[*_`]*(?:status|statut)[*_`]*[ \t]*:/iu;
+const LIGNE_VERDICT = /^[ \t]{0,3}(?:(?:[-*+]|#{1,6})[ \t]*)?[*_`]*(?:verdict)[*_`]*[ \t]*:/iu;
+const LINE_TERMINATOR = /[\n\r\u2028\u2029]/u;
+const VALUE_LEAD = /^[ \t]*[*_`]*/u;
 const LIGNE_TITRE = /^[ \t]{0,3}#{1,6}[ \t]/u;
 const LIGNE_CLOTURE = /^[ \t]{0,3}(?:`{3,}|~{3,})/u;
 const LIGNE_CITATION = /^[ \t]{0,3}>/u;
 
-const OUVERTURE_CODE = /^[ \t]{0,3}(`{3,}|~{3,})[ \t]*[\w-]*[ \t]*$/u;
+const OUVERTURE_CODE = /^[ \t]{0,3}(`{3,}|~{3,})[ \t]*(?:[\w-]+[ \t]*)?$/u;
 const FERMETURE_CODE = /^[ \t]{0,3}(`{3,}|~{3,})[ \t]*$/u;
 const LIGNE_TITRE_1 = /^[ \t]{0,3}#[ \t]/u;
+
+/** Value `line` declares after `head` (leading blanks, then emphasis marks, skipped); `null` when `head` does not match or the rest holds a line terminator. */
+function declaredValue(line: string, head: RegExp): string | null {
+  const m = head.exec(line);
+  if (!m) return null;
+  const rest = line.slice(m[0].length);
+  return LINE_TERMINATOR.test(rest) ? null : rest.replace(VALUE_LEAD, "");
+}
 
 /** Rapport tout entier dans un seul bloc de code (```markdown … ```) : son contenu ; tel quel si le bloc ne couvre pas tout, ou se referme avant la fin. */
 function deballer(rapport: string): string {
@@ -79,7 +88,8 @@ function lignesDeTete(rapport: string): string[] {
       continue;
     }
     if (code || !ligne.trim() || LIGNE_CITATION.test(ligne)) continue;
-    const declare = LIGNE_STATUT.test(ligne) || LIGNE_VERDICT.test(ligne);
+    const declare =
+      declaredValue(ligne, LIGNE_STATUT) !== null || declaredValue(ligne, LIGNE_VERDICT) !== null;
     if (titreEnTete && !declare) break;
     if (tete.length === 0 && !titreEnTete && !declare && LIGNE_TITRE_1.test(ligne)) {
       titreEnTete = true;
@@ -96,9 +106,8 @@ function lignesDeTete(rapport: string): string[] {
 function valeurDeclaree(rapport: string, motif: RegExp): string | null {
   const tete = lignesDeTete(rapport);
   for (const [i, ligne] of tete.entries()) {
-    const m = motif.exec(ligne);
-    if (!m) continue;
-    const valeur = m[1] ?? "";
+    const valeur = declaredValue(ligne, motif);
+    if (valeur === null) continue;
     return /\p{L}/u.test(valeur) ? valeur : (tete[i + 1] ?? "");
   }
   return null;

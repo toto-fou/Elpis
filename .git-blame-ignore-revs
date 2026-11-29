@@ -41,3 +41,5 @@ b633f88d76ceeac49c42520d991e792f0303a993
 2759fb957e747c50502fc7b1648038249101c136
 # 3.18 shipped skills and system prompts → apps/core (English skill folder names)
 4f56274901e97d2bf636a1c0ef0035dcf495a426
+# 3.19 frontend/ moved to apps/frontend/
+2d9a35eb8a58cd6d52f397c77bb25d7ac272c2cb

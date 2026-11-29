@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/test/settings/sections.test.ts — sous-menus de la modale : sections visibles selon le compte, section affichée et mémorisée, rendu du composant. */
+/** apps/frontend/test/settings/sections.test.ts — settings sub-menus: sections and their locks, section shown and remembered, component rendering. */
 import { createApp, h, nextTick, reactive } from "vue";
 import type { App } from "vue";
 import { afterEach, describe, expect, it } from "vitest";
@@ -7,8 +7,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import SousMenuReglages from "../../src/components/settings/SousMenuReglages.vue";
 import { CLE_REGLAGES } from "../../src/features/settings/domaine";
 import type { DomaineReglages } from "../../src/features/settings/domaine";
-import { GROUPES_RAIL } from "../../src/features/settings/rail";
-import { sectionCourante, sectionsVisibles, sectionTrouvee } from "../../src/features/settings/sections";
+import { GROUPES_RAIL, entreeRail } from "../../src/features/settings/rail";
+import { sectionCourante, sectionLock, sectionTrouvee } from "../../src/features/settings/sections";
 import type { ContexteSections } from "../../src/features/settings/sections";
 
 const contexte = (extra: Partial<ContexteSections> = {}): ContexteSections => ({
@@ -18,7 +18,9 @@ const contexte = (extra: Partial<ContexteSections> = {}): ContexteSections => ({
   mascottesOffertes: true,
   ...extra,
 });
-const ids = (c: ContexteSections, onglet: string): string[] => sectionsVisibles(c, onglet).map((s) => s.id);
+const ids = (onglet: string): string[] => (entreeRail(onglet)?.sections ?? []).map((s) => s.id);
+const locked = (c: ContexteSections, onglet: string): string[] =>
+  ids(onglet).filter((id) => sectionLock(c, onglet, id));
 
 let app: App | null = null;
 afterEach(() => {
@@ -27,7 +29,7 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-describe("sections visibles", () => {
+describe("sections", () => {
   it("chaque section a un identifiant unique dans son onglet, un libellé et une aide", () => {
     for (const e of GROUPES_RAIL.flatMap((g) => g.entrees)) {
       const liste = e.sections ?? [];
@@ -37,31 +39,39 @@ describe("sections visibles", () => {
   });
 
   it("Skills se divise en Global et Perso, Global d'abord", () => {
-    expect(ids(contexte(), "skills")).toEqual(["global", "perso"]);
+    expect(ids("skills")).toEqual(["global", "perso"]);
     expect(sectionCourante(contexte(), "skills")?.id).toBe("global");
     expect(sectionTrouvee("skills", "learned")).toBe("global");
   });
 
   it("une entrée sans sections n'a pas de sous-menu", () => {
-    expect(ids(contexte(), "profile")).toEqual([]);
+    expect(ids("profile")).toEqual([]);
     expect(sectionCourante(contexte(), "profile")).toBeNull();
   });
 
-  it("masque ce que le compte ou l'instance n'a pas", () => {
-    expect(ids(contexte(), "appearance")).toEqual(["theme", "editeur", "mascotte"]);
-    expect(ids(contexte({ mascottesOffertes: false }), "appearance")).toEqual(["theme", "editeur"]);
-    expect(ids(contexte({ features: {} }), "chat")).toEqual(["conversation", "affichage"]);
-    expect(ids(contexte({ settings: {} }), "features")).toEqual(["modules"]);
+  it("verrouille, sans le masquer, ce que le compte ou l'instance n'a pas", () => {
+    expect(ids("features")).toEqual(["modules", "images", "editeur"]);
+    expect(locked(contexte(), "features")).toEqual([]);
+    expect(locked(contexte({ mascottesOffertes: false }), "appearance")).toEqual(["mascotte"]);
+    expect(locked(contexte({ features: {} }), "chat")).toEqual(["voix"]);
+    expect(locked(contexte({ settings: {} }), "features")).toEqual(["images", "editeur"]);
+  });
+
+  it("module éteint : le compte peut agir ; fonction absente : il demande à l'administrateur", () => {
     const coupe = contexte({ settings: { image_ready: true, image_prefs: {}, image_enabled: false } });
-    expect(ids(coupe, "features")).not.toContain("images");
+    expect(sectionLock(coupe, "features", "images")?.moduleOff).toBe(true);
+    expect(sectionLock(coupe, "features", "editeur")?.moduleOff).toBe(true);
+    const absent = sectionLock(contexte({ settings: {} }), "features", "images");
+    expect(absent?.moduleOff).toBeUndefined();
+    expect(absent?.reason).toContain("administrateur");
   });
 });
 
 describe("section affichée", () => {
-  it("revient à la dernière choisie, et à la première si elle n'est plus visible", () => {
+  it("revient à la dernière choisie, même verrouillée, sinon à la première", () => {
     const c = contexte({ settingsSections: { features: "editeur" } });
     expect(sectionCourante(c, "features")?.id).toBe("editeur");
-    expect(sectionCourante({ ...c, settings: {} }, "features")?.id).toBe("modules");
+    expect(sectionCourante({ ...c, settings: {} }, "features")?.id).toBe("editeur");
     expect(sectionCourante(contexte(), "chat")?.id).toBe("conversation");
   });
 
@@ -85,11 +95,12 @@ describe("composant", () => {
     return { rg, racine };
   }
 
-  it("rien sans sections ; une section seule garde son bandeau, qui porte le titre et l'aide", () => {
+  it("rien sans sections ; les parties verrouillées restent dans le bandeau", () => {
     expect(monter("profile").racine.querySelector("[data-sous-menu]")).toBeNull();
     app?.unmount();
     const seule = monter("features", { settings: {} }).racine;
-    expect(seule.querySelectorAll("[data-sous-menu] nav button")).toHaveLength(1);
+    expect(seule.querySelectorAll("[data-sous-menu] nav button")).toHaveLength(3);
+    expect(seule.querySelectorAll("[data-sous-menu] nav .ph-lock-simple")).toHaveLength(2);
   });
 
   it("masque le bandeau de Skills pendant le détail ou le formulaire d'un skill", async () => {

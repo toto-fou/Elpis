@@ -1,0 +1,1 @@
+- **Settings: every page in view.** The collapsed **Avancé** group is gone: its pages join four groups (**Mon compte**, **Interface**, **Assistant**, **Outils et données**), and a part that is turned off or not installed stays listed with a padlock and the reason.

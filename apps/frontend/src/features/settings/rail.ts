@@ -22,14 +22,24 @@ export interface EntreeRail {
 export interface GroupeRail {
   readonly titre: string;
   readonly entrees: readonly EntreeRail[];
-  readonly replie?: boolean;
 }
 
 export const GROUPES_RAIL: readonly GroupeRail[] = [
   {
-    titre: "Général",
+    titre: "Mon compte",
     entrees: [
       { id: "profile", libelle: "Profil", icone: "ph-user", mots: "nom mot de passe avatar photo email" },
+      {
+        id: "usage",
+        libelle: "Utilisation",
+        icone: "ph-chart-line",
+        mots: "consommation jetons tokens cout",
+      },
+    ],
+  },
+  {
+    titre: "Interface",
+    entrees: [
       {
         id: "appearance",
         libelle: "Apparence",
@@ -45,7 +55,7 @@ export const GROUPES_RAIL: readonly GroupeRail[] = [
           },
           {
             id: "editeur",
-            libelle: "Éditeur",
+            libelle: "Allure de l'éditeur",
             icone: "ph-code-block",
             mots: "editeur sombre theme clair interface classique selon le skin",
             aide: "Allure et thème de l'éditeur de code.",
@@ -110,7 +120,7 @@ export const GROUPES_RAIL: readonly GroupeRail[] = [
           },
           {
             id: "editeur",
-            libelle: "Éditeur",
+            libelle: "Éditeur de code",
             icone: "ph-code-block",
             mots: "editeur police taille indentation minimap numeros ligne sauvegarde onglets apercu surbrillance",
             aide: "Affichage et comportement de l'éditeur de code.",
@@ -152,11 +162,18 @@ export const GROUPES_RAIL: readonly GroupeRail[] = [
         ],
       },
       { id: "memory", libelle: "Mémoire", icone: "ph-brain", mots: "souvenir note" },
+      {
+        id: "compaction",
+        libelle: "Compaction",
+        icone: "ph-arrows-in-line-horizontal",
+        mots: "contexte compression seuil resume",
+      },
     ],
   },
   {
-    titre: "Accès",
+    titre: "Outils et données",
     entrees: [
+      { id: "sandbox", libelle: "Sandbox", icone: "ph-cube", mots: "conteneur image quota bac" },
       {
         id: "secrets",
         libelle: "Secrets",
@@ -187,26 +204,7 @@ export const GROUPES_RAIL: readonly GroupeRail[] = [
           },
         ],
       },
-    ],
-  },
-  {
-    titre: "Avancé",
-    replie: true,
-    entrees: [
-      {
-        id: "compaction",
-        libelle: "Compaction",
-        icone: "ph-arrows-in-line-horizontal",
-        mots: "contexte compression seuil resume",
-      },
-      { id: "sandbox", libelle: "Sandbox", icone: "ph-cube", mots: "conteneur image quota bac" },
       { id: "archives", libelle: "Archives", icone: "ph-archive", mots: "conversations archivees" },
-      {
-        id: "usage",
-        libelle: "Utilisation",
-        icone: "ph-chart-line",
-        mots: "consommation jetons tokens cout",
-      },
     ],
   },
 ];

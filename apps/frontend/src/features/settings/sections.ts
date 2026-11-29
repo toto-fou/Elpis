@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/settings/sections.ts — sous-menus de la modale : sections d'un onglet visibles pour ce compte, section affichée, section trouvée par la recherche. */
+/** apps/frontend/src/features/settings/sections.ts — settings sub-menus: why a section is locked, the section shown, the section found by a search. */
 import { entreeRail, sansAccent } from "./rail";
 import type { SectionRail } from "./rail";
 
@@ -16,24 +16,38 @@ export interface ContexteSections {
   mascottesOffertes: boolean;
 }
 
-/** Sections soumises à une condition, par `onglet/section` ; les autres sont toujours visibles. */
-const CONDITIONS: Readonly<Record<string, (c: ContexteSections) => boolean>> = {
-  "appearance/mascotte": (c) => c.mascottesOffertes,
-  "chat/voix": (c) => !!(c.features.voice_stt || c.features.voice_tts),
-  "features/images": (c) =>
-    !!c.settings.image_ready && c.settings.image_enabled !== false && !!c.settings.image_prefs,
-  "features/editeur": (c) => !!c.settings.enable_editor,
-};
-
-/** Sections d'un onglet visibles pour ce compte. */
-export function sectionsVisibles(c: ContexteSections, onglet: string): readonly SectionRail[] {
-  const liste = entreeRail(onglet)?.sections ?? [];
-  return liste.filter((s) => CONDITIONS[`${onglet}/${s.id}`]?.(c) ?? true);
+/** Why a section is unavailable; `moduleOff`: the account turns it on in Fonctionnalités › Modules. */
+export interface SectionLock {
+  readonly reason: string;
+  readonly moduleOff?: boolean;
 }
 
-/** Section affichée : la dernière choisie si elle reste visible, sinon la première. */
+const ASK_ADMIN: SectionLock = { reason: "Non disponible : demandez à votre administrateur." };
+const needsModule = (name: string): SectionLock => ({
+  reason: `Activez le module ${name} pour accéder à ces réglages.`,
+  moduleOff: true,
+});
+
+/** Lockable sections by `tab/section`; the others are always available. */
+const LOCKS: Readonly<Record<string, (c: ContexteSections) => SectionLock | null>> = {
+  "appearance/mascotte": (c) => (c.mascottesOffertes ? null : ASK_ADMIN),
+  "chat/voix": (c) => (c.features.voice_stt || c.features.voice_tts ? null : ASK_ADMIN),
+  "features/images": (c) => {
+    if (!c.settings.image_ready) return ASK_ADMIN;
+    if (c.settings.image_enabled === false) return needsModule("Images");
+    return c.settings.image_prefs ? null : ASK_ADMIN;
+  },
+  "features/editeur": (c) => (c.settings.enable_editor ? null : needsModule("Sandbox")),
+};
+
+/** Why this section is unavailable to the account, or null when it is available. */
+export function sectionLock(c: ContexteSections, tab: string, id: string): SectionLock | null {
+  return LOCKS[`${tab}/${id}`]?.(c) ?? null;
+}
+
+/** Section shown: the last one chosen, otherwise the first. */
 export function sectionCourante(c: ContexteSections, onglet: string): SectionRail | null {
-  const liste = sectionsVisibles(c, onglet);
+  const liste = entreeRail(onglet)?.sections ?? [];
   return liste.find((s) => s.id === c.settingsSections[onglet]) ?? liste[0] ?? null;
 }
 

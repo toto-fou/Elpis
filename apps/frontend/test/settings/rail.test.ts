@@ -46,20 +46,25 @@ function monter(onglet = "profile"): {
 
 describe("rail des Paramètres", () => {
   it("range les 13 entrées en quatre groupes par intention", () => {
-    expect(GROUPES_RAIL.map((g) => g.titre)).toEqual(["Général", "Assistant", "Accès", "Avancé"]);
+    expect(GROUPES_RAIL.map((g) => g.titre)).toEqual([
+      "Mon compte",
+      "Interface",
+      "Assistant",
+      "Outils et données",
+    ]);
     expect(GROUPES_RAIL.flatMap((g) => g.entrees)).toHaveLength(13);
   });
 
-  it("montre « Fonctionnalités » dans « Général », sans déplier « Avancé »", () => {
+  it("affiche les 13 entrées d'emblée, sans groupe à déplier", () => {
     const { racine } = monter();
-    expect(GROUPES_RAIL[0]!.entrees.map((e) => e.id)).toContain("features");
-    expect(racine.querySelector("nav")!.textContent).toContain("Fonctionnalités");
+    expect(racine.querySelectorAll("nav button")).toHaveLength(13);
+    expect(racine.querySelector("nav [aria-expanded]")).toBeNull();
   });
 
   it("trouve un réglage par son libellé, sans accent ni casse", () => {
     const ids = (q: string): string[] => filtrerRail(q).flatMap((g) => g.entrees.map((e) => e.id));
     expect(ids("habillage")).toEqual(["appearance"]);
-    expect(ids("TOKEN")).toEqual(["secrets", "usage"]);
+    expect(ids("TOKEN")).toEqual(["usage", "secrets"]);
     expect(ids("Comptes Git")).toEqual(["secrets"]);
     expect(ids("github")).toEqual(["secrets"]);
     expect(ids("Connexions")).toEqual(["secrets"]);
@@ -84,9 +89,8 @@ describe("rail des Paramètres", () => {
     expect(rg.settingsSections["appearance"]).toBe("mascotte");
   });
 
-  it("filtre le rail, affiche l'absence de résultat et ouvre « Avancé » en recherche", async () => {
+  it("filtre le rail, affiche l'absence de résultat", async () => {
     const { racine } = monter();
-    expect(racine.querySelector("nav")!.textContent).not.toContain("Sandbox");
     const champ = racine.querySelector<HTMLInputElement>("[data-rail-recherche]")!;
     champ.value = "contexte";
     champ.dispatchEvent(new Event("input"));

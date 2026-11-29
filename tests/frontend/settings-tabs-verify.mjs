@@ -27,9 +27,6 @@ const puts = async () => (await (await fetch(BASE_URL + '/__puts')).json()).item
 async function openTab(label) {
     const open = await page.locator('div[aria-label="Paramètres"]').isVisible().catch(() => false);
     if (!open) await page.locator('button[title="Paramètres"]:visible').first().click();
-    // Groupe replié : l'entrée n'existe qu'une fois « Avancé » ouvert.
-    const avance = page.locator('[data-rail-parametres] button[aria-expanded="false"]:has-text("Avancé")');
-    if (!(await page.locator(`aside button:has-text("${label}")`).count()) && (await avance.count())) await avance.click();
     await page.locator(`aside button:has-text("${label}")`).first().click();
     await page.waitForTimeout(350);
 }
@@ -112,7 +109,7 @@ try {
     // Activation de l'éditeur : les modules NE bougent PAS, les réglages
     // arrivent dessous — c'était tout le défaut de l'ancienne liste unique.
     const yModulesAvant = (await rowOf('Panneau de code intégré').boundingBox()).y;
-    ok('F éditeur coupé → pas de section Éditeur', (await modal.locator('[data-section="editeur"]').count()) === 0);
+    ok('F éditeur coupé → section Éditeur listée et verrouillée', (await modal.locator('[data-section="editeur"] .ph-lock-simple').count()) === 1);
     await sw('Panneau de code intégré').click({ force: true });
     await page.waitForTimeout(300);
     const yModulesApres = (await rowOf('Panneau de code intégré').boundingBox()).y;

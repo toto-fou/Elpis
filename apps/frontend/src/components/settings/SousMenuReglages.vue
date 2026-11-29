@@ -5,11 +5,11 @@ import { computed, ref, useId, watch } from "vue";
 
 import { domaineReglages } from "../../features/settings/domaine";
 import { entreeRail } from "../../features/settings/rail";
-import { sectionCourante, sectionsVisibles } from "../../features/settings/sections";
+import { sectionCourante, sectionLock } from "../../features/settings/sections";
 
 const rg = domaineReglages();
 const onglet = computed(() => rg.settingsTab);
-const sections = computed(() => sectionsVisibles(rg, onglet.value));
+const sections = computed(() => entreeRail(onglet.value)?.sections ?? []);
 const courante = computed(() => sectionCourante(rg, onglet.value));
 const titre = computed(() => entreeRail(onglet.value)?.libelle ?? "");
 // Détail et formulaire d'un skill : plein cadre avec leur retour, un onglet cliqué par erreur y perdrait la saisie.
@@ -41,6 +41,10 @@ function choisir(id: string): void {
         >
           <i class="ph" :class="s.icone" aria-hidden="true"></i>
           {{ s.libelle }}
+          <template v-if="sectionLock(rg, onglet, s.id)">
+            <i class="ph ph-lock-simple" aria-hidden="true"></i>
+            <span class="sr-only">(indisponible)</span>
+          </template>
         </button>
       </nav>
       <button

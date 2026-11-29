@@ -9,8 +9,8 @@ import ModaleReglages from "../../src/components/settings/ModaleReglages.vue";
 import SousMenuReglages from "../../src/components/settings/SousMenuReglages.vue";
 import { CLE_REGLAGES } from "../../src/features/settings/domaine";
 import { creerModale } from "../../src/features/settings/modale";
-import { GROUPES_RAIL, filtrerRail } from "../../src/features/settings/rail";
-import { sectionCourante, sectionTrouvee, sectionsVisibles } from "../../src/features/settings/sections";
+import { GROUPES_RAIL, entreeRail, filtrerRail } from "../../src/features/settings/rail";
+import { sectionCourante, sectionTrouvee } from "../../src/features/settings/sections";
 import type { ContexteSections } from "../../src/features/settings/sections";
 
 vi.mock("../../src/components/skills/OngletSkills.vue", async () => {
@@ -47,7 +47,7 @@ const ids = (q: string): string[] => filtrerRail(q).flatMap((g) => g.entrees.map
 
 describe("Secrets : trois sections", () => {
   it("« Secrets web », « Comptes Git » puis « Jetons MCP », chacune avec son aide ; plus d'entrée « connexions » ni « connectors »", () => {
-    const l = sectionsVisibles(contexte(), "secrets");
+    const l = entreeRail("secrets")?.sections ?? [];
     expect(l.map((s) => [s.id, s.libelle])).toEqual([
       ["web", "Secrets web"],
       ["git", "Comptes Git"],

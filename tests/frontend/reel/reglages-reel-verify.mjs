@@ -21,11 +21,8 @@ try {
   await attendreMontage(page);
   await page.locator('button[title="Paramètres"]:visible').first().click();
   const dialogue = page.locator('[role="dialog"][aria-label="Paramètres"]');
-  // Rail en groupes : « Compaction » est dans « Avancé », replié tant qu'aucune de ses sections n'est ouverte.
   const rail = dialogue.getByRole("navigation", { name: "Sections des paramètres" });
   const ouvrirCompaction = async () => {
-    const avance = rail.getByRole("button", { name: /^Avancé/ });
-    if ((await avance.getAttribute("aria-expanded")) === "false") await avance.click();
     await rail.getByRole("button", { name: "Compaction", exact: true }).click();
   };
   await dialogue.waitFor({ timeout: 10000 }).catch(() => {});

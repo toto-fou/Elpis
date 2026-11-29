@@ -1,1 +1,0 @@
-- Chat (composer, models, messages, rendering, tool display): swallowed failures are now traced in the console (rendering warnings are throttled to once per minute per cause), and the ones that affect the user are shown: file, skill, prompt, template and model lists that cannot be loaded, code and diagram copy that fails.

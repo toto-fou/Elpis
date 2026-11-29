@@ -1,1 +1,0 @@
-- MCP manifest: native string forms in the manifest reader; a `${file:…}` value now drops a leading BOM.

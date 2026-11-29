@@ -1,1 +1,0 @@
-- The session file history reads `index.json` and `session.json` through schemas: an unreadable entry is skipped with a warning and stays in the file, an unreadable index is set aside as `index.json.unreadable`, a session id must have its shape, and a git credential reply that does not fit is refused.

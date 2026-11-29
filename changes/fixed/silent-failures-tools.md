@@ -1,1 +1,0 @@
-- Tools: failures in the tool catalog, MCP clients and routes, sub-agent resume store and todo store that used to be swallowed are now logged with a throttled warning; expected absences (missing file, unparsable JSON body or URL) stay quiet and unexpected errors are no longer hidden.

@@ -1,1 +1,0 @@
-- Audit log settings: `hold` and `forwarding_expected` freeze retention for any value other than absent, `null`, `false` or `0`, and a value that is not a boolean marks the settings invalid and is recorded in the server log.

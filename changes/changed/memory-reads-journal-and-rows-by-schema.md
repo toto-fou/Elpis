@@ -1,1 +1,0 @@
-- Memory: the journal lines, the audit lines and the session-index rows are read one by one through schemas; a line or row that does not read is skipped with one trace and never fails the whole read or the console state.

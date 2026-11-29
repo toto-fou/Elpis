@@ -1,1 +1,0 @@
-- Tool host: the fs and git tools refuse with one ToolRefusal error; a YAML task or play named by a number or boolean is outlined by its text as written, one named by a list, map or binary data fails the outline with `TypeError: unsupported YAML name` (it was an `AttributeError ... 'translate'` text); git read of a missing file or folder answers with its code.

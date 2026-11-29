@@ -1,1 +1,0 @@
-- Internal: the chart engine and the spoken-text cleaner use native string forms (and `trimChars`); the spoken text limit counts UTF-16 units, never cutting a pair in two.

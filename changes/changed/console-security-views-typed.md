@@ -1,1 +1,0 @@
-- The console's sessions, HTTPS and listen screens, and the overview's security and backup facts, show the settings as the application applies them (a text such as "false" on a switch reads as off, an unreadable protection shows its restrictive value).

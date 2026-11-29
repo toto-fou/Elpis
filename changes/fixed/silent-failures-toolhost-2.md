@@ -1,1 +1,0 @@
-- Tool host infrastructure (sandbox snapshots and console, file transfers and quotas, Office conversion and previews, terminal sessions and PTY, core callbacks) no longer swallows failures silently: expected absences are narrowed, other failures leave a path-free warning, and cleanups after another failure never mask it.

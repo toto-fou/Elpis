@@ -1,1 +1,0 @@
-- Sandbox files and git: unreadable history, blobs, certificates, write-lock paths and agent shutdown failures are now logged once per minute per cause instead of vanishing; path checks still refuse on failure.

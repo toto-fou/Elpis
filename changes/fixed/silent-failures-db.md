@@ -1,1 +1,0 @@
-- Database package: a failed column lookup now reaches the caller instead of reading as "no column"; rollback, after-commit callback, schema check, WAL checkpoint and bootstrap-connection failures are traced; an unreadable image seal or non-integer generation is narrowed to its expected error.

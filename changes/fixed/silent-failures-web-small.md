@@ -1,1 +1,0 @@
-- Images, skills, routines and secrets screens: swallowed errors are now traced in the browser console (`[images]`, `[skills]`, `[routines]`, `[secrets]` prefixes); user-visible notices are unchanged.

@@ -1,1 +1,0 @@
-- A pattern made of lookarounds (`\B`, `(?<!x)(?!y)`) no longer matches between the two halves of an emoji: a regex replacement no longer breaks the emoji, and match positions never fall inside it.

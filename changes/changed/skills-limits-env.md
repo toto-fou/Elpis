@@ -1,1 +1,0 @@
-- The skill file and package size limits read from the environment (`SKILL_FILE_MAX_BYTES`, `SKILL_ZIP_MAX_*`) take their default, with one warning, when the text is blank or not a whole number, instead of stopping the server at start.

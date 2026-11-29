@@ -1,1 +1,0 @@
-- Notifications: listings and counts read their rows through one schema; a row that does not read is skipped with one warning instead of failing the whole listing, and a reference that is not a plain whole number stays the text it is.

@@ -1,1 +1,0 @@
-- Tool host MCP tools (browser, shell jobs, files, git, office worker, skill-run) no longer swallow failures silently: expected errors are narrowed, other failures leave a message-free warning, a dead sandbox agent or an unreadable job log is reported to the model as an explicit tool error, and cancellation (Stop) ends teardown and background chains quietly.

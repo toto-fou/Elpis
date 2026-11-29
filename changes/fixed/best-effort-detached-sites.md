@@ -1,1 +1,0 @@
-- The remaining fire-and-forget best-effort calls (turn image journal close, model cache refresh, tool-call metrics, metric and usage writes) use `bestEffortDetached`, and lint now rejects an unawaited `bestEffort()`.

@@ -1,1 +1,0 @@
-- Relay: a stream whose session check keeps failing is closed with the expired-session answer; a placement table or host manifest that cannot be read is reported at error level and yields no host (never an overwritten placement); an unparsable URL is no longer taken for a local one.

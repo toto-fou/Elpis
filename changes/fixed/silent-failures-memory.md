@@ -1,1 +1,0 @@
-- Memory: swallowed failures are narrowed or logged (provider hooks, config reload, session search, chat title lookups, store reads other than a missing file); a journal or audit append that fails after a successful write is logged at error level; the legacy migration never throws.

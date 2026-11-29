@@ -1,1 +1,0 @@
-- `edit_file`: an unknown action, an invalid position or a wrongly typed field in `edits[i]` now refuses the whole call with an `invalid_argument` envelope (it used to report `unknown_action`, `invalid_action` or `invalid_position` for that edit alone).

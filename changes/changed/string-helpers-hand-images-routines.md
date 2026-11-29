@@ -1,1 +1,0 @@
-- Internal: image generation and routines use native string forms (and `trimChars`); their text limits count UTF-16 units instead of code points.

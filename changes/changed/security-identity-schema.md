@@ -1,1 +1,0 @@
-- Security: the identity envelope payload and the tool-call metadata are read through one schema each; a payload with a field of a form no sender writes is refused, and the worker count variable accepts plain digits only.

@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-import { reprPy, bestEffort, isErrno, warnThrottled } from "@elpis/common";
+import { bestEffort, isErrno, warnThrottled } from "@elpis/common";
 import { buildIdDepuis, configView } from "@elpis/config";
 
 import { MAIN_STYLESHEET, expandedStylesheet } from "./stylesheet";
@@ -259,7 +259,7 @@ export class Pages {
     lus.push(chemin);
     const manifeste = lireManifeste(chemin);
     return texte.replace(ENTREE, (_m, nom: string) => {
-      if (!NOM_ENTREE.test(nom)) return `<!-- @entree: invalid name ${reprPy(nom)} -->`;
+      if (!NOM_ENTREE.test(nom)) return `<!-- @entree: invalid name ${JSON.stringify(nom)} -->`;
       const balises = manifeste ? balisesEntree(manifeste, nom) : null;
       return balises ?? `<!-- @entree: ${nom} absente du build -->`;
     });

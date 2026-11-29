@@ -13,12 +13,8 @@ import {
   ErreurZip,
   estDict,
   estErreurValeur,
-  getPy,
   lireTextePy,
-  ouPy,
   poserCle,
-  reprPy,
-  veritePy,
   safeSlice,
 } from "@elpis/common";
 import type { Dict, EntreeZipEcrite, MembreZip } from "@elpis/common";
@@ -76,13 +72,13 @@ function sectionSkins(cfg: Dict): Dict {
       "config.json : la section « skins » n'est pas un objet : corrigez-la avant d'enregistrer.",
     );
   const sk: Dict = estDict(existing) ? existing : {};
-  if (sk !== existing) poserCle(cfg, "skins", sk);
+  if (sk !== existing) cfg["skins"] = sk;
   const enabled = ownValue(sk, "enabled");
   if (enabled !== undefined && enabled !== null && !estDict(enabled))
     throw new SkinError(
       "config.json : « skins.enabled » n'est pas un objet : corrigez-le avant d'enregistrer.",
     );
-  if (!estDict(enabled)) poserCle(sk, "enabled", {});
+  if (!estDict(enabled)) sk["enabled"] = {};
   return sk;
 }
 
@@ -103,12 +99,12 @@ export async function setState(enabled: unknown = null, defaut: unknown = null):
     const en = sk["enabled"] as Dict;
     for (const sid of ids) {
       if (sid === "") continue;
-      const v = veritePy((choix as Dict)[sid]);
+      const v = (choix as Dict)[sid] === true;
       if (!v && sid === effectif) throw new SkinError("Le skin par défaut ne peut pas être désactivé.");
       poserCle(en, sid, v);
     }
     if (demande !== null) {
-      poserCle(sk, "default", demande);
+      sk["default"] = demande;
       if (demande) poserCle(en, demande as string, true);
     }
   });
@@ -188,7 +184,7 @@ function membresRetenus(zf: ArchiveZip): Map<string, MembreZip> {
   for (const i of infos) {
     const arc = i.nom.replaceAll("\\", "/");
     if (arc.includes("\0") || arc.startsWith("/") || /^[A-Za-z]:/.test(arc))
-      throw new SkinError(`Chemin d'archive dangereux : ${reprPy(safeSlice(arc, 0, 80))}.`);
+      throw new SkinError(`Chemin d'archive dangereux : ${JSON.stringify(safeSlice(arc, 0, 80))}.`);
     const parties = arc.split("/").filter((p) => p !== "" && p !== ".");
     if (parties.length === 0) continue;
     if (parties.includes(".."))
@@ -279,8 +275,7 @@ export async function importZip(octets: Uint8Array, overwrite = false): Promise<
     }
     if (estDict(manifeste)) {
       const announced = ownValue(manifeste, "css");
-      if (announced === undefined || announced === null || announced === "")
-        poserCle(manifeste, "css", "skin.css");
+      if (announced === undefined || announced === null || announced === "") manifeste["css"] = "skin.css";
     }
     validateCss(cssTexte, new Set(images.keys()));
   }
@@ -306,12 +301,12 @@ export async function importZip(octets: Uint8Array, overwrite = false): Promise<
 /** Création (`update` absent) ou mise à jour d'un skin importé depuis la console ; les images existantes sont gardées. */
 export async function saveFromEditor(payload: unknown): Promise<Dict> {
   if (!estDict(payload)) throw new SkinError("Objet JSON attendu.");
-  const miseAJour = veritePy(getPy(payload, "update"));
-  const cssTexte = ouPy(getPy(payload, "css"), "");
+  const miseAJour = payload["update"] === true || payload["update"] === 1;
+  const cssTexte = payload["css"] ?? "";
   if (typeof cssTexte !== "string") throw new SkinError("CSS avancé : texte attendu.");
   const hasCss = cssTexte.trim() !== "";
   // Absent du corps : la feuille d'éditeur reste telle quelle ; vide : retirée.
-  const editeurTexte: unknown = getPy(payload, "editeur_css") ?? null;
+  const editeurTexte: unknown = payload["editeur_css"] ?? null;
   if (editeurTexte !== null && typeof editeurTexte !== "string")
     throw new SkinError("CSS de l'éditeur : texte attendu.");
   const hasEditeur = typeof editeurTexte === "string" && editeurTexte.trim() !== "";
@@ -328,7 +323,7 @@ export async function saveFromEditor(payload: unknown): Promise<Dict> {
     "tokens",
     "brand",
   ])
-    manifeste[k] = getPy(payload, k);
+    manifeste[k] = payload[k] ?? null;
   if (hasCss) manifeste["css"] = "skin.css";
   const norm = validateManifest(manifeste, { hasCss });
   const id = norm["id"] as string;

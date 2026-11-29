@@ -5,7 +5,6 @@ import { basename, dirname, join } from "node:path";
 
 import { getUsernameById } from "@elpis/auth";
 import {
-  arrondiPy,
   comparePointsDeCode,
   HttpError,
   messageErreurPy,
@@ -16,6 +15,7 @@ import {
   readEach,
   warnThrottled,
   trimKeyText,
+  fixedText,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config, reloadMemoryConfigFromDisk } from "@elpis/config";
@@ -135,7 +135,7 @@ async function etatFichier(p: string): Promise<Dict> {
     path: p,
     limit,
     chars,
-    usage_pct: limit ? arrondiPy((100 * chars) / limit, 1) : 0,
+    usage_pct: limit ? Number(fixedText((100 * chars) / limit, 1)) : 0,
     n_entries: entries.length,
     entries,
     entry_ids: entryIds(entries),

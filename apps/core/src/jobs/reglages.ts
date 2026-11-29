@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/jobs/reglages.ts — réglages des tâches de fond (section `jobs` de la configuration des exécuteurs) : défauts, bornes, lecture vivante. */
-import { ErreurPython, estDict, getPy, HttpError, intPy } from "@elpis/common";
+import { estDict, HttpError, integerFromText } from "@elpis/common";
 import { configFile } from "@elpis/config";
 import type { ExecutorsSection } from "@elpis/config";
 
@@ -48,13 +48,15 @@ export function assainirReglagesJobs(brut: unknown): ReglagesJobs {
   if (!estDict(brut)) throw new HttpError(400, "jobs doit être un objet");
   const out: Record<string, number> = {};
   for (const cle of CLES) {
-    let v: number;
-    try {
-      v = intPy(getPy(brut, cle, DEFAUTS_JOBS[cle]));
-    } catch (e) {
-      if (!(e instanceof ErreurPython)) throw e;
+    const value = Object.hasOwn(brut, cle) ? brut[cle] : DEFAUTS_JOBS[cle];
+    const v =
+      typeof value === "number"
+        ? value
+        : typeof value === "string"
+          ? integerFromText(value, { zeroFraction: true })
+          : undefined;
+    if (v === undefined || !Number.isSafeInteger(v))
       throw new HttpError(400, `jobs.${cle} doit être un entier`);
-    }
     const [bas, haut] = BORNES_JOBS[cle];
     if (v < bas || v > haut) throw new HttpError(400, `jobs.${cle} doit être entre ${bas} et ${haut}`);
     out[cle] = v;

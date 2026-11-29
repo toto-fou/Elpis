@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/images/config.ts — the `image` section of config.json read at each call through its schema (bounds applied); the API key is in the vault (`images/cle.ts`), the legacy `api_key_enc` is only reported, then removed. */
 import {
-  arrondiEntierPy,
   estDict,
   estErreurValeur,
   existePy,
@@ -11,6 +10,7 @@ import {
   trimEndChars,
   urlsplit,
   decimalFromText,
+  fixedText,
 } from "@elpis/common";
 import {
   cheminCopieConfigJson,
@@ -86,7 +86,7 @@ export function parseSize(size: unknown): [number, number] | null {
 }
 
 export function roundStep(v: number): number {
-  return Math.max(SIZE_STEP, arrondiEntierPy(v / SIZE_STEP) * SIZE_STEP);
+  return Math.max(SIZE_STEP, Number(fixedText(v / SIZE_STEP, 0)) * SIZE_STEP);
 }
 
 /** Two positive numbers around the first ":", else `(1, 1)`. */

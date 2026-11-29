@@ -4,12 +4,12 @@ import { randomBytes } from "node:crypto";
 import * as tls from "node:tls";
 
 import {
-  arrondiPy,
   parseStoredJson,
   bestEffort,
   warnThrottled,
   safeSlice,
   trimEndChars,
+  fixedText,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { autoritesTls } from "@elpis/http";
@@ -463,7 +463,7 @@ async function synthesePiper(
   if (!base) throw new VoiceDesactive("Aucune adresse configurée pour le moteur vocal.");
   const corps: Record<string, unknown> = { text: texteADire };
   if (nomVoix) corps["voice"] = nomVoix;
-  if (Math.abs(cfg.speed - 1.0) > 1e-3) corps["length_scale"] = arrondiPy(1.0 / cfg.speed, 3);
+  if (Math.abs(cfg.speed - 1.0) > 1e-3) corps["length_scale"] = Number(fixedText(1.0 / cfg.speed, 3));
   const o: OptionsEnvoi = {
     delai: timeout,
     connexion: 5.0,

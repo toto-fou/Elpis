@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/accounts/aides.ts — aides des routes de comptes : politique de mot de passe, garde cross-site, images, cookie effacé, URL de base. */
 import { enteteEffacement, netlocUrl } from "@elpis/auth";
-import { HttpError, veritePy, trimEndChars } from "@elpis/common";
+import { HttpError, trimEndChars } from "@elpis/common";
 import { configFileOf } from "@elpis/config";
 import type { AttributsCookie } from "@elpis/config";
 import type { FastifyRequest } from "fastify";
@@ -10,13 +10,6 @@ import { entete } from "@elpis/http";
 const SPECIAL = /[!@#$%^&*(),.?":{}|<>\-_[\]+=\\/~`]/u;
 const BASE_SURE = /^https?:\/\/[A-Za-z0-9.-]+(:\d{1,5})?$/u;
 const REFUS_INTER_SITE = "Requête cross-site refusée.";
-
-/** `(v or "")` attendu texte : une valeur vraie d'un autre type lève (500) comme `.strip()` ou `.encode()` en Python. */
-export function textePy(v: unknown): string {
-  if (!veritePy(v)) return "";
-  if (typeof v !== "string") throw new TypeError(`'${typeof v}' object is not a str`);
-  return v;
-}
 
 /** `security.password_policy` of a configuration, read as `validerMotDePasse` applies it: minimum length (0: none) and the four required character classes. */
 interface PasswordPolicy {

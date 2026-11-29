@@ -3,7 +3,7 @@
 import { randomBytes } from "node:crypto";
 import { appendFile, mkdir, rename, stat, unlink, writeFile } from "node:fs/promises";
 
-import { estDict, splitlinesPy, isErrno, bestEffort, readEach, warnThrottled } from "@elpis/common";
+import { estDict, isErrno, bestEffort, readEach, warnThrottled } from "@elpis/common";
 import { avecVerrou } from "@elpis/locks";
 import type { Dict } from "@elpis/common";
 
@@ -42,7 +42,7 @@ function isMissing(e: unknown): boolean {
 
 async function lireLignes(chemin: string): Promise<string[]> {
   const texte = await bestEffort("[memory] journal read", () => lireTextePy(chemin), isMissing);
-  return texte === undefined ? [] : splitlinesPy(texte).filter((l) => l.trim() !== "");
+  return texte === undefined ? [] : texte.split("\n").filter((l) => l.trim() !== "");
 }
 
 const LINE_SKIPPED = "[memory] journal line skipped";

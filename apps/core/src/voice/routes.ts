@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 
 import { parseStoredSettings, readUserSettings } from "@elpis/auth";
 import type { StoredSettings } from "@elpis/auth";
-import { arrondiEntierPy, encodeUtf8Strict, fixePy, HttpError, splitPy } from "@elpis/common";
+import { encodeUtf8Strict, HttpError, splitPy, fixedText } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { speakBodySchema } from "@elpis/contracts";
 import type { Executeur } from "@elpis/db";
@@ -297,14 +297,14 @@ export function creerFamilleVoix(dep: DependancesVoix): Famille {
     const logprob = resultat.avg_logprob;
     const rejet = (raison: string): Dict => {
       log.info(
-        `[voice] énoncé écarté (${raison}) — ${fixePy(duree, 0)} ms, ${splitPy(texte).length} mot(s), ` +
-          `logprob=${logprob === null ? "n/a" : fixePy(logprob, 2)}`,
+        `[voice] énoncé écarté (${raison}) — ${fixedText(duree, 0)} ms, ${splitPy(texte).length} mot(s), ` +
+          `logprob=${logprob === null ? "n/a" : fixedText(logprob, 2)}`,
       );
-      return { text: "", rejected: raison, duration_ms: arrondiEntierPy(duree) };
+      return { text: "", rejected: raison, duration_ms: Number(fixedText(duree, 0)) };
     };
     if (!texte || estBruit(texte, logprob, resultat.no_speech_prob)) return rejet("bruit");
     if (logprob !== null && logprob < stt.logprob_min) return rejet("confiance insuffisante");
-    return { text: texte, duration_ms: arrondiEntierPy(duree) };
+    return { text: texte, duration_ms: Number(fixedText(duree, 0)) };
   };
 
   const parler = async (req: FastifyRequest, rep: FastifyReply): Promise<FastifyReply> => {

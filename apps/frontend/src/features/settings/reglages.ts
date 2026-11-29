@@ -91,7 +91,7 @@ export function setupReglages(vue: VueReglages, refs: RefsReglages, ctx: CtxRegl
     loadLlmConnectors: llm.loadLlmConnectors,
     loadUsageData: utilisation.loadUsageData,
     loadUserMemory: memoire.loadUserMemory,
-    loadSandboxState: sandbox.loadSandboxState,
+    loadSandboxTab: sandbox.loadSandboxTab,
     loadGitConnectors: git.loadGitConnectors,
     loadConnexions: connexions.loadConnexions,
     loadSecrets: secrets.charger,

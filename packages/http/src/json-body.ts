@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** packages/http/src/json-body.ts — the request body read as JSON: strict UTF-8, standard JSON, well-formed strings; one 400 for anything unreadable. */
 import type { FastifyRequest } from "fastify";
-import type { z } from "zod";
+import { z } from "zod";
 
 import { HttpError } from "./erreurs";
 import { parseInput } from "./validation-issues";
@@ -64,11 +64,34 @@ export function readJsonBody(req: Pick<FastifyRequest, "corpsBrut">): JsonBody {
   return { present: true, value };
 }
 
+/** Nesting no body may exceed, whatever its schema: far above any real body, far below what `JSON.stringify` writes back (about 4,000 levels), so a deep body is a 422, never a 500 from a writer. */
+const BODY_MAX_DEPTH = 1000;
+const depthOnly = z.unknown().superRefine((value, ctx) => {
+  const stack: [unknown, number][] = [[value, 0]];
+  for (let top = stack.pop(); top !== undefined; top = stack.pop()) {
+    const [v, depth] = top;
+    if (v === null || typeof v !== "object") continue;
+    if (depth >= BODY_MAX_DEPTH) {
+      ctx.addIssue({
+        code: "too_big",
+        origin: "object",
+        maximum: BODY_MAX_DEPTH,
+        inclusive: true,
+        message: "nesting too deep",
+      });
+      return;
+    }
+    for (const child of Array.isArray(v) ? v : Object.values(v)) stack.push([child, depth + 1]);
+  }
+});
+
 /** The body parsed by `schema` (an absent body is `undefined`, so only an optional or defaulted schema accepts it): its value, a 400 when unreadable, or a 422 listing each failure. */
 export function parseBody<S extends z.ZodType>(
   req: Pick<FastifyRequest, "corpsBrut">,
   schema: S,
 ): z.output<S> {
   const body = readJsonBody(req);
-  return parseInput("body", schema, body.present ? body.value : undefined);
+  const parsed = parseInput("body", schema, body.present ? body.value : undefined);
+  if (body.present) parseInput("body", depthOnly, body.value);
+  return parsed;
 }

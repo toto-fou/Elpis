@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SourceEvenements } from "../../src/features/auth/sse-systeme";
 import { GestionnaireSession } from "../../src/features/auth/session";
 import { setupAdmin } from "../../src/features/admin/console";
+import type { ResultatPalette } from "../../src/features/admin/palette";
 import { REDEMARRAGE_MANUEL } from "../../src/features/admin/securite";
 import type { CtxAdmin, RefsAdmin } from "../../src/features/admin/types";
 import { ClientHttp } from "../../src/platform/http/client";
@@ -1075,6 +1076,32 @@ describe("setupAdmin", () => {
     await Vue.nextTick();
     await A.runPaletteItem(A.paletteResults.value.find((x) => x.onglet === "tool-calls"));
     expect([A.adminTab.value, A.adminOngletCourant.value]).toEqual(["activity", "tool-calls"]);
+  });
+
+  it("palette: a field result flashes its element, whatever quotes or backslashes its name holds", async () => {
+    const { A } = monter(() => json({}));
+    for (const field of ["config:plain.name", 'config:a"b', "config:a\\b", 'config:\\"x']) {
+      const el = document.createElement("input");
+      el.setAttribute("data-field", field);
+      document.body.append(el);
+      const result: ResultatPalette = {
+        kind: "field",
+        label: field,
+        icon: "",
+        page: "overview",
+        field,
+        keywords: "",
+        key: field,
+        kindLabel: "",
+        segs: [],
+      };
+      try {
+        await A.runPaletteItem(result);
+        expect(el.classList.contains("adm-flash"), field).toBe(true);
+      } finally {
+        el.remove();
+      }
+    }
   });
 
   it("Journaux : l'horodatage porte la date et l'heure", () => {

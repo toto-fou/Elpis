@@ -1433,3 +1433,13 @@ def test_alt_text_with_xml_illegal_characters_is_cleaned_not_dropped(sb):
     shape = prs.slides[0].shapes[0]
     shapes.set_alt_text(shape, "ok\x00 te\x01x\x1ft\x0b!")
     assert shapes._c_nv_pr(shape).get("descr") == "ok text!"
+
+
+def test_alt_text_drops_exactly_the_xml_illegal_code_points(sb):
+    sb.run("pptx_create", path="a.pptx", slides=[{"layout": "title", "title": "A"}])
+    from elpis_office._pptx.ooxml import shapes
+    shape = Presentation(str(sb.racine / "a.pptx")).slides[0].shapes[0]
+    every = [c for c in range(0x110000) if not 0xD800 <= c <= 0xDFFF]
+    shapes.set_alt_text(shape, "".join(map(chr, every)))
+    dropped = {*range(0x00, 0x09), 0x0B, 0x0C, *range(0x0E, 0x20), 0xFFFE, 0xFFFF}
+    assert shapes._c_nv_pr(shape).get("descr") == "".join(chr(c) for c in every if c not in dropped)

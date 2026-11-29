@@ -60,6 +60,25 @@ describe("reglagesDepuis", () => {
     expect(r.hold).toBe(true);
     expect(r.hold_reason).toHaveLength(500);
   });
+
+  it.each([["true"], ["false"], [""], [2], [[]], [{}], ["0"]])(
+    "a flag written %j freezes and marks the section invalid",
+    (value) => {
+      expect(reglagesDepuis({ hold: value })).toMatchObject({ hold: true, invalide: true });
+      expect(reglagesDepuis({ forwarding_expected: value })).toMatchObject({
+        forwarding_expected: true,
+        invalide: true,
+      });
+    },
+  );
+
+  it.each([[false], [0], [null]])("a flag written %j is off and the section stays valid", (value) => {
+    expect(reglagesDepuis({ hold: value, forwarding_expected: value })).toMatchObject({
+      hold: false,
+      forwarding_expected: false,
+      invalide: false,
+    });
+  });
 });
 
 describe("validerReglagesJournal", () => {

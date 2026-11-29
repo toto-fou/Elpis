@@ -180,6 +180,22 @@ describe("rename.mts", () => {
     expect(blocked.blocked).toHaveLength(1);
     expect(blocked.text).toContain("= lire();");
   });
+
+  it("finds script blocks whatever the tag case and with blanks or attributes in the end tag", () => {
+    for (const [open, close] of [
+      ["<script setup>", "</script>"],
+      ["<SCRIPT setup>", "</SCRIPT>"],
+      ['<Script lang="ts">', "</sCrIpT>"],
+      ["<script>", "</script >"],
+      ["<script>", "</script\t\n foo>"],
+    ]) {
+      const r = renameInVue(`${open}\nconst c = lire();\n${close}\n`, "lire", "load");
+      expect(r.text, open + close).toBe(`${open}\nconst c = load();\n${close}\n`);
+      expect(r.count).toBe(1);
+    }
+    const scripts = renameInVue("<scripts>lire()</scripts><script>lire()</scriptx></script>", "lire", "load");
+    expect(scripts.text).toBe("<scripts>lire()</scripts><script>load()</scriptx></script>");
+  });
 });
 
 describe("lot-to-pr.sh", () => {

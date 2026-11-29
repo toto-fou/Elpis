@@ -258,10 +258,15 @@ export async function upsertRun(row: Record<string, Valeur>, x: Executeur | null
   }
 }
 
+/** A row read from the database with its integer columns as JS numbers (PostgreSQL gives a bigint beyond the safe range, which JSON cannot carry). */
+export function numberColumns(row: Dict): Dict {
+  return Object.fromEntries(Object.entries(row).map(([k, v]) => [k, typeof v === "bigint" ? Number(v) : v]));
+}
+
 export async function getRun(x: Executeur, runId: string): Promise<Dict | null> {
   const r = await x.get("SELECT * FROM runs WHERE id = ?", [runId]);
   if (r === undefined) return null;
-  const d: Dict = { ...r };
+  const d: Dict = numberColumns(r);
   const brut = d["tool_families"];
   const familles = bestEffort("[executions] parse run tool families", () => ({
     valeur: parseStoredJson(typeof brut === "string" && brut ? brut : "{}"),

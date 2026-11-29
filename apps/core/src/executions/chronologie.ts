@@ -14,7 +14,7 @@ import type { Dict } from "@elpis/common";
 import type { Executeur } from "@elpis/db";
 
 import { getChat } from "../chat/stockage";
-import { getRun } from "./registre";
+import { getRun, numberColumns } from "./registre";
 import {
   historyEntrySchema,
   readToolCalls,
@@ -147,7 +147,7 @@ export async function timeline(x: Executeur, run: Dict): Promise<Dict> {
   const evenements: { at: number; event: Dict }[] = [];
   const llmSql =
     "SELECT ts, source, model, connector, input_tokens, output_tokens, cache_read_tokens, cache_creation_tokens, thinking_tokens, tool_tokens, duration_ms, iterations, status, error_kind FROM usage_events WHERE run_id = ? ORDER BY ts LIMIT ?";
-  for (const u of await x.all(llmSql, [rid, EVENEMENTS_MAX])) {
+  for (const u of (await x.all(llmSql, [rid, EVENEMENTS_MAX])).map(numberColumns)) {
     const t = readOne(usageTimesSchema, u, "[executions] usage row");
     if (t === null) continue;
     const debut = t.ts - Math.trunc(t.duration_ms) / 1000.0;
@@ -162,7 +162,7 @@ export async function timeline(x: Executeur, run: Dict): Promise<Dict> {
       : await appelsDuMessage(x, view.user_id, view.chat_id ?? "", rid);
   const toolSql =
     "SELECT call_id, started_at, ts, tool_name, category, status, duration_ms, exit_code, args_bytes, result_bytes, error_short FROM tool_call_metrics WHERE run_id = ? ORDER BY ts LIMIT ?";
-  for (const r of await x.all(toolSql, [rid, EVENEMENTS_MAX])) {
+  for (const r of (await x.all(toolSql, [rid, EVENEMENTS_MAX])).map(numberColumns)) {
     const t = readOne(toolTimesSchema, r, "[executions] tool call row");
     if (t === null) continue;
     const debut = t.started_at || t.ts - Math.trunc(t.duration_ms) / 1000.0;

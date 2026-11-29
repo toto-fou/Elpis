@@ -2,11 +2,11 @@
 /** apps/core/src/llm/moteurs.ts — serveur d'inférence visé par un appel (`EngineRef`) : intégré, connecteur de la cible, ou surcharge explicite. */
 import { AsyncLocalStorage } from "node:async_hooks";
 
-import { ErreurPython, rstripPy, stripPy, urlsplit, veritePy } from "@elpis/commun";
+import { urlsplit, warnThrottled, trimEndChars } from "@elpis/common";
 import { config } from "@elpis/config";
 
-import { entierPy } from "../python";
-import { cibleDuContexte, resolveLlmTarget } from "./cible";
+import { cibleDuContexte, EngineUnavailable, resolveLlmTarget } from "./cible";
+import { parseId } from "./identifiers";
 import { connecteurs } from "./ports";
 import { profilDuType } from "./profils";
 import type { ProfilMoteur } from "./profils";
@@ -83,35 +83,31 @@ export class EngineRef {
   }
 }
 
-export function connectorKey(connectorId: unknown): string {
-  return `${CONN_PREFIX}${entierPy(connectorId)}`;
+/** `conn:<id>` of a connector identifier. */
+export function connectorKey(connectorId: number): string {
+  return `${CONN_PREFIX}${connectorId}`;
 }
 
 /** `"builtin"` ou vide → `["builtin", null]` ; `"conn:3"` → `["conn", 3]` ; sinon `null`. */
 export function parseEngineKey(key: string | null | undefined): ["builtin", null] | ["conn", number] | null {
-  const k = stripPy(key || "");
+  const k = (key || "").trim();
   if (!k || k === BUILTIN_KEY) return [BUILTIN_KEY, null];
   if (!k.startsWith(CONN_PREFIX)) return null;
-  let cid: number;
-  try {
-    cid = entierPy(k.slice(CONN_PREFIX.length));
-  } catch (e) {
-    if (e instanceof ErreurPython && e.type === "ValueError") return null;
-    throw e;
-  }
+  const cid = parseId(k.slice(CONN_PREFIX.length).trim());
+  if (cid === null) return null;
   return cid > 0 ? ["conn", cid] : null;
 }
 
 /** Racine d'un serveur OpenAI-compatible : sans `/chat/completions` ni `/v1` final, préfixe de proxy gardé. */
 export function baseRoot(url: string | null | undefined): string {
-  let u = rstripPy(stripPy(url || ""), "/");
+  let u = trimEndChars((url || "").trim(), "/");
   for (const suffixe of ["/v1/chat/completions", "/chat/completions", "/v1"]) {
     if (u.endsWith(suffixe)) {
       u = u.slice(0, u.length - suffixe.length);
       break;
     }
   }
-  return rstripPy(u, "/");
+  return trimEndChars(u, "/");
 }
 
 /** Racine du serveur intégré : `scheme://hôte:port` de `LLAMA_URL` (vide si illisible), relue à chaque appel. */
@@ -119,14 +115,15 @@ export function racineIntegre(): string {
   try {
     const p = urlsplit(config.LLAMA_URL || "");
     return p.scheme && p.netloc ? `${p.scheme}://${p.netloc}` : "";
-  } catch {
+  } catch (e) {
+    warnThrottled("[llm] built-in server URL unreadable", e);
     return "";
   }
 }
 
 /** En-tête Bearer du serveur intégré (`llama.api_key` ou `LLAMA_API_KEY`) ; jamais journalisé. */
 export function entetesIntegre(): [string, string][] {
-  const cle = stripPy(config.LLAMA_API_KEY || "");
+  const cle = (config.LLAMA_API_KEY || "").trim();
   return cle ? [["Authorization", `Bearer ${cle}`]] : [];
 }
 
@@ -153,30 +150,25 @@ export function builtinEngine(): EngineRef {
 
 /** Ce que `engineForTarget` lit d'une cible (une `LlmTarget` ou tout objet de même forme). */
 export interface CibleMoteur {
-  isDefault?: unknown;
+  isDefault?: boolean;
   apiKey?: string | null;
-  connectorId?: unknown;
+  connectorId?: number | null;
   baseUrl?: string | null;
   providerType?: string | null;
 }
 
-/** Serveur d'une cible ; cible absente ou par défaut ⇒ intégré. */
+/** The server of a target; no target or the default one gives the built-in server. */
 export function engineForTarget(target: CibleMoteur | null | undefined): EngineRef {
-  if (
-    target === null ||
-    target === undefined ||
-    veritePy(target.isDefault === undefined ? true : target.isDefault)
-  )
-    return builtinEngine();
+  if (target === null || target === undefined || (target.isDefault ?? true)) return builtinEngine();
   const apiKey = target.apiKey || "";
   const cid = target.connectorId;
-  const avecId = veritePy(cid);
+  const avecId = cid !== null && cid !== undefined && cid !== 0;
   return new EngineRef({
     key: avecId ? connectorKey(cid) : `url:${baseRoot(target.baseUrl)}`,
     baseRoot: baseRoot(target.baseUrl || ""),
     providerType: target.providerType || "generic",
     headers: apiKey ? [["Authorization", `Bearer ${apiKey}`]] : [],
-    connectorId: avecId ? entierPy(cid) : null,
+    connectorId: avecId ? cid : null,
   });
 }
 
@@ -188,8 +180,9 @@ export function currentEngine(): EngineRef {
   if (moteur) return moteur;
   try {
     return engineForTarget(cibleDuContexte());
-  } catch {
-    return builtinEngine();
+  } catch (e) {
+    warnThrottled("[llm] engine resolution failed, turn refused", e);
+    throw new EngineUnavailable("key", "Le serveur sélectionné est illisible (clé).", { cause: e });
   }
 }
 
@@ -210,30 +203,29 @@ export async function resolveEngineForUser(
   let cible;
   try {
     cible = await resolveLlmTarget(userId, cid, null, { strict: true, touch: false });
-  } catch {
+  } catch (e) {
+    warnThrottled("[llm] connector target resolution failed", e);
     return null;
   }
   return engineForTarget(cible);
 }
 
-function entierOu(v: unknown, defaut: number): number {
-  return entierPy(veritePy(v) ? v : defaut);
+/** The whole number `v` holds, `defaut` when it holds none or zero. */
+function entierOu(v: number | null | undefined, defaut: number): number {
+  return v !== null && v !== undefined && Number.isFinite(v) && Math.trunc(v) !== 0 ? Math.trunc(v) : defaut;
 }
 
 /** `[max_models, max_concurrency]` déclarés pour ce serveur ; 0 = non déclaré (l'appelant découvre ou retombe sur 1). */
 export async function engineLimits(engine: EngineRef): Promise<[number, number]> {
   if (engine.isBuiltin) {
-    try {
-      return [entierOu(config.LLAMA_MAX_MODELS, 1), entierOu(config.LLAMA_MAX_CONCURRENCY, 1)];
-    } catch {
-      return [1, 1];
-    }
+    return [entierOu(config.LLAMA_MAX_MODELS, 1), entierOu(config.LLAMA_MAX_CONCURRENCY, 1)];
   }
   if (!engine.connectorId) return [0, 0];
   let meta;
   try {
     meta = (await connecteurs().getMeta(engine.connectorId)) || {};
-  } catch {
+  } catch (e) {
+    warnThrottled("[llm] connector limits lookup failed", e);
     return [0, 0];
   }
   return [entierOu(meta.max_models, 0), entierOu(meta.max_concurrency, 0)];

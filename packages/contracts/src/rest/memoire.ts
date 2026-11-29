@@ -28,8 +28,6 @@ export const schemaEtatFichierMemoire = z.object({
   origins: z.array(schemaOrigineNote.nullable()).optional(),
   scope_hash: z.string().optional(),
 });
-export type EtatFichierMemoire = z.infer<typeof schemaEtatFichierMemoire>;
-
 export const schemaReponseEtatMemoire = z.object({
   username: z.string(),
   user_md: schemaEtatFichierMemoire,
@@ -59,8 +57,6 @@ export const schemaReponseAuditMemoire = z.object({
   summary: z.record(z.string(), entier),
   entries: z.array(schemaLigneAuditMemoire),
 });
-export type ReponseAuditMemoire = z.infer<typeof schemaReponseAuditMemoire>;
-
 /** `ok` faux : au moins un fichier n'a pu être supprimé (détail dans `errors`). */
 export const schemaReponseEffacementMemoire = z.object({
   ok: z.boolean(),
@@ -82,5 +78,4 @@ export const schemaVueEcritureMemoire = z.object({
   undone: z.boolean(),
   can_undo: z.boolean(),
 });
-export type VueEcritureMemoire = z.infer<typeof schemaVueEcritureMemoire>;
 export const schemaReponseAnnulationMemoire = z.object({ ok: z.literal(true), op: schemaVueEcritureMemoire });

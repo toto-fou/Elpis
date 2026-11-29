@@ -1,0 +1,1 @@
+- Sandbox: the network of the built-in `isolated` profile, the one every account falls back to, cannot be changed in config.json. Its name, description and Git rule are read as written; any network setting of its entry is not read, and a warning says so.

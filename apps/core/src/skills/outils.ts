@@ -2,28 +2,25 @@
 /** apps/core/src/skills/outils.ts — corps des outils skill_save, skill_add_file, skill_get et skill_read_file (llm_core/tools/skill_tools.py, register_library) sur la bibliothèque de skills. */
 import { open, stat } from "node:fs/promises";
 
-import { messageErreurOs, stripPy } from "@elpis/commun";
-import { config, safeSandboxName } from "@elpis/config";
-import { asList, asStr } from "@elpis/outils-mcp";
+import { getCloseMatches, messageErreurOs, safeSlice } from "@elpis/common";
+import { config, pyJoin, pyParent, realpathPy, safeSandboxName } from "@elpis/config";
+import { unquote } from "@elpis/mcp-tools";
 import { fichierSousSkill, resoudreSkill as resoudreSkillVisible } from "@elpis/skills";
-
-import { getCloseMatches } from "../graphiques/moteur/difflib";
-import { longueurPy, prefixePy } from "../python";
-import type { Dict } from "../python";
+import type { Dict } from "@elpis/common";
 
 import {
   addUserSkillFile,
   ensureUserSkillsStore,
   MAX_BODY_LEN,
   MAX_DESC_LEN,
-  MAX_NAME_LEN,
+  cutName,
   saveUserSkill,
   SkillSaveError,
   syncUserSkillsMirror,
 } from "./bibliotheque";
 import type { SkillSpec } from "./bibliotheque";
 import { pousserMiroirDuCompte } from "./miroir-distant";
-import { estErreurOs, nomDe, parentDe, pyJoin, resoudre, stemDe } from "./chemins";
+import { estErreurOs, nomDe, stemDe } from "./chemins";
 
 /** Octets rendus au modèle par `skill_read_file`. */
 export const SKILL_FILE_READ_CAP = 256 * 1024;
@@ -73,23 +70,21 @@ function texteExc(e: unknown, chemin = ""): string {
 
 /** `<SANDBOX_DIR>/<compte sûr>` (APP_SANDBOX_DIR prime), racine du miroir `skills/`. */
 export function racineSandboxDuCompte(username: string): string {
-  return pyJoin(resoudre(process.env["APP_SANDBOX_DIR"] || config.SANDBOX_DIR), safeSandboxName(username));
+  return pyJoin(realpathPy(process.env["APP_SANDBOX_DIR"] || config.SANDBOX_DIR), safeSandboxName(username));
 }
 
 /** Magasin perso protégé du compte (`APP_USER_SKILLS_DIR` prime), ancien emplacement migré ; la même racine que les routes. */
 export async function magasinPerso(username: string): Promise<string> {
-  const base = resoudre(process.env["APP_USER_SKILLS_DIR"] || config.USER_SKILLS_DIR);
+  const base = realpathPy(process.env["APP_USER_SKILLS_DIR"] || config.USER_SKILLS_DIR);
   return ensureUserSkillsStore(pyJoin(base, safeSandboxName(username)), racineSandboxDuCompte(username));
 }
 
 export async function skillSave(args: ArgsSkillSave, a: AppelSkill): Promise<Dict> {
-  const nom = prefixePy(asStr(args.name), MAX_NAME_LEN);
-  const description = prefixePy(asStr(args.description), MAX_DESC_LEN);
-  const corps = prefixePy(asStr(args.body), MAX_BODY_LEN);
-  const tags = asList(args.tags)
-    .map((t) => asStr(t))
-    .filter((t) => t);
-  const domaine = prefixePy(asStr(args.domain), MAX_NAME_LEN) || null;
+  const nom = unquote(args.name);
+  const description = safeSlice(unquote(args.description), 0, MAX_DESC_LEN);
+  const corps = safeSlice(unquote(args.body), 0, MAX_BODY_LEN);
+  const tags = (args.tags ?? []).map((t) => unquote(t)).filter((t) => t);
+  const domaine = cutName(unquote(args.domain)) || null;
   let magasin: string;
   let chemin: string;
   try {
@@ -107,7 +102,7 @@ export async function skillSave(args: ArgsSkillSave, a: AppelSkill): Promise<Dic
   await a.info(`skill_save: personal skill written to ${chemin}`);
   return {
     ok: true,
-    name: nomDe(chemin) === "SKILL.md" ? nomDe(parentDe(chemin)) : stemDe(chemin),
+    name: nomDe(chemin) === "SKILL.md" ? nomDe(pyParent(chemin)) : stemDe(chemin),
     path: chemin,
     source: "user",
     domain: domaine ?? "",
@@ -127,7 +122,7 @@ export async function skillAddFile(
   let cible: string;
   try {
     magasin = await magasinPerso(a.username);
-    cible = await addUserSkillFile(magasin, asStr(args.name), asStr(args.path), asStr(args.content));
+    cible = await addUserSkillFile(magasin, unquote(args.name), unquote(args.path), unquote(args.content));
   } catch (e) {
     if (e instanceof SkillSaveError)
       return enveloppe("skill_add_file_rejected", e.en, {
@@ -139,9 +134,9 @@ export async function skillAddFile(
   }
   await syncUserSkillsMirror(magasin, racineSandboxDuCompte(a.username));
   pousserMiroirDuCompte(a.username, magasin, a.login ?? null);
-  const relatif = stripPy(asStr(args.path).replaceAll("\\", "/")).replace(/^\/+/u, "");
+  const relatif = unquote(args.path).replaceAll("\\", "/").trim().replace(/^\/+/u, "");
   await a.info(`skill_add_file: ${relatif} written to user store`);
-  const nom = asStr(args.name);
+  const nom = unquote(args.name);
   return {
     ok: true,
     name: nom,
@@ -179,8 +174,8 @@ export async function skillGet(args: { name: string }, a: AppelSkill): Promise<D
   }
   const [spec, skills] = trouve;
   if (spec === null)
-    return enveloppe("skill_not_found", `no skill named '${asStr(args.name)}'.`, {
-      fix: fixNomInconnu(asStr(args.name), skills),
+    return enveloppe("skill_not_found", `no skill named '${unquote(args.name)}'.`, {
+      fix: fixNomInconnu(unquote(args.name), skills),
     });
   let note: string | null = null;
   if (spec.isFolder && spec.files.length > 0)
@@ -198,7 +193,7 @@ export async function skillGet(args: { name: string }, a: AppelSkill): Promise<D
     note = note !== null ? `${note}\n${sous}` : sous;
   }
   await a.info(
-    `skill_get: loaded '${spec.name}' (${longueurPy(spec.body)} chars, ${spec.isFolder ? "folder" : "file"})`,
+    `skill_get: loaded '${spec.name}' (${spec.body.length} chars, ${spec.isFolder ? "folder" : "file"})`,
   );
   return {
     ok: true,
@@ -254,8 +249,8 @@ export async function skillReadFile(args: { name: string; path: string }, a: App
     return enveloppe("skill_read_failed", `read failed: ${texteExc(e)}`, { retryable: true });
   }
   if (spec === null)
-    return enveloppe("skill_not_found", `no skill named '${asStr(args.name)}'.`, {
-      fix: fixNomInconnu(asStr(args.name), visibles),
+    return enveloppe("skill_not_found", `no skill named '${unquote(args.name)}'.`, {
+      fix: fixNomInconnu(unquote(args.name), visibles),
     });
   if (!spec.skillDir)
     return enveloppe("skill_no_files", "this skill bundles no files.", {
@@ -268,7 +263,7 @@ export async function skillReadFile(args: { name: string; path: string }, a: App
     });
   if ("tropLong" in sous) throw new Error(messageErreurOs({ code: "ENAMETOOLONG" }, sous.tropLong));
   if (!(await estFichierPy(sous.chemin)))
-    return enveloppe("skill_file_not_found", `file not found: ${asStr(args.path)}`, {
+    return enveloppe("skill_file_not_found", `file not found: ${unquote(args.path)}`, {
       fix: "Use a path listed in `files` (skill_get).",
     });
   let lu: { taille: number; contenu: string };
@@ -278,11 +273,11 @@ export async function skillReadFile(args: { name: string; path: string }, a: App
     if (!estErreurOs(e)) throw e;
     return enveloppe("skill_read_failed", `read failed: ${texteExc(e, sous.chemin)}`, { retryable: true });
   }
-  await a.info(`skill_read_file: ${spec.name}/${asStr(args.path)} (${lu.taille} bytes)`);
+  await a.info(`skill_read_file: ${spec.name}/${unquote(args.path)} (${lu.taille} bytes)`);
   return {
     ok: true,
     name: spec.name,
-    path: asStr(args.path),
+    path: unquote(args.path),
     content: lu.contenu,
     size: lu.taille,
     truncated: lu.taille > SKILL_FILE_READ_CAP,

@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/apercu-fichiers.ts — aperçu « Web » des fichiers du bac (routes_files.py `api_preview_sandbox`) : `/api/sandbox/pv/{token}/…`, identité de l'enveloppe, HTML et CSS réécrits, CORS `*`. */
-import { agentFor, estErreurAgent, racineTravail } from "@elpis/bac";
-import type { AgentBac } from "@elpis/bac";
-import { getPy, guessTypePy, HttpError, lowerPy, stripPy } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
-import { agentHttp, parAgent } from "@elpis/fichiers";
+import { agentFor, estErreurAgent, racineTravail } from "@elpis/sandbox";
+import type { AgentBac } from "@elpis/sandbox";
+import { guessTypePy, HttpError } from "@elpis/common";
+import { agentHttp, parAgent } from "./files";
 import { cheminDecode } from "@elpis/http";
-import { stripWorkPrefix, usernameFor } from "@elpis/securite";
+import { stripWorkPrefix, usernameFor } from "@elpis/security";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import type { Famille } from "./app";
@@ -19,7 +18,7 @@ import {
   splitResolver,
 } from "./apercu-reecriture";
 import { entetesSecurite, fichierAgent, relEditeur, reponseAgent, typeAvecCharset } from "./reponse-agent";
-import type { AgentLecture } from "./reponse-agent";
+import type { AgentLecture, StatPresent } from "./reponse-agent";
 
 export const CHEMIN_PV = "/api/sandbox/pv/:token/*";
 // `{token}` = `[^/]+`, `{path:path}` = `.*` sans DOTALL, `$` admis avant un saut de ligne final (`re` de Python).
@@ -29,7 +28,7 @@ const ROOT_WALK_MAX = 8;
 const INTROUVABLE_A_LA_LECTURE = new Set(["not_found", "is_dir", "not_file", "too_large", "outside_root"]);
 const CORS: Readonly<Record<string, string>> = { "access-control-allow-origin": "*" };
 const UTF8 = new TextDecoder("utf-8", { ignoreBOM: true });
-// Forme émise par main (`makePreviewToken`) ; main accepte aussi blancs et chiffres Unicode (`int()`), jamais réinjectés ici.
+// Form issued by main (`makePreviewToken`); main accepts only this canonical spelling.
 const JETON_CANONIQUE = /^[0-9]+-[0-9]+-[0-9a-f]{32}$/u;
 
 /** Dossier de travail du compte sur l'hôte (`_get_work_path`) et agent de son conteneur (`agent_for`). */
@@ -46,7 +45,7 @@ function agentLecture(agent: AgentBac): AgentLecture {
   return agent as unknown as AgentLecture;
 }
 
-/** Bac du compte selon @elpis/bac : `P/work` du nom résolu (enveloppe, base, `user_<id>`) et `agent_for`. */
+/** Bac du compte selon @elpis/sandbox : `P/work` du nom résolu (enveloppe, base, `user_<id>`) et `agent_for`. */
 export const BAC_DU_COMPTE: BacDuCompte = {
   racine: async (uid) => racineTravail(await usernameFor(uid)),
   agent: async (uid) => agentLecture(await agentFor(uid)),
@@ -69,7 +68,7 @@ async function resoudreDepuis(
   uid: number,
   dossier: string,
   voulu: string,
-): Promise<[AgentLecture, string, Dict] | null> {
+): Promise<[AgentLecture, string, StatPresent] | null> {
   const racine = await bac.racine(uid);
   const p = parties(stripWorkPrefix(dossier));
   const candidats: string[] = [];
@@ -84,7 +83,7 @@ async function resoudreDepuis(
   const agent = await bac.agent(uid);
   const entrees = await parAgent(agent, "Lecture", (a) => a.stat(candidats));
   for (const [i, e] of entrees.slice(0, candidats.length).entries())
-    if (getPy(e, "kind") === "file") return [agent, candidats[i] ?? "", e];
+    if (e.kind === "file") return [agent, candidats[i] ?? "", e];
   return null;
 }
 
@@ -93,11 +92,12 @@ async function servirApercu(
   requete: FastifyRequest,
   reponse: FastifyReply,
 ): Promise<FastifyReply> {
-  const m = MOTIF_PV.exec(cheminDecode(requete)) as RegExpExecArray;
+  const m = MOTIF_PV.exec(cheminDecode(requete));
+  if (m === null) throw new HttpError(404, "Not Found");
   const [jeton, chemin] = [m[1] ?? "", m[2] ?? ""];
   exigerJetonCanonique(jeton);
   const uid = Math.trunc(requete.identite?.user_id ?? 0);
-  let trouve: [AgentLecture, string, Dict] | null = null;
+  let trouve: [AgentLecture, string, StatPresent] | null = null;
   if (chemin.startsWith(`${RESOLVER}/`)) {
     const s = splitResolver(chemin.slice(RESOLVER.length + 1));
     if (s) trouve = await resoudreDepuis(bac, uid, ...s);
@@ -107,9 +107,8 @@ async function servirApercu(
   if (trouve === null) throw new HttpError(404, "Not found");
   const [agent, rel, e] = trouve;
   const mt = guessTypePy(rel.slice(rel.lastIndexOf("/") + 1))[0] ?? "text/plain";
-  const genre = lowerPy(stripPy(mt.split(";")[0] ?? ""));
-  const taille = getPy(e, "size");
-  if ((genre !== "text/html" && genre !== "text/css") || Number(taille || 0) > MAX_REWRITE_BYTES)
+  const genre = (mt.split(";")[0] ?? "").trim().toLowerCase();
+  if ((genre !== "text/html" && genre !== "text/css") || Number(e.size) > MAX_REWRITE_BYTES)
     return reponseAgent(requete, reponse, agent, rel, e, mt, () => CORS);
   let data: Buffer;
   try {
@@ -140,7 +139,6 @@ export function creerFamilleApercuFichiers(bac: BacDuCompte): Famille {
       {
         methode: "GET",
         chemin: CHEMIN_PV,
-        motifsStarlette: [MOTIF_PV],
         processus: ["toolhost"],
         acces: "enveloppe",
         traiter: (req, rep) => servirApercu(bac, req, rep),

@@ -2,10 +2,10 @@
 /** apps/toolhost/src/mcp/fs/acces.ts — accès de la famille fs au `/work` par l'agent (fs_tools.py) : chemins, refus de l'agent, état avant remplacement, écriture gardée, lectures et recherches groupées, historique et verrous. */
 import path from "node:path";
 
-import { estErreurAgent } from "@elpis/bac";
-import type { ErreurAgent } from "@elpis/bac";
-import { comparePointsDeCode, ErreurPython, guessTypePy, intPy, prefixePy, veritePy } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { estErreurAgent } from "@elpis/sandbox";
+import type { ErreurAgent } from "@elpis/sandbox";
+import { comparePointsDeCode, guessTypePy, intPy, veritePy, warnThrottled, safeSlice } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import {
   AgentError,
   avecVerrouEcriture,
@@ -16,14 +16,16 @@ import {
   sha256Bytes,
   shaOf,
   TOO_BIG,
-} from "@elpis/fichiers";
-import type { ContenuHistorique } from "@elpis/fichiers";
-import { unquote } from "@elpis/outils-mcp";
-import { lexicalRel, toContainer } from "@elpis/securite";
+} from "../../files";
+import type { ContenuHistorique } from "../../files";
+import { unquote } from "@elpis/mcp-tools";
+import { lexicalRel, toContainer } from "@elpis/security";
 
+import { ToolRefusal } from "../../tool-refusal";
 import { agentEnAnglais } from "../anglais";
 import type { Espace } from "../espace";
 import { errFs, HASH_PERIME } from "./edition";
+import { redactedCause } from "../../redacted-cause";
 
 export const PROFONDEUR = 4096;
 export const GREP_LOT = 5000;
@@ -39,10 +41,10 @@ export type Etat = [Dict, Contenu, string];
 /** `_rel` : chemin du modèle relatif à /work, sans lire le disque (guillemets tolérés, contrôle, NUL et vide refusés). */
 export function relDe(racine: string, chemin: unknown, allowRoot = true): string {
   const p = unquote(chemin);
-  if (!p) throw new ErreurPython("ValueError", "path required");
-  if (p.includes("\0")) throw new ErreurPython("ValueError", "null byte in path");
+  if (!p) throw new ToolRefusal("path required");
+  if (p.includes("\0")) throw new ToolRefusal("null byte in path");
   for (const c of p)
-    if (c.charCodeAt(0) < 32 && c !== "\t") throw new ErreurPython("ValueError", "control character in path");
+    if (c.charCodeAt(0) < 32 && c !== "\t") throw new ToolRefusal("control character in path");
   return lexicalRel(racine, p, { allowRoot });
 }
 
@@ -232,7 +234,7 @@ export function errAgent(e: ErreurAgent, rel: string): Dict {
   if (connu === undefined) {
     if (INJOIGNABLE.has(e.code))
       return errFs("sandbox_unavailable", "The sandbox container could not be reached; retry in a moment.", {
-        detail: prefixePy(e.message, 200),
+        detail: safeSlice(e.message, 0, 200),
       });
     const r = errFs(e.code, "", { path: p });
     const texte = agentEnAnglais(e.code, e.message) || e.code.replaceAll("_", " ");
@@ -328,7 +330,7 @@ export async function noterEcriture(
   if (esp.uid <= 0) return;
   await currentSession(esp.uid)
     .then(() => recordWrite(esp.uid, rel || ".", avant, apres, "assistant"))
-    .catch(() => undefined);
+    .catch((e: unknown) => warnThrottled("fs: recording the write in the history", redactedCause(e)));
 }
 
 /** `_history_move`. */
@@ -336,7 +338,7 @@ export async function noterDeplacement(esp: Espace, a: string, b: string): Promi
   if (esp.uid <= 0) return;
   await currentSession(esp.uid)
     .then(() => recordMove(esp.uid, a || ".", b || "."))
-    .catch(() => undefined);
+    .catch((e: unknown) => warnThrottled("fs: recording the move in the history", redactedCause(e)));
 }
 
 /** `_fc_entry` : entrée `files_changed` (empreintes = clés des versions de l'historique). */

@@ -4,15 +4,50 @@ import { config, remplacerConfig } from "./instance";
 import type { Reglages } from "./reglages";
 import { invalidateConfigCache, reinitialiserCaches } from "./vivant";
 
-export { bootRaw, config, racineDepot } from "./instance";
-export { CHARS_PER_TOKEN, cheminContextConfig, outilsEteints } from "./contexte";
+export { bootConfigFile, bootRaw, config, racineDepot } from "./instance";
+export {
+  absentWhenNull,
+  absentWhenUnset,
+  booleanFromText,
+  failClosed,
+  int,
+  intOrUnset,
+  parseConfigFile,
+  parseJsonFile,
+  section,
+  textOrUnset,
+  UNREADABLE,
+  UNREADABLE_FORM,
+} from "./config-file-schema";
+export type { ConfigFallback } from "./config-file-schema";
+export {
+  BUDGET_DEFAUTS,
+  errorLabelOf,
+  isTextPath,
+  parseContextConfig,
+  readTextNode,
+  textNodeAt,
+  toolEntryOf,
+  toolsSwitchedOff,
+  windowBudget,
+} from "./context-config-schema";
+export type {
+  ContextConfigFile,
+  ErrorLabel,
+  TextNode,
+  TextPath,
+  ToolEntry,
+  ValeursBudget,
+} from "./context-config-schema";
+export type { ConfigFile, ExecutorsSection, NetworkProfileEntry } from "./config-file-schema";
+export { envFlag, envFloat, envInt, envText } from "./env";
+export * from "./contexte";
 export {
   buildIdDepuis,
   buildIdValide,
   builtinLocalMcpDepuis,
   builtinLocalMcpUrlDepuis,
   calculerReglages,
-  coerceDesktopTargets,
   DB_BACKENDS_RETIRED,
   HOT_RELOAD_PATHS,
   HOT_RELOAD_PREFIXES,
@@ -26,11 +61,6 @@ export {
 } from "./reglages";
 export type { CibleDesktop, Reglages } from "./reglages";
 export {
-  asBool,
-  asFloat,
-  asInt,
-  asStr,
-  deepGet,
   gelerProfond,
   parseJsonPy,
   pyJoin,
@@ -43,40 +73,15 @@ export {
   resolveRel,
 } from "./brut";
 export type { Dict, Env } from "./brut";
-export {
-  builtinLocalMcp,
-  builtinLocalMcpUrl,
-  configView,
-  dbPassword,
-  featureEnabled,
-  getDesktopTarget,
-  getDesktopTargets,
-  httpsEnabled,
-  httpsPorts,
-  invalidateConfigCache,
-  liveConfigValue,
-  marquerCompressionAJour,
-  maxRecentChats,
-  readConfigJson,
-  readLocalMcpTokenFile,
-  reinitialiserCaches,
-  reloadCompressionConfigFromDisk,
-  reloadDesktopConfigFromDisk,
-  reloadMemoryConfigFromDisk,
-  safeSandboxName,
-  sandboxImportMaxPct,
-  sessionCookieAttrs,
-  writeConfigJson,
-  writeTextAtomic,
-} from "./vivant";
-export type { AttributsCookie, PortsHttps } from "./vivant";
+export * from "./vivant";
+export { promptFolders, promptSource } from "./system-prompts";
 export { configRag, lireQuotasRag, QUOTAS_RAG_DEFAUT, QUOTAS_RAG_MAX } from "./rag";
 export type { ConfigRag, QuotasRag } from "./rag";
 
 /** Recalcule `config` depuis l'env et le disque, caches remis à neuf, comme `importlib.reload` (l'env déjà propagée prime). */
 export function rechargerConfig(): void {
-  remplacerConfig();
   reinitialiserCaches();
+  remplacerConfig();
 }
 
 /** Aide de test : remplace des réglages et rend la fonction qui remet les précédents. */
@@ -90,10 +95,4 @@ export function surchargerConfig(partiel: Partial<Reglages>): () => void {
     invalidateConfigCache();
   };
 }
-export {
-  cheminCopieConfigJson,
-  CONFIG_ILLISIBLE,
-  lireConfigDisque,
-  mettreAJourConfigJson,
-  sousVerrouConfigJson,
-} from "./config-json";
+export * from "./config-json";

@@ -1,0 +1,15 @@
+{
+  "name": "@elpis/locks",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "File locks shared with the Python services (elpis.verrou.v1.1: O_EXCL, PID, staleness, takeover, heartbeat)",
+  "exports": {
+    ".": "./src/index.ts",
+    "./test": "./src/test.ts"
+  },
+  "dependencies": {
+    "@elpis/common": "*"
+  }
+}

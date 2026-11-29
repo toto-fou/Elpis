@@ -14,7 +14,7 @@ import type { ReadStream } from "node:fs";
 import type { Base } from "@elpis/db";
 import { ErreurRag } from "@elpis/rag";
 import type { ClientQdrant } from "@elpis/rag";
-import { ecrireSous, ouvrirDossierSous, ouvrirFeuille } from "@elpis/securite";
+import { ecrireSous, ouvrirDossierSous, ouvrirFeuille } from "@elpis/security";
 
 import { journal } from "../journal";
 import type { RoleRag } from "./acces";

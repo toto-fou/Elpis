@@ -1,18 +1,19 @@
 {
   "name": "@elpis/auth",
-  "version": "0.2.0",
+  "version": "0.0.0",
   "private": true,
   "type": "module",
   "license": "MIT",
-  "description": "Sessions, CSRF, gardes d'accès et jetons personnels du core",
+  "description": "Sessions, CSRF, access guards and personal tokens of the core",
   "exports": {
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@elpis/commun": "0.2.0",
-    "@elpis/config": "0.2.0",
-    "@elpis/db": "0.2.0",
-    "@elpis/securite": "0.2.0",
-    "fastify": "5.12.8"
+    "@elpis/common": "*",
+    "@elpis/config": "*",
+    "@elpis/db": "*",
+    "@elpis/security": "*",
+    "fastify": "5.12.8",
+    "zod": "4.6.7"
   }
 }

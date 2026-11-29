@@ -20,14 +20,14 @@ umask 0022). At startup, the container root resets `/work` to that UID with
 mode 0755. Once per account, it also fixes the whole tree inherited from the
 old permission widening (0666 / 0777, files owned by the app UID):
 `chown -R`, `chmod -R go-w` (`reconcileWorkModes`,
-`packages/bac/src/conteneur.ts`).
+`packages/sandbox/src/conteneur.ts`).
 
 Host exceptions, none of which reads file contents:
 
 - `du` for the quota: metadata only, links not followed;
 - account deletion: `/work` first, by the container root started for the
   occasion (account processes stopped, `find -delete`, then container
-  removed: `purge`, `packages/bac/src/conteneur.ts`) — so Docker and the
+  removed: `purge`, `packages/sandbox/src/conteneur.ts`) — so Docker and the
   image are required; otherwise the account is deleted, the folder stays and
   the console says so; then the rest of `P`, by `rmtree` with descriptors;
 - idle clock (GC): `lstat` of `/work` and `/work/.bg/*`, without following
@@ -35,15 +35,15 @@ Host exceptions, none of which reads file contents:
 - cleanup of abandoned uploads: by the root of each running container
   (`find -mmin`), no longer by the host;
 - creation of `P/work` and migration of an old tree (`ensureWorkSubdir`,
-  `packages/bac/src/travail.ts`), before any use of the container.
+  `packages/sandbox/src/travail.ts`), before any use of the container.
 
 The parts of `P` that belong to the host (skills mirror, memory, snapshot
 store — outside the mount) are walked with descriptors, without following
-links (`packages/securite/src/confinement.ts`).
+links (`packages/security/src/confinement.ts`).
 
 ## The agent
 
-- `sandbox-agent/server.py`: Python (standard library,
+- `services/sandbox-agent/server.py`: Python (standard library,
   Python ≥ 3.9), the only gateway code that runs in the container. The code
   is mounted read-only (`/opt/elpis/agent`), started on demand by
   `docker exec -d` under the container UID, with no capabilities, and
@@ -52,7 +52,7 @@ links (`packages/securite/src/confinement.ts`).
   `<user>/.elpis-agent/agent.sock`). The host opens the socket without
   following links and treats every response as untrusted: sizes and timeouts
   are bounded, and a host path is never taken from a response
-  (`@elpis/fichiers`, `packages/fichiers/src/agent.ts`).
+  (`apps/toolhost/src/files/agent.ts`).
 - Passive call (editor polling): does not restart a stopped container and
   does not count as sandbox activity.
 - `/v1` API: `hello`, `stat`, `read`, `list`, `grep`, `readmany`, `write`,
@@ -65,11 +65,11 @@ links (`packages/securite/src/confinement.ts`).
 
 ## Git
 
-- `git` runs in the container (`packages/fichiers/src/git.ts`, through the
+- `git` runs in the container (`apps/toolhost/src/files/git.ts`, through the
   agent): sandbox UID, `HOME=/work`; for Elpis commands, no hooks, no
   monitor, no signing, no credential prompt; the default identity is
   "Elpis", which the user's configuration overrides.
-- Network (`packages/fichiers/src/relais-git.ts`):
+- Network (`apps/toolhost/src/files/relais-git.ts`):
   - each app process listens on `user_sandboxes/.elpis-relay/<pid>.sock`, a
     folder mounted read-only at `/run/elpis-relay`;
   - an Elpis network operation receives a ticket (a random token kept in
@@ -96,7 +96,7 @@ links (`packages/securite/src/confinement.ts`).
   sandbox, for the ticket's repository, service and refs only. Outside an
   operation, the terminal has only the network of its profile.
 - What the assistant is told (`<runtime_context>`,
-  `apps/core/src/contexte/reseau.ts`): the sandbox's real network (none, the
+  `apps/core/src/context/reseau.ts`): the sandbox's real network (none, the
   allowed domains and ports with the number of address ranges and DNS
   resolvers, or full access minus the profile's protections and IPv6; no IPv6
   for the shell and the browser relay's own refusals on both) and the

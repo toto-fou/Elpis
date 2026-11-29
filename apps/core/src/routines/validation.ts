@@ -1,25 +1,10 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/routines/validation.ts — validation partagée d'une routine (formulaire, API et outil routine_save). */
-import {
-  ErreurPython,
-  estDict,
-  estEntierPy,
-  FlottantPy,
-  HttpError,
-  intPy,
-  lire,
-  longueurPy,
-  lowerPy,
-  ouPy,
-  prefixePy,
-  stripPy,
-  strPy,
-  veritePy,
-} from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { HttpError, safeSlice } from "@elpis/common";
+import type { Dict } from "@elpis/common";
+import type { RoutineUpdateBody, RoutineBody } from "@elpis/contracts";
 import type { Base } from "@elpis/db";
 import { clientBuiltinRef } from "@elpis/mcp";
-import { horsBornes } from "@elpis/http";
 
 import { exigerMoteurOuvert } from "../llm/acces-moteurs";
 import { EngineUnavailable, resolveLlmTarget } from "../llm/cible";
@@ -28,46 +13,41 @@ import { HttpErrorEn } from "../erreur-bilingue";
 import { journal } from "../journal";
 import { discoverSkills, userSkillsDir } from "../skills/bibliotheque";
 import { validateCron } from "./cron";
-import { getRoutine, KEEP_MAX, NOTIFY_ON_VALUES } from "./magasin";
+import { getRoutine } from "./magasin";
 import type { ChampsRoutine } from "./magasin";
+import { KEEP_MAX, NOTIFY_ON_VALUES } from "./rows-schema";
 
 const log = journal("routines");
 
 export const SKILLS_MAX = 12;
 export const PROMPT_MAX = 200_000;
 
-/** `_req_str` : absent ou `null` → "", autre chose qu'une chaîne → 400, bornée en points de code. */
-export function reqStr(data: Dict, cle: string, max = 0): string {
-  const v = lire(data, cle);
-  if (v === undefined || v === null) return "";
-  if (typeof v !== "string")
-    throw new HttpErrorEn(400, `${cle} doit être une chaîne`, `${cle} must be a string`);
-  if (max && longueurPy(v) > max)
+const DECIMAL = /^-?[0-9]+$/;
+
+/** A text field: absent or `null` is `""`; longer than `max` UTF-16 units (when given) is a 400. */
+export function boundedText(name: string, value: string | null | undefined, max = 0): string {
+  const v = value ?? "";
+  if (max && v.length > max)
     throw new HttpErrorEn(
       400,
-      `${cle} trop long (max ${max} caractères)`,
-      `${cle} too long (max ${max} characters)`,
+      `${name} trop long (max ${max} caractères)`,
+      `${name} too long (max ${max} characters)`,
     );
   return v;
 }
 
-/** `raw in (None, "", 0, "0")` en égalité Python (False et 0.0 valent 0). */
-export function idVide(v: unknown): boolean {
-  if (v === undefined || v === null || v === "" || v === "0" || v === false) return true;
-  if (v instanceof FlottantPy) return v.valeur === 0;
-  return v === 0;
+type IdField = number | string | null | undefined;
+
+/** No id: absent, `null`, `0`, `""` or `"0"`. */
+function isNoId(v: IdField): v is null | undefined | 0 | "" | "0" {
+  return v === undefined || v === null || v === 0 || v === "" || v === "0";
 }
 
-/** `int(x)` d'un champ du corps : TypeError/ValueError → 400 `message` ; OverflowError ou au-delà de 2^53 → 400 « Paramètre hors bornes. » (E19). */
-export function entierCorps(v: unknown, message: string): number {
-  let n: number;
-  try {
-    n = intPy(v);
-  } catch (e) {
-    if (e instanceof ErreurPython && e.type === "OverflowError") throw horsBornes();
-    throw new HttpError(400, message);
-  }
-  if (!Number.isSafeInteger(n)) throw horsBornes();
+/** An id sent as a number or as decimal text (a drop-down list); other text, or one beyond 2^53, is a 400 `message`. */
+function idOf(v: number | string, message: string): number {
+  if (typeof v === "number") return v;
+  const n = DECIMAL.test(v) ? Number(v) : Number.NaN;
+  if (!Number.isSafeInteger(n)) throw new HttpError(400, message);
   return n;
 }
 
@@ -88,25 +68,21 @@ export async function skillsConnus(uid: number): Promise<Set<string> | null> {
 }
 
 /** `_validate_skills` : identifiants non vides, dédupliqués, 12 au plus, connus si la découverte répond. */
-export async function validerSkills(data: Dict, uid: number): Promise<string[]> {
-  const brut = lire(data, "skills");
-  if (brut === undefined || brut === null) return [];
-  if (!Array.isArray(brut))
-    throw new HttpErrorEn(
-      400,
-      "skills doit être une liste d'identifiants",
-      "skills must be a list of identifiers",
-    );
+export async function validerSkills(
+  skills: readonly string[] | null | undefined,
+  uid: number,
+): Promise<string[]> {
+  if (skills === undefined || skills === null) return [];
   const out: string[] = [];
-  for (const s0 of brut) {
-    if (typeof s0 !== "string" || !stripPy(s0))
+  for (const s0 of skills) {
+    const s = s0.trim();
+    if (!s)
       throw new HttpErrorEn(
         400,
         "skills : identifiants (strings) non vides attendus",
         "skills: non-empty string identifiers expected",
       );
-    const s = stripPy(s0);
-    if (longueurPy(s) > 200)
+    if (s.length > 200)
       throw new HttpErrorEn(400, "skills : identifiant trop long", "skills: identifier too long");
     if (!out.includes(s)) out.push(s);
   }
@@ -129,73 +105,73 @@ export async function validerSkills(data: Dict, uid: number): Promise<string[]> 
   return out;
 }
 
+/** A reference field of a chosen server: text, or a number written in decimal (shared servers have integer ids); anything else is absent. */
+function referenceText(v: unknown): string {
+  if (typeof v === "string") return v;
+  return typeof v === "number" ? String(v) : "";
+}
+
 /** `_mcp_refs` : instantané MCP réduit à des références (sentinelle reconstruite, id, manifeste, nom). */
-export function referencesMcp(mcp: unknown): Dict[] {
-  if (!Array.isArray(mcp))
-    throw new HttpErrorEn(400, "mcp_servers doit être une liste", "mcp_servers must be a list");
+export function referencesMcp(mcp: readonly Dict[]): Dict[] {
   const out: Dict[] = [];
   for (const raw of mcp.slice(0, 64)) {
-    if (!estDict(raw)) continue;
     const ref = clientBuiltinRef(raw);
     if (ref !== null) {
-      out.push(ref);
+      out.push({ ...ref });
       continue;
     }
     const entree: Dict = {};
-    if (veritePy(lire(raw, "id"))) {
-      entree["id"] = prefixePy(strPy(lire(raw, "id")), 120);
-      if (veritePy(lire(raw, "shared"))) entree["shared"] = true;
-    } else if (veritePy(lire(raw, "manifest"))) {
-      entree["manifest"] = prefixePy(strPy(lire(raw, "manifest")), 120);
-      const cats = lire(raw, "filter_categories");
+    const id = referenceText(raw["id"]);
+    const manifest = referenceText(raw["manifest"]);
+    const url = referenceText(raw["url"]);
+    const name = referenceText(raw["name"]);
+    if (id) {
+      entree["id"] = safeSlice(id, 0, 120);
+      if (raw["shared"] === true) entree["shared"] = true;
+    } else if (manifest) {
+      entree["manifest"] = safeSlice(manifest, 0, 120);
+      const cats = raw["filter_categories"];
       if (Array.isArray(cats))
         entree["filter_categories"] = cats.filter((c) => typeof c === "string").slice(0, 64);
-    } else if (veritePy(lire(raw, "url")) || veritePy(lire(raw, "name"))) {
-      if (veritePy(lire(raw, "url"))) entree["url"] = prefixePy(strPy(lire(raw, "url")), 2000);
-    } else continue;
-    if (veritePy(lire(raw, "name"))) entree["name"] = prefixePy(strPy(lire(raw, "name")), 120);
-    const type = lire(raw, "type");
-    if (typeof type === "string") entree["type"] = prefixePy(type, 16);
+    } else if (url) entree["url"] = safeSlice(url, 0, 2000);
+    else if (!name) continue;
+    if (name) entree["name"] = safeSlice(name, 0, 120);
+    const type = raw["type"];
+    if (typeof type === "string") entree["type"] = safeSlice(type, 0, 16);
     out.push(entree);
   }
   return out;
 }
 
-/** `_validate_history` : seules les clés présentes ; jamais d'arrondi silencieux (`true`, `2.7` → 400). */
-export function validerHistorique(data: Dict): Record<string, number | string> {
+type HistoryFields = Pick<RoutineUpdateBody, "runs_keep" | "notify_keep" | "notify_on">;
+
+/** Runs or notifications kept: a number, or decimal text with blanks around it; `null` and `""` keep all (0). */
+function keepCount(k: "runs_keep" | "notify_keep", v: number | string | null): number {
+  if (v === null) return 0;
+  if (typeof v === "number") return v;
+  const text = v.trim();
+  if (text === "") return 0;
+  if (!DECIMAL.test(text)) throw new HttpErrorEn(400, `${k} : entier attendu`, `${k}: integer expected`);
+  return Number(text);
+}
+
+/** `_validate_history`: only the keys present; a count is never rounded. */
+export function validerHistorique(data: HistoryFields): Record<string, number | string> {
   const out: Record<string, number | string> = {};
-  for (const k of ["runs_keep", "notify_keep"]) {
-    if (!Object.hasOwn(data, k)) continue;
-    let v = data[k];
-    if (v === null || v === "") v = 0;
-    if (typeof v === "boolean" || !(estEntierPy(v) || typeof v === "string"))
-      throw new HttpErrorEn(400, `${k} : entier attendu`, `${k}: integer expected`);
-    let n: number | bigint;
-    if (typeof v === "string") {
-      try {
-        n = intPy(stripPy(v));
-      } catch {
-        throw new HttpErrorEn(400, `${k} : entier attendu`, `${k}: integer expected`);
-      }
-    } else n = v as number | bigint;
+  for (const k of ["runs_keep", "notify_keep"] as const) {
+    const v = data[k];
+    if (v === undefined) continue;
+    const n = keepCount(k, v);
     if (n < 0 || n > KEEP_MAX)
       throw new HttpErrorEn(
         400,
         `${k} : entre 0 (tous) et ${KEEP_MAX}`,
         `${k}: between 0 (all) and ${KEEP_MAX}`,
       );
-    out[k] = Number(n);
+    out[k] = n;
   }
-  if (Object.hasOwn(data, "notify_on")) {
-    let v = data["notify_on"];
-    v = v === null ? "all" : v;
-    if (typeof v !== "string")
-      throw new HttpErrorEn(
-        400,
-        "notify_on invalide (all | error | none)",
-        "notify_on invalid (all | error | none)",
-      );
-    const on = lowerPy(stripPy(v));
+  if (data.notify_on !== undefined) {
+    const on = (data.notify_on ?? "all").trim().toLowerCase();
     if (!NOTIFY_ON_VALUES.includes(on))
       throw new HttpErrorEn(
         400,
@@ -210,14 +186,14 @@ export function validerHistorique(data: Dict): Record<string, number | string> {
 /** `_validate_trigger_after` : routine amont du même compte, jamais elle-même ; `trigger_after_on` ∈ ok | error | always. */
 export async function validerAval(
   base: Base,
-  data: Dict,
+  data: Pick<RoutineUpdateBody, "trigger_after_id" | "trigger_after_on">,
   uid: number,
   routineId: number | null,
 ): Promise<[number | null, string]> {
-  const brut = lire(data, "trigger_after_id");
+  const brut = data.trigger_after_id;
   let afterId: number | null = null;
-  if (!idVide(brut)) {
-    afterId = entierCorps(brut, "trigger_after_id invalide");
+  if (!isNoId(brut)) {
+    afterId = idOf(brut, "trigger_after_id invalide");
     if (routineId !== null && routineId === afterId)
       throw new HttpErrorEn(
         400,
@@ -227,8 +203,7 @@ export async function validerAval(
     if (!(await getRoutine(base, afterId, uid)))
       throw new HttpErrorEn(404, "Routine amont introuvable", "Upstream routine not found");
   }
-  const onBrut = lire(data, "trigger_after_on");
-  const on = veritePy(onBrut) ? lowerPy(stripPy(strPy(onBrut))) : "ok";
+  const on = data.trigger_after_on ? data.trigger_after_on.trim().toLowerCase() : "ok";
   if (!["ok", "error", "always"].includes(on))
     throw new HttpErrorEn(
       400,
@@ -239,10 +214,14 @@ export async function validerAval(
 }
 
 /** `_validate_connector` : serveur visible, actif et ouvert au compte (`null` = intégré). */
-export async function validerConnecteur(base: Base, data: Dict, uid: number): Promise<number | null> {
-  const brut = lire(data, "connector_id");
-  if (idVide(brut)) return null;
-  const cid = entierCorps(brut, "connector_id invalide");
+export async function validerConnecteur(
+  base: Base,
+  data: Pick<RoutineUpdateBody, "connector_id">,
+  uid: number,
+): Promise<number | null> {
+  const brut = data.connector_id;
+  if (isNoId(brut)) return null;
+  const cid = idOf(brut, "connector_id invalide");
   try {
     await resolveLlmTarget(uid, cid, null, { strict: true, touch: false });
   } catch (e) {
@@ -255,27 +234,26 @@ export async function validerConnecteur(base: Base, data: Dict, uid: number): Pr
 }
 
 /** `mcp_servers`, sinon `active_mcp_servers` ou []. */
-export function mcpDuCorps(data: Dict): unknown {
-  const mcp = lire(data, "mcp_servers");
-  return mcp === undefined || mcp === null ? ouPy(lire(data, "active_mcp_servers"), []) : mcp;
+export function mcpDuCorps(data: Pick<RoutineUpdateBody, "mcp_servers" | "active_mcp_servers">): Dict[] {
+  return data.mcp_servers ?? data.active_mcp_servers ?? [];
 }
 
 /** `_routine_payload` : champs d'une création, validés dans l'ordre de Python. */
-export async function chargeRoutine(base: Base, data: Dict, uid: number): Promise<ChampsRoutine> {
-  const name = stripPy(reqStr(data, "name"));
+export async function chargeRoutine(base: Base, data: RoutineBody, uid: number): Promise<ChampsRoutine> {
+  const name = data.name.trim();
   if (!name) throw new HttpErrorEn(400, "Nom requis", "Name required");
-  const brutCron = stripPy(reqStr(data, "cron_expr") || reqStr(data, "cron"));
+  const brutCron = ((data.cron_expr ?? "") || (data.cron ?? "")).trim();
   const cronExpr = brutCron ? validateCron(brutCron) : "";
   const mcp = referencesMcp(mcpDuCorps(data));
   const [afterId, afterOn] = await validerAval(base, data, uid, null);
   const historique = validerHistorique(data);
-  const model = reqStr(data, "model", 200) || null;
+  const model = boundedText("model", data.model, 200) || null;
   const connectorId = await validerConnecteur(base, data, uid);
-  const systemPrompt = reqStr(data, "system_prompt", PROMPT_MAX);
-  const taskPrompt = reqStr(data, "task_prompt", PROMPT_MAX);
-  const skills = await validerSkills(data, uid);
+  const systemPrompt = boundedText("system_prompt", data.system_prompt, PROMPT_MAX);
+  const taskPrompt = boundedText("task_prompt", data.task_prompt, PROMPT_MAX);
+  const skills = await validerSkills(data.skills, uid);
   return {
-    name: prefixePy(name, 200),
+    name: safeSlice(name, 0, 200),
     cron_expr: cronExpr,
     model,
     connector_id: connectorId,
@@ -283,8 +261,8 @@ export async function chargeRoutine(base: Base, data: Dict, uid: number): Promis
     task_prompt: taskPrompt,
     mcp_servers: mcp,
     skills,
-    thinking_mode: veritePy(lire(data, "thinking_mode")),
-    enabled: Object.hasOwn(data, "enabled") ? veritePy(data["enabled"]) : true,
+    thinking_mode: data.thinking_mode === true,
+    enabled: data.enabled === undefined ? true : data.enabled === true,
     trigger_after_id: afterId,
     trigger_after_on: afterOn,
     agents_enabled: false,

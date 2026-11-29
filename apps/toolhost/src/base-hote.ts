@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/base-hote.ts — base de l'hôte (`init_db` de toolhost/app.py) : `db_path` de toolhost.json, sinon la base de l'app ; schéma sous le verrou partagé avec main, garde de génération, WAL compacté ; aucune clé de chiffrement (le core déchiffre les anciennes valeurs). */
-import type { FabriqueJournal } from "@elpis/commun";
+import type { FabriqueJournal } from "@elpis/common";
 import { creerGardeGeneration, demarrerBase, walCheckpoint } from "@elpis/db";
 import type { Base } from "@elpis/db";
 

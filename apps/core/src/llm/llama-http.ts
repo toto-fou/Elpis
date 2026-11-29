@@ -2,13 +2,12 @@
 /** apps/core/src/llm/llama-http.ts — appels courts au serveur d'inférence (client d'administration partagé) : GET, POST, DELETE, routes par modèle d'un routeur. */
 import { setTimeout as attendre } from "node:timers/promises";
 
-import { quotePy, raisonAnnulation } from "@elpis/commun";
+import { raisonAnnulation, estDict, bestEffort, warnThrottled, safeSlice } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 
 import { journal } from "../journal";
-import { estDict, prefixePy } from "../python";
-import type { Dict } from "../python";
 import { CancelledError, ClientHttp } from "./client-http";
-import { engineCaps } from "./fournisseurs/llama-capacites";
+import { engineCaps } from "./providers/llama-capacites";
 import { currentEngine, racineIntegre } from "./moteurs";
 import type { EngineRef } from "./moteurs";
 import { getCurrentlyLoadedModel } from "./sante";
@@ -49,11 +48,7 @@ export function getAdminClient(): ClientHttp {
 
 export async function closeAdminClient(): Promise<void> {
   if (clientAdmin !== null && !clientAdmin.isClosed) {
-    try {
-      await clientAdmin.aclose();
-    } catch {
-      // fermeture au mieux, comme au shutdown Python
-    }
+    await bestEffort("[llm] admin client close failed", () => clientAdmin?.aclose());
     clientAdmin = null;
   }
 }
@@ -109,7 +104,7 @@ async function routeToLoaded(path: string, engine?: EngineRef | null): Promise<s
   }
   if (!loaded) return null;
   const suffixe = caps.autoloadParam ? "&autoload=false" : "";
-  return `${path}?model=${quotePy(loaded, "")}${suffixe}`;
+  return `${path}?model=${encodeURIComponent(loaded)}${suffixe}`;
 }
 
 /** GET → JSON (`{"_raw": …}` s'il est illisible), `null` sur toute panne. */
@@ -126,11 +121,13 @@ export async function llamaGet(
     if (r.statusCode === 200) {
       try {
         return r.json();
-      } catch {
-        return { _raw: prefixePy(r.text, 2000) };
+      } catch (e) {
+        if (!(e instanceof SyntaxError)) throw e;
+        return { _raw: safeSlice(r.text, 0, 2000) };
       }
     }
-  } catch {
+  } catch (e) {
+    warnThrottled(`[llm] GET ${path} failed`, e);
     return null;
   }
   return null;
@@ -156,7 +153,8 @@ export async function llamaGetText(
           `relu dans ${Math.trunc(METRICS_OFF_S)} s`,
       );
     }
-  } catch {
+  } catch (e) {
+    warnThrottled(`[llm] GET ${path} failed`, e);
     return null;
   }
   return null;
@@ -166,10 +164,10 @@ function reponseDict(statut: number, lire: () => unknown, texte: () => string): 
   try {
     const d = lire();
     if (estDict(d)) return { _status: statut, ...d };
-  } catch {
-    // corps illisible : le texte suit
+  } catch (e) {
+    if (!(e instanceof SyntaxError)) throw e;
   }
-  return { _status: statut, text: prefixePy(texte(), 300) };
+  return { _status: statut, text: safeSlice(texte(), 0, 300) };
 }
 
 /** POST JSON → `{"_status": code, …corps}` ; panne → `{"_status": 0, "error", "error_type"}`. */

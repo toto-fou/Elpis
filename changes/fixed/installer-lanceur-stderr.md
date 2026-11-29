@@ -1,0 +1,1 @@
+- Installer: `./elpis` no longer discards the stderr of the core launcher questions, so an unreadable config.json warning reaches the operator (the answer is still read from stdout only).

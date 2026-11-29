@@ -8,7 +8,7 @@
 #  de Python que la cible (les roues pip en dépendent). Produit :
 #
 #    dist/elpis-offline-<version>-<arch>/
-#      wheels/     roues Python (requirements-rag.txt, + AGPL si --with-agpl)
+#      wheels/     roues Python (requirements-rag.txt)
 #      node/       runtime Node.js : l'archive officielle (sha256 de
 #                  deploy/node/node.env) sans npm, npx ni corepack, à
 #                  l'empreinte figée elle aussi
@@ -17,9 +17,9 @@
 #      toolhost/   bundle de l'hôte d'outils (apps/toolhost/dist), node-pty
 #                  compilé ici pour cette architecture, vérifié de même
 #                  (modules natifs, /health, arrêt propre)
-#      web/        frontend construit (npm run build -w @elpis/web : frontend/dist,
+#      web/        frontend construit (npm run build -w @elpis/web : apps/frontend/dist,
 #                  entrées Vite et vendor hachés, aucun CDN), installé dans
-#                  frontend/dist ; le serveur n'exécute ni npm ni Vite
+#                  apps/frontend/dist ; le serveur n'exécute ni npm ni Vite
 #      qdrant/     archive officielle de Qdrant (sha256 vérifié)
 #      sandbox/    image sandbox Docker (.tar.gz), SOURCES.txt et OFFRE-SOURCES.txt
 #                  (GPL : paquets, versions, archives sources, offre écrite) ;
@@ -39,14 +39,14 @@
 #  miroir du LAN ou support de l'OS), Caddy compris.
 #
 #  Usage :
-#    ./make_release.sh [VERSION] [--with-agpl] [--no-sandbox] [--no-browser]
+#    ./make_release.sh [VERSION] [--no-sandbox] [--no-browser]
 #                      [--with-sources] [--sign]
 #
 #    --with-sources  télécharge les archives sources de hadolint, upx et radare2
 #                    (GPL/LGPL, image sandbox) dans sandbox/sources/. Les sources
 #                    des paquets Debian de l'image : apt-get source n'existe que
 #                    sous Debian ; sinon https://snapshot.debian.org (versions de
-#                    sandbox/SOURCES.txt), voir docs/operations.md.
+#                    sandbox/SOURCES.txt), voir docs/operations/offline-install.md.
 #    --sign          signature GPG détachée (gpg --detach-sign --armor) de
 #                    MANIFEST.txt et du .tar ; clé : variable ELPIS_SIGN_KEY
 #                    (empreinte ou identifiant). Vérification :
@@ -67,10 +67,10 @@ info() { printf '\033[1;34m[release]\033[0m %s\n' "$*"; }
 ok()   { printf '\033[1;32m[  ok   ]\033[0m %s\n' "$*"; }
 die()  { printf '\033[1;31m[erreur ]\033[0m %s\n' "$*" >&2; exit 1; }
 
-VERSION=""; WITH_AGPL=0; WITH_SANDBOX=1; WITH_BROWSER=1; WITH_SOURCES=0; SIGN=0
+VERSION=""; WITH_SANDBOX=1; WITH_BROWSER=1; WITH_SOURCES=0; SIGN=0
 while [ $# -gt 0 ]; do
     case "$1" in
-        --with-agpl)  WITH_AGPL=1 ;;
+        --with-agpl)  echo "--with-agpl ignorée : les extras AGPL (PyMuPDF, pdf2docx) ne sont plus livrés." >&2 ;;
         --with-caddy) echo "--with-caddy ignorée : Caddy est un prérequis apt (deploy/prerequis-apt.txt, groupe https)." >&2 ;;
         --no-sandbox) WITH_SANDBOX=0 ;;
         --no-browser) WITH_BROWSER=0 ;;
@@ -260,7 +260,6 @@ sbom_paquet() {
 
 # ── 1. Roues Python ──────────────────────────────────────────────────────────
 req="$ROOT/requirements-rag.txt"
-[ "$WITH_AGPL" -eq 1 ] && req="$ROOT/requirements-agpl-optional.txt"
 info "Roues Python ($(basename "$req"), $("$PY" -V))…"
 "$PY" -m pip download --dest "$OUT/wheels" -r "$req" --only-binary=:all: \
     || "$PY" -m pip download --dest "$OUT/wheels" -r "$req"
@@ -370,11 +369,11 @@ info "Bundle de l'hôte d'outils ($cible : node-pty compilé sur cette machine)�
 verifier_hote "$NODE_ARBRE/bin/node" "$OUT/toolhost"
 sources_commitees "$OUT/toolhost" "hôte d'outils"
 info "Frontend (Vite : entrées chat et console)…"
-git -C "$ROOT" rev-parse --git-dir >/dev/null 2>&1 && { git -C "$ROOT" diff --quiet HEAD -- frontend package-lock.json \
-    || die "Frontend construit depuis des sources non commitées (git status frontend)."; }
+git -C "$ROOT" rev-parse --git-dir >/dev/null 2>&1 && { git -C "$ROOT" diff --quiet HEAD -- apps/frontend package-lock.json \
+    || die "Frontend construit depuis des sources non commitées (git status apps/frontend)."; }
 ( cd "$ROOT" && PATH="$NODE_ARBRE/bin:$PATH" npm run build -w @elpis/web ) || die "Construction du frontend échouée."
-[ -f "$ROOT/frontend/dist/.vite/manifest.json" ] || die "Frontend construit sans manifeste."
-cp -a "$ROOT/frontend/dist" "$OUT/web"
+[ -f "$ROOT/apps/frontend/dist/.vite/manifest.json" ] || die "Frontend construit sans manifeste."
+cp -a "$ROOT/apps/frontend/dist" "$OUT/web"
 ok "Frontend construit ($(du -sh "$OUT/web" | cut -f1))."
 
 # ── 3. Image sandbox ─────────────────────────────────────────────────────────
@@ -396,8 +395,8 @@ fi
 # ── 4. Service navigateur (avec le Node.js livré et le npm de son archive) ───
 if [ "$WITH_BROWSER" -eq 1 ]; then
     info "Service navigateur (npm + headless shell de Chromium)…"
-    ( cd "$ROOT/browser-service" && PATH="$NODE_ARBRE/bin:$PATH" ./fetch_offline_deps.sh )
-    cp -a "$ROOT/browser-service/offline" "$OUT/browser"
+    ( cd "$ROOT/services/browser" && PATH="$NODE_ARBRE/bin:$PATH" ./fetch_offline_deps.sh )
+    cp -a "$ROOT/services/browser/offline" "$OUT/browser"
     ELPIS_RACINE="$ROOT" "$NODE_ARBRE/bin/node" "$OUT/browser/dist/empreinte.mjs" || die "Bundle du service navigateur : empreinte des sources."
     sources_commitees "$OUT/browser/dist" "service navigateur"
 fi
@@ -426,9 +425,8 @@ ok "Runtime Node.js $NODE_VERSION sans npm, npx ni corepack (empreinte ${emprein
     echo "node    : $NODE_VERSION, $(runtime_archive "$ARCH") (sans npm ; empreinte du runtime $empreinte)"
     echo "core    : $(sed -n 's/.*"empreinte": "\([0-9a-f]*\)".*/\1/p' "$OUT/core/construction.json") (empreinte des sources)"
     echo "hôte    : $(sed -n 's/.*"empreinte": "\([0-9a-f]*\)".*/\1/p' "$OUT/toolhost/construction.json") (empreinte des sources, $cible)"
-    echo "web     : $(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo '?') (frontend/dist, Vite)"
+    echo "web     : $(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo '?') (apps/frontend/dist, Vite)"
     [ -f "$OUT/browser/dist/construction.json" ] && echo "navig.  : $(sed -n 's/.*"empreinte": "\([0-9a-f]*\)".*/\1/p' "$OUT/browser/dist/construction.json") (empreinte des sources, browser/dist)"
-    echo "agpl    : $([ "$WITH_AGPL" -eq 1 ] && echo oui || echo non)"
     echo "sbom    : sbom/ (CycloneDX JSON), licences Python : wheels/LICENCES-PYTHON.txt"
     echo "sources : $([ "$WITH_SOURCES" -eq 1 ] && echo 'sandbox/sources/ (GPL)' || echo 'sandbox/SOURCES.txt et OFFRE-SOURCES.txt (offre écrite)')"
     echo

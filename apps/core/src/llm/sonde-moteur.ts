@@ -1,13 +1,20 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/sonde-moteur.ts — sonde du moteur déclaré (démarrage, bouton « Tester ») : adresses du profil, version, modèle servi, contexte, métriques, options manquantes et drapeau exact à ajouter. */
-import { stripPy, strPy, veritePy } from "@elpis/commun";
+import { estDict, warnThrottled } from "@elpis/common";
 import { config } from "@elpis/config";
 
-import { sonderTokenisation } from "../contexte/tokens";
+import { sonderTokenisation } from "../context/tokens";
 import { journal } from "../journal";
-import { estDict } from "../python";
-import { getPy } from "./dict-py";
-import { parseBuild } from "./fournisseurs/llama-capacites";
+import {
+  parseEngineInfo,
+  parseLlamaProps,
+  parseModelList,
+  positive,
+  reportsCachedTokens,
+  trimmedOrNull,
+  usageHasTokenDetails,
+} from "./engine-replies-schema";
+import { parseBuild } from "./providers/llama-capacites";
 import { getAdminClient, monotonic, perModelPath } from "./llama-http";
 import { etatCharge, metriquesReconnues } from "./metriques-moteur";
 import type { EtatCharge } from "./metriques-moteur";
@@ -93,48 +100,35 @@ function entetes(engine: EngineRef): Record<string, string> | null {
   return Object.keys(h).length > 0 ? h : null;
 }
 
-function entierPositif(v: unknown): number | null {
-  return typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.trunc(v) : null;
-}
-
-function texteOuNul(v: unknown): string | null {
-  return typeof v === "string" && stripPy(v) ? stripPy(v) : null;
-}
-
-function booleen(v: unknown): boolean | null {
-  return typeof v === "boolean" ? v : null;
-}
-
 /** Champs utiles d'une réponse d'information selon le type ; tout le reste (clé d'API de SGLang comprise) est ignoré. */
 export function lireInfos(type: TypeMoteur, corps: unknown): InfosServeur {
-  if (!estDict(corps)) return { ...VIDE };
   if (type === "llamacpp") {
-    const build = parseBuild(getPy(corps, "build_info"));
-    const n = extractNCtx(corps);
-    const slots = extractSlots(corps);
+    const props = parseLlamaProps(corps);
+    if (props === null) return { ...VIDE };
+    const build = parseBuild(props.build_info);
+    const n = extractNCtx(props);
+    const slots = extractSlots(props);
     return {
       ...VIDE,
-      version: build > 0 ? `b${build}` : texteOuNul(getPy(corps, "build_info")),
+      version: build > 0 ? `b${build}` : trimmedOrNull(props.build_info),
       contexte: n > 0 ? n : null,
       maxRequetes: slots > 0 ? slots : null,
     };
   }
-  if (type === "vllm") return { ...VIDE, version: texteOuNul(getPy(corps, "version")) };
-  if (type === "sglang") {
-    const reflexion = getPy(corps, "reasoning_parser");
-    const outils = getPy(corps, "tool_call_parser");
-    return {
-      version: texteOuNul(getPy(corps, "version")),
-      contexte: entierPositif(getPy(corps, "context_length")),
-      capaciteKv: entierPositif(getPy(corps, "max_total_num_tokens")),
-      maxRequetes: entierPositif(getPy(corps, "max_running_requests")),
-      metriquesActives: booleen(getPy(corps, "enable_metrics")),
-      jetonsEnCacheActifs: booleen(getPy(corps, "enable_cache_report")),
-      parseurReflexion: typeof reflexion === "string" ? texteOuNul(reflexion) : null,
-      parseurOutils: typeof outils === "string" ? texteOuNul(outils) : null,
-    };
-  }
-  return { ...VIDE };
+  if (type !== "vllm" && type !== "sglang") return { ...VIDE };
+  const info = parseEngineInfo(corps);
+  if (info === null) return { ...VIDE };
+  if (type === "vllm") return { ...VIDE, version: trimmedOrNull(info.version) };
+  return {
+    version: trimmedOrNull(info.version),
+    contexte: positive(info.context_length) ?? null,
+    capaciteKv: positive(info.max_total_num_tokens) ?? null,
+    maxRequetes: positive(info.max_running_requests) ?? null,
+    metriquesActives: info.enable_metrics ?? null,
+    jetonsEnCacheActifs: info.enable_cache_report ?? null,
+    parseurReflexion: trimmedOrNull(info.reasoning_parser),
+    parseurOutils: trimmedOrNull(info.tool_call_parser),
+  };
 }
 
 /** Informations du moteur (`/props`, `/version`, `/server_info`), mémorisées 5 min (30 s après un échec) par serveur. */
@@ -180,7 +174,8 @@ export async function capaciteKvConnue(engine: EngineRef): Promise<number> {
   if (engine.profil.type !== "sglang") return 0;
   try {
     return (await infosServeur(engine)).capaciteKv ?? 0;
-  } catch {
+  } catch (e) {
+    warnThrottled("[llm] KV capacity probe failed", e);
     return 0;
   }
 }
@@ -230,12 +225,12 @@ export function parseursOutilsAttendus(modele: string | null | undefined): strin
 
 /** Usage d'une réponse de vLLM sans `prompt_tokens_details` : serveur lancé sans l'option des jetons en cache (observé une fois). */
 export function observerUsage(usage: unknown): void {
-  if (!estDict(usage) || Object.keys(usage).length === 0 || estDict(getPy(usage, "prompt_tokens_details")))
-    return;
+  if (!estDict(usage) || Object.keys(usage).length === 0 || usageHasTokenDetails(usage)) return;
   let engine: EngineRef;
   try {
     engine = currentEngine();
-  } catch {
+  } catch (e) {
+    warnThrottled("[llm] current engine unreadable, observation dropped", e);
     return;
   }
   if (engine.profil.type === "vllm") noterObservation(engine, "jetons_en_cache_absents");
@@ -260,11 +255,10 @@ export function dernierRapportIntegre(): RapportMoteur | null {
 }
 
 function lireModeles(corps: unknown): { id: string; max_model_len: number | null }[] {
-  const data = estDict(corps) ? getPy(corps, "data") : null;
-  if (!Array.isArray(data)) return [];
-  return data
-    .filter((m) => estDict(m) && veritePy(getPy(m, "id")))
-    .map((m) => ({ id: strPy(getPy(m, "id")), max_model_len: entierPositif(getPy(m, "max_model_len")) }));
+  return (parseModelList(corps) ?? []).map((m) => ({
+    id: m.id,
+    max_model_len: positive(m.max_model_len) ?? null,
+  }));
 }
 
 /** `prompt_tokens_details` présent sur une complétion d'un jeton (vLLM ne le rend qu'avec l'option du serveur). */
@@ -276,9 +270,9 @@ async function testerJetonsEnCache(engine: EngineRef, modele: string): Promise<b
       headers: entetes(engine),
     });
     if (r.statusCode !== 200) return null;
-    const usage = getPy(r.json(), "usage");
-    return estDict(usage) && estDict(getPy(usage, "prompt_tokens_details"));
-  } catch {
+    return reportsCachedTokens(r.json());
+  } catch (e) {
+    warnThrottled("[llm] cached-tokens probe failed", e);
     return null;
   }
 }
@@ -389,7 +383,7 @@ export async function sonderMoteur(
       return null;
     }
   };
-  const modeleDeclare = stripPy(options.modele ?? (engine.isBuiltin ? config.LLAMA_MODEL || "" : ""));
+  const modeleDeclare = (options.modele ?? (engine.isBuiltin ? config.LLAMA_MODEL || "" : "")).trim();
   const rapport: RapportMoteur = {
     cle: engine.key,
     type: profil.type,

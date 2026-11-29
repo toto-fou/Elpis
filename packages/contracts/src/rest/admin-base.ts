@@ -36,16 +36,17 @@ export const schemaReponseBase = z.object({
 });
 export type ReponseBase = z.infer<typeof schemaReponseBase>;
 
-/** `password` vide : le secret déjà enregistré est repris. */
+/** An empty `password` keeps the saved secret; `port` absent, `null` or 0 is 5432. */
 export const schemaCorpsCibleBase = z.object({
   backend: z.enum(["postgres", "postgresql"]),
   host: z.string(),
   name: z.string(),
   user: z.string(),
-  port: entier.optional(),
+  port: entier.nullable().optional(),
   tls: z.enum(["off", "require", "verify"]).optional(),
   password: z.string().optional(),
 });
+export type CorpsCibleBase = z.infer<typeof schemaCorpsCibleBase>;
 export const schemaReponseEnregistrementBase = z.object({
   ok: z.literal(true),
   saved: schemaCibleEnregistree,

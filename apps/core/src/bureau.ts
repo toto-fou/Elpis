@@ -4,7 +4,7 @@ import { installerSocleBureau } from "@elpis/bureau";
 import { dimensionsImage, recadrerCapture, reduireLargeur, signatureCapture } from "@elpis/images";
 
 import { AGENT_UTILISATEUR } from "./llm/client-http";
-import { err } from "./outils/erreur-outil";
+import { err } from "./tools/erreur-outil";
 
 installerSocleBureau({
   images: {

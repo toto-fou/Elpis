@@ -1,0 +1,94 @@
+// SPDX-License-Identifier: MIT
+/** apps/toolhost/src/files/index.ts — entry point of the host-side files and Git client of a sandbox (routes of the host, fs and git tool families). */
+export {
+  AgentClient,
+  AgentError,
+  base64Strict,
+  bilanArchive,
+  decalagesEntre,
+  decalagesHote,
+  entreeValide,
+  JOBS_LOT,
+  LIGNE_MAX,
+  lignesNdjson,
+  lireBorne,
+  objetJson,
+  PETIT,
+  reglagesAgent,
+  relSous,
+  surchargerVersionAttendue,
+  TRAME_D,
+  TRAME_J,
+  tramesArchive,
+  tronquerPy,
+  versionAttendue,
+} from "./agent";
+export type { AgentListing, AgentRead, GrepFound, ResultatGitAgent } from "./agent";
+export type {
+  ExtractResult,
+  GrepFileHit,
+  GrepHit,
+  GrepSummary,
+  ListEntry,
+  ReadStat,
+  StatEntry,
+  WriteResult,
+} from "./agent-frames-schema";
+export { parseGitCredential } from "./git-credential-schema";
+export type { GitCredential } from "./git-credential-schema";
+export * from "./ecritures";
+export {
+  connectorHosts,
+  credential,
+  findRepos,
+  gardeDepot,
+  GitResult,
+  importLegacyCredentials,
+  IMPORT_GARDE,
+  installerImportAncien,
+  oublierAnciensVus,
+  pull,
+  REMOTE_SCHEMES,
+  remoteBlockReason,
+  remoteUrl,
+  remoteUrls,
+  run,
+  runNetwork,
+} from "./git";
+export type { CompteRappel, GardeDepot, ImportAncien, OptionsReseau, SourceGit } from "./git";
+export {
+  currentSession,
+  dossierCompte,
+  fileEntry,
+  getBlob,
+  KEEP_SESSIONS,
+  MAX_FILE,
+  MAX_VERSIONS,
+  normRel,
+  racineHistorique,
+  recordMove,
+  recordWrite,
+  sessionInfo,
+  shaOf,
+  SOURCES,
+  startSession,
+  TOO_BIG,
+  UNKNOWN,
+  USER_CAP,
+} from "./historique";
+export type { ContenuHistorique } from "./historique";
+export {
+  arreterRelais,
+  autoritesGit,
+  avecTicket,
+  basicAuth,
+  commandesPush,
+  entierHexPy,
+  montrer,
+  RECEIVE,
+  reglagesRelais,
+  serveurRelais,
+  UPLOAD,
+} from "./relais-git";
+export type { GardeTicket, OptionsTicket, SpecRelais, VerdictDepot } from "./relais-git";
+export * from "./verrou-ecriture";

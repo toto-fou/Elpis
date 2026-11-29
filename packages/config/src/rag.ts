@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-import { rstripPy, stripPy } from "@elpis/commun";
+import { trimEndChars, trimWhiteSpace } from "@elpis/common";
 
 import { estDict } from "./brut";
 import type { Dict } from "./brut";
@@ -65,7 +65,7 @@ function section(v: unknown, cle: string): Dict {
 }
 
 function texte(v: unknown, defaut: string): string {
-  return typeof v === "string" && stripPy(v) ? stripPy(v) : defaut;
+  return typeof v === "string" && trimWhiteSpace(v) ? trimWhiteSpace(v) : defaut;
 }
 
 /** Entier JSON dans `[bas, haut]`, sinon le défaut (ni texte, ni flottant, ni booléen). */
@@ -84,10 +84,11 @@ export function urlHttp(v: unknown, defaut: string): string {
   try {
     const u = new URL(brut);
     if ((u.protocol !== "http:" && u.protocol !== "https:") || !u.hostname) return defaut;
-  } catch {
-    return defaut;
+  } catch (e) {
+    if (e instanceof TypeError) return defaut;
+    throw e;
   }
-  return rstripPy(brut, "/");
+  return trimEndChars(brut, "/");
 }
 
 /** Identifiants de groupes positifs, dédoublonnés, 200 au plus ; le reste est ignoré. */
@@ -113,12 +114,12 @@ export function lireQuotasRag(v: unknown, defaut: Readonly<QuotasRag> = QUOTAS_R
 
 /** `QDRANT_API_KEY` (valeur), sinon le fichier `QDRANT_API_KEY_FILE` (lu seulement, blancs retirés) ; absent ou illisible : clé vide et avertissement nommant la variable. */
 export function cleApiQdrant(env: NodeJS.ProcessEnv = process.env): string {
-  const valeur = stripPy(env["QDRANT_API_KEY"] ?? "");
+  const valeur = trimWhiteSpace(env["QDRANT_API_KEY"] ?? "");
   if (valeur) return valeur;
-  const fichier = stripPy(env["QDRANT_API_KEY_FILE"] ?? "");
+  const fichier = trimWhiteSpace(env["QDRANT_API_KEY_FILE"] ?? "");
   if (!fichier) return "";
   try {
-    return stripPy(readFileSync(fichier, "utf8"));
+    return readFileSync(fichier, "utf8").trim();
   } catch (e) {
     const code = (e as NodeJS.ErrnoException).code ?? "erreur";
     if (!avertis.has(fichier)) {
@@ -133,7 +134,7 @@ export function cleApiQdrant(env: NodeJS.ProcessEnv = process.env): string {
 const avertis = new Set<string>();
 
 function dossierMagasin(v: unknown): string {
-  const env = stripPy(process.env["RAG_STORE_DIR"] ?? "");
+  const env = trimWhiteSpace(process.env["RAG_STORE_DIR"] ?? "");
   const choisi = env || texte(v, "");
   const defaut = path.join(path.dirname(config.DB_PATH), "rag");
   if (!choisi || choisi.includes("\0")) return defaut;

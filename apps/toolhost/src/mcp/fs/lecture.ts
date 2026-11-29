@@ -1,34 +1,21 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/fs/lecture.ts — `read_file` (fs_tools.py) : un fichier ou un lot, texte (modes, auto-troncature, JSON/YAML) ou binaire, gros texte lu en flux par plages de l'agent. */
-import { estErreurAgent } from "@elpis/bac";
-import {
-  compilerPy,
-  ErreurJsonPy,
-  ErreurRe,
-  intPy,
-  longueurPy,
-  poserCle,
-  prefixePy,
-  pyJsonDumps,
-  pyJsonLoads,
-  RE_IGNORECASE,
-  splitlinesPy,
-  strPy,
-  suffixePy,
-  veritePy,
-} from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
-import { asList, getUsername, ok } from "@elpis/outils-mcp";
-import type { ContexteAppel } from "@elpis/outils-mcp";
-import { toContainer } from "@elpis/securite";
+import { estErreurAgent } from "@elpis/sandbox";
+import { poserCle, safeSlice, splitlinesPy, strPy, veritePy } from "@elpis/common";
+import type { Dict } from "@elpis/common";
+import { getUsername, ok } from "@elpis/mcp-tools";
+import type { ContexteAppel } from "@elpis/mcp-tools";
+import { toContainer } from "@elpis/security";
 
-import { SessionCalcul } from "../../fichiers/calcul-execution";
+import { SessionCalcul } from "../../files/calcul-execution";
 import { Espace } from "../espace";
 import { errAgentLien, HASH_MAX, mime, relDe, sha256, statEntree, strErreur } from "./acces";
 import { decoderPy } from "./codecs";
 import { errFs, estValueError, verifierRegexSure } from "./edition";
+import { compilePattern, PatternError } from "./pattern";
 import { conventions, encodageBom, estTexte, formaterLignes, tronquer, tronquerSur } from "./texte";
-import { charger, dumpPy, ErreurYaml } from "./yaml-py";
+import type { ReadFileArguments } from "./fs-arguments-schema";
+import { jsonView, yamlView } from "./structured-view";
 
 export const MAX_READ_CHARS = 2_000_000;
 export const MAX_FILE_TEXT = 10_000_000;
@@ -46,18 +33,22 @@ const MARQUEUR_COUPE = /…\[\+\d+ chars\]/gu;
 /** Caractères de lignes d'un gros fichier passés d'un coup au thread de recherche. */
 const PAQUET_GREP = 1 << 20;
 
-/** Ligne affichée coupée à `limite` caractères, le reste compté dans le marqueur `…[+N chars]`. */
+/** Ligne affichée coupée à `limite` unités UTF-16 (une paire de substitution n'est jamais coupée en deux), le reste compté dans le marqueur `…[+N chars]`. */
 function coupeLigne(l: string, limite: number): string {
-  const n = longueurPy(l);
-  return n <= limite ? l : `${prefixePy(l, limite)}…[+${n - limite} chars]`;
+  if (l.length <= limite) return l;
+  const gardee = safeSlice(l, 0, limite);
+  return `${gardee}…[+${l.length - gardee.length} chars]`;
 }
 
-/** Vrai si une ligne de `v` porte le marqueur de coupe tel que `read_file` le pose (au moins `LIGNE_MAX` caractères puis `…[+N chars]` en fin de ligne). */
+/** Plus petit préfixe qu'une coupe de `coupeLigne` laisse devant le marqueur : `LIGNE_MAX`, moins une unité quand une paire de substitution chevauche la coupe. */
+const PREFIXE_COUPE_MIN = LIGNE_MAX - 1;
+
+/** Vrai si une ligne de `v` porte le marqueur de coupe tel que `read_file` le pose (au moins `PREFIXE_COUPE_MIN` unités puis `…[+N chars]` en fin de ligne). */
 export function porteLigneCoupee(v: unknown): boolean {
   if (typeof v !== "string" || !v.includes("…[+")) return false;
   return v.split(/\r?\n|\r/u).some((l) => {
     const m = /…\[\+[1-9]\d* chars\]$/u.exec(l);
-    return m !== null && longueurPy(l.slice(0, m.index)) >= LIGNE_MAX;
+    return m !== null && m.index >= PREFIXE_COUPE_MIN;
   });
 }
 
@@ -74,27 +65,6 @@ function noterCoupes(r: Dict): Dict {
 /** Au-delà, un fichier texte n'est jamais chargé en entier : lu en flux. */
 export const STREAM_READ_OVER = 16 * 1024 * 1024;
 const BLOC_FLUX = 4 << 20;
-
-/** Arguments validés de `read_file` (signature du golden). */
-export interface ArgsLecture {
-  readonly path: string;
-  readonly paths: unknown;
-  readonly max_chars: number;
-  readonly start_line: number;
-  readonly end_line: number;
-  readonly head: number;
-  readonly tail: number;
-  readonly grep: string;
-  readonly grep_context: number;
-  readonly ignore_case: boolean;
-  readonly with_line_numbers: boolean;
-  readonly line_ranges: unknown;
-  readonly offset: number;
-  readonly length: number;
-  readonly encoding: string;
-  readonly format: string;
-  readonly as_base64: boolean;
-}
 
 /** `{n:,}`. */
 export function milliers(n: number): string {
@@ -222,7 +192,7 @@ async function lireGrosTexte(
   esp: Espace,
   rel: string,
   infoAppelant: Dict,
-  a: ArgsLecture,
+  a: ReadFileArguments,
   enc: string,
   fil: SessionCalcul,
 ): Promise<Dict> {
@@ -311,11 +281,11 @@ async function lireGrosTexte(
     let utilise = 0;
     for await (const [i, t] of it) {
       if (arret !== null && i > arret) break;
-      utilise += longueurPy(t) + 1;
+      utilise += t.length + 1;
       if (utilise > maxChars) {
         if (rangs.length) return [rangs, true];
         ligneCoupee = true;
-        return [[[i, `${prefixePy(t, maxChars)} …[line cut]`]], true];
+        return [[[i, `${safeSlice(t, 0, maxChars)} …[line cut]`]], true];
       }
       rangs.push([i, t]);
     }
@@ -324,8 +294,8 @@ async function lireGrosTexte(
 
   if (a.grep) {
     verifierRegexSure(a.grep);
-    const motif = compilerPy(a.grep, a.ignore_case ? RE_IGNORECASE : 0);
-    const ctxN = Math.max(0, intPy(a.grep_context || 0));
+    const motif = compilePattern(a.grep, { ignoreCase: a.ignore_case });
+    const ctxN = Math.max(0, a.grep_context);
     const avant = new FileBornee<[number, number, string | null]>(Number.MAX_SAFE_INTEGER);
     let garde = 0;
     const sortie: string[] = [];
@@ -338,9 +308,9 @@ async function lireGrosTexte(
       }
       const place = maxChars - utilise;
       let ln = place > 0 && t !== null ? `${i}${sep}${t}` : "";
-      if (place <= 0 || longueurPy(ln) > place) ln = `${prefixePy(ln, Math.max(0, place))} …[line cut]`;
+      if (place <= 0 || ln.length > place) ln = `${safeSlice(ln, 0, Math.max(0, place))} …[line cut]`;
       sortie.push(ln);
-      utilise += longueurPy(ln) + 1;
+      utilise += ln.length + 1;
       prec = i;
     };
     const relire = (debut: number): Promise<string | null> =>
@@ -368,13 +338,13 @@ async function lireGrosTexte(
           ajouter(i, "-", t);
           apres--;
         } else if (ctxN) {
-          const n = longueurPy(t);
+          const n = t.length;
           const gardee = garde + n <= maxChars - utilise;
           if (gardee) garde += n;
           avant.ajouter([i, debut, gardee ? t : null]);
           if (avant.taille > ctxN) {
             const vieille = (avant.tete() as [number, number, string | null])[2];
-            if (vieille !== null) garde -= longueurPy(vieille);
+            if (vieille !== null) garde -= vieille.length;
             avant.retirerTete();
           }
         }
@@ -409,7 +379,7 @@ async function lireGrosTexte(
     };
     for await (const [i, t] of lignes()) {
       vues++;
-      const n = longueurPy(t);
+      const n = t.length;
       queue.ajouter([i, t, n]);
       somme += n + 1;
       if (queue.taille > k) retirer();
@@ -421,7 +391,7 @@ async function lireGrosTexte(
       ? [
           [
             (gardees[0] as [number, string, number])[0],
-            ` …[line cut] ${suffixePy((gardees[0] as [number, string, number])[1], maxChars)}`,
+            ` …[line cut] ${safeSlice((gardees[0] as [number, string, number])[1], -maxChars)}`,
           ],
         ]
       : gardees.map(([i, t]) => [i, t] as Rang);
@@ -457,7 +427,7 @@ async function lireGrosTexte(
   let utilise = 0;
   const garde: Rang[] = [];
   for (const r of tete) {
-    utilise += longueurPy(r[1]) + 1;
+    utilise += r[1].length + 1;
     if (utilise > moitie && garde.length) break;
     garde.push(r);
   }
@@ -467,9 +437,9 @@ async function lireGrosTexte(
   for await (const r of lignes()) {
     if (r[0] <= derniereGardee) continue;
     queue.ajouter(r);
-    utiliseQueue += longueurPy(r[1]) + 1;
+    utiliseQueue += r[1].length + 1;
     while (queue.taille && utiliseQueue > moitie) {
-      utiliseQueue -= longueurPy((queue.tete() as Rang)[1]) + 1;
+      utiliseQueue -= (queue.tete() as Rang)[1].length + 1;
       queue.retirerTete();
     }
   }
@@ -508,7 +478,7 @@ function plagesRendues(
   maxChars: number,
 ): [string, boolean] {
   const cumul = new Float64Array(lignes.length + 1);
-  lignes.forEach((l, k) => (cumul[k + 1] = (cumul[k] as number) + longueurPy(l)));
+  lignes.forEach((l, k) => (cumul[k + 1] = (cumul[k] as number) + l.length));
   const longueur = (m: [number, number] | string): number => {
     if (typeof m === "string") return m.length;
     const [s, e] = m;
@@ -522,7 +492,7 @@ function plagesRendues(
   let n = 0;
   const pousser = (t: string): void => {
     bouts.push(t);
-    n += longueurPy(t);
+    n += t.length;
   };
   for (let i = 0; i < morceaux.length && n <= maxChars; i++) {
     if (i) pousser("\n");
@@ -544,8 +514,8 @@ function plagesRendues(
 /** `_read_one_file` : un chemin ; un `ValueError` du chemin remonte à l'appelant. */
 async function lireUn(
   chemin: string,
-  a: ArgsLecture,
-  plages: unknown[],
+  a: ReadFileArguments,
+  plages: readonly (readonly number[])[],
   esp: Espace,
   fil: SessionCalcul,
 ): Promise<Dict> {
@@ -624,7 +594,7 @@ async function lireUn(
       try {
         return await lireGrosTexte(esp, rel, info, a, enc, fil);
       } catch (x) {
-        if (x instanceof ErreurRe)
+        if (x instanceof PatternError)
           return errFs(`bad_regex: ${x.message}`, "Escape special chars with \\ .", info);
         throw x;
       }
@@ -642,11 +612,11 @@ async function lireUn(
   info["sha256"] = sha256(brut);
   Object.assign(info, conventions(brut, text, enc, Boolean(a.encoding)));
   if (a.as_base64) return ok({ ...info, format: "base64", b64: brut.toString("base64") });
-  if (text.startsWith("﻿")) text = text.slice(1);
+  if (text.startsWith("\uFEFF")) text = text.slice(1);
   const lignes = splitlinesPy(text);
   const total = lignes.length;
   info["total_lines"] = total;
-  const longueur = longueurPy(text);
+  const longueur = text.length;
   const minifie = total <= 3 && longueur > MINIFIED_LINE_MIN;
   if (minifie) info["minified"] = true;
   const maxChars = Math.max(1, Math.min(a.max_chars, MAX_READ_CHARS));
@@ -654,46 +624,28 @@ async function lireUn(
   const limiteLigne = maxChars > MAX_CHARS_DEFAUT ? maxChars : LIGNE_MAX;
   const vue = (l: string): string => coupeLigne(l, limiteLigne);
 
-  if (a.format === "json") {
-    let joli: string;
-    try {
-      joli = pyJsonDumps(pyJsonLoads(text), { indent: 2, ensureAscii: false });
-    } catch (x) {
-      if (!(x instanceof ErreurJsonPy)) throw x;
-      return errFs(
-        `invalid_json: ${x.msgPy} at line ${x.lineno} col ${x.colno}`,
-        `Error at line ${x.lineno}. Read that range first.`,
-        info,
-      );
-    }
-    const [contenu, coupe] = tronquer(joli, maxChars);
-    return ok({ ...info, format: "json", valid: true, content: contenu, truncated: coupe });
-  }
-  if (a.format === "yaml") {
-    let joli: string;
-    try {
-      joli = dumpPy(charger(text));
-    } catch (x) {
-      if (!(x instanceof ErreurYaml)) throw x;
-      return errFs(`invalid_yaml: ${x.message}`, "Check indentation and special chars.", info);
-    }
-    const [contenu, coupe] = tronquer(joli, maxChars);
-    return ok({ ...info, format: "yaml", valid: true, content: contenu, truncated: coupe });
+  if (a.format === "json" || a.format === "yaml") {
+    const view = a.format === "json" ? jsonView(text) : yamlView(text);
+    const [contenu, coupe] = tronquer(view.kind === "pretty" ? view.content : text, maxChars);
+    return ok({
+      ...info,
+      format: a.format,
+      valid: view.kind === "pretty" || view.valid,
+      content: contenu,
+      truncated: coupe,
+      ...(view.kind === "raw" ? { hint: view.note } : {}),
+    });
   }
 
   if (plages.length) {
     const brutes: [number, number][] = [];
     const ajustements: string[] = [];
     for (const rng of plages) {
-      let s: number;
-      let e: number;
-      try {
-        if (!Array.isArray(rng) || rng.length < 1) throw new TypeError("plage");
-        s = Math.max(intPy(rng[0]) - 1, 0);
-        e = rng.length > 1 && intPy(rng[1]) > 0 ? intPy(rng[1]) : total;
-      } catch {
+      const [first, last] = rng;
+      if (first === undefined)
         return errFs("bad_line_range", "line_ranges=[[start,end],...] (1-based inclusive)");
-      }
+      const s = Math.max(first - 1, 0);
+      const e = last !== undefined && last > 0 ? last : total;
       const demande = JSON.stringify(rng);
       if (s >= total) {
         ajustements.push(`${demande} dropped: starts after the last line (${total})`);
@@ -738,9 +690,9 @@ async function lireUn(
     let motif;
     try {
       verifierRegexSure(a.grep);
-      motif = compilerPy(a.grep, a.ignore_case ? RE_IGNORECASE : 0);
+      motif = compilePattern(a.grep, { ignoreCase: a.ignore_case });
     } catch (x) {
-      if (x instanceof ErreurRe)
+      if (x instanceof PatternError)
         return errFs(`bad_regex: ${x.message}`, "Escape special chars with \\ .", info);
       throw x;
     }
@@ -824,7 +776,7 @@ async function lireUn(
       ...info,
       format: "preview",
       hint: "Minified file. Use grep or start_line/end_line ranges.",
-      content: `${prefixePy(text, 2000)}\n...[MINIFIED OMITTED]...\n${suffixePy(text, 1000)}`,
+      content: `${safeSlice(text, 0, 2000)}\n...[MINIFIED OMITTED]...\n${safeSlice(text, -1000)}`,
     });
   if (longueur > maxChars || (info["size"] as number) > MAX_FILE_TEXT) {
     let contenu: string;
@@ -854,13 +806,13 @@ async function lireUn(
 }
 
 /** `read_file` : un chemin ou un lot (`paths`), échecs indépendants dans un lot. */
-export async function readFile(a: ArgsLecture, ctx: ContexteAppel): Promise<Dict> {
+export async function readFile(a: ReadFileArguments, ctx: ContexteAppel): Promise<Dict> {
   const username = getUsername(ctx);
   const fil = new SessionCalcul();
   try {
     const esp = await Espace.pour(username);
-    const plages = asList(a.line_ranges);
-    const chemins = asList(a.paths);
+    const plages = a.line_ranges;
+    const chemins = a.paths;
     if (chemins.length) {
       if (a.path) return errFs("conflict", "Pass either path=<single> OR paths=[...], not both.");
       if (chemins.length > MAX_BATCH_PATHS)

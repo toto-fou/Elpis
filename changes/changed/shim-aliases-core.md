@@ -1,0 +1,1 @@
+- Core: aliases and relays of Python-emulation helpers (`fl`, `stripPython`, `lireConfigPy`, `relay/dict`, renamed imports such as `intPy as entierPy`, unused re-exports of the core index) are gone; every use imports the helper under its original name.

@@ -4,14 +4,14 @@ import { z } from "zod";
 
 import { dictionnaire, entier } from "./commun";
 
-/** Corps du test et de la liste des modèles : surcharges du formulaire sur la configuration enregistrée. */
+/** Body of the test and of the model list: the form's values over the saved settings; `null` counts as absent. */
 export const schemaCorpsEssaiImages = z.object({
-  provider: z.string().optional(),
-  url: z.string().optional(),
-  model: z.string().optional(),
-  verify: z.union([z.boolean(), z.string()]).optional(),
-  ca_pem: z.string().optional(),
-  api_key: z.string().optional(),
+  provider: z.string().nullable().optional(),
+  url: z.string().nullable().optional(),
+  model: z.string().nullable().optional(),
+  verify: z.union([z.boolean(), z.string()]).nullable().optional(),
+  ca_pem: z.string().nullable().optional(),
+  api_key: z.string().nullable().optional(),
 });
 export const schemaEtatCleImages = z.object({ has_key: z.boolean(), stale: z.boolean() });
 /** Un test raté reste un 200 : `ok` faux et `error` ; les champs de mesure n'existent qu'après une réponse du moteur. */
@@ -28,12 +28,11 @@ export const schemaReponseEssaiImages = schemaEtatCleImages.extend({
   defaults: dictionnaire.optional(),
   warnings: z.array(z.string()).optional(),
 });
-export type ReponseEssaiImages = z.infer<typeof schemaReponseEssaiImages>;
 export const schemaReponseModelesImages = z.object({
   ok: z.boolean(),
   models: z.array(z.unknown()),
   error: z.string().optional(),
 });
-/** `api_key` vide efface la clé ; elle est scellée pour l'origine de `url`. */
-export const schemaCorpsCleImages = z.object({ api_key: z.string(), url: z.string().optional() });
+/** An empty `api_key` erases the key; it is sealed for the origin of `url` (absent or `null`: the saved address). */
+export const schemaCorpsCleImages = z.object({ api_key: z.string(), url: z.string().nullable().optional() });
 export const schemaReponseCleImages = schemaEtatCleImages.extend({ ok: z.literal(true) });

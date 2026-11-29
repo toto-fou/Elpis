@@ -1,0 +1,1 @@
+- Internal: the loop's tool-call parsing, reasoning reconciliation and resume, run weights, watch log and LLM journal use native string forms; counts and cuts are UTF-16 units (identical for ordinary text).

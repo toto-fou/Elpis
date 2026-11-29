@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: MIT
 /** packages/auth/src/session.ts — session de requête (lue / modifiée comme `Session` de Starlette) et portes de validité de deps.py. */
-import { floatPy, intPy, veritePy } from "@elpis/commun";
+import { estErreurAnnulation, readOne, warnThrottled, journalDe } from "@elpis/common";
+import { configFileOf } from "@elpis/config";
 import { estTableAbsente } from "@elpis/db";
 
-import { lire, sousObjet } from "./dict";
 import { compteSuspendu } from "./etat-compte";
 import { DUREE_MAX_SESSION_S } from "./revocations";
+import { sessionFloorSchema, sessionStateSchema } from "./session-schema";
+import type { SessionState } from "./session-schema";
 
 const CLES_RESERVEES: ReadonlySet<string> = new Set([
   "uid",
@@ -101,10 +103,22 @@ export function metaSession(session: Session): MetaSession {
   return { exp: session.get("_exp"), auth: session.get("_auth") };
 }
 
-/** Faux si l'échéance figée à l'ouverture est dépassée ; absente (session d'avant) : pas de contrainte, illisible : refus. */
-function echeanceRespectee(exp: unknown, maintenant: number): boolean {
-  if (exp === undefined) return true;
-  return typeof exp === "number" && Number.isFinite(exp) && maintenant <= exp;
+/** False once the expiry frozen at opening has passed; absent (a session from before): no constraint. */
+function echeanceRespectee(exp: number | undefined, maintenant: number): boolean {
+  return exp === undefined || maintenant <= exp;
+}
+
+/** The session keys that decide its validity, read by their schema; `null` (traced by path, never the value) when one has another form. */
+function readSessionState(valeurs: Readonly<Record<string, unknown>>): SessionState | null {
+  return readOne(sessionStateSchema, valeurs, "[auth] session payload refused", journalDe("auth"));
+}
+
+/** A floor that is absent or `null` is 0, so `null` from `readOne` only ever means unreadable. */
+const floorOrZero = sessionFloorSchema.transform((v) => v ?? 0);
+
+/** Session floor of an account: 0 when absent, `null` (traced) when the value is not a number. */
+function readSessionFloor(brut: unknown): number | null {
+  return readOne(floorOrZero, brut, "[auth] session floor refused", journalDe("auth"));
 }
 
 export interface DependancesSession {
@@ -116,12 +130,14 @@ export interface DependancesSession {
   sessionAdmise?(auth: unknown, ligne: LigneUtilisateur): boolean | Promise<boolean>;
 }
 
-function reglages(config: unknown): Record<string, unknown> {
-  try {
-    return sousObjet(sousObjet(config, "security"), "session");
-  } catch {
-    return {};
-  }
+/** `security.session` of the configuration: maximum age (capped), tolerated idle time (0: none) and global cut-off. */
+function reglages(config: unknown): { maxAge: number; idleTimeout: number; globalMin: number } {
+  const s = configFileOf(config).security.session;
+  return {
+    maxAge: Math.min(s.max_age_sec, DUREE_MAX_SESSION_S),
+    idleTimeout: s.idle_timeout_sec,
+    globalMin: s.global_min_ts,
+  };
 }
 
 /** `_session_validity_checks` : âge absolu, révocation globale, par compte, par `_sid`, inactivité ; vide la session sur refus. */
@@ -130,59 +146,71 @@ export async function validerSession(
   uid: number,
   dep: DependancesSession,
 ): Promise<{ valide: boolean; ligne?: LigneUtilisateur }> {
-  const cfg = reglages(dep.config());
-  const maxAge = Math.min(intPy(lire(cfg, "max_age_sec", 86400)), DUREE_MAX_SESSION_S);
-  const inactivite = intPy(lire(cfg, "idle_timeout_sec", 0));
-  const minGlobal = floatPy(lire(cfg, "global_min_ts", 0.0));
+  const { maxAge, idleTimeout, globalMin } = reglages(dep.config());
   const refus = () => {
     session.vider();
     return { valide: false };
   };
-  const login = session.get("_login_ts");
-  if (!veritePy(login)) return refus();
-  const loginTs = typeof login === "number" || typeof login === "boolean" ? Number(login) : NaN;
-  if (Number.isNaN(loginTs)) return refus();
+  const state = readSessionState({
+    _login_ts: session.get("_login_ts"),
+    _exp: session.get("_exp"),
+    _sid: session.get("_sid"),
+    _auth: session.get("_auth"),
+    _last_activity_ts: session.get("_last_activity_ts"),
+  });
+  if (state === null) return refus();
+  const loginTs = state._login_ts;
   const maintenant = dep.maintenant();
   if (maintenant - loginTs > maxAge) return refus();
-  if (!echeanceRespectee(session.get("_exp"), maintenant)) return refus();
-  if (minGlobal > 0 && loginTs < minGlobal) return refus();
+  if (!echeanceRespectee(state._exp, maintenant)) return refus();
+  if (globalMin > 0 && loginTs < globalMin) return refus();
   let ligne: LigneUtilisateur | null | undefined;
   try {
     ligne = await dep.utilisateur(uid);
     if (!ligne || compteSuspendu(ligne)) return refus();
-    const minCompte = floatPy(veritePy(ligne.session_min_ts) ? ligne.session_min_ts : 0.0);
-    if (minCompte > 0 && loginTs < minCompte) return refus();
-    if (dep.sessionAdmise && !(await dep.sessionAdmise(session.get("_auth"), ligne))) return refus();
-  } catch {
+    const accountFloor = readSessionFloor(ligne.session_min_ts);
+    if (accountFloor === null || (accountFloor > 0 && loginTs < accountFloor)) return refus();
+    if (dep.sessionAdmise && !(await dep.sessionAdmise(state._auth, ligne))) return refus();
+  } catch (e) {
+    warnThrottled("[auth] session validation: account lookup failed, session refused", e, journalDe("auth"));
     return refus();
   }
-  const sid = session.get("_sid");
-  if (veritePy(sid)) {
+  if (state._sid) {
     try {
-      if (await dep.revoquee(String(sid))) return refus();
+      if (await dep.revoquee(state._sid)) return refus();
     } catch (e) {
-      if (!estTableAbsente(e)) return refus();
+      if (!estTableAbsente(e)) {
+        warnThrottled(
+          "[auth] session validation: revocation lookup failed, session refused",
+          e,
+          journalDe("auth"),
+        );
+        return refus();
+      }
     }
   }
-  if (inactivite > 0) {
-    const derniere = session.get("_last_activity_ts");
-    const ecart = maintenant - (veritePy(derniere) ? Number(derniere) : loginTs);
-    if (Number.isNaN(ecart) || ecart > inactivite) return refus();
+  if (idleTimeout > 0) {
+    const ecart = maintenant - (state._last_activity_ts || loginTs);
+    if (ecart > idleTimeout) return refus();
     session.set("_last_activity_ts", maintenant);
   }
   return { valide: true, ligne };
 }
 
-/** Résultat du contrôle ; une panne transitoire ne refuse pas (fail-open des flux). */
-async function refusSaufPanne(controle: () => Promise<boolean>): Promise<boolean> {
+/** Runs a lookup of the stream revalidation; a failure is traced (name and code only) then rethrown so the caller decides, never "kept". */
+async function lookupOrThrow(lookup: () => Promise<boolean>): Promise<boolean> {
   try {
-    return await controle();
-  } catch {
-    return false;
+    return await lookup();
+  } catch (e) {
+    if (estErreurAnnulation(e)) throw e;
+    const code = e instanceof Error && "code" in e && typeof e.code === "string" ? e.code : undefined;
+    const safe = Object.assign(new Error(""), { name: e instanceof Error ? e.name : "non-error", code });
+    warnThrottled("[auth] stream revalidation: lookup failed", safe, journalDe("auth"));
+    throw e;
   }
 }
 
-/** `stream_session_still_valid` : revalidation d'un flux ouvert, sans inactivité ni écriture, et passante sur panne transitoire. */
+/** `stream_session_still_valid` : revalidation d'un flux ouvert, sans inactivité ni écriture ; un échec des lectures (compte, révocation) est relancé à l'appelant, qui ferme le flux. */
 export async function fluxEncoreValide(
   uid: number,
   loginTs: unknown,
@@ -192,38 +220,45 @@ export async function fluxEncoreValide(
   },
   meta: MetaSession = {},
 ): Promise<boolean> {
-  if (!veritePy(loginTs)) return false;
-  let login: number;
-  try {
-    login = floatPy(loginTs);
-  } catch {
-    return false;
-  }
-  const cfg = reglages(dep.config());
-  const maxAge = Math.min(intPy(lire(cfg, "max_age_sec", 86400)), DUREE_MAX_SESSION_S);
-  const minGlobal = floatPy(lire(cfg, "global_min_ts", 0.0));
+  const state = readSessionState({ _login_ts: loginTs, _sid: sid, _exp: meta.exp, _auth: meta.auth });
+  if (state === null) return false;
+  const login = state._login_ts;
+  const { maxAge, globalMin } = reglages(dep.config());
   const maintenant = dep.maintenant();
   if (maintenant - login > maxAge) return false;
-  if (!echeanceRespectee(meta.exp, maintenant)) return false;
-  if (minGlobal > 0 && login < minGlobal) return false;
-  const compteRefuse = await refusSaufPanne(async () => {
-    const etat = await dep.sessionMinTs(uid);
-    if (etat === undefined) return true;
-    if (typeof etat === "object" && etat !== null && compteSuspendu(etat)) return true;
-    const min = typeof etat === "object" && etat !== null ? etat.min : etat;
-    const m = floatPy(veritePy(min) ? min : 0.0);
-    if (m > 0 && login < m) return true;
+  if (!echeanceRespectee(state._exp, maintenant)) return false;
+  if (globalMin > 0 && login < globalMin) return false;
+  const compteRefuse = await lookupOrThrow(async () => {
+    const account = await dep.sessionMinTs(uid);
+    if (account === undefined) return true;
+    if (typeof account === "object" && account !== null && compteSuspendu(account)) return true;
+    const min = typeof account === "object" && account !== null ? account.min : account;
+    const m = readSessionFloor(min);
+    if (m === null || (m > 0 && login < m)) return true;
     if (!dep.sessionAdmise) return false;
     const ligne: LigneUtilisateur =
-      typeof etat === "object" && etat !== null
+      typeof account === "object" && account !== null
         ? {
-            is_admin: etat.is_admin ?? 0,
-            ...(etat.pass_hash === undefined ? {} : { pass_hash: etat.pass_hash }),
-            ...(etat.ident_provider_id === undefined ? {} : { ident_provider_id: etat.ident_provider_id }),
+            is_admin: account.is_admin ?? 0,
+            ...(account.pass_hash === undefined ? {} : { pass_hash: account.pass_hash }),
+            ...(account.ident_provider_id === undefined
+              ? {}
+              : { ident_provider_id: account.ident_provider_id }),
           }
         : {};
-    return !(await dep.sessionAdmise(meta.auth, ligne));
+    return !(await dep.sessionAdmise(state._auth, ligne));
   });
   if (compteRefuse) return false;
-  return !(veritePy(sid) && (await refusSaufPanne(() => dep.revoquee(String(sid)))));
+  const sessionId = state._sid;
+  return !(
+    sessionId &&
+    (await lookupOrThrow(async () => {
+      try {
+        return await dep.revoquee(sessionId);
+      } catch (e) {
+        if (estTableAbsente(e)) return false;
+        throw e;
+      }
+    }))
+  );
 }

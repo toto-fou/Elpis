@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/http/src/pydantic.ts — schémas au comportement de Pydantic 2.13 (mode lax, `validate_python(from_attributes=True)`) : sorties et erreurs. */
-import { clesOrdonnees, estCleEntiere, noterOrdreDesCles, objetNu, texteUtf8 } from "@elpis/commun";
+import { clesOrdonnees, estCleEntiere, noterOrdreDesCles, objetNu, texteUtf8 } from "@elpis/common";
 
 import { ErreurValidation, HttpError } from "./erreurs";
 import type { Emplacement } from "./erreurs";

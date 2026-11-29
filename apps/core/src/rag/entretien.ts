@@ -3,7 +3,7 @@
 import { closeSync, lstatSync, readdirSync, unlinkSync } from "node:fs";
 
 import type { Base } from "@elpis/db";
-import { modeEntree, supprimerArbreSous } from "@elpis/securite";
+import { modeEntree, supprimerArbreSous } from "@elpis/security";
 
 import { journal } from "../journal";
 import { ouvrirDossierMagasinRag, relCollectionRag, relPagesRag, resoudreMagasinRag } from "./magasin";

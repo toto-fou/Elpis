@@ -1,10 +1,10 @@
 {
   "name": "@elpis/toolhost",
-  "version": "0.2.0",
+  "version": "0.0.0",
   "private": true,
   "type": "module",
   "license": "MIT",
-  "description": "Hôte d'outils d'Elpis (Fastify) : porte à jeton de service et enveloppe d'identité, API du bac à sable, familles MCP natives, dont Office (worker Python)",
+  "description": "Elpis tool host (Fastify): service token gate and identity envelope, sandbox API, native MCP families, including Office (Python worker)",
   "exports": {
     ".": "./src/index.ts"
   },
@@ -13,29 +13,30 @@
     "licences": "tsx scripts/construire.ts --licences"
   },
   "dependencies": {
-    "@elpis/auth": "0.2.0",
-    "@elpis/bac": "0.2.0",
-    "@elpis/bureau": "0.2.0",
-    "@elpis/commun": "0.2.0",
-    "@elpis/config": "0.2.0",
-    "@elpis/db": "0.2.0",
-    "@elpis/fichiers": "0.2.0",
-    "@elpis/http": "0.2.0",
-    "@elpis/images": "0.2.0",
-    "@elpis/mcp": "0.2.0",
-    "@elpis/navigateur": "0.2.0",
-    "@elpis/outils-mcp": "0.2.0",
-    "@elpis/securite": "0.2.0",
-    "@elpis/skills": "0.2.0",
-    "@elpis/verrous": "0.2.0",
+    "@elpis/auth": "*",
+    "@elpis/sandbox": "*",
+    "@elpis/bureau": "*",
+    "@elpis/common": "*",
+    "@elpis/config": "*",
+    "@elpis/db": "*",
+    "@elpis/http": "*",
+    "@elpis/images": "*",
+    "@elpis/mcp": "*",
+    "@elpis/browser": "*",
+    "@elpis/mcp-tools": "*",
+    "@elpis/security": "*",
+    "@elpis/skills": "*",
+    "@elpis/locks": "*",
     "@modelcontextprotocol/sdk": "1.32.2",
     "fastify": "5.12.8",
     "node-pty": "1.1.0",
     "undici": "8.12.4",
     "ws": "8.22.1",
-    "yaml": "2.9.1"
+    "yaml": "2.9.1",
+    "zod": "4.6.7",
+    "@elpis/contracts": "*"
   },
   "devDependencies": {
-    "@elpis/core": "0.2.0"
+    "@elpis/core": "*"
   }
 }

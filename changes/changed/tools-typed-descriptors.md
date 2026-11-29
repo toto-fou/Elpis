@@ -1,0 +1,1 @@
+- **Tools: MCP descriptors and results are read strictly.** A descriptor that does not read is skipped with one warning naming the server and the position. A category hides tools only with a JSON `true`, a tool is read-only only with a boolean `readOnlyHint`, and a server category filter that is not a list offers nothing.

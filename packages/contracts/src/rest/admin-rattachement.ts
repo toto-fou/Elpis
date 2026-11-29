@@ -29,4 +29,3 @@ export const schemaIdentiteCompte = z.object({
   provider_id: z.string(),
   ext_username: z.string().nullable(),
 });
-export type IdentiteCompte = z.infer<typeof schemaIdentiteCompte>;

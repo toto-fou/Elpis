@@ -5,8 +5,8 @@ created in Elpis. Elpis sends the person to an OpenID Connect provider (Keycloak
 AD FS…) and receives a signed identity token. The password never reaches Elpis. Up to five providers can be
 declared. Elpis does not talk to a directory itself: see [Connecting a directory](#connecting-a-directory).
 
-Reference of every setting: [configuration.md](configuration.md#openid-connect-single-sign-on-auth). Emergency exit:
-[operations.md](operations.md#sso-openid-connect-emergency-exit). Journal events:
+Reference of every setting: [configuration.md](configuration/sso.md#openid-connect-single-sign-on-auth). Emergency exit:
+[operations.md](operations/sso-emergency.md#sso-openid-connect-emergency-exit). Journal events:
 [audit-events.md](audit-events.md#openid-connect-single-sign-on-admin). What people see:
 [user-guide.md](user-guide.md#signing-in-with-your-organizations-account).
 
@@ -31,7 +31,7 @@ Reference of every setting: [configuration.md](configuration.md#openid-connect-s
    path). It is the only source of the return address given to the provider, and cannot change while a
    provider is on.
 2. **HTTPS in service.** Set up HTTPS access (Administration › **Accès HTTPS**, see
-   [configuration.md](configuration.md#https-caddy-front-end)). A provider cannot be switched on while the
+   [configuration.md](configuration/https.md#https-caddy-front-end)). A provider cannot be switched on while the
    session cookie is not secure.
 3. **An administrator with a local password, kept as the way back in.** Elpis refuses to switch a provider
    on, to suspend, delete or demote the last such administrator, and accounts created by a provider have no
@@ -266,7 +266,7 @@ Starting a sign-in is limited per client address (in IPv6, per /64 prefix), and 
 progress is capped per address and per provider; at the per-address cap the oldest sign-in in progress of the
 address is dropped instead of refusing the new one. On the way back, a request takes an allowance token only
 when it carries no live sign-in of the browser. Behind a reverse proxy, declare it as a trusted proxy
-(`ACCESS_LOG_TRUSTED_PROXIES`, see [configuration.md](configuration.md#environment-variables)): otherwise
+(`ACCESS_LOG_TRUSTED_PROXIES`, see [configuration.md](configuration/environment-variables.md#environment-variables)): otherwise
 every person appears to come from the address of the proxy and shares one allowance.
 
 A login name drawn from the email claim (or from the claim that holds the email) only creates an account, or
@@ -628,7 +628,7 @@ old-password step waited too long), "Cette demande n'est plus valable. Reconnect
 organisation ou demandez à votre administrateur." (the prepared link is gone: expired, deleted, or five wrong
 passwords) and "Trop de tentatives, réessayez dans un instant." (rate limit).
 
-Commands on the host, described in [operations.md](operations.md#sso-openid-connect-emergency-exit):
+Commands on the host, described in [operations.md](operations/sso-emergency.md#sso-openid-connect-emergency-exit):
 
 - `./elpis auth status`: public address, local mode, and per provider switched on (`activé`), active (`actif`)
   and tested (`testé`). A provider that is on but not active (`actif non (inopérant)`, **Inopérant** in the

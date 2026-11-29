@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/secrets/mcp.ts — secrets des serveurs MCP au coffre : un secret JSON par serveur (`kind mcp`, portée `{server}`, nom `mcp-<serveur>`), déchiffré à chaque lecture ; port `CoffreMcp` de @elpis/mcp et refus rendus en erreurs HTTP. */
-import { HttpError } from "@elpis/commun";
+import { HttpError } from "@elpis/common";
 import { VALEUR_SECRET_MAX } from "@elpis/contracts";
 import type { Base, Executeur } from "@elpis/db";
 import { brancherCoffreMcp, SecretMcpIndisponible, secretsDeJson, secretsEnJson } from "@elpis/mcp";

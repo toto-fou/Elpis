@@ -1,0 +1,1 @@
+- Git: swallowed failures are narrowed or logged (address resolution, sandbox credential import, last-used updates, agent close); the connector list now says when a token cannot be read (`token_unreadable`) instead of reporting no token; invalid URL or JSON text still falls back silently.

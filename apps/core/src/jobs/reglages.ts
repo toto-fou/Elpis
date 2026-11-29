@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/jobs/reglages.ts — réglages des tâches de fond (section `jobs` de la configuration des exécuteurs) : défauts, bornes, lecture vivante. */
-import { estDict, getPy, HttpError, intPy, ouPy } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
-import { configView } from "@elpis/config";
+import { estDict, HttpError, integerFromText } from "@elpis/common";
+import { configFile } from "@elpis/config";
+import type { ExecutorsSection } from "@elpis/config";
 
 export interface ReglagesJobs {
   readonly max_per_chat: number;
@@ -48,12 +48,15 @@ export function assainirReglagesJobs(brut: unknown): ReglagesJobs {
   if (!estDict(brut)) throw new HttpError(400, "jobs doit être un objet");
   const out: Record<string, number> = {};
   for (const cle of CLES) {
-    let v: number;
-    try {
-      v = intPy(getPy(brut, cle, DEFAUTS_JOBS[cle]));
-    } catch {
+    const value = Object.hasOwn(brut, cle) ? brut[cle] : DEFAUTS_JOBS[cle];
+    const v =
+      typeof value === "number"
+        ? value
+        : typeof value === "string"
+          ? integerFromText(value, { zeroFraction: true })
+          : undefined;
+    if (v === undefined || !Number.isSafeInteger(v))
       throw new HttpError(400, `jobs.${cle} doit être un entier`);
-    }
     const [bas, haut] = BORNES_JOBS[cle];
     if (v < bas || v > haut) throw new HttpError(400, `jobs.${cle} doit être entre ${bas} et ${haut}`);
     out[cle] = v;
@@ -61,17 +64,11 @@ export function assainirReglagesJobs(brut: unknown): ReglagesJobs {
   return out as unknown as ReglagesJobs;
 }
 
-/** Valeurs effectives d'une section lue : une clé illisible ou hors bornes retombe sur son défaut. */
-export function reglagesJobsDepuis(brut: unknown): ReglagesJobs {
-  const src: Dict = estDict(brut) ? brut : {};
+/** Effective values of the section: a key that is absent, unreadable (already `null` through the config.json schema) or out of bounds takes its default. */
+export function reglagesJobsDepuis(section: ExecutorsSection["jobs"]): ReglagesJobs {
   const out: Record<string, number> = {};
   for (const cle of CLES) {
-    let v: number;
-    try {
-      v = intPy(getPy(src, cle, DEFAUTS_JOBS[cle]));
-    } catch {
-      v = DEFAUTS_JOBS[cle];
-    }
+    const v = section[cle] ?? DEFAUTS_JOBS[cle];
     const [bas, haut] = BORNES_JOBS[cle];
     out[cle] = v < bas || v > haut ? DEFAUTS_JOBS[cle] : v;
   }
@@ -80,9 +77,5 @@ export function reglagesJobsDepuis(brut: unknown): ReglagesJobs {
 
 /** Réglages en vigueur, relus dans la vue vivante de config.json. */
 export function reglagesJobs(): ReglagesJobs {
-  try {
-    return reglagesJobsDepuis(getPy(ouPy(getPy(configView(), "executors"), {}), "jobs"));
-  } catch {
-    return DEFAUTS_JOBS;
-  }
+  return reglagesJobsDepuis(configFile().executors.jobs);
 }

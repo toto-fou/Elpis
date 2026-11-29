@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/socle.ts — routes propres de l'hôte (toolhost/app.py) : `/health` ouvert, `/manifest` et la session d'historique ouverte par main au login. */
-import { arrondiPy, FlottantPy, pyJsonDumps } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
-import { entrees, py } from "@elpis/http";
+import { fixedText, pyJsonDumps } from "@elpis/common";
+import type { Dict } from "@elpis/common";
+import { parseParams, textParam } from "@elpis/http";
 import { FAMILY_NAMES } from "@elpis/mcp";
 import type { FastifyReply } from "fastify";
 
 import type { Famille } from "./app";
 import { publicDict } from "./config";
 import type { ToolhostConfig } from "./config";
-import { currentSession, startSession } from "@elpis/fichiers";
+import { currentSession, startSession } from "./files";
 import { endpointsView, exportMcpServers } from "./manifeste";
 import type { CommandeStdio, VueHote } from "./manifeste";
 import type { ServiceNatif } from "./mcp/natives";
@@ -82,7 +82,7 @@ export function sante(ctx: ContexteSocle, maintenant = Date.now() / 1000): Dict 
   return {
     ok: true,
     service: "elpis-toolhost",
-    uptime_s: new FlottantPy(arrondiPy(maintenant - (ctx.demarreA ?? DEMARRE_A), 1)),
+    uptime_s: Number(fixedText(maintenant - (ctx.demarreA ?? DEMARRE_A), 1)),
     families: famillesVivantes(ctx),
     tools: outils(ctx).size,
     ...chemins(ctx),
@@ -129,8 +129,8 @@ export function creerFamilleSocle(ctx: ContexteSocle): Famille {
         processus: ["toolhost"],
         acces: "enveloppe",
         traiter: (req, rep) => {
-          const q = entrees(req, {
-            query: { transport: py.str().defaut("http"), base_url: py.str().defaut("") },
+          const q = parseParams(req, {
+            query: { transport: textParam().default("http"), base_url: textParam().default("") },
           }).query;
           return reponseJson(rep, manifeste(ctx, q.transport, q.base_url));
         },

@@ -25,15 +25,14 @@ export interface Jeton {
   readonly internes?: readonly Jeton[];
 }
 
-/** Erreur du tokenizer C : `IndentationError`/`TabError` ou `SyntaxError`, message et ligne comme `ast.parse`. */
+/** A Python source the tokenizer or parser refuses: message and line as `ast.parse` gives them. */
 export class ErreurSource extends Error {
-  readonly type: "SyntaxError" | "IndentationError" | "TabError";
+  override name = "ErreurSource";
   readonly msg: string;
   readonly ligne: number | null;
 
-  constructor(type: ErreurSource["type"], msg: string, ligne: number | null) {
+  constructor(msg: string, ligne: number | null) {
     super(msg);
-    this.type = type;
     this.msg = msg;
     this.ligne = ligne;
   }
@@ -73,13 +72,12 @@ export class Decoupeur {
   }
 
   private erreur(msg: string, ligne: number | null = this.ligne): ErreurSource {
-    return new ErreurSource("SyntaxError", msg, ligne);
+    return new ErreurSource(msg, ligne);
   }
 
   /** Tous les jetons jusqu'à ENDMARKER. */
   decouper(): Jeton[] {
-    if (this.s.includes("\0"))
-      throw new ErreurSource("SyntaxError", "source code string cannot contain null bytes", null);
+    if (this.s.includes("\0")) throw new ErreurSource("source code string cannot contain null bytes", null);
     let debutLigne = true;
     while (this.i < this.s.length) {
       if (debutLigne && !this.parens.length && !this.suite) {
@@ -215,7 +213,7 @@ export class Decoupeur {
     const haut = this.indents[this.indents.length - 1] as number;
     const altHaut = this.altIndents[this.altIndents.length - 1] as number;
     const tab = (): ErreurSource =>
-      new ErreurSource("TabError", "inconsistent use of tabs and spaces in indentation", this.ligne);
+      new ErreurSource("inconsistent use of tabs and spaces in indentation", this.ligne);
     if (col === haut) {
       if (alt !== altHaut) throw tab();
     } else if (col > haut) {
@@ -230,11 +228,7 @@ export class Decoupeur {
         this.sortie.push({ type: "DEDENT", texte: "", l1: this.ligne, l2: this.ligne });
       }
       if (col !== this.indents[this.indents.length - 1])
-        throw new ErreurSource(
-          "IndentationError",
-          "unindent does not match any outer indentation level",
-          this.ligne,
-        );
+        throw new ErreurSource("unindent does not match any outer indentation level", this.ligne);
       if (alt !== this.altIndents[this.altIndents.length - 1]) throw tab();
     }
     this.i = j;
@@ -424,7 +418,8 @@ export class Decoupeur {
     try {
       if (!this.chaine()) return this.i + 1;
       return this.i;
-    } catch {
+    } catch (e) {
+      if (!(e instanceof ErreurSource)) throw e;
       return -1;
     }
   }

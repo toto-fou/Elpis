@@ -1,0 +1,1 @@
+- Open streams are no longer kept when the session or revocation lookups fail: the failure is reported to the stream, which tolerates a few transient failures in a row and then closes with the session-expired event.

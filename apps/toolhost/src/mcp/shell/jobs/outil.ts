@@ -2,29 +2,31 @@
 /** apps/toolhost/src/mcp/shell/jobs/outil.ts — outil `shell_job` : jobs de fond dans le conteneur du compte (agent du bac), enregistrés d'abord auprès du core, veillés par l'hôte ; textes au modèle en anglais (B-13). */
 import { setTimeout as attendre } from "node:timers/promises";
 
-import { decoderRemplace, erreurAgent, estErreurAgent } from "@elpis/bac";
-import type { AgentBac } from "@elpis/bac";
+import { decoderRemplace, erreurAgent, estErreurAgent } from "@elpis/sandbox";
+import type { AgentBac } from "@elpis/sandbox";
 import {
   clesOrdonnees,
-  compilerPy,
-  ErreurRe,
   estDict,
-  longueurPy,
-  prefixePy,
-  stripPy,
+  estErreurAnnulation,
+  safeSlice,
   strPy,
   veritePy,
-} from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
-import { err, getUsername, readMetaField } from "@elpis/outils-mcp";
-import type { ContexteAppel } from "@elpis/outils-mcp";
-import { ErreurCheminBac, lexicalRel, toContainer } from "@elpis/securite";
+  warnThrottled,
+} from "@elpis/common";
+import type { Dict } from "@elpis/common";
+import { err, getUsername, readMetaField } from "@elpis/mcp-tools";
+import type { ContexteAppel } from "@elpis/mcp-tools";
+import { ErreurCheminBac, lexicalRel, toContainer } from "@elpis/security";
 
 import type { CompteSigne } from "../../../rappel";
 import { strErreurAnglais } from "../../anglais";
 import { verifierRegexSure } from "../../fs/edition";
+import { PatternError } from "../../fs/pattern";
 import { ENV_BASE } from "../pont";
 import type { VeilleurJobs } from "./veilleur";
+import { bestEffortQuiet } from "../../../best-effort";
+import type { ShellJobArguments } from "../shell-arguments-schema";
+import { redactedCause } from "../../../redacted-cause";
 
 export const MAX_DECLENCHEURS = 6;
 /** Une entrée de `wake_on` (borne du core : 300 caractères). */
@@ -61,22 +63,6 @@ export const reglagesShellJob = {
   repriseEtatMs: 2_000,
   graceKillS: 5,
 };
-
-/** Arguments validés de `shell_job` (signature du golden). */
-export interface ArgsJob {
-  readonly action: "start" | "status" | "logs" | "kill" | "list";
-  readonly command: string;
-  readonly cwd: string | null;
-  readonly env: Readonly<Record<string, string>>;
-  readonly label: string;
-  readonly wake_on: readonly string[];
-  readonly resume_note: string;
-  readonly wake: boolean;
-  readonly job_id: string;
-  readonly tail: number;
-  readonly grep: string;
-  readonly signal: "TERM" | "KILL" | "INT";
-}
 
 /** Rappels au core dont se sert l'outil (`ClientRappel`). */
 export interface PortRappelJobs {
@@ -183,28 +169,22 @@ export function quantificateursLibres(motif: string): number {
   return n;
 }
 
-/** Motif d'un `regex:` vérifié comme l'agent : longueur, quantificateur imbriqué, quantificateurs libres, syntaxe de `re`. */
+/** Motif d'un `regex:` : longueur, quantificateur imbriqué, quantificateurs libres ; la syntaxe de `re` est jugée par l'agent, dont l'erreur est rapportée telle quelle. */
 function verifierMotif(motif: string): void {
   try {
     verifierRegexSure(motif);
   } catch (e) {
-    if (e instanceof ErreurRe) throw invalide(`wake_on regex: ${e.message}`);
+    if (e instanceof PatternError) throw invalide(`wake_on regex: ${e.message}`);
     throw e;
   }
   if (quantificateursLibres(motif) > QUANTIFICATEURS_LIBRES)
     throw invalide(`wake_on regex: at most ${QUANTIFICATEURS_LIBRES} unbounded quantifiers (*, +, {n,})`);
-  try {
-    compilerPy(motif);
-  } catch (e) {
-    if (e instanceof ErreurRe) throw invalide(`wake_on regex: invalid pattern (${e.message})`);
-    // syntaxe que le portage ne lit pas : l'agent (re de Python) tranche
-  }
 }
 
 /** Une entrée de `wake_on` vérifiée (grammaire de la SPEC §1) ; `file:` rendu relatif à /work. */
 function declencheur(s: string, racine: string): string {
   if (s === "exit") return s;
-  if (longueurPy(s) > MAX_ENTREE) throw invalide(`wake_on: entry longer than ${MAX_ENTREE} characters`);
+  if (s.length > MAX_ENTREE) throw invalide(`wake_on: entry longer than ${MAX_ENTREE} characters`);
   const i = s.indexOf(":");
   const genre = i < 0 ? s : s.slice(0, i);
   const val = i < 0 ? "" : s.slice(i + 1);
@@ -228,7 +208,7 @@ function declencheur(s: string, racine: string): string {
         if (e instanceof ErreurCheminBac)
           throw new Refus(
             "path_outside_sandbox",
-            `wake_on file: path outside the sandbox: ${prefixePy(val, 200)}`,
+            `wake_on file: path outside the sandbox: ${safeSlice(val, 0, 200)}`,
             "Use a path relative to /work.",
           );
         throw e;
@@ -236,7 +216,7 @@ function declencheur(s: string, racine: string): string {
       if (rel) return `file:${rel}`;
     }
   }
-  throw invalide(`wake_on: invalid entry '${prefixePy(s, 80)}'`, GRAMMAIRE);
+  throw invalide(`wake_on: invalid entry '${safeSlice(s, 0, 80)}'`, GRAMMAIRE);
 }
 
 /** `wake_on` vérifié : `exit` en tête, sans doublon, 6 déclencheurs au plus en plus d'`exit`. */
@@ -251,9 +231,9 @@ export function environnementJob(env: Readonly<Record<string, string>>): Record<
   const rendu: Record<string, string> = { ...ENV_BASE, GIT_TERMINAL_PROMPT: "0" };
   for (const k of clesOrdonnees(env)) {
     const v = strPy(env[k]);
-    if (longueurPy(k) > 64 || longueurPy(v) > 4000 || v.includes("\0"))
+    if (k.length > 64 || v.length > 4000 || v.includes("\0"))
       throw invalide("env: key 64 characters max, value 4000 characters max, no NUL");
-    if (!CLE_ENV.test(k)) throw invalide(`env: key '${prefixePy(k, 64)}' must match [A-Z_][A-Z0-9_]*`);
+    if (!CLE_ENV.test(k)) throw invalide(`env: key '${safeSlice(k, 0, 64)}' must match [A-Z_][A-Z0-9_]*`);
     rendu[k] = v;
   }
   if (Object.keys(rendu).length > MAX_ENV)
@@ -263,8 +243,8 @@ export function environnementJob(env: Readonly<Record<string, string>>): Record<
 
 /** Libellé : celui donné, sinon les 40 premiers caractères de la commande ; 60 au plus. */
 export function libelle(label: string, commande: string): string {
-  const l = stripPy(label) || Array.from(stripPy(commande)).slice(0, 40).join("");
-  return Array.from(l).slice(0, MAX_LABEL).join("");
+  const l = label.trim() || safeSlice(commande.trim(), 0, 40);
+  return safeSlice(l, 0, MAX_LABEL);
 }
 
 export function journalDuJob(jobId: string): string {
@@ -336,9 +316,14 @@ async function poserEtat(
   void (async () => {
     for (let i = 0; i < reglagesShellJob.reprisesEtat; i++) {
       await attendre(reglagesShellJob.repriseEtatMs * 2 ** i, undefined, { ref: false });
-      if ((await a.rappel.etatJob(compte, corps).catch(() => null)) !== null) return;
+      if (
+        ((await bestEffortQuiet("shell job: retrying the state report", () =>
+          a.rappel.etatJob(compte, corps),
+        )) ?? null) !== null
+      )
+        return;
     }
-  })();
+  })().catch((e: unknown) => warnThrottled("shell job: state report retries", redactedCause(e)));
 }
 
 /** Lancement que l'agent n'a ni confirmé ni refusé : la commande tourne peut-être, ne pas la relancer. */
@@ -397,17 +382,17 @@ export interface Lance {
 
 /** Démarrage partagé par `shell_job` et `execute_shell(on_timeout)` : validation, enregistrement au core, lancement par l'agent (réponse perdue : fiche relue, jamais de second lancement), état confirmé, veille du compte ; un refus est rendu en enveloppe. */
 export async function lancer(
-  args: Pick<ArgsJob, "command" | "cwd" | "env" | "label" | "wake_on" | "resume_note" | "wake">,
+  args: Pick<ShellJobArguments, "command" | "cwd" | "env" | "label" | "wake_on" | "resume_note" | "wake">,
   a: AppuisJobs,
   compte: CompteSigne,
   chatId: string,
   ctx: ContexteAppel,
 ): Promise<Lance | { readonly refus: Dict }> {
-  if (typeof args.command !== "string" || !stripPy(args.command))
+  if (typeof args.command !== "string" || !args.command.trim())
     throw invalide("command required", "Provide the command to run.");
-  if (longueurPy(args.command) > MAX_COMMANDE || args.command.includes("\0"))
+  if (args.command.length > MAX_COMMANDE || args.command.includes("\0"))
     throw invalide(`command: ${MAX_COMMANDE} characters max, no NUL`);
-  if (longueurPy(args.resume_note) > MAX_NOTE) throw invalide(`resume_note: ${MAX_NOTE} characters max`);
+  if (args.resume_note.length > MAX_NOTE) throw invalide(`resume_note: ${MAX_NOTE} characters max`);
   const racine = await a.racine(compte.username);
   const env = environnementJob(args.env);
   const wakeOn = verifierDeclencheurs(args.wake_on, racine);
@@ -515,7 +500,7 @@ export function chaineDeReveils(reg: Dict): Dict {
 
 /** `start` : lancement partagé, puis réponse de l'outil. */
 async function demarrer(
-  args: ArgsJob,
+  args: ShellJobArguments,
   a: AppuisJobs,
   compte: CompteSigne,
   chatId: string,
@@ -579,7 +564,12 @@ async function jobDuChat(
 }
 
 /** `kill` : groupe du job et processus marqués arrêtés par l'agent (`by: "agent"`, JB-12). */
-async function tuer(args: ArgsJob, a: AppuisJobs, compte: CompteSigne, chatId: string): Promise<Dict> {
+async function tuer(
+  args: ShellJobArguments,
+  a: AppuisJobs,
+  compte: CompteSigne,
+  chatId: string,
+): Promise<Dict> {
   await jobDuChat(a, compte, chatId, args.job_id);
   let r: Dict;
   try {
@@ -620,18 +610,14 @@ async function tuer(args: ArgsJob, a: AppuisJobs, compte: CompteSigne, chatId: s
   };
 }
 
-/** Fiches de l'agent par id ; `{}` si le conteneur est arrêté ou l'agent muet (seul le core répond alors). */
+/** Fiches de l'agent par id ; lève si le conteneur est arrêté ou l'agent muet (l'appelant le dit au modèle). */
 async function fichesAgent(a: AppuisJobs, compte: CompteSigne, jobId: string): Promise<Map<string, Dict>> {
-  try {
-    const sb = await a.bac(compte.user_id, compte.username);
-    const agent = agentJobs(sb.agent);
-    const fiches = jobId
-      ? await agent.jobsStatus(jobId, { passive: true })
-      : await agent.jobsList({ passive: true });
-    return new Map(fiches.map((f) => [String(f["id"]), f]));
-  } catch {
-    return new Map();
-  }
+  const sb = await a.bac(compte.user_id, compte.username);
+  const agent = agentJobs(sb.agent);
+  const fiches = jobId
+    ? await agent.jobsStatus(jobId, { passive: true })
+    : await agent.jobsList({ passive: true });
+  return new Map(fiches.map((f) => [String(f["id"]), f]));
 }
 
 /** Entrée de `status` : registre du core, complété par la fiche vivante de l'agent. */
@@ -647,19 +633,31 @@ function entree(j: Dict, f: Dict | undefined): Dict {
     signal: f?.["signal"] ?? j["signal"] ?? null,
     wake_on: Array.isArray(j["wake_on"]) ? j["wake_on"] : (f?.["wake_on"] ?? []),
     fired: Array.isArray(f?.["fired"]) ? f["fired"] : [],
-    last_line: typeof f?.["last_line"] === "string" ? prefixePy(f["last_line"], LIGNE_VUE) : null,
+    last_line: typeof f?.["last_line"] === "string" ? safeSlice(f["last_line"], 0, LIGNE_VUE) : null,
     log: journalDuJob(id),
   };
 }
 
 /** `status` (un job, ou ceux de la conversation) et `list` : registre du core et fiches de l'agent. */
-async function etat(args: ArgsJob, a: AppuisJobs, compte: CompteSigne, chatId: string): Promise<Dict> {
+async function etat(
+  args: ShellJobArguments,
+  a: AppuisJobs,
+  compte: CompteSigne,
+  chatId: string,
+): Promise<Dict> {
   const un = args.action === "status" && args.job_id !== "";
   const liste = await jobsDuChat(a, compte, chatId);
   if (liste === null) return REGISTRE_MUET();
   if (un) await jobDuChat(a, compte, chatId, args.job_id, liste);
   const jobs = (liste["jobs"] as unknown[]).filter(estDict).filter((j) => !un || j["job_id"] === args.job_id);
-  const fiches = await fichesAgent(a, compte, un ? args.job_id : "");
+  let fiches: Map<string, Dict>;
+  try {
+    fiches = await fichesAgent(a, compte, un ? args.job_id : "");
+  } catch (e) {
+    if (estErreurAnnulation(e)) throw e;
+    warnThrottled("shell jobs: reading the agent records", redactedCause(e));
+    return BAC_MUET(e);
+  }
   const rendu: Dict = {
     ok: true,
     jobs: jobs.slice(0, LISTE_MAX).map((j) => entree(j, fiches.get(String(j["job_id"])))),
@@ -673,11 +671,16 @@ async function etat(args: ArgsJob, a: AppuisJobs, compte: CompteSigne, chatId: s
 /** Ligne affichée : dernier segment après un retour chariot, 200 caractères au plus. */
 function vue(ligne: string): [string, boolean] {
   const s = ligne.slice(ligne.lastIndexOf("\r") + 1);
-  return longueurPy(s) <= LIGNE_VUE ? [s, false] : [`${prefixePy(s, LIGNE_VUE - 1)}…`, true];
+  return s.length <= LIGNE_VUE ? [s, false] : [`${safeSlice(s, 0, LIGNE_VUE - 1)}…`, true];
 }
 
 /** `logs` : fin du journal (`tail`) ou lignes qui contiennent `grep`, 4 Ko au plus (B-04), chemin du journal complet. */
-async function lire(args: ArgsJob, a: AppuisJobs, compte: CompteSigne, chatId: string): Promise<Dict> {
+async function lire(
+  args: ShellJobArguments,
+  a: AppuisJobs,
+  compte: CompteSigne,
+  chatId: string,
+): Promise<Dict> {
   await jobDuChat(a, compte, chatId, args.job_id);
   const rel = `.bg/job-${args.job_id}.log`;
   let agent: AgentJobs;
@@ -686,7 +689,14 @@ async function lire(args: ArgsJob, a: AppuisJobs, compte: CompteSigne, chatId: s
   } catch (e) {
     return BAC_MUET(e);
   }
-  const fiche = (await agent.jobsStatus(args.job_id, { passive: true }).catch(() => []))[0];
+  let fiche: Dict | undefined;
+  try {
+    fiche = (await agent.jobsStatus(args.job_id, { passive: true }))[0];
+  } catch (e) {
+    if (estErreurAnnulation(e)) throw e;
+    warnThrottled("shell jobs: reading the agent record", redactedCause(e));
+    return BAC_MUET(e);
+  }
   const base: Dict = {
     ok: true,
     job_id: args.job_id,
@@ -774,7 +784,7 @@ export async function compteDuChat(
 }
 
 /** `shell_job` : actions start, status, logs, kill, list ; erreurs rendues en enveloppe, jamais levées. */
-export async function shellJob(args: ArgsJob, ctx: ContexteAppel, a: AppuisJobs): Promise<Dict> {
+export async function shellJob(args: ShellJobArguments, ctx: ContexteAppel, a: AppuisJobs): Promise<Dict> {
   try {
     const c = await compteDuChat(ctx, a);
     if (c === null) return PAS_ICI();

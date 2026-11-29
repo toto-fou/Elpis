@@ -4,5 +4,9 @@
 **/*.gen.ts
 # Goldens : copiés à l'octet de tests/goldens (Python), jamais reformatés.
 **/goldens/
+**/*.golden.json
 # Textes envoyés au modèle : octets gardés tels quels.
 packages/config/context_config.json
+# Data files of the web app (mascot atlases and registries, skin registry), kept as written.
+apps/frontend/assets/**/*.json
+apps/frontend/css/**/*.json

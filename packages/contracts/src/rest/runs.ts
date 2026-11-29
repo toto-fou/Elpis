@@ -91,8 +91,6 @@ export const schemaEtapeChronologie = z.discriminatedUnion("type", [
   schemaEtapeOutil,
   schemaEtapeFille,
 ]);
-export type EtapeChronologie = z.infer<typeof schemaEtapeChronologie>;
-
 export const schemaChronologie = z.object({
   run: schemaExecution,
   events: z.array(schemaEtapeChronologie),
@@ -105,8 +103,6 @@ export const schemaExportExecution = schemaChronologie.extend({
   format: z.literal("elpis-run/1"),
   children_timelines: z.array(schemaChronologie),
 });
-export type ExportExecution = z.infer<typeof schemaExportExecution>;
-
 /** Champs de reprise présents seulement quand un run tient le chat (`resumable: true`). */
 export const schemaEtatGeneration = z.object({
   generation_running: z.boolean(),
@@ -119,8 +115,6 @@ export const schemaEtatGeneration = z.object({
   engine_key: z.string().optional(),
   image_request: dictionnaire.optional(),
 });
-export type EtatGeneration = z.infer<typeof schemaEtatGeneration>;
-
 export const schemaReponseRunsActifs = z.object({ chat_ids: z.array(z.string()) });
 
 export const schemaCorpsAnnulation = z.object({ chat_id: z.string().optional() });
@@ -128,10 +122,13 @@ export const schemaReponseAnnulation = z.object({ status: z.literal("cancelled")
 export const schemaCorpsAnnulationTache = z.object({ child_id: z.string() });
 export const schemaReponseAnnulationTache = z.object({ status: z.literal("cancelled"), active: z.boolean() });
 
-export const schemaCorpsFinRaisonnement = z.object({ chat_id: z.string() });
+/** An absent or empty `chat_id` answers `no_chat`. */
+export const schemaCorpsFinRaisonnement = z.object({ chat_id: z.string().optional() });
 /** `reason` vide si `ok` ; sinon `no_chat`, `disabled`, `no_active_completion`, `unsupported` ou `engine_refused`. */
 export const schemaReponseFinRaisonnement = z.object({ ok: z.boolean(), reason: z.string() });
 
+/** The obsolete route echoes `messages` as sent (an absent key echoes `[]`). */
+export const schemaCorpsCompressionObsolete = z.object({ messages: z.unknown().optional() });
 /** Route obsolète : les messages reviennent tels quels, la compression se fait pendant le flux. */
 export const schemaReponseCompressionObsolete = z.object({
   ok: z.literal(true),

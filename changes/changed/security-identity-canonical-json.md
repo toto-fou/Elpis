@@ -1,0 +1,1 @@
+- Security: the signed identity envelope body is written with `canonicalJson` and its `ts` must be a finite number; envelopes written by the previous version still verify.

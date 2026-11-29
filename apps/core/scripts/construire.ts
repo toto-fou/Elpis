@@ -17,7 +17,7 @@ import path from "node:path";
 import { build } from "esbuild";
 import type { Metafile } from "esbuild";
 
-import { empreinteSources } from "@elpis/commun/empreinte";
+import { empreinteSources } from "@elpis/common/empreinte";
 
 export const RACINE = path.resolve(import.meta.dirname, "..", "..", "..");
 const CORE = path.join(RACINE, "apps", "core");
@@ -449,7 +449,7 @@ export async function construire(
     const sources = sourcesDuBundle(resultat.metafile);
     const empreinte = empreinteSources(RACINE, sources);
     const version = (
-      JSON.parse(readFileSync(path.join(CORE, "package.json"), "utf-8")) as { version: string }
+      JSON.parse(readFileSync(path.join(RACINE, "package.json"), "utf-8")) as { version: string }
     ).version;
     writeFileSync(
       path.join(provisoire, "construction.json"),

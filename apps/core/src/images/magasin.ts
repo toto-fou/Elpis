@@ -11,33 +11,29 @@ import {
   writeFileSync,
 } from "node:fs";
 
-import {
-  arrondiPy,
-  comparePointsDeCode,
-  ErreurLecturePy,
-  estChiffresPy,
-  estDict,
-  FlottantPy,
-  getPy,
-  intPy,
-  maxPy,
-  minPy,
-  prefixePy,
-  pyJsonDumps,
-  pyJsonLoads,
-  strPy,
-  veritePy,
-} from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { comparePointsDeCode, bestEffort, isErrno, safeSlice, fixedText } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { config, pyJoin, pyParent, realpathPy } from "@elpis/config";
 import { noLimit } from "@elpis/db";
-import type { Base, Executeur, Ligne } from "@elpis/db";
+import type { Base, Executeur } from "@elpis/db";
 import { vignette } from "@elpis/images";
 
 import { journal } from "../journal";
 import { rmtree } from "../skills/chemins";
 import type { ImageResult } from "./base";
 import { getImageConfig } from "./config";
+import {
+  readCount,
+  readCursor,
+  readIdRows,
+  readImageRows,
+  readKnownPaths,
+  readParams,
+  readStaleRows,
+  readTimingRows,
+  readUserIdRows,
+} from "./rows-schema";
+import type { StaleRow, StoredImage } from "./rows-schema";
 
 export { THUMB_SIDE } from "@elpis/images";
 
@@ -69,12 +65,11 @@ export type RefImage = {
   width: number;
   height: number;
   mime: string;
-  seed?: number | bigint | boolean;
+  seed?: number;
 };
 
-/** Ligne de `generated_images` (`dict(row)`), avec `path` et `thumb_path` absolus pour `getImage`. */
-export type LigneImage = Ligne & { id: string; rel_path: string; thumb_rel_path: unknown; mime: string };
-export type ImageTrouvee = LigneImage & { path: string; thumb_path: string | null };
+/** A row of `generated_images` with the absolute `path` and `thumb_path` of `getImage`, and the seed its `params_json` holds. */
+export type ImageTrouvee = StoredImage & { path: string; thumb_path: string | null; seed: number | null };
 
 export function validId(imageId: unknown): imageId is string {
   return typeof imageId === "string" && ID_RE.test(imageId);
@@ -93,20 +88,16 @@ export function root(): string {
 export function absolu(rel: string): string | null {
   if (!rel) return null;
   const racine = realpathPy(root());
-  let chemin: string;
-  try {
-    chemin = realpathPy(pyJoin(racine, rel));
-  } catch {
-    return null;
-  }
+  const chemin = bestEffort("[images] path resolution", () => realpathPy(pyJoin(racine, rel)), estAbsent);
+  if (chemin === undefined) return null;
   const prefixe = racine.endsWith("/") ? racine : `${racine}/`;
   return chemin === racine || chemin.startsWith(prefixe) ? chemin : null;
 }
 
 /** `_unlink` : hors magasin ou impossible, journalisé ; un fichier déjà absent ne compte pas. */
-export function effacer(rels: Iterable<unknown>): void {
+export function effacer(rels: Iterable<string>): void {
   for (const rel of rels) {
-    if (typeof rel !== "string" || !rel) continue;
+    if (!rel) continue;
     const chemin = absolu(rel);
     if (chemin === null) {
       log.warn(`chemin hors magasin ignoré : ${rel}`);
@@ -127,41 +118,24 @@ function ecrire(chemin: string, data: Uint8Array): void {
   renameSync(tmp, chemin);
 }
 
-/** `json.loads(texte or "{}")` ; ValueError → `{}`, la récursion remonte. */
-function paramsDe(texte: unknown): unknown {
-  try {
-    return pyJsonLoads(strPy(veritePy(texte) ? texte : "{}"));
-  } catch (e) {
-    if (e instanceof SyntaxError || (e instanceof ErreurLecturePy && e.nature !== "RecursionError"))
-      return {};
-    throw e;
-  }
-}
-
-const estEntierPy = (v: unknown): v is number | bigint | boolean =>
-  (typeof v === "number" && Number.isInteger(v)) || typeof v === "bigint" || typeof v === "boolean";
-
-export function refFor(row: Dict): RefImage {
-  const params = estDict(row["params"]) ? row["params"] : paramsDe(row["params_json"]);
-  const id = strPy(row["id"]);
+/** The reference a message carries for a stored image: never an arbitrary URL. */
+export function refFor(row: Pick<StoredImage, "id" | "width" | "height" | "mime" | "params_json">): RefImage {
   const ref: RefImage = {
-    id,
-    url: urlFor(id),
-    thumb_url: urlFor(id, { thumb: true }),
-    width: intPy(row["width"]),
-    height: intPy(row["height"]),
-    mime: strPy(row["mime"]),
+    id: row.id,
+    url: urlFor(row.id),
+    thumb_url: urlFor(row.id, { thumb: true }),
+    width: Math.trunc(row.width),
+    height: Math.trunc(row.height),
+    mime: row.mime,
   };
-  const graine = getPy(params, "seed");
-  if (estEntierPy(graine)) ref.seed = graine;
+  const { seed } = readParams(row.params_json);
+  if (seed !== null) ref.seed = seed;
   return ref;
 }
 
 /** `_delete_ids` : dédoublonnées et triées (ordre de verrous stable), un `DELETE … IN` par tranche. */
-export async function supprimerIds(tx: Executeur, ids: Iterable<unknown>): Promise<void> {
-  const uniques = [...new Set([...ids].filter((i) => veritePy(i)).map((i) => strPy(i)))].sort(
-    comparePointsDeCode,
-  );
+export async function supprimerIds(tx: Executeur, ids: Iterable<string>): Promise<void> {
+  const uniques = [...new Set([...ids].filter((i) => i !== ""))].sort(comparePointsDeCode);
   for (let k = 0; k < uniques.length; k += DELETE_CHUNK) {
     const tranche = uniques.slice(k, k + DELETE_CHUNK);
     await tx.run(`DELETE FROM generated_images WHERE id IN (${tranche.map(() => "?").join(",")})`, tranche);
@@ -177,8 +151,6 @@ export type LotImages = {
   durationS?: number | null;
 };
 
-type LigneVieille = Ligne & { id: string; rel_path: unknown; thumb_rel_path: unknown };
-
 /** Écrit les images d'un lot, les inscrit, applique la rétention du compte (jamais moins que le lot) ; rend les références du message. */
 export async function saveImages(
   base: Base,
@@ -190,14 +162,13 @@ export async function saveImages(
   const uid = Math.trunc(userId);
   mkdirSync(pyJoin(root(), String(uid)), { recursive: true });
   const maintenant = Date.now() / 1000;
-  const lotMp = arrondiPy(
-    lot.results.reduce((s, r) => s + Math.trunc(r.width) * Math.trunc(r.height), 0) / 1e6,
-    4,
+  const lotMp = Number(
+    fixedText(lot.results.reduce((s, r) => s + Math.trunc(r.width) * Math.trunc(r.height), 0) / 1e6, 4),
   );
   const lignes: (string | number | null)[][] = [];
   const refs: RefImage[] = [];
   const ecrits: string[] = [];
-  let vieilles: LigneVieille[];
+  let vieilles: StaleRow[];
   try {
     for (const [i, res] of lot.results.entries()) {
       const imageId = randomUUID().replaceAll("-", "");
@@ -214,14 +185,23 @@ export async function saveImages(
       const p: Dict = { ...lot.params };
       if (res.seed !== null) p["seed"] = res.seed;
       if (res.revisedPrompt) p["revised_prompt"] = res.revisedPrompt;
-      refs.push(refFor({ id: imageId, width: res.width, height: res.height, mime: res.mime, params: p }));
+      const paramsJson = JSON.stringify(p);
+      refs.push(
+        refFor({
+          id: imageId,
+          width: res.width,
+          height: res.height,
+          mime: res.mime,
+          params_json: paramsJson,
+        }),
+      );
       lignes.push([
         imageId,
         uid,
         chatId,
         prompt || "",
-        pyJsonDumps(p, { ensureAscii: false }),
-        prefixePy(lot.model || "", MODEL_MAX),
+        paramsJson,
+        safeSlice(lot.model || "", 0, MODEL_MAX),
         res.mime,
         Math.trunc(res.width),
         Math.trunc(res.height),
@@ -241,19 +221,23 @@ export async function saveImages(
           l,
         );
       const garder = Math.max(1, Math.trunc(lot.keep), lignes.length);
-      const anciennes = await tx.all<LigneVieille>(
-        "SELECT id, rel_path, thumb_rel_path FROM generated_images WHERE user_id=? " +
-          `ORDER BY created_at DESC LIMIT ${noLimit(tx.dialecte)} OFFSET ?`,
-        [uid, garder],
+      const anciennes = readStaleRows(
+        await tx.all(
+          "SELECT id, rel_path, thumb_rel_path FROM generated_images WHERE user_id=? " +
+            `ORDER BY created_at DESC LIMIT ${noLimit(tx.dialecte)} OFFSET ?`,
+          [uid, garder],
+        ),
       );
-      const orphelines = await tx.all<LigneVieille>(
-        "SELECT id, rel_path, thumb_rel_path FROM generated_images g " +
-          "WHERE user_id=? AND chat_id IS NOT NULL AND created_at < ? AND NOT EXISTS " +
-          "(SELECT 1 FROM chats c WHERE c.id=g.chat_id AND c.user_id=g.user_id)",
-        [uid, maintenant - ORPHAN_GRACE_S],
+      const orphelines = readStaleRows(
+        await tx.all(
+          "SELECT id, rel_path, thumb_rel_path FROM generated_images g " +
+            "WHERE user_id=? AND chat_id IS NOT NULL AND created_at < ? AND NOT EXISTS " +
+            "(SELECT 1 FROM chats c WHERE c.id=g.chat_id AND c.user_id=g.user_id)",
+          [uid, maintenant - ORPHAN_GRACE_S],
+        ),
       );
       const duLot = new Set(lignes.map((l) => l[0]));
-      const parId = new Map<string, LigneVieille>();
+      const parId = new Map<string, StaleRow>();
       for (const r of [...anciennes, ...orphelines]) if (!duLot.has(r.id)) parId.set(r.id, r);
       const retenues = [...parId.values()];
       if (retenues.length > 0)
@@ -271,30 +255,25 @@ export async function saveImages(
   return refs;
 }
 
-async function ligne(base: Executeur, userId: number, imageId: unknown): Promise<LigneImage | null> {
+async function ligne(base: Executeur, userId: number, imageId: unknown): Promise<StoredImage | null> {
   if (!validId(imageId)) return null;
-  return (
-    (await base.get<LigneImage>(`SELECT ${COLONNES} FROM generated_images WHERE id=? AND user_id=?`, [
-      imageId,
-      Math.trunc(userId),
-    ])) ?? null
-  );
+  const row = await base.get(`SELECT ${COLONNES} FROM generated_images WHERE id=? AND user_id=?`, [
+    imageId,
+    Math.trunc(userId),
+  ]);
+  return row === undefined ? null : (readImageRows([row])[0] ?? null);
+}
+
+function estAbsent(e: unknown): boolean {
+  return isErrno(e, "ENOENT") || isErrno(e, "ENOTDIR");
 }
 
 function estFichier(chemin: string): boolean {
-  try {
-    return statSync(chemin).isFile();
-  } catch {
-    return false;
-  }
+  return bestEffort("[images] stat", () => statSync(chemin), estAbsent)?.isFile() ?? false;
 }
 
 function estDossier(chemin: string): boolean {
-  try {
-    return statSync(chemin).isDirectory();
-  } catch {
-    return false;
-  }
+  return bestEffort("[images] stat", () => statSync(chemin), estAbsent)?.isDirectory() ?? false;
 }
 
 /** La ligne si elle appartient au compte ET si son fichier existe, avec `path` et `thumb_path` absolus (`null` sans vignette). */
@@ -307,8 +286,13 @@ export async function getImage(
   if (!row) return null;
   const p = absolu(row.rel_path);
   if (p === null || !estFichier(p)) return null;
-  const t = absolu(veritePy(row.thumb_rel_path) ? strPy(row.thumb_rel_path) : "");
-  return { ...row, path: p, thumb_path: t !== null && estFichier(t) ? t : null };
+  const t = absolu(row.thumb_rel_path);
+  return {
+    ...row,
+    path: p,
+    thumb_path: t !== null && estFichier(t) ? t : null,
+    seed: readParams(row.params_json).seed,
+  };
 }
 
 /** Octets d'une image du compte (édition à partir d'une image générée). */
@@ -329,18 +313,20 @@ export async function deleteImage(base: Executeur, userId: number, imageId: unkn
 }
 
 /** `delete_for_chats` : lignes et fichiers (vignettes comprises) des conversations supprimées ; rend le nombre d'images. */
-export async function deleteForChats(base: Base, uid: number, chatIds: Iterable<unknown>): Promise<number> {
-  const ids = [...chatIds].filter((c) => veritePy(c)).map((c) => strPy(c));
+export async function deleteForChats(base: Base, uid: number, chatIds: Iterable<string>): Promise<number> {
+  const ids = [...chatIds].filter((c) => c !== "");
   if (ids.length === 0) return 0;
   const [rels, n] = await base.transaction(async (tx) => {
-    const chemins: unknown[] = [];
+    const chemins: string[] = [];
     let total = 0;
     for (let i = 0; i < ids.length; i += DELETE_CHUNK) {
       const tranche = ids.slice(i, i + DELETE_CHUNK);
       const marques = tranche.map(() => "?").join(",");
-      const lignes = await tx.all<{ rel_path: unknown; thumb_rel_path: unknown }>(
-        `SELECT rel_path, thumb_rel_path FROM generated_images WHERE user_id=? AND chat_id IN (${marques})`,
-        [uid, ...tranche],
+      const lignes = readStaleRows(
+        await tx.all(
+          `SELECT id, rel_path, thumb_rel_path FROM generated_images WHERE user_id=? AND chat_id IN (${marques})`,
+          [uid, ...tranche],
+        ),
       );
       for (const l of lignes) chemins.push(l.rel_path, l.thumb_rel_path);
       await tx.run(`DELETE FROM generated_images WHERE user_id=? AND chat_id IN (${marques})`, [
@@ -362,48 +348,47 @@ export async function deleteUserDir(userId: number): Promise<void> {
 }
 
 export type OptionsGalerie = { before?: number | null; limit?: number; chatId?: string | null };
-export type Galerie = [items: Dict[], suivant: FlottantPy | null, total: number];
+export type Galerie = [items: Dict[], suivant: number | null, total: number];
 
 /** Galerie : images (plus récentes d'abord), curseur suivant (`created_at` de la dernière rendue) et total du compte. */
 export async function listImages(base: Executeur, userId: number, o: OptionsGalerie = {}): Promise<Galerie> {
-  const limite = maxPy(1, minPy(Math.trunc(o.limit ?? 50), 100));
+  const limite = Math.max(1, Math.min(Math.trunc(o.limit ?? 50), 100));
   const ou = ["user_id=?"];
   const params: (string | number)[] = [Math.trunc(userId)];
   if (o.chatId) {
     ou.push("chat_id=?");
-    params.push(String(o.chatId));
+    params.push(o.chatId);
   }
   if (o.before !== undefined && o.before !== null) {
     ou.push("created_at < ?");
-    params.push(Number(o.before));
+    params.push(o.before);
   }
-  let lignes = await base.all<LigneImage>(
+  const fetched = await base.all(
     `SELECT ${COLONNES} FROM generated_images WHERE ${ou.join(" AND ")} ORDER BY created_at DESC LIMIT ?`,
     [...params, limite + 1],
   );
   const total = await countForUser(base, userId);
-  const encore = lignes.length > limite;
-  lignes = lignes.slice(0, limite);
-  const items = lignes.map((r): Dict => {
+  const encore = fetched.length > limite;
+  const page = fetched.slice(0, limite);
+  const items = readImageRows(page).map((r): Dict => {
     const ref: Dict = refFor(r);
-    const p = paramsDe(r["params_json"]);
-    ref["chat_id"] = veritePy(r["chat_id"]) ? r["chat_id"] : null;
-    ref["prompt"] = veritePy(r["prompt"]) ? r["prompt"] : "";
-    ref["model"] = veritePy(r["model"]) ? r["model"] : "";
-    ref["created_at"] = new FlottantPy(Number(r["created_at"]));
-    const revise = getPy(p, "revised_prompt");
-    if (veritePy(revise)) ref["revised_prompt"] = revise;
+    ref["chat_id"] = r.chat_id;
+    ref["prompt"] = r.prompt;
+    ref["model"] = r.model;
+    ref["created_at"] = r.created_at;
+    const { revisedPrompt } = readParams(r.params_json);
+    if (revisedPrompt !== "") ref["revised_prompt"] = revisedPrompt;
     return ref;
   });
-  const derniere = lignes[lignes.length - 1];
-  return [items, encore && derniere ? new FlottantPy(Number(derniere["created_at"])) : null, total];
+  const derniere = page[page.length - 1];
+  const cursor = encore && derniere !== undefined ? readCursor(derniere) : null;
+  return [items, cursor, total];
 }
 
 export async function countForUser(base: Executeur, userId: number): Promise<number> {
-  const r = await base.valeurs<[unknown]>("SELECT COUNT(*) FROM generated_images WHERE user_id=?", [
-    Math.trunc(userId),
-  ]);
-  return intPy(veritePy(r[0]?.[0]) ? r[0]?.[0] : 0);
+  return readCount(
+    await base.get("SELECT COUNT(*) AS n FROM generated_images WHERE user_id=?", [Math.trunc(userId)]),
+  );
 }
 
 /** `[(secondes de calcul, mégapixels du lot)]` des derniers lots du même modèle à ce nombre d'étapes, tous comptes confondus. */
@@ -413,30 +398,31 @@ export async function recentTimings(
   steps: number,
   limit = 20,
 ): Promise<[number, number][]> {
-  const lignes = await base.all<{ duration_s: unknown; megapixels: unknown }>(
+  const lignes = await base.all(
     "SELECT duration_s, megapixels FROM generated_images " +
       "WHERE model=? AND steps=? AND duration_s IS NOT NULL AND megapixels > 0 " +
       "ORDER BY created_at DESC LIMIT ?",
     [model || "", Math.trunc(steps || 0), Math.trunc(limit)],
   );
-  return lignes
-    .filter((r) => veritePy(r.duration_s) && Number(r.duration_s) > 0)
-    .map((r) => [Number(r.duration_s), Number(r.megapixels)]);
+  return readTimingRows(lignes)
+    .filter((r) => r.duration_s > 0)
+    .map((r) => [r.duration_s, r.megapixels]);
 }
 
-async function auDelaDeLaRetention(tx: Executeur, keep: number): Promise<LigneVieille[]> {
-  const out: LigneVieille[] = [];
-  const comptes = await tx.valeurs<[unknown]>(
-    "SELECT user_id FROM generated_images GROUP BY user_id HAVING COUNT(*) > ?",
-    [keep],
+async function auDelaDeLaRetention(tx: Executeur, keep: number): Promise<StaleRow[]> {
+  const out: StaleRow[] = [];
+  const comptes = readUserIdRows(
+    await tx.all("SELECT user_id FROM generated_images GROUP BY user_id HAVING COUNT(*) > ?", [keep]),
   );
-  for (const [uid] of comptes)
+  for (const uid of comptes)
     out.push(
-      ...(await tx.all<LigneVieille>(
-        "SELECT id, rel_path, thumb_rel_path FROM generated_images WHERE user_id=? " +
-          `ORDER BY created_at DESC LIMIT ${noLimit(tx.dialecte)} OFFSET ?`,
-        [intPy(uid), keep],
-      )),
+      ...readStaleRows(
+        await tx.all(
+          "SELECT id, rel_path, thumb_rel_path FROM generated_images WHERE user_id=? " +
+            `ORDER BY created_at DESC LIMIT ${noLimit(tx.dialecte)} OFFSET ?`,
+          [uid, keep],
+        ),
+      ),
     );
   return out;
 }
@@ -450,40 +436,43 @@ export async function sweepOrphans(
   const keep = options.keep ?? getImageConfig().keep_per_user;
   let n = 0;
   const [vieilles, connus, comptes] = await base.transaction(async (tx) => {
-    const old = await tx.all<LigneVieille>(
-      "SELECT id, rel_path, thumb_rel_path FROM generated_images g " +
-        "WHERE chat_id IS NOT NULL AND created_at < ? AND NOT EXISTS " +
-        "(SELECT 1 FROM chats c WHERE c.id=g.chat_id AND c.user_id=g.user_id)",
-      [maintenant - ORPHAN_GRACE_S],
+    const old = readStaleRows(
+      await tx.all(
+        "SELECT id, rel_path, thumb_rel_path FROM generated_images g " +
+          "WHERE chat_id IS NOT NULL AND created_at < ? AND NOT EXISTS " +
+          "(SELECT 1 FROM chats c WHERE c.id=g.chat_id AND c.user_id=g.user_id)",
+        [maintenant - ORPHAN_GRACE_S],
+      ),
     );
     old.push(
-      ...(await tx.all<LigneVieille>(
-        "SELECT id, rel_path, thumb_rel_path FROM generated_images WHERE chat_id IS NULL AND created_at < ?",
-        [maintenant - EPHEMERAL_TTL_S],
-      )),
+      ...readStaleRows(
+        await tx.all(
+          "SELECT id, rel_path, thumb_rel_path FROM generated_images WHERE chat_id IS NULL AND created_at < ?",
+          [maintenant - EPHEMERAL_TTL_S],
+        ),
+      ),
     );
-    for (const r of await tx.all<LigneVieille>(
-      "SELECT id, rel_path, thumb_rel_path FROM generated_images WHERE created_at < ?",
-      [maintenant - MISSING_GRACE_S],
+    for (const r of readStaleRows(
+      await tx.all("SELECT id, rel_path, thumb_rel_path FROM generated_images WHERE created_at < ?", [
+        maintenant - MISSING_GRACE_S,
+      ]),
     )) {
-      const p = absolu(strPy(r.rel_path));
+      const p = absolu(r.rel_path);
       if (!(p !== null && estFichier(p))) old.push(r);
     }
-    old.push(...(await auDelaDeLaRetention(tx, maxPy(1, intPy(keep)))));
+    old.push(...(await auDelaDeLaRetention(tx, Math.max(1, Math.trunc(keep)))));
     if (old.length > 0)
       await supprimerIds(
         tx,
         old.map((r) => r.id),
       );
-    const known = new Set<string>();
-    for (const r of await tx.all<{ rel_path: unknown; thumb_rel_path: unknown }>(
-      "SELECT rel_path, thumb_rel_path FROM generated_images",
-    ))
-      for (const x of [r.rel_path, r.thumb_rel_path]) if (veritePy(x)) known.add(strPy(x));
-    const users = new Set((await tx.valeurs<[unknown]>("SELECT id FROM users")).map(([id]) => intPy(id)));
+    const known = new Set(
+      readKnownPaths(await tx.all("SELECT rel_path, thumb_rel_path FROM generated_images")),
+    );
+    const users = new Set(readIdRows(await tx.all("SELECT id FROM users")));
     return [old, known, users] as const;
   });
-  const uniques = new Map<string, LigneVieille>();
+  const uniques = new Map<string, StaleRow>();
   for (const r of vieilles) uniques.set(r.id, r);
   effacer([...uniques.values()].flatMap((r) => [r.rel_path, r.thumb_rel_path]));
   n += uniques.size;
@@ -491,14 +480,8 @@ export async function sweepOrphans(
   if (!estDossier(racine)) return n;
   for (const nom of readdirSync(racine)) {
     const d = pyJoin(racine, nom);
-    if (!estDossier(d) || !estChiffresPy(nom)) continue;
-    let uid: number;
-    try {
-      uid = intPy(nom);
-    } catch {
-      continue;
-    }
-    if (!comptes.has(uid)) {
+    if (!estDossier(d) || !/^[0-9]+$/.test(nom)) continue;
+    if (!comptes.has(Number(nom))) {
       await rmtree(d, true);
       n += 1;
       continue;

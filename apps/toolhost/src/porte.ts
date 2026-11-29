@@ -3,7 +3,7 @@
 import { AsyncResource } from "node:async_hooks";
 
 import { ipDuClient } from "@elpis/auth";
-import { lowerPy, lstripPy, pyJsonDumps, rstripPy, stripPy } from "@elpis/commun";
+import { trimEndChars, trimStartChars } from "@elpis/common";
 import { cheminDecode, premierEntete } from "@elpis/http";
 import { FAMILY_NAMES, originAllowed } from "@elpis/mcp";
 import {
@@ -13,8 +13,8 @@ import {
   IDENTITY_HEADER,
   texteBorne,
   verify,
-} from "@elpis/securite";
-import type { Identity } from "@elpis/securite";
+} from "@elpis/security";
+import type { Identity } from "@elpis/security";
 import type { FastifyInstance, FastifyReply, FastifyRequest, HookHandlerDoneFunction } from "fastify";
 
 declare module "fastify" {
@@ -40,9 +40,9 @@ export interface ReglagesPorte {
 /** `bearer_matches` : `Bearer <jeton>` (casse du schéma libre, blancs retirés) comparé à temps constant ; texte non ASCII d'un côté ou de l'autre : jamais égal (Python : 500). */
 export function bearerMatches(autorisation: string | undefined, jeton: string): boolean {
   if (!jeton || !estAscii(jeton)) return false;
-  const auth = stripPy(autorisation ?? "");
+  const auth = (autorisation ?? "").trim();
   if (!auth.toLowerCase().startsWith("bearer ")) return false;
-  const recuTexte = stripPy(auth.slice(7));
+  const recuTexte = auth.slice(7).trim();
   if (!estAscii(recuTexte)) return false;
   const recu = Buffer.from(recuTexte, "latin1");
   const attendu = Buffer.from(jeton, "latin1");
@@ -53,21 +53,21 @@ export function estAscii(texte: string): boolean {
   return [...texte].every((c) => c.charCodeAt(0) < 0x80);
 }
 
-/** Réponse de refus comme `_reject` : `json.dumps` (UTF-8 brut), `WWW-Authenticate: Bearer` sur un 401. */
+/** Refusal reply `{"detail"}` as compact JSON in UTF-8, with `WWW-Authenticate: Bearer` on a 401. */
 function rejeter(reponse: FastifyReply, statut: number, detail: string): FastifyReply {
   if (statut === 401) void reponse.header("www-authenticate", "Bearer");
   return reponse
     .code(statut)
     .type("application/json; charset=utf-8")
-    .send(pyJsonDumps({ detail }, { ensureAscii: false }));
+    .send(JSON.stringify({ detail }));
 }
 
-/** 403 `{"error"}` (McpGateASGI) ou 404 `{"error"}` (FamilyScopeASGI), écrits comme `json.dumps`. */
+/** 403 `{"error"}` (origin refused) or 404 `{"error"}` (unknown family), as compact JSON. */
 function refusMcp(reponse: FastifyReply, statut: number, erreur: string): FastifyReply {
   return reponse
     .code(statut)
     .type("application/json; charset=utf-8")
-    .send(pyJsonDumps({ error: erreur }, { ensureAscii: false }));
+    .send(JSON.stringify({ error: erreur }));
 }
 
 /** Ce que le montage `/` du service MCP répond à un chemin sans route : 404 en texte. */
@@ -79,7 +79,7 @@ export function introuvable(reponse: FastifyReply): FastifyReply {
 function segmentFamille(chemin: string): string | undefined {
   for (const base of [HTTP_MOUNT_PATH, SSE_MOUNT_PATH]) {
     if (!chemin.startsWith(base + "/")) continue;
-    return lowerPy(lstripPy(rstripPy(chemin.slice(base.length + 1), "/"), "/")) || undefined;
+    return trimStartChars(trimEndChars(chemin.slice(base.length + 1), "/"), "/").toLowerCase() || undefined;
   }
   return undefined;
 }

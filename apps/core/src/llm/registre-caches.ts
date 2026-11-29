@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/registre-caches.ts — registres d'invalidation des caches du moteur (module feuille : chaque cache s'y inscrit à son chargement, sans import croisé). */
 
+import { warnThrottled } from "@elpis/common";
+
 const globales = new Map<string, () => number>();
 const auChangement = new Map<string, () => void>();
 
@@ -20,7 +22,8 @@ export function viderInscrit(cleResume: string): number {
   if (rappel === undefined) return 0;
   try {
     return rappel();
-  } catch {
+  } catch (e) {
+    warnThrottled(`[llm] cache size callback ${cleResume} failed`, e);
     return 0;
   }
 }
@@ -29,8 +32,8 @@ export function viderAuChangement(): void {
   for (const rappel of auChangement.values()) {
     try {
       rappel();
-    } catch {
-      // un cache en échec ne bloque pas les autres
+    } catch (e) {
+      warnThrottled("[llm] cache reset callback failed", e);
     }
   }
 }

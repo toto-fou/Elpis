@@ -1,0 +1,45 @@
+# 3.1 commun → common
+8d443db49696e890af0565d99424e58f5c1f0f56
+
+# 3.2 securite → security
+7d603adadb59ae99b37254fe7b5168f01b80723a
+
+# 3.3 bac → sandbox
+2f2c18a344480951e8af127a5fdce3f9f00b1f53
+
+# 3.4 outils-mcp → mcp-tools
+800e0f45d21a66b2174ecb56231adad26767e20c
+
+# 3.5 verrous → locks
+1656bd2497c65d18541f515d3aeb06ebfd40d294
+
+# 3.6 navigateur → browser
+4c1b56b4feb42c911ec11984b212477ad8b3faba
+
+# 3.11 toolhost bac,fichiers → sandbox,files
+4def44114e78c6cfc7ee26e56d2fb37021067ad5
+# 3.12 frontend feature folders (reglages, modeles, mascotte, racine, communs)
+73a2e0981162623852cb8d5c16156837eef41ff9
+# 3.13 frontend chat sub-folders
+168361c0210fb6926b8443f48b13dc3bcac36962
+# 3.7 core: boucle/tour/contexte/outils/llm → English
+b633f88d76ceeac49c42520d991e792f0303a993
+
+# 3.8 core: chats/memoire/graphiques/voix/evenements/relais → English
+0b2b79383c9fc79da7c9713f2f52cc64dc06b324
+
+# 3.9 core: comptes/identite/apparence/journal-securite/administration → English
+5f38def547afdadd6a2f5fc74f6b7202c045c72c
+
+# 3.10 core: exploitation/observabilite/interface + familles/* → feature folders
+236c3a8831c6eec74d418aa65e27cc4e138bfd1f
+# 3.19 frontend voix → voice, core observability/fournisseurs → providers
+32ce15447701f296076403e9ebf944aaf17cf183
+# 3.20 packages/fichiers folded into apps/toolhost/src/files
+53bd011521a5cb2e7c9f841eb3d191e6684fa7fc
+# 3.17 browser-service, office and sandbox-agent moved under services/
+2759fb957e747c50502fc7b1648038249101c136
+# 3.18 shipped skills and system prompts → apps/core (English skill folder names)
+4f56274901e97d2bf636a1c0ef0035dcf495a426
+# 3.19 frontend/ moved to apps/frontend/
+2d9a35eb8a58cd6d52f397c77bb25d7ac272c2cb

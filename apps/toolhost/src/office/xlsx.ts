@@ -1,26 +1,12 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/office/xlsx.ts — classeur .xlsx lu en flux (sandbox/office_xlsx.py) : feuilles, `<dimension>`, chaînes partagées, formats, valeurs « telles qu'affichées ». */
-import {
-  arrondiEntierPy,
-  ErreurPython,
-  estChiffresPy,
-  fixePy,
-  floatPy,
-  intPy,
-  journalDe,
-  lowerPy,
-  pyJoin,
-  pyParent,
-  pyPath,
-  reprFlottant,
-  stripPy,
-} from "@elpis/commun";
+import { arrondiEntierPy, fixedText, journalDe, pyJoin, pyParent, pyPath, reprFlottant } from "@elpis/common";
 
 import type { ArchiveOffice, FluxMembre } from "./archive";
+import { decimalNumber, wholeNumber } from "./ooxml-numbers";
 import { AnalyseurXml, ErreurXml, nomLocal, parcourir } from "./xml";
 import type { ElementXml } from "./xml";
 
-export const NS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}";
 export const NS_REL = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}";
 export const SST_MAX_ITEMS = 2_000_000;
 export const SST_MAX_CHARS = 64 * 1024 * 1024;
@@ -69,6 +55,11 @@ const EPOQUE_1904 = 695_056;
 const ORDINAL_1970 = 719_163;
 const ORDINAL_MAX = 3_652_059;
 const log = journalDe("office");
+
+/** A number a cell holds that has no integer or date form (not finite, or beyond the day range); the cell is then shown as written. */
+class SpreadsheetNumberError extends Error {
+  override name = "SpreadsheetNumberError";
+}
 
 /** `XlsxError` : classeur illisible (partie absente, entités refusées). */
 export class ErreurXlsx extends Error {
@@ -213,7 +204,7 @@ export async function sheets(zf: ArchiveOffice): Promise<Feuille[]> {
   for (const node of parcourir(racine)) {
     const nom = nomLocal(node.tag);
     if (nom === "workbookPr") {
-      date1904 = ["1", "true"].includes(lowerPy(node.attrib.get("date1904") ?? "false"));
+      date1904 = ["1", "true"].includes((node.attrib.get("date1904") ?? "false").toLowerCase());
       continue;
     }
     if (nom !== "sheet") continue;
@@ -241,11 +232,11 @@ export function colIndex(lettres: string): number {
   return Math.max(0, n - 1);
 }
 
-/** `_col_of` : colonne d'une référence `B7` (préfixe avant le premier chiffre au sens de `isdigit`). */
+/** `_col_of` : colonne d'une référence `B7` (préfixe avant le premier chiffre ASCII). */
 export function colOf(ref: string): number {
   let lettres = "";
   for (const c of ref) {
-    if (estChiffresPy(c)) break;
+    if (c >= "0" && c <= "9") break;
     lettres += c;
   }
   let col = COLONNES.get(lettres);
@@ -264,15 +255,7 @@ export function splitRef(ref: string): [number, number] {
   while (i < cps.length && /^\p{L}$/u.test(cps[i] as string)) i++;
   const col = i ? colOf(ref) : 0;
   const reste = cps.slice(i).join("");
-  let row = 0;
-  if (reste) {
-    try {
-      row = intPy(reste);
-    } catch (e) {
-      if (!(e instanceof ErreurPython && e.type === "ValueError")) throw e;
-    }
-  }
-  return [col, row];
+  return [col, wholeNumber(reste) ?? 0];
 }
 
 /** `dimension` : (lignes, colonnes) de `<dimension>`, lu dans les 16 premiers Kio ; `null` sans lui. */
@@ -352,7 +335,8 @@ async function* iterparse(f: FluxPrefixe, garder: (el: ElementXml) => boolean): 
       erreur = e;
     }
     while (file.length) yield file.shift() as ElementXml;
-    if (erreur !== null) throw erreur;
+    if (erreur !== null)
+      throw erreur instanceof Error ? erreur : new Error(String(erreur), { cause: erreur });
     if (!bloc.length) return;
   }
 }
@@ -401,23 +385,14 @@ export async function numberFormats(zf: ArchiveOffice): Promise<string[]> {
   const custom = new Map<number, string>();
   for (const fmt of parcourir(racine)) {
     if (nomLocal(fmt.tag) !== "numFmt") continue;
-    try {
-      custom.set(intPy(fmt.attrib.get("numFmtId") ?? "-1"), fmt.attrib.get("formatCode") ?? "");
-    } catch (e) {
-      if (!(e instanceof ErreurPython)) throw e;
-    }
+    const id = wholeNumber(fmt.attrib.get("numFmtId") ?? "-1");
+    if (id !== null) custom.set(id, fmt.attrib.get("formatCode") ?? "");
   }
   for (const xfs of parcourir(racine)) {
     if (nomLocal(xfs.tag) !== "cellXfs") continue;
     for (const xf of xfs.children) {
       if (nomLocal(xf.tag) !== "xf") continue;
-      let fid: number;
-      try {
-        fid = intPy(xf.attrib.get("numFmtId") ?? "0");
-      } catch (e) {
-        if (!(e instanceof ErreurPython)) throw e;
-        fid = 0;
-      }
+      const fid = wholeNumber(xf.attrib.get("numFmtId") ?? "0") ?? 0;
       codes.push(custom.get(fid) ?? BUILTIN_CODES.get(fid) ?? "General");
       if (codes.length >= STYLES_MAX_XF) break;
     }
@@ -477,8 +452,8 @@ export class Format {
 
   constructor(code: string) {
     this.code = code || "General";
-    const corps = stripPy(stripSections(this.code));
-    const low = lowerPy(corps);
+    const corps = stripSections(this.code).trim();
+    const low = corps.toLowerCase();
     this.general = !corps || corps === "General" || corps === "@";
     this.isDate = isDateFormat(this.code);
     this.elapsed = low.includes("[h]");
@@ -502,11 +477,9 @@ export function compileFormats(codes: readonly string[]): Format[] {
   });
 }
 
-/** `int(x)` exact d'un flottant fini (sinon ValueError / OverflowError). */
+/** Exact integer of a finite float; a non-finite one is refused. */
 function entierExact(x: number): bigint {
-  if (Number.isNaN(x)) throw new ErreurPython("ValueError", "cannot convert float NaN to integer");
-  if (!Number.isFinite(x))
-    throw new ErreurPython("OverflowError", "cannot convert float infinity to integer");
+  if (!Number.isFinite(x)) throw new SpreadsheetNumberError(`cannot convert ${x} to an integer`);
   return BigInt(Math.trunc(x));
 }
 
@@ -525,7 +498,7 @@ export function fmtNumber(valeur: number, fmt: Format): string {
   }
   let v = valeur;
   if (fmt.percent) v *= 100.0;
-  let s = fixePy(v, fmt.decimals);
+  let s = fixedText(v, fmt.decimals);
   if (fmt.thousands && Number.isFinite(v)) {
     const signe = s.startsWith("-") ? "-" : "";
     const corps = signe ? s.slice(1) : s;
@@ -544,7 +517,6 @@ function modf(x: number): [number, number] {
 
 /** Microsecondes de `timedelta(days=x)` (C : partie entière exacte, fraction en double, reste arrondi au pair). */
 export function microsDeJours(jours: number): bigint {
-  if (Number.isNaN(jours)) throw new ErreurPython("ValueError", "cannot convert float NaN to integer");
   const [frac, ent] = modf(jours);
   let x = entierExact(ent) * US_JOUR;
   if (frac !== 0) {
@@ -562,7 +534,7 @@ export function microsDeJours(jours: number): bigint {
   }
   const j = x >= 0n ? x / US_JOUR : -((-x + US_JOUR - 1n) / US_JOUR);
   if (j > 999_999_999n || j < -999_999_999n)
-    throw new ErreurPython("OverflowError", "days must have magnitude <= 999999999");
+    throw new SpreadsheetNumberError("days must have magnitude <= 999999999");
   return x;
 }
 
@@ -580,8 +552,7 @@ export function fmtDate(serial: number, fmt: Format, date1904: boolean): string 
   try {
     us = microsDeJours(serial);
   } catch (e) {
-    if (e instanceof ErreurPython && (e.type === "OverflowError" || e.type === "ValueError"))
-      return fmtNumber(serial, GENERAL);
+    if (e instanceof SpreadsheetNumberError) return fmtNumber(serial, GENERAL);
     throw e;
   }
   const jourUs = us >= 0n ? us / US_JOUR : -((-us + US_JOUR - 1n) / US_JOUR);
@@ -608,15 +579,15 @@ export function formatValue(
   if (typeCellule === "s" || typeCellule === "str" || typeCellule === "inlineStr") return raw;
   if (typeCellule === "b") return ["0", "", "false", "FALSE"].includes(raw) ? "FAUX" : "VRAI";
   if (typeCellule === "e") return raw;
-  let valeur: number;
+  const valeur = decimalNumber(raw);
+  if (valeur === null) return raw;
+  const f = typeof fmt === "string" ? new Format(fmt) : fmt;
   try {
-    valeur = floatPy(raw);
+    return f.isDate ? fmtDate(valeur, f, date1904) : fmtNumber(valeur, f);
   } catch (e) {
-    if (e instanceof ErreurPython && (e.type === "ValueError" || e.type === "TypeError")) return raw;
+    if (e instanceof SpreadsheetNumberError) return raw;
     throw e;
   }
-  const f = typeof fmt === "string" ? new Format(fmt) : fmt;
-  return f.isDate ? fmtDate(valeur, f, date1904) : fmtNumber(valeur, f);
 }
 
 /** `_espace_du_flux` : espace de noms de la feuille, lu dans son en-tête. */
@@ -658,12 +629,7 @@ export async function* iterRows(
   const [tagRow, tagC, tagV, tagT] = [ns + "row", ns + "c", ns + "v", ns + "t"];
   try {
     for await (const el of iterparse(f, (e) => e.tag === tagRow)) {
-      let r = 0;
-      try {
-        r = intPy(el.attrib.get("r") || 0);
-      } catch (e) {
-        if (!(e instanceof ErreurPython)) throw e;
-      }
+      const r = wholeNumber(el.attrib.get("r") ?? "") ?? 0;
       const cells: string[] = [];
       let tronquee = false;
       for (const c of el.children) {
@@ -687,26 +653,14 @@ export async function* iterRows(
               break;
             }
           if (t === "s") {
-            let j: number;
-            try {
-              j = intPy(raw || 0);
-            } catch (e) {
-              if (!(e instanceof ErreurPython)) throw e;
-              j = -1;
-            }
+            const j = wholeNumber(raw ?? "") ?? -1;
             txt = j >= 0 && j < sst.length ? (sst[j] as string) : "";
           } else {
             const si = c.attrib.get("s");
             let fmt: Format;
             if (si === undefined) fmt = formats[0] ?? GENERAL;
             else {
-              let k: number;
-              try {
-                k = intPy(si);
-              } catch (e) {
-                if (!(e instanceof ErreurPython)) throw e;
-                k = 0;
-              }
+              const k = wholeNumber(si) ?? 0;
               fmt = k >= 0 && k < formats.length ? (formats[k] as Format) : GENERAL;
             }
             txt = formatValue(raw, t, fmt, date1904);

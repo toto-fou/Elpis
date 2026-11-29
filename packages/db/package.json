@@ -1,19 +1,20 @@
 {
   "name": "@elpis/db",
-  "version": "0.2.0",
+  "version": "0.0.0",
   "private": true,
   "type": "module",
   "license": "MIT",
-  "description": "Base de données du core : SQLite (better-sqlite3) et PostgreSQL (pg), dialectes, transactions",
+  "description": "Core database: SQLite (better-sqlite3) and PostgreSQL (pg), dialects, transactions",
   "exports": {
     ".": "./src/index.ts",
     "./test": "./src/test.ts"
   },
   "dependencies": {
-    "@elpis/commun": "0.2.0",
-    "@elpis/config": "0.2.0",
-    "@elpis/verrous": "0.2.0",
+    "@elpis/common": "*",
+    "@elpis/config": "*",
+    "@elpis/locks": "*",
     "better-sqlite3": "13.1.1",
-    "pg": "8.23.1"
+    "pg": "8.23.1",
+    "zod": "4.6.7"
   }
 }

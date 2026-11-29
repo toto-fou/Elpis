@@ -5,7 +5,7 @@ import type { Extension } from "@elpis/http";
 import type { FastifyInstance } from "fastify";
 
 import { famillesParDefaut } from "./familles";
-import { installerCompressionJson } from "./interface/compression";
+import { installerCompressionJson } from "./web/compression";
 import type { Journal } from "./journal";
 import type { ModeApp } from "./mode";
 import { verificationDuMode } from "./routes";

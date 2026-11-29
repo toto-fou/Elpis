@@ -1,0 +1,1 @@
+- Operations: a database file swap whose rollback fails now names the files left under their backup name; an unreadable folder in a backup is listed in the archive warnings instead of being skipped silently; a failing generations count no longer reads as zero; reload and maintenance loops stop only on cancellation and report other failures.

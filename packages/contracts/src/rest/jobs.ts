@@ -7,9 +7,6 @@ import { entier, horodatage } from "./commun";
 export const ETATS_JOB = ["starting", "running", "exited", "killed", "lost", "failed"] as const;
 export const schemaEtatJob = z.enum(ETATS_JOB);
 export type EtatJob = z.infer<typeof schemaEtatJob>;
-/** États d'un job qui compte dans les limites (lancé ou en cours de lancement). */
-export const ETATS_JOB_ACTIFS: readonly EtatJob[] = ["starting", "running"];
-
 /** `killed` ne réveille jamais ; `max_runtime` : tué par le core au plafond de durée. */
 export const DECLENCHEURS_JOB = [
   "exit",
@@ -24,8 +21,6 @@ export const DECLENCHEURS_JOB = [
   "max_runtime",
 ] as const;
 export const schemaDeclencheurJob = z.enum(DECLENCHEURS_JOB);
-export type DeclencheurJob = z.infer<typeof schemaDeclencheurJob>;
-
 /** État d'un sous-agent lancé en fond (`kind: "agent"`), tenu par le core : progression, consommation, issue. */
 export const schemaAgentFond = z.object({
   child_id: z.string(),
@@ -56,8 +51,6 @@ export const schemaAgentFond = z.object({
   /** Début du rapport (2 000 caractères au plus), secrets masqués. */
   result: z.string().optional(),
 });
-export type AgentFond = z.infer<typeof schemaAgentFond>;
-
 export const schemaResumeJob = z.object({
   id: z.string(),
   chat_id: z.string(),

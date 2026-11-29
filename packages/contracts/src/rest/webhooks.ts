@@ -4,8 +4,6 @@ import { z } from "zod";
 
 import { entier } from "./commun";
 
-/** Corps libre de l'émetteur (Gitea, GitHub…) : le secret passe par signature HMAC, en-tête ou `?token=`. */
-export const schemaCorpsWebhook = z.looseObject({});
 /** 202 : acceptée, filtrée, doublon, ignorée ou lancée (`run_id`). */
 export const schemaReponseWebhook = z.object({
   ok: z.literal(true),

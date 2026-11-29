@@ -2,18 +2,16 @@
 /** packages/skills/src/verrou.ts — verrou des écritures de skills : réentrant dans une même chaîne d'appels, exclusif dans le processus, puis `.skills_write.lock` (v1.1) entre processus, fail-open. */
 import { AsyncLocalStorage } from "node:async_hooks";
 
-import { lowerPy, stripPy } from "@elpis/commun";
 import { journal } from "@elpis/http";
 import { Verrou } from "@elpis/mcp";
-import { VerrouFichier, VerrouOccupe } from "@elpis/verrous";
-
-import { pyJoin, pyPath } from "./chemins";
+import { VerrouFichier, VerrouOccupe } from "@elpis/locks";
+import { pyJoin, pyPath } from "@elpis/config";
 
 /** Plafond d'attente du verrou de fichier sous contention avant fail-open. */
 export const VERROU_DELAI_S = 5.0;
 
 function verrouFichierActif(): boolean {
-  return !["0", "false", "no", ""].includes(lowerPy(stripPy(process.env["SKILLS_FILELOCK"] ?? "1")));
+  return !["0", "false", "no", ""].includes((process.env["SKILLS_FILELOCK"] ?? "1").trim().toLowerCase());
 }
 
 /** Deux niveaux : verrou du processus (réentrant par contexte asynchrone), verrou de fichier à la profondeur 0. */
@@ -77,6 +75,6 @@ export class VerrouEcritureSkills {
 
 /** Chemin du verrou : `SKILLS_LOCK_PATH`, sinon `<racine des skills globaux>/.skills_write.lock`. */
 export function cheminVerrouSkills(racineGlobale: () => string): string {
-  const surcharge = stripPy(process.env["SKILLS_LOCK_PATH"] ?? "");
+  const surcharge = (process.env["SKILLS_LOCK_PATH"] ?? "").trim();
   return surcharge ? pyPath(surcharge) : pyJoin(racineGlobale(), ".skills_write.lock");
 }

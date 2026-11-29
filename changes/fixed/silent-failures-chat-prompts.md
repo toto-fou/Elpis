@@ -1,0 +1,2 @@
+- Chat routes and system prompt: an unreadable prompt fragment, manifest or skill pack, and a failing stream revalidation or session-loss handler, are now logged once per minute instead of being swallowed; an unreadable request body still answers 400.
+- Chat stream: a session revalidation that keeps failing (more than three times in a row) now closes the stream as a lost session instead of keeping it open indefinitely.

@@ -1,11 +1,9 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/cache-modeles.ts — état des modèles du serveur intégré (sondé toutes les 10 s, diffusé s'il change) et crochets du bus d'événements. */
-import { comparePointsDeCode, pyJsonDumps } from "@elpis/commun";
+import { comparePointsDeCode, estDict, warnThrottled } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 
 import { journal } from "../journal";
-import { estDict } from "../python";
-import type { Dict } from "../python";
-import { getPy } from "./dict-py";
 import { BUILTIN_KEY } from "./moteurs";
 import { accesMoteurs, diffusion } from "./ports";
 import { getLlmHealth, getRemoteModelsWithStatus } from "./sante";
@@ -37,24 +35,21 @@ export async function refreshModelCache(): Promise<void> {
     const nouveau: Dict = {
       models: ids,
       models_with_status: modeles,
-      models_loaded: getPy(sante, "models_loaded", []),
-      kv_cache: getPy(sante, "kv_cache", {}),
-      server_reachable: getPy(sante, "server_reachable", false),
-      status: getPy(sante, "status", "unreachable"),
-      props: getPy(sante, "props", {}),
-      moteur: getPy(sante, "moteur", null),
-      charge: getPy(sante, "charge", null),
+      models_loaded: sante["models_loaded"] ?? [],
+      kv_cache: sante["kv_cache"] ?? {},
+      server_reachable: sante["server_reachable"] ?? false,
+      status: sante["status"] ?? "unreachable",
+      props: sante["props"] ?? {},
+      moteur: sante["moteur"] ?? null,
+      charge: sante["charge"] ?? null,
     };
     for (const cle of ["moteur", "charge"]) if (nouveau[cle] === null) Reflect.deleteProperty(nouveau, cle);
-    const nouvelle = pyJsonDumps(
-      {
-        ids: triable(ids),
-        loaded: triable([...charges]),
-        status: getPy(sante, "status", ""),
-        kv_pct: getPy(getPy(sante, "kv_cache", {}), "pct", 0),
-      },
-      { sortKeys: true },
-    );
+    const nouvelle = JSON.stringify({
+      ids: triable(ids),
+      kv_pct: estDict(sante["kv_cache"]) ? (sante["kv_cache"]["pct"] ?? 0) : 0,
+      loaded: triable([...charges]),
+      status: sante["status"] ?? "",
+    });
     Object.assign(modelCache, nouveau);
     if (nouvelle !== empreinte) {
       empreinte = nouvelle;
@@ -118,12 +113,13 @@ export function rafraichirModeles(): void {
   void refreshModelCache();
 }
 
-/** Crochet du bus : `model_status` ne part que vers les comptes qui voient le serveur intégré (ouvert en cas de doute). */
+/** Crochet du bus : `model_status` ne part que vers les comptes qui voient le serveur intégré (refusé en cas de doute). */
 export function peutVoirModeles(uid: number): boolean {
   try {
     return Boolean(accesMoteurs().peutUtiliserMoteur(uid, BUILTIN_KEY));
-  } catch {
-    return true;
+  } catch (e) {
+    warnThrottled("[llm] model_status audience check failed, denying", e);
+    return false;
   }
 }
 

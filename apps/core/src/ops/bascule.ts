@@ -4,29 +4,29 @@ import { existsSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import {
+  bestEffort,
   ecrireSecret,
-  intPy,
+  integerFromText,
+  isErrno,
   modePartage,
-  pyJsonDumps,
-  pyJsonLoads,
-  stripPy,
-  strPy,
-  veritePy,
-} from "@elpis/commun";
+  trimWhiteSpace,
+  warnThrottled,
+} from "@elpis/common";
 import {
   config,
   CONFIG_ILLISIBLE,
-  configView,
+  configFile,
   DB_BACKENDS_RETIRED,
   lireConfigDisque,
-  readConfigJson,
   sousVerrouConfigJson,
   writeConfigJson,
   writeTextAtomic,
 } from "@elpis/config";
+import { parseMaintenanceFlag } from "@elpis/db";
+import type { MaintenanceFlag } from "@elpis/db";
 import type { FastifyInstance } from "fastify";
 
-import { lireConfigPy } from "./config-py";
+import { lireConfigPourEcrire } from "../admin/aides";
 import type { Journal } from "../journal";
 import { activeGenerations } from "./redemarrage";
 import type { SourceGenerations } from "./redemarrage";
@@ -57,63 +57,45 @@ function estDict(v: unknown): v is Dict {
   return v !== null && typeof v === "object" && !Array.isArray(v);
 }
 
-function get(d: unknown, cle: string): unknown {
-  return estDict(d) && Object.hasOwn(d, cle) ? d[cle] : undefined;
-}
-
-/** `int(x or 0)` ; une valeur illisible vaut 0 comme les `except (TypeError, ValueError)` du Python. */
-function entier(v: unknown): number {
-  try {
-    return intPy(veritePy(v) ? v : 0);
-  } catch {
-    return 0;
-  }
-}
-
-/** `int(x or 0)` sans repli : une génération illisible lève (500) comme en Python. */
-function entierStrict(v: unknown): number {
-  return intPy(veritePy(v) ? v : 0);
+/** `database.generation` of the raw config.json before it is incremented: absent or null is 0, an integer or integer text is itself, anything else raises (a lower generation must never be published). */
+function storedGeneration(v: unknown): number {
+  if (v === undefined || v === null) return 0;
+  const n = typeof v === "string" ? integerFromText(v) : v;
+  if (typeof n === "number" && Number.isSafeInteger(n)) return n;
+  throw new Error("database.generation is not an integer");
 }
 
 export function processGeneration(): number {
-  return entier(config.DB_GENERATION);
+  return config.DB_GENERATION;
 }
 
 /** Génération publiée dans config.json. */
 export function currentGeneration(): number {
-  return entier(get(get(configView(), "database") ?? {}, "generation"));
+  return configFile().database.generation;
 }
 
-/** Drapeau de maintenance : `null` absent, `{}` présent mais illisible. */
-export function lireDrapeau(): Dict | null {
+/** Maintenance flag: `null` when absent; a flag that cannot be read has generation 0 and is not published. */
+export function lireDrapeau(): MaintenanceFlag | null {
   let brut: string;
   try {
     brut = readFileSync(cheminDrapeau(), "utf-8");
   } catch (e) {
-    if ((e as { code?: unknown }).code === "ENOENT") return null;
-    return {};
+    if (isErrno(e, "ENOENT")) return null;
+    warnThrottled("[db-switch] maintenance flag unreadable", e);
+    return parseMaintenanceFlag(null);
   }
-  try {
-    const d = pyJsonLoads(brut, { mode: "natif" });
-    return estDict(d) ? d : {};
-  } catch {
-    return {};
-  }
-}
-
-export function publishedGeneration(): number {
-  const d = lireDrapeau() ?? {};
-  return veritePy(get(d, "published")) ? entier(get(d, "generation")) : 0;
+  const d = bestEffort("[db-switch] parse maintenance flag", (): unknown => JSON.parse(brut));
+  return parseMaintenanceFlag(d);
 }
 
 /** Vrai pour un process d'une génération antérieure à une bascule en cours (tâche vivante) ou publiée ; un drapeau orphelin n'est plus écouté. */
 export function maintenanceActive(): boolean {
   const d = lireDrapeau();
   if (d === null) return false;
-  const cible = entier(get(d, "generation"));
+  const cible = d.generation;
   if (!cible) return enCours();
   if (processGeneration() >= cible) return false;
-  return veritePy(get(d, "published")) || currentGeneration() >= cible || enCours();
+  return d.published || currentGeneration() >= cible || enCours();
 }
 
 /** `MaintenanceASGI` : 503 sur les requêtes qui écrivent pendant une bascule (hors base, authentification et canal interne), état relu au plus une fois par seconde. */
@@ -132,31 +114,33 @@ export function installerMaintenance(
     }
     if (!actif) return;
     let chemin = (requete.raw.url ?? requete.url).split("?")[0] ?? "";
-    try {
-      chemin = decodeURIComponent(chemin);
-    } catch {
-      // chemin mal encodé : comparé tel quel
-    }
+    chemin =
+      bestEffort(
+        "[db-switch] decode request path",
+        () => decodeURIComponent(chemin),
+        (e) => e instanceof URIError,
+      ) ?? chemin;
     if (ALLOWED_PREFIXES.some((p) => chemin.startsWith(p))) return;
     return reponse
       .code(503)
       .headers({ "content-type": "application/json", "retry-after": "30" })
-      .send(pyJsonDumps({ detail: "Base de données en cours de bascule — réessayer dans un instant." }));
+      .send(JSON.stringify({ detail: "Base de données en cours de bascule — réessayer dans un instant." }));
   });
 }
 
 function lireJob(): Dict {
-  try {
-    const st = pyJsonLoads(readFileSync(cheminJob(), "utf-8"), { mode: "natif" });
-    return estDict(st) ? st : { state: "idle" };
-  } catch {
-    return { state: "idle" };
-  }
+  const st = bestEffort(
+    "[db-switch] read job state",
+    (): unknown => JSON.parse(readFileSync(cheminJob(), "utf-8")),
+    (e) => isErrno(e, "ENOENT"),
+  );
+  return estDict(st) ? st : { state: "idle" };
 }
 
 function pidVivant(pid: unknown): boolean {
   try {
-    process.kill(intPy(pid), 0);
+    if (typeof pid !== "number" || !Number.isSafeInteger(pid) || pid <= 0) return false;
+    process.kill(pid, 0);
     return true;
   } catch (e) {
     return (e as { code?: unknown }).code === "EPERM";
@@ -187,7 +171,7 @@ function ecrireJob(champs: Dict): void {
   const cur = lireJob();
   for (const [k, v] of Object.entries(champs)) cur[k] = v;
   cur["updated_at"] = Date.now() / 1000;
-  writeTextAtomic(cheminJob(), pyJsonDumps(cur, { ensureAscii: false }));
+  writeTextAtomic(cheminJob(), JSON.stringify(cur));
 }
 
 function enCours(): boolean {
@@ -205,13 +189,15 @@ export function savePassword(motDePasse: string, pending = false): void {
 
 /** Mot de passe de la cible enregistrée sans bascule (aucun pour un moteur retiré), ou "". */
 export function pendingPassword(): string {
-  const pending = get(get(readConfigJson(), "database") ?? {}, "pending") ?? {};
-  if (DB_BACKENDS_RETIRED.includes(stripPy(strPy(get(pending, "backend") || "")).toLowerCase())) return "";
-  try {
-    return stripPy(readFileSync(cheminMotDePasse(true), "utf-8"));
-  } catch {
+  if (DB_BACKENDS_RETIRED.includes(trimWhiteSpace(configFile().database.pending.backend).toLowerCase()))
     return "";
-  }
+  return (
+    bestEffort(
+      "[db-switch] read pending password file",
+      () => readFileSync(cheminMotDePasse(true), "utf-8").trim(),
+      (e) => isErrno(e, "ENOENT"),
+    ) ?? ""
+  );
 }
 
 function section(cfg: Dict): Dict {
@@ -224,26 +210,28 @@ function section(cfg: Dict): Dict {
 /** Section `database` de config.json ; rend la génération publiée. Sans bascule, la cible est rangée à part (`pending`). */
 export async function writeDatabaseConfig(cible: Dict, bascule: boolean): Promise<number> {
   return sousVerrouConfigJson(() => {
-    const cfg = lireConfigPy();
+    const cfg = lireConfigPourEcrire();
     const db = section(cfg);
     const vide = (v: unknown): boolean => v === undefined || v === null || v === "";
     if (!bascule) {
       const pending: Dict = { backend: cible["backend"] };
       for (const k of CONN_KEYS) if (!vide(cible[k])) pending[k] = cible[k];
       db["pending"] = pending;
-      if (veritePy(cible["password"])) savePassword(String(cible["password"]), true);
+      if (typeof cible["password"] === "string" && cible["password"] !== "")
+        savePassword(cible["password"], true);
       writeConfigJson(cfg);
-      return entierStrict(db["generation"]);
+      return storedGeneration(db["generation"]);
     }
     if (cible["backend"] !== "sqlite") {
       for (const k of CONN_KEYS) if (!vide(cible[k])) db[k] = cible[k];
-      const motDePasse = (veritePy(cible["password"]) ? String(cible["password"]) : "") || pendingPassword();
+      const motDePasse =
+        (typeof cible["password"] === "string" ? cible["password"] : "") || pendingPassword();
       if (motDePasse) savePassword(motDePasse);
       delete db["pending"];
       rmSync(cheminMotDePasse(true), { force: true });
     }
     db["backend"] = cible["backend"];
-    const generation = entierStrict(db["generation"]) + 1;
+    const generation = storedGeneration(db["generation"]) + 1;
     db["generation"] = generation;
     writeConfigJson(cfg);
     return generation;
@@ -331,13 +319,20 @@ export function echangerFichiers(e: { live: string; fresh: string; bak: string }
     }
     renameSync(e.fresh, e.live);
   } catch (x) {
+    const restes: string[] = [];
     for (const [de, vers] of faits.reverse()) {
       try {
         renameSync(vers, de);
-      } catch {
-        // l'ancienne base reste sous son nom .bak-
+      } catch (r) {
+        warnThrottled("[db-switch] swap rollback rename failed", r);
+        restes.push(vers);
       }
     }
+    if (restes.length > 0)
+      throw new Error(
+        `échange de fichiers interrompu et retour arrière incomplet : à remettre sous leur nom d'origine : ${restes.join(", ")}`,
+        { cause: x },
+      );
     throw x;
   }
 }
@@ -348,7 +343,7 @@ async function executer(kind: string, cible: Cible & Dict, dep: DependancesBascu
   let echange: { live: string; fresh: string; bak: string } | null = null;
   let cibleEffective: Cible & Dict = cible;
   try {
-    writeTextAtomic(cheminDrapeau(), pyJsonDumps({ generation: nouvelle, since: Date.now() / 1000 }));
+    writeTextAtomic(cheminDrapeau(), JSON.stringify({ generation: nouvelle, since: Date.now() / 1000 }));
     await attendreGenerations(dep.pauseGenerationsMs ?? 2_000, dep.generations ?? activeGenerations);
     const source = cibleActive();
     if (kind === "sqlite") {
@@ -375,7 +370,7 @@ async function executer(kind: string, cible: Cible & Dict, dep: DependancesBascu
     await writeDatabaseConfig(cibleEffective, true);
     writeTextAtomic(
       cheminDrapeau(),
-      pyJsonDumps({ generation: nouvelle, since: Date.now() / 1000, published: true }),
+      JSON.stringify({ generation: nouvelle, since: Date.now() / 1000, published: true }),
     );
     ecrireJob({ state: "done", step: "rechargement", finished_at: Date.now() / 1000 });
     const decrit =

@@ -1,0 +1,2 @@
+- SSO: swallowed failures are narrowed and traced (client closes, stored JSON, token sealing, authorization URL, external session write, certificate identity check); logs carry a label and the error name only, never tokens or claims.
+- SSO: an unknown `auth.local.mode` value reads as the restrictive mode (admins) with a warning, and a failed OAuth access revocation while linking an identity is logged and stops the link instead of being ignored.

@@ -1,0 +1,1 @@
+- The host-side files and Git client moves from `packages/fichiers` into `apps/toolhost/src/files`; the Git rule helpers the core uses move to `@elpis/sandbox/shared`.

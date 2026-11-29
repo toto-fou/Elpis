@@ -1,0 +1,100 @@
+/* =========================================================================
+   Boutons d'action des blocs de code — groupe FLOTTANT collé en haut à droite
+   (.copy-sticky), qui SUIT le scroll en restant DANS le bloc de code associé.
+   Contient [Aperçu] (HTML) + [Copier] côte à côte, dans un même flex → jamais
+   de chevauchement. Le header ne porte plus que le libellé du langage.
+   ========================================================================= */
+.copy-sticky {
+    position: sticky;
+    top: 0;
+    height: 0;
+    z-index: 10;
+    pointer-events: none;   /* laisse passer les clics vers le code */
+}
+.copy-sticky .code-actions {
+    pointer-events: auto;
+    position: absolute;
+    top: 0.25rem;
+    right: 0.5rem;
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+}
+.copy-sticky .code-actions button {
+    pointer-events: auto;
+    height: 1.5rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.3rem;
+    padding: 0 0.4rem;
+    border: 1px solid transparent;
+    border-radius: 0.375rem;
+    cursor: pointer;
+    color: var(--code-fg);
+    /* Fond opaque (perf : pas de blur) → boutons lisibles par-dessus le code.
+       Même famille que l'en-tête : les actions appartiennent au bloc. */
+    background: var(--code-header-bg);
+    font-size: 0.72rem;
+    font-weight: 600;
+    line-height: 1;
+    transition: color 0.15s, background-color 0.15s, border-color 0.15s, box-shadow 0.15s;
+}
+.copy-sticky .code-actions button > i,
+.copy-sticky .code-actions button > svg {
+    font-size: 0.85rem;
+    line-height: 1;
+    pointer-events: none;
+}
+.copy-sticky .code-actions button:hover {
+    color: #fff;
+    background: color-mix(in srgb, #ffffff 10%, var(--code-header-bg));
+    border-color: var(--code-border);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+/* Rendu HTML « en place » : remplace visuellement le <pre> (masqué) juste
+   sous le header. Redimensionnable verticalement. */
+/* ⚠ Fond BLANC assumé, dans les deux modes : l'iframe rend du HTML
+   arbitraire qui suppose presque toujours une page blanche — l'assombrir
+   casserait les couleurs du contenu, pas l'inverse. Tokenisé quand même pour
+   qu'un skin puisse trancher autrement. */
+.code-preview-frame {
+    display: block;
+    width: 100%;
+    height: 360px;
+    min-height: 160px;
+    border: none;
+    background: var(--preview-canvas-bg, #ffffff);
+    border-radius: 0 0 0.75rem 0.75rem;
+    resize: vertical;
+    overflow: auto;
+}
+/* Boutons qui restent dans le header (ex: Aperçu HTML) */
+.code-header button {
+    cursor: pointer;
+    background: transparent;
+    border: none;
+    color: var(--code-header-fg);
+    width: 1.75rem;
+    height: 1.75rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border-radius: 0.375rem;
+    transition: color 0.15s, background-color 0.15s;
+    font-size: 0;
+    line-height: 1;
+}
+.code-header button > i,
+.code-header button > svg {
+    font-size: 0.95rem;
+    line-height: 1;
+    pointer-events: none;
+}
+.code-header button:hover {
+    color: #fff;
+    background: rgba(255, 255, 255, 0.08);
+}
+

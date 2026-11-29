@@ -27,8 +27,6 @@ export const schemaCorpsReglagesJournal = z
     forwarding_expected: z.boolean(),
   })
   .partial();
-export type CorpsReglagesJournal = z.infer<typeof schemaCorpsReglagesJournal>;
-
 const issue = z.enum(["success", "failure", "unknown"]);
 
 export const schemaEvenementJournal = z.object({
@@ -63,6 +61,8 @@ export const schemaPageJournal = z.object({
   unreadable: entier,
   /** `ts` de la dernière ligne examinée : la page couvre le journal jusqu'à cet instant. */
   last_ts: z.number().nullable(),
+  /** Fichiers de la période qui n'ont pas pu être lus : les résultats sont incomplets. */
+  skipped_files: z.array(z.string()).optional(),
   from: z.string(),
   to: z.string(),
 });
@@ -70,7 +70,10 @@ export type PageJournal = z.infer<typeof schemaPageJournal>;
 
 const ligneEnCause = z.object({ file: z.string(), line: entier });
 
-export const schemaCorpsVerificationJournal = z.object({ from: z.string(), to: z.string() }).partial();
+/** An absent, `null` or empty bound leaves that end of the period open. */
+export const schemaCorpsVerificationJournal = z
+  .object({ from: z.string().nullable(), to: z.string().nullable() })
+  .partial();
 export const schemaVerificationJournal = z.object({
   from: z.string().nullable(),
   to: z.string().nullable(),

@@ -1,0 +1,44 @@
+# Image generation
+
+A single engine, set in Admin console › Models & services › Images
+(`config.json › image`, re-read live):
+
+| Engine | API | Queue and stop |
+|---|---|---|
+| `sdcpp` | stable-diffusion.cpp `sd-server`, `/sdcpp/v1` (`capabilities`, `img_gen`, `jobs/{id}`) | sd-server queue, position displayed; Stop cancels a queued job, a job already started is abandoned and its result ignored |
+| `openai` | `POST /v1/images/generations` and `/v1/images/edits` (LocalAI, sd-server in OpenAI dialect, gpt-image…) | `max_concurrent` generations at a time, all workers combined (file locks in the run directory) |
+
+- **One model per process** on the sd-server side: changing the model means
+  changing the address. "Test" reads the announced limits (`capabilities`).
+- **Sizes**: `free` = width × height in multiples of 64, longest side
+  ≤ `max_side`; `fixed` = closed `sizes` list (OpenAI models, default
+  1024x1024, 1536x1024, 1024x1536). sd-server is always `free`, and
+  `max_concurrent` applies only to an OpenAI service.
+- **TLS**: system certificate store, plus the authority pasted into
+  `ca_pem` (internal PKI). `verify: false` is for testing only.
+- **API key**: in the [secrets vault](environment-variables.md#secrets-vault), as the instance secret `image-engine`
+  (kind `token`), written by `PUT /api/admin/image/key` and never sent back. Its scope is the
+  exact origin of the engine (scheme, host and port): the key is used only while `url` keeps
+  that origin, so after moving the engine to another machine, enter it again (the console says
+  so, `stale`). A test against another address uses only the key entered in the form. A key
+  written by an earlier version in `config.json › image.api_key_enc` is moved to the vault at
+  startup, then removed from `config.json` and `config.json.bak`; if it cannot be decrypted it
+  stays there, reported as `stale` and in the log, until it is entered again. Edit it here rather
+  than in the secrets lists: among tokens, only this instance secret takes an origins scope.
+- **Access**: `enabled` and an address; `groups` (ids, empty = everyone,
+  administrators always allowed) is checked on every turn and on every
+  call of the `generate_image` tool. Each account can then turn off
+  "Images" and "Images by the model" in its Settings.
+- **Model tool**: at most `tool_max_calls` calls and `max_n` images per
+  turn, refused in plan mode.
+- **Storage**: `user_db/generated_images/<account>/` (database folder),
+  relative paths in the database, WebP thumbnails; the `keep_per_user` most
+  recent images of each account are kept (never fewer than the batch just
+  produced). Deleting a conversation or an account deletes its
+  images; images from an ephemeral session are kept for one day. Daily
+  maintenance sweeps orphan files and rows whose
+  file is gone, and applies retention to all accounts. Images
+  are included in `./elpis backup` (scopes `full` and `db`), with
+  `user_db/` or separately if the database is elsewhere.
+- ⚠ **Several hosts** on the same PostgreSQL database: each file
+  stays on the host that wrote it.

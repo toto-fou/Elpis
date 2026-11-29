@@ -4,10 +4,11 @@ import { setTimeout as attendre } from "node:timers/promises";
 
 import { prendreVerrouSchema, supprimerSansTrace } from "@elpis/db";
 import type { Base } from "@elpis/db";
-import { verrouAx } from "@elpis/navigateur";
+import { verrouAx } from "@elpis/browser";
 
 import type { Journal } from "./journal";
 import type { ClientRappel, LigneAxRemise } from "./rappel";
+import { estErreurAnnulation } from "@elpis/common";
 
 /** Lignes remises en un appel, au plus (`IMPORT_AX_MAX` du contrat). */
 const LOT_MAX = 500;
@@ -163,7 +164,9 @@ export async function boucleRepriseAx(
         signal: arret,
         ref: false,
       });
-    } catch {
+    } catch (e) {
+      if (!arret.aborted && !estErreurAnnulation(e))
+        journal.warn(`[secrets] AX import retry loop stopped: ${e instanceof Error ? e.name : "error"}`);
       return;
     }
   }

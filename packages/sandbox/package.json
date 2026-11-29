@@ -1,0 +1,21 @@
+{
+  "name": "@elpis/sandbox",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "Sandbox shared by the core and the tool host: Docker CLI, names and labels, network profiles, image, per-account lifecycle lock",
+  "exports": {
+    ".": "./src/index.ts",
+    "./shared": "./src/shared.ts",
+    "./probe": "./src/bwrap.ts",
+    "./test": "./src/test.ts"
+  },
+  "dependencies": {
+    "@elpis/common": "*",
+    "@elpis/config": "*",
+    "@elpis/security": "*",
+    "@elpis/locks": "*",
+    "zod": "4.6.7"
+  }
+}

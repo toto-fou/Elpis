@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/parametres.ts — sampling effectif (props du modèle < profil de tâche < surcharge validée) et capacités lues sur `/props` (raisonnement, effort, raisonnement conservé). */
-import { estErreurPython, floatPy, intPy, quotePy, strPy, stripPy, veritePy } from "@elpis/commun";
+import { estDict, warnThrottled } from "@elpis/common";
+import type { Dict } from "@elpis/common";
+import { z } from "zod";
 
 import { journal } from "../journal";
-import { estDict } from "../python";
-import type { Dict } from "../python";
+import { parseByField, parseLlamaProps } from "./engine-replies-schema";
 import { LLAMA_MAX_TOOL_ITERATIONS, LLAMA_THINKING_BUDGET_TOKENS } from "./constantes";
-import { getPy } from "./dict-py";
-import { effortsClaude } from "./fournisseurs/anthropic";
+import { effortsClaude } from "./providers/anthropic";
 import { llamaGet, monotonic } from "./llama-http";
 import { autoloadSuffix } from "./modeles";
 import { currentEngine } from "./moteurs";
@@ -87,7 +87,8 @@ function cacheFrais(ts: Map<string, number>, cle: string): boolean {
 function engineKey(modelId: string | null | undefined): string {
   try {
     return currentEngine().cacheKey(modelId);
-  } catch {
+  } catch (e) {
+    warnThrottled("[llm] engine cache key failed, using model id", e);
     return modelId || "";
   }
 }
@@ -144,21 +145,39 @@ export function invalidateParamsCache(modelId?: string | null): void {
   log.info(`Cache invalidé pour model_id=${modelId}`);
 }
 
-/** Sampling d'une réponse `/props` : `default_generation_settings.params` (récent) sinon à plat, au-dessus de la racine. */
+/** Sampling values an engine reports: numbers only; any other form of a key reads as absent. */
+const engineSamplingSchema = z.object(
+  Object.fromEntries(
+    [...ALLOWED_SAMPLING_KEYS]
+      .filter((k) => !PROPS_EXCLUDE_KEYS.has(k))
+      .map((k) => [
+        k,
+        z.preprocess((v) => (v === null ? undefined : v), z.number().refine(Number.isFinite).optional()),
+      ]),
+  ),
+);
+
+function samplingOf(raw: unknown): Dict {
+  const parsed = parseByField("sampling parameters of /props", engineSamplingSchema, raw).value ?? {};
+  return Object.fromEntries(Object.entries(parsed).filter(([, v]) => v !== undefined));
+}
+
+/** A reply that is an object with at least one field. */
+function hasFields(v: unknown): boolean {
+  return estDict(v) && Object.keys(v).length > 0;
+}
+
+function ownObject(d: unknown, key: string): Dict | null {
+  return estDict(d) && Object.hasOwn(d, key) && estDict(d[key]) ? d[key] : null;
+}
+
+/** Sampling of a `/props` reply: `default_generation_settings.params` (recent builds) or the flat settings, over the root. */
 export function extractSamplingFromProps(props: unknown): Dict {
   if (!estDict(props)) return {};
-  const brut = getPy(props, "default_generation_settings");
-  let gs: unknown = veritePy(brut) ? brut : {};
-  if (!estDict(gs)) gs = {};
-  const imbrique = getPy(gs, "params");
-  const source = estDict(imbrique) && Object.keys(imbrique).length > 0 ? imbrique : (gs as Dict);
-  const fusion: Dict = {};
-  for (const d of [props, source]) {
-    for (const [k, v] of Object.entries(d))
-      if (ALLOWED_SAMPLING_KEYS.has(k) && !PROPS_EXCLUDE_KEYS.has(k) && v !== null && v !== undefined)
-        fusion[k] = v;
-  }
-  return fusion;
+  const gs = ownObject(props, "default_generation_settings") ?? {};
+  const imbrique = ownObject(gs, "params");
+  const source = imbrique !== null && Object.keys(imbrique).length > 0 ? imbrique : gs;
+  return { ...samplingOf(props), ...samplingOf(source) };
 }
 
 const LAST_N_SENTINEL_KEYS = ["repeat_last_n", "dry_penalty_last_n"];
@@ -173,50 +192,51 @@ export function normalizeLastNSentinels(params: Dict): Dict {
   return params;
 }
 
-/** Surcharge utilisateur filtrée : clés admises, valeurs converties et bornées ; le reste est ignoré. */
+const finiteNumber = z.number().refine(Number.isFinite);
+const integerNumber = finiteNumber.transform((n) => Math.trunc(n) + 0);
+
+const decimalIn = (min: number, max: number) => finiteNumber.pipe(z.number().min(min).max(max));
+const integerIn = (min: number, max: number) => integerNumber.pipe(z.number().min(min).max(max));
+
+/** What a sampling override may hold, per key: a number inside the bounds; anything else is ignored. */
+const OVERRIDE_FORMS: Readonly<Record<string, z.ZodType<number>>> = {
+  temperature: decimalIn(0, 2),
+  top_p: decimalIn(0, 1),
+  min_p: decimalIn(0, 1),
+  typical_p: decimalIn(0, 1),
+  xtc_probability: decimalIn(0, 1),
+  xtc_threshold: decimalIn(0, 1),
+  top_k: integerIn(0, 1000),
+  repeat_penalty: decimalIn(0.5, 2),
+  frequency_penalty: decimalIn(-2, 2),
+  presence_penalty: decimalIn(-2, 2),
+  repeat_last_n: integerIn(-1, 1_000_000),
+  dry_penalty_last_n: integerIn(-1, 1_000_000),
+  dry_allowed_length: integerIn(-1, 1_000_000),
+  n_predict: integerIn(-1, 1_000_000),
+  max_tokens: integerIn(-1, 1_000_000),
+  dry_multiplier: decimalIn(0, 10),
+  dry_base: decimalIn(0, 10),
+  mirostat_tau: decimalIn(0, 10),
+  mirostat_eta: decimalIn(0, 10),
+  mirostat: integerIn(0, 2),
+  seed: integerNumber,
+};
+
+/** The user's sampling override filtered: allowed keys with numbers inside their bounds; anything else is ignored. */
 export function sanitizeOverride(override: unknown): Dict {
-  if (!veritePy(override) || !estDict(override)) return {};
+  if (!estDict(override)) return {};
   const propre: Dict = {};
   for (const [cle, valeur] of Object.entries(override)) {
-    if (!ALLOWED_SAMPLING_KEYS.has(cle)) {
+    const forms = ALLOWED_SAMPLING_KEYS.has(cle) ? OVERRIDE_FORMS[cle] : undefined;
+    if (forms === undefined) {
       log.debug(`Clé ignorée dans override : ${cle}`);
       continue;
     }
     if (valeur === null || valeur === undefined) continue;
-    try {
-      if (cle === "temperature") {
-        const v = floatPy(valeur);
-        if (v >= 0.0 && v <= 2.0) propre[cle] = v;
-      } else if (["top_p", "min_p", "typical_p", "xtc_probability", "xtc_threshold"].includes(cle)) {
-        const v = floatPy(valeur);
-        if (v >= 0.0 && v <= 1.0) propre[cle] = v;
-      } else if (cle === "top_k") {
-        const v = intPy(valeur);
-        if (v >= 0 && v <= 1000) propre[cle] = v;
-      } else if (cle === "repeat_penalty") {
-        const v = floatPy(valeur);
-        if (v >= 0.5 && v <= 2.0) propre[cle] = v;
-      } else if (cle === "frequency_penalty" || cle === "presence_penalty") {
-        const v = floatPy(valeur);
-        if (v >= -2.0 && v <= 2.0) propre[cle] = v;
-      } else if (
-        ["repeat_last_n", "dry_penalty_last_n", "dry_allowed_length", "n_predict", "max_tokens"].includes(cle)
-      ) {
-        const v = intPy(valeur);
-        if (v >= -1 && v <= 1_000_000) propre[cle] = v;
-      } else if (["dry_multiplier", "dry_base", "mirostat_tau", "mirostat_eta"].includes(cle)) {
-        const v = floatPy(valeur);
-        if (v >= 0.0 && v <= 10.0) propre[cle] = v;
-      } else if (cle === "mirostat") {
-        const v = intPy(valeur);
-        if (v === 0 || v === 1 || v === 2) propre[cle] = v;
-      } else if (cle === "seed") {
-        propre[cle] = intPy(valeur);
-      }
-    } catch (e) {
-      if (!estErreurPython(e, "TypeError", "ValueError")) throw e;
-      log.debug(`Valeur invalide pour ${cle} : ${strPy(valeur)}`);
-    }
+    const parsed = forms.safeParse(valeur);
+    if (parsed.success) propre[cle] = parsed.data;
+    else log.debug(`Valeur invalide pour ${cle}`);
   }
   return propre;
 }
@@ -261,12 +281,12 @@ export async function getCachedProps(
   let props: unknown;
   if (modelId) {
     props = await llamaGet(
-      `/props?model=${quotePy(modelId, "")}${await probeSuffix(options.autoload ?? true)}`,
+      `/props?model=${encodeURIComponent(modelId)}${await probeSuffix(options.autoload ?? true)}`,
       3.0,
     );
-    if (!veritePy(props)) props = await llamaGet("/props", 3.0);
+    if (!hasFields(props)) props = await llamaGet("/props", 3.0);
   } else props = await llamaGet("/props", 3.0);
-  if (!veritePy(props)) {
+  if (!hasFields(props)) {
     log.debug(`/props injoignable pour ${String(modelId)}`);
     return {};
   }
@@ -304,17 +324,8 @@ export const THINKING_NAME_HINTS = [
 
 /** `chat_template` d'une réponse `/props` (racine, puis `default_generation_settings`). */
 export function propsChatTemplate(props: unknown): string {
-  if (!estDict(props)) return "";
-  const brut = getPy(props, "chat_template");
-  let gabarit = strPy(veritePy(brut) ? brut : "");
-  if (!gabarit) {
-    const gs = getPy(props, "default_generation_settings");
-    if (estDict(gs)) {
-      const b = getPy(gs, "chat_template");
-      gabarit = strPy(veritePy(b) ? b : "");
-    }
-  }
-  return gabarit;
+  const lu = parseLlamaProps(props);
+  return lu?.chat_template ?? lu?.default_generation_settings?.chat_template ?? "";
 }
 
 /** `/props` BRUT (avec le gabarit), partagé `RAW_PROPS_SHARE_S` ; une lecture en vol est attendue, pas répétée. */
@@ -350,10 +361,9 @@ export async function fetchRawProps(
 async function readRawProps(modelId: string | null | undefined, autoload: boolean): Promise<Dict> {
   try {
     let brut: unknown = modelId
-      ? await llamaGet(`/props?model=${quotePy(modelId, "")}${await probeSuffix(autoload)}`, 3.0)
+      ? await llamaGet(`/props?model=${encodeURIComponent(modelId)}${await probeSuffix(autoload)}`, 3.0)
       : null;
-    if (!veritePy(brut)) brut = await llamaGet("/props", 3.0);
-    if (!veritePy(brut)) brut = {};
+    if (!hasFields(brut)) brut = await llamaGet("/props", 3.0);
     if (!estDict(brut)) return {};
     if (modelId && brut["role"] === "router") return {};
     return brut;
@@ -430,9 +440,11 @@ const EFFORTS_SURCHARGE: readonly string[] = [...REASONING_EFFORT_KNOWN_VALUES, 
 /** `reasoning_effort` d'une surcharge brute, s'il fait partie des valeurs connues. */
 export function sanitizeReasoningEffort(samplingOverride: unknown): string | null {
   if (!estDict(samplingOverride)) return null;
-  const v = getPy(samplingOverride, "reasoning_effort");
+  const v = Object.hasOwn(samplingOverride, "reasoning_effort")
+    ? samplingOverride["reasoning_effort"]
+    : undefined;
   if (typeof v === "string") {
-    const n = stripPy(v).toLowerCase();
+    const n = v.trim().toLowerCase();
     if (EFFORTS_SURCHARGE.includes(n)) return n;
   }
   return null;
@@ -447,10 +459,8 @@ export const PRESERVE_REASONING_TEMPLATE_MARKERS = [
 
 /** `chat_template_caps.supports_preserve_reasoning` (autoritaire), sinon les variables miroir du gabarit. */
 export function detectPreserveReasoningFromProps(props: unknown): boolean {
-  if (!estDict(props)) return false;
-  const caps = getPy(props, "chat_template_caps");
-  if (estDict(caps) && Object.hasOwn(caps, "supports_preserve_reasoning"))
-    return veritePy(getPy(caps, "supports_preserve_reasoning"));
+  const declared = parseLlamaProps(props)?.chat_template_caps?.supports_preserve_reasoning;
+  if (declared !== undefined) return declared;
   const tl = propsChatTemplate(props).toLowerCase();
   return PRESERVE_REASONING_TEMPLATE_MARKERS.some((m) => tl.includes(m));
 }
@@ -475,7 +485,9 @@ export async function getPreserveReasoningSupport(
 /** Tri-état : `null` = absent ou invalide (le gabarit garde son défaut), sinon le choix explicite. */
 export function sanitizePreserveReasoning(samplingOverride: unknown): boolean | null {
   if (!estDict(samplingOverride)) return null;
-  const v = getPy(samplingOverride, "preserve_reasoning");
+  const v = Object.hasOwn(samplingOverride, "preserve_reasoning")
+    ? samplingOverride["preserve_reasoning"]
+    : undefined;
   return typeof v === "boolean" ? v : null;
 }
 

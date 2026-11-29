@@ -1,0 +1,1 @@
+- Security package: handled failures (audit directory and file probes, key file and vault fsync, identity envelope refusals, SSRF guard, account lookups) are now narrowed and traced; refusals stay refusals and no message, key or payload is logged.

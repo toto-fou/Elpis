@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/fs/code/python.ts — plan d'un fichier Python sans `ast` : instructions et blocs lus sur les jetons, docstrings, signatures, décorateurs et bases réécrits comme `ast.unparse`, références par `tokenize`. */
-import type { Dict } from "@elpis/commun";
-import { chercher, compilerPy, echapperPy, prefixePy, rstripPy, splitlinesPy, stripPy } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
+import { splitlinesPy, safeSlice } from "@elpis/common";
 
+import { compilePattern, escapeLiteral, matcher } from "../pattern";
 import { identPy, lireBases, lireExpression, litteral, unparse } from "./expr-py";
 import { decouperPy, ErreurSource } from "./jetons-py";
 import type { Jeton } from "./jetons-py";
@@ -63,7 +64,7 @@ class Lecteur {
     for (;;) {
       const t = this.t;
       if (t.type === "ENDMARKER" || t.type === "DEDENT") break;
-      if (t.type === "INDENT") throw new ErreurSource("IndentationError", "unexpected indent", t.l1);
+      if (t.type === "INDENT") throw new ErreurSource("unexpected indent", t.l1);
       const l = this.ligneLogique();
       if (!l.length) continue;
       const premier = l[0] as Jeton;
@@ -78,7 +79,7 @@ class Lecteur {
       if (COMPOSES.has(mot) || asyncDef || soft) {
         const vrai = asyncDef ? (l[1] as Jeton).texte : mot;
         const deuxPoints = deuxPointsEnTete(l);
-        if (deuxPoints < 0) throw new ErreurSource("SyntaxError", "expected ':'", premier.l1);
+        if (deuxPoints < 0) throw new ErreurSource("expected ':'", premier.l1);
         const reste = l.slice(deuxPoints + 1);
         let corps: Instr[];
         if (reste.length) corps = simples(reste);
@@ -87,19 +88,14 @@ class Lecteur {
             const ligne =
               this.t.type === "ENDMARKER" ? Math.max(1, this.t.l1 - (this.finNl ? 1 : 0)) : this.t.l1;
             const quoi = DESCRIPTIONS[vrai] ?? `'${vrai}' statement`;
-            throw new ErreurSource(
-              "IndentationError",
-              `expected an indented block after ${quoi} on line ${premier.l1}`,
-              ligne,
-            );
+            throw new ErreurSource(`expected an indented block after ${quoi} on line ${premier.l1}`, ligne);
           }
           this.i++;
           corps = this.bloc();
           if ((this.j[this.i] as Jeton).type === "DEDENT") this.i++;
         }
         const genre = vrai === "def" ? "def" : vrai === "class" ? "class" : "compose";
-        if (decos.length && genre === "compose")
-          throw new ErreurSource("SyntaxError", "invalid syntax", premier.l1);
+        if (decos.length && genre === "compose") throw new ErreurSource("invalid syntax", premier.l1);
         const derniere = corps[corps.length - 1];
         sortie.push({
           genre,
@@ -112,10 +108,10 @@ class Lecteur {
         decos = [];
         continue;
       }
-      if (decos.length) throw new ErreurSource("SyntaxError", "invalid syntax", premier.l1);
+      if (decos.length) throw new ErreurSource("invalid syntax", premier.l1);
       sortie.push(...simples(l));
     }
-    if (decos.length) throw new ErreurSource("SyntaxError", "invalid syntax", this.t.l1);
+    if (decos.length) throw new ErreurSource("invalid syntax", this.t.l1);
     return sortie;
   }
 }
@@ -219,9 +215,9 @@ function docstring(corps: readonly Instr[]): string {
   const doc = etendreTabs(lus.map((l) => l.texte).join(""));
   const ligne =
     splitlinesPy(doc)
-      .map((x) => stripPy(x))
+      .map((x) => x.trim())
       .find((x) => x) ?? "";
-  return prefixePy(ligne, 120);
+  return safeSlice(ligne, 0, 120);
 }
 
 function noms(j: readonly Jeton[]): string {
@@ -469,11 +465,11 @@ export function referencesPython(texte: string, nom: string, max: number): Dict[
     jetons = decouperPy(texte);
   } catch (e) {
     if (!(e instanceof ErreurSource)) throw e;
-    const motif = compilerPy(`\\b${echapperPy(nom)}\\b`);
+    const trouve = matcher(compilePattern(`\\b${escapeLiteral(nom)}\\b`));
     const sortie: Dict[] = [];
     for (let i = 0; i < lignes.length; i++)
-      if (chercher(motif, lignes[i] as string) !== null) {
-        sortie.push({ line: i + 1, text: rstripPy(prefixePy(lignes[i] as string, 200)) });
+      if (trouve(lignes[i] as string)) {
+        sortie.push({ line: i + 1, text: safeSlice(lignes[i] as string, 0, 200).trimEnd() });
         if (sortie.length >= max) break;
       }
     return sortie;
@@ -483,7 +479,7 @@ export function referencesPython(texte: string, nom: string, max: number): Dict[
   const noter = (t: Jeton): boolean => {
     if (t.type !== "NAME" || t.texte !== nom || vues.has(t.l1)) return false;
     vues.add(t.l1);
-    sortie.push({ line: t.l1, text: rstripPy(prefixePy(lignes[t.l1 - 1] ?? "", 200)) });
+    sortie.push({ line: t.l1, text: safeSlice(lignes[t.l1 - 1] ?? "", 0, 200).trimEnd() });
     return sortie.length >= max;
   };
   const parcourir = (liste: readonly Jeton[]): boolean => {

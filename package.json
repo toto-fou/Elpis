@@ -2,28 +2,27 @@
   "name": "elpis-workspace",
   "version": "0.2.0",
   "private": true,
-  "description": "Elpis — espace de travail TypeScript (core, toolhost, paquets partagés)",
+  "description": "Elpis TypeScript workspace (core, tool host, shared packages, frontend)",
   "license": "MIT",
   "engines": {
     "node": ">=24"
   },
   "workspaces": [
     "packages/*",
-    "apps/*",
-    "frontend"
+    "apps/*"
   ],
   "scripts": {
-    "typecheck": "tsc -p tsconfig.json && tsc -p browser-service && npm run typecheck -w @elpis/web",
-    "lint": "eslint --no-error-on-unmatched-pattern apps packages browser-service/src browser-service/test browser-service/scripts frontend/src frontend/test \"frontend/*.mts\" \"tools/*.mts\" \"migration-kit/*.mts\" \"office/elpis_office/*.mts\"",
-    "format": "prettier --no-error-on-unmatched-pattern --write \"apps/**/*.{ts,mts,json}\" \"packages/**/*.{ts,mts,json}\" \"browser-service/{src,test,scripts}/**/*.ts\" \"*.{mjs,mts}\" \"frontend/src/**/*.{ts,vue}\" \"frontend/test/**/*.ts\" \"frontend/*.{mts,json}\" \"tools/*.mts\" \"migration-kit/*.mts\" \"office/elpis_office/*.mts\"",
-    "format:check": "prettier --no-error-on-unmatched-pattern --check \"apps/**/*.{ts,mts,json}\" \"packages/**/*.{ts,mts,json}\" \"browser-service/{src,test,scripts}/**/*.ts\" \"*.{mjs,mts}\" \"frontend/src/**/*.{ts,vue}\" \"frontend/test/**/*.ts\" \"frontend/*.{mts,json}\" \"tools/*.mts\" \"migration-kit/*.mts\" \"office/elpis_office/*.mts\"",
+    "typecheck": "tsc -p tsconfig.json && tsc -p services/browser && npm run typecheck -w @elpis/web",
+    "lint": "node --max-old-space-size=4096 node_modules/eslint/bin/eslint.js --no-error-on-unmatched-pattern apps packages services/browser/src services/browser/test services/browser/scripts \"tools/*.mts\" \"services/office/elpis_office/*.mts\"",
+    "lint:prune": "node --max-old-space-size=4096 node_modules/eslint/bin/eslint.js --prune-suppressions --no-error-on-unmatched-pattern apps packages services/browser/src services/browser/test services/browser/scripts \"tools/*.mts\" \"services/office/elpis_office/*.mts\"",
+    "format": "prettier --no-error-on-unmatched-pattern --write \"apps/**/*.{ts,mts,json}\" \"packages/**/*.{ts,mts,json}\" \"services/browser/{src,test,scripts}/**/*.ts\" \"*.{mjs,mts}\" \"apps/frontend/src/**/*.vue\" \"tools/*.mts\" \"services/office/elpis_office/*.mts\"",
+    "format:check": "prettier --no-error-on-unmatched-pattern --check \"apps/**/*.{ts,mts,json}\" \"packages/**/*.{ts,mts,json}\" \"services/browser/{src,test,scripts}/**/*.ts\" \"*.{mjs,mts}\" \"apps/frontend/src/**/*.vue\" \"tools/*.mts\" \"services/office/elpis_office/*.mts\"",
     "test": "vitest run",
     "build": "npm run build -w @elpis/core && npm run build -w @elpis/toolhost && npm run build:browser && npm run build -w @elpis/web",
     "licences": "npm run licences -w @elpis/core && npm run licences -w @elpis/toolhost",
-    "goldens:rejeux": "test ! -f migration-kit/goldens_check.mts || node migration-kit/goldens_check.mts --rejeux .vitest/rapport.json",
-    "verifier": "npm run typecheck && npm run lint && npm run format:check && npm run build:web && npm run test -- --passWithNoTests --reporter=default --reporter=json --outputFile.json=.vitest/rapport.json && npm run goldens:rejeux",
+    "verifier": "npm run typecheck && npm run lint && npm run format:check && npm run build:web && npm run test -- --passWithNoTests --reporter=default --reporter=json --outputFile.json=.vitest/rapport.json",
     "build:web": "npm run build -w @elpis/web",
-    "build:browser": "tsx browser-service/scripts/construire.ts",
+    "build:browser": "tsx services/browser/scripts/construire.ts",
     "bump": "node tools/version.mts"
   },
   "devDependencies": {

@@ -2,26 +2,24 @@
 /** apps/toolhost/src/mcp/shell/outil.ts — famille `shell` servie par l'hôte (llm_core/tools/shell_tools.py) : `execute_shell` dans le conteneur du compte, définition figée par le golden Python. */
 import { randomBytes } from "node:crypto";
 
-import { estErreurAgent, racineTravail } from "@elpis/bac";
-import type { PortProfilRappel } from "@elpis/bac";
+import { estErreurAgent, racineTravail } from "@elpis/sandbox";
+import type { PortProfilRappel } from "@elpis/sandbox";
 import {
-  clesOrdonnees,
   estChiffresPy,
   intPy,
-  longueurPy,
-  lowerPy,
-  prefixePy,
+  safeSlice,
   splitlinesPy,
-  stripPy,
   strPy,
+  trimChars,
+  trimEndChars,
   veritePy,
-} from "@elpis/commun";
-import type { Dict, Journal } from "@elpis/commun";
-import { AgentError } from "@elpis/fichiers";
-import { py } from "@elpis/http";
-import { err, getUsername, outilDuGolden, readMetaField } from "@elpis/outils-mcp";
-import type { ContexteAppel, DefinitionOutil, Golden } from "@elpis/outils-mcp";
-import goldenShell from "@elpis/outils-mcp/goldens/shell.json" with { type: "json" };
+  warnThrottled,
+} from "@elpis/common";
+import type { Dict, Journal } from "@elpis/common";
+import { AgentError } from "../../files";
+import { err, getUsername, readMetaField, typedToolFromGolden } from "@elpis/mcp-tools";
+import type { ContexteAppel, Golden, ToolDefinition } from "@elpis/mcp-tools";
+import goldenShell from "./shell.golden.json" with { type: "json" };
 import {
   envShellSousAgent,
   ErreurCheminBac,
@@ -33,21 +31,24 @@ import {
   SHELL_SOUS_AGENT_DELAI_MAX_S,
   toContainer,
   userIdFor,
-} from "@elpis/securite";
+} from "@elpis/security";
 
-import { alerteRemplissage, refusRemplissage } from "../../fichiers/quota";
+import { alerteRemplissage, refusRemplissage } from "../../files/quota";
 import { plancherDebord } from "./budget";
 import { strErreurAnglais } from "../anglais";
 import { executerDetache } from "./jobs/detache";
 import { MAX_COMMANDE, shellJob } from "./jobs/outil";
-import type { AppuisJobs, ArgsJob, PortRappelJobs } from "./jobs/outil";
+import type { AppuisJobs, PortRappelJobs } from "./jobs/outil";
 import { veilleurJobs } from "./jobs/veilleur";
+import { executeShellArgumentsSchema, shellJobArgumentsSchema } from "./shell-arguments-schema";
+import type { ExecuteShellArguments } from "./shell-arguments-schema";
 import { enveloppeAnnulee, PontExec, reglagesPont } from "./pont";
 import type { OptionsShell } from "./pont";
 import { ATTENTE_DISQUE_MS, auPlus, rappelQuota, refusDisque, sousGardeDisque } from "../disque";
 import type { GardeDisque } from "../disque";
 import { brancherRappelProfil, Espace } from "../espace";
 import { WorkChanges } from "../changements";
+import { redactedCause } from "../../redacted-cause";
 
 export const DEFAULT_TIMEOUT_S = 120;
 export const MAX_TIMEOUT_S = 600;
@@ -81,20 +82,6 @@ export function b64Valide(s: string): Buffer | null {
   return Buffer.from(s, "base64");
 }
 
-/** Arguments validés de `execute_shell` (signature du golden). */
-export interface ArgsShell {
-  readonly command: string;
-  readonly cwd: string | null;
-  readonly timeout_sec: number | null;
-  readonly stdin: string;
-  readonly stdin_b64: string;
-  readonly env: Readonly<Record<string, string>>;
-  readonly save_stdout: string;
-  readonly background: boolean;
-  readonly strict?: boolean;
-  readonly on_timeout?: "kill" | "detach_and_wake";
-}
-
 /** Points d'appui de l'outil : bac, agent, identité, relevé et pont (doublés par les tests comme les `monkeypatch` du Python). */
 export interface AppuisShell {
   racine(username: string): Promise<string>;
@@ -124,7 +111,7 @@ export function purgerAuBesoin(a: AppuisShell, uid: number, username: string): P
   const avant = dernieresPurges.get(username);
   if (!a.purger || (avant !== undefined && maintenant - avant < reglagesPont.purgeIntervalleMs)) return null;
   dernieresPurges.set(username, maintenant);
-  return a.purger(uid, username).catch(() => undefined);
+  return a.purger(uid, username).catch((e: unknown) => warnThrottled("shell: disk purge", redactedCause(e)));
 }
 
 /** Oublie les dates des dernières purges (tests). */
@@ -140,11 +127,8 @@ const FIN_DE_TETE = /:|\s[—–]|\s\(|['"`«]|\.(?:\s|$)/u;
 /** Code stable sans donnée (écart voulu au Python, qui prenait le slug du message entier) : tête du message en `[a-z0-9_]`, 40 au plus. */
 export function codeErreur(message: string): string {
   if (/codec can't encode/u.test(message)) return "invalid_text";
-  const code = lowerPy(message.split(FIN_DE_TETE, 1)[0] ?? "")
-    .replace(/[^a-z0-9]+/gu, "_")
-    .replace(/^_+|_+$/gu, "")
-    .slice(0, 40)
-    .replace(/_+$/u, "");
+  const head = (message.split(FIN_DE_TETE, 1)[0] ?? "").toLowerCase().replace(/[^a-z0-9]+/gu, "_");
+  const code = trimEndChars(trimChars(head, "_").slice(0, 40), "_");
   return code || "shell_error";
 }
 
@@ -156,28 +140,15 @@ export function errShell(message: string, hint = "", kw: Dict = {}): Dict {
 /** `_clip_marked` : champ de diagnostic borné AVEC marque. */
 export function clipMarked(s: unknown, cap = 2000): string {
   const t = veritePy(s) ? strPy(s) : "";
-  const n = longueurPy(t);
-  return n <= cap ? t : `${prefixePy(t, cap)}… [+${n - cap} chars omitted]`;
+  if (t.length <= cap) return t;
+  const gardee = safeSlice(t, 0, cap);
+  return `${gardee}… [+${t.length - gardee.length} chars omitted]`;
 }
 
-function demiPaire(c: string): boolean {
-  const u = c.charCodeAt(0);
-  return c.length === 1 && u >= 0xd800 && u <= 0xdfff;
-}
-
-/** `str.encode("utf-8")` : une suite de demi-paires lève avec le message de Python (positions en points de code). */
+/** `str.encode("utf-8")` : un texte à demi-paire isolée est refusé, avec l'indice (en unités UTF-16) de la première. */
 export function encoderStdin(s: string): Buffer {
-  if (!s.isWellFormed()) {
-    const points = Array.from(s);
-    const i = points.findIndex(demiPaire);
-    let j = i + 1;
-    while (j < points.length && demiPaire(points[j] ?? "")) j++;
-    const quoi =
-      j - i === 1
-        ? `character '\\u${(points[i] ?? "").charCodeAt(0).toString(16)}' in position ${i}`
-        : `characters in position ${i}-${j - 1}`;
-    throw new Error(`'utf-8' codec can't encode ${quoi}: surrogates not allowed`);
-  }
+  if (!s.isWellFormed())
+    throw new Error(`stdin holds a lone surrogate at index ${s.search(/[\ud800-\udfff]/u)}`);
   return Buffer.from(s, "utf8");
 }
 
@@ -226,19 +197,23 @@ function horodatage(): string {
 }
 
 /** `execute_shell` : commande passée telle quelle à `bash -c` dans le conteneur du compte ; erreurs rendues en enveloppe, jamais levées. */
-export async function executeShell(args: ArgsShell, ctx: ContexteAppel, a: AppuisShell): Promise<Dict> {
+export async function executeShell(
+  args: ExecuteShellArguments,
+  ctx: ContexteAppel,
+  a: AppuisShell,
+): Promise<Dict> {
   const username = getUsername(ctx);
   const sousAgent = lireSousAgent(ctx.meta?.["subagent"]);
   if (sousAgent !== null && args.background)
     return err(REFUS_FOND_SOUS_AGENT.code, REFUS_FOND_SOUS_AGENT.message, { fix: REFUS_FOND_SOUS_AGENT.fix });
   try {
     const sb = await a.racine(username);
-    if (typeof args.command !== "string" || !stripPy(args.command))
+    if (typeof args.command !== "string" || !args.command.trim())
       return errShell("empty_command", "Provide a command to run.");
     const cmdEcho = args.command.toWellFormed(); // lone surrogates would make the result unencodable
-    if (longueurPy(args.command) > MAX_COMMANDE)
+    if (args.command.length > MAX_COMMANDE)
       return errShell(
-        `command too long (${longueurPy(args.command)} characters, max ${MAX_COMMANDE})`,
+        `command too long (${args.command.length} characters, max ${MAX_COMMANDE})`,
         "Write the script to a file under /work, then run it (bash /work/script.sh).",
       );
     let workdir: string;
@@ -267,16 +242,14 @@ export async function executeShell(args: ArgsShell, ctx: ContexteAppel, a: Appui
     } else if (args.stdin) stdin = encoderStdin(args.stdin);
     const envExtra = Object.create(null) as Record<string, string>;
     envExtra["GIT_TERMINAL_PROMPT"] = "0";
-    for (const k of clesOrdonnees(args.env)) {
-      const v = strPy(args.env[k]);
-      if (longueurPy(k) > 64 || longueurPy(v) > 4000)
-        return errShell("env_invalid", "Key<64 chars, value<4000 chars.");
+    for (const [k, v] of Object.entries(args.env)) {
+      if (k.length > 64 || v.length > 4000) return errShell("env_invalid", "Key<64 chars, value<4000 chars.");
       if (!CLE_ENV.test(k)) return errShell("env_key_invalid", `Key '${k}' must match [A-Z_][A-Z0-9_]*`);
       envExtra[k] = v;
     }
     for (const [k, v] of Object.entries(envShellSousAgent(sousAgent))) if (!(k in envExtra)) envExtra[k] = v;
     const plafond = sousAgent ? SHELL_SOUS_AGENT_DELAI_MAX_S : MAX_TIMEOUT_S;
-    const timeout = Math.max(1, Math.min(intPy(args.timeout_sec || DEFAULT_TIMEOUT_S), plafond));
+    const timeout = Math.max(1, Math.min(args.timeout_sec || DEFAULT_TIMEOUT_S, plafond));
     let tokens: string[];
     let delai: number;
     let journalFond = "";
@@ -299,7 +272,12 @@ export async function executeShell(args: ArgsShell, ctx: ContexteAppel, a: Appui
       const plein = await auPlus(a.refusDisque(uid, sb), ATTENTE_ALERTE_MS);
       if (plein) return refusDisque(plein);
     }
-    const disque = !a.alerteDisque ? null : a.alerteDisque(uid, sb).catch(() => null);
+    const disque = !a.alerteDisque
+      ? null
+      : a.alerteDisque(uid, sb).catch((e: unknown) => {
+          warnThrottled("shell: disk usage alert probe", redactedCause(e));
+          return null;
+        });
     const wc = args.background ? null : a.releve(uid || null, username, sb);
     await wc?.debut();
     let repli: string | null =
@@ -373,11 +351,11 @@ export async function executeShell(args: ArgsShell, ctx: ContexteAppel, a: Appui
       return errShell(`executor unavailable: ${strErreurAnglais(e)}`, REDEMARRER, { cmd: cmdEcho });
     }
     if (args.background) {
-      const lignes = splitlinesPy(stripPy(veritePy(result["stdout"]) ? strPy(result["stdout"]) : ""));
+      const lignes = splitlinesPy((veritePy(result["stdout"]) ? strPy(result["stdout"]) : "").trim());
       let pid: number | null = null;
       for (const l of lignes.reverse()) {
-        if (estChiffresPy(stripPy(l))) {
-          pid = intPy(stripPy(l));
+        if (estChiffresPy(l.trim())) {
+          pid = intPy(l.trim());
           break;
         }
       }
@@ -420,10 +398,10 @@ export async function executeShell(args: ArgsShell, ctx: ContexteAppel, a: Appui
     if (saveRel !== null && Object.hasOwn(result, "saved_bytes")) {
       result["saved_to"] = toContainer(saveRel);
       if (reduit)
-        result["hint"] = stripPy(
+        result["hint"] = (
           (veritePy(result["hint"]) ? strPy(result["hint"]) : "") +
-            lireLeReste(toContainer(saveRel), "stdout"),
-        );
+          lireLeReste(toContainer(saveRel), "stdout")
+        ).trim();
     } else if (autoSauve && autoSpill !== null) {
       const ct = toContainer(autoSpill);
       result["saved_to"] = ct;
@@ -435,7 +413,7 @@ export async function executeShell(args: ArgsShell, ctx: ContexteAppel, a: Appui
             ? ` Output truncated — the FULL output was saved to ${ct}. Use read_file with grep/tail on it; do not ` +
               `re-run the command just to see more.`
             : ` Full output also saved to ${ct} (the stdout below is COMPLETE — no need to read the file).`;
-      result["hint"] = stripPy((veritePy(result["hint"]) ? strPy(result["hint"]) : "") + phrase);
+      result["hint"] = ((veritePy(result["hint"]) ? strPy(result["hint"]) : "") + phrase).trim();
     }
     const rc = result["returncode"];
     if (rc === 127 && !Object.hasOwn(result, "fix")) {
@@ -443,16 +421,15 @@ export async function executeShell(args: ArgsShell, ctx: ContexteAppel, a: Appui
         ? "`python` does not exist in the container: use `python3` (or `pip3`)."
         : "Command not found (127). Check the name, or install it (`pip install --user …` / `npm install -g …`).";
     } else if (result["error"] === "timeout" && sousAgent !== null) {
-      result["fix"] = stripPy(
-        `${veritePy(result["hint"]) ? strPy(result["hint"]) : ""} Killed after ${timeout}s. ${FIX_SOUS_AGENT}`,
-      );
+      result["fix"] =
+        `${veritePy(result["hint"]) ? strPy(result["hint"]) : ""} Killed after ${timeout}s. ${FIX_SOUS_AGENT}`.trim();
     } else if (result["error"] === "timeout") {
-      result["fix"] = stripPy(
+      result["fix"] = (
         (veritePy(result["hint"]) ? strPy(result["hint"]) : "") +
-          ' For a server or a long-running process, use shell_job(action="start") instead (immediate return, ' +
-          'woken when it ends, no polling), or retry with on_timeout="detach_and_wake": the command then ' +
-          "keeps running past the timeout and wakes you when it exits.",
-      );
+        ' For a server or a long-running process, use shell_job(action="start") instead (immediate return, ' +
+        'woken when it ends, no polling), or retry with on_timeout="detach_and_wake": the command then ' +
+        "keeps running past the timeout and wakes you when it exits."
+      ).trim();
     }
     if (repli !== null) result["on_timeout_fallback"] = repli;
     const alerte = disque !== null ? await auPlus(disque, ATTENTE_ALERTE_MS) : null;
@@ -526,34 +503,6 @@ export function appuisParDefaut(
   };
 }
 
-const SIGNATURE: DefinitionOutil["signature"] = {
-  command: py.str(),
-  cwd: py.optional(py.str()).defaut(null),
-  timeout_sec: py.optional(py.int()).defaut(null),
-  stdin: py.str().defaut(""),
-  stdin_b64: py.str().defaut(""),
-  env: py.dict(py.str(), py.str()).fabrique(() => ({})),
-  save_stdout: py.str().defaut(""),
-  background: py.bool().defaut(false),
-  strict: py.bool().defaut(false),
-  on_timeout: py.literal("kill", "detach_and_wake").defaut("kill"),
-};
-
-const SIGNATURE_JOB: DefinitionOutil["signature"] = {
-  action: py.literal("start", "status", "logs", "kill", "list"),
-  command: py.str().defaut(""),
-  cwd: py.optional(py.str()).defaut(null),
-  env: py.dict(py.str(), py.str()).fabrique(() => ({})),
-  label: py.str().defaut(""),
-  wake_on: py.list(py.str()).fabrique(() => ["exit"]),
-  resume_note: py.str().defaut(""),
-  wake: py.bool().defaut(true),
-  job_id: py.str().defaut(""),
-  tail: py.int().defaut(40),
-  grep: py.str().defaut(""),
-  signal: py.literal("TERM", "KILL", "INT").defaut("TERM"),
-};
-
 /** `shell_job` sans rappel au core (hôte sans `app_url` ni jeton) : refus stable, sans rien lancer. */
 async function shellJobIndisponible(): Promise<Dict> {
   return err("not_available_here", "shell_job is not available on this server (no job registry).", {
@@ -572,17 +521,16 @@ function gardeJobs(a: AppuisShell, j: AppuisJobs): GardeDisque | null {
 }
 
 /** Outils de la famille `shell` sur leurs points d'appui. */
-export function outilsShell(a: AppuisShell): DefinitionOutil[] {
+export function outilsShell(a: AppuisShell): ToolDefinition[] {
   const garde = a.jobs ? gardeJobs(a, a.jobs) : null;
   return [
-    outilDuGolden(goldenShell as Golden, "execute_shell", {
-      signature: SIGNATURE,
-      traiter: (valeurs, ctx) => executeShell(valeurs as unknown as ArgsShell, ctx, a),
+    typedToolFromGolden(goldenShell as Golden, "execute_shell", {
+      arguments: executeShellArgumentsSchema,
+      traiter: (v, ctx) => executeShell(v, ctx, a),
     }),
-    outilDuGolden(goldenShell as Golden, "shell_job", {
-      signature: SIGNATURE_JOB,
-      traiter: (valeurs, ctx) => {
-        const v = valeurs as unknown as ArgsJob;
+    typedToolFromGolden(goldenShell as Golden, "shell_job", {
+      arguments: shellJobArgumentsSchema,
+      traiter: (v, ctx) => {
         const j = a.jobs;
         if (!j) return shellJobIndisponible();
         return sousGardeDisque(garde, ctx, v.action === "start" ? true : null, () => shellJob(v, ctx, j));
@@ -595,7 +543,7 @@ export function outilsShell(a: AppuisShell): DefinitionOutil[] {
 export function familleShell(o: {
   readonly rappel?: PortProfilRappel | null;
   readonly journal?: Pick<Journal, "info" | "warn"> | null;
-}): { famille: string; outils: readonly DefinitionOutil[] } {
+}): { famille: string; outils: readonly ToolDefinition[] } {
   if (o.rappel) brancherRappelProfil(o.rappel);
   const pont = new PontExec({ rappel: o.rappel ?? null, journal: o.journal ?? null });
   return { famille: "shell", outils: outilsShell(appuisParDefaut(pont, racineTravail, o.rappel ?? null)) };

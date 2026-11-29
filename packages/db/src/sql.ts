@@ -1,10 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/db/src/sql.ts — découpage de scripts, premier mot-clé et `?` → `$n` (comme pg8000). */
-import { stripPy } from "@elpis/commun";
-
 const BLANC_PY = "\\t-\\r\\x1c-\\x20\\x85\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000";
-
-export { stripPy };
 
 /** Découpe sur les « ; » hors littéraux ('…', "…", `…`) et commentaires `--`. */
 export function splitStatements(script: string): string[] {
@@ -33,14 +29,14 @@ export function splitStatements(script: string): string[] {
       buf += script.slice(i, fin);
       i = fin - 1;
     } else if (ch === ";") {
-      const instr = stripPy(buf);
+      const instr = buf.trim();
       if (instr) out.push(instr);
       buf = "";
     } else {
       buf += ch;
     }
   }
-  const instr = stripPy(buf);
+  const instr = buf.trim();
   if (instr) out.push(instr);
   return out;
 }

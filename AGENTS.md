@@ -12,7 +12,7 @@ memory, skills), code editor on a per-user Docker sandbox,
 routines, built-in RAG (document collections), admin console. Core (main, admin) and tool
 host in TypeScript (Node 24, Fastify); interface in TypeScript and Vue 3
 (SFCs compiled by Vite). Still in Python: the RAG extractor (`rag_app/`),
-the Office engine (`office/`, a tool host worker), `desktop-agent/`, the sandbox agent (`sandbox-agent/`) and
+the Office engine (`services/office/`, a tool host worker), `desktop-agent/`, the sandbox agent (`services/sandbox-agent/`) and
 the installation (`deploy/configure.py`, `deploy/wizard.py`). Inference
 `llama-server` (llama.cpp) or any OpenAI-compatible engine. Interface in
 French, documentation in English. MIT license.
@@ -30,11 +30,11 @@ ARCHITECTURE.md.
 ./elpis db info | check TARGET | transfer --to TARGET | use sqlite|TARGET
 ```
 
-Manual launch (from the root: the server reads `frontend/` relative
+Manual launch (from the root: the server reads `apps/frontend/` relative
 to the current directory):
 
 ```bash
-npm ci && npm ci --prefix browser-service && npm run build               # core, tool host, browser service and frontend bundles (frontend/dist)
+npm ci && npm ci --prefix services/browser && npm run build               # core, tool host, browser service and frontend bundles (apps/frontend/dist)
 ELPIS_RACINE=$PWD node/bin/node apps/toolhost/dist/main.mjs              # MCP tool host :8765 (Office: Python worker)
 ELPIS_RACINE=$PWD APP_MODE=main LOCAL_MCP_URL=http://127.0.0.1:8765/mcp \
   node/bin/node apps/core/dist/main.mjs                                  # chat :8001
@@ -53,17 +53,20 @@ and size), cached as immutable: a changed file gets a new URL.
 
 ```bash
 npm ci                 # Node ≥ 24 (.nvmrc); exact dependencies, a single package-lock.json
-npm ci --prefix browser-service   # the browser service's own dependencies (Express, Playwright)
+npm ci --prefix services/browser   # the browser service's own dependencies (Express, Playwright)
 npm run typecheck      # tsc (core, tool host, packages, browser service) and vue-tsc (interface)
 npm run lint           # ESLint
 npm run build          # core, tool host, browser service and frontend bundles
 npm run format         # applies Prettier (npm run format:check to verify)
 ```
 
-The tests live in the maintainers' development repository, not in this
-repository: they run the full suite (TypeScript, Python, real journeys in
-Chromium) before merging a pull request. Describe in the pull request
-what you tried by hand (screen, command, edge case).
+Branches: `devs/main` is the development branch. It is always ahead of
+`main`, holds the work in progress and the full test suite (TypeScript,
+Python, real journeys in Chromium): see [docs/testing.md](docs/testing.md).
+Work is integrated and tested there, with its tests. Pull requests target
+`main`, without the test kit, and must pass its CI (the commands above).
+Describe in the pull request what you tried by hand (screen, command, edge
+case).
 
 Remaining Python (RAG, Office engine, `deploy/`): `venv/bin/ruff check .`
 (rules in `pyproject.toml`, ruff is installed by `requirements.txt`).
@@ -72,25 +75,34 @@ Remaining Python (RAG, Office engine, `deploy/`): `venv/bin/ruff check .`
 
 npm workspace at the root: applications in `apps/` (`apps/core`:
 main and admin; `apps/toolhost`: tool host), shared packages in
-`packages/` (`@elpis/auth`, `bac`, `commun`, `config`, `contracts`, `db`,
-`fichiers`, `http`, `mcp`, `outils-mcp`, `securite`…), interface in
-`frontend/` (workspace `@elpis/web`). The browser service
-(`browser-service/`, run only inside each sandbox) is typed with the same
-rules but keeps its own npm dependencies (`browser-service/package.json`,
-mounted in the sandboxes): sources in `browser-service/src` (one module per
+`packages/` (`@elpis/auth`, `browser`, `bureau`, `common`, `config`,
+`contracts`, `db`, `http`, `images`, `locks`, `mcp`, `mcp-tools`, `rag`,
+`sandbox`, `security`, `skills`), interface in
+`apps/frontend/` (workspace `@elpis/web`). The browser service
+(`services/browser/`, run only inside each sandbox) is typed with the same
+rules but keeps its own npm dependencies (`services/browser/package.json`,
+mounted in the sandboxes): sources in `services/browser/src` (one module per
 route family in `src/routes`, shared state in `src/contexte.ts`), bundled
-into `browser-service/dist/main.mjs` by `npm run build:browser`.
+into `services/browser/dist/main.mjs` by `npm run build:browser`.
 
 <!-- REUSE-IgnoreStart -->
+
 - **Code**: header `// SPDX-License-Identifier: MIT` then `/** path — role */`;
-  comments kept to a minimum: at most one line per function, in French,
+  comments kept to a minimum: at most one line per function, in English,
   with no audit trail (the long why goes in the commit message or `docs/`);
   ESM, strict TypeScript, erasable syntax only (no `enum` or `namespace`),
   `import type` for types; no floating promises (lint).
+
 <!-- REUSE-IgnoreEnd -->
+
 - **Shared contracts**: `@elpis/contracts` (Zod schemas of the routes and the stream;
   `npm run generer -w @elpis/contracts` writes `.d.ts` and JSON schemas to `dist/`).
-- **JSON**: `@elpis/commun` writes like Python's `json.dumps` (`pyJsonDumps`)
+- **No Python emulation**: the helpers that imitate Python (`veritePy`,
+  `strPy`, `getPy`, `pyJsonDumps`, `py.*` validators…) are being removed; lint
+  refuses a new import of one (`elpis/no-python-shim`, baseline in
+  `eslint-suppressions.json`). Write the native form, and a Zod schema where
+  unknown input enters.
+- **JSON**: `@elpis/common` writes like Python's `json.dumps` (`pyJsonDumps`)
   where the on-disk or on-the-wire form is shared with the remaining
   Python; `JSON.stringify` neither writes nor sorts like Python.
 - **Dependencies**: exact versions (`.npmrc`); permissive licenses (MIT,
@@ -98,95 +110,135 @@ into `browser-service/dist/main.mjs` by `npm run build:browser`.
   for non-distributed development tools only; the build rejects a
   shipped package outside the policy of `THIRD_PARTY_LICENSES/policy.json`. npm 11
   blocks unapproved install scripts: `npm install-scripts approve
-  <package>` after review (`allowScripts` field). A runtime dependency
+<package>` after review (`allowScripts` field). A runtime dependency
   is listed in `THIRD_PARTY_NOTICES.md` (`npm run licences` rewrites
   `THIRD_PARTY_LICENSES/npm-*.txt`).
 
 ## Generated files
 
-- `frontend/css/style.tailwind.css`: after adding utility classes
+- `apps/frontend/css/style.tailwind.css`: after adding utility classes
   in an SFC, a TS module or a template (`.vue`, `.ts`, `.html`,
   `.js`), run `node tools/generate_tailwind_css.mts` (Playwright required, resolved in
-  `browser-service/node_modules` or `ELPIS_NODE_MODULES`). Never edit it by
+  `services/browser/node_modules` or `ELPIS_NODE_MODULES`). Never edit it by
   hand.
-- `frontend/src/features/admin/champs.gen.ts` is generated from the console
-  pages (`frontend/src/components/admin/Page*.vue`): after adding or
-  renaming a setting (`data-field`), run `node frontend/champs-admin.mts`.
 - `docs/media/aide/*.webm`: clips of the user guide (VP9, 5 s for one
   gesture, 120 KB at most each), recorded by the scenarios of the development
   branch (`tests/frontend/clips/`, see `docs/testing.md` there). After changing
   a screen a clip shows, re-record it; never add a GIF or an unrecorded video.
-- `frontend/dist/`, `apps/core/dist/`, `apps/toolhost/dist/`,
-  `browser-service/dist/`: produced by `npm run build`, never versioned.
+- `apps/frontend/dist/`, `apps/core/dist/`, `apps/toolhost/dist/`,
+  `services/browser/dist/`: produced by `npm run build`, never versioned.
 
 ## Conventions
 
-**Language and interface**
+**Language and naming**
 
+- Code identifiers, file and folder names, comments and commit messages are
+  **English**. One plain English word per domain
+  concept, the same everywhere. No new French name; an existing one is renamed only by a dedicated rename lot.
+  Existing French names, comments and history stay until their rename lot;
+  new and modified code is English.
 - Interface in **French**, formal "vous", labels of one or two words; the
   detail goes in `title`, the placeholder text or the documentation.
 - **No emoji** in the interface (✓ ✗ ⚠ tolerated); Phosphor icons.
-- System prompts (`system_prompts/*.md`) are in **English**, with no emoji,
+- System prompts (`apps/core/systems/*.md`) are in **English**, with no emoji,
   within their character budgets.
+
+**Error handling: zero silent failure**
+
+Every `catch`, `.catch` and `except` does exactly one of:
+
+- **Handle**: narrow to an expected, named error (`isErrno(e, "ENOENT")`), act,
+  rethrow everything else.
+- **Report**: log with context `[domain] action: cause`, then rethrow with
+  `cause` or return a typed failure the caller must handle.
+- **Best effort**: cleanup or a non-essential side effect, through
+  `bestEffort(label, fn)` from `@elpis/common`, which logs.
+- **Show**: a generic message to the user ("demandez à votre administrateur");
+  the detail goes to the server log and `./elpis doctor`.
+
+Forbidden: an empty `catch` (a comment alone counts as empty),
+`.catch(() => {})`, `.catch(() => null)`, `.catch(() => undefined)`, a
+fallback without narrowing and trace, `except: pass`, `|| true` or
+`2>/dev/null` in a script without a reason on the same line. ESLint and ruff
+enforce it, with a suppression baseline that only shrinks.
 
 **Python code** (remaining: RAG, Office engine, desktop-agent, sandbox agent, deploy)
 
 <!-- REUSE-IgnoreStart -->
+
 - New source file: first line `# SPDX-License-Identifier: MIT`,
   then a one-line header docstring "path — role".
+
 <!-- REUSE-IgnoreEnd -->
-- Comments in French, in the present tense, at most one line per function: the
+
+- Comments in English, in the present tense, at most one line per function: the
   rule, its reason. No audit trail in the code (date of finding, batch
   identifier, story of the old behavior): history goes in the commit
   message.
 - `from __future__ import annotations`; logging via
   `logging.getLogger("uvicorn.error")`, messages prefixed `[domain]`.
-- Errors: never a silent `except Exception: pass`; never swallow `BaseException`
-  or `asyncio.CancelledError`; a deliberate broad `except` carries `# noqa: BLE001`.
+- Errors: the rules of "Error handling" above apply (never `except: pass`);
+  never swallow `BaseException` or `asyncio.CancelledError`; a deliberate broad
+  `except` carries `# noqa: BLE001` and a reason.
 - Setting of a Python service: read from its environment (set by `./elpis`),
-  documented in `docs/configuration.md`.
+  documented in `docs/configuration/` (`environment-variables.md`).
 
 **Database**
 
 - **Portable** SQL for SQLite / PostgreSQL: go through
   `packages/db/src/dialecte.ts` for anything that differs.
-- Schema: `packages/db/src/schema.ts` (tables in `schema.gen.ts`); a new
+- Schema: `packages/db/src/schema/` (one file per domain, `model.ts` for the types and DDL rendering); a new
   table or column = a migration added to `MIGRATIONS_TS`
-  (`packages/db/src/init.ts`); no DDL outside `packages/db` (only
+  (`packages/db/src/migration.ts`); no DDL outside `packages/db` (only
   exception: the database transfer, `apps/core/src/ops/transfert.ts`).
 
 **Organization**
 
-- TS core: HTTP routes by family (`apps/core/src/familles/`, list in
-  `apps/core/src/familles.ts`), mounted according to `APP_MODE`; a topic's logic
+- TS core: HTTP routes by family (`routes*.ts` / `http-routes*.ts` in the feature
+  folder, list in `apps/core/src/modules.ts`), mounted according to `APP_MODE`; a topic's logic
   lives in its folder in `apps/core/src/` or in a `packages/` package
   shared with the tool host.
-- Admin routes: `admin-*` families in `apps/core/src/familles/`
+- Admin routes: `routes-*.ts` families in `apps/core/src/admin/`
   (admin process only); role checked by `exigerRole`
   (`packages/auth/src/garde.ts`). `is_admin` is 0, 1 (admin) or 2
   (moderator): always compare the value (`Number(is_admin) === 1`), never
   a plain truthiness test.
 - Admin console: one page = one entry in the registry
-  `frontend/src/features/admin/registre.ts` (title, `#page` link, loaders,
-  registered blocks) and one SFC `frontend/src/components/admin/Page*.vue`; a
+  `apps/frontend/src/features/admin/registre.ts` (title, `#page` link, loaders,
+  registered blocks) and one SFC `apps/frontend/src/components/admin/Page*.vue`; a
   `config.json` field carries `data-field="config:path"` and is sent by
   `PATCH /api/admin/config` with its page's save bar.
 
+**Components and scope**
+
+- A component is: a `packages/<x>`; a feature folder
+  `apps/{core,toolhost}/src/<feature>/` with its routes and tests; a
+  frontend feature (`features/<x>` + `components/<x>` + `test/<x>`); a contract
+  domain `packages/contracts/src/rest/<domain>.ts`; the installer (`elpis`,
+  `install.sh`, `deploy/`).
+- A change that does not alter a component's public API (its `index.ts`, its
+  package `exports`, its contract schemas) touches only that component: code,
+  its tests on `devs/main`, its `changes/` fragment. Touching
+  another component requires a changed public entry point or the pull request
+  label `mechanical` or `cross-component`; `tools/scope.mts` checks it.
+- One pull request = one lot: never batch several `devs/main` lots into one
+  pull request.
+
 **Frontend**
 
-- Vite build: `frontend/` is the `@elpis/web` workspace; `npm run build:web`
-  writes `frontend/dist/` (rerun it after any change to
-  `frontend/src`). Entries `src/entries/main.ts` (chat, editor, routines…) and
+- Vite build: `apps/frontend/` is the `@elpis/web` workspace; `npm run build:web`
+  writes `apps/frontend/dist/` (rerun it after any change to
+  `apps/frontend/src`). Entries `src/entries/main.ts` (chat, editor, routines…) and
   `admin.ts` (console), preceded by `diagnostic.ts` (error window if nothing
   is mounted), placed by `<!-- @entree … -->`, which
-  `apps/core/src/interface/pages.ts` replaces with the manifest's tags
+  `apps/core/src/web/pages.ts` replaces with the manifest's tags
   (hashed names, long cache).
-- Layout of `frontend/src/`: `platform/` (HTTP client and `ApiResult`,
+- Layout of `apps/frontend/src/`: `platform/` (HTTP client and `ApiResult`,
   NDJSON reader), `features/<domain>/` (logic and state in strict TS: auth,
-  chat, editor, terminal, admin, reglages, routines, studio, images, voix,
-  mascotte, skills), `components/<domain>/` (SFCs
-  `<script setup lang="ts">`, checked by `vue-tsc`), `utils/` and `modeles/`
-  (pure functions), `app/racine/` (root: shared state, session, module
+  chat, editor, terminal, admin, agents, settings, routines, studio, images,
+  voice, mascot, skills, rag, secrets), `components/<domain>/` (SFCs
+  `<script setup lang="ts">`, checked by `vue-tsc`), `utils/` and `models/`
+  (pure functions), `app/root/` (root: shared state, session, module
   mounting, keyboard).
 - Network: JSON received as `unknown` and validated at the boundaries by the Zod schemas
   of `@elpis/contracts`; `{"detail"}` errors and 422s decoded by `ApiResult`;
@@ -197,8 +249,8 @@ into `browser-service/dist/main.mjs` by `npm run build:browser`.
   `inject` key, e.g. `features/chat/page/domaines.ts`,
   `features/editor/domaine.ts`), missing keys named at mount; no `$root`,
   no global store. Monaco, xterm and third-party objects in `shallowRef`/`markRaw`.
-- Roots: `src/components/racine/App.vue` (chat) and `AppConsole.vue`
-  (console), on `creerRacine()` (`src/app/racine/racine.ts`); they
+- Roots: `src/components/root/App.vue` (chat) and `AppConsole.vue`
+  (console), on `creerRacine()` (`src/app/root/racine.ts`); they
   provide the injected domains. `index.html` and `admin.html` are just
   shells (`<div id="app">`): no template in the DOM, no classic
   script. The build embeds the Vue runtime without a template compiler
@@ -208,7 +260,7 @@ into `browser-service/dist/main.mjs` by `npm run build:browser`.
   Monaco (ESM and workers) and xterm are chunks loaded when the editor
   or terminal opens; Mermaid, ECharts, Chart.js and highlight.js are
   their distribution files, copied by Vite and loaded on demand
-  (`frontend/vendor.config.mts`, `src/platform/vendor.ts`).
+  (`apps/frontend/vendor.config.mts`, `src/platform/vendor.ts`).
 - Rendered HTML (Markdown, SVG, previews): always sanitized by DOMPurify; no
   `v-html` on unsanitized content.
 - Never a Tailwind class name composed at runtime (the generator would not
@@ -219,8 +271,7 @@ into `browser-service/dist/main.mjs` by `npm run build:browser`.
 
 **Dependencies and licenses**
 
-- No strong copyleft dependency (GPL, AGPL) in the core: optional
-  only (`requirements-agpl-optional.txt`).
+- No strong copyleft dependency (GPL, AGPL) in the core.
 - Every package added to a `requirements*.txt` or shipped by npm is listed in
   `THIRD_PARTY_NOTICES.md`.
 
@@ -233,7 +284,7 @@ short, a change must never:
   separation is done at mount time, by `APP_MODE`;
 - vary the system head between two iterations (a single `role: system`,
   fixed order, same set of tools): the engine's prefix cache depends on it;
-- count tokens anywhere but in `apps/core/src/contexte/tokens.ts`
+- count tokens anywhere but in `apps/core/src/context/tokens.ts`
   (`/tokenize` or `/apply-template` request, `new URL("tokenize", base)`
   included), nor redefine the chars/token ratio (`@elpis/config`);
 - separate a tool call from its result, nor modify the working messages
@@ -249,29 +300,29 @@ short, a change must never:
   import (`config` key reloaded by `packages/config/src/vivant.ts`,
   `liveConfigValue()`, `maxRecentChats()`…): lint rule
   `elpis/reglages-vifs`;
-- reorganize the chat flow (`apps/core/src/familles/chat.ts` and
-  `apps/core/src/tour/`) without rereading `apps/core/src/tour/README.md`: its
+- reorganize the chat flow (`apps/core/src/chat/routes.ts` and
+  `apps/core/src/turn/`) without rereading `apps/core/src/turn/README.md`: its
   invariants (lock, cancellation, recording) and the order of NDJSON
   events;
 - touch the content of `/work` from the host: everything goes through the
-  sandbox agent (`@elpis/bac`, `@elpis/fichiers`); a host `open`, `readdir`, `rm` or
+  sandbox agent (`@elpis/sandbox`, `apps/toolhost/src/files/`); a host `open`, `readdir`, `rm` or
   `chmod` on a path would follow links that the container can
   place at any time. The only exceptions (creation of `P/work`,
   usage, last activity, account deletion) go through the
-  descriptor-based primitives of `@elpis/securite` (`confinement.ts`). See
+  descriptor-based primitives of `@elpis/security` (`confinement.ts`). See
   also [docs/sandbox-gateway.md](docs/sandbox-gateway.md);
 - run the `docker` client or reach a sandbox container or its sockets (file
   agent, browser service, relays) from the core (main, console, CLI): only
   the tool host does it, the core calls its internal routes
   (`/api/internal/…`); lint rule `no-restricted-imports` on `apps/core/src`
-  (`PERMIS_BACS` in `eslint.config.mjs`) and
+  (the core may import only `@elpis/{sandbox,browser}/shared` and `@elpis/sandbox/probe`, see `eslint.config.mjs`) and
   `apps/core/test/architecture-bacs.test.ts`.
 
 ## Git and pull requests
 
-- One pull request = one topic; describe the before and after.
-- Commit messages in French, subject `Domaine : résumé` (space before the
-  colon: `Base :`, `Chat :`, `Sandbox :`, `Docs :`…), body in bullets.
+- One pull request = one lot (one topic); describe the before and after.
+- Commit messages in English, subject `Area: summary` (`Db: …`, `Chat: …`,
+  `Sandbox: …`, `Docs: …`), body in short bullets saying why.
 - Never version: `venv/`, `node/`, `node_modules/`, `config.json*`,
   `.env`, `mcp.json`, `user_*/` (database, RAG store, session
   secrets, tokens, database password), `logs/`, `dist/`, archives.

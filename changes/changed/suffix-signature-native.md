@@ -1,0 +1,1 @@
+- Context: the chat suffix signature is written by `suffixSignatureJson`; signatures stored in existing chats are unchanged, and a content that cannot be written (a cycle) now raises instead of getting a made-up signature.

@@ -30,7 +30,8 @@ export const schemaReponsePromptsPartages = z.object({ items: z.array(schemaProm
 
 export const schemaCorpsPartagePrompt = z.object({ prompt_id: entier, user_ids: z.array(entier) });
 export const schemaReponsePartagePrompt = z.object({ ok: z.literal(true), shared_count: entier });
-export const schemaCorpsIdsPrompts = z.object({ ids: z.array(entier) });
+/** `ids` absent: nothing to delete. */
+export const schemaCorpsIdsPrompts = z.object({ ids: z.array(entier).optional() });
 export const schemaReponseSuppressionPrompts = z.object({ ok: z.literal(true), deleted: entier });
 
 export const schemaModelePrompt = z.object({

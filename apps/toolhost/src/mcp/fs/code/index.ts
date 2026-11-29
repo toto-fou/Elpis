@@ -1,24 +1,15 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/fs/code/index.ts — code_intel.py : langage d'après l'extension, plans, symboles, définitions, références et résumé (Python par un analyseur TS, autres langages par les replis sans tree-sitter). */
-import type { Dict } from "@elpis/commun";
-import {
-  chercher,
-  compilerPy,
-  echapperPy,
-  estAlnumPy,
-  lowerPy,
-  prefixePy,
-  rstripPy,
-  splitlinesPy,
-  stripPy,
-  strPy,
-} from "@elpis/commun";
+import type { Dict } from "@elpis/common";
+import { estAlnumPy, splitlinesPy, safeSlice } from "@elpis/common";
+import { isMap, isScalar, isSeq } from "yaml";
+import type { YAMLMap } from "yaml";
 
-import { chargerTout, DatePy, DictPy, ErreurYaml } from "../yaml-py";
+import { compilePattern, escapeLiteral, matcher } from "../pattern";
+import { parseYamlDocuments, yamlValue } from "../yaml-read";
 import {
   localiserCle,
   localiserNom,
-  motif,
   outlineBash,
   outlineJs,
   outlineJson,
@@ -61,49 +52,127 @@ export function suffixe(p: string): string {
 
 /** `detect_language` : clé du langage d'après l'extension, `unknown` sinon. */
 export function detecterLangage(p: string): string {
-  return EXTENSIONS[lowerPy(suffixe(p))] ?? "unknown";
+  return EXTENSIONS[suffixe(p).toLowerCase()] ?? "unknown";
 }
 
 const META_ANSIBLE = new Set(["name", "when", "with_items", "loop", "tags", "register", "become", "become_user", "delegate_to", "run_once", "ignore_errors", "vars", "notify", "changed_when", "failed_when", "no_log", "block", "rescue", "always"]); // prettier-ignore
 
-function moduleAnsible(t: DictPy): unknown {
+function moduleAnsible(t: Map<unknown, unknown>): unknown {
   for (const [k] of t) if (typeof k !== "string" || !META_ANSIBLE.has(k)) return k;
   return null;
 }
 
-/** `str(x)` de Python pour une clé ou un nom YAML. */
+/** Name of a YAML key as the outline shows it. */
 function strYaml(v: unknown): string {
-  if (v instanceof DatePy) return v.iso;
-  if (v === null) return "None";
-  if (typeof v === "boolean") return v ? "True" : "False";
-  return strPy(v);
+  if (
+    typeof v === "string" ||
+    typeof v === "number" ||
+    typeof v === "bigint" ||
+    typeof v === "boolean" ||
+    v === null
+  )
+    return String(v);
+  throw new TypeError("unsupported YAML key");
 }
 
-/** `re.escape` n'accepte qu'une chaîne : une autre valeur lève comme Python. */
-function texteAEchapper(v: unknown): string {
+/** A YAML document refused: message and line (1…) of the problem, shown as an `error` element of the outline. */
+class YamlRefuse extends Error {
+  readonly ligne: number;
+  constructor(message: string, ligne: number) {
+    super(message);
+    this.ligne = ligne;
+  }
+}
+
+/** Value of each YAML document; the first error or warning (unresolved tag) is a refusal. */
+function documentsYaml(texte: string): unknown[] {
+  const docs = parseYamlDocuments(texte);
+  for (const d of docs) {
+    const e = d.errors[0] ?? d.warnings[0];
+    if (e !== undefined) {
+      const premiere = (e.message.split("\n")[0] ?? "").replace(/ at line \d+, column \d+:?$/u, "");
+      throw new YamlRefuse(premiere, e.linePos?.[0].line ?? 1);
+    }
+  }
+  return docs.map((d) => {
+    try {
+      if (isSeq(d.contents)) for (const item of d.contents.items) if (isMap(item)) markNames(item);
+      return yamlValue(d);
+    } catch (e) {
+      if (e instanceof Error) throw new YamlRefuse(e.message, 1);
+      throw e;
+    }
+  });
+}
+
+/** A number or boolean scalar of a name position, kept with its text as written in the file (the value alone would print `2.0` as `2`). */
+class SourceScalar {
+  readonly source: string;
+  readonly value: unknown;
+
+  constructor(source: string, value: unknown) {
+    this.source = source;
+    this.value = value;
+  }
+
+  toJSON(): SourceScalar {
+    return this;
+  }
+}
+
+function markScalar(node: unknown): void {
+  if (!isScalar(node) || typeof node.source !== "string") return;
+  if (typeof node.value === "number" || typeof node.value === "bigint" || typeof node.value === "boolean")
+    node.value = new SourceScalar(node.source, node.value);
+}
+
+const TASK_SECTIONS = ["pre_tasks", "tasks", "post_tasks", "handlers"];
+
+/** Marks the scalars the outline prints as names (`name:` values and non-text keys such as a module) of a play or task map, and of the tasks under a play. */
+function markNames(map: YAMLMap): void {
+  const sections: unknown[] = [];
+  for (const pair of map.items) {
+    const key = isScalar(pair.key) ? pair.key : null;
+    if (key === null) continue;
+    if (key.value === "name") markScalar(pair.value);
+    else if (typeof key.value !== "string") markScalar(key);
+    else if (TASK_SECTIONS.includes(key.value)) sections.push(pair.value);
+  }
+  for (const section of sections)
+    if (isSeq(section)) for (const item of section.items) if (isMap(item)) markNames(item);
+}
+
+/** Name of a YAML task or play as the outline shows it: a scalar as its text as written in the file. */
+function yamlNameText(v: unknown): string {
+  if (v instanceof SourceScalar) return v.source;
   if (typeof v === "string") return v;
-  const nom =
-    typeof v === "bigint" || typeof v === "number" ? "int" : v === true || v === false ? "bool" : "object";
-  throw new Error(`AttributeError: '${nom}' object has no attribute 'translate'`);
+  if (typeof v === "bigint" || typeof v === "number" || typeof v === "boolean") return String(v);
+  throw new TypeError("unsupported YAML name");
+}
+
+/** A name value that is not printed as a name (empty or zero) without its marker. */
+function unmarked(v: unknown): unknown {
+  return v instanceof SourceScalar ? v.source : v;
 }
 
 function vrai(v: unknown): boolean {
+  if (v instanceof SourceScalar) return vrai(v.value);
   if (v === null || v === undefined || v === false || v === "" || v === 0n || v === 0) return false;
   if (Array.isArray(v)) return v.length > 0;
-  if (v instanceof DictPy) return v.taille > 0;
+  if (v instanceof Map) return v.size > 0;
   return true;
 }
 
 function tachesYaml(texte: string, liste: unknown[], curseur: number, kind: string): [Dict[], number] {
   const sortie: Dict[] = [];
   for (const t of liste) {
-    if (!(t instanceof DictPy)) continue;
+    if (!(t instanceof Map)) continue;
     const nomVal = vrai(t.get("name")) ? t.get("name") : "";
     const mod = vrai(moduleAnsible(t)) ? moduleAnsible(t) : "";
-    const tn = vrai(nomVal) ? nomVal : vrai(mod) ? mod : "<unnamed>";
+    const tn = vrai(nomVal) ? yamlNameText(nomVal) : vrai(mod) ? yamlNameText(mod) : "<unnamed>";
     let l: number;
-    if (vrai(nomVal)) l = localiserNom(texte, texteAEchapper(nomVal), curseur);
-    else if (vrai(mod)) l = localiserCle(texte, texteAEchapper(mod), curseur);
+    if (vrai(nomVal)) l = localiserNom(texte, yamlNameText(nomVal), curseur);
+    else if (vrai(mod)) l = localiserCle(texte, yamlNameText(mod), curseur);
     else l = curseur;
     curseur = l + 1;
     sortie.push({ kind, name: tn, line: l });
@@ -115,10 +184,9 @@ function tachesYaml(texte: string, liste: unknown[], curseur: number, kind: stri
 export function outlineYaml(texte: string): Dict[] {
   let docs: unknown[];
   try {
-    docs = chargerTout(texte);
+    docs = documentsYaml(texte);
   } catch (e) {
-    if (e instanceof ErreurYaml && ["ValueError", "KeyError", "RecursionError"].includes(e.nature)) throw e;
-    if (e instanceof ErreurYaml)
+    if (e instanceof YamlRefuse)
       return [{ kind: "error", name: "yaml_error", line: e.ligne, message: e.message }];
     throw e;
   }
@@ -128,15 +196,19 @@ export function outlineYaml(texte: string): Dict[] {
     if (Array.isArray(doc)) {
       let curseur = 1;
       doc.forEach((item, pi) => {
-        if (!(item instanceof DictPy)) return;
+        if (!(item instanceof Map)) return;
         if (item.has("hosts")) {
           const ligne = vrai(item.get("name"))
-            ? localiserNom(texte, texteAEchapper(item.get("name") || ""), curseur)
+            ? localiserNom(texte, yamlNameText(item.get("name") || ""), curseur)
             : localiserCle(texte, "hosts", curseur);
           curseur = ligne + 1;
           const play: Dict = {
             kind: "play",
-            name: item.has("name") ? item.get("name") : `<play #${pi + 1}>`,
+            name: item.has("name")
+              ? vrai(item.get("name"))
+                ? yamlNameText(item.get("name"))
+                : unmarked(item.get("name"))
+              : `<play #${pi + 1}>`,
             line: ligne,
           };
           const enfants: Dict[] = [];
@@ -154,22 +226,26 @@ export function outlineYaml(texte: string): Dict[] {
         } else {
           const nomVal = vrai(item.get("name")) ? item.get("name") : "";
           const mod = vrai(moduleAnsible(item)) ? moduleAnsible(item) : "";
-          const tn = vrai(nomVal) ? nomVal : vrai(mod) ? mod : `<task #${pi + 1}>`;
+          const tn = vrai(nomVal)
+            ? yamlNameText(nomVal)
+            : vrai(mod)
+              ? yamlNameText(mod)
+              : `<task #${pi + 1}>`;
           let l: number;
-          if (vrai(nomVal)) l = localiserNom(texte, texteAEchapper(nomVal), curseur);
-          else if (vrai(mod)) l = localiserCle(texte, texteAEchapper(mod), curseur);
+          if (vrai(nomVal)) l = localiserNom(texte, yamlNameText(nomVal), curseur);
+          else if (vrai(mod)) l = localiserCle(texte, yamlNameText(mod), curseur);
           else l = curseur;
           curseur = l + 1;
           items.push({ kind: "task", name: tn, line: l });
         }
       });
-    } else if (doc instanceof DictPy) {
+    } else if (doc instanceof Map) {
       let curseur = 1;
       for (const [cle, val] of doc) {
         const ligne = localiserCle(texte, strYaml(cle), curseur);
         curseur = ligne + 1;
         const noeud: Dict = {
-          kind: Array.isArray(val) || val instanceof DictPy ? "section" : "key",
+          kind: Array.isArray(val) || val instanceof Map ? "section" : "key",
           name: strYaml(cle),
           line: ligne,
         };
@@ -213,8 +289,8 @@ export function outline(texte: string, langage: string, maxDepth = 4, fidele = t
   } catch (e) {
     const x = e as Error;
     const m = /^(\w+): ([\s\S]*)$/u.exec(x.message);
-    const type = x instanceof ErreurYaml ? x.nature : (m?.[1] ?? x.name);
-    const message = x instanceof ErreurYaml ? x.message : (m?.[2] ?? x.message);
+    const type = m?.[1] ?? x.name;
+    const message = m?.[2] ?? x.message;
     return [{ kind: "error", name: "outline_failed", line: 1, message: `${type}: ${message}` }];
   }
 }
@@ -240,17 +316,17 @@ export function trouverDefinition(texte: string, langage: string, nom: string): 
 }
 
 function normRobot(s: string): string {
-  return stripPy(lowerPy(s).replaceAll("_", " ").replaceAll("-", " "));
+  return s.toLowerCase().replaceAll("_", " ").replaceAll("-", " ").trim();
 }
 
 function parLigne(texte: string, nettoye: string, nom: string, max: number): Dict[] {
-  const m = compilerPy(`\\b${echapperPy(nom)}\\b`);
+  const trouve = matcher(compilePattern(`\\b${escapeLiteral(nom)}\\b`));
   const orig = splitlinesPy(texte);
   const net = splitlinesPy(nettoye);
   const sortie: Dict[] = [];
   for (let i = 0; i < Math.min(orig.length, net.length); i++)
-    if (chercher(m, net[i] as string) !== null) {
-      sortie.push({ line: i + 1, text: rstripPy(prefixePy(orig[i] as string, 200)) });
+    if (trouve(net[i] as string)) {
+      sortie.push({ line: i + 1, text: safeSlice(orig[i] as string, 0, 200).trimEnd() });
       if (sortie.length >= max) break;
     }
   return sortie;
@@ -264,14 +340,9 @@ export function trouverReferences(texte: string, langage: string, nom: string, m
   if (langage === "javascript" || langage === "typescript")
     return parLigne(texte, sansChainesNiCommentaires(texte), nom, max);
   if (langage === "bash") {
-    const sansCommentaires = texte.replace(
-      motif(String.raw`(^|\s)#[^\n]*`).re,
-      (tout: string, ...g: unknown[]) => {
-        const groupes = g[g.length - 1] as Record<string, string> | undefined;
-        const tete = groupes?.["g1"] ?? "";
-        return tete + " ".repeat(tout.length - tete.length);
-      },
-    );
+    const sansCommentaires = texte.replace(/(^|\s)#[^\n]*/gu, (tout: string, tete: string) => {
+      return tete + " ".repeat(tout.length - tete.length);
+    });
     return parLigne(texte, sansChainesNiCommentaires(sansCommentaires), nom, max);
   }
   if (langage === "robot") {
@@ -279,7 +350,7 @@ export function trouverReferences(texte: string, langage: string, nom: string, m
     const sortie: Dict[] = [];
     splitlinesPy(texte).forEach((ln, i) => {
       if (sortie.length >= max) return;
-      if (normRobot(ln).includes(cible)) sortie.push({ line: i + 1, text: rstripPy(prefixePy(ln, 200)) });
+      if (normRobot(ln).includes(cible)) sortie.push({ line: i + 1, text: safeSlice(ln, 0, 200).trimEnd() });
     });
     return sortie;
   }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/manifeste.ts — auto-description de l'hôte (`endpoints_view`, `export_mcp_servers` de toolhost/app.py) : comment joindre chaque famille depuis un applicatif tiers. */
-import { lowerPy, rstripPy, stripPy } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { trimEndChars } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 
 import { HTTP_MOUNT_PATH, SSE_MOUNT_PATH } from "./porte";
 
@@ -25,7 +25,7 @@ export interface VueHote {
 
 /** `endpoints_view` : `{famille: {http, sse, stdio}}` ; `base_url` = origine publique de l'hôte, sinon celle du bind. */
 export function endpointsView(vue: VueHote, baseUrl = ""): Dict {
-  const base = rstripPy(baseUrl || `http://${vue.host}:${vue.port}`, "/");
+  const base = trimEndChars(baseUrl || `http://${vue.host}:${vue.port}`, "/");
   const out: Dict = {};
   for (const fam of vue.familles) {
     const ligne: Dict = {};
@@ -41,7 +41,7 @@ export function endpointsView(vue: VueHote, baseUrl = ""): Dict {
 
 /** `export_mcp_servers` : bloc `mcpServers` prêt à coller dans un autre applicatif ; le jeton n'y figure jamais. */
 export function exportMcpServers(vue: VueHote, transport = "http", baseUrl = "", prefix = "elpis-"): Dict {
-  let t = lowerPy(stripPy(transport || "http"));
+  let t = (transport || "http").trim().toLowerCase();
   if (["streamable-http", "streamable_http", "remote"].includes(t)) t = "http";
   const servers: Dict = {};
   for (const [fam, eps] of Object.entries(endpointsView(vue, baseUrl)) as [string, Dict][]) {

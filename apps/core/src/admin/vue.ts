@@ -2,31 +2,12 @@
 /** apps/core/src/admin/vue.ts — vue d'ensemble de la console : sondes bornées, chiffres de 24 h, sauvegardes et alertes « À traiter » (admin/overview.py). */
 import { connect } from "node:net";
 
-import {
-  arrondiEntierPy,
-  ErreurPython,
-  estDict,
-  fixePy,
-  floatPy,
-  getPy,
-  hostname,
-  intPy,
-  maxPy,
-  nomTypePy,
-  ouPy,
-  port,
-  strPy,
-  stripPy,
-  urlsplit,
-  veritePy,
-  versFlottantPy,
-} from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { bestEffort, estDict, fixedText, hostname, port, urlsplit } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import {
   config,
   configView,
   httpsEnabled,
-  readConfigJson,
   reloadCompressionConfigFromDisk,
   reloadDesktopConfigFromDisk,
 } from "@elpis/config";
@@ -34,15 +15,16 @@ import type { Base } from "@elpis/db";
 import { infoBase } from "@elpis/db";
 import { load as chargerManifeste } from "@elpis/mcp";
 
+import { passwordPolicy } from "../accounts/aides";
 import { getImageConfig, imageReady } from "../images/config";
 import type { Journal } from "../journal";
 import { getSharedSecret, listSharedConnectors } from "../llm/connecteurs";
-import { testConnector } from "../llm/fournisseurs/decouverte";
+import { testConnector } from "../llm/providers/decouverte";
 import { getLlmHealth } from "../llm/sante";
-import { lireDernierEnvoi } from "../ops/sauvegarde-distante";
-import { allToolNames } from "../outils/categories";
+import { getRemoteConfig } from "../ops/sauvegarde-distante";
+import { allToolNames } from "../tools/categories";
 import { getServiceUrl, isConfigured, ping, RagServiceError } from "../rag/client";
-import { configVoix, drapeauxVoix } from "../voix/config";
+import { configVoix, drapeauxVoix } from "../voice/config";
 
 export const CACHE_TTL = 15.0;
 export const PROBE_TIMEOUT = 3.0;
@@ -90,14 +72,17 @@ export function svc(
 /** `_short` : `http://10.0.0.5:8081/v1/chat/completions` → `10.0.0.5:8081`. */
 export function court(url: string): string {
   if (!url) return "";
-  try {
-    const u = urlsplit(url.includes("://") ? url : `http://${url}`);
-    const hote = hostname(u) ?? "";
-    const p = port(u);
-    return p ? `${hote}:${p}` : hote;
-  } catch {
-    return Array.from(url).slice(0, 60).join("");
-  }
+  const abrege = bestEffort(
+    "[admin] URL not parseable for display",
+    () => {
+      const u = urlsplit(url.includes("://") ? url : `http://${url}`);
+      const hote = hostname(u) ?? "";
+      const p = port(u);
+      return p ? `${hote}:${p}` : hote;
+    },
+    () => true,
+  );
+  return abrege ?? Array.from(url).slice(0, 60).join("");
 }
 
 /** `_fmt_bytes` : o et Ko sans décimale, au-delà une décimale à virgule. */
@@ -106,26 +91,27 @@ export function formatOctets(n: number): string {
   for (const unite of ["o", "Ko", "Mo", "Go", "To"]) {
     if (x < 1024 || unite === "To")
       return unite === "o" || unite === "Ko"
-        ? `${fixePy(x, 0)} ${unite}`
-        : `${fixePy(x, 1)} ${unite}`.replace(".", ",");
+        ? `${fixedText(x, 0)} ${unite}`
+        : `${fixedText(x, 1)} ${unite}`.replace(".", ",");
     x /= 1024;
   }
-  return `${fixePy(x, 0)} o`;
+  return `${fixedText(x, 0)} o`;
 }
 
 const pluriel = (n: number, mot: string): string => `${mot}${n > 1 ? "s" : ""}`;
 
 /** `_shared_service_reachable` : le port de l'URL accepte-t-il une connexion TCP ? */
 export function portJoignable(url: string, delaiS = TCP_TIMEOUT): Promise<boolean> {
-  let hote: string;
-  let numero: number;
-  try {
-    const u = urlsplit(url.includes("://") ? url : `http://${url}`);
-    hote = hostname(u) || "127.0.0.1";
-    numero = port(u) || (u.scheme === "https" ? 443 : 80);
-  } catch {
-    return Promise.resolve(false);
-  }
+  const cible = bestEffort(
+    "[admin] URL not parseable for reachability probe",
+    () => {
+      const u = urlsplit(url.includes("://") ? url : `http://${url}`);
+      return { hote: hostname(u) || "127.0.0.1", numero: port(u) || (u.scheme === "https" ? 443 : 80) };
+    },
+    () => true,
+  );
+  if (cible === undefined) return Promise.resolve(false);
+  const { hote, numero } = cible;
   return new Promise((resolve) => {
     let so: ReturnType<typeof connect>;
     try {
@@ -163,7 +149,8 @@ export async function garde(
     journal.info(`[overview] sonde ${String(repli["id"])} : ${e instanceof Error ? e.message : String(e)}`);
     const out: Ligne = { ...repli };
     if (!Object.hasOwn(out, "state")) out["state"] = "unknown";
-    out["detail"] = veritePy(out["detail"]) ? out["detail"] : "Sonde sans réponse";
+    out["detail"] =
+      typeof out["detail"] === "string" && out["detail"] !== "" ? out["detail"] : "Sonde sans réponse";
     return out;
   } finally {
     clearTimeout(minuterie);
@@ -183,7 +170,7 @@ export function sondesParDefaut(dep: DependancesSondes): Sondes {
     async llm() {
       const cible = court(config.LLAMA_URL || "");
       const h = await getLlmHealth();
-      if (!veritePy(h["server_reachable"]))
+      if (h["server_reachable"] !== true)
         return svc("llm", "Moteur local", cible, "down", "Injoignable", "inference");
       const modeles = h["models_loaded"];
       const n = Array.isArray(modeles) ? modeles.length : 0;
@@ -198,28 +185,28 @@ export function sondesParDefaut(dep: DependancesSondes): Sondes {
     },
     async connecteurs() {
       const lignes = (await listSharedConnectors(dep.base))
-        .filter((r) => veritePy(Object.hasOwn(r, "enabled") ? r["enabled"] : true))
+        .filter((r) => r["enabled"] !== false)
         .slice(0, MAX_CONNECTORS);
       const un = async (r: Dict): Promise<Ligne> => {
-        const etiquette = strPy(r["label"] || r["provider_type"] || "Connecteur");
+        const etiquette = firstText(r["label"], r["provider_type"]) || "Connecteur";
         const ligne = svc(
           `conn-${String(r["id"])}`,
           etiquette,
-          court(strPy(r["base_url"] || "")),
+          court(firstText(r["base_url"])),
           "unknown",
           "",
           "inference",
         );
         const secret = await getSharedSecret(dep.base, Number(r["id"]));
         const res = await testConnector(secret ?? r, { timeout: PROBE_TIMEOUT });
-        if (veritePy(res["ok"])) {
-          const n = Number(res["models_count"] || 0);
+        if (res["ok"] === true) {
+          const n = typeof res["models_count"] === "number" ? res["models_count"] : 0;
           return { ...ligne, state: "ok", detail: `${n} ${pluriel(n, "modèle")}` };
         }
         return {
           ...ligne,
           state: "down",
-          detail: Array.from(strPy(res["hint"] || res["error"] || "Injoignable"))
+          detail: Array.from(firstText(res["hint"], res["error"]) || "Injoignable")
             .slice(0, 80)
             .join(""),
         };
@@ -230,8 +217,8 @@ export function sondesParDefaut(dep: DependancesSondes): Sondes {
             () => un(r),
             svc(
               `conn-${String(r["id"])}`,
-              strPy(r["label"] || "Connecteur"),
-              court(strPy(r["base_url"] || "")),
+              firstText(r["label"]) || "Connecteur",
+              court(firstText(r["base_url"])),
               "unknown",
               "",
               "inference",
@@ -274,7 +261,7 @@ export function sondesParDefaut(dep: DependancesSondes): Sondes {
     },
     async vision() {
       reloadDesktopConfigFromDisk(false);
-      const url = stripPy(config.VISION_ENDPOINT_URL || "");
+      const url = (config.VISION_ENDPOINT_URL || "").trim();
       if (!url) return svc("vision", "Vision", "", "off", "Non configurée", "vision");
       const ok = await portJoignable(url);
       return svc(
@@ -305,7 +292,7 @@ export function sondesParDefaut(dep: DependancesSondes): Sondes {
     async images() {
       const cfg = getImageConfig();
       if (!imageReady(cfg)) return svc("images", "Images", "", "off", "", "images");
-      const url = strPy(cfg.url);
+      const url = cfg.url;
       const ok = await portJoignable(url);
       return svc(
         "images",
@@ -365,30 +352,23 @@ export function sondesParDefaut(dep: DependancesSondes): Sondes {
   };
 }
 
-/** `x[:n]` d'une valeur JSON : texte ou liste coupés, autre chose lève TypeError comme en Python. */
-function prefixe(v: unknown, n: number): unknown {
-  if (typeof v === "string") return Array.from(v).slice(0, n).join("");
-  if (Array.isArray(v)) return v.slice(0, n);
-  throw new ErreurPython("TypeError", `'${nomTypePy(v)}' object is not subscriptable`);
+/** Number a stored timestamp stands for: a number, or a float read from JSON (an object whose `valueOf` is its number); anything else 0. */
+function timestampOf(v: unknown): number {
+  const n = typeof v === "object" && v !== null ? v.valueOf() : v;
+  return typeof n === "number" ? n : 0;
 }
 
-/** Sous-section `backup.remote` réduite à ce que lit la vue (`get_remote_config` : mêmes conversions qui lèvent, dernier envoi du fichier d'état). */
-function sauvegardeDistante(): Dict {
-  const sauvegarde = getPy(readConfigJson(), "backup", {});
-  const brut = estDict(sauvegarde) ? getPy(sauvegarde, "remote", {}) : {};
-  const r = estDict(brut) ? brut : {};
-  intPy(veritePy(getPy(r, "timeout_sec", 300)) ? getPy(r, "timeout_sec", 300) : 300);
-  const dernier = lireDernierEnvoi(r);
-  const actif = veritePy(getPy(r, "enabled", false));
-  const derniereFois: Dict = {
-    at: getPy(dernier, "at", 0),
-    ok: getPy(dernier, "ok", null),
-    ok_at: getPy(dernier, "ok_at", 0),
-    error: getPy(dernier, "error", ""),
-  };
-  if (actif && veritePy(getPy(r, "schedule_enabled", false)))
-    floatPy(veritePy(derniereFois["at"]) ? derniereFois["at"] : 0);
-  return { enabled: actif, last_send: derniereFois };
+/** First of `values` that is non-empty text, "" when none. */
+function firstText(...values: unknown[]): string {
+  for (const v of values) if (typeof v === "string" && v !== "") return v;
+  return "";
+}
+
+/** `backup.remote` as the remote backup reads it (`getRemoteConfig`), reduced to what the overview shows: switched on, and the last send. */
+function sauvegardeDistante(): { enabled: boolean; lastSend: Dict } {
+  const cfg = getRemoteConfig();
+  const last = cfg["last_send"];
+  return { enabled: cfg["enabled"] === true, lastSend: estDict(last) ? last : {} };
 }
 
 export interface DependancesFaits {
@@ -438,13 +418,13 @@ export function faitsParDefaut(dep: DependancesFaits): Faits {
         const r = await dep.base.valeurs<[unknown]>(
           "SELECT MAX(created_at) FROM metric_events WHERE event_type='backup_created'",
         );
-        local = veritePy(r[0]?.[0]) ? Number(r[0]?.[0]) : 0;
+        local = Number(r[0]?.[0] ?? 0) || 0;
       } catch (e) {
         dep.journal.info(
           `[overview] metric_events illisible : ${e instanceof Error ? e.message : String(e)}`,
         );
       }
-      let distante: Dict = {};
+      let distante: { enabled: boolean; lastSend: Dict } = { enabled: false, lastSend: {} };
       try {
         distante = sauvegardeDistante();
       } catch (e) {
@@ -452,27 +432,26 @@ export function faitsParDefaut(dep: DependancesFaits): Faits {
           `[overview] config de sauvegarde distante illisible : ${e instanceof Error ? e.message : String(e)}`,
         );
       }
-      const dernier = (veritePy(distante["last_send"]) ? distante["last_send"] : {}) as Dict;
-      const okA = floatPy(veritePy(getPy(dernier, "ok_at", null)) ? getPy(dernier, "ok_at", null) : 0) || 0;
-      const echec = getPy(dernier, "ok", null) === false;
-      const erreur = getPy(dernier, "error", null);
+      const okA = timestampOf(distante.lastSend["ok_at"]);
+      const echec = distante.lastSend["ok"] === false;
+      const erreur = distante.lastSend["error"];
+      const mostRecent = Math.max(local, okA);
       return {
-        at: veritePy(maxPy(local, okA)) ? versFlottantPy(maxPy(local, okA)) : null,
-        remote_enabled: veritePy(distante["enabled"]),
+        at: mostRecent !== 0 ? mostRecent : null,
+        remote_enabled: distante.enabled,
         remote_failed: echec,
-        remote_error: echec ? prefixe(veritePy(erreur) ? erreur : "", 120) : "",
+        remote_error: echec && typeof erreur === "string" ? Array.from(erreur).slice(0, 120).join("") : "",
       };
     },
     async securite() {
-      const vue = configView() as Dict;
-      const sec = getPy(vue, "security", null);
-      const politiqueBrute = getPy(veritePy(sec) ? sec : {}, "password_policy", null);
-      const pol = veritePy(politiqueBrute) ? politiqueBrute : {};
+      const vue = configView();
+      const policy = passwordPolicy(vue);
       const vide = !(
-        intPy(ouPy(getPy(pol, "min_length", null), 0)) > 0 ||
-        ["require_uppercase", "require_lowercase", "require_numbers", "require_special"].some((k) =>
-          veritePy(getPy(pol, k, null)),
-        )
+        policy.minLength > 0 ||
+        policy.requireUppercase ||
+        policy.requireLowercase ||
+        policy.requireNumbers ||
+        policy.requireSpecial
       );
       let aChanger = 0;
       try {
@@ -483,13 +462,13 @@ export function faitsParDefaut(dep: DependancesFaits): Faits {
       } catch (e) {
         dep.journal.info(`[overview] table users illisible : ${e instanceof Error ? e.message : String(e)}`);
       }
-      const infos = getPy(vue, "app_info", null);
-      const nom = stripPy(strPy(ouPy(getPy(veritePy(infos) ? infos : {}, "name", null), "")));
+      const infos = vue["app_info"];
+      const nom = estDict(infos) && typeof infos["name"] === "string" ? infos["name"].trim() : "";
       return {
         https: httpsEnabled(),
         policy_empty: vide,
         admin_must_change: aChanger,
-        instance_named: Boolean(nom),
+        instance_named: nom !== "",
       };
     },
     enAttente: dep.enAttente,
@@ -546,6 +525,7 @@ export async function collecter(
     faits.enAttente(),
   ]);
   const t = maintenant();
+  const adminMustChange = typeof sec["admin_must_change"] === "number" && sec["admin_must_change"] !== 0;
   const alertes: Dict[] = [];
   if (attente.length)
     alertes.push({
@@ -557,13 +537,13 @@ export async function collecter(
       action: "restart",
     });
   for (const s of services) {
-    if (veritePy(s["inherited"])) continue;
+    if (s["inherited"] === true) continue;
     if (s["state"] === "down")
       alertes.push({
         id: `svc-${String(s["id"])}`,
         level: "danger",
         title: `${String(s["label"])} injoignable`,
-        detail: veritePy(s["target"]) ? s["target"] : s["detail"],
+        detail: firstText(s["target"]) || s["detail"],
         page: s["page"],
         action: "page",
       });
@@ -571,13 +551,13 @@ export async function collecter(
       alertes.push({
         id: `svc-${String(s["id"])}`,
         level: "warn",
-        title: `${String(s["label"])} : ${veritePy(s["detail"]) ? String(s["detail"]) : "à vérifier"}`,
+        title: `${String(s["label"])} : ${firstText(s["detail"]) || "à vérifier"}`,
         detail: s["target"],
         page: s["page"],
         action: "page",
       });
   }
-  if (veritePy(sec["admin_must_change"]))
+  if (adminMustChange)
     alertes.push({
       id: "admin-pwd",
       level: "danger",
@@ -586,8 +566,8 @@ export async function collecter(
       page: "accounts",
       action: "page",
     });
-  const a = veritePy(sauvegarde["at"]) ? Number(sauvegarde["at"]) : null;
-  const age = veritePy(a) ? (t - (a as number)) / 86400 : null;
+  const a = timestampOf(sauvegarde["at"]) !== 0 ? timestampOf(sauvegarde["at"]) : null;
+  const age = a === null ? null : (t - a) / 86400;
   if (age === null || age > BACKUP_STALE_DAYS)
     alertes.push({
       id: "backup",
@@ -597,7 +577,7 @@ export async function collecter(
       page: "data",
       action: "backup",
     });
-  if (veritePy(sauvegarde["remote_failed"]))
+  if (sauvegarde["remote_failed"] === true)
     alertes.push({
       id: "backup-remote",
       level: "warn",
@@ -612,12 +592,12 @@ export async function collecter(
     alertes.push({
       id: "tools",
       level: "warn",
-      title: `Appels d’outils : ${arrondiEntierPy((100 * echecs) / appels)} % en échec`,
+      title: `Appels d’outils : ${Number(fixedText((100 * echecs) / appels, 0))} % en échec`,
       detail: `${echecs} sur ${appels} en 24 h`,
       page: "tool-calls",
       action: "page",
     });
-  if (!veritePy(sec["https"]))
+  if (sec["https"] !== true)
     alertes.push({
       id: "https",
       level: "warn",
@@ -626,7 +606,7 @@ export async function collecter(
       page: "https",
       action: "page",
     });
-  if (veritePy(sec["policy_empty"]))
+  if (sec["policy_empty"] === true)
     alertes.push({
       id: "pwd-policy",
       level: "warn",
@@ -650,28 +630,28 @@ export async function collecter(
     (s) => (s["id"] === "llm" || String(s["id"]).startsWith("conn-")) && s["state"] === "ok",
   );
   const installation = [
-    { id: "name", label: "Nommer l’instance", done: veritePy(sec["instance_named"]), page: "instance" },
+    { id: "name", label: "Nommer l’instance", done: sec["instance_named"] === true, page: "instance" },
     { id: "engine", label: "Un moteur joignable", done: moteurOk, page: "inference" },
     {
       id: "admin-pwd",
       label: "Mot de passe administrateur définitif",
-      done: !veritePy(sec["admin_must_change"]),
+      done: !adminMustChange,
       page: "accounts",
     },
-    { id: "https", label: "Accès HTTPS", done: veritePy(sec["https"]), page: "https" },
+    { id: "https", label: "Accès HTTPS", done: sec["https"] === true, page: "https" },
     {
       id: "backup",
       label: "Sauvegarde distante",
-      done: veritePy(sauvegarde["remote_enabled"]),
+      done: sauvegarde["remote_enabled"] === true,
       page: "data",
     },
   ];
   return {
-    generated_at: versFlottantPy(t),
+    generated_at: t,
     alerts: alertes,
     services,
     kpis,
-    backup: { at: a === null ? null : versFlottantPy(a), remote_enabled: sauvegarde["remote_enabled"] },
+    backup: { at: a, remote_enabled: sauvegarde["remote_enabled"] },
     setup: installation,
     restart: { pending: attente },
   };

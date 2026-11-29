@@ -2,7 +2,7 @@
 /** apps/core/src/rag/outils-chat.ts — famille d'outils `rag` du chat (rag_search, rag_read, rag_list, rag_index) : définitions statiques, portée réduite aux collections actives revérifiées à chaque appel, passages numérotés `[n]` et sources du message. */
 import { EXTRAIT_SOURCE_RAG_MAX, SOURCES_MESSAGE_RAG_MAX } from "@elpis/contracts";
 import type { ModeRechercheRag, SourceCiteeRag } from "@elpis/contracts";
-import { estErreurAnnulation, pyJsonDumps, stripPy } from "@elpis/commun";
+import { estErreurAnnulation, pyJsonDumps, stripPy } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import { normaliserExt, rechercher } from "@elpis/rag";
 import type {
@@ -13,12 +13,12 @@ import type {
   FiltreRag,
   PassageTrouve,
 } from "@elpis/rag";
-import { neutraliserJetonsRole } from "@elpis/securite";
+import { neutraliserJetonsRole } from "@elpis/security";
+import type { Dict } from "@elpis/common";
 
 import { journal } from "../journal";
-import type { OutilIntegre } from "../outils/catalogue";
-import { err } from "../outils/erreur-outil";
-import type { Dict } from "../python";
+import type { OutilIntegre } from "../tools/catalogue";
+import { err } from "../tools/erreur-outil";
 import { collectionsActivesRag, lireReglageRagChat } from "./chat";
 import type { CollectionActiveRag } from "./chat";
 import { ragActif } from "./depot";

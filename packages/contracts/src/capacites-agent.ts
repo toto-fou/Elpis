@@ -21,7 +21,7 @@ export interface EntreeCapacitesAgent {
   readonly lectureSeule: boolean;
 }
 
-/** Les cinq capacités dans l'ordre fixe ; même règle que `outilPermisSousAgent` de `@elpis/securite`. */
+/** Les cinq capacités dans l'ordre fixe ; même règle que `outilPermisSousAgent` de `@elpis/security`. */
 export function capacitesAgent(entree: EntreeCapacitesAgent): readonly CapaciteAgent[] {
   const a = (cat: string): boolean => entree.categories.includes(cat);
   const sansLecture = (present: boolean): EtatCapaciteAgent =>

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/secrets/attache.ts — secrets attachés à une conversation (`chats.meta_json.secrets` de la conversation racine) : lecture, remplacement contrôlé et journalisé, héritage des sous-agents (`racine#task-…`), runs de routine (politique seule). */
-import { poserCle } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { warnThrottled } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { GENRES_ATTACHABLES, SECRETS_ATTACHES_MAX } from "@elpis/contracts";
 import type { Secret } from "@elpis/contracts";
 import type { Base, Executeur } from "@elpis/db";
@@ -12,7 +12,7 @@ import {
   metaDe,
   TITRE_PAR_DEFAUT,
   upsertChat,
-} from "../chats/stockage";
+} from "../chat/stockage";
 import { ErreurSecret } from "./erreurs";
 import { COLONNES_SECRET, journaliser, lireLigneParNom, vueSecret } from "./stockage";
 import type { Acteur, LigneSecret } from "./stockage";
@@ -132,7 +132,8 @@ async function creerConversationVierge(base: Base, uid: number, chatId: string):
   try {
     await upsertChat(base, uid, chatId, TITRE_PAR_DEFAUT, [], maintenantChat());
     return true;
-  } catch {
+  } catch (e) {
+    warnThrottled("[vault] blank conversation not created, attachment refused", e);
     return false;
   }
 }
@@ -182,7 +183,7 @@ export async function remplacerSecretsAttaches(
     let precedents: number[] = [];
     const ecrit = await mergeMetaJson(base, uid, racine, (meta) => {
       precedents = idsDeMeta(meta);
-      poserCle(meta, "secrets", ids);
+      meta["secrets"] = ids;
     });
     if (!ecrit) return null;
     await journaliserChangement(base, uid, racine, precedents, ids, acteur);

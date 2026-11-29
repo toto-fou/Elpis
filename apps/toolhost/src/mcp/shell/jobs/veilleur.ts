@@ -2,10 +2,11 @@
 /** apps/toolhost/src/mcp/shell/jobs/veilleur.ts — veille des jobs de fond (shell_job) : un long-poll passif par compte sur `/v1/jobs/watch`, lots relayés au core, curseur avancé après l'acquittement, conteneur arrêté → `lost` synthétisés. */
 import { setTimeout as attendre } from "node:timers/promises";
 
-import { estErreurAgent, getUserSandbox, racineTravail } from "@elpis/bac";
-import type { Dict } from "@elpis/commun";
+import { estErreurAgent, getUserSandbox, racineTravail } from "@elpis/sandbox";
+import type { Dict } from "@elpis/common";
 
 import type { CompteSigne } from "../../../rappel";
+import { estErreurAnnulation } from "@elpis/common";
 
 /** Appels de l'agent du bac dont se sert la veille (`AgentClient`). */
 export interface AgentVeille {
@@ -199,7 +200,8 @@ export class VeilleurJobs {
     try {
       await attendre(ms, undefined, { signal: this.signal, ref: false });
       return true;
-    } catch {
+    } catch (e) {
+      if (!this.signal.aborted && !estErreurAnnulation(e)) throw e;
       return false;
     }
   }

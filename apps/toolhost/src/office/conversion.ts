@@ -22,9 +22,10 @@ import { open } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
-import { bwrap, which } from "@elpis/bac";
-import { ErreurPython, intPy, journalDe, realpathPy, splitlinesPy, stripPy, strPy } from "@elpis/commun";
-import { liveConfigValue } from "@elpis/config";
+import { bwrap, which } from "@elpis/sandbox";
+import { isErrno, journalDe, realpathPy, splitlinesPy, warnThrottled } from "@elpis/common";
+import { configFile } from "@elpis/config";
+import { redactedCause, warnUnlessAbsent } from "../redacted-cause";
 
 const log = journalDe("office");
 
@@ -58,44 +59,25 @@ export const PDF_EXPORT_FILTERS: Readonly<Record<string, string>> = {
   odp: "impress_pdf_Export",
   ods: "calc_pdf_Export",
 };
-const DEFAUTS: Readonly<Record<string, unknown>> = {
-  isolation: "auto",
-  timeout_s: 60,
-  slots: 2,
-  slots_per_user: 1,
-  wait_s: 20,
-  max_pdf_mb: 300,
-};
-
-/** `cfg` : `office_preview.<cle>` relu à l'appel ; absent ou nul : la valeur par défaut. */
-export function cfg(cle: string, defaut?: unknown): unknown {
-  const d = defaut === undefined || defaut === null ? (DEFAUTS[cle] ?? null) : defaut;
-  const v = liveConfigValue(`office_preview.${cle}`, d);
-  return v === null || v === undefined ? d : v;
+/** `office_preview` of config.json, read at each call. */
+export function officePreview(): ReturnType<typeof configFile>["office_preview"] {
+  return configFile().office_preview;
 }
 
-function estErreurConversion(e: unknown): boolean {
-  return e instanceof ErreurPython && (e.type === "TypeError" || e.type === "ValueError");
-}
-
-/** `_int_cfg` : entier borné, la valeur par défaut s'il est illisible. */
-export function intCfg(cle: string, lo: number, hi: number): number {
-  let v: number;
-  try {
-    v = intPy(cfg(cle));
-  } catch (e) {
-    if (!estErreurConversion(e)) throw e;
-    v = intPy(DEFAUTS[cle]);
-  }
-  return Math.max(lo, Math.min(hi, v));
+/** A whole-number setting of `office_preview` held between `lo` and `hi`. */
+export function intCfg(
+  cle: "timeout_s" | "wait_s" | "slots" | "slots_per_user" | "max_pdf_mb",
+  lo: number,
+  hi: number,
+): number {
+  return Math.max(lo, Math.min(hi, officePreview()[cle]));
 }
 
 /** `soffice_bin` : chemin réel du lanceur `program/soffice`, `""` s'il manque. */
 export function sofficeBin(): string {
-  const brut = cfg("soffice_bin", "");
   const cand =
-    stripPy(process.env["APP_SOFFICE_BIN"] ?? "") ||
-    stripPy(brut === null || brut === undefined || brut === false || brut === "" ? "" : strPy(brut)) ||
+    (process.env["APP_SOFFICE_BIN"] ?? "").trim() ||
+    officePreview().soffice_bin.trim() ||
     which("soffice") ||
     "";
   if (!cand) return "";
@@ -104,7 +86,8 @@ export function sofficeBin(): string {
     if (!statSync(reel).isFile()) return "";
     accessSync(reel, constants.X_OK);
     return reel;
-  } catch {
+  } catch (e) {
+    if (!isErrno(e, "EACCES")) warnUnlessAbsent("office: checking the soffice binary", e);
     return "";
   }
 }
@@ -117,7 +100,8 @@ export function loVersionToken(soffice: string): string {
   for (const nom of ["soffice.bin", "versionrc"]) {
     try {
       parties.push(statSync(path.join(prog, nom), { bigint: true }).mtimeNs.toString());
-    } catch {
+    } catch (e) {
+      warnUnlessAbsent("office: reading the soffice install stamp", e);
       parties.push("-");
     }
   }
@@ -139,9 +123,7 @@ let averti = false;
 
 /** `isolation_mode` : `"bwrap"`, ou `"none"` seulement si la configuration le dit ; sinon 503. */
 export async function isolationMode(): Promise<string> {
-  const brut = cfg("isolation");
-  const mode = stripPy(veriteTexte(brut, "auto")).toLowerCase();
-  if (mode === "none") {
+  if (officePreview().isolation.trim().toLowerCase() === "none") {
     if (!averti) {
       averti = true;
       log.warn('[office] aperçus Office SANS isolation (office_preview.isolation = "none")');
@@ -150,11 +132,6 @@ export async function isolationMode(): Promise<string> {
   }
   if (await bwrap.probe()) return "bwrap";
   throw new ErreurOffice("isolation_unavailable", 503, "Isolation indisponible sur le serveur (bubblewrap)");
-}
-
-/** `str(x or defaut)`. */
-function veriteTexte(x: unknown, defaut: string): string {
-  return x === null || x === undefined || x === false || x === "" || x === 0 ? defaut : strPy(x);
 }
 
 const PROFILE_VERSION = "2";
@@ -172,13 +149,14 @@ export function ensureProfile(profil: string): void {
     if (readFileSync(path.join(profil, ".elpis-profile"), "utf8") === PROFILE_VERSION) {
       try {
         unlinkSync(path.join(profil, ".lock"));
-      } catch {
-        // pas de verrou résiduel
+      } catch (e) {
+        warnUnlessAbsent("office: removing a stale profile lock", e);
       }
       return;
     }
-  } catch {
-    // profil absent ou illisible : semé de nouveau
+  } catch (e) {
+    // an absent or unreadable profile is seeded again
+    warnUnlessAbsent("office: reading the profile version", e);
   }
   rmSync(profil, { recursive: true, force: true });
   try {
@@ -204,11 +182,11 @@ export function surchargerDossierVerrous(d: string | null): void {
 /** `LOCK_DIR` : `ELPIS_OFFICE_LOCK_DIR`, sinon `office_locks` du dossier d'exécution privé de cet hôte (`RUNTIME_DIRECTORY` de son unité, que nul autre service n'écrit), sinon `runtime_path("office_locks", …, "/tmp/elpis_office_locks")`. */
 export function dossierVerrous(): string {
   if (dossierImpose !== null) return dossierImpose;
-  const propre = stripPy(process.env["ELPIS_OFFICE_LOCK_DIR"] ?? "");
+  const propre = (process.env["ELPIS_OFFICE_LOCK_DIR"] ?? "").trim();
   if (propre) return propre;
   const prive = (process.env["RUNTIME_DIRECTORY"] ?? "").split(":")[0] ?? "";
   if (prive) return path.join(prive, "office_locks");
-  const racine = stripPy(process.env["ELPIS_RUNTIME_DIR"] ?? "");
+  const racine = (process.env["ELPIS_RUNTIME_DIR"] ?? "").trim();
   return racine ? path.join(racine, "office_locks") : "/tmp/elpis_office_locks";
 }
 
@@ -234,7 +212,8 @@ function flockNonBloquant(fd: number): Promise<boolean | null> {
     let enfant;
     try {
       enfant = spawn("flock", ["-x", "-n", "3"], { stdio: ["ignore", "ignore", "ignore", fd] });
-    } catch {
+    } catch (e) {
+      warnThrottled("office: starting flock", redactedCause(e));
       fin(null);
       return;
     }
@@ -253,7 +232,8 @@ export async function tryLock(nom: string): Promise<number | null> {
     let fd: number;
     try {
       fd = openSync(chemin, constants.O_RDWR | constants.O_CREAT, 0o600);
-    } catch {
+    } catch (e) {
+      warnUnlessAbsent("office: opening a conversion lock", e);
       return null;
     }
     let obtenu = await flockNonBloquant(fd);
@@ -274,15 +254,16 @@ export async function tryLock(nom: string): Promise<number | null> {
     let meme: boolean;
     try {
       meme = fstatSync(fd).ino === statSync(chemin).ino;
-    } catch {
+    } catch (e) {
+      warnUnlessAbsent("office: comparing a conversion lock", e);
       meme = false;
     }
     if (meme) {
       try {
         const t = Date.now() / 1000;
         utimesSync(chemin, t, t);
-      } catch {
-        // date d'usage non mise à jour
+      } catch (e) {
+        warnUnlessAbsent("office: touching a conversion lock", e);
       }
       return fd;
     }
@@ -296,8 +277,8 @@ export function releaseLock(fd: number | null): void {
   tenusSansFlock.delete(fd);
   try {
     closeSync(fd);
-  } catch {
-    // déjà fermé
+  } catch (e) {
+    if (!isErrno(e, "EBADF")) warnThrottled("office: closing a conversion lock", redactedCause(e));
   }
 }
 
@@ -387,8 +368,8 @@ function tuerGroupe(pid: number | undefined): void {
   if (pid === undefined) return;
   try {
     process.kill(-pid, "SIGKILL");
-  } catch {
-    // groupe déjà parti
+  } catch (e) {
+    if (!isErrno(e, "ESRCH")) warnThrottled("office: killing the soffice group", redactedCause(e));
   }
 }
 
@@ -463,11 +444,12 @@ export function readLogTail(chemin: string, limite = 400): string {
   let data: Buffer;
   try {
     data = readFileSync(chemin);
-  } catch {
+  } catch (e) {
+    warnUnlessAbsent("office: reading the soffice log", e);
     return "";
   }
   const texte = data.subarray(Math.max(0, data.length - 4096)).toString("utf8");
-  const lignes = splitlinesPy(texte).filter((l) => !l.includes("javaldx") && stripPy(l));
+  const lignes = splitlinesPy(texte).filter((l) => !l.includes("javaldx") && l.trim());
   const tout = Array.from(lignes.join("\n"));
   return tout.slice(Math.max(0, tout.length - limite)).join("");
 }
@@ -482,7 +464,8 @@ export async function countPdfPages(pdf: string, bloc = 1 << 20): Promise<number
   let fh;
   try {
     fh = await open(pdf, "r");
-  } catch {
+  } catch (e) {
+    warnUnlessAbsent("office: opening the PDF to count pages", e);
     return 0;
   }
   try {
@@ -504,7 +487,8 @@ export async function countPdfPages(pdf: string, bloc = 1 << 20): Promise<number
       if (final) break;
       reste = buf.slice(suivant);
     }
-  } catch {
+  } catch (e) {
+    warnThrottled("office: counting PDF pages", redactedCause(e));
     return 0;
   } finally {
     await fh.close();

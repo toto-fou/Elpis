@@ -3,8 +3,9 @@
 import { z } from "zod";
 
 import { modeReflexionAgent, schemaLectureSeuleAgents, schemaReflexionAgents } from "./admin-agents";
-import { dictionnaire, entier } from "./commun";
+import { dictionnaire, entier, nestedDeeperThan } from "./commun";
 
+/** Every key added here becomes writable by the account through PUT /api/settings; server-owned or computed keys belong in `schemaReglages` only. */
 const reglagesEcrivables = {
   mcp_servers: z.array(dictionnaire),
   shared_mcp_visible: z.array(z.unknown()),
@@ -14,7 +15,6 @@ const reglagesEcrivables = {
   enable_preview: z.boolean(),
   enable_mcp: z.boolean(),
   enable_rag: z.boolean(),
-  enable_model_selector: z.boolean(),
   enable_charts: z.boolean(),
   editor_ratio: z.number(),
   editor_dark_mode: z.boolean(),
@@ -35,8 +35,6 @@ const reglagesEcrivables = {
   /** Éditeur : selon le skin (défaut, classique si le skin n'a pas de editeur.css) ou classique. */
   editor_ui: z.enum(["skin", "classic"]),
   chat_width: z.unknown(),
-  sandbox_mode: z.unknown(),
-  network_profile_id: z.unknown(),
   thinking_mode: z.unknown(),
   active_mcp_ids: z.array(z.string()),
   selected_model: z.unknown(),
@@ -85,18 +83,33 @@ const reglagesEcrivables = {
   sampling_override: dictionnaire,
 };
 
-/** Corps du PUT : clés connues de la liste blanche, toutes facultatives ; le serveur ignore les autres. */
-const reglagesFacultatifs = z.object(reglagesEcrivables).partial();
-export const schemaCorpsReglages = reglagesFacultatifs.loose();
-export type CorpsReglages = z.infer<typeof schemaCorpsReglages>;
+/** Keys a user may write through PUT /api/settings: the single allowlist, derived from the schema. */
+export const USER_SETTING_KEYS: ReadonlySet<UserSettingKey> = new Set(
+  Object.keys(reglagesEcrivables) as UserSettingKey[],
+);
 
+/** Deepest nesting a settings document may have (same bound as a saved chat message): every save rewrites the whole stored text. */
+const REGLAGES_MAX_DEPTH = 128;
+
+/** PUT body: the allowlisted keys, all optional (absent: the stored value is kept); other keys are dropped. */
+const reglagesFacultatifs = z.object(reglagesEcrivables).partial();
+export type UserSettings = z.infer<typeof reglagesFacultatifs>;
+export type UserSettingKey = keyof UserSettings;
+export const schemaCorpsReglages = reglagesFacultatifs.superRefine((reglages, ctx) => {
+  if (nestedDeeperThan(reglages, REGLAGES_MAX_DEPTH))
+    ctx.addIssue({
+      code: "too_big",
+      origin: "object",
+      maximum: REGLAGES_MAX_DEPTH,
+      inclusive: true,
+      message: "nesting too deep",
+    });
+});
 export const schemaMascotteCatalogue = z.object({
   id: z.string(),
   label: z.string(),
   apercu: z.literal(false).optional(),
 });
-export type MascotteCatalogue = z.infer<typeof schemaMascotteCatalogue>;
-
 /** Document lu : réglages enregistrés, défauts du serveur (toujours présents) et valeurs calculées ; les clés inconnues déjà stockées passent telles quelles. */
 export const schemaReglages = reglagesFacultatifs
   .required({
@@ -138,7 +151,6 @@ export const schemaReglages = reglagesFacultatifs
     voice_reply_tools_enabled: true,
     image_enabled: true,
     image_tool_enabled: true,
-    enable_model_selector: true,
     image_prefs: true,
   })
   .extend({
@@ -147,6 +159,10 @@ export const schemaReglages = reglagesFacultatifs
     mascottes_catalogue: z.array(schemaMascotteCatalogue),
     mascottes_on: z.boolean(),
     sandbox_path_display: z.string(),
+    /** Set by the server (configuration, network profile): a PUT carrying them is ignored. */
+    enable_model_selector: z.boolean(),
+    sandbox_mode: z.unknown().optional(),
+    network_profile_id: z.unknown().optional(),
     image_ready: z.boolean(),
     image_available: z.boolean(),
   })
@@ -154,8 +170,6 @@ export const schemaReglages = reglagesFacultatifs
 export type Reglages = z.infer<typeof schemaReglages>;
 
 export const schemaReponseAvatar = z.object({ ok: z.literal(true), avatar: z.string() });
-export type ReponseAvatar = z.infer<typeof schemaReponseAvatar>;
-
 /** Entrée canonique de `custom_agents` : agent personnel, ou surcharge d'un livré (même nom) ; `read_only` : case « Lecture seule » du compte, `thinking` : réflexion de l'agent, absents = défaut de l'administrateur pour le type (`custom` pour un agent personnel) ; `user_browser_session` : l'agent peut utiliser la session web du compte. */
 export const schemaEntreeAgentCompte = z.looseObject({
   name: z.string(),
@@ -169,8 +183,6 @@ export const schemaEntreeAgentCompte = z.looseObject({
   thinking: modeReflexionAgent.optional(),
   user_browser_session: z.literal(true).optional(),
 });
-export type EntreeAgentCompte = z.infer<typeof schemaEntreeAgentCompte>;
-
 /** `read_only_default` et `read_only_forced` : réglages de l'administrateur pour ce type (case cochée et grisée si imposée). */
 export const schemaModeleAgent = z.object({
   name: z.string(),
@@ -188,8 +200,5 @@ export const schemaReponseModelesAgents = z.object({
   thinking_policy: schemaReflexionAgents,
   user_browser_session_allowed: z.boolean().optional(),
 });
-export type ReponseModelesAgents = z.infer<typeof schemaReponseModelesAgents>;
-
 /** Guide utilisateur en Markdown ; un guide absent ou illisible répond 503. */
 export const schemaReponseAide = z.object({ content: z.string() });
-export type ReponseAide = z.infer<typeof schemaReponseAide>;

@@ -1,0 +1,1 @@
+- A log or memory audit line that is not valid JSON is still skipped when the lists are read, and the skip is now recorded in the server log without repeating the line.

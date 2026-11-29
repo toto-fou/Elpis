@@ -2,9 +2,8 @@
 /** packages/auth/src/cookie.ts — cookie de session au format TS : base64url(JSON) « . » base64url(HMAC-SHA256), attributs de Starlette. */
 import { createHmac } from "node:crypto";
 
-import { stripPy } from "@elpis/commun";
 import type { AttributsCookie } from "@elpis/config";
-import { egauxEnTempsConstant } from "@elpis/securite";
+import { egauxEnTempsConstant } from "@elpis/security";
 
 const CONTEXTE = "elpis.session.v1.";
 
@@ -33,15 +32,15 @@ export function lireSession(
   const recue = Buffer.from(valeur.slice(point + 1));
   if (!egauxEnTempsConstant(attendue, recue)) return null;
   try {
-    const { d, t } = JSON.parse(Buffer.from(charge, "base64url").toString("utf8")) as {
-      d?: unknown;
-      t?: unknown;
-    };
+    const parsed: unknown = JSON.parse(Buffer.from(charge, "base64url").toString("utf8"));
+    if (parsed === null || typeof parsed !== "object") return null;
+    const { d, t } = parsed as { d?: unknown; t?: unknown };
     const age = Math.floor(maintenant) - Number(t);
     if (!Number.isFinite(age) || age < 0 || age > maxAge) return null;
     return d !== null && typeof d === "object" && !Array.isArray(d) ? (d as Record<string, unknown>) : null;
-  } catch {
-    return null;
+  } catch (e) {
+    if (e instanceof SyntaxError) return null;
+    throw e;
   }
 }
 
@@ -74,8 +73,8 @@ export function valeurCookie(entete: string | undefined, nom: string): string | 
   let trouvee: string | undefined;
   for (const morceau of (entete ?? "").split(";")) {
     const egal = morceau.indexOf("=");
-    const cle = stripPy(egal >= 0 ? morceau.slice(0, egal) : "");
-    const v = stripPy(egal >= 0 ? morceau.slice(egal + 1) : morceau);
+    const cle = (egal >= 0 ? morceau.slice(0, egal) : "").trim();
+    const v = (egal >= 0 ? morceau.slice(egal + 1) : morceau).trim();
     if ((cle || v) && cle === nom) trouvee = deguillemeter(v);
   }
   return trouvee;

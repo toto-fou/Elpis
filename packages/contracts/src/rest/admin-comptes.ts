@@ -88,8 +88,6 @@ export const schemaReponseComptesConsole = z.object({
   network_profiles: z.array(schemaProfilReseau),
   desktop_targets: z.array(schemaMachineBureau),
 });
-export type ReponseComptesConsole = z.infer<typeof schemaReponseComptesConsole>;
-
 export const schemaCorpsMachinesCompte = z.object({ targets: z.array(z.string()) });
 export const schemaReponseMachinesCompte = z.object({
   ok: z.literal(true),
@@ -129,8 +127,8 @@ export const schemaReponseAccesLlmGroupeEcrit = schemaAccesLlmGroupe.extend({ ok
 /** `quota_mb` : -1 rétablit le quota global. */
 export const schemaCorpsQuotaBac = z.object({ quota_mb: entier });
 export const schemaReponseQuotaBac = z.object({ ok: z.literal(true), quota_mb: entier });
-/** `profile_id` vide : retire le profil imposé. */
-export const schemaCorpsProfilReseau = z.object({ profile_id: z.string().optional() });
+/** `profile_id` empty, `null` or absent removes the forced profile. */
+export const schemaCorpsProfilReseau = z.object({ profile_id: z.string().nullable().optional() });
 export const schemaReponseProfilReseau = z.object({
   ok: z.literal(true),
   forced_network_profile_id: z.string(),

@@ -17,7 +17,6 @@ export const schemaNotification = z.object({
 export type Notification = z.infer<typeof schemaNotification>;
 
 export const schemaReponseNotifications = z.object({ items: z.array(schemaNotification), unread: entier });
-export type ReponseNotifications = z.infer<typeof schemaReponseNotifications>;
 export const schemaReponseNonLues = z.object({ count: entier });
 /** Marquage lu/non lu et suppression d'une notification : le compteur restant. */
 export const schemaReponseNotificationModifiee = z.object({ ok: z.literal(true), unread: entier });

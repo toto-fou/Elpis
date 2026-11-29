@@ -1,22 +1,15 @@
 // SPDX-License-Identifier: MIT
 /** packages/mcp/src/delegation.ts — jeton de délégation `dlg_` du relais MCP : enveloppe HMAC signée avec le jeton de service, jamais le jeton du client. */
-import { intPy, strPy, stripPy, veritePy } from "@elpis/commun";
-import { DELEGATION_AUDIENCE, signClaims, verifyClaims } from "@elpis/securite";
-
-import { iterer, lire } from "./outils";
+import { DELEGATION_AUDIENCE, signClaims, verifyClaims } from "@elpis/security";
 
 export const DELEGATION_TOKEN_PREFIX = "dlg_";
 
 /** Client délégué : compte, type de client et familles d'outils permises. */
 export interface ClientDelegue {
-  username?: unknown;
-  user_id?: unknown;
-  kind?: unknown;
-  families?: unknown;
-}
-
-function ou(v: unknown, defaut: unknown): unknown {
-  return veritePy(v) ? v : defaut;
+  username?: string;
+  user_id?: number;
+  kind?: string;
+  families?: readonly string[];
 }
 
 /** Jeton `dlg_` pour `client` = `{username, user_id, kind, families}`. */
@@ -26,10 +19,10 @@ export function delegationToken(
   options: { now?: number } = {},
 ): string {
   const claims = {
-    sub: strPy(ou(lire(client, "username"), "")),
-    uid: intPy(ou(lire(client, "user_id"), 0)),
-    kind: strPy(ou(lire(client, "kind"), "")),
-    families: iterer(ou(lire(client, "families"), [])).map((f) => strPy(f)),
+    sub: client.username ?? "",
+    uid: client.user_id ?? 0,
+    kind: client.kind ?? "",
+    families: [...(client.families ?? [])],
   };
   return (
     DELEGATION_TOKEN_PREFIX +
@@ -40,7 +33,7 @@ export function delegationToken(
   );
 }
 
-/** Revendications d'un jeton `dlg_` valide (signature, audience, horodatage, compte non vide), sinon `null`. */
+/** Claims of a valid `dlg_` token (signature, audience, timestamp, a non-empty text `sub`), otherwise `null`. */
 export function verifyDelegation(
   token: string | null | undefined,
   serviceToken: string | null | undefined,
@@ -51,6 +44,7 @@ export function verifyDelegation(
     aud: DELEGATION_AUDIENCE,
     ...(options.now === undefined ? {} : { now: options.now }),
   });
-  if (claims === null || !stripPy(strPy(ou(lire(claims, "sub"), "")))) return null;
+  const sub = claims === null ? undefined : claims["sub"];
+  if (claims === null || typeof sub !== "string" || sub.trim() === "") return null;
   return claims;
 }

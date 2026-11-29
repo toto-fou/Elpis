@@ -1,0 +1,399 @@
+// SPDX-License-Identifier: MIT
+/** apps/core/src/relay/http-routes.ts — `/api/internal/*` appelées par l'hôte d'outils (jeton de service) : introspection de jeton, identité (toolhost/routes_internal.py) ; hôtes des comptes git, identifiant git lu dans le coffre (ou sa seule présence), notification, ancres du bureau, ouverture de PR et identifiant git saisi dans l'éditeur pour le compte de l'enveloppe signée ; quota du bac et anciens identifiants git importés (propres au TS). */
+import {
+  compteSuspendu,
+  getUser,
+  ligneUtilisateur,
+  nomCanonique,
+  parseStoredSettings,
+  readUserSettings,
+  resoudreJeton,
+} from "@elpis/auth";
+import type { DependancesAuth, DependancesJetons, StoredSettings } from "@elpis/auth";
+import { HttpError } from "@elpis/common";
+import type { Dict } from "@elpis/common";
+import { regleCouvre } from "@elpis/sandbox/shared";
+import { intParam, parseBody, parseParams, premierEntete, textParam } from "@elpis/http";
+import { IDENTITY_HEADER, verify } from "@elpis/security";
+import type { Identity } from "@elpis/security";
+import type { FastifyRequest } from "fastify";
+
+import { ancresDeLaBase, obsKey } from "../bureau";
+import {
+  hoteEnregistre,
+  identifiantGitDisponible,
+  listConnectorHosts,
+  listConnectorScopes,
+  resolveGitCredential,
+} from "../git/connecteurs";
+import type { ContexteGit } from "../git/connecteurs";
+import { detectProvider, normalizeHost } from "../git/detection";
+import { ouvrirPrPourHote } from "../git/pr";
+import { regleGitDuCompte, serveurPermis } from "../git/regle";
+import { importLegacyGitCredentials, saveGitCredential } from "../git/resolveur";
+import type { Journal } from "../journal";
+import { createNotification } from "../notifications/stockage";
+import { jetonServiceDuManifeste } from "../identity/service-token";
+import { resolveNetworkProfileId } from "./identite";
+import {
+  anchorRequestSchema,
+  introspectRequestSchema,
+  legacyCredentialsRequestSchema,
+  notificationRequestSchema,
+  pullRequestRequestSchema,
+  typedCredentialRequestSchema,
+} from "./internal-requests-schema";
+import type { Famille } from "../routes";
+import type { CoreModule } from "../core-module";
+
+export interface DependancesInterne {
+  readonly auth: DependancesAuth & DependancesJetons;
+  readonly journal: Journal;
+}
+
+/** `_identity_dict` : compte, profil réseau effectif, admin plein seulement (`is_admin == 1`) ; `null` si le compte manque ou est suspendu. */
+/** Seul compte dont la forme canonique (nom des dossiers et des anciennes clés des outils) vaut `nom`, `null` sinon. */
+async function idCanonique(base: DependancesInterne["auth"]["base"], nom: string): Promise<number | null> {
+  const comptes = await base.all<{ id: number; username: string }>("SELECT id, username FROM users");
+  const egaux = comptes.filter((c) => nomCanonique(String(c.username ?? "")) === nom);
+  return egaux.length === 1 && egaux[0] ? egaux[0].id : null;
+}
+
+async function identite(dep: DependancesInterne, uid: number): Promise<Dict | null> {
+  const ligne = await ligneUtilisateur(dep.auth.base, uid);
+  if (!ligne || compteSuspendu(ligne) || typeof ligne.username !== "string") return null;
+  let reglages: StoredSettings;
+  try {
+    reglages = await readUserSettings(dep.auth.base, uid);
+  } catch {
+    reglages = parseStoredSettings({}).settings;
+  }
+  const admin = ligne.is_admin as unknown;
+  return {
+    user_id: uid,
+    username: ligne.username,
+    network_profile_id: resolveNetworkProfileId(reglages),
+    is_admin: admin === 1 || admin === true || admin === 1n,
+  };
+}
+
+/** Compte de l'enveloppe `X-Elpis-Identity` signée au jeton de service, relu en base : jamais du corps ni de la requête ; l'enveloppe vérifiée suit (conversation, sous-agent). */
+export async function compteSigne(
+  dep: Pick<DependancesInterne, "auth">,
+  req: FastifyRequest,
+): Promise<{ uid: number; username: string; identite: Identity }> {
+  const ident = verify(premierEntete(req, IDENTITY_HEADER), jetonServiceDuManifeste());
+  if (ident === null || ident.user_id <= 0) throw new HttpError(401, "identity envelope missing or invalid");
+  const ligne = await ligneUtilisateur(dep.auth.base, ident.user_id);
+  if (!ligne || compteSuspendu(ligne) || ligne.username !== ident.username)
+    throw new HttpError(403, "unknown account");
+  return { uid: ident.user_id, username: ident.username, identite: ident };
+}
+
+/** Conversation d'un run de routine (`runChatKey` : `routine:<id>:run:<id>`), sous-agents du run compris (`…#task-<id>`) ; groupe 1 : la clé du run. */
+const RUN_DE_ROUTINE = /^(routine:-?\d+:run:-?\d+)(?:#|$)/u;
+
+/** Lecture d'un jeton git pour le compte signé : politique et journal du coffre selon la conversation, le run de routine et le sous-agent de l'enveloppe. */
+function contexteSigne(uid: number, username: string, identite: Identity): ContexteGit {
+  const run = RUN_DE_ROUTINE.exec(identite.chat_id)?.[1] ?? null;
+  return {
+    acteur: { userId: uid, username, ip: null },
+    chatId: identite.chat_id || null,
+    run,
+    sousAgent: identite.subagent !== undefined && identite.subagent !== null,
+    routine: run !== null,
+  };
+}
+
+const B64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/u;
+
+/** Base64 standard strict (`b64decode(validate=True)`), `null` s'il est mal formé. */
+function base64Strict(s: string): Buffer | null {
+  return B64.test(s) ? Buffer.from(s, "base64") : null;
+}
+
+/** Hôte d'un identifiant enregistré au clone de l'éditeur : détecté, sinon saisi nu, en minuscules ; `""` s'il ne se lit pas. */
+function hoteSaisi(cible: string): string {
+  try {
+    return (detectProvider(cible)?.host || normalizeHost(cible) || "").toLowerCase();
+  } catch (e) {
+    if (e instanceof RangeError) return "";
+    throw e;
+  }
+}
+
+export function creerFamilleInterneToolhost(dep: DependancesInterne): Famille {
+  const base = dep.auth.base;
+  return {
+    nom: "interne-toolhost",
+    routes: [
+      {
+        methode: "POST",
+        chemin: "/api/internal/tokens/introspect",
+        processus: ["main"],
+        acces: "service",
+        traiter: async (req) => {
+          const jeton = parseBody(req, introspectRequestSchema).token.trim();
+          if (!jeton) throw new HttpError(400, "token requis");
+          const d = await resoudreJeton(dep.auth, jeton, ["tools"]);
+          if (!d) return { ok: false };
+          const ident = await identite(dep, d.user_id);
+          if (!ident) return { ok: false };
+          return { ok: true, ...ident, kind: d.kind, families: [...d.families] };
+        },
+      },
+      {
+        methode: "GET",
+        chemin: "/api/internal/identity",
+        processus: ["main"],
+        acces: "service",
+        traiter: async (req) => {
+          const q = parseParams(req, {
+            query: { username: textParam().default(""), canonical: textParam().default("") },
+          }).query;
+          const nom = (q.username || "").trim();
+          if (!nom) throw new HttpError(400, "username requis");
+          const ligne = await getUser(base, nom);
+          const id = ligne ? (ligne.id ?? null) : q.canonical === "1" ? await idCanonique(base, nom) : null;
+          if (id === null) return { ok: false };
+          const ident = await identite(dep, id);
+          return ident ? { ok: true, ...ident } : { ok: false };
+        },
+      },
+      {
+        methode: "GET",
+        chemin: "/api/internal/git/credential",
+        processus: ["main"],
+        acces: "service",
+        traiter: async (req, rep) => {
+          const { uid, username, identite } = await compteSigne(dep, req);
+          const { remote_url } = parseParams(req, { query: { remote_url: textParam().default("") } }).query;
+          if (!remote_url) throw new HttpError(400, "remote_url requis");
+          let cred: Awaited<ReturnType<typeof resolveGitCredential>> = null;
+          try {
+            cred = await resolveGitCredential(base, uid, remote_url, contexteSigne(uid, username, identite));
+          } catch (e) {
+            const nom = e instanceof Error ? e.name : typeof e;
+            dep.journal.warn(`[internal] résolution d'identifiant git impossible : ${nom}`);
+          }
+          rep.header("cache-control", "no-store");
+          if (!cred) return { ok: true, credential: null };
+          return {
+            ok: true,
+            credential: {
+              username: cred.username || "",
+              token: cred.token || "",
+              host: cred.host || "",
+            },
+          };
+        },
+      },
+      {
+        methode: "GET",
+        chemin: "/api/internal/git/credential/available",
+        processus: ["main"],
+        acces: "service",
+        traiter: async (req, rep) => {
+          const { uid, username, identite } = await compteSigne(dep, req);
+          const { remote_url } = parseParams(req, { query: { remote_url: textParam().default("") } }).query;
+          if (!remote_url) throw new HttpError(400, "remote_url requis");
+          let available = false;
+          try {
+            available = await identifiantGitDisponible(
+              base,
+              uid,
+              remote_url,
+              contexteSigne(uid, username, identite),
+            );
+          } catch (e) {
+            const nom = e instanceof Error ? e.name : typeof e;
+            dep.journal.warn(`[internal] présence d'identifiant git non vérifiée : ${nom}`);
+          }
+          rep.header("cache-control", "no-store");
+          return { ok: true, available };
+        },
+      },
+      {
+        methode: "GET",
+        chemin: "/api/internal/git/connector-hosts",
+        processus: ["main"],
+        acces: "service",
+        traiter: async (req) => {
+          const { uid } = await compteSigne(dep, req);
+          let hosts: string[];
+          let scopes: { host: string; path: string }[];
+          try {
+            hosts = await listConnectorHosts(base, uid);
+            scopes = await listConnectorScopes(base, uid);
+          } catch {
+            hosts = [];
+            scopes = [];
+          }
+          return { ok: true, hosts, scopes };
+        },
+      },
+      {
+        methode: "POST",
+        chemin: "/api/internal/git/pr",
+        processus: ["main"],
+        acces: "service",
+        traiter: async (req) => {
+          const { uid, username, identite } = await compteSigne(dep, req);
+          const d = parseBody(req, pullRequestRequestSchema);
+          // La règle Git du profil borne aussi les PR : jamais sur un dépôt que le relais refuserait.
+          if (!regleCouvre(await regleGitDuCompte(base, uid), d.remote_url))
+            return {
+              ok: true,
+              result: {
+                outcome: "error",
+                message: "git_rule_refused",
+                hint: "The repository is not allowed by the Git rule of the sandbox network profile: PR not opened; only the administrator can change the rule.",
+              },
+            };
+          const result = await ouvrirPrPourHote(base, uid, d, {
+            contexte: contexteSigne(uid, username, identite),
+            signaler: (e) =>
+              dep.journal.warn(
+                `[internal] résolution d'identifiant git impossible : ${e instanceof Error ? e.name : typeof e}`,
+              ),
+          });
+          if (result["outcome"] === "error")
+            dep.journal.warn(
+              `[git] PR non ouverte (user=${uid}) : ${typeof result["message"] === "string" ? result["message"] : ""}`,
+            );
+          return { ok: true, result };
+        },
+      },
+      {
+        methode: "POST",
+        chemin: "/api/internal/notifications",
+        processus: ["main"],
+        acces: "service",
+        traiter: async (req) => {
+          const { uid } = await compteSigne(dep, req);
+          const n = parseBody(req, notificationRequestSchema);
+          const id = await createNotification(base, uid, n.kind, n.title, n.body, n.ref_type, null);
+          return { ok: true, id };
+        },
+      },
+      {
+        methode: "GET",
+        chemin: "/api/internal/desktop/anchor",
+        processus: ["main"],
+        acces: "service",
+        traiter: async (req) => {
+          const { username } = await compteSigne(dep, req);
+          const q = parseParams(req, {
+            query: { target: textParam({ max: 200 }), query: textParam({ min: 1, max: 2000 }) },
+          }).query;
+          const ancre = await ancresDeLaBase(base).lookupActionAnchor(obsKey(username, q.target), q.query);
+          return { ok: true, anchor: ancre };
+        },
+      },
+      {
+        methode: "POST",
+        chemin: "/api/internal/desktop/anchor",
+        processus: ["main"],
+        acces: "service",
+        traiter: async (req) => {
+          const { username } = await compteSigne(dep, req);
+          const a = parseBody(req, anchorRequestSchema);
+          await ancresDeLaBase(base).recordActionAnchor(obsKey(username, a.target), a.query, a.auto_id, {
+            role: a.role,
+            center: a.center,
+          });
+          return { ok: true };
+        },
+      },
+      {
+        methode: "GET",
+        chemin: "/api/internal/sandbox/quota",
+        processus: ["main"],
+        acces: "service",
+        traiter: async (req) => {
+          const { user_id } = parseParams(req, { query: { user_id: intParam().default(0) } }).query;
+          if (!user_id) throw new HttpError(400, "user_id requis");
+          // A database failure is not "no override": the host reads the 500 as an unknown quota.
+          return { ok: true, quota_mb: (await readUserSettings(base, user_id)).sandbox_quota_mb };
+        },
+      },
+      {
+        methode: "POST",
+        chemin: "/api/internal/git/credential",
+        processus: ["main"],
+        acces: "service",
+        traiter: async (req) => {
+          const { uid, username } = await compteSigne(dep, req);
+          const c = parseBody(req, typedCredentialRequestSchema);
+          // Seul le clone de l'éditeur (origine posée par l'hôte, saisie de l'humain) enregistre : aucun outil de l'agent ne reçoit de jeton.
+          if (c.origine !== "editeur")
+            return { ok: true, saved: false, connector_id: null, host: "", refus: "editor_only" };
+          let id: number | null = null;
+          const cible = c.target;
+          try {
+            id = await saveGitCredential(
+              base,
+              uid,
+              cible,
+              c.username.trim(),
+              c.token,
+              c.provider_type.trim(),
+              { userId: uid, username, ip: null },
+              c.scope ?? null,
+            );
+          } catch (e) {
+            const nom = e instanceof Error ? e.name : typeof e;
+            dep.journal.warn(`[internal] identifiant git non enregistré : ${nom}`);
+          }
+          return {
+            ok: true,
+            saved: id !== null,
+            connector_id: id,
+            host: id === null ? "" : hoteSaisi(cible),
+          };
+        },
+      },
+      {
+        methode: "POST",
+        chemin: "/api/internal/git/legacy-credentials",
+        processus: ["main"],
+        acces: "service",
+        traiter: async (req) => {
+          const { uid, username } = await compteSigne(dep, req);
+          const donnees = base64Strict(parseBody(req, legacyCredentialsRequestSchema).data_b64);
+          if (donnees === null) throw new HttpError(400, "data_b64 requis");
+          let refuses = 0;
+          // Fichier du bac, modifiable par l'agent : seulement pour un hôte déjà enregistré par le compte ou un admin.
+          const n = await base.ecriture(() =>
+            importLegacyGitCredentials(
+              base,
+              uid,
+              donnees,
+              { userId: uid, username, ip: null },
+              {
+                admis: async (hote) =>
+                  (await hoteEnregistre(base, uid, hote)) && serveurPermis(base, uid, hote),
+                refus: () => void (refuses += 1),
+              },
+            ),
+          );
+          if (n > 0)
+            dep.journal.info(
+              `[git] ${n} connecteur(s) importé(s) depuis .git-credentials.json (user=${uid})`,
+            );
+          if (refuses > 0)
+            dep.journal.warn(
+              `[git] ${refuses} hôte(s) de .git-credentials.json sans connecteur enregistré : non importé(s) (user=${uid})`,
+            );
+          return n < 0 ? { ok: false } : { ok: true, created: n, ...(refuses ? { refused: refuses } : {}) };
+        },
+      },
+    ],
+  };
+}
+
+export const module: CoreModule = {
+  name: "internal-toolhost",
+  routes: (ctx) =>
+    creerFamilleInterneToolhost({ auth: ctx.auth, journal: ctx.journal.child({ domaine: "interne" }) }),
+};

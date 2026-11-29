@@ -1,0 +1,1 @@
+- HTTP: a failing log hook is reported once on stderr, and expected read or decode failures (capath folders, form fields, log values) are narrowed instead of swallowed.

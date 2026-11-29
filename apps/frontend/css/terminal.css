@@ -1,0 +1,116 @@
+/* =========================================================================
+   TERMINAL EN DIRECT (live shell) — bloc de sortie d'``execute_shell``
+   streamé dans le fil de conversation. Même doctrine que .code-wrapper :
+   sombre EN DUR dans les 5 skins (un terminal est toujours sombre), palette
+   ANSI alignée sur le thème VS-Code Dark du terminal de l'éditeur
+   (OPTIONS_XTERM, src/features/terminal/sessions.ts).
+   ========================================================================= */
+.shell-live {
+    border-radius: 0.75rem;
+    background: #1e1e1e;
+    border: 1px solid #333;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+    overflow: hidden;
+}
+.shell-live-header {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    background: #252526;
+    padding: 0.4rem 0.75rem;
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.72rem;
+    color: #a1a1aa;
+    border-bottom: 1px solid #333;
+    user-select: none;
+}
+.shell-live-cmd { color: #d4d4d4; min-width: 0; }
+.shell-live-status { font-size: 0.68rem; color: #808080; }
+.shell-live-dot {
+    width: 7px; height: 7px;
+    border-radius: 9999px;
+    flex-shrink: 0;
+}
+.shell-live-dot.is-running { background: #6cb6ff; animation: shellDotPulse 1.2s ease-in-out infinite; }
+.shell-live-dot.is-ok      { background: #73c991; }
+.shell-live-dot.is-err     { background: #f14c4c; }
+@keyframes shellDotPulse {
+    0%, 100% { opacity: 1; }
+    50%      { opacity: 0.35; }
+}
+.shell-live-copy {
+    cursor: pointer;
+    background: transparent;
+    border: none;
+    color: #9ca3af;
+    width: 1.5rem;
+    height: 1.5rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border-radius: 0.375rem;
+    transition: color 0.15s, background-color 0.15s;
+    flex-shrink: 0;
+}
+.shell-live-copy:hover { color: #fff; background: rgba(255, 255, 255, 0.08); }
+.shell-live-body {
+    margin: 0;
+    padding: 0.6rem 0.75rem;
+    max-height: 320px;
+    overflow-y: auto;
+    background: #1e1e1e;
+    color: #d4d4d4;
+    font-family: "JetBrains Mono", "Fira Code", Consolas, Monaco, monospace;
+    font-size: 12.5px;
+    line-height: 1.35;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+/* État vide (commande lancée, rien encore sorti) : garde une hauteur mini
+   pour que le bloc n'apparaisse pas comme un trait écrasé. */
+.shell-live-body:empty { min-height: 2.2rem; }
+.shell-live-body:empty::before { content: "…"; color: #6b6b6b; }
+/* Session de terminal : invite `$ cmd` en tête de chaque commande, curseur
+   sur la commande en cours, code retour ≠ 0 rappelé sous la sortie. */
+.shell-live-body .sh-prompt { color: #73c991; font-weight: 700; user-select: none; }
+.shell-live-body .sh-cmd    { color: #e8e8e8; font-weight: 600; }
+.shell-live-body .sh-rc     { color: #f14c4c; opacity: 0.9; }
+.shell-live-body .sh-cursor { color: #d4d4d4; animation: shellDotPulse 1.2s ease-in-out infinite; }
+.shell-live-note {
+    padding: 0.35rem 0.75rem;
+    font-size: 0.68rem;
+    color: #a1a1aa;
+    background: #252526;
+    border-top: 1px solid #333;
+}
+/* Palette ANSI 16 couleurs (VS-Code Dark, cf. _TERM_XTERM_OPTIONS). Le blanc
+   0/7 est mappé sur le gris texte pour rester lisible sur #1e1e1e. */
+.shell-live-body .sh-b { font-weight: 700; }
+.shell-live-body .sh-d { opacity: 0.6; }
+.shell-live-body .sh-fg-0  { color: #808080; }
+.shell-live-body .sh-fg-1  { color: #f44747; }
+.shell-live-body .sh-fg-2  { color: #6a9955; }
+.shell-live-body .sh-fg-3  { color: #d7ba7d; }
+.shell-live-body .sh-fg-4  { color: #569cd6; }
+.shell-live-body .sh-fg-5  { color: #c586c0; }
+.shell-live-body .sh-fg-6  { color: #4ec9b0; }
+.shell-live-body .sh-fg-7  { color: #d4d4d4; }
+.shell-live-body .sh-fg-8  { color: #808080; }
+.shell-live-body .sh-fg-9  { color: #f14c4c; }
+.shell-live-body .sh-fg-10 { color: #73c991; }
+.shell-live-body .sh-fg-11 { color: #e2c08d; }
+.shell-live-body .sh-fg-12 { color: #6cb6ff; }
+.shell-live-body .sh-fg-13 { color: #d2a8ff; }
+.shell-live-body .sh-fg-14 { color: #58d1c9; }
+.shell-live-body .sh-fg-15 { color: #e8e8e8; }
+
+.markdown-body table { width: 100%; border-collapse: separate; border-spacing: 0; margin: 1.5rem 0; border-radius: 0.5rem; overflow: hidden; border: 1px solid var(--border); }
+.markdown-body th, .markdown-body td { padding: 0.75rem 1rem; border-bottom: 1px solid var(--table-cell-border); }
+.markdown-body th { background: var(--surface-2); font-weight: 600; text-align: left; color: var(--text-600); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; }
+.markdown-body tr:last-child td { border-bottom: none; }
+
+.custom-scrollbar::-webkit-scrollbar { width: 5px; }
+.custom-scrollbar::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb-custom); border-radius: 4px; }
+[v-cloak] { display: none; }
+

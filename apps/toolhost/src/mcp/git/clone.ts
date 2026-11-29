@@ -1,23 +1,23 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/git/clone.ts — `git_clone` (git_tools.py) : clone par le relais authentifiant, avec le jeton du compte git de l'hôte lu par le core pour l'opération réseau seulement (aucun jeton n'est reçu de l'agent). */
-import type { Dict } from "@elpis/commun";
-import { prefixePy, reprPy, stripPy } from "@elpis/commun";
-import { AgentError } from "@elpis/fichiers";
-import { ok } from "@elpis/outils-mcp";
+import type { Dict } from "@elpis/common";
+import { warnThrottled, safeSlice } from "@elpis/common";
+import { AgentError } from "../../files";
+import { ok } from "@elpis/mcp-tools";
 
 import { agentEnAnglais } from "../anglais";
 import {
   baseParDefaut,
   brancheValide,
   errGit,
-  estErreurValeur,
-  etendreTilde,
   executerReseau,
   jetonDisponible,
   reussi,
   strExc,
 } from "./commun";
 import type { CompteGit } from "./commun";
+import { ToolRefusal } from "../../tool-refusal";
+import { redactedCause } from "../../redacted-cause";
 
 /** Marche à suivre rendue à l'agent quand un dépôt exige un identifiant : seul l'utilisateur en saisit, dans ses réglages. */
 export const SANS_COMPTE_GIT =
@@ -31,8 +31,7 @@ export interface ArgsClone {
 }
 
 /** `PurePosixPath(p)` : absolu ?, parties sans `.` ni vides, `as_posix()`. */
-function cheminPosix(brut: string): { absolu: boolean; parties: string[]; posix: string } {
-  const p = etendreTilde(brut);
+function cheminPosix(p: string): { absolu: boolean; parties: string[]; posix: string } {
   const parties = p.split("/").filter((x) => x !== "" && x !== ".");
   const absolu = p.startsWith("/");
   return { absolu, parties, posix: (absolu ? "/" : "") + parties.join("/") || "." };
@@ -41,7 +40,7 @@ function cheminPosix(brut: string): { absolu: boolean; parties: string[]; posix:
 /** `git_clone` : dossier déduit de l'URL, clone par le relais (qui demande au core le jeton du compte git de l'hôte) ; la présence d'un jeton, vérifiée sans le lire, choisit le conseil en cas d'échec. */
 export async function gitClone(c: CompteGit, a: ArgsClone): Promise<Dict> {
   try {
-    const url = stripPy(a.url || "");
+    const url = (a.url || "").trim();
     let dest = a.into_path;
     if (!dest) {
       const m = /\/([^/]+?)(?:\.git)?\/?$/u.exec(url);
@@ -49,7 +48,7 @@ export async function gitClone(c: CompteGit, a: ArgsClone): Promise<Dict> {
       dest = m[1] as string;
     }
     const p = cheminPosix(dest);
-    if (p.absolu || p.parties.includes(".."))
+    if (p.absolu || p.parties.includes("..") || dest.startsWith("~"))
       return errGit("bad_into_path", "into_path must be relative + no '..'.");
     const rel = p.posix;
     let e: Dict;
@@ -82,7 +81,8 @@ export async function gitClone(c: CompteGit, a: ArgsClone): Promise<Dict> {
       try {
         await c.esp.gitAnciensIdentifiants(uid, c.username);
         avecJeton = await jetonDisponible(c, uid, url);
-      } catch {
+      } catch (e) {
+        warnThrottled("git: checking the stored credentials", redactedCause(e));
         avecJeton = false;
       }
     const cmd = ["git", "clone"];
@@ -97,13 +97,13 @@ export async function gitClone(c: CompteGit, a: ArgsClone): Promise<Dict> {
         "Only http(s) URLs allowed (no ssh/file/git:, no embedded creds) and the host must not resolve to a loopback or link-local address (SSRF protection).",
       );
     if (!reussi(cl)) {
-      const detail = stripPy(String(cl["stderr"] || cl["stdout"] || cl["fix"] || ""));
+      const detail = String(cl["stderr"] || cl["stdout"] || cl["fix"] || "").trim();
       const conseil = avecJeton
         ? "Check the Git account's token (the user updates it in Settings › Secrets › Git accounts), the URL, or the network connectivity."
         : SANS_COMPTE_GIT;
       return errGit(
         "clone_failed",
-        `git clone failed: ${prefixePy(detail, 400) || "no output"}. ${conseil}`,
+        `git clone failed: ${safeSlice(detail, 0, 400) || "no output"}. ${conseil}`,
         {
           remote: url,
           credentialed: avecJeton,
@@ -113,19 +113,20 @@ export async function gitClone(c: CompteGit, a: ArgsClone): Promise<Dict> {
     let base: string;
     try {
       base = await baseParDefaut(c, rel);
-    } catch {
+    } catch (e) {
+      warnThrottled("git: reading the default branch", redactedCause(e));
       base = "?";
     }
     const out = ok({
       path: rel,
       remote: url,
       default_branch: base,
-      next_step: `Call git_start_work(repo=${reprPy(rel)}, branch_intent='<describe>') to begin work.`,
+      next_step: `Call git_start_work(repo=${JSON.stringify(rel)}, branch_intent='<describe>') to begin work.`,
     });
     if (jumeau) out["warning"] = jumeau;
     return out;
   } catch (e) {
-    if (estErreurValeur(e)) return errGit(e.message);
+    if (e instanceof ToolRefusal) return errGit(e.message);
     return errGit(`unexpected: ${strExc(e)}`);
   }
 }

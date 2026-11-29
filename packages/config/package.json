@@ -1,15 +1,17 @@
 {
   "name": "@elpis/config",
-  "version": "0.2.0",
+  "version": "0.0.0",
   "private": true,
   "type": "module",
   "license": "MIT",
-  "description": "Configuration d'instance : env > config.json > défaut, relecture à chaud, secret de session (port de shared_infra/config.py)",
+  "description": "Instance configuration: environment > config.json > default, live reload, session secret",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./test": "./test/context-config-agreement.ts"
   },
   "dependencies": {
-    "@elpis/commun": "0.2.0",
-    "@elpis/verrous": "0.2.0"
+    "@elpis/common": "*",
+    "@elpis/locks": "*",
+    "zod": "4.6.7"
   }
 }

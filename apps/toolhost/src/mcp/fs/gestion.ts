@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/fs/gestion.ts — `manage_files` (fs_tools.py) : copy, move, delete, chmod, mkdir et batch_delete par l'agent, verrous de fichier, historique de session et `files_changed`. */
-import { estErreurAgent } from "@elpis/bac";
-import { intPy, lowerPy, rstripPy, stripPy, veritePy } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
-import type { TOO_BIG } from "@elpis/fichiers";
-import { getUsername, ok } from "@elpis/outils-mcp";
-import type { ContexteAppel } from "@elpis/outils-mcp";
-import { toContainer } from "@elpis/securite";
+import { estErreurAgent } from "@elpis/sandbox";
+import { intPy, veritePy } from "@elpis/common";
+import type { Dict } from "@elpis/common";
+import type { TOO_BIG } from "../../files";
+import { getUsername, ok } from "@elpis/mcp-tools";
+import type { ContexteAppel } from "@elpis/mcp-tools";
+import { toContainer } from "@elpis/security";
 
 import { Espace } from "../espace";
 import {
@@ -26,18 +26,8 @@ import {
   strErreur,
 } from "./acces";
 import { errFs, estValueError } from "./edition";
+import type { ManageFilesArguments } from "./fs-arguments-schema";
 import { MAX_WALK } from "./liste";
-
-/** Arguments validés de `manage_files`. */
-export interface ArgsGestion {
-  readonly action: string;
-  readonly path: string;
-  readonly dest: string;
-  readonly recursive: boolean;
-  readonly paths: readonly string[];
-  readonly overwrite: boolean;
-  readonly dry_run: boolean;
-}
 
 type Instantane = [string, Buffer | typeof TOO_BIG][];
 
@@ -52,12 +42,12 @@ function genre(e: Dict): string {
 }
 
 /** `manage_files`. */
-export async function manageFiles(a: ArgsGestion, ctx: ContexteAppel): Promise<Dict> {
+export async function manageFiles(a: ManageFilesArguments, ctx: ContexteAppel): Promise<Dict> {
   const username = getUsername(ctx);
   let rel = "";
   try {
     const esp = await Espace.pour(username);
-    const act = lowerPy(stripPy(a.action || ""));
+    const act = (a.action || "").trim().toLowerCase();
     const suivi = esp.uid > 0;
 
     const enlever = async (r: string, e: Dict, missingOk = false): Promise<Instantane | null> => {
@@ -232,7 +222,7 @@ export async function manageFiles(a: ArgsGestion, ctx: ContexteAppel): Promise<D
       let ed = await esp.stat(drel);
       if (
         !meme(ed) &&
-        (ed["kind"] === "dir" || (rstripPy(a.dest).endsWith("/") && ed["kind"] === "missing"))
+        (ed["kind"] === "dir" || (a.dest.trimEnd().endsWith("/") && ed["kind"] === "missing"))
       ) {
         const nom = rel.slice(rel.lastIndexOf("/") + 1);
         drel = drel ? `${drel}/${nom}` : nom;

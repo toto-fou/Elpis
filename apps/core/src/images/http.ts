@@ -5,9 +5,10 @@ import { createSecureContext, getCACertificates, rootCertificates } from "node:t
 import type { SecureContext } from "node:tls";
 
 import { Agent, request } from "undici";
+import { z } from "zod";
 import type { Dispatcher } from "undici";
 
-import { chargerJsonPy, reprPy, stripPy, strPy, texteJsonPy, veritePy } from "@elpis/commun";
+import { bestEffort, journalDe, parseStoredJson, safeSlice, integerFromText } from "@elpis/common";
 import { certificatsPem } from "@elpis/http";
 
 import {
@@ -18,7 +19,6 @@ import {
   TimeoutException,
   traduireErreur,
 } from "../llm/client-http";
-import { estDict, lire, prefixePy } from "../python";
 import { HINT_ADMIN, ImageError } from "./base";
 
 /** Réponses de contrôle (capacités, état d'un job, liste de modèles). */
@@ -34,7 +34,10 @@ const contextes = new Map<string, ContexteTls>();
 function magasinSysteme(): readonly string[] {
   try {
     return getCACertificates("system");
-  } catch {
+  } catch (e) {
+    journalDe("images").error(
+      `[images] system CA store unavailable, bundled roots used (${e instanceof Error ? e.name : "non-error"})`,
+    );
     return rootCertificates;
   }
 }
@@ -42,7 +45,7 @@ function magasinSysteme(): readonly string[] {
 /** Contexte TLS : magasin du système (PKI interne) plus la CA de la console ; `false` si la vérification est décochée. */
 export function tls(verify: boolean, caPem = ""): ContexteTls | false {
   if (!verify) return false;
-  const ca = stripPy(caPem || "");
+  const ca = (caPem || "").trim();
   const connu = contextes.get(ca);
   if (connu !== undefined) return connu;
   let autorites: readonly string[];
@@ -51,7 +54,7 @@ export function tls(verify: boolean, caPem = ""): ContexteTls | false {
   } catch (e) {
     throw new ImageError("Autorité de certification illisible. " + HINT_ADMIN, {
       code: "unavailable",
-      detail: e instanceof Error ? `SSLError(${reprPy(e.message)})` : String(e),
+      detail: e instanceof Error ? `SSLError(${JSON.stringify(e.message)})` : String(e),
       cause: e,
     });
   }
@@ -78,7 +81,7 @@ export class ClientImages {
   }
 
   async fermer(): Promise<void> {
-    await this.agent.destroy().catch(() => undefined);
+    await bestEffort("[images] agent close", () => this.agent.destroy());
   }
 }
 
@@ -100,6 +103,8 @@ export async function avecClient<T>(
   }
 }
 
+const STRICT_UTF8 = new TextDecoder("utf-8", { fatal: true });
+
 /** Réponse lue en entier. */
 export class Reply {
   readonly statusCode: number;
@@ -110,9 +115,9 @@ export class Reply {
     this.content = content;
   }
 
-  /** `json.loads(content or b"null")` : NaN admis, flottants entiers en `FlottantPy` ; lève comme `ValueError`. */
+  /** The body as plain JSON values (an empty body is `null`, a byte order mark is skipped); a bare `NaN` or `Infinity` reads as `null`, invalid UTF-8 or any other malformed text throws. */
   json(): unknown {
-    return chargerJsonPy(this.content.length ? texteJsonPy(this.content) : "null");
+    return parseStoredJson(this.content.length ? STRICT_UTF8.decode(this.content) : "null");
   }
 
   get text(): string {
@@ -173,7 +178,7 @@ export type OptionsFetch = {
 
 const enMs = (s: number): number => Math.max(1, Math.round(s * 1000));
 const reprErreur = (e: unknown): string =>
-  e instanceof Error ? `${e.name}(${reprPy(e.message)})` : reprPy(String(e));
+  e instanceof Error ? `${e.name}(${JSON.stringify(e.message)})` : JSON.stringify(String(e));
 
 /** Requête lue en flux, plafonnée à `limit` octets ; pannes réseau → `ImageError` (unavailable, timeout), Stop → `CancelledError`. */
 export async function fetch(
@@ -210,7 +215,8 @@ export async function fetch(
     entetesRecues = true;
     const annonce = r.headers["content-length"];
     const declare = Array.isArray(annonce) ? annonce[0] : annonce;
-    if (declare !== undefined && /^[0-9]+$/.test(declare) && Number(declare) > limit) {
+    const declared = integerFromText(declare ?? "", { trim: false, sign: "none", unbounded: true });
+    if (declared !== undefined && declared > limit) {
       r.body.destroy();
       throw new ImageError("Réponse du moteur trop volumineuse.", {
         code: "too_large",
@@ -251,6 +257,13 @@ export async function fetch(
   }
 }
 
+const errorBodySchema = z.object({
+  error: z.unknown().optional(),
+  message: z.unknown().optional(),
+  detail: z.unknown().optional(),
+});
+const errorMessageSchema = z.object({ message: z.string().min(1) });
+
 /** Message lisible d'une réponse en erreur (journal seulement) ; corps non JSON : son texte. */
 export function errorExcerpt(reply: Reply): string {
   let body: unknown;
@@ -259,16 +272,16 @@ export function errorExcerpt(reply: Reply): string {
   } catch {
     body = null;
   }
-  if (estDict(body)) {
-    const err = lire(body, "error");
-    if (estDict(err) && veritePy(lire(err, "message"))) return prefixePy(strPy(lire(err, "message")), 300);
-    if (typeof err === "string") return prefixePy(err, 300);
-    for (const k of ["message", "detail"]) {
-      const v = lire(body, k);
-      if (veritePy(v)) return prefixePy(strPy(v), 300);
-    }
+  const parsed = errorBodySchema.safeParse(body);
+  if (parsed.success) {
+    const { error, message, detail } = parsed.data;
+    if (typeof error === "string") return safeSlice(error, 0, 300);
+    const inner = errorMessageSchema.safeParse(error);
+    if (inner.success) return safeSlice(inner.data.message, 0, 300);
+    for (const text of [message, detail])
+      if (typeof text === "string" && text !== "") return safeSlice(text, 0, 300);
   }
-  return prefixePy(stripPy(reply.text), 300);
+  return safeSlice(reply.text.trim(), 0, 300);
 }
 
 /** Code HTTP du moteur → `ImageError` avec le geste utile ; le détail du moteur va au journal. */

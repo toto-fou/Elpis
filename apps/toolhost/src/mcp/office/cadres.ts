@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/office/cadres.ts — cadres du canal du worker Office : en-tête JSON (écrit et lu comme `json` de Python, flottants `1.0` gardés) puis corps binaire, chacun précédé de sa longueur (4 octets, big-endian). */
-import { pyJsonDumps, pyJsonLoads } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { pyJsonDumps, pyJsonLoads } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 
 export interface Cadre {
   readonly entete: Dict;

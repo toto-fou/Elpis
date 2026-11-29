@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/admin/config.ts — propriété des sections de config.json et écritures champ par champ de la console (admin/config.py). */
-import { egalPy, estDict, FlottantPy, poserCle, pyJsonDumps } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { egalPy, estDict, poserCle, pyJsonDumps } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { CHEMINS_SECRETS_CONFIG } from "@elpis/contracts";
 
 /** `_OWNED_PATHS` : un seul endpoint en est l'auteur, la valeur du disque gagne toujours. */
@@ -65,16 +65,6 @@ export function removePath(noeud: Dict, chemin: readonly string[]): void {
     if (!estDict(cur)) return;
   }
   delete (cur as Dict)[chemin[chemin.length - 1] as string];
-}
-
-type Nombre = { entier: bigint } | { flottant: number };
-
-function nombre(v: unknown): Nombre | null {
-  if (typeof v === "boolean") return { entier: v ? 1n : 0n };
-  if (typeof v === "bigint") return { entier: v };
-  if (v instanceof FlottantPy) return { flottant: v.valeur };
-  if (typeof v === "number") return Number.isInteger(v) ? { entier: BigInt(v) } : { flottant: v };
-  return null;
 }
 
 /** `v in (None, {}, [], "")`. */
@@ -150,12 +140,7 @@ export function touchesOwned(parties: readonly string[]): boolean {
 /** `_same_value` : 1 et 1.0 égaux, True et 1 non ; le reste comparé en JSON trié. */
 export function sameValue(a: unknown, b: unknown): boolean {
   if (typeof a === "boolean" || typeof b === "boolean") return a === b;
-  const na = nombre(a);
-  const nb = nombre(b);
-  if (na !== null && nb !== null) {
-    const f = (n: Nombre): number => ("entier" in n ? Number(n.entier) : n.flottant);
-    return f(na) === f(nb);
-  }
+  if (typeof a === "number" && typeof b === "number") return a === b;
   const texte = (v: unknown): string => pyJsonDumps(v, { sortKeys: true, ensureAscii: false });
   return texte(a) === texte(b);
 }
@@ -165,41 +150,6 @@ export const SECRETS_MASQUES: readonly (readonly string[])[] = CHEMINS_SECRETS_C
   c.split("."),
 );
 export const MASQUE_SECRET = "********";
-
-/** Repli d'un `config.json` illisible : toute valeur non vide d'une clé de secret est masquée au texte. */
-export const CLES_SECRETES_TEXTE = new RegExp(
-  `("(?:${[...new Set(SECRETS_MASQUES.map((c) => c.at(-1)))].join("|")})"\\s*:\\s*")(?:[^"\\\\]|\\\\.)+(")`,
-  "gu",
-);
-
-/** Secrets rangés dans un objet (jetons clients du pont MCP) : l'objet entier, sans accolade imbriquée, est masqué au texte. */
-const OBJETS_SECRETS_TEXTE = /("local_client_tokens"\s*:\s*)\{[^{}]*\}/gu;
-
-/** Texte d'un `config.json` illisible avec les valeurs de secrets masquées, chaînes comme objets. */
-export function masquerSecretsTexte(contenu: string): string {
-  return contenu
-    .replace(CLES_SECRETES_TEXTE, `$1${MASQUE_SECRET}$2`)
-    .replace(OBJETS_SECRETS_TEXTE, `$1"${MASQUE_SECRET}"`);
-}
-
-/** Copie où chaque secret masqué non vide vaut `MASQUE_SECRET` (seul le chemin est copié : flottants et grands entiers intacts). */
-export function masquerSecrets(cfg: Dict): [Dict, boolean] {
-  let sortie = cfg;
-  for (const chemin of SECRETS_MASQUES) {
-    const [trouve, valeur] = dig(sortie, chemin);
-    const garni =
-      typeof valeur === "string" ? valeur !== "" : estDict(valeur) && Object.keys(valeur).length > 0;
-    if (trouve && garni) sortie = avecValeur(sortie, chemin, MASQUE_SECRET);
-  }
-  return [sortie, sortie !== cfg];
-}
-
-function avecValeur(d: Dict, chemin: readonly string[], valeur: unknown): Dict {
-  const [tete = "", ...reste] = chemin;
-  const copie: Dict = { ...d };
-  poserCle(copie, tete, reste.length ? avecValeur(copie[tete] as Dict, reste, valeur) : valeur);
-  return copie;
-}
 
 /** Clés de la plateforme, posées par l'installation (un compte par service : remises par systemd) : jamais choisies par la console. */
 export const CHEMINS_GERES_INSTALLATION: readonly (readonly string[])[] = [
@@ -220,6 +170,17 @@ export function cheminsGeresChanges(entrant: Dict, disque: Dict): string[] {
   }).map((c) => c.join("."));
 }
 
+/** A path strictly above a masked secret or an installation-managed key: a change there would replace them with their section. */
+export function isAboveProtectedKey(parts: readonly string[]): boolean {
+  return [...SECRETS_MASQUES, ...CHEMINS_GERES_INSTALLATION].some(
+    (p) => p.length > parts.length && parts.every((x, i) => x === p[i]),
+  );
+}
+
+/** Refusal of a change to whole sections that hold such keys (text for the administrator). */
+export const wholeSectionRefusal = (paths: readonly string[]): string =>
+  `Section entière refusée : ${paths.join(", ")}. Modifiez les réglages un par un.`;
+
 /** Refus de la console pour ces clés (texte pour l'administrateur). */
 export const refusGereInstallation = (chemins: readonly string[]): string =>
   `Géré par l'installation, pas par la console : ${chemins.join(", ")}.`;
@@ -227,15 +188,4 @@ export const refusGereInstallation = (chemins: readonly string[]): string =>
 /** Chemin d'un secret masqué ? */
 export function estSecretMasque(parties: readonly string[]): boolean {
   return SECRETS_MASQUES.some((c) => c.length === parties.length && c.every((p, i) => p === parties[i]));
-}
-
-/** Secret revenu masqué de la console : la valeur du disque est gardée (supprimé si le disque n'en a pas). */
-export function restaurerSecretsMasques(entrant: Dict, disque: Dict): void {
-  for (const chemin of SECRETS_MASQUES) {
-    const [trouve, valeur] = dig(entrant, chemin);
-    if (!trouve || valeur !== MASQUE_SECRET) continue;
-    const [surDisque, ancienne] = dig(disque, chemin);
-    if (surDisque) plant(entrant, chemin, ancienne);
-    else removePath(entrant, chemin);
-  }
 }

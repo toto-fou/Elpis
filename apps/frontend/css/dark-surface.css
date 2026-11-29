@@ -1,0 +1,368 @@
+/* ================================================================
+ *  SURFACE SOMBRE — remaps utilitaires (chat + sidebar + modaux)
+ * ================================================================
+ *  Gated sur ``elpis-dark-surface`` (marqueur posé par apparence.ts
+ *  si mode sombre ON **ou** skin à base sombre, ex. Émeraude) — et non
+ *  plus sur le toggle ``elpis-app-dark`` : Émeraude-clair reçoit ainsi
+ *  les remaps claire-sur-sombre sans hériter des tokens du toggle.
+ *
+ *  Stratégie : on prend l'app en thème clair par défaut (white +
+ *  slate) et on override les classes Tailwind les plus utilisées
+ *  pour pointer vers les teintes sombres existantes de l'éditeur
+ *  Monaco (#1e1e1e / #252526 / #3c3c3c). Cohérence visuelle : tout
+ *  le bandeau passe au "VS Code dark" quand on active.
+ *
+ *  Spécificité : sélecteur composé ``body.elpis-dark-surface .bg-white``
+ *  (0,2,1) > Tailwind ``.bg-white`` (0,1,0), pas besoin de !important.
+ *
+ *  Scope intentionnel : on N'override PAS les classes utilisées
+ *  dans l'éditeur Monaco (bg-[#1e1e1e]/[#252526]/[#3c3c3c]) — elles
+ *  sont déjà sombres par défaut, l'éditeur a son propre toggle.
+ * ================================================================ */
+
+/* ── Backgrounds ──────────────────────────────────────────────── *
+ * white → #1e1e1e (matche le fond Monaco)
+ * slate-50 → #252526 (matche la tab bar Monaco)
+ * slate-100/200/300 → teintes intermédiaires
+ *
+ * On utilise des sélecteurs composés ``body.elpis-dark-surface .bg-...``
+ * pour bumper la spécificité au-dessus de la classe Tailwind brute.
+ */
+/* Solides bg-white / bg-slate-50/100/200/300 : désormais gérés par le
+   BRIDGE token (haut du fichier), valable dans les deux modes. Ne restent
+   ici que les variantes d'OPACITÉ (non bridgées). */
+body.elpis-dark-surface .bg-white\/60           { background-color: rgba(30, 30, 30, 0.60); }
+body.elpis-dark-surface .bg-white\/70           { background-color: rgba(30, 30, 30, 0.70); }
+body.elpis-dark-surface .bg-white\/80           { background-color: rgba(30, 30, 30, 0.80); }
+body.elpis-dark-surface .bg-white\/90           { background-color: rgba(30, 30, 30, 0.90); }
+body.elpis-dark-surface .bg-white\/95           { background-color: rgba(30, 30, 30, 0.95); }
+body.elpis-dark-surface .bg-slate-50\/50        { background-color: rgba(37, 37, 38, 0.50); }
+body.elpis-dark-surface .bg-slate-50\/60        { background-color: rgba(37, 37, 38, 0.60); }
+body.elpis-dark-surface .bg-slate-50\/80        { background-color: rgba(37, 37, 38, 0.80); }
+
+/* Black-alpha (gradients, ombres) : reste sombre mais on adoucit */
+body.elpis-dark-surface .bg-black\/40           { background-color: rgba(0, 0, 0, 0.6); }
+body.elpis-dark-surface .bg-black\/20           { background-color: rgba(0, 0, 0, 0.4); }
+
+/* ── Hover backgrounds ──────────────────────────────────────── */
+body.elpis-dark-surface .hover\:bg-white:hover         { background-color: var(--surface-3); }
+body.elpis-dark-surface .hover\:bg-slate-50:hover      { background-color: var(--surface-3); }
+body.elpis-dark-surface .hover\:bg-slate-100:hover     { background-color: var(--surface-4); }
+body.elpis-dark-surface .hover\:bg-slate-200:hover     { background-color: var(--surface-5); }
+body.elpis-dark-surface .hover\:bg-white\/60:hover     { background-color: rgba(255, 255, 255, 0.04); }
+body.elpis-dark-surface .hover\:bg-white\/80:hover     { background-color: rgba(255, 255, 255, 0.06); }
+
+/* Focus background (formulaires) */
+body.elpis-dark-surface .focus\:bg-white:focus         { background-color: var(--surface); }
+
+/* ── Borders ──────────────────────────────────────────────────── *
+ * slate-100/200/300 → border-white/5 → /10 → /15 (subtil sur sombre)
+ * Garde l'affordance "panneau" sans contraster lourdement.
+ */
+/* border-slate-100/200 : bridgés (haut du fichier, deux modes). Restent
+   ici les variantes sans équivalent bridge. */
+body.elpis-dark-surface .border-slate-50        { border-color: rgba(255, 255, 255, 0.03); }
+body.elpis-dark-surface .border-slate-100\/80   { border-color: rgba(255, 255, 255, 0.04); }
+body.elpis-dark-surface .border-slate-300       { border-color: rgba(255, 255, 255, 0.15); }
+
+/* Hover borders */
+body.elpis-dark-surface .hover\:border-slate-200:hover  { border-color: rgba(255, 255, 255, 0.15); }
+body.elpis-dark-surface .hover\:border-slate-300:hover  { border-color: rgba(255, 255, 255, 0.20); }
+
+/* Divide utilities — divide-slate-100/200 bridgés (deux modes) ;
+   reste la variante /70 sans équivalent bridge. */
+body.elpis-dark-surface .divide-slate-200\/70 > * + *   { border-color: rgba(255, 255, 255, 0.07); }
+
+/* ── Text colors ──────────────────────────────────────────────── *
+ * Inversion du contraste : foncé → clair. On NE TOUCHE PAS aux
+ * couleurs sémantiques (blue, indigo, emerald, red, amber) qui
+ * doivent rester lisibles sur fond sombre (la plupart marchent ok).
+ *
+ * Échelle de contraste choisie pour passer WCAG AA sur fond #1e1e1e :
+ *   text-slate-900 → #f8fafc (12.4 contrast) — emphase max
+ *   text-slate-800 → #f1f5f9 (11.7 contrast) — titres et fortes
+ *   text-slate-700 → #e2e8f0 (10.4 contrast) — corps de texte primaire
+ *   text-slate-600 → #cbd5e1 (9.0 contrast)  — corps secondaire
+ *   text-slate-500 → #cbd5e1 (9.0 contrast)  — texte discret mais lisible
+ *   text-slate-400 → #94a3b8 (4.6 contrast)  — pour les hints subtils
+ *
+ * Le bump de text-slate-500/600 d'une crank par rapport à la palette
+ * "littérale" Tailwind est volontaire : sur fond sombre, le slate-500
+ * d'origine (#64748b) tombe à 3.9 contrast — sous l'AA et fatigant
+ * à l'œil. On préfère un texte lisible quitte à perdre un peu de la
+ * subtilité "discret" voulue en mode clair.                            */
+/* text-slate-400..900 : bridgés (deux modes, haut du fichier).
+   text-slate-100/200/300 : no-op (la valeur sombre == la native claire) →
+   retirés. black : token-drivé en sombre pour suivre un skin
+   (le mode clair garde la couleur native). */
+body.elpis-dark-surface .text-black            { color: var(--text-800); }
+
+/* Hover text */
+body.elpis-dark-surface .hover\:text-slate-600:hover  { color: var(--text-700); }
+body.elpis-dark-surface .hover\:text-slate-700:hover  { color: var(--text-800); }
+body.elpis-dark-surface .hover\:text-slate-800:hover  { color: var(--text-900); }
+body.elpis-dark-surface .hover\:text-slate-900:hover  { color: var(--text-max); }
+
+/* Placeholder readable sur fond sombre. #64748b tombait à ~3.5:1 sur #1e1e1e
+   (sous l'AA) ; #8b98a9 ≈ 5.7:1 tout en restant clairement en retrait du
+   corps de texte (--text-800 #f1f5f9). */
+body.elpis-dark-surface input::placeholder,
+body.elpis-dark-surface textarea::placeholder         { color: #8b98a9; }
+
+/* ── Inputs (souvent bg-slate-50 ou bg-white + border-slate-200) ── *
+ * Déjà couvert par les règles bg-* + border-* ci-dessus. On ajoute
+ * juste la couleur du texte saisi pour qu'elle soit claire sur sombre.
+ */
+body.elpis-dark-surface input,
+body.elpis-dark-surface textarea {
+    color: #e2e8f0;
+    color-scheme: dark;   /* native UI elements (date pickers, scrollbars) */
+}
+/* Listes déroulantes natives : liste ouverte sombre (sinon texte clair sur fond blanc), options aux couleurs du thème. */
+body.elpis-dark-surface select { color-scheme: dark; }
+body.elpis-dark-surface :is(option, optgroup) { background-color: var(--surface); color: var(--text-900); }
+/* Mais on PRÉSERVE les inputs qui ont une couleur explicite (text-white déjà). */
+
+/* ── Scrollbars custom ──────────────────────────────────────── */
+body.elpis-dark-surface .custom-scrollbar::-webkit-scrollbar-thumb {
+    background-color: rgba(255, 255, 255, 0.12);
+}
+body.elpis-dark-surface .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(255, 255, 255, 0.20);
+}
+
+/* ── Body background : désormais piloté par ``body { background: var(--app-bg) }``
+   (token --app-bg = #1e1e1e en sombre). Ancien bloc retiré (redondant ;
+   la règle ``body.elpis-dark-surface html`` ne matchait jamais). ─ */
+
+/* ── Sidebar specifique : éviter de surcharger le séparateur ── */
+body.elpis-dark-surface .bg-slate-700.elpis-splitter-light {
+    background-color: transparent;
+    border-left: 1px solid rgba(255, 255, 255, 0.08);
+}
+body.elpis-dark-surface .bg-slate-700.elpis-splitter-light:hover {
+    background-color: var(--accent-500);
+    border-left-color: transparent;
+}
+
+/* ── Anti-shadow excessif ─────────────────────────────────────
+ * Les ombres lourdes (shadow-lg, shadow-xl) sur fond sombre rendent
+ * mal — on les atténue pour conserver l'élévation perçue sans
+ * créer des "halos" noirs visibles.
+ */
+body.elpis-dark-surface .shadow-lg,
+body.elpis-dark-surface .shadow-xl,
+body.elpis-dark-surface .shadow-2xl {
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+
+/* ================================================================
+ *  MODE SOMBRE — Markdown rendered content
+ * ================================================================
+ *  Le body des messages chat utilise la classe ``.markdown-body``
+ *  qui a des couleurs HARDCODÉES en CSS (couleurs slate-700/900
+ *  pour le texte et les headers). Ces règles ne sont PAS des
+ *  utilities Tailwind, donc les overrides bg-/text- précédents ne
+ *  les attrapent pas.
+ *
+ *  On override l'ENSEMBLE du rendu markdown pour qu'il devienne
+ *  lisible sur fond sombre :
+ *    - Texte courant : slate-200 (très lisible sur #1e1e1e)
+ *    - Headers : presque blanc (#f8fafc) pour la hiérarchie
+ *    - Strong : blanc pur (emphase)
+ *    - Liens : blue-400 (#60a5fa) — meilleur contraste que blue-600
+ *    - Code inline : background sombre, texte rose qui ressort
+ *    - Tables : bordures et headers en teintes sombres
+ * ================================================================ */
+
+/* Texte/headers/strong/liens/code-inline du markdown : désormais
+   token-drivés par les règles de base (--prose-*, --code-inline-*) qui
+   basculent automatiquement en sombre. Ne restent ici que blockquote et
+   hr, qui n'ont pas de style de base en clair. */
+
+/* Blockquote */
+body.elpis-dark-surface .markdown-body blockquote {
+    /* Tokens et non des valeurs en dur : #94a3b8 tombait à 4,5:1 sur les
+       surfaces sombres les plus CLAIRES (Émeraude) et ne suivait aucun skin. */
+    border-left-color: var(--border);
+    color: var(--text-500);
+    background: rgba(255, 255, 255, 0.02);
+}
+
+/* Tables markdown : token-drivées par les règles de base
+   (--border / --table-cell-border / --surface-2 / --text-600). */
+
+/* HR / séparateur */
+body.elpis-dark-surface .markdown-body hr {
+    border-top-color: rgba(255, 255, 255, 0.10);
+}
+
+/* Listes : héritent de la couleur de .markdown-body (--prose-body). */
+
+/* MODE SOMBRE — Sidebar : le rail est désormais entièrement piloté par les
+   tokens --rail-* (section « Rail latéral » plus haut), identiques dans les
+   deux modes en Ardoise. L'ancien bump gated dark (text-slate-400 → 300)
+   est remplacé par --rail-muted, actif aussi en mode clair (le rail était
+   déjà sombre en clair — le bump ne s'appliquait qu'en sombre, bug). */
+
+/* ================================================================
+ *  MODE SOMBRE — Lissage typographique
+ * ================================================================
+ *  Sur fond sombre, le subpixel rendering par défaut peut faire
+ *  paraître les fontes "grasses" et fuzzy. L'antialiasing
+ *  classique rend les bords plus nets et le texte plus reposant.
+ *
+ *  Appliqué sur ``body.elpis-dark-surface`` (mode sombre OU skin à
+ *  base sombre) — sur surface claire, on garde le subpixel rendering
+ *  (LCD) qui est techniquement plus net sur fond blanc.
+ * ================================================================ */
+body.elpis-dark-surface {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
+/* ================================================================
+ *  MODE SOMBRE — Diff card (fichiers modifiés sous les messages)
+ * ================================================================
+ *  La carte ".diff-file-block" (cf. chat.html:1126) utilise des
+ *  couleurs hardcodées en CSS pur (#ffffff bg, #e2e8f0 border,
+ *  #475569 text pour le bouton Download). En mode sombre la carte
+ *  apparaît blanche au milieu d'un chat sombre → contraste cassé.
+ *
+ *  Mapping vers les teintes Monaco existantes pour cohérence :
+ *    - card bg     : #252526 (matche tab bar Monaco)
+ *    - card border : rgba(255,255,255,0.10) (subtle)
+ *    - hover bg    : #2a2a2b (légèrement plus clair pour feedback)
+ *    - download btn: #1e1e1e bg + border subtle + texte clair
+ * ================================================================ */
+body.elpis-dark-surface .diff-file-block {
+    background: #252526;
+    border-color: rgba(255, 255, 255, 0.10);
+}
+body.elpis-dark-surface .diff-row-flat--clickable:hover {
+    background-color: #2a2a2b;
+}
+body.elpis-dark-surface .diff-download-btn {
+    background: #1e1e1e;
+    color: #cbd5e1;                         /* slate-300 — lisible */
+    border-color: rgba(255, 255, 255, 0.15);
+}
+body.elpis-dark-surface .diff-download-btn:hover {
+    background: #2a2a2b;
+    border-color: rgba(255, 255, 255, 0.25);
+    color: #f1f5f9;                         /* slate-100 — emphase */
+}
+body.elpis-dark-surface .diff-download-btn:active {
+    background: #3c3c3c;
+}
+
+/* MODE SOMBRE — Scrollbars globales : désormais pilotées par les tokens
+   --scrollbar-thumb / --scrollbar-thumb-hover (haut du fichier), qui
+   basculent en rgba(255,255,255,0.15)/0.25 en sombre. Bloc retiré. */
+
+/* ================================================================
+ *  MODE SOMBRE — SVG preview wrapper
+ * ================================================================
+ *  .elpis-svg-preview-wrap (style.css:237) a un fond blanc dur
+ *  pour afficher le SVG sur fond clair. En mode sombre l'utilisateur
+ *  veut probablement voir le SVG sur fond clair quand même pour
+ *  ne pas casser le rendu (la plupart des SVG sont conçus pour fond
+ *  clair). On garde le bg blanc mais on ajoute un mini badge à
+ *  l'utilisateur pour qu'il sache que c'est intentionnel.
+ *
+ *  → Garde le bg blanc. Pas de modification ici. Si retour user
+ *    négatif, on remappe.
+ * ================================================================ */
+
+/* ================================================================
+ *  MODE SOMBRE — Code inline hors markdown
+ * ================================================================
+ *  Si du code inline ``<code>`` apparaît hors ``.markdown-body``
+ *  (par ex. dans les tooltips, panels…), il garde le fond clair.
+ *  Override général pour la cohérence.
+ * ================================================================ */
+body.elpis-dark-surface code:not(pre code):not(.markdown-body code) {
+    background: var(--code-inline-bg);
+    color: var(--code-inline-fg);
+    border-color: var(--code-inline-border);
+}
+
+/* ================================================================
+ *  MODE SOMBRE — Backgrounds accent légers
+ * ================================================================
+ *  Les classes bg-{color}-50 sont utilisées comme "états actifs" ou
+ *  "pills sélectionnées" (par ex. modèle sélectionné dans la dropdown,
+ *  hover boutons colorés). Sur fond clair, ce sont des teintes très
+ *  pâles (#eff6ff pour blue-50). En mode sombre, on les remplace par
+ *  des teintes opaques sombres avec la couleur d'accent (10% alpha)
+ *  pour préserver l'identité visuelle.
+ * ================================================================ */
+body.elpis-dark-surface .bg-indigo-50         { background-color: rgba(99, 102, 241, 0.15); }
+body.elpis-dark-surface .bg-purple-50         { background-color: rgba(168, 85, 247, 0.15); }
+body.elpis-dark-surface .bg-violet-50         { background-color: rgba(139, 92, 246, 0.15); }
+body.elpis-dark-surface .bg-red-50            { background-color: rgba(239, 68, 68, 0.15); }
+body.elpis-dark-surface .bg-rose-50           { background-color: rgba(244, 63, 94, 0.15); }
+body.elpis-dark-surface .bg-orange-50         { background-color: rgba(249, 115, 22, 0.15); }
+body.elpis-dark-surface .bg-teal-50           { background-color: rgba(20, 184, 166, 0.15); }
+body.elpis-dark-surface .bg-cyan-50           { background-color: rgba(6, 182, 212, 0.15); }
+body.elpis-dark-surface .bg-yellow-50         { background-color: rgba(234, 179, 8, 0.15); }
+body.elpis-dark-surface .bg-pink-50           { background-color: rgba(236, 72, 153, 0.15); }
+
+/* Hover variants pour boutons accent */
+body.elpis-dark-surface .hover\:bg-blue-50:hover     { background-color: rgba(59, 130, 246, 0.20); }
+body.elpis-dark-surface .hover\:bg-red-50:hover      { background-color: rgba(239, 68, 68, 0.20); }
+body.elpis-dark-surface .hover\:bg-emerald-50:hover  { background-color: rgba(16, 185, 129, 0.20); }
+
+/* Borders accent claires (bg-*-200) — utilisées pour les boutons outline */
+body.elpis-dark-surface .border-rose-200      { border-color: rgba(244, 63, 94, 0.40); }
+
+/* Hover borders */
+body.elpis-dark-surface .hover\:border-blue-200:hover   { border-color: rgba(59, 130, 246, 0.60); }
+body.elpis-dark-surface .hover\:border-red-200:hover    { border-color: rgba(239, 68, 68, 0.60); }
+
+/* Rings + teinte /60 (état sélection de l'arbre des skills) — non couverts
+   par les overrides ci-dessus (classes compilées distinctes). */
+body.elpis-dark-surface .bg-blue-50\/60   { background-color: rgba(59, 130, 246, 0.10); }
+
+/* ================================================================
+ *  MODE SOMBRE — Variantes Tailwind `disabled:` et autres états
+ * ================================================================
+ *  Les classes ``disabled:bg-slate-100``, ``disabled:text-slate-400``
+ *  etc. génèrent des sélecteurs Tailwind compilés avec le pseudo
+ *  ``.disabled\:bg-slate-100:disabled``. Mes overrides précédents
+ *  ne ciblent que ``.bg-slate-100`` (sans pseudo) → les boutons
+ *  désactivés gardent le slate-100 clair.
+ *
+ *  Cas concret : bouton "Envoyer" dans la barre de prompt
+ *  (chat.html:1759) — quand le textarea est vide, il est disabled
+ *  et apparaît BLANC sur fond sombre.
+ *
+ *  Fix : sélecteurs explicites pour les états disabled.
+ * ================================================================ */
+body.elpis-dark-surface .disabled\:bg-slate-50:disabled,
+body.elpis-dark-surface .disabled\:bg-slate-100:disabled {
+    background-color: var(--surface-3);
+}
+body.elpis-dark-surface .disabled\:bg-slate-300:disabled {
+    background-color: var(--surface-5);
+}
+body.elpis-dark-surface .disabled\:text-slate-300:disabled,
+body.elpis-dark-surface .disabled\:text-slate-400:disabled,
+body.elpis-dark-surface .disabled\:text-slate-500:disabled {
+    color: #64748b;                         /* slate-500 — discret, pas blanc */
+}
+
+/* Variantes focus (utilisées dans les inputs avec focus:bg-white) */
+body.elpis-dark-surface .focus\:bg-white:focus {
+    background-color: var(--surface);
+}
+body.elpis-dark-surface .focus\:bg-slate-100:focus {
+    background-color: var(--surface-3);
+}
+
+/* Variantes peer-checked (utilisées dans les toggles type radio/checkbox) */
+body.elpis-dark-surface .peer-checked\:bg-blue-600:checked ~ div,
+body.elpis-dark-surface input:checked ~ .peer-checked\:bg-blue-600 {
+    /* déjà bleu, OK ; on n'override pas — color préservée */
+}
+

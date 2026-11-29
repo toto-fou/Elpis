@@ -1,0 +1,277 @@
+# Local MCP tools
+
+Contracts, safety rules and per-family notes of the tools the model calls. Where the code says it, this
+page does not repeat it. The browser tool has its own page: [browser-tool.md](browser-tool.md).
+
+The tool host (`apps/toolhost`) itself serves the families ported to
+TypeScript (`apps/toolhost/src/mcp/<family>/`, on the MCP server in
+`packages/mcp-tools/src/serveur.ts`): `fs`, `shell`, `git`, `browser`,
+`desktop`, `skill_run`, `office` (Python `services/office/` engine, launched as a worker
+by the host). The account-bound families
+(`chart`, `memory`, `skill`, `todo`) are served in-process by
+main. The published tool definitions (name, description, schema) are
+frozen in `<family>.golden.json` next to each family's code (`apps/core/src/…` or `apps/toolhost/src/mcp/<family>/`), read at runtime.
+Each tool carries its category (`meta.category`): the category → tools
+mapping travels **in the protocol** and the core reads it directly
+from `tools/list`.
+
+**Processing stack** of a call: rate limit → `{ok: false}` envelope
+rendered with `isError: true` (the envelope is kept) → completed title.
+
+**Single contract** (`packages/mcp-tools/src/boite.ts`) — one result envelope,
+one error shape, one truncation rule, one set of input
+coercions:
+
+```
+{"ok": true, "todos": [...], "total": 3}
+{"ok": false, "error": "bad_path", "message": "path is outside the sandbox",
+ "fix": "pass a path relative to the project root",
+ "next_action": "call list_files to see what's available"}
+```
+
+An error must **teach how to fix itself**: machine-readable `code`, human
+`message`, `fix` (how to correct *this* call), `next_action` (what else to
+do), `retryable`, plus structured context
+(`valid_choices`, `did_you_mean`…). The wording can be overridden cold via
+`context_config.json › errors.<code>`.
+
+**Output budgets** (env): `TOOL_TEXT_BUDGET` (6000 chars), `TOOL_LINES_BUDGET`
+(400 lines). Every truncation leaves a parsable
+marker saying what was omitted and how to get the rest — a tool result
+is **permanent** context for the rest of the run.
+
+**Inert turn markers**: the text a tool returns to the model (`pw_*` page,
+file, command output, third-party MCP server, subagent report,
+job events) can carry template markers (`<|im_end|>` from ChatML,
+Qwen, gpt-oss Harmony or Llama 3, DeepSeek's `<｜User｜>`, Gemma's `<start_of_turn>`,
+`[INST]`, `<think>`…) that llama.cpp, vLLM and SGLang read as real special
+tokens once the template is rendered: a document could close the tool's
+turn and open a `system` one. `prepareToolResultForModel`
+(`context/elagage.ts`), the single point before the emission cap, passes every
+result through `neutraliserMarqueursTour` (`packages/common/src/marqueurs-tour.ts`,
+re-exported by `@elpis/security`; dependency-free, the interface reuses its
+restoration): a zero-width U+2060 word joiner after the first character of the
+marker (`<` U+2060 `|im_end|>`), nothing else. The list is **closed, covering
+the common families**: ChatML and derivatives, Harmony, Llama 2/3/4, Mistral, Phi, Cohere, DeepSeek,
+Gemma (including FunctionGemma and Gemma 4), Qwen/Hermes, GLM (`[gMASK]`, `<arg_key>`),
+MiniMax-M2 (`]~!b[`, `]~b]`, `[e~[`, `<minimax:tool_call>`), Seed-OSS (`<seed:…>`),
+Nemotron (`<extra_id_N>`, `<SPECIAL_N>`, `<TOOLCALL>`); a template from another
+family is not covered until it is added. The text stays readable; ordinary
+`<` (code, HTML, generics) and log `[INFO]` are not touched, except `<s>` and `</s>`:
+Llama 2 and Mistral markers, which are also the HTML tags for strikethrough text, so they receive the joiner like the others; the function is deterministic and idempotent (the engine's prefix cache
+depends on it). The recorded `tool_history` is the version the engine received;
+the interface shows the original text live (the `tool_result` event carries the
+result before neutralization) and recovers it on reload: `features/chat/tools/segments.ts`
+removes the joiner (`restaurerMarqueursTour`) from tool results only, as in live mode, and
+copy removes it (response, code block, subagent report, routine output). The
+assistant's text is never restored before its Markdown rendering, neither live nor
+reloaded: a `<s>` or a `<think>` it quotes stays the same text in both cases. Results of an interrupted batch and job events
+go through the same function. Token counting sees the text as sent (one more character
+per marker, `context/tokens.ts` needs no change). `read_file` is
+neutralized like the rest (a cloned repository is the most common injection path).
+**Argument restoration**: what the model copies from a result into a tool
+must get its text back, otherwise the file, command or page written carries an
+invisible joiner. It happens in the tool host's central guard
+(`ServeurOutils.appeler`, `packages/mcp-tools/src/serveur.ts`) for **all**
+local tools (`read_file`, `execute_shell`, `shell_job`, `git_*`, `docx_edit`,
+`pptx_edit`, `desktop_*`, `pw_*`, `manage_files`, `skill_run_script`…), then
+on the validated values; tools no longer have to do it. The core does not touch it
+for the host's tools (`DEFAULT_LOCAL_PYTHON`, `identity: "meta"`): **the tool
+host, local or remote, therefore updates together with the core** (like the browser
+service), otherwise an older host writes the invisible joiner into files,
+commands and pages. In the core,
+`executeSingleToolCall` also restores the arguments of **third-party MCP tools** and
+built-in ones (`rag_*`, `generate_image`, `ask_user`) before sending. Only
+`OUTILS_SANS_RESTAURATION` keep the joiner, because what they write ends up in
+another turn's prompt: `memory`, `skill_save` (skill body), `todowrite`
+(task reminder at the start of a turn), `task` (a subagent's brief), `task_send` (message to a
+background subagent), `routine_save`
+(routine prompt) and `agent_save` (an agent's persona); `skill_get` and `skill_read_file` only receive names.
+`skill_add_file` is restored like the others: its files are scripts run
+by `skill_run_script` or re-read by a tool (result neutralized at emission).
+**Restoration limit**: it removes every U+2060 that follows the start of a marker from
+the list, including a deliberate U+2060 (an `edit_file` `old_string` copied from a file that
+really contains `<` U+2060 `|im_start|>` becomes `<|im_start|>` and does not match there);
+the mechanism cannot tell the two apart — that is the price of a stateless joiner.
+Results already recorded keep their text in the database; those of a chat predating
+neutralization are neutralized when the history is replayed to the model
+(`expandHistoryForLlm`, idempotent: a recent result keeps its bytes, an old one
+changes the cache prefix once). RAG keeps its own neutralization
+(`neutraliserJetonsRole`, wide brackets, escaped angle brackets).
+**Neutralization at render time**: argument restoration lets the stores the
+model fills through its arguments (or a page fills through its names) carry the raw
+text; every render that re-injects such a store into a prompt therefore neutralizes its
+markers (same function, idempotent and deterministic: the prefix does not move):
+the AX memory learned from `pw_act`/`pw_chain` and from pages (`buildAxMemoryBlock`, suffix of
+the question), memory (`MarkdownMemoryProvider`), the skills index and bodies
+(`blocSkills`, also for children and routines), the `<todo_status>` reminder, the summary
+and compaction ledger (`formatSummaryAsSystemMessage`) and their input
+(`serializeForCompression`), a subagent's brief (`task`), a routine's prompt and context
+(including an upstream routine's output and the triggering event, delivered in a
+`<routine_event>` block announced as untrusted, where every `<` of the third party becomes `&lt;`), the chat title
+input. Job events, tool results (including `pw_memory`,
+`session_search`, `skill_get`) and subagent reports already go through
+`prepareToolResultForModel`; desktop memory anchors (`desktop_*`, query to
+element identifier) are never rendered as text in a prompt. Limit: call
+arguments that the model itself wrote and that come back in the history
+sent to the engine stay as it emitted them.
+**Catalog.** The published tool definitions (name, description, schema, annotations) are
+the `<family>.golden.json` files next to each family's code, the single list of the ~55 tools. Not in that list,
+because the core builds them **per turn**: `task` (subagents), `ask_user` (questionnaire above the
+input bar; refused to subagents), `routine_save` (routine created paused, `routine_tool_enabled`
+setting), `agent_save` (personal agent saved disabled), and `rag_search`, `rag_read`,
+`rag_list` (only if a collection is active in the chat) and `rag_index` (write). `todowrite` is
+in the **hidden** `task` category.
+
+## Files (`fs`)
+
+Six deliberately broad tools rather than fifteen narrow ones: `read_file`,
+`write_file`, `edit_file` (string replacement tolerant of CRLF/BOM),
+`list_files`, `manage_files` (copy/move/delete/mkdir/chmod), and `code`
+(code intelligence — definitions, references, symbols,
+`apps/toolhost/src/mcp/fs/code/`).
+
+All operations run in the user's sandbox, through the
+agent of their container; paths are brought under `/work` by the tool
+host, links resolved by the agent.
+
+## Terminal (`shell`)
+
+`execute_shell(command, cwd?, timeout_sec?, stdin?, env?, save_stdout?)` —
+execution **in the user's Docker container** via `bash -c`.
+
+**No application policy.** The shell validation gate has been **removed**:
+the container *is* the boundary (`docker exec -u 10001:10001`, network per profile,
+only the necessary capabilities, memory/CPU/PID limits).
+All bash features are available.
+
+**Live terminal**: output is streamed as it arrives via `ctx.info`
+(`stdio` events). ⚠ The batcher must be closed (`batcher.close()`) **before**
+returning the tool result, otherwise the last chunks are lost.
+
+## Git (`git`)
+
+Repositories in the user's sandbox. Tools grouped by intent rather than
+by command: querying (`git_query`, `git_inspect`), writing
+(`git_write`, `git_rf`), workflow (`git_start_work` → `git_commit` →
+`git_submit` / `git_abandon`), and `git_clone`. No git tool takes a credential: clone, push, pull
+and `git_submit` use the token of the account's Git account for the exact host, and when one is
+missing the error tells the model to ask the user to add it in Settings › Secrets › Git accounts.
+
+`git_submit` opens the PR/MR via the provider resolved from the Git connector. It
+is never offered to a subagent (`OUTILS_JAMAIS_SOUS_AGENT`): the `pr` agent
+prepares the branch and commit, the parent publishes (see "Subagents").
+Local command timeout: `APP_GIT_TOOL_TIMEOUT_S` (60 s); network
+commands have their own budget (120 s).
+
+> Git runs in the container, through the agent (`git_ops`): repositories are
+> created under the sandbox UID, with no privilege widening on the host side.
+
+## Screen control (`desktop`)
+
+Drives a `desktop-agent` installed on a VM (Windows pywinauto / Linux
+AT-SPI). Cycle: `desktop_session` → `desktop_observe` → `desktop_act` →
+`desktop_wait`.
+
+- **Observation scope** by default: `focus` (only the foreground
+  window) — the least noisy for 30-120B models. Can be widened per call
+  (`monitor`, `desktop`).
+- **Full element list by default** (`DESKTOP_MAX_ELEMENTS = 0`):
+  truncating hid elements the model needed. The importance-aware
+  cap is **opt-in**.
+- **Vision gating**: if the a11y tree exposes ≥ `VISION_A11Y_SKIP_MIN` elements
+  and no explicit grounding is requested, the (expensive) visual detection is
+  **skipped**. It remains the safety net for surfaces without a11y (canvas, games).
+- **`desktop_shell`** runs on the target VM, which has **no isolation** and
+  whose agent has no auth (LAN) → full privilege. Operator kill switch:
+  `APP_DESKTOP_DISABLE_SHELL=1` on the app side (hides the tool) **and**
+  `DESKTOP_DISABLE_SHELL=1` in the agent's env (blocks execution, 501).
+- **Mutating** endpoints are never replayed on a network error (risk of a
+  double action); only idempotent endpoints are
+  (`DESKTOP_TRANSPORT_RETRIES`).
+
+## Charts, memory, skills, todo, RAG
+
+- **`chart`** — one tool per chart type (`chart_<type>`, 30 including
+  `chart_table`), served by main. The model supplies rows;
+  `apps/core/src/charts/moteur/` reads them
+  tolerantly (case, synonyms, numbers as text), builds an Apache
+  ECharts option as pure JSON and returns an `!id`; rendered by
+  `apps/frontend/src/features/chat/render/graphiques.ts` (ECharts, loaded at the first
+  chart).
+- **`office`** (the host's Python worker) — Word and PowerPoint documents **in the sandbox**, seven
+  tools by intent (`docx_create` / `docx_read` / `docx_edit`,
+  `pptx_create` / `pptx_read` / `pptx_edit`, `office_export`). Stateless
+  `services/office/elpis_office` engine: each call reads the file through the agent,
+  transforms it in memory (python-docx, python-pptx) and rewrites it with
+  `write_file`'s guarded write (editor lock, history); an
+  edit only writes if the file has not changed since it was read
+  (`concurrent_modification`), a creation replaces. The return carries `path` +
+  fingerprints, hence the "modified files" card. Word content in Markdown (`!id`, `> [!NOTE]`, `[TOC]`,
+  `\newpage`), slides `{layout, …}` read tolerantly; batch
+  edits, indexes frozen at the start of the call. Charts come from the
+  `chart_*` tools: native editable ones (bars, lines, areas, pie, donut,
+  radar, scatter, bubbles, histogram), `chart_table` / `chart_kpi` as a table
+  or tiles, the others as an ECharts image rendered server-side
+  (`services/office/elpis_office/echarts_ssr.mts`, Node, which loads `apps/frontend/dist/echarts-ssr.cjs`,
+  a bundle built by `apps/frontend/build-ssr.mts` with the chat's theme and formatters)
+  then converted to PNG by an isolated LibreOffice (`convertBytes`, `apps/toolhost/src/office/apercu.ts`); without Node or
+  LibreOffice, a data table. Images and templates: sandbox paths
+  only; archive checked before opening (zip bomb), macros removed.
+  Charts are read from the `chart` family cache (`<tmp>/elpis_charts`,
+  or `CHART_CACHE_DIR`): a remote tool host must share this folder
+  with the app, otherwise an `!id` cannot be found.
+- **`memory`** (main) — `memory` (add/replace/remove/rewrite targeted by short
+  id or normalized substring) and `session_search` (FTS5 over the history).
+- **`skill`** (main) and **`skill_run`** (tool host) — `skill_save`, `skill_add_file`, `skill_get`,
+  `skill_read_file`, `skill_run_script` (cwd `/work`, env propagated). `ask_user` (non-blocking
+  question; **refused** to subagents) is a built-in core tool, outside this family.
+- **`todo`** (main) — `todowrite`: session todo list, **hidden** category,
+  included automatically as soon as a tool server is active. An
+  ephemeral `<todo_status>` is re-injected each turn while tasks are
+  open.
+- **`rag`** (main) — `rag_search`, `rag_read`, `rag_list` over the chat's
+  active collections, `rag_index` into one of the account's collections
+  (`apps/core/src/rag/outils-chat.ts`, see [RAG mode](architecture.md#rag-mode)).
+
+## Adding a tool
+
+- **Native family (TypeScript)**: the code goes in
+  `apps/toolhost/src/mcp/<family>/`, on the toolbox in
+  `packages/mcp-tools/src/boite.ts` (`ok` / `err` envelopes, cuts,
+  input tolerance); its published definition (name, description, schema,
+  annotations) is added to the family's `<family>.golden.json`. An
+  account-bound family is plugged into the core
+  (`apps/core/src/tools/mcp/en-processus.ts`).
+- **Office family**: a tool of the `services/office/elpis_office/` engine (`TOOLS`), its
+  published definition in `apps/toolhost/src/mcp/office/office.golden.json`; files
+  and conversions on the host side, `apps/toolhost/src/mcp/office/`.
+- Optional: a `apps/core/systems/FRAGMENT_<X>.md` for the capability
+  instruction, wired into the system head assembly
+  (`apps/core/src/context/assemblage.ts`).
+
+**Behavior annotations.** Each tool chooses the kwargs set that
+describes what it does — the MCP hints (`readOnlyHint`, `destructiveHint`,
+`idempotentHint`, `openWorldHint`) land in the JSON schema and
+let clients skip a confirmation, warn about a destructive tool,
+or replay an idempotent failure:
+
+| Set | Semantics |
+|---|---|
+| read-only | Pure read |
+| idempotent | Mutating but idempotent (same arguments → same result) |
+| mutating | Mutating, not idempotent |
+| destructive | Destructive (deletion, force-push) — the UI flags it |
+| open world | Touches an external network / service |
+
+The `_username` and `_chat_id` parameters are **injected automatically** by
+the backend for any tool whose prefix is recognized as local.
+
+**Description convention** (it is the only thing the model sees): line 1
+= one imperative sentence; then when to use it and when **not** to use it
+(vs. sibling tools); then a concrete example; then the parameters with
+their constraints and limits.
+
+> ⚠ **Python, FastMCP.** An annotated closure can raise a `NameError` at
+> registration with the real FastMCP (annotation resolution): check
+> with the real server before shipping.

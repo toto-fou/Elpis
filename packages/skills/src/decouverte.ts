@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: MIT
 /** packages/skills/src/decouverte.ts — découverte des skills partagée par le core et l'hôte d'outils (llm_core/skills.py) : racines, verrou des écritures, chargement des dossiers et des `.md`, scan mis en cache, fusion par id, slug. */
-import { statSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 
-import { comparePointsDeCode, ErreurPython, lowerPy, reprPy, sansAccentsPy, stripPy } from "@elpis/commun";
-import { racineDepot } from "@elpis/config";
+import { comparePointsDeCode, sansAccentsPy, trimChars } from "@elpis/common";
+import { pyJoin, pyParent, pyPath, racineDepot, realpathPy } from "@elpis/config";
 import { journal } from "@elpis/http";
 
 import {
@@ -14,11 +13,7 @@ import {
   estFichier,
   estSous,
   nomDe,
-  parentDe,
   partiesRelatives,
-  pyJoin,
-  pyPath,
-  resoudre,
   rglob,
   rglobTrie,
   stemDe,
@@ -38,15 +33,6 @@ async function lireTexte(chemin: string): Promise<string> {
   return DECODEUR.decode(await readFile(chemin)).replace(/\r\n?/g, "\n");
 }
 
-/** `s.strip(jeu)` sur un jeu de caractères. */
-function stripJeu(s: string, jeu: string): string {
-  let debut = 0;
-  let fin = s.length;
-  while (debut < fin && jeu.includes(s.charAt(debut))) debut++;
-  while (fin > debut && jeu.includes(s.charAt(fin - 1))) fin--;
-  return s.slice(debut, fin);
-}
-
 /** `a or b` sur une valeur de frontmatter. */
 function ou(a: unknown, b: unknown): unknown {
   return veriteFrontmatter(a) ? a : b;
@@ -54,22 +40,21 @@ function ou(a: unknown, b: unknown): unknown {
 
 /** `str(x or "").strip()`. */
 function texteFm(v: unknown): string {
-  return stripPy(strFrontmatter(ou(v, "")));
+  return strFrontmatter(ou(v, "")).trim();
 }
 
 // ── Racines ───────────────────────────────────────────────────────────────
 
-/** `_global_skills_root()` : `APP_SKILLS_DIR`, sinon `<dépôt>/skills` s'il existe, sinon `skills` (cwd). */
+/** Instance library written by the administrators (`APP_SKILLS_DIR`, else `<root>/user_db/global_skills`), `learned/` inside it. */
 export function racineSkillsGlobale(): string {
-  const surcharge = stripPy(process.env["APP_SKILLS_DIR"] ?? "");
-  if (surcharge) return pyPath(surcharge);
-  const candidat = pyJoin(racineDepot(), "skills");
-  try {
-    if (statSync(candidat).isDirectory()) return candidat;
-  } catch {
-    /* absent : repli relatif */
-  }
-  return "skills";
+  const override = (process.env["APP_SKILLS_DIR"] ?? "").trim();
+  return override ? pyPath(override) : pyJoin(racineDepot(), "user_db/global_skills");
+}
+
+/** Read-only library shipped with the application (`APP_SHIPPED_SKILLS_DIR`, else `<root>/apps/core/skills`). */
+export function shippedSkillsRoot(): string {
+  const override = (process.env["APP_SHIPPED_SKILLS_DIR"] ?? "").trim();
+  return override ? pyPath(override) : pyJoin(racineDepot(), "apps/core/skills");
 }
 
 /** SAS de curation admin : brouillons non injectés avant promotion. */
@@ -103,6 +88,8 @@ export class SkillSpec {
   compatibility = "";
   metadata: Frontmatter = new Map();
   allowedTools = "";
+  /** Global skills only: `shipped`, `modified` (instance copy over a shipped skill) or `instance`. */
+  origin: "" | "shipped" | "modified" | "instance" = "";
   /** Chaîne de noms depuis la racine (`pkg/child`), `name` au niveau 0. */
   id = "";
   parentId: string | null = null;
@@ -122,9 +109,9 @@ export class SkillSpec {
 
 /** `_is_skill_file` : `.md` hors README, _TEMPLATE, `_…` et cachés. */
 function estFichierSkill(p: string): boolean {
-  if (lowerPy(suffixeDe(p)) !== ".md") return false;
+  if (suffixeDe(p).toLowerCase() !== ".md") return false;
   const nom = stemDe(p);
-  if (lowerPy(nom) === "readme" || lowerPy(nom) === "_template") return false;
+  if (nom.toLowerCase() === "readme" || nom.toLowerCase() === "_template") return false;
   return !nom.startsWith("_") && !nom.startsWith(".");
 }
 
@@ -139,9 +126,9 @@ export function parseTags(brut: unknown): string[] {
   if (typeof brut === "string")
     return brut
       .split(",")
-      .map((x) => stripPy(x))
+      .map((x) => x.trim())
       .filter((t) => t);
-  if (Array.isArray(brut)) return brut.map((t) => stripPy(strFrontmatter(t))).filter((t) => t);
+  if (Array.isArray(brut)) return brut.map((t) => strFrontmatter(t).trim()).filter((t) => t);
   return [];
 }
 
@@ -154,12 +141,12 @@ async function chargerFichier(p: string, source: string, domaine = ""): Promise<
     return null;
   }
   const [fm, brut] = splitFrontmatter(contenu);
-  const body = stripPy(brut);
+  const body = brut.trim();
   if (!body) {
     log().debug(`corps vide pour ${nomDe(p)}`);
     return null;
   }
-  const name = stripPy(strFrontmatter(ou(fm.get("name"), stemDe(p))));
+  const name = strFrontmatter(ou(fm.get("name"), stemDe(p))).trim();
   if (!name) return null;
   return new SkillSpec({
     name,
@@ -167,7 +154,7 @@ async function chargerFichier(p: string, source: string, domaine = ""): Promise<
     body,
     tags: parseTags(fm.get("tags")),
     source,
-    domain: stripPy(strFrontmatter(ou(fm.get("domain"), ou(domaine, "")))),
+    domain: strFrontmatter(ou(fm.get("domain"), ou(domaine, ""))).trim(),
     path: p,
   });
 }
@@ -183,15 +170,15 @@ async function chargerDossier(d: string, source: string, domaine = ""): Promise<
     return null;
   }
   const [fm, brut] = splitFrontmatter(contenu);
-  const name = stripPy(nomDe(d));
+  const name = nomDe(d).trim();
   if (!name) return null;
   const md = fm.get("metadata");
   const files: string[] = [];
   try {
-    const dReel = resoudre(d);
+    const dReel = realpathPy(d);
     const enfants = (await rglob(d, (n) => n === "SKILL.md"))
-      .map(parentDe)
-      .filter((p) => resoudre(p) !== dReel);
+      .map(pyParent)
+      .filter((p) => realpathPy(p) !== dReel);
     for (const f of await rglobTrie(d, () => true)) {
       if (!(await estFichier(f)) || nomDe(f) === "SKILL.md") continue;
       const rel = partiesRelatives(f, d) ?? [];
@@ -211,17 +198,17 @@ async function chargerDossier(d: string, source: string, domaine = ""): Promise<
   return new SkillSpec({
     name,
     description: texteFm(fm.get("description")),
-    body: stripPy(brut),
+    body: brut.trim(),
     tags: parseTags(fm.get("tags")),
     source,
-    domain: stripPy(strFrontmatter(ou(fm.get("domain"), ou(domaine, "")))),
+    domain: strFrontmatter(ou(fm.get("domain"), ou(domaine, ""))).trim(),
     path: skillmd,
     skillDir: d,
     files,
     license: texteFm(fm.get("license")),
     compatibility: texteFm(fm.get("compatibility")),
     metadata: md instanceof Map ? new Map(md) : new Map(),
-    allowedTools: stripPy(strFrontmatter(ou(fm.get("allowed-tools"), ou(fm.get("allowed_tools"), "")))),
+    allowedTools: strFrontmatter(ou(fm.get("allowed-tools"), ou(fm.get("allowed_tools"), ""))).trim(),
   });
 }
 
@@ -259,12 +246,12 @@ async function scanTreeSansCache(
   exclusions: readonly string[],
 ): Promise<SkillSpec[]> {
   if (!(await estDossier(racine))) return [];
-  const racineReelle = resoudre(racine);
+  const racineReelle = realpathPy(racine);
   const specs: SkillSpec[] = [];
   const dossiersSkills = new Set<string>();
   for (const skillmd of await rglobTrie(racine, (n) => n === "SKILL.md")) {
-    const d = parentDe(skillmd);
-    if (resoudre(d) === racineReelle) continue;
+    const d = pyParent(skillmd);
+    if (realpathPy(d) === racineReelle) continue;
     const rel = partiesRelatives(d, racine) ?? [];
     if (rel.length > 0 && exclusions.includes(rel[0] ?? "")) continue;
     if (rel.some((x) => x.startsWith(".") || x.startsWith("_"))) continue;
@@ -272,7 +259,7 @@ async function scanTreeSansCache(
       const spec = await chargerDossier(d, source, domaineDuChemin(d, racine));
       if (spec !== null) {
         specs.push(spec);
-        dossiersSkills.add(resoudre(d));
+        dossiersSkills.add(realpathPy(d));
       }
     } catch (e) {
       log().warn(`parse error (dir) ${d}: ${texteErreur(e)}`);
@@ -282,7 +269,7 @@ async function scanTreeSansCache(
     if (nomDe(entree) === "SKILL.md") continue;
     const rel = partiesRelatives(entree, racine) ?? [];
     if (rel.length > 0 && exclusions.includes(rel[0] ?? "")) continue;
-    if (dossiersSkills.size > 0 && ancetres(resoudre(entree)).some((a) => dossiersSkills.has(a))) continue;
+    if (dossiersSkills.size > 0 && ancetres(realpathPy(entree)).some((a) => dossiersSkills.has(a))) continue;
     if (!estFichierSkill(entree)) continue;
     try {
       const spec = await chargerFichier(entree, source, domaineDuChemin(entree, racine));
@@ -292,10 +279,10 @@ async function scanTreeSansCache(
     }
   }
   const parDossier = new Map<string, SkillSpec>();
-  for (const s of specs) if (s.skillDir !== null) parDossier.set(resoudre(s.skillDir), s);
+  for (const s of specs) if (s.skillDir !== null) parDossier.set(realpathPy(s.skillDir), s);
   const assigner = (sp: SkillSpec): void => {
     if (sp.id) return;
-    const parent = ancetres(resoudre(sp.skillDir ?? "")).find((a) => parDossier.has(a));
+    const parent = ancetres(realpathPy(sp.skillDir ?? "")).find((a) => parDossier.has(a));
     const psp = parent === undefined ? undefined : parDossier.get(parent);
     if (psp === undefined) {
       [sp.parentId, sp.id, sp.depth] = [null, sp.name, 0];
@@ -310,13 +297,25 @@ async function scanTreeSansCache(
   return specs;
 }
 
+/** Shipped skills overlaid by the instance library (a shipped skill whose id the instance has is left out), each with its origin. */
+async function globalSkills(): Promise<SkillSpec[]> {
+  const shipped = await scanTree(shippedSkillsRoot(), "global");
+  const instance = await scanTree(racineSkillsGlobale(), "global", ["learned"]);
+  const shippedIds = new Set(shipped.map((s) => s.id));
+  const instanceIds = new Set(instance.map((s) => s.id));
+  return [
+    ...shipped.filter((s) => !instanceIds.has(s.id)).map((s) => new SkillSpec({ ...s, origin: "shipped" })),
+    ...instance.map((s) => new SkillSpec({ ...s, origin: shippedIds.has(s.id) ? "modified" : "instance" })),
+  ];
+}
+
 /** Tous les skills, fusionnés par id (user > learned > global), triés par (domaine, id). */
 export async function discoverSkills(
   userSkillsDir: string | null = null,
   options: { includeLearned?: boolean } = {},
 ): Promise<SkillSpec[]> {
   const parId = new Map<string, SkillSpec>();
-  for (const s of await scanTree(racineSkillsGlobale(), "global", ["learned"])) parId.set(s.id, s);
+  for (const s of await globalSkills()) parId.set(s.id, s);
   if (options.includeLearned ?? true)
     for (const s of await scanTree(racineSkillsApprises(), "learned")) parId.set(s.id, s);
   if (userSkillsDir !== null) for (const s of await scanTree(userSkillsDir, "user")) parId.set(s.id, s);
@@ -331,18 +330,20 @@ export async function discoverSkillsBySource(
   userSkillsDir: string | null = null,
 ): Promise<SkillSpec[]> {
   let specs: SkillSpec[];
-  if (source === "global") specs = await scanTree(racineSkillsGlobale(), "global", ["learned"]);
+  if (source === "global") specs = await globalSkills();
   else if (source === "learned") specs = await scanTree(racineSkillsApprises(), "learned");
   else if (source === "user") specs = userSkillsDir !== null ? await scanTree(userSkillsDir, "user") : [];
-  else throw new ErreurPython("ValueError", `source invalide : ${reprPy(source)}`);
+  else throw new Error(`source invalide : ${JSON.stringify(source)}`);
   return specs.sort((a, b) => comparePointsDeCode(a.domain, b.domain) || comparePointsDeCode(a.name, b.name));
 }
 
 /** Slug sûr pour un nom de dossier ou de fichier. */
 export function slugifyName(name: string | null | undefined): string {
-  const s = lowerPy(stripPy(sansAccentsPy(name || "")))
+  const s = sansAccentsPy(name || "")
+    .trim()
+    .toLowerCase()
     .replaceAll(" ", "-")
     .replace(/[^a-z0-9_-]+/g, "")
     .replace(/-{2,}/g, "-");
-  return stripJeu(s, "-_");
+  return trimChars(s, "-_");
 }

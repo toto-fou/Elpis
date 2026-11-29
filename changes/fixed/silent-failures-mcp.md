@@ -1,0 +1,1 @@
+- MCP: abandoned calls, aborted connections, unusable manifest schemas and unreadable origin config are now traced instead of swallowed; unreadable stored JSON is narrowed to parse errors.

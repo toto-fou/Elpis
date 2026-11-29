@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/secrets/erreurs.ts — refus du coffre « Secrets » : statut HTTP, code `secret_*` stable et message en anglais (lu par le modèle et par l'interface). */
 import type { CodeErreurSecret } from "@elpis/contracts";
-import { CleCoffreIndisponible, SecretIndechiffrable } from "@elpis/securite";
+import { CleCoffreIndisponible, SecretIndechiffrable } from "@elpis/security";
 
 export class ErreurSecret extends Error {
   override name = "ErreurSecret";

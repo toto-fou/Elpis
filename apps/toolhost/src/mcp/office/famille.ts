@@ -1,15 +1,23 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/mcp/office/famille.ts — famille `office` servie par l'hôte : 7 outils Word et PowerPoint sur les définitions du golden, moteur Python (`office/elpis_office`) en worker, fichiers, graphiques et conversions faits par l'hôte. */
+/** apps/toolhost/src/mcp/office/famille.ts — famille `office` servie par l'hôte : 7 outils Word et PowerPoint sur les définitions du golden, moteur Python (`services/office/elpis_office`) en worker, fichiers, graphiques et conversions faits par l'hôte. */
 import { existsSync } from "node:fs";
 import path from "node:path";
 
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 import { racineDepot } from "@elpis/config";
-import { py } from "@elpis/http";
-import { err, getChatId, getUsername, outilDuGolden } from "@elpis/outils-mcp";
-import type { ContexteAppel, DefinitionOutil, Golden } from "@elpis/outils-mcp";
-import goldenOffice from "@elpis/outils-mcp/goldens/office.json" with { type: "json" };
-import { userIdFor } from "@elpis/securite";
+import { err, getChatId, getUsername, typedToolFromGolden } from "@elpis/mcp-tools";
+import type { ContexteAppel, Golden, ToolArgumentsSchema } from "@elpis/mcp-tools";
+import {
+  docxCreateArgumentsSchema,
+  docxEditArgumentsSchema,
+  docxReadArgumentsSchema,
+  officeExportArgumentsSchema,
+  pptxCreateArgumentsSchema,
+  pptxEditArgumentsSchema,
+  pptxReadArgumentsSchema,
+} from "./office-arguments-schema";
+import goldenOffice from "./office.golden.json" with { type: "json" };
+import { userIdFor } from "@elpis/security";
 
 import type { Journal } from "../../journal";
 import { convertBytes } from "../../office/apercu";
@@ -19,19 +27,10 @@ import type { FabriqueNative } from "../natives";
 import { dossierGraphiquesParDefaut, creerRappels, rendreEchartsParNode } from "./rappels";
 import type { DepsRappels } from "./rappels";
 import { CanalOffice, ErreurWorker } from "./worker";
-import type { LanceurWorker } from "./worker";
 
 const GOLDEN = goldenOffice as Golden;
 
 let canalPartage: CanalOffice | null = null;
-let lanceurImpose: LanceurWorker | null = null;
-let depsImposees: Partial<DepsRappels> | null = null;
-
-/** Tests : lanceur du worker et dépendances des rappels imposés (`null` : les vrais). */
-export function installerOffice(o: { lanceur?: LanceurWorker; deps?: Partial<DepsRappels> } | null): void {
-  lanceurImpose = o?.lanceur ?? null;
-  depsImposees = o?.deps ?? null;
-}
 
 /** Arrêt de l'hôte : le worker Python est prié de finir, puis tué après un délai. */
 export async function arreterWorkerOffice(): Promise<void> {
@@ -41,20 +40,11 @@ export async function arreterWorkerOffice(): Promise<void> {
 }
 
 function scriptRendu(): string {
-  return path.join(racineDepot(), "office", "elpis_office", "echarts_ssr.mts");
-}
-
-/** Paramètres `Annotated[Any, …]` du Python : facultatifs à `None` par défaut, tels que le golden les fige. */
-function signatureDe(nom: string): DefinitionOutil["signature"] {
-  const fonction = GOLDEN.fonctions[nom];
-  if (fonction === undefined) throw new Error(`outil absent du golden office : ${nom}`);
-  return Object.fromEntries(
-    fonction.parametres.map((p) => [p.nom, p.requis ? py.any() : py.any().defaut(p.defaut ?? null)]),
-  );
+  return path.join(racineDepot(), "services/office", "elpis_office", "echarts_ssr.mts");
 }
 
 function traiterOffice(nom: string, journal: Journal) {
-  return async (_args: Dict, ctx: ContexteAppel, brut: Dict): Promise<Dict> => {
+  return async (_args: unknown, ctx: ContexteAppel, brut: Dict): Promise<Dict> => {
     const username = getUsername(ctx);
     const args = Object.fromEntries(Object.entries(brut).filter(([, v]) => v !== null && v !== undefined));
     const soffice = sofficeBin() !== "";
@@ -65,10 +55,9 @@ function traiterOffice(nom: string, journal: Journal) {
       rendreEcharts: rendreEchartsParNode(scriptRendu()),
       dossierGraphiques: dossierGraphiquesParDefaut,
       journal,
-      ...depsImposees,
     };
     try {
-      canalPartage ??= new CanalOffice({ journal, ...(lanceurImpose ? { lanceur: lanceurImpose } : {}) });
+      canalPartage ??= new CanalOffice({ journal });
       return await canalPartage.appeler({
         outil: nom,
         args,
@@ -95,15 +84,20 @@ function traiterOffice(nom: string, journal: Journal) {
   };
 }
 
-/** Famille `office` de l'hôte : définitions et signatures des goldens, un worker Python partagé par tous les comptes. */
+/** `office` family of the host: the golden definitions and one Python worker shared by every account; the arguments go to the worker as received. */
 export const familleOffice: FabriqueNative = ({ journal }) => {
-  const outils = GOLDEN.outils.map((d) => {
-    const nom = String(d["name"]);
-    return outilDuGolden(GOLDEN, nom, {
-      signature: signatureDe(nom),
-      motsClesSeuls: true,
-      traiter: traiterOffice(nom, journal),
-    });
-  });
-  return { famille: "office", outils };
+  const tool = <S extends ToolArgumentsSchema>(name: string, schema: S) =>
+    typedToolFromGolden(GOLDEN, name, { arguments: schema, traiter: traiterOffice(name, journal) });
+  return {
+    famille: "office",
+    outils: [
+      tool("docx_create", docxCreateArgumentsSchema),
+      tool("docx_read", docxReadArgumentsSchema),
+      tool("docx_edit", docxEditArgumentsSchema),
+      tool("pptx_create", pptxCreateArgumentsSchema),
+      tool("pptx_read", pptxReadArgumentsSchema),
+      tool("pptx_edit", pptxEditArgumentsSchema),
+      tool("office_export", officeExportArgumentsSchema),
+    ],
+  };
 };

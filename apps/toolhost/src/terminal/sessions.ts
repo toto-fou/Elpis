@@ -2,15 +2,16 @@
 /** apps/toolhost/src/terminal/sessions.ts — sessions nommées du terminal (table `terminal_sessions` de la base de l'hôte) : création plafonnée, liste, renommage, suppression, purge. */
 import { randomBytes } from "node:crypto";
 
-import { HttpError, intPy, stripPy, texteOu } from "@elpis/commun";
+import { HttpError, warnThrottled } from "@elpis/common";
 import { ensureTables } from "@elpis/db";
 import type { Base, Executeur } from "@elpis/db";
 
 import { MAX_SESSIONS_PER_USER } from "./pty";
+import { redactedCause } from "../redacted-cause";
 
 export const SESSION_DB_RETENTION_S = 7 * 24 * 3600;
 const SID_RE = /^[A-Za-z0-9_-]{1,64}$/;
-const NOM_PAR_DEFAUT_RE = /^Terminal (\p{Nd}+)\n?$/u;
+const NOM_PAR_DEFAUT_RE = /^Terminal ([0-9]+)\n?$/u;
 const COLONNES = "id, uid, tid, name, created_at, last_connected_at";
 
 export interface LigneSession {
@@ -34,15 +35,15 @@ export function nouveauSid(): string {
 
 /** `str.strip()[:64]` en points de code. */
 export function nomBorne(nom: string): string {
-  return Array.from(stripPy(nom)).slice(0, 64).join("");
+  return Array.from(nom.trim()).slice(0, 64).join("");
 }
 
 /** `_next_default_session_name` : plus petit « Terminal N » libre parmi les noms par défaut (noms personnalisés ignorés). */
-export function nomParDefaut(noms: readonly unknown[]): string {
+export function nomParDefaut(noms: readonly string[]): string {
   const pris = new Set<number>();
   for (const n of noms) {
-    const m = NOM_PAR_DEFAUT_RE.exec(stripPy(texteOu(n, "")));
-    if (m) pris.add(intPy(m[1]));
+    const m = NOM_PAR_DEFAUT_RE.exec(n.trim());
+    if (m) pris.add(Number(m[1]));
   }
   let n = 1;
   while (pris.has(n)) n += 1;
@@ -144,8 +145,8 @@ export class SessionsTerminal {
     try {
       const b = await this.prete();
       await b.run("UPDATE terminal_sessions SET last_connected_at = ? WHERE id = ?", [maintenant(), sid]);
-    } catch {
-      return;
+    } catch (e) {
+      warnThrottled("terminal: touching a session row", redactedCause(e));
     }
   }
 
@@ -184,7 +185,8 @@ export class SessionsTerminal {
         Math.trunc(maintenantS - SESSION_DB_RETENTION_S),
       ]);
       return r.changes;
-    } catch {
+    } catch (e) {
+      warnThrottled("terminal: purging abandoned sessions", redactedCause(e));
       return 0;
     }
   }

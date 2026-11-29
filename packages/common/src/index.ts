@@ -1,0 +1,176 @@
+// SPDX-License-Identifier: MIT
+/** packages/common/src/index.ts — point d'entrée des utilitaires partagés. */
+export { canonicalJson, suffixSignatureJson } from "./canonical-json";
+export { trimKeyText } from "./code-points";
+export { parseJsonExactInts, parseJsonNonFinite, parseStoredJson } from "./json-parse";
+export { comparePointsDeCode, FlottantPy, pyJsonDumps, reprFlottant, versFlottantPy } from "./json";
+export {
+  chargerJsonPy,
+  ErreurJsonPy,
+  ErreurLecturePy,
+  pyJsonLoads,
+  pyJsonLoadsOctets,
+  texteJsonPy,
+} from "./json-lecture";
+export { ErreurValidation, HttpError } from "./erreurs-http";
+export type { Emplacement, ErreurPydantic } from "./erreurs-http";
+export {
+  BLANC_PY,
+  encoderUtf8Py,
+  entierOuNulPy,
+  ErreurPython,
+  estAlnumPy,
+  estBlancPy,
+  estChiffresPy,
+  estEntierPy,
+  estErreurPython,
+  floatPy,
+  intPy,
+  longueurPy,
+  lowerPy,
+  lstripPy,
+  maxPy,
+  minPy,
+  nonVidePy,
+  prefixePy,
+  reprPy,
+  rstripPy,
+  splitlinesPy,
+  splitPy,
+  stripPy,
+  strPy,
+  texteUtf8,
+  utf8Remplace,
+  veritePy,
+} from "./python";
+export {
+  hostname,
+  percentDecode,
+  port,
+  quoteLatin1,
+  quotePy,
+  urljoin,
+  urlparse,
+  urlsplit,
+  urlunparse,
+  urlunsplit,
+} from "./url";
+export type { UrlDecoupee } from "./url";
+export { arrondiEntierPy, arrondiPy } from "./nombres";
+export {
+  cleHashPy,
+  copieProfondePy,
+  copieDict,
+  ErreurCle,
+  estDict,
+  exigerDict,
+  getOu,
+  getPy,
+  iterExige,
+  iterPy,
+  lire,
+  nomTypePy,
+  objetNu,
+  ouPy,
+  poserCle,
+  texteNet,
+  texteOu,
+} from "./dict";
+export type { Dict } from "./dict";
+export {
+  CancelledError,
+  delaiMinuterie,
+  dormirMs,
+  estAnnulationDemandee,
+  estErreurAnnulation,
+  raisonAnnulation,
+} from "./annulation";
+export { clesOrdonnees, estCleEntiere, noterOrdreDesCles } from "./ordre";
+export { brancherJournal, journalDe, journalStderr } from "./journal";
+export type { FabriqueJournal, Journal } from "./journal";
+export { formatGabarit } from "./format";
+export { casefoldPy, nfcPy, sansAccentsPy } from "./unicode";
+export {
+  decoderUtf8,
+  decoderUtf8Py,
+  ErreurDecodage,
+  estDossierPy,
+  estErreurValeur,
+  estFichierPy,
+  existePy,
+  lireTextePy,
+  messageErreurOs,
+  messageErreurPy,
+  messageRmtree,
+  stMtimePy,
+} from "./fichiers";
+export {
+  fnmatchPy,
+  normpathPy,
+  pyJoin,
+  pyParent,
+  pyPath,
+  realpathPy,
+  UnresolvablePathError,
+} from "./chemins";
+export {
+  bitsInterdits,
+  dossierDeConfiance,
+  ecrireSecret,
+  gidGroupeCle,
+  groupeDonnees,
+  modePartage,
+} from "./droits";
+export { egalPy } from "./comparaisons";
+export { JSONDecodeError, jsonLoads, rawDecodePy } from "./json-brut";
+export { motifPy } from "./motifs";
+export { guessTypePy } from "./mimetypes";
+export {
+  chercher,
+  chercherRe,
+  compilerPy,
+  compilerRe,
+  echapperPy,
+  ErreurPyRe,
+  ErreurRe,
+  RE_IGNORECASE,
+  RegexNonGeree,
+} from "./regex-py";
+export type { MotifPy } from "./regex-py";
+export { blocsCorrespondants, getCloseMatches, ratio, unifiedDiff } from "./difflib";
+export { finishTarArchive, paxRecord, signTarHeader, TAR_BLOCK_SIZE, tarPadding } from "./tar";
+export {
+  ArchiveZip,
+  dateHeureLocale,
+  decoderNom,
+  ecrireZip,
+  ErreurZip,
+  finArchive,
+  membresDuRepertoire,
+  NOMS_COMPRESSION,
+} from "./zip";
+export type { DateHeureZip, EntreeZipEcrite, MembreZip } from "./zip";
+export {
+  adresseIpOuNul,
+  dansReseau,
+  estBoucleIp,
+  estGlobaleIp,
+  estLienLocalIp,
+  estMulticastIp,
+  estNonSpecifieeIp,
+  estPriveeIp,
+  estReserveeIp,
+  ipv4Mappee,
+  parseNetwork,
+  texteIp,
+} from "./adresse-ip";
+export type { AdresseIp, Reseau } from "./adresse-ip";
+export { sansFormule } from "./csv";
+export { bestEffort, bestEffortDetached, isErrno, resetWarnThrottle, warnThrottled } from "./errors";
+export { readEach, readOne } from "./read-items";
+export { warnNameOnly, warnUnlessMissing } from "./trace";
+export { safeSlice, trimChars, trimEndChars, trimStartChars } from "./text-slicing";
+export { decimalFromText, integerFromText } from "./number-text";
+export { fixedText, generalText } from "./number-format";
+export { trimWhiteSpace } from "./white-space";
+export { encodeUtf8Strict, Utf8EncodeError } from "./utf8-strict";

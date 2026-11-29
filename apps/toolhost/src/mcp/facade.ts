@@ -2,7 +2,6 @@
 /** apps/toolhost/src/mcp/facade.ts — façade MCP de l'hôte : `/mcp[/<famille>]`, `/sse[/<famille>]` et `/messages/` aiguillés vers les familles natives avant toute analyse ; une requête qu'aucune ne prend est refusée. */
 import type { IncomingMessage, ServerResponse } from "node:http";
 
-import { pyJsonDumps } from "@elpis/commun";
 import { cheminDecode, decouperCible } from "@elpis/http";
 import type { FastifyInstance, FastifyReply, FastifyRequest, HTTPMethods } from "fastify";
 
@@ -32,7 +31,7 @@ export interface ContexteFacade {
   readonly journal: Journal;
 }
 
-/** Requête d'une famille native prise avant toute analyse : servie par @elpis/outils-mcp, 404 si non prise, 500 sur échec. */
+/** Requête d'une famille native prise avant toute analyse : servie par @elpis/mcp-tools, 404 si non prise, 500 sur échec. */
 function servirNatif(
   natif: AiguillageNatif,
   requete: FastifyRequest,
@@ -85,6 +84,6 @@ export function traiterFacade() {
     return reponse
       .code(503)
       .type("application/json; charset=utf-8")
-      .send(pyJsonDumps({ detail: MESSAGE_NON_SERVIE }, { ensureAscii: false }));
+      .send(JSON.stringify({ detail: MESSAGE_NON_SERVIE }));
   };
 }

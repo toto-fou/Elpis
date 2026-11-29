@@ -2,18 +2,15 @@
 /** packages/skills/src/frontmatter.ts — frontmatter « YAML léger » (parseur maison) : dicts en Map, flottants en FlottantPy, à lire par strFrontmatter, veriteFrontmatter et frontmatterEnObjet. */
 import {
   BLANC_PY,
-  ErreurPython,
-  floatPy as flottantPy,
   FlottantPy,
-  intPy as entierPy,
-  lowerPy,
-  lstripPy,
   reprPy,
-  rstripPy,
   splitlinesPy,
-  stripPy,
+  trimChars,
+  trimStartChars,
   veritePy,
-} from "@elpis/commun";
+  decimalFromText,
+  integerFromText,
+} from "@elpis/common";
 
 export { FlottantPy };
 
@@ -24,14 +21,6 @@ export type Frontmatter = Map<string, ValeurFrontmatter>;
 
 /** `re.split(r"^---\s*$", texte, maxsplit=2, flags=re.M)` : `^`/`$` de ligne au sens de `\n` seul, `\s` Unicode de `re`. */
 const DELIMITEUR = new RegExp(`(?<=^|\\n)---${BLANC_PY}*(?=\\n|$)`, "g");
-
-function stripCaracteres(s: string, jeu: string, debutSeul = false): string {
-  let debut = 0;
-  let fin = s.length;
-  while (debut < fin && jeu.includes(s.charAt(debut))) debut++;
-  while (!debutSeul && fin > debut && jeu.includes(s.charAt(fin - 1))) fin--;
-  return s.slice(debut, fin);
-}
 
 /** `str(valeur)` de Python : texte tel quel, `repr` sinon (dict compris). */
 export function strFrontmatter(v: unknown): string {
@@ -61,34 +50,36 @@ export function veriteFrontmatter(v: unknown): boolean {
 
 /** Valeur simple : texte, entier, flottant, booléen, nul, liste `[a, b]` ou dict `{a: b}` en ligne. */
 export function parseValue(raw: string): ValeurFrontmatter {
-  const r = stripPy(raw);
+  const r = raw.trim();
   if (!r) return "";
-  const bas = lowerPy(r);
+  const bas = r.toLowerCase();
   if (bas === "true" || bas === "yes") return true;
   if (bas === "false" || bas === "no") return false;
   if (bas === "null" || bas === "none" || bas === "~") return null;
   if (r.startsWith("[") && r.endsWith("]")) {
-    const interieur = stripPy(r.slice(1, -1));
+    const interieur = r.slice(1, -1).trim();
     if (!interieur) return [];
     return interieur
       .split(",")
-      .map((s) => stripCaracteres(stripPy(s), "'\""))
+      .map((s) => trimChars(s.trim(), "'\""))
       .filter((it) => it !== "");
   }
   if (r.startsWith("{") && r.endsWith("}")) {
-    const interieur = stripPy(r.slice(1, -1));
+    const interieur = r.slice(1, -1).trim();
     const out: Frontmatter = new Map();
     for (const partie of interieur ? interieur.split(",") : []) {
       const i = partie.indexOf(":");
       if (i < 0) continue;
-      out.set(stripCaracteres(stripPy(partie.slice(0, i)), "'\""), parseValue(partie.slice(i + 1)));
+      out.set(trimChars(partie.slice(0, i).trim(), "'\""), parseValue(partie.slice(i + 1)));
     }
     return out;
   }
-  try {
-    return r.includes(".") || bas.includes("e") ? new FlottantPy(flottantPy(r)) : entierPy(r);
-  } catch (e) {
-    if (!(e instanceof ErreurPython && e.type === "ValueError")) throw e;
+  if (r.includes(".") || bas.includes("e")) {
+    const decimal = decimalFromText(r);
+    if (decimal !== undefined) return new FlottantPy(decimal);
+  } else {
+    const entier = integerFromText(r);
+    if (entier !== undefined) return entier;
   }
   if ((r.startsWith('"') && r.endsWith('"')) || (r.startsWith("'") && r.endsWith("'"))) return r.slice(1, -1);
   return r;
@@ -99,12 +90,12 @@ export function parseFrontmatterBlock(block: string): Frontmatter {
   const out: Frontmatter = new Map();
   let parentPossible: string | null = null;
   for (const brute of splitlinesPy(block)) {
-    const ligne = rstripPy(brute);
-    if (!ligne || lstripPy(ligne).startsWith("#")) continue;
+    const ligne = brute.trimEnd();
+    if (!ligne || ligne.trimStart().startsWith("#")) continue;
     if (ligne.startsWith(" ") || ligne.startsWith("\t")) {
-      const s = stripPy(ligne);
+      const s = ligne.trim();
       const i = s.indexOf(":");
-      const k = i < 0 ? "" : stripPy(s.slice(0, i));
+      const k = i < 0 ? "" : s.slice(0, i).trim();
       if (parentPossible !== null && k) {
         let parent = out.get(parentPossible);
         if (!(parent instanceof Map)) {
@@ -117,7 +108,7 @@ export function parseFrontmatterBlock(block: string): Frontmatter {
     }
     const i = ligne.indexOf(":");
     if (i < 0) continue;
-    const cle = stripPy(ligne.slice(0, i));
+    const cle = ligne.slice(0, i).trim();
     if (!cle) continue;
     const valeur = parseValue(ligne.slice(i + 1));
     out.set(cle, valeur);
@@ -142,8 +133,8 @@ function decouper(contenu: string): string[] {
 
 /** Frontmatter et corps ; `[vide, contenu]` sans bloc `---` ouvert et fermé. */
 export function splitFrontmatter(content: string): [Frontmatter, string] {
-  if (!lstripPy(content).startsWith("---")) return [new Map(), content];
+  if (!content.trimStart().startsWith("---")) return [new Map(), content];
   const parties = decouper(content);
   if (parties.length < 3) return [new Map(), content];
-  return [parseFrontmatterBlock(parties[1] ?? ""), stripCaracteres(parties[2] ?? "", "\n", true)];
+  return [parseFrontmatterBlock(parties[1] ?? ""), trimStartChars(parties[2] ?? "", "\n")];
 }

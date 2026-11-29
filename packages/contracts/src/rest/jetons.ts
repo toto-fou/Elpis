@@ -41,8 +41,6 @@ export const schemaCorpsCreationJeton = z.object({
 });
 /** Le secret `token` n'est rendu qu'ici, une seule fois. */
 export const schemaReponseJetonCree = z.object({ token: z.string(), item: schemaJeton });
-export type ReponseJetonCree = z.infer<typeof schemaReponseJetonCree>;
-
 /** Outils MCP d'une famille tels que le toolhost les publie (`tools/list`). */
 export const schemaReponseSchemaFamille = z.object({
   family: z.string(),

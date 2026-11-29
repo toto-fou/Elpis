@@ -2,8 +2,6 @@
 /** packages/auth/src/csrf.ts — garde CSRF globale (security/csrf.py) : requête mutante et cross-site portant le cookie de session → 403. */
 import { isIP } from "node:net";
 
-import { stripPy } from "@elpis/commun";
-
 const SITES_PERMIS = new Set(["same-origin", "none"]);
 const CARACTERES_SCHEMA = /^[A-Za-z0-9+\-.]+$/u;
 export const METHODES_MUTANTES = new Set(["POST", "PUT", "PATCH", "DELETE"]);
@@ -61,9 +59,9 @@ export function netlocUrl(url: string): string {
 
 /** `is_cross_site` : Sec-Fetch-Site d'abord, Origin (`null` ou hôte ≠ Host) en repli ; ni l'un ni l'autre = client non navigateur, toléré. */
 export function estInterSite(e: Entetes, hoteParDefaut = ""): boolean {
-  const site = stripPy(entete(e, "sec-fetch-site")).toLowerCase();
+  const site = entete(e, "sec-fetch-site").trim().toLowerCase();
   if (site) return !SITES_PERMIS.has(site);
-  const origine = stripPy(entete(e, "origin"));
+  const origine = entete(e, "origin").trim();
   if (origine.toLowerCase() === "null") return true;
   if (origine) {
     let hoteOrigine: string;
@@ -72,7 +70,7 @@ export function estInterSite(e: Entetes, hoteParDefaut = ""): boolean {
     } catch {
       hoteOrigine = "";
     }
-    const hote = stripPy(entete(e, "host") || hoteParDefaut).toLowerCase();
+    const hote = (entete(e, "host") || hoteParDefaut).trim().toLowerCase();
     if (!hoteOrigine || hoteOrigine !== hote) return true;
   }
   return false;

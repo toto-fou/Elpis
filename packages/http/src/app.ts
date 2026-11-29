@@ -18,9 +18,9 @@ import { journal as journalDomaine } from "./journal";
 import type { Journal } from "./journal";
 import { installerMultipart } from "./multipart";
 import { serialiserReponse } from "./reponses";
+import { installerIntrouvable } from "./introuvable";
 import { estRouteWs, monterFamilles } from "./routes";
 import type { Famille, Gardes, RouteMontee, VerificationRoute } from "./routes";
-import { installerRouteurStarlette } from "./routeur-starlette";
 import { urlCommeUvicorn } from "./url";
 
 declare module "fastify" {
@@ -46,7 +46,7 @@ export interface OptionsAppHttp<M extends string = string, A extends string = st
   corsOrigines?: readonly string[];
   /** Extensions posées avant le montage des routes (session et CSRF de @elpis/auth). */
   avantRoutes?: (app: FastifyInstance) => void | Promise<void>;
-  /** Gestionnaire global d'un chemin sans route, paramètre de chemin vide compris (défaut : routeur Starlette). */
+  /** Gestionnaire global d'un chemin sans route, paramètre de chemin vide compris (défaut : 404 `{"detail":"Not Found"}`). */
   introuvable?: Introuvable;
 }
 
@@ -187,7 +187,7 @@ export async function creerAppHttp<M extends string, A extends string>(
   for (const installer of options.extensions ?? []) await installer(app);
   entreeCors();
   await options.avantRoutes?.(app);
-  installerRouteurStarlette(app);
+  installerIntrouvable(app);
   const familles = options.familles ?? options.famillesParDefaut?.() ?? [];
   const routes = monterFamilles(
     app,

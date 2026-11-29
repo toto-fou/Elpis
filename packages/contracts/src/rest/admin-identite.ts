@@ -140,17 +140,18 @@ export const schemaReglagesAuth = z.object({
 });
 export type ReglagesAuthConsole = z.infer<typeof schemaReglagesAuth>;
 
-export const schemaCorpsReglagesAuth = z.object({
+/** Absent fields keep their value; any other key is refused. */
+export const schemaCorpsReglagesAuth = z.strictObject({
   public_url: z.string().optional(),
-  local: z.object({ mode: modeLocal }).optional(),
+  local: z.strictObject({ mode: modeLocal }).optional(),
 });
 
 /** Création : `type`, `id`, `label` et les champs sans valeur par défaut ; le fournisseur est toujours créé éteint. */
 export const schemaCorpsCreationFournisseur = z.record(z.string(), z.unknown());
 /** Modification : les champs à changer (les objets imbriqués sont fusionnés clé à clé, les listes remplacées) ; `id`, `type` et `enabled` ne se modifient pas ; `confirm_admin_mapping: true` (booléen, jamais enregistré) confirme qu'un groupe du fournisseur donne le rôle d'administrateur. */
 export const schemaCorpsMajFournisseur = z.record(z.string(), z.unknown());
-/** Secret du fournisseur : texte vide pour le supprimer. */
-export const schemaCorpsSecretFournisseur = z.object({ secret: z.string() });
+/** Provider secret: an empty text deletes it; any other key is refused. */
+export const schemaCorpsSecretFournisseur = z.strictObject({ secret: z.string() });
 
 /** Test d'un fournisseur : ses réglages tels que le formulaire les contient, enregistrés ou non ; `secret_entered: true` dit qu'un secret est saisi sans être enregistré (le secret lui-même n'est jamais envoyé). */
 export const schemaCorpsEssaiFournisseur = z.record(z.string(), z.unknown());

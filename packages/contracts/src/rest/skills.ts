@@ -5,8 +5,6 @@ import { z } from "zod";
 import { dictionnaire, entier } from "./commun";
 
 export const schemaPorteeSkill = z.enum(["user", "learned", "global"]);
-export type PorteeSkill = z.infer<typeof schemaPorteeSkill>;
-
 export const schemaResumeSkill = z.object({
   name: z.string(),
   description: z.string(),
@@ -26,6 +24,8 @@ export const schemaResumeSkill = z.object({
   id: z.string(),
   parent_id: z.string().nullable(),
   depth: entier,
+  /** Global skills: shipped, modified (instance copy over a shipped one) or instance; empty for the other sources. */
+  origin: z.enum(["", "shipped", "modified", "instance"]),
 });
 export type ResumeSkill = z.infer<typeof schemaResumeSkill>;
 export const schemaReponseListeSkills = z.object({ skills: z.array(schemaResumeSkill), count: entier });
@@ -34,17 +34,21 @@ export type Skill = z.infer<typeof schemaSkill>;
 
 export const schemaReponseFichierSkill = z.object({ id: z.string(), path: z.string(), content: z.string() });
 
-/** Soit `name` et `body`, soit un markdown complet `raw_md` (nom et description lus dans son frontmatter). */
+/** Either `name` and `body`, or a whole markdown `raw_md` (name and description read in its front matter); `null` stands for an absent field; `scope` is trimmed and read in any letter case by the server. */
 export const schemaCorpsSkill = z.object({
-  name: z.string().optional(),
-  description: z.string().optional(),
-  body: z.string().optional(),
-  tags: z.union([z.array(z.string()), z.string()]).optional(),
-  domain: z.string().optional(),
-  scope: schemaPorteeSkill.optional(),
-  raw_md: z.string().optional(),
-  filename: z.string().optional(),
+  name: z.string().nullable().optional(),
+  description: z.string().nullable().optional(),
+  body: z.string().nullable().optional(),
+  tags: z
+    .union([z.array(z.string()), z.string()])
+    .nullable()
+    .optional(),
+  domain: z.string().nullable().optional(),
+  scope: z.string().nullable().optional(),
+  raw_md: z.string().nullable().optional(),
+  filename: z.string().nullable().optional(),
 });
+export type SkillBody = z.infer<typeof schemaCorpsSkill>;
 export const schemaReponseEcritureSkill = z.object({
   ok: z.literal(true),
   name: z.string(),

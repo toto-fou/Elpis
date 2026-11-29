@@ -1,32 +1,33 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/git/commun.ts — socle de la famille git (llm_core/tools/git_tools.py) : enveloppes, gardes des arguments, dépôt du compte, git par l'agent du bac et par le relais, branches et politique du dépôt. */
 import { randomBytes } from "node:crypto";
-import { readFileSync } from "node:fs";
 
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 import {
-  ErreurPython,
   estBlancPy,
   fnmatchPy,
   journalDe,
-  longueurPy,
-  lowerPy,
-  prefixePy,
-  reprPy,
+  safeSlice,
   splitlinesPy,
-  stripPy,
   strPy,
-} from "@elpis/commun";
+  trimChars,
+  trimEndChars,
+  warnThrottled,
+} from "@elpis/common";
 import { config, parseJsonPy } from "@elpis/config";
-import { AgentError, RelayRefused } from "@elpis/fichiers";
-import type { CompteRappel, GitResult, SourceGit } from "@elpis/fichiers";
-import { err, ok } from "@elpis/outils-mcp";
-import type { ContexteAppel } from "@elpis/outils-mcp";
-import { current, lireSousAgent, userIdFor } from "@elpis/securite";
-import type { SousAgentHote } from "@elpis/securite";
+import { RelayRefused } from "@elpis/sandbox/shared";
+import { AgentError } from "../../files";
+import type { CompteRappel, GitResult, SourceGit } from "../../files";
+import { err, ok } from "@elpis/mcp-tools";
+import type { ContexteAppel } from "@elpis/mcp-tools";
+import { current, lireSousAgent, userIdFor } from "@elpis/security";
+import type { SousAgentHote } from "@elpis/security";
 
 import { agentEnAnglais, enAnglais, strErreurAnglais } from "../anglais";
 import type { Espace } from "../espace";
+import { redactedCause } from "../../redacted-cause";
+import { ToolRefusal } from "../../tool-refusal";
+import { noterHistoriqueIndisponible } from "../changements";
 
 /** `TIMEOUT` : commandes git LOCALES (le réseau a le sien, 120 s), lu une fois comme le Python. */
 export const TIMEOUT = Math.max(5, Math.trunc(Number(config.GIT_TOOL_TIMEOUT_S) || 60));
@@ -76,18 +77,9 @@ export const DEFAULT_AGENT_BRANCH_PREFIXES: readonly string[] = [
 ];
 export const INIT_SCAFFOLD_MSG = "chore: initialize repository";
 
-/** `ValueError` d'une garde : rendue par l'outil en `_err(str(e))`. */
-export function erreurValeur(message: string): ErreurPython {
-  return new ErreurPython("ValueError", message);
-}
-
-export function estErreurValeur(e: unknown): e is ErreurPython {
-  return e instanceof ErreurPython && e.type === "ValueError";
-}
-
 /** `str(e)` d'une exception Python portée (AgentError : `code: message`). */
 export function strExc(e: unknown): string {
-  return e instanceof Error ? strErreurAnglais(e) : strPy(e);
+  return e instanceof Error ? strErreurAnglais(e) : String(e);
 }
 
 /** Messages dont la tête ne fait pas un code court → code stable. */
@@ -104,12 +96,8 @@ export const FIN_DE_TETE = /:|\s[—–]|\s\(|['"`«]|\.(?:\s|$)/u;
 /** Code stable sans donnée (écart voulu au Python, qui prenait le slug du message entier) : table, sinon tête du message en `[a-z0-9_]`, 40 au plus. */
 export function codeGit(texte: string): string {
   for (const [re, code] of CODES_GIT) if (re.test(texte)) return code;
-  const tete = texte.split(FIN_DE_TETE, 1)[0] ?? "";
-  const code = lowerPy(tete)
-    .replace(/[^a-z0-9]+/gu, "_")
-    .replace(/^_+|_+$/gu, "")
-    .slice(0, 40)
-    .replace(/_+$/u, "");
+  const tete = (texte.split(FIN_DE_TETE, 1)[0] ?? "").toLowerCase().replace(/[^a-z0-9]+/gu, "_");
+  const code = trimEndChars(trimChars(tete, "_").slice(0, 40), "_");
   return code || "git_error";
 }
 
@@ -122,54 +110,55 @@ export function errGit(m: unknown, hint = "", kw: Dict = {}): Dict {
 /** `_trunc` : coupe à `n` caractères avec un marqueur honnête. */
 export function tronquer(s: string | null | undefined, n: number): [string, boolean] {
   const t = s ?? "";
-  const l = longueurPy(t);
+  const l = t.length;
   if (l <= n) return [t, false];
-  return [prefixePy(t, n) + `\n...[truncated: ${l - n} of ${l} characters omitted]`, true];
+  const gardee = safeSlice(t, 0, n);
+  return [gardee + `\n...[truncated: ${l - gardee.length} of ${l} characters omitted]`, true];
 }
 
 /** `_reject` : caractères de shell refusés dans l'argv, sauf aux positions des valeurs libres. */
 export function rejeter(jetons: readonly string[], libres: ReadonlySet<number> = new Set()): void {
   jetons.forEach((t, i) => {
     if (!libres.has(i) && [...t].some((c) => BAD_CHARS.includes(c)))
-      throw erreurValeur("Shell chars forbidden in git args");
+      throw new ToolRefusal("Shell chars forbidden in git args");
   });
 }
 
 /** `_safe_rel` : chemin relatif au dépôt, sans `/`, `~`, `:`, `..` ni tiret de tête ; forme normalisée. */
 export function cheminSur(rel: string): string {
   if (!rel)
-    throw erreurValeur(
+    throw new ToolRefusal(
       "path required — pass a path RELATIVE to the repo root, e.g. path='src/main.py' or path='README.md'",
     );
-  const s = stripPy(rel).replaceAll("\\", "/");
+  const s = rel.trim().replaceAll("\\", "/");
   if (s.startsWith("/"))
-    throw erreurValeur(
-      `Invalid path: ${reprPy(s)}. Use a path RELATIVE to the repo root, not absolute. Try path='${s.replace(/^\/+/u, "")}' instead.`,
+    throw new ToolRefusal(
+      `Invalid path: ${JSON.stringify(s)}. Use a path RELATIVE to the repo root, not absolute. Try path='${s.replace(/^\/+/u, "")}' instead.`,
     );
   if (s.startsWith("~"))
-    throw erreurValeur(
-      `Invalid path: ${reprPy(s)}. Tilde expansion is not performed; pass a path relative to the repo root.`,
+    throw new ToolRefusal(
+      `Invalid path: ${JSON.stringify(s)}. Tilde expansion is not performed; pass a path relative to the repo root.`,
     );
   if (s.includes(":"))
-    throw erreurValeur(
-      `Invalid path: ${reprPy(s)}. Colons are not permitted in paths (possible scheme prefix or Windows drive).`,
+    throw new ToolRefusal(
+      `Invalid path: ${JSON.stringify(s)}. Colons are not permitted in paths (possible scheme prefix or Windows drive).`,
     );
   if (s.split("/").includes(".."))
-    throw erreurValeur(
-      `Invalid path: ${reprPy(s)}. '..' (path traversal) is blocked. Use only paths inside the repo root.`,
+    throw new ToolRefusal(
+      `Invalid path: ${JSON.stringify(s)}. '..' (path traversal) is blocked. Use only paths inside the repo root.`,
     );
   if (s.startsWith("-"))
-    throw erreurValeur(
-      `Invalid path: ${reprPy(s)}. Paths starting with '-' are blocked (could be misinterpreted as a CLI flag). Try './${s}' if the file genuinely starts with a dash.`,
+    throw new ToolRefusal(
+      `Invalid path: ${JSON.stringify(s)}. Paths starting with '-' are blocked (could be misinterpreted as a CLI flag). Try './${s}' if the file genuinely starts with a dash.`,
     );
   return s;
 }
 
 /** `_safe_ref` : alphanumériques, `/._-@~^`, jamais de tiret de tête. */
 export function refSure(ref: string): string {
-  if (!ref) throw erreurValeur("ref required");
-  if (!/^[A-Za-z0-9._/\-@~^]+$/u.test(ref)) throw erreurValeur(`Invalid ref: ${reprPy(ref)}`);
-  if (ref.startsWith("-")) throw erreurValeur("ref cannot start with '-'");
+  if (!ref) throw new ToolRefusal("ref required");
+  if (!/^[A-Za-z0-9._/\-@~^]+$/u.test(ref)) throw new ToolRefusal(`Invalid ref: ${JSON.stringify(ref)}`);
+  if (ref.startsWith("-")) throw new ToolRefusal("ref cannot start with '-'");
   return ref;
 }
 
@@ -183,7 +172,7 @@ export function brancheValide(b: string): string {
     b.includes("~") ||
     b.includes(":")
   )
-    throw erreurValeur(`Invalid branch name: ${reprPy(b)}`);
+    throw new ToolRefusal(`Invalid branch name: ${JSON.stringify(b)}`);
   return b;
 }
 
@@ -195,26 +184,6 @@ export function cwdConteneur(rel: string): string {
 /** `pathlib.PurePosixPath(p).parts` (sans la racine) et `is_absolute()`. */
 function partiesPosix(p: string): { absolu: boolean; parties: string[] } {
   return { absolu: p.startsWith("/"), parties: p.split("/").filter((x) => x !== "" && x !== ".") };
-}
-
-/** Comptes de /etc/passwd : `Path("~nom").expanduser()` n'aboutit que pour un compte connu. */
-function compteSysteme(nom: string): boolean {
-  try {
-    return readFileSync("/etc/passwd", "utf-8")
-      .split("\n")
-      .some((l) => l.split(":")[0] === nom);
-  } catch {
-    return false;
-  }
-}
-
-/** `Path(repo).expanduser()` réduit à ce que la garde observe : chemin absolu, ou `RuntimeError` du Python si le compte de `~nom` est inconnu. */
-export function etendreTilde(repo: string): string {
-  if (!repo.startsWith("~")) return repo;
-  const i = repo.indexOf("/");
-  const nom = i < 0 ? repo.slice(1) : repo.slice(1, i);
-  if (nom && !compteSysteme(nom)) throw new Error("Could not determine home directory.");
-  return "/" + (i < 0 ? "" : repo.slice(i + 1));
 }
 
 /** Conversation et sous-agent d'un appel d'outil, signés avec le compte dans chaque rappel git au core (politique et journal du coffre). */
@@ -279,10 +248,25 @@ export class CompteGit {
   /** Id du compte : identité de l'enveloppe, sinon rappel au core ; jamais 0 pour un compte connu sur un hôte distant (défaut Python corrigé). */
   async uid(): Promise<number> {
     if (this.idConnu !== null) return this.idConnu;
+    let echec = false;
     let id =
-      this.espace !== null ? Math.max(0, this.espace.uid) : await userIdFor(this.username).catch(() => 0);
+      this.espace !== null
+        ? Math.max(0, this.espace.uid)
+        : await userIdFor(this.username).catch((e: unknown) => {
+            warnThrottled("git: resolving the account id", redactedCause(e));
+            echec = true;
+            return 0;
+          });
     if (!id && this.source.identityForUsername)
-      id = (await this.source.identityForUsername(this.username).catch(() => null))?.user_id ?? 0;
+      id =
+        (
+          await this.source.identityForUsername(this.username).catch((e: unknown) => {
+            warnThrottled("git: resolving the account identity", redactedCause(e));
+            echec = true;
+            return null;
+          })
+        )?.user_id ?? 0;
+    if (!id && echec) noterHistoriqueIndisponible(this.username);
     this.idConnu = id;
     return id;
   }
@@ -297,16 +281,16 @@ export async function jetonDisponible(c: CompteGit, uid: number, url: string): P
 /** `_safe_repo_path` : dépôt `repo` (relatif à /work, ou ancienne disposition `git_repos/`) contenant `.git`, vu par l'agent ; rend son chemin relatif à /work. */
 export async function depotSur(esp: Espace, repo: string): Promise<string> {
   if (!repo)
-    throw erreurValeur(
+    throw new ToolRefusal(
       "repo required — pass repo='<path>' (relative to sandbox root, e.g. 'myproject' or 'code/web-app'). Use git_query(action='repos') to discover existing repos.",
     );
-  const { absolu, parties } = partiesPosix(etendreTilde(repo));
-  if (absolu)
-    throw erreurValeur(
-      `repo must be a RELATIVE path, not absolute. Got: ${reprPy(repo)}. Pass just the path within your sandbox, e.g. 'myproject' or 'code/web-app'.`,
+  const { absolu, parties } = partiesPosix(repo);
+  if (absolu || repo.startsWith("~"))
+    throw new ToolRefusal(
+      `repo must be a RELATIVE path, not absolute. Got: ${JSON.stringify(repo)}. Pass just the path within your sandbox, e.g. 'myproject' or 'code/web-app'.`,
     );
   if (parties.includes(".."))
-    throw erreurValeur(`repo path may not contain '..' (path traversal). Got: ${reprPy(repo)}.`);
+    throw new ToolRefusal(`repo path may not contain '..' (path traversal). Got: ${JSON.stringify(repo)}.`);
   const posix = parties.join("/") || ".";
   const rel = parties.join("/");
   const ancien = `${USER_GIT_SUBDIR}/${posix}`;
@@ -315,7 +299,9 @@ export async function depotSur(esp: Espace, repo: string): Promise<string> {
     e = await esp.stats([rel, rel ? `${rel}/.git` : ".git", ancien, `${ancien}/.git`]);
   } catch (x) {
     if (!(x instanceof AgentError)) throw x;
-    throw erreurValeur(`repo_unavailable: ${x.code} — the sandbox could not be reached; retry in a moment`);
+    throw new ToolRefusal(
+      `repo_unavailable: ${x.code} — the sandbox could not be reached; retry in a moment`,
+    );
   }
   const genre = (i: number): unknown => e[i]?.["kind"];
   if (genre(0) === "dir" && (genre(1) === "dir" || genre(1) === "file")) return rel;
@@ -325,8 +311,8 @@ export async function depotSur(esp: Espace, repo: string): Promise<string> {
     );
     return parties.length ? `${USER_GIT_SUBDIR}/${rel}` : USER_GIT_SUBDIR;
   }
-  throw erreurValeur(
-    `Repo not found: ${repo}. Use git_query(action='repos') to list discoverable repos in your sandbox. To create one: git_clone(url='https://...', into_path=${reprPy(repo)}) or via git_action(action='init', repo=${reprPy(repo)}).`,
+  throw new ToolRefusal(
+    `Repo not found: ${repo}. Use git_query(action='repos') to list discoverable repos in your sandbox. To create one: git_clone(url='https://...', into_path=${JSON.stringify(repo)}) or via git_action(action='init', repo=${JSON.stringify(repo)}).`,
   );
 }
 
@@ -335,7 +321,7 @@ export function fichierDuDepot(rp: string, rel: string): string {
   const s = cheminSur(rel);
   const r = normpathPosix(rp ? `${rp}/${s}` : s);
   if (r === "." || r === ".." || r.startsWith("../") || (rp && r !== rp && !r.startsWith(rp + "/")))
-    throw erreurValeur("path outside repo");
+    throw new ToolRefusal("path outside repo");
   return r;
 }
 
@@ -393,7 +379,7 @@ export async function executer(
   const timeout = o.timeout ?? TIMEOUT;
   const maxOut = o.maxOut ?? MAX_OUT;
   rejeter(cmd, o.libres);
-  if (!cmd.length || cmd[0] !== "git") throw erreurValeur("git command expected");
+  if (!cmd.length || cmd[0] !== "git") throw new ToolRefusal("git command expected");
   let r: GitResult;
   try {
     r = await c.esp.git(rel, cmd.slice(1), { timeoutS: timeout, maxOut: maxOut * 4 });
@@ -412,8 +398,8 @@ export async function lectureGit(
   o: OptionsGit = {},
 ): Promise<Dict> {
   if (!args.length) return errGit("args empty");
-  if (!READONLY_SUBS.has(lowerPy(args[0] ?? "")))
-    return errGit("subcommand_not_allowed", `Read-only allows: ${reprPy([...READONLY_SUBS].sort())}`);
+  if (!READONLY_SUBS.has((args[0] ?? "").toLowerCase()))
+    return errGit("subcommand_not_allowed", `Read-only allows: ${JSON.stringify([...READONLY_SUBS].sort())}`);
   const libres = new Set([...(o.libres ?? [])].map((i) => i + 1));
   return executer(c, rel, ["git", ...args], { ...o, libres });
 }
@@ -486,10 +472,10 @@ export async function tirer(
 /** Ligne qui dit l'échec d'une commande git : `fatal:`, `error:` ou `CONFLICT` d'abord, sinon la première ligne qui n'est pas un `hint:`. */
 export function ligneEchec(r: Dict): string {
   const lignes = [r["stderr"], r["stdout"]]
-    .flatMap((s) => splitlinesPy(typeof s === "string" ? s : "").map((x) => stripPy(x)))
+    .flatMap((s) => splitlinesPy(typeof s === "string" ? s : "").map((x) => x.trim()))
     .filter((l) => l && !l.startsWith("hint:"));
   const ligne = lignes.find((l) => /^(?:fatal:|error:|CONFLICT\b)/u.test(l)) ?? lignes[0];
-  return prefixePy(ligne ?? `exit code ${strPy(r["returncode"])}`, 300);
+  return safeSlice(ligne ?? `exit code ${strPy(r["returncode"])}`, 0, 300);
 }
 
 /** Commande git sortie avec un code non nul : erreur au code stable, commande et sorties gardées (écart voulu au Python, qui rendait `ok: true`) ; toute autre enveloppe rendue telle quelle. */
@@ -520,12 +506,12 @@ export function sortie(r: Dict): string {
 export async function brancheCourante(c: CompteGit, rp: string): Promise<string | null> {
   const r = await lectureGit(c, rp, ["branch", "--show-current"], { maxOut: 2000 });
   if (reussi(r)) {
-    const b = stripPy(sortie(r));
+    const b = sortie(r).trim();
     if (b) return b;
   }
   const r2 = await lectureGit(c, rp, ["rev-parse", "--abbrev-ref", "HEAD"], { maxOut: 2000 });
   if (r2["ok"] !== true) return null;
-  const b = stripPy(sortie(r2));
+  const b = sortie(r2).trim();
   return b && b !== "HEAD" ? b : null;
 }
 
@@ -541,14 +527,14 @@ export async function tetePristine(c: CompteGit, rp: string): Promise<boolean> {
   if (await teteNonNee(c, rp)) return true;
   const n = await lectureGit(c, rp, ["rev-list", "--count", "HEAD"], { timeout: 4, maxOut: 200 });
   if (!reussi(n)) return false;
-  if (entierPy(stripPy(sortie(n)) || "0") !== 1) return false;
+  if (entierPy(sortie(n).trim() || "0") !== 1) return false;
   const s = await lectureGit(c, rp, ["log", "-1", "--pretty=format:%s"], { timeout: 4, maxOut: 500 });
-  return s["ok"] === true && stripPy(sortie(s)) === INIT_SCAFFOLD_MSG;
+  return s["ok"] === true && sortie(s).trim() === INIT_SCAFFOLD_MSG;
 }
 
 /** `int(texte)` de Python (blancs et `_` entre chiffres admis), `null` sinon. */
 export function entierPy(texte: string): number | null {
-  const t = stripPy(texte);
+  const t = texte.trim();
   if (!/^[+-]?\d+(?:_\d+)*$/u.test(t)) return null;
   return Number(t.replaceAll("_", ""));
 }
@@ -558,7 +544,7 @@ export interface Politique {
   allowed_agent_prefixes: string[];
 }
 
-/** `_load_repo_policy` : défauts que `.git-tool-policy.json` (64 Kio, lu par l'agent) peut RENFORCER, jamais assouplir ; agent injoignable → `ValueError`. */
+/** `_load_repo_policy` : défauts que `.git-tool-policy.json` (64 Kio, lu par l'agent) peut RENFORCER, jamais assouplir ; agent injoignable → `ToolRefusal`. */
 export async function politique(c: CompteGit, rp: string): Promise<Politique> {
   const pol: Politique = {
     protected_branches: [...DEFAULT_PROTECTED_BRANCHES],
@@ -573,7 +559,7 @@ export async function politique(c: CompteGit, rp: string): Promise<Politique> {
     if (e instanceof AgentError) {
       if (["not_found", "is_dir", "not_file", "too_large", "denied", "outside_root"].includes(e.code))
         return pol;
-      throw erreurValeur(
+      throw new ToolRefusal(
         `policy_unreadable: ${e.code} — the branch policy of this repo could not be read; retry in a moment`,
       );
     }
@@ -607,7 +593,8 @@ export function estBrancheAgent(branche: string, pol: Politique): boolean {
 
 /** Intention mise en slug avant validation (écart voulu au Python, qui refusait) : minuscules, accents ôtés, blancs et `_` en `-`, le reste retiré. */
 export function slugIntention(brut: string): string {
-  return stripPy(brut)
+  return brut
+    .trim()
     .normalize("NFKD")
     .replace(/\p{M}+/gu, "")
     .toLowerCase()
@@ -619,16 +606,16 @@ export function slugIntention(brut: string): string {
 
 /** `_validate_intent_slug` : kebab-case, 3 à 41 caractères, après `slugIntention` ; un refus propose un slug valide s'il en existe un. */
 export function intentionValide(brut: string): string {
-  if (!stripPy(brut))
-    throw erreurValeur(
+  if (!brut.trim())
+    throw new ToolRefusal(
       "branch_intent required — short kebab-case description of what you're about to do, e.g. 'fix-login-validation' or 'add-csv-export'. Must match: ^[a-z0-9][a-z0-9-]{2,40}$",
     );
   const slug = slugIntention(brut);
   if (/^[a-z0-9][a-z0-9-]{2,40}$/u.test(slug)) return slug;
   const court = slug.slice(0, 41).replace(/-+$/u, "");
-  const idee = /^[a-z0-9][a-z0-9-]{2,40}$/u.test(court) ? ` Try branch_intent=${reprPy(court)}.` : "";
-  throw erreurValeur(
-    `Invalid branch_intent ${reprPy(brut)} — normalized to ${reprPy(slug)}, which must start with a letter or digit, contain only [a-z0-9-] and be 3-41 characters long.${idee} Examples: 'fix-login-validation', 'add-csv-export'.`,
+  const idee = /^[a-z0-9][a-z0-9-]{2,40}$/u.test(court) ? ` Try branch_intent=${JSON.stringify(court)}.` : "";
+  throw new ToolRefusal(
+    `Invalid branch_intent ${JSON.stringify(brut)} — normalized to ${JSON.stringify(slug)}, which must start with a letter or digit, contain only [a-z0-9-] and be 3-41 characters long.${idee} Examples: 'fix-login-validation', 'add-csv-export'.`,
   );
 }
 
@@ -644,8 +631,8 @@ export async function baseParDefaut(c: CompteGit, rp: string): Promise<string> {
     maxOut: 200,
   });
   if (reussi(r)) {
-    const ref = stripPy(sortie(r));
-    if (ref.startsWith("refs/remotes/origin/") && longueurPy(ref) > 20) return ref.slice(20);
+    const ref = sortie(r).trim();
+    if (ref.startsWith("refs/remotes/origin/") && ref.length > 20) return ref.slice(20);
   }
   for (const cand of ["main", "master", "develop", "trunk"]) {
     const v = await lectureGit(c, rp, ["rev-parse", "--verify", `refs/heads/${cand}`], {
@@ -661,7 +648,7 @@ export async function baseParDefaut(c: CompteGit, rp: string): Promise<string> {
 export async function assurerConfig(c: CompteGit, rp: string): Promise<void> {
   const present = async (cle: string): Promise<boolean> => {
     const r = await executer(c, rp, ["git", "config", "--local", "--get", cle], { timeout: 3, maxOut: 200 });
-    return reussi(r) && stripPy(sortie(r)) !== "";
+    return reussi(r) && sortie(r).trim() !== "";
   };
   if (!(await present("user.email")))
     await executer(c, rp, ["git", "config", "--local", "user.email", `${c.username}@elpis.local`], {

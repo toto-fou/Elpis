@@ -99,7 +99,7 @@ follow [SemVer](https://semver.org/).
   (a clone in a home folder), or with `ELPIS_COMPTE_UNIQUE=1`, the services keep one account, as
   before; `./elpis doctor` then warns at every run (Playwright browsers in a closed home folder
   are copied for the tool host instead). For a server, install in `/opt/elpis`
-  ([operations.md](docs/operations.md#service-accounts)); then run `sudo ./elpis service install`
+  ([operations.md](docs/operations/service-accounts.md#service-accounts)); then run `sudo ./elpis service install`
   again. `./install.sh --service` no longer adds the application account to the `docker` group.
   Only the tool host writes the sandboxes folder (`2750 elpis-toolhost:elpis-donnees`), the file
   history and the Office preview cache: main and the console read the sandboxes but never write
@@ -164,7 +164,7 @@ follow [SemVer](https://semver.org/).
   keys back in their files. `deploy/configure.py --ranger-secrets` now works in two steps
   (`--garder`, then `--retirer`), so that a write error no longer loses a secret moved out of
   `config.json`. Run `sudo ./elpis service install` again
-  ([operations.md](docs/operations.md#platform-keys)).
+  ([operations.md](docs/operations/platform-keys.md#platform-keys)).
 - **RAG token handed by systemd.** With these keys, the RAG token becomes the key `rag.token`,
   taken from `/etc/elpis/rag.token` or `user_db/.rag_service_token` while none is in service, and
   given to main, the console and the RAG only; `elpis-rag` then only gives the RAG store.

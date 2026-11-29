@@ -2,17 +2,9 @@
 /** packages/mcp/src/pool.ts — pool unique du process : connexions MCP persistantes, cache des outils, concurrence par entrée et par compte, reconnexion sans rejeu d'un outil qui a peut-être agi. */
 import { createHash, createHmac, randomBytes } from "node:crypto";
 
-import {
-  comparePointsDeCode,
-  ErreurPython,
-  estAnnulationDemandee,
-  floatPy,
-  fixePy,
-  pyJsonDumps,
-  strPy,
-  stripPy,
-  veritePy,
-} from "@elpis/commun";
+import { canonicalJson, comparePointsDeCode, estAnnulationDemandee, fixedText, estDict } from "@elpis/common";
+import type { Dict } from "@elpis/common";
+import { envFloat } from "@elpis/config";
 
 import {
   course,
@@ -25,15 +17,14 @@ import {
 } from "./concurrence";
 import { BUILTIN_SENTINEL } from "./manifeste";
 import type { ConfigMcp } from "./manifeste";
-import { estDict, lire } from "./outils";
-import type { Dict } from "./outils";
 import { deConfiance, journalDe } from "./ports";
+import type { ToolCallResult } from "./tool-result";
 
 export { estAnnulationDemandee as estAnnulation };
 
-/** Borne du handshake (connexion + initialize + list_tools), relue de l'environnement au chargement comme en Python. */
+/** Handshake bound in seconds (connection, initialize, list_tools): `MCP_HANDSHAKE_TIMEOUT_S` read at load; unset or unreadable: 30 (warned once when unreadable). */
 const RELISTE_INCOMPLET_S = 15;
-export const MCP_HANDSHAKE_TIMEOUT_S = floatPy(process.env["MCP_HANDSHAKE_TIMEOUT_S"] ?? "30");
+export const MCP_HANDSHAKE_TIMEOUT_S = envFloat(process.env, "MCP_HANDSHAKE_TIMEOUT_S") ?? 30;
 /** Bornes de Python : inactivité avant fermeture, période du nettoyage, drainage avant fermeture, exclusivité tentée par le nettoyage. */
 export const IDLE_TIMEOUT_SEC = 600;
 export const CLEANUP_INTERVAL_SEC = 120;
@@ -64,7 +55,7 @@ export interface ClientMcp {
   readonly correle: boolean;
   connecter(signal: AbortSignal): Promise<void>;
   listerOutils(signal: AbortSignal): Promise<OutilMcp[]>;
-  appelerOutil(nom: string, args: Dict, options: OptionsAppelClient): Promise<unknown>;
+  appelerOutil(nom: string, args: Dict, options: OptionsAppelClient): Promise<ToolCallResult>;
   fermer(): Promise<void>;
   /** Liste partielle (une famille d'un hôte d'outils manque) : relistée après `relisteIncompletS`, sans attendre le TTL. */
   incomplet?(): boolean;
@@ -157,7 +148,7 @@ export function estErreurTransport(e: unknown): boolean {
     if (/^Streamable HTTP error: /.test(message) && typeof code === "number") return true;
     if (/^SSE error: /.test(message) || /^Error POSTing to endpoint \(HTTP \d+\)/.test(message)) return true;
     const [codeMcp, msg] = codeMessageMcp(cur);
-    if ((codeMcp === -32000 && stripPy(msg).toLowerCase() === "connection closed") || estSessionPerdue(cur))
+    if ((codeMcp === -32000 && msg.trim().toLowerCase() === "connection closed") || estSessionPerdue(cur))
       return true;
     const groupe = champ(cur, "errors");
     if (Array.isArray(groupe)) pile.push(...groupe);
@@ -194,109 +185,67 @@ function maintenant(): number {
 
 /** Entrée de service intégré : sentinelle `DEFAULT_LOCAL_PYTHON` ou MCP interne de l'app (`inprocess`). */
 export function estConfigIntegree(cfg: ConfigMcp): boolean {
-  const type = Object.hasOwn(cfg, "type") ? cfg["type"] : "sse";
-  if (type === "inprocess") return true;
-  return type === "stdio" && (Object.hasOwn(cfg, "command") ? cfg["command"] : "") === BUILTIN_SENTINEL;
+  const type = cfg.type ?? "sse";
+  return type === "inprocess" || (type === "stdio" && cfg.command === BUILTIN_SENTINEL);
 }
 
-function partieTexte(v: unknown, i: number): string {
-  if (typeof v === "string") return v;
-  const type =
-    v === null || v === undefined
-      ? "NoneType"
-      : Array.isArray(v)
-        ? "list"
-        : typeof v === "object"
-          ? "dict"
-          : typeof v === "number"
-            ? Number.isInteger(v)
-              ? "int"
-              : "float"
-            : typeof v;
-  throw new ErreurPython("TypeError", `sequence item ${i}: expected str instance, ${type} found`);
-}
-
-function sha256Hex(texte: string): string {
-  if (!texte.isWellFormed())
-    throw new ErreurPython("ValueError", "'utf-8' codec can't encode character: surrogates not allowed");
-  return createHash("sha256").update(texte, "utf8").digest("hex");
-}
-
-/** Clé tirée au démarrage du process : une empreinte ou une clé de pool vue ailleurs ne permet pas d'éprouver un jeton. */
+/** Key drawn when the process starts: a fingerprint or pool key seen elsewhere cannot be used to test a token. */
 const CLE_EMPREINTE = randomBytes(32);
 
-function hmacHex(texte: string): string {
-  if (!texte.isWellFormed())
-    throw new ErreurPython("ValueError", "'utf-8' codec can't encode character: surrogates not allowed");
-  return createHmac("sha256", CLE_EMPREINTE).update(texte, "utf8").digest("hex");
+/** A fingerprint of `value` under the process key; the same value always gives the same fingerprint, whatever the order of its object keys. */
+function hmacHex(value: unknown): string {
+  return createHmac("sha256", CLE_EMPREINTE).update(canonicalJson(value), "utf8").digest("hex");
 }
 
-/** `sorted(liste)` : textes par points de code, nombres par valeur ; types mêlés → TypeError. */
-function trierPy(v: unknown): unknown[] {
-  if (!Array.isArray(v)) {
-    if (typeof v === "string") return Array.from(v).sort(comparePointsDeCode);
-    if (estDict(v)) return Object.keys(v).sort(comparePointsDeCode);
-    throw new ErreurPython("TypeError", "object is not iterable");
-  }
-  if (v.length < 2) return [...v];
-  if (v.every((x) => typeof x === "string")) return [...v].sort(comparePointsDeCode);
-  if (v.every((x) => typeof x === "number" || typeof x === "boolean"))
-    return [...v].sort((a, b) => Number(a) - Number(b));
-  throw new ErreurPython("TypeError", "'<' not supported between instances");
-}
-
-/** Empreinte des éléments d'auth (en-têtes, authorization, basic_auth, env), stable dans le process (HMAC à clé propre au process) : deux identités distinctes, deux entrées. */
+/** Fingerprint of the auth elements (headers, authorization, basic_auth, env), stable inside the process: two different identities, two entries. Held in memory only. */
 export function authFingerprint(cfg: ConfigMcp): string {
-  const materiau = {
-    headers: lire(cfg, "headers") ?? null,
-    authorization: lire(cfg, "authorization") ?? null,
-    basic_auth: lire(cfg, "basic_auth") ?? null,
-    env: lire(cfg, "env") ?? null,
-  };
-  return hmacHex(pyJsonDumps(materiau, { sortKeys: true })).slice(0, 12);
+  return hmacHex({
+    headers: cfg.headers ?? null,
+    authorization: cfg.authorization ?? null,
+    basic_auth: cfg.basic_auth ?? null,
+    env: cfg.env ?? null,
+  }).slice(0, 12);
 }
 
-/** Clé de pool d'une config : une entrée par entrée de manifeste intégrée, sinon type + adresse + empreinte d'auth (+ confiance). */
+/** Pool key of a config: one entry per built-in manifest entry, otherwise type + address + auth fingerprint (+ trust). Held in memory only. */
 export function makeKey(cfg: ConfigMcp): string {
-  const g = (k: string, d: unknown): unknown => (Object.hasOwn(cfg, k) ? cfg[k] : d);
-  const ctype = g("type", "sse");
+  const ctype = cfg.type ?? "sse";
   let parts: unknown[];
   if (ctype === "inprocess") {
-    const n = veritePy(g("manifest", null))
-      ? g("manifest", null)
-      : veritePy(g("name", null))
-        ? g("name", null)
-        : "elpis-app";
-    parts = [ctype, strPy(n)];
+    parts = [ctype, cfg.manifest || cfg.name || "elpis-app"];
   } else if (ctype === "stdio") {
-    if (g("command", "") === BUILTIN_SENTINEL) {
+    if (cfg.command === BUILTIN_SENTINEL) {
       parts = [ctype, BUILTIN_SENTINEL];
-      const mf = stripPy(veritePy(g("manifest", null)) ? strPy(g("manifest", null)) : "");
+      const mf = (cfg.manifest ?? "").trim();
       if (mf) parts.push(mf);
     } else {
+      const categories = cfg.filter_categories ?? [];
       parts = [
         ctype,
-        g("command", ""),
-        g("name", ""),
-        pyJsonDumps(trierPy(g("filter_categories", []))),
+        cfg.command ?? "",
+        cfg.name ?? "",
+        Array.isArray(categories)
+          ? [...categories].sort((a, b) => comparePointsDeCode(String(a), String(b)))
+          : categories,
         authFingerprint(cfg),
       ];
     }
   } else {
-    parts = [ctype, g("url", ""), authFingerprint(cfg)];
+    parts = [ctype, cfg.url ?? "", authFingerprint(cfg)];
     if (deConfiance(cfg)) parts.push("confiance");
   }
-  return sha256Hex(parts.map(partieTexte).join("|")).slice(0, 16);
+  return createHash("sha256").update(canonicalJson(parts), "utf8").digest("hex").slice(0, 16);
 }
 
 function nomCfg(cfg: ConfigMcp, defaut: string): string {
-  return strPy(Object.hasOwn(cfg, "name") ? cfg["name"] : defaut);
+  return cfg.name ?? defaut;
 }
 
-/** `_username_of(meta)` : le compte porté par le `_meta` d'appel, sinon `None`. */
-export function utilisateurDuMeta(meta: Dict | null | undefined): string | null {
-  const u = lire(meta, "username");
-  return veritePy(u) ? strPy(u) : null;
+/** A text field of a call's `_meta`, `null` when it is missing, empty or not text. */
+export function metaText(meta: Dict | null | undefined, field: string): string | null {
+  if (!estDict(meta) || !Object.hasOwn(meta, field)) return null;
+  const v = meta[field];
+  return typeof v === "string" && v !== "" ? v : null;
 }
 
 export interface OptionsPool {
@@ -441,18 +390,23 @@ export class PoolMcp {
   }
 
   /** Appel d'outil : garde bornée (file), exécution bornée, reconnexion sur rupture de tuyau seulement, rejeu si sûr. */
-  async callTool(cfg: ConfigMcp, toolName: string, args: Dict, options: OptionsAppel = {}): Promise<unknown> {
+  async callTool(
+    cfg: ConfigMcp,
+    toolName: string,
+    args: Dict,
+    options: OptionsAppel = {},
+  ): Promise<ToolCallResult> {
     const key = makeKey(cfg);
     const { signal, queueTimeoutS } = options;
     const nom = nomCfg(cfg, "?");
-    const utilisateur = utilisateurDuMeta(options.meta);
+    const utilisateur = metaText(options.meta, "username");
     let entree = this.pool.get(key);
     if (entree === undefined || !entree.healthy) {
       await this.borneFile(
         (s) => this.getOrConnect(cfg, options.resolveClient, { signal: s }),
         signal,
         queueTimeoutS,
-        `(re)connexion à '${nom}' trop longue (> ${fixePy(queueTimeoutS ?? 0, 0)}s) — l'appel n'a pas été exécuté`,
+        `(re)connexion à '${nom}' trop longue (> ${fixedText(queueTimeoutS ?? 0, 0)}s) — l'appel n'a pas été exécuté`,
       );
       entree = this.pool.get(key);
       if (entree === undefined) throw new Error(`MCP '${nom}' unavailable after reconnection.`);
@@ -506,7 +460,7 @@ export class PoolMcp {
         (s) => this.reconnecter(key, cfg, options.resolveClient, s, entree),
         signal,
         queueTimeoutS,
-        `(re)connexion à '${nom}' trop longue (> ${fixePy(queueTimeoutS ?? 0, 0)}s) — l'outil n'a pas été rejoué`,
+        `(re)connexion à '${nom}' trop longue (> ${fixedText(queueTimeoutS ?? 0, 0)}s) — l'outil n'a pas été rejoué`,
         erreurAppel,
       );
     }
@@ -539,12 +493,13 @@ export class PoolMcp {
     toolName: string,
     args: Dict,
     options: OptionsAppel,
-  ): Promise<unknown> {
+  ): Promise<ToolCallResult> {
     const delai = options.execTimeoutS;
     const borne = signalBorne(options.signal, delai === null || delai === undefined ? null : delai * 1000);
     try {
       const appel: OptionsAppelClient = { signal: borne.signal };
-      if (veritePy(options.meta)) appel.meta = options.meta ?? null;
+      if (options.meta !== undefined && options.meta !== null && Object.keys(options.meta).length > 0)
+        appel.meta = options.meta;
       if (options.onProgress) appel.onProgress = options.onProgress;
       if (options.onLog) appel.onLog = options.onLog;
       return await course(client.appelerOutil(toolName, args, appel), borne.signal);
@@ -629,7 +584,7 @@ export class PoolMcp {
     } catch (e) {
       if (borne.signal.aborted && borne.signal.reason === borne.delai && !signal?.aborted)
         throw new McpFileSaturee(
-          `file d'attente d'outils saturée (> ${fixePy(queueTimeoutS ?? 0, 0)}s) — l'appel n'a pas été exécuté`,
+          `file d'attente d'outils saturée (> ${fixedText(queueTimeoutS ?? 0, 0)}s) — l'appel n'a pas été exécuté`,
         );
       throw e;
     } finally {
@@ -698,8 +653,8 @@ export class PoolMcp {
     } catch (e) {
       try {
         await client.fermer();
-      } catch {
-        // fermeture best-effort d'une connexion avortée
+      } catch (e2) {
+        log().debug(`Erreur fermeture connexion avortée: ${messageErreur(e2)}`);
       }
       if (signal?.aborted) throw raisonAnnulation(signal);
       const raison = e instanceof DelaiDepasse ? "" : messageErreur(e);
@@ -708,7 +663,7 @@ export class PoolMcp {
     const t = maintenant();
     const integree = estConfigIntegree(cfg);
     const conc = client.correle ? Math.max(1, Math.trunc(this.options.parallelisme())) : 1;
-    const libelle = `'${nomCfg(cfg, "?")}' (${strPy(Object.hasOwn(cfg, "type") ? cfg["type"] : "sse")})`;
+    const libelle = `'${nomCfg(cfg, "?")}' (${cfg.type ?? "sse"})`;
     this.pool.set(key, {
       key,
       libelle,
@@ -788,7 +743,11 @@ export class PoolMcp {
     this.pool.delete(key);
     const fermeture = this.drainerEtFermer(entree);
     this.fermetures.add(fermeture);
-    void fermeture.finally(() => this.fermetures.delete(fermeture)).catch(() => undefined);
+    void fermeture
+      .finally(() => this.fermetures.delete(fermeture))
+      .catch((e: unknown) => {
+        log().debug(`Erreur fermeture détachée: ${messageErreur(e)}`);
+      });
     await course(fermeture, signal);
   }
 
@@ -889,5 +848,5 @@ export function nomErreur(e: unknown): string {
 /** `str(e)` : message de l'erreur (jamais ses en-têtes ni son contexte de requête). */
 export function messageErreur(e: unknown): string {
   if (e instanceof Error) return e.message;
-  return strPy(e);
+  return String(e);
 }

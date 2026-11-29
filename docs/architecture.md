@@ -253,13 +253,15 @@ The detailed code map (one paragraph per package) is in
 
 ```
 elpis/
-├── apps/            # core/ (TS core, main and admin; systems/ = shipped prompts, skills/ = shipped skills), toolhost/ (TS tool host)
+├── apps/            # applications: core and tool host (Node), interface (browser)
+│   ├── core/          # TS core, main and admin; systems/ = shipped prompts, skills/ = shipped skills
+│   ├── toolhost/      # TS tool host
+│   └── frontend/      # interface (@elpis/web, Vite): src/ (TS, SFC), css/, assets/, index.html and admin.html shells
 ├── packages/        # shared TS packages: contracts, db, outils-mcp, navigateur…
 ├── services/        # services the tool host starts: in each sandbox (browser/, sandbox-agent/) or as its worker (office/)
 │   ├── browser/       # browser service (TS, Express + Playwright): src/, routes in src/routes/; bundle dist/main.mjs mounted into each sandbox
 │   ├── office/        # Office engine (Python, elpis_office/): tool host worker
 │   └── sandbox-agent/ # agent run inside each sandbox container (Python, standard library)
-├── apps/frontend/        # interface (@elpis/web, Vite): src/ (TS, SFC), css/, assets/, index.html and admin.html shells
 ├── desktop-agent/   # screen control agent (Windows/Linux)
 ├── rag_app/         # RAG extractor (Python): text, pages, localization, OCR
 ├── deploy/          # caddy/, voice/, docker/sandbox/, node/, qdrant/, toolhost/, install assistant

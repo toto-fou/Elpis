@@ -4,21 +4,13 @@
 import { computed, ref } from "vue";
 
 import { domaineReglages } from "../../features/settings/domaine";
-import { GROUPES_RAIL, filtrerRail } from "../../features/settings/rail";
+import { filtrerRail } from "../../features/settings/rail";
 import { sectionTrouvee } from "../../features/settings/sections";
 
 const rg = domaineReglages();
 const requete = ref("");
-const avanceOuvert = ref(false);
 
 const groupes = computed(() => filtrerRail(requete.value));
-const enRecherche = computed(() => requete.value.trim() !== "");
-
-function groupeOuvert(titre: string, replie?: boolean): boolean {
-  if (!replie || enRecherche.value) return true;
-  const groupe = GROUPES_RAIL.find((g) => g.titre === titre);
-  return avanceOuvert.value || (groupe?.entrees.some((e) => e.id === rg.settingsTab) ?? false);
-}
 
 function choisir(id: string): void {
   rg.settingsTab = id;
@@ -67,41 +59,24 @@ function choisirDepuisListe(ev: Event): void {
       <p v-if="!groupes.length" class="text-xs text-slate-500 px-2.5 py-1.5" role="status">
         Aucun réglage trouvé.
       </p>
-      <div v-for="g in groupes" :key="g.titre" class="mb-2">
+      <div v-for="g in groupes" :key="g.titre" class="mb-1">
+        <div class="text-xs font-semibold text-slate-500 px-2.5 mb-0.5 mt-1">{{ g.titre }}</div>
         <button
-          v-if="g.replie && !enRecherche"
+          v-for="e in g.entrees"
+          :key="e.id"
           type="button"
-          class="w-full flex items-center gap-1 text-xs font-semibold text-slate-500 px-2.5 mb-1.5 mt-1"
-          :aria-expanded="groupeOuvert(g.titre, g.replie) ? 'true' : 'false'"
-          @click="avanceOuvert = !avanceOuvert"
+          :aria-current="rg.settingsTab === e.id ? 'page' : undefined"
+          :class="
+            rg.settingsTab === e.id
+              ? 'bg-white text-blue-600 shadow-sm font-medium'
+              : 'text-slate-600 hover:bg-white/60 hover:text-slate-800'
+          "
+          class="w-full flex items-center gap-2.5 px-2.5 py-1 rounded-md text-sm transition-colors"
+          @click="choisir(e.id)"
         >
-          <i
-            class="ph text-xs"
-            :class="groupeOuvert(g.titre, g.replie) ? 'ph-caret-down' : 'ph-caret-right'"
-            aria-hidden="true"
-          ></i>
-          {{ g.titre }}
-          <span class="ml-auto font-normal">{{ g.entrees.length }}</span>
+          <i class="ph text-base" :class="e.icone" aria-hidden="true"></i>
+          {{ e.libelle }}
         </button>
-        <div v-else class="text-xs font-semibold text-slate-500 px-2.5 mb-1.5 mt-1">{{ g.titre }}</div>
-        <template v-if="groupeOuvert(g.titre, g.replie)">
-          <button
-            v-for="e in g.entrees"
-            :key="e.id"
-            type="button"
-            :aria-current="rg.settingsTab === e.id ? 'page' : undefined"
-            :class="
-              rg.settingsTab === e.id
-                ? 'bg-white text-blue-600 shadow-sm font-medium'
-                : 'text-slate-600 hover:bg-white/60 hover:text-slate-800'
-            "
-            class="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-md text-sm transition-colors mb-0.5"
-            @click="choisir(e.id)"
-          >
-            <i class="ph text-base" :class="e.icone" aria-hidden="true"></i>
-            {{ e.libelle }}
-          </button>
-        </template>
       </div>
     </nav>
   </aside>

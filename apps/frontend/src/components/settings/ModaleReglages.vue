@@ -5,7 +5,7 @@ import { computed, watchEffect } from "vue";
 
 import { domaineReglages } from "../../features/settings/domaine";
 import { ANCIENS_ONGLETS } from "../../features/settings/rail";
-import { sectionCourante } from "../../features/settings/sections";
+import { sectionCourante, sectionLock } from "../../features/settings/sections";
 import RecadrageImage from "../common/RecadrageImage.vue";
 import OngletSkills from "../skills/OngletSkills.vue";
 import OngletApparence from "./onglets/OngletApparence.vue";
@@ -26,7 +26,8 @@ import RailParametres from "./RailParametres.vue";
 import SousMenuReglages from "./SousMenuReglages.vue";
 
 const rg = domaineReglages();
-const section = computed(() => (rg.settingsTab === "secrets" ? sectionCourante(rg, "secrets") : null));
+const section = computed(() => sectionCourante(rg, rg.settingsTab));
+const lock = computed(() => section.value && sectionLock(rg, rg.settingsTab, section.value.id));
 
 // Un ancien identifiant d'onglet posé directement mène à sa nouvelle section.
 watchEffect(() => {
@@ -104,35 +105,53 @@ watchEffect(() => {
             >
               <OngletSkills />
 
-              <OngletMemoire v-if="rg.settingsTab === 'memory'" />
+              <div v-if="lock" class="max-w-xl" data-lock>
+                <h3 class="sr-only">{{ section?.libelle }}</h3>
+                <div role="status" class="flex flex-wrap items-center gap-3 bg-slate-50 rounded-lg p-3.5">
+                  <i class="ph ph-lock-simple text-base text-slate-500" aria-hidden="true"></i>
+                  <p class="flex-1 min-w-0 text-sm text-slate-700">{{ lock.reason }}</p>
+                  <button
+                    v-if="lock.moduleOff"
+                    type="button"
+                    class="text-sm text-blue-600 hover:underline"
+                    @click="rg.settingsSections['features'] = 'modules'"
+                  >
+                    Voir les modules
+                  </button>
+                </div>
+              </div>
 
-              <OngletConnexions v-if="rg.settingsTab === 'secrets' && section?.id === 'jetons'" />
+              <template v-else>
+                <OngletMemoire v-if="rg.settingsTab === 'memory'" />
 
-              <OngletConnecteurs v-if="rg.settingsTab === 'secrets' && section?.id === 'git'" />
+                <OngletConnexions v-if="rg.settingsTab === 'secrets' && section?.id === 'jetons'" />
 
-              <OngletSecrets
-                v-if="rg.settingsTab === 'secrets' && section?.id !== 'jetons' && section?.id !== 'git'"
-              />
+                <OngletConnecteurs v-if="rg.settingsTab === 'secrets' && section?.id === 'git'" />
 
-              <OngletModelesIA v-if="rg.settingsTab === 'ai_models'" />
+                <OngletSecrets
+                  v-if="rg.settingsTab === 'secrets' && section?.id !== 'jetons' && section?.id !== 'git'"
+                />
 
-              <OngletProfil v-if="rg.settingsTab === 'profile'" />
+                <OngletModelesIA v-if="rg.settingsTab === 'ai_models'" />
 
-              <OngletUtilisation v-if="rg.settingsTab === 'usage'" />
+                <OngletProfil v-if="rg.settingsTab === 'profile'" />
 
-              <OngletChat v-if="rg.settingsTab === 'chat'" />
+                <OngletUtilisation v-if="rg.settingsTab === 'usage'" />
 
-              <OngletCompaction v-if="rg.settingsTab === 'compaction'" />
+                <OngletChat v-if="rg.settingsTab === 'chat'" />
 
-              <OngletApparence v-if="rg.settingsTab === 'appearance'" />
+                <OngletCompaction v-if="rg.settingsTab === 'compaction'" />
 
-              <OngletFonctionnalites v-if="rg.settingsTab === 'features'" />
+                <OngletApparence v-if="rg.settingsTab === 'appearance'" />
 
-              <OngletPrompts v-if="rg.settingsTab === 'prompts'" />
+                <OngletFonctionnalites v-if="rg.settingsTab === 'features'" />
 
-              <OngletArchives v-if="rg.settingsTab === 'archives'" />
+                <OngletPrompts v-if="rg.settingsTab === 'prompts'" />
 
-              <OngletSandbox v-if="rg.settingsTab === 'sandbox'" />
+                <OngletArchives v-if="rg.settingsTab === 'archives'" />
+
+                <OngletSandbox v-if="rg.settingsTab === 'sandbox'" />
+              </template>
             </div>
           </div>
         </div>

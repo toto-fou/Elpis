@@ -3,7 +3,7 @@
 //  tests/frontend/test_memory_card.js
 //  Lancer : node tests/frontend/test_memory_card.js
 //
-//  Cibles : frontend/src/features/chat/message/effets.ts — les lignes « effets »
+//  Cibles : apps/frontend/src/features/chat/message/effets.ts — les lignes « effets »
 //  affichées sous un message : écritures en mémoire, liste de tâches.
 //
 //  POURQUOI CE TEST

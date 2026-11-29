@@ -8,12 +8,11 @@ import { describe, expect, it } from "vitest";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
 
-/** Names of every @elpis workspace (apps, packages, frontend), without the scope. */
+/** Names of every @elpis workspace (apps, packages), without the scope. */
 function workspaceNames(): Set<string> {
   const dirs = ["apps", "packages"].flatMap((d) =>
     readdirSync(path.join(ROOT, d)).map((n) => path.join(ROOT, d, n)),
   );
-  dirs.push(path.join(ROOT, "frontend"));
   return new Set(
     dirs
       .map((d) => path.join(d, "package.json"))

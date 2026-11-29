@@ -434,7 +434,7 @@ describe("habillage personnel : darkBase et taille", () => {
 });
 
 describe("habillage personnel : spécificité contre style.css", () => {
-  const CSS = expandedStylesheet(fileURLToPath(new URL("../../../frontend", import.meta.url)))
+  const CSS = expandedStylesheet(fileURLToPath(new URL("../../frontend", import.meta.url)))
     .current()
     .body.toString("utf8")
     .replace(/\/\*[\s\S]*?\*\//g, "");

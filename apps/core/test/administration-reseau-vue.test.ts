@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/administration-reseau-vue.test.ts — la vue réseau de la console (frontend/src/features/admin/reseau-vue.ts) suit @elpis/sandbox et le script de démarrage : constantes, plages refusées, sandbox durcie, règles posées égales ligne à ligne à celles que services/sandbox-agent/demarrage.sh passe à de faux iptables, résolveurs (`--dns`) et noms épinglés (`--add-host`) du vrai `buildRunArgs`, pour des profils édités, enregistrés (`profilsAssainis`) puis relus comme le serveur. */
+/** apps/core/test/administration-reseau-vue.test.ts — la vue réseau de la console (apps/frontend/src/features/admin/reseau-vue.ts) suit @elpis/sandbox et le script de démarrage : constantes, plages refusées, sandbox durcie, règles posées égales ligne à ligne à celles que services/sandbox-agent/demarrage.sh passe à de faux iptables, résolveurs (`--dns`) et noms épinglés (`--add-host`) du vrai `buildRunArgs`, pour des profils édités, enregistrés (`profilsAssainis`) puis relus comme le serveur. */
 import { spawnSync } from "node:child_process";
 import { chmodSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -10,8 +10,8 @@ import type { HoteMachine } from "@elpis/security";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { profilsAssainis } from "../src/admin/executeurs";
-import * as vue from "../../../frontend/src/features/admin/reseau-vue";
-import type { ContexteVue, ProfilVu } from "../../../frontend/src/features/admin/reseau-vue";
+import * as vue from "../../frontend/src/features/admin/reseau-vue";
+import type { ContexteVue, ProfilVu } from "../../frontend/src/features/admin/reseau-vue";
 import {
   PLAGES_LOCALES,
   PLAGES_METADONNEES,

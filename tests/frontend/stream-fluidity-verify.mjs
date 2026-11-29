@@ -73,7 +73,7 @@ const commitDe = (dossier) => {
         .trim();
     return {
       commit: sh("git rev-parse --short HEAD"),
-      frontModifie: sh("git status --porcelain frontend") !== "",
+      frontModifie: sh("git status --porcelain apps/frontend") !== "",
     };
   } catch {
     return null;

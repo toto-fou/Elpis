@@ -4,7 +4,7 @@
 //  Lancer : node tests/frontend/test_reprise_bandeau.js
 //
 //  Cible : le gabarit du bandeau (CorpsMessage.vue, ListeMessages.vue), 2026-09-24.
-//  ``continueGeneration`` et la purge des marqueurs : frontend/test/chat/core/coeur.test.ts.
+//  ``continueGeneration`` et la purge des marqueurs : apps/frontend/test/chat/core/coeur.test.ts.
 //
 //  Bug signalé : « le bouton Continuer, en cas de clic, ne disparaît pas du
 //  chat et reste dedans ». Cause reproduite : le bandeau s'affichait sur

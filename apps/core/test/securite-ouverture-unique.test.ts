@@ -22,9 +22,10 @@ function sources(dossier: string): string[] {
   });
 }
 
-const FICHIERS = [...sources(join(RACINE, "apps")), ...sources(join(RACINE, "packages"))].map((f) =>
-  relative(RACINE, f),
-);
+/** Server code only: the web app runs in the browser and opens no session. */
+const FICHIERS = [...sources(join(RACINE, "apps")), ...sources(join(RACINE, "packages"))]
+  .map((f) => relative(RACINE, f))
+  .filter((f) => !f.startsWith(join("apps", "frontend") + "/"));
 const lire = (f: string): string => readFileSync(join(RACINE, f), "utf8");
 
 /** Fichiers qui contiennent le motif, hors ceux dont le chemin est permis (préfixe ou égalité). */

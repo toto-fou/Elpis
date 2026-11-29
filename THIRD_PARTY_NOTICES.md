@@ -17,14 +17,14 @@ holds the SPDX texts of the licenses used by the project itself (REUSE).
 
 ## 1. Bundled components (vendored)
 
-### `frontend/vendor/`
+### `apps/frontend/vendor/`
 
 | Component | Version | License | Files | Upstream |
 |---|---|---|---|---|
 | Phosphor Icons (web font, Regular) | 2.x (≈1 530 icons; version not stated in the files) | MIT | `src/regular/` | https://github.com/phosphor-icons/web |
-| Tailwind CSS (standalone browser build, used by `tools/generate_tailwind_css.mts` to precompile `frontend/css/style.tailwind.css`) | 3.4.17 | MIT | `tailwind.js` | https://github.com/tailwindlabs/tailwindcss |
+| Tailwind CSS (standalone browser build, used by `tools/generate_tailwind_css.mts` to precompile `apps/frontend/css/style.tailwind.css`) | 3.4.17 | MIT | `tailwind.js` | https://github.com/tailwindlabs/tailwindcss |
 
-### `frontend/css/skins/veilleuse/polices/` (fonts of the Veilleuse skin)
+### `apps/frontend/css/skins/veilleuse/polices/` (fonts of the Veilleuse skin)
 
 Latin subsets in WOFF2, unmodified, from the Fontsource packages. Downloaded by the browser only when the skin uses them.
 
@@ -33,7 +33,7 @@ Latin subsets in WOFF2, unmodified, from the Fontsource packages. Downloaded by 
 | Instrument Sans (variable, roman and italic) | `@fontsource-variable/instrument-sans` 5.3.0 | OFL-1.1 | `instrument-sans-latin-wght-*.woff2` | https://github.com/Instrument/instrument-sans |
 | Red Hat Mono (variable, roman) | `@fontsource-variable/red-hat-mono` 5.3.0 | OFL-1.1 | `red-hat-mono-latin-wght-normal.woff2` | https://github.com/RedHatOfficial/RedHatFont |
 
-### `frontend/css/skins/terminal/polices/` (fonts of the Terminal skin)
+### `apps/frontend/css/skins/terminal/polices/` (fonts of the Terminal skin)
 
 Latin subsets in WOFF2, unmodified, from the Fontsource packages. Downloaded by the browser only when the skin uses them.
 
@@ -41,7 +41,7 @@ Latin subsets in WOFF2, unmodified, from the Fontsource packages. Downloaded by 
 |---|---|---|---|---|
 | JetBrains Mono (variable, roman and italic) | `@fontsource-variable/jetbrains-mono` 5.3.0 | OFL-1.1 | `jetbrains-mono-latin-wght-*.woff2` | https://github.com/JetBrains/JetBrainsMono |
 
-### `frontend/css/skins/alize/polices/` (fonts of the Alizé skin)
+### `apps/frontend/css/skins/alize/polices/` (fonts of the Alizé skin)
 
 Latin subsets in WOFF2, unmodified, from the Fontsource packages. Downloaded by the browser only when the skin uses them.
 
@@ -50,21 +50,21 @@ Latin subsets in WOFF2, unmodified, from the Fontsource packages. Downloaded by 
 | Figtree (variable, roman and italic) | `@fontsource-variable/figtree` 5.3.0 | OFL-1.1 | `figtree-latin-wght-*.woff2` | https://github.com/erikdkennedy/figtree |
 | Atkinson Hyperlegible Mono (variable, roman) | `@fontsource-variable/atkinson-hyperlegible-mono` 5.3.0 | OFL-1.1 | `atkinson-hyperlegible-mono-latin-wght-normal.woff2` | https://github.com/googlefonts/atkinson-hyperlegible-next-mono |
 
-### `frontend/assets/mascotte/` and `frontend/*.png` (project artwork)
+### `apps/frontend/assets/mascotte/` and `apps/frontend/*.png` (project artwork)
 
 Not third-party code. The pixel-art mascots are drawn by script from the grids
 in their `source.json` and distributed under the project license (MIT). The
-Elpis logo (`frontend/*.png`) and the Kiki skin illustrations
-(`frontend/assets/mascotte/kiki*/`) were produced with an image-generation tool;
+Elpis logo (`apps/frontend/*.png`) and the Kiki skin illustrations
+(`apps/frontend/assets/mascotte/kiki*/`) were produced with an image-generation tool;
 their copyright protection is uncertain, so no rights are claimed and they are
 dedicated under CC0-1.0 (`LICENSES/CC0-1.0.txt`). Origin and caveats:
-[`frontend/assets/mascotte/README.md`](frontend/assets/mascotte/README.md).
+[`apps/frontend/assets/mascotte/README.md`](apps/frontend/assets/mascotte/README.md).
 
-### `frontend/dist/` (web bundle, built by Vite)
+### `apps/frontend/dist/` (web bundle, built by Vite)
 
 `npm run build -w @elpis/web` (and `make_release.sh`) builds the two entries of
-the web interface into `frontend/dist/` from the exact npm versions of
-`frontend/package.json` (lock file at the root). The bundle is not versioned in
+the web interface into `apps/frontend/dist/` from the exact npm versions of
+`apps/frontend/package.json` (lock file at the root). The bundle is not versioned in
 this repository; it is redistributed in the offline package (`web/`). Vue,
 marked, DOMPurify and Zod (through `@elpis/contracts`) are bundled into the
 entry chunks; the other libraries are
@@ -107,7 +107,7 @@ installed by the lock file; same licenses and copyright holders).
 | Embedded in | Component | Version | License |
 |---|---|---|---|
 | `echarts.min.js` | tslib (TypeScript helpers) | 2.3.0 | **0BSD** (BSD family, public-domain equivalent; admitted by `THIRD_PARTY_LICENSES/policy.json`) |
-| `echarts-ssr.cjs` (server-side chart rendering of the docx/pptx tools, built by `frontend/build-ssr.mts` from the npm packages) | Apache ECharts, ZRender, tslib | 6.1.0, 6.1.0, 2.3.0 | Apache-2.0, BSD-3-Clause, **0BSD** — texts in `THIRD_PARTY_LICENSES/echarts.txt`, `THIRD_PARTY_LICENSES/zrender.txt`, `THIRD_PARTY_LICENSES/npm-web.txt` |
+| `echarts-ssr.cjs` (server-side chart rendering of the docx/pptx tools, built by `apps/frontend/build-ssr.mts` from the npm packages) | Apache ECharts, ZRender, tslib | 6.1.0, 6.1.0, 2.3.0 | Apache-2.0, BSD-3-Clause, **0BSD** — texts in `THIRD_PARTY_LICENSES/echarts.txt`, `THIRD_PARTY_LICENSES/zrender.txt`, `THIRD_PARTY_LICENSES/npm-web.txt` |
 | `chart.umd.js` | @kurkle/color | ^0.3.0 | MIT |
 | `index.umd.min.js` (boxplot) | @sgratzl/boxplots | ^2.0.0 | MIT |
 | `chartjs-adapter-date-fns.bundle.min.js` | date-fns | bundled by the adapter 3.0.0 | MIT — text in `THIRD_PARTY_LICENSES/date-fns.txt` |

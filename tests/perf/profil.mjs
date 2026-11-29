@@ -2,7 +2,7 @@
 // Agrège les profils CPU de `run.mjs --trace` : temps self et total (moyenne par profil) par fonction et par fichier
 // source, positions du build Vite ramenées aux sources par les `.map` voisines (build `vite build --sourcemap`).
 // Usage : node tests/perf/profil.mjs <dossier|fichiers.cpuprofile…> [--filtre a_stream_code] [--top 30]
-//         [--dist frontend/dist/assets] [--json sortie.json]
+//         [--dist apps/frontend/dist/assets] [--json sortie.json]
 import fs from 'fs';
 import path from 'path';
 import { createRequire } from 'module';
@@ -12,7 +12,7 @@ const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf('--' + n); return i === -1 ? d : args[i + 1]; };
 const top = Number(opt('top', 30));
 const filtre = opt('filtre', '');
-const dist = path.resolve(opt('dist', 'frontend/dist/assets'));
+const dist = path.resolve(opt('dist', 'apps/frontend/dist/assets'));
 const sortieJson = opt('json', null);
 const positionnels = args.filter((a, i) => !a.startsWith('--') && !(i > 0 && args[i - 1].startsWith('--')));
 

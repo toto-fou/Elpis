@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // ============================================================
 //  tests/frontend/lib/charger.js — chargement des modules de
-//  frontend/js/ dans un bac node:vm, pour test unitaire.
+//  apps/frontend/js/ dans un bac node:vm, pour test unitaire.
 //
 //  DEUX FAÇONS DE TESTER, ET UNE RÈGLE
 //  ===================================
@@ -61,13 +61,13 @@ const vm = require("node:vm");
 
 const { bacNavigateur } = require("./stubs.js");
 
-/** Globals des modules portés en TypeScript (frontend/src), sous les anciens noms que lisent ces tests ; `options.portes` : false les omet, 'sansUtils' omet ceux des fonctions pures. */
+/** Globals des modules portés en TypeScript (apps/frontend/src), sous les anciens noms que lisent ces tests ; `options.portes` : false les omet, 'sansUtils' omet ceux des fonctions pures. */
 function globalsPortes(mode, surcharges) {
   const g = require("./globals-portes.js");
   const tout = g.globalsChat();
   if (mode === "sansUtils") for (const nom of Object.keys(g.globalsUtilitaires())) delete tout[nom];
   const md = moteurMarkdownSansMarked();
-  const src = (rel) => require("../../../frontend/src/features/chat/" + rel);
+  const src = (rel) => require("../../../apps/frontend/src/features/chat/" + rel);
   return Object.assign(tout, globalsSessionInertes(), {
     ElpisMarkdown: md,
     elpisToolSegments: src("tools/segments.ts").segmentsOutils,
@@ -79,20 +79,20 @@ function globalsPortes(mode, surcharges) {
     setupRunDetails: src("details-run.ts").setupRunDetails,
     setupChatModels: src("models/modeles.ts").setupChatModels,
     setupChatRendering: (vue, refs, ctx) => src("render/rendu-chat.ts").creerRenduChat(md, vue, refs, ctx),
-    setupChatVirtualScroll: require("../../../frontend/src/features/chat/list/defilement-virtuel.ts")
+    setupChatVirtualScroll: require("../../../apps/frontend/src/features/chat/list/defilement-virtuel.ts")
       .creerDefilementVirtuel,
-    setupChatCompose: require("../../../frontend/src/features/chat/composer/composeur.ts").creerComposeur,
-    setupChatSlash: require("../../../frontend/src/features/chat/composer/slash.ts").creerMenuSlash,
-    setupChatTemplates: require("../../../frontend/src/features/chat/composer/templates.ts").creerTemplates,
-    setupChatDnd: require("../../../frontend/src/features/chat/composer/depot.ts").creerDepotChat,
-    setupChatMemoryCard: require("../../../frontend/src/features/chat/message/effets.ts").creerCartesMemoire,
-    setupChatDiffCard: require("../../../frontend/src/features/chat/message/fichiers-modifies.ts")
+    setupChatCompose: require("../../../apps/frontend/src/features/chat/composer/composeur.ts").creerComposeur,
+    setupChatSlash: require("../../../apps/frontend/src/features/chat/composer/slash.ts").creerMenuSlash,
+    setupChatTemplates: require("../../../apps/frontend/src/features/chat/composer/templates.ts").creerTemplates,
+    setupChatDnd: require("../../../apps/frontend/src/features/chat/composer/depot.ts").creerDepotChat,
+    setupChatMemoryCard: require("../../../apps/frontend/src/features/chat/message/effets.ts").creerCartesMemoire,
+    setupChatDiffCard: require("../../../apps/frontend/src/features/chat/message/fichiers-modifies.ts")
       .creerCarteFichiers,
-    elpisFilesChanged: require("../../../frontend/src/features/chat/message/fichiers-modifies.ts")
+    elpisFilesChanged: require("../../../apps/frontend/src/features/chat/message/fichiers-modifies.ts")
       .elpisFilesChanged,
-    setupChatSearch: require("../../../frontend/src/features/chat/history/recherche.ts").creerRechercheChat,
+    setupChatSearch: require("../../../apps/frontend/src/features/chat/history/recherche.ts").creerRechercheChat,
     setupChatHistory: (vue, refs, ctx, deps) =>
-      require("../../../frontend/src/features/chat/history/historique.ts").creerHistoriqueChat(
+      require("../../../apps/frontend/src/features/chat/history/historique.ts").creerHistoriqueChat(
         vue,
         refs,
         ctx,
@@ -100,15 +100,15 @@ function globalsPortes(mode, surcharges) {
         null,
       ),
     setupChatVoice: (vue, refs, ctx) =>
-      require("../../../frontend/src/features/voice/voix.ts").creerVoix(refs, ctx),
+      require("../../../apps/frontend/src/features/voice/voix.ts").creerVoix(refs, ctx),
     setupChatSampling: (vue, refs, ctx) =>
-      require("../../../frontend/src/features/settings/echantillonnage.ts").setupEchantillonnage(
+      require("../../../apps/frontend/src/features/settings/echantillonnage.ts").setupEchantillonnage(
         vue,
         refs,
         Object.assign({ stockage: surcharges && surcharges.localStorage }, ctx),
       ),
     setupChatImage: (vue, refs, ctx) =>
-      require("../../../frontend/src/features/images/images.ts").creerImages(apiImagesInerte(), refs, ctx),
+      require("../../../apps/frontend/src/features/images/images.ts").creerImages(apiImagesInerte(), refs, ctx),
     ElpisEnrichissement: g.apiEnrichissement(),
   });
 }
@@ -125,7 +125,7 @@ function apiImagesInerte() {
 
 /** Moteur Markdown porté (features/chat/render), sans marked : texte échappé, comme la page sans vendor. */
 function moteurMarkdownSansMarked() {
-  return require("../../../frontend/src/features/chat/render/markdown.ts").creerMoteurMarkdown({
+  return require("../../../apps/frontend/src/features/chat/render/markdown.ts").creerMoteurMarkdown({
     analyseur: undefined,
   });
 }
@@ -165,9 +165,9 @@ const SCRIPTS_PORTES = new Set([
   "chat/_models.js",
 ]);
 
-/** Racine de frontend/, pour lire les pages HTML. */
-const RACINE_FRONT = path.resolve(__dirname, "..", "..", "..", "frontend");
-/** Racine de frontend/js/, d'où partent tous les chemins passés ici. */
+/** Racine de apps/frontend/, pour lire les pages HTML. */
+const RACINE_FRONT = path.resolve(__dirname, "..", "..", "..", "apps", "frontend");
+/** Racine de apps/frontend/js/, d'où partent tous les chemins passés ici. */
 const RACINE_JS = path.join(RACINE_FRONT, "js");
 
 /**
@@ -241,7 +241,7 @@ function depuisBac(v, _vus) {
  * @param {string} [options.page='index.html']
  * @param {string} [options.jusqua]  s'arrêter APRÈS ce fichier (inclus)
  * @param {string[]} [options.sauf]  fichiers à retirer de la liste
- * @returns {string[]} chemins relatifs à frontend/js/
+ * @returns {string[]} chemins relatifs à apps/frontend/js/
  */
 function ordreScripts(options) {
   const o = options || {};
@@ -275,9 +275,9 @@ function ordreScripts(options) {
 }
 
 /**
- * Charge un ou plusieurs fichiers de ``frontend/js/`` dans UN SEUL bac.
+ * Charge un ou plusieurs fichiers de ``apps/frontend/js/`` dans UN SEUL bac.
  *
- * @param {string|string[]} chemins  relatifs à frontend/js/, ex.
+ * @param {string|string[]} chemins  relatifs à apps/frontend/js/, ex.
  *        ``'chat/_sampling.js'`` ou ``['utils.js', 'app-chat.js']``.
  *        L'ORDRE COMPTE : il doit être celui des <script> d'index.html.
  *        Un module qui lit ``window.elpisX`` doit venir après celui qui
@@ -312,7 +312,7 @@ function charger(chemins, options) {
           " » a jeté au chargement — " +
           err.message +
           "\n(le bac de tests/frontend/lib/stubs.js couvre 43 des " +
-          "44 fichiers de frontend/js/ ; si celui-ci a besoin d'une globale de " +
+          "44 fichiers de apps/frontend/js/ ; si celui-ci a besoin d'une globale de " +
           "plus, ajoute-la via options.bac)",
       );
     }
@@ -362,7 +362,7 @@ function charger(chemins, options) {
  * DERNIER RECOURS : découpe des déclarations dans le TEXTE d'un
  * fichier source et les compile seules dans un bac minimal.
  *
- * @param {string} chemin        relatif à frontend/js/
+ * @param {string} chemin        relatif à apps/frontend/js/
  * @param {string[]} declarations  ex. ``['function _diffStats(', 'const _MAX_DIFF_LINES']``
  * @param {object} [globaux]     globales à fournir au fragment compilé
  * @returns {object}  { <identifiant>: <valeur>, … }

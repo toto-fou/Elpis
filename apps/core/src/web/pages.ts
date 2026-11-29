@@ -10,10 +10,10 @@ import { buildIdDepuis, configView } from "@elpis/config";
 import { MAIN_STYLESHEET, expandedStylesheet } from "./stylesheet";
 import { empreinteFichier } from "./statiques";
 
-/** Manifeste du build Vite (`npm run build -w @elpis/web`), relatif à `frontend/`. */
+/** Manifeste du build Vite (`npm run build -w @elpis/web`), relatif à `apps/frontend/`. */
 export const MANIFESTE_WEB = "dist/.vite/manifest.json";
 
-/** Fichier de `frontend/` lié par la page, avec sa version éventuelle. */
+/** Fichier de `apps/frontend/` lié par la page, avec sa version éventuelle. */
 const STATIQUE = /((?:src|href)=")(static\/([^"?]+))(\?v=[\p{L}\p{N}_.-]+)?(")/gu;
 const ENTREE = /<!--\s*@entree\s+(\S+)\s*-->/g;
 const NOM_ENTREE = /^[a-z][a-z0-9-]*$/;
@@ -24,7 +24,7 @@ const HABILLAGE = /<!--\s*@habillage\s*-->/g;
 /** Mode de la CSP des pages (`security.csp` de config.json) : appliquée, signalée seulement, ou absente. */
 export type ModeCsp = "enforce" | "report-only" | "off";
 
-/** Script d'avant le premier rendu (marqueur `@habillage`) du dernier habillage gardé par frontend/src/features/settings/habillage.ts, Elpis clair sinon : juste après le modèle `elpis-habillages`, feuilles, police et classes du body ; ailleurs (fin de tête), feuille servie. */
+/** Script d'avant le premier rendu (marqueur `@habillage`) du dernier habillage gardé par apps/frontend/src/features/settings/habillage.ts, Elpis clair sinon : juste après le modèle `elpis-habillages`, feuilles, police et classes du body ; ailleurs (fin de tête), feuille servie. */
 export const SCRIPT_HABILLAGE = `(() => {
   try {
     let m = null;
@@ -218,7 +218,7 @@ export class Pages {
   /** Files the last version of the main stylesheet was built from (the stylesheet alone when it could not be read). */
   private mainSources: string[] = [MAIN_STYLESHEET];
 
-  /** Version of a `frontend/` file (the one `/static/` serves as immutable); the BUILD_ID, logged, when it cannot be read. */
+  /** Version of a `apps/frontend/` file (the one `/static/` serves as immutable); the BUILD_ID, logged, when it cannot be read. */
   empreinte(rel: string): string {
     try {
       if (rel === MAIN_STYLESHEET) {

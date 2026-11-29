@@ -3,7 +3,7 @@
 //  tests/frontend/test_diff_stats.js
 //  Lancer : node tests/frontend/test_diff_stats.js
 //
-//  Cible : frontend/src/features/chat/message/fichiers-modifies.ts ``diffStats`` — le
+//  Cible : apps/frontend/src/features/chat/message/fichiers-modifies.ts ``diffStats`` — le
 //  comptage +/- affiché sur la carte de diff, après une édition de
 //  fichier par un outil.
 //
@@ -39,7 +39,7 @@
 const { t, fin, assert } = require('./lib/harnais.js');
 const { depuisBac } = require('./lib/charger.js');
 
-const fm = require('../../frontend/src/features/chat/message/fichiers-modifies.ts');
+const fm = require('../../apps/frontend/src/features/chat/message/fichiers-modifies.ts');
 const _diffStats = fm.diffStats, _splitLines = fm.splitLines, _MAX_DIFF_LINES = fm.MAX_DIFF_LINES;
 
 /** Stats, recopiées dans le royaume de l'hôte. */

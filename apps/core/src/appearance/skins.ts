@@ -140,15 +140,15 @@ function fallbackMascots(): MascotEntry[] {
 }
 
 export function manifesteIntegres(): string {
-  return pyJoin(config.PROJECT_ROOT, "frontend/css/skins/skins.json");
+  return pyJoin(config.PROJECT_ROOT, "apps/frontend/css/skins/skins.json");
 }
 
 export function dossierCssIntegres(): string {
-  return pyJoin(config.PROJECT_ROOT, "frontend/css/skins");
+  return pyJoin(config.PROJECT_ROOT, "apps/frontend/css/skins");
 }
 
 export function registreMascottes(): string {
-  return pyJoin(config.PROJECT_ROOT, "frontend/assets/mascotte/mascottes.json");
+  return pyJoin(config.PROJECT_ROOT, "apps/frontend/assets/mascotte/mascottes.json");
 }
 
 /** Dossier des skins importés, relu à chaque appel. */

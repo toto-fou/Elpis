@@ -16,7 +16,7 @@ authors = [{ name = "Elpis contributors" }]
 target-version = "py311"
 line-length = 120
 src = [".", "services/office"]
-extend-exclude = ["venv", "node_modules", "user_*", "frontend/vendor"]
+extend-exclude = ["venv", "node_modules", "user_*", "apps/frontend/vendor"]
 
 [tool.ruff.lint]
 # Phase 1 (2026-09-29) : erreurs réelles (syntaxe, noms indéfinis, imports et

@@ -10,5 +10,6 @@
     "*.mts",
     "tools/*.mts",
     "services/office/elpis_office/*.mts"
-  ]
+  ],
+  "exclude": ["apps/frontend"]
 }

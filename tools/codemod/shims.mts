@@ -105,7 +105,7 @@ export const EXCLUDED: readonly RegExp[] = [
   /^apps\/core\/src\/(rag\/|bureau\.ts$|familles\/bureau\.ts$)/,
   /^apps\/toolhost\/src\/mcp\/desktop\.ts$/,
   /^packages\/auth\/src\/oauth\.ts$/,
-  /^frontend\/src\/features\/(studio|rag)\//,
+  /^apps\/frontend\/src\/features\/(studio|rag)\//,
 ];
 
 /** A call left for a hand lot: by file, then by enclosing function name and/or helper (decisions of the 4.3 review). */
@@ -589,7 +589,7 @@ function exclusionReason(
 
 /** The module the new helpers are imported from (the frontend imports subpaths only). */
 function commonSpecifier(rel: string): string {
-  return rel.startsWith("frontend/") ? "@elpis/common/text-slicing" : "@elpis/common";
+  return rel.startsWith("apps/frontend/") ? "@elpis/common/text-slicing" : "@elpis/common";
 }
 
 interface FilePlan {

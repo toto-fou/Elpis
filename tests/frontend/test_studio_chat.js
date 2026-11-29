@@ -10,7 +10,7 @@
 const path = require('path');
 const assert = require('assert');
 
-const { creerDialogueStudio } = require(path.join(__dirname, '../../frontend/src/features/studio/dialogue.ts'));
+const { creerDialogueStudio } = require(path.join(__dirname, '../../apps/frontend/src/features/studio/dialogue.ts'));
 const vue = null;
 const setupStudioChat = (_vue, _refs, ctx, studioMenu) => creerDialogueStudio(ctx, studioMenu);
 

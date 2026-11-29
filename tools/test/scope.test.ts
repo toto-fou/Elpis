@@ -16,10 +16,10 @@ describe("componentOf", () => {
     ["apps/toolhost/test/mcp/a.test.ts", "toolhost:mcp"],
     ["apps/core/src/main.ts", "core:infra"],
     ["apps/core/scripts/construire.ts", "core:infra"],
-    ["frontend/src/features/chat/a.ts", "web:chat"],
-    ["frontend/src/components/admin/A.vue", "web:admin"],
-    ["frontend/test/auth/a.test.ts", "web:auth"],
-    ["frontend/vite.config.mts", "web:infra"],
+    ["apps/frontend/src/features/chat/a.ts", "web:chat"],
+    ["apps/frontend/src/components/admin/A.vue", "web:admin"],
+    ["apps/frontend/test/auth/a.test.ts", "web:auth"],
+    ["apps/frontend/vite.config.mts", "web:infra"],
     ["install.sh", "installer"],
     ["deploy/x/y.py", "installer"],
     ["services/browser/src/a.ts", "services:browser"],
@@ -79,7 +79,7 @@ describe("evaluate", () => {
     const paths = [
       "packages/contracts/src/rest/chats.ts",
       "apps/core/src/chat/routes-chats.ts",
-      "frontend/src/features/chat/a.ts",
+      "apps/frontend/src/features/chat/a.ts",
       "apps/core/src/auth/a.ts",
     ];
     expect(evaluate(paths, [], { dependencies }).unexplained).toEqual(["core:auth"]);

@@ -183,9 +183,9 @@ function configPublique(req: FastifyRequest, mode: ModeApp): Dict {
   };
 }
 
-/** Routes de l'interface d'un process ; le dossier `frontend/` et le BUILD_ID viennent de la config. */
+/** Routes de l'interface d'un process ; le dossier `apps/frontend/` et le BUILD_ID viennent de la config. */
 export function creerFamilleInterface(mode: ModeApp, methodes?: MethodesConnexion): Famille {
-  const frontend = join(config.PROJECT_ROOT, "frontend");
+  const frontend = join(config.PROJECT_ROOT, "apps", "frontend");
   const pages = new Pages(frontend, config.BUILD_ID);
   const page =
     (fichier: string, entetes: Record<string, string>) => (_req: FastifyRequest, rep: FastifyReply) => {

@@ -18,7 +18,7 @@ import type { FastifyInstance } from "fastify";
 import { creerApp } from "../src/app";
 import { Pages } from "../src/web/pages";
 import { servirStatique, typeStatique } from "../src/web/statiques";
-import { VENDOR_NPM } from "../../../frontend/vendor.config.mjs";
+import { VENDOR_NPM } from "../../frontend/vendor.config.mjs";
 import { appTest, journalMuet } from "./aides";
 
 /** Sources et outillage de `@elpis/web` (dossiers, et fichiers .ts/.mts/.json de la racine), refusés par servirStatique. */
@@ -60,7 +60,7 @@ afterAll(async () => {
 });
 
 describe("fichiers statiques", () => {
-  it("un lien qui sort de frontend/ est refusé, un lien interne est servi", async () => {
+  it("un lien qui sort de apps/frontend/ est refusé, un lien interne est servi", async () => {
     for (const url of [
       "/static/lien-sortant.txt",
       "/static/lien-relatif.txt",
@@ -84,10 +84,10 @@ describe("fichiers statiques", () => {
     expect(r.headers["cache-control"]).toBe("no-cache, must-revalidate");
   });
 
-  it("types : extension intérieure des fichiers compressés (variantes .br et .gz du build comprises), table complète pour frontend/", () => {
+  it("types : extension intérieure des fichiers compressés (variantes .br et .gz du build comprises), table complète pour apps/frontend/", () => {
     expect(typeStatique("x.js.gz")).toBe("application/javascript; charset=utf-8");
     expect(typeStatique("x.avif")).toBe("image/avif");
-    const reel = join(process.cwd(), "frontend");
+    const reel = join(process.cwd(), "apps", "frontend");
     const extensions = new Set<string>();
     const parcourir = (d: string): void => {
       for (const nom of readdirSync(d)) {
@@ -128,8 +128,8 @@ describe("pages", () => {
     }
   });
 
-  it("bundles chargés à la demande : exactement les groupes de frontend/src/platform/vendor.ts", () => {
-    const ts = readFileSync(join(process.cwd(), "frontend", "src", "platform", "vendor.ts"), "utf-8");
+  it("bundles chargés à la demande : exactement les groupes de apps/frontend/src/platform/vendor.ts", () => {
+    const ts = readFileSync(join(process.cwd(), "apps", "frontend", "src", "platform", "vendor.ts"), "utf-8");
     const debut = ts.indexOf("const GROUPES");
     const fin = ts.indexOf("const enAttente", debut);
     const dansTs = new Set([...ts.slice(debut, fin).matchAll(/"(vendor\/[^"]+)"/g)].map((m) => m[1]));

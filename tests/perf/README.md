@@ -40,7 +40,7 @@ node tests/perf/compare.mjs --base baseline-20260612 --cand fix-render
 ## Profiler et comparer à conditions égales
 
 ```bash
-(cd frontend && npx vite build --sourcemap)                 # mesure seulement : .map voisines, jamais livrées
+(cd apps/frontend && npx vite build --sourcemap)                 # mesure seulement : .map voisines, jamais livrées
 node tests/perf/run.mjs --label p --quick --runs 2 --only f_stream_tools --trace /tmp/profils
 node tests/perf/profil.mjs /tmp/profils --filtre f_stream_tools --top 30   # self/total par fonction et par source
 node tests/perf/ab.mjs --a /arbre/A --b /arbre/B --only a_stream_code --n 3 --label ab-x   # puis A et B permutés

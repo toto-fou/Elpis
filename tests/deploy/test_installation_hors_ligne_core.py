@@ -433,6 +433,24 @@ def _faux_node(depot: Path) -> Path:
     return node
 
 
+# Offline interface: web/ of the package replaces apps/frontend/dist at once; the frontend/ folder left by an older layout is not read.
+def test_web_from_the_package_lands_in_apps_frontend_dist(depot, tmp_path):
+    paquet = tmp_path / "paquet"
+    (paquet / "web/.vite").mkdir(parents=True)
+    (paquet / "web/.vite/manifest.json").write_text('{"new": true}', encoding="utf-8")
+    (depot / "apps/frontend/dist/.vite").mkdir(parents=True)
+    (depot / "apps/frontend/dist/.vite/manifest.json").write_text('{"old": true}', encoding="utf-8")
+    (depot / "frontend/dist").mkdir(parents=True)
+    (depot / "frontend/dist/left.js").write_text("old layout", encoding="utf-8")
+    r = _installer(depot, "web", "--offline", str(paquet))
+    assert r.returncode == 0, r.stderr
+    assert "Frontend installé depuis le paquet hors ligne (apps/frontend/dist)." in r.stdout
+    assert (depot / "apps/frontend/dist/.vite/manifest.json").read_text(encoding="utf-8") == '{"new": true}'
+    assert sorted(p.name for p in (depot / "apps/frontend").iterdir()) == ["dist"]
+    assert (depot / "frontend/dist/left.js").read_text(encoding="utf-8") == "old layout"
+    assert _restes(depot) == []
+
+
 def test_hote_installe_depuis_le_paquet_verifie_et_idempotent(depot, tmp_path):
     node = _faux_node(depot)
     paquet = tmp_path / "paquet"

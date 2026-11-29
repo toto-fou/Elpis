@@ -39,8 +39,8 @@ globalThis.URL.revokeObjectURL = function () {};
 globalThis.FormData = function () { this.append = function () {}; };
 globalThis.document = { hidden: false, addEventListener() {}, removeEventListener() {}, getElementById() { return null; } };
 
-const { createVoicePlayer } = require('../../frontend/src/features/voice/lecture.ts');
-const { creerVoix } = require('../../frontend/src/features/voice/voix.ts');
+const { createVoicePlayer } = require('../../apps/frontend/src/features/voice/lecture.ts');
+const { creerVoix } = require('../../apps/frontend/src/features/voice/voix.ts');
 
 const attends = (ms) => new Promise((r) => setTimeout(r, ms || 0));
 

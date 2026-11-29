@@ -114,7 +114,7 @@ try {
        activeCount === 1 && activeSid === 't_b', `${activeCount} actif(s), sid=${activeSid}`);
 
     // 6. Garde anti-dérive : le panneau des terminaux (SFC) utilise bien ces classes.
-    const html = fs.readFileSync(new URL('../../frontend/src/components/editor/PanneauTerminal.vue', import.meta.url), 'utf8');
+    const html = fs.readFileSync(new URL('../../apps/frontend/src/components/editor/PanneauTerminal.vue', import.meta.url), 'utf8');
     ok('PanneauTerminal.vue utilise .term-tab / .term-tabstrip',
        html.includes('class="term-tab"') && html.includes('term-tabstrip'));
     ok('PanneauTerminal.vue rend la pastille d\'état par onglet',

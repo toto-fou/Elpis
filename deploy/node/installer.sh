@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT
-# deploy/node/installer.sh — installe le runtime Node.js (archive officielle sans npm, empreinte figée) dans node/, le bundle du core dans apps/core/dist, celui de l'hôte d'outils dans apps/toolhost/dist, le frontend construit dans frontend/dist et le bundle du service navigateur dans services/browser/dist, sans réseau avec --offline.
+# deploy/node/installer.sh — installe le runtime Node.js (archive officielle sans npm, empreinte figée) dans node/, le bundle du core dans apps/core/dist, celui de l'hôte d'outils dans apps/toolhost/dist, le frontend construit dans apps/frontend/dist et le bundle du service navigateur dans services/browser/dist, sans réseau avec --offline.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$(readlink -f "$0")")/../.." && pwd)"
@@ -10,7 +10,7 @@ ROOT="$(cd "$(dirname "$(readlink -f "$0")")/../.." && pwd)"
 . "$ROOT/deploy/node/runtime.sh"
 DIST="$ROOT/apps/core/dist"
 DIST_HOTE="$ROOT/apps/toolhost/dist"
-DIST_WEB="$ROOT/frontend/dist"
+DIST_WEB="$ROOT/apps/frontend/dist"
 DIST_NAV="$ROOT/services/browser/dist"
 NETTOYER=()
 NPM_CHEMIN=""
@@ -205,7 +205,7 @@ installer_bundle() {
     ok "$libelle construit ($rel) : $MOTIF"
 }
 
-# installer_web : frontend construit (frontend/dist) depuis web/ du paquet hors ligne, sinon npm run build -w @elpis/web ; remplacé d'un coup.
+# installer_web : frontend construit (apps/frontend/dist) depuis web/ du paquet hors ligne, sinon npm run build -w @elpis/web ; remplacé d'un coup.
 installer_web() {
     local neuf
     if [ -n "$OFFLINE" ]; then
@@ -217,14 +217,14 @@ installer_web() {
         cp -a "$OFFLINE/web" "$neuf"
         if [ -e "$DIST_WEB" ]; then mv "$DIST_WEB" "$DIST_WEB.ancien-$$"; fi
         mv "$neuf" "$DIST_WEB"
-        ok "Frontend installé depuis le paquet hors ligne (frontend/dist)."
+        ok "Frontend installé depuis le paquet hors ligne (apps/frontend/dist)."
         return 0
     fi
     info "Frontend : npm ci puis construction (Vite)…"
     preparer_npm
     construire "Frontend" run build -w @elpis/web || die "Construction du frontend échouée."
-    [ -f "$DIST_WEB/.vite/manifest.json" ] || die "Frontend construit sans manifeste (frontend/dist/.vite/manifest.json)."
-    ok "Frontend construit (frontend/dist)."
+    [ -f "$DIST_WEB/.vite/manifest.json" ] || die "Frontend construit sans manifeste (apps/frontend/dist/.vite/manifest.json)."
+    ok "Frontend construit (apps/frontend/dist)."
 }
 
 installer_core() { installer_bundle "Core" "$DIST" core bundle_sain @elpis/core "au core Node"; }

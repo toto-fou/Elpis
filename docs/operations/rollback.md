@@ -62,7 +62,7 @@ python-final`, on the connected machine), as for an offline upgrade, then run
 `./install.sh --offline <python-final package>` and
 `sudo ./elpis service install`.
 
-`node/`, `apps/core/dist`, `apps/toolhost/dist` and `frontend/dist` stay on
+`node/`, `apps/core/dist`, `apps/toolhost/dist` and `apps/frontend/dist` stay on
 disk, with no effect on the Python version's `./elpis`. The `dist` folders are
 ignored by git; `node/` is not in `python-final`: `git status` shows it
 untracked (`?? node/`), with no consequence (`./elpis upgrade` looks only at

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/web/statiques.ts — `/static/*` : fichiers de `frontend/`, build Vite haché et URL à la version du fichier immuables, autres JS/CSS/HTML revalidés, texte compressé (brotli, gzip). */
+/** apps/core/src/web/statiques.ts — `/static/*` : fichiers de `apps/frontend/`, build Vite haché et URL à la version du fichier immuables, autres JS/CSS/HTML revalidés, texte compressé (brotli, gzip). */
 import { createHash } from "node:crypto";
 import { existsSync, realpathSync } from "node:fs";
 import type { Stats } from "node:fs";
@@ -118,7 +118,7 @@ function repondre(
     .send(corps ?? r.stream);
 }
 
-/** Le chemin brut (encodé) part à `send`, qui le décode une seule fois ; un lien qui sort de `frontend/` est refusé comme sous Starlette ; texte compressé selon `Accept-Encoding` (variante du build, sinon en mémoire), jamais une plage. */
+/** Le chemin brut (encodé) part à `send`, qui le décode une seule fois ; un lien qui sort de `apps/frontend/` est refusé comme sous Starlette ; texte compressé selon `Accept-Encoding` (variante du build, sinon en mémoire), jamais une plage. */
 export function servirStatique(frontend: string, prefixe = "/static") {
   const racineReelle = realpathSync(frontend);
   const variantes = new VariantesEnMemoire();
@@ -132,7 +132,7 @@ export function servirStatique(frontend: string, prefixe = "/static") {
     etag: true,
     lastModified: true,
   } as const;
-  /** Chemin relatif servi (sans le suffixe d'une variante) ; `null` hors de `frontend/` par un lien ou jamais servi. */
+  /** Chemin relatif servi (sans le suffixe d'une variante) ; `null` hors de `apps/frontend/` par un lien ou jamais servi. */
   const servi = (absolu: string, suffixe = ""): string | null => {
     const reel = bestEffort("[web] static path resolution", () => realpathSync(absolu), MISSING_FILE);
     if (reel === undefined) return null;

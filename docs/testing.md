@@ -6,7 +6,7 @@ releases ship without it.
 | Path                                              | Runner                                                                                                                  |
 | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
 | `apps/*/test/`, `packages/*/test/`, `tools/test/` | Vitest, one Node project per workspace, named after its folder (`core`, `toolhost`, `commun`, …, `tools`)               |
-| `frontend/test/`                                  | Vitest, project `web` (happy-dom), `frontend/vitest.config.mts`                                                         |
+| `apps/frontend/test/`                                  | Vitest, project `web` (happy-dom), `apps/frontend/vitest.config.mts`                                                         |
 | `services/browser/test/`                           | `node --test` (TypeScript run by Node's type stripping)                                                                 |
 | `tests/`                                          | pytest (`pytest.ini`): deployment scripts, sandbox and desktop agents, Office worker, RAG app, legacy frontend JS units |
 | `tests/goldens/`, `migration-kit/`                | stream goldens, route inventory and frozen-vector notes read by the tests                                               |
@@ -107,7 +107,7 @@ for a scenario that declares a chain of actions through `max`), 120 KB per clip,
 3 MB for the folder. It needs the core and the frontend built, the Chromium
 headless shell and `ffmpeg`/`ffprobe` with `libvpx-vp9`. Re-record after a change
 of the interface a clip shows; a clip is referenced from the guide by a paragraph
-holding only its link, and `frontend/test/settings/aide-rendu.test.ts` checks
+holding only its link, and `apps/frontend/test/settings/aide-rendu.test.ts` checks
 that guide and folder agree.
 
 ## Python

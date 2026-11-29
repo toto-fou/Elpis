@@ -4,7 +4,7 @@
 //
 // Il sert une page minimale qui charge la VRAIE feuille de style de l'app
 // (/static/css/style.css) et rend le MÊME balisage que
-// frontend/src/components/editor/PanneauTerminal.vue : classes .term-tabstrip / .term-tab /
+// apps/frontend/src/components/editor/PanneauTerminal.vue : classes .term-tabstrip / .term-tab /
 // .term-tab-dot / .term-tab-close, posées sur une surface de la couleur du
 // panneau terminal. On vérifie ainsi la géométrie réelle produite par le CSS
 // (raccords à rayon inversé, fusion de l'onglet actif avec la surface) sans
@@ -15,7 +15,7 @@ import http from 'http';
 import fs from 'fs';
 import path from 'path';
 
-const ROOT = decodeURIComponent(new URL('../../frontend', import.meta.url).pathname);
+const ROOT = decodeURIComponent(new URL('../../apps/frontend', import.meta.url).pathname);
 const PORT = Number(process.env.PERF_PORT || 8931);
 const MIME = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html',
                '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.ttf': 'font/ttf' };

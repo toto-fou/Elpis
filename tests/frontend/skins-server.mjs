@@ -11,7 +11,7 @@ import fs from 'fs';
 import path from 'path';
 import { appliquerEntrees } from './lib/entrees.mjs';
 
-const ROOT = decodeURIComponent(new URL('../../frontend', import.meta.url).pathname);
+const ROOT = decodeURIComponent(new URL('../../apps/frontend', import.meta.url).pathname);
 const PORT = Number(process.env.PERF_PORT || 8911);
 const MIME = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html',
                '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2',
@@ -46,7 +46,7 @@ function readBody(req) {
 const STATE = { skin: '', dark_mode: false };
 
 // ── Registre des skins (2026-09-28) : GET /api/skins sert les intégrés du
-// manifeste frontend/css/skins/skins.json (TOUS activés ici, Kiki compris :
+// manifeste apps/frontend/css/skins/skins.json (TOUS activés ici, Kiki compris :
 // le verify parcourt la matrice complète) + un skin IMPORTÉ simulé, dont la
 // feuille est générée comme le ferait le serveur.
 const BUILTINS = JSON.parse(fs.readFileSync(path.join(ROOT, 'css/skins/skins.json'), 'utf8')).skins

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="frontend/elpis-256.png" alt="Logo d'Elpis" width="128">
+  <img src="apps/frontend/elpis-256.png" alt="Logo d'Elpis" width="128">
 </p>
 
 <h1 align="center">Elpis</h1>
@@ -163,7 +163,7 @@ l'application :
   somme SHA-256 (figée dans `deploy/node/node.env`) et gardée sans npm, npx ni
   corepack ;
 - les bundles du core (`apps/core/dist`), de l'hôte d'outils
-  (`apps/toolhost/dist`) et de l'interface (`frontend/dist`), construits par
+  (`apps/toolhost/dist`) et de l'interface (`apps/frontend/dist`), construits par
   `npm ci` puis `npm run build` avec le npm de l'archive, retiré ensuite ;
 - `venv/` : l'environnement Python du RAG, du moteur Office et de la
   configuration (`requirements-rag.txt`) ;

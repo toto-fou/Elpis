@@ -3,15 +3,15 @@
 Elpis's visual system: tokens, themes, typography, components and rules.
 The intentions (audience, tone, principles) are in [PRODUCT.md](PRODUCT.md); this
 document describes how the interface applies them, based on the code
-(`frontend/css/style.css`, `frontend/css/skins/`, `frontend/src/features/settings/apparence.ts`).
+(`apps/frontend/css/style.css`, `apps/frontend/css/skins/`, `apps/frontend/src/features/settings/apparence.ts`).
 
 ## At a glance
 
 - **Vite build**: Vue 3 and TypeScript, components as SFCs compiled by Vite
-  (`frontend/dist`); the stylesheets in `frontend/css/` are served as is.
+  (`apps/frontend/dist`); the stylesheets in `apps/frontend/css/` are served as is.
 - **Everything goes through tokens** (CSS variables) defined in `style.css` (`tokens.css`). A
   theme only redefines tokens; so does dark mode.
-- **Precompiled Tailwind** (`frontend/css/style.tailwind.css`, generated); the
+- **Precompiled Tailwind** (`apps/frontend/css/style.tailwind.css`, generated); the
   common color utilities are **re-mapped to tokens**: writing
   `bg-white` or `text-slate-700` follows the theme and dark mode.
 - **A single accent** (blue in the Slate theme); status colors only signal
@@ -48,11 +48,11 @@ grays on a light surface (≥ 4.5:1). On the dark rail, use
 
 ## Themes and dark mode
 
-Three classes on `<body>`, set by `frontend/src/features/settings/habillage.ts`:
+Three classes on `<body>`, set by `apps/frontend/src/features/settings/habillage.ts`:
 
 | Class | Role |
 |---|---|
-| `elpis-skin-<id>` | the chosen theme (`frontend/css/skins/<id>/skin.css`, plus `editeur.css` for the editor) |
+| `elpis-skin-<id>` | the chosen theme (`apps/frontend/css/skins/<id>/skin.css`, plus `editeur.css` for the editor) |
 | `elpis-app-dark` | dark mode (a block of neutral tokens + the themes' dark variants) |
 | `elpis-dark-surface` | marker "the base surface is dark": dark mode **or** a dark-based theme (`darkBase`, e.g. Emerald); all the light-on-dark re-mappings depend on it |
 
@@ -93,21 +93,21 @@ as a bundled theme: the stylesheet loads after `style.css`.
 of underlined tabs above the content (`sections` in `features/settings/rail.ts`);
 the last open section is remembered and the rail search leads to it.
 
-Adding a theme: a file `frontend/css/skins/<id>/skin.css` that redefines the
+Adding a theme: a file `apps/frontend/css/skins/<id>/skin.css` that redefines the
 tokens under `body.elpis-skin-<id>` (and `.elpis-app-dark` for dark), an
-entry in the registry `frontend/css/skins/skins.json` (served by `/api/skins`), its `<link data-habillage="<id>">`
+entry in the registry `apps/frontend/css/skins/skins.json` (served by `/api/skins`), its `<link data-habillage="<id>">`
 (and that of its `polices.css`, with a preload of its text font) in the inert `<template id="elpis-habillages">`
 of `index.html` and `admin.html`, after `style.css`. Only the active theme's sheets are loaded: before the
 first paint for the last appearance remembered by the browser (the `@habillage` script), on demand and before
 the class switch otherwise. For its editor, a file
-`frontend/css/skins/<id>/editeur.css`: no `<link>`, the frontend links it
+`apps/frontend/css/skins/<id>/editeur.css`: no `<link>`, the frontend links it
 on demand. Fonts stay local (no download: the application must
 work offline).
 
 **Skin-linked editor.** A skin is a folder: `skin.css` for the application, and
 `editeur.css`, optional, for the editor. Its presence is enough: without it, the editor
 stays classic, as with a personal skin (tokens only). The account chooses
-*Follow skin* (default) or *Classic*. The base `frontend/css/editeur.css` re-maps
+*Follow skin* (default) or *Classic*. The base `apps/frontend/css/editeur.css` re-maps
 the classic components to `--ed-*` tokens; `editeur.css` sets them, under
 `.ed2--encre` and `.ed2--papier` (the editor's "Dark theme"):
 
@@ -126,7 +126,7 @@ the classic components to `--ed-*` tokens; `editeur.css` sets them, under
 An `editeur.css` changes the appearance (colors, radii, fonts, active tab
 shape, active row marker), never the position of elements or their
 behavior. The contrast of the bundled skins is tested
-(`frontend/test/css/contraste-editeur.test.ts`): text 4.5:1, icons 3:1.
+(`apps/frontend/test/css/contraste-editeur.test.ts`): text 4.5:1, icons 3:1.
 
 ## Typography
 

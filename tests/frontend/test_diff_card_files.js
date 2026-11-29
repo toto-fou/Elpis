@@ -3,7 +3,7 @@
 //  tests/frontend/test_diff_card_files.js
 //  Lancer : node tests/frontend/test_diff_card_files.js
 //
-//  Cible : frontend/src/features/chat/message/fichiers-modifies.ts — « un diff dans tous les cas »
+//  Cible : apps/frontend/src/features/chat/message/fichiers-modifies.ts — « un diff dans tous les cas »
 //  (2026-09-26). Les lignes viennent de ``msg.files_changed`` (fichiers
 //  décrits par le serveur, versions relues dans l'historique de session) :
 //    * fusion par tour (avant du premier outil, après du dernier) ;
@@ -133,7 +133,7 @@ t('repli : anciens messages à instantané éditeur, sans doublon avec files_cha
 });
 
 t('gabarit : carte seulement éditeur désactivé ET fichiers modifiés (2026-09-27)', () => {
-    const lire = (r) => require('fs').readFileSync(require('path').join(__dirname, '../../frontend', r), 'utf8');
+    const lire = (r) => require('fs').readFileSync(require('path').join(__dirname, '../../apps/frontend', r), 'utf8');
     // La carte vit dans le composant FichiersModifies (domaine injecté ``fil``/``liste``, page/domaines.ts).
     const sfc = lire('src/components/chat/message/FichiersModifies.vue').replace(/\b(?:ctx|fil|liste)\./g, '');
     assert.ok(sfc.includes('!entry.msg.isStreaming && !isDiffEditorEnabled() && hasDiffFiles(entry.msg)'));

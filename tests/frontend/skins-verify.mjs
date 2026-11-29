@@ -35,7 +35,7 @@ const ok = (name, cond, extra) => {
 
 // Registre des skins intégrés : le manifeste lu par le serveur (plus de liste
 // recopiée ici — un skin ajouté au manifeste entre dans la matrice).
-const SKINS = JSON.parse(fs.readFileSync(new URL('../../frontend/css/skins/skins.json', import.meta.url), 'utf8'))
+const SKINS = JSON.parse(fs.readFileSync(new URL('../../apps/frontend/css/skins/skins.json', import.meta.url), 'utf8'))
     .skins.map((s) => ({ id: s.id, slug: s.id || 'ardoise', darkBase: !!s.darkBase }));
 
 const { browser, page, errors } = await launch({ reducedMotion: 'reduce' });

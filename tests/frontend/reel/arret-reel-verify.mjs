@@ -13,7 +13,7 @@ const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 const COPIER = '#app button[title="Copier la réponse"]';
 const v = verifications('arret-reel');
 // Gabarit de la page de chat : les sources .vue des composants de page, concaténées.
-const sourcePage = () => { const d = new URL('../../../frontend/src/components/chat/page/', import.meta.url); return fs.readdirSync(d).filter((n) => n.endsWith('.vue')).map((n) => fs.readFileSync(new URL(n, d), 'utf8')).join('\n').replace(/\b(?:comp|mod|conv|ent|img|p)\./g, ''); };
+const sourcePage = () => { const d = new URL('../../../apps/frontend/src/components/chat/page/', import.meta.url); return fs.readdirSync(d).filter((n) => n.endsWith('.vue')).map((n) => fs.readFileSync(new URL(n, d), 'utf8')).join('\n').replace(/\b(?:comp|mod|conv|ent|img|p)\./g, ''); };
 // LLAMA_CONTENT_RESUME_MAX=1 : une seule suite automatique d'une réponse coupée, pour atteindre l'encart en deux appels.
 const core = await demarrerCoreReel({ tokParS: 30, slots: 1, envSup: { LLAMA_CONTENT_RESUME_MAX: '1' } });
 const nav = await lancerNavigateur();

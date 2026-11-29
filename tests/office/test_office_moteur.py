@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""tests/office/test_office_moteur.py — moteur Word / PowerPoint (`office/elpis_office`) sur un espace de fichiers local, sans LibreOffice ni Node."""
+"""tests/office/test_office_moteur.py — moteur Word / PowerPoint (`services/office/elpis_office`) sur un espace de fichiers local, sans LibreOffice ni Node."""
 from __future__ import annotations
 
 import hashlib

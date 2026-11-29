@@ -6,7 +6,7 @@ page does not repeat it. The browser tool has its own page: [browser-tool.md](br
 The tool host (`apps/toolhost`) itself serves the families ported to
 TypeScript (`apps/toolhost/src/mcp/<family>/`, on the MCP server in
 `packages/mcp-tools/src/serveur.ts`): `fs`, `shell`, `git`, `browser`,
-`desktop`, `skill_run`, `office` (Python `office/` engine, launched as a worker
+`desktop`, `skill_run`, `office` (Python `services/office/` engine, launched as a worker
 by the host). The account-bound families
 (`chart`, `memory`, `skill`, `todo`) are served in-process by
 main. The published tool definitions (name, description, schema) are
@@ -202,7 +202,7 @@ AT-SPI). Cycle: `desktop_session` → `desktop_observe` → `desktop_act` →
 - **`office`** (the host's Python worker) — Word and PowerPoint documents **in the sandbox**, seven
   tools by intent (`docx_create` / `docx_read` / `docx_edit`,
   `pptx_create` / `pptx_read` / `pptx_edit`, `office_export`). Stateless
-  `office/elpis_office` engine: each call reads the file through the agent,
+  `services/office/elpis_office` engine: each call reads the file through the agent,
   transforms it in memory (python-docx, python-pptx) and rewrites it with
   `write_file`'s guarded write (editor lock, history); an
   edit only writes if the file has not changed since it was read
@@ -213,7 +213,7 @@ AT-SPI). Cycle: `desktop_session` → `desktop_observe` → `desktop_act` →
   `chart_*` tools: native editable ones (bars, lines, areas, pie, donut,
   radar, scatter, bubbles, histogram), `chart_table` / `chart_kpi` as a table
   or tiles, the others as an ECharts image rendered server-side
-  (`office/elpis_office/echarts_ssr.mts`, Node, which loads `frontend/dist/echarts-ssr.cjs`,
+  (`services/office/elpis_office/echarts_ssr.mts`, Node, which loads `frontend/dist/echarts-ssr.cjs`,
   a bundle built by `frontend/build-ssr.mts` with the chat's theme and formatters)
   then converted to PNG by an isolated LibreOffice (`convertBytes`, `apps/toolhost/src/office/apercu.ts`); without Node or
   LibreOffice, a data table. Images and templates: sandbox paths
@@ -243,7 +243,7 @@ AT-SPI). Cycle: `desktop_session` → `desktop_observe` → `desktop_act` →
   annotations) is added to the family's `<family>.golden.json`. An
   account-bound family is plugged into the core
   (`apps/core/src/tools/mcp/en-processus.ts`).
-- **Office family**: a tool of the `office/elpis_office/` engine (`TOOLS`), its
+- **Office family**: a tool of the `services/office/elpis_office/` engine (`TOOLS`), its
   published definition in `apps/toolhost/src/mcp/office/office.golden.json`; files
   and conversions on the host side, `apps/toolhost/src/mcp/office/`.
 - Optional: a `system_prompts/FRAGMENT_<X>.md` for the capability

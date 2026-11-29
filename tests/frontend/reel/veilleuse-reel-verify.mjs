@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** tests/frontend/reel/veilleuse-reel-verify.mjs — skin Veilleuse contre le core TS réel : polices sous la CSP et seulement si le skin les emploie, un seul champ de nuit, conversation ouverte en ambre, question sans bulle, colonne à la largeur du compte, composeur arrondi aux boutons dans la courbe, lampe de taille fixe, code lisible, petits écrans, console. */
-// Recette : ELPIS_NODE_MODULES=…/browser-service/node_modules node tests/frontend/reel/veilleuse-reel-verify.mjs
+// Recette : ELPIS_NODE_MODULES=…/services/browser/node_modules node tests/frontend/reel/veilleuse-reel-verify.mjs
 import { demarrerCoreReel, lancerNavigateur, contexteConnecte, attendreMontage, verifications, Client } from '../lib/core-reel.mjs';
 
 const v = verifications('veilleuse-reel');

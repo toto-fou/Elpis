@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** tests/frontend/reel/run-all.mjs — rejoue tous les parcours `*-reel-verify.mjs` contre le core TS réel, en série, et résume */
-// Usage : ELPIS_NODE_MODULES=…/browser-service/node_modules [ELPIS_CHROMIUM=…] node tests/frontend/reel/run-all.mjs [filtre]
+// Usage : ELPIS_NODE_MODULES=…/services/browser/node_modules [ELPIS_CHROMIUM=…] node tests/frontend/reel/run-all.mjs [filtre]
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';

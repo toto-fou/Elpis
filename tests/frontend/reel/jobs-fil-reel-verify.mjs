@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** tests/frontend/reel/jobs-fil-reel-verify.mjs — tâches de fond dans le fil chronologique contre le core TS réel, agent et hôte d'outils simulés : ligne vivante de la tâche (horloge, échec, arrêt), pied remplacé par « En attente de … » puis « Reprise… », réveil qui continue la même réponse (ni ligne de réveil ni pied intermédiaire, un seul pied à la fin), même rendu après rechargement, réveil désactivé */
-// Recette : ELPIS_NODE_MODULES=…/browser-service/node_modules [ELPIS_CHROMIUM=…] node tests/frontend/reel/jobs-fil-reel-verify.mjs
+// Recette : ELPIS_NODE_MODULES=…/services/browser/node_modules [ELPIS_CHROMIUM=…] node tests/frontend/reel/jobs-fil-reel-verify.mjs
 import { demarrerCoreReel, lancerNavigateur, contexteConnecte, attendreMontage, verifications, apparait, disparait, Client } from '../lib/core-reel.mjs';
 import { demarrerFauxHote, Interne, pendantUnTour, nouveauChat, JETON_SERVICE } from '../lib/jobs-reel.mjs';
 

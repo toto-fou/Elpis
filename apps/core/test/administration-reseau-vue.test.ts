@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/administration-reseau-vue.test.ts — la vue réseau de la console (frontend/src/features/admin/reseau-vue.ts) suit @elpis/sandbox et le script de démarrage : constantes, plages refusées, sandbox durcie, règles posées égales ligne à ligne à celles que sandbox-agent/demarrage.sh passe à de faux iptables, résolveurs (`--dns`) et noms épinglés (`--add-host`) du vrai `buildRunArgs`, pour des profils édités, enregistrés (`profilsAssainis`) puis relus comme le serveur. */
+/** apps/core/test/administration-reseau-vue.test.ts — la vue réseau de la console (frontend/src/features/admin/reseau-vue.ts) suit @elpis/sandbox et le script de démarrage : constantes, plages refusées, sandbox durcie, règles posées égales ligne à ligne à celles que services/sandbox-agent/demarrage.sh passe à de faux iptables, résolveurs (`--dns`) et noms épinglés (`--add-host`) du vrai `buildRunArgs`, pour des profils édités, enregistrés (`profilsAssainis`) puis relus comme le serveur. */
 import { spawnSync } from "node:child_process";
 import { chmodSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -26,7 +26,7 @@ import { executorsSection } from "@elpis/sandbox/test";
 import { DNS_DE_GARDE } from "../../../packages/sandbox/src/reseau";
 import { dossierTemporaire, FauxCli } from "../../../packages/sandbox/test/aides";
 
-const SCRIPT = new URL("../../../sandbox-agent/demarrage.sh", import.meta.url);
+const SCRIPT = new URL("../../../services/sandbox-agent/demarrage.sh", import.meta.url);
 
 const ip = (texte: string): AdresseIp => {
   const a = adresseIpOuNul(texte);

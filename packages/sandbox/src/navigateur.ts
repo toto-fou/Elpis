@@ -54,14 +54,14 @@ function dossier(p: string): string | null {
   }
 }
 
-/** Sources des montages : `browser-service/` du dépôt et ses modules (résolus), runtime Node de l'installation, cache Playwright. */
+/** Sources des montages : `services/browser/` du dépôt et ses modules (résolus), runtime Node de l'installation, cache Playwright. */
 export function sourcesNavigateur(): {
   service: string | null;
   modules: string | null;
   node: string | null;
   playwright: string | null;
 } {
-  const service = dossier(reglagesNavigateurBac.service ?? pyJoin(racineDepot(), "browser-service"));
+  const service = dossier(reglagesNavigateurBac.service ?? pyJoin(racineDepot(), "services/browser"));
   const modules = service === null ? null : dossier(pyJoin(service, "node_modules"));
   const node =
     dossier(reglagesNavigateurBac.node ?? pyJoin(config.PROJECT_ROOT, "node")) ??

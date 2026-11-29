@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** tests/frontend/reel/flux-outils-reel-verify.mjs — routage du flux d'un tour à outils contre le core TS réel, observé à chaque barrière du faux moteur : narration avant l'appel, bascule en ligne live, worklog figé, réponse finale, Stop pendant la réponse finale ; outil lent d'un serveur MCP visible pendant son exécution */
-// Recette : ELPIS_NODE_MODULES=…/browser-service/node_modules [ELPIS_CHROMIUM=/opt/pw-browsers/chromium] node tests/frontend/reel/flux-outils-reel-verify.mjs
+// Recette : ELPIS_NODE_MODULES=…/services/browser/node_modules [ELPIS_CHROMIUM=/opt/pw-browsers/chromium] node tests/frontend/reel/flux-outils-reel-verify.mjs
 import { demarrerCoreReel, lancerNavigateur, contexteConnecte, attendreMontage, verifications, Client, messagesFixture } from '../lib/core-reel.mjs';
 import { jetons } from '../lib/faux-llm.mjs';
 import { demarrerFauxMcp } from '../lib/faux-mcp.mjs';

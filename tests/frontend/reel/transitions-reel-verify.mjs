@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** tests/frontend/reel/transitions-reel-verify.mjs — transitions des menus contre le core TS réel, sous le skin par défaut, Veilleuse et Terminal : menu « + » du composeur et menu de la conversation entrent et sortent en animation ; la préférence « mouvement réduit » les réduit à un fondu d'opacité de 150 ms au plus, sans déplacement ni changement de taille (toutes les transitions nommées sondées), sans avertissement Vue */
-// Recette : ELPIS_NODE_MODULES=…/browser-service/node_modules [ELPIS_CHROMIUM=/opt/pw-browsers/chromium] node tests/frontend/reel/transitions-reel-verify.mjs
+// Recette : ELPIS_NODE_MODULES=…/services/browser/node_modules [ELPIS_CHROMIUM=/opt/pw-browsers/chromium] node tests/frontend/reel/transitions-reel-verify.mjs
 import { demarrerCoreReel, lancerNavigateur, contexteConnecte, attendreMontage, verifications, Client } from '../lib/core-reel.mjs';
 
 // Enregistre les classes *-enter-active / *-leave-active posées par les <Transition>.

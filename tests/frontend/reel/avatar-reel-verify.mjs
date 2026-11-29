@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** tests/frontend/reel/avatar-reel-verify.mjs — recadrage et avatars contre le core TS réel : photo de profil recadrée (zoom, déplacement, Échap) envoyée en 512 × 512, logo de la console recadré puis enregistré, avatar de l'assistant = logo de l'application (bulles, panneau, Paramètres sans icône ni image d'assistant) */
-// Recette : ELPIS_NODE_MODULES=…/browser-service/node_modules [ELPIS_CHROMIUM=/opt/pw-browsers/chromium] node tests/frontend/reel/avatar-reel-verify.mjs
+// Recette : ELPIS_NODE_MODULES=…/services/browser/node_modules [ELPIS_CHROMIUM=/opt/pw-browsers/chromium] node tests/frontend/reel/avatar-reel-verify.mjs
 import fs from 'node:fs';
 import path from 'node:path';
 import { demarrerCoreReel, lancerNavigateur, contexteConnecte, attendreMontage, apparait, disparait, verifications, Client } from '../lib/core-reel.mjs';

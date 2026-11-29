@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** tests/frontend/reel/profils-moteurs-reel-verify.mjs — profils de moteur contre le core TS réel : moteur intégré vLLM puis SGLang (faux serveurs fidèles), choix du modèle dans le chat (menu du modèle : pas de chargement, jauge KV, contexte), console (type, clé masquée, Capacités, « Tester », conseils), connecteur SGLang */
-// Recette : ELPIS_NODE_MODULES=…/browser-service/node_modules PLAYWRIGHT_BROWSERS_PATH=… ELPIS_FRONT_BUILD=0 node tests/frontend/reel/profils-moteurs-reel-verify.mjs [dossier-captures]
+// Recette : ELPIS_NODE_MODULES=…/services/browser/node_modules PLAYWRIGHT_BROWSERS_PATH=… ELPIS_FRONT_BUILD=0 node tests/frontend/reel/profils-moteurs-reel-verify.mjs [dossier-captures]
 import path from 'node:path';
 
 import { demarrerCoreReel, lancerNavigateur, contexteConnecte, attendreMontage, verifications, Client, apparait } from '../lib/core-reel.mjs';

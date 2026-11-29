@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/sandbox/test/demarrage.test.ts — sandbox-agent/demarrage.sh joué avec `sh` sur une copie dont le PATH et le fichier IPv6 visent des faux : iptables, ip6tables, iptables-restore (stdin gardé) et setpriv notent leurs arguments. */
+/** packages/sandbox/test/demarrage.test.ts — services/sandbox-agent/demarrage.sh joué avec `sh` sur une copie dont le PATH et le fichier IPv6 visent des faux : iptables, ip6tables, iptables-restore (stdin gardé) et setpriv notent leurs arguments. */
 import { spawnSync } from "node:child_process";
 import { chmodSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { dossierTemporaire } from "./aides";
 
-const SCRIPT = new URL("../../../sandbox-agent/demarrage.sh", import.meta.url);
+const SCRIPT = new URL("../../../services/sandbox-agent/demarrage.sh", import.meta.url);
 const SETPRIV =
   "setpriv --reuid=10001 --regid=10001 --clear-groups --bounding-set=-net_admin -- /bin/sh -c " +
   'mkdir -p /work/.python-user /work/.local/bin /work/.npm-global 2>/dev/null; exec "$@" >/dev/null 2>&1 demarrage sleep infinity';

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/mcp/office/famille.ts — famille `office` servie par l'hôte : 7 outils Word et PowerPoint sur les définitions du golden, moteur Python (`office/elpis_office`) en worker, fichiers, graphiques et conversions faits par l'hôte. */
+/** apps/toolhost/src/mcp/office/famille.ts — famille `office` servie par l'hôte : 7 outils Word et PowerPoint sur les définitions du golden, moteur Python (`services/office/elpis_office`) en worker, fichiers, graphiques et conversions faits par l'hôte. */
 import { existsSync } from "node:fs";
 import path from "node:path";
 
@@ -40,7 +40,7 @@ export async function arreterWorkerOffice(): Promise<void> {
 }
 
 function scriptRendu(): string {
-  return path.join(racineDepot(), "office", "elpis_office", "echarts_ssr.mts");
+  return path.join(racineDepot(), "services/office", "elpis_office", "echarts_ssr.mts");
 }
 
 function traiterOffice(nom: string, journal: Journal) {

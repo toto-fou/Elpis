@@ -415,7 +415,7 @@ def test_doctor_verifie_l_empreinte_du_runtime(racine, cas):
 
 def test_status_sans_service_navigateur_sur_l_hote(racine, tmp_path):
     """Le navigateur ne tourne que dans les sandboxes : status ne liste plus de service browser, même installé."""
-    (racine / "browser-service/node_modules").mkdir(parents=True)
+    (racine / "services/browser/node_modules").mkdir(parents=True)
     (racine / "node/bin").mkdir(parents=True)
     _executable(racine / "node/bin/node", '#!/bin/sh\n[ "$1" = -v ] && echo v24.21.0\n')
     outils = tmp_path / "outils"
@@ -436,7 +436,7 @@ def test_logs_browser_demande_le_compte(racine):
 
 def test_doctor_navigateur_dans_la_sandbox_seulement(racine):
     """browser.mode ancien ignoré : contrôles de la sandbox (autorité du relais…), plus aucun du service central."""
-    (racine / "browser-service/node_modules").mkdir(parents=True)
+    (racine / "services/browser/node_modules").mkdir(parents=True)
     (racine / "config.json").write_text('{"browser": {"mode": "central", "sandbox_users": ["bob"]}}', encoding="utf-8")
     r = _elpis(racine, "doctor", node=_faux_node(racine), timeout=300)
     sortie = r.stdout + r.stderr

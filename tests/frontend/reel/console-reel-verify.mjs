@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** tests/frontend/reel/console-reel-verify.mjs — console d'administration contre le core TS réel : navigation (6 entrées, sous-pages, aria-current), vue d'ensemble (RAG injoignable, « Tout tester »), enregistrement par écran écrit dans config.json (Voir, Rétablir, Ctrl+S, garde de sortie, conflit), comptes (création, mot de passe réinitialisé, suppression) */
-// Recette : ELPIS_NODE_MODULES=…/browser-service/node_modules [ELPIS_CHROMIUM=/opt/pw-browsers/chromium] node tests/frontend/reel/console-reel-verify.mjs
+// Recette : ELPIS_NODE_MODULES=…/services/browser/node_modules [ELPIS_CHROMIUM=/opt/pw-browsers/chromium] node tests/frontend/reel/console-reel-verify.mjs
 import fs from 'node:fs';
 import path from 'node:path';
 import { demarrerCoreReel, lancerNavigateur, contexteConnecte, attendreMontage, verifications, Client } from '../lib/core-reel.mjs';

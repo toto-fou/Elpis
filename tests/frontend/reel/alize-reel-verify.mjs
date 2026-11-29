@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** tests/frontend/reel/alize-reel-verify.mjs — skin Alizé contre le core TS réel : polices sous la CSP et seulement si le skin les emploie, feuille flottante, page ouverte fondue dans la feuille, code clair lisible, petits écrans, console. */
-// Recette : ELPIS_NODE_MODULES=…/browser-service/node_modules node tests/frontend/reel/alize-reel-verify.mjs
+// Recette : ELPIS_NODE_MODULES=…/services/browser/node_modules node tests/frontend/reel/alize-reel-verify.mjs
 import { demarrerCoreReel, lancerNavigateur, contexteConnecte, attendreMontage, verifications, Client } from '../lib/core-reel.mjs';
 
 const v = verifications('alize-reel');

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** tests/frontend/reel/changement-flux-reel-verify.mjs — changement de chat pendant un flux, contre le core TS réel : le run continue côté serveur, aucun jeton ne fuit dans l'autre conversation, le retour s'y rattache et la réponse est enregistrée */
-// Recette : ELPIS_NODE_MODULES=…/browser-service/node_modules [ELPIS_CHROMIUM=/opt/pw-browsers/chromium] node tests/frontend/reel/changement-flux-reel-verify.mjs
+// Recette : ELPIS_NODE_MODULES=…/services/browser/node_modules [ELPIS_CHROMIUM=/opt/pw-browsers/chromium] node tests/frontend/reel/changement-flux-reel-verify.mjs
 import { demarrerCoreReel, lancerNavigateur, contexteConnecte, attendreMontage, verifications, Client } from '../lib/core-reel.mjs';
 
 const EN_STREAM = 'button[title="Arrêter la génération"]';

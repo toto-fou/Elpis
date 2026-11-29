@@ -21,7 +21,7 @@ export function dossierTemporaire(prefixe: string): [string, () => void] {
 
 /** Python 3 du système (agent du conteneur, essais croisés) ; `null` : essais sautés. */
 export const PYTHON = pythonDisponible();
-export const SERVEUR_AGENT = path.join(RACINE, "sandbox-agent", "server.py");
+export const SERVEUR_AGENT = path.join(RACINE, "services/sandbox-agent", "server.py");
 
 export function etat(running: boolean): EtatBac {
   return {

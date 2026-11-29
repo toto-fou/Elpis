@@ -79,7 +79,7 @@ Multi-process application:
 |---|---|---|
 | **main** | 8001 | Chat, sandbox, editor, routines, Studio, static files. TypeScript core (`apps/core/dist/main.mjs`), one process, unprivileged account |
 | **admin** | 8002 | Only `/api/admin/*` and the console. Same core, one process, under its own account `elpis-admin` in separated mode (same account as main in single-account mode), never root; see `docs/operations/service-accounts.md` |
-| **toolhost** | 8765 | Host for the local MCP tools (`apps/toolhost`, Node bundle): streamable HTTP `/mcp[/<family>]` and SSE, sandbox and terminal API; Office family through a Python worker (`office/`) |
+| **toolhost** | 8765 | Host for the local MCP tools (`apps/toolhost`, Node bundle): streamable HTTP `/mcp[/<family>]` and SSE, sandbox and terminal API; Office family through a Python worker (`services/office/`) |
 | **llama-server** | 8080 | Local inference engine, standalone |
 | **browser-service** | — (Unix socket in each sandbox) | Node + Playwright (`pw_*` tools), started by the tool host inside each account's sandbox — optional |
 | **rag_app** | 8000 (loopback) | RAG extractor (Python, FastAPI, stateless): structured text, rendered pages, localization, OCR through a vision model; called by the core only |
@@ -92,8 +92,8 @@ The main and admin processes share the **same session secret** (injected by
 
 The core is written in TypeScript (`apps/core/`, shared packages in `packages/`).
 Account-bound tools (memory, tasks, skills, charts) are served
-by main itself. The remaining Python serves the Office engine (**`office/`**, a worker of
-the tool host), the sandbox agent (**`sandbox-agent/`**), the configuration assistant
+by main itself. The remaining Python serves the Office engine (**`services/office/`**, a worker of
+the tool host), the sandbox agent (**`services/sandbox-agent/`**), the configuration assistant
 (**`deploy/`**) and the RAG extractor (**`rag_app/`**).
 
 ---
@@ -114,7 +114,7 @@ the tool host), the sandbox agent (**`sandbox-agent/`**), the configuration assi
 | Charts | Apache ECharts (chat), Chart.js (admin dashboard) — npm packages, loaded on demand |
 | Markdown | Marked + Highlight.js, sanitized by DOMPurify |
 | Icons | Phosphor |
-| Browser | Node (the core's runtime), Playwright, Chromium headless shell (`browser-service`), mounted read-only into each sandbox |
+| Browser | Node (the core's runtime), Playwright, Chromium headless shell (`services/browser`), mounted read-only into each sandbox |
 | Screen control | `desktop-agent` (pywinauto / AT-SPI) |
 | RAG | TS core (collections, permissions, chunking, BM25, embeddings, Qdrant, search, chat tools); Python extractor (pdfplumber, pypdfium2, LibreOffice, OCR through a vision model) in a bubblewrap jail |
 | TLS front end | Caddy + local openssl PKI (10 years) |
@@ -255,10 +255,10 @@ The detailed code map (one paragraph per package) is in
 elpis/
 ├── apps/            # core/ (TS core, main and admin), toolhost/ (TS tool host)
 ├── packages/        # shared TS packages: contracts, db, outils-mcp, navigateur…
-├── office/          # Office engine (Python, elpis_office/): tool host worker
-├── sandbox-agent/   # agent run inside each sandbox container (Python, standard library)
+├── services/office/          # Office engine (Python, elpis_office/): tool host worker
+├── services/sandbox-agent/   # agent run inside each sandbox container (Python, standard library)
 ├── frontend/        # interface (@elpis/web, Vite): src/ (TS, SFC), css/, assets/, index.html and admin.html shells
-├── browser-service/ # browser service (TS, Express + Playwright): src/, routes in src/routes/; bundle dist/main.mjs mounted into each sandbox
+├── services/browser/ # browser service (TS, Express + Playwright): src/, routes in src/routes/; bundle dist/main.mjs mounted into each sandbox
 ├── desktop-agent/   # screen control agent (Windows/Linux)
 ├── rag_app/         # RAG extractor (Python): text, pages, localization, OCR
 ├── system_prompts/  # base, FRAGMENT_*, AGENT_TASK_*…
@@ -305,8 +305,8 @@ An npm workspace at the root (Node 24, strict TypeScript, ESM):
    servers and tool catalog), `bac` and `fichiers` (sandbox agent, access to
    `/work`), `navigateur`, `bureau`, `images`, `skills`, `verrous`, `commun`
    (Python-compatible JSON, errors).
-4. **Remaining Python** — `office/` (Office engine, tool host worker),
-   `sandbox-agent/` (container agent), `rag_app/`, `desktop-agent/`, `deploy/`.
+4. **Remaining Python** — `services/office/` (Office engine, tool host worker),
+   `services/sandbox-agent/` (container agent), `rag_app/`, `desktop-agent/`, `deploy/`.
 
 ---
 
@@ -1796,7 +1796,7 @@ Defined by the admin in `executors.network_profiles`:
 - The console (Sandbox › Network) shows, for the profile being edited, the iptables
   rules a sandbox created now would receive and what its sandboxes reach (graph and
   table), computed in the browser by `frontend/src/features/admin/reseau-vue.ts`:
-  a mirror of `plagesRefusees` and of `sandbox-agent/demarrage.sh`, which
+  a mirror of `plagesRefusees` and of `services/sandbox-agent/demarrage.sh`, which
   `packages/sandbox/test/reseau-vue.test.ts` compares with the real script (rules, `--dns`,
   `--add-host`), so a change to either goes with the mirror. Each verdict is read from
   those rules (first matching rule of the OUTPUT chain, then the policy) for
@@ -2665,7 +2665,7 @@ Inventory of installed dependencies:
 ```bash
 mkdir -p licenses        # output folder of your choice
 pip install pip-licenses && pip-licenses --format=markdown --with-urls > licenses/licenses-python.md
-(cd browser-service && npx license-checker --csv > ../licenses/licenses-node.csv)
+(cd services/browser && npx license-checker --csv > ../../licenses/licenses-node.csv)
 ```
 
 [↑ Contents](#contents)

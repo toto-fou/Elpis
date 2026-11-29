@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/files/agent-frames-schema.ts — one schema per frame the sandbox agent (`sandbox-agent/server.py`) sends back; each is parsed once, where the response is decoded (`parseFrame` in agent.ts). */
+/** apps/toolhost/src/files/agent-frames-schema.ts — one schema per frame the sandbox agent (`services/sandbox-agent/server.py`) sends back; each is parsed once, where the response is decoded (`parseFrame` in agent.ts). */
 import { z } from "zod";
 
 /** A JSON integer as `parseJsonExactInts` yields it: a safe integer, or a `bigint` beyond 2^53 (`mtime_ns`, `ino`, sizes); never rounded. */

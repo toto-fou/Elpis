@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** tests/frontend/reel/terminal-reel-verify.mjs — skin Terminal contre le core TS réel : chasse fixe sous la CSP et seulement si le skin l'emploie, volets à filets et barre d'état, journal aligné à gauche, conversation ouverte en vidéo inverse, ligne de commande en bas, code lisible, petits écrans, console. */
-// Recette : ELPIS_NODE_MODULES=…/browser-service/node_modules node tests/frontend/reel/terminal-reel-verify.mjs
+// Recette : ELPIS_NODE_MODULES=…/services/browser/node_modules node tests/frontend/reel/terminal-reel-verify.mjs
 import { demarrerCoreReel, lancerNavigateur, contexteConnecte, attendreMontage, verifications, Client } from '../lib/core-reel.mjs';
 
 const v = verifications('terminal-reel');

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Boîte à outils du harnais perf : lancement Chromium (via le node_modules du
-// browser-service, recette validée), session CDP, fenêtres de mesure et
+// services/browser, recette validée), session CDP, fenêtres de mesure et
 // agrégation des métriques du collecteur in-page.
 import { createRequire } from 'module';
 import fs from 'fs';
@@ -8,7 +8,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { brancherReleveCsp, poserPolitiqueCsp } from '../../frontend/lib/releve-csp.mjs';
 
-const require = createRequire(process.env.ELPIS_NODE_MODULES ? process.env.ELPIS_NODE_MODULES.replace(/\/?$/, '/') : new URL('../../../browser-service/node_modules/', import.meta.url));
+const require = createRequire(process.env.ELPIS_NODE_MODULES ? process.env.ELPIS_NODE_MODULES.replace(/\/?$/, '/') : new URL('../../../services/browser/node_modules/', import.meta.url));
 const { chromium } = require('playwright');
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));

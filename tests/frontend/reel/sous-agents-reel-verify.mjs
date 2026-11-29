@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** tests/frontend/reel/sous-agents-reel-verify.mjs — sous-agents contre le core TS réel : console › Sandbox › Sous-agents (imposer la lecture seule d'explore, enregistrée dans config.json, relue), page Agents du menu Plus (case Modifier d'explore sous cadenas, fiche d'explore grisée « Imposé », lecture seule d'implement écrite dans custom_agents), cartes de runs persistés : bloc `budget_exhausted` (badge, 95 appels, détails dépliables : fichiers, autre agent en même temps, avertissements de budget) et bloc `partial` arrêté sur budget, run réel de deux sous-agents lancés ensemble (web refusé avant lancement : sa ligne se ferme « indisponible » ; explore sur sa propre ligne, bloc rendu par le core, lecture seule), sans violation CSP */
-// Recette : ELPIS_NODE_MODULES=…/browser-service/node_modules [ELPIS_CHROMIUM=/opt/pw-browsers/chromium] node tests/frontend/reel/sous-agents-reel-verify.mjs
+// Recette : ELPIS_NODE_MODULES=…/services/browser/node_modules [ELPIS_CHROMIUM=/opt/pw-browsers/chromium] node tests/frontend/reel/sous-agents-reel-verify.mjs
 import fs from 'node:fs';
 import path from 'node:path';
 import { demarrerCoreReel, lancerNavigateur, contexteConnecte, attendreMontage, verifications, apparait, disparait, Client } from '../lib/core-reel.mjs';

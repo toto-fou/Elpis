@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** frontend/src/features/admin/reseau-vue.ts — ce que voient les sandboxes d'un profil réseau en cours d'édition : règles que poserait le script de démarrage (miroir de `plagesRefusees` et de sandbox-agent/demarrage.sh, vérifié par packages/sandbox/test/reseau-vue.test.ts), puis le verdict de chaque destination, tiré de ces règles par un évaluateur de la chaîne OUTPUT. */
+/** frontend/src/features/admin/reseau-vue.ts — ce que voient les sandboxes d'un profil réseau en cours d'édition : règles que poserait le script de démarrage (miroir de `plagesRefusees` et de services/sandbox-agent/demarrage.sh, vérifié par packages/sandbox/test/reseau-vue.test.ts), puis le verdict de chaque destination, tiré de ces règles par un évaluateur de la chaîne OUTPUT. */
 import { pluriel } from "./formats";
 
 /** Protection « métadonnées » (`PLAGES_METADONNEES` de @elpis/sandbox). */

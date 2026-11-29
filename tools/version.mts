@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 const RACINE = fileURLToPath(new URL("..", import.meta.url));
 const FORME = /^\d+\.\d+\.\d+$/;
 const NOMBRE = String.raw`(\d+\.\d+\.\d+)`;
-const VERROUS = ["package-lock.json", "browser-service/package-lock.json", "tools/demo/package-lock.json"];
+const VERROUS = ["package-lock.json", "services/browser/package-lock.json", "tools/demo/package-lock.json"];
 /** Fichiers hors npm qui portent la version : un seul motif chacun, capture = la version. */
 const TEXTES: readonly (readonly [string, RegExp])[] = [
   ["pyproject.toml", new RegExp(String.raw`^version = "${NOMBRE}"$`, "m")],
@@ -25,7 +25,7 @@ const lire = (f: string): string => readFileSync(join(RACINE, f), "utf8");
 const ecrire = (f: string, s: string): void => writeFileSync(join(RACINE, f), s);
 
 /** The package.json files that carry the version: the root and the two projects outside the workspaces; internal packages stay at 0.0.0. */
-const PACKAGE_FILES = ["package.json", "browser-service/package.json", "tools/demo/package.json"];
+const PACKAGE_FILES = ["package.json", "services/browser/package.json", "tools/demo/package.json"];
 
 const normalise = (s: string): string => s.replace(/\r\n/g, "\n");
 type ChangeType = (typeof TYPES)[number];

@@ -68,12 +68,12 @@ def test_canal_rompu_sort_en_code_1():
 
 
 def test_stdout_n_est_pas_le_canal():
-    source = (RACINE / "office/elpis_office/canal.py").read_text(encoding="utf-8")
+    source = (RACINE / "services/office/elpis_office/canal.py").read_text(encoding="utf-8")
     assert "dup2" not in source and canal.FD_PROTOCOLE == 3
 
 
 def _worker(code: str, *args: str, pass_fds=(), stdin=subprocess.DEVNULL) -> subprocess.CompletedProcess:
-    env = {**os.environ, "PYTHONPATH": str(RACINE / "office"), "PYTHONDONTWRITEBYTECODE": "1"}
+    env = {**os.environ, "PYTHONPATH": str(RACINE / "services/office"), "PYTHONDONTWRITEBYTECODE": "1"}
     return subprocess.run([sys.executable, "-c", code, *args], env=env, stdin=stdin, capture_output=True,
                           pass_fds=pass_fds, timeout=60)
 
@@ -84,7 +84,7 @@ def test_sans_descripteur_3_le_worker_sort_en_code_2():
 
 
 def test_python_m_elpis_office_sans_descripteur_3_sort_en_code_2():
-    env = {**os.environ, "PYTHONPATH": str(RACINE / "office"), "PYTHONDONTWRITEBYTECODE": "1"}
+    env = {**os.environ, "PYTHONPATH": str(RACINE / "services/office"), "PYTHONDONTWRITEBYTECODE": "1"}
     r = subprocess.run([sys.executable, "-m", "elpis_office"], env=env, stdin=subprocess.DEVNULL,
                        capture_output=True, timeout=60)
     assert r.returncode == 2

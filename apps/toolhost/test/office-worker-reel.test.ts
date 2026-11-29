@@ -13,7 +13,7 @@ import { CanalOffice, RefusRappel } from "../src/mcp/office/worker";
 import type { Rappels } from "../src/mcp/office/worker";
 
 const PYTHON = process.env["ELPIS_OFFICE_PYTHON"] || interpreteurPython();
-const OFFICE = path.resolve(import.meta.dirname, "..", "..", "..", "office");
+const OFFICE = path.resolve(import.meta.dirname, "..", "..", "..", "services", "office");
 const PRET =
   spawnSync(PYTHON, ["-c", "import docx, pptx, lxml, markdown_it, PIL, pydantic"], { timeout: 30_000 })
     .status === 0;

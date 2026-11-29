@@ -2150,37 +2150,37 @@
       "count": 1
     }
   },
-  "browser-service/src/routes/page.ts": {
+  "services/browser/src/routes/page.ts": {
     "elpis/no-python-shim": {
       "count": 1
     }
   },
-  "browser-service/test/actions_elements.integration.test.ts": {
+  "services/browser/test/actions_elements.integration.test.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "browser-service/test/aides/service.ts": {
+  "services/browser/test/aides/service.ts": {
     "elpis/no-silent-failure": {
       "count": 3
     }
   },
-  "browser-service/test/result_util.test.ts": {
+  "services/browser/test/result_util.test.ts": {
     "elpis/no-python-shim": {
       "count": 1
     }
   },
-  "browser-service/test/securite-valeurs-mot-de-passe.integration.test.ts": {
+  "services/browser/test/securite-valeurs-mot-de-passe.integration.test.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "browser-service/test/session_navigation.integration.test.ts": {
+  "services/browser/test/session_navigation.integration.test.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "browser-service/test/session_securisee.integration.test.ts": {
+  "services/browser/test/session_securisee.integration.test.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }

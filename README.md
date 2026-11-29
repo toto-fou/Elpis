@@ -77,7 +77,7 @@ flowchart LR
 
 main and admin are two processes of the same TypeScript core (Node.js 24,
 Fastify); `toolhost` is the tool host, also in TypeScript. Still in Python:
-the RAG extractor (document parsing), the Office engine (`office/`, a worker
+the RAG extractor (document parsing), the Office engine (`services/office/`, a worker
 started by the tool host), the agent running inside each sandbox and the
 installation wizard. Details: [ARCHITECTURE.md](ARCHITECTURE.md).
 
@@ -170,8 +170,8 @@ account:
   `npm ci` then `npm run build` using the archive's npm, removed afterwards;
 - `venv/`: the Python environment for the RAG, the Office engine and the
   configuration (`requirements-rag.txt`);
-- the browser service (`browser-service/`: `npm ci`, its bundle
-  `browser-service/dist`, and the Chromium headless shell through
+- the browser service (`services/browser/`: `npm ci`, its bundle
+  `services/browser/dist`, and the Chromium headless shell through
   Playwright), which runs inside each sandbox, Qdrant (official binary, checksum
   verified), the sandbox Docker image, then the database and the
   configuration.

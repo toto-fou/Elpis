@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** tests/frontend/reel/onglets-reel-verify.mjs — démarrage et onglets contre le core TS réel : connexion appliquée une fois (un flux système, aucune requête en double ni fausse reconnexion), huit onglets chargés en HTTP/1.1 avec un seul flux système partagé, notification reçue dans chacun, reprise à la fermeture du meneur */
-// Recette : ELPIS_NODE_MODULES=…/browser-service/node_modules [ELPIS_CHROMIUM=/opt/pw-browsers/chromium] node tests/frontend/reel/onglets-reel-verify.mjs
+// Recette : ELPIS_NODE_MODULES=…/services/browser/node_modules [ELPIS_CHROMIUM=/opt/pw-browsers/chromium] node tests/frontend/reel/onglets-reel-verify.mjs
 import { demarrerCoreReel, lancerNavigateur, attendreMontage, verifications, contexteConnecte, Client } from '../lib/core-reel.mjs';
 
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));

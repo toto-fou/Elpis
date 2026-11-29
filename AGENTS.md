@@ -12,7 +12,7 @@ memory, skills), code editor on a per-user Docker sandbox,
 routines, built-in RAG (document collections), admin console. Core (main, admin) and tool
 host in TypeScript (Node 24, Fastify); interface in TypeScript and Vue 3
 (SFCs compiled by Vite). Still in Python: the RAG extractor (`rag_app/`),
-the Office engine (`office/`, a tool host worker), `desktop-agent/`, the sandbox agent (`sandbox-agent/`) and
+the Office engine (`services/office/`, a tool host worker), `desktop-agent/`, the sandbox agent (`services/sandbox-agent/`) and
 the installation (`deploy/configure.py`, `deploy/wizard.py`). Inference
 `llama-server` (llama.cpp) or any OpenAI-compatible engine. Interface in
 French, documentation in English. MIT license.
@@ -34,7 +34,7 @@ Manual launch (from the root: the server reads `frontend/` relative
 to the current directory):
 
 ```bash
-npm ci && npm ci --prefix browser-service && npm run build               # core, tool host, browser service and frontend bundles (frontend/dist)
+npm ci && npm ci --prefix services/browser && npm run build               # core, tool host, browser service and frontend bundles (frontend/dist)
 ELPIS_RACINE=$PWD node/bin/node apps/toolhost/dist/main.mjs              # MCP tool host :8765 (Office: Python worker)
 ELPIS_RACINE=$PWD APP_MODE=main LOCAL_MCP_URL=http://127.0.0.1:8765/mcp \
   node/bin/node apps/core/dist/main.mjs                                  # chat :8001
@@ -53,7 +53,7 @@ and size), cached as immutable: a changed file gets a new URL.
 
 ```bash
 npm ci                 # Node ≥ 24 (.nvmrc); exact dependencies, a single package-lock.json
-npm ci --prefix browser-service   # the browser service's own dependencies (Express, Playwright)
+npm ci --prefix services/browser   # the browser service's own dependencies (Express, Playwright)
 npm run typecheck      # tsc (core, tool host, packages, browser service) and vue-tsc (interface)
 npm run lint           # ESLint
 npm run build          # core, tool host, browser service and frontend bundles
@@ -78,11 +78,11 @@ main and admin; `apps/toolhost`: tool host), shared packages in
 `packages/` (`@elpis/auth`, `bac`, `commun`, `config`, `contracts`, `db`,
 `fichiers`, `http`, `mcp`, `outils-mcp`, `securite`…), interface in
 `frontend/` (workspace `@elpis/web`). The browser service
-(`browser-service/`, run only inside each sandbox) is typed with the same
-rules but keeps its own npm dependencies (`browser-service/package.json`,
-mounted in the sandboxes): sources in `browser-service/src` (one module per
+(`services/browser/`, run only inside each sandbox) is typed with the same
+rules but keeps its own npm dependencies (`services/browser/package.json`,
+mounted in the sandboxes): sources in `services/browser/src` (one module per
 route family in `src/routes`, shared state in `src/contexte.ts`), bundled
-into `browser-service/dist/main.mjs` by `npm run build:browser`.
+into `services/browser/dist/main.mjs` by `npm run build:browser`.
 
 <!-- REUSE-IgnoreStart -->
 
@@ -118,14 +118,14 @@ into `browser-service/dist/main.mjs` by `npm run build:browser`.
 - `frontend/css/style.tailwind.css`: after adding utility classes
   in an SFC, a TS module or a template (`.vue`, `.ts`, `.html`,
   `.js`), run `node tools/generate_tailwind_css.mts` (Playwright required, resolved in
-  `browser-service/node_modules` or `ELPIS_NODE_MODULES`). Never edit it by
+  `services/browser/node_modules` or `ELPIS_NODE_MODULES`). Never edit it by
   hand.
 - `docs/media/aide/*.webm`: clips of the user guide (VP9, 5 s for one
   gesture, 120 KB at most each), recorded by the scenarios of the development
   branch (`tests/frontend/clips/`, see `docs/testing.md` there). After changing
   a screen a clip shows, re-record it; never add a GIF or an unrecorded video.
 - `frontend/dist/`, `apps/core/dist/`, `apps/toolhost/dist/`,
-  `browser-service/dist/`: produced by `npm run build`, never versioned.
+  `services/browser/dist/`: produced by `npm run build`, never versioned.
 
 ## Conventions
 

@@ -7,7 +7,7 @@ releases ship without it.
 | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
 | `apps/*/test/`, `packages/*/test/`, `tools/test/` | Vitest, one Node project per workspace, named after its folder (`core`, `toolhost`, `commun`, …, `tools`)               |
 | `frontend/test/`                                  | Vitest, project `web` (happy-dom), `frontend/vitest.config.mts`                                                         |
-| `browser-service/test/`                           | `node --test` (TypeScript run by Node's type stripping)                                                                 |
+| `services/browser/test/`                           | `node --test` (TypeScript run by Node's type stripping)                                                                 |
 | `tests/`                                          | pytest (`pytest.ini`): deployment scripts, sandbox and desktop agents, Office worker, RAG app, legacy frontend JS units |
 | `tests/goldens/`, `migration-kit/`                | stream goldens, route inventory and frozen-vector notes read by the tests                                               |
 | `tests/perf/`, `tests/frontend/*-verify.mjs`      | benchmarks and Playwright harnesses, run by hand                                                                        |
@@ -29,7 +29,7 @@ head -c 32 /dev/urandom | base64 > "$ELPIS_VAULT_KEY_PATH"
 ```
 
 - `ELPIS_PYTHON`: the repository venv (`venv/bin/python`, used when present)
-  with `requirements-dev.txt` and `office/requirements.txt`. Tests run the
+  with `requirements-dev.txt` and `services/office/requirements.txt`. Tests run the
   real sandbox agent with it, and the ruff and python-docx cases need it.
 - `ELPIS_OFFICE_PYTHON`: interpreter of the real Office worker test
   (defaults to `ELPIS_PYTHON`); skipped without its packages.
@@ -65,9 +65,9 @@ sandbox `/work`.
 ## Browser service
 
 ```bash
-npm ci --prefix browser-service   # once: Express, Playwright
+npm ci --prefix services/browser   # once: Express, Playwright
 npm run build:browser             # the integration tests start dist/main.mjs
-cd browser-service
+cd services/browser
 node --test 'test/**/*.test.ts'
 ```
 
@@ -75,11 +75,11 @@ The tests are TypeScript run directly by Node 24 (type stripping, no build
 step): they stay on `node:test`, the runner they were written for, rather
 than Vitest. The unit tests import `src/*.ts`; the sources therefore import
 each other with the `.ts` extension (`allowImportingTsExtensions` in
-`browser-service/tsconfig.json`). `npm run typecheck` and `npm run lint`
+`services/browser/tsconfig.json`). `npm run typecheck` and `npm run lint`
 cover them.
 
 The `*.integration.test.ts` files start the built service
-(`browser-service/dist/main.mjs`, rebuild it after a change) on a Unix
+(`services/browser/dist/main.mjs`, rebuild it after a change) on a Unix
 socket in a temporary folder, with a token, as the tool host does in a sandbox, and
 drive the Chromium headless shell (`npx playwright install
 chromium-headless-shell`, or `PLAYWRIGHT_BROWSERS_PATH`). Three cases that reach public test sites run only
@@ -97,7 +97,7 @@ instance of the real core with the scripted model (`tests/frontend/lib/core-reel
 captured frame by frame and encoded by `ffmpeg` (VP9, 960×600, 12 fps, no audio).
 
 ```bash
-ELPIS_NODE_MODULES=$PWD/browser-service/node_modules \
+ELPIS_NODE_MODULES=$PWD/services/browser/node_modules \
   node tests/frontend/clips/tourner.mjs [scene-or-clip-filter] [--dossier=/tmp/trial]
 node tests/frontend/clips/planche.mjs clip.webm sheet.png 5   # contact sheet of a clip
 ```
@@ -113,7 +113,7 @@ that guide and folder agree.
 ## Python
 
 ```bash
-venv/bin/pip install -r requirements-dev.txt -r office/requirements.txt
+venv/bin/pip install -r requirements-dev.txt -r services/office/requirements.txt
 venv/bin/pytest            # parallel (-n auto, pytest-xdist)
 venv/bin/pytest -n0 tests/deploy
 ```

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** tests/frontend/reel/images-reel-verify.mjs — galerie d'images contre le core TS réel : moteur déclaré prêt, images du compte posées en base, galerie ouverte depuis le composeur, suppression d'une image relue côté serveur */
-// Recette : ELPIS_NODE_MODULES=…/browser-service/node_modules [ELPIS_CHROMIUM=/opt/pw-browsers/chromium] node tests/frontend/reel/images-reel-verify.mjs
+// Recette : ELPIS_NODE_MODULES=…/services/browser/node_modules [ELPIS_CHROMIUM=/opt/pw-browsers/chromium] node tests/frontend/reel/images-reel-verify.mjs
 import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";

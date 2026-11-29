@@ -204,7 +204,7 @@ export async function demarrerCoreReel({ tokParS = 120, avecAdmin = true, fixtur
 
 // Chromium du harnais : ELPIS_NODE_MODULES pour playwright, ELPIS_CHROMIUM pour un binaire imposé.
 export async function lancerNavigateur() {
-    const nm = process.env.ELPIS_NODE_MODULES || path.join(DEPOT, 'browser-service/node_modules');
+    const nm = process.env.ELPIS_NODE_MODULES || path.join(DEPOT, 'services/browser/node_modules');
     const { chromium } = createRequire(nm.replace(/\/?$/, '/'))('playwright');
     const opts = { headless: true };
     if (process.env.ELPIS_CHROMIUM) opts.executablePath = process.env.ELPIS_CHROMIUM;

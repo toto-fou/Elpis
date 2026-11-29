@@ -14,8 +14,8 @@ import pytest
 
 RACINE = Path(__file__).resolve().parents[1]
 PAQUETS = ("chatbot_app", "llm_core", "server", "shared_infra", "toolhost", "elpis_office")
-RACINES = sorted(str(p.relative_to(RACINE)) for d in ("office/elpis_office", "rag_app", "deploy")
-                 for p in (RACINE / d).rglob("*.py")) + ["desktop-agent/server.py", "sandbox-agent/server.py"]
+RACINES = sorted(str(p.relative_to(RACINE)) for d in ("services/office/elpis_office", "rag_app", "deploy")
+                 for p in (RACINE / d).rglob("*.py")) + ["desktop-agent/server.py", "services/sandbox-agent/server.py"]
 DISPARUS = (RACINE / "tests/frontiere_python_disparus.txt").read_text(encoding="utf-8").split()
 MODULE_POINTE = re.compile(r"^(?:%s)(?:\.\w+)+(?<!\.json)(?<!\.db)$" % "|".join(PAQUETS))
 SCRIPTS = ["elpis", "install.sh", "make_release.sh"] + sorted(
@@ -23,7 +23,7 @@ SCRIPTS = ["elpis", "install.sh", "make_release.sh"] + sorted(
 
 
 def _fichier(module: str) -> Path | None:
-    base = (RACINE / "office" if module.split(".")[0] == "elpis_office" else RACINE).joinpath(*module.split("."))
+    base = (RACINE / "services/office" if module.split(".")[0] == "elpis_office" else RACINE).joinpath(*module.split("."))
     for p in (base / "__init__.py", base.with_suffix(".py")):
         if p.is_file():
             return p
@@ -163,8 +163,8 @@ def test_core_python_disparu():
 def test_aucun_import_vers_un_module_disparu():
     vus, defauts = _fermeture()
     assert defauts == []
-    assert {RACINE / "sandbox-agent/server.py", RACINE / "office/elpis_office/canal.py",
-            RACINE / "office/elpis_office/ops.py"} <= vus
+    assert {RACINE / "services/sandbox-agent/server.py", RACINE / "services/office/elpis_office/canal.py",
+            RACINE / "services/office/elpis_office/ops.py"} <= vus
 
 
 @pytest.mark.parametrize("script", SCRIPTS)
@@ -174,7 +174,7 @@ def test_scripts_sans_module_disparu(script):
 
 def _lancer(code: str, tmp_path: Path) -> subprocess.CompletedProcess:
     env = {k: v for k, v in os.environ.items() if not k.startswith(("APP_", "LOCAL_MCP_", "TOOLHOST_"))}
-    env.update(PYTHONPATH=os.pathsep.join([str(RACINE), str(RACINE / "office")]), PYTHONDONTWRITEBYTECODE="1", LLAMA_IP="127.0.0.1", LLAMA_PORT="1",
+    env.update(PYTHONPATH=os.pathsep.join([str(RACINE), str(RACINE / "services/office")]), PYTHONDONTWRITEBYTECODE="1", LLAMA_IP="127.0.0.1", LLAMA_PORT="1",
                APP_CONFIG_PATH=str(tmp_path / "config.json"), APP_DB_PATH=str(tmp_path / "app.db"),
                APP_DB_BACKEND="sqlite", APP_SANDBOX_DIR=str(tmp_path / "sb"), MCP_SANDBOX_ROOT=str(tmp_path / "sb"),
                APP_MCP_MANIFEST=str(tmp_path / "absent.json"), TOOLHOST_CONFIG=str(tmp_path / "absent.json"),
@@ -186,7 +186,7 @@ def _lancer(code: str, tmp_path: Path) -> subprocess.CompletedProcess:
 
 
 @pytest.mark.parametrize("code", [
-    "import sys\nsys.path.insert(0, 'sandbox-agent')\nimport server\n",
+    "import sys\nsys.path.insert(0, 'services/sandbox-agent')\nimport server\n",
     "import sys\nsys.path.insert(0, 'deploy')\nimport configure, tui, wizard\n",
     "import elpis_office, elpis_office.canal, elpis_office.word, elpis_office.powerpoint\n",
 ], ids=["agent-du-bac", "configuration", "moteur-office"])

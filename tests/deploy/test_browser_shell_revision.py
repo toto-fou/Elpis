@@ -22,7 +22,7 @@ OWNER = getpass.getuser()
 
 
 def _browser_service(root: Path, revision: str = "1255") -> Path:
-    bs = root / "browser-service"
+    bs = root / "services/browser"
     (bs / "node_modules/playwright-core").mkdir(parents=True)
     (bs / "dist").mkdir()
     (bs / "dist/main.mjs").write_text("", encoding="utf-8")
@@ -51,7 +51,7 @@ chmod +x node_modules/.bin/playwright"""
 def _installer_tree(depot, tmp_path, failing):
     v = _ih._version(tmp_path, "24.21.0", npm=FAUX_NPM.replace("CALLS", f"{tmp_path}/calls").replace("FAILING", str(failing)))
     _ih._node_env(depot, v)
-    bs = depot / "browser-service"
+    bs = depot / "services/browser"
     (bs / "node_modules/.bin").mkdir(parents=True)
     (bs / "node_modules/marker").write_text("old", encoding="utf-8")
     (bs / "package.json").write_text("{}", encoding="utf-8")
@@ -259,7 +259,7 @@ def test_upgrade_as_root_on_an_operator_owned_repository_is_refused(depot):
 
 
 def test_upgrade_passes_the_node_cache_and_keeps_the_old_modules_until_after_the_restart(depot):
-    old = depot / "browser-service/.modules-anciens"
+    old = depot / "services/browser/.modules-anciens"
     old.mkdir(parents=True)
     r = _upgrade(depot, "1.65.0", "1.65.1")
     assert r.returncode == 0, r.stdout + r.stderr
@@ -326,7 +326,7 @@ def test_doctor_without_a_unit_variable_reads_the_toolhost_own_cache(depot, tmp_
 
 def test_service_browsers_fails_when_the_operator_cache_is_missing(depot):
     (_cs._sys(depot) / "var/lib/elpis-toolhost/ms-playwright").mkdir(parents=True)
-    (depot / "browser-service/node_modules").mkdir(parents=True)
+    (depot / "services/browser/node_modules").mkdir(parents=True)
     corps = ('mode_installe() { echo separes; }\ncharger_env_sur() { :; }\nsystemctl() { :; }\n'
              f'_navigateurs() {{ echo "{depot}/absent"; }}\ncmd_service browsers')
     r = _harnais(depot, corps, FAUX_UID="0", SUDO_USER="operateur")
@@ -334,7 +334,7 @@ def test_service_browsers_fails_when_the_operator_cache_is_missing(depot):
 
 
 def test_toolhost_copy_is_read_as_the_operator_and_never_follows_links(depot):
-    (depot / "browser-service/node_modules").mkdir(parents=True)
+    (depot / "services/browser/node_modules").mkdir(parents=True)
     src = depot.parent / "cache"
     _shell(src, 1255)
     secret = depot.parent / "secret"

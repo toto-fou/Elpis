@@ -43,7 +43,7 @@ links (`packages/security/src/confinement.ts`).
 
 ## The agent
 
-- `sandbox-agent/server.py`: Python (standard library,
+- `services/sandbox-agent/server.py`: Python (standard library,
   Python ≥ 3.9), the only gateway code that runs in the container. The code
   is mounted read-only (`/opt/elpis/agent`), started on demand by
   `docker exec -d` under the container UID, with no capabilities, and

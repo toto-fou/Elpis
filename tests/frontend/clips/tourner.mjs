@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** tests/frontend/clips/tourner.mjs — tourne les clips de l'aide (`scenes/*.mjs`) contre le core réel et les écrit dans docs/media/aide ; échoue si un clip ou le dossier dépasse son budget */
-// Usage : ELPIS_NODE_MODULES=…/browser-service/node_modules node tests/frontend/clips/tourner.mjs [filtre de scène ou de clip] [--dossier=/chemin]
+// Usage : ELPIS_NODE_MODULES=…/services/browser/node_modules node tests/frontend/clips/tourner.mjs [filtre de scène ou de clip] [--dossier=/chemin]
 import fs from 'node:fs';
 import path from 'node:path';
 import { BUDGET, DOSSIER_CLIPS, ouvrirPlateau, poidsTotal, revenirAuDepart, tourner } from './lib/tournage.mjs';

@@ -1275,7 +1275,7 @@ describe("famille fs : aucun message d'erreur ne répète son code (B-34)", () =
   });
 
   it("codes émis par l'agent du bac (Refus, errno) et pannes du transport : message anglais, jamais le code", () => {
-    const agent = source("sandbox-agent/server.py");
+    const agent = source("services/sandbox-agent/server.py");
     const codes = new Set([
       ...tous(agent, /Refus\(\d+, "([a-z_]+)"/gu),
       ...tous(agent, /\(\d+, "([a-z_]+)"\)/gu),

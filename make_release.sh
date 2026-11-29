@@ -395,8 +395,8 @@ fi
 # ── 4. Service navigateur (avec le Node.js livré et le npm de son archive) ───
 if [ "$WITH_BROWSER" -eq 1 ]; then
     info "Service navigateur (npm + headless shell de Chromium)…"
-    ( cd "$ROOT/browser-service" && PATH="$NODE_ARBRE/bin:$PATH" ./fetch_offline_deps.sh )
-    cp -a "$ROOT/browser-service/offline" "$OUT/browser"
+    ( cd "$ROOT/services/browser" && PATH="$NODE_ARBRE/bin:$PATH" ./fetch_offline_deps.sh )
+    cp -a "$ROOT/services/browser/offline" "$OUT/browser"
     ELPIS_RACINE="$ROOT" "$NODE_ARBRE/bin/node" "$OUT/browser/dist/empreinte.mjs" || die "Bundle du service navigateur : empreinte des sources."
     sources_commitees "$OUT/browser/dist" "service navigateur"
 fi

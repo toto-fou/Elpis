@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** tests/frontend/reel/compaction-reel-verify.mjs — compaction contre le core TS réel : onglet Compaction (unités exclusives, couple de clés, bornes, relecture de ce que le core a enregistré, interrupteur), /compact résumé par le moteur, occupation du contexte mesurée puis restaurée */
-// Recette : ELPIS_NODE_MODULES=…/browser-service/node_modules [ELPIS_CHROMIUM=/opt/pw-browsers/chromium] node tests/frontend/reel/compaction-reel-verify.mjs
+// Recette : ELPIS_NODE_MODULES=…/services/browser/node_modules [ELPIS_CHROMIUM=/opt/pw-browsers/chromium] node tests/frontend/reel/compaction-reel-verify.mjs
 import { demarrerCoreReel, lancerNavigateur, contexteConnecte, attendreMontage, verifications, Client, messagesFixture, apparait } from '../lib/core-reel.mjs';
 
 const MODALE = 'div[aria-label="Paramètres"]';

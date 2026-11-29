@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Vérif de rendu du Studio V1 (route-mock, sans backend). Réutilise le harnais
-// perf (Chromium via browser-service). Démarre d'abord studio-server.mjs :
+// perf (Chromium via services/browser). Démarre d'abord studio-server.mjs :
 //   STUDIO_PORT=8902 node tests/frontend/studio-server.mjs &
 //   PERF_PORT=8902   node tests/frontend/studio-verify.mjs
 import { launch, gotoApp } from '../perf/lib/harness.mjs';

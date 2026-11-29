@@ -135,7 +135,7 @@ const trapped = (group: string, frame: string, reply: (t: string) => ReplyOf, ru
   { label: `${group}/own-constructor`, reply: reply(frame.replace("{", '{"constructor":5,')), run },
 ];
 
-// ── complete frames, as `sandbox-agent/server.py` builds them ──────────
+// ── complete frames, as `services/sandbox-agent/server.py` builds them ──────────
 
 const STAT_FILE: Base = [
   ["path", '"a"'],

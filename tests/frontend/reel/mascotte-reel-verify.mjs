@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** tests/frontend/reel/mascotte-reel-verify.mjs — mascotte du perchoir contre le core TS réel : un tour l'amène sur la barre ; réflexion, outil lent, texte, fin, erreur et question se jouent avec les planches du personnage ; sous chaque skin, clair et sombre, sur ordinateur et sur mobile, elle reste entière, visible, hors des commandes et du texte. */
-// Recette : ELPIS_NODE_MODULES=…/browser-service/node_modules [SKINS=veilleuse,terminal] [CAPTURES=dossier] node tests/frontend/reel/mascotte-reel-verify.mjs
+// Recette : ELPIS_NODE_MODULES=…/services/browser/node_modules [SKINS=veilleuse,terminal] [CAPTURES=dossier] node tests/frontend/reel/mascotte-reel-verify.mjs
 import fs from 'node:fs';
 import { demarrerCoreReel, lancerNavigateur, contexteConnecte, attendreMontage, verifications, Client, messagesFixture } from '../lib/core-reel.mjs';
 import { demarrerFauxMcp } from '../lib/faux-mcp.mjs';

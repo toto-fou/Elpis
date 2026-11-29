@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** tests/frontend/reel/skills-reel-verify.mjs — skills du compte contre le core TS réel : parties Global et Perso, création par le formulaire, listée et relue après rechargement, détail, filtre, suppression confirmée */
-// Recette : ELPIS_NODE_MODULES=…/browser-service/node_modules [ELPIS_CHROMIUM=/opt/pw-browsers/chromium] node tests/frontend/reel/skills-reel-verify.mjs
+// Recette : ELPIS_NODE_MODULES=…/services/browser/node_modules [ELPIS_CHROMIUM=/opt/pw-browsers/chromium] node tests/frontend/reel/skills-reel-verify.mjs
 import {
   demarrerCoreReel,
   lancerNavigateur,

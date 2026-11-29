@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** tests/frontend/reel/generation-reel-verify.mjs — réglages de génération contre le core TS réel et un routeur à deux modèles : capacités lues du gabarit (/props), « Réflexion › » du menu du modèle (valeurs du modèle, choix envoyé jusqu'au moteur), panneau « Génération » (« Raisonnement conservé » tri-état, surcharge d'itérations, compteur et Rétablir le modèle), purge au changement de modèle */
-// Recette : ELPIS_NODE_MODULES=…/browser-service/node_modules [ELPIS_CHROMIUM=/opt/pw-browsers/chromium] node tests/frontend/reel/generation-reel-verify.mjs
+// Recette : ELPIS_NODE_MODULES=…/services/browser/node_modules [ELPIS_CHROMIUM=/opt/pw-browsers/chromium] node tests/frontend/reel/generation-reel-verify.mjs
 import { demarrerCoreReel, lancerNavigateur, contexteConnecte, attendreMontage, verifications } from '../lib/core-reel.mjs';
 
 const EN_STREAM = 'button[title="Arrêter la génération"]';

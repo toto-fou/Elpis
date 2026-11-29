@@ -9,6 +9,6 @@
     "packages/*/scripts/**/*.ts",
     "*.mts",
     "tools/*.mts",
-    "office/elpis_office/*.mts"
+    "services/office/elpis_office/*.mts"
   ]
 }

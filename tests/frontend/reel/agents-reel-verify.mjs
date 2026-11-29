@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** tests/frontend/reel/agents-reel-verify.mjs — sous-agents contre le core TS réel : page Agents du menu Plus (interrupteur enregistré seul, banque des 5 modèles livrés, validation des noms dans la fiche, agent créé puis relu du core, suppression), outil `task` exécuté par le core (ligne d'agent en direct, fenêtre de l'agent, fin, réhydratation au rechargement) */
-// Recette : ELPIS_NODE_MODULES=…/browser-service/node_modules [ELPIS_CHROMIUM=/opt/pw-browsers/chromium] node tests/frontend/reel/agents-reel-verify.mjs
+// Recette : ELPIS_NODE_MODULES=…/services/browser/node_modules [ELPIS_CHROMIUM=/opt/pw-browsers/chromium] node tests/frontend/reel/agents-reel-verify.mjs
 import { demarrerCoreReel, lancerNavigateur, contexteConnecte, attendreMontage, verifications, Client, apparait, disparait } from '../lib/core-reel.mjs';
 
 const EN_STREAM = 'button[title="Arrêter la génération"]';

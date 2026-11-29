@@ -66,6 +66,7 @@ export async function lireEvenementsRecents(chemin: string, f: FiltresJournal): 
         rec = JSON.parse(DECODEUR.decode(ligne));
       } catch (e) {
         if (!(e instanceof SyntaxError)) throw e;
+        warnThrottled("[admin] log line skipped", new Error("not valid JSON"));
         continue;
       }
       const service = services ? textField(rec, "service") : "";

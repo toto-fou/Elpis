@@ -10,7 +10,7 @@ rejoués par le TypeScript, qui doit produire les mêmes sorties, octet pour oct
 ## Goldens non rejoués en TS (décision du user, E23)
 
 Le chat n'a plus qu'un chemin en TypeScript, la boucle agentique complète : le
-chemin de chat « classique » (réponse sans outils, `_chat_classic.py`) n'est
+chemin de chat « classique » (réponse sans outils) n'est
 pas porté. `llama_chat_stream_tokens` reste porté pour ses autres usages (titre
 d'un chat neuf, appelé avant le choix du chemin). Les goldens qui passent par le
 chemin classique étaient rejoués par Python jusqu'à B1-36 et **ne sont pas rejoués en TS** :
@@ -62,8 +62,7 @@ Tous les goldens de ce dossier ont ce format :
 Neuf fichiers (`ordonnanceur_*.json`, v9 §7 bis) : l'admission des appels au
 moteur par `llm_scheduling_guard` (exclusivité de modèle, créneaux, priorités,
 mode optimized, disjoncteur, annulation, politique à chaud). Un fichier peut
-porter plusieurs serveurs indépendants, chacun étant un scénario. Rejeu
-Python (`tests/llm_core/ordonnanceur_harness.py`) retiré en B1-36 ; rejeu TS :
+porter plusieurs serveurs indépendants, chacun étant un scénario. Rejeu :
 `apps/core/test/scheduler/`.
 
 Variante modélisée : un seul processus, verrou d'exclusivité local (sans
@@ -192,7 +191,7 @@ Un tour de la boucle outillée (`run_chat_multi_mcp`), ou, chemin `classique`
 (non rejoué en TS, E23), une génération sans outils (`llama_chat_stream_tokens`), joué contre un faux
 moteur qui sert des flux SSE scriptés. Fichiers `boucle_*` (tour complet),
 `payload_*` (payloads envoyés) et `events_*` (suite des types d'événements).
-Rejeu Python (`tests/llm_core/boucle_harness.py`) retiré en B1-36.
+
 
 ### Entrées
 
@@ -294,7 +293,7 @@ MCP. Chemin `classique` : appel avec les seuls `messages`, modèle par défaut
 ## Harnais `flux_route`
 
 Un tour de `POST /api/chat-saved-stream3` de bout en bout, pour le compte 1
-(`alice`) d'une base neuve. Rejeu Python (`tests/chatbot/flux_route_harness.py`) retiré en B1-36 ; rejeu TS :
+(`alice`) d'une base neuve. Rejeu :
 `apps/core/test/turn/goldens-flux-route.test.ts`.
 Environnement figé : mode d'ordonnancement `classic`, `/tokenize`
 indisponible (estimation), contrôle des URL de serveurs personnels désactivé.
@@ -371,11 +370,9 @@ continue détaché).
 ## Harnais `runs`
 
 L'état en base des exécutions, opération par opération, sous horloge logique :
-`runs_routine_*` pour la table `editor_routine_runs` (exécutions de routines,
-`shared_infra/scheduling/routines_store.py`), `runs_execution_*` pour la table
-`runs` (exécutions observées, `shared_infra/observability/runs.py`). Base
-neuve, comptes 1 (`alice`) et 2 (`bob`). Rejeu Python
-(`tests/deploy/runs_harness.py`) retiré avec le Python d'elpis-tools ; rejeu TS :
+`runs_routine_*` pour la table `editor_routine_runs` (exécutions de routines), `runs_execution_*` pour la table
+`runs` (exécutions observées). Base
+neuve, comptes 1 (`alice`) et 2 (`bob`). Rejeu :
 `apps/core/test/routines/goldens-runs.test.ts`, `apps/core/test/executions/goldens-runs.test.ts`. L'horloge vaut `T0` = 1 700 000 000 (secondes
 depuis l'époque) + l'instant `a` de l'opération en cours.
 
@@ -453,9 +450,8 @@ de la routine (table `routine`).
 ## Harnais `rattachement`
 
 `GET /api/chat/{id}/run/events` : un client se rattache au run d'un chat
-(journal `shared_infra/runtime/run_journal.py`, verrou de génération
-`chat_locks`), pour le compte 1, sous horloge logique. Rejeu Python
-(`tests/chatbot/rattachement_harness.py`) retiré en B1-36 ; rejeu TS :
+(journal des runs, verrou de génération
+`chat_locks`), pour le compte 1, sous horloge logique. Rejeu :
 `apps/core/test/turn/goldens-rattachement.test.ts`.
 
 ### Entrées

@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "license": "MIT",
-  "description": "Base de données du core : SQLite (better-sqlite3) et PostgreSQL (pg), dialectes, transactions",
+  "description": "Core database: SQLite (better-sqlite3) and PostgreSQL (pg), dialects, transactions",
   "exports": {
     ".": "./src/index.ts",
     "./test": "./src/test.ts"

@@ -3,7 +3,7 @@
   "version": "0.2.0",
   "private": true,
   "license": "MIT",
-  "description": "Autonomous Playwright Server V12",
+  "description": "Elpis browser service: Playwright server run inside each sandbox",
   "main": "dist/main.mjs",
   "type": "module",
   "scripts": {

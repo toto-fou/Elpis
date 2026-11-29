@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "license": "MIT",
-  "description": "Bac à sable d'Elpis partagé par le core et l'hôte d'outils : CLI Docker, noms et étiquettes, profils réseau, image, verrou de cycle de vie par compte (shared_infra/sandbox/executors)",
+  "description": "Sandbox shared by the core and the tool host: Docker CLI, names and labels, network profiles, image, per-account lifecycle lock",
   "exports": {
     ".": "./src/index.ts",
     "./shared": "./src/shared.ts",

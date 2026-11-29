@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/mode.ts — `APP_MODE` : le process main sert l'application, admin la console ; séparés au montage. */
+/** apps/core/src/mode.ts — `APP_MODE`: main serves the application, admin the console; separated at mount time. */
 import type { Journal } from "./journal";
 
 export type ModeApp = "main" | "admin";
 
-/** Absent ou invalide (`full` compris, non porté) ⇒ `main`, jamais `admin` : la console ne s'ouvre pas par oubli. */
+/** Missing or invalid ⇒ `main`, never `admin`: the console never opens by omission. */
 export function resoudreModeApp(brut: string | undefined, journal?: Journal): ModeApp {
   const mode = (brut ?? "").trim().toLowerCase();
   if (!mode) return "main";

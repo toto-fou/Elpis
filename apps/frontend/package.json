@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "license": "MIT",
-  "description": "Frontend d'Elpis : entrées Vite (chat, console), pont avec les scripts historiques",
+  "description": "Elpis frontend: Vite entries (chat, console)",
   "scripts": {
     "build": "vite build && node build-ssr.mts",
     "typecheck": "vue-tsc --noEmit -p tsconfig.json",

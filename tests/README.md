@@ -3,7 +3,7 @@
 Ce dossier, les `test/` des applications et des paquets (`apps/*/test/`,
 `packages/*/test/`, `apps/frontend/test/`, `services/browser/test/`)
 et les configurations Vitest et pytest ne sont pas publiés : le dépôt public
-reçoit l'arbre de développement sans eux (`tools/release/exclusions.txt`). Un
+reçoit l'arbre de développement sans eux. Un
 contributeur externe y lance `npm ci`, `npm run typecheck`, `npm run lint` et
 `npm run build` ; les mainteneurs passent ici la suite complète avant de
 fusionner.

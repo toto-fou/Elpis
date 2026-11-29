@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "license": "MIT",
-  "description": "Sécurité partagée du core et du toolhost : chiffrement Fernet, mots de passe, enveloppe d'identité, journal d'audit (port de security/encryption.py, accounts/identity.py et security/audit.py)",
+  "description": "Security shared by the core and the tool host: Fernet encryption, passwords, identity envelope, audit journal",
   "exports": {
     ".": "./src/index.ts",
     "./test": "./test/url-ip-fixtures.ts"

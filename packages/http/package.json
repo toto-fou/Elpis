@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "license": "MIT",
-  "description": "Socle HTTP partagé du core et du toolhost : app Fastify comme uvicorn et Starlette (erreurs, routeur, HEAD, WebSocket), corps et formulaires, validation comme FastAPI et Pydantic, réponses, épinglage DNS, journal du process",
+  "description": "HTTP base shared by the core and the tool host: Fastify app (errors, router, HEAD, WebSocket), bodies and forms, validation, replies, DNS pinning, process log",
   "exports": {
     ".": "./src/index.ts"
   },

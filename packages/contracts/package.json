@@ -5,7 +5,7 @@
   "type": "module",
   "sideEffects": false,
   "license": "MIT",
-  "description": "Contrats partagés du core, du toolhost et du frontend : flux NDJSON, formes d'erreur, schémas JSON",
+  "description": "Contracts shared by the core, the tool host and the frontend: NDJSON stream, error shapes, JSON schemas",
   "exports": {
     ".": "./src/index.ts"
   },

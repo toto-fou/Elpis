@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "license": "MIT",
-  "description": "Configuration d'instance : env > config.json > défaut, relecture à chaud, secret de session (port de shared_infra/config.py)",
+  "description": "Instance configuration: environment > config.json > default, live reload, session secret",
   "exports": {
     ".": "./src/index.ts",
     "./test": "./test/context-config-agreement.ts"

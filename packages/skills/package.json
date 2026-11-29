@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "license": "MIT",
-  "description": "Lecture de la bibliothèque de skills partagée par le core et l'hôte d'outils : chemins à la pathlib, frontmatter maison, validation, verrou des écritures, découverte mise en cache et résolution d'un skill (port de llm_core/skills.py et de skill_tools.py)",
+  "description": "Skill library reading shared by the core and the tool host: paths, frontmatter, validation, write lock, cached discovery and skill resolution",
   "exports": {
     ".": "./src/index.ts",
     "./chemins": "./src/chemins.ts",

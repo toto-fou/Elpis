@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "license": "MIT",
-  "description": "Pixels des images comme Pillow, sans module natif, partagés par le core et l'hôte d'outils : dimensions lues sur l'en-tête, PNG, JPEG, WebP (libwebp en WebAssembly), rééchantillonnage, dHash, recadrage, dans un thread de travail",
+  "description": "Pixel handling without native modules, shared by the core and the tool host: header dimensions, PNG, JPEG, WebP (libwebp in WebAssembly), resampling, dHash, cropping, in a worker thread",
   "exports": {
     ".": "./src/index.ts",
     "./pixels": "./src/pixels.ts"

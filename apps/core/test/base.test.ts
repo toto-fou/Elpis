@@ -63,7 +63,7 @@ describe("réglages de connexion", () => {
       "moteur de base 'mariadb' (config.json › database.backend",
     );
     surcharger({ DB_BACKEND: "oracle" });
-    expect(() => reglagesBase()).toThrow("moteur serveur inconnu : 'oracle'");
+    expect(() => reglagesBase()).toThrow('moteur serveur inconnu : "oracle"');
   });
 });
 

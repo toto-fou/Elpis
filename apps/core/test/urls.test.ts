@@ -62,7 +62,13 @@ const TETE_TROP_LONGUE = {
 };
 
 /** Écarts admis, un par un, avec la réponse de Fastify. */
+const NON_TROUVEE = { statut: 404, json: { detail: "Not Found" } };
+
 const ECARTS: Readonly<Record<string, { raison: string } & Reponse>> = {
+  "barre-finale-parametre": { raison: "D5: no trailing-slash 307, plain 404", ...NON_TROUVEE },
+  "barre-finale-statique": { raison: "D5: no trailing-slash 307, plain 404", ...NON_TROUVEE },
+  "methode-refusee": { raison: "D5: no 405 nor Allow, plain 404", ...NON_TROUVEE },
+  "methode-refusee-statique": { raison: "D5: no 405 nor Allow, plain 404", ...NON_TROUVEE },
   "convertisseur-int-2p66": {
     raison: "entier au-delà de 2^53",
     statut: 400,

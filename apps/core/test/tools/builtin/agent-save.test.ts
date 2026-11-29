@@ -225,12 +225,13 @@ describe("agent_save hors du chat", () => {
 });
 
 describe("agent_save with a lone surrogate in a field", () => {
-  it("answers invalid_argument with the database's sentence, retryable, and stores nothing", async () => {
+  // Refused before writing on both engines: PostgreSQL JSONB rejects an unpaired surrogate escape.
+  it("answers invalid_argument, retryable, and stores nothing", async () => {
     const r = await appeler({ ...BON, description: "d\ud800" });
     expect(r).toEqual({
       ok: false,
       error: "invalid_argument",
-      message: "'utf-8' codec can't encode character '\\ud800' in position 58: surrogates not allowed",
+      message: "a field holds an unpaired surrogate character: remove it and call again",
       retryable: true,
     });
     expect(await agents()).toEqual([]);

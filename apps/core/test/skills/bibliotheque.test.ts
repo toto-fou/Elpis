@@ -200,11 +200,12 @@ describe("découverte, recherche et matching (vecteurs Python)", () => {
       user_absent: resumes(await discoverSkills(pyJoin(racine, "user_skills/absent")), racine),
     };
     // The vector records Python's ValueError for an unknown source; the code raises a plain Error with the same message.
-    expect(obtenu.source_invalide).toEqual({ erreur: "Error", message: "source invalide : 'autre'" });
+    expect(obtenu.source_invalide).toEqual({ erreur: "Error", message: 'source invalide : "autre"' });
     for (const [cle, attendu] of Object.entries(V.decouverte)) {
       const lu =
         cle === "source_invalide"
-          ? { ...obtenu.source_invalide, erreur: "ValueError" }
+          ? // the recording quotes the value as a Python repr
+            { erreur: "ValueError", message: "source invalide : 'autre'" }
           : obtenu[cle as keyof typeof obtenu];
       expect(json(sansCorpsBom(lu)), cle).toBe(json(sansCorpsBom(attendu)));
     }

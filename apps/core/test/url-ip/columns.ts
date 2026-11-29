@@ -21,6 +21,29 @@ import { isLoopback } from "../../src/relay/hotes";
 import { masquerAdresse, urlSansSecret } from "../../src/tools/mcp/clients";
 import { reecrireUrlLocale } from "../../src/web/urls-publiques";
 
+/** A character as Python's repr writes it when it is not printable: \xNN, \uNNNN or \UNNNNNNNN. */
+function pythonEscape(ch: string): string {
+  const code = ch.codePointAt(0) ?? 0;
+  if (code < 0x100) return `\\x${code.toString(16).padStart(2, "0")}`;
+  if (code < 0x10000) return `\\u${code.toString(16).padStart(4, "0")}`;
+  return `\\U${code.toString(16).padStart(8, "0")}`;
+}
+
+/** The refusal quotes its value as JSON ("x", \u0001); the recording quoted it as a Python repr ('x', \x01, non-printable characters escaped): only the spelling is swapped back. */
+function parseTargetAsRecorded(u: string): unknown {
+  try {
+    return parseTarget(u);
+  } catch (e) {
+    if (!(e instanceof RangeError)) throw e;
+    const swapped = e.message.replace(
+      /^(cible illisible : )"(.*)"( \(attendu.*)$/su,
+      (_all, head: string, inner: string, tail: string) =>
+        `${head}'${inner.replace(/\\u00([0-9a-f]{2})/gu, "\\x$1").replace(/[\p{C}\p{Z}]/gu, (c) => (c === " " ? c : pythonEscape(c)))}'${tail}`,
+    );
+    throw new RangeError(swapped, { cause: e });
+  }
+}
+
 /** Authority of `scheme://` as a plain reading finds it, userinfo left out: the host a connector would be registered under. */
 function plainAuthority(u: string): string {
   return /^[A-Za-z][A-Za-z0-9+.-]*:\/\/(?:[^@/?#]*@)?([^/?#]*)/u.exec(u)?.[1] ?? "";
@@ -56,7 +79,7 @@ export const URL_COLUMNS: Readonly<Record<string, (u: string) => unknown>> = {
   "core.isLoopback": (u) => isLoopback(u),
   "core.engineOrigin": (u) => engineOrigin(u),
   "core.court": (u) => court(u),
-  "core.parseTarget": (u) => parseTarget(u),
+  "core.parseTarget": (u) => parseTargetAsRecorded(u),
   "core.urlSansSecret": (u) => urlSansSecret(u),
   "core.masquerAdresse": (u) => masquerAdresse(`failed: ${u} | example.com:443 | 10.0.0.5 | localhost`, u),
   "core.hoteJoint": (u) => hoteJoint(u, plainAuthority(u)),

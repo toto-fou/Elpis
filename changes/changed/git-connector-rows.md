@@ -1,1 +1,0 @@
-- Stored git accounts and the legacy `.git-credentials.json` import are read through typed readers: a row whose scope or vault reference cannot be read is skipped with a trace (and blocks credentials for its host), a legacy entry holding a non-text token, address or user refuses the import.

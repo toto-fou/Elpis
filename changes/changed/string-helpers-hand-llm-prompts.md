@@ -1,1 +1,0 @@
-- Internal: LLM constants, connector field cleaning, reasoning-token estimates and the system prompt assembly use native string forms; the system prompt head is unchanged for ordinary text. For exotic input, a BOM at the edges of a custom prompt, fragment, memory block or skill body is now stripped, while U+001C..U+001F and U+0085 are kept.

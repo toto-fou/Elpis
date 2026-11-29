@@ -1,1 +1,0 @@
-- File search: a symbolic link is recognised by its kind alone (the listing never carried a separate link flag).

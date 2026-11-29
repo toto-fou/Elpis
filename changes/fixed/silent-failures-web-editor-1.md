@@ -1,1 +1,0 @@
-- Editor (files, tabs, saving): a failed file tree refresh, name search, snapshots list or session history load is now shown to the user instead of leaving a stale or blank panel; the other swallowed errors (disposed editor, storage, header parsing, recovery buffers) are logged in the browser console with an `[editor]` prefix.

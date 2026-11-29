@@ -1,1 +1,0 @@
-- Voice (dictation and read-aloud): swallowed errors (throwing callbacks, closed audio contexts, unreadable error bodies, unavailable voice limits) are logged in the browser console with a `[voice]` prefix; microphone refusals were already shown.

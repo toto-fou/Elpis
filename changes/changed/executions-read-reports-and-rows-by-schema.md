@@ -1,1 +1,0 @@
-- Executions: engine timings, sandbox samples, run rows and the tool calls kept in a chat's history are read through schemas; a report or item that does not read is ignored with one warning and never fails the run's timeline.

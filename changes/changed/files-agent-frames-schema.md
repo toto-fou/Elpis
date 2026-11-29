@@ -1,1 +1,0 @@
-- Sandbox files: every frame the sandbox agent sends back is now read through one schema; a frame that does not fit (a count as text, a flag as `"false"`, a missing field) is refused as an invalid agent response instead of being coerced or crashing later.

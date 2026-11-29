@@ -1,1 +1,0 @@
-- Settings: failed loads and actions (personal skins list, archives, prompts and shared prompts, MCP library, avatar removal, settings reload, tab data) now show an error notice instead of leaving a stale or empty screen; the skin preview modal says when its visual mock-up is unavailable.

@@ -1,1 +1,0 @@
-- Task report status lines, decimal settings, MCP allowed origins and manifest placeholders are read in linear time on any input; the voice reader takes `--!>` as an arrow like `-->`.

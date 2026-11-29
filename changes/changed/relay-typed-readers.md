@@ -1,1 +1,0 @@
-- The tool host relay reads placement rows, host replies and preview token fields through typed readers: a placement that does not read refuses the host instead of handing over to another one, a preview token is accepted only in the exact form the relay issues, and a database failure on the sandbox quota route is no longer read as "no override".

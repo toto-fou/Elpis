@@ -1,1 +1,0 @@
-- Account settings: the writable keys, the closed-choice sets and the frontend settings types now all derive from the `reglagesEcrivables` contract; `sandbox_path_display` (computed by the server, never user-written) is no longer in the write allowlist.

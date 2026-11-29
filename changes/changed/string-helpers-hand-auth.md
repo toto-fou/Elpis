@@ -1,1 +1,0 @@
-- Auth: cookie, bearer and token readers use native `trim()`; the whitespace set no longer includes U+001C..U+001F and U+0085 (a trailing U+0085 in a header or cookie now fails closed: 401 / no session; Node refuses U+001C) and now includes U+FEFF. Token and display-name lengths count UTF-16 units.

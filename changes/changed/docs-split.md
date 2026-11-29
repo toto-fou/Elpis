@@ -1,1 +1,0 @@
-- Documentation: `docs/architecture.md` no longer carries the API reference or the tool catalogue (the Zod contracts and the tool definitions are the source); `docs/operations.md` and `docs/configuration.md` are indexes over one file per area in `docs/operations/` and `docs/configuration/`; `MIGRATIONS_TS` is documented at `packages/db/src/migration.ts`.

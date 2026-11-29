@@ -1,1 +1,0 @@
-- Shell, git and service-gate tools: counts and cuts of output, commands and labels are in UTF-16 units (a surrogate pair is never split; omitted-chars markers count the units really cut); the bearer check trims the received value with `trim()` against the already-trimmed configured token.

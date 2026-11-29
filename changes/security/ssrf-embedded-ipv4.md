@@ -1,1 +1,0 @@
-- The remote URL guard judges the IPv4 address carried by an IPv6 literal (NAT64, IPv4-compatible, 6to4 and Teredo forms) as it judges that IPv4 address, in both the strict and the critical-only modes.

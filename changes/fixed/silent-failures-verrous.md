@@ -1,1 +1,0 @@
-- Locks package: reads of the kernel lock table, mount table and lock identity files are narrowed to their expected errors and traced; an unexpected failure of a stale-lock removal or a lock-path check now produces a warning.

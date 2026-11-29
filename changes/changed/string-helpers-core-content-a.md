@@ -1,1 +1,0 @@
-- Internal: apps/core/src routines, images, charts, voice call sites of the Python-emulation string helpers now use native string forms (`trim`, `toLowerCase`, `Math.max`, `safeSlice`, `trimChars`), mechanically.

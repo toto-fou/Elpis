@@ -1,2 +1,0 @@
-- Internal: admin integrations, prompts and image routes, notifications, the common event journal and appearance (skins) use native string forms; their text limits count UTF-16 units instead of code points.
-- Skin length caps (name, description, author, brand, token values) count UTF-16 units and apply when a skin is created, imported or edited; a skin already stored keeps loading whatever its length.

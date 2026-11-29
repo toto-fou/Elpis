@@ -1,1 +1,0 @@
-- Lint refuses any new import of a Python-emulation helper (`elpis/no-python-shim`); the existing uses are baselined in `eslint-suppressions.json` and that count only goes down.

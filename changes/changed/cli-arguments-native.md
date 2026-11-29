@@ -1,1 +1,0 @@
-- `./elpis backup` and `./elpis db` read their command line with `node:util` `parseArgs` instead of an argparse imitation: exit codes (2 for a bad line, 0 for help) and the options and arguments are unchanged; abbreviated long options (`--dest` as `--de`) are no longer accepted, and `--password-env` is accepted after the sub-command too.

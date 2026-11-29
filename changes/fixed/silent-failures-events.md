@@ -1,1 +1,0 @@
-- Events: the shared log writer reports open, write, rotation and format failures (throttled) instead of dropping lines silently; session and model-access check failures are traced.

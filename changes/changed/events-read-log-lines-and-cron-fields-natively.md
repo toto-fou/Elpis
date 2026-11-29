@@ -1,1 +1,0 @@
-- Events: cron fields, the journal lines relayed to the staff and the recipient of an account-scoped event are read as plain numbers and text; a line that does not read is skipped with one warning, and the log rotation variables go through the environment parsers.

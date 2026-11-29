@@ -1,1 +1,0 @@
-- Internal: the run journal's size cap counts UTF-16 units with the native length (identical for ordinary text).

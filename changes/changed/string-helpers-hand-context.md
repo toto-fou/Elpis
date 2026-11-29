@@ -1,1 +1,0 @@
-- Internal: context token estimates, pruning, head/tail truncation and the compression serializer count UTF-16 units with native string forms; token estimates and pruning thresholds are unchanged for ordinary text, and the stored prune keys keep counting code points.

@@ -1,1 +1,0 @@
-- Shared utilities: reads of /etc/group, of source files for the bundle fingerprint and of the system MIME tables keep their fallback value but are narrowed to expected errors and traced.

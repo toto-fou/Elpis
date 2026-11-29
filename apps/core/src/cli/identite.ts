@@ -3,7 +3,7 @@
 import { dirname } from "node:path";
 
 import { getUser } from "@elpis/auth";
-import { estDict, poserCle } from "@elpis/common";
+import { estDict } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import {
   config,
@@ -93,11 +93,11 @@ async function eteindreReglages(): Promise<{ ids: string[]; modeAvant: string } 
     for (const p of providers)
       if (estDict(p) && p["enabled"] !== false) {
         ids.push(typeof p["id"] === "string" ? p["id"] : "?");
-        poserCle(p, "enabled", false);
+        p["enabled"] = false;
       }
     const local = estDict(section["local"]) ? section["local"] : null;
     const modeAvant = typeof local?.["mode"] === "string" ? local["mode"] : "all";
-    if (local !== null && modeAvant !== "all") poserCle(local, "mode", "all");
+    if (local !== null && modeAvant !== "all") local["mode"] = "all";
     if (ids.length > 0 || modeAvant !== "all") writeConfigJson(cfg);
     return { ids, modeAvant };
   });

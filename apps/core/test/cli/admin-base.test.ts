@@ -247,7 +247,19 @@ describe("fonctions pures du transfert (vecteurs)", () => {
       } catch (e) {
         vu = { erreur: "ValueError", message: (e as Error).message };
       }
-      expect(vu, `cas ${i} : ${String(texte)}`).toEqual(V.parse[i]);
+      const recorded = V.parse[i];
+      // The target in the message is written as JSON text now, not as a Python repr (single quotes).
+      const attendu =
+        recorded !== undefined && "message" in recorded
+          ? {
+              ...recorded,
+              message: recorded.message.replace(
+                /: '(.*)' \(attendu/u,
+                (_m, t: string) => `: ${JSON.stringify(t)} (attendu`,
+              ),
+            }
+          : recorded;
+      expect(vu, `cas ${i} : ${String(texte)}`).toEqual(attendu);
     }
   });
 

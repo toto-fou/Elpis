@@ -1,14 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/task/controles.ts — appels du harnais de `task` à l'hôte d'outils du compte, hors boucle : santé du navigateur avant un agent `web`, navigateur privé de l'enfant fermé en fin de run (et au démarrage, ceux du process précédent, par le service de chaque bac), rapport complet sauvé dans le bac, branche relue en fin de run. */
-import {
-  estDict,
-  jsonLoads,
-  strPy,
-  warnThrottled,
-  JSONDecodeError,
-  ErreurPython,
-  safeSlice,
-} from "@elpis/common";
+import { estDict, parseStoredJson, safeSlice, strPy, warnThrottled } from "@elpis/common";
 import { BUILTIN_SENTINEL } from "@elpis/mcp";
 import { sousAgentEnDict } from "@elpis/security";
 import type { SousAgent } from "@elpis/security";
@@ -49,7 +41,7 @@ export interface CompteTache {
 function metaDe(o: CompteTache, enfant?: SousAgent): Dict {
   return {
     username: o.username,
-    ...(o.userId ? { user_id: strPy(Math.trunc(o.userId)) } : {}),
+    ...(o.userId ? { user_id: String(Math.trunc(o.userId)) } : {}),
     ...(o.chatId ? { chat_id: o.chatId } : {}),
     ...(enfant ? { subagent: sousAgentEnDict(enfant) } : {}),
   };
@@ -92,10 +84,10 @@ async function appelLocal(
     signal: o.signal,
   });
   try {
-    const d = jsonLoads(brut);
+    const d = parseStoredJson(brut);
     return estDict(d) ? d : { value: d };
   } catch (e) {
-    if (!(e instanceof JSONDecodeError || e instanceof ErreurPython)) throw e;
+    if (!(e instanceof SyntaxError)) throw e;
     return { value: brut };
   }
 }

@@ -3,7 +3,7 @@
 import { createHash } from "node:crypto";
 
 import type { DependancesAuth } from "@elpis/auth";
-import { estDict, HttpError, poserCle } from "@elpis/common";
+import { estDict, HttpError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { sousVerrouConfigJson, writeConfigJson } from "@elpis/config";
 import {
@@ -83,8 +83,8 @@ function route(
 function sectionAEcrire(cfg: Dict): { section: Dict; providers: unknown[] } {
   const brute = cfg["auth"];
   const section: Dict = estDict(brute) ? brute : {};
-  if (!Array.isArray(section["providers"])) poserCle(section, "providers", []);
-  poserCle(cfg, "auth", section);
+  if (!Array.isArray(section["providers"])) section["providers"] = [];
+  cfg["auth"] = section;
   return { section, providers: section["providers"] as unknown[] };
 }
 
@@ -206,11 +206,11 @@ export function creerFamilleAdminIdentite(dep: DependancesAdminIdentite): Famill
       if (nouveaux.public_url !== actuels.public_url && actuels.providers.some((p) => p.enabled))
         throw new HttpError(409, "Désactivez d'abord les fournisseurs pour changer l'adresse publique.");
       if (nouveaux.local.mode === "admins" && actuels.local.mode !== "admins") await exigerAdminLocal(x);
-      poserCle(section, "public_url", nouveaux.public_url);
-      poserCle(section, "local", {
+      section["public_url"] = nouveaux.public_url;
+      section["local"] = {
         ...(estDict(section["local"]) ? section["local"] : {}),
         mode: nouveaux.local.mode,
-      });
+      };
       return [
         { public_url: actuels.public_url, local: actuels.local },
         { public_url: nouveaux.public_url, local: nouveaux.local },

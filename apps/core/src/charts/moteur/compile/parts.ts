@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/charts/moteur/compile/parts.ts — parts d'un tout, jauge, avancement et chiffres clés (port de _chart/compile_echarts.py). */
-import { arrondiPy, fixePy, FlottantPy, versFlottantPy } from "@elpis/common";
+import { fixedText, FlottantPy, versFlottantPy } from "@elpis/common";
 
-import { entier, flottant, item, maxListe, sommeTermes } from "../numerics";
+import { entier, flottant, item, maxListe, rounded, sommeTermes } from "../numerics";
 import type { Terme } from "../numerics";
 
 import { num, toNumber } from "../normalise";
@@ -107,7 +107,7 @@ export function cPie(spec: Spec): [Opt, string] {
   const shares = total.v
     ? items
         .slice(0, 4)
-        .map(([c, v]) => `${c} ${fixePy((100 * val(v)) / total.v, 0)} %`)
+        .map(([c, v]) => `${c} ${fixedText((100 * val(v)) / total.v, 0)} %`)
         .join(", ")
     : "";
   return [o, `${kind} · ${items.length} slices · total ${fr(total.v, spec.opts.unit)} · ${shares}`];
@@ -137,7 +137,7 @@ export function cFunnel(spec: Spec): [Opt, string] {
       name: c,
       value: v,
       itemStyle: { color: ORDINAL_RAMP[Math.min(i, ORDINAL_RAMP.length - 1)] },
-      label: { formatter: `${c}  ${fr(val(v), unit)} · ${fixePy(pct, 0)} %` },
+      label: { formatter: `${c}  ${fr(val(v), unit)} · ${fixedText(pct, 0)} %` },
     };
   });
   o["series"] = [
@@ -230,7 +230,7 @@ export function cGauge(spec: Spec): [Opt, string] {
   o["series"] = [ser];
   return [
     o,
-    `gauge · ${name} = ${fr(val(v), unit)} of ${fr(mxN, unit)} (${fixePy((100 * val(v)) / mxN, 0)} %)`,
+    `gauge · ${name} = ${fr(val(v), unit)} of ${fr(mxN, unit)} (${fixedText((100 * val(v)) / mxN, 0)} %)`,
   ];
 }
 
@@ -258,7 +258,7 @@ export function cProgress(spec: Spec): [Opt, string] {
   }
   const pct: Nb[] = vals.map((v, i) => {
     const mi = item(maxes, i);
-    return mi ? versFlottantPy(arrondiPy((100 * (valN(v) || 0)) / mi, 1)) : 0;
+    return mi ? versFlottantPy(rounded((100 * (valN(v) || 0)) / mi, 1)) : 0;
   });
   const depasse = cats.filter((_, i) => val(item(pct, i)) > 100);
   if (depasse.length > 0)
@@ -283,7 +283,7 @@ export function cProgress(spec: Spec): [Opt, string] {
       data: pct.map((p, i) => ({
         value: p,
         label: {
-          formatter: `${fr(valN(item(vals, i)), unit)} / ${fr(item(maxes, i), unit)}  (${fixePy(val(p), 0)} %)`,
+          formatter: `${fr(valN(item(vals, i)), unit)} / ${fr(item(maxes, i), unit)}  (${fixedText(val(p), 0)} %)`,
         },
       })),
       barWidth: 14,
@@ -297,7 +297,7 @@ export function cProgress(spec: Spec): [Opt, string] {
   grid(o);
   o["grid"].right = 150;
   const resume = cats
-    .map((c, i) => `${c} ${fixePy(val(item(pct, i)), 0)} %`)
+    .map((c, i) => `${c} ${fixedText(val(item(pct, i)), 0)} %`)
     .slice(0, 4)
     .join(", ");
   return [o, `progress · ${cats.length} bars · ${resume}`];

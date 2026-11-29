@@ -9,7 +9,6 @@ import {
   getPy,
   HttpError,
   iterExige,
-  poserCle,
   strPy,
   veritePy,
 } from "@elpis/common";
@@ -70,7 +69,7 @@ export async function definirAccesBureau(username: string, noms: ReadonlySet<str
       if (noms.has(cleHashPy(nom) as string)) voulus.add(username);
       else voulus.delete(username);
       if (voulus.size !== actuels.size || [...voulus].some((u) => !actuels.has(u))) {
-        poserCle(t, "allowed_users", [...voulus].sort(comparePointsDeCode));
+        t["allowed_users"] = [...voulus].sort(comparePointsDeCode);
         changees.push(nom);
       }
     }

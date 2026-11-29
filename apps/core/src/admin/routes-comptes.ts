@@ -30,7 +30,7 @@ import {
 } from "@elpis/auth";
 import { chargerConfigBac } from "@elpis/sandbox/shared";
 import type { DependancesAuth, DependancesJetons, StoredSettings } from "@elpis/auth";
-import { arrondiPy, comparePointsDeCode, HttpError, warnThrottled } from "@elpis/common";
+import { comparePointsDeCode, fixedText, HttpError, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { configFile } from "@elpis/config";
 import {
@@ -341,7 +341,7 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
       u["forced_network_profile_id"] = s.forced_network_profile_id;
       const id = u["id"] as number;
       const octets = await sandboxUsageBytes(id, travailBac(u["username"] as string, id));
-      u["sandbox_used_mb"] = arrondiPy(octets / MO, 2);
+      u["sandbox_used_mb"] = Number(fixedText(octets / MO, 2));
       const identite = identites.get(id);
       u["identity"] = identite
         ? {

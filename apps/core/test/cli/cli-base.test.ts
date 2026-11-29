@@ -76,7 +76,7 @@ describe("./elpis db", () => {
     const ko = await db(["check", "x"]);
     expect(ko).toEqual({
       code: 1,
-      sortie: `{"ok":false,"error":"cible illisible : 'x' (attendu sqlite:/… ou postgres://…)"}\n`,
+      sortie: `{"ok":false,"error":"cible illisible : \\"x\\" (attendu sqlite:/… ou postgres://…)"}\n`,
       erreur: "",
     });
   });

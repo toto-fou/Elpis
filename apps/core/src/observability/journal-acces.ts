@@ -4,7 +4,7 @@ import type { ServerResponse } from "node:http";
 
 import { ipDuClient } from "@elpis/auth";
 import type { Reseau, Session } from "@elpis/auth";
-import { bestEffort, estErreurPython, reprPy, safeSlice } from "@elpis/common";
+import { bestEffort, estErreurPython, safeSlice } from "@elpis/common";
 import { racineDepot } from "@elpis/config";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 
@@ -64,9 +64,9 @@ export function ignoreParJournalAcces(chemin: string): boolean {
 
 /** `repr(exc)` d'une exception : `Type('message')`, `Type()` sans message. */
 export function reprErreur(e: unknown): string {
-  if (!(e instanceof Error)) return reprPy(e);
+  if (!(e instanceof Error)) return JSON.stringify(e);
   const nom = estErreurPython(e) ? e.type : e.name;
-  return e.message ? `${nom}(${reprPy(e.message)})` : `${nom}()`;
+  return e.message ? `${nom}(${JSON.stringify(e.message)})` : `${nom}()`;
 }
 
 interface JournalProcess {

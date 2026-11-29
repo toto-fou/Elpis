@@ -6,12 +6,11 @@ import { dirname, join } from "node:path";
 import {
   bestEffort,
   ecrireSecret,
+  integerFromText,
   isErrno,
   modePartage,
-  veritePy,
-  warnThrottled,
-  integerFromText,
   trimWhiteSpace,
+  warnThrottled,
 } from "@elpis/common";
 import {
   config,
@@ -218,13 +217,15 @@ export async function writeDatabaseConfig(cible: Dict, bascule: boolean): Promis
       const pending: Dict = { backend: cible["backend"] };
       for (const k of CONN_KEYS) if (!vide(cible[k])) pending[k] = cible[k];
       db["pending"] = pending;
-      if (veritePy(cible["password"])) savePassword(String(cible["password"]), true);
+      if (typeof cible["password"] === "string" && cible["password"] !== "")
+        savePassword(cible["password"], true);
       writeConfigJson(cfg);
       return storedGeneration(db["generation"]);
     }
     if (cible["backend"] !== "sqlite") {
       for (const k of CONN_KEYS) if (!vide(cible[k])) db[k] = cible[k];
-      const motDePasse = (veritePy(cible["password"]) ? String(cible["password"]) : "") || pendingPassword();
+      const motDePasse =
+        (typeof cible["password"] === "string" ? cible["password"] : "") || pendingPassword();
       if (motDePasse) savePassword(motDePasse);
       delete db["pending"];
       rmSync(cheminMotDePasse(true), { force: true });

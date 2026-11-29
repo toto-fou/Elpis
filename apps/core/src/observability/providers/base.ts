@@ -5,7 +5,7 @@ import type { Dirent } from "node:fs";
 import { lstat, opendir, stat } from "node:fs/promises";
 import path from "node:path";
 
-import { arrondiPy, bestEffort, isErrno } from "@elpis/common";
+import { bestEffort, fixedText, isErrno } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { jsonGet } from "@elpis/db";
 import type { Executeur } from "@elpis/db";
@@ -134,7 +134,7 @@ export async function avgMetric(
   if (positiveOnly) q += " AND value>0";
   const [r] = await x.valeurs(q, [eventType, maintenant() - hours * 3600]);
   const v = r?.[0];
-  return v === null || v === undefined ? 0 : arrondiPy(Number(v), 1);
+  return v === null || v === undefined ? 0 : Number(fixedText(Number(v), 1));
 }
 
 const BRUT_SQLITE = "CAST((SELECT n FROM c) * ? / 100.0 AS INTEGER)";
@@ -172,7 +172,7 @@ export async function percentilesMetric(
   const parRang = new Map(lignes.map((l) => [Number(l[0]), l[1]]));
   return rangs.map((r) => {
     const v = parRang.get(r);
-    return typeof v === "number" ? arrondiPy(v, 2) : 0;
+    return typeof v === "number" ? Number(fixedText(v, 2)) : 0;
   });
 }
 

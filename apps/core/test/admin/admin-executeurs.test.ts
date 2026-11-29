@@ -94,6 +94,21 @@ function avecSectionJobs(
   };
 }
 /** Recorded cases read differently since the executors section goes through the config schema (decisions-4.4.md): what they give now and why. */
+/** The recorded 400 messages about a profile quote a value as a Python repr ('a', None); they now quote it as JSON text ("a", null). */
+function jsonSpelledProfileError(r: unknown): unknown {
+  if (
+    r === null ||
+    typeof r !== "object" ||
+    !("corps" in r) ||
+    typeof r.corps !== "string" ||
+    !("statut" in r)
+  )
+    return r;
+  const warnings = r.corps.replace(/(Profil )'([^'\\]*)'/gu, '$1\\"$2\\"');
+  if (r.statut !== 400 || !/rofil/u.test(r.corps)) return { ...r, corps: warnings };
+  return { ...r, corps: r.corps.replace(/'([^'\\]*)'/gu, '\\"$1\\"').replace(/ None\b/gu, " null") };
+}
+
 const SCHEMA_DIFFERENCES: {
   readonly hashes: Readonly<Record<string, readonly [hash: string, rule: string]>>;
   readonly images: Readonly<Record<string, readonly [image: string, rule: string]>>;
@@ -234,7 +249,7 @@ const SCHEMA_DIFFERENCES: {
       {
         statut: 200,
         corps:
-          '{"ok":true,"config":{"limits":{"memory_mb":4096,"cpu_quota_pct":200,"pids_max":64,"timeout_s":600},"force_user_docker":true,"idle_kill_hours":12,"exec_user":"1000:1000","runtime":"runsc","extra_run_args":["--shm-size",2.0,"  "],"allow_sudo":true,"network_profiles":[{"id":"isolated","name":"Isolé","mode":"none","ips":[],"domains":[],"ports":[],"dns":[],"description":"","git_access":"all","git_servers":[]},{"id":"web","name":"Web","mode":"allowlist_ip","ips":["10.1.2.3","0.0.0.0/0","169.254.10.0/24"],"domains":["pypi.org","files.pythonhosted.org"],"ports":[443,80,8080,1],"dns":["10.0.0.1"],"description":"Accès web","git_access":"all","git_servers":[]},{"id":"lan","name":"LAN","mode":"bridge","ips":[],"domains":[],"ports":[],"dns":[],"description":"","block_metadata":false,"block_lan":false,"block_host":false,"git_access":"all","git_servers":[]}],"image":"registre.lan:5000/outils/bac:2"},"warnings":["Le profil \'isolated\' est le repli de sécurité : son mode est forcé à « Tout bloquer ».","Profil \'web\' : 0.0.0.0/0 autorise TOUT internet — autant utiliser le mode Ouvert (bridge).","Profil \'web\' : 169.254.10.0/24 recouvre 169.254.0.0/16 (métadonnées cloud, ex. 169.254.169.254)."],"stale_containers":[{"user_id":3,"username":"bob","container":"elpis-sb-bob","profile_id":"web"},{"user_id":99,"username":null,"container":"elpis-sb-fantome","profile_id":"isolated"}]}',
+          '{"ok":true,"config":{"limits":{"memory_mb":4096,"cpu_quota_pct":200,"pids_max":64,"timeout_s":600},"force_user_docker":true,"idle_kill_hours":12,"exec_user":"1000:1000","runtime":"runsc","extra_run_args":["--shm-size",2.0,"  "],"allow_sudo":true,"network_profiles":[{"id":"isolated","name":"Isolé","mode":"none","ips":[],"domains":[],"ports":[],"dns":[],"description":"","git_access":"all","git_servers":[]},{"id":"web","name":"Web","mode":"allowlist_ip","ips":["10.1.2.3","0.0.0.0/0","169.254.10.0/24"],"domains":["pypi.org","files.pythonhosted.org"],"ports":[443,80,8080,1],"dns":["10.0.0.1"],"description":"Accès web","git_access":"all","git_servers":[]},{"id":"lan","name":"LAN","mode":"bridge","ips":[],"domains":[],"ports":[],"dns":[],"description":"","block_metadata":false,"block_lan":false,"block_host":false,"git_access":"all","git_servers":[]}],"image":"registre.lan:5000/outils/bac:2"},"warnings":["Le profil \'isolated\' est le repli de sécurité : son mode est forcé à « Tout bloquer ».","Profil \\"web\\" : 0.0.0.0/0 autorise TOUT internet — autant utiliser le mode Ouvert (bridge).","Profil \\"web\\" : 169.254.10.0/24 recouvre 169.254.0.0/16 (métadonnées cloud, ex. 169.254.169.254)."],"stale_containers":[{"user_id":3,"username":"bob","container":"elpis-sb-bob","profile_id":"web"},{"user_id":99,"username":null,"container":"elpis-sb-fantome","profile_id":"isolated"}]}',
       },
       "extra_run_args holding a number or a blank text is unreadable: a request that does not name it writes it back as stored",
     ],
@@ -694,7 +709,10 @@ describe.each(MOTEURS)("famille /api/admin des exécuteurs et hôtes d'outils (%
         { statut: r.statusCode, corps: asJson(r.body.replaceAll(hotes.url, "{h}").replaceAll(d, "<R>")) },
         `étape ${i} : ${methode} ${chemin}`,
       ).toEqual(
-        withJsonBody(SCHEMA_DIFFERENCES.steps[i]?.[0] ?? avecSectionJobs(methode, chemin, V.reponses[i])),
+        withJsonBody(
+          SCHEMA_DIFFERENCES.steps[i]?.[0] ??
+            jsonSpelledProfileError(avecSectionJobs(methode, chemin, V.reponses[i])),
+        ),
       );
       for (const jeton of ["jeton-a", "jeton-b"]) expect(r.body).not.toContain(jeton);
     }
@@ -913,7 +931,7 @@ describe.each(MOTEURS)("famille /api/admin des exécuteurs et hôtes d'outils (%
     const refus = await poster({ git_access: "servers", git_servers: "git.lan" });
     expect([refus.statusCode, refus.json()]).toEqual([
       400,
-      { detail: "Profil 'gitp' : git_servers doit être une liste" },
+      { detail: 'Profil "gitp" : git_servers doit être une liste' },
     ]);
     const ok = await poster({
       git_access: "servers",

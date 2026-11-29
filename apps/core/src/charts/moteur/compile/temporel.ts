@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/charts/moteur/compile/temporel.ts — cascade et diagramme de Gantt (port de _chart/compile_echarts.py). */
-import { arrondiPy } from "@elpis/common";
 
 import { ChartDataError } from "../errors";
-import { flottant, item } from "../numerics";
+import { flottant, item, rounded } from "../numerics";
 import type { Terme } from "../numerics";
 
 import { num, toDate } from "../normalise";
@@ -146,7 +145,7 @@ function isLevel(spec: Spec, libelle: string, idx: number, n: number, v: number,
 
 /** `round(x, 6)` d'un nombre typé : un entier reste entier. */
 function arrondi6(t: Terme): Nb {
-  return t.f ? sortieTerme(flottant(arrondiPy(t.v, 6))) : t.v;
+  return t.f ? sortieTerme(flottant(rounded(t.v, 6))) : t.v;
 }
 
 export function cWaterfall(spec: Spec): [Opt, string] {

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/todo/ecriture.ts — corps de `todowrite` : compte, liste précédente et persistance du chat par des ports, sans inscription MCP. */
-import { estDict, getOu, strPy, warnThrottled } from "@elpis/common";
+import { estDict, getOu, warnThrottled } from "@elpis/common";
 import type { Base } from "@elpis/db";
 
 import { getChatTodos, setChatTodos } from "../../chat/stockage";
@@ -70,7 +70,7 @@ export async function persister(
     return await dep.ecrireTodos(uid, chatId, todos);
   } catch (e) {
     journal("todowrite").debug(
-      `[todowrite] persistence skipped: ${e instanceof Error ? e.message : strPy(e)}`,
+      `[todowrite] persistence skipped: ${e instanceof Error ? e.message : String(e)}`,
     );
     return false;
   }

@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { getUsernameById } from "@elpis/auth";
-import { clesOrdonnees, estAlnumPy, estDict, poserCle, isErrno, warnThrottled } from "@elpis/common";
+import { clesOrdonnees, estAlnumPy, estDict, isErrno, poserCle, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { pyPath } from "@elpis/config";
 import type { Base } from "@elpis/db";
@@ -284,13 +284,13 @@ export async function embedChartConfigs(
     if (clesOrdonnees(incrustees).length === 0) return;
     const existant = m["charts"];
     if (!estDict(existant)) {
-      poserCle(m, "charts", incrustees);
+      m["charts"] = incrustees;
       return;
     }
     const fusion: Dict = {};
     for (const k of clesOrdonnees(existant)) poserCle(fusion, k, existant[k]);
     for (const k of clesOrdonnees(incrustees)) poserCle(fusion, k, incrustees[k]);
-    poserCle(m, "charts", fusion);
+    m["charts"] = fusion;
   });
   return messages;
 }

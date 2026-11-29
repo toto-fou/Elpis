@@ -8,16 +8,15 @@ import Database from "better-sqlite3";
 import {
   bestEffort,
   comparePointsDeCode,
+  decimalFromText,
   generalText,
   hostname,
+  integerFromText,
   percentDecode,
   port,
-  reprPy,
-  urlsplit,
   trimChars,
-  decimalFromText,
-  integerFromText,
   trimWhiteSpace,
+  urlsplit,
 } from "@elpis/common";
 import { dbPassword } from "@elpis/config";
 import {
@@ -110,7 +109,7 @@ export function parseTarget(texte: string | null, password?: string): Cible {
   const backend = SCHEMAS[u.scheme.toLowerCase()];
   const hote = hostname(u);
   if (backend === undefined || !hote || !trimChars(u.path, "/"))
-    throw new RangeError(`cible illisible : ${reprPy(t)} (attendu sqlite:/… ou postgres://…)`);
+    throw new RangeError(`cible illisible : ${JSON.stringify(t)} (attendu sqlite:/… ou postgres://…)`);
   const [utilisateur, motDePasse] = infoUtilisateur(u.netloc);
   return {
     backend,
@@ -136,7 +135,7 @@ export function connecter(cible: Cible): Base {
     return ouvrirBase({ backend: "sqlite", path: (cible as CibleSqlite).path, lockTimeoutMs: 30_000 });
   }
   const c = cible as CibleServeur;
-  if (c.backend !== "postgres") throw new Error(`moteur serveur inconnu : ${reprPy(c.backend)}`);
+  if (c.backend !== "postgres") throw new Error(`moteur serveur inconnu : ${JSON.stringify(c.backend)}`);
   return ouvrirBase({
     backend: "postgres",
     host: c.host,
@@ -212,19 +211,20 @@ export function coerce(v: unknown, kind: "int" | "real" | "text"): Valeur {
       if (typeof v === "boolean") return v ? 1 : 0;
       if (typeof v === "bigint") return v;
       if (typeof v === "number" && Number.isInteger(v)) return v;
-      if (v instanceof Uint8Array) throw new ErreurCoercition(`entier attendu : ${reprPy(textePy(v))}`);
+      if (v instanceof Uint8Array)
+        throw new ErreurCoercition(`entier attendu : ${JSON.stringify(textePy(v))}`);
       const s = trimWhiteSpace(textePy(v));
       const n = integerFromText(s) ?? decimalFromText(s);
       if (n === undefined || !Number.isInteger(n))
-        throw new ErreurCoercition(`entier attendu : ${reprPy(v)}`);
+        throw new ErreurCoercition(`entier attendu : ${JSON.stringify(v)}`);
       return n;
     }
     if (kind === "real") {
       if (typeof v === "number") return v;
       if (typeof v === "bigint") return Number(v);
-      if (v instanceof Uint8Array) throw new ErreurCoercition(`réel attendu : ${reprPy(textePy(v))}`);
+      if (v instanceof Uint8Array) throw new ErreurCoercition(`réel attendu : ${JSON.stringify(textePy(v))}`);
       const f = decimalFromText(trimWhiteSpace(textePy(v)));
-      if (f === undefined) throw new ErreurCoercition(`réel attendu : ${reprPy(textePy(v))}`);
+      if (f === undefined) throw new ErreurCoercition(`réel attendu : ${JSON.stringify(textePy(v))}`);
       return f;
     }
     return textePy(v);

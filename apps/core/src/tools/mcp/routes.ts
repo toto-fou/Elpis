@@ -6,15 +6,14 @@ import { ligneUtilisateur, readUserSettings } from "@elpis/auth";
 import { schemaCorpsServeurPartage, schemaCorpsTestMcp } from "@elpis/contracts";
 import type { CorpsServeurPartage } from "@elpis/contracts";
 import {
-  arrondiPy,
-  estDict,
-  HttpError,
-  messageErreurOs,
-  reprPy,
-  warnThrottled,
-  isErrno,
   bestEffort,
+  estDict,
+  fixedText,
+  HttpError,
+  isErrno,
+  messageErreurOs,
   safeSlice,
+  warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config, realpathPy } from "@elpis/config";
@@ -128,7 +127,10 @@ function supprimerDossier(req: FastifyRequest): Dict {
   if (!dedans(cible, racine) || cible === racine) throw new HttpError(400, "Nom invalide");
   if (!existe(cible)) throw new HttpError(404, "Serveur introuvable");
   if (!statSync(cible).isDirectory())
-    throw new HttpError(500, `Erreur suppression: [Errno 20] Not a directory: PosixPath(${reprPy(cible)})`);
+    throw new HttpError(
+      500,
+      `Erreur suppression: [Errno 20] Not a directory: PosixPath(${JSON.stringify(cible)})`,
+    );
   try {
     rmSync(cible, { recursive: true });
   } catch (e) {
@@ -305,7 +307,7 @@ export async function sonderMcp(cfg: ConfigMcp): Promise<Dict> {
     return {
       ok: true,
       tools: outils.map((t) => (typeof t["name"] === "string" ? t["name"] : "?")),
-      ms: arrondiPy(performance.now() - debut, 0),
+      ms: Number(fixedText(performance.now() - debut, 0)),
     };
   } catch (e) {
     if (borne.signal.reason === borne.delai)

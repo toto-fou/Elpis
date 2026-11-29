@@ -255,7 +255,7 @@ describe("règle Git d'un profil : vue et enregistrement de la console", () => {
       expect(
         () => assainis([{ id: "a", name: "A", mode: "bridge", git_access }]),
         JSON.stringify(git_access),
-      ).toThrow("Profil 'a' : git_access invalide (all, servers ou accounts)");
+      ).toThrow('Profil "a" : git_access invalide (all, servers ou accounts)');
   });
 
   it("git_servers qui n'est pas une liste : 400 ; illisible : 400 avec la valeur ; plus de 32 : 400", () => {
@@ -263,7 +263,7 @@ describe("règle Git d'un profil : vue et enregistrement de la console", () => {
       expect(
         () => assainis([{ id: "a", name: "A", mode: "none", git_servers }]),
         JSON.stringify(git_servers),
-      ).toThrow("Profil 'a' : git_servers doit être une liste");
+      ).toThrow('Profil "a" : git_servers doit être une liste');
     for (const mauvais of ["user@git.lan", "git.lan:70000", "git.lan/..", "ssh://git@x/y", "a b"])
       expect(
         () =>
@@ -271,7 +271,7 @@ describe("règle Git d'un profil : vue et enregistrement de la console", () => {
             { id: "a", name: "A", mode: "none", git_access: "servers", git_servers: ["git.lan", mauvais] },
           ]),
         mauvais,
-      ).toThrow(`Profil 'a' : serveur Git invalide '${mauvais}' (hôte[:port] ou hôte/organisation)`);
+      ).toThrow(`Profil "a" : serveur Git invalide "${mauvais}" (hôte[:port] ou hôte/organisation)`);
     const n = (k: number): string[] => Array.from({ length: k }, (_, i) => `h${i}.example`);
     expect(
       (
@@ -280,7 +280,7 @@ describe("règle Git d'un profil : vue et enregistrement de la console", () => {
     ).toHaveLength(32);
     expect(() =>
       assainis([{ id: "a", name: "A", mode: "none", git_access: "servers", git_servers: n(33) }]),
-    ).toThrow("Profil 'a' : trop de serveurs Git (max 32)");
+    ).toThrow('Profil "a" : trop de serveurs Git (max 32)');
     expect(
       (
         assainis([

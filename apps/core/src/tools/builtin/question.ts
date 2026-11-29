@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/question.ts — outil `ask_user` du tour : questionnaire affiché au-dessus de la barre de saisie, réponses dans le message suivant. */
-import { estDict, reprPy, veritePy, safeSlice } from "@elpis/common";
+import { estDict, safeSlice } from "@elpis/common";
 import { asList, asStr, parseToolArguments } from "@elpis/mcp-tools";
 import type { Dict } from "@elpis/common";
 
@@ -60,7 +60,7 @@ export function askUser(questions: readonly unknown[]): Dict {
     if (!estDict(x)) continue;
     const d: Dict = x;
     const champ = (k: string): unknown => (Object.hasOwn(d, k) ? d[k] : undefined);
-    const qBrut = asStr(veritePy(champ("q")) ? champ("q") : champ("question"));
+    const qBrut = asStr(champ("q") || champ("question"));
     const q = safeSlice(qBrut, 0, ASK_MAX_Q_CHARS).trim();
     if (!q) continue;
     if (qBrut.length > ASK_MAX_Q_CHARS) coupes.push(`question text cut at ${ASK_MAX_Q_CHARS} chars`);
@@ -69,10 +69,10 @@ export function askUser(questions: readonly unknown[]): Dict {
       .filter((o) => o);
     if (optsBrutes.length > ASK_MAX_OPTIONS)
       coupes.push(
-        `${optsBrutes.length - ASK_MAX_OPTIONS} option(s) dropped on ${reprPy(safeSlice(q, 0, 40))} (max ${ASK_MAX_OPTIONS})`,
+        `${optsBrutes.length - ASK_MAX_OPTIONS} option(s) dropped on ${JSON.stringify(safeSlice(q, 0, 40))} (max ${ASK_MAX_OPTIONS})`,
       );
     const options = optsBrutes.slice(0, ASK_MAX_OPTIONS).map((o) => safeSlice(o, 0, ASK_MAX_OPT_CHARS));
-    items.push({ q, options, multi: veritePy(champ("multi")) });
+    items.push({ q, options, multi: champ("multi") === true || champ("multi") === "true" });
   }
   if (items.length === 0)
     return enveloppe("ask_user_rejected", "no valid question", {

@@ -7,12 +7,11 @@ import {
   getOu,
   nfcPy,
   ouPy,
-  poserCle,
   ratio,
   reprPy,
+  safeSlice,
   strPy,
   texteOu,
-  safeSlice,
   trimEndChars,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
@@ -54,15 +53,15 @@ export function strictItemSchema(schema: Dict): void {
   let props = schema["properties"];
   if (!estDict(props)) {
     props = {};
-    poserCle(schema, "properties", props);
+    schema["properties"] = props;
   }
-  poserCle(props as Dict, "status", {
+  (props as Dict)["status"] = {
     type: "string",
     enum: [...VALID_STATUS],
     description: "pending | in_progress | completed | cancelled",
-  });
-  poserCle(schema, "required", ["content", "status"]);
-  poserCle(schema, "additionalProperties", false);
+  };
+  schema["required"] = ["content", "status"];
+  schema["additionalProperties"] = false;
 }
 
 /** `_norm_text` : NFC, repli de casse, blancs réduits à un espace, ponctuation finale ` .;:` retirée. */

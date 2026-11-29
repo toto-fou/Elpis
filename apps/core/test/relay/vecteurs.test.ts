@@ -550,7 +550,7 @@ function sectionNow(
   return {
     warnings: [
       ...c.avertissements.map(inSandboxWords).filter((w) => !removed.includes(w)),
-      ...(d?.warningsAdded ?? []),
+      ...(d?.warningsAdded ?? []).map(asJsonQuoted),
     ],
     warningsInAnyOrder: removed.length > 0 || (d?.warningsAdded ?? []).length > 0,
     config: { ...recorded, unreadableKeys: [], ...d?.settings, network_profiles },
@@ -585,8 +585,11 @@ const RECORDED_WORDS: readonly (readonly [RegExp, string])[] = [
     "[sandbox] network profile $1: Git server $2 ignored (host[:port][/organization] expected)",
   ],
 ];
+/** The sandbox quotes a value as JSON ("x"); the recording quoted it as a Python repr ('x'). */
+const asJsonQuoted = (text: string): string =>
+  text.replace(/'((?:[^'\\]|\\.)*)'/gsu, (_all, inner: string) => `"${inner.replaceAll('"', '\\"')}"`);
 const inSandboxWords = (w: string): string =>
-  RECORDED_WORDS.reduce((text, [french, english]) => text.replace(french, english), w);
+  asJsonQuoted(RECORDED_WORDS.reduce((text, [french, english]) => text.replace(french, english), w));
 
 /** Deviation: a profile name is cut at 60 UTF-16 units and a description at 200, the recording cut in code points; only astral text differs. */
 function profileTextCutInUnits(config: Record<string, unknown>): Record<string, unknown> {

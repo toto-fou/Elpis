@@ -123,11 +123,14 @@ const NODE_TEXTS: Readonly<Record<string, string>> = {
     "user_db/secret.key/x: EEXIST: file already exists, mkdir '<R>/user_db/secret.key'",
 };
 
+/** The path refusals quote their value as JSON ("x"); the recording quoted it as a Python repr ('x'). */
+const PATH_REFUSALS = /(symlink or special file refused: |symlink or non-directory on the path: )'(.*)'$/u;
+
 /** A recorded text, its lines found in `NODE_TEXTS` replaced by the lines Elpis writes. */
 function nodeTexts(text: string): string {
   return text
     .split("\n")
-    .map((l) => NODE_TEXTS[l] ?? l)
+    .map((l) => NODE_TEXTS[l] ?? l.replace(PATH_REFUSALS, '$1"$2"'))
     .join("\n");
 }
 

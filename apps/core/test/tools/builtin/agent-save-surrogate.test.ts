@@ -64,14 +64,15 @@ afterEach(async () => {
 });
 
 describe("agent_save with a lone surrogate", () => {
-  it("answers the model with an invalid_argument result and stores nothing", async () => {
-    const r = await appeler({ ...BON, prompt: `${BON.prompt}\ud800` });
-    expect(r).toEqual({
-      ok: false,
-      error: "invalid_argument",
-      message: `'utf-8' codec can't encode character '\\ud800' in position 202: surrogates not allowed`,
-      retryable: true,
-    });
-    expect(await agents()).toEqual([]);
+  // D7: the settings are written with JSON.stringify, which escapes a lone surrogate, so the text is well formed and kept as given (the Python writer refused it).
+  it("saves the agent disabled and stores the prompt with its lone surrogate unchanged", async () => {
+    const prompt = `${BON.prompt}\ud800`;
+    const r = await appeler({ ...BON, prompt });
+    expect(r["ok"]).toBe(true);
+    expect(r["prompt_chars"]).toBe(prompt.length);
+    const stockes = await agents();
+    expect(stockes.map((a) => [a["name"], a["enabled"], a["prompt"]])).toEqual([
+      ["revue-sql", false, prompt],
+    ]);
   });
 });

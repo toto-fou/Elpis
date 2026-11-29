@@ -112,15 +112,17 @@ describe.each(Object.entries(V.configs))("CORS %s", (_nom, config) => {
     const [, method, url, paires] = V.requetes[i] as [string, string, string, [string, string][]];
     const attendue = config.reponses[i] as (typeof config.reponses)[number];
     const rep = await brut(port, method, url, paires);
+    const sansMethode = attendue.statut === 405;
     const preflight = method === "OPTIONS" && paires.some(([k]) => k === "access-control-request-method");
     expect({
       statut: rep.statut,
       corps: preflight ? rep.corps : "",
       entetes: rep.entetes.filter(([k]) => CONTRAT(k, preflight)).sort(),
     }).toEqual({
-      statut: attendue.statut,
+      // D5: a method with no route is a plain 404 without Allow (Starlette answered 405 + Allow); the CORS headers stay.
+      statut: sansMethode ? 404 : attendue.statut,
       corps: preflight ? attendue.corps : "",
-      entetes: attendue.entetes.filter(([k]) => CONTRAT(k, preflight)),
+      entetes: attendue.entetes.filter(([k]) => CONTRAT(k, preflight) && !(sansMethode && k === "allow")),
     });
   });
 

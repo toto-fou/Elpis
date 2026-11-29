@@ -146,7 +146,7 @@ describe("vault routes: request forms", () => {
       [`${id}.0`]: 404,
       [`%2B${id}`]: 404,
       "9007199254740993": 404,
-      "": 307,
+      "": 404, // D5: a trailing slash is a plain 404, no 307
     });
   });
 

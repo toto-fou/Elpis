@@ -414,6 +414,14 @@ describe.each(MOTEURS_BASE)("routes rejouées contre FastAPI (%s)", (moteurBase)
           (q.entetes["authorization"] as string | undefined) ?? null,
         ],
       );
+      if (statutVecteur === 405 || (attendu && "statut" in attendu && attendu.statut === 405)) {
+        // D5: a method with no route is a plain 404 (Starlette answered 405 + Allow); the engine is not called.
+        expect(
+          [r.statusCode, r.body === "" ? null : r.json(), recu],
+          `étape ${i} : ${methode} ${chemin} (D5)`,
+        ).toEqual([404, methode === "HEAD" ? null : { detail: "Not Found" }, []]);
+        continue;
+      }
       const changed = CHANGED_STEPS[i];
       if (changed !== undefined) {
         expect([r.statusCode, r.json()], `étape ${i} : ${changed[0]}`).toEqual([changed[1], changed[2]]);

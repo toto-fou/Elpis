@@ -136,7 +136,8 @@ describe.skipIf(!OPENSSL_DISPONIBLE).each(MOTEURS)("sessions : ASVS 5.0 V7 (%s)"
   it("ASVS 5.0 V7.6.2 : aucune session ne naît d'une simple navigation, le départ SSO n'existe qu'en POST et un retour sans flux n'en ouvre aucune", async () => {
     const depart = "/api/auth/oidc/sso/start";
     const get = await b.main.inject({ method: "GET", url: depart, headers: { host: HOTE_PUBLIC } });
-    expect(get.statusCode).toBe(405);
+    expect(get.statusCode).toBe(404); // D5: no route for GET is a plain 404, no 405
+    expect(get.json()).toEqual({ detail: "Not Found" });
     const post = await b.main.inject({
       method: "POST",
       url: depart,

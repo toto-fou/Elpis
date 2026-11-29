@@ -225,14 +225,10 @@ describe("agent_save hors du chat", () => {
 });
 
 describe("agent_save with a lone surrogate in a field", () => {
-  it("answers invalid_argument with the database's sentence, retryable, and stores nothing", async () => {
+  // D7: the settings are written with JSON.stringify, which escapes a lone surrogate: the field is stored as given (the Python writer refused it).
+  it("saves the agent and stores the field with its lone surrogate unchanged", async () => {
     const r = await appeler({ ...BON, description: "d\ud800" });
-    expect(r).toEqual({
-      ok: false,
-      error: "invalid_argument",
-      message: "'utf-8' codec can't encode character '\\ud800' in position 58: surrogates not allowed",
-      retryable: true,
-    });
-    expect(await agents()).toEqual([]);
+    expect(r["ok"]).toBe(true);
+    expect((await agents()).map((a) => [a["name"], a["description"]])).toEqual([["revue-sql", "d\ud800"]]);
   });
 });

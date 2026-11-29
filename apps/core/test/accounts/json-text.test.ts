@@ -43,6 +43,12 @@ const FORMS: [string, string | null, unknown, unknown][] = [
     { llm: { temperature: 1 } },
     { llm: { temperature: 1 } },
   ],
+  [
+    "bare NaN beside a readable key",
+    '{"llm": {"temperature": NaN}, "ui": {"title": "x"}}',
+    { llm: { temperature: null }, ui: { title: "x" } },
+    { llm: { temperature: null }, ui: { title: "x" } },
+  ],
   ["two-space file with a final newline", '{\n  "a": 1\n}\n', { a: 1 }, { a: 1 }],
 ];
 

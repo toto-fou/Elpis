@@ -16,7 +16,7 @@ import {
   validerSession,
 } from "@elpis/auth";
 import type { DependancesAuth } from "@elpis/auth";
-import { estDict, HttpError, warnThrottled } from "@elpis/common";
+import { estDict, HttpError, parseJsonNonFinite, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
 import { schemaCorpsConfigCompte } from "@elpis/contracts";
@@ -73,7 +73,7 @@ export async function sessionUidAny(req: FastifyRequest, dep: DependancesAuth): 
 export async function lireConfigInstance(chemin: string = config.CONFIG_JSON_PATH): Promise<Dict> {
   if (!(await existe(chemin))) return {};
   try {
-    const v: unknown = JSON.parse(await lireTextePy(chemin));
+    const v: unknown = parseJsonNonFinite(await lireTextePy(chemin));
     return estDict(v) ? v : {};
   } catch (e) {
     warnThrottled("[accounts] config.json unreadable, using {}", e);
@@ -106,7 +106,7 @@ export async function vueConfigInstance(chemin: string = config.CONFIG_JSON_PATH
 export async function lireJsonFichier(chemin: string): Promise<unknown> {
   if (!(await existe(chemin))) return {};
   try {
-    return JSON.parse(await lireTextePy(chemin)) as unknown;
+    return parseJsonNonFinite(await lireTextePy(chemin));
   } catch (e) {
     warnThrottled("[accounts] JSON file unreadable, using {}", e);
     return {};

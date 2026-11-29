@@ -36,7 +36,7 @@ exports[`what the model sees for argument text that is no object > [1,2] 1`] = `
 
 exports[`what the model sees for argument text that is no object > {bad 1`] = `
 [
-  "{"ok":false,"error":"invalid JSON arguments for 'read_file' (Expected property name or '}' in JSON at position 1 (line 1 column 2)) — tool NOT executed; resend a valid JSON object (double quotes, no trailing comma)"}",
+  "{"ok":false,"error":"invalid JSON arguments for 'read_file': not valid JSON at position 1 — tool NOT executed; resend a valid JSON object (double quotes, no trailing comma)"}",
 ]
 `;
 

@@ -754,6 +754,12 @@ function argumentsNatifs(brut: string | null): unknown {
 
 const ANY_OBJECT = z.looseObject({});
 
+/** The failure text of unparsable arguments the model reads: fixed wording plus the character position when the parser gives one, never the parser's own message (it varies with the Node version and quotes the input). */
+function jsonFailure(error: SyntaxError): string {
+  const position = /\bposition (\d+)/u.exec(error.message)?.[1];
+  return position === undefined ? "not valid JSON" : `not valid JSON at position ${position}`;
+}
+
 /** The correction for arguments whose text decodes to JSON that is no object (an array, a number, text or a boolean); `null` means no argument. */
 function notAnObject(toolName: string, decoded: unknown): Dict | null {
   if (decoded === null) return null;
@@ -806,7 +812,7 @@ export async function openNativeRound(
       if (!(e instanceof SyntaxError)) throw e;
       args = {};
       argsError =
-        `invalid JSON arguments for '${toolName}' (${e.message}) — tool NOT executed; resend a valid JSON object ` +
+        `invalid JSON arguments for '${toolName}': ${jsonFailure(e)} — tool NOT executed; resend a valid JSON object ` +
         "(double quotes, no trailing comma)";
     }
     if (!estDict(args)) {

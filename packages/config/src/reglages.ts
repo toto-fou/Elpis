@@ -46,6 +46,7 @@ import { parseConfigFile, recordReads, SANDBOX_IMPORT_MAX_PCT_DEFAULT } from "./
 import type { ConfigFile, DesktopTargetEntry, LocalToolsOverride } from "./config-file-schema";
 import { envFlag, envFloat, envInt, envText } from "./env";
 import { reportConfigFallbacks } from "./report";
+import { promptFolders, promptSource } from "./system-prompts";
 
 export interface CibleDesktop {
   name: string;
@@ -765,17 +766,18 @@ export function calculerReglages(env: Env, brut: unknown, racine: string, chemin
   const MAINTENANCE_HOUR = clamp(0, 23, envInt(env, "APP_MAINTENANCE_HOUR") ?? maintenance.hour);
 
   const prompts = app.system_prompts;
-  const SYSTEM_PROMPT_DEFAULT_PATH = resolveRel(
-    envText(env, "APP_SYSTEM_PROMPT_DEFAULT") ?? prompts.default,
-    racine,
+  const promptDirs = promptFolders(racine);
+  const SYSTEM_PROMPT_DEFAULT_PATH = promptSource(
+    resolveRel(envText(env, "APP_SYSTEM_PROMPT_DEFAULT") ?? prompts.default, racine),
+    promptDirs,
   );
-  const SYSTEM_PROMPT_AX_MEMORY_HEADER_PATH = resolveRel(
-    envText(env, "APP_SYSTEM_PROMPT_AX_MEMORY_HEADER") ?? prompts.ax_memory_header,
-    racine,
+  const SYSTEM_PROMPT_AX_MEMORY_HEADER_PATH = promptSource(
+    resolveRel(envText(env, "APP_SYSTEM_PROMPT_AX_MEMORY_HEADER") ?? prompts.ax_memory_header, racine),
+    promptDirs,
   );
-  const SYSTEM_PROMPT_COMPRESSOR_PATH = resolveRel(
-    envText(env, "APP_SYSTEM_PROMPT_COMPRESSOR") ?? prompts.compressor,
-    racine,
+  const SYSTEM_PROMPT_COMPRESSOR_PATH = promptSource(
+    resolveRel(envText(env, "APP_SYSTEM_PROMPT_COMPRESSOR") ?? prompts.compressor, racine),
+    promptDirs,
   );
 
   const MAX_UPLOAD_MB = envInt(env, "APP_MAX_UPLOAD_MB") ?? app.max_upload_mb;
@@ -841,7 +843,11 @@ export function calculerReglages(env: Env, brut: unknown, racine: string, chemin
     "user_db/memoire",
     racine,
   );
-  const SKILLS_DIR = resolvePath(envText(env, "APP_SKILLS_DIR") ?? skills.dir, "apps/core/skills", racine);
+  const SKILLS_DIR = resolvePath(
+    envText(env, "APP_SKILLS_DIR") ?? skills.dir,
+    "user_db/global_skills",
+    racine,
+  );
   const USER_SKILLS_DIR = resolvePath(
     envText(env, "APP_USER_SKILLS_DIR") ??
       skills.user_dir ??

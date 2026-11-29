@@ -796,7 +796,7 @@ export const configFileSchema = z.object({
     cache_ttl_days: int(14),
   }),
   skills: section({
-    dir: text("apps/core/skills"),
+    dir: text("user_db/global_skills"),
     user_dir: textOrUnset(),
     min_score: decimal(1),
     char_budget: int(12000),

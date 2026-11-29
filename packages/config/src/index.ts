@@ -74,6 +74,8 @@ export {
 } from "./brut";
 export type { Dict, Env } from "./brut";
 export * from "./vivant";
+export { promptFolders, promptSource } from "./system-prompts";
+export type { PromptFolders } from "./system-prompts";
 export { configRag, lireQuotasRag, QUOTAS_RAG_DEFAUT, QUOTAS_RAG_MAX } from "./rag";
 export type { ConfigRag, QuotasRag } from "./rag";
 

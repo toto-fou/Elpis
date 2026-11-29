@@ -108,7 +108,6 @@ rag_app/        RAG extractor (Python, FastAPI); frozen
 desktop-agent/  screen-control agent for the controlled machines (Python); frozen
 deploy/         installer, Caddy, sandbox image, Qdrant, voice, systemd, remote tool host
 tools/          repository tooling (version, scope check, Tailwind generator, demo)
-changes/        changelog fragments, gathered into CHANGELOG.md at release
 docs/           guides, configuration, operations (the `fr/` folder holds the French guide)
 tests/          maintainers' tests and fixtures (not published)
 elpis           operations CLI

@@ -94,6 +94,7 @@ export interface PromptSysteme {
   size_chars?: number;
   mtime?: number;
   exists?: boolean;
+  modified?: boolean;
   [cle: string]: unknown;
 }
 

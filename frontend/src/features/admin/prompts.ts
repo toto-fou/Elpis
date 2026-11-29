@@ -204,6 +204,39 @@ export function creerPrompts(b: BaseAdmin) {
     }
   }
 
+  /** Removes the console version of the selected prompt after confirmation: the shipped text applies again. */
+  async function restorePrompt(): Promise<void> {
+    const cat = promptsSelected.value;
+    if (!cat || cat === "_TEMPLATE") return;
+    const ok = await openConfirm(
+      "Revenir au texte livré",
+      `La version modifiée de "${cat}" sera supprimée et le texte livré avec l'application s'appliquera de nouveau.`,
+      true,
+      "Revenir au texte livré",
+    );
+    if (!ok) return;
+    promptsLoading.value = true;
+    try {
+      const r = await fetchAuth(`/api/admin/system-prompts/${encodeURIComponent(cat)}`, { method: "DELETE" });
+      if (!r || !r.ok) {
+        showToast(detailErreur(await corpsJson(r)) || "Erreur : demandez à votre administrateur.", "error");
+        return;
+      }
+      promptsEditorDirty.value = false;
+      showToast(`${cat}.md : texte livré rétabli`, "success");
+      await selectPrompt(cat);
+      await loadSystemPrompts();
+    } catch (err) {
+      showToast("Erreur réseau: " + (err instanceof Error ? err.message : String(err)), "error");
+    } finally {
+      promptsLoading.value = false;
+    }
+  }
+
+  /** Whether the console version of a prompt replaces its shipped text. */
+  const isPromptModified = (cat: string | null | undefined): boolean =>
+    promptsList.value.some((it) => it.category === cat && it.modified === true);
+
   /** Abandonne les modifications locales et relit le disque. */
   async function reloadPrompt(): Promise<void> {
     if (!promptsSelected.value) return;
@@ -240,6 +273,8 @@ export function creerPrompts(b: BaseAdmin) {
     selectPrompt,
     savePrompt,
     reloadPrompt,
+    restorePrompt,
+    isPromptModified,
     refreshPreview,
     promptsGrouped,
     isPromptGroupCollapsed,

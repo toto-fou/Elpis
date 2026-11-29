@@ -23,12 +23,15 @@ import type { FastifyRequest } from "fastify";
 
 import { MASQUE_SECRET } from "./config";
 import {
+  overridePath,
   ecrirePrompt,
   estFichier,
   lirePrompt,
   listerPromptsSysteme,
   MAX_FILE_BYTES,
   resoudreCategorie,
+  restoreShippedPrompt,
+  overrideOf,
 } from "./prompts-systeme";
 import { transportsParFamille } from "./hotes-outils";
 import { modelesVoix, testerVoix } from "./voix";
@@ -115,7 +118,16 @@ function lireCategorie(req: FastifyRequest): Dict {
   const { category } = parseParams(req, { path: { category: textParam() } }).path;
   const p = resoudreCategorie(category);
   if (!estFichier(p)) throw new HttpError(404, `${category}.md not found`);
-  return lirePrompt(p, category);
+  return lirePrompt(overrideOf(p) ?? p, category);
+}
+
+/** `DELETE …/{category}`: back to the shipped text (the console version is removed); 404 when the prompt is not modified. */
+async function restoreCategory(req: FastifyRequest): Promise<Dict> {
+  const { category } = parseParams(req, { path: { category: textParam() } }).path;
+  const p = resoudreCategorie(category);
+  if (!estFichier(p)) throw new HttpError(404, `${category}.md not found`);
+  if (!(await restoreShippedPrompt(p))) throw new HttpError(404, `${category}.md is not modified`);
+  return { ok: true, category };
 }
 
 /** `PUT …/{category}` : catégorie existante seulement (404 comme le GET), texte non vide gardé tel que saisi avec un `\n` final, 50 000 octets au plus, écriture atomique sans verrou. */
@@ -129,8 +141,9 @@ async function ecrireCategorie(req: FastifyRequest): Promise<Dict> {
   if (encodeUtf8Strict(brut).length > MAX_FILE_BYTES)
     throw new HttpError(400, `content too large (${brut.length} chars > ${MAX_FILE_BYTES} bytes max)`);
   const contenu = brut.endsWith("\n") ? brut : `${brut}\n`;
-  await ecrirePrompt(p, contenu);
-  return { ok: true, category, size_chars: contenu.length, path: p };
+  const target = overridePath(p);
+  await ecrirePrompt(target, contenu);
+  return { ok: true, category, size_chars: contenu.length, path: target };
 }
 
 // ── Manifeste MCP (mcp/panel.py) ────────────────────────────────────────────
@@ -227,6 +240,7 @@ export function creerFamilleAdminIntegrations(dep: DependancesAdminIntegrations)
       route("GET", "/api/admin/system-prompts/_preview", (req) => apercuPrompt(req)),
       route("GET", "/api/admin/system-prompts/:category", (req) => lireCategorie(req)),
       route("PUT", "/api/admin/system-prompts/:category", (req) => ecrireCategorie(req)),
+      route("DELETE", "/api/admin/system-prompts/:category", (req) => restoreCategory(req)),
       route("GET", "/api/admin/mcp/manifest", () => vueManifeste()),
       route("GET", "/api/admin/mcp/manifest/export", (req) => exporterManifeste(req)),
       route("POST", "/api/admin/mcp/manifest/reload", () => rechargerManifeste()),

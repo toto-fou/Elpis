@@ -43,6 +43,8 @@ export const schemaPromptSysteme = z.object({
   size_chars: entier,
   mtime: horodatage,
   exists: z.boolean(),
+  /** A console version replaces the shipped text. */
+  modified: z.boolean(),
 });
 export const schemaReponsePromptsSysteme = z.object({
   directory: z.string(),
@@ -67,6 +69,8 @@ export const schemaReponseEcriturePromptSysteme = z.object({
   size_chars: entier,
   path: z.string(),
 });
+/** Back to the shipped text of a prompt. */
+export const schemaReponseRetourPromptSysteme = z.object({ ok: z.literal(true), category: z.string() });
 
 /** Façons de joindre l'entrée depuis un applicatif tiers : HTTP streamable, SSE, repli stdio. */
 const schemaPointsAcces = z.looseObject({

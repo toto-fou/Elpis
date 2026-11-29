@@ -29,7 +29,7 @@ import {
   veritePy,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { racineDepot } from "@elpis/config";
+import { promptFolders, promptSource, racineDepot } from "@elpis/config";
 import { journal } from "@elpis/http";
 
 import { imagesBureau } from "./ports";
@@ -158,14 +158,15 @@ const cachePrompts = new Map<string, [number, string]>();
 export function promptText(categorie: string): string {
   const repli = Object.hasOwn(PROMPT_FILES, categorie) ? (PROMPT_FILES[categorie] ?? "") : "";
   try {
-    const chemin = join(racineDepot(), "apps/core/systems", `${categorie}.md`);
+    const folders = promptFolders(racineDepot());
+    const chemin = promptSource(join(folders.shipped, `${categorie}.md`), folders);
     const mtime = statSync(chemin).mtimeMs;
-    const connu = cachePrompts.get(categorie);
+    const connu = cachePrompts.get(chemin);
     if (connu !== undefined && connu[0] === mtime) return connu[1];
     const brut = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(readFileSync(chemin));
     const texte = stripPy(brut.replace(/\r\n?/g, "\n"));
     if (!texte) return repli;
-    cachePrompts.set(categorie, [mtime, texte]);
+    cachePrompts.set(chemin, [mtime, texte]);
     return texte;
   } catch {
     return repli;

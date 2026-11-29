@@ -52,6 +52,12 @@ export const routes: readonly ContratRoute[] = [
     adminIntegrations.schemaReponseEcriturePromptSysteme,
     adminIntegrations.schemaCorpsPromptSysteme,
   ),
+  c(
+    "admin-integrations",
+    "DELETE",
+    "/api/admin/system-prompts/:category",
+    adminIntegrations.schemaReponseRetourPromptSysteme,
+  ),
   c("admin-integrations", "GET", "/api/admin/mcp/manifest", adminIntegrations.schemaReponseManifesteAdmin),
   c(
     "admin-integrations",

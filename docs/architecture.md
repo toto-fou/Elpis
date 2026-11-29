@@ -266,7 +266,7 @@ elpis/
 ├── desktop-agent/   # screen control agent (Windows/Linux); frozen
 ├── rag_app/         # RAG extractor (Python): text, pages, localization, OCR; frozen
 ├── deploy/          # caddy/, voice/, docker/sandbox/, node/, qdrant/, systemd/, toolhost/, install assistant
-├── tools/           # repository tooling: version, scope check, Tailwind generator, codemods, demo
+├── tools/           # repository tooling: version, scope check, Tailwind generator, demo
 ├── changes/         # changelog fragments (added, changed, fixed, removed, security)
 ├── docs/            # guides (docs/fr/ for French), configuration/, operations/
 ├── user_db/         # instance data (SQLite database, secrets, logs, global_skills/, systems/) — not in git

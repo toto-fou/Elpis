@@ -15,7 +15,7 @@ original="$(git branch --show-current)"
 patch="$(mktemp)"
 trap 'rm -f "$patch"' EXIT
 # Tests and the test-only vitest/pytest files are absent from main; packages/*/src/test.ts exists there and stays.
-git diff --binary -M "$base" "$lot" -- . ':!**/test/**' ':!tests/**' ':!**/vecteurs/**' ':!vitest*.mts' ':!**/vitest*.mts' ':!pytest.ini' >"$patch"
+git diff --binary -M "$base" "$lot" -- . ':!**/test/**' ':!tests/**' ':!**/vecteurs/**' ':!vitest*.mts' ':!**/vitest*.mts' ':!pytest.ini' ':!tools/codemod/**' ':!tools/lot-to-pr.sh' >"$patch"
 [ -s "$patch" ] || { echo "the lot has no change outside tests" >&2; exit 1; }
 # Dry run on a scratch index holding main's tree: nothing changes in the repository when it fails.
 scratch="$(mktemp -u)"
@@ -31,5 +31,10 @@ if ! git apply --index -3 "$patch"; then
   git branch -q -D "lot/$id"
   echo "the patch failed on $main; back on $original, lot/$id removed" >&2
   exit 1
+fi
+# main has no tests: its suppression file keeps only the entries of files it holds.
+if git diff --cached --quiet -- eslint-suppressions.json; then :; else
+  node -e 'const fs=require("fs");const d=JSON.parse(fs.readFileSync("eslint-suppressions.json","utf8"));fs.writeFileSync("eslint-suppressions.json",JSON.stringify(Object.fromEntries(Object.entries(d).filter(([f])=>fs.existsSync(f))),null,2)+"\n")'
+  git add eslint-suppressions.json
 fi
 echo "lot/$id ready on $main: $(git diff --cached --numstat | wc -l) file(s) staged, nothing committed, nothing pushed"

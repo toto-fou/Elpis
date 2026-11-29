@@ -54,16 +54,6 @@ function parse(text: string): unknown {
   }
 }
 
-/** The body as JSON whatever its Content-Type: absent when it has no bytes, else its value; anything unreadable is a 400 `Corps JSON invalide.`. */
-export function readJsonBody(req: Pick<FastifyRequest, "corpsBrut">): JsonBody {
-  const bytes = req.corpsBrut;
-  if (bytes.length === 0) return { present: false };
-  const text = decode(bytes);
-  const value = parse(text);
-  if (SURROGATE_ESCAPE.test(text) && !isWellFormedValue(value)) throw new HttpError(400, UNREADABLE_BODY);
-  return { present: true, value };
-}
-
 /** Nesting no body may exceed, whatever its schema: far above any real body, far below what `JSON.stringify` writes back (about 4,000 levels), so a deep body is a 422, never a 500 from a writer. */
 const BODY_MAX_DEPTH = 1000;
 const depthOnly = z.unknown().superRefine((value, ctx) => {
@@ -85,6 +75,17 @@ const depthOnly = z.unknown().superRefine((value, ctx) => {
   }
 });
 
+/** The body as JSON whatever its Content-Type: absent when it has no bytes, else its value; anything unreadable is a 400 `Corps JSON invalide.`, nesting beyond the bound a 422. */
+export function readJsonBody(req: Pick<FastifyRequest, "corpsBrut">): JsonBody {
+  const bytes = req.corpsBrut;
+  if (bytes.length === 0) return { present: false };
+  const text = decode(bytes);
+  const value = parse(text);
+  if (SURROGATE_ESCAPE.test(text) && !isWellFormedValue(value)) throw new HttpError(400, UNREADABLE_BODY);
+  parseInput("body", depthOnly, value);
+  return { present: true, value };
+}
+
 /** The body parsed by `schema` (an absent body is `undefined`, so only an optional or defaulted schema accepts it): its value, a 400 when unreadable, or a 422 listing each failure. */
 export function parseBody<S extends z.ZodType>(
   req: Pick<FastifyRequest, "corpsBrut">,
@@ -92,6 +93,5 @@ export function parseBody<S extends z.ZodType>(
 ): z.output<S> {
   const body = readJsonBody(req);
   const parsed = parseInput("body", schema, body.present ? body.value : undefined);
-  if (body.present) parseInput("body", depthOnly, body.value);
   return parsed;
 }

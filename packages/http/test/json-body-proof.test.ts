@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/http/test/json-body-proof.test.ts — 10,000 seeded bodies: `readJsonBody` gives the value, "absent" or the one 400, never another throw; through the app never a 500. */ import { HttpError } from "@elpis/common";
+/** packages/http/test/json-body-proof.test.ts — 10,000 seeded bodies: `readJsonBody` gives the value, "absent" or the one 400, never another throw; through the app never a 500. */ import { ErreurValidation, HttpError } from "@elpis/common";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -120,7 +120,26 @@ function randomBody(r: Random): Buffer {
   }
 }
 
-type Expected = { kind: "absent" } | { kind: "refused" } | { kind: "value"; value: unknown };
+type Expected =
+  | { kind: "absent" }
+  | { kind: "refused" }
+  | { kind: "tooDeep" }
+  | { kind: "value"; value: unknown };
+
+const MAX_DEPTH = 1000;
+
+/** Nesting levels of a parsed value (iterative). */
+function nesting(root: unknown): number {
+  let deepest = 0;
+  const stack: [unknown, number][] = [[root, 0]];
+  for (let top = stack.pop(); top !== undefined; top = stack.pop()) {
+    const [v, level] = top;
+    if (v === null || typeof v !== "object") continue;
+    deepest = Math.max(deepest, level + 1);
+    for (const child of Array.isArray(v) ? v : Object.values(v)) stack.push([child, level + 1]);
+  }
+  return deepest;
+}
 
 /** What a strict reader must give, worked out another way: a UTF-8 round trip, one BOM, JSON.parse, then a replacer that sees every key and string. */
 function oracle(bytes: Buffer): Expected {
@@ -140,7 +159,8 @@ function oracle(bytes: Buffer): Expected {
     if (!key.isWellFormed() || (typeof v === "string" && !v.isWellFormed())) wellFormed = false;
     return v;
   });
-  return wellFormed ? { kind: "value", value } : { kind: "refused" };
+  if (!wellFormed) return { kind: "refused" };
+  return nesting(value) > MAX_DEPTH ? { kind: "tooDeep" } : { kind: "value", value };
 }
 
 /** What `readJsonBody` gave, with any throw other than the one 400 kept as a failure. */
@@ -151,6 +171,7 @@ function actual(bytes: Buffer): Expected | { kind: "other throw"; error: unknown
   } catch (e) {
     if (e instanceof HttpError && e.statusCode === 400 && e.detail === "Corps JSON invalide.")
       return { kind: "refused" };
+    if (e instanceof ErreurValidation) return { kind: "tooDeep" };
     return { kind: "other throw", error: e };
   }
 }
@@ -183,7 +204,7 @@ afterAll(async () => {
 
 describe("readJsonBody on 10,000 seeded bodies", () => {
   it("gives exactly the oracle's outcome, never another throw, and leaves the bytes untouched", () => {
-    const counts = { absent: 0, refused: 0, value: 0 };
+    const counts = { absent: 0, refused: 0, tooDeep: 0, value: 0 };
     const mismatches: string[] = [];
     for (const bytes of bodies) {
       const copy = Buffer.from(bytes);
@@ -195,7 +216,7 @@ describe("readJsonBody on 10,000 seeded bodies", () => {
     }
     expect(mismatches.slice(0, 5)).toEqual([]);
 
-    expect(counts).toEqual({ absent: 876, refused: 5164, value: 3960 });
+    expect(counts).toEqual({ absent: 876, refused: 5164, tooDeep: 336, value: 3624 });
   });
 
   it("through the app, every body answers 200, 400 'Corps JSON invalide.' or 422, never a 500", async () => {

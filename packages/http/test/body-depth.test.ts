@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { parseBody } from "../src/json-body";
+import { parseBody, readJsonBody } from "../src/json-body";
 
 const nested = (levels: number): Buffer =>
   Buffer.from(`${"[".repeat(levels)}${"]".repeat(levels)}`);
@@ -18,5 +18,14 @@ describe("parseBody depth net", () => {
           erreurs: [{ type: "too_big", loc: ["body"], msg: "hors bornes", input: null }],
         }),
       );
+  });
+
+  it("readJsonBody applies the same bound for readers that do not use a schema", () => {
+    expect(readJsonBody(req(nested(1000)))).toMatchObject({ present: true });
+    expect(() => readJsonBody(req(nested(1001)))).toThrow(
+      expect.objectContaining({
+        erreurs: [{ type: "too_big", loc: ["body"], msg: "hors bornes", input: null }],
+      }),
+    );
   });
 });

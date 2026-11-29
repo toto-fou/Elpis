@@ -81,14 +81,6 @@ export function texteNet(v: unknown): string {
   return stripPy(texteOu(v, ""));
 }
 
-/** `cle in conteneur` : clé d'un dict, élément d'une liste, sous-chaîne d'un texte ; TypeError sinon. */
-export function inPy(cle: string, conteneur: unknown): boolean {
-  if (typeof conteneur === "string") return conteneur.includes(cle);
-  if (Array.isArray(conteneur)) return conteneur.some((e) => e === cle);
-  if (estDict(conteneur)) return Object.hasOwn(conteneur, cle);
-  throw new ErreurPython("TypeError", `argument of type '${nomTypePy(conteneur)}' is not iterable`);
-}
-
 /** Éléments d'un itérable Python (texte = points de code, dict, Set et Map = clés) ; `null` s'il ne s'itère pas. */
 export function iterPy(v: unknown): unknown[] | null {
   if (Array.isArray(v)) return v;

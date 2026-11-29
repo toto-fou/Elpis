@@ -703,7 +703,7 @@ export async function saveLearnedSkill(
   return dest;
 }
 
-/** Promeut un learned vers la bibliothèque de l'instance (fichier ou dossier entier, sous-dossier de domaine gardé) ; rend le chemin déplacé. */
+/** Moves a learned skill into the instance library (file or whole folder, domain subfolder kept); returns the moved path. */
 export async function promoteLearnedSkill(name: string): Promise<string> {
   const slug = slugifyName(name);
   if (!slug) throw new SkillSaveError("name invalide");

@@ -75,7 +75,7 @@ export function promptOverridesDir(): string {
 }
 
 /** File a shipped prompt is read from: its console override when there is one. */
-export function promptFile(stem: string): string {
+function promptFile(stem: string): string {
   return promptSource(pyJoin(reglages.dossierPrompts(), `${stem}.md`), {
     shipped: reglages.dossierPrompts(),
     overrides: reglages.overridesFolder(),
@@ -257,7 +257,7 @@ const CATEGORIES_CONNUES: ReadonlySet<string> = new Set([
 
 const cacheFragments = new Map<string, [number, string]>();
 
-/** `apps/core/systems/<stem>.md` (ou sa version de la console) strippé, caché par mtime ; `""` si absent ou illisible. */
+/** `apps/core/systems/<stem>.md` (or its console version) trimmed, cached by mtime; `""` when missing or unreadable. */
 async function chargerFragment(stem: string): Promise<string> {
   const p = promptFile(stem);
   let mtime: number;

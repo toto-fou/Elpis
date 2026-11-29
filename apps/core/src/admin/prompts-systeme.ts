@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/admin/prompts-systeme.ts — prompts système vus et édités par la console : catégorie contrôlée et contenue dans le dossier livré, lecture de la version en vigueur, écriture atomique dans le dossier des versions de la console (`user_db/systems`), retour au texte livré. */
+/** apps/core/src/admin/prompts-systeme.ts — system prompts seen and edited by the console: category checked and confined to the shipped folder, the version in force read, atomic write to the console versions folder (`user_db/systems`), back to the shipped text. */
 import { randomBytes } from "node:crypto";
 import { lstatSync, mkdirSync, statSync } from "node:fs";
 import { chmod, open, rename, unlink } from "node:fs/promises";
@@ -78,14 +78,14 @@ export function overrideOf(shipped: string): string | null {
 
 /** Override folder, created when missing; a link or another kind of entry is refused. */
 function overrideFolder(): string {
-  const dossier = promptOverridesDir();
+  const folder = promptOverridesDir();
   try {
-    mkdirSync(dossier, 0o755);
+    mkdirSync(folder, 0o755);
   } catch (e) {
-    if (!isErrno(e, "EEXIST")) echecEcriture(e, dossier);
+    if (!isErrno(e, "EEXIST")) echecEcriture(e, folder);
   }
-  if (!lstatSync(dossier).isDirectory()) throw new HttpError(400, "path escapes systems/");
-  return dossier;
+  if (!lstatSync(folder).isDirectory()) throw new HttpError(400, "path escapes systems/");
+  return folder;
 }
 
 /** `GET /api/admin/system-prompts` : catégories connues avec taille (octets) et date, présence du gabarit. */

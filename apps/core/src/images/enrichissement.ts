@@ -27,7 +27,7 @@ const GUILLEMETS = new Set(['"', "'", "«"]);
 
 const cacheFragments = new Map<string, [number, string]>();
 
-/** `_load_fragment` : `apps/core/systems/<nom>.md` (ou sa version de la console) relu si sa date change ; `""` si absent ou illisible. */
+/** `apps/core/systems/<nom>.md` (or its console version) read again when its date changes; `""` when missing or unreadable. */
 function fragment(nom: string): string {
   const folders = promptFolders(racineDepot());
   const chemin = promptSource(join(folders.shipped, `${nom}.md`), folders);

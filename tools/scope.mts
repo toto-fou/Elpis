@@ -28,6 +28,7 @@ const RULES: readonly (readonly [RegExp, (m: RegExpExecArray) => string])[] = [
   [/^frontend\/(?:src\/(?:features|components)|test)\/([^/]+)\/.+/, (m) => `web:${m[1]}`],
   [/^frontend\//, () => "web:infra"],
   [/^(?:elpis|install\.sh|deploy\/.*)$/, () => "installer"],
+  [/^services\/([^/]+)\//, (m) => `services:${m[1]}`],
   [/^([^/]+)\//, (m) => m[1]!],
 ];
 /** Public entry points of a package or an app folder (a `package.json` counts only when its name or exports changed). */

@@ -3,7 +3,7 @@
 import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-import { BLANC_PY, splitPy, isErrno, warnThrottled, safeSlice, trimChars } from "@elpis/common";
+import { splitPy, isErrno, warnThrottled, safeSlice, trimChars } from "@elpis/common";
 import { racineDepot } from "@elpis/config";
 
 import { journal } from "../journal";
@@ -22,7 +22,7 @@ const TIMEOUT_SEC = 60.0;
 const MAX_CHARS = 1500;
 /** `<think>…</think>` sous `re.I` : le `i` de Python reconnaît aussi « ı » et « İ ». */
 const THINK = /<th[iıİ]nk>[\s\S]*?<\/th[iıİ]nk>/giu;
-const PREAMBULE = new RegExp(`^(prompt|here [iıİ]s[^:]*|vo[iıİ]c[iıİ][^:]*)${BLANC_PY}*:${BLANC_PY}*`, "iu");
+const PREAMBULE = /^(prompt|here [iıİ]s[^:]*|vo[iıİ]c[iıİ][^:]*)\p{White_Space}*:\p{White_Space}*/iu;
 const GUILLEMETS = new Set(['"', "'", "«"]);
 
 const cacheFragments = new Map<string, [number, string]>();

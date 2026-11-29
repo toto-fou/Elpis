@@ -5,10 +5,8 @@ import { mkdir, open, readFile, rename, unlink } from "node:fs/promises";
 import path from "node:path";
 
 import {
-  arrondiPy,
   blocsCorrespondants,
   casefoldPy,
-  fixePy,
   formatGabarit,
   nfcPy,
   trimKeyText,
@@ -16,6 +14,7 @@ import {
   bestEffort,
   isErrno,
   warnThrottled,
+  fixedText,
 } from "@elpis/common";
 import { realpathPy } from "@elpis/config";
 import { DelaiDepasse, Verrou } from "@elpis/mcp";
@@ -30,7 +29,7 @@ export const DEFAULT_LOCK_TIMEOUT_S = 5.0;
 const SEPARATEUR = /(?<![^\n])[ \t]*§[ \t]*(?![^\n])/u;
 const SEPARATEUR_REECRITURE = /(?<![^\n])[ \t]*(?:-{3,}|§)[ \t]*(?![^\n])/u;
 const LIGNE_DELIM = /(?<![^\n])([ \t]*)§([ \t]*)(?![^\n])/gu;
-const ID_CROCHETS = new RegExp(`^${BLANC_PY}*\\[([0-9a-fA-F]{4,40})\\]${BLANC_PY}*([\\s\\S]*)$`, "u");
+const ID_CROCHETS = /^\p{White_Space}*\[([0-9a-fA-F]{4,40})\]\p{White_Space}*([\s\S]*)$/u;
 const ID_NU = /^[0-9a-fA-F]{4,12}$/u;
 const BLANCS = new RegExp(`${BLANC_PY}+`, "gu");
 const ELLIPSES = ["…", "..."] as const;
@@ -215,7 +214,7 @@ export function resolveTarget(
     if (s > score) [meilleur, score] = [i, s];
   });
   if (meilleur !== null && score >= 0.6)
-    return { ...rien(), closest_index: meilleur, closest_score: arrondiPy(Math.min(score, 1), 2) };
+    return { ...rien(), closest_index: meilleur, closest_score: Number(fixedText(Math.min(score, 1), 2)) };
   return rien();
 }
 
@@ -241,7 +240,7 @@ export async function storeTransaction<T>(chemin: string, delaiS: number, f: () 
     await interne.acquerir({ delaiMs });
   } catch (e) {
     if (e instanceof DelaiDepasse)
-      throw new StoreBusyError(`internal lock of ${nom} not acquired after ${fixePy(delaiS, 1)}s`);
+      throw new StoreBusyError(`internal lock of ${nom} not acquired after ${fixedText(delaiS, 1)}s`);
     throw e;
   }
   try {
@@ -250,7 +249,7 @@ export async function storeTransaction<T>(chemin: string, delaiS: number, f: () 
       await verrou.acquerir();
     } catch (e) {
       if (e instanceof VerrouOccupe)
-        throw new StoreBusyError(`lock ${nom}.lock not acquired after ${fixePy(delaiS, 1)}s`);
+        throw new StoreBusyError(`lock ${nom}.lock not acquired after ${fixedText(delaiS, 1)}s`);
       throw e;
     }
     try {
@@ -325,7 +324,7 @@ export class MarkdownStore {
   }
 
   async usagePct(): Promise<number> {
-    return this.charLimit <= 0 ? 0 : arrondiPy((100 * (await this.charCount())) / this.charLimit, 1);
+    return this.charLimit <= 0 ? 0 : Number(fixedText((100 * (await this.charCount())) / this.charLimit, 1));
   }
 
   async add(content: string | null | undefined): Promise<StoreOpResult> {
@@ -479,7 +478,7 @@ export class MarkdownStore {
     const entrees = await this.entries();
     if (entrees.length === 0) return "";
     const chars = serialize(entrees).length;
-    const pct = this.charLimit ? arrondiPy((100 * chars) / this.charLimit, 1) : 0;
+    const pct = this.charLimit ? Number(fixedText((100 * chars) / this.charLimit, 1)) : 0;
     const tete =
       enTeteGabarit(this.label, chars, this.charLimit, pct) ??
       `## ${this.label}  (${chars}/${this.charLimit} chars · ${pct.toFixed(1)}%)`;
@@ -577,7 +576,7 @@ export class MarkdownStore {
       error_code: o.error_code ?? null,
       chars,
       limit: this.charLimit,
-      usage_pct: this.charLimit ? arrondiPy((100 * chars) / this.charLimit, 1) : 0,
+      usage_pct: this.charLimit ? Number(fixedText((100 * chars) / this.charLimit, 1)) : 0,
       n_entries: propres.length,
       entries: propres,
       entry_ids: entryIds(propres),

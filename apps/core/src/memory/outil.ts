@@ -5,9 +5,7 @@ import { appendFile, mkdir } from "node:fs/promises";
 
 import {
   estAlnumPy,
-  splitlinesPy,
   splitPy,
-  strPy,
   texteOu,
   utf8Remplace,
   bestEffort,
@@ -126,7 +124,7 @@ export function errEnvelope(
 /** `_fmt_entry` : `[id] (Nc) première ligne tronquée`. */
 export function fmtEntry(eid: string, text: unknown, maxChars = ENTRY_EXCERPT_CHARS): string {
   const full = texteOu(text, "").trim();
-  let first = full ? (splitlinesPy(full)[0] ?? "") : "";
+  let first = full.split(/\r\n|[\r\n]/u)[0] ?? "";
   if (first.length > maxChars) first = safeSlice(first, 0, maxChars).trimEnd() + "…";
   else if (full.includes("\n")) first += " …";
   return `[${eid}] (${full.length}c) ${first}`;
@@ -315,7 +313,7 @@ function defautMagasin(racine: string): NonNullable<DependancesMemoire["magasin"
 }
 
 function messageDe(e: unknown): string {
-  return e instanceof Error ? e.message : strPy(e);
+  return e instanceof Error ? e.message : String(e);
 }
 
 /** `_iso_day`: local day YYYY-MM-DD of a timestamp in seconds, `""` when it is not a date. */

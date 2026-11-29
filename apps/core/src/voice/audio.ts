@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/voice/audio.ts — en-tête WAV d'un énoncé de dictée lu sans décoder l'audio, et contexte d'encodeur de whisper. */
-import { fixePy } from "@elpis/common";
+import { fixedText } from "@elpis/common";
 
 export const TAUX_ATTENDU = 16000;
 export const CANAUX_ATTENDUS = 1;
@@ -79,7 +79,9 @@ export function valideWavDictee(donnees: Uint8Array, maxUtteranceSec: number): E
   if (e.octets_donnees <= 0) throw new AudioInvalide("WAV sans données audio.");
   const duree = dureeMs(e);
   if (duree > maxUtteranceSec * 1000.0 + TOLERANCE_DUREE_MS)
-    throw new AudioInvalide(`Énoncé de ${fixePy(duree / 1000, 0)} s : le plafond est ${maxUtteranceSec} s.`);
+    throw new AudioInvalide(
+      `Énoncé de ${fixedText(duree / 1000, 0)} s : le plafond est ${maxUtteranceSec} s.`,
+    );
   return e;
 }
 

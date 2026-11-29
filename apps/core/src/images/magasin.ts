@@ -11,7 +11,7 @@ import {
   writeFileSync,
 } from "node:fs";
 
-import { arrondiPy, comparePointsDeCode, bestEffort, isErrno, safeSlice } from "@elpis/common";
+import { comparePointsDeCode, bestEffort, isErrno, safeSlice, fixedText } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config, pyJoin, pyParent, realpathPy } from "@elpis/config";
 import { noLimit } from "@elpis/db";
@@ -162,9 +162,8 @@ export async function saveImages(
   const uid = Math.trunc(userId);
   mkdirSync(pyJoin(root(), String(uid)), { recursive: true });
   const maintenant = Date.now() / 1000;
-  const lotMp = arrondiPy(
-    lot.results.reduce((s, r) => s + Math.trunc(r.width) * Math.trunc(r.height), 0) / 1e6,
-    4,
+  const lotMp = Number(
+    fixedText(lot.results.reduce((s, r) => s + Math.trunc(r.width) * Math.trunc(r.height), 0) / 1e6, 4),
   );
   const lignes: (string | number | null)[][] = [];
   const refs: RefImage[] = [];

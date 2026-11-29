@@ -8,7 +8,7 @@ import { Agent, request } from "undici";
 import { z } from "zod";
 import type { Dispatcher } from "undici";
 
-import { bestEffort, journalDe, parseStoredJson, reprPy, safeSlice, integerFromText } from "@elpis/common";
+import { bestEffort, journalDe, parseStoredJson, safeSlice, integerFromText } from "@elpis/common";
 import { certificatsPem } from "@elpis/http";
 
 import {
@@ -54,7 +54,7 @@ export function tls(verify: boolean, caPem = ""): ContexteTls | false {
   } catch (e) {
     throw new ImageError("Autorité de certification illisible. " + HINT_ADMIN, {
       code: "unavailable",
-      detail: e instanceof Error ? `SSLError(${reprPy(e.message)})` : String(e),
+      detail: e instanceof Error ? `SSLError(${JSON.stringify(e.message)})` : String(e),
       cause: e,
     });
   }
@@ -178,7 +178,7 @@ export type OptionsFetch = {
 
 const enMs = (s: number): number => Math.max(1, Math.round(s * 1000));
 const reprErreur = (e: unknown): string =>
-  e instanceof Error ? `${e.name}(${reprPy(e.message)})` : reprPy(String(e));
+  e instanceof Error ? `${e.name}(${JSON.stringify(e.message)})` : JSON.stringify(String(e));
 
 /** Requête lue en flux, plafonnée à `limit` octets ; pannes réseau → `ImageError` (unavailable, timeout), Stop → `CancelledError`. */
 export async function fetch(

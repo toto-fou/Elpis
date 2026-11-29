@@ -93,11 +93,11 @@ describe("résumé d'événement et branche (vecteurs purs)", () => {
     if (astral(texte)) return;
     const lu = { resume: resumeEvenement(event, payload), branche: brancheDe(event, payload) };
     // Cases whose recorded text spells a field of the wrong type as Python does (`None`, `True`, `1.5`), or whose commit message is blank: the expected summary has that field absent.
-    // Case 8: the number `1.0` is read as the number 1. Retired: case 12 holds NaN and Infinity, which only Python's json.loads read; no webhook sender writes them, and the payload is not JSON.
+    // Case 8: the number `1.0` is read as the number 1; the first line of a commit message ends at "\n" or "\r" only, not at U+2028. Retired: case 12 holds NaN and Infinity, which only Python's json.loads read; no webhook sender writes them, and the payload is not JSON.
     const CHANGED: Record<number, (recorded: string) => string> = {
       4: (r) => r.replace("pull request #None:", "pull request #?:").replace("\n- action: {'a': [1]}", ""),
       6: () => "- type: push",
-      8: (r) => r.replace("#1.0:", "#1:"),
+      8: (r) => r.replace("#1.0:", "#1:").replace("- last commit: a", "- last commit: a\u2028b"),
       9: (r) => r.replace("#True:", "#?:"),
       10: () => "- type: push",
       12: () => "- type: alerte",
@@ -230,7 +230,13 @@ describe.each(MOTEURS)("livraison rejouée contre le Python (%s)", (moteur) => {
           expect(r.statusCode, `${etiquette} (écart déclaré)`).toBe(statutTs);
           continue;
         }
-        expect({ statut: r.statusCode, corps: r.body }, etiquette).toEqual(nativeLayerReply(V.reponses[i]!));
+        // The refusal reason quotes the event name in double quotes (the recording shows a Python repr).
+        const attendu = nativeLayerReply(V.reponses[i]!);
+        const renderedBody = attendu.corps.replace(
+          /event '([^']*)' hors filtre/u,
+          'event \\"$1\\" hors filtre',
+        );
+        expect({ statut: r.statusCode, corps: r.body }, etiquette).toEqual({ ...attendu, corps: renderedBody });
       }
       expect(banc.lancements).toEqual(V.lancements);
       const livraisons = await banc.t.base.valeurs(

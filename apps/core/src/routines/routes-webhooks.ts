@@ -3,7 +3,7 @@
 import { createHmac } from "node:crypto";
 import { Readable } from "node:stream";
 
-import { ErreurValidation, estDict, estErreurAnnulation, HttpError, lire, reprPy } from "@elpis/common";
+import { ErreurValidation, estDict, estErreurAnnulation, HttpError, lire } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import { compteSuspendu, ligneUtilisateur } from "@elpis/auth";
@@ -105,7 +105,7 @@ function lirePayload(brut: Buffer): Dict | null {
 /** Reason the routine's filter refuses the delivery, `null` when it passes; a filter that cannot be read lets nothing through. */
 function horsFiltre(r: Routine, event: string, payload: Dict): string | null {
   const flt = readWebhookFilter(r.webhook_filter);
-  if (flt.eventsDeclared && !flt.events.includes(event)) return `event ${reprPy(event)} hors filtre`;
+  if (flt.eventsDeclared && !flt.events.includes(event)) return `event ${JSON.stringify(event)} hors filtre`;
   if (flt.branch === undefined || (flt.branch !== "" && brancheDe(event, payload) !== flt.branch))
     return "branche hors filtre";
   if (flt.repo === undefined || (flt.repo !== "" && payloadRepository(payload).toLowerCase() !== flt.repo))
@@ -207,7 +207,7 @@ export function creerFamilleWebhooks(dep: DependancesWebhooks): Famille {
     } catch (e) {
       if (estErreurAnnulation(e)) throw e;
       if (livraison) await forgetWebhookDelivery(base, livraison, id);
-      const exc = e instanceof Error ? `${e.name}(${reprPy(e.message)})` : reprPy(e);
+      const exc = e instanceof Error ? `${e.name}(${JSON.stringify(e.message)})` : String(e);
       log.warn(
         `[webhooks] routine=${id} : lancement échoué (${exc}) — dédup retirée, l'émetteur peut retenter`,
       );

@@ -15,7 +15,6 @@ import {
   estDict,
   estErreurValeur,
   lireTextePy,
-  reprPy,
   warnThrottled,
   safeSlice,
 } from "@elpis/common";
@@ -294,7 +293,7 @@ export function checkTokenValue(value: unknown, ou: string): string {
 function checkedToken(name: string, value: unknown, where: string): string {
   if (!TOKEN_RE.test(name))
     throw new SkinError(
-      `${where} : nom de jeton invalide ${reprPy(safeSlice(name, 0, 60))} (--minuscules-chiffres-tirets).`,
+      `${where} : nom de jeton invalide ${JSON.stringify(safeSlice(name, 0, 60))} (--minuscules-chiffres-tirets).`,
     );
   return jetonSansLimite(valeurRognee(value, `${where} ${name}`), `${where} ${name}`);
 }
@@ -381,7 +380,7 @@ export function validateCss(
       continue;
     }
     throw new SkinError(
-      `${fichier} : url() refusée (${reprPy(safeSlice(arg, 0, 60))}) — seules assets/<image> ` +
+      `${fichier} : url() refusée (${JSON.stringify(safeSlice(arg, 0, 60))}) — seules assets/<image> ` +
         "et data:image/(png|jpeg|webp|gif) sont admises.",
     );
   }
@@ -687,7 +686,7 @@ function chargerPlugin(d: string): SkinEntry | null {
     if (brut.length > MAX_JSON_BYTES) throw new SkinError("skin.json trop volumineux.");
     man = normalizeManifest(JSON.parse(decoderUtf8(brut)) as unknown, { hasCss });
     if (man.id !== nomDe(d))
-      throw new SkinError(`l'identifiant ${reprPy(man.id)} ne correspond pas au dossier.`);
+      throw new SkinError(`l'identifiant ${JSON.stringify(man.id)} ne correspond pas au dossier.`);
   } catch (e) {
     if (!(e instanceof SkinError || e instanceof SyntaxError || estErreurValeur(e) || estErreurOs(e)))
       throw e;

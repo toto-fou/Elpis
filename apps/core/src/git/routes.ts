@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/git/routes.ts — `/api/git/connectors*` : comptes git du compte et leur portée (tout l'hôte, une organisation ou un dépôt), jeton en écriture seule dans le coffre « Secrets », test et dépôts côté serveur sous garde SSRF (shared_infra/git/routes.py). */
-import { copieDict, getPy, HttpError, poserCle, urlsplit, veritePy, safeSlice } from "@elpis/common";
+import { HttpError, urlsplit, safeSlice, lire, copieDict } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import {
   schemaCorpsAnalyseUrlGit,
@@ -92,7 +92,7 @@ function schemaHttp(url: string): string {
 }
 
 function poserSiAbsent(d: Dict, cle: string, valeur: unknown): void {
-  if (!Object.hasOwn(d, cle)) poserCle(d, cle, valeur);
+  if (!Object.hasOwn(d, cle)) d[cle] = valeur;
 }
 
 /** Refus du coffre rendus en français sur la page Comptes Git ; les autres codes gardent leur statut et leur message. */
@@ -122,8 +122,8 @@ function depotsCouverts(depots: unknown, l: LigneConnecteur): unknown {
   const chemin = l.path ?? "";
   if (!chemin || !Array.isArray(depots)) return depots;
   return depots.filter((d) => {
-    const url = getPy(d, "clone_url");
-    const nom = getPy(d, "full_name");
+    const url = lire(d, "clone_url");
+    const nom = lire(d, "full_name");
     const lu =
       (typeof url === "string" ? cheminDeLUrl(url) : null) ??
       (typeof nom === "string" ? cheminDepot(nom) || null : null);
@@ -149,8 +149,8 @@ function depotsPermis(
   const portees = serveurs.filter((s) => cleServeurGit(s.host) === cleServeurGit(l.host)).map((s) => s.path);
   if (!Array.isArray(depots)) return depots;
   return depots.filter((d) => {
-    const url = getPy(d, "clone_url");
-    const nom = getPy(d, "full_name");
+    const url = lire(d, "clone_url");
+    const nom = lire(d, "full_name");
     const lu =
       (typeof url === "string" ? cheminDeLUrl(url) : null) ??
       (typeof nom === "string" ? cheminDepot(nom) || null : null);
@@ -317,18 +317,14 @@ export function creerFamilleGit(dep: DependancesGit): Famille {
         const res = copieDict(await prov.listRepos(http, apiBase, jeton, ligne.username || ""));
         poserSiAbsent(res, "host", ligne.host);
         poserSiAbsent(res, "repos", []);
-        poserCle(res, "repos", depotsCouverts(res["repos"], ligne));
+        res["repos"] = depotsCouverts(res["repos"], ligne);
         const serveurs = await serveursDuProfil(base, uid);
-        if (serveurs !== null) poserCle(res, "repos", depotsPermis(res["repos"], ligne, serveurs));
+        if (serveurs !== null) res["repos"] = depotsPermis(res["repos"], ligne, serveurs);
         const depots = res["repos"];
         auditer(req, uid, "git.connector.list_repos", {
           connector_id: id,
-          ok: veritePy(res["ok"]),
-          count: Array.isArray(depots)
-            ? depots.length
-            : veritePy(depots)
-              ? Object.keys(depots as object).length
-              : 0,
+          ok: res["ok"] === true,
+          count: Array.isArray(depots) ? depots.length : 0,
         });
         return res;
       }),
@@ -344,13 +340,13 @@ export function creerFamilleGit(dep: DependancesGit): Famille {
         const res = copieDict(await prov.testConnection(http, apiBase, jeton, ligne.username || ""));
         poserSiAbsent(res, "host", ligne.host);
         poserSiAbsent(res, "api_base", apiBase);
-        if (!veritePy(res["ok"])) {
+        if (res["ok"] !== true) {
           const h = indice(res, apiBase);
-          if (h !== null) poserCle(res, "hint", h);
+          if (h !== null) res["hint"] = h;
         }
         auditer(req, uid, "git.connector.test", {
           connector_id: id,
-          ok: veritePy(res["ok"]),
+          ok: res["ok"] === true,
           status: Object.hasOwn(res, "status") ? res["status"] : null,
         });
         return res;

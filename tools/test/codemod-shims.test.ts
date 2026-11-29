@@ -271,11 +271,11 @@ describe("shims.mts", () => {
       "packages/a/src/x.ts": `import { prefixePy, findPy } from "@elpis/common";\nexport const f = (s: string) => [prefixePy(s, 3), findPy(s, "a")];\n`,
       "apps/frontend/src/x.ts": `import { rstripPy } from "@elpis/common/python";\nexport const f = (s: string) => rstripPy(s, "/");\n`,
       "apps/frontend/tsconfig.json": JSON.stringify({
-        extends: "../tsconfig.json",
+        extends: "../../tsconfig.json",
         compilerOptions: {
           paths: {
-            "@elpis/common/python": ["../packages/common/src/python.ts"],
-            "@elpis/common/text-slicing": ["../packages/common/src/text-slicing.ts"],
+            "@elpis/common/python": ["../../packages/common/src/python.ts"],
+            "@elpis/common/text-slicing": ["../../packages/common/src/text-slicing.ts"],
           },
         },
       }),

@@ -78,7 +78,11 @@ function traduireGlob(motif: string): Jeton[] {
         continue;
       }
       let stuff: string;
-      if (!pat.slice(i, j).includes("-")) stuff = pat.slice(i, j).join("").replaceAll("\\", "\\\\");
+      if (!pat.slice(i, j).includes("-"))
+        stuff = pat
+          .slice(i, j)
+          .join("")
+          .replace(/[\\&~|]/gu, "\\$&");
       else {
         const chunks: string[][] = [];
         let k = pat[i] === "!" ? i + 2 : i + 1;
@@ -100,9 +104,8 @@ function traduireGlob(motif: string): Jeton[] {
             chunks.splice(m, 1);
           }
         }
-        stuff = chunks.map((s) => s.join("").replaceAll("\\", "\\\\").replaceAll("-", "\\-")).join("-");
+        stuff = chunks.map((s) => s.join("").replace(/[\\&~|-]/gu, "\\$&")).join("-");
       }
-      stuff = stuff.replace(/([&~|])/g, "\\$1");
       i = j + 1;
       if (!stuff) res.push(JAMAIS);
       else if (stuff === "!") res.push(TOUT);

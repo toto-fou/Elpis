@@ -779,12 +779,41 @@ function depourcenter(texte: string): string {
   );
 }
 
+/** `template` without its `{?…}` query parts (at least one character up to the first `}`), in one pass. */
+function withoutQueryParts(template: string): string {
+  let out = "";
+  let copied = 0;
+  for (let i = template.indexOf("{?"); i !== -1; i = template.indexOf("{?", Math.max(i + 1, copied))) {
+    const end = template.indexOf("}", i + 2);
+    if (end === -1) break;
+    if (end === i + 2) continue;
+    out += template.slice(copied, i);
+    copied = end + 1;
+  }
+  return out + template.slice(copied);
+}
+
+/** `template` split around its `{…}` parts (at least one character up to the first `}`): literals at even indexes, parts at odd ones. */
+function splitAroundBraces(template: string): string[] {
+  const parts: string[] = [];
+  let copied = 0;
+  for (let i = template.indexOf("{"); i !== -1; i = template.indexOf("{", Math.max(i + 1, copied))) {
+    const end = template.indexOf("}", i + 1);
+    if (end === -1) break;
+    if (end === i + 1) continue;
+    parts.push(template.slice(copied, i), template.slice(i, end + 1));
+    copied = end + 1;
+  }
+  parts.push(template.slice(copied));
+  return parts;
+}
+
 /** `match_uri_template` (chemin seul) : `{x}` = un segment sans `/`, `{x*}` = tout ; paramètres décodés, `null` sans correspondance. */
 function apparierModele(chemin: string, modele: string): Record<string, string> | null {
-  const sansRequete = modele.replace(/\{\?[^}]+\}/gu, "");
+  const sansRequete = withoutQueryParts(modele);
   const noms: string[] = [];
   let motif = "";
-  for (const part of sansRequete.split(/(\{[^}]+\})/u)) {
+  for (const part of splitAroundBraces(sansRequete)) {
     if (part.startsWith("{") && part.endsWith("}")) {
       const nom = part.slice(1, -1);
       const joker = nom.endsWith("*");

@@ -288,10 +288,13 @@ export function creerPalette(b: BaseAdmin, navigation: SurfaceNavigation) {
 
   /** Attend le champ (les chargeurs de la page sont asynchrones), déplie son « Avancé », le centre et le fait clignoter. */
   async function revelerChamp(champ: string): Promise<boolean> {
-    const sel = '[data-field="' + String(champ).replace(/"/g, '\\"') + '"]';
+    const findField = (): HTMLElement | null =>
+      [...document.querySelectorAll<HTMLElement>("[data-field]")].find(
+        (x) => x.getAttribute("data-field") === champ,
+      ) ?? null;
     let el: HTMLElement | null = null;
     for (let i = 0; i < 40 && !el; i++) {
-      el = document.querySelector<HTMLElement>(sel);
+      el = findField();
       if (!el) await new Promise((r) => setTimeout(r, 50));
     }
     if (!el) return false;

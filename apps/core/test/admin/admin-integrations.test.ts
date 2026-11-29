@@ -672,6 +672,7 @@ describe("famille /api/admin des intégrations, prompts système et manifeste MC
           expect(r.json<{ detail: string }>().detail).toMatch(
             /^write failed: EACCES|^write failed: \[Errno 13\]/u,
           );
+          expect(r.json<{ detail: string }>().detail).toMatch(/\/\.CHATBOT_SYSTEM\.md\.[a-z0-9_]{8}\.tmp'$/u);
         } finally {
           chmodSync(overrides(), 0o755);
         }

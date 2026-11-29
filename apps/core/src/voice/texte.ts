@@ -49,7 +49,7 @@ const PRONONCIATION: readonly (readonly [RegExp, Remplacement])[] = [
   [motif("(?<=\\p{Nd})\\s*€"), " euros"],
   [motif("(?<=\\p{Nd})\\s*\\$"), " dollars"],
   [motif("(?<=\\s)&(?=\\s)"), " et "],
-  [motif("(?:(?<!\\s)\\s+)?(?:-->|->|=>)\\s*"), " vers "],
+  [motif("(?:(?<!\\s)\\s+)?(?:--!?>|->|=>)\\s*"), " vers "],
   [motif("[•▪●▸→←]"), " "],
   [motif(`(?<![${W}@])(?:https?://|www\\.)\\S+`), " lien "],
 ];

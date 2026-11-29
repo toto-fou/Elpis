@@ -329,3 +329,12 @@ function classes(etapes: Etape[]): { c: string; t: string; fin: boolean } {
     fin: etapes[etapes.length - 1]?.[1] ?? false,
   };
 }
+
+describe("tag pattern", () => {
+  it("motifBalise escapes every regex special character of a tag", () => {
+    expect(motifBalise("<|/thinking|>")).toBe(
+      "<\\|/[tT][hH][iI\u0130\u0131][nN][kK\u212a][iI\u0130\u0131][nN][gG]\\|>",
+    );
+    expect(motifBalise("$^*+?()[]{}\\.")).toBe("\\$\\^\\*\\+\\?\\(\\)\\[\\]\\{\\}\\\\\\.");
+  });
+});

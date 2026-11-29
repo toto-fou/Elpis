@@ -193,6 +193,19 @@ class Indexeur {
   }
 }
 
+/** `text` without its `<!-- … -->` comments, each closed by the first `-->` after it; an unclosed one stays. */
+function withoutComments(text: string): string {
+  let out = "";
+  let copied = 0;
+  for (let i = text.indexOf("<!--"); i !== -1; i = text.indexOf("<!--", copied)) {
+    const end = text.indexOf("-->", i + 4);
+    if (end === -1) break;
+    out += text.slice(copied, i);
+    copied = end + 3;
+  }
+  return out + text.slice(copied);
+}
+
 export function construire(dossier: string = SOURCES): ChampAdmin[] {
   const champs: ChampAdmin[] = [];
   const vus = new Set<string>();
@@ -200,7 +213,7 @@ export function construire(dossier: string = SOURCES): ChampAdmin[] {
     .filter((f) => /^Page.*\.vue$/.test(f))
     .sort();
   for (const f of fichiers) {
-    const texte = readFileSync(join(dossier, f), "utf8").replace(/<!--[\s\S]*?-->/g, "");
+    const texte = withoutComments(readFileSync(join(dossier, f), "utf8"));
     const ix = new Indexeur();
     ix.alimenter(texte);
     if (ix.dropped.length > 0) {

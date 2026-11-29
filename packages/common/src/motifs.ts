@@ -7,6 +7,6 @@ const EQUIVALENTS: Readonly<Record<string, string>> = { i: "iI\u0130\u0131", k: 
 export function motifPy(litteral: string): string {
   return Array.from(litteral, (c) => {
     if (/[a-z]/u.test(c)) return `[${EQUIVALENTS[c] ?? c + c.toUpperCase()}]`;
-    return c.replace(/[\\^$.*+?()[\]{}|/]/u, "\\$&");
+    return c.replace(/[\\^$.*+?()[\]{}|/]/gu, "\\$&");
   }).join("");
 }

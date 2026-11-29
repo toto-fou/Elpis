@@ -9,6 +9,7 @@ import {
   veritePy,
   safeSlice,
   integerFromText,
+  trimChars,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { envInt } from "@elpis/config";
@@ -96,11 +97,7 @@ const CODES_MESSAGE: readonly (readonly [RegExp, string])[] = [
 export function codeNavigateur(msg: string): string {
   if (/^[a-z][a-z0-9_]{0,39}$/u.test(msg)) return msg;
   for (const [motif, code] of CODES_MESSAGE) if (motif.test(msg)) return code;
-  const slug = msg
-    .toLowerCase()
-    .replace(SLUG, "_")
-    .replace(/^_+|_+$/gu, "")
-    .slice(0, 40);
+  const slug = trimChars(msg.toLowerCase().replace(SLUG, "_"), "_").slice(0, 40);
   return slug || "browser_error";
 }
 

@@ -4,7 +4,7 @@ import { trimWhiteSpace } from "./white-space";
 
 const INTEGER_TEXT = /^[+-]?[0-9]+$/u;
 const INTEGER_TEXT_ZERO_FRACTION = /^[+-]?[0-9]+(?:\.0+)?$/u;
-const DECIMAL_TEXT = /^[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$/u;
+const DECIMAL_TEXT = /^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$/u;
 
 /** How a caller reads number text: `trim` (default true) ignores the surrounding `trimWhiteSpace` white space; `unbounded` reads text past the exact range as the nearest double (±Infinity past the doubles) instead of refusing it. */
 interface NumberTextOptions {

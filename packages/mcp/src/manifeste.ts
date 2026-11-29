@@ -54,7 +54,32 @@ export const IDENTITY_TOKEN = "token";
 export const DEFAULT_TOOLHOST_NAME = "elpis-tools";
 export const MANIFEST_VERSION = 1;
 
-const SUBST_RE = /\$\{(env|file|python|root)(?::([^}]*))?\}/g;
+const SUBST_KINDS = ["env", "file", "python", "root"] as const;
+type SubstKind = (typeof SUBST_KINDS)[number];
+
+/** `text` with each `${kind}` and `${kind:arg}` (`arg` up to the first `}`) replaced by `replace`, left to right in one pass; past the last `}` nothing closes. */
+function replacePlaceholders(
+  text: string,
+  replace: (kind: SubstKind, arg: string | undefined) => string,
+): string {
+  let out = "";
+  let copied = 0;
+  for (let i = text.indexOf("${"); i !== -1; i = text.indexOf("${", Math.max(i + 1, copied))) {
+    const kind = SUBST_KINDS.find((k) => text.startsWith(k, i + 2));
+    if (kind === undefined) continue;
+    const after = i + 2 + kind.length;
+    let end = after;
+    let arg: string | undefined;
+    if (text[after] === ":") {
+      end = text.indexOf("}", after + 1);
+      if (end === -1) break;
+      arg = text.slice(after + 1, end);
+    } else if (text[after] !== "}") continue;
+    out += text.slice(copied, i) + replace(kind, arg);
+    copied = end + 1;
+  }
+  return out + text.slice(copied);
+}
 
 /** Connection configuration of an MCP server, as the personal entries, the shared rows, the manifest entries and the built-in references produce it and the pool and the tools client consume it. Every field is optional: a producer sets what its kind of server has. */
 export interface ConfigMcp {
@@ -183,7 +208,7 @@ export function substitute(
   }
   if (Array.isArray(value)) return value.map((v) => substitute(v, { root, warnings }));
   if (typeof value !== "string" || !value.includes("${")) return value;
-  return value.replace(SUBST_RE, (tout: string, kind: string, brut: string | undefined) => {
+  return replacePlaceholders(value, (kind, brut) => {
     const arg = (brut ?? "").trim();
     if (kind === "env") {
       const v = process.env[arg];
@@ -202,8 +227,7 @@ export function substitute(
       }
     }
     if (kind === "python") return interpreteurPython();
-    if (kind === "root") return root;
-    return tout;
+    return root;
   });
 }
 

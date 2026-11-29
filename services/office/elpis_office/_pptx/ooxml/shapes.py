@@ -8,7 +8,6 @@ tile or a section banner look designed rather than default.
 
 from __future__ import annotations
 
-import re
 from typing import Sequence
 
 from .util import (
@@ -224,7 +223,8 @@ def make_placeholder(shape, kind: str, name: str) -> None:
             properties.set("algn", "l")
 
 
-_XML_ILLEGAL = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]")
+# Code points XML 1.0 forbids in an attribute (tab, line feed and carriage return stay), mapped for deletion.
+_XML_ILLEGAL = dict.fromkeys((*range(0x00, 0x09), 0x0B, 0x0C, *range(0x0E, 0x20), 0xFFFE, 0xFFFF))
 
 
 def set_alt_text(shape, text: str) -> None:
@@ -232,7 +232,7 @@ def set_alt_text(shape, text: str) -> None:
     c_nv_pr = _c_nv_pr(shape)
     if c_nv_pr is None:  # pragma: no cover — every shape kind above is covered
         return
-    c_nv_pr.set("descr", _XML_ILLEGAL.sub("", text))   # lxml refuses XML-illegal control characters
+    c_nv_pr.set("descr", text.translate(_XML_ILLEGAL))   # lxml refuses XML-illegal control characters
 
 
 def set_hidden(shape, hidden: bool = True) -> None:

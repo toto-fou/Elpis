@@ -51,6 +51,28 @@ describe("index des champs de la console", () => {
     }
   });
 
+  it("skips the fields of HTML comments, each closed by the first --> after it", () => {
+    const dir = mkdtempSync(join(tmpdir(), "elpis-fields-"));
+    const page = (rest: string): string =>
+      `<template><div v-if="adm.adminTab === 'x'"><div class="adm-row"><span class="adm-row__label">Name</span><input data-field="config:a.b" aria-label="Name"></div></div>${rest}</template>`;
+    const orphan = '<input data-field="config:orphan.field" aria-label="Orphan">';
+    const fields = (rest: string): string[] => {
+      writeFileSync(join(dir, "PageX.vue"), page(rest));
+      return construire(dir).map((c) => c.path);
+    };
+    try {
+      expect(fields(`<!-- ${orphan} -->`)).toEqual(["a.b"]);
+      expect(fields(`<!--${orphan}--><!-- x -->`)).toEqual(["a.b"]);
+      expect(fields(`<!-- a --!> ${orphan} -->`)).toEqual(["a.b"]);
+      expect(fields(`<!-<!-- x -->- ${orphan.replace("<input", "<!--input")} -->`)).toEqual(["a.b"]);
+      expect(() => fields(`<!-- x --> ${orphan}`)).toThrow(/config:orphan\.field.*no page/);
+      expect(() => fields(`<!--> ${orphan} <!-- x`)).toThrow(/config:orphan\.field.*no page/);
+      expect(() => fields(`<!-- x ${orphan}`)).toThrow(/config:orphan\.field.*no page/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("vise une page du registre et un data-field réel", () => {
     const pages = new Set(Object.keys(NAV_ADMIN.pages));
     const dossier = join(FRONTEND, "src", "components", "admin");

@@ -316,3 +316,50 @@ describe("arguments reçus par HTTP", () => {
     }
   });
 });
+
+describe("URI template matching", () => {
+  const server = (...templates: string[]): ServeurOutils => {
+    const s = new ServeurOutils({ taillePage: 100, limiteDebit: null, limiteConcurrence: null });
+    s.enregistrerFamille(
+      "todo",
+      [],
+      templates.map((t, i) => ressource(`r${i}`, t)),
+    );
+    return s;
+  };
+  const text = async (b: ClientBrut, uri: string): Promise<unknown> => {
+    const r = await b.requete("resources/read", { uri });
+    return r["error"] ?? ((r["result"] as Dict)["contents"] as Dict[])[0]?.["text"];
+  };
+
+  it.each<[string, string, unknown]>([
+    ["q://{a}{?x,y}", "q://v", 'lu:{"a":"v"}'],
+    ["q://{a}{?x}/{?y}{b}", "q://v/w", 'lu:{"a":"v","b":"w"}'],
+    ["q://{?}{a}", "q://xy", 'lu:{"?":"x","a":"y"}'],
+    ["q://{}/{a}", "q://u/v", { code: -32002, message: "Resource not found: Unknown resource: 'q://u/v'" }],
+    ["q://{a{b}/c", "q://u/c", 'lu:{"a{b":"u"}'],
+    [
+      "q://{{a}}/c",
+      "q://u%7D/c",
+      { code: -32002, message: "Resource not found: Unknown resource: 'q://u%7D/c'" },
+    ],
+    ["q://{a*}", "q://u/v/w", 'lu:{"a":"u/v/w"}'],
+    ["q://x.{a}", "q://x.u", 'lu:{"a":"u"}'],
+    ["q://x.{a}", "q://xyu", { code: -32002, message: "Resource not found: Unknown resource: 'q://xyu'" }],
+  ])("%j read as %j", async (template, uri, expected) => {
+    const b = await client(server(template));
+    expect(await text(b, uri)).toEqual(expected);
+  });
+
+  it.each<[string, number]>([
+    ["q://" + "{?".repeat(25_000), -32603],
+    ["q://" + "{".repeat(50_000), -32603],
+    ["q://" + "{?a".repeat(16_666) + "}", -32002],
+  ])("reads against a 50,000-character template in at most 50 ms (%#)", async (template, code) => {
+    const b = await client(server(template));
+    const start = performance.now();
+    const r = await b.requete("resources/read", { uri: "q://x" });
+    expect(performance.now() - start).toBeLessThanOrEqual(50);
+    expect((r["error"] as Dict)["code"]).toBe(code);
+  });
+});

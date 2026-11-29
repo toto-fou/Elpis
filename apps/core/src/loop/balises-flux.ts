@@ -24,7 +24,7 @@ const EQUIVALENTS_RE: Readonly<Record<string, string>> = {
 export function motifBalise(balise: string): string {
   return Array.from(balise, (c) => {
     const equivalents = EQUIVALENTS_RE[c];
-    return equivalents ? `[${equivalents}]` : c.replace(/[\\^$.*+?()[\]{}|]/u, "\\$&");
+    return equivalents ? `[${equivalents}]` : c.replace(/[\\^$.*+?()[\]{}|]/gu, "\\$&");
   }).join("");
 }
 

@@ -135,7 +135,7 @@ export function renameInVue(
       })
       .join("");
   let text = source.replace(
-    /(<script\b[^>]*>)([\s\S]*?)(<\/script>)/g,
+    /(<script\b[^>]*>)([\s\S]*?)(<\/script\b[^>]*>)/gi,
     (_a, o: string, body: string, c: string) => `${o}${applyScript(body)}${c}`,
   );
   text = text.replace(

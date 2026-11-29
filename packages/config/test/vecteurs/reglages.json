@@ -459,7 +459,7 @@
       "SESSION_MESSAGES_RETENTION_DAYS": 180,
       "SESSION_SECRET": "secret-de-scenario-assez-long-pour-ne-pas-etre-faible-0123",
       "SKILLS_CHAR_BUDGET": 12000,
-      "SKILLS_DIR": "<RACINE>/apps/core/skills",
+      "SKILLS_DIR": "<RACINE>/user_db/global_skills",
       "SKILLS_INDEX_MAX": 100,
       "SKILLS_MIN_SCORE": 1.0,
       "SKINS_DIR": "<RACINE>/user_skins",

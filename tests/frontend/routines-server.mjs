@@ -73,7 +73,7 @@ const ROUTINES = [
 // picker). Forme exacte de SkillSpec.to_summary_dict (id/parent_id/depth).
 const _sk = (id, over) => ({
     name: id.split('/').pop(), description: 'desc ' + id, tags: [], source: 'global',
-    domain: '', path: '/skills/' + id + '/SKILL.md', body_preview: '', body_length: 10,
+    domain: '', path: '/skills/' + id + '/SKILL.md', body_preview: '', origin: '', body_length: 10,
     is_folder: true, skill_dir: '/skills/' + id, files: [], license: '', compatibility: '',
     metadata: {}, allowed_tools: '', id, parent_id: null, depth: 0, ...over });
 const SKILLS = [

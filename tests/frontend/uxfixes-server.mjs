@@ -49,7 +49,7 @@ function readBody(req) {
 // ── État & introspection ────────────────────────────────────────────────
 const TOOLPUTS = [];   // {chatId, tools} de chaque PUT /api/saved/chats/:id/tools
 // Résumé de skill complété selon le contrat C2 (champs que le faux serveur n'énumère pas).
-const COMPLET = (s) => ({ path: null, body_preview: '', body_length: 0, skill_dir: null, license: '',
+const COMPLET = (s) => ({ path: null, body_preview: '', origin: '', body_length: 0, skill_dir: null, license: '',
                           compatibility: '', metadata: {}, allowed_tools: '', ...s });
 
 const IMPORTS = [];    // {paths, overwrite} de chaque POST /api/skills/import-folder

@@ -393,6 +393,23 @@ describe("enrichissement de la description", () => {
     await expect(p).rejects.toBeDefined();
   });
 
+  it("console version in user_db/systems replaces the shipped enhancement prompt", () => {
+    const before = process.env["ELPIS_RACINE"];
+    const root = mkdtempSync(join(tmpdir(), "elpis-fragments-"));
+    onTestFinished(() => rmSync(root, { recursive: true, force: true }));
+    mkdirSync(join(root, "apps/core/systems"), { recursive: true });
+    mkdirSync(join(root, "user_db/systems"), { recursive: true });
+    writeFileSync(join(root, "apps/core/systems", "IMAGE_PROMPT_ENHANCE.md"), "Shipped");
+    writeFileSync(join(root, "user_db/systems", "IMAGE_PROMPT_ENHANCE.md"), "Edited");
+    process.env["ELPIS_RACINE"] = root;
+    try {
+      expect(systemPrompt()).toBe("Edited");
+    } finally {
+      if (before === undefined) delete process.env["ELPIS_RACINE"];
+      else process.env["ELPIS_RACINE"] = before;
+    }
+  });
+
   it("prompt édité en console avec des fins de ligne CRLF : lu comme Python (\\n)", () => {
     const avant = process.env["ELPIS_RACINE"];
     const d = mkdtempSync(join(tmpdir(), "elpis-fragments-"));

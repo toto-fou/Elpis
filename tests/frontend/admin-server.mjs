@@ -212,10 +212,10 @@ http.createServer((req, res) => {
         });
         if (url === '/api/admin/metrics/scrape-token') return json(res, { configured: true, token: 'scrape-demo-token' });
         if (url === '/api/admin/metrics/purge') return json(res, { dry_run: true, counted: { usage_events: 128 }, deleted: {} });
-        if (url === '/api/admin/system-prompts') return json(res, { directory: '/srv/elpis/system_prompts', template_exists: true, items: [
-            { category: 'CHATBOT_SYSTEM', size_chars: 5836, mtime: 0, exists: true },
-            { category: 'COMPRESSOR_SYSTEM', size_chars: 2031, mtime: 0, exists: true },
-            { category: 'VISION_READ', size_chars: 224, mtime: 0, exists: true },
+        if (url === '/api/admin/system-prompts') return json(res, { directory: '/srv/elpis/apps/core/systems', template_exists: true, items: [
+            { category: 'CHATBOT_SYSTEM', size_chars: 5836, mtime: 0, exists: true, modified: false },
+            { category: 'COMPRESSOR_SYSTEM', size_chars: 2031, mtime: 0, exists: true, modified: false },
+            { category: 'VISION_READ', size_chars: 224, mtime: 0, exists: true, modified: false },
         ] });
         if (url === '/api/admin/system-prompts/_preview') return json(res, {
             user_prompt: '', active_categories: ['CHATBOT_SYSTEM'], available_categories: ['CHATBOT_SYSTEM', 'COMPRESSOR_SYSTEM', 'VISION_READ'],

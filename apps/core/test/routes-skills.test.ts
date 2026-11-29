@@ -214,7 +214,7 @@ describe.each(MOTEURS)("routes des skills (%s)", (moteur) => {
           const zip = new ArchiveZip(r.rawPayload);
           vu.zip = zip.membres.map((m) => [m.nom, zip.lire(m).toString("utf8")]);
           vu.disposition = String(r.headers["content-disposition"]);
-        } else vu.corps = r.body.replaceAll(racine, "<R>");
+        } else vu.corps = r.body.replaceAll(racine, "<R>").replace(ORIGIN_FIELD, "");
         const recorded = withTextNumbers(attendu);
         const native =
           NATIVE_REPLIES[i] ??
@@ -231,6 +231,9 @@ describe.each(MOTEURS)("routes des skills (%s)", (moteur) => {
       expect(await empreinteArbre(join(banc.racine, nom)), nom).toEqual(attendu);
   });
 });
+
+/** `origin` of the skill summaries is not in the recordings (it came with the shipped library); apps/core/test/skills/shipped-library.test.ts pins it. */
+const ORIGIN_FIELD = /,"origin":"(?:|shipped|modified|instance)"/gu;
 
 /** Retired rows: a frontmatter number beyond the double range (`1e999`) stays the text as written; Python's float() read it as infinity, sent as `null`. */
 const NUMBERS_PYTHON_READ_AS_INFINITY = [

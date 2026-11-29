@@ -27,6 +27,7 @@ function skill(id: string, extra: Partial<ResumeSkill> = {}): ResumeSkill {
     domain: "",
     path: null,
     body_preview: "",
+    origin: "",
     body_length: 0,
     is_folder: false,
     skill_dir: null,

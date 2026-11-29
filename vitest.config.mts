@@ -19,6 +19,8 @@ export default defineConfig({
     update: "none",
     globalSetup: ["./vitest.mise-en-place.mts"],
     setupFiles: ["./vitest.garde-travail.mts"],
+    // Skill tests see only the skills they write: no shipped library unless a test points APP_SHIPPED_SKILLS_DIR at one.
+    env: { APP_SHIPPED_SKILLS_DIR: path.join(import.meta.dirname, "apps/core/test/no-shipped-skills") },
     testTimeout: 20_000,
     projects: [
       ...[...WORKSPACES, "tools"].map((dir) => ({

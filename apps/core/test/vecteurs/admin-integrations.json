@@ -61,19 +61,19 @@
     ]
   },
   "fichiers": {
-    "system_prompts/CHATBOT_SYSTEM.md": [
+    "systems/CHATBOT_SYSTEM.md": [
       "Tu es Elpis.\n",
       1700000000
     ],
-    "system_prompts/COMPRESSOR_SYSTEM.md": [
+    "systems/COMPRESSOR_SYSTEM.md": [
       "R\u00e9sume.\r\nFin",
       1700000100
     ],
-    "system_prompts/_TEMPLATE.md": [
+    "systems/_TEMPLATE.md": [
       "# Gabarit\n",
       1700000200
     ],
-    "system_prompts/binaire.md": [
+    "systems/binaire.md": [
       "hex:fffe41",
       1700000300
     ],
@@ -81,7 +81,7 @@
       "dehors",
       1700000400
     ],
-    "system_prompts/lien.md": [
+    "systems/lien.md": [
       "lien:../dehors.md",
       null
     ]
@@ -680,8 +680,8 @@
       "RENOMMER",
       "",
       [
-        "system_prompts",
-        "system_prompts.bak"
+        "systems",
+        "systems.bak"
       ]
     ],
     [
@@ -721,8 +721,8 @@
       "RENOMMER",
       "",
       [
-        "system_prompts.bak",
-        "system_prompts"
+        "systems.bak",
+        "systems"
       ]
     ],
     [
@@ -1102,7 +1102,7 @@
     },
     {
       "statut": 200,
-      "corps": "{\"directory\":\"<R>/system_prompts\",\"items\":[{\"category\":\"CHATBOT_SYSTEM\",\"size_chars\":13,\"mtime\":1700000000,\"exists\":true},{\"category\":\"COMPRESSOR_SYSTEM\",\"size_chars\":13,\"mtime\":1700000100,\"exists\":true},{\"category\":\"binaire\",\"size_chars\":3,\"mtime\":1700000300,\"exists\":true},{\"category\":\"lien\",\"size_chars\":6,\"mtime\":1700000400,\"exists\":true}],\"template_exists\":true}"
+      "corps": "{\"directory\":\"<R>/systems\",\"items\":[{\"category\":\"CHATBOT_SYSTEM\",\"size_chars\":13,\"mtime\":1700000000,\"exists\":true},{\"category\":\"COMPRESSOR_SYSTEM\",\"size_chars\":13,\"mtime\":1700000100,\"exists\":true},{\"category\":\"binaire\",\"size_chars\":3,\"mtime\":1700000300,\"exists\":true},{\"category\":\"lien\",\"size_chars\":6,\"mtime\":1700000400,\"exists\":true}],\"template_exists\":true}"
     },
     {
       "statut": 200,
@@ -1138,7 +1138,7 @@
     },
     {
       "statut": 400,
-      "corps": "{\"detail\":\"path escapes system_prompts/\"}"
+      "corps": "{\"detail\":\"path escapes systems/\"}"
     },
     {
       "statut": 404,
@@ -1170,7 +1170,7 @@
     },
     {
       "statut": 400,
-      "corps": "{\"detail\":\"path escapes system_prompts/\"}"
+      "corps": "{\"detail\":\"path escapes systems/\"}"
     },
     {
       "statut": 400,
@@ -1215,19 +1215,19 @@
     null,
     {
       "statut": 200,
-      "corps": "{\"directory\":\"<R>/system_prompts\",\"items\":[],\"template_exists\":false}"
+      "corps": "{\"directory\":\"<R>/systems\",\"items\":[],\"template_exists\":false}"
     },
     {
       "statut": 500,
-      "corps": "{\"detail\":\"SYSTEM_P directory missing: <R>/system_prompts\"}"
+      "corps": "{\"detail\":\"SYSTEM_P directory missing: <R>/systems\"}"
     },
     {
       "statut": 500,
-      "corps": "{\"detail\":\"SYSTEM_P directory missing: <R>/system_prompts\"}"
+      "corps": "{\"detail\":\"SYSTEM_P directory missing: <R>/systems\"}"
     },
     {
       "statut": 500,
-      "corps": "{\"detail\":\"SYSTEM_P directory missing: <R>/system_prompts\"}"
+      "corps": "{\"detail\":\"SYSTEM_P directory missing: <R>/systems\"}"
     },
     {
       "statut": 200,

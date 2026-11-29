@@ -39,7 +39,7 @@ const DETAILS = {
 
 
 // Résumé de skill complété selon le contrat C2 (champs que le faux serveur n'énumère pas).
-const COMPLET = (s) => ({ path: null, body_preview: '', body_length: 0, skill_dir: null, license: '',
+const COMPLET = (s) => ({ path: null, body_preview: '', origin: '', body_length: 0, skill_dir: null, license: '',
                           compatibility: '', metadata: {}, allowed_tools: '', ...s });
 
 function applyIncludes(html) {

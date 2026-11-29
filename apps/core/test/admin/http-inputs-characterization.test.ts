@@ -159,7 +159,10 @@ beforeAll(async () => {
     PROJECT_ROOT: root,
     DB_PATH: join(root, "app.db"),
   });
-  undoPrompts = reglerSystemePourTests({ dossierPrompts: () => join(root, "prompts") });
+  undoPrompts = reglerSystemePourTests({
+    dossierPrompts: () => join(root, "prompts"),
+    overridesFolder: () => join(root, "prompt-overrides"),
+  });
   writeConfig("{}");
   db = ouvrirBaseDeTest("sqlite");
   await initialiserBase(db.base);
@@ -761,7 +764,7 @@ describe("integration routes", () => {
           ...intForms("GET", "/api/admin/mcp/manifest/export?with_token={}"),
         },
         (b) => b["size_chars"] ?? b["with_token"],
-        () => writeFileSync(join(root, "prompts", "demo.md"), "demo\n"),
+        () => rmSync(join(root, "prompt-overrides"), { recursive: true, force: true }),
       ),
     ).toEqual({
       "5": [200, false],

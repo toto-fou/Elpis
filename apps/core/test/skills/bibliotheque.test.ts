@@ -163,8 +163,12 @@ async function issue(f: () => Promise<unknown>, racine: string | null): Promise<
   }
 }
 
+/** Summaries without `origin`, which the recordings predate (apps/core/test/skills/shipped-library.test.ts pins it). */
 function resumes(specs: readonly SkillSpec[], racine: string): unknown[] {
-  return specs.map((s) => relatif(resumeSkill(s), racine));
+  return specs.map((s) => {
+    const { origin: _origin, ...summary } = resumeSkill(s);
+    return relatif(summary, racine);
+  });
 }
 
 /** `bom.md` keeps its entry; only `body_preview` and `body_length` are left out, since the body is trimmed with `trim()`, which drops the leading U+FEFF that Python kept (a body is never a stored key). */

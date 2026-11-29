@@ -42,7 +42,7 @@ describe("contrats REST : intégrations de la console (core réel)", () => {
     await core.appeler("POST", "/api/admin/voice/models", { cookie, corps: { section: "stt" } });
   });
 
-  it("prompts système : liste, modèle, aperçu, lecture, écriture refusée", async () => {
+  it("prompts système : liste, modèle, aperçu, lecture, écriture refusée, retour au texte livré sans version modifiée", async () => {
     expect(await core.appeler("GET", "/api/admin/system-prompts", { cookie })).toMatchObject({
       items: expect.arrayContaining([expect.objectContaining({ category: "CHATBOT_SYSTEM" })]),
     });
@@ -63,11 +63,12 @@ describe("contrats REST : intégrations de la console (core réel)", () => {
       corps: { content: "  " },
     });
     await core.appeler("PUT", "/api/admin/system-prompts/CHATBOT_SYSTEM", { cookie, corps: { content: 3 } });
+    await core.appeler("DELETE", "/api/admin/system-prompts/CHATBOT_SYSTEM", { cookie });
     const ecrit = {
       ok: true,
       category: "CHATBOT_SYSTEM",
       size_chars: 12,
-      path: "/instance/system_prompts/CHATBOT_SYSTEM.md",
+      path: "/instance/user_db/systems/CHATBOT_SYSTEM.md",
     };
     expect(schemaReponseEcriturePromptSysteme.parse(ecrit)).toEqual(ecrit);
   });

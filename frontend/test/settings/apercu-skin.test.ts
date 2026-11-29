@@ -76,13 +76,13 @@ describe("ApercuSkin", () => {
   });
 
   it("deux cadres isolés, contrastes et listes rendus par l'application", async () => {
-    monter(() => json({ id: "apparence", path: "assets/apercu.html", content: MAQUETTE }));
+    monter(() => json({ id: "appearance", path: "assets/apercu.html", content: MAQUETTE }));
     ouvrirApercuSkin(CORPS, RAPPORT);
     await attendre();
     const cadres = document.querySelectorAll("iframe");
     expect(cadres.length).toBe(2);
     for (const c of cadres) expect(c.getAttribute("sandbox")).toBe("allow-scripts");
-    expect(urls[0]).toContain("/api/skills/file?id=apparence&path=assets/apercu.html&scope=global");
+    expect(urls[0]).toContain("/api/skills/file?id=appearance&path=assets/apercu.html&scope=global");
     const texte = document.body.textContent ?? "";
     expect(texte).toContain("Mon style");
     expect(texte).toContain("Contraste insuffisant");

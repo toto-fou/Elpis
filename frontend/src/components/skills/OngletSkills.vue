@@ -108,7 +108,7 @@ function poserDeclencheur(el: unknown): void {
           </button>
         </div>
         <div class="flex items-center gap-1.5 shrink-0 ml-auto">
-          <!-- Création guidée : ouvre un chat pré-configuré (skill « creer-un-skill » épinglé + outils skill/fs) où le LLM -->
+          <!-- Création guidée : ouvre un chat pré-configuré (skill « create-a-skill » épinglé + outils skill/fs) où le LLM -->
           <BoutonAssistant
             title="Créer un skill en dialoguant : l'assistant pose les questions, rédige, embarque les scripts et enregistre"
             classe="skl-btn skl-btn--secondary"

@@ -90,7 +90,7 @@ describe("lancerAssistantForm", () => {
     expect(c.r.currentView.value).toBe("chat");
     expect(startNewChat).toHaveBeenCalledOnce();
     expect(c.e.localTools.value).toEqual({ skill: true });
-    expect(pinnedSkills.value.map((s) => s.name)).toEqual(["creer-une-routine"]);
+    expect(pinnedSkills.value.map((s) => s.name)).toEqual(["create-a-routine"]);
     expect(toasts).toEqual([]);
     const envoye = c.r.messages.value[0]?.content ?? "";
     expect(envoye).toContain("**Objectif :** Résumer les tickets");
@@ -145,7 +145,7 @@ describe("lancerAssistantForm", () => {
     expect(coupe.toasts.map((x) => x.m)).toEqual([
       "Sous-agents coupés par l’administrateur : l’assistant rédigera l’agent sans pouvoir l’enregistrer",
     ]);
-    expect(coupe.pinnedSkills.value.map((s) => s.name)).toEqual(["creer-un-agent"]);
+    expect(coupe.pinnedSkills.value.map((s) => s.name)).toEqual(["create-an-agent"]);
     for (const fonctions of [{ agents: true }, null]) {
       const ok = monter({ skill: true }, {}, fonctions);
       ok.envoi.ouvrirAssistant("agent", { nom: "revue-sql", mission: "Relire" });

@@ -1,5 +1,5 @@
 ---
-name: apparence
+name: appearance
 description: Design a personal Elpis theme (skin) through a short interview — ask the mood, main colour, light/dark base, contrast and corner radius, then output ONE elpis-skin JSON block of design tokens that the chat card verifies, previews and lets the USER import with a click
 tags: [apparence, skin, habillage, theme, thème, couleurs, colors, dark, design, tokens, assistant, entretien, interview]
 compatibility: skill_get/skill_read_file tools (Skills category) and ask_user (general built-in tool); the elpis-skin card of the chat does the checking and the import

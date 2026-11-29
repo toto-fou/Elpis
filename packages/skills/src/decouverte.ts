@@ -46,11 +46,11 @@ function texteFm(v: unknown): string {
 
 // ── Racines ───────────────────────────────────────────────────────────────
 
-/** `_global_skills_root()` : `APP_SKILLS_DIR`, sinon `<dépôt>/skills` s'il existe, sinon `skills` (cwd). */
+/** `_global_skills_root()` : `APP_SKILLS_DIR`, sinon `<dépôt>/apps/core/skills` s'il existe, sinon `skills` (cwd). */
 export function racineSkillsGlobale(): string {
   const surcharge = (process.env["APP_SKILLS_DIR"] ?? "").trim();
   if (surcharge) return pyPath(surcharge);
-  const candidat = pyJoin(racineDepot(), "skills");
+  const candidat = pyJoin(racineDepot(), "apps/core/skills");
   try {
     if (statSync(candidat).isDirectory()) return candidat;
   } catch (e) {

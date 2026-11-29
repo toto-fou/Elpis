@@ -36,7 +36,7 @@ const SKILLS_HEADER =
 const SKILLS_ATTACHED_HEADER =
   "# Skills (procedures to apply)\n\nProcedures attached to this agent — apply them for this task.";
 
-/** Repli si `system_prompts/PLAN_MODE.md` manque (déploiement partiel). */
+/** Repli si `apps/core/systems/PLAN_MODE.md` manque (déploiement partiel). */
 const PLAN_MODE_BLOCK =
   "# Read-only mode (active)\n" +
   "\n" +
@@ -59,11 +59,11 @@ const PLAN_MODE_BLOCK =
   "user message runs with full tools again.";
 
 const reglages = {
-  dossierPrompts: (): string => pyJoin(racineDepot(), "system_prompts"),
+  dossierPrompts: (): string => pyJoin(racineDepot(), "apps/core/systems"),
   fragmentsManifeste: fragmentsDuManifeste,
 };
 
-/** `_SYSTEM_P_DIR` : dossier des prompts système (`<dépôt>/system_prompts`), pour l'admin et les autres lecteurs. */
+/** `_SYSTEM_P_DIR` : dossier des prompts système (`<dépôt>/apps/core/systems`), pour l'admin et les autres lecteurs. */
 export function dossierPromptsSysteme(): string {
   return reglages.dossierPrompts();
 }
@@ -243,7 +243,7 @@ const CATEGORIES_CONNUES: ReadonlySet<string> = new Set([
 
 const cacheFragments = new Map<string, [number, string]>();
 
-/** `system_prompts/<stem>.md` strippé, caché par mtime ; `""` si absent ou illisible. */
+/** `apps/core/systems/<stem>.md` strippé, caché par mtime ; `""` si absent ou illisible. */
 async function chargerFragment(stem: string): Promise<string> {
   const p = pyJoin(reglages.dossierPrompts(), `${stem}.md`);
   let mtime: number;
@@ -371,7 +371,7 @@ export async function buildAttachedSkillsBlock(
   return blocSkills(uid, ids, false);
 }
 
-/** Stems des `.md` de `system_prompts/` (hors `_…`), triés. */
+/** Stems des `.md` de `apps/core/systems/` (hors `_…`), triés. */
 export async function listKnownCategories(): Promise<string[]> {
   const dossier = reglages.dossierPrompts();
   if (!(await estDossier(dossier))) return [];

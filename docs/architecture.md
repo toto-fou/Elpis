@@ -253,7 +253,7 @@ The detailed code map (one paragraph per package) is in
 
 ```
 elpis/
-├── apps/            # core/ (TS core, main and admin), toolhost/ (TS tool host)
+├── apps/            # core/ (TS core, main and admin; systems/ = shipped prompts, skills/ = shipped skills), toolhost/ (TS tool host)
 ├── packages/        # shared TS packages: contracts, db, outils-mcp, navigateur…
 ├── services/        # services the tool host starts: in each sandbox (browser/, sandbox-agent/) or as its worker (office/)
 │   ├── browser/       # browser service (TS, Express + Playwright): src/, routes in src/routes/; bundle dist/main.mjs mounted into each sandbox
@@ -262,8 +262,6 @@ elpis/
 ├── frontend/        # interface (@elpis/web, Vite): src/ (TS, SFC), css/, assets/, index.html and admin.html shells
 ├── desktop-agent/   # screen control agent (Windows/Linux)
 ├── rag_app/         # RAG extractor (Python): text, pages, localization, OCR
-├── system_prompts/  # base, FRAGMENT_*, AGENT_TASK_*…
-├── skills/          # bundled global skills
 ├── deploy/          # caddy/, voice/, docker/sandbox/, node/, qdrant/, toolhost/, install assistant
 ├── user_db/         # instance data (SQLite database, secrets, logs) — not in git
 ├── user_sandboxes/  # one folder per user, mounted on /work — not in git
@@ -1828,7 +1826,7 @@ See [the diagram](#subagents-task-tool) for the flow. Design points:
   cannot read the history of a renamed file, an `implement` that cannot
   delete the module it replaces).
 - Specialization lives in **(1)** the pre-checked categories, **(2)** the
-  **persona** (`system_prompts/AGENT_TASK_*.md`, numbered procedure and report with
+  **persona** (`apps/core/systems/AGENT_TASK_*.md`, numbered procedure and report with
   mandatory headings) and **(3)** the iteration budget.
 - A read-only persona **explicitly names** the write tools it forbids
   itself — otherwise it would contradict the `# Active tools` manifest,
@@ -1896,7 +1894,7 @@ destroyed the library.
 (`SKILLS_FILELOCK=1`). The check and the write are in the same critical
 section.
 
-Shipped library: only the assistant skills (`creer-un-skill`, `creer-une-routine`, `creer-un-agent`, `apparence`); the
+Shipped library: only the assistant skills (`create-a-skill`, `create-a-routine`, `create-an-agent`, `appearance`); the
 business skills are those of the accounts or the admin. ⚠ Do not bundle an orphan `.md`; purge the
 `__pycache__` before packaging.
 
@@ -1912,7 +1910,7 @@ hard-refused, whatever the registry: `deniedForRoutine` adds them to the `deny_f
 `OUTILS_JAMAIS_SOUS_AGENT` as well as the subagents' deny list rule them out.
 
 **Agent assistant.** The `agent` entry of `ASSISTANTS` (name, mission, tools, constraints) pins the shipped skill
-`creer-un-agent` (category `skill`); the Agents page opens it through the header's Assistant button and through a card
+`create-an-agent` (category `skill`); the Agents page opens it through the header's Assistant button and through a card
 as long as no personal agent exists. The `fonction:agents` prerequisite of `manquantes` reads `features`: with subagents
 turned off by the administrator, a toast says the agent will be drafted without being saved. In the core,
 `tools/integres/agent-save.ts` (`agent_save`) checks the sheet in English (name outside shipped and reserved names,
@@ -1928,7 +1926,7 @@ checkbox does not enter into it: a disabled agent is created even with subagents
 the "Open in Agents" action (`elpis:ouvrir-agent`) reopens the Agents page, which re-reads the settings, on the agent's
 sheet.
 
-**Skin assistant.** The `apparence` entry of `ASSISTANTS` pins the shipped skill `apparence` (category `skill`
+**Skin assistant.** The `apparence` entry of `ASSISTANTS` pins the shipped skill `appearance` (category `skill`
 only, to read the references; `ask_user` is a generic built-in); the model answers with a
 ` ```elpis-skin ` block of tokens. `chat/rendu/carte-skin.ts` turns it into a card (final answer
 only) that calls `/api/skins/perso/verifier` once per content; Import and Import and apply are

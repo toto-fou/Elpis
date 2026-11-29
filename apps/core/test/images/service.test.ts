@@ -397,8 +397,8 @@ describe("enrichissement de la description", () => {
     const avant = process.env["ELPIS_RACINE"];
     const d = mkdtempSync(join(tmpdir(), "elpis-fragments-"));
     onTestFinished(() => rmSync(d, { recursive: true, force: true }));
-    mkdirSync(join(d, "system_prompts"));
-    writeFileSync(join(d, "system_prompts", "IMAGE_PROMPT_ENHANCE.md"), "Réécris\r\nen anglais\r");
+    mkdirSync(join(d, "apps/core/systems"), { recursive: true });
+    writeFileSync(join(d, "apps/core/systems", "IMAGE_PROMPT_ENHANCE.md"), "Réécris\r\nen anglais\r");
     process.env["ELPIS_RACINE"] = d;
     try {
       expect(systemPrompt()).toBe("Réécris\nen anglais");

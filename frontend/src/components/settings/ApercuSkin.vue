@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- frontend/src/components/settings/ApercuSkin.vue — modale d'aperçu d'un habillage (chat et Paramètres) : maquette du skill apparence dans des iframes isolées clair/sombre, contrastes et listes rendus par l'application, import par clic. -->
+<!-- frontend/src/components/settings/ApercuSkin.vue — modale d'aperçu d'un habillage (chat et Paramètres) : maquette du skill appearance dans des iframes isolées clair/sombre, contrastes et listes rendus par l'application, import par clic. -->
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 

@@ -170,7 +170,7 @@ function chargerPromptCompresseur(): string {
   const p = (config.SYSTEM_PROMPT_COMPRESSOR || "").trim();
   if (p) return p;
   log.warn(
-    "[compressor] system_prompts/COMPRESSOR_SYSTEM.md absent/vide → fallback inline minimal actif. " +
+    "[compressor] apps/core/systems/COMPRESSOR_SYSTEM.md absent/vide → fallback inline minimal actif. " +
       "Résumés moins structurés.",
   );
   return FALLBACK_COMPRESSOR_PROMPT;

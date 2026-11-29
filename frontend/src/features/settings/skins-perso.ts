@@ -175,7 +175,7 @@ export function messageCorrection(corps: CorpsPerso, rapport: RapportPerso): str
     ...rapport.erreurs.filter((e) => !HORS_LISTE.test(e)).map((e) => "- " + COURT(e, MAX_LIGNE_CORRECTION)),
   ];
   if (inconnues)
-    lignes.push(`- ${inconnues} clé(s) ou jeton(s) hors de la liste admise (voir le skill apparence).`);
+    lignes.push(`- ${inconnues} clé(s) ou jeton(s) hors de la liste admise (voir le skill appearance).`);
   const mauvais = rapport.contrastes.filter((c) => !c.ok);
   if (mauvais.length) {
     lignes.push("", "Contrastes en échec :");
@@ -259,10 +259,10 @@ export function oublierArtefactApercu(): void {
   artefactApercu = null;
 }
 
-/** Maquette `assets/apercu.html` du skill livré `apparence` (lue une fois) ; `null` si introuvable. */
+/** Maquette `assets/apercu.html` du skill livré `appearance` (lue une fois) ; `null` si introuvable. */
 export async function lireArtefactApercu(): Promise<string | null> {
   if (artefactApercu !== null) return artefactApercu;
-  const r = await lireTracee("mockup", "/api/skills/file?id=apparence&path=assets/apercu.html&scope=global");
+  const r = await lireTracee("mockup", "/api/skills/file?id=appearance&path=assets/apercu.html&scope=global");
   if (!r || !r.ok) return null;
   const d = await corpsJson(r);
   const contenu = estObjet(d) ? d["content"] : null;

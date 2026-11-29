@@ -170,7 +170,7 @@ container (`/opt/elpis/agent`) and started on demand by the host
   configuration wizard (`configure.py`, `wizard.py`, `tui.py`).
 - `install.sh`, `elpis` (operations CLI), `make_release.sh` (offline
   package), `tools/generate_tailwind_css.mts`.
-- `system_prompts/` (prompts, in English), `skills/` (global skills;
+- `apps/core/systems/` (prompts, in English), `apps/core/skills/` (shipped skills;
   `learned/` = administrator's airlock).
 
 ### Runtime data (outside the repository)

@@ -27,9 +27,9 @@ const GUILLEMETS = new Set(['"', "'", "«"]);
 
 const cacheFragments = new Map<string, [number, string]>();
 
-/** `_load_fragment` : `system_prompts/<nom>.md` relu si sa date change ; `""` si absent ou illisible. */
+/** `_load_fragment` : `apps/core/systems/<nom>.md` relu si sa date change ; `""` si absent ou illisible. */
 function fragment(nom: string): string {
-  const chemin = join(racineDepot(), "system_prompts", `${nom}.md`);
+  const chemin = join(racineDepot(), "apps/core/systems", `${nom}.md`);
   let mtime: number;
   try {
     mtime = statSync(chemin).mtimeMs;

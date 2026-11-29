@@ -144,7 +144,7 @@ export const LLM_READ_PROMPT =
   "preserving the reading order and line breaks. Do not translate, summarize, or " +
   "add any comment. If there is no readable text, reply exactly: (no text).";
 
-/** Prompts éditables en console (`system_prompts/VISION_*.md`) et leur repli embarqué. */
+/** Prompts éditables en console (`apps/core/systems/VISION_*.md`) et leur repli embarqué. */
 export const PROMPT_FILES: Readonly<Record<string, string>> = {
   VISION_DETECT: LLM_BASE_PROMPT,
   VISION_DETECT_EDGE: LLM_EDGE_PROMPT,
@@ -154,11 +154,11 @@ export const PROMPT_FILES: Readonly<Record<string, string>> = {
 
 const cachePrompts = new Map<string, [number, string]>();
 
-/** `system_prompts/<categorie>.md` relu si sa date change ; vide, absent ou illisible : repli embarqué. */
+/** `apps/core/systems/<categorie>.md` relu si sa date change ; vide, absent ou illisible : repli embarqué. */
 export function promptText(categorie: string): string {
   const repli = Object.hasOwn(PROMPT_FILES, categorie) ? (PROMPT_FILES[categorie] ?? "") : "";
   try {
-    const chemin = join(racineDepot(), "system_prompts", `${categorie}.md`);
+    const chemin = join(racineDepot(), "apps/core/systems", `${categorie}.md`);
     const mtime = statSync(chemin).mtimeMs;
     const connu = cachePrompts.get(categorie);
     if (connu !== undefined && connu[0] === mtime) return connu[1];

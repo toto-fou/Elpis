@@ -841,7 +841,7 @@ export function calculerReglages(env: Env, brut: unknown, racine: string, chemin
     "user_db/memoire",
     racine,
   );
-  const SKILLS_DIR = resolvePath(envText(env, "APP_SKILLS_DIR") ?? skills.dir, "skills", racine);
+  const SKILLS_DIR = resolvePath(envText(env, "APP_SKILLS_DIR") ?? skills.dir, "apps/core/skills", racine);
   const USER_SKILLS_DIR = resolvePath(
     envText(env, "APP_USER_SKILLS_DIR") ??
       skills.user_dir ??

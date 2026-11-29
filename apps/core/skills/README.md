@@ -26,13 +26,13 @@ sub-skill bodies are loaded on demand via `skill_get("parent/child")`.
 skills/
   README.md                ← this file
   _TEMPLATE.md             ← template (ignored by the loader)
-  creer-un-skill/          ← skill-creation assistant (shipped)
+  create-a-skill/          ← skill-creation assistant (shipped)
     SKILL.md
-  creer-une-routine/       ← routine-creation assistant (shipped)
+  create-a-routine/       ← routine-creation assistant (shipped)
     SKILL.md
-  creer-un-agent/          ← personal-agent creation assistant (shipped)
+  create-an-agent/          ← personal-agent creation assistant (shipped)
     SKILL.md
-  apparence/               ← personal theming assistant (shipped)
+  appearance/              ← personal theming assistant (shipped)
     SKILL.md               ← ask_user interview, ONE ```elpis-skin block of tokens
     references/            ← jetons.md (list, required, contrasts), exemples.md (2 valid themes)
     assets/apercu.html     ← script-free HTML/CSS mockup, rendered by the chat card to validate the theme

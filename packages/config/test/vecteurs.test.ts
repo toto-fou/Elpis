@@ -739,7 +739,7 @@ describe("scénarios Python de shared_infra.config", () => {
     const p = preparer(vecteurs.scenarios[0] as Scenario);
     try {
       const { resultat } = calculer(p.env);
-      const fichier = path.join(RACINE, "system_prompts", "CHATBOT_SYSTEM.md");
+      const fichier = path.join(RACINE, "apps/core/systems", "CHATBOT_SYSTEM.md");
       const texte = readFileSync(fichier, "utf-8").replace(/\r\n?/g, "\n");
       expect(resultat?.reglages.SYSTEM_PROMPT_DEFAULT).toBe(texte);
       expect(texte.length).toBeGreaterThan(0);

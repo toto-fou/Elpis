@@ -44,7 +44,7 @@
     }
   },
   "system_prompt": {
-    "file": "system_prompts/CHATBOT_SYSTEM.md",
+    "file": "apps/core/systems/CHATBOT_SYSTEM.md",
     "_comment": "Déjà externalisé (config.py). Listé pour le comptage de budget au boot. Réécriture = éditer le .md."
   },
   "assembly": {
@@ -61,7 +61,7 @@
   },
   "compression": {
     "system_prompt": {
-      "file": "system_prompts/COMPRESSOR_SYSTEM.md"
+      "file": "apps/core/systems/COMPRESSOR_SYSTEM.md"
     },
     "reinjection_note": "",
     "_comment_note": "\"\" => note FR actuelle après le résumé (conversation_compressor.py). Placeholder {n}=nb de tours. Cible EN recommandée: 'Compressed memory of {n} earlier turns (authoritative). The most recent messages follow.'"

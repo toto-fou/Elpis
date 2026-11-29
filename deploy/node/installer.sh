@@ -229,9 +229,13 @@ installer_web() {
 
 installer_core() { installer_bundle "Core" "$DIST" core bundle_sain @elpis/core "au core Node"; }
 installer_hote() { installer_bundle "Hôte d'outils" "$DIST_HOTE" toolhost bundle_hote_sain @elpis/toolhost "à l'hôte d'outils Node"; }
-# Service navigateur : ses modules (services/browser/node_modules) sont installés avant, sa construction les met en bundle ; hors ligne, browser/dist du paquet.
+# Browser service: its build bundles services/browser/node_modules, installed first with their headless shell when absent (online only); offline, browser/dist of the package.
 installer_navigateur() {
-    [ -d "$ROOT/services/browser/node_modules" ] || die "services/browser/node_modules absent : npm ci dans services/browser d'abord (./install.sh --with-browser)."
+    if [ ! -d "$ROOT/services/browser/node_modules" ]; then
+        [ -z "$OFFLINE" ] || die "services/browser/node_modules absent : modules du paquet hors ligne d'abord (./install.sh --offline <paquet> --with-browser)."
+        AVEC_SHELL=1
+        installer_navigateur_modules
+    fi
     installer_bundle "Service navigateur" "$DIST_NAV" browser/dist bundle_navigateur_sain build:browser "au service navigateur en TypeScript"
 }
 

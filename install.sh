@@ -840,9 +840,9 @@ if [ "$TUI" -eq 0 ]; then
         echo
         echo "  Composants facultatifs — Entrée garde la réponse proposée."
     fi
-    # Réinstallation : le navigateur reste comme il est, installé ou non.
+    # Reinstall: the browser stays as it is, installed or not (its modules in services/browser/, or still in browser-service/ when the code before services/ installed them).
     [ -n "$WITH_BROWSER" ] || WITH_BROWSER="$(ask_yn "Service navigateur (Chromium piloté dans la sandbox : navigation web par l'assistant) ?" \
-        "$(config_presente && [ ! -d "$ROOT/services/browser/node_modules" ] && echo 0 || echo 1)")"
+        "$(config_presente && [ ! -d "$ROOT/services/browser/node_modules" ] && [ ! -d "$ROOT/browser-service/node_modules" ] && echo 0 || echo 1)")"
     if [ -z "$SANDBOX_MODE" ]; then
         SANDBOX_MODE="$(ask_choice "Image sandbox Docker (terminal, exécution de code) :" "$(sandbox_defaut)" \
             "build:construire l'image ici (10 à 20 min, recommandé)" \

@@ -900,7 +900,7 @@ describe("relais HTTP : choix du bac à sable enregistré par main", () => {
     reponseHote = { statut: 200, corps: { ok: true, mode: "docker", network_profile_id: "bridge" } };
     await poster("/api/sandbox/me", chef);
     expect(await reglages(3)).toEqual({ forced_network_profile_id: "lan", network_profile_id: "bridge" });
-    expect(lignes.some((l) => l.includes("profil 'bridge' de l'hôte non enregistré (uid=3)"))).toBe(true);
+    expect(lignes.some((l) => l.includes('profil "bridge" de l\'hôte non enregistré (uid=3)'))).toBe(true);
     await banc.base.base.run("UPDATE users SET settings_json = ? WHERE id = 3", [
       '{"forced_network_profile_id": "disparu", "network_profile_id": "lan"}',
     ]);

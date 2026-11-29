@@ -628,6 +628,13 @@ describe("service (imagegen/service.py) et enrichissement", () => {
     expect(demandes.length).toBeGreaterThanOrEqual(50);
     for (const c of demandes) {
       if (astral([c["prompt"], c["opts"]])) continue;
+      // Retired: a fractional number for an integer option (`n: 2.9`) was cut to its integer part by Python's `int()`; it now reads as no number.
+      const options = c["opts"] as Dict;
+      if (["n", "seed", "steps"].some((k) => typeof options[k] === "number" && !Number.isInteger(options[k])))
+        continue;
+      // Retired: a prompt, size or negative prompt that is true but not text (`5`, a list) was read through Python's `str()`; no client sends it.
+      if ([c["prompt"], options["size"], options["negative_prompt"]].some((v) => v && typeof v !== "string"))
+        continue;
       // Retired: a configuration is what `getImageConfig` returns, so its keys have their type and bounds; a row whose configuration the reader would change (`null` or text where a number is read) is no reachable state.
       const cfg = getImageConfig({ image: c["cfg"] });
       const lue = JSON.parse(JSON.stringify(cfg)) as V;

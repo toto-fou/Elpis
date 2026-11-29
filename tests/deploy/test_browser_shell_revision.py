@@ -5,6 +5,7 @@ from __future__ import annotations
 import getpass
 import json
 import re
+import shutil
 from pathlib import Path
 
 import pytest
@@ -118,6 +119,26 @@ def test_modules_action_restores_the_old_modules_when_the_swap_fails(installer_d
     r = _ih._installer(installer_depot, "navigateur-modules", PATH=_ih._faux_curl(tmp_path / "v2"), ELPIS_NODE=str(_ih._faux_node(installer_depot)))
     assert r.returncode == 1 and "node_modules d'avant remis" in r.stderr, r.stdout + r.stderr
     assert (bs / "node_modules/marker").read_text(encoding="utf-8") == "old" and _leftovers(bs) == []
+
+
+@needs_node
+def test_build_action_installs_missing_modules_and_their_shell_first(installer_depot, tmp_path):
+    bs = _installer_tree(installer_depot, tmp_path, None)
+    shutil.rmtree(bs / "node_modules")
+    r = _run(installer_depot, tmp_path, "navigateur")
+    calls = _installer_calls(tmp_path)
+    assert [c.split()[:2] for c in calls[:2]] == [["npm", "ci"], ["playwright", "install"]], r.stdout + r.stderr
+    assert ".modules-neufs." in calls[1] and "Modules du service navigateur installés" in r.stdout
+    assert (bs / "node_modules/.bin/playwright").exists() and _leftovers(bs) == []
+
+
+@needs_node
+def test_build_action_offline_without_modules_stops(installer_depot, tmp_path):
+    bs = _installer_tree(installer_depot, tmp_path, None)
+    shutil.rmtree(bs / "node_modules")
+    r = _run(installer_depot, tmp_path, "navigateur", "--offline", str(tmp_path / "package"))
+    assert r.returncode == 1 and "modules du paquet hors ligne d'abord" in r.stderr, r.stdout + r.stderr
+    assert _installer_calls(tmp_path) == [] and not (bs / "node_modules").exists()
 
 
 @needs_node

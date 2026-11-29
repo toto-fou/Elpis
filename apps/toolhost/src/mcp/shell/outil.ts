@@ -4,7 +4,17 @@ import { randomBytes } from "node:crypto";
 
 import { estErreurAgent, racineTravail } from "@elpis/sandbox";
 import type { PortProfilRappel } from "@elpis/sandbox";
-import { estChiffresPy, intPy, safeSlice, splitlinesPy, strPy, veritePy, warnThrottled } from "@elpis/common";
+import {
+  estChiffresPy,
+  intPy,
+  safeSlice,
+  splitlinesPy,
+  strPy,
+  trimChars,
+  trimEndChars,
+  veritePy,
+  warnThrottled,
+} from "@elpis/common";
 import type { Dict, Journal } from "@elpis/common";
 import { AgentError } from "../../files";
 import { err, getUsername, readMetaField, typedToolFromGolden } from "@elpis/mcp-tools";
@@ -117,12 +127,8 @@ const FIN_DE_TETE = /:|\s[—–]|\s\(|['"`«]|\.(?:\s|$)/u;
 /** Code stable sans donnée (écart voulu au Python, qui prenait le slug du message entier) : tête du message en `[a-z0-9_]`, 40 au plus. */
 export function codeErreur(message: string): string {
   if (/codec can't encode/u.test(message)) return "invalid_text";
-  const code = (message.split(FIN_DE_TETE, 1)[0] ?? "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/gu, "_")
-    .replace(/^_+|_+$/gu, "")
-    .slice(0, 40)
-    .replace(/_+$/u, "");
+  const head = (message.split(FIN_DE_TETE, 1)[0] ?? "").toLowerCase().replace(/[^a-z0-9]+/gu, "_");
+  const code = trimEndChars(trimChars(head, "_").slice(0, 40), "_");
   return code || "shell_error";
 }
 

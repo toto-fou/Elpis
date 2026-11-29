@@ -10,6 +10,8 @@ import {
   safeSlice,
   splitlinesPy,
   strPy,
+  trimChars,
+  trimEndChars,
   warnThrottled,
 } from "@elpis/common";
 import { config, parseJsonPy } from "@elpis/config";
@@ -94,13 +96,8 @@ export const FIN_DE_TETE = /:|\s[—–]|\s\(|['"`«]|\.(?:\s|$)/u;
 /** Code stable sans donnée (écart voulu au Python, qui prenait le slug du message entier) : table, sinon tête du message en `[a-z0-9_]`, 40 au plus. */
 export function codeGit(texte: string): string {
   for (const [re, code] of CODES_GIT) if (re.test(texte)) return code;
-  const tete = texte.split(FIN_DE_TETE, 1)[0] ?? "";
-  const code = tete
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/gu, "_")
-    .replace(/^_+|_+$/gu, "")
-    .slice(0, 40)
-    .replace(/_+$/u, "");
+  const tete = (texte.split(FIN_DE_TETE, 1)[0] ?? "").toLowerCase().replace(/[^a-z0-9]+/gu, "_");
+  const code = trimEndChars(trimChars(tete, "_").slice(0, 40), "_");
   return code || "git_error";
 }
 

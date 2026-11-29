@@ -108,7 +108,7 @@ function poserDeclencheur(el: unknown): void {
           </button>
         </div>
         <div class="flex items-center gap-1.5 shrink-0 ml-auto">
-          <!-- Création guidée : ouvre un chat pré-configuré (skill « creer-un-skill » épinglé + outils skill/fs) où le LLM -->
+          <!-- Création guidée : ouvre un chat pré-configuré (skill « create-a-skill » épinglé + outils skill/fs) où le LLM -->
           <BoutonAssistant
             title="Créer un skill en dialoguant : l'assistant pose les questions, rédige, embarque les scripts et enregistre"
             classe="skl-btn skl-btn--secondary"
@@ -406,6 +406,8 @@ function poserDeclencheur(el: unknown): void {
                 <span class="skl-badge" :class="ks.skillDetail.source === 'learned' && 'skl-badge--learned'">
                   {{ ks.scopeLabel(ks.skillDetail.source || "user") }}
                 </span>
+                <span v-if="ks.skillDetail.origin === 'shipped'" class="skl-badge">livré</span>
+                <span v-else-if="ks.skillDetail.origin === 'modified'" class="skl-badge">modifié</span>
               </div>
               <p class="text-xs text-slate-500 mt-1">
                 {{ ks.skillDetail.description || "(sans description)" }}

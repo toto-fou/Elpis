@@ -20,30 +20,30 @@ describe("assistants", () => {
       "**Scripts à embarquer :** oui",
     ]);
     expect(d.categories).toEqual(["skill", "fs"]);
-    expect(d.skill.name).toBe("creer-un-skill");
+    expect(d.skill.name).toBe("create-a-skill");
   });
 
-  it("le cadrage routine exige l'objectif et épingle creer-une-routine", () => {
+  it("le cadrage routine exige l'objectif et épingle create-a-routine", () => {
     const d = ASSISTANTS["routine"]!;
     expect(d.champs.filter((c) => c.requis).map((c) => c.cle)).toEqual(["objectif"]);
     expect(d.categories).toEqual(["skill"]);
     expect(Object.keys(d.manquantes ?? {})).toEqual(["skill", "reglage:routine_tool_enabled"]);
-    expect(d.skill.name).toBe("creer-une-routine");
+    expect(d.skill.name).toBe("create-a-routine");
     expect(lignesCadrage(d, { objectif: "Veille", quand: "lundi 8 h" })).toContain("**Quand :** lundi 8 h");
   });
 
-  it("le cadrage apparence n'ouvre que la catégorie skill et épingle le skill apparence", () => {
+  it("le cadrage apparence n'ouvre que la catégorie skill et épingle le skill appearance", () => {
     const d = ASSISTANTS["apparence"]!;
     expect(d.champs.filter((c) => c.requis).map((c) => c.cle)).toEqual(["ambiance"]);
     expect(d.categories).toEqual(["skill"]);
     expect(Object.keys(d.manquantes ?? {})).toEqual(["skill"]);
-    expect(d.skill.name).toBe("apparence");
+    expect(d.skill.name).toBe("appearance");
     const l = lignesCadrage(d, { ambiance: "Carnet", couleurs: "", base: "sombre" });
     expect(l).toContain("**Base :** sombre");
     expect(l.join("\n")).not.toContain("Couleurs");
   });
 
-  it("le cadrage agent exige nom et mission, épingle creer-un-agent et prévient si les sous-agents sont coupés", () => {
+  it("le cadrage agent exige nom et mission, épingle create-an-agent et prévient si les sous-agents sont coupés", () => {
     const d = ASSISTANTS["agent"]!;
     expect(d.titre).toBe("Créer un agent avec l'assistant");
     expect(d.champs.map((c) => [c.cle, c.type, !!c.requis])).toEqual([
@@ -54,7 +54,7 @@ describe("assistants", () => {
     ]);
     expect(d.categories).toEqual(["skill"]);
     expect(Object.keys(d.manquantes ?? {})).toEqual(["skill", `${PREFIXE_FONCTION}agents`]);
-    expect(d.skill.name).toBe("creer-un-agent");
+    expect(d.skill.name).toBe("create-an-agent");
     expect(d.consigne).toContain("ask_user");
     const l = lignesCadrage(d, { nom: "revue-sql", mission: "Relire les migrations", contraintes: "" });
     expect(l.slice(0, 3)).toEqual([

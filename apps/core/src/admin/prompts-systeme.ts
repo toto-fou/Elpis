@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/admin/prompts-systeme.ts — fichiers de `system_prompts/` vus et édités par la console : catégorie contrôlée et contenue dans le dossier, lecture, écriture atomique (shared_infra/routes/admin/system_prompts.py). */
+/** apps/core/src/admin/prompts-systeme.ts — system prompts seen and edited by the console: category checked and confined to the shipped folder, the version in force read, atomic write to the console versions folder (`user_db/systems`), back to the shipped text. */
 import { randomBytes } from "node:crypto";
-import { statSync } from "node:fs";
+import { lstatSync, mkdirSync, statSync } from "node:fs";
 import { chmod, open, rename, unlink } from "node:fs/promises";
 import type { FileHandle } from "node:fs/promises";
 
@@ -18,7 +18,7 @@ import {
 import type { Dict } from "@elpis/common";
 import { pyJoin, pyParent, realpathPy } from "@elpis/config";
 
-import { dossierPromptsSysteme, listKnownCategories } from "../prompts/systeme";
+import { dossierPromptsSysteme, listKnownCategories, promptOverridesDir } from "../prompts/systeme";
 
 const CATEGORY_RE = /^[a-zA-Z0-9_-]+$/u;
 export const MAX_FILE_BYTES = 50_000;
@@ -50,8 +50,42 @@ export function resoudreCategorie(categorie: string, avecGabarit = false): strin
   const dossier = dossierPromptsSysteme();
   if (!estDossier(dossier)) throw new HttpError(500, `SYSTEM_P directory missing: ${dossier}`);
   const p = realpathPy(pyJoin(dossier, `${categorie}.md`));
-  if (!estSousRacine(p, realpathPy(dossier))) throw new HttpError(400, "path escapes system_prompts/");
+  if (!estSousRacine(p, realpathPy(dossier))) throw new HttpError(400, "path escapes systems/");
   return p;
+}
+
+/** True for a regular file, false when nothing is there; any other entry (a link, a folder) is refused without being followed. */
+function isRegularFileOrAbsent(p: string): boolean {
+  try {
+    if (lstatSync(p).isFile()) return true;
+  } catch (e) {
+    if (absent(e)) return false;
+    throw e;
+  }
+  throw new HttpError(400, "path escapes systems/");
+}
+
+/** Path of the console version of a shipped prompt file: same name in the override folder. */
+export function overridePath(shipped: string): string {
+  return pyJoin(promptOverridesDir(), shipped.slice(shipped.lastIndexOf("/") + 1));
+}
+
+/** Console version of a shipped prompt file, `null` when there is none. */
+export function overrideOf(shipped: string): string | null {
+  const p = overridePath(shipped);
+  return isRegularFileOrAbsent(p) ? p : null;
+}
+
+/** Override folder, created when missing; a link or another kind of entry is refused. */
+function overrideFolder(): string {
+  const folder = promptOverridesDir();
+  try {
+    mkdirSync(folder, 0o755);
+  } catch (e) {
+    if (!isErrno(e, "EEXIST")) echecEcriture(e, folder);
+  }
+  if (!lstatSync(folder).isDirectory()) throw new HttpError(400, "path escapes systems/");
+  return folder;
 }
 
 /** `GET /api/admin/system-prompts` : catégories connues avec taille (octets) et date, présence du gabarit. */
@@ -59,17 +93,21 @@ export async function listerPromptsSysteme(): Promise<Dict> {
   const dossier = dossierPromptsSysteme();
   const items: Dict[] = [];
   for (const cat of await listKnownCategories()) {
+    const shipped = pyJoin(dossier, `${cat}.md`);
+    let override: string | null = null;
     try {
-      const st = statSync(pyJoin(dossier, `${cat}.md`), { bigint: true });
+      override = overrideOf(shipped);
+      const st = statSync(override ?? shipped, { bigint: true });
       items.push({
         category: cat,
         size_chars: Number(st.size),
         mtime: Math.trunc(stMtimePy(st.mtimeNs)),
         exists: true,
+        modified: override !== null,
       });
     } catch (e) {
       if (!absent(e)) warnThrottled("[admin] system prompt template unreadable", e);
-      items.push({ category: cat, size_chars: 0, mtime: 0, exists: false });
+      items.push({ category: cat, size_chars: 0, mtime: 0, exists: false, modified: override !== null });
     }
   }
   return { directory: dossier, items, template_exists: estFichier(pyJoin(dossier, "_TEMPLATE.md")) };
@@ -113,8 +151,8 @@ function echecEcriture(e: unknown, chemin: string, cible?: string): never {
 
 /** `_write` hors de la boucle d'événements : cible confinée au dossier (revérifiée), temporaire unique, fsync (échec ignoré), droits 0644, remplacement atomique ; temporaire retiré en cas d'échec. */
 export async function ecrirePrompt(cible: string, contenu: string): Promise<void> {
-  if (!estSousRacine(realpathPy(pyParent(cible)), realpathPy(dossierPromptsSysteme())))
-    throw new HttpError(400, "path escapes system_prompts/");
+  if (pyParent(cible) !== overrideFolder()) throw new HttpError(400, "path escapes systems/");
+  isRegularFileOrAbsent(cible);
   const octets = encodeUtf8Strict(contenu);
   const { fichier, chemin } = await temporaire(cible);
   let etape: "ecriture" | "remplacement" = "ecriture";
@@ -137,4 +175,17 @@ export async function ecrirePrompt(cible: string, contenu: string): Promise<void
     if (etape === "remplacement") echecEcriture(e, chemin, cible);
     echecEcriture(e, chemin);
   }
+}
+
+/** Removes the console version of a prompt (the shipped text applies again); `false` when there was none. */
+export async function restoreShippedPrompt(shipped: string): Promise<boolean> {
+  const p = overrideOf(shipped);
+  if (p === null) return false;
+  try {
+    await unlink(p);
+  } catch (e) {
+    if (absent(e)) return false;
+    echecEcriture(e, p);
+  }
+  return true;
 }

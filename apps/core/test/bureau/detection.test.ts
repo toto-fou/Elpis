@@ -21,9 +21,9 @@ describe("prompts éditables", () => {
   it("fins de ligne CRLF lues comme Python (\\n), relecture quand la date change, repli si vide", () => {
     const d = mkdtempSync(join(tmpdir(), "elpis-prompts-"));
     onTestFinished(() => rmSync(d, { recursive: true, force: true }));
-    mkdirSync(join(d, "system_prompts"));
+    mkdirSync(join(d, "apps/core/systems"), { recursive: true });
     process.env["ELPIS_RACINE"] = d;
-    const fichier = join(d, "system_prompts", "VISION_READ.md");
+    const fichier = join(d, "apps/core/systems", "VISION_READ.md");
     writeFileSync(fichier, "  Ligne 1\r\nLigne 2\rLigne 3\n\n");
     expect(promptText("VISION_READ")).toBe("Ligne 1\nLigne 2\nLigne 3");
     writeFileSync(fichier, "Autre");
@@ -33,6 +33,22 @@ describe("prompts éditables", () => {
     utimesSync(fichier, 2_000_000, 2_000_000);
     expect(promptText("VISION_READ")).toBe(LLM_READ_PROMPT);
     expect(promptText("INCONNU")).toBe("");
+  });
+});
+
+describe("console versions of the vision prompts", () => {
+  it("user_db/systems/<name>.md replaces the shipped prompt while it exists", () => {
+    const root = mkdtempSync(join(tmpdir(), "elpis-prompts-"));
+    onTestFinished(() => rmSync(root, { recursive: true, force: true }));
+    mkdirSync(join(root, "apps/core/systems"), { recursive: true });
+    mkdirSync(join(root, "user_db/systems"), { recursive: true });
+    process.env["ELPIS_RACINE"] = root;
+    writeFileSync(join(root, "apps/core/systems", "VISION_READ.md"), "Shipped");
+    expect(promptText("VISION_READ")).toBe("Shipped");
+    writeFileSync(join(root, "user_db/systems", "VISION_READ.md"), "Edited");
+    expect(promptText("VISION_READ")).toBe("Edited");
+    rmSync(join(root, "user_db/systems", "VISION_READ.md"));
+    expect(promptText("VISION_READ")).toBe("Shipped");
   });
 });
 

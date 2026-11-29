@@ -1,5 +1,5 @@
 ---
-name: creer-une-routine
+name: create-a-routine
 description: Create a scheduled routine through a short guided interview — ask grouped questions (goal, frequency, tools, output and notifications), draft the routine (name, 5-field cron, self-contained task prompt, skills to attach), then save it PAUSED with routine_save for the user to review and switch on from Routines
 tags: [routine, routines, cron, planification, schedule, automation, assistant, entretien, interview, notifications]
 compatibility: routine_save and ask_user, general built-in tools of the chat (no category; routine_save can be switched off in Settings > Features)

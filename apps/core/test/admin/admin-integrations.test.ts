@@ -3,6 +3,7 @@
 import { createHash } from "node:crypto";
 import {
   chmodSync,
+  existsSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
@@ -163,6 +164,11 @@ function attenduB206(chemin: string, attendu: { statut: number; corps: string } 
   return { statut: attendu.statut, corps };
 }
 
+/** Console versions live in user_db/systems, which the recordings predate: list items carry `modified` and a write answers with the override file; both are mapped back before the comparison. */
+function withoutOverrides(body: string): string {
+  return body.replace(/,"modified":(?:true|false)/gu, "").replaceAll("/user_db/systems/", "/systems/");
+}
+
 function cookie(uid: number): string {
   return `mcpwebui_session=${signerSession({ user_id: uid, _login_ts: T - 10 }, SECRET, T)}`;
 }
@@ -306,7 +312,8 @@ describe("famille /api/admin des intégrations, prompts système et manifeste MC
       path.join(d, "config.json"),
       pyJsonDumps(V.config, { ensureAscii: false, indent: 2 }).replaceAll("{h}", faux.url),
     );
-    mkdirSync(path.join(d, "system_prompts"));
+    mkdirSync(path.join(d, "systems"));
+    mkdirSync(path.join(d, "user_db"));
     for (const [rel, [contenu, date]] of Object.entries(V.fichiers)) {
       const p = path.join(d, rel);
       if (contenu.startsWith("lien:")) {
@@ -329,7 +336,10 @@ describe("famille /api/admin des intégrations, prompts système et manifeste MC
         LLAMA_URL: `${faux.url}/v1/chat/completions`,
         LLAMA_PROVIDER_TYPE: "llamacpp",
       }),
-      reglerSystemePourTests({ dossierPrompts: () => path.join(d, "system_prompts") }),
+      reglerSystemePourTests({
+        dossierPrompts: () => path.join(d, "systems"),
+        overridesFolder: () => path.join(d, "user_db/systems"),
+      }),
       reglerEnvironnementManifeste({ python: PY_FACTICE, node: NODE_FACTICE }),
     );
     invalidateConfigCache();
@@ -359,7 +369,7 @@ describe("famille /api/admin des intégrations, prompts système et manifeste MC
     rmSync(d, { recursive: true, force: true });
   });
 
-  it("inventaire : 11 routes du process admin sous la garde admin, rien dans main ; anonyme = 401", async () => {
+  it("inventaire : 11 routes enregistrées et le retour au texte livré, sous la garde admin, rien dans main ; anonyme = 401", async () => {
     const inventaire = JSON.parse(
       readFileSync(new URL("../vecteurs/routes-inventory.json", import.meta.url), "utf-8"),
     ) as { routes: { methodes: string[]; chemin: string; process: string[]; module: string }[] };
@@ -372,7 +382,13 @@ describe("famille /api/admin des intégrations, prompts système et manifeste MC
     );
     expect(attendues).toHaveLength(11);
     const montees = app.elpis.routes.filter((r) => r.famille === "admin-integrations");
-    expect(montees).toHaveLength(11);
+    expect(montees).toHaveLength(12);
+    const revert = montees.find(
+      (x) => x.chemin === "/api/admin/system-prompts/:category" && x.methodes[0] === "DELETE",
+    );
+    expect(revert?.acces).toBe("admin");
+    const anonyme = await app.inject({ method: "DELETE", url: "/api/admin/system-prompts/CHATBOT_SYSTEM" });
+    expect([anonyme.statusCode, anonyme.json()]).toEqual([401, { detail: "not logged in" }]);
     for (const r of attendues) {
       const chemin = r.chemin.replace("{category}", ":category");
       const m = montees.find((x) => x.chemin === chemin && x.methodes[0] === r.methodes[0]);
@@ -407,7 +423,7 @@ describe("famille /api/admin des intégrations, prompts système et manifeste MC
           continue;
         }
         const r = await appel(V.ids[nom] ?? 0, methode, chemin, corps);
-        const texte = r.body
+        const texte = withoutOverrides(r.body)
           .replaceAll(faux.url, "{h}")
           .replaceAll(d, "<R>")
           .replaceAll(PY_FACTICE, "<PY>")
@@ -436,10 +452,13 @@ describe("famille /api/admin des intégrations, prompts système et manifeste MC
     expect(
       manifestes.map((q) => [q.methode, q.entetes["authorization"], Boolean(q.entetes[IDENTITY_HEADER])]),
     ).toEqual([["GET", "Bearer jeton-hote", true]]);
-    const dossier = path.join(d, "system_prompts");
+    const dossier = path.join(d, "systems");
+    const overrides = path.join(d, "user_db/systems");
+    const effective = new Map(readdirSync(dossier).map((name) => [name, path.join(dossier, name)]));
+    for (const name of existsSync(overrides) ? readdirSync(overrides) : [])
+      effective.set(name, path.join(overrides, name));
     const fichiers: Record<string, string> = {};
-    for (const nom of readdirSync(dossier).sort(comparePointsDeCode)) {
-      const p = path.join(dossier, nom);
+    for (const [nom, p] of [...effective].sort(([a], [b]) => comparePointsDeCode(a, b))) {
       const octets = lstatSync(p).isSymbolicLink() ? null : readFileSync(p);
       fichiers[nom] =
         octets === null
@@ -487,7 +506,13 @@ describe("famille /api/admin des intégrations, prompts système et manifeste MC
   });
 
   describe("PUT /api/admin/system-prompts/{catégorie} (écarts au Python : rien de créé, texte gardé, \\n final)", () => {
-    const dossier = (): string => path.join(realpathSync(d), "system_prompts");
+    const dossier = (): string => path.join(realpathSync(d), "systems");
+    const overrides = (): string => path.join(realpathSync(d), "user_db/systems");
+    const effectiveText = (name: string): string =>
+      readFileSync(
+        existsSync(path.join(overrides(), name)) ? path.join(overrides(), name) : path.join(dossier(), name),
+        "utf-8",
+      );
     const put = (categorie: string, corps: unknown): Promise<LightMyRequestResponse> =>
       appel(V.ids["admin"] ?? 0, "PUT", `/api/admin/system-prompts/${categorie}`, corps);
     const fichiers = (): string[] => readdirSync(dossier()).sort(comparePointsDeCode);
@@ -496,10 +521,11 @@ describe("famille /api/admin des intégrations, prompts système et manifeste MC
       const contenus = Array.from({ length: 8 }, (_, i) => `version ${i} `.repeat(500));
       const reps = await Promise.all(contenus.map((content) => put("CHATBOT_SYSTEM", { content })));
       expect(reps.map((r) => r.statusCode)).toEqual(contenus.map(() => 200));
-      const final = readFileSync(path.join(dossier(), "CHATBOT_SYSTEM.md"), "utf-8");
+      const final = readFileSync(path.join(overrides(), "CHATBOT_SYSTEM.md"), "utf-8");
       expect(contenus.map((c) => `${c}\n`)).toContain(final);
-      expect(readdirSync(dossier()).filter((n) => n.endsWith(".tmp"))).toEqual([]);
-      expect(lstatSync(path.join(dossier(), "CHATBOT_SYSTEM.md")).mode & 0o777).toBe(0o644);
+      expect(readdirSync(overrides()).filter((n) => n.endsWith(".tmp"))).toEqual([]);
+      expect(lstatSync(path.join(overrides(), "CHATBOT_SYSTEM.md")).mode & 0o777).toBe(0o644);
+      expect(readFileSync(path.join(dossier(), "CHATBOT_SYSTEM.md"), "utf-8")).toBe("Tu es Elpis.\n");
     });
 
     it("le texte est gardé tel que saisi ; un \\n final est écrit s'il manque et conservé s'il est là ; la réponse compte ce qui est écrit", async () => {
@@ -518,10 +544,10 @@ describe("famille /api/admin des intégrations, prompts système et manifeste MC
             ok: true,
             category: "CHATBOT_SYSTEM",
             size_chars: ecrit.length,
-            path: path.join(dossier(), "CHATBOT_SYSTEM.md"),
+            path: path.join(overrides(), "CHATBOT_SYSTEM.md"),
           },
         ]);
-        expect(readFileSync(path.join(dossier(), "CHATBOT_SYSTEM.md"), "utf-8")).toBe(ecrit);
+        expect(readFileSync(path.join(overrides(), "CHATBOT_SYSTEM.md"), "utf-8")).toBe(ecrit);
         const relu = await appel(V.ids["admin"] ?? 0, "GET", "/api/admin/system-prompts/CHATBOT_SYSTEM");
         const vu = ecrit.replace(/\r\n?/gu, "\n");
         expect(relu.json()).toEqual({ category: "CHATBOT_SYSTEM", content: vu, size_chars: vu.length });
@@ -535,7 +561,7 @@ describe("famille /api/admin des intégrations, prompts système et manifeste MC
         content: string;
       }>();
       expect((await put("CHATBOT_SYSTEM", { content: lu.content })).statusCode).toBe(200);
-      expect(readFileSync(path.join(dossier(), "CHATBOT_SYSTEM.md"), "utf-8")).toBe(avant);
+      expect(readFileSync(path.join(overrides(), "CHATBOT_SYSTEM.md"), "utf-8")).toBe(avant);
     });
 
     it("limite de 50 000 octets sur le texte saisi, vide refusé (espaces compris), \\n final ajouté en plus de la limite", async () => {
@@ -553,7 +579,9 @@ describe("famille /api/admin des intégrations, prompts système et manifeste MC
           { detail: "content is empty — use DELETE if you really want to remove this category" },
         ]);
       }
-      expect(readFileSync(path.join(dossier(), "CHATBOT_SYSTEM.md"), "utf-8")).toBe(`${"é".repeat(25000)}\n`);
+      expect(readFileSync(path.join(overrides(), "CHATBOT_SYSTEM.md"), "utf-8")).toBe(
+        `${"é".repeat(25000)}\n`,
+      );
     });
 
     it("catégorie inconnue : 404 comme le GET (le Python la créait), aucun fichier créé, avant la lecture du corps", async () => {
@@ -581,10 +609,7 @@ describe("famille /api/admin des intégrations, prompts système et manifeste MC
       symlinkSync(dehors, path.join(dossier(), "repertoire.md"));
       for (const categorie of ["evasion", "repertoire"]) {
         const r = await put(categorie, { content: "pirate" });
-        expect([r.statusCode, r.json()], categorie).toEqual([
-          400,
-          { detail: "path escapes system_prompts/" },
-        ]);
+        expect([r.statusCode, r.json()], categorie).toEqual([400, { detail: "path escapes systems/" }]);
       }
       expect(readdirSync(dehors)).toEqual(["cible.md"]);
       expect(readFileSync(path.join(dehors, "cible.md"), "utf-8")).toBe("intact\n");
@@ -592,8 +617,9 @@ describe("famille /api/admin des intégrations, prompts système et manifeste MC
 
       symlinkSync("CHATBOT_SYSTEM.md", path.join(dossier(), "alias.md"));
       const r = await put("alias", { content: "via alias" });
-      expect(r.json<{ path: string }>().path).toBe(path.join(dossier(), "CHATBOT_SYSTEM.md"));
-      expect(readFileSync(path.join(dossier(), "CHATBOT_SYSTEM.md"), "utf-8")).toBe("via alias\n");
+      expect(r.json<{ path: string }>().path).toBe(path.join(overrides(), "CHATBOT_SYSTEM.md"));
+      expect(effectiveText("CHATBOT_SYSTEM.md")).toBe("via alias\n");
+      expect(readFileSync(path.join(dossier(), "CHATBOT_SYSTEM.md"), "utf-8")).toBe("Tu es Elpis.\n");
       expect(readlinkSync(path.join(dossier(), "alias.md"))).toBe("CHATBOT_SYSTEM.md");
     });
 
@@ -602,21 +628,25 @@ describe("famille /api/admin des intégrations, prompts système et manifeste MC
       mkdirSync(dehors);
       await expect(ecrirePrompt(path.join(dehors, "x.md"), "pirate\n")).rejects.toMatchObject({
         statusCode: 400,
-        detail: "path escapes system_prompts/",
+        detail: "path escapes systems/",
       });
       expect(readdirSync(dehors)).toEqual([]);
-      await ecrirePrompt(path.join(dossier(), "CHATBOT_SYSTEM.md"), "direct\n");
-      expect(readFileSync(path.join(dossier(), "CHATBOT_SYSTEM.md"), "utf-8")).toBe("direct\n");
+      await expect(ecrirePrompt(path.join(dossier(), "CHATBOT_SYSTEM.md"), "pirate\n")).rejects.toMatchObject(
+        {
+          statusCode: 400,
+        },
+      );
+      await ecrirePrompt(path.join(overrides(), "CHATBOT_SYSTEM.md"), "direct\n");
+      expect(readFileSync(path.join(overrides(), "CHATBOT_SYSTEM.md"), "utf-8")).toBe("direct\n");
     });
 
     it("atomique : un lecteur voit toujours une version entière, jamais un fichier tronqué ni un temporaire", async () => {
       const versions = ["a".repeat(40_000), "b".repeat(40_000)].map((c) => `${c}\n`);
-      const cible = path.join(dossier(), "CHATBOT_SYSTEM.md");
       let continuer = true;
       const vus = new Set<string>();
       const lecteur = (async () => {
         while (continuer) {
-          vus.add(readFileSync(cible, "utf-8"));
+          vus.add(effectiveText("CHATBOT_SYSTEM.md"));
           await new Promise((r) => setImmediate(r));
         }
       })();
@@ -627,14 +657,15 @@ describe("famille /api/admin des intégrations, prompts système et manifeste MC
         await lecteur;
       }
       expect([...vus].every((v) => versions.includes(v) || v === "Tu es Elpis.\n")).toBe(true);
-      expect(fichiers().some((n) => n.endsWith(".tmp"))).toBe(false);
+      expect(readdirSync(overrides()).some((n) => n.endsWith(".tmp"))).toBe(false);
     });
 
     it.skipIf(process.getuid?.() === 0)(
       "écriture impossible (dossier en lecture seule) : 500 « write failed », contenu intact, aucun temporaire",
       async () => {
         const avant = readFileSync(path.join(dossier(), "CHATBOT_SYSTEM.md"), "utf-8");
-        chmodSync(dossier(), 0o555);
+        mkdirSync(overrides());
+        chmodSync(overrides(), 0o555);
         try {
           const r = await put("CHATBOT_SYSTEM", { content: "refusé" });
           expect(r.statusCode).toBe(500);
@@ -642,11 +673,59 @@ describe("famille /api/admin des intégrations, prompts système et manifeste MC
             /^write failed: EACCES|^write failed: \[Errno 13\]/u,
           );
         } finally {
-          chmodSync(dossier(), 0o755);
+          chmodSync(overrides(), 0o755);
         }
-        expect(readFileSync(path.join(dossier(), "CHATBOT_SYSTEM.md"), "utf-8")).toBe(avant);
-        expect(readdirSync(dossier()).filter((n) => n.endsWith(".tmp"))).toEqual([]);
+        expect(effectiveText("CHATBOT_SYSTEM.md")).toBe(avant);
+        expect(readdirSync(overrides())).toEqual([]);
       },
     );
+
+    it("console version: listed as modified, read back, then removed by DELETE (shipped text again); DELETE without one: 404", async () => {
+      const admin = V.ids["admin"] ?? 0;
+      const list = async (): Promise<Dict[]> =>
+        (await appel(admin, "GET", "/api/admin/system-prompts")).json<{ items: Dict[] }>().items;
+      const isModified = async (): Promise<unknown> =>
+        (await list()).find((i) => i["category"] === "CHATBOT_SYSTEM")?.["modified"];
+      expect(await isModified()).toBe(false);
+      expect((await put("CHATBOT_SYSTEM", { content: "Version de la console" })).statusCode).toBe(200);
+      expect(await isModified()).toBe(true);
+      expect((await list()).filter((i) => i["modified"] === true).map((i) => i["category"])).toEqual([
+        "CHATBOT_SYSTEM",
+      ]);
+      const read = await appel(admin, "GET", "/api/admin/system-prompts/CHATBOT_SYSTEM");
+      expect(read.json<{ content: string }>().content).toBe("Version de la console\n");
+      const restored = await appel(admin, "DELETE", "/api/admin/system-prompts/CHATBOT_SYSTEM");
+      expect([restored.statusCode, restored.json()]).toEqual([200, { ok: true, category: "CHATBOT_SYSTEM" }]);
+      expect(await isModified()).toBe(false);
+      expect(readdirSync(overrides())).toEqual([]);
+      expect(readFileSync(path.join(dossier(), "CHATBOT_SYSTEM.md"), "utf-8")).toBe("Tu es Elpis.\n");
+      const again = await appel(admin, "DELETE", "/api/admin/system-prompts/CHATBOT_SYSTEM");
+      expect([again.statusCode, again.json()]).toEqual([
+        404,
+        { detail: "CHATBOT_SYSTEM.md is not modified" },
+      ]);
+      const unknown = await appel(admin, "DELETE", "/api/admin/system-prompts/NOUVEAU");
+      expect([unknown.statusCode, unknown.json()]).toEqual([404, { detail: "NOUVEAU.md not found" }]);
+    });
+
+    it("override folder confined: a link at a prompt's name or in place of the folder is refused and never followed", async () => {
+      const outside = path.join(d, "outside");
+      mkdirSync(outside);
+      writeFileSync(path.join(outside, "target.md"), "intact\n");
+      mkdirSync(overrides());
+      symlinkSync(path.join(outside, "target.md"), path.join(overrides(), "CHATBOT_SYSTEM.md"));
+      const r = await put("CHATBOT_SYSTEM", { content: "pirate" });
+      expect([r.statusCode, r.json()]).toEqual([400, { detail: "path escapes systems/" }]);
+      const read = await appel(V.ids["admin"] ?? 0, "GET", "/api/admin/system-prompts/CHATBOT_SYSTEM");
+      expect([read.statusCode, read.json()]).toEqual([400, { detail: "path escapes systems/" }]);
+      const restored = await appel(V.ids["admin"] ?? 0, "DELETE", "/api/admin/system-prompts/CHATBOT_SYSTEM");
+      expect(restored.statusCode).toBe(400);
+      expect(readFileSync(path.join(outside, "target.md"), "utf-8")).toBe("intact\n");
+      rmSync(overrides(), { recursive: true });
+      symlinkSync(outside, overrides());
+      const r2 = await put("CHATBOT_SYSTEM", { content: "pirate" });
+      expect([r2.statusCode, r2.json()]).toEqual([400, { detail: "path escapes systems/" }]);
+      expect(readdirSync(outside)).toEqual(["target.md"]);
+    });
   });
 });

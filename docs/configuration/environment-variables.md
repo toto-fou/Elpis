@@ -86,7 +86,8 @@ as missing.
 | `APP_ENCRYPTION_KEY_PATH` | — | — | File holding the legacy encryption key, after `APP_ENCRYPTION_KEY` and before `app.encryption_key`, then ignored: read only, never created (`.encryption_key` is then ignored); missing or invalid, encryption is unavailable (`CRITICAL` in the log). Set by the units to the key handed by systemd (`%d/encryption.key`) |
 | `APP_MAX_RECENT_CHATS` | `app.max_recent_chats` | `100` | Max active conversations — **destructive** beyond it (see below); re-read live |
 | `APP_SANDBOX_DIR` | `app.sandbox_dir` | `user_sandboxes` | Sandbox root (propagated as an absolute path) |
-| `APP_SKILLS_DIR` / `APP_USER_SKILLS_DIR` | `skills.dir` / `skills.user_dir` | `skills` / `user_skills` | Skill stores |
+| `APP_SKILLS_DIR` / `APP_USER_SKILLS_DIR` | `skills.dir` / `skills.user_dir` | `user_db/global_skills` / `user_skills` | Skill stores: instance library of the administrators (with the `learned/` drafts) / personal stores |
+| `APP_SHIPPED_SKILLS_DIR` | — | `apps/core/skills` | Skills shipped with the application, read only, under the instance library (the tests point it elsewhere) |
 | `APP_SKINS_DIR` | `skins.dir` | `user_skins` | Skins imported or created from the console (one `<id>/` subfolder per skin) |
 | `APP_MAX_UPLOAD_MB` | `app.max_upload_mb` | `50` | Cap per uploaded file |
 | `APP_BUILD_ID` | — | auto | Asset cache busting |

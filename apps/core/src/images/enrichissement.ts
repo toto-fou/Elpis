@@ -4,7 +4,7 @@ import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 import { splitPy, isErrno, warnThrottled, safeSlice, trimChars } from "@elpis/common";
-import { racineDepot } from "@elpis/config";
+import { promptFolders, promptSource, racineDepot } from "@elpis/config";
 
 import { journal } from "../journal";
 import { appelEnrichissement } from "./ports";
@@ -27,9 +27,10 @@ const GUILLEMETS = new Set(['"', "'", "«"]);
 
 const cacheFragments = new Map<string, [number, string]>();
 
-/** `_load_fragment` : `system_prompts/<nom>.md` relu si sa date change ; `""` si absent ou illisible. */
+/** `apps/core/systems/<nom>.md` (or its console version) read again when its date changes; `""` when missing or unreadable. */
 function fragment(nom: string): string {
-  const chemin = join(racineDepot(), "system_prompts", `${nom}.md`);
+  const folders = promptFolders(racineDepot());
+  const chemin = promptSource(join(folders.shipped, `${nom}.md`), folders);
   let mtime: number;
   try {
     mtime = statSync(chemin).mtimeMs;
@@ -37,7 +38,7 @@ function fragment(nom: string): string {
     if (!isErrno(e, "ENOENT") && !isErrno(e, "ENOTDIR")) warnThrottled("[images] prompt fragment stat", e);
     return "";
   }
-  const connu = cacheFragments.get(nom);
+  const connu = cacheFragments.get(chemin);
   if (connu !== undefined && connu[0] === mtime) return connu[1];
   let texte: string;
   try {
@@ -46,7 +47,7 @@ function fragment(nom: string): string {
     warnThrottled("[images] prompt fragment read", e);
     texte = "";
   }
-  cacheFragments.set(nom, [mtime, texte]);
+  cacheFragments.set(chemin, [mtime, texte]);
   return texte;
 }
 

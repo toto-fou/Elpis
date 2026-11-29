@@ -60,7 +60,7 @@ and password changes made since the backup are undone, make them again after
 the restore. SSO accounts are checked again by their provider at their next
 sign-in.
 
-The `*.lock` files in `user_db/`, in the sandboxes and in `skills/` are locks
+The `*.lock` files in `user_db/` (instance skill library included) and in the sandboxes are locks
 in use: useless in a backup, taken over automatically if their process has
 disappeared, and can be deleted with services stopped (like the
 `*.lock.perime.*` and `*.lock.rendu` files that a hard stop can leave).

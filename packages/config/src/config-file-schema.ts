@@ -590,9 +590,9 @@ const app = section({
   enable_model_selector: flag(false),
   context_config_path: text("packages/config/context_config.json"),
   system_prompts: section({
-    default: text("system_prompts/CHATBOT_SYSTEM.md"),
-    ax_memory_header: text("system_prompts/AX_MEMORY_HEADER.md"),
-    compressor: text("system_prompts/COMPRESSOR_SYSTEM.md"),
+    default: text("apps/core/systems/CHATBOT_SYSTEM.md"),
+    ax_memory_header: text("apps/core/systems/AX_MEMORY_HEADER.md"),
+    compressor: text("apps/core/systems/COMPRESSOR_SYSTEM.md"),
   }),
 });
 
@@ -796,7 +796,7 @@ export const configFileSchema = z.object({
     cache_ttl_days: int(14),
   }),
   skills: section({
-    dir: text("skills"),
+    dir: text("user_db/global_skills"),
     user_dir: textOrUnset(),
     min_score: decimal(1),
     char_budget: int(12000),

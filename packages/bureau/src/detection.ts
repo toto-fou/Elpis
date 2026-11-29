@@ -29,7 +29,7 @@ import {
   veritePy,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { racineDepot } from "@elpis/config";
+import { promptFolders, promptSource, racineDepot } from "@elpis/config";
 import { journal } from "@elpis/http";
 
 import { imagesBureau } from "./ports";
@@ -144,7 +144,7 @@ export const LLM_READ_PROMPT =
   "preserving the reading order and line breaks. Do not translate, summarize, or " +
   "add any comment. If there is no readable text, reply exactly: (no text).";
 
-/** Prompts éditables en console (`system_prompts/VISION_*.md`) et leur repli embarqué. */
+/** Prompts éditables en console (`apps/core/systems/VISION_*.md`) et leur repli embarqué. */
 export const PROMPT_FILES: Readonly<Record<string, string>> = {
   VISION_DETECT: LLM_BASE_PROMPT,
   VISION_DETECT_EDGE: LLM_EDGE_PROMPT,
@@ -154,18 +154,19 @@ export const PROMPT_FILES: Readonly<Record<string, string>> = {
 
 const cachePrompts = new Map<string, [number, string]>();
 
-/** `system_prompts/<categorie>.md` relu si sa date change ; vide, absent ou illisible : repli embarqué. */
+/** `apps/core/systems/<categorie>.md` relu si sa date change ; vide, absent ou illisible : repli embarqué. */
 export function promptText(categorie: string): string {
   const repli = Object.hasOwn(PROMPT_FILES, categorie) ? (PROMPT_FILES[categorie] ?? "") : "";
   try {
-    const chemin = join(racineDepot(), "system_prompts", `${categorie}.md`);
+    const folders = promptFolders(racineDepot());
+    const chemin = promptSource(join(folders.shipped, `${categorie}.md`), folders);
     const mtime = statSync(chemin).mtimeMs;
-    const connu = cachePrompts.get(categorie);
+    const connu = cachePrompts.get(chemin);
     if (connu !== undefined && connu[0] === mtime) return connu[1];
     const brut = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(readFileSync(chemin));
     const texte = stripPy(brut.replace(/\r\n?/g, "\n"));
     if (!texte) return repli;
-    cachePrompts.set(categorie, [mtime, texte]);
+    cachePrompts.set(chemin, [mtime, texte]);
     return texte;
   } catch {
     return repli;

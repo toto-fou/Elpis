@@ -123,8 +123,8 @@ http.createServer(async (req, res) => {
         }
         // Artefact d'aperçu du skill livré (la vraie maquette) ; /apercu-code est servi par le core, hors harnais.
         if (url === '/api/skills/file') {
-            const content = fs.readFileSync(decodeURIComponent(new URL('../../skills/apparence/assets/apercu.html', import.meta.url).pathname), 'utf8');
-            return json(res, { id: 'apparence', path: 'assets/apercu.html', content });
+            const content = fs.readFileSync(decodeURIComponent(new URL('../../apps/core/skills/appearance/assets/apercu.html', import.meta.url).pathname), 'utf8');
+            return json(res, { id: 'appearance', path: 'assets/apercu.html', content });
         }
         if (url === '/api/admin/skins') return json(res, { default: 'elpis', skins: [...BUILTINS, PLUGIN].map((s) => ({
             ...s, darkBase: !!s.darkBase, enabled: true, source: s.builtin ? 'builtin' : 'plugin', is_default: s.id === 'elpis',

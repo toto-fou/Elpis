@@ -43,6 +43,8 @@ import {
   rglobTrie,
   rmtree,
   scanTree,
+  shippedSkillsRoot,
+  SkillSpec,
   slugifyName,
   splitFrontmatter,
   stemDe,
@@ -51,7 +53,7 @@ import {
   veriteFrontmatter,
   verrouEcriture,
 } from "@elpis/skills";
-import type { Frontmatter, SkillSpec, ValeurFrontmatter } from "@elpis/skills";
+import type { Frontmatter, ValeurFrontmatter } from "@elpis/skills";
 
 import { journal } from "../journal";
 import { exigerUtf8, lireTextePy } from "../memory/magasin";
@@ -137,6 +139,7 @@ export function resumeSkill(s: SkillSpec): Dict {
     id: s.id || s.name,
     parent_id: s.parentId,
     depth: s.depth,
+    origin: s.origin,
   };
 }
 
@@ -448,13 +451,21 @@ async function trouverEntree(
   return candidats[0] ?? null;
 }
 
-async function globalNameExists(name: string): Promise<boolean> {
-  return (await trouverEntree(racineSkillsGlobale(), "global", name, ["learned"])) !== null;
+function findShippedEntry(ident: string): Promise<SkillSpec | null> {
+  return trouverEntree(shippedSkillsRoot(), "global", ident);
 }
 
-/** Skill GLOBAL par ident (`_find_global_entry`). */
-export function findGlobalEntry(ident: string): Promise<SkillSpec | null> {
-  return trouverEntree(racineSkillsGlobale(), "global", ident, ["learned"]);
+async function globalNameExists(name: string): Promise<boolean> {
+  return (await findGlobalEntry(name)) !== null;
+}
+
+/** Global skill by ident with its origin: the instance library copy, else the shipped one. */
+export async function findGlobalEntry(ident: string): Promise<SkillSpec | null> {
+  const instance = await trouverEntree(racineSkillsGlobale(), "global", ident, ["learned"]);
+  const shipped = await findShippedEntry(ident);
+  if (instance !== null)
+    return new SkillSpec({ ...instance, origin: shipped?.id === instance.id ? "modified" : "instance" });
+  return shipped === null ? null : new SkillSpec({ ...shipped, origin: "shipped" });
 }
 
 /** Skill LEARNED par ident (`_find_learned_entry`). */
@@ -692,7 +703,7 @@ export async function saveLearnedSkill(
   return dest;
 }
 
-/** Promeut un learned vers `skills/` (fichier ou dossier entier, sous-dossier de domaine gardé) ; rend le chemin déplacé. */
+/** Moves a learned skill into the instance library (file or whole folder, domain subfolder kept); returns the moved path. */
 export async function promoteLearnedSkill(name: string): Promise<string> {
   const slug = slugifyName(name);
   if (!slug) throw new SkillSaveError("name invalide");
@@ -776,11 +787,16 @@ export async function deleteLearnedSkill(name: string): Promise<boolean> {
   return supprime;
 }
 
-/** Supprime un skill GLOBAL (jamais sous `learned/`). */
+/** Deletes the instance copy of a global skill (never under `learned/`); a shipped skill without one is refused. */
 export async function deleteGlobalSkill(name: string): Promise<boolean> {
-  const supprime = await verrouEcriture.avec(() =>
-    supprimerEntreesSlug(racineSkillsGlobale(), "global", name, true),
-  );
+  const supprime = await verrouEcriture.avec(async () => {
+    if (await supprimerEntreesSlug(racineSkillsGlobale(), "global", name, true)) return true;
+    if ((await findShippedEntry(name)) === null) return false;
+    throw new SkillSaveError(
+      "skill livré avec l'application : il ne peut pas être supprimé",
+      "skill shipped with the application: it cannot be deleted",
+    );
+  });
   if (supprime) log().info(`global skill deleted: ${name}`);
   return supprime;
 }

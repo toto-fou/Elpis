@@ -240,7 +240,7 @@ def test_prive_et_comptes_seules_les_entrees_des_comptes_admis(tmp_path):
 
 def test_installeur_sans_chown_dans_les_dossiers_des_services(tmp_path):
     unites, faux, racine = tmp_path / "unites", tmp_path / "bin", tmp_path / "elpis"
-    for d in (unites, faux, racine / "system_prompts/sous", racine / "skills/s", racine / "backups", racine / "apps/core"):
+    for d in (unites, faux, racine / "user_db/systems", racine / "backups", racine / "apps/core/systems"):
         d.mkdir(parents=True)
     _executable(faux / "chown", '#!/bin/sh\nprintf \'%s\\n\' "$*" >> "$JOURNAL"\n')
     texte = (REPO / "install.sh").read_text(encoding="utf-8").replace("/etc/systemd/system", str(unites)).splitlines()
@@ -255,7 +255,7 @@ def test_installeur_sans_chown_dans_les_dossiers_des_services(tmp_path):
                    env={"PATH": f"{faux}:{os.environ.get('PATH', '/usr/bin:/bin')}", "JOURNAL": str(journal)},
                    capture_output=True, text=True, timeout=60)
     vus = journal.read_text(encoding="utf-8")
-    assert f"{racine}/apps/core" in vus and not re.search(r"/(system_prompts|skills|backups)(/|\s|$)", vus), vus
+    assert f"{racine}/apps/core/systems" in vus and not re.search(r"/(user_db|backups)(/|\s|$)", vus), vus
 
 
 def test_droits_sans_franchir_de_point_de_montage_ni_lien_de_fichier(tmp_path):

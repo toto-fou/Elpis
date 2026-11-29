@@ -52,7 +52,7 @@ and whose disconnect is a **detach**.
 > client-side input is the body of `POST /api/saved/chats/new` (mode
 > **armed** on an empty chat, sealed at creation — the `sendMessage` preflight
 > is fail-CLOSED: no chat created ⇒ no send). The system reminder comes from
-> `system_prompts/PLAN_MODE.md` (hard-coded fallback if absent).
+> `apps/core/systems/PLAN_MODE.md` (hard-coded fallback if absent).
 >
 > The mode is **ONE-SHOT**: once the plan is delivered, the server itself clears
 > `meta_json["plan_mode"]` at the end of a successful turn (`planModeShouldEnd`,

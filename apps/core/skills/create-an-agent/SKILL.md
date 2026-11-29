@@ -1,5 +1,5 @@
 ---
-name: creer-un-agent
+name: create-an-agent
 description: Create a personal sub-agent through a short guided interview — ask grouped questions (mission and deliverable, tools and MCP servers, read-only, budget, reasoning), draft the complete card (name, one-line description, tool categories, read_only, max_iters, thinking, English persona), then save it DISABLED with agent_save for the user to review and switch on from the Agents page
 tags: [agent, agents, sous-agent, subagent, persona, task, delegation, assistant, entretien, interview]
 compatibility: agent_save and ask_user, general built-in tools of the chat (no category; agent_save is absent when the administrator switched sub-agents off)

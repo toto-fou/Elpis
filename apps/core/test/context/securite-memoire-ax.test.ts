@@ -116,7 +116,7 @@ describe("cadre du bloc de mémoire AX", () => {
 
 describe("en-tête livré", () => {
   const entete = readFileSync(
-    new URL("../../../../system_prompts/AX_MEMORY_HEADER.md", import.meta.url),
+    new URL("../../systems/AX_MEMORY_HEADER.md", import.meta.url),
     "utf-8",
   );
 

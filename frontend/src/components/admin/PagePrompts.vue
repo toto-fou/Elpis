@@ -56,6 +56,11 @@ const adm = domaineAdmin();
                 <span class="block text-[10px] text-slate-400 font-mono truncate"
                   >{{ item.category }}.md · {{ adm.fmtBytes(item.size_chars) }}</span
                 >
+                <span
+                  v-if="item.modified"
+                  class="inline-block mt-0.5 text-[10px] font-bold text-amber-600 px-1.5 py-0.5 bg-amber-50 rounded"
+                  >modifié</span
+                >
               </span>
             </button>
           </div>
@@ -97,6 +102,16 @@ const adm = domaineAdmin();
                 >
               </div>
               <div class="flex items-center gap-2 shrink-0">
+                <button
+                  v-if="adm.isPromptModified(adm.promptsSelected)"
+                  type="button"
+                  :disabled="adm.promptsLoading"
+                  title="Supprimer la version modifiée : le texte livré s'applique de nouveau"
+                  class="adm-btn adm-btn--sm"
+                  @click="adm.restorePrompt()"
+                >
+                  Texte livré
+                </button>
                 <button
                   type="button"
                   :disabled="!adm.promptsEditorDirty"

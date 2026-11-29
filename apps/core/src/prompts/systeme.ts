@@ -3,7 +3,7 @@
 import { readdir, stat } from "node:fs/promises";
 
 import { bestEffort, comparePointsDeCode, isErrno, safeSlice, warnThrottled } from "@elpis/common";
-import { config, pyJoin, racineDepot } from "@elpis/config";
+import { config, promptFolders, promptSource, pyJoin, racineDepot } from "@elpis/config";
 import type { TextPath } from "@elpis/config";
 import { FAMILY_CATEGORY, load as chargerManifeste } from "@elpis/mcp";
 import { neutraliserMarqueursTour } from "@elpis/security";
@@ -36,7 +36,7 @@ const SKILLS_HEADER =
 const SKILLS_ATTACHED_HEADER =
   "# Skills (procedures to apply)\n\nProcedures attached to this agent — apply them for this task.";
 
-/** Repli si `system_prompts/PLAN_MODE.md` manque (déploiement partiel). */
+/** Repli si `apps/core/systems/PLAN_MODE.md` manque (déploiement partiel). */
 const PLAN_MODE_BLOCK =
   "# Read-only mode (active)\n" +
   "\n" +
@@ -59,13 +59,27 @@ const PLAN_MODE_BLOCK =
   "user message runs with full tools again.";
 
 const reglages = {
-  dossierPrompts: (): string => pyJoin(racineDepot(), "system_prompts"),
+  dossierPrompts: (): string => promptFolders(racineDepot()).shipped,
+  overridesFolder: (): string => promptFolders(racineDepot()).overrides,
   fragmentsManifeste: fragmentsDuManifeste,
 };
 
-/** `_SYSTEM_P_DIR` : dossier des prompts système (`<dépôt>/system_prompts`), pour l'admin et les autres lecteurs. */
+/** `_SYSTEM_P_DIR` : dossier des prompts système (`<dépôt>/apps/core/systems`), pour l'admin et les autres lecteurs. */
 export function dossierPromptsSysteme(): string {
   return reglages.dossierPrompts();
+}
+
+/** Folder of the prompts edited from the console (`<root>/user_db/systems`). */
+export function promptOverridesDir(): string {
+  return reglages.overridesFolder();
+}
+
+/** File a shipped prompt is read from: its console override when there is one. */
+function promptFile(stem: string): string {
+  return promptSource(pyJoin(reglages.dossierPrompts(), `${stem}.md`), {
+    shipped: reglages.dossierPrompts(),
+    overrides: reglages.overridesFolder(),
+  });
 }
 
 /** Aide de test : dossier des prompts et fragments déclarés par le manifeste ; rend la fonction qui remet les vrais. */
@@ -243,9 +257,9 @@ const CATEGORIES_CONNUES: ReadonlySet<string> = new Set([
 
 const cacheFragments = new Map<string, [number, string]>();
 
-/** `system_prompts/<stem>.md` strippé, caché par mtime ; `""` si absent ou illisible. */
+/** `apps/core/systems/<stem>.md` (or its console version) trimmed, cached by mtime; `""` when missing or unreadable. */
 async function chargerFragment(stem: string): Promise<string> {
-  const p = pyJoin(reglages.dossierPrompts(), `${stem}.md`);
+  const p = promptFile(stem);
   let mtime: number;
   try {
     mtime = (await stat(p)).mtimeMs;
@@ -253,7 +267,7 @@ async function chargerFragment(stem: string): Promise<string> {
     if (!isErrno(e, "ENOENT")) warnThrottled("[prompts] fragment stat", e);
     return "";
   }
-  const cache = cacheFragments.get(stem);
+  const cache = cacheFragments.get(p);
   if (cache !== undefined && cache[0] === mtime) return cache[1];
   let texte = "";
   try {
@@ -262,7 +276,7 @@ async function chargerFragment(stem: string): Promise<string> {
     if (!estErreurOs(e)) throw e;
     warnThrottled("[prompts] fragment read", e);
   }
-  cacheFragments.set(stem, [mtime, texte]);
+  cacheFragments.set(p, [mtime, texte]);
   return texte;
 }
 
@@ -371,7 +385,7 @@ export async function buildAttachedSkillsBlock(
   return blocSkills(uid, ids, false);
 }
 
-/** Stems des `.md` de `system_prompts/` (hors `_…`), triés. */
+/** Stems des `.md` de `apps/core/systems/` (hors `_…`), triés. */
 export async function listKnownCategories(): Promise<string[]> {
   const dossier = reglages.dossierPrompts();
   if (!(await estDossier(dossier))) return [];

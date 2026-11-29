@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/skill-apparence.test.ts — le skill livré `apparence` : exemples valides au vérificateur, artefact d'aperçu sans script ni réseau, jetons de la liste seulement. */
+/** apps/core/test/skill-appearance.test.ts — le skill livré `appearance` : exemples valides au vérificateur, artefact d'aperçu sans script ni réseau, jetons de la liste seulement. */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
@@ -7,14 +7,14 @@ import { describe, expect, it } from "vitest";
 
 import { JETONS_PERSO, verifierSkinPerso } from "../src/appearance/perso";
 
-const DOSSIER = resolve(__dirname, "../../../skills/apparence");
+const DOSSIER = resolve(__dirname, "../skills/appearance");
 const lire = (rel: string): string => readFileSync(resolve(DOSSIER, rel), "utf8");
 
 function blocs(texte: string): string[] {
   return [...texte.matchAll(/```elpis-skin\n([\s\S]*?)\n```/g)].map((m) => m[1] ?? "");
 }
 
-describe("skill apparence", () => {
+describe("skill appearance", () => {
   it("les deux exemples passent la vérification, sans erreur ni contraste en échec", () => {
     const exemples = blocs(lire("references/exemples.md"));
     expect(exemples.length).toBe(2);

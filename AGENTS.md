@@ -139,7 +139,7 @@ into `services/browser/dist/main.mjs` by `npm run build:browser`.
 - Interface in **French**, formal "vous", labels of one or two words; the
   detail goes in `title`, the placeholder text or the documentation.
 - **No emoji** in the interface (✓ ✗ ⚠ tolerated); Phosphor icons.
-- System prompts (`system_prompts/*.md`) are in **English**, with no emoji,
+- System prompts (`apps/core/systems/*.md`) are in **English**, with no emoji,
   within their character budgets.
 
 **Error handling: zero silent failure**

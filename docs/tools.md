@@ -246,7 +246,7 @@ AT-SPI). Cycle: `desktop_session` → `desktop_observe` → `desktop_act` →
 - **Office family**: a tool of the `services/office/elpis_office/` engine (`TOOLS`), its
   published definition in `apps/toolhost/src/mcp/office/office.golden.json`; files
   and conversions on the host side, `apps/toolhost/src/mcp/office/`.
-- Optional: a `system_prompts/FRAGMENT_<X>.md` for the capability
+- Optional: a `apps/core/systems/FRAGMENT_<X>.md` for the capability
   instruction, wired into the system head assembly
   (`apps/core/src/context/assemblage.ts`).
 

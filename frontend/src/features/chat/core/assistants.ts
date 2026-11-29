@@ -73,7 +73,7 @@ export const ASSISTANTS: Readonly<Record<string, DescripteurAssistant>> = {
       skill:
         "Outils « Skills » indisponibles : l’assistant rédigera le skill sans pouvoir l’enregistrer lui-même",
     },
-    skill: { name: "creer-un-skill", description: "Entretien guidé de création de skill" },
+    skill: { name: "create-a-skill", description: "Entretien guidé de création de skill" },
     amorce: "Je veux créer un nouveau skill. Voici le cadrage initial :",
     consigne:
       "Mène l'entretien pour le reste en posant tes questions groupées et numérotées en texte (plusieurs à la fois), puis rédige, enregistre et vérifie le skill.",
@@ -106,7 +106,7 @@ export const ASSISTANTS: Readonly<Record<string, DescripteurAssistant>> = {
       [`${PREFIXE_REGLAGE}routine_tool_enabled`]:
         "Création de routines coupée (Paramètres › Fonctionnalités) : l’assistant rédigera la routine sans pouvoir l’enregistrer",
     },
-    skill: { name: "creer-une-routine", description: "Entretien guidé de création de routine" },
+    skill: { name: "create-a-routine", description: "Entretien guidé de création de routine" },
     amorce: "Je veux créer une nouvelle routine planifiée. Voici le cadrage initial :",
     consigne:
       "Mène l'entretien pour le reste avec ask_user (deux tours au plus), montre le brouillon complet, puis crée la routine (en pause) après mon accord.",
@@ -139,7 +139,7 @@ export const ASSISTANTS: Readonly<Record<string, DescripteurAssistant>> = {
       skill:
         "Outils « Skills » indisponibles : l’assistant ne pourra pas lire les références du skill d’habillage",
     },
-    skill: { name: "apparence", description: "Entretien guidé de création d'habillage personnel" },
+    skill: { name: "appearance", description: "Entretien guidé de création d'habillage personnel" },
     amorce: "Je veux créer un habillage personnel. Voici le cadrage initial :",
     consigne:
       "Mène l'entretien pour le reste avec ask_user (deux tours au plus), puis envoie UN bloc elpis-skin : je le prévisualiserai et l'importerai moi-même.",
@@ -174,7 +174,7 @@ export const ASSISTANTS: Readonly<Record<string, DescripteurAssistant>> = {
       [`${PREFIXE_FONCTION}agents`]:
         "Sous-agents coupés par l’administrateur : l’assistant rédigera l’agent sans pouvoir l’enregistrer",
     },
-    skill: { name: "creer-un-agent", description: "Entretien guidé de création d'agent personnel" },
+    skill: { name: "create-an-agent", description: "Entretien guidé de création d'agent personnel" },
     amorce: "Je veux créer un nouvel agent personnel. Voici le cadrage initial :",
     consigne:
       "Mène l'entretien pour le reste avec ask_user (deux tours au plus), montre la fiche complète, puis enregistre l'agent (désactivé) après mon accord.",

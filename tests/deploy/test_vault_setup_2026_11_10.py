@@ -421,7 +421,8 @@ def test_unites_main_et_console_sans_ecriture_dans_le_code(depot):
         lignes = u[f"elpis-{s}.service"].splitlines()
         assert not any(l.startswith("ReadOnlyPaths=") or l in (f"ReadWritePaths={depot}", f"ReadWritePaths=-{depot}")
                        for l in lignes), s
-        assert f"ReadWritePaths=-{depot}/system_prompts" in lignes and f"ReadWritePaths=-{depot}/backups" not in lignes, s
+        assert f"ReadWritePaths=-{depot}/user_db" in lignes and f"ReadWritePaths=-{depot}/backups" not in lignes, s
+        assert not any("/apps/core/" in l or l.endswith(("/system_prompts", "/skills")) for l in lignes), s
     assert "ReadWritePaths=-/etc/elpis/config" in u["elpis-admin.service"].splitlines()
     assert "/etc/elpis/config" not in u["elpis-main.service"]
 

@@ -4,10 +4,8 @@ export { canonicalJson, suffixSignatureJson } from "./canonical-json";
 export { trimKeyText } from "./code-points";
 export { parseJsonExactInts, parseJsonNonFinite, parseStoredJson } from "./json-parse";
 export { comparePointsDeCode, FlottantPy, pyJsonDumps, reprFlottant, versFlottantPy } from "./json";
-export type { OptionsDumps } from "./json";
 export {
   chargerJsonPy,
-  decoderJsonPy,
   ErreurJsonPy,
   ErreurLecturePy,
   pyJsonLoads,
@@ -57,8 +55,8 @@ export {
   urlunparse,
   urlunsplit,
 } from "./url";
-export type { UrlDecoupee, UrlParsee } from "./url";
-export { arrondiEntierPy, arrondiPy, fixePy } from "./nombres";
+export type { UrlDecoupee } from "./url";
+export { arrondiEntierPy, arrondiPy } from "./nombres";
 export {
   cleHashPy,
   copieProfondePy,
@@ -68,7 +66,6 @@ export {
   exigerDict,
   getOu,
   getPy,
-  inPy,
   iterExige,
   iterPy,
   lire,
@@ -127,7 +124,7 @@ export {
 export { egalPy } from "./comparaisons";
 export { JSONDecodeError, jsonLoads, rawDecodePy } from "./json-brut";
 export { motifPy } from "./motifs";
-export { guessTypePy, TypesMime } from "./mimetypes";
+export { guessTypePy } from "./mimetypes";
 export {
   chercher,
   chercherRe,

@@ -284,7 +284,7 @@ describe.each(MOTEURS)("famille /api/admin du moteur LLM (%s)", (moteur) => {
 
   it("inventaire : 13 routes du process admin (et la sonde du moteur, propre au TS), gardes du Python (admin, staff pour les capacités), rien dans main ; anonyme = 401", async () => {
     const inventaire = JSON.parse(
-      readFileSync(new URL("../../../../migration-kit/routes.inventory.json", import.meta.url), "utf-8"),
+      readFileSync(new URL("../vecteurs/routes-inventory.json", import.meta.url), "utf-8"),
     ) as { routes: { methodes: string[]; chemin: string; process: string[]; module: string }[] };
     const modules = [
       "shared_infra/routes/admin/llm_connectors.py",

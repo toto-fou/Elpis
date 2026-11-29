@@ -13,7 +13,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { invalidateConfigCache, racineDepot, surchargerConfig } from "@elpis/config";
+import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { auditEvent, jetonInterne, oublierConfigurationAudit } from "@elpis/security";
 import { oublierManifeste } from "@elpis/mcp";
 import type { FastifyInstance } from "fastify";
@@ -58,7 +58,7 @@ afterAll(() => {
 });
 const T = 1_791_331_200;
 
-/** Routes de B1-25 et leurs process (`routes.inventory.json`) ; les sondes sont interrogées avec une session. */
+/** Routes de B1-25 et leurs process (`routes-inventory.json`) ; les sondes sont interrogées avec une session. */
 const ROUTES_B125: readonly (readonly [string, readonly string[]])[] = [
   ["GET /api/notifications", ["main"]],
   ["GET /api/notifications/unread-count", ["main"]],
@@ -338,7 +338,7 @@ describe("composition du core", () => {
 
   it("routes de B1-32 (métriques, observabilité, usage) : toutes celles de l'inventaire, dans ses process, sous leur garde", async () => {
     const inventaire = JSON.parse(
-      readFileSync(join(racineDepot(), "migration-kit", "routes.inventory.json"), "utf8"),
+      readFileSync(join(import.meta.dirname, "vecteurs", "routes-inventory.json"), "utf8"),
     ) as { routes: { methodes: string[]; chemin: string; module: string; process: string[] }[] };
     const modules = [
       "shared_infra/routes/admin/metrics.py",

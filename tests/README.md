@@ -1,7 +1,7 @@
 # Tests d'Elpis (dépôt de développement)
 
 Ce dossier, les `test/` des applications et des paquets (`apps/*/test/`,
-`packages/*/test/`, `frontend/test/`, `browser-service/test/`), `migration-kit/`
+`packages/*/test/`, `frontend/test/`, `browser-service/test/`)
 et les configurations Vitest et pytest ne sont pas publiés : le dépôt public
 reçoit l'arbre de développement sans eux (`tools/release/exclusions.txt`). Un
 contributeur externe y lance `npm ci`, `npm run typecheck`, `npm run lint` et
@@ -71,18 +71,15 @@ venv/bin/ruff check . && venv/bin/mypy         # lint et typage (pyproject.toml)
   disparu (`llm_core`, `server`, elpis-tools…) depuis le Python restant, `deploy/` et les scripts ; la liste des fichiers
   retirés est `tests/frontiere_python_disparus.txt`.
 
-## Goldens, vecteurs et kit de migration
+## Goldens et vecteurs
 
 - Goldens de la boucle, du flux de chat et des charges utiles (`tests/goldens/`) :
   produits par l'ancien core Python, figés au tag `python-final`, rejoués par les
-  tests TypeScript (`npm run verifier`, étape `goldens:rejeux`) ; une
+  tests TypeScript ; une
   réorganisation du code ne doit en changer aucun.
 - Vecteurs de parité : une fonction portée pure ou déterministe reçoit des
-  vecteurs (`migration-kit/vecteurs/<domaine>.py` écrit
-  `packages/…/test/vecteurs/*.json`, figés : `migration-kit/vecteurs/FIGES.md`) ;
+  vecteurs (`packages/…/test/vecteurs/*.json`, figés : `tests/vecteurs-figes.md`) ;
   le test TS les rejoue à l'identique.
-- `node migration-kit/goldens_check.mts` : goldens contre le registre
-  (`--exiger-entrees`).
 
 ## Tests front historiques et bancs
 

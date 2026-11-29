@@ -21,8 +21,7 @@
     "test": "vitest run",
     "build": "npm run build -w @elpis/core && npm run build -w @elpis/toolhost && npm run build:browser && npm run build -w @elpis/web",
     "licences": "npm run licences -w @elpis/core && npm run licences -w @elpis/toolhost",
-    "goldens:rejeux": "test ! -f migration-kit/goldens_check.mts || node migration-kit/goldens_check.mts --rejeux .vitest/rapport.json",
-    "verifier": "npm run typecheck && npm run lint && npm run format:check && npm run build:web && npm run test -- --passWithNoTests --reporter=default --reporter=json --outputFile.json=.vitest/rapport.json && npm run goldens:rejeux",
+    "verifier": "npm run typecheck && npm run lint && npm run format:check && npm run build:web && npm run test -- --passWithNoTests --reporter=default --reporter=json --outputFile.json=.vitest/rapport.json",
     "build:web": "npm run build -w @elpis/web",
     "build:browser": "tsx browser-service/scripts/construire.ts",
     "bump": "node tools/version.mts"

@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: MIT
-/** packages/common/test/dict.test.ts — Python-style dict helpers: plain object, get, in, iteration, keys set as own properties, and Python's errors. */
+/** packages/common/test/dict.test.ts — Python-style dict helpers: plain object, get, iteration, keys set as own properties, and Python's errors. */
 import { describe, expect, it } from "vitest";
 
 import {
   estDict,
   getOu,
   getPy,
-  inPy,
   iterExige,
   iterPy,
   nomTypePy,
@@ -49,9 +48,7 @@ describe("dict à la Python", () => {
     ]).toEqual(["d", 1, 0]);
   });
 
-  it("in, iteration, and a key set on a plain object", () => {
-    expect(() => inPy("a", 1)).toThrow(erreur("TypeError"));
-    expect([inPy("a", "bab"), inPy("a", ["a"]), inPy("a", { a: 1 })]).toEqual([true, true, true]);
+  it("iteration and a key set on a plain object", () => {
     expect(iterPy(new Set([1, 2]))).toEqual([1, 2]);
     expect(iterExige("é😀")).toEqual(["é", "😀"]);
     expect(() => iterExige(1)).toThrow("'int' object is not iterable");

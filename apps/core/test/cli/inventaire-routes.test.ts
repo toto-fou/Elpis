@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/cli/inventaire-routes.test.ts — les 459 routes du Python classées sur les apps composées (main, admin, hôte d'outils) : portée (montée dans chacun de ses process, garde cohérente), relayée vers l'hôte d'outils, ou retirée avec sa raison ; `etat` de routes.inventory.json tenu à jour (ELPIS_INVENTAIRE_ECRIRE=1 le réécrit). */
+/** apps/core/test/cli/inventaire-routes.test.ts — les 459 routes du Python classées sur les apps composées (main, admin, hôte d'outils) : portée (montée dans chacun de ses process, garde cohérente), relayée vers l'hôte d'outils, ou retirée avec sa raison ; `etat` de routes-inventory.json tenu à jour (ELPIS_INVENTAIRE_ECRIRE=1 le réécrit). */
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -24,7 +24,7 @@ import type { Acces } from "../../src/routes";
 import { appTest, journalMuet } from "../aides";
 import { dependancesAuth } from "./aides";
 
-const FICHIER = new URL("../../../../migration-kit/routes.inventory.json", import.meta.url);
+const FICHIER = new URL("../vecteurs/routes-inventory.json", import.meta.url);
 
 interface RouteInventaire {
   methodes: string[];

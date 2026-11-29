@@ -1571,7 +1571,7 @@
   },
   "apps/core/test/validation.test.ts": {
     "elpis/no-python-shim": {
-      "count": 10
+      "count": 8
     }
   },
   "apps/core/test/vecteurs-moteur.ts": {
@@ -2313,11 +2313,6 @@
       "count": 2
     }
   },
-  "migration-kit/goldens_check.mts": {
-    "@typescript-eslint/use-unknown-in-catch-callback-variable": {
-      "count": 1
-    }
-  },
   "packages/auth/src/index.ts": {
     "elpis/no-python-shim": {
       "count": 9
@@ -2500,7 +2495,7 @@
   },
   "packages/common/test/dict.test.ts": {
     "elpis/no-python-shim": {
-      "count": 12
+      "count": 11
     }
   },
   "packages/common/test/failure-paths.test.ts": {

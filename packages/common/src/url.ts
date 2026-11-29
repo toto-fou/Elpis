@@ -206,7 +206,7 @@ const PONCTUATION = "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~";
 
 const ALPHANUM = /[A-Za-z0-9]/u;
 
-export interface UrlParsee extends UrlDecoupee {
+interface UrlParsee extends UrlDecoupee {
   params: string;
 }
 

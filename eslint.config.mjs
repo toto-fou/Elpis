@@ -331,7 +331,7 @@ const CHEMINS_TESTS = [
 ];
 
 /** Scripts d'outillage en TypeScript, lancés tels quels par Node. */
-const SCRIPTS = ["tools/*.mts", "migration-kit/*.mts", "office/elpis_office/*.mts"];
+const SCRIPTS = ["tools/*.mts", "office/elpis_office/*.mts"];
 
 export default defineConfig(
   { ignores: ["**/dist/**", "**/node_modules/**", "**/*.gen.ts"] },

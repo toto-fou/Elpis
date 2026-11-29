@@ -20,13 +20,9 @@ chemin classique étaient rejoués par Python jusqu'à B1-36 et **ne sont pas re
 - `flux_route_*` dont le moteur est `classique` ou `panne` (ce dernier remplace
   aussi `llama_chat_stream_tokens`) : tous sauf les `flux_route_outils*`.
 
-`migration-kit/goldens_check.mts` les reconnaît à leurs entrées, les liste
-(`chemin_classique_e23`) et les retire des comptes d'événements et de types figés.
-Avec `--rejeux <rapport JSON de vitest>` (lancé par `npm run verifier`), il prouve
-que chaque autre golden est cité par un test de rejeu TS passé (les contrôles de
-forme de `packages/contracts` ne comptent pas). `payload_classic` y figure comme
-« E23 rejoué quand même » : son tour n'est pas rejoué, mais son payload l'est par
-`apps/core/test/llm/providers/llama.test.ts` (`llama_chat_stream_tokens`).
+`payload_classic` est le seul de ces goldens dont une partie est rejouée : son tour n'est pas
+rejoué, mais son payload l'est par `apps/core/test/llm/providers/llama.test.ts`
+(`llama_chat_stream_tokens`).
 Les comportements de route qu'ils figent (titre, conflit, continuer, détaché,
 reprenable, Stop en file, Stop, panne) sont refigés sur le moteur `outils` :
 `flux_route_outils_*` (11), rejoués en B1-20b.

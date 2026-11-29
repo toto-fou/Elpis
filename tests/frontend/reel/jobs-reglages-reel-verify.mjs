@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** tests/frontend/reel/jobs-reglages-reel-verify.mjs — réglages des tâches de fond contre le core TS réel : console › Sandbox (neuf champs, défauts du contrat, enregistrement dans config.json, relecture, limite appliquée aux jobs suivants ; seuils « Espace disque » du harnais N-08) et interrupteur du compte « Me réveiller quand une tâche de fond se termine » (aller-retour, défaut hérité par les conversations, réveil refusé) */
-// Recette : ELPIS_NODE_MODULES=…/browser-service/node_modules [ELPIS_CHROMIUM=/opt/pw-browsers/chromium] node tests/frontend/reel/jobs-reglages-reel-verify.mjs
+// Recette : ELPIS_NODE_MODULES=…/services/browser/node_modules [ELPIS_CHROMIUM=/opt/pw-browsers/chromium] node tests/frontend/reel/jobs-reglages-reel-verify.mjs
 import fs from 'node:fs';
 import path from 'node:path';
 import { demarrerCoreReel, lancerNavigateur, contexteConnecte, attendreMontage, verifications, apparait, Client } from '../lib/core-reel.mjs';

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** tests/frontend/reel/aide-securite-reel-verify.mjs — fenêtre d'aide attaquée contre le core TS réel : un guide piégé (scripts, gestionnaires, adresses javascript: et distantes, clips et ancres forgés) est servi par l'instance jetable, tout est cliqué ; puis la route des clips reçoit des noms forgés. */
-// Recette : ELPIS_NODE_MODULES=…/browser-service/node_modules node tests/frontend/reel/aide-securite-reel-verify.mjs
+// Recette : ELPIS_NODE_MODULES=…/services/browser/node_modules node tests/frontend/reel/aide-securite-reel-verify.mjs
 import fs from 'node:fs';
 import path from 'node:path';
 import { DEPOT, attendreMontage, contexteConnecte, demarrerCoreReel, lancerNavigateur, verifications } from '../lib/core-reel.mjs';

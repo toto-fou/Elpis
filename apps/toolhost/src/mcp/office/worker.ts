@@ -72,7 +72,7 @@ export class ErreurWorker extends Error {
 export type LanceurWorker = () => ChildProcess;
 
 export function lancerWorkerPython(): ChildProcess {
-  const office = path.join(racineDepot(), "office");
+  const office = path.join(racineDepot(), "services/office");
   const parallele = process.env["ELPIS_OFFICE_PARALLELE"];
   return spawn(interpreteurPython(), ["-X", "utf8", "-m", "elpis_office"], {
     cwd: office,

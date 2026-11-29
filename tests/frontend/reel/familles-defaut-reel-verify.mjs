@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** tests/frontend/reel/familles-defaut-reel-verify.mjs — installation neuve contre le core TS réel : sans tour préalable, un compte non admin voit dans le panneau MCP les familles du manifeste (hôte d'outils simulé et familles du compte), les coche et le modèle reçoit leurs outils ; la console les voit aussi */
-// Recette : ELPIS_NODE_MODULES=…/browser-service/node_modules [ELPIS_CHROMIUM=/opt/pw-browsers/chromium] node tests/frontend/reel/familles-defaut-reel-verify.mjs
+// Recette : ELPIS_NODE_MODULES=…/services/browser/node_modules [ELPIS_CHROMIUM=/opt/pw-browsers/chromium] node tests/frontend/reel/familles-defaut-reel-verify.mjs
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

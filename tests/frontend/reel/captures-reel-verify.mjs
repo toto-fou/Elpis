@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** tests/frontend/reel/captures-reel-verify.mjs — captures du navigateur (fil chronologique) contre le core TS réel, conversation relue de la base : plus de carrousel, appareil photo sur les étapes, « 2 captures » au pied, visionneuse en mode captures (étape, Télécharger seul, ←, Échap), captures de l'historique montrées réglage éteint, déroulé Classique intact */
-// Recette : ELPIS_NODE_MODULES=…/browser-service/node_modules [ELPIS_CHROMIUM=…] node tests/frontend/reel/captures-reel-verify.mjs
+// Recette : ELPIS_NODE_MODULES=…/services/browser/node_modules [ELPIS_CHROMIUM=…] node tests/frontend/reel/captures-reel-verify.mjs
 import { demarrerCoreReel, lancerNavigateur, contexteConnecte, attendreMontage, verifications, apparait, disparait, Client } from '../lib/core-reel.mjs';
 
 // PNG 1×1 servi à la place du service navigateur, absent du banc.

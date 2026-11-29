@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** tests/frontend/reel/aide-reel-verify.mjs — fenêtre d'aide contre le core TS réel : sommaire du guide livré, section de l'écran en cours, recherche, clips en animations complètes (lecture seule à l'écran) et réduites (au clic). */
-// Recette : ELPIS_NODE_MODULES=…/browser-service/node_modules node tests/frontend/reel/aide-reel-verify.mjs
+// Recette : ELPIS_NODE_MODULES=…/services/browser/node_modules node tests/frontend/reel/aide-reel-verify.mjs
 import { attendreMontage, contexteConnecte, demarrerCoreReel, lancerNavigateur, verifications } from '../lib/core-reel.mjs';
 
 const v = verifications('aide-reel');

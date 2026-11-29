@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** tests/frontend/reel/apparence-sections-reel-verify.mjs — Apparence contre le core TS réel : bandeau Thème, Éditeur, Mascotte, palette, animations du compte, retour à l'éditeur classique, logo par défaut, deux mondes. */
-// Recette : ELPIS_NODE_MODULES=…/browser-service/node_modules [SHOTS_DIR=…] node tests/frontend/reel/apparence-sections-reel-verify.mjs
+// Recette : ELPIS_NODE_MODULES=…/services/browser/node_modules [SHOTS_DIR=…] node tests/frontend/reel/apparence-sections-reel-verify.mjs
 import { demarrerCoreReel, lancerNavigateur, contexteConnecte, attendreMontage, verifications } from '../lib/core-reel.mjs';
 
 const v = verifications('apparence-sections-reel');

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** tests/frontend/reel/commandes-reel-verify.mjs — menu « / » du composeur contre le core TS réel : commandes, filtrage, repli sur les skills, valeurs, clavier, /plan enregistré par le core sans appel au moteur, prompts personnels et partagés, commande inconnue envoyée, mode plan scellé à la création puis rendu par le core */
-// Recette : ELPIS_NODE_MODULES=…/browser-service/node_modules [ELPIS_CHROMIUM=/opt/pw-browsers/chromium] node tests/frontend/reel/commandes-reel-verify.mjs
+// Recette : ELPIS_NODE_MODULES=…/services/browser/node_modules [ELPIS_CHROMIUM=/opt/pw-browsers/chromium] node tests/frontend/reel/commandes-reel-verify.mjs
 import { demarrerCoreReel, lancerNavigateur, contexteConnecte, attendreMontage, verifications, Client, apparait, disparait } from '../lib/core-reel.mjs';
 
 const EN_STREAM = 'button[title="Arrêter la génération"]';

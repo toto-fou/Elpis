@@ -20,7 +20,7 @@
  * =======================
  * On n'installe pas la CLI Tailwind. On réutilise le compilateur DÉJÀ vendorisé,
  * exécuté dans le headless shell de Chromium déjà présent (celui du
- * browser-service ; ``ELPIS_CHROMIUM`` : un autre binaire). Rien ne sort
+ * services/browser ; ``ELPIS_CHROMIUM`` : un autre binaire). Rien ne sort
  * de la machine.
  *
  * Comment la couverture est assurée
@@ -49,7 +49,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
 
-// playwright est résolu depuis browser-service/node_modules : types minimaux ici, sans dépendance.
+// playwright est résolu depuis services/browser/node_modules : types minimaux ici, sans dépendance.
 // Le navigateur de la page de récolte : seul `document` est utilisé dans les fonctions évaluées.
 declare const document: { querySelectorAll(sel: string): Iterable<{ textContent: string | null }> };
 interface PageTailwind {
@@ -71,7 +71,7 @@ interface PlaywrightTailwind {
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 const modules = process.env["ELPIS_NODE_MODULES"];
 const require = createRequire(
-  modules ? modules.replace(/\/?$/, "/") : new URL("../browser-service/node_modules/", import.meta.url),
+  modules ? modules.replace(/\/?$/, "/") : new URL("../services/browser/node_modules/", import.meta.url),
 );
 const { chromium } = require("playwright") as PlaywrightTailwind;
 

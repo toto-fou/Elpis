@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** tests/frontend/reel/lisibilite-menus-reel-verify.mjs — lisibilité des menus contre le core TS réel, par skin et par mode : chaque texte visible d'un menu ouvert (modèles en tous états et connecteurs, « + », conversation, compte, notifications, volet MCP, Paramètres) atteint 4,5:1 sur son fond effectif (3:1 en grand texte) ; en sombre, les listes déroulantes natives s'ouvrent en sombre. */
-// Recette : ELPIS_NODE_MODULES=…/browser-service/node_modules [SKINS=veilleuse,terminal] node tests/frontend/reel/lisibilite-menus-reel-verify.mjs
+// Recette : ELPIS_NODE_MODULES=…/services/browser/node_modules [SKINS=veilleuse,terminal] node tests/frontend/reel/lisibilite-menus-reel-verify.mjs
 import { demarrerCoreReel, lancerNavigateur, contexteConnecte, attendreMontage, verifications, Client } from '../lib/core-reel.mjs';
 import { demarrerFauxMoteur } from '../lib/faux-moteurs.mjs';
 

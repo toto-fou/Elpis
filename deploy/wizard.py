@@ -215,7 +215,7 @@ def _detect_installed(st: State, ctx: Ctx, backend: str, db: Dict[str, Any]) -> 
     défauts d'une première installation (sinon un composant décoché la
     première fois serait réinstallé)."""
     comps = set()
-    if (ROOT / "browser-service" / "node_modules").is_dir():
+    if any((ROOT / d / "node_modules").is_dir() for d in ("services/browser", "browser-service")):
         comps.add("browser")
     if ctx.have["soffice"]:
         comps.add("office")

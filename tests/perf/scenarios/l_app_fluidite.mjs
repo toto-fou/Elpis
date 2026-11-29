@@ -351,7 +351,7 @@ const ecartMetriques = (a, b) => Object.fromEntries(Object.keys(a).map((k) => [k
 
 /** Ouvre Chromium (binaire imposé par ELPIS_CHROMIUM, sinon le Chromium complet de Playwright). */
 async function lancerChromium(arbre) {
-  const nm = process.env.ELPIS_NODE_MODULES || path.join(arbre, "browser-service/node_modules");
+  const nm = process.env.ELPIS_NODE_MODULES || path.join(arbre, "services/browser/node_modules");
   const { chromium } = createRequire(nm.replace(/\/?$/, "/"))("playwright");
   if (process.env.ELPIS_CHROMIUM)
     return chromium.launch({ executablePath: process.env.ELPIS_CHROMIUM, headless: true });

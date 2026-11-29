@@ -22,7 +22,8 @@ describe("componentOf", () => {
     ["frontend/vite.config.mts", "web:infra"],
     ["install.sh", "installer"],
     ["deploy/x/y.py", "installer"],
-    ["browser-service/src/a.ts", "browser-service"],
+    ["services/browser/src/a.ts", "services:browser"],
+    ["services/office/elpis_office/word.py", "services:office"],
     ["package.json", "root"],
   ])("%s -> %s", (path, expected) => expect(componentOf(path)).toBe(expected));
 

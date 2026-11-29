@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** eslint.config.mjs — lint du TypeScript (apps/*, packages/*, browser-service) et du frontend TS (frontend/src, frontend/test, SFC). */
+/** eslint.config.mjs — lint du TypeScript (apps/*, packages/*, services/browser) et du frontend TS (frontend/src, frontend/test, SFC). */
 import { readdirSync, readFileSync } from "node:fs";
 
 import js from "@eslint/js";
@@ -90,7 +90,7 @@ const IMPORT_DYNAMIQUE_CORE = [
   },
 ];
 /** context/config-contexte.ts estime aussi des tokens (`estTokens`, ratio réglable de context_config.json) : avertissement des budgets au chargement, comme le Python, pas un compteur. */
-const TESTS = ["apps/*/test/**/*.ts", "packages/*/test/**/*.ts", "browser-service/test/**/*.ts"];
+const TESTS = ["apps/*/test/**/*.ts", "packages/*/test/**/*.ts", "services/browser/test/**/*.ts"];
 
 /** Invariant 7 : clés de `config` rechargées à chaud (vivant.ts, ou affectées par la console ailleurs dans src) et lecteurs vivants de config.json, jamais lus au chargement d'un module (limite : fonction locale appelée au chargement, alias local de `config`). */
 const SOURCES = ["apps", "packages"].flatMap((d) =>
@@ -324,19 +324,19 @@ const ESPACES = ["apps", "packages"].flatMap((d) =>
 );
 const CHEMINS_TESTS = [
   {
-    regex: `^(\\.\\./)+((apps|packages|frontend|browser-service)/|(${ESPACES.join("|")})/(src|test)/)`,
+    regex: `^(\\.\\./)+((apps|packages|frontend|services/browser)/|(${ESPACES.join("|")})/(src|test)/)`,
     message:
       "A test imports its own workspace or another one through @elpis/<x> or @elpis/<x>/test, never a relative path into another workspace.",
   },
 ];
 
 /** Scripts d'outillage en TypeScript, lancés tels quels par Node. */
-const SCRIPTS = ["tools/*.mts", "office/elpis_office/*.mts"];
+const SCRIPTS = ["tools/*.mts", "services/office/elpis_office/*.mts"];
 
 export default defineConfig(
   { ignores: ["**/dist/**", "**/node_modules/**", "**/*.gen.ts"] },
   {
-    files: ["apps/**/*.ts", "packages/**/*.ts", "browser-service/**/*.ts", ...SCRIPTS],
+    files: ["apps/**/*.ts", "packages/**/*.ts", "services/browser/**/*.ts", ...SCRIPTS],
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
     plugins: { elpis: PLUGIN_ELPIS },
     languageOptions: {
@@ -363,10 +363,10 @@ export default defineConfig(
     rules: { "no-restricted-imports": ["error", { patterns: CHEMINS_TESTS }] },
   },
   /** Service navigateur : la console est son journal (service.log du bac) ; scripts d'outillage : leur sortie. */
-  { files: ["browser-service/src/**/*.ts", ...SCRIPTS], rules: { "no-console": "off" } },
+  { files: ["services/browser/src/**/*.ts", ...SCRIPTS], rules: { "no-console": "off" } },
   /** Ses tests tournent sous node:test, dont test() et describe() rendent une promesse que le lanceur attend. */
   {
-    files: ["browser-service/test/**/*.ts"],
+    files: ["services/browser/test/**/*.ts"],
     rules: {
       "@typescript-eslint/no-floating-promises": [
         "error",

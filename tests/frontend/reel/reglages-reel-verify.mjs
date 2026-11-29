@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** tests/frontend/reel/reglages-reel-verify.mjs — réglages du compte contre le core TS réel : ouverture de la modale, onglet par le rail en groupes, groupe d'affichage du fil, seuil de compaction enregistré à l'instant, relu après rechargement */
-// Recette : ELPIS_NODE_MODULES=…/browser-service/node_modules [ELPIS_CHROMIUM=/opt/pw-browsers/chromium] node tests/frontend/reel/reglages-reel-verify.mjs
+// Recette : ELPIS_NODE_MODULES=…/services/browser/node_modules [ELPIS_CHROMIUM=/opt/pw-browsers/chromium] node tests/frontend/reel/reglages-reel-verify.mjs
 import {
   demarrerCoreReel,
   lancerNavigateur,

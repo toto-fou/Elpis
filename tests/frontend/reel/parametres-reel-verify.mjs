@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** tests/frontend/reel/parametres-reel-verify.mjs — Paramètres contre le core TS réel : onglet Mémoire (lecture, édition, compteur, Annuler, un seul magasin écrit, vidage confirmé, limite, brouillon gardé à la fermeture) et onglet Prompts (rangées datées, contenu brut, tri, recherche sans accents, copie), données relues du core */
-// Recette : ELPIS_NODE_MODULES=…/browser-service/node_modules [ELPIS_CHROMIUM=/opt/pw-browsers/chromium] node tests/frontend/reel/parametres-reel-verify.mjs
+// Recette : ELPIS_NODE_MODULES=…/services/browser/node_modules [ELPIS_CHROMIUM=/opt/pw-browsers/chromium] node tests/frontend/reel/parametres-reel-verify.mjs
 import { demarrerCoreReel, lancerNavigateur, contexteConnecte, attendreMontage, verifications, Client } from '../lib/core-reel.mjs';
 
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));

@@ -385,7 +385,7 @@ serve a family, remove it from ``families``. The old ``familles_natives`` key is
 ignored with a warning (elpis-tools no longer exists); ``./elpis doctor`` shows
 the families served (``main.mjs --familles-natives``).
 Native ``office`` family: the host launches a shared Python worker (``python -m elpis_office``
-from ``office/``, restarted on the next call if it disappears) that builds Word and
+from ``services/office/``, restarted on the next call if it disappears) that builds Word and
 PowerPoint documents in memory; sandbox files, history, the editor lock, charts
 from the core's cache, LibreOffice (``office_preview``) and ECharts rendering are done by the host.
 ``ELPIS_OFFICE_PARALLELE`` bounds the worker's simultaneous calls (8 by default).

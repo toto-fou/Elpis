@@ -191,7 +191,7 @@ system read-only except its own folders, a private `/tmp` and `/dev`, and memory
 limits; `systemd-analyze security` rates each unit "OK" (details in `docs/operations/systemd.md`).
 
 **Sandbox containers** (`packages/sandbox/src/conteneur.ts`, `durcissement.ts`,
-`sandbox-agent/demarrage.sh`): commands, the agent, the browser service and the
+`services/sandbox-agent/demarrage.sh`): commands, the agent, the browser service and the
 terminal enter directly under the account's user (`executors.exec_user`, 10001 by
 default), never through a root step, and the container's own `PATH` holds system
 folders only. By default the account can become root in its own container with `sudo`

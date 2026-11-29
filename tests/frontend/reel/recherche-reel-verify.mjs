@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** tests/frontend/reel/recherche-reel-verify.mjs — recherche contre le core TS réel : historique (requête différée, résultats, ouverture), dans la conversation (compteur, surlignage, lignes estompées, Échap), remise à zéro au changement de chat */
-// Recette : ELPIS_NODE_MODULES=…/browser-service/node_modules [ELPIS_CHROMIUM=/opt/pw-browsers/chromium] node tests/frontend/reel/recherche-reel-verify.mjs
+// Recette : ELPIS_NODE_MODULES=…/services/browser/node_modules [ELPIS_CHROMIUM=/opt/pw-browsers/chromium] node tests/frontend/reel/recherche-reel-verify.mjs
 import { demarrerCoreReel, lancerNavigateur, contexteConnecte, attendreMontage, verifications } from '../lib/core-reel.mjs';
 
 const CHAMP_HISTORIQUE = 'input[placeholder="Rechercher un chat…"]';

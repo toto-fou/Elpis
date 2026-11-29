@@ -15,7 +15,7 @@ authors = [{ name = "Elpis contributors" }]
 [tool.ruff]
 target-version = "py311"
 line-length = 120
-src = [".", "office"]
+src = [".", "services/office"]
 extend-exclude = ["venv", "node_modules", "user_*", "frontend/vendor"]
 
 [tool.ruff.lint]
@@ -48,7 +48,7 @@ combine-as-imports = true
 # Typage (2026-09-29) : un premier périmètre, élargi au fil des lots.
 python_version = "3.11"
 files = [
-    "sandbox-agent/server.py",
+    "services/sandbox-agent/server.py",
 ]
 explicit_package_bases = true
 follow_imports = "silent"

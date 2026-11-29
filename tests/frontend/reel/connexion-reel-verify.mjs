@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** tests/frontend/reel/connexion-reel-verify.mjs — connexion contre le core TS réel : refus d'un mauvais mot de passe, connexion, liste des chats, liste des modèles lue sans geste, déconnexion */
-// Recette : ELPIS_NODE_MODULES=…/browser-service/node_modules [ELPIS_CHROMIUM=/opt/pw-browsers/chromium] node tests/frontend/reel/connexion-reel-verify.mjs
+// Recette : ELPIS_NODE_MODULES=…/services/browser/node_modules [ELPIS_CHROMIUM=/opt/pw-browsers/chromium] node tests/frontend/reel/connexion-reel-verify.mjs
 import { demarrerCoreReel, lancerNavigateur, attendreMontage, verifications } from '../lib/core-reel.mjs';
 import { brancherReleveCsp } from '../lib/releve-csp.mjs';
 

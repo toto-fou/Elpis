@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// frontend/build-ssr.mts — bundle CommonJS autonome du rendu ECharts serveur (frontend/dist/echarts-ssr.cjs), chargé par office/elpis_office/echarts_ssr.mts.
+// frontend/build-ssr.mts — bundle CommonJS autonome du rendu ECharts serveur (frontend/dist/echarts-ssr.cjs), chargé par services/office/elpis_office/echarts_ssr.mts.
 import { fileURLToPath } from "node:url";
 
 import { build } from "esbuild";

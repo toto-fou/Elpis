@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** tests/frontend/reel/comptes-git-reel-verify.mjs — comptes git et jetons contre le core TS réel : partie « Jetons MCP » ; partie « Comptes Git » de Paramètres › Secrets (ancien lien compris), portée d'un compte (niveaux proposés, doublon refusé, compte le plus précis), fenêtre « Ajouter un dépôt » de l'éditeur (liste d'un compte ou URL, récapitulatif, compte qui servira, identifiants saisis sur place et leur portée, dépôt neuf initialisé). */
-// Recette : ELPIS_NODE_MODULES=…/browser-service/node_modules [ELPIS_CAPTURES=dossier] node tests/frontend/reel/comptes-git-reel-verify.mjs
+// Recette : ELPIS_NODE_MODULES=…/services/browser/node_modules [ELPIS_CAPTURES=dossier] node tests/frontend/reel/comptes-git-reel-verify.mjs
 import fs from 'node:fs';
 import path from 'node:path';
 

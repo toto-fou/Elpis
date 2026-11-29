@@ -1,6 +1,6 @@
 # Controlled browser
 
-The browser (`browser-service/`, `pw_*` tools) runs only inside each account's sandbox: the tool
+The browser (`services/browser/`, `pw_*` tools) runs only inside each account's sandbox: the tool
 host starts its service in the container at the account's first `pw_*` call (Docker and the sandbox
 image `elpis/sandbox:1.8.0` are required). It reaches the sandbox loopback directly
 (`http://localhost:<port>`: sites served in `/work`); all its other traffic — navigation, redirects,

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** tests/frontend/reel/mcp-reel-verify.mjs — serveurs MCP externes contre le core TS réel et un faux serveur MCP : gestionnaire à deux volets (modèle, identifiants chiffrés jamais relus, « Tester », garde de saisie), interrupteur par chat (enregistré, restauré, pas collant), outil appelé pendant un tour, serveur partagé par l'admin */
-// Recette : ELPIS_NODE_MODULES=…/browser-service/node_modules [ELPIS_CHROMIUM=/opt/pw-browsers/chromium] node tests/frontend/reel/mcp-reel-verify.mjs
+// Recette : ELPIS_NODE_MODULES=…/services/browser/node_modules [ELPIS_CHROMIUM=/opt/pw-browsers/chromium] node tests/frontend/reel/mcp-reel-verify.mjs
 import { demarrerCoreReel, lancerNavigateur, contexteConnecte, attendreMontage, verifications, Client, messagesFixture } from '../lib/core-reel.mjs';
 import { demarrerFauxMcp } from '../lib/faux-mcp.mjs';
 

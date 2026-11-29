@@ -7,7 +7,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
-const require = createRequire(process.env.ELPIS_NODE_MODULES ? process.env.ELPIS_NODE_MODULES.replace(/\/?$/, '/') : new URL('../../browser-service/node_modules/', import.meta.url));
+const require = createRequire(process.env.ELPIS_NODE_MODULES ? process.env.ELPIS_NODE_MODULES.replace(/\/?$/, '/') : new URL('../../services/browser/node_modules/', import.meta.url));
 const { chromium } = require('playwright');
 const F = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../frontend') + '/';
 

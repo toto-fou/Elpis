@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** tests/frontend/reel/rag-decoupage-reel-verify.mjs — découpage avancé de la page RAG contre le core TS réel, un vrai Qdrant, le vrai extracteur Python et un faux serveur d'embeddings : fenêtre d'un document (aperçu, antirebond, découpage propre, expression invalide, redécoupes, application et réindexation d'un seul document, retour à la collection, passages indexés), règles par extension des Réglages, lecteur (sources fermées puis ouvertes), clavier et Échap ; captures dans les 7 skins */
-// Recette : ELPIS_QDRANT_BIN=… ELPIS_RAG_PY=… ELPIS_NODE_MODULES=…/browser-service/node_modules PLAYWRIGHT_BROWSERS_PATH=… ELPIS_FRONT_BUILD=0 ELPIS_CORE_BUILD=1 node tests/frontend/reel/rag-decoupage-reel-verify.mjs  (après `npm run build:web`) ; ELPIS_RAG_CAPTURES=<dossier> écrit les PNG des skins
+// Recette : ELPIS_QDRANT_BIN=… ELPIS_RAG_PY=… ELPIS_NODE_MODULES=…/services/browser/node_modules PLAYWRIGHT_BROWSERS_PATH=… ELPIS_FRONT_BUILD=0 ELPIS_CORE_BUILD=1 node tests/frontend/reel/rag-decoupage-reel-verify.mjs  (après `npm run build:web`) ; ELPIS_RAG_CAPTURES=<dossier> écrit les PNG des skins
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

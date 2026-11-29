@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** tests/frontend/reel/jobs-reel-verify.mjs — tâches de fond (shell_job) contre le core TS réel, agent et hôte d'outils simulés : puce dès le chargement (dans la rangée du composeur, rien au-dessus de la saisie) et ses deux vues, toast d'un échec, arrêt d'un job, « Arrêter » sans réveil, interrupteur « Ne pas me réveiller », réveils réels qui continuent UNE réponse de l'agent (ni ligne de réveil ni pied intermédiaire, un seul pied) en direct et après rechargement, file de réveil, commande /jobs, fermeture du volet, thème sombre, confirmation de suppression avec un job actif */
-// Recette : ELPIS_NODE_MODULES=…/browser-service/node_modules [ELPIS_CHROMIUM=/opt/pw-browsers/chromium] node tests/frontend/reel/jobs-reel-verify.mjs
+// Recette : ELPIS_NODE_MODULES=…/services/browser/node_modules [ELPIS_CHROMIUM=/opt/pw-browsers/chromium] node tests/frontend/reel/jobs-reel-verify.mjs
 import { demarrerCoreReel, lancerNavigateur, contexteConnecte, attendreMontage, verifications, apparait, disparait, Client } from '../lib/core-reel.mjs';
 import { demarrerFauxHote, Interne, pendantUnTour, nouveauChat, JETON_SERVICE } from '../lib/jobs-reel.mjs';
 

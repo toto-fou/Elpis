@@ -37,3 +37,5 @@ b633f88d76ceeac49c42520d991e792f0303a993
 32ce15447701f296076403e9ebf944aaf17cf183
 # 3.20 packages/fichiers folded into apps/toolhost/src/files
 53bd011521a5cb2e7c9f841eb3d191e6684fa7fc
+# 3.17 browser-service, office and sandbox-agent moved under services/
+2759fb957e747c50502fc7b1648038249101c136

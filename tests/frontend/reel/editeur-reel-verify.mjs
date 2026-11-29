@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** tests/frontend/reel/editeur-reel-verify.mjs — éditeur contre le core TS réel (connexion, page, Monaco du build) : ouvrir un fichier du bac, modifier, enregistrer, changer d'onglet, fermer, ouverture rapide ; les routes du bac sont simulées (l'agent du bac, conteneur Docker, est absent du harnais). */
-// Recette : ELPIS_NODE_MODULES=…/browser-service/node_modules [ELPIS_CHROMIUM=…] node tests/frontend/reel/editeur-reel-verify.mjs
+// Recette : ELPIS_NODE_MODULES=…/services/browser/node_modules [ELPIS_CHROMIUM=…] node tests/frontend/reel/editeur-reel-verify.mjs
 import { demarrerCoreReel, lancerNavigateur, attendreMontage, verifications, contexteConnecte } from '../lib/core-reel.mjs';
 
 import * as bac from '../aides-bac.mjs';

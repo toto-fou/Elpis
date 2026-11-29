@@ -371,11 +371,11 @@ built by `make_release.sh` redistributes the Python packages of
 `requirements-rag.txt` as wheels (`wheels/`); each wheel carries its license
 files in its `*.dist-info`, and `wheels/LICENCES-PYTHON.txt` (generated) sums
 up their names, versions and license texts. The exact list
-and pinned versions are in `requirements.txt`, `office/requirements.txt`, `requirements-rag.txt`,
-`desktop-agent/requirements-*.txt` and `browser-service/package.json`. The browser service's
-bundle (`browser-service/dist/main.mjs`) includes Express, express-rate-limit and their
+and pinned versions are in `requirements.txt`, `services/office/requirements.txt`, `requirements-rag.txt`,
+`desktop-agent/requirements-*.txt` and `services/browser/package.json`. The browser service's
+bundle (`services/browser/dist/main.mjs`) includes Express, express-rate-limit and their
 dependencies, and uuid; their license texts are written next to it in
-`browser-service/dist/LICENCES-TIERS.txt`.
+`services/browser/dist/LICENCES-TIERS.txt`.
 
 ### Python — application
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** tests/frontend/reel/apparence-reel-verify.mjs — skins et mode sombre contre le core TS réel : choix enregistrés par le core et réappliqués au chargement, classes du body, contrastes (rail, composeur, toast), jetons d'accent, balayage sombre d'une conversation riche (îlots clairs, contraste AA, coutures des blocs de code), console d'administration */
-// Recette : ELPIS_NODE_MODULES=…/browser-service/node_modules [ELPIS_CHROMIUM=/opt/pw-browsers/chromium] node tests/frontend/reel/apparence-reel-verify.mjs
+// Recette : ELPIS_NODE_MODULES=…/services/browser/node_modules [ELPIS_CHROMIUM=/opt/pw-browsers/chromium] node tests/frontend/reel/apparence-reel-verify.mjs
 import fs from 'node:fs';
 import zlib from 'node:zlib';
 import { demarrerCoreReel, lancerNavigateur, contexteConnecte, attendreMontage, verifications, Client, DEPOT } from '../lib/core-reel.mjs';

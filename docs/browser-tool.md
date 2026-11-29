@@ -5,7 +5,7 @@ General tool contracts: [tools.md](tools.md).
 
 ## Browser (`browser`)
 
-Playwright via `browser-service` (Node), started inside each account's sandbox (see
+Playwright via `services/browser` (Node), started inside each account's sandbox (see
 "Browser in the sandbox"), with a single browser: the Chromium headless shell, always without a
 window. A `headless` field sent to
 `/start` is ignored; `/health` still reports `engine: "chromium"`.
@@ -93,8 +93,8 @@ ignored (one info line from the tool host at start).
 
 - **Container.** The image `elpis/sandbox:1.8.0` is 1.7.0 plus `certutil`
   (`deploy/docker/sandbox-browser/`). Nothing of Elpis is copied into it: the host mounts
-  read-only the **bundle** of the service only (`browser-service/dist/main.mjs`, built from the
-  TypeScript sources of `browser-service/src` by `npm run build:browser`, at
+  read-only the **bundle** of the service only (`services/browser/dist/main.mjs`, built from the
+  TypeScript sources of `services/browser/src` by `npm run build:browser`, at
   `/opt/elpis/browser-service/dist/main.mjs`; no source, token or other file of that folder),
   its resolved `node_modules` (Playwright) at `/opt/elpis/browser-service/node_modules`, the
   installation's Node runtime at `/opt/elpis/node` and the Playwright cache at

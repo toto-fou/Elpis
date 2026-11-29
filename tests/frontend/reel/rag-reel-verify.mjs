@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** tests/frontend/reel/rag-reel-verify.mjs — page RAG contre le core TS réel, un vrai Qdrant, le vrai extracteur Python et un faux serveur d'embeddings : première visite, création, dépôt (fichiers, dossier, refus), indexation suivie par les événements, tableau, Tester, Réglages, publication à un groupe, lecture seule d'un autre compte, masquage, suppression ; clavier et Échap ; captures dans les 7 skins */
-// Recette : ELPIS_QDRANT_BIN=… ELPIS_RAG_PY=… ELPIS_NODE_MODULES=…/browser-service/node_modules PLAYWRIGHT_BROWSERS_PATH=… ELPIS_FRONT_BUILD=0 node tests/frontend/reel/rag-reel-verify.mjs  (après `npm run build:web`) ; ELPIS_RAG_CAPTURES=<dossier> écrit les PNG des skins
+// Recette : ELPIS_QDRANT_BIN=… ELPIS_RAG_PY=… ELPIS_NODE_MODULES=…/services/browser/node_modules PLAYWRIGHT_BROWSERS_PATH=… ELPIS_FRONT_BUILD=0 node tests/frontend/reel/rag-reel-verify.mjs  (après `npm run build:web`) ; ELPIS_RAG_CAPTURES=<dossier> écrit les PNG des skins
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

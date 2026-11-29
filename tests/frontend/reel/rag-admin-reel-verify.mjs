@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** tests/frontend/reel/rag-admin-reel-verify.mjs — page RAG de la console contre le core TS réel (processus main et admin séparés), un VRAI Qdrant, le VRAI extracteur Python et un faux serveur d'embeddings : état et essais des services, tableau des collections sans contenu, quotas (instance et compte) vus par main, groupes autorisés, aucune action pour confier une collection, droit RAG retiré (collection privée illisible par tous, admin compris, et gardée sur disque), clé d'API masquée dans le détail des modifications, supprimer, changement de modèle puis « Réindexer toutes les collections » avec progression, suspension et reprise, refus aux comptes ordinaires et modérateurs, clavier. */
-// Recette : ELPIS_QDRANT_BIN=… ELPIS_RAG_PY=… ELPIS_NODE_MODULES=…/browser-service/node_modules node tests/frontend/reel/rag-admin-reel-verify.mjs  (sans les deux variables : ignoré)
+// Recette : ELPIS_QDRANT_BIN=… ELPIS_RAG_PY=… ELPIS_NODE_MODULES=…/services/browser/node_modules node tests/frontend/reel/rag-admin-reel-verify.mjs  (sans les deux variables : ignoré)
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';

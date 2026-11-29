@@ -298,6 +298,15 @@ def test_reinstallation_reprend_la_configuration(ctx_env, monkeypatch):
     assert st["voice"] and st["stt_url"] == "http://v:8090"
 
 
+@pytest.mark.parametrize("modules,installed", [("services/browser", True), ("browser-service", True), (None, False)])
+def test_reinstall_keeps_the_browser_whose_modules_are_in_place(ctx_env, monkeypatch, modules, installed):
+    (ctx_env / "config.json").write_text("{}", encoding="utf-8")
+    if modules:
+        (ctx_env / modules / "node_modules").mkdir(parents=True)
+    ctx, st, wiz = _wizard(monkeypatch=monkeypatch)
+    assert ctx.reinstall and ("browser" in st["components"]) is installed
+
+
 # ── Fichier de réponses et sous-commandes ────────────────────────────────────
 
 def test_fichier_de_reponses_prive_et_exporte(ctx_env, monkeypatch, tmp_path):

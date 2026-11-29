@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** tests/frontend/reel/fluidite-reel-verify.mjs — fluidité contre le core TS réel, sous Ardoise, Veilleuse et Terminal : menus et modales animés en opacité et position seulement, redimensionnement sans animation de mise en page ni repeinture plus lourde qu'Ardoise, glissement du volet terminal posé une fois par image. */
-// Recette : ELPIS_NODE_MODULES=…/browser-service/node_modules node tests/frontend/reel/fluidite-reel-verify.mjs
+// Recette : ELPIS_NODE_MODULES=…/services/browser/node_modules node tests/frontend/reel/fluidite-reel-verify.mjs
 import { demarrerCoreReel, lancerNavigateur, contexteConnecte, attendreMontage, verifications, Client } from '../lib/core-reel.mjs';
 
 const v = verifications('fluidite-reel');

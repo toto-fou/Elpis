@@ -647,7 +647,7 @@ def test_unites_du_compte_unique_choisi(depot):
 
 
 def test_navigateurs_des_bacs_donnes_a_l_hote_d_outils(depot):
-    (depot / "browser-service/node_modules").mkdir(parents=True)
+    (depot / "services/browser/node_modules").mkdir(parents=True)
     u = _unites(depot, PLAYWRIGHT_BROWSERS_PATH="/srv/navigateurs")
     assert 'Environment="PLAYWRIGHT_BROWSERS_PATH=/srv/navigateurs"' in u["elpis-toolhost.service"].splitlines()
     assert "PLAYWRIGHT" not in u["elpis-main.service"]
@@ -655,7 +655,7 @@ def test_navigateurs_des_bacs_donnes_a_l_hote_d_outils(depot):
 
 def _cache_playwright(depot: Path) -> Path:
     """Service navigateur installé, cache de Playwright dans la maison de l'opérateur (programme 0700, marqueur 0600)."""
-    (depot / "browser-service/node_modules").mkdir(parents=True)
+    (depot / "services/browser/node_modules").mkdir(parents=True)
     maison = depot.parent / "maison"
     cache = maison / ".cache/ms-playwright"
     shell = cache / "chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell"

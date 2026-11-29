@@ -1,7 +1,7 @@
 # Tests d'Elpis (dépôt de développement)
 
 Ce dossier, les `test/` des applications et des paquets (`apps/*/test/`,
-`packages/*/test/`, `frontend/test/`, `browser-service/test/`)
+`packages/*/test/`, `frontend/test/`, `services/browser/test/`)
 et les configurations Vitest et pytest ne sont pas publiés : le dépôt public
 reçoit l'arbre de développement sans eux (`tools/release/exclusions.txt`). Un
 contributeur externe y lance `npm ci`, `npm run typecheck`, `npm run lint` et
@@ -29,7 +29,7 @@ node tests/frontend/reel/run-all.mjs      # parcours réels : core TS réel + Ch
   (file d'attente), et `NODE_OPTIONS=--max-old-space-size=3072` pour
   `npm run verifier`.
 - Parcours réels : `ELPIS_NODE_MODULES` (le `node_modules` qui contient
-  Playwright, par exemple celui de `browser-service`) et
+  Playwright, par exemple celui de `services/browser`) et
   `PLAYWRIGHT_BROWSERS_PATH`. Un écran porté en SFC reçoit son parcours
   (`tests/frontend/reel/*-reel-verify.mjs`).
 
@@ -61,8 +61,8 @@ venv/bin/ruff check . && venv/bin/mypy         # lint et typage (pyproject.toml)
   comportement (sauf les gardes statiques assumées : Tailwind, transitions,
   frontière Python).
 - Substituer une dépendance : patcher le module qui **lit** le nom.
-- Le moteur Office (`office/elpis_office`) se teste directement
-  (`tests/office/`, `pythonpath = . office` dans `pytest.ini`) ; le worker
+- Le moteur Office (`services/office/elpis_office`) se teste directement
+  (`tests/office/`, `pythonpath = . services/office` dans `pytest.ini`) ; le worker
   (`python -m elpis_office`) parle sur le descripteur 3 (`test_office_canal.py`).
 - Aucun test Python n'exige Docker (simulé) ni de base serveur.
 - Identifiants de `parametrize` **déterministes** : xdist compare les

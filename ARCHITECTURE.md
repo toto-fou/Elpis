@@ -19,9 +19,9 @@ optional and linked by HTTP.
 |---|---|---|---|
 | **main** | 8001 | `apps/core/dist/main.mjs` (Node, `APP_MODE=main`) | chat, editor, sandbox, routines, static files; one process |
 | **admin** | 8002 | `apps/core/dist/main.mjs` (Node, `APP_MODE=admin`) | admin console and `/api/admin/*`; one process |
-| **toolhost** | 8765 | `apps/toolhost/dist/main.mjs` (Node) | MCP tool host (streamable HTTP `/mcp[/<family>]`, SSE), sandbox and terminal API; its own database `user_db/toolhost.db`; serves its tool families itself, including Office (Python worker `office/`) |
+| **toolhost** | 8765 | `apps/toolhost/dist/main.mjs` (Node) | MCP tool host (streamable HTTP `/mcp[/<family>]`, SSE), sandbox and terminal API; its own database `user_db/toolhost.db`; serves its tool families itself, including Office (Python worker `services/office/`) |
 | **rag_app** | 8000 (loopback) | `rag_app/start.sh` | RAG extractor (FastAPI, stateless): text, pages, localization, OCR; the RAG itself (collections, permissions, indexing, search) is in the core, with Qdrant :6333 |
-| **browser-service** | — (Unix socket in each sandbox) | `browser-service/src/main.ts` (bundle `dist/main.mjs`) | driven browser (Node + Playwright), started by the tool host inside each account's sandbox — optional |
+| **browser-service** | — (Unix socket in each sandbox) | `services/browser/src/main.ts` (bundle `dist/main.mjs`) | driven browser (Node + Playwright), started by the tool host inside each account's sandbox — optional |
 | **desktop-agent** | 8765 (on the controlled machine) | `desktop-agent/` | Windows (pywinauto) / Linux (AT-SPI) screen control — optional |
 | **llama-server** | 8080 | llama.cpp, outside the repository | local inference; or any OpenAI-compatible engine, or a remote provider |
 | **Caddy** | 443 / 8443 | `deploy/caddy/` | HTTPS front end — optional |
@@ -71,7 +71,7 @@ A chat turn, from the request to the last event:
 7. **Execution.** Shell commands run in the user's container
    (`docker exec`, privileges lowered to UID 10001). File tools, the editor and Git
    go through that container's agent
-   (`sandbox-agent/`, client `apps/toolhost/src/files/`), under the same
+   (`services/sandbox-agent/`, client `apps/toolhost/src/files/`), under the same
    UID; network Git operations launched by Elpis go through the host's
    authenticating relay (`apps/toolhost/src/files/relais-git.ts`).
 8. **End of turn.** The turn is recorded (`turn/persistance.ts` then
@@ -114,7 +114,7 @@ A chat turn, from the request to the last event:
 - `apps/toolhost/`: TS tool host (native families, including Office and its
   Python worker `mcp/office/`, sandbox, terminal).
 
-### `office/` — the Office engine
+### `services/office/` — the Office engine
 
 - `elpis_office/`: standalone Python package (python-docx, python-pptx, lxml,
   Pillow, pydantic, markdown-it-py) that carries the seven Word and PowerPoint tools (`word.py`,
@@ -127,7 +127,7 @@ A chat turn, from the request to the last event:
   several calls in parallel, callbacks to the host.
 - `requirements.txt`: its dependencies, included by `requirements.txt`.
 
-### `sandbox-agent/` — the container agent
+### `services/sandbox-agent/` — the container agent
 
 `server.py`, Python standard library only: mounted read-only in each sandbox
 container (`/opt/elpis/agent`) and started on demand by the host
@@ -164,7 +164,7 @@ container (`/opt/elpis/agent`) and started on demand by the host
   `deploy/toolhost/` for a remote machine), token
   `user_db/.local_mcp_token` + signed identity header.
 - `rag_app/`: RAG extractor, called by `apps/core/src/rag/`.
-- `browser-service/`, `desktop-agent/`: see the process table.
+- `services/browser/`, `desktop-agent/`: see the process table.
 - `deploy/`: Caddy, sandbox image (`docker/sandbox/` then `docker/sandbox-browser/`, `elpis/sandbox:1.8.0`),
   Qdrant, remote toolhost, voice (whisper.cpp :8090, Piper :8091),
   configuration wizard (`configure.py`, `wizard.py`, `tui.py`).
@@ -215,7 +215,7 @@ authenticating relay (`apps/toolhost/src/files/relais-git.ts`): one ticket per o
 only the operation's repository reachable, the connector's credential added
 by the host, never in the sandbox.
 
-In each container, an **agent** (`sandbox-agent/server.py`,
+In each container, an **agent** (`services/sandbox-agent/server.py`,
 Python, standard library) executes the operations on `/work` that the host asks of it: HTTP on
 `/run/elpis/agent.sock` (mounted folder `<user>/.elpis-agent`), code mounted
 read-only from the application, started on demand under the container's
@@ -239,7 +239,7 @@ server) — then presents the host with a signed delegation token
 (`packages/mcp/src/delegation.ts`) that carries the account and its families: the
 client's token never leaves the relay. The account-bound families
 (memory, tasks, skills, charts) are served by main itself. The **OpenAPI facade** (`apps/core/src/tools/openapi.ts`)
-exposes the same tools over plain HTTP. The **browser** (`browser-service/`)
+exposes the same tools over plain HTTP. The **browser** (`services/browser/`)
 runs inside each account's sandbox: its local filtering relay (`proxy_guard.js`)
 reaches the sandbox loopback directly and sends everything else to the account's
 secret relay in the tool host (`packages/browser/src/relais.ts`).

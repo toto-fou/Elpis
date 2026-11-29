@@ -35,7 +35,7 @@
 #    2 ter. hôte d'outils : bundle apps/toolhost/dist (même source ; depuis
 #       les sources, npm ci compile node-pty : build-essential et python3)
 #    3. base de données : préparée (serveur local) et TESTÉE avant la suite
-#    4. service navigateur : npm ci, bundle browser-service/dist (paquet hors
+#    4. service navigateur : npm ci, bundle services/browser/dist (paquet hors
 #       ligne, sinon construit ici) + headless shell de Chromium et ffmpeg
 #       (Playwright), montés dans la sandbox de chaque compte (seul endroit
 #       où le navigateur tourne)
@@ -840,9 +840,9 @@ if [ "$TUI" -eq 0 ]; then
         echo
         echo "  Composants facultatifs — Entrée garde la réponse proposée."
     fi
-    # Réinstallation : le navigateur reste comme il est, installé ou non.
+    # Reinstall: the browser stays as it is, installed or not (its modules in services/browser/, or still in browser-service/ when the code before services/ installed them).
     [ -n "$WITH_BROWSER" ] || WITH_BROWSER="$(ask_yn "Service navigateur (Chromium piloté dans la sandbox : navigation web par l'assistant) ?" \
-        "$(config_presente && [ ! -d "$ROOT/browser-service/node_modules" ] && echo 0 || echo 1)")"
+        "$(config_presente && [ ! -d "$ROOT/services/browser/node_modules" ] && [ ! -d "$ROOT/browser-service/node_modules" ] && echo 0 || echo 1)")"
     if [ -z "$SANDBOX_MODE" ]; then
         SANDBOX_MODE="$(ask_choice "Image sandbox Docker (terminal, exécution de code) :" "$(sandbox_defaut)" \
             "build:construire l'image ici (10 à 20 min, recommandé)" \
@@ -994,7 +994,7 @@ plan_dry_run() {
         external) etape "base de données : serveur existant, connexion testée avant la suite" ;;
     esac
     if [ "$WITH_BROWSER" -eq 1 ]; then
-        etape "navigateur : browser-service, npm ci, bundle du service et headless shell de Chromium (Playwright$([ -n "$OFFLINE_DIR" ] && echo ", depuis $OFFLINE_DIR/browser"))"
+        etape "navigateur : services/browser, npm ci, bundle du service et headless shell de Chromium (Playwright$([ -n "$OFFLINE_DIR" ] && echo ", depuis $OFFLINE_DIR/browser"))"
         [ -n "$OFFLINE_DIR" ] || DRY_RESEAU+=("CDN de Playwright")
     fi
     if [ -x "$ROOT/rag_app/qdrant/qdrant" ] && "$ROOT/rag_app/qdrant/qdrant" --version 2>/dev/null | grep -q "$QDRANT_VERSION"; then
@@ -1288,7 +1288,7 @@ setup_database() {
 # =============================================================================
 # Navigateur monté dans les sandboxes (ses bibliothèques sont dans l'image) : hors ligne depuis le paquet, en ligne avec le npm de l'archive officielle, le temps de l'installation.
 install_browser() {
-    local bs="$ROOT/browser-service" chemin="$ROOT/node/bin:$PATH"
+    local bs="$ROOT/services/browser" chemin="$ROOT/node/bin:$PATH"
     [ -x "$ROOT/node/bin/node" ] || { note_warn "Node.js du core absent (node/) : service navigateur non installé."; return 0; }
     if [ -n "$OFFLINE_DIR" ]; then
         [ -d "$OFFLINE_DIR/browser" ] || { note_warn "$OFFLINE_DIR/browser absent : navigateur non installé."; return 0; }

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** tests/frontend/reel/rendu-reel-verify.mjs — rendu des messages contre le core TS réel : coloration et Mermaid chargés à la demande, purification d'un message piégé (sans coloration), blocs de code (Copier, Aperçu HTML exécuté sous CSP), export PDF (impression), flux d'un gros bloc (ni texte brut, ni coloration, caret injecté), recherche */
-// Recette : ELPIS_NODE_MODULES=…/browser-service/node_modules [ELPIS_CHROMIUM=/opt/pw-browsers/chromium] node tests/frontend/reel/rendu-reel-verify.mjs
+// Recette : ELPIS_NODE_MODULES=…/services/browser/node_modules [ELPIS_CHROMIUM=/opt/pw-browsers/chromium] node tests/frontend/reel/rendu-reel-verify.mjs
 import { demarrerCoreReel, lancerNavigateur, contexteConnecte, attendreMontage, verifications, Client } from '../lib/core-reel.mjs';
 import { wrapLibs } from '../../perf/lib/harness.mjs';
 

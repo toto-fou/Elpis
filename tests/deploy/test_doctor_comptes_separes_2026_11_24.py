@@ -28,8 +28,8 @@ def test_config_lue_sous_root_dans_l_unite_de_la_console(depot):
 
 # Sans démon joignable, `docker info --format` rend 0 et des valeurs vides (version) ou nulles (SwapLimit) : les contrôles tirés de Docker s'arrêtent, sans fausse alerte ; joignable sans options de sécurité, ils ont lieu.
 def test_isolation_sans_docker_joignable(depot):
-    (depot / "sandbox-agent").mkdir()
-    (depot / "sandbox-agent/demarrage.sh").write_text("", encoding="utf-8")
+    (depot / "services/sandbox-agent").mkdir(parents=True)
+    (depot / "services/sandbox-agent/demarrage.sh").write_text("", encoding="utf-8")
     corps = ('bad=0; docker() { case " $* " in *ServerVersion*|*SecurityOptions*) echo; return 0 ;; *" --format "*) echo false; return 0 ;; *) return 1 ;; esac; }\n'
              'doctor_isolation_bac; echo "bad=$bad"')
     r = _harnais(depot, corps)
@@ -58,11 +58,11 @@ def test_docker_sous_l_operateur_non_verifiable(depot):
 
 # Navigateurs des bacs : ceux que lit l'hôte d'outils (son unité), jamais le cache de root ; hors de portée de l'opérateur, non vérifiables.
 def test_navigateurs_de_l_hote_d_outils(depot, tmp_path):
-    for d in ("browser-service/node_modules", "browser-service/dist"):
+    for d in ("services/browser/node_modules", "services/browser/dist"):
         (depot / d).mkdir(parents=True)
-    (depot / "browser-service/dist/main.mjs").write_text("", encoding="utf-8")
-    (depot / "browser-service/node_modules/playwright-core").mkdir()
-    (depot / "browser-service/node_modules/playwright-core/browsers.json").write_text(
+    (depot / "services/browser/dist/main.mjs").write_text("", encoding="utf-8")
+    (depot / "services/browser/node_modules/playwright-core").mkdir()
+    (depot / "services/browser/node_modules/playwright-core/browsers.json").write_text(
         '{"browsers": [{"name": "chromium-headless-shell", "revision": "1"}]}', encoding="utf-8")
     pw = tmp_path / "toolhost/ms-playwright"
     shell = pw / "chromium_headless_shell-1/chrome-headless-shell-linux64/chrome-headless-shell"
@@ -86,7 +86,7 @@ def test_navigateurs_de_l_hote_d_outils(depot, tmp_path):
 
 # Sous sudo hors d'un compte par service (compte unique), les navigateurs du propriétaire du dépôt, jamais le cache de root.
 def test_navigateurs_sous_sudo_en_compte_unique(depot):
-    for d in ("browser-service/node_modules", "browser-service/dist"):
+    for d in ("services/browser/node_modules", "services/browser/dist"):
         (depot / d).mkdir(parents=True)
     corps = (CHECK + 'mode_installe() { echo unique; }; conf_json() { echo 200; }\n'
              '_navigateurs() { echo "/srv/navigateurs-de-$1"; }\ndoctor_navigateur_bac')

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** tests/frontend/reel/outils-reel-verify.mjs — tours à outils contre le core TS réel et ses familles en processus : segments entrelacés (conteneur « Travail de l'assistant », groupes, narration, final) en direct puis rechargés, effets mémoire (en cours, au passé, dépli, Annuler, Gérer la mémoire), puce Tâches (progression, repli, abandon, survie au rechargement) */
-// Recette : ELPIS_NODE_MODULES=…/browser-service/node_modules [ELPIS_CHROMIUM=/opt/pw-browsers/chromium] node tests/frontend/reel/outils-reel-verify.mjs
+// Recette : ELPIS_NODE_MODULES=…/services/browser/node_modules [ELPIS_CHROMIUM=/opt/pw-browsers/chromium] node tests/frontend/reel/outils-reel-verify.mjs
 import { demarrerCoreReel, lancerNavigateur, contexteConnecte, attendreMontage, verifications, Client, apparait } from '../lib/core-reel.mjs';
 
 const EN_STREAM = 'button[title="Arrêter la génération"]';

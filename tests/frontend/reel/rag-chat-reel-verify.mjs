@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** tests/frontend/reel/rag-chat-reel-verify.mjs — RAG dans le chat contre le core TS réel (faux embeddings, faux Qdrant) : « Discuter avec » active la collection en pastille, tour avec appel rag_search, bloc <rag_context> et passages numérotés reçus par le moteur, sources enregistrées présentes après rechargement, croix qui coupe le RAG */
-// Recette : ELPIS_NODE_MODULES=…/browser-service/node_modules [ELPIS_CHROMIUM=/opt/pw-browsers/chromium] node tests/frontend/reel/rag-chat-reel-verify.mjs
+// Recette : ELPIS_NODE_MODULES=…/services/browser/node_modules [ELPIS_CHROMIUM=/opt/pw-browsers/chromium] node tests/frontend/reel/rag-chat-reel-verify.mjs
 import http from 'node:http';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';

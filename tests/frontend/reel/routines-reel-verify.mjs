@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** tests/frontend/reel/routines-reel-verify.mjs — routines contre le core TS réel : création par le formulaire, relue après rechargement, pause et reprise, renommage, suppression confirmée */
-// Recette : ELPIS_NODE_MODULES=…/browser-service/node_modules [ELPIS_CHROMIUM=/opt/pw-browsers/chromium] node tests/frontend/reel/routines-reel-verify.mjs
+// Recette : ELPIS_NODE_MODULES=…/services/browser/node_modules [ELPIS_CHROMIUM=/opt/pw-browsers/chromium] node tests/frontend/reel/routines-reel-verify.mjs
 import {
   demarrerCoreReel,
   lancerNavigateur,

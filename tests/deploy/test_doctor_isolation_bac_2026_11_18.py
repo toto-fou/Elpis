@@ -27,9 +27,9 @@ def _fonction() -> str:
 def _jouer(tmp_path: Path, *, demarrage=True, config=None, secu="name=seccomp", reseau=CONFORME, version="27.1.1",
            swap="true", docker_ko=False):
     racine = tmp_path / "racine"
-    (racine / "sandbox-agent").mkdir(parents=True, exist_ok=True)
+    (racine / "services/sandbox-agent").mkdir(parents=True, exist_ok=True)
     if demarrage:
-        (racine / "sandbox-agent/demarrage.sh").write_text("#!/bin/sh\n", encoding="utf-8")
+        (racine / "services/sandbox-agent/demarrage.sh").write_text("#!/bin/sh\n", encoding="utf-8")
     if config is not None:
         (racine / "config.json").write_text(config if isinstance(config, str) else json.dumps(config), encoding="utf-8")
     faux = tmp_path / "bin"

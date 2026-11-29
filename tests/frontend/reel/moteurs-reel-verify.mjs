@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** tests/frontend/reel/moteurs-reel-verify.mjs — vLLM 0.31.0 et SGLang 0.5.21 en moteur par défaut, contre le core TS réel : réflexion offerte, bloc Réflexion en direct puis après rechargement (avec parseur, et `</think>` orphelin sans parseur), réflexion coupée, effort envoyé au moteur (menu du modèle et panneau « Génération ») */
-// Recette : ELPIS_NODE_MODULES=…/browser-service/node_modules [ELPIS_CHROMIUM=/opt/pw-browsers/chromium] node tests/frontend/reel/moteurs-reel-verify.mjs
+// Recette : ELPIS_NODE_MODULES=…/services/browser/node_modules [ELPIS_CHROMIUM=/opt/pw-browsers/chromium] node tests/frontend/reel/moteurs-reel-verify.mjs
 import { demarrerCoreReel, lancerNavigateur, contexteConnecte, attendreMontage, verifications, Client } from '../lib/core-reel.mjs';
 
 const EN_STREAM = 'button[title="Arrêter la génération"]';

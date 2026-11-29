@@ -24,8 +24,8 @@ npm ci          # Node ≥ 24 (.nvmrc): TypeScript development tools
 | the agent loop | `apps/core/src/loop/` (orchestrator, LLM turn, tool execution) |
 | the flow of a chat turn | `apps/core/src/chat/routes.ts`, `chat-controle.ts` and `apps/core/src/turn/` (admission, execution, recording, NDJSON) |
 | the context, the scheduling | `apps/core/src/context/`, `apps/core/src/llm/scheduler/` |
-| an agent tool | native family: `apps/toolhost/src/mcp/` (+ `packages/mcp-tools`); Office family: `apps/toolhost/src/mcp/office/` (host, files and conversions) and the Python engine `office/elpis_office/` |
-| an operation on a sandbox's files | host side: `packages/sandbox`, `apps/toolhost/src/files/`; inside the container: the agent `sandbox-agent/server.py` (`/v1` API); never direct host access |
+| an agent tool | native family: `apps/toolhost/src/mcp/` (+ `packages/mcp-tools`); Office family: `apps/toolhost/src/mcp/office/` (host, files and conversions) and the Python engine `services/office/elpis_office/` |
+| an operation on a sandbox's files | host side: `packages/sandbox`, `apps/toolhost/src/files/`; inside the container: the agent `services/sandbox-agent/server.py` (`/v1` API); never direct host access |
 | a sandbox's Git | `apps/toolhost/src/files/git.ts` (through the agent), `relais-git.ts` (network), routes `apps/toolhost/src/git/` |
 | the database | `packages/db/` (schema, migrations, dialects) |
 | the interface | `frontend/src/`: `features/<domain>/` (TS logic), `components/<domain>/` (Vue SFCs), `entries/` (entry points), `app/root/`; styles `frontend/css/`, images `frontend/assets/` |
@@ -45,7 +45,7 @@ tests. Before opening one, run:
 
 ```bash
 npm ci
-npm ci --prefix browser-service   # the browser service's own dependencies
+npm ci --prefix services/browser   # the browser service's own dependencies
 npm run typecheck   # tsc and vue-tsc
 npm run lint        # ESLint (fixing a violation listed in eslint-suppressions.json requires npm run lint:prune)
 npm run build       # core, tool host, browser service and frontend

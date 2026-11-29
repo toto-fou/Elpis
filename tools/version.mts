@@ -112,7 +112,7 @@ export function internalProblems(root: string): string[] {
       .filter((e) => e.isDirectory())
       .map((e) => `${d}/${e.name}`),
   );
-  const found = [...dirs, "apps/frontend"]
+  const found = dirs
     .filter((d) => existsSync(join(root, d, "package.json")))
     .map(
       (d) =>

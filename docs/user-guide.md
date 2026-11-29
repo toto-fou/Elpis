@@ -1069,7 +1069,7 @@ Each account has an isolated, persistent sandbox. Your working folder there is `
 - **A disk quota applies**; the editor's gauge shows it.
 - **An inactive sandbox is stopped automatically** and restarts on your next action. Your files do not move.
 
-Paramètres › **Outils et données** (Tools and data) › **Sandbox** shows the state of the sandbox, its consumption, its limits and the **Réseau** (Network) profile. **Redémarrer** (Restart) restarts it. **Détruire** (Destroy) deletes it without touching your working folder: it will be recreated at next use. **Vider** (Empty), at the bottom of the page, permanently deletes all your files; your skills and your memory are not affected.
+Paramètres › **Outils et données** (Tools and data) › **Sandbox** shows the state of the sandbox, what its **Réseau** (Network) profile lets it reach (sites, Git repositories, ports), the disk space used and your snapshots; the trash icon of a snapshot deletes it, and you create or restore snapshots in the code editor. **Redémarrer** (Restart) starts the sandbox again from scratch: running programs stop, your files stay. **Vider** (Empty) permanently deletes all your files; your skills and your memory are not affected.
 
 ## The terminal
 <!-- aide: terminal -->

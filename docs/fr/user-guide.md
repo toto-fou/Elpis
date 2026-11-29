@@ -1069,7 +1069,7 @@ Chaque compte dispose d'une sandbox isolée et persistante. Votre dossier de tra
 - **Un quota disque s'applique** ; la jauge de l'éditeur le montre.
 - **Une sandbox inactive est arrêtée automatiquement** et redémarre à votre prochaine action. Vos fichiers ne bougent pas.
 
-Paramètres › **Avancé** › **Sandbox** montre l'état de la sandbox, sa consommation, ses limites et le profil **Réseau**. **Redémarrer** la relance. **Détruire** la supprime sans toucher à votre dossier de travail : elle sera recréée au prochain usage. **Vider**, en bas de la page, supprime définitivement tous vos fichiers ; vos skills et votre mémoire ne sont pas concernés.
+Paramètres › **Outils et données** › **Sandbox** montre l'état de la sandbox, ce que son profil **Réseau** lui permet d'atteindre (sites, dépôts Git, ports), l'espace utilisé et vos snapshots ; la corbeille d'un snapshot le supprime, et vous créez ou restaurez les snapshots dans l'éditeur de code. **Redémarrer** repart d'une sandbox neuve : les programmes en cours s'arrêtent, vos fichiers restent. **Vider** supprime définitivement tous vos fichiers ; vos skills et votre mémoire ne sont pas concernés.
 
 ## Le terminal
 <!-- aide: terminal -->

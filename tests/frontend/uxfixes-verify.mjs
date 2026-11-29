@@ -398,8 +398,16 @@ try {
     const dlg = page.locator('div[aria-label="Paramètres"]');
     ok('sandbox : chemin serveur du dossier NON affiché',
        !(await dlg.getByText('/home/alice/sandbox').first().isVisible().catch(() => false)));
-    ok('sandbox : container arrêté affiché (nom mono)',
-       await dlg.getByText('elpis-sb-alice').first().isVisible().catch(() => false));
+    ok('sandbox : container arrêté affiché, sans son nom technique',
+       await dlg.getByText('Arrêtée', { exact: true }).first().isVisible().catch(() => false)
+       && !(await dlg.getByText('elpis-sb-alice').first().isVisible().catch(() => false)));
+    // Relire l'onglet : la rangée de statut n'a plus de bouton Actualiser, on repasse par le rail.
+    const relireSandbox = async () => {
+        await dlg.locator('aside button:has-text("Chat")').first().click();
+        await page.waitForTimeout(200);
+        await page.locator('aside button:has-text("Sandbox"):visible').first().click();
+        await page.waitForTimeout(400);
+    };
     // ⚠ `has-text()` matche en sous-chaîne ET sans tenir compte de la casse :
     // « Redémarrer » y répondrait. Rôle + nom exact, sinon le test ment.
     const btnDemarrer = dlg.getByRole('button', { name: 'Démarrer', exact: true });
@@ -422,22 +430,31 @@ try {
        && await netOpts.count() === 3);
     ok('sandbox : profil actif marqué aria-selected',
        (await netOpts.nth(0).getAttribute('aria-selected').catch(() => '')) === 'true');
-    ok('sandbox : chaque option dit ce qu\'elle implique',
-       (await netOpts.nth(0).innerText().catch(() => '')).includes('Aucun accès réseau sortant.')
-       && (await netOpts.nth(1).innerText().catch(() => '')).includes('Accès réseau complet.'));
+    ok('sandbox : chaque option dit ce qu\'elle ouvre',
+       (await netOpts.nth(0).innerText().catch(() => '')).includes('Aucun accès à Internet')
+       && (await netOpts.nth(1).innerText().catch(() => '')).includes('Tout Internet')
+       && (await netOpts.nth(2).innerText().catch(() => '')).includes('2 sites, 1 adresse du réseau interne · HTTPS'));
     // Échap referme et rend le focus au déclencheur (contrat clavier).
     await page.keyboard.press('Escape');
     await page.waitForTimeout(250);
     ok('sandbox : Échap referme le menu',
        await dlg.locator('[data-net-menu] [role="listbox"]').count() === 0);
-    ok('sandbox : détail du profil sélectionné affiché',
-       await dlg.getByText('Aucun accès réseau sortant.').first().isVisible().catch(() => false));
-    // Les faits techniques sont VISIBLES d'emblée : plus de dépliant.
-    ok('sandbox : image et limites visibles sans geste',
-       await dlg.getByText('RAM max').first().isVisible().catch(() => false)
-       && await dlg.getByText('elpis/sandbox:1.5.0').first().isVisible().catch(() => false));
-    ok('sandbox : rafraîchir présent sur la rangée de statut',
-       await dlg.getByLabel('Rafraîchir l\'état de la sandbox').first().isVisible().catch(() => false));
+    ok('sandbox : accès du profil sélectionné affichés (Internet bloqué, Git)',
+       await dlg.getByText('Git : tous les dépôts').first().isVisible().catch(() => false));
+    ok('sandbox : ni image, ni limites, ni actualiser',
+       !(await dlg.getByText('RAM max').first().isVisible().catch(() => false))
+       && !(await dlg.getByText('elpis/sandbox:1.5.0').first().isVisible().catch(() => false))
+       && await dlg.getByLabel('Rafraîchir l\'état de la sandbox').count() === 0);
+    ok('sandbox : espace en Go avec ce qui reste libre',
+       await dlg.getByText(/1,2 Go sur 5 Go/).first().isVisible().catch(() => false)
+       && await dlg.locator('[role="meter"]').count() === 1);
+    ok('sandbox : 3 snapshots sur 4, puis un bouton pour le dernier',
+       await dlg.getByText('Premier jet').count() === 0
+       && await dlg.getByRole('button', { name: 'Voir l\'autre snapshot' }).count() === 1);
+    await dlg.getByRole('button', { name: 'Voir l\'autre snapshot' }).click();
+    await page.waitForTimeout(150);
+    ok('sandbox : le bouton déplie le 4e snapshot',
+       await dlg.getByText('Premier jet').first().isVisible().catch(() => false));
     // ⚠ Cibler les DIV seulement : un <button> ou un popover flottant porte
     // légitimement fond + bordure (c'est un contrôle, pas un conteneur de
     // contenu). L'interdit vise la carte imbriquée, pas la géométrie.
@@ -451,7 +468,7 @@ try {
     await dlg.getByRole('button', { name: 'Démarrer', exact: true }).first().click();
     await page.waitForTimeout(250);
     ok('sandbox : confirmation adaptée au DÉMARRAGE (et non « redémarrer »)',
-       await page.locator('#app').getByText('Démarrer votre container ?').first().isVisible().catch(() => false));
+       await page.locator('#app').getByText('Démarrer la sandbox ?').first().isVisible().catch(() => false));
     // ⚠ Les DEUX boutons s'appellent « Démarrer » (celui de la rangée et
     //    celui de la confirmation) : il faut viser la boîte de confirmation,
     //    sinon Playwright clique celui du fond, bloqué par le voile.
@@ -461,8 +478,8 @@ try {
     await bar.first().waitFor({ state: 'visible', timeout: 4000 }).catch(() => {});
     ok('sandbox : barre de progression au démarrage',
        await bar.count() > 0);
-    ok('sandbox : étapes annoncées pendant le démarrage',
-       /Étape \d+ sur \d+/.test(await dlg.innerText().catch(() => '')));
+    ok('sandbox : démarrage sans compteur d\'étapes ni pourcentage',
+       !/Étape \d+ sur \d+|\d+ %/.test(await dlg.innerText().catch(() => '')));
     // Laisser la transition finir avant la suite (elle masque tout le bloc).
     await bar.first().waitFor({ state: 'detached', timeout: 10000 }).catch(() => {});
     await page.waitForTimeout(400);
@@ -471,22 +488,20 @@ try {
     //    plus d'interface (consommation live + Redémarrer/Détruire). Il
     //    n'avait aucune couverture avant la refonte 2026-08-30.
     await page.evaluate(() => fetch('/mock/sandbox-running'));
-    await dlg.getByLabel("Rafraîchir l'état de la sandbox").first().click();
-    await page.waitForTimeout(400);
-    ok('sandbox actif : état « Actif »',
-       await dlg.getByText('Actif', { exact: true }).first().isVisible().catch(() => false));
-    ok('sandbox actif : consommation live (CPU/RAM/PIDs)',
-       await dlg.getByText('186 Mo').first().isVisible().catch(() => false)
-       && await dlg.getByText('2,4 %').first().isVisible().catch(() => false));
-    ok('sandbox actif : actions Redémarrer + Détruire',
-       await dlg.getByRole('button', { name: 'Redémarrer', exact: true }).count() === 1
-       && await dlg.getByRole('button', { name: 'Détruire', exact: true }).count() === 1);
+    await relireSandbox();
+    ok('sandbox actif : état « Prête »',
+       await dlg.getByText('Prête', { exact: true }).first().isVisible().catch(() => false));
+    ok('sandbox actif : plus de consommation CPU/RAM/PIDs',
+       !(await dlg.getByText('186 Mo').first().isVisible().catch(() => false))
+       && !(await dlg.getByText('2,4 %').first().isVisible().catch(() => false)));
+    ok('sandbox actif : Redémarrer actif, plus de Détruire',
+       await dlg.getByRole('button', { name: 'Redémarrer', exact: true }).isEnabled().catch(() => false)
+       && await dlg.getByRole('button', { name: 'Détruire', exact: true }).count() === 0);
     ok('sandbox actif : plus de bouton Démarrer',
        await dlg.getByRole('button', { name: 'Démarrer', exact: true }).count() === 0);
     await page.screenshot({ path: path.join(SHOTS, 'sandbox-tab-actif.png') });
     await page.evaluate(() => fetch('/mock/sandbox-running'));   // remet l'état initial
-    await dlg.getByLabel("Rafraîchir l'état de la sandbox").first().click();
-    await page.waitForTimeout(400);
+    await relireSandbox();
     // La sandbox est TOUJOURS persistante (réglage « éphémère » retiré
     // 2026-08-30) : repartir propre se fait à la demande, par un instantané
     // puis « Vider le dossier de travail » ci-dessous.
@@ -503,15 +518,13 @@ try {
        !(await netTrigger.isDisabled().catch(() => true))
        && !(await dlg.getByText('Imposé').first().isVisible().catch(() => false)));
     await page.evaluate(() => fetch('/mock/lock-profile'));
-    await dlg.getByLabel('Rafraîchir l\'état de la sandbox').first().click();
-    await page.waitForTimeout(400);
+    await relireSandbox();
     ok('sandbox : profil imposé → sélecteur verrouillé',
        await netTrigger.isDisabled().catch(() => false));
     ok('sandbox : profil imposé → mention « Imposé »',
        await dlg.getByText('Imposé').first().isVisible().catch(() => false));
     await page.evaluate(() => fetch('/mock/lock-profile'));   // remet l'état initial
-    await dlg.getByLabel('Rafraîchir l\'état de la sandbox').first().click();
-    await page.waitForTimeout(400);
+    await relireSandbox();
     // …l'action vit désormais dans l'onglet Chat (action chat, pas sandbox).
     await dlg.locator('aside button:has-text("Chat")').first().click();
     await page.waitForTimeout(300);

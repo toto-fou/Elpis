@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/test/settings/sandbox.test.ts — Paramètres › Sandbox : état lu par le contrat de `/api/sandbox/me`, réponse hors contrat ignorée et journalisée, amorce en erreur rendue en toast avec ses journaux. */
+/** apps/frontend/test/settings/sandbox.test.ts — Settings › Sandbox: state read through the `/api/sandbox/me` contract, generic failure text, disk space and snapshots of the tab. */
 import { schemaReponseBacMoi, schemaReponseChoixBac, schemaSessionTerminal } from "@elpis/contracts";
 import { computed, nextTick, ref, watch } from "vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -7,6 +7,25 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { creerSandbox } from "../../src/features/settings/sandbox";
 import { journal } from "../../src/platform/journal";
 import { bacMoi, json, sessionTerminal } from "../aides";
+
+const FAILURE_TEXT = "Échec. Réessayez, ou demandez à votre administrateur.";
+const SNAPSHOT = {
+  id: "s1",
+  name: "Avant refonte",
+  ts: 1_780_000_000,
+  duration_sec: 1,
+  file_count: 3,
+  src_bytes: 10,
+  archive_bytes: 2048,
+};
+const QUOTA = {
+  used_mb: 1200,
+  quota_mb: 5120,
+  pct: 23.4,
+  used_bytes: 1_258_291_200,
+  quota_bytes: 5_368_709_120,
+  remaining_bytes: 4_110_417_920,
+};
 
 const CHOIX_EN_ERREUR = {
   ok: true,
@@ -65,21 +84,78 @@ describe("reglages/sandbox", () => {
     await sb.loadSandboxState();
     expect(sb.sandboxState.value.effective_mode).toBe("folder");
     expect(sb.sandboxState.value.container).toBeNull();
+    expect(sb.sandboxStatus.value.label).toBe("Indisponible");
     expect(avertir).toHaveBeenCalledTimes(1);
     await sb.loadSandboxState({ silent: true });
     expect(avertir).toHaveBeenCalledTimes(1);
   });
 
-  it("une amorce en erreur devient un toast et garde les journaux du conteneur", async () => {
+  it("a failed bootstrap shows the generic text and logs its cause", async () => {
     vi.useFakeTimers();
+    const avertir = vi.spyOn(journal, "avertir").mockImplementation(() => undefined);
     const { sb, toasts, appels } = monter((url, init) =>
       init?.method === "POST" ? json(CHOIX_EN_ERREUR) : json(bacMoi({ exists: false, running: false })),
     );
     const fin = sb.changeSandboxMode();
-    await vi.advanceTimersByTimeAsync(9000);
+    await vi.advanceTimersByTimeAsync(3000);
     await fin;
-    expect(toasts).toEqual(["Échec : boum"]);
-    expect(sb.transitionState.value.containerLogs).toBe("trace du conteneur");
+    expect(toasts).toEqual([FAILURE_TEXT]);
+    expect(avertir).toHaveBeenCalledWith("[sandbox] transition failed:", new Error("boum"));
     expect(appels.slice(0, 2)).toEqual(["POST /api/sandbox/me", "GET /api/sandbox/me"]);
+  });
+
+  it("an unreachable daemon reads Indisponible, without the server detail", async () => {
+    const { sb } = monter(() =>
+      json({ ...bacMoi(), daemon_ok: false, daemon_info: "Cannot connect to the Docker daemon" }),
+    );
+    await sb.loadSandboxState();
+    expect(sb.sandboxStatus.value).toEqual({
+      tone: "danger",
+      label: "Indisponible",
+      detail: "Demandez à votre administrateur.",
+      action: null,
+    });
+  });
+
+  it("the tab loads the state, the disk space and the snapshots", async () => {
+    const { sb, appels } = monter((url) =>
+      url === "/api/sandbox/quota"
+        ? json(QUOTA)
+        : url === "/api/sandbox/snapshots"
+          ? json({ items: [SNAPSHOT], max: 10, last_restore_incomplete: null })
+          : json(bacMoi()),
+    );
+    await sb.loadSandboxTab();
+    expect(appels.sort()).toEqual([
+      "GET /api/sandbox/me",
+      "GET /api/sandbox/quota",
+      "GET /api/sandbox/snapshots",
+    ]);
+    expect(sb.sandboxSpace.value?.quota_mb).toBe(5120);
+    expect(sb.sandboxSnapshots.value?.map((x) => x.id)).toEqual(["s1"]);
+    expect(sb.sandboxSnapshotsMax.value).toBe(10);
+  });
+
+  it("an off-contract space or snapshot answer hides its row and is logged", async () => {
+    const avertir = vi.spyOn(journal, "avertir").mockImplementation(() => undefined);
+    const { sb } = monter((url) => (url === "/api/sandbox/me" ? json(bacMoi()) : json({})));
+    await sb.loadSandboxTab();
+    expect(sb.sandboxSpace.value).toBeNull();
+    expect(sb.sandboxSnapshots.value).toBeNull();
+    expect(avertir).toHaveBeenCalledTimes(2);
+  });
+
+  it("deleting a snapshot asks first, then reloads the list", async () => {
+    const { sb, toasts, appels } = monter((url, init) =>
+      init?.method === "DELETE"
+        ? json({ ok: true, id: "s1" })
+        : url === "/api/sandbox/quota"
+          ? json(QUOTA)
+          : json({ items: [], max: 10, last_restore_incomplete: null }),
+    );
+    await sb.deleteSandboxSnapshot(SNAPSHOT);
+    expect(appels[0]).toBe("DELETE /api/sandbox/snapshots/s1");
+    expect(toasts).toEqual(["Snapshot supprimé."]);
+    expect(sb.sandboxSnapshots.value).toEqual([]);
   });
 });

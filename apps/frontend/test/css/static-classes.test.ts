@@ -31,7 +31,7 @@ const COLOR_PREFIXES = [
 const LITERAL_TABLES: readonly [string, string][] = [
   ["KV_TONES", "src/features/chat/models/modeles.ts"],
   ["MCP_CAT_STYLES", "src/features/chat/core/formats.ts"],
-  ["SANDBOX_TONES", "src/features/settings/sandbox.ts"],
+  ["STATUS_DOTS", "src/features/settings/sandbox.ts"],
   ["HEADER_ICON", "src/features/chat/composer/slash.ts"],
 ];
 // Light shades only: beyond, the colour is already dark.
@@ -83,7 +83,7 @@ describe("no Tailwind class composed on the fly", () => {
     }
     expect(
       offenders,
-      "the sheet is precompiled: write the class out in full (KV_TONES, MCP_CAT_STYLES, SANDBOX_TONES)",
+      "the sheet is precompiled: write the class out in full (KV_TONES, MCP_CAT_STYLES, STATUS_DOTS)",
     ).toEqual([]);
   });
 

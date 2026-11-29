@@ -258,6 +258,11 @@ http.createServer(async (req, res) => {
         if (url === '/mock/lock-profile') { netProfileLocked = !netProfileLocked; return json(res, { locked: netProfileLocked }); }
         if (url === '/mock/sandbox-running') { sandboxRunning = !sandboxRunning; return json(res, { running: sandboxRunning }); }
         if (url === '/api/sandbox/me' && m === 'POST') return json(res, bac.choix());
+        if (url === '/api/sandbox/quota') return json(res, { used_mb: 1229, quota_mb: 5120, pct: 24, used_bytes: 1288490188, quota_bytes: 5368709120, remaining_bytes: 4080218932 });
+        if (url === '/api/sandbox/snapshots') return json(res, { max: 10, last_restore_incomplete: null, items: [
+            ['s4', 'Avant refonte du site', 1780500000], ['s3', 'Version qui marche', 1780400000],
+            ['s2', 'Avant mise à jour des paquets', 1780300000], ['s1', 'Premier jet', 1780200000],
+        ].map(([id, name, ts]) => ({ id, name, ts, duration_sec: 2, file_count: 120, src_bytes: 40000000, archive_bytes: 12000000 })) });
         if (url === '/api/sandbox/me') return json(res, bac.moi(
             { exists: true, running: sandboxRunning, container_name: 'elpis-sb-alice' },
             {
@@ -266,7 +271,7 @@ http.createServer(async (req, res) => {
                 network_profiles: [
                     bac.profil('isolated', 'Isolé', 'none', { description: 'Aucun accès réseau sortant.' }),
                     bac.profil('open', 'Ouvert', 'bridge'),
-                    bac.profil('lan', 'LAN', 'allowlist_ip', { ips: ['10.20.0.0/24'] }),
+                    bac.profil('lan', 'LAN', 'allowlist_ip', { ips: ['10.20.0.0/24'], domains: ['github.com', 'pypi.org'], ports: [443] }),
                 ],
                 network_profile_locked: netProfileLocked,
             },

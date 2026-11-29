@@ -1,0 +1,143 @@
+// SPDX-License-Identifier: MIT
+/** packages/browser/src/mode.ts — service navigateur d'un compte, dans son bac (socket de `<P>/.elpis-agent`, jeton du bac), et la requête qui le joint. */
+import { closeSync, constants, fstatSync, openSync, readdirSync, readFileSync } from "node:fs";
+
+import { NOMS_HOTE } from "@elpis/sandbox";
+import { isErrno, warnThrottled } from "@elpis/common";
+import { config, pyJoin, racineDepot, safeSandboxName } from "@elpis/config";
+import { O_PATH } from "@elpis/security";
+import { Agent, request } from "undici";
+
+import { warnNameOnly } from "./trace";
+
+const O_CLOEXEC = 0o2000000;
+/** Dossier de l'agent dans `<P>` (`AGENT_RUN_DIR` de @elpis/sandbox), monté sur /run/elpis. */
+const DOSSIER_AGENT = ".elpis-agent";
+/** Sous-dossier des jetons dans le dossier d'exécution de l'hôte d'outils. */
+const DOSSIER_JETONS = "navigateur";
+
+/** Dossier des jetons du navigateur des bacs, privé à l'hôte d'outils (0700) : `RUNTIME_DIRECTORY` (son unité systemd), sinon `<racine>/user_db/run` ; jamais dans `<P>`. */
+export function dossierJetonsNavigateur(): string {
+  const run = (process.env["RUNTIME_DIRECTORY"] ?? "").split(":")[0] ?? "";
+  return pyJoin(run !== "" ? run : pyJoin(pyJoin(racineDepot(), "user_db"), "run"), DOSSIER_JETONS);
+}
+
+/** Bornes des lectures au service d'un bac (le bac est hostile) ; réglables par les tests. */
+export const reglagesServiceBac = {
+  /** Octets d'une réponse du service du bac lus au plus (captures et PDF compris) ; au-delà, la requête échoue. */
+  reponseMax: 64 * 1024 * 1024,
+};
+
+/** Service navigateur d'un compte, dans son bac : socket unix sur l'hôte et jeton du bac. */
+export interface ServiceNavigateur {
+  readonly socket: string;
+  readonly jeton: string;
+}
+
+/** Chemins sur l'hôte du navigateur d'un compte : `<P>` (`<SANDBOX_DIR>/<nom sûr>`), socket du service, socket du relais, certificat, jetons du service et du relais (dossier d'exécution de l'hôte). */
+export function cheminsNavigateurBac(username: string): {
+  dossier: string;
+  socket: string;
+  relais: string;
+  ca: string;
+  jeton: string;
+  jetonRelais: string;
+} {
+  const dossier = pyJoin(config.SANDBOX_DIR, safeSandboxName(username));
+  const run = pyJoin(dossier, DOSSIER_AGENT);
+  return {
+    dossier,
+    socket: pyJoin(run, NOMS_HOTE.socket),
+    relais: pyJoin(run, NOMS_HOTE.relais),
+    ca: pyJoin(run, NOMS_HOTE.ca),
+    jeton: pyJoin(dossierJetonsNavigateur(), `${safeSandboxName(username)}.service.token`),
+    jetonRelais: pyJoin(dossierJetonsNavigateur(), `${safeSandboxName(username)}.relay.token`),
+  };
+}
+
+/** Jeton lu dans un fichier de l'hôte (première ligne), `""` s'il manque. */
+export function jetonDuBac(chemin: string): string {
+  try {
+    return (readFileSync(chemin, "utf8").split("\n")[0] ?? "").trim();
+  } catch (e) {
+    if (!isErrno(e, "ENOENT")) warnNameOnly("[browser] relay token file unreadable", e);
+    return "";
+  }
+}
+
+/** LE résolveur : service navigateur du bac du compte `username` ; ne démarre rien. */
+export function serviceNavigateur(username: string): ServiceNavigateur {
+  const c = cheminsNavigateurBac(username);
+  return { socket: c.socket, jeton: jetonDuBac(c.jeton) };
+}
+
+/** Services des bacs dont le jeton existe (service lancé par l'hôte d'outils en marche) : un par dossier de `SANDBOX_DIR`, nom sûr d'un compte. */
+export function servicesDesBacs(): ServiceNavigateur[] {
+  let noms: string[];
+  try {
+    noms = readdirSync(config.SANDBOX_DIR, { withFileTypes: true })
+      .filter((d) => d.isDirectory())
+      .map((d) => d.name);
+  } catch (e) {
+    if (!isErrno(e, "ENOENT")) warnThrottled("[browser] sandbox folder not listed", e);
+    return [];
+  }
+  return noms.map(serviceNavigateur).filter((s) => s.jeton !== "");
+}
+
+/** En-têtes d'appel d'un service : `authorization` quand il a un jeton. */
+function enTetesDuService(s: ServiceNavigateur, autres: Record<string, string> = {}): Record<string, string> {
+  return s.jeton ? { ...autres, authorization: `Bearer ${s.jeton}` } : { ...autres };
+}
+
+export interface OptionsRequeteService {
+  readonly methode?: string;
+  readonly entetes?: Record<string, string>;
+  readonly corps?: string | Buffer;
+  readonly delaiMs: number;
+  readonly signal?: AbortSignal;
+}
+
+/** Socket du bac saisi sans suivre de lien et vérifié (le bac écrit dans ce dossier) : descripteur à fermer ; erreur `ENOENT`/`ENOTSOCK` sinon. */
+function saisirSocket(chemin: string): number {
+  const fd = openSync(chemin, O_PATH | constants.O_NOFOLLOW | O_CLOEXEC);
+  let ok: boolean;
+  try {
+    ok = fstatSync(fd).isSocket();
+  } catch {
+    ok = false;
+  }
+  if (!ok) {
+    closeSync(fd);
+    throw Object.assign(new Error(`${chemin}: not a socket`), { code: "ENOTSOCK" });
+  }
+  return fd;
+}
+
+/** Requête au service d'un compte (`chemin` avec sa requête) : statut et corps ; les échecs de transport lèvent comme undici (codes `E…`, `UND_ERR_*`). */
+export async function requeteService(
+  s: ServiceNavigateur,
+  chemin: string,
+  o: OptionsRequeteService,
+): Promise<{ statut: number; corps: Buffer }> {
+  const options = {
+    method: (o.methode ?? "GET") as "GET",
+    headers: enTetesDuService(s, o.entetes ?? {}),
+    body: o.corps,
+    headersTimeout: o.delaiMs,
+    bodyTimeout: o.delaiMs,
+    ...(o.signal ? { signal: o.signal } : {}),
+  };
+  const fd = saisirSocket(s.socket);
+  const agent = new Agent({
+    connect: { socketPath: `/proc/self/fd/${fd}`, timeout: 5_000 },
+    maxResponseSize: reglagesServiceBac.reponseMax,
+  });
+  try {
+    const r = await request(`http://browser${chemin}`, { ...options, dispatcher: agent });
+    return { statut: r.statusCode, corps: Buffer.from(await r.body.arrayBuffer()) };
+  } finally {
+    await agent.close().catch((e: unknown) => warnThrottled("[browser] service connection not closed", e));
+    closeSync(fd);
+  }
+}

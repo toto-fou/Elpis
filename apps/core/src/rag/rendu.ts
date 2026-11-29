@@ -3,7 +3,7 @@
 import { Agent, request } from "undici";
 import type { Dispatcher } from "undici";
 
-import { rstripPy } from "@elpis/commun";
+import { rstripPy } from "@elpis/common";
 
 import { getServiceToken, getServiceUrl } from "./client";
 import { isolationIndisponible } from "./extracteur";

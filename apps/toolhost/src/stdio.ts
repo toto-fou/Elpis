@@ -2,9 +2,9 @@
 /** apps/toolhost/src/stdio.ts — `main.mjs --stdio --families <f>` : familles natives servies sur stdio comme `python -m toolhost --stdio` (identité du `_meta`, aucun jeton, aucun port). */
 import type { Readable, Writable } from "node:stream";
 
-import { arreterReadinessCache, definirFabriqueAgent } from "@elpis/bac";
+import { arreterReadinessCache, definirFabriqueAgent } from "@elpis/sandbox";
 import { rechargerConfig } from "@elpis/config";
-import { AgentClient } from "@elpis/fichiers";
+import { AgentClient } from "./files";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { Agent } from "undici";
 

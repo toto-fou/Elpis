@@ -1,49 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** packages/mcp/src/index.ts — point d'entrée de @elpis/mcp : pool unique, manifeste, familles, serveurs des comptes, origines, délégation. */
-export {
-  APP_FAMILIES,
-  FAMILY_CATEGORY,
-  FAMILY_NAMES,
-  isFamilyName,
-  parseFamilies,
-  SANDBOX_FAMILIES,
-} from "./familles";
-export type { Avertir } from "./familles";
-export {
-  BUILTIN_SENTINEL,
-  builtinClientCfg,
-  builtinClientCfgs,
-  commandeStdioHote,
-  DEFAULT_TOOLHOST_NAME,
-  exportServers,
-  IDENTITY_META,
-  IDENTITY_TOKEN,
-  interpreteurPython,
-  load,
-  Manifest,
-  MANIFEST_VERSION,
-  manifestPath,
-  normalizeEntry,
-  oublierManifeste,
-  reglerEnvironnementManifeste,
-  reload,
-  resolveExternalCfg,
-  ROLE_APP,
-  ROLE_EXTERNAL,
-  ROLE_TOOLHOST,
-  schemaPath,
-  ServerEntry,
-  serviceUpstream,
-  stripMcpPath,
-  substitute,
-  toolhostEntry,
-  TYPE_HTTP,
-  TYPE_INPROCESS,
-  TYPE_SSE,
-  TYPE_STDIO,
-  validateRaw,
-} from "./manifeste";
-export type { ConfigMcp, RepliStdio } from "./manifeste";
+export * from "./familles";
+export * from "./manifeste";
+export type { HostDescriptor, Placement } from "./manifest-schema";
 export {
   appliquerSecretsPerso,
   AUTH_MODES,
@@ -61,7 +20,6 @@ export {
   headerNameOk,
   HTTP_TYPES,
   ID_PREFIX,
-  idSecretServeur,
   InvalidPair,
   listShared,
   MAX_PAIR_NAME,
@@ -107,26 +65,21 @@ export type {
   PartieSecrete,
   RepriseHeritee,
 } from "./serveurs";
+export * from "./coffre";
 export {
-  brancherCoffreMcp,
-  coffreMcp,
-  estVide,
-  SecretMcpIndisponible,
-  secretsVides,
-  serveurDePortee,
-} from "./coffre";
-export type {
-  ActeurMcp,
-  CacheSecretsMcp,
-  CoffreMcp,
-  ContexteSecretMcp,
-  MotifSecretMcp,
-  SecretsServeur,
-} from "./coffre";
-export { localServers } from "./registre-local";
-export { allowedOrigins, originAllowed } from "./origines";
-export { DELEGATION_TOKEN_PREFIX, delegationToken, verifyDelegation } from "./delegation";
-export type { ClientDelegue } from "./delegation";
+  entryKey,
+  idSecretServeur,
+  objectKey,
+  readStoredServer,
+  readStoredServers,
+  receivedEntryProblem,
+  splitStoredServers,
+  storedItems,
+  unreadablePlaceholder,
+} from "./stored-server-schema";
+export type { StoredItem, StoredServer } from "./stored-server-schema";
+export * from "./origines";
+export * from "./delegation";
 export {
   authFingerprint,
   CLEANUP_INTERVAL_SEC,
@@ -144,6 +97,7 @@ export {
   MCP_HANDSHAKE_TIMEOUT_S,
   McpFileSaturee,
   messageErreur,
+  metaText,
   nomErreur,
   PoolMcp,
 } from "./pool";
@@ -168,14 +122,9 @@ export {
   Verrou,
   VerrouAsyncio,
 } from "./concurrence";
-export {
-  brancherInvalidationPool,
-  invaliderMcp,
-  invaliderServeursPerso,
-  surInvalidationMcp,
-} from "./invalidation";
-export type { EvenementMcp, RappelInvalidation } from "./invalidation";
+export * from "./invalidation";
 export { brancherGardeUrl, brancherJournal, deConfiance, marquerConfiance } from "./ports";
-export { compilerSchema, erreursSchema, meilleureErreur } from "./schema-json";
-export type { Brouillon, ErreurSchema } from "./schema-json";
+export * from "./schema-json";
+export { toolCallResultSchema } from "./tool-result";
+export type { ToolCallResult } from "./tool-result";
 export type { FabriqueJournal, GardeUrl, Journal } from "./ports";

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import hmac
+import logging
 import os
 import re
 import select
@@ -18,6 +19,8 @@ from typing import Deque, List, Optional, Tuple
 # En fin de chemin : la bibliothèque standard d'abord (deploy/ revient au compte de l'application en cours d'installation).
 sys.path.append(str(Path(__file__).resolve().parent))
 import tui as T  # noqa: E402
+
+log = logging.getLogger("elpis.deploy")
 
 REPERE = re.compile(r"== ((?:(?!== ).)*) == \[([0-9a-f]{16})\]$")
 PLAN, ETAPE = re.compile(r"Étapes : (.*)"), re.compile(r"Étape : (.*)")
@@ -248,7 +251,8 @@ class Suivi:
         try:
             term = T.Terminal()
             term.__enter__()
-        except Exception:
+        except (T.TuiUnavailable, OSError, termios.error) as e:  # no usable terminal: lines are copied instead
+            log.debug("[suivi] no tracking screen: %s", e)
             self.secours = True
             return
         self.term, self.unicode, self.color = term, term.unicode, term.color
@@ -260,12 +264,12 @@ class Suivi:
             term, self.term = self.term, None
             try:
                 termios.tcflush(term.fd, termios.TCIFLUSH)
-            except Exception:
-                pass
+            except (OSError, termios.error) as e:  # best effort: typed keys stay in the buffer
+                log.debug("[suivi] keyboard buffer not flushed: %s", e)
             try:
                 term.__exit__(None, None, None)
-            except Exception:
-                pass
+            except (OSError, termios.error) as e:  # best effort: the terminal may already be gone
+                log.warning("[suivi] terminal not restored: %s", e)
 
     def dessiner(self) -> None:
         """Image complète, huit fois par seconde au plus (taille inconnue, 0×0 : 80×24) ; un dessin en panne rend la main à la copie."""
@@ -280,8 +284,9 @@ class Suivi:
             efface = "\x1b[2J" if self.term.resized else ""
             self.term.resized = False
             self.term.write(efface + "\x1b[H" + "\x1b[K\r\n".join(self.image(w, h)) + "\x1b[K\x1b[J")
-        except Exception:
+        except Exception as e:  # noqa: BLE001 — any drawing bug hands over to plain copy, never blocks the install
             self.en_texte()
+            log.warning("[suivi] drawing failed, copying lines instead: %s: %s", type(e).__name__, e)
             self.sortie(b"\n".join(list(self.lignes)[-30:]) + b"\n")
         self.dessin, self.sale = maintenant, False
 

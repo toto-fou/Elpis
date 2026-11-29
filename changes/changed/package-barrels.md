@@ -1,0 +1,1 @@
+- Package entry points (`index.ts`) re-export whole modules with `export *` instead of listing every name, so adding a public export no longer needs an edit there; the exported names of each package are unchanged.

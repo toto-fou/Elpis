@@ -1,0 +1,606 @@
+/* ================================================================
+ *  ZONE MÉTRIQUES  (.adm-seg / .adm-kpi / .adm-pop / .adm-table…)
+ * ================================================================
+ *  Tout passe par les tokens (skins et mode sombre compris) ; seule la
+ *  sémantique de statut (danger) garde ses variables dédiées.
+ * ================================================================ */
+
+/* Bouton secondaire (barre d'outils, actions de ligne) : même gabarit que
+   .adm-btn, avec un contour. Famille UNIQUE de la console : principal (accent, un par écran),
+   secondaire (.adm-tool),
+   discret (--quiet), icône (--icon), danger, attention. */
+.adm-tool {
+    background: var(--surface);
+    border-color: var(--border);
+    color: var(--text-700);
+}
+.adm-tool:hover:not(:disabled) { background: var(--surface-2); color: var(--text-900); }
+.adm-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.adm-btn--primary:disabled { opacity: 1; }
+.adm-btn--icon-danger:hover:not(:disabled),
+.adm-btn--danger-quiet:hover:not(:disabled) { background: var(--danger-surface); color: var(--danger-text); }
+.adm-btn--warn { background: var(--surface); border-color: var(--warn-border); color: var(--warn-text-strong); }
+.adm-btn--warn:hover:not(:disabled) { background: var(--warn-surface); }
+.adm-btn--danger { color: var(--danger-text); border-color: var(--danger-border); }
+.adm-btn--danger:hover:not(:disabled) { background: var(--danger-surface); }
+
+/* Segmenté (fenêtre d'observation). */
+.adm-seg {
+    display: inline-flex;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+}
+.adm-seg__btn {
+    padding: 0.375rem 0.75rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--text-600);
+    cursor: pointer;
+    transition: background-color .15s ease, color .15s ease;
+}
+.adm-seg__btn + .adm-seg__btn { border-left: 1px solid var(--border-soft); }
+.adm-seg__btn:hover:not(.is-active) { background: var(--surface-2); }
+/* --accent et non --accent-500 : blanc sur blue-500 = 3,7:1, sous l'AA. */
+.adm-seg__btn.is-active { background: var(--accent); color: var(--accent-fg); }
+.adm-seg__btn:focus-visible { outline: 2px solid var(--accent-ring); outline-offset: -2px; }
+.adm-seg--sm .adm-seg__btn { padding: 0.25rem 0.625rem; font-size: 0.75rem; }
+
+/* ── Comptes : résumé en table + éditeur en ligne ──────
+   La table ne fait que LIRE (valeurs effectives) ; toute modification
+   passe par l'éditeur déplié sous la ligne, avec un seul Enregistrer. */
+.adm-users th { font-weight: 500; border-bottom: 1px solid var(--border); }
+.adm-users tbody tr + tr { border-top: 1px solid var(--border-soft); }
+.adm-users td { vertical-align: middle; }
+.adm-load-error {
+    display: flex; align-items: center; gap: 0.625rem; margin-bottom: 1rem; padding: 0.625rem 0.875rem;
+    border: 1px solid var(--danger-border); border-radius: var(--radius-lg);
+    background: var(--danger-surface); color: var(--text-900); font-size: 0.875rem;
+}
+.adm-load-error > .ph { flex: none; font-size: 1.125rem; color: var(--danger-text); }
+.adm-load-error__detail { color: var(--text-700); }
+.adm-users__muted { color: var(--text-500); font-size: 0.75rem; }
+.adm-users__sel { width: 2.5rem; padding: 0.625rem 0 0.625rem 1.25rem; }
+.adm-users__outils { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; padding: 0 1.25rem 0.75rem; }
+.adm-users__puces { display: flex; gap: 0.375rem; }
+.adm-users__masse { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-left: auto; }
+.adm-chip {
+    min-height: 1.75rem; padding: 0 0.75rem; border: 1px solid var(--border); border-radius: 9999px;
+    font-size: 0.8125rem; color: var(--text-700);
+}
+.adm-chip:hover { background: var(--surface-2); }
+.adm-chip[aria-pressed="true"] { background: var(--accent-surface); border-color: var(--accent-border); color: var(--accent-text-strong); }
+.adm-chip:focus-visible { outline: 2px solid var(--accent-ring); outline-offset: 1px; }
+.adm-users__open { background: var(--surface-2); }
+.adm-pill {
+    display: inline-flex; align-items: center; gap: 0.25rem;
+    padding: 0.0625rem 0.5rem;
+    border: 1px solid var(--border);
+    border-radius: 9999px;
+    font-size: 0.6875rem; line-height: 1.125rem; font-weight: 500;
+    color: var(--text-600); background: var(--surface);
+    white-space: nowrap;
+}
+.adm-pill--warn { color: var(--danger-text); border-color: var(--danger-border); }
+.adm-user-edit {
+    background: var(--surface-2);
+    border-top: 1px solid var(--border-soft);
+    padding: 1rem 1.25rem 0.875rem;
+}
+.adm-user-edit__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+    gap: 1.25rem 2rem;
+}
+.adm-user-edit__col { min-width: 0; display: flex; flex-direction: column; gap: 0.875rem; }
+.adm-user-edit__legend {
+    font-size: 0.8125rem; font-weight: 600; color: var(--text-900);
+    padding-bottom: 0.375rem; border-bottom: 1px solid var(--border-soft);
+    width: 100%;
+}
+.adm-field { display: flex; flex-direction: column; gap: 0.375rem; min-width: 0; }
+.adm-field__label { font-size: 0.75rem; font-weight: 500; color: var(--text-600); }
+.adm-field__row { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.adm-checks {
+    display: flex; flex-direction: column;
+    max-height: 11rem; overflow-y: auto;
+    border: 1px solid var(--border); border-radius: var(--radius-lg);
+    background: var(--surface);
+}
+.adm-checks__item {
+    display: flex; align-items: center; gap: 0.5rem;
+    padding: 0.375rem 0.625rem;
+    font-size: 0.8125rem; color: var(--text-800);
+    cursor: pointer;
+}
+.adm-checks__item + .adm-checks__item { border-top: 1px solid var(--border-soft); }
+.adm-checks__item:hover { background: var(--surface-2); }
+.adm-checks__item.is-locked { cursor: default; color: var(--text-500); }
+.adm-checks__item.is-locked:hover { background: transparent; }
+.adm-checks__meta { margin-left: auto; font-size: 0.6875rem; color: var(--text-500); white-space: nowrap; }
+.adm-checks__empty { padding: 0.5rem 0.625rem; font-size: 0.75rem; color: var(--text-500); }
+.adm-field__warn { font-size: 0.6875rem; color: var(--danger-text); }
+.adm-user-edit__foot {
+    display: flex; align-items: center; justify-content: flex-end; gap: 0.5rem;
+    margin-top: 1rem; padding-top: 0.75rem;
+    border-top: 1px solid var(--border-soft);
+}
+.adm-user-edit__foot .adm-users__muted { margin-right: auto; }
+/* Champs de l'éditeur : même corps (13 px) que les listes à cocher. */
+.adm-user-edit .set-select,
+.adm-user-edit .set-input { padding: 0.375rem 0.5rem; font-size: 0.8125rem; line-height: 1.25rem; }
+.adm-pill--mod { color: #92400e; border-color: #fde68a; background: #fffbeb; }
+body.elpis-dark-surface .adm-pill--mod { color: #fcd34d; border-color: rgba(252, 211, 77, .35); background: rgba(252, 211, 77, .08); }
+.adm-btn--icon.adm-btn--danger-hover:hover:not(:disabled) { color: var(--danger-text); background: var(--danger-surface); }
+
+/* Compteur de cadence (± intervalle). */
+.adm-stepper {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.125rem;
+    padding: 0.125rem 0.375rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+}
+.adm-stepper__btn {
+    width: 1.5rem; height: 1.5rem;
+    display: inline-flex; align-items: center; justify-content: center;
+    border-radius: var(--radius-sm);
+    color: var(--text-400);
+    font-size: 0.75rem;
+    cursor: pointer;
+    transition: background-color .15s ease, color .15s ease;
+}
+.adm-stepper__btn:hover { background: var(--surface-3); color: var(--text-900); }
+.adm-stepper__btn.is-off { opacity: .3; pointer-events: none; }
+.adm-stepper__val {
+    min-width: 2.5rem; text-align: center;
+    font-size: 0.6875rem; font-weight: 600; color: var(--text-500);
+}
+
+/* Popover de barre d'outils (widgets, collecte, export). */
+.adm-pop {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    --menu-origine: right;
+    margin-top: 0.25rem;
+    z-index: 50;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xl);
+    box-shadow: 0 10px 30px rgba(15, 23, 42, .12);
+    overflow: hidden;
+}
+.adm-pop__head {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--border-soft);
+    font-size: 0.75rem; font-weight: 600; color: var(--text-500);
+}
+.adm-pop__head + .adm-pop__body { border-top: 0; }
+.adm-pop__body { padding: 0.375rem; }
+.adm-menu__item {
+    width: 100%;
+    display: flex; align-items: center; gap: 0.5rem;
+    padding: 0.5rem 0.625rem;
+    border-radius: var(--radius-lg);
+    font-size: 0.8125rem; color: var(--text-700);
+    text-align: left; cursor: pointer;
+    transition: background-color .15s ease;
+}
+.adm-menu__item:hover { background: var(--surface-2); }
+.adm-menu__item i { color: var(--text-400); }
+
+/* Ligne du sélecteur de widgets. */
+.adm-pick {
+    width: 100%;
+    display: flex; align-items: center; gap: 0.625rem;
+    padding: 0.375rem 0.625rem;
+    border-radius: var(--radius-lg);
+    cursor: pointer;
+    transition: background-color .15s ease;
+}
+.adm-pick:hover { background: var(--surface-2); }
+.adm-pick__box {
+    width: 1rem; height: 1rem; flex-shrink: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+    border: 1px solid var(--surface-5);
+    border-radius: var(--radius-sm);
+    font-size: 0.625rem; color: var(--accent-fg);
+}
+.adm-pick__box.is-on { background: var(--accent-500); border-color: var(--accent-500); }
+.adm-pick__label {
+    flex: 1 1 auto; min-width: 0;
+    font-size: 0.75rem; color: var(--text-700);
+    text-align: left;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.adm-tag {
+    flex-shrink: 0;
+    padding: 0.0625rem 0.375rem;
+    border-radius: 9999px;
+    font-size: 0.5625rem; font-weight: 600;
+    background: color-mix(in srgb, var(--accent-500) 12%, transparent);
+    color: var(--accent-500);
+}
+.adm-tag--soft { background: var(--surface-3); color: var(--text-500); }
+
+/* ── Vue d'ensemble (page d'arrivée) ─────────────────────────── */
+.adm-ov { display: flex; flex-direction: column; gap: 1.25rem; }
+.adm-ov__alerts { list-style: none; margin: 0; padding: 0; }
+.adm-ov__alert {
+    display: flex; align-items: center; gap: 0.75rem;
+    padding: 0.75rem 1.25rem;
+}
+.adm-ov__alert + .adm-ov__alert { border-top: 1px solid var(--border-soft); }
+.adm-ov__alert-icon { flex: none; font-size: 1.125rem; }
+.adm-ov__alert[data-level="danger"] .adm-ov__alert-icon { color: var(--danger-text); }
+.adm-ov__alert[data-level="warn"] .adm-ov__alert-icon { color: var(--warn-text-strong); }
+.adm-ov__alert-title { font-size: 0.875rem; font-weight: 500; color: var(--text-900); }
+.adm-ov__alert-detail { font-size: 0.8125rem; color: var(--text-500); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.adm-ov__calm {
+    display: flex; align-items: center; gap: 0.5rem;
+    padding: 0.875rem 1.25rem; font-size: 0.875rem; color: var(--text-600);
+}
+.adm-ov__calm i { color: var(--ok-text); font-size: 1.125rem; }
+
+/* État d'un service : texte + icône ; la couleur n'appuie que l'anomalie
+   (vert discret pour « Joignable », rouge / ambre sinon, gris si éteint). */
+.adm-status { display: inline-flex; align-items: center; gap: 0.375rem; font-size: 0.8125rem; white-space: nowrap; color: var(--text-600); }
+.adm-status i { font-size: 1rem; }
+.adm-status[data-state="ok"] i { color: var(--ok-text); }
+.adm-status[data-state="down"] { color: var(--danger-text); font-weight: 500; }
+.adm-status[data-state="warn"] { color: var(--warn-text-strong); font-weight: 500; }
+.adm-status[data-state="off"],
+.adm-status[data-state="unknown"] { color: var(--text-500); }
+.adm-table.adm-ov__svc th, .adm-table.adm-ov__svc td { padding: 0.5rem 1.25rem; vertical-align: middle; }
+/* Nom du service : en-tête de LIGNE (th scope=row) sans l'habit des en-têtes
+   de colonne de .adm-table. */
+.adm-ov__svc .adm-ov__svc-name {
+    width: 11rem; text-align: left;
+    border-bottom: 1px solid var(--border-soft);
+    font-size: 0.875rem; font-weight: 500; color: var(--text-900);
+}
+.adm-ov__svc tbody tr:last-child .adm-ov__svc-name { border-bottom: 0; }
+.adm-ov__svc tbody tr:hover .adm-ov__svc-name { background: var(--surface-2); }
+.adm-ov__svc-target { font-family: var(--font-mono, ui-monospace, monospace); font-size: 0.75rem; color: var(--text-600); max-width: 16rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.adm-ov__svc-detail { font-size: 0.8125rem; color: var(--text-500); }
+
+.adm-ov__kpis {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+    gap: 1rem 1.5rem; margin: 0; padding: 1rem 1.25rem 1.125rem;
+}
+.adm-ov__kpis dt { font-size: 0.75rem; font-weight: 500; color: var(--text-600); }
+.adm-ov__kpis dd { margin: 0.125rem 0 0; font-size: 1.375rem; font-weight: 700; line-height: 1.75rem; color: var(--text-900); font-variant-numeric: tabular-nums; }
+.adm-ov__kpis .is-warn dd { color: var(--warn-text-strong); }
+.adm-ov__kpis .adm-ov__txt { font-size: 1rem; font-weight: 600; }
+.adm-ov__of { font-size: 0.8125rem; font-weight: 500; color: var(--text-500); }
+.adm-ov__shortcuts { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.adm-ov__setup > summary {
+    display: flex; align-items: center; gap: 0.625rem;
+    padding: 0.875rem 1.25rem; cursor: pointer; list-style: none;
+}
+.adm-ov__setup > summary::-webkit-details-marker { display: none; }
+.adm-ov__setup[open] > summary { border-bottom: 1px solid var(--border-soft); }
+.adm-ov__setup > summary:focus-visible { outline: 2px solid var(--accent-ring); outline-offset: -2px; border-radius: var(--radius-xl); }
+.adm-ov__steps { list-style: none; margin: 0; padding: 0.375rem 1.25rem 0.75rem; }
+.adm-ov__steps li { display: flex; align-items: center; gap: 0.625rem; padding: 0.375rem 0; font-size: 0.875rem; color: var(--text-800); }
+.adm-ov__steps li i { font-size: 1.125rem; color: var(--text-400); }
+.adm-ov__steps li.is-done { color: var(--text-500); }
+.adm-ov__steps li.is-done i { color: var(--ok-text); }
+
+/* Bandeau « Redémarrage nécessaire » (toutes les pages sauf la Vue d'ensemble). */
+.adm-restartbar { background: var(--warn-surface); border-bottom: 1px solid var(--warn-border); }
+.adm-restartbar__in {
+    display: flex; align-items: center; gap: 0.625rem;
+    padding-block: 0.5rem; font-size: 0.8125rem; color: var(--warn-text-strong);
+}
+.adm-restartbar__in b { font-weight: 600; }
+.adm-changes__restart { margin-left: 0.375rem; font-size: 0.8125rem; color: var(--warn-text-strong); vertical-align: -0.125em; }
+.adm-page-head__meta { font-size: 0.75rem; color: var(--text-500); white-space: nowrap; }
+
+/* Compteur « À traiter » sur l'entrée Vue d'ensemble de la barre latérale. */
+.adm-nav__count {
+    flex: none; min-width: 1.25rem; height: 1.25rem; padding: 0 0.375rem;
+    display: inline-grid; place-items: center;
+    border-radius: 9999px; font-size: 0.6875rem; font-weight: 600;
+    background: var(--rail-active-bg); color: var(--rail-text-strong);
+}
+.adm-rail__icon { position: relative; }
+.adm-rail__dot {
+    position: absolute; top: 0.3125rem; right: 0.3125rem;
+    width: 0.4375rem; height: 0.4375rem; border-radius: 9999px;
+    background: var(--warn-text-strong);
+}
+.adm-palette-backdrop {
+    position: fixed; inset: 0; z-index: 6500;
+    background: rgba(15, 23, 42, .35);
+    display: flex; justify-content: center; align-items: flex-start;
+    padding: 12vh 1rem 1rem;
+}
+/* Palette en transition « modal » : sur le départ, elle laisse passer le clic suivant. */
+.adm-palette-backdrop.modal-leave-active { pointer-events: none; }
+.adm-palette {
+    width: min(40rem, 100%); max-height: 70vh;
+    display: flex; flex-direction: column;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius-xl); box-shadow: 0 8px 24px rgba(15, 23, 42, .18);
+    overflow: hidden;
+}
+.adm-palette__search {
+    display: flex; align-items: center; gap: 0.625rem;
+    padding: 0.75rem 1rem; border-bottom: 1px solid var(--border-soft);
+    color: var(--text-500);
+}
+.adm-palette__search input {
+    flex: 1 1 auto; min-width: 0; border: 0; outline: none; background: transparent;
+    font-size: 0.9375rem; color: var(--text-900);
+}
+.adm-palette__search input::placeholder { color: var(--text-500); }
+.adm-palette__list { list-style: none; margin: 0; padding: 0.375rem; overflow-y: auto; }
+.adm-palette__item {
+    display: flex; align-items: center; gap: 0.625rem;
+    padding: 0.5rem 0.625rem; border-radius: var(--radius-lg);
+    font-size: 0.875rem; color: var(--text-800); cursor: pointer;
+}
+.adm-palette__item.is-active { background: var(--surface-2); }
+.adm-palette__icon { flex: none; color: var(--text-500); }
+.adm-palette__label { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.adm-palette__label mark { background: transparent; color: var(--accent); font-weight: 600; }
+.adm-palette__meta { flex: 1 1 auto; min-width: 0; font-size: 0.75rem; color: var(--text-500); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.adm-palette__kind { flex: none; margin-left: auto; font-size: 0.6875rem; color: var(--text-500); }
+.adm-palette__empty { padding: 1rem; text-align: center; font-size: 0.875rem; color: var(--text-500); }
+
+/* Réglage atteint par la recherche : contour 1,5 s (statique si mouvement réduit). */
+.adm-flash { outline: 2px solid var(--accent-ring); outline-offset: 2px; border-radius: var(--radius-md); animation: adm-flash 1.5s ease-out; }
+@keyframes adm-flash { 0%, 60% { outline-color: var(--accent-ring); } 100% { outline-color: transparent; } }
+@media (prefers-reduced-motion: reduce) { .adm-flash { animation: none; } }
+
+/* Tiroir d'objet (connecteur…) : panneau à droite, son propre
+   Enregistrer. Remplace la carte imbriquée dans la carte. */
+.adm-drawer-backdrop {
+    position: fixed; inset: 0; z-index: 6000;
+    background: rgba(15, 23, 42, .35);
+    display: flex; justify-content: flex-end;
+}
+/* Transition « adm-tiroir » : le voile s'estompe et le panneau glisse, à l'ouverture comme à la fermeture. */
+.adm-tiroir-enter-active,
+.adm-tiroir-leave-active { transition: opacity var(--duree-longue) var(--courbe-volet); }
+.adm-tiroir-enter-active > .adm-drawer,
+.adm-tiroir-leave-active > .adm-drawer { transition: transform var(--duree-longue) var(--courbe-volet); }
+.adm-tiroir-leave-active { pointer-events: none; }
+.adm-tiroir-enter-from,
+.adm-tiroir-leave-to { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+    .adm-tiroir-enter-from > .adm-drawer,
+    .adm-tiroir-leave-to > .adm-drawer { transform: translateX(1.5rem); }
+}
+.adm-drawer {
+    width: min(28rem, 100vw); height: 100%;
+    display: flex; flex-direction: column;
+    background: var(--surface);
+    border-left: 1px solid var(--border);
+    box-shadow: -8px 0 24px rgba(15, 23, 42, .12);
+    outline: none;
+}
+.adm-drawer__head {
+    display: flex; align-items: center; gap: 0.625rem;
+    padding: 0.875rem 1.25rem;
+    border-bottom: 1px solid var(--border-soft);
+}
+.adm-drawer__title { font-size: 0.9375rem; font-weight: 600; color: var(--text-900); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.adm-drawer__body { flex: 1 1 auto; overflow-y: auto; padding: 1.25rem; display: flex; flex-direction: column; gap: 1rem; }
+.adm-drawer__foot {
+    display: flex; align-items: center; justify-content: flex-end; gap: 0.5rem;
+    padding: 0.75rem 1.25rem;
+    border-top: 1px solid var(--border-soft);
+}
+/* Tiroir ouvert : les notifications passent à sa gauche, ou au-dessus de son pied sur un écran étroit ; leurs boutons ne couvrent jamais ceux du pied. */
+body:has(.adm-drawer-backdrop) .elpis-toasts { right: calc(min(28rem, 100vw) + 1.5rem); }
+@media (max-width: 52rem) {
+    body:has(.adm-drawer-backdrop) .elpis-toasts { right: 1.5rem; bottom: 5.25rem; }
+}
+
+
+/* Zone sensible : dernier bloc d'une page, actions destructrices ou
+   perturbatrices (restauration, purge, redémarrage). Bordure pleine en
+   teinte danger — pas de liseré latéral. */
+.adm-zone { border-color: var(--danger-border); }
+.adm-zone > .adm-card__head { border-bottom-color: var(--danger-border-soft); }
+.adm-zone .adm-card__icon,
+.adm-zone .adm-card__title { color: var(--danger-text); }
+
+/* Supervision › Métriques : barre = période + « ⋯ ». */
+.adm-dash { display: flex; flex-direction: column; gap: 1.25rem; }
+.adm-dash__bar { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; }
+.adm-dash__outils { display: flex; align-items: center; gap: 0.5rem; margin-left: auto; }
+.adm-dash__contenu { display: flex; flex-direction: column; gap: 1.25rem; transition: opacity .15s ease; }
+.adm-dash__contenu.is-attente { opacity: .55; }
+
+/* État d'actualisation d'une page de la Supervision : heure de la dernière mise à jour, auto, Actualiser. */
+.adm-maj { display: flex; align-items: center; gap: 0.5rem; font-size: 0.75rem; color: var(--text-500); }
+.adm-maj__etat { display: inline-flex; align-items: center; gap: 0.375rem; white-space: nowrap; }
+.adm-maj__etat i { font-size: 0.875rem; }
+.adm-maj.is-error .adm-maj__etat { color: var(--danger-text); }
+.adm-maj__auto {
+    display: inline-flex; align-items: center; gap: 0.375rem;
+    padding: 0.1875rem 0.5rem; border: 1px solid var(--border); border-radius: 999px;
+    background: var(--surface); font: inherit; color: var(--text-600); white-space: nowrap; cursor: pointer;
+}
+.adm-maj__auto:hover { background: var(--surface-2); color: var(--text-900); }
+.adm-maj__auto:focus-visible { outline: 2px solid var(--accent-ring); outline-offset: 1px; }
+.adm-maj__point { width: 0.4375rem; height: 0.4375rem; border-radius: 50%; background: var(--text-500); }
+.adm-maj__auto[aria-pressed="true"] .adm-maj__point { background: var(--ok-text); animation: adm-pulse 2s ease-in-out infinite; }
+
+/* Supervision › Journaux : filtres sous l'en-tête, zone haute, état du flux en direct. */
+.adm-journal__filtres {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;
+    padding: 0.625rem 1rem; border-bottom: 1px solid var(--border-soft);
+}
+.adm-journal__filtres .set-input { width: auto; min-width: 9rem; }
+.adm-journal__filtres input[type="search"] { width: 14rem; }
+.adm-journal { max-height: calc(100vh - 19rem); min-height: 18rem; overflow-y: auto; }
+.adm-direct { display: inline-flex; align-items: center; gap: 0.375rem; font-size: 0.75rem; color: var(--text-500); white-space: nowrap; }
+.adm-direct.is-on { color: var(--ok-text); }
+.adm-direct.is-on .adm-maj__point { background: var(--ok-text); animation: adm-pulse 2s ease-in-out infinite; }
+
+/* Barre fine sous l'en-tête pendant chaque requête (présente en permanence : aucun décalage de mise en page). */
+.adm-progression {
+    position: absolute; left: 0; right: 0; bottom: -0.6875rem; height: 2px;
+    border-radius: 1px; overflow: hidden; opacity: 0; transition: opacity .2s ease; pointer-events: none;
+}
+.adm-progression.is-on { opacity: 1; }
+.adm-progression::after {
+    content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 30%;
+    background: var(--accent);
+}
+.adm-progression.is-on::after { animation: adm-progression 1.1s ease-in-out infinite; }
+@keyframes adm-progression { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+.adm-skeleton--kpi { display: block; width: 4.5rem; height: 1.25rem; margin: 0.25rem 0; }
+.adm-skeleton--bloc { position: absolute; inset: 1rem; height: auto; }
+@media (prefers-reduced-motion: reduce) {
+    .adm-maj__auto[aria-pressed="true"] .adm-maj__point,
+    .adm-direct.is-on .adm-maj__point { animation-duration: 4s; }
+    .adm-progression.is-on::after { animation: adm-pulse 2.4s ease-in-out infinite; }
+    .adm-progression::after { width: 100%; }
+}
+.adm-dash__menu { width: 20rem; }
+.adm-menu__go { margin-left: auto; font-size: 0.75rem; }
+.adm-pop__back {
+    display: inline-flex; align-items: center; gap: 0.375rem;
+    margin: -0.25rem -0.375rem; padding: 0.25rem 0.375rem;
+    border-radius: var(--radius-sm);
+    font: inherit; color: var(--text-700); cursor: pointer;
+}
+.adm-pop__back:hover { background: var(--surface-3); color: var(--text-900); }
+.adm-dash__rate {
+    display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;
+    padding: 0.25rem 0.375rem 0.25rem 0.625rem;
+    font-size: 0.8125rem; color: var(--text-700);
+}
+.adm-dash__exports {
+    display: grid; grid-template-columns: 1fr auto; align-items: center;
+    gap: 0.5rem 0.75rem; padding: 0.625rem 0.75rem;
+    font-size: 0.8125rem; color: var(--text-700);
+}
+
+/* Indicateurs : un groupe par ligne, libellé à gauche, tuiles à droite. */
+.adm-kpis { display: flex; flex-direction: column; gap: 0.75rem; }
+.adm-kpis__group {
+    display: grid; grid-template-columns: 7.5rem minmax(0, 1fr);
+    gap: 1rem; align-items: start;
+}
+.adm-kpis__label {
+    padding-top: 0.875rem;
+    font-size: 0.8125rem; font-weight: 600; color: var(--text-700);
+}
+.adm-kpis__grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+    gap: 0.75rem;
+}
+@media (max-width: 48rem) {
+    .adm-kpis__group { grid-template-columns: minmax(0, 1fr); gap: 0.375rem; }
+    .adm-kpis__label { padding-top: 0; }
+}
+
+/* Carte KPI. */
+.adm-kpi {
+    display: flex; align-items: flex-start; gap: 0.75rem;
+    padding: 0.875rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xl);
+}
+/* Icône monochrome : la teinte ne sert qu'à signaler une anomalie
+   (``state`` posé par le serveur), jamais à décorer. */
+.adm-kpi__icon {
+    width: 2.5rem; height: 2.5rem; flex-shrink: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+    border-radius: var(--radius-lg);
+    font-size: 1.125rem;
+    background: var(--surface-2); color: var(--text-500);
+}
+.adm-kpi--warn { border-color: var(--warn-border); }
+.adm-kpi--warn .adm-kpi__icon { background: var(--warn-surface); color: var(--warn-text-strong); }
+.adm-kpi--danger { border-color: var(--danger-border); }
+.adm-kpi--danger .adm-kpi__icon { background: var(--danger-surface); color: var(--danger-text); }
+.adm-kpi--danger .adm-kpi__value { color: var(--danger-text); }
+.adm-kpi__title {
+    font-size: 0.75rem; font-weight: 500; color: var(--text-600);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.adm-kpi__value {
+    font-size: 1.375rem; font-weight: 700; line-height: 1.75rem;
+    color: var(--text-900);
+}
+/* 12 px et --text-500 : --text-400 sur surface claire tombait à 2,6:1. */
+.adm-kpi__unit { font-size: 0.75rem; color: var(--text-500); }
+.adm-kpi__detail {
+    margin-top: 0.25rem;
+    font-size: 0.75rem; line-height: 1rem; color: var(--text-500);
+}
+
+/* Tableau de widget (pics par utilisateur…). */
+.adm-table { width: 100%; border-collapse: collapse; font-size: 0.8125rem; }
+/* En-têtes en casse normale : les micro-majuscules espacées sont une
+   anti-référence de la charte (PRODUCT.md). */
+.adm-table th {
+    padding: 0.375rem 0.625rem;
+    text-align: left;
+    font-size: 0.75rem; font-weight: 600;
+    color: var(--text-500);
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+}
+.adm-table td {
+    padding: 0.4375rem 0.625rem;
+    color: var(--text-700);
+    border-bottom: 1px solid var(--border-soft);
+    white-space: nowrap;
+}
+.adm-table tbody tr:last-child td { border-bottom: 0; }
+.adm-table tbody tr:hover td { background: var(--surface-2); }
+
+/* Texte secondaire dans un tableau (identifiants, horodatages). */
+.adm-muted { color: var(--text-500); }
+/* En-tête de tableau collant (listes longues : échecs d'outils, audit). */
+.adm-thead--sticky th {
+    position: sticky; top: 0; z-index: 1;
+    background: var(--surface-2);
+}
+
+/* Statistique compacte (rapport quotidien, en-têtes de la page Outils). */
+.adm-stat {
+    padding: 0.5rem 0.75rem;
+    background: var(--surface-2);
+    border: 1px solid var(--border-soft);
+    border-radius: var(--radius-lg);
+}
+.adm-stat__label {
+    font-size: 0.6875rem; color: var(--text-500);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.adm-stat__value {
+    margin-top: 0.125rem;
+    font-size: 1.0625rem; font-weight: 600; color: var(--text-900);
+}
+.adm-stat--danger .adm-stat__value { color: var(--danger-text); }
+.adm-stat--warn .adm-stat__value { color: var(--warn-text, #b45309); }
+
+/* Valeur technique copiable (URL de scrape, jeton). */
+.adm-code {
+    display: block;
+    padding: 0.375rem 0.5rem;
+    background: var(--surface-2);
+    border: 1px solid var(--border-soft);
+    border-radius: var(--radius-md);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.6875rem;
+    color: var(--text-700);
+}
+

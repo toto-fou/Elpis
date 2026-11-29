@@ -2,33 +2,27 @@
 /** apps/toolhost/src/mcp/fs/edition.ts — moteur d'édition de edit_file (fs_tools.py) : str_replace (repli tolérant), contexte, regex, lignes, ancres, indentation, lots `multi` ordonnés. */
 import {
   BLANC_PY,
-  compilerPy,
   ErreurLecturePy,
-  ErreurPyRe,
   ErreurPython,
-  ErreurRe,
-  estDict,
   getCloseMatches,
-  intPy,
-  longueurPy,
-  lowerPy,
-  prefixePy,
-  RE_DOTALL,
-  RE_IGNORECASE,
-  RE_MULTILINE,
-  rstripPy,
   splitlinesPy,
-  stripPy,
-} from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
-import { err } from "@elpis/outils-mcp";
+  warnThrottled,
+  safeSlice,
+} from "@elpis/common";
+import type { Dict } from "@elpis/common";
+import { err } from "@elpis/mcp-tools";
+import { ErreurCheminBac } from "@elpis/security";
 
-import type { SessionCalcul } from "../../fichiers/calcul-execution";
+import type { SessionCalcul } from "../../files/calcul-execution";
 import { ErreurCodec } from "./codecs";
+import type { Edit } from "./fs-arguments-schema";
+import { compilePattern, PatternError } from "./pattern";
+import { redactedCause } from "../../redacted-cause";
+import { ToolRefusal } from "../../tool-refusal";
 
-/** `ValueError` levée par le moteur (message lu par `_edit_err`). */
-export class ErreurEdition extends Error {
-  override readonly name = "ValueError";
+/** Refusal of the edit engine (message read by `_edit_err`). */
+export class ErreurEdition extends ToolRefusal {
+  override name = "ErreurEdition";
 
   readonly extra: Dict;
 
@@ -44,7 +38,7 @@ function occurrencesDe(texte: string, offs: readonly number[]): Dict {
   const occurrences = offs.slice(0, 5).map((o) => {
     const ligne = compterNl(texte, o);
     const t = lignes[ligne] ?? "";
-    return { line: ligne + 1, text: longueurPy(t) > 80 ? prefixePy(t, 80) : t };
+    return { line: ligne + 1, text: t.length > 80 ? safeSlice(t, 0, 80) : t };
   });
   return { occurrences, total: offs.length };
 }
@@ -63,15 +57,14 @@ function lignesMessage(d: Dict): string {
   return `lines ${occ.map((o) => o.line).join(", ")}${(d["total"] as number) > occ.length ? ", …" : ""}`;
 }
 
-/** `ValueError` de Python : du moteur, ou d'un `int()` sur une valeur reçue. */
+/** A failure the fs tools answer with its message: a refusal, a coercion failure of a received value (intPy), an unreadable JSON, a codec error other than an unknown codec, a path that cannot be resolved. */
 export function estValueError(e: unknown): e is Error {
   return (
-    e instanceof ErreurEdition ||
+    e instanceof ToolRefusal ||
     (e instanceof ErreurPython && e.type === "ValueError") ||
     (e instanceof ErreurLecturePy && e.nature !== "RecursionError") ||
-    (e instanceof ErreurCodec && e.name !== "LookupError") ||
-    (e instanceof ErreurPyRe && e.name === "ValueError") ||
-    (e instanceof Error && e.name === "SandboxPathError")
+    (e instanceof ErreurCodec && e.kind !== "lookup") ||
+    e instanceof ErreurCheminBac
   );
 }
 
@@ -86,16 +79,14 @@ export const CODES_MESSAGE: readonly (readonly [RegExp, string])[] = [
   [/content required/u, "content_required"],
   [/provide at least one of before_context/u, "context_required"],
   [/str_replace_ctx: no match/u, "context_no_match"],
-  [/bad regex|bad pattern/u, "bad_regex"],
+  [/bad regex|bad pattern|bad replacement/u, "bad_regex"],
   [/regex_timeout:/u, "regex_timeout"],
   [/provide anchor_str or anchor_re/u, "anchor_required"],
-  [/anchor: position must be/u, "invalid_position"],
   [/anchor: occurrence=/u, "occurrence_out_of_range"],
   [/start_line (?:required|must be)/u, "invalid_line"],
   [/start_line \S+ > total/u, "line_out_of_range"],
   [/edits \S+ and \S+ overlap/u, "edits_overlap"],
   [/leading spaces, can't dedent/u, "indent_underflow"],
-  [/unknown action/u, "unknown_action"],
   [/invalid literal for int\(\)/u, "invalid_integer"],
   [/codec can't encode/u, "invalid_text"],
 ];
@@ -207,7 +198,7 @@ export function enrichirErreur(r: Dict): Dict {
 }
 /** `_edit_err` : codes stables `old_str_not_found` / `old_str_ambiguous`, sinon `_err`. */
 export function errEdition(e: Error, o: { prefixe?: string; hint?: string; kw?: Dict } = {}): Dict {
-  const ml = lowerPy(e.message);
+  const ml = e.message.toLowerCase();
   const msg = `${o.prefixe ?? ""}${e.message}`;
   const extra = e instanceof ErreurEdition ? e.extra : {};
   if (ml.includes("not found") || ml.includes("matched 0 times"))
@@ -230,9 +221,16 @@ const REDOS_NESTED = /\([^()]*[+*][^()]*\)[+*]/u;
 /** `_check_regex_safe` : motif trop long ou à quantificateur imbriqué refusé avant compilation (`re.error`) ; un refus lisible, la protection de la boucle est le thread tué à l'échéance. */
 export function verifierRegexSure(motif: string): void {
   if (!motif) return;
-  if (longueurPy(motif) > 2000) throw new ErreurRe("pattern too long (>2000 chars) — denial-of-service risk");
+  if (motif.length > 2000)
+    throw new PatternError("pattern too long (>2000 chars) — denial-of-service risk", {
+      kind: "guard",
+      guard: "too-long",
+    });
   if (REDOS_NESTED.test(motif))
-    throw new ErreurRe("pattern at risk of catastrophic backtracking (nested quantifier)");
+    throw new PatternError("pattern at risk of catastrophic backtracking (nested quantifier)", {
+      kind: "guard",
+      guard: "nested-quantifier",
+    });
 }
 
 /** `str.splitlines(keepends=True)` (fins de ligne de Python). */
@@ -252,7 +250,7 @@ export function splitlinesGarde(s: string): string[] {
 
 /** `str.count(sous)` sans chevauchement. */
 export function compter(texte: string, sous: string): number {
-  if (!sous) return longueurPy(texte) + 1;
+  if (!sous) return texte.length + 1;
   let n = 0;
   for (let i = texte.indexOf(sous); i >= 0; i = texte.indexOf(sous, i + sous.length)) n++;
   return n;
@@ -279,7 +277,7 @@ function compterNl(texte: string, fin: number): number {
 const BLANCS_PY = new RegExp(`${BLANC_PY}+`, "gu");
 
 function normCtx(s: string): string {
-  return stripPy(s.replace(BLANCS_PY, " "));
+  return s.replace(BLANCS_PY, " ").trim();
 }
 
 /** `_find_str_with_context` : positions (unités UTF-16) de `cible` dont les lignes voisines correspondent au contexte. */
@@ -333,7 +331,7 @@ function indentDe(s: string): string {
 /** `_flexible_block_matches` : blocs alignés sur les lignes, tolérant blancs de fin et décalage d'indentation uniforme. */
 export function blocsSouples(texte: string, cible: string): [number, number, string, string][] {
   let tl = cible.split("\n");
-  if (!tl.some((l) => stripPy(l))) return [];
+  if (!tl.some((l) => l.trim())) return [];
   const finNl = cible.endsWith("\n");
   if (finNl) tl = tl.slice(0, -1);
   const debuts: number[] = [];
@@ -353,8 +351,8 @@ export function blocsSouples(texte: string, cible: string): [number, number, str
     let prefixe = "";
     let ok = true;
     for (let k = 0; k < nt; k++) {
-      const w = rstripPy(corps[i + k] as string);
-      const t = rstripPy(tl[k] as string);
+      const w = (corps[i + k] as string).trimEnd();
+      const t = (tl[k] as string).trimEnd();
       if (w === "" && t === "") continue;
       if (w.replace(/^[ \t]+/u, "") !== t.replace(/^[ \t]+/u, "")) {
         ok = false;
@@ -396,7 +394,7 @@ export function decalerIndent(s: string, op: string, prefixe: string): string {
   return s
     .split("\n")
     .map((l) =>
-      !stripPy(l) ? l : op === "+" ? prefixe + l : l.startsWith(prefixe) ? l.slice(prefixe.length) : l,
+      !l.trim() ? l : op === "+" ? prefixe + l : l.startsWith(prefixe) ? l.slice(prefixe.length) : l,
     )
     .join("\n");
 }
@@ -405,26 +403,28 @@ export function decalerIndent(s: string, op: string, prefixe: string): string {
 export function candidatProche(texte: string, ancien: string): string {
   try {
     const aiguilles = splitlinesPy(ancien)
-      .map((x) => stripPy(x))
+      .map((x) => x.trim())
       .filter((l) => l)
-      .sort((a, b) => longueurPy(b) - longueurPy(a));
+      .sort((a, b) => b.length - a.length);
     if (!aiguilles.length) return "";
     const lignes = splitlinesPy(texte);
     const meilleur = getCloseMatches(
       aiguilles[0] as string,
-      lignes.map((x) => stripPy(x)),
+      lignes.map((x) => x.trim()),
       1,
       0.6,
     );
     if (!meilleur.length) return "";
-    const idx = lignes.findIndex((l) => stripPy(l) === meilleur[0]);
+    const idx = lignes.findIndex((l) => l.trim() === meilleur[0]);
     const [lo, hi] = [Math.max(0, idx - 2), Math.min(lignes.length, idx + 3)];
-    const fenetre = prefixePy(
+    const fenetre = safeSlice(
       Array.from({ length: hi - lo }, (_, k) => `${lo + k + 1}: ${lignes[lo + k] as string}`).join("\n"),
+      0,
       400,
     );
     return `\nClosest match in the file (around line ${idx + 1}):\n${fenetre}\nRe-read that region and provide the exact current text.`;
-  } catch {
+  } catch (e) {
+    warnThrottled("fs: building the closest-match hint", redactedCause(e));
     return "";
   }
 }
@@ -440,9 +440,9 @@ export async function resoudreAncre(
     let m;
     try {
       verifierRegexSure(o.re);
-      m = compilerPy(o.re, RE_MULTILINE);
+      m = compilePattern(o.re, { multiline: true });
     } catch (e) {
-      if (e instanceof ErreurRe) throw new ErreurEdition(`anchor: bad regex (${e.message})`);
+      if (e instanceof PatternError) throw new ErreurEdition(`anchor: bad regex (${e.message})`);
       throw e;
     }
     corr = await fil.occurrences(m, texte);
@@ -461,87 +461,46 @@ export async function resoudreAncre(
   return [compterNl(texte, pos) + 1, pos];
 }
 
-const ADRESSEES = ["insert", "delete", "replace", "indent"];
+/** Actions addressed by line numbers, ordered bottom-up in a batch. */
+const isLineEdit = (a: Edit["action"]): a is "insert" | "delete" | "replace" | "indent" =>
+  a === "insert" || a === "delete" || a === "replace" || a === "indent";
 
-function action(ed: unknown): string {
-  if (!estDict(ed)) return "";
-  return lowerPy(stripPy(texteOuVide(ed["action"], "strip")));
+/** `_norm_edit_crlf`: the text fields of one edit of a batch, with LF line ends. */
+export function normEditionCrlf(ed: Edit): Edit {
+  const lf = (s: string | undefined): string | undefined => s?.replaceAll("\r\n", "\n");
+  return {
+    ...ed,
+    old_str: lf(ed.old_str),
+    new_str: lf(ed.new_str),
+    content: lf(ed.content),
+    replacement: lf(ed.replacement),
+    anchor_str: lf(ed.anchor_str),
+    before_context: ed.before_context?.map((x) => x.replaceAll("\r\n", "\n")),
+    after_context: ed.after_context?.map((x) => x.replaceAll("\r\n", "\n")),
+  };
 }
 
-/** `(x or "")` d'une chaîne attendue ; un autre type lève l'AttributeError de la méthode appelée ensuite. */
-function texteOuVide(v: unknown, methode = "lower"): string {
-  if (v === null || v === undefined || v === "" || v === false || v === 0) return "";
-  if (typeof v !== "string")
-    throw new ErreurPython("AttributeError", `'${nomType(v)}' object has no attribute '${methode}'`);
-  return v;
-}
-
-function nomType(v: unknown): string {
-  if (v === null || v === undefined) return "NoneType";
-  if (typeof v === "number") return Number.isInteger(v) ? "int" : "float";
-  if (typeof v === "boolean") return "bool";
-  if (typeof v === "string") return "str";
-  return Array.isArray(v) ? "list" : "dict";
-}
-
-function entierOu(ed: Dict, cle: string, defaut: number): number {
-  return intPy(Object.hasOwn(ed, cle) ? ed[cle] : defaut);
-}
-
-/** `_norm_edit_crlf` : champs texte d'une édition de `multi` ramenés en LF. */
-export function normEditionCrlf(ed: unknown): unknown {
-  if (!estDict(ed)) return ed;
-  const sortie: Dict = { ...ed };
-  for (const k of ["old_str", "new_str", "content", "replacement", "anchor_str"])
-    if (typeof sortie[k] === "string") sortie[k] = (sortie[k] as string).replaceAll("\r\n", "\n");
-  for (const k of ["before_context", "after_context"])
-    if (Array.isArray(sortie[k]))
-      sortie[k] = (sortie[k] as unknown[]).map((x) => strEdit(x).replaceAll("\r\n", "\n"));
-  return sortie;
-}
-
-function strEdit(x: unknown): string {
-  return typeof x === "string" ? x : JSON.stringify(x);
-}
-
-/** `_order_multi_edits` : éditions par ligne de bas en haut (sur le fichier lu), puis éditions par contenu dans l'ordre. */
-export function ordonnerMulti(edits: readonly unknown[]): [number, unknown][] {
-  const parLigne: [number, number, Dict, number, number][] = [];
-  const autres: [number, unknown][] = [];
+/** `_order_multi_edits`: line edits bottom-up (on the file as read), then the other edits in their order. */
+export function ordonnerMulti(edits: readonly Edit[]): [number, Edit][] {
+  const parLigne: [number, number, Edit, number, number][] = [];
+  const autres: [number, Edit][] = [];
   edits.forEach((ed, i) => {
-    const act = estDict(ed) ? action(ed) : "";
-    if (!ADRESSEES.includes(act)) {
+    const act = ed.action;
+    if (!isLineEdit(act)) {
       autres.push([i, ed]);
       return;
     }
-    const d = ed as Dict;
-    let s: number;
-    try {
-      s = entierOu(d, "start_line", act === "insert" ? -1 : 0);
-    } catch (e) {
-      if (e instanceof ErreurPython && (e.type === "TypeError" || e.type === "ValueError")) {
-        autres.push([i, ed]);
-        return;
-      }
-      throw e;
-    }
+    const s = ed.start_line ?? (act === "insert" ? -1 : 0);
     if (act === "insert") {
       const cle = s === -1 ? Infinity : Math.max(s, 0);
-      parLigne.push([cle, i, d, cle, cle]);
+      parLigne.push([cle, i, ed, cle, cle]);
     } else {
-      let e: number;
-      try {
-        const v = d["end_line"];
-        e = intPy(v === undefined || v === null || v === 0 || v === "" || v === false ? s : v);
-      } catch (x) {
-        if (x instanceof ErreurPython && (x.type === "TypeError" || x.type === "ValueError")) e = s;
-        else throw x;
-      }
-      parLigne.push([s, i, d, s, Math.max(e, s)]);
+      const e = ed.end_line === undefined || ed.end_line === 0 ? s : ed.end_line;
+      parLigne.push([s, i, ed, s, Math.max(e, s)]);
     }
   });
   const plages = parLigne
-    .map(([, i, ed, lo, hi]) => [lo, hi, i, lowerPy(texteOuVide(ed["action"]))] as const)
+    .map(([, i, ed, lo, hi]) => [lo, hi, i, ed.action] as const)
     .sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || (a[3] < b[3] ? -1 : a[3] > b[3] ? 1 : 0));
   for (let k = 0; k + 1 < plages.length; k++) {
     const [lo1, hi1, i1, a1] = plages[k] as (typeof plages)[number];
@@ -562,31 +521,22 @@ export function ordonnerMulti(edits: readonly unknown[]): [number, unknown][] {
         `edits ${i1} and ${i2} overlap (lines ${Math.trunc(lo1)}-${Math.trunc(hi1)} and ${Math.trunc(lo2)}-${Math.trunc(hi2)})`,
       );
   }
-  const ins = (ed: Dict): number => (action(ed) === "insert" ? 0 : 1);
+  const ins = (ed: Edit): number => (ed.action === "insert" ? 0 : 1);
   parLigne.sort((a, b) => b[0] - a[0] || ins(b[2]) - ins(a[2]) || b[1] - a[1]);
-  return [...parLigne.map(([, i, ed]) => [i, ed] as [number, unknown]), ...autres];
-}
-
-function lire(ed: Dict, cle: string, defaut: unknown): unknown {
-  return Object.hasOwn(ed, cle) ? ed[cle] : defaut;
-}
-
-function texteExige(v: unknown, quoi: string): string {
-  if (typeof v === "string") return v;
-  throw new ErreurPython("TypeError", `${quoi} must be str, not ${nomType(v)}`);
+  return [...parLigne.map(([, i, ed]): [number, Edit] => [i, ed]), ...autres];
 }
 
 /** `_apply_one_edit` : (nouveau texte, info) ou `ErreurEdition` avec l'indice de correction ; motifs exécutés dans `fil`. */
 export async function appliquerEdition(
   ancien: string,
-  edit: Dict,
+  edit: Edit,
   fil: SessionCalcul,
 ): Promise<[string, Dict]> {
-  const act = action(edit);
+  const act = edit.action;
   if (act === "str_replace") {
-    const old = texteExige(lire(edit, "old_str", ""), "old_str");
-    const neu = texteExige(lire(edit, "new_str", ""), "new_str");
-    const count = intPy(lire(edit, "count", 1));
+    const old = edit.old_str ?? "";
+    const neu = edit.new_str ?? "";
+    const count = edit.count ?? 1;
     if (!old) throw new ErreurEdition("str_replace: old_str required");
     const occ = compter(ancien, old);
     if (occ === 0) {
@@ -634,10 +584,10 @@ export async function appliquerEdition(
     return [remplacerN(ancien, old, neu, count), { action: "str_replace", replacements: count }];
   }
   if (act === "str_replace_ctx") {
-    const old = texteExige(lire(edit, "old_str", ""), "old_str");
-    const neu = texteExige(lire(edit, "new_str", ""), "new_str");
-    const avant = (lire(edit, "before_context", []) || []) as string[];
-    const apres = (lire(edit, "after_context", []) || []) as string[];
+    const old = edit.old_str ?? "";
+    const neu = edit.new_str ?? "";
+    const avant = edit.before_context ?? [];
+    const apres = edit.after_context ?? [];
     if (!old) throw new ErreurEdition("str_replace_ctx: old_str required");
     if (!avant.length && !apres.length)
       throw new ErreurEdition(
@@ -659,39 +609,46 @@ export async function appliquerEdition(
       {
         action: "str_replace_ctx",
         replacements: 1,
-        match_offset: longueurPy(ancien.slice(0, off)),
+        match_offset: ancien.slice(0, off).length,
         match_line: compterNl(ancien, off) + 1,
       },
     ];
   }
   if (act === "regex") {
-    const motif = texteExige(lire(edit, "pattern", ""), "pattern");
-    const repl = texteExige(lire(edit, "replacement", ""), "replacement");
-    let count = intPy(lire(edit, "count", 0));
-    if (count < 0) count = 0;
-    const drapeaux = lowerPy(texteOuVide(edit["flags"]));
+    const motif = edit.pattern ?? "";
+    const repl = edit.replacement ?? "";
+    const count = Math.max(edit.count ?? 0, 0);
+    const drapeaux = (edit.flags ?? "").toLowerCase();
     if (!motif) throw new ErreurEdition("regex: pattern required");
-    let fl = 0;
-    if (drapeaux.includes("i")) fl |= RE_IGNORECASE;
-    if (drapeaux.includes("m")) fl |= RE_MULTILINE;
-    if (drapeaux.includes("s")) fl |= RE_DOTALL;
+    const options = {
+      ignoreCase: drapeaux.includes("i"),
+      multiline: drapeaux.includes("m"),
+      dotAll: drapeaux.includes("s"),
+    };
     let m;
     try {
       verifierRegexSure(motif);
-      m = compilerPy(motif, fl);
+      m = compilePattern(motif, options);
     } catch (e) {
-      if (e instanceof ErreurRe) throw new ErreurEdition(`regex: bad pattern (${e.message})`);
+      if (e instanceof PatternError) throw new ErreurEdition(`regex: bad pattern (${e.message})`);
       throw e;
     }
-    const [sortie, n] = await fil.subn(m, repl, ancien, count);
+    let resultat: [string, number];
+    try {
+      resultat = await fil.subn(m, repl, ancien, count);
+    } catch (e) {
+      if (e instanceof PatternError) throw new ErreurEdition(`regex: bad replacement (${e.message})`);
+      throw e;
+    }
+    const [sortie, n] = resultat;
     if (n === 0) throw new ErreurEdition("regex: pattern matched 0 times — check pattern or flags");
     return [sortie, { action: "regex", replacements: n }];
   }
   if (act === "insert") {
-    let contenu = texteExige(lire(edit, "content", lire(edit, "new_str", "")), "content");
+    let contenu = edit.content ?? edit.new_str ?? "";
     if (contenu === "") throw new ErreurEdition("insert: content required");
     if (!contenu.endsWith("\n")) contenu += "\n";
-    const debut = intPy(lire(edit, "start_line", -1));
+    const debut = edit.start_line ?? -1;
     const lignes = splitlinesGarde(ancien);
     if (debut === -1) {
       if (lignes.length && !(lignes[lignes.length - 1] as string).endsWith("\n"))
@@ -709,11 +666,10 @@ export async function appliquerEdition(
     return [lignes.join(""), { action: "insert", at: debut }];
   }
   if (act === "delete" || act === "replace" || act === "indent") {
-    const debut = intPy(lire(edit, "start_line", 0));
-    const v = lire(edit, "end_line", 0);
-    const fin = intPy(v === null || v === 0 || v === "" || v === false ? debut : v);
+    const debut = edit.start_line ?? 0;
+    const fin = edit.end_line === undefined || edit.end_line === 0 ? debut : edit.end_line;
     if (act === "indent") {
-      const delta = intPy(lire(edit, "indent_delta", 0));
+      const delta = edit.indent_delta ?? 0;
       if (debut < 1) throw new ErreurEdition("indent: start_line required (1-based)");
       if (delta === 0) return [ancien, { action: "indent", lines_changed: 0, delta: 0 }];
       return indenter(ancien, debut, fin, delta);
@@ -732,42 +688,35 @@ export async function appliquerEdition(
       lignes.splice(s, Math.max(0, e - s));
       return [lignes.join(""), { action: "delete", lines_removed: retirees }];
     }
-    const contenu = texteExige(lire(edit, "content", lire(edit, "new_str", "")), "content");
+    const contenu = edit.content ?? edit.new_str ?? "";
     const morceau = contenu.endsWith("\n") ? contenu : contenu + "\n";
     lignes.splice(s, Math.max(0, e - s), ...(contenu ? [morceau] : []));
     return [lignes.join(""), { action: "replace", lines_replaced: e - s }];
   }
-  if (act === "anchor") {
-    const ancreStr = texteExige(lire(edit, "anchor_str", ""), "anchor_str");
-    const ancreRe = texteExige(lire(edit, "anchor_re", ""), "anchor_re");
-    const position = lowerPy(texteOuVide(edit["position"]) || "after");
-    const occurrence = intPy(lire(edit, "occurrence", 1));
-    let contenu = texteExige(lire(edit, "content", lire(edit, "new_str", "")), "content");
-    if (position !== "before" && position !== "after")
-      throw new ErreurEdition("anchor: position must be 'before' or 'after'");
-    if (!contenu) throw new ErreurEdition("anchor: content required");
-    const [ligne, pos0] = await resoudreAncre(
-      ancien,
-      { str: ancreStr, re: ancreRe, pos: position, occurrence },
-      fil,
-    );
-    let pos = pos0;
-    if (position === "after" && !(pos > 0 && ancien[pos - 1] === "\n")) {
-      const nl = ancien.indexOf("\n", pos);
-      pos = nl >= 0 ? nl + 1 : ancien.length;
-    } else {
-      const prec = pos > 0 ? ancien.lastIndexOf("\n", pos - 1) : -1;
-      pos = prec >= 0 ? prec + 1 : 0;
-    }
-    if (!contenu.endsWith("\n")) contenu += "\n";
-    return [
-      ancien.slice(0, pos) + contenu + ancien.slice(pos),
-      { action: "anchor", position, anchor_line: ligne, occurrence },
-    ];
-  }
-  throw new ErreurEdition(
-    `unknown action '${act}' — use str_replace|regex|insert|delete|replace|anchor|indent`,
+  const ancreStr = edit.anchor_str ?? "";
+  const ancreRe = edit.anchor_re ?? "";
+  const position = edit.position ?? "after";
+  const occurrence = edit.occurrence ?? 1;
+  let contenu = edit.content ?? edit.new_str ?? "";
+  if (!contenu) throw new ErreurEdition("anchor: content required");
+  const [ligne, pos0] = await resoudreAncre(
+    ancien,
+    { str: ancreStr, re: ancreRe, pos: position, occurrence },
+    fil,
   );
+  let pos = pos0;
+  if (position === "after" && !(pos > 0 && ancien[pos - 1] === "\n")) {
+    const nl = ancien.indexOf("\n", pos);
+    pos = nl >= 0 ? nl + 1 : ancien.length;
+  } else {
+    const prec = pos > 0 ? ancien.lastIndexOf("\n", pos - 1) : -1;
+    pos = prec >= 0 ? prec + 1 : 0;
+  }
+  if (!contenu.endsWith("\n")) contenu += "\n";
+  return [
+    ancien.slice(0, pos) + contenu + ancien.slice(pos),
+    { action: "anchor", position, anchor_line: ligne, occurrence },
+  ];
 }
 
 function indenter(ancien: string, debut: number, fin: number, delta: number): [string, Dict] {
@@ -778,12 +727,12 @@ function indenter(ancien: string, debut: number, fin: number, delta: number): [s
   const e = Math.min(fin, total);
   if (delta > 0) {
     const pad = " ".repeat(delta);
-    for (let i = s; i < e; i++) if (stripPy(lignes[i] as string)) lignes[i] = pad + (lignes[i] as string);
+    for (let i = s; i < e; i++) if ((lignes[i] as string).trim()) lignes[i] = pad + (lignes[i] as string);
   } else {
     const besoin = -delta;
     for (let i = s; i < e; i++) {
       const l = lignes[i] as string;
-      if (!stripPy(l)) continue;
+      if (!l.trim()) continue;
       const tete = l.length - l.replace(/^ +/u, "").length;
       if (tete < besoin)
         throw new ErreurEdition(
@@ -792,7 +741,7 @@ function indenter(ancien: string, debut: number, fin: number, delta: number): [s
     }
     for (let i = s; i < e; i++) {
       const l = lignes[i] as string;
-      if (stripPy(l)) lignes[i] = l.slice(besoin);
+      if (l.trim()) lignes[i] = l.slice(besoin);
     }
   }
   return [lignes.join(""), { action: "indent", lines_changed: e - s, delta }];

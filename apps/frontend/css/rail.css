@@ -1,0 +1,303 @@
+/* ── Rail latéral (sidebar chat + console admin) — TOKENISÉ ─────────────
+   Ciblé sur `aside.elpis-slide-panel` : SEULS les rails chat/admin sont des
+   <aside> avec cette classe (les panneaux MCP/sampling/mémoire la partagent
+   mais sont des <div> clairs — on ne veut pas les toucher).
+   Le rail est piloté par les tokens --rail-*
+   (:root + skins) au lieu de ``bg-[#0f172a]`` en dur dans le markup et
+   d'une pile de sélecteurs par skin. Les remaps (0,2,1) couvrent les
+   utilitaires du markup hérités de l'époque « rail toujours slate-900 »
+   (text-white, white-alpha…), y compris sur les rails CLAIRS (elpis,
+   parchemin, llamacpp) où text-white était illisible.
+   Anneau de focus clavier visible (WCAG 2.4.7), auto-appliqué à TOUS les
+   focusables du rail ; l'offset suit le fond local via --sb-ring-offset. */
+aside.elpis-slide-panel {
+    --sb-ring-offset: var(--rail-bg);
+    background: var(--rail-bg);
+    color: var(--rail-text);
+    border-right-color: var(--rail-border);
+}
+aside.elpis-slide-panel :is(button, [role="button"], input):focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--sb-ring-offset), 0 0 0 4px var(--accent-400);
+}
+/* Pied de rail (compte / barre bulk) : un cran plus dense. */
+aside.elpis-slide-panel .elpis-rail-foot {
+    background: var(--rail-bg-2);
+    --sb-ring-offset: var(--rail-bg-2);
+}
+/* Textes */
+aside.elpis-slide-panel .text-white { color: var(--rail-text-strong); }
+aside.elpis-slide-panel .text-slate-200,
+aside.elpis-slide-panel .text-slate-300 { color: var(--rail-text); }
+aside.elpis-slide-panel .text-slate-400,
+aside.elpis-slide-panel .text-slate-500 { color: var(--rail-muted); }
+aside.elpis-slide-panel .hover\:text-white:hover { color: var(--rail-text-strong); }
+aside.elpis-slide-panel .group:hover .group-hover\:text-slate-200 { color: var(--rail-text); }
+aside.elpis-slide-panel input::placeholder,
+aside.elpis-slide-panel .placeholder\:text-slate-400::placeholder { color: var(--rail-muted); }
+/* Surfaces de survol / chips / séparateurs (white-alpha du markup) */
+aside.elpis-slide-panel .hover\:bg-white\/10:hover,
+aside.elpis-slide-panel .hover\:bg-white\/5:hover,
+aside.elpis-slide-panel .hover\:bg-white\/\[0\.05\]:hover,
+aside.elpis-slide-panel .hover\:bg-white\/\[0\.06\]:hover,
+aside.elpis-slide-panel .hover\:bg-white\/\[0\.12\]:hover { background-color: var(--rail-hover); }
+aside.elpis-slide-panel .bg-white\/10,
+aside.elpis-slide-panel .bg-white\/\[0\.06\],
+aside.elpis-slide-panel .bg-white\/\[0\.08\] { background-color: var(--rail-chip); }
+aside.elpis-slide-panel .bg-slate-800 { background-color: var(--rail-chip); }
+/* Bordures / anneaux internes */
+aside.elpis-slide-panel .border-white\/5,
+aside.elpis-slide-panel .border-white\/10,
+aside.elpis-slide-panel .border-white\/\[0\.06\],
+aside.elpis-slide-panel .border-white\/\[0\.07\] { border-color: var(--rail-border); }
+aside.elpis-slide-panel .ring-white\/10 { --tw-ring-color: var(--rail-border); }
+aside.elpis-slide-panel .ring-\[\#0f172a\] { --tw-ring-color: var(--rail-bg); }
+aside.elpis-slide-panel .ring-\[\#0b1120\] { --tw-ring-color: var(--rail-bg-2); }
+/* Item / page ACTIF (teinte accent translucide) */
+aside.elpis-slide-panel .bg-blue-600\/20 { background-color: var(--rail-active-bg); }
+/* Fonds pleins accent dans le rail (« Nouveau chat », avatars initiales) :
+   le texte suit --accent-fg. Déclaré APRÈS le remap .text-white → gagne à
+   spécificité égale (le markup porte les deux classes sur l'élément). */
+aside.elpis-slide-panel .bg-blue-700,
+aside.elpis-slide-panel .bg-blue-600 { color: var(--accent-fg); }
+/* Champ de recherche du rail */
+aside.elpis-slide-panel input {
+    background-color: var(--rail-input-bg);
+    border-color: var(--rail-input-border);
+    color: var(--rail-text-strong);
+}
+aside.elpis-slide-panel .focus\:border-blue-500\/60:focus { border-color: color-mix(in srgb, var(--accent-500) 60%, transparent); }
+/* Sélection multiple : cases et « Supprimer » lisibles sur rail clair comme sombre */
+aside.elpis-slide-panel .border-white\/25 { border-color: color-mix(in srgb, var(--rail-muted) 75%, transparent); }
+aside.elpis-slide-panel .text-red-300 { color: color-mix(in srgb, #dc2626 45%, var(--rail-text-strong)); }
+/* Bouton Admin (privilège, vert sémantique) — adapté au rail via --rail-ok */
+aside.elpis-slide-panel .text-emerald-400 { color: var(--rail-ok); }
+aside.elpis-slide-panel .hover\:text-emerald-300:hover { color: var(--rail-ok-strong); }
+/* Scrollbar discrète assortie au rail */
+aside.elpis-slide-panel .custom-scrollbar::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--rail-muted) 30%, transparent); }
+aside.elpis-slide-panel .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--rail-muted) 50%, transparent); }
+/* Popover notifications : enfant DOM du rail mais surface CLAIRE de l'app
+   (bg-white bridgé → --surface). Ré-assertion des tokens de surface pour
+   les classes que les remaps rail ci-dessus toucheraient (0,3,1 > 0,2,1).
+   Tenir cette liste alignée sur les remaps texte du rail. */
+aside.elpis-slide-panel .elpis-notif-pop .text-slate-300 { color: var(--text-300); }
+aside.elpis-slide-panel .elpis-notif-pop .text-slate-400 { color: var(--text-400); }
+aside.elpis-slide-panel .elpis-notif-pop .text-slate-500 { color: var(--text-500); }
+/* Chat en cours de génération (volet) : point d'accent dont le halo respire.
+   Indicateur d'activité, pas une décoration : il garde son pouls même en
+   mouvement réduit (une pastille figée se lit comme un gel), sans déplacement.
+   Le halo est un pseudo-élément : seuls transform et opacity s'animent (compositeur). */
+.elpis-run-dot {
+    position: relative;
+    width: 6px;
+    height: 6px;
+    border-radius: 9999px;
+    background: var(--accent);
+}
+.elpis-run-dot::after {
+    content: "";
+    position: absolute;
+    inset: -3px;
+    border-radius: 9999px;
+    background: color-mix(in srgb, var(--accent) 24%, transparent);
+    animation: elpis-run-dot 1.8s ease-in-out infinite;
+}
+@keyframes elpis-run-dot {
+    50% { transform: scale(1.17); opacity: 0.25; }
+}
+/* Sous-menu « Plus » (RAG, Studio, Agents) : enfant DOM du rail posé en
+   fixed à sa droite ; même fond et mêmes remaps que le rail, qu'il prolonge. */
+aside.elpis-slide-panel .elpis-rail-flyout {
+    --sb-ring-offset: var(--rail-bg);
+    background: var(--rail-bg);
+    border-color: var(--rail-border);
+    color: var(--rail-text);
+}
+
+/* Fondu de scroll sur la liste d'historique : le contenu se dissout en haut/bas
+   au lieu d'être coupé net. Les classes .fade-top / .fade-bottom sont posées
+   par le script de fondu (index.html) SELON la position de scroll -> aucun
+   fondu quand on est tout en haut / tout en bas (la dernière ligne reste nette
+   une fois atteinte). @property rend la taille du fondu animable -> transition
+   douce à l'apparition/disparition. mask-image dégrade proprement (pas de fondu
+   sur très vieux navigateurs, jamais de contenu coupé pour autant). */
+@property --sb-fade-top    { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --sb-fade-bottom { syntax: '<length>'; inherits: false; initial-value: 0px; }
+.chat-history-scroll {
+  --sb-fade-top: 0px;
+  --sb-fade-bottom: 0px;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--sb-fade-top), #000 calc(100% - var(--sb-fade-bottom)), transparent 100%);
+          mask-image: linear-gradient(to bottom, transparent 0, #000 var(--sb-fade-top), #000 calc(100% - var(--sb-fade-bottom)), transparent 100%);
+  transition: --sb-fade-top 0.18s ease, --sb-fade-bottom 0.18s ease;
+  /* Pas de barre de défilement : la molette, le pavé et le clavier défilent, le fondu signale la suite. */
+  scrollbar-width: none;
+}
+.chat-history-scroll::-webkit-scrollbar { display: none; }
+.chat-history-scroll.fade-top    { --sb-fade-top: 22px; }
+.chat-history-scroll.fade-bottom { --sb-fade-bottom: 28px; }
+@media (prefers-reduced-motion: reduce) {
+  .chat-history-scroll { transition: none; }
+}
+/* Voile du volet en fenêtre étroite : au-dessus de la colonne du chat (z 40), sous le volet (z 50). */
+.elpis-voile-volet { z-index: 45; }
+/* Lignes de l'historique (TransitionGroup « elpis-ligne ») : une ligne qui part s'efface et sort du flux,
+   les suivantes glissent à leur place ; en mouvement réduit, fondu sur place puis retrait. Classes doublées :
+   elles l'emportent sur `transition-colors` et `relative` de la feuille Tailwind, chargée après. */
+.elpis-ligne-enter-active.elpis-ligne-enter-active,
+.elpis-ligne-leave-active.elpis-ligne-leave-active { transition: opacity var(--duree-courte) var(--courbe-fondu); }
+.elpis-ligne-enter-from,
+.elpis-ligne-leave-to { opacity: 0; }
+/* Sortie : l'état final est posé dès `-leave-active`, le fondu part à la première image (sans les deux images d'attente de `-leave-to`). */
+.elpis-ligne-leave-active.elpis-ligne-leave-active { opacity: 0; }
+.elpis-ligne-leave-active { pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .elpis-ligne-move.elpis-ligne-move { transition: transform var(--duree-courte) var(--courbe-fondu); }
+  .elpis-ligne-leave-active.elpis-ligne-leave-active { position: absolute; left: 0; right: 0; }
+}
+
+/* ── En-tête de chat FLOTTANT ────────────────────────────────────────────
+ * Au lieu d'une barre pleine bordée (effet « sangle »), l'en-tête flotte : le
+ * contenu scrolle dessous et s'estompe dans la surface via ce dégradé. Tokenisé
+ * (var(--surface)) → s'adapte clair / sombre / skin sans règle par mode. */
+.elpis-chat-topfade {
+  background: linear-gradient(to bottom,
+      var(--surface) 0%,
+      var(--surface) 40%,
+      color-mix(in srgb, var(--surface) 55%, transparent) 70%,
+      transparent 100%);
+  pointer-events: none;
+}
+
+.editor-layer { position: absolute; top: 0; right: 0; bottom: 0; left: 0; visibility: hidden; z-index: 1; }
+.editor-layer.active { visibility: visible; z-index: 10; }
+/* Vue scindée : liseré discret sur le panneau focalisé (où vont les clics d'onglet). */
+.elpis-pane-focus { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent-500) 45%, transparent); }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* ──────────────────────────────────────────────────────────────
+   Changed-lines flash highlight (Monaco decorations)
+   Applied by _flashChangedLines() after an LLM rewrite or any
+   minimal-diff edit — visible UNIQUEMENT si le réglage
+   ``editor_edit_highlight`` est actif (cf. flux-assistant.ts). Deux
+   décorations s'animent en parallèle :
+     - une teinte ÉMERAUDE discrète sur tout le corps de la ligne
+       (sémantique « ligne éditée », cohérente avec les ajouts +N
+       de la carte diff) ;
+     - une barre verticale émeraude dans la gouttière (colonne des
+       numéros de ligne).
+   Les deux s'estompent sur 3 s. Le JS retire les décorations à
+   ~3,2 s pour garder le DOM léger. Teinte translucide → composite
+   correctement en clair ET en sombre (override d'alpha en sombre
+   ci-dessous pour le contraste).
+   ────────────────────────────────────────────────────────────── */
+@keyframes elpis-changed-fade {
+    0%, 66% { opacity: 1; }
+    100%    { opacity: 0; }
+}
+.elpis-changed-line-highlight {
+    background: rgba(16, 185, 129, 0.13);
+    animation: elpis-changed-fade 3s ease-out forwards;
+}
+.elpis-changed-line-gutter {
+    background: rgb(16, 185, 129);
+    width: 3px !important;
+    margin-left: 3px;
+    animation: elpis-changed-fade 3s ease-out forwards;
+}
+/* Sombre : remonte légèrement l'alpha de la teinte pour rester lisible
+   sur les surfaces foncées de l'éditeur. */
+body.elpis-dark-surface .elpis-changed-line-highlight {
+    background: rgba(16, 185, 129, 0.20);
+}
+
+/* ──────────────────────────────────────────────────────────────
+   Editor SVG preview — constrains the inlined SVG so it fits the
+   editor pane (the SVG itself may declare any size via viewBox;
+   these rules clamp it visually without distorting aspect ratio).
+   ────────────────────────────────────────────────────────────── */
+.elpis-svg-preview-wrap {
+    max-width: 100%;
+    max-height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.elpis-svg-preview-wrap svg {
+    max-width: 100%;
+    max-height: 80vh;
+    width: auto;
+    height: auto;
+    display: block;
+    background: #fff;
+    padding: 1rem;
+    border-radius: 8px;
+    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.15);
+}
+
+/* ═════════════════════════════════════════════════════════════════════
+   UX FIX — Transitions et animations
+   ═════════════════════════════════════════════════════════════════════
+
+   Le frontend utilisait `transition-all` (110 occurrences) sur une
+   immense majorité de composants interactifs. Problèmes :
+
+     1. `transition-all` anime TOUTES les propriétés qui changent, y
+        compris width/height/padding/margin/top/left/right/bottom qui
+        déclenchent du layout + paint à chaque frame → jank visible dès
+        que plusieurs propriétés changent simultanément sur hover (ex :
+        background + border + shadow + transform).
+
+     2. Sur les boutons avec `hover:w-1.5` ou `hover:h-28` (barre de
+        resize, indicateurs), l'animation de la dimension lutte contre
+        l'animation de couleur et produit un flottement.
+
+   Fix : on override `.transition-all` pour ne cibler QUE les
+   propriétés composite-friendly (GPU) + celles qui ont du sens pour un
+   effet hover (couleurs, opacité, ombre, transform). Width/height/
+   position etc. restent instantanées par DÉFAUT, volets coulissants compris
+   (transition « volet » ci-dessous).
+   ═════════════════════════════════════════════════════════════════════ */
+.transition-all {
+    transition-property:
+        color, background-color, border-color, text-decoration-color,
+        fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter
+        !important;
+}
+
+/* ─── Volets coulissants (`.elpis-slide-panel`, <Transition name="volet">) ──
+   La largeur du volet glisse avec le geste : la colonne du chat et la barre de
+   saisie la suivent image par image (mesuré : une image lente au plus par geste
+   sur un long fil, processeur ralenti 4 fois). Le contenu garde sa largeur
+   finale, rogné par le volet : il ne se remet pas en page pendant le geste. Il
+   entre en glissant depuis son bord (opacité de la racine de la transition,
+   `transform` de ses enfants) et sort de même, un peu plus vite
+   (`features/common/volet.ts`). Un panneau large (l'éditeur) glisse plus
+   longtemps : `volet.ts` remplace sur lui `--volet-duree`, et la largeur du
+   fil et de la barre de saisie, qui change de règle avec lui, glisse au même
+   rythme. En mouvement réduit : largeur posée d'un coup, fondu sur place. Les rails à gauche glissent depuis la gauche, les volets à
+   droite depuis la droite. */
+.volet-enter-active { --volet-duree: var(--duree-longue); transition: opacity var(--volet-duree) var(--courbe-volet); }
+.volet-leave-active { --volet-duree: var(--duree); transition: opacity var(--volet-duree) var(--courbe-volet); }
+.volet-enter-from,
+.volet-leave-to {
+    opacity: 0;
+}
+/* Sortie : l'état final est posé dès `-leave-active`, elle part à la première image (sans les deux images d'attente de `-leave-to`). */
+.volet-leave-active { opacity: 0; }
+aside.elpis-slide-panel { --volet-decalage: -1.5rem; }
+@media (prefers-reduced-motion: no-preference) {
+    .volet-enter-active > * { transition: transform var(--volet-duree) var(--courbe-volet); }
+    .volet-leave-active > * { transition: transform var(--volet-duree) var(--courbe-volet); }
+    .volet-enter-from > *,
+    .volet-leave-to > * {
+        transform: translateX(var(--volet-decalage, 1.5rem));
+    }
+    .volet-leave-active > * { transform: translateX(var(--volet-decalage, 1.5rem)); }
+    /* Largeur : les rails (<aside>) par leur style, les panneaux de droite par `glisserLargeur` (volet.ts), contenu tenu à sa largeur finale. */
+    aside.elpis-slide-panel { transition: width var(--duree-longue) var(--courbe-volet); }
+    .elpis-slide-panel:is(.volet-enter-active, .volet-leave-active) { overflow: hidden; }
+    .elpis-slide-panel:is(.volet-enter-active, .volet-leave-active) > * { min-width: var(--volet-largeur); }
+    /* Fermé alors qu'il couvrait la page (éditeur en plein écran) : il se rétracte au-dessus du chat, qui a déjà sa place derrière lui. */
+    .elpis-slide-panel[data-volet-couvrant] { position: fixed; top: 0; right: 0; bottom: 0; z-index: 60; }
+}
+

@@ -4,7 +4,6 @@ import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
 
-import { reprPy } from "@elpis/commun";
 import { journal } from "@elpis/http";
 
 import { ImageError, IMAGE_FORMATS, sniffMime } from "./base";
@@ -131,7 +130,7 @@ export async function prepareSource(data: Uint8Array, width: number, height: num
     throw new ImageError("Image source illisible.", {
       code: "invalid",
       status: 400,
-      detail: reprPy(message(e)),
+      detail: JSON.stringify(message(e)),
       cause: e,
     });
   }

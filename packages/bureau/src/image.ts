@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
 /** packages/bureau/src/image.ts — captures de l'agent bureau : base64 comme Python, taille, signature perceptuelle (dHash 64 bits de Pillow) et recadrage pour l'OCR, calculés dans le thread des images. */
-import { ErreurPython, intPy } from "@elpis/commun";
-import { urlsafeB64Decode } from "@elpis/securite";
+import { ErreurPython, intPy } from "@elpis/common";
+import { urlsafeB64Decode } from "@elpis/security";
 import { nativeSize } from "./detection";
 import { imagesBureau, PortNonInstalle } from "./ports";
 
 const NON_ASCII = /\P{ASCII}/u;
 
-/** `base64.b64decode(s)` : hors alphabet ignoré, rembourrage vérifié (`binascii.Error`, une ValueError). */
+/** `base64.b64decode(s)`: characters outside the alphabet ignored, padding checked (`Base64DecodeError`). */
 export function b64decodePy(s: string): Buffer {
   if (NON_ASCII.test(s))
     throw new ErreurPython("ValueError", "string argument should contain only ASCII characters");

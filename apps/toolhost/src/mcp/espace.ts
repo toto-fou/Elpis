@@ -1,20 +1,12 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/espace.ts — le `/work` d'un compte par l'agent de son bac (llm_core/tools/_espace.py) : les familles fs, shell, git et desktop n'ouvrent jamais le dossier du bac sur l'hôte. */
-import { bacDeLOutil } from "@elpis/bac";
-import type { PortProfilRappel, UserSandbox } from "@elpis/bac";
-import type { Dict } from "@elpis/commun";
-import {
-  AgentError,
-  findRepos,
-  importLegacyCredentials,
-  pull,
-  remoteUrl,
-  run,
-  runNetwork,
-} from "@elpis/fichiers";
-import type { AgentClient, AgentListing, AgentRead, GitResult, OptionsReseau } from "@elpis/fichiers";
-import { foldConfusable, twinMessage } from "@elpis/outils-mcp";
-import { userIdFor } from "@elpis/securite";
+import { bacDeLOutil } from "@elpis/sandbox";
+import type { PortProfilRappel, UserSandbox } from "@elpis/sandbox";
+import type { Dict } from "@elpis/common";
+import { AgentError, findRepos, importLegacyCredentials, pull, remoteUrl, run, runNetwork } from "../files";
+import type { AgentClient, AgentListing, AgentRead, GitResult, OptionsReseau } from "../files";
+import { foldConfusable, twinMessage } from "@elpis/mcp-tools";
+import { userIdFor } from "@elpis/security";
 
 type DonneesEcrites = Parameters<AgentClient["write"]>[1];
 

@@ -30,7 +30,7 @@ import {
   RACINE,
 } from "../../core/scripts/construire";
 import type { PaquetLivre } from "../../core/scripts/construire";
-import { empreinteSources } from "@elpis/commun/empreinte";
+import { empreinteSources } from "@elpis/common/empreinte";
 
 const HOTE = path.join(RACINE, "apps", "toolhost");
 const LICENCES_DEPOT = path.join(RACINE, "THIRD_PARTY_LICENSES", "npm-toolhost.txt");
@@ -204,7 +204,7 @@ export async function construireHote(
       entryPoints: {
         main: path.join(HOTE, "src", "main.ts"),
         pixels: path.join(RACINE, "packages", "images", "src", "pixels.ts"),
-        "calcul-fil": path.join(HOTE, "src", "fichiers", "calcul-fil.ts"),
+        "calcul-fil": path.join(HOTE, "src", "files", "calcul-fil.ts"),
       },
       outdir: provisoire,
       outExtension: { ".js": ".mjs" },
@@ -240,7 +240,7 @@ export async function construireHote(
     const liste = [...sources].sort();
     const empreinte = empreinteSources(RACINE, liste);
     const version = (
-      JSON.parse(readFileSync(path.join(HOTE, "package.json"), "utf-8")) as { version: string }
+      JSON.parse(readFileSync(path.join(RACINE, "package.json"), "utf-8")) as { version: string }
     ).version;
     writeFileSync(
       path.join(provisoire, "construction.json"),

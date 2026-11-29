@@ -1,18 +1,24 @@
 {
   "name": "@elpis/mcp",
-  "version": "0.2.0",
+  "version": "0.0.0",
   "private": true,
   "type": "module",
   "license": "MIT",
-  "description": "MCP côté client : pool unique de connexions, manifeste mcp.json, familles d'outils, serveurs des comptes, origines et délégation (port de llm_core/_mcp_pool.py et shared_infra/mcp/)",
+  "description": "MCP client side: single connection pool, mcp.json manifest, tool families, account servers, origins and delegation",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./test": "./test/personal-aides.ts"
   },
   "dependencies": {
-    "@elpis/commun": "0.2.0",
-    "@elpis/config": "0.2.0",
-    "@elpis/db": "0.2.0",
-    "@elpis/securite": "0.2.0",
-    "ajv": "8.20.0"
+    "@elpis/common": "*",
+    "@elpis/config": "*",
+    "@elpis/db": "*",
+    "@elpis/security": "*",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "ajv": "8.20.0",
+    "zod": "4.6.7"
+  },
+  "scripts": {
+    "schema": "tsx scripts/write-mcp-schema.ts"
   }
 }

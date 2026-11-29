@@ -6,14 +6,14 @@ import { open } from "node:fs/promises";
 
 import { configRag } from "@elpis/config";
 import type { Base } from "@elpis/db";
-import { stripWorkPrefix, supprimerArbreSous } from "@elpis/securite";
+import { stripWorkPrefix, supprimerArbreSous } from "@elpis/security";
 import { Agent, request } from "undici";
 import type { Dispatcher } from "undici";
 
 import { journal } from "../journal";
-import { sandboxHostFor } from "../relais/hotes";
-import type { SandboxHost } from "../relais/hotes";
-import { entetesRelais } from "../relais/identite";
+import { sandboxHostFor } from "../relay/hotes";
+import type { SandboxHost } from "../relay/hotes";
+import { entetesRelais } from "../relay/identite";
 import { accesCollection } from "./acces";
 import { RefusIndexationRag } from "./erreurs-indexation";
 import {

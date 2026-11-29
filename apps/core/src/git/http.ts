@@ -8,23 +8,20 @@ import { Agent, request } from "undici";
 import type { Dispatcher } from "undici";
 
 import {
-  ErreurPython,
   hostname,
   port,
-  prefixePy,
-  pyJsonDumps,
-  pyJsonLoads,
   quoteLatin1,
-  stripPy,
   urljoin,
   urlparse,
   urlsplit,
   urlunparse,
-} from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+  bestEffort,
+  safeSlice,
+} from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { autoritesTls } from "@elpis/http";
-import { cibleNonAmbigue } from "@elpis/securite";
-import type { Resolveur } from "@elpis/securite";
+import { cibleNonAmbigue } from "@elpis/security";
+import type { Resolveur } from "@elpis/security";
 
 import { gardeGit } from "./garde";
 
@@ -101,19 +98,25 @@ function texte(octets: Buffer): string {
   return DECODEUR.decode(octets);
 }
 
-/** `json.loads(raw) if raw else {}`, `{"_raw": raw[:500]}` si ce n'est pas du JSON. */
+/** The reply as JSON, `{}` when empty, `{"_raw": <first 500 characters>}` when it is not JSON. */
 function corpsJson(octets: Buffer): unknown {
   const brut = texte(octets);
   if (!brut) return {};
   try {
-    return pyJsonLoads(brut);
-  } catch {
-    return { _raw: prefixePy(brut, 500) };
+    return JSON.parse(brut);
+  } catch (e) {
+    if (e instanceof SyntaxError) return { _raw: safeSlice(brut, 0, 500) };
+    throw e;
   }
 }
 
 function erreurHttp(code: number, raison: string, octets: Buffer): Dict {
-  return { ok: false, status: code, body: prefixePy(texte(octets), 500), error: `HTTP ${code}: ${raison}` };
+  return {
+    ok: false,
+    status: code,
+    body: safeSlice(texte(octets), 0, 500),
+    error: `HTTP ${code}: ${raison}`,
+  };
 }
 
 const RESEAU: Readonly<Record<string, string>> = {
@@ -142,23 +145,16 @@ function erreurReseau(e: unknown): Dict {
       error: `Network: [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: ${e instanceof Error ? e.message : String(e)}`,
     };
   if (c === "UND_ERR_HEADERS_TIMEOUT" || c === "UND_ERR_BODY_TIMEOUT")
-    return { ok: false, status: 0, error: "TimeoutError: timed out" };
+    return { ok: false, status: 0, error: "Timeout: timed out" };
   if (c === "ECONNRESET")
-    return { ok: false, status: 0, error: "ConnectionResetError: [Errno 104] Connection reset by peer" };
+    return { ok: false, status: 0, error: "Connection reset: the server reset the connection" };
   if (c === "UND_ERR_SOCKET")
     return {
       ok: false,
       status: 0,
-      error: "RemoteDisconnected: Remote end closed connection without response",
+      error: "Connection closed by the server: no response received",
     };
-  const nom =
-    e instanceof ErreurPython
-      ? e.type
-      : e instanceof RangeError
-        ? "ValueError"
-        : e instanceof Error
-          ? e.name
-          : "Error";
+  const nom = e instanceof RangeError ? "Invalid URL" : e instanceof Error ? e.name : "Error";
   return { ok: false, status: 0, error: `${nom}: ${e instanceof Error ? e.message : String(e)}` };
 }
 
@@ -197,7 +193,7 @@ export async function httpJson(url: string, options: OptionsHttp = {}): Promise<
   let methode = options.method ?? "GET";
   let charge: string | undefined;
   if (options.body !== undefined) {
-    charge = pyJsonDumps(options.body);
+    charge = JSON.stringify(options.body);
     if (!Object.keys(entetes).some((k) => k.toLowerCase() === "content-type"))
       entetes["Content-Type"] = "application/json";
   }
@@ -227,7 +223,7 @@ export async function httpJson(url: string, options: OptionsHttp = {}): Promise<
       });
       const octets = await lireCorps(r.body);
       if (octets === null) return TROP_GROS;
-      const raison = stripPy(r.statusText || "");
+      const raison = (r.statusText || "").trim();
       if (r.statusCode >= 200 && r.statusCode < 300)
         return { ok: true, status: r.statusCode, body: corpsJson(octets) };
       const location = REDIRECTIONS.has(r.statusCode)
@@ -268,6 +264,6 @@ export async function httpJson(url: string, options: OptionsHttp = {}): Promise<
   } catch (e) {
     return erreurReseau(e);
   } finally {
-    await agent?.close().catch(() => undefined);
+    await bestEffort("[git] http agent close", async () => agent?.close());
   }
 }

@@ -3,13 +3,14 @@
 import { readFile, stat } from "node:fs/promises";
 
 import { desktopFramePath, getDesktopFrameOwner, sniffMime, TOKEN_RE } from "@elpis/bureau";
-import { HttpError } from "@elpis/commun";
+import { HttpError } from "@elpis/common";
 import { config } from "@elpis/config";
-import { entrees, py } from "@elpis/http";
+import { parseParams, textParam } from "@elpis/http";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import type { Famille } from "./app";
 import type { Journal } from "./journal";
+import { warnUnlessAbsent } from "./redacted-cause";
 
 export const CHEMIN_TRAME = "/api/desktop/frame/:token";
 const SANS_CACHE = { "cache-control": "no-store, no-cache, must-revalidate", pragma: "no-cache" } as const;
@@ -23,7 +24,8 @@ export interface ContexteTrames {
 async function estFichier(chemin: string): Promise<boolean> {
   try {
     return (await stat(chemin)).isFile();
-  } catch {
+  } catch (e) {
+    warnUnlessAbsent("frames: checking a frame file", e);
     return false;
   }
 }
@@ -33,7 +35,7 @@ async function servirTrame(
   req: FastifyRequest,
   rep: FastifyReply,
 ): Promise<FastifyReply> {
-  const { token } = entrees(req, { path: { token: py.str() } }).path;
+  const { token } = parseParams(req, { path: { token: textParam() } }).path;
   if (!token || !TOKEN_RE.test(token)) throw new HttpError(400, "Invalid frame token");
   const proprietaire = await getDesktopFrameOwner(token);
   const attendu = req.identite?.username ?? `user_${Math.trunc(req.identite?.user_id ?? 0)}`;

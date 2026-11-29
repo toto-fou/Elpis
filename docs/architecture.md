@@ -42,39 +42,10 @@ Diagrams are written in **Mermaid** (rendered inline by GitHub, GitLab and VS Co
 - [Cross-process authentication](#cross-process-authentication)
 - [Routine execution](#routine-execution)
 
-### API Reference
-- [API conventions](#api-conventions)
-- [Authentication](#authentication)
-- [Conversations](#conversations)
-- [Streaming LLM chat](#streaming-llm-chat)
-- [LLM models and connectors](#llm-models-and-connectors)
-- [User configuration](#user-configuration)
-- [Prompts](#prompts)
-- [Sandbox: files, execution, preview](#sandbox-files-execution-preview)
-- [Sandbox Git and Git connectors](#sandbox-git-and-git-connectors)
-- [Snapshots](#snapshots)
-- [PTY terminal](#pty-terminal)
-- [MCP servers (API)](#mcp-servers-api)
-- [External tools and tokens (API)](#external-tools-and-tokens-api)
-- [Runs (API)](#runs-api)
-- [Skills (API)](#skills-api)
-- [Memory (API)](#memory-api)
-- [Routines and webhooks (API)](#routines-and-webhooks-api)
-- [Studio and desktop (API)](#studio-and-desktop-api)
-- [Voice engine](#voice-engine)
-- [Notifications, usage, events](#notifications-usage-events)
-- [RAG (API)](#rag-api)
-- [Administration (API)](#administration-api)
+### API and tools
+- [API and tools](#api-and-tools) (the contracts, [api-rules.md](api-rules.md), [tools.md](tools.md), [browser-tool.md](browser-tool.md))
 
 ### Subsystems
-- [Local MCP tools](#local-mcp-tools)
-  - [Files (`fs`)](#files-fs)
-  - [Terminal (`shell`)](#terminal-shell)
-  - [Git (`git`)](#git-git)
-  - [Browser (`browser`)](#browser-browser)
-  - [Screen control (`desktop`)](#screen-control-desktop)
-  - [Charts, memory, skills, todo, RAG](#charts-memory-skills-todo-rag)
-  - [Adding a tool](#adding-a-tool)
 - [Docker sandbox and network profiles](#docker-sandbox-and-network-profiles)
 - [Subagents](#subagents)
 - [Skills: the loader](#skills-the-loader)
@@ -83,8 +54,10 @@ Diagrams are written in **Mermaid** (rendered inline by GitHub, GitLab and VS Co
 - [Agent bank: built-ins are templates](#agent-bank-built-ins-are-templates)
 - [Studio and desktop agent](#studio-and-desktop-agent)
 - [Built-in RAG: collections, indexing, extractor](#built-in-rag-collections-indexing-extractor)
+- [Voice engine](#voice-engine)
 - [Periodic maintenance](#periodic-maintenance)
 - [Secrets vault](#secrets-vault)
+  - [Git accounts](#git-accounts)
 - [Cross-cutting security](#cross-cutting-security)
 
 ### Appendices
@@ -105,8 +78,8 @@ Multi-process application:
 | Process | Port | Role |
 |---|---|---|
 | **main** | 8001 | Chat, sandbox, editor, routines, Studio, static files. TypeScript core (`apps/core/dist/main.mjs`), one process, unprivileged account |
-| **admin** | 8002 | Only `/api/admin/*` and the console. Same core, one process, **same unprivileged account** as main (never root) |
-| **toolhost** | 8765 | Host for the local MCP tools (`apps/toolhost`, Node bundle): streamable HTTP `/mcp[/<family>]` and SSE, sandbox and terminal API; Office family through a Python worker (`office/`) |
+| **admin** | 8002 | Only `/api/admin/*` and the console. Same core, one process, under its own account `elpis-admin` in separated mode (same account as main in single-account mode), never root; see `docs/operations/service-accounts.md` |
+| **toolhost** | 8765 | Host for the local MCP tools (`apps/toolhost`, Node bundle): streamable HTTP `/mcp[/<family>]` and SSE, sandbox and terminal API; Office family through a Python worker (`services/office/`) |
 | **llama-server** | 8080 | Local inference engine, standalone |
 | **browser-service** | — (Unix socket in each sandbox) | Node + Playwright (`pw_*` tools), started by the tool host inside each account's sandbox — optional |
 | **rag_app** | 8000 (loopback) | RAG extractor (Python, FastAPI, stateless): structured text, rendered pages, localization, OCR through a vision model; called by the core only |
@@ -119,8 +92,8 @@ The main and admin processes share the **same session secret** (injected by
 
 The core is written in TypeScript (`apps/core/`, shared packages in `packages/`).
 Account-bound tools (memory, tasks, skills, charts) are served
-by main itself. The remaining Python serves the Office engine (**`office/`**, a worker of
-the tool host), the sandbox agent (**`sandbox-agent/`**), the configuration assistant
+by main itself. The remaining Python serves the Office engine (**`services/office/`**, a worker of
+the tool host), the sandbox agent (**`services/sandbox-agent/`**), the configuration assistant
 (**`deploy/`**) and the RAG extractor (**`rag_app/`**).
 
 ---
@@ -134,19 +107,19 @@ the tool host), the sandbox agent (**`sandbox-agent/`**), the configuration assi
 | HTTP client | undici (core, LLM calls); httpx (Python) |
 | Tool protocol | `@modelcontextprotocol/sdk` (TS): stdio + SSE + HTTP |
 | Encryption at rest | Secrets vault, AES-256-GCM (`node:crypto`: LLM connector and image engine keys, Git tokens and routine webhook secrets, MCP server secrets, website logins); Fernet only read to move the former values in |
-| Frontend | Vue 3.5 + strict TypeScript, SFCs compiled by Vite (`@elpis/web`, `frontend/dist`), Zod contracts (`@elpis/contracts`), Vitest tests; SFC roots `App.vue` / `AppConsole.vue` |
+| Frontend | Vue 3.5 + strict TypeScript, SFCs compiled by Vite (`@elpis/web`, `apps/frontend/dist`), Zod contracts (`@elpis/contracts`), Vitest tests; SFC roots `App.vue` / `AppConsole.vue` |
 | Styles | Precompiled Tailwind (`style.tailwind.css`, generated by `tools/generate_tailwind_css.mts`) + `style.css` (tokens, skins) |
 | Editor | Monaco (npm package, ESM and workers, loaded on open) |
 | Terminal | xterm.js (npm package, loaded on open) |
 | Charts | Apache ECharts (chat), Chart.js (admin dashboard) — npm packages, loaded on demand |
 | Markdown | Marked + Highlight.js, sanitized by DOMPurify |
 | Icons | Phosphor |
-| Browser | Node (the core's runtime), Playwright, Chromium headless shell (`browser-service`), mounted read-only into each sandbox |
+| Browser | Node (the core's runtime), Playwright, Chromium headless shell (`services/browser`), mounted read-only into each sandbox |
 | Screen control | `desktop-agent` (pywinauto / AT-SPI) |
 | RAG | TS core (collections, permissions, chunking, BM25, embeddings, Qdrant, search, chat tools); Python extractor (pdfplumber, pypdfium2, LibreOffice, OCR through a vision model) in a bubblewrap jail |
 | TLS front end | Caddy + local openssl PKI (10 years) |
 
-**Frontend build**: Vite builds `frontend/dist/` when the release is prepared
+**Frontend build**: Vite builds `apps/frontend/dist/` when the release is prepared
 (`make_release.sh`); the core serves the entry points through their manifest (hashed
 names, long cache). The other files the pages link (CSS, skins, assets)
 carry their fingerprint in `?v=` (modification time and size) and get the
@@ -256,8 +229,8 @@ flowchart LR
 - **main** (`apps/core/dist/main.mjs`, `APP_MODE=main`) — application core;
   also serves the static files. One process, no workers.
 - **admin** (same bundle, `APP_MODE=admin`) — isolates the sensitive endpoints,
-  under the same unprivileged account as main (no admin operation requires
-  root). The admin routes are mounted **only** under `APP_MODE=admin`:
+  under its own account `elpis-admin` in separated mode, the same account as main
+  in single-account mode (no admin operation requires root). The admin routes are mounted **only** under `APP_MODE=admin`:
   in `main` mode they are physically absent from the routing table, so
   this is not a runtime authorization check.
 - **toolhost** (`apps/toolhost`, bundle `apps/toolhost/dist/main.mjs`) — serves
@@ -280,18 +253,23 @@ The detailed code map (one paragraph per package) is in
 
 ```
 elpis/
-├── apps/            # core/ (TS core, main and admin), toolhost/ (TS tool host)
-├── packages/        # shared TS packages: contracts, db, outils-mcp, navigateur…
-├── office/          # Office engine (Python, elpis_office/): tool host worker
-├── sandbox-agent/   # agent run inside each sandbox container (Python, standard library)
-├── frontend/        # interface (@elpis/web, Vite): src/ (TS, SFC), css/, assets/, index.html and admin.html shells
-├── browser-service/ # browser service (TS, Express + Playwright): src/, routes in src/routes/; bundle dist/main.mjs mounted into each sandbox
-├── desktop-agent/   # screen control agent (Windows/Linux)
-├── rag_app/         # RAG extractor (Python): text, pages, localization, OCR
-├── system_prompts/  # base, FRAGMENT_*, AGENT_TASK_*…
-├── skills/          # bundled global skills
-├── deploy/          # caddy/, voice/, docker/sandbox/, node/, qdrant/, toolhost/, install assistant
-├── user_db/         # instance data (SQLite database, secrets, logs) — not in git
+├── apps/            # applications: core and tool host (Node), interface (browser)
+│   ├── core/          # TS core, main and admin; skills/ = shipped skills, systems/ = shipped prompts (read-only)
+│   ├── toolhost/      # TS tool host
+│   └── frontend/      # interface (@elpis/web, Vite): src/ (TS, SFC), css/, assets/, vendor/, index.html and admin.html shells
+├── packages/        # shared TS packages (@elpis/*): common, config, contracts, db, http, security, auth, locks,
+│                    #   sandbox, browser, mcp, mcp-tools, skills, rag, images, bureau
+├── services/        # services the tool host starts: in each sandbox (browser/, sandbox-agent/) or as its worker (office/)
+│   ├── browser/       # browser service (TS, Express + Playwright): src/, routes in src/routes/; bundle dist/main.mjs mounted into each sandbox
+│   ├── office/        # Office engine (Python, elpis_office/): tool host worker
+│   └── sandbox-agent/ # agent run inside each sandbox container (Python, standard library)
+├── desktop-agent/   # screen control agent (Windows/Linux); frozen
+├── rag_app/         # RAG extractor (Python): text, pages, localization, OCR; frozen
+├── deploy/          # caddy/, voice/, docker/sandbox/, node/, qdrant/, systemd/, toolhost/, install assistant
+├── tools/           # repository tooling: version, scope check, Tailwind generator, demo
+├── changes/         # changelog fragments (added, changed, fixed, removed, security)
+├── docs/            # guides (docs/fr/ for French), configuration/, operations/
+├── user_db/         # instance data (SQLite database, secrets, logs, global_skills/, systems/) — not in git
 ├── user_sandboxes/  # one folder per user, mounted on /work — not in git
 └── install.sh · elpis · make_release.sh · config.example.json
 ```
@@ -309,38 +287,50 @@ An npm workspace at the root (Node 24, strict TypeScript, ESM):
 1. **`apps/core/`** — the core, one bundle (`dist/main.mjs`) launched twice:
    `APP_MODE=main` (chat, editor, sandbox, routines, static files) and
    `APP_MODE=admin` (console, `/api/admin/*`). `src/main.ts` (process,
-   signals), `composition.ts` (dependency wiring), `familles/`
-   (HTTP routes by family, mounted according to `APP_MODE`, listed in
-   `familles.ts`); chat: `tour/` (admission, preparation, execution, NDJSON
-   pump, persistence) and `boucle/` (agent loop); LLM: `llm/`
-   (providers, scheduler, health) and `contexte/` (budget, pruning,
-   compression, tokens); tools: `outils/`, `relais/` (to the tool host),
-   `memoire/`, `skills/`, `graphiques/`, `images/`, `rag/`, `voix/`;
-   operations: `admin/`, `administration/`, `ops/`, `observabilite/`,
-   `evenements/`, `routines/`, `executions/`, `notifications/`, `interface/`
-   (pages, static files, Vite manifest).
-2. **`apps/toolhost/`** — the tool host (`dist/main.mjs`): native MCP
-   families, sandbox API (`bac/`, `fichiers/`, `git/`, `office/`, previews),
-   terminal (`terminal/`, node-pty), Python worker of the Office engine
-   (`mcp/office/`).
-3. **`packages/`** — packages shared by both applications:
-   `contracts` (Zod schemas of the NDJSON stream, REST routes, system SSE and
-   terminal WS, also consumed by the frontend), `db` (schema, SQLite/PostgreSQL
-   dialects, migrations), `http` (Fastify base), `auth` (session,
-   role guards), `securite` (confinement, encryption, internal tokens),
-   `config` (configuration and live settings), `mcp` and `outils-mcp` (clients,
-   servers and tool catalog), `bac` and `fichiers` (sandbox agent, access to
-   `/work`), `navigateur`, `bureau`, `images`, `skills`, `verrous`, `commun`
-   (Python-compatible JSON, errors).
-4. **Remaining Python** — `office/` (Office engine, tool host worker),
-   `sandbox-agent/` (container agent), `rag_app/`, `desktop-agent/`, `deploy/`.
+   signals), `composition.ts` (dependency wiring), `modules.ts` (the list of
+   features in boot and mount order; each feature folder holds its routes in
+   `routes.ts` or `http-routes.ts`; `familles/` only holds the frozen
+   `bureau.ts`). One line per folder of `src/`:
+   - chat: `turn/` (admission, preparation, execution, NDJSON pump,
+     persistence), `loop/` (agent loop), `chat/` (storage, prompts,
+     templates), `prompts/` (prompt texts and console edits);
+   - LLM: `llm/` (providers, scheduler, health), `context/` (budget, pruning,
+     compression, tokens);
+   - tools and content: `tools/` (catalog, MCP pool, OpenAPI, built-in tools),
+     `relay/` (to the tool host), `memory/`, `skills/`, `charts/`, `images/`,
+     `rag/`, `voice/`, `appearance/` (skins, mascots), `web/` (pages, static
+     files, Vite manifest);
+   - accounts and security: `accounts/`, `identity/` (SSO, directory,
+     rights), `secrets/` (vault), `git/` (connectors), `audit-log/`;
+   - operations: `admin/` (console), `ops/` (backups, switchover,
+     maintenance), `cli/` (behind `./elpis`), `observability/`, `events/`,
+     `routines/`, `jobs/`, `executions/`, `notifications/`.
+2. **`apps/toolhost/`** — the tool host (`dist/main.mjs`): MCP families in
+   `src/mcp/` (files, shell, git, browser, desktop, office, skills, charts),
+   sandbox API (`src/sandbox/`, `src/files/`, previews), terminal
+   (`src/terminal/`, node-pty), Python worker of the Office engine
+   (`src/mcp/office/`).
+3. **`packages/`** — packages shared by both applications (`@elpis/<name>`):
+   `common` (shared helpers, Python-compatible JSON), `config` (configuration
+   and live settings), `contracts` (Zod schemas of the NDJSON stream, REST
+   routes, system SSE and terminal WS, also consumed by the frontend), `db`
+   (schema, SQLite/PostgreSQL dialects, migrations), `http` (Fastify base),
+   `security` (encryption, passwords, identity header, audit journal), `auth`
+   (sessions, role guards, tokens), `locks` (file locks shared with the Python
+   services), `sandbox` (Docker CLI, profiles, lifecycle lock), `browser`
+   (shared browser, destination guard), `mcp` (MCP client side), `mcp-tools`
+   (MCP server side of the tool families), `skills` (skill library), `rag`
+   (Qdrant client, chunking, search), `images` (pixel handling), `bureau`
+   (screen-control agents, frozen).
+4. **Remaining Python** — `services/office/` (Office engine, tool host worker),
+   `services/sandbox-agent/` (container agent), `rag_app/`, `desktop-agent/`, `deploy/`.
 
 ---
 
 ## Database
 
 SQLite 3 in WAL mode (`user_db/app.db`) by default; PostgreSQL optional
-(`database` section, see [configuration](configuration.md#database)).
+(`database` section, see [configuration](configuration/installation.md#database)).
 No ORM: the code writes SQL with `?` placeholders and reads rows by name or by
 position.
 
@@ -349,7 +339,7 @@ position.
 | `base.ts`, `ouvrir.ts` | common contract (execution, transactions reentrant per async context, savepoints); opening according to settings |
 | `sqlite.ts` | better-sqlite3: free reads, serialized writes and transactions, other processes' lock awaited without blocking |
 | `postgres.ts`, `sql.ts` | pg: bounded pool, `?` → `$n`, values and errors reread as in SQLite |
-| `schema.ts`, `schema.gen.ts` | declarative reference schema (tables, indexes, foreign keys), rendered for each engine; full text |
+| `schema/model.ts`, `schema/<domain>.ts` | declarative reference schema (tables, indexes, foreign keys), rendered for each engine; full text |
 | `dialecte.ts` | what differs between engines: write start, inserted identifier, case-insensitive `LIKE`, local dates, JSON… |
 | `init.ts`, `demarrage.ts`, `migration.ts` | schema creation and migrations under lock (`schema_migrations` table, registry `MIGRATIONS_TS`, implementations passed by `main`), permissions, cleanup at startup |
 | `erreurs.ts` | errors classified like those of `sqlite3` (integrity, operation, data…) |
@@ -429,7 +419,7 @@ Reference schemas:
 | `is_admin` | INTEGER | |
 | `must_change_pwd` | INTEGER | Set by an admin reset |
 | `avatar` | TEXT | |
-| `settings_json` | TEXT | Per-user settings (allowed keys: `apps/core/src/comptes/reglages.ts`) |
+| `settings_json` | TEXT | Per-user settings (allowed keys: `apps/core/src/accounts/reglages.ts`) |
 
 #### `chats`
 
@@ -472,7 +462,7 @@ by the [secrets vault](#secrets-vault); the old plain `webhook_secret` stays emp
   generated images (rows and files).
 - **Secrets encrypted at rest**: the API keys of LLM connectors and of the image engine, the tokens
   of Git accounts and the secrets of MCP servers (personal and shared) in the
-  [secrets vault](#secrets-vault) (AES-256-GCM); Fernet (`@elpis/securite`) is only read to move
+  [secrets vault](#secrets-vault) (AES-256-GCM); Fernet (`@elpis/security`) is only read to move
   the former values in. The functions
   exposed to routes never return the secret — only `has_key` /
   `has_auth`. Only the host-side resolvers read the decrypted value. Website logins and HTTP
@@ -486,23 +476,23 @@ by the [secrets vault](#secrets-vault); the old plain `webhook_secret` stays emp
 
 main is **a single process**: running turns, conversation presence locks,
 cancellations and the system event bus
-live in memory (`apps/core/src/tour/etat.ts`,
-`apps/core/src/evenements/`). Between processes (main, admin, tool host),
+live in memory (`apps/core/src/turn/etat.ts`,
+`apps/core/src/events/`). Between processes (main, admin, tool host),
 shared state goes through one of these channels, never through a
 module variable:
 
 | Channel | Module | What it solves |
 |---|---|---|
 | **Database** | `packages/db` | Any state that must outlive the process (chats, routines, revoked sessions, subagent resume) |
-| **Internal main → admin channel** | `apps/core/src/evenements/canal.ts` (`/api/internal/events`) | Live metrics, staff logs, "Restart required": SSE with a ring buffer, resume through `Last-Event-ID` |
-| **`elpis.verrou.v1.1` lock** | `@elpis/verrous` (`packages/verrous/src/verrou.ts`) | A single active scheduler (`apps/core/src/routines/meneur.ts`), startup cleanup of the database, creation of the schema and the encryption key |
-| **Runtime files** | `ELPIS_RUNTIME_DIR`: run journal (`tour/journal-run.ts`), shared JSONL journal (`evenements/journal-commun.ts`), tool category cache (`outils/categories.ts`) | Reattach to a run after a restart; journal read by the console; tools discovered by another process |
+| **Internal main → admin channel** | `apps/core/src/events/canal.ts` (`/api/internal/events`) | Live metrics, staff logs, "Restart required": SSE with a ring buffer, resume through `Last-Event-ID` |
+| **`elpis.verrou.v1.1` lock** | `@elpis/locks` (`packages/locks/src/verrou.ts`) | A single active scheduler (`apps/core/src/routines/meneur.ts`), startup cleanup of the database, creation of the schema and the encryption key |
+| **Runtime files** | `ELPIS_RUNTIME_DIR`: run journal (`turn/journal-run.ts`), shared JSONL journal (`events/journal-commun.ts`), tool category cache (`tools/categories.ts`) | Reattach to a run after a restart; journal read by the console; tools discovered by another process |
 
 A cancellation never goes through system events: a Stop ends the
 turn through its AbortSignal; the ✕ of a subagent targets the child, never the
 parent turn.
 
-`elpis.verrou.v1.1` lock (`@elpis/verrous`, shared with the remaining Python;
+`elpis.verrou.v1.1` lock (`@elpis/locks`, shared with the remaining Python;
 local disk only, checked by `./elpis doctor`): acquiring it creates the
 file `R.lock` with `O_EXCL` (0600) and a JSON line
 `{"v":1,"pid","hote","debut" (ms),"proc","boot","nspid","peremption" (ms)}`.
@@ -529,13 +519,13 @@ longer than 30 s is logged with the holder.
 | `P` → `P/work` migration | `P/.work-migrating.lock` | none | 120 s | yes |
 | Schema creation | `<database folder>/.init_db.lock` | none | 120 s | yes |
 | Startup cleanup | `<database folder>/.startup_cleanup.lock` | one attempt (taken: skip) | 120 s | yes |
-| Session secret, encryption key | `<database folder>/.session_secret.lock`, `.encryption_key.lock` | none | 120 s | no |
+| Session secret | `<database folder>/.session_secret.lock` | none | 120 s | no |
 
 ---
 
 ## The context harness
 
-The `apps/core/src/contexte/` folder answers "how much does this prompt weigh and what
+The `apps/core/src/context/` folder answers "how much does this prompt weigh and what
 must it contain?" through a single code path. One responsibility per
 module:
 
@@ -562,8 +552,8 @@ flowchart LR
 Rules to follow without exception:
 
 - **A single `role:system`.** Some Jinja templates return 400 on the second one.
-  `foldOperationalBlock` (`contexte/assemblage.ts`) merges them;
-  `coalesceSystemMessages` (`boucle/chat-commun.ts`) coalesces at send time.
+  `foldOperationalBlock` (`context/assemblage.ts`) merges them;
+  `coalesceSystemMessages` (`loop/chat-commun.ts`) coalesces at send time.
 - **Fixed order** — a golden test checks that the system head is byte-identical
   across iterations. A variable order destroys the KV prefix cache.
 - **Structural exception**: messages carrying a compression summary
@@ -575,7 +565,7 @@ Rules to follow without exception:
   fragment alone, without `FRAGMENT_TOOLS`.
 - The `<runtime_context>` is **truthful**: it carries the **actual** reach of the
   sandbox network, resolved at assembly time from the account's applied profile
-  (`contexte/reseau.ts`: none; the allowed domains and ports, with only the
+  (`context/reseau.ts`: none; the allowed domains and ports, with only the
   number of address ranges and DNS resolvers, never an address range or
   resolver; or full access minus the ticked protections and IPv6; on both, no
   IPv6 for the shell and what the browser relay always refuses; the Git relay
@@ -616,7 +606,7 @@ flowchart TB
 
 ## The agent loop
 
-`runChatMultiMcp` (`apps/core/src/boucle/orchestrateur.ts`) chains LLM ↔
+`runChatMultiMcp` (`apps/core/src/loop/orchestrateur.ts`) chains LLM ↔
 tools up to the iteration budget; it is the only chat function (a
 turn without tools takes the same path). The `optimized` mode releases the LLM
 slot during tools. The **orchestrator** holds: prelude (vision, tool catalog,
@@ -639,13 +629,13 @@ pruning and the summary read the result without it
 A result that is not text, a batch without a result, or the text channel
 keep the `user` message, as do llama.cpp, vLLM and SGLang without returned thinking.
 
-The rest lives in modules of `apps/core/src/boucle/`. None imports
+The rest lives in modules of `apps/core/src/loop/`. None imports
 the orchestrator: it imports them.
 
-| Module (`apps/core/src/boucle/`) | Role | Interface |
+| Module (`apps/core/src/loop/`) | Role | Interface |
 |---|---|---|
 | `run.ts` | run state | `RunContext` (run constants), `RunRecord` (trace: events, tool history delta, reasoning, usage, current batch, context window, pruning marks, messages sent on the engine's last call), `LoopDeps` (injected dependencies) |
-| `apps/core/src/outils/catalogue.ts` | turn tools | `collectMcpTools`: MCP and built-in tools in one `tools[]` payload, then filters (denials, checked categories, plan mode, memory); `ContexteParent` (request, send to engine, turn tools), read by `task` |
+| `apps/core/src/tools/catalogue.ts` | turn tools | `collectMcpTools`: MCP and built-in tools in one `tools[]` payload, then filters (denials, checked categories, plan mode, memory); `ContexteParent` (request, send to engine, turn tools), read by `task` |
 | `tour-llm.ts` | one LLM turn | `callLlm(…) → LLMTurn` (context measurement, compactions, recovery series) |
 | `flux-llm.ts` | call transport | SSE stream → OpenAI-format response, fallbacks (no stream, then text parsing), resume of a cut stream, engine-side stop, circuit breaker |
 | `texte-direct.ts` | direct emission | `LiveText`: holdback window and markup gate |
@@ -657,7 +647,7 @@ the orchestrator: it imports them.
 | `contrat-resultat.ts` | tool failures | `resultIsError`, `resultIsToolFailure` |
 | `@elpis/contracts` (`stream-events.gen.ts`) | NDJSON stream registry | `STREAM_EVENTS`, `LOOP_EVENTS`, `NOT_DISPLAYED` |
 
-Calls written as text are parsed in `boucle/analyse-appels.ts`
+Calls written as text are parsed in `loop/analyse-appels.ts`
 (`extractToolCalls`, `stripToolCallMarkup`). A reply is a call only when it
 contains nothing else (`<tool_call>` or `<function=…>` tags, or bare JSON
 outside a code block); JSON or tags inside prose stay text and are shown as
@@ -755,17 +745,17 @@ counter stays true, and `finishOnLimit` receives the actual cause.
 
 **Injected dependencies.** The stream function and the tool call metric
 (`recordToolCallMetricSafe`) go through `LoopDeps`, set at startup
-(`boucle/branchements.ts`); the ports still open are in
-`boucle/ports.ts`.
+(`loop/branchements.ts`); the ports still open are in
+`loop/ports.ts`.
 
 ---
 
 ## The flow of a chat turn
 
-`POST /api/chat-saved-stream3` (`apps/core/src/familles/chat.ts`) only chains
-steps. The turn itself lives in `apps/core/src/tour/`, which never imports
+`POST /api/chat-saved-stream3` (`apps/core/src/chat/routes.ts`) only chains
+steps. The turn itself lives in `apps/core/src/turn/`, which never imports
 the routes; its invariants and the order of its events are written
-in [apps/core/src/tour/README.md](../apps/core/src/tour/README.md).
+in [apps/core/src/turn/README.md](../apps/core/src/turn/README.md).
 
 ```mermaid
 sequenceDiagram
@@ -790,17 +780,17 @@ sequenceDiagram
 
 | Module (`apps/core/src/`) | Role |
 |---|---|
-| `familles/chat.ts` | the stream route, opening shared by the "Images" turn and the background task waker |
-| `familles/chat-controle.ts` | "Answer now", Stop, subagent Stop, generation state, active runs, reattachment (`/run/events`) |
-| `familles/chat-compression.ts` | manual compression and its state |
-| `tour/ouverture.ts`, `tour/admission.ts` | admission; presence lock (`acquireGenPresence`, reservation until `runTurn`), manual compactions in flight |
-| `tour/preparation.ts` | `prepareTurn` |
-| `tour/execution.ts` | `runTurn` (NDJSON generator): engine wait, loop, title, save, `final`, detach |
-| `tour/evenements.ts` | NDJSON pump (`drainCoalesced`), event filter after a Stop, model load tracking (`queue_status`) |
-| `tour/persistance.ts` | turn or partial message (`messageAssistant`, `messagePartiel`), optimistic write, end-of-turn `meta_json` writes |
-| `tour/historique.ts` | client ↔ database ↔ model history (`normalizeClientMessages`, `expandHistoryForLlm`), "Continue" (`splitForContinue`) |
-| `tour/journal-run.ts`, `tour/suivi-run.ts` | journal of a run's events, readable to reattach, including after a restart |
-| `tour/image.ts` | "Images" turn (body with `image_gen`): after the same guards as the model turn, handed to the image engine (`apps/core/src/images/`); same presence lock, same resumable journal, `kind=image` run; events `image_progress`, `image`, `image_prompt`, `image_error` |
+| `chat/routes.ts` | the stream route, opening shared by the "Images" turn and the background task waker |
+| `chat/routes-controle.ts` | "Answer now", Stop, subagent Stop, generation state, active runs, reattachment (`/run/events`) |
+| `chat/routes-compression.ts` | manual compression and its state |
+| `turn/ouverture.ts`, `turn/admission.ts` | admission; presence lock (`acquireGenPresence`, reservation until `runTurn`), manual compactions in flight |
+| `turn/preparation.ts` | `prepareTurn` |
+| `turn/execution.ts` | `runTurn` (NDJSON generator): engine wait, loop, title, save, `final`, detach |
+| `turn/evenements.ts` | NDJSON pump (`drainCoalesced`), event filter after a Stop, model load tracking (`queue_status`) |
+| `turn/persistance.ts` | turn or partial message (`messageAssistant`, `messagePartiel`), optimistic write, end-of-turn `meta_json` writes |
+| `turn/historique.ts` | client ↔ database ↔ model history (`normalizeClientMessages`, `expandHistoryForLlm`), "Continue" (`splitForContinue`) |
+| `turn/journal-run.ts`, `turn/suivi-run.ts` | journal of a run's events, readable to reattach, including after a restart |
+| `turn/image.ts` | "Images" turn (body with `image_gen`): after the same guards as the model turn, handed to the image engine (`apps/core/src/images/`); same presence lock, same resumable journal, `kind=image` run; events `image_progress`, `image`, `image_prompt`, `image_error` |
 
 **Main interfaces**
 
@@ -824,15 +814,15 @@ Invariants: one generation at a time per conversation; no instruction can
 throw between taking the lock and opening the stream; MCP addresses
 resolved on the server side; cancellation through the turn's AbortSignal, partial
 saved; optimistic save, which precedes `kv_cache` and `final`.
-The order of events is copied in the
-[API reference](#event-order-of-a-turn).
+The order of events is written in
+[apps/core/src/turn/README.md](../apps/core/src/turn/README.md).
 
 ---
 
 ## LLM scheduling and resilience
 
 Every generation call goes through the process scheduler
-(`apps/core/src/llm/ordonnanceur/`, `LLMQueue` and `withLLM`), one queue per
+(`apps/core/src/llm/scheduler/`, `LLMQueue` and `withLLM`), one queue per
 inference server:
 
 | Level | Role |
@@ -841,7 +831,7 @@ inference server:
 | Slots (level 2) | Limits concurrency per model (`/props.total_slots`, fallback `LLAMA_MAX_CONCURRENCY`, or connector settings) |
 | Circuit breaker (`disjoncteur.ts`) | ≥ `LLM_BREAKER_FAILS` consecutive **transport** failures → circuit open `LLM_BREAKER_COOLDOWN_S` → immediate failure without occupying a slot |
 
-Details: [apps/core/src/llm/ordonnanceur/README.md](../apps/core/src/llm/ordonnanceur/README.md).
+Details: [apps/core/src/llm/scheduler/README.md](../apps/core/src/llm/scheduler/README.md).
 
 **Scheduling modes** (`llm.scheduling_mode`):
 
@@ -895,7 +885,7 @@ flowchart LR
   is guessed. `isLlamacpp` / `isLocalLlamacpp` remain as shortcuts.
   A probe (`llm/sonde-moteur.ts`) checks the profile's addresses at startup and on "Test", and
   suggests the missing launch option. See
-  [configuration.md](configuration.md#declared-inference-engine-llamaengine).
+  [configuration.md](configuration/llm-engine.md#declared-inference-engine-llamaengine).
 - **Connectors** (`apps/core/src/llm/connecteurs.ts`): `user` scope
   (personal key) or `shared` (published by the admin). Types: `llamacpp`, `vllm`,
   `sglang`, `openai`, `anthropic`, `mistral`, `groq`, `openrouter`, `deepseek`,
@@ -908,7 +898,7 @@ flowchart LR
   `base_url` of a user connector comes from the preset (anti-SSRF); only the
   admin enters a free one.
 - **OpenCode Zen** (`opencode`): gateway of the opencode project,
-  OpenAI-compatible, `https://opencode.ai/zen/v1`. `llm/fournisseurs/decouverte.ts`
+  OpenAI-compatible, `https://opencode.ai/zen/v1`. `llm/providers/decouverte.ts`
   spots the free models (suffix `-free`, the provider's convention —
   `GET /v1/models` carries no price), moves them to the top of the list and
   returns them in `free`, which the selector marks with a "Free" chip.
@@ -978,8 +968,8 @@ through `POST /api/admin/cache/invalidate`, or with the admin button.
 
 | Table | What it answers | Written by |
 |---|---|---|
-| **`usage_events`** | "Who consumed what, when, through which path?" — **one row per LLM turn**, ACTUAL backend usage, with `user_id`, `source`, `model`, `status` | `recordTurnUsage()` (`apps/core/src/observabilite/usage-contexte.ts`), called **in the LLM loop** |
-| `metric_events` | Non-LLM counters: sign-ins, sandbox writes, RAG, latency, throughput, `proc_*` | `logMetric()` (`observabilite/metriques-evenements.ts`) |
+| **`usage_events`** | "Who consumed what, when, through which path?" — **one row per LLM turn**, ACTUAL backend usage, with `user_id`, `source`, `model`, `status` | `recordTurnUsage()` (`apps/core/src/observability/usage-contexte.ts`), called **in the LLM loop** |
+| `metric_events` | Non-LLM counters: sign-ins, sandbox writes, RAG, latency, throughput, `proc_*` | `logMetric()` (`observability/metriques-evenements.ts`) |
 
 **Why this split.** Consumption used to be measured *at the caller*: the chat route
 logged the turn's metrics. Two consequences, both
@@ -1008,7 +998,7 @@ await usageScope("routine", { userId: uid, originId: runKey }, async () => {
 
 `GET /api/admin/stats-dynamic` returns `layout` (ordered list of widgets) +
 `data` (indexed by id); `?ids=a,b` recomputes only the requested widgets
-(path of the "live" loop). The registry (`apps/core/src/observabilite/registre.ts`)
+(path of the "live" loop). The registry (`apps/core/src/observability/registre.ts`)
 computes all widgets **in parallel**, with a bounded count.
 
 **Observation window** (`scope_hours` = 24 / 168 / 720, i.e. 1 d / 7 d /
@@ -1016,7 +1006,7 @@ computes all widgets **in parallel**, with a bounded count.
 `scopeHours()` / `scopeLabel()`. Instant gauges (RAM, disk,
 database size, engine state, live load) ignore it, rightly so.
 
-Three families in `apps/core/src/observabilite/fournisseurs/`: `moteur.ts`
+Three families in `apps/core/src/observability/providers/`: `moteur.ts`
 (adoption, performance, system), `usage.ts` (consumption, attribution, operations — reads
 `usage_events` and `editor_routine_runs`), `outils.ts` (tools). Each `layout`
 entry carries `default` (membership in the **curated set** shown by default, see
@@ -1031,7 +1021,7 @@ entry carries `default` (membership in the **curated set** shown by default, see
 
 ### Time series
 
-`observabilite/series.ts` first builds **the calendar** of the window,
+`observability/series.ts` first builds **the calendar** of the window,
 then pours the aggregates into it: a bucket without data is `0` and each label
 carries its date (ISO); a window spanning midnight does not merge two
 days, and quiet hours are zero instead of disappearing. Time zone:
@@ -1041,7 +1031,7 @@ The "business hours" range (`metrics.business_hours`, default 8 am–7 pm
 Mon–Fri) separates what runs while someone is watching from what runs alone.
 
 To add a widget: one more entry in one of the families of
-`observabilite/fournisseurs/`, on the contract of `fournisseurs/base.ts`:
+`observability/providers/`, on the contract of `providers/base.ts`:
 
 ```ts
 fournisseur({
@@ -1057,14 +1047,14 @@ fournisseur({
 
 ## Frontend
 
-Vue 3.5 interface in TypeScript, npm workspace `@elpis/web` (`frontend/`),
-built by Vite into `frontend/dist/` (`npm run build:web`, when the
+Vue 3.5 interface in TypeScript, npm workspace `@elpis/web` (`apps/frontend/`),
+built by Vite into `apps/frontend/dist/` (`npm run build:web`, when the
 release is prepared; never on the production server, which is
 offline). Entry points: `src/entries/main.ts` (application: chat, editor,
 routines, Studio…) and `src/entries/admin.ts` (console), preceded by
 `diagnostic.ts` (error window if nothing is mounted). `index.html` and
 `admin.html` place them with `<!-- @entree … -->`, which
-`apps/core/src/interface/pages.ts` replaces with the tags of the Vite manifest
+`apps/core/src/web/pages.ts` replaces with the tags of the Vite manifest
 (hashed names, long cache).
 
 | Area | Role |
@@ -1075,12 +1065,12 @@ routines, Studio…) and `src/entries/admin.ts` (console), preceded by
 | `src/features/chat/` | Chat core (`coeur/`: `setupChat`, stream view `vue-flux.ts`, send, resume, stop, reattachment to runs, parts linked by `liens.ts`), exhaustive reducer on `EvenementFlux`, composer (`composeur/`: "/" menu, templates, drop), history and search, virtual scrolling, sanitized Markdown/SVG rendering (`rendu/`), tool segments, models |
 | `src/components/chat/` | Chat SFCs: column (`PageChat`), sidebar, message, windows (`modales/`) |
 | `src/features/editor/`, `src/components/editor/` | Editor: Monaco (ESM, workers), tree, tabs, split view, save (409/412/503), Git, terminal, previews, Office; `src/features/terminal/` (xterm, sessions) |
-| `src/features/admin/`, `src/components/admin/` | Console: page registry (`registre.ts`), navigation, per-page saving, Ctrl+K palette (`champs.gen.ts`, generated), pages as SFCs (`Page*.vue`) |
-| `src/features/reglages/`, `src/components/reglages/` | Settings: appearance and skins, prompts, archives, MCP servers, connectors, sampling, memory |
+| `src/features/admin/`, `src/components/admin/` | Console: page registry (`registre.ts`), navigation, per-page saving, Ctrl+K palette (`virtual:admin-fields`, built from the pages), pages as SFCs (`Page*.vue`) |
+| `src/features/settings/`, `src/components/settings/` | Settings: appearance and skins, prompts, archives, MCP servers, connectors, sampling, memory |
 | `src/features/{routines,studio,images,voix,mascotte,skills}/` and `src/components/` of the same name | Routines, automation Studio, image generation, voice (AudioWorklet), mascots, skills |
-| `src/utils/`, `src/modeles/` | Pure functions (JSON, ANSI, line diff, minimal edit, Office model, scenarios and automations) |
-| `src/app/racine/`, `src/components/racine/` | Page root: `creerRacine()` (shared state, session and HTTP, module mounting), common layer (toasts, confirmation windows, context menu), keyboard (focus trap, Esc cascade, shortcuts), outside click, thread scrolling, notifications, tab resume; `App.vue` (chat) and `AppConsole.vue` (console) |
-| `frontend/test/` | Vitest tests (`web` project, happy-dom), same layout |
+| `src/utils/`, `src/models/` | Pure functions (JSON, ANSI, line diff, minimal edit, Office model, scenarios and automations) |
+| `src/app/root/`, `src/components/root/` | Page root: `creerRacine()` (shared state, session and HTTP, module mounting), common layer (toasts, confirmation windows, context menu), keyboard (focus trap, Esc cascade, shortcuts), outside click, thread scrolling, notifications, tab resume; `App.vue` (chat) and `AppConsole.vue` (console) |
+| `apps/frontend/test/` | Vitest tests (`web` project, happy-dom), same layout |
 
 ### Architecture rules
 
@@ -1100,7 +1090,7 @@ routines, Studio…) and `src/entries/admin.ts` (console), preceded by
 - **Interleaved chat**: text and tools alternate in their actual order (`segTexts` +
   `step.seg`); `tool_history` is sent as a **delta**, not cumulatively.
 - **Frozen messages**: persisted messages are not made reactive
-  (`features/chat/historique/historique.ts`); mutations go through `setMsgUi`
+  (`features/chat/history/historique.ts`); mutations go through `setMsgUi`
   only.
 - **Single serialization**: one serializer per complex payload (e.g.
   `execConfigPayload()` in the console).
@@ -1109,7 +1099,7 @@ routines, Studio…) and `src/entries/admin.ts` (console), preceded by
 - **Offline**: no external resource; Monaco and xterm are chunks
   loaded on open, Mermaid, ECharts, Chart.js and highlight.js use their
   distribution files copied by Vite and loaded on demand
-  (`frontend/vendor.config.mts`, `src/platform/vendor.ts`).
+  (`apps/frontend/vendor.config.mts`, `src/platform/vendor.ts`).
 
 ### Root, shell pages and compiler-free build
 
@@ -1117,13 +1107,13 @@ routines, Studio…) and `src/entries/admin.ts` (console), preceded by
   point (`<div id="app">`), the diagnostic window and two
   `<!-- @entree … -->` markers: `diagnostic` (shows captured errors if nothing is
   mounted) then `main` or `admin`. No inline script or style: the page
-  styles live in `src/styles/`. `apps/core/src/interface/pages.ts`
+  styles live in `src/styles/`. `apps/core/src/web/pages.ts`
   expands the markers from the Vite manifest and versions the static files
   (`?v=`).
 - **SFC roots.** `src/entries/main.ts` and `admin.ts` mount
-  `components/racine/App.vue` (chat) and `AppConsole.vue` (console) with
+  `components/root/App.vue` (chat) and `AppConsole.vue` (console) with
   `createApp(…).mount("#app")`. Both call `creerRacine()`
-  (`src/app/racine/racine.ts`): shared state (`user`, `settings`,
+  (`src/app/root/racine.ts`): shared state (`user`, `settings`,
   `messages`…), session and HTTP client, module mounting (`setupChat`,
   `setupEditor`, `setupAdmin`, `setupReglages`… ; the console ships neither
   the editor nor the chat pages), context passed to the modules, lifecycle
@@ -1136,7 +1126,7 @@ routines, Studio…) and `src/entries/admin.ts` (console), preceded by
   scripts; only page flags (`window.__ADMIN_ONLY_MODE__`, addresses
   of the other process) are set before mounting (`src/app/page.ts`).
 - **Compiler-free Vue.** `vue` is resolved to `vue.runtime.esm-bundler.js`
-  (`frontend/vite.config.mts`): all templates are SFCs compiled at
+  (`apps/frontend/vite.config.mts`): all templates are SFCs compiled at
   build time; a maintainers' test fails if the compiler comes back into a
   chunk.
 - **On-demand loading.** `src/platform/vendor.ts` (`ensureVendor`)
@@ -1147,9 +1137,9 @@ routines, Studio…) and `src/entries/admin.ts` (console), preceded by
 ### Content security policy (CSP)
 
 The `/` (chat), `/` and `/admin` (console) pages receive `POLITIQUE_CSP`
-(`apps/core/src/interface/pages.ts`), set by
-`apps/core/src/familles/interface.ts` according to `security.csp` in `config.json`,
-reread on each page ([configuration](configuration.md#content-security-policy-securitycsp)):
+(`apps/core/src/web/pages.ts`), set by
+`apps/core/src/web/routes.ts` according to `security.csp` in `config.json`,
+reread on each page ([configuration](configuration/startup.md#content-security-policy-securitycsp)):
 
 ```
 default-src 'self'; script-src 'self' 'sha256-…'; style-src 'self' 'unsafe-inline';
@@ -1160,7 +1150,7 @@ base-uri 'self'; frame-ancestors 'self'; form-action 'self'
 One inline script only, allowed by its hash: `SCRIPT_HABILLAGE`, written by the
 server in place of the `<!-- @habillage -->` marker, sets the body classes (and
 the skin's stylesheets) of the last appearance remembered by the browser
-(`frontend/src/features/reglages/habillage.ts`, `localStorage` key
+(`apps/frontend/src/features/settings/habillage.ts`, `localStorage` key
 `elpis-habillage`) before the first paint. No other inline script, no evaluated
 script (`eval`, `new Function`): Zod runs in
 `jitless` mode, set by `src/platform/zod-sans-eval.ts`, imported first by
@@ -1175,7 +1165,7 @@ keep their own policy.
 A document `about:srcdoc`, `about:blank`, `blob:` or `data:` opened by the page
 inherits this policy: its inline scripts are blocked there. Two cases:
 
-- **HTML preview of a code block** (`features/chat/rendu/enrichissement.ts`):
+- **HTML preview of a code block** (`features/chat/render/enrichissement.ts`):
   the iframe (`sandbox="allow-scripts"`, opaque origin) loads `/apercu-code`,
   a fixed core page with its own policy (`POLITIQUE_APERCU_CODE`: sandboxed
   even when opened alone, `default-src 'none'`, inline scripts and styles,
@@ -1198,7 +1188,7 @@ the policy on the pages of the fake servers.
   `overflow: clip` + input as `absolute`.
 - The global `Esc` listener is in **capture** mode: a component's `stopPropagation`
   is not enough, you must insert into the cascade of
-  `src/app/racine/clavier.ts`.
+  `src/app/root/clavier.ts`.
 - A resource of a new type (font, worker, iframe from another origin,
   image or its `blob:`) must pass the CSP: report it (`ELPIS_CSP_JOURNAL`)
   before opening a directive in `POLITIQUE_CSP`.
@@ -1213,12 +1203,12 @@ the other colors are semantic (status).
 ### Skins
 
 - **Registry.** Built-in skins are described by
-  `frontend/css/skins/skins.json` (`id`, `label`, `desc`, `sw`, `palettes`, `darkBase`,
+  `apps/frontend/css/skins/skins.json` (`id`, `label`, `desc`, `sw`, `palettes`, `darkBase`,
   `enabled_by_default`, `brand`, `mascot`); their stylesheet
   `css/skins/<id>/skin.css` is listed in the inert `<template id="elpis-habillages">` of
   `index.html` and `admin.html`: only the active skin's sheets are linked, before the first
   paint from the appearance remembered by the browser (`@habillage` script), then on demand,
-  loaded before the body classes switch (`frontend/src/features/reglages/habillage.ts`).
+  loaded before the body classes switch (`apps/frontend/src/features/settings/habillage.ts`).
   Slate (empty `id`) is `style.css` with no class. `css/skins/<id>/editeur.css`
   (`ardoise/` for Slate) carries the skin's editor style; its presence is enough.
   `css/skins/<id>/polices.css` declares the skin's bundled fonts, apart from
@@ -1235,7 +1225,7 @@ the other colors are semantic (status).
   `<id>/skin.json` (`id, label, description, version, author, license,
   darkBase, swatch, tokens: {light, dark}, css?, brand?`), optional `skin.css` and
   `editeur.css`, `assets/` (png, jpg, webp, gif). Strict validation
-  (`apps/core/src/apparence/skins.ts`): tokens `--[a-z0-9-]`, values without
+  (`apps/core/src/appearance/skins.ts`): tokens `--[a-z0-9-]`, values without
   `; { } < > \`, `url(` or `@`; stylesheet without `@import`, without external URL (only
   `url(assets/…)` and `data:image/…`), images checked by their bytes. The
   server generates the stylesheet (`body.elpis-skin-<id>{…}`, `.elpis-app-dark`
@@ -1269,12 +1259,12 @@ the other colors are semantic (status).
   image, no `brand`, no `mascot`), stored in
   `SKINS_DIR/_comptes/<uid>/<id>/skin.json` (the `_comptes` folder escapes
   `pluginSkins`, `_` not being allowed by `ID_RE`). Engine
-  `apps/core/src/apparence/perso.ts`: `JETONS_PERSO` allowlist, `JETONS_REQUIS`
+  `apps/core/src/appearance/perso.ts`: `JETONS_PERSO` allowlist, `JETONS_REQUIS`
   core required in light and dark (a single set with `darkBase`),
   strict value grammar (numeric hex / `rgb()` / `hsl()` colors,
   `--radius` from 0 to 32 px), derivation of missing tokens, blocking WCAG
   contrast (4.5:1 text, 3:1 interface elements, math in
-  `@elpis/commun/couleurs`) and a stylesheet generated on the server under
+  `@elpis/common/couleurs`) and a stylesheet generated on the server under
   `body.elpis-skin-perso` and `body.elpis-skin-perso.elpis-app-dark`. Routes
   (session, `main` only): `GET /api/skins/perso`, `POST /api/skins/perso/verifier`,
   `POST /api/skins/perso` (400 with the report if an error remains, 409 if
@@ -1284,8 +1274,8 @@ the other colors are semantic (status).
   (active feature) without changing its shape; `GET /api/skins/perso` gives `max`; the setting `skin = "perso:<id>"` is accepted only for the
   owner. Config: `skins.user_custom` (true by default, false: routes return
   403 and the skin goes back to the default) and `skins.user_max` (10). The account's folder goes
-  away with the account (`comptes/suppression.ts`) and follows the `SKINS_DIR` backup.
-- **Mascots.** A single registry `frontend/assets/mascotte/mascottes.json`,
+  away with the account (`accounts/suppression.ts`) and follows the `SKINS_DIR` backup.
+- **Mascots.** A single registry `apps/frontend/assets/mascotte/mascottes.json`,
   read by the server (validation of `welcome_mascot`) and served to the interface
   (`mascottes_catalogue`). Off by default: `welcome_mascot_on` absent or false
   gives the logo, except for a skin that brings its own as long as the account has not turned it off.
@@ -1337,13 +1327,13 @@ sequenceDiagram
 sequenceDiagram
     participant C as Client
     participant A as runChatMultiMcp (orchestrator)
-    participant T as callLlm (boucle/tour-llm)
+    participant T as callLlm (loop/tour-llm)
     participant L as Engine
-    participant D as runToolBatch (boucle/dispatch-outils)
+    participant D as runToolBatch (loop/dispatch-outils)
     participant M as MCP pool
     participant S as User container
     C->>A: POST + active categories/servers
-    A->>A: collectMcpTools() (outils/catalogue) + byte-stable system head
+    A->>A: collectMcpTools() (tools/catalogue) + byte-stable system head
     loop ≤ LLAMA_MAX_TOOL_ITERATIONS (productive)
         A->>T: iteration
         T->>T: compaction gate · pruning · fitContext
@@ -1361,7 +1351,7 @@ sequenceDiagram
             D-->>C: NDJSON {tool_result}
             D-->>A: BatchOutcome → counters
         else final answer
-            A->>A: finishOk (boucle/sortie)
+            A->>A: finishOk (loop/sortie)
         end
     end
 ```
@@ -1403,7 +1393,7 @@ sequenceDiagram
 
 The parent is the **manager**: it splits up the work, orders it and coordinates writes; the harness imposes
 no scheduling rule, it guarantees a report within the deadline and keeps what leaves the sandbox.
-Code: `apps/core/src/outils/integres/task/`, one file per phase, 400 lines at most: `index.ts`
+Code: `apps/core/src/tools/builtin/task/`, one file per phase, 400 lines at most: `index.ts`
 (the four tools built per turn), `definition.ts` (schemas, legend), `roster.ts` and
 `fiche-agent.ts` (bundled types, account agents), `arguments.ts`, `tour.ts` (options, caps and
 slots of the turn), `lancement.ts` (`handleTask`: refusals, frame, registration), `enfant.ts` (state of a run),
@@ -1412,7 +1402,7 @@ slots of the turn), `lancement.ts` (`handleTask`: refusals, frame, registration)
 `echeances.ts`, `conclusion.ts` (final report, envelopes), `bilan.ts` and `statut.ts`, `concurrence.ts`,
 `fond.ts` and `canal.ts` (background children, `task_status`, `task_wait`, `task_send`), `registre.ts`,
 `reprise.ts` and `magasin-reprise.ts`, `controles.ts` (calls to the tool host), `reglages.ts` (`agents`
-section of config.json); `packages/securite/src/sous-agent.ts` (tool profiles per type). The loop
+section of config.json); `packages/security/src/sous-agent.ts` (tool profiles per type). The loop
 now knows `task` only through its own bound (`bornesDuLot`) and the refusal of a `task` coming from a child.
 
 - **Definition of `task`**: eight parameters, `description`, `prompt`, `subagent_type`, `task_id`,
@@ -1483,7 +1473,7 @@ now knows `task` only through its own bound (`bornesDuLot`) and the refusal of a
   `D` = `max_seconds` bounded by `TASK_CHILD_TIMEOUT_S` (`agents.background_timeout_s` in the background).
   *Hard deadline* `D`: a timer that cancels the child. *Soft deadline* `D − R`, reserve
   `R = min(D / 3, max(120 s, D / 10))` (`reserveSouple`). At the soft deadline, the current generation is
-  cut (`coupureAEcheance` in `boucle/tour-llm.ts`, text kept, half-emitted calls never executed)
+  cut (`coupureAEcheance` in `loop/tour-llm.ts`, text kept, half-emitted calls never executed)
   and the loop writes its synthesis without tools (`finishOnLimit`, `CONSIGNE_CLOTURE`: `Status: partial`,
   remaining work under `Left open`). Each tool call of the child is bounded by the core at
   the soft deadline (`executeSingleToolCall`: cut three seconds later, `timeout` "execution NOT
@@ -1538,7 +1528,7 @@ now knows `task` only through its own bound (`bornesDuLot`) and the refusal of a
   unwritten point. Every envelope of an interrupted run carries the `task_id` as soon as the child has a tool
   result; `TASK_RESUMES_MAX_PAR_TOUR` (3) resumes of the same agent per turn. **Interrupted
   children**: after a restart, the chat's first user turn receives
-  `<interrupted_subagents>` (`tour/enfants-interrompus.ts`, chat journals without `.end`, five children
+  `<interrupted_subagents>` (`turn/enfants-interrompus.ts`, chat journals without `.end`, five children
   at most) through the question suffix, marked once (`<run>.annonce`). **Parent turn Stop**:
   `AppelIntegre.rendreSiAnnule` deposits `task_cancelled` with the `task_id` in the partial batch before
   the snapshot.
@@ -1653,12 +1643,12 @@ sequenceDiagram
 - **Data, not instructions**: the text of passages, names and
   descriptions is neutralized before reaching the model (angle brackets, role
   tokens in square brackets like `[INST]`, through `neutraliserJetonsRole` of
-  `@elpis/securite`, shared source with the other tool results, see
+  `@elpis/security`, shared source with the other tool results, see
   "Inert turn markers"); passages from another account carry the name
   of their author.
 - **Sources**: `rag_sources` is sent as soon as a tool has numbered passages;
   the sources are saved with the message and never go back to the
-  model (`apps/core/src/tour/README.md`).
+  model (`apps/core/src/turn/README.md`).
 
 ---
 
@@ -1683,7 +1673,7 @@ sequenceDiagram
 - **No button for thinking models**: resuming an incomplete chain of thought
   gives inconsistent results.
 - ⚠ A run's tool history (`RunRecord.runToolHistory`,
-  `boucle/run.ts`) is a **delta**, not a running total: a running total made
+  `loop/run.ts`) is a **delta**, not a running total: a running total made
   "Generation interrupted" appear.
 
 ---
@@ -1764,1352 +1754,21 @@ sequenceDiagram
 
 ---
 
-# API Reference
-
-## API conventions
-
-- All routes require a valid session, except `/api/login-lite`,
-  `/api/public-config`, `/api/health`, the CLI distribution routes
-  (public, LAN use) and `/api/webhooks/*` (authenticated by secret).
-- The frontend manages the cookie automatically (`credentials: include`).
-- **Global CSRF defense**: middleware on all mutating requests, based on
-  `Sec-Fetch-Site` (cannot be forged) with a fallback to `Origin`. A request
-  **without a session cookie** passes (nothing ambient to replay) — this is what
-  preserves non-browser clients. Exempt prefixes:
-  `/api/sandbox/preview/`, `/api/webhooks/`.
-- The `curl` examples use `cookies.txt` to persist the session.
-
----
-
-## Authentication
-
-**`POST /api/login-lite`**
-
-```bash
-curl -X POST http://localhost:8001/api/login-lite \
-  -H "Content-Type: application/json" -b cookies.txt -c cookies.txt \
-  -d '{"username": "alice", "password": "secret123"}'
-```
-
-Response: `{"ok": true, "is_admin": false, "must_change_pwd": false}`
-
-Attempts are throttled per (username, IP address) and, more broadly, per IP
-address, in the memory of each process: repeated failures are answered more
-slowly, then with `429` and `Retry-After`. A successful login resets the
-(username, IP address) pair. No account is ever locked for every address.
-
-| Endpoint | Description |
-|---|---|
-| `POST /api/logout-lite` | Log out (server-side revocation + cookie removal with the right attributes); `logout_url` is added when the single sign-on provider that opened the session also wants its own session ended |
-| `POST /api/auth/oidc/:id/backchannel-logout` | Back-channel logout token from a single sign-on provider (public, form-encoded, 16 KiB, 60 calls per minute and provider per process): closes only that provider's sessions |
-| `GET /api/me-lite` | Info about the signed-in user |
-| `GET /api/auth/check` | Lightweight probe (`auth_request` for a proxied service) |
-| `POST /api/users/change-password` | Change password (strict cross-site guard) |
-
----
-
-## Conversations
-
-| Endpoint | Description |
-|---|---|
-| `GET /api/saved/chats?archived=0\|1` | List |
-| `POST /api/saved/chats/new` | Create — optional body `{"plan_mode": bool}`: seals **read-only at creation** (`/plan` typed on an empty chat, 422 if not a boolean) |
-| `GET /api/saved/chats/{id}` | Fetch (exposes `tools` from `meta_json`) |
-| `PATCH /api/saved/chats/{id}` | Rename |
-| `DELETE /api/saved/chats/{id}` | Delete |
-| `POST /api/saved/chats/{id}/archive` · `/unarchive` | Archive / unarchive |
-| `PUT /api/saved/chats/{id}/save-messages` | Explicit persistence (optimistic concurrency) |
-| `PUT /api/saved/chats/{id}/tools` | Chat tool toggles |
-| `POST /api/saved/chats/delete-batch` · `/clear-all` | Bulk deletion |
-| `GET /api/saved/chats/search?q=` | Search titles + content |
-
-**Cap on active conversations** — `app.max_recent_chats` (default `100`,
-admin field "Recent conversations", overridable with `APP_MAX_RECENT_CHATS`)
-limits the `archived=0` list **and** the number of search results. It is not
-only a display cap: `enforceRecentChatsCap` (`apps/core/src/chats/stockage.ts`)
-**DELETES** conversations beyond it, oldest first, on every
-creation / (un)archive / end of turn. Lowering this setting therefore destroys
-conversations — archiving is the only way to take a chat out of the count
-without losing it. The value is re-read live (`maxRecentChats()`,
-`packages/config/src/vivant.ts`, same pattern as `featureEnabled`): an admin
-change applies without a restart.
-
----
-
-## Streaming LLM chat
-
-**`POST /api/chat-saved-stream3`** — NDJSON response.
-
-```json
-{
-  "chat_id": "a1b2c3d4e5f6",
-  "messages": [{"role": "user", "content": "Hello"}],
-  "active_mcp_servers": [],
-  "model": null, "connector_id": null,
-  "thinking_mode": false,
-  "is_continue": false,
-  "ephemeral": false,
-  "pinned_skills": [],
-  "sampling_override": {},
-  "resumable": true
-}
-```
-
-| Field | Type | Description |
-|---|---|---|
-| `chat_id` | string | Empty → create |
-| `messages` | array | History `[{role, content}]` — accepted roles: `user`, `assistant`, `system`, `tool`, `notice` (`CLIENT_ROLES`, `apps/core/src/tour/historique.ts`) |
-| `active_mcp_servers` | array | Local categories + `ext:<id>` + `shared:<n>` |
-| `model` / `connector_id` | string / int | Atomic pair (model, connector) |
-| `thinking_mode` | bool | Thinking phase |
-| `is_continue` | bool | Resume a truncated response |
-| `ephemeral` | bool | Do not persist the turn |
-| `pinned_skills` | array | Skills pinned via `/skills` |
-| `sampling_override` | object | Generation panel (including `max_tool_iterations`) |
-| `resumable` | bool | **Resumable** run (set by the main chat): events are journaled, a disconnect = **detach** (the turn finishes server-side, with or without tools) — see below |
-
-> **Read-only** (`/plan`) is deliberately NOT in this table: it is
-> re-read from the database (`meta_json["plan_mode"]`) by turn preparation
-> (`prepareTurn`) and never received from the client. A tab left open must not
-> be able to regain the write tools by sending a stale state. The only
-> client-side input is the body of `POST /api/saved/chats/new` (mode
-> **armed** on an empty chat, sealed at creation — the `sendMessage` preflight
-> is fail-CLOSED: no chat created ⇒ no send). The system reminder comes from
-> `system_prompts/PLAN_MODE.md` (hard-coded fallback if absent).
->
-> The mode is **ONE-SHOT**: once the plan is delivered, the server itself clears
-> `meta_json["plan_mode"]` at the end of a successful turn (`planModeShouldEnd`,
-> `apps/core/src/tour/persistance.ts`) and signals the frontend with
-> `plan_mode_done` in the `final` event. A
-> **truncation** (token cap / tool limit) does NOT clear it: "Continue"
-> must resume IN plan mode. Cancellation, error, failed persist, ephemeral
-> session: the mode stays set.
->
-> The **`notice`** role is an INTERFACE marker ("conversation compacted")
-> that must travel through the client round trip to stay in the thread, but
-> **never** reaches the model (`expandHistoryForLlm`,
-> `apps/core/src/tour/historique.ts`, excludes it; an unknown role gives a 400
-> on the template side). A corollary not to forget: the history can end
-> with a notice — so the "Continue" merge goes through `splitForContinue`,
-> not through the last message.
-
-### NDJSON event types
-
-Reference registry: `packages/contracts/src/stream-events.gen.ts`
-(`@elpis/contracts`; the interface reads and the route emits no type outside
-the registry).
-
-| `type` | Description |
-|---|---|
-| `mode` | Turn mode (classic, with tools) |
-| `iteration` | Start of a loop iteration (`n`, `max`: displayed budget) |
-| `thinking` | "Thinking in progress" indicator (queued, started, compacting…) |
-| `thinking_token` / `thinking_content` | Thinking (token by token, then reconciled block) |
-| `content_token` / `content_replace` | Response (token by token; displayed text replaced at final cleanup) |
-| `tool_call` / `tool_call_delta` | Tool call decided; arguments being generated |
-| `tool_result` | Result of a tool, with `duration_ms` (call duration, shown live; not kept on reload) |
-| `tool_progress` / `tool_log` / `shell_output` | Progress, log, live output of a command |
-| `tool_limit` | Iteration cap reached |
-| `tool_history_partial` | **Delta** of the tool history (never a cumulative total) |
-| `task_step` | Subagent lifecycle (spawned, steps, final) |
-| `todo_updated` | Task list updated |
-| `annotation_frame` | Annotated capture (vision, desktop) |
-| `prompt_progress` | Prompt prefill progress |
-| `kv_cache` | KV cache occupancy |
-| `compression_start` / `compression_done` / `compression_capped` | Context compaction; `compression_start` carries `threshold` (threshold in tokens) and `reason` (`manual`, `overflow`, `threshold`) |
-| `compression_state` / `prune_state` | Compaction state (persisted by the route); pruning state |
-| `llm_user_suffix` | Suffix added to the user's message |
-| `queue_status` / `queue_cleared` | Waiting for an engine slot; slot obtained |
-| `rag_sources` | Passages numbered by a `rag_*` tool (sources of the turn) |
-| `title` | Title of a new chat, sent as soon as the model's title arrives (once, before `final`; a manual rename wins) |
-| `notice` / `info` / `warning` / `log` | Status messages |
-| `final` | Final response `{assistant, chat_id, metrics}` |
-| `error` | Error (with the kind from the taxonomy) |
-| `ping` | Keep-alive |
-| `session_expired` | Session expired during the stream |
-| `run_started` / `replay_done` / `run_end` / `run_lost` | **Attach** stream only (`/run/events`) |
-| `journal_truncated` | Attach: journal full, only structural events follow |
-
-### Event order of a turn
-
-Written and kept up to date in [apps/core/src/tour/README.md](../apps/core/src/tour/README.md):
-
-1. `mode` (active MCP servers and/or "Documents": active RAG collections);
-2. `queue_status` if the engine is not ready, then possibly
-   `thinking` "Waiting…" and more `queue_status` events while waiting
-   for a slot;
-3. `queue_cleared` (only if a `queue_status` was sent);
-4. `mode` "Tools ready…" then the loop events (`tool_call`,
-   `tool_result`, tokens, compression, `rag_sources` after a `rag_*` tool…);
-5. `kv_cache`, only if context occupancy could be measured;
-   `error` on failure;
-6. `final` (response, metrics, `persisted`, the message's `rag_sources`), then
-   end of stream.
-
-Variants: failure → `error`, then partial `final`; Stop while waiting for the
-engine → partial `final`; Stop during generation → no more events
-except the partial `final` (and a subagent's final `task_step`). While a model
-loads, `queue_status` is republished at each step, then followed
-by its own `queue_cleared`. `ping` can be interleaved at any time (idle
-stream).
-
-### Control
-
-Routes from `apps/core/src/familles/chat-controle.ts`, except manual
-compaction (`chat-compression.ts`) and read-only mode (`chats.ts`).
-
-| Endpoint | Description |
-|---|---|
-| `POST /api/chat/cancel` | Cancel generation (the turn's AbortSignal); the foreground shell command is killed in the container |
-| `POST /api/chat/reasoning-end` | "Answer now": cuts the reasoning in progress |
-| `POST /api/chat/task-cancel` | Cancel **one** subagent without killing the turn (its foreground shell command is killed) |
-| `POST /api/chat/{id}/compress` | Manual compaction (`/compact`); `POST /api/chat/compress` (without an ID) is obsolete and has no effect |
-| `PUT /api/saved/chats/{id}/plan-mode` | Toggle the chat's **read-only** mode (`/plan`) — strict boolean, 422 otherwise |
-| `GET /api/chat/{id}/compression-state` | Compaction state |
-| `GET /api/chat/{id}/generation-status` | Generation in flight? + what is needed to attach: `run_id`, `resumable`, `base_count`, `user_message`, `is_continue`, `engine_key`. A closed journal (`final` emitted) counts as "finished" even if the turn still holds the lock |
-| `GET /api/chat/{id}/run/events?run_id=&from=` | **Attach**: replays the run journal then follows the live stream (NDJSON, same format as the send stream). `replay_done` marks the switch to live; `run_end` / `run_lost` end it |
-| `GET /api/chats/active-runs` | The user's conversations with a running run (sidebar badges) |
-
-### Background runs and display resume
-
-Leaving a conversation that is generating **stops reading** its stream; the run
-continues server-side (`resumable` ⇒ detach) and journals its events
-in `apps/core/src/tour/journal-run.ts`:
-
-```
-<RUNTIME_DIR>/chat_runs/u<uid>-<sha(chat)>/current.json    pointer (run_id, base_count, user_message, engine_key…)
-<RUNTIME_DIR>/chat_runs/u<uid>-<sha(chat)>/<run_id>.jsonl  {"s": n, "e": {…}} — merged tokens
-<RUNTIME_DIR>/chat_runs/u<uid>-<sha(chat)>/<run_id>.end    end marker
-```
-
-A single writer (the turn, 100 ms batches that never block); every
-read starts from disk, including after a restart. Cap `llm.run_journal_max_mb` (64 MB, then only
-structural events), retention 10 min after the end (24 h for an
-orphan), root refused if it is not private to the account. Returning to the
-conversation (`loadChat`), reloading the page or opening the chat on another
-device **replays** the journal into a fresh bubble then follows the live stream, with
-the same `handleStreamEvent` as sending: tool steps, subagents, text
-and the Stop button come back. During replay, no toasts and no opening of the
-editor (the writes are already done). Fallback without a journal: polling
-(`followRun`), now visible (bubble + Stop).
-
-⚠ The old in-memory parking (`_bgStream`, `_saveBgPartial`) is gone: it
-lost events that arrived while the destination chat was loading,
-could write one chat's messages into another, and its partial save
-(`PUT /save-messages`) made the run's final persistence fail (optimistic
-conflict). `save-messages` is now ignored while a run holds the chat,
-and a conflict caused by a mere rename is recovered (`_persist_turn`).
-
----
-
-## LLM models and connectors
-
-| Endpoint | Description |
-|---|---|
-| `GET /api/llm/models[?engine=conn:<id>]` | Models and states (loaded / unloaded) of the built-in server, or of a llama.cpp connector (`router`, `can_manage`) |
-| `GET /api/llm/models/{id}/props[?engine=]` | Properties (built-in: ⚠ loads the model on the router side; connector: `autoload=false`) |
-| `GET /api/llm/models/{id}/effective-params[?engine=]` | Params after the cascade (llama.cpp connector: its `/props`) |
-| `GET /api/llm/health` | Built-in engine status |
-| `POST /api/llm/models/load` · `/unload` (`engine` in the body) · `GET /api/llm/models/load-progress` | Lifecycle — "manage models" right (per-user / per-group policy), exclusive to the targeted server |
-| `POST /api/llm/infill` | Fill-in-the-middle (editor) |
-| `GET /api/llm/queue-status` · `/stream` | Queue (poll + SSE) |
-| `GET/POST/PUT/DELETE /api/llm/connectors[/{id}]` | Personal connectors |
-| `POST /api/llm/connectors/{id}/test` | Connection test |
-| `GET /api/llm/connectors/{id}/models[?fresh=1]` | Model discovery; router llama.cpp connector: `statuses`, `router`, `can_manage`. `ok:false` = unreachable (never cached on the selector side) |
-
-### Multiple inference servers
-
-`apps/core/src/llm/moteurs.ts` — `EngineRef` (`builtin` | `conn:<id>`): the
-llama.cpp-specific calls (`/props`, `/tokenize`, `/apply-template`, `/slots`,
-`/models`, `/models/load|unload|sse`, reasoning control, stream abort)
-target the server of the **current target** (`currentEngine()`, derived from the
-turn's target), with its authentication header; outside a chat turn,
-the built-in one.
-A provider that is not llama.cpp receives none of these probes. Per-model
-caches are indexed by server (`EngineRef.cache_key`: key unchanged for the
-built-in one, `conn:<id>|<model>` otherwise). Each llama.cpp connector
-has its own queue in the process scheduler
-(`apps/core/src/llm/ordonnanceur/process.ts`, sized by `max_models` /
-`max_concurrency`, re-read from the database) and its own circuit breaker.
-
-⚠ Before: a turn aimed at a second server sent `/tokenize` and
-`/props?model=` to the **built-in** server with the remote model's name — on a
-llama.cpp router, naming a model loads it (autoload): two servers with the same
-model names, and the built-in one loaded the homonymous model on every turn. The
-maintainers' tests guard against this regression.
-
-The chat route resolves the target **strictly**: connector deleted, disabled,
-unreadable, of a cloud type that `llm.allowed_provider_types` does not open to
-non-admin accounts (PERSONAL connectors) or refused by the access policy
-⇒ `409 {code: engine_unavailable}`,
-never a silent fallback to the built-in server.
-
-**What carries the chosen server**: the chat (`connector_id` of the POST),
-manual compaction, the mini-chat and the Studio AI helper (they reuse the
-chat's server), and **routines** via their `connector_id` column — validated
-at save time (existence, activation, owner's access policy) and
-set in the task context at run time, so it is followed by the probes,
-the scheduler, the circuit breaker and the calls.
-
-Access policies (`apps/core/src/llm/acces-moteurs.ts`): a 3 s per-process
-cache, **plus** a shared fingerprint (mtime of a marker in the runtime
-directory) touched on every policy write or group change —
-main and admin reload on the next read instead of waiting for the TTL.
-
----
-
-## User configuration
-
-| Endpoint | Description |
-|---|---|
-| `GET /api/settings` · `PUT /api/settings` | Per-user settings (allowed keys: `apps/core/src/comptes/reglages.ts`); `assistant_name` is read-only: the application name, `app_info.name` |
-| `GET /api/config` · `PUT /api/config` | Personal copy of the public config sections (`welcome`, `app_info`, `login_page`) |
-| `POST /api/settings/avatar` · `DELETE` | User avatar (max 5 MB) |
-| `POST /api/settings/assistant-avatar` | Refused (403): the assistant's avatar is the application logo |
-| `GET /avatars/{filename}` | Avatar serving (cross-site guard) |
-| `GET /api/users/lite` | Lightweight directory (sharing) |
-| `GET /api/skins` | Skins enabled by the administrator, instance default, mascots (see [Skins](#skins)) |
-| `GET /api/usage/me?days=7\|30\|90` | Personal usage |
-
-`PUT /api/settings` applies an **atomic merge** (`mergeUserSettings`
-in a write transaction): a partial PUT never erases the other settings, and
-there is no read-modify-write race. `sandbox_mode` and
-`network_profile_id` are **removed from the payload** (they can only be changed through
-`/api/sandbox/me`). `custom_agents` is validated by the **single source of truth**
-`validateCustomAgents` (`apps/core/src/outils/integres/task/roster.ts`).
-
----
-
-## Prompts
-
-| Endpoint | Description |
-|---|---|
-| `GET/POST /api/prompts` · `DELETE /api/prompts/{id}` | Personal CRUD |
-| `POST /api/prompts/share` | Share (`{prompt_id, user_ids}`) |
-| `GET /api/prompts/shared` · `DELETE /api/prompts/shared/{id}` · `/all` · `POST /delete-batch` | Received |
-| `GET /api/inbox/count` | Count of pending shares |
-
----
-
-## Sandbox: files, execution, preview
-
-| Endpoint | Description |
-|---|---|
-| `GET /api/sandbox/tree` | Tree |
-| `GET /api/sandbox/download?path=` · `POST /api/sandbox/download-multi` | Download |
-| `POST /api/sandbox/save` · `/mkdir` · `/rename` · `DELETE /api/sandbox/delete` | Mutations |
-| `POST /api/sandbox/upload` · `/upload-chunk` | Upload (chunked for large volumes, `upload_id` isolates each import's `.part`) |
-| `POST /api/sandbox/upload-precheck` | Pre-check BEFORE sending: refused if the import exceeds `app.sandbox_import_max_pct` (60%) of the capacity or the remaining space |
-| `DELETE /api/sandbox/upload-chunk` | Cancel: deletes the `.part` of an interrupted import |
-| `GET /api/sandbox/search` · `POST /api/sandbox/grep` | Search by name / content |
-| `POST /api/sandbox/check-mtimes` | Detect external modifications |
-| `POST /api/sandbox/lint` | Lint |
-| `GET /api/sandbox/quota` | Disk quota (rounded MB + bytes, `remaining_bytes`) |
-| `GET /api/sandbox/read-docx` | docx extraction |
-| `GET /api/sandbox/serve/{path}` | Read a file (session; active document served with `CSP: sandbox`) |
-| `GET /api/sandbox/preview-token` | Preview URL token (1 h) |
-| `GET /api/sandbox/pv/{token}/{path}` | **Preview** of a file: opaque origin, identity by token, `/x` refs rewritten to the `~r/d<folder>/` resolver |
-| `ANY /api/sandbox/pvs/{token}/{port}/{path}` | Preview **proxy** (iframe) to a server running in the sandbox |
-| `ANY /api/sandbox/preview/{port}/{path}` | Same proxy, identity by session (direct open) |
-| `POST /api/sandbox/clear` | Purge |
-| `GET/POST/DELETE /api/sandbox/me` · `POST /api/sandbox/me/restart` | Container: status, network profile, restart |
-
-> **All operations on `/work` go through the container.** Files,
-> editor, archives and Git are run by the sandbox agent
-> (`sandbox-agent/`, reached through `@elpis/fichiers`), the terminal and
-> the shell by `docker exec --user 10001:10001`: **every** file belongs to the
-> same UID, whether it is created by the terminal, the editor or the agent. Git
-> network traffic goes through the host relay (`packages/fichiers/src/relais-git.ts`).
-
----
-
-## Sandbox Git and Git connectors
-
-**Operations** (`/api/sandbox/git/*`): `repos`, `status`, `log`, `diff`,
-`commit-diff`, `show-file`, `branches`, `tree`, `merge-preview` (GET);
-`init`, `clone`, `fetch`, `pull`, `push`, `checkout`, `stage`, `unstage`,
-`discard`, `commit`, `stash`, `merge`, `merge-abort`, `merge-resolve`, `rebase`,
-`remote`, `config`, `revert-last`, `restore-commit` (POST).
-
-**Connectors** (`/api/git/connectors`, Settings › Secrets › Git accounts): CRUD, `POST /parse` (detect the
-service from a URL), `POST /{id}/test`, `GET /{id}/repos`.
-
-- An account applies to a **host**, optionally narrowed to a **path** (`git_connectors.path`):
-  `''` for the whole host, an organization (`acme`) or a repository (`acme/api`; nested groups
-  allowed), `NULL` for an account with no scope (inactive: migration `0030_git_account_scope`
-  leaves it so when several accounts shared a host, and gives the host to the most recently
-  used). Unique per `(owner_user_id, host, path)`; when an account is created or moved, the
-  path is also compared without case unless both accounts are `generic`; the label is free text.
-  The public view carries `to_verify` for an account whose token was imported from the sandbox
-  file and not verified yet. A path is plain
-  segments (`[A-Za-z0-9._~-]`, no `.git`, eight at most; `cheminDepot`,
-  `apps/core/src/secrets/portee.ts`), stored in lower case, except for a `generic` account,
-  whose server may tell paths apart by case (`cheminPourType`).
-- **Resolution** (`compteDuDepot`): among the accounts of the exact host of the remote, the one
-  with the longest path that covers the repository path on a segment boundary, compared in the
-  case of each account's type; none covers it: no credential. The repository path is read the
-  way the Git relay reaches it (the URL path, trailing slashes and one `.git` removed, nothing
-  else: `cheminDeLUrl`). A path that is not plain segments (query, percent-encoding, `@`, empty
-  or dot segment, second `.git`) is only covered by a whole-host account, and by none as soon
-  as an account of that host is narrowed to a path.
-- The token lives in the [secrets vault](#secrets-vault): one `git` secret per connector, scope
-  `{"host": "<host[:port]>"}` or `{"host": …, "path": "<path>"}`, named
-  `git-<host>-<path>-<label>` (slug, suffixed when taken), linked by
-  `git_connectors.secret_id`; `token_enc` stays empty and `token_scheme` is `vault`. The `token`
-  field of `POST`/`PUT` is write-only (empty = unchanged); changing the host, the provider type or
-  the API base so that the effective API (`getProvider(type).apiBase(host, api_base)`) changes,
-  without a new token, clears the token (its secret, or a plain `token_enc` not migrated yet): a
-  token never follows an account to another host or API. Narrowing the path keeps the token;
-  a path that the old one does not cover is a wider scope for the vault, refused without the
-  token (`secret_value_required`, 400 on these routes). Deleting the connector deletes its
-  secret. `has_token` is true only when the secret is a `git` secret for that host and path,
-  active (not `unverified`) and decryptable with the current key.
-- The token is **never** returned by the listing. It is read only through `lireSecretPourUsage`
-  (`resolveGitCredential` and `jetonDuConnecteur`, `apps/core/src/git/connecteurs.ts`), which checks
-  kind, state, scope and policy, counts the use and writes `vault.secret.used` (a refusal,
-  `vault.secret.refused`); the target is `<host>/<repository path>`, so the vault itself refuses
-  a repository outside the secret's path even if the connector row says otherwise: connection
-  test, repository list (limited to the account's path), PR opening, and
-  `GET /api/internal/git/credential` for the tool host, which takes the account from the signed
-  identity (`X-Elpis-Identity`), never from the query. The tool host signs, with the account, the
-  conversation (`chat_id`) and the sub-agent of the tool call taken from its `_meta`; the core
-  reads a routine run from that `chat_id` (`routine:<id>:run:<id>`, its sub-agents' `…#task-<id>`
-  included), so the secret's `subagents` and `routines` policy applies and the audit log carries
-  `chat_id`, `run` and `subagent`. The tool host keys its 15-second cache by that signed caller.
-- `GET /api/internal/git/credential/available` tells the tools whether such a token exists (same
-  rules, nothing decrypted for the caller, no use counted, nothing logged): `git_clone` and
-  `git_submit` use it to choose their message; only the network operation itself reads the token.
-  `GET /api/internal/git/connector-hosts` (hosts allowed by the anti-SSRF guard) also reads the
-  account from the signed identity.
-- An old `/work/.git-credentials.json` (written by the Python core, but writable by the agent) is
-  imported once per account, for a host already registered by the account or by an administrator:
-  its tokens become `git` secrets in state `unverified` with `meta.source` `sandbox-file`, which
-  never resolve until the user verifies them in Settings › Secrets or types the token in
-  Settings › Secrets › Git accounts.
-- No tool receives a credential: a token is entered by the user, in Settings › Secrets › Git accounts or in
-  the editor's clone and push/pull dialogs (a token typed at clone time is saved through the
-  internal route, origin `editeur`, for the scope chosen in the dialog (`cred_scope`); without
-  one: the path-scoped account that covers the repository, the whole host when no account has
-  it, otherwise the repository's parent path, never over a whole-host account (an unreadable
-  repository path on a host whose whole-host account exists saves nothing, and the editor then
-  sends no scope). They are saved only when the upstream asked for them (401) and the clone
-  succeeded, so a token a public repository never saw is not kept, and never into an account
-  whose token is still `unverified` (imported from the sandbox file: its type and API base come
-  from the agent). Push and pull never save it).
-- Providers: `github`, `gitlab`, `bitbucket-cloud`, `bitbucket-server`,
-  `gitea`, `generic`. Each one can open a PR/MR.
-- **Anti-SSRF** (`packages/securite/src/ssrf.ts`, `apps/core/src/git/garde.ts`)
-  on remote URLs.
-- Authentication is added by the host's Git relay
-  (`packages/fichiers/src/relais-git.ts`) — no credential enters the
-  sandbox.
-
----
-
-## Snapshots
-
-| Endpoint | Description |
-|---|---|
-| `GET /api/sandbox/snapshots` | List |
-| `POST /api/sandbox/snapshots/create` | Create (progress exposed) |
-| `POST /api/sandbox/snapshots/{id}/restore` | Restore |
-| `DELETE /api/sandbox/snapshots/{id}` | Delete |
-
----
-
-## PTY terminal
-
-| Endpoint | Description |
-|---|---|
-| `POST /api/terminal/sessions` · `GET` · `PATCH /{sid}` · `DELETE /{sid}` | Named sessions |
-| `WS /ws/terminal` · `WS /ws/terminal/{sid}` | Bidirectional stream |
-| `GET /api/terminal/stream` | SSE fallback (base64 stdout, 15 s keepalive) |
-| `POST /api/terminal/input` · `/resize` · `/kill` | Default session (legacy) |
-| `GET /api/admin/terminal/stats` | Statistics (admin) |
-
-PTY served by the tool host (`apps/toolhost/src/terminal/`, node-pty),
-`umask 0022` (files 0644, directories 0755, like the agent and commands),
-quota checked during execution (the PTY is killed if the quota blows up), reaper
-for inactive sessions.
-
----
-
-## MCP servers (API)
-
-| Endpoint | Description |
-|---|---|
-| `DELETE /api/mcp/custom-servers/{name}` | Removes an MCP folder already present on the server; no more upload (`POST /api/mcp/upload`) and no more listing (`GET /api/mcp/custom-servers`): the server runs no command taken from its configuration |
-| `GET /api/mcp/categories` | Categories + display descriptors |
-| `GET /api/mcp/shared-servers` · `POST` · `PUT /{id}` · `DELETE /{id}` | Shared library (admin write access) |
-
-- **Shared library** (`mcp_shared_servers`): public IDs `shared:<n>`,
-  coexisting with personal IDs (`server_<timestamp>`) in the same panel. The
-  prefix tells the chat route "resolve this one from the database". The secrets
-  (auth, headers, variables) of a server, personal or shared, are one secret of the
-  [secrets vault](#secrets-vault) (`secret_id`) and **never** go back to the browser;
-  `resolveConfig` and `resolvePersonal` (host-side) read and decrypt them at each turn to
-  rebuild the full config.
-- `settings.shared_mcp_visible` is a simple **display choice** (empty =
-  nothing appears without an explicit action).
-- ⚠ `settings.active_mcp_ids` is **legacy and ignored**: the toggles live
-  in `chats.meta_json`.
-
-## External tools and tokens (API)
-
-| Endpoint | Description |
-|---|---|
-| `GET/POST/DELETE /api/mcp-bridge[/<family>]` | Public MCP relay (streamable HTTP) to the tool service: personal `ept_` token or OAuth token, `Origin` check, signed delegation to the service |
-| `GET /api/tools/<family>/openapi.json` · `POST /api/tools/<family>/<tool>` | OpenAPI 3.1 facade of the same tools (`ept_` token) |
-| `GET /api/tokens` · `POST /api/tokens` · `POST /api/tokens/{id}/regenerate` · `DELETE /api/tokens/{id}` | The account's personal tokens (Settings › Access tokens), token shown only once |
-| `GET /api/tokens/schema/{family}` | `tools/list` of a family (blocks and schemas of Access tokens) |
-| `GET /api/oauth/grants` · `DELETE /api/oauth/grants/{id}` | OAuth applications authorized by the account |
-| `/.well-known/oauth-protected-resource[/…]` · `/.well-known/oauth-authorization-server` · `/oauth/register` · `/oauth/authorize` · `/oauth/token` · `/oauth/revoke` | OAuth 2.1 authorization server for MCP clients (RFC 9728, 8414, 7591, 8707, 7009) |
-| `GET /api/admin/users/{id}/access` · `POST /api/admin/users/{id}/access/revoke` | Admin: an account's token access, bulk revocation |
-
-## Runs (API)
-
-| Endpoint | Description |
-|---|---|
-| `GET /api/runs/{id}` · `/timeline` · `/export` | Account run: aggregates, timeline, JSON export with secrets masked (404 for non-owners) |
-| `GET /api/admin/runs/accounts` · `GET /api/admin/runs` | Staff: resource cost per account, filterable list |
-| `GET /api/admin/runs/{id}/timeline` · `/export` | Admin: timeline of any account |
-
----
-
-## Skills (API)
-
-| Endpoint | Description |
-|---|---|
-| `GET /api/skills` · `GET /api/skills/{name}` | List / detail (scope `user`/`learned`/`global`) |
-| `POST /api/skills` · `PUT /{name}` · `DELETE /{name}` | CRUD (learned/global ⇒ admin) — atomic check+write (RLock + file lock) |
-| `GET /api/skills/file` · `GET /api/skills/{name}/export` | Bundled resources / export |
-| `POST /api/skills/import` · `/import-folder` | Import (`?overwrite=1` to overwrite) |
-| `POST /api/skills/promote` | `learned` → `global` (admin curation) |
-
----
-
-## Memory (API)
-
-| Endpoint | Description |
-|---|---|
-| `GET /api/memory/state` | Current content of MEMORY.md / USER.md + telemetry |
-| `PUT /api/memory/state/{user\|memory}` | Rewrites a store's entries (`{entries:[…]}`) — manual editing from Settings › Memory; empty list ⇒ file deleted |
-| `DELETE /api/memory/state` | Purge |
-| `GET /api/memory/audit` | Write log (successes/failures by code) |
-| `/api/ax/*` | Web accessibility memory: sites, trees, statistics, purges, credentials |
-
----
-
-## Routines and webhooks (API)
-
-| Endpoint | Description |
-|---|---|
-| `GET/POST /api/routines` · `GET/PUT/DELETE /{id}` | CRUD |
-| `POST /{id}/enable` · `/disable` | Activation |
-| `POST /{id}/run-now` | Manual run |
-| `GET /{id}/runs` | Log |
-| `POST /{id}/runs/{run_id}/stop` | Stop (status `cancelled`) |
-| `POST /{id}/webhook/rotate` · `/filter` · `/disable` | Webhook trigger |
-| `POST /api/webhooks/routines/{id}` | **Public entry point** (secret + dedup + filter) |
-
-The webhook secret is generated server-side, shown **only once**, and
-stripped from all reads. Delivery dedup is stored in the database, with
-TTL purge.
-
-> The webhook applies a coarse per-IP rate limit
-> (120 requests / 60 s, 429 beyond); a global bound is the front end's job.
-
----
-
-## Studio and desktop (API)
-
-The Studio is an editor for **automation code**: a Python script for the
-agent's `elpis_auto` runtime, saved as a file in the sandbox
-(`automations/`), not in the database (the old replayable scenarios were
-removed by migration `0017_drop_scenarios`).
-
-| Endpoint | Description |
-|---|---|
-| `POST /api/desktop/run-automation` · `GET /run-automation/status` · `POST /run-automation/stop` | Run a script on the target (script + `lib/` + `assets/` pushed to the agent) |
-| `POST /api/desktop/run-automation-matrix` | Same script on several targets, in sequence |
-| `GET /api/desktop/run-file` | File from a run report (capture, step) relayed from the target |
-| `POST /api/desktop/locate` | Visual location of a described element, for a running script |
-| `POST /api/desktop/automation-bundle` | Standalone zip of a script (script + runtime) |
-| `GET /api/desktop/targets` · `/monitors` · `/active-target` (+ POST) | Targets and screens |
-| `POST /api/desktop/capture` · `/read` · `/act` · `/launch` · `/wait-window` · `/select-monitor` | Control |
-| `GET /api/desktop/frame/{token}` | Capture (strict token ownership) |
-| `GET /agent` · `/agent.ps1` · `/api/desktop/install.{sh,ps1}` · `/api/desktop/agent-bundle` | Agent installation |
-| `GET /api/desktop/ca.crt` | Local CA (PEM), second source of the agent's `install.sh` when `:80` does not serve it |
-
----
-
-## Voice engine
-
-Dictation (voice → text) and reading responses aloud (text → voice). The application
-host computes **nothing**: it validates, bounds and relays to two remote services,
-described in `deploy/voice/`.
-
-| Endpoint | Description |
-|---|---|
-| `GET /api/voice/status` | Availability (instance + account settings), language, caps, voices |
-| `POST /api/voice/transcribe` | One utterance as **16 kHz mono 16-bit PCM WAV** → `{text}`. Empty text is not an error: it is the normal case when the utterance was only breath |
-| `POST /api/voice/speak` | `{text, auto?}` → `audio/wav`. `auto: true` signals automatic playback and requires the "Voice reply" setting |
-| `POST /api/admin/voice/test` | Probes both services, **always HTTP 200** (`{ok, stt, tts}`), accepts URL overrides to test before saving |
-
-`/transcribe` error codes: `403` disabled (instance or account) ·
-`413` too large · `415` not a 16 kHz mono WAV · `502` unreachable · `504` timeout.
-
-**What lives where.** The browser captures, detects speech and produces the WAV —
-exactly the format whisper expects, so no transcoding server-side. Splitting the
-response into sentences also lives in the browser:
-it works on a stream that is still being generated. The server cleans up the
-markdown of each chunk (`apps/core/src/voix/texte.ts`) and filters whisper
-hallucinations (`voix/filtre.ts`) — two runtime guarantees that hold
-for any caller.
-
-**Reading a tool-using turn.** Once a `tool_call` has passed, the frontend routes
-**all** content to the pre-content buffer (`_preContentBuf`), step narration
-AND final answer — it cannot tell them apart. The
-`voice_reply_tools_enabled` setting opens this channel to voice; without it, a tool-using turn
-stays silent until `final`. At the end of the turn, `data.assistant` carries the
-FULL text: the module aligns by **prefix** (not by length) what it has already
-spoken, and stays silent rather than re-reading the whole response when alignment
-fails.
-
-**Anti-echo** (`frontend/src/features/voix/`): half-duplex first (the microphone is
-suspended during playback, resumed 400 ms after), then the browser's echo
-cancellation, and finally a text guard that discards any transcription
-arriving less than 800 ms after playback and contained in what had just been
-spoken.
-
----
-
-## Notifications, usage, events
-
-| Endpoint | Description |
-|---|---|
-| `GET /api/notifications?before=&limit=` | List + unread |
-| `GET /api/notifications/unread-count` | Badge |
-| `PATCH /{id}/read` · `/unread` · `POST /read-all` · `DELETE /{id}` · `POST /clear` | Management |
-| `GET /api/usage/me?days=` | Personal usage (chats, tokens + origins, messages, routines) |
-| `GET /api/system-events` | Consolidated SSE stream |
-| `GET /api/health` · `GET /api/public-config` | Public probes |
-| `GET /api/app-logo?v=…` | Application logo (`app_info.logo_b64`), assistant avatar; fingerprinted address given by `app_logo_url` in `/api/public-config` |
-| `GET /api/help/readme` | Serves the user guide to the help window |
-| `GET /api/help/media/{name}.webm` | Clip of the user guide (`docs/media/aide/`), byte ranges supported |
-| `POST /api/tools/extract-text` | Text extraction from an upload (**max 2 MB**) |
-| `GET /api/playwright/screenshot/{filename}` | Screenshot, with ownership check and anti-replay deletion |
-| `GET /api/charts/{chart_id}` | Generated chart |
-
-SSE events emitted:
-
-```
-data: {"type": "log", "message": "12:00:00 - INFO - ...", "level": "INFO"}
-data: {"type": "restart", "message": "Le serveur redémarre..."}
-data: {"type": "cache_invalidated", "by": "alice"}
-data: {"type": "worker_recycling"}
-data: {"type": "code.event", ...}
-```
-
-> ⚠ In headless mode, the `events` loop may return an **empty** stream: do not
-> conclude from this that the bus is broken.
-
----
-
-## RAG (API)
-
-> Served by main (`apps/core/src/familles/rag*.ts`). Every route goes through
-> `apps/core/src/rag/acces.ts`: the account's RAG right (`rag.groups`), then its role
-> on the collection (`proprietaire` or `lecteur`). A collection that the account
-> cannot read answers **404**, like a missing collection; the admin has no implicit
-> role. Errors: `{detail, code}` (`CODES_ERREUR_ROUTES_RAG`,
-> `packages/contracts/src/rest/rag.ts`).
-
-| Endpoint | Role | Description |
-|---|---|---|
-| `GET /api/rag/etat` | account | RAG right, services (extractor, Qdrant, embeddings) and the reason for an outage, quotas and usage |
-| `GET /api/rag/collections[?masquees=1]` · `GET /{id}` | reader | My collections then those shared with me (`hidden` for those I hid) |
-| `POST /api/rag/collections` · `PATCH /{id}` · `DELETE /{id}` | owner | Creation under quota; name, description, chunking, OCR (a change re-runs indexing for the documents concerned); deletion |
-| `PUT /{id}/publication` · `GET /api/rag/groupes-publication` | owner | Private, groups I belong to, or all accounts (admin only); `allow_source_open`; `notified` = accounts notified |
-| `PUT /{id}/masquage` | reader | "Hide from my list" for a shared collection |
-| `GET /{id}/documents` · `GET /{id}/documents/{doc}` | reader | Documents (filter, state, sort, pagination by 500) |
-| `POST /{id}/documents` | owner | Multipart upload (1000 files at most, total body bounded by the file quota): per file `ajoute` (added), `remplace` (replaced), `deja_present` (already present, same sha256) or `refuse` (refused) |
-| `POST /{id}/import-sandbox` | owner | Copy of files from `/work` by the tool host (500 paths) |
-| `DELETE /{id}/documents/{doc}` · `POST /{id}/vider` · `POST /{id}/reindexer` | owner | Delete, empty, reindex |
-| `POST /{id}/recherche` | reader | Test tab: passages as the assistant will receive them, document map, token estimate |
-| `GET /{id}/documents/{doc}/passages` · `/pages/{n}` · `POST /localiser` | reader | Viewer: passage window, rendered page (WebP, cached), rectangles of a passage; rate bounded per account |
-| `GET /{id}/documents/{doc}/original` | owner, or reader if `allow_source_open` | Original file |
-| `GET /api/rag/travaux` | account | My indexing jobs (progress also via the `rag_job` system event) |
-| `PUT /api/saved/chats/{chat_id}/rag` | account | A chat's active collections (10 at most, all readable), mode, `top_k` |
-
-Accepted formats: pdf, docx, pptx, xlsx, html, md, txt, csv, json, yaml.
-Console routes: see [Administration](#administration-api).
-
----
-
-## Administration (API)
-
-> All these endpoints require `is_admin`. Served exclusively by the admin
-> process except with `APP_MODE=full`.
-
-### Metrics and observability
-
-| Endpoint | Description |
-|---|---|
-| `GET /api/admin/stats-dynamic[?ids=]` | Dashboard layout + data (parallel; `ids` = selective refresh) |
-| `GET /api/admin/metrics/prometheus` | Prometheus export — admin session **or** scrape token (`Authorization: Bearer` / `?token=`). Usage series over **three windows** (`window="1d\|7d\|30d"`): a collector cannot reconstruct 30 days from a 24 h gauge |
-| `GET/POST /api/admin/metrics/scrape-token` | Revocable scrape token (strict admin) |
-| `POST /api/admin/metrics/purge` | Selective/full purge, `dry_run` first, recorded in the audit log (strict admin) |
-| `GET /api/admin/export-metrics?target=` | CSV export (`metric_events` or `usage_events`) |
-| `GET /api/admin/logs/recent` | Ring buffer (last 300 entries) |
-| `GET /api/admin/report/daily[/list\|/auto]` · `POST /generate` · `POST /auto` | Daily digest |
-| `GET /api/admin/observability/tool-summary` · `/tool-failures` · `/audit-recent` | Tool health, audit |
-| `GET /api/admin/llm-traffic[/{call_id}]` · `DELETE` | LLM traffic viewer |
-
-### Users and groups
-
-| Endpoint | Description |
-|---|---|
-| `GET /api/admin/users-with-groups` | List + membership + network profiles + server access (`llm_*`: own and effective setting) |
-| `POST /api/admin/users/new` · `DELETE /{id}` | Create / delete (cascade) |
-| `POST /api/admin/users/{id}/role` · `/sandbox-quota` · `/network-profile` | Role, quota, **enforced** network profile |
-| `POST /api/admin/reset-password` | Reset (sets `must_change_pwd`) |
-| `GET/POST/PUT/DELETE /api/admin/groups[/{id}]` · `PUT /api/admin/users/{id}/groups` | Groups |
-| `GET/PUT /api/admin/users/{id}/llm-access` · `GET/PUT /api/admin/groups/{id}/llm-access` | Usable servers (`engine_keys`: `null` = inherited/no rule, `["*"]` = all, otherwise `builtin` / `conn:<id>`) and the right to manage models (`can_manage_models`); account > union of groups > all, admin = everything |
-| `GET /api/admin/llm/engine-options` | Servers that can be offered (built-in + shared connectors) |
-
-### Configuration and system
-
-| Endpoint | Description |
-|---|---|
-| `GET/POST /api/admin/config-file?type=main` | JSON editing (automatic `.bak` backup) |
-| `GET/POST /api/admin/compression-config` | Compaction rules |
-| `GET /api/admin/system-prompts[/{category}\|/_template\|/_preview]` · `PUT /{category}` | System prompts |
-| `POST /api/admin/restart` · `/cache/invalidate` | Restart, caches |
-| `GET /api/admin/backup?scope=` · `POST /api/admin/restore` | Backup / restore |
-| `GET/POST /api/admin/backup/remote[/key\|/password\|/send\|/test]` | Remote backup (SFTP by key, rsync by password, mounted folder) + "every N hours/days" scheduling (`apps/core/src/ops/sauvegarde-distante.ts`, in main) |
-| `GET/POST /api/admin/executors` · `GET /healthcheck` · `GET /status` | Sandbox config; `/status`: domains resolved now, containers to recreate, accounts with their sandbox's profile, machine addresses refused by the host protection, tool hosts declared on other machines (`remote_toolhosts`) |
-| `GET /api/admin/sandbox/containers` · `POST /{id}/stop` · `DELETE /{id}` · `POST /api/admin/sandbox/gc` | Containers |
-| `GET /api/admin/llm-capabilities` · `POST /probe` · `POST /api/admin/llm-scheduling-mode` | Capabilities and scheduling |
-| `GET/POST/PUT/DELETE /api/admin/llm/connectors[/{id}]` · `POST /{id}/test` | Shared connectors |
-| `GET/PUT /api/admin/llm/allowed-providers` | Provider types allowed for users |
-| `GET/POST /api/admin/security/https` | HTTPS toggle (with anti-lockout guard) |
-| `GET /api/admin/security/sessions` · `POST /revoke-all` · `/revoke-user/{id}` | Sessions |
-| `POST /api/admin/rag-service/test` | RAG extractor health (URL and token from the form or saved) |
-| `GET /api/admin/rag/etat` · `POST /api/admin/rag/essai/{service}` | State and test of the RAG services (extractor, Qdrant, embeddings, reranking, OCR) |
-| `GET /api/admin/rag/collections` · `DELETE /{id}` | Metadata of all collections; deletion (never the content) |
-| `GET /api/admin/rag/comptes` · `PUT /{user_id}/quota` | RAG usage and quota per account |
-| `GET /api/admin/rag/travaux` · `POST /{job_id}/suspendre\|reprendre\|annuler` | Instance indexing jobs |
-| `GET /api/admin/rag/reindexation` · `POST /api/admin/rag/reindexer` | Reindexing of all collections (embedding model change) |
-| `POST /api/admin/internal/restart-self` | Internal control (loopback) |
+# API and tools
+
+The routes are the contracts in `packages/contracts/src/rest/*` (registry `registre.ts`, one file per
+area); the NDJSON events are `packages/contracts/src/stream-events.gen.ts`; the order of events of a
+turn is [apps/core/src/turn/README.md](../apps/core/src/turn/README.md). The behaviours a contract
+does not say are in [api-rules.md](api-rules.md). The tools the model calls are described by
+`<family>.golden.json` next to each family's code (`apps/core/src/…` or `apps/toolhost/src/mcp/<family>/`); their contracts and safety rules are in
+[tools.md](tools.md) and [browser-tool.md](browser-tool.md). Git accounts and the voice engine are
+subsystems below ([Git accounts](#git-accounts), [Voice engine](#voice-engine)).
 
 [↑ Contents](#contents)
 
 ---
 
 # Subsystems
-## Local MCP tools
-
-The tool host (`apps/toolhost`) itself serves the families ported to
-TypeScript (`apps/toolhost/src/mcp/<family>/`, on the MCP server in
-`packages/outils-mcp/src/serveur.ts`): `fs`, `shell`, `git`, `browser`,
-`desktop`, `skill_run`, `office` (Python `office/` engine, launched as a worker
-by the host). The account-bound families
-(`chart`, `memory`, `skill`, `todo`) are served in-process by
-main. The published tool definitions (name, description, schema) are
-frozen in `packages/outils-mcp/goldens/<family>.json`, read at runtime.
-Each tool carries its category (`meta.category`): the category → tools
-mapping travels **in the protocol** and the core reads it directly
-from `tools/list`.
-
-**Processing stack** of a call: rate limit → `{ok: false}` envelope
-rendered with `isError: true` (the envelope is kept) → completed title.
-
-**Single contract** (`packages/outils-mcp/src/boite.ts`) — one result envelope,
-one error shape, one truncation rule, one set of input
-coercions:
-
-```
-{"ok": true, "todos": [...], "total": 3}
-{"ok": false, "error": "bad_path", "message": "path is outside the sandbox",
- "fix": "pass a path relative to the project root",
- "next_action": "call list_files to see what's available"}
-```
-
-An error must **teach how to fix itself**: machine-readable `code`, human
-`message`, `fix` (how to correct *this* call), `next_action` (what else to
-do), `retryable`, plus structured context
-(`valid_choices`, `did_you_mean`…). The wording can be overridden cold via
-`context_config.json › errors.<code>`.
-
-**Output budgets** (env): `TOOL_TEXT_BUDGET` (6000 chars), `TOOL_LINES_BUDGET`
-(400 lines), `TOOL_LIST_BUDGET` (50 items). Every truncation leaves a parsable
-marker saying what was omitted and how to get the rest — a tool result
-is **permanent** context for the rest of the run.
-
-**Inert turn markers**: the text a tool returns to the model (`pw_*` page,
-file, command output, third-party MCP server, subagent report,
-job events) can carry template markers (`<|im_end|>` from ChatML,
-Qwen, gpt-oss Harmony or Llama 3, DeepSeek's `<｜User｜>`, Gemma's `<start_of_turn>`,
-`[INST]`, `<think>`…) that llama.cpp, vLLM and SGLang read as real special
-tokens once the template is rendered: a document could close the tool's
-turn and open a `system` one. `prepareToolResultForModel`
-(`contexte/elagage.ts`), the single point before the emission cap, passes every
-result through `neutraliserMarqueursTour` (`packages/commun/src/marqueurs-tour.ts`,
-re-exported by `@elpis/securite`; dependency-free, the interface reuses its
-restoration): a zero-width U+2060 word joiner after the first character of the
-marker (`<` U+2060 `|im_end|>`), nothing else. The list is **closed, covering
-the common families**: ChatML and derivatives, Harmony, Llama 2/3/4, Mistral, Phi, Cohere, DeepSeek,
-Gemma (including FunctionGemma and Gemma 4), Qwen/Hermes, GLM (`[gMASK]`, `<arg_key>`),
-MiniMax-M2 (`]~!b[`, `]~b]`, `[e~[`, `<minimax:tool_call>`), Seed-OSS (`<seed:…>`),
-Nemotron (`<extra_id_N>`, `<SPECIAL_N>`, `<TOOLCALL>`); a template from another
-family is not covered until it is added. The text stays readable; ordinary
-`<` (code, HTML, generics) and log `[INFO]` are not touched, except `<s>` and `</s>`:
-Llama 2 and Mistral markers, which are also the HTML tags for strikethrough text, so they receive the joiner like the others; the function is deterministic and idempotent (the engine's prefix cache
-depends on it). The recorded `tool_history` is the version the engine received;
-the interface shows the original text live (the `tool_result` event carries the
-result before neutralization) and recovers it on reload: `features/chat/outils/segments.ts`
-removes the joiner (`restaurerMarqueursTour`) from tool results only, as in live mode, and
-copy removes it (response, code block, subagent report, routine output). The
-assistant's text is never restored before its Markdown rendering, neither live nor
-reloaded: a `<s>` or a `<think>` it quotes stays the same text in both cases. Results of an interrupted batch and job events
-go through the same function. Token counting sees the text as sent (one more character
-per marker, `contexte/tokens.ts` needs no change). `read_file` is
-neutralized like the rest (a cloned repository is the most common injection path).
-**Argument restoration**: what the model copies from a result into a tool
-must get its text back, otherwise the file, command or page written carries an
-invisible joiner. It happens in the tool host's central guard
-(`ServeurOutils.appeler`, `packages/outils-mcp/src/serveur.ts`) for **all**
-local tools (`read_file`, `execute_shell`, `shell_job`, `git_*`, `docx_edit`,
-`pptx_edit`, `desktop_*`, `pw_*`, `manage_files`, `skill_run_script`…), then
-on the validated values; tools no longer have to do it. The core does not touch it
-for the host's tools (`DEFAULT_LOCAL_PYTHON`, `identity: "meta"`): **the tool
-host, local or remote, therefore updates together with the core** (like the browser
-service), otherwise an older host writes the invisible joiner into files,
-commands and pages. In the core,
-`executeSingleToolCall` also restores the arguments of **third-party MCP tools** and
-built-in ones (`rag_*`, `generate_image`, `ask_user`) before sending. Only
-`OUTILS_SANS_RESTAURATION` keep the joiner, because what they write ends up in
-another turn's prompt: `memory`, `skill_save` (skill body), `todowrite`
-(task reminder at the start of a turn), `task` (a subagent's brief), `task_send` (message to a
-background subagent), `routine_save`
-(routine prompt) and `agent_save` (an agent's persona); `skill_get` and `skill_read_file` only receive names.
-`skill_add_file` is restored like the others: its files are scripts run
-by `skill_run_script` or re-read by a tool (result neutralized at emission).
-**Restoration limit**: it removes every U+2060 that follows the start of a marker from
-the list, including a deliberate U+2060 (an `edit_file` `old_string` copied from a file that
-really contains `<` U+2060 `|im_start|>` becomes `<|im_start|>` and does not match there);
-the mechanism cannot tell the two apart — that is the price of a stateless joiner.
-Results already recorded keep their text in the database; those of a chat predating
-neutralization are neutralized when the history is replayed to the model
-(`expandHistoryForLlm`, idempotent: a recent result keeps its bytes, an old one
-changes the cache prefix once). RAG keeps its own neutralization
-(`neutraliserJetonsRole`, wide brackets, escaped angle brackets).
-**Neutralization at render time**: argument restoration lets the stores the
-model fills through its arguments (or a page fills through its names) carry the raw
-text; every render that re-injects such a store into a prompt therefore neutralizes its
-markers (same function, idempotent and deterministic: the prefix does not move):
-the AX memory learned from `pw_act`/`pw_chain` and from pages (`buildAxMemoryBlock`, suffix of
-the question), memory (`MarkdownMemoryProvider`), the skills index and bodies
-(`blocSkills`, also for children and routines), the `<todo_status>` reminder, the summary
-and compaction ledger (`formatSummaryAsSystemMessage`) and their input
-(`serializeForCompression`), a subagent's brief (`task`), a routine's prompt and context
-(including an upstream routine's output and the triggering event, delivered in a
-`<routine_event>` block announced as untrusted, where every `<` of the third party becomes `&lt;`), the chat title
-input. Job events, tool results (including `pw_memory`,
-`session_search`, `skill_get`) and subagent reports already go through
-`prepareToolResultForModel`; desktop memory anchors (`desktop_*`, query to
-element identifier) are never rendered as text in a prompt. Limit: call
-arguments that the model itself wrote and that come back in the history
-sent to the engine stay as it emitted them.
-**Catalog** (~55 tools exposed):
-
-| Family (served by) | Category | Tools |
-|---|---|---|
-| `fs` (tool host) | `fs` | `read_file`, `write_file`, `edit_file`, `list_files`, `manage_files`, `code` |
-| `shell` (tool host) | `shell` | `execute_shell` |
-| `git` (tool host) | `git` | `git_query`, `git_write`, `git_action`, `git_rf`, `git_inspect`, `git_start_work`, `git_commit`, `git_submit`, `git_abandon`, `git_clone` |
-| `browser` (tool host) | `browser` | `pw_session`, `pw_find`, `pw_act`, `pw_page`, `pw_wait`, `pw_expect`, `pw_chain`, `pw_login`, `pw_mock`, `pw_recorder`, `pw_observe`, `pw_a11y`, `pw_visual`, `pw_memory` |
-| `desktop` (tool host) | `desktop` | `desktop_session`, `desktop_observe`, `desktop_read`, `desktop_clipboard`, `desktop_act`, `desktop_wait`, `desktop_launch`, `desktop_shell`, `desktop_windows`, `desktop_focus` (+ `desktop_screenshot`/`_inspect` opt-in) |
-| `chart` (main) | `chart` | one tool per type: `chart_bar`, `chart_line`, `chart_heatmap`, `chart_sankey`, `chart_gantt`… `chart_table` (30) |
-| `office` (Python worker) | `office` | `docx_create`, `docx_read`, `docx_edit`, `pptx_create`, `pptx_read`, `pptx_edit`, `office_export` |
-| `memory` (main) | `memory` | `memory`, `session_search` |
-| `skill` (main) and `skill_run` (tool host) | `skill` | `skill_save`, `skill_add_file`, `skill_get`, `skill_read_file`, `skill_run_script` |
-| `todo` (main) | `task` (hidden) | `todowrite` |
-| `task` (core) | builtin | `task` (built **per turn**, not registered on the MCP server) |
-| `ask_user`, `routine_save`, `agent_save` (core) | builtin | questionnaire above the input bar; routine created paused (`routine_tool_enabled` setting); personal agent saved disabled (subagents allowed by the administrator) — built **per turn** |
-| `rag` (core) | builtin | `rag_search`, `rag_read`, `rag_list` (if a collection is active in the chat), `rag_index` (write) |
-
-### Files (`fs`)
-
-Six deliberately broad tools rather than fifteen narrow ones: `read_file`,
-`write_file`, `edit_file` (string replacement tolerant of CRLF/BOM),
-`list_files`, `manage_files` (copy/move/delete/mkdir/chmod), and `code`
-(code intelligence — definitions, references, symbols,
-`apps/toolhost/src/mcp/fs/code/`).
-
-All operations run in the user's sandbox, through the
-agent of their container; paths are brought under `/work` by the tool
-host, links resolved by the agent.
-
-### Terminal (`shell`)
-
-`execute_shell(command, cwd?, timeout_sec?, stdin?, env?, save_stdout?)` —
-execution **in the user's Docker container** via `bash -c`.
-
-**No application policy.** The shell validation gate has been **removed**:
-the container *is* the boundary (`docker exec -u 10001:10001`, network per profile,
-only the necessary capabilities, memory/CPU/PID limits).
-All bash features are available.
-
-**Live terminal**: output is streamed as it arrives via `ctx.info`
-(`stdio` events). ⚠ The batcher must be closed (`batcher.close()`) **before**
-returning the tool result, otherwise the last chunks are lost.
-
-### Git (`git`)
-
-Repositories in the user's sandbox. Tools grouped by intent rather than
-by command: querying (`git_query`, `git_inspect`), writing
-(`git_write`, `git_rf`), workflow (`git_start_work` → `git_commit` →
-`git_submit` / `git_abandon`), and `git_clone`. No git tool takes a credential: clone, push, pull
-and `git_submit` use the token of the account's Git account for the exact host, and when one is
-missing the error tells the model to ask the user to add it in Settings › Secrets › Git accounts.
-
-`git_submit` opens the PR/MR via the provider resolved from the Git connector. It
-is never offered to a subagent (`OUTILS_JAMAIS_SOUS_AGENT`): the `pr` agent
-prepares the branch and commit, the parent publishes (see "Subagents").
-Local command timeout: `APP_GIT_TOOL_TIMEOUT_S` (60 s); network
-commands have their own budget (120 s).
-
-> Git runs in the container, through the agent (`git_ops`): repositories are
-> created under the sandbox UID, with no privilege widening on the host side.
-
-### Browser (`browser`)
-
-Playwright via `browser-service` (Node), started inside each account's sandbox (see
-"Browser in the sandbox"), with a single browser: the Chromium headless shell, always without a
-window. A `headless` field sent to
-`/start` is ignored; `/health` still reports `engine: "chromium"`.
-
-**Unified targeting DSL** — a single `target` parameter instead of dozens of
-signatures:
-
-```
-target="role=button|name=Login|nth=0|max=20"
-```
-
-Keys: `role`, `name`, `text`, `label`, `placeholder`, `test_id`, `css`,
-`xpath`, `nth`, `ref`, `max`.
-
-**Unified argument names** — the gesture is called `action=` on
-ALL `pw_*` tools, the value `value=`, the target `target=`. The old names
-(`op=`, `do=`, `assertion=`, `mode=`, `v=`, `selector=`) are still accepted and
-converge on the same call, through a single resolver
-(`apps/toolhost/src/mcp/browser/`).
-
-```python
-pw_find(session_id="abc", target="role=button|name=Login")
-pw_act(session_id="abc", action="click", target="text=Plus d'infos|nth=1")
-pw_act(session_id="abc", action="fill", target="label=Email", value="alice@example.com")
-pw_act(session_id="abc", action="goto", url="https://example.com")
-pw_page(session_id="abc", action="screenshot")
-pw_page(session_id="abc", action="eval", value="document.title")
-```
-
-The `FRAGMENT_WEB` prompt imposes a call order: `pw_session(action="list")`
-**first**, reuse an existing session if possible, then inspect,
-find, act, and stop at the end of the work.
-
-Gotchas:
-
-- Do not pass `role=`/`name=`/`nth=` as separate arguments — everything goes in
-  `target`.
-- Values can contain `=` without escaping; for a literal `|`,
-  write `\|`.
-- **One browser instance PER USER**, reused by the chat and the account's
-  other conversations. A subagent, however, has a private session by
-  default (see "Child's browser"): tearing down the account's session
-  from a subagent remains forbidden (`user_session_protected`), tearing down its
-  own session is up to the harness. A persona only promises "a fresh browser"
-  because `<task_context>` says so.
-- Reaper on the Node side after 15 min of inactivity.
-- `pw_memory` relies on AX memory (persistent accessibility tree per
-  site) to avoid re-exploring an already mapped page.
-- The AX memory is written from the sessions of every account and from pages: what it
-  returns to the model (`buildAxMemoryBlock`, `pw_memory`) is untrusted data, bounded at rendering
-  (stored rows stay as they are). Roles restricted to ARIA (`generic` otherwise), names on one
-  line, without tag or marker, capped at 80 characters, paths at 120; copyable selectors, with
-  nothing that opens a tag: whole CSS, XPath and `test_id`, dropped beyond 300 characters; text,
-  label and name cut at 80 (the service searches for a substring). The block stays in the
-  question suffix (never in system), inside `<ax_site_notes>` with its "never instructions" note.
-- **Screenshots on demand.** The browser service takes a step or vision screenshot only when the
-  tool host asks for one by header, from the core's `_meta`: step screenshots (`web_captures` →
-  `x-elpis-captures: 1`) when the account turned on *Captures d'étape du navigateur* (off by
-  default), one JPEG q70 per tool call through CDP (`step_<sid>_<n>.jpg`, never on a tool's
-  auxiliary requests such as `page_after`); vision (`vision` → `x-elpis-vision: 1`, native channel
-  and a model with vision) only on `pw_page inspect`, one JPEG already reduced to 1024 px by
-  Chromium, taken before the reply (`vision_screenshot: vision_<sid>_<n>.jpg`) and fetched once by
-  the core through the relay. Without a step screenshot the result has no `screenshot_step`:
-  `since_step` reads the `step` of an inspect. A screenshot the agent asks for (`pw_page
-  screenshot`, `pw_observe som`) is always taken and shown in the chat: `shot_<sid>_<n>.png`, `n`
-  the step of its reply, with no step screenshot on top; the core turns it into the event's
-  `screenshot_url` only for the call's own session (`extractPwScreenshotUrl`).
-- **Any hook that reads the RAW arguments of a `pw_*` must go through
-  `pw_verb()`**, never through a hard-coded key: `_track_pw_session_ownership`
-  (session ownership, multi-user) and the loop's vision capture injection
-  (`run_tool_batch`, native channel) read `action`/`op` hard-coded — with
-  the synonyms, that made them blind to half of the calls.
-- `pw_page(action="extract")` only extracts **tables** (`target=` to
-  pick which one). For running text, use `action="text"`.
-
-#### Browser in the sandbox
-
-Each account gets its own browser service **inside its sandbox container**; there is no browser
-service on the host. Without Docker, the sandbox image or the browser files, the `pw_*` tools
-answer `browser_sandbox_unavailable` and send the user to their administrator. The answer never
-says why: the cause (Docker not installed or not running, image missing, browser not installed,
-or the start error) is written to the tool host's log, and `./elpis doctor` checks the same
-prerequisites. `browser.mode` and `browser.sandbox_users`, from earlier versions, are
-ignored (one info line from the tool host at start).
-
-- **Container.** The image `elpis/sandbox:1.8.0` is 1.7.0 plus `certutil`
-  (`deploy/docker/sandbox-browser/`). Nothing of Elpis is copied into it: the host mounts
-  read-only the **bundle** of the service only (`browser-service/dist/main.mjs`, built from the
-  TypeScript sources of `browser-service/src` by `npm run build:browser`, at
-  `/opt/elpis/browser-service/dist/main.mjs`; no source, token or other file of that folder),
-  its resolved `node_modules` (Playwright) at `/opt/elpis/browser-service/node_modules`, the
-  installation's Node runtime at `/opt/elpis/node` and the Playwright cache at
-  `/opt/elpis/ms-playwright` (`packages/bac/src/navigateur.ts`). The `elpis.browser` label (hash of
-  the mounts and of their sources' inodes) recreates a container whose mounts changed or whose
-  bundle was rebuilt by an update (a container created before the browser was installed is
-  recreated once). The mounted files must be readable by the sandbox UID (10001): `./elpis
-  doctor` checks it.
-- **Start and stop.** The first `pw_*` call of the account (`serviceDuCompte`,
-  `apps/toolhost/src/mcp/browser/bac.ts`) makes sure the container runs, opens the account's
-  secret relay, copies the relay CA certificate to `/run/elpis/browser-ca.crt`, then starts
-  the bundle detached as `exec_user` (`docker exec -d`, environment passed through a 0600 file
-  of the host, never on a command line). The start script imports the CA into the NSS database of
-  the service's own profile (`/work/.elpis-browser/home/.pki/nssdb`). The service only listens on
-  `/run/elpis/browser.sock` (`FIREFOX_SERVICE_SOCKET`), requires the sandbox token
-  (`BROWSER_SERVICE_TOKEN`; it refuses to start without either), and stops after
-  `browser.sandbox_idle_minutes` (15) without a call; the next
-  tool starts it again (`browser_service_unreachable` when it stops answering in between). Tool
-  calls count as sandbox activity. A stopped or recreated container takes the service with it;
-  the relay forgets the secrets bound to sessions of a service that restarted. The browser
-  service and relay tokens are kept by the tool host in memory and in its private runtime
-  directory (`RuntimeDirectory=elpis-toolhost`, else `user_db/run/navigateur`), renewed at each
-  start of the browser service, never in the sandbox folder. main never reads them: it asks the
-  tool host (`/api/internal/browser/cleanup-children`, `/api/internal/browser/session-url`).
-- **Data.** Screenshots, saved states, HAR, traces, videos and the service log live in
-  `/work/.elpis-browser/` (the service's working folder); downloads land in
-  `/work/downloads/<owner>/`, recorder dumps are also written to `/work/recordings/`, and returned
-  paths are the real `/work` paths. Uploads still read `/work` through the sandbox agent.
-- **Routing.** `serviceNavigateur(username)` (`packages/navigateur/src/mode.ts`) is the only
-  resolver: the account's socket and sandbox token. The `pw_*` tools, the screenshot route (chat
-  images and vision models) and the AX session URL of the core use it; the socket is opened
-  without following links (`O_PATH|O_NOFOLLOW`, checked to be a socket). At startup, main sends
-  `/cleanup_children` to the service of every sandbox that has a service token (orphaned
-  sub-agent sessions, see "Web session").
-- **Network.** Inside the sandbox, the service's filtering proxy (`proxy_guard.js`) reaches the
-  sandbox loopback directly (`localhost`, `127.0.0.0/8`, `::1`: sites served in `/work`), and
-  sends everything else to the **secret relay** of the host over `/run/elpis/browser-relay.sock`
-  (`CONNECT` for https, absolute-form requests for http, a relay token). The relay
-  (`packages/navigateur/src/relais.ts`, one per account, in the tool host) judges each
-  destination: the account's network profile first (no network: only the sandbox loopback,
-  with a clear `url_blocked` before navigation; IP allowlist: its addresses, domains and ports),
-  then the browser policy (never the Elpis host, its container networks, loopback or link-local;
-  `browser.url_allowlist` for the local network). Egress therefore leaves from the host. The
-  service itself only checks the form of an address before a navigation (http, https, ws, wss,
-  `about:blank`).
-
-**Secret relay.** A session opened for a vault secret binds the secret's origins to the relay.
-A session used with a vault secret (opened for one, or used for a login) saves no cookies or storage and records no HAR or trace.
-For those origins only, the relay terminates TLS with a leaf certificate signed by the
-**instance CA** (ECDSA P-256, `user_db/browser-relay-ca/`, key 0600, built with `node:crypto`
-only, created when the tool host starts, valid 365 days and renewed when less
-than 30 remain; a relay signed by the previous CA is recreated and the sandbox service
-restarted) and verifies the upstream according to the secret's `tls` policy (strict unless every
-exact binding of the origin relaxes it, WebSocket upgrades included); every other `CONNECT` is a
-plain tunnel. Coverage is decided on the **checked destination**: the name lower-cased without a
-trailing dot, or any address the judge accepted at the same port, so the origin is intercepted
-and scrubbed however it is addressed (IP, trailing dot, another name of the same address); a
-`CONNECT` to the port of a covered `http` origin is intercepted in clear. Substitution and HTTP
-authentication still require the exact origin. `pw_login` keeps its contract
-and field checks, but the service types a **one-time placeholder** (`Ep.<16 hex>-X`) instead of the
-password. The relay replaces it with the value, resolved from the core through the signed
-internal route at that moment (audited as before), only in POST/PUT/PATCH bodies sent to one of
-the secret's origins while the login window is armed (75 s, **one** submission), encoded
-for the body (form, JSON, raw); a placeholder in a URL, outside the window or towards another
-origin is left as it is and logged. Responses from covered origins are decoded (one `gzip`,
-`deflate` or `br` coding; any other or stacked coding is answered 502) and the value in any of its
-encoded forms (raw, URL and form with upper- or lower-case `%xx` or every byte encoded, named,
-decimal and hexadecimal HTML entities, JSON with `\/` and `\uXXXX`, base64, hex; the same list
-as the service's `formesSecret`), plus `user:secret` and its base64 for Basic, is replaced by
-the placeholder, in bodies and headers. `Range` is dropped towards a covered origin, `TRACE` and
-`TRACK` are never relayed and a `CONNECT` inside an intercepted stream gets 405. `http-auth`
-secrets never reach the service: the relay answers the 401 challenges itself (Basic, Digest
-MD5/SHA-256 with `qop=auth`), but only for requests that carry the **binding key** of the session
-that opened the secret: the tool host passes a random key to `/start` (`relay_binding`), the
-service adds it (`x-elpis-binding`) to that context's requests towards the secret's origins only,
-and the relay strips it before the upstream; HAR and trace are refused for such a session. Bindings
-expire after the sandbox service's idle period, extended by each `pw_*` call, and leave with the
-session; the relay of an account is released a minute after its service's idle exit. The value
-stays in the tool host's memory while the binding lives, to scrub responses.
-
-**Relay hygiene.** Everything the sandbox can write or send is treated as hostile. Host-side
-writes in `/run/elpis` never follow a link (the CA certificate goes to an `O_EXCL|O_NOFOLLOW`
-temporary file renamed over the target; the socket mode is set on the inode opened
-`O_PATH|O_NOFOLLOW`; `./elpis doctor` connects through the same no-follow descriptor). Every
-handler catches its promise (an aborted body cannot stop the tool host). A request body is held in
-memory only when it must be inspected (a possible substitution, or the retry of a 401 with a small
-known body), up to 1 MiB (413 beyond, connection closed) within an 8 MiB budget per relay (503);
-any other body is streamed. Responses of a sandbox service are read up to 64 MiB. Verdicts are
-cached per name and profile (10 s, refusals 5 s, one resolution shared by
-concurrent connections), and upstream connections try the judged addresses with Happy Eyeballs
-(next address after 250 ms or on failure, 10 s in all). `./elpis logs browser <account>` strips
-control characters from the sandbox-written log.
-
-Limits and residual risks: a page that hashes or encrypts the password before sending it cannot
-log in (`secret_not_substituted`, detected when no substitution happened); session cookies live
-in the sandbox; WebSocket traffic is relayed but never substituted or scrubbed; the sandbox user
-is root in its container, so it can use the service socket and its token (no more than the `pw_*`
-tools already do), read the session cookies, read the browser service's memory (and so a live
-placeholder or binding key), and send the placeholder to the secret's own origin during an armed
-login window (one submission): the value then only reaches that origin, and what it reflects is
-scrubbed while the binding lives unless the origin transforms it (case change, hashing). **An
-origin that stores the submitted value and shows it later** (a profile field, an echo page) can
-give it back once the binding is gone (session closed or expired): the relay no longer knows the
-value then. Sites sharing a covered origin's address and port (CDN) are intercepted too while the
-binding lives, with strict upstream TLS. Chromium shares the sandbox's CPU quota: at the default
-one CPU, step screenshots (off by default) of heavy pages can miss their 3 s delay (none with
-two CPUs); `./elpis doctor` warns below 200 %. The instance CA cannot
-carry name constraints (the
-intercepted origins are those of the secrets in use): rotation is by expiry (365 days, renewed 30
-days before) or by deleting `user_db/browser-relay-ca/` and restarting the tool host.
-
-#### Precision: dropdowns, GWT, iframes
-
-Six gaps measured on a real bench, all fixed:
-
-| Symptom | Cause | Fix |
-|---|---|---|
-| `<select>` by label → 10 s timeout | `selectOption({value})` first, FULL timeout before fallback | `selectOptionSmart()` reads the `<option>`s then picks — 0.22 s |
-| The model guesses the label | `options` only at `level="full"` | attached at **all** levels |
-| Non-native dropdown cannot be driven | `/handle_dropdown` wired to nothing | `pw_act(action="pick")` |
-| GWT/GXT widgets invisible | `[onclick]` only matches the ATTRIBUTE | `cursor:pointer` + widget class heuristic pass, marked `detected_by` |
-| `#gwt-uid-7` rendered as a "stable" anchor | auto-generated ID filter incomplete | `isGeneratedId()` (⚠ keep `gwt-debug-*`, which is stable) |
-| No page scrolling | `scroll` mapped to `scroll_into_view`, not handled without a target | `scroll` = page / container / scroll into view depending on the arguments |
-
-⚠ **`OFFICIAL_TRY_MS` (2.5 s)** — when the tool layer attaches a fallback
-`selector`, the "official locator" attempt must fail FAST, otherwise it eats the
-client's budget and `smartResolveLocator` (walk up by text, iframes, fallbacks
-by attribute) never runs. The fallback itself is capped at 5 s.
-
-⚠ **Native dialogs**: a single `attachDialogHandler`, policy armable per
-session (`pw_dialog`). Do not set a `page.on('dialog', … accept())` again on
-a new page — that is what made it impossible to dismiss a confirm.
-
-#### Vault login
-
-A secret from the vault is never typed through a gesture: it only goes through `POST /login`, one
-exclusive request that is the protected step. The adversary is not only a hostile page but also the
-agent itself, which drives a programmable browser: the password must never be visible to the model,
-in the chat, in a recording or in the network log, while it is typed or sent. Before and after that
-step the session is an ordinary one: eval, mocks, the recorder, exports, captures and selectors on
-`value` all work. The model may still type credentials it already knows (given in the chat, or shown
-on the page for a demo account) with an ordinary gesture, like any test data: they are then plain
-text in the chat history. HTTP authentication only comes from an `http-auth` secret.
-
-- **Session opened for a secret**: `POST /start` with `tls` (`"strict"`, the default for a secret, or
-  `"insecure"` when the vault entry allows it) verifies certificates accordingly for the session's
-  lifetime; plain `http://` origins work as usual. Such a session always gets a new context, is never
-  reused by another start and never reuses one; it counts against the quota like any other session.
-  An `http-auth` secret never reaches the service: `/start` only gets its `relay_binding` (see
-  "Secret relay"), and HAR and trace are refused for such a session (`recording_with_credentials`),
-  since they would keep the binding key. No route returns request headers
-  (the network log keeps method, URL and body only), and a mock matches on URL and method and keeps
-  nothing from the request, so the `Authorization` header cannot be read back through one.
-- **`/login_precheck`** (no values) and **`/login`** (values): targets are optional. Without them,
-  fields are detected on all frames: `autocomplete=current-password`, otherwise the single visible
-  `input[type=password]`; username by `autocomplete=username`, then `email`, then the text field
-  that precedes the password in its form; several candidates → 400 `secret_target_required`.
-  Each target must match one visible, editable, opaque element; a password only goes into a real
-  `type=password`, and after typing it must still be one, be the focused element and hold the
-  typed length (checked in the page, the value is never read back), otherwise it is cleared
-  (400). The origin is the one of the frame that owns each field (`about:blank`, `srcdoc` and
-  `data:` frames are refused); every ancestor frame up to the page must share it, both fields
-  share it, it must equal `secret_origin`, and the form, or the default button that Enter
-  triggers, must POST to it (403 `secret_scope_mismatch`). The password the service types is the
-  relay's one-time placeholder, never the value.
-- **The login step** (with a password): while it runs, every other route of the session answers 409
-  `secret_login_busy`. In order, the service: keeps no request body in the network log, drops the
-  request that carries the password (and its response) and purges console lines and dialog messages;
-  suspends the session's mocks; installs a `context.route` guard; removes the service workers of the secret's origin
-  (`Storage.clearDataForOrigin`) and aborts any service worker script fetched until the end; then
-  reloads the login page from the network (the cache is off while a route is installed) and checks
-  that a new document was loaded, so that nothing the agent ran in the old document receives the
-  value. Only then are the fields checked and filled. The guard aborts every request to another
-  origin while the fields are typed; after the submission, a request that carries the placeholder
-  (URL, body or headers, under its encoded forms) leaves only as a POST to the secret's origin, on
-  the browser's own path to the relay, which alone replaces it with the value. The outcome is judged
-  after submission (navigation, `wait_for` target, field removed; login form shown again, browser
-  validation, nothing changed → 422 `secret_login_failed`, fields cleared, page message returned).
-  Each tab that received the password is then replaced by a new tab loaded with a GET of its
-  address (its history, and its `sessionStorage`, are dropped, so Back cannot replay the POST), or
-  closed, or the session is closed. Last, mocks are active again and the guard is removed. The
-  answer's URL, title and page message are purged of the placeholder's forms (whole occurrences
-  only); the value itself never enters the sandbox.
-- **Through the tools**: no `pw_*` tool accepts a username or a password, and only the Elpis
-  application (service token, `trusted_meta`) can use secrets; an external MCP client gets
-  `secret_not_attached`. `pw_session(action="start", url, secret?)` asks the core which secrets
-  attached to the conversation cover the URL's origin (`POST /api/internal/secrets/match`, no value):
-  none gives an ordinary session without a TLS policy; one, or the one named by `secret=`, a session
-  opened for it with the secret's `tls`; several without `secret=` give `secret_ambiguous`. The tool
-  host binds the secret to the account's relay; the value is resolved from the core
-  (`/api/internal/secrets/resolve`) only when the relay needs it. For an `http-auth` secret it
-  refuses `record_har` and `trace` first, then passes a random `relay_binding` key to `/start`; the
-  answer carries the secret's name (`secret`). `pw_login` (`session_id`, optional `secret`,
-  `username_target`, `password_target`, `submit_target`, `wait_for`) runs in a fixed order:
-  `/login_precheck` (no value) gives the origin of the frame that holds the fields; only then is
-  the `web-login` secret chosen for that origin (by name, or the single attached one, without its
-  value), a one-time placeholder bound to the relay and the login window armed, and `/login`
-  receives the user name and the placeholder with `secret_origin` (HTTP timeout 75 s, above the
-  service's 62 s ceiling). A password field whose value never reached the secret's origin gives
-  `secret_not_substituted`. The result is the service's answer plus the
-  secret's name and a lite view of the page (`page_after`), never a value. A page that answers 401
-  carries an `auth_hint` that asks for a secret attached with `/secret attach <name>`. The tool host
-  gives `pw_login` refusals a fix in the tools' vocabulary (`secret_scope_mismatch`,
-  `secret_target_required`, `secret_login_failed`), and the vault's
-  codes (`secret_unknown`, `secret_unverified`, `secret_type_mismatch`, `secret_scope_mismatch`,
-  `secret_ambiguous`, `secret_undecryptable`, `secret_key_unavailable`, `secret_username_required`)
-  each their own `fix`; other service errors reach the model unchanged. The tool host binds every
-  session it opens for a secret (name, kind, origins, TLS, `policy.subagents`), in memory, until the
-  session is stopped, cleaned up, expires or trips: `pw_login` refuses a session it did not bind
-  (`secret_session_required`) and a secret with verified TLS in a session opened with
-  `tls: insecure` (`secret_scope_mismatch`); a sub-agent cannot drive a session bound to a secret
-  whose policy excludes sub-agents (`secret_not_attached`). `pw_session(start)` on an origin of a
-  secret that already has a session of the caller reuses it (the URL opens there; no new session,
-  no use of the secret). The tripwire mapping is kept but inert: if the browser service ever
-  answers `409 secret_session_closed`, the tool host forgets the binding, asks the core to detach
-  the secret (`/api/internal/secrets/tripwire`) and tells the model in plain English.
-- **Residual risks, out of scope by design**: a site that displays the password after the login
-  (in a page, a field, a URL) shows it to whoever reads that page, the model included, like any
-  other content of the site; a script of the secret's own origin, including a stored XSS on the site
-  or a script that trusts data the agent wrote earlier in the origin's storage, receives the
-  password as when a person types it. With strict TLS and an internal CA, the relay verifies the
-  upstream in the tool host with Node's and the system's CAs (`./elpis` starts it with
-  `--use-system-ca`), so a CA installed in the system store is enough.
-
-### Screen control (`desktop`)
-
-Drives a `desktop-agent` installed on a VM (Windows pywinauto / Linux
-AT-SPI). Cycle: `desktop_session` → `desktop_observe` → `desktop_act` →
-`desktop_wait`.
-
-- **Observation scope** by default: `focus` (only the foreground
-  window) — the least noisy for 30-120B models. Can be widened per call
-  (`monitor`, `desktop`).
-- **Full element list by default** (`DESKTOP_MAX_ELEMENTS = 0`):
-  truncating hid elements the model needed. The importance-aware
-  cap is **opt-in**.
-- **Vision gating**: if the a11y tree exposes ≥ `VISION_A11Y_SKIP_MIN` elements
-  and no explicit grounding is requested, the (expensive) visual detection is
-  **skipped**. It remains the safety net for surfaces without a11y (canvas, games).
-- **`desktop_shell`** runs on the target VM, which has **no isolation** and
-  whose agent has no auth (LAN) → full privilege. Operator kill switch:
-  `APP_DESKTOP_DISABLE_SHELL=1` on the app side (hides the tool) **and**
-  `DESKTOP_DISABLE_SHELL=1` in the agent's env (blocks execution, 501).
-- **Mutating** endpoints are never replayed on a network error (risk of a
-  double action); only idempotent endpoints are
-  (`DESKTOP_TRANSPORT_RETRIES`).
-
-### Charts, memory, skills, todo, RAG
-
-- **`chart`** — one tool per chart type (`chart_<type>`, 30 including
-  `chart_table`), served by main. The model supplies rows;
-  `apps/core/src/graphiques/moteur/` reads them
-  tolerantly (case, synonyms, numbers as text), builds an Apache
-  ECharts option as pure JSON and returns an `!id`; rendered by
-  `frontend/src/features/chat/rendu/graphiques.ts` (ECharts, loaded at the first
-  chart).
-- **`office`** (the host's Python worker) — Word and PowerPoint documents **in the sandbox**, seven
-  tools by intent (`docx_create` / `docx_read` / `docx_edit`,
-  `pptx_create` / `pptx_read` / `pptx_edit`, `office_export`). Stateless
-  `office/elpis_office` engine: each call reads the file through the agent,
-  transforms it in memory (python-docx, python-pptx) and rewrites it with
-  `write_file`'s guarded write (editor lock, history); an
-  edit only writes if the file has not changed since it was read
-  (`concurrent_modification`), a creation replaces. The return carries `path` +
-  fingerprints, hence the "modified files" card. Word content in Markdown (`!id`, `> [!NOTE]`, `[TOC]`,
-  `\newpage`), slides `{layout, …}` read tolerantly; batch
-  edits, indexes frozen at the start of the call. Charts come from the
-  `chart_*` tools: native editable ones (bars, lines, areas, pie, donut,
-  radar, scatter, bubbles, histogram), `chart_table` / `chart_kpi` as a table
-  or tiles, the others as an ECharts image rendered server-side
-  (`office/elpis_office/echarts_ssr.mts`, Node, which loads `frontend/dist/echarts-ssr.cjs`,
-  a bundle built by `frontend/build-ssr.mts` with the chat's theme and formatters)
-  then converted to PNG by an isolated LibreOffice (`convertBytes`, `apps/toolhost/src/office/apercu.ts`); without Node or
-  LibreOffice, a data table. Images and templates: sandbox paths
-  only; archive checked before opening (zip bomb), macros removed.
-  Charts are read from the `chart` family cache (`<tmp>/elpis_charts`,
-  or `CHART_CACHE_DIR`): a remote tool host must share this folder
-  with the app, otherwise an `!id` cannot be found.
-- **`memory`** (main) — `memory` (add/replace/remove/rewrite targeted by short
-  id or normalized substring) and `session_search` (FTS5 over the history).
-- **`skill`** (main) and **`skill_run`** (tool host) — `skill_save`, `skill_add_file`, `skill_get`,
-  `skill_read_file`, `skill_run_script` (cwd `/work`, env propagated). `ask_user` (non-blocking
-  question; **refused** to subagents) is a built-in core tool, outside this family.
-- **`todo`** (main) — `todowrite`: session todo list, **hidden** category,
-  included automatically as soon as a tool server is active. An
-  ephemeral `<todo_status>` is re-injected each turn while tasks are
-  open.
-- **`rag`** (main) — `rag_search`, `rag_read`, `rag_list` over the chat's
-  active collections, `rag_index` into one of the account's collections
-  (`apps/core/src/rag/outils-chat.ts`, see [RAG mode](#rag-mode)).
-
-### Adding a tool
-
-- **Native family (TypeScript)**: the code goes in
-  `apps/toolhost/src/mcp/<family>/`, on the toolbox in
-  `packages/outils-mcp/src/boite.ts` (`ok` / `err` envelopes, cuts,
-  input tolerance); its published definition (name, description, schema,
-  annotations) is added to `packages/outils-mcp/goldens/<family>.json`. An
-  account-bound family is plugged into the core
-  (`apps/core/src/outils/mcp/en-processus.ts`).
-- **Office family**: a tool of the `office/elpis_office/` engine (`TOOLS`), its
-  published definition in `packages/outils-mcp/goldens/office.json`; files
-  and conversions on the host side, `apps/toolhost/src/mcp/office/`.
-- Optional: a `system_prompts/FRAGMENT_<X>.md` for the capability
-  instruction, wired into the system head assembly
-  (`apps/core/src/contexte/assemblage.ts`).
-
-**Behavior annotations.** Each tool chooses the kwargs set that
-describes what it does — the MCP hints (`readOnlyHint`, `destructiveHint`,
-`idempotentHint`, `openWorldHint`) land in the JSON schema and
-let clients skip a confirmation, warn about a destructive tool,
-or replay an idempotent failure:
-
-| Set | Semantics |
-|---|---|
-| read-only | Pure read |
-| idempotent | Mutating but idempotent (same arguments → same result) |
-| mutating | Mutating, not idempotent |
-| destructive | Destructive (deletion, force-push) — the UI flags it |
-| open world | Touches an external network / service |
-
-The `_username` and `_chat_id` parameters are **injected automatically** by
-the backend for any tool whose prefix is recognized as local.
-
-**Description convention** (it is the only thing the model sees): line 1
-= one imperative sentence; then when to use it and when **not** to use it
-(vs. sibling tools); then a concrete example; then the parameters with
-their constraints and limits.
-
-> ⚠ **Python, FastMCP.** An annotated closure can raise a `NameError` at
-> registration with the real FastMCP (annotation resolution): check
-> with the real server before shipping.
-
----
 
 ## Docker sandbox and network profiles
 
@@ -3153,9 +1812,9 @@ Defined by the admin in `executors.network_profiles`:
   container is reconfigured.
 - The console (Sandbox › Network) shows, for the profile being edited, the iptables
   rules a sandbox created now would receive and what its sandboxes reach (graph and
-  table), computed in the browser by `frontend/src/features/admin/reseau-vue.ts`:
-  a mirror of `plagesRefusees` and of `sandbox-agent/demarrage.sh`, which
-  `packages/bac/test/reseau-vue.test.ts` compares with the real script (rules, `--dns`,
+  table), computed in the browser by `apps/frontend/src/features/admin/reseau-vue.ts`:
+  a mirror of `plagesRefusees` and of `services/sandbox-agent/demarrage.sh`, which
+  `apps/core/test/administration-reseau-vue.test.ts` compares with the real script (rules, `--dns`,
   `--add-host`), so a change to either goes with the mirror. Each verdict is read from
   those rules (first matching rule of the OUTPUT chain, then the policy) for
   representative addresses: the machine's, one per local range, the three metadata
@@ -3185,7 +1844,7 @@ See [the diagram](#subagents-task-tool) for the flow. Design points:
   cannot read the history of a renamed file, an `implement` that cannot
   delete the module it replaces).
 - Specialization lives in **(1)** the pre-checked categories, **(2)** the
-  **persona** (`system_prompts/AGENT_TASK_*.md`, numbered procedure and report with
+  **persona** (`apps/core/systems/AGENT_TASK_*.md`, numbered procedure and report with
   mandatory headings) and **(3)** the iteration budget.
 - A read-only persona **explicitly names** the write tools it forbids
   itself — otherwise it would contradict the `# Active tools` manifest,
@@ -3206,8 +1865,7 @@ See [the diagram](#subagents-task-tool) for the flow. Design points:
   `mcp_server_ids` for that. Limit: only `git_submit` (a local tool) is removed from
   every subagent; a third-party MCP server attached to a custom agent that publishes (GitHub
   `create_pull_request`, `push_files`) is stopped by nothing more than the
-  agent's scope (see `docs/configuration.md`, "Publishing by
-  subagents").
+  agent's scope (see `docs/configuration/subagents.md`).
 - **Custom agents**: validated by `validate_custom_agents` (single source,
   imported by `PUT /api/settings`). Max 30; name `^[a-z0-9][a-z0-9_-]{0,30}[a-z0-9]$`
   excluding reserved names; description ≤ 200 chars; prompt ≤ 16,000 chars; ≤ 12
@@ -3230,7 +1888,10 @@ See [the diagram](#subagents-task-tool) for the flow. Design points:
 
 `apps/core/src/skills/bibliotheque.ts` — three sources merged by precedence **user >
 learned > global**; **deterministic lexical** matching against the frontmatter
-`description`s; injection of the top-N bodies into the system prompt.
+`description`s; injection of the top-N bodies into the system prompt. Global = the
+instance library (`skills.dir`, default `user_db/global_skills/`, with `learned/`) over the
+read-only shipped library `apps/core/skills/`: an instance copy shadows the shipped skill
+of the same id (origin `shipped`, `modified` or `instance` in the summaries).
 
 | Setting | Default | Role |
 |---|---|---|
@@ -3254,26 +1915,26 @@ destroyed the library.
 (`SKILLS_FILELOCK=1`). The check and the write are in the same critical
 section.
 
-Shipped library: only the assistant skills (`creer-un-skill`, `creer-une-routine`, `creer-un-agent`, `apparence`); the
+Shipped library (`apps/core/skills/`): only the assistant skills (`create-a-skill`, `create-a-routine`, `create-an-agent`, `appearance`); the
 business skills are those of the accounts or the admin. ⚠ Do not bundle an orphan `.md`; purge the
 `__pycache__` before packaging.
 
-**Creation assistants.** On the frontend, `features/chat/coeur/assistants.ts` describes each assistant (scoping
+**Creation assistants.** On the frontend, `features/chat/core/assistants.ts` describes each assistant (scoping
 fields, tool categories, pinned skill, opener); a single `FormulaireAssistant` and a single `lancerAssistant`
 serve them. In the core, `routine_save` and `ask_user` are **built-in tools of the turn** (like `generate_image`,
-`task` and `rag_*`), with no MCP family: `outils/integres/routine.ts` creates a routine **always paused** through the
+`task` and `rag_*`), with no MCP family: `tools/builtin/routine.ts` creates a routine **always paused** through the
 shared validation `routines/validation.ts` (the form's), with only the known local categories and
-no external server; `outils/integres/question.ts` shows the questionnaire. `routine_save` is offered when
+no external server; `tools/builtin/question.ts` shows the questionnaire. `routine_save` is offered when
 tools are active, outside plan mode, and the `routine_tool_enabled` setting is not unchecked; `ask_user` as soon as
 tools are active, plan mode included. Neither is offered to an ephemeral turn (Studio). They are
 hard-refused, whatever the registry: `deniedForRoutine` adds them to the `deny_for` policy, and
 `OUTILS_JAMAIS_SOUS_AGENT` as well as the subagents' deny list rule them out.
 
 **Agent assistant.** The `agent` entry of `ASSISTANTS` (name, mission, tools, constraints) pins the shipped skill
-`creer-un-agent` (category `skill`); the Agents page opens it through the header's Assistant button and through a card
+`create-an-agent` (category `skill`); the Agents page opens it through the header's Assistant button and through a card
 as long as no personal agent exists. The `fonction:agents` prerequisite of `manquantes` reads `features`: with subagents
 turned off by the administrator, a toast says the agent will be drafted without being saved. In the core,
-`outils/integres/agent-save.ts` (`agent_save`) checks the sheet in English (name outside shipped and reserved names,
+`tools/builtin/agent-save.ts` (`agent_save`) checks the sheet in English (name outside shipped and reserved names,
 non-empty persona and description, known local categories, `mcp_server_ids` among the account's servers open
 to agents, bounded budgets, thinking), then passes it to `validateCustomAgents`, the validation of PUT
 `/api/settings`, and writes it to the account's `custom_agents` with `enabled: false`, under `mergeUserSettings`. A name
@@ -3286,11 +1947,11 @@ checkbox does not enter into it: a disabled agent is created even with subagents
 the "Open in Agents" action (`elpis:ouvrir-agent`) reopens the Agents page, which re-reads the settings, on the agent's
 sheet.
 
-**Skin assistant.** The `apparence` entry of `ASSISTANTS` pins the shipped skill `apparence` (category `skill`
+**Skin assistant.** The `apparence` entry of `ASSISTANTS` pins the shipped skill `appearance` (category `skill`
 only, to read the references; `ask_user` is a generic built-in); the model answers with a
-` ```elpis-skin ` block of tokens. `chat/rendu/carte-skin.ts` turns it into a card (final answer
+` ```elpis-skin ` block of tokens. `chat/render/carte-skin.ts` turns it into a card (final answer
 only) that calls `/api/skins/perso/verifier` once per content; Import and Import and apply are
-clicks (`reglages/skins-perso.ts`, the only client of these routes, also used by Settings › My skins).
+clicks (`settings/skins-perso.ts`, the only client of these routes, also used by Settings › My skins).
 The `ApercuSkin.vue` modal reads the skill's `assets/apercu.html` through
 `/api/skills/file`, injects the server-validated stylesheet into it and shows it in two `/apercu-code` iframes via
 `ouvrirApercu()` (the handshake shared with the HTML block preview): no return bridge, the contrast
@@ -3301,7 +1962,7 @@ table is rendered by the application. The `elpis:skins-perso` events (list reloa
 
 ## Long-term memory
 
-`apps/core/src/memoire/` — a
+`apps/core/src/memory/` — a
 `MarkdownStore` is a file view over a list
 of **entries** separated by `§` (alone on its line). Two stores:
 `MEMORY.md` (environment/projects) and `USER.md` (profile).
@@ -3366,7 +2027,7 @@ See [the diagram](#routine-execution). Additional notes:
 
 ## Agent bank: built-ins are templates
 
-- The five built-ins (`AGENTS` in `apps/core/src/outils/integres/task/roster.ts`) are
+- The five built-ins (`AGENTS` in `apps/core/src/tools/builtin/task/roster.ts`) are
   **templates**. A `settings.custom_agents` entry that bears the name of one
   of them is a field-by-field **override** (prompt, categories, budget,
   MCP servers, `enabled`, `read_only`, `thinking`), never a collision: `RESERVED_AGENT_NAMES` now
@@ -3392,7 +2053,7 @@ See [the diagram](#routine-execution). Additional notes:
 
 ## Studio and desktop agent
 
-- **The code is the document** (`frontend/src/features/studio/automatisation.ts`):
+- **The code is the document** (`apps/frontend/src/features/studio/automatisation.ts`):
   the editor contains a Python script for the `elpis_auto` runtime
   (`desktop-agent/elpis_auto/`); each action performed on the capture (REC
   mode) or from the mini-chat inserts its line at the cursor. Scripts are
@@ -3420,7 +2081,7 @@ stays in Python, in the `rag_app` extractor.
 | Component | Where | Role |
 |---|---|---|
 | Rights | `rag/acces.ts` | The account's RAG right (`rag.groups`; the admin always has it), owner or reader role, readable collections; 3 s cache invalidated across processes |
-| Collections, publication | `rag/collections.ts`, `familles/rag.ts` | A collection belongs to one account; visibility private, groups or everyone; a reader modifies nothing |
+| Collections, publication | `rag/collections.ts`, `rag/routes.ts` | A collection belongs to one account; visibility private, groups or everyone; a reader modifies nothing |
 | Store | `rag/magasin.ts` | `<rag.store_dir>/<uid>/<collection>/sources/<doc>.<ext>` (original), `extraits/<doc>.json` (structured text, reindexing without re-extracting), `pages/<doc>/<n>.webp` (render cache); paths built from validated identifiers, no link followed; `.purges/` keeps the purges to redo |
 | Upload | `rag/depot.ts` | Streamed write (`.part`, sha256, caps), quotas and duplicates under lock |
 | Indexing | `rag/travailleur.ts`, `rag/indexeur.ts` | Single leader in main; database queue (`rag_jobs`), 2 documents at a time across the instance and 1 per account (`rag.indexation`), resume after restart; extraction, chunking (512 tokens, overlap 64; a regex runs in a thread: too slow (2 s per run) or over 60 s for the document, the document fails with `chunking_timeout`), batched embeddings, BM25, Qdrant write then removal of the old passages |
@@ -3445,8 +2106,47 @@ OCR of scanned pages goes through an OpenAI-compatible vision model whose
 settings (`rag.ocr`) the core sends with each extraction. Details:
 [`rag_app/README.md`](../rag_app/README.md).
 
-> `pdf2docx` and PyMuPDF (AGPL, `./install.sh --with-agpl`) served the
-> old RAG console; no Elpis code imports them anymore.
+
+---
+
+## Voice engine
+
+Dictation (voice → text) and reading responses aloud (text → voice). The application
+host computes **nothing**: it validates, bounds and relays to two remote services,
+described in `deploy/voice/`.
+
+| Endpoint | Description |
+|---|---|
+| `GET /api/voice/status` | Availability (instance + account settings), language, caps, voices |
+| `POST /api/voice/transcribe` | One utterance as **16 kHz mono 16-bit PCM WAV** → `{text}`. Empty text is not an error: it is the normal case when the utterance was only breath |
+| `POST /api/voice/speak` | `{text, auto?}` → `audio/wav`. `auto: true` signals automatic playback and requires the "Voice reply" setting |
+| `POST /api/admin/voice/test` | Probes both services, **always HTTP 200** (`{ok, stt, tts}`), accepts URL overrides to test before saving |
+
+`/transcribe` error codes: `403` disabled (instance or account) ·
+`413` too large · `415` not a 16 kHz mono WAV · `502` unreachable · `504` timeout.
+
+**What lives where.** The browser captures, detects speech and produces the WAV —
+exactly the format whisper expects, so no transcoding server-side. Splitting the
+response into sentences also lives in the browser:
+it works on a stream that is still being generated. The server cleans up the
+markdown of each chunk (`apps/core/src/voice/texte.ts`) and filters whisper
+hallucinations (`voice/filtre.ts`) — two runtime guarantees that hold
+for any caller.
+
+**Reading a tool-using turn.** Once a `tool_call` has passed, the frontend routes
+**all** content to the pre-content buffer (`_preContentBuf`), step narration
+AND final answer — it cannot tell them apart. The
+`voice_reply_tools_enabled` setting opens this channel to voice; without it, a tool-using turn
+stays silent until `final`. At the end of the turn, `data.assistant` carries the
+FULL text: the module aligns by **prefix** (not by length) what it has already
+spoken, and stays silent rather than re-reading the whole response when alignment
+fails.
+
+**Anti-echo** (`apps/frontend/src/features/voice/`): half-duplex first (the microphone is
+suspended during playback, resumed 400 ms after), then the browser's echo
+cancellation, and finally a text guard that discards any transcription
+arriving less than 800 ms after playback and contained in what had just been
+spoken.
 
 ---
 
@@ -3479,10 +2179,10 @@ write-only: no route returns it, except the internal resolution for the tool hos
 
 | Part | Where | Role |
 |---|---|---|
-| Encryption | `packages/securite/src/coffre.ts` | `chiffrerSecret(clair, aad)` → `v1.<kid>.<nonce>.<ciphertext+tag>` (AES-256-GCM, random 96-bit nonce, 128-bit tag, base64url); `dechiffrerSecret(enc, aad)` throws `SecretIndechiffrable` (format, unknown `kid`, altered data or another AAD) and never returns `""`; `chargerCleCoffre()`, `cleCoffre()`, `kidCoffre()`, `etatCleCoffre()` |
+| Encryption | `packages/security/src/coffre.ts` | `chiffrerSecret(clair, aad)` → `v1.<kid>.<nonce>.<ciphertext+tag>` (AES-256-GCM, random 96-bit nonce, 128-bit tag, base64url); `dechiffrerSecret(enc, aad)` throws `SecretIndechiffrable` (format, unknown `kid`, altered data or another AAD) and never returns `""`; `chargerCleCoffre()`, `cleCoffre()`, `kidCoffre()`, `etatCleCoffre()` |
 | Store | `apps/core/src/secrets/` | `creerSecret`, `modifierSecret`, `rotation`, `verifierSecret`, `supprimerSecret`, `listerSecrets` (metadata only), `lireSecretPourUsage`; `rechiffrerCoffre` for `rekey` |
-| Routes | `apps/core/src/familles/secrets.ts` | Account, console and internal routes below; contracts in `packages/contracts/src/rest/secrets.ts` |
-| Commands | `apps/core/src/exploitation/coffre.ts` | `./elpis vault status\|rekey`, `./elpis secret ls`, the vault lines of `./elpis doctor`; `vault setup` is done by the launcher (root) |
+| Routes | `apps/core/src/secrets/routes.ts` | Account, console and internal routes below; contracts in `packages/contracts/src/rest/secrets.ts` |
+| Commands | `apps/core/src/cli/coffre.ts` | `./elpis vault status\|rekey`, `./elpis secret ls`, the vault lines of `./elpis doctor`; `vault setup` is done by the launcher (root) |
 
 ```
 vault_secrets
@@ -3641,7 +2341,7 @@ server), and old values not yet in the vault are listed and kept until new value
 earlier values; the ones it could not read stay in place, flagged `undecryptable` (another Fernet
 key) or `not_migrated` (no Fernet key: the port never creates one), and are tried again by main at
 each start while some are left (`reprendreMcpAuDemarrage`)
-([configuration.md](configuration.md#mcp-servers-secrets)). The MCP pool keys use an HMAC of the
+([configuration.md](configuration/mcp-secrets.md#mcp-servers-secrets)). The MCP pool keys use an HMAC of the
 auth material under a key drawn at process start, and the pool logs server names, not keys.
 
 Error codes (`CODES_ERREUR_SECRET`): `secret_request_invalid`, `secret_name_invalid`,
@@ -3659,7 +2359,7 @@ secret. The rotation routes refuse an `mcp` secret too (its value is the server'
 **Git accounts.** Each Git connector keeps its token in a `git` secret of its owner (scope: the
 connector's host, and its organization or repository path when it has one), linked by
 `git_connectors.secret_id`; see
-[Sandbox Git and Git connectors](#sandbox-git-and-git-connectors). Git secrets are created with
+[Git accounts](#git-accounts). Git secrets are created with
 `{"subagents": true, "routines": true}`, as connectors were usable by both before the vault; they
 are listed by `/api/secrets` like the others.
 
@@ -3694,13 +2394,86 @@ One validator (`validerCleCoffre`) decides for the core, for `vault setup` (thro
 `exploitation.mjs vault check-key`, the key on standard input) and for the doctor: canonical base64
 (44 characters) or 64 hexadecimal digits, 32 bytes, not a single repeated byte. `kid` = first 8
 hexadecimal digits of the SHA-256 of the key; `./elpis vault rekey --from` re-encrypts the rows of
-an old `kid`, routine webhook secrets included ([operations.md](operations.md#secrets-vault-key)).
+an old `kid`, routine webhook secrets included ([operations.md](operations/vault-key.md#secrets-vault-key)).
 
 `main` and `admin` delete `ELPIS_VAULT_KEY` and `ELPIS_VAULT_KEY_PATH` from their environment
 once read. The other units get `UnsetEnvironment=` for both and `InaccessiblePaths=` for
 `/etc/elpis/vault.key` and the fallback, and `./elpis start` runs them without the variables. The
-Fernet encryption (`packages/securite/src/chiffrement.ts`) is only read, without ever creating a
+Fernet encryption (`packages/security/src/chiffrement.ts`) is only read, without ever creating a
 key, to move the former values into the vault (migrations and startup catch-ups).
+
+### Git accounts
+
+Settings › Secrets › Git accounts (`/api/git/connectors`). Providers: `github`, `gitlab`, `bitbucket-cloud`, `bitbucket-server`, `gitea`, `generic`; each one can open a PR/MR.
+
+- An account applies to a **host**, optionally narrowed to a **path** (`git_connectors.path`):
+  `''` for the whole host, an organization (`acme`) or a repository (`acme/api`; nested groups
+  allowed), `NULL` for an account with no scope (inactive: migration `0030_git_account_scope`
+  leaves it so when several accounts shared a host, and gives the host to the most recently
+  used). Unique per `(owner_user_id, host, path)`; when an account is created or moved, the
+  path is also compared without case unless both accounts are `generic`; the label is free text.
+  The public view carries `to_verify` for an account whose token was imported from the sandbox
+  file and not verified yet. A path is plain
+  segments (`[A-Za-z0-9._~-]`, no `.git`, eight at most; `cheminDepot`,
+  `apps/core/src/secrets/portee.ts`), stored in lower case, except for a `generic` account,
+  whose server may tell paths apart by case (`cheminPourType`).
+- **Resolution** (`compteDuDepot`): among the accounts of the exact host of the remote, the one
+  with the longest path that covers the repository path on a segment boundary, compared in the
+  case of each account's type; none covers it: no credential. The repository path is read the
+  way the Git relay reaches it (the URL path, trailing slashes and one `.git` removed, nothing
+  else: `cheminDeLUrl`). A path that is not plain segments (query, percent-encoding, `@`, empty
+  or dot segment, second `.git`) is only covered by a whole-host account, and by none as soon
+  as an account of that host is narrowed to a path.
+- The token lives in the [secrets vault](#secrets-vault): one `git` secret per connector, scope
+  `{"host": "<host[:port]>"}` or `{"host": …, "path": "<path>"}`, named
+  `git-<host>-<path>-<label>` (slug, suffixed when taken), linked by
+  `git_connectors.secret_id`; `token_enc` stays empty and `token_scheme` is `vault`. The `token`
+  field of `POST`/`PUT` is write-only (empty = unchanged); changing the host, the provider type or
+  the API base so that the effective API (`getProvider(type).apiBase(host, api_base)`) changes,
+  without a new token, clears the token (its secret, or a plain `token_enc` not migrated yet): a
+  token never follows an account to another host or API. Narrowing the path keeps the token;
+  a path that the old one does not cover is a wider scope for the vault, refused without the
+  token (`secret_value_required`, 400 on these routes). Deleting the connector deletes its
+  secret. `has_token` is true only when the secret is a `git` secret for that host and path,
+  active (not `unverified`) and decryptable with the current key.
+- The token is **never** returned by the listing. It is read only through `lireSecretPourUsage`
+  (`resolveGitCredential` and `jetonDuConnecteur`, `apps/core/src/git/connecteurs.ts`), which checks
+  kind, state, scope and policy, counts the use and writes `vault.secret.used` (a refusal,
+  `vault.secret.refused`); the target is `<host>/<repository path>`, so the vault itself refuses
+  a repository outside the secret's path even if the connector row says otherwise: connection
+  test, repository list (limited to the account's path), PR opening, and
+  `GET /api/internal/git/credential` for the tool host, which takes the account from the signed
+  identity (`X-Elpis-Identity`), never from the query. The tool host signs, with the account, the
+  conversation (`chat_id`) and the sub-agent of the tool call taken from its `_meta`; the core
+  reads a routine run from that `chat_id` (`routine:<id>:run:<id>`, its sub-agents' `…#task-<id>`
+  included), so the secret's `subagents` and `routines` policy applies and the audit log carries
+  `chat_id`, `run` and `subagent`. The tool host keys its 15-second cache by that signed caller.
+- `GET /api/internal/git/credential/available` tells the tools whether such a token exists (same
+  rules, nothing decrypted for the caller, no use counted, nothing logged): `git_clone` and
+  `git_submit` use it to choose their message; only the network operation itself reads the token.
+  `GET /api/internal/git/connector-hosts` (hosts allowed by the anti-SSRF guard) also reads the
+  account from the signed identity.
+- An old `/work/.git-credentials.json` (written by the Python core, but writable by the agent) is
+  imported once per account, for a host already registered by the account or by an administrator:
+  its tokens become `git` secrets in state `unverified` with `meta.source` `sandbox-file`, which
+  never resolve until the user verifies them in Settings › Secrets or types the token in
+  Settings › Secrets › Git accounts.
+- No tool receives a credential: a token is entered by the user, in Settings › Secrets › Git accounts or in
+  the editor's clone and push/pull dialogs (a token typed at clone time is saved through the
+  internal route, origin `editeur`, for the scope chosen in the dialog (`cred_scope`); without
+  one: the path-scoped account that covers the repository, the whole host when no account has
+  it, otherwise the repository's parent path, never over a whole-host account (an unreadable
+  repository path on a host whose whole-host account exists saves nothing, and the editor then
+  sends no scope). They are saved only when the upstream asked for them (401) and the clone
+  succeeded, so a token a public repository never saw is not kept, and never into an account
+  whose token is still `unverified` (imported from the sandbox file: its type and API base come
+  from the agent). Push and pull never save it).
+
+- **Anti-SSRF** (`packages/security/src/ssrf.ts`, `apps/core/src/git/garde.ts`)
+  on remote URLs.
+- Authentication is added by the host's Git relay
+  (`apps/toolhost/src/files/relais-git.ts`) — no credential enters the
+  sandbox.
 
 ### LLM connector and image engine keys
 
@@ -3759,19 +2532,19 @@ key, to move the former values into the vault (migrations and startup catch-ups)
 | Mechanism | Module | Note |
 |---|---|---|
 | **CSRF** | `packages/auth/src/csrf.ts` | On mutating requests; `Sec-Fetch-Site` primary, `Origin` as fallback; no cookie ⇒ tolerated; exemptions `/api/sandbox/preview/`, `/api/webhooks/`; WebSocket handshakes are checked separately |
-| **Swallowed errors** | `apps/core/src/observabilite/traces.ts` | Deliberately swallowed error: counted and logged with its stack, without changing the flow; never a cancellation |
+| **Swallowed errors** | `apps/core/src/observability/traces.ts` | Deliberately swallowed error: counted and logged with its stack, without changing the flow; never a cancellation |
 | **Sessions** | `packages/config/src/vivant.ts` › `sessionCookieAttrs()`; signed cookie `packages/auth/src/cookie.ts` | **Single** source of cookie attributes; `max_age` aligned with the logical expiry |
 | **Revocation** | `revoked_sessions` + `security.session.global_min_ts` | Logout really revokes server-side |
-| **Anti-fixation** | `apps/core/src/familles/comptes.ts` | Session cleared before the account is associated |
-| **Audit** | `packages/securite/src/audit.ts` | Every login attempt (success/failure, real IP behind trusted proxies, reason) |
-| **Encryption at rest** | `packages/securite/src/chiffrement.ts` | Fernet (format also read by the remaining Python): `decryptStrict` reads, without ever creating a key, the former LLM connector, image engine and MCP values and the AX site passwords being moved into the secrets vault |
-| **Secrets vault** | `packages/securite/src/coffre.ts`, `apps/core/src/secrets/` | AES-256-GCM, AAD per secret, key outside the database (`/etc/elpis/vault.key`); a value reaches the tool host only, by the signed internal resolution; see [Secrets vault](#secrets-vault) |
+| **Anti-fixation** | `apps/core/src/accounts/routes.ts` | Session cleared before the account is associated |
+| **Audit** | `packages/security/src/audit.ts` | Every login attempt (success/failure, real IP behind trusted proxies, reason) |
+| **Encryption at rest** | `packages/security/src/chiffrement.ts` | Fernet (format also read by the remaining Python): `decryptStrict` reads, without ever creating a key, the former LLM connector, image engine and MCP values and the AX site passwords being moved into the secrets vault |
+| **Secrets vault** | `packages/security/src/coffre.ts`, `apps/core/src/secrets/` | AES-256-GCM, AAD per secret, key outside the database (`/etc/elpis/vault.key`); a value reaches the tool host only, by the signed internal resolution; see [Secrets vault](#secrets-vault) |
 | **Security headers** | `packages/http/src/entetes.ts` | `nosniff`, `Referrer-Policy`, `frame-ancestors` set if absent, errors included |
-| **Page CSP** | `apps/core/src/interface/pages.ts` › `POLITIQUE_CSP`, `POLITIQUE_APERCU_CODE`; set by `apps/core/src/familles/interface.ts` | Chat and console: `script-src 'self'` plus the hash of the appearance script (`SCRIPT_HABILLAGE`), no other inline script nor `eval`, per `security.csp` (`enforce` by default). HTML preview of code blocks (`/apercu-code`): its own policy, always set (`allow-scripts` sandbox, inline content scripts, no network access) |
-| **Anti-SSRF** | `packages/securite/src/ssrf.ts`, `apps/core/src/git/garde.ts` | Remote Git URLs, AX diagnostics |
+| **Page CSP** | `apps/core/src/web/pages.ts` › `POLITIQUE_CSP`, `POLITIQUE_APERCU_CODE`; set by `apps/core/src/web/routes.ts` | Chat and console: `script-src 'self'` plus the hash of the appearance script (`SCRIPT_HABILLAGE`), no other inline script nor `eval`, per `security.csp` (`enforce` by default). HTML preview of code blocks (`/apercu-code`): its own policy, always set (`allow-scripts` sandbox, inline content scripts, no network access) |
+| **Anti-SSRF** | `packages/security/src/ssrf.ts`, `apps/core/src/git/garde.ts` | Remote Git URLs, AX diagnostics |
 | **Bounded bodies** | `packages/http/src/app.ts` (`limiteCorps` per route) | An upload beyond its route's limit is refused |
-| **Path traversal** | editor paths normalized by the tool host (`apps/toolhost/src/fichiers/`); links resolved by the container agent | Single chokepoint |
-| **Toolhost** | `apps/toolhost/src/porte.ts` | Outside `/health`, two proofs: service token as Bearer (`user_db/.local_mcp_token`) and signed identity (`X-Elpis-Identity`, HMAC of the token, bounded timestamp, `packages/securite/src/identite.ts`). `/mcp*` requires the Bearer |
+| **Path traversal** | editor paths normalized by the tool host (`apps/toolhost/src/files/`); links resolved by the container agent | Single chokepoint |
+| **Toolhost** | `apps/toolhost/src/porte.ts` | Outside `/health`, two proofs: service token as Bearer (`user_db/.local_mcp_token`) and signed identity (`X-Elpis-Identity`, HMAC of the token, bounded timestamp, `packages/security/src/identite.ts`). `/mcp*` requires the Bearer |
 | **Shell boundary** | Docker container | The sandbox **is** the boundary; no application policy |
 
 > ⚠ **Unauthenticated desktop agent.** `desktop-agent` has no authentication
@@ -3815,7 +2588,7 @@ tool calls not extracted.
 (`<tool_call>NAME<arg_key>K</arg_key><arg_value>V</arg_value></tool_call>`); older
 llama.cpp versions parsed it as JSON.
 **Fix**: update llama.cpp.
-**Workaround**: `extractToolCalls()` fallback (`apps/core/src/boucle/analyse-appels.ts`)
+**Workaround**: `extractToolCalls()` fallback (`apps/core/src/loop/analyse-appels.ts`)
 + a second request without tools — works but doubles the calls.
 
 ### `id_slot` slot not exposed
@@ -3849,11 +2622,11 @@ Automatic reaper on the Node side (15 min TTL).
 
 This message almost always masks an **exception thrown in the response
 generator**. Look for the real error in `runTurn`
-(`apps/core/src/tour/execution.ts`), not in the HTTP layer.
+(`apps/core/src/turn/execution.ts`), not in the HTTP layer.
 
 ### Tool-call markup in the bubble
 
-See [Prerequisites](configuration.md#prerequisites): missing `--jinja`. The backend cleans the markup
+See [Prerequisites](configuration/prerequisites.md#prerequisites): missing `--jinja`. The backend cleans the markup
 at display time (`_strip_tool_call_markup`) — ⚠ the server consumes the **opening**
 tags, the cleanup must account for that.
 
@@ -3870,7 +2643,8 @@ Some models leave their conclusion in the thinking phase.
 | Code | Meaning |
 |---|---|
 | 200 / 201 / 204 | OK / created / no content |
-| 400 | Invalid request (missing field, non-object JSON) |
+| 400 | Unreadable JSON body (`Corps JSON invalide.`) or invalid request |
+| 422 | Field of the wrong type or missing: `{"detail": [{type, loc, msg, input}]}` |
 | 401 | Not authenticated |
 | 403 | Forbidden (admin required, path traversal, cross-site) |
 | 404 | Not found — **or global feature disabled** |
@@ -3888,7 +2662,7 @@ Some models leave their conclusion in the thinking phase.
 
 Elpis is distributed under the **MIT** license (see [`LICENSE`](../LICENSE)
 and [`NOTICE`](../NOTICE)). The inventory of embedded third-party components (web
-bundle `frontend/dist`, core and tool host bundles, vendored files)
+bundle `apps/frontend/dist`, core and tool host bundles, vendored files)
 and of installed dependencies is in
 [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md), the texts in
 [`THIRD_PARTY_LICENSES/`](../THIRD_PARTY_LICENSES/) (the project's SPDX licenses in [`LICENSES/`](../LICENSES/)). Policy: MIT, ISC, Apache-2.0, BSD (and 0BSD,
@@ -3896,27 +2670,23 @@ Unlicense) for what ships, MPL-2.0 or BlueOak for development tools
 only (`THIRD_PARTY_LICENSES/policy.json`). `npm run licences` rewrites the
 core and tool host tables and rejects a package outside the policy
 (the build checks they are up to date); the web
-bundle table is maintained by hand for each dependency added to `frontend/package.json`.
+bundle table is maintained by hand for each dependency added to `apps/frontend/package.json`.
 
 The offline package (`make_release.sh`) carries `LICENSE`, `NOTICE`,
 `THIRD_PARTY_NOTICES.md`, `LICENSES/` and `THIRD_PARTY_LICENSES/` at its root, `wheels/LICENCES-PYTHON.txt`
 (licenses of the Python wheels), a CycloneDX SBOM in `sbom/` and, for the sandbox
 image (hadolint, upx, radare2: GPL or LGPL) and the voice bundle (piper-tts:
-GPL), the list of sources and a written offer (`docs/operations.md`). The
+GPL), the list of sources and a written offer (`docs/operations/offline-install.md`). The
 license of `khroma` (no `license` field in its `package.json`) is declared
 in `THIRD_PARTY_LICENSES/policy.json` (`surcharges`). Elpis was under
 Apache-2.0 before 0.0.1 (see `NOTICE`).
-
-Dependencies under the AGPL license (PyMuPDF, pdf2docx) are **not
-installed by default**: they are only added with `./install.sh --with-agpl`
-(`requirements-agpl-optional.txt`). Without them, RAG uses `pypdfium2`.
 
 Inventory of installed dependencies:
 
 ```bash
 mkdir -p licenses        # output folder of your choice
 pip install pip-licenses && pip-licenses --format=markdown --with-urls > licenses/licenses-python.md
-(cd browser-service && npx license-checker --csv > ../licenses/licenses-node.csv)
+(cd services/browser && npx license-checker --csv > ../../licenses/licenses-node.csv)
 ```
 
 [↑ Contents](#contents)

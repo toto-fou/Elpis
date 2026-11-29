@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/app.ts — serveur Fastify de l'hôte d'outils : socle de @elpis/http, porte d'entrée avant le routage, gardes de l'hôte. */
-import { HttpError } from "@elpis/commun";
+import { HttpError } from "@elpis/common";
 import { cheminDecode, creerAppHttp, premierEntete } from "@elpis/http";
 import type { DefinitionRoute as DefinitionRouteHttp, Famille as FamilleHttp } from "@elpis/http";
 import { originAllowed } from "@elpis/mcp";

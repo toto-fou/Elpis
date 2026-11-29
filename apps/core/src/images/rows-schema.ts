@@ -1,0 +1,106 @@
+// SPDX-License-Identifier: MIT
+/** apps/core/src/images/rows-schema.ts — the rows of `generated_images` as the code reads them, on both database engines (STORE): a row that does not read is skipped with one throttled warning and is never repaired, rewritten or deleted for that; `params_json` is read apart, its seed and revised prompt being all the code uses of it. */
+import { z } from "zod";
+
+import { parseStoredJson, readEach, readOne, warnThrottled } from "@elpis/common";
+
+import { lenient } from "../llm/providers/schema-parts";
+
+/** A whole count or measure: both engines give numbers for int and real columns. */
+const count = z.number().refine(Number.isFinite);
+
+const textOrNothing = z
+  .string()
+  .nullish()
+  .transform((v) => v ?? "");
+
+/** Every column the code reads of a stored image (`COLONNES`). */
+const storedImageSchema = z.object({
+  id: z.string(),
+  chat_id: z
+    .string()
+    .nullish()
+    .transform((v) => (v === undefined || v === "" ? null : v)),
+  prompt: textOrNothing,
+  params_json: textOrNothing,
+  model: textOrNothing,
+  mime: z.string(),
+  width: count,
+  height: count,
+  rel_path: z.string(),
+  thumb_rel_path: textOrNothing,
+  created_at: count,
+});
+
+export type StoredImage = z.output<typeof storedImageSchema>;
+
+/** The columns a retention sweep or a deletion needs of a row. */
+const staleRowSchema = z.object({
+  id: z.string(),
+  rel_path: z.string(),
+  thumb_rel_path: textOrNothing,
+});
+
+export type StaleRow = z.output<typeof staleRowSchema>;
+
+const timingRowSchema = z.object({ duration_s: count, megapixels: count });
+
+type TimingRow = z.output<typeof timingRowSchema>;
+
+const pathsRowSchema = z.object({ rel_path: z.unknown().optional(), thumb_rel_path: z.unknown().optional() });
+
+/** The file paths the rows hold, each column read on its own: a file that a row names is never taken for an orphan, whatever else in the row cannot be read. */
+export function readKnownPaths(rows: readonly unknown[]): string[] {
+  return readEach(pathsRowSchema, rows, "[images] generated_images path row").flatMap((r) =>
+    [r.rel_path, r.thumb_rel_path].filter((p): p is string => typeof p === "string" && p !== ""),
+  );
+}
+
+const idRowSchema = z.object({ id: count });
+const userIdRowSchema = z.object({ user_id: count });
+const countRowSchema = z.object({ n: count });
+
+export const readImageRows = (rows: readonly unknown[]): StoredImage[] =>
+  readEach(storedImageSchema, rows, "[images] generated_images row");
+export const readStaleRows = (rows: readonly unknown[]): StaleRow[] =>
+  readEach(staleRowSchema, rows, "[images] generated_images stale row");
+export const readTimingRows = (rows: readonly unknown[]): TimingRow[] =>
+  readEach(timingRowSchema, rows, "[images] generated_images timing row");
+/** The ids of the rows; a row without a readable id throws, since an account folder would otherwise be taken for a deleted account's. */
+export const readIdRows = (rows: readonly unknown[]): number[] => rows.map((r) => idRowSchema.parse(r).id);
+export const readUserIdRows = (rows: readonly unknown[]): number[] =>
+  readEach(userIdRowSchema, rows, "[images] generated_images user row").map((r) => r.user_id);
+
+const cursorSchema = z.object({ created_at: count });
+
+/** The `created_at` of a row, which the next page of a gallery starts from; `null` when the row holds none (traced). */
+export function readCursor(row: unknown): number | null {
+  return readOne(cursorSchema, row, "[images] generated_images cursor")?.created_at ?? null;
+}
+
+/** The count a `SELECT COUNT(*) AS n` returns; anything else is a broken query, not a value to default. */
+export function readCount(row: unknown): number {
+  return countRowSchema.parse(row).n;
+}
+
+const paramsSchema = z.object({
+  seed: lenient(z.number().int(), "[images] image params seed"),
+  revised_prompt: lenient(z.string(), "[images] image params revised_prompt"),
+});
+
+type StoredParams = { seed: number | null; revisedPrompt: string };
+
+/** What a row's `params_json` says of its seed and revised prompt; text that is not a JSON object has neither. */
+export function readParams(text: string): StoredParams {
+  let decoded: unknown = {};
+  if (text !== "")
+    try {
+      decoded = parseStoredJson(text);
+    } catch (e) {
+      if (!(e instanceof SyntaxError)) throw e;
+      warnThrottled("[images] image params_json", new Error("unreadable: not JSON"));
+    }
+  const parsed = readOne(paramsSchema, decoded, "[images] image params_json");
+  if (parsed === null) return { seed: null, revisedPrompt: "" };
+  return { seed: parsed.seed ?? null, revisedPrompt: parsed.revised_prompt ?? "" };
+}

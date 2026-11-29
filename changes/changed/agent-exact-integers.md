@@ -1,0 +1,1 @@
+- Files: the sandbox agent's JSON answers are read with `parseJsonExactInts` (exact `mtime_ns` and inode); an integer of more than 4300 digits, a bare `NaN` or a too deeply nested answer is an invalid frame, and `1.0` is read as the number 1.

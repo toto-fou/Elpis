@@ -1,21 +1,11 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/fs/navigation.ts — outil `code` (fs_tools.py) : plan d'un fichier ou d'un lot, symboles, définitions et références sous un dossier (préfiltre par l'agent, lectures groupées). */
-import { estErreurAgent } from "@elpis/bac";
-import {
-  compilerPy,
-  intPy,
-  longueurPy,
-  lowerPy,
-  poserCle,
-  stripPy,
-  strPy,
-  trouverTout,
-  veritePy,
-} from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
-import { asList, getUsername, globMatch, ok } from "@elpis/outils-mcp";
-import type { ContexteAppel } from "@elpis/outils-mcp";
-import { toContainer } from "@elpis/securite";
+import { estErreurAgent } from "@elpis/sandbox";
+import { intPy, poserCle, strPy, veritePy } from "@elpis/common";
+import type { Dict } from "@elpis/common";
+import { getUsername, globMatch, ok } from "@elpis/mcp-tools";
+import type { ContexteAppel } from "@elpis/mcp-tools";
+import { toContainer } from "@elpis/security";
 
 import { Espace } from "../espace";
 import { errAgent, errAgentLien, grepLots, lireLots, nomDe, PROFONDEUR, relDe, strErreur } from "./acces";
@@ -30,43 +20,30 @@ import {
 } from "./code";
 import { decoderPy } from "./codecs";
 import { errFs, estValueError } from "./edition";
+import type { CodeArguments } from "./fs-arguments-schema";
 import { MAX_EDIT_BYTES } from "./ecriture";
 import { MAX_BATCH_PATHS } from "./lecture";
 import { DEFAULT_DEP_EXCLUDES, MAX_WALK } from "./liste";
 import { cleParcours, comparerCles } from "./texte";
 
-/** Arguments validés de `code`. */
-export interface ArgsCode {
-  readonly action: string;
-  readonly path: string;
-  readonly paths: unknown;
-  readonly symbol: string;
-  readonly scope: string;
-  readonly include_glob: string;
-  readonly exclude: unknown;
-  readonly max_depth: number;
-  readonly max_results: number;
-  readonly recursive: boolean;
-}
-
-const SEPARATEURS = compilerPy("[\\W_]+");
+const SEPARATEURS = /[^\p{L}\p{N}]+/gu;
 
 /** `max(re.split(r"[\W_]+", s), key=len)` : le plus long fragment alphanumérique (le premier à égalité). */
 export function plusLongFragment(s: string): string {
   const morceaux: string[] = [];
   let debut = 0;
-  for (const m of trouverTout(SEPARATEURS, s)) {
-    morceaux.push(s.slice(debut, m.debut));
-    debut = m.fin;
+  for (const m of s.matchAll(SEPARATEURS)) {
+    morceaux.push(s.slice(debut, m.index));
+    debut = m.index + m[0].length;
   }
   morceaux.push(s.slice(debut));
   let meilleur = morceaux[0] as string;
-  for (const x of morceaux) if (longueurPy(x) > longueurPy(meilleur)) meilleur = x;
+  for (const x of morceaux) if (x.length > meilleur.length) meilleur = x;
   return meilleur;
 }
 
 /** `_outline_one` : plan d'un fichier ; refus du chemin, de l'agent ou de la taille en enveloppe d'erreur. */
-async function planDe(chemin: string, a: ArgsCode, esp: Espace): Promise<Dict> {
+async function planDe(chemin: string, a: CodeArguments, esp: Espace): Promise<Dict> {
   let rel: string;
   try {
     rel = relDe(esp.racine, chemin);
@@ -106,16 +83,14 @@ async function planDe(chemin: string, a: ArgsCode, esp: Espace): Promise<Dict> {
 }
 
 /** Outil `code` : outline, symbols, definition, references. */
-export async function codeOutil(a: ArgsCode, ctx: ContexteAppel): Promise<Dict> {
+export async function codeOutil(a: CodeArguments, ctx: ContexteAppel): Promise<Dict> {
   const username = getUsername(ctx);
   let lieu = "";
   try {
     const esp = await Espace.pour(username);
-    const act = lowerPy(stripPy(a.action || ""));
-    const chemins = asList(a.paths);
-    const exclus = asList(a.exclude)
-      .filter((e) => veritePy(e))
-      .map((e) => strPy(e));
+    const act = (a.action || "").trim().toLowerCase();
+    const chemins = a.paths;
+    const exclus = a.exclude.filter((e) => e !== "");
 
     if (act === "outline") {
       if (chemins.length) {

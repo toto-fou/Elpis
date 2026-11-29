@@ -3,7 +3,7 @@
 import { mkdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { modePartage } from "@elpis/commun";
+import { modePartage } from "@elpis/common";
 import { configRag } from "@elpis/config";
 import type { Base, Executeur } from "@elpis/db";
 

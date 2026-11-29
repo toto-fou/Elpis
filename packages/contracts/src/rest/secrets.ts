@@ -14,8 +14,6 @@ export type EtatSecret = (typeof ETATS_SECRET)[number];
 
 /** Usages que l'hôte d'outils peut faire résoudre (`POST /api/internal/secrets/resolve`). */
 export const USAGES_RESOLUTION_SECRET = ["web-login", "http-auth"] as const;
-export type UsageResolutionSecret = (typeof USAGES_RESOLUTION_SECRET)[number];
-
 /** Genres qu'une conversation attache (`/secret attach`) : ceux des outils du navigateur. */
 export const GENRES_ATTACHABLES = USAGES_RESOLUTION_SECRET;
 /** Secrets attachés à une conversation, au plus. */
@@ -155,7 +153,6 @@ export const schemaCorpsResolutionSecret = z.strictObject({
   chat_id: z.string().max(200).nullable().optional(),
   run: z.string().max(200).nullable().optional(),
 });
-export type CorpsResolutionSecret = z.infer<typeof schemaCorpsResolutionSecret>;
 export const schemaReponseResolutionSecret = z.object({
   name: z.string(),
   username: z.string().nullable(),
@@ -163,17 +160,12 @@ export const schemaReponseResolutionSecret = z.object({
   tls: z.enum(["strict", "insecure"]),
   version: entier,
 });
-export type ReponseResolutionSecret = z.infer<typeof schemaReponseResolutionSecret>;
-
 /** Ids des secrets attachés à une conversation : `secrets` du corps d'un tour (remplace l'ensemble, ids invalides écartés) et `PUT /api/chats/:chat_id/secrets`. */
 export const schemaIdsSecretsAttaches = z.array(entier.positive()).max(SECRETS_ATTACHES_MAX);
 /** Remplacement de l'ensemble attaché : secrets du compte, `web-login` ou `http-auth`, vérifiés ; `[]` détache tout. */
 export const schemaCorpsSecretsChat = z.strictObject({ ids: schemaIdsSecretsAttaches });
-export type CorpsSecretsChat = z.infer<typeof schemaCorpsSecretsChat>;
 /** Secrets attachés à la conversation, dans l'ordre d'attachement : métadonnées seules. */
 export const schemaReponseSecretsChat = z.object({ secrets: z.array(schemaSecret) });
-export type ReponseSecretsChat = z.infer<typeof schemaReponseSecretsChat>;
-
 /** Secrets applicables à une origine pour la conversation de l'enveloppe signée (sans valeur) : `pw_session` ouvre une session pour lui s'il y en a un. */
 export const schemaCorpsSecretsApplicables = z.strictObject({
   origin: z.string().min(1).max(2048),
@@ -190,12 +182,8 @@ export const schemaSecretApplicable = z.object({
   subagents: z.boolean(),
 });
 export type SecretApplicable = z.infer<typeof schemaSecretApplicable>;
-export const schemaReponseSecretsApplicables = z.object({ secrets: z.array(schemaSecretApplicable) });
-
 /** Session sécurisée fermée par le service navigateur sur un déclencheur (`secret_session_closed`) : le secret est détaché de la conversation signée et le refus journalisé (`reason: "tripwire"`). */
 export const schemaCorpsDeclencheurSecret = z.strictObject({ name: nom });
-export const schemaReponseDeclencheurSecret = z.object({ ok: z.literal(true), detached: z.boolean() });
-
 /** Lignes d'`ax_credentials` reprises en un appel, au plus. */
 export const IMPORT_AX_MAX = 500;
 /** Jeton Fernet du plus long secret (jusqu'à 3 octets UTF-8 par caractère, enveloppe comprise). */
@@ -220,8 +208,3 @@ export const schemaResultatImportAx = z.object({
   name: z.string().optional(),
 });
 export type ResultatImportAx = z.infer<typeof schemaResultatImportAx>;
-/** Une issue par ligne reçue, dans le même ordre. */
-export const schemaReponseImportAx = z.object({
-  ok: z.literal(true),
-  results: z.array(schemaResultatImportAx),
-});

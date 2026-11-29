@@ -2,10 +2,8 @@
 /** packages/skills/src/chemins.ts — fichiers à la pathlib et shutil de Python 3.13 (rglob, tri des chemins, resolve, relative_to, rmtree, copytree, move) pour la bibliothèque de skills. */
 import { cp, lstat, readdir, rename, rm, stat } from "node:fs/promises";
 
-import { comparePointsDeCode } from "@elpis/commun";
-import { pyJoin, pyParent, pyPath, realpathPy } from "@elpis/config";
-
-export { pyJoin, pyParent, pyPath };
+import { comparePointsDeCode, isErrno, journalDe, UnresolvablePathError, warnThrottled } from "@elpis/common";
+import { pyJoin, pyPath, realpathPy } from "@elpis/config";
 
 /** `PurePosixPath(p)` découpé : racine (`""`, `/` ou `//`) et noms. */
 function decomposer(p: string): [string, string[]] {
@@ -50,16 +48,13 @@ export function ancetres(p: string): string[] {
   return sortie;
 }
 
-/** `Path.resolve()` non strict. */
-export function resoudre(p: string): string {
-  return realpathPy(p);
-}
-
 /** `_is_under` : `p.resolve()` sous `base.resolve()` (ou égal) ; faux sur toute erreur. */
 export function estSous(p: string, base: string): boolean {
   try {
     return partiesRelatives(realpathPy(p), realpathPy(base)) !== null;
-  } catch {
+  } catch (e) {
+    if (!(e instanceof UnresolvablePathError || estErreurOs(e))) throw e;
+    journalDe("skills").debug(`path outside base or unresolvable: ${e instanceof Error ? e.name : "error"}`);
     return false;
   }
 }
@@ -83,7 +78,8 @@ export async function rglob(racine: string, convient: (nom: string) => boolean):
     let entrees;
     try {
       entrees = await readdir(dossier, { withFileTypes: true });
-    } catch {
+    } catch (e) {
+      if (!estErreurOs(e)) throw e;
       continue;
     }
     for (const e of entrees) {
@@ -102,26 +98,25 @@ export async function rglobTrie(racine: string, convient: (nom: string) => boole
 
 /** `Path.is_dir()` (lien suivi, faux sur erreur). */
 export async function estDossier(p: string): Promise<boolean> {
-  return stat(p).then(
-    (s) => s.isDirectory(),
-    () => false,
-  );
+  return stat(p).then((s) => s.isDirectory(), absentOuIllisible);
 }
 
 /** `Path.is_file()`. */
 export async function estFichier(p: string): Promise<boolean> {
-  return stat(p).then(
-    (s) => s.isFile(),
-    () => false,
-  );
+  return stat(p).then((s) => s.isFile(), absentOuIllisible);
 }
 
 /** `Path.exists()`. */
 export async function existe(p: string): Promise<boolean> {
-  return stat(p).then(
-    () => true,
-    () => false,
-  );
+  return stat(p).then(() => true, absentOuIllisible);
+}
+
+/** Expected "absent or unreadable": an OS error means false, anything else is a bug and propagates. */
+function absentOuIllisible(e: unknown): false {
+  if (isErrno(e, "ERR_INVALID_ARG_VALUE")) return false;
+  if (!estErreurOs(e)) throw e;
+  if (!isErrno(e, "ENOENT") && !isErrno(e, "ENOTDIR")) warnThrottled("[skills] path probe", e);
+  return false;
 }
 
 /** `OSError` de Python : erreur système de Node (`ENOENT`, `EACCES`…), pas une erreur interne `ERR_*`. */
@@ -149,13 +144,7 @@ export async function rmtree(p: string, ignorer = false): Promise<void> {
 
 /** `shutil.copytree(src, dst)` : destination absente exigée, liens suivis, dates et modes gardés. */
 export async function copytree(src: string, dst: string): Promise<void> {
-  if (
-    await lstat(dst).then(
-      () => true,
-      () => false,
-    )
-  )
-    throw erreurOs("EEXIST", `File exists: '${dst}'`);
+  if (await lstat(dst).then(() => true, absentOuIllisible)) throw erreurOs("EEXIST", `File exists: '${dst}'`);
   await cp(src, dst, {
     recursive: true,
     dereference: true,
@@ -180,9 +169,4 @@ export async function deplacer(src: string, dst: string): Promise<void> {
     });
     await rm(src, { recursive: true });
   }
-}
-
-/** `PurePath.parent`. */
-export function parentDe(p: string): string {
-  return pyParent(p);
 }

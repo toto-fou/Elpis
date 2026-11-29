@@ -3,21 +3,23 @@
 import { randomBytes } from "node:crypto";
 
 import { getUsernameById } from "@elpis/auth";
-import { estDict, getPy, intPy, pyJsonLoads, strPy, texteJsonPy, veritePy } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { bestEffort, estDict, warnThrottled } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import type { Executeur } from "@elpis/db";
 import { Agent, request } from "undici";
 
+import type { CoreModule } from "../core-module";
 import type { CycleDeVie } from "../cycle";
 import type { Journal } from "../journal";
 import { ClientHttp, delais } from "../llm/client-http";
 import type { ReponseFlux } from "../llm/client-http";
-import { sandboxHostFor } from "../relais/hotes";
-import type { SandboxHost } from "../relais/hotes";
-import { entetesRelais } from "../relais/identite";
+import { sandboxHostFor } from "../relay/hotes";
+import type { SandboxHost } from "../relay/hotes";
+import { entetesRelais } from "../relay/identite";
 import { brancherTravail, dateZip } from "./sauvegarde";
 import type { PortTravail } from "./sauvegarde";
 import { ZIP64_LIMIT } from "./zip-disque";
+import { readStreamError, readUploadReply, readWorkEntry, readWorkSummary } from "./work-reply-schema";
 import type { EcrivainZip } from "./zip-disque";
 
 /** Bornes données à l'hôte : la copie se fait en flux, rien n'est gardé en mémoire. */
@@ -27,6 +29,8 @@ const DELAI_S = 600;
 const CONNEXION_S = 5;
 const TRAME_MAX = 64 * 1024 * 1024;
 const AGENT_ABSENT = "agent_unavailable";
+/** JSON of the tool host: strict UTF-8, a leading BOM dropped. */
+const UTF8 = new TextDecoder("utf-8", { fatal: true });
 
 /** Refus de l'hôte ou de l'agent de son bac ; `code` vide : le message se lit tel quel. */
 class ErreurTravail extends Error {
@@ -79,7 +83,7 @@ async function* lireTrames(corps: AsyncIterable<Uint8Array>): AsyncGenerator<Tra
         yield ["D", contenu];
         continue;
       }
-      const objet = pyJsonLoads(texteJsonPy(contenu));
+      const objet: unknown = JSON.parse(UTF8.decode(contenu));
       if (!estDict(objet)) throw new ErreurTravail("bad_response", "trame invalide");
       yield ["J", objet];
     }
@@ -107,7 +111,8 @@ class FluxHote implements AsyncIterable<Buffer | Dict> {
         this.fin = estDict(fin) ? fin : {};
         return;
       } else if (Object.hasOwn(corps, "error")) {
-        throw new ErreurTravail(strPy(corps["error"]), strPy(getPy(corps, "message") ?? ""));
+        const { code, message } = readStreamError(corps);
+        throw new ErreurTravail(code, message);
       } else {
         yield corps;
       }
@@ -123,12 +128,15 @@ class FluxHote implements AsyncIterable<Buffer | Dict> {
 
 /** Détail d'un refus de l'hôte (`detail` de sa réponse JSON). */
 function detailHote(statut: number, contenu: Uint8Array): string {
-  try {
-    const detail = getPy(pyJsonLoads(texteJsonPy(contenu)), "detail");
-    return typeof detail === "string" && detail ? detail : `HTTP ${statut}`;
-  } catch {
-    return `HTTP ${statut}`;
-  }
+  const detail = bestEffort(
+    "[backup] read host refusal detail",
+    () => {
+      const corps: unknown = JSON.parse(UTF8.decode(contenu));
+      return estDict(corps) ? corps["detail"] : undefined;
+    },
+    (e) => e instanceof SyntaxError,
+  );
+  return typeof detail === "string" && detail ? detail : `HTTP ${statut}`;
 }
 
 /** Hôte d'outils du compte et nom sous lequel il le connaît ; sans hôte déclaré, le /work n'est pas lu. */
@@ -146,7 +154,8 @@ async function ouvrirFlux(hote: SandboxHost, uid: number, nom: string): Promise<
     reponse = await client.stream("POST", `${hote.url}/api/internal/sandbox/backup-work`, {
       headers: await entetesRelais(hote, uid, nom),
     });
-  } catch {
+  } catch (e) {
+    warnThrottled("[backup] tool host unreachable", e);
     await client.aclose();
     throw new ErreurTravail("", "hôte d'outils injoignable (démarrez-le : ./elpis start)");
   }
@@ -165,18 +174,31 @@ async function copierFlux(
   arcroot: string,
   zip: EcrivainZip,
   incomplets: string[],
-): Promise<Dict> {
+): Promise<{ fin: Dict; unreadable: number }> {
   const it = flux[Symbol.asyncIterator]();
   let courant = await it.next();
+  let discarded = false;
+  let unreadable = 0;
   while (!courant.done) {
     const x = courant.value;
-    if (Buffer.isBuffer(x)) throw new ErreurTravail("bad_response", "octets hors d'une entrée");
+    if (Buffer.isBuffer(x)) {
+      if (!discarded) throw new ErreurTravail("bad_response", "octets hors d'une entrée");
+      courant = await it.next();
+      continue;
+    }
     if (!Object.hasOwn(x, "entry")) {
       courant = await it.next();
       continue;
     }
-    const entree = strPy(x["entry"]);
-    const taille = Number(x["size"]);
+    const announced = readWorkEntry(x);
+    discarded = announced === null;
+    if (announced === null) {
+      unreadable++;
+      incomplets.push("une entrée illisible de l'hôte — non sauvegardée");
+      courant = await it.next();
+      continue;
+    }
+    const { entry: entree, size: taille } = announced;
     let ecrits = 0;
     const corps = async function* (): AsyncGenerator<Buffer> {
       for (;;) {
@@ -195,8 +217,8 @@ async function copierFlux(
       await zip.ajouterFlux(
         {
           nom: `${arcroot}/${entree}`,
-          dateHeure: dateZip(Number(x["mtime_ns"]) / 1e9),
-          attributsExternes: (0o100000 | (Number(x["mode"]) & 0o7777)) * 0x10000,
+          dateHeure: dateZip(announced.mtime_ns / 1e9),
+          attributsExternes: (0o100000 | (announced.mode & 0o7777)) * 0x10000,
           forceZip64: taille >= ZIP64_LIMIT,
         },
         corps(),
@@ -208,7 +230,7 @@ async function copierFlux(
       }
     }
   }
-  return flux.fin ?? {};
+  return { fin: flux.fin ?? {}, unreadable };
 }
 
 /** Un fichier envoyé sous /work par l'hôte (formulaire `path` + `data`) ; rend sa réponse, ou l'échec du transport en `agent_unavailable`. */
@@ -243,13 +265,9 @@ async function envoyerFichier(
     const brut = Buffer.from(await r.body.arrayBuffer());
     if (r.statusCode === 413) return { ok: false, code: "too_large", status: 413 };
     if (r.statusCode !== 200) return { ok: false, code: AGENT_ABSENT, status: 0 };
-    const d = pyJsonLoads(texteJsonPy(brut));
-    return {
-      ok: veritePy(getPy(d, "ok")),
-      code: strPy(getPy(d, "code") ?? ""),
-      status: intPy(getPy(d, "status") ?? 0),
-    };
-  } catch {
+    return readUploadReply(JSON.parse(UTF8.decode(brut)));
+  } catch (e) {
+    warnThrottled("[backup] work file upload to tool host failed", e);
     return { ok: false, code: AGENT_ABSENT, status: 0 };
   }
 }
@@ -260,11 +278,12 @@ export function portTravailHote(x: Executeur, journal?: Journal): PortTravail {
     async sauvegarder(userId, arcroot, zip, skipped) {
       const incomplets: string[] = [];
       let fin: Dict;
+      let unreadable: number;
       let flux: FluxHote | null = null;
       try {
         const [hote, nom] = await hoteDuCompte(x, userId);
         flux = await ouvrirFlux(hote, userId, nom);
-        fin = await copierFlux(flux, arcroot, zip, incomplets);
+        ({ fin, unreadable } = await copierFlux(flux, arcroot, zip, incomplets));
       } catch (e) {
         if (e instanceof ErreurTravail) {
           skipped.push(`${arcroot} — ${raison(e)} : /work non sauvegardé`);
@@ -280,18 +299,20 @@ export function portTravailHote(x: Executeur, journal?: Journal): PortTravail {
         await flux?.fermer();
         skipped.push(...incomplets.map((i) => `${arcroot}/${i}`));
       }
-      const omis = Array.isArray(fin["skipped"]) ? fin["skipped"] : [];
-      for (const o of omis)
-        if (estDict(o)) skipped.push(`${arcroot}/${strPy(getPy(o, "path"))} — ${strPy(getPy(o, "error"))}`);
-      const reste = intPy(veritePy(fin["omitted"]) ? fin["omitted"] : 0) - omis.length;
+      const summary = readWorkSummary(fin);
+      for (const o of summary.skipped) skipped.push(`${arcroot}/${o.path} — ${o.error}`);
+      const reste = summary.omitted - summary.skipped.length;
       if (reste > 0) skipped.push(`${arcroot} — ${reste} autre(s) entrée(s) omise(s)`);
-      if (veritePy(fin["truncated"]))
+      if (summary.truncated)
         skipped.push(`${arcroot} — sauvegarde tronquée (${BACKUP_WORK_MAX_ENTREES} entrées au plus)`);
+      // An entry or a note the host sent that does not read leaves the account's /work unverified: the archive is marked incomplete.
+      if (unreadable > 0 || summary.unreadableNotes > 0) return false;
       return true;
     },
 
     async restaurer(userId, lot, lire, restored, errors) {
-      const [hote, nom] = await hoteDuCompte(x, userId).catch(() => [null, ""] as const);
+      const trouve = await bestEffort("[backup] resolve account tool host", () => hoteDuCompte(x, userId));
+      const [hote, nom] = trouve ?? ([null, ""] as const);
       if (hote === null) {
         for (const [n] of lot) errors.push(`${n}: ${AGENT_ABSENT}`);
         return;
@@ -325,3 +346,11 @@ export function brancherTravailDesComptes(cycle: CycleDeVie, x: Executeur, journ
   brancherTravail(portTravailHote(x, journal));
   cycle.alArret("accès au /work des comptes", () => brancherTravail(null));
 }
+
+/** Account /work access of the sandbox hosts (backup and restore); last of the "jobs" stage, so it stops after the other features. */
+export const module: CoreModule = {
+  name: "accounts-work",
+  wire: {
+    jobs: (ctx) => brancherTravailDesComptes(ctx.cycle, ctx.base, ctx.journal.child({ domaine: "backup" })),
+  },
+};

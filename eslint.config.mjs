@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: MIT
-/** eslint.config.mjs — lint du TypeScript (apps/*, packages/*, browser-service) et du frontend TS (frontend/src, frontend/test, SFC). */
+/** eslint.config.mjs — lint du TypeScript (apps/*, packages/*, services/browser) et du frontend TS (apps/frontend/src, apps/frontend/test, SFC). */
 import { readdirSync, readFileSync } from "node:fs";
 
 import js from "@eslint/js";
 import { defineConfig } from "eslint/config";
+import { builtinRules } from "eslint/use-at-your-own-risk";
 import tseslint from "typescript-eslint";
 import pluginVue from "eslint-plugin-vue";
 
-/** Invariant 3 : seul apps/core/src/contexte/tokens.ts compte les tokens (requêtes /tokenize, /apply-template) ; le ratio chars/token n'est défini que dans @elpis/config. */
-const COMPTEUR = "apps/core/src/contexte/tokens.ts";
+/** Invariant 3 : seul apps/core/src/context/tokens.ts compte les tokens (requêtes /tokenize, /apply-template) ; le ratio chars/token n'est défini que dans @elpis/config. */
+const COMPTEUR = "apps/core/src/context/tokens.ts";
 /** La table des profils de moteur déclare les adresses de tokenisation ; seul COMPTEUR les appelle (sonde comprise). */
 const PROFILS = "apps/core/src/llm/profils.ts";
 const RATIO = "packages/config/src/contexte.ts";
@@ -34,106 +35,70 @@ const ratioJetons = [
 ];
 /** Code de production : aucun fichier de test, sessions par @elpis/auth seulement (repris par la règle des bacs du cœur, qui remplace celle-ci). */
 const CHEMINS_PRODUCTION = [
-  { group: ["**/test/**"], message: "Le code de production n'importe aucun fichier de test." },
+  {
+    group: ["**/test/**", "@elpis/*/test", "@elpis/*/test/**"],
+    message: "Le code de production n'importe aucun fichier de test.",
+  },
   {
     group: ["**/packages/auth/src/session*"],
     message: "Les sessions s'ouvrent par @elpis/auth, jamais par son fichier interne.",
   },
 ];
-/** Seul l'hôte d'outils pilote Docker et joint les conteneurs et sockets des bacs : le cœur n'importe de leurs paquets que réglages, validateurs, textes, disque et sonde bubblewrap. */
+/** Only the toolhost drives Docker and reaches the sandbox containers and sockets: outside sandbox and browser themselves, code imports these packages through their `./shared` entry only (settings, validators, texts, disk helpers, bubblewrap probe). */
 const MESSAGE_BACS =
-  "Docker et bacs réservés à l'hôte d'outils : le cœur passe par ses routes internes (/api/internal/…), le nom importé n'est pas permis (eslint.config.mjs, PERMIS_BACS).";
-const PERMIS_BACS = [
-  [
-    "@elpis/bac",
-    [
-      "ACCES_GIT",
-      "DEFAULT_IMAGE",
-      "DOMAIN_RE",
-      "PROFILE_ID_RE",
-      "RUN_SPEC",
-      "WORK_SUBDIR",
-      "adressesEpinglables",
-      "argsRunPermis",
-      "assainirSeuilsDisque",
-      "bwrap",
-      "chargerConfigBac",
-      "configuredImage",
-      "domainesEpingles",
-      "domainesPerimes",
-      "ipv4Canonique",
-      "messageSuppression",
-      "mettreBacDeCote",
-      "netcfgHash",
-      "nomMisDeCote",
-      "oublierOccupations",
-      "profilFiltre",
-      "profilParId",
-      "profilReseauDepuis",
-      "protectionsDe",
-      "regleGitDepuis",
-      "releveHote",
-      "remettreBacMisDeCote",
-      "resolveurValide",
-      "resoudreIpv4",
-      "sandboxUsageBytes",
-      "serveurGitCanonique",
-      "seuilsDisqueDepuis",
-      "supprimerBacMisDeCote",
-      "supprimerDossierBac",
-      "tailleBac",
-      "verifierMontages",
-    ],
-  ],
-  [
-    "@elpis/navigateur",
-    [
-      "deleteCredentials",
-      "deleteSite",
-      "deleteSitesBulk",
-      "detectSessionUrl",
-      "detectSitesFromText",
-      "extractPwScreenshotUrl",
-      "extractPwVisionCapture",
-      "getSiteStats",
-      "getTreeJson",
-      "listSitesWithStats",
-      "markSiteStale",
-      "normalizeUrl",
-      "pwVerbOf",
-      "renderFullDomForPrompt",
-      "renderSiteContextual",
-      "trackPwSessionOwnership",
-      "wipeAll",
-    ],
-  ],
-  ["@elpis/fichiers", ["cleServeurGit", "regleCouvre", "regleDuProfil"]],
-].map(([name, allowImportNames]) => ({
-  name,
-  allowImportNames,
-  allowTypeImports: true,
+  "Docker and sandboxes are reserved to the toolhost: import only `@elpis/<package>/shared`, or the config-free `@elpis/sandbox/probe` (add a name there only if it is safe, and pin it in architecture-bacs.test.ts), or go through the internal routes (/api/internal/...).";
+const MESSAGE_TOOLHOST =
+  "The core never imports the toolhost: it calls its internal routes (/api/internal/...).";
+const CHEMINS_BACS = ["sandbox", "browser"].map((name) => ({
+  name: `@elpis/${name}`,
   message: MESSAGE_BACS,
 }));
-const CHEMINS_BACS = [
+const PATTERNS_BACS = [
   {
     group: [
-      "@elpis/bac/*",
-      "@elpis/navigateur/*",
-      "@elpis/fichiers/*",
-      "**/packages/bac/**",
-      "**/packages/navigateur/**",
-      "**/packages/fichiers/**",
+      "@elpis/sandbox/**",
+      "@elpis/browser/**",
+      "!@elpis/sandbox/shared",
+      "!@elpis/sandbox/probe",
+      "!@elpis/browser/shared",
+      "**/packages/sandbox/**",
+      "**/packages/browser/**",
     ],
     message: MESSAGE_BACS,
   },
 ];
-/** contexte/config-contexte.ts estime aussi des tokens (`estTokens`, ratio réglable de context_config.json) : avertissement des budgets au chargement, comme le Python, pas un compteur. */
-const TESTS = ["apps/*/test/**/*.ts", "packages/*/test/**/*.ts", "browser-service/test/**/*.ts"];
+const CHEMINS_TOOLHOST = [{ name: "@elpis/toolhost", message: MESSAGE_TOOLHOST }];
+const PATTERNS_TOOLHOST = [{ group: ["@elpis/toolhost/**", "**/toolhost/**"], message: MESSAGE_TOOLHOST }];
+/** `no-restricted-imports` does not see dynamic `import()`: the same boundaries as selectors, plus no computed specifier. */
+const IMPORT_DYNAMIQUE_CORE = [
+  {
+    selector: 'ImportExpression[source.type!="Literal"]',
+    message: "The core imports a literal module path only: a computed import() hides the boundary checks.",
+  },
+  {
+    selector:
+      "ImportExpression[source.value=/^@elpis\\/(?!sandbox\\/probe$)(sandbox|browser)(?!\\/shared$)/]",
+    message: MESSAGE_BACS,
+  },
+  {
+    selector: "ImportExpression[source.value=/(^|\\/)packages\\/(sandbox|browser)\\//]",
+    message: MESSAGE_BACS,
+  },
+  {
+    selector: "ImportExpression[source.value=/^@elpis\\/toolhost|(^|\\/)toolhost\\//]",
+    message: MESSAGE_TOOLHOST,
+  },
+];
+/** context/config-contexte.ts estime aussi des tokens (`estTokens`, ratio réglable de context_config.json) : avertissement des budgets au chargement, comme le Python, pas un compteur. */
+const TESTS = ["apps/*/test/**/*.ts", "packages/*/test/**/*.ts", "services/browser/test/**/*.ts"];
+/** The web app: browser code with its own block below, outside the Node rules. */
+const WEB_APP = "apps/frontend";
+const WEB_FILES = `${WEB_APP}/**`;
 
 /** Invariant 7 : clés de `config` rechargées à chaud (vivant.ts, ou affectées par la console ailleurs dans src) et lecteurs vivants de config.json, jamais lus au chargement d'un module (limite : fonction locale appelée au chargement, alias local de `config`). */
 const SOURCES = ["apps", "packages"].flatMap((d) =>
   readdirSync(new URL(`${d}/`, import.meta.url), { withFileTypes: true })
-    .filter((e) => e.isDirectory())
+    .filter((e) => e.isDirectory() && `${d}/${e.name}` !== WEB_APP)
     .flatMap((e) =>
       readdirSync(new URL(`${d}/${e.name}/src/`, import.meta.url), { recursive: true })
         .filter((f) => String(f).endsWith(".ts"))
@@ -170,7 +135,7 @@ const LECTEURS_VIFS = new Map([
     src,
     new Set(LECTEURS_CONFIG),
   ]),
-  ["@elpis/bac", new Set(["chargerConfigBac", "loadAdminConfig"])],
+  ["@elpis/sandbox", new Set(["chargerConfigBac", "loadAdminConfig"])],
   ["./profils", new Set(["chargerConfigBac"])],
   ["./conteneur", new Set(["loadAdminConfig"])],
 ]);
@@ -274,14 +239,110 @@ const regleReglagesVifs = {
   },
 };
 
+/** Silent failures (own rule id, so baseline counts stay apart from the invariant selectors). */
+const MESSAGE_ERREURS =
+  "Silent failure forbidden: narrow and handle, log and rethrow, or use bestEffort() from @elpis/common (AGENTS.md › Error handling: zero silent failure).";
+const FONCTION = "/^(ArrowFunctionExpression|FunctionExpression)$/";
+const CONSTANTES_EXPRESSION = (a) => [
+  `[${a}.type="Literal"]`,
+  `[${a}.type="Identifier"][${a}.name="undefined"]`,
+  `[${a}.type="UnaryExpression"][${a}.operator="void"][${a}.argument.type="Literal"]`,
+  `[${a}.type="ArrayExpression"][${a}.elements.length=0]`,
+  `[${a}.type="ObjectExpression"][${a}.properties.length=0]`,
+];
+/** Handler at `arguments.<i>` of `.catch(h)` or `.then(ok, h)` that does nothing or returns a constant. */
+const gestionnairesMuets = (appel, i) => {
+  const h = `arguments.${i}`;
+  const base = `${appel}[${h}.type=${FONCTION}]`;
+  return [
+    `${base}[${h}.body.type="BlockStatement"][${h}.body.body.length=0]`,
+    ...CONSTANTES_EXPRESSION(`${h}.body`).map((c) => `${base}${c}`),
+    `${base}[${h}.body.type="BlockStatement"][${h}.body.body.length=1][${h}.body.body.0.type="ReturnStatement"][${h}.body.body.0.argument=null]`,
+    ...CONSTANTES_EXPRESSION(`${h}.body.body.0.argument`).map(
+      (c) =>
+        `${base}[${h}.body.type="BlockStatement"][${h}.body.body.length=1][${h}.body.body.0.type="ReturnStatement"]${c}`,
+    ),
+    `${appel}[${h}.type="Identifier"][${h}.name=/^(noop|ignore|ignored)$/i]`,
+  ];
+};
+const ERREURS = [
+  "CatchClause[body.body.length=0]",
+  "CatchClause[param=null][body.body.length=1] > BlockStatement > ReturnStatement",
+  ...gestionnairesMuets('CallExpression[callee.property.name="catch"]', 0),
+  ...gestionnairesMuets('CallExpression[callee.property.name="then"][arguments.length=2]', 1),
+].map((selector) => ({ selector, message: MESSAGE_ERREURS }));
+ERREURS.push({
+  selector: `UnaryExpression[operator="void"] > CallExpression[callee.name="bestEffort"]`,
+  message:
+    "An unawaited bestEffort() rejects on cancellation (unhandled rejection): await it, or use bestEffortDetached() from @elpis/common.",
+});
+const regleErreurs = builtinRules.get("no-restricted-syntax");
+
+/** Python-emulation helpers (own rule id: the baseline in eslint-suppressions.json counts what is left and only shrinks). */
+const CALES_SANS_SUFFIXE = [
+  "getOu lire texteOu texteNet poserCle iterExige exigerDict ErreurCle",
+  "utf8Remplace texteUtf8 reprFlottant repondreAnnote nonFinisEnNul serialiserReponse",
+  "corpsJsonValeurs valeursFormulaire erreurValidation",
+  "compilerRe chercherRe ErreurRe RegexNonGeree",
+  "clesOrdonnees noterOrdreDesCles objetNu",
+].flatMap((ligne) => ligne.split(" "));
+const REGLE_CALES = {
+  "elpis/no-python-shim": [
+    "error",
+    {
+      patterns: [
+        {
+          regex: "^(@elpis/|\\.{1,2}/)",
+          importNamePattern: `Py(?![a-z])|Python|Pydantic|^py([A-Z]|$)|^(${CALES_SANS_SUFFIXE.join("|")})$`,
+          message:
+            "Python-emulation helper: no new use. Write the native form, or a Zod schema where unknown input enters (AGENTS.md › TypeScript › No Python emulation).",
+        },
+      ],
+    },
+  ],
+};
+const PLUGIN_ELPIS = {
+  rules: {
+    "reglages-vifs": regleReglagesVifs,
+    "no-silent-failure": regleErreurs,
+    "no-python-shim": builtinRules.get("no-restricted-imports"),
+    "frozen-http-layer": builtinRules.get("no-restricted-imports"),
+  },
+};
+const REGLES_ERREURS = {
+  "elpis/no-silent-failure": ["error", ...ERREURS],
+  "@typescript-eslint/use-unknown-in-catch-callback-variable": "error",
+  "@typescript-eslint/only-throw-error": "error",
+  "@typescript-eslint/prefer-promise-reject-errors": [
+    "error",
+    { allowThrowingAny: true, allowThrowingUnknown: true },
+  ],
+};
+
+/** Test files import their own workspace (relative) or others through @elpis/<x> and @elpis/<x>/test only. */
+const ESPACES = ["apps", "packages"].flatMap((d) =>
+  readdirSync(new URL(`${d}/`, import.meta.url), { withFileTypes: true })
+    .filter((e) => e.isDirectory())
+    .map((e) => e.name),
+);
+const CHEMINS_TESTS = [
+  {
+    regex: `^(\\.\\./)+((apps|packages|frontend|services/browser)/|(${ESPACES.join("|")})/(src|test)/)`,
+    message:
+      "A test imports its own workspace or another one through @elpis/<x> or @elpis/<x>/test, never a relative path into another workspace.",
+  },
+];
+
 /** Scripts d'outillage en TypeScript, lancés tels quels par Node. */
-const SCRIPTS = ["tools/*.mts", "migration-kit/*.mts", "office/elpis_office/*.mts"];
+const SCRIPTS = ["tools/*.mts", "services/office/elpis_office/*.mts"];
 
 export default defineConfig(
-  { ignores: ["**/dist/**", "**/node_modules/**", "**/*.gen.ts"] },
+  { ignores: ["**/dist/**", "**/node_modules/**", "**/*.gen.ts", `${WEB_APP}/vendor/**`] },
   {
-    files: ["apps/**/*.ts", "packages/**/*.ts", "browser-service/**/*.ts", ...SCRIPTS],
+    files: ["apps/**/*.ts", "packages/**/*.ts", "services/browser/**/*.ts", ...SCRIPTS],
+    ignores: [WEB_FILES],
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
+    plugins: { elpis: PLUGIN_ELPIS },
     languageOptions: {
       parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
     },
@@ -293,17 +354,24 @@ export default defineConfig(
       "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_", varsIgnorePattern: "^_" }],
       eqeqeq: ["error", "always", { null: "ignore" }],
       "no-console": "error",
+      ...REGLES_ERREURS,
+      ...REGLE_CALES,
     },
   },
   {
     files: TESTS,
+    ignores: [WEB_FILES],
     rules: { "no-console": "off" },
   },
+  {
+    files: TESTS,
+    rules: { "no-restricted-imports": ["error", { patterns: CHEMINS_TESTS }] },
+  },
   /** Service navigateur : la console est son journal (service.log du bac) ; scripts d'outillage : leur sortie. */
-  { files: ["browser-service/src/**/*.ts", ...SCRIPTS], rules: { "no-console": "off" } },
+  { files: ["services/browser/src/**/*.ts", ...SCRIPTS], rules: { "no-console": "off" } },
   /** Ses tests tournent sous node:test, dont test() et describe() rendent une promesse que le lanceur attend. */
   {
-    files: ["browser-service/test/**/*.ts"],
+    files: ["services/browser/test/**/*.ts"],
     rules: {
       "@typescript-eslint/no-floating-promises": [
         "error",
@@ -317,36 +385,60 @@ export default defineConfig(
   },
   {
     files: ["apps/**/*.ts", "packages/**/*.ts"],
-    ignores: [COMPTEUR, PROFILS, RATIO, ...TESTS],
+    ignores: [COMPTEUR, PROFILS, RATIO, ...TESTS, WEB_FILES],
     rules: { "no-restricted-syntax": ["error", ...requeteJetons, ...ratioJetons] },
   },
-  { files: [COMPTEUR, PROFILS], rules: { "no-restricted-syntax": ["error", ...ratioJetons] } },
+  {
+    files: [COMPTEUR, PROFILS],
+    rules: { "no-restricted-syntax": ["error", ...ratioJetons, ...IMPORT_DYNAMIQUE_CORE] },
+  },
   {
     files: ["apps/*/src/**/*.ts", "packages/*/src/**/*.ts"],
-    plugins: { elpis: { rules: { "reglages-vifs": regleReglagesVifs } } },
+    ignores: [WEB_FILES],
+    plugins: { elpis: PLUGIN_ELPIS },
     rules: { "elpis/reglages-vifs": "error" },
   },
   {
     files: ["apps/*/src/**/*.ts", "packages/*/src/**/*.ts"],
+    ignores: [WEB_FILES],
     rules: { "no-restricted-imports": ["error", { patterns: CHEMINS_PRODUCTION }] },
   },
   { files: [RATIO], rules: { "no-restricted-syntax": ["error", ...requeteJetons] } },
+  {
+    files: ["packages/*/src/**/*.ts"],
+    ignores: ["packages/sandbox/src/**", "packages/browser/src/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        { paths: CHEMINS_BACS, patterns: [...CHEMINS_PRODUCTION, ...PATTERNS_BACS] },
+      ],
+    },
+  },
+  {
+    files: ["apps/core/src/**/*.ts"],
+    ignores: [COMPTEUR, PROFILS],
+    rules: { "no-restricted-syntax": ["error", ...requeteJetons, ...ratioJetons, ...IMPORT_DYNAMIQUE_CORE] },
+  },
   {
     files: ["apps/core/src/**/*.ts"],
     rules: {
       "no-restricted-imports": [
         "error",
-        { paths: PERMIS_BACS, patterns: [...CHEMINS_PRODUCTION, ...CHEMINS_BACS] },
+        {
+          paths: [...CHEMINS_BACS, ...CHEMINS_TOOLHOST],
+          patterns: [...CHEMINS_PRODUCTION, ...PATTERNS_BACS, ...PATTERNS_TOOLHOST],
+        },
       ],
     },
   },
   {
-    files: ["frontend/src/**/*.{ts,vue}", "frontend/test/**/*.ts", "frontend/*.mts"],
+    files: [`${WEB_APP}/src/**/*.{ts,vue}`, `${WEB_APP}/test/**/*.ts`, `${WEB_APP}/*.mts`],
     extends: [
       js.configs.recommended,
       ...tseslint.configs.recommended,
       ...pluginVue.configs["flat/recommended"],
     ],
+    plugins: { elpis: PLUGIN_ELPIS },
     languageOptions: {
       parserOptions: {
         parser: tseslint.parser,
@@ -363,11 +455,66 @@ export default defineConfig(
       "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_", varsIgnorePattern: "^_" }],
       eqeqeq: ["error", "always", { null: "ignore" }],
       "no-console": "error",
+      ...REGLES_ERREURS,
+      ...REGLE_CALES,
       "vue/html-self-closing": "off",
       "vue/max-attributes-per-line": "off",
       "vue/singleline-html-element-content-newline": "off",
       "vue/html-indent": "off",
       "vue/html-closing-bracket-newline": "off",
+    },
+  },
+  // The helpers' own definitions are not uses.
+  { files: ["packages/common/src/**"], rules: { "elpis/no-python-shim": "off" } },
+  // The Python-shaped HTTP layer (step 4.8) lives on only for the frozen zones; a new use anywhere else is refused (DETTE.md, row "Old HTTP layer exports").
+  {
+    files: ["apps/*/src/**/*.ts", "packages/*/src/**/*.ts"],
+    ignores: [
+      WEB_FILES,
+      "apps/core/src/familles/bureau.ts",
+      "apps/toolhost/src/mcp/desktop.ts",
+      "apps/core/src/rag/**",
+      "apps/core/src/tools/mcp/routes-oauth.ts",
+      "apps/core/src/admin/routes-comptes.ts",
+      "packages/http/src/**",
+      "packages/mcp-tools/src/serveur.ts",
+      // The frozen argument validator itself and the package entry that re-exports it.
+      "packages/mcp-tools/src/arguments.ts",
+      "packages/mcp-tools/src/index.ts",
+    ],
+    rules: {
+      "elpis/frozen-http-layer": [
+        "error",
+        {
+          paths: [
+            {
+              name: "@elpis/http",
+              importNames: [
+                "py",
+                "SchemaPy",
+                "valider",
+                "validerPy",
+                "erreurValidation",
+                "horsBornes",
+                "entrees",
+                "corpsJson",
+                "corpsJsonValeurs",
+                "lireCorps",
+                "reponseJsonPy",
+              ],
+              message:
+                "Python-shaped HTTP layer, kept for the frozen zones only (bureau, desktop, rag, OAuth): use parseBody, parseParams and a plain reply.",
+            },
+          ],
+          patterns: [
+            {
+              regex: "(^|/)arguments$",
+              importNames: ["validerArguments", "tronquerEntree", "texteValidationError", "VERSION_PYDANTIC"],
+              message: "Pydantic-shaped tool-argument validation, kept for the MCP tool server only.",
+            },
+          ],
+        },
+      ],
     },
   },
 );

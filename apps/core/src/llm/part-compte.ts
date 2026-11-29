@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/part-compte.ts — plafond réglé par l'admin : requêtes simultanées au moteur par compte (`llm.max_requests_per_user`, relu à chaud, 0 = sans plafond) ; le surplus attend son tour, les appels interactifs d'abord. */
-import { raisonAnnulation } from "@elpis/commun";
+import { raisonAnnulation } from "@elpis/common";
 import { liveConfigValue } from "@elpis/config";
 import { AsyncLocalStorage } from "node:async_hooks";
 

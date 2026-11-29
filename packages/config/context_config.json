@@ -1,7 +1,7 @@
 {
   "meta": {
     "version": 1,
-    "note": "Textes/réglages de contexte LLM éditables à froid. Chargé une fois au boot par apps/core/src/contexte/config-contexte.ts. Convention: \"\"=>l'appelant garde son fallback (=texte actuel) ; {\"file\":\"x.md\"}=>charge un .md ; {\"inline\":\"...\"}=>texte inline ; clé absente=>fallback. Défauts = comportement ACTUEL (zéro changement tant que non édité), SAUF tool_gating.enabled (true : active seulement le kill-switch par outil tools.<nom>.enabled ; la map tool_gating.gated reste inerte).",
+    "note": "Textes/réglages de contexte LLM éditables à froid. Chargé une fois au boot par apps/core/src/context/config-contexte.ts. Convention: \"\"=>l'appelant garde son fallback (=texte actuel) ; {\"file\":\"x.md\"}=>charge un .md ; {\"inline\":\"...\"}=>texte inline ; clé absente=>fallback. Défauts = comportement ACTUEL (zéro changement tant que non édité), SAUF tool_gating.enabled (true : active seulement le kill-switch par outil tools.<nom>.enabled ; la map tool_gating.gated reste inerte).",
     "wired": [
       "tool_gating",
       "tools.<name>.enabled (kill-switch)",
@@ -44,7 +44,7 @@
     }
   },
   "system_prompt": {
-    "file": "system_prompts/CHATBOT_SYSTEM.md",
+    "file": "apps/core/systems/CHATBOT_SYSTEM.md",
     "_comment": "Déjà externalisé (config.py). Listé pour le comptage de budget au boot. Réécriture = éditer le .md."
   },
   "assembly": {
@@ -61,7 +61,7 @@
   },
   "compression": {
     "system_prompt": {
-      "file": "system_prompts/COMPRESSOR_SYSTEM.md"
+      "file": "apps/core/systems/COMPRESSOR_SYSTEM.md"
     },
     "reinjection_note": "",
     "_comment_note": "\"\" => note FR actuelle après le résumé (conversation_compressor.py). Placeholder {n}=nb de tours. Cible EN recommandée: 'Compressed memory of {n} earlier turns (authoritative). The most recent messages follow.'"

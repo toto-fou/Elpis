@@ -11,7 +11,7 @@ from typing import Any
 
 from .erreurs import ErreurExtracteur
 
-# Mêmes options que la prison des aperçus Office (packages/bac/src/bwrap.ts).
+# Mêmes options que la prison des aperçus Office (packages/sandbox/src/bwrap.ts).
 PRISON = ["--unshare-all", "--die-with-parent", "--new-session", "--cap-drop", "ALL", "--ro-bind", "/usr", "/usr",
           "--symlink", "usr/bin", "/bin", "--symlink", "usr/lib", "/lib", "--symlink", "usr/lib64", "/lib64",
           "--symlink", "usr/sbin", "/sbin", "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp"]

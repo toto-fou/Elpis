@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/index.ts — API de l'hôte d'outils pour les tests et les lots suivants. */
 export { creerAppToolhost } from "./app";
-export { creerFamilleBac } from "./bac/famille";
-export type { ContexteBac } from "./bac/famille";
-export { creerSnapshot, installerInvalidationUsage } from "./bac/instantanes";
+export { creerFamilleBac } from "./sandbox/famille";
+export type { ContexteBac } from "./sandbox/famille";
+export { creerSnapshot, installerInvalidationUsage } from "./sandbox/instantanes";
 export type { AccesToolhost, DefinitionRoute, Famille, ModeToolhost, OptionsAppToolhost } from "./app";
 export {
   appliquerEnvironnement,
@@ -18,7 +18,7 @@ export type { ToolhostConfig } from "./config";
 export { composer, stdioParDefaut } from "./composition";
 export type { Composition, OptionsComposition } from "./composition";
 export { CycleDeVie } from "./cycle";
-export { currentSession, startSession } from "@elpis/fichiers";
+export { currentSession, startSession } from "./files";
 export { endpointsView, exportMcpServers } from "./manifeste";
 export type { CommandeStdio, VueHote } from "./manifeste";
 export { creerServiceNatif, famillesNativesActives, ServiceNatif } from "./mcp/natives";

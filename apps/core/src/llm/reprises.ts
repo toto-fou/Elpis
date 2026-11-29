@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/reprises.ts — pannes LLM : fatale ou transitoire, famille et message actionnable, `Retry-After`, attente du chargement, backoff à gigue complète. */
-import { ErreurPython, floatPy, intPy, maxPy, minPy, strPy, stripPy, veritePy } from "@elpis/commun";
-import { config, parseJsonPy } from "@elpis/config";
+import { estDict, warnThrottled, safeSlice } from "@elpis/common";
+import { config } from "@elpis/config";
+import { z } from "zod";
 
 import { journal } from "../journal";
-import { estDict, prefixePy, splitPy } from "../python";
 import { currentTarget } from "./cible";
 import type { EntetesInit } from "./client-http";
 import {
@@ -17,8 +17,8 @@ import {
   ReadTimeout,
   ReponseHttp,
   WriteTimeout,
+  ResponseNotRead,
 } from "./client-http";
-import { getPy, isdigitPy } from "./dict-py";
 import { dormir, engineUrlHeaders, monotonic } from "./llama-http";
 import { currentEngine } from "./moteurs";
 
@@ -27,31 +27,25 @@ const log = journal("llm_retry");
 export const SLEEP_SLICE_S = 0.2;
 export const SUCCESS_MEMORY_S = 3600.0;
 
-let lastLlmSuccessMono: number | null = null;
 export const lastSuccessByEngine = new Map<string, number>();
 
 function currentEngineKey(): string {
   try {
     return currentEngine().key;
-  } catch {
+  } catch (e) {
+    warnThrottled("[llm] current engine key unreadable", e);
     return "builtin";
   }
 }
 
 /** Après chaque appel LLM abouti : arme l'attente de redémarrage sur les erreurs de connexion suivantes. */
 export function noteLlmSuccess(): void {
-  lastLlmSuccessMono = monotonic();
-  lastSuccessByEngine.set(currentEngineKey(), lastLlmSuccessMono);
+  lastSuccessByEngine.set(currentEngineKey(), monotonic());
 }
 
 /** Oublie l'historique des succès (isolation des tests). */
 export function forgetLlmSuccess(): void {
-  lastLlmSuccessMono = null;
   lastSuccessByEngine.clear();
-}
-
-export function derniereReussite(): number | null {
-  return lastLlmSuccessMono;
 }
 
 /** Un appel a-t-il abouti récemment, dans ce process, sur le serveur de la cible courante ? */
@@ -67,11 +61,7 @@ function cfg(nom: string, defaut: number): number {
 }
 
 function codeStatut(e: HTTPStatusError): number {
-  try {
-    return intPy(e.response.statusCode);
-  } catch {
-    return 0;
-  }
+  return e.response.statusCode;
 }
 
 /** Rejouer la MÊME requête reproduira l'erreur : 4xx hors 408, 409 et 429. */
@@ -130,36 +120,57 @@ export function errorBodyText(e: unknown, limit = 2000): string {
   if (reponse === null || reponse === undefined) return "";
   try {
     const t = reponse.text;
-    return prefixePy(typeof t === "string" ? t : "", limit);
-  } catch {
-    return "";
+    return safeSlice(typeof t === "string" ? t : "", 0, limit);
+  } catch (e2) {
+    if (e2 instanceof ResponseNotRead) return "";
+    throw e2;
   }
 }
 
-/** Message LISIBLE du fournisseur (`{"error": {"message": …}}`, texte court d'une ligne), ou `""`. */
+/** Text of a message field: text as is, `null` as absent, any other value (a list, an object) as compact JSON. */
+const messageText = z
+  .unknown()
+  .optional()
+  .transform((v): string | undefined => {
+    if (v === null || v === undefined) return undefined;
+    return typeof v === "string" ? v : JSON.stringify(v);
+  });
+
+/** Message fields of a provider error body: `error` as text or as an object, then the top level; any other form of `error` carries no message. */
+const providerBodySchema = z.object({
+  error: z
+    .union([
+      z.string(),
+      z.object({ message: messageText, detail: messageText }),
+      z.unknown().transform((): undefined => undefined),
+    ])
+    .optional(),
+  message: messageText,
+  detail: messageText,
+});
+
+/** The provider's own explanation in the body of a failed call (`{"error": {"message": …}}`, or a short one-line text), or `""`. */
 export function providerMessage(e: unknown, limit = 220): string {
-  const brut = stripPy(errorBodyText(e, 4000));
-  if (!brut || brut.slice(0, 1) === "<") return "";
-  let message: unknown = "";
-  let donnees: unknown;
+  const body = errorBodyText(e, 4000).trim();
+  if (!body || body.slice(0, 1) === "<") return "";
+  let message = "";
+  let decoded: unknown = null;
   try {
-    donnees = parseJsonPy(brut);
-  } catch {
-    donnees = null;
+    decoded = JSON.parse(body);
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
   }
-  if (estDict(donnees)) {
-    const err = getPy(donnees, "error");
-    if (estDict(err)) {
-      const m = veritePy(getPy(err, "message")) ? getPy(err, "message") : getPy(err, "detail");
-      message = strPy(veritePy(m) ? m : "");
-    } else if (typeof err === "string") message = err;
-    if (!veritePy(message)) {
-      const m = veritePy(getPy(donnees, "message")) ? getPy(donnees, "message") : getPy(donnees, "detail");
-      message = strPy(veritePy(m) ? m : "");
-    }
-  } else if (donnees === null && [...brut].length <= limit && !brut.includes("\n")) message = brut;
-  const propre = splitPy(strPy(message)).join(" ");
-  return propre ? prefixePy(propre, limit) : "";
+  if (estDict(decoded)) {
+    const fields = providerBodySchema.parse(decoded);
+    const err = fields.error;
+    message = typeof err === "string" ? err : err?.message || err?.detail || "";
+    if (!message) message = fields.message || fields.detail || "";
+  } else if (decoded === null && [...body].length <= limit && !body.includes("\n")) message = body;
+  const clean = message
+    .split(/\s+/)
+    .filter((word) => word !== "")
+    .join(" ");
+  return clean ? safeSlice(clean, 0, limit) : "";
 }
 
 /** Famille de panne, pour choisir le message montré à l'utilisateur. */
@@ -219,14 +230,14 @@ function nomType(e: unknown): string {
 }
 
 function texteErreur(e: unknown): string {
-  return e instanceof Error ? e.message : strPy(e);
+  return e instanceof Error ? e.message : String(e);
 }
 
 /** Motif TECHNIQUE (journaux, repli « Détails »), jamais la seule chose montrée. */
 export function llmErrorDetail(e: unknown, attempts: number | null = null): string {
   if (e === null || e === undefined) return "";
-  const parties = [`${nomType(e)}: ${prefixePy(texteErreur(e), 300)}`];
-  const corps = stripPy(errorBodyText(e, 400));
+  const parties = [`${nomType(e)}: ${safeSlice(texteErreur(e), 0, 300)}`];
+  const corps = errorBodyText(e, 400).trim();
   if (corps) parties.push(`réponse serveur : ${corps}`);
   if (attempts) parties.push(`${attempts} tentative(s)`);
   return parties.join(" — ");
@@ -237,19 +248,22 @@ export class ProviderError extends HTTPStatusError {
   override name = "ProviderError";
 }
 
-/** Erreur reçue hors du code HTTP (événement SSE, adaptateur Anthropic) remise dans la forme que la taxonomie lit. */
+/** A provider stream event without its documented shape: the turn fails as for an unexpected error (`KIND_UNKNOWN`). */
+export class ProviderEventError extends Error {
+  override name = "ProviderEventError";
+}
+
+/** A provider error that arrived outside the HTTP status line (stream event, Anthropic adapter), in the shape the failure taxonomy reads. */
 export function providerHttpError(
-  status: unknown,
-  body: unknown,
+  status: number,
+  body: string,
   options: { url?: string; message?: string; headers?: EntetesInit | null } = {},
 ): ProviderError {
   const requete = { method: "POST", url: options.url || "http://llm.invalid/" };
-  const code = intPy(veritePy(status) ? status : 500);
-  const texte = strPy(veritePy(body) ? body : "");
   const entetes = new Headers(options.headers ?? undefined);
   if (!entetes.has("content-type")) entetes.set("content-type", "text/plain; charset=utf-8");
-  const reponse = new ReponseHttp({ statusCode: code, request: requete, text: texte, headers: entetes });
-  return new ProviderError(options.message || `${code}: ${prefixePy(texte, 300)}`, {
+  const reponse = new ReponseHttp({ statusCode: status, request: requete, text: body, headers: entetes });
+  return new ProviderError(options.message || `${status}: ${safeSlice(body, 0, 300)}`, {
     request: requete,
     response: reponse,
   });
@@ -277,164 +291,60 @@ export function backoffDelay(attempt: number, options: { base?: number; cap?: nu
 
 export const RETRY_AFTER_CAP_S = 60.0;
 
-const MOIS = [
-  "jan",
-  "feb",
-  "mar",
-  "apr",
-  "may",
-  "jun",
-  "jul",
-  "aug",
-  "sep",
-  "oct",
-  "nov",
-  "dec",
-  "january",
-  "february",
-  "march",
-  "april",
-  "may",
-  "june",
-  "july",
-  "august",
-  "september",
-  "october",
-  "november",
-  "december",
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MON = `(?<mon>${MONTHS.join("|")})`;
+const CLOCK = String.raw`(?<h>\d{2}):(?<mi>\d{2}):(?<s>\d{2})`;
+const SHORT_DAY = "(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)";
+const LONG_DAY = "(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)";
+/** The three RFC 9110 HTTP-date forms: IMF-fixdate, RFC 850 (two-digit year) and asctime, all GMT. */
+const HTTP_DATES = [
+  new RegExp(String.raw`^${SHORT_DAY}, (?<day>\d{2}) ${MON} (?<year>\d{4}) ${CLOCK} GMT$`),
+  new RegExp(String.raw`^${LONG_DAY}, (?<day>\d{2})-${MON}-(?<year>\d{2}) ${CLOCK} GMT$`),
+  new RegExp(String.raw`^${SHORT_DAY} ${MON} (?<day>[ \d]\d) ${CLOCK} (?<year>\d{4})$`),
 ];
-const JOURS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
-const FUSEAUX: Readonly<Record<string, number>> = {
-  UT: 0,
-  UTC: 0,
-  GMT: 0,
-  Z: 0,
-  AST: -400,
-  ADT: -300,
-  EST: -500,
-  EDT: -400,
-  CST: -600,
-  CDT: -500,
-  MST: -700,
-  MDT: -600,
-  PST: -800,
-  PDT: -700,
-};
 
-function entierOuNull(s: string | number): number | null {
-  try {
-    return intPy(s);
-  } catch (e) {
-    if (e instanceof ErreurPython && e.type === "ValueError") return null;
-    throw e;
+/** Epoch seconds of an RFC 9110 HTTP-date; `null` for any other text or an impossible date (no rollover). */
+export function parseHttpDate(raw: string, nowS: number): number | null {
+  const g = HTTP_DATES.map((re) => re.exec(raw)?.groups).find((x) => x !== undefined);
+  if (!g) return null;
+  let year = Number(g["year"]);
+  if (g["year"]?.length === 2) {
+    year += 2000;
+    if (year > new Date(nowS * 1000).getUTCFullYear() + 50) year -= 100;
   }
+  const month = MONTHS.indexOf(g["mon"] ?? "");
+  const [day, h, mi, s] = [Number(g["day"]), Number(g["h"]), Number(g["mi"]), Number(g["s"])];
+  const monthDays = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  if (day < 1 || day > monthDays || h > 23 || mi > 59 || s > 59) return null;
+  return Date.UTC(year, month, day, h, mi, s) / 1000;
 }
 
-function joursDuMois(annee: number, mois: number): number {
-  if (mois === 2) return (annee % 4 === 0 && annee % 100 !== 0) || annee % 400 === 0 ? 29 : 28;
-  return [4, 6, 9, 11].includes(mois) ? 30 : 31;
+const DECIMAL_SECONDS = /^\+?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/;
+
+/** A header value read as a delay: finite, non-negative decimal text; anything else is no usable header. */
+function headerNumber(text: string): number | null {
+  const trimmed = text.trim();
+  if (!DECIMAL_SECONDS.test(trimmed)) return null;
+  const n = Number(trimmed);
+  return Number.isFinite(n) ? n : null;
 }
 
-/** Heure `hh:mm[:ss]` (ou à points) d'une date RFC 2822 ; `null` si la forme est inconnue. */
-function decouperHeure(tm: string): [string, string, string | number] | null {
-  let parts = tm.split(":");
-  if (parts.length === 2) return [parts[0] ?? "", parts[1] ?? "", "0"];
-  if (parts.length === 3) return [parts[0] ?? "", parts[1] ?? "", parts[2] ?? ""];
-  if (parts.length === 1 && (parts[0] ?? "").includes(".")) {
-    parts = (parts[0] ?? "").split(".");
-    if (parts.length === 2) return [parts[0] ?? "", parts[1] ?? "", 0];
-    if (parts.length === 3) return [parts[0] ?? "", parts[1] ?? "", parts[2] ?? ""];
-  }
-  return null;
-}
-
-/** `email.utils.parsedate_to_datetime(raw).timestamp()` (sans fuseau = UTC) ; `null` là où Python lève. */
-export function parsedateEpoch(raw: string): number | null {
-  if (!raw) return null;
-  let d = splitPy(raw);
-  if (d.length === 0) return null;
-  const premier = d[0] ?? "";
-  if (premier.endsWith(",") || JOURS.includes(premier.toLowerCase())) d.splice(0, 1);
-  else {
-    const i = premier.lastIndexOf(",");
-    if (i >= 0) d[0] = premier.slice(i + 1);
-  }
-  if (d.length === 3) {
-    const morceaux = (d[0] ?? "").split("-");
-    if (morceaux.length === 3) d = [...morceaux, ...d.slice(1)];
-  }
-  if (d.length === 4) {
-    const s = d[3] ?? "";
-    let i = s.indexOf("+");
-    if (i === -1) i = s.indexOf("-");
-    if (i > 0) d.splice(3, 1, s.slice(0, i), s.slice(i));
-    else d.push("");
-  }
-  if (d.length < 5) return null;
-  let [dd = "", mm = "", yy = "", tm = "", tz = ""] = d.slice(0, 5);
-  if (!(dd && mm && yy)) return null;
-  mm = mm.toLowerCase();
-  if (!MOIS.includes(mm)) {
-    [dd, mm] = [mm, dd.toLowerCase()];
-    if (!MOIS.includes(mm)) return null;
-  }
-  let mois = MOIS.indexOf(mm) + 1;
-  if (mois > 12) mois -= 12;
-  if (dd.endsWith(",")) dd = dd.slice(0, -1);
-  if (yy.indexOf(":") > 0) [yy, tm] = [tm, yy];
-  if (yy.endsWith(",")) {
-    yy = yy.slice(0, -1);
-    if (!yy) return null;
-  }
-  if (!isdigitPy([...yy][0] ?? "")) [yy, tz] = [tz, yy];
-  if (tm.endsWith(",")) tm = tm.slice(0, -1);
-  const heure = decouperHeure(tm);
-  if (heure === null) return null;
-  const valeurs = [yy, dd, ...heure].map(entierOuNull);
-  if (valeurs.some((v) => v === null)) return null;
-  const [an = 0, jour = 0, h = 0, mi = 0, se = 0] = valeurs as number[];
-  const annee = an < 100 ? an + (an > 68 ? 1900 : 2000) : an;
-  const zone = tz.toUpperCase();
-  let decalage: number | null = Object.hasOwn(FUSEAUX, zone) ? (FUSEAUX[zone] ?? 0) : entierOuNull(zone);
-  if (!Object.hasOwn(FUSEAUX, zone) && decalage === 0 && zone.startsWith("-")) decalage = null;
-  if (decalage) {
-    const a = Math.abs(decalage);
-    decalage = (decalage < 0 ? -1 : 1) * (Math.floor(a / 100) * 3600 + (a % 100) * 60);
-  }
-  if (annee < 1 || annee > 9999 || mois < 1 || mois > 12 || jour < 1 || jour > joursDuMois(annee, mois))
-    return null;
-  if (h < 0 || h > 23 || mi < 0 || mi > 59 || se < 0 || se > 59) return null;
-  if (decalage !== null && Math.abs(decalage) >= 86400) return null;
-  const utc = new Date(0);
-  utc.setUTCFullYear(annee, mois - 1, jour);
-  utc.setUTCHours(h, mi, se, 0);
-  return utc.getTime() / 1000 - (decalage ?? 0);
-}
-
-/** Délai d'un `Retry-After` (secondes ou date HTTP) ou `retry-after-ms`, borné à `RETRY_AFTER_CAP_S` ; `null` sans en-tête lisible. */
+/** Delay of a `retry-after-ms` or `Retry-After` header (seconds or HTTP date), capped at `RETRY_AFTER_CAP_S`; the first usable header wins, `null` when none is. */
 export function retryAfterSeconds(
   e: unknown,
   maintenant: () => number = () => Date.now() / 1000,
 ): number | null {
   if (!(e instanceof HTTPStatusError)) return null;
-  let brut: string;
-  try {
-    brut = stripPy(e.response.headers.get("retry-after-ms") || "");
-    if (brut) return maxPy(0.0, minPy(RETRY_AFTER_CAP_S, floatPy(brut) / 1000.0));
-    brut = stripPy(e.response.headers.get("retry-after") || "");
-  } catch {
-    return null;
-  }
+  const capped = (seconds: number): number => Math.max(0.0, Math.min(RETRY_AFTER_CAP_S, seconds));
+  const ms = headerNumber(e.response.headers.get("retry-after-ms") ?? "");
+  if (ms !== null) return capped(ms / 1000.0);
+  const brut = (e.response.headers.get("retry-after") ?? "").trim();
+  const delay = headerNumber(brut);
+  if (delay !== null) return capped(delay);
   if (!brut) return null;
-  let secondes: number;
-  try {
-    secondes = floatPy(brut);
-  } catch {
-    const quand = parsedateEpoch(brut);
-    if (quand === null) return null;
-    secondes = quand - maintenant();
-  }
-  return maxPy(0.0, minPy(RETRY_AFTER_CAP_S, secondes));
+  const now = maintenant();
+  const quand = parseHttpDate(brut, now);
+  return quand === null ? null : capped(quand - now);
 }
 
 export type EstAnnule = (() => boolean) | null | undefined;
@@ -463,7 +373,8 @@ async function sondeSante(): Promise<number | null> {
     const client = eng.isBuiltin ? getLlmClient() : getLlmClient(eng.baseRoot);
     const r = await client.get(url, { timeout: 3.0, headers: entetes });
     return r.statusCode;
-  } catch {
+  } catch (e) {
+    warnThrottled("[llm] engine health probe failed", e);
     return null;
   }
 }

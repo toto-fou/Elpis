@@ -4,7 +4,7 @@ import { nomCanonique } from "@elpis/auth";
 import type { IssueImportAx, LigneAx, ResultatImportAx } from "@elpis/contracts";
 import { hasTable, supprimerSansTrace } from "@elpis/db";
 import type { Base } from "@elpis/db";
-import { cleFernetPresente, decryptStrict, estJetonFernet, InvalidToken } from "@elpis/securite";
+import { cleFernetPresente, decryptStrict, estJetonFernet, InvalidToken } from "@elpis/security";
 
 import { ErreurSecret } from "./erreurs";
 import { normaliserPortee, origines, validerIdentifiant } from "./portee";
@@ -19,7 +19,8 @@ export function origineDeCle(site: string): string | null {
   if (!site.includes("://")) return null;
   try {
     return origines(normaliserPortee("http-auth", { origins: [site] }))[0] ?? null;
-  } catch {
+  } catch (e) {
+    if (!(e instanceof ErreurSecret)) throw e;
     return null;
   }
 }
@@ -77,7 +78,8 @@ async function importerPourCompte(
     let identifiant: string | null;
     try {
       identifiant = validerIdentifiant(l.username);
-    } catch {
+    } catch (e) {
+      if (!(e instanceof ErreurSecret)) throw e;
       results.push(issue(l.site, "skipped", "invalid_username"));
       continue;
     }

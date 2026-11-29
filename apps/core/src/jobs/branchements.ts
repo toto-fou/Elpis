@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/jobs/branchements.ts — tâches de fond posées dans main : ports du tour, de la boucle, des conversations et des sous-agents en fond, réveilleur démarré et arrêté avec le process. */
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
 
-import { installerJobsBoucle } from "../boucle/ports";
-import { installerCrochetsConversations } from "../chats/stockage";
-import { installerJobsActifs } from "../contexte/ports";
+import { installerJobsBoucle } from "../loop/ports";
+import { installerCrochetsConversations } from "../chat/stockage";
+import { installerJobsActifs } from "../context/ports";
 import type { CycleDeVie } from "../cycle";
-import { annulerEnFond } from "../outils/integres/task/fond";
-import { installerTachesFond } from "../outils/ports";
-import { installerJobsTour } from "../tour/ports-jobs";
+import { annulerEnFond } from "../tools/builtin/task/fond";
+import { installerTachesFond } from "../tools/ports";
+import { installerJobsTour } from "../turn/ports-jobs";
 import { hoteJobsParDefaut } from "./hote";
 import type { PortHoteJobs } from "./hote";
 import { chatsAvecJobActif } from "./magasin";

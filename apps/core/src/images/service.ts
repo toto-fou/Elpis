@@ -2,20 +2,21 @@
 /** apps/core/src/images/service.ts — orchestration : moteur configuré, capacités en cache, validation, créneaux de la file commune, génération, magasin. */
 import { createHash } from "node:crypto";
 
-import { arrondiEntierPy, arrondiPy, ErreurPython, floatPy, stripPy, strPy, veritePy } from "@elpis/commun";
+import { warnThrottled, safeSlice, fixedText, integerFromText, decimalFromText } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import { prepareSource } from "@elpis/images";
+import type { Dict } from "@elpis/common";
 
 import { base as baseApp } from "../base";
 import { journal } from "../journal";
-import { LLMCircuitOpen, LLMQueueAborted } from "../llm/ordonnanceur";
-import type { Priorite, Slot } from "../llm/ordonnanceur";
-import { entierPy, estDict, lire, longueurPy, prefixePy } from "../python";
-import type { Dict } from "../python";
+import { LLMCircuitOpen, LLMQueueAborted } from "../llm/scheduler";
+import type { Priorite, Slot } from "../llm/scheduler";
 import { HINT_ADMIN, HORLOGES_SYSTEME, ImageError, imageRequest, QUEUE_MAX_S } from "./base";
 import type { Horloges, ImageProvider, ImageRequest, ImageResult, InfoProgres, SuiviProgres } from "./base";
 import { cleImages } from "./cle";
 import { effectiveMaxN, features, parseSize, roundStep } from "./config";
+import type { ConfigImage, EngineConfig } from "./config";
+import { readEngineLimits } from "./engine-reply-schema";
 import { recentTimings, saveImages } from "./magasin";
 import type { RefImage } from "./magasin";
 import { OpenAIProvider } from "./openai";
@@ -37,38 +38,31 @@ const MODELE_FILE = "image";
 const sec = (): number => performance.now() / 1000;
 
 /** Client du moteur configuré, avec la clé que porte `cfg` (`api_key` : formulaire de la console, ou clé du coffre posée par `avecCle`). */
-export function getProvider(cfg: Readonly<Dict>, horloges?: Horloges): ImageProvider {
-  const key = strPy(cfg["api_key"] ?? "");
+export function getProvider(cfg: Readonly<EngineConfig>, horloges?: Horloges): ImageProvider {
   const commun = {
-    timeoutSec: entierPy(Object.hasOwn(cfg, "timeout_sec") ? cfg["timeout_sec"] : 180),
-    verify: veritePy(Object.hasOwn(cfg, "verify") ? cfg["verify"] : true),
-    caPem: strPy(cfg["ca_pem"] ?? ""),
-    apiKey: key,
+    timeoutSec: cfg.timeout_sec,
+    verify: cfg.verify,
+    caPem: cfg.ca_pem,
+    apiKey: cfg.api_key ?? "",
     ...(horloges === undefined ? {} : { horloges }),
   };
-  const url = strPy(cfg["url"] ?? "");
-  if (cfg["provider"] === "openai")
-    return new OpenAIProvider(url, { model: strPy(cfg["model"] ?? ""), ...commun });
-  return new SdcppProvider(url, commun);
+  if (cfg.provider === "openai") return new OpenAIProvider(cfg.url, { model: cfg.model, ...commun });
+  return new SdcppProvider(cfg.url, commun);
 }
 
 /** `cfg` complétée de la clé du coffre pour son adresse, sauf clé déjà donnée (formulaire de la console). */
-async function avecCle(cfg: Readonly<Dict>): Promise<Readonly<Dict>> {
-  return Object.hasOwn(cfg, "api_key") ? cfg : { ...cfg, api_key: await cleImages(cfg) };
+async function avecCle(cfg: Readonly<EngineConfig>): Promise<Readonly<EngineConfig>> {
+  return cfg.api_key !== undefined ? cfg : { ...cfg, api_key: await cleImages(cfg) };
 }
 
-function cleCapacites(cfg: Readonly<Dict>): string {
-  const ca = createHash("sha256")
-    .update(strPy(veritePy(cfg["ca_pem"]) ? cfg["ca_pem"] : ""), "utf-8")
-    .digest("hex")
-    .slice(0, 12);
-  const verify = Object.hasOwn(cfg, "verify") ? cfg["verify"] : true;
-  return JSON.stringify([strPy(cfg["url"] ?? ""), strPy(cfg["provider"] ?? ""), strPy(verify), ca]);
+function cleCapacites(cfg: Readonly<EngineConfig>): string {
+  const ca = createHash("sha256").update(cfg.ca_pem, "utf-8").digest("hex").slice(0, 12);
+  return JSON.stringify([cfg.url, cfg.provider, String(cfg.verify), ca]);
 }
 
 /** Capacités de sd-server gardées 60 s (un échec de connexion 10 s) ; `{}` pour un service OpenAI ou une réponse inattendue. */
-export async function capabilities(cfg: Readonly<Dict>, signal?: AbortSignal): Promise<Dict> {
-  if (cfg["provider"] !== "sdcpp") return {};
+export async function capabilities(cfg: Readonly<EngineConfig>, signal?: AbortSignal): Promise<Dict> {
+  if (cfg.provider !== "sdcpp") return {};
   const k = cleCapacites(cfg);
   const maintenant = sec();
   const connu = capsCache.get(k);
@@ -101,74 +95,65 @@ export function forgetCapabilities(): void {
   capsCache.clear();
 }
 
-/** `_int(v, défaut)` : `int()` ; TypeError et ValueError donnent le défaut, OverflowError remonte. */
+/** An integer option written as a number or as number text; anything else gives `defaut`. */
 function entierOu(v: unknown, defaut: number): number {
-  try {
-    return entierPy(v);
-  } catch (e) {
-    if (e instanceof ErreurPython && e.type === "OverflowError") throw e;
-    return defaut;
-  }
+  const n =
+    typeof v === "number"
+      ? v
+      : typeof v === "string"
+        ? integerFromText(v, { zeroFraction: true })
+        : undefined;
+  return n !== undefined && Number.isSafeInteger(n) ? n : defaut;
 }
 
 const refus = (message: string): ImageError => new ImageError(message, { code: "invalid", status: 400 });
 
 /** Valide la demande (`ImageError` invalid, 400) ; les options que le moteur ne comprend pas sont ignorées. */
 export async function buildRequest(
-  cfg: Readonly<Dict>,
+  cfg: Readonly<EngineConfig>,
   prompt: unknown,
   opts: Readonly<Dict>,
   caps: Readonly<Dict> | null = null,
   source: Uint8Array | null = null,
 ): Promise<ImageRequest> {
-  const texte = stripPy(strPy(veritePy(prompt) ? prompt : ""));
+  const texte = (typeof prompt === "string" ? prompt : "").trim();
   if (!texte) throw refus("Décrivez l'image à générer.");
-  if (longueurPy(texte) > PROMPT_MAX)
-    throw refus(`Description trop longue (${PROMPT_MAX} caractères au plus).`);
-  const cote = veritePy(cfg["default_side"]) ? cfg["default_side"] : 1024;
-  const wh = parseSize(veritePy(opts["size"]) ? opts["size"] : `${strPy(cote)}x${strPy(cote)}`);
+  if (texte.length > PROMPT_MAX) throw refus(`Description trop longue (${PROMPT_MAX} caractères au plus).`);
+  const cote = cfg.default_side;
+  const wh = parseSize(
+    typeof opts["size"] === "string" && opts["size"] !== "" ? opts["size"] : `${cote}x${cote}`,
+  );
   if (wh === null) throw refus("Format d'image invalide.");
   let [w, h] = wh;
-  if (cfg["size_policy"] === "fixed") {
-    const tailles = veritePy(cfg["sizes"]) ? (cfg["sizes"] as unknown[]) : [];
-    if (!tailles.includes(`${w}x${h}`))
-      throw refus("Taille non proposée par ce moteur : " + tailles.map((t) => strPy(t)).join(", ") + ".");
+  if (cfg.size_policy === "fixed") {
+    if (!cfg.sizes.includes(`${w}x${h}`))
+      throw refus("Taille non proposée par ce moteur : " + cfg.sizes.join(", ") + ".");
   } else {
     [w, h] = [roundStep(w), roundStep(h)];
-    const maxSide = entierPy(veritePy(cfg["max_side"]) ? cfg["max_side"] : 2048);
+    const maxSide = cfg.max_side;
     if (Math.max(w, h) > maxSide) throw refus(`Image trop grande : ${maxSide} px au plus par côté.`);
   }
-  const brut = caps === null ? undefined : lire(caps, "limits");
-  const limites: unknown = veritePy(brut) ? brut : {};
-  const limite = (cle: string): unknown => {
-    if (!estDict(limites)) throw new ErreurPython("AttributeError", "'list' object has no attribute 'get'");
-    return lire(limites, cle) ?? null;
-  };
-  for (const [cle, val, label] of [
-    ["width", w, "Largeur"],
-    ["height", h, "Hauteur"],
+  const limites = readEngineLimits(caps);
+  for (const [val, bas, haut, label] of [
+    [w, limites.min_width, limites.max_width, "Largeur"],
+    [h, limites.min_height, limites.max_height, "Hauteur"],
   ] as const) {
-    const [bas, haut] = [entierOu(limite(`min_${cle}`), 0), entierOu(limite(`max_${cle}`), 0)];
     if ((bas && val < bas) || (haut && val > haut))
       throw refus(`${label} ${val} hors des limites du moteur (${bas}–${haut}).`);
   }
   const n = entierOu(opts["n"] ?? null, 1);
   let maxN = effectiveMaxN(cfg);
-  const lot = entierOu(limite("max_batch_count"), 0);
+  const lot = limites.max_batch_count;
   if (lot) maxN = Math.min(maxN, lot);
   if (!(1 <= n && n <= maxN)) throw refus(`Nombre d'images entre 1 et ${maxN}.`);
   const req = imageRequest({ prompt: texte, width: w, height: h, n });
   const traits = features(cfg);
   if (source !== null && source.length > 0) {
     req.initImage = await prepareSource(source, w, h);
-    req.editMode = strPy(veritePy(cfg["edit_mode"]) ? cfg["edit_mode"] : "init");
+    req.editMode = cfg.edit_mode;
     const force = opts["strength"];
-    let st: number;
-    try {
-      st = force !== null && force !== undefined ? floatPy(force) : 0.0;
-    } catch {
-      st = 0.0;
-    }
+    const st =
+      typeof force === "number" ? force : typeof force === "string" ? (decimalFromText(force) ?? 0.0) : 0.0;
     req.strength = 0.05 <= st && st <= 1.0 ? st : 0.75;
   }
   if (traits.seed) {
@@ -177,7 +162,7 @@ export async function buildRequest(
   }
   if (traits.negative) {
     const negatif = opts["negative_prompt"];
-    req.negativePrompt = prefixePy(stripPy(strPy(veritePy(negatif) ? negatif : "")), NEGATIVE_MAX);
+    req.negativePrompt = safeSlice((typeof negatif === "string" ? negatif : "").trim(), 0, NEGATIVE_MAX);
   }
   if (traits.steps) {
     const etapes = entierOu(opts["steps"] ?? null, 0);
@@ -245,7 +230,9 @@ export async function prendreCreneau(
     let pris = false;
     attente.then(
       () => (pris = true),
-      () => undefined,
+      (e: unknown) => {
+        if (!(e instanceof LLMQueueAborted)) warnThrottled("[images] queue slot wait failed", e);
+      },
     );
     await new Promise<void>((ok) => setImmediate(ok));
     if (!pris) await onWait();
@@ -255,7 +242,10 @@ export async function prendreCreneau(
       controleur.abort();
       attente.then(
         (s) => s.release(),
-        () => undefined,
+        (e2: unknown) => {
+          if (e2 !== e && !(e2 instanceof LLMQueueAborted))
+            warnThrottled("[images] queue slot release failed", e2);
+        },
       );
     }
     if (e instanceof LLMQueueAborted)
@@ -275,16 +265,15 @@ export type OptionsGeneration = { etaS?: number | null; priorite?: Priorite; hor
 
 /** Génère `req.n` images ; un service OpenAI passe par la file commune (sd-server tient sa propre file et en publie la position). */
 export async function runGeneration(
-  cfg: Readonly<Dict>,
+  cfg: Readonly<EngineConfig>,
   req: ImageRequest,
   onProgress: SuiviProgres,
   signal?: AbortSignal,
   options: OptionsGeneration = {},
 ): Promise<ImageResult[]> {
   const provider = getProvider(await avecCle(cfg), options.horloges);
-  if (cfg["provider"] !== "openai") return provider.generate(req, onProgress, signal);
-  const cap = Object.hasOwn(cfg, "max_concurrent") ? entierPy(cfg["max_concurrent"]) : 1;
-  const creneau = await prendreCreneau(strPy(cfg["url"] ?? ""), cap, options.priorite ?? "high", signal, () =>
+  if (cfg.provider !== "openai") return provider.generate(req, onProgress, signal);
+  const creneau = await prendreCreneau(cfg.url, cfg.max_concurrent, options.priorite ?? "high", signal, () =>
     onProgress("waiting", null),
   );
   const t0 = sec();
@@ -292,9 +281,8 @@ export async function runGeneration(
     return await provider.generate(req, onProgress, signal);
   } catch (e) {
     if (e instanceof ImageError && e.code === "cancelled") {
-      const reste = (veritePy(options.etaS) ? (options.etaS as number) : 30.0) - (sec() - t0);
-      const plafond = floatPy(veritePy(cfg["timeout_sec"]) ? cfg["timeout_sec"] : 180);
-      creneau.rendreApres(Math.min(Math.max(0.0, reste), plafond));
+      const reste = (options.etaS ? options.etaS : 30.0) - (sec() - t0);
+      creneau.rendreApres(Math.min(Math.max(0.0, reste), cfg.timeout_sec));
     }
     throw e;
   } finally {
@@ -351,17 +339,15 @@ export class ProgressTracker {
     this.etaS = etaS;
   }
 
-  update(state: string, qp: unknown = null, info: InfoProgres | Dict | null = null): void {
-    const i: Dict = (veritePy(info) ? info : {}) as Dict;
+  update(state: string, qp: unknown = null, info: InfoProgres | null = null): void {
     [this.state, this.qp] = [state, qp];
     if (state === "generating" && this.genT0 === null) {
-      const started = i["started_at"];
-      const lag = veritePy(started) ? Math.max(0.0, this.horloges.murale() - floatPy(started)) : 0.0;
+      const started = info?.started_at;
+      const lag = started ? Math.max(0.0, this.horloges.murale() - started) : 0.0;
       this.genT0 = this.horloges.monotone() - Math.min(lag, this.horloges.monotone() - this.t0);
     }
-    const pct = i["pct"];
-    if (typeof pct === "number" || typeof pct === "boolean") this.pctReal = floatPy(pct);
-    if (veritePy(i["preview"])) this.preview = i["preview"] as string;
+    if (info?.pct !== undefined) this.pctReal = info.pct;
+    if (info?.preview) this.preview = info.preview;
   }
 
   /** Événement `image_progress` ; l'aperçu n'est envoyé qu'une fois par nouvelle image (il pèse). */
@@ -371,7 +357,7 @@ export class ProgressTracker {
       state: this.state,
       queue_position: this.qp,
       elapsed_s: Math.trunc(this.horloges.monotone() - this.t0),
-      eta_s: this.etaS ? arrondiEntierPy(this.etaS) : null,
+      eta_s: this.etaS ? Number(fixedText(this.etaS, 0)) : null,
       pct: this.pctReal !== null ? Math.trunc(this.pctReal) : null,
       pct_real: this.pctReal !== null,
       width: this.w,
@@ -392,10 +378,9 @@ export class ProgressTracker {
 }
 
 /** Nom du modèle : celui que sd-server annonce, sinon celui de la configuration. */
-export function modelName(cfg: Readonly<Dict>, caps: Readonly<Dict> | null): string {
-  const annonce = caps === null ? undefined : caps["model"];
-  if (veritePy(annonce)) return strPy(annonce);
-  return strPy(veritePy(cfg["model"]) ? cfg["model"] : "");
+export function modelName(cfg: Readonly<Pick<ConfigImage, "model">>, caps: Readonly<Dict> | null): string {
+  const annonce = caps?.["model"];
+  return typeof annonce === "string" && annonce !== "" ? annonce : cfg.model;
 }
 
 export type OptionsStockage = {
@@ -413,7 +398,7 @@ export type OptionsStockage = {
 
 /** Génère puis range les images du compte (même moteur, même magasin, même rétention pour le tour « Images » et l'outil) ; l'écriture finit même après un Stop. */
 export async function generateAndStore(
-  cfg: Readonly<Dict>,
+  cfg: Readonly<EngineConfig>,
   req: ImageRequest,
   o: OptionsStockage,
 ): Promise<{ refs: RefImage[]; meta: Dict }> {
@@ -429,16 +414,16 @@ export async function generateAndStore(
     ...(o.priorite === undefined ? {} : { priorite: o.priorite }),
   });
   const gs = o.tracker.genSeconds();
-  const duree = gs && gs > 0.2 ? arrondiPy(gs, 2) : null;
+  const duree = gs && gs > 0.2 ? Number(fixedText(gs, 2)) : null;
   const params: Dict = {
     size: `${req.width}x${req.height}`,
-    provider: cfg["provider"],
+    provider: cfg.provider,
     negative_prompt: req.negativePrompt,
     steps: req.steps,
     edit: req.initImage !== null && req.initImage.length > 0,
   };
-  if (veritePy(o.extra)) Object.assign(params, { ...o.extra });
-  const keep = entierPy(cfg["keep_per_user"]);
+  if (o.extra) Object.assign(params, { ...o.extra });
+  const keep = cfg.keep_per_user;
   const refs = await saveImages(base, o.userId, o.chatId, o.prompt, {
     model,
     params,
@@ -448,6 +433,6 @@ export async function generateAndStore(
     durationS: duree,
   });
   const meta: Dict = { model };
-  if (duree !== null) meta["duration_s"] = arrondiPy(duree, 1);
+  if (duree !== null) meta["duration_s"] = Number(fixedText(duree, 1));
   return { refs, meta };
 }

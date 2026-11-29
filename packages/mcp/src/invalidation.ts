@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: MIT
 /** packages/mcp/src/invalidation.ts — registre de rappels d'invalidation des caches MCP du process (réglages d'un compte, rechargement du manifeste). */
-import { pyJsonDumps, strPy, veritePy } from "@elpis/commun";
+import { isDeepStrictEqual } from "node:util";
+
+import type { ConfigMcp } from "./manifeste";
 
 import { oublierManifeste } from "./manifeste";
-import { estDict } from "./outils";
-import type { Dict } from "./outils";
 import type { PoolMcp } from "./pool";
 import { deConfiance, journalDe, marquerConfiance } from "./ports";
 
 /** `reglages` : configs résolues (secrets du coffre compris) des serveurs perso d'un compte avant et après sauvegarde ; `partage` : serveur de la bibliothèque écrit (config résolue d'avant, `null` à la création) ; `manifeste` : `mcp.json` relu par l'administration. */
 export type EvenementMcp =
-  | { type: "reglages"; avant: unknown[]; apres: unknown[] }
-  | { type: "partage"; avant: Dict | null }
+  | { type: "reglages"; avant: ConfigMcp[]; apres: ConfigMcp[] }
+  | { type: "partage"; avant: ConfigMcp | null }
   | { type: "manifeste" };
 
 export type RappelInvalidation = (e: EvenementMcp) => void | Promise<void>;
@@ -33,23 +33,23 @@ export async function invaliderMcp(e: EvenementMcp): Promise<void> {
     try {
       await rappel(e);
     } catch (err) {
-      log().warn(`Erreur invalidation pool: ${err instanceof Error ? err.message : strPy(err)}`);
+      log().warn(`Erreur invalidation pool: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
 }
 
-function parId(liste: unknown[]): Map<string, Dict> {
-  const out = new Map<string, Dict>();
-  for (const s of liste) if (estDict(s) && veritePy(s["id"])) out.set(strPy(s["id"]), s);
+/** Configs keyed by their `id` (a non-empty text or a non-zero whole number); a config without one is left out. */
+function parId(liste: readonly ConfigMcp[]): Map<string, ConfigMcp> {
+  const out = new Map<string, ConfigMcp>();
+  for (const s of liste) {
+    const id = s.id;
+    if ((typeof id === "string" && id !== "") || (typeof id === "number" && id !== 0)) out.set(String(id), s);
+  }
   return out;
 }
 
-function canonique(v: unknown): string {
-  return pyJsonDumps(v ?? null, { sortKeys: true });
-}
-
 /** Ferme la connexion de la config sous ses deux clés de pool : de confiance et gardée. */
-async function invaliderVariantes(pool: PoolMcp, cfg: Dict): Promise<void> {
+async function invaliderVariantes(pool: PoolMcp, cfg: ConfigMcp): Promise<void> {
   await pool.invalidate(cfg);
   await pool.invalidate(deConfiance(cfg) ? { ...cfg } : marquerConfiance({ ...cfg }));
 }
@@ -57,10 +57,10 @@ async function invaliderVariantes(pool: PoolMcp, cfg: Dict): Promise<void> {
 /** Invalidation ciblée des serveurs perso modifiés, secret compris (ancienne et nouvelle clé) : configs résolues d'avant et d'après ; recyclage large si l'une n'a pas d'id. */
 export async function invaliderServeursPerso(
   pool: PoolMcp,
-  avant: unknown[],
-  apres: unknown[],
+  avant: readonly ConfigMcp[],
+  apres: readonly ConfigMcp[],
 ): Promise<void> {
-  if (canonique(avant) === canonique(apres)) return;
+  if (isDeepStrictEqual(avant, apres)) return;
   const anciens = parId(avant);
   const nouveaux = parId(apres);
   if (anciens.size !== avant.length || nouveaux.size !== apres.length) {
@@ -69,7 +69,7 @@ export async function invaliderServeursPerso(
     return;
   }
   const touches = [...new Set([...anciens.keys(), ...nouveaux.keys()])].filter(
-    (sid) => canonique(anciens.get(sid)) !== canonique(nouveaux.get(sid)),
+    (sid) => !isDeepStrictEqual(anciens.get(sid), nouveaux.get(sid)),
   );
   let fermees = 0;
   for (const sid of touches) {

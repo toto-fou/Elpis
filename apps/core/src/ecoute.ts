@@ -2,8 +2,8 @@
 /** apps/core/src/ecoute.ts — adresse d'écoute d'un process du core. */
 import { existsSync, readFileSync } from "node:fs";
 
-import { stripPy, strPy, veritePy } from "@elpis/commun";
-import { parseJsonPy } from "@elpis/config";
+import { parseJsonNonFinite, trimWhiteSpace } from "@elpis/common";
+import { configFileOf } from "@elpis/config";
 
 import type { Journal } from "./journal";
 import type { ModeApp } from "./mode";
@@ -13,25 +13,27 @@ const PORTS: Readonly<Record<ModeApp, number>> = { main: 8001, admin: 8002 };
 /** Règle de `_bind_host.host_for` : HTTPS → boucle locale ; `listen` absent → 0.0.0.0 ; « lan » → 0.0.0.0, sinon boucle locale. */
 export function hotePourConfig(cfg: Record<string, unknown>): string {
   const brut = cfg["security"];
-  const securite = veritePy(brut) ? brut : {};
+  const securite = brut ?? {};
   if (securite === null || typeof securite !== "object" || Array.isArray(securite)) {
     throw new TypeError("section security illisible");
   }
   const s = securite as Record<string, unknown>;
-  const https = veritePy(s["https"]) ? s["https"] : {};
+  const https = s["https"] ?? {};
   if (https === null || typeof https !== "object" || Array.isArray(https))
     throw new TypeError("section https illisible");
-  if (veritePy((https as Record<string, unknown>)["enabled"] ?? false)) return "127.0.0.1";
+  if (configFileOf({ security: { https } }).security.https.enabled) return "127.0.0.1";
   const listen = s["listen"];
   if (listen === undefined || listen === null) return "0.0.0.0";
-  return stripPy(strPy(listen)).toLowerCase() === "lan" ? "0.0.0.0" : "127.0.0.1";
+  return typeof listen === "string" && trimWhiteSpace(listen).toLowerCase() === "lan"
+    ? "0.0.0.0"
+    : "127.0.0.1";
 }
 
 /** Hôte par défaut selon `config.json` : absent ou illisible → boucle locale (prudence), `BIND` reste le recours. */
 export function hoteParDefaut(cheminConfig: string, journal?: Journal): string {
   if (!existsSync(cheminConfig)) return "127.0.0.1";
   try {
-    const cfg = parseJsonPy(readFileSync(cheminConfig, "utf-8"));
+    const cfg = parseJsonNonFinite(readFileSync(cheminConfig, "utf-8"));
     if (cfg === null || typeof cfg !== "object" || Array.isArray(cfg))
       throw new TypeError("config.json n'est pas un objet");
     return hotePourConfig(cfg as Record<string, unknown>);

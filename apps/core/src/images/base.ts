@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/images/base.ts — types communs aux moteurs d'images : erreur à code stable, demande, résultat, base64 et signatures. */
-import { strPy, veritePy } from "@elpis/commun";
 import { dimensionsImage, IMAGE_FORMATS, ImageError, sniffMime } from "@elpis/images";
 import type { Dimensions } from "@elpis/images";
-
-import type { Dict } from "../python";
+import type { Dict } from "@elpis/common";
 
 export { IMAGE_FORMATS, ImageError, sniffMime };
 export type { OptionsErreurImage } from "@elpis/images";
@@ -57,13 +55,22 @@ export type InfoProgres = { started_at?: number; pct?: number; preview?: string 
 /** `on_progress(state, queue_position, info)`. */
 export type SuiviProgres = (state: string, queuePosition?: unknown, info?: InfoProgres | null) => unknown;
 
+/** What an engine announces: model, mode, limits and defaults as the service sent them (`models`: the list of an OpenAI service). */
+export type ImageCapabilities = {
+  model: string;
+  mode: string;
+  limits: Dict;
+  defaults: Dict;
+  models?: string[];
+};
+
 export interface ModeleImage {
   id: string;
   label: string;
 }
 
 export interface ImageProvider {
-  capabilities(signal?: AbortSignal): Promise<Dict>;
+  capabilities(signal?: AbortSignal): Promise<ImageCapabilities>;
   listModels(signal?: AbortSignal): Promise<ModeleImage[]>;
   generate(req: ImageRequest, onProgress: SuiviProgres, signal?: AbortSignal): Promise<ImageResult[]>;
 }
@@ -110,19 +117,24 @@ function a2bBase64(s: string): Uint8Array {
   return Buffer.from(utiles, "base64");
 }
 
+/** The error of an image the engine sent in a form that cannot be read. */
+export function unreadableImage(detail: string, cause?: unknown): ImageError {
+  return new ImageError("Image illisible renvoyée par le moteur.", {
+    code: "engine",
+    detail,
+    ...(cause === undefined ? {} : { cause }),
+  });
+}
+
 /** Base64 brut ou data URL → octets ; `ImageError` (engine) si illisible ou non ASCII. */
-export function decodeB64(value: unknown): Uint8Array {
-  let s = strPy(veritePy(value) ? value : "");
+export function decodeB64(value: string): Uint8Array {
+  let s = value;
   if (s.startsWith("data:") && s.includes(",")) s = s.slice(s.indexOf(",") + 1);
   try {
     if (NON_ASCII.test(s)) throw new Error("string argument should contain only ASCII characters");
     return a2bBase64(s);
   } catch (e) {
-    throw new ImageError("Image illisible renvoyée par le moteur.", {
-      code: "engine",
-      detail: e instanceof Error ? e.message : String(e),
-      cause: e,
-    });
+    throw unreadableImage(e instanceof Error ? e.message : String(e), e);
   }
 }
 
@@ -133,7 +145,7 @@ export function imageDims(data: Uint8Array, fallback: Dimensions): Dimensions {
 
 /** Base64 (ou octets) d'un moteur → résultat vérifié (signature d'image exigée). */
 export function toResult(
-  raw: unknown,
+  raw: Uint8Array | string,
   fallback: Dimensions,
   options: { seed?: number | null; revisedPrompt?: string } = {},
 ): ImageResult {

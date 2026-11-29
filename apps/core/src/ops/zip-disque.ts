@@ -5,15 +5,14 @@ import type { FileHandle } from "node:fs/promises";
 import { crc32, createDeflateRaw, inflateRawSync } from "node:zlib";
 
 import {
+  bestEffort,
   decoderNom,
-  ErreurPython,
   ErreurZip,
   finArchive,
   membresDuRepertoire,
   NOMS_COMPRESSION,
-  reprPy,
-} from "@elpis/commun";
-import type { DateHeureZip, MembreZip } from "@elpis/commun";
+} from "@elpis/common";
+import type { DateHeureZip, MembreZip } from "@elpis/common";
 
 export const ZIP64_LIMIT = 2 ** 31 - 1;
 export const ZIP_FILECOUNT_LIMIT = 2 ** 16 - 1;
@@ -53,7 +52,7 @@ interface Ecrit {
 
 function dos(d: DateHeureZip): [number, number] {
   const [an, mois, jour, heure, minute, seconde] = d;
-  if (an < 1980) throw new ErreurPython("ValueError", "ZIP does not support timestamps before 1980");
+  if (an < 1980) throw new Error("ZIP does not support timestamps before 1980");
   if (an > 2107) throw new Error("'H' format requires 0 <= number <= 65535");
   return [(heure << 11) | (minute << 5) | Math.floor(seconde / 2), ((an - 1980) << 9) | (mois << 5) | jour];
 }
@@ -169,7 +168,8 @@ export class EcrivainZip {
     await this.ecrire(enTeteLocal(e, zip64), e.decalage);
     this.ecrits.push(e);
     this.noms.push(nomTexte);
-    if (echec !== null) throw echec;
+    if (echec !== null)
+      throw echec instanceof Error ? echec : new Error("source stream failed", { cause: echec });
     return e.taille;
   }
 
@@ -263,7 +263,7 @@ export class EcrivainZip {
 
   /** Abandon sans fin d'archive (l'appelant supprime le fichier). */
   async abandonner(): Promise<void> {
-    await this.fichier.close().catch(() => undefined);
+    await bestEffort("[backup] close abandoned archive", () => this.fichier.close());
   }
 }
 
@@ -299,7 +299,7 @@ export class LecteurZip {
   async lireNom(nom: string): Promise<Buffer> {
     const m = this.parNom.get(nom);
     if (m === undefined)
-      throw new ErreurZip("KeyError", `There is no item named ${reprPy(nom)} in the archive`);
+      throw new ErreurZip("KeyError", `There is no item named ${JSON.stringify(nom)} in the archive`);
     return this.lire(m);
   }
 
@@ -340,14 +340,20 @@ export class LecteurZip {
     if (m.drapeaux & 0x20) throw new ErreurZip("NotImplementedError", "compressed patched data (flag bit 5)");
     if (m.drapeaux & 0x40) throw new ErreurZip("NotImplementedError", "strong encryption (flag bit 6)");
     if (decoderNom(brut, (tete.readUInt16LE(6) & 0x800) !== 0) !== m.nomOrigine)
-      throw new ErreurZip("BadZipFile", `File name in directory ${reprPy(m.nomOrigine)} and header differ.`);
+      throw new ErreurZip(
+        "BadZipFile",
+        `File name in directory ${JSON.stringify(m.nomOrigine)} and header differ.`,
+      );
     const position = h + 30 + ln + lx;
     if (position + m.tailleCompressee > m.finDecalage && m.finDecalage !== m.decalage)
-      throw new ErreurZip("BadZipFile", `Overlapped entries: ${reprPy(m.nomOrigine)} (possible zip bomb)`);
+      throw new ErreurZip(
+        "BadZipFile",
+        `Overlapped entries: ${JSON.stringify(m.nomOrigine)} (possible zip bomb)`,
+      );
     if (m.drapeaux & 0x1)
       throw new ErreurZip(
         "RuntimeError",
-        `File ${reprPy(m.nom)} is encrypted, password required for extraction`,
+        `File ${JSON.stringify(m.nom)} is encrypted, password required for extraction`,
       );
     if (m.methode !== 0 && m.methode !== 8) {
       if (m.methode === 12 || m.methode === 14)
@@ -371,11 +377,14 @@ export class LecteurZip {
       try {
         donnees = inflateRawSync(compresse, { maxOutputLength: Math.max(1, m.taille) }).subarray(0, m.taille);
       } catch (e) {
-        throw new ErreurZip("BadZipFile", `Bad CRC-32 for file ${reprPy(m.nom)} (${(e as Error).message})`);
+        throw new ErreurZip(
+          "BadZipFile",
+          `Bad CRC-32 for file ${JSON.stringify(m.nom)} (${(e as Error).message})`,
+        );
       }
     }
     if (crc32(donnees) >>> 0 !== m.crc)
-      throw new ErreurZip("BadZipFile", `Bad CRC-32 for file ${reprPy(m.nom)}`);
+      throw new ErreurZip("BadZipFile", `Bad CRC-32 for file ${JSON.stringify(m.nom)}`);
     return Buffer.from(donnees);
   }
 

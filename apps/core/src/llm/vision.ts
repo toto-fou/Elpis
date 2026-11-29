@@ -2,13 +2,13 @@
 /** apps/core/src/llm/vision.ts — capacité vision d'un modèle (entrée `/v1/models` ou sonde de la cible) et dernière capture par chat. */
 import { readFile } from "node:fs/promises";
 
-import { strPy } from "@elpis/commun";
+import { estDict } from "@elpis/common";
 import { dimensionsImage } from "@elpis/images";
 
 import { journal } from "../journal";
-import { estDict } from "../python";
-import type { Dict } from "../python";
 import { ClientHttp, delais } from "./client-http";
+import { metaHasProjector, parseModelList } from "./engine-replies-schema";
+import type { ModelEntry } from "./engine-replies-schema";
 import {
   LAST_SCREENSHOT,
   VISION_CAPABILITY_CACHE,
@@ -16,43 +16,33 @@ import {
   VISION_MAX_WIDTH,
   VISION_MODEL_PATTERNS,
 } from "./constantes";
-import { getPy, inPy, iterExige } from "./dict-py";
 import { builtinEngine, currentEngine } from "./moteurs";
 import type { EngineRef } from "./moteurs";
 import { images } from "./ports";
 
 const log = journal("vision");
 
-function vrai(v: unknown): boolean {
-  if (v === null || v === undefined || v === false || v === 0 || v === "") return false;
-  if (Array.isArray(v)) return v.length > 0;
-  return estDict(v) ? Object.keys(v).length > 0 : true;
-}
-
-function ou<T>(v: unknown, defaut: T): unknown {
-  return vrai(v) ? v : defaut;
-}
-
-/** Vision déclarée par une entrée `/v1/models` (les formes successives de llama.cpp). */
-export function entryHasVision(entry: unknown): boolean {
+/** Vision declared by a `/v1/models` entry (the successive forms of llama.cpp). */
+export function entryHasVision(entry: ModelEntry): boolean {
   return (
-    getPy(entry, "multimodal") === true ||
-    inPy("vision", ou(getPy(entry, "capabilities"), [])) ||
-    inPy("image", ou(getPy(entry, "modalities"), [])) ||
-    vrai(getPy(ou(getPy(entry, "meta"), {}), "has_mmproj"))
+    entry.multimodal === true ||
+    (entry.capabilities?.includes("vision") ?? false) ||
+    (entry.modalities?.includes("image") ?? false) ||
+    metaHasProjector(entry.meta)
   );
 }
 
 /** L'entrée porte-t-elle des métadonnées de capacité (seulement pour un modèle chargé) ? */
-export function entryHasCapabilityMeta(entry: Dict): boolean {
+export function entryHasCapabilityMeta(entry: ModelEntry): boolean {
+  const raw = entry.raw;
+  if (!estDict(raw)) return false;
   if (
-    Object.hasOwn(entry, "multimodal") ||
-    Object.hasOwn(entry, "capabilities") ||
-    Object.hasOwn(entry, "modalities")
+    Object.hasOwn(raw, "multimodal") ||
+    Object.hasOwn(raw, "capabilities") ||
+    Object.hasOwn(raw, "modalities")
   )
     return true;
-  const meta = getPy(entry, "meta");
-  return estDict(meta) && Object.keys(meta).length > 0;
+  return estDict(entry.meta) && Object.keys(entry.meta).length > 0;
 }
 
 function parNom(nom: string): boolean {
@@ -61,10 +51,8 @@ function parNom(nom: string): boolean {
 }
 
 /** Vision d'un modèle depuis son entrée déjà téléchargée, sans réseau ; jamais de rétrogradation sans métadonnées. */
-export function visionFlagFromEntry(entry: Dict): boolean {
-  const idBrut = getPy(entry, "id");
-  const nom = strPy(vrai(idBrut) ? idBrut : "");
-  if (!nom) return false;
+export function visionFlagFromEntry(entry: ModelEntry): boolean {
+  const nom = entry.id;
   let vision = entryHasVision(entry);
   if (!vision) vision = parNom(nom);
   const avant = VISION_CAPABILITY_CACHE.get(nom);
@@ -95,12 +83,8 @@ export async function modelSupportsVision(modelName: string): Promise<boolean> {
     try {
       const r = await c.get(moteur.url(moteur.profil.chemins.modeles), { headers: entetes });
       if (r.statusCode === 200) {
-        for (const m of iterExige(getPy(r.json(), "data", []))) {
-          if (getPy(m, "id") === modelName) {
-            vision = entryHasVision(m);
-            break;
-          }
-        }
+        const found = (parseModelList(r.json()) ?? []).find((m) => m.id === modelName);
+        if (found !== undefined) vision = entryHasVision(found);
       }
     } finally {
       await c.aclose();

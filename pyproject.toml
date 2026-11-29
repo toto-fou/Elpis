@@ -9,14 +9,14 @@ requires-python = ">=3.11"
 authors = [{ name = "Elpis contributors" }]
 
 # Les dépendances sont installées par ./install.sh depuis les fichiers
-# requirements*.txt (cœur, RAG, optionnel AGPL) ; elles ne sont pas
+# requirements*.txt (cœur, RAG) ; elles ne sont pas
 # redéclarées ici pour éviter deux sources de vérité.
 
 [tool.ruff]
 target-version = "py311"
 line-length = 120
-src = [".", "office"]
-extend-exclude = ["venv", "node_modules", "user_*", "frontend/vendor"]
+src = [".", "services/office"]
+extend-exclude = ["venv", "node_modules", "user_*", "apps/frontend/vendor"]
 
 [tool.ruff.lint]
 # Phase 1 (2026-09-29) : erreurs réelles (syntaxe, noms indéfinis, imports et
@@ -25,7 +25,7 @@ extend-exclude = ["venv", "node_modules", "user_*", "frontend/vendor"]
 # référence, attributs de classe mutables, ``Optional`` implicite, fichiers
 # ouverts hors ``with``. ``BLE`` et les règles de style ``SIM`` attendront
 # (~1 500 ``except Exception`` souvent voulus ; réécritures sans gain).
-select = ["E9", "F", "B", "ASYNC", "I", "RUF006", "RUF012", "RUF013", "SIM115", "BLE"]
+select = ["E9", "F", "B", "ASYNC", "I", "RUF006", "RUF012", "RUF013", "SIM115", "BLE", "S110", "S112", "E722"]
 ignore = [
     "B008",      # Depends(…) de FastAPI en valeur par défaut
     "B904",      # « raise … from err » : à reprendre à part
@@ -39,12 +39,8 @@ combine-as-imports = true
 
 [tool.ruff.lint.per-file-ignores]
 "**/__init__.py" = ["F401"]
-# BLE001 : appliquée à office/ et rag_app/ seulement (un except large voulu y porte « # noqa: BLE001 »).
-"sandbox-agent/**" = ["BLE"]
-"deploy/**" = ["BLE"]
-"desktop-agent/**" = ["BLE"]
-"skills/**" = ["BLE"]
-"tools/**" = ["BLE"]
+# Frozen zone: not linted for broad excepts.
+"desktop-agent/**" = ["BLE", "S110", "S112"]
 # ASYNC : un test asynchrone peut bloquer sa propre boucle.
 "tests/**" = ["F401", "F841", "ASYNC", "RUF012", "SIM115", "BLE"]
 
@@ -52,7 +48,7 @@ combine-as-imports = true
 # Typage (2026-09-29) : un premier périmètre, élargi au fil des lots.
 python_version = "3.11"
 files = [
-    "sandbox-agent/server.py",
+    "services/sandbox-agent/server.py",
 ]
 explicit_package_bases = true
 follow_imports = "silent"

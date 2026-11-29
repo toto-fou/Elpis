@@ -5,7 +5,7 @@ import { open } from "node:fs/promises";
 import type { FileHandle } from "node:fs/promises";
 import { Readable } from "node:stream";
 
-import { ErreurPython, intPy, lowerPy, quotePy, reprFlottant, stripPy } from "@elpis/commun";
+import { ErreurPython, intPy, quotePy, reprFlottant } from "@elpis/common";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 const JOURS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -82,10 +82,17 @@ export function entetesStat(
   };
 }
 
-/** `Content-Disposition` : `filename="…"` si `quote()` ne change rien, sinon `filename*=utf-8''…`. */
-export function contentDisposition(filename: string, type = "attachment"): string {
+/** `Content-Disposition` : `filename="…"` si `quote()` ne change rien, sinon `filename*=utf-8''…` (RFC 6266), précédé d'un `filename="…"` ASCII de repli avec `asciiFallback`. */
+export function contentDisposition(
+  filename: string,
+  type = "attachment",
+  options: { readonly asciiFallback?: boolean } = {},
+): string {
   const cite = quotePy(filename);
-  return cite !== filename ? `${type}; filename*=utf-8''${cite}` : `${type}; filename="${filename}"`;
+  if (cite === filename) return `${type}; filename="${filename}"`;
+  const fallback =
+    options.asciiFallback === true ? `; filename="${filename.replace(/[^A-Za-z0-9._-]/gu, "_")}"` : "";
+  return `${type}${fallback}; filename*=utf-8''${cite}`;
 }
 
 /** `int()` d'un morceau de plage ; ValueError → `null`. */
@@ -101,10 +108,10 @@ function entierPlage(texte: string): number | null {
 function plages(texte: string, taille: number): [number, number][] {
   const out: [number, number][] = [];
   for (const brut of texte.split(",")) {
-    const part = stripPy(brut);
+    const part = brut.trim();
     if (!part || part === "-" || !part.includes("-")) continue;
     const tiret = part.indexOf("-");
-    const [debutTexte, finTexte] = [stripPy(part.slice(0, tiret)), stripPy(part.slice(tiret + 1))];
+    const [debutTexte, finTexte] = [part.slice(0, tiret).trim(), part.slice(tiret + 1).trim()];
     const debut = debutTexte ? entierPlage(debutTexte) : finTexte ? entierPlage(finTexte) : null;
     if (debut === null) continue;
     const start = debutTexte ? debut : taille - debut;
@@ -123,7 +130,7 @@ function plages(texte: string, taille: number): [number, number][] {
 export function parseRangeHeader(httpRange: string, taille: number): [number, number][] {
   const egal = httpRange.indexOf("=");
   if (egal < 0) throw new PlageMalformee();
-  if (lowerPy(stripPy(httpRange.slice(0, egal))) !== "bytes")
+  if (httpRange.slice(0, egal).trim().toLowerCase() !== "bytes")
     throw new PlageMalformee("Only support bytes range");
   const ranges = plages(httpRange.slice(egal + 1), taille);
   if (ranges.length === 0) throw new PlageMalformee("Range header: range must be requested");

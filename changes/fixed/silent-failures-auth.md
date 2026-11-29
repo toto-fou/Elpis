@@ -1,0 +1,1 @@
+- Auth: expected failures are now narrowed and unexpected ones are traced or rethrown (cookie decoding, session validation, token touches, freshness reads) instead of being swallowed.

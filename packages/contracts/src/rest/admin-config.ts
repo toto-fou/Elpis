@@ -19,8 +19,25 @@ export const schemaCompressionConfig = z.object({
   threshold_tokens: entier,
 });
 export type CompressionConfig = z.infer<typeof schemaCompressionConfig>;
-/** Tout champ absent garde sa valeur courante ; le serveur borne les autres. */
-export const schemaCorpsCompressionConfig = schemaCompressionConfig.partial();
+/** A console number field the interface can send cleared: `""` keeps the stored value. */
+export const clearableNumber = <S extends z.ZodNumber>(schema: S) => z.union([schema, z.literal("")]);
+/** An absent or `null` number keeps its value, an absent or `null` text is cleared, an absent `enabled` is kept; the server bounds the numbers. */
+export const schemaCorpsCompressionConfig = z
+  .object({
+    enabled: z.boolean(),
+    keep_recent_turns: entier.nullable(),
+    keep_bridge_turns: entier.nullable(),
+    external_model: z.string().nullable(),
+    endpoint_url: z.string().nullable(),
+    endpoint_model: z.string().nullable(),
+    endpoint_timeout_sec: clearableNumber(entier).nullable(),
+    max_per_chat: clearableNumber(entier).nullable(),
+    buffer_tokens: entier.nullable(),
+    partial_target_ratio: z.number().nullable(),
+    threshold_pct: clearableNumber(entier).nullable(),
+    threshold_tokens: clearableNumber(entier).nullable(),
+  })
+  .partial();
 
 /** Secrets de `config.json` jamais rendus par la console (masqués au serveur, « clé modifiée » à l'écran) ; `mcp.local_client_tokens` est un objet dont les clés sont les jetons. */
 export const CHEMINS_SECRETS_CONFIG = [
@@ -52,6 +69,7 @@ export const schemaChangementConfig = z.object({
   from: z.unknown().optional(),
   from_absent: z.boolean().optional(),
 });
+export type ConfigChange = z.infer<typeof schemaChangementConfig>;
 export const schemaCorpsModificationConfig = z.object({
   changes: z.array(schemaChangementConfig),
   force: z.boolean().optional(),

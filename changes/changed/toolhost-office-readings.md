@@ -1,0 +1,1 @@
+- The Office preview reads its settings through the config schema (`office_preview`: a value that is not a whole number falls back to its default with a warning), reads the sandbox agent's file state as typed values, and reads the cached preview manifest part by part: a part that does not fit is left out and the preview is rebuilt.

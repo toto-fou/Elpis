@@ -1,10 +1,10 @@
-Third-party license texts for the web bundle (frontend/dist) — components not covered by the other files of THIRD_PARTY_LICENSES/.
+Third-party license texts for the web bundle (apps/frontend/dist) — components not covered by the other files of THIRD_PARTY_LICENSES/.
 Texts copied from the npm packages installed by the lock file (package-lock.json, 2026-10-21). The upstream
 distribution files (mermaid.min.js, echarts.min.js, chart.umd.js…) embed the versions their own build resolved;
 their licenses and copyright holders are the same.
 
 ==============================================================================
-zod 4.6.7 — MIT — frontend/dist entry chunk (through @elpis/contracts)
+zod 4.6.7 — MIT — apps/frontend/dist entry chunk (through @elpis/contracts)
 (from LICENSE)
 
 MIT License

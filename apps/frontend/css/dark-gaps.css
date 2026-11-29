@@ -1,0 +1,275 @@
+/* =========================================================================
+   MODE SOMBRE — ZONES NON COUVERTES
+   -------------------------------------------------------------------------
+   Trois familles de trous, toutes avec le même symptôme :
+   « certains éléments restent clairs en mode sombre ».
+
+     1. des surfaces peintes en dur hors de tout token (damier SVG, canevas de
+        capture, contrôles posés sur une image) ;
+     2. des VARIANTES d'utilitaires Tailwind absentes des remaps — une opacité
+        (`bg-blue-50/40`), un état (`hover:`, `focus:`, `focus-within:`) ou une
+        nuance (`-100` en hover) suffit à échapper au remap de la classe nue ;
+     3. des textes en nuances 800/900, et des teintes sans famille sémantique.
+
+   Doctrine du fichier respectée : quand une famille sémantique existe
+   (accent / ok / warn / danger), on passe par le TOKEN — la règle vaut alors
+   dans les deux modes ET suit les skins. Les teintes purement décoratives
+   (indigo, violet, rose, sky…) n'ont pas de token : elles sont remappées sous
+   `body.elpis-dark-surface`, comme leurs voisines déjà présentes.
+   ========================================================================= */
+
+/* ── 1. Surfaces peintes en dur ─────────────────────────────────────────── */
+
+/* Damier de transparence des aperçus SVG. Il suit les jetons (pas de dalle claire en sombre). */
+.svg-canvas {
+    background-image:
+        linear-gradient(45deg, var(--surface-3) 25%, transparent 25%),
+        linear-gradient(-45deg, var(--surface-3) 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, var(--surface-3) 75%),
+        linear-gradient(-45deg, transparent 75%, var(--surface-3) 75%);
+    background-size: 14px 14px;
+    background-position: 0 0, 0 7px, 7px -7px, -7px 0px;
+}
+
+/* Canevas d'une capture web (fond visible pendant le chargement et autour
+   d'une image plus étroite). Remplace `from-slate-100 to-slate-200` : aucun
+   bridge ne couvre les dégradés Tailwind (`--tw-gradient-*`), le fond restait
+   donc gris CLAIR en plein chat sombre. */
+.elpis-media-canvas {
+    background-image: linear-gradient(to bottom right, var(--surface-3), var(--surface-4));
+}
+
+/* Contrôles POSÉS SUR UNE IMAGE (flèches, pastilles de pagination, boutons
+   glass de la visionneuse). Ils doivent rester BLANCS dans les deux modes :
+   ils se lisent contre la photo, pas contre la surface de l'app. Le bridge
+   `bg-white → --surface` les faisait disparaître sur la pastille noire. */
+.elpis-on-media .bg-white            { background-color: #ffffff; }
+.elpis-on-media .bg-white\/80        { background-color: rgba(255, 255, 255, 0.80); }
+.elpis-on-media .bg-white\/70        { background-color: rgba(255, 255, 255, 0.70); }
+.elpis-on-media .bg-white\/50        { background-color: rgba(255, 255, 255, 0.50); }
+.elpis-on-media .bg-white\/20        { background-color: rgba(255, 255, 255, 0.20); }
+.elpis-on-media .hover\:bg-white:hover     { background-color: #ffffff; }
+.elpis-on-media .hover\:bg-white\/80:hover { background-color: rgba(255, 255, 255, 0.80); }
+.elpis-on-media .hover\:bg-white\/30:hover { background-color: rgba(255, 255, 255, 0.30); }
+.elpis-on-media .text-slate-700      { color: #334155; }
+
+/* ── 2. Variantes d'opacité et d'état absentes des remaps ───────────────── */
+
+/* Fonds translucides : mêmes valeurs que leurs voisines déjà remappées. */
+body.elpis-dark-surface .bg-white\/50            { background-color: rgba(30, 30, 30, 0.50); }
+body.elpis-dark-surface .bg-white\/20            { background-color: rgba(255, 255, 255, 0.06); }
+body.elpis-dark-surface .hover\:bg-white\/30:hover { background-color: rgba(255, 255, 255, 0.10); }
+body.elpis-dark-surface .bg-slate-50\/70         { background-color: rgba(37, 37, 38, 0.70); }
+body.elpis-dark-surface .bg-blue-50\/40          { background-color: rgba(59, 130, 246, 0.10); }
+body.elpis-dark-surface .bg-blue-50\/50          { background-color: rgba(59, 130, 246, 0.12); }
+body.elpis-dark-surface .bg-amber-50\/60         { background-color: rgba(245, 158, 11, 0.12); }
+
+/* Bordures translucides (le panneau d'échantillonnage en pose 11). */
+body.elpis-dark-surface .border-slate-200\/80    { border-color: rgba(255, 255, 255, 0.10); }
+body.elpis-dark-surface .border-amber-300\/60    { border-color: rgba(245, 158, 11, 0.36); }
+
+/* Hovers en nuance 100/200 : seules les -50 étaient remappées. */
+body.elpis-dark-surface .hover\:bg-blue-100:hover     { background-color: rgba(59, 130, 246, 0.22); }
+body.elpis-dark-surface .hover\:bg-red-100:hover      { background-color: rgba(239, 68, 68, 0.22); }
+body.elpis-dark-surface .hover\:bg-amber-100:hover    { background-color: rgba(245, 158, 11, 0.22); }
+body.elpis-dark-surface .hover\:bg-emerald-100:hover  { background-color: rgba(16, 185, 129, 0.22); }
+body.elpis-dark-surface .hover\:bg-violet-100:hover   { background-color: rgba(139, 92, 246, 0.22); }
+body.elpis-dark-surface .hover\:bg-slate-100\/70:hover { background-color: rgba(255, 255, 255, 0.06); }
+body.elpis-dark-surface .hover\:bg-slate-100\/80:hover { background-color: rgba(255, 255, 255, 0.07); }
+body.elpis-dark-surface .hover\:border-blue-100:hover  { border-color: rgba(59, 130, 246, 0.35); }
+
+/* États focus : la variante `focus:` / `focus-within:` échappait aux remaps. */
+body.elpis-dark-surface .focus\:bg-red-50:focus                 { background-color: rgba(239, 68, 68, 0.18); }
+body.elpis-dark-surface .focus-within\:border-slate-300:focus-within { border-color: rgba(255, 255, 255, 0.20); }
+
+/* Anneaux (`ring-*`) : aucun n'était couvert — bord clair net autour des
+   modales, des cartes et des champs en mode sombre. */
+body.elpis-dark-surface .ring-slate-200      { --tw-ring-color: rgba(255, 255, 255, 0.10); }
+body.elpis-dark-surface .ring-slate-900\/5   { --tw-ring-color: rgba(255, 255, 255, 0.06); }
+body.elpis-dark-surface .ring-slate-900\/10  { --tw-ring-color: rgba(255, 255, 255, 0.10); }
+body.elpis-dark-surface .ring-red-400        { --tw-ring-color: rgba(239, 68, 68, 0.45); }
+
+/* Fonds de pastille sans famille sémantique. */
+body.elpis-dark-surface .bg-sky-50       { background-color: rgba(14, 165, 233, 0.15); }
+body.elpis-dark-surface .bg-lime-50      { background-color: rgba(132, 204, 22, 0.15); }
+body.elpis-dark-surface .bg-fuchsia-50   { background-color: rgba(217, 70, 239, 0.15); }
+body.elpis-dark-surface .bg-rose-100     { background-color: rgba(244, 63, 94, 0.18); }
+
+/* ── 3. Textes en nuances profondes ─────────────────────────────────────── */
+
+/* Familles SÉMANTIQUES → token : vaut dans les deux modes et suit les skins,
+   comme les nuances 600/700 déjà bridgées plus haut. Le bridge s'arrêtait à
+   700 ; les nuances 800/900 restaient donc en Tailwind cru, illisibles sur
+   fond sombre. */
+body .text-blue-800      { color: var(--accent-text-strong); }
+body .text-blue-900      { color: var(--accent-text-strong); }
+body .text-emerald-800   { color: var(--ok-text-strong); }
+body .text-emerald-900   { color: var(--ok-text-strong); }
+body .text-amber-800     { color: var(--warn-text-strong); }
+body .text-amber-900     { color: var(--warn-text-strong); }
+body .text-red-800       { color: var(--danger-strong); }
+/* rose = famille destructive (conservée telle quelle par le skin llamacpp). */
+body .text-rose-600      { color: var(--danger-text); }
+body .text-rose-700      { color: var(--danger-strong); }
+body .text-rose-800      { color: var(--danger-strong); }
+body .text-rose-900      { color: var(--danger-strong); }
+
+/* Hovers qui plongeaient vers une nuance encore plus foncée. */
+body .hover\:text-blue-800:hover    { color: var(--accent-text-strong); }
+body .hover\:text-amber-800:hover   { color: var(--warn-text-strong); }
+body .hover\:text-amber-900:hover   { color: var(--warn-text-strong); }
+
+/* Teintes DÉCORATIVES sans famille sémantique : remap sombre seulement
+   (en clair, les valeurs Tailwind sont justes). */
+body.elpis-dark-surface .text-violet-600      { color: #c4b5fd; }
+body.elpis-dark-surface .text-violet-700      { color: #c4b5fd; }
+
+/* ── 4. Écran de secours (avant que Vue ne monte) ───────────────────────── *
+ * `#vue-error-overlay` est peint avant que la moindre classe de thème soit
+ * posée sur `<body>` : il ne peut pas passer par les tokens. On lui donne au
+ * moins une variante qui suit la préférence système, pour ne pas jeter une
+ * page blanche à la figure d'un utilisateur en mode sombre. */
+@media (prefers-color-scheme: dark) {
+    #vue-error-overlay          { background: #16181d !important; }
+    #vue-error-overlay .box     { background: #1e1e1e !important; color: #e2e8f0 !important; }
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   ÉDITEUR
+   Classes propres (pas d'utilitaire Tailwind composé : la feuille
+   Tailwind est précompilée). Variantes « éditeur clair » en fin de bloc.
+   ══════════════════════════════════════════════════════════════════════ */
+
+/* Marge Git : ajout / modification / suppression par rapport à HEAD. */
+.elpis-scm-added,
+.elpis-scm-modified {
+    width: 3px !important;
+    margin-left: 1px;
+}
+.elpis-scm-added    { background: #3fb950; }
+.elpis-scm-modified { background: #388bfd; }
+.elpis-scm-deleted {
+    width: 0 !important;
+    height: 0 !important;
+    margin-left: 1px;
+    border-left: 5px solid #f85149;
+    border-top: 4px solid transparent;
+    border-bottom: 4px solid transparent;
+    transform: translateY(-4px);
+}
+
+/* Onglet survolé pendant un glisser (réordonner). */
+.elpis-tab-drop { box-shadow: inset 2px 0 0 #3b82f6; }
+
+/* Onglets de l'éditeur : largeur du NOM. Le plafond de 180 px
+   coupait l'extension et le suffixe (« test_editeur_ux_rou… ») alors que la
+   barre défile et que le badge « +N » liste les onglets cachés. Plafond de
+   sécurité à 360 px : au-delà, coupure au MILIEU — la tête porte l'ellipse,
+   la queue (extension + quelques caractères, cf. tabLabelParts) reste
+   entière. L'indice de dossier des homonymes n'est plus dans le texte coupé.
+   Épinglé : compact (un repère, pas un nom à lire). */
+/* flex-shrink 0 : sans lui, la barre pleine compressait chaque onglet à sa
+   largeur minimale (c'était le mécanisme de la troncature). */
+.elpis-editor-tab { flex: 0 0 auto; min-width: 100px; max-width: 360px; }
+.elpis-editor-tab.is-pinned { min-width: 70px; max-width: 150px; }
+.elpis-editor-tab-label { flex: 1 1 auto; min-width: 0; display: flex; align-items: baseline; margin-right: 0.5rem; }
+.elpis-editor-tab-head { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.elpis-editor-tab-tail { flex: 0 0 auto; white-space: nowrap; }
+.elpis-editor-tab-hint { flex: 0 0 auto; max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-left: 0.375rem; }
+
+/* Barre de protection sous le fil d'Ariane (conflit disque, copie de
+   secours de l'assistant, proposition IA) — dans le flux, elle ne masque
+   aucune ligne de code. */
+.elpis-editor-banner {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2rem;
+    padding: 0.25rem 0.5rem 0.25rem 0.75rem;
+    background: rgb(245 158 11 / 0.12);
+    border-bottom: 1px solid rgb(245 158 11 / 0.28);
+    color: #fde68a;
+    font-size: 11.5px;
+    white-space: nowrap;
+}
+.elpis-editor-banner--ai {
+    background: rgb(59 130 246 / 0.14);
+    border-bottom-color: rgb(59 130 246 / 0.32);
+    color: #bfdbfe;
+}
+.elpis-banner-btn {
+    flex-shrink: 0;
+    padding: 0.15rem 0.55rem;
+    border-radius: 0.4rem;
+    background: rgb(255 255 255 / 0.08);
+    color: #e2e8f0;
+    font-weight: 600;
+    transition: background-color 120ms;
+}
+.elpis-banner-btn:hover { background: rgb(255 255 255 / 0.16); }
+.elpis-banner-btn--primary { background: #2563eb; color: #fff; }
+.elpis-banner-btn--primary:hover { background: #3b82f6; }
+.elpis-banner-x {
+    flex-shrink: 0;
+    width: 1.35rem;
+    height: 1.35rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 0.35rem;
+    color: #94a3b8;
+}
+.elpis-banner-x:hover { color: #fff; background: rgb(255 255 255 / 0.1); }
+
+/* Occurrence surlignée dans les résultats de recherche. */
+mark.elpis-search-hit {
+    background: rgb(234 179 8 / 0.35);
+    color: #fde68a;
+    border-radius: 2px;
+    padding: 0 1px;
+}
+
+/* Arbre : fichier actif, statut Git (couleurs de VS Code). */
+.elpis-tree-active { box-shadow: inset 2px 0 0 #3b82f6; }
+.elpis-git-m { color: #e2c08d !important; }
+.elpis-git-u { color: #73c991 !important; }
+.elpis-git-c { color: #f14c4c !important; }
+.elpis-git-d { color: #c74e39 !important; }
+
+/* Aperçu SVG à côté du code : damier clair (transparence visible). */
+.elpis-svg-checker {
+    background-color: #f8fafc;
+    background-image:
+        linear-gradient(45deg, #e2e8f0 25%, transparent 25%),
+        linear-gradient(-45deg, #e2e8f0 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #e2e8f0 75%),
+        linear-gradient(-45deg, transparent 75%, #e2e8f0 75%);
+    background-size: 16px 16px;
+    background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+}
+
+/* Chat : chemin de fichier cliquable (ouvre l'éditeur à la ligne). */
+.markdown-body code.elpis-path-link { cursor: pointer; }
+.markdown-body code.elpis-path-link:hover {
+    text-decoration: underline;
+    text-decoration-style: dotted;
+    text-underline-offset: 2px;
+}
+
+/* Éditeur en thème clair */
+.elpis-editor-light .elpis-editor-banner { background: #fffbeb; border-bottom-color: #fde68a; color: #92400e; }
+.elpis-editor-light .elpis-editor-banner--ai { background: #eff6ff; border-bottom-color: #bfdbfe; color: #1e40af; }
+.elpis-editor-light .elpis-banner-btn { background: #f1f5f9; color: #334155; }
+.elpis-editor-light .elpis-banner-btn:hover { background: #e2e8f0; }
+.elpis-editor-light .elpis-banner-btn--primary { background: #2563eb; color: #fff; }
+.elpis-editor-light .elpis-banner-x:hover { color: #0f172a; background: #f1f5f9; }
+.elpis-editor-light mark.elpis-search-hit { background: #fef08a; color: #713f12; }
+.elpis-editor-light .elpis-git-m { color: #9a6700 !important; }
+.elpis-editor-light .elpis-git-u { color: #1a7f37 !important; }
+
+/* Barre d'état étroite (éditeur à côté du chat) : les infos secondaires
+   cèdent la place d'abord — l'état « non sauvegardé » reste visible. */
+.elpis-statusbar { container-type: inline-size; }
+@container (max-width: 560px) { .elpis-sb-opt2 { display: none; } }
+@container (max-width: 470px) { .elpis-sb-opt { display: none; } }
+

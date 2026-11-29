@@ -5,10 +5,10 @@ import { createHash } from "node:crypto";
 import { REGLAGE_RAG_CHAT_DEFAUT, schemaReglageRagChat } from "@elpis/contracts";
 import type { ReglageRagChat } from "@elpis/contracts";
 import type { Base, Executeur } from "@elpis/db";
-import { neutraliserJetonsRole, neutraliserMarqueursTour } from "@elpis/securite";
+import { neutraliserJetonsRole, neutraliserMarqueursTour } from "@elpis/security";
 
-import { mergeMetaJson } from "../chats/stockage";
-import { userSuffixSig } from "../contexte/elagage";
+import { mergeMetaJson } from "../chat/stockage";
+import { userSuffixSig } from "../context/elagage";
 import { accesCollection } from "./acces";
 import type { RoleRag } from "./acces";
 

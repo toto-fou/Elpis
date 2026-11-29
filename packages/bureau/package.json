@@ -1,19 +1,19 @@
 {
   "name": "@elpis/bureau",
-  "version": "0.2.0",
+  "version": "0.0.0",
   "private": true,
   "type": "module",
   "license": "MIT",
-  "description": "Bureau des postes du LAN, partagé par le core et le toolhost : agent de contrôle (cibles, transport), primitives desktop_*, session et éléments, détection, rejeu, automatisations, paquets de l'agent",
+  "description": "LAN desktop control shared by the core and the tool host: control agents (targets, transport), desktop_* primitives, sessions and elements, detection, replay, automations, agent packages",
   "exports": {
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@elpis/commun": "0.2.0",
-    "@elpis/config": "0.2.0",
-    "@elpis/db": "0.2.0",
-    "@elpis/http": "0.2.0",
-    "@elpis/securite": "0.2.0",
+    "@elpis/common": "*",
+    "@elpis/config": "*",
+    "@elpis/db": "*",
+    "@elpis/http": "*",
+    "@elpis/security": "*",
     "undici": "8.12.4"
   }
 }

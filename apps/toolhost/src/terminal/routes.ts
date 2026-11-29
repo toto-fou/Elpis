@@ -1,29 +1,22 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/terminal/routes.ts — `/api/terminal/*` et `/ws/terminal[/{sid}]` (terminal/routes.py) sous jeton de service et enveloppe : session par défaut (frappe, taille, flux SSE, arrêt), sessions nommées, WebSocket. */
 import { estInterSite } from "@elpis/auth";
+import { HttpError, utf8Remplace, warnThrottled } from "@elpis/common";
 import {
-  estDict,
-  reprPy,
-  estErreurPython,
-  getPy,
-  HttpError,
-  intPy,
-  nomTypePy,
-  pyJsonLoads,
-  strPy,
-  stripPy,
-  texteJsonPy,
-  utf8Remplace,
-  veritePy,
-} from "@elpis/commun";
+  schemaCorpsCreerSessionTerminal,
+  schemaCorpsRenommerSessionTerminal,
+  schemaCorpsSaisieTerminal,
+  schemaCorpsTailleTerminal,
+} from "@elpis/contracts";
 import type { Base } from "@elpis/db";
-import { ouvrirFlux } from "@elpis/http";
-import { avecIdentite } from "@elpis/securite";
+import { ouvrirFlux, parseBody } from "@elpis/http";
+import { avecIdentite } from "@elpis/security";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type WebSocket from "ws";
+import type { z } from "zod";
 
 import type { DefinitionRoute, Famille } from "../app";
-import { uidDe } from "../bac/routes-me";
+import { uidDe } from "../sandbox/routes-me";
 import type { Journal } from "../journal";
 import { introuvable } from "../porte";
 import { reponseJson } from "../socle";
@@ -33,6 +26,7 @@ import { quotaOctets, usageBac } from "./quota";
 import { nomBorne, nomParDefaut, sidValide } from "./sessions";
 import type { SessionsTerminal } from "./sessions";
 import { abandonner, boucleWs, fermer, tamponner } from "./ws";
+import { redactedCause } from "../redacted-cause";
 
 export interface ContexteTerminal {
   readonly terminaux: Terminaux;
@@ -45,10 +39,6 @@ export interface ContexteTerminal {
 const KEEPALIVE_MS = 15_000;
 const SONDE_TOUS_LES = 33;
 
-function attributManquant(v: unknown, nom: string): TypeError {
-  return new TypeError(`'${nomTypePy(v)}' object has no attribute '${nom}'`);
-}
-
 /** `POST /api/terminal/input` : frappe vers le PTY par défaut (créé au besoin) ; rien d'envoyé pour un texte vide. */
 async function entree(
   ctx: ContexteTerminal,
@@ -56,13 +46,14 @@ async function entree(
   reponse: FastifyReply,
 ): Promise<FastifyReply> {
   const uid = uidDe(requete);
-  const texte = getPy(corpsPy(requete), "data", "");
-  if (!veritePy(texte)) return reponseJson(reponse, { ok: true });
+  const texte = parseBody(requete, schemaCorpsSaisieTerminal).data ?? "";
+  if (!texte) return reponseJson(reponse, { ok: true });
   const term = await ctx.terminaux.obtenir(uid);
-  if (typeof texte !== "string") throw attributManquant(texte, "encode");
   try {
     term.ecrire(utf8Remplace(texte));
-  } catch {
+  } catch (e) {
+    if (!(e instanceof Error && e.message === "terminal closed"))
+      warnThrottled("terminal: writing to the PTY", redactedCause(e));
     return reponseJson(reponse, { ok: false, error: "terminal closed" });
   }
   return reponseJson(reponse, { ok: true });
@@ -75,7 +66,7 @@ async function taille(
   reponse: FastifyReply,
 ): Promise<FastifyReply> {
   const uid = uidDe(requete);
-  const [lignes, colonnes] = lireTaille(corpsPy(requete));
+  const [lignes, colonnes] = lireTaille(parseBody(requete, schemaCorpsTailleTerminal));
   const term = await ctx.terminaux.obtenir(uid);
   term.redimensionner(lignes, colonnes);
   return reponseJson(reponse, { ok: true });
@@ -136,7 +127,8 @@ async function flux(ctx: ContexteTerminal, requete: FastifyRequest, reponse: Fas
     let utilise: number;
     try {
       utilise = await usageBac(uid, term.racine, quota);
-    } catch {
+    } catch (e) {
+      warnThrottled("terminal: quota probe", redactedCause(e));
       return;
     } finally {
       sondeEnCours = false;
@@ -176,11 +168,12 @@ async function creerSession(
   reponse: FastifyReply,
 ): Promise<FastifyReply> {
   const uid = uidDe(requete);
-  let nom = nomDeCreation(corpsOuVide(requete));
+  let nom = nomDeCreation(parseBody(requete, schemaCorpsCreerSessionTerminal.optional()));
   if (!nom) {
     try {
       nom = nomParDefaut((await ctx.sessions.lister(uid)).map((r) => r.name));
-    } catch {
+    } catch (e) {
+      warnThrottled("terminal: listing sessions for a default name", redactedCause(e));
       nom = "Terminal 1";
     }
   }
@@ -188,35 +181,14 @@ async function creerSession(
   return reponseJson(reponse, { ok: true, session: ligne, max: MAX_SESSIONS_PER_USER });
 }
 
-/** `await request.json()` : `json.loads` du corps (`1.0` reste un flottant) ; illisible : l'erreur remonte (500 du toolhost). */
-function corpsPy(requete: FastifyRequest): unknown {
-  return pyJsonLoads(texteJsonPy(requete.corpsBrut));
+/** Name asked for at creation, trimmed and bounded (empty: the default name); an absent body asks for none. */
+export function nomDeCreation(corps: z.output<typeof schemaCorpsCreerSessionTerminal> | undefined): string {
+  return nomBorne(corps?.name ?? "");
 }
 
-/** `await request.json()` sous `try` : corps illisible = `{}`. */
-function corpsOuVide(requete: FastifyRequest): unknown {
-  try {
-    return corpsPy(requete);
-  } catch {
-    return {};
-  }
-}
-
-/** Nom demandé à la création : `str(body.get("name") or "").strip()[:64]` (vide : nom par défaut). */
-export function nomDeCreation(corps: unknown): string {
-  const donne = estDict(corps) ? getPy(corps, "name", null) : null;
-  return nomBorne(strPy(veritePy(donne) ? donne : ""));
-}
-
-/** `max(1, int(rows))`, `max(1, int(cols))` ; TypeError ou ValueError → 400, le reste remonte (500). */
-export function lireTaille(data: unknown): [number, number] {
-  try {
-    return [Math.max(1, intPy(getPy(data, "rows", 24))), Math.max(1, intPy(getPy(data, "cols", 80)))];
-  } catch (e) {
-    if (estErreurPython(e, "TypeError", "ValueError"))
-      throw new HttpError(400, "rows/cols doivent être des entiers positifs");
-    throw e;
-  }
+/** Rows and columns asked for, at least 1 each (24 × 80 when absent). */
+export function lireTaille(data: z.output<typeof schemaCorpsTailleTerminal>): [number, number] {
+  return [Math.max(1, data.rows ?? 24), Math.max(1, data.cols ?? 80)];
 }
 
 function sidDe(requete: FastifyRequest): string {
@@ -231,14 +203,7 @@ async function renommer(
   const uid = uidDe(requete);
   const sid = sidDe(requete);
   if (!sidValide(sid)) throw new HttpError(400, "invalid sid");
-  const corps = corpsPy(requete);
-  let nom = "";
-  if (estDict(corps)) {
-    const donne = getPy(corps, "name", null);
-    const brut = veritePy(donne) ? donne : "";
-    if (typeof brut !== "string") throw attributManquant(brut, "strip");
-    nom = stripPy(brut);
-  }
+  const nom = parseBody(requete, schemaCorpsRenommerSessionTerminal).name.trim();
   if (!nom) throw new HttpError(400, "name required");
   if (!(await ctx.sessions.renommer(sid, uid, nom))) throw new HttpError(404, "session not found");
   return reponseJson(reponse, { ok: true });
@@ -273,7 +238,9 @@ async function terminalWs(
     fermer(socket, code, raison);
   };
   if (estInterSite(requete.headers)) {
-    ctx.journal.warn(`[PTY-WS] handshake cross-site refusé origin=${reprPy(requete.headers.origin ?? null)}`);
+    ctx.journal.warn(
+      `[PTY-WS] handshake cross-site refusé origin=${JSON.stringify(requete.headers.origin ?? null)}`,
+    );
     return refuser(4003, "cross-site refused");
   }
   const sid = nomme ? sidDe(requete) : DEFAULT_SID;

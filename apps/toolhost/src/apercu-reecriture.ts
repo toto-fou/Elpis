@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/apercu-reecriture.ts — références absolues-racine d'une page en aperçu (preview_rewrite.py) : réécrites vers le résolveur `~r/d<dossier>/<chemin>` du jeton. */
-import { BLANC_PY, motifPy, pyJsonDumps, quotePy, stripPy } from "@elpis/commun";
+import { BLANC_PY, motifPy, trimChars } from "@elpis/common";
 import { desechapper } from "@elpis/http";
 
 export const RESOLVER = "~r";
@@ -23,7 +23,12 @@ const SHIM =
 
 /** `<prefixe>~r/d<dossier encodé>/` ; `d` seul pour la racine (un segment « . » serait normalisé par le navigateur). */
 export function resolverBase(prefixe: string, dossier: string): string {
-  return `${prefixe}${RESOLVER}/d${quotePy(stripPy(dossier, "/"), "")}/`;
+  // `!'()*` stay literal in encodeURIComponent and would end a CSS url(...) or a quoted attribute.
+  const encoded = encodeURIComponent(trimChars(dossier, "/")).replace(
+    /[!'()*]/gu,
+    (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
+  return `${prefixe}${RESOLVER}/d${encoded}/`;
 }
 
 /** `d<dossier>/<chemin>` → `[dossier, chemin]`, ou `null`. */
@@ -53,7 +58,7 @@ function finDeTete(t: string): number {
 /** Attributs, CSS, puis le script qui redirige `fetch`/`XMLHttpRequest`, juste après `<head…>` (sinon en tête). */
 export function rewriteHtml(texte: string, base: string): string {
   const t = rewriteCss(prefixer(texte, ATTR, base), base);
-  const shim = SHIM.replace("%s", () => pyJsonDumps(base));
+  const shim = SHIM.replace("%s", () => JSON.stringify(base));
   const fin = finDeTete(t);
   return fin < 0 ? shim + t : t.slice(0, fin) + shim + t.slice(fin);
 }

@@ -180,11 +180,11 @@ core_cmd() {
 lanceur() {
     [ -f "$CORE_DIST/exploitation.mjs" ] || return 0
     if racine_separee; then
-        app_console "${NODE:-$(node_bin)}" "$CORE_DIST/exploitation.mjs" lanceur "$1" 2>/dev/null \
+        app_console "${NODE:-$(node_bin)}" "$CORE_DIST/exploitation.mjs" lanceur "$1" \
             || warn "Le core ne répond pas pour « $1 » (bundle d'une autre version ? ./install.sh) : valeur par défaut."
         return 0
     fi
-    ELPIS_RACINE="$ROOT" "${NODE:-$(node_bin)}" "$CORE_DIST/exploitation.mjs" lanceur "$1" 2>/dev/null \
+    ELPIS_RACINE="$ROOT" "${NODE:-$(node_bin)}" "$CORE_DIST/exploitation.mjs" lanceur "$1" \
         || warn "Le core ne répond pas pour « $1 » (bundle d'une autre version ? ./install.sh) : valeur par défaut."
 }
 # Un compte par service : celui visé par l'installation en cours (MODE_COMPTES), sinon celui des unités installées.
@@ -283,7 +283,7 @@ _ligne_env() {
 # Dossiers que la console écrit, comme son unité : état de la racine, journaux, config.json, dossier de la base et chemins fixés par les unités (validés par chemins_separes).
 ecritures_console() {
     local e
-    printf '%s\n' "$ROOT/user_db" "$LOG_DIR" "$ROOT/system_prompts" "$ROOT/skills" "$ROOT/user_skins" "$ROOT/user_skills" \
+    printf '%s\n' "$ROOT/user_db" "$LOG_DIR" "$ROOT/user_skins" "$ROOT/user_skills" \
         "$AUDIT_DIR_SYS" "$APPLOG_DIR_SYS" "$CONFIG_SYS" "/run/$UNIT_PREFIX" "$(dirname -- "${DB_FICHIER:-$ROOT/user_db/app.db}")"
     for e in "${CHEMINS_FIXES[@]}"; do [ "${e%%=*}" = APP_DB_PATH ] || printf '%s\n' "${e#*=}"; done
 }
@@ -634,7 +634,7 @@ chemins_separes() {
     CHART_DIR="$(chemin_absolu "${CHART_CACHE_DIR:-$RUN_DIR/charts}")"
     CHEMINS_FIXES=("APP_SANDBOX_DIR=$SANDBOX_DIR" "APP_DB_PATH=$DB_FICHIER" "RAG_STORE_DIR=$RAG_STORE" "CHART_CACHE_DIR=$CHART_DIR"
         "APP_MEMORY_DIR=$(chemin_absolu "${APP_MEMORY_DIR:-user_db/memoire}")"
-        "APP_SKILLS_DIR=$(chemin_absolu "${APP_SKILLS_DIR:-skills}")"
+        "APP_SKILLS_DIR=$(chemin_absolu "${APP_SKILLS_DIR:-user_db/global_skills}")"
         "APP_USER_SKILLS_DIR=$(chemin_absolu "${APP_USER_SKILLS_DIR:-$(defaut_donnees "$base" user_skills user_skills)}")"
         "APP_SKINS_DIR=$(chemin_absolu "${APP_SKINS_DIR:-$(defaut_donnees "$base" user_skins user_skins)}")"
         "MCP_SERVERS_DIR=$(chemin_absolu "${MCP_SERVERS_DIR:-$(defaut_donnees "$base" mcp_custom_servers ../mcp_custom_servers)}")"
@@ -997,8 +997,8 @@ _chemins_hors_depot() {
 _ecritures_du_service() {
     local d s l=() vu=" " ro=()
     case "$1" in
-        main|admin) l=("$ROOT/user_db" "$LOG_DIR" "$ROOT/system_prompts" "$ROOT/skills" "$ROOT/user_skins"
-                       "$ROOT/user_skills" "$RAG_STORE" "$CHART_DIR" "$AUDIT_DIR_SYS" "$APPLOG_DIR_SYS")
+        main|admin) l=("$ROOT/user_db" "$LOG_DIR" "$ROOT/user_skins" "$ROOT/user_skills" "$RAG_STORE" "$CHART_DIR"
+                       "$AUDIT_DIR_SYS" "$APPLOG_DIR_SYS")
                     if [ "$MODE_COMPTES" = separes ]; then ro=("$(fixe APP_FILE_HISTORY_DIR)" "$(fixe APP_OFFICE_CACHE_DIR)"); else l+=("$SANDBOX_DIR"); fi
                     [ "$1" = main ] || l+=("$CONFIG_SYS") ;;
         toolhost)   l=("$ROOT/user_db" "$LOG_DIR" "$SANDBOX_DIR" "$CHART_DIR" "$AUDIT_DIR_SYS") ;;
@@ -1014,7 +1014,7 @@ _ecritures_du_service() {
         [ -n "$d" ] || continue
         _chemin_unite "Dossier d'écriture de $1" "$d"
         case "$vu" in *" $d "*) continue ;; esac
-        case "$d" in "$AUDIT_DIR_SYS"|"$APPLOG_DIR_SYS"|"$CONFIG_SYS"|"$ROOT/system_prompts"|"$ROOT/skills") ;; *) chemin_etat_sur "$d" || continue ;; esac
+        case "$d" in "$AUDIT_DIR_SYS"|"$APPLOG_DIR_SYS"|"$CONFIG_SYS") ;; *) chemin_etat_sur "$d" || continue ;; esac
         vu+="$d "
         printf 'ReadWritePaths=-%s\n' "$d"
     done
@@ -1235,7 +1235,7 @@ chemin_refuse() {
 
 # Navigateurs de Playwright montés dans les bacs (PLAYWRIGHT_BROWSERS_PATH, sinon le cache du compte qui les a installés) ; rien sans service navigateur.
 _navigateurs() {
-    [ -d "$ROOT/browser-service/node_modules" ] || return 0
+    [ -d "$ROOT/services/browser/node_modules" ] || return 0
     printf '%s\n' "${PLAYWRIGHT_BROWSERS_PATH:-$(getent passwd "$1" | cut -d: -f6)/.cache/ms-playwright}"
 }
 
@@ -1244,10 +1244,13 @@ navigateurs_bac() {
     local src copie="$SYS_PREFIXE/var/lib/$UNIT_PREFIX-toolhost/ms-playwright" tmp
     src="$(_navigateurs "$1")"
     { [ -d "$src" ] && chemin_refuse "$UNIT_PREFIX-toolhost" x "$src" >/dev/null; } || return 0
-    [ -z "${PLAYWRIGHT_BROWSERS_PATH:-}" ] || { warn "PLAYWRIGHT_BROWSERS_PATH ($src) hors de portée de $UNIT_PREFIX-toolhost : navigateur des bacs indisponible tant que ce dossier n'est pas accessible aux autres comptes (docs/operations.md, « Service accounts »)."; return 0; }
-    if [ ! -d "$copie" ] || [ "$(ls -A -- "$src")" != "$(ls -A -- "$copie")" ]; then
+    [ -z "${PLAYWRIGHT_BROWSERS_PATH:-}" ] || { warn "PLAYWRIGHT_BROWSERS_PATH ($src) hors de portée de $UNIT_PREFIX-toolhost : navigateur des bacs indisponible tant que ce dossier n'est pas accessible aux autres comptes (docs/operations/service-accounts.md)."; return 0; }
+    # Read as the operator (root never follows the operator's links), copied with tar; up to date when the revision folders and their INSTALLATION_COMPLETE markers match.
+    lister() { find "$1" -mindepth 1 -maxdepth 2 \( -type d -o -name INSTALLATION_COMPLETE \) -printf '%P\n' | sort; }
+    if [ ! -d "$copie" ] || [ "$( (cd / && setsid -w runuser -u "$1" -- find "$src" -mindepth 1 -maxdepth 2 \( -type d -o -name INSTALLATION_COMPLETE \) -printf '%P\n' </dev/null) | sort)" != "$(lister "$copie")" ]; then
         tmp="$(mktemp -d "${copie%/*/*}/.$UNIT_PREFIX-ms-playwright.XXXXXX")" || return 1
-        { cp -a -- "$src/." "$tmp/c" && chown -R "$UNIT_PREFIX-toolhost:$GROUPE_DONNEES" -- "$tmp/c" && chmod -R u=rwX,go=rX -- "$tmp/c" \
+        { mkdir "$tmp/c" && (set -o pipefail; cd / && setsid -w runuser -u "$1" -- tar -C "$src" -cf - . </dev/null | tar -C "$tmp/c" -xf - --no-same-owner) \
+            && chown -R "$UNIT_PREFIX-toolhost:$GROUPE_DONNEES" -- "$tmp/c" && chmod -R u=rwX,go=rX -- "$tmp/c" \
             && rm -rf -- "$copie" && mv -T -- "$tmp/c" "$copie"; } || { rm -rf -- "$tmp"; return 1; }
         rm -rf -- "$tmp"
         info "Navigateurs de Playwright copiés dans $copie ($src est hors de portée de $UNIT_PREFIX-toolhost)."
@@ -1271,10 +1274,10 @@ mode_des_comptes() {
 avertir_repli() {
     if [ "${SEPARE_ACQUIS:-0}" = 1 ]; then
         systemctl start "${UNIT_PREFIX}.target" >/dev/null 2>&1 || true
-        die "Un compte par service est en place, mais $1 n'est pas accessible à $UNIT_PREFIX-main (ou sa sonde a échoué) : rien n'est changé (unités et services remis tels quels). Rendez-le accessible aux autres comptes (docs/operations.md, « Service accounts ») et relancez, ou passez à un seul compte explicitement : sudo ELPIS_COMPTE_UNIQUE=1 ./elpis service install."
+        die "Un compte par service est en place, mais $1 n'est pas accessible à $UNIT_PREFIX-main (ou sa sonde a échoué) : rien n'est changé (unités et services remis tels quels). Rendez-le accessible aux autres comptes (docs/operations/service-accounts.md) et relancez, ou passez à un seul compte explicitement : sudo ELPIS_COMPTE_UNIQUE=1 ./elpis service install."
     fi
     MODE_COMPTES=repli
-    warn "Un compte par service impossible : $1 n'est pas accessible aux autres comptes. Services sous un seul compte (repli). Pour en changer : installation dans /opt/elpis, ou dossiers parents traversables et code lisible par les autres comptes (docs/operations.md, « Service accounts »), puis sudo ./elpis service install."
+    warn "Un compte par service impossible : $1 n'est pas accessible aux autres comptes. Services sous un seul compte (repli). Pour en changer : installation dans /opt/elpis, ou dossiers parents traversables et code lisible par les autres comptes (docs/operations/service-accounts.md), puis sudo ./elpis service install."
 }
 
 # Comptes du mode séparé, sans rien changer de ce qui est déjà en place (un compte existant doit être un compte système sans shell) : groupes, comptes système de main, de la console et de l'hôte d'outils (sans shell, groupe primaire des données) et du RAG (groupe du RAG), clé et magasin du RAG à main et à la console, journaux aux trois, opérateur dans le groupe des données.
@@ -1328,7 +1331,7 @@ chemin_etat_sur() {
     ETAT_VU[$1]=0
     [ -n "$pourquoi" ] || return 0
     ETAT_VU[$1]=1
-    warn "Dossier $1 refusé ($pourquoi) : root n'y pose aucun droit et les services n'y écrivent pas (docs/operations.md, « Service accounts »)."
+    warn "Dossier $1 refusé ($pourquoi) : root n'y pose aucun droit et les services n'y écrivent pas (docs/operations/service-accounts.md)."
     return 1
 }
 
@@ -1364,7 +1367,7 @@ droits_separes() {
     admis="$legs $UNIT_PREFIX-main $UNIT_PREFIX-admin $UNIT_PREFIX-toolhost"
     local cle=(.vault.key .vault.key.lock .encryption_key .encryption_key.lock .session_secret .session_secret.lock)
     local partages=(.local_mcp_token) prives=(.rag_service_token) base_console=('.db_password*') envois=(.backup_ssh_key .backup_rsync_password)
-    local fixes=("$U" "$LOG_DIR" "$ROOT/backups" "$ROOT/system_prompts" "$ROOT/skills") commun=() hors=() geres=() hote=() sauf_hote=() bacs=() motifs=() c charts=()
+    local fixes=("$U" "$LOG_DIR" "$ROOT/backups") commun=() hors=() geres=() hote=() sauf_hote=() bacs=() motifs=() c charts=()
     commun=(--comptes "$legs" --comptes-dossiers root
             --prive "$UNIT_PREFIX-main:$U/run/chat_runs" --prive "$UNIT_PREFIX-main:$U/run/task_resume"
             --prive "$UNIT_PREFIX-toolhost:$U/run/office_locks" --prive "$UNIT_PREFIX-toolhost:$U/run/navigateur")
@@ -1436,11 +1439,6 @@ droits_separes() {
     { dossier_donnees "$LOG_DIR" 2770 "$admis" && poser_droits arbre "$LOG_DIR" "$G" g+rwX,o-rwx g+rwXs,o-rwx "${commun[@]}" --sauf browser-relay-ca; } || e=1
     { poser_droits dossier "$ROOT/backups" 00700 "$op" "$og" --admis "$admis" --creer \
         && poser_droits arbre "$ROOT/backups" "$og" go-rwx go-rwxs --proprio "$op" --comptes "root $legs"; } || e=1
-    for d in "$ROOT/system_prompts" "$ROOT/skills"; do
-        [ -d "$d" ] && [ ! -L "$d" ] || continue
-        { poser_droits dossier "$d" 2770 "$(stat -c %U -- "$d")" "$G" --admis "$admis" \
-            && poser_droits arbre "$d" "$G" g+rwX,o-rwx g+rwXs,o-rwx "${commun[@]}" --sauf browser-relay-ca; } || e=1
-    done
     if [ -n "$R" ]; then
         if [ -n "$sousR" ]; then
             { poser_droits dossier "$R" 2770 "$UNIT_PREFIX-main" "$GROUPE_RAG" --admis "$legs" --creer --sous "$sousR" \
@@ -1493,6 +1491,25 @@ adopter_skills() {
     [ -n "$1" ] && [ -n "$2" ] && [ -d "$1" ] || return 0
     poser_droits skills "$1" "$2" \
         || warn "Skills de comptes laissés dans $1 (voir ci-dessus) : à reprendre à la main."
+}
+
+# Repository skills/ folder of the versions before apps/core/skills: learned drafts and the administrators' skills taken into the instance library LIBRARY by root, services stopped, by deploy/droits.py, only towards the default library (user_db/global_skills), without following a link; the files those versions shipped stay there (removable); what is left is reported, nothing is stopped.
+adopt_global_skills() {
+    [ -d "$ROOT/skills" ] && [ ! -L "$ROOT/skills" ] && [ "${1%/}" = "$ROOT/user_db/global_skills" ] || return 0
+    poser_droits global-skills "$ROOT/skills" "$1" \
+        || warn "Skills de l'ancien dossier $ROOT/skills pas tous repris (voir ci-dessus) : à reprendre à la main."
+}
+
+# Console edits of the system prompts from the versions before user_db/systems (left in the old system_prompts/ folder, or put back by git stash pop on a changed file of apps/core/systems) copied to user_db/systems by root, services stopped, by deploy/droits.py: never overwritten, no link followed; what is left is reported, nothing is stopped.
+adopt_prompt_edits() {
+    local f files=()
+    for f in "$ROOT"/system_prompts/*.md; do [ -f "$f" ] && [ ! -L "$f" ] && files+=("$f"); done
+    while IFS= read -r f; do
+        [ -n "$f" ] && [ -f "$ROOT/$f" ] && [ ! -L "$ROOT/$f" ] && files+=("$ROOT/$f")
+    done < <(cd / && _hors_terminal runuser -u "$(stat -c %U -- "$ROOT")" -- git -C "$ROOT" diff --name-only HEAD -- apps/core/systems 2>/dev/null)
+    [ "${#files[@]}" -gt 0 ] || return 0
+    poser_droits prompt-edits "$ROOT/user_db/systems" "$ROOT/apps/core/systems" "${files[@]}" \
+        || warn "Prompts modifiés pas tous repris dans $ROOT/user_db/systems (voir ci-dessus) : à reprendre à la main dans la console."
 }
 
 # Un compte par service, services arrêtés : conteneurs des sandboxes en marche de cette instance (étiquette elpis.user_id, /work monté sous SANDBOXES) arrêtés par le seul client docker (stop, sinon kill), identifiants et chemins vérifiés ; redémarrés au premier usage une fois leurs montages revérifiés, couche du conteneur gardée ; un arrêt en échec fait échouer l'étape.
@@ -1766,6 +1783,8 @@ cmd_service() {
             if [ "$MODE_COMPTES" = separes ]; then
                 deplacer_memoire "$SANDBOX_DIR" "$(fixe APP_MEMORY_DIR)" "" "$run_user $ancien"
                 adopter_skills "$SANDBOX_DIR" "$(fixe APP_USER_SKILLS_DIR)"
+                adopt_global_skills "$(fixe APP_SKILLS_DIR)"
+                adopt_prompt_edits
                 arreter_conteneurs_bacs "$SANDBOX_DIR" \
                     || warn "Conteneurs des sandboxes pas tous arrêtés (voir ci-dessus) : relancez sudo ./elpis service install une fois corrigé."
                 # Secret de session créé ici (0640 au groupe de la clé) : créé par main, il resterait illisible pour la console ; clés remises par systemd : déjà au magasin.
@@ -1773,6 +1792,8 @@ cmd_service() {
                     || warn "Secret de session non créé dans $BASE_DONNEES (voir ci-dessus)."
                 droits_separes "$BASE_DONNEES" "$run_user" "$ancien" || warn "Droits du mode séparé incomplets (voir ci-dessus) : relancez sudo ./elpis service install une fois corrigé."
             else
+                adopt_global_skills "$(core_cmd config SKILLS_DIR 2>/dev/null)"
+                adopt_prompt_edits
                 droits_unique "$BASE_DONNEES" "$run_user" "$ancien" \
                     || warn "Droits du compte unique incomplets (voir ci-dessus) : relancez sudo ./elpis service install une fois corrigé."
                 deplacer_memoire "$SANDBOX_DIR" "$(core_cmd config MEMORY_DIR 2>/dev/null)" "$run_user"
@@ -1807,6 +1828,14 @@ cmd_service() {
             ptrace_restreint retire
             systemctl daemon-reload
             ok "Services systemd retirés."
+            ;;
+        browsers)
+            # Refreshes the toolhost copy of the operator's browsers (separated accounts) when a copy is in use; called by cmd_upgrade.
+            [ "$(mode_installe)" = separes ] && [ -d "$SYS_PREFIXE/var/lib/$UNIT_PREFIX-toolhost/ms-playwright" ] || return 0
+            charger_env_sur
+            local op="${ELPIS_USER:-${SUDO_USER:-$(stat -c %U -- "$ROOT")}}"
+            [ -d "$(_navigateurs "$op")" ] || die "Navigateurs de Playwright de $op introuvables : ./elpis upgrade ou cd services/browser && ./node_modules/.bin/playwright install --only-shell chromium, puis sudo ./elpis service install."
+            navigateurs_bac "$op" || die "Navigateurs de Playwright non copiés pour $UNIT_PREFIX-toolhost (voir ci-dessus)."
             ;;
         *) die "Usage : sudo ./elpis service install|remove   (ou ./elpis service print)" ;;
     esac
@@ -1890,15 +1919,10 @@ doctor_docker() {
 }
 
 # conf_json CODE ARGUMENT… : CODE Python avec conf(CHEMIN) : config.json, ou le fichier au bout du seul lien que service install pose (vers $CONFIG_SYS), ouvert sans suivre de lien ni attendre (ni FIFO, ni /dev/zero, ni périphérique qui agit à l'ouverture), fichier ordinaire, 4 Mio et 20 s au plus ; sous le compte de la console quand root le lance sous un compte par service (app_cmd).
-conf_json() {
-    local code="$1" py="${PY:-python3}"; shift
-    [ -x "$py" ] || py=python3
-    app_cmd env ELPIS_CONF_LIEN="${CONFIG_SYS:-/etc/elpis/config}/config.json" timeout 20 "$py" -c 'import json, os, stat, sys
-def conf(p):
-    if os.path.islink(p):
-        if os.readlink(p) != os.environ.get("ELPIS_CONF_LIEN"):
-            raise ValueError(p)
-        p = os.readlink(p)
+# Python reader shared by conf_json and json_app: a regular file opened without following a link or waiting (no FIFO, /dev/zero or device), 64 MiB at most.
+py_lire_json() {
+    printf '%s' 'import json, os, stat, sys
+def lire(p):
     fd = os.open(p, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     try:
         st = os.fstat(fd)
@@ -1913,13 +1937,30 @@ def conf(p):
         return json.loads(b"".join(morceaux))
     finally:
         os.close(fd)
+'
+}
+conf_json() {
+    local code="$1" py="${PY:-python3}"; shift
+    [ -x "$py" ] || py=python3
+    app_cmd env ELPIS_CONF_LIEN="${CONFIG_SYS:-/etc/elpis/config}/config.json" timeout 20 "$py" -c "$(py_lire_json)"$'\n''def conf(p):
+    if os.path.islink(p):
+        if os.readlink(p) != os.environ.get("ELPIS_CONF_LIEN"):
+            raise ValueError(p)
+        p = os.readlink(p)
+    return lire(p)
 '"$code" "$@"
+}
+
+# json_app CODE ARGUMENT… : Python CODE with lire(PATH) on an application file (never a link), 20 s at most, as the application account (app_cmd).
+json_app() {
+    local code="$1"; shift
+    app_cmd timeout 20 python3 -I -c "$(py_lire_json)"$'\n'"$code" "$@"
 }
 
 doctor_isolation_bac() {
     local sec runtime sudo_permis reseau version majeure ouverts
-    if [ -r "$ROOT/sandbox-agent/demarrage.sh" ]; then ok "script de démarrage des bacs présent"
-    else warn "script de démarrage des bacs absent (sandbox-agent/demarrage.sh) : aucun bac ne démarre ; réinstallez ou mettez à jour"; bad=$((bad + 1)); fi
+    if [ -r "$ROOT/services/sandbox-agent/demarrage.sh" ]; then ok "script de démarrage des bacs présent"
+    else warn "script de démarrage des bacs absent (services/sandbox-agent/demarrage.sh) : aucun bac ne démarre ; réinstallez ou mettez à jour"; bad=$((bad + 1)); fi
     [ -n "$(docker info --format '{{.ServerVersion}}' 2>/dev/null)" ] || return 0
     sec="$(docker info --format '{{join .SecurityOptions " "}}' 2>/dev/null)"
     if reseau="$(docker network inspect elpis-sandbox --format '{{.Driver}}|{{.EnableIPv6}}|{{index .Options "com.docker.network.bridge.enable_icc"}}|{{index .Options "com.docker.network.bridge.name"}}' 2>/dev/null)"; then
@@ -1957,11 +1998,57 @@ print(" ".join(str(x.get("id")) for x in p if isinstance(x, dict) and x.get("mod
     return 0
 }
 
+# Headless shell revision expected by the installed Playwright (browsers.json): digits, or nothing with the reason on stderr.
+revision_shell_attendue() {
+    json_app 'import re
+try:
+    rev = str(next(b["revision"] for b in lire(sys.argv[1])["browsers"] if b["name"] == "chromium-headless-shell"))
+    if not re.fullmatch(r"[0-9]+", rev): raise ValueError("révision invalide : " + rev[:40])
+    print(rev)
+except Exception as e:
+    print("browsers.json de Playwright illisible : " + type(e).__name__ + " " + str(e)[:80], file=sys.stderr)' "$ROOT/services/browser/node_modules/playwright-core/browsers.json" || [ $? -ne 124 ] || echo "browsers.json de Playwright : délai de lecture dépassé (20 s)" >&2
+}
+
+# True if the headless shell of revision $2 is complete in browsers path $1 (INSTALLATION_COMPLETE, regular non-empty executable), as seen by account $3 when given.
+shell_present() {
+    local d="$1/chromium_headless_shell-${2:-}" b
+    motif "${2:-}" '^[0-9]+$' || return 1
+    b="$d/chrome-headless-shell-linux64/chrome-headless-shell"
+    if [ -n "${3:-}" ]; then ! chemin_refuse "$3" f "$d/INSTALLATION_COMPLETE" f "$b" x "$b" s "$b" >/dev/null; return; fi
+    [ -f "$d/INSTALLATION_COMPLETE" ] && [ -f "$b" ] && [ -x "$b" ] && [ -s "$b" ]
+}
+
+# True if the expected headless shell revision is missing (unreadable browsers.json included) from the running account's browsers.
+shell_navigateur_manquant() {
+    local rev pw
+    rev="$(revision_shell_attendue)"
+    pw="$(_navigateurs "$(id -un)")"
+    ! shell_present "$pw" "$rev"
+}
+
+# True (stale) if the installed browser modules differ from services/browser/package-lock.json; any read error, timeout or missing file counts as stale, with the reason on stderr.
+modules_navigateur_perimes() {
+    local bs="$ROOT/services/browser" rc=0
+    json_app 'def pk(p):
+    d = lire(p)["packages"]
+    if not isinstance(d, dict) or any(not isinstance(v, dict) for v in d.values()): raise ValueError("entrée nulle ou invalide dans " + p)
+    return d
+try:
+    voulu, pose = pk(sys.argv[1]), pk(sys.argv[2])
+    stale = [k for k, v in voulu.items() if k.startswith("node_modules/") and not v.get("optional") and (k not in pose or pose[k].get("version") != v.get("version"))]
+except Exception as e:
+    print("verrou du service navigateur non comparable (" + type(e).__name__ + " " + str(e)[:80] + ") : modules tenus pour périmés", file=sys.stderr)
+    sys.exit(0)
+sys.exit(0 if stale else 1)' "$bs/package-lock.json" "$bs/node_modules/.package-lock.json" || rc=$?
+    [ "$rc" -ne 124 ] || echo "verrou du service navigateur : délai de comparaison dépassé (20 s) : modules tenus pour périmés" >&2
+    [ "$rc" -ne 1 ]
+}
+
 # Navigateur, dans la sandbox de chaque compte seulement : autorité du relais (clé 0600), dossiers montés lisibles par l'UID du bac, headless shell (celui que lit l'hôte d'outils, sous sudo celui du propriétaire du dépôt : jamais le cache de root), services des comptes en marche et leur relais ; appelée par cmd_doctor (compteur bad).
 doctor_navigateur_bac() {
-    local ca cpu pw nm sb s d j jt n=0 voit=1 vus=()
+    local ca cpu pw nm sb s d j jt h tc="" n=0 voit=1 rev vus=()
     # Navigateur non installé : déjà signalé par le contrôle « service navigateur ».
-    [ -d "$ROOT/browser-service/node_modules" ] || return 0
+    [ -d "$ROOT/services/browser/node_modules" ] || return 0
     ca="${ELPIS_BROWSER_CA_DIR:-$ROOT/user_db/browser-relay-ca}"
     if [ -d "$ca" ] && [ ! -x "$ca" ]; then
         info "navigateur dans le bac : autorité du relais ($ca) réservée au compte de l'hôte d'outils, non vérifiable par ce compte (doctor avec sudo)"
@@ -1975,18 +2062,26 @@ except Exception: print(100)' "$ROOT/config.json" 2>/dev/null)"
     [ "${cpu:-100}" -ge 200 ] || info "navigateur dans le bac : ${cpu:-100} % de CPU par bac (executors.limits.cpu_quota_pct) ; Chromium y partage ce quota, 200 conseillé (captures d'étape des pages lourdes hors délai à 100)."
     pw="${PLAYWRIGHT_BROWSERS_PATH:-}"
     [ -n "$pw" ] || [ "$(mode_installe)" != separes ] || pw="$(systemctl show -p Environment --value "$UNIT_PREFIX-toolhost" 2>/dev/null | tr ' ' '\n' | sed -n 's/^PLAYWRIGHT_BROWSERS_PATH=//p')"
-    [ -n "$pw" ] || { [ "$(mode_installe)" != separes ] && [ "$(id -u)" -ne 0 ]; } || pw="$(_navigateurs "$(stat -c %U -- "$ROOT")")"
+    if [ -z "$pw" ]; then
+        # Without the unit variable, the toolhost reads its own account's cache (packages/sandbox/src/navigateur.ts), not the operator's.
+        if [ "$(mode_installe)" = separes ]; then h="$(getent passwd "$UNIT_PREFIX-toolhost" | cut -d: -f6)"; [ -z "$h" ] || pw="$h/.cache/ms-playwright"
+        elif [ "$(id -u)" -eq 0 ]; then pw="$(_navigateurs "$(stat -c %U -- "$ROOT")")"; fi
+    fi
     pw="${pw:-$HOME/.cache/ms-playwright}"
     [ ! -e "${pw%/*}" ] || [ -x "${pw%/*}" ] || voit=0
     if [ "$voit" = 1 ]; then
-        check "navigateur dans le bac : headless shell de Chromium ($pw)" "./install.sh" compgen -G "$pw/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell"
+        rev="$(revision_shell_attendue)"
+        [ "$(mode_installe)" = separes ] && [ "$(id -u)" -eq 0 ] && tc="$UNIT_PREFIX-toolhost"
+        check "navigateur dans le bac : headless shell de Chromium ${rev:+révision $rev }($pw)" \
+            "${rev:+cd services/browser && ./node_modules/.bin/playwright install --only-shell chromium ; en comptes séparés, puis sudo ./elpis service install}${rev:-révision attendue illisible : services/browser/node_modules/playwright-core/browsers.json absent ou invalide, relancez npm ci dans services/browser}" \
+            shell_present "$pw" "$rev" "$tc"
     else
         info "navigateur dans le bac : navigateurs de l'hôte d'outils ($pw) non vérifiables par ce compte (doctor avec sudo)"
     fi
-    nm="$(readlink -f "$ROOT/browser-service/node_modules" 2>/dev/null)"
-    vus=("$ROOT/browser-service" "$ROOT/browser-service/dist" "${nm:-/nonexistent}"); [ "$voit" = 0 ] || vus+=("$pw")
-    check "navigateur dans le bac : service, modules et headless shell lisibles par l'UID du bac (o+rx)" "chmod o+rx ${nm:-browser-service/node_modules} browser-service/dist ; chmod o+r browser-service/dist/main.mjs" \
-        test "$(find "${vus[@]}" -maxdepth 0 -perm -o+rx 2>/dev/null | wc -l)" = "${#vus[@]}" -a -n "$(find "$ROOT/browser-service/dist/main.mjs" -perm -o+r 2>/dev/null)"
+    nm="$(readlink -f "$ROOT/services/browser/node_modules" 2>/dev/null)"
+    vus=("$ROOT/services/browser" "$ROOT/services/browser/dist" "${nm:-/nonexistent}"); [ "$voit" = 0 ] || vus+=("$pw" ${rev:+"$pw/chromium_headless_shell-$rev"})
+    check "navigateur dans le bac : service, modules et headless shell lisibles par l'UID du bac (o+rx)" "chmod o+rx ${nm:-services/browser/node_modules} services/browser/dist ; chmod o+r services/browser/dist/main.mjs" \
+        test "$(find "${vus[@]}" -maxdepth 0 -perm -o+rx 2>/dev/null | wc -l)" = "${#vus[@]}" -a -n "$(find "$ROOT/services/browser/dist/main.mjs" -perm -o+r 2>/dev/null)"
     if separe_vise; then sb="$SANDBOX_DIR"; else sb="$(core_cmd config SANDBOX_DIR 2>/dev/null)"; fi
     # Jetons du service : dossier d'exécution de l'hôte d'outils (unité systemd) ou, sans systemd, $RUN_DIR/navigateur.
     jt="$RUN_DIR/navigateur"
@@ -2019,7 +2114,7 @@ doctor_comptes() {
                  esac ;;
         unique) info "comptes des services : un seul compte, choisi (ELPIS_COMPTE_UNIQUE=1)" ;;
         repli) c="$(dossier_ferme "$ROOT")" && c=" : $c sans droit de traversée pour les autres comptes"
-               warn "comptes des services : un seul compte (repli$c) ; pour un compte par service : installation dans /opt/elpis, ou dossiers parents traversables et code lisible par les autres comptes (docs/operations.md, « Service accounts »), puis sudo ./elpis service install"; bad=$((bad+1)) ;;
+               warn "comptes des services : un seul compte (repli$c) ; pour un compte par service : installation dans /opt/elpis, ou dossiers parents traversables et code lisible par les autres comptes (docs/operations/service-accounts.md), puis sudo ./elpis service install"; bad=$((bad+1)) ;;
         *) warn "comptes des services : un seul compte (unités d'avant les comptes séparés) : sudo ./elpis service install pour un compte par service"; bad=$((bad+1)) ;;
     esac
     [ "$mode" = separes ] || return 0
@@ -2115,7 +2210,7 @@ doctor_cles_systemd() {
                 ok) [ "$n" != audit.key ] || [ "${lg:-0}" -ge 32 ] || { warn "clé $n trop courte (32 octets au moins) : lignes non signées"; bad=$((bad+1)); } ;;
                 absent) warn "clé $n absente de $CLES_SYS (sudo ./elpis service install)"; bad=$((bad+1)) ;;
                 erreur) warn "clé $n : systemd-creds en échec passager (mémoire, TPM occupé ?) : relancez sudo ./elpis doctor"; bad=$((bad+1)) ;;
-                *) warn "clé $n illisible par systemd-creds (TPM ou clé de l'hôte changés ? docs/operations.md, « Platform keys »)"; bad=$((bad+1)) ;;
+                *) warn "clé $n illisible par systemd-creds (TPM ou clé de l'hôte changés ? docs/operations/platform-keys.md)"; bad=$((bad+1)) ;;
             esac
         done < <(poser_droits cle-etat "$CLES_SYS" $(cles_du_service console) 2>/dev/null)
     else
@@ -2287,8 +2382,8 @@ cmd_doctor() {
     check_out() { local lib="$1" conseil="$2"; shift 2; if sortie="$("$@" 2>&1)"; then ok "$lib : $sortie"; else warn "$lib : NON (${sortie:+$sortie ; }$conseil)"; bad=$((bad+1)); fi; }
     doctor_runtime() { [ "$(runtime_empreinte "$NODE_DIR")" = "$1" ]; }
     doctor_office() {
-        if racine_separee; then app_console env -C "$ROOT/office" "$PY" -c 'import elpis_office.word, elpis_office.powerpoint, markdown_it'
-        else (cd "$ROOT/office" && "$PY" -c 'import elpis_office.word, elpis_office.powerpoint, markdown_it'); fi
+        if racine_separee; then app_console env -C "$ROOT/services/office" "$PY" -c 'import elpis_office.word, elpis_office.powerpoint, markdown_it'
+        else (cd "$ROOT/services/office" && "$PY" -c 'import elpis_office.word, elpis_office.powerpoint, markdown_it'); fi
     }
     doctor_hote_empreinte() { app_cmd env APP_SERVICE=toolhost ELPIS_RACINE="$ROOT" "$NODE" "$HOTE_DIST/main.mjs" --empreinte; }
     doctor_llm() {
@@ -2378,13 +2473,13 @@ cmd_doctor() {
     check "familles d'outils de mcp.example.json présentes dans mcp.json" "./elpis configure" app_cmd "$PY" "$ROOT/deploy/configure.py" --verifier-familles-mcp
     local retire
     for retire in ELPIS_TOOLHOST ELPIS_APPMCP ELPIS_CLI; do
-        [ "${!retire:-}" = python ] && info "$retire=python : ignoré depuis la 0.1.0 (retour à la version Python : tag python-final, docs/operations.md), à retirer de .env"
+        [ "${!retire:-}" = python ] && info "$retire=python : ignoré depuis la 0.1.0 (retour à la version Python : tag python-final, docs/operations/rollback.md), à retirer de .env"
     done
     check "Qdrant" "./install.sh" test -x "$ROOT/rag_app/qdrant/qdrant"
-    check "service navigateur (monté dans la sandbox de chaque compte)" "./install.sh" test -d "$ROOT/browser-service/node_modules"
-    if [ -d "$ROOT/browser-service/node_modules" ]; then
-        check "service navigateur construit pour ces sources (browser-service/dist)" "deploy/node/installer.sh navigateur" \
-            app_cmd env ELPIS_RACINE="$ROOT" "$NODE" "$ROOT/browser-service/dist/empreinte.mjs"
+    check "service navigateur (monté dans la sandbox de chaque compte)" "./install.sh" test -d "$ROOT/services/browser/node_modules"
+    if [ -d "$ROOT/services/browser/node_modules" ]; then
+        check "service navigateur construit pour ces sources (services/browser/dist)" "deploy/node/installer.sh navigateur" \
+            app_cmd env ELPIS_RACINE="$ROOT" "$NODE" "$ROOT/services/browser/dist/empreinte.mjs"
     fi
     doctor_navigateur_bac
     # Contrôles faits par le core (exploitation.mjs) : signalés non vérifiés s'il n'est pas construit, ou sous l'opérateur d'unités à un compte par service (sudo ./elpis doctor).
@@ -2418,7 +2513,7 @@ cmd_doctor() {
     elif [ -f "$ROOT/config.json" ] && [ "$core_ok" -eq 1 ]; then
         local db_hint="./elpis db info pour le détail ; ./elpis db use sqlite en secours"
         if [ "$(core_cmd config base-retiree 2>/dev/null)" = oui ]; then
-            db_hint="MariaDB/MySQL n'est plus pris en charge : docs/operations.md, « Upgrading »"
+            db_hint="MariaDB/MySQL n'est plus pris en charge : docs/operations/upgrading.md"
         fi
         check "base de données joignable" "$db_hint" core_cmd db info
         check_out "base vue par le core" "./elpis db info" core_cmd migrations
@@ -2957,10 +3052,12 @@ relancer_unites() {
 }
 
 cmd_upgrade() {
-    local backup=1 req="$ROOT/requirements-rag.txt"
+    local backup=1 req="$ROOT/requirements-rag.txt" nav_echec=""
     case "${1:-}" in --no-backup) backup=0 ;; "") ;; *) die "Usage : ./elpis upgrade [--no-backup]" ;; esac
     [ "$(id -u)" -ne 0 ] || [ "$(mode_installe)" != separes ] \
         || die "Un compte par service : ./elpis upgrade se lance sans sudo, depuis le compte de l'opérateur (la sauvegarde et le redémarrage demandent sudo d'eux-mêmes)."
+    [ "$(id -u)" -ne 0 ] || [ "$(stat -c %U -- "$ROOT")" = root ] \
+        || die "Le dépôt appartient à $(stat -c %U -- "$ROOT") : lancez ./elpis upgrade depuis ce compte, sans sudo (la sauvegarde et le redémarrage demandent sudo d'eux-mêmes)."
     load_runtime
     git -C "$ROOT" diff --quiet HEAD -- \
         || die "Modifications locales dans le dépôt (git status) : mise à jour annulée."
@@ -2982,8 +3079,6 @@ cmd_upgrade() {
     git -C "$ROOT" pull --ff-only || die "git pull --ff-only a échoué : rien n'a été modifié."
     . "$ROOT/deploy/node/node.env"
     info "Code : $before → $(git -C "$ROOT" rev-parse --short HEAD)"
-    # Extras AGPL déjà installés : ils restent à jour.
-    "$PY" -c 'import fitz' >/dev/null 2>&1 && req="$ROOT/requirements-agpl-optional.txt"
     info "Dépendances Python…"
     "$PY" -m pip install -q -r "$req" || die "Échec pip : relancez ./elpis upgrade --no-backup une fois corrigé."
     info "Node.js, core et hôte d'outils…"
@@ -3000,9 +3095,26 @@ cmd_upgrade() {
         || die "Construction du core ou de l'hôte d'outils échouée : l'ancien bundle reste en place ; relancez ./elpis upgrade --no-backup une fois corrigé."
     ELPIS_NODE_CACHE="$CACHE_NODE" "$ROOT/deploy/node/installer.sh" web \
         || die "Construction du frontend échouée : relancez ./elpis upgrade --no-backup une fois corrigé."
-    if [ -d "$ROOT/browser-service/node_modules" ]; then
+    if [ -d "$ROOT/services/browser/node_modules" ]; then
+        local shell_requis=0
+        if modules_navigateur_perimes; then
+            shell_requis=1
+            info "Modules du service navigateur modifiés : npm ci et headless shell de Chromium correspondant, installés avant de remplacer node_modules…"
+            ELPIS_NODE_CACHE="$CACHE_NODE" ELPIS_GARDER_MODULES=1 "$ROOT/deploy/node/installer.sh" navigateur-modules --avec-shell \
+                || die "Modules du service navigateur non installés (réseau ?) : l'ancien navigateur reste en place ; relancez ./elpis upgrade --no-backup une fois corrigé."
+        fi
         ELPIS_NODE_CACHE="$CACHE_NODE" "$ROOT/deploy/node/installer.sh" navigateur \
             || die "Construction du service navigateur échouée : l'ancien bundle reste en place ; relancez ./elpis upgrade --no-backup une fois corrigé."
+        if [ "$shell_requis" = 1 ] || shell_navigateur_manquant; then
+            shell_requis=1
+            ELPIS_NODE_CACHE="$CACHE_NODE" "$ROOT/deploy/node/installer.sh" navigateur-shell \
+                || die "Chromium du service navigateur non installé (réseau ?) : relancez ./elpis upgrade --no-backup une fois corrigé."
+        fi
+        # Separated accounts: the toolhost reads its own copy of the browsers (/var/lib/…/ms-playwright), refreshed by root before the restart.
+        if [ "$shell_requis" = 1 ] && [ "$(mode_installe)" = separes ] && ! sudo "$ROOT/elpis" service browsers; then
+            nav_echec="Navigateurs de Playwright mis à jour mais non copiés pour $UNIT_PREFIX-toolhost : le navigateur des sandboxes ne démarre pas avant sudo ./elpis service install."
+            warn "$nav_echec"
+        fi
     fi
     info "Image de la sandbox…"
     ensure_sandbox_image || die "Image de sandbox indisponible : chargez son archive \
@@ -3019,7 +3131,11 @@ puis ./elpis restart. Sans elle, fichiers, éditeur et git des sandboxes ne marc
         cmd_stop
         cmd_start || die "L'application ne répond pas après la mise à jour (voir ci-dessus) : ./elpis logs main"
     fi
+    # Sandboxes mounted the old node_modules: removed only after the restart.
+    [ ! -d "$ROOT/services/browser/.modules-anciens" ] || rm -rf -- "$ROOT/services/browser/.modules-anciens" \
+        || warn "Ancien node_modules du service navigateur non supprimé (services/browser/.modules-anciens) : à retirer à la main."
     # Un compte par service : base et diagnostic vus par le core avec les clés des services, sous sudo.
+    [ -z "$nav_echec" ] || warn "$nav_echec"
     if operateur_separe; then ok "Mise à jour appliquée ; diagnostic (sudo ./elpis doctor) :"; sudo "$ROOT/elpis" doctor || true; return 0; fi
     local base
     base="$(core_cmd migrations 2>/dev/null)" || die "Base après la mise à jour : ${base:-injoignable} (./elpis db info, ./elpis logs main)"

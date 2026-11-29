@@ -16,8 +16,6 @@ export const schemaUsageSource = z.object({
   thinking: entier,
   response: entier,
 });
-export type UsageSource = z.infer<typeof schemaUsageSource>;
-
 export const schemaUsageTokens = z.object({
   input: entier,
   output: entier,
@@ -50,4 +48,3 @@ export const schemaReponseUsageMoi = z.object({
     avg_duration_ms: entier,
   }),
 });
-export type ReponseUsageMoi = z.infer<typeof schemaReponseUsageMoi>;

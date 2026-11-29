@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/jobs/rendu.ts — événements d'un job : charge reçue assainie et bornée, texte `<job_event>` remis au modèle (cadre de donnée, journal échappé, 3 Ko par événement, 8 Ko par lot ; JB-14, JB-15 ; fin d'un sous-agent en fond rendue entière), résumés en français. */
-import { estDict, FlottantPy } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
-import { neutraliserMarqueursTour } from "@elpis/securite";
+import { bestEffort, estDict } from "@elpis/common";
+import type { Dict } from "@elpis/common";
+import { neutraliserMarqueursTour } from "@elpis/security";
 
-import { neutraliserBalisesHarnais, neutraliserResultat } from "../contexte/elagage";
+import { neutraliserBalisesHarnais, neutraliserResultat } from "../context/elagage";
 
 export const ETATS_JOB = ["starting", "running", "exited", "killed", "lost", "failed"] as const;
 export type EtatJob = (typeof ETATS_JOB)[number];
@@ -92,10 +92,9 @@ export function octets(s: string): number {
   return Buffer.byteLength(s, "utf8");
 }
 
-/** Nombre JSON (entier ou flottant, grand entier compris), sinon `null`. */
+/** A finite number, or an integer column PostgreSQL reads as a `bigint` beyond the safe range; otherwise `null`. */
 export function nombre(v: unknown): number | null {
   if (typeof v === "number") return Number.isFinite(v) ? v : null;
-  if (v instanceof FlottantPy) return Number.isFinite(v.valeur) ? v.valeur : null;
   if (typeof v === "bigint") return Number(v);
   return null;
 }
@@ -153,11 +152,11 @@ export function assainirCharge(brut: unknown, maxOctets: number, interne = false
 
 /** Charge relue en base (déjà assainie à l'arrivée). */
 export function lireCharge(json: string): ChargeEvenement | null {
-  try {
-    return assainirCharge(JSON.parse(json) as unknown, Number.MAX_SAFE_INTEGER, true);
-  } catch {
-    return null;
-  }
+  return (
+    bestEffort("[jobs] read stored event payload", () =>
+      assainirCharge(JSON.parse(json) as unknown, Number.MAX_SAFE_INTEGER, true),
+    ) ?? null
+  );
 }
 
 /** `10m03s` : durée courte pour le modèle. */

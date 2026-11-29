@@ -4,8 +4,8 @@ import { readFile } from "node:fs/promises";
 import { Readable } from "node:stream";
 import { constants, crc32, createInflateRaw } from "node:zlib";
 
-import { ArchiveZip, decoderNom, ErreurZip, NOMS_COMPRESSION, reprPy } from "@elpis/commun";
-import type { MembreZip } from "@elpis/commun";
+import { ArchiveZip, decoderNom, ErreurZip, NOMS_COMPRESSION } from "@elpis/common";
+import type { MembreZip } from "@elpis/common";
 
 const BLOC = 1 << 16;
 
@@ -41,7 +41,10 @@ export class FluxMembre {
       this.fini = true;
       await this.source.return?.();
       if (this.crc >>> 0 !== this.membre.crc)
-        this.erreurCrc = new ErreurZip("BadZipFile", `Bad CRC-32 for file ${reprPy(this.membre.nom)}`);
+        this.erreurCrc = new ErreurZip(
+          "BadZipFile",
+          `Bad CRC-32 for file ${JSON.stringify(this.membre.nom)}`,
+        );
     }
     return morceau.length > 0 || !this.fini;
   }
@@ -103,14 +106,20 @@ export class ArchiveOffice {
     if (m.drapeaux & 0x20) throw new ErreurZip("NotImplementedError", "compressed patched data (flag bit 5)");
     if (m.drapeaux & 0x40) throw new ErreurZip("NotImplementedError", "strong encryption (flag bit 6)");
     if (decoderNom(o.subarray(h + 30, h + 30 + ln), (o.readUInt16LE(h + 6) & 0x800) !== 0) !== m.nomOrigine)
-      throw new ErreurZip("BadZipFile", `File name in directory ${reprPy(m.nomOrigine)} and header differ.`);
+      throw new ErreurZip(
+        "BadZipFile",
+        `File name in directory ${JSON.stringify(m.nomOrigine)} and header differ.`,
+      );
     const position = h + 30 + ln + lx;
     if (position + m.tailleCompressee > m.finDecalage && m.finDecalage !== m.decalage)
-      throw new ErreurZip("BadZipFile", `Overlapped entries: ${reprPy(m.nomOrigine)} (possible zip bomb)`);
+      throw new ErreurZip(
+        "BadZipFile",
+        `Overlapped entries: ${JSON.stringify(m.nomOrigine)} (possible zip bomb)`,
+      );
     if (m.drapeaux & 0x1)
       throw new ErreurZip(
         "RuntimeError",
-        `File ${reprPy(m.nom)} is encrypted, password required for extraction`,
+        `File ${JSON.stringify(m.nom)} is encrypted, password required for extraction`,
       );
     if (m.methode !== 0 && m.methode !== 8) {
       const libelle = NOMS_COMPRESSION[m.methode];

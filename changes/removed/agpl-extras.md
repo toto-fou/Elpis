@@ -1,0 +1,1 @@
+- The optional AGPL extras (`--with-agpl`, PyMuPDF and pdf2docx in the venv) are gone, and the installer no longer asks about them. Installs that used the option keep both packages in `venv/`, and `./elpis upgrade` no longer updates them: an administrator may remove them with `venv/bin/pip uninstall PyMuPDF pdf2docx`.

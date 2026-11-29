@@ -1,20 +1,10 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/git/connecteurs.ts — comptes git (connecteurs) par compte (shared_infra/git/connectors.py) : jeton en écriture seule dans le coffre « Secrets » (genre `git`, portée : l'hôte, avec un chemin d'organisation ou de dépôt facultatif), relu côté serveur seulement, jamais rendu par les vues publiques ; le compte le plus précis qui couvre un dépôt le sert. */
-import {
-  hostname,
-  lowerPy,
-  port,
-  rstripPy,
-  stripPy,
-  strPy,
-  urlsplit,
-  veritePy,
-  versFlottantPy,
-} from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { hostname, port, urlsplit, bestEffort, warnThrottled, trimEndChars } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { nomDeriveCoffre } from "@elpis/db";
 import type { Base, Executeur, Valeur } from "@elpis/db";
-import { urlNonAmbigue } from "@elpis/securite";
+import { urlNonAmbigue } from "@elpis/security";
 
 import { ErreurSecret } from "../secrets/erreurs";
 import { cheminCouvre, cheminExact, hoteExact, porteeGit, validerIdentifiant } from "../secrets/portee";
@@ -30,6 +20,8 @@ import {
 } from "../secrets/stockage";
 import type { Acteur, LigneSecret } from "../secrets/stockage";
 import { lireSecretPourUsage, permisPourContexte } from "../secrets/usage";
+import { parseConnectorRow, parseConnectorRows } from "./connector-row-schema";
+import type { ConnectorRow } from "./connector-row-schema";
 import { detectProvider } from "./detection";
 import { getProvider, hostIsPrivate } from "./fournisseurs";
 
@@ -42,40 +34,13 @@ export const PROVIDER_TYPES: readonly string[] = [
   "generic",
 ];
 
-const COLONNES_PUBLIQUES = [
-  "id",
-  "owner_user_id",
-  "provider_type",
-  "host",
-  "path",
-  "api_base",
-  "label",
-  "username",
-  "token_scheme",
-  "created_at",
-  "updated_at",
-  "last_used",
-] as const;
-const REELS: ReadonlySet<string> = new Set(["created_at", "updated_at", "last_used"]);
 /** Schéma du jeton : toujours dans le coffre (`token_enc` reste vide). */
 const SCHEMA_COFFRE = "vault";
 /** Politique des secrets git : sous-agents et routines s'en servent, comme des comptes git d'avant le coffre (même règle que la migration 0027). */
 const POLITIQUE_GIT = { subagents: true, routines: true } as const;
 
 /** Compte git lu côté serveur, sans jeton ; `secret_id` : son secret du coffre. */
-export interface LigneConnecteur {
-  id: number;
-  owner_user_id: number;
-  provider_type: string;
-  host: string;
-  /** Portée sur l'hôte : `""` tout l'hôte, le chemin d'une organisation ou d'un dépôt, `null` sans portée (compte inactif). */
-  path: string | null;
-  api_base: string;
-  label: string;
-  username: string;
-  secret_id: number | null;
-  [colonne: string]: unknown;
-}
+export type LigneConnecteur = ConnectorRow;
 
 /** Un autre compte git du même propriétaire a déjà exactement cette portée. */
 export class PorteePrise extends Error {
@@ -107,33 +72,25 @@ export function contexteUtilisateur(acteur: Acteur): ContexteGit {
 /** Provenance d'un jeton qu'aucun humain n'a saisi : le fichier `/work/.git-credentials.json` du bac, que l'agent peut écrire. */
 export type SourceJeton = "sandbox-file";
 
-function colonnes(r: Record<string, unknown>): Dict {
-  const d: Dict = {};
-  for (const k of COLONNES_PUBLIQUES) {
-    const v = r[k];
-    d[k] = REELS.has(k) && typeof v === "number" ? versFlottantPy(v) : (v ?? null);
-  }
-  return d;
-}
-
-function ligneDe(r: Record<string, unknown>): LigneConnecteur {
-  const sid = r["secret_id"];
-  const chemin = r["path"];
+/** Public columns of an account (never the token nor the vault reference); dates in seconds. */
+function colonnes(l: LigneConnecteur): Dict {
   return {
-    ...r,
-    id: Number(r["id"]),
-    owner_user_id: Number(r["owner_user_id"]),
-    provider_type: strPy(r["provider_type"] ?? ""),
-    host: strPy(r["host"] ?? ""),
-    path: chemin === null || chemin === undefined ? null : strPy(chemin),
-    api_base: strPy(r["api_base"] ?? ""),
-    label: strPy(r["label"] ?? ""),
-    username: strPy(r["username"] ?? ""),
-    secret_id: sid === null || sid === undefined ? null : Number(sid),
+    id: l.id,
+    owner_user_id: l.owner_user_id,
+    provider_type: l.provider_type,
+    host: l.host,
+    path: l.path,
+    api_base: l.api_base,
+    label: l.label,
+    username: l.username,
+    token_scheme: l.token_scheme,
+    created_at: l.created_at,
+    updated_at: l.updated_at,
+    last_used: l.last_used,
   };
 }
 
-type PorteeCompte = Pick<LigneConnecteur, "host" | "path">;
+type PorteeCompte = Pick<LigneConnecteur, "id" | "host" | "path">;
 
 /** Portée du coffre d'un compte git : son hôte, et son chemin s'il en a un. */
 function porteeDuCompte(l: PorteeCompte): { host: string; path?: string } {
@@ -147,27 +104,45 @@ function cibleDuCompte(l: PorteeCompte, chemin?: string | null): string {
 }
 
 /** Secret utilisable par ce compte git : genre `git`, actif, portée sur son hôte et son chemin (un compte sans portée garde celle du secret), déchiffrable par la clé courante. */
-function jetonLisible(s: LigneSecret | undefined, l: PorteeCompte): boolean {
-  if (s === undefined || s.kind !== "git" || s.state !== "active") return false;
+function etatJeton(s: LigneSecret | undefined, l: PorteeCompte): "readable" | "absent" | "unreadable" {
+  if (s === undefined || s.kind !== "git" || s.state !== "active") return "absent";
   const p = porteeGit(porteeDe(s));
-  if (p.host !== hoteExact(l.host) || (l.path !== null && p.path !== l.path)) return false;
+  if (p.host !== hoteExact(l.host) || (l.path !== null && p.path !== l.path)) return "absent";
   try {
-    return dechiffrerLigne(s) !== "";
-  } catch {
-    return false;
+    return dechiffrerLigne(s) !== "" ? "readable" : "absent";
+  } catch (e) {
+    warnThrottled(`[git] connector ${l.id} (${l.host}) token unreadable`, e);
+    return "unreadable";
   }
 }
 
-/** `_public` : vue sans jeton (réponses HTTP) ; `has_token` vrai seulement si le jeton du coffre est utilisable ; `to_verify` : jeton importé du bac, que son propriétaire n'a pas encore vérifié. */
-function publique(r: Record<string, unknown>, secrets: ReadonlyMap<number, LigneSecret>): Dict {
-  const l = ligneDe(r);
+function jetonLisible(s: LigneSecret | undefined, l: PorteeCompte): boolean {
+  return etatJeton(s, l) === "readable";
+}
+
+/** `_public` : vue sans jeton (réponses HTTP) ; `has_token` vrai seulement si le jeton du coffre est utilisable, `token_unreadable` si le coffre ne sait pas le déchiffrer ; `to_verify` : jeton importé du bac, que son propriétaire n'a pas encore vérifié. */
+function publique(l: LigneConnecteur, secrets: ReadonlyMap<number, LigneSecret>): Dict {
   const s = l.secret_id === null ? undefined : secrets.get(l.secret_id);
-  return { ...colonnes(r), has_token: jetonLisible(s, l), to_verify: s?.state === "unverified" };
+  const etat = etatJeton(s, l);
+  return {
+    ...colonnes(l),
+    has_token: etat === "readable",
+    to_verify: s?.state === "unverified",
+    token_unreadable: etat === "unreadable",
+  };
 }
 
 function maintenant(): number {
   return Date.now() / 1000;
 }
+
+/** The accounts of the rows that can be read, and how many rows were skipped (traced). */
+function readRows(lignes: readonly unknown[]): { accounts: LigneConnecteur[]; unreadable: number } {
+  const accounts = parseConnectorRows(lignes);
+  return { accounts, unreadable: lignes.length - accounts.length };
+}
+
+const readableRows = (lignes: readonly unknown[]): LigneConnecteur[] => readRows(lignes).accounts;
 
 export async function listConnectors(x: Executeur, uid: number): Promise<Dict[]> {
   const lignes = await x.all<Record<string, unknown>>(
@@ -175,24 +150,25 @@ export async function listConnectors(x: Executeur, uid: number): Promise<Dict[]>
     [uid],
   );
   const secrets = new Map((await lignesDe(x, uid, "git")).map((s) => [Number(s.id), s] as const));
-  return lignes.map((r) => publique(r, secrets));
+  return readableRows(lignes).map((l) => publique(l, secrets));
 }
 
-/** Compte git du compte `uid`, sans jeton ; `null` s'il n'existe pas. */
+/** Git account `cid` of `uid`, without token; `null` when it does not exist or its row cannot be read (traced). */
 export async function getConnector(x: Executeur, uid: number, cid: number): Promise<LigneConnecteur | null> {
   const r = await x.get<Record<string, unknown>>(
     "SELECT * FROM git_connectors WHERE id=? AND owner_user_id=?",
     [cid, uid],
   );
-  return r ? ligneDe(r) : null;
+  return r ? parseConnectorRow(r) : null;
 }
 
 /** Identifiant (non secret) recopié dans le coffre ; refusé par ses règles : aucun. */
 function identifiant(u: string): string | null {
   try {
     return validerIdentifiant(u);
-  } catch {
-    return null;
+  } catch (e) {
+    if (e instanceof ErreurSecret) return null;
+    throw e;
   }
 }
 
@@ -307,7 +283,7 @@ export async function createConnector(
   acteur: Acteur,
 ): Promise<number> {
   const t = maintenant();
-  const hote = lowerPy(host || "");
+  const hote = (host || "").toLowerCase();
   const chemin = cheminPourType(champs.path ?? "", providerType);
   return base.ecriture(async () => {
     await exigerPorteeLibre(base, uid, hote, chemin, providerType);
@@ -366,8 +342,8 @@ export async function updateConnector(
       const v = champs[k];
       if (v === null || v === undefined) continue;
       sets.push(`${k}=?`);
-      vals.push(k === "host" ? lowerPy(v) : v);
-      apres[k] = k === "host" ? lowerPy(v) : v;
+      vals.push(k === "host" ? v.toLowerCase() : v);
+      apres[k] = k === "host" ? v.toLowerCase() : v;
     }
     const voulu = champs.path === null || champs.path === undefined ? avant.path : champs.path;
     apres.path = voulu === null ? null : cheminPourType(voulu, apres.provider_type);
@@ -385,7 +361,7 @@ export async function updateConnector(
       await exigerPorteeLibre(base, uid, apres.host, apres.path as string, apres.provider_type, cid);
     const secret = await secretDe(base, avant);
     const ailleurs = apres.host !== avant.host || apiEffective(apres) !== apiEffective(avant);
-    const effacer = !jeton && ailleurs && (secret !== null || strPy(avant["token_enc"] ?? "") !== "");
+    const effacer = !jeton && ailleurs && (secret !== null || avant.token_enc !== "");
     if (effacer) sets.push("secret_id=NULL", "token_enc=''", `token_scheme='${SCHEMA_COFFRE}'`);
     if (sets.length > 0) {
       sets.push("updated_at=?");
@@ -431,20 +407,24 @@ export async function deleteConnector(
   });
 }
 
-/** Comptes git de l'hôte (toutes portées, comptes sans portée compris), sans jeton, le plus récemment utilisé d'abord. */
-export async function findForHost(x: Executeur, uid: number, host: string): Promise<LigneConnecteur[]> {
+/** The git accounts of the host (every scope, accounts without scope included), without token, most recently used first; `unreadable` counts the rows of the host that cannot be read (skipped, traced), which still count as declared accounts. */
+export async function findForHost(
+  x: Executeur,
+  uid: number,
+  host: string,
+): Promise<{ accounts: LigneConnecteur[]; unreadable: number }> {
   const lignes = await x.all<Record<string, unknown>>(
     "SELECT * FROM git_connectors WHERE owner_user_id=? AND host=? ORDER BY COALESCE(last_used,0) DESC, created_at DESC",
-    [uid, lowerPy(host || "")],
+    [uid, (host || "").toLowerCase()],
   );
-  return lignes.map(ligneDe);
+  return readRows(lignes);
 }
 
 /** Hôte exact (port compris) déjà enregistré par le compte ou par un admin (`is_admin = 1`). */
 export async function hoteEnregistre(x: Executeur, uid: number, host: string): Promise<boolean> {
   const r = await x.get<{ un: unknown }>(
     "SELECT 1 AS un FROM git_connectors c LEFT JOIN users u ON u.id = c.owner_user_id WHERE c.host=? AND (c.owner_user_id=? OR u.is_admin=1) LIMIT 1",
-    [lowerPy(host || ""), uid],
+    [(host || "").toLowerCase(), uid],
   );
   return r !== undefined && r !== null;
 }
@@ -477,7 +457,11 @@ export async function listConnectorHosts(x: Executeur, uid: number): Promise<str
     "SELECT DISTINCT host FROM git_connectors WHERE owner_user_id=?",
     [uid],
   );
-  return lignes.filter((r) => veritePy(r.host)).map((r) => r.host as string);
+  return lignes.flatMap((r) => {
+    if (typeof r.host === "string") return r.host === "" ? [] : [r.host];
+    warnThrottled("[git] git_connectors host skipped, unreadable column host", new Error("unexpected type"));
+    return [];
+  });
 }
 
 /** Portées des comptes git du compte (règle Git « comptes Git du compte » du relais) : hôte, chemin (`""` : tout l'hôte ; compte sans chemin : celui de son secret) et casse exacte pour un service générique ; un compte au jeton à vérifier (importé du bac) n'en donne aucune. */
@@ -485,9 +469,9 @@ export async function listConnectorScopes(
   x: Executeur,
   uid: number,
 ): Promise<{ host: string; path: string; exact: boolean }[]> {
-  const lignes = (
-    await x.all<Record<string, unknown>>("SELECT * FROM git_connectors WHERE owner_user_id=?", [uid])
-  ).map(ligneDe);
+  const lignes = readableRows(
+    await x.all<Record<string, unknown>>("SELECT * FROM git_connectors WHERE owner_user_id=?", [uid]),
+  );
   const secrets = new Map((await lignesDe(x, uid, "git")).map((s) => [Number(s.id), s] as const));
   const portees = new Map<string, { host: string; path: string; exact: boolean }>();
   for (const l of lignes) {
@@ -502,7 +486,9 @@ export async function listConnectorScopes(
 
 /** `bump_last_used` : au mieux, une écriture manquée ne gêne jamais la résolution. */
 export async function bumpLastUsed(x: Executeur, cid: number): Promise<void> {
-  await x.run("UPDATE git_connectors SET last_used=? WHERE id=?", [maintenant(), cid]).catch(() => undefined);
+  await bestEffort("[git] connector last_used update", () =>
+    x.run("UPDATE git_connectors SET last_used=? WHERE id=?", [maintenant(), cid]),
+  );
 }
 
 export interface IdentifiantGit {
@@ -516,7 +502,7 @@ export interface IdentifiantGit {
 
 /** Hôte détecté s'il est celui que joint une connexion à l'URL (`hôte[:port]` d'`urlsplit`, même lecture par WHATWG), sinon `""`. */
 export function hoteJoint(remoteUrl: string, detecte: string): string {
-  const url = stripPy(remoteUrl);
+  const url = remoteUrl.trim();
   if (!url.includes("://")) return detecte;
   try {
     const p = urlsplit(url);
@@ -524,15 +510,16 @@ export function hoteJoint(remoteUrl: string, detecte: string): string {
     const n = port(p);
     const joint = `${h.includes(":") ? `[${h}]` : h}${n === null ? "" : `:${n}`}`;
     return joint === detecte && urlNonAmbigue(url) ? detecte : "";
-  } catch {
-    return "";
+  } catch (e) {
+    if (e instanceof RangeError) return "";
+    throw e;
   }
 }
 
 /** Dépôt en `http://` : l'identifiant ne part en clair que vers un hôte du réseau local ou un connecteur dont l'API est en http. */
 function clairPermis(remoteUrl: string, host: string, apiBase: string): boolean {
   return (
-    !stripPy(remoteUrl).toLowerCase().startsWith("http://") ||
+    !remoteUrl.trim().toLowerCase().startsWith("http://") ||
     hostIsPrivate(host) ||
     apiBase.startsWith("http://")
   );
@@ -545,16 +532,17 @@ export function cheminPourType(chemin: string, type: string): string {
 
 /** Chemin du dépôt d'une URL, lu comme le relais git le joint (chemin de l'URL, barres finales et un `.git` retirés, rien d'autre), casse gardée ; forme SSH : celui de `detectProvider` ; `null` s'il n'est pas fait de segments simples (requête, encodage, `@`, segment vide, second `.git`) ou n'en a qu'un. */
 export function cheminDeLUrl(remoteUrl: string): string | null {
-  const url = stripPy(remoteUrl || "");
+  const url = (remoteUrl || "").trim();
   let brut: string;
   if (url.includes("://")) {
     let chemin: string;
     try {
       const p = urlsplit(url);
       if (p.query || p.fragment || !p.path.startsWith("/")) return null;
-      chemin = rstripPy(p.path, "/");
-    } catch {
-      return null;
+      chemin = trimEndChars(p.path, "/");
+    } catch (e) {
+      if (e instanceof RangeError) return null;
+      throw e;
     }
     brut = (chemin.endsWith(".git") ? chemin.slice(0, -4) : chemin).slice(1);
   } else {
@@ -590,9 +578,11 @@ async function compteDuDepot(
   if (!uid || !remoteUrl) return null;
   const info = detectProvider(remoteUrl);
   if (!info) return null;
-  const host = hoteJoint(remoteUrl, lowerPy(info.host || ""));
+  const host = hoteJoint(remoteUrl, (info.host || "").toLowerCase());
   const chemin = cheminDeLUrl(remoteUrl);
-  const l = host ? compteCouvrant(await findForHost(base, uid, host), chemin) : undefined;
+  const accounts = host ? await findForHost(base, uid, host) : null;
+  if (accounts === null || accounts.unreadable > 0) return null;
+  const l = compteCouvrant(accounts.accounts, chemin);
   if (!l) return null;
   const apiBase = getProvider(l.provider_type).apiBase(host, l.api_base || "");
   const cible = chemin === null ? null : cheminPourType(chemin, l.provider_type);
@@ -612,7 +602,7 @@ export async function resolveGitCredential(
   if (!token) return null;
   await bumpLastUsed(base, c.l.id);
   return {
-    username: strPy(c.l.username || ""),
+    username: c.l.username || "",
     token,
     provider_type: c.l.provider_type,
     host: c.host,

@@ -1,0 +1,1 @@
+- Usage and timings of an engine reply are read once through typed readers: timings with `null` durations or an `Infinity` reasoning count no longer fail the whole run, the watch trace drops timings keys sent as `null` and its text report prints `null` where it printed `None`, and a username written in non-ASCII digits is looked up by name instead of being read as an account id.

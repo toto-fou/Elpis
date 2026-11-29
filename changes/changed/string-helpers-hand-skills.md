@@ -1,0 +1,1 @@
+- Internal: the skills library uses native string forms and `trimChars`; skill names are still cut at 80 code points before the slug is made, so folder names of existing skills do not change; descriptions and bodies are cut in UTF-16 units.

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/rag/http.ts — aides HTTP des routes RAG : erreurs `{detail, code}`, validation zod, droit RAG du compte, identifiants de chemin. */
-import { HttpError } from "@elpis/commun";
+import { HttpError } from "@elpis/common";
 import { corpsJson } from "@elpis/http";
 import { ErreurRag } from "@elpis/rag";
 import type { Executeur } from "@elpis/db";

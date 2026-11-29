@@ -15,7 +15,7 @@ import {
   vecteurDocument,
 } from "@elpis/rag";
 import type { Bloc, Passage } from "@elpis/rag";
-import { ecrireSous, ouvrirFeuille } from "@elpis/securite";
+import { ecrireSous, ouvrirFeuille } from "@elpis/security";
 
 import { journal } from "../journal";
 import { decoupageDuDocumentRag } from "./decoupage";

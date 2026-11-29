@@ -6,24 +6,24 @@ import {
   accesPerimeDe,
   compteSuspendu,
   getUser,
-  getUserSettings,
+  readUserSettings,
   ligneAcces,
   ligneUtilisateur,
 } from "@elpis/auth";
 import type { PorteFraicheur } from "@elpis/auth";
-import { estDict, HttpError, poserCle, pyJsonDumps } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { bestEffort, estDict, HttpError } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
 
-import { getChat, mergeMetaJson } from "../chats/stockage";
-import { stripSummaryMessages } from "../contexte/etat-compression";
+import { getChat, mergeMetaJson } from "../chat/stockage";
+import { stripSummaryMessages } from "../context/etat-compression";
 import { journal } from "../journal";
-import { err } from "../outils/erreur-outil";
-import type { FinFond, InscriptionFond, PortTachesFond } from "../outils/ports";
-import { instantaneTour, isGenerationActive, surFinDeTour } from "../tour/etat";
-import { runTurn } from "../tour/execution";
-import { ouvrirTour } from "../tour/ouverture";
-import type { IssueTour } from "../tour/ports-jobs";
+import { err } from "../tools/erreur-outil";
+import type { FinFond, InscriptionFond, PortTachesFond } from "../tools/ports";
+import { instantaneTour, isGenerationActive, surFinDeTour } from "../turn/etat";
+import { runTurn } from "../turn/execution";
+import { ouvrirTour } from "../turn/ouverture";
+import type { IssueTour } from "../turn/ports-jobs";
 import { HoteIndisponible } from "./hote";
 import type { ParArret, PortHoteJobs } from "./hote";
 import {
@@ -219,7 +219,7 @@ function erreurAdmission(e: unknown): boolean {
 
 /** Enveloppe d'un sous-agent en fond perdu avec le process (redémarrage du core) : `task_id` à reprendre. */
 export function enveloppePerdue(taskId: string, agent: string): string {
-  return pyJsonDumps(
+  return JSON.stringify(
     err(
       "task_lost",
       `background sub-agent '${agent}' was interrupted by a restart of the server before its report`,
@@ -586,15 +586,34 @@ export class ServiceJobs {
     });
   }
 
+  /** Rendu d'une prise ; un rendu en échec libère les événements (le modèle ne les a pas vus) puis relève l'erreur. */
+  private rendreOuLiberer(uid: number, chatId: string, evts: readonly EvenementEnAttente[]): string {
+    try {
+      return this.rendre(evts, null);
+    } catch (e) {
+      const ids = evts.map((x) => x.id);
+      const k = cle(uid, chatId);
+      this.fond(
+        liberer(this.base, ids).then((n) => {
+          if (n === 0) return;
+          this.marques.add(k);
+          this.vus.set(k, Math.max(this.vus.get(k) ?? 0, ...ids));
+        }),
+      );
+      throw e;
+    }
+  }
+
   /** Prise pour le prochain résultat d'outil du tour de premier niveau en cours (JB-07) ; ses jobs republiés (`chat_job`) sans événement en attente : l'interface n'attend plus leur réveil. */
   async prendrePourResultat(uid: number, chatId: string): Promise<string | null> {
     const runId = String(instantaneTour(uid, chatId)?.["run_id"] ?? "");
     if (!runId || !this.marques.delete(cle(uid, chatId))) return null;
     const evts = await prendre(this.base, uid, chatId, marque("tool", runId), this.maintenant());
     if (!evts.length) return null;
+    const texte = this.rendreOuLiberer(uid, chatId, evts);
     this.noter(runId, "tool", evts);
     for (const id of new Set(evts.map((e) => e.jobId))) this.fond(this.publierJob({ userId: uid, id }));
-    return this.rendre(evts, null);
+    return texte;
   }
 
   /** Prise pour le message que l'utilisateur envoie (JB-08), suffixe `llm_user_suffix`. */
@@ -602,8 +621,9 @@ export class ServiceJobs {
     if (!this.marques.delete(cle(uid, chatId))) return null;
     const evts = await prendre(this.base, uid, chatId, marque("msg", runId), this.maintenant());
     if (!evts.length) return null;
+    const texte = this.rendreOuLiberer(uid, chatId, evts);
     this.noter(runId, "msg", evts);
-    return this.rendre(evts, null);
+    return texte;
   }
 
   /** Fin d'un run : ses livraisons enregistrées sont confirmées, les autres redeviennent non livrées (ni perte ni doublon). */
@@ -841,11 +861,12 @@ export class ServiceJobs {
   /** « Ne pas me réveiller » effectif : réglage de la conversation, sinon défaut du compte (`jobs_wake`, vrai par défaut). */
   async reveilCoupe(uid: number, meta: Dict): Promise<boolean> {
     if (typeof meta["wake_disabled"] === "boolean") return meta["wake_disabled"];
-    try {
-      return (await getUserSettings(this.base, uid))["jobs_wake"] === false;
-    } catch {
-      return false;
-    }
+    return (
+      (await bestEffort(
+        "[jobs] read wake setting",
+        async () => !(await readUserSettings(this.base, uid)).jobs_wake,
+      )) ?? false
+    );
   }
 
   /** File du compte : au plus `wake_concurrency` tours de réveil, dans l'ordre d'arrivée. */
@@ -1009,7 +1030,7 @@ export class ServiceJobs {
       declencheur: "killed",
       taskId: childId,
       agent: String(j.detail["agent"] ?? ""),
-      enveloppe: pyJsonDumps(
+      enveloppe: JSON.stringify(
         err("task_cancelled", "background sub-agent stopped by the user (it was no longer running)", {
           ...(childId ? { task_id: childId } : {}),
         }),
@@ -1173,7 +1194,9 @@ export class ServiceJobs {
 
   /** `PUT /api/saved/chats/:chat_id/wake` ; coupé, un réveil en file est retiré ; réactivé, les événements en attente peuvent réveiller. */
   async poserReveil(uid: number, chatId: string, coupe: boolean): Promise<boolean> {
-    const ok = await mergeMetaJson(this.base, uid, chatId, (meta) => poserCle(meta, "wake_disabled", coupe));
+    const ok = await mergeMetaJson(this.base, uid, chatId, (meta) => {
+      meta["wake_disabled"] = coupe;
+    });
     if (ok && coupe) await this.retirerDeLaFile(uid, chatId, "wake_disabled");
     if (ok && !coupe) {
       this.vus.delete(cle(uid, chatId));

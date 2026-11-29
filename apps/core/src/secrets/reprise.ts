@@ -2,8 +2,8 @@
 /** apps/core/src/secrets/reprise.ts — ports des migrations du coffre passés par main (secret rangé comme `creerSecret` ou chiffré hors liste, Fernet relu sans jamais créer de clé, journal de sécurité après validation), puis suite de 0028 au démarrage de main (clés illisibles réessayées, clés réécrites par une version antérieure confrontées au coffre, clé du moteur d'images semée et retirée de config.json et config.json.bak). */
 import { basename } from "node:path";
 
-import { groupeDonnees } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { groupeDonnees } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { POLITIQUE_SECRET_DEFAUT, schemaPolitiqueSecret } from "@elpis/contracts";
 import type { GenreSecret } from "@elpis/contracts";
 import {
@@ -38,8 +38,8 @@ import {
   EncryptionUnavailable,
   InvalidToken,
   kidDe,
-} from "@elpis/securite";
-import type { CleCoffre } from "@elpis/securite";
+} from "@elpis/security";
+import type { CleCoffre } from "@elpis/security";
 
 import { retirerCleHeritee } from "../images/config";
 import type { Journal } from "../journal";

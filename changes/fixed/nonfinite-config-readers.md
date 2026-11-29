@@ -1,0 +1,1 @@
+- A bare `NaN` or `Infinity` in `config.json` no longer hides the other settings from the launcher answers and the account config routes.

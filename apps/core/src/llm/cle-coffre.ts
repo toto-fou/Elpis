@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/cle-coffre.ts — clé d'un connecteur LLM dans le coffre (`kind llm`, portée `{connector_id}`, lien `llm_connectors.secret_id`) : lue avec le connecteur à chaque résolution (aucun cache), état honnête (`has_key`, `key_error`), écriture et suppression journalisées. */
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 import type { ErreurCleConnecteur } from "@elpis/contracts";
 import {
   nomCleConnecteur,

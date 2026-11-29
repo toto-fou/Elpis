@@ -1,17 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/git/resolveur.ts — identifiants git saisis dans l'éditeur, enregistrés dans le coffre pour l'hôte du dépôt, et import de l'ancien `.git-credentials.json` (shared_infra/git/resolver.py). */
-import {
-  clesOrdonnees,
-  estDict,
-  getPy,
-  hostname,
-  lowerPy,
-  ouPy,
-  pyJsonLoads,
-  stripPy,
-  strPy,
-  urlsplit,
-} from "@elpis/commun";
+import { hostname, urlsplit, warnThrottled } from "@elpis/common";
 import type { Base } from "@elpis/db";
 
 import { cheminCouvre, cheminDepot, hoteExact } from "../secrets/portee";
@@ -29,6 +18,7 @@ import {
 } from "./connecteurs";
 import type { LigneConnecteur } from "./connecteurs";
 import { defaultProviderType, detectProvider, normalizeHost } from "./detection";
+import { parseLegacyEntry, parseLegacyFile } from "./legacy-credentials-schema";
 
 const HOTE_CANONIQUE: Readonly<Record<string, string>> = {
   github: "github.com",
@@ -39,8 +29,8 @@ const HOTE_CANONIQUE: Readonly<Record<string, string>> = {
 /** `_host_and_provider` : hôte (minuscules) et hébergeur détecté d'une URL de dépôt ou d'un `hôte[:port]` nu ; pour une URL, l'hôte que joint git, sinon `""` (écart : le Python peut lire l'hôte après un `@` du chemin). */
 export function hoteEtFournisseur(cible: string): [string, string] {
   const info = detectProvider(cible || "");
-  if (info?.host) return [hoteJoint(cible, lowerPy(info.host)), info.provider];
-  return [lowerPy(normalizeHost(cible) || ""), "unknown"];
+  if (info?.host) return [hoteJoint(cible, info.host.toLowerCase()), info.provider];
+  return [(normalizeHost(cible) || "").toLowerCase(), "unknown"];
 }
 
 /** Portée où ranger des identifiants saisis au clone, dans la casse de l'URL : celle demandée si elle couvre le dépôt ; sinon celle du compte à chemin qui le couvre, tout l'hôte si aucun compte ne l'a, ou le parent du dépôt quand un compte tient déjà tout l'hôte ; `null` (rien n'est enregistré) quand le dépôt est illisible et que tout l'hôte a déjà son compte, jamais remplacé d'office. */
@@ -71,11 +61,12 @@ export async function saveGitCredential(
   acteur: Acteur,
   portee?: string | null,
 ): Promise<number | null> {
-  if (!(uid && jeton && stripPy(jeton))) return null;
+  if (!(uid && jeton && jeton.trim())) return null;
   const [hote, detecte] = hoteEtFournisseur(cible);
   if (!hote) return null;
-  const net = stripPy(jeton);
-  const comptes = await findForHost(base, uid, hote);
+  const net = jeton.trim();
+  const { accounts: comptes, unreadable } = await findForHost(base, uid, hote);
+  if (unreadable > 0) return null;
   const chemin = porteeDesSaisis(comptes, cheminDeLUrl(cible), portee);
   if (chemin === null) return null;
   const existant = comptes.find((c) => c.path === cheminPourType(chemin, c.provider_type));
@@ -85,7 +76,7 @@ export async function saveGitCredential(
     await updateConnector(base, uid, existant.id, { token: net, username: utilisateur || null }, acteur);
     return existant.id;
   }
-  let type = stripPy(lowerPy(typeFournisseur || ""));
+  let type = (typeFournisseur || "").toLowerCase().trim();
   if (!PROVIDER_TYPES.includes(type)) {
     const det = defaultProviderType(detecte);
     type = det !== "generic" ? det : "gitea";
@@ -100,13 +91,6 @@ export async function saveGitCredential(
   );
 }
 
-/** `(v or "").strip()` d'une valeur de l'ancien fichier ; un non-texte lève (import en échec, comme le Python). */
-function texte(v: unknown): string {
-  const w = ouPy(v, "");
-  if (typeof w !== "string") throw new TypeError("valeur non textuelle dans .git-credentials.json");
-  return stripPy(w);
-}
-
 /** `import_legacy_git_credentials` : comptes git créés depuis l'ancien fichier du bac (que l'agent peut écrire), jetons dans le coffre à vérifier par l'utilisateur (`unverified`, source `sandbox-file`) : aucun ne sert avant ; un hôte déjà présent est gardé, un hôte non `admis` compté par `refus` ; `-1` si l'import échoue (fichier gardé). */
 export async function importLegacyGitCredentials(
   base: Base,
@@ -118,34 +102,34 @@ export async function importLegacyGitCredentials(
   if (!uid) return 0;
   let entrees: unknown;
   try {
-    entrees = pyJsonLoads(new TextDecoder("utf-8", { ignoreBOM: true }).decode(donnees), { mode: "natif" });
-  } catch {
-    return 0;
+    entrees = JSON.parse(new TextDecoder("utf-8", { ignoreBOM: true }).decode(donnees));
+  } catch (e) {
+    if (e instanceof SyntaxError) return 0;
+    throw e;
   }
-  if (!estDict(entrees)) return 0;
+  const file = parseLegacyFile(entrees);
+  if (file === null) return 0;
   try {
+    // Every entry is read before any account is created: one that is refused leaves nothing created.
+    const parsed = Object.keys(file).map((cle) => [cle, parseLegacyEntry(file[cle])] as const);
     let crees = 0;
-    for (const cle of clesOrdonnees(entrees)) {
-      const entree = entrees[cle];
-      if (!estDict(entree)) continue;
-      const jeton = texte(getPy(entree, "token"));
+    for (const [cle, entree] of parsed) {
+      if (entree === null) continue;
+      const { token: jeton, url } = entree;
       if (!jeton) continue;
-      const url = texte(getPy(entree, "url"));
-      const fournisseur = lowerPy(strPy(cle));
+      const fournisseur = cle.toLowerCase();
       const hote = url
-        ? lowerPy(hostname(urlsplit(url)) ?? "")
+        ? (hostname(urlsplit(url)) ?? "").toLowerCase()
         : Object.hasOwn(HOTE_CANONIQUE, fournisseur)
           ? (HOTE_CANONIQUE[fournisseur] as string)
           : "";
       if (!hote || hoteExact(hote) === null) continue;
-      if ((await findForHost(base, uid, hote)).length) continue;
+      const existing = await findForHost(base, uid, hote);
+      if (existing.accounts.length > 0 || existing.unreadable > 0) continue;
       if (options.admis && !(await options.admis(hote))) {
         options.refus?.();
         continue;
       }
-      const user = ouPy(getPy(entree, "user"), "");
-      if (typeof user !== "string" && typeof user !== "number" && typeof user !== "boolean")
-        throw new TypeError("identifiant non textuel dans .git-credentials.json");
       await createConnector(
         base,
         uid,
@@ -153,7 +137,7 @@ export async function importLegacyGitCredentials(
         hote,
         {
           token: jeton,
-          username: user === true ? "1" : strPy(user),
+          username: entree.user,
           label: "imported",
           source: "sandbox-file",
         },
@@ -162,7 +146,8 @@ export async function importLegacyGitCredentials(
       crees += 1;
     }
     return crees;
-  } catch {
+  } catch (e) {
+    warnThrottled("[git] sandbox file import", e);
     return -1;
   }
 }

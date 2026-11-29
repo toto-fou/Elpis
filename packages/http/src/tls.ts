@@ -5,6 +5,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import * as tls from "node:tls";
 
+import { isErrno, warnThrottled } from "@elpis/common";
+
 import { journal } from "./journal";
 
 /** Nom d'un certificat dans un `capath` d'OpenSSL (`c_rehash`) : empreinte du sujet, point, rang. */
@@ -12,12 +14,19 @@ const NOM_CAPATH = /^[0-9a-f]{8}\.\d+$/;
 
 const autoritesLues = new Map<string, readonly string[]>();
 
+/** A missing entry is the normal "no certificate" (debug); any other failure is warned, and the system CAs stay in use. */
+function reportCapathFailure(label: string, e: unknown): void {
+  if (isErrno(e, "ENOENT") || isErrno(e, "ENOTDIR")) journal("tls").debug(`${label}: ${e.code}`);
+  else warnThrottled(`[tls] ${label}`, e, journal("tls"));
+}
+
 /** Certificats d'un dossier `capath` (noms hachés seulement) ; dossier absent ou illisible = aucun, comme OpenSSL. */
 function lireCapath(dossier: string): string[] {
   let noms: string[];
   try {
     noms = readdirSync(dossier).filter((n) => NOM_CAPATH.test(n));
-  } catch {
+  } catch (e) {
+    reportCapathFailure(`capath ${dossier} unreadable`, e);
     return [];
   }
   const pems: string[] = [];
@@ -25,8 +34,8 @@ function lireCapath(dossier: string): string[] {
     try {
       const texte = readFileSync(path.join(dossier, nom), "utf-8");
       if (texte.includes("-----BEGIN CERTIFICATE-----")) pems.push(texte);
-    } catch {
-      continue;
+    } catch (e) {
+      reportCapathFailure(`capath certificate ${nom} unreadable`, e);
     }
   }
   return pems;

@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/office/routes.ts — aperçus Office et PDF de l'éditeur (sandbox/routes_office.py) : préparation (POST, sous CSRF côté main), PDF et morceaux de grille servis depuis le cache. */
-import { estErreurAgent } from "@elpis/bac";
-import { estDict, HttpError, pyJsonLoadsOctets, strPy } from "@elpis/commun";
+import { estErreurAgent } from "@elpis/sandbox";
+import { HttpError } from "@elpis/common";
 import { featureEnabled } from "@elpis/config";
-import { entrees, py, reponseFichier } from "@elpis/http";
+import { schemaCorpsPreparerApercu } from "@elpis/contracts";
+import { intParam, parseBody, parseParams, reponseFichier, textParam } from "@elpis/http";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import path from "node:path";
 
 import type { DefinitionRoute } from "../app";
-import { reponseJson, uidDe } from "../fichiers/commun";
-import type { ContexteFichiers } from "../fichiers/commun";
+import { reponseJson, uidDe } from "../files/commun";
+import type { ContexteFichiers } from "../files/commun";
 import { KEY_RE, kindOf, pdfFile, prepare, refusAgent, sheetChunk, wantSheet } from "./apercu";
 import { ErreurOffice } from "./conversion";
 
@@ -63,18 +64,10 @@ async function preparer(
   reponse: FastifyReply,
 ): Promise<FastifyReply> {
   const uid = uidDe(requete);
-  let data: unknown;
-  try {
-    data = pyJsonLoadsOctets(requete.corpsBrut);
-  } catch {
-    throw invalide("Requête invalide");
-  }
-  if (!estDict(data)) throw invalide("Requête invalide");
-  const chemin = Object.hasOwn(data, "path") ? data["path"] : null;
-  const vue = Object.hasOwn(data, "view") ? data["view"] : null;
-  if (typeof chemin !== "string" || !chemin || Array.from(chemin).length > 1024)
-    throw invalide("Chemin invalide");
-  if (vue !== null && vue !== "grid" && vue !== "pages") throw invalide("Vue invalide");
+  const data = parseBody(requete, schemaCorpsPreparerApercu);
+  const chemin = data.path;
+  const vue = data.view ?? null;
+  if (!chemin || Array.from(chemin).length > 1024) throw invalide("Chemin invalide");
   const kind = kindOf(chemin);
   if (kind === null) throw http(new ErreurOffice("unsupported", 415, "Format non pris en charge"));
   if (kind !== "pdf" && !featureEnabled("office_preview"))
@@ -99,7 +92,7 @@ async function pdf(
   reponse: FastifyReply,
 ): Promise<FastifyReply> {
   const uid = uidDe(requete);
-  const p = entrees(requete, { path: { key: py.str(), name: py.str() } }).path;
+  const p = parseParams(requete, { path: { key: textParam(), name: textParam() } }).path;
   if (!KEY_RE.test(p.key)) throw invalide("Clé d'aperçu invalide");
   const fichier = await traduire(async () => pdfFile(await dossierCompte(ctx, uid), p.key));
   if (fichier === null) throw http(new ErreurOffice("expired", 404, "Aperçu expiré"));
@@ -122,7 +115,7 @@ async function morceau(
   reponse: FastifyReply,
 ): Promise<FastifyReply> {
   const uid = uidDe(requete);
-  const p = entrees(requete, { path: { key: py.str(), sheet: py.int(), chunk: py.int() } }).path;
+  const p = parseParams(requete, { path: { key: textParam(), sheet: intParam(), chunk: intParam() } }).path;
   if (!KEY_RE.test(p.key)) throw invalide("Clé d'aperçu invalide");
   const [fichier, taille] = await traduire(async () => {
     const dossier = await dossierCompte(ctx, uid);
@@ -132,8 +125,8 @@ async function morceau(
   if (fichier === null) throw http(new ErreurOffice("expired", 404, "Aperçu expiré"));
   const entetes = entetesCache();
   if (taille) {
-    entetes["x-office-rows"] = strPy(taille.rows ?? 0);
-    entetes["x-office-cols"] = strPy(taille.cols ?? 0);
+    entetes["x-office-rows"] = String(taille.rows);
+    entetes["x-office-cols"] = String(taille.cols);
     entetes["x-office-complete"] = taille.complete ? "1" : "0";
   }
   return servir(requete, reponse, fichier, { mediaType: "application/json", headers: entetes });

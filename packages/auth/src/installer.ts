@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/auth/src/installer.ts — crochets Fastify : CSRF puis session à l'entrée, cookie réémis ou effacé à la sortie (comme Starlette). */
-import { HttpError } from "@elpis/commun";
+import { HttpError } from "@elpis/common";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 
 import { enteteCookie, enteteEffacement, lireSession, signerSession, valeurCookie } from "./cookie";

@@ -35,14 +35,14 @@
 #    2 ter. hôte d'outils : bundle apps/toolhost/dist (même source ; depuis
 #       les sources, npm ci compile node-pty : build-essential et python3)
 #    3. base de données : préparée (serveur local) et TESTÉE avant la suite
-#    4. service navigateur : npm ci, bundle browser-service/dist (paquet hors
+#    4. service navigateur : npm ci, bundle services/browser/dist (paquet hors
 #       ligne, sinon construit ici) + headless shell de Chromium et ffmpeg
 #       (Playwright), montés dans la sandbox de chaque compte (seul endroit
 #       où le navigateur tourne)
 #    5. Qdrant (base vectorielle du RAG) : binaire officiel, sha256 vérifié
 #    6. image sandbox Docker : docker build (ou --pull / --offline)
 #    7. facultatif : configuration de Caddy (HTTPS ; son paquet vient de
-#       l'étape 1), extras AGPL ; LibreOffice et bubblewrap vérifiés
+#       l'étape 1) ; LibreOffice et bubblewrap vérifiés
 #    8. configuration (réponses de l'assistant), puis service ou démarrage
 #
 #  Usage :
@@ -63,7 +63,7 @@
 #    --caddy-cert FILE --caddy-key FILE
 #                                     certificat de votre PKI (fullchain) pour le frontal
 #                                     Caddy, au lieu de la CA locale (relancer = renouveler)
-#    --with-agpl   | --no-agpl        extras AGPL (PyMuPDF, pdf2docx ; plus utilisés)
+#    --with-agpl   | --no-agpl        acceptées sans effet (anciens scripts)
 #    --with-browser | --no-browser    service navigateur (Chromium, dans la sandbox)
 #    --db sqlite|postgres-local|external
 #                                     base de données : fichier SQLite (défaut),
@@ -127,7 +127,7 @@ PYBIN="${PYTHON_BIN:-python3}"
 
 # ── Options ──────────────────────────────────────────────────────────────────
 # Vide = pas encore décidé (question posée en mode interactif).
-WITH_OFFICE=""; WITH_CADDY=""; WITH_AGPL=""; WITH_BROWSER=""; CADDY_CERT=""; CADDY_KEY=""
+WITH_OFFICE=""; WITH_CADDY=""; WITH_BROWSER=""; CADDY_CERT=""; CADDY_KEY=""
 SANDBOX_MODE=""; DB_MODE=""; DO_SYSTEM=1; DO_APT=1; OFFLINE_DIR=""; PULL_REF="${ELPIS_SANDBOX_PULL_REF:-}"
 ASSUME_YES=0; DRY_RUN=0; DO_CONFIGURE=""; AFTER=""; PLAIN=0   # AFTER : service | start | none
 CONFIGURE_ARGS=(); ARGS_INSTALL=("$@"); MODE_INSTALL=""; DEPLACE=0; HORS_STANDARD=0   # MODE_INSTALL : standard | essai ; DEPLACE : relancé après le déplacement
@@ -142,7 +142,8 @@ while [ $# -gt 0 ]; do
                         [ -e "$_f" ] || { echo "$1 : $_f introuvable." >&2; exit 2; }
                         if [ "$1" = "--caddy-cert" ]; then CADDY_CERT="$_f"; else CADDY_KEY="$_f"; fi
                         shift ;;
-        --with-agpl)    WITH_AGPL=1 ;;    --no-agpl)    WITH_AGPL=0 ;;
+        --with-agpl|--no-agpl)
+                        echo "$1 ignorée : les extras AGPL (PyMuPDF, pdf2docx) ne sont plus installés." >&2 ;;
         --with-voice|--no-voice)
                         echo "$1 ignorée : le moteur vocal s'installe sur une machine dédiée (deploy/voice/README.md)." >&2 ;;
         --with-browser) WITH_BROWSER=1 ;; --no-browser) WITH_BROWSER=0 ;;
@@ -221,7 +222,7 @@ DB_RETIRE="$( { printf '%s\n' "${APP_DB_BACKEND:-}"
         conf_json 'print((conf().get("database") or {}).get("backend") or "")' 2>/dev/null
     fi; } | tr -d ' ' | tr '[:upper:]' '[:lower:]' | grep -xE 'mysql|mariadb' | head -n1)"
 if [ -n "$DB_RETIRE" ]; then
-    echo "Base « $DB_RETIRE » : MariaDB/MySQL n'est plus pris en charge. Avec la version précédente d'Elpis, quittez-le d'abord (console › Base de données › « Revenir à SQLite », ou ./elpis db transfer puis ./elpis db use vers PostgreSQL), puis relancez l'installation (docs/operations.md, « Upgrading »)." >&2
+    echo "Base « $DB_RETIRE » : MariaDB/MySQL n'est plus pris en charge. Avec la version précédente d'Elpis, quittez-le d'abord (console › Base de données › « Revenir à SQLite », ou ./elpis db transfer puis ./elpis db use vers PostgreSQL), puis relancez l'installation (docs/operations/upgrading.md)." >&2
     exit 2
 fi
 if [ -n "$OFFLINE_DIR" ]; then
@@ -775,10 +776,10 @@ ANSWERS_PATH=""
 ensure_python3() { have python3; }
 preset_json() {
     python3 -c 'import json, sys
-keys = ["with_office", "with_caddy", "with_agpl", "with_browser",
+keys = ["with_office", "with_caddy", "with_browser",
         "sandbox", "pull_ref", "db_mode", "after"]
 print(json.dumps({k: v for k, v in zip(keys, sys.argv[1:]) if v}))' \
-        "$WITH_OFFICE" "$WITH_CADDY" "$WITH_AGPL" "$WITH_BROWSER" \
+        "$WITH_OFFICE" "$WITH_CADDY" "$WITH_BROWSER" \
         "$SANDBOX_MODE" "$PULL_REF" "$DB_MODE" "$AFTER"
 }
 # Paquets apt absents par groupe, en JSON, pour le résumé de l'assistant (vide avec --skip-system).
@@ -839,9 +840,9 @@ if [ "$TUI" -eq 0 ]; then
         echo
         echo "  Composants facultatifs — Entrée garde la réponse proposée."
     fi
-    # Réinstallation : le navigateur reste comme il est, installé ou non.
+    # Reinstall: the browser stays as it is, installed or not (its modules in services/browser/, or still in browser-service/ when the code before services/ installed them).
     [ -n "$WITH_BROWSER" ] || WITH_BROWSER="$(ask_yn "Service navigateur (Chromium piloté dans la sandbox : navigation web par l'assistant) ?" \
-        "$(config_presente && [ ! -d "$ROOT/browser-service/node_modules" ] && echo 0 || echo 1)")"
+        "$(config_presente && [ ! -d "$ROOT/services/browser/node_modules" ] && [ ! -d "$ROOT/browser-service/node_modules" ] && echo 0 || echo 1)")"
     if [ -z "$SANDBOX_MODE" ]; then
         SANDBOX_MODE="$(ask_choice "Image sandbox Docker (terminal, exécution de code) :" "$(sandbox_defaut)" \
             "build:construire l'image ici (10 à 20 min, recommandé)" \
@@ -874,7 +875,6 @@ if [ "$TUI" -eq 0 ]; then
     else
         WITH_CADDY=0     # sa configuration demande root
     fi
-    [ -n "$WITH_AGPL" ]   || WITH_AGPL="$(ask_yn "Extras AGPL PyMuPDF/pdf2docx (licence AGPL ; plus utilisés depuis le RAG intégré) ?" 0)"
     if [ -z "$DO_CONFIGURE" ]; then
         if config_presente; then
             DO_CONFIGURE="$(ask_yn "Revoir la configuration (./elpis configure) ?" 0)"
@@ -923,7 +923,7 @@ cat <<EOF
 EOF
 [ -z "$APT_PAQUETS" ] || printf '%s\n' "$APT_PAQUETS"
 cat <<EOF
-    Python            : venv/ + requirements-rag.txt$([ "$WITH_AGPL" -eq 1 ] && echo " + extras AGPL")
+    Python            : venv/ + requirements-rag.txt
     core (Node.js)    : Node ${NODE_VERSION:-?} dans node/ + $([ -n "$OFFLINE_DIR" ] && echo "bundle du paquet hors ligne" || echo "npm ci, npm run build")
     hôte d'outils     : $([ -n "$OFFLINE_DIR" ] && echo "bundle du paquet hors ligne" || echo "construit sur place (node-pty compilé)")
     navigateur        : $(yn "$WITH_BROWSER")
@@ -975,7 +975,7 @@ plan_dry_run() {
     fi
     if [ -x "$VENV/bin/python" ]; then v="venv/ gardé"; else v="venv/ créé par $PYBIN ($("$PYBIN" --version 2>/dev/null || echo "posé par apt"))"; fi
     [ -n "$OFFLINE_DIR" ] || DRY_RESEAU+=(PyPI)
-    etape "Python : $v, pip install -r $([ "$WITH_AGPL" -eq 1 ] && echo requirements-agpl-optional.txt || echo requirements-rag.txt) ($([ -n "$OFFLINE_DIR" ] && echo "roues de $OFFLINE_DIR/wheels" || echo PyPI))"
+    etape "Python : $v, pip install -r requirements-rag.txt ($([ -n "$OFFLINE_DIR" ] && echo "roues de $OFFLINE_DIR/wheels" || echo PyPI))"
     if [ "$("$ROOT/node/bin/node" -v 2>/dev/null)" = "v$NODE_VERSION" ]; then
         v="déjà dans node/ (empreinte revérifiée)"
     else
@@ -994,7 +994,7 @@ plan_dry_run() {
         external) etape "base de données : serveur existant, connexion testée avant la suite" ;;
     esac
     if [ "$WITH_BROWSER" -eq 1 ]; then
-        etape "navigateur : browser-service, npm ci, bundle du service et headless shell de Chromium (Playwright$([ -n "$OFFLINE_DIR" ] && echo ", depuis $OFFLINE_DIR/browser"))"
+        etape "navigateur : services/browser, npm ci, bundle du service et headless shell de Chromium (Playwright$([ -n "$OFFLINE_DIR" ] && echo ", depuis $OFFLINE_DIR/browser"))"
         [ -n "$OFFLINE_DIR" ] || DRY_RESEAU+=("CDN de Playwright")
     fi
     if [ -x "$ROOT/rag_app/qdrant/qdrant" ] && "$ROOT/rag_app/qdrant/qdrant" --version 2>/dev/null | grep -q "$QDRANT_VERSION"; then
@@ -1095,11 +1095,11 @@ installer_prerequis "${GROUPES_APT[@]}"
 # sandboxes : chaque /work appartient à l'utilisateur du conteneur (seul
 # l'agent y écrit) ; seuls user_sandboxes et chaque dossier de compte, sans
 # récursion. Un chown -R ici rendait /work illisible en écriture à l'agent
-# jusqu'au redémarrage de son conteneur. Sous des unités à un compte par service : ni les bacs ni les dossiers que les services écrivent (état, prompts, skills, sauvegardes), propriétaire seul changé.
+# jusqu'au redémarrage de son conteneur. Sous des unités à un compte par service : ni les bacs ni les dossiers que les services écrivent (état, sauvegardes), propriétaire seul changé.
 chown_depot() {
     local qui="$APP_USER:" etat=()
     unites_separees && { qui="$APP_USER"; etat=(-o -path "$ROOT/user_db" -o -path "$ROOT/logs" -o -path "$ROOT/user_skins" -o -path "$ROOT/user_skills"
-                                                -o -path "$ROOT/system_prompts" -o -path "$ROOT/skills" -o -path "$ROOT/backups"); }
+                                                -o -path "$ROOT/backups"); }
     find "$ROOT" \( -path "$ROOT/user_sandboxes" "${etat[@]}" \) -prune -o -exec chown -h "$qui" {} +
     if [ -d "$ROOT/user_sandboxes" ] && [ "${#etat[@]}" -eq 0 ]; then
         chown "$APP_USER": "$ROOT/user_sandboxes"
@@ -1147,7 +1147,6 @@ install_python() {
     fi
     local pip=(as_app "$VENV/bin/python" -m pip)
     local req="$ROOT/requirements-rag.txt"
-    [ "$WITH_AGPL" -eq 1 ] && req="$ROOT/requirements-agpl-optional.txt"
     if [ -n "$OFFLINE_DIR" ]; then
         [ -d "$OFFLINE_DIR/wheels" ] || die "$OFFLINE_DIR/wheels absent du paquet hors-ligne."
         info "Dépendances Python depuis $OFFLINE_DIR/wheels…"
@@ -1158,7 +1157,6 @@ install_python() {
         info "Dépendances Python ($(basename "$req"))…"
         "${pip[@]}" install -r "$req" || die "Échec pip."
     fi
-    [ "$WITH_AGPL" -eq 1 ] && warn "Extras AGPL installés (PyMuPDF, pdf2docx) : voir requirements-agpl-optional.txt."
     ok "Environnement Python prêt."
 }
 
@@ -1290,7 +1288,7 @@ setup_database() {
 # =============================================================================
 # Navigateur monté dans les sandboxes (ses bibliothèques sont dans l'image) : hors ligne depuis le paquet, en ligne avec le npm de l'archive officielle, le temps de l'installation.
 install_browser() {
-    local bs="$ROOT/browser-service" chemin="$ROOT/node/bin:$PATH"
+    local bs="$ROOT/services/browser" chemin="$ROOT/node/bin:$PATH"
     [ -x "$ROOT/node/bin/node" ] || { note_warn "Node.js du core absent (node/) : service navigateur non installé."; return 0; }
     if [ -n "$OFFLINE_DIR" ]; then
         [ -d "$OFFLINE_DIR/browser" ] || { note_warn "$OFFLINE_DIR/browser absent : navigateur non installé."; return 0; }
@@ -1299,21 +1297,11 @@ install_browser() {
         ( cd "$bs" && as_app env PATH="$chemin" ./install_offline.sh ) || note_warn "Installation hors-ligne du navigateur incomplète."
         return 0
     fi
-    local npm_tmp rc=0
-    npm_tmp="$(as_app mktemp -d "$ROOT/.node-npm.XXXXXX")" || { note_warn "Dossier temporaire impossible : navigateur non installé."; return 0; }
-    info "Service navigateur : npm ci…"
-    if ! as_app env ELPIS_NODE_CACHE="$ELPIS_NODE_CACHE" "$ROOT/deploy/node/installer.sh" npm "$npm_tmp" \
-            || ! ( cd "$bs" && as_app env PATH="$ROOT/node/bin:$npm_tmp/bin:$PATH" npm ci --no-audit --no-fund ); then
-        note_warn "npm ci a échoué (réseau ?) : navigateur indisponible."
-        rm -rf "$npm_tmp"
-        return 0
-    fi
-    rm -rf "$npm_tmp"
+    as_app env ELPIS_NODE_CACHE="$ELPIS_NODE_CACHE" "$ROOT/deploy/node/installer.sh" navigateur-modules \
+        || { note_warn "npm ci a échoué (réseau ?) : navigateur indisponible."; return 0; }
     as_app env ELPIS_NODE_CACHE="$ELPIS_NODE_CACHE" "$ROOT/deploy/node/installer.sh" navigateur \
         || { note_warn "Bundle du service navigateur non construit : navigateur indisponible."; return 0; }
-    info "Headless shell de Chromium et ffmpeg (Playwright)…"
-    ( cd "$bs" && as_app env PATH="$chemin" ./node_modules/.bin/playwright install --only-shell chromium ) || rc=$?
-    if [ "$rc" -eq 0 ]; then ok "Service navigateur prêt."; else note_warn "Installation de Chromium incomplète (réseau ?)."; fi
+    if as_app env ELPIS_NODE_CACHE="$ELPIS_NODE_CACHE" "$ROOT/deploy/node/installer.sh" navigateur-shell; then ok "Service navigateur prêt."; else note_warn "Installation de Chromium incomplète (réseau ?)."; fi
 }
 
 install_qdrant() {
@@ -1396,11 +1384,11 @@ install_caddy() {
 }
 
 # Les aperçus Office et les analyses de l'extracteur du RAG tournent dans une
-# prison bubblewrap ; la sonde est celle de l'application (@elpis/bac,
+# prison bubblewrap ; la sonde est celle de l'application (@elpis/sandbox,
 # par le core construit juste avant), comme ./elpis doctor. Ubuntu ≥ 23.10
 # réserve les user namespaces aux programmes qui ont un profil AppArmor : avec
 # les droits système, on en pose un pour bwrap, seulement s'il est bloqué
-# (compromis : docs/configuration.md).
+# (compromis : docs/configuration/production-mode.md).
 bwrap_ok() {
     local node="${ELPIS_NODE:-$ROOT/node/bin/node}"
     [ -x "$node" ] || node="$(command -v node || echo node)"

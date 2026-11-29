@@ -3,9 +3,9 @@
 import { closeSync, lstatSync, mkdirSync, realpathSync } from "node:fs";
 import path from "node:path";
 
-import { modePartage } from "@elpis/commun";
+import { modePartage } from "@elpis/common";
 import { configRag } from "@elpis/config";
-import { ouvrirDossierSous, supprimerArbreSous } from "@elpis/securite";
+import { ouvrirDossierSous, supprimerArbreSous } from "@elpis/security";
 
 /** Même liste que `EXTENSIONS_RAG` de @elpis/contracts (vérifié par test) : le core n'importe pas les contrats. */
 export const EXTENSIONS_MAGASIN_RAG = [

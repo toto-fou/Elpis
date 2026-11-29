@@ -1,0 +1,1 @@
+- Core boot: `composition.ts` keeps only the base (lifecycle, bus, relay, jobs, scheduler, auth); every feature is a `CoreModule` (`wire`, `extensions`, `routes`) exported by its route family file and listed once, in order, in `apps/core/src/modules.ts`. Route snapshots, boot order and the main/admin split are unchanged.

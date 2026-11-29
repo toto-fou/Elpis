@@ -40,30 +40,30 @@ export const schemaRoutineListee = schemaRoutine.extend({
 });
 export const schemaReponseRoutines = z.object({ items: z.array(schemaRoutineListee) });
 
-/** `cron` est accepté comme synonyme de `cron_expr` ; `active_mcp_servers` de `mcp_servers`. */
+/** `cron` stands for `cron_expr` and `active_mcp_servers` for `mcp_servers`; `null` for an absent field; ids and kept counts may be decimal text; the server trims texts and checks the enumerations. */
 export const schemaCorpsRoutine = z.object({
   name: z.string(),
-  cron_expr: z.string().optional(),
-  cron: z.string().optional(),
+  cron_expr: z.string().nullable().optional(),
+  cron: z.string().nullable().optional(),
   model: z.string().nullable().optional(),
   connector_id: z.union([entier, z.string(), z.null()]).optional(),
-  system_prompt: z.string().optional(),
-  task_prompt: z.string().optional(),
-  mcp_servers: z.array(dictionnaire).optional(),
-  active_mcp_servers: z.array(dictionnaire).optional(),
-  skills: z.array(z.string()).optional(),
-  thinking_mode: z.boolean().optional(),
-  enabled: z.boolean().optional(),
+  system_prompt: z.string().nullable().optional(),
+  task_prompt: z.string().nullable().optional(),
+  mcp_servers: z.array(dictionnaire).nullable().optional(),
+  active_mcp_servers: z.array(dictionnaire).nullable().optional(),
+  skills: z.array(z.string()).nullable().optional(),
+  thinking_mode: z.boolean().nullable().optional(),
+  enabled: z.boolean().nullable().optional(),
   trigger_after_id: z.union([entier, z.string(), z.null()]).optional(),
-  trigger_after_on: z.enum(["ok", "error", "always"]).optional(),
-  /** Ignoré : une routine n'a pas de sous-agents. */
-  agents_enabled: z.boolean().optional(),
+  trigger_after_on: z.string().nullable().optional(),
   runs_keep: z.union([entier, z.string(), z.null()]).optional(),
-  notify_on: z.enum(["all", "error", "none"]).nullable().optional(),
+  notify_on: z.string().nullable().optional(),
   notify_keep: z.union([entier, z.string(), z.null()]).optional(),
 });
+export type RoutineBody = z.infer<typeof schemaCorpsRoutine>;
 /** Mise à jour partielle : une clé absente reste inchangée. */
 export const schemaCorpsMajRoutine = schemaCorpsRoutine.partial();
+export type RoutineUpdateBody = z.infer<typeof schemaCorpsMajRoutine>;
 export const schemaReponseRoutineCreee = z.object({ id: entier, ok: z.literal(true) });
 export const schemaReponseActivationRoutine = z.object({ ok: z.literal(true), enabled: z.boolean() });
 
@@ -114,7 +114,13 @@ export const schemaFiltreWebhook = z.object({
   branch: z.string(),
   repo: z.string(),
 });
-export const schemaCorpsFiltreWebhook = schemaFiltreWebhook.partial();
+/** Partial filter; `null` stands for an absent field. */
+export const schemaCorpsFiltreWebhook = z.object({
+  events: z.array(z.string()).nullable().optional(),
+  branch: z.string().nullable().optional(),
+  repo: z.string().nullable().optional(),
+});
+export type WebhookFilterBody = z.infer<typeof schemaCorpsFiltreWebhook>;
 export const schemaReponseFiltreWebhook = z.object({
   ok: z.literal(true),
   webhook_filter: schemaFiltreWebhook,

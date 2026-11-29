@@ -6,16 +6,22 @@ import { lstat, open, readdir, readlink, stat } from "node:fs/promises";
 import {
   arrondiEntierPy,
   comparePointsDeCode,
+  finishTarArchive,
   messageErreurPy,
-  reprFlottant,
+  paxRecord,
+  signTarHeader,
   stMtimePy,
-} from "@elpis/commun";
-import { pyJoin, rglob } from "@elpis/skills";
+  TAR_BLOCK_SIZE,
+  tarPadding,
+} from "@elpis/common";
+import { rglob } from "@elpis/skills";
+import { pyJoin } from "@elpis/config";
 
-const BLOC = 512;
+const BLOC = TAR_BLOCK_SIZE;
 /** Plus grand entier d'un champ numérique ustar de 8 octets (`8**7 - 1`) ; au-delà, 0 et un enregistrement pax. */
 const MAX8 = 0o7777777n;
-const ENREGISTREMENT = 20 * BLOC;
+/** Largest value of a 12-byte numeric field (`8**11 - 1`). */
+const MAX12 = 0o77777777777;
 /** Erreurs que `Path.is_file()` de Python 3.13 rend en « faux » ; les autres lèvent. */
 const IGNOREES: ReadonlySet<string> = new Set(["ENOENT", "ENOTDIR", "EBADF", "ELOOP"]);
 
@@ -40,9 +46,11 @@ export async function tailleDossier(dossier: string): Promise<number> {
   return total;
 }
 
-function octal(b: Buffer, position: number, largeur: number, valeur: number | bigint): void {
+/** Octal header field; a value that does not fit throws instead of being silently truncated. */
+export function octal(b: Buffer, position: number, largeur: number, valeur: number | bigint): void {
   const texte = valeur.toString(8);
-  b.write(texte.padStart(largeur - 1, "0").slice(-(largeur - 1)) + "\0", position, largeur, "latin1");
+  if (texte.length > largeur - 1) throw new RangeError(`value ${valeur} too large for a tar header field`);
+  b.write(texte.padStart(largeur - 1, "0") + "\0", position, largeur, "latin1");
 }
 
 interface Entete {
@@ -66,7 +74,9 @@ function entete(e: Entete): Buffer {
   octal(b, 108, 8, e.uid <= MAX8 ? e.uid : 0n);
   octal(b, 116, 8, e.gid <= MAX8 ? e.gid : 0n);
   octal(b, 124, 12, e.taille);
-  octal(b, 136, 12, Math.max(0, arrondiEntierPy(e.mtime)));
+  // beyond the 12-digit field the mtime lives in the pax record only (header 0, like tarfile)
+  const mtime = Math.max(0, arrondiEntierPy(e.mtime));
+  octal(b, 136, 12, mtime <= MAX12 ? mtime : 0);
   b.fill(0x20, 148, 156);
   b.write(e.type, 156, 1, "latin1");
   e.lien.copy(b, 157, 0, Math.min(e.lien.length, 100));
@@ -74,29 +84,14 @@ function entete(e: Entete): Buffer {
   b.write("00", 263, 2, "latin1");
   octal(b, 329, 8, e.majeur);
   octal(b, 337, 8, e.mineur);
-  let somme = 0;
-  for (const octet of b) somme += octet;
-  b.write(somme.toString(8).padStart(6, "0") + "\0 ", 148, 8, "latin1");
+  signTarHeader(b);
   return b;
-}
-
-function bourrage(taille: number): Buffer {
-  return Buffer.alloc((BLOC - (taille % BLOC)) % BLOC);
-}
-
-/** Enregistrement pax `<longueur> clé=valeur\n`, la longueur se comptant elle-même. */
-function recordPax(cle: string, valeur: Buffer): Buffer {
-  const corps = Buffer.concat([Buffer.from(` ${cle}=`, "utf8"), valeur, Buffer.from("\n")]);
-  let longueur = corps.length + 1;
-  while (String(longueur).length + corps.length !== longueur)
-    longueur = String(longueur).length + corps.length;
-  return Buffer.concat([Buffer.from(String(longueur)), corps]);
 }
 
 /** Texte que `str.encode("ascii")` accepte. */
 const estAscii = (s: string): boolean => [...s].every((c) => c.charCodeAt(0) < 0x80);
 
-/** Membre au format pax de `tarfile` : `path`/`linkpath` hors ASCII ou trop longs, `uid`/`gid` hors du champ, `mtime` flottant toujours. */
+/** A member in the pax format of `tarfile`: `path`/`linkpath` outside ASCII or too long, `uid`/`gid` beyond their field, `mtime` always (decimal seconds). */
 function membre(
   nom: string,
   lien: string,
@@ -104,11 +99,11 @@ function membre(
   contenu: Buffer | null,
 ): Buffer[] {
   const records: Buffer[] = [];
-  if (!estAscii(nom) || nom.length > 100) records.push(recordPax("path", Buffer.from(nom, "utf8")));
-  if (!estAscii(lien) || lien.length > 100) records.push(recordPax("linkpath", Buffer.from(lien, "utf8")));
-  if (e.uid > MAX8) records.push(recordPax("uid", Buffer.from(String(e.uid))));
-  if (e.gid > MAX8) records.push(recordPax("gid", Buffer.from(String(e.gid))));
-  records.push(recordPax("mtime", Buffer.from(reprFlottant(e.mtime))));
+  if (!estAscii(nom) || nom.length > 100) records.push(paxRecord("path", Buffer.from(nom, "utf8")));
+  if (!estAscii(lien) || lien.length > 100) records.push(paxRecord("linkpath", Buffer.from(lien, "utf8")));
+  if (e.uid > MAX8) records.push(paxRecord("uid", Buffer.from(String(e.uid))));
+  if (e.gid > MAX8) records.push(paxRecord("gid", Buffer.from(String(e.gid))));
+  records.push(paxRecord("mtime", Buffer.from(String(e.mtime))));
   const parties: Buffer[] = [];
   if (records.length > 0) {
     const pax = Buffer.concat(records);
@@ -126,11 +121,11 @@ function membre(
         mineur: 0,
       }),
       pax,
-      bourrage(pax.length),
+      tarPadding(pax.length),
     );
   }
   parties.push(entete({ ...e, nom: Buffer.from(nom, "utf8"), lien: Buffer.from(lien, "utf8") }));
-  if (contenu !== null) parties.push(contenu, bourrage(contenu.length));
+  if (contenu !== null) parties.push(contenu, tarPadding(contenu.length));
   return parties;
 }
 
@@ -201,10 +196,5 @@ export async function archiverDossier(dossier: string): Promise<Buffer> {
     const p = (e as { path?: unknown } | null)?.path;
     throw new ErreurArchive(messageErreurPy(e, typeof p === "string" ? p : dossier), { cause: e });
   }
-  parties.push(Buffer.alloc(2 * BLOC));
-  const archive = Buffer.concat(parties);
-  return Buffer.concat([
-    archive,
-    Buffer.alloc((ENREGISTREMENT - (archive.length % ENREGISTREMENT)) % ENREGISTREMENT),
-  ]);
+  return finishTarArchive(parties);
 }

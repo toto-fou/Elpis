@@ -20,5 +20,4 @@ export const schemaReponseRedemarrage = z.union([
     main_status: entier.optional(),
   }),
 ]);
-export type ReponseRedemarrage = z.infer<typeof schemaReponseRedemarrage>;
 export const schemaReponseInvalidationCaches = z.object({ ok: z.literal(true), cleared: dictionnaire });

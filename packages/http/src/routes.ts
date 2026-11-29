@@ -5,7 +5,6 @@ import type { WebSocket } from "ws";
 
 import { crochetBorne } from "./corps-borne";
 import type { Borne } from "./corps-borne";
-import { cheminDecode, motifVersRegex } from "./routeur-starlette";
 
 declare module "fastify" {
   interface FastifyContextConfig {
@@ -25,10 +24,6 @@ export interface DefinitionRoute<M extends string = string, A extends string = s
   readonly traiter: Traitement;
   /** WebSocket sur le même chemin (route GET seule) : l'upgrade passe par la même garde que la requête HTTP. */
   readonly ws?: TraitementWs;
-  /** Chemins Starlette réels quand le motif Fastify est plus large (`{x:path}` suivi d'un suffixe) ; `[]` : route sans équivalent. */
-  readonly motifsStarlette?: readonly RegExp[];
-  /** Montage Starlette (statiques) : une autre méthode reçoit 405 sans `Allow`, comme StaticFiles. */
-  readonly montage?: boolean;
   /** Corps propre à la route : lu en flux jusqu'à `limite` après les contrôles `avant` (sinon : plafond global du socle). */
   readonly corps?: Borne;
 }
@@ -38,8 +33,6 @@ export interface Famille<M extends string = string, A extends string = string> {
   readonly routes: readonly DefinitionRoute<M, A>[];
   /** Contexte encapsulé propre à la famille (analyseur de corps, gestionnaire d'erreurs, crochets). */
   readonly contexte?: (app: FastifyInstance) => void | Promise<void>;
-  /** Port d'un middleware ASGI (relais) : ses routes ne comptent ni pour le 405 ni pour les barres finales du routeur Starlette. */
-  readonly intercepteur?: boolean;
 }
 
 export type Garde = (requete: FastifyRequest, reponse: FastifyReply) => Promise<void> | void;
@@ -58,9 +51,6 @@ export interface RouteMontee {
   readonly methodes: readonly HTTPMethods[];
   readonly chemin: string;
   readonly acces: AccesMonte;
-  readonly intercepteur: boolean;
-  readonly motifsStarlette?: readonly RegExp[];
-  readonly montage: boolean;
   /** Limite de corps propre à la route, quand elle en déclare une. */
   readonly corps?: number;
 }
@@ -71,7 +61,7 @@ interface RoutePreparee {
   readonly garde: Garde | undefined;
 }
 
-/** `[^/]+` de Starlette : un paramètre nommé vide ne désigne aucune route (le joker `*`, lui, peut l'être). */
+/** Un paramètre nommé vide ne désigne aucune route (404) (le joker `*`, lui, peut l'être). */
 function parametreVide(requete: FastifyRequest): boolean {
   const params = requete.params as Record<string, string>;
   for (const nom in params) if (nom !== "*" && params[nom] === "") return true;
@@ -112,26 +102,19 @@ function preparer<M extends string, A extends string>(
       `route ${route.chemin} (${famille.nom}) : une WebSocket se déclare sur une route GET seule`,
     );
   }
-  try {
-    motifVersRegex(route.chemin);
-  } catch (e) {
-    throw new Error(`route ${route.chemin} (${famille.nom}) : ${(e as Error).message}`, { cause: e });
-  }
   return { route, methodes, garde };
 }
 
 function monter(app: FastifyInstance, { route, methodes, garde }: RoutePreparee): void {
   const traiter = route.traiter;
   const nomme = /:[^:]/.test(route.chemin.replaceAll("::", ""));
-  const motifs = route.motifsStarlette;
   app.route({
     method: route.ws ? "GET" : [...methodes],
     url: route.chemin,
-    ...(garde || nomme || motifs
+    ...(garde || nomme
       ? {
           onRequest: async (requete: FastifyRequest, reponse: FastifyReply) => {
             if (nomme && parametreVide(requete)) return reponse.callNotFound();
-            if (motifs && !motifs.some((m) => m.test(cheminDecode(requete)))) return reponse.callNotFound();
             if (garde) await garde(requete, reponse);
             return undefined;
           },
@@ -174,9 +157,6 @@ export function monterFamilles<M extends string, A extends string>(
         methodes,
         chemin: route.chemin,
         acces: route.acces as AccesMonte,
-        intercepteur: famille.intercepteur === true,
-        ...(route.motifsStarlette ? { motifsStarlette: route.motifsStarlette } : {}),
-        montage: route.montage === true,
         ...(route.corps ? { corps: route.corps.limite } : {}),
       });
     }

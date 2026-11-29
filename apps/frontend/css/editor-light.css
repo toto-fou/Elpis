@@ -1,0 +1,117 @@
+/* ================================================================
+ *  Editor light theme — overrides Tailwind dark utilities used in
+ *  the editor SFCs (src/components/editor) when the user toggles
+ *  "Thème sombre" OFF in Settings → Apparence.
+ *
+ *  Palette matches the rest of the app's white UI (cf. panel_mcp.html,
+ *  modals/settings.html) :
+ *    - panneau     #f8fafc  (slate-50)   ← chrome background
+ *    - cartes      #ffffff  (white)      ← editor area / cards
+ *    - bordures    #e2e8f0  (slate-200)  ← crisp, not alpha
+ *    - hover       #f1f5f9  (slate-100)  ← clean visible feedback
+ *    - texte       #334155 / #475569 / #64748b (slate 700/600/500)
+ *
+ *  No transparent overlays — they looked dirty on white. Solid
+ *  Tailwind palette colors only. Monaco's own editor area is
+ *  themed separately by ``monaco.editor.setTheme('vs')`` (see
+ *  watcher in src/features/editor/editeur.ts).
+ *
+ *  Specificity (0,2,0) > Tailwind base utilities (0,1,0), so no
+ *  !important needed.
+ * ================================================================ */
+
+/* — Backgrounds dark hardcoded → app's white palette ———————————— */
+.elpis-editor-light.bg-\[\#1e1e1e\],
+.elpis-editor-light .bg-\[\#1e1e1e\] {
+    background-color: #ffffff;          /* white — main editor area */
+}
+.elpis-editor-light .bg-\[\#252526\] {
+    background-color: #f8fafc;          /* slate-50 — tab bar / header */
+}
+.elpis-editor-light .bg-\[\#3c3c3c\] {
+    background-color: #ffffff;          /* white — search input in file tree */
+    border-color: #e2e8f0;               /* slate-200 — visible on white */
+}
+.elpis-editor-light input.bg-\[\#3c3c3c\]::placeholder {
+    color: #94a3b8;                      /* slate-400 — readable on white */
+}
+.elpis-editor-light .bg-\[\#1e1e1e\]\/95 {
+    background-color: rgb(255 255 255 / 0.95);
+}
+
+/* — Semi-transparent whites → solid app colors ————————————————— *
+ * In dark mode these were dim white tints over a black background.
+ * On white we use solid slate-50 / slate-100 so panels and pills
+ * actually show up, matching the app's existing white panels.       */
+.elpis-editor-light .bg-white\/5         { background-color: #f8fafc; } /* slate-50  */
+.elpis-editor-light .bg-white\/10        { background-color: #f1f5f9; } /* slate-100 */
+.elpis-editor-light .bg-white\/20        { background-color: #e2e8f0; } /* slate-200 */
+.elpis-editor-light .bg-white\/\[0\.07\] { background-color: #f8fafc; }
+
+/* — Hover states — clean slate-100 like the rest of the app ————— */
+.elpis-editor-light .hover\:bg-white\/3:hover         { background-color: #f8fafc; }
+.elpis-editor-light .hover\:bg-white\/5:hover         { background-color: #f1f5f9; }
+.elpis-editor-light .hover\:bg-white\/10:hover        { background-color: #f1f5f9; }
+.elpis-editor-light .hover\:bg-white\/20:hover        { background-color: #e2e8f0; }
+.elpis-editor-light .hover\:bg-white\/\[0\.06\]:hover { background-color: #f1f5f9; }
+
+/* — Black overlays (used as dim gradients) → very light slate ——— */
+.elpis-editor-light .bg-black\/20 { background-color: #f1f5f9; }
+.elpis-editor-light .bg-black\/40 { background-color: #e2e8f0; }
+
+/* — Text : white → slate-800/900 for readability on white ———————— */
+.elpis-editor-light .text-white     { color: #0f172a; } /* slate-900 */
+.elpis-editor-light .text-slate-100 { color: #334155; } /* slate-700 */
+.elpis-editor-light .text-slate-200 { color: #475569; } /* slate-600 */
+.elpis-editor-light .text-slate-300 { color: #64748b; } /* slate-500 */
+.elpis-editor-light .text-slate-400 { color: #64748b; } /* slate-500 — contre la
+                                       ré-assertion chrome sombre du bridge */
+
+/* — Hover text — keep contrast on white ———————————————————————— */
+.elpis-editor-light .hover\:text-white:hover        { color: #0f172a; }
+.elpis-editor-light .hover\:text-slate-300:hover    { color: #475569; }
+.elpis-editor-light .group:hover .group-hover\:text-white     { color: #0f172a; }
+.elpis-editor-light .group:hover .group-hover\:text-slate-300 { color: #475569; }
+
+/* — Borders : white-alpha → crisp slate-200 (matches app panels) — */
+.elpis-editor-light .border-white\/5,
+.elpis-editor-light .border-white\/10,
+.elpis-editor-light .border-white\/\[0\.04\],
+.elpis-editor-light .border-white\/\[0\.06\],
+.elpis-editor-light .border-white\/\[0\.08\] {
+    border-color: #e2e8f0;              /* slate-200 — crisp, no alpha */
+}
+.elpis-editor-light .border-black\/20 {
+    border-color: #e2e8f0;
+}
+
+/* — Custom scrollbar : subtle slate thumb that fits the white UI — */
+.elpis-editor-light .custom-scrollbar::-webkit-scrollbar-thumb {
+    background-color: #cbd5e1;          /* slate-300 */
+}
+.elpis-editor-light .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+    background-color: #94a3b8;          /* slate-400 */
+}
+
+/* ── Splitter chat ↔ editor — light mode ─────────────────────────
+ * Le séparateur vertical entre la sidebar chat et le panneau
+ * éditeur (cf. editor.html:23) utilise ``bg-slate-700`` (gris
+ * foncé) qui ressortait comme une bande noire entre deux panneaux
+ * blancs en mode clair. On le rend visuellement transparent au
+ * repos avec juste une fine bordure ``slate-200`` (matche les
+ * autres séparateurs de l'app), accent blue-500 au hover/drag pour
+ * conserver l'affordance "à attraper pour redimensionner".
+ *
+ * Sélecteur composé ``.bg-slate-700.elpis-splitter-light`` → 
+ * spécificité (0,2,0) qui bat Tailwind ``.bg-slate-700`` (0,1,0)
+ * sans avoir besoin de ``!important``. Le hover utilise (0,2,1)
+ * pour battre aussi notre propre règle de repos. */
+.bg-slate-700.elpis-splitter-light {
+    background-color: transparent;
+    border-left: 1px solid #e2e8f0;     /* slate-200 — séparateur fin pro */
+}
+.bg-slate-700.elpis-splitter-light:hover {
+    background-color: var(--accent-500); /* feedback hover/drag (accent skin) */
+    border-left-color: transparent;
+}
+

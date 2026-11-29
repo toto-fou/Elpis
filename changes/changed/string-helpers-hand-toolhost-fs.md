@@ -1,0 +1,1 @@
+- File tools: `read_file` counts and cuts text in UTF-16 units and never splits a surrogate pair; the cut marker counts the units really omitted, and the refusal of a written cut-line marker accepts the one-unit-shorter prefix such a cut leaves.

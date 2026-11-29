@@ -5,6 +5,8 @@ import { getCACertificates } from "node:tls";
 
 import pg from "pg";
 
+import { bestEffort } from "@elpis/common";
+
 import { adapterParametres, BaseCommune, objetLigne } from "./base";
 import type { Mode, Parametres, Resultat, Session, StatsPool } from "./base";
 import { classerSqlstate, ErreurBase, ErreurOperation, ErreurProgrammation } from "./erreurs";
@@ -199,7 +201,7 @@ export class BasePostgres extends BaseCommune {
         this.schemaPret = undefined;
         throw convertir(e).erreur;
       } finally {
-        await admin.end().catch(() => undefined);
+        await bestEffort("db: close of the bootstrap connection", async () => admin.end());
       }
     })();
     return this.schemaPret;

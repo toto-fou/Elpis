@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/bureau/src/anglais.ts — textes français des résultats desktop_* rendus en anglais au modèle (l'interface et les routes gardent le français). */
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 
 type Remplacement = string | ((...m: string[]) => string);
 

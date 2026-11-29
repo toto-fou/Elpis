@@ -1,0 +1,1 @@
+- Skills: path probes and skill discovery narrow their fallbacks to OS and path errors instead of swallowing every failure.

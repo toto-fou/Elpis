@@ -2,8 +2,8 @@
 /** apps/core/src/images/ports.ts — dépendances des images pas encore portées (appel LLM, portée d'usage) et file commune des créneaux : interfaces et pose. */
 import { reduireCapture } from "@elpis/images";
 
-import { LLMQueue } from "../llm/ordonnanceur";
-import type { Politique, ServerId } from "../llm/ordonnanceur";
+import { LLMQueue } from "../llm/scheduler";
+import type { Politique, ServerId } from "../llm/scheduler";
 import type { PortImages } from "../llm/ports";
 
 /** Préfixe des serveurs d'images dans la file commune (un serveur par adresse de moteur). */
@@ -57,20 +57,6 @@ export function installerAppelEnrichissement(f: AppelLlmEnrichissement | null): 
 
 export function appelEnrichissement(): AppelLlmEnrichissement | null {
   return appelLlm;
-}
-
-/** `usage_scope(kind, origin_id=…)` de l'observabilité : les tokens de l'appel sont comptés sous cette origine. */
-export type PorteeUsage = <T>(kind: string, originId: string, fn: () => Promise<T>) => Promise<T>;
-
-let porteeUsage: PorteeUsage | null = null;
-
-export function installerPorteeUsage(f: PorteeUsage | null): void {
-  porteeUsage = f;
-}
-
-/** Sans observabilité posée, l'appel s'exécute tel quel. */
-export function dansPorteeUsage<T>(kind: string, originId: string, fn: () => Promise<T>): Promise<T> {
-  return porteeUsage === null ? fn() : porteeUsage(kind, originId, fn);
 }
 
 /** Implémentation du port `images()` de `llm/ports.ts` (B1-16), à poser par la composition. */

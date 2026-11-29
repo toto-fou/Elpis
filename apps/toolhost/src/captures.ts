@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/captures.ts — captures servies par l'hôte (shared_infra/routes/tools.py) : JPEG et PNG du service navigateur du bac du compte, à son seul propriétaire. */
-import { HttpError, lowerPy } from "@elpis/commun";
-import { entrees, py } from "@elpis/http";
-import { getPwSessionOwner, requeteService } from "@elpis/navigateur";
+import { HttpError } from "@elpis/common";
+import { parseParams, textParam } from "@elpis/http";
+import { getPwSessionOwner, requeteService } from "@elpis/browser";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import type { Famille } from "./app";
@@ -37,7 +37,7 @@ function messageTransport(e: unknown): string {
 /** Nom de capture accepté et identifiant de session qu'il porte ; 400 sinon (même contrôle que le Python). */
 export function sessionDeLaCapture(filename: string): string {
   const sur = filename.slice(filename.lastIndexOf("/") + 1);
-  if (sur !== filename || sur.includes("..") || !/\.(?:png|jpg)$/u.test(lowerPy(sur)))
+  if (sur !== filename || sur.includes("..") || !/\.(?:png|jpg)$/u.test(sur.toLowerCase()))
     throw new HttpError(400, "Invalid filename");
   const sid = MOTIFS.map((motif) => motif.exec(sur)?.[1]).find((s) => s !== undefined);
   if (!sid) throw new HttpError(400, "Invalid screenshot filename pattern");
@@ -49,7 +49,7 @@ async function servirCapture(
   req: FastifyRequest,
   rep: FastifyReply,
 ): Promise<FastifyReply> {
-  const { filename } = entrees(req, { path: { filename: py.str() } }).path;
+  const { filename } = parseParams(req, { path: { filename: textParam() } }).path;
   const sid = sessionDeLaCapture(filename);
   const attendu = req.identite?.username ?? `user_${Math.trunc(req.identite?.user_id ?? 0)}`;
   const proprietaire = await getPwSessionOwner(sid);

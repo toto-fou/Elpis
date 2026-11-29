@@ -32,7 +32,12 @@ export function ouvrirFlux(
     signal: arret ? AbortSignal.any([fin.signal, arret]) : fin.signal,
     async ecrire(texte) {
       if (fin.signal.aborted || brut.writableEnded) return;
-      if (!brut.write(texte)) await once(brut, "drain", { signal: fin.signal }).catch(() => undefined);
+      if (brut.write(texte)) return;
+      try {
+        await once(brut, "drain", { signal: fin.signal });
+      } catch (e) {
+        if (!fin.signal.aborted) throw e;
+      }
     },
     fermer() {
       if (!brut.writableEnded) brut.end();

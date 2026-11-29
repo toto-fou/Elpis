@@ -12,7 +12,7 @@ PyYAML==6.0.3
 httpx==0.28.1
 
 # ---- Documents Office (famille office) ----
--r office/requirements.txt
+-r services/office/requirements.txt
 
 # ---- Outils appelés en sous-processus ----
 ruff==0.17.6                 # lint de l'éditeur (/api/sandbox/lint)

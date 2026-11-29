@@ -2,15 +2,15 @@
 /** apps/toolhost/src/mcp/fs/ecriture.ts — `write_file` et `edit_file` (fs_tools.py) : écriture atomique gardée par l'agent (sha, mtime), conventions du fichier (BOM, CRLF, encodage) conservées, éditions chirurgicales et formateurs de l'hôte. */
 import { spawn } from "node:child_process";
 
-import { estErreurAgent, which } from "@elpis/bac";
-import { estDict, ErreurPython, longueurPy, lowerPy, nomTypePy, stripPy, strPy } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
-import { TOO_BIG } from "@elpis/fichiers";
-import { asList, err, estContenuElide, getUsername, ok } from "@elpis/outils-mcp";
-import type { ContexteAppel } from "@elpis/outils-mcp";
-import { toContainer } from "@elpis/securite";
+import { estErreurAgent, which } from "@elpis/sandbox";
+import { estDict } from "@elpis/common";
+import type { Dict } from "@elpis/common";
+import { TOO_BIG } from "../../files";
+import { err, estContenuElide, getUsername, ok } from "@elpis/mcp-tools";
+import type { ContexteAppel } from "@elpis/mcp-tools";
+import { toContainer } from "@elpis/security";
 
-import { SessionCalcul } from "../../fichiers/calcul-execution";
+import { SessionCalcul } from "../../files/calcul-execution";
 import { Espace } from "../espace";
 import {
   actuel,
@@ -35,6 +35,7 @@ import {
   normEditionCrlf,
   ordonnerMulti,
 } from "./edition";
+import type { Edit, EditFileArguments, WriteFileArguments } from "./fs-arguments-schema";
 import { MAX_FILE_BIN, porteLigneCoupee } from "./lecture";
 import { b64Strict, crlfDominant, ErreurB64, faireDiff, nombreLignes, statsDiff } from "./texte";
 
@@ -72,44 +73,6 @@ function refusContenuElide(p: string, args: object, edits: readonly unknown[] = 
   return null;
 }
 
-/** Arguments validés de `write_file`. */
-export interface ArgsEcriture {
-  readonly path: string;
-  readonly content: string;
-  readonly mode: string;
-  readonly b64: string;
-  readonly encoding: string;
-  readonly expected_sha256: string;
-  readonly backup: boolean;
-  readonly dry_run: boolean;
-}
-
-/** Arguments validés de `edit_file`. */
-export interface ArgsEdition {
-  readonly path: string;
-  readonly action: string;
-  readonly old_str: string;
-  readonly new_str: string;
-  readonly start_line: number;
-  readonly end_line: number;
-  readonly content: string;
-  readonly count: number | null;
-  readonly pattern: string;
-  readonly replacement: string;
-  readonly flags: string;
-  readonly edits: unknown;
-  readonly dry_run: boolean;
-  readonly expected_sha256: string;
-  readonly anchor_str: string;
-  readonly anchor_re: string;
-  readonly position: string;
-  readonly occurrence: number;
-  readonly indent_delta: number;
-  readonly auto_format: boolean;
-  readonly before_context: unknown;
-  readonly after_context: unknown;
-}
-
 /** Formateur lancé sur l'entrée standard ; sortie brute, `null` : échec, délai ou absence. */
 function formater(argv: readonly string[], entree: Buffer, cwd?: string): Promise<Buffer | null> {
   return new Promise((fin) => {
@@ -142,7 +105,7 @@ export async function essayerFormat(
   nom: string,
   contenu: string,
 ): Promise<[string, string, BilanFormat | null]> {
-  const ext = lowerPy(suffixe(nom));
+  const ext = suffixe(nom).toLowerCase();
   const entree = (): Buffer => encoderPy(contenu, "utf-8");
   const choix: readonly [string, readonly string[], string | undefined][] = [
     ["black", ["black", "--quiet", "--stdin-filename", nom, "-"], "/"],
@@ -186,11 +149,11 @@ export async function essayerFormat(
 
 /** Message d'`encoding_mismatch` : position de l'octet ou du caractère fautif quand Python la connaît. */
 function position(e: ErreurCodec): number | null {
-  return e.name === "LookupError" ? null : e.start;
+  return e.kind === "lookup" ? null : e.start;
 }
 
 /** `write_file` : écriture atomique (write, append, b64), conventions gardées, verrou optimiste. */
-export async function writeFile(a: ArgsEcriture, ctx: ContexteAppel): Promise<Dict> {
+export async function writeFile(a: WriteFileArguments, ctx: ContexteAppel): Promise<Dict> {
   const username = getUsername(ctx);
   let rel = "";
   try {
@@ -203,7 +166,7 @@ export async function writeFile(a: ArgsEcriture, ctx: ContexteAppel): Promise<Di
     if (shaRefus !== null) return shaRefus;
     const elide = refusContenuElide(p, a);
     if (elide !== null) return elide;
-    const mode = lowerPy(stripPy(a.mode || "write"));
+    const mode = (a.mode || "write").trim().toLowerCase();
     const jumeau = await esp.jumeauUnicode(rel);
     const jumeauKw: Dict = jumeau ? { warning: jumeau } : {};
     if (mode === "mkdir")
@@ -263,7 +226,7 @@ export async function writeFile(a: ArgsEcriture, ctx: ContexteAppel): Promise<Di
     if (mode !== "write" && mode !== "append")
       return errFs("invalid_mode", "Use: write|append|b64 (mkdir → manage_files).");
     const limite = MAX_WRITE_CHARS;
-    const n = longueurPy(a.content);
+    const n = a.content.length;
     if (n > limite)
       return errFs("too_large", `Max ${limite} chars. Split into multiple writes or use edit_file.`, {
         chars: n,
@@ -304,7 +267,7 @@ export async function writeFile(a: ArgsEcriture, ctx: ContexteAppel): Promise<Di
       ancienTexte = ancien;
     } else if (mode === "write" && ancienBrut !== null && !gros) {
       const brut = ancienBrut as Buffer;
-      const utf8 = ["utf-8", "utf8"].includes(lowerPy(a.encoding).replaceAll("_", "-"));
+      const utf8 = ["utf-8", "utf8"].includes(a.encoding.toLowerCase().replaceAll("_", "-"));
       const bom = utf8 && brut.subarray(0, 3).equals(BOM_UTF8);
       try {
         ancienTexte = decoderPy(brut, bom ? "utf-8-sig" : a.encoding, "strict");
@@ -318,7 +281,7 @@ export async function writeFile(a: ArgsEcriture, ctx: ContexteAppel): Promise<Di
         );
       }
       nouveau = content;
-      if (bom && !nouveau.startsWith("﻿")) {
+      if (bom && !nouveau.startsWith("\uFEFF")) {
         encSortie = "utf-8-sig";
         conv["bom"] = true;
       }
@@ -403,31 +366,8 @@ export async function writeFile(a: ArgsEcriture, ctx: ContexteAppel): Promise<Di
   }
 }
 
-/** `str(x)` des lignes de contexte. */
-function textes(v: unknown): string[] {
-  return asList(v).map((x) => strPy(x));
-}
-
-/** `_apply_one_edit` sur un élément de lot : un non-dict lève l'AttributeError de `edit.get`. */
-async function appliquer(texte: string, ed: unknown, fil: SessionCalcul): Promise<[string, Dict]> {
-  if (!estDict(ed))
-    throw new ErreurPython("AttributeError", `'${nomTypePy(ed)}' object has no attribute 'get'`);
-  return appliquerEdition(texte, ed, fil);
-}
-
-const UNITAIRES = [
-  "str_replace",
-  "str_replace_ctx",
-  "regex",
-  "insert",
-  "delete",
-  "replace",
-  "anchor",
-  "indent",
-];
-
 /** `edit_file` : édition chirurgicale (une action ou un lot `multi`), conventions CRLF/BOM restaurées, écriture stricte. */
-export async function editFile(a: ArgsEdition, ctx: ContexteAppel): Promise<Dict> {
+export async function editFile(a: EditFileArguments, ctx: ContexteAppel): Promise<Dict> {
   const username = getUsername(ctx);
   const fil = new SessionCalcul();
   let rel = "";
@@ -439,7 +379,7 @@ export async function editFile(a: ArgsEdition, ctx: ContexteAppel): Promise<Dict
     if (gitRefus !== null) return gitRefus;
     const shaRefus = refusShaMalForme(a.expected_sha256);
     if (shaRefus !== null) return shaRefus;
-    const elide = refusContenuElide(p, a, asList(a.edits));
+    const elide = refusContenuElide(p, a, a.edits);
     if (elide !== null) return elide;
     const st = await esp.stat(rel);
     if (st["kind"] === "missing") return errFs("not_found", "Create with write_file first.", { path: p });
@@ -471,10 +411,10 @@ export async function editFile(a: ArgsEdition, ctx: ContexteAppel): Promise<Dict
     const lfSeuls = brutTexte.split("\n").length - 1 - nCrlf;
     const fichierCrlf = crlf && lfSeuls === 0;
     const ancien = crlf ? brutTexte.replaceAll("\r\n", "\n") : brutTexte;
-    const act = lowerPy(stripPy(a.action || ""));
-    let edits = asList(a.edits);
-    let avant = textes(a.before_context);
-    let apres = textes(a.after_context);
+    const act = a.action;
+    let edits = a.edits;
+    let avant = a.before_context;
+    let apres = a.after_context;
     let { old_str: oldStr, new_str: newStr, content, replacement, anchor_str: ancre } = a;
     if (crlf) {
       const lf = (s: string): string => s.replaceAll("\r\n", "\n");
@@ -491,7 +431,7 @@ export async function editFile(a: ArgsEdition, ctx: ContexteAppel): Promise<Dict
       if (!edits.length) return errFs("edits_required", "Pass edits=[{action:...}, ...]");
       if (edits.length > MAX_MULTI_EDITS) return errFs("too_many_edits", `Max ${MAX_MULTI_EDITS} per call.`);
       if (crlf) edits = edits.map(normEditionCrlf);
-      let ordre: [number, unknown][];
+      let ordre: [number, Edit][];
       try {
         ordre = ordonnerMulti(edits);
       } catch (x) {
@@ -505,7 +445,7 @@ export async function editFile(a: ArgsEdition, ctx: ContexteAppel): Promise<Dict
       appliquees = [];
       for (const [i, ed] of ordre) {
         try {
-          const [t, info] = await appliquer(courant, ed, fil);
+          const [t, info] = await appliquerEdition(courant, ed, fil);
           courant = t;
           appliquees.push({ index: i, ...info });
         } catch (x) {
@@ -518,32 +458,33 @@ export async function editFile(a: ArgsEdition, ctx: ContexteAppel): Promise<Dict
         }
       }
       nouveau = courant;
-    } else if (UNITAIRES.includes(act)) {
-      const ed: Dict = { action: act };
-      if (act === "str_replace") Object.assign(ed, { old_str: oldStr, new_str: newStr, count: a.count ?? 1 });
+    } else {
+      let ed: Edit;
+      if (act === "str_replace") ed = { action: act, old_str: oldStr, new_str: newStr, count: a.count ?? 1 };
       else if (act === "str_replace_ctx")
-        Object.assign(ed, { old_str: oldStr, new_str: newStr, before_context: avant, after_context: apres });
+        ed = { action: act, old_str: oldStr, new_str: newStr, before_context: avant, after_context: apres };
       else if (act === "regex")
-        Object.assign(ed, {
+        ed = {
+          action: act,
           pattern: a.pattern,
           replacement,
           count: a.count === null || a.count < 0 ? 0 : a.count,
           flags: a.flags,
-        });
-      else if (act === "insert") Object.assign(ed, { start_line: a.start_line, content: content || newStr });
-      else if (act === "delete") Object.assign(ed, { start_line: a.start_line, end_line: a.end_line });
+        };
+      else if (act === "insert") ed = { action: act, start_line: a.start_line, content: content || newStr };
+      else if (act === "delete") ed = { action: act, start_line: a.start_line, end_line: a.end_line };
       else if (act === "replace")
-        Object.assign(ed, { start_line: a.start_line, end_line: a.end_line, content: content || newStr });
+        ed = { action: act, start_line: a.start_line, end_line: a.end_line, content: content || newStr };
       else if (act === "anchor")
-        Object.assign(ed, {
+        ed = {
+          action: act,
           anchor_str: ancre,
           anchor_re: a.anchor_re,
           position: a.position,
           occurrence: a.occurrence,
           content: content || newStr,
-        });
-      else
-        Object.assign(ed, { start_line: a.start_line, end_line: a.end_line, indent_delta: a.indent_delta });
+        };
+      else ed = { action: act, start_line: a.start_line, end_line: a.end_line, indent_delta: a.indent_delta };
       try {
         const [t, info] = await appliquerEdition(ancien, ed, fil);
         nouveau = t;
@@ -552,11 +493,7 @@ export async function editFile(a: ArgsEdition, ctx: ContexteAppel): Promise<Dict
         if (!estValueError(x)) throw x;
         return errEdition(x);
       }
-    } else
-      return errFs(
-        "invalid_action",
-        "Use: str_replace|str_replace_ctx|regex|insert|delete|replace|anchor|indent|multi",
-      );
+    }
 
     if (nouveau === ancien)
       return ok({

@@ -1,17 +1,39 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/rappel.ts — rappels de l'hôte vers l'API interne du core (`/api/internal/*`, shared_infra/toolhost/client.py) : jeton de service, cache court, jamais d'exception ; secrets du coffre (résolution, recherche, déclencheur, reprise AX) jamais gardés ni journalisés. */
-import { estDict, getPy, intPy, pyJsonLoads, rstripPy, strPy, veritePy } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
-import { IMPORT_GARDE } from "@elpis/fichiers";
-import type { PorteeGit } from "@elpis/fichiers";
-import { creerIdentite, IDENTITY_HEADER, sign, sousAgentEnDict } from "@elpis/securite";
-import type { SousAgentHote } from "@elpis/securite";
+import { estDict, readEach, readOne, warnThrottled, trimEndChars } from "@elpis/common";
+import type { Dict } from "@elpis/common";
+import { IMPORT_GARDE, parseGitCredential } from "./files";
+import type { PorteeGit } from "@elpis/sandbox/shared";
+import type { GitCredential } from "./files";
+import { creerIdentite, IDENTITY_HEADER, sign, sousAgentEnDict } from "@elpis/security";
+import type { SousAgentHote } from "@elpis/security";
 import { request } from "undici";
+import type { z } from "zod";
 import type { Dispatcher } from "undici";
 
 import type { Journal } from "./journal";
 import type { IssuePr } from "./mcp/git/travail";
 import { decrire } from "./decrire";
+import {
+  applicableSecretSchema,
+  availableReplySchema,
+  axImportLineSchema,
+  axImportReplySchema,
+  connectorHostsReplySchema,
+  connectorScopeSchema,
+  connectorScopesReplySchema,
+  identityReplySchema,
+  introspectReplySchema,
+  legacyImportReplySchema,
+  pullRequestReplySchema,
+  quotaReplySchema,
+  resolvedSecretReplySchema,
+  savedCredentialReplySchema,
+  secretsListReplySchema,
+  tripwireReplySchema,
+  accountReplySchema,
+} from "./rappel-schema";
+import { redactedCause } from "./redacted-cause";
 
 export const TTL_MS = 15_000;
 export const TTL_NEGATIF_MS = 5_000;
@@ -55,7 +77,7 @@ export class ClientRappel {
   private readonly quotasConnus = new Map<number, number | null>();
 
   constructor(o: OptionsRappel) {
-    this.appUrl = rstripPy(o.appUrl, "/");
+    this.appUrl = trimEndChars(o.appUrl, "/");
     this.jeton = o.jeton;
     this.journal = o.journal;
     this.agent = o.agent;
@@ -79,7 +101,7 @@ export class ClientRappel {
   }
 
   /** Valeur retenue 15 s (5 s si vide) ; au-delà de 1024 entrées, jusqu'à 256 entrées expirées sont oubliées. */
-  private retenir<T>(cle: string, valeur: T, positif: boolean = veritePy(valeur)): T {
+  private retenir<T>(cle: string, valeur: T, positif: boolean): T {
     const maintenant = performance.now();
     this.cache.set(cle, { valeur, expire: maintenant + (positif ? TTL_MS : TTL_NEGATIF_MS) });
     if (this.cache.size > CACHE_MAX) {
@@ -93,7 +115,7 @@ export class ClientRappel {
   private async appeler(
     methode: "GET" | "POST",
     chemin: string,
-    params?: Dict,
+    params?: Record<string, string | number>,
     corps?: Dict,
     compte?: CompteSigne,
     delaiMs = this.delaiMs,
@@ -103,7 +125,7 @@ export class ClientRappel {
     if (!this.actif) return null;
     try {
       const url = new URL(this.appUrl + chemin);
-      for (const [k, v] of Object.entries(params ?? {})) url.searchParams.set(k, strPy(v));
+      for (const [k, v] of Object.entries(params ?? {})) url.searchParams.set(k, String(v));
       const r = await request(url, {
         method: methode,
         headers: {
@@ -121,8 +143,8 @@ export class ClientRappel {
         this.journal.warn(`[toolhost.client] ${methode} ${chemin} → ${r.statusCode}`);
         return null;
       }
-      const donnees = pyJsonLoads(texte, { mode: "natif" });
-      return estDict(donnees) && (!exigerOk || veritePy(getPy(donnees, "ok"))) ? donnees : null;
+      const donnees: unknown = JSON.parse(texte);
+      return estDict(donnees) && (!exigerOk || donnees["ok"] === true) ? donnees : null;
     } catch (e) {
       this.journal.warn(`[toolhost.client] ${methode} ${chemin} injoignable : ${decrire(e)}`);
       return null;
@@ -136,15 +158,8 @@ export class ClientRappel {
     const c = this.lu(cle);
     if (c.trouve) return c.valeur as JetonIntrospecte | null;
     const d = await this.appeler("POST", "/api/internal/tokens/introspect", undefined, { token: jeton });
-    return this.retenir(
-      cle,
-      lireOuNul(d, (x) => ({
-        user_id: intPy(exiger(x, "user_id")),
-        username: strPy(exiger(x, "username")),
-        kind: strPy(getPy(x, "kind") || ""),
-        families: liste(getPy(x, "families")).map(strPy),
-      })),
-    );
+    const account = readReply(introspectReplySchema, d);
+    return this.retenir(cle, account, account !== null);
   }
 
   /** Identité du compte et refus du cœur (compte inconnu ou suspendu, réponse 200 `ok: false`) ; un cœur muet n'est pas un refus. */
@@ -165,15 +180,8 @@ export class ClientRappel {
       statut,
       false,
     );
-    const refuse = d !== null && statut.code === 200 && !veritePy(getPy(d, "ok"));
-    const identite = refuse
-      ? null
-      : lireOuNul(d, (x) => ({
-          user_id: intPy(exiger(x, "user_id")),
-          username: strPy(exiger(x, "username")),
-          network_profile_id: strPy(getPy(x, "network_profile_id") || ""),
-          is_admin: veritePy(getPy(x, "is_admin")),
-        }));
+    const refuse = d !== null && statut.code === 200 && d["ok"] !== true;
+    const identite = refuse ? null : readReply(identityReplySchema, d);
     return this.retenir(cle, { identite, refuse }, identite !== null || refuse);
   }
 
@@ -189,12 +197,12 @@ export class ClientRappel {
   }
 
   /** `{username, token, host}` du compte de l'enveloppe signée, avec la conversation et le sous-agent de l'appel (politique du coffre) : SECRET, jamais journalisé ni gardé au-delà du TTL court, retenu par compte et par appelant signés. */
-  async gitCredential(compte: CompteSigne, remoteUrl: string): Promise<Dict | null> {
+  async gitCredential(compte: CompteSigne, remoteUrl: string): Promise<GitCredential | null> {
     const signe = compteGit(compte);
     if (signe === null || !remoteUrl) return null;
     const cle = `git:${cleAppelant(signe, remoteUrl)}`;
     const c = this.lu(cle);
-    if (c.trouve) return c.valeur as Dict | null;
+    if (c.trouve) return c.valeur as GitCredential | null;
     const d = await this.appeler(
       "GET",
       "/api/internal/git/credential",
@@ -202,8 +210,9 @@ export class ClientRappel {
       undefined,
       signe,
     );
-    const cred = d === null ? null : getPy(d, "credential");
-    return this.retenir(cle, estDict(cred) && veritePy(cred) ? { ...cred } : null);
+    const reply = d === null ? null : d["credential"];
+    const credential = reply === null || reply === undefined ? null : parseGitCredential(reply);
+    return this.retenir(cle, credential, credential !== null);
   }
 
   /** Un compte git fournit un jeton utilisable par cet appelant pour `remoteUrl`, sans le lire : rien n'est compté ni journalisé au coffre (messages des outils). */
@@ -220,7 +229,8 @@ export class ClientRappel {
       undefined,
       signe,
     );
-    return this.retenir(cle, d !== null && getPy(d, "available") === true);
+    const available = readReply(availableReplySchema, d)?.available === true;
+    return this.retenir(cle, available, available);
   }
 
   /** Hôtes des comptes git du compte de l'enveloppe signée (liste blanche anti-SSRF). */
@@ -231,8 +241,8 @@ export class ClientRappel {
     const c = this.lu(cle);
     if (c.trouve) return [...((c.valeur as string[] | null) ?? [])];
     const d = await this.appeler("GET", "/api/internal/git/connector-hosts", undefined, undefined, signe);
-    const hotes = d === null ? null : liste(getPy(d, "hosts")).map(strPy);
-    return [...(this.retenir(cle, hotes) ?? [])];
+    const hotes = readReply(connectorHostsReplySchema, d)?.hosts ?? null;
+    return [...(this.retenir(cle, hotes, hotes !== null && hotes.length > 0) ?? [])];
   }
 
   /** Portées des comptes git du compte de l'enveloppe signée (règle Git « comptes Git du compte ») : hôte, chemin (`""` : tout l'hôte), casse exacte. */
@@ -243,18 +253,12 @@ export class ClientRappel {
     const c = this.lu(cle);
     if (c.trouve) return [...((c.valeur as PorteeGit[] | null) ?? [])];
     const d = await this.appeler("GET", "/api/internal/git/connector-hosts", undefined, undefined, signe);
+    const scopes = readReply(connectorScopesReplySchema, d)?.scopes;
     const portees =
-      d === null
+      scopes === undefined
         ? null
-        : liste(getPy(d, "scopes"))
-            .filter(estDict)
-            .map((x) => ({
-              host: strPy(getPy(x, "host") ?? ""),
-              path: strPy(getPy(x, "path") ?? ""),
-              exact: getPy(x, "exact") === true,
-            }))
-            .filter((x) => x.host !== "");
-    return [...(this.retenir(cle, portees) ?? [])];
+        : readEach(connectorScopeSchema, scopes, "callback: unreadable scope skipped");
+    return [...(this.retenir(cle, portees, portees !== null && portees.length > 0) ?? [])];
   }
 
   /** `sandbox_quota_mb` du compte : `null` sans surcharge (ou sans core) ; core muet : dernière valeur connue, sinon `undefined`. */
@@ -268,16 +272,19 @@ export class ClientRappel {
     let q: number | null;
     try {
       if (d === null) throw new Error("core muet");
-      const brut = getPy(d, "quota_mb");
-      q = brut === null ? null : intPy(brut);
-    } catch {
+      const r = quotaReplySchema.safeParse(d);
+      if (!r.success) throw new Error(r.error.issues[0]?.path.join(".") || "(reply)");
+      q = r.data.quota_mb === null || r.data.quota_mb === undefined ? null : Math.trunc(r.data.quota_mb);
+    } catch (e) {
+      // a silent core was already logged by the call
+      if (d !== null) warnThrottled("callback: reading the quota response", redactedCause(e));
       return this.quotasConnus.has(id) ? this.quotasConnus.get(id) : undefined;
     }
     this.quotasConnus.delete(id);
     this.quotasConnus.set(id, q);
     if (this.quotasConnus.size > CACHE_MAX)
       this.quotasConnus.delete(this.quotasConnus.keys().next().value as number);
-    return this.retenir(cle, q);
+    return this.retenir(cle, q, q !== null && q !== 0);
   }
 
   /** `save_git_credential` par le core pour `compte` (enveloppe signée) : identifiant saisi par l'humain au clone de l'éditeur, écrit dans le coffre pour l'hôte du dépôt et la portée choisie (`portee` : chemin d'organisation ou de dépôt, `""` tout l'hôte, absent : choisie par le core) ; jamais gardé ni journalisé ici ; vrai s'il l'a été. */
@@ -304,8 +311,8 @@ export class ClientRappel {
       },
       compte,
     );
-    const id = d === null ? null : getPy(d, "connector_id");
-    return d !== null && veritePy(getPy(d, "saved")) && typeof id === "number" && id > 0;
+    const saved = readReply(savedCredentialReplySchema, d);
+    return saved !== null && saved.saved && (saved.connector_id ?? 0) > 0;
   }
 
   /** `import_legacy_git_credentials` par le core pour `compte` (enveloppe signée) : connecteurs créés, `-1` si l'import a échoué, `IMPORT_GARDE` si des hôtes ont été refusés (fichier gardé dans les deux cas). */
@@ -318,8 +325,9 @@ export class ClientRappel {
       { data_b64: donnees.toString("base64") },
       compte,
     );
-    const n = lireOuNul(d, (x) => intPy(exiger(x, "created"))) ?? -1;
-    return n >= 0 && veritePy(getPy(d ?? {}, "refused")) ? IMPORT_GARDE : n;
+    const report = readReply(legacyImportReplySchema, d);
+    if (report === null || report.created < 0) return -1;
+    return (report.refused ?? 0) > 0 ? IMPORT_GARDE : report.created;
   }
 
   /** Notification de fin d'automatisation du bureau pour `compte` (enveloppe signée : le core n'accepte pas d'autre destinataire). */
@@ -352,8 +360,7 @@ export class ClientRappel {
     );
     if (d === null && statut.code >= 400 && statut.code < 500)
       return { outcome: "rejected", status: statut.code };
-    const issue = d === null ? null : getPy(d, "result");
-    return estDict(issue) && typeof issue["outcome"] === "string" ? (issue as unknown as IssuePr) : null;
+    return readReply(pullRequestReplySchema, d)?.result ?? null;
   }
 
   /** `POST /api/internal/jobs` pour `compte` (avant le lancement) : enregistrement, ou refus `{ok:false, error, …}` rendu tel quel ; `null` : core injoignable ou en erreur (`statut` : code HTTP). */
@@ -450,7 +457,9 @@ export class ClientRappel {
       let donnees: unknown;
       try {
         donnees = JSON.parse(texte);
-      } catch {
+      } catch (e) {
+        if (!(e instanceof SyntaxError)) throw e;
+        warnThrottled("callback: the core response is not JSON", redactedCause(e));
         return null;
       }
       return estDict(donnees) ? { statut: r.statusCode, donnees } : null;
@@ -488,16 +497,9 @@ export class ClientRappel {
     appel: AppelSigne,
     demande: { usage: "web-login" | "http-auth"; origin: string; name?: string | null },
   ): Promise<ReponseCoffre<SecretResolu>> {
-    return this.rappelCoffre("/api/internal/secrets/resolve", { ...demande }, appel, (d) => {
-      const { name, username, secret, tls } = d;
-      if (typeof name !== "string" || typeof secret !== "string" || !secret) return null;
-      return {
-        name,
-        username: typeof username === "string" ? username : null,
-        secret,
-        tls: tls === "insecure" ? "insecure" : "strict",
-      };
-    });
+    return this.rappelCoffre("/api/internal/secrets/resolve", { ...demande }, appel, (d) =>
+      readReply(resolvedSecretReplySchema, d),
+    );
   }
 
   /** `POST /api/internal/secrets/match` : secrets attachés à la conversation de `appel` qui couvrent `origin` (sans valeur), ou le secret nommé. */
@@ -506,25 +508,20 @@ export class ClientRappel {
     demande: { origin: string; name?: string | null },
   ): Promise<ReponseCoffre<SecretApplicable[]>> {
     return this.rappelCoffre("/api/internal/secrets/match", { ...demande }, appel, (d) => {
-      const liste = d["secrets"];
-      if (!Array.isArray(liste)) return null;
-      return liste.filter(estDict).map((x) => ({
-        name: strPy(x["name"] ?? ""),
-        kind: x["kind"] === "http-auth" ? ("http-auth" as const) : ("web-login" as const),
-        username: typeof x["username"] === "string" ? x["username"] : null,
-        origins: Array.isArray(x["origins"])
-          ? x["origins"].filter((o): o is string => typeof o === "string")
-          : [],
-        tls: x["tls"] === "insecure" ? ("insecure" as const) : ("strict" as const),
-        subagents: x["subagents"] === true,
-      }));
+      const secrets = readReply(secretsListReplySchema, d)?.secrets;
+      return secrets === undefined
+        ? null
+        : readEach(applicableSecretSchema, secrets, "callback: unreadable secret skipped");
     });
   }
 
   /** `POST /api/internal/secrets/tripwire` : session sécurisée fermée par le service ; le core détache le secret de la conversation de `appel` et journalise le refus ; vrai s'il était attaché. */
   declencheur(appel: AppelSigne, name: string): Promise<ReponseCoffre<boolean>> {
-    return this.rappelCoffre("/api/internal/secrets/tripwire", { name }, appel, (d) =>
-      d["ok"] === true ? d["detached"] === true : null,
+    return this.rappelCoffre(
+      "/api/internal/secrets/tripwire",
+      { name },
+      appel,
+      (d) => readReply(tripwireReplySchema, d)?.detached ?? null,
     );
   }
 
@@ -536,16 +533,16 @@ export class ClientRappel {
       { ...compte, chat_id: "" },
       DELAI_IMPORT_MS,
     );
-    const res = r?.statut === 200 ? r.donnees["results"] : null;
-    if (!Array.isArray(res) || res.length !== lignes.length) return null;
-    return res.map((x) => {
-      const d = estDict(x) ? x : {};
-      return {
-        status: strPy(d["status"] ?? "failed"),
-        reason: strPy(d["reason"] ?? ""),
-        name: strPy(d["name"] ?? ""),
-      };
-    });
+    const res = r?.statut === 200 ? readReply(axImportReplySchema, r.donnees)?.results : undefined;
+    if (res === undefined || res.length !== lignes.length) return null;
+    return res.map(
+      (x) =>
+        readOne(axImportLineSchema, x, "callback: unreadable AX import line") ?? {
+          status: "failed",
+          reason: "",
+          name: "",
+        },
+    );
   }
 
   /** Compte d'un nom (`/api/internal/identity`, `canonique` : le seul compte de cette forme canonique à défaut du nom exact) : connu, inconnu du core, ou core injoignable ; jamais gardé en cache. */
@@ -565,11 +562,10 @@ export class ClientRappel {
       false,
     );
     if (d === null) return statut.code === 400 ? { etat: "inconnu" } : { etat: "injoignable" };
-    if (!veritePy(getPy(d, "ok"))) return { etat: "inconnu" };
-    const id = getPy(d, "user_id");
-    const nom = getPy(d, "username");
-    return typeof id === "number" && id > 0 && typeof nom === "string" && nom
-      ? { etat: "connu", compte: { user_id: id, username: nom } }
+    if (d["ok"] !== true) return { etat: "inconnu" };
+    const account = accountReplySchema.safeParse(d);
+    return account.success && account.data.user_id > 0 && account.data.username !== ""
+      ? { etat: "connu", compte: account.data }
       : { etat: "injoignable" };
   }
 
@@ -582,7 +578,7 @@ export class ClientRappel {
       undefined,
       compte,
     );
-    const a = d === null ? null : getPy(d, "anchor");
+    const a = d === null ? null : d["anchor"];
     return estDict(a) ? a : null;
   }
 
@@ -666,22 +662,7 @@ export interface IssueAx {
   readonly name: string;
 }
 
-/** `d[cle]` : une clé absente lève (KeyError). */
-function exiger(d: Dict, cle: string): unknown {
-  if (!Object.hasOwn(d, cle)) throw new Error(`KeyError: ${cle}`);
-  return d[cle];
-}
-
-function liste(v: unknown): unknown[] {
-  return Array.isArray(v) ? v : [];
-}
-
-/** Réponse mal formée (champ manquant, entier illisible) : `null` (le Python levait vers l'appelant). */
-function lireOuNul<T>(d: Dict | null, lire: (d: Dict) => T): T | null {
-  if (d === null) return null;
-  try {
-    return lire(d);
-  } catch {
-    return null;
-  }
+/** `d` read by `schema`; `null` when the reply is missing, and (traced by the issue paths, never the content) when it does not fit. */
+function readReply<T>(schema: z.ZodType<T>, d: unknown): T | null {
+  return d === null || d === undefined ? null : readOne(schema, d, "callback: malformed response");
 }

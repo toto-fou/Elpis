@@ -2,7 +2,7 @@
 /** packages/contracts/src/rest/chats.ts — historique des conversations (`/api/saved/chats*`) et boîte de réception. */
 import { z } from "zod";
 
-import { dictionnaire, entier, horodatage } from "./commun";
+import { dictionnaire, entier, horodatage, nestedDeeperThan } from "./commun";
 import { COLLECTIONS_CHAT_RAG_MAX, schemaReglageRagChat, schemaUuidRag } from "./rag";
 
 export const schemaResumeChat = z.object({
@@ -13,8 +13,6 @@ export const schemaResumeChat = z.object({
 });
 export type ResumeChat = z.infer<typeof schemaResumeChat>;
 export const schemaListeChats = z.object({ items: z.array(schemaResumeChat) });
-export type ListeChats = z.infer<typeof schemaListeChats>;
-
 /** Ce que le direct montre d'une étape et que la `tool_history` ne garde pas : durée, réflexion qui la précède, arrêt, capture. */
 export const schemaMetaEtape = z.object({
   ms: entier.min(0).optional(),
@@ -24,8 +22,6 @@ export const schemaMetaEtape = z.object({
   shot: z.string().startsWith("/api/playwright/screenshot/").optional(),
   shot_step: entier.min(0).optional(),
 });
-export type MetaEtape = z.infer<typeof schemaMetaEtape>;
-
 /** `tool_meta` d'un message assistant : étapes par `call_id`, réflexion d'après le dernier outil. */
 export const schemaMetaOutils = z.object({
   steps: z.record(z.string(), schemaMetaEtape),
@@ -35,12 +31,6 @@ export type MetaOutils = z.infer<typeof schemaMetaOutils>;
 
 /** `error` d'un message assistant dont le tour a échoué : message, détail technique, genre (`kind` de l'événement `error`). */
 export const schemaErreurTour = z.object({ text: z.string(), detail: z.string(), kind: z.string() });
-export type ErreurTour = z.infer<typeof schemaErreurTour>;
-
-/** Message tel que le front l'enregistre ; à valider un par un : le serveur garde tel quel ce qu'il reçoit. */
-export const schemaMessageStocke = z.looseObject({ role: z.string() });
-export type MessageStocke = z.infer<typeof schemaMessageStocke>;
-
 export const schemaChat = z.object({
   id: z.string(),
   title: z.string(),
@@ -78,8 +68,23 @@ export const schemaCorpsOutilsChat = z.object({ tools: z.array(z.string()) });
 export const schemaCorpsModePlan = z.object({ plan_mode: z.boolean() });
 export const schemaReponseModePlan = z.object({ ok: z.literal(true), plan_mode: z.boolean() });
 
+/** Deepest nesting of arrays and objects a saved message may have: every later turn rewrites the stored history, real messages stay far below. */
+const SAVED_MESSAGE_MAX_DEPTH = 128;
+
+/** Each message is stored as sent: an item is never parsed into a copy (key order and values of the history stay as they are); one nested too deep is out of bounds. */
 export const schemaCorpsSauvegardeMessages = z.object({
-  messages: z.array(schemaMessageStocke),
+  messages: z.array(z.unknown()).superRefine((messages, ctx) => {
+    for (const [i, m] of messages.entries())
+      if (nestedDeeperThan(m, SAVED_MESSAGE_MAX_DEPTH))
+        ctx.addIssue({
+          code: "too_big",
+          origin: "array",
+          maximum: SAVED_MESSAGE_MAX_DEPTH,
+          inclusive: true,
+          path: [i],
+          message: "nesting too deep",
+        });
+  }),
   title: z.string().optional(),
 });
 /** `skipped` : un run tient le chat, le chat n'existe plus, ou le contenu reçu est plus court que le stocké. */
@@ -87,10 +92,14 @@ export const schemaReponseSauvegardeMessages = z.object({
   ok: z.literal(true),
   skipped: z.enum(["generation_running", "absent", "stale"]).optional(),
 });
-export type ReponseSauvegardeMessages = z.infer<typeof schemaReponseSauvegardeMessages>;
-
 export const schemaCorpsIdsChats = z.object({ ids: z.array(z.string()) });
 export const schemaReponseSuppressions = z.object({ ok: z.literal(true), deleted: entier });
 export const schemaReponseArchivages = z.object({ ok: z.literal(true), archived: entier });
 
 export const schemaReponseBoiteReception = z.object({ count: entier, prompts: entier });
+
+/** `POST /api/chat/:chat_id/compress`: the composer's model and connector (its id as the selector holds it, digits; empty, 0 or null for the built-in engine). */
+export const schemaCorpsCompressionChat = z.object({
+  model: z.string().nullable().optional(),
+  connector_id: z.union([z.string().regex(/^[0-9]*$/), entier.min(0), z.null()]).optional(),
+});

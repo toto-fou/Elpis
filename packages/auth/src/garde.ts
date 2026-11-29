@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: MIT
 /** packages/auth/src/garde.ts — require_user_id, rôles, et gardes d'accès du socle (session, staff, admin, loopback, service, interne). */
 
-import { HttpError, intPy, stripPy, veritePy } from "@elpis/commun";
+import { HttpError, bestEffort } from "@elpis/common";
 import type { AttributsCookie } from "@elpis/config";
 import { estTableAbsente } from "@elpis/db";
 import type { Executeur } from "@elpis/db";
-import { egauxEnTempsConstant, jetonInterne } from "@elpis/securite";
+import { egauxEnTempsConstant, jetonInterne } from "@elpis/security";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
-import { COLONNES_IDENTITE, JOINTURE_IDENTITE } from "./etat-compte";
+import { COLONNES_IDENTITE, JOINTURE_IDENTITE, mustChangePassword, adminLevel } from "./etat-compte";
 import { estLocalDirect } from "./local";
 import { estRevoquee } from "./revocations";
+import { sessionUserIdSchema } from "./session-schema";
 import { fluxEncoreValide, validerSession } from "./session";
 import type { DependancesSession, LigneUtilisateur, MetaSession, Session } from "./session";
 
@@ -44,11 +45,7 @@ export function signalerRefus(
   motif: MotifRefus,
   details: Record<string, unknown> = {},
 ): void {
-  try {
-    dep.signalerRefus?.(requete, motif, details);
-  } catch {
-    /* le journal de sécurité ne bloque pas une réponse */
-  }
+  bestEffort("[auth] refusal report", () => dep.signalerRefus?.(requete, motif, details));
 }
 
 export const CHEMINS_SI_MOT_DE_PASSE_A_CHANGER = new Set([
@@ -115,33 +112,33 @@ function chemin(requete: FastifyRequest): string {
   const brut = requete.url.split("?")[0] ?? "";
   try {
     return /%2f/iu.test(brut) ? brut : decodeURIComponent(brut);
-  } catch {
-    return brut;
+  } catch (e) {
+    if (e instanceof URIError) return brut;
+    throw e;
   }
 }
 
 /** `require_user_id` : session valide ; 403 si le mot de passe doit changer. */
 export async function exigerUtilisateur(requete: FastifyRequest, dep: DependancesAuth): Promise<number> {
   const brut = requete.session.get("user_id");
-  if (!veritePy(brut)) throw new HttpError(401, "not logged in");
-  let uid: number;
-  try {
-    uid = intPy(brut);
-  } catch {
+  if (brut === undefined || brut === null) throw new HttpError(401, "not logged in");
+  const parsed = sessionUserIdSchema.safeParse(brut);
+  if (!parsed.success) {
     requete.session.vider();
     throw new HttpError(401, "not logged in");
   }
+  const uid = parsed.data;
   const v = await validerSession(requete.session, uid, dependancesSession(dep));
   if (!v.valide) throw new HttpError(401, "session revoked or expired");
   const ligne = v.ligne;
   requete.utilisateur = { id: uid, username: ligne?.username ?? null };
-  if (veritePy(ligne?.must_change_pwd) && !CHEMINS_SI_MOT_DE_PASSE_A_CHANGER.has(chemin(requete))) {
+  if (mustChangePassword(ligne?.must_change_pwd) && !CHEMINS_SI_MOT_DE_PASSE_A_CHANGER.has(chemin(requete))) {
     throw new HttpError(403, "must_change_password");
   }
   return uid;
 }
 
-/** `stream_session_still_valid` sur la base : compte supprimé ou suspendu = flux coupé, panne transitoire = flux gardé. */
+/** `stream_session_still_valid` sur la base : compte supprimé ou suspendu = flux coupé ; une panne des lectures rejette (l'appelant ferme le flux). */
 export function revaliderFlux(
   dep: DependancesAuth,
   uid: number,
@@ -187,10 +184,11 @@ export async function exigerRole(
 ): Promise<number> {
   const uid = await exigerUtilisateur(requete, dep);
   const moi = await ligneUtilisateur(dep.base, uid);
-  if (!moi || !roles.includes(Number(moi.is_admin))) {
+  const level = moi ? adminLevel(moi.is_admin) : null;
+  if (level === null || !roles.includes(level)) {
     signalerRefus(dep, requete, "role", {
       required: roles.includes(2) ? "staff" : "admin",
-      role: moi ? Number(moi.is_admin) : null,
+      role: level,
     });
     throw new HttpError(403, message);
   }
@@ -199,8 +197,8 @@ export async function exigerRole(
 
 /** `Authorization: Bearer <jeton>` comparé à temps constant (`hmac.compare_digest`). */
 function bearerAccepte(requete: FastifyRequest, jeton: string): boolean {
-  const auth = stripPy(String(requete.headers.authorization ?? ""));
-  const recu = Buffer.from(stripPy(auth.slice(7)));
+  const auth = String(requete.headers.authorization ?? "").trim();
+  const recu = Buffer.from(auth.slice(7).trim());
   const attendu = Buffer.from(jeton);
   return auth.toLowerCase().startsWith("bearer ") && egauxEnTempsConstant(recu, attendu);
 }

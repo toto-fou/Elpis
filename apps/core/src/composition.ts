@@ -1,171 +1,57 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/composition.ts — assemblage d'un process du core : authentification, gardes, ports posés au démarrage, bus d'événements, relais et familles de routes. */
+/** apps/core/src/composition.ts — base of a core process: authentication, guards, lifecycle, event bus, relay, jobs and scheduler; the modules of `modules.ts` wire their ports and routes onto it. */
 import {
   creerGardes,
   dependancesParDefaut,
-  getUser,
-  getUsernameById,
   installerAuth,
   lireFraicheurs,
   mandatairesDuJournal,
 } from "@elpis/auth";
-import { getAllUsers } from "@elpis/auth";
-import type { DependancesAuth, DependancesJetons, DependancesOAuth, Fraicheurs } from "@elpis/auth";
-import {
-  bootRaw,
-  config,
-  configView,
-  HOT_RELOAD_PATHS,
-  HOT_RELOAD_PREFIXES,
-  pyJoin,
-  racineDepot,
-  realpathPy,
-  safeSandboxName,
-} from "@elpis/config";
+import type { DependancesAuth, DependancesJetons, Fraicheurs } from "@elpis/auth";
+import { racineDepot } from "@elpis/config";
 import type { Base } from "@elpis/db";
-import { brancherGardeUrl } from "@elpis/mcp";
-import {
-  auditCleRequise,
-  blockRemoteUrlReason,
-  configureAudit,
-  defaultAuditDir,
-  defaultAuditKeyPath,
-} from "@elpis/securite";
+import { auditCleRequise, configureAudit, defaultAuditDir, defaultAuditKeyPath } from "@elpis/security";
 
 import type { Extension } from "./app";
+import {
+  moduleBusHooks,
+  moduleExtensions,
+  moduleRoutes,
+  stopAccountEverywhere,
+  validateModules,
+  WIRE_STAGES,
+  wireModules,
+} from "./core-module";
+import type { CoreContext, MemoKey, OptionsComposition, WireStage } from "./core-module";
+import { SORTANT_OIDC } from "./identity/oidc/configuration";
 import { CycleDeVie } from "./cycle";
-import { brancherPurgeRevocations } from "./ops/purge-revocations";
-import { installerRefusGeneriques, signalerRefusAuth } from "./journal-securite/auditer";
-import { etatJournalSecurite } from "./journal-securite/etat";
+import { jetonServiceDuManifeste } from "./identity/service-token";
+import { fraicheursDe, lecteurActifs } from "./identity/fraicheur";
+import { lireReglagesAuth } from "./identity/reglages";
+import { sessionAdmise } from "./identity/session";
 import {
   brancherEvenements,
   cheminJournalCommun,
   ecrivainJournalCommun,
-  lireStatutMain,
-  restartPaths,
-} from "./evenements";
-import type { Evenements, SourceRedemarrage } from "./evenements";
-import { brancherBoucle } from "./boucle/branchements";
-import { brancherContexte } from "./contexte/branchements";
-import { brancherExecutions } from "./executions/branchements";
-import { brancherTour } from "./tour/branchements";
-import { annulerEnFondDuCompte } from "./outils/integres/task/fond";
-import { arreterToursDuCompte, isGenerationActive } from "./tour/etat";
-import { jobsTour } from "./tour/ports-jobs";
-import { famillesParDefaut } from "./familles";
-import { creerFamilleAdminAgents } from "./familles/admin-agents";
-import { creerFamilleAdminExecuteurs } from "./familles/admin-executeurs";
-import { creerFamilleAdminIntegrations } from "./familles/admin-integrations";
-import { creerFamilleAdminLlm } from "./familles/admin-llm";
-import {
-  ancresDeLaBase,
-  fermerAgentsBureau,
-  installerAncres,
-  installerComptesBureau,
-  installerPrimitivesBureau,
-  PRIMITIVES_AGENT,
-} from "./bureau";
-import { creerFamilleAx } from "./familles/ax";
-import { creerFamilleAdminComptes } from "./familles/admin-comptes";
-import { creerFamilleAdminIdentite } from "./familles/admin-identite";
-import { creerFamilleAdminRattachement } from "./familles/admin-rattachement";
-import { creerFamilleAdminIdentiteOidc } from "./familles/admin-identite-oidc";
-import { creerFamilleIdentite } from "./familles/identite";
-import { lireReglagesAuth } from "./identite/reglages";
-import { maintenirDecouvertesChaudes } from "./identite/oidc/rechauffement";
-import { FabriqueConfigurations } from "./identite/oidc/configuration";
-import { adresseDeFinDeSession } from "./identite/oidc/deconnexion";
-import { methodesPubliques } from "./identite/oidc/publique";
-import type { OptionsSortant } from "./identite/sortant";
-import { fraicheursDe, lecteurActifs } from "./identite/fraicheur";
-import { sessionAdmise } from "./identite/session";
-import { creerFamilleAdminConfig } from "./familles/admin-config";
-import { piloteBac } from "./admin/pilote-bac";
-import { faitsParDefaut, sondesParDefaut } from "./admin/vue";
-import { creerFamilleAdminVue } from "./familles/admin-vue";
-import type { DependancesAdminVue } from "./familles/admin-vue";
-import { creerFamilleAdminSecurite } from "./familles/admin-securite";
-import { creerFamilleApparence } from "./familles/apparence";
-import { creerFamilleBureau } from "./familles/bureau";
-import { creerFamilleComptes } from "./familles/comptes";
-import type { DependancesComptes } from "./familles/comptes";
-import { creerFamilleChats } from "./familles/chats";
-import { creerFamilleGraphiques } from "./familles/graphiques";
-import { creerFamilleChat } from "./familles/chat";
-import { creerFamilleChatCompression } from "./familles/chat-compression";
-import { creerFamilleChatControle } from "./familles/chat-controle";
-import { creerFamilleConfig } from "./familles/config";
-import { creerFamilleExecutions } from "./familles/executions";
-import { creerFamilleGit } from "./familles/git";
-import { creerFamilleImages } from "./familles/images";
-import { creerFamilleAdminImages } from "./familles/admin-images";
-import { creerFamilleInterneJobs } from "./familles/interne-jobs";
-import { creerFamilleInterneToolhost, jetonServiceDuManifeste } from "./familles/interne-toolhost";
-import { creerFamilleJobs } from "./familles/jobs";
-import { creerFamilleJetons } from "./familles/jetons";
-import { creerFamilleMemoire } from "./familles/memoire";
-import { creerFamilleOAuth } from "./familles/oauth";
-import { creerFamilleOpenapi } from "./familles/openapi";
-import { creerPontMcp } from "./familles/pont-mcp";
-import { creerFamillePrompts } from "./familles/prompts";
-import { creerFamilleRoutines } from "./familles/routines";
-import { creerFamilleSecrets } from "./familles/secrets";
-import { creerFamilleWebhooks } from "./familles/webhooks";
-import { creerFamilleLlm } from "./familles/llm";
-import { creerFamilleMcp } from "./familles/mcp";
-import { familleOutils } from "./familles/outils";
-import { creerFamilleSkills } from "./familles/skills";
-import { creerFamilleMetriques } from "./familles/metriques";
-import { creerFamilleUsage } from "./familles/usage";
-import { creerFamilleNotifications } from "./familles/notifications";
-import { creerFamilleAdminRag } from "./familles/admin-rag";
-import { creerFamilleRag } from "./familles/rag";
-import { creerFamilleVoix } from "./familles/voix";
-import { creerFamillesExploitation } from "./familles/exploitation";
+  SOURCE_REDEMARRAGE,
+} from "./events";
+import type { Evenements } from "./events";
+import type { BusHooks } from "./core-module";
 import { brancherJobs } from "./jobs/branchements";
-import { installerMaintenance } from "./ops/bascule";
-import { portCycleVie } from "./ops/redemarrage";
+import type { ServiceJobs } from "./jobs/service";
 import type { Journal } from "./journal";
-import { brancherDiffusionLlm, brancherLlm } from "./llm/branchement";
-import {
-  arreterSondeModeles,
-  peutVoirModeles,
-  rafraichirModeles,
-  surOuvertureFlux,
-} from "./llm/cache-modeles";
-import { comptesMemoire, installerComptesMemoire, installerIndexSessions } from "./memoire";
-import { outilsMemoire } from "./memoire/mcp";
-import { sessionIndexMessage } from "./memoire/sessions";
+import { installerRefusGeneriques, signalerRefusAuth } from "./audit-log/auditer";
 import type { ModeApp } from "./mode";
-import { installerPublicationNotifications } from "./notifications/envoi";
-import { brancherObservabilite } from "./observabilite/branchements";
-import { brancherMoteurMetriques } from "./observabilite/demarrage";
-import { brancherHistoriqueJournal, ecrivainDuProcess, journalAcces } from "./observabilite/journal-acces";
-import { getCategories } from "./outils/categories";
-import { fermerNavigateursEnfantsOrphelins } from "./outils/integres/task/controles";
-import { brancherInvalidationOutils, brancherOutilsMcp, prechaufferOutilsMcp } from "./outils/mcp/clients";
-import {
-  creerServeurEnProcessus,
-  enregistrerFamillesEnProcessus,
-  oublierServeurEnProcessus,
-  serveurEnProcessus,
-  serviceEnProcessus,
-} from "./outils/mcp/en-processus";
-import { familleChart } from "./outils/mcp/famille-chart";
-import { outilsSkill } from "./outils/mcp/famille-skill";
-import { dependancesTodo } from "./outils/todo";
-import { outilsTodo } from "./outils/todo/mcp";
-import { creerRelais, familleJetonApercu } from "./relais";
-import type { Relais } from "./relais";
-import { ouvrirSessionHistorique } from "./relais/services";
-import { brancherIndexationRag } from "./rag/service";
-import { installerMeneur, Meneur, meneur } from "./routines/meneur";
-import { installerPlanificateur, Planificateur, planificateurDuProcess } from "./routines/planificateur";
+import { ecrivainDuProcess, journalAcces } from "./observability/journal-acces";
+import { installerMaintenance } from "./ops/bascule";
+import { creerRelais } from "./relay";
+import type { Relais } from "./relay";
 import type { Famille, Gardes } from "./routes";
-import { brancherCoffreMcpDuCore } from "./secrets/mcp";
-import { installerComptesSkills } from "./skills/ports";
-import { CLIENT_VOIX } from "./voix/client";
-import { installerClientVoix } from "./voix/ports";
+import { installerMeneur, Meneur } from "./routines/meneur";
+import { installerPlanificateur, Planificateur } from "./routines/planificateur";
+import { CORE_MODULES } from "./modules";
+
+export type { OptionsComposition } from "./core-module";
 
 export interface Composition {
   readonly extensions: readonly Extension[];
@@ -174,24 +60,6 @@ export interface Composition {
   /** Bus du process : flux `/api/system-events`, canal interne, révocation, diffusion à tous les process. */
   readonly evenements: Evenements;
 }
-
-export interface OptionsComposition {
-  /** Cycle de vie du process : arrêt des flux, empreinte de main et abonnement de l'admin au démarrage, fermeture du relais ; absent, un cycle jamais démarré. */
-  readonly cycle?: CycleDeVie;
-  /** Résolution, juge et autorités du client sortant des fournisseurs SSO ; les essais y glissent leur fournisseur factice. */
-  readonly sortantOidc?: OptionsSortant;
-}
-
-/** Réglages lus au démarrage et vue courante de config.json : le « Redémarrage nécessaire » de main. */
-const SOURCE_REDEMARRAGE: SourceRedemarrage = {
-  get lectures() {
-    return config.BOOT_READ_PATHS;
-  },
-  prefixesChauds: HOT_RELOAD_PREFIXES,
-  cheminsChauds: HOT_RELOAD_PATHS,
-  brutDemarrage: bootRaw,
-  vueCourante: configView,
-};
 
 /** `APP_SERVICE` (posé par `elpis`) en minuscules, sinon le mode : étiquette du process dans l'audit et le journal commun. */
 export function serviceDuProcess(mode: ModeApp, env: NodeJS.ProcessEnv = process.env): string {
@@ -216,45 +84,6 @@ export function configurerAuditDuCore(
   }
 }
 
-/** Ports de la mémoire lus dans la base du process : id du compte (gestionnaire), index plein texte des sessions. */
-export function installerPortsMemoire(base: Base): void {
-  installerComptesMemoire({ idUtilisateur: async (nom) => (await getUser(base, nom))?.id ?? null });
-  installerIndexSessions({
-    indexerMessage: async (m) => {
-      await sessionIndexMessage(base, m);
-    },
-  });
-}
-
-/** Ports des skills : nom du compte et racine de sa sandbox (`<SANDBOX_DIR>/<nom sûr>`, jamais créée ici : l'hôte d'outils la crée). */
-export function installerPortsSkills(base: Base): void {
-  installerComptesSkills({
-    nomUtilisateur: (uid) => getUsernameById(base, uid),
-    racineSandbox: async (uid) => {
-      const nom = (await getUsernameById(base, uid)) || `user_${uid}`;
-      return realpathPy(pyJoin(config.SANDBOX_DIR, safeSandboxName(nom)));
-    },
-  });
-}
-
-/** Familles du compte portées en TS (chart, memory, skill, todo) : enregistrées sur le serveur MCP en processus, qui sert les entrées `inprocess` du manifeste (défaut) ; une entrée à URL est servie par ce serveur distant. */
-export function brancherFamillesDuCompte(base: Base): void {
-  const comptes = { idUtilisateur: (nom: string) => comptesMemoire().idUtilisateur(nom) };
-  enregistrerFamillesEnProcessus([
-    familleChart(),
-    ["memory", outilsMemoire({ base, comptes })],
-    ["skill", outilsSkill()],
-    ["todo", outilsTodo(dependancesTodo(base, comptes))],
-  ]);
-}
-
-/** Ports du bureau : primitives branchées sur l'agent des postes, mémoire des ancres et comptes administrateurs lus dans la base. */
-export function installerPortsBureau(base: Base): void {
-  installerPrimitivesBureau(PRIMITIVES_AGENT);
-  installerAncres(ancresDeLaBase(base));
-  installerComptesBureau({ estAdmin: async (nom) => (await getUser(base, nom))?.is_admin === 1 });
-}
-
 /** Bus du process : journal commun écrit et suivi pour le staff, accès aux `model_status` ; dans main seul, sonde des modèles (flux et canal de l'admin) et révocation jusqu'aux terminaux relayés. */
 function brancherBus(
   mode: ModeApp,
@@ -263,6 +92,8 @@ function brancherBus(
   journal: Journal,
   racine: string,
   relais: Relais | undefined,
+  hooks: BusHooks,
+  arreterExecutions: (uid: number) => number,
 ): Evenements {
   const cheminJournal = cheminJournalCommun(racine);
   let ecrireJournal = ecrivainDuProcess(cheminJournal);
@@ -277,63 +108,18 @@ function brancherBus(
     journal: journal.child({ domaine: "evenements" }),
     cheminJournal,
     ecrireJournal,
-    peutVoirModeles,
+    ...(hooks.canSeeModels === undefined ? {} : { peutVoirModeles: hooks.canSeeModels }),
   };
   if (mode === "admin") return brancherEvenements({ ...commun, mode });
   return brancherEvenements({
     ...commun,
     mode,
-    surOuvertureFlux,
+    ...(hooks.onStreamOpen === undefined ? {} : { surOuvertureFlux: hooks.onStreamOpen }),
     redemarrage: SOURCE_REDEMARRAGE,
     fermerTerminaux: (uid, sid) => relais?.fermerTerminauxDuCompte(uid, sid) ?? 0,
-    arreterExecutions: (uid) => arreterExecutionsDuCompte(uid),
-    rafraichirModeles,
+    arreterExecutions,
+    ...(hooks.onModelsRefresh === undefined ? {} : { rafraichirModeles: hooks.onModelsRefresh }),
   });
-}
-
-/** Coupe tout ce que le compte fait dans ce process (tours, runs de routine, sous-agents en fond) et oublie ses réveils en attente ; nombre d'exécutions coupées. */
-function arreterExecutionsDuCompte(uid: number): number {
-  jobsTour()?.oublierCompte(uid);
-  return (
-    arreterToursDuCompte(uid) +
-    (planificateurDuProcess()?.arreterCompte(uid) ?? 0) +
-    annulerEnFondDuCompte(uid)
-  );
-}
-
-/** Vue d'ensemble de la console : sondes et faits réels, réglages en attente lus auprès de main. */
-function vueAdmin(
-  base: Base,
-  journal: Journal,
-  racine: string,
-  evenements: Evenements,
-  auth: DependancesAuth,
-): DependancesAdminVue {
-  const maintenant = (): number => (auth.maintenant ? auth.maintenant() : Date.now() / 1000);
-  const enAttente = async (): Promise<string[]> =>
-    evenements.empreinte
-      ? evenements.empreinte.pending()
-      : evenements.versMain
-        ? ((await lireStatutMain(evenements.versMain))?.pending ?? [])
-        : [];
-  return {
-    base,
-    journal,
-    racine,
-    sondes: sondesParDefaut({ base, journal }),
-    faits: {
-      ...faitsParDefaut({ base, journal, maintenant, enAttente }),
-      journalSecurite: async () => (await etatJournalSecurite()).alerts,
-    },
-    cheminsRedemarrage: () =>
-      restartPaths(
-        SOURCE_REDEMARRAGE.lectures,
-        SOURCE_REDEMARRAGE.prefixesChauds,
-        SOURCE_REDEMARRAGE.cheminsChauds,
-      ),
-    journalRecent: () => evenements.systemEvents.getRecentLogs(),
-    maintenant,
-  };
 }
 
 /** Planificateur des routines : dans main seul, leader unique entre process (verrou rendu dès l'annonce de l'arrêt), démarré au cycle, runs drainés à l'arrêt. */
@@ -362,48 +148,67 @@ export function brancherPlanificateur(
   return planificateur;
 }
 
-/** Sessions de navigateur des sous-agents laissées par le process précédent fermées au démarrage de main, en arrière-plan, par le service de chaque bac ; `BROWSER_CHILD_CLEANUP=0` le coupe (tests). */
-export function brancherNettoyageNavigateursEnfants(
-  cycle: CycleDeVie,
-  journal: Journal,
-  env: NodeJS.ProcessEnv = process.env,
-  base?: Base,
-): void {
-  if (["0", "false", "no", ""].includes((env["BROWSER_CHILD_CLEANUP"] ?? "1").trim().toLowerCase())) return;
-  cycle.auDemarrage(
-    "sessions de navigateur des sous-agents du process précédent",
-    async () => {
-      const n = await fermerNavigateursEnfantsOrphelins(
-        base === undefined ? {} : { comptes: async () => await getAllUsers(base) },
-      );
-      if (n > 0) journal.info(`${n} session(s) de navigateur de sous-agents du process précédent fermée(s)`);
+type EagerContext = Pick<
+  CoreContext,
+  "mode" | "base" | "journal" | "root" | "auth" | "cycle" | "isLocalLoginAdminsOnly" | "activeProviders"
+>;
+
+/** The context of one composition and the slots the base fills as its boot advances. */
+function creerContexte(eager: EagerContext): {
+  ctx: CoreContext;
+  built: { scheduler?: Planificateur; relay?: Relais; events?: Evenements; jobs?: ServiceJobs | null };
+  reach: (stage: WireStage) => void;
+} {
+  let reached = -1;
+  const reach = (stage: WireStage): void => {
+    reached = WIRE_STAGES.indexOf(stage);
+  };
+  const built: { scheduler?: Planificateur; relay?: Relais; events?: Evenements; jobs?: ServiceJobs | null } =
+    {};
+  const memoised = new Map<symbol, unknown>();
+  const provided = new Map<symbol, unknown>();
+  const ctx: CoreContext = {
+    ...eager,
+    get scheduler() {
+      return built.scheduler ?? notReached("scheduler", "scheduler");
     },
-    { modes: ["main"], arrierePlan: true },
-  );
+    get relay() {
+      return reached >= WIRE_STAGES.indexOf("relay") ? built.relay : notReached("relay", "relay");
+    },
+    get events() {
+      return built.events ?? notReached("events", "bus");
+    },
+    get jobs() {
+      return built.jobs === undefined ? notReached("jobs", "jobs") : built.jobs;
+    },
+    memo<T>(key: MemoKey<T>, make: () => T): T {
+      if (memoised.has(key.id)) return memoised.get(key.id) as T;
+      const value = make();
+      memoised.set(key.id, value);
+      return value;
+    },
+    provide<T>(key: MemoKey<T>, value: T): void {
+      if (provided.has(key.id)) throw new Error(`context object '${key.id.description}' is provided twice`);
+      provided.set(key.id, value);
+    },
+    require<T>(key: MemoKey<T>): T {
+      if (!provided.has(key.id))
+        throw new Error(`context object '${key.id.description}' is read before it is provided`);
+      return provided.get(key.id) as T;
+    },
+    find<T>(key: MemoKey<T>): T | undefined {
+      return provided.get(key.id) as T | undefined;
+    },
+  };
+  return { ctx, built, reach };
 }
 
-/** Pré-chauffage des outils MCP au démarrage de main seul, en arrière-plan (`prewarm_mcp_pool`) ; `MCP_PREWARM=0` le coupe. */
-export function brancherPrechauffageMcp(
-  mode: ModeApp,
-  cycle: CycleDeVie,
-  env: NodeJS.ProcessEnv = process.env,
-): void {
-  if (mode !== "main" || ["0", "false", "no", ""].includes((env["MCP_PREWARM"] ?? "1").trim().toLowerCase()))
-    return;
-  cycle.auDemarrage(
-    "pré-chauffage des outils MCP",
-    async () => {
-      try {
-        await prechaufferOutilsMcp({ signal: cycle.signalArret });
-      } catch (e) {
-        if (!cycle.signalArret.aborted) throw e;
-      }
-    },
-    { modes: ["main"], arrierePlan: true },
-  );
+/** A late context field read before its stage is a wiring defect. */
+function notReached(field: string, stage: WireStage): never {
+  throw new Error(`context field '${field}' is read before the '${stage}' stage`);
 }
 
-/** Ce que `creerApp` monte pour ce mode ; les familles et extensions des autres lots s'ajoutent ici. */
+/** What `creerApp` mounts for this mode: the base, then the ports, extensions and route families of the modules. */
 export async function composer(
   mode: ModeApp,
   base: Base,
@@ -413,17 +218,11 @@ export async function composer(
   options: OptionsComposition = {},
 ): Promise<Composition> {
   configurerAuditDuCore(mode, journal);
-  brancherGardeUrl((url, schemas) => blockRemoteUrlReason(url, { allowSchemes: schemas }));
-  brancherCoffreMcpDuCore();
-  installerPortsMemoire(base);
-  installerPortsSkills(base);
-  installerPortsBureau(base);
   const jc = journal.child({ domaine: "comptes" });
   const localReserveAuxAdmins = (): boolean => lireReglagesAuth().local.mode === "admins";
-  const fournisseursActifsGardes = lecteurActifs(base, () => dep.attributsCookie().https_only === true);
-  const fraicheurs = fraicheursDe(fournisseursActifsGardes);
+  const fournisseursActifs = lecteurActifs(base, () => dep.attributsCookie().https_only === true);
   const auth: DependancesAuth & DependancesJetons = {
-    fraicheursFournisseurs: fraicheurs,
+    fraicheursFournisseurs: fraicheursDe(fournisseursActifs),
     localReserveAuxAdmins,
     avertir: (message, erreur) => jc.warn({ err: erreur }, message),
     informer: (message) => jc.info(message),
@@ -431,236 +230,71 @@ export async function composer(
     sessionAdmise,
     ...dep,
   };
-  const jr = journal.child({ domaine: "sandbox-relay" });
-  const comptes: DependancesComptes = {
-    auth,
-    racine,
-    mandataires: mandatairesDuJournal(),
-    journal: jc,
-    mode,
-    libellesCategories: () => Object.fromEntries(getCategories(true).map((c) => [c.name, c.label || c.name])),
-    demarrerHistoriqueFichiers: async (uid) => void (await ouvrirSessionHistorique(uid, { journal: jr })),
-  };
   const cycle = options.cycle ?? new CycleDeVie(journal.child({ domaine: "cycle" }));
-  const planificateur = brancherPlanificateur(
+  const modules = options.modules ?? CORE_MODULES;
+  validateModules(modules);
+  const { ctx, built, reach } = creerContexte({
+    mode,
+    base,
+    journal,
+    root: racine,
+    auth,
+    cycle,
+    isLocalLoginAdminsOnly: localReserveAuxAdmins,
+    activeProviders: fournisseursActifs,
+  });
+  if (options.sortantOidc !== undefined) ctx.provide(SORTANT_OIDC, options.sortantOidc);
+  reach("auth");
+  wireModules(modules, ctx, "auth");
+  built.scheduler = brancherPlanificateur(
     mode,
     base,
     cycle,
     async () => lireFraicheurs(auth),
     localReserveAuxAdmins,
   );
-  brancherPrechauffageMcp(mode, cycle);
-  brancherNettoyageNavigateursEnfants(cycle, journal, process.env, base);
-  brancherPurgeRevocations(mode, cycle, auth, journal.child({ domaine: "sessions" }));
-  const configurationsOidc = new FabriqueConfigurations({
-    base,
-    maintenant: () => (auth.maintenant ? auth.maintenant() : Date.now() / 1000),
-    ...(options.sortantOidc === undefined ? {} : { sortant: options.sortantOidc }),
-  });
-  cycle.auDemarrage(
-    "découvertes des fournisseurs SSO",
-    () =>
-      maintenirDecouvertesChaudes(
-        {
-          base,
-          configurations: configurationsOidc,
-          cookieSecure: () => auth.attributsCookie().https_only === true,
-          journal: journal.child({ domaine: "identite" }),
-        },
-        cycle.signalArret,
-      ),
-    { arrierePlan: true },
-  );
-  const relais = mode === "main" ? creerRelais({ journal: jr, arret: cycle.signalArret, auth }) : undefined;
-  if (relais !== undefined) cycle.alArret("relais vers l'hôte d'outils", () => relais.fermer());
-  cycle.alArret("connexions aux agents bureau", () => fermerAgentsBureau());
-  cycle.signalArret.addEventListener("abort", () => arreterSondeModeles(), { once: true });
-  const evenements = brancherBus(mode, cycle, auth, journal, racine, relais);
-  const metriques = brancherMoteurMetriques({
-    mode,
-    base,
-    cycle,
-    evenements,
-    journal: journal.child({ domaine: "metrics" }),
-  });
-  installerPublicationNotifications(async (message) => void (await evenements.diffuserPartout(message)));
-  brancherIndexationRag(mode, base, cycle, {
-    diffuser: (message) => evenements.diffuserPartout(message),
-    meneur: mode === "main" ? meneur() : null,
-  });
-  const jobs =
+  reach("scheduler");
+  wireModules(modules, ctx, "scheduler");
+  const relais =
     mode === "main"
-      ? brancherJobs(base, cycle, (m) => evenements.diffuserPartout(m), {
+      ? creerRelais({
+          journal: journal.child({ domaine: "sandbox-relay" }),
+          arret: cycle.signalArret,
+          auth,
+        })
+      : undefined;
+  if (relais !== undefined) {
+    built.relay = relais;
+    cycle.alArret("relais vers l'hôte d'outils", () => relais.fermer());
+  }
+  reach("relay");
+  wireModules(modules, ctx, "relay");
+  const bus = brancherBus(mode, cycle, auth, journal, racine, relais, moduleBusHooks(modules, ctx), (uid) =>
+    stopAccountEverywhere(modules, ctx, uid),
+  );
+  built.events = bus;
+  reach("bus");
+  wireModules(modules, ctx, "bus");
+  built.jobs =
+    mode === "main"
+      ? brancherJobs(base, cycle, (m) => bus.diffuserPartout(m), {
           acces: { fraicheursFournisseurs: async () => lireFraicheurs(auth), localReserveAuxAdmins },
         })
       : null;
-  brancherHistoriqueJournal((niveau, message, date) =>
-    evenements.systemEvents.noterLigneJournal(niveau, message, date),
-  );
-  brancherLlm(base);
-  brancherDiffusionLlm({ systemEvents: evenements.systemEvents, versMain: evenements.versMain });
-  brancherBoucle(base);
-  brancherContexte(base);
-  brancherExecutions(base);
-  brancherTour();
-  brancherObservabilite(base);
-  brancherOutilsMcp();
-  brancherInvalidationOutils();
-  installerClientVoix(CLIENT_VOIX);
-  const llm = { base, auth, journal: journal.child({ domaine: "llm" }), arret: cycle.signalArret };
-  const oauth: DependancesOAuth = {
-    base,
-    config: () => auth.config(),
-    fraicheursFournisseurs: async () => lireFraicheurs(auth),
-    localReserveAuxAdmins,
-    avertir: (message, erreur) => jc.warn({ err: erreur }, message),
-    maintenant: () => (auth.maintenant ? auth.maintenant() : Date.now() / 1000),
-  };
-  if (mode !== "admin" && serveurEnProcessus() === null) {
-    creerServeurEnProcessus();
-    brancherFamillesDuCompte(base);
-    cycle.alArret("serveur MCP en processus", async () => {
-      await serviceEnProcessus()?.fermer();
-      oublierServeurEnProcessus();
-    });
-  }
-  const pont = creerPontMcp({
-    jetons: auth,
-    oauth,
-    journal: journal.child({ domaine: "mcp-proxy" }),
-    arret: cycle.signalArret,
-    enProcessus: () => serviceEnProcessus(),
-  });
+  reach("jobs");
+  wireModules(modules, ctx, "jobs");
   return {
     extensions: [
       ...(ecrivainDuProcess() === null
         ? []
-        : [journalAcces({ service: serviceDuProcess(mode), mandataires: comptes.mandataires })]),
+        : [journalAcces({ service: serviceDuProcess(mode), mandataires: mandatairesDuJournal() })]),
       (app) => installerMaintenance(app),
       (app) => installerAuth(app, auth),
       (app) => installerRefusGeneriques(app),
-      pont.extension,
+      ...moduleExtensions(modules, ctx),
     ],
     gardes: creerGardes(auth),
-    familles: [
-      ...famillesParDefaut(mode, async () => methodesPubliques(await fournisseursActifsGardes())),
-      creerFamilleIdentite({
-        auth,
-        mandataires: comptes.mandataires,
-        journal: journal.child({ domaine: "identite" }),
-        configurations: configurationsOidc,
-        demarrerHistoriqueFichiers: comptes.demarrerHistoriqueFichiers,
-        logMetric: comptes.logMetric,
-        publierSuspension: async (uid) => (await evenements.suspendre(uid)).propage,
-        revoquer: (uid, sid) => evenements.revoquer(uid, sid),
-        bac: piloteBac(),
-      }),
-      creerFamilleComptes({
-        ...comptes,
-        finDeSessionSso: (sid) =>
-          adresseDeFinDeSession(
-            {
-              base,
-              configurations: configurationsOidc,
-              cookieSecure: () => auth.attributsCookie().https_only === true,
-            },
-            sid,
-          ),
-      }),
-      creerFamilleJetons(comptes),
-      creerFamilleOAuth({ auth, oauth }),
-      pont.famille,
-      creerFamilleOpenapi({ jetons: auth, journal: journal.child({ domaine: "openapi" }) }),
-      creerFamilleChats({
-        base,
-        generationEnCours: (uid, chatId) => isGenerationActive(uid, chatId),
-        ...(jobs
-          ? { reveilCoupe: (uid: number, chatId: string) => jobs.reveilPoseSurLeChat(uid, chatId) }
-          : {}),
-      }),
-      creerFamillePrompts({ base }),
-      creerFamilleLlm(llm),
-      creerFamilleMcp({ base }),
-      creerFamilleMemoire({ base }),
-      creerFamilleAx({ base }),
-      creerFamilleSkills({ base }),
-      evenements.famille,
-      ...(relais === undefined ? [] : [relais.famille, familleJetonApercu]),
-      creerFamilleNotifications({ base }),
-      creerFamilleApparence({ base, mode }),
-      creerFamilleGraphiques({ base }),
-      creerFamilleExecutions({ base }),
-      creerFamilleChatControle({ base, auth, arret: cycle.signalArret }),
-      creerFamilleImages({ base }),
-      creerFamilleAdminImages({ base }),
-      creerFamilleChat({ base, auth, arret: cycle.signalArret }),
-      creerFamilleChatCompression({ base }),
-      ...(mode === "main"
-        ? [creerFamilleVoix({ base }), creerFamilleRag({ base }), creerFamilleBureau({ base, auth })]
-        : []),
-      familleOutils,
-      creerFamilleConfig({ auth, racine }),
-      creerFamilleInterneToolhost({ auth, journal: journal.child({ domaine: "interne" }) }),
-      ...(jobs
-        ? [creerFamilleInterneJobs({ auth, service: jobs }), creerFamilleJobs({ service: jobs })]
-        : []),
-      creerFamilleGit({ base }),
-      creerFamilleSecrets({ base, auth }),
-      creerFamilleAdminComptes({
-        base,
-        auth,
-        journal: journal.child({ domaine: "admin" }),
-        revoquer: (uid) => evenements.revoquer(uid),
-        publierSuspension: async (uid) => (await evenements.suspendre(uid)).propage,
-        bac: piloteBac(),
-      }),
-      creerFamilleAdminIdentite({
-        base,
-        auth,
-        journal: journal.child({ domaine: "admin" }),
-        revoquer: (uid) => evenements.revoquer(uid),
-      }),
-      creerFamilleAdminRattachement({
-        base,
-        auth,
-        journal: journal.child({ domaine: "admin" }),
-        revoquer: (uid) => evenements.revoquer(uid),
-      }),
-      creerFamilleAdminIdentiteOidc({
-        base,
-        auth,
-        mandataires: comptes.mandataires,
-        journal: journal.child({ domaine: "admin" }),
-        configurations: configurationsOidc,
-        ...(options.sortantOidc === undefined ? {} : { sortant: options.sortantOidc }),
-      }),
-      creerFamilleAdminSecurite({
-        base,
-        auth,
-        journal: journal.child({ domaine: "admin" }),
-        revoquer: (uid) => evenements.revoquer(uid),
-        diffuser: (message) => evenements.diffuserPartout(message),
-        cycleVie: portCycleVie(cycle, journal.child({ domaine: "admin" }), evenements.versMain),
-      }),
-      creerFamilleAdminConfig({ journal: journal.child({ domaine: "admin" }) }),
-      creerFamilleAdminVue(vueAdmin(base, journal.child({ domaine: "admin" }), racine, evenements, auth)),
-      creerFamilleRoutines({ base, planificateur }),
-      creerFamilleWebhooks({ base, planificateur }),
-      creerFamilleAdminLlm({ base, journal: journal.child({ domaine: "admin" }) }),
-      creerFamilleAdminExecuteurs({ base, journal: journal.child({ domaine: "admin" }) }),
-      creerFamilleAdminAgents({ journal: journal.child({ domaine: "admin" }) }),
-      creerFamilleAdminIntegrations({ journal: journal.child({ domaine: "admin" }) }),
-      creerFamilleAdminRag({ base }),
-      creerFamilleUsage({ base }),
-      creerFamilleMetriques({ base, auth, contexte: metriques.contexte }),
-      ...creerFamillesExploitation({
-        base,
-        cycle,
-        journal,
-        evenements,
-        contexteMetriques: metriques.contexte,
-      }),
-    ],
-    evenements,
+    familles: moduleRoutes(modules, ctx),
+    evenements: bus,
   };
 }

@@ -1,0 +1,367 @@
+/* ================================================================
+ *  BRIDGE utilitaires Tailwind → tokens  (les deux modes)
+ * ================================================================
+ *  ``body .bg-white`` (0,1,1) bat le ``.bg-white`` de Tailwind (0,1,0)
+ *  quel que soit l'ordre d'injection du CDN runtime. La valeur du token
+ *  change selon le mode/skin → une seule règle couvre clair ET sombre.
+ *  Ne sont bridgés QUE les utilitaires « solides » dont la valeur claire
+ *  par défaut == la couleur native Tailwind (parité garantie — exception
+ *  assumée : text-slate-400/500, recalibrés AA via la rampe). Les
+ *  états hover/focus/disabled restent gérés dans le bloc sombre plus bas
+ *  (le mode clair y garde sa couleur native).
+ * ================================================================ */
+body .bg-white          { background-color: var(--surface); }
+body .bg-slate-50       { background-color: var(--surface-2); }
+body .bg-slate-100      { background-color: var(--surface-3); }
+body .bg-slate-200      { background-color: var(--surface-4); }
+body .bg-slate-300      { background-color: var(--surface-5); }
+body .border-slate-200  { border-color: var(--border); }
+body .border-slate-100  { border-color: var(--border-soft); }
+body .divide-slate-100 > * + * { border-color: var(--border-soft); }
+body .divide-slate-200 > * + * { border-color: var(--border); }
+body .text-slate-900    { color: var(--text-900); }
+body .text-slate-800    { color: var(--text-800); }
+body .text-slate-700    { color: var(--text-700); }
+body .text-slate-600    { color: var(--text-600); }
+body .text-slate-500    { color: var(--text-500); }
+body .text-slate-400    { color: var(--text-400); }
+body .text-slate-300    { color: var(--text-300); }
+/* Chrome ÉDITEUR (racine ``bg-[#1e1e1e]``, sombre par défaut) : la rampe
+   --text-300/400 est calibrée pour surfaces claires — on ré-asserte les
+   gris clairs d'origine. Le scope ``.elpis-editor-light`` (plus bas dans le
+   fichier, même spécificité donc gagnant) reprend la main en éditeur clair. */
+.bg-\[\#1e1e1e\] .text-slate-300 { color: #cbd5e1; }
+.bg-\[\#1e1e1e\] .text-slate-400 { color: #94a3b8; }
+
+/* ── Bridge SÉMANTIQUE ─────────────────────────
+   Utilitaires accent/statut re-mappés sur les familles --accent / --ok /
+   --warn / --danger (valeurs claires == Tailwind natif → parité pixel en
+   Ardoise clair ; valeurs sombres via ``body.elpis-dark-surface``). Les
+   skins n'ont plus qu'à redéfinir les tokens ; leurs énumérations
+   historiques (0,2,1) restent prioritaires là où elles subsistent.
+   Rings : on pilote ``--tw-ring-color`` (consommée par la box-shadow
+   ring de Tailwind). */
+/* Accent (bleu). Les fonds PLEINS portent aussi ``color: var(--accent-fg)`` :
+   parité en Ardoise (le markup paire déjà text-white, --accent-fg = #fff),
+   et indispensable aux skins dont l'accent s'inverse (llamacpp sombre :
+   primary CLAIR → texte encre) ou s'éclaircit (elpis or → texte ivoire). */
+body .bg-blue-600        { background-color: var(--accent); color: var(--accent-fg); }
+body .hover\:bg-blue-600:hover { background-color: var(--accent); }
+body .border-blue-600    { border-color: var(--accent); }
+body .accent-blue-600    { accent-color: var(--accent); }
+body .bg-blue-700        { background-color: var(--accent-strong); color: var(--accent-fg); }
+body .hover\:bg-blue-700:hover { background-color: var(--accent-strong); }
+body .bg-blue-500        { background-color: var(--accent-500); }
+body .hover\:bg-blue-500:hover { background-color: var(--accent-500); }
+body .border-blue-500    { border-color: var(--accent-500); }
+body .text-blue-500      { color: var(--accent-500); }
+body .focus\:border-blue-500:focus { border-color: var(--accent-500); }
+body .bg-blue-400        { background-color: var(--accent-400); }
+body .border-blue-400    { border-color: var(--accent-400); }
+body .text-blue-400      { color: var(--accent-400); }
+body .focus\:border-blue-400:focus { border-color: var(--accent-400); }
+body .text-blue-300      { color: var(--accent-300); }
+body .border-blue-300    { border-color: var(--accent-300); }
+body .hover\:border-blue-300:hover { border-color: var(--accent-300); }
+body .text-blue-600      { color: var(--accent-text); }
+body .hover\:text-blue-600:hover { color: var(--accent-text); }
+body .text-blue-700      { color: var(--accent-text-strong); }
+body .bg-blue-50         { background-color: var(--accent-surface); }
+body .bg-blue-100        { background-color: var(--accent-surface-2); }
+body .border-blue-100    { border-color: var(--accent-surface-2); }
+body .ring-blue-100      { --tw-ring-color: var(--accent-surface-2); }
+body .border-blue-200    { border-color: var(--accent-border); }
+body .ring-blue-200      { --tw-ring-color: var(--accent-border); }
+body .ring-blue-400      { --tw-ring-color: var(--accent-ring); }
+body .ring-blue-500      { --tw-ring-color: var(--accent-ring); }
+body .focus\:ring-blue-500:focus { --tw-ring-color: var(--accent-ring); }
+/* Toggles (peer-checked) : classe compilée en (0,3,0) → préfixe ``body``
+   pour battre le CDN quel que soit l'ordre d'injection. Les deux formes
+   de markup (.peer explicite / input direct) sont couvertes. */
+body .peer:checked ~ .peer-checked\:bg-blue-600,
+body input:checked ~ .peer-checked\:bg-blue-600 { background-color: var(--accent); }
+body .peer:checked ~ .peer-checked\:border-blue-600,
+body input:checked ~ .peer-checked\:border-blue-600 { border-color: var(--accent); }
+body .peer:checked ~ .peer-checked\:bg-green-600,
+body input:checked ~ .peer-checked\:bg-green-600 { background-color: var(--ok); }
+/* OK / succès (emerald + green fusionnés) — fonds pleins : cf. note accent. */
+body .bg-emerald-600     { background-color: var(--ok); color: var(--ok-fg); }
+body .bg-green-600       { background-color: var(--ok); color: var(--ok-fg); }
+body .hover\:bg-emerald-700:hover { background-color: var(--ok-strong); }
+body .bg-emerald-500     { background-color: var(--ok-soft); }
+body .text-emerald-500   { color: var(--ok-soft); }
+body .text-emerald-400   { color: var(--ok-400); }
+body .text-green-400     { color: var(--ok-400); }
+body .text-emerald-600   { color: var(--ok-text); }
+body .text-green-600     { color: var(--ok-text); }
+body .text-emerald-700   { color: var(--ok-text-strong); }
+body .text-green-700     { color: var(--ok-text-strong); }
+body .bg-emerald-50      { background-color: var(--ok-surface); }
+body .bg-green-50        { background-color: var(--ok-surface); }
+body .bg-emerald-100     { background-color: var(--ok-surface-2); }
+body .bg-green-100       { background-color: var(--ok-surface-2); }
+body .border-emerald-200 { border-color: var(--ok-border); }
+body .border-green-200   { border-color: var(--ok-border); }
+/* Warn (amber) */
+body .bg-amber-600       { background-color: var(--warn); }
+body .bg-amber-500       { background-color: var(--warn-soft); }
+body .text-amber-500     { color: var(--warn-soft); }
+body .text-amber-600     { color: var(--warn-text); }
+body .text-amber-700     { color: var(--warn-text-strong); }
+body .bg-amber-50        { background-color: var(--warn-surface); }
+body .bg-amber-100       { background-color: var(--warn-surface-2); }
+body .border-amber-200   { border-color: var(--warn-border); }
+/* Danger (rouge) — mappé sur la famille --danger-* EXISTANTE (parité
+   exacte en clair ; en sombre les valeurs passent claire-sur-sombre). */
+body .text-red-700       { color: var(--danger-strong); }
+body .text-red-600       { color: var(--danger-text); }
+body .text-red-500       { color: var(--danger-icon-fg); }
+body .border-red-200     { border-color: var(--danger-border); }
+body .bg-red-100         { background-color: var(--danger-icon-bg); }
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background-color: var(--app-bg);
+    /* Texte hérité : les <body> ne portent plus ``text-slate-800`` (une
+       classe Tailwind battrait cette règle et gèlerait le skin). */
+    color: var(--text-800);
+    /* Contrôles natifs (checkbox/radio/range/progress) sur l'accent du skin. */
+    accent-color: var(--accent);
+}
+
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--scrollbar-thumb-hover); }
+
+@keyframes slideUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+/* Indicateur d'activité « typing » — 3 points qui ondulent (vagues). Signale
+   qu'une génération est en cours (mini-chat Studio). Classe dédiée (PAS de
+   préfixe ``animate-``) → survit au neutraliseur reduced-motion ; c'est un
+   indicateur d'activité ESSENTIEL (cf. .animate-spin), juste ralenti sous
+   prefers-reduced-motion (voir le bloc dédié plus bas). */
+.elpis-typing { display: inline-flex; align-items: center; gap: 3px; line-height: 1; }
+.elpis-typing > span {
+    width: 5px; height: 5px; border-radius: 9999px;
+    background: currentColor; opacity: .35;
+    animation: elpisTyping 1.2s ease-in-out infinite;
+}
+.elpis-typing > span:nth-child(2) { animation-delay: .16s; }
+.elpis-typing > span:nth-child(3) { animation-delay: .32s; }
+@keyframes elpisTyping {
+    0%, 60%, 100% { transform: translateY(0);    opacity: .35; }
+    30%           { transform: translateY(-4px); opacity: 1;   }
+}
+
+/* ── Libellé vivant (composant LibelleVivant, .mem-wave) ──────────────────
+   Libellé d'un tour qui réfléchit, travaille ou écrit en mémoire : texte
+   normal en --text-400, balayé par un éclat --text-800 (état de progression,
+   sur la rampe de texte, pas un dégradé décoratif). L'éclat est une fenêtre
+   à bords adoucis qui glisse de gauche à droite et laisse voir une copie du
+   texte en couleur d'éclat qui glisse en sens inverse de la même distance :
+   la copie reste immobile sur le libellé, seule la fenêtre la révèle. Seuls
+   transform s'animent (compositeur). Fenêtre = 50 % du libellé, copie = 100 %.
+   Reduced-motion : balayage ralenti (cf. bloc dédié). */
+.mem-wave {
+    position: relative;
+    contain: paint;
+    color: var(--text-400);
+    -webkit-text-fill-color: var(--text-400);
+}
+.mem-wave-fenetre {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 50%;
+    overflow: hidden;
+    text-overflow: inherit;
+    pointer-events: none;
+    user-select: none;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 50%, transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0%, #000 50%, transparent 100%);
+    animation: mem-wave-fenetre 1.7s linear infinite;
+}
+.mem-wave-copie {
+    position: absolute;
+    top: 0;
+    left: 0;
+    box-sizing: border-box;
+    width: 200%;
+    overflow: hidden;
+    text-overflow: inherit;
+    color: var(--text-800);
+    -webkit-text-fill-color: var(--text-800);
+    animation: mem-wave-copie 1.7s linear infinite;
+}
+.mem-wave-copie::before { content: attr(data-texte); }
+@keyframes mem-wave-fenetre {
+    from { transform: translateX(-100%); }
+    to   { transform: translateX(200%); }
+}
+@keyframes mem-wave-copie {
+    from { transform: translateX(50%); }
+    to   { transform: translateX(-100%); }
+}
+
+.markdown-body { line-height: 1.6; color: var(--prose-body); font-size: 0.95rem; }
+.markdown-body p { margin-bottom: 1em; }
+.markdown-body h1, .markdown-body h2, .markdown-body h3 { font-weight: 700; margin-top: 1.5em; margin-bottom: 0.75em; color: var(--prose-heading); letter-spacing: -0.01em; }
+.markdown-body ul { list-style-type: disc; padding-left: 1.5rem; margin-bottom: 1rem; }
+.markdown-body ol { list-style-type: decimal; padding-left: 1.5rem; margin-bottom: 1rem; }
+.markdown-body strong { color: var(--prose-strong); font-weight: 600; }
+.markdown-body a { color: var(--prose-link); text-decoration: none; font-weight: 500; }
+.markdown-body a:hover { color: var(--prose-link-hover); text-decoration: underline; }
+
+/* Image EXTERNE neutralisée dans le markdown (anti-exfiltration, cf. rendu/purification.ts) : rendue comme un chip-lien cliquable au lieu d'un
+   chargement automatique. Hérite des couleurs de lien du skin. */
+.elpis-ext-img {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.1rem 0.55rem;
+    border: 1px dashed currentColor;
+    border-radius: 0.5rem;
+    font-size: 0.8em;
+    opacity: 0.85;
+    vertical-align: baseline;
+    word-break: break-all;
+}
+.elpis-ext-img:hover { opacity: 1; }
+
+/* Guide de la fenêtre d'aide : une section par écran, titres hiérarchisés. */
+.aide-guide > h2:first-child { margin-top: 0; font-size: 1.5rem; line-height: 1.25; }
+.aide-guide h3 { font-size: 1.125rem; margin-top: 2em; }
+.aide-guide h4 { font-size: 1rem; font-weight: 600; margin-top: 1.5em; margin-bottom: 0.5em; color: var(--prose-heading); }
+
+/* Clip de démonstration du guide (fenêtre d'aide, features/settings/aide-rendu.ts) : cadre 16:10 réservé avant le chargement, repère de lecture tant que le clip est en pause. */
+.aide-clip { margin: 1rem 0 1.5rem; }
+.aide-clip-cadre {
+    position: relative;
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 0.75rem;
+    overflow: hidden;
+    background: var(--surface-2);
+    cursor: pointer;
+}
+.aide-clip-cadre video { display: block; width: 100%; height: 100%; object-fit: cover; }
+.aide-clip-repere { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+.aide-clip-repere i {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 3rem;
+    height: 3rem;
+    border-radius: 9999px;
+    background: rgb(15 23 42 / 0.6);
+    color: #fff;
+    font-size: 1.25rem;
+}
+.aide-clip[data-etat="lecture"] .aide-clip-repere { opacity: 0; }
+.aide-clip figcaption { margin-top: 0.5rem; font-size: 0.8rem; text-align: center; color: var(--text-600); }
+@media (prefers-reduced-motion: no-preference) {
+    .aide-clip-repere { transition: opacity 0.15s ease; }
+}
+
+/* Accessibilité : label lu par les lecteurs d'écran mais invisible */
+.sr-only {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    padding: 0 !important;
+    margin: -1px !important;
+    overflow: hidden !important;
+    clip: rect(0, 0, 0, 0) !important;
+    white-space: nowrap !important;
+    border: 0 !important;
+}
+
+/* Wrapper du bloc de code. Pas de overflow:hidden (casserait le sticky). */
+.code-wrapper {
+    margin: 1.25rem 0;
+    border-radius: 0.75rem;
+    background: var(--code-bg);
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+    border: 1px solid var(--code-border);
+    overflow: visible !important;
+    position: relative;
+}
+
+/* Header statique (plus sticky) — contient juste le langage et le bouton preview
+   éventuel. Disparaît naturellement quand on scrolle. */
+.code-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--code-header-bg);
+    padding: 0.5rem 1rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.75rem;
+    color: var(--code-header-fg);
+    border-bottom: 1px solid var(--code-border);
+    user-select: none;
+    border-top-left-radius: 0.75rem;
+    border-top-right-radius: 0.75rem;
+}
+
+.markdown-body pre {
+    margin: 1rem 0;
+    border-radius: 0.5rem;
+    background: var(--code-bg);
+    padding: 1rem;
+    overflow-x: auto;
+    font-size: 0.9em;
+    border: 1px solid var(--code-border);
+}
+
+.code-wrapper pre {
+    margin: 0 !important;
+    border-radius: 0 0 0.75rem 0.75rem !important;
+    border: none !important;
+    background: transparent !important;
+    padding: 1rem !important;
+    overflow-x: auto;
+    overflow-y: visible;
+}
+
+.markdown-body pre code {
+    background: transparent;
+    padding: 0;
+    border-radius: 0;
+    font-family: "JetBrains Mono", Consolas, Monaco, "Andale Mono", monospace;
+}
+
+/* Le ``<code>`` d'un bloc n'a PAS de fond propre : il hérite de celui du bloc.
+   Le thème vendorisé pose ``.hljs { background: #0d1117 }`` — sans cette
+   ré-assertion, la zone de texte se repeint d'un gris différent de son cadre
+   et dessine une bordure parasite (bordure parasite). Il faut
+   ``pre code.hljs`` : ``pre code`` seul (0,0,2) perd contre ``.hljs`` (0,1,0).
+   Vaut dans les DEUX modes — le bloc est sombre dans les deux. */
+pre code.hljs,
+pre code {
+    background: transparent;
+    color: var(--code-fg);
+}
+
+.markdown-body code:not(pre code) {
+    background: var(--code-inline-bg);
+    padding: 0.2em 0.4em;
+    border-radius: 0.375rem;
+    font-size: 0.85em;
+    color: var(--code-inline-fg);
+    border: 1px solid var(--code-inline-border);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* Narration intermédiaire (« journal de travail ») dans le conteneur
+   « Travail de l'assistant » : plus petite et grisée que la réponse
+   finale. Couleurs via tokens (--text-500) → dark + skins couverts. */
+.markdown-body--worklog { font-size: 0.83rem; color: var(--text-500); }
+.markdown-body--worklog p { margin-bottom: 0.5em; }
+.markdown-body--worklog h1, .markdown-body--worklog h2, .markdown-body--worklog h3,
+.markdown-body--worklog strong { color: var(--text-500); }
+

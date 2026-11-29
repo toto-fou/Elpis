@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/desktop.ts — famille `desktop` servie par l'hôte : 13 outils de @elpis/bureau sur les définitions des goldens Python, ports du bureau branchés sur l'hôte (pixels, catalogue d'erreurs, rappels au core). */
-import { getUserSandbox, profilRetenu, racineTravail } from "@elpis/bac";
-import type { Dict } from "@elpis/commun";
-import { decoderUtf8Py } from "@elpis/commun";
+import { getUserSandbox, profilRetenu, racineTravail } from "@elpis/sandbox";
+import type { Dict } from "@elpis/common";
+import { decoderUtf8Py } from "@elpis/common";
 import {
   installerAncres,
   installerComptesBureau,
@@ -15,19 +15,25 @@ import {
   resultatBureauEnAnglais,
 } from "@elpis/bureau";
 import type { AncreEpinglee, PortAncres, ServicesOutilsBureau } from "@elpis/bureau";
-import type { AgentClient } from "@elpis/fichiers";
+import type { AgentClient } from "../files";
 import { py } from "@elpis/http";
 import type { SchemaPy } from "@elpis/http";
 import { dimensionsImage, recadrerCapture, reduireLargeur, signatureCapture } from "@elpis/images";
-import { err, getUsername, Heartbeat, outilDuGolden } from "@elpis/outils-mcp";
-import type { ContexteAppel, DefinitionOutil, Golden, ParametrePython } from "@elpis/outils-mcp";
-import goldenBrut from "@elpis/outils-mcp/goldens/desktop-brut.json" with { type: "json" };
-import goldenDesktop from "@elpis/outils-mcp/goldens/desktop.json" with { type: "json" };
+import { err, getUsername, Heartbeat, outilDuGolden } from "@elpis/mcp-tools";
+import type { ContexteAppel, DefinitionOutil, Golden, ParametrePython } from "@elpis/mcp-tools";
+import goldenBrut from "./desktop/desktop-raw.golden.json" with { type: "json" };
+import goldenDesktop from "./desktop/desktop.golden.json" with { type: "json" };
 
-import { avecFilCalcul } from "../fichiers/calcul-execution";
+import { avecFilCalcul } from "../files/calcul-execution";
 import type { Journal } from "../journal";
 import type { ClientRappel, CompteSigne } from "../rappel";
+import type { ModelPattern } from "./fs/pattern";
 import type { FabriqueNative } from "./natives";
+
+/** A RegExp built by bureau's Python port, as plain data for the calculation thread; removed with bureau's use of the Python port. */
+function regExpData(re: RegExp): ModelPattern {
+  return { source: re.source, flags: re.flags.replace(/[gyd]/gu, ""), groups: 0, names: [] };
+}
 
 export const AGENT_UTILISATEUR_HOTE = "elpis-toolhost";
 
@@ -122,7 +128,7 @@ export function brancherBureau(rappel: ClientRappel, journal: Journal): void {
     },
   });
   installerPrimitivesBureau(PRIMITIVES_AGENT);
-  installerRechercheRegex((motif, texte) => avecFilCalcul((fil) => fil.present(motif, texte)));
+  installerRechercheRegex((motif, texte) => avecFilCalcul((fil) => fil.present(regExpData(motif.re), texte)));
   installerComptesBureau({
     estAdmin: async (nom) => (await rappel.identityForUsername(nom))?.is_admin === true,
   });

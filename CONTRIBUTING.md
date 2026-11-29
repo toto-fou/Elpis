@@ -20,63 +20,81 @@ npm ci          # Node ≥ 24 (.nvmrc): TypeScript development tools
 
 | I am changing… | Folder |
 |---|---|
-| an HTTP route of the core | its family in `apps/core/src/familles/` (mounting: `apps/core/src/familles.ts`); tool host routes: `apps/toolhost/src/` |
-| the agent loop | `apps/core/src/boucle/` (orchestrator, LLM turn, tool execution) |
-| the flow of a chat turn | `apps/core/src/familles/chat.ts`, `chat-controle.ts` and `apps/core/src/tour/` (admission, execution, recording, NDJSON) |
-| the context, the scheduling | `apps/core/src/contexte/`, `apps/core/src/llm/ordonnanceur/` |
-| an agent tool | native family: `apps/toolhost/src/mcp/` (+ `packages/outils-mcp`); Office family: `apps/toolhost/src/mcp/office/` (host, files and conversions) and the Python engine `office/elpis_office/` |
-| an operation on a sandbox's files | host side: `packages/bac`, `packages/fichiers`, `apps/toolhost/src/fichiers/`; inside the container: the agent `sandbox-agent/server.py` (`/v1` API); never direct host access |
-| a sandbox's Git | `packages/fichiers/src/git.ts` (through the agent), `relais-git.ts` (network), routes `apps/toolhost/src/git/` |
+| an HTTP route of the core | its `routes*.ts` in its feature folder of `apps/core/src/` (mounting: `apps/core/src/modules.ts`); tool host routes: `apps/toolhost/src/` |
+| the agent loop | `apps/core/src/loop/` (orchestrator, LLM turn, tool execution) |
+| the flow of a chat turn | `apps/core/src/chat/routes.ts`, `routes-controle.ts` and `apps/core/src/turn/` (admission, execution, recording, NDJSON) |
+| the context, the scheduling | `apps/core/src/context/`, `apps/core/src/llm/scheduler/` |
+| an agent tool | native family: `apps/toolhost/src/mcp/` (+ `packages/mcp-tools`); Office family: `apps/toolhost/src/mcp/office/` (host, files and conversions) and the Python engine `services/office/elpis_office/` |
+| an operation on a sandbox's files | host side: `packages/sandbox`, `apps/toolhost/src/files/`; inside the container: the agent `services/sandbox-agent/server.py` (`/v1` API); never direct host access |
+| a sandbox's Git | `apps/toolhost/src/files/git.ts` (through the agent), `relais-git.ts` (network), routes `apps/toolhost/src/git/` |
 | the database | `packages/db/` (schema, migrations, dialects) |
-| the interface | `frontend/src/`: `features/<domain>/` (TS logic), `components/<domain>/` (Vue SFCs), `entries/` (entry points), `app/racine/`; styles `frontend/css/`, images `frontend/assets/` |
+| the interface | `apps/frontend/src/`: `features/<domain>/` (TS logic), `components/<domain>/` (Vue SFCs), `entries/` (entry points), `app/root/`; styles `apps/frontend/css/`, images `apps/frontend/assets/` |
 | installation, launch | `install.sh`, `elpis`, `deploy/` |
-| the operations documentation | `docs/operations.md`, `docs/configuration.md` |
+| the operations documentation | `docs/operations/<area>.md`, `docs/configuration/<area>.md` (indexes: `docs/operations.md`, `docs/configuration.md`) |
 
 Package details: [ARCHITECTURE.md](ARCHITECTURE.md); conventions and
 pitfalls: [AGENTS.md](AGENTS.md).
 
 ## Before opening a pull request
 
-The tests live in the maintainers' development repository, not in this
-repository. Before opening a pull request, run:
+Pull requests target `main` and must pass its CI. The tests live on
+`devs/main`, the development branch: always ahead of `main`, it carries the
+work in progress and the full test suite, and is where changes are
+integrated and tested first. Pull requests to `main` do not include the
+tests. Before opening one, run:
 
 ```bash
 npm ci
-npm ci --prefix browser-service   # the browser service's own dependencies
+npm ci --prefix services/browser   # the browser service's own dependencies
 npm run typecheck   # tsc and vue-tsc
-npm run lint        # ESLint
+npm run lint        # ESLint (fixing a violation listed in eslint-suppressions.json requires npm run lint:prune)
 npm run build       # core, tool host, browser service and frontend
 ```
 
-The public CI (GitHub Actions) runs the same commands on Node 24. The
-maintainers then run the full suite (TypeScript, Python, real
-journeys in Chromium) before merging.
+Then run the tests of the areas you touched: how to run each suite
+(TypeScript, browser service, Python, PostgreSQL) is in
+[docs/testing.md](docs/testing.md). The public CI (GitHub Actions) runs
+the commands above on Node 24.
 
 - Remaining Python (RAG, Office engine, `deploy/`): `venv/bin/ruff check .`.
 - Formatting: `npm run format` (Prettier).
+- Errors: no silent failure; every `catch` / `except` handles, reports, is
+  best effort through `bestEffort`, or shows a generic message (rules in
+  [AGENTS.md](AGENTS.md), "Error handling"). Lint enforces them.
 - After adding Tailwind utility classes:
   `node tools/generate_tailwind_css.mts`.
-- One pull request = one topic; describe the before/after behavior and what
-  you tried by hand.
+- One pull request = one lot: never batch several `devs/main` lots into one.
+  Describe the before/after behavior and what you tried by hand.
+- Stay inside one component (a `packages/<x>`, a feature folder of
+  `apps/{core,toolhost}/src/`, a frontend feature, a contract domain
+  `packages/contracts/src/rest/<domain>.ts`, or the installer: `elpis`,
+  `install.sh`, `deploy/`). A change that keeps its public API (`index.ts`,
+  package `exports`, contract schemas) touches only that component: code,
+  tests, `changes/` fragment. Touching another component needs a
+  changed public entry point or the label `mechanical` or `cross-component`;
+  `tools/scope.mts` checks it. See [AGENTS.md](AGENTS.md).
 - No new dependency under a strong copyleft license (GPL/AGPL) in the
-  core: it must stay optional (see `requirements-agpl-optional.txt`).
+  core.
   Every shipped dependency is listed in `THIRD_PARTY_NOTICES.md`.
 <!-- REUSE-IgnoreStart -->
 - New source files: `SPDX-License-Identifier: MIT` header.
 <!-- REUSE-IgnoreEnd -->
-- Describe the change under `## Unreleased` in `CHANGELOG.md`; never change the
-  version (see "Versions and releases" below).
+- Describe the change in a small file `changes/<added|changed|fixed|removed|security>/<slug>.md`
+  (see `changes/README.md`), not in `CHANGELOG.md`; never change the version
+  (see "Versions and releases" below).
 - Sign your commits (`git commit -s`): see "Developer Certificate of Origin" below.
 
 ## Versions and releases
 
 Elpis has one version for the whole product. The root `package.json` carries
-it, and `npm run bump` copies it everywhere else: workspace packages and their
-`@elpis/*` pins, lockfiles, `pyproject.toml`, the browser service, the RAG
-extractor, the desktop agent and the interface defaults.
+it, and `npm run bump` copies it everywhere else: lockfile roots,
+`pyproject.toml`, the browser service, the RAG extractor, the desktop agent and
+the interface defaults. Internal workspace packages stay at `0.0.0` and depend
+on each other as `"@elpis/x": "*"`.
+The SBOM (`npm sbom` in `make_release.sh`) therefore lists the internal packages as `0.0.0`.
 
-- **Pull requests never change the version.** They add their entry under
-  `## Unreleased` in `CHANGELOG.md`.
+- **Pull requests never change the version.** They add one fragment file under
+  `changes/` (no merge conflicts on `CHANGELOG.md`).
 - **A release groups merged work.** A patch release batches compatible changes
   and fixes; it is not cut for each pull request.
 - Versions are `X.Y.Z`, with no pre-release suffix. A version exists once its
@@ -100,7 +118,7 @@ extractor, the desktop agent and the interface defaults.
 Cutting a release:
 
 ```bash
-npm run bump -- 0.1.5    # versions everywhere; "## Unreleased" becomes "## 0.1.5 — <date>"
+npm run bump -- 0.1.5    # versions everywhere; fragments of changes/ (and what is under "## Unreleased") become "## 0.1.5 — <date>"
 npm run bump -- --check  # every location agrees (also run by the CI)
 ```
 

@@ -1,0 +1,1 @@
+- The core imports the sandbox, browser and files packages only through their `./shared` entry; the lint rule forbids the package roots instead of listing allowed names.

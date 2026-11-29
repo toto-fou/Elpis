@@ -4,12 +4,12 @@ import { closeSync, mkdtempSync, openSync, readSync, rmSync, unlinkSync, writeSy
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { bacDeLOutil, erreurAgent, estErreurAgent } from "@elpis/bac";
-import type { PortProfilRappel } from "@elpis/bac";
-import type { AgentBac, DonneesEnvoi, ExecResult, OptionsExec } from "@elpis/bac";
-import { decoderRemplace, PATH_COMPTE, PREFIXE_NPM } from "@elpis/bac";
-import { fixePy, journalDe, longueurPy, prefixePy, reprPy, suffixePy } from "@elpis/commun";
-import type { Dict, Journal } from "@elpis/commun";
+import { bacDeLOutil, erreurAgent, estErreurAgent } from "@elpis/sandbox";
+import type { PortProfilRappel } from "@elpis/sandbox";
+import type { AgentBac, DonneesEnvoi, ExecResult, OptionsExec } from "@elpis/sandbox";
+import { decoderRemplace, PATH_COMPTE, PREFIXE_NPM } from "@elpis/sandbox";
+import { fixedText, journalDe, safeSlice, warnThrottled } from "@elpis/common";
+import type { Dict, Journal } from "@elpis/common";
 import {
   err,
   LIVE_KIND_SHELL,
@@ -17,11 +17,12 @@ import {
   Heartbeat,
   liveNotify,
   readMetaField,
-} from "@elpis/outils-mcp";
-import type { ContexteAppel } from "@elpis/outils-mcp";
-import { auditCodeExec, masquerArgv, toContainer } from "@elpis/securite";
+} from "@elpis/mcp-tools";
+import type { ContexteAppel } from "@elpis/mcp-tools";
+import { auditCodeExec, masquerArgv, toContainer } from "@elpis/security";
 
 import { strErreurAnglais } from "../anglais";
+import { redactedCause } from "../../redacted-cause";
 
 /** Réglages du pont (modifiables par les tests). */
 export const reglagesPont = {
@@ -76,7 +77,7 @@ export interface BacShell {
   exec(cmd: readonly string[], options?: OptionsExec): Promise<ExecResult>;
 }
 
-/** Appels de l'agent du conteneur dont se servent les outils (`AgentClient` de @elpis/fichiers). */
+/** Appels de l'agent du conteneur dont se servent les outils (`AgentClient` de files/agent). */
 export interface AgentOutils {
   stat(paths: Iterable<string>, o?: { hash?: boolean; hashMax?: number }): Promise<Dict[]>;
   write(p: string, data: DonneesEnvoi, o?: { parents?: boolean }): Promise<Dict>;
@@ -98,7 +99,7 @@ export function agentOutils(bac: BacShell): AgentOutils {
   return a as AgentOutils;
 }
 
-/** Bac d'un appel : `bacDeLOutil` de @elpis/bac (profil effectif commun aux familles de l'hôte) ; doublé par les tests. */
+/** Bac d'un appel : `bacDeLOutil` de @elpis/sandbox (profil effectif commun aux familles de l'hôte) ; doublé par les tests. */
 export type FabriqueBacShell = (
   uid: number,
   username: string,
@@ -159,7 +160,7 @@ export function strErreur(e: unknown): string {
 }
 
 function sansAttente(p: Promise<unknown> | null | undefined): void {
-  p?.catch(() => undefined);
+  p?.catch((e: unknown) => warnThrottled("shell: unawaited call", redactedCause(e)));
 }
 
 /** `_ShellStreamBatcher` : sortie d'un exec en notifications `shell_output` (2 Kio ou 150 ms, 64 Kio en tout), `done` toujours émis. */
@@ -186,6 +187,8 @@ export class FluxShell {
   }
 
   ajouter(flux: "stdout" | "stderr", data: Uint8Array): void {
+    // A cut that rounded down by one unit leaves one unit of room: nothing may be glued after it.
+    if (this.tronque) return;
     if (this.envoyes >= reglagesPont.fluxPlafond) {
       this.tronque = true;
       return;
@@ -197,12 +200,12 @@ export class FluxShell {
       this.tronque = true;
       return;
     }
-    let n = longueurPy(texte);
-    if (n > place) {
-      texte = prefixePy(texte, place);
-      n = place;
+    if (texte.length > place) {
+      texte = safeSlice(texte, 0, place);
       this.tronque = true;
+      if (!texte) return;
     }
+    const n = texte.length;
     const der = this.enAttente.at(-1);
     if (der !== undefined && der[0] === flux) der[1] += texte;
     else this.enAttente.push([flux, texte]);
@@ -221,7 +224,7 @@ export class FluxShell {
     this.enAttenteChars = 0;
     for (const [flux, texte] of lot) {
       this.seq++;
-      this.envoyes += longueurPy(texte);
+      this.envoyes += texte.length;
       this.notifier({ stream: flux, chunk: texte, seq: this.seq, done: false });
     }
   }
@@ -231,7 +234,10 @@ export class FluxShell {
     if (this.callId && !Object.hasOwn(p, "call_id")) p["call_id"] = this.callId;
     if (this.logToken && !Object.hasOwn(p, "log_token")) p["log_token"] = this.logToken;
     const envoi = liveNotify(this.ctx, LIVE_KIND_SHELL, p, { loggerName: LIVE_LOGGER_SHELL });
-    if (envoi !== null) this.envois.push(envoi.catch(() => undefined));
+    if (envoi !== null)
+      this.envois.push(
+        envoi.catch((e: unknown) => warnThrottled("shell: live output notification", redactedCause(e))),
+      );
   }
 
   /** Dernier lot puis `done` ; attend (2 s au plus) que tout soit écrit avant le résultat de l'outil. */
@@ -356,16 +362,16 @@ export class Tampon {
   }
 }
 
-/** `_format_result` : sorties décodées, QUEUE gardée au-delà de `maxOutput` (points de code), petits champs d'abord. */
+/** `_format_result` : sorties décodées, QUEUE gardée au-delà de `maxOutput` (unités UTF-16), petits champs d'abord. */
 export function formatResult(r: ResultatExec, cmd: unknown, maxOutput: number, cwd: string): Dict {
   let stdout = decoderRemplace(r.stdout);
   let stderr = decoderRemplace(r.stderr);
   let truncated = false;
   const couper = (s: string): string => {
-    const n = longueurPy(s);
-    if (n <= maxOutput) return s;
+    if (s.length <= maxOutput) return s;
     truncated = true;
-    return `...[TRUNCATED — ${n - maxOutput} chars omitted, showing the tail]\n` + suffixePy(s, maxOutput);
+    const queue = safeSlice(s, -maxOutput);
+    return `...[TRUNCATED — ${s.length - queue.length} chars omitted, showing the tail]\n` + queue;
   };
   stdout = couper(stdout);
   stderr = couper(stderr);
@@ -373,7 +379,7 @@ export function formatResult(r: ResultatExec, cmd: unknown, maxOutput: number, c
     return {
       ok: false,
       error: "timeout",
-      hint: `Exceeded ${fixePy(r.duration_s, 1)}s.`,
+      hint: `Exceeded ${fixedText(r.duration_s, 1)}s.`,
       cmd,
       cwd,
       returncode: 124,
@@ -400,9 +406,10 @@ export const APERCU_SAUVE = { tete: 1500, queue: 2500 };
 
 /** Tête et queue de `s` reliées par la ligne « … N chars omitted … » ; `null` si `s` tient dans le budget. */
 export function apercu(s: string, tete: number, queue: number): string | null {
-  const n = longueurPy(s);
-  if (n <= tete + queue) return null;
-  return `${prefixePy(s, tete)}\n… ${n - tete - queue} chars omitted …\n${suffixePy(s, queue)}`;
+  if (s.length <= tete + queue) return null;
+  const debut = safeSlice(s, 0, tete);
+  const fin = safeSlice(s, -queue);
+  return `${debut}\n… ${s.length - debut.length - fin.length} chars omitted …\n${fin}`;
 }
 
 /** Flux sauvés remplacés par leur aperçu quand il est plus court (stderr, s'il est sauvé, a au moins le quart du budget et ce que stdout n'use pas) ; vrai si l'un l'a été. */
@@ -410,7 +417,7 @@ function apercuSauve(formatted: Dict, r: ResultatExec, stdoutSeul: boolean): boo
   const total = APERCU_SAUVE.tete + APERCU_SAUVE.queue;
   const out = decoderRemplace(r.stdout);
   const err = stdoutSeul ? "" : decoderRemplace(r.stderr);
-  const partOut = Math.min(longueurPy(out), total - Math.min(longueurPy(err), Math.floor(total / 4)));
+  const partOut = Math.min(out.length, total - Math.min(err.length, Math.floor(total / 4)));
   const partErr = stdoutSeul ? 0 : total - partOut;
   const budgets: [string, string, number][] = [["stdout", out, stdoutSeul ? total : partOut]];
   if (!stdoutSeul) budgets.push(["stderr", err, partErr]);
@@ -418,7 +425,7 @@ function apercuSauve(formatted: Dict, r: ResultatExec, stdoutSeul: boolean): boo
   for (const [flux, texte, budget] of budgets) {
     const tete = Math.floor((budget * APERCU_SAUVE.tete) / total);
     const court = apercu(texte, tete, budget - tete);
-    if (court === null || longueurPy(court) >= longueurPy(String(formatted[flux] ?? ""))) continue;
+    if (court === null || court.length >= String(formatted[flux] ?? "").length) continue;
     formatted[flux] = court;
     fait = true;
   }
@@ -527,7 +534,7 @@ export async function saveOutputs(
     agent().write(rel, data, { parents: true });
   if (o.saveStdoutRel !== null) {
     if (out?.echec) {
-      formatted["save_error"] = prefixePy(out.echec, 200);
+      formatted["save_error"] = safeSlice(out.echec, 0, 200);
       return true;
     }
     try {
@@ -535,7 +542,7 @@ export async function saveOutputs(
       await ecrire(o.saveStdoutRel, out !== null ? out.envoi() : r.stdout);
       formatted["saved_bytes"] = n;
     } catch (e) {
-      formatted["save_error"] = prefixePy(strErreurAnglais(e), 200);
+      formatted["save_error"] = safeSlice(strErreurAnglais(e), 0, 200);
     }
     return true;
   }
@@ -547,7 +554,7 @@ export async function saveOutputs(
   ) {
     const abandon = out?.echec ?? err?.echec ?? null;
     if (abandon !== null) {
-      formatted["save_error"] = prefixePy(abandon, 200);
+      formatted["save_error"] = safeSlice(abandon, 0, 200);
       return true;
     }
     try {
@@ -568,7 +575,7 @@ export async function saveOutputs(
       formatted["saved_bytes"] = n;
       formatted["auto_saved"] = true;
     } catch (e) {
-      formatted["save_error"] = prefixePy(strErreurAnglais(e), 200);
+      formatted["save_error"] = safeSlice(strErreurAnglais(e), 0, 200);
     }
     return true;
   }
@@ -641,7 +648,7 @@ export class PontExec {
     // Journal et audit ne gardent jamais un secret tapé sur la ligne de commande, ni son empreinte (devinable hors ligne).
     const argv = masquerArgv(o.tokens);
     this.journal.info(
-      `[bridge] execute_shell user=${reprPy(o.username)} user_id=${o.userId} tokens=${reprPy(argv.slice(0, 3))} ` +
+      `[bridge] execute_shell user=${JSON.stringify(o.username)} user_id=${o.userId} tokens=${JSON.stringify(argv.slice(0, 3))} ` +
         `→ docker exec ${sb.containerName} (profile=${sb.networkProfileId || "isolated"})`,
     );
     sansAttente(ctx?.info(`shell → ${sb.containerName}: ${apercu}`));

@@ -8,18 +8,22 @@ import {
   comparePointsDeCode,
   dateHeureLocale,
   ecrireZip,
-  ErreurPython,
   ErreurZip,
-  fixePy,
-  FlottantPy as FlottantJson,
+  FlottantPy,
   groupeDonnees,
-  reprPy,
   sansAccentsPy,
-  stripPy,
-  strPy,
-} from "@elpis/commun";
-import type { EntreeZipEcrite, MembreZip } from "@elpis/commun";
-import { config, safeSandboxName } from "@elpis/config";
+  BLANC_PY,
+  trimChars,
+  trimStartChars,
+  bestEffort,
+  isErrno,
+  warnThrottled,
+  poserCle,
+  safeSlice,
+  fixedText,
+} from "@elpis/common";
+import type { EntreeZipEcrite, MembreZip, Dict } from "@elpis/common";
+import { config, envInt, pyJoin, pyParent, pyPath, realpathPy, safeSandboxName } from "@elpis/config";
 import {
   comparerChemins,
   copytree,
@@ -29,21 +33,18 @@ import {
   estFichier,
   estSous,
   existe,
-  FlottantPy as FlottantFrontmatter,
   invalidateSkillsScanCache,
   nomDe,
-  parentDe,
   parseTags,
   partiesRelatives,
-  pyJoin,
-  pyPath,
   racineSkillsApprises,
   racineSkillsGlobale,
-  resoudre,
   rglob,
   rglobTrie,
   rmtree,
   scanTree,
+  shippedSkillsRoot,
+  SkillSpec,
   slugifyName,
   splitFrontmatter,
   stemDe,
@@ -52,12 +53,10 @@ import {
   veriteFrontmatter,
   verrouEcriture,
 } from "@elpis/skills";
-import type { Frontmatter, SkillSpec, ValeurFrontmatter } from "@elpis/skills";
+import type { Frontmatter, ValeurFrontmatter } from "@elpis/skills";
 
 import { journal } from "../journal";
-import { exigerUtf8, lireTextePy } from "../memoire/magasin";
-import { BLANC_PY, entierPy, longueurPy, lowerPy, poser, prefixePy } from "../python";
-import type { Dict } from "../python";
+import { exigerUtf8, lireTextePy } from "../memory/magasin";
 import { pousserMiroir } from "./miroir-distant";
 import { comptesSkills } from "./ports";
 
@@ -100,16 +99,7 @@ const ERRNO: Readonly<Record<string, [number, string]>> = {
 function messageOs(e: unknown, chemin: string, chemin2?: string): string {
   const code = String((e as { code?: unknown }).code ?? "");
   const [numero, raison] = ERRNO[code] ?? [Math.abs(Number((e as { errno?: unknown }).errno) || 0), code];
-  return `[Errno ${numero}] ${raison}: ${reprPy(chemin)}${chemin2 === undefined ? "" : ` -> ${reprPy(chemin2)}`}`;
-}
-
-/** `s.strip(jeu)` (ou `lstrip`) sur un jeu de caractères. */
-function stripJeu(s: string, jeu: string, debutSeul = false): string {
-  let debut = 0;
-  let fin = s.length;
-  while (debut < fin && jeu.includes(s.charAt(debut))) debut++;
-  while (!debutSeul && fin > debut && jeu.includes(s.charAt(fin - 1))) fin--;
-  return s.slice(debut, fin);
+  return `[Errno ${numero}] ${raison}: ${JSON.stringify(chemin)}${chemin2 === undefined ? "" : ` -> ${JSON.stringify(chemin2)}`}`;
 }
 
 /** `a or b` sur une valeur de frontmatter. */
@@ -119,10 +109,10 @@ function ou(a: unknown, b: unknown): unknown {
 
 /** Frontmatter vers valeur JSON de Python (`dict` en objet, `float` gardé flottant). */
 function versJsonPy(v: unknown): unknown {
-  if (v instanceof FlottantFrontmatter) return new FlottantJson(v.valeur);
+  if (v instanceof FlottantPy) return new FlottantPy(v.valeur);
   if (v instanceof Map) {
     const out: Dict = {};
-    for (const [k, x] of v) poser(out, String(k), versJsonPy(x));
+    for (const [k, x] of v) poserCle(out, String(k), versJsonPy(x));
     return out;
   }
   return Array.isArray(v) ? v.map(versJsonPy) : v;
@@ -137,8 +127,8 @@ export function resumeSkill(s: SkillSpec): Dict {
     source: s.source,
     domain: s.domain,
     path: s.path,
-    body_preview: prefixePy(s.body, 500),
-    body_length: longueurPy(s.body),
+    body_preview: safeSlice(s.body, 0, 500),
+    body_length: s.body.length,
     is_folder: s.skillDir !== null,
     skill_dir: s.skillDir,
     files: [...s.files],
@@ -149,6 +139,7 @@ export function resumeSkill(s: SkillSpec): Dict {
     id: s.id || s.name,
     parent_id: s.parentId,
     depth: s.depth,
+    origin: s.origin,
   };
 }
 
@@ -169,15 +160,12 @@ const FACTEUR_RADICAL = 0.5;
 const PREFIXE_MIN = 4;
 const LONGUEUR_RADICAL_MIN = 4;
 
-/** `_strip_accents` : NFKD sans marques combinantes (« déploiement » → « deploiement »). */
-export function stripAccents(texte: string): string {
-  return sansAccentsPy(texte);
-}
-
 export function tokenize(texte: string | null | undefined): string[] {
-  return (lowerPy(sansAccentsPy(texte || "")).match(JETON) ?? []).filter(
-    (t) => t.length >= 2 && !MOTS_VIDES.has(t),
-  );
+  return (
+    sansAccentsPy(texte || "")
+      .toLowerCase()
+      .match(JETON) ?? []
+  ).filter((t) => t.length >= 2 && !MOTS_VIDES.has(t));
 }
 
 function prefixeCommun(a: string, b: string): number {
@@ -271,6 +259,8 @@ export class SkillExistsError extends SkillSaveError {
 }
 
 export const MAX_NAME_LEN = 80;
+/** Cuts a name at 80 code points, not UTF-16 units: stored skill folder names depend on it. */
+export const cutName = (name: string): string => [...name].slice(0, MAX_NAME_LEN).join("");
 export const MAX_DESC_LEN = 300;
 export const MAX_BODY_LEN = 20000;
 export const MAX_TAGS = 20;
@@ -283,7 +273,7 @@ const CROCHETS_VIRGULES = /[[\],]+/g;
 
 /** `_one_line` : valeur de frontmatter aplatie sur une ligne. */
 export function uneLigne(v: unknown): string {
-  return stripPy(strFrontmatter(ou(v, "")).replace(COUPURES, " ").replace(BLANCS_REPETES, " "));
+  return strFrontmatter(ou(v, "")).replace(COUPURES, " ").replace(BLANCS_REPETES, " ").trim();
 }
 
 /** `_sanitize_tags` : coupures, crochets et virgules neutralisés, bornés en nombre et en longueur. */
@@ -291,7 +281,7 @@ export function assainirTags(tags: unknown): string[] {
   const out: string[] = [];
   for (const t of parseTags(tags)) {
     const u = uneLigne(t.replace(CROCHETS_VIRGULES, " "));
-    if (u) out.push(prefixePy(u, MAX_TAG_LEN));
+    if (u) out.push(safeSlice(u, 0, MAX_TAG_LEN));
     if (out.length >= MAX_TAGS) break;
   }
   return out;
@@ -304,13 +294,13 @@ export function preparerChamps(
   body: string | null | undefined,
   tags: unknown,
 ): [string, string, string, string[]] {
-  const slug = slugifyName(prefixePy(name || "", MAX_NAME_LEN));
+  const slug = slugifyName(cutName(name || ""));
   if (!slug)
     throw new SkillSaveError(
       "name invalide (vide après normalisation)",
       "invalid name (empty after normalisation)",
     );
-  const corps = stripPy(body || "");
+  const corps = (body || "").trim();
   if (!corps)
     throw new SkillSaveError(
       "body requis (la procédure ne peut pas être vide)",
@@ -318,8 +308,8 @@ export function preparerChamps(
     );
   return [
     slug,
-    prefixePy(stripPy(description || ""), MAX_DESC_LEN),
-    prefixePy(corps, MAX_BODY_LEN),
+    safeSlice((description || "").trim(), 0, MAX_DESC_LEN),
+    safeSlice(corps, 0, MAX_BODY_LEN),
     assainirTags(tags),
   ];
 }
@@ -340,19 +330,21 @@ export function rendreSkillMd(
   ];
   if (domaineSlug) lignes.push(`domain: ${domaineSlug}`);
   lignes.push("---");
-  return `${lignes.join("\n")}\n\n${stripPy(body)}\n`;
+  return `${lignes.join("\n")}\n\n${body.trim()}\n`;
 }
 
 /** `_atomic_write` : temporaire `<nom>.md.tmp` puis remplacement, jamais de temporaire orphelin. */
+const isMissing = (e: unknown): boolean => isErrno(e, "ENOENT");
+
 async function ecrireAtomique(dest: string, contenu: string): Promise<void> {
-  await mkdir(parentDe(dest), { recursive: true });
-  const tmp = pyJoin(parentDe(dest), `${stemDe(dest)}.md.tmp`);
+  await mkdir(pyParent(dest), { recursive: true });
+  const tmp = pyJoin(pyParent(dest), `${stemDe(dest)}.md.tmp`);
   try {
     exigerUtf8(contenu);
     await writeFile(tmp, contenu, "utf8");
     await rename(tmp, dest);
   } finally {
-    await unlink(tmp).catch(() => undefined);
+    await bestEffort("[skills] temp file cleanup", () => unlink(tmp), isMissing);
   }
 }
 
@@ -430,7 +422,7 @@ async function majSkillMd(
     if (domain) fm.set("domain", domain);
     else fm.delete("domain");
   }
-  await ecrireAtomique(skillmd, `${rendreFrontmatter(fm)}\n${stripPy(body)}\n`);
+  await ecrireAtomique(skillmd, `${rendreFrontmatter(fm)}\n${body.trim()}\n`);
 }
 
 /** `_find_entry` : id qualifié, nom exact, puis slug du dernier segment (dossier avant legacy, moins profond, id). */
@@ -440,7 +432,7 @@ async function trouverEntree(
   ident: string | null | undefined,
   exclusions: readonly string[] = [],
 ): Promise<SkillSpec | null> {
-  const id = stripJeu(stripPy(ident || ""), "/");
+  const id = trimChars((ident || "").trim(), "/");
   if (!id || !racine || !(await estDossier(racine))) return null;
   const specs = await scanTree(racine, source, exclusions);
   const exact = specs.find((sp) => sp.id === id);
@@ -459,13 +451,21 @@ async function trouverEntree(
   return candidats[0] ?? null;
 }
 
-async function globalNameExists(name: string): Promise<boolean> {
-  return (await trouverEntree(racineSkillsGlobale(), "global", name, ["learned"])) !== null;
+function findShippedEntry(ident: string): Promise<SkillSpec | null> {
+  return trouverEntree(shippedSkillsRoot(), "global", ident);
 }
 
-/** Skill GLOBAL par ident (`_find_global_entry`). */
-export function findGlobalEntry(ident: string): Promise<SkillSpec | null> {
-  return trouverEntree(racineSkillsGlobale(), "global", ident, ["learned"]);
+async function globalNameExists(name: string): Promise<boolean> {
+  return (await findGlobalEntry(name)) !== null;
+}
+
+/** Global skill by ident with its origin: the instance library copy, else the shipped one. */
+export async function findGlobalEntry(ident: string): Promise<SkillSpec | null> {
+  const instance = await trouverEntree(racineSkillsGlobale(), "global", ident, ["learned"]);
+  const shipped = await findShippedEntry(ident);
+  if (instance !== null)
+    return new SkillSpec({ ...instance, origin: shipped?.id === instance.id ? "modified" : "instance" });
+  return shipped === null ? null : new SkillSpec({ ...shipped, origin: "shipped" });
 }
 
 /** Skill LEARNED par ident (`_find_learned_entry`). */
@@ -482,8 +482,9 @@ export function findUserEntry(userSkillsDir: string | null, ident: string): Prom
 function dansApprises(p: string, apprises: string | null): boolean {
   if (apprises === null) return false;
   try {
-    return partiesRelatives(resoudre(p), apprises) !== null;
-  } catch {
+    return partiesRelatives(realpathPy(p), apprises) !== null;
+  } catch (e) {
+    warnThrottled("[skills] learned-root check", e);
     return false;
   }
 }
@@ -496,27 +497,27 @@ async function purgerEntreesSlug(
   exclureApprises = false,
 ): Promise<void> {
   if (!(await estDossier(racine))) return;
-  const garderReel = resoudre(garder);
-  const apprises = exclureApprises ? resoudre(racineSkillsApprises()) : null;
+  const garderReel = realpathPy(garder);
+  const apprises = exclureApprises ? realpathPy(racineSkillsApprises()) : null;
   for (const p of await rglobTrie(racine, (n) => n === `${slug}.md`)) {
     if (!(await estFichier(p)) || dansApprises(p, apprises)) continue;
-    if (resoudre(p) === garderReel) continue;
-    await unlink(p).catch(() => undefined);
+    if (realpathPy(p) === garderReel) continue;
+    await bestEffort("[skills] duplicate cleanup", () => unlink(p), isMissing);
   }
-  const racineReelle = resoudre(racine);
+  const racineReelle = realpathPy(racine);
   for (const sm of await rglobTrie(racine, (n) => n === "SKILL.md")) {
-    const d = parentDe(sm);
+    const d = pyParent(sm);
     if (nomDe(d) !== slug || dansApprises(d, apprises)) continue;
-    if (resoudre(d) === racineReelle || !estSous(d, racine)) continue;
-    if (resoudre(sm) === garderReel || estSous(garder, d)) continue;
-    await rmtree(d).catch(() => undefined);
+    if (realpathPy(d) === racineReelle || !estSous(d, racine)) continue;
+    if (realpathPy(sm) === garderReel || estSous(garder, d)) continue;
+    await bestEffort("[skills] duplicate folder cleanup", () => rmtree(d), isMissing);
   }
 }
 
 /** `_delete_slug_copies` : toutes les copies `<slug>.md` (hors `learned` si demandé). */
 async function supprimerCopiesSlug(racine: string, slug: string, exclureApprises = false): Promise<boolean> {
   if (!(await estDossier(racine))) return false;
-  const apprises = exclureApprises ? resoudre(racineSkillsApprises()) : null;
+  const apprises = exclureApprises ? realpathPy(racineSkillsApprises()) : null;
   let supprime = false;
   for (const p of await rglobTrie(racine, (n) => n === `${slug}.md`)) {
     if (!(await estFichier(p)) || dansApprises(p, apprises)) continue;
@@ -538,13 +539,13 @@ async function supprimerEntreesSlug(
   exclureApprises = false,
 ): Promise<boolean> {
   if (!(await estDossier(racine))) return false;
-  const id = stripJeu(stripPy(ident || ""), "/");
+  const id = trimChars((ident || "").trim(), "/");
   if (!id) return false;
   if (id.includes("/")) {
     const spec = await trouverEntree(racine, source, id, exclureApprises ? ["learned"] : []);
     if (spec === null) return false;
     const cible = spec.skillDir ?? spec.path;
-    if (cible === null || !estSous(cible, racine) || resoudre(cible) === resoudre(racine)) return false;
+    if (cible === null || !estSous(cible, racine) || realpathPy(cible) === realpathPy(racine)) return false;
     try {
       if (await estDossier(cible)) await rmtree(cible);
       else await unlink(cible);
@@ -558,12 +559,12 @@ async function supprimerEntreesSlug(
   const slug = slugifyName(id);
   if (!slug) return false;
   let supprime = await supprimerCopiesSlug(racine, slug, exclureApprises);
-  const apprises = exclureApprises ? resoudre(racineSkillsApprises()) : null;
-  const racineReelle = resoudre(racine);
+  const apprises = exclureApprises ? realpathPy(racineSkillsApprises()) : null;
+  const racineReelle = realpathPy(racine);
   for (const sm of await rglobTrie(racine, (n) => n === "SKILL.md")) {
-    const d = parentDe(sm);
+    const d = pyParent(sm);
     if (nomDe(d) !== slug || dansApprises(d, apprises)) continue;
-    if (resoudre(d) === racineReelle || !estSous(d, racine)) continue;
+    if (realpathPy(d) === racineReelle || !estSous(d, racine)) continue;
     try {
       await rmtree(d);
       supprime = true;
@@ -616,7 +617,7 @@ async function enregistrerEntree(
           `'${slug}' already exists elsewhere: rename refused`,
         );
       if (ancien?.skillDir) {
-        const nouveau = pyJoin(parentDe(ancien.skillDir), slug);
+        const nouveau = pyJoin(pyParent(ancien.skillDir), slug);
         if (await existe(nouveau))
           throw new SkillSaveError(
             `'${slug}' existe déjà à cet emplacement — renommage refusé`,
@@ -638,7 +639,8 @@ async function enregistrerEntree(
       if (ancien?.path) {
         const dest = pyJoin(domaineSlug ? pyJoin(racine, domaineSlug) : racine, `${slug}.md`);
         await ecrireAtomique(dest, rendreSkillMd(slug, desc, corps, etiquettes, domaineSlug));
-        await unlink(ancien.path).catch(() => undefined);
+        const ancienPath = ancien.path;
+        await bestEffort("[skills] old file cleanup", () => unlink(ancienPath), isMissing);
         return finir(dest);
       }
     }
@@ -668,7 +670,7 @@ async function enregistrerEntree(
     ["description", desc],
     ["tags", etiquettes],
   ]);
-  await ecrireAtomique(dest, `${rendreFrontmatter(fm)}\n${stripPy(corps)}\n`);
+  await ecrireAtomique(dest, `${rendreFrontmatter(fm)}\n${corps.trim()}\n`);
   return finir(dest);
 }
 
@@ -701,7 +703,7 @@ export async function saveLearnedSkill(
   return dest;
 }
 
-/** Promeut un learned vers `skills/` (fichier ou dossier entier, sous-dossier de domaine gardé) ; rend le chemin déplacé. */
+/** Moves a learned skill into the instance library (file or whole folder, domain subfolder kept); returns the moved path. */
 export async function promoteLearnedSkill(name: string): Promise<string> {
   const slug = slugifyName(name);
   if (!slug) throw new SkillSaveError("name invalide");
@@ -716,16 +718,12 @@ export async function promoteLearnedSkill(name: string): Promise<string> {
       throw new SkillSaveError(`un skill global '${spec.name}' existe déjà — résous le conflit à la main`);
     const src = spec.skillDir ?? spec.path ?? "";
     const rel = partiesRelatives(src, racineSkillsApprises());
-    if (rel === null)
-      throw new ErreurPython(
-        "ValueError",
-        `${reprPy(src)} is not in the subpath of ${reprPy(racineSkillsApprises())}`,
-      );
+    if (rel === null) throw new SkillSaveError(`'${spec.id}' est hors du dossier des skills appris`);
     const relatif = rel.join("/") || ".";
     const cible = pyJoin(racineSkillsGlobale(), relatif);
     if (await existe(cible))
       throw new SkillSaveError(`'${relatif}' existe déjà côté global — résous le conflit à la main`);
-    await mkdir(parentDe(cible), { recursive: true });
+    await mkdir(pyParent(cible), { recursive: true });
     await rename(src, cible);
     return cible;
   });
@@ -789,11 +787,16 @@ export async function deleteLearnedSkill(name: string): Promise<boolean> {
   return supprime;
 }
 
-/** Supprime un skill GLOBAL (jamais sous `learned/`). */
+/** Deletes the instance copy of a global skill (never under `learned/`); a shipped skill without one is refused. */
 export async function deleteGlobalSkill(name: string): Promise<boolean> {
-  const supprime = await verrouEcriture.avec(() =>
-    supprimerEntreesSlug(racineSkillsGlobale(), "global", name, true),
-  );
+  const supprime = await verrouEcriture.avec(async () => {
+    if (await supprimerEntreesSlug(racineSkillsGlobale(), "global", name, true)) return true;
+    if ((await findShippedEntry(name)) === null) return false;
+    throw new SkillSaveError(
+      "skill livré avec l'application : il ne peut pas être supprimé",
+      "skill shipped with the application: it cannot be deleted",
+    );
+  });
   if (supprime) log().info(`global skill deleted: ${name}`);
   return supprime;
 }
@@ -812,7 +815,7 @@ export async function ensureUserSkillsStore(
     if (ancien !== null && !(await existe(store)) && (await estDossier(ancien))) {
       await verrouEcriture.avec(async () => {
         if (!(await existe(store)) && (await estDossier(ancien))) {
-          await mkdir(parentDe(store), { recursive: true });
+          await mkdir(pyParent(store), { recursive: true });
           await deplacer(ancien, store);
           migre = true;
         }
@@ -896,11 +899,11 @@ export async function syncUserMirror(uid: number | null): Promise<void> {
 }
 
 /** Dossier d'un skill perso par slug ou id qualifié ; le chemin finissant par l'id gagne, sinon le premier trié. */
-export async function findUserSkillDir(userSkillsDir: string, ident: unknown): Promise<string | null> {
+export async function findUserSkillDir(userSkillsDir: string, ident: string): Promise<string | null> {
   const store = pyPath(userSkillsDir);
-  const parts = strPy(veriteFrontmatter(ident) ? ident : "")
+  const parts = ident
     .split("/")
-    .filter((p) => stripPy(p))
+    .filter((p) => p.trim())
     .map((p) => slugifyName(p));
   const feuille = parts.at(-1);
   if (feuille === undefined || !(await estDossier(store))) return null;
@@ -908,15 +911,10 @@ export async function findUserSkillDir(userSkillsDir: string, ident: unknown): P
     feuille === "" ? [store, ...(await rglob(store, () => true))] : await rglob(store, (n) => n === feuille);
   const candidats: string[] = [];
   for (const d of trouves) {
-    if (
-      feuille === "" &&
-      d !== store &&
-      !(await lstat(d).then(
-        (x) => x.isDirectory(),
-        () => false,
-      ))
-    )
-      continue;
+    if (feuille === "" && d !== store) {
+      const info = await bestEffort("[skills] lstat", () => lstat(d), isMissing);
+      if (!(info?.isDirectory() ?? false)) continue;
+    }
     if ((await estDossier(d)) && (await estFichier(pyJoin(d, "SKILL.md")))) candidats.push(d);
   }
   candidats.sort(comparerChemins);
@@ -930,7 +928,7 @@ export async function findUserSkillDir(userSkillsDir: string, ident: unknown): P
 }
 
 /** Plafond d'un fichier groupé ajouté par `skill_add_file`. */
-export const SKILL_FILE_MAX_BYTES = entierPy(process.env["SKILL_FILE_MAX_BYTES"] ?? String(256 * 1024));
+export const SKILL_FILE_MAX_BYTES = envInt(process.env, "SKILL_FILE_MAX_BYTES") ?? 256 * 1024;
 
 /** Écrit un fichier groupé (script, référence…) dans un skill perso existant, au format dossier. */
 export async function addUserSkillFile(
@@ -939,9 +937,9 @@ export async function addUserSkillFile(
   relpath: string,
   content: string,
 ): Promise<string> {
-  const rel = stripJeu(stripPy((relpath || "").replaceAll("\\", "/")), "/", true);
+  const rel = trimStartChars((relpath || "").replaceAll("\\", "/").trim(), "/");
   const parts = rel.split("/").filter((p) => p);
-  if (parts.length === 0 || longueurPy(rel) > 300 || parts.some((p) => p.startsWith(".")))
+  if (parts.length === 0 || rel.length > 300 || parts.some((p) => p.startsWith(".")))
     throw new SkillSaveError(
       "chemin invalide : relatif au dossier du skill (ex. scripts/run.sh), sans '..' ni segments cachés",
       "invalid path: relative to the skill folder (e.g. scripts/run.sh), without '..' or hidden segments",
@@ -968,9 +966,9 @@ export async function addUserSkillFile(
         `personal skill « ${name} » not found in folder format: create it first with skill_save`,
       );
     const c = pyJoin(d, rel);
-    if (!resoudre(c).startsWith(`${resoudre(d)}/`))
+    if (!realpathPy(c).startsWith(`${realpathPy(d)}/`))
       throw new SkillSaveError("chemin hors du dossier du skill", "path outside the skill folder");
-    await mkdir(parentDe(c), { recursive: true });
+    await mkdir(pyParent(c), { recursive: true });
     await writeFile(c, donnees);
     return c;
   });
@@ -980,22 +978,17 @@ export async function addUserSkillFile(
 
 // ── Paquets .zip ─────────────────────────────────────────────────────────
 
-export const SKILL_ZIP_MAX_BYTES = entierPy(process.env["SKILL_ZIP_MAX_BYTES"] ?? String(25 * 1024 * 1024));
-export const SKILL_ZIP_MAX_UNCOMPRESSED = entierPy(
-  process.env["SKILL_ZIP_MAX_UNCOMPRESSED"] ?? String(25 * 1024 * 1024),
-);
-export const SKILL_ZIP_MAX_FILES = entierPy(process.env["SKILL_ZIP_MAX_FILES"] ?? "500");
+export const SKILL_ZIP_MAX_BYTES = envInt(process.env, "SKILL_ZIP_MAX_BYTES") ?? 25 * 1024 * 1024;
+export const SKILL_ZIP_MAX_UNCOMPRESSED =
+  envInt(process.env, "SKILL_ZIP_MAX_UNCOMPRESSED") ?? 25 * 1024 * 1024;
+export const SKILL_ZIP_MAX_FILES = envInt(process.env, "SKILL_ZIP_MAX_FILES") ?? 500;
 
 const UTF8_REMPLACEMENT = new TextDecoder("utf-8", { ignoreBOM: true });
 
 /** Slug du `name:` d'un SKILL.md (`""` si illisible) : nomme le dossier d'un import « en vrac ». */
 export function slugFromSkillMd(octets: Uint8Array): string {
-  try {
-    const [fm] = splitFrontmatter(UTF8_REMPLACEMENT.decode(octets));
-    return slugifyName(prefixePy(strFrontmatter(ou(fm.get("name"), "")), MAX_NAME_LEN));
-  } catch {
-    return "";
-  }
+  const [fm] = splitFrontmatter(UTF8_REMPLACEMENT.decode(octets));
+  return slugifyName(cutName(strFrontmatter(ou(fm.get("name"), ""))));
 }
 
 /** Zippe un skill au layout `<name>/…` ; un legacy part en `<name>/SKILL.md`. */
@@ -1045,7 +1038,7 @@ function membresSurs(zf: ArchiveZip, maxFichiers: number, maxDecompresse: number
   const membres: [string, MembreZip][] = [];
   for (const i of infos) {
     const arc = i.nom.replaceAll("\\", "/");
-    if (arc.includes("\0")) throw new SkillSaveError(`chemin d'archive invalide : ${reprPy(arc)}`);
+    if (arc.includes("\0")) throw new SkillSaveError(`chemin d'archive invalide : ${JSON.stringify(arc)}`);
     const absolu = arc.startsWith("/");
     const parts = arc.split("/").filter((p) => p !== "" && p !== ".");
     if (parts.length === 0 && !absolu) continue;
@@ -1074,7 +1067,7 @@ export async function installSkillZip(
   if (octets.length === 0) throw new SkillSaveError("fichier .zip vide");
   if (octets.length > SKILL_ZIP_MAX_BYTES)
     throw new SkillSaveError(
-      `archive trop volumineuse (${fixePy(octets.length / 1048576, 1)} Mo > ${fixePy(SKILL_ZIP_MAX_BYTES / 1048576, 0)} Mo)`,
+      `archive trop volumineuse (${fixedText(octets.length / 1048576, 1)} Mo > ${fixedText(SKILL_ZIP_MAX_BYTES / 1048576, 0)} Mo)`,
     );
   let zf: ArchiveZip;
   try {
@@ -1088,7 +1081,7 @@ export async function installSkillZip(
   if (!membres.some(([arc]) => arc === "SKILL.md" || arc.endsWith("/SKILL.md"))) {
     const remappes = membres.map(([arc, info]): [string, MembreZip] => {
       const parts = arc.split("/");
-      if (lowerPy(parts.at(-1) ?? "") === "skill.md") parts[parts.length - 1] = "SKILL.md";
+      if ((parts.at(-1) ?? "").toLowerCase() === "skill.md") parts[parts.length - 1] = "SKILL.md";
       return [parts.join("/"), info];
     });
     if (new Set(remappes.map(([a]) => a)).size !== remappes.length)
@@ -1122,14 +1115,14 @@ export async function installSkillZip(
     dossiersSkills.some((d) => arc === `${d}/SKILL.md` || arc.startsWith(`${d}/`)),
   );
   const racine = pyPath(destRoot);
-  const racineReelle = resoudre(racine);
+  const racineReelle = realpathPy(racine);
   await verrouEcriture.avec(async () => {
     const cibles: [string, string][] = [];
     for (const r of [...new Set(dossiersSkills.map((d) => d.split("/")[0] ?? ""))].sort(
       comparePointsDeCode,
     )) {
-      const cible = resoudre(pyJoin(racine, r));
-      if (parentDe(cible) !== racineReelle)
+      const cible = realpathPy(pyJoin(racine, r));
+      if (pyParent(cible) !== racineReelle)
         throw new SkillSaveError(`dossier de skill invalide : ${r} (chemin résolu hors de la bibliothèque)`);
       cibles.push([r, cible]);
     }
@@ -1142,26 +1135,35 @@ export async function installSkillZip(
     try {
       for (const [, c] of cibles)
         if (presentes.has(c)) {
-          const bak = pyJoin(parentDe(c), `.${nomDe(c)}.bak-${randomBytes(4).toString("hex")}`);
+          const bak = pyJoin(pyParent(c), `.${nomDe(c)}.bak-${randomBytes(4).toString("hex")}`);
           await rename(c, bak);
           miseDeCote.push([c, bak]);
         }
       for (const [arc, info] of garder) {
-        const sortie = resoudre(pyJoin(racine, arc));
+        const sortie = realpathPy(pyJoin(racine, arc));
         if (!estSous(sortie, racine)) throw new SkillSaveError(`chemin d'extraction hors cible : ${arc}`);
-        await mkdir(parentDe(sortie), { recursive: true });
+        await mkdir(pyParent(sortie), { recursive: true });
         await writeFile(sortie, zf.lire(info));
       }
     } catch (e) {
       const deCote = new Set(miseDeCote.map(([c]) => c));
       for (const [, c] of cibles)
-        if (!presentes.has(c) || deCote.has(c)) await rmtree(c, true).catch(() => undefined);
-      for (const [c, bak] of miseDeCote) await rename(bak, c).catch(() => undefined);
+        if (!presentes.has(c) || deCote.has(c))
+          await bestEffort("[skills] install rollback cleanup", () => rmtree(c, true));
+      for (const [c, bak] of miseDeCote) {
+        try {
+          await rename(bak, c);
+        } catch (e2) {
+          log().error(
+            `[skills] install rollback could not restore ${bak} to ${c} (${e2 instanceof Error ? e2.name : "non-error"})`,
+          );
+        }
+      }
       throw e;
     }
     for (const [, bak] of miseDeCote) await rmtree(bak, true);
   });
-  log().info(`installed ${dossiersSkills.length} skill(s) (${source}) → ${reprPy(dossiersSkills)}`);
+  log().info(`installed ${dossiersSkills.length} skill(s) (${source}) → ${JSON.stringify(dossiersSkills)}`);
   invalidateSkillsScanCache();
   return dossiersSkills;
 }

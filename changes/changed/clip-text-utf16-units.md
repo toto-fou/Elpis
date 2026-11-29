@@ -1,0 +1,1 @@
+- Browser tool results and the shared text clip now count and cut in UTF-16 units, never inside a surrogate pair; the "characters omitted" numbers match the cut.

@@ -12,14 +12,14 @@ export const schemaReponseConnecteursPartages = z.object({
 });
 export type ReponseConnecteursPartages = z.infer<typeof schemaReponseConnecteursPartages>;
 
-/** Un connecteur partagé accepte les trois limites de capacité en plus des champs du compte ; une clé vide laisse la clé enregistrée. */
+/** A shared connector takes the three capacity limits besides the account fields; an empty or `null` key keeps the stored key, a `null` text counts as empty. */
 export const schemaCorpsConnecteurPartage = z.object({
   provider_type: z.string(),
-  api_key: z.string().optional(),
-  label: z.string().optional(),
-  base_url: z.string().optional(),
-  default_model: z.string().optional(),
-  models_json: z.string().optional(),
+  api_key: z.string().nullable().optional(),
+  label: z.string().nullable().optional(),
+  base_url: z.string().nullable().optional(),
+  default_model: z.string().nullable().optional(),
+  models_json: z.string().nullable().optional(),
   context_window: z.union([entier, z.string(), z.null()]).optional(),
   max_models: z.union([entier, z.string(), z.null()]).optional(),
   max_concurrency: z.union([entier, z.string(), z.null()]).optional(),

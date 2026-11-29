@@ -22,7 +22,7 @@ import {
   urljoin,
   urlparse,
   urlunparse,
-} from "@elpis/commun";
+} from "@elpis/common";
 import { autoritesTls } from "@elpis/http";
 
 import { agentUtilisateur } from "./ports";

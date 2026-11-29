@@ -31,7 +31,7 @@ jobs:
       # Une seule version du produit : chaque emplacement porte celle du package.json racine.
       - run: npm run bump -- --check
       # Service navigateur : ses propres modules (Express, Playwright), typés et mis en bundle avec le reste.
-      - run: npm ci --prefix browser-service --no-audit --no-fund
+      - run: npm ci --prefix services/browser --no-audit --no-fund
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
       - run: npm run typecheck

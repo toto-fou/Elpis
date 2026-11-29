@@ -1,31 +1,26 @@
 // SPDX-License-Identifier: MIT
-/** packages/config/src/brut.ts — config.json brut (emplacement, lecture tolérante), chemins et coercitions de config.py. */
+/** packages/config/src/brut.ts — raw config.json (location, tolerant read) and the paths of config.py. */
 import { readFileSync, writeSync } from "node:fs";
 
 import {
-  ErreurPython,
+  bestEffort,
+  ErreurDecodage,
+  UnresolvablePathError,
   estDict,
+  isErrno,
+  parseJsonNonFinite,
   existePy,
-  floatPy,
-  getPy,
-  intPy,
-  ouPy,
-  poserCle,
   pyJoin,
   pyJsonLoads,
   pyParent,
   pyPath,
   realpathPy,
-  rstripPy,
-  stripPy,
-  strPy,
-  veritePy,
-} from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+} from "@elpis/common";
+import type { Dict } from "@elpis/common";
 
 export { pyJoin, pyParent, pyPath, realpathPy };
 
-export { estDict, existePy, getPy, ouPy, poserCle, rstripPy };
+export { estDict, existePy };
 export type { Dict };
 
 export type Env = Readonly<Record<string, string | undefined>>;
@@ -42,52 +37,36 @@ export function ecrireTout(fd: number, donnees: Buffer): void {
   while (ecrit < donnees.length) ecrit += writeSync(fd, donnees, ecrit, donnees.length - ecrit);
 }
 
-export function deepGet(d: unknown, chemin: string, defaut: unknown): unknown {
-  let courant = d;
-  for (const partie of chemin.split(".")) {
-    if (!estDict(courant) || !Object.hasOwn(courant, partie)) return defaut;
-    courant = courant[partie];
-  }
-  return courant;
+/** Failures a config read may legitimately hit: filesystem errors, undecodable or invalid files. */
+export function isExpectedReadError(e: unknown): boolean {
+  if (e instanceof ErreurDecodage || e instanceof UnresolvablePathError || e instanceof SyntaxError)
+    return true;
+  return estErreurSysteme(e);
 }
 
-export function asInt(v: unknown, defaut: number): number {
-  try {
-    return intPy(v);
-  } catch {
-    return defaut;
-  }
+/** A missing file or folder: the normal "nothing there yet", traced at debug only. */
+export function isAbsence(e: unknown): boolean {
+  return isErrno(e, "ENOENT") || isErrno(e, "ENOTDIR");
 }
 
-export function asFloat(v: unknown, defaut: number): number {
-  try {
-    return floatPy(v);
-  } catch {
-    return defaut;
-  }
-}
-
-/** `None` et un texte blanc valent « absent » : une variable d'env vide n'écrase pas config.json. */
-export function asStr(v: unknown, defaut: string): string {
-  if (v === null || v === undefined) return defaut;
-  if (typeof v === "string") return stripPy(v) ? v : defaut;
-  return strPy(v);
-}
-
-const ENV_VRAI: ReadonlySet<string> = new Set(["1", "true", "yes", "on"]);
-const ENV_FAUX: ReadonlySet<string> = new Set(["0", "false", "no", "off"]);
-
-/** Interrupteur d'env qui ne fait qu'allumer : 1/true/yes/on. */
-export function envVrai(v: unknown): boolean {
-  return ENV_VRAI.has(stripPy(asStr(v, "")).toLowerCase());
-}
-
-/** Env positionnée (1/true/yes/on ou 0/false/no/off) sinon vérité de Python du défaut (`"false"` est vrai). */
-export function asBool(envVal: unknown, cfgDefaut: unknown): boolean {
-  const s = stripPy(asStr(envVal, "")).toLowerCase();
-  if (ENV_VRAI.has(s)) return true;
-  if (ENV_FAUX.has(s)) return false;
-  return veritePy(cfgDefaut);
+/** `fn()`, or `fallback` when it throws: an expected failure is traced at debug, an unexpected one is warned. */
+export function withFallback<T>(
+  label: string,
+  fn: () => T,
+  fallback: T,
+  expected: (e: unknown) => boolean = isExpectedReadError,
+): T {
+  let done = false;
+  const value = bestEffort(
+    label,
+    () => {
+      const out = fn();
+      done = true;
+      return out;
+    },
+    expected,
+  );
+  return done ? (value as T) : fallback;
 }
 
 /** `_resolve_rel` : absolu gardé tel quel (normalisé, `..` compris), relatif résolu sous la racine. */
@@ -105,14 +84,14 @@ export function resolvePath(p: string, defaut: string, racine: string): string {
 
 const DECODEUR_UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
-/** `open(chemin, encoding="utf-8").read()` : UTF-8 strict (ValueError comme UnicodeDecodeError), BOM gardé, fins de ligne universelles. */
+/** `open(chemin, encoding="utf-8").read()` : UTF-8 strict (`ErreurDecodage` sur un octet invalide), BOM gardé, fins de ligne universelles. */
 export function lireTextePy(chemin: string): string {
   const octets = readFileSync(chemin);
   let texte: string;
   try {
     texte = DECODEUR_UTF8.decode(octets);
   } catch {
-    throw new ErreurPython("ValueError", `'utf-8' codec can't decode ${chemin}: invalid UTF-8`);
+    throw new ErreurDecodage(`'utf-8' codec can't decode ${chemin}: invalid UTF-8`);
   }
   return texte.replace(/\r\n?/g, "\n");
 }
@@ -136,12 +115,15 @@ export function parseJsonPy(texte: string): unknown {
 /** `_read_json_file` : `{}` si le fichier manque, est illisible, n'est pas du JSON ou pas un objet ; un stat refusé lève. */
 export function readJsonFile(chemin: string): Dict {
   if (!existePy(chemin)) return {};
-  try {
-    const donnees = parseJsonPy(lireTextePy(chemin));
-    return estDict(donnees) ? donnees : {};
-  } catch {
-    return {};
-  }
+  return withFallback(
+    "[config] read json file",
+    () => {
+      const donnees = parseJsonNonFinite(lireTextePy(chemin));
+      return estDict(donnees) ? donnees : {};
+    },
+    {},
+    isAbsence,
+  );
 }
 
 /** `APP_CONFIG_PATH` > `<racine>/config.json`. */

@@ -20,8 +20,6 @@ export const schemaWidgetTableauBord = z.object({
     })
     .nullable(),
 });
-export type WidgetTableauBord = z.infer<typeof schemaWidgetTableauBord>;
-
 /** Données d'un widget : valeur et unité (indicateur), séries (graphique) ou lignes (tableau) ; `error` quand le calcul a échoué. */
 export const schemaDonneesWidget = z.looseObject({
   error: z.unknown().optional(),

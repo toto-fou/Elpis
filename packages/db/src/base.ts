@@ -2,7 +2,7 @@
 /** packages/db/src/base.ts — contrat commun des bases : exécution, transactions réentrantes par contexte async, points de sauvegarde. */
 import { AsyncLocalStorage } from "node:async_hooks";
 
-import { ErreurPython, FlottantPy } from "@elpis/commun";
+import { FlottantPy, Utf8EncodeError, warnThrottled } from "@elpis/common";
 
 import type { Dialecte } from "./dialecte";
 import { ErreurProgrammation } from "./erreurs";
@@ -97,15 +97,15 @@ export function verifierScript(script: string): void {
   }
 }
 
-/** Texte à demi-paire isolée : sqlite3 lève UnicodeEncodeError (une ValueError), psycopg une ProgrammingError, au lieu d'écrire U+FFFD. */
-function exigerUtf8(texte: string, postgres: boolean): void {
+/** A text with a lone surrogate is refused for both engines instead of being written as U+FFFD. */
+function exigerUtf8(texte: string): void {
   if (texte.isWellFormed()) return;
   let position = 0;
   for (const c of texte) {
     const code = c.charCodeAt(0);
     if (c.length === 1 && code >= 0xd800 && code <= 0xdfff) {
       const message = `'utf-8' codec can't encode character '\\u${code.toString(16)}' in position ${position}: surrogates not allowed`;
-      throw postgres ? new ErreurProgrammation(message) : new ErreurPython("ValueError", message);
+      throw new Utf8EncodeError(message);
     }
     position++;
   }
@@ -118,7 +118,7 @@ export function adapterParametres(params: Parametres | undefined, postgres: bool
     if (typeof v === "boolean") return postgres ? Number(v) : BigInt(v);
     if (v instanceof FlottantPy) return v.valeur;
     if (typeof v === "string") {
-      exigerUtf8(v, postgres);
+      exigerUtf8(v);
       return postgres && v.includes("\0") ? v.replaceAll("\0", "") : v;
     }
     if (typeof v === "number") return !postgres && Number.isSafeInteger(v) ? BigInt(v) : v;
@@ -257,7 +257,10 @@ export abstract class BaseCommune implements Base {
       (await c.verrou.prendre(this.delaiMs, EN_COURS))();
     } catch (e) {
       c.actif = false;
-      await this.terminer(session, false).catch(() => undefined); // l'erreur d'origine prime sur celle du rollback
+      // l'erreur d'origine prime sur celle du rollback, qui reste tracée
+      await this.terminer(session, false).catch((r: unknown) =>
+        warnThrottled("db: rollback of a failed transaction", r),
+      );
       throw e;
     }
     c.actif = false;
@@ -305,8 +308,9 @@ export abstract class BaseCommune implements Base {
         try {
           await parent.session.executer(`ROLLBACK TO SAVEPOINT ${nom}`, [], "run");
           await parent.session.executer(`RELEASE SAVEPOINT ${nom}`, [], "run");
-        } catch {
+        } catch (r) {
           // l'erreur d'origine prime ; la transaction parente échouera à sa validation
+          warnThrottled("db: rollback to savepoint failed", r);
         }
         throw e;
       }
@@ -321,8 +325,8 @@ function lancerSuites(suites: readonly (() => void)[]): void {
   for (const suite of suites) {
     try {
       suite();
-    } catch {
-      /* déjà validée */
+    } catch (e) {
+      warnThrottled("db: after-commit callback failed (transaction already committed)", e);
     }
   }
 }

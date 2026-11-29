@@ -6,18 +6,18 @@ import { existsSync, rmSync } from "node:fs";
 import Database from "better-sqlite3";
 
 import {
+  bestEffort,
   comparePointsDeCode,
-  floatPy,
-  FlottantPy,
-  formatValeur,
+  decimalFromText,
+  generalText,
   hostname,
-  intPy,
+  integerFromText,
+  percentDecode,
   port,
-  reprPy,
-  stripPy,
-  strPy,
+  trimChars,
+  trimWhiteSpace,
   urlsplit,
-} from "@elpis/commun";
+} from "@elpis/common";
 import { dbPassword } from "@elpis/config";
 import {
   BASELINE_COVERS,
@@ -74,31 +74,6 @@ const SCHEMAS: Readonly<Record<string, string>> = {
   pg: "postgres",
 };
 
-/** `urllib.parse.unquote` : `%XX` relus en UTF-8, séquences invalides remplacées. */
-export function unquotePy(s: string): string {
-  if (!s.includes("%")) return s;
-  const octets: number[] = [];
-  const morceaux: string[] = [];
-  const vider = (): void => {
-    if (octets.length) morceaux.push(Buffer.from(octets).toString("utf8"));
-    octets.length = 0;
-  };
-  for (let i = 0; i < s.length;) {
-    const m = /^%([0-9A-Fa-f]{2})/u.exec(s.slice(i, i + 3));
-    if (m) {
-      octets.push(parseInt(m[1] as string, 16));
-      i += 3;
-      continue;
-    }
-    vider();
-    const c = String.fromCodePoint(s.codePointAt(i) ?? 0);
-    morceaux.push(c);
-    i += c.length;
-  }
-  vider();
-  return morceaux.join("");
-}
-
 function infoUtilisateur(netloc: string): [string | null, string | null] {
   const at = netloc.lastIndexOf("@");
   if (at < 0) return [null, null];
@@ -115,15 +90,15 @@ function valeursRequete(query: string, cle: string): string[] {
     if (egal < 0) continue;
     const valeur = paire.slice(egal + 1);
     if (!valeur) continue;
-    if (unquotePy(paire.slice(0, egal).replaceAll("+", " ")) === cle)
-      out.push(unquotePy(valeur.replaceAll("+", " ")));
+    if (percentDecode(paire.slice(0, egal).replaceAll("+", " ")) === cle)
+      out.push(percentDecode(valeur.replaceAll("+", " ")));
   }
   return out;
 }
 
 /** `parse_target` : `sqlite:/chemin` ou `postgres://user@hôte:port/base?tls=…` ; le mot de passe se passe à part. */
 export function parseTarget(texte: string | null, password?: string): Cible {
-  const t = stripPy(texte ?? "");
+  const t = (texte ?? "").trim();
   if (t.startsWith("sqlite:")) {
     let chemin = t.slice("sqlite:".length);
     if (chemin.startsWith("//")) chemin = chemin.slice(2);
@@ -133,16 +108,16 @@ export function parseTarget(texte: string | null, password?: string): Cible {
   const u = urlsplit(t);
   const backend = SCHEMAS[u.scheme.toLowerCase()];
   const hote = hostname(u);
-  if (backend === undefined || !hote || !stripPy(u.path, "/"))
-    throw new RangeError(`cible illisible : ${reprPy(t)} (attendu sqlite:/… ou postgres://…)`);
+  if (backend === undefined || !hote || !trimChars(u.path, "/"))
+    throw new RangeError(`cible illisible : ${JSON.stringify(t)} (attendu sqlite:/… ou postgres://…)`);
   const [utilisateur, motDePasse] = infoUtilisateur(u.netloc);
   return {
     backend,
     host: hote,
     port: port(u) || 5432,
-    name: unquotePy(stripPy(u.path, "/")),
-    user: unquotePy(utilisateur || "elpis"),
-    password: password !== undefined ? password : unquotePy(motDePasse || ""),
+    name: percentDecode(trimChars(u.path, "/")),
+    user: percentDecode(utilisateur || "elpis"),
+    password: password !== undefined ? password : percentDecode(motDePasse || ""),
     tls: valeursRequete(u.query, "tls")[0] ?? "off",
     timeout: 60.0,
     schema: null,
@@ -160,7 +135,7 @@ export function connecter(cible: Cible): Base {
     return ouvrirBase({ backend: "sqlite", path: (cible as CibleSqlite).path, lockTimeoutMs: 30_000 });
   }
   const c = cible as CibleServeur;
-  if (c.backend !== "postgres") throw new Error(`moteur serveur inconnu : ${reprPy(c.backend)}`);
+  if (c.backend !== "postgres") throw new Error(`moteur serveur inconnu : ${JSON.stringify(c.backend)}`);
   return ouvrirBase({
     backend: "postgres",
     host: c.host,
@@ -177,11 +152,7 @@ export function connecter(cible: Cible): Base {
 }
 
 async function fermer(b: Base | null): Promise<void> {
-  try {
-    await b?.fermer();
-  } catch {
-    // connexion déjà perdue
-  }
+  await bestEffort("[transfer] close connection", async () => b?.fermer());
 }
 
 export async function serverVersion(x: Executeur): Promise<string> {
@@ -195,7 +166,7 @@ export async function serverVersion(x: Executeur): Promise<string> {
 }
 
 async function compter(x: Executeur, table: string): Promise<number> {
-  return intPy((await x.valeurs(`SELECT COUNT(*) FROM ${q(table)}`))[0]?.[0] ?? 0);
+  return cellInteger((await x.valeurs(`SELECT COUNT(*) FROM ${q(table)}`))[0]?.[0]);
 }
 
 export function orderKey(t: Table): string[] {
@@ -218,11 +189,18 @@ export function colKind(t: Table, nom: string, d: Dialecte): "int" | "real" | "t
 
 export class ErreurCoercition extends Error {}
 
-/** Texte `str(v)` d'une valeur relue en base : octets décodés, flottant JS entier écrit comme un entier. */
+/** An integer cell of a count or a maximum: `null` and absent are 0, a number or bigint is itself, anything else raises (a migration never counts an unreadable cell as 0). */
+function cellInteger(v: unknown): number {
+  if (v === null || v === undefined) return 0;
+  if ((typeof v === "number" && Number.isFinite(v)) || typeof v === "bigint") return Number(v);
+  throw new ErreurCoercition("entier attendu");
+}
+
+/** Text of a cell read back from the database: bytes decoded, numbers as digits. */
 function textePy(v: unknown): string {
   if (v instanceof Uint8Array) return Buffer.from(v).toString("utf8");
   if (typeof v === "string") return v;
-  return strPy(v);
+  return String(v);
 }
 
 /** `_coerce` : valeur source vers le type de la colonne cible ; une valeur inconvertible lève (ligne rejetée). */
@@ -233,22 +211,21 @@ export function coerce(v: unknown, kind: "int" | "real" | "text"): Valeur {
       if (typeof v === "boolean") return v ? 1 : 0;
       if (typeof v === "bigint") return v;
       if (typeof v === "number" && Number.isInteger(v)) return v;
-      if (v instanceof Uint8Array) throw new ErreurCoercition(`entier attendu : ${reprPy(textePy(v))}`);
-      const s = stripPy(textePy(v));
-      try {
-        return intPy(s);
-      } catch {
-        const f = floatPy(s);
-        if (!Number.isInteger(f)) throw new ErreurCoercition(`entier attendu : ${reprPy(v)}`);
-        return f;
-      }
+      if (v instanceof Uint8Array)
+        throw new ErreurCoercition(`entier attendu : ${JSON.stringify(textePy(v))}`);
+      const s = trimWhiteSpace(textePy(v));
+      const n = integerFromText(s) ?? decimalFromText(s);
+      if (n === undefined || !Number.isInteger(n))
+        throw new ErreurCoercition(`entier attendu : ${JSON.stringify(v)}`);
+      return n;
     }
     if (kind === "real") {
-      if (typeof v === "number") return new FlottantPy(v) as unknown as Valeur;
-      if (typeof v === "bigint") return new FlottantPy(Number(v)) as unknown as Valeur;
-      if (v instanceof FlottantPy) return new FlottantPy(v.valeur) as unknown as Valeur;
-      if (v instanceof Uint8Array) throw new ErreurCoercition(`réel attendu : ${reprPy(textePy(v))}`);
-      return new FlottantPy(floatPy(stripPy(textePy(v)))) as unknown as Valeur;
+      if (typeof v === "number") return v;
+      if (typeof v === "bigint") return Number(v);
+      if (v instanceof Uint8Array) throw new ErreurCoercition(`réel attendu : ${JSON.stringify(textePy(v))}`);
+      const f = decimalFromText(trimWhiteSpace(textePy(v)));
+      if (f === undefined) throw new ErreurCoercition(`réel attendu : ${JSON.stringify(textePy(v))}`);
+      return f;
     }
     return textePy(v);
   } catch (e) {
@@ -260,10 +237,9 @@ export function coerce(v: unknown, kind: "int" | "real" | "text"): Valeur {
 /** `_norm` : forme comparable d'une valeur quel que soit le moteur qui la rend. */
 export function norm(v: unknown): string {
   if (v === null || v === undefined) return "∅";
-  if (v instanceof FlottantPy) return norm(v.valeur);
   if (typeof v === "number") {
     if (Number.isInteger(v)) return BigInt(v).toString();
-    return formatValeur(new FlottantPy(v), ".9g");
+    return generalText(v, 9);
   }
   if (v instanceof Uint8Array) return Buffer.from(v).toString("utf8");
   if (typeof v === "boolean") return v ? "True" : "False";
@@ -284,7 +260,6 @@ function cleTuple(valeurs: readonly unknown[]): string {
   return JSON.stringify(
     valeurs.map((v) => {
       if (v === null || v === undefined) return ["z"];
-      if (v instanceof FlottantPy) return ["n", String(v.valeur)];
       if (typeof v === "number" || typeof v === "bigint") return ["n", String(v)];
       if (typeof v === "boolean") return ["n", v ? "1" : "0"];
       if (v instanceof Uint8Array) return ["b", Buffer.from(v).toString("hex")];
@@ -369,11 +344,11 @@ async function viderCible(dst: Base, rapport: Dict, journal?: Journal): Promise<
       const noms = await tableNames(dst);
       if (!noms.length) break;
       for (const nom of noms) {
-        try {
-          await dst.run(`DROP TABLE IF EXISTS ${q(nom)}${dst.dialecte === "postgres" ? " CASCADE" : ""}`);
-        } catch {
-          // passe suivante (tables internes du plein texte SQLite)
-        }
+        await bestEffort(
+          `[transfer] drop table ${nom}`,
+          () => dst.run(`DROP TABLE IF EXISTS ${q(nom)}${dst.dialecte === "postgres" ? " CASCADE" : ""}`),
+          () => dst.dialecte === "sqlite",
+        );
       }
     }
     reste = await tableNames(dst);
@@ -410,7 +385,7 @@ async function recalerIdentite(dst: Base, t: Table): Promise<void> {
   const id = t.cols.find((c) => c.type === "id");
   if (!id || dst.dialecte !== "postgres") return;
   const haut = (await dst.valeurs(`SELECT MAX(${q(id.name)}) FROM ${q(t.name)}`))[0]?.[0];
-  const suivant = intPy(haut ?? 0) + 1;
+  const suivant = cellInteger(haut) + 1;
   await dst.valeurs(`SELECT setval(pg_get_serial_sequence(?, ?), ${suivant}, false)`, [q(t.name), id.name]);
 }
 
@@ -584,7 +559,7 @@ async function copier(
     for (const n of tampon) {
       await x.run(
         "INSERT INTO schema_migrations(name, applied_at) VALUES(?, ?) ON CONFLICT(name) DO NOTHING",
-        [n, new FlottantPy(Date.now() / 1000) as unknown as Valeur],
+        [n, Date.now() / 1000],
       );
     }
   });

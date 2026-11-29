@@ -1,0 +1,1 @@
+- The database schema now lives in one file per domain (`packages/db/src/schema/`), so adding a column edits a single table file.

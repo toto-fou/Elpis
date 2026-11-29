@@ -1,0 +1,23 @@
+{
+  "name": "mcp-browser-service",
+  "version": "0.2.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Elpis browser service: Playwright server run inside each sandbox",
+  "main": "dist/main.mjs",
+  "type": "module",
+  "scripts": {
+    "build": "tsx scripts/construire.ts",
+    "start": "node dist/main.mjs",
+    "test": "node --test 'test/**/*.test.ts'"
+  },
+  "dependencies": {
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.5",
+    "playwright": "^1.65.1",
+    "uuid": "^14.0.3"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

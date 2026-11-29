@@ -2,20 +2,27 @@
 /** apps/core/src/executions/chronologie.ts — chronologie d'une exécution (tours LLM, appels d'outils, exécutions filles) et export aux secrets masqués (port de shared_infra/observability/runs_timeline.py). */
 import {
   BLANC_PY,
+  bestEffort,
   estDict,
-  FlottantPy,
   motifPy,
-  prefixePy,
   pyJsonDumps,
-  pyJsonLoads,
-  strPy,
-  versFlottantPy,
-} from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
-import type { Executeur, Valeur } from "@elpis/db";
+  readEach,
+  readOne,
+  safeSlice,
+} from "@elpis/common";
+import type { Dict } from "@elpis/common";
+import type { Executeur } from "@elpis/db";
 
-import { getChat } from "../chats/stockage";
-import { getRun, lignePy } from "./registre";
+import { getChat } from "../chat/stockage";
+import { getRun, numberColumns } from "./registre";
+import {
+  historyEntrySchema,
+  readToolCalls,
+  runViewSchema,
+  toolTimesSchema,
+  usageTimesSchema,
+} from "./run-schema";
+import type { RunView } from "./run-schema";
 
 const PROFONDEUR_MAX = 4;
 const ENFANTS_MAX = 200;
@@ -37,18 +44,17 @@ const CLES_PRINCIPALES = [
   "target",
 ] as const;
 
-const nombre = (v: unknown): number => (v instanceof FlottantPy ? v.valeur : Number(v ?? 0) || 0);
-
-/** L'exécution existe et appartient au compte (ou l'appelant est admin) : l'identifiant seul ne suffit jamais. */
-export function runAccessible(run: Dict | null, userId: number, isAdmin = false): boolean {
-  if (!run) return false;
-  return (
-    isAdmin || (run["user_id"] !== null && run["user_id"] !== undefined && Number(run["user_id"]) === userId)
-  );
+/** The columns of a run row the code reads; `null` (traced) when the row does not read. */
+function viewOf(run: Dict): RunView | null {
+  return readOne(runViewSchema, run, "[executions] run row");
 }
 
-async function lignes(x: Executeur, table: string, sql: string, params: Valeur[]): Promise<Dict[]> {
-  return (await x.all(sql, params)).map((r) => lignePy(table, r));
+/** The run exists and belongs to the account (or the caller is an admin): the identifier alone never suffices. */
+export function runAccessible(run: Dict | null, userId: number, isAdmin = false): boolean {
+  if (run === null) return false;
+  if (isAdmin) return true;
+  const view = viewOf(run);
+  return view !== null && view.user_id !== null && view.user_id === userId;
 }
 
 /** `_enfants` : exécutions filles, récursives jusqu'à `PROFONDEUR_MAX`. */
@@ -62,47 +68,49 @@ export async function enfants(x: Executeur, runId: string, profondeur = 0): Prom
   for (const r of ids) {
     const d = await getRun(x, r.id);
     if (d !== null) {
-      d["children"] = await enfants(x, String(d["id"]), profondeur + 1);
+      d["children"] = await enfants(x, r.id, profondeur + 1);
       rendu.push(d);
     }
   }
   return rendu;
 }
 
+/** Tool calls and results come from the chat history, decoded with float wrappers and long integers: shown with the serializer paired with that decoder. */
 const jsonPy = (v: unknown): string => pyJsonDumps(v, { ensureAscii: false });
 
 /** `_argument_principal` : l'argument qui résume l'appel (commande, chemin, requête…), tronqué. */
 export function argumentPrincipal(argumentsBruts: unknown): string {
-  let args: unknown;
-  try {
-    args = typeof argumentsBruts === "string" ? pyJsonLoads(argumentsBruts) : argumentsBruts;
-  } catch {
-    return prefixePy(String(argumentsBruts), ARGUMENT_MAX);
+  if (argumentsBruts === null || argumentsBruts === undefined) return "";
+  const args = bestEffort(
+    "[executions] parse tool arguments",
+    () => (typeof argumentsBruts === "string" ? (JSON.parse(argumentsBruts) as unknown) : argumentsBruts),
+    (e) => e instanceof SyntaxError,
+  );
+  if (args === undefined) return safeSlice(String(argumentsBruts), 0, ARGUMENT_MAX);
+  if (!estDict(args)) {
+    if (args === null) return "";
+    return safeSlice(typeof args === "string" ? args : jsonPy(args), 0, ARGUMENT_MAX);
   }
-  if (!estDict(args)) return prefixePy(strPy(args), ARGUMENT_MAX);
   for (const cle of CLES_PRINCIPALES) {
     const v = args[cle];
     if (v === null || v === undefined || v === "" || (Array.isArray(v) && v.length === 0)) continue;
-    return prefixePy(`${cle}: ` + (typeof v === "string" ? v : jsonPy(v)), ARGUMENT_MAX);
+    return safeSlice(`${cle}: ` + (typeof v === "string" ? v : jsonPy(v)), 0, ARGUMENT_MAX);
   }
-  return prefixePy(jsonPy(args), ARGUMENT_MAX);
+  return safeSlice(jsonPy(args), 0, ARGUMENT_MAX);
 }
 
-/** `_appels_du_message` : `{call_id: {name, argument, result}}` d'après la `tool_history` du message qui porte `runId`. */
+/** `_appels_du_message`: `{call_id: {name, argument, result}}` from the `tool_history` of the message that carries `runId`; an entry that does not read is skipped. */
 async function appelsDuMessage(
   x: Executeur,
-  userId: unknown,
-  chatId: unknown,
+  userId: number,
+  chatId: string,
   runId: string,
 ): Promise<Map<string, Dict>> {
   const rendu = new Map<string, Dict>();
   if (!chatId) return rendu;
-  let chat: Dict;
-  try {
-    chat = (await getChat(x, Math.trunc(Number(userId)), strPy(chatId))) ?? {};
-  } catch {
-    return rendu;
-  }
+  const lu = await bestEffort("[executions] read chat for timeline", () => getChat(x, userId, chatId));
+  if (lu === undefined) return rendu;
+  const chat: Dict = lu ?? {};
   const entree = (id: string): Dict => {
     let d = rendu.get(id);
     if (d === undefined) rendu.set(id, (d = {}));
@@ -112,72 +120,84 @@ async function appelsDuMessage(
     if (!estDict(m)) continue;
     const runIds = m["run_ids"];
     if (!(Array.isArray(runIds) ? runIds : []).includes(runId)) continue;
-    for (const h of Array.isArray(m["tool_history"]) ? m["tool_history"] : []) {
-      if (!estDict(h)) continue;
-      if (h["role"] === "assistant") {
-        for (const tc of Array.isArray(h["tool_calls"]) ? h["tool_calls"] : []) {
-          if (!estDict(tc) || !tc["id"]) continue;
-          const fn = estDict(tc["function"]) ? tc["function"] : {};
-          Object.assign(entree(strPy(tc["id"])), {
-            name: strPy(fn["name"] || ""),
-            argument: argumentPrincipal(fn["arguments"]),
+    const history: unknown[] = Array.isArray(m["tool_history"]) ? m["tool_history"] : [];
+    for (const h of readEach(historyEntrySchema, history, "[executions] timeline history entry")) {
+      if (h.role === "assistant") {
+        for (const tc of readToolCalls(h.tool_calls ?? [])) {
+          if (!tc.id) continue;
+          Object.assign(entree(tc.id), {
+            name: tc.function?.name || "",
+            argument: argumentPrincipal(tc.function?.arguments),
           });
         }
-      } else if (h["role"] === "tool" && h["tool_call_id"]) {
-        const contenu = h["content"];
-        const texte = typeof contenu === "string" ? contenu : jsonPy(contenu);
-        entree(strPy(h["tool_call_id"]))["result"] = prefixePy(texte || "", RESULTAT_MAX);
+      } else if (h.role === "tool" && h.tool_call_id) {
+        const texte = typeof h.content === "string" ? h.content : jsonPy(h.content);
+        entree(h.tool_call_id)["result"] = safeSlice(texte || "", 0, RESULTAT_MAX);
       }
     }
   }
   return rendu;
 }
 
-/** `timeline` : événements triés par instant (tours LLM, appels d'outils, filles), puis les exécutions filles. */
+/** `timeline`: events sorted by instant (LLM turns, tool calls, children), then the child runs; a row that does not read is skipped. */
 export async function timeline(x: Executeur, run: Dict): Promise<Dict> {
-  const rid = strPy(run["id"]);
-  const evenements: Dict[] = [];
-  for (const u of await lignes(
-    x,
-    "usage_events",
-    "SELECT ts, source, model, connector, input_tokens, output_tokens, cache_read_tokens, cache_creation_tokens, thinking_tokens, tool_tokens, duration_ms, iterations, status, error_kind FROM usage_events WHERE run_id = ? ORDER BY ts LIMIT ?",
-    [rid, EVENEMENTS_MAX],
-  )) {
-    const debut = nombre(u["ts"]) - Math.trunc(nombre(u["duration_ms"])) / 1000.0;
-    evenements.push({ type: "llm", at: versFlottantPy(debut), ...u });
-  }
-  const appels = await appelsDuMessage(x, run["user_id"] || 0, run["chat_id"] || "", rid);
-  for (const t of await lignes(
-    x,
-    "tool_call_metrics",
-    "SELECT call_id, started_at, ts, tool_name, category, status, duration_ms, exit_code, args_bytes, result_bytes, error_short FROM tool_call_metrics WHERE run_id = ? ORDER BY ts LIMIT ?",
-    [rid, EVENEMENTS_MAX],
-  )) {
-    const debut = nombre(t["started_at"]) || nombre(t["ts"]) - Math.trunc(nombre(t["duration_ms"])) / 1000.0;
-    const detail = appels.get(strPy(t["call_id"] || "")) ?? {};
+  const view = viewOf(run);
+  if (view === null) throw new Error("run row unreadable");
+  const rid = view.id;
+  const evenements: { at: number; event: Dict }[] = [];
+  const llmSql =
+    "SELECT ts, source, model, connector, input_tokens, output_tokens, cache_read_tokens, cache_creation_tokens, thinking_tokens, tool_tokens, duration_ms, iterations, status, error_kind FROM usage_events WHERE run_id = ? ORDER BY ts LIMIT ?";
+  for (const u of (await x.all(llmSql, [rid, EVENEMENTS_MAX])).map(numberColumns)) {
+    const t = readOne(usageTimesSchema, u, "[executions] usage row");
+    if (t === null) continue;
+    const debut = t.ts - Math.trunc(t.duration_ms) / 1000.0;
     evenements.push({
-      type: "tool",
-      at: versFlottantPy(debut),
-      ...t,
-      argument: detail["argument"] ?? "",
-      result: detail["result"] ?? "",
+      at: debut,
+      event: { type: "llm", at: debut, ...u },
+    });
+  }
+  const appels =
+    view.user_id === null
+      ? new Map<string, Dict>()
+      : await appelsDuMessage(x, view.user_id, view.chat_id ?? "", rid);
+  const toolSql =
+    "SELECT call_id, started_at, ts, tool_name, category, status, duration_ms, exit_code, args_bytes, result_bytes, error_short FROM tool_call_metrics WHERE run_id = ? ORDER BY ts LIMIT ?";
+  for (const r of (await x.all(toolSql, [rid, EVENEMENTS_MAX])).map(numberColumns)) {
+    const t = readOne(toolTimesSchema, r, "[executions] tool call row");
+    if (t === null) continue;
+    const debut = t.started_at || t.ts - Math.trunc(t.duration_ms) / 1000.0;
+    const detail = appels.get(t.call_id || "") ?? {};
+    evenements.push({
+      at: debut,
+      event: {
+        type: "tool",
+        at: debut,
+        ...r,
+        argument: detail["argument"] ?? "",
+        result: detail["result"] ?? "",
+      },
     });
   }
   const filles = await enfants(x, rid);
   for (const e of filles) {
-    const debut = nombre(e["started_at"]);
-    const fin = nombre(e["ended_at"]) || debut;
+    const child = viewOf(e);
+    if (child === null) continue;
+    const debut = child.started_at;
+    const fin = child.ended_at || debut;
     evenements.push({
-      type: "child",
-      at: versFlottantPy(debut),
-      run_id: e["id"],
-      kind: e["kind"] ?? null,
-      status: e["status"] ?? null,
-      duration_ms: Math.trunc((fin - debut) * 1000),
+      at: debut,
+      event: {
+        type: "child",
+        at: debut,
+        run_id: child.id,
+        kind: child.kind,
+        status: child.status,
+        duration_ms: Math.trunc((fin - debut) * 1000),
+      },
     });
   }
-  evenements.sort((a, b) => nombre(a["at"]) - nombre(b["at"]));
-  return { run, events: evenements, children: filles };
+  evenements.sort((a, b) => a.at - b.at);
+  return { run, events: evenements.map((e) => e.event), children: filles };
 }
 
 // ── Export : secrets masqués ────────────────────────────────────────────────

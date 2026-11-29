@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/profils.ts — profil de chaque type de moteur déclaré (llama.cpp, vLLM, SGLang, générique) : adresses, capacités, métriques, drapeaux de lancement, dialecte ; aucune détection, le type déclaré fait foi. */
 import { typeMoteurLlama } from "@elpis/config";
-
-import { estDict } from "../python";
-import { getPy } from "./dict-py";
+import { estDict } from "@elpis/common";
 
 export type TypeMoteur = "llamacpp" | "vllm" | "sglang" | "generic";
 
@@ -420,7 +418,7 @@ export function aDialecteEtendu(providerType: string | null | undefined): boolea
 export function texteReflexion(d: unknown): string {
   if (!estDict(d)) return "";
   for (const cle of CHAMPS_REFLEXION) {
-    const v = getPy(d, cle);
+    const v = Object.hasOwn(d, cle) ? d[cle] : undefined;
     if (typeof v === "string" && v) return v;
   }
   return "";

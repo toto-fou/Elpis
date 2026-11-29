@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/browser/appel.ts — appel d'un outil pw_* : compte, refus d'une session d'autrui ou, pour un sous-agent, d'une session ouverte pour un secret qui exclut les sous-agents, client du service au propriétaire du compte, mémoire AX de la base de l'hôte. */
-import { estDict, intPy, lowerPy, nomTypePy, strPy, veritePy } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { estDict, intPy, nomTypePy, strPy, veritePy } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import {
   ClientNavigateur,
@@ -11,11 +11,11 @@ import {
   pwOwnerEnfant,
   rappelOnglet,
   refusSessionDAutrui,
-} from "@elpis/navigateur";
-import { getUsername, readMetaField } from "@elpis/outils-mcp";
-import type { ContexteAppel } from "@elpis/outils-mcp";
-import { current, lireSousAgent } from "@elpis/securite";
-import type { SousAgentHote } from "@elpis/securite";
+} from "@elpis/browser";
+import { getUsername, readMetaField } from "@elpis/mcp-tools";
+import type { ContexteAppel } from "@elpis/mcp-tools";
+import { current, lireSousAgent } from "@elpis/security";
+import type { SousAgentHote } from "@elpis/security";
 
 import type { Journal } from "../../journal";
 import { bacDuCompteOutil } from "../espace";
@@ -60,14 +60,14 @@ export function proprietaireDe(
 export async function ouvrirAppel(
   ctx: ContexteAppel,
   s: ServicesBrowser,
-  sessionId: unknown,
+  sessionId: string | null,
 ): Promise<{ refus: Dict } | { refus: null; appel: Appel }> {
   const username = getUsername(ctx);
   const refus = await refusSessionDAutrui(sessionId, username);
   if (refus !== null) return { refus };
   const sa = sousAgentDe(ctx);
   const { owner, portee } = proprietaireDe(username, sa);
-  const lien = sa !== null && typeof sessionId === "string" ? liaison(owner, sessionId) : undefined;
+  const lien = sa !== null && sessionId !== null ? liaison(owner, sessionId) : undefined;
   if (lien !== undefined && !lien.sousAgents)
     return {
       refus: refusSecret(
@@ -107,7 +107,8 @@ export async function refusUrlAppel(appel: Appel, url: unknown): Promise<Dict | 
   let u: URL | null;
   try {
     u = new URL(texte);
-  } catch {
+  } catch (e) {
+    if (!(e instanceof TypeError)) throw e;
     u = null;
   }
   const refus = (motif: string): Dict =>
@@ -136,8 +137,8 @@ export function entierEnv(nom: string, defaut: string): number {
 }
 
 /** Entier validé borné à [bas, haut] (`max(bas, min(int(v), haut))`). */
-export function borne(v: unknown, bas: number, haut: number): number {
-  return Math.max(bas, Math.min(Number(v), haut));
+export function borne(v: number, bas: number, haut: number): number {
+  return Math.max(bas, Math.min(v, haut));
 }
 
 /** `d.get(k) or d.get(k2) or …` sur un dictionnaire, `""` à défaut. */
@@ -150,7 +151,7 @@ export function ouChamps(d: Dict, ...cles: string[]): unknown {
 export function minusculesPy(v: unknown): string {
   if (!veritePy(v)) return "";
   if (typeof v !== "string") throw new TypeError(`'${nomTypePy(v)}' object has no attribute 'lower'`);
-  return lowerPy(v);
+  return v.toLowerCase();
 }
 
 /** URL de la page après l'action : `url` ou `current_url` du résultat, sinon celle du service. */

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** packages/auth/src/ip-client.ts — IP réelle du client : X-Forwarded-For cru seulement depuis un mandataire de confiance, lu de droite à gauche (`ipDuClient`) ; port de `_resolve_client_ip` gardé pour les vecteurs. */
-import { adresseIpOuNul, dansReseau, reseauPy, stripPy } from "@elpis/commun";
-import type { Reseau } from "@elpis/commun";
+import { adresseIpOuNul, dansReseau, parseNetwork, trimWhiteSpace } from "@elpis/common";
+import type { Reseau } from "@elpis/common";
 
 import { entete } from "./csrf";
 import type { Entetes } from "./csrf";
@@ -14,8 +14,8 @@ export const MANDATAIRES_DU_JOURNAL_PAR_DEFAUT = "127.0.0.0/8,::1";
 export function analyserMandataires(spec: string | null | undefined): Reseau[] {
   const reseaux: Reseau[] = [];
   for (const brut of (spec || "").split(",")) {
-    const s = stripPy(brut);
-    const r = s ? reseauPy(s) : null;
+    const s = trimWhiteSpace(brut);
+    const r = s ? parseNetwork(s) : null;
     if (r) reseaux.push(r);
   }
   return reseaux;
@@ -43,7 +43,7 @@ export function ipClient(
   reseaux: readonly Reseau[],
 ): string {
   if (pair && estMandataireDeConfiance(pair, reseaux)) {
-    const premier = stripPy(entete(entetes, "x-forwarded-for").split(",")[0] ?? "");
+    const premier = (entete(entetes, "x-forwarded-for").split(",")[0] ?? "").trim();
     if (premier) return premier;
   }
   return pair || "?";

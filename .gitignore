@@ -41,15 +41,15 @@ Mo/
 bin/
 
 # ---- Service navigateur ----
-browser-service/.token
-browser-service/cookies/
-browser-service/downloads/
-browser-service/har/
-browser-service/screenshots/
-browser-service/videos/
-browser-service/traces/
-browser-service/offline/
-browser-service/baselines/
+services/browser/.token
+services/browser/cookies/
+services/browser/downloads/
+services/browser/har/
+services/browser/screenshots/
+services/browser/videos/
+services/browser/traces/
+services/browser/offline/
+services/browser/baselines/
 
 # ---- Binaires : jamais versionnés (installés par ./install.sh) ----
 wheels/
@@ -87,3 +87,6 @@ coverage/
 
 # Jeton de l'agent de bureau (généré par install_agent.sh / run.ps1)
 desktop-agent/agent_token.txt
+
+# Staging and leftover folders of the browser modules swap (deploy/node/installer.sh).
+/services/browser/.modules-*

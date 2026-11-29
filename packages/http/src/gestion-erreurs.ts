@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 /** packages/http/src/gestion-erreurs.ts — erreurs vers réponses : `{"detail"}`, 422, 400 (dont l'OverflowError de server/app.py), et 500 en texte brut comme Starlette. */
-import { estErreurPython, reprPy } from "@elpis/commun";
+import { estErreurPython, reprPy } from "@elpis/common";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 
 import type { Journal } from "./journal";
 import { ENTETES_SECURITE } from "./entetes";
 import { ErreurValidation, HttpError } from "./erreurs";
-import { routeIntrouvable } from "./routeur-starlette";
+import { routeIntrouvable } from "./introuvable";
 
 // Seuls ces errno décrivent une entrée que le système de fichiers refuse : le reste est une panne (500).
 const CODES_ENTREE_INVALIDE = new Set(["ENAMETOOLONG", "ELOOP", "EINVAL", "EILSEQ"]);

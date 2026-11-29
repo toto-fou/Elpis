@@ -32,11 +32,12 @@ import {
   urlsplit,
   veritePy,
   versFlottantPy,
-} from "@elpis/commun";
-import type { Dict, UrlDecoupee } from "@elpis/commun";
+  bestEffort,
+} from "@elpis/common";
+import type { Dict, UrlDecoupee } from "@elpis/common";
 import type { Base, Executeur } from "@elpis/db";
-import { blockRemoteUrlReason, egauxEnTempsConstant } from "@elpis/securite";
-import type { Resolveur } from "@elpis/securite";
+import { blockRemoteUrlReason, egauxEnTempsConstant } from "@elpis/security";
+import type { Resolveur } from "@elpis/security";
 
 import { valeur } from "./dict";
 import {
@@ -210,8 +211,9 @@ function famillesListe(csv: unknown): string[] {
 function decouper(texte: string): UrlDecoupee | null {
   try {
     return urlsplit(texte);
-  } catch {
-    return null;
+  } catch (e) {
+    if (e instanceof RangeError) return null;
+    throw e;
   }
 }
 
@@ -968,11 +970,9 @@ async function toucher(dep: DependancesOAuth, id: number, connu: unknown): Promi
   if (t - dernier < TOUCHE_TOUTES_S) return;
   touches.set(id, t);
   if (touches.size > 4096) for (const [k, v] of touches) if (t - v >= TOUCHE_TOUTES_S) touches.delete(k);
-  try {
-    await dep.base.transaction((tx) => tx.run("UPDATE oauth_tokens SET last_used_at=? WHERE id=?", [t, id]));
-  } catch {
-    return;
-  }
+  await bestEffort("[auth] oauth token last_used_at touch", () =>
+    dep.base.transaction((tx) => tx.run("UPDATE oauth_tokens SET last_used_at=? WHERE id=?", [t, id])),
+  );
 }
 
 /** `verify_access_token` : jeton d'accès valable → client du relais, familles bornées par la politique et la ressource. */

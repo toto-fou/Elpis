@@ -2,18 +2,18 @@
 /** apps/core/src/prompts/systeme.ts — message système unique (socle, en-tête d'exécution, lecture seule, mémoire, skills) et fragments de capacité selon les outils actifs ; port de llm_core/_system_prompts.py. */
 import { readdir, stat } from "node:fs/promises";
 
-import { comparePointsDeCode, strPy, stripPy } from "@elpis/commun";
-import { config, racineDepot } from "@elpis/config";
+import { bestEffort, comparePointsDeCode, isErrno, safeSlice, warnThrottled } from "@elpis/common";
+import { config, promptFolders, promptSource, pyJoin, racineDepot } from "@elpis/config";
+import type { TextPath } from "@elpis/config";
 import { FAMILY_CATEGORY, load as chargerManifeste } from "@elpis/mcp";
-import { neutraliserMarqueursTour } from "@elpis/securite";
+import { neutraliserMarqueursTour } from "@elpis/security";
 
-import { CTX } from "../contexte/config-contexte";
+import { CTX } from "../context/config-contexte";
 import { journal } from "../journal";
-import { lireTextePy } from "../memoire/magasin";
-import { longueurPy, lowerPy, prefixePy, rstripPy } from "../python";
+import { lireTextePy } from "../memory/magasin";
 import { discoverSkills, userSkillsDir } from "../skills/bibliotheque";
 import type { SkillSpec } from "../skills/bibliotheque";
-import { comparerChemins, estDossier, estErreurOs, pyJoin, stemDe } from "../skills/chemins";
+import { comparerChemins, estDossier, estErreurOs, stemDe } from "../skills/chemins";
 
 const log = (): ReturnType<typeof journal> => journal("skills");
 const texteErreur = (e: unknown): string => (e instanceof Error ? e.message : String(e));
@@ -36,7 +36,7 @@ const SKILLS_HEADER =
 const SKILLS_ATTACHED_HEADER =
   "# Skills (procedures to apply)\n\nProcedures attached to this agent — apply them for this task.";
 
-/** Repli si `system_prompts/PLAN_MODE.md` manque (déploiement partiel). */
+/** Repli si `apps/core/systems/PLAN_MODE.md` manque (déploiement partiel). */
 const PLAN_MODE_BLOCK =
   "# Read-only mode (active)\n" +
   "\n" +
@@ -59,13 +59,27 @@ const PLAN_MODE_BLOCK =
   "user message runs with full tools again.";
 
 const reglages = {
-  dossierPrompts: (): string => pyJoin(racineDepot(), "system_prompts"),
+  dossierPrompts: (): string => promptFolders(racineDepot()).shipped,
+  overridesFolder: (): string => promptFolders(racineDepot()).overrides,
   fragmentsManifeste: fragmentsDuManifeste,
 };
 
-/** `_SYSTEM_P_DIR` : dossier des prompts système (`<dépôt>/system_prompts`), pour l'admin et les autres lecteurs. */
+/** `_SYSTEM_P_DIR` : dossier des prompts système (`<dépôt>/apps/core/systems`), pour l'admin et les autres lecteurs. */
 export function dossierPromptsSysteme(): string {
   return reglages.dossierPrompts();
+}
+
+/** Folder of the prompts edited from the console (`<root>/user_db/systems`). */
+export function promptOverridesDir(): string {
+  return reglages.overridesFolder();
+}
+
+/** File a shipped prompt is read from: its console override when there is one. */
+function promptFile(stem: string): string {
+  return promptSource(pyJoin(reglages.dossierPrompts(), `${stem}.md`), {
+    shipped: reglages.dossierPrompts(),
+    overrides: reglages.overridesFolder(),
+  });
 }
 
 /** Aide de test : dossier des prompts et fragments déclarés par le manifeste ; rend la fonction qui remet les vrais. */
@@ -80,12 +94,8 @@ export function reglerSystemePourTests(remplacement: Partial<typeof reglages>): 
 }
 
 /** `CTX.override(chemin, défaut)`, défaut en cas d'erreur. */
-function surcharge(chemin: string, defaut: string): string {
-  try {
-    return CTX.override(chemin, defaut);
-  } catch {
-    return defaut;
-  }
+function surcharge(chemin: TextPath, defaut: string): string {
+  return bestEffort("[prompts] context override", () => CTX.override(chemin, defaut)) ?? defaut;
 }
 
 // ── Bloc des skills ──────────────────────────────────────────────────────
@@ -145,12 +155,12 @@ async function blocSkills(
     let utilise = 0;
     const blocs: string[] = [];
     for (const s of ordonnes) {
-      let bloc = `## ${s.name}\n${stripPy(s.body)}`;
-      if (budget && blocs.length > 0 && utilise + longueurPy(bloc) > budget) break;
-      if (budget && longueurPy(bloc) > budget)
-        bloc = `${rstripPy(prefixePy(bloc, budget))}\n\n…[procedure truncated]`;
+      let bloc = `## ${s.name}\n${s.body.trim()}`;
+      if (budget && blocs.length > 0 && utilise + bloc.length > budget) break;
+      if (budget && bloc.length > budget)
+        bloc = `${safeSlice(bloc, 0, budget).trimEnd()}\n\n…[procedure truncated]`;
       blocs.push(bloc);
-      utilise += longueurPy(bloc);
+      utilise += bloc.length;
     }
     if (blocs.length > 0) {
       if (!avecIndex) parties.push(SKILLS_ATTACHED_HEADER);
@@ -184,16 +194,16 @@ export interface MessageSysteme {
 /** Un seul message système, blocs dans un ordre figé (le variable en dernier pour le cache de préfixe), mémoire et skills (écrits par des outils) aux marqueurs de tour neutralisés ; vide si rien. */
 export async function assembleSystemMessages(e: EntreesSysteme): Promise<MessageSysteme[]> {
   const parties: string[] = [];
-  const custom = stripPy(e.customSys || "");
+  const custom = (e.customSys || "").trim();
   if (custom) parties.push(custom);
   const execution: string[] = [];
-  const jour = stripPy(e.today || "");
+  const jour = (e.today || "").trim();
   if (jour) execution.push(`Today's date: ${jour}.`);
-  const modele = stripPy(e.modelLabel || "");
+  const modele = (e.modelLabel || "").trim();
   if (modele) execution.push(`Backing model: ${modele}.`);
   if (execution.length > 0) parties.push(execution.join("\n"));
   if (e.planMode) parties.push((await chargerFragment("PLAN_MODE")) || PLAN_MODE_BLOCK);
-  const memoire = neutraliserMarqueursTour(stripPy(e.memoryBlock || ""));
+  const memoire = neutraliserMarqueursTour((e.memoryBlock || "").trim());
   if (memoire) parties.push(memoire);
   const epingles = e.pinnedSkills ?? null;
   const aEpingles = epingles !== null && epingles.length > 0;
@@ -247,24 +257,26 @@ const CATEGORIES_CONNUES: ReadonlySet<string> = new Set([
 
 const cacheFragments = new Map<string, [number, string]>();
 
-/** `system_prompts/<stem>.md` strippé, caché par mtime ; `""` si absent ou illisible. */
+/** `apps/core/systems/<stem>.md` (or its console version) trimmed, cached by mtime; `""` when missing or unreadable. */
 async function chargerFragment(stem: string): Promise<string> {
-  const p = pyJoin(reglages.dossierPrompts(), `${stem}.md`);
+  const p = promptFile(stem);
   let mtime: number;
   try {
     mtime = (await stat(p)).mtimeMs;
-  } catch {
+  } catch (e) {
+    if (!isErrno(e, "ENOENT")) warnThrottled("[prompts] fragment stat", e);
     return "";
   }
-  const cache = cacheFragments.get(stem);
+  const cache = cacheFragments.get(p);
   if (cache !== undefined && cache[0] === mtime) return cache[1];
   let texte = "";
   try {
-    texte = stripPy(await lireTextePy(p));
+    texte = (await lireTextePy(p)).trim();
   } catch (e) {
     if (!estErreurOs(e)) throw e;
+    warnThrottled("[prompts] fragment read", e);
   }
-  cacheFragments.set(stem, [mtime, texte]);
+  cacheFragments.set(p, [mtime, texte]);
   return texte;
 }
 
@@ -279,36 +291,34 @@ function fragmentsDuManifeste(): Map<string, string> {
   try {
     for (const e of chargerManifeste().builtins())
       for (const [k, brut] of Object.entries(e.prompt_fragments)) {
-        const stem = stripPy(brut || "");
+        const stem = (brut || "").trim();
         if (!stem || stem.includes("/") || stem.includes("\\") || stem.includes("..")) continue;
-        const cle = lowerPy(stripPy(k));
+        const cle = k.trim().toLowerCase();
         out.set(Object.hasOwn(FAMILY_CATEGORY, cle) ? (FAMILY_CATEGORY[cle] ?? cle) : cle, stem);
       }
   } catch (e) {
-    log().debug(`fragments du manifeste indisponibles : ${texteErreur(e)}`);
+    warnThrottled("[prompts] manifest fragments", e);
     return new Map();
   }
   return out;
 }
 
-function normaliserCategories(actives: Iterable<unknown> | null | undefined): Set<string> {
+function normaliserCategories(actives: Iterable<string>): Set<string> {
   const out = new Set<string>();
-  for (const c of actives ?? []) {
-    const s = stripPy(strPy(c));
-    if (s) out.add(lowerPy(s));
+  for (const c of actives) {
+    const s = c.trim();
+    if (s) out.add(s.toLowerCase());
   }
   return out;
 }
 
 /** Vrai si le contexte d'exécution de la sandbox (fichiers, shell, git) est pertinent ce tour. */
-export function capabilityWantsRuntimeContext(actives: Iterable<unknown> | null | undefined): boolean {
+export function capabilityWantsRuntimeContext(actives: Iterable<string>): boolean {
   return [...normaliserCategories(actives)].some((c) => CATEGORIES_FICHIER.has(c));
 }
 
 /** Fragments actifs : étage action (FRAGMENT_TOOLS + spécialisés), étage contenu, puis catégories déclarées inconnues ; `null` si rien. */
-export async function buildCapabilityBlock(
-  actives: Iterable<unknown> | null | undefined,
-): Promise<string | null> {
+export async function buildCapabilityBlock(actives: Iterable<string>): Promise<string | null> {
   const cats = normaliserCategories(actives);
   const stems: string[] = [];
   const declares = reglages.fragmentsManifeste();
@@ -348,9 +358,9 @@ export function buildSkillsIndexBlock(uid: number | null): Promise<string | null
 /** Corps complets des skills désignés, sans index ; un paquet épinglé embarque ses sous-skills (ordre de l'arbre). */
 export async function buildAttachedSkillsBlock(
   uid: number | null,
-  skillIds: Iterable<unknown> | null | undefined,
+  skillIds: readonly string[],
 ): Promise<string | null> {
-  let ids = [...(skillIds ?? [])].map((s) => stripPy(strPy(s))).filter((s) => s);
+  let ids = skillIds.map((s) => s.trim()).filter((s) => s);
   if (ids.length === 0) return null;
   try {
     const specs = await discoverSkills(await userSkillsDir(uid), { includeLearned: false });
@@ -370,19 +380,20 @@ export async function buildAttachedSkillsBlock(
     }
     ids = etendus;
   } catch (e) {
-    log().debug(`expansion paquet ignorée: ${texteErreur(e)}`);
+    warnThrottled("[prompts] skill pack expansion", e);
   }
   return blocSkills(uid, ids, false);
 }
 
-/** Stems des `.md` de `system_prompts/` (hors `_…`), triés. */
+/** Stems des `.md` de `apps/core/systems/` (hors `_…`), triés. */
 export async function listKnownCategories(): Promise<string[]> {
   const dossier = reglages.dossierPrompts();
   if (!(await estDossier(dossier))) return [];
   let noms: string[];
   try {
     noms = await readdir(dossier);
-  } catch {
+  } catch (e) {
+    if (!isErrno(e, "ENOENT")) warnThrottled("[prompts] fragments listing", e);
     return [];
   }
   return noms

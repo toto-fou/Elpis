@@ -1,0 +1,1 @@
+- Snapshots, the console's container reports and the terminal limit are read through typed readers: a snapshot metadata file that does not read is left out of the list and never pruned (it no longer fails the listing), an unreadable size cap or `PTY_MAX_PER_USER` in the environment falls back to its default with a warning, and a damaged metadata file no longer blocks a restore.

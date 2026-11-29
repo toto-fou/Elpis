@@ -2,24 +2,14 @@
 /** apps/core/src/llm/constantes.ts — constantes du moteur LLM (config et env lues au chargement, comme l'import Python) et leurs bornes. */
 import { createHash } from "node:crypto";
 
-import { ErreurPython, estErreurPython, maxPy, minPy, stripPy, strPy } from "@elpis/commun";
-import { config } from "@elpis/config";
+import { warnThrottled } from "@elpis/common";
+import { config, envFlag, envFloat, envInt } from "@elpis/config";
 
-import { entierPy, flottantPy, lowerPy } from "../python";
 import { getBusySlotsSnapshot, getCachedTotalSlots, getModelTotalSlots } from "./modeles";
 import { currentEngine } from "./moteurs";
 
 function interrupteurEnv(nom: string): boolean {
-  return !["0", "false", "no", ""].includes(lowerPy(stripPy(process.env[nom] ?? "1")));
-}
-
-function nombreEnv(nom: string, defaut: number, conversion: (v: string) => number): number {
-  try {
-    return conversion(process.env[nom] ?? String(defaut));
-  } catch (e) {
-    if (estErreurPython(e, "TypeError", "ValueError")) return defaut;
-    throw e;
-  }
+  return envFlag(process.env, nom) ?? true;
 }
 
 export const LLAMA_MAX_MODELS = config.LLAMA_MAX_MODELS || 1;
@@ -53,9 +43,9 @@ export function resolveSlotId(
     return repli;
   if (chatId === null || chatId === undefined || chatId === "" || chatId === 0 || chatId === false)
     return repli;
-  const texte = strPy(chatId);
-  if (!texte.isWellFormed())
-    throw new ErreurPython("ValueError", "'utf-8' codec can't encode a lone surrogate");
+  if (typeof chatId !== "string" && typeof chatId !== "number") return repli;
+  const texte = String(chatId);
+  if (!texte.isWellFormed()) return repli;
   const digest = createHash("sha256").update(texte, "utf8").digest("hex");
   const preferred = Number.parseInt(digest.slice(0, 8), 16) % totalSlots;
   const second = Number.parseInt(digest.slice(8, 16), 16);
@@ -91,7 +81,8 @@ async function totalSlotsVises(): Promise<number> {
   try {
     const total = getCachedTotalSlots();
     return currentEngine().isBuiltin ? total : await getModelTotalSlots();
-  } catch {
+  } catch (e) {
+    warnThrottled("[llm] total slots lookup failed", e);
     return 0;
   }
 }
@@ -123,13 +114,14 @@ export async function plafondParSlots(demande: number): Promise<number> {
     if (!currentEngine().profil.capacites.slots) return demande;
     const total = await totalSlotsVises();
     return total > 0 ? Math.min(demande, Math.max(1, total - 1)) : demande;
-  } catch {
-    return demande;
+  } catch (e) {
+    warnThrottled("[llm] slot clamp failed, using a single slot", e);
+    return 1;
   }
 }
 
 export const LLAMA_CACHE_PROMPT = interrupteurEnv("LLAMA_CACHE_PROMPT");
-export const LLAMA_CACHE_REUSE_TOKENS = nombreEnv("LLAMA_CACHE_REUSE_TOKENS", 256, entierPy);
+export const LLAMA_CACHE_REUSE_TOKENS = envInt(process.env, "LLAMA_CACHE_REUSE_TOKENS") ?? 256;
 
 /** Réutilisation du KV de llama-server (`cache_prompt`, `n_cache_reuse`), source unique des deux chemins de chat. */
 export function applyKvCacheParams(payload: Record<string, unknown>): void {
@@ -140,18 +132,18 @@ export function applyKvCacheParams(payload: Record<string, unknown>): void {
 export const LLAMA_MAX_TOKENS_CHAT = config.LLAMA_MAX_TOKENS_CHAT;
 export const LLAMA_MAX_TOKENS_THINKING = config.LLAMA_MAX_TOKENS_THINKING;
 export const LLAMA_THINKING_OUTPUT_UNCAPPED = config.LLAMA_THINKING_OUTPUT_UNCAPPED;
-export const LLAMA_THINK_RESUME_MAX = maxPy(0, config.LLAMA_THINK_RESUME_MAX);
-export const LLAMA_THINK_RESUME_TOTAL_TOKENS = maxPy(0, config.LLAMA_THINK_RESUME_TOTAL_TOKENS);
-export const LLAMA_CONTENT_RESUME_MAX = maxPy(0, config.LLAMA_CONTENT_RESUME_MAX);
+export const LLAMA_THINK_RESUME_MAX = Math.max(0, config.LLAMA_THINK_RESUME_MAX);
+export const LLAMA_THINK_RESUME_TOTAL_TOKENS = Math.max(0, config.LLAMA_THINK_RESUME_TOTAL_TOKENS);
+export const LLAMA_CONTENT_RESUME_MAX = Math.max(0, config.LLAMA_CONTENT_RESUME_MAX);
 
-export const LLAMA_GEN_CAP_CTX_RATIO = nombreEnv("LLAMA_GEN_CAP_CTX_RATIO", 0.4, flottantPy);
+export const LLAMA_GEN_CAP_CTX_RATIO = envFloat(process.env, "LLAMA_GEN_CAP_CTX_RATIO") ?? 0.4;
 export const LLAMA_GEN_CAP_FLOOR = 2048;
 
 /** Cap théorique de sortie borné à `LLAMA_GEN_CAP_CTX_RATIO` du n_ctx connu (plancher `LLAMA_GEN_CAP_FLOOR`). */
 export function effectiveGenerationCap(thinkingMode: boolean, ctxSize: number | null = null): number {
   const cap = thinkingMode ? LLAMA_MAX_TOKENS_THINKING : LLAMA_MAX_TOKENS_CHAT;
   if (!ctxSize || !(ctxSize > 0)) return cap;
-  return minPy(cap, maxPy(LLAMA_GEN_CAP_FLOOR, entierPy(ctxSize * LLAMA_GEN_CAP_CTX_RATIO)));
+  return Math.min(cap, Math.max(LLAMA_GEN_CAP_FLOOR, Math.trunc(ctxSize * LLAMA_GEN_CAP_CTX_RATIO)));
 }
 
 /** Longueur par défaut (aucune demandée) : le cap effectif injecté, ou omise en sortie non plafonnée ; une longueur explicite reste, `bornerLongueurALaFenetre` la ramène à la place libre. */
@@ -165,13 +157,7 @@ export function clampGenerationBudget(
   const valeur = (cle: string): unknown => (Object.hasOwn(samplingParams, cle) ? samplingParams[cle] : null);
   const positif = (cle: string): boolean => {
     const v = valeur(cle);
-    if (v === null || v === undefined) return false;
-    try {
-      return entierPy(v) > 0;
-    } catch (e) {
-      if (estErreurPython(e, "TypeError", "ValueError")) return false;
-      throw e;
-    }
+    return typeof v === "number" && Math.trunc(v) > 0;
   };
   const cap = effectiveGenerationCap(thinkingMode, ctxSize);
   if (cap <= 0) return;
@@ -192,8 +178,8 @@ export const MARGE_LONGUEUR_RATIO = 0.02;
 /** Place laissée à la sortie : fenêtre − prompt estimé − marge d'estimation ; 0 si la fenêtre est inconnue. */
 export function placeDeSortie(ctxSize: number, promptTokens: number): number {
   if (!(ctxSize > 0)) return 0;
-  const marge = maxPy(MARGE_LONGUEUR_MIN, entierPy(ctxSize * MARGE_LONGUEUR_RATIO));
-  return maxPy(0, ctxSize - maxPy(0, promptTokens) - marge);
+  const marge = Math.max(MARGE_LONGUEUR_MIN, Math.trunc(ctxSize * MARGE_LONGUEUR_RATIO));
+  return Math.max(0, ctxSize - Math.max(0, promptTokens) - marge);
 }
 
 export interface LongueurBornee {
@@ -220,7 +206,7 @@ export function bornerLongueurALaFenetre(
   return bornees;
 }
 
-export const LLAMA_TOOL_PARALLELISM = nombreEnv("LLAMA_TOOL_PARALLELISM", 8, entierPy);
+export const LLAMA_TOOL_PARALLELISM = envInt(process.env, "LLAMA_TOOL_PARALLELISM") ?? 8;
 
 /** Préfixes d'outils exécutés en série (état partagé : sandbox, dépôt, mémoire, écran, onglet, sous-agent). */
 export const LLAMA_TOOL_SERIAL_PREFIXES: readonly string[] = (
@@ -229,7 +215,7 @@ export const LLAMA_TOOL_SERIAL_PREFIXES: readonly string[] = (
     "manage_files,skill_save,skill_add_file,task,desktop_,pw_"
 )
   .split(",")
-  .map((x) => stripPy(x))
+  .map((x) => x.trim())
   .filter((p) => p !== "");
 
 export const TASK_CHILD_TIMEOUT_S = config.TASK_CHILD_TIMEOUT_S || 3600;
@@ -244,13 +230,13 @@ export const TASK_RESUME_MAX_BYTES = 32 * 1024 * 1024;
 export const TASK_CHECKPOINT_S = 10;
 /** Reprises d'un même `task_id` au plus par tour de l'agent principal : une reprise ne compte pas dans `max_tasks_per_turn`, mais un agent repris en boucle est refusé au-delà. */
 export const TASK_RESUMES_MAX_PAR_TOUR = 3;
-export const TASK_MAX_ITERS_EXPLORE = maxPy(1, config.TASK_MAX_ITERS_EXPLORE || 60);
-export const TASK_MAX_ITERS_IMPLEMENT = maxPy(1, config.TASK_MAX_ITERS_IMPLEMENT || 100);
-export const TASK_MAX_ITERS_VERIFY = maxPy(1, config.TASK_MAX_ITERS_VERIFY || 60);
-export const TASK_MAX_ITERS_WEB = maxPy(1, config.TASK_MAX_ITERS_WEB || 60);
-export const TASK_MAX_ITERS_PR = maxPy(1, config.TASK_MAX_ITERS_PR || 40);
-const itersGeneral = maxPy(1, config.TASK_MAX_ITERS_GENERAL || 80);
-export const TASK_MAX_ITERS_CUSTOM = maxPy(1, config.TASK_MAX_ITERS_CUSTOM || itersGeneral);
+export const TASK_MAX_ITERS_EXPLORE = Math.max(1, config.TASK_MAX_ITERS_EXPLORE || 60);
+export const TASK_MAX_ITERS_IMPLEMENT = Math.max(1, config.TASK_MAX_ITERS_IMPLEMENT || 100);
+export const TASK_MAX_ITERS_VERIFY = Math.max(1, config.TASK_MAX_ITERS_VERIFY || 60);
+export const TASK_MAX_ITERS_WEB = Math.max(1, config.TASK_MAX_ITERS_WEB || 60);
+export const TASK_MAX_ITERS_PR = Math.max(1, config.TASK_MAX_ITERS_PR || 40);
+const itersGeneral = Math.max(1, config.TASK_MAX_ITERS_GENERAL || 80);
+export const TASK_MAX_ITERS_CUSTOM = Math.max(1, config.TASK_MAX_ITERS_CUSTOM || itersGeneral);
 
 /** Garde-fou du résultat final d'un sous-agent persisté pour la modale « œil » (pas une troncature d'affichage). */
 export const TASK_RESULT_PERSIST_CAP = 256 * 1024;

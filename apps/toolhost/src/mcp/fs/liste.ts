@@ -1,27 +1,22 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/fs/liste.ts — `list_files` (fs_tools.py) : liste, glob, recherche de texte par l'agent, métadonnées d'un fichier, filtre `since`, état Git et pagination par curseur. */
-import { estErreurAgent } from "@elpis/bac";
+import { estErreurAgent } from "@elpis/sandbox";
 import {
   BLANC_PY,
   clesOrdonnees,
   comparePointsDeCode,
   ErreurPython,
   floatPy,
-  FlottantPy,
   intPy,
-  longueurPy,
-  lowerPy,
   poserCle,
-  prefixePy,
   splitlinesPy,
-  stripPy,
-  strPy,
   veritePy,
-} from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
-import { getUsername, globMatch, ok } from "@elpis/outils-mcp";
-import type { ContexteAppel } from "@elpis/outils-mcp";
-import { toContainer } from "@elpis/securite";
+  safeSlice,
+} from "@elpis/common";
+import type { Dict } from "@elpis/common";
+import { getUsername, globMatch, ok } from "@elpis/mcp-tools";
+import type { ContexteAppel } from "@elpis/mcp-tools";
+import { toContainer } from "@elpis/security";
 
 import { Espace } from "../espace";
 import {
@@ -39,6 +34,7 @@ import {
 import { suffixe } from "./code";
 import { decoderPy } from "./codecs";
 import { errFs, estValueError } from "./edition";
+import type { ListFilesArguments } from "./fs-arguments-schema";
 import { MAX_GREP } from "./lecture";
 import { cleParcours, comparerCles, encodageBom, estTexte } from "./texte";
 
@@ -50,24 +46,6 @@ export const DEFAULT_DEP_EXCLUDES = [
   "node_modules", "site-packages", "dist-info", "__pycache__", ".venv", "venv", ".tox", ".nox",
   ".mypy_cache", ".pytest_cache", ".ruff_cache", ".gradle", "vendor", "target",
 ] as const; // prettier-ignore
-
-/** Arguments validés de `list_files`. */
-export interface ArgsListe {
-  readonly path: string;
-  readonly pattern: string;
-  readonly search_text: string;
-  readonly recursive: boolean;
-  readonly ignore_case: boolean;
-  readonly max_results: number;
-  readonly details: boolean;
-  readonly exclude: readonly string[];
-  readonly sort_by: string;
-  readonly include_hidden: boolean;
-  readonly summary: boolean;
-  readonly cursor: string;
-  readonly since: string;
-  readonly include_git_status: boolean;
-}
 
 const DUREE = new RegExp(`^(\\p{Nd}+)${BLANC_PY}*([smhdw])$`, "u");
 const UNITES: Readonly<Record<string, number>> = { s: 1, m: 60, h: 3600, d: 86400, w: 604800 };
@@ -100,13 +78,13 @@ function horodatageLocal(c: readonly number[]): number | null {
 /** `_parse_since` : epoch, durée relative (`1h`, `7d`, `30m`) ou date ISO locale ; `null` sinon. */
 export function parseSince(valeur: string, maintenant = Date.now() / 1000): number | null {
   if (!valeur) return null;
-  const s = stripPy(strPy(valeur));
+  const s = valeur.trim();
   try {
     return floatPy(s);
   } catch (e) {
     if (!(e instanceof ErreurPython && e.type === "ValueError")) throw e;
   }
-  const m = DUREE.exec(lowerPy(s));
+  const m = DUREE.exec(s.toLowerCase());
   if (m) return maintenant - intPy(m[1]) * (UNITES[m[2] as string] as number);
   for (const f of FORMATS_ISO) {
     const r = f.exec(s);
@@ -121,9 +99,10 @@ export function parseSince(valeur: string, maintenant = Date.now() / 1000): numb
 async function etatGit(esp: Espace, rel: string): Promise<[Dict, string | null]> {
   const pourquoi = (r: { timed_out: boolean; stderr: string; returncode: number }): string => {
     if (r.timed_out) return "git status timed out";
-    const lignes = splitlinesPy(stripPy(r.stderr || ""));
-    return prefixePy(
+    const lignes = splitlinesPy((r.stderr || "").trim());
+    return safeSlice(
       lignes.length ? (lignes[lignes.length - 1] as string) : `git exited with ${r.returncode}`,
+      0,
       200,
     );
   };
@@ -132,7 +111,7 @@ async function etatGit(esp: Espace, rel: string): Promise<[Dict, string | null]>
   try {
     const pp = await esp.git(rel, ["rev-parse", "--show-prefix"], { timeoutS: 2, maxOut: 1 << 16 });
     if (pp.returncode !== 0) return [{}, pourquoi(pp)];
-    prefixe = stripPy(pp.stdout);
+    prefixe = pp.stdout.trim();
     const proc = await esp.git(rel, ["status", "--porcelain=v1"], { timeoutS: 2, maxOut: 4 << 20 });
     if (proc.returncode !== 0) return [{}, pourquoi(proc)];
     sortie = proc.stdout;
@@ -142,9 +121,9 @@ async function etatGit(esp: Espace, rel: string): Promise<[Dict, string | null]>
   }
   const carte: Dict = {};
   for (const ligne of splitlinesPy(sortie)) {
-    if (longueurPy(ligne) < 4) continue;
-    const code = prefixePy(ligne, 2);
-    let chemin = stripPy(ligne.slice(prefixePy(ligne, 3).length));
+    if (ligne.length < 4) continue;
+    const code = safeSlice(ligne, 0, 2);
+    let chemin = ligne.slice(safeSlice(ligne, 0, 3).length).trim();
     const fleche = chemin.indexOf(" -> ");
     if (fleche >= 0) chemin = chemin.slice(fleche + 4);
     if (prefixe) {
@@ -179,7 +158,7 @@ function lienDe(e: Dict): Dict {
 }
 
 /** `list_files` : enfants d'un dossier (ou arbre), glob, grep, ou métadonnées d'un fichier. */
-export async function listFiles(a: ArgsListe, ctx: ContexteAppel): Promise<Dict> {
+export async function listFiles(a: ListFilesArguments, ctx: ContexteAppel): Promise<Dict> {
   const username = getUsername(ctx);
   let relRacine = "";
   let espace: Espace | null = null;
@@ -201,7 +180,7 @@ export async function listFiles(a: ArgsListe, ctx: ContexteAppel): Promise<Dict>
       const taille = intPy(eRacine["size"] || 0);
       const tete = (await esp.lire(relRacine, { length: 8192, maxBytes: 8192 })).data;
       if (a.search_text) {
-        const aiguille = a.ignore_case ? lowerPy(a.search_text) : a.search_text;
+        const aiguille = a.ignore_case ? a.search_text.toLowerCase() : a.search_text;
         if (taille > 300_000 || !estTexte(tete))
           return errFs(
             "not_greppable",
@@ -217,13 +196,13 @@ export async function listFiles(a: ArgsListe, ctx: ContexteAppel): Promise<Dict>
         const lignes = splitlinesPy(data);
         for (let i = 0; i < lignes.length; i++) {
           const ligne = lignes[i] as string;
-          if (!(a.ignore_case ? lowerPy(ligne) : ligne).includes(aiguille)) continue;
+          if (!(a.ignore_case ? ligne.toLowerCase() : ligne).includes(aiguille)) continue;
           hits.push({
             file: nom,
             rel: relRacine,
             path: racine,
             line: i + 1,
-            text: longueurPy(ligne) <= 260 ? ligne : `${prefixePy(ligne, 260)}…`,
+            text: ligne.length <= 260 ? ligne : `${safeSlice(ligne, 0, 260)}…`,
           });
           if (hits.length >= Math.min(cap, MAX_GREP))
             return ok({ action: "grep", path: racine, count: hits.length, hits, truncated: true });
@@ -335,7 +314,7 @@ export async function listFiles(a: ArgsListe, ctx: ContexteAppel): Promise<Dict>
         return p > q ? -1 : p < q ? 1 : 0;
       });
     } else {
-      const nom = new Map(items.map((rx) => [rx, lowerPy(rx[0].slice(rx[0].lastIndexOf("/") + 1))]));
+      const nom = new Map(items.map((rx) => [rx, rx[0].slice(rx[0].lastIndexOf("/") + 1).toLowerCase()]));
       items.sort(
         (x, y) =>
           (dossier(x[1]) ? 0 : 1) - (dossier(y[1]) ? 0 : 1) ||
@@ -387,7 +366,7 @@ export async function listFiles(a: ArgsListe, ctx: ContexteAppel): Promise<Dict>
       resultat["hint_excluded"] =
         "Dependency/build folders skipped by default (listed in excluded_default). exclude=[] does NOT disable this: pass any explicit exclude list that omits them, e.g. exclude=['.git'], to list them.";
     }
-    if (seuil !== null) resultat["since_cutoff"] = new FlottantPy(seuil);
+    if (seuil !== null) resultat["since_cutoff"] = seuil;
     if (a.since && seuil === null)
       resultat["warning"] =
         `since=${JSON.stringify(a.since)} was not understood and the time filter was ignored. Accepted: a relative duration (30m, 1h, 7d, 2w), a date (2025-01-01 or 2025-01-01 12:30:00) or an epoch in seconds.`;
@@ -423,7 +402,7 @@ export async function listFiles(a: ArgsListe, ctx: ContexteAppel): Promise<Dict>
         else {
           nFichiers++;
           octets += grand(x["size"]);
-          const ext = lowerPy(suffixe(r)) || "(none)";
+          const ext = suffixe(r).toLowerCase() || "(none)";
           parExt.set(ext, (parExt.get(ext) ?? 0) + 1);
         }
       }

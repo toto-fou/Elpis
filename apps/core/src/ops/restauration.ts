@@ -7,15 +7,15 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import {
+  bestEffort,
   ecrireSecret,
-  ErreurPython,
-  floatPy,
+  UnresolvablePathError,
+  Utf8EncodeError,
   groupeDonnees,
+  isErrno,
   modePartage,
-  pyJsonDumps,
-  pyJsonLoads,
-  versFlottantPy,
-} from "@elpis/commun";
+  decimalFromText,
+} from "@elpis/common";
 import { config, pyJoin, realpathPy, writeTextAtomic } from "@elpis/config";
 import { initialiserBase, prendreVerrouSchema } from "@elpis/db";
 import type { Base } from "@elpis/db";
@@ -23,9 +23,9 @@ import Database from "better-sqlite3";
 
 import { MIGRATIONS_DU_CORE } from "../base";
 import type { Journal } from "../journal";
-import { LEGACY_MEMORY_SUBDIR, MEMORY_SUBDIR } from "../memoire/portee";
+import { LEGACY_MEMORY_SUBDIR, MEMORY_SUBDIR } from "../memory/portee";
 import { portsMigrationsDuCore } from "../secrets/reprise";
-import { estErreurOs, texteErreurPy } from "./erreurs-os";
+import { errorText, estErreurOs } from "./erreurs-os";
 import {
   AGENT_RUN_DIR,
   comptesDesSandboxes,
@@ -37,8 +37,8 @@ import {
   WORK_SUBDIR,
 } from "./sauvegarde";
 import type { Portee } from "./sauvegarde";
-import { ecrireSous, ErreurCheminBac } from "@elpis/securite";
-import { avecVerrou, cheminVerrou } from "@elpis/verrous";
+import { ecrireSous, ErreurCheminBac } from "@elpis/security";
+import { avecVerrou, cheminVerrou } from "@elpis/locks";
 import { LecteurZip } from "./zip-disque";
 
 export interface DossiersRestauration {
@@ -64,21 +64,31 @@ export function dossiersInstance(): DossiersRestauration {
   };
 }
 
+/** An entry of a backup that must not be restored: it leaves its target folder, or the database copy is corrupt. */
+class RestoreRefusedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "RestoreRefusedError";
+  }
+}
+
 /** `_dest_under` : destination d'une entrée prouvée sous `base`, liens résolus (zip-slip refusé). */
 export function destSous(base: string, rel: string): string {
   const racine = realpathPy(base);
   const dest = realpathPy(pyJoin(racine, rel));
   const dessous = racine === "/" ? dest !== "/" : dest.startsWith(`${racine}/`);
-  if (dest === racine || !dessous) throw new ErreurPython("ValueError", "chemin hors du dossier cible");
+  if (dest === racine || !dessous) throw new RestoreRefusedError("chemin hors du dossier cible");
   return dest;
 }
 
 function estDossier(p: string): boolean {
-  try {
-    return statSync(p).isDirectory();
-  } catch {
-    return false;
-  }
+  return (
+    bestEffort(
+      "[restore] stat folder",
+      () => statSync(p).isDirectory(),
+      (e) => isErrno(e, "ENOENT") || isErrno(e, "ENOTDIR"),
+    ) ?? false
+  );
 }
 
 /** `Path.mkdir(parents=True, exist_ok=True)`. */
@@ -107,8 +117,7 @@ export async function restaurerBase(source: string, dbPath: string): Promise<voi
   try {
     const verdict = src.prepare("PRAGMA integrity_check").raw().get() as unknown[] | undefined;
     if (!verdict || verdict[0] !== "ok")
-      throw new ErreurPython(
-        "ValueError",
+      throw new RestoreRefusedError(
         `base de la sauvegarde corrompue : ${verdict ? String(verdict[0]) : "?"}`,
       );
     try {
@@ -176,15 +185,25 @@ function ecrirePrive(dest: string, donnees: Buffer): void {
     if ((e as { code?: unknown }).code !== "ENOENT") throw e;
   }
   if (st !== undefined && (st.isDirectory() || st.uid !== process.geteuid?.())) {
-    const [code, errno] = st.isDirectory() ? ["EISDIR", -21] : ["EACCES", -13];
-    throw Object.assign(new Error(`${code}: open '${dest}'`), { code, errno, syscall: "open", path: dest });
+    const [code, errno, text] = st.isDirectory()
+      ? ["EISDIR", -21, "illegal operation on a directory"]
+      : ["EACCES", -13, "permission denied"];
+    throw Object.assign(new Error(`${code}: ${text}, open '${dest}'`), {
+      code,
+      errno,
+      syscall: "open",
+      path: dest,
+    });
   }
   ecrireSecret(dest, donnees, 0o600);
 }
 
 function estRefusEcriture(e: unknown): boolean {
   return (
-    estErreurOs(e) || e instanceof ErreurCheminBac || (e instanceof ErreurPython && e.type === "ValueError")
+    estErreurOs(e) ||
+    e instanceof ErreurCheminBac ||
+    e instanceof RestoreRefusedError ||
+    e instanceof UnresolvablePathError
   );
 }
 
@@ -200,20 +219,16 @@ export async function fermerToutesSessions(chemin: string, ts: number = Date.now
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
     }
-    const cfg = objet(pyJsonLoads(texte.trim() || "{}"));
+    const cfg = objet(JSON.parse(texte.trim() || "{}"));
     const securite = objet(cfg["security"]);
     const session = objet(securite["session"]);
-    let actuel = 0;
-    try {
-      const v = floatPy(session["global_min_ts"] ?? 0);
-      if (Number.isFinite(v)) actuel = v;
-    } catch {
-      actuel = 0;
-    }
-    session["global_min_ts"] = versFlottantPy(Math.max(actuel, ts));
+    const stored = session["global_min_ts"];
+    const parsed = typeof stored === "string" ? decimalFromText(stored) : stored;
+    const actuel = typeof parsed === "number" && Number.isFinite(parsed) ? parsed : 0;
+    session["global_min_ts"] = Math.max(actuel, ts);
     securite["session"] = session;
     cfg["security"] = securite;
-    writeTextAtomic(chemin, pyJsonDumps(cfg, { ensureAscii: false, indent: 2 }));
+    writeTextAtomic(chemin, `${JSON.stringify(cfg, null, 2)}\n`);
   });
 }
 
@@ -256,7 +271,7 @@ export async function restoreFromZip(
       restored.push(entree);
     } catch (e) {
       if (!estRefusEcriture(e)) throw e;
-      errors.push(`${entree}: ${texteErreurPy(e)}`);
+      errors.push(`${entree}: ${errorText(e)}`);
     }
   };
 
@@ -292,7 +307,7 @@ export async function restoreFromZip(
           } catch (e) {
             if (
               !(e instanceof Database.SqliteError) &&
-              !(e instanceof ErreurPython && e.type === "ValueError")
+              !(e instanceof RestoreRefusedError || e instanceof Utf8EncodeError)
             )
               throw e;
             errors.push(`${entree}: ${e.message}`);

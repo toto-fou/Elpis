@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/skill-run/outil.ts — famille `skill_run` servie par l'hôte (llm_core/tools/skill_tools.py `register_run`) : script d'un skill du compte exécuté dans SON conteneur par le pont d'exécution du shell, définition figée par le golden. */
-import { racineTravail } from "@elpis/bac";
-import type { PortProfilRappel } from "@elpis/bac";
+import { racineTravail } from "@elpis/sandbox";
+import type { PortProfilRappel } from "@elpis/sandbox";
 import {
   clesOrdonnees,
   estDict,
@@ -9,24 +9,23 @@ import {
   estFichierPy,
   existePy,
   intPy,
-  longueurPy,
-  lowerPy,
   messageErreurOs,
   messageErreurPy,
-  prefixePy,
   reprPy,
-  stripPy,
   veritePy,
-} from "@elpis/commun";
-import type { Dict, Journal } from "@elpis/commun";
-import { config, realpathPy, safeSandboxName } from "@elpis/config";
-import { py } from "@elpis/http";
-import { asList, asStr, getUsername, outilDuGolden, readMetaField } from "@elpis/outils-mcp";
-import type { ContexteAppel, DefinitionOutil, Golden } from "@elpis/outils-mcp";
-import goldenSkillRun from "@elpis/outils-mcp/goldens/skill_run.json" with { type: "json" };
-import { fichierSousSkill, pyJoin, resoudre, resoudreSkill, suffixeDe } from "@elpis/skills";
+  warnThrottled,
+  safeSlice,
+} from "@elpis/common";
+import type { Dict, Journal } from "@elpis/common";
+import { config, pyJoin, realpathPy, safeSandboxName } from "@elpis/config";
+import { asList, asStr, getUsername, readMetaField, typedToolFromGolden } from "@elpis/mcp-tools";
+import type { ContexteAppel, Golden, ToolDefinition } from "@elpis/mcp-tools";
+import { skillRunScriptArgumentsSchema } from "./skill-run-arguments-schema";
+import goldenSkillRun from "./skill-run.golden.json" with { type: "json" };
+import { fichierSousSkill, resoudreSkill, suffixeDe } from "@elpis/skills";
 import type { SkillSpec } from "@elpis/skills";
-import { userIdFor } from "@elpis/securite";
+import { userIdFor } from "@elpis/security";
+import type { z } from "zod";
 
 import { uidFor, WorkChanges } from "../changements";
 import { brancherRappelProfil } from "../espace";
@@ -35,6 +34,7 @@ import type { OptionsShell } from "../shell/pont";
 import { MAX_COMMANDE } from "../shell/jobs/outil";
 import type { ReleveCommande } from "../shell/outil";
 import { archiverDossier, ErreurArchive, tailleDossier } from "./archive";
+import { redactedCause } from "../../redacted-cause";
 
 export const SKILL_RUN_MAX_BYTES = 8 * 1024 * 1024;
 export const SKILL_RUN_MAX_OUTPUT = 64 * 1024;
@@ -71,14 +71,11 @@ export const RUNNER =
   'SKILL_DIR="$d" "$i" "$d/$r" "$@" </dev/null; rc=$?; ' +
   'cd /; rm -rf "$d"; trap - EXIT; exit $rc';
 
-/** Arguments validés de `skill_run_script` (signature du golden). */
-export interface ArgsSkillRun {
-  readonly name: string;
-  readonly script: string;
+/** Validated arguments of `skill_run_script`: `args` and `env` in the form received (`1.0`, long integer), each value taken as text by `skillRunScript`. */
+export type ArgsSkillRun = Omit<z.output<typeof skillRunScriptArgumentsSchema>, "args" | "env"> & {
   readonly args: unknown[] | null;
   readonly env: Dict | null;
-  readonly timeout_sec: number | null;
-}
+};
 
 /** Points d'appui de l'outil (doublés par les tests comme les `monkeypatch` du Python). */
 export interface AppuisSkillRun {
@@ -121,12 +118,13 @@ function estFichier(p: string): boolean {
 /** `_user_skills_dir` côté hôte : le magasin protégé s'il existe (hôte local, comme le Python), sinon le miroir `<compte>/skills` que main pousse, lu sur place (écart : le Python le déplaçait dans un magasin propre à l'hôte, figé ensuite). */
 export function dossierPersoDuCompte(username: string): string {
   const nom = safeSandboxName(username);
-  const magasin = pyJoin(resoudre(process.env["APP_USER_SKILLS_DIR"] || config.USER_SKILLS_DIR), nom);
+  const magasin = pyJoin(realpathPy(process.env["APP_USER_SKILLS_DIR"] || config.USER_SKILLS_DIR), nom);
   try {
     if (existePy(magasin)) return magasin;
     const miroir = pyJoin(realpathPy(pyJoin(config.SANDBOX_DIR, nom)), "skills");
     return estDossierPy(miroir) ? miroir : magasin;
-  } catch {
+  } catch (e) {
+    warnThrottled("skill-run: resolving the account skills directory", redactedCause(e));
     return magasin;
   }
 }
@@ -134,7 +132,7 @@ export function dossierPersoDuCompte(username: string): string {
 /** Environnement du script : `null` et l'enveloppe de refus, ou les variables retenues (valeurs coupées à 4 096 caractères). */
 function environnement(env: Dict | null): [Dict | null, Record<string, string>] {
   const retenu = Object.create(null) as Record<string, string>;
-  if (!estDict(env)) return [null, retenu];
+  if (env === null) return [null, retenu];
   const cles = clesOrdonnees(env);
   if (cles.length > SKILL_RUN_MAX_ENV)
     return [
@@ -152,7 +150,7 @@ function environnement(env: Dict | null): [Dict | null, Record<string, string>] 
         }),
         retenu,
       ];
-    retenu[cle] = prefixePy(asStr(env[k]), SKILL_ENV_VAL_CAP);
+    retenu[cle] = safeSlice(asStr(env[k]), 0, SKILL_ENV_VAL_CAP);
   }
   return [null, retenu];
 }
@@ -177,7 +175,7 @@ async function scriptDuSkill(
     return enveloppe("skill_no_files", "this skill bundles no executable scripts.", {
       fix: "skill_get(name) renvoie le corps (SKILL.md) du skill.",
     });
-  const rel = stripPy(asStr(args.script)).replace(/^\/+/u, "");
+  const rel = asStr(args.script).trim().replace(/^\/+/u, "");
   const sous = fichierSousSkill(spec.skillDir, rel);
   if ("erreur" in sous)
     return enveloppe("skill_run_rejected", sous.erreur, {
@@ -189,7 +187,7 @@ async function scriptDuSkill(
       fix: "Use a path from `files` (skill_get) ending in .py/.sh/.js…",
     });
   const suffixe = suffixeDe(sous.chemin);
-  const interp = SKILL_INTERP[lowerPy(suffixe)];
+  const interp = SKILL_INTERP[suffixe.toLowerCase()];
   if (interp === undefined)
     return enveloppe("skill_run_unsupported", `unsupported script type: ${suffixe || "(no extension)"}`, {
       fix: "Supported extensions: .py .sh .bash .js .pl.",
@@ -233,7 +231,7 @@ export async function skillRunScript(
 ): Promise<Dict> {
   const username = getUsername(ctx);
   const argList = Array.isArray(args.args) ? asList(args.args).map((x) => asStr(x)) : [];
-  const longueur = argList.reduce((n, x) => n + longueurPy(x) + 1, 0);
+  const longueur = argList.reduce((n, x) => n + x.length + 1, 0);
   if (longueur > MAX_COMMANDE)
     return enveloppe("skill_run_rejected", `args too long (${longueur} characters, max ${MAX_COMMANDE}).`, {
       fix: "Pass large inputs in a file under /work and give its path.",
@@ -247,7 +245,7 @@ export async function skillRunScript(
   if (refus !== null) return refus;
   const delai = Math.max(
     1,
-    Math.min(args.timeout_sec ? intPy(args.timeout_sec) : SKILL_RUN_DEFAULT_TIMEOUT, SKILL_RUN_MAX_TIMEOUT),
+    Math.min(args.timeout_sec ? args.timeout_sec : SKILL_RUN_DEFAULT_TIMEOUT, SKILL_RUN_MAX_TIMEOUT),
   );
   const tokens = ["bash", "-c", RUNNER, "skill_run", interp, rel, ...argList];
   const racine = await a.racine(username);
@@ -309,27 +307,21 @@ export function appuisParDefaut(pont: PontExec): AppuisSkillRun {
   };
 }
 
-const SIGNATURE: DefinitionOutil["signature"] = {
-  name: py.str(),
-  script: py.str(),
-  args: py.optional(py.list(py.any())).defaut(null),
-  env: py.optional(py.dict(py.any(), py.any())).defaut(null),
-  timeout_sec: py.optional(py.int()).defaut(null),
-};
-
-/** `args` et `env` sous leur forme reçue (`1.0`, entier long) : pydantic les rend tels quels (`list`, `dict` sans type d'élément). */
-function formeRecue(valeurs: Dict, brut: Dict): ArgsSkillRun {
-  const args = Array.isArray(brut["args"]) ? brut["args"] : valeurs["args"];
-  const env = estDict(brut["env"]) ? brut["env"] : valeurs["env"];
-  return { ...valeurs, args, env } as unknown as ArgsSkillRun;
-}
-
-/** Outil de la famille `skill_run` sur ses points d'appui. */
-export function outilsSkillRun(a: AppuisSkillRun): DefinitionOutil[] {
+/** The `skill_run` tool on its supports; `args` and `env` are read in the form received (`1.0`, long integer). */
+export function outilsSkillRun(a: AppuisSkillRun): ToolDefinition[] {
   return [
-    outilDuGolden(goldenSkillRun as Golden, "skill_run_script", {
-      signature: SIGNATURE,
-      traiter: (valeurs, ctx, brut) => skillRunScript(formeRecue(valeurs, brut), ctx, a),
+    typedToolFromGolden(goldenSkillRun as Golden, "skill_run_script", {
+      arguments: skillRunScriptArgumentsSchema,
+      traiter: (args, ctx, raw) =>
+        skillRunScript(
+          {
+            ...args,
+            args: Array.isArray(raw["args"]) ? raw["args"] : args.args,
+            env: estDict(raw["env"]) ? raw["env"] : args.env,
+          },
+          ctx,
+          a,
+        ),
     }),
   ];
 }
@@ -338,7 +330,7 @@ export function outilsSkillRun(a: AppuisSkillRun): DefinitionOutil[] {
 export function familleSkillRun(o: {
   readonly rappel?: PortProfilRappel | null;
   readonly journal?: Pick<Journal, "info" | "warn"> | null;
-}): { famille: string; outils: readonly DefinitionOutil[] } {
+}): { famille: string; outils: readonly ToolDefinition[] } {
   if (o.rappel) brancherRappelProfil(o.rappel);
   const pont = new PontExec({ rappel: o.rappel ?? null, journal: o.journal ?? null });
   return { famille: "skill_run", outils: outilsSkillRun(appuisParDefaut(pont)) };

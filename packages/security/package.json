@@ -1,0 +1,18 @@
+{
+  "name": "@elpis/security",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "Security shared by the core and the tool host: Fernet encryption, passwords, identity envelope, audit journal",
+  "exports": {
+    ".": "./src/index.ts",
+    "./test": "./test/url-ip-fixtures.ts"
+  },
+  "dependencies": {
+    "@elpis/common": "*",
+    "@elpis/config": "*",
+    "@elpis/locks": "*",
+    "zod": "4.6.7"
+  }
+}

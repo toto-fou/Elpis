@@ -1,0 +1,1 @@
+- Config: unreadable files and bad values fall back as before, but expected failures are narrowed and traced at debug and unexpected ones are warned instead of swallowed.

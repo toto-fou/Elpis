@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: MIT
 /** packages/auth/src/comptes.ts — comptes (accounts/users.py, hors suppression complète) et groupes d'un compte (groups.py). */
-import { ErreurLecturePy, pyJsonDumps, pyJsonLoads, stripPy } from "@elpis/commun";
+import { parseStoredJson } from "@elpis/common";
 import { groupConcat } from "@elpis/db";
 import type { Base, Executeur } from "@elpis/db";
-import { completerCoutRefus, hachageAJour, hashPassword, tokenHex, verifyPassword } from "@elpis/securite";
+import { completerCoutRefus, hachageAJour, hashPassword, tokenHex, verifyPassword } from "@elpis/security";
 
 import type { LigneUtilisateur } from "./session";
+import { storedSettingsFromText } from "./stored-settings-schema";
+import type { StoredSettings } from "./stored-settings-schema";
 
 const NOM_CANONIQUE = /^[A-Za-z0-9_-]+$/u;
 /** Noms qui croisent un dossier interne des bacs ou un repli : `_snapshots`, `guest`, `user_<n>`. */
@@ -91,7 +93,7 @@ export function nomCanonique(username: string | null | undefined): string {
 
 /** `validate_username` : charset canonique, et aucun compte existant de même forme canonique (dossier partagé). */
 export async function validerNomUtilisateur(x: Executeur, username: string): Promise<void> {
-  if (!username || !stripPy(username)) throw new ErreurNomUtilisateur("username vide");
+  if (!username || !username.trim()) throw new ErreurNomUtilisateur("username vide");
   if (!NOM_CANONIQUE.test(username)) {
     throw new ErreurNomUtilisateur(
       "username invalide : seuls les caractères A-Z a-z 0-9 _ - sont autorisés (pas d'espace ni d'accent — ils créeraient une collision de dossier avec un autre compte).",
@@ -201,37 +203,65 @@ export async function updateUserAvatar(x: Executeur, uid: number, fichier: strin
   await x.run("UPDATE users SET avatar=? WHERE id=?", [fichier, uid]);
 }
 
-/** `json.loads(texte)` réduit aux dict (NaN, flottants et grands entiers gardés) ; ValueError de Python → `{}` signalé à `corrompu`, RecursionError propagée. */
+/** The stored settings document as plain JSON values (a bare NaN or Infinity of the old Python core read as null), objects only; a text that is not JSON gives `{}`, reported to `corrompu`. */
 export function reglagesDepuis(texte: unknown, corrompu?: () => void): Record<string, unknown> {
   if (typeof texte !== "string" || !texte) return {};
   let v: unknown;
   try {
-    v = pyJsonLoads(texte);
+    v = parseStoredJson(texte);
   } catch (e) {
-    if (!(e instanceof SyntaxError || (e instanceof ErreurLecturePy && e.nature !== "RecursionError")))
-      throw e;
+    if (!(e instanceof SyntaxError)) throw e;
     corrompu?.();
     return {};
   }
   return v !== null && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
 }
 
-/** `get_user_settings` ; un settings_json corrompu est signalé (la prochaine sauvegarde l'écrasera). */
+/** Log line for a settings_json that cannot be read: the one text every reader of the column uses. */
+export const corruptSettingsMessage = (uid: number): string =>
+  `[users] settings_json corrompu pour uid=${uid} — retour aux défauts ; la prochaine sauvegarde écrasera la ligne`;
+
+/** The stored column text of an account (`undefined` for a missing account): the one SELECT behind every read of the settings. */
+async function settingsText(x: Executeur, uid: number): Promise<unknown> {
+  return (await x.get<{ settings_json: unknown }>("SELECT settings_json FROM users WHERE id=?", [uid]))
+    ?.settings_json;
+}
+
+/** Account settings read through their schema, to decide a behaviour; a corrupt settings_json is reported through `warn` (the next save overwrites it). */
+export async function readUserSettings(
+  x: Executeur,
+  uid: number,
+  warn?: (message: string) => void,
+): Promise<StoredSettings> {
+  return storedSettingsFromText(await settingsText(x, uid), uid, () => warn?.(corruptSettingsMessage(uid)));
+}
+
+/** The settings document as stored (for the GET, which serves it as is) with its typed reading, from one SELECT; a corrupt settings_json is reported through `warn`. */
+export async function readUserSettingsDocument(
+  x: Executeur,
+  uid: number,
+  warn?: (message: string) => void,
+): Promise<{ document: Record<string, unknown>; settings: StoredSettings }> {
+  const text = await settingsText(x, uid);
+  let reported = false;
+  const report = (): void => {
+    if (!reported) warn?.(corruptSettingsMessage(uid));
+    reported = true;
+  };
+  return { document: reglagesDepuis(text, report), settings: storedSettingsFromText(text, uid, report) };
+}
+
+/** `get_user_settings`: the document as stored, to rewrite it or serve it as is; a corrupt settings_json is reported through `warn` (the next save overwrites it). */
 export async function getUserSettings(
   x: Executeur,
   uid: number,
-  avertir?: (message: string) => void,
+  warn?: (message: string) => void,
 ): Promise<Record<string, unknown>> {
-  const r = await x.get<{ settings_json: unknown }>("SELECT settings_json FROM users WHERE id=?", [uid]);
-  return reglagesDepuis(r?.settings_json, () =>
-    avertir?.(
-      `[users] settings_json corrompu pour uid=${uid} — retour aux défauts ; la prochaine sauvegarde écrasera la ligne`,
-    ),
-  );
+  return reglagesDepuis(await settingsText(x, uid), () => warn?.(corruptSettingsMessage(uid)));
 }
 
 export function reglagesEnJson(reglages: Record<string, unknown>): string {
-  return pyJsonDumps(reglages, { ensureAscii: false });
+  return JSON.stringify(reglages);
 }
 
 /** `merge_user_settings` : lecture, `muter` en place et réécriture sous un même verrou d'écriture ; `{}` si le compte n'existe pas. */

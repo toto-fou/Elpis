@@ -1,0 +1,1 @@
+- Security: identity parsing trims usernames natively (accounts are ASCII names, so only exotic control characters at the ends behave differently).

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="frontend/elpis-256.png" alt="Elpis logo" width="128">
+  <img src="apps/frontend/elpis-256.png" alt="Elpis logo" width="128">
 </p>
 
 <h1 align="center">Elpis</h1>
@@ -77,7 +77,7 @@ flowchart LR
 
 main and admin are two processes of the same TypeScript core (Node.js 24,
 Fastify); `toolhost` is the tool host, also in TypeScript. Still in Python:
-the RAG extractor (document parsing), the Office engine (`office/`, a worker
+the RAG extractor (document parsing), the Office engine (`services/office/`, a worker
 started by the tool host), the agent running inside each sandbox and the
 installation wizard. Details: [ARCHITECTURE.md](ARCHITECTURE.md).
 
@@ -95,7 +95,7 @@ By default, a non-admin account cannot connect any cloud provider
 engine and the connectors shared by the administrator. The administrator
 opens the chosen providers in Admin console › Users & access › Default
 permissions › Allowed providers (`llm.allowed_provider_types`,
-[docs/configuration.md](docs/configuration.md#cloud-providers-for-accounts-llmallowed_provider_types)).
+[docs/configuration.md](docs/configuration/llm-engine.md#cloud-providers-for-accounts-llmallowed_provider_types)).
 
 ## Requirements
 
@@ -119,7 +119,7 @@ git clone https://github.com/toto-fou/Elpis.git elpis && cd elpis    # 1
 
 On a first installation, `./install.sh` first asks for the mode, wherever the clone is:
 **Standard installation** (recommended): Elpis starts with the machine, as systemd services
-each under its own system account ([docs/operations.md](docs/operations.md#service-accounts));
+each under its own system account ([docs/operations.md](docs/operations/service-accounts.md#service-accounts));
 a clone those accounts cannot reach, such as one in a home folder, is moved to `/opt/elpis`
 first, and the installation goes on from there. **Trial in this folder**: `./elpis start` when
 you want it, under your account, no automatic start. Without questions, `--standard` does the
@@ -166,12 +166,12 @@ account:
   its SHA-256 (pinned in `deploy/node/node.env`) and kept without npm, npx or
   corepack;
 - the bundles of the core (`apps/core/dist`), the tool host
-  (`apps/toolhost/dist`) and the interface (`frontend/dist`), built with
+  (`apps/toolhost/dist`) and the interface (`apps/frontend/dist`), built with
   `npm ci` then `npm run build` using the archive's npm, removed afterwards;
 - `venv/`: the Python environment for the RAG, the Office engine and the
   configuration (`requirements-rag.txt`);
-- the browser service (`browser-service/`: `npm ci`, its bundle
-  `browser-service/dist`, and the Chromium headless shell through
+- the browser service (`services/browser/`: `npm ci`, its bundle
+  `services/browser/dist`, and the Chromium headless shell through
   Playwright), which runs inside each sandbox, Qdrant (official binary, checksum
   verified), the sandbox Docker image, then the database and the
   configuration.
@@ -183,12 +183,12 @@ sandbox image also pulls the `debian:bookworm-slim` image from Docker Hub,
 packages from the Debian mirrors and PyPI, and tools published on GitHub and
 download.mozilla.org (Firefox ESR). A server **without internet access** is
 installed from a package prepared on a connected machine:
-[docs/operations.md](docs/operations.md#installing-an-offline-server),
+[docs/operations.md](docs/operations/offline-install.md#installing-an-offline-server),
 "Installing an offline server".
 
 | Page | Content |
 |---|---|
-| Components | driven browser, LibreOffice, Caddy (HTTPS), local voice engine, AGPL extras (checkboxes); sandbox image (built, pulled from a registry, none) |
+| Components | driven browser, LibreOffice, Caddy (HTTPS), local voice engine (checkboxes); sandbox image (built, pulled from a registry, none) |
 | Database | SQLite, PostgreSQL set up on the machine, or an existing PostgreSQL server (host, port, credentials, TLS) |
 | LLM | server type, address (probed), model picked among the advertised ones, optional cloud provider |
 | Access | plain HTTP, HTTPS with a local certificate or Let's Encrypt; listening (this server only, the default, or the local network); host name |
@@ -237,7 +237,6 @@ sudo ./elpis service install   # systemd services
 | `--dry-run` | prints, in order, what would be done, with no questions, no sudo and nothing written; non-zero exit code if the installation would stop |
 | `--with-office` / `--no-office` | docx/xlsx/pptx previews (LibreOffice and bubblewrap, installed by apt) |
 | `--with-caddy` / `--no-caddy` | Caddy HTTPS front end (`caddy` package installed by apt, then configured) |
-| `--with-agpl` / `--no-agpl` | PyMuPDF and pdf2docx (AGPL license, not installed by default) |
 | `--no-browser` | without the browser service |
 | `--sandbox build\|pull\|none`, `--pull IMAGE` | sandbox image built, pulled, or none |
 | `--db sqlite\|postgres-local\|external` | database: SQLite file (default), PostgreSQL set up on the machine (`postgresql` package installed by apt), or an existing PostgreSQL server |
@@ -269,6 +268,7 @@ Most of these documents are still in French.
 - [Architecture, API, subsystems](docs/architecture.md)
 - [Sandbox gateway](docs/sandbox-gateway.md) ·
   [Token counters](docs/token-counters.md)
+- [Testing](docs/testing.md): the development test kit (`devs/main` only)
 
 ## Contributing, security, license
 

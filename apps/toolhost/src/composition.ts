@@ -8,31 +8,31 @@ import {
   invalidateSandboxUsage,
   ipConteneurApercu,
   sandboxUsageBytes,
-} from "@elpis/bac";
-import type { IpConteneurApercu } from "@elpis/bac";
+} from "@elpis/sandbox";
+import type { IpConteneurApercu } from "@elpis/sandbox";
 import { liveConfigValue } from "@elpis/config";
 import type { Base } from "@elpis/db";
-import { AgentClient, installerImportAncien } from "@elpis/fichiers";
+import { AgentClient, installerImportAncien } from "./files";
 import { commandeStdioHote } from "@elpis/mcp";
 import { Agent } from "undici";
 
 import type { Famille } from "./app";
 import { BAC_DU_COMPTE, creerFamilleApercuFichiers } from "./apercu-fichiers";
 import type { BacDuCompte } from "./apercu-fichiers";
-import { creerFamilleBac } from "./bac/famille";
+import { creerFamilleBac } from "./sandbox/famille";
 import { baseHote } from "./base-hote";
-import { installerInvalidationUsage } from "./bac/instantanes";
+import { installerInvalidationUsage } from "./sandbox/instantanes";
 import { creerFamilleCaptures } from "./captures";
 import { creerFamilleTrames } from "./trames";
 import type { ToolhostConfig } from "./config";
 import type { CycleDeVie } from "./cycle";
-import { arreterFilsCalcul } from "./fichiers/calcul-execution";
-import { BAC_REGISTRE } from "./fichiers/commun";
-import type { BacFichiers } from "./fichiers/commun";
-import { arreterPerimesAuDemarrage, boucleBalayage } from "./fichiers/entretien";
-import { installerMetrique } from "./fichiers/ecriture";
-import { creerFamilleFichiers } from "./fichiers/famille";
-import { metriqueHote } from "./fichiers/metrique";
+import { arreterFilsCalcul } from "./files/calcul-execution";
+import { BAC_REGISTRE } from "./files/commun";
+import type { BacFichiers } from "./files/commun";
+import { arreterPerimesAuDemarrage, boucleBalayage } from "./files/entretien";
+import { installerMetrique } from "./files/ecriture";
+import { creerFamilleFichiers } from "./files/famille";
+import { metriqueHote } from "./files/metrique";
 import { boucleRepriseAx } from "./import-ax";
 import type { Journal } from "./journal";
 import { creerFamilleMandataireApercu } from "./mandataire-apercu";
@@ -54,6 +54,7 @@ import { baseDuTerminal, installerUsageTerminal, usageBranchee } from "./termina
 import type { LanceurPty } from "./terminal/pty";
 import { creerFamilleTerminal } from "./terminal/routes";
 import { SessionsTerminal } from "./terminal/sessions";
+import { estErreurAnnulation } from "@elpis/common";
 
 /** `_local_cleanup_loop` : PTY inactifs et sessions abandonnées balayés toutes les 5 min. */
 export const NETTOYAGE_TERMINAUX_MS = 5 * 60_000;
@@ -65,9 +66,9 @@ export interface OptionsComposition {
   readonly stdio?: (famille: string) => CommandeStdio;
   readonly delaiConnexionMs?: number;
   readonly demarreA?: number;
-  /** IP du conteneur pour l'aperçu ; défaut : `ipConteneurApercu` de @elpis/bac (tests : doublure). */
+  /** IP du conteneur pour l'aperçu ; défaut : `ipConteneurApercu` de @elpis/sandbox (tests : doublure). */
   readonly ipConteneurApercu?: IpConteneurApercu;
-  /** Dossier de travail et agent du conteneur du compte ; défaut : `BAC_DU_COMPTE` (@elpis/bac). */
+  /** Dossier de travail et agent du conteneur du compte ; défaut : `BAC_DU_COMPTE` (@elpis/sandbox). */
   readonly bacDuCompte?: BacDuCompte;
   /** Base des sessions du terminal (tests) ; sinon `baseHote()`, ouverte au démarrage. */
   readonly base?: Base;
@@ -77,7 +78,7 @@ export interface OptionsComposition {
   readonly reconcilierPty?: (uid: number, username: string) => Promise<boolean>;
   /** Familles natives connues ; défaut : celles portées en TS (registre). */
   readonly natives?: Readonly<Record<string, FabriqueNative>>;
-  /** Bac et agent du compte des routes de fichiers ; défaut : registre de @elpis/bac (tests : bac sans conteneur). */
+  /** Bac et agent du compte des routes de fichiers ; défaut : registre de @elpis/sandbox (tests : bac sans conteneur). */
   readonly bacFichiers?: BacFichiers;
 }
 
@@ -251,7 +252,9 @@ async function balayer(passage: () => Promise<void>, arret: AbortSignal, journal
   while (!arret.aborted) {
     try {
       await attendre(NETTOYAGE_TERMINAUX_MS, undefined, { signal: arret, ref: false });
-    } catch {
+    } catch (e) {
+      if (!arret.aborted && !estErreurAnnulation(e))
+        journal.warn(`[CLEANUP] idle terminal sweep stopped: ${e instanceof Error ? e.name : "error"}`);
       return;
     }
     try {

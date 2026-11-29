@@ -478,6 +478,9 @@ export default defineConfig(
       "apps/core/src/admin/routes-comptes.ts",
       "packages/http/src/**",
       "packages/mcp-tools/src/serveur.ts",
+      // The frozen argument validator itself and the package entry that re-exports it.
+      "packages/mcp-tools/src/arguments.ts",
+      "packages/mcp-tools/src/index.ts",
     ],
     rules: {
       "elpis/frozen-http-layer": [

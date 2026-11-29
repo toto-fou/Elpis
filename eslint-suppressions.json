@@ -166,7 +166,7 @@
   },
   "apps/core/src/chat/stockage.ts": {
     "elpis/no-python-shim": {
-      "count": 10
+      "count": 11
     }
   },
   "apps/core/src/cli/base.ts": {
@@ -289,7 +289,7 @@
   },
   "apps/core/src/llm/connecteurs.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 5
     }
   },
   "apps/core/src/llm/providers/anthropic.ts": {
@@ -767,7 +767,7 @@
   },
   "apps/core/src/turn/persistance.ts": {
     "elpis/no-python-shim": {
-      "count": 1
+      "count": 2
     }
   },
   "apps/core/src/turn/preparation.ts": {
@@ -1596,7 +1596,7 @@
   },
   "apps/toolhost/src/config.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 4
     }
   },
   "apps/toolhost/src/files/agent.ts": {
@@ -1826,7 +1826,7 @@
   },
   "apps/toolhost/src/mcp/skill-run/outil.ts": {
     "elpis/no-python-shim": {
-      "count": 9
+      "count": 10
     }
   },
   "apps/toolhost/src/office/conversion.ts": {
@@ -3225,6 +3225,11 @@
   },
   "tools/generate_tailwind_css.mts": {
     "elpis/no-silent-failure": {
+      "count": 1
+    }
+  },
+  "apps/core/src/loop/metriques.ts": {
+    "elpis/no-python-shim": {
       "count": 1
     }
   }

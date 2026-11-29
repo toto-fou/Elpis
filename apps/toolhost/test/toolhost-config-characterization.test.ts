@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/test/toolhost-config-characterization.test.ts — how `toolhost.json` and the environment are read, key by key: each row gives the file, the environment and what differs from the defaults (recorded from the code of 28/11 before the schema; `<root>` stands for the repository root). */
 import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 
 import { config } from "@elpis/config";
@@ -147,7 +147,7 @@ const ROWS: Row[] = [
   {"name":"token_file = \"tok\"","file":{"token_file":"tok"},"diff":{"token_file":"<root>/tok"}},
   {"name":"token_file = \" tok \"","file":{"token_file":" tok "},"diff":{"token_file":"<root>/tok"}},
   {"name":"token_file = \"/abs/tok\"","file":{"token_file":"/abs/tok"},"diff":{"token_file":"/abs/tok"}},
-  {"name":"token_file = \"~/tok\"","file":{"token_file":"~/tok"},"diff":{"token_file":"/home/mcp/tok"}},
+  {"name":"token_file = \"~/tok\"","file":{"token_file":"~/tok"},"diff":{"token_file":"<HOME>/tok"}},
   {"name":"token_file = \"\"","file":{"token_file":""},"diff":{}},
   {"name":"token_file = \" \"","file":{"token_file":" "},"diff":{}},
   {"name":"token_file = null","file":{"token_file":null},"diff":{"warnings":["schéma : token_file : None is not of type 'string'"]}},
@@ -307,6 +307,7 @@ describe("toolhost.json: the forms each key reads", () => {
     const diff = Object.fromEntries(
       Object.entries(got).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(defaults[k])),
     );
-    expect(diff).toEqual(row.diff);
+    // `<HOME>` in a recorded row stands for the home folder of whoever runs the test.
+    expect(diff).toEqual(JSON.parse(JSON.stringify(row.diff).replaceAll("<HOME>", homedir())));
   });
 });

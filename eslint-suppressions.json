@@ -2313,11 +2313,6 @@
       "count": 2
     }
   },
-  "migration-kit/goldens_check.mts": {
-    "@typescript-eslint/use-unknown-in-catch-callback-variable": {
-      "count": 1
-    }
-  },
   "packages/auth/src/index.ts": {
     "elpis/no-python-shim": {
       "count": 9

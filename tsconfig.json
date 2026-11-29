@@ -9,7 +9,6 @@
     "packages/*/scripts/**/*.ts",
     "*.mts",
     "tools/*.mts",
-    "migration-kit/*.mts",
     "office/elpis_office/*.mts"
   ]
 }

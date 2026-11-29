@@ -1,11 +1,53 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- apps/frontend/src/components/settings/onglets/OngletSandbox.vue — onglet « sandbox » des Paramètres. -->
+<!-- apps/frontend/src/components/settings/onglets/OngletSandbox.vue — Settings › Sandbox tab: state, network access, disk space, snapshots, restart and empty. -->
 <script setup lang="ts">
+import { computed, ref } from "vue";
+
 import AideOnglet from "../AideOnglet.vue";
+import { formaterOctets } from "../../../features/editor/import-sandbox";
 import { domaineReglages } from "../../../features/settings/domaine";
+import { accessSummary } from "../../../features/settings/network-access";
 import TransitionMenu from "../../common/TransitionMenu.vue";
 
 const rg = domaineReglages();
+const SITES_SHOWN = 5;
+const SNAPSHOTS_SHOWN = 3;
+const allSites = ref(false);
+const allSnapshots = ref(false);
+
+const access = computed(() => rg.activeNetAccess);
+const shownSites = computed(() => {
+  const sites = access.value?.sites ?? [];
+  return allSites.value ? sites : sites.slice(0, SITES_SHOWN);
+});
+const hiddenSites = computed(() => (access.value?.sites.length ?? 0) - SITES_SHOWN);
+const shownSnapshots = computed(() => {
+  const list = rg.sandboxSnapshots ?? [];
+  return allSnapshots.value ? list : list.slice(0, SNAPSHOTS_SHOWN);
+});
+const hiddenSnapshots = computed(() => (rg.sandboxSnapshots?.length ?? 0) - SNAPSHOTS_SHOWN);
+const space = computed(() => {
+  const q = rg.sandboxSpace;
+  if (!q) return null;
+  const pct = Math.min(100, Math.round(q.pct));
+  return {
+    used: formaterOctets(q.used_bytes),
+    total: q.quota_bytes ? formaterOctets(q.quota_bytes) : "",
+    free: q.remaining_bytes === null ? "" : formaterOctets(q.remaining_bytes),
+    pct,
+    full: q.quota_bytes > 0 && pct >= 90,
+  };
+});
+
+const capitalized = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+const snapshotDate = (ts: number): string =>
+  new Date(ts * 1000).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" });
+
+/** Empties the working folder, then rereads the space it freed. */
+async function emptyFolder(): Promise<void> {
+  await rg.clearSandbox();
+  await rg.loadSpaceAndSnapshots();
+}
 </script>
 
 <template>
@@ -13,8 +55,7 @@ const rg = domaineReglages();
   <div class="max-w-2xl">
     <div class="mb-4">
       <AideOnglet titre="Sandbox"
-        >Conteneur isolé pour les scripts et le shell ; votre dossier de travail y est monté sur
-        <code class="font-mono">/work</code>.</AideOnglet
+        >L'espace où l'assistant lance du code, à l'écart de votre ordinateur.</AideOnglet
       >
     </div>
 
@@ -26,16 +67,8 @@ const rg = domaineReglages();
           aria-hidden="true"
         ></div>
         <i v-else class="ph ph-warning-circle text-red-500 text-lg shrink-0" aria-hidden="true"></i>
-        <div class="flex-1 min-w-0">
-          <div class="text-sm font-medium text-slate-800 truncate">
-            {{ rg.transitionState.label }}
-          </div>
-          <div class="text-xs text-slate-500">
-            Étape {{ rg.transitionState.step }} sur {{ rg.transitionState.total }}
-          </div>
-        </div>
-        <div class="text-sm font-semibold text-slate-700 tabular-nums shrink-0">
-          {{ Math.round(rg.transitionState.progress) }} %
+        <div class="flex-1 min-w-0 text-sm font-medium text-slate-800 truncate">
+          {{ rg.transitionState.label }}
         </div>
       </div>
       <div
@@ -64,14 +97,6 @@ const rg = domaineReglages();
         <i class="ph ph-warning-circle mt-0.5 shrink-0" aria-hidden="true"></i>
         <span>{{ rg.transitionState.error }}</span>
       </p>
-      <details v-if="rg.transitionState.containerLogs" class="mt-2.5">
-        <summary class="cursor-pointer text-xs text-slate-500 hover:text-slate-700 transition-colors">
-          Journal du container
-        </summary>
-        <pre
-          class="mt-1.5 bg-slate-900 text-slate-100 p-2.5 rounded-lg font-mono text-xs leading-relaxed overflow-x-auto max-h-48 whitespace-pre-wrap"
-          >{{ rg.transitionState.containerLogs }}</pre>
-      </details>
     </div>
 
     <div v-else class="space-y-2">
@@ -84,16 +109,13 @@ const rg = domaineReglages();
           ></div>
           <span
             v-else
-            :class="['w-2.5 h-2.5 mt-1.5 rounded-full shrink-0', rg.sandboxTone.dot]"
+            :class="['w-2.5 h-2.5 mt-1.5 rounded-full shrink-0', rg.sandboxDot]"
             aria-hidden="true"
           ></span>
 
           <div class="flex-1 min-w-0">
             <div class="text-sm font-medium text-slate-800">{{ rg.sandboxStatus.label }}</div>
-            <div v-if="rg.sandboxStatus.mono" class="font-mono text-xs text-slate-500 truncate">
-              {{ rg.sandboxStatus.mono }}
-            </div>
-            <div v-else-if="rg.sandboxStatus.detail && !rg.sandboxTone.alert" class="text-xs text-slate-500">
+            <div v-if="rg.sandboxStatus.detail" class="text-xs text-slate-500">
               {{ rg.sandboxStatus.detail }}
             </div>
           </div>
@@ -111,55 +133,16 @@ const rg = domaineReglages();
             <i class="ph ph-play" aria-hidden="true"></i> Démarrer
           </button>
           <button
+            v-if="rg.sandboxStatus.tone === 'danger'"
             :disabled="rg.sandboxBusy"
-            aria-label="Rafraîchir l'état de la sandbox"
-            class="shrink-0 -mt-1 w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-white flex items-center justify-center transition-colors disabled:opacity-50"
-            @click="rg.loadSandboxState()"
+            class="shrink-0 -mt-0.5 px-3 py-1.5 bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 disabled:opacity-50 rounded-lg text-xs font-medium transition-colors flex items-center gap-1.5"
+            @click="rg.loadSandboxTab()"
           >
-            <i class="ph ph-arrow-clockwise" aria-hidden="true"></i>
+            <i class="ph ph-arrow-clockwise" aria-hidden="true"></i> Réessayer
           </button>
         </div>
 
-        <div v-if="rg.sandboxTone.alert && rg.sandboxStatus.detail" role="alert" class="set-row--sub pt-0">
-          <span
-            :class="[
-              'block rounded-lg px-2.5 py-1.5 text-xs whitespace-pre-wrap break-words',
-              rg.sandboxTone.alert,
-            ]"
-            >{{ rg.sandboxStatus.detail }}</span
-          >
-        </div>
-
-        <div v-if="rg.sandboxStatus.tone === 'ok' && rg.sandboxState.stats" class="set-row text-xs">
-          <span class="w-2.5 shrink-0" aria-hidden="true"></span>
-          <div class="flex flex-wrap items-center gap-x-6 gap-y-1">
-            <span v-if="rg.sandboxState.stats.cpu" class="text-slate-500"
-              >CPU
-              <span class="font-medium text-slate-700 tabular-nums">{{
-                rg.sandboxState.stats.cpu
-              }}</span></span
-            >
-            <span v-if="rg.sandboxState.stats.mem" class="text-slate-500"
-              >RAM
-              <span class="font-medium text-slate-700 tabular-nums">{{
-                rg.sandboxState.stats.mem
-              }}</span></span
-            >
-            <span v-if="rg.sandboxState.stats.pids" class="text-slate-500"
-              >PIDs
-              <span class="font-medium text-slate-700 tabular-nums">{{
-                rg.sandboxState.stats.pids
-              }}</span></span
-            >
-          </div>
-        </div>
-
-        <div
-          v-if="rg.sandboxState.network_profiles && rg.sandboxState.network_profiles.length > 1"
-          class="set-row"
-          data-net-menu
-          @keydown="rg.onNetMenuKeydown"
-        >
+        <div v-if="rg.activeNetProfile" class="set-row" data-net-menu @keydown="rg.onNetMenuKeydown">
           <span class="w-2.5 shrink-0" aria-hidden="true"></span>
           <span id="sandbox-net-label" class="text-sm text-slate-800 flex-1 min-w-0">
             Réseau
@@ -171,7 +154,7 @@ const rg = domaineReglages();
               <i class="ph ph-lock-simple" aria-hidden="true"></i> Imposé
             </span>
           </span>
-          <div class="relative shrink-0">
+          <div v-if="(rg.sandboxState.network_profiles ?? []).length > 1" class="relative shrink-0">
             <button
               id="sandbox-net-profile"
               type="button"
@@ -233,99 +216,174 @@ const rg = domaineReglages();
                     <span class="ml-auto text-xs text-slate-500 shrink-0">{{ rg.netProfileMode(prof) }}</span>
                   </div>
                   <div class="text-xs text-slate-500 mt-0.5 pl-3.5">
-                    {{ rg.netProfileDetail(prof) }}
+                    {{ accessSummary(prof) }}
                   </div>
                 </div>
               </div>
             </TransitionMenu>
           </div>
+          <span v-else class="text-sm text-slate-700 shrink-0">{{ rg.activeNetProfile.name }}</span>
         </div>
 
-        <div v-if="rg.activeNetProfile" class="set-row--sub text-xs text-slate-500">
-          <span v-if="rg.activeNetProfile.description">{{ rg.activeNetProfile.description }}</span>
-          <span v-else-if="rg.activeNetProfile.mode === 'none'">Aucun accès réseau sortant.</span>
-          <span v-else-if="rg.activeNetProfile.mode === 'bridge'">Accès réseau complet.</span>
-          <span v-else>Accès limité aux adresses listées.</span>
-          <div
-            v-if="rg.activeNetProfile.mode === 'allowlist_ip' && (rg.activeNetProfile.ips || []).length"
-            class="flex flex-wrap gap-1 mt-1.5"
-          >
-            <span
-              v-for="ip in (rg.activeNetProfile.ips || []).slice(0, 8)"
-              :key="ip"
-              class="font-mono text-xs px-1.5 py-0.5 bg-slate-100 text-slate-600 rounded"
-              >{{ ip }}</span
+        <div v-if="access" class="set-row--sub !border-t-0 pt-0 text-sm text-slate-700">
+          <ul :class="access.sites.length + access.addresses.length > 3 && 'sm:columns-2 sm:gap-x-6'">
+            <li v-if="access.kind === 'all'" class="flex items-center gap-2 mb-1 break-inside-avoid">
+              <i class="ph ph-check text-emerald-600 shrink-0" aria-hidden="true"></i>Tout Internet
+            </li>
+            <li
+              v-for="a in access.addresses"
+              :key="a"
+              class="flex items-center gap-2 mb-1 break-inside-avoid"
+              :title="access.ips.join(', ')"
             >
-            <span
-              v-if="(rg.activeNetProfile.ips || []).length > 8"
-              class="text-xs text-slate-500 px-1 self-center"
-              >+{{ (rg.activeNetProfile.ips || []).length - 8 }}</span
+              <i class="ph ph-check text-emerald-600 shrink-0" aria-hidden="true"></i>{{ a }}
+            </li>
+            <li
+              v-for="site in shownSites"
+              :key="site"
+              class="flex items-center gap-2 mb-1 break-inside-avoid"
             >
+              <i class="ph ph-check text-emerald-600 shrink-0" aria-hidden="true"></i>
+              <span class="truncate">{{ site }}</span>
+            </li>
+            <li v-if="hiddenSites > 0" class="pl-6 mb-1 break-inside-avoid">
+              <button
+                type="button"
+                class="text-xs font-medium text-blue-600 hover:text-blue-700"
+                :aria-expanded="allSites ? 'true' : 'false'"
+                @click="allSites = !allSites"
+              >
+                {{
+                  allSites
+                    ? "Réduire"
+                    : hiddenSites === 1
+                      ? "et 1 autre site"
+                      : `et ${hiddenSites} autres sites`
+                }}
+              </button>
+            </li>
+          </ul>
+          <ul>
+            <li v-for="b in access.blocked" :key="b" class="flex items-center gap-2 mb-1 text-slate-500">
+              <i class="ph ph-prohibit shrink-0" aria-hidden="true"></i>{{ capitalized(b) }}
+            </li>
+          </ul>
+          <p class="flex items-center gap-2">
+            <i class="ph ph-git-branch text-slate-500 shrink-0" aria-hidden="true"></i>
+            <span class="min-w-0">Git : {{ access.git }}</span>
+            <span v-if="access.ports.length" class="ml-auto text-xs text-slate-500 shrink-0"
+              >{{ access.ports.join(", ") }} seulement</span
+            >
+          </p>
+        </div>
+
+        <div v-if="space" class="set-row items-start">
+          <span class="w-2.5 shrink-0" aria-hidden="true"></span>
+          <div class="flex-1 min-w-0">
+            <div class="flex items-baseline justify-between gap-3 text-sm">
+              <span class="text-slate-800">Espace</span>
+              <span class="text-slate-700 tabular-nums"
+                >{{ space.used }}<span v-if="space.total" class="text-slate-500"> sur {{ space.total }}</span
+                ><span v-if="space.free" :class="space.full && 'text-amber-700'">
+                  · {{ space.full ? "presque plein, " : "" }}{{ space.free }} libres</span
+                ></span
+              >
+            </div>
+            <div
+              v-if="space.total"
+              class="mt-2 h-4 rounded bg-white border border-slate-200 overflow-hidden"
+              role="meter"
+              :aria-label="`Espace utilisé : ${space.used} sur ${space.total}`"
+              :aria-valuenow="space.pct"
+              aria-valuemin="0"
+              aria-valuemax="100"
+            >
+              <div
+                class="h-full"
+                :class="space.full ? 'bg-amber-500' : 'bg-blue-500'"
+                :style="{ width: space.pct + '%' }"
+              ></div>
+            </div>
           </div>
         </div>
 
-        <div
-          v-if="
-            rg.sandboxState.effective_mode === 'docker' && rg.sandboxState.daemon_ok && rg.sandboxState.image
-          "
-          class="set-row items-start"
-        >
+        <div v-if="rg.sandboxSnapshots" class="set-row items-start">
           <span class="w-2.5 shrink-0" aria-hidden="true"></span>
-          <dl class="flex-1 min-w-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-xs">
-            <dt class="text-slate-500">Image</dt>
-            <dd class="font-mono text-xs text-slate-700 truncate">
-              {{ rg.sandboxState.image }}
-            </dd>
-            <template v-if="rg.sandboxState.limits && rg.sandboxState.limits.memory_mb">
-              <dt class="text-slate-500">RAM max</dt>
-              <dd class="text-slate-700 tabular-nums">{{ rg.sandboxState.limits.memory_mb }} Mo</dd>
-            </template>
-            <template v-if="rg.sandboxState.limits && rg.sandboxState.limits.cpu_quota_pct">
-              <dt class="text-slate-500">CPU</dt>
-              <dd class="text-slate-700 tabular-nums">{{ rg.sandboxState.limits.cpu_quota_pct }} %</dd>
-            </template>
-            <template v-if="rg.sandboxState.limits && rg.sandboxState.limits.pids_max">
-              <dt class="text-slate-500">PIDs max</dt>
-              <dd class="text-slate-700 tabular-nums">{{ rg.sandboxState.limits.pids_max }}</dd>
-            </template>
-            <template v-if="rg.sandboxState.limits && rg.sandboxState.limits.timeout_s">
-              <dt class="text-slate-500">Timeout</dt>
-              <dd class="text-slate-700 tabular-nums">{{ rg.sandboxState.limits.timeout_s }} s</dd>
-            </template>
-          </dl>
+          <div class="flex-1 min-w-0">
+            <div class="flex items-baseline justify-between gap-3 text-sm">
+              <span class="text-slate-800">Snapshots</span>
+              <span class="text-xs text-slate-500 tabular-nums"
+                >{{ rg.sandboxSnapshots.length
+                }}<template v-if="rg.sandboxSnapshotsMax"> sur {{ rg.sandboxSnapshotsMax }}</template></span
+              >
+            </div>
+            <p v-if="!rg.sandboxSnapshots.length" class="mt-1 text-xs text-slate-500">
+              Aucun snapshot. Créez-en un depuis l'éditeur.
+            </p>
+            <ul v-else class="mt-1 divide-y divide-slate-100">
+              <li v-for="snap in shownSnapshots" :key="snap.id" class="flex items-center gap-2.5 py-0.5">
+                <i class="ph ph-camera text-slate-400 shrink-0" aria-hidden="true"></i>
+                <span class="flex-1 min-w-0 text-sm text-slate-700 truncate">{{
+                  snap.name || "Snapshot"
+                }}</span>
+                <span class="shrink-0 text-xs text-slate-500 tabular-nums"
+                  >{{ snapshotDate(snap.ts) }} · {{ formaterOctets(snap.archive_bytes) }}</span
+                >
+                <button
+                  type="button"
+                  class="shrink-0 w-6 h-6 rounded-lg text-slate-400 hover:text-red-600 hover:bg-white flex items-center justify-center transition-colors"
+                  title="Supprimer"
+                  :aria-label="`Supprimer le snapshot ${snap.name || snapshotDate(snap.ts)}`"
+                  @click="rg.deleteSandboxSnapshot(snap)"
+                >
+                  <i class="ph ph-trash" aria-hidden="true"></i>
+                </button>
+              </li>
+            </ul>
+            <button
+              v-if="hiddenSnapshots > 0"
+              type="button"
+              class="mt-1 text-xs font-medium text-blue-600 hover:text-blue-700"
+              :aria-expanded="allSnapshots ? 'true' : 'false'"
+              @click="allSnapshots = !allSnapshots"
+            >
+              {{
+                allSnapshots
+                  ? "Réduire"
+                  : hiddenSnapshots === 1
+                    ? "Voir l'autre snapshot"
+                    : `Voir les ${hiddenSnapshots} autres`
+              }}
+            </button>
+          </div>
         </div>
       </div>
+    </div>
 
-      <div v-if="rg.sandboxStatus.tone === 'ok'" class="flex justify-end gap-2">
+    <div class="set-block set-block--flush divide-y divide-slate-100 mt-4">
+      <div class="set-row">
+        <i class="ph ph-arrows-clockwise text-slate-400 text-lg w-5 shrink-0" aria-hidden="true"></i>
+        <div class="flex-1 min-w-0">
+          <div class="text-sm text-slate-800">Redémarrer la sandbox</div>
+          <div class="text-xs text-slate-500">Repart d'une sandbox neuve ; vos fichiers restent.</div>
+        </div>
         <button
-          :disabled="rg.sandboxBusy"
-          class="px-3 py-1.5 bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 disabled:opacity-50 rounded-lg text-xs font-medium transition-colors flex items-center gap-1.5"
+          :disabled="rg.sandboxBusy || rg.sandboxStatus.tone !== 'ok'"
+          class="shrink-0 px-3 py-1.5 bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 disabled:opacity-50 rounded-lg text-xs font-medium transition-colors flex items-center gap-1.5"
           @click="rg.restartSandboxContainer('restart')"
         >
           <i class="ph ph-arrows-clockwise" aria-hidden="true"></i> Redémarrer
         </button>
-        <button
-          :disabled="rg.sandboxBusy"
-          class="px-3 py-1.5 bg-white text-red-600 border border-red-200 hover:bg-red-50 disabled:opacity-50 rounded-lg text-xs font-medium transition-colors flex items-center gap-1.5"
-          @click="rg.destroySandboxContainer"
-        >
-          <i class="ph ph-trash" aria-hidden="true"></i> Détruire
-        </button>
       </div>
-    </div>
-
-    <div class="set-block set-block--flush mt-8">
       <div class="set-row">
         <i class="ph ph-broom text-slate-400 text-lg w-5 shrink-0" aria-hidden="true"></i>
         <div class="flex-1 min-w-0">
           <div class="text-sm text-slate-800">Vider le dossier de travail</div>
-          <div class="text-xs text-slate-500">
-            Supprime définitivement tous vos fichiers. Vos skills et votre mémoire ne sont pas concernés.
-          </div>
+          <div class="text-xs text-slate-500">Supprime tous vos fichiers.</div>
         </div>
         <button
           class="shrink-0 px-3 py-1.5 bg-white text-red-600 border border-red-200 hover:bg-red-50 rounded-lg text-xs font-medium transition-colors flex items-center gap-1.5"
-          @click="rg.clearSandbox"
+          @click="emptyFolder"
         >
           <i class="ph ph-trash" aria-hidden="true"></i> Vider
         </button>

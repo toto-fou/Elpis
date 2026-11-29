@@ -26,7 +26,7 @@ export interface DependancesModale {
   loadLlmConnectors(): Promise<void>;
   loadUsageData(): Promise<void>;
   loadUserMemory(): Promise<void>;
-  loadSandboxState(): Promise<void>;
+  loadSandboxTab(): Promise<void>;
   loadGitConnectors(): Promise<void>;
   loadConnexions(): Promise<void>;
   loadSecrets(): Promise<void>;
@@ -156,7 +156,7 @@ export function creerModale(
     memory: () => dep.loadUserMemory(),
     prompts: () => Promise.all([dep.loadSavedPrompts(), dep.loadPromptTemplates()]),
     archives: () => dep.loadArchives(),
-    sandbox: () => dep.loadSandboxState(),
+    sandbox: () => dep.loadSandboxTab(),
     secrets: () => Promise.all([dep.loadSecrets(), dep.loadConnexions(), dep.loadGitConnectors()]),
     skills: () => ctx.openSkillsTab?.(),
   };

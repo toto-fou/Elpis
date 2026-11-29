@@ -255,10 +255,11 @@ The detailed code map (one paragraph per package) is in
 elpis/
 ├── apps/            # core/ (TS core, main and admin), toolhost/ (TS tool host)
 ├── packages/        # shared TS packages: contracts, db, outils-mcp, navigateur…
-├── services/office/          # Office engine (Python, elpis_office/): tool host worker
-├── services/sandbox-agent/   # agent run inside each sandbox container (Python, standard library)
+├── services/        # services the tool host starts: in each sandbox (browser/, sandbox-agent/) or as its worker (office/)
+│   ├── browser/       # browser service (TS, Express + Playwright): src/, routes in src/routes/; bundle dist/main.mjs mounted into each sandbox
+│   ├── office/        # Office engine (Python, elpis_office/): tool host worker
+│   └── sandbox-agent/ # agent run inside each sandbox container (Python, standard library)
 ├── frontend/        # interface (@elpis/web, Vite): src/ (TS, SFC), css/, assets/, index.html and admin.html shells
-├── services/browser/ # browser service (TS, Express + Playwright): src/, routes in src/routes/; bundle dist/main.mjs mounted into each sandbox
 ├── desktop-agent/   # screen control agent (Windows/Linux)
 ├── rag_app/         # RAG extractor (Python): text, pages, localization, OCR
 ├── system_prompts/  # base, FRAGMENT_*, AGENT_TASK_*…

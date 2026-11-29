@@ -64,15 +64,15 @@ afterEach(async () => {
 });
 
 describe("agent_save with a lone surrogate", () => {
-  // D7: the settings are written with JSON.stringify, which escapes a lone surrogate, so the text is well formed and kept as given (the Python writer refused it).
-  it("saves the agent disabled and stores the prompt with its lone surrogate unchanged", async () => {
-    const prompt = `${BON.prompt}\ud800`;
-    const r = await appeler({ ...BON, prompt });
-    expect(r["ok"]).toBe(true);
-    expect(r["prompt_chars"]).toBe(prompt.length);
-    const stockes = await agents();
-    expect(stockes.map((a) => [a["name"], a["enabled"], a["prompt"]])).toEqual([
-      ["revue-sql", false, prompt],
-    ]);
+  // Refused before writing on both engines: PostgreSQL JSONB rejects an unpaired surrogate escape.
+  it("answers the model with an invalid_argument result and stores nothing", async () => {
+    const r = await appeler({ ...BON, prompt: `${BON.prompt}\ud800` });
+    expect(r).toEqual({
+      ok: false,
+      error: "invalid_argument",
+      message: "a field holds an unpaired surrogate character: remove it and call again",
+      retryable: true,
+    });
+    expect(await agents()).toEqual([]);
   });
 });

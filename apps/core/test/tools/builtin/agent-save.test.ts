@@ -225,10 +225,15 @@ describe("agent_save hors du chat", () => {
 });
 
 describe("agent_save with a lone surrogate in a field", () => {
-  // D7: the settings are written with JSON.stringify, which escapes a lone surrogate: the field is stored as given (the Python writer refused it).
-  it("saves the agent and stores the field with its lone surrogate unchanged", async () => {
+  // Refused before writing on both engines: PostgreSQL JSONB rejects an unpaired surrogate escape.
+  it("answers invalid_argument, retryable, and stores nothing", async () => {
     const r = await appeler({ ...BON, description: "d\ud800" });
-    expect(r["ok"]).toBe(true);
-    expect((await agents()).map((a) => [a["name"], a["description"]])).toEqual([["revue-sql", "d\ud800"]]);
+    expect(r).toEqual({
+      ok: false,
+      error: "invalid_argument",
+      message: "a field holds an unpaired surrogate character: remove it and call again",
+      retryable: true,
+    });
+    expect(await agents()).toEqual([]);
   });
 });

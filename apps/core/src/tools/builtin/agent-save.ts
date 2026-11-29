@@ -114,6 +114,14 @@ function chaines(values: readonly string[], key: string, max: number): string[] 
   return out;
 }
 
+/** True when every text in the value (any depth) is well formed UTF-16: PostgreSQL JSONB rejects an unpaired surrogate escape. */
+function isWellFormed(v: unknown): boolean {
+  if (typeof v === "string") return v.isWellFormed();
+  if (Array.isArray(v)) return v.every(isWellFormed);
+  if (typeof v === "object" && v !== null) return Object.values(v).every(isWellFormed);
+  return true;
+}
+
 /** Fiche demandée, contrôlée champ par champ (messages en anglais) avant la validation partagée des réglages. */
 function ficheDemandee(a: AgentSaveArguments, serveurs: readonly ConfigMcp[]): Dict {
   const name = a.name.trim().toLowerCase();
@@ -177,6 +185,11 @@ export async function agentSave(
   const a = parsed.value;
   try {
     const fiche = ficheDemandee(a, a.mcp_server_ids.length === 0 ? [] : await serveurs());
+    if (!isWellFormed(fiche))
+      throw new Refus(
+        "invalid_argument",
+        "a field holds an unpaired surrogate character: remove it and call again",
+      );
     const nom = String(fiche["name"]);
     let remplace = false;
     let enregistree: Dict = fiche;
@@ -208,7 +221,6 @@ export async function agentSave(
     });
   } catch (e) {
     if (e instanceof Refus) return err(e.code, e.message, { retryable: e.code === "invalid_argument" });
-    // A lone surrogate in a field is refused by the database layer, answered like a refused list.
     if (e instanceof CustomAgentsError || e instanceof Utf8EncodeError)
       return err("invalid_argument", texteModele(e), { retryable: true });
     throw e;

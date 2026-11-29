@@ -53,7 +53,7 @@ venv/bin/ruff check . && venv/bin/mypy         # lint et typage (pyproject.toml)
   fichier absent, `LLAMA_IP`/`LLAMA_PORT` un port fermé, et `ELPIS_AUDIT_DIR`,
   `APP_DB_PATH`, `APP_SANDBOX_DIR`, `APP_FILE_HISTORY_DIR`, `APP_USER_SKILLS_DIR`,
   `SKILLS_LOCK_PATH` ainsi que le journal applicatif un dossier temporaire : la
-  suite n'écrit rien dans `user_db/`, `user_sandboxes/`, `logs/` ni `skills/`.
+  suite n'écrit rien dans `user_db/`, `user_sandboxes/` ni `logs/`.
   Ne jamais lancer pytest dans la copie de production.
 - Un `swallow` qui avale un `ImportError`, `NameError` ou `AttributeError` fait
   échouer le test.

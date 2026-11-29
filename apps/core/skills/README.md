@@ -22,8 +22,10 @@ can contain nested **sub-skills** (package): their id becomes
 `parent/child` and only level-0 skills appear in the injected index —
 sub-skill bodies are loaded on demand via `skill_get("parent/child")`.
 
+Shipped library (this folder, `apps/core/skills/`, read-only for the application):
+
 ```
-skills/
+apps/core/skills/
   README.md                ← this file
   _TEMPLATE.md             ← template (ignored by the loader)
   create-a-skill/          ← skill-creation assistant (shipped)
@@ -36,6 +38,12 @@ skills/
     SKILL.md               ← ask_user interview, ONE ```elpis-skin block of tokens
     references/            ← jetons.md (list, required, contrasts), exemples.md (2 valid themes)
     assets/apercu.html     ← script-free HTML/CSS mockup, rendered by the chat card to validate the theme
+```
+
+Instance library (`skills.dir`, default `user_db/global_skills/`, written by the administrators):
+
+```
+user_db/global_skills/
   learned/                 ← admin curation AIRLOCK (drafts)
   <package>/               ← example of a PACKAGE (skill folder, id "<package>")
     SKILL.md               ← domain overview + orientation table
@@ -81,10 +89,15 @@ and outputs land there. Script code does not enter the context.
 ## Sources (merged, decreasing priority)
 
 ```
-user    ← <user_sandbox>/skills/          (personal; written by the agent via skill_save)
-learned ← skills/learned/                 (admin curation airlock — NOT injected before promotion)
-global  ← skills/                         (curated, versioned — this folder, except learned/)
+user    ← USER_SKILLS_DIR/<user>/                (personal; written by the agent via skill_save)
+learned ← user_db/global_skills/learned/         (admin curation airlock — NOT injected before promotion)
+global  ← user_db/global_skills/ over apps/core/skills/  (instance library, except learned/, over the shipped library)
 ```
+
+A global skill is **shipped** (only in this folder), **modified** (an instance copy
+of the same id shadows the shipped one) or **instance** (only in the instance library).
+Editing a shipped skill saves the instance copy; deleting a modified skill removes the
+copy and the shipped one applies again; a shipped skill alone cannot be deleted.
 
 On a `name` collision, the most specific wins (`user` > `learned` > `global`).
 `learned` is merged only for management (UI/API) — **never** into the prompt.
@@ -123,7 +136,7 @@ bundles scripts, the body references them through the execution tool
 
 ## Adding / editing a skill
 
-1. Create `skills/[<domain>/]<my-skill>/SKILL.md` (or use the Skills UI: creation,
+1. Create `user_db/global_skills/[<domain>/]<my-skill>/SKILL.md` (or use the Skills UI: creation,
    `.zip` import of a package, editing — the CRUD is folder-aware).
 2. No restart: `discover_skills` re-reads the disk on every request (hot reload).
 
@@ -152,7 +165,7 @@ Variables (env / `config.json` › `skills.*`):
 
 | Key | Default | Role |
 |---|---|---|
-| `APP_SKILLS_DIR` / `skills.dir` | `skills` | Global folder. |
+| `APP_SKILLS_DIR` / `skills.dir` | `user_db/global_skills` | Instance library (global skills of the administrators, `learned/`). |
 | `APP_SKILLS_TOP_N` / `skills.top_n` | `3` | Number of bodies injected (pins). |
 | `APP_SKILLS_MIN_SCORE` / `skills.min_score` | `1.0` | Minimum lexical score. |
 | `APP_SKILLS_CHAR_BUDGET` / `skills.char_budget` | `12000` | Character budget for bodies. |

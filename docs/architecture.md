@@ -1870,7 +1870,10 @@ See [the diagram](#subagents-task-tool) for the flow. Design points:
 
 `apps/core/src/skills/bibliotheque.ts` — three sources merged by precedence **user >
 learned > global**; **deterministic lexical** matching against the frontmatter
-`description`s; injection of the top-N bodies into the system prompt.
+`description`s; injection of the top-N bodies into the system prompt. Global = the
+instance library (`skills.dir`, default `user_db/global_skills/`, with `learned/`) over the
+read-only shipped library `apps/core/skills/`: an instance copy shadows the shipped skill
+of the same id (origin `shipped`, `modified` or `instance` in the summaries).
 
 | Setting | Default | Role |
 |---|---|---|
@@ -1894,7 +1897,7 @@ destroyed the library.
 (`SKILLS_FILELOCK=1`). The check and the write are in the same critical
 section.
 
-Shipped library: only the assistant skills (`create-a-skill`, `create-a-routine`, `create-an-agent`, `appearance`); the
+Shipped library (`apps/core/skills/`): only the assistant skills (`create-a-skill`, `create-a-routine`, `create-an-agent`, `appearance`); the
 business skills are those of the accounts or the admin. ⚠ Do not bundle an orphan `.md`; purge the
 `__pycache__` before packaging.
 

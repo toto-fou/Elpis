@@ -170,13 +170,14 @@ container (`/opt/elpis/agent`) and started on demand by the host
   configuration wizard (`configure.py`, `wizard.py`, `tui.py`).
 - `install.sh`, `elpis` (operations CLI), `make_release.sh` (offline
   package), `tools/generate_tailwind_css.mts`.
-- `apps/core/systems/` (prompts, in English), `apps/core/skills/` (shipped skills;
-  `learned/` = administrator's airlock).
+- `apps/core/systems/` (prompts, in English), `apps/core/skills/` (shipped skills),
+  both read-only for the services.
 
 ### Runtime data (outside the repository)
 
 `config.json` (root), `user_db/` (SQLite database, session secret, tokens,
-database password, uploads), `user_sandboxes/` (one folder per
+database password, uploads, `systems/` console versions of the prompts,
+`global_skills/` instance skill library with the `learned/` airlock), `user_sandboxes/` (one folder per
 user, mounted on `/work`), `user_skills/`, `user_skins/` (imported
 skins), `logs/`, and
 `../mcp_custom_servers/` (next to the repository).

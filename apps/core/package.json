@@ -33,7 +33,7 @@
     "@fastify/send": "4.2.0",
     "@fastify/websocket": "11.3.7",
     "@modelcontextprotocol/sdk": "1.32.2",
-    "better-sqlite3": "13.1.1",
+    "better-sqlite3": "13.2.0",
     "fastify": "5.12.8",
     "jose": "6.2.18",
     "jpeg-js": "0.4.4",

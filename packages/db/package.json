@@ -13,7 +13,7 @@
     "@elpis/common": "*",
     "@elpis/config": "*",
     "@elpis/locks": "*",
-    "better-sqlite3": "13.1.1",
+    "better-sqlite3": "13.2.0",
     "pg": "8.23.1",
     "zod": "4.6.7"
   }

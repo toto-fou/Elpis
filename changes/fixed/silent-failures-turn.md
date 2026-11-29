@@ -1,1 +1,0 @@
-- Chat turn: failures that were swallowed (end-of-turn subscribers, run journal, early question write, turn metadata and user suffix writes, title storage, run outcome, memory sync) are now logged once per minute; a failure escaping the turn worker ends the stream with one error event instead of a hang; a stop never logs as a failure.

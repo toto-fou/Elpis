@@ -1,2 +1,0 @@
-- Internal: the tools feature (categories, agents roster, todo, task builtin, extract-text) uses native string forms; text limits and the extract-text `size` now count UTF-16 units (the browser's count), not code points.
-- The custom agent prompt cap (16000) counts UTF-16 units and applies to a prompt being created or edited; a prompt already stored is kept as it is when the agent list is saved (it is cut at 16000 units when an agent runs).

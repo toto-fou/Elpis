@@ -1,1 +1,0 @@
-- IP addresses and networks are read with Node's `isIP` and IPv6 addresses are written by the WHATWG serializer. Every address verdict, canonical text and network stays the same, pinned by goldens over every special-purpose range boundary, 6,420 address forms and 35 URL and address callers.

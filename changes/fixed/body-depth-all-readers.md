@@ -1,1 +1,0 @@
-- A JSON request body nested deeper than 1,000 levels is refused with a 422 by every route that reads a body, including the chat turn, the OpenAPI import and the appearance routes.

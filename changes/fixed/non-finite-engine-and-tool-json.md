@@ -1,1 +1,0 @@
-- Engine replies, stream lines and tool results that hold a bare `NaN` or `Infinity` are read with `null` in their place instead of being dropped or refused.

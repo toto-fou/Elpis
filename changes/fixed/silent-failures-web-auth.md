@@ -1,1 +1,0 @@
-- Login and two-factor screens: an unreachable or failing server at start now shows the existing error line on the login card, background refreshes after login report their failure, and a failed SSO account-link lookup shows the usual connection message instead of nothing.

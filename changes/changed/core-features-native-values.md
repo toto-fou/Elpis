@@ -1,1 +1,0 @@
-- Core features (memory, images, routines, git, appearance, voice, jobs, listen host) read their values natively instead of through Python-emulation helpers; refusal reasons and log texts quote names as JSON.

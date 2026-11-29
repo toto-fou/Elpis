@@ -1,1 +1,0 @@
-- The message a model gets for tool arguments that are not valid JSON has fixed wording (`not valid JSON`, with the character position when known) instead of the JSON parser's own text.

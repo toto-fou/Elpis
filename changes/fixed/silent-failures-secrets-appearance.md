@@ -1,2 +1,0 @@
-- Vault and appearance: stored scope and JSON reads rethrow unexpected errors and trace invalid ones, key rotation traces secrets it could not re-encrypt, and skin file reads no longer swallow every failure.
-- Vault rotation: `vault rekey` lists the secrets it could not re-encrypt on stderr (`secret:<id>`, `webhook:<id>`) and no longer labels every failure as tampered.

@@ -1,1 +1,0 @@
-- **Common: `safeSlice` and `trimChars` helpers.** `@elpis/common` gains a surrogate-safe `slice` and a character-set trim (`trimChars`, `trimStartChars`, `trimEndChars`) that replace the Python-named string helpers and five local copies; `truncateCodePoints` and `codePointLength`, used nowhere, are removed.

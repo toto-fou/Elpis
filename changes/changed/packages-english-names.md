@@ -1,1 +1,0 @@
-- Internal: workspace packages renamed to English names (`@elpis/common`, then security, sandbox, mcp-tools, locks, browser); no user-visible change.

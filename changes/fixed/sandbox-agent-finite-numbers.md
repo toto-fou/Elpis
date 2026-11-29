@@ -1,1 +1,0 @@
-- The job list of a sandbox stays readable when a job file holds a number that is not finite.

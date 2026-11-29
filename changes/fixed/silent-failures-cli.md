@@ -1,1 +1,0 @@
-- CLI: an unreadable config.json keeps the launcher's safe defaults and says so on stderr; a failed security-journal write and an unreadable Qdrant collection list are reported; exit codes are unchanged.

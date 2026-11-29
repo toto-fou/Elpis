@@ -1,1 +1,0 @@
-- The console, metrics, operations and command-line code read and write native JSON: config.json saved by the console or the restore keeps a two-space indent and ends with a newline, a whole float such as `1.0` is written `1`, the `./elpis db` and metrics outputs use compact JSON, and a config.json holding a bare `NaN` is read as a file that does not parse.

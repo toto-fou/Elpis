@@ -1,1 +1,0 @@
-- Sandbox: after an update, the sandbox agent of the previous version always stops when it is asked to, so the new one takes over; the wait for it is a setting of the tool host's agent client.

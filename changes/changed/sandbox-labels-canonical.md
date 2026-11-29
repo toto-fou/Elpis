@@ -1,1 +1,0 @@
-- Sandbox: the `elpis.netcfg` hash and the `elpis.resolved` label are written with `canonicalJson` (same bytes), and non-ASCII label text is now refused instead of being hashed differently.

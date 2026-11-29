@@ -1,1 +1,0 @@
-- Skills package: the two local character-set trims are replaced by `trimChars`/`trimStartChars` from @elpis/common (same behaviour).

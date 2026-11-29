@@ -1,1 +1,0 @@
-- Terminal: keystrokes of the history terminal that cannot be sent are now announced in the terminal itself (once per outage); the other swallowed errors (disposed terminal, socket close, malformed server message) are logged in the browser console with a `[terminal]` prefix.

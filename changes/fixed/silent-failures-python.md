@@ -1,1 +1,0 @@
-- Python error handling: the Office worker, the sandbox agent and the installer scripts no longer swallow failures silently. Broad `except` clauses are narrowed to the expected errors or log before answering, corrupt Office files keep their cause, and a failing background job is traced once.

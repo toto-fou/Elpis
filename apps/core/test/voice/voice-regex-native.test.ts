@@ -70,4 +70,17 @@ describe("voice regexps", () => {
     ];
     expect(textes.map((t) => estBruit(t))).toEqual(BRUIT);
   });
+
+  it.each<[string, string]>([
+    ["a --> b", "a vers b"],
+    ["a --!> b", "a vers b"],
+    ["a->b", "a vers b"],
+    ["a => b", "a vers b"],
+    ["a --! b", "a --! b"],
+    ["a -!> b", "a -!> b"],
+    ["<!-- note -->", "<!-- note vers"],
+    ["<!-- note --!> fin", "<!-- note vers fin"],
+  ])("pourLaVoix reads both comment-style arrow ends as an arrow: %j", (text, expected) => {
+    expect(pourLaVoix(text)).toBe(expected);
+  });
 });

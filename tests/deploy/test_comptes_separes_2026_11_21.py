@@ -611,8 +611,10 @@ def test_unites_du_mode_separe(depot):
     for s in ("main", "admin"):
         lignes = u[f"elpis-{s}.service"].splitlines()
         assert "ReadWritePaths=/run/elpis" in lignes, s
-        for d in ("user_db", "logs", "system_prompts", "skills", "user_skins", "user_skills"):
+        for d in ("user_db", "logs", "user_skins", "user_skills"):
             assert f"ReadWritePaths=-{depot}/{d}" in lignes, (s, d)
+        for d in ("apps/core/systems", "apps/core/skills", "system_prompts", "skills"):
+            assert not any(l.startswith(f"ReadWritePaths=-{depot}/{d}") for l in lignes), (s, d)
         assert not any(l.startswith(f"ReadWritePaths=-{depot}/user_sandboxes") for l in lignes), s
         assert [l for l in lignes if l.startswith("ReadOnlyPaths=")] == [
             f"ReadOnlyPaths=-{depot}/user_db/file_history", f"ReadOnlyPaths=-{depot}/user_sandboxes/.office-cache"], s

@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "license": "MIT",
-  "description": "Sessions, CSRF, gardes d'accès et jetons personnels du core",
+  "description": "Sessions, CSRF, access guards and personal tokens of the core",
   "exports": {
     ".": "./src/index.ts"
   },

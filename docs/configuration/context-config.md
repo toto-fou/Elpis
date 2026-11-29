@@ -29,7 +29,7 @@ Sections: `budgets`, `tools.<name>.enabled` (per-tool kill switch),
 
 1. Environment variable (if set and **non-empty**)
 2. Value in `config.json`
-3. Default coded in `config.py`
+3. Default coded in `packages/config/src/config-file-schema.ts`
 
 Relative paths are resolved from `PROJECT_ROOT`.
 
@@ -37,14 +37,13 @@ Relative paths are resolved from `PROJECT_ROOT`.
 
 | Class | Mechanism | Examples |
 |---|---|---|
-| **Frozen at import** | Module-level constant of `config.py` | Subagent budgets, LLM timeouts, skill limits |
-| **Re-read on every call** | Helper that reads the file | `feature_enabled()`, `https_enabled()`, `https_ports()`, `session_cookie_attrs()`, `max_recent_chats()`, `live_config_value()` |
-| **Hot reload with mtime cache** | `reload_*_from_disk()` | `COMPRESSION_*`/`PRUNE_*`, `VISION_*`/`DESKTOP_*`, `MEMORY_*` |
+| **Frozen at boot** | Constant computed by `packages/config/src/reglages.ts` | Subagent budgets, LLM timeouts, skill limits |
+| **Re-read on every call** | Helper that reads the file (`packages/config/src/vivant.ts`) | `featureEnabled()`, `httpsEnabled()`, `httpsPorts()`, `sessionCookieAttrs()`, `maxRecentChats()`, `liveConfigValue()` |
+| **Hot reload with mtime cache** | `reload*ConfigFromDisk()` | `COMPRESSION_*`/`PRUNE_*`, `VISION_*`/`DESKTOP_*`, `MEMORY_*` |
 
-> ⚠️ **Multi-worker trap.** Mutating a module-level constant from an admin
-> endpoint changes the state only of the worker that received the POST. For any setting
-> editable from the admin and read at runtime, use
-> `live_config_value()` (source of truth = the file) or a
-> `reload_*_from_disk()`.
+> ⚠️ **Several processes.** main and admin are two processes: a constant
+> frozen at boot changes only in the process that restarted. For any setting
+> editable from the admin and read at runtime, use `liveConfigValue()` (source
+> of truth = the file) or a `reload*ConfigFromDisk()`.
 
 [↑ Contents](../configuration.md)

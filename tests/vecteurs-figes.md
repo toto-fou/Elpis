@@ -17,10 +17,9 @@ reportés depuis dans les JSON, chacun signalé dans le message de son commit :
 |---|---|
 | `packages/db/test/vecteurs/dialecte.json` | `SELECT /* ? */ ?` → `SELECT /* ? */ $1` : les `?` des commentaires en bloc ne sont plus numérotés (pg8000 les numérotait) |
 | `apps/toolhost/test/vecteurs/fs-code.json` | les fichiers Python disparus du corpus sont relus depuis une copie figée (`source`, `fs-code-corpus/`) |
-| `apps/toolhost/test/vecteurs/fs-yaml.json` | idem pour les workflows modifiés depuis (`source`, `fs-yaml-corpus/`) |
 | `apps/core/test/vecteurs/tour-image.json` | scénario `plafond_du_compte` retiré : plus de plafond de conversations par compte (`too_many_runs`), remplacé par `llm.max_requests_per_user` où le surplus attend |
 | `packages/config/test/vecteurs/reglages.json` | `retired_backend_message` : la documentation citée est `docs/operations.md`, « Upgrading » (documentation passée en anglais) |
-| `packages/contracts/test/vecteurs/emetteurs.json` | relevé `title` ajouté (`apps/core/src/tour/execution.ts`) : titre du modèle posé et diffusé dès son arrivée, plus seulement dans le `final` |
+| `packages/contracts/test/vecteurs/emetteurs.json` | relevé `title` ajouté (`apps/core/src/turn/execution.ts`) : titre du modèle posé et diffusé dès son arrivée, plus seulement dans le `final` |
 | `apps/core/test/vecteurs/boucle-analyse.json` | `extraction`, `reprise`, `reprise_connus` : du JSON ou des balises dans la prose ne sont plus des appels (réponse entière, ou balisage final du raisonnement), clôture de code comprise |
 | `tests/goldens/boucle_a1_appel_texte_malforme.json` | relance d'un appel illisible : consigne au modèle complétée (« and nothing else in your reply »), une réponse avec autre chose que l'appel n'est plus exécutée |
 | `tests/goldens/boucle_troncature_texte.json` | relance compacte d'une phrase suivie d'une balise ouverte : consigne complétée (« This may be a false alarm… ») car le texte coupé peut être une citation ; `tool_input_tokens` 807 → 808 en découle ; événements, réponse finale et ordre des messages inchangés |
@@ -40,7 +39,7 @@ reportés depuis dans les JSON, chacun signalé dans le message de son commit :
 | `tests/goldens/payload_fold_fs.json` | même ligne réseau dans le `<runtime_context>` du premier message (profil sans réseau), suivie de la règle du relais Git ; le reste du golden inchangé |
 
 Les autres écarts sont déclarés dans les tests qui relisent les vecteurs, sans toucher aux JSON :
-`apps/core/test/aides.ts` (`effacementUnifie`, cookie effacé), `apps/core/test/llm/fournisseurs/ecart-anthropic.ts`
+`apps/core/test/aides.ts` (`effacementUnifie`, cookie effacé), `apps/core/test/llm/providers/ecart-anthropic.ts`
 (réflexion adaptative demandée aussi avec des outils), `apps/core/test/ecart-spdx-css.ts` (en-tête SPDX
 des feuilles de style),
 `packages/config/test/vecteurs.test.ts` (`mcp.server_cmd` et `llm.max_runs_per_user` retirés, `agent_token` des machines,

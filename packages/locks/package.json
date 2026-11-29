@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "license": "MIT",
-  "description": "Verrous de fichiers partagés avec les services Python (elpis.verrou.v1.1 : O_EXCL, PID, péremption, reprise, battement), port de shared_infra/runtime/verrou_fichier.py",
+  "description": "File locks shared with the Python services (elpis.verrou.v1.1: O_EXCL, PID, staleness, takeover, heartbeat)",
   "exports": {
     ".": "./src/index.ts",
     "./test": "./src/test.ts"

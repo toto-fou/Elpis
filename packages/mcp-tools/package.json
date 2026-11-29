@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "license": "MIT",
-  "description": "Serveur MCP des familles d'outils : boîte à outils, arguments à la pydantic, jetons et portée, transports HTTP streamable, SSE et en mémoire (port de server/local_mcp_server.py, llm_core/tools/_toolkit.py, _models.py et des middlewares)",
+  "description": "MCP server of the tool families: toolkit, argument readers, tokens and scope, streamable HTTP, SSE and in-memory transports",
   "exports": {
     ".": "./src/index.ts",
     "./test": "./test/tool-arguments-agreement.ts"

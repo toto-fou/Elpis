@@ -45,7 +45,6 @@ other chat routes:
   change the tool list); the `<rag_context>` block is a suffix of the question of the turn where the selection changes,
   saved in `llm_user_suffixes` and replayed identically; passages arrive only through tool results,
   numbered once and for all; the message's sources (`rag_sources`) never go back to the model.
-- **Tools-only path**: the classic no-tools path from the Python version is not carried over.
 
 ## Event order of a turn
 

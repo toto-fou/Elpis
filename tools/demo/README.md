@@ -14,8 +14,8 @@ cp out/presentation.gif ../../docs/media/elpis-demo.gif
 ```
 
 Prerequisites: Docker and the `elpis/sandbox` image, `Xvfb`, `ffmpeg`, and the full Chromium with its system
-libraries: the recorder opens a window, while `install.sh` and its `navigateur` apt group only install the
-headless shell of the browser service and what it loads. Likewise, performance baselines measured with the
+libraries: the recorder opens a window, while `install.sh` only installs the headless shell of the browser
+service (`services/browser/`) and what it loads. Likewise, performance baselines measured with the
 full Chromium are not comparable with runs on the headless shell. The demo sandbox belongs only to the
 `alex` account (id 4242, container `elpis-sb-alex`), deleted at the end; no other container is touched.
 A busy machine gives a choppy capture: record on an idle machine.

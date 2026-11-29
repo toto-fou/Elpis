@@ -254,18 +254,22 @@ The detailed code map (one paragraph per package) is in
 ```
 elpis/
 ├── apps/            # applications: core and tool host (Node), interface (browser)
-│   ├── core/          # TS core, main and admin; systems/ = shipped prompts, skills/ = shipped skills
+│   ├── core/          # TS core, main and admin; skills/ = shipped skills, systems/ = shipped prompts (read-only)
 │   ├── toolhost/      # TS tool host
-│   └── frontend/      # interface (@elpis/web, Vite): src/ (TS, SFC), css/, assets/, index.html and admin.html shells
-├── packages/        # shared TS packages: contracts, db, outils-mcp, navigateur…
+│   └── frontend/      # interface (@elpis/web, Vite): src/ (TS, SFC), css/, assets/, vendor/, index.html and admin.html shells
+├── packages/        # shared TS packages (@elpis/*): common, config, contracts, db, http, security, auth, locks,
+│                    #   sandbox, browser, mcp, mcp-tools, skills, rag, images, bureau
 ├── services/        # services the tool host starts: in each sandbox (browser/, sandbox-agent/) or as its worker (office/)
 │   ├── browser/       # browser service (TS, Express + Playwright): src/, routes in src/routes/; bundle dist/main.mjs mounted into each sandbox
 │   ├── office/        # Office engine (Python, elpis_office/): tool host worker
 │   └── sandbox-agent/ # agent run inside each sandbox container (Python, standard library)
-├── desktop-agent/   # screen control agent (Windows/Linux)
-├── rag_app/         # RAG extractor (Python): text, pages, localization, OCR
-├── deploy/          # caddy/, voice/, docker/sandbox/, node/, qdrant/, toolhost/, install assistant
-├── user_db/         # instance data (SQLite database, secrets, logs) — not in git
+├── desktop-agent/   # screen control agent (Windows/Linux); frozen
+├── rag_app/         # RAG extractor (Python): text, pages, localization, OCR; frozen
+├── deploy/          # caddy/, voice/, docker/sandbox/, node/, qdrant/, systemd/, toolhost/, install assistant
+├── tools/           # repository tooling: version, scope check, Tailwind generator, codemods, demo
+├── changes/         # changelog fragments (added, changed, fixed, removed, security)
+├── docs/            # guides (docs/fr/ for French), configuration/, operations/
+├── user_db/         # instance data (SQLite database, secrets, logs, global_skills/, systems/) — not in git
 ├── user_sandboxes/  # one folder per user, mounted on /work — not in git
 └── install.sh · elpis · make_release.sh · config.example.json
 ```
@@ -283,29 +287,41 @@ An npm workspace at the root (Node 24, strict TypeScript, ESM):
 1. **`apps/core/`** — the core, one bundle (`dist/main.mjs`) launched twice:
    `APP_MODE=main` (chat, editor, sandbox, routines, static files) and
    `APP_MODE=admin` (console, `/api/admin/*`). `src/main.ts` (process,
-   signals), `composition.ts` (dependency wiring), `familles/`
-   (HTTP routes by family, mounted according to `APP_MODE`, listed in
-   `familles.ts`); chat: `turn/` (admission, preparation, execution, NDJSON
-   pump, persistence) and `loop/` (agent loop); LLM: `llm/`
-   (providers, scheduler, health) and `context/` (budget, pruning,
-   compression, tokens); tools: `tools/`, `relay/` (to the tool host),
-   `memory/`, `skills/`, `charts/`, `images/`, `rag/`, `voice/`;
-   operations: `admin/`, `administration/`, `ops/`, `observability/`,
-   `events/`, `routines/`, `executions/`, `notifications/`, `web/`
-   (pages, static files, Vite manifest).
-2. **`apps/toolhost/`** — the tool host (`dist/main.mjs`): native MCP
-   families, sandbox API (`bac/`, `fichiers/`, `git/`, `office/`, previews),
-   terminal (`terminal/`, node-pty), Python worker of the Office engine
-   (`mcp/office/`).
-3. **`packages/`** — packages shared by both applications:
-   `contracts` (Zod schemas of the NDJSON stream, REST routes, system SSE and
-   terminal WS, also consumed by the frontend), `db` (schema, SQLite/PostgreSQL
-   dialects, migrations), `http` (Fastify base), `auth` (session,
-   role guards), `securite` (confinement, encryption, internal tokens),
-   `config` (configuration and live settings), `mcp` and `outils-mcp` (clients,
-   servers and tool catalog), `bac` and `fichiers` (sandbox agent, access to
-   `/work`), `navigateur`, `bureau`, `images`, `skills`, `verrous`, `commun`
-   (Python-compatible JSON, errors).
+   signals), `composition.ts` (dependency wiring), `modules.ts` (the list of
+   features in boot and mount order; each feature folder holds its routes in
+   `routes.ts` or `http-routes.ts`; `familles/` only holds the frozen
+   `bureau.ts`). One line per folder of `src/`:
+   - chat: `turn/` (admission, preparation, execution, NDJSON pump,
+     persistence), `loop/` (agent loop), `chat/` (storage, prompts,
+     templates), `prompts/` (prompt texts and console edits);
+   - LLM: `llm/` (providers, scheduler, health), `context/` (budget, pruning,
+     compression, tokens);
+   - tools and content: `tools/` (catalog, MCP pool, OpenAPI, built-in tools),
+     `relay/` (to the tool host), `memory/`, `skills/`, `charts/`, `images/`,
+     `rag/`, `voice/`, `appearance/` (skins, mascots), `web/` (pages, static
+     files, Vite manifest);
+   - accounts and security: `accounts/`, `identity/` (SSO, directory,
+     rights), `secrets/` (vault), `git/` (connectors), `audit-log/`;
+   - operations: `admin/` (console), `ops/` (backups, switchover,
+     maintenance), `cli/` (behind `./elpis`), `observability/`, `events/`,
+     `routines/`, `jobs/`, `executions/`, `notifications/`.
+2. **`apps/toolhost/`** — the tool host (`dist/main.mjs`): MCP families in
+   `src/mcp/` (files, shell, git, browser, desktop, office, skills, charts),
+   sandbox API (`src/sandbox/`, `src/files/`, previews), terminal
+   (`src/terminal/`, node-pty), Python worker of the Office engine
+   (`src/mcp/office/`).
+3. **`packages/`** — packages shared by both applications (`@elpis/<name>`):
+   `common` (shared helpers, Python-compatible JSON), `config` (configuration
+   and live settings), `contracts` (Zod schemas of the NDJSON stream, REST
+   routes, system SSE and terminal WS, also consumed by the frontend), `db`
+   (schema, SQLite/PostgreSQL dialects, migrations), `http` (Fastify base),
+   `security` (encryption, passwords, identity header, audit journal), `auth`
+   (sessions, role guards, tokens), `locks` (file locks shared with the Python
+   services), `sandbox` (Docker CLI, profiles, lifecycle lock), `browser`
+   (shared browser, destination guard), `mcp` (MCP client side), `mcp-tools`
+   (MCP server side of the tool families), `skills` (skill library), `rag`
+   (Qdrant client, chunking, search), `images` (pixel handling), `bureau`
+   (screen-control agents, frozen).
 4. **Remaining Python** — `services/office/` (Office engine, tool host worker),
    `services/sandbox-agent/` (container agent), `rag_app/`, `desktop-agent/`, `deploy/`.
 
@@ -1015,7 +1031,7 @@ The "business hours" range (`metrics.business_hours`, default 8 am–7 pm
 Mon–Fri) separates what runs while someone is watching from what runs alone.
 
 To add a widget: one more entry in one of the families of
-`observability/fournisseurs/`, on the contract of `fournisseurs/base.ts`:
+`observability/providers/`, on the contract of `providers/base.ts`:
 
 ```ts
 fournisseur({
@@ -1311,13 +1327,13 @@ sequenceDiagram
 sequenceDiagram
     participant C as Client
     participant A as runChatMultiMcp (orchestrator)
-    participant T as callLlm (boucle/tour-llm)
+    participant T as callLlm (loop/tour-llm)
     participant L as Engine
-    participant D as runToolBatch (boucle/dispatch-outils)
+    participant D as runToolBatch (loop/dispatch-outils)
     participant M as MCP pool
     participant S as User container
     C->>A: POST + active categories/servers
-    A->>A: collectMcpTools() (outils/catalogue) + byte-stable system head
+    A->>A: collectMcpTools() (tools/catalogue) + byte-stable system head
     loop ≤ LLAMA_MAX_TOOL_ITERATIONS (productive)
         A->>T: iteration
         T->>T: compaction gate · pruning · fitContext
@@ -1335,7 +1351,7 @@ sequenceDiagram
             D-->>C: NDJSON {tool_result}
             D-->>A: BatchOutcome → counters
         else final answer
-            A->>A: finishOk (boucle/sortie)
+            A->>A: finishOk (loop/sortie)
         end
     end
 ```
@@ -1798,7 +1814,7 @@ Defined by the admin in `executors.network_profiles`:
   rules a sandbox created now would receive and what its sandboxes reach (graph and
   table), computed in the browser by `apps/frontend/src/features/admin/reseau-vue.ts`:
   a mirror of `plagesRefusees` and of `services/sandbox-agent/demarrage.sh`, which
-  `packages/sandbox/test/reseau-vue.test.ts` compares with the real script (rules, `--dns`,
+  `apps/core/test/administration-reseau-vue.test.ts` compares with the real script (rules, `--dns`,
   `--add-host`), so a change to either goes with the mirror. Each verdict is read from
   those rules (first matching rule of the OUTPUT chain, then the policy) for
   representative addresses: the machine's, one per local range, the three metadata
@@ -1906,9 +1922,9 @@ business skills are those of the accounts or the admin. ⚠ Do not bundle an orp
 **Creation assistants.** On the frontend, `features/chat/core/assistants.ts` describes each assistant (scoping
 fields, tool categories, pinned skill, opener); a single `FormulaireAssistant` and a single `lancerAssistant`
 serve them. In the core, `routine_save` and `ask_user` are **built-in tools of the turn** (like `generate_image`,
-`task` and `rag_*`), with no MCP family: `tools/integres/routine.ts` creates a routine **always paused** through the
+`task` and `rag_*`), with no MCP family: `tools/builtin/routine.ts` creates a routine **always paused** through the
 shared validation `routines/validation.ts` (the form's), with only the known local categories and
-no external server; `tools/integres/question.ts` shows the questionnaire. `routine_save` is offered when
+no external server; `tools/builtin/question.ts` shows the questionnaire. `routine_save` is offered when
 tools are active, outside plan mode, and the `routine_tool_enabled` setting is not unchecked; `ask_user` as soon as
 tools are active, plan mode included. Neither is offered to an ephemeral turn (Studio). They are
 hard-refused, whatever the registry: `deniedForRoutine` adds them to the `deny_for` policy, and
@@ -1918,7 +1934,7 @@ hard-refused, whatever the registry: `deniedForRoutine` adds them to the `deny_f
 `create-an-agent` (category `skill`); the Agents page opens it through the header's Assistant button and through a card
 as long as no personal agent exists. The `fonction:agents` prerequisite of `manquantes` reads `features`: with subagents
 turned off by the administrator, a toast says the agent will be drafted without being saved. In the core,
-`tools/integres/agent-save.ts` (`agent_save`) checks the sheet in English (name outside shipped and reserved names,
+`tools/builtin/agent-save.ts` (`agent_save`) checks the sheet in English (name outside shipped and reserved names,
 non-empty persona and description, known local categories, `mcp_server_ids` among the account's servers open
 to agents, bounded budgets, thinking), then passes it to `validateCustomAgents`, the validation of PUT
 `/api/settings`, and writes it to the account's `custom_agents` with `enabled: false`, under `mergeUserSettings`. A name
@@ -1933,9 +1949,9 @@ sheet.
 
 **Skin assistant.** The `apparence` entry of `ASSISTANTS` pins the shipped skill `appearance` (category `skill`
 only, to read the references; `ask_user` is a generic built-in); the model answers with a
-` ```elpis-skin ` block of tokens. `chat/rendu/carte-skin.ts` turns it into a card (final answer
+` ```elpis-skin ` block of tokens. `chat/render/carte-skin.ts` turns it into a card (final answer
 only) that calls `/api/skins/perso/verifier` once per content; Import and Import and apply are
-clicks (`reglages/skins-perso.ts`, the only client of these routes, also used by Settings › My skins).
+clicks (`settings/skins-perso.ts`, the only client of these routes, also used by Settings › My skins).
 The `ApercuSkin.vue` modal reads the skill's `assets/apercu.html` through
 `/api/skills/file`, injects the server-validated stylesheet into it and shows it in two `/apercu-code` iframes via
 `ouvrirApercu()` (the handshake shared with the HTML block preview): no return bridge, the contrast
@@ -2627,7 +2643,8 @@ Some models leave their conclusion in the thinking phase.
 | Code | Meaning |
 |---|---|
 | 200 / 201 / 204 | OK / created / no content |
-| 400 | Invalid request (missing field, non-object JSON) |
+| 400 | Unreadable JSON body (`Corps JSON invalide.`) or invalid request |
+| 422 | Field of the wrong type or missing: `{"detail": [{type, loc, msg, input}]}` |
 | 401 | Not authenticated |
 | 403 | Forbidden (admin required, path traversal, cross-site) |
 | 404 | Not found — **or global feature disabled** |

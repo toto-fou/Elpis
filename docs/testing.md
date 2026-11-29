@@ -5,11 +5,11 @@ releases ship without it.
 
 | Path                                              | Runner                                                                                                                  |
 | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `apps/*/test/`, `packages/*/test/`, `tools/test/` | Vitest, one Node project per workspace, named after its folder (`core`, `toolhost`, `commun`, …, `tools`)               |
+| `apps/*/test/`, `packages/*/test/`, `tools/test/` | Vitest, one Node project per workspace, named after its folder (`core`, `toolhost`, `common`, …, `tools`)               |
 | `apps/frontend/test/`                                  | Vitest, project `web` (happy-dom), `apps/frontend/vitest.config.mts`                                                         |
 | `services/browser/test/`                           | `node --test` (TypeScript run by Node's type stripping)                                                                 |
 | `tests/`                                          | pytest (`pytest.ini`): deployment scripts, sandbox and desktop agents, Office worker, RAG app, legacy frontend JS units |
-| `tests/goldens/`, `migration-kit/`                | stream goldens, route inventory and frozen-vector notes read by the tests                                               |
+| `tests/goldens/`                                  | stream goldens and frozen-vector notes read by the tests                                                                 |
 | `tests/perf/`, `tests/frontend/*-verify.mjs`      | benchmarks and Playwright harnesses, run by hand                                                                        |
 | `tests/frontend/clips/`                           | scenarios that record the clips of the user guide, run by hand ([Help clips](#help-clips))                              |
 
@@ -53,7 +53,7 @@ head -c 32 /dev/urandom | base64 > "$ELPIS_VAULT_KEY_PATH"
 npx vitest run                                    # all projects
 npx vitest run --project core                     # core only (apps/core)
 npx vitest run --project toolhost                 # tool host only
-npx vitest run --project commun --project db      # shared packages, one --project per package
+npx vitest run --project common --project db      # shared packages, one --project per package
 npx vitest run --project web                      # frontend
 ```
 

@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "license": "MIT",
-  "description": "Core d'Elpis : serveurs main et admin (Fastify)",
+  "description": "Elpis core: main and admin servers (Fastify)",
   "exports": {
     ".": "./src/index.ts"
   },

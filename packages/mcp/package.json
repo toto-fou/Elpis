@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "license": "MIT",
-  "description": "MCP côté client : pool unique de connexions, manifeste mcp.json, familles d'outils, serveurs des comptes, origines et délégation (port de llm_core/_mcp_pool.py et shared_infra/mcp/)",
+  "description": "MCP client side: single connection pool, mcp.json manifest, tool families, account servers, origins and delegation",
   "exports": {
     ".": "./src/index.ts",
     "./test": "./test/personal-aides.ts"

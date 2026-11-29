@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "license": "MIT",
-  "description": "Navigateur partagé du core et de l'hôte d'outils : propriété des sessions Playwright, garde des destinations, mémoire AX des sites, client du service navigateur (port de llm_core/_pw_session.py, shared_infra/security/browser_url.py, shared_infra/memory/ax/ et des fonctions de llm_core/tools/firefox_tools.py)",
+  "description": "Browser shared by the core and the tool host: Playwright session ownership, destination guard, site memory, client of the browser service",
   "exports": {
     ".": "./src/index.ts",
     "./shared": "./src/shared.ts"

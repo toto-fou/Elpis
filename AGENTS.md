@@ -75,8 +75,9 @@ Remaining Python (RAG, Office engine, `deploy/`): `venv/bin/ruff check .`
 
 npm workspace at the root: applications in `apps/` (`apps/core`:
 main and admin; `apps/toolhost`: tool host), shared packages in
-`packages/` (`@elpis/auth`, `bac`, `commun`, `config`, `contracts`, `db`,
-`fichiers`, `http`, `mcp`, `outils-mcp`, `securite`…), interface in
+`packages/` (`@elpis/auth`, `browser`, `bureau`, `common`, `config`,
+`contracts`, `db`, `http`, `images`, `locks`, `mcp`, `mcp-tools`, `rag`,
+`sandbox`, `security`, `skills`), interface in
 `apps/frontend/` (workspace `@elpis/web`). The browser service
 (`services/browser/`, run only inside each sandbox) is typed with the same
 rules but keeps its own npm dependencies (`services/browser/package.json`,
@@ -234,8 +235,8 @@ enforce it, with a suppression baseline that only shrinks.
   (hashed names, long cache).
 - Layout of `apps/frontend/src/`: `platform/` (HTTP client and `ApiResult`,
   NDJSON reader), `features/<domain>/` (logic and state in strict TS: auth,
-  chat, editor, terminal, admin, reglages, routines, studio, images, voix,
-  mascotte, skills), `components/<domain>/` (SFCs
+  chat, editor, terminal, admin, agents, settings, routines, studio, images,
+  voice, mascot, skills, rag, secrets), `components/<domain>/` (SFCs
   `<script setup lang="ts">`, checked by `vue-tsc`), `utils/` and `models/`
   (pure functions), `app/root/` (root: shared state, session, module
   mounting, keyboard).
@@ -314,7 +315,7 @@ short, a change must never:
   agent, browser service, relays) from the core (main, console, CLI): only
   the tool host does it, the core calls its internal routes
   (`/api/internal/…`); lint rule `no-restricted-imports` on `apps/core/src`
-  (the core may import only `@elpis/{bac,navigateur,fichiers}/shared`, see `eslint.config.mjs`) and
+  (the core may import only `@elpis/{sandbox,browser}/shared` and `@elpis/sandbox/probe`, see `eslint.config.mjs`) and
   `apps/core/test/architecture-bacs.test.ts`.
 
 ## Git and pull requests

@@ -21,7 +21,11 @@ optional and linked by HTTP.
 | **admin** | 8002 | `apps/core/dist/main.mjs` (Node, `APP_MODE=admin`) | admin console and `/api/admin/*`; one process |
 | **toolhost** | 8765 | `apps/toolhost/dist/main.mjs` (Node) | MCP tool host (streamable HTTP `/mcp[/<family>]`, SSE), sandbox and terminal API; its own database `user_db/toolhost.db`; serves its tool families itself, including Office (Python worker `services/office/`) |
 | **rag_app** | 8000 (loopback) | `rag_app/start.sh` | RAG extractor (FastAPI, stateless): text, pages, localization, OCR; the RAG itself (collections, permissions, indexing, search) is in the core, with Qdrant :6333 |
+| **Office worker** | — (stdin/stdout of the tool host) | `services/office/elpis_office/` (`python -m elpis_office`) | Word and PowerPoint tools (Python), started and fed by the tool host |
+| **sandbox agent** | — (Unix socket in each sandbox) | `services/sandbox-agent/server.py` | file operations on `/work`, run by each account's container, started on demand by the tool host |
 | **browser-service** | — (Unix socket in each sandbox) | `services/browser/src/main.ts` (bundle `dist/main.mjs`) | driven browser (Node + Playwright), started by the tool host inside each account's sandbox — optional |
+| **Qdrant** | 6333 (loopback) | `deploy/qdrant/` | vector store of the integrated RAG — optional |
+| **whisper.cpp / Piper** | 8090 / 8091 (loopback) | `deploy/voice/` | speech to text and text to speech — optional |
 | **desktop-agent** | 8765 (on the controlled machine) | `desktop-agent/` | Windows (pywinauto) / Linux (AT-SPI) screen control — optional |
 | **llama-server** | 8080 | llama.cpp, outside the repository | local inference; or any OpenAI-compatible engine, or a remote provider |
 | **Caddy** | 443 / 8443 | `deploy/caddy/` | HTTPS front end — optional |
@@ -88,50 +92,84 @@ A chat turn, from the request to the last event:
 
 ## Code map
 
+### Repository layout
+
+```text
+apps/
+  core/         TypeScript core (main and admin processes)
+  toolhost/     MCP tool host (tools, sandbox, terminal)
+  frontend/     Vue interface (workspace @elpis/web)
+packages/       TypeScript packages shared by the apps (@elpis/*)
+services/
+  browser/        driven browser (Node + Playwright), runs in each sandbox
+  office/         Word and PowerPoint engine (Python), started by the tool host
+  sandbox-agent/  agent of each sandbox container (Python standard library)
+rag_app/        RAG extractor (Python, FastAPI); frozen
+desktop-agent/  screen-control agent for the controlled machines (Python); frozen
+deploy/         installer, Caddy, sandbox image, Qdrant, voice, systemd, remote tool host
+tools/          repository tooling (version, scope check, Tailwind generator, codemods, demo)
+changes/        changelog fragments, gathered into CHANGELOG.md at release
+docs/           guides, configuration, operations (the `fr/` folder holds the French guide)
+tests/          maintainers' tests and fixtures (not published)
+elpis           operations CLI
+install.sh      installer
+```
+
+Shipped content and written data are separate: `apps/core/skills/` (shipped
+skills) and `apps/core/systems/` (shipped prompts) are read-only for every
+service; what the application writes goes under `user_db/`
+(`global_skills/` for the instance skill library, `systems/` for the prompts
+edited in the console), `user_sandboxes/` and the other data folders listed
+below. No service writes into a code folder.
+
 ### `apps/core/` — the TypeScript core
 
-- `src/main.ts` (process, signals), `composition.ts` (assembly),
-  `routes*.ts` per feature folder (HTTP routes by family, mounted according to `APP_MODE`; list in
-  `modules.ts`).
-- **Chat**: `turn/` (admission, preparation, execution, NDJSON pump,
-  persistence, a turn's history), `loop/` (agent loop: tool
-  dispatch, calls written in text, stream tags, result contract),
-  `chat/` (storage, prompts, templates).
-- **LLM**: `llm/` (providers, per-request target, parameters, health,
+- `src/main.ts` (process, signals), `composition.ts` (assembly), `modules.ts`
+  (the list of features, in boot and mount order; each feature is a
+  `CoreModule`, `core-module.ts`), `mode.ts` (`APP_MODE`: `main` or `admin`).
+  Each feature folder holds its HTTP routes (`routes.ts`, sometimes
+  `http-routes.ts` or `routes-<topic>.ts`). `familles/` only holds the frozen
+  `bureau.ts` (screen-control routes).
+- Chat: `turn/` (admission, preparation, execution, NDJSON pump, persistence,
+  a turn's history), `loop/` (agent loop: tool dispatch, calls written in text,
+  stream tags, result contract), `chat/` (conversation storage, prompts,
+  templates, compaction and cancel routes), `prompts/` (prompt texts and the
+  console's edits).
+- LLM: `llm/` (providers, per-request target, parameters, health,
   capabilities, `scheduler/`), `context/` (budget, pruning, assembly,
   compression).
-- **Tools**: `tools/` (catalog, categories, MCP, OpenAPI, built-in
-  tools), `relay/` (to the tool host), `memory/`, `skills/`,
-  `charts/`, `images/`, `rag/`, `voice/`.
-- **Operations**: `admin/` (console), `ops/`
-  (backups, database switchover, maintenance, restart), `observability/`,
-  `events/`, `routines/`, `executions/`, `notifications/`, `web/`
-  (pages, static files).
-- `packages/`: packages shared with the tool host (`contracts` for the stream
-  events, `db` for the schema and engines, `http` for the Fastify
-  base, `auth`, `securite`, `config`, `mcp`, `outils-mcp`, `navigateur`,
-  `bureau`, `fichiers`, `images`, `skills`, `verrous`, `bac`, `commun`).
-- `apps/toolhost/`: TS tool host (native families, including Office and its
-  Python worker `mcp/office/`, sandbox, terminal).
-
-### `services/office/` — the Office engine
-
-- `elpis_office/`: standalone Python package (python-docx, python-pptx, lxml,
-  Pillow, pydantic, markdown-it-py) that carries the seven Word and PowerPoint tools (`word.py`,
-  `powerpoint.py`, `_docx/`, `_pptx/`, `_chart/`, ECharts rendering `echarts_ssr.mts`).
-  It sees the world only through the `Env` (`commun.py`) that the host plugs into it:
-  file reading and writing, charts, PDF conversion.
-- `canal.py` and `__main__.py`: the worker (`python -m elpis_office`), launched by
-  `apps/toolhost/src/mcp/office/worker.ts`; JSON frames and binary body on
-  stdin (calls) and descriptor 3 (responses), stdout and stderr to the log,
-  several calls in parallel, callbacks to the host.
-- `requirements.txt`: its dependencies, included by `requirements.txt`.
-
-### `services/sandbox-agent/` — the container agent
-
-`server.py`, Python standard library only: mounted read-only in each sandbox
-container (`/opt/elpis/agent`) and started on demand by the host
-(`apps/toolhost/src/files/`).
+- Tools and content: `tools/` (catalog, categories, MCP pool and in-process
+  families, OpenAPI facade, built-in tools), `relay/` (to the tool host and
+  the MCP bridge), `memory/`, `skills/`, `charts/`, `images/`, `rag/`,
+  `voice/`, `appearance/` (skins and mascots), `web/` (pages, static files).
+- Accounts and security: `accounts/` (sessions, personal tokens, settings),
+  `identity/` (SSO, directory, rights), `secrets/` (vault, connectors'
+  secrets), `git/` (connectors and pull requests), `audit-log/` (audit
+  journal, search, retention).
+- Operations: `admin/` (console), `ops/` (backups, database switchover,
+  maintenance, restart), `cli/` (commands behind `./elpis`),
+  `observability/` (metrics, usage, journals), `events/`, `routines/`,
+  `jobs/`, `executions/`, `notifications/`.
+- `packages/` (each one `@elpis/<name>`):
+  - `common`: small shared helpers (JSON, text, best-effort handling);
+  - `config`: instance settings (environment > `config.json` > default, live reread);
+  - `contracts`: shared contracts (NDJSON events, error shapes, JSON schemas);
+  - `db`: SQLite and PostgreSQL engines, dialects, schema and migrations;
+  - `http`: Fastify base shared by the core and the tool host;
+  - `security`: encryption, passwords, identity header, audit journal;
+  - `auth`: sessions, CSRF, access guards, personal and OAuth tokens;
+  - `locks`: file locks shared with the Python services;
+  - `sandbox`: Docker CLI, names and labels, network profiles, lifecycle lock;
+  - `browser`: shared browser (sessions, destination guard, site memory, client of the browser service);
+  - `mcp`: MCP client side (pool, `mcp.json` manifest, delegation);
+  - `mcp-tools`: MCP server side for the tool families (toolkit, tokens, transports);
+  - `skills`: reading of the shared skill library;
+  - `rag`: Qdrant client, chunking, BM25, embeddings, multi-collection search;
+  - `images`: pixel handling without native modules;
+  - `bureau`: screen-control agents of the LAN machines (frozen zone).
+- `apps/toolhost/`: tool host (`src/mcp/` the families: files, shell, git,
+  browser, desktop, office with its Python worker, skills and charts;
+  `src/sandbox/`, `src/terminal/`, `src/files/` the client of the container agent).
 
 ### `apps/frontend/` — the interface
 
@@ -141,7 +179,7 @@ container (`/opt/elpis/agent`) and started on demand by the host
   `<!-- @entree … -->` (manifest read by `apps/core/src/web/pages.ts`).
 - `src/platform/` (HTTP client, `ApiResult`, NDJSON reader),
   `src/features/<domain>/` (typed logic: auth, chat, editor, terminal,
-  admin, reglages, routines, studio, images, voix, mascotte, skills),
+  admin, agents, settings, routines, studio, images, voice, mascot, skills, rag, secrets),
   `src/components/<domain>/` (SFCs), `src/utils/`, `src/models/`; network
   contracts validated by `@elpis/contracts` (Zod). Console: registry
   `features/admin/registre.ts`, Ctrl+K index = Vite virtual module `virtual:admin-fields`
@@ -170,8 +208,8 @@ container (`/opt/elpis/agent`) and started on demand by the host
   configuration wizard (`configure.py`, `wizard.py`, `tui.py`).
 - `install.sh`, `elpis` (operations CLI), `make_release.sh` (offline
   package), `tools/generate_tailwind_css.mts`.
-- `apps/core/systems/` (prompts, in English), `apps/core/skills/` (shipped skills),
-  both read-only for the services.
+- `apps/core/systems/` (prompts, in English), `apps/core/skills/` (shipped skills):
+  read-only for the services; their edited copies are written under `user_db/`.
 
 ### Runtime data (outside the repository)
 
@@ -241,14 +279,14 @@ server) — then presents the host with a signed delegation token
 client's token never leaves the relay. The account-bound families
 (memory, tasks, skills, charts) are served by main itself. The **OpenAPI facade** (`apps/core/src/tools/openapi.ts`)
 exposes the same tools over plain HTTP. The **browser** (`services/browser/`)
-runs inside each account's sandbox: its local filtering relay (`proxy_guard.js`)
+runs inside each account's sandbox: its local filtering relay (`proxy_guard.ts`)
 reaches the sandbox loopback directly and sends everything else to the account's
 secret relay in the tool host (`packages/browser/src/relais.ts`).
 
 ## Invariants
 
 - **Process separation.** The admin routes are **mounted**
-  only in `APP_MODE=admin` (or `full`): absent from the main process, this
+  only in `APP_MODE=admin`: absent from the main process, this
   is not a runtime check. The admin process runs under the same
   unprivileged account, never as root.
 - **Byte-stable system head.** A single `role: system` message, in a fixed
@@ -275,7 +313,7 @@ secret relay in the tool host (`packages/browser/src/relais.ts`).
   conversation identifiers).
 - **Database**: portable SQL via `packages/db/src/dialecte.ts`; a new
   table or column is a `MIGRATIONS_TS` migration
-  (`packages/db/src/migration.ts`); on the Python side, every `db()` has its `close()`.
+  (`packages/db/src/migration.ts`).
 - **Scheduled tasks** (routines, maintenance, backups): in main, a
   single active scheduler across processes (`apps/core/src/routines/meneur.ts`),
   never in the admin process.

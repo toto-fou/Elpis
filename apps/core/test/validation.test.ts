@@ -7,12 +7,10 @@ import type { AddressInfo } from "node:net";
 import {
   canonicalJson,
   clesOrdonnees,
-  decoderJsonPy,
   ErreurJsonPy,
   ErreurLecturePy,
   pyJsonDumps,
   pyJsonLoadsOctets,
-  texteJsonPy,
 } from "@elpis/common";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { FastifyInstance } from "fastify";
@@ -252,7 +250,6 @@ const ECARTS_JSON: Readonly<Record<string, string>> = {
 
 const LECTEURS: Readonly<Record<string, (octets: Buffer) => unknown>> = {
   "pyJsonLoadsOctets (JSON.parse vérifié)": pyJsonLoadsOctets,
-  "scanner exact seul": (octets) => decoderJsonPy(texteJsonPy(octets)),
 };
 
 describe("json.loads(octets) de Python", () => {

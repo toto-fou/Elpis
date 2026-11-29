@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/cli/inventaire.test.ts — routes de B1-34 montées par `composer` dans les process de `routes.inventory.json`, sous la bonne garde. */
+/** apps/core/test/cli/inventaire.test.ts — routes de B1-34 montées par `composer` dans les process de `routes-inventory.json`, sous la bonne garde. */
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -95,7 +95,7 @@ describe("inventaire des routes de B1-34", () => {
 
   it("chaque route du lot dans ses process, sous sa garde, et rien d'autre", async () => {
     const inventaire = JSON.parse(
-      readFileSync(new URL("../../../../migration-kit/routes.inventory.json", import.meta.url), "utf-8"),
+      readFileSync(new URL("../vecteurs/routes-inventory.json", import.meta.url), "utf-8"),
     ) as { routes: RouteInventaire[] };
     const attendues = inventaire.routes.filter((r) =>
       Object.hasOwn(MODULES, `${r.methodes[0]} ${cheminFastify(r.chemin)}`),

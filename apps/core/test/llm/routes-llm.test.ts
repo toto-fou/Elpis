@@ -296,7 +296,7 @@ describe.each(MOTEURS)("famille /api/llm (%s)", (moteur) => {
 
   it("inventaire : les 16 routes de main sous une garde de session, rien dans l'admin ; anonyme = 401 avant toute validation", async () => {
     const inventaire = JSON.parse(
-      readFileSync(new URL("../../../../migration-kit/routes.inventory.json", import.meta.url), "utf-8"),
+      readFileSync(new URL("../vecteurs/routes-inventory.json", import.meta.url), "utf-8"),
     ) as { routes: { methodes: string[]; chemin: string; process: string[]; gardes: string[] }[] };
     const attendues = inventaire.routes.filter((r) => r.chemin.startsWith("/api/llm/"));
     expect(attendues).toHaveLength(16);

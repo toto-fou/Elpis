@@ -178,7 +178,7 @@ describe("routes du bureau rejouées contre la vraie app FastAPI", () => {
 
   it("famille conforme à l'inventaire, plus la CA locale reprise de /api/cli/ca.crt : main seulement, publiques comme en Python, trames relayées vers l'hôte d'outils", () => {
     const inventaire = pyJsonLoads(
-      readFileSync(new URL("../../../../migration-kit/routes.inventory.json", import.meta.url), "utf-8"),
+      readFileSync(new URL("../vecteurs/routes-inventory.json", import.meta.url), "utf-8"),
     ) as { routes: { methodes: string[]; chemin: string; process: string[]; publique: boolean | null }[] };
     const attendues = inventaire.routes.filter(
       (r) =>

@@ -19,7 +19,7 @@ import { installerMeneur, meneur } from "../../src/routines/meneur";
 import { installerPlanificateur, planificateurDuProcess } from "../../src/routines/planificateur";
 import { appTest, journalMuet } from "../aides";
 
-/** Routes de B1-24 sous session (`routes.inventory.json` : main seul) ; la livraison webhook est publique. */
+/** Routes de B1-24 sous session (`routes-inventory.json` : main seul) ; la livraison webhook est publique. */
 const ROUTES_ROUTINES = [
   "GET /api/routines",
   "POST /api/routines",

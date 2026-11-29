@@ -260,7 +260,7 @@ describe.each(MOTEURS)("famille /api/mcp (%s)", (moteur) => {
 
   it("inventaire : les 8 routes de main (dépôt de dossier retiré = 404), écritures réservées à l'admin ; anonyme = 401, compte = 403 « Admin required »", async () => {
     const inventaire = JSON.parse(
-      readFileSync(new URL("../../../../migration-kit/routes.inventory.json", import.meta.url), "utf-8"),
+      readFileSync(new URL("../vecteurs/routes-inventory.json", import.meta.url), "utf-8"),
     ) as { routes: { methodes: string[]; chemin: string; process: string[]; etat: string }[] };
     const attendues = inventaire.routes.filter(
       (r) => r.chemin.startsWith("/api/mcp/") && r.etat !== "retiré",

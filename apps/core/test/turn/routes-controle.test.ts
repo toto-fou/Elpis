@@ -139,7 +139,7 @@ function poser(e: Etat): void {
 
 it("sept routes, montées sur main comme dans l'inventaire, accès par session", () => {
   const inventaire = JSON.parse(
-    readFileSync(new URL("../../../../migration-kit/routes.inventory.json", import.meta.url), "utf-8"),
+    readFileSync(new URL("../vecteurs/routes-inventory.json", import.meta.url), "utf-8"),
   ) as { routes: { methodes: string[]; chemin: string; module: string; process: string[] }[] };
   const attendu = inventaire.routes
     .filter((r) => r.module === "chatbot_app/routes/chat_control.py")

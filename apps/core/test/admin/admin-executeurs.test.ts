@@ -660,7 +660,7 @@ describe.each(MOTEURS)("famille /api/admin des exécuteurs et hôtes d'outils (%
 
   it("inventaire : 11 routes du process admin (plus l'état des exécuteurs, propre au TS) sous la garde admin, rien dans main ; anonyme = 401", async () => {
     const inventaire = JSON.parse(
-      readFileSync(new URL("../../../../migration-kit/routes.inventory.json", import.meta.url), "utf-8"),
+      readFileSync(new URL("../vecteurs/routes-inventory.json", import.meta.url), "utf-8"),
     ) as { routes: { methodes: string[]; chemin: string; process: string[]; module: string }[] };
     const attendues = inventaire.routes.filter((r) =>
       ["shared_infra/routes/admin/executors.py", "shared_infra/routes/admin/toolhosts.py"].includes(r.module),

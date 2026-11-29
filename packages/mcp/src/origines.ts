@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MIT
 /** packages/mcp/src/origines.ts — contrôle de l'en-tête `Origin` des requêtes MCP (anti DNS rebinding), règle commune au relais et au service d'outils. */
+import { trimEndChars } from "@elpis/common";
 import { configFile } from "@elpis/config";
 
 const ORIGINE_LONGUEUR_MAX = 2048;
 const PORT_DIGITS = /^\d+$/;
 
 function normaliser(origin: string): string {
-  return origin.trim().replace(/\/+$/, "").toLowerCase();
+  return trimEndChars(origin.trim(), "/").toLowerCase();
 }
 
 /** Origines autorisées : `mcp.allowed_origins` et `app.cors_origins` (relus à chaud) + `LOCAL_MCP_ALLOWED_ORIGINS`. */

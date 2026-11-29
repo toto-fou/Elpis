@@ -14,8 +14,8 @@ original="$(git branch --show-current)"
 [ -n "$original" ] || original="$(git rev-parse HEAD)"
 patch="$(mktemp)"
 trap 'rm -f "$patch"' EXIT
-# Tests and the test-only vitest/pytest files are absent from main; packages/*/src/test.ts exists there and stays.
-git diff --binary -M "$base" "$lot" -- . ':!**/test/**' ':!tests/**' ':!**/vecteurs/**' ':!vitest*.mts' ':!**/vitest*.mts' ':!pytest.ini' ':!tools/codemod/**' ':!tools/lot-to-pr.sh' >"$patch"
+# Tests, the test-only vitest/pytest files and the blame-ignore list (its commits exist only here) are absent from main; packages/*/src/test.ts exists there and stays.
+git diff --binary -M "$base" "$lot" -- . ':!**/test/**' ':!tests/**' ':!**/vecteurs/**' ':!vitest*.mts' ':!**/vitest*.mts' ':!pytest.ini' ':!tools/codemod/**' ':!tools/lot-to-pr.sh' ':!.git-blame-ignore-revs' >"$patch"
 [ -s "$patch" ] || { echo "the lot has no change outside tests" >&2; exit 1; }
 # Dry run on a scratch index holding main's tree: nothing changes in the repository when it fails.
 scratch="$(mktemp -u)"

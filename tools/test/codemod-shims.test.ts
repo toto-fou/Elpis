@@ -468,7 +468,7 @@ describe("shims.mts", () => {
     );
     expect(componentOf("apps/core/src/app.ts")).toBe("apps/core/(root files)");
     expect(componentOf("apps/core/test/a.test.ts")).toBe("apps/core/test");
-    expect(componentOf("apps/frontend/src/features/a/b.ts")).toBe("frontend");
+    expect(componentOf("apps/frontend/src/features/a/b.ts")).toBe("apps/frontend");
   });
 
   it("counts a helper that has no rule and mentions the .vue files that use one", async () => {

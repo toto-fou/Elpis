@@ -1500,6 +1500,18 @@ adopt_global_skills() {
         || warn "Skills de l'ancien dossier $ROOT/skills pas tous repris (voir ci-dessus) : à reprendre à la main."
 }
 
+# Console edits of the system prompts from the versions before user_db/systems (left in the old system_prompts/ folder, or put back by git stash pop on a changed file of apps/core/systems) copied to user_db/systems by root, services stopped, by deploy/droits.py: never overwritten, no link followed; what is left is reported, nothing is stopped.
+adopt_prompt_edits() {
+    local f files=()
+    for f in "$ROOT"/system_prompts/*.md; do [ -f "$f" ] && [ ! -L "$f" ] && files+=("$f"); done
+    while IFS= read -r f; do
+        [ -n "$f" ] && [ -f "$ROOT/$f" ] && [ ! -L "$ROOT/$f" ] && files+=("$ROOT/$f")
+    done < <(cd / && _hors_terminal runuser -u "$(stat -c %U -- "$ROOT")" -- git -C "$ROOT" diff --name-only HEAD -- apps/core/systems 2>/dev/null)
+    [ "${#files[@]}" -gt 0 ] || return 0
+    poser_droits prompt-edits "$ROOT/user_db/systems" "$ROOT/apps/core/systems" "${files[@]}" \
+        || warn "Prompts modifiés pas tous repris dans $ROOT/user_db/systems (voir ci-dessus) : à reprendre à la main dans la console."
+}
+
 # Un compte par service, services arrêtés : conteneurs des sandboxes en marche de cette instance (étiquette elpis.user_id, /work monté sous SANDBOXES) arrêtés par le seul client docker (stop, sinon kill), identifiants et chemins vérifiés ; redémarrés au premier usage une fois leurs montages revérifiés, couche du conteneur gardée ; un arrêt en échec fait échouer l'étape.
 arreter_conteneurs_bacs() {
     local S="${1%/}" R id src n=0 e=0
@@ -1772,6 +1784,7 @@ cmd_service() {
                 deplacer_memoire "$SANDBOX_DIR" "$(fixe APP_MEMORY_DIR)" "" "$run_user $ancien"
                 adopter_skills "$SANDBOX_DIR" "$(fixe APP_USER_SKILLS_DIR)"
                 adopt_global_skills "$(fixe APP_SKILLS_DIR)"
+                adopt_prompt_edits
                 arreter_conteneurs_bacs "$SANDBOX_DIR" \
                     || warn "Conteneurs des sandboxes pas tous arrêtés (voir ci-dessus) : relancez sudo ./elpis service install une fois corrigé."
                 # Secret de session créé ici (0640 au groupe de la clé) : créé par main, il resterait illisible pour la console ; clés remises par systemd : déjà au magasin.
@@ -1780,6 +1793,7 @@ cmd_service() {
                 droits_separes "$BASE_DONNEES" "$run_user" "$ancien" || warn "Droits du mode séparé incomplets (voir ci-dessus) : relancez sudo ./elpis service install une fois corrigé."
             else
                 adopt_global_skills "$(core_cmd config SKILLS_DIR 2>/dev/null)"
+                adopt_prompt_edits
                 droits_unique "$BASE_DONNEES" "$run_user" "$ancien" \
                     || warn "Droits du compte unique incomplets (voir ci-dessus) : relancez sudo ./elpis service install une fois corrigé."
                 deplacer_memoire "$SANDBOX_DIR" "$(core_cmd config MEMORY_DIR 2>/dev/null)" "$run_user"

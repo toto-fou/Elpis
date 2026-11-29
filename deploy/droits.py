@@ -59,6 +59,10 @@ USAGE = """usage : droits.py arbre DOSSIER GROUPE FICHIERS DOSSIERS [--proprio C
           entries of the repository's old skills/ folder OLD taken into the instance library LIBRARY (created): those of
           learned/ into LIBRARY/learned, the others except the files the old versions shipped (left, listed), renamed when
           their name is free, without following a link; name taken, other file system or refusal: left, traced (code 1)
+        droits.py prompt-edits OVERRIDES SHIPPED FILE...
+          console edits of the system prompts (each FILE: a changed shipped prompt or a file left in the old folder)
+          copied to OVERRIDES/<name> (created) when the name is free there and the bytes differ from SHIPPED/<name>,
+          same owner, nothing followed or overwritten; name taken, link or refusal: left, traced (code 1)
         droits.py ecarter SANDBOXES
           entrée de SANDBOXES ou de SANDBOXES/_snapshots qui n'est pas un dossier, entrée de SANDBOXES/_snapshots/<compte>
           qui n'est ni un fichier ordinaire ni un dossier, et work ou .elpis-agent qui n'est pas un dossier dans un dossier de
@@ -1207,6 +1211,70 @@ def global_skills(args: list[str]) -> bool:
             os.close(fd)
 
 
+PROMPT_NAME = re.compile(r"[A-Za-z0-9-][A-Za-z0-9_-]*\.md")
+
+
+def _read_prompt(path: str) -> tuple[bytes, os.stat_result] | None:
+    """Bytes and state of the prompt file PATH (regular file, one link, 50 000 bytes at most), read without following a link; None when refused (traced)."""
+    head, name = os.path.split(path)
+    dfd = ouvrir_dossier(head, strict=False)
+    try:
+        fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=dfd)
+    except OSError:
+        _dire(f"[elpis] {path} laissé (lien ou fichier spécial) : à reprendre à la main.")
+        return None
+    finally:
+        os.close(dfd)
+    with os.fdopen(fd, "rb") as f:
+        st = os.fstat(f.fileno())
+        data = f.read(50_001) if stat.S_ISREG(st.st_mode) and st.st_nlink == 1 else None
+    if data is None or len(data) > 50_000:
+        _dire(f"[elpis] {path} laissé (pas un fichier ordinaire à un seul lien, ou trop gros) : à reprendre à la main.")
+        return None
+    return data, st
+
+
+def prompt_edits(args: list[str]) -> bool:
+    """Console edits of the system prompts (FILE: a changed shipped prompt or a file left in the old folder) copied to OVERRIDES/<name> when that name is free there and the bytes differ from SHIPPED/<name>; exclusive creation, same owner, nothing followed or overwritten; True when nothing is left to report."""
+    overrides, shipped, files = _net(args[0]), _net(args[1]), args[2:]
+    ok = True
+    try:
+        ofd = ouvrir_dossier(overrides, strict=False, creer=0o755)
+    except (Refus, OSError) as e:
+        return _refus(overrides, e if isinstance(e, Refus) else Refus(e.strerror or str(e)))
+    try:
+        for path in files:
+            name = os.path.basename(path)
+            if not PROMPT_NAME.fullmatch(name):
+                continue
+            try:
+                read = _read_prompt(_net(path))
+                if read is None:
+                    ok = False
+                    continue
+                data, st = read
+                with contextlib.suppress(FileNotFoundError), open(os.path.join(shipped, name), "rb") as f:
+                    if f.read() == data:
+                        continue
+                fd = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644, dir_fd=ofd)
+            except FileExistsError:
+                _dire(f"[elpis] {path} laissé : {overrides}/{name} existe déjà (à comparer dans la console).")
+                ok = False
+                continue
+            except (Refus, OSError) as e:
+                ok = _refus(path, e if isinstance(e, Refus) else Refus(e.strerror or str(e))) and ok
+                continue
+            with os.fdopen(fd, "wb") as f:
+                f.write(data)
+                os.fchown(f.fileno(), st.st_uid, st.st_gid)
+                os.fchmod(f.fileno(), 0o644)
+            suite = f" ; rétablissez le texte livré : git checkout -- {path}" if path.startswith(shipped + "/") else ""
+            _dire(f"[elpis] Prompt modifié repris : {path} → {overrides}/{name} (à vérifier dans la console){suite}.")
+        return ok
+    finally:
+        os.close(ofd)
+
+
 def _a_part(dfd: int, nom: str, affiche: str) -> bool:
     """NOM du dossier DFD renommé à part en « .ecarte-<date>-NOM » du même dossier (255 octets au plus), sans le suivre ; vrai si c'est fait."""
     date = time.strftime("%Y%m%d-%H%M%S")
@@ -1662,7 +1730,7 @@ if __name__ == "__main__":
                  "pid": (pid, 2), "mdp-base": (mdp_base, 3), "filtre": (filtre, 0), "journal": (journal, 1),
                  "cle": (cle, 2), "cle-rendre": (cle_rendre, 6), "cle-etat": (cle_etat, 1), "copier": (copier, 3),
                  "memoire": (memoire, 2), "skills": (skills, 2), "ecarter": (ecarter, 1),
-                 "global-skills": (global_skills, 2)}
+                 "global-skills": (global_skills, 2), "prompt-edits": (prompt_edits, 2)}
     if len(sys.argv) < 2 or sys.argv[1] not in commandes or len(sys.argv) - 2 < commandes[sys.argv[1]][1]:
         raise SystemExit(USAGE)
     code = commandes[sys.argv[1]][0](sys.argv[2:])

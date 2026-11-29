@@ -16,6 +16,9 @@ node_modules/
 # ---- Sauvegardes locales (`./elpis backup`, `./elpis upgrade`) ----
 backups/
 
+# ---- Local release notes, read by `npm run bump` ----
+/changes/
+
 # ---- Configuration locale (générée par `./elpis configure`) ----
 config.json
 config.json.bak*

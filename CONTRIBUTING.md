@@ -70,7 +70,7 @@ the commands above on Node 24.
   `packages/contracts/src/rest/<domain>.ts`, or the installer: `elpis`,
   `install.sh`, `deploy/`). A change that keeps its public API (`index.ts`,
   package `exports`, contract schemas) touches only that component: code,
-  tests, `changes/` fragment. Touching another component needs a
+  tests. Touching another component needs a
   changed public entry point or the label `mechanical` or `cross-component`;
   `tools/scope.mts` checks it. See [AGENTS.md](AGENTS.md).
 - No new dependency under a strong copyleft license (GPL/AGPL) in the
@@ -79,9 +79,8 @@ the commands above on Node 24.
 <!-- REUSE-IgnoreStart -->
 - New source files: `SPDX-License-Identifier: MIT` header.
 <!-- REUSE-IgnoreEnd -->
-- Describe the change in a small file `changes/<added|changed|fixed|removed|security>/<slug>.md`
-  (see `changes/README.md`), not in `CHANGELOG.md`; never change the version
-  (see "Versions and releases" below).
+- Leave `CHANGELOG.md` and the version alone: the release writes them (see
+  "Versions and releases" below).
 - Sign your commits (`git commit -s`): see "Developer Certificate of Origin" below.
 
 ## Versions and releases
@@ -93,8 +92,8 @@ the interface defaults. Internal workspace packages stay at `0.0.0` and depend
 on each other as `"@elpis/x": "*"`.
 The SBOM (`npm sbom` in `make_release.sh`) therefore lists the internal packages as `0.0.0`.
 
-- **Pull requests never change the version.** They add one fragment file under
-  `changes/` (no merge conflicts on `CHANGELOG.md`).
+- **Pull requests never change the version** nor `CHANGELOG.md`: the release
+  pull request writes its section.
 - **A release groups merged work.** A patch release batches compatible changes
   and fixes; it is not cut for each pull request.
 - Versions are `X.Y.Z`, with no pre-release suffix. A version exists once its
@@ -118,7 +117,7 @@ The SBOM (`npm sbom` in `make_release.sh`) therefore lists the internal packages
 Cutting a release:
 
 ```bash
-npm run bump -- 0.1.5    # versions everywhere; fragments of changes/ (and what is under "## Unreleased") become "## 0.1.5 — <date>"
+npm run bump -- 0.1.5    # versions everywhere; "## Unreleased" (and local notes in changes/, ignored by git) becomes "## 0.1.5 — <date>"
 npm run bump -- --check  # every location agrees (also run by the CI)
 ```
 

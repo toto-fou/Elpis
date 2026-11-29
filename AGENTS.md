@@ -218,7 +218,7 @@ enforce it, with a suppression baseline that only shrinks.
   `install.sh`, `deploy/`).
 - A change that does not alter a component's public API (its `index.ts`, its
   package `exports`, its contract schemas) touches only that component: code,
-  its tests on `devs/main`, its `changes/` fragment. Touching
+  its tests on `devs/main`. Touching
   another component requires a changed public entry point or the pull request
   label `mechanical` or `cross-component`; `tools/scope.mts` checks it.
 - One pull request = one lot: never batch several `devs/main` lots into one

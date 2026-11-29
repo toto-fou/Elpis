@@ -178,8 +178,10 @@ TC_PR_ORDER = (
 # Text hygiene
 # ---------------------------------------------------------------------------
 
-#: XML 1.0 cannot carry these at all; lxml refuses them with a cryptic error.
-_XML_UNSAFE = re.compile("[\x00-\x08\x0e-\x1f\x7f\ud800-\udfff\ufdd0-\ufdef\ufffe\uffff]")
+#: XML 1.0 cannot carry these at all; lxml refuses them with a cryptic error (mapped for deletion).
+_XML_UNSAFE = dict.fromkeys(
+    (*range(0x00, 0x09), *range(0x0E, 0x20), 0x7F, *range(0xD800, 0xE000), *range(0xFDD0, 0xFDF0), 0xFFFE, 0xFFFF)
+)
 #: Vertical whitespace that pasted text (PDFs, terminals, Excel) carries often.
 _VERTICAL_WS = re.compile("[\x0b\x0c\u2028\u2029]")
 
@@ -194,7 +196,7 @@ def sanitize_text(value: str) -> str:
     if not isinstance(value, str):
         return value
     value = _VERTICAL_WS.sub("\n", value)
-    return _XML_UNSAFE.sub("", value)
+    return value.translate(_XML_UNSAFE)
 
 
 # ---------------------------------------------------------------------------

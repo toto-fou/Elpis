@@ -204,7 +204,8 @@ describe("découverte, recherche et matching (vecteurs Python)", () => {
     for (const [cle, attendu] of Object.entries(V.decouverte)) {
       const lu =
         cle === "source_invalide"
-          ? { erreur: "ValueError", message: obtenu.source_invalide.message.replace('"autre"', "'autre'") } // the recording quotes as a Python repr
+          ? // the recording quotes the value as a Python repr
+            { erreur: "ValueError", message: "source invalide : 'autre'" }
           : obtenu[cle as keyof typeof obtenu];
       expect(json(sansCorpsBom(lu)), cle).toBe(json(sansCorpsBom(attendu)));
     }

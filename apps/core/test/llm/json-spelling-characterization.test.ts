@@ -37,10 +37,10 @@ describe("engine request body", () => {
 });
 
 describe("engine reply read as JSON", () => {
-  it("a float written 1.0, a long integer, a bare NaN, text that is not JSON", () => {
+  it("a float written 1.0, a long integer, a bare NaN or Infinity read as null, text that is not JSON", () => {
     expect(reponse('{"a": 1.0, "s": "é"}').json()).toStrictEqual({ a: 1, s: "é" });
     expect(reponse('{"n": 12345678901234567890}').json()).toStrictEqual({ n: 12345678901234567000 });
-    expect(thrown(() => reponse('{"a": NaN}').json())).toBe("SyntaxError");
+    expect(reponse('{"a": NaN, "b": -Infinity}').json()).toStrictEqual({ a: null, b: null });
     expect(thrown(() => reponse("{").json())).toBe("SyntaxError");
   });
 });
@@ -53,7 +53,7 @@ describe("stream error body (what the failure taxonomy reads)", () => {
 });
 
 describe("Anthropic stream lines", () => {
-  it("a line with a bare NaN and a line that is not JSON are skipped", async () => {
+  it("a line with a bare NaN is read with null there, a line that is not JSON is skipped", async () => {
     const lines = ['data: {"a": NaN}', "data: {", 'data: {"n": 1.0}'];
     const resp = {
       aiterLines: async function* () {
@@ -62,7 +62,7 @@ describe("Anthropic stream lines", () => {
     };
     const out: unknown[] = [];
     for await (const v of iterSse(resp)) out.push(v);
-    expect(out).toStrictEqual([{ n: 1 }]);
+    expect(out).toStrictEqual([{ a: null }, { n: 1 }]);
   });
 });
 

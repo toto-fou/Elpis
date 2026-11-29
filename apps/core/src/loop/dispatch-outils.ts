@@ -14,6 +14,7 @@ import {
   formatGabarit,
   jsonLoads,
   normpathPy,
+  parseStoredJson,
   poserCle,
   pyJsonDumps,
   strPy,
@@ -99,10 +100,10 @@ const DESKTOP_EVENT_KEYS = [
   "label_source",
 ];
 
-/** A tool result as JSON: text decoded by `JSON.parse`, any other value as it is. */
+/** A tool result as JSON: text decoded by `parseStoredJson` (a bare NaN or Infinity reads as null), any other value as it is. */
 function lireJson(raw: unknown): unknown {
   if (typeof raw !== "string") return raw;
-  return JSON.parse(raw) as unknown;
+  return parseStoredJson(raw);
 }
 
 /** `sig` et éléments allégés d'un `desktop_act`/`desktop_observe`, hors de la coupe à 2000 caractères de `result`. */
@@ -594,7 +595,7 @@ export function sansAlerteDisque(resultat: string): string {
   if (!resultat.includes('"disk_warning"')) return resultat;
   let d: unknown;
   try {
-    d = JSON.parse(resultat);
+    d = parseStoredJson(resultat);
   } catch (e) {
     if (!isJsonReadError(e)) throw e;
     return resultat;

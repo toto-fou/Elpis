@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/providers/anthropic.ts — adaptateur natif de l'API Messages d'Anthropic : traduction OpenAI → Anthropic, flux SSE normalisé vers les mêmes rappels. */
-import { strPy, veritePy, estDict, getPy, iterExige, warnThrottled, trimEndChars } from "@elpis/common";
+import { strPy, veritePy, estDict, getPy, iterExige, parseStoredJson, warnThrottled, trimEndChars } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { journal } from "../../journal";
@@ -352,7 +352,7 @@ export async function* iterSse(resp: Pick<ReponseFlux, "aiterLines">): AsyncGene
     if (!line || line === "[DONE]") continue;
     let value: unknown;
     try {
-      value = JSON.parse(line) as unknown;
+      value = parseStoredJson(line);
     } catch (e) {
       if (!(e instanceof SyntaxError)) throw e;
       warnThrottled("[llm] anthropic stream line is not JSON, skipped", e, log);

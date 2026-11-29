@@ -5,6 +5,7 @@ import {
   casefoldPy,
   estDict,
   fnmatchPy,
+  parseStoredJson,
   safeSlice,
   sansAccentsPy,
   strPy,
@@ -120,7 +121,7 @@ export function asList(v: unknown): unknown[] {
     const s = v.trim();
     if (s.startsWith("[") && s.endsWith("]")) {
       try {
-        const lu: unknown = JSON.parse(s);
+        const lu: unknown = parseStoredJson(s);
         if (Array.isArray(lu)) return lu;
       } catch (e) {
         if (!(e instanceof SyntaxError)) throw e;

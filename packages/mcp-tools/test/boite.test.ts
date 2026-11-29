@@ -138,8 +138,12 @@ describe("asList: a list written as JSON text", () => {
     expect(asList('[1.0, "é", 9007199254740993]')).toEqual([1, "é", 9007199254740992]);
   });
 
-  it("a text that is not JSON (a bare NaN) is the one item", () => {
-    expect(asList("[NaN]")).toEqual(["[NaN]"]);
+  it("a bare NaN in the list reads as null", () => {
+    expect(asList("[NaN, 1]")).toEqual([null, 1]);
+  });
+
+  it("a text that is not JSON is the one item", () => {
+    expect(asList("[oops]")).toEqual(["[oops]"]);
   });
 });
 

@@ -233,12 +233,11 @@ const ENVELOPE: Case[] = [
     alter: insert(3, 'data: {"__proto__": {"type": "message_stop"}}'),
     expect: {},
   },
-  // Changed: a bare NaN or Infinity makes the line no JSON; it is skipped with a trace, as a truncated line is.
   {
     name: "NaN literal in a field the reader ignores",
     base: "text",
     alter: edit(6, '"text": "jour  "', '"text": "jour  ", "extra": NaN'),
-    expect: { result: { content: "Bon" }, events: FIRST_TOKEN },
+    expect: {},
   },
 ];
 
@@ -350,9 +349,8 @@ const COUNT_FORMS: [string, string, Expectation][] = [
   ["400-digit text", `"${"9".repeat(400)}"`, NO_INPUT_TOKENS],
   ["fraction", "12.7", NO_INPUT_TOKENS],
   ["negative", "-5", NO_INPUT_TOKENS],
-  // Changed: a bare NaN or Infinity makes the line no JSON; it is skipped with a trace, as a truncated line is.
-  ["NaN literal", "NaN", NO_MESSAGE],
-  ["Infinity literal", "Infinity", NO_MESSAGE],
+  ["NaN literal", "NaN", NO_INPUT_TOKENS],
+  ["Infinity literal", "Infinity", NO_INPUT_TOKENS],
   ["number beyond float range", "1e400", NO_INPUT_TOKENS],
   ["huge finite number", "1e300", NO_INPUT_TOKENS],
   ["integer beyond 2^53", "9007199254740993", NO_INPUT_TOKENS],
@@ -414,8 +412,7 @@ const MESSAGE_DELTA: Case[] = [
     name: "output_tokens NaN literal",
     base: "text",
     alter: edit(7, '"output_tokens": 4', '"output_tokens": NaN'),
-    // Changed: a bare NaN makes the line no JSON; it is skipped with a trace, as a truncated line is.
-    expect: { result: { usage: usageOf(12, 0, 12), stop_reason: "" } },
+    expect: { result: { usage: usageOf(12, 0, 12) } },
   },
   {
     name: "delta absent",

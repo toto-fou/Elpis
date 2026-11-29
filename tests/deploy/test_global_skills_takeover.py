@@ -83,3 +83,33 @@ def test_only_towards_the_default_library_custom_skills_dir_left_alone(tmp_path)
                         f'adopt_global_skills "{root}/user_db/global_skills/"'])
     subprocess.run(["bash", "-c", script], check=True, timeout=60, env={"PATH": os.environ.get("PATH", "/usr/bin:/bin")})
     assert log.read_text(encoding="utf-8") == f"global-skills {root}/skills {root}/user_db/global_skills/\n"
+
+
+def test_prompt_edits_copied_to_the_override_folder_never_overwritten_nor_followed(tmp_path):
+    shipped, old, overrides = tmp_path / "apps/core/systems", tmp_path / "system_prompts", tmp_path / "user_db/systems"
+    for d in (shipped, old, tmp_path / "user_db"):
+        d.mkdir(parents=True, exist_ok=True)
+    for name, text in (("CHATBOT_SYSTEM.md", "edited\n"), ("PLAN_MODE.md", "plan\n"), ("_TEMPLATE.md", "t\n"),
+                       ("VISION_READ.md", "edited vision\n")):
+        (shipped / name).write_text(text, encoding="utf-8")
+    (old / "PLAN_MODE.md").write_text("plan\n", encoding="utf-8")
+    (old / "FRAGMENT_WEB.md").write_text("old edit\n", encoding="utf-8")
+    (tmp_path / "outside.md").write_text("secret\n", encoding="utf-8")
+    (old / "AX_MEMORY_HEADER.md").symlink_to(tmp_path / "outside.md")
+    files = [shipped / "CHATBOT_SYSTEM.md", shipped / "_TEMPLATE.md", old / "PLAN_MODE.md", old / "FRAGMENT_WEB.md",
+             old / "AX_MEMORY_HEADER.md", shipped / "VISION_READ.md"]
+    overrides.mkdir()
+    (overrides / "VISION_READ.md").write_text("console\n", encoding="utf-8")
+    (shipped / "CHATBOT_SYSTEM.md").write_text("edited\n", encoding="utf-8")
+    (tmp_path / "shipped-new").mkdir()
+    (tmp_path / "shipped-new/PLAN_MODE.md").write_text("plan\n", encoding="utf-8")
+    r = _droits("prompt-edits", str(overrides), str(tmp_path / "shipped-new"), *map(str, files))
+    assert r.returncode == 1, r.stdout + r.stderr
+    assert sorted(p.name for p in overrides.iterdir()) == ["CHATBOT_SYSTEM.md", "FRAGMENT_WEB.md", "VISION_READ.md"]
+    assert (overrides / "CHATBOT_SYSTEM.md").read_text(encoding="utf-8") == "edited\n"
+    assert (overrides / "FRAGMENT_WEB.md").read_text(encoding="utf-8") == "old edit\n"
+    assert (overrides / "VISION_READ.md").read_text(encoding="utf-8") == "console\n"
+    assert oct((overrides / "CHATBOT_SYSTEM.md").stat().st_mode & 0o777) == "0o644"
+    assert f"{old}/AX_MEMORY_HEADER.md laissé (lien ou fichier spécial)" in r.stdout
+    assert f"{shipped}/VISION_READ.md laissé : {overrides}/VISION_READ.md existe déjà" in r.stdout
+    assert "Prompt modifié repris" in r.stdout and (tmp_path / "outside.md").read_text(encoding="utf-8") == "secret\n"

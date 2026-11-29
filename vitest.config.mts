@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** vitest.config.mts — TypeScript tests of the workspace: one project per workspace (apps/*, packages/*), the tools project and the web project (frontend/). */
+/** vitest.config.mts — TypeScript tests of the workspace: one project per workspace (apps/*, packages/*), the tools project and the web project (apps/frontend/). */
 import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
 
@@ -31,7 +31,7 @@ export default defineConfig({
           environment: "node" as const,
         },
       })),
-      "./frontend/vitest.config.mts",
+      "./apps/frontend/vitest.config.mts",
     ],
   },
 });

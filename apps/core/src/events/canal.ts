@@ -17,7 +17,7 @@ export const EVENEMENT_PERTE = "perte";
 const SEUIL_ALERTE_MS = 60_000;
 const RAPPEL_ALERTE_MS = 600_000;
 
-/** Ce que la console doit voir des diffusions de main (`frontend/src/features/auth/sse-systeme.ts`) ; les `log` passent par le journal commun. */
+/** Ce que la console doit voir des diffusions de main (`apps/frontend/src/features/auth/sse-systeme.ts`) ; les `log` passent par le journal commun. */
 export const TYPES_CONSOLE: ReadonlySet<string> = new Set([
   "model_status",
   "model_changed",

@@ -115,7 +115,7 @@ async function environnement(commit) {
     let statCpu = null;
     try { statCpu = fs.readFileSync('/proc/stat', 'utf8').split('\n')[0]; } catch (_) {}
     return {
-        label, commit, frontendModifie: (() => { try { return execSync('git status --porcelain frontend', { cwd: path.join(__dirname, '../..') }).toString().trim() !== ''; } catch (_) { return null; } })(),
+        label, commit, frontendModifie: (() => { try { return execSync('git status --porcelain apps/frontend', { cwd: path.join(__dirname, '../..') }).toString().trim() !== ''; } catch (_) { return null; } })(),
         ts: new Date().toISOString(), quick, only,
         navigateur, executable: process.env.ELPIS_CHROMIUM || 'playwright (channel chromium)',
         node: process.version,

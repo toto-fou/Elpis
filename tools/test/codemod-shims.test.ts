@@ -269,8 +269,8 @@ describe("shims.mts", () => {
   it("adds the new names to an existing import of @elpis/common, or imports from the subpath in the frontend", async () => {
     const root = fixture({
       "packages/a/src/x.ts": `import { prefixePy, findPy } from "@elpis/common";\nexport const f = (s: string) => [prefixePy(s, 3), findPy(s, "a")];\n`,
-      "frontend/src/x.ts": `import { rstripPy } from "@elpis/common/python";\nexport const f = (s: string) => rstripPy(s, "/");\n`,
-      "frontend/tsconfig.json": JSON.stringify({
+      "apps/frontend/src/x.ts": `import { rstripPy } from "@elpis/common/python";\nexport const f = (s: string) => rstripPy(s, "/");\n`,
+      "apps/frontend/tsconfig.json": JSON.stringify({
         extends: "../tsconfig.json",
         compilerOptions: {
           paths: {
@@ -280,9 +280,9 @@ describe("shims.mts", () => {
         },
       }),
     });
-    await run(root, ["packages/a", "frontend"]);
+    await run(root, ["packages/a", "apps/frontend"]);
     expect(read(root, "packages/a/src/x.ts")).toContain(`import { findPy, safeSlice } from "@elpis/common";`);
-    const front = read(root, "frontend/src/x.ts");
+    const front = read(root, "apps/frontend/src/x.ts");
     expect(front).toContain(`import { trimEndChars } from "@elpis/common/text-slicing";`);
     expect(front).not.toContain("rstripPy");
   });
@@ -340,8 +340,8 @@ describe("shims.mts", () => {
       "packages/auth/src/oauth.ts",
       "apps/toolhost/src/mcp/desktop.ts",
       "apps/core/src/familles/bureau.ts",
-      "frontend/src/features/studio/a.ts",
-      "frontend/src/features/rag/a.ts",
+      "apps/frontend/src/features/studio/a.ts",
+      "apps/frontend/src/features/rag/a.ts",
       "apps/core/src/rag/chat.ts",
       "packages/bureau/src/agent.ts",
       "packages/x/test/vecteurs/a.ts",
@@ -468,7 +468,7 @@ describe("shims.mts", () => {
     );
     expect(componentOf("apps/core/src/app.ts")).toBe("apps/core/(root files)");
     expect(componentOf("apps/core/test/a.test.ts")).toBe("apps/core/test");
-    expect(componentOf("frontend/src/features/a/b.ts")).toBe("frontend");
+    expect(componentOf("apps/frontend/src/features/a/b.ts")).toBe("frontend");
   });
 
   it("counts a helper that has no rule and mentions the .vue files that use one", async () => {

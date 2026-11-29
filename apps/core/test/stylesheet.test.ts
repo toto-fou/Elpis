@@ -37,8 +37,8 @@ vi.mock("../src/web/compression", async (importOriginal) => {
   };
 });
 
-const REAL = new URL("../../../frontend", import.meta.url).pathname;
-/** SHA-256 of the parts of `frontend/css/style.css` concatenated in import order (byte-identical to the unsplit sheet when lot 2.8 split it). */
+const REAL = new URL("../../frontend", import.meta.url).pathname;
+/** SHA-256 of the parts of `apps/frontend/css/style.css` concatenated in import order (byte-identical to the unsplit sheet when lot 2.8 split it). */
 const SHA_BEFORE_SPLIT = createHash("sha256")
   .update(
     Buffer.concat(
@@ -214,7 +214,7 @@ describe("malformed import list", () => {
     }
   });
 
-  it("a part that leaves frontend/ through a link is refused", () => {
+  it("a part that leaves apps/frontend/ through a link is refused", () => {
     const dir = mkdtempSync(join(tmpdir(), "elpis-stylesheet-link-"));
     const outside = mkdtempSync(join(tmpdir(), "elpis-stylesheet-out-"));
     try {
@@ -222,7 +222,7 @@ describe("malformed import list", () => {
       writeFileSync(join(outside, "a.css"), ".a{}\n");
       symlinkSync(join(outside, "a.css"), join(dir, "css/a.css"));
       writeFileSync(join(dir, "css/style.css"), '@import "a.css";\n');
-      expect(() => new ExpandedStylesheet(dir).current()).toThrow(/outside frontend/);
+      expect(() => new ExpandedStylesheet(dir).current()).toThrow(/outside apps/frontend/);
     } finally {
       rmSync(dir, { recursive: true, force: true });
       rmSync(outside, { recursive: true, force: true });

@@ -30,11 +30,11 @@ ARCHITECTURE.md.
 ./elpis db info | check TARGET | transfer --to TARGET | use sqlite|TARGET
 ```
 
-Manual launch (from the root: the server reads `frontend/` relative
+Manual launch (from the root: the server reads `apps/frontend/` relative
 to the current directory):
 
 ```bash
-npm ci && npm ci --prefix services/browser && npm run build               # core, tool host, browser service and frontend bundles (frontend/dist)
+npm ci && npm ci --prefix services/browser && npm run build               # core, tool host, browser service and frontend bundles (apps/frontend/dist)
 ELPIS_RACINE=$PWD node/bin/node apps/toolhost/dist/main.mjs              # MCP tool host :8765 (Office: Python worker)
 ELPIS_RACINE=$PWD APP_MODE=main LOCAL_MCP_URL=http://127.0.0.1:8765/mcp \
   node/bin/node apps/core/dist/main.mjs                                  # chat :8001
@@ -77,7 +77,7 @@ npm workspace at the root: applications in `apps/` (`apps/core`:
 main and admin; `apps/toolhost`: tool host), shared packages in
 `packages/` (`@elpis/auth`, `bac`, `commun`, `config`, `contracts`, `db`,
 `fichiers`, `http`, `mcp`, `outils-mcp`, `securite`…), interface in
-`frontend/` (workspace `@elpis/web`). The browser service
+`apps/frontend/` (workspace `@elpis/web`). The browser service
 (`services/browser/`, run only inside each sandbox) is typed with the same
 rules but keeps its own npm dependencies (`services/browser/package.json`,
 mounted in the sandboxes): sources in `services/browser/src` (one module per
@@ -115,7 +115,7 @@ into `services/browser/dist/main.mjs` by `npm run build:browser`.
 
 ## Generated files
 
-- `frontend/css/style.tailwind.css`: after adding utility classes
+- `apps/frontend/css/style.tailwind.css`: after adding utility classes
   in an SFC, a TS module or a template (`.vue`, `.ts`, `.html`,
   `.js`), run `node tools/generate_tailwind_css.mts` (Playwright required, resolved in
   `services/browser/node_modules` or `ELPIS_NODE_MODULES`). Never edit it by
@@ -124,7 +124,7 @@ into `services/browser/dist/main.mjs` by `npm run build:browser`.
   gesture, 120 KB at most each), recorded by the scenarios of the development
   branch (`tests/frontend/clips/`, see `docs/testing.md` there). After changing
   a screen a clip shows, re-record it; never add a GIF or an unrecorded video.
-- `frontend/dist/`, `apps/core/dist/`, `apps/toolhost/dist/`,
+- `apps/frontend/dist/`, `apps/core/dist/`, `apps/toolhost/dist/`,
   `services/browser/dist/`: produced by `npm run build`, never versioned.
 
 ## Conventions
@@ -203,8 +203,8 @@ enforce it, with a suppression baseline that only shrinks.
   (moderator): always compare the value (`Number(is_admin) === 1`), never
   a plain truthiness test.
 - Admin console: one page = one entry in the registry
-  `frontend/src/features/admin/registre.ts` (title, `#page` link, loaders,
-  registered blocks) and one SFC `frontend/src/components/admin/Page*.vue`; a
+  `apps/frontend/src/features/admin/registre.ts` (title, `#page` link, loaders,
+  registered blocks) and one SFC `apps/frontend/src/components/admin/Page*.vue`; a
   `config.json` field carries `data-field="config:path"` and is sent by
   `PATCH /api/admin/config` with its page's save bar.
 
@@ -225,14 +225,14 @@ enforce it, with a suppression baseline that only shrinks.
 
 **Frontend**
 
-- Vite build: `frontend/` is the `@elpis/web` workspace; `npm run build:web`
-  writes `frontend/dist/` (rerun it after any change to
-  `frontend/src`). Entries `src/entries/main.ts` (chat, editor, routines…) and
+- Vite build: `apps/frontend/` is the `@elpis/web` workspace; `npm run build:web`
+  writes `apps/frontend/dist/` (rerun it after any change to
+  `apps/frontend/src`). Entries `src/entries/main.ts` (chat, editor, routines…) and
   `admin.ts` (console), preceded by `diagnostic.ts` (error window if nothing
   is mounted), placed by `<!-- @entree … -->`, which
   `apps/core/src/web/pages.ts` replaces with the manifest's tags
   (hashed names, long cache).
-- Layout of `frontend/src/`: `platform/` (HTTP client and `ApiResult`,
+- Layout of `apps/frontend/src/`: `platform/` (HTTP client and `ApiResult`,
   NDJSON reader), `features/<domain>/` (logic and state in strict TS: auth,
   chat, editor, terminal, admin, reglages, routines, studio, images, voix,
   mascotte, skills), `components/<domain>/` (SFCs
@@ -259,7 +259,7 @@ enforce it, with a suppression baseline that only shrinks.
   Monaco (ESM and workers) and xterm are chunks loaded when the editor
   or terminal opens; Mermaid, ECharts, Chart.js and highlight.js are
   their distribution files, copied by Vite and loaded on demand
-  (`frontend/vendor.config.mts`, `src/platform/vendor.ts`).
+  (`apps/frontend/vendor.config.mts`, `src/platform/vendor.ts`).
 - Rendered HTML (Markdown, SVG, previews): always sanitized by DOMPurify; no
   `v-html` on unsanitized content.
 - Never a Tailwind class name composed at runtime (the generator would not

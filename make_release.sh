@@ -17,9 +17,9 @@
 #      toolhost/   bundle de l'hôte d'outils (apps/toolhost/dist), node-pty
 #                  compilé ici pour cette architecture, vérifié de même
 #                  (modules natifs, /health, arrêt propre)
-#      web/        frontend construit (npm run build -w @elpis/web : frontend/dist,
+#      web/        frontend construit (npm run build -w @elpis/web : apps/frontend/dist,
 #                  entrées Vite et vendor hachés, aucun CDN), installé dans
-#                  frontend/dist ; le serveur n'exécute ni npm ni Vite
+#                  apps/frontend/dist ; le serveur n'exécute ni npm ni Vite
 #      qdrant/     archive officielle de Qdrant (sha256 vérifié)
 #      sandbox/    image sandbox Docker (.tar.gz), SOURCES.txt et OFFRE-SOURCES.txt
 #                  (GPL : paquets, versions, archives sources, offre écrite) ;
@@ -369,11 +369,11 @@ info "Bundle de l'hôte d'outils ($cible : node-pty compilé sur cette machine)�
 verifier_hote "$NODE_ARBRE/bin/node" "$OUT/toolhost"
 sources_commitees "$OUT/toolhost" "hôte d'outils"
 info "Frontend (Vite : entrées chat et console)…"
-git -C "$ROOT" rev-parse --git-dir >/dev/null 2>&1 && { git -C "$ROOT" diff --quiet HEAD -- frontend package-lock.json \
-    || die "Frontend construit depuis des sources non commitées (git status frontend)."; }
+git -C "$ROOT" rev-parse --git-dir >/dev/null 2>&1 && { git -C "$ROOT" diff --quiet HEAD -- apps/frontend package-lock.json \
+    || die "Frontend construit depuis des sources non commitées (git status apps/frontend)."; }
 ( cd "$ROOT" && PATH="$NODE_ARBRE/bin:$PATH" npm run build -w @elpis/web ) || die "Construction du frontend échouée."
-[ -f "$ROOT/frontend/dist/.vite/manifest.json" ] || die "Frontend construit sans manifeste."
-cp -a "$ROOT/frontend/dist" "$OUT/web"
+[ -f "$ROOT/apps/frontend/dist/.vite/manifest.json" ] || die "Frontend construit sans manifeste."
+cp -a "$ROOT/apps/frontend/dist" "$OUT/web"
 ok "Frontend construit ($(du -sh "$OUT/web" | cut -f1))."
 
 # ── 3. Image sandbox ─────────────────────────────────────────────────────────
@@ -425,7 +425,7 @@ ok "Runtime Node.js $NODE_VERSION sans npm, npx ni corepack (empreinte ${emprein
     echo "node    : $NODE_VERSION, $(runtime_archive "$ARCH") (sans npm ; empreinte du runtime $empreinte)"
     echo "core    : $(sed -n 's/.*"empreinte": "\([0-9a-f]*\)".*/\1/p' "$OUT/core/construction.json") (empreinte des sources)"
     echo "hôte    : $(sed -n 's/.*"empreinte": "\([0-9a-f]*\)".*/\1/p' "$OUT/toolhost/construction.json") (empreinte des sources, $cible)"
-    echo "web     : $(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo '?') (frontend/dist, Vite)"
+    echo "web     : $(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo '?') (apps/frontend/dist, Vite)"
     [ -f "$OUT/browser/dist/construction.json" ] && echo "navig.  : $(sed -n 's/.*"empreinte": "\([0-9a-f]*\)".*/\1/p' "$OUT/browser/dist/construction.json") (empreinte des sources, browser/dist)"
     echo "sbom    : sbom/ (CycloneDX JSON), licences Python : wheels/LICENCES-PYTHON.txt"
     echo "sources : $([ "$WITH_SOURCES" -eq 1 ] && echo 'sandbox/sources/ (GPL)' || echo 'sandbox/SOURCES.txt et OFFRE-SOURCES.txt (offre écrite)')"

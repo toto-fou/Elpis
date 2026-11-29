@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** eslint.config.mjs — lint du TypeScript (apps/*, packages/*, services/browser) et du frontend TS (frontend/src, frontend/test, SFC). */
+/** eslint.config.mjs — lint du TypeScript (apps/*, packages/*, services/browser) et du frontend TS (apps/frontend/src, apps/frontend/test, SFC). */
 import { readdirSync, readFileSync } from "node:fs";
 
 import js from "@eslint/js";
@@ -359,7 +359,7 @@ export default defineConfig(
     rules: { "no-console": "off" },
   },
   {
-    files: [...TESTS, "frontend/test/**/*.ts"],
+    files: [...TESTS, "apps/frontend/test/**/*.ts"],
     rules: { "no-restricted-imports": ["error", { patterns: CHEMINS_TESTS }] },
   },
   /** Service navigateur : la console est son journal (service.log du bac) ; scripts d'outillage : leur sortie. */
@@ -425,7 +425,7 @@ export default defineConfig(
     },
   },
   {
-    files: ["frontend/src/**/*.{ts,vue}", "frontend/test/**/*.ts", "frontend/*.mts"],
+    files: ["apps/frontend/src/**/*.{ts,vue}", "apps/frontend/test/**/*.ts", "apps/frontend/*.mts"],
     extends: [
       js.configs.recommended,
       ...tseslint.configs.recommended,

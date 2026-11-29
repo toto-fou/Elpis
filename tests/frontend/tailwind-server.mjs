@@ -3,7 +3,7 @@
 // la feuille Tailwind précompilée couvre ce que le compilateur produisait :
 //
 //   /        → variante CDN      (compilateur JIT dans le navigateur)
-//   /statique → variante figée   (frontend/css/style.tailwind.css)
+//   /statique → variante figée   (apps/frontend/css/style.tailwind.css)
 //
 // Lancement : PERF_PORT=8940 node tests/frontend/tailwind-server.mjs
 import http from 'http';
@@ -11,7 +11,7 @@ import fs from 'fs';
 import path from 'path';
 import { appliquerEntrees } from './lib/entrees.mjs';
 
-const ROOT = decodeURIComponent(new URL('../../frontend', import.meta.url).pathname);
+const ROOT = decodeURIComponent(new URL('../../apps/frontend', import.meta.url).pathname);
 const PORT = Number(process.env.PERF_PORT || 8940);
 const MIME = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html',
                '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2',

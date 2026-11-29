@@ -1395,9 +1395,9 @@ try {
     ok('apparence : menu ouvert', await menu.isVisible().catch(() => false));
     ok('apparence : mode Système · Clair · Sombre',
        (await menu.locator('[role="radiogroup"][aria-label="Mode"] [role="radio"]').count()) === 3);
-    // Les skins ACTIVÉS du registre (frontend/css/skins/skins.json) : Kiki est
+    // Les skins ACTIVÉS du registre (apps/frontend/css/skins/skins.json) : Kiki est
     // désactivé par défaut.
-    const nActifs = JSON.parse(fs.readFileSync(new URL('../../frontend/css/skins/skins.json', import.meta.url), 'utf8'))
+    const nActifs = JSON.parse(fs.readFileSync(new URL('../../apps/frontend/css/skins/skins.json', import.meta.url), 'utf8'))
         .skins.filter((s) => s.enabled_by_default !== false).length;
     ok(`apparence : ${nActifs} thèmes proposés`, (await menu.locator('.adm-swatch').count()) === nActifs);
     await page.keyboard.press('Escape');

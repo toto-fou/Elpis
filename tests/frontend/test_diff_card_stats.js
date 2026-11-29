@@ -3,7 +3,7 @@
 //  tests/frontend/test_diff_card_stats.js
 //  Lancer : node --import tsx tests/frontend/test_diff_card_stats.js
 //
-//  Cible : frontend/src/features/chat/message/fichiers-modifies.ts — statistiques
+//  Cible : apps/frontend/src/features/chat/message/fichiers-modifies.ts — statistiques
 //  des « Fichiers modifiés » calculées hors rendu (microtâche ou fetch) et posées
 //  dans ``diffCardState``, que la carte lit ; un rendu ne calcule rien lui-même.
 // ============================================================

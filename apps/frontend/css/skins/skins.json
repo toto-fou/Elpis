@@ -1,0 +1,146 @@
+{
+  "_doc": "Skins INTÉGRÉS (registre unique, lu par apps/core/src/appearance/skins.ts et servi par GET /api/skins). Ajouter un skin intégré = une entrée ici + apps/frontend/css/skins/<id>/skin.css + un <link data-habillage> dans le modèle elpis-habillages de index.html et admin.html. Son éditeur : apps/frontend/css/skins/<id>/editeur.css, facultatif ; sans lui, éditeur classique. Les skins importés vivent dans SKINS_DIR (user_skins/). `palettes` : jeux de couleurs d'une même structure, sous la classe elpis-palette-<id> (id vide : les jetons de base). `alias` : ancien skin fusionné → skin et palette qui le remplacent.",
+  "skins": [
+    {
+      "id": "elpis",
+      "label": "Elpis",
+      "desc": "Titres serif, lumière chaude, ambiance éditoriale. Calme et lumineux.",
+      "sw": [
+        "#f3efe8",
+        "#fcfbf9",
+        "#b88a3d"
+      ],
+      "palettes": [
+        {
+          "id": "",
+          "label": "Or",
+          "desc": "Ivoire chaud et or.",
+          "sw": [
+            "#f3efe8",
+            "#fcfbf9",
+            "#b88a3d"
+          ]
+        },
+        {
+          "id": "argile",
+          "label": "Argile",
+          "desc": "Papier crème chaud et argile.",
+          "sw": [
+            "#f0eee6",
+            "#faf9f5",
+            "#d97757"
+          ]
+        }
+      ],
+      "builtin": true,
+      "enabled_by_default": true
+    },
+    {
+      "id": "",
+      "label": "Ardoise",
+      "desc": "Thème clair/sombre bleu ardoise — l'apparence classique de l'application.",
+      "sw": [
+        "#0f172a",
+        "#f8fafc",
+        "#2563eb"
+      ],
+      "builtin": true,
+      "enabled_by_default": true
+    },
+    {
+      "id": "llamacpp",
+      "label": "llama.cpp",
+      "desc": "Monochrome épuré, colonne centrée, à la manière du WebUI llama.cpp.",
+      "sw": [
+        "#fafafa",
+        "#ffffff",
+        "#171717"
+      ],
+      "builtin": true,
+      "enabled_by_default": true
+    },
+    {
+      "id": "emeraude",
+      "label": "Émeraude",
+      "desc": "Thème sombre gris/noir avec accent vert émeraude et bulles vertes.",
+      "darkBase": true,
+      "sw": [
+        "#202123",
+        "#343541",
+        "#10a37f"
+      ],
+      "builtin": true,
+      "enabled_by_default": true
+    },
+    {
+      "id": "pingouins",
+      "label": "Pingouins",
+      "desc": "Loufoque : Comic Sans, couleurs criardes, bulles penchées. Chaos assumé mais utilisable.",
+      "sw": [
+        "#2b0a3d",
+        "#fff7fc",
+        "#ff2d95"
+      ],
+      "builtin": true,
+      "enabled_by_default": true
+    },
+    {
+      "id": "alize",
+      "label": "Alizé",
+      "desc": "Une feuille posée sur un fond d'air marin : sans filets, très aéré.",
+      "sw": [
+        "#eaf1f0",
+        "#ffffff",
+        "#00676c"
+      ],
+      "builtin": true,
+      "enabled_by_default": true
+    },
+    {
+      "id": "kiki",
+      "label": "Kiki",
+      "desc": "Crème, costume noir et nœud orange ; le trio anime le mot KIKI à l'accueil.",
+      "sw": [
+        "#171311",
+        "#f4efe6",
+        "#e8711a"
+      ],
+      "brand": {
+        "name": "Kiki"
+      },
+      "mascot": "kiki",
+      "builtin": true,
+      "enabled_by_default": false
+    },
+    {
+      "id": "veilleuse",
+      "label": "Veilleuse",
+      "desc": "Le travail du soir : nuit prune, texte ivoire, une seule lumière ambre qui part du composeur.",
+      "sw": [
+        "#1a1420",
+        "#221b29",
+        "#f0a640"
+      ],
+      "builtin": true,
+      "enabled_by_default": true
+    },
+    {
+      "id": "terminal",
+      "label": "Terminal",
+      "desc": "L'assistant comme un shell : tout en chasse fixe, bleu nuit et cyan, ligne choisie en vidéo inverse.",
+      "sw": [
+        "#0f1825",
+        "#131e2d",
+        "#4fd1e8"
+      ],
+      "builtin": true,
+      "enabled_by_default": true
+    }
+  ],
+  "alias": {
+    "parchemin": {
+      "skin": "elpis",
+      "palette": "argile"
+    }
+  }
+}

@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
-/* Node test (no framework) for frontend/src/features/chat/tools/segments.ts.
+/* Node test (no framework) for apps/frontend/src/features/chat/tools/segments.ts.
  * Run: node tests/frontend/test_tool_segments.js   (exit 0 = pass)
  *
  * Couvre parseToolHistorySegments (reconstruction de la vue entrelacée
  * texte/outils depuis la tool_history OpenAI cumulative) + les helpers
  * partagés (ragCallLabel / ragResultLabel / resultIsError).             */
 const assert = require("assert");
-const M = require("../../frontend/src/features/chat/tools/segments.ts");
+const M = require("../../apps/frontend/src/features/chat/tools/segments.ts");
 
 let n = 0;
 function t(name, fn) { fn(); n++; }

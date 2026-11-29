@@ -28,7 +28,7 @@ import {
 export const CLASSE_PERSO = "elpis-skin-perso";
 export const MAX_PERSO_OCTETS = 16 * 1024;
 
-/** Jetons qu'un habillage personnel peut poser, tous pris dans `frontend/css/style.css`. */
+/** Jetons qu'un habillage personnel peut poser, tous pris dans `apps/frontend/css/style.css`. */
 export const JETONS_PERSO: readonly string[] = [
   "--app-bg",
   "--surface",

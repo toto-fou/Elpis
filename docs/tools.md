@@ -197,7 +197,7 @@ AT-SPI). Cycle: `desktop_session` → `desktop_observe` → `desktop_act` →
   `apps/core/src/charts/moteur/` reads them
   tolerantly (case, synonyms, numbers as text), builds an Apache
   ECharts option as pure JSON and returns an `!id`; rendered by
-  `frontend/src/features/chat/render/graphiques.ts` (ECharts, loaded at the first
+  `apps/frontend/src/features/chat/render/graphiques.ts` (ECharts, loaded at the first
   chart).
 - **`office`** (the host's Python worker) — Word and PowerPoint documents **in the sandbox**, seven
   tools by intent (`docx_create` / `docx_read` / `docx_edit`,
@@ -213,8 +213,8 @@ AT-SPI). Cycle: `desktop_session` → `desktop_observe` → `desktop_act` →
   `chart_*` tools: native editable ones (bars, lines, areas, pie, donut,
   radar, scatter, bubbles, histogram), `chart_table` / `chart_kpi` as a table
   or tiles, the others as an ECharts image rendered server-side
-  (`services/office/elpis_office/echarts_ssr.mts`, Node, which loads `frontend/dist/echarts-ssr.cjs`,
-  a bundle built by `frontend/build-ssr.mts` with the chat's theme and formatters)
+  (`services/office/elpis_office/echarts_ssr.mts`, Node, which loads `apps/frontend/dist/echarts-ssr.cjs`,
+  a bundle built by `apps/frontend/build-ssr.mts` with the chat's theme and formatters)
   then converted to PNG by an isolated LibreOffice (`convertBytes`, `apps/toolhost/src/office/apercu.ts`); without Node or
   LibreOffice, a data table. Images and templates: sandbox paths
   only; archive checked before opening (zip bomb), macros removed.

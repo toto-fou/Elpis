@@ -15,7 +15,7 @@
 const { t, fin, assert } = require('./lib/harnais.js');
 const { depuisBac } = require('./lib/charger.js');
 
-const { creeSegmenteur } = require('../../frontend/src/features/voice/segmenteur.ts');
+const { creeSegmenteur } = require('../../apps/frontend/src/features/voice/segmenteur.ts');
 
 /** Pousse un texte par petits fragments, comme un flux de tokens. */
 function enFlux(seg, texte, taille) {

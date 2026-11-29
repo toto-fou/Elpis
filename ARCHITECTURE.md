@@ -133,10 +133,10 @@ A chat turn, from the request to the last event:
 container (`/opt/elpis/agent`) and started on demand by the host
 (`apps/toolhost/src/files/`).
 
-### `frontend/` — the interface
+### `apps/frontend/` — the interface
 
 - npm workspace `@elpis/web` (TypeScript, Vue 3.5, Vite): `npm run build:web`
-  writes `frontend/dist/`; two entries `src/entries/main.ts` (application) and
+  writes `apps/frontend/dist/`; two entries `src/entries/main.ts` (application) and
   `admin.ts` (console), placed in `index.html` and `admin.html` by
   `<!-- @entree … -->` (manifest read by `apps/core/src/web/pages.ts`).
 - `src/platform/` (HTTP client, `ApiResult`, NDJSON reader),
@@ -145,7 +145,7 @@ container (`/opt/elpis/agent`) and started on demand by the host
   `src/components/<domain>/` (SFCs), `src/utils/`, `src/models/`; network
   contracts validated by `@elpis/contracts` (Zod). Console: registry
   `features/admin/registre.ts`, Ctrl+K index = Vite virtual module `virtual:admin-fields`
-  (built from the pages by `frontend/champs-admin.mts`, nothing committed).
+  (built from the pages by `apps/frontend/champs-admin.mts`, nothing committed).
 - Roots `src/components/root/{App,AppConsole}.vue` on `src/app/root/`
   (shared state, session, module mounting, keyboard, notifications);
   `index.html` and `admin.html` are shells. The build embeds the Vue

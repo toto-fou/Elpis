@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import zlib from 'node:zlib';
 import { demarrerCoreReel, lancerNavigateur, contexteConnecte, attendreMontage, verifications, Client, DEPOT } from '../lib/core-reel.mjs';
 
-const SKINS = JSON.parse(fs.readFileSync(`${DEPOT}/frontend/css/skins/skins.json`, 'utf8')).skins.map((s) => ({ id: s.id || '', nom: s.id || 'ardoise', sombreDeBase: !!s.darkBase, actif: s.enabled_by_default !== false }));
+const SKINS = JSON.parse(fs.readFileSync(`${DEPOT}/apps/frontend/css/skins/skins.json`, 'utf8')).skins.map((s) => ({ id: s.id || '', nom: s.id || 'ardoise', sombreDeBase: !!s.darkBase, actif: s.enabled_by_default !== false }));
 const BALAYAGE = fs.readFileSync(`${DEPOT}/tests/frontend/darkmode-sweep.js`, 'utf8');
 const RICHE = 'Voici un récapitulatif.\n\n| Colonne | Valeur |\n|---|---|\n| a | 1 |\n| b | 2 |\n\n> Une citation importante.\n\n```js\nconst somme = (a, b) => a + b;\nconsole.log(somme(1, 2));\n```\n\n```python\ndef carre(x):\n    return x * x\n```\n\nEt du `code en ligne`.';
 // Sonde de contraste : luminance WCAG, composition alpha par canvas (robuste aux couleurs oklch/color-mix des skins).

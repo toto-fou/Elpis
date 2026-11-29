@@ -6,7 +6,7 @@
  * Pourquoi
  * ========
  * Le front chargeait le « Play CDN » de Tailwind, vendorisé dans
- * ``frontend/vendor/tailwind.js``. Ce n'est pas une feuille de style : c'est un
+ * ``apps/frontend/vendor/tailwind.js``. Ce n'est pas une feuille de style : c'est un
  * COMPILATEUR CSS qui tourne dans le navigateur. Mesuré sur ce projet :
  *
  *     398 Ko téléchargés
@@ -41,7 +41,7 @@
  * =====
  *     node tools/generate_tailwind_css.mts
  *
- * Écrit ``frontend/css/style.tailwind.css``. À rejouer après avoir ajouté des
+ * Écrit ``apps/frontend/css/style.tailwind.css``. À rejouer après avoir ajouté des
  * classes utilitaires. ``tests/frontend/tailwind-verify.mjs`` prouve que la
  * feuille produite couvre bien ce que le CDN produisait.
  */
@@ -75,7 +75,7 @@ const require = createRequire(
 );
 const { chromium } = require("playwright") as PlaywrightTailwind;
 
-const OUT = path.join(ROOT, "frontend/css/style.tailwind.css");
+const OUT = path.join(ROOT, "apps/frontend/css/style.tailwind.css");
 
 // ── 1. Extraction statique des classes ─────────────────────────────────────
 
@@ -126,7 +126,7 @@ function looksUtility(t: string): boolean {
 }
 
 function extractTokens(): string[] {
-  const files = walk(path.join(ROOT, "frontend"));
+  const files = walk(path.join(ROOT, "apps", "frontend"));
   const toks = new Set<string>();
   const add = (raw: string): void => {
     // Un attribut Vue ``:class`` livre des jetons collés à leurs quotes
@@ -163,7 +163,7 @@ async function compile(tokens: string[]): Promise<string> {
   //
   // Le JIT scanne le DOM : on lui présente toutes les classes candidates, une
   // par élément, pour qu'un jeton invalide n'entraîne pas ses voisins.
-  const tmp = path.join(ROOT, "frontend", ".tw-harvest.html");
+  const tmp = path.join(ROOT, "apps", "frontend", ".tw-harvest.html");
   const html = `<!DOCTYPE html><html><head><meta charset="utf-8">
 <script src="vendor/tailwind.js"></script>
 </head><body>

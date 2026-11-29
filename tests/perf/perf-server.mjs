@@ -19,7 +19,7 @@ import { buildLongChat } from './fixtures/long_chat.mjs';
 import { buildToolsPhases, buildToolsFinal } from './fixtures/tools_reply.mjs';
 import { appliquerEntrees } from '../frontend/lib/entrees.mjs';
 
-const ROOT = decodeURIComponent(new URL('../../frontend', import.meta.url).pathname);
+const ROOT = decodeURIComponent(new URL('../../apps/frontend', import.meta.url).pathname);
 const PORT = Number(process.env.PERF_PORT || 8901);
 const MIME = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html',
                '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2',

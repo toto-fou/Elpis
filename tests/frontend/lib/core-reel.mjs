@@ -40,12 +40,12 @@ export function construireCore({ forcer = process.env.ELPIS_CORE_BUILD === '1' }
     construireFront({ forcer });
 }
 
-// Dès que frontend/ est un workspace avec un script build (lot L01), le parcours réel teste le build, pas les sources.
+// Dès que apps/frontend/ est un workspace avec un script build (lot L01), le parcours réel teste le build, pas les sources.
 export function construireFront({ forcer = false } = {}) {
-    const pj = path.join(DEPOT, 'frontend/package.json');
+    const pj = path.join(DEPOT, 'apps/frontend/package.json');
     if (!fs.existsSync(pj) || process.env.ELPIS_FRONT_BUILD === '0') return;
     const { name, scripts } = JSON.parse(fs.readFileSync(pj, 'utf8'));
-    if (!scripts || !scripts.build || (!forcer && process.env.ELPIS_FRONT_BUILD !== '1' && fs.existsSync(path.join(DEPOT, 'frontend/dist')))) return;
+    if (!scripts || !scripts.build || (!forcer && process.env.ELPIS_FRONT_BUILD !== '1' && fs.existsSync(path.join(DEPOT, 'apps/frontend/dist')))) return;
     execFileSync('npm', ['run', 'build', '-w', name], { cwd: DEPOT, stdio: 'inherit' });
 }
 

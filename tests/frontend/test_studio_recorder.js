@@ -12,9 +12,9 @@ const path = require('path');
 const assert = require('assert');
 
 Object.assign(globalThis,
-    require(path.join(__dirname, '../../frontend/src/models/scenario-model.ts')),
-    require(path.join(__dirname, '../../frontend/src/models/automation-model.ts')));
-const { creerAutomatisationStudio } = require(path.join(__dirname, '../../frontend/src/features/studio/automatisation.ts'));
+    require(path.join(__dirname, '../../apps/frontend/src/models/scenario-model.ts')),
+    require(path.join(__dirname, '../../apps/frontend/src/models/automation-model.ts')));
+const { creerAutomatisationStudio } = require(path.join(__dirname, '../../apps/frontend/src/features/studio/automatisation.ts'));
 const vue = null;
 const setupStudioAutomation = (_vue, _refs, ctx, studioMenu, studioChat) => creerAutomatisationStudio(ctx, studioMenu, studioChat);
 

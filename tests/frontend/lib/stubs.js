@@ -5,14 +5,14 @@
 //
 //  POURQUOI
 //  ========
-//  ``frontend/js/`` n'a ni ES modules ni bundler : chaque fichier est
+//  ``apps/frontend/js/`` n'a ni ES modules ni bundler : chaque fichier est
 //  une usine ``setupXxx(vue, sharedRefs, ctx)`` posée sur ``window``.
 //  Pour la tester hors navigateur il faut (a) un bac ``node:vm`` qui
 //  ressemble assez à un navigateur pour que le fichier se CHARGE, et
 //  (b) des doublures de ``ref``/``computed``/``watch`` pour l'INSTANCIER.
 //
 //  Vérifié le 2026-09-17 : avec ce bac, 43 des 44 fichiers de
-//  ``frontend/js/`` se chargent (seul ``app.js`` échoue, sur
+//  ``apps/frontend/js/`` se chargent (seul ``app.js`` échoue, sur
 //  ``createApp`` — on ne le charge jamais, ce n'est pas une usine).
 //
 //  DEUX PIÈGES QUI ONT COÛTÉ DU TEMPS

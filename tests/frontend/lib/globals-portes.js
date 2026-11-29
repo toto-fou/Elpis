@@ -2,7 +2,7 @@
 // tests/frontend/lib/globals-portes.js — modules portés en TypeScript, publiés dans le bac vm des tests sous les noms de globals d'avant la migration (chargeables par Node, sans Vue).
 "use strict";
 
-const src = (rel) => require("../../../frontend/src/" + rel);
+const src = (rel) => require("../../../apps/frontend/src/" + rel);
 
 /** Fonctions pures (ex-utils.js). */
 function globalsUtilitaires() {

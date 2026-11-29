@@ -7,7 +7,7 @@ import { join, sep } from "node:path";
 import { compresser } from "./compression";
 import type { Encodage } from "./compression";
 
-/** Main stylesheet (relative to `frontend/`): an ordered list of `@import`s of parts in the same folder. */
+/** Main stylesheet (relative to `apps/frontend/`): an ordered list of `@import`s of parts in the same folder. */
 export const MAIN_STYLESHEET = "css/style.css";
 
 /** One valid line of that list. */
@@ -36,7 +36,7 @@ export interface Snapshot {
   variants: Partial<Record<Encodage, Promise<Buffer>>>;
 }
 
-/** Expanded main stylesheet of a `frontend/` folder: rebuilt when a source changes, `version` = sha256 of the body (10 hex). */
+/** Expanded main stylesheet of a `apps/frontend/` folder: rebuilt when a source changes, `version` = sha256 of the body (10 hex). */
 export class ExpandedStylesheet {
   private snapshot: Snapshot | null = null;
   private readonly frontend: string;
@@ -60,7 +60,7 @@ export class ExpandedStylesheet {
   private read(file: string): Buffer {
     const absolute = join(this.frontend, file);
     if (!realpathSync(absolute).startsWith(this.realRoot + sep))
-      throw new Error(`${file}: outside frontend/`);
+      throw new Error(`${file}: outside apps/frontend/`);
     return readFileSync(absolute);
   }
 
@@ -100,7 +100,7 @@ export class ExpandedStylesheet {
 
 const SHARED = new Map<string, ExpandedStylesheet>();
 
-/** The one `ExpandedStylesheet` of a `frontend/` folder, shared by the static route and the pages. */
+/** The one `ExpandedStylesheet` of a `apps/frontend/` folder, shared by the static route and the pages. */
 export function expandedStylesheet(frontend: string): ExpandedStylesheet {
   let shared = SHARED.get(frontend);
   if (shared === undefined) SHARED.set(frontend, (shared = new ExpandedStylesheet(frontend)));

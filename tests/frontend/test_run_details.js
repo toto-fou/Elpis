@@ -3,7 +3,7 @@
 //  tests/frontend/test_run_details.js
 //  Lancer : node tests/frontend/test_run_details.js
 //
-//  Cibles : frontend/src/features/chat/details-run.ts — « Détails » d'une réponse
+//  Cibles : apps/frontend/src/features/chat/details-run.ts — « Détails » d'une réponse
 //  (L5.3) : ouverture sur la DERNIÈRE exécution du message (après un
 //  « Continuer », la suite), libellés et méta des événements, durées, état
 //  (ok / arrêt / erreur) qui colore l'icône, lien d'export.

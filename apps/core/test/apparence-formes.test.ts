@@ -191,11 +191,11 @@ describe("skins.enabled", () => {
 /** A fake project root holding the given built-in registries. */
 function projectWith(skins: unknown, mascottes?: unknown): () => void {
   const root = join(workDir, "projet");
-  mkdirSync(join(root, "frontend/css/skins"), { recursive: true });
-  mkdirSync(join(root, "frontend/assets/mascotte"), { recursive: true });
-  writeFileSync(join(root, "frontend/css/skins/skins.json"), JSON.stringify(skins));
+  mkdirSync(join(root, "apps/frontend/css/skins"), { recursive: true });
+  mkdirSync(join(root, "apps/frontend/assets/mascotte"), { recursive: true });
+  writeFileSync(join(root, "apps/frontend/css/skins/skins.json"), JSON.stringify(skins));
   if (mascottes !== undefined)
-    writeFileSync(join(root, "frontend/assets/mascotte/mascottes.json"), JSON.stringify(mascottes));
+    writeFileSync(join(root, "apps/frontend/assets/mascotte/mascottes.json"), JSON.stringify(mascottes));
   viderCachesSkins();
   return surchargerConfig({ PROJECT_ROOT: root });
 }

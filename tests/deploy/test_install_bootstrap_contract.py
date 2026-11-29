@@ -28,7 +28,7 @@ from fastapi.testclient import TestClient
 
 REPO = Path(__file__).resolve().parents[2]
 CADDYFILE = REPO / "deploy" / "caddy" / "Caddyfile.template"
-ADMIN_JS = REPO / "frontend" / "src" / "features" / "admin" / "config.ts"
+ADMIN_JS = REPO / "apps" / "frontend" / "src" / "features" / "admin" / "config.ts"
 
 # Chemins que la commande copiée par l'utilisateur atteint AVANT toute CA.
 SHORT_PATHS = ["/agent", "/agent.ps1"]

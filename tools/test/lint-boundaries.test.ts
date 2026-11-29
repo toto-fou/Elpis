@@ -13,7 +13,7 @@ function workspaceNames(): Set<string> {
   const dirs = ["apps", "packages"].flatMap((d) =>
     readdirSync(path.join(ROOT, d)).map((n) => path.join(ROOT, d, n)),
   );
-  dirs.push(path.join(ROOT, "frontend"));
+  dirs.push(path.join(ROOT, "apps", "frontend"));
   return new Set(
     dirs
       .map((d) => path.join(d, "package.json"))

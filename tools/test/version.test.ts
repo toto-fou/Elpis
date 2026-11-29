@@ -95,7 +95,7 @@ describe("internalProblems", () => {
   const ok = {
     "packages/a/package.json": pkg({ name: "@elpis/a" }),
     "apps/b/package.json": pkg({ name: "@elpis/b", dependencies: { "@elpis/a": "*" } }),
-    "frontend/package.json": pkg({ name: "@elpis/web" }),
+    "apps/frontend/package.json": pkg({ name: "@elpis/web" }),
     "package-lock.json": JSON.stringify({ packages: { "node_modules/@elpis/a": { link: true } } }),
   };
 

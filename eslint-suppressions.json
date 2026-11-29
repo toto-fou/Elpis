@@ -2185,32 +2185,32 @@
       "count": 1
     }
   },
-  "frontend/src/features/chat/core/chat.ts": {
+  "apps/frontend/src/features/chat/core/chat.ts": {
     "elpis/no-python-shim": {
       "count": 1
     }
   },
-  "frontend/src/features/rag/collections-chat.ts": {
+  "apps/frontend/src/features/rag/collections-chat.ts": {
     "elpis/no-silent-failure": {
       "count": 5
     }
   },
-  "frontend/src/features/rag/notice-recherche.ts": {
+  "apps/frontend/src/features/rag/notice-recherche.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "frontend/src/features/rag/visionneuse.ts": {
+  "apps/frontend/src/features/rag/visionneuse.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "frontend/src/features/studio/api.ts": {
+  "apps/frontend/src/features/studio/api.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "frontend/src/features/studio/automatisation.ts": {
+  "apps/frontend/src/features/studio/automatisation.ts": {
     "elpis/no-python-shim": {
       "count": 1
     },
@@ -2218,97 +2218,97 @@
       "count": 24
     }
   },
-  "frontend/src/features/studio/dialogue.ts": {
+  "apps/frontend/src/features/studio/dialogue.ts": {
     "elpis/no-silent-failure": {
       "count": 19
     }
   },
-  "frontend/src/features/studio/menu.ts": {
+  "apps/frontend/src/features/studio/menu.ts": {
     "elpis/no-silent-failure": {
       "count": 10
     }
   },
-  "frontend/src/features/terminal/xterm.ts": {
+  "apps/frontend/src/features/terminal/xterm.ts": {
     "elpis/no-python-shim": {
       "count": 1
     }
   },
-  "frontend/src/platform/http/resultat.ts": {
+  "apps/frontend/src/platform/http/resultat.ts": {
     "elpis/no-python-shim": {
       "count": 1
     }
   },
-  "frontend/test/automation-model.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
-  "frontend/test/build/precharge-police.test.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "frontend/test/chat/render/coloration.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "frontend/test/chat/render/contenu-markdown-enrichissement.test.ts": {
+  "apps/frontend/test/automation-model.test.ts": {
     "elpis/no-python-shim": {
       "count": 2
     }
   },
-  "frontend/test/common/recadrage-image.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "frontend/test/editor/arbre.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "frontend/test/line-diff.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "frontend/test/minimal-edit.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "frontend/test/office-model.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "frontend/test/rag/rag.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "frontend/test/rag/renvois-composant.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "frontend/test/scenario-model.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "frontend/test/settings/aide-rendu.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "frontend/test/settings/habillage.test.ts": {
+  "apps/frontend/test/build/precharge-police.test.ts": {
     "no-restricted-imports": {
       "count": 1
     }
   },
-  "frontend/test/studio/audit-indexe.test.ts": {
+  "apps/frontend/test/chat/render/coloration.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/frontend/test/chat/render/contenu-markdown-enrichissement.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/frontend/test/common/recadrage-image.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/frontend/test/editor/arbre.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/frontend/test/line-diff.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/frontend/test/minimal-edit.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/frontend/test/office-model.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/frontend/test/rag/rag.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/frontend/test/rag/renvois-composant.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/frontend/test/scenario-model.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/frontend/test/settings/aide-rendu.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/frontend/test/settings/habillage.test.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "apps/frontend/test/studio/audit-indexe.test.ts": {
     "elpis/no-python-shim": {
       "count": 2
     }

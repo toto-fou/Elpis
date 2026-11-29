@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const MANIFESTE = fileURLToPath(new URL('../../../frontend/dist/.vite/manifest.json', import.meta.url));
+const MANIFESTE = fileURLToPath(new URL('../../../apps/frontend/dist/.vite/manifest.json', import.meta.url));
 const ENTREE = /<!--\s*@entree\s+(\S+)\s*-->/g;
 
 function balises(manifeste, nom) {

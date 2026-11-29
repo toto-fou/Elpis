@@ -13,7 +13,7 @@ if (!SERVICES_DISPONIBLES) {
     process.exit(0);
 }
 
-const SKINS = JSON.parse(fs.readFileSync(`${DEPOT}/frontend/css/skins/skins.json`, 'utf8')).skins.map((s) => ({ id: s.id || '', nom: s.id || 'ardoise', actif: s.enabled_by_default !== false }));
+const SKINS = JSON.parse(fs.readFileSync(`${DEPOT}/apps/frontend/css/skins/skins.json`, 'utf8')).skins.map((s) => ({ id: s.id || '', nom: s.id || 'ardoise', actif: s.enabled_by_default !== false }));
 const CAPTURES = process.env.ELPIS_RAG_CAPTURES || '';
 const BOB = { username: 'bob', password: 'Bob-fixture-2026!' };
 const MD = 'renouvellement-certificats.md';

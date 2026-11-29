@@ -1,0 +1,20 @@
+/* SPDX-License-Identifier: MIT */
+/* apps/frontend/css/style.css — feuille principale : liste ordonnée des parties ; l'ordre des @import EST la cascade, ne pas le changer. */
+@import "tokens.css";
+@import "bridge.css";
+@import "code-blocks.css";
+@import "terminal.css";
+@import "rail.css";
+@import "charts-modals.css";
+@import "diff-errors.css";
+@import "editor-light.css";
+@import "dark-surface.css";
+@import "settings.css";
+@import "console.css";
+@import "console-metrics.css";
+@import "skills.css";
+@import "subagents.css";
+@import "toasts-tabs.css";
+@import "dark-gaps.css";
+@import "memory.css";
+@import "skin-editor.css";

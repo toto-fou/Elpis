@@ -11,7 +11,7 @@
 //   --rm no-preference|reduce (préférence de mouvement, no-preference) · --liste (affiche les gestes et sort)
 //   --profil [N] (après les passes, profil des N gestes les plus lents, 8 ; avec --filtre et --runs 0 : des gestes filtrés)
 //   --cartes DOSSIER (cartes de sources d'un build à part de l'arbre mesuré, pour nommer les fonctions du profil) :
-//     (cd ARBRE/frontend && npx vite build --sourcemap --outDir DOSSIER --emptyOutDir)
+//     (cd ARBRE/apps/frontend && npx vite build --sourcemap --outDir DOSSIER --emptyOutDir)
 //   --profil-filtre REGEX (profil des gestes dont le nom correspond, au lieu des plus lents)
 //   --garder-profils (écrit aussi les .cpuprofile bruts) · --resumer (refait résumé et tableau à partir des passes déjà écrites, sans mesurer)
 import { execSync } from "node:child_process";
@@ -79,7 +79,7 @@ const commitDe = (dossier) => {
     return {
       commit: sh("git rev-parse --short HEAD"),
       branche: sh("git rev-parse --abbrev-ref HEAD"),
-      frontModifie: sh("git status --porcelain frontend") !== "",
+      frontModifie: sh("git status --porcelain apps/frontend") !== "",
     };
   } catch {
     return null;

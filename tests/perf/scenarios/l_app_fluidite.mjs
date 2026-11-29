@@ -676,7 +676,7 @@ async function debutProfil(banc, h) {
 /** Profil de gestes nommés : même préparation que la passe, puis profil et trace pendant le geste, dépouillés avec les cartes de sources. */
 export async function profiler(banc, params, noms, { cartes = null, garderBrut = null } = {}) {
   const { cpuRate = 4, rm = "no-preference" } = params;
-  const lecteur = cartes ? lecteurCartes(cartes, path.join(banc.arbre, "frontend/dist/assets")) : null;
+  const lecteur = cartes ? lecteurCartes(cartes, path.join(banc.arbre, "apps/frontend/dist/assets")) : null;
   const sortie = [];
   // Gestes voulus : une liste de noms, ou une expression régulière sur le nom.
   const voulu = (g) => (noms instanceof RegExp ? noms.test(g.nom) : noms.includes(g.nom));

@@ -7,7 +7,7 @@ const path = require('path');
 const assert = require('assert');
 const { t, fin } = require('./lib/harnais.js');
 
-const T = require(path.join(__dirname, '../../frontend/src/features/chat/composer/templates.ts')).elpisTemplates;
+const T = require(path.join(__dirname, '../../apps/frontend/src/features/chat/composer/templates.ts')).elpisTemplates;
 const noms = (c) => T.parse(c).vars.map(v => v.name);
 
 t('variables simples, ordre de première apparition, sans doublon', () => {

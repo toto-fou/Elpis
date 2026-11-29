@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// A/B entrelacé : deux arbres (chacun avec son frontend/dist construit) servis sur deux ports, runs alternés A, B, A, B…
+// A/B entrelacé : deux arbres (chacun avec son apps/frontend/dist construit) servis sur deux ports, runs alternés A, B, A, B…
 // puis médianes par cellule. Neutralise la dérive de la machine entre deux campagnes ; lancer aussi l'ordre inverse
 // (--a et --b permutés) : le second côté d'une paire paie un biais de quelques pour cent.
 // Usage : node tests/perf/ab.mjs --a /chemin/arbreA --b /chemin/arbreB --only f_stream_tools --n 5 --label ab-x

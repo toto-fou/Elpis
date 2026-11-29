@@ -3,7 +3,7 @@
 // (2026-07-13) sans backend : « Copier le chemin » au clic droit de l'arbre,
 // persistance des onglets opt-in (editor_persist_tabs, défaut OFF), point
 // « non sauvegardé » par onglet, badge « +X » au débordement de la barre.
-// Monaco vient du build Vite (frontend/dist, chunk ES et workers, hors ligne).
+// Monaco vient du build Vite (apps/frontend/dist, chunk ES et workers, hors ligne).
 // Contrôle : GET /__persist?v=1|0 bascule editor_persist_tabs du mock.
 // Lancement : PERF_PORT=8908 node tests/frontend/editor-server.mjs
 import http from 'http';
@@ -12,7 +12,7 @@ import path from 'path';
 import { appliquerEntrees } from './lib/entrees.mjs';
 
 import * as bac from './aides-bac.mjs';
-const ROOT = decodeURIComponent(new URL('../../frontend', import.meta.url).pathname);
+const ROOT = decodeURIComponent(new URL('../../apps/frontend', import.meta.url).pathname);
 const PORT = Number(process.env.PERF_PORT || 8908);
 const MIME = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html',
                '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2',

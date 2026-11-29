@@ -17,7 +17,7 @@ import path from 'path';
 import * as bac from './aides-bac.mjs';
 import { appliquerEntrees } from './lib/entrees.mjs';
 
-const ROOT = decodeURIComponent(new URL('../../frontend', import.meta.url).pathname);
+const ROOT = decodeURIComponent(new URL('../../apps/frontend', import.meta.url).pathname);
 const PORT = Number(process.env.PORT_LAYOUTS || 8952);
 const HOTE = process.env.HOTE_LAYOUTS || '127.0.0.1';
 const MIME = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.svg': 'image/svg+xml',

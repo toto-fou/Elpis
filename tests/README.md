@@ -1,7 +1,7 @@
 # Tests d'Elpis (dépôt de développement)
 
 Ce dossier, les `test/` des applications et des paquets (`apps/*/test/`,
-`packages/*/test/`, `frontend/test/`, `services/browser/test/`)
+`packages/*/test/`, `apps/frontend/test/`, `services/browser/test/`)
 et les configurations Vitest et pytest ne sont pas publiés : le dépôt public
 reçoit l'arbre de développement sans eux (`tools/release/exclusions.txt`). Un
 contributeur externe y lance `npm ci`, `npm run typecheck`, `npm run lint` et
@@ -83,7 +83,7 @@ venv/bin/ruff check . && venv/bin/mypy         # lint et typage (pyproject.toml)
 
 ## Tests front historiques et bancs
 
-- Tests front : `frontend/test/**` (Vitest, projet `web`, import direct des
+- Tests front : `apps/frontend/test/**` (Vitest, projet `web`, import direct des
   modules TS et montage des SFC) pour tout nouveau test ; restent
   `tests/frontend/test_*.js` (CommonJS) et `*-unit.mjs` (ESM), exécutés par
   `tests/frontend/test_js_units.py` (`tests/frontend/lib/harnais.js`).

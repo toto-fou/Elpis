@@ -25,8 +25,8 @@ const RULES: readonly (readonly [RegExp, (m: RegExpExecArray) => string])[] = [
   [/^apps\/([^/]+)\/test\/[^/]+$/, (m) => m[1]!],
   [/^apps\/([^/]+)\/(?:src|test)\/([^/]+)\/.+/, (m) => `${m[1]}:${m[2]}`],
   [/^apps\/([^/]+)\//, (m) => `${m[1]}:infra`],
-  [/^frontend\/(?:src\/(?:features|components)|test)\/([^/]+)\/.+/, (m) => `web:${m[1]}`],
-  [/^frontend\//, () => "web:infra"],
+  [/^apps\/frontend\/(?:src\/(?:features|components)|test)\/([^/]+)\/.+/, (m) => `web:${m[1]}`],
+  [/^apps\/frontend\//, () => "web:infra"],
   [/^(?:elpis|install\.sh|deploy\/.*)$/, () => "installer"],
   [/^services\/([^/]+)\//, (m) => `services:${m[1]}`],
   [/^([^/]+)\//, (m) => m[1]!],
@@ -108,9 +108,9 @@ export function jsonAt(rev: string, path: string, run = git): Record<string, unk
 
 /** Workspace dependencies read at `head`, by owner name. */
 function workspaceDependencies(head: string): Record<string, string[]> {
-  const files = git("ls-tree", "-r", "--name-only", "-z", head, "--", "packages", "apps", "frontend")
+  const files = git("ls-tree", "-r", "--name-only", "-z", head, "--", "packages", "apps", "apps/frontend")
     .split("\0")
-    .filter((f) => /^(?:(?:packages|apps)\/[^/]+|frontend)\/package\.json$/.test(f));
+    .filter((f) => /^(?:(?:packages|apps)\/[^/]+|apps\/frontend)\/package\.json$/.test(f));
   const out: Record<string, string[]> = {};
   for (const f of files) {
     const p = jsonAt(head, f) ?? {};

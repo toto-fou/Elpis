@@ -40,7 +40,7 @@ OpenAI's meaning:
 
 Displayed items — `tokenBreakdown` on the server side
 (`apps/core/src/observability/usage-registre.ts`), `tokenBreakdown` on the
-front side (`frontend/src/utils/utils-purs.ts`):
+front side (`apps/frontend/src/utils/utils-purs.ts`):
 
 | Item | Meaning | Computation |
 |---|---|---|

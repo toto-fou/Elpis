@@ -40,7 +40,7 @@ function parseTargetAsRecorded(u: string): unknown {
       (_all, head: string, inner: string, tail: string) =>
         `${head}'${inner.replace(/\\u00([0-9a-f]{2})/gu, "\\x$1").replace(/[\p{C}\p{Z}]/gu, (c) => (c === " " ? c : pythonEscape(c)))}'${tail}`,
     );
-    throw new RangeError(swapped);
+    throw new RangeError(swapped, { cause: e });
   }
 }
 

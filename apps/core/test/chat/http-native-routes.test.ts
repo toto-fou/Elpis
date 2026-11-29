@@ -250,7 +250,11 @@ describe("chat write routes on the native HTTP layer", () => {
     };
     expect(await save(127)).toEqual({ status: 200, json: { ok: true } });
     expect(await save(128)).toEqual(outOfBounds);
-    expect(await save(5_000)).toEqual(outOfBounds);
+    // Past 1,000 levels the shared body reader refuses the whole body before the schema reads a field.
+    expect(await save(5_000)).toEqual({
+      status: 422,
+      json: { detail: [{ type: "too_big", loc: ["body"], msg: "hors bornes", input: null }] },
+    });
     expect((await getChat(t.base, 1, "c"))?.messages).toEqual([]);
   });
 

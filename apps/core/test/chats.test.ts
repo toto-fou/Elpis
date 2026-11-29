@@ -256,8 +256,8 @@ const CHANGED_STEPS: Readonly<Record<number, ChangedStep>> = {
     replay: () => ({ ids: ["1e+16", "18446744073709551617"] }),
   },
   109: {
-    reason: "a message nested 5,000 levels deep is out of bounds (Python stored it)",
-    outcome: [422, listOf(item(["body", "messages", 0], "hors bornes", "too_big"))],
+    reason: "a body nested 5,000 levels deep is out of bounds before any field is read (Python stored it)",
+    outcome: [422, listOf(item(["body"], "hors bornes", "too_big"))],
   },
   110: {
     reason: "the chat holds no message, step 109 stored none",

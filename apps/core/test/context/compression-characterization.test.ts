@@ -1126,7 +1126,7 @@ const EXPECTED: Record<string, unknown> = {
     [["normal"], 'compressed=true ¦ {"prompt_tokens":9}'],
     [["no usage", "usage null", "usage list"], "compressed=true ¦ {}"],
     [["not an object"], "llm_error: summariser reply: the body is not an object ¦ "],
-    [["choices=absent", "choices=null", "choices=[]"], "summary_too_short ¦ null"],
+    [["choices=absent", "choices=null", "choices=NaN", "choices=[]"], "summary_too_short ¦ null"],
     [
       [
         'choices=""',
@@ -1143,7 +1143,6 @@ const EXPECTED: Record<string, unknown> = {
       ],
       "llm_error: summariser reply: the choices are not a list ¦ ",
     ],
-    [["choices=NaN"], 'llm_error: Unexpected token \'N\', "{"choices": NaN}" is not valid JSON ¦ '],
     [
       ['choices=["c1"]', "choice not an object"],
       "llm_error: summariser reply: the choice is not an object ¦ ",
@@ -1152,12 +1151,14 @@ const EXPECTED: Record<string, unknown> = {
       [
         "message=absent",
         "message=null",
+        "message=NaN",
         "message={}",
         'message={"a": 1}',
         "content=absent",
         "content=null",
         'content=""',
         'content="c1"',
+        "content=NaN",
         "content=[]",
       ],
       "summary_too_short ¦ {}",
@@ -1178,7 +1179,6 @@ const EXPECTED: Record<string, unknown> = {
       ],
       "llm_error: summariser reply: the message is not an object ¦ ",
     ],
-    [["message=NaN"], 'llm_error: Unexpected token \'N\', ..."message": NaN}]}" is not valid JSON ¦ '],
     [
       [
         "content=0",
@@ -1195,6 +1195,5 @@ const EXPECTED: Record<string, unknown> = {
       ],
       "llm_error: summariser reply: the content is not text ¦ ",
     ],
-    [["content=NaN"], 'llm_error: Unexpected token \'N\', ..."content": NaN}}]}" is not valid JSON ¦ '],
   ],
 };

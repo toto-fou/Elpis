@@ -22,6 +22,8 @@ const CORPUS: readonly Row[] = [
   ["`Status`:\t`partial`", "partial", null],
   ["Status: \t ** \t done", "done", null],
   ["Status: _*`\tpartial", "partial", null],
+  ["Status: __done", "done", null],
+  ["Status: done__", "unknown", null],
   ["Status:", "unknown", null],
   ["Status: **\nblocked", "blocked", null],
   ["Status : done", "done", null],

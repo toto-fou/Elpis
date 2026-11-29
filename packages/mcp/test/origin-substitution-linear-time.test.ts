@@ -124,6 +124,13 @@ describe("placeholder substitution", () => {
     expect(performance.now() - start).toBeLessThanOrEqual(50);
   });
 
+  it("scans a 500,000-character unclosed text in one pass, in at most 50 ms", () => {
+    const value = "${env:" + "${env:|".repeat(71_430);
+    const start = performance.now();
+    expect(run(value)).toEqual([value, []]);
+    expect(performance.now() - start).toBeLessThanOrEqual(50);
+  });
+
   it("reads a 50,000-character argument closed at the end as one placeholder", () => {
     const value = "${env:" + "${env:".repeat(8_333) + "}";
     const [out, warnings] = run(value);

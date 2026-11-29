@@ -99,7 +99,7 @@ describe("client MCP réseau : gardé par défaut", () => {
     const e = await connecter(await personalToConfig(perso(`http://nat64.exemple.invalid:${srv.port}/mcp`)));
     expect(causes(e)).toContain("resolves_to_blocked (64:ff9b::a00:5)");
     const lit = await connecter(await personalToConfig(perso(`http://[64:ff9b::7f00:1]:${srv.port}/mcp`)));
-    expect(causes(lit)).toContain("resolves_to_blocked (64:ff9b::7f00:1)");
+    expect(causes(lit)).toContain("blocked_ip (64:ff9b::7f00:1)");
     expect(srv.requetes).toEqual([]);
   });
 

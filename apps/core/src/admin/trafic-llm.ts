@@ -63,7 +63,11 @@ export async function getLlmCall(base: Executeur, callId: number): Promise<Dict 
   const r = await base.get("SELECT * FROM llm_calls WHERE id=?", [callId]);
   if (!r) return null;
   const { request_json: requete, response_json: reponse, ...reste } = r;
-  return { ...numberColumns(reste), request: peutEtreJson(requete ?? null), response: peutEtreJson(reponse ?? null) };
+  return {
+    ...numberColumns(reste),
+    request: peutEtreJson(requete ?? null),
+    response: peutEtreJson(reponse ?? null),
+  };
 }
 
 /** `clear_llm_calls` : vide la table et rend le nombre de lignes supprimées. */

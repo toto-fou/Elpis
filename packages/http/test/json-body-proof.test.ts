@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** packages/http/test/json-body-proof.test.ts — 10,000 seeded bodies: `readJsonBody` gives the value, "absent" or the one 400, never another throw; through the app never a 500. */ import { ErreurValidation, HttpError } from "@elpis/common";
+/** packages/http/test/json-body-proof.test.ts — 10,000 seeded bodies: `readJsonBody` gives the value, "absent" or the one 400, never another throw; through the app never a 500. */ import {
+  ErreurValidation,
+  HttpError,
+} from "@elpis/common";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -121,10 +124,7 @@ function randomBody(r: Random): Buffer {
 }
 
 type Expected =
-  | { kind: "absent" }
-  | { kind: "refused" }
-  | { kind: "tooDeep" }
-  | { kind: "value"; value: unknown };
+  { kind: "absent" } | { kind: "refused" } | { kind: "tooDeep" } | { kind: "value"; value: unknown };
 
 const MAX_DEPTH = 1000;
 

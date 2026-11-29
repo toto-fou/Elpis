@@ -105,7 +105,11 @@ describe("dossiers d'écriture hors du dépôt", () => {
 
   it("a bare NaN elsewhere in config.json does not hide the write folders", () => {
     const chemin = join(dossier, "nan.json");
-    writeFileSync(chemin, '{"llm": {"temperature": NaN}, "office_preview": {"cache_dir": "/srv/o"}}', "utf-8");
+    writeFileSync(
+      chemin,
+      '{"llm": {"temperature": NaN}, "office_preview": {"cache_dir": "/srv/o"}}',
+      "utf-8",
+    );
     expect(ecritures({ env: { APP_CONFIG_PATH: chemin } })).toBe("toolhost\t/srv/o");
   });
 

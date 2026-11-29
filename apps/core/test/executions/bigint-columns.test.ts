@@ -46,7 +46,13 @@ describe("integer columns of a response", () => {
 
   it("LLM traffic rows", async () => {
     const call = { id: 5n, status: "ok", request_json: null, response_json: null };
-    const lignes = await listLlmCalls(executorOf([call]), { user_id: null, model: null, status: null, chat_id: null, limit: 0 });
+    const lignes = await listLlmCalls(executorOf([call]), {
+      user_id: null,
+      model: null,
+      status: null,
+      chat_id: null,
+      limit: 0,
+    });
     expect(lignes).toEqual([{ id: 5, status: "ok", request_json: null, response_json: null }]);
     expect(await getLlmCall(executorOf([call]), 5)).toMatchObject({ id: 5 });
   });

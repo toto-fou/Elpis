@@ -1,6 +1,15 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/providers/anthropic.ts — adaptateur natif de l'API Messages d'Anthropic : traduction OpenAI → Anthropic, flux SSE normalisé vers les mêmes rappels. */
-import { strPy, veritePy, estDict, getPy, iterExige, parseStoredJson, warnThrottled, trimEndChars } from "@elpis/common";
+import {
+  strPy,
+  veritePy,
+  estDict,
+  getPy,
+  iterExige,
+  parseStoredJson,
+  warnThrottled,
+  trimEndChars,
+} from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { journal } from "../../journal";

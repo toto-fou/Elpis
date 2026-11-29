@@ -137,14 +137,8 @@ describe("argument text of a native tool call", () => {
       [{ a: 1.5 }, decoded('{"a":1.5}')],
       ["{bad", invalidJson("not valid JSON at position 1")],
       ["{'a': 1}", invalidJson("not valid JSON at position 1")],
-      [
-        '{"a": 1,}',
-        invalidJson("not valid JSON at position 8"),
-      ],
-      [
-        '{"a": 1} trailing',
-        invalidJson("not valid JSON at position 9"),
-      ],
+      ['{"a": 1,}', invalidJson("not valid JSON at position 8")],
+      ['{"a": 1} trailing', invalidJson("not valid JSON at position 9")],
       ['\uFEFF{"a": 1}', invalidJson("not valid JSON")],
       // Changed: arguments that are neither text nor an object (no engine sends them: the readers refuse them) get the correction.
       [5, notObject("5")],

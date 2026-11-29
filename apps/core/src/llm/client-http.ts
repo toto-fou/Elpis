@@ -5,7 +5,14 @@ import * as tls from "node:tls";
 import { Agent, request } from "undici";
 import type { Dispatcher } from "undici";
 
-import { CancelledError, estErreurAnnulation, quotePy, bestEffort, parseStoredJson, trimEndChars } from "@elpis/common";
+import {
+  CancelledError,
+  estErreurAnnulation,
+  quotePy,
+  bestEffort,
+  parseStoredJson,
+  trimEndChars,
+} from "@elpis/common";
 import { config } from "@elpis/config";
 import { autoritesTls } from "@elpis/http";
 

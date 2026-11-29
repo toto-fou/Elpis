@@ -5,8 +5,7 @@ import { z } from "zod";
 
 import { parseBody, readJsonBody } from "../src/json-body";
 
-const nested = (levels: number): Buffer =>
-  Buffer.from(`${"[".repeat(levels)}${"]".repeat(levels)}`);
+const nested = (levels: number): Buffer => Buffer.from(`${"[".repeat(levels)}${"]".repeat(levels)}`);
 const req = (corpsBrut: Buffer): { corpsBrut: Buffer } => ({ corpsBrut });
 
 describe("parseBody depth net", () => {

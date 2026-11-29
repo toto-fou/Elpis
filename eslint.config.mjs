@@ -91,11 +91,14 @@ const IMPORT_DYNAMIQUE_CORE = [
 ];
 /** context/config-contexte.ts estime aussi des tokens (`estTokens`, ratio réglable de context_config.json) : avertissement des budgets au chargement, comme le Python, pas un compteur. */
 const TESTS = ["apps/*/test/**/*.ts", "packages/*/test/**/*.ts", "services/browser/test/**/*.ts"];
+/** The web app: browser code with its own block below, outside the Node rules. */
+const WEB_APP = "apps/frontend";
+const WEB_FILES = `${WEB_APP}/**`;
 
 /** Invariant 7 : clés de `config` rechargées à chaud (vivant.ts, ou affectées par la console ailleurs dans src) et lecteurs vivants de config.json, jamais lus au chargement d'un module (limite : fonction locale appelée au chargement, alias local de `config`). */
 const SOURCES = ["apps", "packages"].flatMap((d) =>
   readdirSync(new URL(`${d}/`, import.meta.url), { withFileTypes: true })
-    .filter((e) => e.isDirectory())
+    .filter((e) => e.isDirectory() && `${d}/${e.name}` !== WEB_APP)
     .flatMap((e) =>
       readdirSync(new URL(`${d}/${e.name}/src/`, import.meta.url), { recursive: true })
         .filter((f) => String(f).endsWith(".ts"))
@@ -334,9 +337,10 @@ const CHEMINS_TESTS = [
 const SCRIPTS = ["tools/*.mts", "services/office/elpis_office/*.mts"];
 
 export default defineConfig(
-  { ignores: ["**/dist/**", "**/node_modules/**", "**/*.gen.ts"] },
+  { ignores: ["**/dist/**", "**/node_modules/**", "**/*.gen.ts", `${WEB_APP}/vendor/**`] },
   {
     files: ["apps/**/*.ts", "packages/**/*.ts", "services/browser/**/*.ts", ...SCRIPTS],
+    ignores: [WEB_FILES],
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
     plugins: { elpis: PLUGIN_ELPIS },
     languageOptions: {
@@ -356,10 +360,11 @@ export default defineConfig(
   },
   {
     files: TESTS,
+    ignores: [WEB_FILES],
     rules: { "no-console": "off" },
   },
   {
-    files: [...TESTS, "apps/frontend/test/**/*.ts"],
+    files: TESTS,
     rules: { "no-restricted-imports": ["error", { patterns: CHEMINS_TESTS }] },
   },
   /** Service navigateur : la console est son journal (service.log du bac) ; scripts d'outillage : leur sortie. */
@@ -380,7 +385,7 @@ export default defineConfig(
   },
   {
     files: ["apps/**/*.ts", "packages/**/*.ts"],
-    ignores: [COMPTEUR, PROFILS, RATIO, ...TESTS],
+    ignores: [COMPTEUR, PROFILS, RATIO, ...TESTS, WEB_FILES],
     rules: { "no-restricted-syntax": ["error", ...requeteJetons, ...ratioJetons] },
   },
   {
@@ -389,11 +394,13 @@ export default defineConfig(
   },
   {
     files: ["apps/*/src/**/*.ts", "packages/*/src/**/*.ts"],
+    ignores: [WEB_FILES],
     plugins: { elpis: PLUGIN_ELPIS },
     rules: { "elpis/reglages-vifs": "error" },
   },
   {
     files: ["apps/*/src/**/*.ts", "packages/*/src/**/*.ts"],
+    ignores: [WEB_FILES],
     rules: { "no-restricted-imports": ["error", { patterns: CHEMINS_PRODUCTION }] },
   },
   { files: [RATIO], rules: { "no-restricted-syntax": ["error", ...requeteJetons] } },
@@ -425,7 +432,7 @@ export default defineConfig(
     },
   },
   {
-    files: ["apps/frontend/src/**/*.{ts,vue}", "apps/frontend/test/**/*.ts", "apps/frontend/*.mts"],
+    files: [`${WEB_APP}/src/**/*.{ts,vue}`, `${WEB_APP}/test/**/*.ts`, `${WEB_APP}/*.mts`],
     extends: [
       js.configs.recommended,
       ...tseslint.configs.recommended,
@@ -463,6 +470,7 @@ export default defineConfig(
   {
     files: ["apps/*/src/**/*.ts", "packages/*/src/**/*.ts"],
     ignores: [
+      WEB_FILES,
       "apps/core/src/familles/bureau.ts",
       "apps/toolhost/src/mcp/desktop.ts",
       "apps/core/src/rag/**",

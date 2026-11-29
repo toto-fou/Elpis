@@ -22,7 +22,7 @@ npm ci          # Node ≥ 24 (.nvmrc): TypeScript development tools
 |---|---|
 | an HTTP route of the core | its `routes*.ts` in its feature folder of `apps/core/src/` (mounting: `apps/core/src/modules.ts`); tool host routes: `apps/toolhost/src/` |
 | the agent loop | `apps/core/src/loop/` (orchestrator, LLM turn, tool execution) |
-| the flow of a chat turn | `apps/core/src/chat/routes.ts`, `chat-controle.ts` and `apps/core/src/turn/` (admission, execution, recording, NDJSON) |
+| the flow of a chat turn | `apps/core/src/chat/routes.ts`, `routes-controle.ts` and `apps/core/src/turn/` (admission, execution, recording, NDJSON) |
 | the context, the scheduling | `apps/core/src/context/`, `apps/core/src/llm/scheduler/` |
 | an agent tool | native family: `apps/toolhost/src/mcp/` (+ `packages/mcp-tools`); Office family: `apps/toolhost/src/mcp/office/` (host, files and conversions) and the Python engine `services/office/elpis_office/` |
 | an operation on a sandbox's files | host side: `packages/sandbox`, `apps/toolhost/src/files/`; inside the container: the agent `services/sandbox-agent/server.py` (`/v1` API); never direct host access |

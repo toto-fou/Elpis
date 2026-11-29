@@ -25,8 +25,7 @@ automatic rewriting of `localhost` for a remote client).
 # Core processes
 
 The TypeScript core runs as **one process per mode** (`apps/core/dist/main.mjs`:
-`APP_MODE=main` on 8001, `APP_MODE=admin` on 8002), without workers: the
-Gunicorn configs and `uvicorn_worker.py` were removed along with the core's Python.
+`APP_MODE=main` on 8001, `APP_MODE=admin` on 8002), without workers.
 `SIGTERM`, `SIGINT` and `SIGHUP` trigger a graceful shutdown (generations in
 progress up to 300 s); after a `SIGHUP`, the process exits with 75 to be
 restarted by `./elpis` or systemd. The listening address follows the rule in [Listening](startup.md#listening-securitylisten)

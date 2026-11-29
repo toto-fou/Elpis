@@ -31,8 +31,9 @@ bundle's sources, listed in `apps/core/dist/construction.json`. Before a
 restart, `./elpis restart` and `./elpis doctor` show the migrations that
 startup will apply.
 
-`upgrade` redoes neither the apt packages, nor the browser service's
-dependencies, nor the systemd units: when the release notes
+`upgrade` redoes neither the apt packages nor the systemd units (it does
+reinstall the browser service's modules and its Chromium shell when they
+changed, which needs the network): when the release notes
 ([CHANGELOG.md](../../CHANGELOG.md)) ask for it, run
 `./install.sh --yes --service` again (below).
 
@@ -99,6 +100,33 @@ Two settings change meaning when moving to 0.1.0:
   `ELPIS_CLI=python` no longer have any effect; `./elpis doctor` reports those
   that remain in `.env`, to be removed. The complete return to the Python
   version goes through the `python-final` tag (below).
+
+**Upgrading from 0.2.0 (new folder layout).** The interface is built into
+`apps/frontend/dist/`, the shipped prompts and skills are `apps/core/systems/`
+and `apps/core/skills/` (read-only: the services no longer write there), the
+browser service, the Office engine and the sandbox agent are in `services/`.
+What the application writes is under `user_db/`: the instance skill library in
+`user_db/global_skills/` (with the `learned/` drafts) and the prompts edited in
+the console in `user_db/systems/`; both are in the backups. After `./elpis
+upgrade`:
+
+- Run `./elpis doctor` again: the one that ends the first upgrade still runs
+  from the previous script and can report the old paths.
+- Run `sudo ./elpis service install`: it moves the administrators' skills and
+  the `learned/` drafts of the old `skills/` folder into `user_db/global_skills/`
+  and copies the prompts edited in an earlier version (a changed file of
+  `apps/core/systems/`, or a file left in `system_prompts/`) into
+  `user_db/systems/`. Nothing is overwritten; what is left is reported.
+- The old folders `frontend/`, `skills/`, `system_prompts/`, `browser-service/`,
+  `office/` and `sandbox-agent/` now only hold files git does not track
+  (build output, `node_modules/`, `__pycache__/`, drafts, saved browser states
+  with session cookies) and are no longer read: delete them by hand.
+- The shipped skills were renamed (`appearance`, `create-a-skill`,
+  `create-a-routine`, `create-an-agent`); the old names are not read any more.
+  Check the skills attached to routines and the skills saved under an old name.
+- The optional AGPL extras (PyMuPDF, pdf2docx in the `venv/`) are gone;
+  `./elpis upgrade` no longer updates them, and an administrator may remove
+  them with `venv/bin/pip uninstall PyMuPDF pdf2docx`.
 
 **MariaDB/MySQL is no longer supported** (SQLite and PostgreSQL remain). An
 instance still on this engine moves off it **before** the upgrade, with the

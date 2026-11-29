@@ -1,7 +1,7 @@
 # API rules the contracts do not say
 
 The routes, their bodies and their answers are the Zod contracts in
-`packages/contracts/src/rest/*` (one file per area, registry in `registre.ts`); the
+`packages/contracts/src/rest/*` (one file per area, the routes of each domain listed in `rest/routes/`, assembled by `registre.ts`); the
 NDJSON stream events are `packages/contracts/src/stream-events.gen.ts`; the order of
 events of a turn is [apps/core/src/turn/README.md](../apps/core/src/turn/README.md).
 This page keeps only the behaviours a reader of the contracts could not guess.
@@ -13,6 +13,23 @@ CSRF, sessions and security headers: [Cross-cutting security](architecture.md#cr
   `/api/public-config`, `/api/health`, the CLI distribution routes
   (public, LAN use) and `/api/webhooks/*` (authenticated by secret).
 - The frontend manages the cookie automatically (`credentials: include`).
+
+## Errors
+
+- A body that cannot be read as JSON (invalid JSON, `NaN`, `Infinity`, not
+  UTF-8) answers `400` with `{"detail": "Corps JSON invalide."}`, on every
+  route: no route reads it as an empty body any more.
+- A field of the wrong type or missing, or a body that is not an object,
+  answers `422` with `{"detail": [{"type", "loc", "msg", "input"}]}`; the
+  message is in French, `loc` names the field, the value sent is never echoed
+  (`input` is `null`). Nothing is converted silently (`"oui"`, `1` for true,
+  `" LAN "`).
+- Numbers in a path or query parameter are plain ASCII digits (`+5`, `5.0`,
+  `1_000` are refused).
+- An unknown address, or one with a trailing slash, answers `404`: there is no
+  `405` and no `307` redirect.
+- Some areas keep their own error shape, such as the vault and RAG routes
+  (`{detail, code}`).
 
 ## Authentication
 
@@ -228,7 +245,7 @@ Accepted formats: pdf, docx, pptx, xlsx, html, md, txt, csv, json, yaml.
 ## Administration
 
 > All these endpoints require `is_admin`. Served exclusively by the admin
-> process except with `APP_MODE=full`.
+> process.
 
 - The Prometheus export takes an admin session **or** the scrape token; usage series are
   exported over **three windows** (`window="1d|7d|30d"`): a collector cannot reconstruct

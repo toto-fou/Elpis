@@ -25,6 +25,7 @@ export interface BlocRendu {
 }
 
 export interface MessageMarkdown {
+  role?: string;
   content?: string | null;
   displayContent?: string | null;
   isStreaming?: boolean;
@@ -69,10 +70,12 @@ const liste = computed(() => {
 const caretSeul = computed(
   () => !!props.msg.isStreaming && !!props.msg.content && !actif.value && !vue.value.blocs?.length,
 );
+// The user's text is shown as typed: its HTML is never interpreted.
+const literalHtml = computed(() => props.msg.role === "user");
 const html = computed(() =>
   props.recherche
-    ? moteur.renderMarkdownHighlight(texte.value, props.recherche)
-    : moteur.renderMarkdown(texte.value),
+    ? moteur.renderMarkdownHighlight(texte.value, props.recherche, literalHtml.value)
+    : moteur.renderMarkdown(texte.value, literalHtml.value),
 );
 const racine = useTemplateRef<HTMLElement>("racine");
 const racineFlux = useTemplateRef<HTMLElement>("racineFlux");

@@ -56,6 +56,24 @@ const QUEUE_CARET = 4096;
 const MORCEAUX_MAX = 200;
 const MORCEAU_MIN = 2000;
 
+/** Turns every raw HTML token (block or inline, at any depth) into plain text, escaped by the text renderer. */
+function escapeRawHtml(node: unknown): void {
+  if (Array.isArray(node)) {
+    for (const n of node) escapeRawHtml(n);
+    return;
+  }
+  if (!node || typeof node !== "object") return;
+  const token = node as Record<string, unknown>;
+  if (token["type"] === "html") {
+    token["type"] = "text";
+    token["text"] = typeof token["raw"] === "string" ? token["raw"] : "";
+    token["escaped"] = false;
+    delete token["tokens"];
+    return;
+  }
+  for (const v of Object.values(token)) if (v && typeof v === "object") escapeRawHtml(v);
+}
+
 function ouvreFence(md: string): boolean {
   return OUVRE_FENCE.test(md);
 }
@@ -137,8 +155,13 @@ export function configurerAnalyseur(analyseur: Analyseur, purifier: (html: unkno
 }
 
 export interface MoteurMarkdown {
-  renderMarkdown(text: string | null | undefined): string;
-  renderMarkdownHighlight(text: string | null | undefined, query: string | null | undefined): string;
+  /** `literalHtml`: raw HTML of the text is shown as text (user messages), never interpreted. */
+  renderMarkdown(text: string | null | undefined, literalHtml?: boolean): string;
+  renderMarkdownHighlight(
+    text: string | null | undefined,
+    query: string | null | undefined,
+    literalHtml?: boolean,
+  ): string;
   /** Surligne la requête dans un HTML déjà rendu (blocs d'un message qui a gardé ses blocs). */
   surlignerHtml(html: string, query: string | null | undefined): string;
   renderStreamingActive(md: string, liens?: Liens): string;
@@ -188,6 +211,7 @@ function creerLru(max: number): Lru {
 /** Moteur unique de la page : ses caches (messages entiers, blocs par source) sont partagés par le legacy et les composants. */
 export function creerMoteurMarkdown(dep: DependancesMoteur): MoteurMarkdown {
   const messages = creerLru(CACHE_MAX);
+  const literalMessages = creerLru(CACHE_MAX);
   const blocsCache = creerLru(CACHE_BLOCS_MAX);
   const morceaux = creerLru(MORCEAUX_MAX);
   let memoSrc = "";
@@ -198,6 +222,14 @@ export function creerMoteurMarkdown(dep: DependancesMoteur): MoteurMarkdown {
     if (!a) return null;
     const html = a.parse(md);
     return typeof html === "string" ? habillerBlocsCode(html) : null;
+  }
+
+  function analyseLiteral(md: string): string | null {
+    const a = dep.analyseur;
+    if (!a) return null;
+    const jetons = new a.Lexer().lex(md);
+    escapeRawHtml(jetons);
+    return rendreJetons(jetons);
   }
 
   // Parseur de marked appelé seul : le crochet de purification ne s'exécute pas, la purification est donc explicite.
@@ -225,15 +257,16 @@ export function creerMoteurMarkdown(dep: DependancesMoteur): MoteurMarkdown {
     return rendreJetons(lx.lex(texte));
   }
 
-  function renderMarkdown(text: string | null | undefined): string {
+  function renderMarkdown(text: string | null | undefined, literalHtml = false): string {
     if (!text) return "";
-    const deja = messages.lire(text);
+    const cache = literalHtml ? literalMessages : messages;
+    const deja = cache.lire(text);
     if (deja !== undefined) return deja;
     try {
       const fichiers = Array.from(text.matchAll(FICHIER), (m) => m[1] ?? "");
       // Blancs de fin gardés comme dans le flux : le dernier saut de ligne décide de la dernière ligne.
       const propre = preparerTexte(text.replace(FICHIER, ""));
-      let html = analyser(propre) ?? escapeHtml(propre);
+      let html = (literalHtml ? analyseLiteral(propre) : analyser(propre)) ?? escapeHtml(propre);
       if (fichiers.length > 0) {
         let tete = '<div class="flex flex-wrap gap-2 mb-3">';
         for (const f of fichiers) {
@@ -244,7 +277,7 @@ export function creerMoteurMarkdown(dep: DependancesMoteur): MoteurMarkdown {
         }
         html = tete + "</div>" + html;
       }
-      return messages.ecrire(text, html);
+      return cache.ecrire(text, html);
     } catch (err) {
       journal.warnThrottled("markdown", "[chat] markdown render failed, text escaped", err);
       return escapeHtml(text);
@@ -293,8 +326,9 @@ export function creerMoteurMarkdown(dep: DependancesMoteur): MoteurMarkdown {
   function renderMarkdownHighlight(
     text: string | null | undefined,
     query: string | null | undefined,
+    literalHtml = false,
   ): string {
-    return surlignerHtml(renderMarkdown(text), query);
+    return surlignerHtml(renderMarkdown(text, literalHtml), query);
   }
 
   function echapperCorpsFence(corps: string): string {
@@ -404,6 +438,7 @@ export function creerMoteurMarkdown(dep: DependancesMoteur): MoteurMarkdown {
     injecterCaret,
     clearMarkdownCache: () => {
       messages.vider();
+      literalMessages.vider();
       blocsCache.vider();
       morceaux.vider();
       direct = null;

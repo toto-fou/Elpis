@@ -14,8 +14,8 @@ transmettre() {
     interrompu=1
     [ "$1" = HUP ] || arret=1
     [ -n "$fils" ] || return 0
-    if [ "$1" = HUP ]; then kill -s HUP "$fils" 2>/dev/null || true; return 0; fi
-    kill -s "$1" -- "-$fils" 2>/dev/null || kill -s "$1" "$fils" 2>/dev/null || true
+    if [ "$1" = HUP ]; then kill -s HUP "$fils" 2>/dev/null || true; return 0; fi  # child already gone is fine
+    kill -s "$1" -- "-$fils" 2>/dev/null || kill -s "$1" "$fils" 2>/dev/null || true  # child already gone is fine
 }
 trap 'transmettre TERM' TERM
 trap 'transmettre INT' INT
@@ -40,8 +40,8 @@ while [ "$arret" -eq 0 ]; do
     [ "$rc" -eq "$CODE_REDEMARRAGE" ] && [ "$arret" -eq 0 ] || break
     echo "[relance] $(date '+%F %T') le core demande son redémarrage (code $rc) : relance dans ${PAUSE_RELANCE} s" >&2
     sleep "$PAUSE_RELANCE" & pause=$!
-    wait "$pause" 2>/dev/null || true
-    kill "$pause" 2>/dev/null || true
+    wait "$pause" 2>/dev/null || true  # a signal interrupts the wait: exit status is irrelevant
+    kill "$pause" 2>/dev/null || true  # sleep already finished is fine
 done
 [ "$arret" -eq 1 ] && [ "$rc" -eq "$CODE_REDEMARRAGE" ] && rc=0
 echo "[relance] $(date '+%F %T') le core s'est arrêté (code $rc, arrêt demandé : $arret) : pas de relance" >&2

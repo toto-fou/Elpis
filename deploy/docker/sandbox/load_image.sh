@@ -24,7 +24,7 @@ cd "$(dirname "$0")"
 # ─── 1. Résoudre l'archive ───────────────────────────────────────────
 TAR="${1:-}"
 if [[ -z "$TAR" ]]; then
-    TAR=$(ls -1t elpis-sandbox-*.tar.gz 2>/dev/null | head -1 || true)
+    TAR=$(ls -1t elpis-sandbox-*.tar.gz 2>/dev/null | head -1 || true)  # no archive: reported on the next line
     [[ -n "$TAR" ]] || { echo "✗ Aucune archive elpis-sandbox-*.tar.gz dans $(pwd)" >&2; exit 1; }
     echo "ℹ Archive auto-détectée : $TAR"
 fi

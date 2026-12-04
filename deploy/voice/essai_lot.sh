@@ -90,7 +90,7 @@ PY
 
 TEXTE="$(curl -s -m 180 -F file=@/tmp/pour_whisper.wav -F response_format=verbose_json \
               -F language=fr http://127.0.0.1:8090/inference \
-         | python3 -c "import json,sys; print(json.load(sys.stdin).get(\"text\",\"\").strip())" 2>/dev/null)"
+         | python3 -c "import json,sys; print(json.load(sys.stdin).get(\"text\",\"\").strip())" 2>/dev/null)"  # invalid JSON: empty text, reported just below
 echo "    dit       : $PHRASE"
 echo "    transcrit : $TEXTE"
 [ -n "$TEXTE" ] || { echo "    la reconnaissance n a rien rendu" >&2; exit 1; }

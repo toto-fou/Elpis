@@ -53,7 +53,7 @@ for nom in "${VOIX[@]}"; do
     mv "$VOIX_DIR/$nom.onnx.json.part" "$VOIX_DIR/$nom.onnx.json"
 done
 
-id -u elpis >/dev/null 2>&1 && chown -R elpis:elpis "$VOIX_DIR" || true
+if id -u elpis >/dev/null 2>&1; then chown -R elpis:elpis "$VOIX_DIR" || echo "[warn] chown des voix en échec : droits à vérifier." >&2; fi
 echo
 echo "Voix dans $VOIX_DIR :"
 ls -1 "$VOIX_DIR"/*.onnx 2>/dev/null | xargs -r -n1 basename

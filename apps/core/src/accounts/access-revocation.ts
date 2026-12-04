@@ -8,11 +8,11 @@ import { auditerRequete } from "../audit-log/auditer";
 import type { Journal } from "../journal";
 
 /** Action whose access revocation did not complete, as written in the audit row. */
-export type RevocationTrigger =
+type RevocationTrigger =
   "password_change" | "password_reset" | "suspend" | "access_revoke" | "session_revoke" | "identity_unlink";
 
 /** Account whose access is not fully revoked: tool tokens revoked (`null` when unknown) and the cause. */
-export interface RevocationFailure {
+interface RevocationFailure {
   readonly userId: number;
   readonly tokens: number | null;
   readonly cause?: unknown;

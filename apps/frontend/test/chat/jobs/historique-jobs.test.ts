@@ -9,11 +9,7 @@ import {
   creerHistoriqueChat,
   DELAI_TACHES_MS,
 } from "../../../src/features/chat/history/historique";
-import type {
-  DepsHistorique,
-  Message,
-  RefsHistorique,
-} from "../../../src/features/chat/history/historique";
+import type { DepsHistorique, Message, RefsHistorique } from "../../../src/features/chat/history/historique";
 import { json, REVEIL } from "./outils-jobs";
 
 const analyse = (c: unknown): { files?: unknown; displayContent?: unknown } => ({ displayContent: c });

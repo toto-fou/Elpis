@@ -8,13 +8,7 @@ import { accesCollection } from "./acces";
 import type { RoleRag } from "./acces";
 import type { DependancesEtatRag } from "./etat";
 import { clientQdrant } from "./qdrant";
-import {
-  avecErreursRag,
-  ErreurRouteRag,
-  exigerDroit,
-  idCollection,
-  MESSAGE_LECTURE_SEULE,
-} from "./http";
+import { avecErreursRag, ErreurRouteRag, exigerDroit, idCollection, MESSAGE_LECTURE_SEULE } from "./http";
 import { serviceIndexationRag } from "./service";
 import type { ServiceIndexationRag } from "./service";
 import { lireCollection } from "./travaux";

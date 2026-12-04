@@ -360,7 +360,10 @@ describe.skipIf(!PYTHON)("socket piégé, faux agent, relance", () => {
         () => s.destroy(),
       );
     });
-    await Promise.race([sortie, new Promise((_, rej) => setTimeout(() => rej(new Error("agent encore en vie")), 10_000))]);
+    await Promise.race([
+      sortie,
+      new Promise((_, rej) => setTimeout(() => rej(new Error("agent encore en vie")), 10_000)),
+    ]);
   }, 30_000);
 
   it("agent mort (socket orphelin) : relancé", async () => {

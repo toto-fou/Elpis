@@ -3,7 +3,12 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { definirFabriqueAgent, reglagesBac, resetImageLoadState, resetUserSandboxCache } from "@elpis/sandbox";
+import {
+  definirFabriqueAgent,
+  reglagesBac,
+  resetImageLoadState,
+  resetUserSandboxCache,
+} from "@elpis/sandbox";
 import type { AgentBac, ArchiveAgent, ArchiveCounts, ArchiveFrame } from "@elpis/sandbox";
 import { creerFauxDocker } from "@elpis/sandbox/test";
 import type { FauxDocker } from "@elpis/sandbox/test";

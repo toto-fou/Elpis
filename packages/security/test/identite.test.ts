@@ -376,13 +376,18 @@ describe("empty service token", () => {
     );
     for (const key of ["", null, undefined]) {
       expect(verify(envelopeMacedWith("", identity), key), String(key)).toBeNull();
-      expect(verifyClaims(envelopeMacedWith("", claims), key, { aud: DELEGATION_AUDIENCE }), String(key)).toBeNull();
+      expect(
+        verifyClaims(envelopeMacedWith("", claims), key, { aud: DELEGATION_AUDIENCE }),
+        String(key),
+      ).toBeNull();
     }
   });
 
   it("signing with an empty key is refused", () => {
     expect(() => sign(creerIdentite({ user_id: 7, username: "hugo" }), "")).toThrow(MissingServiceTokenError);
-    expect(() => signClaims({ sub: "alice" }, "", { aud: DELEGATION_AUDIENCE })).toThrow(MissingServiceTokenError);
+    expect(() => signClaims({ sub: "alice" }, "", { aud: DELEGATION_AUDIENCE })).toThrow(
+      MissingServiceTokenError,
+    );
   });
 });
 

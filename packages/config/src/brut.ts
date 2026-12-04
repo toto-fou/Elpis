@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: MIT
 /** packages/config/src/brut.ts — raw config.json (location, tolerant read) and the paths of config.py. */
-import { readFileSync, writeSync } from "node:fs";
+import { readFileSync, statSync, writeSync } from "node:fs";
 
 import {
   bestEffort,
-  ErreurDecodage,
   UnresolvablePathError,
   estDict,
   isErrno,
@@ -14,6 +13,7 @@ import {
   pyJsonLoads,
   pyParent,
   pyPath,
+  realpathLenient,
   realpathPy,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
@@ -39,9 +39,13 @@ export function ecrireTout(fd: number, donnees: Buffer): void {
 
 /** Failures a config read may legitimately hit: filesystem errors, undecodable or invalid files. */
 export function isExpectedReadError(e: unknown): boolean {
-  if (e instanceof ErreurDecodage || e instanceof UnresolvablePathError || e instanceof SyntaxError)
-    return true;
+  if (isDecodeError(e) || e instanceof UnresolvablePathError || e instanceof SyntaxError) return true;
   return estErreurSysteme(e);
+}
+
+/** Refusal of `STRICT_UTF8`: the bytes are not UTF-8. */
+export function isDecodeError(e: unknown): boolean {
+  return isErrno(e, "ERR_ENCODING_INVALID_ENCODED_DATA");
 }
 
 /** A missing file or folder: the normal "nothing there yet", traced at debug only. */
@@ -69,32 +73,24 @@ export function withFallback<T>(
   return done ? (value as T) : fallback;
 }
 
-/** `_resolve_rel` : absolu gardé tel quel (normalisé, `..` compris), relatif résolu sous la racine. */
+/** Empty: itself; absolute: as written without its empty and `.` segments (`..` kept, the file system applies it after links), the spelling the config vectors pin; relative: resolved physically under `racine`. */
 export function resolveRel(p: string, racine: string): string {
   if (!p) return p;
-  const chemin = pyPath(p);
-  return chemin.startsWith("/") ? chemin : realpathPy(pyJoin(racine, chemin));
+  if (!p.startsWith("/")) return realpathLenient(`${racine}/${p}`);
+  return `/${p
+    .split("/")
+    .filter((s) => s !== "" && s !== ".")
+    .join("/")}`;
 }
 
-/** `_resolve_path` : `Path.resolve()` de `p` (ou du défaut), relatif à la racine. */
+/** `p` (or `defaut` when empty) resolved physically, relative to `racine` (joined as written: `..` applies after links). */
 export function resolvePath(p: string, defaut: string, racine: string): string {
-  const chemin = pyPath(p || defaut);
-  return realpathPy(chemin.startsWith("/") ? chemin : pyJoin(racine, chemin));
+  const chemin = p || defaut;
+  return realpathLenient(chemin.startsWith("/") ? chemin : `${racine}/${chemin}`);
 }
 
-const DECODEUR_UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
-
-/** `open(chemin, encoding="utf-8").read()` : UTF-8 strict (`ErreurDecodage` sur un octet invalide), BOM gardé, fins de ligne universelles. */
-export function lireTextePy(chemin: string): string {
-  const octets = readFileSync(chemin);
-  let texte: string;
-  try {
-    texte = DECODEUR_UTF8.decode(octets);
-  } catch {
-    throw new ErreurDecodage(`'utf-8' codec can't decode ${chemin}: invalid UTF-8`);
-  }
-  return texte.replace(/\r\n?/g, "\n");
-}
+/** Strict UTF-8 of the config files: an invalid byte throws (`isDecodeError`), a BOM is kept. */
+export const STRICT_UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
 const FINS_DE_LIGNE_PY: ReadonlySet<number> = new Set([
   0x0a, 0x0b, 0x0c, 0x0d, 0x1c, 0x1d, 0x1e, 0x85, 0x2028, 0x2029,
@@ -112,13 +108,13 @@ export function parseJsonPy(texte: string): unknown {
   return pyJsonLoads(texte, { mode: "natif" });
 }
 
-/** `_read_json_file` : `{}` si le fichier manque, est illisible, n'est pas du JSON ou pas un objet ; un stat refusé lève. */
+/** `{}` when the file is missing, unreadable, not JSON or not an object; a refused stat or a link loop throws. */
 export function readJsonFile(chemin: string): Dict {
-  if (!existePy(chemin)) return {};
+  if (statSync(chemin, { throwIfNoEntry: false }) === undefined) return {};
   return withFallback(
     "[config] read json file",
     () => {
-      const donnees = parseJsonNonFinite(lireTextePy(chemin));
+      const donnees = parseJsonNonFinite(STRICT_UTF8.decode(readFileSync(chemin)));
       return estDict(donnees) ? donnees : {};
     },
     {},
@@ -126,10 +122,9 @@ export function readJsonFile(chemin: string): Dict {
   );
 }
 
-/** `APP_CONFIG_PATH` > `<racine>/config.json`. */
+/** `APP_CONFIG_PATH` > `<racine>/config.json`, links followed. */
 export function resolveConfigJsonPath(env: Env, racine: string): string {
-  const explicite = env["APP_CONFIG_PATH"];
-  return realpathPy(explicite || pyJoin(racine, "config.json"));
+  return realpathLenient(env["APP_CONFIG_PATH"] || `${racine}/config.json`);
 }
 
 /** Gèle un objet et tout ce qu'il contient (une vue partagée ne doit pas pouvoir être modifiée). */

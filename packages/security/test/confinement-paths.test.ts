@@ -89,14 +89,9 @@ describe("lexicalRel: base, target, options → outcome", () => {
     ["{T}/absent/work", "{T}/absent/work/a", {}, "rel:a"],
     ["{T}/absent/work", `${W}/a`, {}, 'SandboxPathError: path outside the sandbox root: "{T}/sb/u/work/a"'],
     ["/x\0", "a", {}, "rel:a"],
-    ["/x\0", "/y", {}, "UnresolvablePathError: lstat: embedded null character in path"],
+    ["/x\0", "/y", {}, "UnresolvablePathError: path contains a NUL character"],
     ["/\ud800", "a", {}, "rel:a"],
-    [
-      "/\ud800",
-      "/\ud800/a",
-      {},
-      "UnresolvablePathError: 'utf-8' codec can't encode character '\\ud800' in position 1: surrogates not allowed",
-    ],
+    ["/\ud800", "/\ud800/a", {}, "UnresolvablePathError: path contains a lone surrogate"],
     ["/", "/etc/passwd", {}, 'SandboxPathError: path outside the sandbox root: "/etc/passwd"'],
     ["/", "//etc", {}, "rel:etc"],
   ];

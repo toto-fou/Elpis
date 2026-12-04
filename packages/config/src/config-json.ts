@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: MIT
 /** packages/config/src/config-json.ts — lire-modifier-écrire de config.json sous `config.json.lock` (elpis.verrou.v1.1), relecture sur disque. */
+import { readFileSync, statSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
-import { estDict, estErreurValeur, existePy, lireTextePy } from "@elpis/common";
+import { estDict } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { avecVerrou, cheminVerrou } from "@elpis/locks";
 
+import { isDecodeError, STRICT_UTF8 } from "./brut";
 import { config } from "./instance";
 import { writeConfigJson } from "./vivant";
 
@@ -29,8 +31,8 @@ export async function mettreAJourConfigJson(
   await sousVerrouConfigJson(() => {
     const chemin = config.CONFIG_JSON_PATH;
     let disque: unknown = {};
-    if (existePy(chemin)) {
-      const texte = lireTextePy(chemin) || "{}";
+    if (statSync(chemin, { throwIfNoEntry: false }) !== undefined) {
+      const texte = STRICT_UTF8.decode(readFileSync(chemin)) || "{}";
       try {
         disque = JSON.parse(texte);
       } catch (e) {
@@ -48,14 +50,14 @@ export async function mettreAJourConfigJson(
 /** config.json relu sur disque (sous `sousVerrouConfigJson`) : absent = `{}`, illisible = `null`, autre qu'un objet = `{}` ; `stricte` (purge du journal) : absent, vide, illisible ou autre qu'un objet = `null`. */
 export function lireConfigDisque(stricte = false): Dict | null {
   const chemin = config.CONFIG_JSON_PATH;
-  if (!existePy(chemin)) return stricte ? null : {};
+  if (statSync(chemin, { throwIfNoEntry: false }) === undefined) return stricte ? null : {};
   let valeur: unknown;
   try {
-    const texte = lireTextePy(chemin);
+    const texte = STRICT_UTF8.decode(readFileSync(chemin));
     if (stricte && !texte.trim()) return null;
     valeur = JSON.parse(stricte ? texte : texte || "{}");
   } catch (e) {
-    if (e instanceof SyntaxError || estErreurValeur(e)) return null;
+    if (e instanceof SyntaxError || isDecodeError(e)) return null;
     throw e;
   }
   return estDict(valeur) ? valeur : stricte ? null : {};

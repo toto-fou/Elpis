@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync } from "node:fs";
 import path from "node:path";
 
-import { bestEffort, isErrno, journalDe, realpathPy, warnUnlessMissing } from "@elpis/common";
+import { bestEffort, isErrno, journalDe, realpathLenient, warnUnlessMissing } from "@elpis/common";
 import { config } from "@elpis/config";
 
 export const DELAI_VERROU_S = 3.0;
@@ -23,7 +23,7 @@ export function locksBase(): string | null {
   try {
     const base = process.env["APP_SANDBOX_DIR"] || String(config.SANDBOX_DIR || "");
     if (!base) return null;
-    return path.join(realpathPy(base), ".write_locks");
+    return path.join(realpathLenient(base), ".write_locks");
   } catch (e) {
     warnUnlessMissing("[files] write locks folder not resolved", e);
     return null;

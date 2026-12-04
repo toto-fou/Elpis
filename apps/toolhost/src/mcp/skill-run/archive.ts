@@ -7,15 +7,12 @@ import {
   arrondiEntierPy,
   comparePointsDeCode,
   finishTarArchive,
-  messageErreurPy,
   paxRecord,
   signTarHeader,
-  stMtimePy,
   TAR_BLOCK_SIZE,
   tarPadding,
 } from "@elpis/common";
 import { rglob } from "@elpis/skills";
-import { pyJoin } from "@elpis/config";
 
 const BLOC = TAR_BLOCK_SIZE;
 /** Plus grand entier d'un champ numérique ustar de 8 octets (`8**7 - 1`) ; au-delà, 0 et un enregistrement pax. */
@@ -25,7 +22,7 @@ const MAX12 = 0o77777777777;
 /** Erreurs que `Path.is_file()` de Python 3.13 rend en « faux » ; les autres lèvent. */
 const IGNOREES: ReadonlySet<string> = new Set(["ENOENT", "ENOTDIR", "EBADF", "ELOOP"]);
 
-/** Échec de la mise en place : `str(OSError)` de Python. */
+/** A failure while staging a skill folder, with the text of the error behind it. */
 export class ErreurArchive extends Error {}
 
 function codeDe(e: unknown): string {
@@ -129,6 +126,15 @@ function membre(
   return parties;
 }
 
+/** Seconds of a modification time as a double, whole and fractional parts converted apart so a date keeps its nanoseconds through the pax record. */
+function paxSeconds(ns: bigint): number {
+  const sec = ns / 1_000_000_000n;
+  const nsec = ns % 1_000_000_000n;
+  return nsec < 0n
+    ? Number(sec - 1n) + Number(nsec + 1_000_000_000n) * 1e-9
+    : Number(sec) + Number(nsec) * 1e-9;
+}
+
 /** `TarFile.add(chemin, nom)` récursif : dossiers (enfants triés), fichiers (jamais par un lien), liens symboliques et durs, tubes, périphériques ; sockets ignorées. */
 async function ajouter(
   chemin: string,
@@ -141,7 +147,7 @@ async function ajouter(
     mode: Number(s.mode & 0o7777n),
     uid: s.uid,
     gid: s.gid,
-    mtime: stMtimePy(s.mtimeNs),
+    mtime: paxSeconds(s.mtimeNs),
     majeur: 0,
     mineur: 0,
   };
@@ -160,7 +166,7 @@ async function ajouter(
   } else if (s.isDirectory()) {
     parties.push(...membre(`${nom}/`, "", { ...base, taille: 0, type: "5" }, null));
     const enfants = (await readdir(chemin)).sort(comparePointsDeCode);
-    for (const f of enfants) await ajouter(pyJoin(chemin, f), `${nom}/${f}`, inodes, parties);
+    for (const f of enfants) await ajouter(`${chemin}/${f}`, `${nom}/${f}`, inodes, parties);
   } else if (s.isFIFO()) {
     parties.push(...membre(nom, "", { ...base, taille: 0, type: "6" }, null));
   } else if (s.isCharacterDevice() || s.isBlockDevice()) {
@@ -187,14 +193,13 @@ function majeurMineur(rdev: bigint): [number, number] {
   return [Number(majeur), Number(mineur)];
 }
 
-/** `tarfile.open(mode="w")` puis `tar.add(dossier, arcname=".")` ; une erreur d'OS sort en `ErreurArchive` au texte de Python. */
+/** The folder archived as `.` (`tarfile` format); a failure comes out as `ErreurArchive` carrying the error's text. */
 export async function archiverDossier(dossier: string): Promise<Buffer> {
   const parties: Buffer[] = [];
   try {
     await ajouter(dossier, ".", new Map(), parties);
   } catch (e) {
-    const p = (e as { path?: unknown } | null)?.path;
-    throw new ErreurArchive(messageErreurPy(e, typeof p === "string" ? p : dossier), { cause: e });
+    throw new ErreurArchive(e instanceof Error ? e.message : String(e), { cause: e });
   }
   return finishTarArchive(parties);
 }

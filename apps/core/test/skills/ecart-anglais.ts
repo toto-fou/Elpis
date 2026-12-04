@@ -56,6 +56,12 @@ const AUTRES: [RegExp, string][] = [
     /(\w+) : il faut deux colonnes numériques \(x et y\) — colonnes : /g,
     "$1: needs two numeric columns (x and y); columns: ",
   ],
+  // Paths that cannot be resolved, refused in plain English (positions inside a path are written `<R>+n`).
+  [/lstat: embedded null character in path/g, "path contains a NUL character"],
+  [
+    /'utf-8' codec can't encode character '\\\\u[0-9a-f]{4}' in position <R>\+\d+: surrogates not allowed/g,
+    "path contains a lone surrogate",
+  ],
 ];
 
 /** Texte attendu (Python) mis en anglais. */

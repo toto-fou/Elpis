@@ -5,7 +5,7 @@ import { randomBytes } from "node:crypto";
 import type { Dict } from "@elpis/common";
 import {
   estBlancPy,
-  fnmatchPy,
+  matchesWildcard,
   journalDe,
   safeSlice,
   splitlinesPy,
@@ -582,7 +582,9 @@ export async function politique(c: CompteGit, rp: string): Promise<Politique> {
 /** `_is_protected` : nom exact, ou motif glob s'il contient `*`. */
 export function estProtegee(branche: string, pol: Politique): boolean {
   if (!branche) return false;
-  return pol.protected_branches.some((m) => m === branche || (m.includes("*") && fnmatchPy(branche, m)));
+  return pol.protected_branches.some(
+    (m) => m === branche || (m.includes("*") && matchesWildcard(branche, m)),
+  );
 }
 
 /** `_is_agent_branch` : préfixe d'agent permis. */

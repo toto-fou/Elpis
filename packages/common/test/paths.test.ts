@@ -55,15 +55,11 @@ describe("realpathLenient", () => {
     expect(realpathLenient("")).toBe(process.cwd());
   });
 
-  it("NUL or a lone surrogate: UnresolvablePathError, the surrogate's position counted in code points", () => {
+  it("NUL or a lone surrogate: UnresolvablePathError in plain English", () => {
     expect(() => realpathLenient(`${T}/a\0b`)).toThrow(UnresolvablePathError);
-    expect(() => realpathLenient(`${T}/a\0b`)).toThrow("lstat: embedded null character in path");
-    expect(() => realpathLenient("/\ud800")).toThrow(
-      "'utf-8' codec can't encode character '\\ud800' in position 1: surrogates not allowed",
-    );
-    expect(() => realpathLenient("/\u{1F600}/\udfff")).toThrow(
-      "'utf-8' codec can't encode character '\\udfff' in position 3: surrogates not allowed",
-    );
+    expect(() => realpathLenient(`${T}/a\0b`)).toThrow("path contains a NUL character");
+    expect(() => realpathLenient("/\ud800")).toThrow("path contains a lone surrogate");
+    expect(() => realpathLenient("/\u{1F600}/\udfff")).toThrow("path contains a lone surrogate");
   });
 
   it("the physical path whenever realpathSync.native resolves (seeded paths on the tree)", () => {
@@ -133,6 +129,32 @@ describe("matchesWildcard: name, pattern → match (rows checked against CPython
     ["\u{1F600}", "?", true],
     ["ABC", "abc", false],
     ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaab", "*a*a*a*a*a*a*a*a*c", false],
+    // Classes, ranges, `\` and a lone `[`: read from the fnmatch source of the sandbox image (Python 3.11).
+    ["]", "[!]a]", false],
+    ["b", "[!]a]", true],
+    ["-", "[a-]", true],
+    ["-", "[-a]", true],
+    ["b", "[!a-c]", false],
+    ["d", "[!a-c]", true],
+    ["z", "[z-a0-9]", false],
+    ["5", "[z-a0-9]", true],
+    ["-", "[a-c-e]", true],
+    ["d", "[a-c-e]", false],
+    ["\\", "[\\]", true],
+    ["\\", "[\\-a]", true],
+    ["]", "[\\-a]", true],
+    ["a[b", "a[b", true],
+    ["[]", "[]", true],
+    ["]", "[]]", true],
+    ["a", "[!]]", true],
+    ["]", "[!]]", false],
+    ["a/b/c", "a*c", true],
+    ["x/y", "*/*", true],
+    ["a\\xyz", "a\\*", true],
+    ["a*", "a\\*", false],
+    ["/", "?", true],
+    ["é", "[a-z]", false],
+    ["é", "[!a-z]", true],
   ];
   it.each(rows)("%j, %j → %j", (name, pattern, expected) => {
     expect(matchesWildcard(name, pattern)).toBe(expected);

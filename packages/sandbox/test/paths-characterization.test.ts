@@ -107,13 +107,8 @@ describe("motifMontages: sandbox path, root, missing entries allowed → verdict
     ],
     ["{T}/bacs/al\ud800/work", "{T}/bacs", false, '"lien ou entrée inattendue sous {T}/bacs (ENOENT)"'],
     ["{T}/bacs/al\ud800/work", "{T}/bacs", true, '""'],
-    ["{T}/bacs/alice/work", "/x\0", false, "UnresolvablePathError: lstat: embedded null character in path"],
-    [
-      "{T}/bacs/alice/work",
-      "/\ud800",
-      false,
-      "UnresolvablePathError: 'utf-8' codec can't encode character '\\ud800' in position 1: surrogates not allowed",
-    ],
+    ["{T}/bacs/alice/work", "/x\0", false, "UnresolvablePathError: path contains a NUL character"],
+    ["{T}/bacs/alice/work", "/\ud800", false, "UnresolvablePathError: path contains a lone surrogate"],
   ];
   it.each(rows)("%j under %j (missing allowed: %j) → %s", (sandboxPath, root, missing, expected) => {
     vi.stubEnv("ELPIS_GROUPE_DONNEES", String(process.getgid?.() ?? 0));

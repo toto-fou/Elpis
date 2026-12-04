@@ -17,7 +17,7 @@ import {
 import path from "node:path";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ErreurDecodage, poserCle } from "@elpis/common";
+import { poserCle } from "@elpis/common";
 
 import {
   config,
@@ -316,6 +316,8 @@ describe("fonctions relues à l'appel", () => {
     expect(avecEnv("APP_DB_PASSWORD", undefined, dbPassword)).toBe("secret-fichier");
     expect(avecEnv("APP_DB_PASSWORD", "env", dbPassword)).toBe("env");
     writeFileSync(path.join(dossier, ".db_password"), Buffer.from("mdp\xff", "latin1"));
-    expect(() => avecEnv("APP_DB_PASSWORD", undefined, dbPassword)).toThrow(ErreurDecodage);
+    expect(() => avecEnv("APP_DB_PASSWORD", undefined, dbPassword)).toThrow(
+      expect.objectContaining({ code: "ERR_ENCODING_INVALID_ENCODED_DATA" }),
+    );
   });
 });

@@ -7,6 +7,7 @@ import {
   linkSync,
   lstatSync,
   mkdirSync,
+  readFileSync,
   renameSync,
   unlinkSync,
   writeFileSync,
@@ -24,7 +25,6 @@ import {
   HttpError,
   isErrno,
   journalDe,
-  lireTextePy,
   parseStoredJson,
   poserCle,
   warnThrottled,
@@ -72,10 +72,12 @@ export function dossierCompte(uid: number): string {
   return path.join(racineHistorique(), String(Math.trunc(uid)));
 }
 
-/** A file read as text, or `null` when it is absent; any other failure is thrown for the caller to decide. */
+const STRICT_UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+
+/** A file read as strict UTF-8 text, or `null` when it is absent; any other failure is thrown for the caller to decide. */
 function readTextOrNull(p: string): string | null {
   try {
-    return lireTextePy(p);
+    return STRICT_UTF8.decode(readFileSync(p));
   } catch (e) {
     if (isErrno(e, "ENOENT")) return null;
     throw e;
@@ -83,7 +85,8 @@ function readTextOrNull(p: string): string | null {
 }
 
 /** The text is not JSON, not valid UTF-8, or has an integer too long: unreadable, as opposed to a failure of the disk. */
-const isUnreadable = (e: unknown): boolean => estErreurValeur(e) || e instanceof SyntaxError;
+const isUnreadable = (e: unknown): boolean =>
+  estErreurValeur(e) || isErrno(e, "ERR_ENCODING_INVALID_ENCODED_DATA") || e instanceof SyntaxError;
 
 /** A readable entry: the parsed value decides, the raw one (and its raw `versions`) is what is completed and rewritten. */
 interface ReadEntry {

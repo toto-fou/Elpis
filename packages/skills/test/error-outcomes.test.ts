@@ -12,11 +12,8 @@ const root = realpathSync(mkdtempSync(path.join(tmpdir(), "elpis-skills-erreurs-
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 describe("skill file path that cannot be resolved", () => {
-  it("a lone surrogate in the relative path is reported with the encoder's sentence", () => {
-    const r = fichierSousSkill(root, "a\ud800b");
-    expect(r).toEqual({
-      erreur: `'utf-8' codec can't encode character '\\ud800' in position ${root.length + 2}: surrogates not allowed`,
-    });
+  it("a lone surrogate in the relative path is reported in plain English", () => {
+    expect(fichierSousSkill(root, "a\ud800b")).toEqual({ erreur: "path contains a lone surrogate" });
   });
 
   it("a NUL byte is refused before any resolution", () => {

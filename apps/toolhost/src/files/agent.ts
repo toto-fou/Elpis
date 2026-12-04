@@ -24,9 +24,6 @@ import {
   fixedText,
   journalDe,
   parseJsonExactInts,
-  pyJoin,
-  pyParent,
-  pyPath,
   readEach,
   readOne,
   trimEndChars,
@@ -741,7 +738,7 @@ export class AgentClient implements AgentBac {
 
   constructor(bac: BacPourAgent) {
     this.bac = bac;
-    this.socketPath = pyJoin(pyJoin(pyParent(pyPath(bac.sandboxPath)), AGENT_RUN_DIR), "agent.sock");
+    this.socketPath = path.posix.join(path.posix.dirname(bac.sandboxPath), AGENT_RUN_DIR, "agent.sock");
   }
 
   get sandbox(): BacPourAgent {
@@ -750,7 +747,7 @@ export class AgentClient implements AgentBac {
 
   /** Dossier du relais Git de l'hôte (`RELAY_DIR`, frère des comptes), monté sur `RELAY_MOUNT`. */
   get relayDir(): string {
-    return pyJoin(pyParent(pyParent(pyPath(this.bac.sandboxPath))), RELAY_DIR);
+    return path.posix.join(path.posix.dirname(path.posix.dirname(this.bac.sandboxPath)), RELAY_DIR);
   }
 
   hello(): Promise<Hello> {

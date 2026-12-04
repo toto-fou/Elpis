@@ -2,9 +2,10 @@
 /** apps/toolhost/src/files/archives.ts — miroir des skills poussé par main et export / import de `/work` (routes_files.py `/skills-mirror`, `/export`, `/import`) : archive extraite sous le dossier du compte, ou produite et extraite par l'agent du conteneur. */
 import { existsSync, mkdirSync, renameSync, rmSync } from "node:fs";
 import { readFile } from "node:fs/promises";
+import path from "node:path";
 
 import { estErreurAgent, invalidateSandboxUsage } from "@elpis/sandbox";
-import { HttpError, pyParent } from "@elpis/common";
+import { HttpError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { agentHttp } from ".";
 import type { ExtractResult } from ".";
@@ -55,7 +56,7 @@ export function nomInstantaneImport(d = new Date()): string {
 /** `api_sandbox_skills_mirror` : `<compte>/skills` (hors du montage /work) remplacé par l'archive tar(.gz) du store de skills de main ; skill_run_script le relit aussitôt (cache de scan vidé). */
 async function miroirSkills(ctx: ContexteFichiers, q: FastifyRequest): Promise<Dict> {
   const uid = uidDe(q);
-  const P = pyParent(await ctx.bac.racine(uid));
+  const P = path.posix.dirname(await ctx.bac.racine(uid));
   const archive = await archiveRecue(q, MIROIR_MAX);
   if (archive.taille > MIROIR_MAX)
     throw new HttpError(413, `Fichier trop volumineux (plafond : ${MIROIR_MAX / MIO} Mo).`);

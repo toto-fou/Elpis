@@ -46,11 +46,8 @@ describe("systemesDistants: data folder → [path, network type] found", () => {
     ["{T}/data", '[["{T}/data/mnt","nfs"]]'],
     ["{T}/dlink/../nfs/a", "[]"],
     ["{T}/nfsx", "[]"],
-    ["/x\0", "UnresolvablePathError: lstat: embedded null character in path"],
-    [
-      "/\ud800",
-      "UnresolvablePathError: 'utf-8' codec can't encode character '\\ud800' in position 1: surrogates not allowed",
-    ],
+    ["/x\0", "UnresolvablePathError: path contains a NUL character"],
+    ["/\ud800", "UnresolvablePathError: path contains a lone surrogate"],
   ];
   it.each(rows)("%j → %s", (folder, expected) => {
     expect(outcome(() => systemesDistants([folder.replaceAll("{T}", T)], mounts))).toBe(expected);

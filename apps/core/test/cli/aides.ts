@@ -30,6 +30,7 @@ export function dependancesAuth(base: Base): DependancesAuth & DependancesJetons
     attributsCookie: () => ({ cookie_name: "s", same_site: "lax", https_only: false, max_age: 60 }),
     secret: () => SECRET,
     jetonService: () => "",
+    revoquerOauth: async () => 0,
   };
 }
 

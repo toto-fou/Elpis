@@ -113,9 +113,7 @@ describe("famille fs : définition et aides", () => {
     expect(msg("Y===")).toBe(
       "Invalid base64-encoded string: number of data characters (1) cannot be 1 more than a multiple of 4",
     );
-    expect(msg("é")).toBe(
-      "'ascii' codec can't encode character '\\xe9' in position 0: ordinal not in range(128)",
-    );
+    expect(msg("é")).toBe("Non-ASCII character at index 0");
     expect(msg("=YQ")).toBe("Leading padding not allowed");
   });
 

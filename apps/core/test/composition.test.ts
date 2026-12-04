@@ -163,6 +163,7 @@ beforeEach(async () => {
     }),
     secret: () => "secret-de-test",
     jetonService: () => "",
+    revoquerOauth: async () => 0,
     maintenant: () => T,
   };
   lignesJournal.length = 0;

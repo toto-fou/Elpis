@@ -49,6 +49,7 @@ beforeEach(async () => {
     }),
     secret: () => "secret-de-test",
     jetonService: () => "",
+    revoquerOauth: async () => 0,
     maintenant: () => T,
   };
   process.env["ELPIS_TASK_RESUME_DIR"] = mkdtempSync(path.join(tmpdir(), "elpis-reprise-"));

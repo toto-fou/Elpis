@@ -443,6 +443,7 @@ describe("gardes, index des sessions et écarts assumés", () => {
         attributsCookie: () => ({ cookie_name: "s", same_site: "lax", https_only: false, max_age: 60 }),
         secret: () => "secret-de-test",
         jetonService: () => "",
+        revoquerOauth: async () => 0,
       };
       await composer("main", t.base, journalMuet, dep);
       expect(await comptesMemoire().idUtilisateur("bob")).toBe(V.ids["bob"]);

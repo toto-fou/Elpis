@@ -9,6 +9,7 @@ import { tokenDigest } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
+  AccessRevocationError,
   creerJeton,
   FAMILLES_EXTERNES,
   lireJeton,
@@ -130,7 +131,7 @@ describe.each(MOTEURS)("cycle de vie (%s)", (moteur) => {
       );
     }
     [alice, bob] = ids as [number, number];
-    dep = { base: t.base, config: () => config, maintenant: () => horloge };
+    dep = { base: t.base, config: () => config, maintenant: () => horloge, revoquerOauth: async () => 0 };
   });
 
   afterEach(async () => {
@@ -323,7 +324,41 @@ describe.each(MOTEURS)("cycle de vie (%s)", (moteur) => {
     const avis: string[] = [];
     dep.revoquerOauth = () => Promise.reject(new Error("oauth indisponible"));
     dep.avertir = (m, e) => avis.push(`${m} : ${(e as Error).message}`);
-    expect(await revoquerTousAcces(dep, bob)).toEqual({ tokens: 1, oauth: 0 });
-    expect(avis).toEqual([`[tokens] révocation OAuth du compte ${bob} impossible : oauth indisponible`]);
+    const failure = await revoquerTousAcces(dep, bob).then(
+      () => null,
+      (e: unknown) => e,
+    );
+    expect(failure).toBeInstanceOf(AccessRevocationError);
+    expect(failure).toMatchObject({ userId: bob, tokens: 1, cause: new Error("oauth indisponible") });
+    expect(avis).toEqual([]);
+  });
+
+  it("an OAuth revocation that throws: tool tokens deleted first, then AccessRevocationError with their count and the cause, nothing logged", async () => {
+    await creerJeton(dep, alice, "tools", "", ["git"]);
+    const seen: string[] = [];
+    dep.revoquerOauth = async () => {
+      seen.push(`tool tokens left: ${(await listerJetons(t.base, alice, true)).length}`);
+      throw new Error("oauth store unavailable");
+    };
+    dep.avertir = (m, e) => seen.push(`warn ${m}: ${e instanceof Error ? e.message : String(e)}`);
+    dep.informer = (m) => seen.push(`info ${m}`);
+    const failure = await revoquerTousAcces(dep, alice).then(
+      () => null,
+      (e: unknown) => e,
+    );
+    expect(failure).toBeInstanceOf(AccessRevocationError);
+    expect(failure).toMatchObject({
+      name: "AccessRevocationError",
+      message: `OAuth grants of account ${alice} not revoked`,
+      userId: alice,
+      tokens: 1,
+      cause: new Error("oauth store unavailable"),
+    });
+    expect(seen).toEqual(["tool tokens left: 0"]);
+  });
+
+  it("an OAuth revocation that throws without a warning port: rejected all the same", async () => {
+    dep.revoquerOauth = () => Promise.reject(new Error("oauth store unavailable"));
+    await expect(revoquerTousAcces(dep, bob)).rejects.toBeInstanceOf(AccessRevocationError);
   });
 });

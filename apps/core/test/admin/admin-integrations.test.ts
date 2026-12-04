@@ -232,6 +232,7 @@ describe("famille /api/admin des intégrations, prompts système et manifeste MC
       }),
       secret: () => SECRET,
       jetonService: () => "",
+      revoquerOauth: async () => 0,
       maintenant: () => T,
     };
     const c = await composer(mode, t.base, journalMuet, dep, d);

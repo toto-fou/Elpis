@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/identity/provisionnement.ts — profil externe vérifié → compte Elpis, en une écriture exclusive qui applique la décision partagée (`decision.ts`) : identité connue (suspension, réactivation, mise à jour), rattachement dispensé ou compte créé sans mot de passe local ; jamais de rattachement par nom ou e-mail. */
-import { createExternalUser, ErreurNomUtilisateur, getUsernameById } from "@elpis/auth";
+import { createExternalUser, ErreurNomUtilisateur, getUsernameById, revoquerTousAcces } from "@elpis/auth";
 import type { RaisonRefusCompte } from "@elpis/contracts";
 import { ErreurIntegrite } from "@elpis/db";
 import { auditEvent } from "@elpis/security";
@@ -11,10 +11,10 @@ import { deciderIdentite, LIRE_IDENTITE, planIdentiteConnue } from "./decision";
 import type { LigneIdentite, Plan } from "./decision";
 import {
   auditerRattachement,
+  logLinkRollback,
   raisonDeRefus,
   rattacher,
   revoquerFlux,
-  revoquerOauthRattachement,
   supprimerJetonsDuCompte,
 } from "./rattachement";
 import { ancreIdentite } from "./ancre";
@@ -44,7 +44,6 @@ interface Effets {
   suspendre: number | null;
   username: string | null;
   rattache: number | null;
-  oauthRevoques: number;
 }
 
 const refus = (raison: RaisonRefusCompte, uid?: number): Resolution =>
@@ -90,6 +89,7 @@ async function rattacherSansPreuve(c: Contexte, p: Extract<Plan, { type: "dispen
   if (obstacle !== null) return refus(raisonDeRefus(obstacle), uid);
   const tokens = await supprimerJetonsDuCompte(dep.base, uid);
   const nom = await getUsernameById(dep.base, uid);
+  const { oauth } = await revoquerTousAcces(dep.acces, uid);
   effets.username = nom;
   effets.rattache = uid;
   c.audits.push(() =>
@@ -102,7 +102,7 @@ async function rattacherSansPreuve(c: Contexte, p: Extract<Plan, { type: "dispen
         methode: "waiver",
         subject: profil.subject,
         identifiantRecu: profil.extUsername,
-        jetons: { tokens, oauth: effets.oauthRevoques },
+        jetons: { tokens, oauth },
       },
       c.ip,
     ),
@@ -208,12 +208,17 @@ export async function resoudreIdentite(
     readonly ip?: string | null;
   },
 ): Promise<Resolution> {
-  const effets: Effets = { suspendre: null, username: null, rattache: null, oauthRevoques: 0 };
+  const effets: Effets = { suspendre: null, username: null, rattache: null };
   const c: Contexte = { dep, ...e, effets, audits: [], ip: e.ip ?? null };
-  const r = await dep.base.ecriture(async (x) =>
-    appliquer(c, await deciderIdentite(x, { ...e, instant: dep.maintenant })),
-  );
-  if (effets.rattache !== null) effets.oauthRevoques = await revoquerOauthRattachement(dep, effets.rattache);
+  let r: Resolution;
+  try {
+    r = await dep.base.ecriture(async (x) =>
+      appliquer(c, await deciderIdentite(x, { ...e, instant: dep.maintenant })),
+    );
+  } catch (err) {
+    logLinkRollback(dep.journal, err);
+    throw err;
+  }
   for (const audit of c.audits) audit();
   if (r.type === "refus")
     auditEvent({

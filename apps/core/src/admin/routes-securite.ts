@@ -1,12 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/admin/routes-securite.ts — console : révocation des sessions, mode HTTPS et écoute (admin/security.py). */
-import {
-  dureeMaxSession,
-  estLocalDirect,
-  leverMinSession,
-  ligneUtilisateur,
-  revoquerTousAcces,
-} from "@elpis/auth";
+import { dureeMaxSession, estLocalDirect, leverMinSession, ligneUtilisateur } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
 import { MODES_COMPTES_SERVICES, schemaCorpsEcoute, schemaCorpsHttps } from "@elpis/contracts";
 import { HttpError, warnThrottled } from "@elpis/common";
@@ -35,6 +29,7 @@ import {
   urlsHttps,
 } from "./securite";
 import type { PortCycleVie } from "./securite";
+import { reportRevocationFailure, revokeAccountAccess } from "../accounts/access-revocation";
 import { reglagesAuthDepuis } from "../identity/reglages";
 import type { Journal } from "../journal";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
@@ -54,6 +49,8 @@ export interface DependancesAdminSecurite {
   readonly sonderPort?: (port: number) => Promise<boolean>;
 }
 
+const SESSIONS_REVOKED_GRANTS_KEPT =
+  "Sessions révoquées, mais les applications autorisées du compte n'ont pas pu l'être : réessayez.";
 const REFUS_LOCAL =
   "Passer en écoute locale depuis le réseau vous couperait l'accès : faites-le depuis le serveur (http://127.0.0.1:8002/admin) ou ./elpis configure --listen local.";
 /** `ELPIS_COMPTES` posé par les unités systemd (comptes séparés, compte unique choisi ou de repli), `null` hors unités ou inconnu. */
@@ -146,17 +143,23 @@ export function creerFamilleAdminSecurite(dep: DependancesAdminSecurite): Famill
       const u = await ligneUtilisateur(base, cible);
       if (!u) throw new HttpError(404, "Utilisateur introuvable");
       await leverMinSession(base, cible, t);
-      const acces = await revoquerTousAcces(auth, cible);
+      await publierRevocation(cible);
+      const cut = await revokeAccountAccess(auth, cible);
+      const tokens = cut.revoked ? cut.tokens : cut.failure.tokens;
+      const oauth = cut.revoked ? cut.oauth : null;
       dep.journal.warn(
-        `[security] per-user session revocation: uid=${cible} revoked by uid=${operateur} (jetons=${acces.tokens}, oauth=${acces.oauth})`,
+        `[security] per-user session revocation: uid=${cible} revoked by uid=${operateur} (jetons=${String(tokens)}, oauth=${String(oauth)})`,
       );
       auditer(req, "admin.security.sessions.revoke_user", {
         target_user_id: cible,
         session_min_ts: t,
-        tokens_revoked: acces.tokens,
-        oauth_revoked: acces.oauth,
+        tokens_revoked: tokens,
+        oauth_revoked: oauth,
       });
-      await publierRevocation(cible);
+      if (!cut.revoked) {
+        reportRevocationFailure(req, dep.journal, "session_revoke", cut.failure);
+        throw new HttpError(503, SESSIONS_REVOKED_GRANTS_KEPT);
+      }
       return { ok: true, user_id: cible, session_min_ts: t, username: u.username };
     } catch (e) {
       if (e instanceof HttpError) throw e;

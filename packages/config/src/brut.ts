@@ -8,19 +8,12 @@ import {
   estDict,
   isErrno,
   parseJsonNonFinite,
-  existePy,
-  pyJoin,
   pyJsonLoads,
-  pyParent,
-  pyPath,
   realpathLenient,
-  realpathPy,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
-export { pyJoin, pyParent, pyPath, realpathPy };
-
-export { estDict, existePy };
+export { estDict };
 export type { Dict };
 
 export type Env = Readonly<Record<string, string | undefined>>;

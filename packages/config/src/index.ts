@@ -63,11 +63,7 @@ export type { CibleDesktop, Reglages } from "./reglages";
 export {
   gelerProfond,
   parseJsonPy,
-  pyJoin,
-  pyParent,
-  pyPath,
   readJsonFile,
-  realpathPy,
   resolveConfigJsonPath,
   resolvePath,
   resolveRel,

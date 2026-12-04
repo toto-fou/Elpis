@@ -15,7 +15,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { tailleBac } from "@elpis/sandbox";
-import { lireTextePy, realpathPy } from "@elpis/common";
+import { realpathLenient } from "@elpis/common";
+import { readJsonFile } from "@elpis/config";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { EXCEPTIONS, racineTravail, releverViolations } from "../../../vitest.garde-travail.mjs";
@@ -39,27 +40,27 @@ afterEach(() => {
 
 describe("garde de l'invariant 9", () => {
   it("une lecture directe d'un fichier de /work par le code de production est relevée", () => {
-    expect(lireTextePy(path.join(travail, "f.txt"))).toBe("contenu");
+    expect(readJsonFile(path.join(travail, "f.txt"))).toEqual({});
     expect(releverViolations()).toEqual([
-      `packages/common/src/fichiers.ts : readFile(${path.join(travail, "f.txt")}) sous ${travail}`,
+      `packages/config/src/brut.ts : readFile(${path.join(travail, "f.txt")}) sous ${travail}`,
     ]);
   });
 
   it("un chemin /proc/self/fd/N est ramené au dossier du descripteur", () => {
     const fd = openSync(travail, constants.O_RDONLY | constants.O_DIRECTORY);
     try {
-      lireTextePy(`/proc/self/fd/${fd}/f.txt`);
+      readJsonFile(`/proc/self/fd/${fd}/f.txt`);
     } finally {
       closeSync(fd);
     }
     expect(releverViolations()).toEqual([
-      `packages/common/src/fichiers.ts : readFile(${path.join(travail, "f.txt")}) sous ${travail}`,
+      `packages/config/src/brut.ts : readFile(${path.join(travail, "f.txt")}) sous ${travail}`,
     ]);
   });
 
   it("lien de /work résolu par le code de production (readlink) relevé", () => {
     symlinkSync("f.txt", path.join(travail, "lien"));
-    expect(realpathPy(path.join(travail, "lien"))).toBe(path.join(travail, "f.txt"));
+    expect(realpathLenient(path.join(travail, "lien"))).toBe(path.join(travail, "f.txt"));
     expect(releverViolations().map((v) => v.split(" : ")[1]?.split("(")[0])).toEqual(["readlink"]);
   });
 
@@ -71,7 +72,7 @@ describe("garde de l'invariant 9", () => {
 
   it("ni l'essai lui-même, ni le code de production hors de /work, ni une exception déclarée", async () => {
     expect(readFileSync(path.join(travail, "f.txt"), "utf8")).toBe("contenu");
-    expect(lireTextePy(path.join(racine, "sb", "alice", "skills", "s.md"))).toBe("skill");
+    expect(readJsonFile(path.join(racine, "sb", "alice", "skills", "s.md"))).toEqual({});
     expect(await tailleBac(travail)).toBeGreaterThan(0);
     expect(releverViolations()).toEqual([]);
   });

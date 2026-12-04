@@ -7,7 +7,7 @@ import path from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { FlottantPy, pyJsonDumps, pyJsonLoads } from "@elpis/common";
-import { pyJoin, surchargerConfig } from "@elpis/config";
+import { surchargerConfig } from "@elpis/config";
 import { oublierManifeste, reload as rechargerManifeste } from "@elpis/mcp";
 
 import { CTX } from "../../src/context/config-contexte";
@@ -91,13 +91,16 @@ afterEach(() => {
 /** Les patchs de `_Contexte` du générateur : dossiers, manifeste, magasin perso, CTX et budgets. */
 function contexte(cas: Omit<Cas, "entrees">): void {
   remises.push(
-    poserEnv({ APP_SKILLS_DIR: pyJoin(racine, "global"), SKILLS_LOCK_PATH: `${racine}.skills_write.lock` }),
+    poserEnv({
+      APP_SKILLS_DIR: path.join(racine, "global"),
+      SKILLS_LOCK_PATH: `${racine}.skills_write.lock`,
+    }),
     reglerSystemePourTests({
-      dossierPrompts: () => pyJoin(racine, cas.prompts ?? "prompts"),
+      dossierPrompts: () => path.join(racine, cas.prompts ?? "prompts"),
       fragmentsManifeste: () => new Map(Object.entries(cas.manifeste ?? {})),
     }),
     surchargerConfig({
-      USER_SKILLS_DIR: pyJoin(racine, "user_skills"),
+      USER_SKILLS_DIR: path.join(racine, "user_skills"),
       SKILLS_INDEX_MAX: nombre(cas.index_max ?? 100),
       SKILLS_CHAR_BUDGET: nombre(cas.budget ?? 12000),
     }),
@@ -227,8 +230,11 @@ describe("fragments déclarés par un vrai mcp.json", () => {
     });
     rechargerManifeste();
     remises.push(
-      poserEnv({ APP_SKILLS_DIR: pyJoin(racine, "global"), SKILLS_LOCK_PATH: `${racine}.skills_write.lock` }),
-      reglerSystemePourTests({ dossierPrompts: () => pyJoin(racine, "prompts") }),
+      poserEnv({
+        APP_SKILLS_DIR: path.join(racine, "global"),
+        SKILLS_LOCK_PATH: `${racine}.skills_write.lock`,
+      }),
+      reglerSystemePourTests({ dossierPrompts: () => path.join(racine, "prompts") }),
     );
     for (const c of V.manifeste_reel.blocs)
       expect(await buildCapabilityBlock(c.categories), json(c)).toBe(c.bloc);

@@ -3,11 +3,16 @@
 import { createHash } from "node:crypto";
 import { lstat, mkdir, readFile, readlink, symlink, writeFile } from "node:fs/promises";
 
-import { pyParent, pyJoin } from "@elpis/config";
+import path from "node:path";
 
 import { nomDe, partiesRelatives, rglobTrie } from "../../src/skills/chemins";
 
 export type ContenuArbre = string | { hex: string } | { lien: string };
+
+/** `rel` under `racine` as written (a `..` is left to the file system); an absolute `rel` stands alone. */
+export function sous(racine: string, rel: string): string {
+  return rel.startsWith("/") ? rel : `${racine}/${rel}`;
+}
 
 /** Écrit `arbre` (chemin → texte UTF-8, octets en hex, lien symbolique ou `<dir>`) sous `racine`. */
 export async function ecrireArbre(
@@ -15,8 +20,8 @@ export async function ecrireArbre(
   arbre: Readonly<Record<string, ContenuArbre>>,
 ): Promise<void> {
   for (const [rel, contenu] of Object.entries(arbre)) {
-    const p = pyJoin(racine, rel);
-    await mkdir(pyParent(p), { recursive: true });
+    const p = sous(racine, rel);
+    await mkdir(path.posix.dirname(p), { recursive: true });
     if (contenu === "<dir>") await mkdir(p, { recursive: true });
     else if (typeof contenu === "object" && "lien" in contenu) await symlink(contenu.lien, p);
     else if (typeof contenu === "object") await writeFile(p, Buffer.from(contenu.hex, "hex"));

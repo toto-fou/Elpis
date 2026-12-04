@@ -122,7 +122,7 @@ describe("addUserSkillFile: relative path from the model → file written, or th
       },
     ],
     ["out/x.sh", { error: "SkillSaveError", message: "chemin hors du dossier du skill" }],
-    ["a\0b.sh", { error: "UnresolvablePathError", message: "lstat: embedded null character in path" }],
+    ["a\0b.sh", { error: "UnresolvablePathError", message: "path contains a NUL character" }],
   ];
   it.each(rows)("%j → %j", async (rel, expected) => {
     expect(await outcome(() => addUserSkillFile(store(), "demo", rel, "echo"))).toEqual(expected);

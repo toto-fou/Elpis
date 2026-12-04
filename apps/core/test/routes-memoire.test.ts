@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 
 import { getUsernameById } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
-import { pyJsonDumps, stMtimePy } from "@elpis/common";
+import { pyJsonDumps } from "@elpis/common";
 import { invalidateConfigCache, reinitialiserCaches, surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import type { Base, Valeur } from "@elpis/db";
@@ -151,10 +151,7 @@ function appMemoire(base: Base): Promise<FastifyInstance> {
 }
 
 describe("mémoire AX : fonctions pures (vecteurs)", () => {
-  it("`st_mtime` de CPython depuis les nanosecondes, avant 1970 compris", () => {
-    for (const [ns, attendu] of V.fonctions.mtimes) expect(stMtimePy(BigInt(ns)), ns).toBe(attendu);
-  });
-
+  // The `st_mtime` rows left with stMtimePy (wave F1): no production code computes CPython's double any more.
   it("sélecteurs rendus pour le modèle : taux, stratégies, blancs", () => {
     V.selecteurs.forEach(([strategy, value, success_count, failure_count], i) => {
       expect(renderSelector({ strategy, value, success_count, failure_count })).toBe(

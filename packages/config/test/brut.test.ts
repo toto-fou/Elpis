@@ -6,17 +6,9 @@ import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, w
 import path from "node:path";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
-import { UnresolvablePathError } from "@elpis/common";
+import { realpathLenient, UnresolvablePathError } from "@elpis/common";
 
-import {
-  existePy,
-  isDecodeError,
-  parseJsonPy,
-  readJsonFile,
-  realpathPy,
-  resolveConfigJsonPath,
-  STRICT_UTF8,
-} from "../src/brut";
+import { isDecodeError, parseJsonPy, readJsonFile, resolveConfigJsonPath, STRICT_UTF8 } from "../src/brut";
 
 afterAll(() => {
   rmSync(DOSSIER_TEST, { recursive: true, force: true });
@@ -148,50 +140,38 @@ describe("analyseur JSON de Python (repli de JSON.parse)", () => {
   });
 });
 
-describe("chemins à la Python", () => {
-  it("realpathPy suit les liens, relatifs ou absolus, et traite .. après résolution", () => {
+describe("realpathLenient, resolution of the instance paths", () => {
+  it("realpathLenient suit les liens, relatifs ou absolus, et traite .. après résolution", () => {
     const base = dossier();
     mkdirSync(path.join(base, "reel", "sous"), { recursive: true });
     symlinkSync("reel/sous", path.join(base, "lien"));
     symlinkSync(path.join(base, "reel"), path.join(base, "abs"));
-    expect(realpathPy(path.join(base, "lien"))).toBe(path.join(base, "reel", "sous"));
-    expect(realpathPy(`${base}/lien/../x`)).toBe(path.join(base, "reel", "x"));
-    expect(realpathPy(`${base}/abs/./sous//y`)).toBe(path.join(base, "reel", "sous", "y"));
-    expect(realpathPy(`${base}/absent/../z`)).toBe(path.join(base, "z"));
+    expect(realpathLenient(path.join(base, "lien"))).toBe(path.join(base, "reel", "sous"));
+    expect(realpathLenient(`${base}/lien/../x`)).toBe(path.join(base, "reel", "x"));
+    expect(realpathLenient(`${base}/abs/./sous//y`)).toBe(path.join(base, "reel", "sous", "y"));
+    expect(realpathLenient(`${base}/absent/../z`)).toBe(path.join(base, "z"));
   });
 
   it("une boucle de liens s'arrête sans lever", () => {
     const base = dossier();
     symlinkSync("b", path.join(base, "a"));
     symlinkSync("a", path.join(base, "b"));
-    expect(realpathPy(path.join(base, "a", "x"))).toBe(path.join(base, "a", "x"));
+    expect(realpathLenient(path.join(base, "a", "x"))).toBe(path.join(base, "a", "x"));
   });
 
   it("un octet nul ou une demi-paire UTF-16 lèvent ValueError comme os.lstat", () => {
-    expect(() => realpathPy("/tmp/a\0b")).toThrow(UnresolvablePathError);
-    expect(() => realpathPy(`/tmp/x${String.fromCharCode(0xd800)}`)).toThrow(UnresolvablePathError);
+    expect(() => realpathLenient("/tmp/a\0b")).toThrow(UnresolvablePathError);
+    expect(() => realpathLenient(`/tmp/x${String.fromCharCode(0xd800)}`)).toThrow(UnresolvablePathError);
   });
 
   it("the messages are plain English (a lone surrogate after a character outside the BMP included)", () => {
-    expect(() => realpathPy("/tmp/base/a\0b")).toThrow("path contains a NUL character");
-    expect(() => realpathPy("/tmp/base/a\ud800b")).toThrow("path contains a lone surrogate");
-    expect(() => realpathPy("/tmp/\u{1F600}/\udfff")).toThrow("path contains a lone surrogate");
+    expect(() => realpathLenient("/tmp/base/a\0b")).toThrow("path contains a NUL character");
+    expect(() => realpathLenient("/tmp/base/a\ud800b")).toThrow("path contains a lone surrogate");
+    expect(() => realpathLenient("/tmp/\u{1F600}/\udfff")).toThrow("path contains a lone surrogate");
   });
 });
 
-describe("existePy : Path.exists() de Python 3.13", () => {
-  it("faux pour un chemin absent, sous un fichier, en boucle, ou non encodable", () => {
-    const base = dossier();
-    writeFileSync(path.join(base, "f"), "x");
-    symlinkSync("boucle", path.join(base, "boucle"));
-    expect(existePy(path.join(base, "f"))).toBe(true);
-    expect(existePy(path.join(base, "absent"))).toBe(false);
-    expect(existePy(path.join(base, "f", "sous"))).toBe(false);
-    expect(existePy(path.join(base, "boucle"))).toBe(false);
-    expect(existePy(`${base}/a\0b`)).toBe(false);
-    expect(existePy(`${base}/${String.fromCharCode(0xdc80)}`)).toBe(false);
-  });
-
+describe("readJsonFile : un dossier illisible", () => {
   it.skipIf(process.getuid?.() === 0)(
     "un dossier illisible lève (l'import Python échoue au lieu de partir sur {})",
     () => {
@@ -201,10 +181,9 @@ describe("existePy : Path.exists() de Python 3.13", () => {
       writeFileSync(path.join(ferme, "config.json"), '{"llama": {}}');
       chmodSync(ferme, 0o000);
       try {
-        expect(() => existePy(path.join(ferme, "config.json"))).toThrow(
+        expect(() => readJsonFile(path.join(ferme, "config.json"))).toThrow(
           expect.objectContaining({ code: "EACCES" }),
         );
-        expect(() => readJsonFile(path.join(ferme, "config.json"))).toThrow();
       } finally {
         chmodSync(ferme, 0o700);
       }

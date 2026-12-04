@@ -22,7 +22,7 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 
 import { comparePointsDeCode, ErreurPython } from "@elpis/common";
 
-import { pyParent, pyPath, readJsonFile, resolveConfigJsonPath } from "../src/brut";
+import { readJsonFile, resolveConfigJsonPath } from "../src/brut";
 import { parseConfigFile } from "../src/config-file-schema";
 import type { ConfigFile } from "../src/config-file-schema";
 import { reinitialiserCaches, surchargerConfig } from "../src/index";
@@ -803,7 +803,7 @@ function viaSchema(brut: Record<string, unknown>): ConfigFile {
 
 const envTextOf = (v: unknown): string | undefined => (typeof v === "string" ? v : undefined);
 
-// The as_int, as_float, as_str, as_bool and deep_get blocks left with their helpers: config.json values are read by the schema (config-file-schema.test.ts).
+// The as_int, as_float, as_str, as_bool and deep_get blocks left with their helpers: config.json values are read by the schema (config-file-schema.test.ts); chemin_pur (PurePosixPath) left with the path helpers (wave F1).
 const PURES: Readonly<Record<string, (...args: unknown[]) => unknown>> = {
   coerce_desktop_targets: (v) =>
     normalizeDesktopTargets(viaSchema({ desktop: { targets: v } }).desktop.targets),
@@ -815,7 +815,6 @@ const PURES: Readonly<Record<string, (...args: unknown[]) => unknown>> = {
       viaSchema({ mcp: { local_client_tokens: c } }).mcp.local_client_tokens,
     ),
   safe_sandbox_name: (nom) => safeSandboxName(nom as string | null),
-  chemin_pur: (p) => [pyPath(p as string), pyParent(p as string)],
   mcp_integre: (hote, port, brut) => {
     const surcharge = viaSchema({ mcp: { local_servers: brut } }).mcp.local_servers?.["local-tools"];
     const d = builtinLocalMcpDepuis(hote as string, port as number, surcharge);

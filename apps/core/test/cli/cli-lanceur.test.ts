@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/cli/cli-lanceur.test.ts — réglages que ./elpis lisait par des scripts Python intégrés (vecteurs des scripts figés), contrôles fs-local et réglages du doctor. */
-import { mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { existePy } from "@elpis/common";
 import { surchargerConfig } from "@elpis/config";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -57,7 +56,7 @@ describe("réglages du lanceur (scripts Python figés)", () => {
       const contenu = V.configs[c.config];
       const sources = {
         env: { APP_CONFIG_PATH: chemin, ...c.env },
-        existe: (p: string) => (p.endsWith(".service") ? c.unites.includes(p) : existePy(p)),
+        existe: (p: string) => (p.endsWith(".service") ? c.unites.includes(p) : existsSync(p)),
       };
       // A bare NaN in config.json answers as the same file with a finite number there.
       const finite = new Map<string, string>();
@@ -66,7 +65,7 @@ describe("réglages du lanceur (scripts Python figés)", () => {
         for (const q of FIGEES) finite.set(q, repondre(q, sources));
       }
       if (contenu === null || contenu === undefined) {
-        if (existePy(chemin)) unlinkSync(chemin);
+        if (existsSync(chemin)) unlinkSync(chemin);
       } else writeFileSync(chemin, contenu, "utf-8");
       for (const q of FIGEES) {
         const obtenue = repondre(q, sources);

@@ -29,7 +29,6 @@ import {
   sansAccentsPy,
 } from "@elpis/common";
 import type { EntreeZipEcrite } from "@elpis/common";
-import { pyJoin } from "@elpis/config";
 
 import {
   addUserSkillFile,
@@ -73,7 +72,7 @@ import {
 import type { SkillSpec } from "../../src/skills/bibliotheque";
 import type { Frontmatter } from "../../src/skills/frontmatter";
 import { VERROU_DELAI_S } from "../../src/skills/verrou";
-import { ecrireArbre, empreinteArbre, poserEnv, relatif } from "./arbre";
+import { ecrireArbre, empreinteArbre, poserEnv, relatif, sous } from "./arbre";
 import type { ContenuArbre } from "./arbre";
 
 type Issue = { valeur: unknown } | { erreur: string; message: string };
@@ -117,7 +116,7 @@ async function nouvelleRacine(): Promise<string> {
 function environnement(racine: string): void {
   remettreEnv();
   remettreEnv = poserEnv({
-    APP_SKILLS_DIR: pyJoin(racine, "global"),
+    APP_SKILLS_DIR: sous(racine, "global"),
     SKILLS_LOCK_PATH: `${racine}.skills_write.lock`,
   });
   invalidateSkillsScanCache();
@@ -191,7 +190,7 @@ describe("découverte, recherche et matching (vecteurs Python)", () => {
 
   it("découvre et résume les skills comme discover_skills", async () => {
     environnement(racine);
-    const user = pyJoin(racine, "user_skills/alice");
+    const user = sous(racine, "user_skills/alice");
     const obtenu = {
       tout: resumes(await discoverSkills(null), racine),
       avec_user: resumes(await discoverSkills(user), racine),
@@ -201,7 +200,7 @@ describe("découverte, recherche et matching (vecteurs Python)", () => {
       user: resumes(await discoverSkillsBySource("user", user), racine),
       user_sans_dossier: resumes(await discoverSkillsBySource("user", null), racine),
       source_invalide: await issue(() => discoverSkillsBySource("autre"), racine),
-      user_absent: resumes(await discoverSkills(pyJoin(racine, "user_skills/absent")), racine),
+      user_absent: resumes(await discoverSkills(sous(racine, "user_skills/absent")), racine),
     };
     // The vector records Python's ValueError for an unknown source; the code raises a plain Error with the same message.
     expect(obtenu.source_invalide).toEqual({ erreur: "Error", message: 'source invalide : "autre"' });
@@ -217,7 +216,7 @@ describe("découverte, recherche et matching (vecteurs Python)", () => {
 
   it("retrouve les entrées par id, nom ou slug", async () => {
     environnement(racine);
-    const user = pyJoin(racine, "user_skills/alice");
+    const user = sous(racine, "user_skills/alice");
     for (const r of V.recherches) {
       const ident = r["ident"] as string;
       const forme = (s: SkillSpec | null): unknown => (s === null ? null : [s.id, relatif(s.path, racine)]);
@@ -233,7 +232,7 @@ describe("découverte, recherche et matching (vecteurs Python)", () => {
 
   it("classe les skills pertinents comme match_skills", async () => {
     environnement(racine);
-    const specs = await discoverSkills(pyJoin(racine, "user_skills/alice"));
+    const specs = await discoverSkills(sous(racine, "user_skills/alice"));
     for (const c of V.matching) {
       const ids = matchSkills(c.requete, specs, { topN: nombre(c.top_n), minScore: nombre(c.min_score) }).map(
         (s) => s.id,
@@ -309,7 +308,7 @@ describe("slugs, jetons et rendus (vecteurs Python)", () => {
 /** Opération d'un scénario du générateur, chemins relatifs à `racine`. */
 function operation(op: unknown[], racine: string): () => Promise<unknown> {
   const [nom, ...a] = op as [string, ...unknown[]];
-  const chemin = (r: unknown): string | null => (r === null ? null : pyJoin(racine, r as string));
+  const chemin = (r: unknown): string | null => (r === null ? null : sous(racine, r as string));
   const s = (i: number): string => a[i] as string;
   const o = (i: number): string | null => a[i] as string | null;
   switch (nom) {
@@ -362,28 +361,28 @@ describe("renommage vers un slug déjà pris ailleurs", () => {
   it("refuse sans toucher au skill-dossier qui porte déjà ce slug", async () => {
     const racine = await nouvelleRacine();
     environnement(racine);
-    const global = pyJoin(racine, "global");
-    await mkdir(pyJoin(global, "pack/deploy/scripts"), { recursive: true });
-    await writeFile(pyJoin(global, "pack/deploy/SKILL.md"), "---\nname: deploy\ndescription: d\n---\nb\n");
-    await writeFile(pyJoin(global, "pack/deploy/scripts/run.sh"), "echo ok\n");
-    await mkdir(pyJoin(global, "foo"));
-    await writeFile(pyJoin(global, "foo/SKILL.md"), "---\nname: foo\ndescription: f\n---\nb\n");
+    const global = sous(racine, "global");
+    await mkdir(sous(global, "pack/deploy/scripts"), { recursive: true });
+    await writeFile(sous(global, "pack/deploy/SKILL.md"), "---\nname: deploy\ndescription: d\n---\nb\n");
+    await writeFile(sous(global, "pack/deploy/scripts/run.sh"), "echo ok\n");
+    await mkdir(sous(global, "foo"));
+    await writeFile(sous(global, "foo/SKILL.md"), "---\nname: foo\ndescription: f\n---\nb\n");
     invalidateSkillsScanCache();
     await expect(saveGlobalSkill("deploy", "f", "b", [], null, { prevName: "foo" })).rejects.toThrow(
       SkillSaveError,
     );
-    expect(readFileSync(pyJoin(global, "pack/deploy/scripts/run.sh"), "utf-8")).toBe("echo ok\n");
-    expect(readFileSync(pyJoin(global, "foo/SKILL.md"), "utf-8")).toContain("name: foo");
+    expect(readFileSync(sous(global, "pack/deploy/scripts/run.sh"), "utf-8")).toBe("echo ok\n");
+    expect(readFileSync(sous(global, "foo/SKILL.md"), "utf-8")).toContain("name: foo");
   });
 });
 
 /** Skill écrit directement sur le disque, comme par un autre processus. */
 async function ecritAilleurs(dossier: string, rel: string): Promise<string> {
-  const d = pyJoin(dossier, rel);
+  const d = sous(dossier, rel);
   await mkdir(d, { recursive: true });
   const nom = rel.slice(rel.lastIndexOf("/") + 1);
   await writeFile(
-    pyJoin(d, "SKILL.md"),
+    sous(d, "SKILL.md"),
     `---\nname: ${nom}\ndescription: écrit par un autre processus\n---\nb\n`,
   );
   return d;
@@ -399,9 +398,9 @@ describe("sous le verrou d'écriture, l'inventaire vient du disque (51dd654)", (
 
   async function cacheChaud(): Promise<void> {
     environnement(racine);
-    await rm(pyJoin(racine, "global"), { recursive: true, force: true });
-    globale = pyJoin(racine, "global");
-    await mkdir(pyJoin(globale, "learned"), { recursive: true });
+    await rm(sous(racine, "global"), { recursive: true, force: true });
+    globale = sous(racine, "global");
+    await mkdir(sous(globale, "learned"), { recursive: true });
     expect(await discoverSkillsBySource("global")).toEqual([]);
     expect(await discoverSkillsBySource("learned")).toEqual([]);
   }
@@ -410,17 +409,17 @@ describe("sous le verrou d'écriture, l'inventaire vient du disque (51dd654)", (
     await cacheChaud();
     await ecritAilleurs(globale, "outils/bilan");
     await expect(saveLearnedSkill("bilan", "d", "b")).rejects.toThrow(SkillSaveError);
-    await expect(stat(pyJoin(globale, "learned/bilan"))).rejects.toThrow();
+    await expect(stat(sous(globale, "learned/bilan"))).rejects.toThrow();
   });
 
   it("la promotion relit les deux inventaires", async () => {
     await cacheChaud();
-    await ecritAilleurs(pyJoin(globale, "learned"), "bilan");
+    await ecritAilleurs(sous(globale, "learned"), "bilan");
     await ecritAilleurs(globale, "outils/bilan");
     await expect(promoteLearnedSkill("bilan")).rejects.toThrow(/existe déjà/u);
-    await ecritAilleurs(pyJoin(globale, "learned"), "resume");
-    expect(await promoteLearnedSkill("resume")).toBe(pyJoin(globale, "resume"));
-    expect((await stat(pyJoin(globale, "resume/SKILL.md"))).isFile()).toBe(true);
+    await ecritAilleurs(sous(globale, "learned"), "resume");
+    expect(await promoteLearnedSkill("resume")).toBe(sous(globale, "resume"));
+    expect((await stat(sous(globale, "resume/SKILL.md"))).isFile()).toBe(true);
   });
 
   it("la suppression d'un id qualifié voit un sous-skill écrit par un autre processus", async () => {
@@ -428,7 +427,7 @@ describe("sous le verrou d'écriture, l'inventaire vient du disque (51dd654)", (
     const d = await ecritAilleurs(globale, "outils/bilan");
     await ecritAilleurs(d, "detail");
     expect(await deleteGlobalSkill("bilan/detail")).toBe(true);
-    await expect(stat(pyJoin(d, "detail"))).rejects.toThrow();
+    await expect(stat(sous(d, "detail"))).rejects.toThrow();
   });
 
   it("hors verrou et dans les autres contextes, le cache sert ; le scan sous verrou ne le remplit pas", async () => {
@@ -457,9 +456,9 @@ describe("sous le verrou d'écriture, l'inventaire vient du disque (51dd654)", (
     const a = await ecritAilleurs(globale, "dom/a");
     const b = await ecritAilleurs(a, "b");
     await ecritAilleurs(b, "c");
-    await ecritAilleurs(pyJoin(a, "z"), "d");
-    await writeFile(pyJoin(b, "interne.md"), "---\nname: interne\ndescription: x\n---\nb\n");
-    await writeFile(pyJoin(globale, "dom/legacy.md"), "---\nname: legacy\ndescription: x\n---\nb\n");
+    await ecritAilleurs(sous(a, "z"), "d");
+    await writeFile(sous(b, "interne.md"), "---\nname: interne\ndescription: x\n---\nb\n");
+    await writeFile(sous(globale, "dom/legacy.md"), "---\nname: legacy\ndescription: x\n---\nb\n");
     invalidateSkillsScanCache();
     const ids = (await discoverSkillsBySource("global")).map((s) => [s.id, s.parentId, s.depth]);
     expect(ids.sort()).toEqual([
@@ -475,14 +474,14 @@ describe("sous le verrou d'écriture, l'inventaire vient du disque (51dd654)", (
 describe("import .zip", () => {
   it.each(V.zips.map((z) => [z.nom, z] as const))("%s", async (_nom, z) => {
     const racine = await nouvelleRacine();
-    const dest = pyJoin(racine, "import");
+    const dest = sous(racine, "import");
     await mkdir(dest);
-    await mkdir(pyJoin(racine, "ailleurs"));
+    await mkdir(sous(racine, "ailleurs"));
     if (z.nom.startsWith("existant")) {
-      await mkdir(pyJoin(dest, "existe"));
-      await writeFile(pyJoin(dest, "existe/ancien.txt"), "ancien");
+      await mkdir(sous(dest, "existe"));
+      await writeFile(sous(dest, "existe/ancien.txt"), "ancien");
     }
-    if (z.nom === "lien_hors") await symlink("../ailleurs", pyJoin(dest, "evasion"));
+    if (z.nom === "lien_hors") await symlink("../ailleurs", sous(dest, "evasion"));
     environnement(racine);
     const { nom: _n, zip, options, arbre, ...attendu } = z;
     const obtenu = await issue(
@@ -497,9 +496,9 @@ describe("import .zip", () => {
 describe("import .zip en écrasement", () => {
   it("une extraction qui échoue laisse l'ancien skill intact", async () => {
     const racine = await nouvelleRacine();
-    const dest = pyJoin(racine, "import");
-    await mkdir(pyJoin(dest, "a"), { recursive: true });
-    await writeFile(pyJoin(dest, "a/ancien.txt"), "ancien");
+    const dest = sous(racine, "import");
+    await mkdir(sous(dest, "a"), { recursive: true });
+    await writeFile(sous(dest, "a/ancien.txt"), "ancien");
     environnement(racine);
     const entree = (nom: string): EntreeZipEcrite => ({
       nom,
@@ -509,7 +508,7 @@ describe("import .zip en écrasement", () => {
     });
     const zip = ecrireZip([entree("a/SKILL.md"), entree("a/SKILL.md/x")]);
     await expect(installSkillZip(zip, dest, { source: "global", overwrite: true })).rejects.toThrow();
-    expect(readFileSync(pyJoin(dest, "a/ancien.txt"), "utf-8")).toBe("ancien");
+    expect(readFileSync(sous(dest, "a/ancien.txt"), "utf-8")).toBe("ancien");
     expect(readdirSync(dest)).toEqual(["a"]);
   });
 });
@@ -517,10 +516,10 @@ describe("import .zip en écrasement", () => {
 describe("import .zip en écrasement, mise de côté en échec", () => {
   it("une cible pas encore mise de côté reste intacte quand une mise de côté échoue", async () => {
     const racine = await nouvelleRacine();
-    const dest = pyJoin(racine, "import");
+    const dest = sous(racine, "import");
     for (const n of ["a", "b", "c"]) {
-      await mkdir(pyJoin(dest, n), { recursive: true });
-      await writeFile(pyJoin(dest, `${n}/ancien.txt`), n);
+      await mkdir(sous(dest, n), { recursive: true });
+      await writeFile(sous(dest, `${n}/ancien.txt`), n);
     }
     environnement(racine);
     const entree = (nom: string): EntreeZipEcrite => ({
@@ -536,9 +535,9 @@ describe("import .zip en écrasement, mise de côté en échec", () => {
     } finally {
       echecRename.motif = "";
     }
-    expect(readFileSync(pyJoin(dest, "a/ancien.txt"), "utf-8")).toBe("a");
-    expect(readFileSync(pyJoin(dest, "b/ancien.txt"), "utf-8")).toBe("b");
-    expect(readFileSync(pyJoin(dest, "c/ancien.txt"), "utf-8")).toBe("c");
+    expect(readFileSync(sous(dest, "a/ancien.txt"), "utf-8")).toBe("a");
+    expect(readFileSync(sous(dest, "b/ancien.txt"), "utf-8")).toBe("b");
+    expect(readFileSync(sous(dest, "c/ancien.txt"), "utf-8")).toBe("c");
     expect(readdirSync(dest).sort()).toEqual(["a", "b", "c"]);
   });
 });
@@ -546,10 +545,10 @@ describe("import .zip en écrasement, mise de côté en échec", () => {
 describe("import .zip en écrasement, restauration en échec", () => {
   it("une restauration impossible est journalisée avec les deux chemins, l'erreur d'origine remonte", async () => {
     const racine = await nouvelleRacine();
-    const dest = pyJoin(racine, "import");
+    const dest = sous(racine, "import");
     for (const n of ["a", "b"]) {
-      await mkdir(pyJoin(dest, n), { recursive: true });
-      await writeFile(pyJoin(dest, `${n}/ancien.txt`), n);
+      await mkdir(sous(dest, n), { recursive: true });
+      await writeFile(sous(dest, `${n}/ancien.txt`), n);
     }
     environnement(racine);
     const entree = (nom: string): EntreeZipEcrite => ({
@@ -591,7 +590,7 @@ describe("export .zip (relu comme zipfile)", () => {
           (k) => typeof V.arbre[k] === "object" && "hex" in (V.arbre[k] as object),
         ),
       ]) {
-        const p = pyJoin(racine, r);
+        const p = sous(racine, r);
         await chmod(p, r.endsWith(".sh") ? 0o755 : 0o644);
         await utimes(p, 1767323046, 1767323046);
       }

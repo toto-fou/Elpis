@@ -262,7 +262,7 @@ export async function storeTransaction<T>(chemin: string, delaiS: number, f: () 
   }
 }
 
-/** Text of a memory, skill or prompt file: strict UTF-8, BOM kept, CR LF and CR read as LF (the entry separator and the frontmatter reader see LF only). */
+/** Text of a memory, skill or prompt file: strict UTF-8, BOM kept, CR LF and CR read as LF (the store's entry separator matches LF only; prompt and skill text reaches the model with LF). */
 export async function readTextLf(chemin: string): Promise<string> {
   return DECODEUR.decode(await readFile(chemin)).replace(/\r\n?/g, "\n");
 }

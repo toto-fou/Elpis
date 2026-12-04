@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** packages/skills/src/verrou.ts — verrou des écritures de skills : réentrant dans une même chaîne d'appels, exclusif dans le processus, puis `.skills_write.lock` (v1.1) entre processus, fail-open. */
 import { AsyncLocalStorage } from "node:async_hooks";
+import path from "node:path";
 
 import { journal } from "@elpis/http";
 import { Verrou } from "@elpis/mcp";
@@ -72,8 +73,8 @@ export class VerrouEcritureSkills {
   }
 }
 
-/** Chemin du verrou : `SKILLS_LOCK_PATH`, sinon `<racine des skills globaux>/.skills_write.lock`. */
+/** Lock path: `SKILLS_LOCK_PATH`, else `<global library>/.skills_write.lock`, in normal form (every process computes the same one). */
 export function cheminVerrouSkills(racineGlobale: () => string): string {
   const surcharge = (process.env["SKILLS_LOCK_PATH"] ?? "").trim();
-  return surcharge || `${racineGlobale()}/.skills_write.lock`;
+  return surcharge ? path.posix.normalize(surcharge) : path.posix.join(racineGlobale(), ".skills_write.lock");
 }

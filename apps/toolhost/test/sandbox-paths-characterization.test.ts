@@ -88,9 +88,9 @@ describe("GET /api/sandbox/snapshots: SANDBOX_DIR → where the account's snapsh
 });
 
 describe("arreterInactifs: account label of a container → the /work its activity is read from (docker faked)", () => {
-  /** SANDBOX_DIR = `gc/sblink`, a link to `gc/real/sb`; only `alice`'s /work is old; `bob` has none. */
+  /** SANDBOX_DIR = `gc/sblink`, a link to `gc/real/sb`; only `alice`'s /work is old; `bob` has none; `gc/up/work` is where `../up` leads on the text. */
   beforeAll(() => {
-    for (const d of ["gc/real/sb/alice/work", "gc/real/up/work", "gc/abs/work", "gc/bin"])
+    for (const d of ["gc/real/sb/alice/work", "gc/real/up/work", "gc/up/work", "gc/abs/work", "gc/bin"])
       mkdirSync(path.join(T, d), { recursive: true });
     utimesSync(path.join(T, "gc", "real", "sb", "alice", "work"), 1_000_000_000, 1_000_000_000);
     symlinkSync(path.join(T, "gc", "real", "sb"), path.join(T, "gc", "sblink"));
@@ -113,15 +113,25 @@ esac
     chmodSync(path.join(T, "gc", "bin", "docker"), 0o755);
   });
 
-  it("an absolute label and a `..` label are read where they lead physically; a missing /work counts as idle", async () => {
+  it("a label that is not one folder name (absolute, `..`) counts as idle, like a missing /work", async () => {
     vi.stubEnv("PATH", path.join(T, "gc", "bin"));
     const restore = surchargerConfig({ SANDBOX_DIR: path.join(T, "gc", "sblink") });
     try {
-      expect(await arreterInactifs(1)).toEqual(["elpis-sb-alice", "elpis-sb-bob"]);
+      expect(await arreterInactifs(1)).toEqual([
+        "elpis-sb-alice",
+        "elpis-sb-abs",
+        "elpis-sb-up",
+        "elpis-sb-bob",
+      ]);
       const stops = readFileSync(path.join(T, "gc", "calls"), "utf8")
         .split("\n")
         .filter((l) => l.startsWith("stop "));
-      expect(stops).toEqual(["stop -t 5 elpis-sb-alice", "stop -t 5 elpis-sb-bob"]);
+      expect(stops).toEqual([
+        "stop -t 5 elpis-sb-alice",
+        "stop -t 5 elpis-sb-abs",
+        "stop -t 5 elpis-sb-up",
+        "stop -t 5 elpis-sb-bob",
+      ]);
     } finally {
       restore();
     }

@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
-/** packages/security/test/confinement-paths.test.ts — lexicalRel and relUnder on odd path forms: escapes through `..` and links, absolute targets, a leading `//`, a trailing `/`, a missing base, NUL and lone surrogates. */
+/** packages/security/test/confinement-paths.test.ts — lexicalRel on odd path forms: escapes through `..` and links, absolute targets, a leading `//`, a trailing `/`, a missing base, NUL and lone surrogates. */
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { lexicalRel, relUnder } from "../src/confinement";
+import { lexicalRel } from "../src/confinement";
 import type { OptionsLexical } from "../src/confinement";
 
 /** Temporary root: `sb/u/work` (the sandbox root) with `out` linking outside, `link` to the root, `ulink` to `sb/u`. */
@@ -102,32 +102,5 @@ describe("lexicalRel: base, target, options → outcome", () => {
   ];
   it.each(rows)("%j, %j, %j → %j", (base, target, options, expected) => {
     expect(outcome(() => lexicalRel(at(base), at(target), options))).toBe(expected);
-  });
-});
-
-describe("relUnder: base, target → outcome", () => {
-  const rows: [string, string, string][] = [
-    [W, "x/../..", "rel:x/../.."],
-    [W, "..", "rel:.."],
-    [W, "", "rel:."],
-    [W, `${W}/a/`, "rel:a"],
-    [W, `${W}/../etc`, "rel:../etc"],
-    [W, `${W}x`, 'SandboxPathError: path outside the sandbox root: "{T}/sb/u/workx"'],
-    [W, `/${W}/a`, 'SandboxPathError: path outside the sandbox root: "/{T}/sb/u/work/a"'],
-    [W, "{T}/link/a", 'SandboxPathError: path outside the sandbox root: "{T}/link/a"'],
-    ["{T}/link", `${W}/a`, "rel:a"],
-    [
-      "{T}/ulink/../u/work",
-      "{T}/u/work/a",
-      'SandboxPathError: path outside the sandbox root: "{T}/u/work/a"',
-    ],
-    ["{T}/absent/work", "{T}/absent/work/a", "rel:a"],
-    ["/x\0", "/y", "UnresolvablePathError: lstat: embedded null character in path"],
-    ["/\ud800", "/\ud800/a", "rel:a"],
-    ["/", "/etc/passwd", "rel:etc/passwd"],
-    ["/", "//etc", 'SandboxPathError: path outside the sandbox root: "//etc"'],
-  ];
-  it.each(rows)("%j, %j → %j", (base, target, expected) => {
-    expect(outcome(() => relUnder(at(base), at(target)))).toBe(expected);
   });
 });

@@ -84,9 +84,9 @@ describe("motifMontages: sandbox path, root, missing entries allowed → verdict
 
   const rows: [string, string, boolean, string][] = [
     ["{T}/bacs/alice/work", "{T}/bacs", false, '""'],
-    ["{T}/bacs/alice/work/", "{T}/bacs", false, '""'],
-    ["{T}/bacs//alice/work", "{T}/bacs", false, '""'],
-    ["{T}/bacs/./alice/./work", "{T}/bacs", false, '""'],
+    ["{T}/bacs/alice/work/", "{T}/bacs", false, '"{T}/bacs/alice/work/ hors de {T}/bacs"'],
+    ["{T}/bacs//alice/work", "{T}/bacs", false, '"{T}/bacs//alice/work hors de {T}/bacs"'],
+    ["{T}/bacs/./alice/./work", "{T}/bacs", false, '"{T}/bacs/./alice/./work hors de {T}/bacs"'],
     ["/{T}/bacs/alice/work", "{T}/bacs", false, '"/{T}/bacs/alice/work hors de {T}/bacs"'],
     ["{T}/bacs/x/../alice/work", "{T}/bacs", false, '"{T}/bacs/x/../alice/work hors de {T}/bacs"'],
     ["{T}/bacs/alice/work", "{T}/bacs/", false, '""'],
@@ -183,10 +183,10 @@ describe("agentDir: repository root (ELPIS_RACINE) → agent mount source", () =
 
 describe("candidateTarPaths: ELPIS_SANDBOX_IMAGE_TAR → first candidate", () => {
   const rows: [string, string][] = [
-    ["//x//y/./z.tar/", "//x/y/z.tar"],
+    ["//x//y/./z.tar/", "//x//y/./z.tar/"],
     ["/a/../b.tar", "/a/../b.tar"],
     ["rel/x.tar", "rel/x.tar"],
-    ["./", "."],
+    ["./", "./"],
   ];
   it.each(rows)("%j → %j", (value, expected) => {
     vi.stubEnv("ELPIS_SANDBOX_IMAGE_TAR", value);

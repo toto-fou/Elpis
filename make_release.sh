@@ -83,8 +83,8 @@ while [ $# -gt 0 ]; do
     shift
 done
 if [ -z "$VERSION" ]; then
-    VERSION="$(sed -n 's/^version *= *"\(.*\)"/\1/p' pyproject.toml 2>/dev/null | head -1)"
-    VERSION="${VERSION:-0.0.0}"
+    VERSION="$(sed -n 's/^version *= *"\(.*\)"/\1/p' pyproject.toml | head -1)"
+    [ -n "$VERSION" ] || die "Version introuvable dans pyproject.toml : la passer en argument (ex. 0.3.1)."
 fi
 if [ "$SIGN" -eq 1 ]; then
     command -v gpg >/dev/null 2>&1 || die "--sign : gpg est absent du PATH."
@@ -114,7 +114,7 @@ sources_sandbox() {
         echo "== Paquets Debian de l'image (dpkg-query -W : paquet, version) =="
         echo "Sources : apt-get source <paquet>=<version> sous Debian, ou https://snapshot.debian.org"
         if docker image inspect "$image" >/dev/null 2>&1; then
-            docker run --rm --entrypoint dpkg-query "$image" -W 2>/dev/null \
+            docker run --rm --entrypoint dpkg-query "$image" -W \
                 || echo "(dpkg-query indisponible dans l'image)"
         else
             echo "(image absente du démon Docker : liste non produite)"
@@ -292,11 +292,11 @@ verifier_core() {
         BIND="127.0.0.1:$port" "$node" "$core/main.mjs" > "$inst/core.log" 2>&1 &
     pid=$!
     for _ in $(seq 1 120); do
-        if curl --noproxy '*' -fsS -m 2 -o /dev/null "http://127.0.0.1:$port/api/health" 2>/dev/null; then sain=1; break; fi
-        kill -0 "$pid" 2>/dev/null || break
+        if curl --noproxy '*' -fsS -m 2 -o /dev/null "http://127.0.0.1:$port/api/health"; then sain=1; break; fi  # not up yet: retry
+        kill -0 "$pid" 2>/dev/null || break  # server died: stop waiting
         sleep 0.5
     done
-    kill -TERM "$pid" 2>/dev/null || true
+    kill -TERM "$pid" 2>/dev/null || true  # server already gone is fine
     wait "$pid" || rc=$?
     if [ "$sain" -ne 1 ] || [ "$rc" -ne 0 ]; then
         cat "$inst/core.log" >&2
@@ -320,11 +320,11 @@ verifier_hote() {
         LOCAL_MCP_HOST=127.0.0.1 LOCAL_MCP_PORT="$port" "$node" "$hote/main.mjs" > "$inst/hote.log" 2>&1 &
     pid=$!
     for _ in $(seq 1 120); do
-        if curl --noproxy '*' -fsS -m 2 -o /dev/null "http://127.0.0.1:$port/health" 2>/dev/null; then sain=1; break; fi
-        kill -0 "$pid" 2>/dev/null || break
+        if curl --noproxy '*' -fsS -m 2 -o /dev/null "http://127.0.0.1:$port/health"; then sain=1; break; fi  # not up yet: retry
+        kill -0 "$pid" 2>/dev/null || break  # server died: stop waiting
         sleep 0.5
     done
-    kill -TERM "$pid" 2>/dev/null || true
+    kill -TERM "$pid" 2>/dev/null || true  # server already gone is fine
     wait "$pid" || rc=$?
     if [ "$sain" -ne 1 ] || [ "$rc" -ne 0 ]; then
         cat "$inst/hote.log" >&2
@@ -425,6 +425,7 @@ ok "Runtime Node.js $NODE_VERSION sans npm, npx ni corepack (empreinte ${emprein
     echo "node    : $NODE_VERSION, $(runtime_archive "$ARCH") (sans npm ; empreinte du runtime $empreinte)"
     echo "core    : $(sed -n 's/.*"empreinte": "\([0-9a-f]*\)".*/\1/p' "$OUT/core/construction.json") (empreinte des sources)"
     echo "hôte    : $(sed -n 's/.*"empreinte": "\([0-9a-f]*\)".*/\1/p' "$OUT/toolhost/construction.json") (empreinte des sources, $cible)"
+    # no git checkout (source tarball): shown as ?
     echo "web     : $(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo '?') (apps/frontend/dist, Vite)"
     [ -f "$OUT/browser/dist/construction.json" ] && echo "navig.  : $(sed -n 's/.*"empreinte": "\([0-9a-f]*\)".*/\1/p' "$OUT/browser/dist/construction.json") (empreinte des sources, browser/dist)"
     echo "sbom    : sbom/ (CycloneDX JSON), licences Python : wheels/LICENCES-PYTHON.txt"

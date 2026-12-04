@@ -30,10 +30,10 @@ mkdir -p debs
 # sur les paquets remplacés depuis (le miroir ne garde que la version
 # courante). Non bloquant : les 404 sur les libs de base sont tolérés plus bas.
 if [ "$(id -u)" -eq 0 ]; then
-    apt-get update || true
+    apt-get update || echo "[warn] apt-get update en échec — index existant utilisé." >&2
 elif command -v sudo >/dev/null 2>&1; then
     if sudo -n true 2>/dev/null; then
-        sudo apt-get update || true
+        sudo apt-get update || echo "[warn] apt-get update en échec — index existant utilisé." >&2
     elif [ -t 0 ]; then
         # Terminal interactif : laisser sudo demander le mot de passe.
         sudo apt-get update || echo "[warn] apt-get update refusé — index existant utilisé."
@@ -46,7 +46,7 @@ fi
 mapfile -t PKGS < <({ echo caddy
     apt-cache depends --no-recommends --no-suggests --no-conflicts \
         --no-breaks --no-replaces --no-enhances caddy \
-        | awk '/^ *(Pre)?Depends:/ {print $2}' | grep -v '^<' || true
+        | awk '/^ *(Pre)?Depends:/ {print $2}' | grep -v '^<' || true  # no real dependency: caddy alone
   } | sort -u)
 [ "${#PKGS[@]}" -ge 1 ] || { echo "Paquet caddy introuvable dans l'index apt." >&2; exit 1; }
 echo "Paquets à vendoriser : ${PKGS[*]}"

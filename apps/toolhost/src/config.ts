@@ -4,8 +4,8 @@ import { readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 
-import { isErrno, reprPy, warnThrottled, trimEndChars, trimWhiteSpace } from "@elpis/common";
-import { config, envInt, envText, pyJoin, pyPath, realpathPy } from "@elpis/config";
+import { isErrno, realpathLenient, reprPy, warnThrottled, trimEndChars, trimWhiteSpace } from "@elpis/common";
+import { config, envInt, envText, resolveRel } from "@elpis/config";
 import {
   compilerSchema,
   erreursSchema,
@@ -102,19 +102,14 @@ function expanduser(p: string): string {
 /** `config_path()` : `TOOLHOST_CONFIG` (relatif à la racine du dépôt), sinon `<racine>/toolhost.json`. */
 export function configPath(env: NodeJS.ProcessEnv = process.env): string {
   const brut = (env["TOOLHOST_CONFIG"] ?? "").trim();
-  if (brut) {
-    const p = pyPath(expanduser(brut));
-    return p.startsWith("/") ? p : pyJoin(racine(), p);
-  }
-  return pyJoin(racine(), NOM_FICHIER);
+  if (!brut) return path.posix.join(racine(), NOM_FICHIER);
+  const p = expanduser(brut);
+  return p.startsWith("/") ? p : `${racine()}/${p}`;
 }
 
-/** `_rel` : vide → vide ; absolu gardé (normalisé) ; relatif résolu sous la racine (liens suivis). */
+/** A path setting (`~` expanded) read as the app's settings are: empty stays empty, absolute is kept as written, relative is resolved under the root. */
 function relatif(valeur: string | undefined, defaut: string): string {
-  const s = trimWhiteSpace(valeur ?? defaut);
-  if (!s) return "";
-  const q = pyPath(expanduser(s));
-  return q.startsWith("/") ? q : realpathPy(pyJoin(racine(), q));
+  return resolveRel(expanduser(trimWhiteSpace(valeur ?? defaut)), racine());
 }
 
 /** `_read_token_file` : première ligne nettoyée, `""` si absent ; un fichier présent mais illisible refuse le démarrage. */
@@ -319,7 +314,8 @@ export function chargerConfig(chemin?: string, env: NodeJS.ProcessEnv = process.
   const fams = familles(env, file, warnings);
   const sandboxDir = relatif(file.sandboxDir, env["APP_SANDBOX_DIR"] || config.SANDBOX_DIR || "");
   let dbPath = relatif(file.dbPath, "");
-  if (source === "file" && !dbPath) dbPath = realpathPy(pyJoin(racine(), "user_db/toolhost.db"));
+  if (source === "file" && !dbPath)
+    dbPath = realpathLenient(path.posix.join(racine(), "user_db/toolhost.db"));
   const texte = (variable: string, valeur: string | undefined): string =>
     trimWhiteSpace(envText(env, variable) ?? valeur ?? "");
   signalerAmontObsolete(env, file, warnings);

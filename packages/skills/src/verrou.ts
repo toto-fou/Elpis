@@ -5,7 +5,6 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { journal } from "@elpis/http";
 import { Verrou } from "@elpis/mcp";
 import { VerrouFichier, VerrouOccupe } from "@elpis/locks";
-import { pyJoin, pyPath } from "@elpis/config";
 
 /** Plafond d'attente du verrou de fichier sous contention avant fail-open. */
 export const VERROU_DELAI_S = 5.0;
@@ -76,5 +75,5 @@ export class VerrouEcritureSkills {
 /** Chemin du verrou : `SKILLS_LOCK_PATH`, sinon `<racine des skills globaux>/.skills_write.lock`. */
 export function cheminVerrouSkills(racineGlobale: () => string): string {
   const surcharge = (process.env["SKILLS_LOCK_PATH"] ?? "").trim();
-  return surcharge ? pyPath(surcharge) : pyJoin(racineGlobale(), ".skills_write.lock");
+  return surcharge || `${racineGlobale()}/.skills_write.lock`;
 }

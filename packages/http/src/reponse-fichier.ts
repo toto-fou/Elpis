@@ -39,8 +39,8 @@ export class PlageInsatisfiable extends Error {
   }
 }
 
-/** `st_mtime` de Python : `sec + nsec * 1e-9` en double. */
-export function mtimePy(mtimeNs: bigint): number {
+/** Modification time in seconds as `sec + nsec * 1e-9`, the value the ETag hashes and Last-Modified shows (clients keep the ETags they were sent; the image route vectors pin them). */
+function headerMtime(mtimeNs: bigint): number {
   let sec = mtimeNs / MILLIARD;
   let nsec = mtimeNs % MILLIARD;
   if (nsec < 0n) [sec, nsec] = [sec - 1n, nsec + MILLIARD];
@@ -73,7 +73,7 @@ export function entetesStat(
   mtimeNs: bigint,
   taille: bigint | number,
 ): { "content-length": string; "last-modified": string; etag: string } {
-  const mtime = mtimePy(mtimeNs);
+  const mtime = headerMtime(mtimeNs);
   const base = `${reprFlottant(mtime)}-${String(taille)}`;
   return {
     "content-length": String(taille),

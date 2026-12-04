@@ -10,18 +10,6 @@ export class UnresolvablePathError extends Error {
   }
 }
 
-/** Encoding refusal of a path holding a lone surrogate, its position counted in code points. */
-function surrogateMessage(p: string): string {
-  let position = 0;
-  for (const c of p) {
-    const code = c.codePointAt(0) ?? 0;
-    if (code >= 0xd800 && code <= 0xdfff)
-      return `'utf-8' codec can't encode character '\\u${code.toString(16)}' in position ${position}: surrogates not allowed`;
-    position++;
-  }
-  return "surrogates not allowed";
-}
-
 /** A failure of the file system on an entry (ENOENT, ENOTDIR, ELOOP, EACCES…), not a misuse of the call. */
 function isSystemError(e: unknown): boolean {
   return e instanceof Error && "code" in e && typeof e.code === "string" && !e.code.startsWith("ERR_");
@@ -29,8 +17,8 @@ function isSystemError(e: unknown): boolean {
 
 /** Physical path of `p` (from the working folder when relative): links followed while they exist, `..` applied after the link before it, a missing tail or a link loop kept as written; NUL or a lone surrogate throws `UnresolvablePathError`. */
 export function realpathLenient(p: string): string {
-  if (p.includes("\0")) throw new UnresolvablePathError("lstat: embedded null character in path");
-  if (!p.isWellFormed()) throw new UnresolvablePathError(surrogateMessage(p));
+  if (p.includes("\0")) throw new UnresolvablePathError("path contains a NUL character");
+  if (!p.isWellFormed()) throw new UnresolvablePathError("path contains a lone surrogate");
   const rest: (string | null)[] = p.split("/").reverse();
   let pending = rest.length;
   let current = p.startsWith("/") ? "/" : process.cwd();

@@ -2,15 +2,18 @@
 /** packages/skills/src/chemins.ts — fichiers à la pathlib et shutil de Python 3.13 (rglob, tri des chemins, resolve, relative_to, rmtree, copytree, move) pour la bibliothèque de skills. */
 import { cp, lstat, readdir, rename, rm, stat } from "node:fs/promises";
 
-import { comparePointsDeCode, isErrno, journalDe, UnresolvablePathError, warnThrottled } from "@elpis/common";
-import { pyJoin, pyPath, realpathPy } from "@elpis/config";
+import {
+  comparePointsDeCode,
+  isErrno,
+  journalDe,
+  realpathLenient,
+  UnresolvablePathError,
+  warnThrottled,
+} from "@elpis/common";
 
-/** `PurePosixPath(p)` découpé : racine (`""`, `/` ou `//`) et noms. */
+/** Root (`/` or none) and names of `p`: empty and `.` segments dropped, `..` kept as a name. */
 function decomposer(p: string): [string, string[]] {
-  const n = pyPath(p);
-  const racine = n.startsWith("//") && !n.startsWith("///") ? "//" : n.startsWith("/") ? "/" : "";
-  const corps = n.slice(racine.length);
-  return [racine, corps === "" || corps === "." ? [] : corps.split("/")];
+  return [p.startsWith("/") ? "/" : "", p.split("/").filter((s) => s !== "" && s !== ".")];
 }
 
 /** `PurePath.name`. */
@@ -51,7 +54,7 @@ export function ancetres(p: string): string[] {
 /** `_is_under` : `p.resolve()` sous `base.resolve()` (ou égal) ; faux sur toute erreur. */
 export function estSous(p: string, base: string): boolean {
   try {
-    return partiesRelatives(realpathPy(p), realpathPy(base)) !== null;
+    return partiesRelatives(realpathLenient(p), realpathLenient(base)) !== null;
   } catch (e) {
     if (!(e instanceof UnresolvablePathError || estErreurOs(e))) throw e;
     journalDe("skills").debug(`path outside base or unresolvable: ${e instanceof Error ? e.name : "error"}`);
@@ -61,8 +64,8 @@ export function estSous(p: string, base: string): boolean {
 
 /** `sorted()` de chemins : comparaison partie par partie, au point de code (`a/b` avant `a-b/c`). */
 export function comparerChemins(a: string, b: string): number {
-  const pa = pyPath(a).split("/");
-  const pb = pyPath(b).split("/");
+  const pa = a.split("/");
+  const pb = b.split("/");
   for (let i = 0; i < pa.length && i < pb.length; i++) {
     const c = comparePointsDeCode(pa[i] ?? "", pb[i] ?? "");
     if (c !== 0) return c;
@@ -73,7 +76,7 @@ export function comparerChemins(a: string, b: string): number {
 /** `Path.rglob(motif)` de 3.13 : toute entrée de l'arbre (racine exclue) dont le nom convient, sans descendre dans un lien. */
 export async function rglob(racine: string, convient: (nom: string) => boolean): Promise<string[]> {
   const sortie: string[] = [];
-  const pile = [pyPath(racine)];
+  const pile = [racine];
   for (let dossier = pile.pop(); dossier !== undefined; dossier = pile.pop()) {
     let entrees;
     try {
@@ -83,7 +86,7 @@ export async function rglob(racine: string, convient: (nom: string) => boolean):
       continue;
     }
     for (const e of entrees) {
-      const chemin = pyJoin(dossier, e.name);
+      const chemin = `${dossier}/${e.name}`;
       if (convient(e.name)) sortie.push(chemin);
       if (e.isDirectory()) pile.push(chemin);
     }

@@ -2,9 +2,9 @@
 /** packages/config/src/instance.ts — réglages du process : objet `config` mutable, calculé au premier import. */
 import path from "node:path";
 
-import { copieProfondePy } from "@elpis/common";
+import { copieProfondePy, realpathLenient } from "@elpis/common";
 
-import { gelerProfond, readJsonFile, realpathPy, resolveConfigJsonPath } from "./brut";
+import { gelerProfond, readJsonFile, resolveConfigJsonPath } from "./brut";
 import type { Dict } from "./brut";
 import type { ConfigFile } from "./config-file-schema";
 import { calculerReglages, propagerEnv } from "./reglages";
@@ -12,7 +12,7 @@ import type { Reglages } from "./reglages";
 
 /** Racine du dépôt : `ELPIS_RACINE`, sinon trois niveaux au-dessus de ce fichier (`packages/config/src`). */
 export function racineDepot(): string {
-  return realpathPy(process.env["ELPIS_RACINE"] || path.resolve(import.meta.dirname, "..", "..", ".."));
+  return realpathLenient(process.env["ELPIS_RACINE"] || path.resolve(import.meta.dirname, "..", "..", ".."));
 }
 
 function calculerDepuisProcessus(): { reglages: Reglages; brut: Dict; file: ConfigFile } {

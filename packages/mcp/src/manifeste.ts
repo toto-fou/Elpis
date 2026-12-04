@@ -143,7 +143,7 @@ export function commandeStdioHote(familles: readonly string[]): RepliStdio {
     type: TYPE_STDIO,
     command: surcharges.node ?? process.execPath,
     args: [
-      joindre(racineProjet(), "apps/toolhost/dist/main.mjs"),
+      path.posix.join(racineProjet(), "apps/toolhost/dist/main.mjs"),
       "--stdio",
       "--families",
       familles.join(","),
@@ -157,31 +157,16 @@ function expanduser(p: string): string {
   return (process.env["HOME"] || homedir()) + p.slice(1);
 }
 
-/** `Path(x)` posix : barres doublées et `.` retirés, `..` gardés (pas de résolution). */
-function cheminPy(p: string): string {
-  if (!p) return ".";
-  const absolu = p.startsWith("/");
-  const parties = p.split("/").filter((x) => x !== "" && x !== ".");
-  const corps = parties.join("/");
-  if (absolu) return "/" + corps;
-  return corps || ".";
-}
-
-function joindre(racine: string, p: string): string {
-  const q = cheminPy(p);
-  if (q.startsWith("/")) return q;
-  const r = cheminPy(racine);
-  return q === "." ? r : r === "." ? q : r.endsWith("/") ? r + q : `${r}/${q}`;
+/** `p` (`~` expanded) as written, under `root` when relative. */
+function underRoot(root: string, p: string): string {
+  const q = expanduser(p);
+  return q.startsWith("/") ? q : `${root}/${q}`;
 }
 
 /** `APP_MCP_MANIFEST` (relu à chaque appel) sinon `<racine>/mcp.json`. */
 export function manifestPath(): string {
   const brut = (process.env["APP_MCP_MANIFEST"] ?? "").trim();
-  if (brut) {
-    const p = cheminPy(expanduser(brut));
-    return p.startsWith("/") ? p : joindre(racineProjet(), p);
-  }
-  return joindre(racineProjet(), "mcp.json");
+  return brut ? underRoot(racineProjet(), brut) : path.posix.join(racineProjet(), "mcp.json");
 }
 
 const FINS_DE_LIGNE = new Set([0x0a, 0x0b, 0x0c, 0x0d, 0x1c, 0x1d, 0x1e, 0x85, 0x2028, 0x2029]);
@@ -216,10 +201,8 @@ export function substitute(
       return v || "";
     }
     if (kind === "file") {
-      let p = cheminPy(expanduser(arg));
-      if (!p.startsWith("/")) p = joindre(root, p);
       try {
-        const contenu = lireTexteUtf8(p);
+        const contenu = lireTexteUtf8(underRoot(root, arg));
         return contenu ? premiereLigne(contenu).trim() : "";
       } catch {
         warnings?.push(`fichier illisible : ${arg}`);
@@ -811,7 +794,7 @@ function buildEntry(name: string, e: ServerEntryFields, warnings: string[]): Ser
 
 /** Published schema location (the manifest is read through the schemas in `manifest-schema.ts`, never from this file). */
 export function schemaPath(): string {
-  return joindre(racineProjet(), "docs/schemas/mcp.schema.json");
+  return path.posix.join(racineProjet(), "docs/schemas/mcp.schema.json");
 }
 
 // ── Synthèse depuis la config héritée (aucun fichier) ───────────────────────

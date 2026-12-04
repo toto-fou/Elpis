@@ -23,7 +23,7 @@ import os from "node:os";
 import path from "node:path";
 
 import { bwrap, which } from "@elpis/sandbox";
-import { isErrno, journalDe, realpathPy, splitlinesPy, warnThrottled } from "@elpis/common";
+import { isErrno, journalDe, realpathLenient, splitlinesPy, warnThrottled } from "@elpis/common";
 import { configFile } from "@elpis/config";
 import { redactedCause, warnUnlessAbsent } from "../redacted-cause";
 
@@ -82,7 +82,7 @@ export function sofficeBin(): string {
     "";
   if (!cand) return "";
   try {
-    const reel = realpathPy(cand);
+    const reel = realpathLenient(cand);
     if (!statSync(reel).isFile()) return "";
     accessSync(reel, constants.X_OK);
     return reel;

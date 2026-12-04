@@ -122,13 +122,13 @@ _hors_terminal() {
     (
         local rc p1="" p2="" enfant
         [ ! -t 0 ] || exec </dev/null
-        { exec 3<&0; } 2>/dev/null || exec 3</dev/null
+        { exec 3<&0; } 2>/dev/null || exec 3</dev/null  # stdin may be closed; fall back to /dev/null
         [ "$brut" -eq 1 ] || { exec > >(filtre_affichage); p1=$!; }
         exec 2> >(filtre_affichage >&2); p2=$!
         setsid -w "$@" <&3 3<&- &
         enfant=$!
-        trap 'kill -TERM "$enfant" 2>/dev/null' INT TERM HUP
-        while :; do wait "$enfant"; rc=$?; kill -0 "$enfant" 2>/dev/null || break; done
+        trap 'kill -TERM "$enfant" 2>/dev/null' INT TERM HUP  # child already gone is fine
+        while :; do wait "$enfant"; rc=$?; kill -0 "$enfant" 2>/dev/null || break; done  # dead child ends the loop
         exec >&- 2>&-
         [ -z "$p1" ] || wait "$p1"
         [ -z "$p2" ] || wait "$p2"
@@ -138,7 +138,7 @@ _hors_terminal() {
 usage() { sed -n '/^#  \.\/elpis configure/,/^#                                lignes manquantes, arrêts propres/p' "$0" | sed 's/^# \{0,1\}//'; }
 
 need_venv() { [ -x "$PY" ] || die "venv/ absent : lancez d'abord ./install.sh"; }
-port_open() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null && { exec 3>&- 3<&-; return 0; }; return 1; }
+port_open() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null && { exec 3>&- 3<&-; return 0; }; return 1; }  # closed port is the answer
 
 # Node du core : ELPIS_NODE, sinon node/ (installé par install.sh), sinon celui du PATH.
 node_bin() {
@@ -149,17 +149,19 @@ node_bin() {
 version_ge() { [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | head -n1)" = "$2" ]; }
 # Node 24.x, au moins NODE_MIN (shouldUpgradeCallback du relais WebSocket).
 node_ok() {
-    local v; v="$("$NODE" -v 2>/dev/null)" || return 1
+    local v; v="$("$NODE" -v 2>/dev/null)" || return 1  # missing node: node_ok fails below
     v="${v#v}"
     [ "${v%%.*}" = 24 ] && version_ge "$v" "$NODE_MIN"
 }
 need_core() {
     [ -f "$CORE_DIST/main.mjs" ] || die "Core non construit ($CORE_DIST/main.mjs absent) : ./install.sh, ou ./install.sh --offline <paquet de cette version>"
+    # missing node: message falls back to 'absent'
     node_ok || die "Node.js « $("$NODE" -v 2>/dev/null || echo "$NODE absent") » : le core demande Node 24.x, $NODE_MIN au moins (./install.sh installe $NODE_VERSION dans node/, ou ELPIS_NODE=chemin)."
 }
 # Commandes d'exploitation du core (sauvegarde…) : bundle construit et Node 24.
 need_exploitation() {
     [ -f "$CORE_DIST/exploitation.mjs" ] || die "Core non construit ($CORE_DIST/exploitation.mjs absent) : ./install.sh, ou ./install.sh --offline <paquet de cette version>"
+    # missing node: message falls back to 'absent'
     node_ok || die "Node.js « $("$NODE" -v 2>/dev/null || echo "$NODE absent") » : le core demande Node 24.x, $NODE_MIN au moins (./install.sh installe $NODE_VERSION dans node/, ou ELPIS_NODE=chemin)."
 }
 # Commande d'exploitation du core (natif, migrations, empreinte, backup…), avec la configuration des services, l'hôte d'outils local (/work des comptes pour « backup ») et, sous des unités à un compte par service, le groupe des données (fichiers créés partagés) ; root sous un compte par service : sous le compte de la console (app_console) ; l'opérateur de ces unités : natif, empreinte et bwrap seulement, qui ne lisent pas la configuration.
@@ -210,7 +212,7 @@ env_console() {
 version_systemd() {
     local l
     [ -z "$SYS_PREFIXE" ] && [ -d /run/systemd/system ] || return 1
-    l="$(systemctl --version 2>/dev/null | head -n 1)"
+    l="$(systemctl --version 2>/dev/null | head -n 1)"  # no systemd: empty version
     motif "$l" '^systemd ([0-9]{1,5})([^0-9]|$)' && printf '%s\n' "${BASH_REMATCH[1]}"
 }
 
@@ -252,7 +254,7 @@ cle_presente() { [ -f "$CLES_SYS/$1" ] && [ ! -L "$CLES_SYS/$1" ]; }
 cle_des_unites() {
     local s
     for s in main admin; do
-        grep -q "^LoadCredentialEncrypted=${1//./\\.}:" "$SYS_PREFIXE/etc/systemd/system/${UNIT_PREFIX}-$s.service" 2>/dev/null && return 0
+        grep -q "^LoadCredentialEncrypted=${1//./\\.}:" "$SYS_PREFIXE/etc/systemd/system/${UNIT_PREFIX}-$s.service" 2>/dev/null && return 0  # unit file absent: not a credentials unit
     done
     return 1
 }
@@ -302,7 +304,7 @@ _console_systemd() {
     local pty="$1" bac="$2" unite d n v x c ph lignes colonnes fixes=" " args=() cmd=() rw=() durci=("${DURCI_CONSOLE[@]}")
     shift 2
     [ "$bac" -eq 0 ] || durci=("${DURCI_BAC[@]}")
-    ph="$(sed -n 's/^ProtectHome=//p' "$SYS_PREFIXE/etc/systemd/system/${UNIT_PREFIX}-admin.service" 2>/dev/null | tail -n 1)"
+    ph="$(sed -n 's/^ProtectHome=//p' "$SYS_PREFIXE/etc/systemd/system/${UNIT_PREFIX}-admin.service" 2>/dev/null | tail -n 1)"  # unit absent: ProtectHome unknown
     case "$ph" in yes|read-only|tmpfs) ;; *) ph=read-only ;; esac
     unite="$UNIT_PREFIX-cli-$BASHPID-$(od -An -N4 -tx1 /dev/urandom | tr -d ' \n')"
     umask 0077
@@ -329,7 +331,7 @@ _console_systemd() {
         cmd+=("${x//\$/\$\$}")
     done
     if [ "$pty" -eq 1 ]; then
-        if read -r lignes colonnes < <(stty size 2>/dev/null) && motif "$lignes $colonnes" '^[1-9][0-9]{0,3} [1-9][0-9]{0,3}$'; then
+        if read -r lignes colonnes < <(stty size 2>/dev/null) && motif "$lignes $colonnes" '^[1-9][0-9]{0,3} [1-9][0-9]{0,3}$'; then  # no tty: default size below
             args+=(-p "TTYRows=$lignes" -p "TTYColumns=$colonnes")
         fi
         systemd-run --pty "${args[@]}" -- "${cmd[@]}" | filtre_affichage --tui
@@ -356,7 +358,7 @@ app_console() {
     if cles_systemd; then (cd "$ROOT" && _console_systemd "$pty" "$bac" "$@"); return; fi
     (
         cd "$ROOT" || exit 1
-        for v in $(compgen -e); do unset "$v" 2>/dev/null; done
+        for v in $(compgen -e); do unset "$v" 2>/dev/null; done  # read-only variables cannot be unset; skipped on purpose
         export "${e[@]}" ${plus[@]+"${plus[@]}"}
         umask 0007
         if [ "$pty" -eq 1 ]; then runuser --pty -u "$UNIT_PREFIX-admin" -- "$@" | filtre_affichage --tui; exit "${PIPESTATUS[0]}"; fi
@@ -583,6 +585,7 @@ charger_instance() {
     BIND_DEFAULT="$(_bind_default)"
     SANDBOX_DIR="${APP_SANDBOX_DIR:-}"
     if [ -z "$SANDBOX_DIR" ] && [ -f "$CORE_DIST/exploitation.mjs" ]; then
+        # die below reports the failure
         SANDBOX_DIR="$(core_cmd config SANDBOX_DIR 2>/dev/null)" \
             || die "Dossier des sandboxes illisible par le core (bundle d'une autre version, ou Node inutilisable) : ./install.sh, ou ./install.sh --offline <paquet de cette version>"
     fi
@@ -621,7 +624,7 @@ chemin_absolu() {
 # defaut_donnees DOSSIER_BASE NOM DÉFAUT : défaut d'un dossier de données comme le core (defautDonnees) : DÉFAUT (relatif à la racine) si la base est dans user_db, sinon NOM près de la base, sauf s'il manque et que l'ancien dossier n'est pas vide.
 defaut_donnees() {
     [ "$1" != "$ROOT/user_db" ] || { printf '%s\n' "$3"; return; }
-    if [ ! -e "$1/$2" ] && [ -n "$(ls -A -- "$(chemin_absolu "$3")" 2>/dev/null)" ]; then printf '%s\n' "$3"; else printf '%s\n' "$1/$2"; fi
+    if [ ! -e "$1/$2" ] && [ -n "$(ls -A -- "$(chemin_absolu "$3")" 2>/dev/null)" ]; then printf '%s\n' "$3"; else printf '%s\n' "$1/$2"; fi  # missing folder counts as empty
 }
 
 # Chemins des données sous un compte par service, de .env (ou de l'environnement) et des défauts du dépôt, jamais de config.json : ceux que root traite, fixés dans les unités et passés au code (CHEMINS_FIXES) ; chemin hors du motif sûr : arrêt.
@@ -650,13 +653,13 @@ fixe() { local e; for e in "${CHEMINS_FIXES[@]}"; do [ "${e%%=*}" != "$1" ] || {
 dossiers_rag() {
     RAG_STORE="${RAG_STORE_DIR:-}"; RAG_CACHE="${RAG_CACHE_DIR:-}"
     if [ -f "$CORE_DIST/exploitation.mjs" ]; then
-        [ -n "$RAG_STORE" ] || RAG_STORE="$(core_cmd config RAG_STORE_DIR 2>/dev/null)" || RAG_STORE=""
-        [ -n "$RAG_CACHE" ] || RAG_CACHE="$(core_cmd config RAG_CACHE_DIR 2>/dev/null)" || RAG_CACHE=""
+        [ -n "$RAG_STORE" ] || RAG_STORE="$(core_cmd config RAG_STORE_DIR 2>/dev/null)" || RAG_STORE=""  # core unavailable: default path below
+        [ -n "$RAG_CACHE" ] || RAG_CACHE="$(core_cmd config RAG_CACHE_DIR 2>/dev/null)" || RAG_CACHE=""  # core unavailable: default path below
     fi
     [ -n "$RAG_STORE" ] || RAG_STORE="$ROOT/user_db/rag"
     [ -n "$RAG_CACHE" ] || RAG_CACHE="${RAG_STORE%/}-cache"
     # Sous root (service install), jamais : un dossier créé par root serait illisible pour le compte des services.
-    if [ "$(id -u)" -ne 0 ]; then mkdir -p -m 700 "$RAG_STORE" "$RAG_CACHE" 2>/dev/null || true; fi
+    if [ "$(id -u)" -ne 0 ]; then mkdir -p -m 700 "$RAG_STORE" "$RAG_CACHE" || warn "Dossiers du RAG non créés ($RAG_STORE) : à créer à la main."; fi
 }
 
 # Services : le venv sert encore au RAG, au moteur Office de l'hôte d'outils et à l'installation.
@@ -667,13 +670,14 @@ load_runtime() {
 
 # PID vivant de SERVICE (user_db/run/SERVICE.pid) ; root : lu par deploy/droits.py (fichier ordinaire, sans lien, chiffres seuls : ni FIFO ni /dev/zero).
 pid_of() {
+    # missing pid file means not running
     if [ "$(id -u)" -eq 0 ]; then local p; p="$(poser_droits pid "$RUN_DIR" "$1.pid" 2>/dev/null)" && kill -0 "$p" 2>/dev/null && printf '%s\n' "$p"; return; fi
-    local f="$RUN_DIR/$1.pid"; [ -s "$f" ] && kill -0 "$(cat "$f")" 2>/dev/null && cat "$f"
+    local f="$RUN_DIR/$1.pid"; [ -s "$f" ] && kill -0 "$(cat "$f")" 2>/dev/null && cat "$f"  # dead or missing pid means not running
 }
 
 # signaler SIGNAL PID : root, le processus seul (jamais son groupe : le PID vient d'un fichier que les services écrivent) ; sinon son groupe, à défaut lui.
 signaler() {
-    if [ "$(id -u)" -eq 0 ]; then kill -s "$1" "$2" 2>/dev/null; else kill -s "$1" -- "-$2" 2>/dev/null || kill -s "$1" "$2" 2>/dev/null; fi
+    if [ "$(id -u)" -eq 0 ]; then kill -s "$1" "$2" 2>/dev/null; else kill -s "$1" -- "-$2" 2>/dev/null || kill -s "$1" "$2" 2>/dev/null; fi  # signal to an already dead process is fine
 }
 
 # PID à signaler, lu dans user_db/run (écrit par le compte des services) : nombre > 1 ; en root, processus du compte des services, du propriétaire du dépôt ou de COMPTES_ARRET, jamais de root ; sous un compte par service, pour SERVICE, de son compte (et de COMPTES_ARRET pendant service install) seulement.
@@ -681,17 +685,17 @@ pid_signalable() {
     local uid u comptes
     motif "$1" '^[0-9]{1,9}$' && [ "$1" -gt 1 ] || return 1
     [ "$(id -u)" -eq 0 ] || return 0
-    uid="$(awk '$1 == "Uid:" { print $2; exit }' "/proc/$1/status" 2>/dev/null)"
+    uid="$(awk '$1 == "Uid:" { print $2; exit }' "/proc/$1/status" 2>/dev/null)"  # process gone: no uid
     [ -n "$uid" ] && [ "$uid" != 0 ] || return 1
     comptes="$(compte_services) $(stat -c %U -- "$ROOT") ${COMPTES_ARRET:-}"
     [ -z "${2:-}" ] || [ "$(mode_installe)" != separes ] || comptes="$UNIT_PREFIX-$2 ${COMPTES_ARRET:-}"
     for u in $comptes; do
-        [ "$uid" = "$(id -u "$u" 2>/dev/null)" ] && return 0
+        [ "$uid" = "$(id -u "$u" 2>/dev/null)" ] && return 0  # unknown user: not a match
     done
     return 1
 }
 
-systemd_active() { command -v systemctl >/dev/null && systemctl is-active --quiet "${UNIT_PREFIX}.target" 2>/dev/null; }
+systemd_active() { command -v systemctl >/dev/null && systemctl is-active --quiet "${UNIT_PREFIX}.target" 2>/dev/null; }  # systemctl probe: inactive is the answer
 systemd_installed() { [ -f "/etc/systemd/system/${UNIT_PREFIX}.target" ]; }
 
 wait_port() {
@@ -720,8 +724,8 @@ attendre_sante() {
         else
             warn "$s s'est arrêté sans répondre sur /api/health (port $port). Fin de son journal ($LOG_DIR/$s.log) :"
         fi
-        if [ "$(id -u)" -eq 0 ] || separe_vise; then poser_droits journal --lignes 20 "$LOG_DIR/$s.log" 2>/dev/null
-        else tail -n 20 "$LOG_DIR/$s.log" 2>/dev/null; fi | sed 's/^/    /' >&2
+        if [ "$(id -u)" -eq 0 ] || separe_vise; then poser_droits journal --lignes 20 "$LOG_DIR/$s.log" 2>/dev/null  # log missing: nothing to show
+        else tail -n 20 "$LOG_DIR/$s.log" 2>/dev/null; fi | sed 's/^/    /' >&2  # log missing: nothing to show
         rc=1
     done
     [ "$rc" -eq 0 ] && ok "main et admin répondent (/api/health)."
@@ -735,7 +739,7 @@ attendre_sante() {
 tourner_journal() {
     local f="$1" i
     [ -f "$f" ] || return 0
-    [ "$(stat -c %s "$f" 2>/dev/null || echo 0)" -gt $((64 * 1024 * 1024)) ] || return 0
+    [ "$(stat -c %s "$f" 2>/dev/null || echo 0)" -gt $((64 * 1024 * 1024)) ] || return 0  # missing file counts as 0 bytes
     for i in 2 1; do [ -f "$f.$i" ] && mv -f "$f.$i" "$f.$((i + 1))"; done
     mv -f "$f" "$f.1"
 }
@@ -748,7 +752,7 @@ cmd_start() {
     load_runtime
     need_core
     [ -f "$ROOT/deploy/node/relance.sh" ] || die "deploy/node/relance.sh absent (mise à jour incomplète) : ./install.sh, ou ./install.sh --offline <paquet de cette version>"
-    { pid_of main || pid_of admin; } >/dev/null || deplacer_memoire "${SANDBOX_DIR:-}" "$(core_cmd config MEMORY_DIR 2>/dev/null)"
+    { pid_of main || pid_of admin; } >/dev/null || deplacer_memoire "${SANDBOX_DIR:-}" "$(core_cmd config MEMORY_DIR 2>/dev/null)"  # empty value: deplacer_memoire skips
     migrer_mcp
     local s started=() retirer=()
     for s in "${SERVICES[@]}"; do
@@ -789,7 +793,7 @@ cmd_start() {
 # tuer_fils PID : SIGKILL aux groupes des fils directs (le core lancé par relance.sh a son propre groupe ; root : à chaque fils seul).
 tuer_fils() {
     local c
-    for c in $(cat /proc/"$1"/task/*/children 2>/dev/null || pgrep -P "$1" 2>/dev/null); do
+    for c in $(cat /proc/"$1"/task/*/children 2>/dev/null || pgrep -P "$1" 2>/dev/null); do  # process gone: no children
         pid_signalable "$c" || continue
         signaler KILL "$c"
     done
@@ -808,22 +812,22 @@ arreter() {
     done
     for (( n=1; n<=attente; n++ )); do
         vivant=0
-        for pid in "${pids[@]}"; do kill -0 "$pid" 2>/dev/null && vivant=1; done
+        for pid in "${pids[@]}"; do kill -0 "$pid" 2>/dev/null && vivant=1; done  # dead pid: loop probe
         [ "$vivant" -eq 1 ] || break
         [ "$n" -eq 20 ] && [ "$attente" -gt 40 ] && info "Le core finit ses requêtes en cours (300 s au plus)…"
         sleep 0.5
     done
     for i in "${!pids[@]}"; do
         pid="${pids[$i]}"
-        case "${noms[$i]}" in main|admin) kill -0 "$pid" 2>/dev/null && tuer_fils "$pid" ;; esac
-        kill -0 "$pid" 2>/dev/null && signaler KILL "$pid"
+        case "${noms[$i]}" in main|admin) kill -0 "$pid" 2>/dev/null && tuer_fils "$pid" ;; esac  # dead pid: loop probe
+        kill -0 "$pid" 2>/dev/null && signaler KILL "$pid"  # dead pid: loop probe
         retirer_pid "${noms[$i]}"
     done
 }
 
 # Fichier PID d'un service retiré ; root : par deploy/droits.py, sans suivre de lien (user_db/run est aux services).
 retirer_pid() {
-    if [ "$(id -u)" -eq 0 ]; then poser_droits retirer "$RUN_DIR" "$1.pid" || true; else rm -f "$RUN_DIR/$1.pid"; fi
+    if [ "$(id -u)" -eq 0 ]; then poser_droits retirer "$RUN_DIR" "$1.pid" || true; else rm -f "$RUN_DIR/$1.pid"; fi  # pid file already gone is fine
 }
 
 # ptrace_restreint MODE : un compte par service : kernel.yama.ptrace_scope = 1 (défaut d'Ubuntu ; réglage de tout l'hôte) dans /etc/sysctl.d/05-elpis-ptrace.conf (trié en premier : une valeur plus stricte d'un autre fichier l'emporte au démarrage), écrit et appliqué seulement quand la valeur est 0 : la console ne trace plus les commandes que root lance sous son compte ; autre mode : fichier retiré (valeur rendue au prochain démarrage).
@@ -834,6 +838,7 @@ ptrace_restreint() {
         [ ! -e "$f" ] || { rm -f -- "$f" && info "$f retiré (ptrace : réglage de l'hôte, rendu au prochain démarrage)."; }
         return 0
     fi
+    # no yama on this kernel: handled below
     v="$(cat -- "$SYS_PREFIXE/proc/sys/kernel/yama/ptrace_scope" 2>/dev/null)" \
         || { warn "ptrace : module Yama absent du noyau : la console peut tracer les commandes que root lance sous son compte (noyau avec Yama conseillé)."; return 1; }
     [ "$v" = 0 ] || return 0
@@ -880,7 +885,7 @@ cmd_status() {
     if systemd_active; then info "Géré par systemd (${UNIT_PREFIX}.target)."; fi
     printf '  %-10s %-8s %-7s %s\n' SERVICE PID PORT ÉTAT
     for s in "${SERVICES[@]}"; do
-        pid="$(pid_of "$s" || true)"; port="$(svc_port "$s")"
+        pid="$(pid_of "$s" || true)"; port="$(svc_port "$s")"  # no pid means stopped: shown as empty
         if ! svc_available "$s"; then state="non installé"
         elif port_open "$port"; then state="à l'écoute"
         elif [ -n "$pid" ]; then state="démarrage…"
@@ -986,7 +991,7 @@ _chemins_hors_depot() {
         return 0
     fi
     for nom in MCP_SERVERS_DIR MEMORY_DIR USER_SKILLS_DIR SKINS_DIR; do
-        d="$(core_cmd config "$nom" 2>/dev/null)" || continue
+        d="$(core_cmd config "$nom" 2>/dev/null)" || continue  # unset setting: skipped
         [ -z "$d" ] || printf 'main admin\t%s\n' "$d"
     done
     [ -z "$1" ] || printf 'main admin\t%s\n' "$1"
@@ -1028,7 +1033,7 @@ _ecritures_du_service() {
 # ProtectHome : « read-only » si le dépôt, un dossier d'état, le compte des services, les navigateurs de Playwright ou un chemin donné (Node, Python, autorités, dossiers de données) sont sous /home, /root ou /run/user ; sinon « yes ».
 _protection_home() {
     local d maison
-    maison="$(getent passwd "$1" 2>/dev/null | cut -d: -f6)"
+    maison="$(getent passwd "$1" 2>/dev/null | cut -d: -f6)"  # unknown user: empty home handled by caller
     shift
     for d in "$ROOT" "$SANDBOX_DIR" "$RAG_STORE" "$RAG_CACHE" "$CHART_DIR" "$maison" "${PLAYWRIGHT_BROWSERS_PATH:-}" \
              "${SSL_CERT_FILE:-}" "${SSL_CERT_DIR:-}" "${NODE_EXTRA_CA_CERTS:-}" "${GIT_SSL_CAINFO:-}" \
@@ -1133,8 +1138,8 @@ _render_units() {
         case "$(fixe APP_MEMORY_DIR)/" in "$SANDBOX_DIR/"*) die "APP_MEMORY_DIR ($(fixe APP_MEMORY_DIR)) est dans le dossier des sandboxes, que seul l'hôte d'outils écrit avec un compte par service : retirez-le de .env (défaut : user_db/memoire), puis relancez sudo ./elpis service install." ;; esac
         avertir_chemins_config
     else
-        db="$(core_cmd config DB_PATH 2>/dev/null)"; db="${db:-$ROOT/user_db/app.db}"; BASE_DONNEES="$(base_sure "${db%/*}")"
-        groupe="$(id -gn "$run_user" 2>/dev/null)" || die "Groupe de $run_user introuvable (id -gn)."
+        db="$(core_cmd config DB_PATH 2>/dev/null)"; db="${db:-$ROOT/user_db/app.db}"; BASE_DONNEES="$(base_sure "${db%/*}")"  # core unavailable: default path
+        groupe="$(id -gn "$run_user" 2>/dev/null)" || die "Groupe de $run_user introuvable (id -gn)."  # die reports the failure
         _mot_unite "Groupe de $run_user" "$groupe" nom
         run="0700 $run_user $groupe"; COMPTE_ETAT="$run_user"
     fi
@@ -1144,7 +1149,7 @@ _render_units() {
     mapfile -t valeurs < <(printf '%s\n' "$ROOT" "$VAULT_KEY_SYS" "$repli" "$AUDIT_KEY_SYS" "$SANDBOX_DIR" "$RAG_STORE" "$RAG_CACHE" \
         "$CHART_DIR" "${db%/*}" "$nav" "$CLES_SYS"; printf '%s\n' "$ecr" | cut -s -f2)
     for e in "${valeurs[@]}"; do [ -z "$e" ] || _chemin_unite "Chemin d'unité" "$e"; done
-    mapfile -t hors < <(printf '%s\n' "$ecr" | cut -s -f2; printf '%s\n' "${NODE:-}" "$nav"; readlink -f "${PY:-}" 2>/dev/null)
+    mapfile -t hors < <(printf '%s\n' "$ecr" | cut -s -f2; printf '%s\n' "${NODE:-}" "$nav"; readlink -f "${PY:-}" 2>/dev/null)  # missing interpreter: no path to check
     GAB=([PREFIX]="$UNIT_PREFIX" [RUN]="$run" [ROOT]="$ROOT" [BASE]="${db%/*}" [VAULT_KEY_SYS]="$VAULT_KEY_SYS"
          [VAULT_KEY_REPLI]="$repli" [AUDIT_KEY_SYS]="$AUDIT_KEY_SYS" [AFTER_DB]="${db_unit:+ $db_unit}" [WANTS_DB]="${db_unit:+Wants=$db_unit}"
          [PROTECT_HOME]="$(_protection_home "$([ "$MODE_COMPTES" = separes ] && echo "$UNIT_PREFIX-toolhost" || echo "$run_user")" "${hors[@]}")")
@@ -1216,7 +1221,7 @@ avertir_chemins_config() {
 dossier_ferme() {
     local d="$1" m
     while :; do
-        m="$(stat -c %a -- "$d" 2>/dev/null)" || m=0
+        m="$(stat -c %a -- "$d" 2>/dev/null)" || m=0  # missing folder: mode 0 below
         [ $(( 8#$m & 1 )) -ne 0 ] || { echo "$d"; return 0; }
         [ "$d" = / ] && return 1
         d="$(dirname -- "$d")"
@@ -1273,7 +1278,7 @@ mode_des_comptes() {
 # Mode séparé impossible (chemin lu par les services fermé aux autres comptes) : repli sur un compte unique, avec la marche à suivre.
 avertir_repli() {
     if [ "${SEPARE_ACQUIS:-0}" = 1 ]; then
-        systemctl start "${UNIT_PREFIX}.target" >/dev/null 2>&1 || true
+        systemctl start "${UNIT_PREFIX}.target" || warn "Services non relancés : ./elpis start une fois corrigé."
         die "Un compte par service est en place, mais $1 n'est pas accessible à $UNIT_PREFIX-main (ou sa sonde a échoué) : rien n'est changé (unités et services remis tels quels). Rendez-le accessible aux autres comptes (docs/operations/service-accounts.md) et relancez, ou passez à un seul compte explicitement : sudo ELPIS_COMPTE_UNIQUE=1 ./elpis service install."
     fi
     MODE_COMPTES=repli
@@ -1506,7 +1511,7 @@ adopt_prompt_edits() {
     for f in "$ROOT"/system_prompts/*.md; do [ -f "$f" ] && [ ! -L "$f" ] && files+=("$f"); done
     while IFS= read -r f; do
         [ -n "$f" ] && [ -f "$ROOT/$f" ] && [ ! -L "$ROOT/$f" ] && files+=("$ROOT/$f")
-    done < <(cd / && _hors_terminal runuser -u "$(stat -c %U -- "$ROOT")" -- git -C "$ROOT" diff --name-only HEAD -- apps/core/systems 2>/dev/null)
+    done < <(cd / && _hors_terminal runuser -u "$(stat -c %U -- "$ROOT")" -- git -C "$ROOT" diff --name-only HEAD -- apps/core/systems 2>/dev/null)  # not a git checkout: nothing to adopt
     [ "${#files[@]}" -gt 0 ] || return 0
     poser_droits prompt-edits "$ROOT/user_db/systems" "$ROOT/apps/core/systems" "${files[@]}" \
         || warn "Prompts modifiés pas tous repris dans $ROOT/user_db/systems (voir ci-dessus) : à reprendre à la main dans la console."
@@ -1516,14 +1521,14 @@ adopt_prompt_edits() {
 arreter_conteneurs_bacs() {
     local S="${1%/}" R id src n=0 e=0
     [ -n "$S" ] && command -v docker >/dev/null 2>&1 || return 0
-    R="$(realpath -e -- "$S" 2>/dev/null)" || R="$S"
+    R="$(realpath -e -- "$S" 2>/dev/null)" || R="$S"  # path absent: keep the given one
     while IFS= read -r id; do
         motif "$id" '^[0-9a-f]{64}$' || continue
-        src="$(docker inspect --format '{{range .Mounts}}{{if eq .Destination "/work"}}{{.Source}}{{end}}{{end}}' "$id" 2>/dev/null)" || continue
+        src="$(docker inspect --format '{{range .Mounts}}{{if eq .Destination "/work"}}{{.Source}}{{end}}{{end}}' "$id" 2>/dev/null)" || continue  # container gone: skipped
         [[ ( "$src" == "$S"/* || "$src" == "$R"/* ) && "$src" != *$'\n'* && "$src/" != */../* && "$src/" != */./* ]] || continue
         if docker stop -t 10 "$id" >/dev/null 2>&1 || docker kill "$id" >/dev/null 2>&1; then n=$((n + 1))
         else warn "Conteneur de sandbox ${id:0:12} non arrêté : docker stop ${id:0:12} à la main."; e=1; fi
-    done < <(docker ps -q --no-trunc --filter label=elpis.user_id 2>/dev/null)
+    done < <(docker ps -q --no-trunc --filter label=elpis.user_id 2>/dev/null)  # docker unreachable: no container to stop
     [ "$n" -eq 0 ] || info "$n conteneur(s) de sandbox arrêté(s) : redémarrés au premier usage, une fois leurs montages revérifiés."
     return "$e"
 }
@@ -1577,7 +1582,7 @@ jeton_rag() {
     local depot="$ROOT/user_db/.rag_service_token" sys="$JETON_RAG_SYS" e=0
     if [ "$MODE_COMPTES" = separes ] && cles_systemd; then
         magasin_cles || return 1
-        poser_droits cle "$CLES_SYS" rag.token --source "$sys" --proprio "root,$1" || true
+        poser_droits cle "$CLES_SYS" rag.token --source "$sys" --proprio "root,$1" || true  # nothing to give yet on first install; creation follows
         poser_droits cle "$CLES_SYS" rag.token --source "$depot" --proprio "$1" --creer jeton \
             || poser_droits cle "$CLES_SYS" rag.token --creer jeton || e=1
         return "$e"
@@ -1627,7 +1632,7 @@ cles_rendues() {
     poser_droits cle-rendre "$CLES_SYS" rag.token "$jeton" "$jp" "$jg" 0600 --remplacer || e=1
     poser_droits cle-rendre "$CLES_SYS" qdrant.key - root root 0600 || e=1
     [ "$e" -eq 0 ] || return 1
-    rmdir -- "$CLES_SYS" 2>/dev/null || { warn "$CLES_SYS non vide : gardé (à vérifier)."; return 1; }
+    rmdir -- "$CLES_SYS" 2>/dev/null || { warn "$CLES_SYS non vide : gardé (à vérifier)."; return 1; }  # non-empty folder is reported by warn
     info "Clés de la plateforme rendues à leurs fichiers ; $CLES_SYS retiré."
 }
 
@@ -1698,11 +1703,11 @@ cmd_service() {
             NODE="$(node_bin)"
             need_core
             unique="$(compte_unique)"
-            ancien="$(compte_services) $(stat -c %U -- "$AUDIT_DIR_SYS" 2>/dev/null)"
+            ancien="$(compte_services) $(stat -c %U -- "$AUDIT_DIR_SYS" 2>/dev/null)"  # folder absent: no extra account
             # Avant toute sonde sous un compte des services : services arrêtés (main tuerait ou tracerait les sondes de son compte) et ptrace limité ; un compte par service déjà en place ne retombe jamais sur un seul compte sans ELPIS_COMPTE_UNIQUE=1.
             SEPARE_ACQUIS=0; { [ "$(mode_installe)" = separes ] || id -u "$UNIT_PREFIX-main" >/dev/null 2>&1; } && SEPARE_ACQUIS=1
-            systemctl stop "${UNIT_PREFIX}.target" "${UNIT_PREFIX}-*.service" >/dev/null 2>&1 || true
-            [ "${ELPIS_COMPTE_UNIQUE:-0}" = 1 ] || ptrace_restreint separes || true
+            systemctl stop "${UNIT_PREFIX}.target" "${UNIT_PREFIX}-*.service" >/dev/null 2>&1 || true  # units may not exist yet
+            [ "${ELPIS_COMPTE_UNIQUE:-0}" = 1 ] || ptrace_restreint separes || true  # hardening is optional here; ptrace_restreint reports itself
             mode_des_comptes
             if [ "$MODE_COMPTES" = separes ]; then
                 run_user="${ELPIS_USER:-${SUDO_USER:-$(stat -c %U -- "$ROOT")}}"
@@ -1743,7 +1748,7 @@ cmd_service() {
             fi
             # Clés remises par systemd que ce mode n'emploie pas (retour à un compte, systemd trop ancien) : rendues à leurs fichiers avant audit setup, qui en créerait une neuve.
             if ! { [ "$MODE_COMPTES" = separes ] && cles_systemd; } && ! cles_rendues "$([ "$MODE_COMPTES" = separes ] && echo root || echo "$run_user")" root; then
-                systemctl start "${UNIT_PREFIX}.target" >/dev/null 2>&1 || true
+                systemctl start "${UNIT_PREFIX}.target" || warn "Services non relancés : ./elpis start une fois corrigé."
                 die "Clés remises par systemd non rendues à leurs fichiers (voir ci-dessus) : unités et services remis tels quels."
             fi
             audit_setup "$ecrivain" "$ancien" 0 \
@@ -1754,7 +1759,7 @@ cmd_service() {
             config_vers_console "$run_user" "$ancien" || die "config.json non rangé dans $CONFIG_SYS (voir ci-dessus) : unités et services laissés tels quels."
             if [ "$MODE_COMPTES" = separes ] && cles_systemd; then
                 # Clés remises par systemd : rangées avant le rendu (valeurs de config.json d'abord, prises pour une clé absente seulement), les unités ne portant que les clés présentes ; processus lancés à la main arrêtés d'abord.
-                COMPTES_ARRET="$ancien $run_user" cmd_stop || true
+                COMPTES_ARRET="$ancien $run_user" cmd_stop || true  # processes started by hand may be absent
                 chemins_separes; BASE_DONNEES="${DB_FICHIER%/*}"
                 { magasin_cles && ranger_secrets "$JETON_RAG_SYS" "$UNIT_PREFIX-admin"; } \
                     || warn "Secrets de config.json non rangés (voir ci-dessus) : relancez sudo ./elpis service install une fois corrigé."
@@ -1768,7 +1773,7 @@ cmd_service() {
             for s in "${SERVICES[@]}" "${SERVICES_RETIRES[@]}"; do
                 case " ${UNITS_WANTS[*]} " in *" ${UNIT_PREFIX}-$s.service "*) continue ;; esac
                 [ -f "$unit_dir/${UNIT_PREFIX}-$s.service" ] || continue
-                systemctl disable --now "${UNIT_PREFIX}-$s.service" >/dev/null 2>&1 || true
+                systemctl disable --now "${UNIT_PREFIX}-$s.service" >/dev/null 2>&1 || true  # retired unit may not be loaded
                 rm -f "$unit_dir/${UNIT_PREFIX}-$s.service"
             done
             systemctl daemon-reload
@@ -1776,8 +1781,8 @@ cmd_service() {
             # Les processus lancés à la main laisseraient les ports occupés ; le core peut prendre 300 s.
             { [ "$MODE_COMPTES" = separes ] && cles_systemd; } || COMPTES_ARRET="$ancien $run_user" cmd_stop || true
             # Cible arrêtée : le contenu de /run/<préfixe> garderait l'ancien propriétaire si le compte change ; droits posés services arrêtés.
-            systemctl stop "${UNIT_PREFIX}.target" >/dev/null 2>&1 || true
-            [ -d "/run/${UNIT_PREFIX}" ] && find "/run/${UNIT_PREFIX}" -xdev -mindepth 1 -delete 2>/dev/null
+            systemctl stop "${UNIT_PREFIX}.target" || warn "Cible ${UNIT_PREFIX}.target non arrêtée (voir ci-dessus)."
+            [ ! -d "/run/${UNIT_PREFIX}" ] || find "/run/${UNIT_PREFIX}" -xdev -mindepth 1 -delete || warn "/run/${UNIT_PREFIX} non vidé (voir ci-dessus) : propriétaires possiblement anciens."
             { [ "$MODE_COMPTES" = separes ] && cles_systemd; } || jeton_rag "$run_user" \
                 || warn "Jeton du service RAG non préparé (voir ci-dessus) : relancez sudo ./elpis service install une fois corrigé."
             if [ "$MODE_COMPTES" = separes ]; then
@@ -1792,11 +1797,11 @@ cmd_service() {
                     || warn "Secret de session non créé dans $BASE_DONNEES (voir ci-dessus)."
                 droits_separes "$BASE_DONNEES" "$run_user" "$ancien" || warn "Droits du mode séparé incomplets (voir ci-dessus) : relancez sudo ./elpis service install une fois corrigé."
             else
-                adopt_global_skills "$(core_cmd config SKILLS_DIR 2>/dev/null)"
+                adopt_global_skills "$(core_cmd config SKILLS_DIR 2>/dev/null)"  # empty value: adopt_global_skills skips
                 adopt_prompt_edits
                 droits_unique "$BASE_DONNEES" "$run_user" "$ancien" \
                     || warn "Droits du compte unique incomplets (voir ci-dessus) : relancez sudo ./elpis service install une fois corrigé."
-                deplacer_memoire "$SANDBOX_DIR" "$(core_cmd config MEMORY_DIR 2>/dev/null)" "$run_user"
+                deplacer_memoire "$SANDBOX_DIR" "$(core_cmd config MEMORY_DIR 2>/dev/null)" "$run_user"  # empty value: deplacer_memoire skips
             fi
             [ ! -x "$ROOT/rag_app/qdrant/qdrant" ] || qdrant_stockage "$run_user" || warn "Stockage de Qdrant non déplacé (voir ci-dessus)."
             if compgen -G "$ROOT/logs/audit/audit-*.jsonl" >/dev/null; then
@@ -1811,9 +1816,9 @@ cmd_service() {
             ;;
         remove)
             local etait; etait="$(mode_installe)"
-            systemctl disable --now "${UNIT_PREFIX}.target" >/dev/null 2>&1 || true
+            systemctl disable --now "${UNIT_PREFIX}.target" >/dev/null 2>&1 || true  # target may not be installed
             for s in "${SERVICES[@]}" "${SERVICES_RETIRES[@]}"; do
-                systemctl disable --now "${UNIT_PREFIX}-$s.service" >/dev/null 2>&1 || true
+                systemctl disable --now "${UNIT_PREFIX}-$s.service" >/dev/null 2>&1 || true  # retired unit may not be loaded
                 rm -f "$unit_dir/${UNIT_PREFIX}-$s.service"
             done
             rm -f "$unit_dir/${UNIT_PREFIX}.target" "/etc/tmpfiles.d/${UNIT_PREFIX}.conf"
@@ -1848,10 +1853,10 @@ cmd_service() {
 sonde_du_core() {
     local journal lignes l msg n=0
     if systemd_active; then
-        journal="$(journalctl -u "${UNIT_PREFIX}-main" -n 5000 --no-pager -o cat 2>/dev/null)"
+        journal="$(journalctl -u "${UNIT_PREFIX}-main" -n 5000 --no-pager -o cat 2>/dev/null)"  # no journal access: empty
     elif pid_of main >/dev/null; then
-        if [ "$(id -u)" -eq 0 ] || separe_vise; then journal="$(poser_droits journal --lignes 5000 "$LOG_DIR/main.log" 2>/dev/null)"
-        else journal="$(tail -n 5000 "$LOG_DIR/main.log" 2>/dev/null)"; fi
+        if [ "$(id -u)" -eq 0 ] || separe_vise; then journal="$(poser_droits journal --lignes 5000 "$LOG_DIR/main.log" 2>/dev/null)"  # log unreadable: empty
+        else journal="$(tail -n 5000 "$LOG_DIR/main.log" 2>/dev/null)"; fi  # log missing: empty
     else
         info "sonde du moteur par le core : main arrêté, pas de rapport (./elpis start, puis ./elpis doctor)"
         return 0
@@ -1875,7 +1880,7 @@ sonde_du_core() {
 
 # /health du service navigateur d'un bac (socket $1, jeton du fichier $2) : socket saisi sans suivre de lien (le bac écrit dans son dossier) en O_PATH|O_NOFOLLOW, vérifié, joint par /proc/self/fd ; jeton lu sans suivre de lien (fichier ordinaire seulement : root n'envoie au bac aucun autre fichier) ; vrai s'il répond ok.
 sante_navigateur_bac() {
-    "${PY:-python3}" -I - "$1" "$2" <<'PY' 2>/dev/null
+    "${PY:-python3}" -I - "$1" "$2" <<'PY' 2>/dev/null  # probe: any failure means unhealthy
 import os, socket, stat, sys
 fd = os.open(sys.argv[1], os.O_PATH | os.O_NOFOLLOW)
 if not stat.S_ISSOCK(os.fstat(fd).st_mode):
@@ -1902,7 +1907,7 @@ PY
 # Docker et image des bacs ; un compte par service, sous l'opérateur sans accès à Docker (seul l'hôte d'outils le pilote) : absent ou arrêté, en défaut ; sinon non vérifiables, pas en défaut.
 doctor_docker() {
     local image
-    image="$("$ROOT/deploy/docker/sandbox/build_offline.sh" --print-image 2>/dev/null)"
+    image="$("$ROOT/deploy/docker/sandbox/build_offline.sh" --print-image 2>/dev/null)"  # no image name: probe below handles it
     if [ "$(id -u)" -ne 0 ] && [ "$(mode_installe)" = separes ] && ! docker info >/dev/null 2>&1; then
         if ! command -v docker >/dev/null 2>&1; then
             warn "Docker : NON (absent : installer docker ; sans lui, ni sandbox ni navigateur)"; bad=$((bad+1))
@@ -1961,27 +1966,29 @@ doctor_isolation_bac() {
     local sec runtime sudo_permis reseau version majeure ouverts
     if [ -r "$ROOT/services/sandbox-agent/demarrage.sh" ]; then ok "script de démarrage des bacs présent"
     else warn "script de démarrage des bacs absent (services/sandbox-agent/demarrage.sh) : aucun bac ne démarre ; réinstallez ou mettez à jour"; bad=$((bad + 1)); fi
-    [ -n "$(docker info --format '{{.ServerVersion}}' 2>/dev/null)" ] || return 0
-    sec="$(docker info --format '{{join .SecurityOptions " "}}' 2>/dev/null)"
+    [ -n "$(docker info --format '{{.ServerVersion}}' 2>/dev/null)" ] || return 0  # docker unreachable: skipped
+    sec="$(docker info --format '{{join .SecurityOptions " "}}' 2>/dev/null)"  # old docker: empty list
+    # network absent is the answer
     if reseau="$(docker network inspect elpis-sandbox --format '{{.Driver}}|{{.EnableIPv6}}|{{index .Options "com.docker.network.bridge.enable_icc"}}|{{index .Options "com.docker.network.bridge.name"}}' 2>/dev/null)"; then
         if [ "$reseau" = "bridge|false|false|br-elpis-sb" ]; then ok "réseau des bacs : pont dédié, trafic entre bacs coupé"
         else warn "réseau Docker elpis-sandbox non conforme ($reseau) : les bacs des profils ouverts ou filtrés ne démarrent pas (docker network rm elpis-sandbox une fois les bacs arrêtés : il sera recréé)"; bad=$((bad + 1)); fi
-        if [ "$(cat /proc/sys/net/bridge/bridge-nf-call-iptables 2>/dev/null)" != 1 ]; then
+        if [ "$(cat /proc/sys/net/bridge/bridge-nf-call-iptables 2>/dev/null)" != 1 ]; then  # no bridge module: not 1
             warn "filtrage du trafic ponté inactif (net.bridge.bridge-nf-call-iptables) : la coupure entre bacs repose dessus (module br_netfilter)"; bad=$((bad + 1))
         fi
     else
         info "réseau des bacs : créé au premier bac d'un profil ouvert ou filtré"
     fi
-    version="$(docker version --format '{{.Server.Version}}' 2>/dev/null)"; majeure="${version%%.*}"
+    version="$(docker version --format '{{.Server.Version}}' 2>/dev/null)"; majeure="${version%%.*}"  # docker unreachable: empty version
     case "$majeure" in ''|*[!0-9]*) ;; *) if [ "$majeure" -lt 26 ]; then warn "Docker $version : la coupure entre bacs demande Docker 26 ou plus récent (avant, l'IPv6 lien-local des interfaces relie les conteneurs)"; bad=$((bad + 1)); fi ;; esac
+    # missing docker option: not false
     [ "$(docker info --format '{{.SwapLimit}}' 2>/dev/null)" != false ] || warn "noyau sans limite du swap des conteneurs : un bac peut dépasser sa mémoire en swap (cgroup swap à activer)"
     runtime="$(conf_json 'try: print(((conf(sys.argv[1]).get("executors") or {}).get("runtime") or ""))
-except Exception: print("")' "$ROOT/config.json" 2>/dev/null)"
+except Exception: print("")' "$ROOT/config.json" 2>/dev/null)"  # unreadable config.json: empty value
     sudo_permis="$(conf_json 'lu = True
 try: v = (conf(sys.argv[1]).get("executors") or {}).get("allow_sudo", True)
 except FileNotFoundError: v = True
 except Exception: lu = False
-print(("oui" if v is True else "non") if lu else "")' "$ROOT/config.json" 2>/dev/null)"
+print(("oui" if v is True else "non") if lu else "")' "$ROOT/config.json" 2>/dev/null)"  # unreadable config.json: empty value
     case "$sec $runtime" in
         *userns*|*rootless*|*runsc*|*kata*) ok "isolation des bacs : renforcée (${runtime:-$sec})" ;;
         *) info "isolation des bacs : ni userns-remap, ni Docker rootless, ni gVisor ; une faille du noyau mène d'un bac à l'hôte (SECURITY.md, « Hardened isolation »)" ;;
@@ -1993,7 +2000,7 @@ print(("oui" if v is True else "non") if lu else "")' "$ROOT/config.json" 2>/dev
     esac
     ouverts="$(conf_json 'try: p = (conf(sys.argv[1]).get("executors") or {}).get("network_profiles") or []
 except Exception: p = []
-print(" ".join(str(x.get("id")) for x in p if isinstance(x, dict) and x.get("mode") == "bridge" and not any(x.get(k) for k in ("block_metadata", "block_lan", "block_host"))))' "$ROOT/config.json" 2>/dev/null)"
+print(" ".join(str(x.get("id")) for x in p if isinstance(x, dict) and x.get("mode") == "bridge" and not any(x.get(k) for k in ("block_metadata", "block_lan", "block_host"))))' "$ROOT/config.json" 2>/dev/null)"  # unreadable config.json: empty value
     [ -z "$ouverts" ] || info "profils réseau ouverts sans protection ($ouverts) : leurs bacs joignent le réseau local, la machine hôte et les métadonnées du cloud (console › Sandbox, cases « Refuser »)"
     return 0
 }
@@ -2058,9 +2065,10 @@ doctor_navigateur_bac() {
     fi
     # Chromium partage le quota CPU du bac : à 1 CPU, les captures d'étape des pages lourdes dépassent leur délai de 3 s (mesuré : ~5 % des actions, aucune à 2 CPU).
     cpu="$(conf_json 'try: print(int(((conf(sys.argv[1]).get("executors") or {}).get("limits") or {}).get("cpu_quota_pct") or 100))
-except Exception: print(100)' "$ROOT/config.json" 2>/dev/null)"
+except Exception: print(100)' "$ROOT/config.json" 2>/dev/null)"  # unreadable config.json: default 100
     [ "${cpu:-100}" -ge 200 ] || info "navigateur dans le bac : ${cpu:-100} % de CPU par bac (executors.limits.cpu_quota_pct) ; Chromium y partage ce quota, 200 conseillé (captures d'étape des pages lourdes hors délai à 100)."
     pw="${PLAYWRIGHT_BROWSERS_PATH:-}"
+    # unit absent: empty value
     [ -n "$pw" ] || [ "$(mode_installe)" != separes ] || pw="$(systemctl show -p Environment --value "$UNIT_PREFIX-toolhost" 2>/dev/null | tr ' ' '\n' | sed -n 's/^PLAYWRIGHT_BROWSERS_PATH=//p')"
     if [ -z "$pw" ]; then
         # Without the unit variable, the toolhost reads its own account's cache (packages/sandbox/src/navigateur.ts), not the operator's.
@@ -2078,13 +2086,15 @@ except Exception: print(100)' "$ROOT/config.json" 2>/dev/null)"
     else
         info "navigateur dans le bac : navigateurs de l'hôte d'outils ($pw) non vérifiables par ce compte (doctor avec sudo)"
     fi
-    nm="$(readlink -f "$ROOT/services/browser/node_modules" 2>/dev/null)"
+    nm="$(readlink -f "$ROOT/services/browser/node_modules" 2>/dev/null)"  # link absent: empty path
     vus=("$ROOT/services/browser" "$ROOT/services/browser/dist" "${nm:-/nonexistent}"); [ "$voit" = 0 ] || vus+=("$pw" ${rev:+"$pw/chromium_headless_shell-$rev"})
     check "navigateur dans le bac : service, modules et headless shell lisibles par l'UID du bac (o+rx)" "chmod o+rx ${nm:-services/browser/node_modules} services/browser/dist ; chmod o+r services/browser/dist/main.mjs" \
+        # unreadable file: test fails
         test "$(find "${vus[@]}" -maxdepth 0 -perm -o+rx 2>/dev/null | wc -l)" = "${#vus[@]}" -a -n "$(find "$ROOT/services/browser/dist/main.mjs" -perm -o+r 2>/dev/null)"
-    if separe_vise; then sb="$SANDBOX_DIR"; else sb="$(core_cmd config SANDBOX_DIR 2>/dev/null)"; fi
+    if separe_vise; then sb="$SANDBOX_DIR"; else sb="$(core_cmd config SANDBOX_DIR 2>/dev/null)"; fi  # core unavailable: empty value
     # Jetons du service : dossier d'exécution de l'hôte d'outils (unité systemd) ou, sans systemd, $RUN_DIR/navigateur.
     jt="$RUN_DIR/navigateur"
+    # unit absent: not the expected folder
     if systemd_active && [ "$(systemctl show -p WorkingDirectory --value "${UNIT_PREFIX}-toolhost.service" 2>/dev/null)" = "$ROOT" ]; then jt="/run/${UNIT_PREFIX}-toolhost/navigateur"; fi
     if [ -d "${jt%/*}" ] && [ ! -x "${jt%/*}" ]; then
         info "navigateur dans le bac : état des services non vérifiable par ce compte (jetons réservés au compte de l'hôte d'outils : doctor avec sudo)"; return 0
@@ -2108,7 +2118,7 @@ doctor_comptes() {
     case "$mode" in
         "") return 0 ;;
         separes) ok "comptes des services : un par service ($UNIT_PREFIX-main, $UNIT_PREFIX-admin, $UNIT_PREFIX-toolhost)"
-                 case "$(cat -- "$SYS_PREFIXE/proc/sys/kernel/yama/ptrace_scope" 2>/dev/null)" in
+                 case "$(cat -- "$SYS_PREFIXE/proc/sys/kernel/yama/ptrace_scope" 2>/dev/null)" in  # no yama: handled by the case
                      [1-3]) ok "ptrace limité (kernel.yama.ptrace_scope $(cat -- "$SYS_PREFIXE/proc/sys/kernel/yama/ptrace_scope"))" ;;
                      *) warn "ptrace non limité (kernel.yama.ptrace_scope) : la console peut tracer les commandes que root lance sous son compte (sudo ./elpis service install)"; bad=$((bad+1)) ;;
                  esac ;;
@@ -2129,7 +2139,7 @@ doctor_comptes() {
              "${rs:-$ROOT/user_db/rag}|2770 $UNIT_PREFIX-main $GROUPE_RAG" "$JETON_RAG_SYS|440 root $GROUPE_RAG"; do
         chemin="${c%%|*}"; attendu="${c#*|}"
         [ -e "$chemin" ] || continue
-        vu="$(stat -c '%a %U %G' -- "$chemin" 2>/dev/null)"
+        vu="$(stat -c '%a %U %G' -- "$chemin" 2>/dev/null)"  # path absent: reported by the caller
         [[ "$vu " == "$attendu "* ]] || { warn "droits : $chemin en ${vu:-?} (attendu $attendu : sudo ./elpis service install)"; bad=$((bad+1)); }
     done
 }
@@ -2147,7 +2157,7 @@ doctor_journaux() {
     fi
     for d in "$AUDIT_DIR_SYS" "$APPLOG_DIR_SYS"; do
         [ -e "$d" ] || [ -L "$d" ] || continue
-        m="$(stat -c '%a %U %G' -- "$d" 2>/dev/null || echo '? ? ?')"
+        m="$(stat -c '%a %U %G' -- "$d" 2>/dev/null || echo '? ? ?')"  # path absent: shown as '? ? ?'
         case "$m" in
             "$attendu $GROUPE_JOURNAL"|"$attendu adm") ok "journaux : $d ($m)" ;;
             *) warn "journaux : $d en $m (attendu ${attendu%% *} ${attendu#* }:$GROUPE_JOURNAL : sudo ./elpis audit setup)"; bad=$((bad+1)) ;;
@@ -2171,7 +2181,7 @@ doctor_journaux() {
     if [ -d /var/log/journal ]; then ok "journald persistant (/var/log/journal)"
     else info "journald : journaux en mémoire seulement (Storage=persistent, voir deploy/journald/)"; fi
     if command -v timedatectl >/dev/null 2>&1; then
-        case "$(timedatectl show -p NTPSynchronized --value 2>/dev/null)" in
+        case "$(timedatectl show -p NTPSynchronized --value 2>/dev/null)" in  # no timedatectl: unknown clock state
             yes) ok "horloge synchronisée (NTP)" ;;
             no)  warn "horloge NON synchronisée : horodatage des journaux douteux (chrony ou timesyncd sur un serveur de temps interne)"; bad=$((bad+1)) ;;
             *)   info "horloge : état de synchronisation inconnu" ;;
@@ -2184,8 +2194,8 @@ compte_lit() {
     local m g
     if [ "$(id -u)" -eq 0 ]; then (cd / && setsid -w runuser -u "$1" -- test -r "$2") </dev/null >/dev/null 2>&1; return; fi
     if [ "$(id -un)" = "$1" ] && [ -r "$2" ]; then return 0; fi
-    read -r m g < <(stat -c '%a %G' -- "$2" 2>/dev/null) || return 1
-    [ $(( 8#$m & 8#040 )) -ne 0 ] && id -nG "$1" 2>/dev/null | tr ' ' '\n' | grep -qx "$g"
+    read -r m g < <(stat -c '%a %G' -- "$2" 2>/dev/null) || return 1  # path absent: return 1
+    [ $(( 8#$m & 8#040 )) -ne 0 ] && id -nG "$1" 2>/dev/null | tr ' ' '\n' | grep -qx "$g"  # unknown user: no groups, return 1
 }
 
 # Premier des COMPTES qui ne lit pas FICHIER (compte_lit) ; échec si tous le lisent.
@@ -2212,7 +2222,7 @@ doctor_cles_systemd() {
                 erreur) warn "clé $n : systemd-creds en échec passager (mémoire, TPM occupé ?) : relancez sudo ./elpis doctor"; bad=$((bad+1)) ;;
                 *) warn "clé $n illisible par systemd-creds (TPM ou clé de l'hôte changés ? docs/operations/platform-keys.md)"; bad=$((bad+1)) ;;
             esac
-        done < <(poser_droits cle-etat "$CLES_SYS" $(cles_du_service console) 2>/dev/null)
+        done < <(poser_droits cle-etat "$CLES_SYS" $(cles_du_service console) 2>/dev/null)  # key state is read from stdout; failures show as absent
     else
         info "clés de la plateforme : $CLES_SYS réservé à root, non vérifié par ce compte (sudo ./elpis doctor)"
     fi
@@ -2242,7 +2252,7 @@ doctor_cle() {
     # Sous le compte des services : lecture réelle ; une session ouverte avant audit setup n'a pas encore le groupe de la clé.
     if [ "$(id -u)" -ne 0 ] && [ "$(id -un)" = "$compte" ] && [ -d "$dossier" ] \
             && { [ ! -x "$dossier" ] || [ -e "$AUDIT_KEY_SYS" ]; } && [ ! -r "$AUDIT_KEY_SYS" ]; then
-        g="$(stat -c %G -- "$AUDIT_KEY_SYS" 2>/dev/null || stat -c %G -- "$dossier")"
+        g="$(stat -c %G -- "$AUDIT_KEY_SYS" 2>/dev/null || stat -c %G -- "$dossier")"  # file absent: folder group below
         if ! id -Gn | tr ' ' '\n' | grep -qxF -- "$g" && id -Gn "$compte" | tr ' ' '\n' | grep -qxF -- "$g"; then
             warn "journal de sécurité : clé illisible par ce processus, sans le groupe $g (session ouverte avant son ajout) : ./elpis start lancé d'ici écrit des lignes non signées (nouvelle session, ou sg $g -c './elpis restart')"
         else
@@ -2256,7 +2266,7 @@ doctor_cle() {
     if [ ! -e "$AUDIT_KEY_SYS" ] && [ ! -L "$AUDIT_KEY_SYS" ]; then
         warn "journal de sécurité : lignes non signées (clé absente : sudo ./elpis audit setup)"; bad=$((bad+1)); return 0
     fi
-    m="$(stat -c '%a %U %G' -- "$AUDIT_KEY_SYS" 2>/dev/null)"; g="${m##* }"
+    m="$(stat -c '%a %U %G' -- "$AUDIT_KEY_SYS" 2>/dev/null)"; g="${m##* }"  # file absent: reported below
     if [ -L "$AUDIT_KEY_SYS" ] || [ ! -f "$AUDIT_KEY_SYS" ] || [ "$m" != "440 root $g" ]; then
         warn "journal de sécurité : clé $AUDIT_KEY_SYS en ${m:-?} (attendu 440 root, groupe réservé à $compte : sudo ./elpis audit setup)"
     elif ! groupe_propre "$g" "$admis"; then
@@ -2285,7 +2295,7 @@ doctor_coffre() {
         [ "$(id -u)" -eq 0 ] || { info "coffre (Secrets) : clé remise par systemd à main et à la console, secrets non vérifiés par ce compte (sudo ./elpis doctor)"; return 0; }
     elif [ "$(id -u)" -ne 0 ] && [ "$(id -un)" = "$compte" ] && [ -d "$dossier" ] \
             && { [ ! -x "$dossier" ] || [ -e "$VAULT_KEY_SYS" ]; } && [ ! -r "$VAULT_KEY_SYS" ]; then
-        g="$(stat -c %G -- "$VAULT_KEY_SYS" 2>/dev/null || stat -c %G -- "$dossier")"
+        g="$(stat -c %G -- "$VAULT_KEY_SYS" 2>/dev/null || stat -c %G -- "$dossier")"  # file absent: folder group below
         if ! id -Gn | tr ' ' '\n' | grep -qxF -- "$g" && id -Gn "$compte" | tr ' ' '\n' | grep -qxF -- "$g"; then
             warn "coffre (Secrets) : clé illisible par ce processus, sans le groupe $g (session ouverte avant son ajout) : les services lancés d'ici n'ouvriraient pas le coffre (nouvelle session, ou sg $g -c './elpis restart')"
         else
@@ -2293,7 +2303,7 @@ doctor_coffre() {
         fi
         bad=$((bad+1)); return 0
     elif [ -e "$VAULT_KEY_SYS" ] || [ -L "$VAULT_KEY_SYS" ]; then
-        m="$(stat -c '%a %U %G' -- "$VAULT_KEY_SYS" 2>/dev/null)"; g="${m##* }"
+        m="$(stat -c '%a %U %G' -- "$VAULT_KEY_SYS" 2>/dev/null)"; g="${m##* }"  # file absent: reported below
         if [ -L "$VAULT_KEY_SYS" ] || [ ! -f "$VAULT_KEY_SYS" ] || [ "$m" != "440 root $g" ]; then
             warn "coffre (Secrets) : clé $VAULT_KEY_SYS en ${m:-?} (attendu 440 root, groupe réservé à $compte : sudo ./elpis vault setup)"; bad=$((bad+1))
         elif ! groupe_propre "$g" "$compte"; then
@@ -2357,11 +2367,11 @@ doctor_connexion() {
 doctor_paquets_rsyslog() {
     local texte p paquet
     command -v dpkg-query >/dev/null 2>&1 || return 0
-    texte="$(grep -hv '^[[:space:]]*#' -- "$@" 2>/dev/null)"
+    texte="$(grep -hv '^[[:space:]]*#' -- "$@" 2>/dev/null)"  # missing file: no lines
     for p in gtls:rsyslog-gnutls omrelp:rsyslog-relp; do
         paquet="${p#*:}"
         case "$texte" in *"${p%%:*}"*) ;; *) continue ;; esac
-        if [ "$(dpkg-query -W -f='${db:Status-Status}' "$paquet" 2>/dev/null)" = installed ]; then ok "centralisation : paquet $paquet"
+        if [ "$(dpkg-query -W -f='${db:Status-Status}' "$paquet" 2>/dev/null)" = installed ]; then ok "centralisation : paquet $paquet"  # no dpkg: not installed
         else warn "centralisation : paquet $paquet absent, la règle n'envoie rien (apt install $paquet, depuis le miroir interne)"; bad=$((bad+1)); fi
     done
 }
@@ -2420,6 +2430,7 @@ cmd_doctor() {
     else
         info "runtime Node.js : $NODE (ELPIS_NODE ou PATH), empreinte non vérifiée"
     fi
+    # missing node: shown as absent
     check "Node.js du core $("$NODE" -v 2>/dev/null || echo absent) ($NODE)" \
         "24.x, $NODE_MIN au moins : ./install.sh installe $NODE_VERSION dans node/" node_ok
     check "core construit (apps/core/dist/main.mjs)" "./install.sh, ou ./install.sh --offline <paquet de cette version>" test -f "$CORE_DIST/main.mjs"
@@ -2462,6 +2473,7 @@ cmd_doctor() {
     check "hôte d'outils ($th_host:$MCP_PORT)" "./elpis logs toolhost" curl --noproxy '*' -fsS -m 3 -o /dev/null "http://$th_host:$MCP_PORT/health"
     if [ -f "$HOTE_DIST/main.mjs" ]; then
         local natives
+        # toolhost failure: empty list reported below
         natives="$(app_cmd env APP_SERVICE=toolhost ELPIS_RACINE="$ROOT" timeout 30 "$NODE" "$HOTE_DIST/main.mjs" --familles-natives 2>/dev/null | tail -n 1)"
         info "hôte d'outils : familles servies ${natives:-aucune} (toolhost.json › families)"
         local th_conf="${TOOLHOST_CONFIG:-$ROOT/toolhost.json}"; case "$th_conf" in /*) ;; *) th_conf="$ROOT/$th_conf" ;; esac
@@ -2490,7 +2502,7 @@ cmd_doctor() {
         info "verrous de fichiers : non vérifiés par ce compte$sans_cles"
     elif [ "$core_ok" -eq 0 ]; then
         info "verrous de fichiers : non vérifiés (core non construit)"
-    elif distants="$(core_cmd fs-local 2>/dev/null)"; then
+    elif distants="$(core_cmd fs-local 2>/dev/null)"; then  # error text kept in $distants when present
         ok "verrous de fichiers : dossiers de données sur disque local"
     else
         warn "verrous de fichiers : NON (${distants:-vérification impossible} ; NFS/CIFS non pris en charge)"
@@ -2512,23 +2524,23 @@ cmd_doctor() {
         info "base de données et serveur LLM : non vérifiés par ce compte$sans_cles"
     elif [ -f "$ROOT/config.json" ] && [ "$core_ok" -eq 1 ]; then
         local db_hint="./elpis db info pour le détail ; ./elpis db use sqlite en secours"
-        if [ "$(core_cmd config base-retiree 2>/dev/null)" = oui ]; then
+        if [ "$(core_cmd config base-retiree 2>/dev/null)" = oui ]; then  # core unavailable: not 'oui'
             db_hint="MariaDB/MySQL n'est plus pris en charge : docs/operations/upgrading.md"
         fi
         check "base de données joignable" "$db_hint" core_cmd db info
         check_out "base vue par le core" "./elpis db info" core_cmd migrations
         local llm moteur cle py="$PY"
         [ -x "$py" ] || py=python3
-        llm="$(core_cmd config LLAMA_URL 2>/dev/null)"
+        llm="$(core_cmd config LLAMA_URL 2>/dev/null)"  # core unavailable: no LLM check
         if [ -n "$llm" ]; then
-            moteur="$(core_cmd config LLAMA_ENGINE 2>/dev/null)"
-            cle="$(core_cmd config LLAMA_API_KEY 2>/dev/null)"
+            moteur="$(core_cmd config LLAMA_ENGINE 2>/dev/null)"  # core unavailable: default engine
+            cle="$(core_cmd config LLAMA_API_KEY 2>/dev/null)"  # core unavailable: empty key
             # Clé passée par l'environnement : jamais sur une ligne de commande (ps), jamais affichée.
             check_out "serveur LLM" "./elpis configure" doctor_llm "$py" "$moteur" "$llm" "$cle"
             local conseil
             while IFS= read -r conseil; do info "$conseil"; done \
                 < <(if racine_separee; then app_console --env "ELPIS_CFG_LLM_API_KEY=$cle" "$py" "$ROOT/deploy/configure.py" --conseils-moteur --engine "${moteur:-llamacpp}"
-                    else ELPIS_CFG_LLM_API_KEY="$cle" "$py" "$ROOT/deploy/configure.py" --conseils-moteur --engine "${moteur:-llamacpp}"; fi 2>/dev/null)
+                    else ELPIS_CFG_LLM_API_KEY="$cle" "$py" "$ROOT/deploy/configure.py" --conseils-moteur --engine "${moteur:-llamacpp}"; fi 2>/dev/null)  # engine advice is optional; doctor_llm reports failures
         fi
     fi
     if [ -n "$sans_cles" ]; then
@@ -2718,7 +2730,7 @@ compte_services() {
         [ -f "$f" ] || continue
         u=""
         if [ -z "$SYS_PREFIXE" ] && command -v systemctl >/dev/null 2>&1; then
-            u="$(systemctl show -p User --value "${UNIT_PREFIX}-$s.service" 2>/dev/null)"
+            u="$(systemctl show -p User --value "${UNIT_PREFIX}-$s.service" 2>/dev/null)"  # unit absent: empty user
         fi
         [ -n "$u" ] || u="$(sed -n 's/^User=//p' "$f" | tail -n 1)"
         [ -z "$u" ] || case "$liste" in *" $u "*) ;; *) liste+="$u " ;; esac
@@ -2744,7 +2756,7 @@ compte_unique() { [ "$(mode_installe)" = separes ] || compte_services; }
 # Groupe propre aux comptes donnés (liste séparée par des espaces) : groupe local dont chaque membre est l'un d'eux, groupe primaire d'aucun autre compte.
 groupe_propre() {
     local g="$1" admis=" $2 " gid m
-    gid="$(awk -F: -v g="$g" '$1 == g { print $3; exit }' "$SYS_PREFIXE/etc/group" 2>/dev/null)"
+    gid="$(awk -F: -v g="$g" '$1 == g { print $3; exit }' "$SYS_PREFIXE/etc/group" 2>/dev/null)"  # group file unreadable: empty gid
     [ -n "$gid" ] || return 1
     for m in $(getent group "$g" | cut -d: -f4 | tr ',' ' '); do
         case "$admis" in *" $m "*) ;; *) return 1 ;; esac
@@ -2762,7 +2774,7 @@ membres_exacts() {
 
 # COMPTE ajouté au GROUPE s'il n'en est pas membre (pris par ses processus à leur prochaine session ou à leur redémarrage).
 membre() {
-    id -nG "$1" 2>/dev/null | tr ' ' '\n' | grep -qxF -- "$2" && return 0
+    id -nG "$1" 2>/dev/null | tr ' ' '\n' | grep -qxF -- "$2" && return 0  # unknown user: not a member
     usermod -aG "$2" "$1" && info "$1 ajouté au groupe $2."
 }
 
@@ -2820,7 +2832,7 @@ ecrivains_en_marche() {
     for s in main admin toolhost; do
         pid_of "$s" >/dev/null && return 0
         if [ -z "$SYS_PREFIXE" ] && command -v systemctl >/dev/null 2>&1 \
-                && systemctl is-active --quiet "${UNIT_PREFIX}-$s.service" 2>/dev/null; then
+                && systemctl is-active --quiet "${UNIT_PREFIX}-$s.service" 2>/dev/null; then  # inactive unit is the answer
             return 0
         fi
     done
@@ -2839,7 +2851,7 @@ audit_droits_fichiers() {
         for d in "$AUDIT_DIR_SYS|audit-*.jsonl" "$APPLOG_DIR_SYS|app.log.jsonl*"; do
             (
                 motif="${d#*|}"; d="${d%%|*}"; e=0
-                { [ ! -L "$d" ] && cd -P -- "$d" 2>/dev/null && [ "$(stat -c %U .)" = "$compte" ]; } || exit 0
+                { [ ! -L "$d" ] && cd -P -- "$d" 2>/dev/null && [ "$(stat -c %U .)" = "$compte" ]; } || exit 0  # folder unreadable: skip it
                 for f in $motif; do
                     [[ -f $f && ! -L $f ]] || continue
                     [ "$(stat -c '%U:%G' -- "$f")" != "$compte:$GROUPE_JOURNAL" ] || continue
@@ -2898,7 +2910,7 @@ audit_controle() {
     for c in "$SYS_PREFIXE/var/lib/elpis|755 root root" "$AUDIT_DIR_SYS|$journaux $GROUPE_JOURNAL" \
              "$APPLOG_DIR_SYS|$journaux $GROUPE_JOURNAL" "$SYS_PREFIXE/etc/elpis|$etc" "$cle"; do
         chemin="${c%%|*}"; attendu="${c#*|}"
-        vu="$(stat -c '%a %U %G' -- "$chemin" 2>/dev/null)" || vu="absent"
+        vu="$(stat -c '%a %U %G' -- "$chemin" 2>/dev/null)" || vu="absent"  # path absent: shown as 'absent'
         if [ "$(id -u)" -ne 0 ]; then attendu="${attendu%% *}"; vu="${vu%% *}"; fi
         [ "$vu" = "$attendu" ] || { warn "$chemin : $vu (attendu $attendu)."; echec=1; }
     done
@@ -2942,7 +2954,7 @@ audit_setup() {
     if [ "$dossiers" -eq 2 ]; then
         if [ "$deplacer" = 1 ]; then audit_deplacer "$compte" || echec=1; else audit_droits_fichiers "$compte" || echec=1; fi
     fi
-    if [ "$nouveau" -eq 1 ] && command -v systemctl >/dev/null 2>&1; then systemctl try-restart rsyslog >/dev/null 2>&1 || true; fi
+    if [ "$nouveau" -eq 1 ] && command -v systemctl >/dev/null 2>&1; then systemctl try-restart rsyslog || warn "rsyslog non relancé (voir ci-dessus) : systemctl restart rsyslog."; fi
     audit_controle "$compte" || echec=1
     return "$echec"
 }
@@ -3007,7 +3019,7 @@ vault_setup() {
     fi
     cle_coffre || die "Clé du coffre non posée : voir ci-dessus, puis relancez sudo ./elpis vault setup."
     attendu="440 root $GRP_CLE"
-    vu="$(stat -c '%a %U %G' -- "$VAULT_KEY_SYS" 2>/dev/null)" || vu="absent"
+    vu="$(stat -c '%a %U %G' -- "$VAULT_KEY_SYS" 2>/dev/null)" || vu="absent"  # file absent: shown as 'absent'
     if [ "$(id -u)" -ne 0 ]; then attendu="${attendu%% *}"; vu="${vu%% *}"; fi
     [ "$vu" = "$attendu" ] || die "$VAULT_KEY_SYS : $vu (attendu $attendu)."
     ok "Clé du coffre en place : $VAULT_KEY_SYS ($([ "$MODE_COMPTES" = separes ] && echo "main et la console" || echo "compte $COMPTE_SETUP"), groupe $GRP_CLE)."
@@ -3024,7 +3036,7 @@ vault_setup() {
 ensure_sandbox_image() {
     command -v docker >/dev/null 2>&1 || { warn "docker absent : image de sandbox non vérifiée."; return 0; }
     local dir="$ROOT/deploy/docker/sandbox" img arch
-    img="$(bash "$dir/build_offline.sh" --print-image 2>/dev/null)" || return 0
+    img="$(bash "$dir/build_offline.sh" --print-image 2>/dev/null)" || return 0  # no image name: nothing to verify
     if docker image inspect "$img" >/dev/null 2>&1; then
         ok "Image de sandbox $img présente."
         return 0
@@ -3045,8 +3057,8 @@ relancer_unites() {
     if [ "$(mode_installe)" = separes ]; then sudo systemctl restart "${UNIT_PREFIX}.target"; return; fi
     sudo systemctl stop "${UNIT_PREFIX}.target" || return 1
     if u="$(compte_unique)" && [ -n "$u" ]; then
-        if [ "$(id -u)" -eq 0 ]; then deplacer_memoire "${SANDBOX_DIR:-}" "$(core_cmd config MEMORY_DIR 2>/dev/null)" "$u"
-        elif [ "$u" = "$(id -un)" ]; then deplacer_memoire "${SANDBOX_DIR:-}" "$(core_cmd config MEMORY_DIR 2>/dev/null)"; fi
+        if [ "$(id -u)" -eq 0 ]; then deplacer_memoire "${SANDBOX_DIR:-}" "$(core_cmd config MEMORY_DIR 2>/dev/null)" "$u"  # empty value: deplacer_memoire skips
+        elif [ "$u" = "$(id -un)" ]; then deplacer_memoire "${SANDBOX_DIR:-}" "$(core_cmd config MEMORY_DIR 2>/dev/null)"; fi  # empty value: deplacer_memoire skips
     fi
     sudo systemctl start "${UNIT_PREFIX}.target"
 }
@@ -3136,15 +3148,15 @@ puis ./elpis restart. Sans elle, fichiers, éditeur et git des sandboxes ne marc
         || warn "Ancien node_modules du service navigateur non supprimé (services/browser/.modules-anciens) : à retirer à la main."
     # Un compte par service : base et diagnostic vus par le core avec les clés des services, sous sudo.
     [ -z "$nav_echec" ] || warn "$nav_echec"
-    if operateur_separe; then ok "Mise à jour appliquée ; diagnostic (sudo ./elpis doctor) :"; sudo "$ROOT/elpis" doctor || true; return 0; fi
+    if operateur_separe; then ok "Mise à jour appliquée ; diagnostic (sudo ./elpis doctor) :"; sudo "$ROOT/elpis" doctor || true; return 0; fi  # doctor prints its own report; must not fail the upgrade
     local base
-    base="$(core_cmd migrations 2>/dev/null)" || die "Base après la mise à jour : ${base:-injoignable} (./elpis db info, ./elpis logs main)"
+    base="$(core_cmd migrations 2>/dev/null)" || die "Base après la mise à jour : ${base:-injoignable} (./elpis db info, ./elpis logs main)"  # die reports; details in the main log
     case "$base" in
         "à jour"*) ok "Base : $base" ;;
         *) die "Migrations non appliquées après le redémarrage : $base (./elpis logs main)" ;;
     esac
     ok "Mise à jour appliquée ; diagnostic :"
-    cmd_doctor || true
+    cmd_doctor || true  # doctor prints its own report; must not fail the upgrade
 }
 
 # =============================================================================

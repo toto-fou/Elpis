@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/mcp/routes.ts — `/api/mcp` : dossiers déjà déposés (suppression seule ; plus de dépôt ni de liste), catégories d'outils, serveurs du manifeste, bibliothèque partagée (écriture admin, stdio refusé), bouton « Tester » (shared_infra/mcp/panel.py). */
 import { rmSync, statSync } from "node:fs";
+import path from "node:path";
 
 import { ligneUtilisateur, readUserSettings } from "@elpis/auth";
 import { schemaCorpsServeurPartage, schemaCorpsTestMcp } from "@elpis/contracts";
@@ -12,11 +13,12 @@ import {
   HttpError,
   isErrno,
   messageErreurOs,
+  realpathLenient,
   safeSlice,
   warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { config, realpathPy } from "@elpis/config";
+import { config } from "@elpis/config";
 import type { Base } from "@elpis/db";
 import {
   AUTH_MODES,
@@ -89,11 +91,6 @@ export const reglagesMcp = { delaiEssaiMs: 20_000 };
 
 export { STDIO_REFUSE };
 
-/** `os.path.join(a, b)` pour un nom sans `/`. */
-function joindre(a: string, b: string): string {
-  return a.endsWith("/") ? a + b : `${a}/${b}`;
-}
-
 /** `Path.exists()` : liens suivis, toute erreur = absent. */
 function existe(chemin: string): boolean {
   try {
@@ -122,8 +119,8 @@ function supprimerDossier(req: FastifyRequest): Dict {
   const { name } = parseParams(req, { path: { name: textParam() } }).path;
   if (!name || ["..", "/", "\\", "\0"].some((c) => name.includes(c)))
     throw new HttpError(400, "Nom invalide");
-  const racine = realpathPy(config.MCP_SERVERS_DIR);
-  const cible = realpathPy(joindre(config.MCP_SERVERS_DIR, name));
+  const racine = realpathLenient(config.MCP_SERVERS_DIR);
+  const cible = realpathLenient(path.posix.join(config.MCP_SERVERS_DIR, name));
   if (!dedans(cible, racine) || cible === racine) throw new HttpError(400, "Nom invalide");
   if (!existe(cible)) throw new HttpError(404, "Serveur introuvable");
   if (!statSync(cible).isDirectory())

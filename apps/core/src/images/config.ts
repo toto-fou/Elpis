@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/images/config.ts — the `image` section of config.json read at each call through its schema (bounds applied); the API key is in the vault (`images/cle.ts`), the legacy `api_key_enc` is only reported, then removed. */
+import { readFileSync, statSync } from "node:fs";
+
 import {
   estDict,
-  estErreurValeur,
-  existePy,
   hostname,
-  lireTextePy,
+  isErrno,
   port,
   trimEndChars,
   urlsplit,
@@ -24,6 +24,8 @@ import {
 import type { Dict } from "@elpis/common";
 
 export const PROVIDERS = ["sdcpp", "openai"] as const;
+
+const STRICT_UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
 const BORNES = {
   timeout_sec: [10, 1800],
@@ -221,12 +223,12 @@ export async function retirerCleHeritee(): Promise<string[]> {
 
 /** `image.api_key_enc` removed from a configuration file read from disk (atomic rewrite, mode kept); true if it held one; unreadable: left as is. */
 function retirerDe(chemin: string): boolean {
-  if (!existePy(chemin)) return false;
+  if (statSync(chemin, { throwIfNoEntry: false }) === undefined) return false;
   let d: unknown;
   try {
-    d = JSON.parse(lireTextePy(chemin) || "{}");
+    d = JSON.parse(STRICT_UTF8.decode(readFileSync(chemin)) || "{}");
   } catch (e) {
-    if (e instanceof SyntaxError || estErreurValeur(e)) return false;
+    if (e instanceof SyntaxError || isErrno(e, "ERR_ENCODING_INVALID_ENCODED_DATA")) return false;
     throw e;
   }
   const section = estDict(d) ? d["image"] : null;

@@ -2,7 +2,7 @@
 /** apps/core/src/relay/routes.ts — relais MCP sous l'origine de l'app (mcp/bridge.py) : client authentifié, délégation signée, flux non tamponné. */
 import { resoudreJeton, verifyAccessToken } from "@elpis/auth";
 import type { DependancesJetons, DependancesOAuth } from "@elpis/auth";
-import { decoderUtf8Py, estDict, HttpError, trimEndChars, trimStartChars } from "@elpis/common";
+import { estDict, HttpError, trimEndChars, trimStartChars } from "@elpis/common";
 import {
   delegationToken,
   isFamilyName,
@@ -169,6 +169,8 @@ function entetesSortants(amont: Dispatcher.ResponseData["headers"]): Record<stri
 }
 
 const STRICT_UTF8 = new TextDecoder("utf-8", { fatal: true });
+/** Query bytes relayed as received: a leading BOM is kept. */
+const QUERY_UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
 /** `_is_initialize`: a JSON-RPC `initialize` POST; a body that is not UTF-8 JSON is not one. */
 function estInitialize(requete: FastifyRequest): boolean {
@@ -289,7 +291,7 @@ export function creerPontMcp(dep: DependancesPontMcp): PontMcp {
       if (!url.endsWith(`/${fam}`)) url = `${url}/${fam}`;
       jetonService = entree.token || jetonService;
     } else url = fam ? `${base}/${fam}` : base;
-    const query = decoderUtf8Py(Buffer.from(decouperCible(requete.originalUrl).requete, "latin1"));
+    const query = QUERY_UTF8.decode(Buffer.from(decouperCible(requete.originalUrl).requete, "latin1"));
     if (query) url += `?${query}`;
     const entetes: Record<string, string> = {};
     for (const h of ENTETES_RELAYES) {

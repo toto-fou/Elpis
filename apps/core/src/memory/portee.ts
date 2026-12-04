@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/memory/portee.ts — portées et chemins du magasin par compte (USER.md par compte, MEMORY.md par portée), port de llm_core/memory/_scope.py. */
 import { createHash } from "node:crypto";
+import path from "node:path";
 
 import { trimKeyText } from "@elpis/common";
 
@@ -12,20 +13,6 @@ export const DEFAULT_USER_LIMIT = 1375;
 export const MEMORY_SUBDIR = "memory";
 export const LEGACY_MEMORY_SUBDIR = ".memory";
 const PORTEES_RACINE: ReadonlySet<string> = new Set(["", "user", "chat", "default"]);
-
-/** `PurePosixPath(a) / b / …` : `//` et `.` repliés, `..` gardé, `//` de tête conservé, partie absolue repartant de la racine. */
-export function cheminPy(...parties: string[]): string {
-  let racine = "";
-  let morceaux: string[] = [];
-  for (const p of parties) {
-    if (p.startsWith("/")) {
-      racine = p.startsWith("//") && !p.startsWith("///") ? "//" : "/";
-      morceaux = [];
-    }
-    for (const m of p.split("/")) if (m !== "" && m !== ".") morceaux.push(m);
-  }
-  return racine + morceaux.join("/") || ".";
-}
 
 /** Nom de dossier sûr, même règle que le bac à sable : hors `[A-Za-z0-9_-]` retiré, « guest » si vide. */
 export function safeUsername(username: string | null | undefined): string {
@@ -44,13 +31,13 @@ export function resolvePaths(
   scopeKey: string | null | undefined,
   sandboxDir: string,
 ): [string, string] {
-  const base = cheminPy(sandboxDir, safeUsername(username), MEMORY_SUBDIR);
+  const base = path.posix.join(sandboxDir, safeUsername(username), MEMORY_SUBDIR);
   // `trimKeyText`: the stored scope folder name (`scopes/<sha1[:12]>`) depends on it.
   const portee = trimKeyText(scopeKey || "");
   const memoire = PORTEES_RACINE.has(portee)
-    ? cheminPy(base, "MEMORY.md")
-    : cheminPy(base, "scopes", scopeHash(portee), "MEMORY.md");
-  return [memoire, cheminPy(base, "USER.md")];
+    ? path.posix.join(base, "MEMORY.md")
+    : path.posix.join(base, "scopes", scopeHash(portee), "MEMORY.md");
+  return [memoire, path.posix.join(base, "USER.md")];
 }
 
 export interface Limites {

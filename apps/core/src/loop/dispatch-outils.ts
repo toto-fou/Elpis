@@ -13,7 +13,6 @@ import {
   estErreurAnnulation,
   formatGabarit,
   jsonLoads,
-  normpathPy,
   parseStoredJson,
   poserCle,
   pyJsonDumps,
@@ -248,8 +247,8 @@ export function writeEventExtra(toolName: string, finalArgs: Dict, resultStr: un
       if (repo === "/work" || repo === "work") repo = "";
       const rel = wp.trim().replaceAll("\\", "/").replace(/^\/+/u, "");
       const base = trimChars(repo, "/");
-      const joint = base ? normpathPy(`${base}/${rel}`) : normpathPy(rel);
-      if (joint === "." || joint === "" || joint.startsWith("..")) return;
+      const joint = path.posix.join(base, rel);
+      if (joint === "." || joint === "./" || joint.startsWith("..")) return;
       wp = joint;
     }
     out["path"] = wp;

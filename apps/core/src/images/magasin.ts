@@ -10,10 +10,18 @@ import {
   unlinkSync,
   writeFileSync,
 } from "node:fs";
+import path from "node:path";
 
-import { comparePointsDeCode, bestEffort, isErrno, safeSlice, fixedText } from "@elpis/common";
+import {
+  comparePointsDeCode,
+  bestEffort,
+  isErrno,
+  realpathLenient,
+  safeSlice,
+  fixedText,
+} from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { config, pyJoin, pyParent, realpathPy } from "@elpis/config";
+import { config } from "@elpis/config";
 import { noLimit } from "@elpis/db";
 import type { Base, Executeur } from "@elpis/db";
 import { vignette } from "@elpis/images";
@@ -81,14 +89,15 @@ export function urlFor(imageId: string, options: { thumb?: boolean } = {}): stri
 
 /** `root()` : `<dossier de la base>/generated_images`, relu à chaque appel (jamais figé à l'import). */
 export function root(): string {
-  return pyJoin(pyParent(config.DB_PATH), "generated_images");
+  return path.posix.join(path.posix.dirname(config.DB_PATH), "generated_images");
 }
 
-/** `_abs` : chemin absolu d'un chemin relatif s'il reste sous la racine, liens résolus. */
+/** Physical path of a stored path while it stays under the store; the stored path is read as written (an absolute one stands alone, a `..` applies after the links before it). */
 export function absolu(rel: string): string | null {
   if (!rel) return null;
-  const racine = realpathPy(root());
-  const chemin = bestEffort("[images] path resolution", () => realpathPy(pyJoin(racine, rel)), estAbsent);
+  const racine = realpathLenient(root());
+  const stored = rel.startsWith("/") ? rel : `${racine}/${rel}`;
+  const chemin = bestEffort("[images] path resolution", () => realpathLenient(stored), estAbsent);
   if (chemin === undefined) return null;
   const prefixe = racine.endsWith("/") ? racine : `${racine}/`;
   return chemin === racine || chemin.startsWith(prefixe) ? chemin : null;
@@ -160,7 +169,7 @@ export async function saveImages(
   lot: LotImages,
 ): Promise<RefImage[]> {
   const uid = Math.trunc(userId);
-  mkdirSync(pyJoin(root(), String(uid)), { recursive: true });
+  mkdirSync(path.posix.join(root(), String(uid)), { recursive: true });
   const maintenant = Date.now() / 1000;
   const lotMp = Number(
     fixedText(lot.results.reduce((s, r) => s + Math.trunc(r.width) * Math.trunc(r.height), 0) / 1e6, 4),
@@ -173,13 +182,13 @@ export async function saveImages(
     for (const [i, res] of lot.results.entries()) {
       const imageId = randomUUID().replaceAll("-", "");
       const rel = `${uid}/${imageId}.${EXT[res.mime] ?? "png"}`;
-      ecrire(pyJoin(root(), rel), res.data);
+      ecrire(path.posix.join(root(), rel), res.data);
       ecrits.push(rel);
       let relVignette = "";
       const v = await vignette(res.data);
       if (v) {
         relVignette = `${uid}/${imageId}.thumb.webp`;
-        ecrire(pyJoin(root(), relVignette), v);
+        ecrire(path.posix.join(root(), relVignette), v);
         ecrits.push(relVignette);
       }
       const p: Dict = { ...lot.params };
@@ -479,7 +488,7 @@ export async function sweepOrphans(
   const racine = root();
   if (!estDossier(racine)) return n;
   for (const nom of readdirSync(racine)) {
-    const d = pyJoin(racine, nom);
+    const d = path.posix.join(racine, nom);
     if (!estDossier(d) || !/^[0-9]+$/.test(nom)) continue;
     if (!comptes.has(Number(nom))) {
       await rmtree(d, true);
@@ -494,7 +503,7 @@ export async function sweepOrphans(
     }
     for (const f of contenu) {
       const rel = `${nom}/${f}`;
-      const chemin = pyJoin(d, f);
+      const chemin = path.posix.join(d, f);
       try {
         if (!connus.has(rel)) {
           const s = statSync(chemin);

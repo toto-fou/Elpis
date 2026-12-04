@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/skills/outils.ts — corps des outils skill_save, skill_add_file, skill_get et skill_read_file (llm_core/tools/skill_tools.py, register_library) sur la bibliothèque de skills. */
+import { statSync } from "node:fs";
 import { open, stat } from "node:fs/promises";
+import path from "node:path";
 
-import { getCloseMatches, messageErreurOs, safeSlice } from "@elpis/common";
-import { config, pyJoin, pyParent, realpathPy, safeSandboxName } from "@elpis/config";
+import { getCloseMatches, isErrno, messageErreurOs, realpathLenient, safeSlice } from "@elpis/common";
+import { config, safeSandboxName } from "@elpis/config";
 import { unquote } from "@elpis/mcp-tools";
 import { fichierSousSkill, resoudreSkill as resoudreSkillVisible } from "@elpis/skills";
 import type { Dict } from "@elpis/common";
@@ -70,13 +72,19 @@ function texteExc(e: unknown, chemin = ""): string {
 
 /** `<SANDBOX_DIR>/<compte sûr>` (APP_SANDBOX_DIR prime), racine du miroir `skills/`. */
 export function racineSandboxDuCompte(username: string): string {
-  return pyJoin(realpathPy(process.env["APP_SANDBOX_DIR"] || config.SANDBOX_DIR), safeSandboxName(username));
+  return path.posix.join(
+    realpathLenient(process.env["APP_SANDBOX_DIR"] || config.SANDBOX_DIR),
+    safeSandboxName(username),
+  );
 }
 
 /** Magasin perso protégé du compte (`APP_USER_SKILLS_DIR` prime), ancien emplacement migré ; la même racine que les routes. */
 export async function magasinPerso(username: string): Promise<string> {
-  const base = realpathPy(process.env["APP_USER_SKILLS_DIR"] || config.USER_SKILLS_DIR);
-  return ensureUserSkillsStore(pyJoin(base, safeSandboxName(username)), racineSandboxDuCompte(username));
+  const base = realpathLenient(process.env["APP_USER_SKILLS_DIR"] || config.USER_SKILLS_DIR);
+  return ensureUserSkillsStore(
+    path.posix.join(base, safeSandboxName(username)),
+    racineSandboxDuCompte(username),
+  );
 }
 
 export async function skillSave(args: ArgsSkillSave, a: AppelSkill): Promise<Dict> {
@@ -102,7 +110,7 @@ export async function skillSave(args: ArgsSkillSave, a: AppelSkill): Promise<Dic
   await a.info(`skill_save: personal skill written to ${chemin}`);
   return {
     ok: true,
-    name: nomDe(chemin) === "SKILL.md" ? nomDe(pyParent(chemin)) : stemDe(chemin),
+    name: nomDe(chemin) === "SKILL.md" ? nomDe(path.posix.dirname(chemin)) : stemDe(chemin),
     path: chemin,
     source: "user",
     domain: domaine ?? "",
@@ -210,13 +218,12 @@ export async function skillGet(args: { name: string }, a: AppelSkill): Promise<D
   };
 }
 
-/** `Path.is_file()` de Python 3.13 : seuls ENOENT, ENOTDIR, EBADF et ELOOP donnent faux, toute autre erreur système sort comme `OSError`. */
-async function estFichierPy(p: string): Promise<boolean> {
+/** A file skill_read_file can read: a missing entry or a link that loops is not found; another file system error throws with its errno text, like the tool's other file errors. */
+function isReadableFile(p: string): boolean {
   try {
-    return (await stat(p)).isFile();
+    return statSync(p, { throwIfNoEntry: false })?.isFile() === true;
   } catch (e) {
-    const code = (e as { code?: unknown }).code;
-    if (code === "ENOENT" || code === "ENOTDIR" || code === "EBADF" || code === "ELOOP") return false;
+    if (isErrno(e, "ELOOP")) return false;
     if (estErreurOs(e)) throw new Error(messageErreurOs(e, p), { cause: e });
     throw e;
   }
@@ -262,7 +269,7 @@ export async function skillReadFile(args: { name: string; path: string }, a: App
       fix: "path relative to the skill folder (e.g. 'scripts/run.py'), taken from the `files` list of skill_get.",
     });
   if ("tropLong" in sous) throw new Error(messageErreurOs({ code: "ENAMETOOLONG" }, sous.tropLong));
-  if (!(await estFichierPy(sous.chemin)))
+  if (!isReadableFile(sous.chemin))
     return enveloppe("skill_file_not_found", `file not found: ${unquote(args.path)}`, {
       fix: "Use a path listed in `files` (skill_get).",
     });

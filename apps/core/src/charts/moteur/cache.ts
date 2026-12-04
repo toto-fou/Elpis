@@ -15,7 +15,7 @@ import {
 import path from "node:path";
 
 import { modePartage, pyJsonDumps, bestEffort, isErrno } from "@elpis/common";
-import { envInt, pyPath } from "@elpis/config";
+import { envInt } from "@elpis/config";
 
 import { ChartDataError } from "./errors";
 import { baseGraphiques, idGraphiqueSur, lireCacheGraphique, nomSur } from "../incrustation";
@@ -55,7 +55,7 @@ function chmodPrive(p: string, dossier: boolean): void {
 /** `_charts_dir` : dossier du compte, créé au besoin, base et compte en 0700. */
 export function chartsDir(username: string | null | undefined): string {
   const base = chartsBase();
-  const d = `${pyPath(base)}/${safeUsername(username ?? "")}`;
+  const d = path.join(base, safeUsername(username ?? ""));
   mkdirSync(d, { recursive: true });
   chmodPrive(base, true);
   chmodPrive(d, true);

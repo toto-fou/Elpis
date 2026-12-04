@@ -595,7 +595,7 @@ async function proprietes(
   const base = llamaBaseUrl();
   const client = getAdminClient();
   let resultat: unknown = null;
-  const sansCharger = veritePy(await autoloadSuffix());
+  const sansCharger = (await autoloadSuffix()) !== "";
   const params: Record<string, string> = { model: modelId };
   if (sansCharger) params["autoload"] = "false";
   try {

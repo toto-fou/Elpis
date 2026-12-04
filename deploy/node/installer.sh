@@ -30,7 +30,7 @@ avert() { printf '\033[1;33m[ avert ]\033[0m %s\n' "$*" >&2; }
 die()  { printf '\033[1;31m[erreur ]\033[0m %s\n' "$*" >&2; exit 1; }
 usage() { die "usage : deploy/node/installer.sh node|core|hote|bundles|web|navigateur|navigateur-modules|navigateur-shell [--offline DOSSIER] [--avec-shell] | npm DOSSIER"; }
 
-ACTION="${1:-}"; shift || true
+ACTION="${1:-}"; shift || true  # no argument: usage() reports it below
 OFFLINE=""; DOSSIER_NPM=""; AVEC_SHELL=0
 if [ "$ACTION" = npm ]; then DOSSIER_NPM="${1:-}"; [ -n "$DOSSIER_NPM" ] || usage; shift; fi
 while [ $# -gt 0 ]; do
@@ -70,7 +70,7 @@ installer_node() {
     local vr="NODE_RUNTIME_SHA256_$(uname -m)" attendu tgz neuf nom
     attendu="${!vr:-}"
     [ -n "$attendu" ] || die "Node.js : architecture $(uname -m) non prise en charge (x86_64, aarch64)."
-    if [ "$(runtime_empreinte "$ROOT/node" 2>/dev/null)" = "$attendu" ]; then
+    if [ "$(runtime_empreinte "$ROOT/node" 2>/dev/null)" = "$attendu" ]  # no runtime yet: install below; then
         ok "Node.js $NODE_VERSION déjà en place (node/, sans npm, empreinte vérifiée)."
         return 0
     fi
@@ -79,7 +79,7 @@ installer_node() {
     NETTOYER+=("$tgz" "$neuf" "$ROOT/.node-ancien")
     if [ -n "$OFFLINE" ]; then
         nom="$(runtime_archive "$(uname -m)")"
-        cp "$OFFLINE/node/$nom" "$tgz" 2>/dev/null \
+        cp "$OFFLINE/node/$nom" "$tgz" \
             || die "$OFFLINE/node/$nom absent ou illisible : paquet hors ligne d'une autre version ou d'une autre architecture."
         tar -xzf "$tgz" -C "$neuf" --strip-components=1 || die "Archive $nom illisible."
     else

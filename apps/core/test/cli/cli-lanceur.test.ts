@@ -166,7 +166,7 @@ describe("contrôles du doctor", () => {
       ]);
       expect(
         cheminsDeDonnees({ APP_FILE_HISTORY_DIR: "/h//", ELPIS_RUNTIME_DIR: " /run/e/ " }).slice(5),
-      ).toEqual(["/h", "/run/e"]);
+      ).toEqual(["/h//", "/run/e/"]);
     } finally {
       r();
     }

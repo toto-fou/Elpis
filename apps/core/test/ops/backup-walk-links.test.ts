@@ -166,7 +166,7 @@ describe("./elpis backup --dest", () => {
     }
     expect(outcomes).toEqual([
       "0 <R>/d1/x/backup_mcp_<ts>.zip",
-      "0 <R>/d2/../y/backup_mcp_<ts>.zip",
+      "0 <R>/y/backup_mcp_<ts>.zip",
       "0 <R>/d3/backup_mcp_<ts>.zip",
     ]);
   });

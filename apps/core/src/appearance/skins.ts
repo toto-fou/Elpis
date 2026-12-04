@@ -167,11 +167,6 @@ export function entryStats(chemin: string): Stats | undefined {
   }
 }
 
-/** Name still imported by admin/config-sous-verrou.ts and admin/routes-config.ts. */
-export function existePy(chemin: string): boolean {
-  return entryStats(chemin) !== undefined;
-}
-
 const STRICT_UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
 /** A style sheet as the CSS checker reads it: strict UTF-8, BOM kept, CR LF and CR read as LF, as a browser reads line breaks. */

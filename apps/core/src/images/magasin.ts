@@ -87,9 +87,9 @@ export function urlFor(imageId: string, options: { thumb?: boolean } = {}): stri
   return `/api/images/${imageId}` + (options.thumb ? "?thumb=1" : "");
 }
 
-/** `root()` : `<dossier de la base>/generated_images`, relu à chaque appel (jamais figé à l'import). */
+/** `<folder of the base>/generated_images`, read at each call; a `..` of DB_PATH is kept, as the restore and older versions write there. */
 export function root(): string {
-  return path.posix.join(path.posix.dirname(config.DB_PATH), "generated_images");
+  return `${path.posix.dirname(config.DB_PATH)}/generated_images`;
 }
 
 /** Physical path of a stored path while it stays under the store; the stored path is read as written (an absolute one stands alone, a `..` applies after the links before it). */

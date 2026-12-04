@@ -267,9 +267,6 @@ export async function readTextLf(chemin: string): Promise<string> {
   return DECODEUR.decode(await readFile(chemin)).replace(/\r\n?/g, "\n");
 }
 
-/** Name still imported by accounts/http-routes.ts. */
-export const lireTextePy = readTextLf;
-
 function temporaire(dossier: string): string {
   let nom = "tmp";
   for (let i = 0; i < 8; i++) nom += ALPHABET_TEMPORAIRE.charAt(randomInt(ALPHABET_TEMPORAIRE.length));

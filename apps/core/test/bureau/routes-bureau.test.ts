@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/bureau/routes-bureau.test.ts — /api/desktop/*, /agent, /agent.ps1 rejouées contre la vraie app FastAPI : mêmes corps, mêmes requêtes à l'agent et à la vision, mêmes archives, jetons et notifications. */
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -315,8 +315,11 @@ describe("routes du bureau rejouées contre la vraie app FastAPI", () => {
           )
         ).map((l) => [...l]);
       const attendu = { ...V.reponses[i] };
+      // Members removed from the repository since the recording are not in the archive any more.
       if (e.p === "/api/desktop/agent-bundle" && Array.isArray(attendu["zip"]))
-        attendu["zip"] = (attendu["zip"] as unknown[][]).map(contenuActuelDeLAgent);
+        attendu["zip"] = (attendu["zip"] as unknown[][])
+          .filter(([nom]) => existsSync(path.join(String(config.PROJECT_ROOT), String(nom))))
+          .map(contenuActuelDeLAgent);
       if (e.p === "/api/desktop/automation-bundle" && Array.isArray(attendu["zip"]))
         attendu["zip"] = await Promise.all(
           (attendu["zip"] as unknown[][]).map((m) =>

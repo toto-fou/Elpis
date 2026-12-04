@@ -89,7 +89,8 @@ export function urlFor(imageId: string, options: { thumb?: boolean } = {}): stri
 
 /** `<folder of the base>/generated_images`, read at each call; a `..` of DB_PATH is kept, as the restore and older versions write there. */
 export function root(): string {
-  return `${path.posix.dirname(config.DB_PATH)}/generated_images`;
+  const folder = path.posix.dirname(config.DB_PATH);
+  return folder === "." ? "generated_images" : `${folder}/generated_images`;
 }
 
 /** Physical path of a stored path while it stays under the store; the stored path is read as written (an absolute one stands alone, a `..` applies after the links before it). */

@@ -231,7 +231,7 @@ describe("readers of key and settings files", () => {
     expect(readJsonFile(path.join(T, "real"))).toEqual({});
     expect(() => readJsonFile(path.join(T, "loop"))).toThrow(expect.objectContaining({ code: "ELOOP" }));
     expect(readJsonFile(write("bad.json", INVALID_UTF8))).toEqual({});
-    expect(readJsonFile(write("bom.json", '﻿{"a": 1}'))).toEqual({});
+    expect(readJsonFile(write("bom.json", '\ufeff{"a": 1}'))).toEqual({});
     expect(readJsonFile(write("list.json", "[1]"))).toEqual({});
     expect(readJsonFile(write("crlf.json", '{\r\n"a": "x"\r\n}'))).toEqual({ a: "x" });
   });

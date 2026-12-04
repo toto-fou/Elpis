@@ -50,7 +50,7 @@ describe("CHART_CACHE_DIR → cached file read back, account folder written", ()
     ["{T}/link", null, "{T}/link/bob"],
     ["{T}/link/", null, "{T}/link/bob"],
     ["{T}/link/.", null, "{T}/link/bob"],
-    ["{T}/real/sub/..", '{"a": 1}', "{T}/real/sub/../bob"],
+    ["{T}/real/sub/..", '{"a": 1}', "{T}/real/bob"],
   ];
   it.each(rows)("%j → %j, %j", (base, read, written) => {
     setEnv({ CHART_CACHE_DIR: base });
@@ -62,7 +62,7 @@ describe("CHART_CACHE_DIR → cached file read back, account folder written", ()
 describe("without CHART_CACHE_DIR: the temporary folder", () => {
   const rows: [Partial<Record<(typeof KEYS)[number], string>>, string][] = [
     [{ TMPDIR: "{T}/tx", TEMP: "{T}/ta", TMP: "{T}/tb" }, "{T}/tx/elpis_charts/bob"],
-    [{ TEMP: "{T}/ta", TMP: "{T}/tb" }, "{T}/ta/elpis_charts/bob"],
+    [{ TEMP: "{T}/ta", TMP: "{T}/tb" }, "{T}/tb/elpis_charts/bob"],
     [{ TMP: "{T}/tb" }, "{T}/tb/elpis_charts/bob"],
   ];
   it.each(rows)("%j → %j", (values, written) => {

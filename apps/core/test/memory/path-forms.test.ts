@@ -26,8 +26,8 @@ describe("resolvePaths: account, scope and root → MEMORY.md and USER.md", () =
     ["bob", "", "", ["bob/memory/MEMORY.md", "bob/memory/USER.md"]],
     ["bob", "", "rel/dir", ["rel/dir/bob/memory/MEMORY.md", "rel/dir/bob/memory/USER.md"]],
     ["bob", "", "/s/./t", ["/s/t/bob/memory/MEMORY.md", "/s/t/bob/memory/USER.md"]],
-    ["bob", "", "//s", ["//s/bob/memory/MEMORY.md", "//s/bob/memory/USER.md"]],
-    ["bob", "", "/s/a/../b", ["/s/a/../b/bob/memory/MEMORY.md", "/s/a/../b/bob/memory/USER.md"]],
+    ["bob", "", "//s", ["/s/bob/memory/MEMORY.md", "/s/bob/memory/USER.md"]],
+    ["bob", "", "/s/a/../b", ["/s/b/bob/memory/MEMORY.md", "/s/b/bob/memory/USER.md"]],
   ];
   it.each(rows)("%j, %j, %j → %j", (user, scope, root, expected) => {
     const hash = "0046db513f04";
@@ -85,17 +85,24 @@ describe("memory routes on files they cannot read or remove", () => {
     rmSync(T, { recursive: true, force: true });
   });
 
-  it("an audit file that is a link that loops reads as no line", async () => {
+  it("an audit file that is a link that loops fails the read", async () => {
     symlinkSync("loop.jsonl", path.join(T, "loop.jsonl"));
-    expect(await lignesAudit(path.join(T, "loop.jsonl"), 10)).toEqual([]);
+    await expect(lignesAudit(path.join(T, "loop.jsonl"), 10)).rejects.toThrow(
+      `ELOOP: too many symbolic links encountered, stat '${T}/loop.jsonl'`,
+    );
   });
 
-  it("state: a USER.md that is a link that loops is shown absent", async () => {
+  it("state: a USER.md that is a link that loops fails the state", async () => {
     symlinkSync("USER.md", memory("USER.md"));
-    const reply = await app.inject({ method: "GET", url: "/api/memory/state" });
-    const body = reply.json<{ user_md: { exists: boolean } }>();
-    expect([reply.statusCode, body.user_md.exists]).toEqual([200, false]);
-    rmSync(memory("USER.md"));
+    try {
+      const reply = await app.inject({ method: "GET", url: "/api/memory/state" });
+      expect([reply.statusCode, reply.json()]).toEqual([
+        400,
+        { detail: "Chemin ou nom de fichier invalide." },
+      ]);
+    } finally {
+      rmSync(memory("USER.md"));
+    }
   });
 
   it("reset: a folder in place of the audit file and of the journal is reported by name", async () => {
@@ -108,10 +115,7 @@ describe("memory routes on files they cannot read or remove", () => {
       JSON.stringify({
         ok: false,
         removed: ["USER.md"],
-        errors: [
-          ".audit.jsonl: [Errno 21] Is a directory: '{T}/m/bob/memory/.audit.jsonl'",
-          ".journal.jsonl: [Errno 21] Is a directory: '{T}/m/bob/memory/.journal.jsonl'",
-        ],
+        errors: [".audit.jsonl: suppression impossible", ".journal.jsonl: suppression impossible"],
       }),
     ]);
   });

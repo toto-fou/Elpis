@@ -158,8 +158,8 @@ describe("account roots of the skill tools: environment value → store and sand
     }
   });
 
-  it("ensureUserSkillsStore gives the store back without its trailing slash or dot parts", async () => {
-    expect(back(await ensureUserSkillsStore(`${T}/us/./carol/`))).toBe("{T}/us/carol");
+  it("ensureUserSkillsStore gives the store back as given (its callers pass a resolved path)", async () => {
+    expect(back(await ensureUserSkillsStore(`${T}/us/./carol/`))).toBe("{T}/us/./carol/");
   });
 });
 

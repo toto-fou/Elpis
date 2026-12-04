@@ -33,7 +33,7 @@ describe("root: database path → image store", () => {
     ["{T}/db/app.db", "{T}/db/generated_images"],
     ["app.db", "generated_images"],
     ["", "generated_images"],
-    ["{T}/db/sub/../app.db", "{T}/db/sub/../generated_images"],
+    ["{T}/db/sub/../app.db", "{T}/db/generated_images"],
   ];
   it.each(rows)("%j → %j", (dbPath, expected) => {
     const undo = surchargerConfig({ DB_PATH: at(dbPath) });

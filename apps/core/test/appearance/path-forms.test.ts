@@ -60,7 +60,7 @@ describe("sheet text: line breaks, BOM, bytes that are not UTF-8", () => {
   const rows: [string, string | Buffer, string][] = [
     ["CR LF", "body{\r\n  color: red;\r\n}\r\n", "body{\n  color: red;\n}\n"],
     ["CR alone", "body{\r  color: red;\r}", "body{\n  color: red;\n}"],
-    ["BOM", "﻿body{color: red;}", "﻿body{color: red;}"],
+    ["BOM", "\ufeffbody{color: red;}", "\ufeffbody{color: red;}"],
   ];
   it.each(rows)("%s: the detail's text", (_name, sheet, expected) => {
     writeFileSync(brume("skin.css"), sheet);
@@ -93,8 +93,8 @@ describe("sheet text: line breaks, BOM, bytes that are not UTF-8", () => {
       thrown = e;
     }
     expect(thrown instanceof Error ? [thrown.name, thrown.message] : thrown).toEqual([
-      "ErreurDecodage",
-      "'utf-8' codec can't decode byte 0xff in position 1: invalid start byte",
+      "TypeError",
+      "The encoded data was not valid for encoding utf-8",
     ]);
   });
 });

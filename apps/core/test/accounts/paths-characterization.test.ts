@@ -108,7 +108,7 @@ describe("JSON files of the account routes: form → value", () => {
     const forms: [string, (p: string) => void][] = [
       ["object", (p) => writeFileSync(p, '{"a": 1}')],
       ["crlf", (p) => writeFileSync(p, '{\r\n"a": "x"\r\n}')],
-      ["bom", (p) => writeFileSync(p, '﻿{"a": 1}')],
+      ["bom", (p) => writeFileSync(p, '\ufeff{"a": 1}')],
       ["invalid utf-8", (p) => writeFileSync(p, Buffer.from([0x7b, 0xff, 0x7d]))],
       ["list", (p) => writeFileSync(p, "[1]")],
       ["folder", (p) => mkdirSync(p)],

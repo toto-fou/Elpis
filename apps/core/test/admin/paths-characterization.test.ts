@@ -124,7 +124,7 @@ describe("system prompt category → resolved file or refusal", () => {
   it("prompt text as read for the console: CR line ends, a BOM, invalid UTF-8, a folder, absent", () => {
     const files: [string, Buffer | null][] = [
       ["crlf.md", Buffer.from("l1\r\nl2\rl3\n")],
-      ["bom.md", Buffer.from("﻿x")],
+      ["bom.md", Buffer.from("\ufeffx")],
       ["bad.md", Buffer.from([0x61, 0xff])],
       ["dir.md", null],
     ];
@@ -192,7 +192,7 @@ describe("config.json read and rewritten by the console", () => {
     ["absent", () => undefined],
     ["object", (p) => writeFileSync(p, '{"a": 1}')],
     ["crlf", (p) => writeFileSync(p, '{\r\n"a": 1\r\n}')],
-    ["bom", (p) => writeFileSync(p, '﻿{"a": 1}')],
+    ["bom", (p) => writeFileSync(p, '\ufeff{"a": 1}')],
     ["invalid utf-8", (p) => writeFileSync(p, Buffer.from([0x7b, 0xff, 0x7d]))],
     ["folder", (p) => mkdirSync(p)],
     ["looping link", (p) => symlinkSync(p, p)],

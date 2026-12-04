@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/sandbox/interne.ts — routes internes du bac pour la console (hors des préfixes relayés par main : jamais atteintes depuis un navigateur) : mise de côté, remise en place, /work vidé et suppression du bac, et identifiants de sites, d'un compte supprimé. */
+import path from "node:path";
+
 import {
   ExecError,
   forgetPreviewIp,
@@ -12,8 +14,8 @@ import {
   which,
   WORK_SUBDIR,
 } from "@elpis/sandbox";
-import { HttpError, warnThrottled } from "@elpis/common";
-import { config, pyJoin, realpathPy, safeSandboxName } from "@elpis/config";
+import { HttpError, realpathLenient, warnThrottled } from "@elpis/common";
+import { config, safeSandboxName } from "@elpis/config";
 import { deleteOwnerCredentials, requeteService, urlCouranteDeSession } from "@elpis/browser";
 import { parseBody } from "@elpis/http";
 import { auditEvent, usernameFor } from "@elpis/security";
@@ -51,8 +53,8 @@ async function mettreBacDeCoteDuCompte(
   const stamp = horodatageDuCorps(requete, false);
   const username = await usernameFor(uid);
   forgetPreviewIp(uid);
-  const racine = realpathPy(config.SANDBOX_DIR);
-  const sb = getUserSandbox(uid, username, pyJoin(pyJoin(racine, safeSandboxName(username)), WORK_SUBDIR));
+  const racine = realpathLenient(config.SANDBOX_DIR);
+  const sb = getUserSandbox(uid, username, path.posix.join(racine, safeSandboxName(username), WORK_SUBDIR));
   try {
     await sb.destroy().catch((e: unknown) => {
       throw refusSuppression("sandbox: folder operation refused", e);
@@ -85,11 +87,14 @@ async function remettreBacDuCompte(requete: FastifyRequest, reponse: FastifyRepl
   const uid = uidDe(requete);
   const username = await usernameFor(uid);
   const stamp = horodatageDuCorps(requete, true);
-  await remettreBacMisDeCote(realpathPy(config.SANDBOX_DIR), safeSandboxName(username), uid, stamp).catch(
-    (e: unknown) => {
-      throw refusSuppression("sandbox: folder operation refused", e);
-    },
-  );
+  await remettreBacMisDeCote(
+    realpathLenient(config.SANDBOX_DIR),
+    safeSandboxName(username),
+    uid,
+    stamp,
+  ).catch((e: unknown) => {
+    throw refusSuppression("sandbox: folder operation refused", e);
+  });
   auditEvent({ userId: uid, username, action: "user.sandbox.restore", details: { stamp } });
   return reponseJson(reponse, { ok: true });
 }
@@ -102,8 +107,8 @@ async function supprimerBacMisDeCoteDuCompte(
   const uid = uidDe(requete);
   const username = await usernameFor(uid);
   const stamp = horodatageDuCorps(requete, true);
-  const dossier = realpathPy(config.SANDBOX_DIR);
-  const sb = getUserSandbox(uid, username, pyJoin(pyJoin(dossier, nomMisDeCote(uid, stamp)), WORK_SUBDIR));
+  const dossier = realpathLenient(config.SANDBOX_DIR);
+  const sb = getUserSandbox(uid, username, path.posix.join(dossier, nomMisDeCote(uid, stamp), WORK_SUBDIR));
   try {
     const [supprime, erreur] = await supprimerBacMisDeCote(dossier, uid, stamp, () => sb.purge());
     if (erreur !== null)
@@ -120,8 +125,8 @@ async function purgerTravail(requete: FastifyRequest, reponse: FastifyReply): Pr
   const uid = uidDe(requete);
   const username = await usernameFor(uid);
   const stamp = horodatageDuCorps(requete, true);
-  const dossier = pyJoin(realpathPy(config.SANDBOX_DIR), nomMisDeCote(uid, stamp));
-  const sb = getUserSandbox(uid, username, pyJoin(dossier, WORK_SUBDIR));
+  const dossier = path.posix.join(realpathLenient(config.SANDBOX_DIR), nomMisDeCote(uid, stamp));
+  const sb = getUserSandbox(uid, username, path.posix.join(dossier, WORK_SUBDIR));
   try {
     if (which("docker") === null) return reponseJson(reponse, { ok: true });
     await sb.purge().catch((e: unknown) => {

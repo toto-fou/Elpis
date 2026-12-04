@@ -6,7 +6,7 @@ import path from "node:path";
 import { trimEndChars, trimWhiteSpace } from "@elpis/common";
 
 import { warnUnlessAbsent } from "./absence";
-import { config, pyPath } from "@elpis/config";
+import { config } from "@elpis/config";
 
 /** Options à valeur admises telles quelles. */
 const SIMPLES = new Set([
@@ -245,12 +245,11 @@ async function donneesElpis(): Promise<string[]> {
   for (const k of ["DB_PATH", "CONFIG_JSON_PATH"]) if (texte(k)) dossiers.push(path.posix.dirname(texte(k)));
   return Promise.all(
     dossiers.map(async (d) => {
-      const brut = pyPath(d);
       try {
-        return await avecDelai(realpath(brut), reglagesSources.delaiMs);
+        return await avecDelai(realpath(d), reglagesSources.delaiMs);
       } catch (e) {
         warnUnlessAbsent("[sandbox] protected folder not resolved, normalized path kept", e);
-        return path.posix.normalize(brut);
+        return path.posix.normalize(d);
       }
     }),
   );

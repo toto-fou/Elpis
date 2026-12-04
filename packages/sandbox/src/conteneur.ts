@@ -15,6 +15,7 @@ import {
   statSync,
   unlinkSync,
 } from "node:fs";
+import path from "node:path";
 
 import {
   decoderUtf8,
@@ -28,11 +29,12 @@ import {
   messageErreurOs,
   modePartage,
   ouPy,
+  realpathLenient,
   warnThrottled,
   safeSlice,
   integerFromText,
 } from "@elpis/common";
-import { config, configFile, pyJoin, pyParent, pyPath, realpathPy, safeSandboxName } from "@elpis/config";
+import { config, configFile, safeSandboxName } from "@elpis/config";
 import type { ExecutorsSection } from "@elpis/config";
 import { hostAddressesRecent, O_PATH, viaFd } from "@elpis/security";
 import type { HoteMachine } from "@elpis/security";
@@ -337,8 +339,8 @@ function memeDossier(a: number, b: number): boolean {
 /** Motif du refus des montages de `sandboxPath` (`""` : permis), voir `exigerMontagesSurs` ; `manquants` : une entrée absente (créée ensuite) n'est pas refusée. */
 export function motifMontages(sandboxPath: string, racine: string, nom?: string, manquants = false): string {
   if (groupeDonnees() === null) return "";
-  const S = realpathPy(racine);
-  const P = pyParent(pyPath(sandboxPath));
+  const S = realpathLenient(racine);
+  const P = path.posix.dirname(sandboxPath);
   const base = P.slice(P.lastIndexOf("/") + 1);
   const entree = nom ?? base;
   const dossier = O_PATH | constants.O_DIRECTORY | constants.O_NOFOLLOW;
@@ -356,7 +358,7 @@ export function motifMontages(sandboxPath: string, racine: string, nom?: string,
   };
   let motif = "";
   try {
-    if (pyParent(P) !== S || pyJoin(P, WORK_SUBDIR) !== pyPath(sandboxPath))
+    if (path.posix.dirname(P) !== S || `${P}/${WORK_SUBDIR}` !== sandboxPath)
       return `${sandboxPath} hors de ${S}`;
     const fS = ouvrir(S);
     if (fS === null) return "";
@@ -401,13 +403,9 @@ export function exigerMontagesSurs(
   throw new ExecError(DEMARRAGE_IMPOSSIBLE);
 }
 
-/** `Path(SANDBOX_DIR) in sandbox_path.parents`, lexical. */
+/** Whether `chemin` lies strictly under `racine`, on the text (both canonical). */
 function sousRacine(chemin: string, racine: string): boolean {
-  const r = pyPath(racine);
-  for (let p = pyParent(pyPath(chemin)), avant = ""; p !== avant; avant = p, p = pyParent(p)) {
-    if (p === r) return true;
-  }
-  return false;
+  return chemin !== racine && chemin.startsWith(racine.endsWith("/") ? racine : `${racine}/`);
 }
 
 export class UserSandbox implements BacPourAgent {
@@ -534,7 +532,7 @@ export class UserSandbox implements BacPourAgent {
     const source = decoderRemplace(out).trim();
     if (!source) return !exact;
     try {
-      return realpathPy(source) === realpathPy(this.sandboxPath);
+      return realpathLenient(source) === realpathLenient(this.sandboxPath);
     } catch (e) {
       warnUnlessAbsent("[sandbox] work mount source not resolved", e);
       return !exact;
@@ -543,7 +541,7 @@ export class UserSandbox implements BacPourAgent {
 
   /** Nom de `<P>` sous `<S>` : celui du bac mis de côté de ce compte s'il s'agit de lui, sinon le nom sûr du compte (jamais un nom résolu). */
   private entreeDuCompte(): string {
-    const P = pyParent(pyPath(this.sandboxPath));
+    const P = path.posix.dirname(this.sandboxPath);
     const nom = P.slice(P.lastIndexOf("/") + 1);
     return estNomMisDeCote(nom, this.userId) ? nom : this.username;
   }
@@ -555,7 +553,7 @@ export class UserSandbox implements BacPourAgent {
 
   /** `<P>/.elpis-agent`, monté sur /run/elpis. */
   private dossierAgent(): string {
-    return pyJoin(pyParent(this.sandboxPath), AGENT_RUN_DIR);
+    return path.posix.join(path.posix.dirname(this.sandboxPath), AGENT_RUN_DIR);
   }
 
   /** Conteneur arrêté redémarrable tel quel : /work, dossier de l'agent et relais en place (rien qu'un docker start créerait) et /work monté sur `sandboxPath` même. */
@@ -744,7 +742,7 @@ export class UserSandbox implements BacPourAgent {
   private async reconcileWorkModes(signal?: AbortSignal): Promise<void> {
     if (this.modesVerified) return;
     this.modesVerified = true;
-    const marqueur = pyJoin(pyParent(this.sandboxPath), MODES_MARKER);
+    const marqueur = path.posix.join(path.posix.dirname(this.sandboxPath), MODES_MARKER);
     const proprietaire = this.utilisateurExec();
     const faitPour = decoderRemplace(lireMarqueur(marqueur) ?? Buffer.alloc(0)).trim();
     const tout = faitPour !== proprietaire;
@@ -774,7 +772,7 @@ export class UserSandbox implements BacPourAgent {
         for (const ancien of PERMS_MARKER_LEGACY) {
           bestEffort(
             "[sandbox] legacy permissions marker not removed",
-            () => unlinkSync(pyJoin(pyParent(marqueur), ancien)),
+            () => unlinkSync(path.posix.join(path.posix.dirname(marqueur), ancien)),
             (e) => isErrno(e, "ENOENT"),
           );
         }
@@ -997,11 +995,11 @@ export class UserSandbox implements BacPourAgent {
       "-v",
       `${this.sandboxPath}:/work:rw`,
       "-v",
-      `${pyJoin(pyParent(this.sandboxPath), AGENT_RUN_DIR)}:/run/elpis:rw`,
+      `${path.posix.join(path.posix.dirname(this.sandboxPath), AGENT_RUN_DIR)}:/run/elpis:rw`,
       "-v",
       `${agentDir()}:${AGENT_MOUNT}:ro`,
       "-v",
-      `${pyJoin(pyParent(pyParent(this.sandboxPath)), RELAY_DIR)}:${RELAY_MOUNT}:ro`,
+      `${path.posix.join(path.posix.dirname(path.posix.dirname(this.sandboxPath)), RELAY_DIR)}:${RELAY_MOUNT}:ro`,
       "--workdir",
       "/work",
     ];
@@ -1123,7 +1121,10 @@ export class UserSandbox implements BacPourAgent {
     if (sousRacine(this.sandboxPath, config.SANDBOX_DIR)) racinePrivee(config.SANDBOX_DIR);
     mkdirSync(this.sandboxPath, { recursive: true });
     dossierAgentPret(this.dossierAgent());
-    const dossierRelais = pyJoin(pyParent(pyParent(this.sandboxPath)), RELAY_DIR);
+    const dossierRelais = path.posix.join(
+      path.posix.dirname(path.posix.dirname(this.sandboxPath)),
+      RELAY_DIR,
+    );
     try {
       if (!existsSync(dossierRelais) || !statSync(dossierRelais).isDirectory()) {
         mkdirSync(dossierRelais, { mode: 0o755 });

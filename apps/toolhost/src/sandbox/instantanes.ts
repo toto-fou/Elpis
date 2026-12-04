@@ -17,6 +17,7 @@ import {
 } from "node:fs";
 import type { FileHandle } from "node:fs/promises";
 import { open } from "node:fs/promises";
+import path from "node:path";
 
 import { agentFor, estErreurAgent, PANNES_AGENT } from "@elpis/sandbox";
 import type { ArchiveAgent, ErreurAgent, ExtractReport } from "@elpis/sandbox";
@@ -27,12 +28,13 @@ import {
   HttpError,
   journalDe,
   messageErreurOs,
+  realpathLenient,
   strPy,
   warnThrottled,
   safeSlice,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { config, configFile, envInt, pyJoin, realpathPy } from "@elpis/config";
+import { config, configFile, envInt } from "@elpis/config";
 import { schemaCorpsCreerInstantane } from "@elpis/contracts";
 import { ouvrirFlux, parseBody, parseParams, textParam } from "@elpis/http";
 import { usernameFor } from "@elpis/security";
@@ -139,7 +141,7 @@ function ecrireNeuf(chemin: string, texte: string): void {
 
 /** `<SANDBOX_DIR>/_snapshots`, créé à la demande, jamais un lien. */
 function racineInstantanes(): string {
-  const racine = pyJoin(realpathPy(config.SANDBOX_DIR), "_snapshots");
+  const racine = path.posix.join(realpathLenient(config.SANDBOX_DIR), "_snapshots");
   mkdirSync(racine, { recursive: true });
   exigerDossier(racine);
   return racine;
@@ -147,7 +149,7 @@ function racineInstantanes(): string {
 
 /** `_user_snap_dir` : dossier du compte sous `_snapshots` (un seul composant), créé à la demande ; lien à sa place : 403. */
 async function dossierCompte(uid: number): Promise<string> {
-  const p = pyJoin(racineInstantanes(), nomDossierInstantanes(await usernameFor(uid), uid));
+  const p = path.posix.join(racineInstantanes(), nomDossierInstantanes(await usernameFor(uid), uid));
   try {
     mkdirSync(p);
   } catch (e) {
@@ -188,10 +190,10 @@ async function listEntries(uid: number): Promise<SnapshotMeta[]> {
   try {
     for (let e = d.readSync(); e !== null; e = d.readSync()) {
       if (!e.name.endsWith(".json")) continue;
-      const raw = lireMeta(pyJoin(dossier, e.name));
+      const raw = lireMeta(path.posix.join(dossier, e.name));
       if (raw === null) continue;
       const entry = readSnapshotMeta(raw, e.name.slice(0, -".json".length));
-      if (entry === null || !estFichier(pyJoin(dossier, `${entry.id}.tar.gz`))) continue;
+      if (entry === null || !estFichier(path.posix.join(dossier, `${entry.id}.tar.gz`))) continue;
       out.push(entry);
     }
   } finally {
@@ -213,7 +215,7 @@ async function elaguer(uid: number): Promise<number> {
   for (const { id } of (await listEntries(uid)).slice(garder)) {
     try {
       for (const f of [`${id}.tar.gz`, `${id}.json`])
-        if (estFichier(pyJoin(dossier, f))) unlinkSync(pyJoin(dossier, f));
+        if (estFichier(path.posix.join(dossier, f))) unlinkSync(path.posix.join(dossier, f));
       n += 1;
     } catch (e) {
       warnThrottled("snapshots: pruning an old snapshot", redactedCause(e));
@@ -275,8 +277,11 @@ async function* fluxCreation(uid: number, nom: string): AsyncGenerator<string> {
   try {
     const snapId = randomUUID().replaceAll("-", "");
     const dossier = await dossierCompte(uid);
-    const final = pyJoin(dossier, `${snapId}.tar.gz`);
-    provisoire = pyJoin(dossier, `${snapId}.${randomBytes(6).toString("hex").slice(0, 8)}.tar.gz.tmp`);
+    const final = path.posix.join(dossier, `${snapId}.tar.gz`);
+    provisoire = path.posix.join(
+      dossier,
+      `${snapId}.${randomBytes(6).toString("hex").slice(0, 8)}.tar.gz.tmp`,
+    );
     fichier = await open(provisoire, "wx", 0o600);
     const debut = Date.now() / 1000;
     const { total } = plafonds();
@@ -333,7 +338,7 @@ async function* fluxCreation(uid: number, nom: string): AsyncGenerator<string> {
     };
     renameSync(provisoire, final);
     provisoire = null;
-    ecrireNeuf(pyJoin(dossier, `${snapId}.json`), JSON.stringify(meta, null, 2) + "\n");
+    ecrireNeuf(path.posix.join(dossier, `${snapId}.json`), JSON.stringify(meta, null, 2) + "\n");
     const elaguees = await elaguer(uid);
     if (elaguees) meta["pruned"] = elaguees;
     yield ev({ event: "done", phase: "snapshot", snapshot: meta });
@@ -375,7 +380,7 @@ export async function creerSnapshot(uid: number, nom: string): Promise<Dict> {
 
 function leverMarqueur(dossier: string): void {
   try {
-    unlinkSync(pyJoin(dossier, RESTORE_MARKER_NAME));
+    unlinkSync(path.posix.join(dossier, RESTORE_MARKER_NAME));
   } catch (e) {
     warnUnlessAbsent("snapshots: clearing the restore marker", e);
   }
@@ -433,12 +438,12 @@ async function* fluxRestauration(uid: number, snapId: string): AsyncGenerator<st
   try {
     exigerId(snapId);
     const dossier = await dossierCompte(uid);
-    const chemin = pyJoin(dossier, `${snapId}.tar.gz`);
+    const chemin = path.posix.join(dossier, `${snapId}.tar.gz`);
     if (!estFichier(chemin)) {
       yield ev({ event: "error", message: "Snapshot introuvable" });
       return;
     }
-    const snapshotCounts = readSnapshotCounts(lireMeta(pyJoin(dossier, `${snapId}.json`)));
+    const snapshotCounts = readSnapshotCounts(lireMeta(path.posix.join(dossier, `${snapId}.json`)));
     const taille = Math.max(1, lstatSync(chemin).size);
     yield ev({
       event: "start",
@@ -448,7 +453,7 @@ async function* fluxRestauration(uid: number, snapId: string): AsyncGenerator<st
     });
     try {
       ecrireNeuf(
-        pyJoin(dossier, RESTORE_MARKER_NAME),
+        path.posix.join(dossier, RESTORE_MARKER_NAME),
         JSON.stringify({ snap_id: snapId, ts: Date.now() / 1000 }),
       );
     } catch (e) {
@@ -549,7 +554,7 @@ export function routesInstantanes(arret?: AbortSignal): DefinitionRoute[] {
     route("GET", "/api/sandbox/snapshots", async (q, r) => {
       const uid = uidDe(q);
       const items = (await listEntries(uid)).map((m) => m.meta);
-      const marqueur = pyJoin(await dossierCompte(uid), RESTORE_MARKER_NAME);
+      const marqueur = path.posix.join(await dossierCompte(uid), RESTORE_MARKER_NAME);
       let incomplet: unknown;
       try {
         incomplet = JSON.parse(decoderUtf8(lireFichier(marqueur)));
@@ -569,7 +574,7 @@ export function routesInstantanes(arret?: AbortSignal): DefinitionRoute[] {
       await diffuser(r, fluxRestauration(uid, snapId), arret);
     }),
     route("DELETE", "/api/sandbox/snapshots/restore-marker", async (q, r) => {
-      const chemin = pyJoin(await dossierCompte(uidDe(q)), RESTORE_MARKER_NAME);
+      const chemin = path.posix.join(await dossierCompte(uidDe(q)), RESTORE_MARKER_NAME);
       try {
         unlinkSync(chemin);
       } catch (e) {
@@ -583,7 +588,10 @@ export function routesInstantanes(arret?: AbortSignal): DefinitionRoute[] {
       const snapId = idChemin(q);
       exigerId(snapId);
       const dossier = await dossierCompte(uid);
-      const fichiers = [pyJoin(dossier, `${snapId}.tar.gz`), pyJoin(dossier, `${snapId}.json`)];
+      const fichiers = [
+        path.posix.join(dossier, `${snapId}.tar.gz`),
+        path.posix.join(dossier, `${snapId}.json`),
+      ];
       if (!fichiers.some((f) => estFichier(f))) throw new HttpError(404, "Snapshot not found");
       let erreur: string | null = null;
       for (const f of fichiers) {

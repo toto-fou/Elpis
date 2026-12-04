@@ -1839,17 +1839,7 @@
       "count": 3
     }
   },
-  "apps/toolhost/src/sandbox/console.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
   "apps/toolhost/src/sandbox/instantanes.ts": {
-    "elpis/no-python-shim": {
-      "count": 4
-    }
-  },
-  "apps/toolhost/src/sandbox/interne.ts": {
     "elpis/no-python-shim": {
       "count": 2
     }
@@ -2943,11 +2933,6 @@
       "count": 3
     }
   },
-  "packages/locks/src/distants.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "packages/locks/src/index.ts": {
     "elpis/no-python-shim": {
       "count": 2
@@ -3095,16 +3080,6 @@
   },
   "packages/sandbox/src/conteneur.ts": {
     "elpis/no-python-shim": {
-      "count": 6
-    }
-  },
-  "packages/sandbox/src/cycle.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "packages/sandbox/src/image.ts": {
-    "elpis/no-python-shim": {
       "count": 2
     }
   },
@@ -3113,42 +3088,7 @@
       "count": 13
     }
   },
-  "packages/sandbox/src/montages.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
-  "packages/sandbox/src/navigateur.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
-  "packages/sandbox/src/options-run.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "packages/sandbox/src/registre.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
   "packages/sandbox/src/seuils-disque.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
-  "packages/sandbox/src/suppression.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "packages/sandbox/src/travail.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "packages/sandbox/src/usage.ts": {
     "elpis/no-python-shim": {
       "count": 2
     }
@@ -3159,11 +3099,6 @@
     }
   },
   "packages/security/src/audit.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
-  "packages/security/src/confinement.ts": {
     "elpis/no-python-shim": {
       "count": 2
     }

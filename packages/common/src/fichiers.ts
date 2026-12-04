@@ -2,7 +2,7 @@
 /** packages/common/src/fichiers.ts — fichiers et erreurs d'E/S à la Python 3.13 : existence, texte UTF-8 strict, messages d'OSError et de shutil.rmtree, st_mtime. */
 import { readFileSync, statSync } from "node:fs";
 
-import { UnresolvablePathError } from "./chemins";
+import { UnresolvablePathError } from "./paths";
 import { Utf8EncodeError } from "./utf8-strict";
 import { ErreurJsonPy, ErreurLecturePy } from "./json-lecture";
 import { ErreurPython } from "./python";

@@ -34,11 +34,11 @@ export function fichierSousSkill(
   const brut = asStr(rel).trim().replace(/^\/+/u, "");
   if (!brut || brut.includes("\0")) return { erreur: "path required" };
   const base = realpathLenient(dossier);
-  const chemin = `${base}/${brut}`;
-  if (Buffer.byteLength(chemin) > PATH_MAX)
+  const joined = `${base}/${brut}`;
+  if (Buffer.byteLength(joined) > PATH_MAX)
     return { tropLong: [base, ...brut.split("/").filter((s) => s !== "" && s !== ".")].join("/") };
   try {
-    const cible = realpathLenient(chemin);
+    const cible = realpathLenient(joined);
     return partiesRelatives(cible, base) === null
       ? { erreur: "path outside the skill folder" }
       : { chemin: cible };

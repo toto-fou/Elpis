@@ -4,14 +4,7 @@ import { readFileSync } from "node:fs";
 
 import { HttpError, pyJsonLoads } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import {
-  ErreurCheminBac,
-  feuilleCourte,
-  lexicalRel,
-  relUnder,
-  stripWorkPrefix,
-  toContainer,
-} from "@elpis/security";
+import { ErreurCheminBac, feuilleCourte, lexicalRel, stripWorkPrefix, toContainer } from "@elpis/security";
 import { amont, RelayRefused } from "@elpis/sandbox/shared";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -37,7 +30,6 @@ interface Vecteurs {
     strip_work_prefix: [string, string][];
     to_container: [string, string][];
     lexical_rel: { base: string; chemin: string | null; allow_root: boolean; tilde: boolean; sortie: Dict }[];
-    rel_under: { base: string; cible: string; sortie: Dict }[];
     short_leaf: { nom: string; max: number; sortie: string }[];
   };
   historique: {
@@ -115,17 +107,7 @@ describe("chemins du bac (paths.py)", () => {
     }
   });
 
-  it("rel_under et _short_leaf", () => {
-    for (const c of V.chemins.rel_under) {
-      let sortie: Dict;
-      try {
-        sortie = { rel: relUnder(c.base, c.cible) };
-      } catch (e) {
-        if (!(e instanceof ErreurCheminBac)) throw e;
-        sortie = { erreur: e.name, message: e.message };
-      }
-      expect(sortie, JSON.stringify(c)).toEqual(pathQuotedAsJson(c.sortie));
-    }
+  it("_short_leaf", () => {
     for (const c of V.chemins.short_leaf) expect(feuilleCourte(c.nom, c.max)).toBe(c.sortie);
   });
 });

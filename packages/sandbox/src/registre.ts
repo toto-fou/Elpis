@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** packages/sandbox/src/registre.ts — the process's sandboxes by account (`get_user_sandbox`), the current account's sandbox from the envelope (exec_bridge, routes_lifecycle) and the preview IP. */
-import { HttpError, warnThrottled } from "@elpis/common";
-import { config, pyJoin, realpathPy, safeSandboxName } from "@elpis/config";
+import { HttpError, realpathLenient, warnThrottled } from "@elpis/common";
+import { config, safeSandboxName } from "@elpis/config";
 import {
   current,
   resolveForcedNetworkProfileId,
@@ -74,7 +74,7 @@ export function profilRetenu(uid: number, enveloppe: string): string {
 
 /** `_user_sandbox_dir` : `P/work` du compte (`P = <SANDBOX_DIR>/<nom sûr>` résolu), migré une fois. */
 export function racineTravail(username: string): Promise<string> {
-  return ensureWorkSubdir(realpathPy(pyJoin(config.SANDBOX_DIR, safeSandboxName(username))));
+  return ensureWorkSubdir(realpathLenient(`${config.SANDBOX_DIR}/${safeSandboxName(username)}`));
 }
 
 /** `_user_sandbox_for` / `_get_sandbox_for_user` : bac du compte avec son profil EFFECTIF (imposition > choix). */

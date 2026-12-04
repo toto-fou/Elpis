@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/sandbox/console.ts — routes internes `/api/internal/sandboxes/*` de la console : santé du démon, conteneurs des comptes, arrêt, destruction et GC des inactifs ; seul l'hôte lance docker. */
 import { lstatSync, readdirSync, statSync } from "node:fs";
+import path from "node:path";
 
 import {
   appelDocker,
@@ -14,16 +15,8 @@ import {
   sousVerrouDeCycle,
   which,
 } from "@elpis/sandbox";
-import {
-  decoderUtf8Py,
-  estDict,
-  HttpError,
-  journalDe,
-  safeSlice,
-  warnThrottled,
-  integerFromText,
-} from "@elpis/common";
-import { config, pyJoin, safeSandboxName } from "@elpis/config";
+import { estDict, HttpError, journalDe, safeSlice, warnThrottled, integerFromText } from "@elpis/common";
+import { config, safeSandboxName } from "@elpis/config";
 import { numberParam, parseParams, textParam } from "@elpis/http";
 import { z } from "zod";
 import { auditEvent, usernameFor } from "@elpis/security";
@@ -36,6 +29,8 @@ import { uidDe } from "./routes-me";
 import { warnUnlessAbsent } from "../redacted-cause";
 
 const log = journalDe("sandbox");
+/** Docker's output read as strict UTF-8: an invalid byte throws. */
+const strictUtf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 /** A line of `docker ps --format` JSON: only the container name is read, the rest is forwarded as it came. */
 const containerLineSchema = z.object({ name: z.string() });
 const INDICE_DEMON =
@@ -74,7 +69,7 @@ async function controleSante(requete: FastifyRequest, reponse: FastifyReply): Pr
       error: safeSlice(decoderRemplace(r.erreur).trim().split("\n")[0] ?? "", 0, 300),
       hint: INDICE_DEMON,
     });
-  const version = decoderUtf8Py(r.sortie).trim();
+  const version = strictUtf8.decode(r.sortie).trim();
   const r2 = await appelDocker(["image", "inspect", image], delaisDocker.image);
   const chargee = !r2.delaiDepasse && r2.code === 0;
   const archive = chargee ? null : findImageArchive(image);
@@ -113,7 +108,7 @@ async function listerConteneurs(_requete: FastifyRequest, reponse: FastifyReply)
   if (r.delaiDepasse) throw new HttpError(502, "docker ps timeout");
   if (r.code !== 0) throw new HttpError(502, safeSlice(decoderRemplace(r.erreur).trim(), 0, 300));
   const conteneurs: unknown[] = [];
-  for (const brute of outputLines(decoderUtf8Py(r.sortie))) {
+  for (const brute of outputLines(strictUtf8.decode(r.sortie))) {
     const ligne = brute.trim();
     if (!ligne) continue;
     let c: unknown;
@@ -133,7 +128,7 @@ async function listerConteneurs(_requete: FastifyRequest, reponse: FastifyReply)
       ["inspect", "--format", `${labelTpl("user_id")}|${labelTpl("username")}`, named.data.name],
       delaisDocker.inspect,
     );
-    const etiquette = decoderUtf8Py(ri.sortie).trim();
+    const etiquette = strictUtf8.decode(ri.sortie).trim();
     const i = etiquette.indexOf("|");
     const [uidTexte, nomCompte] = i < 0 ? [etiquette, ""] : [etiquette.slice(0, i), etiquette.slice(i + 1)];
     conteneurs.push({ ...c, user_id: integerFromText(uidTexte) ?? null, username: nomCompte || null });
@@ -167,6 +162,11 @@ async function agirSurBac(
   return reponseJson(reponse, { ok: true });
 }
 
+/** A container's account label names a sandbox folder only as one plain path component. */
+function isFolderName(label: string): boolean {
+  return label !== "" && label !== "." && label !== ".." && !label.includes("/");
+}
+
 /** Dernière activité du `/work` d'un compte : mtime du dossier et des journaux de `.bg/` (liens non suivis) ; 0 si illisible. */
 function derniereActivite(travail: string): number {
   let dernier: number;
@@ -177,11 +177,11 @@ function derniereActivite(travail: string): number {
     dernier = 0;
   }
   try {
-    const bg = pyJoin(travail, ".bg");
+    const bg = path.posix.join(travail, ".bg");
     if (statSync(bg).isDirectory() && !lstatSync(bg).isSymbolicLink()) {
       for (const nom of readdirSync(bg)) {
         try {
-          dernier = Math.max(dernier, lstatSync(pyJoin(bg, nom)).mtimeMs / 1000);
+          dernier = Math.max(dernier, lstatSync(path.posix.join(bg, nom)).mtimeMs / 1000);
         } catch (e) {
           warnUnlessAbsent("sandbox: reading a background job log date", e);
           continue;
@@ -206,14 +206,16 @@ export async function arreterInactifs(
   if (r.delaiDepasse || r.code !== 0) return [];
   const arretes: string[] = [];
   const echeance = Date.now() + delaisDocker.budgetGc;
-  for (const brut of outputLines(decoderUtf8Py(r.sortie))) {
+  for (const brut of outputLines(strictUtf8.decode(r.sortie))) {
     if (Date.now() >= echeance) break;
     const nom = brut.trim();
     if (!nom) continue;
     const r2 = await appelDocker(["inspect", "--format", labelTpl("username"), nom], delaisDocker.inspect);
     if (r2.delaiDepasse || r2.code !== 0) continue;
-    const compte = decoderUtf8Py(r2.sortie).trim();
-    const dernier = derniereActivite(pyJoin(pyJoin(config.SANDBOX_DIR, compte), "work"));
+    const compte = strictUtf8.decode(r2.sortie).trim();
+    const dernier = isFolderName(compte)
+      ? derniereActivite(path.posix.join(config.SANDBOX_DIR, compte, "work"))
+      : 0;
     if (maintenant - dernier > seuil) {
       await appelDocker(["stop", "-t", "5", nom], delaisDocker.stop);
       arretes.push(nom);

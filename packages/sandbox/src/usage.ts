@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** packages/sandbox/src/usage.ts — occupation du bac d'un compte (routes/_helpers.py : `_sandbox_size_bytes`, `sandbox_usage_bytes` en cache et à vol unique, `bump`, `invalidate`) et ménage des envois abandonnés (`_sweep_orphan_part_files`). */
-import { warnThrottled, trimEndChars } from "@elpis/common";
-import { config, pyPath, realpathPy } from "@elpis/config";
+import { realpathLenient, warnThrottled, trimEndChars } from "@elpis/common";
+import { config } from "@elpis/config";
 
 import { appelDocker, decoderRemplace, labelFilter, labelTpl, which } from "./docker";
 import { ENTREE_ROOT, RUN_SPEC } from "./durcissement";
@@ -22,7 +22,7 @@ export const UPLOAD_TMP_SUFFIX = ".elpis-upload.part";
 /** Conteneurs dont le montage `/work` est sous `racine` (bacs de CETTE instance) ; inspection en échec : aucun. */
 async function conteneursDeLInstance(noms: readonly string[], racine: string): Promise<string[]> {
   if (noms.length === 0 || !racine) return [];
-  const bases = new Set([pyPath(racine), realpathPy(racine)].map((b) => trimEndChars(b, "/")));
+  const bases = new Set([racine, realpathLenient(racine)].map((b) => trimEndChars(b, "/")));
   const sous = (source: string): boolean => [...bases].some((b) => b && source.startsWith(`${b}/`));
   try {
     const r = await appelDocker(

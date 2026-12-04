@@ -4,7 +4,6 @@ import { lstat, readdir, rename, stat } from "node:fs/promises";
 import { join } from "node:path";
 
 import { bestEffort, isErrno, journalDe, messageErreurOs } from "@elpis/common";
-import { pyJoin } from "@elpis/config";
 import { supprimerArbreSous } from "@elpis/security";
 
 import { warnUnlessAbsent } from "./absence";
@@ -43,7 +42,7 @@ export async function supprimerDossierBac(
       if (!isErrno(e, "ENOENT") && !isErrno(e, "ENOTDIR")) throw e;
       return [false, null];
     }
-    const travail = pyJoin(dossier, WORK_SUBDIR);
+    const travail = join(dossier, WORK_SUBDIR);
     let estDossier: boolean;
     try {
       estDossier = (await stat(travail)).isDirectory();

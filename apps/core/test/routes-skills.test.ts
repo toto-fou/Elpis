@@ -312,6 +312,7 @@ describe("miroir sandbox et réponses", () => {
         attributsCookie: () => ({ cookie_name: "s", same_site: "lax", https_only: false, max_age: 60 }),
         secret: () => "secret-de-test",
         jetonService: () => "",
+        revoquerOauth: async () => 0,
       };
       await composer("main", banc.t.base, journalMuet, dep);
       expect(await comptesSkills().nomUtilisateur(V.ids["bob"] ?? 0)).toBe("bob");

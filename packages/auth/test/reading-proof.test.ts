@@ -160,6 +160,7 @@ describe("rows read for an access decision", () => {
         base: { get: async () => row } as unknown as DependancesJetons["base"],
         config: () => ({}),
         maintenant: () => NOW,
+        revoquerOauth: async () => 0,
       };
       const r = await resoudreJeton(dep, token, ["tools"], false);
       if (r === null) continue;

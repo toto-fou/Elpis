@@ -11,7 +11,6 @@ import {
   validerModification,
   validerReglagesGeneraux,
 } from "../../src/identity/reglages";
-import { revoquerOauthRattachement } from "../../src/identity/rattachement";
 import { empreinteFournisseur, porteeDuFournisseur } from "../../src/identity/fournisseurs";
 import { CA_PEM, configDeTest, oidcValide } from "./aides";
 
@@ -279,21 +278,5 @@ describe("réglages lus à chaud", () => {
     } finally {
       cfg.fermer();
     }
-  });
-});
-
-describe("révocation OAuth au rattachement", () => {
-  it("a failed revocation is logged and refuses the link instead of being ignored", async () => {
-    const erreurs: unknown[] = [];
-    const dep = {
-      acces: {
-        base: { run: () => Promise.resolve({ changes: 0 }) },
-        config: () => ({}),
-        revoquerOauth: () => Promise.reject(new Error("revocation indisponible")),
-      },
-      journal: { error: (...a: unknown[]) => void erreurs.push(a) },
-    } as never;
-    await expect(revoquerOauthRattachement(dep, 1)).rejects.toThrow("OAuth access revocation failed");
-    expect(erreurs).toHaveLength(1);
   });
 });

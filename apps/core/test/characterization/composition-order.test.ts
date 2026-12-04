@@ -190,6 +190,7 @@ const dep = (): DependancesAuth & DependancesJetons => ({
   }),
   secret: () => "secret-de-test",
   jetonService: () => "",
+  revoquerOauth: async () => 0,
 });
 
 const composerAvecCycle = (mode: "main" | "admin") =>

@@ -212,12 +212,14 @@ afterEach(async () => {
 });
 
 describe("routes that revoke an account's access while the OAuth revocation fails", () => {
-  const warning = (): string =>
-    `WARNING [comptes] [tokens] révocation OAuth du compte ${alice} impossible | Error: ${OAUTH_DOWN}`;
-  const summary = (): string =>
-    `INFO [comptes] [tokens] compte ${alice} : 1 jeton(s) et 0 application(s) révoqués`;
+  const failure = (trigger: string, tokens: number): string =>
+    `ERROR [admin] ${trigger}: access of account ${alice} not fully revoked (tool tokens revoked: ${tokens}) | Error: ${OAUTH_DOWN}`;
+  const failureRow = (trigger: string, tokens: number): unknown => ({
+    user_id: chef,
+    details: { target_user_id: alice, trigger, tokens_revoked: tokens },
+  });
 
-  it("own password change: 200, password changed, tool tokens deleted, a warning and a summary counting 0 applications", async () => {
+  it("own password change: password changed, tool tokens deleted; 503 for the user, the cause in the journal, a failure row", async () => {
     const app = await mainApp();
     try {
       const r = await app.inject({
@@ -226,24 +228,39 @@ describe("routes that revoke an account's access while the OAuth revocation fail
         headers: { host: "lan.test:8000", cookie: sessionCookie(alice) },
         payload: { old_password: "Alice-pass-1", new_password: "Newpass-123" },
       });
-      expect([r.statusCode, r.json()]).toEqual([200, { ok: true }]);
+      expect([r.statusCode, r.json()]).toEqual([
+        503,
+        {
+          detail:
+            "Votre mot de passe est changé, mais certains accès n'ont pas pu être coupés : demandez à votre administrateur.",
+        },
+      ]);
       expect(await verifyUser(t.base, "alice", "Newpass-123")).toBe(alice);
+      expect(await ligneUtilisateur(t.base, alice)).toMatchObject({ must_change_pwd: 0, session_min_ts: T0 });
       expect(await toolTokens(alice)).toBe(0);
       expect(oauthCalls).toEqual([alice]);
-      expect(takeJournal()).toEqual([warning(), summary()]);
+      expect(takeJournal()).toEqual([
+        `ERROR [comptes] password_change: access of account ${alice} not fully revoked (tool tokens revoked: 1) | Error: ${OAUTH_DOWN}`,
+      ]);
       expect(auditRows("auth.password.change")).toEqual([{ user_id: alice, details: {} }]);
+      expect(auditRows("auth.access.revoke.failed")).toEqual([
+        { user_id: alice, details: { target_user_id: alice, trigger: "password_change", tokens_revoked: 1 } },
+      ]);
     } finally {
       await app.close();
     }
   });
 
-  it("suspension: 200 with oauth_revoked 0, account suspended, tool tokens deleted, audited with oauth_revoked 0", async () => {
+  it("suspension: account suspended, tool tokens deleted; 503, audited with oauth_revoked null and a failure row", async () => {
     const app = await consoleApp();
     try {
       const r = await app.inject({ method: "POST", url: `/api/admin/users/${alice}/suspend` });
       expect([r.statusCode, r.json()]).toEqual([
-        200,
-        { ok: true, propagated: true, tokens_revoked: 1, oauth_revoked: 0 },
+        503,
+        {
+          detail:
+            "Compte désactivé, mais ses applications autorisées n'ont pas pu être révoquées : utilisez « Tout révoquer ».",
+        },
       ]);
       expect(await ligneUtilisateur(t.base, alice)).toMatchObject({
         suspended_at: T0,
@@ -252,9 +269,8 @@ describe("routes that revoke an account's access while the OAuth revocation fail
       expect(await toolTokens(alice)).toBe(0);
       expect(oauthCalls).toEqual([alice]);
       expect(takeJournal()).toEqual([
-        warning(),
-        summary(),
         `WARNING [admin] [admin] destruction du conteneur user_id=${alice} à la suspension : pas de pilote de bac à sable dans ce process`,
+        failure("suspend", 1),
       ]);
       expect(auditRows("admin.user.suspend")).toEqual([
         {
@@ -265,16 +281,74 @@ describe("routes that revoke an account's access while the OAuth revocation fail
             propagated: true,
             sandbox_stopped: false,
             tokens_revoked: 1,
-            oauth_revoked: 0,
+            oauth_revoked: null,
           },
         },
+      ]);
+      expect(auditRows("auth.access.revoke.failed")).toEqual([failureRow("suspend", 1)]);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("suspension whose tool tokens cannot be deleted: account suspended and the cut goes on; 503, both counts null, a failure row", async () => {
+    const base = t.base;
+    auth = {
+      ...auth,
+      base: new Proxy(base, {
+        get(target, name) {
+          if (name === "run")
+            return (...args: Parameters<typeof base.run>) =>
+              args[0].startsWith("DELETE FROM tool_tokens")
+                ? Promise.reject(new Error("tool tokens locked"))
+                : target.run(...args);
+          const v = Reflect.get(target, name) as unknown;
+          return typeof v === "function" ? (v as (...a: unknown[]) => unknown).bind(target) : v;
+        },
+      }),
+    };
+    const app = await consoleApp();
+    try {
+      const r = await app.inject({ method: "POST", url: `/api/admin/users/${alice}/suspend` });
+      expect([r.statusCode, r.json()]).toEqual([
+        503,
+        {
+          detail:
+            "Compte désactivé, mais ses applications autorisées n'ont pas pu être révoquées : utilisez « Tout révoquer ».",
+        },
+      ]);
+      expect(await ligneUtilisateur(t.base, alice)).toMatchObject({
+        suspended_at: T0,
+        suspended_by: "admin",
+      });
+      expect(await toolTokens(alice)).toBe(1);
+      expect(oauthCalls).toEqual([]);
+      expect(takeJournal()).toEqual([
+        `WARNING [admin] [admin] destruction du conteneur user_id=${alice} à la suspension : pas de pilote de bac à sable dans ce process`,
+        `ERROR [admin] suspend: access of account ${alice} not fully revoked (tool tokens revoked: unknown) | Error: tool tokens locked`,
+      ]);
+      expect(auditRows("admin.user.suspend")).toEqual([
+        {
+          user_id: chef,
+          details: {
+            target_user_id: alice,
+            by: chef,
+            propagated: true,
+            sandbox_stopped: false,
+            tokens_revoked: null,
+            oauth_revoked: null,
+          },
+        },
+      ]);
+      expect(auditRows("auth.access.revoke.failed")).toEqual([
+        { user_id: chef, details: { target_user_id: alice, trigger: "suspend", tokens_revoked: null } },
       ]);
     } finally {
       await app.close();
     }
   });
 
-  it("password reset by an administrator: 200, password reset, sessions cut, tool tokens deleted, audited", async () => {
+  it("password reset by an administrator: password reset, sessions cut, tool tokens deleted, audited; 503 and a failure row", async () => {
     const app = await consoleApp();
     try {
       const r = await app.inject({
@@ -282,38 +356,47 @@ describe("routes that revoke an account's access while the OAuth revocation fail
         url: "/api/admin/reset-password",
         payload: { target_id: alice, new_password: "Reset-pass-1" },
       });
-      expect([r.statusCode, r.json()]).toEqual([200, { ok: true }]);
+      expect([r.statusCode, r.json()]).toEqual([
+        503,
+        {
+          detail:
+            "Mot de passe réinitialisé, mais les applications autorisées du compte n'ont pas pu être révoquées : utilisez « Tout révoquer ».",
+        },
+      ]);
       expect(await verifyUser(t.base, "alice", "Reset-pass-1")).toBe(alice);
       expect(await ligneUtilisateur(t.base, alice)).toMatchObject({ must_change_pwd: 1, session_min_ts: T0 });
       expect(published).toEqual([alice]);
       expect(await toolTokens(alice)).toBe(0);
       expect(oauthCalls).toEqual([alice]);
-      expect(takeJournal()).toEqual([warning(), summary()]);
+      expect(takeJournal()).toEqual([failure("password_reset", 1)]);
       expect(auditRows("admin.user.password_reset")).toEqual([
         { user_id: chef, details: { target_user_id: alice, must_change: true } },
       ]);
+      expect(auditRows("auth.access.revoke.failed")).toEqual([failureRow("password_reset", 1)]);
     } finally {
       await app.close();
     }
   });
 
-  it("access revocation from the accounts page: 200 counting 0 applications, audited with oauth 0", async () => {
+  it("access revocation from the accounts page: tool tokens deleted; 503, a failure row and no success row", async () => {
     const app = await consoleApp();
     try {
       const r = await app.inject({ method: "POST", url: `/api/admin/users/${alice}/access/revoke` });
-      expect([r.statusCode, r.json()]).toEqual([200, { ok: true, tokens: 1, oauth: 0 }]);
+      expect([r.statusCode, r.json()]).toEqual([
+        503,
+        { detail: "Jetons révoqués, mais les applications autorisées n'ont pas pu l'être : réessayez." },
+      ]);
       expect(await toolTokens(alice)).toBe(0);
       expect(oauthCalls).toEqual([alice]);
-      expect(takeJournal()).toEqual([warning(), summary()]);
-      expect(auditRows("admin.users.access.revoke")).toEqual([
-        { user_id: chef, details: { target_user_id: alice, tokens: 1, oauth: 0 } },
-      ]);
+      expect(takeJournal()).toEqual([failure("access_revoke", 1)]);
+      expect(auditRows("admin.users.access.revoke")).toEqual([]);
+      expect(auditRows("auth.access.revoke.failed")).toEqual([failureRow("access_revoke", 1)]);
     } finally {
       await app.close();
     }
   });
 
-  it("session revocation of one account (security page): 200, journal and audit count oauth 0", async () => {
+  it("session revocation of one account (security page): sessions cut and published; 503, oauth null in journal and audit, a failure row", async () => {
     const app = await consoleApp();
     try {
       const r = await app.inject({
@@ -321,30 +404,33 @@ describe("routes that revoke an account's access while the OAuth revocation fail
         url: `/api/admin/security/sessions/revoke-user/${alice}`,
       });
       expect([r.statusCode, r.json()]).toEqual([
-        200,
-        { ok: true, user_id: alice, session_min_ts: T0, username: "alice" },
+        503,
+        {
+          detail:
+            "Sessions révoquées, mais les applications autorisées du compte n'ont pas pu l'être : réessayez.",
+        },
       ]);
       expect(await ligneUtilisateur(t.base, alice)).toMatchObject({ session_min_ts: T0 });
       expect(published).toEqual([alice]);
       expect(await toolTokens(alice)).toBe(0);
       expect(oauthCalls).toEqual([alice]);
       expect(takeJournal()).toEqual([
-        warning(),
-        summary(),
-        `WARNING [admin] [security] per-user session revocation: uid=${alice} revoked by uid=${chef} (jetons=1, oauth=0)`,
+        `WARNING [admin] [security] per-user session revocation: uid=${alice} revoked by uid=${chef} (jetons=1, oauth=null)`,
+        failure("session_revoke", 1),
       ]);
       expect(auditRows("admin.security.sessions.revoke_user")).toEqual([
         {
           user_id: chef,
-          details: { target_user_id: alice, session_min_ts: T0, tokens_revoked: 1, oauth_revoked: 0 },
+          details: { target_user_id: alice, session_min_ts: T0, tokens_revoked: 1, oauth_revoked: null },
         },
       ]);
+      expect(auditRows("auth.access.revoke.failed")).toEqual([failureRow("session_revoke", 1)]);
     } finally {
       await app.close();
     }
   });
 
-  it("identity detach by an administrator: detached, audited and streams cut, then a 500", async () => {
+  it("identity detach by an administrator: detached, audited and streams cut; 503 and a failure row", async () => {
     const linked = await t.base.ecriture((x) =>
       rattacher(
         x,
@@ -361,10 +447,12 @@ describe("routes that revoke an account's access while the OAuth revocation fail
         url: `/api/admin/users/${alice}/identity/detach`,
         payload: { new_password: "Temp-pass-1" },
       });
-      expect([r.statusCode, r.headers["content-type"], r.body]).toEqual([
-        500,
-        "text/plain; charset=utf-8",
-        "Internal Server Error",
+      expect([r.statusCode, r.json()]).toEqual([
+        503,
+        {
+          detail:
+            "Compte détaché, mais ses applications autorisées n'ont pas pu être révoquées : utilisez « Tout révoquer ».",
+        },
       ]);
       expect(await identities()).toEqual([]);
       expect(await verifyUser(t.base, "alice", "Temp-pass-1")).toBe(alice);
@@ -372,14 +460,11 @@ describe("routes that revoke an account's access while the OAuth revocation fail
       expect(published).toEqual([alice]);
       expect(await toolTokens(alice)).toBe(0);
       expect(oauthCalls).toEqual([alice]);
-      expect(takeJournal()).toEqual([
-        warning(),
-        `ERROR [admin] [identite] révocation des accès OAuth (rattachement) échouée | Error: ${OAUTH_DOWN}`,
-        `ERROR 500 sur POST /api/admin/users/${alice}/identity/detach | Error: OAuth access revocation failed`,
-      ]);
+      expect(takeJournal()).toEqual([failure("identity_unlink", 0)]);
       expect(auditRows("auth.identity.unlink")).toEqual([
         { user_id: chef, details: { target_user_id: alice, provider_id: "sso", by: `admin:${chef}` } },
       ]);
+      expect(auditRows("auth.access.revoke.failed")).toEqual([failureRow("identity_unlink", 0)]);
     } finally {
       await app.close();
     }
@@ -387,34 +472,54 @@ describe("routes that revoke an account's access while the OAuth revocation fail
 });
 
 describe("identity links whose OAuth revocation fails", () => {
-  const warning = (): string =>
-    `WARNING [comptes] [tokens] révocation OAuth du compte ${alice} impossible | Error: ${OAUTH_DOWN}`;
-  const linkError = (): string =>
-    `ERROR [identite] [identite] révocation des accès OAuth (rattachement) échouée | Error: ${OAUTH_DOWN}`;
+  const rollback = (): string =>
+    `ERROR [identite] identity link of account ${alice} rolled back: OAuth grants not revoked | Error: ${OAUTH_DOWN}`;
+  /** Nothing of the link is left: no identity, local password, prepared link and tool token kept, streams untouched, nothing audited. */
+  const expectNothingLinked = async (): Promise<void> => {
+    expect(await identities()).toEqual([]);
+    expect(await verifyUser(t.base, "alice", "Alice-pass-1")).toBe(alice);
+    expect(await t.base.valeurs("SELECT user_id FROM auth_prelinks")).toEqual([[alice]]);
+    expect(await toolTokens(alice)).toBe(1);
+    expect(published).toEqual([]);
+    expect(lignesAuditRecentes()).toEqual([]);
+  };
+  const recoverOauth = (): void => {
+    auth.revoquerOauth = async (uid) => {
+      oauthCalls.push(uid);
+      return 3;
+    };
+  };
+  const linkRow = (method: string, by: string): unknown => ({
+    user_id: alice,
+    details: expect.objectContaining({ method, by, revoked_tokens: 1, revoked_oauth: 3 }),
+  });
 
-  it("link with a waiver at sign-in: identity written, password removed, tool tokens deleted; the resolution rejects, streams kept, nothing audited", async () => {
+  it("link with a waiver at sign-in: rolled back with the cause in the journal; a later sign-in links and revokes", async () => {
     await prepareLink(true);
     records.length = 0;
-    const r = resoudreIdentite(provisioning(), {
-      fournisseur: PROVIDER,
-      profil: PROFILE,
-      appartenance: "oui",
-      maintenant: T0,
+    const entry = { fournisseur: PROVIDER, profil: PROFILE, appartenance: "oui" as const, maintenant: T0 };
+    expect(await rejection(resoudreIdentite(provisioning(), entry))).toEqual([
+      `OAuth grants of account ${alice} not revoked`,
+      OAUTH_DOWN,
+    ]);
+    expect(oauthCalls).toEqual([alice]);
+    expect(takeJournal()).toEqual([rollback()]);
+    await expectNothingLinked();
+    recoverOauth();
+    expect(await resoudreIdentite(provisioning(), entry)).toEqual({
+      type: "compte",
+      uid: alice,
+      cree: false,
     });
-    expect(await rejection(r)).toEqual(["OAuth access revocation failed", OAUTH_DOWN]);
     expect(await identities()).toEqual([
       { user_id: alice, provider_id: "sso", subject: "sub-alice", linked_by: `prelink:${chef}` },
     ]);
-    expect(await ligneUtilisateur(t.base, alice)).toMatchObject({ pass_hash: "!", session_min_ts: T0 });
-    expect(await t.base.valeurs("SELECT id FROM auth_prelinks")).toEqual([]);
     expect(await toolTokens(alice)).toBe(0);
-    expect(oauthCalls).toEqual([alice]);
-    expect(published).toEqual([]);
-    expect(takeJournal()).toEqual([warning(), linkError()]);
-    expect(lignesAuditRecentes()).toEqual([]);
+    expect(published).toEqual([alice]);
+    expect(auditRows("auth.identity.link")).toEqual([linkRow("waiver", `prelink:${chef}`)]);
   });
 
-  it("link after the holder's password proof: identity written, password removed, tool tokens deleted; the proof rejects, streams kept, nothing audited", async () => {
+  it("link after the holder's password proof: rolled back with the cause in the journal; a new proof links and revokes", async () => {
     await prepareLink(false);
     const pending = await resoudreIdentite(provisioning(), {
       fournisseur: PROVIDER,
@@ -424,24 +529,32 @@ describe("identity links whose OAuth revocation fails", () => {
     });
     if (pending.type !== "preuve") throw new Error(`unexpected resolution ${pending.type}`);
     records.length = 0;
-    const r = prouverEtRattacher(provisioning(), {
+    const proof = {
       fournisseur: PROVIDER,
       prelinkId: pending.prelinkId,
       profil: PROFILE,
-      appartenance: "oui",
+      appartenance: "oui" as const,
       motDePasse: "Alice-pass-1",
       ip: null,
+    };
+    expect(await rejection(prouverEtRattacher(provisioning(), proof))).toEqual([
+      `OAuth grants of account ${alice} not revoked`,
+      OAUTH_DOWN,
+    ]);
+    expect(oauthCalls).toEqual([alice]);
+    expect(takeJournal()).toEqual([rollback()]);
+    await expectNothingLinked();
+    recoverOauth();
+    expect(await prouverEtRattacher(provisioning(), proof)).toEqual({
+      type: "compte",
+      uid: alice,
+      cree: false,
     });
-    expect(await rejection(r)).toEqual(["OAuth access revocation failed", OAUTH_DOWN]);
     expect(await identities()).toEqual([
       { user_id: alice, provider_id: "sso", subject: "sub-alice", linked_by: "proof" },
     ]);
-    expect(await ligneUtilisateur(t.base, alice)).toMatchObject({ pass_hash: "!", session_min_ts: T0 });
-    expect(await t.base.valeurs("SELECT id FROM auth_prelinks")).toEqual([]);
     expect(await toolTokens(alice)).toBe(0);
-    expect(oauthCalls).toEqual([alice]);
-    expect(published).toEqual([]);
-    expect(takeJournal()).toEqual([warning(), linkError()]);
-    expect(lignesAuditRecentes()).toEqual([]);
+    expect(published).toEqual([alice]);
+    expect(auditRows("auth.identity.link")).toEqual([linkRow("proof", `prelink:${chef}`)]);
   });
 });

@@ -52,6 +52,7 @@ function dep(base: BaseDeTest["base"]): DependancesAuth & DependancesJetons {
     }),
     secret: () => "secret-de-test",
     jetonService: () => "",
+    revoquerOauth: async () => 0,
     maintenant: () => 1_791_331_200,
   };
 }

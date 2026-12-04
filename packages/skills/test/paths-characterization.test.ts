@@ -125,7 +125,7 @@ describe("rglobTrie: every entry, links listed but never walked, sorted part by 
   });
 });
 
-describe("library roots and the write lock from the environment, as written", () => {
+describe("library roots (as written) and the write lock (in normal form) from the environment", () => {
   const rows: [string | undefined, string][] = [
     [undefined, "<repo>/user_db/global_skills"],
     [" /srv/x ", "/srv/x"],
@@ -149,9 +149,9 @@ describe("library roots and the write lock from the environment, as written", ()
   it("write lock: SKILLS_LOCK_PATH, else <global library>/.skills_write.lock", () => {
     vi.stubEnv("SKILLS_LOCK_PATH", undefined);
     expect(cheminVerrouSkills(() => "/r/g")).toBe("/r/g/.skills_write.lock");
-    expect(cheminVerrouSkills(() => "/r//g/")).toBe("/r//g//.skills_write.lock");
+    expect(cheminVerrouSkills(() => "/r//g/")).toBe("/r/g/.skills_write.lock");
     vi.stubEnv("SKILLS_LOCK_PATH", " /l//k/ ");
-    expect(cheminVerrouSkills(() => "/r/g")).toBe("/l//k/");
+    expect(cheminVerrouSkills(() => "/r/g")).toBe("/l/k/");
   });
 });
 

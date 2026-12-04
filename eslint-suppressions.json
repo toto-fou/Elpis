@@ -4,39 +4,9 @@
       "count": 1
     }
   },
-  "apps/core/src/accounts/http-routes.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/core/src/accounts/reglages.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
-  "apps/core/src/accounts/routes.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/core/src/accounts/suppression.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/core/src/admin/bac.ts": {
-    "elpis/no-python-shim": {
-      "count": 3
-    }
-  },
   "apps/core/src/admin/comptes.ts": {
     "elpis/no-python-shim": {
       "count": 6
-    }
-  },
-  "apps/core/src/admin/config-sous-verrou.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
     }
   },
   "apps/core/src/admin/config.ts": {
@@ -49,19 +19,9 @@
       "count": 9
     }
   },
-  "apps/core/src/admin/prompts-systeme.ts": {
-    "elpis/no-python-shim": {
-      "count": 5
-    }
-  },
   "apps/core/src/admin/routes-comptes.ts": {
     "elpis/no-python-shim": {
       "count": 1
-    }
-  },
-  "apps/core/src/admin/routes-config.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
     }
   },
   "apps/core/src/admin/voix.ts": {
@@ -164,24 +124,9 @@
       "count": 11
     }
   },
-  "apps/core/src/cli/base.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
-  "apps/core/src/cli/diagnostic.ts": {
-    "elpis/no-python-shim": {
-      "count": 3
-    }
-  },
   "apps/core/src/cli/lanceur.ts": {
     "elpis/no-python-shim": {
-      "count": 3
-    }
-  },
-  "apps/core/src/cli/sauvegarde.ts": {
-    "elpis/no-python-shim": {
-      "count": 3
+      "count": 2
     }
   },
   "apps/core/src/context/assemblage.ts": {
@@ -425,21 +370,6 @@
   "apps/core/src/observability/traces.ts": {
     "elpis/no-python-shim": {
       "count": 1
-    }
-  },
-  "apps/core/src/ops/restauration.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
-  "apps/core/src/ops/sauvegarde-distante.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
-  "apps/core/src/ops/sauvegarde.ts": {
-    "elpis/no-python-shim": {
-      "count": 5
     }
   },
   "apps/core/src/prompts/systeme.ts": {

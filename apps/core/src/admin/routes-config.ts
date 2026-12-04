@@ -7,7 +7,6 @@ import {
   ecrireSecret,
   estDict,
   HttpError,
-  lireTextePy,
   messageErreurOs,
   warnThrottled,
   trimEndChars,
@@ -64,9 +63,9 @@ import {
 } from "./config-secrets";
 import type { UnmatchedMask } from "./config-secrets";
 import { sectionDict } from "./securite";
-import { existePy } from "../appearance/skins";
 import { closeEndpointClient } from "../context/compresseur";
 import type { Journal } from "../journal";
+import { estErreurOs, statIfPresent } from "../ops/erreurs-os";
 import { cheminLisible, diffConfig } from "../audit-log/diff-config";
 import type { Acces, DefinitionRoute, Famille, Traitement } from "../routes";
 import type { CoreModule } from "../core-module";
@@ -113,17 +112,17 @@ function champsCompression(c: typeof config = config): Dict {
   };
 }
 
+/** config.json is read as strict UTF-8 with a leading BOM kept, so a file starting with one does not parse. */
+const STRICT_UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+
 /** config.json.bak : copie de config.json au propriétaire seul (0600), nouveau fichier renommé sans suivre de lien. */
 function copierConfigJson(chemin: string): void {
-  if (existePy(chemin)) ecrireSecret(cheminCopieConfigJson(chemin), readFileSync(chemin), 0o600);
+  if (statIfPresent(chemin) !== undefined)
+    ecrireSecret(cheminCopieConfigJson(chemin), readFileSync(chemin), 0o600);
 }
 
 function messageDe(e: unknown, chemin: string): string {
-  return typeof (e as { code?: unknown }).code === "string"
-    ? messageErreurOs(e, chemin)
-    : e instanceof Error
-      ? e.message
-      : String(e);
+  return estErreurOs(e) ? messageErreurOs(e, chemin) : e instanceof Error ? e.message : String(e);
 }
 
 /** Text of the file page: as written when nothing in it is masked, else the masked view written as the console writes, or, for a file that is not a JSON object, the text masked from its key names. */
@@ -259,10 +258,10 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
     const { type } = parseParams(req, { query: { type: textParam() } }).query;
     if (type !== "main") throw new HttpError(400, "Unknown config type");
     const chemin = config.CONFIG_JSON_PATH;
-    if (!existePy(chemin)) return { content: "{}" };
+    if (statIfPresent(chemin) === undefined) return { content: "{}" };
     let contenu: string;
     try {
-      contenu = lireTextePy(chemin);
+      contenu = STRICT_UTF8.decode(readFileSync(chemin));
     } catch (e) {
       throw new HttpError(500, `Error reading file: ${messageDe(e, chemin)}`);
     }
@@ -285,9 +284,9 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
     let ecrit: unknown = {};
     await sousVerrouConfigJson(() => {
       let disque: unknown = {};
-      if (existePy(chemin)) {
+      if (statIfPresent(chemin) !== undefined) {
         try {
-          disque = JSON.parse(lireTextePy(chemin));
+          disque = JSON.parse(STRICT_UTF8.decode(readFileSync(chemin)));
         } catch (e) {
           if (!(e instanceof SyntaxError)) throw e;
           warnThrottled("[admin] save config-file: config.json is not valid JSON", e);
@@ -368,9 +367,9 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
     const issue = await sousVerrouConfigJson((): IssuePatch => {
       let disque: unknown = {};
       let texte = "{}";
-      if (existePy(chemin)) {
+      if (statIfPresent(chemin) !== undefined) {
         try {
-          texte = lireTextePy(chemin) || "{}";
+          texte = STRICT_UTF8.decode(readFileSync(chemin)) || "{}";
           disque = JSON.parse(texte);
         } catch (e) {
           if (e instanceof SyntaxError) return ["illisible"];

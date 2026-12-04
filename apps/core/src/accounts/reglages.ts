@@ -8,11 +8,11 @@ import {
   parseStoredSettings,
   readUserSettingsDocument,
 } from "@elpis/auth";
-import { comparePointsDeCode, estDict, HttpError, warnThrottled } from "@elpis/common";
+import { comparePointsDeCode, estDict, HttpError, realpathLenient, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { PREFIXE_PERSO } from "@elpis/contracts";
 import type { UserSettings } from "@elpis/contracts";
-import { config, configFile, pyJoin, realpathPy, safeSandboxName } from "@elpis/config";
+import { config, configFile, safeSandboxName } from "@elpis/config";
 import type { Base } from "@elpis/db";
 import {
   appliquerSecretsPerso,
@@ -38,6 +38,7 @@ import {
   StdioRefused,
 } from "@elpis/mcp";
 import type { ActeurMcp, ConfigMcp, EtatSecrets, FusionPerso, StoredServer } from "@elpis/mcp";
+import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
 
 import { resolveSkinCompte } from "../appearance/comptes-perso";
@@ -147,7 +148,7 @@ function nomAssistant(): string {
 /** `str(SANDBOX_DIR / nom).resolve()` du dossier réel du compte (`safe_sandbox_name`) ; « Error path » si la résolution échoue. */
 function cheminSandbox(username: string): string {
   try {
-    return realpathPy(pyJoin(config.SANDBOX_DIR, safeSandboxName(username)));
+    return realpathLenient(path.posix.join(config.SANDBOX_DIR, safeSandboxName(username)));
   } catch (e) {
     warnThrottled("[accounts] sandbox path not resolvable", e);
     return "Error path";

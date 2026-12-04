@@ -1,17 +1,22 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/admin/config-sous-verrou.ts — lire-modifier-écrire de config.json par la console, sous `config.json.lock` (le Python écrivait sans verrou). */
-import { estDict, HttpError, lireTextePy, parseJsonNonFinite, warnThrottled } from "@elpis/common";
+import { readFileSync } from "node:fs";
+
+import { estDict, HttpError, parseJsonNonFinite, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config, sousVerrouConfigJson, writeConfigJson } from "@elpis/config";
 
-import { existePy } from "../appearance/skins";
+import { statIfPresent } from "../ops/erreurs-os";
+
+/** config.json is read as strict UTF-8 with a leading BOM kept, so a file starting with one does not parse. */
+const STRICT_UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
 /** config.json read from disk (a bare NaN or Infinity of the Python installer read as that number, for each key to decide); absent or unreadable: `{}`. */
 export function lireConfigJson(): Dict {
   try {
     const chemin = config.CONFIG_JSON_PATH;
-    if (!existePy(chemin)) return {};
-    const donnees = parseJsonNonFinite(lireTextePy(chemin));
+    if (statIfPresent(chemin) === undefined) return {};
+    const donnees = parseJsonNonFinite(STRICT_UTF8.decode(readFileSync(chemin)));
     return estDict(donnees) ? donnees : {};
   } catch (e) {
     warnThrottled("[admin] config.json unreadable, using defaults", e);
@@ -22,10 +27,10 @@ export function lireConfigJson(): Dict {
 /** Config à réécrire : absente = `{}`, illisible = refus (le Python repartait de `{}` et effaçait le reste du fichier). */
 function configAReecrire(): Dict {
   const chemin = config.CONFIG_JSON_PATH;
-  if (!existePy(chemin)) return {};
+  if (statIfPresent(chemin) === undefined) return {};
   let donnees: unknown;
   try {
-    donnees = JSON.parse(lireTextePy(chemin));
+    donnees = JSON.parse(STRICT_UTF8.decode(readFileSync(chemin)));
   } catch {
     throw new HttpError(500, "config.json est illisible : corrigez-le avant d'enregistrer.");
   }

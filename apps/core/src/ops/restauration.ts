@@ -1,22 +1,21 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/ops/restauration.ts — restauration d'une sauvegarde de la console (routes/admin/lifecycle.py : _restore_from_zip) : base par l'API de sauvegarde de SQLite, chemins prouvés sous leur dossier, sandboxes sans suivre de lien, mémoire au dossier de l'instance. */
-import { lstatSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { lstatSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import type { Stats } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
 import {
-  bestEffort,
   ecrireSecret,
   UnresolvablePathError,
   Utf8EncodeError,
   groupeDonnees,
-  isErrno,
   modePartage,
   decimalFromText,
+  realpathLenient,
 } from "@elpis/common";
-import { config, pyJoin, realpathPy, writeTextAtomic } from "@elpis/config";
+import { config, writeTextAtomic } from "@elpis/config";
 import { initialiserBase, prendreVerrouSchema } from "@elpis/db";
 import type { Base } from "@elpis/db";
 import Database from "better-sqlite3";
@@ -55,7 +54,7 @@ export interface DossiersRestauration {
 export function dossiersInstance(): DossiersRestauration {
   return {
     dbPath: config.DB_PATH,
-    userDbDir: pyJoin(config.PROJECT_ROOT, "user_db"),
+    userDbDir: path.posix.join(config.PROJECT_ROOT, "user_db"),
     sandboxDir: config.SANDBOX_DIR,
     memoryDir: config.MEMORY_DIR,
     mcpDir: config.MCP_SERVERS_DIR,
@@ -72,43 +71,13 @@ class RestoreRefusedError extends Error {
   }
 }
 
-/** `_dest_under` : destination d'une entrée prouvée sous `base`, liens résolus (zip-slip refusé). */
+/** Destination of member `rel` once links are resolved, an absolute name taken as written: refused unless strictly under `base`. */
 export function destSous(base: string, rel: string): string {
-  const racine = realpathPy(base);
-  const dest = realpathPy(pyJoin(racine, rel));
+  const racine = realpathLenient(base);
+  const dest = realpathLenient(rel.startsWith("/") ? rel : `${racine}/${rel}`);
   const dessous = racine === "/" ? dest !== "/" : dest.startsWith(`${racine}/`);
   if (dest === racine || !dessous) throw new RestoreRefusedError("chemin hors du dossier cible");
   return dest;
-}
-
-function estDossier(p: string): boolean {
-  return (
-    bestEffort(
-      "[restore] stat folder",
-      () => statSync(p).isDirectory(),
-      (e) => isErrno(e, "ENOENT") || isErrno(e, "ENOTDIR"),
-    ) ?? false
-  );
-}
-
-/** `Path.mkdir(parents=True, exist_ok=True)`. */
-export function mkdirParentsPy(p: string): void {
-  try {
-    mkdirSync(p, 0o777);
-  } catch (e) {
-    if ((e as { code?: unknown }).code === "ENOENT") {
-      const parent = path.dirname(p);
-      if (parent === p) throw e;
-      mkdirParentsPy(parent);
-      try {
-        mkdirSync(p, 0o777);
-      } catch (x) {
-        if (!estDossier(p)) throw x;
-      }
-      return;
-    }
-    if (!estDossier(p)) throw e;
-  }
 }
 
 /** `_restore_db_from` : `integrity_check` de la copie puis API de sauvegarde de SQLite vers la base vivante (verrous de SQLite respectés, WAL gardé). */
@@ -255,7 +224,7 @@ export async function restoreFromZip(
   ): void => {
     try {
       if (options.dessous) {
-        mkdirParentsPy(racine);
+        mkdirSync(racine, { recursive: true });
         ecrireSous(
           racine,
           rel,
@@ -264,7 +233,7 @@ export async function restoreFromZip(
         );
       } else {
         const dest = destSous(racine, rel);
-        mkdirParentsPy(path.dirname(dest));
+        mkdirSync(path.dirname(dest), { recursive: true });
         if (options.prive) ecrirePrive(dest, donnees);
         else writeFileSync(dest, donnees);
       }
@@ -329,7 +298,7 @@ export async function restoreFromZip(
           ecrire(entree, d.memoryDir, rel.slice(MEMOIRE_USER_DB.length), await zf.lireNom(entree), memoire);
         else ecrire(entree, d.userDbDir, rel, await zf.lireNom(entree), { prive: true });
       }
-      const images = pyJoin(path.dirname(d.dbPath), "generated_images");
+      const images = `${path.posix.dirname(d.dbPath)}/generated_images`;
       for (const entree of noms)
         if (entree.startsWith("generated_images/"))
           ecrire(entree, images, entree.slice("generated_images/".length), await zf.lireNom(entree), {

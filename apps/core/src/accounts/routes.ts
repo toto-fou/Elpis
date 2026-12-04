@@ -32,7 +32,7 @@ import {
   mandatairesDuJournal,
 } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons, Reseau } from "@elpis/auth";
-import { bestEffort, decoderUtf8Py, HttpError, isErrno, warnThrottled } from "@elpis/common";
+import { bestEffort, HttpError, isErrno, warnThrottled } from "@elpis/common";
 import { schemaCorpsChangementMotDePasse, schemaCorpsConnexion, schemaCorpsReglages } from "@elpis/contracts";
 import { config } from "@elpis/config";
 import type { Base } from "@elpis/db";
@@ -121,6 +121,8 @@ function maintenant(dep: DependancesComptes): number {
 
 /** Guide servi à la fenêtre d'aide ; s'il manque, la cause va au journal et la fenêtre dit seulement que l'aide est indisponible. */
 const GUIDE_UTILISATEUR = "docs/fr/user-guide.md";
+/** The user guide is strict UTF-8; a leading BOM is kept as a character of the text. */
+const STRICT_UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 /** Clips du guide : le nom seul vient de la requête, sans séparateur ni point hors de l'extension. */
 const DOSSIER_CLIPS_AIDE = "docs/media/aide";
 const CLIP_AIDE = /^[a-z0-9-]{1,64}\.webm$/;
@@ -726,7 +728,7 @@ export function creerFamilleComptes(dep: DependancesComptes): Famille {
         acces: "session",
         traiter: async () => {
           try {
-            return { content: decoderUtf8Py(await readFile(join(dep.racine, GUIDE_UTILISATEUR))) };
+            return { content: STRICT_UTF8.decode(await readFile(join(dep.racine, GUIDE_UTILISATEUR))) };
           } catch (e) {
             dep.journal.warn({ err: e }, `[aide] ${GUIDE_UTILISATEUR} illisible`);
             throw new HttpError(503, "Aide indisponible");

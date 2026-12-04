@@ -26,7 +26,6 @@ import {
   aMotDePasseLocal,
   ErreurSansMotDePasseLocal,
   revoquerSid,
-  revoquerTousAcces,
   updateUserAvatar,
   validerSession,
   verifyUser,
@@ -59,6 +58,7 @@ import {
   rejeterInterSite,
   validerMotDePasse,
 } from "./aides";
+import { reportRevocationFailure, revokeAccountAccess } from "./access-revocation";
 import { DebitConnexion } from "./debit-connexion";
 import { uidDeSession } from "./http-routes";
 import { ConnexionRefusee, etablirConnexion } from "./ouverture";
@@ -111,6 +111,9 @@ const CORPS_CONNEXION_MAX = 64 * 1024;
 const REFUS_DEBIT_CONNEXION = "Trop de tentatives de connexion : réessayez dans quelques minutes.";
 const REFUS_AVATAR_ASSISTANT =
   "L'avatar de l'assistant est le logo de l'application, réglé par l'administrateur dans la console.";
+/** Own password changed while some access of the account could not be cut. */
+const PASSWORD_CHANGED_ACCESS_KEPT =
+  "Votre mot de passe est changé, mais certains accès n'ont pas pu être coupés : demandez à votre administrateur.";
 
 function maintenant(dep: DependancesComptes): number {
   return dep.auth.maintenant ? dep.auth.maintenant() : Date.now() / 1000;
@@ -549,9 +552,13 @@ export function creerFamilleComptes(dep: DependancesComptes): Famille {
           const t = maintenant(dep);
           await leverMinSession(base, uid, t);
           renouvelerSession(req.session, t);
-          await revoquerTousAcces(dep.auth, uid);
+          const cut = await revokeAccountAccess(dep.auth, uid);
           await base.run("UPDATE users SET must_change_pwd=0 WHERE id=?", [uid]);
           auditerRequete(req, "auth.password.change", {});
+          if (!cut.revoked) {
+            reportRevocationFailure(req, dep.journal, "password_change", cut.failure);
+            throw new HttpError(503, PASSWORD_CHANGED_ACCESS_KEPT);
+          }
           return { ok: true };
         },
       },

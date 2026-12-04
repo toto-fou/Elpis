@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/identity/rattachement.ts — rattachement d'un compte local à une identité externe : contrôles du compte, écriture unique (identité, mot de passe retiré, sessions coupées), détachement, rattachements préparés et leur consommation. */
 import {
+  AccessRevocationError,
   leverMinSession,
   MARQUEUR_SANS_MOT_DE_PASSE,
   resetUserPassword,
@@ -10,6 +11,7 @@ import {
 import type { Executeur } from "@elpis/db";
 import { auditEvent, empreinteIdentifiant, tokenHex } from "@elpis/security";
 
+import type { Journal } from "../journal";
 import { ancreIdentite } from "./ancre";
 import { dernierAdminLocal } from "./etat";
 import type { Appartenance, DependancesProvisionnement, ProfilIdentite, Resolution } from "./provisionnement";
@@ -130,27 +132,13 @@ export async function supprimerJetonsDuCompte(x: Executeur, uid: number): Promis
   return (await x.run("DELETE FROM tool_tokens WHERE user_id=?", [uid])).changes;
 }
 
-/** Accès OAuth du compte révoqués après l'écriture ; une panne est journalisée puis relancée : le rattachement n'aboutit pas. */
-export async function revoquerOauthRattachement(
-  dep: Pick<DependancesProvisionnement, "acces" | "journal">,
-  uid: number,
-): Promise<number> {
-  let incident: unknown;
-  const acces = {
-    ...dep.acces,
-    avertir: (message: string, erreur: unknown): void => {
-      incident ??= erreur;
-      dep.acces.avertir?.(message, erreur);
-    },
-  };
-  try {
-    const r = await revoquerTousAcces(acces, uid);
-    if (incident === undefined) return r.oauth;
-  } catch (e) {
-    incident = e;
-  }
-  dep.journal.error({ err: incident }, "[identite] révocation des accès OAuth (rattachement) échouée");
-  throw new Error("OAuth access revocation failed", { cause: incident });
+/** A link write rolled back because the OAuth grants could not be revoked is logged with its cause; the caller rethrows. */
+export function logLinkRollback(journal: Journal, e: unknown): void {
+  if (e instanceof AccessRevocationError)
+    journal.error(
+      { err: e.cause },
+      `identity link of account ${e.userId} rolled back: OAuth grants not revoked`,
+    );
 }
 
 /** Ligne d'audit d'un rattachement réussi (l'auteur est le compte lui-même) ; `methode` : `proof` ou `waiver`. */
@@ -447,53 +435,59 @@ export async function prouverEtRattacher(
   const prouve = typeof e.motDePasse === "string" && (await verifyUser(dep.base, nom, e.motDePasse)) === uid;
   if (!prouve)
     return { type: "mot_de_passe", verrouille: await verrouillerSiEpuise(dep, e, uid, nom, "bad_password") };
-  const effets: { audit: ((oauth: number) => void) | null } = { audit: null };
-  const r = await dep.base.ecriture(async (x): Promise<IssueEcriture> => {
-    const t = dep.maintenant();
-    const relu = await lireEtControler(x, e, ancre, t);
-    if ("type" in relu) return { echec: relu.type === "refus" ? relu.raison : relu.type };
-    if (
-      relu.ligne.user_id !== lu.ligne.user_id ||
-      relu.compte.pass_hash !== lu.compte.pass_hash ||
-      relu.compte.pass_salt !== lu.compte.pass_salt
-    )
-      return { echec: "prelink_invalid" };
-    const obstacle = await rattacher(
-      x,
-      uid,
-      {
-        fournisseurId: e.fournisseur.id,
-        subject: e.profil.subject,
-        issuer: ancre,
-        extUsername: e.profil.extUsername,
-      },
-      { par: "proof", confirmeAdmin: Number(relu.ligne.admin_confirmed) === 1, t },
-    );
-    if (obstacle !== null) return { echec: obstacle };
-    await x.run("DELETE FROM auth_flows WHERE prelink_id=?", [e.prelinkId]);
-    const tokens = await supprimerJetonsDuCompte(x, uid);
-    effets.audit = (oauth) =>
-      auditerRattachement(
+  const effets: { audit: (() => void) | null } = { audit: null };
+  let r: IssueEcriture;
+  try {
+    r = await dep.base.ecriture(async (x): Promise<IssueEcriture> => {
+      const t = dep.maintenant();
+      const relu = await lireEtControler(x, e, ancre, t);
+      if ("type" in relu) return { echec: relu.type === "refus" ? relu.raison : relu.type };
+      if (
+        relu.ligne.user_id !== lu.ligne.user_id ||
+        relu.compte.pass_hash !== lu.compte.pass_hash ||
+        relu.compte.pass_salt !== lu.compte.pass_salt
+      )
+        return { echec: "prelink_invalid" };
+      const obstacle = await rattacher(
+        x,
+        uid,
         {
-          uid,
-          username: nom,
           fournisseurId: e.fournisseur.id,
-          par: `prelink:${Number(relu.ligne.created_by)}`,
-          methode: "proof",
           subject: e.profil.subject,
-          identifiantRecu: e.profil.extUsername,
-          jetons: { tokens, oauth },
+          issuer: ancre,
+          extUsername: e.profil.extUsername,
         },
-        e.ip,
+        { par: "proof", confirmeAdmin: Number(relu.ligne.admin_confirmed) === 1, t },
       );
-    return { ok: true };
-  });
+      if (obstacle !== null) return { echec: obstacle };
+      await x.run("DELETE FROM auth_flows WHERE prelink_id=?", [e.prelinkId]);
+      const tokens = await supprimerJetonsDuCompte(x, uid);
+      const { oauth } = await revoquerTousAcces(dep.acces, uid);
+      effets.audit = () =>
+        auditerRattachement(
+          {
+            uid,
+            username: nom,
+            fournisseurId: e.fournisseur.id,
+            par: `prelink:${Number(relu.ligne.created_by)}`,
+            methode: "proof",
+            subject: e.profil.subject,
+            identifiantRecu: e.profil.extUsername,
+            jetons: { tokens, oauth },
+          },
+          e.ip,
+        );
+      return { ok: true };
+    });
+  } catch (err) {
+    logLinkRollback(dep.journal, err);
+    throw err;
+  }
   if ("echec" in r) {
     auditerRefusPreuve(e, { uid, username: nom, action: "auth.identity.link.denied", raison: r.echec });
     return { type: "mot_de_passe", verrouille: false };
   }
-  const oauth = await revoquerOauthRattachement(dep, uid);
-  effets.audit?.(oauth);
+  effets.audit?.();
   await revoquerFlux(dep, uid);
   return { type: "compte", uid, cree: false };
 }

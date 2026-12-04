@@ -115,7 +115,11 @@ const SCHEMA_DIFFERENCES: {
   readonly steps: Readonly<
     Record<number, readonly [response: { statut: number; corps: string }, rule: string]>
   >;
-  readonly dockerCalls: { readonly at: number; readonly calls: readonly string[]; readonly rule: string };
+  readonly dockerCalls: readonly {
+    readonly at: number;
+    readonly calls: readonly string[];
+    readonly rule: string;
+  }[];
 } = {
   hashes: {
     b: ["2c827aa49932", "a port is a safe integer or integer text: 3.9 is not read and is left out"],
@@ -126,6 +130,10 @@ const SCHEMA_DIFFERENCES: {
     True: ["elpis/sandbox:1.8.0", "an image is text: a number or a boolean takes the shipped image"],
   },
   steps: {
+    89: [
+      { statut: 200, corps: '{"ok":true,"stopped":["elpis-sb-carol","elpis-sb-vide"]}' },
+      "a container whose account label is not one folder name (here empty) has no work folder to date: idle, stopped",
+    ],
     13: [
       { statut: 400, corps: '{"detail":"Corps JSON invalide."}' },
       "an unreadable body: the one 400 of the native reader",
@@ -338,17 +346,24 @@ const SCHEMA_DIFFERENCES: {
       "the same section no longer fails the request: the container is stopped",
     ],
   },
-  dockerCalls: {
-    at: 10,
-    calls: [
-      "version --format {{.Server.Version}}",
-      "image inspect elpis/sandbox:1.8.0",
-      "version --format {{.Server.Version}}",
-      "image inspect elpis/sandbox:1.8.0",
-      "stop -t 5 elpis-sb-bob",
-    ],
-    rule: "the calls of steps 58 and 61 (health checks that answer) and 62, which now run; the containers listing of step 48 (a save that is now refused) is replaced by the one of step 52 (a save that no longer fails)",
-  },
+  dockerCalls: [
+    {
+      at: 10,
+      calls: [
+        "version --format {{.Server.Version}}",
+        "image inspect elpis/sandbox:1.8.0",
+        "version --format {{.Server.Version}}",
+        "image inspect elpis/sandbox:1.8.0",
+        "stop -t 5 elpis-sb-bob",
+      ],
+      rule: "the calls of steps 58 and 61 (health checks that answer) and 62, which now run; the containers listing of step 48 (a save that is now refused) is replaced by the one of step 52 (a save that no longer fails)",
+    },
+    {
+      at: 26,
+      calls: ["stop -t 5 elpis-sb-vide"],
+      rule: "step 89: a container whose account label is not one folder name (here empty) has no work folder to date: idle, stopped",
+    },
+  ],
 };
 
 /** [compte, méthode (ou CONFIG, DOCKER, MTIME, MCP), chemin, corps, statut TS si écart]. */
@@ -723,8 +738,11 @@ describe.each(MOTEURS)("famille /api/admin des exécuteurs et hôtes d'outils (%
     const appels = readFileSync(path.join(d, "docker", "appels.log"), "utf-8")
       .split("\n")
       .filter((l) => l);
-    const { at, calls } = SCHEMA_DIFFERENCES.dockerCalls;
-    expect(appels).toEqual([...V.appels_docker.slice(0, at), ...calls, ...V.appels_docker.slice(at)]);
+    const attendus = V.appels_docker.flatMap((appel, i) => [
+      ...SCHEMA_DIFFERENCES.dockerCalls.filter((d) => d.at === i).flatMap((d) => d.calls),
+      appel,
+    ]);
+    expect(appels).toEqual(attendus);
     expect(
       await t.base.valeurs(
         "SELECT user_id, host_id, created_at, updated_at FROM sandbox_placements ORDER BY user_id",

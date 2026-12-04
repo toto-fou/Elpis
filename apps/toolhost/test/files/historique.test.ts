@@ -12,7 +12,7 @@ import {
 } from "node:fs";
 import path from "node:path";
 
-import { config } from "@elpis/config";
+import { surchargerConfig } from "@elpis/config";
 import { tenirParAutreProcessus } from "@elpis/locks/test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -133,7 +133,12 @@ describe("sessions", () => {
   it("chemin du compte : uid entier, racine relue à chaque appel", () => {
     expect(dossierCompte(12)).toBe(path.join(racine, "12"));
     vi.stubEnv("APP_FILE_HISTORY_DIR", "");
-    expect(dossierCompte(12)).toBe(path.join(config.PROJECT_ROOT, "user_db", "file_history", "12"));
+    const restore = surchargerConfig({ PROJECT_ROOT: racine });
+    try {
+      expect(dossierCompte(12)).toBe(path.join(racine, "user_db", "file_history", "12"));
+    } finally {
+      restore();
+    }
   });
 });
 

@@ -58,6 +58,7 @@ function environnement(instance: string, extra: Record<string, string> = {}): No
     ELPIS_RACINE: RACINE,
     APP_CONFIG_PATH: path.join(instance, "config.json"),
     APP_DB_PATH: path.join(instance, "user_db", "app.db"),
+    ELPIS_APP_LOG_DIR: path.join(instance, "logs"),
     APP_SANDBOX_DIR: path.join(instance, "sandboxes"),
     ELPIS_AUDIT_DIR: path.join(instance, "audit"),
     ELPIS_AUDIT_KEY_PATH: path.join(instance, "audit.key"),

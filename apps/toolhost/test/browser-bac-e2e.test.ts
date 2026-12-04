@@ -32,7 +32,7 @@ import { ouvrirEnMemoire, ServeurOutils } from "@elpis/mcp-tools";
 import type { ConnexionEnMemoire } from "@elpis/mcp-tools";
 import { configurerCoffre, configureAudit, oublierConfigurationAudit } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { ClientBrut } from "../../../packages/mcp-tools/test/aides";
 import { creerApp } from "../../core/src/app";
@@ -161,9 +161,9 @@ beforeAll(async () => {
     CONFIG_JSON_PATH: path.join(dossier, "config.json"),
     SANDBOX_DIR: path.join(dossier, "sb"),
   });
-  process.env["ELPIS_BROWSER_CA_DIR"] = path.join(dossier, "ca");
-  process.env["RUNTIME_DIRECTORY"] = path.join(dossier, "run");
-  process.env["PW_OWNERS_DIR"] = path.join(dossier, "owners");
+  vi.stubEnv("ELPIS_BROWSER_CA_DIR", path.join(dossier, "ca"));
+  vi.stubEnv("RUNTIME_DIRECTORY", path.join(dossier, "run"));
+  vi.stubEnv("PW_OWNERS_DIR", path.join(dossier, "owners"));
   reglagesNavigateurBac.service = process.env["ELPIS_TEST_BROWSER_SERVICE_DIR"] || null;
   definirFabriqueAgent((bac) => new AgentClient(bac));
   // Juge du relais : les sites d'essai (*.test) sont ceux de l'hôte ; le reste suit le profil réel du bac (isolé : rien).
@@ -259,8 +259,7 @@ afterAll(async () => {
   injectionsNavigateurBac.caAmont = null;
   reglagesNavigateurBac.service = null;
   definirFabriqueAgent(null);
-  delete process.env["ELPIS_BROWSER_CA_DIR"];
-  delete process.env["PW_OWNERS_DIR"];
+  vi.unstubAllEnvs();
   oublierConfigurationAudit();
   rmSync(dossier, { recursive: true, force: true });
 }, 120_000);

@@ -20,7 +20,6 @@ export default function miseEnPlace(): () => void {
   const data = path.join(temporaires, "user_db");
   process.env["APP_DB_PATH"] = path.join(data, "app.db");
   process.env["APP_FILE_HISTORY_DIR"] = path.join(data, "file_history");
-  process.env["ELPIS_APP_LOG_DIR"] = path.join(data, "logs");
   process.env["ELPIS_BROWSER_CA_DIR"] = path.join(data, "browser-relay-ca");
   process.env["APP_SANDBOX_DIR"] = path.join(temporaires, "user_sandboxes");
   process.env["APP_USER_SKILLS_DIR"] = path.join(temporaires, "user_skills");

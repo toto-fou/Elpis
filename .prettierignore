@@ -1,5 +1,7 @@
 # Vecteurs de parité avec l'ancien cœur Python, comparés à l'octet.
-**/test/vecteurs/
+**/vecteurs/
+# Characterization tables written by their generator, kept as written.
+apps/core/test/charts/readers-forms*.json
 # Fichiers générés.
 **/*.gen.ts
 # Goldens : copiés à l'octet de tests/goldens (Python), jamais reformatés.

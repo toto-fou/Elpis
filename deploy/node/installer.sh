@@ -70,7 +70,7 @@ installer_node() {
     local vr="NODE_RUNTIME_SHA256_$(uname -m)" attendu tgz neuf nom
     attendu="${!vr:-}"
     [ -n "$attendu" ] || die "Node.js : architecture $(uname -m) non prise en charge (x86_64, aarch64)."
-    if [ "$(runtime_empreinte "$ROOT/node" 2>/dev/null)" = "$attendu" ]  # no runtime yet: install below; then
+    if [ "$(runtime_empreinte "$ROOT/node" 2>/dev/null)" = "$attendu" ]; then  # no runtime yet: install below
         ok "Node.js $NODE_VERSION déjà en place (node/, sans npm, empreinte vérifiée)."
         return 0
     fi

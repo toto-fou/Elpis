@@ -150,21 +150,21 @@ describe("archive du dossier d'un skill", () => {
   });
 
   it.skipIf(process.getuid?.() === 0)(
-    "fichier illisible : erreur au texte de Python, outil en skill_run_failed (réessayable)",
+    "unreadable file: the system error's text, tool in skill_run_failed (retryable)",
     async () => {
       const d = path.join(base, "user_skills", "alice", "pkg");
       ecrire(path.join(d, "SKILL.md"), MD("pkg"));
       ecrire(path.join(d, "run.py"), "x");
       ecrire(path.join(d, "ferme"), "x", 0o000);
       await expect(archiverDossier(d)).rejects.toThrow(
-        new ErreurArchive(`[Errno 13] Permission denied: '${path.join(d, "ferme")}'`),
+        new ErreurArchive(`EACCES: permission denied, open '${path.join(d, "ferme")}'`),
       );
       const journal: unknown[] = [];
       const r = await skillRunScript(appel("pkg", "run.py"), ctxTest({ username: "alice" }), appuis(journal));
       expect(r).toEqual({
         ok: false,
         error: "skill_run_failed",
-        message: `staging failed: [Errno 13] Permission denied: '${path.join(d, "ferme")}'`,
+        message: `staging failed: EACCES: permission denied, open '${path.join(d, "ferme")}'`,
         fix: null,
         next_action: null,
         retryable: true,
@@ -213,41 +213,33 @@ describe("skills du compte : magasin, miroir, isolation", () => {
     ]);
   });
 
-  it("a script that is a link loop is not found; nothing runs", async () => {
-    ecrire(path.join(base, "skills", "boucle", "SKILL.md"), MD("boucle"));
-    symlinkSync("run.py", path.join(base, "skills", "boucle", "run.py"));
+  it("a script that is a link loop: the system error, as text; nothing runs", async () => {
+    ecrire(path.join(base, "skills", "loop", "SKILL.md"), MD("loop"));
+    symlinkSync("run.py", path.join(base, "skills", "loop", "run.py"));
     const journal: unknown[] = [];
-    const r = await skillRunScript(
-      appel("boucle", "run.py"),
-      ctxTest({ username: "alice" }),
-      appuis(journal),
+    await expect(
+      skillRunScript(appel("loop", "run.py"), ctxTest({ username: "alice" }), appuis(journal)),
+    ).rejects.toThrow(
+      `ELOOP: too many symbolic links encountered, stat '${path.join(base, "skills", "loop", "run.py")}'`,
     );
-    expect(r).toEqual({
-      ok: false,
-      error: "skill_script_not_found",
-      message: "script not found: run.py",
-      fix: "Use a path from `files` (skill_get) ending in .py/.sh/.js…",
-      next_action: null,
-      retryable: null,
-    });
     expect(journal).toEqual([]);
   });
 
   it.skipIf(process.getuid?.() === 0)(
     "a script in a folder this account cannot traverse: the system error, as text",
     async () => {
-      const ferme = path.join(base, "skills", "ferme", "sub");
-      ecrire(path.join(base, "skills", "ferme", "SKILL.md"), MD("ferme"));
-      ecrire(path.join(ferme, "run.py"), "x");
-      chmodSync(ferme, 0o000);
+      const locked = path.join(base, "skills", "locked", "sub");
+      ecrire(path.join(base, "skills", "locked", "SKILL.md"), MD("locked"));
+      ecrire(path.join(locked, "run.py"), "x");
+      chmodSync(locked, 0o000);
       try {
         const journal: unknown[] = [];
         await expect(
-          skillRunScript(appel("ferme", "sub/run.py"), ctxTest({ username: "alice" }), appuis(journal)),
-        ).rejects.toThrow(`[Errno 13] Permission denied: '${path.join(ferme, "run.py")}'`);
+          skillRunScript(appel("locked", "sub/run.py"), ctxTest({ username: "alice" }), appuis(journal)),
+        ).rejects.toThrow(`EACCES: permission denied, stat '${path.join(locked, "run.py")}'`);
         expect(journal).toEqual([]);
       } finally {
-        chmodSync(ferme, 0o755);
+        chmodSync(locked, 0o755);
       }
     },
   );

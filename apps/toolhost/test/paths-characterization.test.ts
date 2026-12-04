@@ -16,17 +16,17 @@ import { ArchiveOffice } from "../src/office/archive";
 import { sheets } from "../src/office/xlsx";
 import { BacTest } from "./files/aides";
 
-/** `{T}`: `reel/sous`, `profond` → reel/sous, `lien` → reel, `U` (skills stores) and `lienU` → U, `SB` (sandboxes). */
+/** `{T}`: `real/inner`, `deep` → real/inner, `link` → real, `U` (skills stores) and `linkU` → U, `SB` (sandboxes). */
 let T = "";
 
 beforeAll(() => {
   T = realpathSync(mkdtempSync(path.join(tmpdir(), "elpis-toolhost-paths-")));
-  mkdirSync(path.join(T, "reel", "sous"), { recursive: true });
+  mkdirSync(path.join(T, "real", "inner"), { recursive: true });
   mkdirSync(path.join(T, "U"));
   mkdirSync(path.join(T, "SB"));
-  symlinkSync("reel/sous", path.join(T, "profond"));
-  symlinkSync("reel", path.join(T, "lien"));
-  symlinkSync("U", path.join(T, "lienU"));
+  symlinkSync("real/inner", path.join(T, "deep"));
+  symlinkSync("real", path.join(T, "link"));
+  symlinkSync("U", path.join(T, "linkU"));
 });
 
 afterAll(() => {
@@ -44,8 +44,8 @@ const shown = (s: string): string =>
 describe("toolhost.json path keys: absolute kept as written (empty and `.` parts dropped), relative resolved under the root", () => {
   const rows: [string, string][] = [
     ["/abs//x/./y/", "/abs/x/y"],
-    ["//abs/x", "//abs/x"],
-    ["{T}/profond/../x", "{T}/profond/../x"],
+    ["//abs/x", "/abs/x"],
+    ["{T}/deep/../x", "{T}/deep/../x"],
     ["./a//b/", "<root>/a/b"],
     ["~/t", "<HOME>/t"],
   ];
@@ -65,8 +65,8 @@ describe("toolhost.json path keys: absolute kept as written (empty and `.` parts
 
   const envRows: [Record<string, string>, string][] = [
     [{}, "<root>/toolhost.json"],
-    [{ TOOLHOST_CONFIG: " /a//b/./t.json " }, "/a/b/t.json"],
-    [{ TOOLHOST_CONFIG: "rel/./t.json" }, "<root>/rel/t.json"],
+    [{ TOOLHOST_CONFIG: " /a//b/./t.json " }, "/a//b/./t.json"],
+    [{ TOOLHOST_CONFIG: "rel/./t.json" }, "<root>/rel/./t.json"],
     [{ TOOLHOST_CONFIG: "x/../t.json" }, "<root>/x/../t.json"],
     [{ TOOLHOST_CONFIG: "/a/../t.json" }, "/a/../t.json"],
     [{ TOOLHOST_CONFIG: "~/t.json" }, "<HOME>/t.json"],
@@ -76,12 +76,12 @@ describe("toolhost.json path keys: absolute kept as written (empty and `.` parts
   });
 });
 
-describe("dossierPersoDuCompte: the protected store when it exists, else the mirror `<P>/skills`, else the store", () => {
+describe("dossierPersoDuCompte: the protected store when it exists, else the mirror `<P>/skills`, else the store (also when the store cannot be probed)", () => {
   it.each([
     ["alice", "{T}/U/alice"],
     ["bob", "{T}/SB/bob/skills"],
     ["carol", "{T}/U/carol"],
-    ["dave", "{T}/SB/dave/skills"],
+    ["dave", "{T}/U/dave"],
     ["e/v\0e", "{T}/U/eve"],
   ])("%j → %j", (username, expected) => {
     mkdirSync(path.join(T, "U", "alice"), { recursive: true });
@@ -89,7 +89,7 @@ describe("dossierPersoDuCompte: the protected store when it exists, else the mir
     mkdirSync(path.join(T, "SB", "dave", "skills"), { recursive: true });
     rmSync(path.join(T, "U", "dave"), { force: true });
     symlinkSync("dave", path.join(T, "U", "dave"));
-    vi.stubEnv("APP_USER_SKILLS_DIR", path.join(T, "lienU"));
+    vi.stubEnv("APP_USER_SKILLS_DIR", path.join(T, "linkU"));
     const restore = surchargerConfig({ SANDBOX_DIR: path.join(T, "SB") });
     try {
       expect(shown(dossierPersoDuCompte(username))).toBe(expected);
@@ -101,12 +101,12 @@ describe("dossierPersoDuCompte: the protected store when it exists, else the mir
 
 describe("write locks, agent socket and relay folder", () => {
   it("locksBase: APP_SANDBOX_DIR (links followed), else SANDBOX_DIR, then `.write_locks`", () => {
-    vi.stubEnv("APP_SANDBOX_DIR", path.join(T, "lien"));
-    expect(shown(locksBase() ?? "")).toBe("{T}/reel/.write_locks");
+    vi.stubEnv("APP_SANDBOX_DIR", path.join(T, "link"));
+    expect(shown(locksBase() ?? "")).toBe("{T}/real/.write_locks");
     vi.stubEnv("APP_SANDBOX_DIR", "");
-    const restore = surchargerConfig({ SANDBOX_DIR: `${T}/profond/..` });
+    const restore = surchargerConfig({ SANDBOX_DIR: `${T}/deep/..` });
     try {
-      expect(shown(locksBase() ?? "")).toBe("{T}/reel/.write_locks");
+      expect(shown(locksBase() ?? "")).toBe("{T}/real/.write_locks");
     } finally {
       restore();
     }

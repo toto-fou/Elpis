@@ -55,15 +55,11 @@ describe("realpathLenient", () => {
     expect(realpathLenient("")).toBe(process.cwd());
   });
 
-  it("NUL or a lone surrogate: UnresolvablePathError, the surrogate's position counted in code points", () => {
+  it("NUL or a lone surrogate: UnresolvablePathError in plain English", () => {
     expect(() => realpathLenient(`${T}/a\0b`)).toThrow(UnresolvablePathError);
-    expect(() => realpathLenient(`${T}/a\0b`)).toThrow("lstat: embedded null character in path");
-    expect(() => realpathLenient("/\ud800")).toThrow(
-      "'utf-8' codec can't encode character '\\ud800' in position 1: surrogates not allowed",
-    );
-    expect(() => realpathLenient("/\u{1F600}/\udfff")).toThrow(
-      "'utf-8' codec can't encode character '\\udfff' in position 3: surrogates not allowed",
-    );
+    expect(() => realpathLenient(`${T}/a\0b`)).toThrow("path contains a NUL character");
+    expect(() => realpathLenient("/\ud800")).toThrow("path contains a lone surrogate");
+    expect(() => realpathLenient("/\u{1F600}/\udfff")).toThrow("path contains a lone surrogate");
   });
 
   it("the physical path whenever realpathSync.native resolves (seeded paths on the tree)", () => {

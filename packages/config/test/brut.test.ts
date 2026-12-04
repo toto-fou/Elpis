@@ -6,15 +6,16 @@ import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, w
 import path from "node:path";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
-import { ErreurDecodage, UnresolvablePathError } from "@elpis/common";
+import { UnresolvablePathError } from "@elpis/common";
 
 import {
   existePy,
-  lireTextePy,
+  isDecodeError,
   parseJsonPy,
   readJsonFile,
   realpathPy,
   resolveConfigJsonPath,
+  STRICT_UTF8,
 } from "../src/brut";
 
 afterAll(() => {
@@ -171,14 +172,10 @@ describe("chemins à la Python", () => {
     expect(() => realpathPy(`/tmp/x${String.fromCharCode(0xd800)}`)).toThrow(UnresolvablePathError);
   });
 
-  it("les messages sont ceux de Python (position en points de code, chemin à demi-paire après un caractère hors BMP)", () => {
-    expect(() => realpathPy("/tmp/base/a\0b")).toThrow("lstat: embedded null character in path");
-    expect(() => realpathPy("/tmp/base/a\ud800b")).toThrow(
-      "'utf-8' codec can't encode character '\\ud800' in position 11: surrogates not allowed",
-    );
-    expect(() => realpathPy("/tmp/\u{1F600}/\udfff")).toThrow(
-      "'utf-8' codec can't encode character '\\udfff' in position 7: surrogates not allowed",
-    );
+  it("the messages are plain English (a lone surrogate after a character outside the BMP included)", () => {
+    expect(() => realpathPy("/tmp/base/a\0b")).toThrow("path contains a NUL character");
+    expect(() => realpathPy("/tmp/base/a\ud800b")).toThrow("path contains a lone surrogate");
+    expect(() => realpathPy("/tmp/\u{1F600}/\udfff")).toThrow("path contains a lone surrogate");
   });
 });
 
@@ -215,15 +212,17 @@ describe("existePy : Path.exists() de Python 3.13", () => {
   );
 });
 
-describe("lecture de texte", () => {
-  it("lireTextePy : fins de ligne universelles, BOM gardé, UTF-8 strict", () => {
-    const fichier = path.join(dossier(), "t.md");
-    writeFileSync(fichier, Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from("a\r\nb\rc\n")]));
-    expect(lireTextePy(fichier)).toBe(`${String.fromCharCode(0xfeff)}a\nb\nc\n`);
-    writeFileSync(fichier, Buffer.from([0x61, 0xff]));
-    expect(() => lireTextePy(fichier)).toThrow(ErreurDecodage);
-    expect(() => lireTextePy(path.join(path.dirname(fichier), "absent"))).toThrow(
-      expect.objectContaining({ code: "ENOENT" }),
-    );
+describe("strict UTF-8 of the config files", () => {
+  it("a BOM and the line ends are kept; an invalid byte is refused as a decode error", () => {
+    const text = Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from("a\r\nb\rc\n")]);
+    expect(STRICT_UTF8.decode(text)).toBe(`${String.fromCharCode(0xfeff)}a\r\nb\rc\n`);
+    let refusal: unknown = null;
+    try {
+      STRICT_UTF8.decode(Buffer.from([0x61, 0xff]));
+    } catch (e) {
+      refusal = e;
+    }
+    expect(isDecodeError(refusal)).toBe(true);
+    expect(isDecodeError(Object.assign(new Error("x"), { code: "ENOENT" }))).toBe(false);
   });
 });

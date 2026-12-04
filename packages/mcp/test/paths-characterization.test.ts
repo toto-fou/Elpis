@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/mcp/test/paths-characterization.test.ts — where the manifest is read and written: APP_MCP_MANIFEST (`~` expanded, relative to the root), else <root>/mcp.json. */
+/** packages/mcp/test/paths-characterization.test.ts — where the manifest is read and written: APP_MCP_MANIFEST as written (`~` expanded, relative to the root), else <root>/mcp.json. */
 import "./environnement";
 
 import { homedir } from "node:os";
@@ -17,8 +17,8 @@ describe("manifestPath", () => {
     [undefined, "/root/r/mcp.json"],
     ["  ", "/root/r/mcp.json"],
     ["/a/m.json", "/a/m.json"],
-    [" /a//b/./m.json ", "/a/b/m.json"],
-    ["rel/./m.json", "/root/r/rel/m.json"],
+    [" /a//b/./m.json ", "/a//b/./m.json"],
+    ["rel/./m.json", "/root/r/rel/./m.json"],
     ["x/../m.json", "/root/r/x/../m.json"],
     ["~/m.json", "<HOME>/m.json"],
   ];

@@ -23,21 +23,21 @@ import { surchargerConfig } from "../src/index";
 import { calculerReglages, lireJetonLocal } from "../src/reglages";
 import { dbPassword, writeTextAtomic } from "../src/vivant";
 
-/** Tree of each test, written `{T}` in the rows: `reel/sous`, `reel/db`, `racine` (`{R}`) holding `profond` → ../reel/sous and `lien` → ../reel; at the top `profond` → reel/sous, `lien` → reel, `boucle` → itself. */
+/** Tree of each test, written `{T}` in the rows: `real/inner`, `real/db`, `root` (`{R}`) holding `deep` → ../real/inner and `link` → ../real; at the top `deep` → real/inner, `link` → real, `loop` → itself. */
 let T = "";
-const R = (): string => path.join(T, "racine");
+const R = (): string => path.join(T, "root");
 const INVALID_UTF8 = Buffer.from([0x61, 0xff, 0x62]);
 
 beforeEach(() => {
   T = realpathSync(mkdtempSync(path.join(DOSSIER_TEST, "paths-")));
-  mkdirSync(path.join(T, "reel", "sous"), { recursive: true });
-  mkdirSync(path.join(T, "reel", "db"), { recursive: true });
-  mkdirSync(path.join(T, "racine"));
-  symlinkSync("../reel/sous", path.join(T, "racine", "profond"));
-  symlinkSync("../reel", path.join(T, "racine", "lien"));
-  symlinkSync("reel/sous", path.join(T, "profond"));
-  symlinkSync("reel", path.join(T, "lien"));
-  symlinkSync("boucle", path.join(T, "boucle"));
+  mkdirSync(path.join(T, "real", "inner"), { recursive: true });
+  mkdirSync(path.join(T, "real", "db"), { recursive: true });
+  mkdirSync(path.join(T, "root"));
+  symlinkSync("../real/inner", path.join(T, "root", "deep"));
+  symlinkSync("../real", path.join(T, "root", "link"));
+  symlinkSync("real/inner", path.join(T, "deep"));
+  symlinkSync("real", path.join(T, "link"));
+  symlinkSync("loop", path.join(T, "loop"));
 });
 
 afterAll(() => {
@@ -51,12 +51,12 @@ describe("resolveRel: absolute value kept as written (empty and `.` parts droppe
   const rows: [string, string][] = [
     ["", ""],
     ["/abs//x/./y/", "/abs/x/y"],
-    ["//abs/x", "//abs/x"],
-    ["{T}/profond/../x", "{T}/profond/../x"],
-    ["x/./y//", "{T}/racine/x/y"],
-    ["profond/../x", "{T}/reel/x"],
+    ["//abs/x", "/abs/x"],
+    ["{T}/deep/../x", "{T}/deep/../x"],
+    ["x/./y//", "{T}/root/x/y"],
+    ["deep/../x", "{T}/real/x"],
     ["../x", "{T}/x"],
-    ["lien", "{T}/reel"],
+    ["link", "{T}/real"],
   ];
   it.each(rows)("%j → %j", (given, expected) => {
     expect(withoutT(resolveRel(withT(given), R()))).toBe(expected);
@@ -65,12 +65,12 @@ describe("resolveRel: absolute value kept as written (empty and `.` parts droppe
 
 describe("resolvePath: the value (or the default) resolved physically, relative to the root", () => {
   const rows: [string, string, string][] = [
-    ["", "d/./e", "{T}/racine/d/e"],
+    ["", "d/./e", "{T}/root/d/e"],
     ["/abs//x/./", "d", "/abs/x"],
-    ["{T}/profond/../x", "d", "{T}/reel/x"],
-    ["profond/../x", "d", "{T}/reel/x"],
-    ["/{T}/lien", "d", "{T}/reel"],
-    ["{T}/boucle/x", "d", "{T}/boucle/x"],
+    ["{T}/deep/../x", "d", "{T}/real/x"],
+    ["deep/../x", "d", "{T}/real/x"],
+    ["/{T}/link", "d", "{T}/real"],
+    ["{T}/loop/x", "d", "{T}/loop/x"],
   ];
   it.each(rows)("%j (default %j) → %j", (given, fallback, expected) => {
     expect(withoutT(resolvePath(withT(given), fallback, R()))).toBe(expected);
@@ -79,9 +79,9 @@ describe("resolvePath: the value (or the default) resolved physically, relative 
 
 describe("resolveConfigJsonPath: APP_CONFIG_PATH, else <root>/config.json, links followed", () => {
   const rows: [Record<string, string>, string, string][] = [
-    [{}, "{T}/racine", "{T}/racine/config.json"],
-    [{ APP_CONFIG_PATH: "{T}/lien/c.json" }, "{T}/racine", "{T}/reel/c.json"],
-    [{ APP_CONFIG_PATH: "" }, "{T}/lien", "{T}/reel/config.json"],
+    [{}, "{T}/root", "{T}/root/config.json"],
+    [{ APP_CONFIG_PATH: "{T}/link/c.json" }, "{T}/root", "{T}/real/c.json"],
+    [{ APP_CONFIG_PATH: "" }, "{T}/link", "{T}/real/config.json"],
   ];
   it.each(rows)("%j under %j → %j", (env, root, expected) => {
     const e = Object.fromEntries(Object.entries(env).map(([k, v]) => [k, withT(v)]));
@@ -93,69 +93,69 @@ describe("files placed beside the base: APP_DB_PATH spelling → base, local tok
   type Row = [string, Record<string, string>];
   const rows: Row[] = [
     [
-      "{T}/profond/../db//./app.db",
+      "{T}/deep/../db//./app.db",
       {
-        DB_PATH: "{T}/profond/../db/app.db",
-        LOCAL_MCP_TOKEN_FILE: "{T}/reel/db/.local_mcp_token",
-        MCP_SERVERS_DIR: "{T}/reel/db/mcp_custom_servers",
-        USER_SKILLS_DIR: "{T}/reel/db/user_skills",
-        SKINS_DIR: "{T}/reel/db/user_skins",
-        secret: "{T}/reel/db/.session_secret",
+        DB_PATH: "{T}/deep/../db/app.db",
+        LOCAL_MCP_TOKEN_FILE: "{T}/real/db/.local_mcp_token",
+        MCP_SERVERS_DIR: "{T}/real/db/mcp_custom_servers",
+        USER_SKILLS_DIR: "{T}/real/db/user_skills",
+        SKINS_DIR: "{T}/real/db/user_skins",
+        secret: "{T}/real/db/.session_secret",
       },
     ],
     [
-      "profond/../db/app.db",
+      "deep/../db/app.db",
       {
-        DB_PATH: "{T}/reel/db/app.db",
-        LOCAL_MCP_TOKEN_FILE: "{T}/reel/db/.local_mcp_token",
-        MCP_SERVERS_DIR: "{T}/reel/db/mcp_custom_servers",
-        USER_SKILLS_DIR: "{T}/reel/db/user_skills",
-        SKINS_DIR: "{T}/reel/db/user_skins",
-        secret: "{T}/reel/db/.session_secret",
+        DB_PATH: "{T}/real/db/app.db",
+        LOCAL_MCP_TOKEN_FILE: "{T}/real/db/.local_mcp_token",
+        MCP_SERVERS_DIR: "{T}/real/db/mcp_custom_servers",
+        USER_SKILLS_DIR: "{T}/real/db/user_skills",
+        SKINS_DIR: "{T}/real/db/user_skins",
+        secret: "{T}/real/db/.session_secret",
       },
     ],
     [
-      "{T}/reel/db/app.db/",
+      "{T}/real/db/app.db/",
       {
-        DB_PATH: "{T}/reel/db/app.db",
-        LOCAL_MCP_TOKEN_FILE: "{T}/reel/db/.local_mcp_token",
-        MCP_SERVERS_DIR: "{T}/reel/db/mcp_custom_servers",
-        USER_SKILLS_DIR: "{T}/reel/db/user_skills",
-        SKINS_DIR: "{T}/reel/db/user_skins",
-        secret: "{T}/reel/db/.session_secret",
+        DB_PATH: "{T}/real/db/app.db",
+        LOCAL_MCP_TOKEN_FILE: "{T}/real/db/.local_mcp_token",
+        MCP_SERVERS_DIR: "{T}/real/db/mcp_custom_servers",
+        USER_SKILLS_DIR: "{T}/real/db/user_skills",
+        SKINS_DIR: "{T}/real/db/user_skins",
+        secret: "{T}/real/db/.session_secret",
       },
     ],
     [
-      "/{T}/reel/db/app.db",
+      "/{T}/real/db/app.db",
       {
-        DB_PATH: "/{T}/reel/db/app.db",
-        LOCAL_MCP_TOKEN_FILE: "{T}/reel/db/.local_mcp_token",
-        MCP_SERVERS_DIR: "{T}/reel/db/mcp_custom_servers",
-        USER_SKILLS_DIR: "{T}/reel/db/user_skills",
-        SKINS_DIR: "{T}/reel/db/user_skins",
-        secret: "{T}/reel/db/.session_secret",
+        DB_PATH: "{T}/real/db/app.db",
+        LOCAL_MCP_TOKEN_FILE: "{T}/real/db/.local_mcp_token",
+        MCP_SERVERS_DIR: "{T}/real/db/mcp_custom_servers",
+        USER_SKILLS_DIR: "{T}/real/db/user_skills",
+        SKINS_DIR: "{T}/real/db/user_skins",
+        secret: "{T}/real/db/.session_secret",
       },
     ],
     [
       "user_db/app.db",
       {
-        DB_PATH: "{T}/racine/user_db/app.db",
-        LOCAL_MCP_TOKEN_FILE: "{T}/racine/user_db/.local_mcp_token",
+        DB_PATH: "{T}/root/user_db/app.db",
+        LOCAL_MCP_TOKEN_FILE: "{T}/root/user_db/.local_mcp_token",
         MCP_SERVERS_DIR: "{T}/mcp_custom_servers",
-        USER_SKILLS_DIR: "{T}/racine/user_skills",
-        SKINS_DIR: "{T}/racine/user_skins",
-        secret: "{T}/racine/user_db/.session_secret",
+        USER_SKILLS_DIR: "{T}/root/user_skills",
+        SKINS_DIR: "{T}/root/user_skins",
+        secret: "{T}/root/user_db/.session_secret",
       },
     ],
     [
-      "{T}/reel/db/.",
+      "{T}/real/db/.",
       {
-        DB_PATH: "{T}/reel/db",
-        LOCAL_MCP_TOKEN_FILE: "{T}/reel/.local_mcp_token",
-        MCP_SERVERS_DIR: "{T}/reel/mcp_custom_servers",
-        USER_SKILLS_DIR: "{T}/reel/user_skills",
-        SKINS_DIR: "{T}/reel/user_skins",
-        secret: "{T}/reel/.session_secret",
+        DB_PATH: "{T}/real/db",
+        LOCAL_MCP_TOKEN_FILE: "{T}/real/.local_mcp_token",
+        MCP_SERVERS_DIR: "{T}/real/mcp_custom_servers",
+        USER_SKILLS_DIR: "{T}/real/user_skills",
+        SKINS_DIR: "{T}/real/user_skins",
+        secret: "{T}/real/.session_secret",
       },
     ],
   ];
@@ -182,7 +182,7 @@ describe("files placed beside the base: APP_DB_PATH spelling → base, local tok
     writeFileSync(path.join(T, "bad.md"), INVALID_UTF8);
     const prompt = (file: string): string =>
       calculerReglages(
-        { APP_DB_PATH: path.join(T, "reel", "db", "app.db"), APP_SYSTEM_PROMPT_DEFAULT: path.join(T, file) },
+        { APP_DB_PATH: path.join(T, "real", "db", "app.db"), APP_SYSTEM_PROMPT_DEFAULT: path.join(T, file) },
         {},
         R(),
         path.join(T, "config.json"),
@@ -200,21 +200,21 @@ describe("readers of key and settings files", () => {
     expect(lireJetonLocal(path.join(T, "tok"))).toBe("tok-1");
     expect(lireJetonLocal(path.join(T, "bad"))).toBe("");
     expect(lireJetonLocal(path.join(T, "absent"))).toBe("");
-    expect(lireJetonLocal(path.join(T, "reel"))).toBe("");
+    expect(lireJetonLocal(path.join(T, "real"))).toBe("");
   });
 
   it("dbPassword: `.db_password` beside DB_PATH, `..` applied after the link", () => {
-    writeFileSync(path.join(T, "reel", "db", ".db_password"), " pw\r\n");
+    writeFileSync(path.join(T, "real", "db", ".db_password"), " pw\r\n");
     mkdirSync(path.join(T, "db"));
     writeFileSync(path.join(T, "db", ".db_password"), "lexical");
-    const restore = surchargerConfig({ DB_PATH: `${T}/profond/../db/app.db` });
+    const restore = surchargerConfig({ DB_PATH: `${T}/deep/../db/app.db` });
     const previous = process.env["APP_DB_PASSWORD"];
     delete process.env["APP_DB_PASSWORD"];
     try {
       expect(dbPassword()).toBe("pw");
-      writeFileSync(path.join(T, "reel", "db", ".db_password"), INVALID_UTF8);
+      writeFileSync(path.join(T, "real", "db", ".db_password"), INVALID_UTF8);
       expect(() => dbPassword()).toThrow();
-      rmSync(path.join(T, "reel", "db", ".db_password"));
+      rmSync(path.join(T, "real", "db", ".db_password"));
       expect(dbPassword()).toBe("");
     } finally {
       restore();
@@ -222,21 +222,21 @@ describe("readers of key and settings files", () => {
     }
   });
 
-  it("readJsonFile: missing, a folder, a link loop, undecodable, BOM or not an object → {}; CRLF read", () => {
+  it("readJsonFile: missing, a folder, undecodable, BOM or not an object → {}; CRLF read; a link loop throws", () => {
     const write = (name: string, data: string | Buffer): string => {
       writeFileSync(path.join(T, name), data);
       return path.join(T, name);
     };
     expect(readJsonFile(path.join(T, "absent.json"))).toEqual({});
-    expect(readJsonFile(path.join(T, "reel"))).toEqual({});
-    expect(readJsonFile(path.join(T, "boucle"))).toEqual({});
+    expect(readJsonFile(path.join(T, "real"))).toEqual({});
+    expect(() => readJsonFile(path.join(T, "loop"))).toThrow(expect.objectContaining({ code: "ELOOP" }));
     expect(readJsonFile(write("bad.json", INVALID_UTF8))).toEqual({});
     expect(readJsonFile(write("bom.json", '﻿{"a": 1}'))).toEqual({});
     expect(readJsonFile(write("list.json", "[1]"))).toEqual({});
     expect(readJsonFile(write("crlf.json", '{\r\n"a": "x"\r\n}'))).toEqual({ a: "x" });
   });
 
-  it("config.json read from disk: missing, link loop, undecodable, blank, not an object (lax and strict)", () => {
+  it("config.json read from disk: missing, undecodable, blank, not an object (lax and strict); a link loop throws", () => {
     const file = path.join(T, "config.json");
     const restore = surchargerConfig({ CONFIG_JSON_PATH: file });
     try {
@@ -252,7 +252,8 @@ describe("readers of key and settings files", () => {
       expect(both()).toEqual([{ a: 1 }, { a: 1 }]);
       rmSync(file);
       symlinkSync("config.json", file);
-      expect(both()).toEqual([{}, null]);
+      expect(() => lireConfigDisque()).toThrow(expect.objectContaining({ code: "ELOOP" }));
+      expect(() => lireConfigDisque(true)).toThrow(expect.objectContaining({ code: "ELOOP" }));
     } finally {
       restore();
     }
@@ -262,11 +263,11 @@ describe("readers of key and settings files", () => {
     const file = path.join(T, "config.json");
     const restore = surchargerConfig({ CONFIG_JSON_PATH: file });
     try {
-      const illisible = (m: string): Error => new Error(`unreadable: ${m}`);
-      await mettreAJourConfigJson((c) => Object.assign(c, { a: 1 }), illisible);
+      const unreadable = (m: string): Error => new Error(`unreadable: ${m}`);
+      await mettreAJourConfigJson((c) => Object.assign(c, { a: 1 }), unreadable);
       expect(JSON.parse(readFileSync(file, "utf8"))).toEqual({ a: 1 });
       writeFileSync(file, INVALID_UTF8);
-      await expect(mettreAJourConfigJson((c) => Object.assign(c, { b: 2 }), illisible)).rejects.toThrow();
+      await expect(mettreAJourConfigJson((c) => Object.assign(c, { b: 2 }), unreadable)).rejects.toThrow();
       expect(readFileSync(file)).toEqual(INVALID_UTF8);
     } finally {
       restore();
@@ -274,8 +275,8 @@ describe("readers of key and settings files", () => {
   });
 
   it("writeTextAtomic: written where the file system puts it (`..` after a link), no temporary left", () => {
-    writeTextAtomic(`${T}/profond/../w/f.txt`, "x");
-    expect(readFileSync(path.join(T, "reel", "w", "f.txt"), "utf8")).toBe("x");
-    expect(readdirSync(path.join(T, "reel", "w"))).toEqual(["f.txt"]);
+    writeTextAtomic(`${T}/deep/../w/f.txt`, "x");
+    expect(readFileSync(path.join(T, "real", "w", "f.txt"), "utf8")).toBe("x");
+    expect(readdirSync(path.join(T, "real", "w"))).toEqual(["f.txt"]);
   });
 });

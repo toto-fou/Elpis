@@ -18,7 +18,7 @@ import {
   shippedSkillsRoot,
 } from "../src";
 
-/** `{T}`: `skill` (`{S}`) holding `x.py`, `sub/y.py`, `sub/deep/`, `dedans` → sub, `profond` → sub/deep, `dehors` → ../outside; `outside/secret`; `lienskill` → skill; `lib/alpha` a skill with a sub-skill `beta`. */
+/** `{T}`: `skill` (`{S}`) holding `x.py`, `sub/y.py`, `sub/deep/`, `inside` → sub, `deeplink` → sub/deep, `escape` → ../outside; `outside/secret`; `skilllink` → skill; `lib/alpha` a skill with a sub-skill `beta`. */
 let T = "";
 let S = "";
 
@@ -32,10 +32,10 @@ beforeAll(() => {
   writeFileSync(path.join(S, "x.py"), "x");
   writeFileSync(path.join(S, "sub", "y.py"), "y");
   writeFileSync(path.join(T, "outside", "secret"), "s");
-  symlinkSync("sub", path.join(S, "dedans"));
-  symlinkSync("sub/deep", path.join(S, "profond"));
-  symlinkSync("../outside", path.join(S, "dehors"));
-  symlinkSync("skill", path.join(T, "lienskill"));
+  symlinkSync("sub", path.join(S, "inside"));
+  symlinkSync("sub/deep", path.join(S, "deeplink"));
+  symlinkSync("../outside", path.join(S, "escape"));
+  symlinkSync("skill", path.join(T, "skilllink"));
   const alpha = path.join(T, "lib", "alpha");
   mkdirSync(path.join(alpha, "beta"), { recursive: true });
   writeFileSync(path.join(alpha, "SKILL.md"), md("alpha"));
@@ -71,12 +71,12 @@ describe("fichierSousSkill: a path from the model, resolved under the skill fold
     ["sub/./../sub/y.py", { chemin: "{S}/sub/y.py" }],
     ["x.py/", { chemin: "{S}/x.py" }],
     ["missing/tail.py", { chemin: "{S}/missing/tail.py" }],
-    ["dedans/y.py", { chemin: "{S}/sub/y.py" }],
-    ["profond/../y.py", { chemin: "{S}/sub/y.py" }],
-    ["profond/../../x.py", { chemin: "{S}/x.py" }],
+    ["inside/y.py", { chemin: "{S}/sub/y.py" }],
+    ["deeplink/../y.py", { chemin: "{S}/sub/y.py" }],
+    ["deeplink/../../x.py", { chemin: "{S}/x.py" }],
     ["../x", OUTSIDE],
-    ["dehors/secret", OUTSIDE],
-    ["dedans/../../outside/secret", OUTSIDE],
+    ["escape/secret", OUTSIDE],
+    ["inside/../../outside/secret", OUTSIDE],
     ["", REQUIRED],
     ["   ", REQUIRED],
     ["a\0b", REQUIRED],
@@ -86,10 +86,8 @@ describe("fichierSousSkill: a path from the model, resolved under the skill fold
   });
 
   it("the skill folder itself through a link; a lone surrogate; a path beyond PATH_MAX", () => {
-    expect(withoutS(fichierSousSkill(path.join(T, "lienskill"), "x.py"))).toEqual({ chemin: "{S}/x.py" });
-    expect(fichierSousSkill(S, "a\ud800b")).toEqual({
-      erreur: `'utf-8' codec can't encode character '\\ud800' in position ${Array.from(S).length + 2}: surrogates not allowed`,
-    });
+    expect(withoutS(fichierSousSkill(path.join(T, "skilllink"), "x.py"))).toEqual({ chemin: "{S}/x.py" });
+    expect(fichierSousSkill(S, "a\ud800b")).toEqual({ erreur: "path contains a lone surrogate" });
     expect(fichierSousSkill(S, "a".repeat(5000))).toEqual({ tropLong: `${S}/${"a".repeat(5000)}` });
   });
 });
@@ -99,8 +97,8 @@ describe("estSous: physical path under the physical base", () => {
     ["{S}/sub/y.py", "{S}", true],
     ["{S}", "{S}", true],
     ["{S}/absent/x", "{S}", true],
-    ["{T}/lienskill/x.py", "{S}", true],
-    ["{S}/dehors/secret", "{S}", false],
+    ["{T}/skilllink/x.py", "{S}", true],
+    ["{S}/escape/secret", "{S}", false],
     ["{T}/skillx/y", "{T}/skill", false],
     ["{S}/a\0", "{S}", false],
   ];
@@ -109,11 +107,11 @@ describe("estSous: physical path under the physical base", () => {
   });
 });
 
-describe("rglobTrie: every entry, links listed but never walked, sorted part by part", () => {
+describe("rglobTrie: every entry, links listed but never walked, sorted part by part, under the root as written", () => {
   const listed = [
-    "{S}/dedans",
-    "{S}/dehors",
-    "{S}/profond",
+    "{S}/deeplink",
+    "{S}/escape",
+    "{S}/inside",
     "{S}/sub",
     "{S}/sub/deep",
     "{S}/sub/y.py",
@@ -121,18 +119,18 @@ describe("rglobTrie: every entry, links listed but never walked, sorted part by 
   ];
   it.each([
     ["{S}", listed],
-    ["{S}/./", listed],
+    ["{S}/./", listed.map((p) => p.replace("{S}", "{S}/./"))],
   ])("root %j", async (root, expected) => {
     expect(withoutS(await rglobTrie(withS(root), () => true))).toEqual(expected);
   });
 });
 
-describe("library roots and the write lock from the environment", () => {
+describe("library roots and the write lock from the environment, as written", () => {
   const rows: [string | undefined, string][] = [
     [undefined, "<repo>/user_db/global_skills"],
     [" /srv/x ", "/srv/x"],
-    ["/srv//x/./", "/srv/x"],
-    ["rel//x", "rel/x"],
+    ["/srv//x/./", "/srv//x/./"],
+    ["rel//x", "rel//x"],
     ["/a/../b", "/a/../b"],
   ];
   it.each(rows)("APP_SKILLS_DIR %j → %j", (value, expected) => {
@@ -145,15 +143,15 @@ describe("library roots and the write lock from the environment", () => {
     vi.stubEnv("APP_SHIPPED_SKILLS_DIR", undefined);
     expect(shippedSkillsRoot()).toBe(`${racineDepot()}/apps/core/skills`);
     vi.stubEnv("APP_SHIPPED_SKILLS_DIR", " /s//h/./ ");
-    expect(shippedSkillsRoot()).toBe("/s/h");
+    expect(shippedSkillsRoot()).toBe("/s//h/./");
   });
 
   it("write lock: SKILLS_LOCK_PATH, else <global library>/.skills_write.lock", () => {
     vi.stubEnv("SKILLS_LOCK_PATH", undefined);
     expect(cheminVerrouSkills(() => "/r/g")).toBe("/r/g/.skills_write.lock");
-    expect(cheminVerrouSkills(() => "/r//g/")).toBe("/r/g/.skills_write.lock");
+    expect(cheminVerrouSkills(() => "/r//g/")).toBe("/r//g//.skills_write.lock");
     vi.stubEnv("SKILLS_LOCK_PATH", " /l//k/ ");
-    expect(cheminVerrouSkills(() => "/r/g")).toBe("/l/k");
+    expect(cheminVerrouSkills(() => "/r/g")).toBe("/l//k/");
   });
 });
 

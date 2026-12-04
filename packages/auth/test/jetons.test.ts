@@ -326,4 +326,26 @@ describe.each(MOTEURS)("cycle de vie (%s)", (moteur) => {
     expect(await revoquerTousAcces(dep, bob)).toEqual({ tokens: 1, oauth: 0 });
     expect(avis).toEqual([`[tokens] révocation OAuth du compte ${bob} impossible : oauth indisponible`]);
   });
+
+  it("an OAuth revocation that throws: tool tokens deleted first, a warning, then a summary counting 0 applications", async () => {
+    await creerJeton(dep, alice, "tools", "", ["git"]);
+    const seen: string[] = [];
+    dep.revoquerOauth = async () => {
+      seen.push(`tool tokens left: ${(await listerJetons(t.base, alice, true)).length}`);
+      throw new Error("oauth store unavailable");
+    };
+    dep.avertir = (m, e) => seen.push(`warn ${m}: ${e instanceof Error ? e.message : String(e)}`);
+    dep.informer = (m) => seen.push(`info ${m}`);
+    expect(await revoquerTousAcces(dep, alice)).toEqual({ tokens: 1, oauth: 0 });
+    expect(seen).toEqual([
+      "tool tokens left: 0",
+      `warn [tokens] révocation OAuth du compte ${alice} impossible: oauth store unavailable`,
+      `info [tokens] compte ${alice} : 1 jeton(s) et 0 application(s) révoqués`,
+    ]);
+  });
+
+  it("an OAuth revocation that throws without a warning port: fulfilled with oauth 0", async () => {
+    dep.revoquerOauth = () => Promise.reject(new Error("oauth store unavailable"));
+    expect(await revoquerTousAcces(dep, bob)).toEqual({ tokens: 0, oauth: 0 });
+  });
 });

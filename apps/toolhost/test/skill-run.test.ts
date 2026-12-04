@@ -213,6 +213,45 @@ describe("skills du compte : magasin, miroir, isolation", () => {
     ]);
   });
 
+  it("a script that is a link loop is not found; nothing runs", async () => {
+    ecrire(path.join(base, "skills", "boucle", "SKILL.md"), MD("boucle"));
+    symlinkSync("run.py", path.join(base, "skills", "boucle", "run.py"));
+    const journal: unknown[] = [];
+    const r = await skillRunScript(
+      appel("boucle", "run.py"),
+      ctxTest({ username: "alice" }),
+      appuis(journal),
+    );
+    expect(r).toEqual({
+      ok: false,
+      error: "skill_script_not_found",
+      message: "script not found: run.py",
+      fix: "Use a path from `files` (skill_get) ending in .py/.sh/.js…",
+      next_action: null,
+      retryable: null,
+    });
+    expect(journal).toEqual([]);
+  });
+
+  it.skipIf(process.getuid?.() === 0)(
+    "a script in a folder this account cannot traverse: the system error, as text",
+    async () => {
+      const ferme = path.join(base, "skills", "ferme", "sub");
+      ecrire(path.join(base, "skills", "ferme", "SKILL.md"), MD("ferme"));
+      ecrire(path.join(ferme, "run.py"), "x");
+      chmodSync(ferme, 0o000);
+      try {
+        const journal: unknown[] = [];
+        await expect(
+          skillRunScript(appel("ferme", "sub/run.py"), ctxTest({ username: "alice" }), appuis(journal)),
+        ).rejects.toThrow(`[Errno 13] Permission denied: '${path.join(ferme, "run.py")}'`);
+        expect(journal).toEqual([]);
+      } finally {
+        chmodSync(ferme, 0o755);
+      }
+    },
+  );
+
   it("exécution en panne : relevé fermé, enveloppe réessayable sans fichiers notés", async () => {
     ecrire(path.join(base, "user_skills", "alice", "p", "SKILL.md"), MD("p"));
     ecrire(path.join(base, "user_skills", "alice", "p", "run.py"), "x");

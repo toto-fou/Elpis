@@ -10,12 +10,7 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 import { RAPPEL_ABSENT } from "../src/files/commun";
 import { arreterPerimesAuDemarrage, BALAYAGES, boucleBalayage } from "../src/files/entretien";
 import { quotaMb } from "../src/files/quota";
-import {
-  arreterFilsCalcul,
-  avecFilCalcul,
-  DelaiCalcul,
-  SessionCalcul,
-} from "../src/files/calcul-execution";
+import { arreterFilsCalcul, avecFilCalcul, DelaiCalcul, SessionCalcul } from "../src/files/calcul-execution";
 
 const CATASTROPHE = { query: "(a+)+$", replacement: "x", regex: true, caseSensitive: true };
 const SIMPLE = { query: "a", replacement: "b", regex: false, caseSensitive: true };

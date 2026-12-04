@@ -5,11 +5,7 @@ import { useTemplateRef } from "vue";
 
 import { suivreLigneActive } from "../../../features/chat/composer/ligne-active";
 
-import {
-  mentionDirOf,
-  mentionFilenameOf,
-  mentionIconClass,
-} from "../../../features/chat/composer/composeur";
+import { mentionDirOf, mentionFilenameOf, mentionIconClass } from "../../../features/chat/composer/composeur";
 import type { FichierMention } from "../../../features/chat/composer/composeur";
 import TransitionMenu from "../../common/TransitionMenu.vue";
 

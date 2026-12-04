@@ -698,6 +698,9 @@ describe("gates a stored chat and the posted servers open", () => {
   let dir = "";
   let restore: () => void;
   beforeAll(async () => {
+    // The system text carries today's date: a fixed day keeps its length stable.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 10, 29, 12));
     // The skills block of the system text lists the shipped library: these rows read the real one.
     vi.stubEnv("APP_SHIPPED_SKILLS_DIR", join(import.meta.dirname, "..", "..", "skills"));
     dir = mkdtempSync(join(tmpdir(), "elpis-gates-char-"));
@@ -722,6 +725,7 @@ describe("gates a stored chat and the posted servers open", () => {
     );
   });
   afterAll(async () => {
+    vi.useRealTimers();
     vi.unstubAllEnvs();
     restore();
     invalidateCache(t.base);

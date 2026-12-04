@@ -338,7 +338,11 @@ describe.skipIf(!PYTHON)("socket piégé, faux agent, relance", () => {
     await new Promise<void>((fin) => faux.listen(bac.socket, fin));
     serveurs.push(faux);
     surchargerVersionAttendue("autre");
-    await new AgentClient(bac).stat(["x"]).catch(() => undefined);
+    // The fake old agent answers every request with a bare `{ ok: true }`: only the side effects of the call matter.
+    await new AgentClient(bac).stat(["x"]).then(
+      () => undefined,
+      (e: unknown) => expect(e).toBeInstanceOf(Error),
+    );
     expect(bac.demarrages).toBe(0);
     expect(requetes.filter((r) => r === "POST /v1/shutdown")).toHaveLength(1);
   }, 30_000);
@@ -356,7 +360,10 @@ describe.skipIf(!PYTHON)("socket piégé, faux agent, relance", () => {
         () => s.destroy(),
       );
     });
-    await Promise.race([sortie, new Promise((_, rej) => setTimeout(() => rej(new Error("agent encore en vie")), 10_000))]);
+    await Promise.race([
+      sortie,
+      new Promise((_, rej) => setTimeout(() => rej(new Error("agent encore en vie")), 10_000)),
+    ]);
   }, 30_000);
 
   it("agent mort (socket orphelin) : relancé", async () => {

@@ -236,7 +236,10 @@ describe.each(MOTEURS)("livraison rejouée contre le Python (%s)", (moteur) => {
           /event '([^']*)' hors filtre/u,
           'event \\"$1\\" hors filtre',
         );
-        expect({ statut: r.statusCode, corps: r.body }, etiquette).toEqual({ ...attendu, corps: renderedBody });
+        expect({ statut: r.statusCode, corps: r.body }, etiquette).toEqual({
+          ...attendu,
+          corps: renderedBody,
+        });
       }
       expect(banc.lancements).toEqual(V.lancements);
       const livraisons = await banc.t.base.valeurs(

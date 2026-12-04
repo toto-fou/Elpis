@@ -11,7 +11,8 @@ export const nonEmptyText = (v: unknown): v is string => typeof v === "string" &
 export const nonEmptyList = (v: unknown): v is unknown[] => Array.isArray(v) && v.length > 0;
 
 /** A finite number a field holds; any other value holds none. */
-export const finiteNumber = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
+export const finiteNumber = (v: unknown): number | null =>
+  typeof v === "number" && Number.isFinite(v) ? v : null;
 
 /** The integer part of the finite number a field holds; any other value holds none. */
 export function wholeNumber(v: unknown): number | null {

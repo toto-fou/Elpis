@@ -14,12 +14,7 @@ import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import {
-  brancherBoucle,
-  fileDuProcess,
-  todosDuProcess,
-  visionDuProcess,
-} from "../../src/loop/branchements";
+import { brancherBoucle, fileDuProcess, todosDuProcess, visionDuProcess } from "../../src/loop/branchements";
 import {
   fileLlm,
   installerFileLlm,

@@ -17,8 +17,8 @@ import type { BigIntStats } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { bestEffort, estDossierPy, estFichierPy, existePy } from "@elpis/common";
-import { config, configFile, pyJoin, realpathPy, safeSandboxName } from "@elpis/config";
+import { bestEffort, realpathLenient } from "@elpis/common";
+import { config, configFile, safeSandboxName } from "@elpis/config";
 import type { Base } from "@elpis/db";
 import Database from "better-sqlite3";
 
@@ -26,7 +26,7 @@ import { logMetric } from "../loop/ports";
 import { root as racineImages } from "../images/magasin";
 import type { Journal } from "../journal";
 import { cibleActive } from "./bascule";
-import { errorLine, errorText, estErreurOs } from "./erreurs-os";
+import { errorLine, errorText, estErreurOs, statIfPresent } from "./erreurs-os";
 import {
   ErreurCheminBac,
   etatEcritureAudit,
@@ -148,15 +148,9 @@ export function dateZip(secondes: number): DateHeureZip {
   return comparerDates(brut, DATE_MAX) > 0 ? DATE_MAX : brut;
 }
 
-/** `st_mtime` de Python : secondes + nanosecondes × 1e-9 en double. */
-export function mtimePy(st: BigIntStats): number {
-  const s = st.mtimeNs / 1_000_000_000n - (st.mtimeNs < 0n && st.mtimeNs % 1_000_000_000n !== 0n ? 1n : 0n);
-  return Number(s) + Number(st.mtimeNs - s * 1_000_000_000n) * 1e-9;
-}
-
 /** `ZipInfo.from_file` strict : date avant 1980 (ValueError) ou hors de portée refusée, comme `zf.write`. */
 function dateStricte(st: BigIntStats): DateHeureZip {
-  const d = dateLocale(mtimePy(st));
+  const d = dateLocale(Number(st.mtimeNs) / 1e9);
   if (d === null) throw new BackupTimestampError();
   return d;
 }
@@ -309,7 +303,7 @@ async function construire(
         if ((e as { code?: unknown }).code === "ELOOP")
           consigner(
             abs,
-            existePy(abs) ? "lien symbolique, non suivi" : "fichier spécial ou lien mort",
+            statIfPresent(abs) === undefined ? "fichier spécial ou lien mort" : "lien symbolique, non suivi",
             false,
           );
         else signaler(abs, e);
@@ -329,7 +323,8 @@ async function construire(
       }
     } else {
       try {
-        st = estFichierPy(abs) ? statSync(abs, { bigint: true }) : null;
+        const found = statIfPresent(abs);
+        st = found?.isFile() ? found : null;
       } catch (e) {
         if (!estErreurOs(e)) throw e;
         signaler(abs, e);
@@ -374,8 +369,9 @@ async function construire(
     sauter: readonly string[] = [],
     sansLien = false,
   ): Promise<void> => {
-    if (!existePy(p)) return;
-    if (estFichierPy(p)) {
+    const found = statIfPresent(p);
+    if (found === undefined) return;
+    if (found.isFile()) {
       await ecrireFichier(p, `${arcroot}/${path.basename(p)}`);
       return;
     }
@@ -399,7 +395,7 @@ async function construire(
       if (sauter.length && top === p) dossiers = dossiers.filter((d) => !sauter.includes(d));
       for (const f of fichiers) {
         const abs = `${top}/${f}`;
-        if (exclus && exclus.has(realpathPy(abs))) continue;
+        if (exclus && exclus.has(realpathLenient(abs))) continue;
         await ecrireFichier(abs, `${arcroot}/${relatif(p, abs)}`, sansLien);
       }
       for (const d of dossiers.toReversed()) if (!estLien(`${top}/${d}`)) pile.push(`${top}/${d}`);
@@ -412,7 +408,7 @@ async function construire(
     await zip.ajouterFlux(
       {
         nom: arcname,
-        dateHeure: dateZip(mtimePy(st)),
+        dateHeure: dateZip(Number(st.mtimeNs) / 1e9),
         attributsExternes: Number(st.mode & 0xffffn) * 0x10000,
         forceZip64: Number(st.size) >= ZIP64_LIMIT,
       },
@@ -422,7 +418,7 @@ async function construire(
 
   /** `_add_sandboxes` : partie de l'hôte lue par descripteurs sans suivre de lien, /work de chaque compte par l'hôte d'outils. */
   const ajouterSandboxes = async (p: string, arcroot: string): Promise<void> => {
-    if (!estDossierPy(p)) return;
+    if (!statIfPresent(p)?.isDirectory()) return;
     const travaux: string[] = [];
     try {
       for (const d of parcourirSous(p)) {
@@ -446,7 +442,7 @@ async function construire(
             }
           } catch (e) {
             if (!estErreurOs(e) && !(e instanceof ErreurCheminBac)) throw e;
-            signaler(pyJoin(p, rel), e);
+            signaler(path.posix.join(p, rel), e);
           }
         }
       }
@@ -459,7 +455,7 @@ async function construire(
     for (const nom of travaux) {
       const uid = comptes.get(nom);
       if (uid === undefined) {
-        skipped.push(`${pyJoin(pyJoin(p, nom), WORK_SUBDIR)} — compte inconnu : /work non sauvegardé`);
+        skipped.push(`${path.posix.join(p, nom, WORK_SUBDIR)} — compte inconnu : /work non sauvegardé`);
       } else if (!(await travail.sauvegarder(uid, `${arcroot}/${nom}/${WORK_SUBDIR}`, zip, skipped))) {
         travauxManques.push(nom);
       }
@@ -492,7 +488,7 @@ async function construire(
           rmSync(snapdir, { recursive: true, force: true });
           temporaires.delete(snapdir);
         }
-      } else if (existePy(dbFile)) {
+      } else if (statIfPresent(dbFile) !== undefined) {
         const snap = creerTemporaire(tmpdir(), ".db");
         for (const s of ["", ...DB_ANNEXES]) temporaires.add(snap + s);
         try {
@@ -509,20 +505,20 @@ async function construire(
           }
         }
       }
-      const userDb = pyJoin(config.PROJECT_ROOT, "user_db");
-      if (existePy(userDb)) {
-        const reel = realpathPy(dbFile);
+      const userDb = path.posix.join(config.PROJECT_ROOT, "user_db");
+      if (statIfPresent(userDb) !== undefined) {
+        const reel = realpathLenient(dbFile);
         const parent = path.dirname(reel);
         const exclus = new Set<string>(["", ...DB_ANNEXES].map((s) => reel + s));
-        const userDbReel = realpathPy(userDb);
-        for (const n of HOST_ONLY) exclus.add(pyJoin(userDbReel, n));
-        if (existePy(parent)) {
+        const userDbReel = realpathLenient(userDb);
+        for (const n of HOST_ONLY) exclus.add(path.posix.join(userDbReel, n));
+        if (statIfPresent(parent) !== undefined) {
           const voisins =
             bestEffort("[backup] list sibling folders", () => readdirSync(parent), estErreurOs) ?? [];
           const nom = path.basename(reel);
           for (const v of voisins)
             if (v.startsWith(`${nom}.bak-`) || v.startsWith(`${nom}.new-`))
-              exclus.add(realpathPy(pyJoin(parent, v)));
+              exclus.add(realpathLenient(path.posix.join(parent, v)));
         }
         // user_db/ est écrit par les services : un lien vers un fichier n'y est jamais suivi (il ferait entrer dans l'archive un fichier hors de user_db).
         critiques.push(userDb);
@@ -533,13 +529,14 @@ async function construire(
         bestEffort(
           "[backup] resolve images folder",
           () => {
-            const r = realpathPy(images);
-            const u = realpathPy(userDb);
+            const r = realpathLenient(images);
+            const u = realpathLenient(userDb);
             return r === u || r.startsWith(`${u}/`);
           },
           estErreurOs,
         ) ?? false;
-      if (estDossierPy(images) && !dansUserDb) await ajouterChemin(images, "generated_images");
+      if (statIfPresent(images)?.isDirectory() && !dansUserDb)
+        await ajouterChemin(images, "generated_images");
     }
     if (scope === "full" || scope === "sandboxes") await ajouterSandboxes(config.SANDBOX_DIR, "sandboxes");
     if (scope === "full" || scope === "mcp")
@@ -552,7 +549,7 @@ async function construire(
         const dossierAudit = etatEcritureAudit().dossier;
         try {
           critiques.push(dossierAudit);
-          if (existePy(dossierAudit)) readdirSync(dossierAudit);
+          if (statIfPresent(dossierAudit) !== undefined) readdirSync(dossierAudit);
           await ajouterChemin(dossierAudit, "audit");
         } catch (e) {
           signaler(`${dossierAudit} (journal de sécurité)`, e);

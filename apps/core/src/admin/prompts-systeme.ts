@@ -1,28 +1,29 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/admin/prompts-systeme.ts — system prompts seen and edited by the console: category checked and confined to the shipped folder, the version in force read, atomic write to the console versions folder (`user_db/systems`), back to the shipped text. */
 import { randomInt } from "node:crypto";
-import { lstatSync, mkdirSync, statSync } from "node:fs";
+import { lstatSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { chmod, open, rename, unlink } from "node:fs/promises";
 import type { FileHandle } from "node:fs/promises";
+import path from "node:path";
 
 import {
   bestEffort,
   encodeUtf8Strict,
   HttpError,
   isErrno,
-  lireTextePy,
   messageErreurOs,
-  stMtimePy,
+  realpathLenient,
   warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { pyJoin, pyParent, realpathPy } from "@elpis/config";
 
 import { dossierPromptsSysteme, listKnownCategories, promptOverridesDir } from "../prompts/systeme";
 
 const CATEGORY_RE = /^[a-zA-Z0-9_-]+$/u;
 export const MAX_FILE_BYTES = 50_000;
 const LETTRES_TEMPORAIRES = "abcdefghijklmnopqrstuvwxyz0123456789_";
+/** Prompt files are strict UTF-8; a leading BOM is kept as a character of the text. */
+const STRICT_UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
 /** Erreur du système de fichiers (OSError de Python), à distinguer d'une erreur de décodage. */
 export function estErreurOs(e: unknown): boolean {
@@ -49,8 +50,8 @@ export function resoudreCategorie(categorie: string, avecGabarit = false): strin
   if (categorie.startsWith("_") && !avecGabarit) throw new HttpError(404, "reserved name");
   const dossier = dossierPromptsSysteme();
   if (!estDossier(dossier)) throw new HttpError(500, `SYSTEM_P directory missing: ${dossier}`);
-  const p = realpathPy(pyJoin(dossier, `${categorie}.md`));
-  if (!estSousRacine(p, realpathPy(dossier))) throw new HttpError(400, "path escapes systems/");
+  const p = realpathLenient(path.posix.join(dossier, `${categorie}.md`));
+  if (!estSousRacine(p, realpathLenient(dossier))) throw new HttpError(400, "path escapes systems/");
   return p;
 }
 
@@ -67,7 +68,7 @@ function isRegularFileOrAbsent(p: string): boolean {
 
 /** Path of the console version of a shipped prompt file: same name in the override folder. */
 export function overridePath(shipped: string): string {
-  return pyJoin(promptOverridesDir(), shipped.slice(shipped.lastIndexOf("/") + 1));
+  return path.posix.join(promptOverridesDir(), shipped.slice(shipped.lastIndexOf("/") + 1));
 }
 
 /** Console version of a shipped prompt file, `null` when there is none. */
@@ -93,7 +94,7 @@ export async function listerPromptsSysteme(): Promise<Dict> {
   const dossier = dossierPromptsSysteme();
   const items: Dict[] = [];
   for (const cat of await listKnownCategories()) {
-    const shipped = pyJoin(dossier, `${cat}.md`);
+    const shipped = path.posix.join(dossier, `${cat}.md`);
     let override: string | null = null;
     try {
       override = overrideOf(shipped);
@@ -101,7 +102,7 @@ export async function listerPromptsSysteme(): Promise<Dict> {
       items.push({
         category: cat,
         size_chars: Number(st.size),
-        mtime: Math.trunc(stMtimePy(st.mtimeNs)),
+        mtime: Math.trunc(Number(st.mtimeNs) / 1e9),
         exists: true,
         modified: override !== null,
       });
@@ -110,31 +111,32 @@ export async function listerPromptsSysteme(): Promise<Dict> {
       items.push({ category: cat, size_chars: 0, mtime: 0, exists: false, modified: override !== null });
     }
   }
-  return { directory: dossier, items, template_exists: estFichier(pyJoin(dossier, "_TEMPLATE.md")) };
+  return { directory: dossier, items, template_exists: estFichier(path.posix.join(dossier, "_TEMPLATE.md")) };
 }
 
-/** `read_text(encoding="utf-8")` : 500 « read failed » pour une erreur d'E/S, un UTF-8 invalide remonte (500 aussi). */
+/** Text of a prompt file for the console editor, which shows and counts `\r\n` and `\r` as `\n`: 500 « read failed » for an I/O error; invalid UTF-8 propagates (500 too). */
 export function lirePrompt(chemin: string, categorie: string): Dict {
-  let texte: string;
+  let bytes: Buffer;
   try {
-    texte = lireTextePy(chemin);
+    bytes = readFileSync(chemin);
   } catch (e) {
     if (estErreurOs(e)) throw new HttpError(500, `read failed: ${messageErreurOs(e, chemin)}`);
     throw e;
   }
+  const texte = STRICT_UTF8.decode(bytes).replace(/\r\n?/gu, "\n");
   return { category: categorie, content: texte, size_chars: texte.length };
 }
 
 /** `tempfile.mkstemp(dir, prefix=".<nom>.", suffix=".tmp")` : fichier temporaire unique créé en exclusivité (0600). */
 async function temporaire(cible: string): Promise<{ fichier: FileHandle; chemin: string }> {
-  const dossier = pyParent(cible);
+  const dossier = path.posix.dirname(cible);
   const nom = cible.slice(cible.lastIndexOf("/") + 1);
   for (;;) {
     const lettres = Array.from(
       { length: 8 },
       () => LETTRES_TEMPORAIRES[randomInt(LETTRES_TEMPORAIRES.length)],
     ).join("");
-    const chemin = pyJoin(dossier, `.${nom}.${lettres}.tmp`);
+    const chemin = path.posix.join(dossier, `.${nom}.${lettres}.tmp`);
     try {
       return { fichier: await open(chemin, "wx", 0o600), chemin };
     } catch (e) {
@@ -152,7 +154,7 @@ function echecEcriture(e: unknown, chemin: string, cible?: string): never {
 
 /** `_write` hors de la boucle d'événements : cible confinée au dossier (revérifiée), temporaire unique, fsync (échec ignoré), droits 0644, remplacement atomique ; temporaire retiré en cas d'échec. */
 export async function ecrirePrompt(cible: string, contenu: string): Promise<void> {
-  if (pyParent(cible) !== overrideFolder()) throw new HttpError(400, "path escapes systems/");
+  if (path.posix.dirname(cible) !== overrideFolder()) throw new HttpError(400, "path escapes systems/");
   isRegularFileOrAbsent(cible);
   const octets = encodeUtf8Strict(contenu);
   const { fichier, chemin } = await temporaire(cible);

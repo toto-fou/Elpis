@@ -10,6 +10,7 @@ import {
   fchmodSync,
   fchownSync,
   lstatSync,
+  mkdirSync,
   mkdtempSync,
   openSync,
   readFileSync,
@@ -43,7 +44,6 @@ import {
   lireConfigDisque,
   configFile,
   configFileOf,
-  pyJoin,
   readJsonFile,
   sousVerrouConfigJson,
   writeConfigJson,
@@ -58,7 +58,6 @@ import { lireConfigPourEcrire } from "../admin/aides";
 import { errorText, estErreurOs } from "./erreurs-os";
 import { readLastSend } from "./last-send-schema";
 import type { LastSend } from "./last-send-schema";
-import { mkdirParentsPy } from "./restauration";
 import { backupIncomplete, creerTemporaire, estPortee, makeBackupZip, SCOPES } from "./sauvegarde";
 
 export const CONNECTORS = ["sftp", "mounted", "rsync"] as const;
@@ -78,28 +77,28 @@ export function reglerSauvegardeDistantePourTests(o: { horloge?: (() => number) 
 }
 
 function userDb(): string {
-  return pyJoin(config.PROJECT_ROOT, "user_db");
+  return path.posix.join(config.PROJECT_ROOT, "user_db");
 }
 
 export function defaultKeyPath(): string {
-  return pyJoin(userDb(), ".backup_ssh_key");
+  return path.posix.join(userDb(), ".backup_ssh_key");
 }
 
 export function defaultKnownHosts(): string {
-  return pyJoin(userDb(), ".backup_known_hosts");
+  return path.posix.join(userDb(), ".backup_known_hosts");
 }
 
 export function rsyncPasswordPath(): string {
-  return pyJoin(userDb(), ".backup_rsync_password");
+  return path.posix.join(userDb(), ".backup_rsync_password");
 }
 
 export function sendLockPath(): string {
-  return pyJoin(userDb(), ".backup_send.lock");
+  return path.posix.join(userDb(), ".backup_send.lock");
 }
 
 /** Dernier envoi, écrit par main (envoi planifié) comme par la console (envoi manuel) : hors de config.json, que la console seule écrit quand chaque service a son compte. */
 export function lastSendPath(): string {
-  return pyJoin(userDb(), ".backup_last_send.json");
+  return path.posix.join(userDb(), ".backup_last_send.json");
 }
 
 /** `backup.remote` brut de config.json relu sur disque (`{}` s'il manque). */
@@ -353,7 +352,7 @@ function assurerKnownHosts(cfg: RemoteConfig): void {
 /** `store_ssh_key` : clé privée en fichier secret (`ecrireSecretSauvegarde`) ; rend son chemin. */
 export function storeSshKey(contenu: string, keyPath?: string): string {
   const chemin = keyPath || currentRemoteConfig().key_path;
-  mkdirParentsPy(path.dirname(chemin));
+  mkdirSync(path.dirname(chemin), { recursive: true });
   const corps = encoderTexte(contenu.endsWith("\n") ? contenu : `${contenu}\n`);
   ecrireSecretSauvegarde(chemin, corps);
   return chemin;
@@ -372,7 +371,7 @@ export function storeRsyncPassword(motDePasse: string): boolean {
   }
   if (motDePasse.includes("\n") || motDePasse.includes("\r"))
     throw new BackupSecretError("Le mot de passe ne peut pas contenir de saut de ligne");
-  mkdirParentsPy(path.dirname(chemin));
+  mkdirSync(path.dirname(chemin), { recursive: true });
   ecrireSecretSauvegarde(chemin, encoderTexte(`${motDePasse}\n`));
   return true;
 }
@@ -685,7 +684,7 @@ export async function runSend(base: Base, scope: unknown, options: OptionsEnvoi 
   const verrou = new VerrouFichier(sendLockPath(), { battement: true });
   let pris: boolean;
   try {
-    mkdirParentsPy(path.dirname(sendLockPath()));
+    mkdirSync(path.dirname(sendLockPath()), { recursive: true });
     pris = await verrou.essayer();
   } catch (e) {
     if (!estErreurOs(e)) throw e;

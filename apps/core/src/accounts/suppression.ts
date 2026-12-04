@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/accounts/suppression.ts — suppression complète d'un compte et de ce qui lui appartient en base (users.delete_user_full). */
+import path from "node:path";
+
 import { nomCanonique, supprimerJetonsCompte, supprimerOauthCompte } from "@elpis/auth";
-import { groupeDonnees, pyJoin } from "@elpis/common";
+import { groupeDonnees } from "@elpis/common";
 import { config, safeSandboxName } from "@elpis/config";
 import { estTableAbsente } from "@elpis/db";
 import type { Base, Executeur } from "@elpis/db";
@@ -49,13 +51,15 @@ export function bacDuNomMisDeCote(base: Base, uid: number, nom: string): Promise
 /** Magasins rangés par nom de compte (skills perso et, en compte unique, leur miroir hors /work ; mémoire, cache des graphiques) : purgés, sinon un compte recréé sous ce nom en hériterait. */
 async function purgerDossiersDuNom(nom: string): Promise<void> {
   const sur = safeSandboxName(nom);
-  const bac = pyJoin(config.SANDBOX_DIR, sur);
-  const memoire = pyJoin(config.MEMORY_DIR, sur);
+  const bac = path.posix.join(config.SANDBOX_DIR, sur);
+  const memoire = path.posix.join(config.MEMORY_DIR, sur);
   const entrees = [
-    pyJoin(config.USER_SKILLS_DIR, sur),
-    ...(groupeDonnees() === null ? [pyJoin(bac, "skills"), pyJoin(bac, ".skills-mirror.tmp")] : []),
-    pyJoin(memoire, MEMORY_SUBDIR),
-    pyJoin(memoire, LEGACY_MEMORY_SUBDIR),
+    path.posix.join(config.USER_SKILLS_DIR, sur),
+    ...(groupeDonnees() === null
+      ? [path.posix.join(bac, "skills"), path.posix.join(bac, ".skills-mirror.tmp")]
+      : []),
+    path.posix.join(memoire, MEMORY_SUBDIR),
+    path.posix.join(memoire, LEGACY_MEMORY_SUBDIR),
   ];
   for (const entree of entrees) {
     try {

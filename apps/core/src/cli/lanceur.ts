@@ -2,7 +2,9 @@
 /** apps/core/src/cli/lanceur.ts — réglages que `./elpis` lisait par des scripts Python intégrés (écoute, HTTPS, PostgreSQL local, sauvegarde par SSH, unité de la base, dossiers d'écriture hors du dépôt, chemins de config.json) : config.json et environnement, sans charger la configuration de l'app. */
 import { readFileSync } from "node:fs";
 
-import { bestEffort, estDict, existePy, isErrno, parseJsonNonFinite, strPy, veritePy } from "@elpis/common";
+import { bestEffort, estDict, isErrno, parseJsonNonFinite, strPy, veritePy } from "@elpis/common";
+
+import { statIfPresent } from "../ops/erreurs-os";
 
 export const QUESTIONS = [
   "ecoute",
@@ -33,6 +35,11 @@ function lireConfig<T>(label: string, f: () => T): T | undefined {
   return bestEffort(label, f, (e) => isErrno(e, "ENOENT"));
 }
 
+/** Whether an entry is at `p`: a dead or looping link counts as none, so a broken config.json still gets an answer. */
+function entryExists(p: string): boolean {
+  return statIfPresent(p) !== undefined;
+}
+
 function cheminConfig(env: NodeJS.ProcessEnv): string {
   return env["APP_CONFIG_PATH"] || "config.json";
 }
@@ -56,7 +63,7 @@ function ou(v: unknown, defaut: unknown): unknown {
 
 /** `_bind_default` : HTTPS → loopback ; `security.listen` « lan » → 0.0.0.0, autre → loopback ; clé absente → 0.0.0.0 ; illisible → loopback. */
 export function ecoute(s: SourcesLanceur): string {
-  if (!(s.existe ?? existePy)(cheminConfig(s.env))) return "127.0.0.1";
+  if (!(s.existe ?? entryExists)(cheminConfig(s.env))) return "127.0.0.1";
   return (
     lireConfig("[launcher] read listen setting", () => {
       const sec = ou(get(charger(s.env), "security"), {});
@@ -111,7 +118,7 @@ export function sauvegardeSsh(s: SourcesLanceur): boolean {
 /** `_db_local_unit` : unité systemd du serveur de base de cette machine, `""` sinon. */
 export function uniteBase(s: SourcesLanceur): string {
   const moteur = baseLocale(s);
-  const existe = s.existe ?? existePy;
+  const existe = s.existe ?? entryExists;
   for (const unite of moteur ? (UNITES[moteur] ?? []) : [])
     if (DOSSIERS_UNITES.some((d) => existe(d + unite))) return unite;
   return "";
@@ -128,7 +135,7 @@ function texteConfig(conf: unknown, ...cles: string[]): string {
 export function ecritures(s: SourcesLanceur): string {
   const conf: unknown =
     lireConfig("[launcher] read config.json", () =>
-      (s.existe ?? existePy)(cheminConfig(s.env)) ? charger(s.env) : {},
+      (s.existe ?? entryExists)(cheminConfig(s.env)) ? charger(s.env) : {},
     ) ?? {};
   const montee = texteConfig(conf, "backup", "remote", "connector") === "mounted";
   const lignes: [string, string][] = [
@@ -162,7 +169,7 @@ const CHEMINS_CONFIG: readonly (readonly string[])[] = [
 export function chemins(s: SourcesLanceur): string {
   const conf: unknown =
     lireConfig("[launcher] read config.json", () =>
-      (s.existe ?? existePy)(cheminConfig(s.env)) ? charger(s.env) : {},
+      (s.existe ?? entryExists)(cheminConfig(s.env)) ? charger(s.env) : {},
     ) ?? {};
   const lignes: [string, string][] = CHEMINS_CONFIG.map((cles) => [
     cles.join("."),

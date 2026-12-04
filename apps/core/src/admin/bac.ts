@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/admin/bac.ts — bac à sable vu de la console : dossier d'un compte, occupation (`sandbox_usage_bytes`), suppression et port du pilote du bac. */
 import { rename } from "node:fs/promises";
+import path from "node:path";
 
-import { bestEffort } from "@elpis/common";
+import { bestEffort, realpathLenient } from "@elpis/common";
 import {
   messageSuppression,
   mettreBacDeCote,
@@ -11,7 +12,7 @@ import {
   supprimerBacMisDeCote,
   WORK_SUBDIR,
 } from "@elpis/sandbox/shared";
-import { config, pyJoin, pyPath, realpathPy, safeSandboxName } from "@elpis/config";
+import { config, safeSandboxName } from "@elpis/config";
 import { supprimerEntreeSous } from "@elpis/security";
 
 import { journal } from "../journal";
@@ -61,8 +62,8 @@ export interface PortBac {
 
 /** `P/work` sans création ni migration de l'ancienne disposition à plat (faites par l'hôte d'outils au premier accès). */
 export function travailBac(username: string | null, uid: number): string {
-  return pyJoin(
-    realpathPy(pyJoin(config.SANDBOX_DIR, safeSandboxName(username || `user_${uid}`))),
+  return path.posix.join(
+    realpathLenient(path.posix.join(config.SANDBOX_DIR, safeSandboxName(username || `user_${uid}`))),
     WORK_SUBDIR,
   );
 }
@@ -91,10 +92,10 @@ async function renommerSiPresent(de: string, vers: string): Promise<boolean> {
 
 /** Mémoire du compte (`<MEMORY_DIR>/<compte>`) et son nom mis de côté sous l'horodatage ; `null` quand elle vit dans le dossier des bacs, où elle suit `P`. */
 function memoireMiseDeCote(uid: number, username: string, horodatage: number): [string, string] | null {
-  if (pyPath(config.MEMORY_DIR) === pyPath(config.SANDBOX_DIR)) return null;
+  if (config.MEMORY_DIR === config.SANDBOX_DIR) return null;
   return [
-    pyJoin(config.MEMORY_DIR, safeUsername(username)),
-    pyJoin(config.MEMORY_DIR, nomMisDeCote(uid, horodatage)),
+    path.posix.join(config.MEMORY_DIR, safeUsername(username)),
+    path.posix.join(config.MEMORY_DIR, nomMisDeCote(uid, horodatage)),
   ];
 }
 
@@ -104,11 +105,11 @@ export async function mettreBacDeCoteDuCompte(
   username: string,
   port?: PortBac,
 ): Promise<BacMisDeCote> {
-  const racine = realpathPy(config.SANDBOX_DIR);
+  const racine = realpathLenient(config.SANDBOX_DIR);
   const nomSur = safeSandboxName(username);
   const horodatage = Date.now();
   const memoire = memoireMiseDeCote(uid, username, horodatage);
-  await port?.retirerConteneur(uid, username, pyJoin(pyJoin(racine, nomSur), WORK_SUBDIR));
+  await port?.retirerConteneur(uid, username, path.posix.join(racine, nomSur, WORK_SUBDIR));
   const hote = (await port?.hoteDistantDuCompte?.(uid)) ?? null;
   const ici = (await port?.hoteIci?.()) ?? null;
   const remettreIci = async (): Promise<void> => {

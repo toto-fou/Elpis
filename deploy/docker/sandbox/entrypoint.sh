@@ -160,7 +160,7 @@ mkdir -p /work/.python-user /work/.local/bin /work/.npm-global || log "mkdir des
 # Best-effort chown : si /work contient des centaines de Mo le -R peut
 # prendre quelques secondes — c'est OK, c'est au boot du container et
 # c'est amorti par le `sleep infinity`.
-chown -R 10001:10001 /work || log "chown de /work en échec : droits à vérifier."
+chown -R 10001:10001 /work 2>/dev/null || log "chown de /work incomplet : des fichiers hérités gardent leur propriétaire."  # one line, not one per file
 chmod 0755 /work || log "chmod de /work en échec."
 
 # Umask des shells lancés via `docker exec` (sh -l, bash interactif).

@@ -292,7 +292,7 @@ verifier_core() {
         BIND="127.0.0.1:$port" "$node" "$core/main.mjs" > "$inst/core.log" 2>&1 &
     pid=$!
     for _ in $(seq 1 120); do
-        if curl --noproxy '*' -fsS -m 2 -o /dev/null "http://127.0.0.1:$port/api/health"; then sain=1; break; fi  # not up yet: retry
+        if curl --noproxy '*' -fsS -m 2 -o /dev/null "http://127.0.0.1:$port/api/health" 2>/dev/null; then sain=1; break; fi  # refused while starting: retried
         kill -0 "$pid" 2>/dev/null || break  # server died: stop waiting
         sleep 0.5
     done
@@ -320,7 +320,7 @@ verifier_hote() {
         LOCAL_MCP_HOST=127.0.0.1 LOCAL_MCP_PORT="$port" "$node" "$hote/main.mjs" > "$inst/hote.log" 2>&1 &
     pid=$!
     for _ in $(seq 1 120); do
-        if curl --noproxy '*' -fsS -m 2 -o /dev/null "http://127.0.0.1:$port/health"; then sain=1; break; fi  # not up yet: retry
+        if curl --noproxy '*' -fsS -m 2 -o /dev/null "http://127.0.0.1:$port/health" 2>/dev/null; then sain=1; break; fi  # refused while starting: retried
         kill -0 "$pid" 2>/dev/null || break  # server died: stop waiting
         sleep 0.5
     done

@@ -1,9 +1,18 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/skills/routes.ts — bibliothèque de skills (mémoire procédurale) : lecture, création, édition, suppression, promotion, import .zip ou dossier, export (shared_infra/chat/routes_skills.py). */
-import { open, readFile, stat } from "node:fs/promises";
+import { statSync } from "node:fs";
+import { open, readFile } from "node:fs/promises";
+import path from "node:path";
 
 import { ligneUtilisateur } from "@elpis/auth";
-import { dateHeureLocale, ecrireZip, HttpError, messageErreurOs, trimChars } from "@elpis/common";
+import {
+  dateHeureLocale,
+  ecrireZip,
+  HttpError,
+  messageErreurOs,
+  realpathLenient,
+  trimChars,
+} from "@elpis/common";
 import { schemaCorpsPromotionSkill, schemaCorpsSkill } from "@elpis/contracts";
 import type { SkillBody } from "@elpis/contracts";
 import type { Base } from "@elpis/db";
@@ -56,7 +65,7 @@ import {
 } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 import { getUsernameById } from "@elpis/auth";
-import { config, pyJoin, pyPath, realpathPy, safeSandboxName } from "@elpis/config";
+import { config, safeSandboxName } from "@elpis/config";
 import { installerComptesSkills } from "./ports";
 
 export interface DependancesSkills {
@@ -76,7 +85,6 @@ interface Champs {
 type Charge = { brut: true; rawMd: string; filename: string | null } | ({ brut: false } & Champs);
 
 const PLAFOND_LECTURE = 256 * 1024;
-const ERRNO_IGNORES = new Set(["ENOENT", "ENOTDIR", "EBADF", "ELOOP"]);
 const UTF8_REMPLACEMENT = new TextDecoder("utf-8", { ignoreBOM: true });
 
 const importForm = z.object({ file: receivedFile });
@@ -260,16 +268,6 @@ function zipDuDossier(fichiers: readonly (readonly [string, Buffer])[]): Buffer 
   );
 }
 
-/** `Path.is_file()` de Python 3.13 : faux si absent, une erreur d'E/S inattendue (nom trop long…) remonte. */
-async function estFichierPy(p: string): Promise<boolean> {
-  try {
-    return (await stat(p)).isFile();
-  } catch (e) {
-    if (ERRNO_IGNORES.has(String((e as { code?: unknown }).code ?? ""))) return false;
-    throw e;
-  }
-}
-
 /** `_read_text_capped` : au plus `plafond` octets, décodés en UTF-8 avec remplacement. */
 async function lirePlafonne(p: string, plafond = PLAFOND_LECTURE): Promise<string> {
   const fh = await open(p, "r");
@@ -294,9 +292,9 @@ function messageOs(e: unknown): string {
   return typeof chemin === "string" ? texte : texte.slice(0, -": ''".length);
 }
 
-/** `Path(rel).parts` contient `..`. */
+/** A `..` part in a relative path. */
 function remonte(rel: string): boolean {
-  return pyPath(rel).split("/").includes("..");
+  return rel.split("/").includes("..");
 }
 
 /** Le 409 d'un import sans `overwrite` : skills déjà présents, pour que l'interface confirme. */
@@ -368,10 +366,11 @@ export function creerFamilleSkills(dep: DependancesSkills): Famille {
           let cible: string;
           let fichier: boolean;
           try {
-            cible = realpathPy(pyJoin(spec.skillDir, rel));
-            if (cible !== realpathPy(spec.skillDir) && !estSous(cible, spec.skillDir))
+            const folder = realpathLenient(spec.skillDir);
+            cible = realpathLenient(path.posix.join(folder, rel));
+            if (cible !== folder && !estSous(cible, spec.skillDir))
               throw new HttpError(400, "chemin hors du skill");
-            fichier = await estFichierPy(cible);
+            fichier = statSync(cible, { throwIfNoEntry: false })?.isFile() === true;
           } catch (e) {
             if (estErreurOs(e)) throw new HttpError(400, "chemin invalide");
             throw e;
@@ -586,7 +585,7 @@ export function installerPortsSkills(base: Base): void {
     nomUtilisateur: (uid) => getUsernameById(base, uid),
     racineSandbox: async (uid) => {
       const nom = (await getUsernameById(base, uid)) || `user_${uid}`;
-      return realpathPy(pyJoin(config.SANDBOX_DIR, safeSandboxName(nom)));
+      return realpathLenient(path.posix.join(config.SANDBOX_DIR, safeSandboxName(nom)));
     },
   });
 }

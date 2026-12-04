@@ -24,7 +24,6 @@ export {
 export type { OptionsMagasin, ResolutionCible, StoreOpResult } from "./magasin";
 export { migrateLegacyMemory } from "./migration";
 export {
-  cheminPy,
   DEFAULT_MEMORY_LIMIT,
   DEFAULT_USER_LIMIT,
   LEGACY_MEMORY_SUBDIR,

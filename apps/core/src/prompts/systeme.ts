@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/prompts/systeme.ts — message système unique (socle, en-tête d'exécution, lecture seule, mémoire, skills) et fragments de capacité selon les outils actifs ; port de llm_core/_system_prompts.py. */
 import { readdir, stat } from "node:fs/promises";
+import path from "node:path";
 
 import { bestEffort, comparePointsDeCode, isErrno, safeSlice, warnThrottled } from "@elpis/common";
-import { config, promptFolders, promptSource, pyJoin, racineDepot } from "@elpis/config";
+import { config, promptFolders, promptSource, racineDepot } from "@elpis/config";
 import type { TextPath } from "@elpis/config";
 import { FAMILY_CATEGORY, load as chargerManifeste } from "@elpis/mcp";
 import { neutraliserMarqueursTour } from "@elpis/security";
 
 import { CTX } from "../context/config-contexte";
 import { journal } from "../journal";
-import { lireTextePy } from "../memory/magasin";
+import { readTextLf } from "../memory/magasin";
 import { discoverSkills, userSkillsDir } from "../skills/bibliotheque";
 import type { SkillSpec } from "../skills/bibliotheque";
 import { comparerChemins, estDossier, estErreurOs, stemDe } from "../skills/chemins";
@@ -76,7 +77,7 @@ export function promptOverridesDir(): string {
 
 /** File a shipped prompt is read from: its console override when there is one. */
 function promptFile(stem: string): string {
-  return promptSource(pyJoin(reglages.dossierPrompts(), `${stem}.md`), {
+  return promptSource(path.posix.join(reglages.dossierPrompts(), `${stem}.md`), {
     shipped: reglages.dossierPrompts(),
     overrides: reglages.overridesFolder(),
   });
@@ -271,7 +272,7 @@ async function chargerFragment(stem: string): Promise<string> {
   if (cache !== undefined && cache[0] === mtime) return cache[1];
   let texte = "";
   try {
-    texte = (await lireTextePy(p)).trim();
+    texte = (await readTextLf(p)).trim();
   } catch (e) {
     if (!estErreurOs(e)) throw e;
     warnThrottled("[prompts] fragment read", e);
@@ -398,7 +399,7 @@ export async function listKnownCategories(): Promise<string[]> {
   }
   return noms
     .filter((n) => n.endsWith(".md"))
-    .map((n) => pyJoin(dossier, n))
+    .map((n) => path.posix.join(dossier, n))
     .sort(comparerChemins)
     .map(stemDe)
     .filter((s) => !s.startsWith("_"));

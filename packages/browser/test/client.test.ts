@@ -378,13 +378,13 @@ describe("transport contre un faux service navigateur", () => {
   const client = (a: Appel): ClientNavigateur =>
     new ClientNavigateur({ owner: "alice", service: service(a.ferme), delaiS: v.timeout });
 
-  it("req: a body holding an integer beyond 2^53 as a bigint (a raw step of pw_chain) is not sent", async () => {
+  it("req: an integer beyond 2^53 held as a bigint (a raw step of pw_chain) is sent with its digits", async () => {
     bodies = [];
-    const r = await client({ m: "POST", e: "/chain" }).req("POST", "/chain", {
+    await client({ m: "POST", e: "/chain" }).req("POST", "/chain", {
       json: { session_id: "s", actions: [{ type: "scroll", amount: 12345678901234567890n }] },
     });
-    expect(bodies).toEqual([]);
-    expect(JSON.stringify(r)).toContain("BigInt");
+    expect(bodies).toHaveLength(1);
+    expect(bodies[0]).toContain('"amount":12345678901234567890}');
   });
 
   it("req : mêmes résultats et mêmes requêtes reçues que _req (propriétaire imposé)", async () => {

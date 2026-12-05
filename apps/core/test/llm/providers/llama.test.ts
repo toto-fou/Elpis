@@ -526,6 +526,35 @@ describe("flux SSE de llama-server", () => {
     ]).toEqual([`{"n":${LONG},"s":"x"}`, unreadable, unreadable, `{"n": ${LONG}}`]);
   });
 
+  it("arguments streamed as an object nested deeper than the loop runs: handed over as decoded, never written as text", async () => {
+    /** The innermost value of `v` and how many arrays hold it. */
+    const innermost = (v: unknown): [unknown, number] => {
+      let levels = 0;
+      while (Array.isArray(v)) {
+        v = v[0];
+        levels++;
+      }
+      return [v, levels];
+    };
+    for (const [levels, leaf, expected] of [
+      [5000, "1", 1],
+      [1500, "12345678901234567890", 12345678901234567890n],
+    ] as const) {
+      const ligne = `data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"c1","function":{"name":"t","arguments":{"n": ${"[".repeat(levels)}${leaf}${"]".repeat(levels)}}}}]}}]}`;
+      const r = await consommer({
+        async *aiterLines() {
+          yield ligne;
+        },
+        aclose: () => Promise.resolve(),
+      });
+      expect(r.erreur, leaf).toBeNull();
+      const args = ((r.resultat["outils"] as Dict[])[0]?.["function"] as Dict)["arguments"];
+      expect(typeof args === "object" && args !== null && Object.keys(args), leaf).toEqual(["n"]);
+      expect(innermost((args as Dict)["n"]), leaf).toEqual([expected, levels]);
+      expect(r.evenements, leaf).toEqual([["outil", 0, "t", ""]]);
+    }
+  });
+
   it("tool_call_delta porte le numéro d'Elpis (ordre d'ouverture), pas l'index du moteur", async () => {
     const r = await consommer(
       fluxOutils([

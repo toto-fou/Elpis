@@ -1,7 +1,14 @@
 // SPDX-License-Identifier: MIT
 /** packages/common/test/json-parse.test.ts — exact integers and rows written by the old Python core. */
 import { describe, expect, it } from "vitest";
-import { parseJsonExactInts, parseJsonLongInts, parseJsonNonFinite, parseStoredJson } from "../src";
+import {
+  IntegerTooLongError,
+  parseJsonExactInts,
+  parseJsonLongInts,
+  parseJsonNonFinite,
+  parseStoredJson,
+  stringifyExactInts,
+} from "../src";
 
 describe("parseJsonExactInts", () => {
   it("keeps safe integers as numbers", () => {
@@ -41,8 +48,8 @@ describe("parseJsonExactInts", () => {
   });
 
   it("refuses an integer literal of more than 4300 digits, accepts one of exactly 4300", () => {
-    expect(() => parseJsonExactInts(`[1${"0".repeat(4300)}]`)).toThrow(RangeError);
-    expect(() => parseJsonExactInts(`[-1${"0".repeat(4300)}]`)).toThrow(RangeError);
+    expect(() => parseJsonExactInts(`[1${"0".repeat(4300)}]`)).toThrow(IntegerTooLongError);
+    expect(() => parseJsonExactInts(`[-1${"0".repeat(4300)}]`)).toThrow(IntegerTooLongError);
     const ok = parseJsonExactInts(`[1${"0".repeat(4299)}]`) as bigint[];
     expect(ok[0]).toBe(10n ** 4299n);
     expect(parseJsonExactInts(`[1${"0".repeat(4300)}.0]`)).toEqual([Infinity]);
@@ -50,6 +57,40 @@ describe("parseJsonExactInts", () => {
 
   it("throws on invalid JSON", () => {
     expect(() => parseJsonExactInts("{")).toThrow(SyntaxError);
+  });
+
+  it("nesting too deep for the reviver is a RangeError of another kind than a long literal", () => {
+    let thrown: unknown;
+    try {
+      parseJsonExactInts(`${"[".repeat(10_000)}12345678901234567890${"]".repeat(10_000)}`);
+    } catch (e) {
+      thrown = e;
+    }
+    expect(thrown).toBeInstanceOf(RangeError);
+    expect(thrown).not.toBeInstanceOf(IntegerTooLongError);
+  });
+});
+
+describe("stringifyExactInts", () => {
+  it("writes a bigint as its digits, at any place, with the indentation asked", () => {
+    expect(stringifyExactInts({ n: 12345678901234567890n, a: [1, -9007199254740993n] })).toBe(
+      '{"n":12345678901234567890,"a":[1,-9007199254740993]}',
+    );
+    expect(stringifyExactInts({ n: 1n }, 1)).toBe('{\n "n": 1\n}');
+  });
+
+  it("writes a value without a bigint as JSON.stringify does, nested 3,000 levels deep too", () => {
+    const deep: unknown = JSON.parse(`{"a": ${"[".repeat(3000)}1${"]".repeat(3000)}}`);
+    expect(stringifyExactInts(deep)).toBe(JSON.stringify(deep));
+    const odd = { s: "é\u2028", f: 1.5, u: undefined, d: new Date(0), l: [undefined] };
+    expect(stringifyExactInts(odd, 2)).toBe(JSON.stringify(odd, null, 2));
+  });
+
+  it("a value JSON cannot write still throws, with or without a bigint", () => {
+    const cyclic: Record<string, unknown> = {};
+    cyclic["self"] = cyclic;
+    expect(() => stringifyExactInts(cyclic)).toThrow(TypeError);
+    expect(() => stringifyExactInts({ n: 1n, cyclic })).toThrow(TypeError);
   });
 });
 

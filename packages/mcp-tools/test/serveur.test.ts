@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/mcp-tools/test/serveur.test.ts — serveur des familles en mémoire : initialize, liste paginée, appel, middlewares, notifications, identité. */
+import { DecimalJson } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { py } from "@elpis/http";
 import { avecIdentite, creerIdentite, current } from "@elpis/security";
@@ -203,6 +204,29 @@ describe("tools/call", () => {
     });
     expect(await b.appeler("bloc")).toMatchObject({
       content: [{ type: "text", text: "brut" }],
+      isError: false,
+    });
+  });
+
+  it("a decimal of the frozen desktop tools: written as is in the text, a plain number in structuredContent (null when not finite)", async () => {
+    const s = new ServeurOutils({ limiteDebit: null, limiteConcurrence: null });
+    s.enregistrerFamille("desktop", [
+      {
+        nom: "mesure",
+        famille: "desktop",
+        definition: {
+          name: "mesure",
+          description: "mesure",
+          inputSchema: { type: "object", properties: {} },
+        },
+        signature: {},
+        traiter: () => ok({ confidence: new DecimalJson(1), drift: new DecimalJson(NaN) }),
+      },
+    ]);
+    const b = await client(s);
+    expect(await b.appeler("mesure")).toEqual({
+      content: [{ type: "text", text: '{"ok":true,"confidence":1.0,"drift":null}' }],
+      structuredContent: { ok: true, confidence: 1, drift: null },
       isError: false,
     });
   });

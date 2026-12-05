@@ -3,6 +3,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
+  DecimalJson,
   estDict,
   longueurPy,
   lowerPy,
@@ -15,8 +16,6 @@ import {
   intPy,
   floatPy,
 } from "@elpis/common";
-
-import { FlottantPy } from "../src/skills/frontmatter";
 
 type Attendu = { valeur: unknown } | { erreur: string };
 
@@ -109,6 +108,6 @@ describe("dicts à la Python", () => {
     expect(estDict(JSON.parse('{"a": 1}'))).toBe(true);
     expect(estDict(new Map())).toBe(false);
     expect(estDict([])).toBe(false);
-    expect(estDict(new FlottantPy(1))).toBe(false);
+    expect(estDict(new DecimalJson(1))).toBe(false);
   });
 });

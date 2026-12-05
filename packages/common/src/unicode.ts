@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/common/src/unicode.ts — casefold, NFC et NFKD sans marques combinantes d'Unicode 15.1 (Python 3.13), indépendants de l'ICU de Node. */
-import { estAlnumPy, lowerPy } from "./python";
+import { lowerPy } from "./python";
 
 type Plages = readonly (readonly [number, number])[];
 
@@ -202,8 +202,8 @@ function minuscules(s: string): string {
   return lowerPy(s).replaceAll("ς", "σ");
 }
 
-/** `str.casefold()` de Python 3.13 (repli complet, sans contexte). */
-export function casefoldPy(s: string): string {
+/** Full case folding of Unicode 15.1 (`ß` → `ss`, `ς` → `σ`) whatever Node's Unicode version: the caseless form two texts are compared in. */
+export function caseFold(s: string): string {
   let sortie = "";
   let debut = 0;
   let i = 0;
@@ -218,7 +218,21 @@ export function casefoldPy(s: string): string {
   return sortie + minuscules(s.slice(debut));
 }
 
-/** A letter or digit kept in a folder name built from an account name or an id: Unicode 15.1's (Python 3.13's `str.isalnum`), so the folder of existing data keeps its name. */
+/** The name the frozen desktop zone imports `caseFold` by. */
+export { caseFold as casefoldPy };
+
+/** Lettres et chiffres de `\\p{L}\\p{N}` (Node 24, Unicode 17) absents d'Unicode 15.1 (Python 3.13), calculés point par point. */
+const ALNUM_POSTERIEURS_15 = plages(
+  "88f c5c cdc 1c89-1c8a a7cb-a7cf a7d2 a7d4 a7da-a7dc a7f1 105c0-105f3 10940-10959 10d40-10d65 " +
+    "10d6f-10d85 10ec2-10ec7 11380-11389 1138b 1138e 11390-113b5 113b7 113d1 113d3 116d0-116e3 " +
+    "11bc0-11be0 11bf0-11bf9 11db0-11ddb 11de0-11de9 13460-143fa 16100-1611d 16130-16139 16d40-16d6c " +
+    "16d70-16d79 16ea0-16eb8 16ebb-16ed3 16ff2-16ff6 187f8-187ff 18cff 18d09-18d1e 18d80-18df2 " +
+    "1ccf0-1ccf9 1e5d0-1e5ed 1e5f0-1e5fa 1e6c0-1e6de 1e6e0-1e6e2 1e6e4-1e6e5 1e6e7-1e6ed 1e6f0-1e6f4 " +
+    "1e6fe-1e6ff 2b73a-2b73f 2cea2-2cead 323b0-33479",
+);
+const ALNUM_JS = /^[\p{L}\p{N}]$/u;
+
+/** A letter or digit kept in a folder name built from an account name or an id: Unicode 15.1's, so the folder of existing data keeps its name. */
 export function isFolderNameAlnum(c: string): boolean {
-  return estAlnumPy(c);
+  return ALNUM_JS.test(c) && !dans(ALNUM_POSTERIEURS_15, c.codePointAt(0) ?? 0);
 }

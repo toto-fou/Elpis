@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/todo/normalisation.ts — normalisation de la liste de tâches du modèle (statuts, libellés, héritage de la liste précédente), port de llm_core/tools/todo_tools.py. */
-import { casefoldPy, estDict, ratio, safeSlice, trimEndChars } from "@elpis/common";
+import { caseFold, estDict, ratio, safeSlice, trimEndChars } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 export const VALID_STATUS: readonly string[] = ["pending", "in_progress", "completed", "cancelled"];
@@ -58,7 +58,7 @@ function textOf(v: unknown): string {
 
 /** `_norm_text` : NFC, repli de casse, blancs réduits à un espace, ponctuation finale ` .;:` retirée ; ce qui n'est pas du texte vaut "". */
 export function normText(s: unknown): string {
-  const t = casefoldPy(textOf(s).normalize("NFC")).replace(SUITES_DE_BLANCS, " ");
+  const t = caseFold(textOf(s).normalize("NFC")).replace(SUITES_DE_BLANCS, " ");
   return trimEndChars(t.trim(), " .;:");
 }
 

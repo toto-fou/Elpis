@@ -1,12 +1,10 @@
 // SPDX-License-Identifier: MIT
-/** packages/skills/src/frontmatter.ts — frontmatter « YAML léger » (parseur maison) : dicts en Map, flottants en FlottantPy, à lire par strFrontmatter, veriteFrontmatter et frontmatterEnObjet. */
-import { decimalFromText, FlottantPy, integerFromText, trimChars, trimStartChars } from "@elpis/common";
+/** packages/skills/src/frontmatter.ts — the light YAML frontmatter of a skill (own parser): dicts as `Map`, decimals as `DecimalJson`, read through strFrontmatter, veriteFrontmatter and frontmatterEnObjet. */
+import { DecimalJson, decimalFromText, integerFromText, trimChars, trimStartChars } from "@elpis/common";
 
-export { FlottantPy };
-
-/** A value of the frontmatter: a decimal is a `FlottantPy` (a rewrite keeps `1.0`), an inline or nested dict a `Map`, which keeps the order and any key. */
+/** A value of the frontmatter: a decimal is a `DecimalJson` (a rewrite keeps `1.0`), an inline or nested dict a `Map`, which keeps the order and any key. */
 export type ValeurFrontmatter =
-  string | number | FlottantPy | boolean | null | string[] | Map<string, ValeurFrontmatter>;
+  string | number | DecimalJson | boolean | null | string[] | Map<string, ValeurFrontmatter>;
 export type Frontmatter = Map<string, ValeurFrontmatter>;
 
 /** A `---` line, white space allowed after the dashes; lines end at `\n`. */
@@ -15,13 +13,13 @@ const DELIMITEUR = /(?<=^|\n)---\p{White_Space}*(?=\n|$)/gu;
 /** The text of a value: text as written, a decimal as it is written back (`1.0`), any other value as its JSON (a dict as an object). */
 export function strFrontmatter(v: unknown): string {
   if (typeof v === "string") return v;
-  if (v instanceof FlottantPy) return v.toString();
+  if (v instanceof DecimalJson) return v.toString();
   return JSON.stringify(frontmatterEnObjet(v)) ?? "";
 }
 
-/** Frontmatter vers JSON (réponse HTTP, stockage) : `Map` en objet, `FlottantPy` en nombre. */
+/** Frontmatter as JSON (HTTP reply, storage): a `Map` as an object, a `DecimalJson` as a number. */
 export function frontmatterEnObjet(v: unknown): unknown {
-  if (v instanceof FlottantPy) return v.valeur;
+  if (v instanceof DecimalJson) return v.valeur;
   if (v instanceof Map) return Object.fromEntries([...v].map(([k, x]) => [k, frontmatterEnObjet(x)]));
   return Array.isArray(v) ? v.map(frontmatterEnObjet) : v;
 }
@@ -29,7 +27,7 @@ export function frontmatterEnObjet(v: unknown): unknown {
 /** A value is given unless it is absent, `null`, `false`, zero, the empty text, an empty list or an empty dict. */
 export function veriteFrontmatter(v: unknown): boolean {
   if (v === undefined || v === null || v === false || v === 0 || v === "") return false;
-  if (v instanceof FlottantPy) return v.valeur !== 0;
+  if (v instanceof DecimalJson) return v.valeur !== 0;
   if (Array.isArray(v)) return v.length > 0;
   return v instanceof Map ? v.size > 0 : true;
 }
@@ -62,7 +60,7 @@ export function parseValue(raw: string): ValeurFrontmatter {
   }
   if (r.includes(".") || bas.includes("e")) {
     const decimal = decimalFromText(r);
-    if (decimal !== undefined) return new FlottantPy(decimal);
+    if (decimal !== undefined) return new DecimalJson(decimal);
   } else {
     const entier = integerFromText(r);
     if (entier !== undefined) return entier;

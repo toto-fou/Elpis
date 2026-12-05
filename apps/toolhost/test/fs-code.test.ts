@@ -50,6 +50,10 @@ function texteDe(c: Cas): string {
 /** JSON as written, key order included. */
 const json = (v: unknown): string => JSON.stringify(v);
 
+/** A JSON syntax error of the recording carries the old decoder's text (row retired: the reader's own text is pinned in json-outline-spelling.test.ts); the rest of the item is compared. */
+const withoutJsonErrorText = (plan: Dict[]): Dict[] =>
+  plan.map((e) => (e["name"] === "json_error" ? { ...e, message: "" } : e));
+
 describe("code_intel (enregistrement)", () => {
   it("detect_language", () => {
     for (const [p, l] of Object.entries(V.langages)) expect(detecterLangage(p), p).toBe(l);
@@ -58,8 +62,12 @@ describe("code_intel (enregistrement)", () => {
   it.each([...V.corpus, ...V.cas].map((c) => [c.chemin, c] as const))("%s", (_n, c) => {
     const t = texteDe(c);
     expect(detecterLangage(c.chemin)).toBe(c.langage);
-    expect(json(outline(t, c.langage, 4, false)), "outline").toBe(json(c.outline));
-    expect(json(outline(t, c.langage, 2, false)), "outline profondeur 2").toBe(json(c.outline2));
+    expect(json(withoutJsonErrorText(outline(t, c.langage, 4, false))), "outline").toBe(
+      json(withoutJsonErrorText(c.outline)),
+    );
+    expect(json(withoutJsonErrorText(outline(t, c.langage, 2, false))), "outline profondeur 2").toBe(
+      json(withoutJsonErrorText(c.outline2)),
+    );
     expect(json(listerSymboles(t, c.langage, false)), "symboles").toBe(json(c.symboles));
     expect(resumer(t, c.langage), "résumé").toBe(c.resume);
     for (const [n, attendu] of Object.entries(c.definitions))

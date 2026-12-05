@@ -207,6 +207,10 @@ describe("outils memory et session_search rejoués", () => {
 });
 
 describe("aides des outils", () => {
+  it("a chat id with a lone surrogate: its letters, then the SHA-1 of its bytes with the surrogate written `?`", () => {
+    expect(safeChatIdOutil("ab\ud800")).toBe("ab_8fe13ba0");
+  });
+
   it("noms de compte et de chat : d'abord le nom de l'outil, puis la chaîne complète jusqu'à l'identité", async () => {
     for (const n of V.aides.noms) {
       expect(safeUsernameOutil(n.entree), String(n.entree)).toBe(n.outil);

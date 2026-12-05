@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/charts/moteur/readers.ts — how the engine reads one value a model wrote: rows, cell text and identity, numbers, flags, option text, decimal text; each reader names the forms it accepts. */
-import { estDict, FlottantPy } from "@elpis/common";
+/** apps/core/src/charts/moteur/readers.ts — how the engine reads one value a model wrote: rows, cell text and identity, numbers, flags, option text; each reader names the forms it accepts. */
+import { DecimalJson, estDict } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 /** One row of data: its columns in the order the model wrote them. */
@@ -21,19 +21,17 @@ export function paires(d: Dict | Ligne): [string, unknown][] {
   return d instanceof Map ? [...d.entries()] : Object.entries(d);
 }
 
-/** A JSON number as decoded: an integer, a decimal, a decimal written with a point (`5.0`) or a long integer; booleans and text are not numbers. */
+/** A JSON number as decoded: a number or a long integer; booleans and text are not numbers. */
 export function numberOf(v: unknown): number | null {
   if (typeof v === "number") return v;
-  if (v instanceof FlottantPy) return v.valeur;
   if (typeof v === "bigint") return Number(v);
   return null;
 }
 
-/** Text of a scalar: text as written, an integer as its digits, a float as the shortest round-trip text with the one float spelling of the engine's output (`5.0`, `-0.0`, `1e+16`, `1e-05`, `nan`), a boolean as `true` or `false`; `null` and containers give "". */
+/** Text of a scalar: text as written, an integer as its digits, any other number in the decimal spelling labels and chart ids hold (`0.5`, `1e-05`, `nan`), a boolean as `true` or `false`; `null` and containers give "". */
 export function scalarText(v: unknown): string {
   if (typeof v === "string") return v;
-  if (typeof v === "number") return Number.isInteger(v) ? String(v) : new FlottantPy(v).toString();
-  if (v instanceof FlottantPy) return v.toString();
+  if (typeof v === "number") return Number.isInteger(v) ? String(v) : new DecimalJson(v).toString();
   if (typeof v === "bigint") return v.toString();
   if (typeof v === "boolean") return v ? "true" : "false";
   return "";
@@ -42,15 +40,8 @@ export function scalarText(v: unknown): string {
 /** Text of a cell used as a name, label or category: a scalar as above, a list or an object as its JSON, `null` as "". */
 export function cellText(v: unknown): string {
   if (Array.isArray(v) || estDictOuLigne(v))
-    return JSON.stringify(v, (_k, x: unknown) =>
-      x instanceof FlottantPy ? x.valeur : typeof x === "bigint" ? Number(x) : x,
-    );
+    return JSON.stringify(v, (_k, x: unknown) => (typeof x === "bigint" ? Number(x) : x));
   return scalarText(v);
-}
-
-/** Digits of a decimal written with a point that holds a whole number (`5.0` gives "5"), else `null`. */
-export function wholeFloatDigits(v: unknown): string | null {
-  return v instanceof FlottantPy && Number.isInteger(v.valeur) ? BigInt(v.valeur).toString() : null;
 }
 
 /** Identity of a cell when counting distinct values: numbers by value (`1` and `1.0` are one), text as written, everything else as its text. */

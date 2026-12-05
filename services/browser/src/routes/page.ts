@@ -17,7 +17,7 @@ import { regionsModifiees, selecteurUnique, sourceDe } from "../page_util.ts";
 import type { Boite, RegionsModifiees } from "../page_util.ts";
 import { BASELINE_DIR, SCREENSHOT_DIR } from "../reglages.ts";
 import { intercepteurs, repondreErreur } from "../requete.ts";
-import { bornerValeur, couperTexte, longueurJsonPy, summarizeNetwork } from "../result_util.ts";
+import { bornerValeur, couperTexte, jsonLength, summarizeNetwork } from "../result_util.ts";
 import { safeOwner, sous } from "../session_util.ts";
 import { bestEffort, handleExpected, tolerated } from "../best-effort.ts";
 
@@ -1049,7 +1049,7 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
           });
         if (!Array.isArray(data.rows)) return res.json(data);
         const { rows, ...entete } = data;
-        const b = bornerValeur(rows, PLAFOND_SORTIE - longueurJsonPy(entete) - 400);
+        const b = bornerValeur(rows, PLAFOND_SORTIE - jsonLength(entete) - 400);
         const rendues = b.value!.length;
         const suite = offset + rendues < data.total_rows! ? offset + rendues : null;
         res.json({

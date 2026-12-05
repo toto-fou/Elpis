@@ -5,8 +5,8 @@ import { appendFile, mkdir } from "node:fs/promises";
 import path from "node:path";
 
 import {
-  estAlnumPy,
-  utf8Remplace,
+  isFolderNameAlnum,
+  utf8Lossy,
   bestEffort,
   estErreurAnnulation,
   journalDe,
@@ -65,7 +65,7 @@ export interface DependancesSessionSearch {
 
 const gardeSurs = (s: string): string =>
   Array.from(s)
-    .filter((c) => estAlnumPy(c) || c === "-" || c === "_")
+    .filter((c) => isFolderNameAlnum(c) || c === "-" || c === "_")
     .join("");
 
 /** `_safe_username` de memory_tools : lettres et chiffres Unicode, `-` et `_` gardés, « guest » si rien ne reste. */
@@ -86,7 +86,7 @@ export function safeChatIdOutil(chatId: string | null | undefined): string {
   const sortie = gardeSurs(brut);
   if (!sortie) return "default";
   if (sortie === brut) return sortie;
-  return `${sortie}_${createHash("sha1").update(utf8Remplace(brut)).digest("hex").slice(0, 8)}`;
+  return `${sortie}_${createHash("sha1").update(utf8Lossy(brut)).digest("hex").slice(0, 8)}`;
 }
 
 /** `_identity` : (compte, chat) de l'appel, nettoyés comme `get_username`/`get_chat_id` du toolkit puis comme memory_tools. */

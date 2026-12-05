@@ -374,13 +374,13 @@ describe.skipIf(!PYTHON)("code outline: failures shown as an error element", () 
     ]);
   });
 
-  it("invalid JSON gives the Python decoder's text; Python sources give syntax_error with ast.parse's text and line", async () => {
+  it("invalid JSON gives the JSON reader's text and line; Python sources give syntax_error with ast.parse's text and line", async () => {
     expect(await outline("bad.json", "{oops")).toEqual([
       {
         kind: "error",
         name: "json_error",
         line: 1,
-        message: "Expecting property name enclosed in double quotes: line 1 column 2 (char 1)",
+        message: "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
       },
     ]);
     expect(await outline("bad.py", "def f(:\n  pass\n")).toEqual([

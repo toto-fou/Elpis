@@ -459,27 +459,14 @@ export function classerSuggestions(
   return (memeRole.length ? memeRole : liste).slice(0, max).map(cible);
 }
 
-/** Longueur d'une valeur écrite comme le client la mesure (`json.dumps` de Python : non-ASCII en \uXXXX, séparateurs « , » et « : ») ; Infinity si elle ne s'écrit pas. */
-export function longueurJsonPy(valeur: unknown): number {
-  let j: string;
+/** Length of a value's JSON text as the client measures it (`JSON.stringify`); Infinity when it has none. */
+export function jsonLength(value: unknown): number {
   try {
-    j = (JSON.stringify(valeur) as string | undefined) ?? "null";
+    return ((JSON.stringify(value) as string | undefined) ?? "null").length;
   } catch (e) {
     if (!(e instanceof TypeError)) throw e;
     return Infinity;
   }
-  let n = j.length,
-    chaine = false;
-  for (let i = 0; i < j.length; i++) {
-    const c = j.charCodeAt(i);
-    if (chaine) {
-      if (c === 92) i++;
-      else if (c === 34) chaine = false;
-      else if (c > 127) n += 5;
-    } else if (c === 34) chaine = true;
-    else if (c === 44 || c === 58) n += 1;
-  }
-  return n;
 }
 
 /** Plus long début de `texte` dont l'écriture JSON tient en `max` caractères (non-ASCII compté comme le client). */
@@ -505,7 +492,7 @@ export function couperTexte(texte: string, max: number): string {
 
 /** Valeur tenue en `max` caractères JSON : chaîne coupée, liste ou objet réduit à ses premiers éléments (le premier coupé s'il dépasse seul) ; `omitted` dit ce qui manque. */
 export function bornerValeur<T>(valeur: T, max: number): ValeurBornee<T> {
-  if (longueurJsonPy(valeur) <= max) return { value: valeur, truncated: false };
+  if (jsonLength(valeur) <= max) return { value: valeur, truncated: false };
   if (typeof valeur === "string") {
     const garde = couperTexte(valeur, max);
     return {
@@ -527,13 +514,13 @@ export function bornerValeur<T>(valeur: T, max: number): ValeurBornee<T> {
     haut = total;
   while (bas < haut) {
     const m = (bas + haut + 1) >> 1;
-    if (longueurJsonPy(debut(m)) <= max) bas = m;
+    if (jsonLength(debut(m)) <= max) bas = m;
     else haut = m - 1;
   }
   const unite = liste ? "items" : "keys";
   if (bas === 0 && total > 0) {
     const premier = liste ? (valeur as unknown[])[0] : (valeur as Record<string, unknown>)[cles![0]!];
-    const coupe = bornerValeur(premier, Math.max(0, max - (liste ? 2 : longueurJsonPy(cles![0]) + 4)));
+    const coupe = bornerValeur(premier, Math.max(0, max - (liste ? 2 : jsonLength(cles![0]) + 4)));
     return {
       value: (liste ? [coupe.value] : { [cles![0]!]: coupe.value }) as T,
       truncated: true,

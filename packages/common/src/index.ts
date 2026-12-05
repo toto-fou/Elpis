@@ -11,7 +11,7 @@ export {
   parseStoredJson,
   stringifyExactInts,
 } from "./json-parse";
-export { FlottantPy, pyJsonDumps, versFlottantPy } from "./json";
+export { DecimalJson, FlottantPy, pyJsonDumps, versFlottantPy } from "./json";
 export {
   chargerJsonPy,
   ErreurJsonPy,
@@ -27,7 +27,6 @@ export {
   encoderUtf8Py,
   entierOuNulPy,
   ErreurPython,
-  estAlnumPy,
   estBlancPy,
   estChiffresPy,
   estEntierPy,
@@ -48,7 +47,6 @@ export {
   stripPy,
   strPy,
   texteUtf8,
-  utf8Remplace,
   veritePy,
 } from "./python";
 export {
@@ -97,7 +95,7 @@ export { clesOrdonnees, estCleEntiere, noterOrdreDesCles } from "./ordre";
 export { brancherJournal, journalDe, journalStderr } from "./journal";
 export type { FabriqueJournal, Journal } from "./journal";
 export { formatGabarit } from "./format";
-export { casefoldPy, isFolderNameAlnum, nfcPy, sansAccentsPy } from "./unicode";
+export { caseFold, casefoldPy, isFolderNameAlnum, nfcPy, sansAccentsPy } from "./unicode";
 export {
   decoderUtf8,
   decoderUtf8Py,
@@ -168,4 +166,4 @@ export { safeSlice, trimChars, trimEndChars, trimStartChars } from "./text-slici
 export { decimalFromText, integerFromText } from "./number-text";
 export { fixedText, generalText } from "./number-format";
 export { trimWhiteSpace } from "./white-space";
-export { encodeUtf8Strict, Utf8EncodeError } from "./utf8-strict";
+export { encodeUtf8Strict, Utf8EncodeError, utf8Lossy } from "./utf8-strict";

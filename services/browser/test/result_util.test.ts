@@ -20,7 +20,7 @@ import {
   echapperDsl,
   echapperCss,
   litteralXPath,
-  longueurJsonPy,
+  jsonLength,
   couperTexte,
   bornerValeur,
 } from "../src/result_util.ts";
@@ -315,8 +315,9 @@ test("sélecteurs du modèle : antislash et guillemet échappés en CSS, littér
 });
 
 test("plafond des sorties : longueur comptée comme le client, chaîne coupée, liste ou objet réduit à ses premiers éléments", () => {
-  assert.equal(longueurJsonPy({ a: [1, 2], b: "é" }), '{"a": [1, 2], "b": "\\u00e9"}'.length);
-  assert.equal(longueurJsonPy("a,b:c"), 7);
+  assert.equal(jsonLength({ a: [1, 2], b: "é" }), '{"a":[1,2],"b":"é"}'.length);
+  assert.equal(jsonLength("a,b:c"), 7);
+  assert.equal(jsonLength({ n: 1n }), Infinity);
   assert.equal(couperTexte("ééé", 14), "éé");
   assert.equal(couperTexte("a😀b", 9), "a");
   assert.deepEqual(bornerValeur([1, 2], 100), { value: [1, 2], truncated: false });
@@ -328,8 +329,7 @@ test("plafond des sorties : longueur comptée comme le client, chaîne coupée, 
     20000,
   );
   assert.ok(
-    longueurJsonPy(liste.value) <= 20000 &&
-      longueurJsonPy(liste.value!.concat(liste.value![0]!)) > 20000 - 40,
+    jsonLength(liste.value) <= 20000 && jsonLength(liste.value!.concat(liste.value![0]!)) > 20000 - 40,
   );
   assert.match(liste.omitted!, /^\d+ of 3000 items$/);
   assert.equal(Number(liste.omitted!.split(" ")[0]) + liste.value!.length, 3000);
@@ -337,7 +337,13 @@ test("plafond des sorties : longueur comptée comme le client, chaîne coupée, 
   assert.match(objet.omitted!, /^\d+ of 2000 keys$/);
   const seul = bornerValeur([{ texte: "y".repeat(5000) }], 1000);
   assert.equal(seul.omitted, "0 of 1 items, and part of the first one");
-  assert.ok(longueurJsonPy(seul.value) <= 1000);
+  assert.ok(jsonLength(seul.value) <= 1000);
+  // A non-ASCII character counts once, as in the client's JSON text: 48 rows of 100 "é" fit in 5,000 characters.
+  const accents = bornerValeur(
+    Array.from({ length: 100 }, () => "é".repeat(100)),
+    5000,
+  );
+  assert.deepEqual([accents.value!.length, accents.omitted], [48, "52 of 100 items"]);
 });
 
 test("selectOptionArg : <select multiple>, toutes les options retenues dans chaque format", () => {

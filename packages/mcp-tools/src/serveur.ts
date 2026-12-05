@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { estDict, FlottantPy, isErrno, journalDe, messageErreurOs, warnThrottled } from "@elpis/common";
+import { DecimalJson, estDict, isErrno, journalDe, messageErreurOs, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { envInt, racineDepot } from "@elpis/config";
 import { compilerSchema, FAMILY_NAMES, meilleureErreur, metaText } from "@elpis/mcp";
@@ -239,7 +239,7 @@ export function decoderCurseur(curseur: string): number {
 
 /** Valeur JSON du `structuredContent` : flottants marqués rendus en nombres, entiers longs approchés. */
 function jsonable(v: unknown): unknown {
-  if (v instanceof FlottantPy) return Number.isFinite(v.valeur) ? v.valeur : null;
+  if (v instanceof DecimalJson) return Number.isFinite(v.valeur) ? v.valeur : null;
   if (typeof v === "bigint") return Number(v);
   if (typeof v === "number") return Number.isFinite(v) ? v : null;
   if (Array.isArray(v)) return v.map(jsonable);

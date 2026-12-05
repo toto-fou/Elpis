@@ -101,10 +101,13 @@ function plainJson(text: string): unknown {
 /** Whitespace then a colon: what follows an object key. */
 const KEY_END = /[ \t\n\r]*:/y;
 
-/** `JSON.parse` of a file written by Python's `json.dumps` (config.json, mcp.json): the bare `NaN`, `Infinity` and `-Infinity` (in value position, never inside a string) are read as those numbers, so each key's own reading decides what they mean; any other failure is the first SyntaxError. */
-export function parseJsonNonFinite(text: string): unknown {
+/** `JSON.parse` of a file written by Python's `json.dumps` (config.json, mcp.json): the bare `NaN`, `Infinity` and `-Infinity` (in value position, never inside a string) are read as those numbers, so each key's own reading decides what they mean; `reviver` sees every other value as `JSON.parse` hands it over; any other failure is the first SyntaxError. */
+export function parseJsonNonFinite(
+  text: string,
+  reviver?: (key: string, value: unknown, context?: { source?: string }) => unknown,
+): unknown {
   try {
-    return JSON.parse(text) as unknown;
+    return JSON.parse(text, reviver) as unknown;
   } catch (first) {
     if (!(first instanceof SyntaxError) || !BARE_NON_FINITE.test(text)) throw first;
     let mark = "non-finite:";
@@ -123,11 +126,14 @@ export function parseJsonNonFinite(text: string): unknown {
     });
     if (asKey) throw first;
     try {
-      return JSON.parse(patched, (_key: string, value: unknown, context?: { source?: string }) =>
-        typeof value === "string" && context?.source !== undefined
-          ? (literals.get(context.source) ?? value)
-          : value,
-      ) as unknown;
+      return JSON.parse(patched, (key: string, value: unknown, context?: { source?: string }) => {
+        const literal =
+          typeof value === "string" && context?.source !== undefined
+            ? literals.get(context.source)
+            : undefined;
+        if (literal !== undefined) return literal;
+        return reviver === undefined ? value : reviver(key, value, context);
+      }) as unknown;
     } catch {
       throw first;
     }

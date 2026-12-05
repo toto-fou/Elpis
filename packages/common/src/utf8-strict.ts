@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/common/src/utf8-strict.ts — the one strict UTF-8 encoder and the error a text with no UTF-8 form raises. */
+/** packages/common/src/utf8-strict.ts — the UTF-8 encoders: the strict one with the error a text with no UTF-8 form raises, and the lossy one of hashed ids. */
 
 /** A text holding a lone surrogate has no UTF-8 form; `message` carries the position when the caller knows it. */
 export class Utf8EncodeError extends Error {
@@ -13,4 +13,9 @@ export class Utf8EncodeError extends Error {
 export function encodeUtf8Strict(text: string): Buffer {
   if (!text.isWellFormed()) throw new Utf8EncodeError();
   return Buffer.from(text, "utf8");
+}
+
+/** UTF-8 bytes of `text` with each lone surrogate written `?`: the bytes hashed into stored ids and signatures. */
+export function utf8Lossy(text: string): Buffer {
+  return Buffer.from(text.replace(/\p{Cs}/gu, "?"), "utf8");
 }

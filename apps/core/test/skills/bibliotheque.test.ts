@@ -61,6 +61,7 @@ import {
   uneLigne,
 } from "../../src/skills/bibliotheque";
 import type { SkillSpec } from "../../src/skills/bibliotheque";
+import { splitFrontmatter } from "../../src/skills/frontmatter";
 import type { Frontmatter } from "../../src/skills/frontmatter";
 import { VERROU_DELAI_S } from "../../src/skills/verrou";
 import { ecrireArbre, empreinteArbre, poserEnv, relatif, sous } from "./arbre";
@@ -227,6 +228,15 @@ describe("slugs, jetons et rendus (enregistrement)", () => {
         json(attendu),
       );
     }
+  });
+
+  it("a rewrite keeps each decimal as the file wrote it: `1.0`, `2.5`, `1e+16`, `1000.0`", () => {
+    const [fm] = splitFrontmatter(
+      "---\nname: x\nversion: 1.0\nratio: 2.50\nbig: 1e16\nmetadata:\n  w: 1e3\n---\nbody\n",
+    );
+    expect(rendreFrontmatter(fm)).toBe(
+      "---\nname: x\nversion: 1.0\nratio: 2.5\nbig: 1e+16\nmetadata:\n  w: 1000.0\n---\n",
+    );
   });
 
   it("rendreFrontmatter, rendreSkillMd et slugFromSkillMd", () => {

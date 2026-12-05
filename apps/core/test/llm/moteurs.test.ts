@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/llm/moteurs.test.ts — serveurs et cibles d'inférence : vecteurs Python (clés, racines, connecteurs simulés) et portée AsyncLocalStorage. */
+/** apps/core/test/llm/moteurs.test.ts — serveurs et cibles d'inférence : enregistrements (clés, racines, connecteurs simulés) et portée AsyncLocalStorage. */
+import { readFileSync } from "node:fs";
 import { setImmediate as prochainTour, setTimeout as attendre } from "node:timers/promises";
 import { inspect } from "node:util";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -31,8 +32,6 @@ import {
 } from "../../src/llm/moteurs";
 import { installerConnecteurs } from "../../src/llm/ports";
 import type { ConnecteurPublic, ConnecteurSecret } from "../../src/llm/ports";
-import { lireVecteurs, rejouer } from "../vecteurs-moteur";
-import type { Attendu } from "../vecteurs-moteur";
 
 type Dict = Record<string, unknown>;
 type SpecCible = Dict | null;
@@ -41,12 +40,12 @@ interface Vecteurs {
   connecteurs: Record<string, ConnecteurSecret>;
   integre_fixe: Dict;
   cles: { key: string | null; valeur: unknown }[];
-  connector_key: ({ id: unknown } & Attendu)[];
+  connector_key: { id: number; valeur: string }[];
   base_root: { url: string | null; racine: string }[];
   integre: { url: string; provider_type: string; moteur: Dict }[];
   cibles_defaut: { provider_type: string | null; cible: Dict }[];
   proprietes: { cible: Dict; proprietes: Dict }[];
-  moteurs_de_cible: { cible: SpecCible; forme: string; moteur?: Dict; erreur?: string }[];
+  moteurs_de_cible: { cible: SpecCible; forme: string; moteur: Dict }[];
   resolutions: (Dict & {
     user_id: unknown;
     connector_id: unknown;
@@ -61,16 +60,19 @@ interface Vecteurs {
     appels: unknown[];
   })[];
   utilisateurs: { user_id: unknown; key: string | null; moteur: Dict | null; appels: unknown[] }[];
-  limites: (Dict & {
+  limites: {
     integre?: [number, number];
     meta?: unknown;
     connector_id?: number | null;
     appels?: unknown[];
-  } & Attendu)[];
+    valeur: [number, number];
+  }[];
   courants: { cible: SpecCible; mode: string; moteur: Dict }[];
 }
 
-const v = lireVecteurs<Vecteurs>("moteur-cibles");
+const v = JSON.parse(
+  readFileSync(new URL("../vecteurs/moteur-cibles.json", import.meta.url), "utf-8"),
+) as Vecteurs;
 const restaurations: (() => void)[] = [];
 
 function surcharger(partiel: Dict): void {
@@ -127,7 +129,7 @@ function vueMoteur(e: EngineRef): Dict {
   };
 }
 
-/** Connecteurs simulés comme dans le générateur Python ; rend le journal des appels. */
+/** Connecteurs simulés ; rend le journal des appels. */
 function simuler(autorises: unknown, lignes: string, bump: string, metas: unknown = null): unknown[] {
   const appels: unknown[] = [];
   installerConnecteurs({
@@ -155,16 +157,11 @@ function simuler(autorises: unknown, lignes: string, bump: string, metas: unknow
   return appels;
 }
 
-describe("vecteurs Python de llm_core/engines.py et llm_core/_target.py", () => {
+describe("enregistrements des serveurs et des cibles", () => {
   it("clés de moteur, clés de connecteur et racines d'URL", () => {
-    // Retired: a sign, "_", non-ASCII digits or an integer beyond 2^53 in a key read as a number by Python's int().
-    for (const c of v.cles.filter((r) => !/[+_]|\P{ASCII}|\d{16}/u.test(r.key ?? "")))
-      expect(parseEngineKey(c.key), String(c.key)).toEqual(c.valeur);
-    // Retired: identifiers that are text, booleans, fractional or negative numbers, and the errors raised for them (the key is built from a number).
-    for (const c of v.connector_key.filter(
-      (r) => typeof r.id === "number" && Number.isInteger(r.id) && r.id >= 0,
-    ))
-      rejouer(() => connectorKey(c.id as number), c, String(c.id));
+    // A sign, "_", non-ASCII digits or an integer beyond 2^53 in a key: no key (null).
+    for (const c of v.cles) expect(parseEngineKey(c.key), String(c.key)).toEqual(c.valeur);
+    for (const c of v.connector_key) expect(connectorKey(c.id), String(c.id)).toBe(c.valeur);
     for (const c of v.base_root) expect(baseRoot(c.url), String(c.url)).toBe(c.racine);
   });
 
@@ -181,44 +178,17 @@ describe("vecteurs Python de llm_core/engines.py et llm_core/_target.py", () => 
 
   it("propriétés d'une cible et serveur d'une cible", () => {
     for (const c of v.proprietes) expect(vueCible(new LlmTarget(champs(c.cible)))).toEqual(c.proprietes);
-    // Retired: a connector id written as text and a number standing for the flag `is_default`.
-    for (const c of v.moteurs_de_cible.filter(
-      (r) =>
-        typeof (r.cible as Dict | null)?.["connector_id"] !== "string" &&
-        typeof (r.cible as Dict | null)?.["is_default"] !== "number",
-    )) {
+    for (const c of v.moteurs_de_cible) {
       const cible =
         c.cible === null ? null : c.forme === "canard" ? champs(c.cible) : new LlmTarget(champs(c.cible));
-      if (c.erreur !== undefined) {
-        rejouer(() => engineForTarget(cible), { erreur: c.erreur }, JSON.stringify(c.cible));
-        continue;
-      }
       expect(vueMoteur(engineForTarget(cible)), JSON.stringify(c.cible)).toEqual(c.moteur);
     }
   });
 
   it("résolution d'une cible par connecteur : repli, strict, politique de fournisseurs, dernier usage", async () => {
-    // Retired: a connector id that is a boolean, a fractional number or non-ASCII digits, a user id in non-ASCII digits, and the empty row `{}` standing for "no row" (connector 6).
-    const retiredResolution = (r: { user_id: unknown; connector_id: unknown }): boolean =>
-      r.connector_id === true ||
-      (typeof r.connector_id === "number" && !Number.isInteger(r.connector_id)) ||
-      r.connector_id === 6 ||
-      (typeof r.user_id === "string" && /\P{ASCII}/u.test(r.user_id)) ||
-      (typeof r.connector_id === "string" && /\P{ASCII}/u.test(r.connector_id));
-    for (const c of v.resolutions.filter((r) => !retiredResolution(r))) {
+    for (const c of v.resolutions) {
       const appels = simuler(c.autorises, c.lignes, c.bump);
       const contexte = JSON.stringify([c.user_id, c.connector_id, c.model, c.strict, c.touch, c.autorises]);
-      if (c.autorises === "leve") {
-        // Deliberate divergence from the Python oracle: an unreadable allow-list denies the provider.
-        const refus = await resolveLlmTarget(c.user_id, c.connector_id, c.model, {
-          strict: true,
-          touch: c.touch,
-        }).catch((e: unknown) => e);
-        expect(refus, contexte).toBeInstanceOf(EngineUnavailable);
-        expect((refus as EngineUnavailable).reason, contexte).toBe("provider");
-        expect(appels, contexte).toEqual((c.appels as unknown[][]).filter((a) => a[0] !== "bump"));
-        continue;
-      }
       try {
         const t = await resolveLlmTarget(c.user_id, c.connector_id, c.model, {
           strict: c.strict,
@@ -245,11 +215,8 @@ describe("vecteurs Python de llm_core/engines.py et llm_core/_target.py", () => 
   });
 
   it("limites déclarées d'un serveur", async () => {
-    // Retired: limits written as text or as a boolean, read as numbers by Python's int().
-    for (const c of v.limites.filter(
-      (r) =>
-        !Object.values((r.meta ?? {}) as Dict).some((x) => typeof x === "string" || typeof x === "boolean"),
-    )) {
+    // A limit written as text or as a boolean is no number: 0 (no limit declared).
+    for (const c of v.limites) {
       if (c.integre !== undefined) {
         surcharger({ LLAMA_MAX_MODELS: c.integre[0], LLAMA_MAX_CONCURRENCY: c.integre[1] });
         expect(await engineLimits(builtinEngine())).toEqual(c.valeur);
@@ -261,9 +228,7 @@ describe("vecteurs Python de llm_core/engines.py et llm_core/_target.py", () => 
         baseRoot: "http://x",
         connectorId: c.connector_id,
       });
-      const promesse = engineLimits(moteur);
-      if ("erreur" in c) await expect(promesse).rejects.toMatchObject({ type: c.erreur });
-      else expect(await promesse).toEqual(c.valeur);
+      expect(await engineLimits(moteur)).toEqual(c.valeur);
       expect(appels).toEqual(c.appels);
     }
   });
@@ -275,16 +240,8 @@ describe("vecteurs Python de llm_core/engines.py et llm_core/_target.py", () => 
       providerType: "vllm",
       label: "s",
     });
-    // Retired rows: a connector id written as text (the target carries a number).
-    for (const c of v.courants.filter((r) => typeof r.cible?.["connector_id"] !== "string")) {
+    for (const c of v.courants) {
       const cible = c.cible === null ? null : new LlmTarget(champs(c.cible));
-      if (c.cible?.["connector_id"] === "x" && c.mode !== "surcharge") {
-        // Deliberate divergence from the Python oracle: an unresolvable engine refuses the turn instead of using the built-in one.
-        expect(() => useLlmTarget(cible, () => currentEngine()), JSON.stringify(c.cible)).toThrow(
-          EngineUnavailable,
-        );
-        continue;
-      }
       const moteur = useLlmTarget(cible, () => {
         if (c.mode === "aucune") return currentEngine();
         if (c.mode === "surcharge") return useEngine(surcharge, () => currentEngine());
@@ -295,7 +252,7 @@ describe("vecteurs Python de llm_core/engines.py et llm_core/_target.py", () => 
   });
 });
 
-describe("portée AsyncLocalStorage (les ContextVar de Python)", () => {
+describe("portée AsyncLocalStorage", () => {
   const a = new LlmTarget({
     isDefault: false,
     providerType: "llamacpp",

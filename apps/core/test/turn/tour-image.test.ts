@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { dependancesParDefaut, mergeUserSettings } from "@elpis/auth";
-import { estDict, pyJsonLoads } from "@elpis/common";
+import { estDict } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { configFileOf, invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
@@ -40,7 +40,6 @@ import { currentRun, reglerJournalPourTests } from "../../src/turn/journal-run";
 import { appTest } from "../aides";
 import { FauxMoteur } from "../images/faux-moteur";
 import { portFerme } from "../llm/faux-serveur";
-import { nativeJsonSpelling } from "../vecteurs-moteur";
 
 type Scenario = {
   nom: string;
@@ -56,9 +55,7 @@ type Scenario = {
 };
 type Cas = { nom: string; config?: Dict; prefs?: Dict; appels: unknown[] };
 
-const V = pyJsonLoads(readFileSync(new URL("../vecteurs/tour-image.json", import.meta.url), "utf-8"), {
-  mode: "natif",
-}) as {
+const V = JSON.parse(readFileSync(new URL("../vecteurs/tour-image.json", import.meta.url), "utf-8")) as {
   entrees: {
     scenarios: Scenario[];
     outil: Cas[];
@@ -80,7 +77,7 @@ const HEX32 = /[0-9a-f]{32}/gu;
 const RUN = /image-[0-9a-f]{16}/gu;
 const CHAT = /^[0-9a-f]{24}$/u;
 
-/** Même normalisation que le générateur : ids d'images numérotés à la première vue, exécutions, graines tirées, durées. */
+/** Normalisation des enregistrements : ids d'images numérotés à la première vue, exécutions, graines tirées, durées. */
 function normaliser(v: unknown, vus: Map<string, number>): unknown {
   if (Array.isArray(v)) return v.map((x) => normaliser(x, vus));
   if (v !== null && typeof v === "object") {
@@ -104,7 +101,7 @@ function normaliser(v: unknown, vus: Map<string, number>): unknown {
   return v;
 }
 
-const fil = (x: unknown): unknown => pyJsonLoads(JSON.stringify(x), { mode: "natif" });
+const fil = (x: unknown): unknown => JSON.parse(JSON.stringify(x));
 
 let t: BaseDeTest;
 let app: FastifyInstance;
@@ -139,7 +136,7 @@ const repondre = (rep: ServerResponse, statut: number, corps: unknown): void => 
 };
 
 const soumissions = (): unknown[] =>
-  sd.sur("/sdcpp/v1/img_gen").map((r) => pyJsonLoads(r.corps.toString("utf-8"), { mode: "natif" }));
+  sd.sur("/sdcpp/v1/img_gen").map((r) => JSON.parse(r.corps.toString("utf-8")) as unknown);
 
 beforeAll(async () => {
   dossier = mkdtempSync(join(tmpdir(), "elpis-tour-image-"));
@@ -256,9 +253,7 @@ async function lignes(uid: number, ids: string[]): Promise<unknown[]> {
   for (const id of ids) {
     const r = await getImage(t.base, uid, id);
     out.push(
-      r === null
-        ? null
-        : [r["chat_id"], r["prompt"], r["model"], pyJsonLoads(String(r["params_json"]), { mode: "natif" })],
+      r === null ? null : [r["chat_id"], r["prompt"], r["model"], JSON.parse(String(r["params_json"]))],
     );
   }
   return out;
@@ -313,7 +308,7 @@ async function jouer(sc: Scenario, idsPar: Map<string, string[]>): Promise<Dict>
       ? r.body
           .split("\n")
           .filter((l) => l)
-          .map((l) => pyJsonLoads(l, { mode: "natif" }) as Dict)
+          .map((l) => JSON.parse(l) as Dict)
       : null;
   const fin = evenements?.at(-1);
   const cid = (corps["chat_id"] as string) || ((fin?.["chat_id"] as string | undefined) ?? "");
@@ -393,7 +388,7 @@ async function essayerOutil(cas: Cas): Promise<Dict> {
   };
 }
 
-describe("vecteurs du Python", () => {
+describe("enregistrements", () => {
   it("scénarios du tour et de l'outil : flux, chat persisté, moteur, exécution identiques", async () => {
     reglerTourImagePourTests({ pingS: 3600 });
     const idsPar = new Map<string, string[]>();
@@ -405,9 +400,7 @@ describe("vecteurs du Python", () => {
     for (const [i, sc] of V.entrees.scenarios.entries())
       expect(n.scenarios[i], `scénario ${sc.nom}`).toEqual(V.sorties.scenarios[i]);
     for (const [i, cas] of V.entrees.outil.entries())
-      expect(nativeJsonSpelling(n.outil[i]), `outil ${cas.nom}`).toEqual(
-        nativeJsonSpelling(V.sorties.outil[i]),
-      );
+      expect(n.outil[i], `outil ${cas.nom}`).toEqual(V.sorties.outil[i]);
   }, 120_000);
 
   it("taille demandée par l'outil et source d'une édition", () => {

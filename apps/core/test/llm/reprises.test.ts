@@ -2,11 +2,10 @@
 /** apps/core/test/llm/reprises.test.ts — taxonomie des pannes LLM, messages, Retry-After et dates HTTP, attentes annulables et pause entre tentatives. */
 import "./environnement-fournisseurs";
 
+import { readFileSync } from "node:fs";
+
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { ErreurPython } from "@elpis/common";
-
-import { lireVecteurs } from "../vecteurs-moteur";
 import { FauxServeur } from "./faux-serveur";
 import { moteurFrais, urlLlama } from "./moteur-frais";
 import type { Moteur } from "./moteur-frais";
@@ -31,8 +30,8 @@ interface VecteursReprises {
   retry_after: { en_tetes: Record<string, string> | null; secondes: number | null }[];
   backoff: { tentative: number; base: number | null; plafond: number | null; max: number }[];
   fournisseur: ({
-    statut: unknown;
-    corps: unknown;
+    statut: number;
+    corps: string;
     url: string | null;
     message_demande: string;
     code: number;
@@ -42,7 +41,7 @@ interface VecteursReprises {
   } & Description)[];
 }
 
-/** Dates from the Python parity vectors that the strict parser reads the same way: [text, epoch seconds] ; `null` = impossible or malformed, so the backoff applies. */
+/** Recorded dates that the strict parser reads the same way: [text, epoch seconds] ; `null` = impossible or malformed, so the backoff applies. */
 const AGREED_DATES: [string, number | null][] = [
   ["Wed, 21 Oct 2015 07:28:00 GMT", 1445412480.0],
   ["Sunday, 06-Nov-94 08:49:37 GMT", 784111777.0],
@@ -58,7 +57,7 @@ const AGREED_DATES: [string, number | null][] = [
   ["Wed, 21 Octobre 2015 07:28:00 GMT", null],
 ];
 
-/** Python-vector dates that are not one of the three RFC 9110 forms (numeric or named zones, RFC 2822 variants, odd spacing): the strict parser returns null so the backoff applies. */
+/** Recorded dates that are not one of the three RFC 9110 forms (numeric or named zones, RFC 2822 variants, odd spacing): the strict parser returns null so the backoff applies. */
 const NOT_HTTP_DATES = new Set([
   "Wed, 21 Oct 2015 07:28:00 +0200",
   "21 Oct 2015 07:28:00 -0000",
@@ -77,7 +76,9 @@ const NOT_HTTP_DATES = new Set([
   "Wed, 21 Oct 2015, 07:28:00, GMT",
 ]);
 
-const V = lireVecteurs<VecteursReprises>("moteur-reprises");
+const V = JSON.parse(
+  readFileSync(new URL("../vecteurs/moteur-reprises.json", import.meta.url), "utf-8"),
+) as VecteursReprises;
 let m: Moteur;
 let s: FauxServeur;
 
@@ -125,28 +126,14 @@ function sansCles<T extends object>(o: T, cles: string[]): Description {
   return Object.fromEntries(Object.entries(o).filter(([k]) => !cles.includes(k))) as unknown as Description;
 }
 
-describe("vecteurs Python", () => {
+describe("enregistrements", () => {
   it("messages par famille", () => {
     expect(m.reprises.KIND_MESSAGES).toEqual(V.messages_famille);
   });
 
   it("erreurs HTTP : fatale, chargement, famille, message, message du fournisseur, détail, corps", () => {
-    // Retired: a provider message that is not text, shown through its Python spelling, a body that is the bare literal NaN or Infinity, and a status that is not a number.
-    const nonText = (corps: string): boolean => {
-      try {
-        const body = JSON.parse(corps) as Record<string, unknown> | null;
-        const error = body?.["error"] as Record<string, unknown> | null | undefined;
-        return [error?.["message"], error?.["detail"], body?.["message"], body?.["detail"]].some(
-          (v) => v !== undefined && v !== null && typeof v !== "string",
-        );
-      } catch (e) {
-        if (e instanceof SyntaxError) return false;
-        throw e;
-      }
-    };
-    for (const c of V.http.filter(
-      (r) => Number.isFinite(r.code) && !nonText(r.corps) && !/^\s*-?(NaN|Infinity)\s*$/.test(r.corps),
-    ))
+    // A provider message that is not text shows as compact JSON; a body that is the bare literal NaN is shown as it is.
+    for (const c of V.http)
       expect(decrire(erreurHttp(c.code, c.corps)), `${c.code} ${c.corps.slice(0, 60)}`).toEqual(
         sansCles(c, ["code", "corps"]),
       );
@@ -170,7 +157,7 @@ describe("vecteurs Python", () => {
     const autres: Record<string, unknown> = {
       aucune: null,
       runtime: Object.assign(new Error("boum"), { name: "RuntimeError" }),
-      valeur: new ErreurPython("ValueError", "x".repeat(400)),
+      valeur: Object.assign(new Error("x".repeat(400)), { name: "ValueError" }),
     };
     for (const c of V.autres) expect(decrire(autres[c.cas]), c.cas).toEqual(sansCles(c, ["cas"]));
   });
@@ -182,17 +169,10 @@ describe("vecteurs Python", () => {
   });
 
   it("Retry-After (secondes, millisecondes, illisible) borné à 60 s", () => {
-    const unusable = new Map<string, number | null>([
-      [JSON.stringify({ "retry-after": "-3" }), null],
-      [JSON.stringify({ "retry-after": "nan" }), null],
-      [JSON.stringify({ "retry-after": "inf" }), null],
-      [JSON.stringify({ "retry-after": "1_0" }), null],
-      [JSON.stringify({ "retry-after-ms": "abc", "retry-after": "5" }), 5],
-    ]);
     for (const c of V.retry_after) {
       const e = c.en_tetes === null ? new m.client.ReadTimeout("") : erreurHttp(429, "", c.en_tetes);
       const key = JSON.stringify(c.en_tetes);
-      expect(m.reprises.retryAfterSeconds(e), key).toBe(unusable.has(key) ? unusable.get(key) : c.secondes);
+      expect(m.reprises.retryAfterSeconds(e), key).toBe(c.secondes);
     }
     const dans30s = new Date(Date.now() + 30_000).toUTCString();
     const delai = m.reprises.retryAfterSeconds(erreurHttp(429, "", { "retry-after": dans30s }));
@@ -212,7 +192,7 @@ describe("vecteurs Python", () => {
     expect(delay("", 0)).toBeNull();
   });
 
-  it("strict HTTP-date parsing agrees with the Python vectors except where Python was lenient", () => {
+  it("strict HTTP-date parsing agrees with the recorded dates except the lenient forms", () => {
     const rows: string[] = [];
     for (const [raw, epoch] of AGREED_DATES) {
       const delay = m.reprises.retryAfterSeconds(
@@ -306,10 +286,7 @@ describe("vecteurs Python", () => {
   });
 
   it("erreur du fournisseur remise en forme HTTP (URL par défaut)", () => {
-    // Retired rows: a status that is text or absent, a body that is not text (the callers pass a number and a string).
-    for (const c of V.fournisseur.filter(
-      (r) => typeof r.statut === "number" && r.statut > 0 && typeof r.corps === "string",
-    )) {
+    for (const c of V.fournisseur) {
       const e = m.reprises.providerHttpError(Number(c.statut), String(c.corps), {
         message: c.message_demande,
         ...(c.url !== null ? { url: c.url } : {}),

@@ -3,7 +3,7 @@
 import { DOSSIER_MOTEUR } from "./environnement-fournisseurs";
 
 import { spawn } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer as serveurTls } from "node:https";
 import { createServer } from "node:net";
 import type { AddressInfo } from "node:net";
@@ -11,7 +11,6 @@ import path from "node:path";
 import * as tls from "node:tls";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { lireVecteurs, nativeJsonSpelling } from "../vecteurs-moteur";
 import { attendre, FauxServeur, portFerme } from "./faux-serveur";
 import { moteurFrais } from "./moteur-frais";
 import type { Moteur } from "./moteur-frais";
@@ -22,12 +21,14 @@ interface VecteursTransport {
   delais_flux: { ctx: number | null; connect: number; read: number; write: number; pool: number }[];
   libelles: Record<string, string>;
   messages: { code: number; location: boolean; message: string }[];
-  corps_json: { valeur: unknown; octets: string }[];
+  corps_json: { valeur: unknown; corps: string }[];
   params: { params: Record<string, string | number>; url: string }[];
   lignes: { morceaux: string[]; lignes: string[] }[];
 }
 
-const V = lireVecteurs<VecteursTransport>("moteur-transport");
+const V = JSON.parse(
+  readFileSync(new URL("../vecteurs/moteur-transport.json", import.meta.url), "utf-8"),
+) as VecteursTransport;
 let m: Moteur;
 const serveurs: FauxServeur[] = [];
 
@@ -92,9 +93,8 @@ describe("vecteurs httpx", () => {
 
   it("corps json= : compact, UTF-8, mêmes valeurs (nombres écrits comme JSON.stringify)", () => {
     for (const c of V.corps_json) {
-      const attendu = Buffer.from(c.octets, "base64").toString("utf-8");
-      if (c.valeur === null) expect(attendu).toBe("");
-      else expect(m.client.corpsJson(c.valeur).toString("utf-8")).toBe(nativeJsonSpelling(attendu));
+      if (c.valeur === null) expect(c.corps).toBe("");
+      else expect(m.client.corpsJson(c.valeur).toString("utf-8")).toBe(c.corps);
     }
   });
 

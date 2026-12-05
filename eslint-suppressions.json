@@ -247,11 +247,6 @@
       "count": 2
     }
   },
-  "apps/core/test/ecart-longueur-explicite.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
   "apps/core/test/erreurs.test.ts": {
     "elpis/no-python-shim": {
       "count": 2
@@ -287,44 +282,9 @@
       "count": 2
     }
   },
-  "apps/core/test/images/magasin.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 3
-    }
-  },
-  "apps/core/test/images/moteurs.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
-  "apps/core/test/images/routes.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/core/test/images/vecteurs.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
   "apps/core/test/interne-toolhost.test.ts": {
     "elpis/no-python-shim": {
       "count": 2
-    }
-  },
-  "apps/core/test/llm/acces-moteurs.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/core/test/llm/connecteurs.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
-  "apps/core/test/llm/reprises.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
     }
   },
   "apps/core/test/loop/aides.ts": {
@@ -533,11 +493,6 @@
     }
   },
   "apps/core/test/turn/routes-compression.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/core/test/turn/tour-image.test.ts": {
     "elpis/no-python-shim": {
       "count": 1
     }

@@ -17,7 +17,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 
 import { createUser, ligneUtilisateur, signerSession } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
-import { HttpError, pyJsonLoads, isErrno } from "@elpis/common";
+import { HttpError, isErrno } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config, invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { initialiserBase, NOM_CLE_IMAGES } from "@elpis/db";
@@ -54,22 +54,7 @@ type Reponse = {
 };
 type Etape = [string, ...unknown[]];
 
-/** Console steps of a malformed body Python coerced into an effect (a probe sent, a key stored or erased): replayed with the body a client sends for that effect; admin/http-inputs-characterization.test.ts pins what the native layer answers to the recorded body. */
-const NATIVE_OPTIONS: ReadonlyMap<
-  number,
-  { entetes?: Record<string, string>; json?: unknown; corps?: string }
-> = new Map([
-  [104, { json: {} }],
-  [105, { json: {} }],
-  [107, { json: { provider: "inconnu", verify: "False", model: "12", timeout_sec: 900 } }],
-  [109, { json: { ca_pem: "pas un pem", verify: false } }],
-  [145, { json: { api_key: "12345", url: "{oa}" } }],
-  [147, { json: { api_key: "" } }],
-]);
-
-const V = pyJsonLoads(readFileSync(new URL("../vecteurs/images-routes.json", import.meta.url), "utf-8"), {
-  mode: "natif",
-}) as {
+const V = JSON.parse(readFileSync(new URL("../vecteurs/images-routes.json", import.meta.url), "utf-8")) as {
   noms_cas: [string, unknown, string, string][];
   noms: string[];
   dispositions_cas: [string, string][];
@@ -98,45 +83,10 @@ const V = pyJsonLoads(readFileSync(new URL("../vecteurs/images-routes.json", imp
   config_finale: unknown;
 };
 
-/** One 422 item of a query parameter, as the native layer gives it. */
-const queryItem = (type: string, key: string, msg: string): unknown => ({
-  detail: [{ type, loc: ["query", key], msg, input: null }],
-});
-const NOT_A_NUMBER = queryItem("invalid_type", "before", "type invalide (nombre attendu)");
-const NOT_AN_INTEGER = (key: string): unknown =>
-  queryItem("invalid_type", key, "type invalide (entier attendu)");
-/** Steps whose answer the native parameters change (owner decisions D1, D2 of step 4.8), by index: reason, status, reply. */
-const CHANGED_STEPS: Readonly<Record<number, [string, number, unknown]>> = {
-  30: ["`nan` is no number text (was 400 « Curseur invalide. »)", 422, NOT_A_NUMBER],
-  31: ["`inf` is no number text (was 400 « Curseur invalide. »)", 422, NOT_A_NUMBER],
-  32: ["`-Infinity` is no number text (was 400 « Curseur invalide. »)", 422, NOT_A_NUMBER],
-  33: ["an empty cursor: the 422 list of the native layer", 422, NOT_A_NUMBER],
-  34: ["a limit that is not digits: the 422 list of the native layer", 422, NOT_AN_INTEGER("limit")],
-  37: ["`2.0` is no integer text (Python read it as 2)", 422, NOT_AN_INTEGER("limit")],
-  38: [
-    "an unsafe integer is out of bounds (was 400 « Paramètre hors bornes. »)",
-    422,
-    queryItem("too_big", "limit", "hors bornes"),
-  ],
-  39: [
-    "the conversation id bounds are in the schema (was 400 « Conversation invalide. »)",
-    422,
-    queryItem("too_small", "chat_id", "hors bornes"),
-  ],
-  40: [
-    "the conversation id bounds are in the schema (was 400 « Conversation invalide. »)",
-    422,
-    queryItem("too_big", "chat_id", "hors bornes"),
-  ],
-  48: ["a thumb flag that is not digits: the 422 list of the native layer", 422, NOT_AN_INTEGER("thumb")],
-};
-
-describe("fonctions pures (vecteurs Python)", () => {
+describe("fonctions pures (enregistrements)", () => {
   it("download_name : comme imageFileName de l'interface", () => {
-    const texte = readFileSync(new URL("../vecteurs/images-routes.json", import.meta.url), "utf-8");
-    const cas = (pyJsonLoads(texte) as { noms_cas: [string, unknown, string, string][] }).noms_cas;
-    // Retired: the seed of a stored image is an integer or absent (`readParams`); a boolean, a float or a number beyond 2^53 in the name is Python's `str()` of a malformed `params_json`.
-    const lisibles = cas.flatMap((c, k) => (c[1] === null || Number.isSafeInteger(c[1]) ? [k] : []));
+    const cas = V.noms_cas;
+    const lisibles = cas.map((_, k) => k);
     expect(lisibles.length).toBeGreaterThan(8);
     expect(
       lisibles.map((k) =>
@@ -147,27 +97,23 @@ describe("fonctions pures (vecteurs Python)", () => {
           cas[k]?.[3],
         ),
       ),
-    ).toEqual(lisibles.map((k) => V.noms[k]));
+    ).toEqual(V.noms);
   });
 
   it("Content-Disposition de FileResponse", () => {
     expect(V.dispositions_cas.map(([n, t]) => contentDisposition(n, t))).toEqual(V.dispositions);
   });
 
-  // Retired rows: a range number with a sign, an underscore or non-ASCII digits, which only Python's int() read.
-  const RANGE_RETIRED = new Set(["bytes=1_0-2", "bytes=+1-2", "bytes=\u0661-\u0663", "bytes=--5"]);
-
   it("_parse_range_header : plages fusionnées, erreurs 400 et 416", () => {
     for (const [i, [h, taille]] of V.plages_cas.entries()) {
-      if (RANGE_RETIRED.has(h)) continue;
       let obtenu: (typeof V.plages)[number];
       try {
         obtenu = { resultat: parseRangeHeader(h, taille) };
       } catch (e) {
         if (e instanceof PlageMalformee)
-          obtenu = { erreur: "MalformedRangeHeader", contenu: e.contenu, taille: null };
+          obtenu = { erreur: "PlageMalformee", contenu: e.contenu, taille: null };
         else if (e instanceof PlageInsatisfiable)
-          obtenu = { erreur: "RangeNotSatisfiable", contenu: null, taille: e.taille };
+          obtenu = { erreur: "PlageInsatisfiable", contenu: null, taille: e.taille };
         else throw e;
       }
       expect(obtenu, `${JSON.stringify(h)} / ${taille}`).toEqual(V.plages[i]);
@@ -277,7 +223,7 @@ async function disque(b: Base): Promise<unknown> {
   return JSON.parse(inverse(JSON.stringify(image)));
 }
 
-/** Prépare base, dossier, comptes, réglages, images et fichiers comme le générateur. */
+/** Prépare base, dossier, comptes, réglages, images et fichiers. */
 async function preparer(t: BaseDeTest, dossier: string): Promise<Record<string, number>> {
   const b = t.base;
   await initialiserBase(b);
@@ -319,7 +265,7 @@ async function preparer(t: BaseDeTest, dossier: string): Promise<Record<string, 
   return ids;
 }
 
-describe.each(MOTEURS_BASE)("routes rejouées contre FastAPI (%s)", (moteurBase) => {
+describe.each(MOTEURS_BASE)("routes rejouées (%s)", (moteurBase) => {
   let t: BaseDeTest;
   let dossier: string;
   let restaurer: () => void;
@@ -384,20 +330,12 @@ describe.each(MOTEURS_BASE)("routes rejouées contre FastAPI (%s)", (moteurBase)
         forgetCapabilities();
         continue;
       }
-      const [nom, methode, chemin, recorded, statutVecteur] = etape as [
+      const [nom, methode, chemin, options] = etape as [
         string | null,
         string,
         string,
         { entetes?: Record<string, string>; json?: unknown; corps?: string },
-        number?,
       ];
-      const options = NATIVE_OPTIONS.get(i) ?? recorded;
-      // Retired: an image whose `params_json` is not an object made its file and the gallery of its owner answer 500 (Python's AttributeError); it holds no seed and is served.
-      const statutTs =
-        nom === "carol" &&
-        (chemin === "/api/images/00000000000000000000000000000007" || chemin === "/api/images")
-          ? 200
-          : statutVecteur;
       const entetes: Record<string, string> = {};
       for (const [k, v] of Object.entries(options.entetes ?? {}))
         entetes[k] = v === "{etag}" ? (etag ?? "") : v === "{lm}" ? (lm ?? "") : v;
@@ -418,23 +356,6 @@ describe.each(MOTEURS_BASE)("routes rejouées contre FastAPI (%s)", (moteurBase)
           (q.entetes["authorization"] as string | undefined) ?? null,
         ],
       );
-      if (statutVecteur === 405 || (attendu && "statut" in attendu && attendu.statut === 405)) {
-        // D5: a method with no route is a plain 404 (Starlette answered 405 + Allow); the engine is not called.
-        expect(
-          [r.statusCode, r.body === "" ? null : r.json(), recu],
-          `étape ${i} : ${methode} ${chemin} (D5)`,
-        ).toEqual([404, methode === "HEAD" ? null : { detail: "Not Found" }, []]);
-        continue;
-      }
-      const changed = CHANGED_STEPS[i];
-      if (changed !== undefined) {
-        expect([r.statusCode, r.json()], `étape ${i} : ${changed[0]}`).toEqual([changed[1], changed[2]]);
-        continue;
-      }
-      if (statutTs !== undefined) {
-        expect(r.statusCode, `étape ${i} : ${methode} ${chemin} (écart déclaré)`).toBe(statutTs);
-        continue;
-      }
       let corps = r.rawPayload;
       const h: Record<string, string> = {};
       for (const k of V.entetes) if (r.headers[k] !== undefined) h[k] = String(r.headers[k]);
@@ -445,10 +366,6 @@ describe.each(MOTEURS_BASE)("routes rejouées contre FastAPI (%s)", (moteurBase)
       }
       if (r.statusCode === 200 && h["etag"] && etag === undefined)
         [etag, lm] = [h["etag"], h["last-modified"]];
-      // Le générateur monte le routeur sans les intergiciels de server/app.py (nosniff) ; le socle les applique.
-      if (h["content-type"] === "application/json; charset=utf-8") h["content-type"] = "application/json";
-      if (attendu && "entetes" in attendu && !("x-content-type-options" in attendu.entetes))
-        delete h["x-content-type-options"];
       const texte = new TextDecoder("utf-8").decode(corps).replace(/"latency_ms":\d+/g, '"latency_ms":0');
       if (texte.includes('"latency_ms"')) delete h["content-length"];
       expect(
@@ -459,7 +376,7 @@ describe.each(MOTEURS_BASE)("routes rejouées contre FastAPI (%s)", (moteurBase)
           moteur: recu,
         },
         `étape ${i} : ${nom ?? "anonyme"} ${methode} ${chemin} ${JSON.stringify(options)}\n${texte}`,
-      ).toEqual(sansGrainesPython(attendu));
+      ).toEqual(attendu);
     }
     expect(await disque(t.base)).toEqual(V.config_finale);
     const restants: string[] = [];
@@ -468,23 +385,6 @@ describe.each(MOTEURS_BASE)("routes rejouées contre FastAPI (%s)", (moteurBase)
     expect(restants.sort()).toEqual(V.fichiers_restants);
   });
 });
-
-/** Retired: the seed of a stored image is an integer within 2^53 (`readParams`); a boolean or a longer number in a stored `params_json` is Python's reading of a malformed row, so the gallery leaves it out. The recording spells gallery instants as Python floats (`1.0`), the gallery writes numbers. */
-function sansGrainesPython<
-  T extends { corps?: string; entetes?: Record<string, string> } | { disque: unknown } | null | undefined,
->(attendu: T): T {
-  if (attendu === undefined || attendu === null || !("corps" in attendu)) return attendu;
-  const texte = Buffer.from(attendu.corps ?? "", "base64").toString("utf-8");
-  const lisible = texte
-    .replace(/"seed":(true|false|\d{16,}),(?="chat_id")/g, "")
-    .replace(/"(created_at|next_before)":(-?\d+)\.0(?=[,}])/g, '"$1":$2');
-  const entetes = { ...attendu.entetes };
-  if (lisible !== texte) entetes["content-length"] = String(Buffer.byteLength(lisible));
-  const nom = entetes["content-disposition"];
-  if (nom !== undefined)
-    entetes["content-disposition"] = nom.replace(/-(True|123456789012345678901)\.png/, "-00000000.png");
-  return { ...attendu, corps: Buffer.from(lisible, "utf-8").toString("base64"), entetes };
-}
 
 describe("sonde du modèle et montage", () => {
   let t: BaseDeTest;

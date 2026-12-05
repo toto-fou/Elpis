@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/llm/providers/payload-octets.test.ts — corps llama.cpp envoyé octet pour octet comme httpx (`json=`), sondes simulées des deux côtés. */
+/** apps/core/test/llm/providers/payload-octets.test.ts — corps llama.cpp envoyé octet pour octet, sondes simulées des deux côtés. */
 import "../environnement-fournisseurs";
+
+import { readFileSync } from "node:fs";
 
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { corpsSansPlafondExplicite } from "../../ecart-longueur-explicite";
-import { lireVecteurs, nativeJsonSpelling } from "../../vecteurs-moteur";
 import { moteurFrais } from "../moteur-frais";
 import type { Moteur } from "../moteur-frais";
 import type { engineCaps as engineCapsReel } from "../../../src/llm/providers/llama-capacites";
@@ -59,10 +59,14 @@ interface CasPayload {
   user: unknown;
   sampling: Record<string, unknown>;
   messages: unknown[];
-  octets: string;
+  corps: string;
 }
 
-const V = lireVecteurs<{ payloads: CasPayload[] }>("moteur-fournisseurs");
+const V = JSON.parse(
+  readFileSync(new URL("../../vecteurs/moteur-fournisseurs.json", import.meta.url), "utf-8"),
+) as {
+  payloads: CasPayload[];
+};
 let m: Moteur;
 
 beforeAll(async () => {
@@ -73,10 +77,8 @@ afterAll(async () => {
   await m.fermer();
 });
 
-const ECARTS_LONGUEUR = new Set(["build_ancien_plafond_explicite"]);
-
-describe("corps de requête llama.cpp (vecteurs Python : octets de httpx)", () => {
-  it("ordre des champs, flottants Python, UTF-8 brut, kwargs de gabarit, budget, slot : octets identiques", async () => {
+describe("corps de requête llama.cpp (enregistrements : octets envoyés)", () => {
+  it("ordre des champs, flottants, UTF-8 brut, kwargs de gabarit, budget, slot : octets identiques", async () => {
     expect(V.payloads.length).toBeGreaterThanOrEqual(7);
     for (const c of V.payloads) {
       const caps =
@@ -92,7 +94,7 @@ describe("corps de requête llama.cpp (vecteurs Python : octets de httpx)", () =
       );
       const p = await m.llamacpp.buildLlamaPayload(structuredClone(c.messages), {
         targetModel: c.modele,
-        // The loop names a missing user "guest"; the recorded unit call passed None and wrote str(None).
+        // The loop names a missing user "guest".
         userId: typeof c.user === "string" || typeof c.user === "number" ? c.user : "guest",
         samplingParams: structuredClone(c.sampling),
         llamaNative: c.natif,
@@ -103,17 +105,7 @@ describe("corps de requête llama.cpp (vecteurs Python : octets de httpx)", () =
         preserveReasoning: c.conserve_demande,
         slotAvoidOwn: c.evite,
       });
-      const python = Buffer.from(c.octets, "base64").toString("utf-8");
-      let attendu = python;
-      if (ECARTS_LONGUEUR.has(c.nom)) {
-        attendu = corpsSansPlafondExplicite(python, c.sampling);
-        expect(attendu, `${c.nom} : l'écart admis existe encore`).not.toBe(python);
-      }
-      if (c.user === null) {
-        expect(python, c.nom).toContain('"user":"None"');
-        attendu = attendu.replace('"user":"None"', '"user":"guest"');
-      }
-      expect(m.client.corpsJson(p).toString("utf-8"), c.nom).toBe(nativeJsonSpelling(attendu));
+      expect(m.client.corpsJson(p).toString("utf-8"), c.nom).toBe(c.corps);
     }
   });
 });

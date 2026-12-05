@@ -52,9 +52,7 @@
       {
         "nom": "hors_groupe",
         "config": {
-          "groups": [
-            99
-          ]
+          "groups": [99]
         },
         "corps": {
           "chat_id": "pv-3",
@@ -80,9 +78,7 @@
         "nom": "admin_hors_groupe",
         "uid": 3,
         "config": {
-          "groups": [
-            99
-          ]
+          "groups": [99]
         },
         "corps": {
           "chat_id": "pv-4",
@@ -138,7 +134,7 @@
       {
         "nom": "chat_trop_long",
         "corps": {
-          "chat_id": "\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9",
+          "chat_id": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
           "messages": [
             {
               "role": "user",
@@ -342,12 +338,7 @@
       },
       {
         "nom": "compression_en_cours",
-        "avant": [
-          [
-            "compression",
-            "pv-15"
-          ]
-        ],
+        "avant": [["compression", "pv-15"]],
         "corps": {
           "chat_id": "pv-15",
           "messages": [
@@ -370,12 +361,7 @@
       },
       {
         "nom": "generation_en_cours",
-        "avant": [
-          [
-            "verrou",
-            "pv-16"
-          ]
-        ],
+        "avant": [["verrou", "pv-16"]],
         "corps": {
           "chat_id": "pv-16",
           "messages": [
@@ -667,7 +653,7 @@
               "content": [
                 {
                   "type": "text",
-                  "text": "La m\u00eame en bleu"
+                  "text": "La même en bleu"
                 },
                 {
                   "type": "image_url",
@@ -778,7 +764,7 @@
             [
               {
                 "role": "user",
-                "content": "\u00e9cris a"
+                "content": "écris a"
               },
               {
                 "role": "assistant",
@@ -802,7 +788,7 @@
           "messages": [
             {
               "role": "user",
-              "content": "\u00e9cris a"
+              "content": "écris a"
             },
             {
               "role": "assistant",
@@ -906,7 +892,7 @@
           [
             {
               "role": "user",
-              "content": "r\u00e9\u00e9crit ailleurs"
+              "content": "réécrit ailleurs"
             }
           ]
         ],
@@ -1040,11 +1026,7 @@
           "ratio": "4:3"
         },
         "appels": [
-          [
-            "pas",
-            "un",
-            "objet"
-          ],
+          ["pas", "un", "objet"],
           {
             "prompt": "  "
           },
@@ -1110,16 +1092,8 @@
       }
     ],
     "tailles": [
-      [
-        {},
-        "1:1",
-        1024
-      ],
-      [
-        {},
-        "16:9",
-        1024
-      ],
+      [{}, "1:1", 1024],
+      [{}, "16:9", 1024],
       [
         {
           "max_side": 768
@@ -1127,17 +1101,11 @@
         "16:9",
         1536
       ],
-      [
-        {},
-        "9:21",
-        512
-      ],
+      [{}, "9:21", 512],
       [
         {
           "size_policy": "fixed",
-          "sizes": [
-            "1024x1024"
-          ]
+          "sizes": ["1024x1024"]
         },
         "16:9",
         1024
@@ -1146,10 +1114,7 @@
         {
           "provider": "openai",
           "size_policy": "fixed",
-          "sizes": [
-            "1024x1024",
-            "1792x1024"
-          ]
+          "sizes": ["1024x1024", "1792x1024"]
         },
         "16:9",
         1024
@@ -1158,10 +1123,7 @@
         {
           "provider": "openai",
           "size_policy": "fixed",
-          "sizes": [
-            "1024x1024",
-            "1792x1024"
-          ]
+          "sizes": ["1024x1024", "1792x1024"]
         },
         "3:4",
         1024
@@ -1170,9 +1132,7 @@
         {
           "provider": "openai",
           "size_policy": "fixed",
-          "sizes": [
-            "pas une taille"
-          ]
+          "sizes": ["pas une taille"]
         },
         "4:3",
         1024
@@ -1181,10 +1141,7 @@
         {
           "provider": "openai",
           "size_policy": "fixed",
-          "sizes": [
-            "1024x1024",
-            "1024x1024"
-          ]
+          "sizes": ["1024x1024", "1024x1024"]
         },
         "1:1",
         2048
@@ -1193,10 +1150,7 @@
         {
           "provider": "openai",
           "size_policy": "fixed",
-          "sizes": [
-            "512x512",
-            "1024x1024"
-          ]
+          "sizes": ["512x512", "1024x1024"]
         },
         "1:1",
         1024
@@ -1205,10 +1159,7 @@
         {
           "provider": "openai",
           "size_policy": "fixed",
-          "sizes": [
-            "1024x1792",
-            "1792x1024"
-          ]
+          "sizes": ["1024x1792", "1792x1024"]
         },
         "1:1",
         1024
@@ -1276,7 +1227,7 @@
         }
       ]
     ],
-    "etat_compaction": "<summary>r\u00e9sum\u00e9</summary>"
+    "etat_compaction": "<summary>résumé</summary>"
   },
   "sorties": {
     "png": "iVBORw0KGgoAAAANSUhEUgAAAEAAAAAwCAIAAAAuKetIAAAAU0lEQVR4nO3PQQ3AIADAQEAIwlCH1IngcVnSU9DOfc/4s6UDXjWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaB9gfYBeCMAmoUAAAAASUVORK5CYII=",
@@ -1284,7 +1235,7 @@
     "scenarios": [
       {
         "statut": 503,
-        "corps": "{\"detail\":{\"code\":\"unavailable\",\"message\":\"Aucun moteur d'images n'est configur\u00e9.\"}}",
+        "corps": "{\"detail\":{\"code\":\"unavailable\",\"message\":\"Aucun moteur d'images n'est configuré.\"}}",
         "evenements": null,
         "chat": null,
         "soumissions": [],
@@ -1295,7 +1246,7 @@
       },
       {
         "statut": 403,
-        "corps": "{\"detail\":{\"code\":\"forbidden\",\"message\":\"La g\u00e9n\u00e9ration d'images est d\u00e9sactiv\u00e9e dans vos Param\u00e8tres.\"}}",
+        "corps": "{\"detail\":{\"code\":\"forbidden\",\"message\":\"La génération d'images est désactivée dans vos Paramètres.\"}}",
         "evenements": null,
         "chat": null,
         "soumissions": [],
@@ -1306,7 +1257,7 @@
       },
       {
         "statut": 403,
-        "corps": "{\"detail\":{\"code\":\"forbidden\",\"message\":\"La g\u00e9n\u00e9ration d'images n'est pas ouverte \u00e0 votre compte.\"}}",
+        "corps": "{\"detail\":{\"code\":\"forbidden\",\"message\":\"La génération d'images n'est pas ouverte à votre compte.\"}}",
         "evenements": null,
         "chat": null,
         "soumissions": [],
@@ -1322,7 +1273,7 @@
           {
             "type": "mode",
             "kind": "image",
-            "text": "G\u00e9n\u00e9ration d'image\u2026"
+            "text": "Génération d'image…"
           },
           {
             "type": "image_progress",
@@ -1353,11 +1304,9 @@
           },
           {
             "type": "final",
-            "assistant": "[Image g\u00e9n\u00e9r\u00e9e : \u00ab Un phare sous l'orage \u00bb]",
+            "assistant": "[Image générée : « Un phare sous l'orage »]",
             "chat_id": "pv-4",
-            "run_ids": [
-              "<run>"
-            ],
+            "run_ids": ["<run>"],
             "generated_images": [
               {
                 "id": "<img1>",
@@ -1397,10 +1346,8 @@
             },
             {
               "role": "assistant",
-              "run_ids": [
-                "<run>"
-              ],
-              "content": "[Image g\u00e9n\u00e9r\u00e9e : \u00ab Un phare sous l'orage \u00bb]",
+              "run_ids": ["<run>"],
+              "content": "[Image générée : « Un phare sous l'orage »]",
               "generated_images": [
                 {
                   "id": "<img1>",
@@ -1429,13 +1376,7 @@
           }
         ],
         "annule": false,
-        "run": [
-          "image",
-          "ok",
-          "",
-          "pv-4",
-          "qwen-image"
-        ],
+        "run": ["image", "ok", "", "pv-4", "qwen-image"],
         "verrou": false,
         "images": [
           [
@@ -1455,7 +1396,7 @@
       },
       {
         "statut": 400,
-        "corps": "{\"detail\":\"image_gen doit \u00eatre un objet\"}",
+        "corps": "{\"detail\":\"image_gen doit être un objet\"}",
         "evenements": null,
         "chat": null,
         "soumissions": [],
@@ -1466,7 +1407,7 @@
       },
       {
         "statut": 400,
-        "corps": "{\"detail\":\"messages doit \u00eatre une liste\"}",
+        "corps": "{\"detail\":\"messages doit être une liste\"}",
         "evenements": null,
         "chat": null,
         "soumissions": [],
@@ -1488,7 +1429,7 @@
       },
       {
         "statut": 400,
-        "corps": "{\"detail\":\"messages: le dernier message doit \u00eatre la demande\"}",
+        "corps": "{\"detail\":\"messages: le dernier message doit être la demande\"}",
         "evenements": null,
         "chat": null,
         "soumissions": [],
@@ -1499,7 +1440,7 @@
       },
       {
         "statut": 400,
-        "corps": "{\"detail\":\"messages: le dernier message doit \u00eatre la demande\"}",
+        "corps": "{\"detail\":\"messages: le dernier message doit être la demande\"}",
         "evenements": null,
         "chat": null,
         "soumissions": [],
@@ -1521,7 +1462,7 @@
       },
       {
         "statut": 400,
-        "corps": "{\"detail\":{\"code\":\"invalid\",\"message\":\"D\u00e9crivez l'image \u00e0 g\u00e9n\u00e9rer.\"}}",
+        "corps": "{\"detail\":{\"code\":\"invalid\",\"message\":\"Décrivez l'image à générer.\"}}",
         "evenements": null,
         "chat": null,
         "soumissions": [],
@@ -1532,7 +1473,7 @@
       },
       {
         "statut": 404,
-        "corps": "{\"detail\":{\"code\":\"invalid\",\"message\":\"Image \u00e0 modifier introuvable ou expir\u00e9e.\"}}",
+        "corps": "{\"detail\":{\"code\":\"invalid\",\"message\":\"Image à modifier introuvable ou expirée.\"}}",
         "evenements": null,
         "chat": null,
         "soumissions": [],
@@ -1543,7 +1484,7 @@
       },
       {
         "statut": 503,
-        "corps": "{\"detail\":{\"code\":\"unavailable\",\"message\":\"Moteur d'images injoignable. V\u00e9rifiez Administration \u203a Mod\u00e8les et services \u203a Images.\"}}",
+        "corps": "{\"detail\":{\"code\":\"unavailable\",\"message\":\"Moteur d'images injoignable. Vérifiez Administration › Modèles et services › Images.\"}}",
         "evenements": null,
         "chat": null,
         "soumissions": [],
@@ -1565,7 +1506,7 @@
       },
       {
         "statut": 409,
-        "corps": "{\"detail\":{\"code\":\"engine_unavailable\",\"reason\":\"missing\",\"message\":\"Le serveur s\u00e9lectionn\u00e9 n'existe plus.\"}}",
+        "corps": "{\"detail\":{\"code\":\"engine_unavailable\",\"reason\":\"missing\",\"message\":\"Le serveur sélectionné n'existe plus.\"}}",
         "evenements": null,
         "chat": null,
         "soumissions": [],
@@ -1603,7 +1544,7 @@
           {
             "type": "mode",
             "kind": "image",
-            "text": "G\u00e9n\u00e9ration d'image\u2026"
+            "text": "Génération d'image…"
           },
           {
             "type": "image_progress",
@@ -1658,11 +1599,9 @@
           },
           {
             "type": "final",
-            "assistant": "[Image g\u00e9n\u00e9r\u00e9e : \u00ab Un phare sous l'orage \u00bb]",
+            "assistant": "[Image générée : « Un phare sous l'orage »]",
             "chat_id": "t-1",
-            "run_ids": [
-              "<run>"
-            ],
+            "run_ids": ["<run>"],
             "generated_images": [
               {
                 "id": "<img2>",
@@ -1702,10 +1641,8 @@
             },
             {
               "role": "assistant",
-              "run_ids": [
-                "<run>"
-              ],
-              "content": "[Image g\u00e9n\u00e9r\u00e9e : \u00ab Un phare sous l'orage \u00bb]",
+              "run_ids": ["<run>"],
+              "content": "[Image générée : « Un phare sous l'orage »]",
               "generated_images": [
                 {
                   "id": "<img2>",
@@ -1734,13 +1671,7 @@
           }
         ],
         "annule": false,
-        "run": [
-          "image",
-          "ok",
-          "",
-          "t-1",
-          "qwen-image"
-        ],
+        "run": ["image", "ok", "", "t-1", "qwen-image"],
         "verrou": false,
         "images": [
           [
@@ -1765,7 +1696,7 @@
           {
             "type": "mode",
             "kind": "image",
-            "text": "G\u00e9n\u00e9ration d'image\u2026"
+            "text": "Génération d'image…"
           },
           {
             "type": "image_progress",
@@ -1796,11 +1727,9 @@
           },
           {
             "type": "final",
-            "assistant": "[Image g\u00e9n\u00e9r\u00e9e : \u00ab Plus sombre \u00bb]",
+            "assistant": "[Image générée : « Plus sombre »]",
             "chat_id": "t-1",
-            "run_ids": [
-              "<run>"
-            ],
+            "run_ids": ["<run>"],
             "generated_images": [
               {
                 "id": "<img3>",
@@ -1839,10 +1768,8 @@
             },
             {
               "role": "assistant",
-              "content": "[Image g\u00e9n\u00e9r\u00e9e : \u00ab Un phare sous l'orage \u00bb]",
-              "run_ids": [
-                "<run>"
-              ],
+              "content": "[Image générée : « Un phare sous l'orage »]",
+              "run_ids": ["<run>"],
               "generated_images": [
                 {
                   "id": "<img2>",
@@ -1872,10 +1799,8 @@
             },
             {
               "role": "assistant",
-              "run_ids": [
-                "<run>"
-              ],
-              "content": "[Image g\u00e9n\u00e9r\u00e9e : \u00ab Plus sombre \u00bb]",
+              "run_ids": ["<run>"],
+              "content": "[Image générée : « Plus sombre »]",
               "generated_images": [
                 {
                   "id": "<img3>",
@@ -1906,13 +1831,7 @@
           }
         ],
         "annule": false,
-        "run": [
-          "image",
-          "ok",
-          "",
-          "t-1",
-          "qwen-image"
-        ],
+        "run": ["image", "ok", "", "t-1", "qwen-image"],
         "verrou": false,
         "images": [
           [
@@ -1937,7 +1856,7 @@
           {
             "type": "mode",
             "kind": "image",
-            "text": "G\u00e9n\u00e9ration d'image\u2026"
+            "text": "Génération d'image…"
           },
           {
             "type": "image_progress",
@@ -1954,16 +1873,14 @@
           {
             "type": "image_error",
             "code": "refused",
-            "message": "Le moteur n'a pas pu g\u00e9n\u00e9rer l'image.",
+            "message": "Le moteur n'a pas pu générer l'image.",
             "retryable": false
           },
           {
             "type": "final",
-            "assistant": "[\u00c9chec de la g\u00e9n\u00e9ration d'image : Le moteur n'a pas pu g\u00e9n\u00e9rer l'image.]",
+            "assistant": "[Échec de la génération d'image : Le moteur n'a pas pu générer l'image.]",
             "chat_id": "t-2",
-            "run_ids": [
-              "<run>"
-            ],
+            "run_ids": ["<run>"],
             "generated_images": [],
             "image": true,
             "revised_prompt": "",
@@ -1974,7 +1891,7 @@
             },
             "image_error": {
               "code": "refused",
-              "message": "Le moteur n'a pas pu g\u00e9n\u00e9rer l'image.",
+              "message": "Le moteur n'a pas pu générer l'image.",
               "retryable": false
             },
             "title": "Un phare sous l'orage"
@@ -1996,13 +1913,11 @@
             },
             {
               "role": "assistant",
-              "run_ids": [
-                "<run>"
-              ],
-              "content": "[\u00c9chec de la g\u00e9n\u00e9ration d'image : Le moteur n'a pas pu g\u00e9n\u00e9rer l'image.]",
+              "run_ids": ["<run>"],
+              "content": "[Échec de la génération d'image : Le moteur n'a pas pu générer l'image.]",
               "image_error": {
                 "code": "refused",
-                "message": "Le moteur n'a pas pu g\u00e9n\u00e9rer l'image.",
+                "message": "Le moteur n'a pas pu générer l'image.",
                 "retryable": false
               }
             }
@@ -2019,13 +1934,7 @@
           }
         ],
         "annule": false,
-        "run": [
-          "image",
-          "error",
-          "refused",
-          "t-2",
-          "qwen-image"
-        ],
+        "run": ["image", "error", "refused", "t-2", "qwen-image"],
         "verrou": false,
         "images": []
       },
@@ -2036,7 +1945,7 @@
           {
             "type": "mode",
             "kind": "image",
-            "text": "G\u00e9n\u00e9ration d'image\u2026"
+            "text": "Génération d'image…"
           },
           {
             "type": "image_progress",
@@ -2065,16 +1974,14 @@
           {
             "type": "image_error",
             "code": "cancelled",
-            "message": "G\u00e9n\u00e9ration arr\u00eat\u00e9e.",
+            "message": "Génération arrêtée.",
             "retryable": true
           },
           {
             "type": "final",
-            "assistant": "[G\u00e9n\u00e9ration d'image arr\u00eat\u00e9e]",
+            "assistant": "[Génération d'image arrêtée]",
             "chat_id": "t-3",
-            "run_ids": [
-              "<run>"
-            ],
+            "run_ids": ["<run>"],
             "generated_images": [],
             "image": true,
             "revised_prompt": "",
@@ -2085,7 +1992,7 @@
             },
             "image_error": {
               "code": "cancelled",
-              "message": "G\u00e9n\u00e9ration arr\u00eat\u00e9e.",
+              "message": "Génération arrêtée.",
               "retryable": true
             },
             "cancelled": true,
@@ -2108,13 +2015,11 @@
             },
             {
               "role": "assistant",
-              "run_ids": [
-                "<run>"
-              ],
-              "content": "[G\u00e9n\u00e9ration d'image arr\u00eat\u00e9e]",
+              "run_ids": ["<run>"],
+              "content": "[Génération d'image arrêtée]",
               "image_error": {
                 "code": "cancelled",
-                "message": "G\u00e9n\u00e9ration arr\u00eat\u00e9e.",
+                "message": "Génération arrêtée.",
                 "retryable": true
               }
             }
@@ -2131,13 +2036,7 @@
           }
         ],
         "annule": true,
-        "run": [
-          "image",
-          "cancelled",
-          "cancelled",
-          "t-3",
-          "qwen-image"
-        ],
+        "run": ["image", "cancelled", "cancelled", "t-3", "qwen-image"],
         "verrou": false,
         "images": []
       },
@@ -2148,7 +2047,7 @@
           {
             "type": "mode",
             "kind": "image",
-            "text": "G\u00e9n\u00e9ration d'image\u2026"
+            "text": "Génération d'image…"
           },
           {
             "type": "image_progress",
@@ -2175,15 +2074,13 @@
                 "seed": "<seed>"
               }
             ],
-            "prompt": "La m\u00eame en bleu"
+            "prompt": "La même en bleu"
           },
           {
             "type": "final",
-            "assistant": "[Image g\u00e9n\u00e9r\u00e9e : \u00ab La m\u00eame en bleu \u00bb]",
+            "assistant": "[Image générée : « La même en bleu »]",
             "chat_id": "t-4",
-            "run_ids": [
-              "<run>"
-            ],
+            "run_ids": ["<run>"],
             "generated_images": [
               {
                 "id": "<img4>",
@@ -2204,18 +2101,18 @@
             "metrics": {
               "model": "qwen-image"
             },
-            "title": "La m\u00eame en bleu"
+            "title": "La même en bleu"
           }
         ],
         "chat": {
-          "title": "La m\u00eame en bleu",
+          "title": "La même en bleu",
           "messages": [
             {
               "role": "user",
               "content": [
                 {
                   "type": "text",
-                  "text": "La m\u00eame en bleu"
+                  "text": "La même en bleu"
                 },
                 {
                   "type": "image_url",
@@ -2235,10 +2132,8 @@
             },
             {
               "role": "assistant",
-              "run_ids": [
-                "<run>"
-              ],
-              "content": "[Image g\u00e9n\u00e9r\u00e9e : \u00ab La m\u00eame en bleu \u00bb]",
+              "run_ids": ["<run>"],
+              "content": "[Image générée : « La même en bleu »]",
               "generated_images": [
                 {
                   "id": "<img4>",
@@ -2258,7 +2153,7 @@
         },
         "soumissions": [
           {
-            "prompt": "La m\u00eame en bleu",
+            "prompt": "La même en bleu",
             "width": 1024,
             "height": 576,
             "seed": "<seed>",
@@ -2269,18 +2164,12 @@
           }
         ],
         "annule": false,
-        "run": [
-          "image",
-          "ok",
-          "",
-          "t-4",
-          "qwen-image"
-        ],
+        "run": ["image", "ok", "", "t-4", "qwen-image"],
         "verrou": false,
         "images": [
           [
             "t-4",
-            "La m\u00eame en bleu",
+            "La même en bleu",
             "qwen-image",
             {
               "size": "1024x576",
@@ -2300,7 +2189,7 @@
           {
             "type": "mode",
             "kind": "image",
-            "text": "G\u00e9n\u00e9ration d'image\u2026"
+            "text": "Génération d'image…"
           },
           {
             "type": "image_progress",
@@ -2331,11 +2220,9 @@
           },
           {
             "type": "final",
-            "assistant": "[Image g\u00e9n\u00e9r\u00e9e : \u00ab Un phare sous l'orage \u00bb]",
+            "assistant": "[Image générée : « Un phare sous l'orage »]",
             "chat_id": "<chat>",
-            "run_ids": [
-              "<run>"
-            ],
+            "run_ids": ["<run>"],
             "generated_images": [
               {
                 "id": "<img5>",
@@ -2371,13 +2258,7 @@
           }
         ],
         "annule": false,
-        "run": [
-          "image",
-          "ok",
-          "",
-          "<chat>",
-          "qwen-image"
-        ],
+        "run": ["image", "ok", "", "<chat>", "qwen-image"],
         "verrou": false,
         "images": [
           [
@@ -2402,7 +2283,7 @@
           {
             "type": "mode",
             "kind": "image",
-            "text": "G\u00e9n\u00e9ration d'image\u2026"
+            "text": "Génération d'image…"
           },
           {
             "type": "image_progress",
@@ -2449,11 +2330,9 @@
           },
           {
             "type": "final",
-            "assistant": "[Image g\u00e9n\u00e9r\u00e9e : \u00ab Un phare sous l'orage \u00bb]",
+            "assistant": "[Image générée : « Un phare sous l'orage »]",
             "chat_id": "t-5",
-            "run_ids": [
-              "<run>"
-            ],
+            "run_ids": ["<run>"],
             "generated_images": [
               {
                 "id": "<img6>",
@@ -2494,10 +2373,8 @@
             },
             {
               "role": "assistant",
-              "run_ids": [
-                "<run>"
-              ],
-              "content": "[Image g\u00e9n\u00e9r\u00e9e : \u00ab Un phare sous l'orage \u00bb]",
+              "run_ids": ["<run>"],
+              "content": "[Image générée : « Un phare sous l'orage »]",
               "generated_images": [
                 {
                   "id": "<img6>",
@@ -2527,13 +2404,7 @@
           }
         ],
         "annule": false,
-        "run": [
-          "image",
-          "ok",
-          "",
-          "t-5",
-          "qwen-image"
-        ],
+        "run": ["image", "ok", "", "t-5", "qwen-image"],
         "verrou": false,
         "images": [
           [
@@ -2559,7 +2430,7 @@
           {
             "type": "mode",
             "kind": "image",
-            "text": "G\u00e9n\u00e9ration d'image\u2026"
+            "text": "Génération d'image…"
           },
           {
             "type": "image_progress",
@@ -2587,7 +2458,7 @@
           },
           {
             "type": "info",
-            "text": "Description non enrichie (mod\u00e8le indisponible) : envoy\u00e9e telle quelle."
+            "text": "Description non enrichie (modèle indisponible) : envoyée telle quelle."
           },
           {
             "type": "image",
@@ -2606,11 +2477,9 @@
           },
           {
             "type": "final",
-            "assistant": "[Image g\u00e9n\u00e9r\u00e9e : \u00ab Un phare sous l'orage \u00bb]",
+            "assistant": "[Image générée : « Un phare sous l'orage »]",
             "chat_id": "t-6",
-            "run_ids": [
-              "<run>"
-            ],
+            "run_ids": ["<run>"],
             "generated_images": [
               {
                 "id": "<img7>",
@@ -2651,10 +2520,8 @@
             },
             {
               "role": "assistant",
-              "run_ids": [
-                "<run>"
-              ],
-              "content": "[Image g\u00e9n\u00e9r\u00e9e : \u00ab Un phare sous l'orage \u00bb]",
+              "run_ids": ["<run>"],
+              "content": "[Image générée : « Un phare sous l'orage »]",
               "generated_images": [
                 {
                   "id": "<img7>",
@@ -2683,13 +2550,7 @@
           }
         ],
         "annule": false,
-        "run": [
-          "image",
-          "ok",
-          "",
-          "t-6",
-          "qwen-image"
-        ],
+        "run": ["image", "ok", "", "t-6", "qwen-image"],
         "verrou": false,
         "images": [
           [
@@ -2714,7 +2575,7 @@
           {
             "type": "mode",
             "kind": "image",
-            "text": "G\u00e9n\u00e9ration d'image\u2026"
+            "text": "Génération d'image…"
           },
           {
             "type": "image_progress",
@@ -2745,11 +2606,9 @@
           },
           {
             "type": "final",
-            "assistant": "[Image g\u00e9n\u00e9r\u00e9e : \u00ab Un phare sous l'orage \u00bb]",
+            "assistant": "[Image générée : « Un phare sous l'orage »]",
             "chat_id": "t-7",
-            "run_ids": [
-              "<run>"
-            ],
+            "run_ids": ["<run>"],
             "generated_images": [
               {
                 "id": "<img8>",
@@ -2777,7 +2636,7 @@
           "messages": [
             {
               "role": "user",
-              "content": "\u00e9cris a"
+              "content": "écris a"
             },
             {
               "role": "assistant",
@@ -2806,10 +2665,8 @@
             },
             {
               "role": "assistant",
-              "run_ids": [
-                "<run>"
-              ],
-              "content": "[Image g\u00e9n\u00e9r\u00e9e : \u00ab Un phare sous l'orage \u00bb]",
+              "run_ids": ["<run>"],
+              "content": "[Image générée : « Un phare sous l'orage »]",
               "generated_images": [
                 {
                   "id": "<img8>",
@@ -2838,13 +2695,7 @@
           }
         ],
         "annule": false,
-        "run": [
-          "image",
-          "ok",
-          "",
-          "t-7",
-          "qwen-image"
-        ],
+        "run": ["image", "ok", "", "t-7", "qwen-image"],
         "verrou": false,
         "images": [
           [
@@ -2869,7 +2720,7 @@
           {
             "type": "mode",
             "kind": "image",
-            "text": "G\u00e9n\u00e9ration d'image\u2026"
+            "text": "Génération d'image…"
           },
           {
             "type": "image_progress",
@@ -2900,11 +2751,9 @@
           },
           {
             "type": "final",
-            "assistant": "[Image g\u00e9n\u00e9r\u00e9e : \u00ab Un phare sous l'orage \u00bb]",
+            "assistant": "[Image générée : « Un phare sous l'orage »]",
             "chat_id": "t-8",
-            "run_ids": [
-              "<run>"
-            ],
+            "run_ids": ["<run>"],
             "generated_images": [
               {
                 "id": "<img9>",
@@ -2932,7 +2781,7 @@
           "messages": [
             {
               "role": "system",
-              "content": "[COMPRESSION_META v=1 round=3 covered_turns=2]\n[COMPRESSED_SUMMARY_V1]\n<summary>r\u00e9sum\u00e9</summary>\n[/COMPRESSED_SUMMARY_V1]\n\n(Compressed memory of 2 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)"
+              "content": "[COMPRESSION_META v=1 round=3 covered_turns=2]\n[COMPRESSED_SUMMARY_V1]\n<summary>résumé</summary>\n[/COMPRESSED_SUMMARY_V1]\n\n(Compressed memory of 2 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)"
             },
             {
               "role": "user",
@@ -2955,10 +2804,8 @@
             },
             {
               "role": "assistant",
-              "run_ids": [
-                "<run>"
-              ],
-              "content": "[Image g\u00e9n\u00e9r\u00e9e : \u00ab Un phare sous l'orage \u00bb]",
+              "run_ids": ["<run>"],
+              "content": "[Image générée : « Un phare sous l'orage »]",
               "generated_images": [
                 {
                   "id": "<img9>",
@@ -2987,13 +2834,7 @@
           }
         ],
         "annule": false,
-        "run": [
-          "image",
-          "ok",
-          "",
-          "t-8",
-          "qwen-image"
-        ],
+        "run": ["image", "ok", "", "t-8", "qwen-image"],
         "verrou": false,
         "images": [
           [
@@ -3018,7 +2859,7 @@
           {
             "type": "mode",
             "kind": "image",
-            "text": "G\u00e9n\u00e9ration d'image\u2026"
+            "text": "Génération d'image…"
           },
           {
             "type": "image_progress",
@@ -3049,11 +2890,9 @@
           },
           {
             "type": "final",
-            "assistant": "[Image g\u00e9n\u00e9r\u00e9e : \u00ab Un phare sous l'orage \u00bb]",
+            "assistant": "[Image générée : « Un phare sous l'orage »]",
             "chat_id": "t-9",
-            "run_ids": [
-              "<run>"
-            ],
+            "run_ids": ["<run>"],
             "generated_images": [
               {
                 "id": "<img10>",
@@ -3096,10 +2935,8 @@
             },
             {
               "role": "assistant",
-              "run_ids": [
-                "<run>"
-              ],
-              "content": "[Image g\u00e9n\u00e9r\u00e9e : \u00ab Un phare sous l'orage \u00bb]",
+              "run_ids": ["<run>"],
+              "content": "[Image générée : « Un phare sous l'orage »]",
               "generated_images": [
                 {
                   "id": "<img10>",
@@ -3132,13 +2969,7 @@
           }
         ],
         "annule": false,
-        "run": [
-          "image",
-          "ok",
-          "",
-          "t-9",
-          "qwen-image"
-        ],
+        "run": ["image", "ok", "", "t-9", "qwen-image"],
         "verrou": false,
         "images": [
           [
@@ -3163,7 +2994,7 @@
           {
             "type": "mode",
             "kind": "image",
-            "text": "G\u00e9n\u00e9ration d'image\u2026"
+            "text": "Génération d'image…"
           },
           {
             "type": "image_progress",
@@ -3194,11 +3025,9 @@
           },
           {
             "type": "final",
-            "assistant": "[Image g\u00e9n\u00e9r\u00e9e : \u00ab Un phare sous l'orage \u00bb]",
+            "assistant": "[Image générée : « Un phare sous l'orage »]",
             "chat_id": "t-11",
-            "run_ids": [
-              "<run>"
-            ],
+            "run_ids": ["<run>"],
             "generated_images": [
               {
                 "id": "<img11>",
@@ -3228,7 +3057,7 @@
           "messages": [
             {
               "role": "user",
-              "content": "r\u00e9\u00e9crit ailleurs"
+              "content": "réécrit ailleurs"
             }
           ]
         },
@@ -3243,13 +3072,7 @@
           }
         ],
         "annule": false,
-        "run": [
-          "image",
-          "ok",
-          "",
-          "t-11",
-          "qwen-image"
-        ],
+        "run": ["image", "ok", "", "t-11", "qwen-image"],
         "verrou": false,
         "images": [
           [
@@ -3274,7 +3097,7 @@
           {
             "type": "mode",
             "kind": "image",
-            "text": "G\u00e9n\u00e9ration d'image\u2026"
+            "text": "Génération d'image…"
           },
           {
             "type": "image_progress",
@@ -3305,11 +3128,9 @@
           },
           {
             "type": "final",
-            "assistant": "[Image g\u00e9n\u00e9r\u00e9e : \u00ab Un chat roux sur un toit de Paris \u00bb]",
+            "assistant": "[Image générée : « Un chat roux sur un toit de Paris »]",
             "chat_id": "t-10",
-            "run_ids": [
-              "<run>"
-            ],
+            "run_ids": ["<run>"],
             "generated_images": [
               {
                 "id": "<img12>",
@@ -3357,10 +3178,8 @@
             },
             {
               "role": "assistant",
-              "run_ids": [
-                "<run>"
-              ],
-              "content": "[Image g\u00e9n\u00e9r\u00e9e : \u00ab Un chat roux sur un toit de Paris \u00bb]",
+              "run_ids": ["<run>"],
+              "content": "[Image générée : « Un chat roux sur un toit de Paris »]",
               "generated_images": [
                 {
                   "id": "<img12>",
@@ -3389,13 +3208,7 @@
           }
         ],
         "annule": false,
-        "run": [
-          "image",
-          "ok",
-          "",
-          "t-10",
-          "qwen-image"
-        ],
+        "run": ["image", "ok", "", "t-10", "qwen-image"],
         "verrou": false,
         "images": [
           [
@@ -3430,17 +3243,7 @@
                 },
                 "aspect_ratio": {
                   "type": "string",
-                  "enum": [
-                    "1:1",
-                    "4:3",
-                    "3:4",
-                    "3:2",
-                    "2:3",
-                    "16:9",
-                    "9:16",
-                    "21:9",
-                    "9:21"
-                  ],
+                  "enum": ["1:1", "4:3", "3:4", "3:2", "2:3", "16:9", "9:16", "21:9", "9:21"],
                   "description": "Width:height (default 1:1)."
                 },
                 "n": {
@@ -3454,16 +3257,14 @@
                   "description": "Id of an image generated earlier, to modify it."
                 }
               },
-              "required": [
-                "prompt"
-              ]
+              "required": ["prompt"]
             }
           }
         },
         "resultats": [
-          "{\"ok\": true, \"images\": [{\"id\": \"<img13>\", \"width\": 64, \"height\": 48}], \"note\": \"Displayed to the user under your message.\"}",
-          "{\"ok\": true, \"images\": [{\"id\": \"<img14>\", \"width\": 64, \"height\": 48}], \"note\": \"Displayed to the user under your message.\"}",
-          "{\"ok\": false, \"error\": \"Limit reached: at most 2 image generations per turn. Show the user what you have.\"}"
+          "{\"ok\":true,\"images\":[{\"id\":\"<img13>\",\"width\":64,\"height\":48}],\"note\":\"Displayed to the user under your message.\"}",
+          "{\"ok\":true,\"images\":[{\"id\":\"<img14>\",\"width\":64,\"height\":48}],\"note\":\"Displayed to the user under your message.\"}",
+          "{\"ok\":false,\"error\":\"Limit reached: at most 2 image generations per turn. Show the user what you have.\"}"
         ],
         "evenements": [
           {
@@ -3614,17 +3415,7 @@
                 },
                 "aspect_ratio": {
                   "type": "string",
-                  "enum": [
-                    "1:1",
-                    "4:3",
-                    "3:4",
-                    "3:2",
-                    "2:3",
-                    "16:9",
-                    "9:16",
-                    "21:9",
-                    "9:21"
-                  ],
+                  "enum": ["1:1", "4:3", "3:4", "3:2", "2:3", "16:9", "9:16", "21:9", "9:21"],
                   "description": "Width:height (default 1:1)."
                 },
                 "n": {
@@ -3638,15 +3429,13 @@
                   "description": "Id of an image generated earlier, to modify it."
                 }
               },
-              "required": [
-                "prompt"
-              ]
+              "required": ["prompt"]
             }
           }
         },
         "resultats": [
-          "{\"ok\": true, \"images\": [{\"id\": \"<img15>\", \"width\": 64, \"height\": 48}], \"note\": \"Displayed to the user under your message.\"}",
-          "{\"ok\": false, \"error\": \"Limit reached: at most 2 images per turn. Show the user what you have.\"}"
+          "{\"ok\":true,\"images\":[{\"id\":\"<img15>\",\"width\":64,\"height\":48}],\"note\":\"Displayed to the user under your message.\"}",
+          "{\"ok\":false,\"error\":\"Limit reached: at most 2 images per turn. Show the user what you have.\"}"
         ],
         "evenements": [
           {
@@ -3737,17 +3526,7 @@
                 },
                 "aspect_ratio": {
                   "type": "string",
-                  "enum": [
-                    "1:1",
-                    "4:3",
-                    "3:4",
-                    "3:2",
-                    "2:3",
-                    "16:9",
-                    "9:16",
-                    "21:9",
-                    "9:21"
-                  ],
+                  "enum": ["1:1", "4:3", "3:4", "3:2", "2:3", "16:9", "9:16", "21:9", "9:21"],
                   "description": "Width:height (default 1:1)."
                 },
                 "n": {
@@ -3761,16 +3540,14 @@
                   "description": "Id of an image generated earlier, to modify it."
                 }
               },
-              "required": [
-                "prompt"
-              ]
+              "required": ["prompt"]
             }
           }
         },
         "resultats": [
-          "{\"ok\": false, \"error\": \"Unknown ref_image_id.\"}",
-          "{\"ok\": false, \"error\": \"Image to modify not found or expired.\"}",
-          "{\"ok\": true, \"images\": [{\"id\": \"<img16>\", \"width\": 64, \"height\": 48}], \"note\": \"Displayed to the user under your message.\"}"
+          "{\"ok\":false,\"error\":\"Unknown ref_image_id.\"}",
+          "{\"ok\":false,\"error\":\"Image to modify not found or expired.\"}",
+          "{\"ok\":true,\"images\":[{\"id\":\"<img16>\",\"width\":64,\"height\":48}],\"note\":\"Displayed to the user under your message.\"}"
         ],
         "evenements": [
           {
@@ -3875,17 +3652,7 @@
                 },
                 "aspect_ratio": {
                   "type": "string",
-                  "enum": [
-                    "1:1",
-                    "4:3",
-                    "3:4",
-                    "3:2",
-                    "2:3",
-                    "16:9",
-                    "9:16",
-                    "21:9",
-                    "9:21"
-                  ],
+                  "enum": ["1:1", "4:3", "3:4", "3:2", "2:3", "16:9", "9:16", "21:9", "9:21"],
                   "description": "Width:height (default 1:1)."
                 },
                 "n": {
@@ -3899,30 +3666,28 @@
                   "description": "Id of an image generated earlier, to modify it."
                 }
               },
-              "required": [
-                "prompt"
-              ]
+              "required": ["prompt"]
             }
           }
         },
         "resultats": [
-          "{\"ok\": false, \"error\": \"D\u00e9crivez l'image \u00e0 g\u00e9n\u00e9rer.\"}",
-          "{\"ok\": false, \"error\": \"D\u00e9crivez l'image \u00e0 g\u00e9n\u00e9rer.\"}",
-          "{\"ok\": true, \"images\": [{\"id\": \"<img17>\", \"width\": 64, \"height\": 48}], \"note\": \"Displayed to the user under your message.\"}"
+          "{\"ok\":false,\"error\":\"Décrivez l'image à générer.\"}",
+          "{\"ok\":false,\"error\":\"Décrivez l'image à générer.\"}",
+          "{\"ok\":true,\"images\":[{\"id\":\"<img17>\",\"width\":64,\"height\":48}],\"note\":\"Displayed to the user under your message.\"}"
         ],
         "evenements": [
           {
             "type": "image_error",
             "source": "tool",
             "code": "invalid",
-            "message": "D\u00e9crivez l'image \u00e0 g\u00e9n\u00e9rer.",
+            "message": "Décrivez l'image à générer.",
             "retryable": false
           },
           {
             "type": "image_error",
             "source": "tool",
             "code": "invalid",
-            "message": "D\u00e9crivez l'image \u00e0 g\u00e9n\u00e9rer.",
+            "message": "Décrivez l'image à générer.",
             "retryable": false
           },
           {
@@ -4013,17 +3778,7 @@
                 },
                 "aspect_ratio": {
                   "type": "string",
-                  "enum": [
-                    "1:1",
-                    "4:3",
-                    "3:4",
-                    "3:2",
-                    "2:3",
-                    "16:9",
-                    "9:16",
-                    "21:9",
-                    "9:21"
-                  ],
+                  "enum": ["1:1", "4:3", "3:4", "3:2", "2:3", "16:9", "9:16", "21:9", "9:21"],
                   "description": "Width:height (default 1:1)."
                 },
                 "n": {
@@ -4037,15 +3792,13 @@
                   "description": "Id of an image generated earlier, to modify it."
                 }
               },
-              "required": [
-                "prompt"
-              ]
+              "required": ["prompt"]
             }
           }
         },
         "resultats": [
-          "{\"ok\": true, \"images\": [{\"id\": \"<img18>\", \"width\": 64, \"height\": 48}], \"note\": \"Displayed to the user under your message.\"}",
-          "{\"ok\": true, \"images\": [{\"id\": \"<img19>\", \"width\": 64, \"height\": 48}], \"note\": \"Displayed to the user under your message.\"}"
+          "{\"ok\":true,\"images\":[{\"id\":\"<img18>\",\"width\":64,\"height\":48}],\"note\":\"Displayed to the user under your message.\"}",
+          "{\"ok\":true,\"images\":[{\"id\":\"<img19>\",\"width\":64,\"height\":48}],\"note\":\"Displayed to the user under your message.\"}"
         ],
         "evenements": [
           {
@@ -4196,17 +3949,7 @@
                 },
                 "aspect_ratio": {
                   "type": "string",
-                  "enum": [
-                    "1:1",
-                    "4:3",
-                    "3:4",
-                    "3:2",
-                    "2:3",
-                    "16:9",
-                    "9:16",
-                    "21:9",
-                    "9:21"
-                  ],
+                  "enum": ["1:1", "4:3", "3:4", "3:2", "2:3", "16:9", "9:16", "21:9", "9:21"],
                   "description": "Width:height (default 1:1)."
                 },
                 "n": {
@@ -4220,22 +3963,20 @@
                   "description": "Id of an image generated earlier, to modify it."
                 }
               },
-              "required": [
-                "prompt"
-              ]
+              "required": ["prompt"]
             }
           }
         },
         "resultats": [
-          "{\"ok\": false, \"error\": \"D\u00e9crivez l'image \u00e0 g\u00e9n\u00e9rer.\"}",
-          "{\"ok\": true, \"images\": [{\"id\": \"<img20>\", \"width\": 64, \"height\": 48}], \"note\": \"Displayed to the user under your message.\"}"
+          "{\"ok\":false,\"error\":\"Décrivez l'image à générer.\"}",
+          "{\"ok\":true,\"images\":[{\"id\":\"<img20>\",\"width\":64,\"height\":48}],\"note\":\"Displayed to the user under your message.\"}"
         ],
         "evenements": [
           {
             "type": "image_error",
             "source": "tool",
             "code": "invalid",
-            "message": "D\u00e9crivez l'image \u00e0 g\u00e9n\u00e9rer.",
+            "message": "Décrivez l'image à générer.",
             "retryable": false
           },
           {
@@ -4326,17 +4067,7 @@
                 },
                 "aspect_ratio": {
                   "type": "string",
-                  "enum": [
-                    "1:1",
-                    "4:3",
-                    "3:4",
-                    "3:2",
-                    "2:3",
-                    "16:9",
-                    "9:16",
-                    "21:9",
-                    "9:21"
-                  ],
+                  "enum": ["1:1", "4:3", "3:4", "3:2", "2:3", "16:9", "9:16", "21:9", "9:21"],
                   "description": "Width:height (default 1:1)."
                 },
                 "n": {
@@ -4350,15 +4081,13 @@
                   "description": "Id of an image generated earlier, to modify it."
                 }
               },
-              "required": [
-                "prompt"
-              ]
+              "required": ["prompt"]
             }
           }
         },
         "resultats": [
-          "{\"ok\": true, \"images\": [{\"id\": \"<img21>\", \"width\": 64, \"height\": 48}], \"note\": \"Displayed to the user under your message.\"}",
-          "{\"ok\": false, \"error\": \"Image engine disabled.\"}"
+          "{\"ok\":true,\"images\":[{\"id\":\"<img21>\",\"width\":64,\"height\":48}],\"note\":\"Displayed to the user under your message.\"}",
+          "{\"ok\":false,\"error\":\"Image engine disabled.\"}"
         ],
         "evenements": [
           {
@@ -4462,11 +4191,7 @@
       null,
       null,
       {
-        "erreur": [
-          "invalid",
-          "Image jointe : PNG, JPEG ou WEBP seulement.",
-          400
-        ]
+        "erreur": ["invalid", "Image jointe : PNG, JPEG ou WEBP seulement.", 400]
       },
       {
         "octets": "iVBORw0KGgo="

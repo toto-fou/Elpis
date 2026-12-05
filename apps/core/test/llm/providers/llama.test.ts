@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/llm/providers/llama.test.ts — llama.cpp : parité des payloads (goldens Python), flux SSE rejoués (vecteurs et HTTP), capacités, inventaire, sessions reprenables. */
+/** apps/core/test/llm/providers/llama.test.ts — llama.cpp : parité des payloads (goldens), flux SSE rejoués (vecteurs et HTTP), capacités, inventaire, sessions reprenables. */
 import "../environnement-fournisseurs";
 
 import { readFileSync } from "node:fs";
@@ -8,7 +8,6 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { canonicalJson } from "@elpis/common";
 
 import type { DecoupeurPensee, SseStreamResult } from "../../../src/llm/providers/llamacpp";
-import { lireVecteurs, nativeJsonSpelling } from "../../vecteurs-moteur";
 import { attendre, FauxServeur, portFerme } from "../faux-serveur";
 import { moteurFrais, urlLlama } from "../moteur-frais";
 import type { Moteur } from "../moteur-frais";
@@ -47,16 +46,18 @@ interface VecteursFournisseurs {
     bases: { url: string; base: string }[];
   };
   inventaires: { corps: unknown; illisible: boolean; statut: number; statuts: Record<string, string> }[];
-  telechargements: ({ entree: unknown; fraction: number | null } | { entree: unknown; erreur: string })[];
-  sessions: { chat: unknown; usage: string; id: string }[];
+  telechargements: { entree: unknown; fraction: number | null }[];
+  sessions: { chat: string | null; usage: string; id: string }[];
 }
 
-const V = lireVecteurs<VecteursFournisseurs>("moteur-fournisseurs");
+const V = JSON.parse(
+  readFileSync(new URL("../../vecteurs/moteur-fournisseurs.json", import.meta.url), "utf-8"),
+) as VecteursFournisseurs;
 const GOLDENS = new URL("../../../../../tests/goldens/", import.meta.url);
 let m: Moteur;
 let s: FauxServeur;
 
-/** Le découpeur minimal du générateur Python : balises entières dans un morceau. */
+/** Le découpeur minimal : balises entières dans un morceau. */
 class Decoupeur implements DecoupeurPensee {
   inThink = false;
 
@@ -277,29 +278,21 @@ describe("parité des payloads avec les goldens Python", () => {
   });
 });
 
-describe("vecteurs Python : formes pures", () => {
+describe("enregistrements : formes pures", () => {
   it("filets du gabarit : ancre user posée après les system, assistants finaux fusionnés", () => {
     expect(m.llamacpp.STRICT_TEMPLATE_ANCHOR).toBe(V.llama.ancre);
     for (const c of V.llama.filets) {
       expect(m.llamacpp.ensureUserQuery(structuredClone(c.entree)), JSON.stringify(c.entree)).toEqual(
         c.ancre,
       );
-      // Retired: an assistant content that is a number (no writer stores one) was merged as str(42); it is no text now.
-      if (c.entree.some((x) => typeof (x as { content?: unknown }).content === "number")) continue;
       expect(m.llamacpp.coalesceTrailingAssistants(structuredClone(c.entree))).toEqual(c.fusion);
     }
   });
 
   it("événement d'erreur SSE → ProviderError (statut, corps, message)", () => {
-    // Retired: a code in Arabic-Indic digits read as a status was a side effect of Python's int(), not a chosen tolerance.
-    const retired = (c: { entree: unknown }): boolean =>
-      JSON.stringify(c.entree) === '{"code":"\u0664\u0660\u0660"}';
-    expect(V.llama.erreurs_sse.filter(retired)).toHaveLength(1);
-    for (const c of V.llama.erreurs_sse.filter((x) => !retired(x))) {
+    for (const c of V.llama.erreurs_sse) {
       const { entree, ...attendu } = c;
-      expect(erreurDe(m.llamacpp.sseError(structuredClone(entree))), JSON.stringify(entree)).toEqual(
-        nativeJsonSpelling(attendu),
-      );
+      expect(erreurDe(m.llamacpp.sseError(structuredClone(entree))), JSON.stringify(entree)).toEqual(attendu);
     }
     expect(m.llamacpp.sseError({ type: "constructor" }).response.statusCode).toBe(500);
     expect(m.llamacpp.sseError({ code: "toString" }).response.statusCode).toBe(500);
@@ -308,12 +301,7 @@ describe("vecteurs Python : formes pures", () => {
   });
 
   it("capacités : numéro de build, propriétés selon la preuve, racine du serveur", () => {
-    // Retired rows (Python side effects, no engine sends them): a list or dict read through its Python spelling, non-ASCII digits.
-    const retired = (c: { brut: unknown }): boolean =>
-      (typeof c.brut === "object" && c.brut !== null) ||
-      (typeof c.brut === "string" && /(?![0-9])\p{Nd}/u.test(c.brut));
     for (const c of V.capacites.builds) {
-      if (retired(c)) continue;
       const text = typeof c.brut === "string" ? c.brut : undefined;
       expect(m.caps.parseBuild(text), JSON.stringify(c.brut)).toBe(c.build);
     }
@@ -337,30 +325,13 @@ describe("vecteurs Python : formes pures", () => {
   });
 
   it("progression de téléchargement en fraction", () => {
-    // Retired: byte counts that are fractional or written as text (no engine reports bytes so).
-    const plainBytes = (e: unknown): boolean =>
-      typeof e !== "object" ||
-      e === null ||
-      Object.values(e).every(
-        (part) =>
-          typeof part !== "object" ||
-          part === null ||
-          Object.values(part).every((n) => n === null || Number.isInteger(n)),
-      );
-    for (const c of V.telechargements.filter((r) => plainBytes(r.entree))) {
-      if ("erreur" in c) expect(() => m.inventaire.downloadPct(c.entree)).toThrow();
-      else expect(m.inventaire.downloadPct(c.entree), JSON.stringify(c.entree)).toBe(c.fraction);
+    for (const c of V.telechargements) {
+      expect(m.inventaire.downloadPct(c.entree), JSON.stringify(c.entree)).toBe(c.fraction);
     }
   });
 
   it("identifiant de session reprenable : HMAC du secret d'instance (demi-paire remplacée)", () => {
-    // Retired: a chat id that is a number (42, 0) or holds a lone surrogate (Python wrote "?" for it, UTF-8 now writes U+FFFD): chat ids are generated text.
-    const sessions = V.sessions.filter(
-      (c): c is typeof c & { chat: string | null } =>
-        c.chat === null || (typeof c.chat === "string" && c.chat.isWellFormed()),
-    );
-    expect(V.sessions.length - sessions.length).toBe(6);
-    for (const c of sessions)
+    for (const c of V.sessions)
       expect(m.flux.conversationId("u", c.chat, c.usage), JSON.stringify(c)).toBe(c.id);
     expect(m.flux.headersWithConv({ a: "1" }, "")).toEqual({ a: "1" });
     expect(m.flux.headersWithConv(null, "abc")).toEqual({ "X-Conversation-Id": "abc" });
@@ -368,7 +339,7 @@ describe("vecteurs Python : formes pures", () => {
 });
 
 describe("flux SSE de llama-server", () => {
-  it("vecteurs rejoués ligne à ligne : événements, résultat partiel et erreur identiques à Python", async () => {
+  it("vecteurs rejoués ligne à ligne : événements, résultat partiel et erreur conformes", async () => {
     for (const c of V.llama_flux) {
       const lignes = c.lignes;
       const r = await consommer({
@@ -377,9 +348,9 @@ describe("flux SSE de llama-server", () => {
         },
         aclose: () => Promise.resolve(),
       });
-      expect(nativeJsonSpelling(r.erreur), c.nom).toEqual(nativeJsonSpelling(c.erreur));
-      expect(nativeJsonSpelling(r.evenements), c.nom).toEqual(nativeJsonSpelling(c.evenements));
-      expect(nativeJsonSpelling(r.resultat), c.nom).toEqual(nativeJsonSpelling(c.resultat));
+      expect(r.erreur, c.nom).toEqual(c.erreur);
+      expect(r.evenements, c.nom).toEqual(c.evenements);
+      expect(r.resultat, c.nom).toEqual(c.resultat);
     }
   });
 
@@ -396,9 +367,9 @@ describe("flux SSE de llama-server", () => {
         const flux = await client.stream("POST", `${s.url}/v1/chat/completions`, { json: {} });
         try {
           const r = await consommer(flux);
-          expect(nativeJsonSpelling(r.erreur), c.nom).toEqual(nativeJsonSpelling(c.erreur));
-          expect(nativeJsonSpelling(r.evenements), c.nom).toEqual(nativeJsonSpelling(c.evenements));
-          expect(nativeJsonSpelling(r.resultat), c.nom).toEqual(nativeJsonSpelling(c.resultat));
+          expect(r.erreur, c.nom).toEqual(c.erreur);
+          expect(r.evenements, c.nom).toEqual(c.evenements);
+          expect(r.resultat, c.nom).toEqual(c.resultat);
         } finally {
           await flux.aclose();
         }
@@ -546,22 +517,8 @@ describe("modèles d'un routeur llama.cpp", () => {
     s.json("GET /props", { build_info: "b10545-abc", role: "router" });
   }
 
-  it("inventaire (vecteurs Python) : statuts, échec = vide mémorisé 3 s", async () => {
-    // Retired entries: a model id that is not text (no engine writes one).
-    const dropNumbers = (c: (typeof V.inventaires)[number]): (typeof V.inventaires)[number] => {
-      const data = (c.corps as { data?: unknown } | null)?.data;
-      if (!Array.isArray(data)) return c;
-      const kept = data.filter((e) => typeof (e as { id?: unknown } | null)?.id !== "number");
-      const gone = data
-        .filter((e) => typeof (e as { id?: unknown } | null)?.id === "number")
-        .map((e) => String((e as { id: number }).id));
-      return {
-        ...c,
-        corps: { ...(c.corps as object), data: kept },
-        statuts: Object.fromEntries(Object.entries(c.statuts).filter(([k]) => !gone.includes(k))),
-      };
-    };
-    for (const c of V.inventaires.map(dropNumbers)) {
+  it("inventaire (enregistrements) : statuts, échec = vide mémorisé 3 s", async () => {
+    for (const c of V.inventaires) {
       if (c.illisible) s.texte("GET /v1/models", "pas du json{", c.statut);
       else s.json("GET /v1/models", c.corps, c.statut);
       const st = await m.inventaire.modelStatuses("", true);

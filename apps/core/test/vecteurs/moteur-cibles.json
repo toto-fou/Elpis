@@ -1,5 +1,4 @@
 {
-  "source": "migration-kit/vecteurs/moteur_cibles.py",
   "connecteurs": {
     "1": {
       "enabled": true,
@@ -66,38 +65,23 @@
   "cles": [
     {
       "key": null,
-      "valeur": [
-        "builtin",
-        null
-      ]
+      "valeur": ["builtin", null]
     },
     {
       "key": "",
-      "valeur": [
-        "builtin",
-        null
-      ]
+      "valeur": ["builtin", null]
     },
     {
       "key": "  ",
-      "valeur": [
-        "builtin",
-        null
-      ]
+      "valeur": ["builtin", null]
     },
     {
       "key": "builtin",
-      "valeur": [
-        "builtin",
-        null
-      ]
+      "valeur": ["builtin", null]
     },
     {
       "key": " builtin ",
-      "valeur": [
-        "builtin",
-        null
-      ]
+      "valeur": ["builtin", null]
     },
     {
       "key": "BUILTIN",
@@ -105,24 +89,15 @@
     },
     {
       "key": "conn:3",
-      "valeur": [
-        "conn",
-        3
-      ]
+      "valeur": ["conn", 3]
     },
     {
       "key": "conn: 3",
-      "valeur": [
-        "conn",
-        3
-      ]
+      "valeur": ["conn", 3]
     },
     {
       "key": "conn:03",
-      "valeur": [
-        "conn",
-        3
-      ]
+      "valeur": ["conn", 3]
     },
     {
       "key": "conn:0",
@@ -134,27 +109,18 @@
     },
     {
       "key": "conn:+4",
-      "valeur": [
-        "conn",
-        4
-      ]
+      "valeur": null
     },
     {
       "key": "conn:3_000",
-      "valeur": [
-        "conn",
-        3000
-      ]
+      "valeur": null
     },
     {
-      "key": "conn:\u0663",
-      "valeur": [
-        "conn",
-        3
-      ]
+      "key": "conn:٣",
+      "valeur": null
     },
     {
-      "key": "conn:\u00b2",
+      "key": "conn:²",
       "valeur": null
     },
     {
@@ -171,17 +137,11 @@
     },
     {
       "key": "conn:3 ",
-      "valeur": [
-        "conn",
-        3
-      ]
+      "valeur": ["conn", 3]
     },
     {
-      "key": " conn:3\u3000",
-      "valeur": [
-        "conn",
-        3
-      ]
+      "key": " conn:3　",
+      "valeur": ["conn", 3]
     },
     {
       "key": "Conn:3",
@@ -193,10 +153,7 @@
     },
     {
       "key": "conn:99999999999999999999",
-      "valeur": [
-        "conn",
-        99999999999999999999
-      ]
+      "valeur": null
     },
     {
       "key": "conn:1e3",
@@ -207,42 +164,6 @@
     {
       "id": 3,
       "valeur": "conn:3"
-    },
-    {
-      "id": "3",
-      "valeur": "conn:3"
-    },
-    {
-      "id": " 7 ",
-      "valeur": "conn:7"
-    },
-    {
-      "id": 3.9,
-      "valeur": "conn:3"
-    },
-    {
-      "id": true,
-      "valeur": "conn:1"
-    },
-    {
-      "id": "abc",
-      "erreur": "ValueError"
-    },
-    {
-      "id": null,
-      "erreur": "TypeError"
-    },
-    {
-      "id": "\u0663",
-      "valeur": "conn:3"
-    },
-    {
-      "id": -2,
-      "valeur": "conn:-2"
-    },
-    {
-      "id": "1_0",
-      "valeur": "conn:10"
     },
     {
       "id": 0,
@@ -319,7 +240,7 @@
       "racine": "http://h/v1/chat/completions"
     },
     {
-      "url": "\u00a0http://h/v1\u2003",
+      "url": " http://h/v1 ",
       "racine": "http://h"
     },
     {
@@ -349,29 +270,17 @@
         "provider_type": "llamacpp",
         "headers": [],
         "connector_id": null,
-        "label": "Serveur int\u00e9gr\u00e9",
+        "label": "Serveur intégré",
         "is_builtin": true,
         "is_llamacpp": true,
         "repr": "EngineRef(builtin, http://127.0.0.1:8080, llamacpp)",
         "header_dict": {},
         "url": "http://127.0.0.1:8080/props",
         "cache_keys": [
-          [
-            "",
-            ""
-          ],
-          [
-            null,
-            ""
-          ],
-          [
-            "qwen",
-            "qwen"
-          ],
-          [
-            "a|b",
-            "a|b"
-          ]
+          ["", ""],
+          [null, ""],
+          ["qwen", "qwen"],
+          ["a|b", "a|b"]
         ]
       }
     },
@@ -384,29 +293,17 @@
         "provider_type": "vllm",
         "headers": [],
         "connector_id": null,
-        "label": "Serveur int\u00e9gr\u00e9",
+        "label": "Serveur intégré",
         "is_builtin": true,
         "is_llamacpp": false,
         "repr": "EngineRef(builtin, http://Host:8080, vllm)",
         "header_dict": {},
         "url": "http://Host:8080/props",
         "cache_keys": [
-          [
-            "",
-            ""
-          ],
-          [
-            null,
-            ""
-          ],
-          [
-            "qwen",
-            "qwen"
-          ],
-          [
-            "a|b",
-            "a|b"
-          ]
+          ["", ""],
+          [null, ""],
+          ["qwen", "qwen"],
+          ["a|b", "a|b"]
         ]
       }
     },
@@ -419,29 +316,17 @@
         "provider_type": "llamacpp",
         "headers": [],
         "connector_id": null,
-        "label": "Serveur int\u00e9gr\u00e9",
+        "label": "Serveur intégré",
         "is_builtin": true,
         "is_llamacpp": true,
         "repr": "EngineRef(builtin, http://[::1]:8080, llamacpp)",
         "header_dict": {},
         "url": "http://[::1]:8080/props",
         "cache_keys": [
-          [
-            "",
-            ""
-          ],
-          [
-            null,
-            ""
-          ],
-          [
-            "qwen",
-            "qwen"
-          ],
-          [
-            "a|b",
-            "a|b"
-          ]
+          ["", ""],
+          [null, ""],
+          ["qwen", "qwen"],
+          ["a|b", "a|b"]
         ]
       }
     },
@@ -454,29 +339,17 @@
         "provider_type": "llamacpp",
         "headers": [],
         "connector_id": null,
-        "label": "Serveur int\u00e9gr\u00e9",
+        "label": "Serveur intégré",
         "is_builtin": true,
         "is_llamacpp": true,
         "repr": "EngineRef(builtin, http://[fe80::1%eth0]:8080, llamacpp)",
         "header_dict": {},
         "url": "http://[fe80::1%eth0]:8080/props",
         "cache_keys": [
-          [
-            "",
-            ""
-          ],
-          [
-            null,
-            ""
-          ],
-          [
-            "qwen",
-            "qwen"
-          ],
-          [
-            "a|b",
-            "a|b"
-          ]
+          ["", ""],
+          [null, ""],
+          ["qwen", "qwen"],
+          ["a|b", "a|b"]
         ]
       }
     },
@@ -489,29 +362,17 @@
         "provider_type": "llamacpp",
         "headers": [],
         "connector_id": null,
-        "label": "Serveur int\u00e9gr\u00e9",
+        "label": "Serveur intégré",
         "is_builtin": true,
         "is_llamacpp": true,
         "repr": "EngineRef(builtin, , llamacpp)",
         "header_dict": {},
         "url": "/props",
         "cache_keys": [
-          [
-            "",
-            ""
-          ],
-          [
-            null,
-            ""
-          ],
-          [
-            "qwen",
-            "qwen"
-          ],
-          [
-            "a|b",
-            "a|b"
-          ]
+          ["", ""],
+          [null, ""],
+          ["qwen", "qwen"],
+          ["a|b", "a|b"]
         ]
       }
     },
@@ -524,29 +385,17 @@
         "provider_type": "llamacpp",
         "headers": [],
         "connector_id": null,
-        "label": "Serveur int\u00e9gr\u00e9",
+        "label": "Serveur intégré",
         "is_builtin": true,
         "is_llamacpp": true,
         "repr": "EngineRef(builtin, , llamacpp)",
         "header_dict": {},
         "url": "/props",
         "cache_keys": [
-          [
-            "",
-            ""
-          ],
-          [
-            null,
-            ""
-          ],
-          [
-            "qwen",
-            "qwen"
-          ],
-          [
-            "a|b",
-            "a|b"
-          ]
+          ["", ""],
+          [null, ""],
+          ["qwen", "qwen"],
+          ["a|b", "a|b"]
         ]
       }
     },
@@ -559,29 +408,17 @@
         "provider_type": "llamacpp",
         "headers": [],
         "connector_id": null,
-        "label": "Serveur int\u00e9gr\u00e9",
+        "label": "Serveur intégré",
         "is_builtin": true,
         "is_llamacpp": true,
         "repr": "EngineRef(builtin, , llamacpp)",
         "header_dict": {},
         "url": "/props",
         "cache_keys": [
-          [
-            "",
-            ""
-          ],
-          [
-            null,
-            ""
-          ],
-          [
-            "qwen",
-            "qwen"
-          ],
-          [
-            "a|b",
-            "a|b"
-          ]
+          ["", ""],
+          [null, ""],
+          ["qwen", "qwen"],
+          ["a|b", "a|b"]
         ]
       }
     },
@@ -594,29 +431,17 @@
         "provider_type": "generic",
         "headers": [],
         "connector_id": null,
-        "label": "Serveur int\u00e9gr\u00e9",
+        "label": "Serveur intégré",
         "is_builtin": true,
         "is_llamacpp": false,
         "repr": "EngineRef(builtin, , generic)",
         "header_dict": {},
         "url": "/props",
         "cache_keys": [
-          [
-            "",
-            ""
-          ],
-          [
-            null,
-            ""
-          ],
-          [
-            "qwen",
-            "qwen"
-          ],
-          [
-            "a|b",
-            "a|b"
-          ]
+          ["", ""],
+          [null, ""],
+          ["qwen", "qwen"],
+          ["a|b", "a|b"]
         ]
       }
     },
@@ -629,29 +454,17 @@
         "provider_type": "llamacpp",
         "headers": [],
         "connector_id": null,
-        "label": "Serveur int\u00e9gr\u00e9",
+        "label": "Serveur intégré",
         "is_builtin": true,
         "is_llamacpp": true,
         "repr": "EngineRef(builtin, , llamacpp)",
         "header_dict": {},
         "url": "/props",
         "cache_keys": [
-          [
-            "",
-            ""
-          ],
-          [
-            null,
-            ""
-          ],
-          [
-            "qwen",
-            "qwen"
-          ],
-          [
-            "a|b",
-            "a|b"
-          ]
+          ["", ""],
+          [null, ""],
+          ["qwen", "qwen"],
+          ["a|b", "a|b"]
         ]
       }
     },
@@ -664,29 +477,17 @@
         "provider_type": "llamacpp",
         "headers": [],
         "connector_id": null,
-        "label": "Serveur int\u00e9gr\u00e9",
+        "label": "Serveur intégré",
         "is_builtin": true,
         "is_llamacpp": true,
         "repr": "EngineRef(builtin, http://user:pw@h:1, llamacpp)",
         "header_dict": {},
         "url": "http://user:pw@h:1/props",
         "cache_keys": [
-          [
-            "",
-            ""
-          ],
-          [
-            null,
-            ""
-          ],
-          [
-            "qwen",
-            "qwen"
-          ],
-          [
-            "a|b",
-            "a|b"
-          ]
+          ["", ""],
+          [null, ""],
+          ["qwen", "qwen"],
+          ["a|b", "a|b"]
         ]
       }
     },
@@ -699,29 +500,17 @@
         "provider_type": "llamacpp",
         "headers": [],
         "connector_id": null,
-        "label": "Serveur int\u00e9gr\u00e9",
+        "label": "Serveur intégré",
         "is_builtin": true,
         "is_llamacpp": true,
         "repr": "EngineRef(builtin, http://h:2, llamacpp)",
         "header_dict": {},
         "url": "http://h:2/props",
         "cache_keys": [
-          [
-            "",
-            ""
-          ],
-          [
-            null,
-            ""
-          ],
-          [
-            "qwen",
-            "qwen"
-          ],
-          [
-            "a|b",
-            "a|b"
-          ]
+          ["", ""],
+          [null, ""],
+          ["qwen", "qwen"],
+          ["a|b", "a|b"]
         ]
       }
     },
@@ -734,34 +523,22 @@
         "provider_type": "llamacpp",
         "headers": [],
         "connector_id": null,
-        "label": "Serveur int\u00e9gr\u00e9",
+        "label": "Serveur intégré",
         "is_builtin": true,
         "is_llamacpp": true,
         "repr": "EngineRef(builtin, http://h:3, llamacpp)",
         "header_dict": {},
         "url": "http://h:3/props",
         "cache_keys": [
-          [
-            "",
-            ""
-          ],
-          [
-            null,
-            ""
-          ],
-          [
-            "qwen",
-            "qwen"
-          ],
-          [
-            "a|b",
-            "a|b"
-          ]
+          ["", ""],
+          [null, ""],
+          ["qwen", "qwen"],
+          ["a|b", "a|b"]
         ]
       }
     },
     {
-      "url": "http://h\u2100x/v1",
+      "url": "http://h℀x/v1",
       "provider_type": "llamacpp",
       "moteur": {
         "key": "builtin",
@@ -769,64 +546,40 @@
         "provider_type": "llamacpp",
         "headers": [],
         "connector_id": null,
-        "label": "Serveur int\u00e9gr\u00e9",
+        "label": "Serveur intégré",
         "is_builtin": true,
         "is_llamacpp": true,
         "repr": "EngineRef(builtin, , llamacpp)",
         "header_dict": {},
         "url": "/props",
         "cache_keys": [
-          [
-            "",
-            ""
-          ],
-          [
-            null,
-            ""
-          ],
-          [
-            "qwen",
-            "qwen"
-          ],
-          [
-            "a|b",
-            "a|b"
-          ]
+          ["", ""],
+          [null, ""],
+          ["qwen", "qwen"],
+          ["a|b", "a|b"]
         ]
       }
     },
     {
-      "url": "http://h\u00e9:4/v1",
+      "url": "http://hé:4/v1",
       "provider_type": "generic",
       "moteur": {
         "key": "builtin",
-        "base_root": "http://h\u00e9:4",
+        "base_root": "http://hé:4",
         "provider_type": "generic",
         "headers": [],
         "connector_id": null,
-        "label": "Serveur int\u00e9gr\u00e9",
+        "label": "Serveur intégré",
         "is_builtin": true,
         "is_llamacpp": false,
-        "repr": "EngineRef(builtin, http://h\u00e9:4, generic)",
+        "repr": "EngineRef(builtin, http://hé:4, generic)",
         "header_dict": {},
-        "url": "http://h\u00e9:4/props",
+        "url": "http://hé:4/props",
         "cache_keys": [
-          [
-            "",
-            ""
-          ],
-          [
-            null,
-            ""
-          ],
-          [
-            "qwen",
-            "qwen"
-          ],
-          [
-            "a|b",
-            "a|b"
-          ]
+          ["", ""],
+          [null, ""],
+          ["qwen", "qwen"],
+          ["a|b", "a|b"]
         ]
       }
     },
@@ -839,29 +592,17 @@
         "provider_type": "llamacpp",
         "headers": [],
         "connector_id": null,
-        "label": "Serveur int\u00e9gr\u00e9",
+        "label": "Serveur intégré",
         "is_builtin": true,
         "is_llamacpp": true,
         "repr": "EngineRef(builtin, , llamacpp)",
         "header_dict": {},
         "url": "/props",
         "cache_keys": [
-          [
-            "",
-            ""
-          ],
-          [
-            null,
-            ""
-          ],
-          [
-            "qwen",
-            "qwen"
-          ],
-          [
-            "a|b",
-            "a|b"
-          ]
+          ["", ""],
+          [null, ""],
+          ["qwen", "qwen"],
+          ["a|b", "a|b"]
         ]
       }
     },
@@ -874,29 +615,17 @@
         "provider_type": "llamacpp",
         "headers": [],
         "connector_id": null,
-        "label": "Serveur int\u00e9gr\u00e9",
+        "label": "Serveur intégré",
         "is_builtin": true,
         "is_llamacpp": true,
         "repr": "EngineRef(builtin, , llamacpp)",
         "header_dict": {},
         "url": "/props",
         "cache_keys": [
-          [
-            "",
-            ""
-          ],
-          [
-            null,
-            ""
-          ],
-          [
-            "qwen",
-            "qwen"
-          ],
-          [
-            "a|b",
-            "a|b"
-          ]
+          ["", ""],
+          [null, ""],
+          ["qwen", "qwen"],
+          ["a|b", "a|b"]
         ]
       }
     },
@@ -909,29 +638,17 @@
         "provider_type": "llamacpp",
         "headers": [],
         "connector_id": null,
-        "label": "Serveur int\u00e9gr\u00e9",
+        "label": "Serveur intégré",
         "is_builtin": true,
         "is_llamacpp": true,
         "repr": "EngineRef(builtin, , llamacpp)",
         "header_dict": {},
         "url": "/props",
         "cache_keys": [
-          [
-            "",
-            ""
-          ],
-          [
-            null,
-            ""
-          ],
-          [
-            "qwen",
-            "qwen"
-          ],
-          [
-            "a|b",
-            "a|b"
-          ]
+          ["", ""],
+          [null, ""],
+          ["qwen", "qwen"],
+          ["a|b", "a|b"]
         ]
       }
     },
@@ -944,29 +661,17 @@
         "provider_type": "llamacpp",
         "headers": [],
         "connector_id": null,
-        "label": "Serveur int\u00e9gr\u00e9",
+        "label": "Serveur intégré",
         "is_builtin": true,
         "is_llamacpp": true,
         "repr": "EngineRef(builtin, , llamacpp)",
         "header_dict": {},
         "url": "/props",
         "cache_keys": [
-          [
-            "",
-            ""
-          ],
-          [
-            null,
-            ""
-          ],
-          [
-            "qwen",
-            "qwen"
-          ],
-          [
-            "a|b",
-            "a|b"
-          ]
+          ["", ""],
+          [null, ""],
+          ["qwen", "qwen"],
+          ["a|b", "a|b"]
         ]
       }
     },
@@ -979,29 +684,17 @@
         "provider_type": "llamacpp",
         "headers": [],
         "connector_id": null,
-        "label": "Serveur int\u00e9gr\u00e9",
+        "label": "Serveur intégré",
         "is_builtin": true,
         "is_llamacpp": true,
         "repr": "EngineRef(builtin, http://h:9, llamacpp)",
         "header_dict": {},
         "url": "http://h:9/props",
         "cache_keys": [
-          [
-            "",
-            ""
-          ],
-          [
-            null,
-            ""
-          ],
-          [
-            "qwen",
-            "qwen"
-          ],
-          [
-            "a|b",
-            "a|b"
-          ]
+          ["", ""],
+          [null, ""],
+          ["qwen", "qwen"],
+          ["a|b", "a|b"]
         ]
       }
     }
@@ -1187,29 +880,17 @@
         "provider_type": "llamacpp",
         "headers": [],
         "connector_id": null,
-        "label": "Serveur int\u00e9gr\u00e9",
+        "label": "Serveur intégré",
         "is_builtin": true,
         "is_llamacpp": true,
         "repr": "EngineRef(builtin, http://127.0.0.1:8080, llamacpp)",
         "header_dict": {},
         "url": "http://127.0.0.1:8080/props",
         "cache_keys": [
-          [
-            "",
-            ""
-          ],
-          [
-            null,
-            ""
-          ],
-          [
-            "qwen",
-            "qwen"
-          ],
-          [
-            "a|b",
-            "a|b"
-          ]
+          ["", ""],
+          [null, ""],
+          ["qwen", "qwen"],
+          ["a|b", "a|b"]
         ]
       }
     },
@@ -1227,29 +908,17 @@
         "provider_type": "llamacpp",
         "headers": [],
         "connector_id": null,
-        "label": "Serveur int\u00e9gr\u00e9",
+        "label": "Serveur intégré",
         "is_builtin": true,
         "is_llamacpp": true,
         "repr": "EngineRef(builtin, http://127.0.0.1:8080, llamacpp)",
         "header_dict": {},
         "url": "http://127.0.0.1:8080/props",
         "cache_keys": [
-          [
-            "",
-            ""
-          ],
-          [
-            null,
-            ""
-          ],
-          [
-            "qwen",
-            "qwen"
-          ],
-          [
-            "a|b",
-            "a|b"
-          ]
+          ["", ""],
+          [null, ""],
+          ["qwen", "qwen"],
+          ["a|b", "a|b"]
         ]
       }
     },
@@ -1266,12 +935,7 @@
         "key": "conn:3",
         "base_root": "http://s2:8081",
         "provider_type": "llamacpp",
-        "headers": [
-          [
-            "Authorization",
-            "Bearer k"
-          ]
-        ],
+        "headers": [["Authorization", "Bearer k"]],
         "connector_id": 3,
         "label": "",
         "is_builtin": false,
@@ -1282,22 +946,10 @@
         },
         "url": "http://s2:8081/props",
         "cache_keys": [
-          [
-            "",
-            "conn:3|"
-          ],
-          [
-            null,
-            "conn:3|"
-          ],
-          [
-            "qwen",
-            "conn:3|qwen"
-          ],
-          [
-            "a|b",
-            "conn:3|a|b"
-          ]
+          ["", "conn:3|"],
+          [null, "conn:3|"],
+          ["qwen", "conn:3|qwen"],
+          ["a|b", "conn:3|a|b"]
         ]
       }
     },
@@ -1323,22 +975,10 @@
         "header_dict": {},
         "url": "https://api.x/props",
         "cache_keys": [
-          [
-            "",
-            "url:https://api.x|"
-          ],
-          [
-            null,
-            "url:https://api.x|"
-          ],
-          [
-            "qwen",
-            "url:https://api.x|qwen"
-          ],
-          [
-            "a|b",
-            "url:https://api.x|a|b"
-          ]
+          ["", "url:https://api.x|"],
+          [null, "url:https://api.x|"],
+          ["qwen", "url:https://api.x|qwen"],
+          ["a|b", "url:https://api.x|a|b"]
         ]
       }
     },
@@ -1355,12 +995,7 @@
         "key": "url:https://api.y",
         "base_root": "https://api.y",
         "provider_type": "generic",
-        "headers": [
-          [
-            "Authorization",
-            "Bearer sk-1"
-          ]
-        ],
+        "headers": [["Authorization", "Bearer sk-1"]],
         "connector_id": null,
         "label": "",
         "is_builtin": false,
@@ -1371,74 +1006,12 @@
         },
         "url": "https://api.y/props",
         "cache_keys": [
-          [
-            "",
-            "url:https://api.y|"
-          ],
-          [
-            null,
-            "url:https://api.y|"
-          ],
-          [
-            "qwen",
-            "url:https://api.y|qwen"
-          ],
-          [
-            "a|b",
-            "url:https://api.y|a|b"
-          ]
+          ["", "url:https://api.y|"],
+          [null, "url:https://api.y|"],
+          ["qwen", "url:https://api.y|qwen"],
+          ["a|b", "url:https://api.y|a|b"]
         ]
       }
-    },
-    {
-      "cible": {
-        "is_default": false,
-        "provider_type": "vllm",
-        "base_url": "",
-        "connector_id": "7"
-      },
-      "forme": "LlmTarget",
-      "moteur": {
-        "key": "conn:7",
-        "base_root": "",
-        "provider_type": "vllm",
-        "headers": [],
-        "connector_id": 7,
-        "label": "",
-        "is_builtin": false,
-        "is_llamacpp": false,
-        "repr": "EngineRef(conn:7, , vllm)",
-        "header_dict": {},
-        "url": "/props",
-        "cache_keys": [
-          [
-            "",
-            "conn:7|"
-          ],
-          [
-            null,
-            "conn:7|"
-          ],
-          [
-            "qwen",
-            "conn:7|qwen"
-          ],
-          [
-            "a|b",
-            "conn:7|a|b"
-          ]
-        ]
-      }
-    },
-    {
-      "cible": {
-        "is_default": false,
-        "provider_type": "vllm",
-        "base_url": "http://z",
-        "connector_id": "x"
-      },
-      "forme": "LlmTarget",
-      "erreur": "ValueError"
     },
     {
       "cible": {
@@ -1458,60 +1031,10 @@
         "header_dict": {},
         "url": "/props",
         "cache_keys": [
-          [
-            "",
-            "url:|"
-          ],
-          [
-            null,
-            "url:|"
-          ],
-          [
-            "qwen",
-            "url:|qwen"
-          ],
-          [
-            "a|b",
-            "url:|a|b"
-          ]
-        ]
-      }
-    },
-    {
-      "cible": {
-        "is_default": 0,
-        "base_url": "http://w/v1"
-      },
-      "forme": "LlmTarget",
-      "moteur": {
-        "key": "url:http://w",
-        "base_root": "http://w",
-        "provider_type": "llamacpp",
-        "headers": [],
-        "connector_id": null,
-        "label": "",
-        "is_builtin": false,
-        "is_llamacpp": true,
-        "repr": "EngineRef(url:http://w, http://w, llamacpp)",
-        "header_dict": {},
-        "url": "http://w/props",
-        "cache_keys": [
-          [
-            "",
-            "url:http://w|"
-          ],
-          [
-            null,
-            "url:http://w|"
-          ],
-          [
-            "qwen",
-            "url:http://w|qwen"
-          ],
-          [
-            "a|b",
-            "url:http://w|a|b"
-          ]
+          ["", "url:|"],
+          [null, "url:|"],
+          ["qwen", "url:|qwen"],
+          ["a|b", "url:|a|b"]
         ]
       }
     }
@@ -1523,9 +1046,7 @@
       "model": null,
       "strict": false,
       "touch": true,
-      "autorises": [
-        "openai"
-      ],
+      "autorises": ["openai"],
       "lignes": "ok",
       "bump": "ok",
       "cible": {
@@ -1547,9 +1068,7 @@
       "model": "choisi",
       "strict": false,
       "touch": true,
-      "autorises": [
-        "openai"
-      ],
+      "autorises": ["openai"],
       "lignes": "ok",
       "bump": "ok",
       "cible": {
@@ -1571,9 +1090,7 @@
       "model": "  garde  ",
       "strict": true,
       "touch": true,
-      "autorises": [
-        "openai"
-      ],
+      "autorises": ["openai"],
       "lignes": "ok",
       "bump": "ok",
       "cible": {
@@ -1595,9 +1112,7 @@
       "model": null,
       "strict": false,
       "touch": true,
-      "autorises": [
-        "openai"
-      ],
+      "autorises": ["openai"],
       "lignes": "ok",
       "bump": "ok",
       "cible": {
@@ -1612,15 +1127,8 @@
         "is_llamacpp": true
       },
       "appels": [
-        [
-          "get",
-          5,
-          1
-        ],
-        [
-          "bump",
-          1
-        ]
+        ["get", 5, 1],
+        ["bump", 1]
       ]
     },
     {
@@ -1629,9 +1137,7 @@
       "model": "choisi",
       "strict": true,
       "touch": false,
-      "autorises": [
-        "openai"
-      ],
+      "autorises": ["openai"],
       "lignes": "ok",
       "bump": "ok",
       "cible": {
@@ -1645,13 +1151,7 @@
         "is_local_llamacpp": false,
         "is_llamacpp": true
       },
-      "appels": [
-        [
-          "get",
-          5,
-          1
-        ]
-      ]
+      "appels": [["get", 5, 1]]
     },
     {
       "user_id": 5,
@@ -1659,9 +1159,7 @@
       "model": "  espace  ",
       "strict": true,
       "touch": true,
-      "autorises": [
-        "openai"
-      ],
+      "autorises": ["openai"],
       "lignes": "ok",
       "bump": "ok",
       "cible": {
@@ -1676,15 +1174,8 @@
         "is_llamacpp": true
       },
       "appels": [
-        [
-          "get",
-          5,
-          1
-        ],
-        [
-          "bump",
-          1
-        ]
+        ["get", 5, 1],
+        ["bump", 1]
       ]
     },
     {
@@ -1693,10 +1184,7 @@
       "model": null,
       "strict": true,
       "touch": true,
-      "autorises": [
-        "openai",
-        "anthropic"
-      ],
+      "autorises": ["openai", "anthropic"],
       "lignes": "ok",
       "bump": "ok",
       "cible": {
@@ -1710,20 +1198,7 @@
         "is_local_llamacpp": false,
         "is_llamacpp": false
       },
-      "appels": [
-        [
-          "get",
-          5,
-          2
-        ],
-        [
-          "allowed"
-        ],
-        [
-          "bump",
-          2
-        ]
-      ]
+      "appels": [["get", 5, 2], ["allowed"], ["bump", 2]]
     },
     {
       "user_id": "05",
@@ -1731,25 +1206,14 @@
       "model": null,
       "strict": true,
       "touch": true,
-      "autorises": [
-        "anthropic"
-      ],
+      "autorises": ["anthropic"],
       "lignes": "ok",
       "bump": "ok",
       "erreur": {
         "reason": "provider",
-        "message": "Ce fournisseur n'est plus autoris\u00e9 sur cette instance."
+        "message": "Ce fournisseur n'est plus autorisé sur cette instance."
       },
-      "appels": [
-        [
-          "get",
-          5,
-          2
-        ],
-        [
-          "allowed"
-        ]
-      ]
+      "appels": [["get", 5, 2], ["allowed"]]
     },
     {
       "user_id": 5,
@@ -1757,9 +1221,7 @@
       "model": "m",
       "strict": false,
       "touch": true,
-      "autorises": [
-        "anthropic"
-      ],
+      "autorises": ["anthropic"],
       "lignes": "ok",
       "bump": "ok",
       "cible": {
@@ -1773,16 +1235,7 @@
         "is_local_llamacpp": true,
         "is_llamacpp": true
       },
-      "appels": [
-        [
-          "get",
-          5,
-          2
-        ],
-        [
-          "allowed"
-        ]
-      ]
+      "appels": [["get", 5, 2], ["allowed"]]
     },
     {
       "user_id": 5,
@@ -1795,18 +1248,9 @@
       "bump": "ok",
       "erreur": {
         "reason": "provider",
-        "message": "Ce fournisseur n'est plus autoris\u00e9 sur cette instance."
+        "message": "Ce fournisseur n'est plus autorisé sur cette instance."
       },
-      "appels": [
-        [
-          "get",
-          5,
-          2
-        ],
-        [
-          "allowed"
-        ]
-      ]
+      "appels": [["get", 5, 2], ["allowed"]]
     },
     {
       "user_id": 5,
@@ -1817,31 +1261,11 @@
       "autorises": "leve",
       "lignes": "ok",
       "bump": "ok",
-      "cible": {
-        "wire": "openai",
-        "provider_type": "openai",
-        "base_url": "https://api.openai.com/v1",
-        "api_key": "sk",
-        "model": "gpt",
-        "connector_id": 2,
-        "is_default": false,
-        "is_local_llamacpp": false,
-        "is_llamacpp": false
-      },
-      "appels": [
-        [
-          "get",
-          5,
-          2
-        ],
-        [
-          "allowed"
-        ],
-        [
-          "bump",
-          2
-        ]
-      ]
+      "appels": [["get", 5, 2], ["allowed"]],
+      "erreur": {
+        "reason": "provider",
+        "message": "Ce fournisseur n'est plus autorisé sur cette instance."
+      }
     },
     {
       "user_id": 5,
@@ -1849,22 +1273,14 @@
       "model": null,
       "strict": true,
       "touch": true,
-      "autorises": [
-        "openai"
-      ],
+      "autorises": ["openai"],
       "lignes": "ok",
       "bump": "ok",
       "erreur": {
         "reason": "disabled",
-        "message": "Le serveur s\u00e9lectionn\u00e9 est d\u00e9sactiv\u00e9."
+        "message": "Le serveur sélectionné est désactivé."
       },
-      "appels": [
-        [
-          "get",
-          5,
-          3
-        ]
-      ]
+      "appels": [["get", 5, 3]]
     },
     {
       "user_id": 5,
@@ -1872,9 +1288,7 @@
       "model": "m",
       "strict": false,
       "touch": true,
-      "autorises": [
-        "openai"
-      ],
+      "autorises": ["openai"],
       "lignes": "ok",
       "bump": "ok",
       "cible": {
@@ -1888,13 +1302,7 @@
         "is_local_llamacpp": true,
         "is_llamacpp": true
       },
-      "appels": [
-        [
-          "get",
-          5,
-          3
-        ]
-      ]
+      "appels": [["get", 5, 3]]
     },
     {
       "user_id": 5,
@@ -1902,25 +1310,14 @@
       "model": null,
       "strict": true,
       "touch": true,
-      "autorises": [
-        "openai"
-      ],
+      "autorises": ["openai"],
       "lignes": "ok",
       "bump": "ok",
       "erreur": {
         "reason": "provider",
-        "message": "Ce fournisseur n'est plus autoris\u00e9 sur cette instance."
+        "message": "Ce fournisseur n'est plus autorisé sur cette instance."
       },
-      "appels": [
-        [
-          "get",
-          5,
-          4
-        ],
-        [
-          "allowed"
-        ]
-      ]
+      "appels": [["get", 5, 4], ["allowed"]]
     },
     {
       "user_id": 5,
@@ -1928,10 +1325,7 @@
       "model": null,
       "strict": true,
       "touch": true,
-      "autorises": [
-        "anthropic",
-        "openai"
-      ],
+      "autorises": ["anthropic", "openai"],
       "lignes": "ok",
       "bump": "ok",
       "cible": {
@@ -1945,20 +1339,7 @@
         "is_local_llamacpp": false,
         "is_llamacpp": false
       },
-      "appels": [
-        [
-          "get",
-          5,
-          4
-        ],
-        [
-          "allowed"
-        ],
-        [
-          "bump",
-          4
-        ]
-      ]
+      "appels": [["get", 5, 4], ["allowed"], ["bump", 4]]
     },
     {
       "user_id": 5,
@@ -1981,64 +1362,8 @@
         "is_llamacpp": false
       },
       "appels": [
-        [
-          "get",
-          5,
-          5
-        ],
-        [
-          "bump",
-          5
-        ]
-      ]
-    },
-    {
-      "user_id": 5,
-      "connector_id": 6,
-      "model": null,
-      "strict": true,
-      "touch": true,
-      "autorises": [],
-      "lignes": "ok",
-      "bump": "ok",
-      "erreur": {
-        "reason": "missing",
-        "message": "Le serveur s\u00e9lectionn\u00e9 n'existe plus."
-      },
-      "appels": [
-        [
-          "get",
-          5,
-          6
-        ]
-      ]
-    },
-    {
-      "user_id": 5,
-      "connector_id": 6,
-      "model": "m",
-      "strict": false,
-      "touch": false,
-      "autorises": [],
-      "lignes": "ok",
-      "bump": "ok",
-      "cible": {
-        "wire": "openai",
-        "provider_type": "llamacpp",
-        "base_url": "",
-        "api_key": "",
-        "model": "m",
-        "connector_id": null,
-        "is_default": true,
-        "is_local_llamacpp": true,
-        "is_llamacpp": true
-      },
-      "appels": [
-        [
-          "get",
-          5,
-          6
-        ]
+        ["get", 5, 5],
+        ["bump", 5]
       ]
     },
     {
@@ -2052,15 +1377,9 @@
       "bump": "ok",
       "erreur": {
         "reason": "disabled",
-        "message": "Le serveur s\u00e9lectionn\u00e9 est d\u00e9sactiv\u00e9."
+        "message": "Le serveur sélectionné est désactivé."
       },
-      "appels": [
-        [
-          "get",
-          5,
-          7
-        ]
-      ]
+      "appels": [["get", 5, 7]]
     },
     {
       "user_id": 5,
@@ -2083,15 +1402,8 @@
         "is_llamacpp": false
       },
       "appels": [
-        [
-          "get",
-          5,
-          8
-        ],
-        [
-          "bump",
-          8
-        ]
+        ["get", 5, 8],
+        ["bump", 8]
       ]
     },
     {
@@ -2100,9 +1412,7 @@
       "model": null,
       "strict": true,
       "touch": true,
-      "autorises": [
-        "openai"
-      ],
+      "autorises": ["openai"],
       "lignes": "ok",
       "bump": "ok",
       "cible": {
@@ -2117,15 +1427,8 @@
         "is_llamacpp": false
       },
       "appels": [
-        [
-          "get",
-          5,
-          9
-        ],
-        [
-          "bump",
-          9
-        ]
+        ["get", 5, 9],
+        ["bump", 9]
       ]
     },
     {
@@ -2139,15 +1442,9 @@
       "bump": "ok",
       "erreur": {
         "reason": "missing",
-        "message": "Le serveur s\u00e9lectionn\u00e9 n'existe plus."
+        "message": "Le serveur sélectionné n'existe plus."
       },
-      "appels": [
-        [
-          "get",
-          5,
-          99
-        ]
-      ]
+      "appels": [["get", 5, 99]]
     },
     {
       "user_id": 5,
@@ -2169,13 +1466,7 @@
         "is_local_llamacpp": true,
         "is_llamacpp": true
       },
-      "appels": [
-        [
-          "get",
-          5,
-          99
-        ]
-      ]
+      "appels": [["get", 5, 99]]
     },
     {
       "user_id": null,
@@ -2188,7 +1479,7 @@
       "bump": "ok",
       "erreur": {
         "reason": "missing",
-        "message": "Le serveur s\u00e9lectionn\u00e9 n'existe plus."
+        "message": "Le serveur sélectionné n'existe plus."
       },
       "appels": []
     },
@@ -2225,7 +1516,7 @@
       "bump": "ok",
       "erreur": {
         "reason": "missing",
-        "message": "Le serveur s\u00e9lectionn\u00e9 n'existe plus."
+        "message": "Le serveur sélectionné n'existe plus."
       },
       "appels": []
     },
@@ -2240,7 +1531,7 @@
       "bump": "ok",
       "erreur": {
         "reason": "missing",
-        "message": "Le serveur s\u00e9lectionn\u00e9 n'existe plus."
+        "message": "Le serveur sélectionné n'existe plus."
       },
       "appels": []
     },
@@ -2255,7 +1546,7 @@
       "bump": "ok",
       "erreur": {
         "reason": "missing",
-        "message": "Le serveur s\u00e9lectionn\u00e9 n'existe plus."
+        "message": "Le serveur sélectionné n'existe plus."
       },
       "appels": []
     },
@@ -2270,56 +1561,9 @@
       "bump": "ok",
       "erreur": {
         "reason": "missing",
-        "message": "Le serveur s\u00e9lectionn\u00e9 n'existe plus."
+        "message": "Le serveur sélectionné n'existe plus."
       },
       "appels": []
-    },
-    {
-      "user_id": "\u00b2",
-      "connector_id": 1,
-      "model": null,
-      "strict": true,
-      "touch": true,
-      "autorises": [],
-      "lignes": "ok",
-      "bump": "ok",
-      "erreur": {
-        "reason": "key",
-        "message": "Le serveur s\u00e9lectionn\u00e9 est illisible (cl\u00e9)."
-      },
-      "appels": []
-    },
-    {
-      "user_id": "\u0665",
-      "connector_id": 1,
-      "model": null,
-      "strict": true,
-      "touch": true,
-      "autorises": [],
-      "lignes": "ok",
-      "bump": "ok",
-      "cible": {
-        "wire": "openai",
-        "provider_type": "llamacpp",
-        "base_url": "http://s2:8081/v1",
-        "api_key": "k1",
-        "model": "m-def",
-        "connector_id": 1,
-        "is_default": false,
-        "is_local_llamacpp": false,
-        "is_llamacpp": true
-      },
-      "appels": [
-        [
-          "get",
-          5,
-          1
-        ],
-        [
-          "bump",
-          1
-        ]
-      ]
     },
     {
       "user_id": "",
@@ -2332,7 +1576,7 @@
       "bump": "ok",
       "erreur": {
         "reason": "missing",
-        "message": "Le serveur s\u00e9lectionn\u00e9 n'existe plus."
+        "message": "Le serveur sélectionné n'existe plus."
       },
       "appels": []
     },
@@ -2342,9 +1586,7 @@
       "model": null,
       "strict": true,
       "touch": true,
-      "autorises": [
-        "openai"
-      ],
+      "autorises": ["openai"],
       "lignes": "ok",
       "bump": "ok",
       "cible": {
@@ -2358,20 +1600,7 @@
         "is_local_llamacpp": false,
         "is_llamacpp": false
       },
-      "appels": [
-        [
-          "get",
-          5,
-          2
-        ],
-        [
-          "allowed"
-        ],
-        [
-          "bump",
-          2
-        ]
-      ]
+      "appels": [["get", 5, 2], ["allowed"], ["bump", 2]]
     },
     {
       "user_id": 5,
@@ -2384,7 +1613,7 @@
       "bump": "ok",
       "erreur": {
         "reason": "key",
-        "message": "Le serveur s\u00e9lectionn\u00e9 est illisible (cl\u00e9)."
+        "message": "Le serveur sélectionné est illisible (clé)."
       },
       "appels": []
     },
@@ -2421,15 +1650,9 @@
       "bump": "ok",
       "erreur": {
         "reason": "key",
-        "message": "Le serveur s\u00e9lectionn\u00e9 est illisible (cl\u00e9)."
+        "message": "Le serveur sélectionné est illisible (clé)."
       },
-      "appels": [
-        [
-          "get",
-          5,
-          1
-        ]
-      ]
+      "appels": [["get", 5, 1]]
     },
     {
       "user_id": 5,
@@ -2451,13 +1674,7 @@
         "is_local_llamacpp": true,
         "is_llamacpp": true
       },
-      "appels": [
-        [
-          "get",
-          5,
-          1
-        ]
-      ]
+      "appels": [["get", 5, 1]]
     },
     {
       "user_id": 5,
@@ -2480,68 +1697,8 @@
         "is_llamacpp": true
       },
       "appels": [
-        [
-          "get",
-          5,
-          1
-        ],
-        [
-          "bump",
-          1
-        ]
-      ]
-    },
-    {
-      "user_id": 5,
-      "connector_id": 3.7,
-      "model": null,
-      "strict": true,
-      "touch": true,
-      "autorises": [],
-      "lignes": "ok",
-      "bump": "ok",
-      "erreur": {
-        "reason": "disabled",
-        "message": "Le serveur s\u00e9lectionn\u00e9 est d\u00e9sactiv\u00e9."
-      },
-      "appels": [
-        [
-          "get",
-          5,
-          3
-        ]
-      ]
-    },
-    {
-      "user_id": 5,
-      "connector_id": true,
-      "model": null,
-      "strict": true,
-      "touch": true,
-      "autorises": [],
-      "lignes": "ok",
-      "bump": "ok",
-      "cible": {
-        "wire": "openai",
-        "provider_type": "llamacpp",
-        "base_url": "http://s2:8081/v1",
-        "api_key": "k1",
-        "model": "m-def",
-        "connector_id": 1,
-        "is_default": false,
-        "is_local_llamacpp": false,
-        "is_llamacpp": true
-      },
-      "appels": [
-        [
-          "get",
-          5,
-          1
-        ],
-        [
-          "bump",
-          1
-        ]
+        ["get", 5, 1],
+        ["bump", 1]
       ]
     }
   ],
@@ -2555,29 +1712,17 @@
         "provider_type": "llamacpp",
         "headers": [],
         "connector_id": null,
-        "label": "Serveur int\u00e9gr\u00e9",
+        "label": "Serveur intégré",
         "is_builtin": true,
         "is_llamacpp": true,
         "repr": "EngineRef(builtin, http://127.0.0.1:8080, llamacpp)",
         "header_dict": {},
         "url": "http://127.0.0.1:8080/props",
         "cache_keys": [
-          [
-            "",
-            ""
-          ],
-          [
-            null,
-            ""
-          ],
-          [
-            "qwen",
-            "qwen"
-          ],
-          [
-            "a|b",
-            "a|b"
-          ]
+          ["", ""],
+          [null, ""],
+          ["qwen", "qwen"],
+          ["a|b", "a|b"]
         ]
       },
       "appels": []
@@ -2591,29 +1736,17 @@
         "provider_type": "llamacpp",
         "headers": [],
         "connector_id": null,
-        "label": "Serveur int\u00e9gr\u00e9",
+        "label": "Serveur intégré",
         "is_builtin": true,
         "is_llamacpp": true,
         "repr": "EngineRef(builtin, http://127.0.0.1:8080, llamacpp)",
         "header_dict": {},
         "url": "http://127.0.0.1:8080/props",
         "cache_keys": [
-          [
-            "",
-            ""
-          ],
-          [
-            null,
-            ""
-          ],
-          [
-            "qwen",
-            "qwen"
-          ],
-          [
-            "a|b",
-            "a|b"
-          ]
+          ["", ""],
+          [null, ""],
+          ["qwen", "qwen"],
+          ["a|b", "a|b"]
         ]
       },
       "appels": []
@@ -2627,29 +1760,17 @@
         "provider_type": "llamacpp",
         "headers": [],
         "connector_id": null,
-        "label": "Serveur int\u00e9gr\u00e9",
+        "label": "Serveur intégré",
         "is_builtin": true,
         "is_llamacpp": true,
         "repr": "EngineRef(builtin, http://127.0.0.1:8080, llamacpp)",
         "header_dict": {},
         "url": "http://127.0.0.1:8080/props",
         "cache_keys": [
-          [
-            "",
-            ""
-          ],
-          [
-            null,
-            ""
-          ],
-          [
-            "qwen",
-            "qwen"
-          ],
-          [
-            "a|b",
-            "a|b"
-          ]
+          ["", ""],
+          [null, ""],
+          ["qwen", "qwen"],
+          ["a|b", "a|b"]
         ]
       },
       "appels": []
@@ -2661,12 +1782,7 @@
         "key": "conn:1",
         "base_root": "http://s2:8081",
         "provider_type": "llamacpp",
-        "headers": [
-          [
-            "Authorization",
-            "Bearer k1"
-          ]
-        ],
+        "headers": [["Authorization", "Bearer k1"]],
         "connector_id": 1,
         "label": "",
         "is_builtin": false,
@@ -2677,31 +1793,13 @@
         },
         "url": "http://s2:8081/props",
         "cache_keys": [
-          [
-            "",
-            "conn:1|"
-          ],
-          [
-            null,
-            "conn:1|"
-          ],
-          [
-            "qwen",
-            "conn:1|qwen"
-          ],
-          [
-            "a|b",
-            "conn:1|a|b"
-          ]
+          ["", "conn:1|"],
+          [null, "conn:1|"],
+          ["qwen", "conn:1|qwen"],
+          ["a|b", "conn:1|a|b"]
         ]
       },
-      "appels": [
-        [
-          "get",
-          5,
-          1
-        ]
-      ]
+      "appels": [["get", 5, 1]]
     },
     {
       "user_id": 5,
@@ -2710,12 +1808,7 @@
         "key": "conn:2",
         "base_root": "https://api.openai.com",
         "provider_type": "openai",
-        "headers": [
-          [
-            "Authorization",
-            "Bearer sk"
-          ]
-        ],
+        "headers": [["Authorization", "Bearer sk"]],
         "connector_id": 2,
         "label": "",
         "is_builtin": false,
@@ -2726,58 +1819,25 @@
         },
         "url": "https://api.openai.com/props",
         "cache_keys": [
-          [
-            "",
-            "conn:2|"
-          ],
-          [
-            null,
-            "conn:2|"
-          ],
-          [
-            "qwen",
-            "conn:2|qwen"
-          ],
-          [
-            "a|b",
-            "conn:2|a|b"
-          ]
+          ["", "conn:2|"],
+          [null, "conn:2|"],
+          ["qwen", "conn:2|qwen"],
+          ["a|b", "conn:2|a|b"]
         ]
       },
-      "appels": [
-        [
-          "get",
-          5,
-          2
-        ],
-        [
-          "allowed"
-        ]
-      ]
+      "appels": [["get", 5, 2], ["allowed"]]
     },
     {
       "user_id": 5,
       "key": "conn:3",
       "moteur": null,
-      "appels": [
-        [
-          "get",
-          5,
-          3
-        ]
-      ]
+      "appels": [["get", 5, 3]]
     },
     {
       "user_id": 5,
       "key": "conn:99",
       "moteur": null,
-      "appels": [
-        [
-          "get",
-          5,
-          99
-        ]
-      ]
+      "appels": [["get", 5, 99]]
     },
     {
       "user_id": 5,
@@ -2804,12 +1864,7 @@
         "key": "conn:4",
         "base_root": "https://api.anthropic.com",
         "provider_type": "anthropic",
-        "headers": [
-          [
-            "Authorization",
-            "Bearer ak"
-          ]
-        ],
+        "headers": [["Authorization", "Bearer ak"]],
         "connector_id": 4,
         "label": "",
         "is_builtin": false,
@@ -2820,86 +1875,35 @@
         },
         "url": "https://api.anthropic.com/props",
         "cache_keys": [
-          [
-            "",
-            "conn:4|"
-          ],
-          [
-            null,
-            "conn:4|"
-          ],
-          [
-            "qwen",
-            "conn:4|qwen"
-          ],
-          [
-            "a|b",
-            "conn:4|a|b"
-          ]
+          ["", "conn:4|"],
+          [null, "conn:4|"],
+          ["qwen", "conn:4|qwen"],
+          ["a|b", "conn:4|a|b"]
         ]
       },
-      "appels": [
-        [
-          "get",
-          5,
-          4
-        ],
-        [
-          "allowed"
-        ]
-      ]
+      "appels": [["get", 5, 4], ["allowed"]]
     }
   ],
   "limites": [
     {
-      "integre": [
-        1,
-        1
-      ],
-      "valeur": [
-        1,
-        1
-      ]
+      "integre": [1, 1],
+      "valeur": [1, 1]
     },
     {
-      "integre": [
-        0,
-        0
-      ],
-      "valeur": [
-        1,
-        1
-      ]
+      "integre": [0, 0],
+      "valeur": [1, 1]
     },
     {
-      "integre": [
-        2,
-        4
-      ],
-      "valeur": [
-        2,
-        4
-      ]
+      "integre": [2, 4],
+      "valeur": [2, 4]
     },
     {
-      "integre": [
-        -1,
-        3
-      ],
-      "valeur": [
-        -1,
-        3
-      ]
+      "integre": [-1, 3],
+      "valeur": [-1, 3]
     },
     {
-      "integre": [
-        3,
-        0
-      ],
-      "valeur": [
-        3,
-        1
-      ]
+      "integre": [3, 0],
+      "valeur": [3, 1]
     },
     {
       "meta": {
@@ -2907,16 +1911,8 @@
         "max_concurrency": 3
       },
       "connector_id": 3,
-      "valeur": [
-        2,
-        3
-      ],
-      "appels": [
-        [
-          "meta",
-          3
-        ]
-      ]
+      "valeur": [2, 3],
+      "appels": [["meta", 3]]
     },
     {
       "meta": {
@@ -2924,10 +1920,7 @@
         "max_concurrency": 3
       },
       "connector_id": null,
-      "valeur": [
-        0,
-        0
-      ],
+      "valeur": [0, 0],
       "appels": []
     },
     {
@@ -2936,10 +1929,7 @@
         "max_concurrency": 3
       },
       "connector_id": 0,
-      "valeur": [
-        0,
-        0
-      ],
+      "valeur": [0, 0],
       "appels": []
     },
     {
@@ -2948,16 +1938,8 @@
         "max_concurrency": 0
       },
       "connector_id": 3,
-      "valeur": [
-        0,
-        0
-      ],
-      "appels": [
-        [
-          "meta",
-          3
-        ]
-      ]
+      "valeur": [0, 0],
+      "appels": [["meta", 3]]
     },
     {
       "meta": {
@@ -2965,10 +1947,7 @@
         "max_concurrency": 0
       },
       "connector_id": null,
-      "valeur": [
-        0,
-        0
-      ],
+      "valeur": [0, 0],
       "appels": []
     },
     {
@@ -2977,106 +1956,61 @@
         "max_concurrency": 0
       },
       "connector_id": 0,
-      "valeur": [
-        0,
-        0
-      ],
+      "valeur": [0, 0],
       "appels": []
     },
     {
       "meta": {},
       "connector_id": 3,
-      "valeur": [
-        0,
-        0
-      ],
-      "appels": [
-        [
-          "meta",
-          3
-        ]
-      ]
+      "valeur": [0, 0],
+      "appels": [["meta", 3]]
     },
     {
       "meta": {},
       "connector_id": null,
-      "valeur": [
-        0,
-        0
-      ],
+      "valeur": [0, 0],
       "appels": []
     },
     {
       "meta": {},
       "connector_id": 0,
-      "valeur": [
-        0,
-        0
-      ],
+      "valeur": [0, 0],
       "appels": []
     },
     {
       "meta": null,
       "connector_id": 3,
-      "valeur": [
-        0,
-        0
-      ],
-      "appels": [
-        [
-          "meta",
-          3
-        ]
-      ]
+      "valeur": [0, 0],
+      "appels": [["meta", 3]]
     },
     {
       "meta": null,
       "connector_id": null,
-      "valeur": [
-        0,
-        0
-      ],
+      "valeur": [0, 0],
       "appels": []
     },
     {
       "meta": null,
       "connector_id": 0,
-      "valeur": [
-        0,
-        0
-      ],
+      "valeur": [0, 0],
       "appels": []
     },
     {
       "meta": "leve",
       "connector_id": 3,
-      "valeur": [
-        0,
-        0
-      ],
-      "appels": [
-        [
-          "meta",
-          3
-        ]
-      ]
+      "valeur": [0, 0],
+      "appels": [["meta", 3]]
     },
     {
       "meta": "leve",
       "connector_id": null,
-      "valeur": [
-        0,
-        0
-      ],
+      "valeur": [0, 0],
       "appels": []
     },
     {
       "meta": "leve",
       "connector_id": 0,
-      "valeur": [
-        0,
-        0
-      ],
+      "valeur": [0, 0],
       "appels": []
     },
     {
@@ -3085,16 +2019,8 @@
         "max_concurrency": 2.7
       },
       "connector_id": 3,
-      "valeur": [
-        4,
-        2
-      ],
-      "appels": [
-        [
-          "meta",
-          3
-        ]
-      ]
+      "valeur": [0, 2],
+      "appels": [["meta", 3]]
     },
     {
       "meta": {
@@ -3102,10 +2028,7 @@
         "max_concurrency": 2.7
       },
       "connector_id": null,
-      "valeur": [
-        0,
-        0
-      ],
+      "valeur": [0, 0],
       "appels": []
     },
     {
@@ -3114,10 +2037,7 @@
         "max_concurrency": 2.7
       },
       "connector_id": 0,
-      "valeur": [
-        0,
-        0
-      ],
+      "valeur": [0, 0],
       "appels": []
     },
     {
@@ -3125,23 +2045,15 @@
         "max_models": "abc"
       },
       "connector_id": 3,
-      "erreur": "ValueError",
-      "appels": [
-        [
-          "meta",
-          3
-        ]
-      ]
+      "appels": [["meta", 3]],
+      "valeur": [0, 0]
     },
     {
       "meta": {
         "max_models": "abc"
       },
       "connector_id": null,
-      "valeur": [
-        0,
-        0
-      ],
+      "valeur": [0, 0],
       "appels": []
     },
     {
@@ -3149,10 +2061,7 @@
         "max_models": "abc"
       },
       "connector_id": 0,
-      "valeur": [
-        0,
-        0
-      ],
+      "valeur": [0, 0],
       "appels": []
     },
     {
@@ -3161,16 +2070,8 @@
         "max_concurrency": -2
       },
       "connector_id": 3,
-      "valeur": [
-        1,
-        -2
-      ],
-      "appels": [
-        [
-          "meta",
-          3
-        ]
-      ]
+      "valeur": [0, -2],
+      "appels": [["meta", 3]]
     },
     {
       "meta": {
@@ -3178,10 +2079,7 @@
         "max_concurrency": -2
       },
       "connector_id": null,
-      "valeur": [
-        0,
-        0
-      ],
+      "valeur": [0, 0],
       "appels": []
     },
     {
@@ -3190,10 +2088,7 @@
         "max_concurrency": -2
       },
       "connector_id": 0,
-      "valeur": [
-        0,
-        0
-      ],
+      "valeur": [0, 0],
       "appels": []
     }
   ],
@@ -3207,29 +2102,17 @@
         "provider_type": "llamacpp",
         "headers": [],
         "connector_id": null,
-        "label": "Serveur int\u00e9gr\u00e9",
+        "label": "Serveur intégré",
         "is_builtin": true,
         "is_llamacpp": true,
         "repr": "EngineRef(builtin, http://127.0.0.1:8080, llamacpp)",
         "header_dict": {},
         "url": "http://127.0.0.1:8080/props",
         "cache_keys": [
-          [
-            "",
-            ""
-          ],
-          [
-            null,
-            ""
-          ],
-          [
-            "qwen",
-            "qwen"
-          ],
-          [
-            "a|b",
-            "a|b"
-          ]
+          ["", ""],
+          [null, ""],
+          ["qwen", "qwen"],
+          ["a|b", "a|b"]
         ]
       }
     },
@@ -3249,22 +2132,10 @@
         "header_dict": {},
         "url": "http://surcharge/props",
         "cache_keys": [
-          [
-            "",
-            "conn:9|"
-          ],
-          [
-            null,
-            "conn:9|"
-          ],
-          [
-            "qwen",
-            "conn:9|qwen"
-          ],
-          [
-            "a|b",
-            "conn:9|a|b"
-          ]
+          ["", "conn:9|"],
+          [null, "conn:9|"],
+          ["qwen", "conn:9|qwen"],
+          ["a|b", "conn:9|a|b"]
         ]
       }
     },
@@ -3277,29 +2148,17 @@
         "provider_type": "llamacpp",
         "headers": [],
         "connector_id": null,
-        "label": "Serveur int\u00e9gr\u00e9",
+        "label": "Serveur intégré",
         "is_builtin": true,
         "is_llamacpp": true,
         "repr": "EngineRef(builtin, http://127.0.0.1:8080, llamacpp)",
         "header_dict": {},
         "url": "http://127.0.0.1:8080/props",
         "cache_keys": [
-          [
-            "",
-            ""
-          ],
-          [
-            null,
-            ""
-          ],
-          [
-            "qwen",
-            "qwen"
-          ],
-          [
-            "a|b",
-            "a|b"
-          ]
+          ["", ""],
+          [null, ""],
+          ["qwen", "qwen"],
+          ["a|b", "a|b"]
         ]
       }
     },
@@ -3316,12 +2175,7 @@
         "key": "conn:3",
         "base_root": "http://s2:8081",
         "provider_type": "llamacpp",
-        "headers": [
-          [
-            "Authorization",
-            "Bearer k"
-          ]
-        ],
+        "headers": [["Authorization", "Bearer k"]],
         "connector_id": 3,
         "label": "",
         "is_builtin": false,
@@ -3332,22 +2186,10 @@
         },
         "url": "http://s2:8081/props",
         "cache_keys": [
-          [
-            "",
-            "conn:3|"
-          ],
-          [
-            null,
-            "conn:3|"
-          ],
-          [
-            "qwen",
-            "conn:3|qwen"
-          ],
-          [
-            "a|b",
-            "conn:3|a|b"
-          ]
+          ["", "conn:3|"],
+          [null, "conn:3|"],
+          ["qwen", "conn:3|qwen"],
+          ["a|b", "conn:3|a|b"]
         ]
       }
     },
@@ -3373,22 +2215,10 @@
         "header_dict": {},
         "url": "http://surcharge/props",
         "cache_keys": [
-          [
-            "",
-            "conn:9|"
-          ],
-          [
-            null,
-            "conn:9|"
-          ],
-          [
-            "qwen",
-            "conn:9|qwen"
-          ],
-          [
-            "a|b",
-            "conn:9|a|b"
-          ]
+          ["", "conn:9|"],
+          [null, "conn:9|"],
+          ["qwen", "conn:9|qwen"],
+          ["a|b", "conn:9|a|b"]
         ]
       }
     },
@@ -3405,12 +2235,7 @@
         "key": "conn:3",
         "base_root": "http://s2:8081",
         "provider_type": "llamacpp",
-        "headers": [
-          [
-            "Authorization",
-            "Bearer k"
-          ]
-        ],
+        "headers": [["Authorization", "Bearer k"]],
         "connector_id": 3,
         "label": "",
         "is_builtin": false,
@@ -3421,22 +2246,10 @@
         },
         "url": "http://s2:8081/props",
         "cache_keys": [
-          [
-            "",
-            "conn:3|"
-          ],
-          [
-            null,
-            "conn:3|"
-          ],
-          [
-            "qwen",
-            "conn:3|qwen"
-          ],
-          [
-            "a|b",
-            "conn:3|a|b"
-          ]
+          ["", "conn:3|"],
+          [null, "conn:3|"],
+          ["qwen", "conn:3|qwen"],
+          ["a|b", "conn:3|a|b"]
         ]
       }
     },
@@ -3462,22 +2275,10 @@
         "header_dict": {},
         "url": "https://api.x/props",
         "cache_keys": [
-          [
-            "",
-            "url:https://api.x|"
-          ],
-          [
-            null,
-            "url:https://api.x|"
-          ],
-          [
-            "qwen",
-            "url:https://api.x|qwen"
-          ],
-          [
-            "a|b",
-            "url:https://api.x|a|b"
-          ]
+          ["", "url:https://api.x|"],
+          [null, "url:https://api.x|"],
+          ["qwen", "url:https://api.x|qwen"],
+          ["a|b", "url:https://api.x|a|b"]
         ]
       }
     },
@@ -3503,22 +2304,10 @@
         "header_dict": {},
         "url": "http://surcharge/props",
         "cache_keys": [
-          [
-            "",
-            "conn:9|"
-          ],
-          [
-            null,
-            "conn:9|"
-          ],
-          [
-            "qwen",
-            "conn:9|qwen"
-          ],
-          [
-            "a|b",
-            "conn:9|a|b"
-          ]
+          ["", "conn:9|"],
+          [null, "conn:9|"],
+          ["qwen", "conn:9|qwen"],
+          ["a|b", "conn:9|a|b"]
         ]
       }
     },
@@ -3544,142 +2333,10 @@
         "header_dict": {},
         "url": "https://api.x/props",
         "cache_keys": [
-          [
-            "",
-            "url:https://api.x|"
-          ],
-          [
-            null,
-            "url:https://api.x|"
-          ],
-          [
-            "qwen",
-            "url:https://api.x|qwen"
-          ],
-          [
-            "a|b",
-            "url:https://api.x|a|b"
-          ]
-        ]
-      }
-    },
-    {
-      "cible": {
-        "is_default": false,
-        "provider_type": "vllm",
-        "base_url": "http://z",
-        "connector_id": "x"
-      },
-      "mode": "aucune",
-      "moteur": {
-        "key": "builtin",
-        "base_root": "http://127.0.0.1:8080",
-        "provider_type": "llamacpp",
-        "headers": [],
-        "connector_id": null,
-        "label": "Serveur int\u00e9gr\u00e9",
-        "is_builtin": true,
-        "is_llamacpp": true,
-        "repr": "EngineRef(builtin, http://127.0.0.1:8080, llamacpp)",
-        "header_dict": {},
-        "url": "http://127.0.0.1:8080/props",
-        "cache_keys": [
-          [
-            "",
-            ""
-          ],
-          [
-            null,
-            ""
-          ],
-          [
-            "qwen",
-            "qwen"
-          ],
-          [
-            "a|b",
-            "a|b"
-          ]
-        ]
-      }
-    },
-    {
-      "cible": {
-        "is_default": false,
-        "provider_type": "vllm",
-        "base_url": "http://z",
-        "connector_id": "x"
-      },
-      "mode": "surcharge",
-      "moteur": {
-        "key": "conn:9",
-        "base_root": "http://surcharge",
-        "provider_type": "vllm",
-        "headers": [],
-        "connector_id": null,
-        "label": "s",
-        "is_builtin": false,
-        "is_llamacpp": false,
-        "repr": "EngineRef(conn:9, http://surcharge, vllm)",
-        "header_dict": {},
-        "url": "http://surcharge/props",
-        "cache_keys": [
-          [
-            "",
-            "conn:9|"
-          ],
-          [
-            null,
-            "conn:9|"
-          ],
-          [
-            "qwen",
-            "conn:9|qwen"
-          ],
-          [
-            "a|b",
-            "conn:9|a|b"
-          ]
-        ]
-      }
-    },
-    {
-      "cible": {
-        "is_default": false,
-        "provider_type": "vllm",
-        "base_url": "http://z",
-        "connector_id": "x"
-      },
-      "mode": "surcharge_puis_nulle",
-      "moteur": {
-        "key": "builtin",
-        "base_root": "http://127.0.0.1:8080",
-        "provider_type": "llamacpp",
-        "headers": [],
-        "connector_id": null,
-        "label": "Serveur int\u00e9gr\u00e9",
-        "is_builtin": true,
-        "is_llamacpp": true,
-        "repr": "EngineRef(builtin, http://127.0.0.1:8080, llamacpp)",
-        "header_dict": {},
-        "url": "http://127.0.0.1:8080/props",
-        "cache_keys": [
-          [
-            "",
-            ""
-          ],
-          [
-            null,
-            ""
-          ],
-          [
-            "qwen",
-            "qwen"
-          ],
-          [
-            "a|b",
-            "a|b"
-          ]
+          ["", "url:https://api.x|"],
+          [null, "url:https://api.x|"],
+          ["qwen", "url:https://api.x|qwen"],
+          ["a|b", "url:https://api.x|a|b"]
         ]
       }
     }

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/llm/file-process.test.ts — instantané de la file rejoué contre le Python, diffuseur partagé, ordonnanceur du process (niveau 1 seul, occupation, réglages des connecteurs, disjoncteur) et diffusion vers main et l'admin. */
+/** apps/core/test/llm/file-process.test.ts — instantané de la file diffuseur partagé, ordonnanceur du process (niveau 1 seul, occupation, réglages des connecteurs, disjoncteur) et diffusion vers main et l'admin. */
 import "./environnement-fournisseurs";
 
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -51,17 +51,15 @@ import {
 import { diffusion, installerDiffusion } from "../../src/llm/ports";
 import { journalMuet } from "../aides";
 import { appAuthentifiee, attendreQue, environnementAuth, JETON_INTERNE, SOURCE_TEST } from "../events/aides";
-import { lireVecteurs, nativeJsonSpelling } from "../vecteurs-moteur";
 import { fauxLlama, FauxServeur, portFerme } from "./faux-serveur";
 
 type Dict = Record<string, unknown>;
 
-const V = lireVecteurs<{ ts: number; cas: { stats: StatsFile; flux: string; reponse: string }[] }>(
-  "llm-file",
-);
+const V = JSON.parse(readFileSync(new URL("../vecteurs/llm-file.json", import.meta.url), "utf-8")) as {
+  ts: number;
+  cas: { stats: StatsFile; instantane: string }[];
+};
 
-/** Cases 2, 3 and 8 hold stats the queue never gives (a capacity null or 0, lists null; its capacity is at least 1): retired. */
-const RETIRED_SNAPSHOTS: ReadonlySet<number> = new Set([2, 3, 8]);
 const PROPS_ROUTEUR = { build_info: "b10545-abc", role: "router", total_slots: 1 };
 const INVENTAIRE = {
   data: [
@@ -110,15 +108,10 @@ function moteurSur(llama: FauxServeur): () => Promise<void> {
   };
 }
 
-describe("instantané de la file rejoué contre le Python (_build_snapshot)", () => {
-  it.each(V.cas.flatMap((c, i) => (RETIRED_SNAPSHOTS.has(i) ? [] : [[i, c] as const])))(
-    "cas %i : flux SSE (ASCII) et réponse JSON (UTF-8)",
-    (_i, c) => {
-      const instantane = instantaneFile(c.stats, V.ts);
-      expect(JSON.stringify(instantane)).toBe(nativeJsonSpelling(c.flux));
-      expect(JSON.stringify(instantane)).toBe(nativeJsonSpelling(c.reponse));
-    },
-  );
+describe("instantané de la file (_build_snapshot)", () => {
+  it.each(V.cas.map((c, i) => [i, c] as const))("cas %i : le texte JSON de l'instantané", (_i, c) => {
+    expect(JSON.stringify(instantaneFile(c.stats, V.ts))).toBe(c.instantane);
+  });
 });
 
 describe("snapshot saturation ratio", () => {

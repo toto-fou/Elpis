@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/llm/connecteurs.test.ts — connecteurs LLM : vecteurs Python (presets, liste blanche, vues sans clé, champs de création, cloud fermé par défaut aux comptes non admin ; clés dans le coffre) et magasin en base, SQLite et PostgreSQL. */
+/** apps/core/test/llm/connecteurs.test.ts — connecteurs LLM : enregistrements (presets, liste blanche, vues sans clé, champs de création, cloud fermé par défaut aux comptes non admin ; clés dans le coffre) et magasin en base, SQLite et PostgreSQL. */
 import "./environnement-fournisseurs";
 
 import { randomBytes } from "node:crypto";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { ErreurCle, ErreurPython, HttpError } from "@elpis/common";
+import { HttpError } from "@elpis/common";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { schemaCorpsConnecteurPartage } from "@elpis/contracts";
 import { initialiserBase } from "@elpis/db";
@@ -49,12 +49,11 @@ import { readLimits } from "../../src/llm/connector-row-schema";
 import { installerConnecteurs } from "../../src/llm/ports";
 import { ErreurSecret } from "../../src/secrets/erreurs";
 import { listerSecrets } from "../../src/secrets/stockage";
-import { lireVecteurs } from "../vecteurs-moteur";
 
 type Dict = Record<string, unknown>;
-type Issue = { valeur: unknown } | { erreur: string } | { http: [number, unknown] };
+type Issue = { valeur: unknown } | { http: [number, unknown] };
 
-const V = lireVecteurs<{
+const V = JSON.parse(readFileSync(new URL("../vecteurs/llm-connecteurs.json", import.meta.url), "utf-8")) as {
   provider_types: string[];
   presets: Dict;
   presets_publics: Dict;
@@ -64,66 +63,20 @@ const V = lireVecteurs<{
   limits_of: ({ ligne: Dict } & Issue)[];
   publiques: ({ ligne: Dict } & Issue)[];
   avec_cle: ({ ligne: Dict } & Issue)[];
-  nettoyages: ({ entree: unknown; n: number } & Issue)[];
+  nettoyages: ({ entree: string | null; n: number } & Issue)[];
   creations: ({ corps: unknown; admin: boolean; liste: unknown } & Issue)[];
   limites_admin: ({ corps: unknown } & Issue)[];
-}>("llm-connecteurs");
+};
 
-/** Issue d'un appel : valeur, classe d'erreur Python, ou statut et détail HTTP. */
+/** Issue d'un appel : valeur, ou statut et détail HTTP. */
 function issue(f: () => unknown): Issue {
   try {
     return { valeur: f() };
   } catch (e) {
     if (e instanceof HttpError) return { http: [e.statusCode, e.detail] };
-    if (e instanceof ErreurPython) return { erreur: e.type };
-    if (e instanceof ErreurCle) return { erreur: "KeyError" };
     throw e;
   }
 }
-
-function attendu(c: Issue): Issue {
-  if ("valeur" in c) return { valeur: c.valeur };
-  if ("http" in c) return { http: c.http };
-  return { erreur: c.erreur };
-}
-
-const REFUS_TYPE: Issue = { http: [403, "Ce fournisseur n'est pas autorisé pour les utilisateurs"] };
-
-/** Écart voulu (0.1.0) : liste absente, vide ou invalide = aucun type cloud ouvert aux comptes non admin (le Python les ouvrait tous). */
-function attenduCloudFerme(c: Issue): Issue {
-  return "valeur" in c && JSON.stringify(c.valeur) === JSON.stringify(V.cloud) ? { valeur: [] } : attendu(c);
-}
-
-/** Écart voulu (coffre) : une ligne sans secret du coffre n'a pas de clé utilisable ; une ancienne `api_key_enc` est signalée (`key_error`), jamais lue. */
-function attenduCoffre(c: { ligne: Dict } & Issue, avecCle: boolean): Issue {
-  if (!("valeur" in c)) return attendu(c);
-  const erreur = c.ligne["api_key_enc"] ? "legacy_pending" : null;
-  const out: Dict = {};
-  for (const [k, v] of Object.entries(c.valeur as Dict)) {
-    out[k] = k === "has_key" ? false : k === "api_key" ? "" : v;
-    if (k === (avecCle ? "api_key" : "has_key")) out["key_error"] = erreur;
-  }
-  return { valeur: out };
-}
-
-/** Même écart à la création : un compte non admin sans liste explicite reçoit le refus de type au lieu du connecteur. */
-function attenduCreation(c: { admin: boolean; liste: unknown } & Issue): Issue {
-  const sansListe = !Array.isArray(c.liste) || c.liste.length === 0;
-  if (!c.admin && sansListe && "valeur" in c) return REFUS_TYPE;
-  // The known types are listed as words, not as a Python list.
-  if ("http" in c && typeof c.http[1] === "string")
-    return {
-      http: [
-        c.http[0],
-        c.http[1].replace(/\(\[(.*)\]\)$/u, (_m, list: string) => `(${list.replaceAll("'", "")})`),
-      ],
-    };
-  return attendu(c);
-}
-
-/** A text field written in digits of another script ("\u{663}" was read as 3, now refused as not an integer). */
-const otherScriptDigits = (body: Dict): boolean =>
-  Object.values(body).some((v) => typeof v === "string" && /(?![0-9])\p{Nd}/u.test(v));
 
 /** A body the console route reads: the shared connector schema accepts it (the field readers never see another). */
 function routeBody(body: unknown): ReturnType<typeof schemaCorpsConnecteurPartage.parse> | null {
@@ -147,7 +100,7 @@ function withConfig<T>(config: unknown, read: () => T): T {
   }
 }
 
-describe("vecteurs Python", () => {
+describe("enregistrements", () => {
   it("presets et types : mêmes valeurs, même ordre", () => {
     expect([...PROVIDER_TYPES]).toEqual(V.provider_types);
     expect(Object.keys(PROVIDER_PRESETS)).toEqual(Object.keys(V.presets));
@@ -157,10 +110,11 @@ describe("vecteurs Python", () => {
   });
 
   it.each(V.autorises.map((c, i) => [i, c] as const))("allowed_provider_types %i", (_i, c) => {
+    const { config, ...attendu } = c;
     expect(
-      issue(() => withConfig(c.config, () => allowedProviderTypes())),
-      JSON.stringify(c.config),
-    ).toEqual("erreur" in c ? { valeur: [] } : attenduCloudFerme(c));
+      issue(() => withConfig(config, () => allowedProviderTypes())),
+      JSON.stringify(config),
+    ).toEqual(attendu);
   });
 
   it("types ouverts : tous les cloud pour un administrateur, la liste blanche pour les autres", () => {
@@ -172,92 +126,62 @@ describe("vecteurs Python", () => {
   });
 
   it("_pos_or_none et _limits_of", () => {
-    // Retired: a boolean, a fractional or negative number, "1_0" and non-ASCII digits read as whole numbers by Python's int(); a list or dict now reads as none instead of raising.
-    const plain = (v: unknown): boolean =>
-      v === null ||
-      (typeof v === "number" && Number.isSafeInteger(v)) ||
-      (typeof v === "string" && /^\d+$/.test(v));
-    for (const c of V.pos_or_none.filter((r) => plain(r.entree) || "erreur" in r))
+    for (const { entree, ...attendu } of V.pos_or_none)
       expect(
-        issue(() => posOrNone(c.entree)),
-        JSON.stringify(c),
-      ).toEqual("erreur" in c ? { valeur: null } : attendu(c));
-    // Retired: a limit column holding a fractional number or text.
-    for (const c of V.limits_of.filter((r) => Object.values(r.ligne).every((x) => x === null || plain(x))))
+        issue(() => posOrNone(entree)),
+        JSON.stringify(entree),
+      ).toEqual(attendu);
+    for (const { ligne, ...attendu } of V.limits_of)
       expect(
-        issue(() => readLimits(c.ligne)),
-        JSON.stringify(c),
-      ).toEqual(attendu(c));
+        issue(() => readLimits(ligne)),
+        JSON.stringify(ligne),
+      ).toEqual(attendu);
   });
 
   it("vues publique (sans clé) et avec clé : mêmes champs, même ordre, `key_error` en plus", () => {
-    for (const c of V.publiques) {
-      const r = issue(() => vuePublique(c.ligne));
-      const a = attenduCoffre(c, false);
-      expect(r).toEqual(a);
+    for (const { ligne, ...attendu } of V.publiques) {
+      const r = issue(() => vuePublique(ligne));
+      expect(r).toEqual(attendu);
       if ("valeur" in r)
-        expect(Object.keys(r.valeur as Dict)).toEqual(Object.keys((a as { valeur: Dict }).valeur));
+        expect(Object.keys(r.valeur as Dict)).toEqual(Object.keys((attendu as { valeur: Dict }).valeur));
       expect(JSON.stringify(r)).not.toContain('"api_key"');
     }
-    for (const c of V.avec_cle) {
-      const r = issue(() => vueAvecCle(c.ligne));
-      const a = attenduCoffre(c, true);
-      expect(r).toEqual(a);
+    for (const { ligne, ...attendu } of V.avec_cle) {
+      const r = issue(() => vueAvecCle(ligne));
+      expect(r).toEqual(attendu);
       if ("valeur" in r)
-        expect(Object.keys(r.valeur as Dict)).toEqual(Object.keys((a as { valeur: Dict }).valeur));
+        expect(Object.keys(r.valeur as Dict)).toEqual(Object.keys((attendu as { valeur: Dict }).valeur));
     }
   });
 
   it("_clean", () => {
-    // Retired: astral cuts (code points in the record, UTF-16 units now) and U+001C..U+001F, U+0085 (stripped by Python only).
-    // Retired: a number, a boolean, a list or an object (written the Python way): the body schemas give the cleaner text or null only.
-    for (const c of V.nettoyages.filter(
-      (c): c is typeof c & { entree: string | null } =>
-        (typeof c.entree === "string" || c.entree === null) &&
-        !Array.from(String(c.entree)).some((ch) => {
-          const k = ch.codePointAt(0) ?? 0;
-          return k >= 0x10000 || (k >= 0x1c && k <= 0x1f) || k === 0x85;
-        }),
-    ))
+    for (const { entree, n, ...attendu } of V.nettoyages)
       expect(
-        issue(() => nettoyer(c.entree, c.n)),
-        JSON.stringify(c).slice(0, 80),
-      ).toEqual(attendu(c));
+        issue(() => nettoyer(entree, n)),
+        JSON.stringify({ entree, n }).slice(0, 80),
+      ).toEqual(attendu);
   });
 
-  // Retired: bodies the route schema refuses before the reader runs (provider_type absent or not text, a number for a text field, a limit 2.9, true or [1]) and a limit in digits of another script.
-  const creations = V.creations.flatMap((c, i) => {
-    const body = routeBody(c.corps);
-    return body === null || otherScriptDigits(body) ? [] : [[i, c, body] as const];
-  });
-
-  it("eight creation bodies are retired", () => {
-    expect(V.creations.length - creations.length).toBe(8);
-  });
-
-  it.each(creations)("_resolve_create_fields %i", (_i, c, body) => {
-    const config = c.liste === null ? {} : { llm: { allowed_provider_types: c.liste } };
+  it.each(V.creations.map((c, i) => [i, c] as const))("_resolve_create_fields %i", (_i, c) => {
+    const { corps, admin, liste, ...attendu } = c;
+    const config = liste === null ? {} : { llm: { allowed_provider_types: liste } };
+    const body = routeBody(corps);
+    if (body === null) throw new Error(`the route schema refuses ${JSON.stringify(corps)}`);
     const r = issue(() =>
-      champsDeCreation(body, c.admin, () => withConfig(config, () => allowedProviderTypes())),
+      champsDeCreation(body, admin, () => withConfig(config, () => allowedProviderTypes())),
     );
-    expect(r, JSON.stringify(c.corps).slice(0, 120)).toEqual(attenduCreation(c));
+    expect(r, JSON.stringify(corps).slice(0, 120)).toEqual(attendu);
   });
 
   it("_limit_fields", () => {
-    // Retired: limits the route schema refuses (2.9, true, [1]) and digits of other scripts.
-    let retired = 0;
-    for (const c of V.limites_admin) {
-      const body = routeBody(c.corps);
-      if (body === null || otherScriptDigits(body)) {
-        retired++;
-        continue;
-      }
+    for (const { corps, ...attendu } of V.limites_admin) {
+      const body = routeBody(corps);
+      if (body === null) throw new Error(`the route schema refuses ${JSON.stringify(corps)}`);
       expect(
         issue(() => champsDeLimites(body)),
-        JSON.stringify(c.corps),
-      ).toEqual(attendu(c));
+        JSON.stringify(corps),
+      ).toEqual(attendu);
     }
-    expect(retired).toBe(4);
   });
 });
 

@@ -80,6 +80,22 @@ const NATIVE_BODIES: ReadonlyMap<number, unknown> = new Map<number, unknown>([
   [19, {}],
   [20, {}],
   [25, { section: "tts", endpoint_url: "http://tts.lan/", format: "OpenAI" }],
+  // A number for a text (`model: 2.0`, read as "2.0") is refused and a fraction is no whole timeout (2.9, read as 2): the same form written as text and as a whole number.
+  [
+    22,
+    {
+      enabled: true,
+      stt: {
+        endpoint_url: "http://stt.lan:8080",
+        model: "whisper-1",
+        verify: true,
+        token: "",
+        language: "fr",
+        timeout_sec: 2,
+      },
+      tts: { endpoint_url: "http://tts.lan/boom", format: "openai", model: "2.0", voice: "fr_FR-x", verify: 0, timeout_sec: "abc" },
+    },
+  ],
 ]);
 const V = JSON.parse(TEXTE_V) as {
   comptes: [string, number][];

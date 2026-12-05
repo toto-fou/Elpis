@@ -14,7 +14,7 @@ describe("voice form fields: form -> outcome", () => {
     expect(stt({ model: "  m  " })["model"]).toBe("m");
     expect(stt({ model: null })["model"]).toBe(saved.stt.model);
     expect(stt({})["model"]).toBe(saved.stt.model);
-    expect(stt({ model: 5 })["model"]).toBe("5");
+    expect(() => stt({ model: 5 })).toThrow("stt.model doit être du texte");
     expect(stt({ endpoint_url: " http://h/ " })["endpoint_url"]).toBe("http://h");
   });
 
@@ -35,6 +35,7 @@ describe("voice form fields: form -> outcome", () => {
 
   it("timeout: whole numbers and number text, clamped to 2..60 then capped at 30; the rest keeps the saved delay", () => {
     const delay = (v: unknown): unknown => stt({ timeout_sec: v })["timeout_sec"];
+    // A boolean is no whole number: the saved delay stays.
     expect([5, "7", " 9 ", 1, 100, "abc", null, true].map(delay)).toEqual([
       5,
       7,
@@ -43,7 +44,7 @@ describe("voice form fields: form -> outcome", () => {
       30,
       saved.stt.timeout_sec,
       saved.stt.timeout_sec,
-      2,
+      saved.stt.timeout_sec,
     ]);
   });
 

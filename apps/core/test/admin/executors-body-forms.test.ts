@@ -42,29 +42,30 @@ describe("profile fields: form -> outcome", () => {
       return typeof p === "string" ? p : (p as Dict)["block_metadata"];
     };
     expect([true, false, null, 0, 1].map(flags)).toEqual([true, false, false, false, true]);
-    expect(flags("")).toBe(false);
+    // Blank text is not a form the console writes: it reads as ticked, never wider than the box.
+    expect(flags("")).toBe(true);
   });
 
   it("texts: id, name, description", () => {
     expect(saved({ description: null })).toMatchObject({ description: "" });
     expect(saved({ description: "  d  " })).toMatchObject({ description: "d" });
-    expect(saved({ description: 0 })).toMatchObject({ description: "" });
-    expect(saved({ description: 5 })).toBe("500");
+    // A number is not text: refused (400) instead of read as its digits or as an empty text.
+    expect(saved({ description: 0 })).toBe('400 Profil "web" : description doit être du texte');
+    expect(saved({ description: 5 })).toBe('400 Profil "web" : description doit être du texte');
   });
 
   it("lists: ips, domains, dns", () => {
     expect(allowlist({ domains: [" A.com. ", "", "b.org"] })).toMatchObject({ domains: ["a.com", "b.org"] });
     expect(allowlist({ ips: null, domains: ["a.com"] })).toMatchObject({ ips: [] });
-    expect(allowlist({ dns: 5 })).toBe("500");
-    expect(saved({ network_profiles: 5 })).toMatchObject({ id: "web" });
+    expect(allowlist({ dns: 5 })).toBe('400 Profil "web" : dns doit être une liste de textes');
   });
 
   it("a profile list that is not a list", () => {
     const run = (v: unknown): unknown => outcome(() => profilsAssainis({ network_profiles: v }, []));
     expect(run(null)).toEqual([]);
-    expect(run(0)).toEqual([]);
-    expect(run(5)).toBe("500");
-    expect(run("ab")).toEqual([]);
+    // Only a list (or nothing) is a list: 0, a number and a text are refused (400).
+    const refused = "400 network_profiles doit être une liste";
+    expect([0, 5, "ab"].map(run)).toEqual([refused, refused, refused]);
   });
 });
 
@@ -76,12 +77,12 @@ describe("sandbox settings: form -> outcome", () => {
 
   it("limits and hours", () => {
     expect(cfg({ limits: { memory_mb: "4096" } }, "limits")).toMatchObject({ memory_mb: 4096 });
-    expect(cfg({ limits: { memory_mb: "abc" } }, "limits")).toBe("500");
+    expect(cfg({ limits: { memory_mb: "abc" } }, "limits")).toBe("400 limits.memory_mb doit être un entier");
     expect(cfg({ limits: { memory_mb: 10 } }, "limits")).toBe("400 memory_mb doit être entre 256 et 65536");
     expect(cfg({ limits: null }, "limits")).toMatchObject({ memory_mb: 2048 });
     expect(cfg({ idle_kill_hours: "12" }, "idle_kill_hours")).toBe(12);
     expect(cfg({}, "idle_kill_hours")).toBe(24);
-    expect(cfg({ idle_kill_hours: null }, "idle_kill_hours")).toBe("500");
+    expect(cfg({ idle_kill_hours: null }, "idle_kill_hours")).toBe("400 idle_kill_hours doit être un entier");
   });
 
   it("force_user_docker, exec_user, runtime", () => {

@@ -1,5 +1,4 @@
 {
-  "source": "migration-kit/vecteurs/contracts_emetteurs.py",
   "releves": [
     {
       "type": "annotation_frame",
@@ -1062,7 +1061,7 @@
         "path"
       ],
       "ouvert": false,
-      "hors_fil": "entr\u00e9e interne de RunRecord.events, jamais \u00e9mise"
+      "hors_fil": "entrée interne de RunRecord.events, jamais émise"
     },
     {
       "type": "tool_result",

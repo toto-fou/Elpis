@@ -1,5 +1,4 @@
 {
-  "source": "migration-kit/vecteurs/contracts_erreurs.py",
   "cas": [
     {
       "nom": "corps_valide",
@@ -89,7 +88,7 @@
               "actif"
             ],
             "msg": "Input should be a valid boolean, unable to interpret input",
-            "input": "peut-\u00eatre"
+            "input": "peut-être"
           },
           {
             "type": "literal_error",
@@ -285,7 +284,7 @@
       "nom": "http_texte",
       "statut": 409,
       "corps": {
-        "detail": "Refus\u00e9."
+        "detail": "Refusé."
       }
     },
     {
@@ -294,7 +293,7 @@
       "corps": {
         "detail": {
           "code": "generation_running",
-          "message": "g\u00e9n\u00e9ration en cours"
+          "message": "génération en cours"
         }
       }
     },
@@ -312,7 +311,7 @@
       "nom": "http_422_texte",
       "statut": 422,
       "corps": {
-        "detail": "Refus\u00e9."
+        "detail": "Refusé."
       }
     },
     {

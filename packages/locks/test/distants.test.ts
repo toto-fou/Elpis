@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/locks/test/distants.test.ts — dossiers sur un système de fichiers réseau (fs-local du doctor) : vecteurs de systemes_distants rejoués. */
+/** packages/locks/test/distants.test.ts — dossiers sur un système de fichiers réseau (fs-local du doctor) : recorded cases of systemesDistants replayed. */
 import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
@@ -13,12 +13,12 @@ const V = JSON.parse(readFileSync(new URL("./vecteurs/distants.json", import.met
 };
 
 describe("systemesDistants", () => {
-  it("mêmes types de systèmes réseau que le Python", () => {
+  it("the network file system types", () => {
     expect([...SYSTEMES_DISTANTS].sort()).toEqual(V.systemes);
   });
 
-  // Retired case: its lines end with \r\n, a vertical tab and U+2028 (Python's splitlines); the kernel writes \n only.
-  for (const c of V.cas.filter((x) => x.montages !== "separateurs"))
+  // The "separateurs" case pins that only \n (and \r\n) end a line: a vertical tab or U+2028 does not.
+  for (const c of V.cas)
     it(`${c.montages} : ${JSON.stringify(c.chemins)}`, () => {
       expect(systemesDistants(c.chemins, V.montages[c.montages])).toEqual(c.distants);
     });

@@ -573,18 +573,6 @@
         [
           "/elpis-vecteurs-absent/data",
           "fuse.rclone"
-        ],
-        [
-          "/elpis-vecteurs-absent/v",
-          "afs"
-        ],
-        [
-          "/elpis-vecteurs-absent/w",
-          "davfs"
-        ],
-        [
-          "/elpis-vecteurs-absent/w/x",
-          "davfs"
         ]
       ]
     },

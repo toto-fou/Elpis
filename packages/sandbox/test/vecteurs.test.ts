@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/sandbox/test/vecteurs.test.ts — vecteurs du vrai Python (migration-kit/vecteurs/bac.py) : `docker run`, capture bornée, et scénarios de cycle de vie rejoués sur le même faux docker (appels, résultats, état). */
+/** packages/sandbox/test/vecteurs.test.ts — vecteurs enregistrés : `docker run`, capture bornée, et scénarios de cycle de vie rejoués sur le même faux docker (appels, résultats, état). */
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
@@ -25,7 +25,6 @@ import {
   agentEmpreinte,
 } from "../src/index";
 import type { EtatBac, ImageLoadState, ImageLoadStatus } from "../src/index";
-import { ENVELOPPE_EXEC } from "../src/conteneur";
 import { racineDepot } from "@elpis/config";
 import { dossierTemporaire, FauxCli } from "./aides";
 import type { Regle } from "./aides";
@@ -71,16 +70,7 @@ interface Scenario {
   etat: Record<string, unknown>;
 }
 
-/** Écart voulu au Python (harnais SH-10) : l'enveloppe des exec tue aussi le reste du groupe et les descendants marqués à l'échéance. */
-const ENVELOPPE_PYTHON = JSON.stringify('umask 0022; t="$1"; shift; exec timeout -k 5 "$t" "$@"').slice(
-  1,
-  -1,
-);
-const BRUT = readFileSync(new URL("./vecteurs/bac.json", import.meta.url), "utf-8");
-const ENVELOPPES_REMPLACEES = BRUT.split(ENVELOPPE_PYTHON).length - 1;
-const V = JSON.parse(
-  BRUT.replaceAll(ENVELOPPE_PYTHON, () => JSON.stringify(ENVELOPPE_EXEC).slice(1, -1)),
-) as {
+const V = JSON.parse(readFileSync(new URL("./vecteurs/bac.json", import.meta.url), "utf-8")) as {
   agent: string;
   agent_empreinte: string;
   capabilities: string[];
@@ -98,6 +88,7 @@ const V = JSON.parse(
     profil_effectif: string;
     image: string;
     argv: string[];
+    illisibles: string[];
   }[];
   netcfg: { profil: Record<string, unknown>; hash: string }[];
   images: { valeur: unknown; image: string }[];
@@ -120,34 +111,9 @@ function asSettings(r: unknown): { forced_network_profile_id: string; network_pr
   };
 }
 
-/** Rules of step 4.4 that explain a difference with the Python recording (decisions-4.4.md). */
-const RULES = {
-  "D-5": "a text key holds text: a number, a boolean or a list takes the default",
-  "integer port": "a port is a safe integer or integer text; a fractional number is not read and is left out",
-  "unreadable isolation":
-    "extra_run_args that is not a list of text cannot be read: no option is kept and no container is created",
-} as const;
-
-/** Recorded cases that read differently since the executors section goes through its schema: what they give now and why. */
-const DIFFERENCES: {
-  readonly runArgs: Readonly<Record<string, readonly [dropped: readonly string[], rule: keyof typeof RULES]>>;
-  readonly netcfg: Readonly<Record<string, readonly [hash: string, rule: keyof typeof RULES]>>;
-  readonly images: Readonly<Record<string, readonly [image: string, rule: keyof typeof RULES]>>;
-  readonly profiles: Readonly<Record<string, readonly [profile: string, rule: keyof typeof RULES]>>;
-} = {
-  profiles: { '{"network_profile_id":5}': ["isolated", "D-5"] },
-  runArgs: { "frank -": [["--shm-size=1g"], "unreadable isolation"] },
-  netcfg: { q: ["337cf96b8710", "integer port"] },
-  images: {
-    "5": ["elpis/sandbox:1.8.0", "D-5"],
-    true: ["elpis/sandbox:1.8.0", "D-5"],
-    '["a"]': ["elpis/sandbox:1.8.0", "D-5"],
-  },
-};
-
 beforeAll(() => {
   reglagesMontages.agentDir = V.agent;
-  // Vecteurs du Python, sans navigateur : aucun montage du navigateur de la machine qui lance les essais.
+  // Recorded vectors, no browser : aucun montage du navigateur de la machine qui lance les essais.
   reglagesNavigateurBac.playwright = "/nonexistent/ms-playwright";
   vi.stubEnv("SANDBOX_READINESS_CACHE", "0");
 });
@@ -174,31 +140,33 @@ describe("constantes", () => {
 });
 
 describe("_build_run_args", () => {
-  it.each(V.run_args.map((c) => [`${c.nom || "(vide)"} ${c.profil ?? "-"}`, c] as const))("%s", (name, c) => {
-    const cfg = sandboxAdminConfigDepuis(executorsSection(c.executors), muet);
-    const sb = new UserSandbox(c.uid, c.nom, c.chemin, cfg, c.profil, { cli: new FauxCli() });
-    expect([sb.containerName, sb.networkProfile.id, cfg.image]).toEqual([
-      c.conteneur,
-      c.profil_effectif,
-      c.image,
-    ]);
-    const [dropped = []] = DIFFERENCES.runArgs[name] ?? [];
-    expect(sb.buildRunArgs(sb.networkProfile, c.resolus)).toEqual(c.argv.filter((a) => !dropped.includes(a)));
-    expect(cfg.unreadableKeys).toEqual(dropped.length > 0 ? ["executors.extra_run_args"] : []);
-  });
+  it.each(V.run_args.map((c) => [`${c.nom || "(vide)"} ${c.profil ?? "-"}`, c] as const))(
+    "%s",
+    (_name, c) => {
+      const cfg = sandboxAdminConfigDepuis(executorsSection(c.executors), muet);
+      const sb = new UserSandbox(c.uid, c.nom, c.chemin, cfg, c.profil, { cli: new FauxCli() });
+      expect([sb.containerName, sb.networkProfile.id, cfg.image]).toEqual([
+        c.conteneur,
+        c.profil_effectif,
+        c.image,
+      ]);
+      expect(sb.buildRunArgs(sb.networkProfile, c.resolus)).toEqual(c.argv);
+      expect(cfg.unreadableKeys).toEqual(c.illisibles);
+    },
+  );
 });
 
 describe("empreintes, images, archives, profil des réglages", () => {
   it("netcfg_hash", () => {
     for (const c of V.netcfg) {
       const id = String(c.profil["id"]);
-      expect(netcfgHash(profilReseauDepuis(c.profil, muet)), id).toBe(DIFFERENCES.netcfg[id]?.[0] ?? c.hash);
+      expect(netcfgHash(profilReseauDepuis(c.profil, muet)), id).toBe(c.hash);
     }
   });
   it("configured_image", () => {
     for (const c of V.images) {
       const key = JSON.stringify(c.valeur);
-      expect(configuredImage(c.valeur), key).toBe(DIFFERENCES.images[key]?.[0] ?? c.image);
+      expect(configuredImage(c.valeur), key).toBe(c.image);
     }
   });
   it("_candidate_tar_paths", () => {
@@ -208,45 +176,8 @@ describe("empreintes, images, archives, profil des réglages", () => {
   it("resolve_network_profile_id", () => {
     for (const c of V.profil_reglages) {
       const key = JSON.stringify(c.reglages);
-      expect(resolveNetworkProfileIdReglages(asSettings(c.reglages)), key).toBe(
-        DIFFERENCES.profiles[key]?.[0] ?? c.profil,
-      );
+      expect(resolveNetworkProfileIdReglages(asSettings(c.reglages)), key).toBe(c.profil);
     }
-  });
-});
-
-describe("differences with the Python recording", () => {
-  it("each names a recorded case and a documented rule", () => {
-    const named = <T>(
-      section: string,
-      cases: Readonly<Record<string, readonly [T, keyof typeof RULES]>>,
-      recorded: readonly string[],
-    ): void => {
-      for (const [key, [, rule]] of Object.entries(cases)) {
-        expect(recorded, `${section} › ${key}`).toContain(key);
-        expect(RULES[rule]).toMatch(/\w/u);
-      }
-    };
-    named(
-      "runArgs",
-      DIFFERENCES.runArgs,
-      V.run_args.map((c) => `${c.nom || "(vide)"} ${c.profil ?? "-"}`),
-    );
-    named(
-      "netcfg",
-      DIFFERENCES.netcfg,
-      V.netcfg.map((c) => String(c.profil["id"])),
-    );
-    named(
-      "images",
-      DIFFERENCES.images,
-      V.images.map((c) => JSON.stringify(c.valeur)),
-    );
-    named(
-      "profiles",
-      DIFFERENCES.profiles,
-      V.profil_reglages.map((c) => JSON.stringify(c.reglages)),
-    );
   });
 });
 
@@ -314,10 +245,6 @@ async function jouer(sc: Scenario, sb: UserSandbox, cli: FauxCli): Promise<unkno
 }
 
 describe("scénarios de cycle de vie (faux docker)", () => {
-  it("écart SH-10 déclaré : l'enveloppe Python des exec remplacée dans les vecteurs", () => {
-    expect(ENVELOPPES_REMPLACEES).toBeGreaterThan(0);
-  });
-
   it.each(V.scenarios.map((s) => [s.nom, s] as const))("%s", async (_n, sc) => {
     const [tmp, nettoyer] = dossierTemporaire("elpis-bac-vecteurs-");
     const racine = path.join(tmp, "sb");
@@ -377,6 +304,7 @@ describe("scénarios de cycle de vie (faux docker)", () => {
       const remplacer = (v: unknown): unknown => JSON.parse(JSON.stringify(v).replaceAll(racine, "{racine}"));
       const marqueur = path.join(racine, "alice", ".work-modes-v1");
       const dossierAgent = path.join(racine, "alice", ".elpis-agent");
+      const entree0 = cli.entrees[0];
       expect(remplacer(cli.appels)).toEqual(sc.appels);
       expect(remplacer(cli.lances)).toEqual(sc.lances);
       expect(remplacer(resultat)).toEqual(sc.resultat);

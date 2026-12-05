@@ -151,7 +151,8 @@
         "/opt/elpis/agent/demarrage.sh",
         "sleep",
         "infinity"
-      ]
+      ],
+      "illisibles": []
     },
     {
       "executors": {},
@@ -260,7 +261,8 @@
         "/opt/elpis/agent/demarrage.sh",
         "sleep",
         "infinity"
-      ]
+      ],
+      "illisibles": []
     },
     {
       "executors": {
@@ -414,7 +416,8 @@
         "/opt/elpis/agent/demarrage.sh",
         "sleep",
         "infinity"
-      ]
+      ],
+      "illisibles": []
     },
     {
       "executors": {
@@ -577,7 +580,8 @@
         "/opt/elpis/agent/demarrage.sh",
         "sleep",
         "infinity"
-      ]
+      ],
+      "illisibles": []
     },
     {
       "executors": {
@@ -760,7 +764,8 @@
         "/opt/elpis/agent/demarrage.sh",
         "sleep",
         "infinity"
-      ]
+      ],
+      "illisibles": []
     },
     {
       "executors": {
@@ -931,7 +936,8 @@
         "/opt/elpis/agent/demarrage.sh",
         "sleep",
         "infinity"
-      ]
+      ],
+      "illisibles": []
     },
     {
       "executors": {
@@ -1085,7 +1091,8 @@
         "/opt/elpis/agent/demarrage.sh",
         "sleep",
         "infinity"
-      ]
+      ],
+      "illisibles": []
     },
     {
       "executors": {
@@ -1205,11 +1212,13 @@
         "elpis.exec=10001:10001",
         "--network",
         "none",
-        "--shm-size=1g",
         "elpis/sandbox:1.8.0",
         "/opt/elpis/agent/demarrage.sh",
         "sleep",
         "infinity"
+      ],
+      "illisibles": [
+        "executors.extra_run_args"
       ]
     },
     {
@@ -1323,7 +1332,8 @@
         "/opt/elpis/agent/demarrage.sh",
         "sleep",
         "infinity"
-      ]
+      ],
+      "illisibles": []
     },
     {
       "executors": {
@@ -1437,7 +1447,8 @@
         "/opt/elpis/agent/demarrage.sh",
         "sleep",
         "infinity"
-      ]
+      ],
+      "illisibles": []
     },
     {
       "executors": {
@@ -1550,7 +1561,8 @@
         "/opt/elpis/agent/demarrage.sh",
         "sleep",
         "infinity"
-      ]
+      ],
+      "illisibles": []
     },
     {
       "executors": {
@@ -1663,7 +1675,8 @@
         "/opt/elpis/agent/demarrage.sh",
         "sleep",
         "infinity"
-      ]
+      ],
+      "illisibles": []
     },
     {
       "executors": {
@@ -1776,7 +1789,8 @@
         "/opt/elpis/agent/demarrage.sh",
         "sleep",
         "infinity"
-      ]
+      ],
+      "illisibles": []
     },
     {
       "executors": {
@@ -1888,7 +1902,8 @@
         "/opt/elpis/agent/demarrage.sh",
         "sleep",
         "infinity"
-      ]
+      ],
+      "illisibles": []
     },
     {
       "executors": {
@@ -1999,7 +2014,8 @@
         "/opt/elpis/agent/demarrage.sh",
         "sleep",
         "infinity"
-      ]
+      ],
+      "illisibles": []
     },
     {
       "executors": {
@@ -2130,7 +2146,8 @@
         "/opt/elpis/agent/demarrage.sh",
         "sleep",
         "infinity"
-      ]
+      ],
+      "illisibles": []
     }
   ],
   "netcfg": [
@@ -2224,7 +2241,7 @@
           8080.9
         ]
       },
-      "hash": "433e527c744b"
+      "hash": "337cf96b8710"
     }
   ],
   "images": [
@@ -2286,17 +2303,17 @@
     },
     {
       "valeur": 5,
-      "image": "5"
+      "image": "elpis/sandbox:1.8.0"
     },
     {
       "valeur": true,
-      "image": "True"
+      "image": "elpis/sandbox:1.8.0"
     },
     {
       "valeur": [
         "a"
       ],
-      "image": "['a']"
+      "image": "elpis/sandbox:1.8.0"
     },
     {
       "valeur": "ELPIS/SANDBOX:1",
@@ -2345,11 +2362,11 @@
     },
     {
       "texte": " 1.5GiB ",
-      "mib": 1536.0
+      "mib": 1536
     },
     {
       "texte": "0B",
-      "mib": 0.0
+      "mib": 0
     },
     {
       "texte": "12kB",
@@ -2365,7 +2382,7 @@
     },
     {
       "texte": "1TiB",
-      "mib": 1048576.0
+      "mib": 1048576
     },
     {
       "texte": "1TB",
@@ -2390,11 +2407,11 @@
     },
     {
       "texte": "12 MiB",
-      "mib": 12.0
+      "mib": 12
     },
     {
       "texte": "12\tMiB",
-      "mib": 12.0
+      "mib": 12
     },
     {
       "texte": "MiB",
@@ -2418,7 +2435,7 @@
     },
     {
       "texte": "12MIB",
-      "mib": 12.0
+      "mib": 12
     },
     {
       "texte": ".5MiB",
@@ -2426,7 +2443,7 @@
     },
     {
       "texte": "5.MiB",
-      "mib": 5.0
+      "mib": 5
     }
   ],
   "captures": [
@@ -2667,7 +2684,7 @@
       "reglages": {
         "network_profile_id": 5
       },
-      "profil": "5"
+      "profil": "isolated"
     }
   ],
   "scenarios": [
@@ -2712,13 +2729,13 @@
       "stdin": null,
       "resultat": {
         "valeur": {
-          "exists": true,
-          "running": true,
           "container_id": "abc123",
           "container_name": "elpis-sb-alice",
           "image": "elpis/sandbox:1.8.0",
           "started_at": "2026-10-10T00:00:00Z",
-          "error": null
+          "error": null,
+          "exists": true,
+          "running": true
         }
       },
       "etat": {
@@ -2775,13 +2792,13 @@
       "stdin": null,
       "resultat": {
         "valeur": {
-          "exists": false,
-          "running": false,
           "container_id": null,
           "container_name": "elpis-sb-alice",
           "image": null,
           "started_at": null,
-          "error": null
+          "error": null,
+          "exists": false,
+          "running": false
         }
       },
       "etat": {
@@ -2837,13 +2854,13 @@
       "stdin": null,
       "resultat": {
         "valeur": {
-          "exists": false,
-          "running": false,
           "container_id": null,
           "container_name": "elpis-sb-alice",
           "image": null,
           "started_at": null,
-          "error": null
+          "error": null,
+          "exists": false,
+          "running": false
         }
       },
       "etat": {
@@ -2899,13 +2916,13 @@
       "stdin": null,
       "resultat": {
         "valeur": {
-          "exists": true,
-          "running": true,
           "container_id": "id",
           "container_name": "nom",
           "image": "",
           "started_at": null,
-          "error": null
+          "error": null,
+          "exists": true,
+          "running": true
         }
       },
       "etat": {
@@ -2961,13 +2978,13 @@
       "stdin": null,
       "resultat": {
         "valeur": {
-          "exists": true,
-          "running": false,
           "container_id": "id",
           "container_name": "n",
           "image": "img",
           "started_at": null,
-          "error": null
+          "error": null,
+          "exists": true,
+          "running": false
         }
       },
       "etat": {
@@ -3023,13 +3040,13 @@
       "stdin": null,
       "resultat": {
         "valeur": {
-          "exists": true,
-          "running": true,
           "container_id": "a",
           "container_name": "b",
           "image": "c",
           "started_at": "d",
-          "error": null
+          "error": null,
+          "exists": true,
+          "running": true
         }
       },
       "etat": {
@@ -4614,13 +4631,13 @@
       "stdin": null,
       "resultat": {
         "valeur": {
-          "exists": false,
-          "running": false,
           "container_id": null,
           "container_name": "elpis-sb-alice",
           "image": null,
           "started_at": null,
-          "error": null
+          "error": null,
+          "exists": false,
+          "running": false
         }
       },
       "etat": {
@@ -4738,13 +4755,13 @@
       "stdin": null,
       "resultat": {
         "valeur": {
-          "exists": false,
-          "running": false,
           "container_id": null,
           "container_name": "elpis-sb-alice",
           "image": null,
           "started_at": null,
-          "error": null
+          "error": null,
+          "exists": false,
+          "running": false
         }
       },
       "etat": {
@@ -4963,13 +4980,13 @@
       "stdin": null,
       "resultat": {
         "valeur": {
-          "exists": true,
-          "running": true,
           "container_id": "abc123",
           "container_name": "elpis-sb-alice",
           "image": "elpis/sandbox:1.8.0",
           "started_at": "2026-10-10T00:00:00Z",
-          "error": null
+          "error": null,
+          "exists": true,
+          "running": true
         }
       },
       "etat": {
@@ -5087,13 +5104,13 @@
       "stdin": null,
       "resultat": {
         "valeur": {
-          "exists": false,
-          "running": false,
           "container_id": null,
           "container_name": "elpis-sb-alice",
           "image": null,
           "started_at": null,
-          "error": null
+          "error": null,
+          "exists": false,
+          "running": false
         }
       },
       "etat": {
@@ -5312,13 +5329,13 @@
       "stdin": null,
       "resultat": {
         "valeur": {
-          "exists": true,
-          "running": true,
           "container_id": "abc123",
           "container_name": "elpis-sb-alice",
           "image": "elpis/sandbox:1.8.0",
           "started_at": "2026-10-10T00:00:00Z",
-          "error": null
+          "error": null,
+          "exists": true,
+          "running": true
         }
       },
       "etat": {
@@ -5537,13 +5554,13 @@
       "stdin": null,
       "resultat": {
         "valeur": {
-          "exists": true,
-          "running": true,
           "container_id": "abc123",
           "container_name": "elpis-sb-alice",
           "image": "elpis/sandbox:1.8.0",
           "started_at": "2026-10-10T00:00:00Z",
-          "error": null
+          "error": null,
+          "exists": true,
+          "running": true
         }
       },
       "etat": {
@@ -5775,13 +5792,13 @@
       "stdin": null,
       "resultat": {
         "valeur": {
-          "exists": true,
-          "running": true,
           "container_id": "abc123",
           "container_name": "elpis-sb-alice",
           "image": "elpis/sandbox:1.8.0",
           "started_at": "2026-10-10T00:00:00Z",
-          "error": null
+          "error": null,
+          "exists": true,
+          "running": true
         }
       },
       "etat": {
@@ -6000,13 +6017,13 @@
       "stdin": null,
       "resultat": {
         "valeur": {
-          "exists": true,
-          "running": true,
           "container_id": "abc123",
           "container_name": "elpis-sb-alice",
           "image": "elpis/sandbox:1.8.0",
           "started_at": "2026-10-10T00:00:00Z",
-          "error": null
+          "error": null,
+          "exists": true,
+          "running": true
         }
       },
       "etat": {
@@ -6257,13 +6274,13 @@
       "stdin": null,
       "resultat": {
         "valeur": {
-          "exists": true,
-          "running": true,
           "container_id": "abc123",
           "container_name": "elpis-sb-alice",
           "image": "elpis/sandbox:1.8.0",
           "started_at": "2026-10-10T00:00:00Z",
-          "error": null
+          "error": null,
+          "exists": true,
+          "running": true
         }
       },
       "etat": {
@@ -6477,13 +6494,13 @@
       "stdin": null,
       "resultat": {
         "valeur": {
-          "exists": true,
-          "running": true,
           "container_id": "abc123",
           "container_name": "elpis-sb-alice",
           "image": "elpis/sandbox:1.8.0",
           "started_at": "2026-10-10T00:00:00Z",
-          "error": null
+          "error": null,
+          "exists": true,
+          "running": true
         }
       },
       "etat": {
@@ -6605,13 +6622,13 @@
       "stdin": null,
       "resultat": {
         "valeur": {
-          "exists": true,
-          "running": true,
           "container_id": "abc123",
           "container_name": "elpis-sb-alice",
           "image": "elpis/sandbox:1.8.0",
           "started_at": "2026-10-10T00:00:00Z",
-          "error": null
+          "error": null,
+          "exists": true,
+          "running": true
         }
       },
       "etat": {
@@ -6841,13 +6858,13 @@
       "stdin": null,
       "resultat": {
         "valeur": {
-          "exists": true,
-          "running": true,
           "container_id": "abc123",
           "container_name": "elpis-sb-alice",
           "image": "elpis/sandbox:1.8.0",
           "started_at": "2026-10-10T00:00:00Z",
-          "error": null
+          "error": null,
+          "exists": true,
+          "running": true
         }
       },
       "etat": {
@@ -7079,13 +7096,13 @@
       "stdin": null,
       "resultat": {
         "valeur": {
-          "exists": true,
-          "running": true,
           "container_id": "abc123",
           "container_name": "elpis-sb-alice",
           "image": "elpis/sandbox:1.8.0",
           "started_at": "2026-10-10T00:00:00Z",
-          "error": null
+          "error": null,
+          "exists": true,
+          "running": true
         }
       },
       "etat": {
@@ -7917,13 +7934,13 @@
       "stdin": null,
       "resultat": {
         "valeur": {
-          "exists": true,
-          "running": true,
           "container_id": "abc123",
           "container_name": "elpis-sb-alice",
           "image": "elpis/sandbox:1.8.0",
           "started_at": "2026-10-10T00:00:00Z",
-          "error": null
+          "error": null,
+          "exists": true,
+          "running": true
         }
       },
       "etat": {
@@ -8299,13 +8316,13 @@
       "stdin": null,
       "resultat": {
         "valeur": {
-          "exists": true,
-          "running": true,
           "container_id": "abc123",
           "container_name": "elpis-sb-alice",
           "image": "elpis/sandbox:1.8.0",
           "started_at": "2026-10-10T00:00:00Z",
-          "error": null
+          "error": null,
+          "exists": true,
+          "running": true
         }
       },
       "etat": {
@@ -8461,13 +8478,13 @@
       "stdin": null,
       "resultat": {
         "valeur": {
-          "exists": true,
-          "running": true,
           "container_id": "abc123",
           "container_name": "elpis-sb-alice",
           "image": "elpis/sandbox:1.8.0",
           "started_at": "2026-10-10T00:00:00Z",
-          "error": null
+          "error": null,
+          "exists": true,
+          "running": true
         }
       },
       "etat": {
@@ -8635,13 +8652,13 @@
       "stdin": null,
       "resultat": {
         "valeur": {
-          "exists": true,
-          "running": true,
           "container_id": "abc123",
           "container_name": "elpis-sb-alice",
           "image": "elpis/sandbox:1.8.0",
           "started_at": "2026-10-10T00:00:00Z",
-          "error": null
+          "error": null,
+          "exists": true,
+          "running": true
         }
       },
       "etat": {
@@ -8755,13 +8772,13 @@
       "stdin": null,
       "resultat": {
         "valeur": {
-          "exists": true,
-          "running": true,
           "container_id": "abc123",
           "container_name": "elpis-sb-alice",
           "image": "elpis/sandbox:1.8.0",
           "started_at": "2026-10-10T00:00:00Z",
-          "error": null
+          "error": null,
+          "exists": true,
+          "running": true
         }
       },
       "etat": {
@@ -8869,13 +8886,13 @@
       "stdin": null,
       "resultat": {
         "valeur": {
-          "exists": true,
-          "running": true,
           "container_id": "abc123",
           "container_name": "elpis-sb-alice",
           "image": "elpis/sandbox:1.8.0",
           "started_at": "2026-10-10T00:00:00Z",
-          "error": null
+          "error": null,
+          "exists": true,
+          "running": true
         }
       },
       "etat": {
@@ -9188,13 +9205,13 @@
       "stdin": null,
       "resultat": {
         "valeur": {
-          "exists": true,
-          "running": true,
           "container_id": "abc123",
           "container_name": "elpis-sb-alice",
           "image": "elpis/sandbox:1.8.0",
           "started_at": "2026-10-10T00:00:00Z",
-          "error": null
+          "error": null,
+          "exists": true,
+          "running": true
         }
       },
       "etat": {
@@ -9521,13 +9538,13 @@
       "stdin": null,
       "resultat": {
         "valeur": {
-          "exists": true,
-          "running": true,
           "container_id": "abc123",
           "container_name": "elpis-sb-alice",
           "image": "elpis/sandbox:1.8.0",
           "started_at": "2026-10-10T00:00:00Z",
-          "error": null
+          "error": null,
+          "exists": true,
+          "running": true
         }
       },
       "etat": {
@@ -10598,7 +10615,7 @@
           "elpis-sb-alice",
           "sh",
           "-c",
-          "umask 0022; t=\"$1\"; shift; exec timeout -k 5 \"$t\" \"$@\"",
+          "umask 0022; t=\"$1\"; shift; exec 3<&0; u=$$; read -r u </proc/sys/kernel/random/uuid 2>/dev/null; [ \"$0\" = -- ] || u=\"$0\"; env --default-signal=INT,QUIT ELPIS_EXEC_ID=\"$u\" timeout -k 5 \"$t\" \"$@\" <&3 3<&- & p=$!; exec 3<&-; wait \"$p\" 2>/dev/null; rc=$?; if [ \"$rc\" -eq 124 ]; then m() { grep -lsxzF \"ELPIS_EXEC_ID=$u\" /proc/[0-9]*/environ | sed \"s,^/proc/,,;s,/.*,,\"; }; k=$(m); [ -z \"$k\" ] || kill -TERM $k 2>/dev/null; n=0; while [ \"$n\" -lt 5 ] && { kill -0 \"-$p\" 2>/dev/null || [ -n \"$(m)\" ]; }; do sleep 1; n=$((n + 1)); done; kill -KILL \"-$p\" $(m) 2>/dev/null; fi; exit \"$rc\"",
           "--",
           "600",
           "echo",
@@ -10754,7 +10771,7 @@
           "elpis-sb-alice",
           "sh",
           "-c",
-          "umask 0022; t=\"$1\"; shift; exec timeout -k 5 \"$t\" \"$@\"",
+          "umask 0022; t=\"$1\"; shift; exec 3<&0; u=$$; read -r u </proc/sys/kernel/random/uuid 2>/dev/null; [ \"$0\" = -- ] || u=\"$0\"; env --default-signal=INT,QUIT ELPIS_EXEC_ID=\"$u\" timeout -k 5 \"$t\" \"$@\" <&3 3<&- & p=$!; exec 3<&-; wait \"$p\" 2>/dev/null; rc=$?; if [ \"$rc\" -eq 124 ]; then m() { grep -lsxzF \"ELPIS_EXEC_ID=$u\" /proc/[0-9]*/environ | sed \"s,^/proc/,,;s,/.*,,\"; }; k=$(m); [ -z \"$k\" ] || kill -TERM $k 2>/dev/null; n=0; while [ \"$n\" -lt 5 ] && { kill -0 \"-$p\" 2>/dev/null || [ -n \"$(m)\" ]; }; do sleep 1; n=$((n + 1)); done; kill -KILL \"-$p\" $(m) 2>/dev/null; fi; exit \"$rc\"",
           "--",
           "5",
           "ls",
@@ -10917,7 +10934,7 @@
           "elpis-sb-alice",
           "sh",
           "-c",
-          "umask 0022; t=\"$1\"; shift; exec timeout -k 5 \"$t\" \"$@\"",
+          "umask 0022; t=\"$1\"; shift; exec 3<&0; u=$$; read -r u </proc/sys/kernel/random/uuid 2>/dev/null; [ \"$0\" = -- ] || u=\"$0\"; env --default-signal=INT,QUIT ELPIS_EXEC_ID=\"$u\" timeout -k 5 \"$t\" \"$@\" <&3 3<&- & p=$!; exec 3<&-; wait \"$p\" 2>/dev/null; rc=$?; if [ \"$rc\" -eq 124 ]; then m() { grep -lsxzF \"ELPIS_EXEC_ID=$u\" /proc/[0-9]*/environ | sed \"s,^/proc/,,;s,/.*,,\"; }; k=$(m); [ -z \"$k\" ] || kill -TERM $k 2>/dev/null; n=0; while [ \"$n\" -lt 5 ] && { kill -0 \"-$p\" 2>/dev/null || [ -n \"$(m)\" ]; }; do sleep 1; n=$((n + 1)); done; kill -KILL \"-$p\" $(m) 2>/dev/null; fi; exit \"$rc\"",
           "--",
           "600",
           "cat"
@@ -11072,7 +11089,7 @@
           "elpis-sb-alice",
           "sh",
           "-c",
-          "umask 0022; t=\"$1\"; shift; exec timeout -k 5 \"$t\" \"$@\"",
+          "umask 0022; t=\"$1\"; shift; exec 3<&0; u=$$; read -r u </proc/sys/kernel/random/uuid 2>/dev/null; [ \"$0\" = -- ] || u=\"$0\"; env --default-signal=INT,QUIT ELPIS_EXEC_ID=\"$u\" timeout -k 5 \"$t\" \"$@\" <&3 3<&- & p=$!; exec 3<&-; wait \"$p\" 2>/dev/null; rc=$?; if [ \"$rc\" -eq 124 ]; then m() { grep -lsxzF \"ELPIS_EXEC_ID=$u\" /proc/[0-9]*/environ | sed \"s,^/proc/,,;s,/.*,,\"; }; k=$(m); [ -z \"$k\" ] || kill -TERM $k 2>/dev/null; n=0; while [ \"$n\" -lt 5 ] && { kill -0 \"-$p\" 2>/dev/null || [ -n \"$(m)\" ]; }; do sleep 1; n=$((n + 1)); done; kill -KILL \"-$p\" $(m) 2>/dev/null; fi; exit \"$rc\"",
           "--",
           "600",
           "git",
@@ -11227,7 +11244,7 @@
           "elpis-sb-alice",
           "sh",
           "-c",
-          "umask 0022; t=\"$1\"; shift; exec timeout -k 5 \"$t\" \"$@\"",
+          "umask 0022; t=\"$1\"; shift; exec 3<&0; u=$$; read -r u </proc/sys/kernel/random/uuid 2>/dev/null; [ \"$0\" = -- ] || u=\"$0\"; env --default-signal=INT,QUIT ELPIS_EXEC_ID=\"$u\" timeout -k 5 \"$t\" \"$@\" <&3 3<&- & p=$!; exec 3<&-; wait \"$p\" 2>/dev/null; rc=$?; if [ \"$rc\" -eq 124 ]; then m() { grep -lsxzF \"ELPIS_EXEC_ID=$u\" /proc/[0-9]*/environ | sed \"s,^/proc/,,;s,/.*,,\"; }; k=$(m); [ -z \"$k\" ] || kill -TERM $k 2>/dev/null; n=0; while [ \"$n\" -lt 5 ] && { kill -0 \"-$p\" 2>/dev/null || [ -n \"$(m)\" ]; }; do sleep 1; n=$((n + 1)); done; kill -KILL \"-$p\" $(m) 2>/dev/null; fi; exit \"$rc\"",
           "--",
           "1",
           "sleep",
@@ -11380,7 +11397,7 @@
           "elpis-sb-alice",
           "sh",
           "-c",
-          "umask 0022; t=\"$1\"; shift; exec timeout -k 5 \"$t\" \"$@\"",
+          "umask 0022; t=\"$1\"; shift; exec 3<&0; u=$$; read -r u </proc/sys/kernel/random/uuid 2>/dev/null; [ \"$0\" = -- ] || u=\"$0\"; env --default-signal=INT,QUIT ELPIS_EXEC_ID=\"$u\" timeout -k 5 \"$t\" \"$@\" <&3 3<&- & p=$!; exec 3<&-; wait \"$p\" 2>/dev/null; rc=$?; if [ \"$rc\" -eq 124 ]; then m() { grep -lsxzF \"ELPIS_EXEC_ID=$u\" /proc/[0-9]*/environ | sed \"s,^/proc/,,;s,/.*,,\"; }; k=$(m); [ -z \"$k\" ] || kill -TERM $k 2>/dev/null; n=0; while [ \"$n\" -lt 5 ] && { kill -0 \"-$p\" 2>/dev/null || [ -n \"$(m)\" ]; }; do sleep 1; n=$((n + 1)); done; kill -KILL \"-$p\" $(m) 2>/dev/null; fi; exit \"$rc\"",
           "--",
           "600",
           "true"
@@ -11534,7 +11551,7 @@
           "elpis-sb-alice",
           "sh",
           "-c",
-          "umask 0022; t=\"$1\"; shift; exec timeout -k 5 \"$t\" \"$@\"",
+          "umask 0022; t=\"$1\"; shift; exec 3<&0; u=$$; read -r u </proc/sys/kernel/random/uuid 2>/dev/null; [ \"$0\" = -- ] || u=\"$0\"; env --default-signal=INT,QUIT ELPIS_EXEC_ID=\"$u\" timeout -k 5 \"$t\" \"$@\" <&3 3<&- & p=$!; exec 3<&-; wait \"$p\" 2>/dev/null; rc=$?; if [ \"$rc\" -eq 124 ]; then m() { grep -lsxzF \"ELPIS_EXEC_ID=$u\" /proc/[0-9]*/environ | sed \"s,^/proc/,,;s,/.*,,\"; }; k=$(m); [ -z \"$k\" ] || kill -TERM $k 2>/dev/null; n=0; while [ \"$n\" -lt 5 ] && { kill -0 \"-$p\" 2>/dev/null || [ -n \"$(m)\" ]; }; do sleep 1; n=$((n + 1)); done; kill -KILL \"-$p\" $(m) 2>/dev/null; fi; exit \"$rc\"",
           "--",
           "600",
           "id"

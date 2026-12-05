@@ -1,5 +1,4 @@
 {
-  "source": "migration-kit/vecteurs/verrous.py",
   "lignes": [
     {
       "machine": [
@@ -10,7 +9,7 @@
       "pid": 1234,
       "debut": 1759830000000,
       "proc": "main",
-      "peremption_s": 120.0,
+      "peremption_s": 120,
       "ligne": "{\"v\":1,\"pid\":1234,\"hote\":\"mcp\",\"debut\":1759830000000,\"proc\":\"main\",\"boot\":\"dd3ef00d-4f6b-43b6-9fb3-20d44277f62b\",\"nspid\":\"pid:[4026531836]\",\"peremption\":120000}\n"
     },
     {
@@ -34,7 +33,7 @@
       "pid": 7,
       "debut": 1759830000123,
       "proc": "admin",
-      "peremption_s": 3600.0,
+      "peremption_s": 3600,
       "ligne": "{\"v\":1,\"pid\":7,\"hote\":\"mcp\",\"debut\":1759830000123,\"proc\":\"admin\",\"boot\":\"dd3ef00d-4f6b-43b6-9fb3-20d44277f62b\",\"nspid\":\"pid:[4026531836]\",\"peremption\":3600000}\n"
     },
     {
@@ -58,7 +57,7 @@
       "pid": 1,
       "debut": 2,
       "proc": "",
-      "peremption_s": 10.0,
+      "peremption_s": 10,
       "ligne": "{\"v\":1,\"pid\":1,\"hote\":\"mcp\",\"debut\":2,\"proc\":\"\",\"boot\":\"dd3ef00d-4f6b-43b6-9fb3-20d44277f62b\",\"nspid\":\"pid:[4026531836]\",\"peremption\":10000}\n"
     },
     {
@@ -106,7 +105,7 @@
       "pid": 1234,
       "debut": 1759830000000,
       "proc": "main",
-      "peremption_s": 120.0,
+      "peremption_s": 120,
       "ligne": "{\"v\":1,\"pid\":1234,\"hote\":\"h\u00f4te-\u00e9\ud83d\ude00\",\"debut\":1759830000000,\"proc\":\"main\",\"boot\":\"\",\"nspid\":\"\",\"peremption\":120000}\n"
     },
     {
@@ -130,7 +129,7 @@
       "pid": 7,
       "debut": 1759830000123,
       "proc": "admin",
-      "peremption_s": 3600.0,
+      "peremption_s": 3600,
       "ligne": "{\"v\":1,\"pid\":7,\"hote\":\"h\u00f4te-\u00e9\ud83d\ude00\",\"debut\":1759830000123,\"proc\":\"admin\",\"boot\":\"\",\"nspid\":\"\",\"peremption\":3600000}\n"
     },
     {
@@ -154,7 +153,7 @@
       "pid": 1,
       "debut": 2,
       "proc": "",
-      "peremption_s": 10.0,
+      "peremption_s": 10,
       "ligne": "{\"v\":1,\"pid\":1,\"hote\":\"h\u00f4te-\u00e9\ud83d\ude00\",\"debut\":2,\"proc\":\"\",\"boot\":\"\",\"nspid\":\"\",\"peremption\":10000}\n"
     },
     {
@@ -202,7 +201,7 @@
       "pid": 1234,
       "debut": 1759830000000,
       "proc": "main",
-      "peremption_s": 120.0,
+      "peremption_s": 120,
       "ligne": "{\"v\":1,\"pid\":1234,\"hote\":\"h\\\"\\\\\\n\\t\u007f\u0085\u2028\",\"debut\":1759830000000,\"proc\":\"main\",\"boot\":\"b\",\"nspid\":\"n\",\"peremption\":120000}\n"
     },
     {
@@ -226,7 +225,7 @@
       "pid": 7,
       "debut": 1759830000123,
       "proc": "admin",
-      "peremption_s": 3600.0,
+      "peremption_s": 3600,
       "ligne": "{\"v\":1,\"pid\":7,\"hote\":\"h\\\"\\\\\\n\\t\u007f\u0085\u2028\",\"debut\":1759830000123,\"proc\":\"admin\",\"boot\":\"b\",\"nspid\":\"n\",\"peremption\":3600000}\n"
     },
     {
@@ -250,7 +249,7 @@
       "pid": 1,
       "debut": 2,
       "proc": "",
-      "peremption_s": 10.0,
+      "peremption_s": 10,
       "ligne": "{\"v\":1,\"pid\":1,\"hote\":\"h\\\"\\\\\\n\\t\u007f\u0085\u2028\",\"debut\":2,\"proc\":\"\",\"boot\":\"b\",\"nspid\":\"n\",\"peremption\":10000}\n"
     },
     {
@@ -352,11 +351,7 @@
       "contenu": {
         "pid": 5,
         "hote": "h",
-        "debut": 1,
-        "proc": "None",
-        "boot": "$absent",
-        "nspid": "$absent",
-        "peremption": "$absent"
+        "debut": 1
       }
     },
     {
@@ -364,11 +359,7 @@
       "contenu": {
         "pid": 5,
         "hote": "h",
-        "debut": 1,
-        "proc": "None",
-        "boot": "$absent",
-        "nspid": "$absent",
-        "peremption": "$absent"
+        "debut": 1
       }
     },
     {
@@ -376,11 +367,7 @@
       "contenu": {
         "pid": 5,
         "hote": "h",
-        "debut": 1,
-        "proc": "None",
-        "boot": "$absent",
-        "nspid": "$absent",
-        "peremption": "$absent"
+        "debut": 1
       }
     },
     {
@@ -403,17 +390,24 @@
         "debut": 1759830000000,
         "proc": "autre",
         "boot": "b",
-        "nspid": "n",
-        "peremption": "$absent"
+        "nspid": "n"
       }
     },
     {
       "hex": "7b2276223a312e302c22706964223a352c22686f7465223a2268222c226465627574223a317d",
-      "contenu": null
+      "contenu": {
+        "pid": 5,
+        "hote": "h",
+        "debut": 1
+      }
     },
     {
       "hex": "7b2276223a3165302c22706964223a352c22686f7465223a2268222c226465627574223a317d",
-      "contenu": null
+      "contenu": {
+        "pid": 5,
+        "hote": "h",
+        "debut": 1
+      }
     },
     {
       "hex": "7b2276223a2231222c22706964223a352c22686f7465223a2268222c226465627574223a317d",
@@ -436,11 +430,7 @@
       "contenu": {
         "pid": 2147483647,
         "hote": "h",
-        "debut": 1,
-        "proc": "None",
-        "boot": "$absent",
-        "nspid": "$absent",
-        "peremption": "$absent"
+        "debut": 1
       }
     },
     {
@@ -449,7 +439,11 @@
     },
     {
       "hex": "7b2276223a312c22706964223a352e302c22686f7465223a2268222c226465627574223a317d",
-      "contenu": null
+      "contenu": {
+        "pid": 5,
+        "hote": "h",
+        "debut": 1
+      }
     },
     {
       "hex": "7b2276223a312c22706964223a747275652c22686f7465223a2268222c226465627574223a317d",
@@ -496,11 +490,7 @@
       "contenu": {
         "pid": 5,
         "hote": "h",
-        "debut": 1.5,
-        "proc": "None",
-        "boot": "$absent",
-        "nspid": "$absent",
-        "peremption": "$absent"
+        "debut": 1.5
       }
     },
     {
@@ -524,11 +514,7 @@
       "contenu": {
         "pid": 5,
         "hote": "h",
-        "debut": 1000000000000000000000000000000,
-        "proc": "None",
-        "boot": "$absent",
-        "nspid": "$absent",
-        "peremption": "$absent"
+        "debut": 1e+30
       }
     },
     {
@@ -536,11 +522,7 @@
       "contenu": {
         "pid": 5,
         "hote": "h",
-        "debut": 0.0,
-        "proc": "None",
-        "boot": "$absent",
-        "nspid": "$absent",
-        "peremption": "$absent"
+        "debut": 0
       }
     },
     {
@@ -548,11 +530,7 @@
       "contenu": {
         "pid": 5,
         "hote": "h",
-        "debut": -3,
-        "proc": "None",
-        "boot": "$absent",
-        "nspid": "$absent",
-        "peremption": "$absent"
+        "debut": -3
       }
     },
     {
@@ -561,10 +539,8 @@
         "pid": 5,
         "hote": "h",
         "debut": 1,
-        "proc": "None",
         "boot": "",
-        "nspid": "",
-        "peremption": "$absent"
+        "nspid": ""
       }
     },
     {
@@ -573,10 +549,8 @@
         "pid": 5,
         "hote": "h",
         "debut": 1,
-        "proc": "None",
         "boot": "",
-        "nspid": "",
-        "peremption": "$absent"
+        "nspid": ""
       }
     },
     {
@@ -585,10 +559,8 @@
         "pid": 5,
         "hote": "h",
         "debut": 1,
-        "proc": "None",
         "boot": "",
-        "nspid": "",
-        "peremption": "$absent"
+        "nspid": ""
       }
     },
     {
@@ -597,10 +569,7 @@
         "pid": 5,
         "hote": "h",
         "debut": 1,
-        "proc": "None",
-        "boot": "",
-        "nspid": "$absent",
-        "peremption": "$absent"
+        "boot": ""
       }
     },
     {
@@ -608,11 +577,7 @@
       "contenu": {
         "pid": 5,
         "hote": "h",
-        "debut": 1,
-        "proc": "None",
-        "boot": "$absent",
-        "nspid": "$absent",
-        "peremption": "$absent"
+        "debut": 1
       }
     },
     {
@@ -620,11 +585,7 @@
       "contenu": {
         "pid": 5,
         "hote": "h",
-        "debut": 1,
-        "proc": "None",
-        "boot": "$absent",
-        "nspid": "$absent",
-        "peremption": "$absent"
+        "debut": 1
       }
     },
     {
@@ -632,11 +593,7 @@
       "contenu": {
         "pid": 5,
         "hote": "h",
-        "debut": 1,
-        "proc": "None",
-        "boot": "$absent",
-        "nspid": "$absent",
-        "peremption": "$absent"
+        "debut": 1
       }
     },
     {
@@ -644,11 +601,7 @@
       "contenu": {
         "pid": 5,
         "hote": "h",
-        "debut": 1,
-        "proc": "None",
-        "boot": "$absent",
-        "nspid": "$absent",
-        "peremption": "$absent"
+        "debut": 1
       }
     },
     {
@@ -657,10 +610,7 @@
         "pid": 5,
         "hote": "h",
         "debut": 1,
-        "proc": "None",
-        "boot": "$absent",
-        "nspid": "$absent",
-        "peremption": 1500.0
+        "peremption": 1500
       }
     },
     {
@@ -669,9 +619,6 @@
         "pid": 5,
         "hote": "h",
         "debut": 1,
-        "proc": "None",
-        "boot": "$absent",
-        "nspid": "$absent",
         "peremption": -5
       }
     },
@@ -681,9 +628,6 @@
         "pid": 5,
         "hote": "h",
         "debut": 1,
-        "proc": "None",
-        "boot": "$absent",
-        "nspid": "$absent",
         "peremption": 0
       }
     },
@@ -693,10 +637,7 @@
         "pid": 5,
         "hote": "h",
         "debut": 1,
-        "proc": "None",
-        "boot": "$absent",
-        "nspid": "$absent",
-        "peremption": 3600000.0
+        "peremption": 3600000
       }
     },
     {
@@ -704,11 +645,7 @@
       "contenu": {
         "pid": 5,
         "hote": "h",
-        "debut": 1,
-        "proc": "None",
-        "boot": "$absent",
-        "nspid": "$absent",
-        "peremption": "$absent"
+        "debut": 1
       }
     },
     {
@@ -716,11 +653,7 @@
       "contenu": {
         "pid": 5,
         "hote": "h",
-        "debut": 1,
-        "proc": "5",
-        "boot": "$absent",
-        "nspid": "$absent",
-        "peremption": "$absent"
+        "debut": 1
       }
     },
     {
@@ -728,11 +661,7 @@
       "contenu": {
         "pid": 5,
         "hote": "h",
-        "debut": 1,
-        "proc": "{'a': [1, 2.0, None, True]}",
-        "boot": "$absent",
-        "nspid": "$absent",
-        "peremption": "$absent"
+        "debut": 1
       }
     },
     {
@@ -740,11 +669,7 @@
       "contenu": {
         "pid": 5,
         "hote": "h",
-        "debut": 1,
-        "proc": "1.0",
-        "boot": "$absent",
-        "nspid": "$absent",
-        "peremption": "$absent"
+        "debut": 1
       }
     },
     {
@@ -753,10 +678,7 @@
         "pid": 5,
         "hote": "h",
         "debut": 1,
-        "proc": "\u00e9\u00e9\ud83d\ude00",
-        "boot": "$absent",
-        "nspid": "$absent",
-        "peremption": "$absent"
+        "proc": "\u00e9\u00e9\ud83d\ude00"
       }
     },
     {
@@ -764,11 +686,7 @@
       "contenu": {
         "pid": 6,
         "hote": "h",
-        "debut": 1,
-        "proc": "None",
-        "boot": "$absent",
-        "nspid": "$absent",
-        "peremption": "$absent"
+        "debut": 1
       }
     },
     {
@@ -796,11 +714,7 @@
       "contenu": {
         "pid": 5,
         "hote": "\u00e9\ud800",
-        "debut": 1,
-        "proc": "None",
-        "boot": "$absent",
-        "nspid": "$absent",
-        "peremption": "$absent"
+        "debut": 1
       }
     },
     {
@@ -808,11 +722,7 @@
       "contenu": {
         "pid": 5,
         "hote": "h\u00f4te",
-        "debut": 1,
-        "proc": "None",
-        "boot": "$absent",
-        "nspid": "$absent",
-        "peremption": "$absent"
+        "debut": 1
       }
     },
     {
@@ -824,11 +734,7 @@
       "contenu": {
         "pid": 5,
         "hote": "h",
-        "debut": 1,
-        "proc": "None",
-        "boot": "$absent",
-        "nspid": "$absent",
-        "peremption": "$absent"
+        "debut": 1
       }
     },
     {
@@ -836,11 +742,7 @@
       "contenu": {
         "pid": 5,
         "hote": "h",
-        "debut": 1,
-        "proc": "None",
-        "boot": "$absent",
-        "nspid": "$absent",
-        "peremption": "$absent"
+        "debut": 1
       }
     },
     {
@@ -860,20 +762,16 @@
       "contenu": {
         "pid": 5,
         "hote": "h",
-        "debut": 1.0,
-        "proc": "None",
-        "boot": "$absent",
-        "nspid": "$absent",
-        "peremption": "$absent"
+        "debut": 1
       }
     }
   ],
   "constantes": {
     "version": 1,
-    "peremption_defaut_s": 120.0,
+    "peremption_defaut_s": 120,
     "suffixe_reprise": ".reprise",
     "suffixe_perime": ".perime.",
-    "reprise_peremption_s": 10.0,
-    "illisible_s": 5.0
+    "reprise_peremption_s": 10,
+    "illisible_s": 5
   }
 }

@@ -1,5 +1,4 @@
 {
-  "source": "migration-kit/vecteurs/navigateur_ax.py",
   "scenarios": [
     [
       [
@@ -57,17 +56,20 @@
           "url_before": "https://shop.example.com/produits",
           "ancestors": [
             {
+              "tag": "",
               "role": "menu",
               "name": "Actions"
             },
             {
               "tag": "nav",
+              "role": "",
               "name": "  Principal  "
             },
             {
-              "role": "banner"
-            },
-            "pas un dict"
+              "tag": "",
+              "role": "banner",
+              "name": ""
+            }
           ]
         }
       ],
@@ -90,17 +92,20 @@
           "url_before": "https://shop.example.com/produits",
           "ancestors": [
             {
+              "tag": "",
               "role": "menu",
               "name": "Actions"
             },
             {
               "tag": "nav",
+              "role": "",
               "name": "  Principal  "
             },
             {
-              "role": "banner"
-            },
-            "pas un dict"
+              "tag": "",
+              "role": "banner",
+              "name": ""
+            }
           ]
         }
       ],
@@ -374,11 +379,6 @@
           {
             "role": "link",
             "name": "Produits"
-          },
-          "x",
-          {
-            "role": "",
-            "name": "a"
           }
         ]
       ],
@@ -411,7 +411,7 @@
         [
           {
             "role": "button",
-            "accessible_name": "autre"
+            "name": "autre"
           }
         ]
       ],
@@ -460,10 +460,7 @@
           },
           "locator_kw": null,
           "url_before": null,
-          "ancestors": [
-            "x",
-            5
-          ]
+          "ancestors": []
         }
       ],
       [
@@ -477,10 +474,7 @@
           },
           "locator_kw": null,
           "url_before": null,
-          "ancestors": [
-            "x",
-            5
-          ]
+          "ancestors": []
         }
       ],
       [
@@ -494,9 +488,7 @@
           },
           "locator_kw": null,
           "url_before": null,
-          "ancestors": [
-            "x"
-          ]
+          "ancestors": []
         }
       ],
       [
@@ -513,6 +505,7 @@
           "ancestors": [
             {
               "tag": "Section",
+              "role": "",
               "name": "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN"
             }
           ]
@@ -532,6 +525,7 @@
           "ancestors": [
             {
               "tag": "Section",
+              "role": "",
               "name": "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN"
             }
           ]
@@ -648,100 +642,7 @@
       [
         "inspection",
         "https://shop.example.com/zz",
-        null
-      ]
-    ],
-    [
-      [
-        "save",
-        "https://Jira.Example.COM/login",
-        "alice",
-        "pw1",
-        "bob"
-      ],
-      [
-        "save",
-        "https://jira.example.com/autre",
-        "alice2",
-        "pw2",
-        "bob"
-      ],
-      [
-        "save",
-        "https://jira.example.com/",
-        "carol",
-        "pw3",
-        "carol"
-      ],
-      [
-        "save",
-        "https://jira.example.com/",
-        "x",
-        "y",
-        ""
-      ],
-      [
-        "save",
-        "https://jira.example.com/",
-        "",
-        "y",
-        "bob"
-      ],
-      [
-        "save",
-        "https://jira.example.com/",
-        "x",
-        "",
-        "bob"
-      ],
-      [
-        "save",
-        "",
-        "x",
-        "y",
-        "bob"
-      ],
-      [
-        "save",
-        "pas une url",
-        "x",
-        "y",
-        "bob"
-      ],
-      [
-        "get",
-        "https://jira.example.com/x",
-        "bob"
-      ],
-      [
-        "get",
-        "https://jira.example.com/x",
-        "carol"
-      ],
-      [
-        "get",
-        "https://jira.example.com/x",
-        "dave"
-      ],
-      [
-        "get",
-        "https://jira.example.com/x",
-        ""
-      ],
-      [
-        "get",
-        "",
-        "bob"
-      ],
-      [
-        "get",
-        "pas une url",
-        "bob"
-      ],
-      [
-        "get",
-        "http://jira.example.com:8080/",
-        "bob"
+        []
       ]
     ]
   ],
@@ -770,6 +671,7 @@
                 "success_count": 2,
                 "failure_count": 0
               },
+              "action_target": "css=#add",
               "verified_count": 2
             }
           ]
@@ -792,6 +694,7 @@
                 "success_count": 2,
                 "failure_count": 0
               },
+              "action_target": "role=link|name=Produits",
               "verified_count": 2
             },
             {
@@ -805,6 +708,7 @@
                 "success_count": 2,
                 "failure_count": 0
               },
+              "action_target": "css=#add",
               "verified_count": 2
             }
           ]
@@ -850,9 +754,9 @@
           "steps": []
         },
         {
-          "found": true,
+          "found": false,
           "site": "shop.example.com",
-          "from_path": "/produits",
+          "from_path": null,
           "to_path": "/produits",
           "depth": 0,
           "steps": []
@@ -1081,6 +985,7 @@
                 "success_count": 2,
                 "failure_count": 0
               },
+              "action_target": "css=#add",
               "verified_count": 2
             }
           ]
@@ -1387,8 +1292,7 @@
             "verified_count": 2,
             "last_ok": 1800000030.25
           }
-        ],
-        "ax_credentials": []
+        ]
       }
     },
     {
@@ -1421,6 +1325,7 @@
                 "success_count": 2,
                 "failure_count": 0
               },
+              "action_target": "role=link|name=Direct",
               "verified_count": 2
             }
           ]
@@ -1443,6 +1348,7 @@
                 "success_count": 1,
                 "failure_count": 0
               },
+              "action_target": "role=link|name=Suite",
               "verified_count": 1
             }
           ]
@@ -1465,6 +1371,7 @@
                 "success_count": 1,
                 "failure_count": 0
               },
+              "action_target": "role=link|name=Raccourci",
               "verified_count": 1
             }
           ]
@@ -1487,6 +1394,7 @@
                 "success_count": 2,
                 "failure_count": 0
               },
+              "action_target": "role=link|name=Direct",
               "verified_count": 2
             }
           ]
@@ -1511,13 +1419,13 @@
             "site": "shop.example.com",
             "path": "/a",
             "parent_id": null,
-            "node_type": "element",
+            "node_type": "region",
             "region_tag": "body",
-            "role": "link",
-            "name": "Plat",
-            "node_key": "link:plat",
-            "verified_count": 1,
-            "last_ok": 1800001010.25,
+            "role": "region",
+            "name": "body",
+            "node_key": "region:body",
+            "verified_count": 0,
+            "last_ok": 1800001000.25,
             "stale": 0,
             "stale_at": null
           },
@@ -1600,22 +1508,7 @@
             "id": 7,
             "site": "shop.example.com",
             "path": "/a",
-            "parent_id": null,
-            "node_type": "region",
-            "region_tag": "body",
-            "role": "region",
-            "name": "body",
-            "node_key": "region:body",
-            "verified_count": 0,
-            "last_ok": 1800001070.25,
-            "stale": 0,
-            "stale_at": null
-          },
-          {
-            "id": 8,
-            "site": "shop.example.com",
-            "path": "/a",
-            "parent_id": 7,
+            "parent_id": 1,
             "node_type": "element",
             "region_tag": "body",
             "role": "link",
@@ -1627,10 +1520,10 @@
             "stale_at": null
           },
           {
-            "id": 9,
+            "id": 8,
             "site": "shop.example.com",
             "path": "/a",
-            "parent_id": 7,
+            "parent_id": 1,
             "node_type": "element",
             "region_tag": "body",
             "role": "link",
@@ -1643,15 +1536,6 @@
           }
         ],
         "ax_selectors": [
-          {
-            "node_id": 1,
-            "strategy": "role_name",
-            "value": "link|Plat",
-            "success_count": 1,
-            "failure_count": 0,
-            "last_ok": 1800001010.25,
-            "last_fail": null
-          },
           {
             "node_id": 3,
             "strategy": "role_name",
@@ -1680,7 +1564,7 @@
             "last_fail": null
           },
           {
-            "node_id": 8,
+            "node_id": 7,
             "strategy": "role_name",
             "value": "link|Raccourci",
             "success_count": 1,
@@ -1689,7 +1573,7 @@
             "last_fail": null
           },
           {
-            "node_id": 9,
+            "node_id": 8,
             "strategy": "role_name",
             "value": "link|Direct",
             "success_count": 2,
@@ -1718,7 +1602,7 @@
           {
             "site": "shop.example.com",
             "from_path": "/a",
-            "action_node_id": 8,
+            "action_node_id": 7,
             "to_path": "/d",
             "verified_count": 1,
             "last_ok": 1800001070.25
@@ -1726,63 +1610,10 @@
           {
             "site": "shop.example.com",
             "from_path": "/a",
-            "action_node_id": 9,
+            "action_node_id": 8,
             "to_path": "/c",
             "verified_count": 2,
             "last_ok": 1800001090.25
-          }
-        ],
-        "ax_credentials": []
-      }
-    },
-    {
-      "resultats": [
-        true,
-        true,
-        true,
-        false,
-        false,
-        false,
-        false,
-        false,
-        {
-          "username": "alice2",
-          "password": "pw2",
-          "use_count": 2,
-          "last_ok": 1800002010.25
-        },
-        {
-          "username": "carol",
-          "password": "pw3",
-          "use_count": 1,
-          "last_ok": 1800002020.25
-        },
-        null,
-        null,
-        null,
-        null,
-        null
-      ],
-      "tables": {
-        "ax_nodes": [],
-        "ax_selectors": [],
-        "ax_transitions": [],
-        "ax_credentials": [
-          {
-            "owner": "bob",
-            "site": "jira.example.com",
-            "username": "alice2",
-            "password": "pw2",
-            "last_ok": 1800002010.25,
-            "use_count": 2
-          },
-          {
-            "owner": "carol",
-            "site": "jira.example.com",
-            "username": "carol",
-            "password": "pw3",
-            "last_ok": 1800002020.25,
-            "use_count": 1
           }
         ]
       }

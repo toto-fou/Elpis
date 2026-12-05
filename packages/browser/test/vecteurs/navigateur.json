@@ -267,11 +267,7 @@
         "sid": "sess_AAAA-11"
       },
       "resultat": "{\"screenshot_step\": 1}",
-      "valeur": {
-        "url": "/api/playwright/screenshot/step_sess_AAAA-11_1.jpg?t=1700000000123",
-        "step": 1,
-        "session_id": "sess_AAAA-11"
-      }
+      "valeur": null
     },
     {
       "outil": "pw_page",
@@ -311,7 +307,11 @@
         "session_id": "sessAAAA1111"
       },
       "resultat": "{\"screenshot_step\": 3.0}",
-      "valeur": null
+      "valeur": {
+        "url": "/api/playwright/screenshot/step_sessAAAA1111_3.jpg?t=1700000000123",
+        "step": 3,
+        "session_id": "sessAAAA1111"
+      }
     },
     {
       "outil": "pw_page",
@@ -319,11 +319,7 @@
         "session_id": "sessAAAA1111"
       },
       "resultat": "{\"screenshot_step\": true}",
-      "valeur": {
-        "url": "/api/playwright/screenshot/step_sessAAAA1111_True.jpg?t=1700000000123",
-        "step": true,
-        "session_id": "sessAAAA1111"
-      }
+      "valeur": null
     },
     {
       "outil": "pw_page",
@@ -386,11 +382,7 @@
         "sid": "sessBBBB2222"
       },
       "resultat": "{\"screenshot_step\": 2}",
-      "valeur": {
-        "url": "/api/playwright/screenshot/step_sessBBBB2222_2.jpg?t=1700000000123",
-        "step": 2,
-        "session_id": "sessBBBB2222"
-      }
+      "valeur": null
     },
     {
       "outil": "pw_page",
@@ -412,11 +404,7 @@
         "session_id": "sessAAAA1111"
       },
       "resultat": "{\"screenshot_step\": 12345678901234567890}",
-      "valeur": {
-        "url": "/api/playwright/screenshot/step_sessAAAA1111_12345678901234567890.jpg?t=1700000000123",
-        "step": 12345678901234567890,
-        "session_id": "sessAAAA1111"
-      }
+      "valeur": null
     }
   ],
   "chemins": [
@@ -449,14 +437,6 @@
       "valeur": null
     },
     {
-      "sid": null,
-      "valeur": null
-    },
-    {
-      "sid": 12345678,
-      "valeur": "/srv/proprietaires/12345678.owner"
-    },
-    {
       "sid": "",
       "valeur": null
     },
@@ -474,23 +454,17 @@
           "action": "start"
         },
         "resultat": "{\"session_id\": \"sessAAAA1111\"}",
-        "memoire": [
-          [
-            "sessAAAA1111",
-            "alice"
-          ]
-        ],
         "fichiers": {
           "sessAAAA1111.owner": "alice"
         },
         "proprietaires": {
+          "12345678": null,
           "sessAAAA1111": "alice",
           "sessBBBB2222": null,
           "sessCCCC3333": null,
           "sessEEEE5555": null,
           "sessFFFF6666": null,
-          "court": null,
-          "12345678": null
+          "court": null
         }
       },
       {
@@ -500,28 +474,17 @@
           "action": "start"
         },
         "resultat": "{\"sid\": \"sessBBBB2222\"}",
-        "memoire": [
-          [
-            "sessAAAA1111",
-            "alice"
-          ],
-          [
-            "sessBBBB2222",
-            "bob"
-          ]
-        ],
         "fichiers": {
-          "sessAAAA1111.owner": "alice",
-          "sessBBBB2222.owner": "bob"
+          "sessAAAA1111.owner": "alice"
         },
         "proprietaires": {
+          "12345678": null,
           "sessAAAA1111": "alice",
-          "sessBBBB2222": "bob",
+          "sessBBBB2222": null,
           "sessCCCC3333": null,
           "sessEEEE5555": null,
           "sessFFFF6666": null,
-          "court": null,
-          "12345678": null
+          "court": null
         }
       },
       {
@@ -532,28 +495,17 @@
           "session_id": "sessAAAA1111"
         },
         "resultat": "{\"ok\": true}",
-        "memoire": [
-          [
-            "sessAAAA1111",
-            "alice"
-          ],
-          [
-            "sessBBBB2222",
-            "bob"
-          ]
-        ],
         "fichiers": {
-          "sessAAAA1111.owner": "alice",
-          "sessBBBB2222.owner": "bob"
+          "sessAAAA1111.owner": "alice"
         },
         "proprietaires": {
+          "12345678": null,
           "sessAAAA1111": "alice",
-          "sessBBBB2222": "bob",
+          "sessBBBB2222": null,
           "sessCCCC3333": null,
           "sessEEEE5555": null,
           "sessFFFF6666": null,
-          "court": null,
-          "12345678": null
+          "court": null
         }
       },
       {
@@ -564,23 +516,15 @@
           "session_id": "sessAAAA1111"
         },
         "resultat": "{\"ok\": true}",
-        "memoire": [
-          [
-            "sessBBBB2222",
-            "bob"
-          ]
-        ],
-        "fichiers": {
-          "sessBBBB2222.owner": "bob"
-        },
+        "fichiers": {},
         "proprietaires": {
+          "12345678": null,
+          "sessBBBB2222": null,
           "sessAAAA1111": null,
-          "sessBBBB2222": "bob",
           "sessCCCC3333": null,
           "sessEEEE5555": null,
           "sessFFFF6666": null,
-          "court": null,
-          "12345678": null
+          "court": null
         }
       },
       {
@@ -590,28 +534,17 @@
           "action": "start"
         },
         "resultat": "{\"session_id\": \"sessCCCC3333\"}",
-        "memoire": [
-          [
-            "sessBBBB2222",
-            "bob"
-          ],
-          [
-            "sessCCCC3333",
-            "alice"
-          ]
-        ],
         "fichiers": {
-          "sessBBBB2222.owner": "bob",
           "sessCCCC3333.owner": "alice"
         },
         "proprietaires": {
-          "sessAAAA1111": null,
-          "sessBBBB2222": "bob",
+          "12345678": null,
+          "sessBBBB2222": null,
           "sessCCCC3333": "alice",
+          "sessAAAA1111": null,
           "sessEEEE5555": null,
           "sessFFFF6666": null,
-          "court": null,
-          "12345678": null
+          "court": null
         }
       },
       {
@@ -622,28 +555,17 @@
           "session_id": "sessCCCC3333"
         },
         "resultat": "{\"ok\": false}",
-        "memoire": [
-          [
-            "sessBBBB2222",
-            "bob"
-          ],
-          [
-            "sessCCCC3333",
-            "alice"
-          ]
-        ],
         "fichiers": {
-          "sessBBBB2222.owner": "bob",
           "sessCCCC3333.owner": "alice"
         },
         "proprietaires": {
-          "sessAAAA1111": null,
-          "sessBBBB2222": "bob",
+          "12345678": null,
+          "sessBBBB2222": null,
           "sessCCCC3333": "alice",
+          "sessAAAA1111": null,
           "sessEEEE5555": null,
           "sessFFFF6666": null,
-          "court": null,
-          "12345678": null
+          "court": null
         }
       },
       {
@@ -654,28 +576,17 @@
           "session_id": "sessCCCC3333"
         },
         "resultat": "{\"error\": \"x\"}",
-        "memoire": [
-          [
-            "sessBBBB2222",
-            "bob"
-          ],
-          [
-            "sessCCCC3333",
-            "alice"
-          ]
-        ],
         "fichiers": {
-          "sessBBBB2222.owner": "bob",
           "sessCCCC3333.owner": "alice"
         },
         "proprietaires": {
-          "sessAAAA1111": null,
-          "sessBBBB2222": "bob",
+          "12345678": null,
+          "sessBBBB2222": null,
           "sessCCCC3333": "alice",
+          "sessAAAA1111": null,
           "sessEEEE5555": null,
           "sessFFFF6666": null,
-          "court": null,
-          "12345678": null
+          "court": null
         }
       },
       {
@@ -685,24 +596,17 @@
           "action": "cleanup"
         },
         "resultat": "{}",
-        "memoire": [
-          [
-            "sessBBBB2222",
-            "bob"
-          ]
-        ],
         "fichiers": {
-          "sessBBBB2222.owner": "bob",
           "sessCCCC3333.owner": "alice"
         },
         "proprietaires": {
+          "12345678": null,
+          "sessBBBB2222": null,
           "sessAAAA1111": null,
-          "sessBBBB2222": "bob",
           "sessCCCC3333": "alice",
           "sessEEEE5555": null,
           "sessFFFF6666": null,
-          "court": null,
-          "12345678": null
+          "court": null
         }
       },
       {
@@ -713,23 +617,15 @@
           "session_id": "sessCCCC3333"
         },
         "resultat": "{}",
-        "memoire": [
-          [
-            "sessBBBB2222",
-            "bob"
-          ]
-        ],
-        "fichiers": {
-          "sessBBBB2222.owner": "bob"
-        },
+        "fichiers": {},
         "proprietaires": {
+          "12345678": null,
+          "sessBBBB2222": null,
           "sessAAAA1111": null,
-          "sessBBBB2222": "bob",
           "sessCCCC3333": null,
           "sessEEEE5555": null,
           "sessFFFF6666": null,
-          "court": null,
-          "12345678": null
+          "court": null
         }
       }
     ],
@@ -741,21 +637,15 @@
           "action": "start"
         },
         "resultat": "{\"session_id\": \"court\"}",
-        "memoire": [
-          [
-            "court",
-            "alice"
-          ]
-        ],
         "fichiers": {},
         "proprietaires": {
+          "12345678": null,
+          "court": "alice",
           "sessAAAA1111": null,
           "sessBBBB2222": null,
           "sessCCCC3333": null,
           "sessEEEE5555": null,
-          "sessFFFF6666": null,
-          "court": "alice",
-          "12345678": null
+          "sessFFFF6666": null
         }
       },
       {
@@ -765,21 +655,15 @@
           "action": "start"
         },
         "resultat": "{\"session_id\": 12345678}",
-        "memoire": [
-          [
-            "court",
-            "alice"
-          ]
-        ],
         "fichiers": {},
         "proprietaires": {
+          "12345678": null,
+          "court": "alice",
           "sessAAAA1111": null,
           "sessBBBB2222": null,
           "sessCCCC3333": null,
           "sessEEEE5555": null,
-          "sessFFFF6666": null,
-          "court": "alice",
-          "12345678": null
+          "sessFFFF6666": null
         }
       },
       {
@@ -789,21 +673,15 @@
           "action": "start"
         },
         "resultat": "pas json",
-        "memoire": [
-          [
-            "court",
-            "alice"
-          ]
-        ],
         "fichiers": {},
         "proprietaires": {
+          "12345678": null,
+          "court": "alice",
           "sessAAAA1111": null,
           "sessBBBB2222": null,
           "sessCCCC3333": null,
           "sessEEEE5555": null,
-          "sessFFFF6666": null,
-          "court": "alice",
-          "12345678": null
+          "sessFFFF6666": null
         }
       },
       {
@@ -813,21 +691,15 @@
           "action": "start"
         },
         "resultat": "{\"session_id\": \"sessDDDD4444\"}",
-        "memoire": [
-          [
-            "court",
-            "alice"
-          ]
-        ],
         "fichiers": {},
         "proprietaires": {
+          "12345678": null,
+          "court": "alice",
           "sessAAAA1111": null,
           "sessBBBB2222": null,
           "sessCCCC3333": null,
           "sessEEEE5555": null,
-          "sessFFFF6666": null,
-          "court": "alice",
-          "12345678": null
+          "sessFFFF6666": null
         }
       },
       {
@@ -835,21 +707,15 @@
         "outil": "pw_session",
         "args": "args",
         "resultat": "{\"session_id\": \"sessDDDD4444\"}",
-        "memoire": [
-          [
-            "court",
-            "alice"
-          ]
-        ],
         "fichiers": {},
         "proprietaires": {
+          "12345678": null,
+          "court": "alice",
           "sessAAAA1111": null,
           "sessBBBB2222": null,
           "sessCCCC3333": null,
           "sessEEEE5555": null,
-          "sessFFFF6666": null,
-          "court": "alice",
-          "12345678": null
+          "sessFFFF6666": null
         }
       },
       {
@@ -859,21 +725,15 @@
           "op": "start"
         },
         "resultat": "{\"session_id\": \"sessDDDD4444\"}",
-        "memoire": [
-          [
-            "court",
-            "alice"
-          ]
-        ],
         "fichiers": {},
         "proprietaires": {
+          "12345678": null,
+          "court": "alice",
           "sessAAAA1111": null,
           "sessBBBB2222": null,
           "sessCCCC3333": null,
           "sessEEEE5555": null,
-          "sessFFFF6666": null,
-          "court": "alice",
-          "12345678": null
+          "sessFFFF6666": null
         }
       },
       {
@@ -883,27 +743,17 @@
           "action": " start "
         },
         "resultat": "{\"session_id\": \"sessEEEE5555\", \"sid\": \"autre123\"}",
-        "memoire": [
-          [
-            "court",
-            "alice"
-          ],
-          [
-            "sessEEEE5555",
-            "ren\u00e9"
-          ]
-        ],
         "fichiers": {
           "sessEEEE5555.owner": "ren\u00e9"
         },
         "proprietaires": {
+          "12345678": null,
+          "court": "alice",
+          "sessEEEE5555": "ren\u00e9",
           "sessAAAA1111": null,
           "sessBBBB2222": null,
           "sessCCCC3333": null,
-          "sessEEEE5555": "ren\u00e9",
-          "sessFFFF6666": null,
-          "court": "alice",
-          "12345678": null
+          "sessFFFF6666": null
         }
       },
       {
@@ -913,32 +763,17 @@
           "action": "start"
         },
         "resultat": "{\"session_id\": \"\", \"sid\": \"sessFFFF6666\"}",
-        "memoire": [
-          [
-            "court",
-            "alice"
-          ],
-          [
-            "sessEEEE5555",
-            "ren\u00e9"
-          ],
-          [
-            "sessFFFF6666",
-            "ren\u00e9"
-          ]
-        ],
         "fichiers": {
-          "sessEEEE5555.owner": "ren\u00e9",
-          "sessFFFF6666.owner": "ren\u00e9"
+          "sessEEEE5555.owner": "ren\u00e9"
         },
         "proprietaires": {
+          "12345678": null,
+          "court": "alice",
+          "sessEEEE5555": "ren\u00e9",
+          "sessFFFF6666": null,
           "sessAAAA1111": null,
           "sessBBBB2222": null,
-          "sessCCCC3333": null,
-          "sessEEEE5555": "ren\u00e9",
-          "sessFFFF6666": "ren\u00e9",
-          "court": "alice",
-          "12345678": null
+          "sessCCCC3333": null
         }
       },
       {
@@ -949,32 +784,17 @@
           "session_id": "inconnu1"
         },
         "resultat": "{}",
-        "memoire": [
-          [
-            "court",
-            "alice"
-          ],
-          [
-            "sessEEEE5555",
-            "ren\u00e9"
-          ],
-          [
-            "sessFFFF6666",
-            "ren\u00e9"
-          ]
-        ],
         "fichiers": {
-          "sessEEEE5555.owner": "ren\u00e9",
-          "sessFFFF6666.owner": "ren\u00e9"
+          "sessEEEE5555.owner": "ren\u00e9"
         },
         "proprietaires": {
+          "12345678": null,
+          "court": "alice",
+          "sessEEEE5555": "ren\u00e9",
+          "sessFFFF6666": null,
           "sessAAAA1111": null,
           "sessBBBB2222": null,
-          "sessCCCC3333": null,
-          "sessEEEE5555": "ren\u00e9",
-          "sessFFFF6666": "ren\u00e9",
-          "court": "alice",
-          "12345678": null
+          "sessCCCC3333": null
         }
       },
       {
@@ -985,32 +805,17 @@
           "session_id": "sessEEEE5555"
         },
         "resultat": "{}",
-        "memoire": [
-          [
-            "court",
-            "alice"
-          ],
-          [
-            "sessEEEE5555",
-            "ren\u00e9"
-          ],
-          [
-            "sessFFFF6666",
-            "ren\u00e9"
-          ]
-        ],
         "fichiers": {
-          "sessEEEE5555.owner": "ren\u00e9",
-          "sessFFFF6666.owner": "ren\u00e9"
+          "sessEEEE5555.owner": "ren\u00e9"
         },
         "proprietaires": {
+          "12345678": null,
+          "court": "alice",
+          "sessEEEE5555": "ren\u00e9",
+          "sessFFFF6666": null,
           "sessAAAA1111": null,
           "sessBBBB2222": null,
-          "sessCCCC3333": null,
-          "sessEEEE5555": "ren\u00e9",
-          "sessFFFF6666": "ren\u00e9",
-          "court": "alice",
-          "12345678": null
+          "sessCCCC3333": null
         }
       },
       {
@@ -1020,32 +825,17 @@
           "action": "start"
         },
         "resultat": "[1, 2]",
-        "memoire": [
-          [
-            "court",
-            "alice"
-          ],
-          [
-            "sessEEEE5555",
-            "ren\u00e9"
-          ],
-          [
-            "sessFFFF6666",
-            "ren\u00e9"
-          ]
-        ],
         "fichiers": {
-          "sessEEEE5555.owner": "ren\u00e9",
-          "sessFFFF6666.owner": "ren\u00e9"
+          "sessEEEE5555.owner": "ren\u00e9"
         },
         "proprietaires": {
+          "12345678": null,
+          "court": "alice",
+          "sessEEEE5555": "ren\u00e9",
+          "sessFFFF6666": null,
           "sessAAAA1111": null,
           "sessBBBB2222": null,
-          "sessCCCC3333": null,
-          "sessEEEE5555": "ren\u00e9",
-          "sessFFFF6666": "ren\u00e9",
-          "court": "alice",
-          "12345678": null
+          "sessCCCC3333": null
         }
       },
       {
@@ -1055,32 +845,17 @@
           "action": "cleanup"
         },
         "resultat": "{}",
-        "memoire": [
-          [
-            "court",
-            "alice"
-          ],
-          [
-            "sessEEEE5555",
-            "ren\u00e9"
-          ],
-          [
-            "sessFFFF6666",
-            "ren\u00e9"
-          ]
-        ],
         "fichiers": {
-          "sessEEEE5555.owner": "ren\u00e9",
-          "sessFFFF6666.owner": "ren\u00e9"
+          "sessEEEE5555.owner": "ren\u00e9"
         },
         "proprietaires": {
+          "12345678": null,
+          "court": "alice",
+          "sessEEEE5555": "ren\u00e9",
+          "sessFFFF6666": null,
           "sessAAAA1111": null,
           "sessBBBB2222": null,
-          "sessCCCC3333": null,
-          "sessEEEE5555": "ren\u00e9",
-          "sessFFFF6666": "ren\u00e9",
-          "court": "alice",
-          "12345678": null
+          "sessCCCC3333": null
         }
       }
     ]

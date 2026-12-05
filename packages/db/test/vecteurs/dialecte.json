@@ -1,5 +1,4 @@
 {
-  "source": "migration-kit/vecteurs/db_dialecte.py",
   "fragments": [
     {
       "fonction": "ci_like",
@@ -109,7 +108,7 @@
         "distinct": true
       },
       "dialecte": "sqlite",
-      "erreur": "ValueError"
+      "erreur": "ErreurDialecte"
     },
     {
       "fonction": "group_concat",
@@ -321,7 +320,7 @@
       ],
       "options": {},
       "dialecte": "sqlite",
-      "erreur": "ValueError"
+      "erreur": "ErreurDialecte"
     },
     {
       "fonction": "json_get",
@@ -331,7 +330,7 @@
       ],
       "options": {},
       "dialecte": "postgres",
-      "erreur": "ValueError"
+      "erreur": "ErreurDialecte"
     },
     {
       "fonction": "json_get",
@@ -341,7 +340,7 @@
       ],
       "options": {},
       "dialecte": "sqlite",
-      "erreur": "ValueError"
+      "erreur": "ErreurDialecte"
     },
     {
       "fonction": "json_get",
@@ -351,7 +350,7 @@
       ],
       "options": {},
       "dialecte": "postgres",
-      "erreur": "ValueError"
+      "erreur": "ErreurDialecte"
     },
     {
       "fonction": "json_get_num",
@@ -477,7 +476,7 @@
       ],
       "options": {},
       "dialecte": "sqlite",
-      "erreur": "ValueError"
+      "erreur": "ErreurDialecte"
     },
     {
       "fonction": "utc_strftime",
@@ -487,7 +486,7 @@
       ],
       "options": {},
       "dialecte": "postgres",
-      "erreur": "ValueError"
+      "erreur": "ErreurDialecte"
     },
     {
       "fonction": "utc_strftime",
@@ -497,7 +496,7 @@
       ],
       "options": {},
       "dialecte": "sqlite",
-      "erreur": "ValueError"
+      "erreur": "ErreurDialecte"
     },
     {
       "fonction": "utc_strftime",
@@ -507,7 +506,7 @@
       ],
       "options": {},
       "dialecte": "postgres",
-      "erreur": "ValueError"
+      "erreur": "ErreurDialecte"
     },
     {
       "fonction": "utc_strftime",
@@ -537,7 +536,7 @@
       ],
       "options": {},
       "dialecte": "sqlite",
-      "erreur": "ValueError"
+      "erreur": "ErreurDialecte"
     },
     {
       "fonction": "local_part_int",
@@ -547,13 +546,13 @@
       ],
       "options": {},
       "dialecte": "postgres",
-      "erreur": "ValueError"
+      "erreur": "ErreurDialecte"
     }
   ],
   "heure_locale": [
     {
       "fuseau": "UTC",
-      "maintenant": 1791331200.0,
+      "maintenant": 1791331200,
       "segments": [
         [
           null,
@@ -578,7 +577,7 @@
     },
     {
       "fuseau": "UTC",
-      "maintenant": 1774000000.0,
+      "maintenant": 1774000000,
       "segments": [
         [
           null,
@@ -628,7 +627,7 @@
     },
     {
       "fuseau": "Europe/Paris",
-      "maintenant": 1791331200.0,
+      "maintenant": 1791331200,
       "segments": [
         [
           1729990800,
@@ -681,7 +680,7 @@
     },
     {
       "fuseau": "Europe/Paris",
-      "maintenant": 1774000000.0,
+      "maintenant": 1774000000,
       "segments": [
         [
           1711846800,
@@ -787,7 +786,7 @@
     },
     {
       "fuseau": "America/New_York",
-      "maintenant": 1791331200.0,
+      "maintenant": 1791331200,
       "segments": [
         [
           1730613600,
@@ -840,7 +839,7 @@
     },
     {
       "fuseau": "America/New_York",
-      "maintenant": 1774000000.0,
+      "maintenant": 1774000000,
       "segments": [
         [
           1710054000,
@@ -946,7 +945,7 @@
     },
     {
       "fuseau": "Asia/Kolkata",
-      "maintenant": 1791331200.0,
+      "maintenant": 1791331200,
       "segments": [
         [
           null,
@@ -971,7 +970,7 @@
     },
     {
       "fuseau": "Asia/Kolkata",
-      "maintenant": 1774000000.0,
+      "maintenant": 1774000000,
       "segments": [
         [
           null,
@@ -1021,7 +1020,7 @@
     },
     {
       "fuseau": "Australia/Lord_Howe",
-      "maintenant": 1791331200.0,
+      "maintenant": 1791331200,
       "segments": [
         [
           1728142200,
@@ -1074,7 +1073,7 @@
     },
     {
       "fuseau": "Australia/Lord_Howe",
-      "maintenant": 1774000000.0,
+      "maintenant": 1774000000,
       "segments": [
         [
           1712415600,
@@ -1180,7 +1179,7 @@
     },
     {
       "fuseau": "America/Santiago",
-      "maintenant": 1791331200.0,
+      "maintenant": 1791331200,
       "segments": [
         [
           1725768000,
@@ -1233,7 +1232,7 @@
     },
     {
       "fuseau": "America/Santiago",
-      "maintenant": 1774000000.0,
+      "maintenant": 1774000000,
       "segments": [
         [
           1712458800,
@@ -1480,148 +1479,127 @@
   "sqlstate": [
     {
       "code": "23505",
-      "classe": "ServerIntegrityError",
-      "base": "IntegrityError",
+      "classe": "ErreurIntegrite",
       "message": "message du serveur [SQLSTATE 23505]",
       "rompue": false
     },
     {
       "code": "23503",
-      "classe": "ServerIntegrityError",
-      "base": "IntegrityError",
+      "classe": "ErreurIntegrite",
       "message": "message du serveur [SQLSTATE 23503]",
       "rompue": false
     },
     {
       "code": "23502",
-      "classe": "ServerIntegrityError",
-      "base": "IntegrityError",
+      "classe": "ErreurIntegrite",
       "message": "message du serveur [SQLSTATE 23502]",
       "rompue": false
     },
     {
       "code": "42P01",
-      "classe": "ServerOperationalError",
-      "base": "OperationalError",
+      "classe": "ErreurOperation",
       "message": "no such table: message du serveur",
       "rompue": false
     },
     {
       "code": "42703",
-      "classe": "ServerOperationalError",
-      "base": "OperationalError",
+      "classe": "ErreurOperation",
       "message": "no such column: message du serveur",
       "rompue": false
     },
     {
       "code": "22001",
-      "classe": "ServerDataError",
-      "base": "DataError",
+      "classe": "ErreurDonnees",
       "message": "message du serveur [SQLSTATE 22001]",
       "rompue": false
     },
     {
       "code": "22P02",
-      "classe": "ServerDataError",
-      "base": "DataError",
+      "classe": "ErreurDonnees",
       "message": "message du serveur [SQLSTATE 22P02]",
       "rompue": false
     },
     {
       "code": "08006",
-      "classe": "ServerOperationalError",
-      "base": "OperationalError",
+      "classe": "ErreurOperation",
       "message": "message du serveur [SQLSTATE 08006]",
       "rompue": true
     },
     {
       "code": "08001",
-      "classe": "ServerOperationalError",
-      "base": "OperationalError",
+      "classe": "ErreurOperation",
       "message": "message du serveur [SQLSTATE 08001]",
       "rompue": true
     },
     {
       "code": "57P01",
-      "classe": "ServerOperationalError",
-      "base": "OperationalError",
+      "classe": "ErreurOperation",
       "message": "message du serveur [SQLSTATE 57P01]",
       "rompue": true
     },
     {
       "code": "57P03",
-      "classe": "ServerOperationalError",
-      "base": "OperationalError",
+      "classe": "ErreurOperation",
       "message": "message du serveur [SQLSTATE 57P03]",
       "rompue": true
     },
     {
       "code": "40001",
-      "classe": "ServerOperationalError",
-      "base": "OperationalError",
+      "classe": "ErreurOperation",
       "message": "message du serveur [SQLSTATE 40001]",
       "rompue": false
     },
     {
       "code": "40P01",
-      "classe": "ServerOperationalError",
-      "base": "OperationalError",
+      "classe": "ErreurOperation",
       "message": "message du serveur [SQLSTATE 40P01]",
       "rompue": false
     },
     {
       "code": "42601",
-      "classe": "ServerOperationalError",
-      "base": "OperationalError",
+      "classe": "ErreurOperation",
       "message": "message du serveur [SQLSTATE 42601]",
       "rompue": false
     },
     {
       "code": "55P03",
-      "classe": "ServerOperationalError",
-      "base": "OperationalError",
+      "classe": "ErreurOperation",
       "message": "message du serveur [SQLSTATE 55P03]",
       "rompue": false
     },
     {
       "code": "25P02",
-      "classe": "ServerOperationalError",
-      "base": "OperationalError",
+      "classe": "ErreurOperation",
       "message": "message du serveur [SQLSTATE 25P02]",
       "rompue": false
     },
     {
       "code": "0A000",
-      "classe": "ServerOperationalError",
-      "base": "OperationalError",
+      "classe": "ErreurOperation",
       "message": "message du serveur [SQLSTATE 0A000]",
       "rompue": false
     },
     {
       "code": "26000",
-      "classe": "ServerOperationalError",
-      "base": "OperationalError",
+      "classe": "ErreurOperation",
       "message": "message du serveur [SQLSTATE 26000]",
       "rompue": false
     },
     {
       "code": "XX000",
-      "classe": "ServerError",
-      "base": "DatabaseError",
+      "classe": "ErreurBase",
       "message": "message du serveur [SQLSTATE XX000]",
       "rompue": false
     },
     {
       "code": "53300",
-      "classe": "ServerError",
-      "base": "DatabaseError",
+      "classe": "ErreurBase",
       "message": "message du serveur [SQLSTATE 53300]",
       "rompue": false
     },
     {
       "code": "",
-      "classe": "ServerError",
-      "base": "DatabaseError",
+      "classe": "ErreurBase",
       "message": "sans code",
       "rompue": false
     }

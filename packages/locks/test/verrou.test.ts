@@ -22,7 +22,7 @@ import path from "node:path";
 import { setTimeout as dormir } from "node:timers/promises";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { isErrno, pyJsonDumps, pyJsonLoads } from "@elpis/common";
+import { isErrno } from "@elpis/common";
 
 import {
   avecVerrou,
@@ -92,7 +92,7 @@ function poser(
     boot,
     nspid,
   };
-  writeFileSync(chemin, pyJsonDumps({ ...contenu, ...o.champs }) + "\n");
+  writeFileSync(chemin, JSON.stringify({ ...contenu, ...o.champs }) + "\n");
   const t = Date.now() / 1000 - (o.ageS ?? 0);
   utimesSync(chemin, t, t);
 }
@@ -157,19 +157,13 @@ afterEach(() => {
   rmSync(dossier, { recursive: true, force: true });
 });
 
-describe("format (vecteurs Python)", () => {
+describe("format (recorded vectors)", () => {
   it("écrit à l'octet la ligne de _ligne pour chaque identité de machine", () => {
     for (const v of VECTEURS.lignes) {
       const ligne = ligneVerrou(v.pid, v.debut, v.proc, v.peremption_s * 1000, v.machine);
       expect(ligne.toString("utf8"), JSON.stringify(v)).toBe(v.ligne);
     }
   });
-
-  const FLOAT_SPELLED_INTEGERS = new Set([
-    '{"v":1.0,"pid":5,"hote":"h","debut":1}',
-    '{"v":1e0,"pid":5,"hote":"h","debut":1}',
-    '{"v":1,"pid":5.0,"hote":"h","debut":1}',
-  ]);
 
   it("reads a line of the old Python writer: 1.0 as the integer, a bare NaN as an unknown field", () => {
     const c = decoderContenu(Buffer.from('{"v":1.0,"pid":5.0,"hote":"h","debut":1,"peremption":NaN}'));
@@ -184,36 +178,10 @@ describe("format (vecteurs Python)", () => {
     });
   });
 
-  it("lit chaque contenu comme _decoder (champs facultatifs mal typés = inconnus)", () => {
+  it("reads each recorded content (optional fields of the wrong type are unknown)", () => {
     for (const v of VECTEURS.contenus) {
       const c = decoderContenu(Buffer.from(v.hex, "hex"));
-      const attendu = v.contenu;
-      // Retired rows: a process name that is neither text nor null was shown through Python's str().
-      const written: unknown =
-        attendu === null ? null : pyJsonLoads(Buffer.from(v.hex, "hex").toString("latin1"));
-      const proc =
-        typeof written === "object" && written !== null ? (written as Record<string, unknown>)["proc"] : null;
-      if (proc !== undefined && proc !== null && typeof proc !== "string") continue;
-      // Retired rows: Python told `1.0` from `1`; no lock writer ever wrote a version or a pid as a float, and one written so reads as the integer.
-      if (FLOAT_SPELLED_INTEGERS.has(Buffer.from(v.hex, "hex").toString("latin1"))) continue;
-      if (attendu === null) {
-        expect(c, v.hex).toBeNull();
-        continue;
-      }
-      expect(c, v.hex).not.toBeNull();
-      const absent = (x: unknown): unknown => (x === undefined ? "$absent" : x);
-      expect(
-        {
-          pid: c?.pid,
-          hote: c?.hote,
-          debut: c?.debut,
-          proc: c?.proc ?? "None",
-          boot: absent(c?.boot),
-          nspid: absent(c?.nspid),
-          peremption: absent(c?.peremption),
-        },
-        Buffer.from(v.hex, "hex").toString("latin1"),
-      ).toEqual(attendu);
+      expect(c, v.hex).toEqual(v.contenu);
     }
   });
 

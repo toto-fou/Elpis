@@ -334,11 +334,7 @@ async function utiliser(
       tls: t.tls,
     };
     if (t.password)
-      ecrireSecret(
-        besideDatabase(".db_password"),
-        Buffer.from(t.password, "utf8"),
-        modePartage(0o600, true),
-      );
+      ecrireSecret(besideDatabase(".db_password"), Buffer.from(t.password, "utf8"), modePartage(0o600, true));
   }
   // Seule la section database change, relue sous le verrou : un réglage posé pendant la sonde (gel du journal…) reste.
   await sousVerrouConfigJson(() => {

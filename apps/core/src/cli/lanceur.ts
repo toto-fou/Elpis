@@ -2,8 +2,15 @@
 /** apps/core/src/cli/lanceur.ts — réglages que `./elpis` lisait par des scripts Python intégrés (écoute, HTTPS, PostgreSQL local, sauvegarde par SSH, unité de la base, dossiers d'écriture hors du dépôt, chemins de config.json) : config.json et environnement, sans charger la configuration de l'app. */
 import { readFileSync } from "node:fs";
 
-import { bestEffort, estDict, isErrno, parseJsonNonFinite, statIfPresent, strPy, veritePy } from "@elpis/common";
-
+import {
+  bestEffort,
+  estDict,
+  isErrno,
+  parseJsonNonFinite,
+  statIfPresent,
+  strPy,
+  veritePy,
+} from "@elpis/common";
 
 export const QUESTIONS = [
   "ecoute",

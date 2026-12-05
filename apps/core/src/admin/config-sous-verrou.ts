@@ -6,7 +6,6 @@ import { estDict, HttpError, parseJsonNonFinite, statIfPresent, warnThrottled } 
 import type { Dict } from "@elpis/common";
 import { config, sousVerrouConfigJson, writeConfigJson } from "@elpis/config";
 
-
 /** config.json is read as strict UTF-8 with a leading BOM kept, so a file starting with one does not parse. */
 const STRICT_UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 

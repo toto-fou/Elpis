@@ -463,7 +463,8 @@ export function exportZip(skinId: string): [string, Buffer] {
   const entrees: EntreeZipEcrite[] = [];
   for (const nom of ["skin.json", "skin.css", EDITEUR_CSS, ...EXTRA_FILES]) {
     const p = path.posix.join(d, nom);
-    if (statIfPresent(p)?.isFile() === true && !estLien(p)) entrees.push(entreeFichier(p, `${skinId}/${nom}`));
+    if (statIfPresent(p)?.isFile() === true && !estLien(p))
+      entrees.push(entreeFichier(p, `${skinId}/${nom}`));
   }
   for (const nom of assetNames(d)) {
     const p = path.posix.join(d, "assets", nom);

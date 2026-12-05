@@ -1,16 +1,15 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/loop/chat-commun.ts — ce que la boucle reprend de `_chat_classic.py` (E23) : raisonnement dans le texte, system unique, refus 4xx. */
-import { motifPy } from "@elpis/common";
 
 import { messageText, roleOf } from "../context/history-message";
 
 import { HTTPStatusError } from "../llm/client-http";
 import { ProviderError } from "../llm/reprises";
 
-const THINK = motifPy("<think>");
-const THINK_FIN = motifPy("</think>");
-const ALT = motifPy("<|thinking|>");
-const ALT_FIN = motifPy("<|/thinking|>");
+const THINK = "(?i:<think>)";
+const THINK_FIN = "(?i:</think>)";
+const ALT = "(?i:<\\|thinking\\|>)";
+const ALT_FIN = "(?i:<\\|/thinking\\|>)";
 const ORPHAN_CLOSE_RE = new RegExp(`${THINK_FIN}|${ALT_FIN}`, "u");
 const OUVRANTE_RE = new RegExp(`${THINK}|${ALT}`, "u");
 const BLOC_THINK = new RegExp(`${THINK}(.*?)${THINK_FIN}`, "su");

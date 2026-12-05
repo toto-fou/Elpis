@@ -64,7 +64,7 @@ export function ecoute(s: SourcesLanceur): string {
   return (
     lireConfig("[launcher] read listen setting", () => {
       const security = readListenSettings(charger(s.env));
-      if (isSwitchSet(security?.https?.enabled)) return "127.0.0.1";
+      if (isSwitchSet(security?.https?.enabled, "security.https.enabled")) return "127.0.0.1";
       const listen = security?.listen;
       if (listen === undefined || listen === null) return "0.0.0.0";
       return typeof listen === "string" && listen.trim().toLowerCase() === "lan" ? "0.0.0.0" : "127.0.0.1";
@@ -76,7 +76,7 @@ export function ecoute(s: SourcesLanceur): string {
 export function httpsActif(s: SourcesLanceur): boolean {
   return (
     lireConfig("[launcher] read https setting", () =>
-      isSwitchSet(readListenSettings(charger(s.env))?.https?.enabled),
+      isSwitchSet(readListenSettings(charger(s.env))?.https?.enabled, "security.https.enabled"),
     ) ?? false
   );
 }
@@ -104,7 +104,7 @@ export function sauvegardeSsh(s: SourcesLanceur): boolean {
   return (
     lireConfig("[launcher] read backup setting", () => {
       const remote = readRemoteBackupSettings(charger(s.env));
-      if (!isSwitchOn(remote?.enabled)) return false;
+      if (!isSwitchOn(remote?.enabled, "backup.remote.enabled")) return false;
       const connecteur = remote?.connector || "sftp";
       return connecteur === "sftp" || connecteur === "rsync";
     }) ?? false

@@ -2,10 +2,12 @@
 /** apps/core/test/admin/voice-form-forms.test.ts — the forms the voice test and model list read from the console form, as `form -> outcome` rows. */
 import { describe, expect, it } from "vitest";
 
+import { configFileOf } from "@elpis/config";
+
 import { ecartsVoix, fusionVoix } from "../../src/admin/voix";
 import { configVoix } from "../../src/voice/config";
 
-const saved = configVoix({});
+const saved = configVoix(configFileOf({}));
 
 const stt = (form: unknown): Record<string, unknown> => ({ ...fusionVoix(saved, { stt: form }, "stt") });
 

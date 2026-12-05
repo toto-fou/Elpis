@@ -10,7 +10,7 @@ import pngjs from "pngjs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { FlottantPy } from "@elpis/common";
-import { parseJsonPy } from "@elpis/config";
+import { configFileOf, parseJsonPy } from "@elpis/config";
 import { initialiserBase, semerCleImages } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import { configurerChiffrement, configurerCoffre } from "@elpis/security";
@@ -209,7 +209,7 @@ describe("configuration (shared_infra/image/config.py)", () => {
     const configs = sous<V[]>("config.configs");
     expect(configs.length).toBeGreaterThanOrEqual(25);
     for (const c of configs) {
-      const cfg = getImageConfig({ image: parseJsonPy(c["section"] as string) });
+      const cfg = getImageConfig(configFileOf({ image: parseJsonPy(c["section"] as string) }));
       const contexte = (c["section"] as string).slice(0, 80);
       const retired = RETIRED_CONFIG_KEYS.get(c["section"] as string);
       const lue = decoder(JSON.parse(JSON.stringify(cfg))) as V;
@@ -226,7 +226,7 @@ describe("configuration (shared_infra/image/config.py)", () => {
       expect(sidesFor(cfg), contexte).toEqual(c["cotes"]);
       expect(publicStatus(cfg), contexte).toEqual(c["public"]);
     }
-    expect(getImageConfig({})).toEqual(sous("config.config_vue_nulle"));
+    expect(getImageConfig(configFileOf({}))).toEqual(sous("config.config_vue_nulle"));
     for (const c of sous<V[]>("config.dalle"))
       // Retired: the model and the bound of a configuration are typed (text and a number), never Python's `str()` of another value.
       if (
@@ -258,7 +258,7 @@ describe("configuration (shared_infra/image/config.py)", () => {
           { coffre: COFFRE_DU_CORE, fernet: FERNET_SANS_CREATION },
           c["api_key_enc"] as string,
         );
-        const cfg = getImageConfig({ image: { api_key_enc: c["api_key_enc"], url: c["url"] } });
+        const cfg = getImageConfig(configFileOf({ image: { api_key_enc: c["api_key_enc"], url: c["url"] } }));
         expect(await cleImages(cfg, t.base), c["nom"] as string).toBe(c["cle"]);
         expect(await etatCleImages(cfg, t.base), c["nom"] as string).toEqual(c["etat"]);
       }
@@ -636,7 +636,7 @@ describe("service (imagegen/service.py) et enrichissement", () => {
       if ([c["prompt"], options["size"], options["negative_prompt"]].some((v) => v && typeof v !== "string"))
         continue;
       // Retired: a configuration is what `getImageConfig` returns, so its keys have their type and bounds; a row whose configuration the reader would change (`null` or text where a number is read) is no reachable state.
-      const cfg = getImageConfig({ image: c["cfg"] });
+      const cfg = getImageConfig(configFileOf({ image: c["cfg"] }));
       const lue = JSON.parse(JSON.stringify(cfg)) as V;
       if (!Object.entries(c["cfg"] as V).every(([k, v]) => JSON.stringify(lue[k]) === JSON.stringify(v)))
         continue;
@@ -675,7 +675,7 @@ describe("service (imagegen/service.py) et enrichissement", () => {
       let obtenu: V;
       try {
         const r = await buildRequest(
-          getImageConfig({ image: { provider: "sdcpp", url: "http://sd" } }),
+          getImageConfig(configFileOf({ image: { provider: "sdcpp", url: "http://sd" } })),
           "x",
           opts,
           null,

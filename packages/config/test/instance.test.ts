@@ -7,7 +7,7 @@ import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
 import {
-  bootRaw,
+  bootConfigFile,
   config,
   configView,
   HOT_RELOAD_PATHS,
@@ -49,7 +49,7 @@ describe("objet config du process", () => {
     }
   });
 
-  it("rechargerConfig relit config.json dans le même objet ; bootRaw suit, gelé", () => {
+  it("rechargerConfig rereads config.json into the same object; the typed boot view follows, frozen", () => {
     const meme = config;
     const secret = config.SESSION_SECRET;
     writeFileSync(
@@ -57,14 +57,14 @@ describe("objet config du process", () => {
       JSON.stringify({ llama: { ip: "10.1.1.1" }, vision: { passes: 3 } }),
     );
     try {
-      expect(bootRaw()["llama"]).toBeUndefined();
+      expect(bootConfigFile().vision.passes).toBe(2);
       rechargerConfig();
       expect(config).toBe(meme);
       expect(config.LLAMA_IP).toBe("10.1.1.1");
       expect(config.VISION_PASSES).toBe(3);
       expect(config.SESSION_SECRET).toBe(secret);
-      expect(bootRaw()["llama"]).toEqual({ ip: "10.1.1.1" });
-      expect(Object.isFrozen(bootRaw())).toBe(true);
+      expect(bootConfigFile().vision.passes).toBe(3);
+      expect(Object.isFrozen(bootConfigFile())).toBe(true);
       expect(configView()).toEqual({ llama: { ip: "10.1.1.1" }, vision: { passes: 3 } });
     } finally {
       rmSync(config.CONFIG_JSON_PATH, { force: true });
@@ -73,9 +73,9 @@ describe("objet config du process", () => {
     expect(config.LLAMA_IP).toBe("127.0.0.1");
   });
 
-  it("une lecture de bootRaw() après l'import n'entre pas dans BOOT_READ_PATHS", () => {
-    expect(bootRaw()["zz"]).toBeUndefined();
-    expect(config.BOOT_READ_PATHS.has("zz.lecture_tardive")).toBe(false);
+  it("a read of the typed boot view after the import is not added to BOOT_READ_PATHS", () => {
+    expect(bootConfigFile().image.enabled).toBe(false);
+    expect(config.BOOT_READ_PATHS.has("image.enabled")).toBe(false);
     expect(config.BOOT_READ_PATHS.has("llama.ip")).toBe(true);
   });
 

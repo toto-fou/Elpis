@@ -62,9 +62,10 @@ vi.mock("../../../src/images/magasin", async (original) => {
   };
 });
 vi.mock("../../../src/images/config", async (original) => {
-  const m = await original<{ getImageConfig(view: unknown): unknown }>();
+  const m = await original<{ getImageConfig(file: unknown): unknown }>();
+  const { configFileOf } = await import("@elpis/config");
   const image = { enabled: true, url: "http://127.0.0.1:1", max_n: 4, tool_max_calls: 1000 };
-  return { ...m, getImageConfig: () => m.getImageConfig({ image }) };
+  return { ...m, getImageConfig: () => m.getImageConfig(configFileOf({ image })) };
 });
 
 function runContext(handlers: ReadonlyMap<string, OutilIntegre["handler"]>): RunContext {

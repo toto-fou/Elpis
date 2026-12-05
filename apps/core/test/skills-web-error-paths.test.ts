@@ -7,6 +7,8 @@ import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
 import { brancherJournal } from "@elpis/common";
 
+import { configFileOf } from "@elpis/config";
+
 import { pruneCharts } from "../src/charts/moteur/cache";
 import { slugFromSkillMd } from "../src/skills/bibliotheque";
 import { voixDisponibles } from "../src/voice/client";
@@ -54,7 +56,7 @@ describe("skills", () => {
 describe("voice", () => {
   it("an unreachable engine lists no voice and logs why", async () => {
     const cfg = {
-      ...configVoix({}).tts,
+      ...configVoix(configFileOf({})).tts,
       format: "piper-http",
       endpoint_url: "http://127.0.0.1:1",
       timeout_sec: 0.5,

@@ -6,12 +6,13 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
+import { parseConfigFile } from "@elpis/config";
+
 import {
   MANIFESTE_WEB,
   Pages,
   balisesEntree,
   enteteCsp,
-  modeCsp,
   POLITIQUE_CSP,
   SCRIPT_HABILLAGE,
 } from "../src/web/pages";
@@ -164,10 +165,11 @@ describe("entrées Vite (@entree)", () => {
 
 describe("politique de sécurité du contenu (CSP)", () => {
   it("mode : enforce par défaut, report-only et off reconnus", () => {
-    expect(modeCsp(undefined)).toBe("enforce");
-    expect(modeCsp("n'importe")).toBe("enforce");
-    expect(modeCsp("report-only")).toBe("report-only");
-    expect(modeCsp("off")).toBe("off");
+    const mode = (csp: unknown): unknown => parseConfigFile({ security: { csp } }).file.security.csp;
+    expect(mode(undefined)).toBe("enforce");
+    expect(mode("n'importe")).toBe("enforce");
+    expect(mode("report-only")).toBe("report-only");
+    expect(mode("off")).toBe("off");
   });
 
   it("en-tête selon le mode ; aucun script évalué, en ligne seulement celui de l'habillage", () => {

@@ -13,7 +13,7 @@ const RACINE = path.resolve(import.meta.dirname, "../../..");
 const eslint = new ESLint({ cwd: RACINE });
 const CIBLE = "apps/core/src/context/elagage.ts";
 
-/** Ce que la règle relève dans `rel` augmenté de `ajout` (« config.X », « liveConfigValue() »…). */
+/** Ce que la règle relève dans `rel` augmenté de `ajout` (« config.X », « configFile() »…). */
 async function figes(ajout: string, rel = CIBLE): Promise<string[]> {
   const fichier = path.join(RACINE, rel);
   const [r] = await eslint.lintText(`${readFileSync(fichier, "utf8")}\n${ajout}\n`, { filePath: fichier });
@@ -61,9 +61,9 @@ describe(
     it("lecteur vivant de config.json appelé au chargement : refusé, alias compris", async () => {
       expect(
         await figes(
-          'import { liveConfigValue as valeurVive, maxRecentChats } from "@elpis/config";\nexport const _e = [valeurVive("memory.enabled"), maxRecentChats()];',
+          'import { configFile as liveFile, maxRecentChats } from "@elpis/config";\nexport const _e = [liveFile().memory.enabled, maxRecentChats()];',
         ),
-      ).toEqual(["liveConfigValue()", "maxRecentChats()"]);
+      ).toEqual(["configFile()", "maxRecentChats()"]);
       expect(
         await figes(
           'import { configRag } from "@elpis/config";\nexport const _r = configRag().store_dir;\nexport function _s(): string { return configRag().qdrant_url; }',
@@ -89,9 +89,9 @@ describe(
       ]);
       expect(
         await figes(
-          'import * as reglages from "@elpis/config";\nexport const _m = [reglages.config.COMPRESSION_ENABLED, reglages.liveConfigValue("x")];',
+          'import * as reglages from "@elpis/config";\nexport const _m = [reglages.config.COMPRESSION_ENABLED, reglages.configuredSchedulingMode()];',
         ),
-      ).toEqual(["config.COMPRESSION_ENABLED", "liveConfigValue()"]);
+      ).toEqual(["config.COMPRESSION_ENABLED", "configuredSchedulingMode()"]);
     });
 
     it("lecteurs vivants de @elpis/sandbox (configuration des bacs relue à chaque appel) : refusés au chargement", async () => {

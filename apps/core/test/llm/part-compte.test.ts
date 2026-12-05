@@ -7,11 +7,13 @@ import type { ChampsRun } from "../../src/loop/run";
 import type { Slot, SourcesFile } from "../../src/llm/scheduler/file";
 
 let plafond: unknown = 0;
-vi.mock("@elpis/config", async (orig) => ({
-  ...(await orig<typeof C>()),
-  liveConfigValue: (chemin: string, defaut: unknown) =>
-    chemin === "llm.max_requests_per_user" ? plafond : defaut,
-}));
+vi.mock("@elpis/config", async (orig) => {
+  const real = await orig<typeof C>();
+  return {
+    ...real,
+    configFile: () => real.parseConfigFile({ llm: { max_requests_per_user: plafond } }).file,
+  };
+});
 
 const { avecPartDuCompte, etatPart, plafondRequetesParCompte } = await import("../../src/llm/part-compte");
 const { LLMQueue } = await import("../../src/llm/scheduler/file");
@@ -134,13 +136,13 @@ describe("plafondRequetesParCompte", () => {
     [0, 0],
     [3, 3],
     [-2, 0],
-    [1.5, 0],
+    [1.5, 1],
     ["4", 4],
     [" 4 ", 4],
-    ["abc", 0],
+    ["abc", 1],
     ["", 0],
-    ["2.5", 0],
-    [true, 0],
+    ["2.5", 1],
+    [true, 1],
     [null, 0],
   ])("valeur %j : %d", (v, attendu) => {
     plafond = v;

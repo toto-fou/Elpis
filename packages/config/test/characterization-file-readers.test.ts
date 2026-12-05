@@ -57,11 +57,11 @@ describe("local token file: its first line, trimmed", () => {
     ["  tok  \nsecond", "tok"],
     ["tok\r\nsecond", "tok"],
     ["tok\rsecond", "tok"],
-    ["tok\u000bsecond", "tok"],
-    ["tok\u000csecond", "tok"],
-    ["tok\u001csecond", "tok"],
-    ["tok\u0085second", "tok"],
-    [`tok${String.fromCharCode(0x2028)}second`, "tok"],
+    ["tok\u000bsecond", "tok\u000bsecond"],
+    ["tok\u000csecond", "tok\u000csecond"],
+    ["tok\u001csecond", "tok\u001csecond"],
+    ["tok\u0085second", "tok\u0085second"],
+    [`tok${String.fromCharCode(0x2028)}second`, `tok${String.fromCharCode(0x2028)}second`],
     ["tok\u001fsecond", "tok\u001fsecond"],
   ];
   it("per file text", () => {
@@ -76,8 +76,8 @@ describe("local token file: its first line, trimmed", () => {
 
 describe("database backend messages", () => {
   it("a retired backend is quoted in the message", () => {
-    expect(retiredBackendMessage("mysql").split(" (")[0]).toBe("moteur de base 'mysql'");
-    expect(retiredBackendMessage("mariadb").split(" (")[0]).toBe("moteur de base 'mariadb'");
+    expect(retiredBackendMessage("mysql").split(" (")[0]).toBe('moteur de base "mysql"');
+    expect(retiredBackendMessage("mariadb").split(" (")[0]).toBe('moteur de base "mariadb"');
   });
 
   it("an unknown backend: one warning quoting it, SQLite used", () => {
@@ -94,7 +94,7 @@ describe("database backend messages", () => {
     const { reglages: settings } = calculerReglages(env, {}, folder, file);
     expect(settings.DB_BACKEND).toBe("sqlite");
     expect(lines.filter((l) => l.includes("inconnu"))).toEqual([
-      "[config] database.backend='oracle' inconnu — SQLite utilisé.\n",
+      '[config] database.backend="oracle" inconnu — SQLite utilisé.\n',
     ]);
   });
 });

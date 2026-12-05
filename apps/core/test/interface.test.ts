@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
+import { configFileOf, invalidateConfigCache, surchargerConfig } from "@elpis/config";
 
 import { creerApp } from "../src/app";
 import {
@@ -58,7 +58,7 @@ describe("vecteurs Python : voix et hôte d'écoute", () => {
       '"enabled":1',
     ];
     for (const v of vecteurs.voix) {
-      const cfg = configVoix({ voice: v.section });
+      const cfg = configVoix(configFileOf({ voice: v.section }));
       if (RETIRED.some((m) => JSON.stringify(v.section).includes(m))) continue;
       expect(cfg, JSON.stringify(v.section)).toEqual(v.config);
       expect(drapeauxVoix(cfg)).toEqual(v.drapeaux);

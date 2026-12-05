@@ -6,7 +6,6 @@ import { join } from "node:path";
 
 import {
   bootConfigFile,
-  bootRaw,
   config,
   configFile,
   invalidateConfigCache,
@@ -104,7 +103,7 @@ describe("app.encryption_key holding a marker: the marker is nowhere but in the 
       configurerSecuriteDuCore({});
       capture();
       void cleFernetPresente();
-      const reference = digests(bootRaw(), ["app.encryption_key"]);
+      const reference = digests(bootConfigFile(), ["app.encryption_key"]);
       const changed = pending(
         { app: { encryption_key: [MARKER, "other"] } },
         ["app.encryption_key"],

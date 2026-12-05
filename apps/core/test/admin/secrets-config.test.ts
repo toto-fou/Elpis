@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { createUser, dependancesParDefaut, installerAuth, signerSession } from "@elpis/auth";
 import type { DependancesAuth } from "@elpis/auth";
 import type { Dict } from "@elpis/common";
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
+import { configFileOf, invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
@@ -402,13 +402,13 @@ describe("secrets de config.json", () => {
   });
 
   it("essai du moteur vocal avec le masque : le jeton enregistré pour la même adresse seulement, aucun écart signalé", () => {
-    const voix = configVoix({
+    const voix = configVoix(configFileOf({
       voice: {
         enabled: true,
         stt: { endpoint_url: "http://stt.test/", format: "whisper.cpp", token: "JETON-STT" },
         tts: { endpoint_url: "http://tts.test", format: "elpis-tts", token: "JETON-TTS" },
       },
-    });
+    }));
     const meme = { stt: { endpoint_url: "http://stt.test", token: MASQUE_SECRET } };
     expect(fusionVoix(voix, meme, "stt")["token"]).toBe("JETON-STT");
     expect(ecartsVoix(voix, meme)).toEqual([]);

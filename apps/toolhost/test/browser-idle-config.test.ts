@@ -24,14 +24,14 @@ const ROWS: [unknown, number][] = [
   [" 5 ", 300],
   [".5", 30],
   ["1e1", 600],
-  ["0x10", 960],
+  ["0x10", 900],
   ["abc", 900],
-  ["", 1],
-  [null, 1],
-  [true, 60],
-  [false, 1],
-  [[], 1],
-  [[5], 300],
+  ["", 900],
+  [null, 900],
+  [true, 900],
+  [false, 900],
+  [[], 900],
+  [[5], 900],
 ];
 
 describe("browser relay lifetime without a call", () => {

@@ -20,7 +20,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createUser, parseStoredSettings } from "@elpis/auth";
 import { comparePointsDeCode, FlottantPy, pyJsonDumps, pyJsonLoads } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { cheminCopieConfigJson, config, surchargerConfig } from "@elpis/config";
+import { cheminCopieConfigJson, config, configFileOf, surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import type { Base } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
@@ -114,7 +114,7 @@ function appel(f: () => unknown): Issue {
 describe("fonctions pures (vecteurs Python)", () => {
   it("clean_prefs : préférences ramenées aux limites de chaque configuration", () => {
     for (const [i, section] of V.sections.entries()) {
-      const cfg = getImageConfig({ image: pyJsonLoads(section) });
+      const cfg = getImageConfig(configFileOf({ image: pyJsonLoads(section) }));
       // Retired: a bound of `1e999` is no number (`image.max_n` then takes its restrictive value).
       if (section.includes("1e999")) continue;
       for (const [j, texte] of V.prefs_textes.entries())

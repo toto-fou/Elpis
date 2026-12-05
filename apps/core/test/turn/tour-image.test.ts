@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { dependancesParDefaut, mergeUserSettings } from "@elpis/auth";
 import { estDict, pyJsonLoads } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
+import { configFileOf, invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
@@ -413,7 +413,7 @@ describe("vecteurs du Python", () => {
   it("taille demandée par l'outil et source d'une édition", () => {
     const tailles = V.entrees.tailles.map(([bloc, ratio, side]) =>
       tailleOutil(
-        getImageConfig({ image: { enabled: true, url, provider: "sdcpp", max_n: 4, ...bloc } }),
+        getImageConfig(configFileOf({ image: { enabled: true, url, provider: "sdcpp", max_n: 4, ...bloc } })),
         ratio,
         side,
       ),

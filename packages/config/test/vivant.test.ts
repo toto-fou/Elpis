@@ -21,12 +21,12 @@ import { poserCle } from "@elpis/common";
 
 import {
   config,
+  configFile,
   configView,
   dbPassword,
   featureEnabled,
   getDesktopTarget,
   getDesktopTargets,
-  liveConfigValue,
   marquerCompressionAJour,
   maxRecentChats,
   readConfigJson,
@@ -70,9 +70,9 @@ function ecrireAilleurs(donnees: unknown): void {
 
 describe("configView : cache invalidé par le disque", () => {
   it("relit une écriture faite par un autre process", () => {
-    expect(liveConfigValue("security.session.max_age_sec")).toBe(111);
+    expect(configFile().security.session.max_age_sec).toBe(111);
     ecrireAilleurs({ security: { session: { max_age_sec: 222 } } });
-    expect(liveConfigValue("security.session.max_age_sec")).toBe(222);
+    expect(configFile().security.session.max_age_sec).toBe(222);
   });
 
   it("relit même à taille identique : l'inode fait partie de la clé", () => {
@@ -80,7 +80,7 @@ describe("configView : cache invalidé par le disque", () => {
     const avant = statSync(fichier).size;
     ecrireAilleurs({ security: { session: { max_age_sec: 999 } } });
     expect(statSync(fichier).size).toBe(avant);
-    expect(liveConfigValue("security.session.max_age_sec")).toBe(999);
+    expect(configFile().security.session.max_age_sec).toBe(999);
   });
 
   it("rend le même objet tant que le fichier ne bouge pas, sans reparse", () => {
@@ -97,22 +97,22 @@ describe("configView : cache invalidé par le disque", () => {
     utimesSync(fichier, 1_000_000, 1_000_000);
     const t0 = performance.now();
     const horloge = vi.spyOn(performance, "now").mockReturnValue(t0);
-    expect(liveConfigValue("security.session.max_age_sec")).toBe(111);
+    expect(configFile().security.session.max_age_sec).toBe(111);
     writeFileSync(fichier, JSON.stringify({ security: { session: { max_age_sec: 999 } } }));
     utimesSync(fichier, 1_000_000, 1_000_000);
     horloge.mockReturnValue(t0 + 999);
-    expect(liveConfigValue("security.session.max_age_sec")).toBe(111);
+    expect(configFile().security.session.max_age_sec).toBe(111);
     horloge.mockReturnValue(t0 + 1001);
-    expect(liveConfigValue("security.session.max_age_sec")).toBe(999);
+    expect(configFile().security.session.max_age_sec).toBe(999);
   });
 
   it("fichier absent, supprimé ou invalide : {} et le défaut", () => {
-    expect(liveConfigValue("security.session.max_age_sec")).toBe(111);
+    expect(configFile().security.session.max_age_sec).toBe(111);
     rmSync(fichier);
     expect(configView()).toEqual({});
     writeFileSync(fichier, "{ pas du json");
     expect(readConfigJson()).toEqual({});
-    expect(liveConfigValue("security.session.max_age_sec", 7)).toBe(7);
+    expect(configFile().security.session.max_age_sec).toBe(86400);
   });
 
   it("la vue partagée est gelée en profondeur", () => {
@@ -125,7 +125,7 @@ describe("configView : cache invalidé par le disque", () => {
   });
 });
 
-describe("readConfigJson et liveConfigValue rendent des copies", () => {
+describe("readConfigJson gives a copy, configFile the frozen typed view", () => {
   it("readConfigJson : copie modifiable, le cache reste intact", () => {
     const copie = readConfigJson() as { security: { session: { max_age_sec: number } }; injecte?: boolean };
     copie.security.session.max_age_sec = 42;
@@ -133,15 +133,11 @@ describe("readConfigJson et liveConfigValue rendent des copies", () => {
     expect(readConfigJson()).toEqual({ security: { session: { max_age_sec: 111 } } });
   });
 
-  it("liveConfigValue : objets et listes copiés, chemin traversant un non-dict → défaut", () => {
-    const session = liveConfigValue("security.session") as { max_age_sec: number };
-    session.max_age_sec = 0;
-    expect(liveConfigValue("security.session.max_age_sec")).toBe(111);
+  it("configFile: frozen, a section of another form reads as its defaults", () => {
+    expect(Object.isFrozen(configFile().security.session)).toBe(true);
     ecrireAilleurs({ llm: "pas-un-dict", liste: [1, { a: 2 }] });
-    expect(liveConfigValue("llm.scheduling_mode", "auto")).toBe("auto");
-    const liste = liveConfigValue("liste") as unknown[];
-    liste.push(3);
-    expect(liveConfigValue("liste")).toEqual([1, { a: 2 }]);
+    expect(configFile().llm.scheduling_mode).toBeNull();
+    expect(configFile().llm.max_requests_per_user).toBe(0);
   });
 });
 

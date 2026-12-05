@@ -107,8 +107,8 @@ import { ecrireMarqueur, lireMarqueur, MODES_MARKER, PERMS_MARKER_LEGACY, WORK_S
 /** Capacités du conteneur quand le compte peut y devenir root ; `CAPABILITIES_DURCIES` sinon. */
 export const CAPABILITIES: readonly string[] = CAPABILITIES_SUDO;
 export { RUN_SPEC };
-/** Refus d'entrer dans un conteneur qui garderait la main sur son filtre réseau ; le détail va au journal. */
-const BAC_A_RELANCER =
+/** Refus d'entrer dans un conteneur qui garderait la main sur son filtre réseau, ou réponse d'un agent périmé ; le détail va au journal. */
+export const BAC_A_RELANCER =
   "La sandbox doit être relancée. Si le problème persiste, demandez à votre administrateur.";
 /** Démarrage impossible du fait de l'installation (script, réseau, démon) ; le détail va au journal. */
 const DEMARRAGE_IMPOSSIBLE = "La sandbox ne peut pas démarrer. Demandez à votre administrateur.";

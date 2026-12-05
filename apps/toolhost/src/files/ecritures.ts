@@ -2,7 +2,7 @@
 /** apps/toolhost/src/files/ecritures.ts — écritures de l'éditeur dans le bac, faites par son agent (sandbox/exec_bridge.py : agent_http, sandbox_write_*, mkdir, delete, rename, copy, clear, stat_mtime) ; refus de l'agent traduits en erreurs HTTP de l'éditeur. */
 import { HttpError, journalDe, trimChars } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { estErreurAgent } from "@elpis/sandbox";
+import { BAC_A_RELANCER, estErreurAgent } from "@elpis/sandbox";
 import type { ErreurAgent } from "@elpis/sandbox";
 import { stripWorkPrefix } from "@elpis/security";
 
@@ -43,6 +43,7 @@ export function agentHttp(e: ErreurAgent, libelle: string): HttpError {
     return new HttpError(503, "Environnement sandbox arrêté — nouvelle tentative dans quelques instants.");
   if (e.code === "bad_response")
     return new HttpError(502, `${libelle} : réponse invalide de l'environnement sandbox`);
+  if (e.code === "agent_outdated") return new HttpError(503, BAC_A_RELANCER);
   if (e.code === "timeout") return new HttpError(504, `${libelle} : délai dépassé`);
   const [statut, detail] = HTTP_AGENT.get(e.code) ?? [500, `${libelle} : ${e.code}`];
   return new HttpError(statut, typeof detail === "object" ? { ...(detail as Dict) } : detail);

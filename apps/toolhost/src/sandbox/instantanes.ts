@@ -19,7 +19,7 @@ import type { FileHandle } from "node:fs/promises";
 import { open } from "node:fs/promises";
 import path from "node:path";
 
-import { agentFor, estErreurAgent, PANNES_AGENT } from "@elpis/sandbox";
+import { agentFor, BAC_A_RELANCER, estErreurAgent, PANNES_AGENT } from "@elpis/sandbox";
 import type { ArchiveAgent, ErreurAgent, ExtractReport } from "@elpis/sandbox";
 import {
   fixedText,
@@ -243,6 +243,7 @@ function messageAgent(e: ErreurAgent, quoi: string): string {
   }
   if (e.code === "bad_archive") return `Archive invalide : ${e.message}`;
   if (e.code === "timeout") return `Erreur ${quoi} : délai dépassé`;
+  if (e.code === "agent_outdated") return BAC_A_RELANCER;
   if (PANNES_AGENT.includes(e.code)) return "Environnement sandbox indisponible — réessayez dans un instant.";
   return `Erreur ${quoi} : ${e.code}${e.message ? " — " + e.message : ""}`;
 }

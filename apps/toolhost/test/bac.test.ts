@@ -14,6 +14,7 @@ import {
 import path from "node:path";
 
 import {
+  BAC_A_RELANCER,
   definirFabriqueAgent,
   erreurAgent,
   reglagesBac,
@@ -644,6 +645,12 @@ describe("/api/sandbox/snapshots", () => {
         "Archive refusée : un fichier dépasse le cap par membre (1024 Mo ; SNAPSHOT_MAX_MEMBER_MB pour ajuster)",
     });
     expect(existsSync(path.join(tmp, "sb", "_snapshots", "hugo", ".elpis_restore_incomplete"))).toBe(false);
+    // F4.2b: an agent older than the host sends the user to restart the sandbox, then to the administrator.
+    extraction = async () => {
+      throw erreurAgent("agent_outdated", "stat");
+    };
+    const perime = lignes((await requete("POST", `/api/sandbox/snapshots/${id}/restore`)).body);
+    expect(perime.at(-1)).toEqual({ event: "error", message: BAC_A_RELANCER });
     definirFabriqueAgent(null);
     resetUserSandboxCache();
     const sans = lignes((await requete("POST", "/api/sandbox/snapshots/create")).body);

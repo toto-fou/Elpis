@@ -33,7 +33,7 @@ vi.mock("node:fs", async (original) => {
 import { gidGroupeCle } from "../src/droits";
 import { empreinteSources } from "../src/empreinte";
 import { brancherJournal } from "../src/journal";
-import { guessTypePy } from "../src/mimetypes";
+import { contentTypeOf } from "../src/mimetypes";
 
 let dir: string;
 let lines: string[];
@@ -106,7 +106,7 @@ describe("group directory (/etc/group)", () => {
 describe("MIME type tables", () => {
   it("a system table failing with an I/O error is skipped with a warning; the built-in types still answer", () => {
     fsFaults.code = "EIO";
-    expect(guessTypePy("file.html")[0]).toBe("text/html");
+    expect(contentTypeOf("file.html")).toBe("text/html");
     expect(lines.some((l) => l.startsWith("WARNING"))).toBe(true);
   });
 });

@@ -1487,11 +1487,6 @@
       "count": 4
     }
   },
-  "apps/toolhost/src/mcp/fs/acces.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/toolhost/src/mcp/fs/code/autres.ts": {
     "elpis/no-python-shim": {
       "count": 4
@@ -1908,11 +1903,6 @@
   "packages/common/test/dict.test.ts": {
     "elpis/no-python-shim": {
       "count": 11
-    }
-  },
-  "packages/common/test/failure-paths.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
     }
   },
   "packages/common/test/json-lecture.test.ts": {

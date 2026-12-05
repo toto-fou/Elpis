@@ -597,7 +597,7 @@ async function lireUn(
       if (brut !== null) info["sha256"] = sha256(brut);
       else {
         const h = await esp.stat(rel, { hash: true, hashMax: HASH_MAX });
-        info["sha256"] = Object.hasOwn(h, "sha256") ? h["sha256"] : "";
+        info["sha256"] = "sha256" in h ? (h.sha256 ?? "") : "";
       }
       if (a.offset || a.length) {
         const n = Math.min(a.length || MAX_FILE_BIN, MAX_FILE_BIN);

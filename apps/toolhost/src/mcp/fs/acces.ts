@@ -4,7 +4,7 @@ import path from "node:path";
 
 import { estErreurAgent } from "@elpis/sandbox";
 import type { ErreurAgent } from "@elpis/sandbox";
-import { comparePointsDeCode, guessTypePy, warnThrottled, safeSlice } from "@elpis/common";
+import { comparePointsDeCode, contentTypeOf, warnThrottled, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import {
   AgentError,
@@ -123,12 +123,12 @@ export function statEntree(esp: Espace, rel: string, e: ShownEntry): Dict {
   };
 }
 
-/** `_mime` : type MIME d'après le nom, ou la cible d'un lien ; `application/octet-stream` sinon. */
+/** Content type by the name of the entry, or of a link's target; `application/octet-stream` when unknown. */
 export function mime(esp: Espace, rel: string, ent?: ShownEntry): string {
   const cible = ent === undefined ? null : linkTarget(ent);
-  const parCible = cible ? guessTypePy(cible)[0] : null;
+  const parCible = cible ? contentTypeOf(cible) : null;
   return (
-    parCible ?? guessTypePy(rel ? path.join(esp.racine, rel) : esp.racine)[0] ?? "application/octet-stream"
+    parCible ?? contentTypeOf(rel ? path.join(esp.racine, rel) : esp.racine) ?? "application/octet-stream"
   );
 }
 

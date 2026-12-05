@@ -160,7 +160,7 @@ export async function listFiles(a: ListFilesArguments, ctx: ContexteAppel): Prom
       if (texte) info["encoding"] = encodageBom(tete);
       if (a.details && taille <= 10_000_000) {
         const h = await esp.stat(relRacine, { hash: true, hashMax: 10_000_000 });
-        info["sha256"] = Object.hasOwn(h, "sha256") ? h["sha256"] : "";
+        info["sha256"] = "sha256" in h ? (h.sha256 ?? "") : "";
       }
       return ok({ action: "stat", ...info });
     }

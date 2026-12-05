@@ -71,7 +71,7 @@ export class Espace {
   }
 
   /** One entry; its refusal (link out of /work, rights…) thrown as `AgentError`. `Dict` keeps `e["size"]` readable where a caller does not narrow on `kind`. */
-  async stat(rel: string, o: { hash?: boolean; hashMax?: number } = {}): Promise<FoundEntry & Dict> {
+  async stat(rel: string, o: { hash?: boolean; hashMax?: number } = {}): Promise<FoundEntry> {
     const e = (await this.stats([rel], o))[0];
     if (e === undefined) throw new AgentError("bad_response", "stat reply without an entry");
     if (e.kind === "error") throw new AgentError(e.error || "io_error", e.message);

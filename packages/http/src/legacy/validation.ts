@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/http/src/legacy/validation.ts — entrées typées d'une route (chemin, requête, corps) validées ensemble comme FastAPI 0.136. */
+/** packages/http/src/legacy/validation.ts — the typed inputs of a route (path, query, body) validated together as FastAPI 0.136 does. */
 import type { FastifyRequest } from "fastify";
 
 import { analyserRequete } from "../url";

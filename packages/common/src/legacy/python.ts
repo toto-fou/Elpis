@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/common/src/legacy/python.ts — int(), float(), bool(), str(), repr(), strip(), max() et min() de Python sur des valeurs JSON. */
+/** packages/common/src/legacy/python.ts — Python's int(), float(), bool(), str(), repr(), strip(), max() and min() on JSON values. */
 import { floatLiteral } from "../canonical-json";
 import { FlottantPy, pyJsonDumps } from "./json";
 import { clesOrdonnees } from "./ordre";

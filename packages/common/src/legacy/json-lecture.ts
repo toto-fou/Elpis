@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/common/src/legacy/json-lecture.ts — `json.loads` de Python : un point d'entrée, trois modes (valeurs, corps, natif). */
+/** packages/common/src/legacy/json-lecture.ts — Python's `json.loads`: one entry point, three modes (values, body, native). */
 import { estCleEntiere } from "../ordre";
 import { objetNu, poserCle } from "./dict";
 import { FlottantPy, versFlottantPy } from "./json";

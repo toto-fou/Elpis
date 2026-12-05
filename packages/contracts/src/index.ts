@@ -2,6 +2,7 @@
 /** packages/contracts/src/index.ts — contrats partagés : flux NDJSON, formes d'erreur, REST (session, chats, runs), SSE système, WebSocket du terminal. */
 export * from "./capacites-agent";
 export * from "./erreurs";
+export { SCRIPT_HABILLAGE } from "./habillage-script";
 export * from "./evenements";
 export * from "./stream-events.gen";
 export { schemasJson } from "./schemas";

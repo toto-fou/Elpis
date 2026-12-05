@@ -20,8 +20,9 @@ import {
   trouverSection,
 } from "../../src/features/settings/aide-rendu";
 import type { SectionMontee } from "../../src/features/settings/aide-rendu";
-import * as mouvement from "../../src/platform/mouvement";
 import { demonter, etat, monter } from "../chat/page/montage";
+
+const mouvement = await import("../../src/platform/mouvement");
 
 const RACINE = path.resolve(import.meta.dirname, "../../../..");
 const GUIDE = fs.readFileSync(path.join(RACINE, "docs/fr/user-guide.md"), "utf8");

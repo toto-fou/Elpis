@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { config, invalidateConfigCache } from "@elpis/config";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { CONTRATS_REST } from "../../../packages/contracts/src";
+import { CONTRATS_REST } from "@elpis/contracts/test";
 import { cle, creerCompte, demarrerCore } from "./contracts/aides";
 import type { CoreDeTest } from "./contracts/aides";
 import { dossierCompte } from "../src/appearance/comptes-perso";

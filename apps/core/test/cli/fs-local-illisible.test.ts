@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/cli/fs-local-illisible.test.ts — `fs-local` of the doctor reports an unreadable mount table and fails. */
-import type * as VerrousModule from "@elpis/locks";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@elpis/locks", async (original) => ({
-  ...(await original<typeof VerrousModule>()),
+  ...(await original<object>()),
   systemesDistants: () => null,
 }));
 

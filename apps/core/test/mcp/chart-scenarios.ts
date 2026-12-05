@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/mcp/chart-scenarios.ts — scénarios d'appel de la famille chart (30 types, lecture tolérante, refus, validation, ressource) rejoués sur le Python et le TS. */
-import type { Etape } from "../../../../packages/mcp-tools/test/differentiel";
+import type { Etape } from "@elpis/mcp-tools/test";
 
 type Dict = Record<string, unknown>;
 

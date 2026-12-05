@@ -2,9 +2,31 @@
 /** apps/frontend/test/studio/audit-indexe.test.ts — audit d'accessibilité, chemins, voisins et ancres lus dans l'index : sorties identiques aux parcours linéaires sur des arbres tirés au hasard. */
 import { describe, expect, it } from "vitest";
 
-import * as M from "../../src/models/scenario-model";
+import {
+  a11yAudit,
+  a11yAuditResume,
+  anchorFromElement,
+  elementChildren,
+  elementDescendants,
+  elementParent,
+  elementPath,
+  elementRoots,
+  indexerElements,
+  nearestLabel,
+  resolvePath,
+} from "../../src/models/scenario-model";
 import type { ElementUi } from "../../src/models/scenario-model";
-import * as R from "./scenario-reference";
+import {
+  a11yAudit as a11yAuditRef,
+  anchorFromElement as anchorFromElementRef,
+  elementChildren as elementChildrenRef,
+  elementDescendants as elementDescendantsRef,
+  elementParent as elementParentRef,
+  elementPath as elementPathRef,
+  elementRoots as elementRootsRef,
+  nearestLabel as nearestLabelRef,
+  resolvePath as resolvePathRef,
+} from "./scenario-reference";
 
 const ROLES = ["window", "pane", "group", "button", "Button", "text", "edit", "link", "list", "listitem"];
 const ROLES2 = ["checkbox", "menuitem", "tab", "image", "combobox", "treeitem", "hyperlink", ""];
@@ -82,10 +104,10 @@ describe("index des éléments : mêmes sorties que les parcours linéaires", ()
     [2000, 6, 0.3],
   ])("audit, %i éléments (graine %i)", (n, graine, ancres?: number) => {
     const els = arbre(n, graine, ancres);
-    const attendu = R.a11yAudit(els);
+    const attendu = a11yAuditRef(els);
     expect(attendu.rows.length).toBeGreaterThan(n / 10);
-    expect(M.a11yAudit(els)).toEqual(attendu);
-    expect(M.a11yAuditResume(els)).toEqual({
+    expect(a11yAudit(els)).toEqual(attendu);
+    expect(a11yAuditResume(els)).toEqual({
       interactive: attendu.interactive,
       rows: attendu.rows.length,
       unnamed: attendu.unnamed,
@@ -100,22 +122,22 @@ describe("index des éléments : mêmes sorties que les parcours linéaires", ()
     "ancres, chemins, voisins, parents et enfants de chaque élément, %i éléments (graine %i)",
     (n, graine) => {
       const els = arbre(n, graine);
-      const ix = M.indexerElements(els);
+      const ix = indexerElements(els);
       for (const el of elementsDe(els)) {
         const proxy = { ...el };
         for (const cible of [el, proxy]) {
-          expect(M.anchorFromElement(cible, els)).toEqual(R.anchorFromElement(cible, els));
-          expect(M.anchorFromElement(cible, els, ix)).toEqual(R.anchorFromElement(cible, els));
-          expect(M.elementParent(els, cible, ix)).toBe(R.elementParent(els, cible));
-          expect(M.elementChildren(els, cible, ix)).toEqual(R.elementChildren(els, cible));
-          expect(M.elementDescendants(els, cible, ix)).toEqual(R.elementDescendants(els, cible));
-          expect(M.nearestLabel(els, cible, ix)).toEqual(R.nearestLabel(els, cible));
+          expect(anchorFromElement(cible, els)).toEqual(anchorFromElementRef(cible, els));
+          expect(anchorFromElement(cible, els, ix)).toEqual(anchorFromElementRef(cible, els));
+          expect(elementParent(els, cible, ix)).toBe(elementParentRef(els, cible));
+          expect(elementChildren(els, cible, ix)).toEqual(elementChildrenRef(els, cible));
+          expect(elementDescendants(els, cible, ix)).toEqual(elementDescendantsRef(els, cible));
+          expect(nearestLabel(els, cible, ix)).toEqual(nearestLabelRef(els, cible));
         }
-        const chemin = R.elementPath(els, el);
-        expect(M.resolvePath(els, chemin)).toBe(R.resolvePath(els, chemin));
-        expect(M.resolvePath(els, chemin, false)).toBe(R.resolvePath(els, chemin, false));
+        const chemin = elementPathRef(els, el);
+        expect(resolvePath(els, chemin)).toBe(resolvePathRef(els, chemin));
+        expect(resolvePath(els, chemin, false)).toBe(resolvePathRef(els, chemin, false));
       }
-      expect(M.elementRoots(els)).toEqual(R.elementRoots(els));
+      expect(elementRoots(els)).toEqual(elementRootsRef(els));
     },
   );
 
@@ -126,18 +148,18 @@ describe("index des éléments : mêmes sorties que les parcours linéaires", ()
     (els[12] as ElementUi).id = NaN;
     (els[20] as ElementUi).depth = -1;
     for (const el of elementsDe(els)) {
-      expect(M.elementParent(els, el)).toBe(R.elementParent(els, el));
-      expect(M.elementChildren(els, el)).toEqual(R.elementChildren(els, el));
-      expect(M.elementPath(els, el)).toBe(R.elementPath(els, el));
+      expect(elementParent(els, el)).toBe(elementParentRef(els, el));
+      expect(elementChildren(els, el)).toEqual(elementChildrenRef(els, el));
+      expect(elementPath(els, el)).toBe(elementPathRef(els, el));
     }
-    expect(M.a11yAudit(els)).toEqual(R.a11yAudit(els));
+    expect(a11yAudit(els)).toEqual(a11yAuditRef(els));
   });
 
   it("2 000 éléments sans ancre sur les ancêtres : l'audit tient en quelques dizaines de millisecondes", () => {
     const els = arbre(2000, 11, 0);
-    M.a11yAudit(els);
+    a11yAudit(els);
     const t0 = performance.now();
-    const audit = M.a11yAudit(els);
+    const audit = a11yAudit(els);
     expect(performance.now() - t0).toBeLessThan(400);
     expect(audit.rows.length).toBeGreaterThan(500);
   });

@@ -3,10 +3,8 @@
 import { brancherJournal, journalStderr } from "@elpis/common";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type * as Session from "../src/session";
-
 vi.mock("../src/session", async (original) => ({
-  ...(await original<typeof Session>()),
+  ...(await original<object>()),
   getPwSessionOwner: () => Promise.reject(new Error("db down token=SECRET123")),
 }));
 

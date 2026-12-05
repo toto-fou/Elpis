@@ -3,7 +3,30 @@
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 
-import * as D from "../src/dialecte";
+import type { Dialecte } from "../src/dialecte";
+import {
+  ErreurDialecte,
+  bytesOrder,
+  castFloat,
+  castInt,
+  ciLike,
+  greatest,
+  groupConcat,
+  jsonGet,
+  jsonGetNum,
+  jsonGetParam,
+  jsonGetParamNum,
+  localDatetime,
+  localOffsetSql,
+  localPartInt,
+  localStrftime,
+  noLimit,
+  nullsFirst,
+  round,
+  segmentsDecalage,
+  utcStrftime,
+  viderCacheDecalage,
+} from "../src/dialecte";
 import { classerSqlstate } from "../src/erreurs";
 import { firstWord, qmarkVersDollar, splitStatements } from "../src/sql";
 
@@ -11,7 +34,7 @@ interface Fragment {
   fonction: string;
   args: (string | number)[];
   options: { distinct?: boolean; desc?: boolean };
-  dialecte: D.Dialecte;
+  dialecte: Dialecte;
   sortie?: string;
   erreur?: string;
 }
@@ -37,22 +60,22 @@ const V = JSON.parse(readFileSync(new URL("./vecteurs/dialecte.json", import.met
 const s = (x: string | number | undefined): string => String(x);
 
 const APPELS: Record<string, (f: Fragment) => string> = {
-  ci_like: (f) => D.ciLike(s(f.args[0]), f.dialecte),
+  ci_like: (f) => ciLike(s(f.args[0]), f.dialecte),
   group_concat: (f) =>
-    D.groupConcat(s(f.args[0]), f.dialecte, f.args[1] === undefined ? "," : s(f.args[1]), f.options.distinct),
-  greatest: (f) => D.greatest(f.args.map(s), f.dialecte),
-  round_: (f) => D.round(s(f.args[0]), Number(f.args[1]), f.dialecte),
-  cast_int: (f) => D.castInt(s(f.args[0]), f.dialecte),
-  cast_float: (f) => D.castFloat(s(f.args[0]), f.dialecte),
-  no_limit: (f) => D.noLimit(f.dialecte),
-  bytes_order: (f) => D.bytesOrder(s(f.args[0]), f.dialecte),
-  nulls_first: (f) => D.nullsFirst(s(f.args[0]), f.dialecte, f.options.desc),
-  json_get: (f) => D.jsonGet(s(f.args[0]), s(f.args[1]), f.dialecte),
-  json_get_num: (f) => D.jsonGetNum(s(f.args[0]), s(f.args[1]), f.dialecte),
-  json_get_param: (f) => D.jsonGetParam(s(f.args[0]), f.dialecte),
-  json_get_param_num: (f) => D.jsonGetParamNum(s(f.args[0]), f.dialecte),
-  utc_strftime: (f) => D.utcStrftime(s(f.args[0]), s(f.args[1]), f.dialecte),
-  local_part_int: (f) => D.localPartInt(s(f.args[0]) as "%H", s(f.args[1]), f.dialecte),
+    groupConcat(s(f.args[0]), f.dialecte, f.args[1] === undefined ? "," : s(f.args[1]), f.options.distinct),
+  greatest: (f) => greatest(f.args.map(s), f.dialecte),
+  round_: (f) => round(s(f.args[0]), Number(f.args[1]), f.dialecte),
+  cast_int: (f) => castInt(s(f.args[0]), f.dialecte),
+  cast_float: (f) => castFloat(s(f.args[0]), f.dialecte),
+  no_limit: (f) => noLimit(f.dialecte),
+  bytes_order: (f) => bytesOrder(s(f.args[0]), f.dialecte),
+  nulls_first: (f) => nullsFirst(s(f.args[0]), f.dialecte, f.options.desc),
+  json_get: (f) => jsonGet(s(f.args[0]), s(f.args[1]), f.dialecte),
+  json_get_num: (f) => jsonGetNum(s(f.args[0]), s(f.args[1]), f.dialecte),
+  json_get_param: (f) => jsonGetParam(s(f.args[0]), f.dialecte),
+  json_get_param_num: (f) => jsonGetParamNum(s(f.args[0]), f.dialecte),
+  utc_strftime: (f) => utcStrftime(s(f.args[0]), s(f.args[1]), f.dialecte),
+  local_part_int: (f) => localPartInt(s(f.args[0]) as "%H", s(f.args[1]), f.dialecte),
 };
 
 const NOMS_PY: Record<string, string> = {
@@ -68,7 +91,7 @@ describe("fragments SQL", () => {
     (_n, f) => {
       const appel = APPELS[f.fonction];
       if (!appel) throw new Error(`fonction sans correspondance : ${f.fonction}`);
-      if (f.erreur) expect(() => appel(f)).toThrow(D.ErreurDialecte);
+      if (f.erreur) expect(() => appel(f)).toThrow(ErreurDialecte);
       else expect(appel(f)).toBe(f.sortie);
     },
   );
@@ -79,22 +102,22 @@ describe("heure locale", () => {
   afterEach(() => {
     if (tzAvant === undefined) delete process.env.TZ;
     else process.env.TZ = tzAvant;
-    D.viderCacheDecalage();
+    viderCacheDecalage();
   });
 
   it.each(V.heure_locale.map((h) => [`${h.fuseau} @ ${h.maintenant}`, h] as const))("%s", (_n, h) => {
     process.env.TZ = h.fuseau;
-    D.viderCacheDecalage();
+    viderCacheDecalage();
     const t = h.maintenant;
-    expect(D.segmentsDecalage(t)).toEqual(h.segments);
-    expect(D.localOffsetSql("created_at", t)).toBe(h.local_offset_sql);
+    expect(segmentsDecalage(t)).toEqual(h.segments);
+    expect(localOffsetSql("created_at", t)).toBe(h.local_offset_sql);
     for (const d of ["sqlite", "postgres"] as const) {
       const attendu = h[d];
-      expect(D.localStrftime("%Y-%m-%d %H:00", "created_at", d, t)).toBe(attendu.local_strftime);
-      expect(D.localStrftime("%w", "created_at", d, t)).toBe(attendu.local_strftime_w);
-      expect(D.localPartInt("%H", "created_at", d, t)).toBe(attendu.local_part_int_h);
-      expect(D.localPartInt("%w", "created_at", d, t)).toBe(attendu.local_part_int_w);
-      expect(D.localDatetime("created_at", d, t)).toBe(attendu.local_datetime);
+      expect(localStrftime("%Y-%m-%d %H:00", "created_at", d, t)).toBe(attendu.local_strftime);
+      expect(localStrftime("%w", "created_at", d, t)).toBe(attendu.local_strftime_w);
+      expect(localPartInt("%H", "created_at", d, t)).toBe(attendu.local_part_int_h);
+      expect(localPartInt("%w", "created_at", d, t)).toBe(attendu.local_part_int_w);
+      expect(localDatetime("created_at", d, t)).toBe(attendu.local_datetime);
     }
   });
 });

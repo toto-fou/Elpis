@@ -14,7 +14,17 @@ import type { Dict } from "@elpis/common";
 
 import { CustomAgentsError } from "../../../../src/erreur-bilingue";
 import { installerFileLlm, installerTokenHex } from "../../../../src/loop/ports";
-import * as T from "../../../../src/tools/builtin/task";
+import type { AgentSpec } from "../../../../src/tools/builtin/task";
+import {
+  agentsRoster,
+  buildDefinition,
+  customDefaultCategories,
+  freeAgentName,
+  hasActiveAgents,
+  normMaxIters,
+  preview,
+  validateCustomAgents,
+} from "../../../../src/tools/builtin/task";
 import { normMaxItersStrict } from "../../../../src/tools/builtin/task/fiche-agent";
 import { installerManifesteMcp } from "../../../../src/tools/ports";
 import { astral, lireVecteurs } from "../../../vecteurs-moteur";
@@ -50,7 +60,7 @@ function sansHeritageConfig(d: Dict): Dict {
   return spec;
 }
 
-function versPython(s: T.AgentSpec): Dict {
+function versPython(s: AgentSpec): Dict {
   return {
     persona_stem: s.personaStem,
     summary: s.summary,
@@ -127,7 +137,7 @@ function coercedByPython(entree: unknown, posted: boolean): boolean {
 
 describe("agents du compte et définition (vecteurs Python)", () => {
   it("validation des custom_agents : liste canonique ou ValueError au message exact", () => {
-    expect(T.customDefaultCategories()).toEqual(V.defaut);
+    expect(customDefaultCategories()).toEqual(V.defaut);
     // Changed (F3.3): a field is read in its own form, never through Python's `str`; rows whose entry holds a coerced form may differ, and only those do (55 of 500).
     // Row 164 among them: an empty object or list among the server ids does not read and is refused, where Python's truthiness skipped it.
     const changed: number[] = [];
@@ -137,7 +147,7 @@ describe("agents du compte et définition (vecteurs Python)", () => {
       if (coercedByPython(v.entree, true)) {
         let got: unknown;
         try {
-          got = { sortie: T.validateCustomAgents(structuredClone(v.entree), []) };
+          got = { sortie: validateCustomAgents(structuredClone(v.entree), []) };
         } catch (e) {
           got = { erreur: e instanceof Error ? e.message : String(e) };
         }
@@ -149,13 +159,13 @@ describe("agents du compte et définition (vecteurs Python)", () => {
         continue;
       }
       if (v.erreur === null)
-        expect(T.validateCustomAgents(structuredClone(v.entree), []), JSON.stringify(v.entree)).toStrictEqual(
+        expect(validateCustomAgents(structuredClone(v.entree), []), JSON.stringify(v.entree)).toStrictEqual(
           v.sortie,
         );
       else {
         let leve: unknown = null;
         try {
-          T.validateCustomAgents(structuredClone(v.entree), []);
+          validateCustomAgents(structuredClone(v.entree), []);
         } catch (e) {
           leve = e;
         }
@@ -172,25 +182,25 @@ describe("agents du compte et définition (vecteurs Python)", () => {
     for (const r of V.rosters) {
       if (promptOverCap(r.entree)) continue;
       installerTokenHex(compteurHex());
-      const roster = T.agentsRoster(structuredClone(r.entree));
+      const roster = agentsRoster(structuredClone(r.entree));
       if (coercedByPython(r.entree, false)) {
         const same =
           JSON.stringify([...roster].map(([n, s]) => [n, versPython(s)])) ===
             JSON.stringify((r.roster as [string, Dict][]).map(([n, d]) => [n, sansHeritageConfig(d)])) &&
-          JSON.stringify(T.buildDefinition(roster)) === JSON.stringify(ecartDefinitionTache(r.definition)) &&
-          T.hasActiveAgents(r.entree) === r.actifs;
+          JSON.stringify(buildDefinition(roster)) === JSON.stringify(ecartDefinitionTache(r.definition)) &&
+          hasActiveAgents(r.entree) === r.actifs;
         if (!same) changed += 1;
         continue;
       }
       expect([...roster].map(([n, s]) => [n, versPython(s)])).toStrictEqual(
         (r.roster as [string, Dict][]).map(([n, d]) => [n, sansHeritageConfig(d)]),
       );
-      expect(T.buildDefinition(roster)).toStrictEqual(ecartDefinitionTache(r.definition));
-      expect(T.hasActiveAgents(r.entree)).toBe(r.actifs);
+      expect(buildDefinition(roster)).toStrictEqual(ecartDefinitionTache(r.definition));
+      expect(hasActiveAgents(r.entree)).toBe(r.actifs);
     }
     expect(changed).toBe(80);
     expect(
-      T.hasActiveAgents(
+      hasActiveAgents(
         ["explore", "implement", "verify", "web", "pr"].map((name) => ({ name, enabled: false })),
       ),
     ).toBe(false);
@@ -198,12 +208,12 @@ describe("agents du compte et définition (vecteurs Python)", () => {
 
   it("the prompt cap counts UTF-16 units on a new or edited prompt, never on a stored one", () => {
     const long = "😀".repeat(9000);
-    expect(() => T.validateCustomAgents([{ name: "mon-agent", prompt: long }], [])).toThrow(
+    expect(() => validateCustomAgents([{ name: "mon-agent", prompt: long }], [])).toThrow(
       /prompt too long|prompt trop long/u,
     );
     const stored = [{ name: "mon-agent", prompt: long }];
-    expect(T.validateCustomAgents(stored, stored)[0]?.["prompt"]).toBe(long);
-    expect(() => T.validateCustomAgents([{ name: "mon-agent", prompt: `${long}!` }], stored)).toThrow(
+    expect(validateCustomAgents(stored, stored)[0]?.["prompt"]).toBe(long);
+    expect(() => validateCustomAgents([{ name: "mon-agent", prompt: `${long}!` }], stored)).toThrow(
       /prompt too long|prompt trop long/u,
     );
   });
@@ -212,21 +222,20 @@ describe("agents du compte et définition (vecteurs Python)", () => {
     // Retired: the four astral previews cut a 150-emoji text at a code-point count that is now a UTF-16 count.
     // Retired: U+001C closes a text for Python's `str.split` only (four rows of a text that ends with it).
     for (const [v, m, attendu] of V.apercus)
-      if (!astral(v) && !(typeof v === "string" && v.includes("\u001c")))
-        expect(T.preview(v, m)).toBe(attendu);
+      if (!astral(v) && !(typeof v === "string" && v.includes("\u001c"))) expect(preview(v, m)).toBe(attendu);
     for (const [b, t, attendu] of V.noms_libres) {
       installerTokenHex(compteurHex());
-      expect(T.freeAgentName(b, new Set(t))).toBe(attendu);
+      expect(freeAgentName(b, new Set(t))).toBe(attendu);
     }
     // Retired: `true` was the budget 1 for Python's int(); a boolean is no number.
-    for (const [v, attendu] of V.budgets) if (typeof v !== "boolean") expect(T.normMaxIters(v)).toBe(attendu);
+    for (const [v, attendu] of V.budgets) if (typeof v !== "boolean") expect(normMaxIters(v)).toBe(attendu);
   });
 
   it("normMaxIters (lecture) : tout ce qui n'est pas un entier utilisable donne null, un infini aussi ; à l'écriture l'infini lève une RangeError", () => {
     for (const v of ["abc", Number.NaN, [], {}, "1e3", Infinity, -Infinity])
-      expect(T.normMaxIters(v), String(v)).toBeNull();
+      expect(normMaxIters(v), String(v)).toBeNull();
     for (const v of [Infinity, -Infinity]) expect(() => normMaxItersStrict(v), String(v)).toThrow(RangeError);
-    expect(() => T.validateCustomAgents([{ name: "agent-a", prompt: "p", max_iters: Infinity }], [])).toThrow(
+    expect(() => validateCustomAgents([{ name: "agent-a", prompt: "p", max_iters: Infinity }], [])).toThrow(
       "max_iters is not a finite number",
     );
   });
@@ -234,16 +243,16 @@ describe("agents du compte et définition (vecteurs Python)", () => {
 
 describe("MCP server ids of an agent: a whole number is its digits; an id that does not read never opens the default categories", () => {
   const spec = (entries: unknown[]): unknown => {
-    const s = T.agentsRoster(entries).get("a1");
+    const s = agentsRoster(entries).get("a1");
     return s === undefined ? null : [s.filterCategories, s.mcpServerIds];
   };
 
   it("saved: a whole number id is kept as its digits, so the agent gets no default category", () => {
-    expect(T.validateCustomAgents([{ name: "a1", prompt: "p", mcp_server_ids: [5] }], [])).toEqual([
+    expect(validateCustomAgents([{ name: "a1", prompt: "p", mcp_server_ids: [5] }], [])).toEqual([
       { name: "a1", description: "", prompt: "p", tool_categories: [], mcp_server_ids: ["5"] },
     ]);
     expect(
-      T.validateCustomAgents([{ name: "a1", prompt: "p", mcp_server_ids: [" s1 ", 7, "s1", 7] }], []),
+      validateCustomAgents([{ name: "a1", prompt: "p", mcp_server_ids: [" s1 ", 7, "s1", 7] }], []),
     ).toEqual([
       { name: "a1", description: "", prompt: "p", tool_categories: [], mcp_server_ids: ["s1", "7"] },
     ]);
@@ -251,7 +260,7 @@ describe("MCP server ids of an agent: a whole number is its digits; an id that d
 
   it("saved: an item naming no server (blank or longer text, null) is skipped as before", () => {
     expect(
-      T.validateCustomAgents(
+      validateCustomAgents(
         [{ name: "a1", prompt: "p", mcp_server_ids: ["", " ", null, "x".repeat(65), "s1"] }],
         [],
       ),
@@ -262,7 +271,7 @@ describe("MCP server ids of an agent: a whole number is its digits; an id that d
     for (const id of [{}, [], { id: "s2" }, ["s2"], true, false, 1.5]) {
       let thrown: unknown = null;
       try {
-        T.validateCustomAgents([{ name: "a1", prompt: "p", mcp_server_ids: ["s1", id] }], []);
+        validateCustomAgents([{ name: "a1", prompt: "p", mcp_server_ids: ["s1", id] }], []);
       } catch (e) {
         thrown = e;
       }
@@ -287,10 +296,10 @@ describe("MCP server ids of an agent: a whole number is its digits; an id that d
       expect(spec([{ name: "a1", prompt: "p", mcp_server_ids: [{}] }])).toEqual([[], []]);
       expect(spec([{ name: "a1", prompt: "p", mcp_server_ids: [true, null] }])).toEqual([[], []]);
       expect(spec([{ name: "a1", prompt: "p", mcp_server_ids: ["", null] }])).toEqual([
-        T.customDefaultCategories(),
+        customDefaultCategories(),
         [],
       ]);
-      expect(spec([{ name: "a1", prompt: "p" }])).toEqual([T.customDefaultCategories(), []]);
+      expect(spec([{ name: "a1", prompt: "p" }])).toEqual([customDefaultCategories(), []]);
     } finally {
       brancherJournal(null);
     }

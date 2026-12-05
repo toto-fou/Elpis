@@ -4,9 +4,12 @@ import { readFileSync } from "node:fs";
 
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import type * as Magasin from "../../src/routines/magasin";
 import { estDict } from "@elpis/common";
 import { readRoutine } from "../../src/routines/rows-schema";
+import type {
+  listEnabledRoutines as listEnabledRoutinesReel,
+  reconcileOrphans as reconcileOrphansReel,
+} from "../../src/routines/magasin";
 
 const etat = vi.hoisted(() => ({
   trace: null as unknown[][] | null,
@@ -17,7 +20,10 @@ const etat = vi.hoisted(() => ({
 const courant = (): Record<string, unknown> => etat.pas[etat.indice - 1] ?? {};
 
 vi.mock("../../src/routines/magasin", async (orig) => {
-  const reel = await orig<typeof Magasin>();
+  const reel = await orig<{
+    listEnabledRoutines: typeof listEnabledRoutinesReel;
+    reconcileOrphans: typeof reconcileOrphansReel;
+  }>();
   return {
     ...reel,
     reconcileOrphans: async (...a: Parameters<typeof reel.reconcileOrphans>) => {

@@ -4,8 +4,14 @@ import { createRequire } from "node:module";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type * as Coloration from "../../../src/features/chat/render/coloration";
-import type { Coloreur } from "../../../src/features/chat/render/coloration";
+import type {
+  Coloreur,
+  AUTO_MAX as AUTO_MAXReel,
+  LANGUES_AUTO as LANGUES_AUTOReel,
+  TEXTE_MAX as TEXTE_MAXReel,
+  planifierBalayage as planifierBalayageReel,
+  planifierColoration as planifierColorationReel,
+} from "../../../src/features/chat/render/coloration";
 import { habillerBlocsCode } from "../../../src/features/chat/render/habillage-code";
 
 const vendor = vi.hoisted(() => ({ ensureVendor: vi.fn() }));
@@ -14,7 +20,13 @@ vi.mock("../../../src/platform/vendor", () => vendor);
 const hljsReel = createRequire(import.meta.url)("@highlightjs/cdn-assets/highlight.min.js") as Coloreur & {
   listLanguages(): string[];
 };
-type Module = typeof Coloration;
+type Module = {
+  AUTO_MAX: typeof AUTO_MAXReel;
+  LANGUES_AUTO: typeof LANGUES_AUTOReel;
+  TEXTE_MAX: typeof TEXTE_MAXReel;
+  planifierBalayage: typeof planifierBalayageReel;
+  planifierColoration: typeof planifierColorationReel;
+};
 type Tranche = (echeance: { timeRemaining(): number; didTimeout: boolean }) => void;
 
 const globalHljs = window as unknown as { hljs?: unknown };

@@ -16,7 +16,7 @@ import { parseToolArguments } from "@elpis/mcp-tools";
 
 import { StoreBusyError } from "../../src/memory/magasin";
 import type { MarkdownStore } from "../../src/memory/magasin";
-import * as memoryJournal from "../../src/memory/journal";
+import { records } from "../../src/memory/journal";
 import {
   fmtEntry,
   identiteMemoire,
@@ -190,7 +190,7 @@ describe("outils memory et session_search rejoués sur les vecteurs Python", () 
       }
       if (typeof dump["op"] === "string" && dump["op"]) {
         expect(
-          (await memoryJournal.records(dossier)).some((r) => r["op"] === dump["op"]),
+          (await records(dossier)).some((r) => r["op"] === dump["op"]),
           `étape ${i} : op absent du journal`,
         ).toBe(true);
         dump["op"] = "OP";

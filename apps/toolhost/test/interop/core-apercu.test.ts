@@ -18,7 +18,7 @@ import { oublierManifeste } from "@elpis/mcp";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { remplacerBase } from "../../../core/src/base";
+import { remplacerBase } from "@elpis/core/test";
 import { injectionsNavigateurBac } from "../../src/mcp/browser/bac";
 import { BacTest, PYTHON } from "../files/aides";
 import { configTest, hoteTest, SVC } from "../aides";

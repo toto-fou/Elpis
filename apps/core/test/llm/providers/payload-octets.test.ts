@@ -4,25 +4,31 @@ import "../environnement-fournisseurs";
 
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import type * as ModuleConstantes from "../../../src/llm/constantes";
-import type * as ModuleCapacites from "../../../src/llm/providers/llama-capacites";
-import type * as ModuleModeles from "../../../src/llm/modeles";
-import type * as ModuleParametres from "../../../src/llm/parametres";
 import { corpsSansPlafondExplicite } from "../../ecart-longueur-explicite";
 import { lireVecteurs, nativeJsonSpelling } from "../../vecteurs-moteur";
 import { moteurFrais } from "../moteur-frais";
 import type { Moteur } from "../moteur-frais";
+import type { engineCaps as engineCapsReel } from "../../../src/llm/providers/llama-capacites";
+import type { getModelContextSize as getModelContextSizeReel } from "../../../src/llm/modeles";
+import type {
+  getPreserveReasoningSupport as getPreserveReasoningSupportReel,
+  getReasoningEffortValues as getReasoningEffortValuesReel,
+} from "../../../src/llm/parametres";
+import type { resolveSlotIdAsync as resolveSlotIdAsyncReel } from "../../../src/llm/constantes";
 
 vi.mock("../../../src/llm/providers/llama-capacites", async (importOriginal) => {
-  const o = await importOriginal<typeof ModuleCapacites>();
+  const o = await importOriginal<{ engineCaps: typeof engineCapsReel }>();
   return { ...o, engineCaps: vi.fn(o.engineCaps) };
 });
 vi.mock("../../../src/llm/modeles", async (importOriginal) => {
-  const o = await importOriginal<typeof ModuleModeles>();
+  const o = await importOriginal<{ getModelContextSize: typeof getModelContextSizeReel }>();
   return { ...o, getModelContextSize: vi.fn(o.getModelContextSize) };
 });
 vi.mock("../../../src/llm/parametres", async (importOriginal) => {
-  const o = await importOriginal<typeof ModuleParametres>();
+  const o = await importOriginal<{
+    getPreserveReasoningSupport: typeof getPreserveReasoningSupportReel;
+    getReasoningEffortValues: typeof getReasoningEffortValuesReel;
+  }>();
   return {
     ...o,
     getReasoningEffortValues: vi.fn(o.getReasoningEffortValues),
@@ -30,7 +36,7 @@ vi.mock("../../../src/llm/parametres", async (importOriginal) => {
   };
 });
 vi.mock("../../../src/llm/constantes", async (importOriginal) => {
-  const o = await importOriginal<typeof ModuleConstantes>();
+  const o = await importOriginal<{ resolveSlotIdAsync: typeof resolveSlotIdAsyncReel }>();
   return { ...o, resolveSlotIdAsync: vi.fn(o.resolveSlotIdAsync) };
 });
 

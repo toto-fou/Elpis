@@ -28,45 +28,47 @@ import { installerManifesteMcp, installerTachesFond } from "../../src/tools/port
 import type { FinFond } from "../../src/tools/ports";
 import type { UsageRun } from "../../src/loop/usage-requete";
 import { data, FauxFlux, reponse } from "./faux-moteur";
-import type * as Config from "@elpis/config";
 import type { Dict } from "@elpis/common";
-import type * as Constantes from "../../src/llm/constantes";
-import type * as Capacites from "../../src/llm/providers/llama-capacites";
-import type * as OpenaiCompat from "../../src/llm/providers/openai-compat";
-import type * as LlamaHttp from "../../src/llm/llama-http";
-import type * as Modeles from "../../src/llm/modeles";
-import type * as Parametres from "../../src/llm/parametres";
-import type * as Sante from "../../src/llm/sante";
+import type { UNKNOWN as UNKNOWNReel } from "../../src/llm/providers/llama-capacites";
+import type {
+  chatCompletionsUrl as chatCompletionsUrlReel,
+  endpoint as endpointReel,
+  headers as headersReel,
+} from "../../src/llm/providers/openai-compat";
 
 const etat = vi.hoisted(() => ({ client: null as unknown }));
 
 vi.mock("../../src/llm/sante", async (orig) => ({
-  ...(await orig<typeof Sante>()),
+  ...(await orig<object>()),
   verifyLlmAvailability: async () => undefined,
 }));
 vi.mock("../../src/llm/modeles", async (orig) => ({
-  ...(await orig<typeof Modeles>()),
+  ...(await orig<object>()),
   getModelContextSize: async () => 0,
 }));
 vi.mock("../../src/llm/parametres", async (orig) => ({
-  ...(await orig<typeof Parametres>()),
+  ...(await orig<object>()),
   resolveSampling: async () => ({}),
 }));
 vi.mock("../../src/llm/constantes", async (orig) => ({
-  ...(await orig<typeof Constantes>()),
+  ...(await orig<object>()),
   resolveSlotIdAsync: async () => -1,
   TASK_CHILD_TIMEOUT_S: 3,
 }));
 vi.mock("../../src/llm/providers/llama-capacites", async (orig) => {
-  const reel = await orig<typeof Capacites>();
+  const reel = await orig<{ UNKNOWN: typeof UNKNOWNReel }>();
   return { ...reel, engineCaps: async () => reel.UNKNOWN };
 });
 vi.mock("../../src/llm/llama-http", async (orig) => ({
-  ...(await orig<typeof LlamaHttp>()),
+  ...(await orig<object>()),
   llamaPost: async () => ({ _status: 0, error: "indisponible (test)", error_type: "ConnectError" }),
 }));
 vi.mock("../../src/llm/providers/openai-compat", async (orig) => {
-  const reel = await orig<typeof OpenaiCompat>();
+  const reel = await orig<{
+    chatCompletionsUrl: typeof chatCompletionsUrlReel;
+    endpoint: typeof endpointReel;
+    headers: typeof headersReel;
+  }>();
   return {
     ...reel,
     endpoint: (t: Parameters<typeof reel.endpoint>[0]) => [
@@ -77,7 +79,7 @@ vi.mock("../../src/llm/providers/openai-compat", async (orig) => {
   };
 });
 vi.mock("@elpis/config", async (orig) => ({
-  ...(await orig<typeof Config>()),
+  ...(await orig<object>()),
   reloadCompressionConfigFromDisk: () => false,
 }));
 

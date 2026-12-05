@@ -16,20 +16,18 @@ import { brotliDecompressSync } from "node:zlib";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { FastifyInstance } from "fastify";
 
-import type * as CompressionModule_ from "../src/web/compression";
-
 import { Pages } from "../src/web/pages";
 import { servirStatique } from "../src/web/statiques";
 import { ExpandedStylesheet, expandedStylesheet, parseImports } from "../src/web/stylesheet";
 import { appTest } from "./aides";
 
-type CompressionModule = typeof CompressionModule_;
+import type { compresser as compresserReel } from "../src/web/compression";
 const failure = vi.hoisted(() => ({ next: false }));
 vi.mock("../src/web/compression", async (importOriginal) => {
-  const original = await importOriginal<CompressionModule>();
+  const original = await importOriginal<{ compresser: typeof compresserReel }>();
   return {
     ...original,
-    compresser: (...args: Parameters<CompressionModule["compresser"]>) => {
+    compresser: (...args: Parameters<typeof compresserReel>) => {
       if (!failure.next) return original.compresser(...args);
       failure.next = false;
       return Promise.reject(new Error("compression failed"));

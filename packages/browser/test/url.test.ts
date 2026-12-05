@@ -6,15 +6,15 @@ import { networkInterfaces } from "node:os";
 import { adresseIpOuNul, parseNetwork } from "@elpis/common";
 import type { AdresseIp, Reseau } from "@elpis/common";
 import { parseConfigFile } from "@elpis/config";
-import type * as Config from "@elpis/config";
 import { describe, expect, it, vi } from "vitest";
 
 import { hostAddresses, jugeRelaisBac } from "../src/url";
 import type { HoteNavigateur, ProfilRelais } from "../src/url";
+import type { parseConfigFile as parseConfigFileReel } from "@elpis/config";
 
 const vive = vi.hoisted(() => ({ valeur: [] as unknown, panne: false }));
 vi.mock("@elpis/config", async (original) => {
-  const real = await original<typeof Config>();
+  const real = await original<{ parseConfigFile: typeof parseConfigFileReel }>();
   return {
     ...real,
     configFile: () => {

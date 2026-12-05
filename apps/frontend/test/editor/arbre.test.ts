@@ -14,12 +14,11 @@ import {
   partagerArbre,
 } from "../../src/features/editor/arbre";
 import { metaFichier } from "../../src/features/editor/meta-fichier";
-import type * as MetaFichier from "../../src/features/editor/meta-fichier";
 
 // Compteur des calculs de métadonnées : une ligne re-rendue pour un nouvel objet le refait.
 const appelsMeta = vi.hoisted(() => ({ n: 0 }));
 vi.mock("../../src/features/editor/meta-fichier", async (original) => {
-  const m = await original<typeof MetaFichier>();
+  const m = await original<{ metaFichier: typeof metaFichierReel }>();
   return {
     ...m,
     metaFichier: (nom: string) => {
@@ -29,6 +28,7 @@ vi.mock("../../src/features/editor/meta-fichier", async (original) => {
   };
 });
 import type { NoeudArbre } from "../../src/features/editor/schemas-bac";
+import type { metaFichier as metaFichierReel } from "../../src/features/editor/meta-fichier";
 
 function stockageMemoire(): Storage {
   const m = new Map<string, string>();

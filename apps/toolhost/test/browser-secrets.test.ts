@@ -16,7 +16,7 @@ import { IDENTITY_HEADER, verify } from "@elpis/security";
 import type { Identity } from "@elpis/security";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ClientBrut } from "../../../packages/mcp-tools/test/aides";
+import { ClientBrut } from "@elpis/mcp-tools/test";
 import { familleBrowser } from "../src/mcp/browser";
 import { arreterNavigateursBac, poserRelaisPourTests } from "../src/mcp/browser/bac";
 import { oublierTout } from "../src/mcp/browser/liaisons";

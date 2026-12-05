@@ -34,12 +34,9 @@ import { configurerCoffre, configureAudit, oublierConfigurationAudit } from "@el
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { ClientBrut } from "../../../packages/mcp-tools/test/aides";
-import { creerApp } from "../../core/src/app";
-import { mergeMetaJson, upsertChat } from "../../core/src/chat/stockage";
-import { creerFamilleSecrets } from "../../core/src/secrets/routes";
-import { Journal } from "../../core/src/journal";
-import { creerSecret } from "../../core/src/secrets/stockage";
+import { creerApp, Journal } from "@elpis/core";
+import { creerFamilleSecrets, creerSecret, mergeMetaJson, upsertChat } from "@elpis/core/test";
+import { ClientBrut } from "@elpis/mcp-tools/test";
 import { familleBrowser } from "../src/mcp/browser";
 import {
   arreterNavigateursBac,

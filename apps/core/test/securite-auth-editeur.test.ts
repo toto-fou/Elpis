@@ -8,11 +8,11 @@ import { configureAudit, oublierConfigurationAudit } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import type * as AdminConfig from "../src/admin/config";
 import { creerFamilleAdminConfig } from "../src/admin/routes-config";
 import { appTest, journalMuet } from "./aides";
 import { configDeTest, oidcValide } from "./identity/aides";
 import type { ConfigDeTest } from "./identity/aides";
+import type { applySectionOwnership as applySectionOwnershipReel } from "../src/admin/config";
 
 const AUTH = { public_url: "https://elpis.exemple.lan", local: { mode: "all" }, providers: [oidcValide()] };
 const AUTH_HOSTILE = {
@@ -24,7 +24,7 @@ const AUTH_HOSTILE = {
 const fusionEnPanne = vi.hoisted(() => ({ actif: false }));
 
 vi.mock("../src/admin/config", async (original) => {
-  const reel = await original<typeof AdminConfig>();
+  const reel = await original<{ applySectionOwnership: typeof applySectionOwnershipReel }>();
   return {
     ...reel,
     applySectionOwnership: (...a: Parameters<typeof reel.applySectionOwnership>) => {

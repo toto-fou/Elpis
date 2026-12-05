@@ -3,7 +3,6 @@
 import "../moteur-environnement";
 
 import { revaliderFlux } from "@elpis/auth";
-import type * as Auth from "@elpis/auth";
 import type { FastifyRequest } from "fastify";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -12,7 +11,7 @@ import type { DependancesChat } from "../../src/chat/routes";
 import { busyDatabaseError } from "../events/aides";
 
 vi.mock("@elpis/auth", async (importOriginal) => {
-  const reel = await importOriginal<typeof Auth>();
+  const reel = await importOriginal<object>();
   return { ...reel, revaliderFlux: vi.fn() };
 });
 

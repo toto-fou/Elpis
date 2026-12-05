@@ -10,8 +10,8 @@ import { oublierManifeste, PoolMcp } from "@elpis/mcp";
 import type { ConfigMcp } from "@elpis/mcp";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { lireGolden } from "../../../../packages/mcp-tools/test/familles-test";
-import { resoudreClientMcp } from "../../../core/src/tools/mcp/clients";
+import { resoudreClientMcp } from "@elpis/core/test";
+import { lireGolden } from "@elpis/mcp-tools/test";
 import { fermerBaseHote, ouvrirBaseHote } from "../../src/base-hote";
 import { configTest, hoteTest, journalMuet, SVC } from "../aides";
 import type { HoteTest } from "../aides";

@@ -17,7 +17,6 @@ import type { OptionsRun } from "../../../../src/loop/orchestrateur";
 import { RunContext, RunRecord, SENTINELLE } from "../../../../src/loop/run";
 import { travailCanonique } from "../../../../src/loop/travail";
 import { pruneKey, sansJalonHarnais } from "../../../../src/context/elagage";
-import type * as Sonde from "../../../../src/llm/sonde-moteur";
 import type { ContexteParent } from "../../../../src/tools/catalogue";
 import {
   assainirReglagesAgents,
@@ -35,7 +34,7 @@ const agentsSection = (agents: unknown) => reglagesAgentsDepuis(parseConfigFile(
 
 // SGLang avec parseur de réflexion : le seul cas où l'ancien code imposait « Raisonnement conservé ».
 vi.mock("../../../../src/llm/sonde-moteur", async (importOriginal) => {
-  const reel = await importOriginal<typeof Sonde>();
+  const reel = await importOriginal<object>();
   return { ...reel, infosServeur: async () => ({ parseurReflexion: "qwen3" }) };
 });
 

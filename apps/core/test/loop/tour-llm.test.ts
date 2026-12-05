@@ -11,18 +11,23 @@ import { installerDormir, installerTokenHex } from "../../src/loop/ports";
 import { ResumeState } from "../../src/loop/reprise";
 import { RunContext, RunRecord } from "../../src/loop/run";
 import type { ChampsRun, FluxFn, LoopDeps } from "../../src/loop/run";
-import * as T from "../../src/loop/tour-llm";
+import {
+  LLMTurnState,
+  callLlm,
+  flattenToolMessages,
+  llmErrorHiccupOk,
+  uniqueToolCallIds,
+} from "../../src/loop/tour-llm";
 import { AUTO } from "../../src/context/porte-compaction";
 import { LlmTarget, useLlmTarget } from "../../src/llm/cible";
 import { ConnectError } from "../../src/llm/client-http";
 import { installerConnecteurs } from "../../src/llm/ports";
 import { LLMFailure, providerHttpError } from "../../src/llm/reprises";
 import { lireVecteurs } from "../vecteurs-moteur";
-import type * as Modeles from "../../src/llm/modeles";
 import { deplier } from "./aides";
 
 vi.mock("../../src/llm/modeles", async (orig) => ({
-  ...(await orig<typeof Modeles>()),
+  ...(await orig<object>()),
   getModelContextSize: async () => 0,
 }));
 
@@ -53,19 +58,19 @@ describe("fonctions pures du tour (vecteurs Python)", () => {
       typeof m.content === "string" ||
       Array.isArray(m.content);
     for (const a of V.aplatis.filter((a) => a.messages.every(isText)))
-      expect(T.flattenToolMessages(structuredClone(a.messages))).toStrictEqual(a.sortie);
+      expect(flattenToolMessages(structuredClone(a.messages))).toStrictEqual(a.sortie);
   });
 
   it("ids d'appel uniques sur tout l'historique", () => {
     for (const c of V.ids) {
       installerTokenHex(compteurHex());
-      expect(T.uniqueToolCallIds(structuredClone(c.appels), c.historique)).toStrictEqual(c.sortie);
+      expect(uniqueToolCallIds(structuredClone(c.appels), c.historique)).toStrictEqual(c.sortie);
     }
   });
 
   it("relance « hoquet » selon la famille de panne", () => {
     for (const [kind, corps, enAttente, attendu] of V.hoquets)
-      expect(T.llmErrorHiccupOk(kind, providerHttpError(429, corps), { flattenPending: enAttente })).toBe(
+      expect(llmErrorHiccupOk(kind, providerHttpError(429, corps), { flattenPending: enAttente })).toBe(
         attendu,
       );
   });
@@ -129,13 +134,13 @@ describe("issues d'un tour", () => {
   });
   const ctxEv = (champs: Partial<ChampsRun> = {}): RunContext =>
     contexte({ onEvent: (e) => void evenements.push(e), ...champs });
-  const etat = (): T.LLMTurnState => new T.LLMTurnState(2, AUTO);
+  const etat = (): LLMTurnState => new LLMTurnState(2, AUTO);
   const W: Dict[] = [{ role: "user", content: "q" }];
 
   it("réponse décodée : raisonnement en balises extrait, ids rendus uniques", async () => {
     installerTokenHex(compteurHex());
     const rec = new RunRecord();
-    const t = await T.callLlm(
+    const t = await callLlm(
       ctxEv(),
       rec,
       etat(),
@@ -174,7 +179,7 @@ describe("issues d'un tour", () => {
     for (let i = 0; i < 4; i++)
       issues.push(
         (
-          await T.callLlm(ctxEv(), rec, st, new ResumeState(), deps(panne), [...W], {
+          await callLlm(ctxEv(), rec, st, new ResumeState(), deps(panne), [...W], {
             iteration: 1,
             effectiveIter: 1,
           })
@@ -189,7 +194,7 @@ describe("issues d'un tour", () => {
     const refus: FluxFn = async () => {
       throw new LLMFailure(providerHttpError(400, "bad template"));
     };
-    const t = await T.callLlm(
+    const t = await callLlm(
       ctxEv(),
       new RunRecord(),
       st,
@@ -204,7 +209,7 @@ describe("issues d'un tour", () => {
     expect(t.outcome).toBe("retry");
     expect(st.flattenRetryDone).toBe(true);
     expect(t.messages).toEqual(
-      T.flattenToolMessages([
+      flattenToolMessages([
         { role: "assistant", content: null, tool_calls: [{ function: { name: "f" } }] },
         { role: "tool", content: "r" },
       ]),
@@ -223,7 +228,7 @@ describe("issues d'un tour", () => {
     for (let i = 0; i < 4; i++)
       issues.push(
         (
-          await T.callLlm(ctxEv(), new RunRecord(), st, resume, deps(vide), [...W], {
+          await callLlm(ctxEv(), new RunRecord(), st, resume, deps(vide), [...W], {
             iteration: 1,
             effectiveIter: 1,
           })
@@ -238,7 +243,7 @@ describe("issues d'un tour", () => {
     rec.gaugeCtxTotal = 1000;
     const resume = new ResumeState();
     resume.pendingContent = "Début ";
-    const t = await T.callLlm(
+    const t = await callLlm(
       ctxEv(),
       rec,
       etat(),
@@ -259,14 +264,14 @@ describe("issues d'un tour", () => {
   });
 
   it("prompt réel au-delà de la fenêtre : avis une fois par run si elle est lue ou déclarée, journal seul si devinée", async () => {
-    const appel = (cible: LlmTarget, st: T.LLMTurnState): Promise<unknown> => {
+    const appel = (cible: LlmTarget, st: LLMTurnState): Promise<unknown> => {
       const rec = new RunRecord();
       rec.ctxSize = 1000;
       rec.gaugeCtxTotal = 1000;
       const flux: FluxFn = async () =>
         reponse({ content: "ok" }, "stop", { prompt_tokens: 1500, completion_tokens: 3 });
       return useLlmTarget(cible, () =>
-        T.callLlm(ctxEv(), rec, st, new ResumeState(), deps(flux), [...W], {
+        callLlm(ctxEv(), rec, st, new ResumeState(), deps(flux), [...W], {
           iteration: 1,
           effectiveIter: 1,
         }),
@@ -306,7 +311,7 @@ describe("issues d'un tour", () => {
     rec.runToolHistory = [{ role: "assistant", content: "x" }];
     const raison = new DOMException("stop", "AbortError");
     await expect(
-      T.callLlm(
+      callLlm(
         ctxEv({ signal: ctrl.signal }),
         rec,
         etat(),

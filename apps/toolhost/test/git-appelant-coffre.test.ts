@@ -23,12 +23,16 @@ import {
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { buildCallMeta } from "../../core/src/loop/dispatch-outils";
-import { creerFamilleInterneToolhost } from "../../core/src/relay/http-routes";
-import { createConnector, getConnector } from "../../core/src/git/connecteurs";
-import { runChatKey } from "../../core/src/routines/planificateur";
-import { modifierSecret } from "../../core/src/secrets/stockage";
-import { appTest, journalMuet as journalCore } from "../../core/test/aides";
+import {
+  appTest,
+  buildCallMeta,
+  createConnector,
+  creerFamilleInterneToolhost,
+  getConnector,
+  journalMuet as journalCore,
+  modifierSecret,
+  runChatKey,
+} from "@elpis/core/test";
 import { appelDe, CompteGit } from "../src/mcp/git/commun";
 import { ClientRappel } from "../src/rappel";
 import { journalMuet } from "./aides";

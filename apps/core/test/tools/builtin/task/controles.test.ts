@@ -3,8 +3,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Dict } from "@elpis/common";
 
-import type * as Hotes from "../../../../src/relay/hotes";
 import type { SandboxHost } from "../../../../src/relay/hotes";
+import type { hostFromSpec as hostFromSpecReel } from "../../../../src/relay/hotes";
 
 const etat = vi.hoisted(() => ({
   appels: [] as { nom: string; args: unknown; categories: unknown }[],
@@ -16,7 +16,7 @@ const etat = vi.hoisted(() => ({
 }));
 
 vi.mock("../../../../src/relay/hotes", async (orig) => {
-  const vrai = await orig<typeof Hotes>();
+  const vrai = await orig<{ hostFromSpec: typeof hostFromSpecReel }>();
   return {
     ...vrai,
     lireHotes: () => ({ hotes: etat.hotes, placement: {} }),

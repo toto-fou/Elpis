@@ -4,15 +4,15 @@ import "./environnement-fournisseurs";
 
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import type * as ModuleTokens from "../../src/context/tokens";
 import { readReportedUsage } from "../../src/llm/usage";
 import { lireVecteurs } from "../vecteurs-moteur";
 import { FauxServeur, portFerme } from "./faux-serveur";
 import { moteurFrais, urlLlama } from "./moteur-frais";
 import type { Moteur } from "./moteur-frais";
+import type { countTokensExact as countTokensExactReel } from "../../src/context/tokens";
 
 vi.mock("../../src/context/tokens", async (importOriginal) => {
-  const original = await importOriginal<typeof ModuleTokens>();
+  const original = await importOriginal<{ countTokensExact: typeof countTokensExactReel }>();
   return { ...original, countTokensExact: vi.fn(original.countTokensExact) };
 });
 

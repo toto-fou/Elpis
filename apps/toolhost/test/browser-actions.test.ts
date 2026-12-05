@@ -11,7 +11,7 @@ import type { ConnexionEnMemoire } from "@elpis/mcp-tools";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BacTest, dossierTemporaire, PYTHON } from "./files/aides";
-import { ClientBrut } from "../../../packages/mcp-tools/test/aides";
+import { ClientBrut } from "@elpis/mcp-tools/test";
 import { familleBrowser } from "../src/mcp/browser";
 import { Espace, installerFabriqueEspace } from "../src/mcp/espace";
 import { journalMuet } from "./aides";

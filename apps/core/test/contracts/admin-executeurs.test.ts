@@ -17,9 +17,8 @@ import {
   schemaReponseSanteDocker,
 } from "@elpis/contracts";
 import { journalMuet } from "../aides";
-import { creerAppToolhost } from "../../../toolhost/src/app";
-import { routesConsole } from "../../../toolhost/src/sandbox/console";
-import { configParDefaut } from "../../../toolhost/src/config";
+import { configParDefaut, creerAppToolhost } from "@elpis/toolhost";
+import { routesConsole } from "@elpis/toolhost/test";
 import { cle, creerCompte, demarrerCore } from "./aides";
 import type { CoreDeTest } from "./aides";
 

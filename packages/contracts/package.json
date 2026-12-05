@@ -7,7 +7,8 @@
   "license": "MIT",
   "description": "Contracts shared by the core, the tool host and the frontend: NDJSON stream, error shapes, JSON schemas",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./test": "./test/index.ts"
   },
   "scripts": {
     "generer": "tsx scripts/generer.ts && tsc -p tsconfig.dts.json"

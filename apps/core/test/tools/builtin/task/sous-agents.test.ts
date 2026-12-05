@@ -25,7 +25,16 @@ import { debutBoucle, oublierTraces } from "../../../../src/tools/builtin/task/c
 import { RAPPORT_MAX, SuiviOutils } from "../../../../src/tools/builtin/task/bilan";
 import { brancheDeLaListe } from "../../../../src/tools/builtin/task/controles";
 import type { PortsHoteTache } from "../../../../src/tools/builtin/task/controles";
-import * as T from "../../../../src/tools/builtin/task";
+import type { OptionsTache } from "../../../../src/tools/builtin/task";
+import {
+  AGENTS,
+  buildDefinition,
+  buildTaskBuiltinTool,
+  cancelChild,
+  marquerDernier,
+  resumeLookup,
+  validateCustomAgents,
+} from "../../../../src/tools/builtin/task";
 import { installerManifesteMcp } from "../../../../src/tools/ports";
 
 type Runner = (o: OptionsRun) => Promise<SortieRun>;
@@ -70,10 +79,10 @@ const hoteSain: PortsHoteTache = {
   brancheCourante: async () => null,
 };
 
-function construire(runner: Runner, extra: Partial<T.OptionsTache> = {}) {
+function construire(runner: Runner, extra: Partial<OptionsTache> = {}) {
   const evenements: Dict[] = [];
   const sink: Dict = {};
-  const outils = T.buildTaskBuiltinTool({
+  const outils = buildTaskBuiltinTool({
     username: "alice",
     chatId: "c1",
     model: "m",
@@ -274,7 +283,7 @@ describe("manifeste d'un sous-agent : profil du type et lecture seule (SA-12, SA
 });
 
 describe("lecture seule effective : imposée, task, case du compte, défaut de l'administrateur", () => {
-  const ro = async (extra: Partial<T.OptionsTache>, args: Dict, type = "implement"): Promise<Dict> => {
+  const ro = async (extra: Partial<OptionsTache>, args: Dict, type = "implement"): Promise<Dict> => {
     const recus: OptionsRun[] = [];
     const { appeler } = construire(enfant([], ["ok", [], {}], recus), extra);
     const out = await appeler({ subagent_type: type, prompt: "x", ...args });
@@ -527,7 +536,7 @@ describe("paramètres du parent et bloc du harnais", () => {
         error: "invalid_argument",
       });
     expect(recus.length).toBe(n);
-    const props = ((T.buildDefinition() as Dict)["function"] as Dict)["parameters"] as Dict;
+    const props = ((buildDefinition() as Dict)["function"] as Dict)["parameters"] as Dict;
     expect(Object.keys(props["properties"] as Dict)).toEqual([
       "description",
       "prompt",
@@ -803,7 +812,7 @@ describe("parallélisme des sous-agents d'un même tour (borne de l'administrate
   });
 
   it("roster de task : résumé seul après le nom, sans étiquette calculée", () => {
-    const desc = String(((T.buildDefinition(T.AGENTS) as Dict)["function"] as Dict)["description"]);
+    const desc = String(((buildDefinition(AGENTS) as Dict)["function"] as Dict)["description"]);
     expect(desc).toContain("- verify: runs tests and commands, diagnoses failures, changes nothing");
     expect(desc).toContain("you coordinate their writes: disjoint files, one after another, or a sync file");
     expect(desc).not.toContain("writer_busy");
@@ -811,7 +820,7 @@ describe("parallélisme des sous-agents d'un même tour (borne de l'administrate
 
   it("définition de task identique quel que soit le délai en fond (tête du parent stable)", () => {
     ecrireConfig({ agents: { background_timeout_s: 600 } });
-    const avant = JSON.stringify(T.buildDefinition(T.AGENTS));
+    const avant = JSON.stringify(buildDefinition(AGENTS));
     expect(avant).toContain("(bounded by the server)");
     expect(avant).toContain("its report arrives by itself");
     expect(avant).toContain(
@@ -824,8 +833,8 @@ describe("parallélisme des sous-agents d'un même tour (borne de l'administrate
         read_only: { forced: { implement: true } },
       },
     });
-    expect(JSON.stringify(T.buildDefinition(T.AGENTS))).toBe(avant);
-    const fn = (T.buildDefinition(T.AGENTS) as Dict)["function"] as Dict;
+    expect(JSON.stringify(buildDefinition(AGENTS))).toBe(avant);
+    const fn = (buildDefinition(AGENTS) as Dict)["function"] as Dict;
     const proprietes = Object.values((fn["parameters"] as Dict)["properties"] as Dict) as Dict[];
     const textes =
       String(fn["description"]).length + proprietes.reduce((n, p) => n + String(p["description"]).length, 0);
@@ -870,11 +879,11 @@ describe("dernier run par clé", () => {
     );
     const run = appeler({ subagent_type: "web", prompt: "x" });
     await parti;
-    for (let i = 0; i < 1001; i++) T.marquerDernier(`autre-${i}`, new AbortController());
+    for (let i = 0; i < 1001; i++) marquerDernier(`autre-${i}`, new AbortController());
     relacher();
     const id = /<task id="([^"]+)"/u.exec(await run)![1]!;
     expect(fermes).toEqual([id]);
-    expect(T.resumeLookup("alice", id)).not.toBeNull();
+    expect(resumeLookup("alice", id)).not.toBeNull();
   });
 });
 
@@ -884,7 +893,7 @@ describe("plafonds par tour", () => {
     const fins: ((o: OptionsRun) => Promise<SortieRun>)[] = [
       () => Promise.reject(new Error("moteur perdu")),
       async (o) => {
-        T.cancelChild("alice", o.subagent!.id!);
+        cancelChild("alice", o.subagent!.id!);
         o.signal!.throwIfAborted();
         return ["Status: done", [], {}];
       },
@@ -1027,7 +1036,7 @@ describe("rapport du sous-agent rendu au parent", () => {
     );
     await appeler({ subagent_type: "web", prompt: "x" });
     expect(recus[3]!.subagent?.browser_session).toBe("isolated");
-    expect(T.validateCustomAgents([{ name: "web", user_browser_session: true }], [])).toEqual([
+    expect(validateCustomAgents([{ name: "web", user_browser_session: true }], [])).toEqual([
       {
         name: "web",
         description: "",
@@ -1037,7 +1046,7 @@ describe("rapport du sous-agent rendu au parent", () => {
         user_browser_session: true,
       },
     ]);
-    expect(() => T.validateCustomAgents([{ name: "web", user_browser_session: "oui" }], [])).toThrow(
+    expect(() => validateCustomAgents([{ name: "web", user_browser_session: "oui" }], [])).toThrow(
       /user_browser_session doit être un booléen/u,
     );
   });

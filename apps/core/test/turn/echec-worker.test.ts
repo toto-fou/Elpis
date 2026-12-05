@@ -14,16 +14,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { upsertChat } from "../../src/chat/stockage";
 import { viderAdmissionPourTests } from "../../src/turn/admission";
-import type * as ModuleEtat from "../../src/turn/etat";
 import { viderEtatPourTests } from "../../src/turn/etat";
 import { reglerExecutionPourTests, runTurn } from "../../src/turn/execution";
 import { reglerJournalPourTests } from "../../src/turn/journal-run";
 import { ouvrirTour } from "../../src/turn/ouverture";
+import type { clearChatCancellation as clearChatCancellationReel } from "../../src/turn/etat";
 
 const panne = vi.hoisted(() => ({ active: false }));
 
 vi.mock("../../src/turn/etat", async (importOriginal) => {
-  const reel = await importOriginal<typeof ModuleEtat>();
+  const reel = await importOriginal<{ clearChatCancellation: typeof clearChatCancellationReel }>();
   return {
     ...reel,
     clearChatCancellation: (...a: Parameters<typeof reel.clearChatCancellation>): void => {

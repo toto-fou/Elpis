@@ -10,8 +10,20 @@ import type { HoteMachine } from "@elpis/security";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { profilsAssainis } from "../src/admin/executeurs";
-import * as vue from "../../frontend/src/features/admin/reseau-vue";
-import type { ContexteVue, ProfilVu } from "../../frontend/src/features/admin/reseau-vue";
+import { DNS_DE_GARDE, dossierTemporaire, executorsSection, FauxCli } from "@elpis/sandbox/test";
+import {
+  DNS_DE_GARDE as DNS_DE_GARDE_VUE,
+  PLAGES_LOCALES as PLAGES_LOCALES_VUE,
+  PLAGES_METADONNEES as PLAGES_METADONNEES_VUE,
+  RESEAU_BACS as RESEAU_BACS_VUE,
+  hotesEpingles,
+  plagesRefusees as plagesRefuseesVue,
+  profilDurci,
+  protectionsVues,
+  reglesPosees,
+  resolveursConteneur,
+} from "@elpis/web/test";
+import type { ContexteVue, ProfilVu } from "@elpis/web/test";
 import {
   PLAGES_LOCALES,
   PLAGES_METADONNEES,
@@ -22,9 +34,6 @@ import {
   sandboxAdminConfigDepuis,
   UserSandbox,
 } from "@elpis/sandbox";
-import { executorsSection } from "@elpis/sandbox/test";
-import { DNS_DE_GARDE } from "../../../packages/sandbox/src/reseau";
-import { dossierTemporaire, FauxCli } from "../../../packages/sandbox/test/aides";
 
 const SCRIPT = new URL("../../../services/sandbox-agent/demarrage.sh", import.meta.url);
 
@@ -160,7 +169,7 @@ function valeurs(argv: readonly string[], option: string): string[] {
 async function comparer(p: ProfilVu & { name: string }, enregistre = false) {
   const { argv } = await creation(p, true, enregistre);
   const sortie = jouer(variablesFiltre(argv));
-  return { vue: vue.reglesPosees(p, contexte()), sortie, argv };
+  return { vue: reglesPosees(p, contexte()), sortie, argv };
 }
 
 const liste = (champs: Partial<ProfilVu>): ProfilVu & { name: string } => ({
@@ -177,10 +186,10 @@ const liste = (champs: Partial<ProfilVu>): ProfilVu & { name: string } => ({
 
 describe("vue réseau de la console : mêmes constantes et plages que @elpis/sandbox", () => {
   it("plages des protections et réseau des sandboxes", () => {
-    expect(vue.PLAGES_METADONNEES).toEqual(PLAGES_METADONNEES);
-    expect(vue.PLAGES_LOCALES).toEqual(PLAGES_LOCALES);
-    expect(vue.RESEAU_BACS).toBe(RESEAU_BACS);
-    expect(vue.DNS_DE_GARDE).toBe(DNS_DE_GARDE);
+    expect(PLAGES_METADONNEES_VUE).toEqual(PLAGES_METADONNEES);
+    expect(PLAGES_LOCALES_VUE).toEqual(PLAGES_LOCALES);
+    expect(RESEAU_BACS_VUE).toBe(RESEAU_BACS);
+    expect(DNS_DE_GARDE_VUE).toBe(DNS_DE_GARDE);
   });
 
   it.each(COMBINAISONS)(
@@ -188,7 +197,7 @@ describe("vue réseau de la console : mêmes constantes et plages que @elpis/san
     async (c) => {
       const p = { id: "o", mode: "bridge" as const, ...c };
       const reelles = await plagesRefusees(protectionsDe({ ...p }), () => Promise.resolve(MACHINE));
-      expect(vue.plagesRefusees(vue.protectionsVues(p), MACHINE_VUE)).toEqual(reelles);
+      expect(plagesRefuseesVue(protectionsVues(p), MACHINE_VUE)).toEqual(reelles);
     },
   );
 
@@ -200,9 +209,9 @@ describe("vue réseau de la console : mêmes constantes et plages que @elpis/san
     };
     await expect(plagesRefusees(["host"], () => Promise.resolve(boucle))).rejects.toThrow(/aucune adresse/u);
     const { adresses, diffusions } = releveHote(boucle);
-    expect(vue.plagesRefusees(["host"], { addresses: adresses, broadcasts: diffusions })).toBeNull();
+    expect(plagesRefuseesVue(["host"], { addresses: adresses, broadcasts: diffusions })).toBeNull();
     expect(
-      vue.reglesPosees({ id: "o", mode: "bridge", block_host: true }, { ...contexte(), machine: null }),
+      reglesPosees({ id: "o", mode: "bridge", block_host: true }, { ...contexte(), machine: null }),
     ).toEqual({
       genre: "machine-inconnue",
     });
@@ -217,7 +226,7 @@ describe("vue réseau de la console : mêmes constantes et plages que @elpis/san
     ];
     for (const p of profils) {
       const { sb, profil } = await creation(p, sudo);
-      expect(vue.profilDurci(p, sudo), p.id).toBe(sb.durci(profil));
+      expect(profilDurci(p, sudo), p.id).toBe(sb.durci(profil));
     }
   });
 });
@@ -258,8 +267,8 @@ describe("vue réseau de la console : règles posées égales à celles du scrip
   ])("%s", async (_nom, p) => {
     const { vue: r, sortie, argv } = await comparer(p);
     expect(sortie.rc).toBe(0);
-    expect(valeurs(argv, "--dns")).toEqual(vue.resolveursConteneur(p));
-    expect(valeurs(argv, "--add-host")).toEqual(vue.hotesEpingles(p, contexte()));
+    expect(valeurs(argv, "--dns")).toEqual(resolveursConteneur(p));
+    expect(valeurs(argv, "--add-host")).toEqual(hotesEpingles(p, contexte()));
     expect(r.genre).toBe("regles");
     if (r.genre !== "regles") return;
     expect(r.ipv4).toEqual(sortie.regles);
@@ -285,16 +294,16 @@ describe("vue réseau de la console : règles posées égales à celles du scrip
     expect(sortie.rc).toBe(0);
     expect(r.genre === "regles" && r.ipv4).toEqual(sortie.regles);
     expect(valeurs(argv, "--dns")).toEqual(["198.51.100.53"]);
-    expect(valeurs(argv, "--dns")).toEqual(vue.resolveursConteneur(p));
+    expect(valeurs(argv, "--dns")).toEqual(resolveursConteneur(p));
     expect(valeurs(argv, "--add-host")).toEqual([
       "api.example.com:192.0.2.20",
       "cdn.example.org:198.51.100.5",
     ]);
-    expect(valeurs(argv, "--add-host")).toEqual(vue.hotesEpingles(p, contexte()));
+    expect(valeurs(argv, "--add-host")).toEqual(hotesEpingles(p, contexte()));
     const sansResolveur = liste({ ips: ["203.0.113.10"], domains: ["cdn.example.org"] });
     const { argv: garde } = await creation(sansResolveur, true, true);
     expect(valeurs(garde, "--dns")).toEqual([DNS_DE_GARDE]);
-    expect(vue.resolveursConteneur(sansResolveur)).toEqual([DNS_DE_GARDE]);
+    expect(resolveursConteneur(sansResolveur)).toEqual([DNS_DE_GARDE]);
   });
 
   it("le cas des domaines produit bien une adresse dédoublonnée et chaque paquet de ports", async () => {
@@ -312,8 +321,8 @@ describe("vue réseau de la console : règles posées égales à celles du scrip
     expect(sortie.rc).toBe(0);
     expect(argv[argv.indexOf("--network") + 1]).toBe(RESEAU_BACS);
     expect([valeurs(argv, "--dns"), valeurs(argv, "--add-host")]).toEqual([
-      vue.resolveursConteneur(p),
-      vue.hotesEpingles(p, contexte()),
+      resolveursConteneur(p),
+      hotesEpingles(p, contexte()),
     ]);
     if (!c.block_metadata && !c.block_lan && !c.block_host) {
       expect(r).toEqual({ genre: "sans-filtre" });

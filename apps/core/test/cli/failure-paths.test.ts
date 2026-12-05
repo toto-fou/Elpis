@@ -9,13 +9,12 @@ import Database from "better-sqlite3";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { initialiserBase, ouvrirBase } from "@elpis/db";
 import type { Base } from "@elpis/db";
-import type * as DbModule from "@elpis/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const columns = vi.hoisted(() => ({ fail: false }));
 
 vi.mock("@elpis/db", async (original) => {
-  const real = await original<typeof DbModule>();
+  const real = await original<{ tableColumns: typeof tableColumnsReel }>();
   return {
     ...real,
     tableColumns: (x: Parameters<typeof real.tableColumns>[0], table: string) =>
@@ -25,6 +24,7 @@ vi.mock("@elpis/db", async (original) => {
 
 import { cibleActive } from "../../src/ops/bascule";
 import { transferer } from "../../src/ops/transfert";
+import type { tableColumns as tableColumnsReel } from "@elpis/db";
 
 describe("transferer", () => {
   let dossier: string;

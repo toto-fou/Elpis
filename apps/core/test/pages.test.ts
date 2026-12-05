@@ -8,14 +8,8 @@ import { afterAll, describe, expect, it } from "vitest";
 
 import { parseConfigFile } from "@elpis/config";
 
-import {
-  MANIFESTE_WEB,
-  Pages,
-  balisesEntree,
-  enteteCsp,
-  POLITIQUE_CSP,
-  SCRIPT_HABILLAGE,
-} from "../src/web/pages";
+import { SCRIPT_HABILLAGE } from "@elpis/contracts";
+import { MANIFESTE_WEB, Pages, balisesEntree, enteteCsp, POLITIQUE_CSP } from "../src/web/pages";
 import { empreinteFichier } from "../src/web/statiques";
 
 const vecteurs = JSON.parse(readFileSync(new URL("./vecteurs/pages.json", import.meta.url), "utf-8")) as {

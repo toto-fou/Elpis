@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/llm/part-compte.test.ts — plafond de requêtes simultanées au moteur par compte : attente, ordre, abandon, réglage à chaud. */
-import type * as C from "@elpis/config";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { ChampsRun } from "../../src/loop/run";
 import type { Slot, SourcesFile } from "../../src/llm/scheduler/file";
+import type { parseConfigFile as parseConfigFileReel } from "@elpis/config";
 
 let plafond: unknown = 0;
 vi.mock("@elpis/config", async (orig) => {
-  const real = await orig<typeof C>();
+  const real = await orig<{ parseConfigFile: typeof parseConfigFileReel }>();
   return {
     ...real,
     configFile: () => real.parseConfigFile({ llm: { max_requests_per_user: plafond } }).file,

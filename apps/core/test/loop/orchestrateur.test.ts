@@ -5,7 +5,15 @@ import "../moteur-environnement";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Dict } from "@elpis/common";
 
-import * as U from "../../src/loop/appels-uniques";
+import {
+  TITLE_MAX_TOKENS,
+  TITLE_REASONING_BUDGET,
+  TITLE_TIMEOUT_S,
+  appelPromptImage,
+  generateChatTitle,
+  llamaChat,
+  llamaChatStreamTokens,
+} from "../../src/loop/appels-uniques";
 import {
   derniereDemandeUtilisateur,
   estFinDeBudget,
@@ -19,12 +27,12 @@ import { ConnectError } from "../../src/llm/client-http";
 import { LLMFailure } from "../../src/llm/reprises";
 import { lireVecteurs } from "../vecteurs-moteur";
 import { sortieFenetreReduite } from "./ecart-budget";
-import type * as Flux from "../../src/loop/flux-llm";
+import type { OptionsFlux } from "../../src/loop/flux-llm";
 
 const etat = vi.hoisted(() => ({ reponse: null as unknown, recus: [] as unknown[], pensee: "" }));
 vi.mock("../../src/loop/flux-llm", async (orig) => ({
-  ...(await orig<typeof Flux>()),
-  llamaChatWithToolsStream: async (msgs: unknown, tools: unknown, o: Flux.OptionsFlux) => {
+  ...(await orig<object>()),
+  llamaChatWithToolsStream: async (msgs: unknown, tools: unknown, o: OptionsFlux) => {
     etat.recus.push({ msgs, tools, o });
     if (etat.reponse instanceof Error) throw etat.reponse;
     if (etat.pensee) await o.onThinkingToken?.(etat.pensee);
@@ -157,24 +165,24 @@ describe("appels uniques sans outils", () => {
       choices: [{ finish_reason: "stop", message: { content: "  « Migration TypeScript. »  \nsuite" } }],
       usage: {},
     };
-    expect(await U.generateChatTitle("m", "Comment migrer ?", "Réponse", { chatId: "c1" })).toBe(
+    expect(await generateChatTitle("m", "Comment migrer ?", "Réponse", { chatId: "c1" })).toBe(
       "Migration TypeScript.",
     );
     const o = (etat.recus[0] as Dict)["o"] as Dict;
     expect(o).toMatchObject({
       userId: "title",
       thinkingMode: false,
-      reasoningBudget: U.TITLE_REASONING_BUDGET,
-      samplingOverride: { temperature: 0.2, max_tokens: U.TITLE_MAX_TOKENS },
+      reasoningBudget: TITLE_REASONING_BUDGET,
+      samplingOverride: { temperature: 0.2, max_tokens: TITLE_MAX_TOKENS },
       slotAvoidOwn: true,
       samplingTask: "chat",
     });
     expect((etat.recus[0] as Dict)["tools"]).toEqual([]);
     for (const douteux of ["", "ab", "<think>x", "x".repeat(81)]) {
       etat.reponse = { choices: [{ message: { content: douteux } }] };
-      expect(await U.generateChatTitle("m", "question", null)).toBeNull();
+      expect(await generateChatTitle("m", "question", null)).toBeNull();
     }
-    expect(await U.generateChatTitle("m", "   ", null)).toBeNull();
+    expect(await generateChatTitle("m", "   ", null)).toBeNull();
   });
 
   it("prompt d'image : dans la file LLM en priorité haute, paramètres de `enhance_prompt`", async () => {
@@ -189,7 +197,7 @@ describe("appels uniques sans outils", () => {
     etat.reponse = { choices: [{ message: { content: "un chat roux" } }], usage: {} };
     const arret = new AbortController();
     const msgs = [{ role: "user", content: "chat" }];
-    expect(await U.appelPromptImage("m", "c9", arret.signal)(msgs)).toBe("un chat roux");
+    expect(await appelPromptImage("m", "c9", arret.signal)(msgs)).toBe("un chat roux");
     expect(admissions).toEqual([["m", "high", arret.signal, 0]]);
     const recu = etat.recus[0] as Dict;
     expect(recu["msgs"]).toBe(msgs);
@@ -205,11 +213,11 @@ describe("appels uniques sans outils", () => {
 
   it("panne : « ⚠ Erreur LLM » sans lever ; annulation propagée", async () => {
     etat.reponse = new LLMFailure(new ConnectError("All connection attempts failed"));
-    const [contenu, meta] = await U.llamaChat([{ role: "user", content: "x" }]);
+    const [contenu, meta] = await llamaChat([{ role: "user", content: "x" }]);
     expect(contenu.startsWith("⚠ Erreur LLM: ")).toBe(true);
     expect(meta).toEqual({ usage: {}, timings: {}, error: true });
     etat.reponse = new DOMException("stop", "AbortError");
-    await expect(U.llamaChat([{ role: "user", content: "x" }])).rejects.toThrow("stop");
+    await expect(llamaChat([{ role: "user", content: "x" }])).rejects.toThrow("stop");
   });
 
   it("raisonnement réconcilié comme _chat_classic : fermante orpheline, réponse piégée promue, coupe en réflexion", async () => {
@@ -217,12 +225,12 @@ describe("appels uniques sans outils", () => {
       choices: [{ finish_reason: "stop", message: { content: " r</think>résumé " } }],
       usage: {},
     };
-    let [pensee, contenu, meta] = await U.llamaChatStreamTokens([{ role: "user", content: "x" }]);
+    let [pensee, contenu, meta] = await llamaChatStreamTokens([{ role: "user", content: "x" }]);
     expect([pensee, contenu]).toEqual(["r", "résumé"]);
     expect(meta).toMatchObject({ thinking_extracted: true, thinking_promoted: false });
     etat.pensee = "  Le résumé écrit dans le canal de raisonnement.  ";
     etat.reponse = { choices: [{ finish_reason: "stop", message: { content: null } }], usage: {} };
-    [pensee, contenu, meta] = await U.llamaChatStreamTokens([{ role: "user", content: "x" }]);
+    [pensee, contenu, meta] = await llamaChatStreamTokens([{ role: "user", content: "x" }]);
     expect([pensee, contenu]).toEqual(["", "Le résumé écrit dans le canal de raisonnement."]);
     expect(meta).toMatchObject({
       thinking_promoted: true,
@@ -233,7 +241,7 @@ describe("appels uniques sans outils", () => {
       choices: [{ finish_reason: "length", message: { content: "" } }],
       usage: { prompt_tokens: 3 },
     };
-    [pensee, contenu, meta] = await U.llamaChatStreamTokens([{ role: "user", content: "x" }]);
+    [pensee, contenu, meta] = await llamaChatStreamTokens([{ role: "user", content: "x" }]);
     expect([pensee, contenu]).toEqual(["Le résumé écrit dans le canal de raisonnement.", ""]);
     expect(meta).toMatchObject({
       finish_reason: "length",
@@ -253,15 +261,15 @@ describe("appels uniques sans outils", () => {
           signal!.addEventListener("abort", () => ko(signal!.reason), { once: true });
         }),
     });
-    const titre = U.generateChatTitle("m", "Comment migrer ?", null);
-    await vi.advanceTimersByTimeAsync(U.TITLE_TIMEOUT_S * 1000 - 1);
+    const titre = generateChatTitle("m", "Comment migrer ?", null);
+    await vi.advanceTimersByTimeAsync(TITLE_TIMEOUT_S * 1000 - 1);
     expect(vus[0]!.aborted).toBe(false);
     await vi.advanceTimersByTimeAsync(1);
     expect(await titre).toBeNull();
     expect(vus[0]!.aborted).toBe(true);
     expect(etat.recus).toEqual([]);
     const stop = new AbortController();
-    const arrete = U.generateChatTitle("m", "Comment migrer ?", null, { signal: stop.signal });
+    const arrete = generateChatTitle("m", "Comment migrer ?", null, { signal: stop.signal });
     stop.abort(new DOMException("stop", "AbortError"));
     await expect(arrete).rejects.toThrow("stop");
   });

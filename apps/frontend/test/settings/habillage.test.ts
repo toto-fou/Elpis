@@ -4,7 +4,7 @@ import { nextTick, ref } from "vue";
 import * as Vue from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { SCRIPT_HABILLAGE } from "../../../core/src/web/pages";
+import { SCRIPT_HABILLAGE } from "@elpis/contracts";
 import { creerApparence } from "../../src/features/settings/apparence";
 import {
   avecFeuilles,

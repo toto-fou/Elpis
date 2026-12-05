@@ -14,7 +14,13 @@ import type { Dict } from "@elpis/common";
 import type { OptionsRun } from "../../../../src/loop/orchestrateur";
 import { installerFileLlm, installerTokenHex } from "../../../../src/loop/ports";
 import type { SortieRun } from "../../../../src/loop/sortie";
-import * as T from "../../../../src/tools/builtin/task";
+import type { OptionsTache } from "../../../../src/tools/builtin/task";
+import {
+  LEGENDE_TASK_META,
+  buildTaskBuiltinTool,
+  cancelChild,
+  resumeLookup,
+} from "../../../../src/tools/builtin/task";
 import { installerManifesteMcp } from "../../../../src/tools/ports";
 
 function compteurHex(): (n: number) => string {
@@ -65,10 +71,10 @@ function lireTache(out: string): { entete: string; meta: Dict; rapport: string }
   return { entete: m[1]!, meta: JSON.parse(m[2]!) as Dict, rapport: m[3]! };
 }
 
-function construire(runner: Runner, extra: Partial<T.OptionsTache> = {}) {
+function construire(runner: Runner, extra: Partial<OptionsTache> = {}) {
   const evenements: Dict[] = [];
   const sink: Dict = {};
-  const outils = T.buildTaskBuiltinTool({
+  const outils = buildTaskBuiltinTool({
     username: "alice",
     chatId: "c1",
     model: "m",
@@ -93,7 +99,7 @@ describe("handler task", () => {
       [new CancelledError("stop"), true],
       [new Error("relais cassé"), false],
     ] as const) {
-      const outils = T.buildTaskBuiltinTool({
+      const outils = buildTaskBuiltinTool({
         username: "alice",
         chatId: "c1",
         model: "m",
@@ -350,7 +356,7 @@ describe("handler task", () => {
     });
     const premier = JSON.parse(await appeler({ subagent_type: "verify", prompt: "x" })) as Dict;
     expect(Object.keys(premier["harness"] as Dict)[0]).toBe("legend");
-    expect((premier["harness"] as Dict)["legend"]).toBe(T.LEGENDE_TASK_META);
+    expect((premier["harness"] as Dict)["legend"]).toBe(LEGENDE_TASK_META);
     sortie = ["Status: done", [], {}];
     expect(lireTache(await appeler({ subagent_type: "verify", prompt: "y" })).meta).not.toHaveProperty(
       "legend",
@@ -370,9 +376,9 @@ describe("handler task", () => {
         { subagent_type: "explore", prompt: "z" },
         { callId: "c9", parent: () => ({ envoye: [{ role: "tool", content: contenu }] }) as never },
       ) as Promise<string>;
-    expect(
-      lireTache(await lancer(`<task_meta>{"legend": "${T.LEGENDE_TASK_META}"}`)).meta,
-    ).not.toHaveProperty("legend");
+    expect(lireTache(await lancer(`<task_meta>{"legend": "${LEGENDE_TASK_META}"}`)).meta).not.toHaveProperty(
+      "legend",
+    );
     const { outils: neuf } = construire(async (o) => {
       exposer(o, echange("k1"));
       return ["Status: done", [], {}];
@@ -381,21 +387,21 @@ describe("handler task", () => {
       { subagent_type: "explore", prompt: "z" },
       { callId: "c9", parent: () => ({ envoye: [{ role: "tool", content: "autre chose" }] }) as never },
     )) as string;
-    expect(lireTache(sansLegende).meta).toHaveProperty("legend", T.LEGENDE_TASK_META);
+    expect(lireTache(sansLegende).meta).toHaveProperty("legend", LEGENDE_TASK_META);
     const { outils: horsOutil } = construire(async (o) => {
       exposer(o, echange("k1"));
       return ["Status: done", [], {}];
     });
     const envoye = [
-      { role: "user", content: T.LEGENDE_TASK_META },
+      { role: "user", content: LEGENDE_TASK_META },
       { role: "user", content: [{ type: "image_url", image_url: { url: "data:image/png;base64,AAAA" } }] },
-      { role: "tool", content: [{ type: "text", text: T.LEGENDE_TASK_META }] },
+      { role: "tool", content: [{ type: "text", text: LEGENDE_TASK_META }] },
     ];
     const ailleurs = (await horsOutil["task"]!.handler(
       { subagent_type: "explore", prompt: "z" },
       { callId: "c9", parent: () => ({ envoye }) as never },
     )) as string;
-    expect(lireTache(ailleurs).meta).toHaveProperty("legend", T.LEGENDE_TASK_META);
+    expect(lireTache(ailleurs).meta).toHaveProperty("legend", LEGENDE_TASK_META);
   });
 
   it("issues : erreur du modèle, borne du harnais, panne de la boucle", async () => {
@@ -439,10 +445,10 @@ describe("handler task", () => {
     const { appeler, evenements } = construire(runner);
     const p = appeler({ subagent_type: "explore", prompt: "x" });
     await new Promise((r) => setTimeout(r, 10));
-    expect(T.cancelChild("alice", "t1-000001")).toBe(true);
+    expect(cancelChild("alice", "t1-000001")).toBe(true);
     const out = JSON.parse(await p) as Dict;
     expect(out).toMatchObject({ error: "task_cancelled", task_id: "t1-000001" });
-    expect(T.cancelChild("alice", "t1-000001")).toBe(false);
+    expect(cancelChild("alice", "t1-000001")).toBe(false);
     expect(evenements.at(-1)).toMatchObject({ status: "final", state: "cancelled" });
 
     const parent = new AbortController();
@@ -452,7 +458,7 @@ describe("handler task", () => {
     parent.abort(new DOMException("stop", "AbortError"));
     await expect(p2).rejects.toThrow("stop");
     expect((sink["runs"] as Dict[])[0]).toMatchObject({ state: "cancelled" });
-    const repris = T.resumeLookup("alice", (sink["runs"] as Dict[])[0]!["id"] as string);
+    const repris = resumeLookup("alice", (sink["runs"] as Dict[])[0]!["id"] as string);
     expect((repris?.["messages"] as Dict[]).map((m) => m["role"])).toEqual([
       "system",
       "user",
@@ -483,7 +489,7 @@ describe("handler task", () => {
       expect(second, "la seconde reprise tourne encore").not.toBe("en cours");
       expect(JSON.parse(String(second))).toMatchObject({ ok: false, error: "task_busy" });
       expect(evenements.filter((e) => e["status"] === "spawned" && e["resumed"] === true)).toHaveLength(1);
-      expect(T.cancelChild("alice", "t1-000001")).toBe(true);
+      expect(cancelChild("alice", "t1-000001")).toBe(true);
       expect(JSON.parse(await a)).toMatchObject({ error: "task_cancelled", task_id: "t1-000001" });
     } finally {
       parent.abort(new DOMException("fin du test", "AbortError"));

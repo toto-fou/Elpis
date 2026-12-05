@@ -2,7 +2,7 @@ import { bestEffort, warnThrottled } from "@elpis/common";
 // SPDX-License-Identifier: MIT
 /** apps/core/test/securite-oidc-deconnexion.test.ts — la déconnexion par le fournisseur OIDC ne ferme que ses propres sessions et seulement sur un jeton signé conforme (rien du jeton ne sort), et celle d'Elpis réussit toujours sans appel sortant, avec une adresse de fin de session limitée à l'origine de l'émetteur (SQLite, PostgreSQL si ELPIS_TEST_PG). */
 import { schemaReponseDeconnexion } from "@elpis/contracts";
-import { cheminSansCookie } from "../../../packages/auth/src/csrf";
+import { cheminSansCookie } from "@elpis/auth/test";
 import type { LightMyRequestResponse } from "fastify";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 

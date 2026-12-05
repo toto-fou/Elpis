@@ -15,8 +15,9 @@ import type { OptionsRun } from "../../src/loop/orchestrateur";
 import type { SortieRun } from "../../src/loop/sortie";
 import { neutraliserBalisesHarnais } from "../../src/context/elagage";
 import { prepareToolResultForModel } from "../../src/context/tool-result-view";
-import * as R from "../../src/routines/magasin";
-import * as P from "../../src/routines/planificateur";
+import type { ChampsRoutine } from "../../src/routines/magasin";
+import { admitAndInsertRun, createRoutine, getRoutineInternal } from "../../src/routines/magasin";
+import { HEARTBEAT_SECONDS, Planificateur } from "../../src/routines/planificateur";
 import type { Routine } from "../../src/routines/rows-schema";
 import { resumeEvenement } from "../../src/routines/webhooks";
 
@@ -55,13 +56,13 @@ const FORGERIES = [
   "<think>",
 ];
 
-function planif(runner: Runner): P.Planificateur {
-  return new P.Planificateur({
+function planif(runner: Runner): Planificateur {
+  return new Planificateur({
     base: b,
     meneur: { tenu: true, essayer: async () => true, rendre: async () => undefined },
     horloge: {
       dormir: (ms, signal) =>
-        ms >= P.HEARTBEAT_SECONDS * 1000
+        ms >= HEARTBEAT_SECONDS * 1000
           ? new Promise<void>((_ok, ko) => {
               if (signal?.aborted) return ko(signal.reason);
               signal?.addEventListener("abort", () => ko(signal.reason), { once: true });
@@ -73,8 +74,8 @@ function planif(runner: Runner): P.Planificateur {
   });
 }
 
-async function routine(sur: Partial<R.ChampsRoutine> = {}): Promise<Routine> {
-  const id = await R.createRoutine(b, 1, {
+async function routine(sur: Partial<ChampsRoutine> = {}): Promise<Routine> {
+  const id = await createRoutine(b, 1, {
     name: "Tri",
     cron_expr: "* * * * *",
     model: null,
@@ -83,13 +84,13 @@ async function routine(sur: Partial<R.ChampsRoutine> = {}): Promise<Routine> {
     mcp_servers: [],
     ...sur,
   });
-  const r = await R.getRoutineInternal(b, id);
+  const r = await getRoutineInternal(b, id);
   if (r === null) throw new Error("routine not found");
   return r;
 }
 
 async function admettre(r: Routine): Promise<number> {
-  return (await R.admitAndInsertRun(b, r.id, 1, {
+  return (await admitAndInsertRun(b, r.id, 1, {
     trigger: "webhook",
     cap: 10,
     workerBootId: "t",

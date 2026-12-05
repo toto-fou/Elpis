@@ -6,7 +6,8 @@
   "license": "MIT",
   "description": "Elpis tool host (Fastify): service token gate and identity envelope, sandbox API, native MCP families, including Office (Python worker)",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./test": "./test/index.ts"
   },
   "scripts": {
     "build": "tsx scripts/construire.ts",

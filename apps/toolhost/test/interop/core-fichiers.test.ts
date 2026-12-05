@@ -19,8 +19,7 @@ import { configurerCoffre } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { remplacerBase } from "../../../core/src/base";
-import { createConnector, listConnectors } from "../../../core/src/git/connecteurs";
+import { createConnector, listConnectors, remplacerBase } from "@elpis/core/test";
 import { BacTest, PYTHON } from "../files/aides";
 import { arreterFilsCalcul } from "../../src/files/calcul-execution";
 import { configTest, hoteTest, SVC } from "../aides";

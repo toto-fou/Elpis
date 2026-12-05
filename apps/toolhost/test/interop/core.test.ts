@@ -21,8 +21,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { AgentClient, arreterRelais, runNetwork } from "../../src/files";
 
-import { remplacerBase } from "../../../core/src/base";
-import { createConnector } from "../../../core/src/git/connecteurs";
+import { createConnector, remplacerBase } from "@elpis/core/test";
 import { BacTest, PYTHON } from "../files/aides";
 import { BASIC, demarrerAmont, git, JETON } from "../files/amont-git";
 import { ClientRappel } from "../../src/rappel";

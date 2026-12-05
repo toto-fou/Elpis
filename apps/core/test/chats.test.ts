@@ -16,7 +16,6 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   addChatPrunedKeys,
   cleanCtxUsage,
-  ChatIdCollisionError,
   clearChatCtxUsage,
   deleteChat,
   finalizeTurnMeta,

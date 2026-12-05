@@ -14,7 +14,6 @@ import {
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 
-import { estDict } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -90,7 +89,7 @@ describe("écriture du journal (vecteurs)", () => {
       writeFileSync(join(j.dir, nom), "ancien\n");
     }
     const ouvert = await j.open({ ...V.debut });
-    for (const [k, op] of cas.ops.entries()) {
+    for (const op of cas.ops) {
       if ("ajout" in op) j.append(op.ajout);
       else await j.flush();
     }

@@ -23,22 +23,6 @@ import { appTest } from "../aides";
 
 type Kw = Record<string, unknown>;
 
-const item = (type: string, loc: readonly (string | number)[], msg: string) => ({
-  type,
-  loc,
-  msg,
-  input: null,
-});
-const list422 = (...items: ReturnType<typeof item>[]): readonly [number, string] => [
-  422,
-  JSON.stringify({ detail: items }),
-];
-const UNREADABLE: readonly [number, string] = [400, '{"detail":"Corps JSON invalide."}'];
-const NOT_OBJECT = list422(item("invalid_type", ["body"], "type invalide (objet attendu)"));
-const entier = (name: string) =>
-  list422(item("invalid_type", ["query", name], "type invalide (entier attendu)"));
-const texte = (...loc: (string | number)[]) =>
-  item("invalid_type", ["body", ...loc], "type invalide (texte attendu)");
 const { entrees: E, sorties: S } = JSON.parse(
   readFileSync(new URL("../vecteurs/observabilite-admin.json", import.meta.url), "utf8"),
 ) as {

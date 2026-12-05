@@ -65,8 +65,8 @@ PY="$VENV/bin/python"
 RUN_DIR="$ROOT/user_db/run"
 LOG_DIR="$ROOT/logs"
 SERVICES=(toolhost main admin)
-# Services retirés : leurs unités systemd sont supprimées par « service install » et « service remove ».
-SERVICES_RETIRES=(appmcp tools browser)
+# Services retirés : leurs unités systemd sont supprimées par « service install » et « service remove », leurs processus arrêtés par « stop » ; leurs données restent.
+SERVICES_RETIRES=(appmcp tools browser rag qdrant)
 UNIT_PREFIX="elpis"
 # Journal de sécurité (audit) et journal technique hors du dépôt (sudo ./elpis audit setup) ;
 # ELPIS_PREFIXE_SYSTEME ne sert qu'aux essais (arborescence factice).

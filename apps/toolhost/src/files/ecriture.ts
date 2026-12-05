@@ -525,7 +525,7 @@ async function sauvegarder(ctx: ContexteFichiers, q: FastifyRequest): Promise<Di
     const [avant, nouveauMtime, duree] = await sousVerrouQuota(uid, () =>
       sousVerrouFichier(cheminHote(racine, rel), async () => {
         const st = await etatAgent(agent, rel, DOWNLOAD_SHA_MAX);
-        let condition: { ifSha256?: string; ifMtimeNs?: number | bigint; ifAbsent?: boolean } = {};
+        let condition: { ifSha256?: string; ifMtimeNs?: string; ifAbsent?: boolean } = {};
         if (attenduSha !== null || attenduMtime !== null) {
           const conflit = saveConflict(st, attenduMtime, attenduSha);
           if (conflit !== null) throw new HttpError(conflit[0], conflit[1]);

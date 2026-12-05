@@ -34,10 +34,10 @@ export interface ErreurAgent extends Error {
   readonly data: Dict;
 }
 
-/** The counts of an archive's plan and end report, as the agent client has already read them (`bytes` is a `bigint` beyond 2^53). */
+/** The counts of an archive's plan and end report, as the agent client has already read them (`bytes` stays under the request's byte bound). */
 export interface ArchiveCounts {
   readonly files: number;
-  readonly bytes: number | bigint;
+  readonly bytes: number;
 }
 
 /** What follows the plan of an archive besides bytes: progress, an entry (raw format) or a file cut short. */
@@ -46,8 +46,9 @@ export type ArchiveFrame =
   | {
       readonly entry: string;
       readonly kind: "file" | "dir";
-      readonly size: number | bigint;
-      readonly mtime_ns: number | bigint;
+      /** Decimal text, as the agent sends the integers of `stat` that can pass 2^53. */
+      readonly size: string;
+      readonly mtime_ns: string;
       readonly mode: number;
     }
   | { readonly incomplete: string };

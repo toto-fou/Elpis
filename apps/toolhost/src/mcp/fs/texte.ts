@@ -104,10 +104,9 @@ export function formaterLignes(lignes: readonly string[], debut: number, numeros
   return lignes.map((l, i) => `${String(debut + i).padStart(largeur)}\t${l}`).join("\n");
 }
 
-/** `_line_count`. */
+/** Number of lines of a file's text, as the line-numbered tools count them. */
 export function nombreLignes(s: string): number {
-  if (!s) return 0;
-  return compterSous(s, "\n") + (s.endsWith("\n") ? 0 : 1);
+  return textLines(s).length;
 }
 
 /** `_make_diff` : diff unifié `a/<rel>` → `b/<rel>`. */

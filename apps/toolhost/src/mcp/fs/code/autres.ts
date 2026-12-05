@@ -3,7 +3,7 @@
 import type { Dict } from "@elpis/common";
 
 import { escapeLiteral } from "../pattern";
-import { textLines } from "../lines";
+import { lineStarts, textLines } from "../lines";
 import { FlottantPy, pyJsonLoads, reprFlottant, clesOrdonnees } from "@elpis/common";
 
 function groupe(c: RegExpExecArray, nom: string): string | undefined {
@@ -16,12 +16,12 @@ function finDe(c: RegExpExecArray): number {
 
 /** Numéros de ligne en une passe pour une suite de positions croissantes ou non. */
 class Lignes {
-  private readonly debuts: number[] = [0];
+  private readonly debuts: number[];
   private readonly fin: number;
 
   constructor(texte: string) {
     this.fin = texte.length;
-    for (let i = texte.indexOf("\n"); i >= 0; i = texte.indexOf("\n", i + 1)) this.debuts.push(i + 1);
+    this.debuts = lineStarts(texte);
   }
 
   /** Position du début de la ligne `n` (1…), ou la fin du texte au-delà. */
@@ -77,7 +77,7 @@ function finDeBloc(texte: string, accolade: number, lignes: Lignes, ligne: boole
   while (i < n) {
     const c = texte[i] as string;
     if (commentaire) {
-      if (c === "\n") commentaire = false;
+      if (c === "\n" || c === "\r") commentaire = false;
       i++;
       continue;
     }
@@ -96,7 +96,7 @@ function finDeBloc(texte: string, accolade: number, lignes: Lignes, ligne: boole
         continue;
       }
       if (c === chaine) chaine = null;
-      else if (ligne && c === "\n" && chaine !== "`") chaine = null;
+      else if (ligne && (c === "\n" || c === "\r") && chaine !== "`") chaine = null;
       i++;
       continue;
     }
@@ -458,7 +458,8 @@ export function outlineJson(texte: string): Dict[] {
   return [{ kind: "root", name: "<value>", line: 1, type: typeJson(donnees) }];
 }
 
-const MD_TITRE = new RegExp(String.raw`^(?<hash>#{1,6})\s+(?<text>.+?)\s*#*\s*$`, "mu");
+/** A heading of one line: `.` takes every character of it (U+2028 included), `$` is the end of the line. */
+const MD_TITRE = new RegExp(String.raw`^(?<hash>#{1,6})\s+(?<text>.+?)\s*#*\s*$`, "su");
 
 /** `_outline_markdown` : titres imbriqués, blocs de code ``` sautés. */
 export function outlineMarkdown(texte: string, maxDepth = 4, fidele = true): Dict[] {
@@ -493,6 +494,11 @@ export function outlineMarkdown(texte: string, maxDepth = 4, fidele = true): Dic
   return racine;
 }
 
+/** What a blanked string or comment keeps of `c`: `c` itself when it ends a line (`\r`, `\n`), else a blank. */
+function blankOf(c: string | undefined): string {
+  return c === "\n" || c === "\r" ? c : " ";
+}
+
 /** `_strip_jsts_strings_comments` : chaînes et commentaires remplacés par des blancs (lignes et colonnes gardées). */
 export function sansChainesNiCommentaires(texte: string): string {
   const r: string[] = [];
@@ -501,7 +507,7 @@ export function sansChainesNiCommentaires(texte: string): string {
   while (i < n) {
     const c = texte[i] as string;
     if (c === "/" && texte[i + 1] === "/") {
-      while (i < n && texte[i] !== "\n") {
+      while (i < n && texte[i] !== "\n" && texte[i] !== "\r") {
         r.push(" ");
         i++;
       }
@@ -511,7 +517,7 @@ export function sansChainesNiCommentaires(texte: string): string {
       r.push("  ");
       i += 2;
       while (i < n - 1 && !(texte[i] === "*" && texte[i + 1] === "/")) {
-        r.push(texte[i] === "\n" ? "\n" : " ");
+        r.push(blankOf(texte[i]));
         i++;
       }
       if (i < n - 1) {
@@ -525,11 +531,11 @@ export function sansChainesNiCommentaires(texte: string): string {
       i++;
       while (i < n && texte[i] !== c) {
         if (texte[i] === "\\" && i + 1 < n) {
-          r.push(texte[i + 1] !== "\n" ? "  " : " \n");
+          r.push(` ${blankOf(texte[i + 1])}`);
           i += 2;
           continue;
         }
-        r.push(texte[i] === "\n" ? "\n" : " ");
+        r.push(blankOf(texte[i]));
         i++;
       }
       if (i < n) {

@@ -344,7 +344,7 @@ export function trouverReferences(texte: string, langage: string, nom: string, m
   if (langage === "javascript" || langage === "typescript")
     return parLigne(texte, sansChainesNiCommentaires(texte), nom, max);
   if (langage === "bash") {
-    const sansCommentaires = texte.replace(/(^|\s)#[^\n]*/gu, (tout: string, tete: string) => {
+    const sansCommentaires = texte.replace(/(^|\s)#[^\r\n]*/gu, (tout: string, tete: string) => {
       return tete + " ".repeat(tout.length - tete.length);
     });
     return parLigne(texte, sansChainesNiCommentaires(sansCommentaires), nom, max);

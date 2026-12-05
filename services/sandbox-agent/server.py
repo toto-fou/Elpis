@@ -337,6 +337,20 @@ def _est_texte(debut: bytes) -> bool:
     return autres / len(debut) < 0.30
 
 
+def _text_lines(f: Any) -> Iterator[bytes]:
+    """Lines of a binary file without their ends: a line ends at ``\\r\\n``,
+    ``\\r`` or ``\\n``, the editor convention the host's tools number lines with."""
+    for raw in f:
+        if raw.endswith(b"\n"):
+            raw = raw[:-2] if raw.endswith(b"\r\n") else raw[:-1]
+        elif raw.endswith(b"\r"):
+            raw = raw[:-1]
+        if b"\r" in raw:
+            yield from raw.split(b"\r")
+        else:
+            yield raw
+
+
 def _genre(mode: int) -> str:
     if stat.S_ISREG(mode):
         return "file"
@@ -932,15 +946,15 @@ class Agent:
              max_trouves: int, largeur: int = 260, fichiers_seuls: bool = False,
              delai_s: float = 600.0, chercheur: Optional["_Chercheur"] = None,
              contexte: int = 0, max_ligne: int = 20000) -> Iterator[Dict[str, Any]]:
-        """Lignes de ``chemins`` (fichiers ordinaires) qui contiennent
-        ``aiguille`` — ou où la regex de ``chercheur`` trouve, hors de ce processus — ;
-        découpe au seul ``\\n`` (comme ``grep -n``), ``col`` = début de la
-        première correspondance. ``contexte`` : ``text`` réduit à ``contexte``
-        caractères autour d'elle, positions ``match_start``/``match_end`` dans
-        ``text`` ; en expression régulière, une ligne de plus de ``max_ligne``
-        caractères est sautée. Fichiers trop gros ou binaires sautés et
-        comptés. ``fichiers_seuls`` : un ``{"file"}`` par fichier trouvé
-        (comme ``grep -l``). Au-delà de ``delai_s`` : arrêt, ``timed_out``."""
+        """Lines of ``chemins`` (regular files) that hold ``aiguille`` — or
+        where the regex of ``chercheur`` matches, outside this process; a line
+        ends at ``\\r\\n``, ``\\r`` or ``\\n`` (``_text_lines``), ``col`` = start
+        of the first match. ``contexte``: ``text`` cut to ``contexte``
+        characters around it, positions ``match_start``/``match_end`` in
+        ``text``; with a regular expression, a line of more than ``max_ligne``
+        characters is skipped. Files too large or binary are skipped and
+        counted. ``fichiers_seuls``: one ``{"file"}`` per file found (like
+        ``grep -l``). Past ``delai_s``: stop, ``timed_out``."""
         try:
             yield from self._grep(chemins, aiguille, casse, max_octets, max_trouves, largeur,
                                   fichiers_seuls, delai_s, chercheur, contexte, max_ligne)
@@ -958,11 +972,11 @@ class Agent:
         echeance = signe + delai_s
 
         def en_texte(f: Any) -> Iterator[Optional[Tuple[int, str, int, int]]]:
-            for i, brut in enumerate(f, 1):
+            for i, brut in enumerate(_text_lines(f), 1):
                 if (i & 255) == 0 and time.monotonic() > echeance:
                     yield None
                     return
-                ligne = brut.rstrip(b"\n").rstrip(b"\r").decode("utf-8", "replace")
+                ligne = brut.decode("utf-8", "replace")
                 debut = (ligne if casse else ligne.lower()).find(cherche)
                 if debut >= 0:
                     yield i, ligne, debut, debut + len(cherche)
@@ -970,9 +984,9 @@ class Agent:
         def en_regex(f: Any, c: "_Chercheur") -> Iterator[Optional[Tuple[int, str, int, int]]]:
             lot: Dict[int, str] = {}
             taille = 0
-            for i, brut in enumerate(itertools.chain(f, [None]), 1):
+            for i, brut in enumerate(itertools.chain(_text_lines(f), [None]), 1):
                 if brut is not None:
-                    ligne = brut.rstrip(b"\n").rstrip(b"\r").decode("utf-8", "replace")
+                    ligne = brut.decode("utf-8", "replace")
                     if len(ligne) <= max_ligne:
                         lot[i] = ligne
                         taille += len(ligne) + 16

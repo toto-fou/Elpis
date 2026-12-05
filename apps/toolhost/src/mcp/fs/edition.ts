@@ -9,7 +9,7 @@ import type { SessionCalcul } from "../../files/calcul-execution";
 import { ErreurCodec } from "./codecs";
 import type { Edit } from "./fs-arguments-schema";
 import { compilePattern, PatternError } from "./pattern";
-import { textLines, textLinesWithEnds } from "./lines";
+import { lineIndexAt, lineStarts, textLines, textLinesWithEnds } from "./lines";
 import { redactedCause } from "../../redacted-cause";
 import { ToolRefusal } from "../../tool-refusal";
 
@@ -27,9 +27,9 @@ export class ErreurEdition extends ToolRefusal {
 
 /** Occurrences (5 au plus) de positions `offs` : {line, text coupé à 80} et total. */
 function occurrencesDe(texte: string, offs: readonly number[]): Dict {
-  const lignes = texte.split("\n");
+  const lignes = textLines(texte);
   const occurrences = offs.slice(0, 5).map((o) => {
-    const ligne = compterNl(texte, o);
+    const ligne = lineIndexAt(texte, o);
     const t = lignes[ligne] ?? "";
     return { line: ligne + 1, text: t.length > 80 ? safeSlice(t, 0, 80) : t };
   });
@@ -244,12 +244,6 @@ function remplacerN(texte: string, ancien: string, nouveau: string, n: number): 
   return sortie + texte.slice(pos);
 }
 
-function compterNl(texte: string, fin: number): number {
-  let n = 0;
-  for (let i = texte.indexOf("\n"); i >= 0 && i < fin; i = texte.indexOf("\n", i + 1)) n++;
-  return n;
-}
-
 const BLANCS_PY = new RegExp(`${BLANC_PY}+`, "gu");
 
 function normCtx(s: string): string {
@@ -434,7 +428,7 @@ export async function resoudreAncre(
   if (occ === -1) occ = total;
   if (occ < 1 || occ > total) throw new ErreurEdition(`anchor: occurrence=${occ} out of range (1..${total})`);
   const pos = corr[2 * (occ - 1) + (o.pos === "before" ? 0 : 1)] as number;
-  return [compterNl(texte, pos) + 1, pos];
+  return [lineIndexAt(texte, pos) + 1, pos];
 }
 
 /** Actions addressed by line numbers, ordered bottom-up in a batch. */
@@ -576,7 +570,7 @@ export async function appliquerEdition(
       );
     if (offs.length > 1)
       throw new ErreurEdition(
-        `str_replace_ctx: still ambiguous — ${offs.length} matches at lines [${offs.map((o) => compterNl(ancien, o) + 1).join(", ")}]. Add more context lines to disambiguate.`,
+        `str_replace_ctx: still ambiguous — ${offs.length} matches at lines [${offs.map((o) => lineIndexAt(ancien, o) + 1).join(", ")}]. Add more context lines to disambiguate.`,
         occurrencesDe(ancien, offs),
       );
     const off = offs[0] as number;
@@ -586,7 +580,7 @@ export async function appliquerEdition(
         action: "str_replace_ctx",
         replacements: 1,
         match_offset: ancien.slice(0, off).length,
-        match_line: compterNl(ancien, off) + 1,
+        match_line: lineIndexAt(ancien, off) + 1,
       },
     ];
   }
@@ -680,14 +674,11 @@ export async function appliquerEdition(
     { str: ancreStr, re: ancreRe, pos: position, occurrence },
     fil,
   );
-  let pos = pos0;
-  if (position === "after" && !(pos > 0 && ancien[pos - 1] === "\n")) {
-    const nl = ancien.indexOf("\n", pos);
-    pos = nl >= 0 ? nl + 1 : ancien.length;
-  } else {
-    const prec = pos > 0 ? ancien.lastIndexOf("\n", pos - 1) : -1;
-    pos = prec >= 0 ? prec + 1 : 0;
-  }
+  const starts = lineStarts(ancien);
+  const pos =
+    position === "after" && !(pos0 > 0 && starts.includes(pos0))
+      ? (starts.find((d) => d > pos0) ?? ancien.length)
+      : (starts.findLast((d) => d <= pos0) ?? 0);
   if (!contenu.endsWith("\n")) contenu += "\n";
   return [
     ancien.slice(0, pos) + contenu + ancien.slice(pos),

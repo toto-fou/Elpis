@@ -4,12 +4,7 @@ import { copieDict, estDict } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { masquerArgv, masquerCommandeShell } from "@elpis/security";
 
-import { dig, estSecretMasque, MASQUE_SECRET, SECRETS_MASQUES, sameValue } from "./config";
-
-/** Sets the own key `key` of `d` (`__proto__` included) where it stands. */
-const setOwn = (d: Dict, key: string, value: unknown): void => {
-  Object.defineProperty(d, key, { value, writable: true, enumerable: true, configurable: true });
-};
+import { dig, estSecretMasque, MASQUE_SECRET, SECRETS_MASQUES, sameValue, setOwn } from "./config";
 
 /** Secret words: a key whose name holds one names a secret, unless its setting is one of `NOT_SECRET_SETTINGS`. */
 const NOMS_SECRETS =

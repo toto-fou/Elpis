@@ -72,7 +72,7 @@ import { invaliderAccesRag, purgerGroupeRag } from "../rag/acces";
 import { profilReseauDesReglages } from "../relay/identite";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
 import { utilisateur } from "../accounts/routes";
-import { boolParam, intParam, parseBody, parseParams, reponseJsonPy, textParam } from "@elpis/http";
+import { boolParam, intParam, parseBody, parseParams, textParam } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 import { piloteBac } from "./pilote-bac";
 import { brancherPurgeRevocations } from "../ops/purge-revocations";
@@ -626,13 +626,14 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
     return { ok: true, ...enregistre };
   }
 
-  async function clientsOauth(_req: FastifyRequest, rep: FastifyReply): Promise<FastifyReply> {
+  async function clientsOauth(_req: FastifyRequest, rep: FastifyReply): Promise<Dict> {
     const t = maintenant();
     const items = (await listClients(base, t)).map((it) => ({
       ...it,
       age_days: Math.floor((t - Number(it["created_at"])) / 86400),
     }));
-    return reponseJsonPy(rep, { items }, { "Cache-Control": "no-store" });
+    void rep.header("Cache-Control", "no-store");
+    return { items };
   }
 
   async function supprimerClientOauth(req: FastifyRequest): Promise<Dict> {

@@ -22,9 +22,11 @@ import {
   extractToolCalls,
   recoverToolCallsFromReasoning,
 } from "../../src/loop/analyse-appels";
+import type { AppelTexte } from "../../src/loop/analyse-appels";
 import { RunContext, RunRecord } from "../../src/loop/run";
 import type { ChampsRun, LoopDeps } from "../../src/loop/run";
 import { LiveText } from "../../src/loop/texte-direct";
+import { sanitizeMessageHistory } from "../../src/context/elagage";
 import { argumentPrincipal } from "../../src/executions/chronologie";
 import { corpsJsonSortant } from "../../src/llm/client-http";
 import { toAnthropicMessages } from "../../src/llm/providers/anthropic";
@@ -101,6 +103,21 @@ async function batch(
   return { received, lines, argsBytes, history: wm, refusals };
 }
 
+/** The arguments text of the call the round keeps in the history. */
+const keptArguments = (r: Awaited<ReturnType<typeof batch>>): unknown =>
+  ((r.history[0]?.["tool_calls"] as Dict[])[0]?.["function"] as Dict)["arguments"];
+/** The stream line of a call that keeps no arguments. */
+const emptyCallEvent = (id: string): string =>
+  `{"type":"tool_call","name":"echo","args":{},"call_id":"${id}"}\n`;
+/** The bodies of the next request built from a round's history: the messages an OpenAI-compatible engine gets, those an Anthropic engine gets. */
+const nextRequests = (history: Dict[]): string[] => {
+  const messages = [{ role: "user", content: "x" }, ...history];
+  return [
+    corpsJsonSortant(sanitizeMessageHistory(messages)).toString("utf8"),
+    corpsJsonSortant(toAnthropicMessages(messages, { withTools: true })[1]).toString("utf8"),
+  ];
+};
+
 describe("an integer beyond 2^53 in a call of the core loop", () => {
   // Changed (F4.2b): read as a bigint, written with its digits (it was the nearest double).
   it("native call: the tool gets a bigint, events and metrics write its digits, the history keeps the engine's text", async () => {
@@ -120,19 +137,37 @@ describe("an integer beyond 2^53 in a call of the core loop", () => {
     expect((r.history[0]?.["tool_calls"] as Dict[])[0]).toMatchObject({ function: { arguments: text } });
   });
 
-  // Changed (F4.2b): refused with a correction (it ran with Infinity); F4-C1: the correction in correct English, naming what holds the integer.
-  it("native call: an integer of 4,301 digits cannot be read exactly, the tool does not run", async () => {
-    const r = await batch((ctx, rec, wm) =>
-      openNativeRound(ctx, rec, wm, {
-        live: new LiveText(null),
-        msg: {},
-        toolCalls: [{ id: "c1", function: { name: "echo", arguments: `{"n": ${"9".repeat(4301)}}` } }],
-        iterClean: "",
-        iteration: 0,
-      }),
+  // Changed (F4.2b): refused with a correction (it ran with Infinity); F4-C1: the correction in correct English, naming what holds the integer; F4-C1b: kept without its arguments like a call nested too deep, so no later request carries the number (the history kept the engine's text).
+  it("native call: an integer of 4,301 digits cannot be read exactly, the tool does not run, no request carries it", async () => {
+    const huge = "9".repeat(4301);
+    const recovered = recoverToolCallsFromReasoning(
+      `<tool_call>{"name": "echo", "arguments": {"n": ${huge}}}</tool_call>`,
     );
-    expect(r.received).toEqual([]);
-    expect(r.refusals).toEqual([TOO_LONG]);
+    for (const toolCalls of [
+      [{ id: "c1", function: { name: "echo", arguments: `{"n": ${huge}}` } }],
+      recovered,
+    ]) {
+      const r = await batch((ctx, rec, wm) =>
+        openNativeRound(ctx, rec, wm, {
+          live: new LiveText(null),
+          msg: {},
+          toolCalls,
+          iterClean: "",
+          iteration: 0,
+        }),
+      );
+      const id = (toolCalls[0] as Dict)["id"] as string;
+      expect([r.received, r.refusals, keptArguments(r), r.lines[0]], id).toEqual([
+        [],
+        [TOO_LONG],
+        "{}",
+        emptyCallEvent(id),
+      ]);
+      expect(
+        nextRequests(r.history).filter((body) => body.includes("9".repeat(50))),
+        id,
+      ).toEqual([]);
+    }
   });
 
   // Changed (F4.2b): the tool gets a bigint (it was a raw JSON value).
@@ -154,17 +189,25 @@ describe("an integer beyond 2^53 in a call of the core loop", () => {
   });
 
   // Changed (F4.2b): refused with the same correction as the native channel (the tool got a raw JSON value); F4-C1: its new wording.
-  it("call written as text: an integer of 4,301 digits cannot be read exactly, the tool does not run", async () => {
-    const r = await batch((ctx, rec, wm) =>
-      openTextRound(ctx, rec, wm, {
-        rawText: "",
-        calls: [["echo", `{"n": ${"9".repeat(4301)}}`]],
-        finish: "stop",
-        iteration: 0,
-      }),
-    );
-    expect(r.received).toEqual([]);
-    expect(r.refusals).toEqual([TOO_LONG]);
+  it("call written as text: an integer of 4,301 digits cannot be read exactly, the tool does not run, no request carries it", async () => {
+    const huge = "9".repeat(4301);
+    const markup = `<tool_call>{"name": "echo", "arguments": {"n": ${huge}}}</tool_call>`;
+    const rounds: [string, AppelTexte[]][] = [
+      ["", [["echo", `{"n": ${huge}}`]]],
+      [markup, extractToolCalls(markup) ?? []],
+    ];
+    for (const [rawText, calls] of rounds) {
+      const r = await batch((ctx, rec, wm) =>
+        openTextRound(ctx, rec, wm, { rawText, calls, finish: "stop", iteration: 0 }),
+      );
+      expect([r.received, r.refusals, keptArguments(r), r.lines[0]], rawText.slice(0, 20)).toEqual([
+        [],
+        [TOO_LONG],
+        "{}",
+        emptyCallEvent("legacy_0_0"),
+      ]);
+      expect(nextRequests(r.history).filter((body) => body.includes("9".repeat(50)))).toEqual([]);
+    }
   });
 
   // Changed (F4.2c): refused with the native channel's correction, no warning (it was read plainly with a warning, and recovering it from the reasoning threw a RangeError); F4-C1: the correction says the nesting is too deep (it named a long integer or the nesting).
@@ -322,12 +365,6 @@ describe("arguments nested deeper than the loop runs (1,000 levels, the argument
     batch((ctx, rec, wm) =>
       openTextRound(ctx, rec, wm, { rawText: "", calls: [["echo", args]], finish: "stop", iteration: 0 }),
     );
-  /** The arguments text of the call the round keeps in the history. */
-  const keptArguments = (r: Awaited<ReturnType<typeof batch>>): unknown =>
-    ((r.history[0]?.["tool_calls"] as Dict[])[0]?.["function"] as Dict)["arguments"];
-  /** The stream line of a call that keeps no arguments. */
-  const emptyCallEvent = (id: string): string =>
-    `{"type":"tool_call","name":"echo","args":{},"call_id":"${id}"}\n`;
 
   it("native call: 1,000 levels run; 1,001 are refused naming the argument, the history and the events keep no arguments", async () => {
     const ok = await native(nestedArgs(999));

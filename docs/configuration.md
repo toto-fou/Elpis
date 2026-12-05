@@ -12,7 +12,6 @@
 - [Production mode (systemd)](configuration/production-mode.md)
 - [Configuration](configuration/config-file.md)
 - [Subagents: publication and thinking](configuration/subagents.md)
-- [RAG (`rag`)](configuration/rag.md)
 - [Declared inference engine and cloud providers](configuration/llm-engine.md)
 - [Environment variables](configuration/environment-variables.md)
 - [Controlled browser](configuration/browser.md)

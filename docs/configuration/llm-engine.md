@@ -111,9 +111,6 @@ python -m sglang.launch_server --model-path Qwen/Qwen3-8B --host 0.0.0.0 --port 
 - **API key**: vLLM's `--api-key` protects only `/v1/*` (`/tokenize`,
   `/metrics`, `/version` stay open); SGLang's protects everything except
   `/health`, `/ready` and `/metrics`. Keep these servers on a closed network.
-- **Port**: on Elpis's machine, port 8000 is the RAG extractor's;
-  launch vLLM elsewhere or on another port (`--port`). The wizard and
-  `configure` flag this.
 
 The installer (`./install.sh`, `./elpis configure`) offers these four types,
 with the default key and port of each; its final note and `./elpis doctor`

@@ -1,7 +1,6 @@
 # HTTPS via Caddy (LAN, no domain, "actionless" on the client side)
 
-Elpis is served over plain HTTP directly by the core (`:8001` main, `:8002` admin;
-the RAG extractor, `:8000`, listens on localhost only). This folder provides the TLS front end: a local Caddy under
+Elpis is served over plain HTTP directly by the core (`:8001` main, `:8002` admin). This folder provides the TLS front end: a local Caddy under
 systemd plus a **stable** local PKI generated on the server. No domain,
 no Let's Encrypt, and **nothing to install on client machines**.
 
@@ -205,9 +204,5 @@ Debian anyway; for a complete bundle, run `sudo apt-get update` and try again.
     (the `BIND` env takes priority over the toggle);
   - or edit `config.json` (repository root) → `security.https.enabled: false`
     (+ `security.session.https_only: false`) and restart the app.
-- **The RAG extractor (`:8000`) has no Caddy site**: only the core
-  calls it, on `127.0.0.1` whatever the toggle says (`RAG_HOST` for a
-  core on another machine). An upgraded installation keeps the old
-  `:8444` site until `sudo deploy/caddy/install_caddy.sh`.
 - **Cookies**: HTTP→HTTPS keeps the session; HTTPS→HTTP forces a
   new login (the `Secure` cookie is no longer sent in clear). Expected.

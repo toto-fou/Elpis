@@ -4,8 +4,7 @@
 sudo ./elpis service install    # or: service remove ; ./elpis service print to see the units
 ```
 
-- One unit per service (`elpis-qdrant`, `elpis-rag`, `elpis-toolhost`,
-  `elpis-main`, `elpis-admin`), grouped under
+- One unit per service (`elpis-toolhost`, `elpis-main`, `elpis-admin`), grouped under
   `elpis.target`, started at boot, restarted on failure, logs in
   journald under the tag `elpis-<service>` (`./elpis logs main -f`).
   Rerun `sudo ./elpis service install` after an update that changes the units
@@ -26,8 +25,8 @@ sudo ./elpis service install    # or: service remove ; ./elpis service print to 
   `/etc/elpis/credentials/` and handed by systemd to the units that use them; the units set the
   `…_PATH` and `…_FILE` variables below to them ([operations.md](../operations/platform-keys.md#platform-keys)).
   Their values in `config.json` are then ignored, and the console refuses to set or change
-  `app.session_secret`, `app.encryption_key`, `rag.service_token`, `rag.qdrant_api_key` and
-  `agent_memory.qdrant_api_key` (managed by the installation) in every mode.
+  `app.session_secret`, `app.encryption_key` and `agent_memory.qdrant_api_key` (managed by the installation) in
+  every mode.
 - `elpis.target` also pulls in Caddy when HTTPS is active, and the local
   voice services (`elpis-whisper`, `elpis-tts`) when they are installed.
 - `.env` is read by each unit (`EnvironmentFile`); it overrides the

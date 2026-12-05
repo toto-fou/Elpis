@@ -8,7 +8,7 @@ releases ship without it.
 | `apps/*/test/`, `packages/*/test/`, `tools/test/` | Vitest, one Node project per workspace, named after its folder (`core`, `toolhost`, `common`, …, `tools`)               |
 | `apps/frontend/test/`                                  | Vitest, project `web` (happy-dom), `apps/frontend/vitest.config.mts`                                                         |
 | `services/browser/test/`                           | `node --test` (TypeScript run by Node's type stripping)                                                                 |
-| `tests/`                                          | pytest (`pytest.ini`): deployment scripts, sandbox and desktop agents, Office worker, RAG app, legacy frontend JS units |
+| `tests/`                                          | pytest (`pytest.ini`): deployment scripts, sandbox and desktop agents, Office worker, legacy frontend JS units |
 | `tests/goldens/`                                  | stream goldens and frozen-vector notes read by the tests                                                                 |
 | `tests/perf/`, `tests/frontend/*-verify.mjs`      | benchmarks and Playwright harnesses, run by hand                                                                        |
 | `tests/frontend/clips/`                           | scenarios that record the clips of the user guide, run by hand ([Help clips](#help-clips))                              |

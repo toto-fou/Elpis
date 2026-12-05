@@ -12,7 +12,7 @@ git archive --format=tar.gz -o elpis-<version>.tar.gz <tag>
 ```
 
 `make_release.sh` writes `dist/elpis-offline-<version>-<arch>.tar`: Python
-wheels, Qdrant, sandbox image, browser (npm dependencies, the Chromium
+wheels, sandbox image, browser (npm dependencies, the Chromium
 headless shell and ffmpeg, about 120 MB; without the OS packages, which
 `install.sh` takes through apt from the LAN mirror, Caddy included), and for
 the core:
@@ -24,8 +24,7 @@ the core:
   files) is pinned too: another runtime is refused at installation and
   reported by `./elpis doctor`;
 - `core/`: the bundle built with this same Node for this architecture
-  (`main.mjs`, `exploitation.mjs`, the RAG chunking thread
-  `decoupage-fil.mjs`, the image thread `pixels.mjs` and its
+  (`main.mjs`, `exploitation.mjs`, the image thread `pixels.mjs` and its
   libwebp WebAssembly codecs in `webp/`), then started once on a temporary
   database (native module loaded, `/api/health`, clean shutdown) before
   entering the package.
@@ -102,13 +101,13 @@ and a value set in `.env` applies to all.
 ## Certificate authorities (internal PKI)
 
 `./elpis` starts the core with `--use-system-ca`: its outgoing HTTPS calls
-(MCP client, RAG, relays) recognize Node.js's embedded store and the system's,
+(MCP client, relays) recognize Node.js's embedded store and the system's,
 read the way OpenSSL does: the `SSL_CERT_FILE` file (by default
 `/etc/ssl/cert.pem`) and the `SSL_CERT_DIR` folder (just one; by default
 `/etc/ssl/certs`). The inference engine client takes `SSL_CERT_FILE` alone,
 otherwise `SSL_CERT_DIR` (hashed names; an `a:b` list is still read, but
 reported in the log), otherwise this same default store. On the Python side,
-the default `httpx` client (inference, RAG) takes `SSL_CERT_FILE`, otherwise
+the default `httpx` client (inference) takes `SSL_CERT_FILE`, otherwise
 `SSL_CERT_DIR`, otherwise certifi; clients that build their own TLS context
 (images, Git relays) start from the system store, which `SSL_CERT_FILE` also
 replaces. Both variables come from `.env`, read by `./elpis` and by the

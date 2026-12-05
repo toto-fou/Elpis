@@ -28,23 +28,19 @@ import {
   lireFraicheurs,
 } from "@elpis/auth";
 import type { ClientOAuth, DependancesAuth, DependancesOAuth, PolitiqueOAuth } from "@elpis/auth";
+import { HttpError, urlsplit, warnThrottled, bestEffort, trimEndChars } from "@elpis/common";
 import {
   decoderUtf8Py,
   ErreurJsonPy,
   ErreurLecturePy,
-  HttpError,
   intPy,
   pyJsonLoads,
   pyJsonLoadsOctets,
   quotePy,
   strPy,
   texteJsonPy,
-  urlsplit,
   veritePy,
-  warnThrottled,
-  bestEffort,
-  trimEndChars,
-} from "@elpis/common";
+} from "@elpis/common/legacy";
 import { httpsEnabled, httpsPorts } from "@elpis/config";
 import { isFamilyName } from "@elpis/mcp";
 import type { Dict } from "@elpis/common";
@@ -62,8 +58,8 @@ import {
   desechapper,
   entete,
   installerCorpsBorne,
-  reponseJsonPy,
 } from "@elpis/http";
+import { reponseJsonPy } from "@elpis/http/legacy";
 import { memoKey } from "../../core-module";
 import type { CoreContext, CoreModule } from "../../core-module";
 

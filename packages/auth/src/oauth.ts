@@ -6,20 +6,25 @@ import { request } from "node:https";
 
 import {
   adresseIpOuNul,
+  estDict,
+  estGlobaleIp,
+  hostname,
+  ipv4Mappee,
+  port,
+  texteIp,
+  urlsplit,
+  bestEffort,
+} from "@elpis/common";
+import {
   encoderUtf8Py,
   entierOuNulPy,
   ErreurLecturePy,
   ErreurPython,
-  estDict,
-  estGlobaleIp,
   getOu,
-  hostname,
-  ipv4Mappee,
   iterExige,
   longueurPy,
   lowerPy,
   nomTypePy,
-  port,
   prefixePy,
   pyJsonDumps,
   pyJsonLoads,
@@ -28,12 +33,9 @@ import {
   splitPy,
   strPy,
   stripPy,
-  texteIp,
-  urlsplit,
   veritePy,
   versFlottantPy,
-  bestEffort,
-} from "@elpis/common";
+} from "@elpis/common/legacy";
 import type { Dict, UrlDecoupee } from "@elpis/common";
 import type { Base, Executeur } from "@elpis/db";
 import { blockRemoteUrlReason, egauxEnTempsConstant } from "@elpis/security";

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-/** packages/common/src/python.ts — int(), float(), bool(), str(), repr(), strip(), max() et min() de Python sur des valeurs JSON. */
-import { floatLiteral } from "./canonical-json";
+/** packages/common/src/legacy/python.ts — int(), float(), bool(), str(), repr(), strip(), max() et min() de Python sur des valeurs JSON. */
+import { floatLiteral } from "../canonical-json";
 import { FlottantPy, pyJsonDumps } from "./json";
 import { clesOrdonnees } from "./ordre";
 
@@ -18,7 +18,7 @@ export class ErreurPython extends Error {
 }
 
 /** `str.isspace()` (Unicode 15) : U+001C à U+001F et U+0085 compris, U+FEFF exclu. */
-export function estBlancPy(code: number): boolean {
+function estBlancPy(code: number): boolean {
   return (
     (code >= 0x09 && code <= 0x0d) ||
     (code >= 0x1c && code <= 0x20) ||
@@ -164,10 +164,6 @@ function debutDePlage(table: Plages, code: number): number | null {
   return null;
 }
 
-function dans(table: Plages, code: number): boolean {
-  return debutDePlage(table, code) !== null;
-}
-
 /** `str.isdecimal()` d'Unicode 15.1 (Python 3.13), généré par unicodedata : seuls chiffres de `int()` et `float()`. */
 const DECIMAUX_15 = plages(
   "30-39 660-669 6f0-6f9 7c0-7c9 966-96f 9e6-9ef a66-a6f ae6-aef b66-b6f be6-bef c66-c6f ce6-cef d66-d6f " +
@@ -178,57 +174,6 @@ const DECIMAUX_15 = plages(
     "11c50-11c59 11d50-11d59 11da0-11da9 11f50-11f59 16a60-16a69 16ac0-16ac9 16b50-16b59 1d7ce-1d7ff " +
     "1e140-1e149 1e2f0-1e2f9 1e4f0-1e4f9 1e950-1e959 1fbf0-1fbf9",
 );
-
-/** Chiffres non décimaux de `str.isdigit()` d'Unicode 15.1 (exposants, cerclés…). */
-const AUTRES_CHIFFRES_15 = plages(
-  "b2-b3 b9 1369-1371 19da 2070 2074-2079 2080-2089 2460-2468 2474-247c 2488-2490 24ea 24f5-24fd 24ff " +
-    "2776-277e 2780-2788 278a-2792 10a40-10a43 10e60-10e68 11052-1105a 1f100-1f10a",
-);
-
-/** Majuscules dont la minuscule est postérieure à Unicode 15.1 : `str.lower()` de Python 3.13 les laisse telles quelles. */
-const CASSES_POSTERIEURES_15 = plages("1c89 a7cb-a7cc a7ce a7d2 a7d4 a7da a7dc 10d50-10d65 16ea0-16eb8");
-
-/** `str.isdigit()` de Python 3.13, indépendant de la version d'Unicode de Node. */
-export function estChiffresPy(s: string): boolean {
-  if (s === "") return false;
-  for (const c of s) {
-    const code = c.codePointAt(0) ?? 0;
-    if (!dans(DECIMAUX_15, code) && !dans(AUTRES_CHIFFRES_15, code)) return false;
-  }
-  return true;
-}
-
-/** `str.lower()` de Python 3.13 : `toLowerCase()` sauf les casses ajoutées à Unicode depuis la 15.1. */
-export function lowerPy(s: string): string {
-  let sortie = "";
-  let debut = 0;
-  let i = 0;
-  for (const c of s) {
-    if (dans(CASSES_POSTERIEURES_15, c.codePointAt(0) ?? 0)) {
-      sortie += s.slice(debut, i).toLowerCase() + c;
-      debut = i + c.length;
-    }
-    i += c.length;
-  }
-  return sortie + s.slice(debut).toLowerCase();
-}
-
-/** `isinstance(v, int)` : booléen, entier JS ou bigint ; un `FlottantPy` est un float. */
-export function estEntierPy(v: unknown): boolean {
-  return typeof v === "boolean" || typeof v === "bigint" || (typeof v === "number" && Number.isInteger(v));
-}
-
-/** `v not in (None, "", [], {})` en égalité de valeur Python : 0 et False restent non vides. */
-export function nonVidePy(v: unknown): boolean {
-  if (v === null || v === undefined || v === "") return false;
-  if (Array.isArray(v)) return v.length > 0;
-  if (v instanceof Map) return v.size > 0;
-  if (typeof v === "object" && !(v instanceof FlottantPy)) {
-    const proto: unknown = Object.getPrototypeOf(v);
-    if (proto === Object.prototype || proto === null) return Object.keys(v).length > 0;
-  }
-  return true;
-}
 
 /** Vérité de Python : `None`, `False`, 0, `""`, `[]` et `{}` sont faux ; NaN est vrai. */
 export function veritePy(v: unknown): boolean {
@@ -411,10 +356,6 @@ export function texteUtf8(octets: Uint8Array): string | undefined {
   }
 }
 
-export function estErreurPython(e: unknown, ...types: TypeErreurPython[]): e is ErreurPython {
-  return e instanceof ErreurPython && types.includes(e.type);
-}
-
 /** `str.encode("utf-8")` : une demi-paire isolée lève (UnicodeEncodeError) au lieu de devenir U+FFFD. */
 export function encoderUtf8Py(s: string): Buffer {
   if (!s.isWellFormed()) {
@@ -432,3 +373,6 @@ export function entierOuNulPy(v: unknown): number | null {
     throw e;
   }
 }
+
+/** Python's `str.lower()` is Unicode 15.1's lower case: the frozen zones' name for it. */
+export { lowerUnicode15 as lowerPy } from "../unicode";

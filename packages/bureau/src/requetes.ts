@@ -8,21 +8,16 @@ import type { SecureContext } from "node:tls";
 import { Agent, request } from "undici";
 import type { Dispatcher } from "undici";
 
+import { CancelledError, hostname, port, urljoin, urlparse, urlunparse } from "@elpis/common";
 import {
   BLANC_PY,
-  CancelledError,
   chargerJsonPy,
-  hostname,
   lstripPy,
-  port,
   pyJsonDumps,
   quotePy,
   reprPy,
   rstripPy,
-  urljoin,
-  urlparse,
-  urlunparse,
-} from "@elpis/common";
+} from "@elpis/common/legacy";
 import { autoritesTls } from "@elpis/http";
 
 import { agentUtilisateur } from "./ports";

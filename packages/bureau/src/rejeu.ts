@@ -2,14 +2,10 @@
 /** packages/bureau/src/rejeu.ts — rejeu déterministe d'un scénario bureau : ré-ancrage a11y, auto-réparation vision bornée, attentes intelligentes, arrêt coopératif. */
 import { AsyncLocalStorage } from "node:async_hooks";
 
+import { estDict } from "@elpis/common";
 import {
   BLANC_PY,
-  chercherRe,
-  compilerPy,
-  echapperPy,
   ErreurPython,
-  ErreurRe,
-  estDict,
   exigerDict,
   floatPy,
   intPy,
@@ -20,11 +16,11 @@ import {
   ouPy as ou,
   poserCle,
   prefixePy,
-  RegexNonGeree,
   stripPy,
   strPy,
   veritePy,
-} from "@elpis/common";
+} from "@elpis/common/legacy";
+import { chercherRe, compilerPy, echapperPy, ErreurRe, RegexNonGeree } from "./regex-py";
 import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
 import { journal } from "@elpis/http";

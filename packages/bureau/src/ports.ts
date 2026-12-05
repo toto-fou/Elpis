@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** packages/bureau/src/ports.ts — dépendances du bureau fournies par l'application : primitives de l'agent (desktop_tools), mémoire des ancres, images, erreur d'outil, agent HTTP. */
-import type { Dict, MotifPy } from "@elpis/common";
+import type { Dict } from "@elpis/common";
+import type { MotifPy } from "./regex-py";
 
 /** Ancre épinglée pour une requête (`lookup_action_anchor`). */
 export type AncreEpinglee = { auto_id?: unknown; role?: unknown; center?: unknown };

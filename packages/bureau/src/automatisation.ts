@@ -21,7 +21,7 @@ import {
   texteOu,
   veritePy,
   versFlottantPy,
-} from "@elpis/common";
+} from "@elpis/common/legacy";
 import type { Dict } from "@elpis/common";
 
 import { agentReq, ok, resolveTargetStrict, unknownTargetErr } from "./agent";

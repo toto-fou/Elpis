@@ -5,10 +5,8 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { deflateRaw } from "node:zlib";
 
+import { dateHeureLocale, ecrireZip } from "@elpis/common";
 import {
-  compilerRe,
-  dateHeureLocale,
-  ecrireZip,
   encoderUtf8Py,
   lowerPy,
   rstripPy,
@@ -16,7 +14,8 @@ import {
   splitPy,
   stripPy,
   texteOu,
-} from "@elpis/common";
+} from "@elpis/common/legacy";
+import { compilerRe } from "./regex-py";
 
 import { b64decodeStrict } from "./image";
 import type { DateHeureZip, EntreeZipEcrite } from "@elpis/common";

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT
-/** packages/common/src/json-lecture.ts — `json.loads` de Python : un point d'entrée, trois modes (valeurs, corps, natif). */
+/** packages/common/src/legacy/json-lecture.ts — `json.loads` de Python : un point d'entrée, trois modes (valeurs, corps, natif). */
+import { estCleEntiere } from "../ordre";
 import { objetNu, poserCle } from "./dict";
 import { FlottantPy, versFlottantPy } from "./json";
-import { estCleEntiere, noterOrdreDesCles } from "./ordre";
+import { noterOrdreDesCles } from "./ordre";
 import { texteUtf8 } from "./python";
 
 const LIGNE_OU_PAIRE = /\n|[\ud800-\udbff][\udc00-\udfff]/g;

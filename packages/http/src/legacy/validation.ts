@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
-/** packages/http/src/validation.ts — entrées typées d'une route (chemin, requête, corps) validées ensemble comme FastAPI 0.136. */
+/** packages/http/src/legacy/validation.ts — entrées typées d'une route (chemin, requête, corps) validées ensemble comme FastAPI 0.136. */
 import type { FastifyRequest } from "fastify";
 
+import { analyserRequete } from "../url";
 import { lireCorps } from "./corps";
 import { erreurValidation, horsBornes, validerPy } from "./pydantic";
 import type { Champs, ErreurPy, SchemaPy, SortieChamps } from "./pydantic";
-import { analyserRequete } from "./url";
 
 const requetesAnalysees = new WeakMap<FastifyRequest, [string, string][]>();
 

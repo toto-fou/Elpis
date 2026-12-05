@@ -7,6 +7,7 @@ import { runInNewContext } from "node:vm";
 
 import {
   adresseIpOuNul,
+  bigintsAsRawJson,
   delaiMinuterie,
   dormirMs,
   estDict,
@@ -553,7 +554,10 @@ abstract class ClientMcpReseau implements ClientMcp {
     const client = this.exiger();
     const jeton = this.routeur.register(logCallToken(options.meta), nom, options.onLog ?? null);
     try {
-      const params: { name: string; arguments: Dict; _meta?: Dict } = { name: nom, arguments: args };
+      const params: { name: string; arguments: Dict; _meta?: Dict } = {
+        name: nom,
+        arguments: this.argumentsEnvoyes(args),
+      };
       if (options.meta && Object.keys(options.meta).length > 0) params._meta = { ...options.meta };
       const progression = options.onProgress;
       const resultat = await course(
@@ -577,6 +581,11 @@ abstract class ClientMcpReseau implements ClientMcp {
     } finally {
       this.routeur.unregister(jeton);
     }
+  }
+
+  /** Arguments as the transport sends them: its `JSON.stringify` writes an integer beyond 2^53 with its digits. */
+  protected argumentsEnvoyes(args: Dict): Dict {
+    return bigintsAsRawJson(args);
   }
 
   /** `_validate_tool_result` du SDK Python : contenu structuré exigé, validé par le brouillon de `$schema` ; schéma hors bornes, non compilable ou trop lent : outil servi sans validation. */
@@ -671,6 +680,11 @@ export class ClientMcpEnProcessus extends ClientMcpReseau {
     const t = transportEnProcessus(this.cfg);
     if (t === null) throw new TransportNonPrisEnCharge("serveur MCP en processus absent");
     return t;
+  }
+
+  /** Handed over as they are: the tools' schemas read an integer beyond 2^53 as a `bigint`. */
+  protected override argumentsEnvoyes(args: Dict): Dict {
+    return args;
   }
 }
 

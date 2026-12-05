@@ -420,8 +420,11 @@ describe("client de rappel", () => {
       ok: false,
       error: "job_not_found",
     });
-    expect(await c.evenementsJobs(compte, [{ seq: 4, n: 2n }], 4)).toMatchObject({ acked_seq: 4 });
-    expect(JSON.parse(c0.appels[2]?.corps ?? "{}")).toEqual({ events: [{ seq: 4, n: 2 }], last_seq: 4 });
+    // Changed (F4.2b): a bigint is sent with its digits (it was sent as the nearest double).
+    expect(await c.evenementsJobs(compte, [{ seq: 4, n: 12345678901234567890n }], 4)).toMatchObject({
+      acked_seq: 4,
+    });
+    expect(c0.appels[2]?.corps).toBe('{"events":[{"seq":4,"n":12345678901234567890}],"last_seq":4}');
     expect(verify(c0.appels[0]?.identite, SVC)).toMatchObject({ user_id: 7, username: "bob" });
     expect(await c.jobsDuCompte(compte, "c")).toBeNull();
     const c1 = await core({ "/api/internal/jobs": [200, '{"jobs":[],"active_jobs":0,"max_jobs":3}'] });

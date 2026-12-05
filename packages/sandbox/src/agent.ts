@@ -140,5 +140,6 @@ export const PANNES_AGENT: readonly string[] = [
   "container_down",
   "transport",
   "bad_response",
+  "agent_outdated",
   "timeout",
 ];

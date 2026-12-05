@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/loop/requetes-cache.test.ts — boucle réelle : le tour enregistre ses requêtes dont le moteur rapporte le cache (cached_tokens, timings.cache_n) et celles servies en partie par lui. */
+/** apps/core/test/loop/requetes-cache.test.ts — boucle réelle : le tour enregistre ses requêtes dont le moteur rapporte le cache (cached_tokens, timings.cache_n) et celles servies en partie par lui ; l'historique renvoyé garde ses octets d'une requête à l'autre. */
 import "../moteur-environnement";
 
 import { pyJsonDumps } from "@elpis/common";
@@ -13,6 +13,7 @@ import {
   installerProfilReseau,
   installerPromptsCapacites,
 } from "../../src/context/ports";
+import { corpsJsonSortant } from "../../src/llm/client-http";
 import { EngineRef, useEngine } from "../../src/llm/moteurs";
 import { oublierSondes } from "../../src/llm/sonde-moteur";
 import type { OutilIntegre } from "../../src/tools/catalogue";
@@ -100,13 +101,18 @@ const zetaShell: OutilIntegre = {
       parameters: { type: "object", properties: { command: { type: "string" } } },
     },
   },
-  handler: async () => pyJsonDumps({ ok: true }),
+  handler: async (a) => {
+    argumentsRecus.push(a);
+    return pyJsonDumps({ ok: true });
+  },
 };
 
 let recus: UsageTour[] = [];
+const argumentsRecus: Dict[] = [];
 
 beforeEach(() => {
   recus = [];
+  argumentsRecus.length = 0;
   oublierSondes();
   let i = 0;
   installerTokenHex((n) =>
@@ -183,5 +189,60 @@ describe("requêtes du tour", () => {
   it("moteur qui ne rapporte pas le cache (vLLM sans l'option) : aucune requête mesurée, pas de faux 0 %", async () => {
     await tour([repond(APPEL, 1000, null), repond("Fait.", 1100, null)]);
     expect([recus[0]?.cacheReportedCalls, recus[0]?.cacheHitCalls]).toEqual([0, 0]);
+  });
+});
+
+describe("an integer beyond 2^53 in a call: the history sent back keeps its bytes (prompt cache)", () => {
+  const LONG = "12345678901234567890";
+  /** Native call: the engine's arguments text, as it streamed it. */
+  const nativeCall = (texte: string): string[] => [
+    data({
+      choices: [
+        {
+          delta: {
+            tool_calls: [
+              { index: 0, id: "t1", type: "function", function: { name: "zeta_shell", arguments: texte } },
+            ],
+          },
+        },
+      ],
+    }),
+    data({
+      choices: [{ delta: {}, finish_reason: "tool_calls" }],
+      usage: { prompt_tokens: 10, completion_tokens: 1 },
+    }),
+    "data: [DONE]",
+  ];
+  /** Bytes of the messages of each request after the first, up to the first tool result, and that call's arguments text. */
+  function sentBack(): { prefixes: string[]; args: unknown[] } {
+    const payloads = (etat.client as FauxClient).payloads.slice(1) as Dict[];
+    const prefixes: string[] = [];
+    const args: unknown[] = [];
+    for (const p of payloads) {
+      const messages = p["messages"] as Dict[];
+      const fin = messages.findIndex((m) => m["role"] === "tool");
+      prefixes.push(corpsJsonSortant(messages.slice(0, fin + 1)).toString("utf8"));
+      const appel = (messages[fin - 1]?.["tool_calls"] as Dict[])[0]?.["function"] as Dict;
+      args.push(appel["arguments"]);
+    }
+    return { prefixes, args };
+  }
+
+  it("native call: the tool gets a bigint, each request gives back the engine's text, byte for byte", async () => {
+    const texte = `{"command": "ls", "n": ${LONG}}`;
+    await tour([nativeCall(texte), nativeCall('{"command": "pwd"}'), repond("Fait.", 30, null)]);
+    expect(argumentsRecus.map((a) => a["n"])).toEqual([BigInt(LONG), undefined]);
+    const { prefixes, args } = sentBack();
+    expect(args).toEqual([texte, texte]);
+    expect(prefixes[0]).toBe(prefixes[1]);
+  });
+
+  it("call written as text: the tool gets a bigint, each request gives back the same digits", async () => {
+    const appel = `{"name": "zeta_shell", "arguments": {"command": "ls", "n": ${LONG}}}`;
+    await tour([repond(appel, 10, null), repond(APPEL, 20, null), repond("Fait.", 30, null)]);
+    expect(argumentsRecus.map((a) => a["n"])).toEqual([BigInt(LONG), undefined]);
+    const { prefixes, args } = sentBack();
+    expect(args).toEqual([`{"command":"ls","n":${LONG}}`, `{"command":"ls","n":${LONG}}`]);
+    expect(prefixes[0]).toBe(prefixes[1]);
   });
 });

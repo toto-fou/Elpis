@@ -17,7 +17,7 @@ import {
 import { copyFile, open, unlink } from "node:fs/promises";
 import path from "node:path";
 
-import { estErreurAgent } from "@elpis/sandbox";
+import { BAC_A_RELANCER, estErreurAgent } from "@elpis/sandbox";
 import { estDict, journalDe, Utf8EncodeError, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
@@ -193,6 +193,7 @@ export function refusAgent(e: { code: string }): ErreurOffice {
     );
   if (e.code === "bad_response")
     return new ErreurOffice("unavailable", 502, "Réponse invalide de l'environnement sandbox");
+  if (e.code === "agent_outdated") return new ErreurOffice("unavailable", 503, BAC_A_RELANCER);
   if (e.code === "changed")
     return new ErreurOffice("changed", 409, "Fichier en cours de modification, réessayez");
   return new ErreurOffice("not_found", 404, "Fichier introuvable");

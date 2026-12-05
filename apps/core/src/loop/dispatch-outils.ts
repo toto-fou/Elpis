@@ -12,9 +12,12 @@ import {
   estDict,
   estErreurAnnulation,
   formatGabarit,
+  parseJsonExactInts,
+  parseJsonLongInts,
   parseStoredJson,
   poserCle,
   safeSlice,
+  stringifyExactInts,
   trimChars,
 } from "@elpis/common";
 import type { ConfigMcp } from "@elpis/mcp";
@@ -724,11 +727,11 @@ export const TEXTE: ChannelSpec = Object.freeze({
     "approach.",
 });
 
-/** A value as text: text as written, nothing for `undefined`, any other JSON value as compact JSON text. */
+/** A value as text: text as written, nothing for `undefined`, any other JSON value as compact JSON text (a long integer as its digits). */
 export function textOrJson(v: unknown): string {
   if (typeof v === "string") return v;
   if (v === undefined) return "";
-  return JSON.stringify(v);
+  return stringifyExactInts(v);
 }
 
 /** Arguments sans `_username`/`_chat_id` (l'identité voyage dans le `_meta`), ordre des clés gardé. */
@@ -739,10 +742,26 @@ function sansIdentite(args: Dict): Dict {
   return sortie;
 }
 
-/** The native channel's arguments decoded by `JSON.parse` (no text means none); text that is not JSON throws a SyntaxError. */
+/** The native channel's arguments decoded as JSON, an integer beyond 2^53 as a `bigint` (no text means none); text that is not JSON throws a SyntaxError, an integer that cannot be read exactly a RangeError. */
 function argumentsNatifs(brut: string | null): unknown {
-  return JSON.parse(brut === null || brut === "" ? "{}" : brut) as unknown;
+  return parseJsonLongInts(brut === null || brut === "" ? "{}" : brut);
 }
+
+/** The arguments the text-call parser read, each integer beyond 2^53 as a `bigint` as on the native channel (the parser gives raw JSON values until it reads them so itself); a RangeError past 4,300 digits. */
+function rawJsonAsBigints(v: unknown): unknown {
+  const isRaw = Reflect.get(JSON, "isRawJSON") as (x: unknown) => boolean;
+  const convert = (x: unknown): unknown => {
+    if (isRaw(x)) return parseJsonExactInts(String(Reflect.get(x as object, "rawJSON")));
+    if (Array.isArray(x)) return x.map(convert);
+    return estDict(x) ? Object.fromEntries(Object.entries(x).map(([k, y]) => [k, convert(y)])) : x;
+  };
+  return convert(v);
+}
+
+/** The refusal of arguments holding an integer that cannot be read exactly (more than 4,300 digits, or nested too deeply). */
+const LONG_INTEGER_UNREADABLE =
+  "holds an integer of more than 4,300 digits, or nested too deeply to be read exactly — tool NOT executed; " +
+  "resend it with shorter numbers or less nesting";
 
 const ANY_OBJECT = z.looseObject({});
 
@@ -801,11 +820,13 @@ export async function openNativeRound(
     try {
       args = estDict(brut) ? brut : argumentsNatifs(brut);
     } catch (e) {
-      if (!(e instanceof SyntaxError)) throw e;
+      if (!(e instanceof SyntaxError || e instanceof RangeError)) throw e;
       args = {};
       argsError =
-        `invalid JSON arguments for '${toolName}': ${jsonFailure(e)} — tool NOT executed; resend a valid JSON object ` +
-        "(double quotes, no trailing comma)";
+        e instanceof RangeError
+          ? `the JSON arguments for '${toolName}' ${LONG_INTEGER_UNREADABLE}`
+          : `invalid JSON arguments for '${toolName}': ${jsonFailure(e)} — tool NOT executed; resend a valid JSON object ` +
+            "(double quotes, no trailing comma)";
     }
     if (!estDict(args)) {
       argsError = notAnObject(toolName, args);
@@ -992,9 +1013,20 @@ export function openTextRound(
         args = { value: brut };
       }
     }
-    const callArgs = Analyse.isCallObject(args) ? args : null;
-    const argsError =
-      callArgs !== null || args === undefined ? null : notAnObject(toolName, Analyse.plainCallValue(args));
+    let unreadable = false;
+    try {
+      args = rawJsonAsBigints(args);
+    } catch (e) {
+      if (!(e instanceof RangeError)) throw e;
+      args = {};
+      unreadable = true;
+    }
+    const callArgs = estDict(args) ? args : null;
+    const argsError = unreadable
+      ? `the JSON arguments for '${toolName}' ${LONG_INTEGER_UNREADABLE}`
+      : callArgs !== null || args === undefined
+        ? null
+        : notAnObject(toolName, args);
     prepared.push({
       call_id: callId,
       tool_name: toolName,
@@ -1020,7 +1052,7 @@ export function openTextRound(
     tool_calls: prepared.map((p) => ({
       id: p.call_id,
       type: "function",
-      function: { name: p.tool_name, arguments: JSON.stringify(p.final_args) },
+      function: { name: p.tool_name, arguments: stringifyExactInts(p.final_args) },
     })),
   };
   workingMessages.push(round);

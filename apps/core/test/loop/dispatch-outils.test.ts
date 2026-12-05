@@ -8,7 +8,7 @@ import path from "node:path";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { estDict, parseStoredJson, pyJsonDumps } from "@elpis/common";
+import { estDict, parseStoredJson, pyJsonDumps, stringifyExactInts } from "@elpis/common";
 import { extractPwScreenshotUrl, extractPwVisionCapture, pwVerbOf } from "@elpis/browser";
 import type { SousAgent } from "@elpis/security";
 import type { Dict } from "@elpis/common";
@@ -237,7 +237,7 @@ describe("fonctions pures du dispatch (vecteurs Python)", () => {
         iteration: 4,
       });
       const seen = decodedArguments(
-        JSON.parse(JSON.stringify({ prepared: prep2, message: wm[wm.length - 1] })),
+        JSON.parse(stringifyExactInts({ prepared: prep2, message: wm[wm.length - 1] })),
       );
       // Changed (M1): the text channel reads arguments with JSON.parse (NaN and Infinity as null) and writes them with JSON.stringify, so the recorded round compares on values.
       const recorded = decodedArguments(parseStoredJson(r.texte));
@@ -1000,7 +1000,7 @@ describe("a call written as text: an integer beyond 2^53 keeps its digits", () =
     const stored = (working[0]?.["tool_calls"] as Dict[]).map((c) => (c["function"] as Dict)["arguments"]);
     return prepared.map((p, i) => ({
       stored: stored[i],
-      sent: JSON.stringify(p.final_args),
+      sent: stringifyExactInts(p.final_args),
       refused: isObject(p.args_error) ? (p.args_error as Dict)["message"] : (p.args_error ?? null),
     }));
   }
@@ -1027,8 +1027,9 @@ describe("a call written as text: an integer beyond 2^53 keeps its digits", () =
     ]);
   });
 
+  // Changed (F4.2b): the refusal names the digits as written (it named the nearest double).
   it("a long integer standing for the arguments is refused as a number, never read as an object", () => {
-    const refusal = "t: arguments: expected an object, got 12345678901234567000";
+    const refusal = "t: arguments: expected an object, got 12345678901234567890";
     expect([
       round('<tool_call>{"name": "t", "arguments": 12345678901234567890}</tool_call>'),
       round('<tool_call>{"name": "t", "arguments": "12345678901234567890"}</tool_call>'),

@@ -22,7 +22,7 @@ import { unquote } from "@elpis/mcp-tools";
 import { lexicalRel, toContainer } from "@elpis/security";
 
 import { ToolRefusal } from "../../tool-refusal";
-import { agentEnAnglais } from "../anglais";
+import { AGENT_PERIME, agentEnAnglais } from "../anglais";
 import type { Espace, FoundEntry } from "../espace";
 import { errFs, HASH_PERIME } from "./edition";
 import { redactedCause } from "../../redacted-cause";
@@ -241,6 +241,7 @@ export const ERREURS_AGENT: Readonly<Record<string, readonly [string, string]>> 
   too_large: ["too_large", "Read a range (offset/length, head, tail) instead."],
   timeout: ["timeout", "The sandbox took too long to answer: narrow the request (path, pattern) and retry."],
   inside: ["dest_inside_source", "Cannot copy or move a directory into itself."],
+  agent_outdated: ["sandbox_outdated", AGENT_PERIME],
 };
 export const INJOIGNABLE = new Set(["agent_unavailable", "container_down", "transport", "bad_response"]);
 

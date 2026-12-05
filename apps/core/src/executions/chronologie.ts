@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/executions/chronologie.ts — chronologie d'une exécution (tours LLM, appels d'outils, exécutions filles) et export aux secrets masqués (port de shared_infra/observability/runs_timeline.py). */
-import { bestEffort, estDict, readEach, readOne, safeSlice } from "@elpis/common";
+import {
+  bestEffort,
+  estDict,
+  parseJsonLongInts,
+  readEach,
+  readOne,
+  safeSlice,
+  stringifyExactInts,
+} from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Executeur } from "@elpis/db";
 
@@ -66,25 +74,25 @@ export async function enfants(x: Executeur, runId: string, profondeur = 0): Prom
   return rendu;
 }
 
-/** `_argument_principal` : l'argument qui résume l'appel (commande, chemin, requête…), tronqué. */
+/** `_argument_principal` : l'argument qui résume l'appel (commande, chemin, requête…), tronqué ; un entier au-delà de 2^53 garde ses chiffres. */
 export function argumentPrincipal(argumentsBruts: unknown): string {
   if (argumentsBruts === null || argumentsBruts === undefined) return "";
   const args = bestEffort(
     "[executions] parse tool arguments",
-    () => (typeof argumentsBruts === "string" ? (JSON.parse(argumentsBruts) as unknown) : argumentsBruts),
-    (e) => e instanceof SyntaxError,
+    () => (typeof argumentsBruts === "string" ? parseJsonLongInts(argumentsBruts) : argumentsBruts),
+    (e) => e instanceof SyntaxError || e instanceof RangeError,
   );
   if (args === undefined) return safeSlice(String(argumentsBruts), 0, ARGUMENT_MAX);
   if (!estDict(args)) {
     if (args === null) return "";
-    return safeSlice(typeof args === "string" ? args : JSON.stringify(args), 0, ARGUMENT_MAX);
+    return safeSlice(typeof args === "string" ? args : stringifyExactInts(args), 0, ARGUMENT_MAX);
   }
   for (const cle of CLES_PRINCIPALES) {
     const v = args[cle];
     if (v === null || v === undefined || v === "" || (Array.isArray(v) && v.length === 0)) continue;
-    return safeSlice(`${cle}: ` + (typeof v === "string" ? v : JSON.stringify(v)), 0, ARGUMENT_MAX);
+    return safeSlice(`${cle}: ` + (typeof v === "string" ? v : stringifyExactInts(v)), 0, ARGUMENT_MAX);
   }
-  return safeSlice(JSON.stringify(args), 0, ARGUMENT_MAX);
+  return safeSlice(stringifyExactInts(args), 0, ARGUMENT_MAX);
 }
 
 /** `_appels_du_message`: `{call_id: {name, argument, result}}` from the `tool_history` of the message that carries `runId`; an entry that does not read is skipped. */

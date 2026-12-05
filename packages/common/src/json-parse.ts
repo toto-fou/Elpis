@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** packages/common/src/json-parse.ts — JSON readers for exact integers and for rows written by the old Python core. */
+/** packages/common/src/json-parse.ts — JSON readers and writers for exact integers, and readers for rows written by the old Python core. */
+import { estDict } from "./dict";
+import type { Dict } from "./dict";
+import { rawJSON } from "./json";
 
 const INTEGER_LITERAL = /^-?\d+$/;
 /** Python refuses to convert an integer literal of more than 4300 digits. */
@@ -16,6 +19,37 @@ export function parseJsonExactInts(text: string): unknown {
     }
     return Number.isSafeInteger(value) ? value + 0 : BigInt(source);
   }) as unknown;
+}
+
+/** A run of 16 digits: every integer literal beyond 2^53 holds one. */
+const LONG_DIGITS = /[0-9]{16}/u;
+
+/** `JSON.parse`, or `parseJsonExactInts` when the text holds a run of 16 digits: an integer beyond 2^53 comes back as a `bigint`; a RangeError when it cannot be read exactly (more than 4300 digits, nesting too deep for the reviver). */
+export function parseJsonLongInts(text: string): unknown {
+  return LONG_DIGITS.test(text) ? parseJsonExactInts(text) : (JSON.parse(text) as unknown);
+}
+
+/** `JSON.stringify` where a `bigint` is written as its digits, which `parseJsonExactInts` reads back. */
+export function stringifyExactInts(value: unknown): string {
+  return JSON.stringify(value, (_key, v: unknown) => (typeof v === "bigint" ? rawJSON(v.toString()) : v));
+}
+
+/** `v` with each `bigint` replaced by a raw JSON value of its digits; a part without one is shared, not copied. */
+function bigintsAsRaw(v: unknown): unknown {
+  if (typeof v === "bigint") return rawJSON(v.toString());
+  if (Array.isArray(v)) {
+    const out = v.map(bigintsAsRaw);
+    return out.some((x, i) => x !== v[i]) ? out : v;
+  }
+  if (!estDict(v)) return v;
+  const entries = Object.entries(v).map(([k, x]): [string, unknown] => [k, bigintsAsRaw(x)]);
+  return entries.some(([k, x]) => x !== v[k]) ? Object.fromEntries(entries) : v;
+}
+
+/** `args` for a writer that calls `JSON.stringify` itself (an MCP transport of the SDK): each `bigint` inside replaced by a raw JSON value of its digits. */
+export function bigintsAsRawJson(args: Dict): Dict {
+  const out = bigintsAsRaw(args);
+  return estDict(out) ? out : args;
 }
 
 /** A string literal (to skip) up to its closing quote or the end of the text (it can never fail to match, so the scan stays linear), or a bare NaN/Infinity literal; linear on any input. */

@@ -4,6 +4,11 @@ import { estErreurAgent } from "@elpis/sandbox";
 import { RelayRefused } from "@elpis/sandbox/shared";
 import { AgentError } from "../files";
 
+/** What the model reads of a sandbox agent older than this host (the detail goes to the server log). */
+export const AGENT_PERIME =
+  "The sandbox agent is out of date: the sandbox must be restarted. Do not retry before; tell the user, " +
+  "who can ask their administrator if it persists.";
+
 /** Texte anglais d'un code de refus de l'agent du bac. */
 const CODES_AGENT: Readonly<Record<string, string>> = {
   not_found: "not found",
@@ -24,6 +29,7 @@ const CODES_AGENT: Readonly<Record<string, string>> = {
   exec_failed: "the program could not be started",
   io_error: "I/O error",
   bad_response: "malformed response from the sandbox agent",
+  agent_outdated: AGENT_PERIME,
   internal: "internal error of the sandbox agent",
   inside: "one path is inside the other",
 };

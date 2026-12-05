@@ -143,10 +143,43 @@ export class AgentError extends Error implements ErreurAgent {
   }
 }
 
-/** Decodes one frame of the agent: a frame that does not fit its schema is refused as `bad_response` with the text of its site; only the path of the first problem is traced, never a value. */
+/** Integers of `stat` the agent of this version writes as decimal text; an older agent wrote them as JSON numbers. */
+const TEXT_INTEGERS: ReadonlySet<PropertyKey> = new Set(["size", "mtime_ns", "ino", "bytes"]);
+
+/** The value at `at` in `v` (`undefined` past a value that is no object). */
+const valueAt = (v: unknown, at: readonly PropertyKey[]): unknown =>
+  at.reduce<unknown>((x, k) => (typeof x === "object" && x !== null ? Reflect.get(x, k) : undefined), v);
+
+/** Whether `issues` refuse one of those integers because it came as a whole JSON number: the reply of an agent older than this host. */
+function oldAgentForm(
+  issues: readonly z.core.$ZodIssue[],
+  raw: unknown,
+  at: readonly PropertyKey[] = [],
+): boolean {
+  return issues.some((i) => {
+    const where = [...at, ...i.path];
+    if (i.code === "invalid_union") return i.errors.some((e) => oldAgentForm(e, raw, where));
+    return (
+      i.code === "invalid_type" &&
+      TEXT_INTEGERS.has(where.at(-1) ?? "") &&
+      Number.isInteger(valueAt(raw, where))
+    );
+  });
+}
+
+/** Decodes one frame of the agent: a frame that does not fit its schema is refused as `bad_response` with the text of its site, or as `agent_outdated` when it holds the integers of an older agent; only the path of the first problem is traced, never a value. */
 export function parseFrame<T>(schema: z.ZodType<T>, raw: unknown, message: string): T {
   const r = schema.safeParse(raw);
   if (r.success) return r.data;
+  if (oldAgentForm(r.error.issues, raw)) {
+    warnThrottled(
+      `[files] sandbox agent out of date (${message})`,
+      new Error(
+        "its stat integers arrive as JSON numbers: the sandbox must restart to run the agent of this version",
+      ),
+    );
+    throw new AgentError("agent_outdated", message);
+  }
   warnThrottled(
     `[files] agent frame refused (${message})`,
     new Error(r.error.issues[0]?.path.join(".") ?? ""),
@@ -1494,7 +1527,7 @@ export class AgentClient implements AgentBac {
       const version = d.version;
       if (version !== attendue)
         journalDe("sandbox").warn(
-          `[agent] ${this.socketPath} : version ${safeSlice(version ?? "inconnue", 0, 32)}, attendue ${attendue} (code mis à jour sans redémarrage de l'app ?)`,
+          `[agent] ${this.socketPath} : agent du bac périmé (version ${safeSlice(version ?? "inconnue", 0, 32)}, attendue ${attendue}), toujours là après sa relance : la sandbox doit être relancée pour lancer l'agent de cette version, ses réponses d'ici là peuvent être refusées (code mis à jour sans redémarrage de l'app ?)`,
         );
       this.versionOk = true;
     }

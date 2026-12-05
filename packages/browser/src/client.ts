@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/browser/src/client.ts — client du service navigateur (port des fonctions de llm_core/tools/firefox_tools.py) : propriétaire imposé à chaque requête, enveloppes d'erreur, rognage des résultats, DSL des cibles. */
-import { estDict, safeSlice, integerFromText, trimChars } from "@elpis/common";
+import { estDict, safeSlice, integerFromText, stringifyExactInts, trimChars } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { envInt } from "@elpis/config";
 import { clipText, err } from "@elpis/mcp-tools";
@@ -320,7 +320,7 @@ export class ClientNavigateur {
     try {
       const query = methode === "GET" ? encoderParams(params) : "";
       chemin = `${endpoint}${query ? `?${query}` : ""}`;
-      if (methode !== "GET" && corps !== null) charge = JSON.stringify(corps);
+      if (methode !== "GET" && corps !== null) charge = stringifyExactInts(corps);
     } catch (e) {
       return { genre: "autre", message: e instanceof Error ? e.message : String(e) };
     }

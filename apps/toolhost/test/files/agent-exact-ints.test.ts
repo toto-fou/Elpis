@@ -1,9 +1,21 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/test/files/agent-exact-ints.test.ts — pins how the sandbox agent's JSON answers are read: integers that can pass 2^53 arrive as decimal text and stay exact, JSON numbers read as `JSON.parse` reads them, too deep answers refused. */
+import { brancherJournal } from "@elpis/common";
+import { BAC_A_RELANCER } from "@elpis/sandbox";
 import { describe, expect, it } from "vitest";
 
 import { AgentError, entreeValide, objetJson, parseFrame } from "../../src/files/agent";
-import { archiveItemSchema, statEntrySchema } from "../../src/files/agent-frames-schema";
+import {
+  archiveItemSchema,
+  archiveStartSchema,
+  readStatSchema,
+  statEntrySchema,
+  statReplySchema,
+} from "../../src/files/agent-frames-schema";
+import { agentHttp } from "../../src/files/ecritures";
+import { AGENT_PERIME, agentEnAnglais } from "../../src/mcp/anglais";
+import { errAgent } from "../../src/mcp/fs/acces";
+import { refusAgent } from "../../src/office/apercu";
 
 const bytes = (t: string): Uint8Array => Buffer.from(t, "utf8");
 const FRAME = '{"entry":"a.txt","kind":"file","size":"12","mtime_ns":"1764000000123456789","mode":420}';
@@ -63,6 +75,75 @@ describe("agent JSON answers", () => {
   it("refuses a bare NaN as an invalid frame (the agent is untrusted)", () => {
     expect(objetJson(bytes('{"a":NaN}'))).toBeNull();
     expect(objetJson(bytes('{"a":Infinity}'))).toBeNull();
+  });
+  /** The refusal of `raw` read with `schema` at the site `message`. */
+  const refusal = (schema: Parameters<typeof parseFrame>[0], raw: unknown, message: string): AgentError => {
+    try {
+      parseFrame(schema, raw, message);
+    } catch (e) {
+      if (e instanceof AgentError) return e;
+      throw e;
+    }
+    throw new Error("accepted");
+  };
+  const OLD_STAT = {
+    path: "a",
+    link: false,
+    kind: "file",
+    size: 3,
+    mtime_ns: 1764000000000000000,
+    mode: 420,
+    ino: 5,
+    dev: 65,
+  };
+
+  // Changed (F4.2b): refused as `agent_outdated`, naming the cause (it was a generic `bad_response`).
+  it("a reply of an agent older than this host (stat integers as JSON numbers): the model and the log name the cause, the user is sent to the administrator", () => {
+    const lines: string[] = [];
+    brancherJournal(() => ({
+      debug: () => undefined,
+      info: () => undefined,
+      warn: (...a: unknown[]) => void lines.push(a.map(String).join(" ")),
+      error: () => undefined,
+    }));
+    let e: AgentError;
+    try {
+      e = refusal(statEntrySchema, objetJson(bytes(JSON.stringify(OLD_STAT))), "stat of an old agent");
+    } finally {
+      brancherJournal(null);
+    }
+    expect([e.code, e.message]).toEqual(["agent_outdated", "stat of an old agent"]);
+    expect(lines).toEqual([
+      "[files] sandbox agent out of date (stat of an old agent): Error: its stat integers arrive as JSON numbers: the sandbox must restart to run the agent of this version",
+    ]);
+    expect(errAgent(e, "a.txt")).toMatchObject({ error: "sandbox_outdated", fix: AGENT_PERIME });
+    expect(agentEnAnglais(e.code, e.message)).toBe(AGENT_PERIME);
+    expect([agentHttp(e, "Lecture").statusCode, agentHttp(e, "Lecture").detail]).toEqual([
+      503,
+      BAC_A_RELANCER,
+    ]);
+    expect([refusAgent(e).status, refusAgent(e).message]).toEqual([503, BAC_A_RELANCER]);
+  });
+
+  it("an older agent is recognised in every frame that carries those integers, and only there", () => {
+    const code = (schema: Parameters<typeof parseFrame>[0], raw: unknown): string =>
+      refusal(schema, raw, "x").code;
+    expect([
+      code(readStatSchema, { size: 3, mtime_ns: "1", ino: "5", dev: 1, mode: 1 }),
+      code(statReplySchema, { entries: [OLD_STAT] }),
+      code(archiveItemSchema, { entry: "a.txt", kind: "file", size: 12, mtime_ns: "1", mode: 420 }),
+      // A count written as a JSON number is the current form: another fault stays a malformed reply.
+      code(archiveStartSchema, { start: true, files: 1, dirs: 0, bytes: 5, truncated: "no" }),
+      code(statEntrySchema, { ...OLD_STAT, size: "03", mtime_ns: "1", ino: "5" }),
+      code(statEntrySchema, { ...OLD_STAT, size: "3", mtime_ns: "1", ino: "5", dev: "65" }),
+    ]).toEqual([
+      "agent_outdated",
+      "agent_outdated",
+      "agent_outdated",
+      "bad_response",
+      "bad_response",
+      "bad_response",
+    ]);
   });
   it("decodes a UTF-8 BOM; refuses a UTF-16 frame (the agent writes UTF-8)", () => {
     expect(objetJson(Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), bytes('{"a":2}')]))).toEqual({ a: 2 });

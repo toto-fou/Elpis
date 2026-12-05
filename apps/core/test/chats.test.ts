@@ -462,6 +462,7 @@ describe.each(MOTEURS)("conversations, prompts et templates (%s)", (moteur) => {
   it("magasin : fin de tour, todos, clés élaguées, mesure du contexte, garde optimiste, images (vecteurs)", async () => {
     const b = t.base;
     const operations: Record<string, (a: Args, kw: Record<string, unknown>) => unknown> = {
+      // A recorded float reaches the store as the number it reads as: the turn hands numbers, never a float wrapper.
       upsert_chat: ([u, c, titre, m, quand], kw) =>
         upsertChat(
           b,
@@ -469,8 +470,10 @@ describe.each(MOTEURS)("conversations, prompts et templates (%s)", (moteur) => {
           c,
           titre as string,
           m,
-          quand as number,
-          (kw["expected_updated_at"] as number) ?? null,
+          Number(quand),
+          kw["expected_updated_at"] === undefined || kw["expected_updated_at"] === null
+            ? null
+            : Number(kw["expected_updated_at"]),
         ),
       set_title_if_default: ([u, c, titre]) => setTitleIfDefault(b, u, c, String(titre)),
       set_chat_todos: ([u, c, todos]) =>

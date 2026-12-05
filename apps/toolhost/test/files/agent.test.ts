@@ -16,6 +16,7 @@ import { connect, createServer } from "node:net";
 import type { Server } from "node:net";
 import path from "node:path";
 
+import { brancherJournal } from "@elpis/common";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
@@ -346,6 +347,44 @@ describe.skipIf(!PYTHON)("socket piégé, faux agent, relance", () => {
     );
     expect(bac.demarrages).toBe(0);
     expect(requetes.filter((r) => r === "POST /v1/shutdown")).toHaveLength(1);
+  }, 30_000);
+
+  it("an old agent still there after its relaunch, writing its stat integers as JSON numbers: agent_outdated, the log names the cause", async () => {
+    reglagesAgent.relanceS = 0.3;
+    const old = {
+      path: "x",
+      link: false,
+      kind: "file",
+      size: 3,
+      mtime_ns: 1764000000000000000,
+      mode: 420,
+      ino: 5,
+      dev: 65,
+    };
+    const faux = createHttpServer((req, rep) => {
+      req.resume();
+      rep.setHeader("content-type", "application/json");
+      rep.end(JSON.stringify(req.url === "/v1/hello" ? { version: "ancienne" } : { entries: [old] }));
+    });
+    await new Promise<void>((fin) => faux.listen(bac.socket, fin));
+    serveurs.push(faux);
+    surchargerVersionAttendue("autre");
+    const lines: string[] = [];
+    brancherJournal((domaine) => ({
+      debug: () => undefined,
+      info: () => undefined,
+      warn: (...a: unknown[]) => void lines.push(`[${domaine}] ${a.map(String).join(" ")}`),
+      error: () => undefined,
+    }));
+    let e: AgentError;
+    try {
+      e = await refus(new AgentClient(bac).stat(["x"]));
+    } finally {
+      brancherJournal(null);
+    }
+    expect(e.code).toBe("agent_outdated");
+    expect(lines.some((l) => l.startsWith("[sandbox]") && l.includes("agent du bac périmé"))).toBe(true);
+    expect(lines.some((l) => l.includes("sandbox agent out of date"))).toBe(true);
   }, 30_000);
 
   it("arrêt demandé par un client qui raccroche aussitôt : l'agent s'arrête quand même", async () => {

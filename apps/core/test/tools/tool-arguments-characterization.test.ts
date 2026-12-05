@@ -95,14 +95,14 @@ const notObject = (got: string): { args: string; error: string } => ({
 });
 
 describe("argument text of a native tool call", () => {
-  // Changed: arguments are read by JSON.parse: `5.0` is the number 5, a long integer the nearest double, NaN and Infinity no JSON.
-  it("decoded by JSON.parse: a float written with a point is a number, a long integer the nearest double", async () => {
+  // Changed: arguments are read by JSON.parse: `5.0` is the number 5, NaN and Infinity no JSON; (F4.2b) a long integer is a bigint with its digits (it was the nearest double).
+  it("decoded by JSON.parse: a float written with a point is a number, a long integer a bigint", async () => {
     const table: readonly (readonly [string, unknown])[] = [
       ['{"n": 5}', decoded('{"n":5}')],
       ['{"n": 5.0}', decoded('{"n":5}')],
       ['{"n": 5.5}', decoded('{"n":5.5}')],
       ['{"n": -0.0}', decoded('{"n":0}')],
-      ['{"n": 12345678901234567890}', decoded('{"n":12345678901234567000}')],
+      ['{"n": 12345678901234567890}', decoded('{"n":"12345678901234567890n"}')],
       ['{"n": NaN}', invalidJson("not valid JSON")],
       ['{"n": Infinity}', invalidJson("not valid JSON")],
       ['{"a": "\\ud800"}', decoded('{"a":"\\ud800"}')],
@@ -359,7 +359,7 @@ describe("families served in process: memory, skill, chart", () => {
       ],
       [
         '{"query": "x", "limit": 2.0}',
-        { values: { query: "x", limit: 2, ref: null }, raw: '{"query":"x","limit":2.0}' },
+        { values: { query: "x", limit: 2, ref: null }, raw: '{"query":"x","limit":2}' },
       ],
       ['{"query": "x", "limit": 2.7}', refusal("session_search", "limit: expected an integer, got 2.7")],
       ['{"query": "x", "limit": null}', refusal("session_search", "limit: expected an integer, got null")],
@@ -422,7 +422,7 @@ describe("families served in process: memory, skill, chart", () => {
     const table: readonly (readonly [string, unknown])[] = [
       [
         '{"data": [{"a": "x", "b": 1.0}]}',
-        { values: { data: [{ a: "x", b: 1 }], ...defaults }, raw: '{"data":[{"a":"x","b":1.0}]}' },
+        { values: { data: [{ a: "x", b: 1 }], ...defaults }, raw: '{"data":[{"a":"x","b":1}]}' },
       ],
       [
         '{"data": "[{\\"a\\": 1}]", "title": "T", "horizontal": "true", "x": "a", "y": ["b"]}',
@@ -740,14 +740,11 @@ describe("every tool of memory, skill and chart", () => {
     }
   });
 
+  // The raw form is the arguments as JSON reads them: a number keeps no spelling of its own (`5.0` is 5).
   it("the raw form of the arguments reaches the handler next to the values", async () => {
     const forms: readonly (readonly [string, string, string])[] = [
-      ["session_search", '{"limit": 5.0, "ref": "7"}', '{"limit":5.0,"ref":"7"}'],
-      [
-        "chart_bar",
-        '{"data": [{"a": 1.0}], "top": 3.0, "y": ["b"]}',
-        '{"data":[{"a":1.0}],"top":3.0,"y":["b"]}',
-      ],
+      ["session_search", '{"limit": 5.0, "ref": "7"}', '{"limit":5,"ref":"7"}'],
+      ["chart_bar", '{"data": [{"a": 1.0}], "top": 3.0, "y": ["b"]}', '{"data":[{"a":1}],"top":3,"y":["b"]}'],
       [
         "skill_save",
         '{"name": "n", "description": "d", "body": "b", "tags": ["t"]}',

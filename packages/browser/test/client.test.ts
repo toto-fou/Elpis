@@ -334,6 +334,7 @@ describe("transport contre un faux service navigateur", () => {
   const socket = join(dossier, "browser.sock");
   const ferme = join(dossier, "absent.sock");
   let recu: Recu[] = [];
+  let bodies: string[] = [];
   let captures: [string, string | null, string | null][] = [];
 
   beforeAll(async () => {
@@ -343,6 +344,7 @@ describe("transport contre un faux service navigateur", () => {
       req.on("end", () => {
         const u = new URL(req.url ?? "/", "http://x");
         const corps = Buffer.concat(morceaux).toString("utf-8");
+        bodies.push(corps);
         const entete = (nom: string): string | null => (req.headers[nom] as string | undefined) ?? null;
         captures.push([u.pathname, entete("x-elpis-captures"), entete("x-elpis-vision")]);
         recu.push({
@@ -375,6 +377,15 @@ describe("transport contre un faux service navigateur", () => {
   });
   const client = (a: Appel): ClientNavigateur =>
     new ClientNavigateur({ owner: "alice", service: service(a.ferme), delaiS: v.timeout });
+
+  it("req: an integer beyond 2^53 held as a bigint (a raw step of pw_chain) is sent with its digits", async () => {
+    bodies = [];
+    await client({ m: "POST", e: "/chain" }).req("POST", "/chain", {
+      json: { session_id: "s", actions: [{ type: "scroll", amount: 12345678901234567890n }] },
+    });
+    expect(bodies).toHaveLength(1);
+    expect(bodies[0]).toContain('"amount":12345678901234567890}');
+  });
 
   it("req : mêmes résultats et mêmes requêtes reçues que _req (propriétaire imposé)", async () => {
     for (const [i, c] of v.transport.req.entries()) {

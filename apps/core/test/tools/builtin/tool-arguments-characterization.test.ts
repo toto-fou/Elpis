@@ -545,7 +545,8 @@ describe("task and its channel", () => {
       ['"+120"', launched({ workS: work(120) })],
       ['"abc"', badSeconds('"abc"')],
       ["true", badSeconds("true")],
-      ["12345678901234567890", badSeconds("12345678901234567000")],
+      // Changed (F4.2b): the refusal names the digits as written (it named the nearest double).
+      ["12345678901234567890", badSeconds("12345678901234567890")],
     ];
     for (const [form, expected] of table)
       expect(await task(`{${ARGS}, "max_seconds": ${form}}`), form).toStrictEqual(expected);

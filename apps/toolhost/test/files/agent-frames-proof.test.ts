@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/test/files/agent-frames-proof.test.ts — robustness of `parseFrame` on 10,000 seeded arbitrary values per schema: it returns a value the schema accepts again, or throws exactly `AgentError("bad_response", message)`, and never touches its input (it does not check the schemas against the agent). */
+/** apps/toolhost/test/files/agent-frames-proof.test.ts — robustness of `parseFrame` on 10,000 seeded arbitrary values per schema: it returns a value the schema accepts again, or throws exactly `AgentError("bad_response", message)` (`agent_outdated` only for a schema holding integers written as text), and never touches its input (it does not check the schemas against the agent). */
 import { describe, expect, it } from "vitest";
 import type { z } from "zod";
 
@@ -251,10 +251,25 @@ function fingerprint(v: unknown): string {
   return JSON.stringify(v) ?? String(v);
 }
 
+/** Schemas holding an integer the agent writes as decimal text: there a whole JSON number is the form of an older agent. */
+const TEXT_INTEGER_SCHEMAS: ReadonlySet<string> = new Set([
+  "statEntrySchema",
+  "statReplySchema",
+  "readStatSchema",
+  "listEntrySchema",
+  "writeResultSchema",
+  "appendResultSchema",
+  "fsopResultSchema",
+  "archiveItemSchema",
+  "refusalExtrasSchema",
+  "refusalSchema",
+]);
+
 describe("frame schemas on arbitrary input", () => {
   it.each(SEEDS)(
-    "%s: parses or refuses as bad_response, never throws else, never mutates",
+    "%s: parses or refuses as bad_response (agent_outdated where integers are text), never throws else, never mutates",
     (name, schema, seed) => {
+      const codes = TEXT_INTEGER_SCHEMAS.has(name) ? ["bad_response", "agent_outdated"] : ["bad_response"];
       const r = seeded([...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7));
       let accepted = 0;
       for (let i = 0; i < 10_000; i++) {
@@ -265,11 +280,8 @@ describe("frame schemas on arbitrary input", () => {
           res = parseFrame(schema, raw, "refused");
         } catch (e) {
           expect(e).toBeInstanceOf(AgentError);
-          expect([(e as AgentError).code, (e as AgentError).message, (e as AgentError).status]).toEqual([
-            "bad_response",
-            "refused",
-            0,
-          ]);
+          expect(codes).toContain((e as AgentError).code);
+          expect([(e as AgentError).message, (e as AgentError).status]).toEqual(["refused", 0]);
           expect(fingerprint(raw)).toBe(before);
           continue;
         }

@@ -630,7 +630,7 @@ describe("run journal", () => {
   });
 
   it("consecutive events merged in the journal: counts and deltas, form by form", async () => {
-    // F3.3: journal lines are compact JSON; NaN and Infinity are written null, and an event holding a bigint (unreachable: engine replies are read by JSON.parse) is skipped with a warning.
+    // F3.3: journal lines are compact JSON; NaN and Infinity are written null; (F4.2b) a bigint (a call's long integer) is written with its digits (the event was skipped with a warning).
     const out: string[] = [];
     for (const v of [2, ...ODD]) {
       const chat = `m${out.length}`;
@@ -666,7 +666,7 @@ describe("run journal", () => {
         "1.5 -> {"s":2,"e":{"type":"content_token","text":"ab","n":2}} | {"s":3,"e":{"type":"tool_call_delta","iter":1,"index":0,"reset":1.5,"name_delta":"n","args_delta":"x"}} | {"s":4,"e":{"type":"run_end","status":"done"}} | ",
         "null -> {"s":2,"e":{"type":"content_token","text":"ab","n":2}} | {"s":3,"e":{"type":"tool_call_delta","iter":1,"index":0,"reset":null,"name_delta":"n","args_delta":"x"}} | {"s":4,"e":{"type":"run_end","status":"done"}} | ",
         "null -> {"s":2,"e":{"type":"content_token","text":"ab","n":2}} | {"s":3,"e":{"type":"tool_call_delta","iter":1,"index":0,"reset":null,"name_delta":"n","args_delta":"x"}} | {"s":4,"e":{"type":"run_end","status":"done"}} | ",
-        ""12345678901234567890n" -> {"s":2,"e":{"type":"content_token","text":"ab","n":2}} | {"s":4,"e":{"type":"run_end","status":"done"}} | ",
+        ""12345678901234567890n" -> {"s":2,"e":{"type":"content_token","text":"ab","n":2}} | {"s":3,"e":{"type":"tool_call_delta","iter":1,"index":0,"reset":12345678901234567890,"name_delta":"n","args_delta":"x"}} | {"s":4,"e":{"type":"run_end","status":"done"}} | ",
       ]
     `);
   });

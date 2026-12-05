@@ -8,6 +8,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { Espace } from "../src/mcp/espace";
 import type * as acces from "../src/mcp/fs/acces";
 import { actuel, ecrireGarde, sauvegarde } from "../src/mcp/fs/acces";
+import { AGENT_PERIME } from "../src/mcp/anglais";
 import { creerRappels } from "../src/mcp/office/rappels";
 import type { DepsRappels } from "../src/mcp/office/rappels";
 import { RefusRappel } from "../src/mcp/office/worker";
@@ -59,6 +60,13 @@ describe("rappel lister", () => {
     const refus = muette("lister", { chemin: "" }, Buffer.alloc(0));
     await expect(refus).rejects.toBeInstanceOf(RefusRappel);
     await expect(refus).rejects.toMatchObject({ code: "sandbox_unavailable", retryable: true });
+    // F4.2b: an agent older than the host is named, and not retried.
+    const perime = rappels(() => Promise.reject(erreurAgent("agent_outdated", "stat")));
+    await expect(perime("lister", { chemin: "" }, Buffer.alloc(0))).rejects.toMatchObject({
+      code: "sandbox_outdated",
+      fix: AGENT_PERIME,
+      retryable: false,
+    });
   });
 
   it("chemin hors de la sandbox refusé", async () => {

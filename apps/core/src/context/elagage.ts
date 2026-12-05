@@ -4,18 +4,10 @@ import { createHash } from "node:crypto";
 
 import {
   clesOrdonnees,
-  estEntierPy,
-  intPy,
-  nonVidePy,
-  poserCle,
   safeSlice,
   suffixSignatureJson,
-  strPy,
   utf8Remplace,
-  veritePy,
   estDict,
-  lire,
-  splitlinesPy,
   bestEffort,
 } from "@elpis/common";
 import { config } from "@elpis/config";
@@ -269,12 +261,7 @@ function eliderAppels(tcs: readonly unknown[], ks: ReadonlySet<string>): readonl
 
 /** Politique `prune` d'un outil (registre), vide si illisible. */
 function politiqueElagage(toolName: string): string {
-  return (
-    bestEffort("[context] prune policy", () => {
-      const p = lire(toolPolicy(toolName), "prune");
-      return strPy(veritePy(p) ? p : "");
-    }) ?? ""
-  );
+  return bestEffort("[context] prune policy", () => toolPolicy(toolName).prune ?? "") ?? "";
 }
 
 function estOutilEcriture(nom: unknown): boolean {
@@ -547,6 +534,12 @@ function appelsAEliderDe(
 }
 
 const DESKTOP_EL_KEEP = ["id", "label", "role", "center", "auto_id", "value", "do"];
+/** A key of a desktop element worth keeping: anything but null, empty text, an empty list or an empty object. */
+function holdsValue(v: unknown): boolean {
+  if (v === null || v === undefined || v === "") return false;
+  if (Array.isArray(v)) return v.length > 0;
+  return !estDict(v) || Object.keys(v).length > 0;
+}
 const DESKTOP_FRAME_DROP = new Set(["frame_token", "img_w", "img_h", "sig", "vision_used", "tree_used"]);
 
 /** Perception desktop réduite à l'essentiel par élément ; original si non parsable ou sans `elements`. */
@@ -559,15 +552,15 @@ export function compactDesktopElements(contentStr: unknown): unknown {
   for (const e of data["elements"] as unknown[]) {
     if (!estDict(e)) continue;
     const se: Dict = {};
-    for (const k of DESKTOP_EL_KEEP) if (Object.hasOwn(e, k) && nonVidePy(e[k])) se[k] = e[k];
+    for (const k of DESKTOP_EL_KEEP) if (Object.hasOwn(e, k) && holdsValue(e[k])) se[k] = e[k];
     const v = se["value"];
     if (typeof v === "string" && v.length > 300) se["value"] = safeSlice(v, 0, 300) + "…";
-    const st = lire(e, "states");
-    if (Array.isArray(st) && st.length) se["states"] = st.map(strPy).slice(0, 6);
+    const st = Object.hasOwn(e, "states") ? e["states"] : undefined;
+    if (Array.isArray(st) && st.length)
+      se["states"] = st.slice(0, 6).map((s: unknown) => (typeof s === "string" ? s : JSON.stringify(s)));
     slim.push(se);
   }
-  const out: Dict = {};
-  for (const k of clesOrdonnees(data)) if (!DESKTOP_FRAME_DROP.has(k)) poserCle(out, k, data[k]);
+  const out: Dict = Object.fromEntries(Object.entries(data).filter(([k]) => !DESKTOP_FRAME_DROP.has(k)));
   out["elements"] = slim;
   return JSON.stringify(out);
 }
@@ -615,7 +608,7 @@ export function emitCapTokens(ctxTokens: number | null | undefined): number {
   if (ctxTokens && ctxTokens > 0) {
     return Math.min(
       BUDGET.emitCapMaxTokens,
-      Math.max(BUDGET.emitCapMinTokens, intPy(ctxTokens * BUDGET.emitCapRatio)),
+      Math.max(BUDGET.emitCapMinTokens, Math.trunc(ctxTokens * BUDGET.emitCapRatio)),
     );
   }
   return BUDGET.emitCapMinTokens;
@@ -628,6 +621,18 @@ export function emitCapChars(ctxTokens: number | null | undefined, modelId: stri
   return Math.max(200, Math.min(cap, filet - 5_000));
 }
 
+/** A figure or a name of a tool result as shown: text as written, a finite number other than 0; `null` for anything else. */
+export function figureText(v: unknown): string | null {
+  if (typeof v === "string") return v === "" ? null : v;
+  return typeof v === "number" && Number.isFinite(v) && v !== 0 ? String(v) : null;
+}
+
+/** Lines of a text: a final line break ends the last line, it does not open a new one. */
+function lineCount(text: string): number {
+  if (text === "") return 0;
+  return text.split(/\r\n|\n|\r/u).length - (/(?:\r\n|\n|\r)$/u.test(text) ? 1 : 0);
+}
+
 /** Diff unifié retiré du résultat vu par le modèle (stats et sha gardés) ; inchangé si non JSON ou sans `diff`. */
 function stripModelDiff(content: string): string {
   const lu = chargerJson(content);
@@ -635,29 +640,25 @@ function stripModelDiff(content: string): string {
   const d = lu.valeur;
   const diff = d["diff"];
   delete d["diff"];
-  const added = lire(d, "lines_added");
-  const removed = lire(d, "lines_removed");
+  const added = d["lines_added"];
+  const removed = d["lines_removed"];
   if ((added !== null && added !== undefined) || (removed !== null && removed !== undefined)) {
-    poserCle(
-      d,
-      "diff_stat",
-      `+${strPy(veritePy(added) ? added : 0)}/-${strPy(veritePy(removed) ? removed : 0)} lines`,
-    );
+    d["diff_stat"] = `+${figureText(added) ?? "0"}/-${figureText(removed) ?? "0"} lines`;
   } else {
-    poserCle(d, "diff_stat", `${splitlinesPy(strPy(diff)).length} diff lines`);
+    d["diff_stat"] = `${typeof diff === "string" ? lineCount(diff) : 0} diff lines`;
   }
-  poserCle(d, "diff_note", "full diff shown to the user; re-read the file if you need the exact content");
+  d["diff_note"] = "full diff shown to the user; re-read the file if you need the exact content";
   return JSON.stringify(d);
 }
 
 /** Lien ou fichier spécial relevé (harnais B-10) : `symlink -> cible`, et ce qu'il était (`was …`). */
 function bitsAutre(e: Dict): string[] {
-  const type = lire(e, "type");
+  const type = e["type"];
   if (typeof type !== "string" || !type || type === "file" || type === "dir") return [];
   const cible = (t: unknown): string => (typeof t === "string" ? ` -> ${t}` : "");
   const bits = [`${type}${cible(e["target"])}`];
-  const avant = lire(e, "old_type");
-  if (typeof avant === "string" || typeof lire(e, "old_target") === "string")
+  const avant = e["old_type"];
+  if (typeof avant === "string" || typeof e["old_target"] === "string")
     bits.push(`was ${typeof avant === "string" ? avant : type}${cible(e["old_target"])}`);
   return bits;
 }
@@ -672,15 +673,15 @@ function compactFilesChanged(content: string): string {
   if (!estDict(d) || !Array.isArray(fc)) return content;
   const out: string[] = [];
   for (const e of fc) {
-    if (!estDict(e) || !veritePy(lire(e, "path"))) continue;
-    const change = lire(e, "change");
-    const bits = [strPy(veritePy(change) ? change : "modified"), ...bitsAutre(e)];
-    if (veritePy(lire(e, "from"))) bits.push(`from ${strPy(e["from"])}`);
-    if (estEntierPy(lire(e, "lines_added"))) {
-      const rem = lire(e, "lines_removed");
-      bits.push(`+${strPy(e["lines_added"])}/-${strPy(veritePy(rem) ? rem : 0)}`);
-    }
-    out.push(`${strPy(e["path"])} (${bits.join(", ")})`);
+    const path = estDict(e) ? figureText(e["path"]) : null;
+    if (!estDict(e) || path === null) continue;
+    const bits = [figureText(e["change"]) ?? "modified", ...bitsAutre(e)];
+    const from = figureText(e["from"]);
+    if (from !== null) bits.push(`from ${from}`);
+    const added = e["lines_added"];
+    if (typeof added === "number" && Number.isInteger(added))
+      bits.push(`+${String(added)}/-${figureText(e["lines_removed"]) ?? "0"}`);
+    out.push(`${path} (${bits.join(", ")})`);
   }
   d["files_changed"] = out;
   return JSON.stringify(d);

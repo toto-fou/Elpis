@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/context/porte-compaction.ts — les deux seuils de la compaction (plafond technique, seuil du compte) et le cap par conversation. */
 import type { StoredSettings } from "@elpis/auth";
-import { estErreurPython, intPy } from "@elpis/common";
 import { config } from "@elpis/config";
 
 import { effectiveGenerationCap, LLAMA_GEN_CAP_FLOOR } from "../llm/constantes";
@@ -23,16 +22,6 @@ type CompactionSettings = Pick<
   | "compression_max_rounds"
 >;
 
-/** `int(value)` Python, ou `null` sur TypeError/ValueError (les autres erreurs remontent). */
-function entierOuNul(v: unknown): number | null {
-  try {
-    return intPy(v);
-  } catch (e) {
-    if (estErreurPython(e, "TypeError", "ValueError")) return null;
-    throw e;
-  }
-}
-
 /** Threshold percentage of a number: 0 (auto) or within [PCT_MIN, PCT_MAX]; ≤ 0 gives 0. */
 function pctOf(n: number): number {
   const pct = Math.trunc(n);
@@ -52,19 +41,19 @@ function roundsOf(n: number): number {
   return rounds === 0 ? 0 : Math.min(MAX_ROUNDS_MAX, rounds);
 }
 
-/** Threshold percentage written by the account (request body): 0 (auto) or within [PCT_MIN, PCT_MAX]; unreadable or ≤ 0 gives 0. */
-export function clampThresholdPct(value: unknown): number {
-  return pctOf(entierOuNul(value) ?? 0);
+/** Threshold percentage written by the account (request body, a finite number by contract): 0 (auto) or within [PCT_MIN, PCT_MAX]; ≤ 0 gives 0. */
+export function clampThresholdPct(value: number): number {
+  return pctOf(value);
 }
 
-/** Threshold in tokens written by the account (request body): 0 (auto) or within [TOKENS_MIN, TOKENS_MAX]. */
-export function clampThresholdTokens(value: unknown): number {
-  return tokensOf(entierOuNul(value) ?? 0);
+/** Threshold in tokens written by the account (request body, a finite number by contract): 0 (auto) or within [TOKENS_MIN, TOKENS_MAX]. */
+export function clampThresholdTokens(value: number): number {
+  return tokensOf(value);
 }
 
-/** Compaction cap written by the account (request body): 0 (auto), negative gives `MAX_ROUNDS_UNLIMITED`, otherwise within [1, MAX_ROUNDS_MAX]. */
-export function clampMaxRounds(value: unknown): number {
-  return roundsOf(entierOuNul(value) ?? 0);
+/** Compaction cap written by the account (request body, a finite number by contract): 0 (auto), negative gives `MAX_ROUNDS_UNLIMITED`, otherwise within [1, MAX_ROUNDS_MAX]. */
+export function clampMaxRounds(value: number): number {
+  return roundsOf(value);
 }
 
 /** Cap du compte dans la convention du compresseur (0 = illimité) ; `null` = rien de réglé (défaut d'instance). */

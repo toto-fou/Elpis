@@ -6,7 +6,6 @@ import path from "node:path";
 
 import {
   ArchiveZip,
-  clesOrdonnees,
   dateHeureLocale,
   decoderUtf8,
   ecrireZip,
@@ -14,7 +13,6 @@ import {
   ErreurZip,
   estDict,
   estErreurValeur,
-  poserCle,
   safeSlice,
   statIfPresent,
 } from "@elpis/common";
@@ -89,7 +87,7 @@ export async function setState(enabled: unknown = null, defaut: unknown = null):
   if (choix !== null && !estDict(choix)) throw new SkinError("enabled : objet {id: booléen} attendu.");
   if (demande !== null && (typeof demande !== "string" || !connus.has(demande)))
     throw new SkinError("Skin par défaut inconnu.");
-  const ids = choix === null ? [] : clesOrdonnees(choix);
+  const ids = choix === null ? [] : Object.keys(choix);
   for (const sid of ids) if (!connus.has(sid)) throw new SkinError(`Skin inconnu : ${sid}.`);
   await majConfig((cfg) => {
     const sk = sectionSkins(cfg);
@@ -100,11 +98,11 @@ export async function setState(enabled: unknown = null, defaut: unknown = null):
       if (sid === "") continue;
       const v = (choix as Dict)[sid] === true;
       if (!v && sid === effectif) throw new SkinError("Le skin par défaut ne peut pas être désactivé.");
-      poserCle(en, sid, v);
+      en[sid] = v;
     }
     if (demande !== null) {
       sk["default"] = demande;
-      if (demande) poserCle(en, demande as string, true);
+      if (demande) en[demande as string] = true;
     }
   });
 }
@@ -117,7 +115,7 @@ async function oublierEtat(skinId: string): Promise<void> {
 
 async function marquerDesactive(skinId: string): Promise<void> {
   await majConfig((cfg) => {
-    poserCle(sectionSkins(cfg)["enabled"] as Dict, skinId, false);
+    (sectionSkins(cfg)["enabled"] as Dict)[skinId] = false;
   });
 }
 

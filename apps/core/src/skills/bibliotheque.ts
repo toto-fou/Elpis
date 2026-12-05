@@ -10,16 +10,13 @@ import {
   dateHeureLocale,
   ecrireZip,
   ErreurZip,
-  FlottantPy,
   groupeDonnees,
-  sansAccentsPy,
   BLANC_PY,
   trimChars,
   trimStartChars,
   bestEffort,
   isErrno,
   warnThrottled,
-  poserCle,
   safeSlice,
   fixedText,
   realpathLenient,
@@ -109,15 +106,10 @@ function ou(a: unknown, b: unknown): unknown {
   return veriteFrontmatter(a) ? a : b;
 }
 
-/** Frontmatter vers valeur JSON de Python (`dict` en objet, `float` gardé flottant). */
-function versJsonPy(v: unknown): unknown {
-  if (v instanceof FlottantPy) return new FlottantPy(v.valeur);
-  if (v instanceof Map) {
-    const out: Dict = {};
-    for (const [k, x] of v) poserCle(out, String(k), versJsonPy(x));
-    return out;
-  }
-  return Array.isArray(v) ? v.map(versJsonPy) : v;
+/** Frontmatter value as a JSON value: a mapping becomes an object, lists and mappings are read through. */
+function metadataToJson(v: unknown): unknown {
+  if (v instanceof Map) return Object.fromEntries([...v].map(([k, x]) => [String(k), metadataToJson(x)]));
+  return Array.isArray(v) ? v.map(metadataToJson) : v;
 }
 
 /** `to_summary_dict()` : listing léger, sans le corps complet. */
@@ -136,7 +128,7 @@ export function resumeSkill(s: SkillSpec): Dict {
     files: [...s.files],
     license: s.license,
     compatibility: s.compatibility,
-    metadata: versJsonPy(s.metadata),
+    metadata: metadataToJson(s.metadata),
     allowed_tools: s.allowedTools,
     id: s.id || s.name,
     parent_id: s.parentId,
@@ -164,7 +156,9 @@ const LONGUEUR_RADICAL_MIN = 4;
 
 export function tokenize(texte: string | null | undefined): string[] {
   return (
-    sansAccentsPy(texte || "")
+    (texte || "")
+      .normalize("NFKD")
+      .replace(/\p{M}/gu, "")
       .toLowerCase()
       .match(JETON) ?? []
   ).filter((t) => t.length >= 2 && !MOTS_VIDES.has(t));

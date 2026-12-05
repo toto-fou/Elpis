@@ -7,6 +7,7 @@ import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { CHARS_PER_TOKEN, config, isTextPath, readJsonFile } from "@elpis/config";
+import type { TextPath } from "@elpis/config";
 
 import {
   chargerContextConfig,
@@ -152,7 +153,8 @@ describe("vecteurs enregistrés de context_config", () => {
           () => (isTextPath(p) ? cfg.text(p, "DEF") : resolveText(nodeAt(raw, p), "DEF")),
           a,
         );
-      for (const [p, a] of c.override) row(label, `override ${p}`, () => cfg.override(p, "FALLBACK"), a);
+      for (const [p, a] of c.override)
+        row(label, `override ${p}`, () => cfg.override(p as TextPath, "FALLBACK"), a);
       for (const [n, a] of c.tool_enabled) row(label, `tool_enabled ${n}`, () => cfg.toolEnabled(n), a);
       row(c.nom, "disabled_tools", () => [...cfg.disabledTools()].sort(), c.disabled_tools);
       for (const [n, a] of c.tool_description)

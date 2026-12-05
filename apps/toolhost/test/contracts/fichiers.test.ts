@@ -231,6 +231,27 @@ describe.skipIf(!PYTHON)("contrats REST : fichiers du bac (hôte d'outils réel,
     await ok("POST", "/api/sandbox/upload-precheck", { total_bytes: 12 });
   });
 
+  it("an upload's dates and digests: one entry per sent path, `__proto__` and `2` included", async () => {
+    const [corps, type] = multipart(
+      ["b", "2", "__proto__"].flatMap((p) => [
+        { nom: "files", fichier: p, contenu: p },
+        { nom: "paths", contenu: p },
+      ]),
+    );
+    // The wire schema of the console drops a `__proto__` key: the body is read as sent.
+    const r = await appelerHote(h, "POST", "/api/sandbox/upload", corps, { "content-type": type });
+    const envoi = JSON.parse(r.texte) as Record<string, unknown>;
+    expect([r.statut, envoi["saved"]]).toEqual([200, 3]);
+    expect(Object.keys(envoi["mtimes"] as object)).toEqual(["2", "b", "__proto__"]);
+    expect(envoi["sha256s"]).toEqual(
+      JSON.parse(
+        '{"2": "d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35", ' +
+          '"b": "3e23e8160039594a33894f6564e1b1348bbd7a0088d42c4acb73eeaed59c009d", ' +
+          '"__proto__": "30e2af384186b57fda019524ade9f9afe48e815480b993d14ec8dc68251b592a"}',
+      ),
+    );
+  });
+
   it("recherche et remplacement dans les fichiers, diagnostics et formatage", async () => {
     writeFileSync(path.join(W, "a.py"), "import os\nx=1\nvaleur = 1\n");
     writeFileSync(path.join(W, "b.txt"), "valeur valeur\n");

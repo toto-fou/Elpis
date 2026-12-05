@@ -1,5 +1,4 @@
 {
-  "source": "migration-kit/vecteurs/outils_skill.py",
   "arbre": {
     "global/jenkins/deploy.md": "---\nname: jenkins-deploy\ndescription: D\u00e9ployer via Jenkins\ntags: [jenkins, ci]\n---\n\n1. Ouvrir Jenkins\n2. Lancer le job\n",
     "global/pkg/SKILL.md": "---\nname: pkg\ndescription: Paquet de proc\u00e9dures\n---\nRacine du paquet\n",
@@ -1421,7 +1420,7 @@
           "resultat": {
             "ok": false,
             "error": "skill_save_rejected",
-            "message": "body requis (la proc\u00e9dure ne peut pas \u00eatre vide)",
+            "message": "body required (the procedure cannot be empty)",
             "fix": "Check name (non-empty) and body (non-empty procedure).",
             "next_action": null,
             "retryable": null
@@ -1441,7 +1440,7 @@
           "resultat": {
             "ok": false,
             "error": "skill_save_rejected",
-            "message": "body requis (la proc\u00e9dure ne peut pas \u00eatre vide)",
+            "message": "body required (the procedure cannot be empty)",
             "fix": "Check name (non-empty) and body (non-empty procedure).",
             "next_action": null,
             "retryable": null
@@ -1461,7 +1460,7 @@
           "resultat": {
             "ok": false,
             "error": "skill_save_rejected",
-            "message": "name invalide (vide apr\u00e8s normalisation)",
+            "message": "invalid name (empty after normalisation)",
             "fix": "Check name (non-empty) and body (non-empty procedure).",
             "next_action": null,
             "retryable": null
@@ -1481,7 +1480,7 @@
           "resultat": {
             "ok": false,
             "error": "skill_save_rejected",
-            "message": "name invalide (vide apr\u00e8s normalisation)",
+            "message": "invalid name (empty after normalisation)",
             "fix": "Check name (non-empty) and body (non-empty procedure).",
             "next_action": null,
             "retryable": null
@@ -6435,7 +6434,7 @@
           "resultat": {
             "ok": false,
             "error": "skill_add_file_rejected",
-            "message": "chemin invalide : relatif au dossier du skill (ex. scripts/run.sh), sans '..' ni segments cach\u00e9s",
+            "message": "invalid path: relative to the skill folder (e.g. scripts/run.sh), without '..' or hidden segments",
             "fix": "Check name (existing personal skill, created via skill_save) and path (relative, e.g. scripts/run.sh).",
             "next_action": null,
             "retryable": null
@@ -6453,7 +6452,7 @@
           "resultat": {
             "ok": false,
             "error": "skill_add_file_rejected",
-            "message": "chemin invalide : relatif au dossier du skill (ex. scripts/run.sh), sans '..' ni segments cach\u00e9s",
+            "message": "invalid path: relative to the skill folder (e.g. scripts/run.sh), without '..' or hidden segments",
             "fix": "Check name (existing personal skill, created via skill_save) and path (relative, e.g. scripts/run.sh).",
             "next_action": null,
             "retryable": null
@@ -6471,7 +6470,7 @@
           "resultat": {
             "ok": false,
             "error": "skill_add_file_rejected",
-            "message": "chemin invalide : relatif au dossier du skill (ex. scripts/run.sh), sans '..' ni segments cach\u00e9s",
+            "message": "invalid path: relative to the skill folder (e.g. scripts/run.sh), without '..' or hidden segments",
             "fix": "Check name (existing personal skill, created via skill_save) and path (relative, e.g. scripts/run.sh).",
             "next_action": null,
             "retryable": null
@@ -6489,7 +6488,7 @@
           "resultat": {
             "ok": false,
             "error": "skill_add_file_rejected",
-            "message": "chemin invalide : relatif au dossier du skill (ex. scripts/run.sh), sans '..' ni segments cach\u00e9s",
+            "message": "invalid path: relative to the skill folder (e.g. scripts/run.sh), without '..' or hidden segments",
             "fix": "Check name (existing personal skill, created via skill_save) and path (relative, e.g. scripts/run.sh).",
             "next_action": null,
             "retryable": null
@@ -6507,7 +6506,7 @@
           "resultat": {
             "ok": false,
             "error": "skill_add_file_rejected",
-            "message": "SKILL.md se met \u00e0 jour via skill_save, pas via skill_add_file",
+            "message": "SKILL.md is updated via skill_save, not via skill_add_file",
             "fix": "Check name (existing personal skill, created via skill_save) and path (relative, e.g. scripts/run.sh).",
             "next_action": null,
             "retryable": null
@@ -6525,7 +6524,7 @@
           "resultat": {
             "ok": false,
             "error": "skill_add_file_rejected",
-            "message": "SKILL.md se met \u00e0 jour via skill_save, pas via skill_add_file",
+            "message": "SKILL.md is updated via skill_save, not via skill_add_file",
             "fix": "Check name (existing personal skill, created via skill_save) and path (relative, e.g. scripts/run.sh).",
             "next_action": null,
             "retryable": null
@@ -6543,7 +6542,7 @@
           "resultat": {
             "ok": false,
             "error": "skill_add_file_rejected",
-            "message": "content requis (fichier vide refus\u00e9)",
+            "message": "content required (empty file refused)",
             "fix": "Check name (existing personal skill, created via skill_save) and path (relative, e.g. scripts/run.sh).",
             "next_action": null,
             "retryable": null
@@ -6561,7 +6560,7 @@
           "resultat": {
             "ok": false,
             "error": "skill_add_file_rejected",
-            "message": "content requis (fichier vide refus\u00e9)",
+            "message": "content required (empty file refused)",
             "fix": "Check name (existing personal skill, created via skill_save) and path (relative, e.g. scripts/run.sh).",
             "next_action": null,
             "retryable": null
@@ -6579,7 +6578,7 @@
           "resultat": {
             "ok": false,
             "error": "skill_add_file_rejected",
-            "message": "chemin invalide : relatif au dossier du skill (ex. scripts/run.sh), sans '..' ni segments cach\u00e9s",
+            "message": "invalid path: relative to the skill folder (e.g. scripts/run.sh), without '..' or hidden segments",
             "fix": "Check name (existing personal skill, created via skill_save) and path (relative, e.g. scripts/run.sh).",
             "next_action": null,
             "retryable": null
@@ -6602,7 +6601,7 @@
           "resultat": {
             "ok": false,
             "error": "skill_add_file_rejected",
-            "message": "chemin invalide : relatif au dossier du skill (ex. scripts/run.sh), sans '..' ni segments cach\u00e9s",
+            "message": "invalid path: relative to the skill folder (e.g. scripts/run.sh), without '..' or hidden segments",
             "fix": "Check name (existing personal skill, created via skill_save) and path (relative, e.g. scripts/run.sh).",
             "next_action": null,
             "retryable": null
@@ -6625,7 +6624,7 @@
           "resultat": {
             "ok": false,
             "error": "skill_add_file_rejected",
-            "message": "fichier trop gros (262145 > 262144 octets)",
+            "message": "file too large (262145 > 262144 bytes)",
             "fix": "Check name (existing personal skill, created via skill_save) and path (relative, e.g. scripts/run.sh).",
             "next_action": null,
             "retryable": null
@@ -7030,7 +7029,7 @@
           "resultat": {
             "ok": false,
             "error": "skill_add_file_failed",
-            "message": "write failed: lstat: embedded null character in path",
+            "message": "write failed: path contains a NUL character",
             "fix": null,
             "next_action": null,
             "retryable": true
@@ -7048,7 +7047,7 @@
           "resultat": {
             "ok": false,
             "error": "skill_add_file_failed",
-            "message": "write failed: 'utf-8' codec can't encode character '\\ud800' in position <R>+33: surrogates not allowed",
+            "message": "write failed: path contains a lone surrogate",
             "fix": null,
             "next_action": null,
             "retryable": true
@@ -7105,7 +7104,7 @@
           "resultat": {
             "ok": false,
             "error": "skill_add_file_rejected",
-            "message": "chemin invalide : relatif au dossier du skill (ex. scripts/run.sh), sans '..' ni segments cach\u00e9s",
+            "message": "invalid path: relative to the skill folder (e.g. scripts/run.sh), without '..' or hidden segments",
             "fix": "Check name (existing personal skill, created via skill_save) and path (relative, e.g. scripts/run.sh).",
             "next_action": null,
             "retryable": null
@@ -7495,7 +7494,7 @@
           "resultat": {
             "ok": false,
             "error": "skill_add_file_rejected",
-            "message": "skill perso \u00ab inconnu \u00bb introuvable au format dossier \u2014 cr\u00e9e-le d'abord avec skill_save",
+            "message": "personal skill \u00ab inconnu \u00bb not found in folder format: create it first with skill_save",
             "fix": "Check name (existing personal skill, created via skill_save) and path (relative, e.g. scripts/run.sh).",
             "next_action": null,
             "retryable": null
@@ -7513,7 +7512,7 @@
           "resultat": {
             "ok": false,
             "error": "skill_add_file_rejected",
-            "message": "skill perso \u00ab note \u00bb introuvable au format dossier \u2014 cr\u00e9e-le d'abord avec skill_save",
+            "message": "personal skill \u00ab note \u00bb not found in folder format: create it first with skill_save",
             "fix": "Check name (existing personal skill, created via skill_save) and path (relative, e.g. scripts/run.sh).",
             "next_action": null,
             "retryable": null
@@ -7921,7 +7920,7 @@
           "resultat": {
             "ok": false,
             "error": "skill_add_file_rejected",
-            "message": "skill perso \u00ab lourd \u00bb introuvable au format dossier \u2014 cr\u00e9e-le d'abord avec skill_save",
+            "message": "personal skill \u00ab lourd \u00bb not found in folder format: create it first with skill_save",
             "fix": "Check name (existing personal skill, created via skill_save) and path (relative, e.g. scripts/run.sh).",
             "next_action": null,
             "retryable": null
@@ -7939,7 +7938,7 @@
           "resultat": {
             "ok": false,
             "error": "skill_add_file_rejected",
-            "message": "skill perso \u00ab mon-perso \u00bb introuvable au format dossier \u2014 cr\u00e9e-le d'abord avec skill_save",
+            "message": "personal skill \u00ab mon-perso \u00bb not found in folder format: create it first with skill_save",
             "fix": "Check name (existing personal skill, created via skill_save) and path (relative, e.g. scripts/run.sh).",
             "next_action": null,
             "retryable": null
@@ -7989,7 +7988,7 @@
               "x.txt"
             ],
             "sandbox_path": null,
-            "note": "Ce skill embarque des fichiers (champ `files`). Lis-en un avec `skill_read_file('reset-qdrant', '<chemin>')` et ex\u00e9cute un script avec `skill_run_script('reset-qdrant', 'scripts/<x>.py')` \u2014 les fichiers ne sont PAS dans /work, n'essaie pas read_file/execute_shell dessus."
+            "note": "This skill bundles files (field `files`). Read one with `skill_read_file('reset-qdrant', '<path>')` and run a script with `skill_run_script('reset-qdrant', 'scripts/<x>.py')` \u2014 the files are NOT in /work, do not try read_file/execute_shell on them."
           },
           "infos": [
             "skill_get: loaded 'reset-qdrant' (19 chars, folder)"
@@ -8112,7 +8111,7 @@
             "is_folder": true,
             "files": null,
             "sandbox_path": null,
-            "note": "Sous-skills (charge-les via skill_get) : `pkg/child`."
+            "note": "Sub-skills (load them via skill_get): `pkg/child`."
           },
           "infos": [
             "skill_get: loaded 'pkg' (16 chars, folder)"
@@ -8135,7 +8134,7 @@
             "is_folder": true,
             "files": null,
             "sandbox_path": null,
-            "note": "Sous-skills (charge-les via skill_get) : `pkg/child/grand`."
+            "note": "Sub-skills (load them via skill_get): `pkg/child/grand`."
           },
           "infos": [
             "skill_get: loaded 'child' (6 chars, folder)"
@@ -8158,7 +8157,7 @@
             "is_folder": true,
             "files": null,
             "sandbox_path": null,
-            "note": "Sous-skills (charge-les via skill_get) : `pkg/child/grand`."
+            "note": "Sub-skills (load them via skill_get): `pkg/child/grand`."
           },
           "infos": [
             "skill_get: loaded 'child' (6 chars, folder)"
@@ -8243,7 +8242,7 @@
               "scripts/run.sh"
             ],
             "sandbox_path": null,
-            "note": "Ce skill embarque des fichiers (champ `files`). Lis-en un avec `skill_read_file('lourd', '<chemin>')` et ex\u00e9cute un script avec `skill_run_script('lourd', 'scripts/<x>.py')` \u2014 les fichiers ne sont PAS dans /work, n'essaie pas read_file/execute_shell dessus."
+            "note": "This skill bundles files (field `files`). Read one with `skill_read_file('lourd', '<path>')` and run a script with `skill_run_script('lourd', 'scripts/<x>.py')` \u2014 the files are NOT in /work, do not try read_file/execute_shell on them."
           },
           "infos": [
             "skill_get: loaded 'lourd' (24 chars, folder)"
@@ -8293,7 +8292,7 @@
               "scripts/a.sh"
             ],
             "sandbox_path": null,
-            "note": "Ce skill embarque des fichiers (champ `files`). Lis-en un avec `skill_read_file('mon-perso', '<chemin>')` et ex\u00e9cute un script avec `skill_run_script('mon-perso', 'scripts/<x>.py')` \u2014 les fichiers ne sont PAS dans /work, n'essaie pas read_file/execute_shell dessus."
+            "note": "This skill bundles files (field `files`). Read one with `skill_read_file('mon-perso', '<path>')` and run a script with `skill_run_script('mon-perso', 'scripts/<x>.py')` \u2014 the files are NOT in /work, do not try read_file/execute_shell on them."
           },
           "infos": [
             "skill_get: loaded 'mon-perso' (12 chars, folder)"
@@ -8348,7 +8347,7 @@
             "ok": false,
             "error": "skill_not_found",
             "message": "no skill named 'secret-bob'.",
-            "fix": "Use a name present in the skills index.",
+            "fix": "Closest names: legacy-ops. Use a name present in the skills index.",
             "next_action": null,
             "retryable": null
           },
@@ -8364,7 +8363,7 @@
             "ok": false,
             "error": "skill_not_found",
             "message": "no skill named 'staged'.",
-            "fix": "Use a name present in the skills index.",
+            "fix": "Closest names: note. Use a name present in the skills index.",
             "next_action": null,
             "retryable": null
           },
@@ -8467,7 +8466,7 @@
               "scripts/run.sh"
             ],
             "sandbox_path": null,
-            "note": "Ce skill embarque des fichiers (champ `files`). Lis-en un avec `skill_read_file('lourd', '<chemin>')` et ex\u00e9cute un script avec `skill_run_script('lourd', 'scripts/<x>.py')` \u2014 les fichiers ne sont PAS dans /work, n'essaie pas read_file/execute_shell dessus."
+            "note": "This skill bundles files (field `files`). Read one with `skill_read_file('lourd', '<path>')` and run a script with `skill_run_script('lourd', 'scripts/<x>.py')` \u2014 the files are NOT in /work, do not try read_file/execute_shell on them."
           },
           "infos": [
             "skill_get: loaded 'lourd' (24 chars, folder)"
@@ -8659,7 +8658,7 @@
             "ok": true,
             "name": "lourd",
             "path": "references/binaire.bin",
-            "content": "a\ufffdb\u00e9\u0800\ud83d\ude00\ufffdc\ufffd(\ufffd\ufffd\ufffd",
+            "content": "a\ufffdb\u00e9\u0800😀\ufffdc\ufffd(\ufffd\ufffd\ufffd",
             "size": 21,
             "truncated": false
           },
@@ -8715,7 +8714,7 @@
           "resultat": {
             "ok": false,
             "error": "skill_file_not_found",
-            "message": "fichier introuvable : references/dir",
+            "message": "file not found: references/dir",
             "fix": "Use a path listed in `files` (skill_get).",
             "next_action": null,
             "retryable": null
@@ -8751,7 +8750,7 @@
           "resultat": {
             "ok": false,
             "error": "skill_file_not_found",
-            "message": "fichier introuvable : references",
+            "message": "file not found: references",
             "fix": "Use a path listed in `files` (skill_get).",
             "next_action": null,
             "retryable": null
@@ -8768,7 +8767,7 @@
           "resultat": {
             "ok": false,
             "error": "skill_file_not_found",
-            "message": "fichier introuvable : .",
+            "message": "file not found: .",
             "fix": "Use a path listed in `files` (skill_get).",
             "next_action": null,
             "retryable": null
@@ -8804,8 +8803,8 @@
           "resultat": {
             "ok": false,
             "error": "skill_read_rejected",
-            "message": "chemin hors du dossier du skill",
-            "fix": "path relatif au dossier du skill (ex. 'scripts/run.py'), issu de la liste `files` de skill_get.",
+            "message": "path outside the skill folder",
+            "fix": "path relative to the skill folder (e.g. 'scripts/run.py'), taken from the `files` list of skill_get.",
             "next_action": null,
             "retryable": null
           },
@@ -8821,8 +8820,8 @@
           "resultat": {
             "ok": false,
             "error": "skill_read_rejected",
-            "message": "chemin hors du dossier du skill",
-            "fix": "path relatif au dossier du skill (ex. 'scripts/run.py'), issu de la liste `files` de skill_get.",
+            "message": "path outside the skill folder",
+            "fix": "path relative to the skill folder (e.g. 'scripts/run.py'), taken from the `files` list of skill_get.",
             "next_action": null,
             "retryable": null
           },
@@ -8857,8 +8856,8 @@
           "resultat": {
             "ok": false,
             "error": "skill_read_rejected",
-            "message": "chemin hors du dossier du skill",
-            "fix": "path relatif au dossier du skill (ex. 'scripts/run.py'), issu de la liste `files` de skill_get.",
+            "message": "path outside the skill folder",
+            "fix": "path relative to the skill folder (e.g. 'scripts/run.py'), taken from the `files` list of skill_get.",
             "next_action": null,
             "retryable": null
           },
@@ -8893,7 +8892,7 @@
           "resultat": {
             "ok": false,
             "error": "skill_file_not_found",
-            "message": "fichier introuvable : references/absent.txt",
+            "message": "file not found: references/absent.txt",
             "fix": "Use a path listed in `files` (skill_get).",
             "next_action": null,
             "retryable": null
@@ -8910,7 +8909,7 @@
           "resultat": {
             "ok": false,
             "error": "skill_file_not_found",
-            "message": "fichier introuvable : references/lien-boucle",
+            "message": "file not found: references/lien-boucle",
             "fix": "Use a path listed in `files` (skill_get).",
             "next_action": null,
             "retryable": null
@@ -8927,7 +8926,7 @@
           "resultat": {
             "ok": false,
             "error": "skill_file_not_found",
-            "message": "fichier introuvable : references/boucle-a",
+            "message": "file not found: references/boucle-a",
             "fix": "Use a path listed in `files` (skill_get).",
             "next_action": null,
             "retryable": null
@@ -8982,8 +8981,8 @@
           "resultat": {
             "ok": false,
             "error": "skill_read_rejected",
-            "message": "chemin hors du dossier du skill",
-            "fix": "path relatif au dossier du skill (ex. 'scripts/run.py'), issu de la liste `files` de skill_get.",
+            "message": "path outside the skill folder",
+            "fix": "path relative to the skill folder (e.g. 'scripts/run.py'), taken from the `files` list of skill_get.",
             "next_action": null,
             "retryable": null
           },
@@ -8999,8 +8998,8 @@
           "resultat": {
             "ok": false,
             "error": "skill_read_rejected",
-            "message": "chemin hors du dossier du skill",
-            "fix": "path relatif au dossier du skill (ex. 'scripts/run.py'), issu de la liste `files` de skill_get.",
+            "message": "path outside the skill folder",
+            "fix": "path relative to the skill folder (e.g. 'scripts/run.py'), taken from the `files` list of skill_get.",
             "next_action": null,
             "retryable": null
           },
@@ -9016,7 +9015,7 @@
           "resultat": {
             "ok": false,
             "error": "skill_file_not_found",
-            "message": "fichier introuvable : references/lien-casse",
+            "message": "file not found: references/lien-casse",
             "fix": "Use a path listed in `files` (skill_get).",
             "next_action": null,
             "retryable": null
@@ -9109,7 +9108,7 @@
           "resultat": {
             "ok": false,
             "error": "skill_file_not_found",
-            "message": "fichier introuvable : scripts/run.sh/x",
+            "message": "file not found: scripts/run.sh/x",
             "fix": "Use a path listed in `files` (skill_get).",
             "next_action": null,
             "retryable": null
@@ -9133,8 +9132,9 @@
               ]
             }
           },
-          "exception": "OSError",
-          "message": "[Errno 36] File name too long: '<R>/global/lourd/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn/x'",
+          "resultat": {
+            "exception": "[Errno 36] File name too long: '<R>/global/lourd/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn/x'"
+          },
           "infos": []
         },
         {
@@ -9149,13 +9149,14 @@
               ]
             }
           },
-          "exception": "OSError",
-          "message": {
-            "$long": [
-              6049,
-              "01a10fc67738666d",
-              "[Errno 36] File name too long: '<R>/glob"
-            ]
+          "resultat": {
+            "exception": {
+              "$long": [
+                6049,
+                "01a10fc67738666d",
+                "[Errno 36] File name too long: '<R>/glob"
+              ]
+            }
           },
           "infos": []
         },
@@ -9188,7 +9189,7 @@
           "resultat": {
             "ok": false,
             "error": "skill_file_not_found",
-            "message": "fichier introuvable : scripts/RUN.SH",
+            "message": "file not found: scripts/RUN.SH",
             "fix": "Use a path listed in `files` (skill_get).",
             "next_action": null,
             "retryable": null
@@ -9205,7 +9206,7 @@
           "resultat": {
             "ok": false,
             "error": "skill_file_not_found",
-            "message": "fichier introuvable : scripts\\run.sh",
+            "message": "file not found: scripts\\run.sh",
             "fix": "Use a path listed in `files` (skill_get).",
             "next_action": null,
             "retryable": null
@@ -9222,8 +9223,8 @@
           "resultat": {
             "ok": false,
             "error": "skill_read_rejected",
-            "message": "chemin requis",
-            "fix": "path relatif au dossier du skill (ex. 'scripts/run.py'), issu de la liste `files` de skill_get.",
+            "message": "path required",
+            "fix": "path relative to the skill folder (e.g. 'scripts/run.py'), taken from the `files` list of skill_get.",
             "next_action": null,
             "retryable": null
           },
@@ -9239,8 +9240,8 @@
           "resultat": {
             "ok": false,
             "error": "skill_read_rejected",
-            "message": "chemin requis",
-            "fix": "path relatif au dossier du skill (ex. 'scripts/run.py'), issu de la liste `files` de skill_get.",
+            "message": "path required",
+            "fix": "path relative to the skill folder (e.g. 'scripts/run.py'), taken from the `files` list of skill_get.",
             "next_action": null,
             "retryable": null
           },
@@ -9256,8 +9257,8 @@
           "resultat": {
             "ok": false,
             "error": "skill_read_rejected",
-            "message": "chemin requis",
-            "fix": "path relatif au dossier du skill (ex. 'scripts/run.py'), issu de la liste `files` de skill_get.",
+            "message": "path required",
+            "fix": "path relative to the skill folder (e.g. 'scripts/run.py'), taken from the `files` list of skill_get.",
             "next_action": null,
             "retryable": null
           },
@@ -9273,8 +9274,8 @@
           "resultat": {
             "ok": false,
             "error": "skill_read_rejected",
-            "message": "'utf-8' codec can't encode character '\\ud800' in position <R>+15: surrogates not allowed",
-            "fix": "path relatif au dossier du skill (ex. 'scripts/run.py'), issu de la liste `files` de skill_get.",
+            "message": "path contains a lone surrogate",
+            "fix": "path relative to the skill folder (e.g. 'scripts/run.py'), taken from the `files` list of skill_get.",
             "next_action": null,
             "retryable": null
           },
@@ -9290,8 +9291,8 @@
           "resultat": {
             "ok": false,
             "error": "skill_read_rejected",
-            "message": "'utf-8' codec can't encode character '\\udfff' in position <R>+16: surrogates not allowed",
-            "fix": "path relatif au dossier du skill (ex. 'scripts/run.py'), issu de la liste `files` de skill_get.",
+            "message": "path contains a lone surrogate",
+            "fix": "path relative to the skill folder (e.g. 'scripts/run.py'), taken from the `files` list of skill_get.",
             "next_action": null,
             "retryable": null
           },
@@ -9307,7 +9308,7 @@
           "resultat": {
             "ok": false,
             "error": "skill_no_files",
-            "message": "ce skill n'embarque aucun fichier.",
+            "message": "this skill bundles no files.",
             "fix": "skill_get(name) already returns its body (SKILL.md).",
             "next_action": null,
             "retryable": null
@@ -9429,7 +9430,6 @@
       "etapes": [
         {
           "outil": "ask_user",
-          "utilisateur": "alice",
           "args": {
             "questions": [
               {
@@ -9446,16 +9446,12 @@
             "ok": true,
             "displayed": true,
             "count": 1,
-            "note": "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. \u00ab R\u00e9ponds au questionnaire ci-dessous \ud83d\udc47 \u00bb) without repeating the questions; the answers arrive in the next user message.",
+            "note": "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. \u00ab Answer the questionnaire below 👇 \u00bb) without repeating the questions; the answers arrive in the next user message.",
             "warning": null
-          },
-          "infos": [
-            "ask_user: questionnaire of 1 question(s) displayed"
-          ]
+          }
         },
         {
           "outil": "ask_user",
-          "utilisateur": "alice",
           "args": {
             "questions": [
               {
@@ -9469,16 +9465,12 @@
             "ok": true,
             "displayed": true,
             "count": 1,
-            "note": "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. \u00ab R\u00e9ponds au questionnaire ci-dessous \ud83d\udc47 \u00bb) without repeating the questions; the answers arrive in the next user message.",
+            "note": "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. \u00ab Answer the questionnaire below 👇 \u00bb) without repeating the questions; the answers arrive in the next user message.",
             "warning": null
-          },
-          "infos": [
-            "ask_user: questionnaire of 1 question(s) displayed"
-          ]
+          }
         },
         {
           "outil": "ask_user",
-          "utilisateur": "alice",
           "args": {
             "questions": [
               {
@@ -9491,16 +9483,12 @@
             "ok": true,
             "displayed": true,
             "count": 1,
-            "note": "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. \u00ab R\u00e9ponds au questionnaire ci-dessous \ud83d\udc47 \u00bb) without repeating the questions; the answers arrive in the next user message.",
+            "note": "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. \u00ab Answer the questionnaire below 👇 \u00bb) without repeating the questions; the answers arrive in the next user message.",
             "warning": null
-          },
-          "infos": [
-            "ask_user: questionnaire of 1 question(s) displayed"
-          ]
+          }
         },
         {
           "outil": "ask_user",
-          "utilisateur": "alice",
           "args": {
             "questions": [
               {
@@ -9519,16 +9507,12 @@
             "ok": true,
             "displayed": true,
             "count": 1,
-            "note": "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. \u00ab R\u00e9ponds au questionnaire ci-dessous \ud83d\udc47 \u00bb) without repeating the questions; the answers arrive in the next user message.",
+            "note": "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. \u00ab Answer the questionnaire below 👇 \u00bb) without repeating the questions; the answers arrive in the next user message.",
             "warning": null
-          },
-          "infos": [
-            "ask_user: questionnaire of 1 question(s) displayed"
-          ]
+          }
         },
         {
           "outil": "ask_user",
-          "utilisateur": "alice",
           "args": {
             "questions": [
               {
@@ -9607,16 +9591,12 @@
             "ok": true,
             "displayed": true,
             "count": 8,
-            "note": "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. \u00ab R\u00e9ponds au questionnaire ci-dessous \ud83d\udc47 \u00bb) without repeating the questions; the answers arrive in the next user message.",
+            "note": "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. \u00ab Answer the questionnaire below 👇 \u00bb) without repeating the questions; the answers arrive in the next user message.",
             "warning": "Input clipped before display \u2014 2 question(s) dropped (max 8). Only what is listed in `count` was actually shown."
-          },
-          "infos": [
-            "ask_user: questionnaire of 8 question(s) displayed"
-          ]
+          }
         },
         {
           "outil": "ask_user",
-          "utilisateur": "alice",
           "args": {
             "questions": [
               {
@@ -9645,16 +9625,12 @@
             "ok": true,
             "displayed": true,
             "count": 1,
-            "note": "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. \u00ab R\u00e9ponds au questionnaire ci-dessous \ud83d\udc47 \u00bb) without repeating the questions; the answers arrive in the next user message.",
-            "warning": "Input clipped before display \u2014 3 option(s) dropped on 'Beaucoup ?' (max 12). Only what is listed in `count` was actually shown."
-          },
-          "infos": [
-            "ask_user: questionnaire of 1 question(s) displayed"
-          ]
+            "note": "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. \u00ab Answer the questionnaire below 👇 \u00bb) without repeating the questions; the answers arrive in the next user message.",
+            "warning": "Input clipped before display \u2014 3 option(s) dropped on \"Beaucoup ?\" (max 12). Only what is listed in `count` was actually shown."
+          }
         },
         {
           "outil": "ask_user",
-          "utilisateur": "alice",
           "args": {
             "questions": [
               {
@@ -9679,16 +9655,12 @@
             "ok": true,
             "displayed": true,
             "count": 1,
-            "note": "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. \u00ab R\u00e9ponds au questionnaire ci-dessous \ud83d\udc47 \u00bb) without repeating the questions; the answers arrive in the next user message.",
+            "note": "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. \u00ab Answer the questionnaire below 👇 \u00bb) without repeating the questions; the answers arrive in the next user message.",
             "warning": "Input clipped before display \u2014 question text cut at 300 chars. Only what is listed in `count` was actually shown."
-          },
-          "infos": [
-            "ask_user: questionnaire of 1 question(s) displayed"
-          ]
+          }
         },
         {
           "outil": "ask_user",
-          "utilisateur": "alice",
           "args": {
             "questions": [
               {
@@ -9700,13 +9672,13 @@
                         299
                       ]
                     },
-                    "\ud83d\ude00\ud83d\ude00"
+                    "😀😀"
                   ]
                 },
                 "options": [
                   {
                     "$rep": [
-                      "\ud83d\ude00",
+                      "😀",
                       130
                     ]
                   }
@@ -9718,16 +9690,12 @@
             "ok": true,
             "displayed": true,
             "count": 1,
-            "note": "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. \u00ab R\u00e9ponds au questionnaire ci-dessous \ud83d\udc47 \u00bb) without repeating the questions; the answers arrive in the next user message.",
+            "note": "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. \u00ab Answer the questionnaire below 👇 \u00bb) without repeating the questions; the answers arrive in the next user message.",
             "warning": "Input clipped before display \u2014 question text cut at 300 chars. Only what is listed in `count` was actually shown."
-          },
-          "infos": [
-            "ask_user: questionnaire of 1 question(s) displayed"
-          ]
+          }
         },
         {
           "outil": "ask_user",
-          "utilisateur": "alice",
           "args": {
             "questions": [
               {
@@ -9740,16 +9708,12 @@
             "ok": true,
             "displayed": true,
             "count": 1,
-            "note": "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. \u00ab R\u00e9ponds au questionnaire ci-dessous \ud83d\udc47 \u00bb) without repeating the questions; the answers arrive in the next user message.",
+            "note": "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. \u00ab Answer the questionnaire below 👇 \u00bb) without repeating the questions; the answers arrive in the next user message.",
             "warning": null
-          },
-          "infos": [
-            "ask_user: questionnaire of 1 question(s) displayed"
-          ]
+          }
         },
         {
           "outil": "ask_user",
-          "utilisateur": "alice",
           "args": {
             "questions": [
               {
@@ -9762,16 +9726,12 @@
             "ok": true,
             "displayed": true,
             "count": 1,
-            "note": "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. \u00ab R\u00e9ponds au questionnaire ci-dessous \ud83d\udc47 \u00bb) without repeating the questions; the answers arrive in the next user message.",
+            "note": "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. \u00ab Answer the questionnaire below 👇 \u00bb) without repeating the questions; the answers arrive in the next user message.",
             "warning": null
-          },
-          "infos": [
-            "ask_user: questionnaire of 1 question(s) displayed"
-          ]
+          }
         },
         {
           "outil": "ask_user",
-          "utilisateur": "alice",
           "args": {
             "questions": [
               {
@@ -9790,16 +9750,12 @@
             "ok": true,
             "displayed": true,
             "count": 1,
-            "note": "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. \u00ab R\u00e9ponds au questionnaire ci-dessous \ud83d\udc47 \u00bb) without repeating the questions; the answers arrive in the next user message.",
+            "note": "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. \u00ab Answer the questionnaire below 👇 \u00bb) without repeating the questions; the answers arrive in the next user message.",
             "warning": null
-          },
-          "infos": [
-            "ask_user: questionnaire of 1 question(s) displayed"
-          ]
+          }
         },
         {
           "outil": "ask_user",
-          "utilisateur": "alice",
           "args": {
             "questions": [
               {
@@ -9818,16 +9774,12 @@
             "ok": true,
             "displayed": true,
             "count": 3,
-            "note": "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. \u00ab R\u00e9ponds au questionnaire ci-dessous \ud83d\udc47 \u00bb) without repeating the questions; the answers arrive in the next user message.",
+            "note": "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. \u00ab Answer the questionnaire below 👇 \u00bb) without repeating the questions; the answers arrive in the next user message.",
             "warning": null
-          },
-          "infos": [
-            "ask_user: questionnaire of 3 question(s) displayed"
-          ]
+          }
         },
         {
           "outil": "ask_user",
-          "utilisateur": "alice",
           "args": {
             "questions": [
               "texte",
@@ -9843,57 +9795,35 @@
             "ok": true,
             "displayed": true,
             "count": 1,
-            "note": "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. \u00ab R\u00e9ponds au questionnaire ci-dessous \ud83d\udc47 \u00bb) without repeating the questions; the answers arrive in the next user message.",
+            "note": "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. \u00ab Answer the questionnaire below 👇 \u00bb) without repeating the questions; the answers arrive in the next user message.",
             "warning": null
-          },
-          "infos": [
-            "ask_user: questionnaire of 1 question(s) displayed"
-          ]
+          }
         },
         {
           "outil": "ask_user",
-          "utilisateur": "alice",
           "args": {
             "questions": [
               {
-                "q": {
-                  "$f": "5.0"
-                }
+                "q": 5
               },
               {
-                "q": {
-                  "$f": "1e+16"
-                }
+                "q": 10000000000000000
               },
               {
-                "q": {
-                  "$i": "123456789012345678901234567890"
-                }
+                "q": 123456789012345678901234567890
               },
               {
-                "q": {
-                  "$f": "-0.0"
-                },
+                "q": 0,
                 "question": "repli"
               },
               {
-                "q": {
-                  "$f": "0.1"
-                },
+                "q": 0.1,
                 "options": [
-                  {
-                    "$f": "2.50"
-                  },
-                  {
-                    "$i": "9007199254740993"
-                  },
-                  {
-                    "$f": "100.0"
-                  }
+                  2.5,
+                  9007199254740993,
+                  100
                 ],
-                "multi": {
-                  "$f": "0.5"
-                }
+                "multi": 0.5
               }
             ]
           },
@@ -9901,29 +9831,21 @@
             "ok": true,
             "displayed": true,
             "count": 5,
-            "note": "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. \u00ab R\u00e9ponds au questionnaire ci-dessous \ud83d\udc47 \u00bb) without repeating the questions; the answers arrive in the next user message.",
+            "note": "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. \u00ab Answer the questionnaire below 👇 \u00bb) without repeating the questions; the answers arrive in the next user message.",
             "warning": null
-          },
-          "infos": [
-            "ask_user: questionnaire of 5 question(s) displayed"
-          ]
+          }
         },
         {
           "outil": "ask_user",
-          "utilisateur": "alice",
           "args": {
             "questions": [
               {
                 "q": "multi \u00e0 z\u00e9ro",
-                "multi": {
-                  "$f": "0.0"
-                }
+                "multi": 0
               },
               {
                 "q": "entier long",
-                "multi": {
-                  "$i": "9007199254740993"
-                }
+                "multi": 9007199254740993
               }
             ]
           },
@@ -9931,16 +9853,12 @@
             "ok": true,
             "displayed": true,
             "count": 2,
-            "note": "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. \u00ab R\u00e9ponds au questionnaire ci-dessous \ud83d\udc47 \u00bb) without repeating the questions; the answers arrive in the next user message.",
+            "note": "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. \u00ab Answer the questionnaire below 👇 \u00bb) without repeating the questions; the answers arrive in the next user message.",
             "warning": null
-          },
-          "infos": [
-            "ask_user: questionnaire of 2 question(s) displayed"
-          ]
+          }
         },
         {
           "outil": "ask_user",
-          "utilisateur": "alice",
           "args": {
             "questions": []
           },
@@ -9951,12 +9869,10 @@
             "fix": "Pass questions=[{\"q\": \"\u2026\", \"options\": [\"\u2026\"], \"multi\": false}, \u2026] (1 to 8 questions, non-empty q).",
             "next_action": null,
             "retryable": null
-          },
-          "infos": []
+          }
         },
         {
           "outil": "ask_user",
-          "utilisateur": "alice",
           "args": {
             "questions": [
               {}
@@ -9969,12 +9885,10 @@
             "fix": "Pass questions=[{\"q\": \"\u2026\", \"options\": [\"\u2026\"], \"multi\": false}, \u2026] (1 to 8 questions, non-empty q).",
             "next_action": null,
             "retryable": null
-          },
-          "infos": []
+          }
         },
         {
           "outil": "ask_user",
-          "utilisateur": "alice",
           "args": {
             "questions": [
               {
@@ -9989,12 +9903,10 @@
             "fix": "Pass questions=[{\"q\": \"\u2026\", \"options\": [\"\u2026\"], \"multi\": false}, \u2026] (1 to 8 questions, non-empty q).",
             "next_action": null,
             "retryable": null
-          },
-          "infos": []
+          }
         },
         {
           "outil": "ask_user",
-          "utilisateur": "alice",
           "args": {
             "questions": [
               {
@@ -10098,16 +10010,12 @@
             "ok": true,
             "displayed": true,
             "count": 8,
-            "note": "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. \u00ab R\u00e9ponds au questionnaire ci-dessous \ud83d\udc47 \u00bb) without repeating the questions; the answers arrive in the next user message.",
-            "warning": "Input clipped before display \u2014 3 question(s) dropped (max 8); question text cut at 300 chars; 3 option(s) dropped on 'mot mot mot mot mot mot mot mot mot mot ' (max 12). Only what is listed in `count` was actually shown."
-          },
-          "infos": [
-            "ask_user: questionnaire of 8 question(s) displayed"
-          ]
+            "note": "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. \u00ab Answer the questionnaire below 👇 \u00bb) without repeating the questions; the answers arrive in the next user message.",
+            "warning": "Input clipped before display \u2014 3 question(s) dropped (max 8); question text cut at 300 chars; 3 option(s) dropped on \"mot mot mot mot mot mot mot mot mot mot \" (max 12). Only what is listed in `count` was actually shown."
+          }
         },
         {
           "outil": "ask_user",
-          "utilisateur": "alice",
           "args": {
             "questions": [
               {
@@ -10132,12 +10040,9 @@
             "ok": true,
             "displayed": true,
             "count": 4,
-            "note": "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. \u00ab R\u00e9ponds au questionnaire ci-dessous \ud83d\udc47 \u00bb) without repeating the questions; the answers arrive in the next user message.",
+            "note": "Questionnaire displayed to the user above their prompt bar. End your turn NOW with one short sentence (e.g. \u00ab Answer the questionnaire below 👇 \u00bb) without repeating the questions; the answers arrive in the next user message.",
             "warning": null
-          },
-          "infos": [
-            "ask_user: questionnaire of 4 question(s) displayed"
-          ]
+          }
         }
       ]
     },
@@ -10440,7 +10345,7 @@
             "ok": false,
             "error": "skill_not_found",
             "message": "no skill named 'secret-alice'.",
-            "fix": "Use a name present in the skills index.",
+            "fix": "Closest names: secret-bob. Use a name present in the skills index.",
             "next_action": null,
             "retryable": null
           },
@@ -11163,7 +11068,7 @@
           "resultat": {
             "ok": false,
             "error": "skill_file_not_found",
-            "message": "fichier introuvable : f.txt",
+            "message": "file not found: f.txt",
             "fix": "Use a path listed in `files` (skill_get).",
             "next_action": null,
             "retryable": null

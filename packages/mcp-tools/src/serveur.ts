@@ -11,9 +11,6 @@ import {
   journalDe,
   messageErreurOs,
   noterOrdreDesCles,
-  pyJsonDumps,
-  pyJsonLoads,
-  reprPy,
   warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
@@ -40,8 +37,8 @@ import { tokenIdentity } from "./boite";
 import { parseTokenClaims } from "./token-claims-schema";
 import { ErreurOutil, LimiteConcurrence, LimiteDebit } from "./limites";
 import { estEnveloppeErreur } from "./modeles";
+import { jsonText } from "./json-text";
 import { famillesCachees } from "./portee";
-import { jsonPydantic, titlePy } from "./texte";
 
 /** `SUPPORTED_PROTOCOL_VERSIONS` du SDK Python (mcp 1.27.1). */
 export const VERSIONS_PROTOCOLE: readonly string[] = ["2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25"];
@@ -223,29 +220,30 @@ function taillePageEnv(): number {
   return Math.max(1, envInt(process.env, "LOCAL_MCP_LIST_PAGE_SIZE") ?? 100);
 }
 
-/** Curseur opaque de FastMCP : base64 URL (avec `=`) de `{"o": <décalage>}`. */
+/** Opaque page cursor: base64url, padded, of `{"o":<offset>}`. */
 export function encoderCurseur(decalage: number): string {
-  const b = Buffer.from(pyJsonDumps({ o: decalage }), "utf8").toString("base64url");
+  const b = Buffer.from(JSON.stringify({ o: decalage }), "utf8").toString("base64url");
   return b + "=".repeat((4 - (b.length % 4)) % 4);
 }
 
-/** `CursorState.decode` : décalage entier, sinon `Invalid cursor: <curseur>` (-32602) ; les caractères hors alphabet sont ignorés comme par `b64decode`. */
+/** A decoded page cursor: its offset (other keys ignored). */
+const cursorSchema = z.object({ o: z.int() });
+
+/** Offset of a page cursor, else `Invalid cursor: <cursor>` (-32602); characters outside the base64url alphabet are skipped. */
 export function decoderCurseur(curseur: string): number {
   const invalide = new ErreurProtocole(-32602, `Invalid cursor: ${curseur}`);
   const propre = curseur.replace(/[^A-Za-z0-9_=-]/gu, "");
   if (propre.length % 4 !== 0 || !/^[A-Za-z0-9_-]*={0,2}$/u.test(propre)) throw invalide;
   let d: unknown;
   try {
-    const octets = Buffer.from(propre, "base64url");
-    const t = new TextDecoder("utf-8", { fatal: true }).decode(octets);
-    d = pyJsonLoads(t);
-  } catch {
+    d = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.from(propre, "base64url")));
+  } catch (e) {
+    if (!(e instanceof TypeError || e instanceof SyntaxError)) throw e;
     throw invalide;
   }
-  const o = estDict(d) ? d["o"] : undefined;
-  if (typeof o === "boolean") return o ? 1 : 0;
-  if (typeof o !== "number" || !Number.isInteger(o)) throw invalide;
-  return o;
+  const parsed = cursorSchema.safeParse(d);
+  if (!parsed.success) throw invalide;
+  return parsed.data.o;
 }
 
 /** Valeur JSON du `structuredContent` : flottants marqués rendus en nombres, entiers longs approchés. */
@@ -256,7 +254,7 @@ function jsonable(v: unknown): unknown {
   if (Array.isArray(v)) return v.map(jsonable);
   if (estDict(v)) {
     const copie: Dict = {};
-    for (const k of clesOrdonnees(v)) copie[k] = jsonable(v[k]);
+    for (const k of Object.keys(v)) copie[k] = jsonable(v[k]);
     return copie;
   }
   return v;
@@ -309,7 +307,7 @@ function estBloc(v: unknown): boolean {
   return requis.every((k) => Object.hasOwn(v, k)) && Object.keys(v).every((k) => permis.has(k));
 }
 
-/** `_convert_to_content` : texte brut, octets, blocs, sinon le texte JSON de pydantic_core. */
+/** Content of a tool result (`_convert_to_content`): plain text, bytes (UTF-8 text, else base64), content blocks, else its compact JSON text. */
 function contenus(v: unknown): Dict[] {
   if (v === null || v === undefined) return [];
   if (typeof v === "string") return [texte(v)];
@@ -319,7 +317,7 @@ function contenus(v: unknown): Dict[] {
   }
   if (Array.isArray(v) && v.length > 0 && v.every(estBloc)) return v as Dict[];
   if (estBloc(v)) return [v as Dict];
-  return [texte(jsonPydantic(v))];
+  return [texte(jsonText(v))];
 }
 
 /** Résultat brut de l'outil → `CallToolResult` (enveloppe `result`, validation de la sortie comme le SDK Python). */
@@ -361,7 +359,7 @@ async function runHandler(name: string, handler: () => unknown): Promise<unknown
   } catch (e) {
     if (e instanceof ErreurOutil) throw e;
     log().error(`Error calling tool '${name}'`, e);
-    throw new ErreurOutil(`Error calling tool ${reprPy(name)}: ${messageErreur(e)}`);
+    throw new ErreurOutil(`Error calling tool '${name}': ${messageErreur(e)}`);
   }
 }
 
@@ -511,7 +509,7 @@ export class ServeurOutils {
           contents: [{ uri: href, mimeType: "text/plain", text: await lireOuErreur(r, params, href) }],
         };
     }
-    throw new ErreurProtocole(-32002, `Resource not found: Unknown resource: ${reprPy(href)}`);
+    throw new ErreurProtocole(-32002, `Resource not found: Unknown resource: '${href}'`);
   }
 
   /** `IdentityCapture` : `_meta` (client de confiance), jeton client qui prime, rappel vers l'app si l'id manque. */
@@ -589,9 +587,9 @@ export class ServeurOutils {
         outil.traiter(restaurerArgsOutil(outil.nom, r.valeurs), ctx, args),
       );
     }
-    if (estEnveloppeErreur(valeur)) throw new ErreurOutil(pyJsonDumps(valeur, { ensureAscii: false }));
+    if (estEnveloppeErreur(valeur)) throw new ErreurOutil(jsonText(valeur));
     if (valeur instanceof ResultatBrut && estEnveloppeErreur(valeur.structuredContent))
-      throw new ErreurOutil(pyJsonDumps(valeur.structuredContent, { ensureAscii: false }));
+      throw new ErreurOutil(jsonText(valeur.structuredContent));
     return resultatAppel(outil, valeur, this.valideur(outil));
   }
 
@@ -602,7 +600,7 @@ export class ServeurOutils {
     requete: ContexteRequete,
     fabriquerCtx: (outil: ToolDefinition) => ContexteAppel,
   ): Promise<Dict> {
-    if (!this.appelable(nom, requete)) throw new ErreurProtocole(-32602, `Unknown tool: ${reprPy(nom)}`);
+    if (!this.appelable(nom, requete)) throw new ErreurProtocole(-32602, `Unknown tool: '${nom}'`);
     const outil = this.outils.get(nom) as ToolDefinition;
     const ctx = fabriquerCtx(outil);
     return avecJeton(requete.jeton, async () => {
@@ -616,9 +614,7 @@ export class ServeurOutils {
       const suite = async (): Promise<Dict> => {
         try {
           if (this.cachees(requete).has(outil.famille))
-            throw new ErreurOutil(
-              `tool ${reprPy(nom)} not exposed to this client (family ${reprPy(outil.famille)})`,
-            );
+            throw new ErreurOutil(`tool '${nom}' not exposed to this client (family '${outil.famille}')`);
           const aExecuter = restaurerArgsOutil(nom, args);
           const compte = compteAppel(ctx.meta);
           this.debit?.verifier(compte, nom);
@@ -706,7 +702,7 @@ export class ServeurOutils {
     serveur.setRequestHandler(ScUniversel("prompts/get") as never, (r: Dict) => {
       const nom = estDict(r["params"]) ? r["params"]["name"] : undefined;
       if (typeof nom !== "string") throw parametresInvalides();
-      throw new ErreurProtocole(-32602, `Unknown prompt: ${reprPy(nom)}`);
+      throw new ErreurProtocole(-32602, `Unknown prompt: '${nom}'`);
     });
     serveur.setRequestHandler(ScUniversel("logging/setLevel") as never, (r: Dict) => {
       const niveau = estDict(r["params"]) ? r["params"]["level"] : undefined;
@@ -752,7 +748,7 @@ async function lireOuErreur(
       e instanceof Error && typeof code === "string" && /^E[A-Z0-9]+$/u.test(code)
         ? messageErreurOs(e, typeof path === "string" ? path : "")
         : messageErreur(e);
-    throw new ErreurProtocole(0, `Error reading resource ${reprPy(href)}: ${message}`);
+    throw new ErreurProtocole(0, `Error reading resource '${href}': ${message}`);
   }
 }
 
@@ -832,14 +828,24 @@ function apparierModele(chemin: string, modele: string): Record<string, string> 
 
 const isTitle = (v: unknown): boolean => typeof v === "string" && v !== "";
 
-/** Titre d'affichage rempli (TitleFiller) sans écraser `title` ni `annotations.title`, clés dans l'ordre du `Tool` pydantic. */
+/** Display title from a tool name: `_` read as a space, each run of cased letters capitalized (`pw_a11y` → `Pw A11Y`). */
+function displayTitle(name: string): string {
+  return name
+    .replaceAll("_", " ")
+    .trim()
+    .replace(/\p{Cased}+/gu, (run) => {
+      const [first = "", ...rest] = run;
+      return first.toUpperCase() + rest.join("").toLowerCase();
+    });
+}
+
+/** Title filled from the name when neither `title` nor `annotations.title` gives one; `name` and `title` lead the keys. */
 function avecTitre(definition: Dict): Dict {
   const ann = definition["annotations"];
   if (isTitle(definition["title"]) || (estDict(ann) && isTitle(ann["title"]))) return definition;
   const nom = typeof definition["name"] === "string" ? definition["name"] : "";
-  const titre = titlePy(nom.replaceAll("_", " ").trim()) || nom;
-  const sortie: Dict = { name: definition["name"], title: titre };
-  for (const k of clesOrdonnees(definition)) if (k !== "name" && k !== "title") sortie[k] = definition[k];
+  const sortie: Dict = { name: definition["name"], title: displayTitle(nom) || nom };
+  for (const k of Object.keys(definition)) if (k !== "name" && k !== "title") sortie[k] = definition[k];
   return sortie;
 }
 

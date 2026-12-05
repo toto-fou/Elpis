@@ -39,9 +39,9 @@ export function ecartsSignature(
     requis: !s.options.defaut,
   }));
   const ecarts: string[] = [];
-  const nomsPy = fonction.parametres.map((p) => p.nom);
-  if (ts.map((p) => p.nom).join(",") !== nomsPy.join(","))
-    ecarts.push(`${nom} : paramètres ${ts.map((p) => p.nom).join(",")} ≠ ${nomsPy.join(",")}`);
+  const goldenNames = fonction.parametres.map((p) => p.nom);
+  if (ts.map((p) => p.nom).join(",") !== goldenNames.join(","))
+    ecarts.push(`${nom} : paramètres ${ts.map((p) => p.nom).join(",")} ≠ ${goldenNames.join(",")}`);
   for (const p of fonction.parametres) {
     const t = ts.find((x) => x.nom === p.nom);
     if (t !== undefined && t.requis !== p.requis)

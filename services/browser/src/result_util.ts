@@ -460,9 +460,9 @@ export function classerSuggestions(
 }
 
 /** Length of a value's JSON text as the client measures it (`JSON.stringify`); Infinity when it has none. */
-export function jsonLength(valeur: unknown): number {
+export function jsonLength(value: unknown): number {
   try {
-    return ((JSON.stringify(valeur) as string | undefined) ?? "null").length;
+    return ((JSON.stringify(value) as string | undefined) ?? "null").length;
   } catch (e) {
     if (!(e instanceof TypeError)) throw e;
     return Infinity;

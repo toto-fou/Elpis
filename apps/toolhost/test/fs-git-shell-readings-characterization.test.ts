@@ -11,7 +11,7 @@ import type { FoundEntry } from "../src/mcp/espace";
 import { statEntree } from "../src/mcp/fs/acces";
 import { outline, trouverReferences } from "../src/mcp/fs/code";
 import { trouverAvecContexte } from "../src/mcp/fs/edition";
-import { parseSince } from "../src/mcp/fs/liste";
+import { parseSince } from "../src/mcp/fs/since";
 import { faireDiff, statsDiff } from "../src/mcp/fs/texte";
 import { brancheValide, CompteGit, ligneEchec, politique } from "../src/mcp/git/commun";
 import { gitQuery } from "../src/mcp/git/requete";
@@ -65,8 +65,10 @@ const account = (s: Espace): CompteGit =>
     connectorScopes: async () => [],
   });
 
-/** Characters Python's `str.splitlines` ends a line on; U+001F is not one. */
-const BREAKS = ["\n", "\r\n", "\r", "\v", "\f", "\x1c", "\x1d", "\x1e", "\x85", "\u2028", "\u2029"];
+/** Line ends of a file's text: `\n`, `\r\n`, `\r`. */
+const BREAKS = ["\n", "\r\n", "\r"];
+/** Separators that stay inside their line: the other breaks of Python's `splitlines`, and U+001F. */
+const INSIDE = ["\v", "\f", "\x1c", "\x1d", "\x1e", "\x1f", "\x85", "\u2028", "\u2029"];
 
 describe("line breaks of a file's text (read, edit, diff, code)", () => {
   it.each(BREAKS)("break %j: lines numbered as separate lines", (b) => {
@@ -92,8 +94,7 @@ describe("line breaks of a file's text (read, edit, diff, code)", () => {
     expect(trouverAvecContexte(`a${b}x${b}b\nc\nx\nd\n`, "x", ["a"], ["b"])).toEqual([1 + b.length]);
   });
 
-  it("U+001F stays inside its line", () => {
-    const b = "\x1f";
+  it.each(INSIDE)("%j stays inside its line", (b) => {
     expect(statsDiff(`a${b}b${b}c`, `a${b}B${b}c`)).toEqual([1, 1]);
     expect(faireDiff(`a${b}b${b}c\n`, `a${b}B${b}c\n`, "f")).toBe(
       `--- a/f\n+++ b/f\n@@ -1 +1 @@\n-a${b}b${b}c\n+a${b}B${b}c\n`,
@@ -112,54 +113,14 @@ describe("line breaks of a file's text (read, edit, diff, code)", () => {
 
   // Python references: line numbers from the tokenizer, text from the file's lines.
   const PYTHON_REFERENCES: readonly [string, unknown][] = [
-    [
-      "\n",
+    ...BREAKS.map((b): [string, unknown] => [
+      b,
       [
         { line: 2, text: "foo(x)" },
         { line: 3, text: "y = foo" },
       ],
-    ],
-    [
-      "\r\n",
-      [
-        { line: 2, text: "foo(x)" },
-        { line: 3, text: "y = foo" },
-      ],
-    ],
-    [
-      "\r",
-      [
-        { line: 2, text: "foo(x)" },
-        { line: 3, text: "y = foo" },
-      ],
-    ],
-    ["\v", [{ line: 1, text: "x = 1" }]],
-    ["\f", [{ line: 1, text: "x = 1" }]],
-    ["\x1c", [{ line: 1, text: "x = 1" }]],
-    ["\x1d", [{ line: 1, text: "x = 1" }]],
-    ["\x1e", [{ line: 1, text: "x = 1" }]],
-    ["\x1f", [{ line: 1, text: "x = 1\x1ffoo(x)\x1fy = foo" }]],
-    [
-      "\x85",
-      [
-        { line: 2, text: "foo(x)" },
-        { line: 3, text: "y = foo" },
-      ],
-    ],
-    [
-      "\u2028",
-      [
-        { line: 2, text: "foo(x)" },
-        { line: 3, text: "y = foo" },
-      ],
-    ],
-    [
-      "\u2029",
-      [
-        { line: 2, text: "foo(x)" },
-        { line: 3, text: "y = foo" },
-      ],
-    ],
+    ]),
+    ...INSIDE.map((b): [string, unknown] => [b, [{ line: 1, text: `x = 1${b}foo(x)${b}y = foo` }]]),
   ];
   it.each(PYTHON_REFERENCES)("python references across %j", (b, expected) => {
     expect(trouverReferences(`x = 1${b}foo(x)${b}y = foo\n`, "python", "foo")).toEqual(expected);
@@ -368,7 +329,7 @@ describe("git tools: outputs of git", () => {
   });
 
   const READS: readonly [string, number, string][] = [
-    ["a\nb\r\nc\rd\ve\ff\x1cg\x85h\u2028i\u2029j\x1fk\n", 10, "a\nb\nc\nd\ne\nf\ng\nh\ni\nj\x1fk"],
+    ["a\nb\r\nc\rd\ve\ff\x1cg\x85h\u2028i\u2029j\x1fk\n", 4, "a\nb\nc\nd\ve\ff\x1cg\x85h\u2028i\u2029j\x1fk"],
     ["", 0, ""],
     ["\n\n", 2, "\n"],
     ["x", 1, "x"],

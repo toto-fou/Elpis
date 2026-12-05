@@ -138,3 +138,21 @@ describe("outline Python: string defaults written as Python's ast.unparse writes
     expect(plan.map((x) => x["signature"])).toStrictEqual([signature]);
   });
 });
+
+describe("code tool: lines ended by \\r count like the other ends", () => {
+  it("a \\r inside a comment still ends its line for the references", () => {
+    const src = "/* a\rb */ foo();\rconst s = 'x\\\ry';\rfoo();\r";
+    expect(trouverReferences(src, "javascript", "foo")).toEqual([
+      { line: 2, text: "b */ foo();" },
+      { line: 5, text: "foo();" },
+    ]);
+  });
+
+  it("JavaScript outline lines and block ends", () => {
+    const plan = outline("function a() {\r}\r// c\rfunction b() {\r  return 1;\r}\r", "javascript");
+    expect(plan.map((x) => [x["name"], x["line"], x["end_line"]])).toEqual([
+      ["a", 1, 2],
+      ["b", 4, 6],
+    ]);
+  });
+});

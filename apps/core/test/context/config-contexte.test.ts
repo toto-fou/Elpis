@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/context/config-contexte.test.ts — `context_config.json` sur plusieurs fichiers de test, chemin, journal et singleton (vecteurs Python). */
+/** apps/core/test/context/config-contexte.test.ts — `context_config.json` sur plusieurs fichiers de test, chemin, journal et singleton (vecteurs enregistrés). */
 import { DOSSIER_MOTEUR } from "../moteur-environnement";
 
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -16,30 +16,27 @@ import {
   resolveText,
 } from "../../src/context/config-contexte";
 import { ingestTools, reinitialiserRegistre } from "../../src/tools/categories";
-import { lireVecteurs, rejouer } from "../vecteurs-moteur";
-import type { Attendu } from "../vecteurs-moteur";
-
+/** What a call gives: its value, or the name and message of the error it throws. */
+type Attendu = { valeur: unknown } | { erreur: string; message: string };
 type Paire<T> = [T, Attendu];
 
 interface Config {
   nom: string;
   texte: string | null;
   registre: string[];
-  tpc: unknown;
-  get: Paire<string>[];
+  tpc: number;
   text: Paire<string>[];
   override: Paire<string>[];
   tool_enabled: Paire<string>[];
   disabled_tools: Attendu;
   tool_description: Paire<string>[];
-  budget_raw: Paire<string>[];
   tool_timeout_s: Paire<string>[];
   gating_enabled: Attendu;
   category_gated_out: [string | null, string | null, Attendu][];
   est_tokens: Paire<string | null>[];
   validate: Attendu;
   validate_journal: [string, string][];
-  load: { ok: true } | { erreur: string; message: string };
+  load: Attendu;
   load_journal: [string, string][];
 }
 
@@ -50,7 +47,9 @@ interface Vecteurs {
   chemins: { env: string | null; chemin: string }[];
 }
 
-const v = lireVecteurs<Vecteurs>("contexte-config");
+const v = JSON.parse(
+  readFileSync(new URL("../vecteurs/contexte-config.json", import.meta.url), "utf-8"),
+) as Vecteurs;
 const TMP = path.join(DOSSIER_MOTEUR, "contexte");
 mkdirSync(TMP, { recursive: true });
 for (const [nom, contenu] of Object.entries(v.fichiers))
@@ -70,8 +69,14 @@ function local(x: unknown): unknown {
   return x;
 }
 
-function attendu(a: Attendu): Attendu {
-  return "valeur" in a ? { valeur: local(a.valeur) } : a;
+/** The value `f` returns, or the name and message of the error it throws, in the recorded form. */
+function outcome(f: () => unknown): Attendu {
+  try {
+    return { valeur: f() };
+  } catch (e) {
+    if (!(e instanceof Error)) throw e;
+    return { erreur: e.name, message: e.message };
+  }
 }
 
 /** Lignes `[niveau, message]` du domaine `context_config` écrites sur stderr pendant `f` (avertissement et au-delà). */
@@ -101,10 +106,6 @@ function preparerRegistre(categories: string[], nom: string): void {
     ingestTools(categories.map((c) => ({ name: `outil_${c}`, _meta: { category: c } })));
 }
 
-const ASTRAL = /[\u{10000}-\u{10ffff}]/u;
-
-const NON_FINITE_RATIO = new Set(["nan_json", "tpc_nan_budget", "tpc_infini_leve"]);
-
 /** The node a dotted path names in a decoded file (the replay of the recorded text forms). */
 function nodeAt(raw: unknown, p: string): unknown {
   let node = raw;
@@ -115,127 +116,23 @@ function nodeAt(raw: unknown, p: string): unknown {
   return node;
 }
 
-const WHY_NODE = "a text node whose inline text is not text no longer reads in its Python spelling";
-const WHY_TPC =
-  "a non-finite tokens_per_char is refused: the default ratio applies, so the estimates and the overrun check no longer fail";
-const WHY_SWITCH =
-  "one switch set for the core and the tool host: an off word, null, blank or an unreadable value or entry is off";
-const WHY_TIMEOUT = "an infinite timeout is refused: no override";
-const WHY_GATED = "an unreadable gating map or rule keeps its categories gated instead of raising";
-const WHY_TOOLS = "a tools section that is not an object reads as no tool";
-/** Recorded rows whose outcome the typed reader changes, by `config › row`: the new outcome and why. */
-const CHANGED: Record<string, { now: Attendu; why: string }> = {
-  'node › {"inline":5} def': { now: { valeur: "def" }, why: WHY_NODE },
-  'node › {"inline":5} ': { now: { valeur: "" }, why: WHY_NODE },
-  "nan_json › tpc": { now: { valeur: 0.30303030303030304 }, why: WHY_TPC },
-  "complet › text context.inline_nombre": { now: { valeur: "DEF" }, why: WHY_NODE },
-  "complet › tool_enabled texte": { now: { valeur: false }, why: WHY_SWITCH },
-  "complet › tool_enabled vrai_texte": { now: { valeur: false }, why: WHY_SWITCH },
-  "complet › disabled_tools": {
-    now: { valeur: ["a.b", "execute_shell", "faux0", "nul", "texte", "vrai_texte"] },
-    why: WHY_SWITCH,
-  },
-  "complet › tool_timeout_s inf": { now: { valeur: 0 }, why: WHY_TIMEOUT },
-  "complet › category_gated_out nombre 5": { now: { valeur: true }, why: WHY_GATED },
-  "complet › journal": {
-    now: {
-      valeur: [
-        [
-          "WARNING",
-          "[context_config] tool_gating.gated liste 6 catégorie(s) (accent, autre, browser, git, nombre, vide) mais le gating par mots-clés n'est PAS câblé : aucune catégorie ne sera masquée. Réglage sans effet — utilisez les toggles du panneau Outils, ou tools.<nom>.enabled=false pour retirer un outil.",
-        ],
-      ],
-    },
-    why: WHY_GATED,
-  },
-  "complet › journal du chargement": {
-    now: {
-      valeur: [
-        [
-          "WARNING",
-          "[context_config] tool_gating.gated liste 6 catégorie(s) (accent, autre, browser, git, nombre, vide) mais le gating par mots-clés n'est PAS câblé : aucune catégorie ne sera masquée. Réglage sans effet — utilisez les toggles du panneau Outils, ou tools.<nom>.enabled=false pour retirer un outil.",
-        ],
-      ],
-    },
-    why: WHY_GATED,
-  },
-  "tpc_nan_budget › tpc": { now: { valeur: 0.30303030303030304 }, why: WHY_TPC },
-  "tpc_nan_budget › validate": { now: { valeur: null }, why: WHY_TPC },
-  "tpc_nan_budget › journal du chargement": { now: { valeur: [] }, why: WHY_TPC },
-  "tpc_infini_leve › tpc": { now: { valeur: 0.30303030303030304 }, why: WHY_TPC },
-  "tpc_infini_leve › validate": { now: { valeur: null }, why: WHY_TPC },
-  "tpc_infini_leve › chargement": { now: { valeur: { ok: true } }, why: WHY_TPC },
-  "gating_liste › category_gated_out git bonjour": { now: { valeur: true }, why: WHY_GATED },
-  "gating_liste › category_gated_out git please COMMIT": { now: { valeur: true }, why: WHY_GATED },
-  "gating_liste › journal": { now: { valeur: [] }, why: WHY_GATED },
-  "gating_liste › journal du chargement": { now: { valeur: [] }, why: WHY_GATED },
-  "gating_nombre › category_gated_out git bonjour": { now: { valeur: true }, why: WHY_GATED },
-  "gating_nombre › category_gated_out git please COMMIT": { now: { valeur: true }, why: WHY_GATED },
-  "gating_texte › category_gated_out git bonjour": { now: { valeur: true }, why: WHY_GATED },
-  "gating_texte › category_gated_out git please COMMIT": { now: { valeur: true }, why: WHY_GATED },
-  "gating_texte › journal": { now: { valeur: [] }, why: WHY_GATED },
-  "gating_texte › journal du chargement": { now: { valeur: [] }, why: WHY_GATED },
-  "tools_liste › disabled_tools": { now: { valeur: [] }, why: WHY_TOOLS },
-  "complet (registre peuplé) › journal": {
-    now: {
-      valeur: [
-        [
-          "WARNING",
-          "[context_config] tool_gating.gated liste 6 catégorie(s) (accent, autre, browser, git, nombre, vide) mais le gating par mots-clés n'est PAS câblé : aucune catégorie ne sera masquée. Réglage sans effet — utilisez les toggles du panneau Outils, ou tools.<nom>.enabled=false pour retirer un outil.",
-        ],
-        [
-          "WARNING",
-          "[context_config] tool_gating.gated : catégorie(s) inconnue(s) du registre : accent, autre, browser, nombre, vide (connues : fs, git, task)",
-        ],
-      ],
-    },
-    why: WHY_GATED,
-  },
-  "complet (registre peuplé) › journal du chargement": {
-    now: {
-      valeur: [
-        [
-          "WARNING",
-          "[context_config] tool_gating.gated liste 6 catégorie(s) (accent, autre, browser, git, nombre, vide) mais le gating par mots-clés n'est PAS câblé : aucune catégorie ne sera masquée. Réglage sans effet — utilisez les toggles du panneau Outils, ou tools.<nom>.enabled=false pour retirer un outil.",
-        ],
-        [
-          "WARNING",
-          "[context_config] tool_gating.gated : catégorie(s) inconnue(s) du registre : accent, autre, browser, nombre, vide (connues : fs, git, task)",
-        ],
-      ],
-    },
-    why: WHY_GATED,
-  },
-  "gating_liste (registre peuplé) › category_gated_out git bonjour": {
-    now: { valeur: true },
-    why: WHY_GATED,
-  },
-  "gating_liste (registre peuplé) › category_gated_out git please COMMIT": {
-    now: { valeur: true },
-    why: WHY_GATED,
-  },
-  "gating_liste (registre peuplé) › journal": { now: { valeur: [] }, why: WHY_GATED },
-  "gating_liste (registre peuplé) › journal du chargement": { now: { valeur: [] }, why: WHY_GATED },
-};
-
-/** A recorded row, or its new outcome when the reader changed it. */
+/** A recorded row compared with what the code gives now; `<TMP>` stands for this test's folder. */
 function row(config: string, label: string, f: () => unknown, recorded: Attendu): void {
-  const change = CHANGED[`${config} › ${label}`];
-  rejouer(f, attendu(change ? change.now : recorded), `${config} › ${label}`);
+  expect(outcome(f), `${config} › ${label}`).toEqual(local(recorded));
 }
 
 /** The key-by-key fallback traces are not part of the recorded journals (the characterization pins them). */
 const recordedLines = (lines: [string, string][]): [string, string][] =>
   lines.filter(([, m]) => !m.startsWith("[context_config] key "));
 
-describe("vecteurs Python de llm_core/context_config.py", () => {
+describe("vecteurs enregistrés de context_config", () => {
   it("est_tokens counts UTF-16 units: an emoji costs two", () => {
     expect(new ContextConfig({ budgets: { tokens_per_char: 0.5 } }).estTokens("😀😀")).toBe(2);
   });
 
   it("résolution d'un nœud de texte", () => {
-    for (const n of v.noeuds)
-      row("node", `${JSON.stringify(n.noeud)} ${n.defaut}`, () => resolveText(local(n.noeud), n.defaut), n);
+    for (const { noeud, defaut, ...recorded } of v.noeuds)
+      row("node", `${JSON.stringify(noeud)} ${defaut}`, () => resolveText(local(noeud), defaut), recorded);
   });
 
   for (const c of v.configs) {
@@ -247,7 +144,6 @@ describe("vecteurs Python de llm_core/context_config.py", () => {
       const cfg = new ContextConfig(readJsonFile(chemin));
       const label = `${c.nom}${c.registre.length > 0 ? " (registre peuplé)" : ""}`;
       row(label, "tpc", () => cfg.tpc, { valeur: c.tpc });
-      // Retired: `get` of an arbitrary path (no caller; the error labels are read by `errorLabel`).
       const raw: unknown = c.texte === null ? {} : readJsonFile(chemin);
       for (const [p, a] of c.text)
         row(
@@ -256,56 +152,43 @@ describe("vecteurs Python de llm_core/context_config.py", () => {
           () => (isTextPath(p) ? cfg.text(p, "DEF") : resolveText(nodeAt(raw, p), "DEF")),
           a,
         );
-      // Retired: `override` of a path no caller reads (the node forms are replayed by `text` above).
-      for (const [p, a] of c.override.filter(([p]) => isTextPath(p)))
-        row(label, `override ${p}`, () => (isTextPath(p) ? cfg.override(p, "FALLBACK") : null), a);
+      for (const [p, a] of c.override) row(label, `override ${p}`, () => cfg.override(p, "FALLBACK"), a);
       for (const [n, a] of c.tool_enabled) row(label, `tool_enabled ${n}`, () => cfg.toolEnabled(n), a);
       row(c.nom, "disabled_tools", () => [...cfg.disabledTools()].sort(), c.disabled_tools);
       for (const [n, a] of c.tool_description)
         row(label, `tool_description ${n}`, () => cfg.toolDescription(n, "DOC"), a);
-      // Retired: the raw `budgets` accessor (the typed window budget is replayed by budget.test.ts).
       for (const [n, a] of c.tool_timeout_s) row(label, `tool_timeout_s ${n}`, () => cfg.toolTimeoutS(n), a);
       row(label, "gating_enabled", () => cfg.gatingEnabled(), c.gating_enabled);
       for (const [cat, texte, a] of c.category_gated_out)
         row(label, `category_gated_out ${cat} ${texte}`, () => cfg.categoryGatedOut(cat, texte), a);
-      // Retired: the recorded estimate of astral text counts code points; est_tokens counts UTF-16 units now.
-      // Retired: the estimates of a non-finite ratio (they pinned the error it raised; the default ratio applies now).
-      if (!NON_FINITE_RATIO.has(c.nom))
-        for (const [t, a] of c.est_tokens.filter(([t]) => t === null || !ASTRAL.test(t)))
-          row(label, `est_tokens ${t}`, () => cfg.estTokens(t), a);
+      for (const [t, a] of c.est_tokens) row(label, `est_tokens ${t}`, () => cfg.estTokens(t), a);
       const valider = (): null => {
         cfg.validate();
         return null;
       };
-      // Retired: the Python type of the overrun failure; it is the module's own Error, and its message is asserted.
-      const overrun = "erreur" in c.load && c.load.erreur === "ValueError" ? c.load.message : null;
-      const validated = journal(() => {
-        if (overrun === null) row(label, "validate", valider, c.validate);
-        else expect(valider, `${label} › validate`).toThrow(overrun);
-      });
+      const validated = journal(() => row(label, "validate", valider, c.validate));
       row(label, "journal", () => recordedLines(validated), { valeur: c.validate_journal });
-      let charge: unknown = null;
-      const loaded = journal(() => {
-        try {
-          chargerContextConfig(chemin);
-          charge = { ok: true };
-        } catch (e) {
-          charge = { message: (e as Error).message };
-        }
-      });
+      const loaded = journal(() =>
+        row(
+          label,
+          "chargement",
+          () => {
+            chargerContextConfig(chemin);
+            return null;
+          },
+          c.load,
+        ),
+      );
       row(label, "journal du chargement", () => recordedLines(loaded), { valeur: c.load_journal });
-      row(label, "chargement", () => charge, { valeur: overrun === null ? c.load : { message: overrun } });
     });
   }
 
-  it("CONTEXT_CONFIG_PATH : APP_CONTEXT_CONFIG lue au chargement, relative à la racine, normalisée comme Path", async () => {
+  it("CONTEXT_CONFIG_PATH : APP_CONTEXT_CONFIG lue au chargement, relative à la racine, normalisée", async () => {
     for (const c of v.chemins) {
       vi.resetModules();
       vi.stubEnv("APP_CONTEXT_CONFIG", c.env === null ? undefined : c.env.replaceAll("<TMP>", TMP));
       const module = await import("../../src/context/config-contexte");
-      // Écart voulu : le fichier par défaut a quitté shared_infra/ pour packages/config/.
-      const chemin = c.env?.trim() ? c.chemin : "<RACINE>/packages/config/context_config.json";
-      const attendu = chemin.replace("<TMP>", TMP).replace("<RACINE>", config.PROJECT_ROOT);
+      const attendu = c.chemin.replace("<TMP>", TMP).replace("<RACINE>", config.PROJECT_ROOT);
       expect(module.CONTEXT_CONFIG_PATH, String(c.env)).toBe(attendu);
     }
   });

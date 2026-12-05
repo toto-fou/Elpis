@@ -14,7 +14,7 @@ import {
 } from "node:fs";
 import path from "node:path";
 
-import { modePartage, pyJsonDumps, bestEffort, isErrno } from "@elpis/common";
+import { modePartage, bestEffort, isErrno } from "@elpis/common";
 import { envInt } from "@elpis/config";
 
 import { ChartDataError } from "./errors";
@@ -78,32 +78,27 @@ export function pruneCharts(d: string, keep: number = chartCacheMax()): void {
   );
 }
 
-/** The UTF-8 bytes of a text; a lone surrogate cannot be written. */
-function utf8Bytes(text: string): Buffer {
-  if (!text.isWellFormed())
-    throw new ChartDataError("'utf-8' codec can't encode character: surrogates not allowed");
-  return Buffer.from(text, "utf8");
+/** JSON text of an option, a long integer as its nearest number; a number that is not finite or a text holding a lone surrogate cannot be written. */
+function optionJson(cfg: unknown): string {
+  return JSON.stringify(cfg, (key, v: unknown) => {
+    if (!key.isWellFormed() || (typeof v === "string" && !v.isWellFormed()))
+      throw new ChartDataError("the chart option holds a text that is not valid Unicode");
+    if (typeof v === "number" && !Number.isFinite(v))
+      throw new ChartDataError("the chart option holds a number that is not finite");
+    return typeof v === "bigint" ? Number(v) : v;
+  });
 }
 
-function jsonStrict(cfg: unknown, triee: boolean): string {
-  try {
-    return pyJsonDumps(cfg, { ensureAscii: false, sortKeys: triee, allowNan: false });
-  } catch (e) {
-    if (e instanceof RangeError) throw new ChartDataError("Out of range float values are not JSON compliant");
-    throw e;
-  }
-}
-
-/** `_save_chart_config` : écrit l'option (si absente) et rend son identifiant, les 12 premiers hexa du SHA-1 de sa forme triée ; ValueError (nombre non fini, texte non encodable) ou erreur du système de fichiers. */
+/** `_save_chart_config` : écrit l'option (si absente) et rend son identifiant, les 12 premiers hexa du SHA-1 de son texte JSON ; ChartDataError (nombre non fini, texte non encodable) ou erreur du système de fichiers. */
 export function saveChartConfig(cfg: unknown, username: string | null | undefined): string {
-  const payload = jsonStrict(cfg, true);
-  const chartId = createHash("sha1").update(utf8Bytes(payload)).digest("hex").slice(0, 12);
+  const payload = optionJson(cfg);
+  const chartId = createHash("sha1").update(payload, "utf8").digest("hex").slice(0, 12);
   const d = chartsDir(username);
   const chemin = path.join(d, `${chartId}.json`);
   if (!existsSync(chemin)) {
     const tmp = `${chemin}.tmp`;
     try {
-      writeFileSync(tmp, utf8Bytes(jsonStrict(cfg, false)));
+      writeFileSync(tmp, payload, "utf8");
       renameSync(tmp, chemin);
     } catch (e) {
       supprimerSiPresent(tmp);

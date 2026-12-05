@@ -2,7 +2,7 @@
 /** apps/core/src/charts/moteur/index.ts — moteur des outils graphiques `chart_<type>` : appel tolérant → option ECharts, garde-fou anti-boucle (port de _chart/__init__.py). */
 import { createHash } from "node:crypto";
 
-import { encodeUtf8Strict, pyJsonDumps } from "@elpis/common";
+import { estDict } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { compileOption } from "./compile-echarts";
@@ -23,11 +23,22 @@ export function reinitialiserRefus(): void {
   REFUS.clear();
 }
 
+/** A value with the keys of every object sorted: one call written in another key order is the same call. */
+function sortedKeys(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(sortedKeys);
+  if (!estDict(v)) return v;
+  return Object.fromEntries(
+    Object.keys(v)
+      .sort()
+      .map((k) => [k, sortedKeys(v[k])]),
+  );
+}
+
 function empreinte(session: string, args: unknown): string {
-  const canon = pyJsonDumps(args, { ensureAscii: false, sortKeys: true });
-  return createHash("sha256")
-    .update(encodeUtf8Strict(`${session}\x00${canon}`))
-    .digest("hex");
+  const canon = JSON.stringify(sortedKeys(args), (_k, v: unknown) =>
+    typeof v === "bigint" ? v.toString() : v,
+  );
+  return createHash("sha256").update(`${session}\x00${canon}`, "utf8").digest("hex");
 }
 
 /** `_refus` : note un refus ; au 2e envoi identique, le dit en toutes lettres (partagé avec les outils Office). */

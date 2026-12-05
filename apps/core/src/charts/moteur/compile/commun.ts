@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/charts/moteur/compile/commun.ts — briques communes des compilateurs ECharts : mise en forme française, catégories × séries, options de base (port de _chart/compile_echarts.py, début). */
-import { comparePointsDeCode, FlottantPy, fixedText, versFlottantPy, trimEndChars } from "@elpis/common";
+import { comparePointsDeCode, fixedText, trimEndChars } from "@elpis/common";
 
 import { ChartDataError } from "../errors";
 import {
@@ -17,16 +17,13 @@ import type { Terme } from "../numerics";
 
 import type { Column } from "../normalise";
 import { monthKey, num, toDate } from "../normalise";
-import { cellText, lg } from "../readers";
+import { cellText, lg, wholeFloatDigits } from "../readers";
 import { dims, MAX_SERIES, measures, SpecError } from "../spec";
 import type { Spec } from "../spec";
 
 /** Option ECharts : JSON pur construit par morceaux (clés dans l'ordre d'insertion Python). */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Opt = Record<string, any>;
-
-/** Nombre prêt à écrire : un `float` entier est un `FlottantPy`, un nombre JS entier est un `int` Python. */
-export type Nb = number | FlottantPy;
 
 export const OTHER = "Autres";
 export const MONTHS_FR = [
@@ -45,24 +42,9 @@ export const MONTHS_FR = [
 ];
 export const ORDINAL_RAMP = ["#256abf", "#2a78d6", "#3987e5", "#5598e7", "#6da7ec", "#86b6ef"];
 
-/** Valeur numérique d'un `Nb`. */
-export function val(x: Nb): number {
-  return x instanceof FlottantPy ? x.valeur : x;
-}
-
-/** Valeur numérique d'un `Nb` ou null. */
-export function valN(x: Nb | null): number | null {
-  return x === null ? null : val(x);
-}
-
 /** `x or 0` : un zéro (entier ou flottant) ou l'absence donne l'entier 0. */
 export function ou0(x: number | null): Terme {
   return x === null || x === 0 ? entier(0) : flottant(x);
-}
-
-/** Résultat d'une somme Python prêt à écrire. */
-export function sortieTerme(t: Terme): Nb {
-  return t.f ? versFlottantPy(t.v) : t.v;
 }
 
 const ESPACE_FINE = " ";
@@ -88,39 +70,38 @@ function entierSuperieur(r: bigint, v: number): boolean {
   return r >= BigInt(Number.isInteger(v) ? v : Math.ceil(v));
 }
 
-/** Plafond « rond » d'une valeur : forme à écrire (int, float ou grand entier) et valeur flottante, convertie seulement à la demande comme Python. */
-export function niceCeil(v: number): { valeur: () => number; sortie: number | bigint | FlottantPy } {
-  if (v <= 0) return { valeur: () => 1, sortie: versFlottantPy(1) };
+/** Plafond « rond » d'une valeur : nombre à écrire et valeur flottante, convertie seulement à la demande (un grand entier qui dépasse les flottants refuse le graphique). */
+export function niceCeil(v: number): { valeur: () => number; sortie: number } {
+  if (v <= 0) return { valeur: () => 1, sortie: 1 };
   const e = puissance10(plancherLog10(v));
   const multiples = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
   for (const m of multiples) {
     if (typeof e === "bigint") {
       if (Number.isInteger(m)) {
         const r = BigInt(m) * e;
-        if (entierSuperieur(r, v)) return { valeur: () => enFlottant(r), sortie: r };
+        if (entierSuperieur(r, v)) return { valeur: () => enFlottant(r), sortie: Number(r) };
       } else {
         const x = m * enFlottant(e);
-        if (x >= v) return { valeur: () => x, sortie: versFlottantPy(x) };
+        if (x >= v) return { valeur: () => x, sortie: x };
       }
     } else {
       const x = m * e;
-      if (x >= v) return { valeur: () => x, sortie: versFlottantPy(x) };
+      if (x >= v) return { valeur: () => x, sortie: x };
     }
   }
-  if (typeof e === "bigint") return { valeur: () => enFlottant(10n * e), sortie: 10n * e };
-  return { valeur: () => 10 * e, sortie: versFlottantPy(10 * e) };
+  if (typeof e === "bigint") return { valeur: () => enFlottant(10n * e), sortie: Number(10n * e) };
+  return { valeur: () => 10 * e, sortie: 10 * e };
 }
 
 /** Libellé d'une catégorie : « (vide) », entier sans « .0 », sinon `str`. */
 export function label(v: unknown): string {
   if (v === null || v === undefined) return "(vide)";
-  if (v instanceof FlottantPy && Number.isFinite(v.valeur)) return BigInt(v.valeur).toString();
-  return cellText(v);
+  return wholeFloatDigits(v) ?? cellText(v);
 }
 
 export interface Serie {
   name: string;
-  data: (Nb | null)[];
+  data: (number | null)[];
 }
 
 /** Catégories à mettre en avant qui existent vraiment ; les inconnues sont annoncées, et si aucune n'existe rien n'est grisé. */
@@ -243,7 +224,7 @@ export function cartesian(spec: Spec, multi = true): [string[], Serie[], string,
     name,
     data: keys.map((k) => {
       const v = s.get(k);
-      return v === undefined || v === null ? null : versFlottantPy(v);
+      return v === undefined || v === null ? null : v;
     }),
   }));
 
@@ -262,10 +243,7 @@ export function cartesian(spec: Spec, multi = true): [string[], Serie[], string,
     const rest = order.filter((i) => !best.has(i));
     const newKeys = [...keep.map((i) => item(keys, i)), OTHER];
     for (const s of out)
-      s.data = [
-        ...keep.map((i) => item(s.data, i)),
-        sortieTerme(sommeTermes(rest.map((i) => ou0(valN(item(s.data, i)))))),
-      ];
+      s.data = [...keep.map((i) => item(s.data, i)), sommeTermes(rest.map((i) => ou0(item(s.data, i)))).v];
     notes.fix(`top ${top}: ${rest.length} categories folded into '${OTHER}'`);
     keys = newKeys;
   } else {
@@ -274,13 +252,13 @@ export function cartesian(spec: Spec, multi = true): [string[], Serie[], string,
   }
 
   if (out.length > MAX_SERIES) {
-    const poids = (s: Serie): number => compensatedSum(s.data.map((v) => Math.abs(valN(v) ?? 0)));
+    const poids = (s: Serie): number => compensatedSum(s.data.map((v) => Math.abs(v ?? 0)));
     const ranked = [...out].sort((a, b) => poids(b) - poids(a));
     const keepS = new Set(ranked.slice(0, MAX_SERIES - 1));
     const restS = ranked.slice(MAX_SERIES - 1);
     const other: Serie = {
       name: OTHER,
-      data: keys.map((_, i) => sortieTerme(sommeTermes(restS.map((s) => ou0(valN(item(s.data, i))))))),
+      data: keys.map((_, i) => sommeTermes(restS.map((s) => ou0(item(s.data, i)))).v),
     };
     out = [...out.filter((s) => keepS.has(s)), other];
     notes.fix(`${restS.length} series folded into '${OTHER}' (8 colours max)`);
@@ -288,7 +266,7 @@ export function cartesian(spec: Spec, multi = true): [string[], Serie[], string,
 
   if (out.length === 2 && group === null) {
     const echelle = (s: Serie): number =>
-      s.data.reduce<number>((mx, v) => (v === null ? mx : Math.max(mx, Math.abs(val(v)))), 0);
+      s.data.reduce<number>((mx, v) => (v === null ? mx : Math.max(mx, Math.abs(v))), 0);
     const a = echelle(item(out, 0));
     const b = echelle(item(out, 1));
     if (a && b && Math.max(a, b) / Math.min(a, b) > 25)
@@ -297,8 +275,8 @@ export function cartesian(spec: Spec, multi = true): [string[], Serie[], string,
   return [keys, out, x !== null ? x.name : "", ys.map((c) => c.name)];
 }
 
-function abs(x: Nb | null): number | null {
-  return x === null ? null : Math.abs(val(x));
+function abs(x: number | null): number | null {
+  return x === null ? null : Math.abs(x);
 }
 
 export function base(spec: Spec): Opt {
@@ -360,7 +338,7 @@ export function markLines(spec: Spec, axis: string): Opt | null {
     label: { position: "insideEndTop", color: "@ink2", fontSize: 11 },
     data: spec.opts.lines.map((ln) => {
       const texte = ln.label || fr(ln.value, spec.opts.unit);
-      return { [axis]: versFlottantPy(ln.value), name: texte, label: { formatter: texte } };
+      return { [axis]: ln.value, name: texte, label: { formatter: texte } };
     }),
   };
 }

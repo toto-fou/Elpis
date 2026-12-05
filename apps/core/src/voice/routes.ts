@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 
 import { parseStoredSettings, readUserSettings } from "@elpis/auth";
 import type { StoredSettings } from "@elpis/auth";
-import { encodeUtf8Strict, HttpError, splitPy, fixedText } from "@elpis/common";
+import { encodeUtf8Strict, HttpError, fixedText } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { speakBodySchema } from "@elpis/contracts";
 import type { Executeur } from "@elpis/db";
@@ -294,8 +294,9 @@ export function creerFamilleVoix(dep: DependancesVoix): Famille {
     const texte = (resultat.text || "").trim();
     const logprob = resultat.avg_logprob;
     const rejet = (raison: string): Dict => {
+      const words = texte.split(/\p{White_Space}+/u).filter((word) => word !== "").length;
       log.info(
-        `[voice] énoncé écarté (${raison}) — ${fixedText(duree, 0)} ms, ${splitPy(texte).length} mot(s), ` +
+        `[voice] énoncé écarté (${raison}) — ${fixedText(duree, 0)} ms, ${words} mot(s), ` +
           `logprob=${logprob === null ? "n/a" : fixedText(logprob, 2)}`,
       );
       return { text: "", rejected: raison, duration_ms: Number(fixedText(duree, 0)) };

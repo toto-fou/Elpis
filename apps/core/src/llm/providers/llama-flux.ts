@@ -2,7 +2,7 @@
 /** apps/core/src/llm/providers/llama-flux.ts — flux reprenable de llama-server : session nommée (HMAC), reprise, arrêt explicite, fin du raisonnement, signe de vie observé. */
 import { createHmac } from "node:crypto";
 
-import { strPy, utf8Remplace, veritePy, warnThrottled, trimEndChars } from "@elpis/common";
+import { warnThrottled, trimEndChars } from "@elpis/common";
 import { config } from "@elpis/config";
 import type { Dict } from "@elpis/common";
 
@@ -16,18 +16,15 @@ const log = journal("llama_stream");
 export const CONV_HEADER = "X-Conversation-Id";
 
 /** Identifiant de session stable et non devinable : HMAC du secret d'instance sur `purpose:chat` (l'utilisateur n'y entre pas). */
-export function conversationId(_userId: unknown, chatId: unknown, purpose = "chat"): string {
-  if (!veritePy(chatId)) return "";
+export function conversationId(_userId: unknown, chatId: string | null, purpose = "chat"): string {
+  if (!chatId) return "";
   let secret: string;
   try {
     secret = config.SESSION_SECRET;
   } catch {
     secret = "";
   }
-  return createHmac("sha256", utf8Remplace(secret))
-    .update(utf8Remplace(`${purpose}:${strPy(chatId)}`))
-    .digest("hex")
-    .slice(0, 32);
+  return createHmac("sha256", secret).update(`${purpose}:${chatId}`).digest("hex").slice(0, 32);
 }
 
 /** Copie de `headers` portant l'en-tête de session (no-op sans identifiant). */
@@ -114,12 +111,12 @@ export async function cancelStream(
 /** Moteurs qui ont donné signe de vie pendant le silence (par serveur et modèle, en mémoire). */
 export const ALIVE_SIGNAL = new Map<string, boolean>();
 
-function aliveKey(model: unknown): string {
+function aliveKey(model: string): string {
   try {
-    return currentEngine().cacheKey(strPy(veritePy(model) ? model : ""));
+    return currentEngine().cacheKey(model);
   } catch (e) {
     warnThrottled("[llm] engine cache key failed, using model id", e);
-    return strPy(veritePy(model) ? model : "");
+    return model;
   }
 }
 

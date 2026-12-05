@@ -86,7 +86,8 @@ describe("corps de requête llama.cpp (vecteurs Python : octets de httpx)", () =
       );
       const p = await m.llamacpp.buildLlamaPayload(structuredClone(c.messages), {
         targetModel: c.modele,
-        userId: c.user,
+        // The loop names a missing user "guest"; the recorded unit call passed None and wrote str(None).
+        userId: typeof c.user === "string" || typeof c.user === "number" ? c.user : "guest",
         samplingParams: structuredClone(c.sampling),
         llamaNative: c.natif,
         localLlamacpp: c.local,
@@ -101,6 +102,10 @@ describe("corps de requête llama.cpp (vecteurs Python : octets de httpx)", () =
       if (ECARTS_LONGUEUR.has(c.nom)) {
         attendu = corpsSansPlafondExplicite(python, c.sampling);
         expect(attendu, `${c.nom} : l'écart admis existe encore`).not.toBe(python);
+      }
+      if (c.user === null) {
+        expect(python, c.nom).toContain('"user":"None"');
+        attendu = attendu.replace('"user":"None"', '"user":"guest"');
       }
       expect(m.client.corpsJson(p).toString("utf-8"), c.nom).toBe(nativeJsonSpelling(attendu));
     }

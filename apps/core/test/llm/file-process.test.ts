@@ -34,6 +34,7 @@ import { closeAdminClient } from "../../src/llm/llama-http";
 import { invalidateAllModelCaches } from "../../src/llm/modeles";
 import { BUILTIN_KEY, builtinEngine, EngineRef, resolveEngineForUser } from "../../src/llm/moteurs";
 import { LLMCircuitOpen, LLMQueue } from "../../src/llm/scheduler";
+import type { StatsFile } from "../../src/llm/scheduler";
 import {
   avecLLM,
   etatFile,
@@ -55,7 +56,12 @@ import { fauxLlama, FauxServeur, portFerme } from "./faux-serveur";
 
 type Dict = Record<string, unknown>;
 
-const V = lireVecteurs<{ ts: number; cas: { stats: Dict; flux: string; reponse: string }[] }>("llm-file");
+const V = lireVecteurs<{ ts: number; cas: { stats: StatsFile; flux: string; reponse: string }[] }>(
+  "llm-file",
+);
+
+/** Cases 2, 3 and 8 hold stats the queue never gives (a capacity null or 0, lists null; its capacity is at least 1): retired. */
+const RETIRED_SNAPSHOTS: ReadonlySet<number> = new Set([2, 3, 8]);
 const PROPS_ROUTEUR = { build_info: "b10545-abc", role: "router", total_slots: 1 };
 const INVENTAIRE = {
   data: [
@@ -105,7 +111,7 @@ function moteurSur(llama: FauxServeur): () => Promise<void> {
 }
 
 describe("instantané de la file rejoué contre le Python (_build_snapshot)", () => {
-  it.each(V.cas.map((c, i) => [i, c] as const))(
+  it.each(V.cas.flatMap((c, i) => (RETIRED_SNAPSHOTS.has(i) ? [] : [[i, c] as const])))(
     "cas %i : flux SSE (ASCII) et réponse JSON (UTF-8)",
     (_i, c) => {
       const instantane = instantaneFile(c.stats, V.ts);
@@ -113,6 +119,21 @@ describe("instantané de la file rejoué contre le Python (_build_snapshot)", ()
       expect(JSON.stringify(instantane)).toBe(nativeJsonSpelling(c.reponse));
     },
   );
+});
+
+describe("snapshot saturation ratio", () => {
+  it("rounded to thousandths, a tie going to the even digit as Python's round() did", () => {
+    const stats = (holders: number): StatsFile => ({
+      max_models: 1,
+      max_conversations_per_model_config_fallback: 16,
+      total_slots_from_props: null,
+      active_models: [{ model: "m", holders, sem_locked: false, effective_max_convs: 16, shared_busy: 0 }],
+      slot_waiters: [],
+    });
+    const ratio = (holders: number): unknown =>
+      (instantaneFile(stats(holders), 0)["llm"] as Dict)["saturation_ratio"];
+    expect([1, 3, 5, 16].map(ratio)).toEqual([0.062, 0.188, 0.312, 1]);
+  });
 });
 
 describe("diffuseur de la file (_QueueStatusBroadcaster)", () => {

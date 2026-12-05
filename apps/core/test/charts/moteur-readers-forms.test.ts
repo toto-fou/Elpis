@@ -23,6 +23,21 @@ const FORMS = JSON.parse(readFileSync(new URL("./readers-forms.json", import.met
   [string, string][]
 >;
 
+/** Option digest recorded while the engine wrote a whole float as `120.0` -> digest of the same option written with plain numbers (same values, checked once against the engine of the recording). */
+const DIGESTS = JSON.parse(
+  readFileSync(new URL("./readers-forms-digests.json", import.meta.url), "utf-8"),
+) as Record<string, string>;
+
+const OPTION_DIGEST = /"([0-9a-f]{8})"\]$/u;
+
+/** A recorded chart outcome with its option digest moved to the plain-number spelling. */
+function plainNumbers(recorded: string): string {
+  return recorded.replace(OPTION_DIGEST, (whole, d: string) => {
+    const now = DIGESTS[d];
+    return now === undefined ? whole : `"${now}"]`;
+  });
+}
+
 const dump = ecrit;
 const load = decodeJson;
 const digest = (text: string): string => createHash("sha1").update(text).digest("hex").slice(0, 8);
@@ -131,8 +146,18 @@ describe("forms the chart engine reads", () => {
       if (run === undefined) throw new Error(`no runner for ${section}`);
       const changed = new Map((CHANGES[section] ?? []).map(([input, , outcome]) => [input, outcome]));
       for (const [input, recorded] of rows)
-        expect(run(input), `${section} ${input}`).toBe(changed.get(input) ?? recorded);
+        expect(run(input), `${section} ${input}`).toBe(plainNumbers(changed.get(input) ?? recorded));
     });
+
+  it("every moved digest belongs to a recorded outcome", () => {
+    const outcomes = [
+      ...Object.values(FORMS).flatMap((rows) => rows.map(([, recorded]) => recorded)),
+      ...Object.values(CHANGES).flatMap((rows) => rows.map(([, , changed]) => changed)),
+    ];
+    const recorded = new Set(outcomes.map((o) => OPTION_DIGEST.exec(o)?.[1]));
+    expect(Object.keys(DIGESTS).filter((d) => !recorded.has(d))).toEqual([]);
+    expect(Object.keys(DIGESTS)).toHaveLength(275);
+  });
 
   it("every changed outcome belongs to a rule, and the rows are counted per rule", () => {
     const counts: Record<string, number> = {};

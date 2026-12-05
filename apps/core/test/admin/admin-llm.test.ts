@@ -343,6 +343,20 @@ describe.each(MOTEURS)("famille /api/admin du moteur LLM (%s)", (moteur) => {
       : reponse;
   }
 
+  /** The known provider types of a refusal are listed as words, not as a Python list. */
+  function typesAsWords<R>(reponse: R): R {
+    const r = reponse as { corps?: unknown };
+    return typeof r.corps === "string"
+      ? ({
+          ...r,
+          corps: r.corps.replace(
+            /\(\[((?:'[a-z]+'(?:, )?)+)\]\)/gu,
+            (_m, list: string) => `(${list.replaceAll("'", "")})`,
+          ),
+        } as R)
+      : reponse;
+  }
+
   function ecartCloudFerme<R>(reponse: R): R {
     const tous = `"allowed":${JSON.stringify(cloudProviderTypes())},`;
     const r = reponse as { corps?: unknown };
@@ -383,7 +397,11 @@ describe.each(MOTEURS)("famille /api/admin du moteur LLM (%s)", (moteur) => {
       expect(
         { statut: r.statusCode, corps: asJson(r.body.replaceAll(faux.url, "{llm}")), entetes },
         `étape ${i} : ${methode} ${chemin}`,
-      ).toEqual(withJsonBody(storedNanRead(i, labelCutInUnits(ecartCoffre(ecartCloudFerme(V.reponses[i]))))));
+      ).toEqual(
+        withJsonBody(
+          storedNanRead(i, typesAsWords(labelCutInUnits(ecartCoffre(ecartCloudFerme(V.reponses[i]))))),
+        ),
+      );
       for (const cle of CLES_FACTICES) expect(r.body).not.toContain(cle);
     }
     const audit = lignesAuditRecentes({ limit: 200, actionPrefix: "llm." }).map((l) => pyJsonDumps(l));

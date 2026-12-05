@@ -56,57 +56,12 @@
   },
   "apps/core/src/charts/incrustation.ts": {
     "elpis/no-python-shim": {
-      "count": 3
-    }
-  },
-  "apps/core/src/charts/moteur/cache.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/core/src/charts/moteur/compile/cartesien.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/core/src/charts/moteur/compile/commun.ts": {
-    "elpis/no-python-shim": {
       "count": 2
-    }
-  },
-  "apps/core/src/charts/moteur/compile/parts.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
-  "apps/core/src/charts/moteur/compile/polaires.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/core/src/charts/moteur/compile/reseaux.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/core/src/charts/moteur/compile/statistiques.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/core/src/charts/moteur/index.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/core/src/charts/moteur/normalise.ts": {
-    "elpis/no-python-shim": {
-      "count": 3
     }
   },
   "apps/core/src/charts/moteur/readers.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 2
     }
   },
   "apps/core/src/chat/gabarits.ts": {
@@ -190,56 +145,6 @@
   "apps/core/src/identity/service-token.ts": {
     "elpis/no-python-shim": {
       "count": 1
-    }
-  },
-  "apps/core/src/images/enrichissement.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/core/src/images/messages.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/core/src/images/routes.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/core/src/llm/client-http.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/core/src/llm/connecteurs.ts": {
-    "elpis/no-python-shim": {
-      "count": 5
-    }
-  },
-  "apps/core/src/llm/providers/anthropic.ts": {
-    "elpis/no-python-shim": {
-      "count": 4
-    }
-  },
-  "apps/core/src/llm/providers/llama-flux.ts": {
-    "elpis/no-python-shim": {
-      "count": 3
-    }
-  },
-  "apps/core/src/llm/providers/llamacpp.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
-  "apps/core/src/llm/providers/openai-compat.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
-  "apps/core/src/llm/routes.ts": {
-    "elpis/no-python-shim": {
-      "count": 5
     }
   },
   "apps/core/src/loop/analyse-appels.ts": {
@@ -655,21 +560,6 @@
       "count": 1
     }
   },
-  "apps/core/src/voice/filtre.ts": {
-    "elpis/no-python-shim": {
-      "count": 3
-    }
-  },
-  "apps/core/src/voice/routes.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/core/src/voice/texte.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/core/src/web/routes.ts": {
     "elpis/no-python-shim": {
       "count": 2
@@ -767,11 +657,6 @@
     }
   },
   "apps/core/test/charts/frozen-office-options.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/core/test/charts/moteur-cache.test.ts": {
     "elpis/no-python-shim": {
       "count": 1
     }

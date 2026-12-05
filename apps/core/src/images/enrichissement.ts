@@ -3,7 +3,7 @@
 import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-import { splitPy, isErrno, warnThrottled, safeSlice, trimChars } from "@elpis/common";
+import { isErrno, warnThrottled, safeSlice, trimChars } from "@elpis/common";
 import { promptFolders, promptSource, racineDepot } from "@elpis/config";
 
 import { journal } from "../journal";
@@ -64,7 +64,10 @@ export function clean(output: string, original: string): string | null {
   t = trimChars(t, "`").trim();
   const premier = t[0] ?? "";
   if (t.length >= 2 && premier === t[t.length - 1] && GUILLEMETS.has(premier)) t = t.slice(1, -1).trim();
-  t = splitPy(t).join(" ");
+  t = t
+    .split(/\p{White_Space}+/u)
+    .filter((word) => word !== "")
+    .join(" ");
   if (t.length < Math.max(8, Math.trunc(Math.min(original.length, 20) / 2))) return null;
   return safeSlice(t, 0, MAX_CHARS);
 }

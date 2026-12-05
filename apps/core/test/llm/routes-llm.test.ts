@@ -353,7 +353,7 @@ describe.each(MOTEURS)("famille /api/llm (%s)", (moteur) => {
   it("connecteurs du compte : création validée, liste sans secret, modification, suppression, audit, compte d'autrui refusé", async () => {
     const creer = (corps: unknown) => appel(BOB, "POST", "/api/llm/connectors", corps);
     const types =
-      "['anthropic', 'openai', 'mistral', 'groq', 'openrouter', 'deepseek', 'moonshot', 'opencode', 'llamacpp', 'vllm', 'sglang', 'generic']";
+      "anthropic, openai, mistral, groq, openrouter, deepseek, moonshot, opencode, llamacpp, vllm, sglang, generic";
     expect((await creer({ provider_type: "x", api_key: "k" })).json()).toEqual({
       detail: `provider_type invalide (${types})`,
     });

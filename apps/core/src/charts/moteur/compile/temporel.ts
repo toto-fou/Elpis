@@ -9,8 +9,8 @@ import { num, toDate } from "../normalise";
 import { cellText, fold, lg } from "../readers";
 import { byName, dims, MAX_SERIES, measures, SpecError } from "../spec";
 import type { Spec } from "../spec";
-import { base, cartesian, fr, grid, label, MONTHS_FR, ou0, sortieTerme, valN } from "./commun";
-import type { Nb, Opt } from "./commun";
+import { base, cartesian, fr, grid, label, MONTHS_FR, ou0 } from "./commun";
+import type { Opt } from "./commun";
 import {
   dateIso,
   dureeFois,
@@ -144,8 +144,8 @@ function isLevel(spec: Spec, libelle: string, idx: number, n: number, v: number,
 }
 
 /** `round(x, 6)` d'un nombre typé : un entier reste entier. */
-function arrondi6(t: Terme): Nb {
-  return t.f ? sortieTerme(flottant(rounded(t.v, 6))) : t.v;
+function arrondi6(t: Terme): number {
+  return t.f ? rounded(t.v, 6) : t.v;
 }
 
 export function cWaterfall(spec: Spec): [Opt, string] {
@@ -173,7 +173,7 @@ export function cWaterfall(spec: Spec): [Opt, string] {
     });
   }
   cats.forEach((c, i) => {
-    let v: Terme = ou0(valN(vals[i] ?? null));
+    let v: Terme = ou0(vals[i] ?? null);
     const level =
       isLevel(spec, c, i, cats.length, v.v, running.v) || (i === 0 && cum !== undefined && v.v === 0);
     const cumulC = cumOf.get(c);
@@ -186,7 +186,7 @@ export function cWaterfall(spec: Spec): [Opt, string] {
       baseS.push("-");
       up.push("-");
       down.push("-");
-      tot.push({ value: sortieTerme(v), label: { formatter: fr(v.v, unit) } });
+      tot.push({ value: v.v, label: { formatter: fr(v.v, unit) } });
       running = v;
       totals += i === cats.length - 1 || i > 0 ? 1 : 0;
       return;
@@ -195,10 +195,10 @@ export function cWaterfall(spec: Spec): [Opt, string] {
     const lo = somme.v < running.v ? somme : running;
     baseS.push(arrondi6(lo));
     if (v.v >= 0) {
-      up.push({ value: sortieTerme(v), label: { formatter: "+" + fr(v.v, unit) } });
+      up.push({ value: v.v, label: { formatter: "+" + fr(v.v, unit) } });
       down.push("-");
     } else {
-      down.push({ value: sortieTerme({ v: -v.v, f: v.f }), label: { formatter: fr(v.v, unit) } });
+      down.push({ value: -v.v, label: { formatter: fr(v.v, unit) } });
       up.push("-");
     }
     tot.push("-");

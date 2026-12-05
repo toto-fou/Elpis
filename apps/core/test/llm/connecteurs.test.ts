@@ -9,6 +9,7 @@ import path from "node:path";
 
 import { ErreurCle, ErreurPython, HttpError } from "@elpis/common";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
+import { schemaCorpsConnecteurPartage } from "@elpis/contracts";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
@@ -29,7 +30,6 @@ import {
   getSecretForUser,
   getSharedSecret,
   getUserSecret,
-  limitsOf,
   listSharedConnectors,
   listUserConnectors,
   nettoyer,
@@ -45,6 +45,7 @@ import {
   vuePublique,
 } from "../../src/llm/connecteurs";
 import { EngineUnavailable, resolveLlmTarget } from "../../src/llm/cible";
+import { readLimits } from "../../src/llm/connector-row-schema";
 import { installerConnecteurs } from "../../src/llm/ports";
 import { ErreurSecret } from "../../src/secrets/erreurs";
 import { listerSecrets } from "../../src/secrets/stockage";
@@ -108,7 +109,26 @@ function attenduCoffre(c: { ligne: Dict } & Issue, avecCle: boolean): Issue {
 /** Même écart à la création : un compte non admin sans liste explicite reçoit le refus de type au lieu du connecteur. */
 function attenduCreation(c: { admin: boolean; liste: unknown } & Issue): Issue {
   const sansListe = !Array.isArray(c.liste) || c.liste.length === 0;
-  return !c.admin && sansListe && "valeur" in c ? REFUS_TYPE : attendu(c);
+  if (!c.admin && sansListe && "valeur" in c) return REFUS_TYPE;
+  // The known types are listed as words, not as a Python list.
+  if ("http" in c && typeof c.http[1] === "string")
+    return {
+      http: [
+        c.http[0],
+        c.http[1].replace(/\(\[(.*)\]\)$/u, (_m, list: string) => `(${list.replaceAll("'", "")})`),
+      ],
+    };
+  return attendu(c);
+}
+
+/** A text field written in digits of another script ("\u{663}" was read as 3, now refused as not an integer). */
+const otherScriptDigits = (body: Dict): boolean =>
+  Object.values(body).some((v) => typeof v === "string" && /(?![0-9])\p{Nd}/u.test(v));
+
+/** A body the console route reads: the shared connector schema accepts it (the field readers never see another). */
+function routeBody(body: unknown): ReturnType<typeof schemaCorpsConnecteurPartage.parse> | null {
+  const parsed = schemaCorpsConnecteurPartage.safeParse(body);
+  return parsed.success ? parsed.data : null;
 }
 
 /** Runs `read` with `config` as the content of config.json (the allow-list is read from the file). */
@@ -165,7 +185,7 @@ describe("vecteurs Python", () => {
     // Retired: a limit column holding a fractional number or text.
     for (const c of V.limits_of.filter((r) => Object.values(r.ligne).every((x) => x === null || plain(x))))
       expect(
-        issue(() => limitsOf(c.ligne)),
+        issue(() => readLimits(c.ligne)),
         JSON.stringify(c),
       ).toEqual(attendu(c));
   });
@@ -190,8 +210,10 @@ describe("vecteurs Python", () => {
 
   it("_clean", () => {
     // Retired: astral cuts (code points in the record, UTF-16 units now) and U+001C..U+001F, U+0085 (stripped by Python only).
+    // Retired: a number, a boolean, a list or an object (written the Python way): the body schemas give the cleaner text or null only.
     for (const c of V.nettoyages.filter(
-      (c) =>
+      (c): c is typeof c & { entree: string | null } =>
+        (typeof c.entree === "string" || c.entree === null) &&
         !Array.from(String(c.entree)).some((ch) => {
           const k = ch.codePointAt(0) ?? 0;
           return k >= 0x10000 || (k >= 0x1c && k <= 0x1f) || k === 0x85;
@@ -203,20 +225,39 @@ describe("vecteurs Python", () => {
       ).toEqual(attendu(c));
   });
 
-  it.each(V.creations.map((c, i) => [i, c] as const))("_resolve_create_fields %i", (_i, c) => {
+  // Retired: bodies the route schema refuses before the reader runs (provider_type absent or not text, a number for a text field, a limit 2.9, true or [1]) and a limit in digits of another script.
+  const creations = V.creations.flatMap((c, i) => {
+    const body = routeBody(c.corps);
+    return body === null || otherScriptDigits(body) ? [] : [[i, c, body] as const];
+  });
+
+  it("eight creation bodies are retired", () => {
+    expect(V.creations.length - creations.length).toBe(8);
+  });
+
+  it.each(creations)("_resolve_create_fields %i", (_i, c, body) => {
     const config = c.liste === null ? {} : { llm: { allowed_provider_types: c.liste } };
     const r = issue(() =>
-      champsDeCreation(c.corps, c.admin, () => withConfig(config, () => allowedProviderTypes())),
+      champsDeCreation(body, c.admin, () => withConfig(config, () => allowedProviderTypes())),
     );
     expect(r, JSON.stringify(c.corps).slice(0, 120)).toEqual(attenduCreation(c));
   });
 
   it("_limit_fields", () => {
-    for (const c of V.limites_admin)
+    // Retired: limits the route schema refuses (2.9, true, [1]) and digits of other scripts.
+    let retired = 0;
+    for (const c of V.limites_admin) {
+      const body = routeBody(c.corps);
+      if (body === null || otherScriptDigits(body)) {
+        retired++;
+        continue;
+      }
       expect(
-        issue(() => champsDeLimites(c.corps)),
+        issue(() => champsDeLimites(body)),
         JSON.stringify(c.corps),
       ).toEqual(attendu(c));
+    }
+    expect(retired).toBe(4);
   });
 });
 

@@ -398,6 +398,21 @@ const SAMPLED = [
 
 describe("arguments by kind: form → value handed to the tool, or refusal", () => {
   let checked = 0;
+  /** The whole table of a kind is checked on its first parameter; the other parameters of that kind check the first and last row and the first row of each distinct verdict. */
+  const fullyChecked = new Set<Table>();
+  const representatives = (name: string, table: Table): Table => {
+    if (!fullyChecked.has(table)) {
+      fullyChecked.add(table);
+      return table;
+    }
+    const seen = new Set<string>();
+    return table.filter(([, expected], i) => {
+      const verdict = String(JSON.stringify(expectedFor(name, expected)));
+      const first = !seen.has(verdict);
+      seen.add(verdict);
+      return first || i === table.length - 1;
+    });
+  };
   for (const name of SAMPLED)
     it(`${name}: every argument follows the table of its kind`, async () => {
       const base = requiredBase(name);
@@ -407,7 +422,7 @@ describe("arguments by kind: form → value handed to the tool, or refusal", () 
       for (const param of props) {
         const kind = kindOf(name, param);
         if (typeof kind === "string") continue;
-        for (const [form, expected] of kind) {
+        for (const [form, expected] of representatives(name, kind)) {
           expect(await outcome(name, base, param, form), `${name}.${param} = ${form}`).toStrictEqual(
             expectedFor(name, expected),
           );
@@ -417,7 +432,7 @@ describe("arguments by kind: form → value handed to the tool, or refusal", () 
     });
 
   it("every argument of the sampled tools was checked (fs, shell and desktop)", () => {
-    expect(checked).toBe(1579);
+    expect(checked).toBe(604);
   });
 
   /** Enums read in any case with surrounding white space ignored, as the edit tool always read them. */

@@ -182,9 +182,9 @@ describe("famille chart servie en processus", () => {
       )) as Dict;
       expect((r["structuredContent"] as Dict)["result"]).toMatchObject({
         ok: true,
-        chart_id: "ff8288ae06cb",
+        chart_id: "44c792ed8005",
       });
-      expect(fichiers("alice")).toEqual(["ff8288ae06cb.json"]);
+      expect(fichiers("alice")).toEqual(["44c792ed8005.json"]);
       const refus = (await client.appelerOutil(
         "chart_table",
         { data: [{}] },

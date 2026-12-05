@@ -147,21 +147,21 @@ describe("_finish", () => {
     const r = finish("bar", { data: VENTES, title: "T" }, ctx({ username: "alice", chat_id: "c1" }));
     expect(r).toEqual({
       ok: true,
-      ref: "!ff8288ae06cb",
-      chart_id: "ff8288ae06cb",
+      ref: "!44c792ed8005",
+      chart_id: "44c792ed8005",
       summary: "bar · x=m (2) · series: v",
       chart_type: "bar",
     });
     expect(Object.keys(r)).toEqual(["ok", "ref", "chart_id", "summary", "chart_type"]);
-    expect(fichiers("alice")).toEqual(["ff8288ae06cb.json"]);
+    expect(fichiers("alice")).toEqual(["44c792ed8005.json"]);
     const option = pyJsonLoads(
-      readFileSync(join(racine, "cache", "alice", "ff8288ae06cb.json"), "utf8"),
+      readFileSync(join(racine, "cache", "alice", "44c792ed8005.json"), "utf8"),
     ) as Dict;
     expect((option["title"] as Dict)["text"]).toBe("T");
     expect(statSync(join(racine, "cache", "alice")).mode & 0o777).toBe(0o700);
-    expect(statSync(join(racine, "cache", "alice", "ff8288ae06cb.json")).mode & 0o777).toBe(0o600);
+    expect(statSync(join(racine, "cache", "alice", "44c792ed8005.json")).mode & 0o777).toBe(0o600);
     expect(finish("bar", { data: VENTES, title: "T" }, ctx({ username: "alice" }))["chart_id"]).toBe(
-      "ff8288ae06cb",
+      "44c792ed8005",
     );
   });
 

@@ -10,6 +10,7 @@ import { clipResumeThinking, RESUME_AFTER_THINK_INSTRUCTION } from "../loop/repr
 import { AppelsParId, mergeUserSuffix, pruneKey, userSuffixSig } from "../context/elagage";
 import { isEmptyContent, partText, resultId, roleOf, toolCallsOf } from "../context/history-message";
 import { copyFields } from "../images/messages";
+import { withoutRagContext } from "../secrets/annonce";
 import { nonEmptyList, nonEmptyText } from "./fields";
 import { erreurPropre, fusionnerMetaOutils, metaOutilsPropre } from "./journal-etapes";
 
@@ -502,7 +503,8 @@ export function expandHistoryForLlm(messages: Dict[], o: OptionsExpansion = {}):
     if (role === "user" && avecSuffixes && (i < derniereQuestion || isContinue)) {
       const sig = userSuffixSig(rangQuestion, contenu);
       const suffix = Object.hasOwn(suffixes, sig) ? suffixes[sig] : undefined;
-      if (typeof suffix === "string") contenu = mergeUserSuffix(contenu, suffix);
+      const texte = typeof suffix === "string" ? withoutRagContext(suffix) : null;
+      if (texte !== null) contenu = mergeUserSuffix(contenu, texte);
     }
     if (role === "user") rangQuestion += 1;
     out.push({ role, content: contenu ?? null });

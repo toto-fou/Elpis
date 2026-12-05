@@ -95,9 +95,54 @@ describe("payload client et greffe d'un tour stoppé", () => {
     });
     expect(obtenu).toStrictEqual(S["greffes"]);
   });
+
+  it("rag_sources stored before the RAG removal: a rewrite neither keeps them from the payload nor grafts them back", () => {
+    const sources = [{ n: 1, document: "d.pdf", cited: true }];
+    const calls = [{ role: "assistant", content: "", tool_calls: [{ id: "c1" }] }];
+    const [, persistables] = normalizeClientMessages([
+      { role: "user", content: "q" },
+      { role: "assistant", content: "r", rag_sources: sources },
+    ]);
+    expect(persistables[1]).toStrictEqual({ role: "assistant", content: "r" });
+    const [f, p] = normalizeClientMessages([
+      { role: "user", content: "q" },
+      { role: "assistant", content: "" },
+    ]);
+    const db = [
+      { role: "user", content: "q" },
+      { role: "assistant", content: "", isTruncated: true, tool_history: calls, rag_sources: sources },
+    ];
+    expect(graftStoppedTurnState(f, p, db)).toBe(1);
+    expect([f[1], p[1]]).toStrictEqual([
+      { role: "assistant", content: "", tool_history: calls, isTruncated: true },
+      { role: "assistant", content: "", tool_history: calls, isTruncated: true },
+    ]);
+  });
 });
 
 describe("expansion vers le modèle", () => {
+  it("question suffix stored before the RAG removal: its leading <rag_context> block never reaches the model, what follows it does", () => {
+    const rag =
+      '<rag_context selection="0123456789ab">\nSearch with rag_search, rag_read, rag_list.\n</rag_context>';
+    const secrets = '<secrets selection="none">\nx\n</secrets>';
+    const q2 = [{ type: "text", text: "q2" }];
+    const messages: Dict[] = ["q0", "q1", q2, "q3", "q4", "q5"].flatMap((content, i) => [
+      { role: "user", content },
+      { role: "assistant", content: `a${i}` },
+    ]);
+    const userSuffixes = {
+      [userSuffixSig(0, "q0")]: rag,
+      [userSuffixSig(1, "q1")]: `${rag}\n\n${secrets}`,
+      [userSuffixSig(2, q2)]: rag,
+      [userSuffixSig(3, "q3")]: '<rag_context selection="none">\nnever closed',
+      [userSuffixSig(4, "q4")]: secrets,
+    };
+    const questions = expandHistoryForLlm(messages, { userSuffixes })
+      .filter((m) => m["role"] === "user")
+      .map((m) => m["content"]);
+    expect(questions).toStrictEqual(["q0", `q1\n\n${secrets}`, q2, "q3", `q4\n\n${secrets}`, "q5"]);
+  });
+
   it("préfixe rejoué coupé, résultats élagués, reprise d'un « Continuer », suffixes des questions", () => {
     const obtenu = (E["expansions"] as Dict[]).map((e) => {
       const o = e["options"] as Dict;

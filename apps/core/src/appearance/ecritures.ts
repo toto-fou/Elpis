@@ -16,6 +16,7 @@ import {
   estErreurValeur,
   poserCle,
   safeSlice,
+  statIfPresent,
 } from "@elpis/common";
 import type { Dict, EntreeZipEcrite, MembreZip } from "@elpis/common";
 import { mettreAJourConfigJson, writeTextAtomic } from "@elpis/config";
@@ -33,7 +34,6 @@ import {
   dossierCssIntegres,
   dossierIntegre,
   EDITEUR_CSS,
-  entryStats,
   EXTRA_FILES,
   listSkins,
   MAX_ASSET_BYTES,
@@ -139,7 +139,7 @@ export async function ecrireNouveauDossier(
   mkdirSync(racine, { recursive: true });
   const id = norm["id"] as string;
   const dest = path.posix.join(racine, id);
-  const existait = entryStats(dest) !== undefined;
+  const existait = statIfPresent(dest) !== undefined;
   if (existait && !ecraser) throw new SkinExistsError(`Un skin « ${id} » existe déjà.`);
   let tmp: string | null = path.posix.join(racine, `.tmp-${id}-${suffixe()}`);
   try {
@@ -327,10 +327,10 @@ export async function saveFromEditor(payload: unknown): Promise<Dict> {
   const norm = validateManifest(manifeste, { hasCss });
   const id = norm["id"] as string;
   const dest = path.posix.join(skinsDir(), id);
-  if (miseAJour && entryStats(dest)?.isDirectory() !== true)
+  if (miseAJour && statIfPresent(dest)?.isDirectory() !== true)
     throw new SkinNotFoundError("Skin à modifier introuvable.");
   if (!miseAJour) {
-    if (entryStats(dest) !== undefined) throw new SkinExistsError(`Un skin « ${id} » existe déjà.`);
+    if (statIfPresent(dest) !== undefined) throw new SkinExistsError(`Un skin « ${id} » existe déjà.`);
     if (hasCss) validateCss(cssTexte, new Set());
     const annexes = new Map<string, Buffer>();
     if (hasEditeur) {
@@ -463,7 +463,7 @@ export function exportZip(skinId: string): [string, Buffer] {
   const entrees: EntreeZipEcrite[] = [];
   for (const nom of ["skin.json", "skin.css", EDITEUR_CSS, ...EXTRA_FILES]) {
     const p = path.posix.join(d, nom);
-    if (entryStats(p)?.isFile() === true && !estLien(p)) entrees.push(entreeFichier(p, `${skinId}/${nom}`));
+    if (statIfPresent(p)?.isFile() === true && !estLien(p)) entrees.push(entreeFichier(p, `${skinId}/${nom}`));
   }
   for (const nom of assetNames(d)) {
     const p = path.posix.join(d, "assets", nom);

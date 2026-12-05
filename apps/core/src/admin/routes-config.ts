@@ -8,6 +8,7 @@ import {
   estDict,
   HttpError,
   messageErreurOs,
+  statIfPresent,
   warnThrottled,
   trimEndChars,
 } from "@elpis/common";
@@ -65,7 +66,7 @@ import type { UnmatchedMask } from "./config-secrets";
 import { sectionDict } from "./securite";
 import { closeEndpointClient } from "../context/compresseur";
 import type { Journal } from "../journal";
-import { estErreurOs, statIfPresent } from "../ops/erreurs-os";
+import { estErreurOs } from "../ops/erreurs-os";
 import { cheminLisible, diffConfig } from "../audit-log/diff-config";
 import type { Acces, DefinitionRoute, Famille, Traitement } from "../routes";
 import type { CoreModule } from "../core-module";

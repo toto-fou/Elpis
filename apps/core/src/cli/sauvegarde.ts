@@ -14,13 +14,13 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 
+import { statIfPresent } from "@elpis/common";
 import { config } from "@elpis/config";
 import type { Base } from "@elpis/db";
 
 import { remplacerBase } from "../base";
 import { installerMetriquesBoucle } from "../loop/ports";
 import { logMetric } from "../observability/metriques-evenements";
-import { statIfPresent } from "../ops/erreurs-os";
 import { backupIncomplete, brancherTravail, estPortee, makeBackupZip, SCOPES } from "../ops/sauvegarde";
 import type { PortTravail, Portee } from "../ops/sauvegarde";
 import { portTravailHote } from "../ops/travail-hote";

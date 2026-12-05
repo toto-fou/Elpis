@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
-/** packages/common/src/paths.ts — the physical form of a path that may not exist yet, and the wildcard dialect of the sandbox agent's file filters. */
-import { lstatSync, readlinkSync } from "node:fs";
+/** packages/common/src/paths.ts — the physical form of a path that may not exist yet, an entry probe that takes a link loop for nothing there, and the wildcard dialect of the sandbox agent's file filters. */
+import { lstatSync, readlinkSync, statSync } from "node:fs";
+import type { BigIntStats } from "node:fs";
+
+import { isErrno } from "./errors";
 
 /** A path that cannot be resolved: it holds a NUL character or a lone surrogate. */
 export class UnresolvablePathError extends Error {
@@ -60,6 +63,16 @@ export function realpathLenient(p: string): string {
     pending += parts.length;
   }
   return current;
+}
+
+/** Entry at `p` with links followed, `undefined` when there is none: no entry, a dead link or a link loop; any other failure (EACCES, NUL…) throws. */
+export function statIfPresent(p: string): BigIntStats | undefined {
+  try {
+    return statSync(p, { bigint: true, throwIfNoEntry: false });
+  } catch (e) {
+    if (isErrno(e, "ELOOP")) return undefined;
+    throw e;
+  }
 }
 
 type Token = "star" | ((point: number) => boolean);

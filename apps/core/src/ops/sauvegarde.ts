@@ -17,7 +17,7 @@ import type { BigIntStats } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { bestEffort, realpathLenient } from "@elpis/common";
+import { bestEffort, realpathLenient, statIfPresent } from "@elpis/common";
 import { config, configFile, safeSandboxName } from "@elpis/config";
 import type { Base } from "@elpis/db";
 import Database from "better-sqlite3";
@@ -26,7 +26,7 @@ import { logMetric } from "../loop/ports";
 import { root as racineImages } from "../images/magasin";
 import type { Journal } from "../journal";
 import { cibleActive } from "./bascule";
-import { errorLine, errorText, estErreurOs, statIfPresent } from "./erreurs-os";
+import { errorLine, errorText, estErreurOs } from "./erreurs-os";
 import {
   ErreurCheminBac,
   etatEcritureAudit,

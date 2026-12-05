@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
-import { decoderUtf8, isErrno, warnThrottled } from "@elpis/common";
+import { decoderUtf8, isErrno, statIfPresent, warnThrottled } from "@elpis/common";
 import { PREFIXE_PERSO } from "@elpis/contracts";
 import type { Dict } from "@elpis/common";
 import { configFile } from "@elpis/config";
@@ -14,7 +14,7 @@ import { estErreurOs, rmtree } from "../skills/chemins";
 import { ecrireNouveauDossier } from "./ecritures";
 import { evaluerSkinPerso } from "./perso";
 import type { RapportPerso } from "./perso";
-import { defaultSkin, entryStats, ID_RE, resolveUserSkin, skinsDir } from "./skins";
+import { defaultSkin, ID_RE, resolveUserSkin, skinsDir } from "./skins";
 
 const DOSSIER_COMPTES = "_comptes";
 
@@ -83,10 +83,10 @@ function vue({ manifeste, rev }: Lu): SkinPerso {
 /** Identifiants des dossiers valides du compte, triés. */
 function identifiants(uid: number): string[] {
   const racine = dossierCompte(uid);
-  if (entryStats(racine)?.isDirectory() !== true) return [];
+  if (statIfPresent(racine)?.isDirectory() !== true) return [];
   try {
     return readdirSync(racine)
-      .filter((n) => ID_RE.test(n) && entryStats(path.posix.join(racine, n))?.isDirectory() === true)
+      .filter((n) => ID_RE.test(n) && statIfPresent(path.posix.join(racine, n))?.isDirectory() === true)
       .sort();
   } catch (e) {
     if (estErreurOs(e)) return [];
@@ -116,7 +116,7 @@ export async function enregistrerPerso(
   ecraser: boolean,
 ): Promise<boolean | null> {
   const id = String(manifeste["id"]);
-  const existe = entryStats(path.posix.join(dossierCompte(uid), id)) !== undefined;
+  const existe = statIfPresent(path.posix.join(dossierCompte(uid), id)) !== undefined;
   if (!existe && listerPerso(uid).length >= persoMax()) return null;
   return ecrireNouveauDossier(manifeste as Dict, null, new Map(), new Map(), ecraser, dossierCompte(uid));
 }
@@ -124,7 +124,7 @@ export async function enregistrerPerso(
 /** Supprime un habillage du compte, lisible ou non (dossier à l'id valide) ; `false` s'il n'existait pas. */
 export async function supprimerPerso(uid: number, id: string): Promise<boolean> {
   const d = path.posix.join(dossierCompte(uid), id);
-  if (!ID_RE.test(id) || entryStats(d) === undefined) return false;
+  if (!ID_RE.test(id) || statIfPresent(d) === undefined) return false;
   await rmtree(d, true);
   return true;
 }

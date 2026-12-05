@@ -46,10 +46,10 @@ function texteFm(v: unknown): string {
 
 // ── Racines ───────────────────────────────────────────────────────────────
 
-/** Instance library written by the administrators (`APP_SKILLS_DIR`, else `<root>/user_db/global_skills`), `learned/` inside it. */
+/** Instance library written by the administrators (`APP_SKILLS_DIR`, else `<root>/user_db/global_skills`) in physical form, so writes joined under it land where discovery scans; `learned/` inside it. */
 export function racineSkillsGlobale(): string {
   const override = (process.env["APP_SKILLS_DIR"] ?? "").trim();
-  return override || path.posix.join(racineDepot(), "user_db/global_skills");
+  return realpathLenient(override || path.posix.join(racineDepot(), "user_db/global_skills"));
 }
 
 /** Read-only library shipped with the application (`APP_SHIPPED_SKILLS_DIR`, else `<root>/apps/core/skills`). */

@@ -1038,4 +1038,14 @@ describe("a call written as text: an integer beyond 2^53 keeps its digits", () =
       [{ stored: "{}", sent: "{}", refused: refusal }],
     ]);
   });
+
+  it("a long integer standing for the tool name is an unknown name, written with its digits", async () => {
+    const reply = await D.classifyTextReply(
+      contexte(),
+      new LiveText(null),
+      '{"name": 12345678901234567890, "arguments": {}}',
+      1,
+    );
+    expect([reply.calls, reply.unknownNames]).toEqual([null, ["12345678901234567890"]]);
+  });
 });

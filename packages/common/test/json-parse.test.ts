@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** packages/common/test/json-parse.test.ts — exact integers and rows written by the old Python core. */
 import { describe, expect, it } from "vitest";
-import { parseJsonExactInts, parseJsonNonFinite, parseStoredJson } from "../src";
+import { parseJsonExactInts, parseJsonLongInts, parseJsonNonFinite, parseStoredJson } from "../src";
 
 describe("parseJsonExactInts", () => {
   it("keeps safe integers as numbers", () => {
@@ -81,6 +81,17 @@ describe("parseStoredJson", () => {
       9007199254740992, 1, 12345678901234567000,
     ]);
     expect(parseStoredJson("[9007199254740993, NaN]")).toEqual([9007199254740992, null]);
+  });
+
+  it("with an exact reader: an integer beyond 2^53 is a bigint, also after the NaN retry; a RangeError of the reader is thrown", () => {
+    expect(parseStoredJson("[12345678901234567890, NaN]", parseJsonLongInts)).toEqual([
+      12345678901234567890n,
+      null,
+    ]);
+    for (const text of [`[${"9".repeat(4301)}]`, `[${"9".repeat(4301)}, NaN]`]) {
+      expect(() => parseStoredJson(text, parseJsonLongInts)).toThrow(RangeError);
+    }
+    expect(() => parseStoredJson("[NaN, x]", parseJsonLongInts)).toThrow(SyntaxError);
   });
 
   it("stays linear on a large unterminated string full of escapes", () => {

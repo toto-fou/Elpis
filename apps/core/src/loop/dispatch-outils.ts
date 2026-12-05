@@ -12,7 +12,6 @@ import {
   estDict,
   estErreurAnnulation,
   formatGabarit,
-  parseJsonExactInts,
   parseJsonLongInts,
   parseStoredJson,
   poserCle,
@@ -747,17 +746,6 @@ function argumentsNatifs(brut: string | null): unknown {
   return parseJsonLongInts(brut === null || brut === "" ? "{}" : brut);
 }
 
-/** The arguments the text-call parser read, each integer beyond 2^53 as a `bigint` as on the native channel (the parser gives raw JSON values until it reads them so itself); a RangeError past 4,300 digits. */
-function rawJsonAsBigints(v: unknown): unknown {
-  const isRaw = Reflect.get(JSON, "isRawJSON") as (x: unknown) => boolean;
-  const convert = (x: unknown): unknown => {
-    if (isRaw(x)) return parseJsonExactInts(String(Reflect.get(x as object, "rawJSON")));
-    if (Array.isArray(x)) return x.map(convert);
-    return estDict(x) ? Object.fromEntries(Object.entries(x).map(([k, y]) => [k, convert(y)])) : x;
-  };
-  return convert(v);
-}
-
 /** The refusal of arguments holding an integer that cannot be read exactly (more than 4,300 digits, or nested too deeply). */
 const LONG_INTEGER_UNREADABLE =
   "holds an integer of more than 4,300 digits, or nested too deeply to be read exactly — tool NOT executed; " +
@@ -889,11 +877,11 @@ export async function classifyTextReply(
     if (!retenus.length) {
       if (looksLikePureToolCallText(rawText)) {
         log.warn(
-          `[run_chat_multi_mcp] Tool call avec nom(s) inconnu(s) ${JSON.stringify(legacy.map(([n]) => n))} — JSON supprimé du flux final (itération ${iteration})`,
+          `[run_chat_multi_mcp] Tool call avec nom(s) inconnu(s) ${stringifyExactInts(legacy.map(([n]) => n))} — JSON supprimé du flux final (itération ${iteration})`,
         );
         unknownText = rawText;
         unknownNames = [
-          ...new Set(legacy.map(([n]) => (typeof n === "string" ? n : String(JSON.stringify(n))))),
+          ...new Set(legacy.map(([n]) => (typeof n === "string" ? n : String(stringifyExactInts(n))))),
         ];
         rawText = "";
         iterClean = "";
@@ -1005,21 +993,15 @@ export function openTextRound(
     if (vus.has(callId)) callId = `${callId}_${tokenHex(3)}`;
     vus.add(callId);
     let args: unknown = brut;
+    let unreadable = brut instanceof Analyse.UnreadableArguments;
     if (typeof args === "string") {
       try {
         args = Analyse.parseCallJson(args);
       } catch (e) {
-        if (!isJsonReadError(e)) throw e;
-        args = { value: brut };
+        if (e instanceof RangeError) unreadable = true;
+        else if (isJsonReadError(e)) args = { value: brut };
+        else throw e;
       }
-    }
-    let unreadable = false;
-    try {
-      args = rawJsonAsBigints(args);
-    } catch (e) {
-      if (!(e instanceof RangeError)) throw e;
-      args = {};
-      unreadable = true;
     }
     const callArgs = estDict(args) ? args : null;
     const argsError = unreadable

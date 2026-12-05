@@ -19,12 +19,10 @@ import { textOrJson } from "../../src/loop/dispatch-outils";
 import { calculateMetrics } from "../../src/loop/metriques";
 import { LIVE_MARKUP_SUSPECT_RE } from "../../src/loop/texte-direct";
 
-const isRawJson = Reflect.get(JSON, "isRawJSON") as (value: unknown) => boolean;
-
-/** A value as JSON-like text; -0, NaN and Infinity as written, a number kept as raw JSON text as its digits. */
+/** A value as JSON-like text; -0, NaN and Infinity as written, a bigint as its digits and `n`. */
 const dump = (v: unknown): string => {
   if (typeof v === "number") return Object.is(v, -0) ? "-0" : String(v);
-  if (isRawJson(v)) return JSON.stringify(v);
+  if (typeof v === "bigint") return `${v}n`;
   if (v === undefined) return "undefined";
   if (Array.isArray(v)) return `[${v.map(dump).join(",")}]`;
   if (typeof v === "object" && v !== null)
@@ -144,7 +142,7 @@ describe("tags of a call written as text, in any case", () => {
 
 describe("numbers and text of the arguments of a call written as text", () => {
   it("JSON numbers of each form, in a block, bare, and as GLM values", () => {
-    // F3.3: the arguments are read by JSON.parse like an engine reply: 1.0 is 1, 1e400 is Infinity, a bare NaN or Infinity is null; an integer above 2^53 keeps its digits.
+    // F3.3: the arguments are read by JSON.parse like an engine reply: 1.0 is 1, 1e400 is Infinity, a bare NaN or Infinity is null. F4.2c: an integer above 2^53 is a bigint (it was kept as raw JSON text).
     const numbers = [
       "1",
       "1.0",
@@ -170,7 +168,7 @@ describe("numbers and text of the arguments of a call written as text", () => {
       '-0.0 -> block=[[["a",{"v":-0}]],false] bare=[[["a",{"v":-0}]],false] glm=[[["a",{"v":-0}]],false]',
       '1e3 -> block=[[["a",{"v":1000}]],false] bare=[[["a",{"v":1000}]],false] glm=[[["a",{"v":1000}]],false]',
       '1.5 -> block=[[["a",{"v":1.5}]],false] bare=[[["a",{"v":1.5}]],false] glm=[[["a",{"v":1.5}]],false]',
-      '12345678901234567890 -> block=[[["a",{"v":12345678901234567890}]],false] bare=[[["a",{"v":12345678901234567890}]],false] glm=[[["a",{"v":12345678901234567890}]],false]',
+      '12345678901234567890 -> block=[[["a",{"v":12345678901234567890n}]],false] bare=[[["a",{"v":12345678901234567890n}]],false] glm=[[["a",{"v":12345678901234567890n}]],false]',
       '1e400 -> block=[[["a",{"v":Infinity}]],false] bare=[[["a",{"v":Infinity}]],false] glm=[[["a",{"v":Infinity}]],false]',
       'NaN -> block=[[["a",{"v":null}]],false] bare=[[["a",{"v":null}]],false] glm=[[["a",{"v":null}]],false]',
       'Infinity -> block=[[["a",{"v":null}]],false] bare=[[["a",{"v":null}]],false] glm=[[["a",{"v":null}]],false]',

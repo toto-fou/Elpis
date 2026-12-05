@@ -26,6 +26,7 @@ export { HTTP_MOUNT_PATH, MESSAGES_PATH, ServiceMcpHttp, SSE_MOUNT_PATH } from "
 export type { OptionsRequete, OptionsServiceHttp, TransformationEntetes } from "./http";
 export * from "./memoire";
 export * from "./goldens";
+export { jsonText, parseRelayedJson } from "./json-text";
 export {
   boolean,
   checkArgumentNames,

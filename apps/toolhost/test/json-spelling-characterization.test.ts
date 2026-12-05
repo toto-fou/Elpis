@@ -36,16 +36,16 @@ import { play } from "./snapshots-host";
 import { lanceurFactice } from "./terminal-aides";
 
 /** A sandbox date in nanoseconds that is a whole second, and one that is not. */
-const WHOLE = 1764000001000000000n;
-const FRACTION = 1764000000123456789n;
-const INO = 9007199254740993n;
+const WHOLE = "1764000001000000000";
+const FRACTION = "1764000000123456789";
+const INO = "9007199254740993";
 
 type Entry = Record<string, unknown>;
-const fileEntry = (mtimeNs: bigint): Entry => ({
+const fileEntry = (mtimeNs: string): Entry => ({
   path: "f.txt",
   kind: "file",
   link: false,
-  size: 5,
+  size: "5",
   mtime_ns: mtimeNs,
   mode: 0o644,
   ino: INO,
@@ -53,7 +53,7 @@ const fileEntry = (mtimeNs: bigint): Entry => ({
 });
 
 /** An agent that answers every path with one file of the given date; writes and stats are recorded. */
-function scriptedAgent(mtimeNs: bigint, seen: { writes: Entry[]; stats: string[] }): AgentClient {
+function scriptedAgent(mtimeNs: string, seen: { writes: Entry[]; stats: string[] }): AgentClient {
   return {
     stat: async (paths: Iterable<string>) => {
       const p = [...paths];
@@ -61,14 +61,14 @@ function scriptedAgent(mtimeNs: bigint, seen: { writes: Entry[]; stats: string[]
       return p.map(() => fileEntry(mtimeNs));
     },
     fsop: async (op: string) =>
-      op === "du" ? { ok: true, bytes: 5, entries: 1, complete: true } : { ok: true },
+      op === "du" ? { ok: true, bytes: "5", entries: 1, complete: true } : { ok: true },
     read: async () => ({
       data: Buffer.from("hello"),
-      stat: { size: 5, mtime_ns: mtimeNs, ino: INO, dev: 1, mode: 0o644 },
+      stat: { size: "5", mtime_ns: mtimeNs, ino: INO, dev: 1, mode: 0o644 },
     }),
     write: async (p: string, _d: Buffer, o: Entry = {}) => {
       seen.writes.push({ path: p, ...o });
-      return { size: 3, sha256: "0".repeat(64), mtime_ns: mtimeNs, created: false, written: 3 };
+      return { size: "3", sha256: "0".repeat(64), mtime_ns: mtimeNs, created: false, written: 3 };
     },
     grep: async () => [[], null],
     list: async () => ({ entries: [], errors: [], truncated: false }),

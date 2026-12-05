@@ -46,7 +46,7 @@ const SEEDS: [string, z.ZodType, string][] = [
   [
     "statEntrySchema",
     statEntrySchema,
-    '{"path":"a","link":false,"kind":"file","size":3,"mtime_ns":1764000000123456789,"mode":420,"ino":9007199254740993,"dev":65}',
+    '{"path":"a","link":false,"kind":"file","size":"3","mtime_ns":"1764000000123456789","mode":420,"ino":"9007199254740993","dev":65}',
   ],
   [
     "statReplySchema",
@@ -56,12 +56,12 @@ const SEEDS: [string, z.ZodType, string][] = [
   [
     "readStatSchema",
     readStatSchema,
-    '{"size":5,"mtime_ns":1764000000123456789,"ino":9007199254740993,"dev":65,"mode":420}',
+    '{"size":"5","mtime_ns":"1764000000123456789","ino":"9007199254740993","dev":65,"mode":420}',
   ],
   [
     "listEntrySchema",
     listEntrySchema,
-    '{"path":"a","kind":"file","size":1,"mtime_ns":1764000000123456789,"mode":420}',
+    '{"path":"a","kind":"file","size":"1","mtime_ns":"1764000000123456789","mode":420}',
   ],
   ["listDoneSchema", listDoneSchema, '{"done":true,"truncated":false,"errors":0,"undecodable":0,"count":1}'],
   [
@@ -76,9 +76,9 @@ const SEEDS: [string, z.ZodType, string][] = [
   [
     "writeResultSchema",
     writeResultSchema,
-    '{"size":1,"sha256":"ab","mtime_ns":1764000000123456789,"created":false,"written":1}',
+    '{"size":"1","sha256":"ab","mtime_ns":"1764000000123456789","created":false,"written":1}',
   ],
-  ["appendResultSchema", appendResultSchema, '{"size":7}'],
+  ["appendResultSchema", appendResultSchema, '{"size":"7"}'],
   ["fsopResultSchema", fsopResultSchema, '{"ok":true,"removed":1}'],
   ["clearResultSchema", clearResultSchema, '{"ok":true,"removed":3,"failed":0}'],
   [
@@ -107,7 +107,7 @@ const SEEDS: [string, z.ZodType, string][] = [
   [
     "archiveItemSchema",
     archiveItemSchema,
-    '{"entry":"a.txt","kind":"file","size":3,"mtime_ns":1764000000123456789,"mode":420}',
+    '{"entry":"a.txt","kind":"file","size":"3","mtime_ns":"1764000000123456789","mode":420}',
   ],
   [
     "jobStartedSchema",
@@ -134,7 +134,7 @@ const SEEDS: [string, z.ZodType, string][] = [
   [
     "refusalExtrasSchema",
     refusalExtrasSchema,
-    '{"state":"exited","sha256":"ab","mtime_ns":9007199254740993}',
+    '{"state":"exited","sha256":"ab","mtime_ns":"9007199254740993"}',
   ],
   ["refusalSchema", refusalSchema, '{"error":"changed","message":"m","sha256":"ab"}'],
 ];
@@ -165,6 +165,8 @@ const KEYS = [
   "entries",
   "version",
   "mtime_ns",
+  "ino",
+  "bytes",
   "start",
   "b64",
   "state",
@@ -183,8 +185,9 @@ const SCALARS: unknown[] = [
   "abc",
   "j-0000000a",
   2 ** 53,
-  9007199254740993n,
-  -9007199254740993n,
+  "9007199254740993",
+  "-9007199254740993",
+  "007",
   NaN,
   Infinity,
   -Infinity,

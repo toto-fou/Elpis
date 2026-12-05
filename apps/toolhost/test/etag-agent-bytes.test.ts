@@ -5,6 +5,6 @@ import { expect, it } from "vitest";
 import { etagAgent } from "../src/reponse-agent";
 
 it("pins the ETag of exact big integers and small ones", () => {
-  expect(etagAgent(12, 1764000000123456789n, 9007199254740993n)).toBe('"b0f1795e9ab341e4498a1d1ddc4c8b92"');
-  expect(etagAgent(7, 1_700_000_000_123_456_789n, 42)).toBe('"df05b61c2fc28c3ff22de8f74c633b16"');
+  expect(etagAgent(12, "1764000000123456789", "9007199254740993")).toBe('"b0f1795e9ab341e4498a1d1ddc4c8b92"');
+  expect(etagAgent(7, "1700000000123456789", "42")).toBe('"df05b61c2fc28c3ff22de8f74c633b16"');
 });

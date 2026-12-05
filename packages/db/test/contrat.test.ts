@@ -116,21 +116,19 @@ describe.each(MOTEURS)("%s", (moteur) => {
     await t.base.run("INSERT INTO k(nom) VALUES (?)", ["é\u{1f600}"]);
   });
 
-  it("liaison comme sqlite3 : entier en INTEGER, FlottantPy en REAL, liste ou dict refusés", async () => {
+  it("bound like sqlite3: a whole number as INTEGER, another number as REAL; a list, an object or a float wrapper refused", async () => {
     if (moteur === "sqlite") {
-      expect(
-        await t.base.get("SELECT typeof(?) AS a, typeof(?) AS b, typeof(?) AS c", [
-          5,
-          new FlottantPy(1) as never,
-          2.5,
-        ]),
-      ).toEqual({ a: "integer", b: "real", c: "real" });
+      expect(await t.base.get("SELECT typeof(?) AS a, typeof(?) AS b", [5, 2.5])).toEqual({
+        a: "integer",
+        b: "real",
+      });
       await t.base.exec("CREATE TABLE IF NOT EXISTS libre (t TEXT)");
-      await t.base.run("INSERT INTO libre VALUES (?), (?)", [5, new FlottantPy(5) as never]);
-      expect(await t.base.all("SELECT t FROM libre")).toEqual([{ t: "5" }, { t: "5.0" }]);
+      await t.base.run("INSERT INTO libre VALUES (?), (?)", [5, 2.5]);
+      expect(await t.base.all("SELECT t FROM libre")).toEqual([{ t: "5" }, { t: "2.5" }]);
     }
     await expect(t.base.run("SELECT ?", [[1] as never])).rejects.toThrow(ErreurProgrammation);
     await expect(t.base.run("SELECT ?", [{ a: 1 } as never])).rejects.toThrow(ErreurProgrammation);
+    await expect(t.base.run("SELECT ?", [new FlottantPy(1) as never])).rejects.toThrow(ErreurProgrammation);
   });
 
   it("table absente reconnue", async () => {

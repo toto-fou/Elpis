@@ -22,7 +22,7 @@ import {
 } from "../src/boite";
 import { avecJeton } from "../src/contexte";
 import type { ContexteAppel, OptionsJournal } from "../src/contexte";
-import { jsonText } from "../src/json-text";
+import { jsonText, parseRelayedJson } from "../src/json-text";
 import { ouvrirEnMemoire } from "../src/memoire";
 import { ServeurOutils } from "../src/serveur";
 import { ClientBrut } from "./aides";
@@ -230,6 +230,13 @@ describe("glob, folds, twins, titles, chat ids, JSON (vectors)", () => {
     const retired = (text: string): boolean => /NaN|Infinity|e-[1-9](?![0-9])/u.test(text);
     for (const j of V.json) if (!retired(j.texte)) expect(jsonText(detaguer(j.v)), j.texte).toBe(j.texte);
     expect(jsonText({ a: ["x\udfff"] })).toBe('{"a":["x\\udfff"]}');
+  });
+
+  it("a relayed JSON text is written back with every number as it was written", () => {
+    const text = '{"a":[2.0,1e2,-0,0.1,12345678901234567890,7],"b":{"c":1.50},"d":"2.0"}';
+    expect(jsonText(parseRelayedJson(text))).toBe(text);
+    expect(jsonText({ option: parseRelayedJson("[1.0]"), n: 3 })).toBe('{"option":[1.0],"n":3}');
+    expect(() => parseRelayedJson("[NaN]")).toThrow(SyntaxError);
   });
 });
 

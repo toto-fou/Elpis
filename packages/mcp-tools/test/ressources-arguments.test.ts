@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** packages/mcp-tools/test/ressources-arguments.test.ts — ressources à gabarit d'URI (templates/list, read), arguments gardant leur forme Python (1.0, entiers longs), non finis en null, paramètres en mots-clés seuls. */
 import type { Dict } from "@elpis/common";
-import { clesOrdonnees, FlottantPy, noterOrdreDesCles } from "@elpis/common";
+import { clesOrdonnees, noterOrdreDesCles } from "@elpis/common";
 import { py } from "@elpis/http";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -184,7 +184,7 @@ describe("ressources à gabarit d'URI", () => {
 });
 
 describe("arguments d'un appel", () => {
-  it("en mémoire : non finis → null, le reste rendu tel quel (flottant marqué, entier long, ordre Python des clés)", async () => {
+  it("in memory: non-finite numbers → null, the rest handed over as is (long integer, key order)", async () => {
     const brutes: Dict[] = [];
     const s = new ServeurOutils({ limiteDebit: null, limiteConcurrence: null });
     s.enregistrerFamille("todo", [outilBrut(brutes)]);
@@ -192,16 +192,13 @@ describe("arguments d'un appel", () => {
     const imbrique: Dict = { y: 1 };
     Object.assign(imbrique, { 2: "deux", 1: "un" });
     noterOrdreDesCles(imbrique, ["y", "2", "1"]);
-    const lisse = { a: [new FlottantPy(1), 2n ** 70n], b: imbrique };
+    const lisse = { a: [1, 2n ** 70n], b: imbrique };
     const r = await b.appeler("forme", lisse);
     expect(r["isError"]).toBe(false);
     expect(brutes[0]?.["a"]).toBe(lisse.a);
     expect(brutes[0]?.["b"]).toBe(imbrique);
-    await b.appeler("forme", {
-      a: [new FlottantPy(NaN), NaN, Infinity, new FlottantPy(-Infinity), 1.5],
-      b: { z: NaN, 1: 1, 2: 2 },
-    });
-    expect(brutes[1]).toEqual({ a: [null, null, null, null, 1.5], b: { z: null, 1: 1, 2: 2 } });
+    await b.appeler("forme", { a: [NaN, Infinity, -Infinity, 1.5], b: { z: NaN, 1: 1, 2: 2 } });
+    expect(brutes[1]).toEqual({ a: [null, null, null, 1.5], b: { z: null, 1: 1, 2: 2 } });
     const nanOrdonne: Dict = { 2: NaN, 1: 1 };
     noterOrdreDesCles(nanOrdonne, ["2", "1"]);
     await b.appeler("forme", { a: 0, b: nanOrdonne });
@@ -259,7 +256,7 @@ describe("arguments reçus par HTTP", () => {
   const H = { "content-type": "application/json", accept: "application/json, text/event-stream" };
   const S = { ...H, "mcp-session-id": "$sid:s", "mcp-protocol-version": "2025-06-18" };
 
-  it("tools/call over HTTP and SSE: 1.0, 100.0 and long integers arrive in their number forms, keys in the order sent", async () => {
+  it("tools/call over HTTP and SSE: 1.0 and 100.0 arrive as JSON reads them, long integers with their digits, keys in the JSON order", async () => {
     const brutes: Dict[] = [];
     const s = new ServeurOutils({ limiteDebit: null, limiteConcurrence: null });
     s.enregistrerFamille("todo", [outilBrut(brutes)]);
@@ -300,16 +297,10 @@ describe("arguments reçus par HTTP", () => {
         const a = brutes[0]?.["a"] as unknown[];
         expect(
           a.map((v) =>
-            v instanceof FlottantPy
-              ? `f${v.valeur}`
-              : typeof v === "bigint"
-                ? `i${v}`
-                : v === null
-                  ? "null"
-                  : `n${String(v)}`,
+            typeof v === "bigint" ? `i${v}` : v === null ? "null" : `n${Object.is(v, -0) ? "-0" : String(v)}`,
           ),
-        ).toEqual(["f1", "f100", "i12345678901234567890", "i9007199254740993", "f100", "n2.5", "f0"]);
-        expect(clesOrdonnees(brutes[0]?.["b"] as Dict)).toEqual(["2", "1"]);
+        ).toEqual(["n1", "n100", "i12345678901234567890", "i9007199254740993", "n100", "n2.5", "n-0"]);
+        expect(clesOrdonnees(brutes[0]?.["b"] as Dict)).toEqual(["1", "2"]);
       } finally {
         await cible.arreter();
       }

@@ -55,16 +55,16 @@ export function octalMode(mode: number): string {
   return `0o${mode.toString(8)}`;
 }
 
-/** Whole seconds of a time in nanoseconds, rounded down. */
-export function secondes(ns: number | bigint): number {
+/** Whole seconds of a time in nanoseconds (decimal text), rounded down. */
+export function secondes(ns: string): number {
   const n = BigInt(ns);
   const q = n / 1_000_000_000n;
   return Number(n < 0n && q * 1_000_000_000n !== n ? q - 1n : q);
 }
 
-/** Modification time of an entry in nanoseconds, 0 for one without (missing, a link not followed). */
-function mtimeNs(e: ShownEntry): number | bigint {
-  return "mtime_ns" in e ? e.mtime_ns : 0;
+/** Modification time of an entry in nanoseconds, as decimal text; "0" for one without (missing, a link not followed). */
+function mtimeNs(e: ShownEntry): string {
+  return "mtime_ns" in e ? e.mtime_ns : "0";
 }
 
 /** Size of an entry, 0 for one without (missing, a link not followed). */
@@ -426,7 +426,7 @@ export async function ecrireGarde(
           ? { ifAbsent: true }
           : baseSha
             ? { ifSha256: baseSha }
-            : { ifMtimeNs: BigInt(mtimeNs(eActuel)) };
+            : { ifMtimeNs: mtimeNs(eActuel) };
       let r: Dict;
       try {
         const mode = modeEcrit(eActuel);
@@ -519,7 +519,7 @@ export async function* lireLots(
 export async function instantane(
   esp: Espace,
   rel: string,
-  e: { readonly kind: string; readonly size?: number | bigint },
+  e: { readonly kind: string; readonly size?: string },
   maxFiles = 200,
   maxTotal = 32 * 1024 * 1024,
 ): Promise<[string, Buffer | typeof TOO_BIG][]> {

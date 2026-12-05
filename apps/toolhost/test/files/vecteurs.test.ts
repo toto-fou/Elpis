@@ -153,15 +153,23 @@ describe("client de l'agent (agent_client.py)", () => {
     }
   }
 
+  /** A recorded entry as the agent writes it since its integers that can pass 2^53 travel as decimal text: numeric `size` and `mtime_ns` written as their digits. */
+  const wireForm = (entry: Dict): Dict => {
+    const out: Dict = { ...entry };
+    for (const k of ["size", "mtime_ns"])
+      if (typeof out[k] === "number" || typeof out[k] === "bigint") out[k] = String(out[k]);
+    return out;
+  };
+
   // The Python client defaulted absent fields; the TS schemas require them (the agent always sends them), so each vector is completed with those defaults before it is parsed.
   it("_rel_sous, _entree_valide, _bilan", () => {
     for (const [p, b, s] of V.agent.rel_sous) expect(relSous(p, b), String(p)).toBe(s);
     for (const c of V.agent.entree_valide) {
-      const expected = c.sortie;
+      const expected = "ok" in c.sortie ? { ok: wireForm(c.sortie["ok"] as Dict) } : c.sortie;
       const actual = essayer(() => {
         const f = parseFrame(
           archiveItemSchema,
-          { size: 0, mtime_ns: 0, mode: 0, ...c.entree },
+          wireForm({ size: 0, mtime_ns: 0, mode: 0, ...c.entree }),
           "trame JSON invalide",
         );
         if (!("entry" in f)) throw new Error("not an entry");
@@ -190,7 +198,10 @@ describe("client de l'agent (agent_client.py)", () => {
     });
   });
 
-  it("_lignes : NDJSON borné, signes de vie ignorés, entiers exacts", async () => {
+  // A JSON number in a line reads as JSON.parse reads it (a long integer rounded): the agent writes its integers that can pass 2^53 as decimal text.
+  it("_lignes: bounded NDJSON, keep-alive lines skipped, numbers read as JSON.parse reads them", async () => {
+    const asJsonParse = (v: unknown): unknown =>
+      JSON.parse(JSON.stringify(v, (_k, x: unknown) => (typeof x === "bigint" ? Number(x) : x)));
     for (const c of V.agent.lignes) {
       let sortie: Dict;
       try {
@@ -201,7 +212,7 @@ describe("client de l'agent (agent_client.py)", () => {
         if (!(e instanceof AgentError)) throw e;
         sortie = { code: e.code, message: e.message };
       }
-      egal(sortie, c.sortie, true);
+      egal(sortie, asJsonParse(c.sortie), true);
     }
   });
 

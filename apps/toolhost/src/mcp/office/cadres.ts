@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/mcp/office/cadres.ts — cadres du canal du worker Office : en-tête JSON (écrit et lu comme `json` de Python, flottants `1.0` gardés) puis corps binaire, chacun précédé de sa longueur (4 octets, big-endian). */
-import { pyJsonDumps, pyJsonLoads } from "@elpis/common";
+/** apps/toolhost/src/mcp/office/cadres.ts — frames of the Office worker channel: a JSON header (an integer beyond 2^53 written and read with its digits) then a binary body, each preceded by its length (4 bytes, big-endian). */
+import { parseJsonExactInts } from "@elpis/common";
 import type { Dict } from "@elpis/common";
+import { jsonText } from "@elpis/mcp-tools";
 
 export interface Cadre {
   readonly entete: Dict;
@@ -17,7 +18,7 @@ export class ErreurCadre extends Error {
 }
 
 export function encoderCadre(entete: Dict, corps: Uint8Array = VIDE): Buffer {
-  const json = Buffer.from(pyJsonDumps(entete, { ensureAscii: false, separators: [",", ":"] }), "utf8");
+  const json = Buffer.from(jsonText(entete), "utf8");
   const longueurs = Buffer.allocUnsafe(8 + json.length);
   longueurs.writeUInt32BE(json.length, 0);
   json.copy(longueurs, 4);
@@ -58,7 +59,7 @@ export class DecodeurCadres {
     const brut = this.retirer(total);
     let entete: unknown;
     try {
-      entete = pyJsonLoads(brut.subarray(4, 4 + n).toString("utf8"));
+      entete = parseJsonExactInts(brut.subarray(4, 4 + n).toString("utf8"));
     } catch (e) {
       throw new ErreurCadre(`en-tête illisible : ${(e as Error).message}`);
     }

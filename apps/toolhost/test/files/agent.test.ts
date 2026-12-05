@@ -98,15 +98,16 @@ describe.skipIf(!PYTHON)("agent réel", () => {
     const r = await c.write("dir/a.txt", Buffer.from("bonjour"), { parents: true });
     expect(r["created"]).toBe(true);
     expect(r["sha256"]).toBe(sha("bonjour"));
-    expect(r["size"]).toBe(7);
+    expect(r["size"]).toBe("7");
     const lu = await c.read("dir/a.txt");
     expect(lu.data.toString()).toBe("bonjour");
-    expect(lu.stat["size"]).toBe(7);
+    expect(lu.stat["size"]).toBe("7");
     expect((await c.read("/work/dir/a.txt", { offset: 3, length: 2 })).data.toString()).toBe("jo");
     const [e] = await c.stat(["dir/a.txt"], { hash: true });
     expect(e?.["kind"]).toBe("file");
     expect(e !== undefined && "sha256" in e ? e.sha256 : null).toBe(r.sha256);
-    expect(typeof (e !== undefined && "mtime_ns" in e ? e.mtime_ns : null)).toBe("bigint");
+    const mtimeNs = statSync(path.join(bac.sandboxPath, "dir/a.txt"), { bigint: true }).mtimeNs;
+    expect(e !== undefined && "mtime_ns" in e ? e.mtime_ns : null).toBe(String(mtimeNs));
     expect((await c.stat(["absent"]))[0]?.["kind"]).toBe("missing");
     let liste = await c.list("", { depth: 5 });
     expect(new Set(liste.entries.map((x) => x["path"]))).toEqual(new Set(["dir", "dir/a.txt"]));
@@ -130,7 +131,7 @@ describe.skipIf(!PYTHON)("agent réel", () => {
     expect(e.data["sha256"]).toBe(sha("v1"));
     const [st] = await c.stat(["f"]);
     await c.write("f", Buffer.from("v2"), {
-      ifMtimeNs: st !== undefined && "mtime_ns" in st ? st.mtime_ns : 0n,
+      ifMtimeNs: st !== undefined && "mtime_ns" in st ? st.mtime_ns : "0",
     });
     expect((await c.read("f")).data.toString()).toBe("v2");
     mkdirSync(path.join(bac.sandboxPath, "d"));
@@ -154,9 +155,9 @@ describe.skipIf(!PYTHON)("agent réel", () => {
     const c = new AgentClient(bac);
     let e = await refus(c.read("gros", { maxBytes: 100 }));
     expect([e.code, e.status]).toEqual(["too_large", 413]);
-    expect((e.data["stat"] as Record<string, unknown>)["size"]).toBe(1000);
+    expect((e.data["stat"] as Record<string, unknown>)["size"]).toBe("1000");
     expect((await c.read("gros", { length: 100, maxBytes: 100 })).data.length).toBe(100);
-    expect((await refus(c.read("gros", { expectSize: 999 }))).code).toBe("changed");
+    expect((await refus(c.read("gros", { expectSize: "999" }))).code).toBe("changed");
     expect((await refus(c.read("d"))).code).toBe("not_file");
     e = await refus(c.read("absent"));
     expect([e.code, e.status]).toEqual(["not_found", 404]);
@@ -196,19 +197,19 @@ describe.skipIf(!PYTHON)("agent réel", () => {
     const c = new AgentClient(bac);
     const source = path.join(racine, "source.bin");
     writeFileSync(source, Buffer.alloc(3 << 20, 7));
-    expect((await c.write("a", { chemin: source, debut: 1 }))["size"]).toBe((3 << 20) - 1);
+    expect((await c.write("a", { chemin: source, debut: 1 }))["size"]).toBe(String((3 << 20) - 1));
     expect(statSync(path.join(bac.sandboxPath, "a")).size).toBe((3 << 20) - 1);
     async function* morceaux(): AsyncGenerator<Buffer> {
       yield Buffer.from("abc");
       yield Buffer.from("defgh");
     }
-    expect((await c.write("b", { flux: morceaux(), taille: 5 }))["size"]).toBe(5);
+    expect((await c.write("b", { flux: morceaux(), taille: 5 }))["size"]).toBe("5");
     expect(readFileSync(path.join(bac.sandboxPath, "b"), "utf-8")).toBe("abcde");
-    expect((await c.write("c", morceaux()))["size"]).toBe(8);
+    expect((await c.write("c", morceaux()))["size"]).toBe("8");
     expect((await c.append("p/x.part", Buffer.from("12"), { parents: true, truncate: true }))["size"]).toBe(
-      2,
+      "2",
     );
-    expect((await c.append("p/x.part", Buffer.from("345")))["size"]).toBe(5);
+    expect((await c.append("p/x.part", Buffer.from("345")))["size"]).toBe("5");
   });
 
   it("git dans le bac : identité par défaut, crochets jamais lancés, bornes", async () => {

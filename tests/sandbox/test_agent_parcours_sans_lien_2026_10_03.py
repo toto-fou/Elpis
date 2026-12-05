@@ -75,4 +75,4 @@ def test_taille(piege):
     agent, basculee = piege
     r = agent._taille(agent.racine, 30.0)
     assert basculee, "le dossier n'a pas été ouvert"
-    assert r["bytes"] < len(SECRET), r              # le secret n'est pas compté
+    assert int(r["bytes"]) < len(SECRET), r         # the secret is not counted

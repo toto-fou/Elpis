@@ -423,7 +423,7 @@ describe("service MCP en mémoire", () => {
 describe("arguments reçus par HTTP", () => {
   const S = { ...J, ...A, "mcp-session-id": "$sid:c", "mcp-protocol-version": "2025-06-18" };
 
-  it("1.0 and 1 give two charts, a non-finite number reads as null, integer keys keep the order of the call", async () => {
+  it("1.0 and 1 give one chart (JSON reads both as 1), a non-finite number reads as null, integer keys keep the order of the call", async () => {
     const serveur = new ServeurOutils({ limiteDebit: null, limiteConcurrence: null });
     serveur.enregistrerFamille("chart", outilsChart(), ressourcesChart());
     const cible = await demarrerTs({ serveur, verificateur: null, transport: "http" });
@@ -490,7 +490,7 @@ describe("arguments reçus par HTTP", () => {
       };
       const id = (i: number): unknown =>
         ((resultat(i)["structuredContent"] as Dict)["result"] as Dict)["chart_id"];
-      expect(new Set([id(2), id(3)]).size).toBe(2);
+      expect(id(2)).toBe(id(3));
       expect(id(4)).toBe(id(5));
       const ordre = (resultat(6)["structuredContent"] as Dict)["result"] as Dict;
       expect(ordre["summary"]).toBe("bar · x=2 (2) · series: 1, b");

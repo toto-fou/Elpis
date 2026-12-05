@@ -199,7 +199,13 @@ describe("message bodies posted to the streamable HTTP transport", () => {
     ["truncated JSON", "[1, 2", 400, transportError(-32700, "Parse error"), null],
     ["batch", `[${PING}]`, 400, transportError(-32602, "Validation error: invalid JSON-RPC message"), null],
     ["nesting deeper than 9,994 levels", deep, 200, pingEvent(9), null],
-    ["integer of 4,301 digits", call(`{"a":${"9".repeat(4301)}}`), 200, OK_EVENT, '{"a":null}'],
+    [
+      "integer of 4,301 digits",
+      call(`{"a":${"9".repeat(4301)}}`),
+      400,
+      transportError(-32700, "Parse error"),
+      null,
+    ],
     ["NaN token in the arguments", call('{"a":NaN}'), 400, transportError(-32700, "Parse error"), null],
     [
       "Infinity token in the arguments",
@@ -217,7 +223,14 @@ describe("message bodies posted to the streamable HTTP transport", () => {
       call('{"a":[1.0,12345678901234567890,2.5,100.0]}'),
       200,
       OK_EVENT,
-      '{"a":[{"$f":1},{"$i":"12345678901234567890"},2.5,{"$f":100}]}',
+      '{"a":[1,{"$i":"12345678901234567890"},2.5,100]}',
+    ],
+    [
+      "long integer in arguments nested deeper than the reviver reads",
+      call(`{"a":${"[".repeat(5000)}12345678901234567890${"]".repeat(5000)}}`),
+      400,
+      transportError(-32700, "Parse error"),
+      null,
     ],
   ];
   it.each(rows)("%s", async (_name, body, status, text, args) => {

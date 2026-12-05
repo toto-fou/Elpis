@@ -3,7 +3,7 @@
 import { createHash, X509Certificate } from "node:crypto";
 
 import { DUREE_MAX_SESSION_S } from "@elpis/auth";
-import { estDict, FlottantPy, HttpError, warnThrottled } from "@elpis/common";
+import { estDict, HttpError, warnThrottled } from "@elpis/common";
 import { configFile, gelerProfond } from "@elpis/config";
 import { REGEX_ID_FOURNISSEUR } from "@elpis/contracts";
 
@@ -92,7 +92,6 @@ function refus(nom: string, attendu: string): never {
 function entierLu(v: unknown): number | null {
   if (typeof v === "number") return Number.isSafeInteger(v) ? v : null;
   if (typeof v === "bigint") return v >= -(2n ** 53n) && v <= 2n ** 53n ? Number(v) : null;
-  if (v instanceof FlottantPy) return Number.isSafeInteger(v.valeur) ? v.valeur : null;
   return null;
 }
 

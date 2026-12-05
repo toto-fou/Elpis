@@ -23,7 +23,6 @@ import {
   estDict,
   fixedText,
   journalDe,
-  parseJsonExactInts,
   readEach,
   readOne,
   safeSlice,
@@ -32,6 +31,7 @@ import {
   warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
+import { nestedDeeperThan } from "@elpis/contracts";
 import { O_PATH } from "@elpis/security";
 import { Client } from "undici";
 import type { Dispatcher } from "undici";
@@ -70,6 +70,7 @@ import {
   writeResultSchema,
 } from "./agent-frames-schema";
 import type {
+  AppendResult,
   ArchiveDone,
   ArchiveEntry,
   ArchiveNote,
@@ -79,7 +80,6 @@ import type {
   ChangesSummary,
   ClearResult,
   ErrorFrame,
-  ExactInt,
   ExtractResult,
   FsopResult,
   GrepFileHit,
@@ -229,11 +229,16 @@ export function relSous(p: unknown, base: string): boolean {
 }
 
 const UTF8_STRICT = new TextDecoder("utf-8", { fatal: true });
+/** Nesting no frame of the agent reaches (it writes a few levels); deeper, `JSON.stringify` could not write the value back. */
+const FRAME_MAX_DEPTH = 1000;
 
-/** `_objet`: a JSON object (exact integers) of UTF-8 bytes, else `null`. */
+/** `_objet`: a JSON object of UTF-8 bytes, nested at most `FRAME_MAX_DEPTH` levels, else `null`. */
 export function objetJson(brut: Uint8Array): Dict | null {
   try {
-    const d = parseJsonExactInts(UTF8_STRICT.decode(brut));
+    const text = UTF8_STRICT.decode(brut);
+    const d: unknown = JSON.parse(text);
+    if (text.length > 2 * FRAME_MAX_DEPTH && nestedDeeperThan(d, FRAME_MAX_DEPTH))
+      throw new RangeError("nesting too deep");
     return estDict(d) ? d : null;
   } catch (e) {
     warnNameOnly("[files] agent response is not a JSON object", e);
@@ -248,7 +253,7 @@ function chemin(p: string): string {
 }
 
 /** `_entier_borne` : entier dans `[mini, maxi]`. */
-function entierBorne(v: ExactInt, mini: bigint, maxi: bigint): void {
+function entierBorne(v: string | number, mini: bigint, maxi: bigint): void {
   const b = BigInt(v);
   if (b < mini || b > maxi) throw new AgentError("bad_response", "valeur d'entrée invalide");
 }
@@ -666,7 +671,7 @@ interface OptionsFlux {
   readonly delaiS?: number;
   readonly sansActivite?: boolean;
   readonly attenteS?: number;
-  readonly params?: Record<string, string | number | bigint>;
+  readonly params?: Record<string, string | number>;
   readonly json?: unknown;
   readonly corps?: CorpsPret;
 }
@@ -714,7 +719,7 @@ function course<T>(promesse: Promise<T>, signal: AbortSignal): Promise<T> {
   });
 }
 
-function requete(route: string, params?: Record<string, string | number | bigint>): string {
+function requete(route: string, params?: Record<string, string | number>): string {
   if (!params) return route;
   const q = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) q.set(k, String(v));
@@ -769,13 +774,13 @@ export class AgentClient implements AgentBac {
       offset?: number;
       length?: number;
       maxBytes?: number;
-      expectSize?: number | bigint;
-      expectMtimeNs?: number | bigint;
-      expectIno?: number | bigint;
+      expectSize?: string;
+      expectMtimeNs?: string;
+      expectIno?: string;
     } = {},
   ): Promise<AgentRead> {
     const maxBytes = o.maxBytes ?? 64 << 20;
-    const params: Record<string, string | number | bigint> = {
+    const params: Record<string, string | number> = {
       path: chemin(p),
       offset: o.offset ?? 0,
       max: maxBytes,
@@ -961,12 +966,12 @@ export class AgentClient implements AgentBac {
       parents?: boolean;
       ifAbsent?: boolean;
       ifSha256?: string;
-      ifMtimeNs?: number | bigint;
+      ifMtimeNs?: string;
     } = {},
   ): Promise<WriteResult> {
     const corps = await corpsEnvoi(data);
     try {
-      const params: Record<string, string | number | bigint> = { path: chemin(p), max: corps.taille };
+      const params: Record<string, string | number> = { path: chemin(p), max: corps.taille };
       if (o.mode !== undefined) params["mode"] = o.mode;
       if (o.parents) params["parents"] = 1;
       if (o.ifAbsent) params["if_absent"] = 1;
@@ -1030,10 +1035,10 @@ export class AgentClient implements AgentBac {
     p: string,
     data: DonneesEnvoi,
     o: { parents?: boolean; truncate?: boolean } = {},
-  ): Promise<{ size: ExactInt }> {
+  ): Promise<AppendResult> {
     const corps = await corpsEnvoi(data);
     try {
-      const params: Record<string, string | number | bigint> = { path: chemin(p), max: corps.taille };
+      const params: Record<string, string | number> = { path: chemin(p), max: corps.taille };
       if (o.parents) params["parents"] = 1;
       if (o.truncate) params["truncate"] = 1;
       return await this.json("PUT", "/v1/append", PETIT, appendResultSchema, "réponse d'ajout invalide", {
@@ -1141,7 +1146,7 @@ export class AgentClient implements AgentBac {
   async extract(p: string, data: DonneesEnvoi, o: OptionsExtraction): Promise<ExtractResult> {
     const corps = await corpsEnvoi(data, o.onSent);
     try {
-      const params: Record<string, string | number | bigint> = {
+      const params: Record<string, string | number> = {
         path: chemin(p),
         max: corps.taille,
         max_bytes: o.maxBytes,
@@ -1260,7 +1265,7 @@ export class AgentClient implements AgentBac {
         }
         if (Object.hasOwn(obj, "done")) {
           const f = parseFrame(watchDoneSchema, obj, "ligne de veille invalide");
-          return { events, done: { last_seq: Number(f.last_seq), running: f.running, reset: f.reset } };
+          return { events, done: { last_seq: f.last_seq, running: f.running, reset: f.reset } };
         }
         if (++seen > JOBS_LOT) throw new AgentError("bad_response", "plus d'événements que permis");
         // The events are read back from a file of the sandbox: one that does not parse is skipped, the cursor moves on with the end frame.

@@ -27,9 +27,6 @@ import {
 import type { ArgumentSchema } from "../src/tool-arguments-schema";
 import { argumentsDisagreements } from "./tool-arguments-agreement";
 
-/** The float wrapper of the "valeurs" decoding is a number object; `Object(n)` builds one without the decoder. */
-const float = (n: number): unknown => Object(n);
-
 /** What one argument read by `schema` gives: its value, or `!` followed by what was expected. */
 function read(schema: ArgumentSchema<unknown>, value: unknown): unknown {
   const r = readToolArguments(z.strictObject({ a: schema }), { a: value });
@@ -52,8 +49,8 @@ describe("constructors: form → value, or what was expected", () => {
       [5, 5],
       [-3, -3],
       [-0, 0],
-      [float(5), 5],
-      [float(-0), 0],
+      [JSON.parse("5.0"), 5],
+      [10n, 10],
       ["5", 5],
       [" 5 ", 5],
       ["+5", 5],
@@ -63,9 +60,9 @@ describe("constructors: form → value, or what was expected", () => {
       ["-0", 0],
       [" 5　", 5],
       [5.5, no],
-      [float(5.5), no],
       [1e300, no],
       [2 ** 53, no],
+      [2n ** 53n, no],
       [12345678901234567890n, no],
       ["9007199254740993", no],
       ["\uFEFF5", no],
@@ -103,7 +100,7 @@ describe("constructors: form → value, or what was expected", () => {
     expectTable(number(), [
       [5, 5],
       [2.5, 2.5],
-      [float(5), 5],
+      [JSON.parse("5.0"), 5],
       ["2.5", 2.5],
       [" 2.5 ", 2.5],
       ["1e3", 1000],
@@ -122,6 +119,8 @@ describe("constructors: form → value, or what was expected", () => {
       [NaN, no],
       [Infinity, no],
       [10n, 10],
+      [10n ** 20n, 1e20],
+      [12345678901234567890n, no],
     ]);
   });
 
@@ -132,7 +131,8 @@ describe("constructors: form → value, or what was expected", () => {
       [false, false],
       [1, true],
       [0, false],
-      [float(1), true],
+      [JSON.parse("1.0"), true],
+      [10n, no],
       ["true", true],
       ["FALSE", false],
       ["Yes", true],
@@ -178,18 +178,18 @@ describe("constructors: form → value, or what was expected", () => {
     ]);
   });
 
-  it("forwarded: any value as decoded (number objects read as numbers, long integers as their nearest number)", () => {
+  it("forwarded: any value as decoded, an integer beyond 2^53 as its bigint (its digits)", () => {
     expectTable(forwarded(), [
       [5, 5],
       ["x", "x"],
       [null, null],
       [
-        [1, float(2)],
+        [1, 2],
         [1, 2],
       ],
       [{ a: 1 }, { a: 1 }],
-      [10n, 10],
-      [[{ end_line: 12345678901234567890n }], [{ end_line: Number(12345678901234567890n) }]],
+      [10n, 10n],
+      [[{ end_line: 12345678901234567890n }], [{ end_line: 12345678901234567890n }]],
     ]);
   });
 
@@ -303,7 +303,7 @@ describe("parseToolArguments and the correction envelope", () => {
       ],
       [
         { max_chars: 12345678901234567890n },
-        refusal("read_file", "max_chars: expected an integer, got 12345678901234567000"),
+        refusal("read_file", "max_chars: expected an integer, got 12345678901234567890"),
       ],
       [{ max_chars: NaN }, refusal("read_file", "max_chars: expected an integer, got NaN")],
       [
@@ -327,7 +327,7 @@ describe("parseToolArguments and the correction envelope", () => {
       ok: false,
       refusal: refusal("execute_shell", "command: required; env.A: expected text, got 1"),
     });
-    expect(parseToolArguments("read_file", READ_FILE, { max_chars: float(5) })).toStrictEqual({
+    expect(parseToolArguments("read_file", READ_FILE, JSON.parse('{"max_chars": 5.0}'))).toStrictEqual({
       ok: true,
       value: { path: "", max_chars: 5, line_ranges: [] },
     });
@@ -392,9 +392,8 @@ function value(r: () => number, depth: number): unknown {
   const n = [0, 1, -1, 5, 5.5, -0, 2 ** 53, 1e300, NaN, Infinity][Math.floor(r() * 10)] ?? 0;
   switch (k) {
     case 0:
-      return n;
     case 1:
-      return float(n);
+      return n;
     case 2:
       return BigInt(Math.floor(r() * 1000)) * 10n ** 18n;
     case 3:

@@ -196,10 +196,13 @@ describe("chemins, champ et tailles", () => {
 
 describe("arbre, conflits, aperçus", () => {
   it("_arbre", () => {
+    // The agent writes `size` and `mtime_ns` as decimal text: a recorded number is given as its digits.
     for (const c of V["arbres"]!) {
-      const entrees = (c["entrees"] as Dict[]).map(
-        (e) => ({ size: 0, mtime_ns: 0, mode: 0, ...e }) as ListEntry,
-      );
+      const entrees = (c["entrees"] as Dict[]).map((e): ListEntry => {
+        const d: Dict = { size: 0, mtime_ns: 0, mode: 0, ...e };
+        for (const k of ["size", "mtime_ns"]) if (typeof d[k] === "number") d[k] = String(d[k]);
+        return d as ListEntry;
+      });
       expect(json(arbre(entrees))).toEqual(c["arbre"]);
     }
   });

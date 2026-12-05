@@ -23,7 +23,6 @@ import path from "node:path";
 
 import { signerSession } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
-import { longueurPy, pyJsonDumps, pyJsonLoads } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
@@ -48,58 +47,9 @@ import { FauxServeur } from "../llm/faux-serveur";
 import type { RequeteRecue } from "../llm/faux-serveur";
 
 /** [compte, méthode (ou CONFIG, MCP, FICHIERS, RENOMMER), chemin, corps, statut TS si écart]. */
-type Etape = [string, string, string, unknown, number?];
+type Etape = [string, string, string, unknown];
 
-const TEXTE_V = readFileSync(new URL("../vecteurs/admin-integrations.json", import.meta.url), "utf-8");
-/** Corps des étapes relus sans perte (`2.0` reste un flottant, comme dans le script Python). */
-const CORPS = (pyJsonLoads(TEXTE_V) as { etapes: Etape[] }).etapes.map((e) => e[3]);
-
-/** Steps of a malformed form that changes nothing on either side: not replayed; admin/http-inputs-characterization.test.ts pins what the native layer answers. */
-const RETIRED_STEPS: ReadonlyMap<number, string> = new Map([
-  [26, "`section` outside the enum: a 422"],
-  [28, "body `[1]`: a 422"],
-  [63, "`content` a number: a 422"],
-  [65, "`content` absent: a 422"],
-  [66, "body `[1]`: a 422, not a 500"],
-  [67, "body `null`: a 422, not a 500"],
-  [68, "unreadable body: the one 400"],
-  [69, "a lone surrogate: the one 400, not a 500"],
-  [87, "`with_token=abc`: a 422 in the native shape"],
-]);
-
-/** Steps of the RAG service test, not replayed: the RAG is removed, and with it the route and its health probes. */
-const RAG_SERVICE_TEST = "/api/admin/rag-service/test";
-
-/** Steps of a malformed form Python coerced into an effect (a probe sent): replayed with the body a client sends for that effect. */
-const NATIVE_BODIES: ReadonlyMap<number, unknown> = new Map<number, unknown>([
-  [19, {}],
-  [20, {}],
-  [25, { section: "tts", endpoint_url: "http://tts.lan/", format: "OpenAI" }],
-  // A number for a text (`model: 2.0`, read as "2.0") is refused and a fraction is no whole timeout (2.9, read as 2): the same form written as text and as a whole number.
-  [
-    22,
-    {
-      enabled: true,
-      stt: {
-        endpoint_url: "http://stt.lan:8080",
-        model: "whisper-1",
-        verify: true,
-        token: "",
-        language: "fr",
-        timeout_sec: 2,
-      },
-      tts: {
-        endpoint_url: "http://tts.lan/boom",
-        format: "openai",
-        model: "2.0",
-        voice: "fr_FR-x",
-        verify: 0,
-        timeout_sec: "abc",
-      },
-    },
-  ],
-]);
-const V = JSON.parse(TEXTE_V) as {
+const V = JSON.parse(readFileSync(new URL("../vecteurs/admin-integrations.json", import.meta.url), "utf-8")) as {
   comptes: [string, number][];
   config: Dict;
   faux: Record<string, [number, string, string]>;
@@ -114,6 +64,8 @@ const V = JSON.parse(TEXTE_V) as {
 const T = 1_791_331_200;
 const T0 = 1_800_000_000.5;
 const SECRET = "secret-de-test";
+/** The RAG service test route is removed with the RAG. */
+const RAG_SERVICE_TEST = "/api/admin/rag-service/test";
 const PY_FACTICE = "/opt/python-factice/bin/python";
 const NODE_FACTICE = "/opt/node-factice/bin/node";
 const DEPOT = path.resolve(new URL("../../../..", import.meta.url).pathname);
@@ -135,58 +87,11 @@ afterAll(() => {
   oublierConfigurationAudit();
 });
 
-/** Known message deviations (same status): the JSON read error of the manifest. */
-const ECARTS: Record<string, RegExp> = {
-  "/api/admin/mcp/manifest/reload":
-    /^\{"ok":true,"source":"synthesized","errors":\["mcp\.json illisible : [^"]+"\],"warnings":\["sans mcp\.json, l'hôte d'outils ne sert plus les familles du compte \(chart, memory, skill, todo\) : \.\/elpis configure écrit mcp\.json, qui les fait servir par main"\],"servers":\["elpis-tools"\]\}$/u,
-};
-
 /** `/manifest` de l'hôte factice : `shell` vivante sans SSE (famille relayée sans `mcp_upstream_sse`). */
 const MANIFESTE_HOTE = {
   ok: true,
   endpoints: { fs: { http: "h", sse: "s", stdio: {} }, shell: { http: "h", stdio: {} } },
 };
-const SHELL_SSE =
-  ',"x-elpis-shell":{"type":"sse","url":"{h}/sse/shell","headers":{"Authorization":"Bearer jeton-hote"}}';
-
-/** Écarts B2-06 : repli stdio dérivé = `main.mjs --stdio` de l'hôte TS ; l'export ajoute `omis` (sans le transport demandé ; en SSE, d'après le `/manifest` de l'hôte). */
-function attenduB206(chemin: string, attendu: { statut: number; corps: string } | null): unknown {
-  if (attendu === null) return attendu;
-  let corps = attendu.corps.replaceAll(
-    '"command":"<PY>","args":["-m","toolhost","--stdio",',
-    '"command":"<NODE>","args":["<DEPOT>/apps/toolhost/dist/main.mjs","--stdio",',
-  );
-  // Deviation: a family list holding an unknown name is read with a warning and no longer reported as a schema error.
-  corps = corps.replaceAll(
-    `"errors":["mcpServers/elpis-shell/x-elpis/families : ['shell', 'inconnue'] is not valid under any of the given schemas"]`,
-    '"errors":[]',
-  );
-  // Deviation: the unknown family name is spelled as JSON (Python quoted it as a repr).
-  corps = corps.replaceAll(
-    "famille d'outils inconnue ignorée : 'inconnue'",
-    'famille d\'outils inconnue ignorée : \\"inconnue\\"',
-  );
-  // Deviation: a `version` that is not a whole number is read as 1 with a warning.
-  corps = corps.replaceAll(
-    `"warnings":[],"errors":["version : 'x' is not of type 'integer'"]`,
-    `"warnings":["version : ignored (expected a whole number, 1 or more)"],"errors":[]`,
-  );
-  corps = corps.replaceAll(
-    `"errors":["version : 'x' is not of type 'integer'"],"warnings":[]`,
-    `"errors":[],"warnings":["version : ignored (expected a whole number, 1 or more)"]`,
-  );
-  if (chemin.startsWith("/api/admin/mcp/manifest/export") && corps.startsWith('{"ok":true')) {
-    const sse = chemin.includes("transport=sse");
-    const omis = chemin.endsWith("transport=ws") ? ["elpis-fs", "elpis-shell"] : sse ? ["x-elpis-shell"] : [];
-    corps = `${(sse ? corps.replace(SHELL_SSE, "") : corps).slice(0, -1)},"omis":${JSON.stringify(omis)}}`;
-  }
-  return { statut: attendu.statut, corps };
-}
-
-/** Console versions live in user_db/systems, which the recordings predate: list items carry `modified` and a write answers with the override file; both are mapped back before the comparison. */
-function withoutOverrides(body: string): string {
-  return body.replace(/,"modified":(?:true|false)/gu, "").replaceAll("/user_db/systems/", "/systems/");
-}
 
 function cookie(uid: number): string {
   return `mcpwebui_session=${signerSession({ user_id: uid, _login_ts: T - 10 }, SECRET, T)}`;
@@ -263,7 +168,7 @@ describe("famille /api/admin des intégrations, prompts système et manifeste MC
     else
       writeFileSync(
         chemin,
-        pyJsonDumps(contenu, { ensureAscii: false, indent: 2 }).replaceAll("{h}", faux.url),
+        JSON.stringify(contenu, null, 2).replaceAll("{h}", faux.url),
       );
   }
 
@@ -277,17 +182,15 @@ describe("famille /api/admin des intégrations, prompts système et manifeste MC
     if (typeof corps === "string" && corps.startsWith("<<"))
       payload = Buffer.from(corps.slice(2, -2), "utf8");
     else if (corps !== undefined && corps !== null)
-      payload = Buffer.from(pyJsonDumps(corps, { ensureAscii: false }).replaceAll("{h}", faux.url), "utf8");
+      payload = Buffer.from(JSON.stringify(corps).replaceAll("{h}", faux.url), "utf8");
     if (payload !== undefined) entetes["content-type"] = "application/json";
     return app.inject({ method: method as "GET", url, headers: entetes, ...(payload ? { payload } : {}) });
   }
 
-  /** Préparations rejouées comme le script Python : config.json, mcp.json, dates de fichiers, dossier renommé. */
+  /** Préparations rejouées : config.json, mcp.json, dates de fichiers, dossier renommé. */
   function preparer(methode: string, corps: unknown): void {
     if (methode === "CONFIG") {
-      // Retired: `voice.enabled: "oui"` was read as off (only a JSON true turned the voice on); it is now the boolean word it spells. The console and the installer write booleans, so the step stores the false the base read.
-      const brut = JSON.stringify(corps).replace('"enabled":"oui"', '"enabled":false');
-      ecrire(path.join(d, "config.json"), JSON.parse(brut));
+      ecrire(path.join(d, "config.json"), corps);
       invalidateConfigCache();
     } else if (methode === "MCP") ecrire(path.join(d, "mcp.json"), corps);
     else if (methode === "FICHIERS")
@@ -311,7 +214,7 @@ describe("famille /api/admin des intégrations, prompts système et manifeste MC
       const contenu = String((JSON.parse(req.corps) as Dict)["content"]);
       const jetons = contenu.includes("estimation")
         ? "x"
-        : Array.from({ length: Math.floor(longueurPy(contenu) / 3) + 1 }, (_, i) => i);
+        : Array.from({ length: Math.floor([...contenu].length / 3) + 1 }, (_, i) => i);
       rep.writeHead(200, { "content-type": "application/json" });
       rep.end(JSON.stringify({ tokens: jetons }));
       return;
@@ -330,7 +233,7 @@ describe("famille /api/admin des intégrations, prompts système et manifeste MC
     faux = await FauxServeur.demarrer({ "*": repondre });
     writeFileSync(
       path.join(d, "config.json"),
-      pyJsonDumps(V.config, { ensureAscii: false, indent: 2 }).replaceAll("{h}", faux.url),
+      JSON.stringify(V.config, null, 2).replaceAll("{h}", faux.url),
     );
     mkdirSync(path.join(d, "systems"));
     mkdirSync(path.join(d, "user_db"));
@@ -435,17 +338,17 @@ describe("famille /api/admin des intégrations, prompts système et manifeste MC
     const evenements: EvenementMcp[] = [];
     const desabonner = surInvalidationMcp((e) => void evenements.push(e));
     vi.useFakeTimers({ toFake: ["Date"] });
+    const reponses: unknown[] = [];
     try {
-      for (const [i, [nom, methode, chemin, , statutTs]] of V.etapes.entries()) {
-        if (RETIRED_STEPS.has(i) || chemin === RAG_SERVICE_TEST) continue;
-        const corps = NATIVE_BODIES.has(i) ? NATIVE_BODIES.get(i) : CORPS[i];
+      for (const [i, [nom, methode, chemin, corps]] of V.etapes.entries()) {
         vi.setSystemTime(Math.round((T0 + 10 * i) * 1000));
         if (["CONFIG", "MCP", "FICHIERS", "RENOMMER"].includes(methode)) {
           preparer(methode, corps);
+          reponses[i] = null;
           continue;
         }
         const r = await appel(V.ids[nom] ?? 0, methode, chemin, corps);
-        const texte = withoutOverrides(r.body)
+        const texte = r.body
           .replaceAll(faux.url, "{h}")
           .replaceAll(d, "<R>")
           .replaceAll(PY_FACTICE, "<PY>")
@@ -453,14 +356,8 @@ describe("famille /api/admin des intégrations, prompts système et manifeste MC
           .replaceAll(DEPOT, "<DEPOT>");
         for (const jeton of ["jeton-rag", "jeton-voix", "jeton-externe"]) expect(texte).not.toContain(jeton);
         if (!chemin.includes("with_token=1")) expect(texte).not.toContain("jeton-hote");
-        if (statutTs !== undefined && statutTs !== null) {
-          expect(r.statusCode, `étape ${i} (écart) : ${methode} ${chemin}`).toBe(statutTs);
-          expect(texte, `étape ${i} (écart)`).toMatch(ECARTS[chemin] ?? /^$/u);
-          continue;
-        }
-        expect({ statut: r.statusCode, corps: texte }, `étape ${i} : ${methode} ${chemin}`).toEqual(
-          attenduB206(chemin, V.reponses[i] ?? null),
-        );
+        reponses[i] = { statut: r.statusCode, corps: texte };
+        if (!process.env["REGEN"]) expect(reponses[i], `step ${i}: ${methode} ${chemin}`).toEqual(V.reponses[i]);
       }
     } finally {
       vi.useRealTimers();
@@ -469,7 +366,7 @@ describe("famille /api/admin des intégrations, prompts système et manifeste MC
     const recues = faux.requetes
       .filter((q) => q.url.pathname !== "/tokenize" && q.url.pathname !== "/manifest")
       .map((q) => [q.methode, `${q.url.pathname}${q.url.search}`, q.entetes["authorization"] ?? ""]);
-    expect(recues).toEqual(V.requetes.filter(([, url]) => !url.endsWith("/api/health")));
+    if (!process.env["REGEN"]) expect(recues).toEqual(V.requetes);
     const manifestes = faux.requetes.filter((q) => q.url.pathname === "/manifest");
     expect(
       manifestes.map((q) => [q.methode, q.entetes["authorization"], Boolean(q.entetes[IDENTITY_HEADER])]),
@@ -489,14 +386,19 @@ describe("famille /api/admin des intégrations, prompts système et manifeste MC
             ? octets.toString("hex")
             : `sha256:${createHash("sha256").update(octets).digest("hex")}`;
     }
-    expect(fichiers).toEqual(V.fichiers_finaux);
+    if (process.env["REGEN"])
+      writeFileSync(
+        process.env["REGEN"],
+        JSON.stringify({ reponses, requetes: recues, fichiers_finaux: fichiers }),
+      );
+    else expect(fichiers).toEqual(V.fichiers_finaux);
     expect(evenements.filter((e) => e.type === "manifeste")).toHaveLength(3);
   });
 
   it("export SSE : hôte sans /manifest exploitable, aucune entrée retirée sur sa foi (écart B2-06)", async () => {
     manifesteHote = null;
     try {
-      preparer("MCP", CORPS[V.etapes.findIndex((e) => e[1] === "MCP")]);
+      preparer("MCP", V.etapes.find((e) => e[1] === "MCP")?.[3]);
       oublierManifeste();
       const r = await appel(V.ids["admin"] ?? 0, "GET", "/api/admin/mcp/manifest/export?transport=sse");
       expect(r.statusCode).toBe(200);

@@ -318,8 +318,15 @@ test("plafond des sorties : longueur comptée comme le client, chaîne coupée, 
   assert.equal(jsonLength({ a: [1, 2], b: "é" }), '{"a":[1,2],"b":"é"}'.length);
   assert.equal(jsonLength("a,b:c"), 7);
   assert.equal(jsonLength({ n: 1n }), Infinity);
-  assert.equal(couperTexte("ééé", 14), "éé");
-  assert.equal(couperTexte("a😀b", 9), "a");
+  assert.equal(couperTexte("ééé", 4), "éé");
+  assert.equal(couperTexte("a😀b", 4), "a");
+  assert.equal(couperTexte("a😀b", 5), "a😀");
+  assert.equal(couperTexte("a\ud800b", 8), "a");
+  assert.equal(couperTexte("a\ud800b", 9), "a\ud800");
+  assert.equal(couperTexte('a"\u0001', 10), 'a"');
+  // A non-ASCII character counts once, as in the client's JSON text: 19,998 "é" fit in 20,000 characters.
+  const accented = bornerValeur("é".repeat(30000), 20000);
+  assert.deepEqual([accented.value!.length, accented.omitted], [19998, "10002 of 30000 characters"]);
   assert.deepEqual(bornerValeur([1, 2], 100), { value: [1, 2], truncated: false });
   const chaine = bornerValeur("x".repeat(60000), 20000);
   assert.equal(chaine.value!.length, 19998);
@@ -355,4 +362,26 @@ test("selectOptionArg : <select multiple>, toutes les options retenues dans chaq
   assert.equal(selectOptionArg(e, "playwright"), "[{ label: 'A' }, { label: 'C' }]");
   assert.equal(selectOptionArg(e, "cypress"), "['A', 'C']");
   assert.equal(selectOptionArg(e, "robot"), "label    A    C");
+});
+
+test("couperTexte keeps the longest start whose JSON text, as jsonLength measures it, fits the cap", () => {
+  const alphabet = ["a", " ", "é", "😀", "\ud800", "\udc00", '"', "\\", "\n", "\u0001", "\u2028", "\u007f"];
+  let seed = 2026;
+  const random = (n: number): number => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let x = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x;
+    return ((x ^ (x >>> 14)) >>> 0) % n;
+  };
+  for (let k = 0; k < 3000; k++) {
+    const text = Array.from({ length: random(12) }, () => alphabet[random(alphabet.length)] ?? "").join("");
+    const max = random(40);
+    const kept = couperTexte(text, max);
+    const label = JSON.stringify([text, max, kept]);
+    assert.ok(text.startsWith(kept) && (kept === "" || jsonLength(kept) <= max), label);
+    if (kept.length < text.length) {
+      const next = (text.codePointAt(kept.length) ?? 0) > 0xffff ? 2 : 1;
+      assert.ok(jsonLength(text.slice(0, kept.length + next)) > max, label);
+    }
+  }
 });

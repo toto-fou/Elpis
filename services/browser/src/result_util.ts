@@ -469,25 +469,26 @@ export function jsonLength(value: unknown): number {
   }
 }
 
-/** Plus long début de `texte` dont l'écriture JSON tient en `max` caractères (non-ASCII compté comme le client). */
-export function couperTexte(texte: string, max: number): string {
-  let n = 2,
-    i = 0;
-  for (; i < texte.length; i++) {
-    const c = texte.charCodeAt(i);
-    const t =
-      c > 127
-        ? 6
-        : c === 34 || c === 92 || c === 8 || c === 9 || c === 10 || c === 12 || c === 13
-          ? 2
-          : c < 32
-            ? 6
-            : 1;
-    if (n + t > max) break;
-    n += t;
+/** Characters `JSON.stringify` writes for one code point: two for a short escape or a surrogate pair, six for another control character or a lone surrogate, else one. */
+function jsonWidth(code: number): number {
+  if (code > 0xffff) return 2;
+  if (code === 34 || code === 92 || code === 8 || code === 9 || code === 10 || code === 12 || code === 13)
+    return 2;
+  return code < 32 || (code >= 0xd800 && code <= 0xdfff) ? 6 : 1;
+}
+
+/** Longest start of `text` whose JSON text fits in `max` characters, counted as `jsonLength` counts them; a surrogate pair is never cut. */
+export function couperTexte(text: string, max: number): string {
+  let n = 2;
+  let i = 0;
+  while (i < text.length) {
+    const code = text.codePointAt(i) ?? 0;
+    const width = jsonWidth(code);
+    if (n + width > max) break;
+    n += width;
+    i += code > 0xffff ? 2 : 1;
   }
-  if (i > 0 && i < texte.length && /[\ud800-\udbff]/.test(texte[i - 1]!)) i--;
-  return texte.slice(0, i);
+  return text.slice(0, i);
 }
 
 /** Valeur tenue en `max` caractères JSON : chaîne coupée, liste ou objet réduit à ses premiers éléments (le premier coupé s'il dépasse seul) ; `omitted` dit ce qui manque. */

@@ -33,8 +33,12 @@ interface Recording {
   cases: { meta: Meta; duration: number; value: Dict }[];
 }
 
+/** A non-finite number is written in the recording as the text "NaN", "Infinity" or "-Infinity"; read back as the number. */
+const NON_FINITE: Record<string, number> = { NaN: Number.NaN, Infinity: Infinity, "-Infinity": -Infinity };
+
 const V = JSON.parse(
   readFileSync(new URL("../vecteurs/boucle-metriques.json", import.meta.url), "utf-8"),
+  (key, v: unknown) => (key === "meta" || typeof v !== "string" ? v : (NON_FINITE[v] ?? v)),
 ) as Recording;
 
 /** The input the final answer builds from a recorded meta: the keys the loop always passes default to their empty value. */
@@ -58,7 +62,7 @@ function finalAnswerInput(meta: Meta): MetricsInput {
 
 describe("recorded metrics", () => {
   it("every recorded meta gives the recorded metrics, speeds and durations rounded half up", () => {
-    expect(V.cases.length).toBeGreaterThan(90);
+    expect(V.cases.length).toBeGreaterThan(100);
     for (const c of V.cases) {
       const contexte = `${JSON.stringify(c.meta)} / ${c.duration}`;
       const obtenu = calculateMetrics(finalAnswerInput(c.meta), c.duration);

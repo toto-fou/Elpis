@@ -40,11 +40,6 @@ other chat routes:
 - **Optimistic saving** on `updated_at` (`apps/core/src/turn/persistance.ts`): a conflict is reported, nothing
   is overwritten. Persistence precedes `kv_cache` and `final`.
 - **NDJSON stream types**: registry `packages/contracts/src/stream-events.gen.ts`.
-- **RAG and prefix cache** (`apps/core/src/rag/chat.ts`, `apps/core/src/rag/outils-chat.ts`): the system head never
-  depends on the active collections (`rag_*` tools and `FRAGMENT_RAG` are static; only 0 → 1 and 1 → 0 collections
-  change the tool list); the `<rag_context>` block is a suffix of the question of the turn where the selection changes,
-  saved in `llm_user_suffixes` and replayed identically; passages arrive only through tool results,
-  numbered once and for all; the message's sources (`rag_sources`) never go back to the model.
 
 ## Event order of a turn
 
@@ -62,17 +57,16 @@ types; `<boucle>` stands for the other loop events
 6 final
 ```
 
-1. **`mode`**: active MCP servers and/or "Documents" (RAG collections active in the chat).
+1. **`mode`**: active MCP servers and/or "Images" (image tool active).
 2. **Waiting for the engine**:
    - `queue_status` if the engine is not ready;
    - `thinking` "Waiting…" if the request has to wait for a server slot;
    - more `queue_status` events during the wait.
 3. **`queue_cleared`**: only if a `queue_status` was sent.
 4. **Loop**: `mode` "Tools ready…", then the loop events (`tool_call`, `tool_result`, tokens,
-   compression, `rag_sources` after a `rag_*` tool that numbered passages…).
+   compression…).
 5. **End of work**: `kv_cache` if context occupancy could be measured; `error` on failure.
-6. **`final`**: answer, metrics, `persisted` and `rag_sources` (the message's sources, `cited` set from the
-   answer), then end of stream.
+6. **`final`**: answer, metrics and `persisted`, then end of stream.
 
 What can be interleaved, and the variants:
 

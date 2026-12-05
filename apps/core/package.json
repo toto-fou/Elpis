@@ -25,7 +25,6 @@
     "@elpis/mcp": "*",
     "@elpis/browser": "*",
     "@elpis/mcp-tools": "*",
-    "@elpis/rag": "*",
     "@elpis/security": "*",
     "@elpis/skills": "*",
     "@elpis/locks": "*",

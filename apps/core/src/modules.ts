@@ -12,7 +12,6 @@ import { module as adminSso } from "./admin/routes-identite-oidc";
 import { module as adminImages } from "./admin/routes-images";
 import { module as adminIntegrations } from "./admin/routes-integrations";
 import { module as adminLlm } from "./admin/routes-llm";
-import { module as adminRag } from "./admin/routes-rag";
 import { module as adminAttachment } from "./admin/routes-rattachement";
 import { module as adminSecurity } from "./admin/routes-securite";
 import { module as adminOverview } from "./admin/routes-vue";
@@ -45,7 +44,6 @@ import { module as openapi } from "./tools/routes-openapi";
 import { module as tools } from "./tools/routes";
 import { module as mcpBridge, wiring as mcpBridgeWiring } from "./relay/routes";
 import { module as prompts } from "./prompts/routes";
-import { indexing as ragIndexing, module as rag } from "./rag/routes";
 import { module as routines } from "./routines/routes";
 import { module as secrets } from "./secrets/routes";
 import { module as skills } from "./skills/routes";
@@ -75,7 +73,7 @@ export const CORE_MODULES: readonly CoreModule[] = [
   ax,
   skills,
   events,
-  metricsEngine, // wire-only, "bus" stage: before the notifications and RAG indexing
+  metricsEngine, // wire-only, "bus" stage: before the notifications
   relay,
   notifications,
   appearance,
@@ -88,8 +86,6 @@ export const CORE_MODULES: readonly CoreModule[] = [
   chat,
   chatCompression,
   voice,
-  ragIndexing, // wire-only, "bus" stage: after the notifications
-  rag,
   desktopPorts, // wire-only: "auth" stage after the skills ports, "relay" stage before the LLM probe
   llmProbe, // wire-only, "relay" stage: after the desktop agents stop registration
   desktop,
@@ -117,7 +113,6 @@ export const CORE_MODULES: readonly CoreModule[] = [
   adminExecutors,
   adminAgents,
   adminIntegrations,
-  adminRag,
   usage,
   metrics,
   operations,

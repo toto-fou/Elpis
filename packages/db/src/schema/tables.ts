@@ -18,7 +18,6 @@ import { chats, promptTemplates, savedPrompts, sessionMessages, sharedPrompts } 
 import { gitConnectors, llmConnectors, llmEnginePolicies, mcpSharedServers } from "./connectors";
 import { editorActionCache, editorRoutines, editorRoutineRuns, editorWebhookDeliveries } from "./editor";
 import { generatedImages, shellJobs, shellJobEvents } from "./jobs";
-import { ragCollections, ragGrants, ragDocuments, ragJobs, ragHidden } from "./rag";
 import { runs, sandboxPlacements, terminalSessions, toolTokens } from "./runs";
 import { vaultSecrets } from "./secrets";
 import { notifications, schemaMigrations, elpisLocks } from "./system";
@@ -62,11 +61,6 @@ export const TABLES: readonly Table[] = [
   generatedImages,
   shellJobs,
   shellJobEvents,
-  ragCollections,
-  ragGrants,
-  ragDocuments,
-  ragJobs,
-  ragHidden,
   vaultSecrets,
   userIdentities,
   authProviderState,

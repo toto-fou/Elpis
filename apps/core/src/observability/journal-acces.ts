@@ -31,7 +31,6 @@ export const EXPECTED_404_BY_MODE: readonly (readonly [string, string])[] = [
   ["admin", "/api/chat/"],
   ["admin", "/api/pipelines"],
   ["admin", "/api/inbox/"],
-  ["admin", "/api/rag/"],
   ["admin", "/api/mcp/"],
   ["admin", "/api/playwright/"],
   ["admin", "/api/diag/"],

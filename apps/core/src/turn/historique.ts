@@ -10,7 +10,6 @@ import { clipResumeThinking, RESUME_AFTER_THINK_INSTRUCTION } from "../loop/repr
 import { AppelsParId, mergeUserSuffix, pruneKey, userSuffixSig } from "../context/elagage";
 import { isEmptyContent, partText, resultId, roleOf, toolCallsOf } from "../context/history-message";
 import { copyFields } from "../images/messages";
-import { fusionnerSourcesRag, sourcesRagPropres } from "../rag/sources-message";
 import { nonEmptyList, nonEmptyText } from "./fields";
 import { erreurPropre, fusionnerMetaOutils, metaOutilsPropre } from "./journal-etapes";
 
@@ -245,8 +244,6 @@ export function mergePrevSegmentLists(prev: Dict, msg: Dict): void {
     const neuf = Array.isArray(msg[k]) ? (msg[k] as unknown[]) : [];
     msg[k] = [...anc, ...neuf.filter((x) => !anc.some((a) => isDeepStrictEqual(a, x)))];
   }
-  if (Array.isArray(prev["rag_sources"]) && prev["rag_sources"].length)
-    msg["rag_sources"] = fusionnerSourcesRag(prev["rag_sources"], msg["rag_sources"]);
   if (prev["tool_meta"] !== undefined) {
     const meta = fusionnerMetaOutils(prev["tool_meta"], msg["tool_meta"]);
     if (meta) msg["tool_meta"] = meta;
@@ -286,7 +283,6 @@ const GRAFT_FIELDS: readonly (readonly [string, (v: unknown) => boolean])[] = [
   ["run_ids", nonEmptyList],
   ["compactions", nonEmptyList],
   ["tool_images", nonEmptyList],
-  ["rag_sources", nonEmptyList],
   ["tool_meta", estDict],
   ["error", estDict],
 ];
@@ -325,28 +321,6 @@ export function graftStoppedTurnState(filtres: Dict[], persistables: Dict[], dbM
     persistables[i] = { ...persistables[i], ...ajout };
     n += 1;
   }
-  return n;
-}
-
-/** Sources RAG qu'un client a perdues (instantané d'onglet, ancienne version) reprises de la base : même position, même rôle, même texte. */
-export function greffeSourcesRag(persistables: Dict[], dbMsgs: unknown): number {
-  if (!Array.isArray(dbMsgs)) return 0;
-  let n = 0;
-  persistables.forEach((m, i) => {
-    const d: unknown = dbMsgs[i];
-    if (
-      m["role"] !== "assistant" ||
-      nonEmptyList(m["rag_sources"]) ||
-      !estDict(d) ||
-      d["role"] !== "assistant"
-    )
-      return;
-    if (!isDeepStrictEqual(m["content"] ?? null, d["content"] ?? null)) return;
-    const sources = sourcesRagPropres(d["rag_sources"]);
-    if (!sources.length) return;
-    m["rag_sources"] = sources;
-    n += 1;
-  });
   return n;
 }
 
@@ -389,10 +363,6 @@ export function normalizeClientMessages(messages: unknown): [Dict[], Dict[]] {
     const met = metricsForPersist(m["metrics"]);
     if (Object.keys(met).length) mm["metrics"] = met;
     copyFields(m, mm);
-    if (m["role"] === "assistant" && Array.isArray(m["rag_sources"])) {
-      const sources = sourcesRagPropres(m["rag_sources"]);
-      if (sources.length) mm["rag_sources"] = sources;
-    }
     if (m["role"] === "assistant" && m["tool_meta"] !== undefined) {
       const meta = metaOutilsPropre(m["tool_meta"]);
       if (meta) mm["tool_meta"] = meta;

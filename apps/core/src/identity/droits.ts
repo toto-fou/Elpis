@@ -6,7 +6,6 @@ import type { Base, Executeur } from "@elpis/db";
 import { auditEvent } from "@elpis/security";
 
 import type { Journal } from "../journal";
-import { invaliderAccesRag } from "../rag/acces";
 import {
   adminAdmis,
   decider,
@@ -196,7 +195,6 @@ export async function appliquerDroits(
     return { bilan: { role, ajoutes, retires }, nom: String(l.username) };
   });
   if (bilan.role === null && bilan.ajoutes.length === 0 && bilan.retires.length === 0) return bilan;
-  invaliderAccesRag(dep.base);
   const base = { target_user_id: e.uid, provider_id: f.id };
   if (bilan.role !== null)
     auditEvent({

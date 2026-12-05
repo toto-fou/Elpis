@@ -382,18 +382,6 @@ export function fournisseursMoteur(): Fournisseur[] {
         valeur(await countMetric(c.base, "tool_call"), "appels/24h", "amber", "ph-wrench"),
     }),
     fournisseur({
-      id: "kpi_rag_hits",
-      title: "Requêtes RAG",
-      type: "value",
-      width: "1/4",
-      icon: "ph-database",
-      color: "cyan",
-      category: "volume",
-      eventTypes: ["rag_hit"],
-      getData: async (c) =>
-        valeur(await countMetric(c.base, "rag_hit"), "requêtes/24h", "cyan", "ph-database"),
-    }),
-    fournisseur({
       id: "kpi_model_loads",
       title: "Chargements modèle",
       type: "value",
@@ -928,14 +916,6 @@ export function fournisseursMoteur(): Fournisseur[] {
           ],
         };
       },
-    }),
-    fournisseur({
-      id: "rag_usage",
-      title: "Requêtes RAG/heure (24h)",
-      type: "bar",
-      width: "1/2",
-      eventTypes: ["rag_hit"],
-      getData: (c) => hourlyChart(c.base, "rag_hit", "Requêtes RAG", "6,182,212"),
     }),
     fournisseur({
       id: "code_write_time",

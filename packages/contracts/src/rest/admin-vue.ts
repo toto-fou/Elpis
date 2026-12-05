@@ -23,8 +23,6 @@ export const schemaServiceConsole = z.object({
   state: z.enum(["ok", "warn", "down", "off", "unknown"]),
   detail: z.string(),
   page: z.string(),
-  /** Motif d'une panne (RAG injoignable). */
-  hint: z.string().optional(),
   /** Service dont l'état est hérité du moteur local (compression). */
   inherited: z.boolean().optional(),
 });

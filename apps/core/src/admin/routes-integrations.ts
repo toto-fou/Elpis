@@ -1,13 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/admin/routes-integrations.ts — `/api/admin` des intégrations (tests du service RAG et du moteur vocal), des prompts système et du manifeste MCP (shared_infra/routes/admin/integrations.py, system_prompts.py, shared_infra/mcp/panel.py). */
+/** apps/core/src/admin/routes-integrations.ts — `/api/admin` des intégrations (test du moteur vocal), des prompts système et du manifeste MCP (shared_infra/routes/admin/integrations.py, system_prompts.py, shared_infra/mcp/panel.py). */
 import { bestEffort, encodeUtf8Strict, HttpError, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import {
-  schemaCorpsEssaiRag,
-  schemaCorpsEssaiVoix,
-  schemaCorpsModelesVoix,
-  schemaCorpsPromptSysteme,
-} from "@elpis/contracts";
+import { schemaCorpsEssaiVoix, schemaCorpsModelesVoix, schemaCorpsPromptSysteme } from "@elpis/contracts";
 import { httpsEnabled } from "@elpis/config";
 import { intParam, parseBody, parseParams, textParam } from "@elpis/http";
 import {
@@ -21,7 +16,6 @@ import {
 } from "@elpis/mcp";
 import type { FastifyRequest } from "fastify";
 
-import { MASQUE_SECRET } from "./config";
 import {
   overridePath,
   ecrirePrompt,
@@ -40,7 +34,6 @@ import type { Journal } from "../journal";
 import { getToolCategoriesDict } from "../tools/categories";
 import { serviceJoignable } from "../tools/mcp/clients";
 import { assembleSystemMessages, listKnownCategories, preview } from "../prompts/systeme";
-import { ping, RagServiceError } from "../rag/client";
 import { hostFromSpec } from "../relay/hotes";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
 import type { CoreModule } from "../core-module";
@@ -51,27 +44,6 @@ export interface DependancesAdminIntegrations {
 
 function route(methode: DefinitionRoute["methode"], chemin: string, traiter: Traitement): DefinitionRoute {
   return { methode, chemin, processus: ["admin"], acces: "admin", traiter };
-}
-
-function messageDe(e: unknown): string {
-  return e instanceof Error ? e.message : String(e);
-}
-
-// ── Intégrations (integrations.py) ──────────────────────────────────────────
-
-/** `POST /api/admin/rag-service/test` : URL, jeton et délai du formulaire (sinon enregistrés), toujours 200. */
-async function testerRag(dep: DependancesAdminIntegrations, req: FastifyRequest): Promise<unknown> {
-  const data = parseBody(req, schemaCorpsEssaiRag.optional()) ?? {};
-  const jeton = data.token === MASQUE_SECRET ? null : (data.token ?? null);
-  const delai = Math.max(0.5, Math.min(data.timeout || 5.0, 30.0));
-  try {
-    const sante = await ping((data.url ?? "").trim() || null, jeton, delai);
-    return { ok: true, status: sante };
-  } catch (e) {
-    if (e instanceof RagServiceError) return { ok: false, error: e.message };
-    dep.journal.error({ err: e }, "[admin/rag-service/test] unexpected error");
-    return { ok: false, error: `Erreur interne: ${messageDe(e)}` };
-  }
 }
 
 // ── Prompts système (system_prompts.py) ─────────────────────────────────────
@@ -224,7 +196,6 @@ export function creerFamilleAdminIntegrations(dep: DependancesAdminIntegrations)
   return {
     nom: "admin-integrations",
     routes: [
-      route("POST", "/api/admin/rag-service/test", (req) => testerRag(dep, req)),
       route("POST", "/api/admin/voice/test", async (req) =>
         testerVoix(parseBody(req, schemaCorpsEssaiVoix.optional()) ?? {}, httpsEnabled(), dep.journal),
       ),

@@ -15,9 +15,6 @@ import { deleteUserDir } from "../images/magasin";
 import { journal } from "../journal";
 import { deletePrincipalRows } from "../llm/acces-moteurs";
 import { exigerAdminLocal } from "../identity/etat";
-import { invaliderAccesRag, purgerCompteRag } from "../rag/acces";
-import { nettoyerRagCompte } from "../rag/nettoyage";
-import type { CollectionPartieRag } from "../rag/nettoyage";
 import { LEGACY_MEMORY_SUBDIR, MEMORY_SUBDIR } from "../memory/portee";
 
 const log = journal("users");
@@ -75,9 +72,8 @@ async function purgerDossiersDuNom(nom: string): Promise<void> {
   }
 }
 
-/** `delete_user_full` : conversations, prompts, groupes, accès aux moteurs, jetons, OAuth, images, RAG, identifiants de sites et secrets du coffre dans une transaction, puis les fichiers. */
+/** `delete_user_full` : conversations, prompts, groupes, accès aux moteurs, jetons, OAuth, images, identifiants de sites et secrets du coffre dans une transaction, puis les fichiers. */
 export async function deleteUserFull(base: Base, uid: number): Promise<boolean> {
-  let rag: CollectionPartieRag[] = [];
   let nom = "";
   const supprime = await base.ecriture(async (x) => {
     await exigerAdminLocal(x, { sauf: uid });
@@ -93,22 +89,17 @@ export async function deleteUserFull(base: Base, uid: number): Promise<boolean> 
     await toleree(base, (tx) => supprimerJetonsCompte(tx, uid));
     await toleree(base, (tx) => supprimerOauthCompte(tx, uid));
     await toleree(base, (tx) => tx.run("DELETE FROM generated_images WHERE user_id=?", [uid]));
-    await toleree(base, async (tx) => {
-      rag = await purgerCompteRag(tx, uid);
-    });
     if (nom) await toleree(base, (tx) => tx.run("DELETE FROM ax_credentials WHERE owner=?", [nom]));
     await toleree(base, (tx) => tx.run("DELETE FROM vault_secrets WHERE user_id=?", [uid]));
     return (await x.run("DELETE FROM users WHERE id=?", [uid])).changes > 0;
   });
   if (!supprime) return false;
-  invaliderAccesRag(base);
   await deleteUserDir(uid);
   try {
     await purgerPersoCompte(uid);
   } catch (e) {
     log.error({ err: e }, "[users] purge des habillages personnels échouée");
   }
-  await nettoyerRagCompte(uid, rag);
   if (nom && (await nomSurExclusif(base, nom))) await purgerDossiersDuNom(nom);
   return true;
 }

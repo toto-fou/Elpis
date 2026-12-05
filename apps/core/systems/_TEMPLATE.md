@@ -20,7 +20,7 @@ Injected automatically, and only when the matching capability is active, by
 
 - **Action** — sandbox / agentic framing. `FRAGMENT_TOOLS` as soon as an action category is present,
   + a specialized fragment depending on the category. Also drives `<runtime_context>` (fs/shell/git).
-- **Content** — "soft" capabilities (charts, memory, RAG). Injected INDEPENDENTLY (even without an
+- **Content** — "soft" capabilities (charts, memory). Injected INDEPENDENTLY (even without an
   action category) → they pull in NEITHER `FRAGMENT_TOOLS` NOR `<runtime_context>`, only their own guide.
 
 | File | Tier | Injected when | Role |
@@ -33,7 +33,6 @@ Injected automatically, and only when the matching capability is active, by
 | `FRAGMENT_OFFICE.md` | content | `office` (`docx_create/read/edit`, `pptx_create/read/edit`, `office_export`) | sandbox Word / PowerPoint files |
 | `FRAGMENT_OFFICE_CHART.md` | content | `office` **and** `chart` | charts in Office files through `!id` |
 | `FRAGMENT_MEMORY.md` | content | `memory` (`memory`/`session_search`) | long-term memory: what / where to save |
-| `FRAGMENT_RAG.md` | content | `rag_*` tools (builtins → synthesized `rag` category) | document knowledge base |
 
 The `<runtime_context>` (sandbox) blocks, `# Mémoire (instantané)`, the skills index and `AX memory`
 are also conditional and injected by the backend — do not copy them into a prompt.

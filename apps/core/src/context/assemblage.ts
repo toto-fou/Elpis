@@ -260,7 +260,6 @@ export async function assembleOperationalContext(
     bestEffort("[context] active categories", () => {
       const categories = new Set(allowed.map((n) => categorize(n)));
       categories.delete("other");
-      if (allowed.some((n) => n.startsWith("rag_"))) categories.add("rag");
       return categories;
     }) ?? new Set();
   const wantRuntimeCtx: boolean =

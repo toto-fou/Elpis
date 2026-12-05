@@ -27,7 +27,6 @@ export const REPORT_SECTIONS: readonly { id: string; label: string; widgets: rea
       "usage_cache",
       "usage_thinking",
       "kpi_tool_calls",
-      "kpi_rag_hits",
     ],
   },
   {
@@ -171,7 +170,7 @@ export function summaryText(payload: Dict): string {
   const v = (id: string): string => valeurAffichee(w, id);
   return (
     `Utilisateurs actifs : ${v("kpi_dau")} · Messages : ${v("kpi_messages")} · Tokens : ${v("usage_tokens")}\n` +
-    `Appels outils : ${v("kpi_tool_calls")} · RAG : ${v("kpi_rag_hits")} · Vitesse : ${v("kpi_avg_tps")} · ` +
+    `Appels outils : ${v("kpi_tool_calls")} · Vitesse : ${v("kpi_avg_tps")} · ` +
     `Latence : ${v("kpi_latency")} · Échecs : ${v("usage_failure_rate")}\n` +
     `Runs de routines : ${v("routine_runs")} · Hors plage : ${v("usage_offhours")} · Modèle dominant : ${v("kpi_top_model")}`
   );

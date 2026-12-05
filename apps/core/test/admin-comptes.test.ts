@@ -17,7 +17,7 @@ import { dirname, join, relative } from "node:path";
 
 import { createUser, dependancesParDefaut, ligneUtilisateur, mergeUserSettings } from "@elpis/auth";
 import { HttpError, pyJsonDumps, versFlottantPy } from "@elpis/common";
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
+import { invalidateConfigCache, reloadDesktopConfigFromDisk, surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import type { Valeur } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
@@ -158,6 +158,33 @@ function ecartResetPassword(e: Etape, attendu: Sortie): Sortie {
 /** Écart voulu : un dossier que la suppression n'a pas pu vider est déjà mis de côté, il ne reste plus sous le nom du compte. */
 function ecartMiseDeCote(e: Etape, attendu: Sortie): Sortie {
   return e.existe === "frank" ? { ...attendu, existe: false } : attendu;
+}
+
+/** The step that ticks dave on vm-01 and vm-03; the recorded config.json is written back after it, so the next steps replay from the recorded state. */
+const DESKTOP_STEP = 68;
+
+/** Step 68 as the desktop writer answers it, reading each machine as the desktop reader does: vm-03 (access "LIST") is a list, so dave is added to it, and the 7 of vm-04 is not text, so it stays as stored (Python compared the access text exactly and wrote "7"). */
+function desktopAsRead(i: number, recorded: Sortie): Sortie {
+  if (i !== DESKTOP_STEP || recorded.corps === undefined || recorded.config === null) return recorded;
+  const corps = JSON.parse(recorded.corps) as {
+    changed: string[];
+    desktop_targets: { allowed_users: string[] }[];
+  };
+  corps.changed = ["vm-01", "vm-03", "vm-04"];
+  const shownVm03 = corps.desktop_targets[2];
+  if (shownVm03 !== undefined) shownVm03.allowed_users = ["dave"];
+  const config = JSON.parse(recorded.config) as { desktop: { targets: { allowed_users?: unknown[] }[] } };
+  const [, , vm03, vm04] = config.desktop.targets;
+  if (vm03 !== undefined) vm03.allowed_users = ["dave"];
+  if (vm04 !== undefined) vm04.allowed_users = [7];
+  return {
+    ...recorded,
+    corps: JSON.stringify(corps),
+    config: JSON.stringify(config),
+    audit: (recorded.audit as string[]).map((l) =>
+      l.replace('"changed": ["vm-01", "vm-04"]', '"changed": ["vm-01", "vm-03", "vm-04"]'),
+    ),
+  };
 }
 
 /** Droits rendus avant suppression (un dossier en 0500 bloquerait le nettoyage). */
@@ -368,7 +395,7 @@ describe.each(MOTEURS)("console : comptes, groupes, clients OAuth (%s)", (moteur
           : asJson(texte) !== asJson(configAvant);
       res.config = changed && e.config === undefined ? texte : null;
       configAvant = texte;
-      const vecteur = V.sorties[i] as Sortie;
+      const vecteur = desktopAsRead(i, V.sorties[i] as Sortie);
       const attendu = ecartMiseDeCote(
         e,
         ecartResetPassword(e, {
@@ -413,6 +440,13 @@ describe.each(MOTEURS)("console : comptes, groupes, clients OAuth (%s)", (moteur
       expect(asValues(reglagesParValeur(res)), `étape ${i} : ${JSON.stringify(e).slice(0, 160)}`).toEqual(
         asValues(reglagesParValeur(expected)),
       );
+      const recordedConfig = (V.sorties[i] as Sortie).config;
+      if (i === DESKTOP_STEP && recordedConfig !== null) {
+        writeFileSync(configJson, recordedConfig);
+        invalidateConfigCache();
+        reloadDesktopConfigFromDisk(true);
+        configAvant = recordedConfig;
+      }
     }
   });
 });

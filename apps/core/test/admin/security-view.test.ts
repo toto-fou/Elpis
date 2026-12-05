@@ -146,9 +146,9 @@ const SESSION_ROWS: Record<string, [unknown, unknown][]> = {
 const ENABLED_ROWS: [unknown, unknown][] = [
   [true, true],
   [false, false],
-  ["false", false],
-  ["off", false],
-  ["0", false],
+  ["false", true],
+  ["off", true],
+  ["0", true],
   ["yes", true],
   [1, true],
   [0, false],

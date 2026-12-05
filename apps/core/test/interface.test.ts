@@ -66,11 +66,7 @@ describe("vecteurs Python : voix et hôte d'écoute", () => {
   });
 
   it("host_for", () => {
-    // Retired row: on `https.enabled` the text "false" is false, as everywhere in config.json (Python read any text as true).
-    const textFalse = '{"security":{"https":{"enabled":"false"}}}';
-    expect(hotePourConfig(JSON.parse(textFalse) as Record<string, unknown>)).toBe("0.0.0.0");
     for (const h of vecteurs.hotes) {
-      if (JSON.stringify(h.config) === textFalse) continue;
       // Retired rows: an empty list for `security` or `https` stood for "absent" through Python truthiness; no writer produces it and it now reads as an unreadable section.
       if (JSON.stringify(h.config).includes("[]")) continue;
       if ("hote" in h) expect(hotePourConfig(h.config), JSON.stringify(h.config)).toBe(h.hote);

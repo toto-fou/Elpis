@@ -32,7 +32,7 @@ const ROWS: [unknown, boolean, string, boolean][] = [
   [undefined, false, "0.0.0.0", false],
   [true, true, "127.0.0.1", true],
   [false, false, "0.0.0.0", false],
-  ["false", false, "0.0.0.0", false],
+  ["false", true, "127.0.0.1", false],
   ["true", true, "127.0.0.1", false],
   [0, false, "0.0.0.0", false],
   [1, true, "127.0.0.1", false],

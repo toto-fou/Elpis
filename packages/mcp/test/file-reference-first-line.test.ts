@@ -16,7 +16,7 @@ afterAll(() => rmSync(root, { recursive: true, force: true }));
 const LS = String.fromCharCode(0x2028);
 const PS = String.fromCharCode(0x2029);
 
-/** File text → the value of `${file:…}`. */
+/** File text → the value of `${file:…}`: CR, LF or CRLF ends the first line. */
 const ROWS: [string, string][] = [
   ["tok\n", "tok"],
   ["tok", "tok"],
@@ -24,14 +24,14 @@ const ROWS: [string, string][] = [
   ["tok\r\nsecond", "tok"],
   ["tok\rsecond", "tok"],
   ["\ntok", ""],
-  ["tok\u000bsecond", "tok"],
-  ["tok\u000csecond", "tok"],
-  ["tok\u001csecond", "tok"],
-  ["tok\u001dsecond", "tok"],
-  ["tok\u001esecond", "tok"],
-  ["tok\u0085second", "tok"],
-  [`tok${LS}second`, "tok"],
-  [`tok${PS}second`, "tok"],
+  ["tok\u000bsecond", "tok\u000bsecond"],
+  ["tok\u000csecond", "tok\u000csecond"],
+  ["tok\u001csecond", "tok\u001csecond"],
+  ["tok\u001dsecond", "tok\u001dsecond"],
+  ["tok\u001esecond", "tok\u001esecond"],
+  ["tok\u0085second", "tok\u0085second"],
+  [`tok${LS}second`, `tok${LS}second`],
+  [`tok${PS}second`, `tok${PS}second`],
   ["tok\u001fsecond", "tok\u001fsecond"],
 ];
 

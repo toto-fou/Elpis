@@ -359,7 +359,7 @@ describe("families served in process: memory, skill, chart", () => {
       ],
       [
         '{"query": "x", "limit": 2.0}',
-        { values: { query: "x", limit: 2, ref: null }, raw: '{"query":"x","limit":2.0}' },
+        { values: { query: "x", limit: 2, ref: null }, raw: '{"query":"x","limit":2}' },
       ],
       ['{"query": "x", "limit": 2.7}', refusal("session_search", "limit: expected an integer, got 2.7")],
       ['{"query": "x", "limit": null}', refusal("session_search", "limit: expected an integer, got null")],
@@ -422,7 +422,7 @@ describe("families served in process: memory, skill, chart", () => {
     const table: readonly (readonly [string, unknown])[] = [
       [
         '{"data": [{"a": "x", "b": 1.0}]}',
-        { values: { data: [{ a: "x", b: 1 }], ...defaults }, raw: '{"data":[{"a":"x","b":1.0}]}' },
+        { values: { data: [{ a: "x", b: 1 }], ...defaults }, raw: '{"data":[{"a":"x","b":1}]}' },
       ],
       [
         '{"data": "[{\\"a\\": 1}]", "title": "T", "horizontal": "true", "x": "a", "y": ["b"]}',
@@ -740,14 +740,11 @@ describe("every tool of memory, skill and chart", () => {
     }
   });
 
+  // The raw form is the arguments as JSON reads them: a number keeps no spelling of its own (`5.0` is 5).
   it("the raw form of the arguments reaches the handler next to the values", async () => {
     const forms: readonly (readonly [string, string, string])[] = [
-      ["session_search", '{"limit": 5.0, "ref": "7"}', '{"limit":5.0,"ref":"7"}'],
-      [
-        "chart_bar",
-        '{"data": [{"a": 1.0}], "top": 3.0, "y": ["b"]}',
-        '{"data":[{"a":1.0}],"top":3.0,"y":["b"]}',
-      ],
+      ["session_search", '{"limit": 5.0, "ref": "7"}', '{"limit":5,"ref":"7"}'],
+      ["chart_bar", '{"data": [{"a": 1.0}], "top": 3.0, "y": ["b"]}', '{"data":[{"a":1}],"top":3,"y":["b"]}'],
       [
         "skill_save",
         '{"name": "n", "description": "d", "body": "b", "tags": ["t"]}',

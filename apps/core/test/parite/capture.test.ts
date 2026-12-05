@@ -169,8 +169,9 @@ describe("export du middleware Python rejoué sur l'app TS", () => {
     await t.base.run(
       "INSERT INTO users(username, pass_salt, pass_hash, created_at, is_admin) VALUES('alice', 's', 'h', 0, 0)",
     );
+    // A recorded float timestamp reaches the store as the number it reads as (the turn never hands a float wrapper).
     for (const [uid, id, titre, messages, ts] of E.chats)
-      await upsertChat(t.base, uid, id, titre, messages, ts);
+      await upsertChat(t.base, uid, id, titre, messages, Number(ts));
   });
 
   afterAll(async () => {

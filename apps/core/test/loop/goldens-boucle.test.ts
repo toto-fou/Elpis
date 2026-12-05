@@ -113,6 +113,33 @@ const NOMS = readdirSync(RACINE_GOLDENS)
   .sort();
 
 describe("goldens du harnais boucle", () => {
+  it("aucun golden ne dit encore le rootfs du bac en lecture seule", () => {
+    for (const nom of NOMS)
+      expect([nom, JSON.stringify(lireGolden(nom)).includes("rootfs is READ-ONLY")]).toEqual([nom, false]);
+  });
+
+  it("aucun golden ne dit encore que tout chemin est relatif ni ne refuse ~/file", () => {
+    for (const nom of NOMS) {
+      const texte = JSON.stringify(lireGolden(nom));
+      expect([nom, texte.includes("PATHS — all relative"), texte.includes('path=\\"~/file\\"')]).toEqual([
+        nom,
+        false,
+        false,
+      ]);
+    }
+  });
+
+  it("aucun golden ne nomme encore le profil réseau au modèle", () => {
+    for (const nom of NOMS) {
+      const texte = JSON.stringify(lireGolden(nom));
+      expect([nom, texte.includes("(profile '"), texte.includes("via profile '")]).toEqual([
+        nom,
+        false,
+        false,
+      ]);
+    }
+  });
+
   it.each(NOMS)(
     "%s",
     async (nom) => {

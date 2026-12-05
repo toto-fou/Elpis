@@ -1,8 +1,13 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/format-todo.ts — forme canonique d'une liste de tâches montrée au modèle (`N. [status] contenu`), comptes, tâche en cours. */
-import { estDict, texteOu } from "@elpis/common";
+import { estDict } from "@elpis/common";
 
 export const OPEN_STATUSES: readonly string[] = ["pending", "in_progress"];
+
+/** A text field of a todo item: its text, `fallback` when it is empty or not text. */
+function texteDe(v: unknown, fallback: string): string {
+  return typeof v === "string" && v !== "" ? v : fallback;
+}
 
 export function renderChecklist(todos: readonly unknown[] | null | undefined): string {
   const lignes: string[] = [];
@@ -10,7 +15,7 @@ export function renderChecklist(todos: readonly unknown[] | null | undefined): s
   for (const t of todos ?? []) {
     if (!estDict(t)) continue;
     n += 1;
-    lignes.push(`${n}. [${texteOu(t["status"], "pending")}] ${texteOu(t["content"], "")}`);
+    lignes.push(`${n}. [${texteDe(t["status"], "pending")}] ${texteDe(t["content"], "")}`);
   }
   return lignes.join("\n");
 }
@@ -30,6 +35,6 @@ export function counts(todos: readonly unknown[] | null | undefined): {
 
 export function currentTask(todos: readonly unknown[] | null | undefined): string | null {
   for (const t of todos ?? [])
-    if (estDict(t) && t["status"] === "in_progress") return texteOu(t["content"], "");
+    if (estDict(t) && t["status"] === "in_progress") return texteDe(t["content"], "");
   return null;
 }

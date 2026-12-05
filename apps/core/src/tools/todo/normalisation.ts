@@ -1,19 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/todo/normalisation.ts — normalisation de la liste de tâches du modèle (statuts, libellés, héritage de la liste précédente), port de llm_core/tools/todo_tools.py. */
-import {
-  BLANC_PY,
-  casefoldPy,
-  estDict,
-  getOu,
-  nfcPy,
-  ouPy,
-  ratio,
-  reprPy,
-  safeSlice,
-  strPy,
-  texteOu,
-  trimEndChars,
-} from "@elpis/common";
+import { BLANC_PY, casefoldPy, estDict, ratio, safeSlice, trimEndChars } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 export const VALID_STATUS: readonly string[] = ["pending", "in_progress", "completed", "cancelled"];
@@ -64,9 +51,14 @@ export function strictItemSchema(schema: Dict): void {
   schema["additionalProperties"] = false;
 }
 
-/** `_norm_text` : NFC, repli de casse, blancs réduits à un espace, ponctuation finale ` .;:` retirée. */
+/** A text field of an item, `""` when it is not text. */
+function texte(v: unknown): string {
+  return typeof v === "string" ? v : "";
+}
+
+/** `_norm_text` : NFC, repli de casse, blancs réduits à un espace, ponctuation finale ` .;:` retirée ; ce qui n'est pas du texte vaut "". */
 export function normText(s: unknown): string {
-  const t = casefoldPy(nfcPy(texteOu(s, ""))).replace(SUITES_DE_BLANCS, " ");
+  const t = casefoldPy(texte(s).normalize("NFC")).replace(SUITES_DE_BLANCS, " ");
   return trimEndChars(t.trim(), " .;:");
 }
 
@@ -80,7 +72,7 @@ export function similar(a: unknown, b: unknown): boolean {
 
 /** `_norm_status` : statut canonique (synonymes tolérés), `null` si absent ou inconnu. */
 export function normStatus(s: unknown): string | null {
-  const t = texteOu(s, "").trim().toLowerCase().replaceAll("-", "_").replaceAll(" ", "_");
+  const t = texte(s).trim().toLowerCase().replaceAll("-", "_").replaceAll(" ", "_");
   if (!t) return null;
   if (VALID_STATUS.includes(t)) return t;
   return STATUS_SYNONYMS.get(t.replaceAll("_", "")) ?? STATUS_SYNONYMS.get(t) ?? null;
@@ -92,16 +84,16 @@ interface Brute {
   priority: unknown;
 }
 
-/** Entrée du modèle : chaîne simple ou dict ; tout autre type et toute tâche vide sont ignorés. */
+/** Entrée du modèle : chaîne simple ou dict au contenu textuel ; tout autre type et toute tâche vide sont ignorés. */
 function brute(it: unknown): Brute | null {
   const d: unknown = typeof it === "string" ? { content: it } : it;
   if (!estDict(d)) return null;
-  const content = texteOu(getOu(d, "content", null), "").trim();
+  const content = texte(d["content"]).trim();
   if (!content) return null;
   return {
     content: safeSlice(content, 0, MAX_CONTENT_CHARS),
-    status: getOu(d, "status", null),
-    priority: getOu(d, "priority", null),
+    status: d["status"] ?? null,
+    priority: d["priority"] ?? null,
   };
 }
 
@@ -112,7 +104,7 @@ export function normalize(
 ): [TodoNormalise[], string[]] {
   const precedentes = (prev ?? []).filter(estDict);
   const parTexte = new Map<string, Dict>();
-  for (const p of precedentes) parTexte.set(normText(getOu(p, "content", null)), p);
+  for (const p of precedentes) parTexte.set(normText(p["content"]), p);
   const brutes: Brute[] = [];
   for (const it of (items ?? []).slice(0, MAX_TODOS)) {
     const b = brute(it);
@@ -123,21 +115,21 @@ export function normalize(
   const notes: string[] = [];
   brutes.forEach((it, i) => {
     let correspondance: Dict | undefined = parTexte.get(normText(it.content));
-    if (
-      correspondance === undefined &&
-      memeLongueur &&
-      similar(it.content, getOu(precedentes[i], "content", null))
-    )
+    if (correspondance === undefined && memeLongueur && similar(it.content, precedentes[i]?.["content"]))
       correspondance = precedentes[i];
     let status = normStatus(it.status);
     if (status === null) {
-      const herite = normStatus(getOu(correspondance, "status", null)) ?? "pending";
-      const donne = texteOu(it.status, "").trim();
-      const pourquoi = donne ? `unknown status ${reprPy(donne)}` : "no status";
+      const herite = normStatus(correspondance?.["status"]) ?? "pending";
+      const donne = texte(it.status).trim();
+      const pourquoi = donne ? `unknown status '${donne}'` : "no status";
       notes.push(`Item ${i + 1}: ${pourquoi} — kept [${herite}]. Always send the status of every item.`);
       status = herite;
     }
-    let priority = strPy(ouPy(ouPy(getOu(correspondance, "priority", null), it.priority), ""))
+    let priority = (
+      [correspondance?.["priority"], it.priority].find(
+        (p): p is string => typeof p === "string" && p !== "",
+      ) ?? ""
+    )
       .trim()
       .toLowerCase();
     if (!VALID_PRIORITY.includes(priority)) priority = "medium";
@@ -153,10 +145,5 @@ export function coerce(items: readonly unknown[] | null | undefined): TodoNormal
 
 /** `_signature` : couples (libellé normalisé, statut) des tâches dict, pour détecter une liste inchangée. */
 export function signature(todos: readonly unknown[]): [string, string][] {
-  return todos
-    .filter(estDict)
-    .map((t): [string, string] => [
-      normText(getOu(t, "content", null)),
-      texteOu(getOu(t, "status", null), ""),
-    ]);
+  return todos.filter(estDict).map((t): [string, string] => [normText(t["content"]), texte(t["status"])]);
 }

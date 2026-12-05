@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/task/tour.ts — état de `task` pour un tour : options, compteurs et plafonds du tour, slots des enfants, légende du bloc déjà donnée. */
 import type { ConfigMcp } from "@elpis/mcp";
-import { estErreurAnnulation, intPy, warnThrottled } from "@elpis/common";
+import { estErreurAnnulation, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import type { SurEvenement } from "../../../loop/evenements";
@@ -92,10 +92,15 @@ export function prendreLegende(t: TourTaches): boolean {
   return true;
 }
 
+/** A counter of the turn's usage sink, written by `recordRun`; 0 before the first run. */
+export const usageCounter = (v: unknown): number => (typeof v === "number" ? v : 0);
+
 /** Jetons des enfants du tour : finis (usage du tour ou compteur), hors métriques, en cours. */
 function jetonsEnfants(t: TourTaches): number {
   const sink = t.o.usageSink;
-  const finis = sink ? intPy(sink["input_tokens"] || 0) + intPy(sink["output_tokens"] || 0) : t.compte.jetons;
+  const finis = sink
+    ? usageCounter(sink["input_tokens"]) + usageCounter(sink["output_tokens"])
+    : t.compte.jetons;
   let enCours = 0;
   for (const n of t.compte.enCours.values()) enCours += n;
   return finis + t.compte.horsMetriques + enCours;

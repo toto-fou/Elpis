@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/task/brief.ts — messages d'un enfant : règles communes, `<task_context>`, héritage `inherit`, consignes de clôture et de reprise. */
-import { estDict, parseStoredJson, safeSlice, strPy } from "@elpis/common";
+import { estDict, parseStoredJson, safeSlice } from "@elpis/common";
 import {
   neutraliserMarqueursTour,
   SHELL_SOUS_AGENT_DELAI_DEFAUT_S,
@@ -10,6 +10,7 @@ import type { SousAgent } from "@elpis/security";
 import type { Dict } from "@elpis/common";
 
 import { neutraliserBalisesHarnais } from "../../../context/elagage";
+import { callId, callName, resultId } from "../../../context/history-message";
 import type { ContexteParent } from "../../catalogue";
 import { renderChecklist } from "../format-todo";
 
@@ -124,7 +125,8 @@ export function traceDuTour(outils: readonly Dict[]): {
   let git = null as { depot: string; branche: string | null } | null;
   for (const m of outils) {
     if (m["role"] === "tool") {
-      const r = git !== null && appelsGit.has(strPy(m["tool_call_id"])) ? dictLu(m["content"]) : null;
+      const id = resultId(m);
+      const r = git !== null && id !== null && appelsGit.has(id) ? dictLu(m["content"]) : null;
       if (git !== null && typeof r?.["branch"] === "string" && r["branch"]) git.branche = r["branch"];
       continue;
     }
@@ -137,8 +139,9 @@ export function traceDuTour(outils: readonly Dict[]): {
           const c = typeof v === "string" ? v.trim() : "";
           if (c && !chemins.includes(c) && chemins.length < HERITAGE_CHEMINS_MAX) chemins.push(c);
         }
-      if (!strPy(fn["name"]).startsWith("git_")) continue;
-      appelsGit.add(strPy(tc["id"]));
+      if (!(callName(tc) ?? "").startsWith("git_")) continue;
+      const id = callId(tc);
+      if (id !== null) appelsGit.add(id);
       const depot = typeof args["repo"] === "string" && args["repo"].trim() ? args["repo"].trim() : "/work";
       git = { depot, branche: git?.depot === depot ? git.branche : null };
     }
@@ -193,8 +196,6 @@ export function historiqueNavigateur(messages: unknown): boolean {
     (m) =>
       estDict(m) &&
       Array.isArray(m["tool_calls"]) &&
-      m["tool_calls"].some(
-        (c) => estDict(c) && estDict(c["function"]) && strPy(c["function"]["name"]).startsWith("pw_"),
-      ),
+      m["tool_calls"].some((c) => (callName(c) ?? "").startsWith("pw_")),
   );
 }

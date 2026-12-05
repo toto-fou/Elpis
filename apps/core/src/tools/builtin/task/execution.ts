@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/task/execution.ts — le run d'un enfant, de sa boucle (file du moteur, délai dur) à son enveloppe : issue lue sur ses métriques ou son exception, navigateur privé fermé, usage du tour, état repris. */
-import { CancelledError, estErreurAnnulation, intPy, safeSlice, strPy } from "@elpis/common";
+import { CancelledError, estErreurAnnulation, safeSlice } from "@elpis/common";
 import { masquerSecretsTexte } from "@elpis/security";
 import type { Dict } from "@elpis/common";
 
@@ -29,7 +29,7 @@ import {
 import { SLOTS_FOND } from "./fond";
 import { ACTIFS, ANNULES, estLeDernier } from "./registre";
 import { avecReprise, clorePoints, storeResumeState } from "./reprise";
-import { slotsAEviter } from "./tour";
+import { slotsAEviter, usageCounter } from "./tour";
 
 const log = journal("outils.taches-agents");
 
@@ -117,7 +117,8 @@ async function boucler(r: RunEnfant, signal: AbortSignal): Promise<void> {
     r.statut = "error";
   } else if (m["tool_limit_reached"]) {
     r.etat = "incomplete";
-    r.stopReason = strPy(m["tool_limit_stop_reason"] || "steps");
+    const raison = m["tool_limit_stop_reason"];
+    r.stopReason = typeof raison === "string" && raison !== "" ? raison : "steps";
     r.statut =
       r.stopReason === "steps" || r.stopReason === "hard"
         ? "budget_exhausted"
@@ -176,9 +177,9 @@ function recordRun(r: RunEnfant, bilan: Bilan): void {
   compte.jetons += entree + sortie;
   const sink = r.t.o.usageSink;
   if (!sink) return;
-  sink["tasks"] = intPy(sink["tasks"] || 0) + 1;
-  sink["input_tokens"] = intPy(sink["input_tokens"] || 0) + entree;
-  sink["output_tokens"] = intPy(sink["output_tokens"] || 0) + sortie;
+  sink["tasks"] = usageCounter(sink["tasks"]) + 1;
+  sink["input_tokens"] = usageCounter(sink["input_tokens"]) + entree;
+  sink["output_tokens"] = usageCounter(sink["output_tokens"]) + sortie;
   if (!Array.isArray(sink["runs"])) sink["runs"] = [];
   const run: Dict = {
     id: r.childId,
@@ -255,7 +256,7 @@ export async function executer(r: RunEnfant): Promise<string> {
     } else {
       r.etat = "failed";
       r.statut = "error";
-      r.erreurMessage = safeSlice(e instanceof Error ? e.message : strPy(e), 0, 300);
+      r.erreurMessage = safeSlice(e instanceof Error ? e.message : String(e), 0, 300);
       log.warn(`[task_tool] sous-agent '${r.agentType}' échoué : ${String(e)}`);
     }
   } finally {

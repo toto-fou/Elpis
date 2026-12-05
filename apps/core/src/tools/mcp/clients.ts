@@ -11,11 +11,10 @@ import {
   dormirMs,
   estDict,
   fixedText,
-  hostname as hotePy,
-  port as portPy,
+  hostname as urlHostname,
+  port as urlPort,
   poserCle,
   safeSlice,
-  strPy,
   trimEndChars,
   urlsplit,
   urlunsplit,
@@ -158,7 +157,7 @@ function messageDe(e: unknown): string {
     if (e.name === "McpError") return codeMessageMcp(e)[1];
     return e.message;
   }
-  return strPy(e);
+  return String(e);
 }
 
 /** Les groupes d'erreurs dépliés (`AggregateError`), comme `flatten_exc` sur les ExceptionGroup. */
@@ -235,7 +234,7 @@ export function masquerAdresse(texte: string, url: unknown): string {
   try {
     const u = urlsplit(brute);
     formes.add(u.netloc.slice(u.netloc.lastIndexOf("@") + 1));
-    hote = hotePy(u);
+    hote = urlHostname(u);
   } catch (e) {
     if (!(e instanceof RangeError || e instanceof TypeError)) throw e;
     hote = null;
@@ -1127,8 +1126,8 @@ export function serviceJoignable(url: string, delaiMs = 500): Promise<boolean> {
   let port: number;
   try {
     const u = urlsplit(url);
-    hote = hotePy(u) ?? "127.0.0.1";
-    port = portPy(u) ?? (u.scheme === "https" ? 443 : 80);
+    hote = urlHostname(u) ?? "127.0.0.1";
+    port = urlPort(u) ?? (u.scheme === "https" ? 443 : 80);
   } catch (e) {
     if (!(e instanceof RangeError || e instanceof TypeError)) throw e;
     return Promise.resolve(false);

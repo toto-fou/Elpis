@@ -107,37 +107,34 @@ describe("portes de validité de session", () => {
 });
 
 describe("require_user_id", () => {
-  it.each(V.require.map((c, i) => [i, c] as const))(
-    "cas %i",
-    async (_i, c) => {
-      const requete = {
-        session: new Session(c.session),
-        url: c.chemin,
-        headers: {},
-      } as unknown as FastifyRequest;
-      const dep = {
-        base: baseFictive(c.ligne),
-        config: () => ({}),
-        attributsCookie: () => ({
-          cookie_name: "mcpwebui_session",
-          same_site: "lax",
-          https_only: false,
-          max_age: 86400,
-        }),
-        secret: () => "s",
-        jetonService: () => "",
-        maintenant: () => T,
-      };
-      if (c.statut) {
-        const e = await exigerUtilisateur(requete, dep).catch((x: unknown) => x);
-        expect(e).toBeInstanceOf(HttpError);
-        expect([(e as HttpError).statusCode, (e as HttpError).detail]).toEqual([c.statut, c.detail]);
-      } else {
-        expect(await exigerUtilisateur(requete, dep)).toBe(c.uid);
-        expect(requete.utilisateur?.username ?? null).toBe(c.username ?? null);
-      }
-    },
-  );
+  it.each(V.require.map((c, i) => [i, c] as const))("cas %i", async (_i, c) => {
+    const requete = {
+      session: new Session(c.session),
+      url: c.chemin,
+      headers: {},
+    } as unknown as FastifyRequest;
+    const dep = {
+      base: baseFictive(c.ligne),
+      config: () => ({}),
+      attributsCookie: () => ({
+        cookie_name: "mcpwebui_session",
+        same_site: "lax",
+        https_only: false,
+        max_age: 86400,
+      }),
+      secret: () => "s",
+      jetonService: () => "",
+      maintenant: () => T,
+    };
+    if (c.statut) {
+      const e = await exigerUtilisateur(requete, dep).catch((x: unknown) => x);
+      expect(e).toBeInstanceOf(HttpError);
+      expect([(e as HttpError).statusCode, (e as HttpError).detail]).toEqual([c.statut, c.detail]);
+    } else {
+      expect(await exigerUtilisateur(requete, dep)).toBe(c.uid);
+      expect(requete.utilisateur?.username ?? null).toBe(c.username ?? null);
+    }
+  });
 });
 
 describe("require_user_id : user_id en texte", () => {

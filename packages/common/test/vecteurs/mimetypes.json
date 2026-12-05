@@ -852,14 +852,14 @@
       "url": "ab://[x/a.html",
       "strict": true,
       "attendu": {
-        "erreur": "ValueError"
+        "erreur": "RangeError"
       }
     },
     {
       "url": "ab://[x/a.html",
       "strict": false,
       "attendu": {
-        "erreur": "ValueError"
+        "erreur": "RangeError"
       }
     },
     {

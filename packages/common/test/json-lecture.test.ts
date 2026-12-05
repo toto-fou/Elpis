@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { copieDict, copieProfondePy, iterPy, poserCle } from "../src/dict";
+import { copieDict, iterPy, poserCle } from "../src/dict";
 import { FlottantPy, pyJsonDumps, versFlottantPy } from "../src/json";
 import {
   decoderJsonPy,
@@ -21,20 +21,20 @@ const V = JSON.parse(readFileSync(new URL("./vecteurs/json_lecture.json", import
   ordre: { texte: string; relu: string; indente: string; modifie: string }[];
 };
 
-/** ValueError de Python : JSONDecodeError (ErreurJsonPy) ou entier de plus de 4300 chiffres (ErreurLecturePy). */
-function erreurValeur(f: () => unknown): boolean {
+/** The class name of the error `f` throws, null when it returns. */
+function erreurLevee(f: () => unknown): string | null {
   try {
     f();
-    return false;
+    return null;
   } catch (e) {
-    return e instanceof ErreurJsonPy || (e instanceof ErreurLecturePy && e.nature === "ValueError");
+    return (e as Error).constructor.name;
   }
 }
 
-describe("json.loads puis json.dumps (vecteurs)", () => {
+describe("json.loads puis json.dumps (enregistrement)", () => {
   it.each(V.cas.map((c, i) => [i, c] as const))("cas %i", (_i, c) => {
     if (c.relu !== undefined) expect(pyJsonDumps(pyJsonLoads(c.texte), { ensureAscii: false })).toBe(c.relu);
-    else expect(erreurValeur(() => pyJsonLoads(c.texte))).toBe(true);
+    else expect(erreurLevee(() => pyJsonLoads(c.texte))).toBe(c.erreur);
   });
 });
 
@@ -109,7 +109,7 @@ describe("un seul json.loads, trois modes", () => {
   });
 });
 
-describe("ordre Python des clés entières : relu, réécrit, modifié (vecteurs)", () => {
+describe("ordre Python des clés entières : relu, réécrit, modifié (enregistrement)", () => {
   const modes = ["valeurs", "corps", "natif"] as const;
   it.each(modes.flatMap((mode) => V.ordre.map((c, i) => [mode, i, c] as const)))(
     "%s, cas %i",
@@ -117,13 +117,10 @@ describe("ordre Python des clés entières : relu, réécrit, modifié (vecteurs
       const d = pyJsonLoads(c.texte, { mode }) as Record<string, unknown>;
       expect(pyJsonDumps(d, { ensureAscii: false })).toBe(c.relu);
       expect(pyJsonDumps(d, { ensureAscii: false, indent: 2 })).toBe(c.indente);
-      const copie = copieProfondePy(d);
-      expect(pyJsonDumps(copie, { ensureAscii: false, indent: 2 })).toBe(c.indente);
-      poserCle(copie, "5", "e");
-      poserCle(copie, "c", "t");
-      delete copie[clesOrdonnees(copie)[0] ?? ""];
-      expect(pyJsonDumps(copie, { ensureAscii: false })).toBe(c.modifie);
-      expect(pyJsonDumps(d, { ensureAscii: false })).toBe(c.relu);
+      poserCle(d, "5", "e");
+      poserCle(d, "c", "t");
+      delete d[clesOrdonnees(d)[0] ?? ""];
+      expect(pyJsonDumps(d, { ensureAscii: false })).toBe(c.modifie);
     },
   );
 

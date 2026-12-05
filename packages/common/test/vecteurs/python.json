@@ -1,5 +1,4 @@
 {
-  "source": "migration-kit/vecteurs/commun_python.py",
   "int": [
     {
       "entree": null,
@@ -51,19 +50,19 @@
     },
     {
       "entree": {
-        "$flottant": "nan"
+        "nonFinite": "nan"
       },
       "erreur": "ValueError"
     },
     {
       "entree": {
-        "$flottant": "inf"
+        "nonFinite": "inf"
       },
       "erreur": "OverflowError"
     },
     {
       "entree": {
-        "$flottant": "-inf"
+        "nonFinite": "-inf"
       },
       "erreur": "OverflowError"
     },
@@ -275,26 +274,26 @@
     },
     {
       "entree": {
-        "$flottant": "nan"
+        "nonFinite": "nan"
       },
       "sortie": {
-        "$flottant": "nan"
+        "nonFinite": "nan"
       }
     },
     {
       "entree": {
-        "$flottant": "inf"
+        "nonFinite": "inf"
       },
       "sortie": {
-        "$flottant": "inf"
+        "nonFinite": "inf"
       }
     },
     {
       "entree": {
-        "$flottant": "-inf"
+        "nonFinite": "-inf"
       },
       "sortie": {
-        "$flottant": "-inf"
+        "nonFinite": "-inf"
       }
     },
     {
@@ -320,25 +319,25 @@
     {
       "entree": "inf",
       "sortie": {
-        "$flottant": "inf"
+        "nonFinite": "inf"
       }
     },
     {
       "entree": "-Infinity",
       "sortie": {
-        "$flottant": "-inf"
+        "nonFinite": "-inf"
       }
     },
     {
       "entree": "INFINITY",
       "sortie": {
-        "$flottant": "inf"
+        "nonFinite": "inf"
       }
     },
     {
       "entree": "iNfInItY",
       "sortie": {
-        "$flottant": "inf"
+        "nonFinite": "inf"
       }
     },
     {
@@ -348,19 +347,19 @@
     {
       "entree": "nan",
       "sortie": {
-        "$flottant": "nan"
+        "nonFinite": "nan"
       }
     },
     {
       "entree": "-nan",
       "sortie": {
-        "$flottant": "nan"
+        "nonFinite": "nan"
       }
     },
     {
       "entree": "+NaN",
       "sortie": {
-        "$flottant": "nan"
+        "nonFinite": "nan"
       }
     },
     {
@@ -370,13 +369,13 @@
     {
       "entree": "1e500",
       "sortie": {
-        "$flottant": "inf"
+        "nonFinite": "inf"
       }
     },
     {
       "entree": "-1e500",
       "sortie": {
-        "$flottant": "-inf"
+        "nonFinite": "-inf"
       }
     },
     {
@@ -498,7 +497,7 @@
     {
       "entree": "1111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
       "sortie": {
-        "$flottant": "inf"
+        "nonFinite": "inf"
       }
     },
     {
@@ -555,13 +554,13 @@
     },
     {
       "entree": {
-        "$flottant": "nan"
+        "nonFinite": "nan"
       },
       "sortie": true
     },
     {
       "entree": {
-        "$flottant": "inf"
+        "nonFinite": "inf"
       },
       "sortie": true
     },
@@ -675,19 +674,19 @@
     },
     {
       "entree": {
-        "$flottant": "nan"
+        "nonFinite": "nan"
       },
       "sortie": "nan"
     },
     {
       "entree": {
-        "$flottant": "inf"
+        "nonFinite": "inf"
       },
       "sortie": "inf"
     },
     {
       "entree": {
-        "$flottant": "-inf"
+        "nonFinite": "-inf"
       },
       "sortie": "-inf"
     },
@@ -871,19 +870,19 @@
     },
     {
       "entree": {
-        "$flottant": "nan"
+        "nonFinite": "nan"
       },
       "sortie": "nan"
     },
     {
       "entree": {
-        "$flottant": "inf"
+        "nonFinite": "inf"
       },
       "sortie": "inf"
     },
     {
       "entree": {
-        "$flottant": "-inf"
+        "nonFinite": "-inf"
       },
       "sortie": "-inf"
     },
@@ -1077,7 +1076,7 @@
       "entree": [
         0.2,
         {
-          "$flottant": "nan"
+          "nonFinite": "nan"
         }
       ],
       "sortie": 0.2
@@ -1085,29 +1084,29 @@
     {
       "entree": [
         {
-          "$flottant": "nan"
+          "nonFinite": "nan"
         },
         0.2
       ],
       "sortie": {
-        "$flottant": "nan"
+        "nonFinite": "nan"
       }
     },
     {
       "entree": [
         {
-          "$flottant": "inf"
+          "nonFinite": "inf"
         },
         5
       ],
       "sortie": {
-        "$flottant": "inf"
+        "nonFinite": "inf"
       }
     },
     {
       "entree": [
         {
-          "$flottant": "-inf"
+          "nonFinite": "-inf"
         },
         5
       ],
@@ -1139,7 +1138,7 @@
       "entree": [
         3,
         {
-          "$flottant": "nan"
+          "nonFinite": "nan"
         },
         4
       ],
@@ -1172,7 +1171,7 @@
       "entree": [
         0.2,
         {
-          "$flottant": "nan"
+          "nonFinite": "nan"
         }
       ],
       "sortie": 0.2
@@ -1180,18 +1179,18 @@
     {
       "entree": [
         {
-          "$flottant": "nan"
+          "nonFinite": "nan"
         },
         0.2
       ],
       "sortie": {
-        "$flottant": "nan"
+        "nonFinite": "nan"
       }
     },
     {
       "entree": [
         {
-          "$flottant": "inf"
+          "nonFinite": "inf"
         },
         5
       ],
@@ -1200,12 +1199,12 @@
     {
       "entree": [
         {
-          "$flottant": "-inf"
+          "nonFinite": "-inf"
         },
         5
       ],
       "sortie": {
-        "$flottant": "-inf"
+        "nonFinite": "-inf"
       }
     },
     {
@@ -1234,7 +1233,7 @@
       "entree": [
         3,
         {
-          "$flottant": "nan"
+          "nonFinite": "nan"
         },
         4
       ],

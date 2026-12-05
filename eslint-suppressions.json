@@ -387,16 +387,6 @@
       "count": 1
     }
   },
-  "apps/core/test/parite/capture.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
-  "apps/core/test/parite/capture.ts": {
-    "elpis/no-python-shim": {
-      "count": 10
-    }
-  },
   "apps/core/test/pont-mcp.test.ts": {
     "elpis/no-python-shim": {
       "count": 1
@@ -409,7 +399,7 @@
   },
   "apps/core/test/python.test.ts": {
     "elpis/no-python-shim": {
-      "count": 12
+      "count": 11
     }
   },
   "apps/core/test/relay/vecteurs.test.ts": {
@@ -757,12 +747,12 @@
   },
   "packages/common/test/dict.test.ts": {
     "elpis/no-python-shim": {
-      "count": 11
+      "count": 10
     }
   },
   "packages/common/test/json-lecture.test.ts": {
     "elpis/no-python-shim": {
-      "count": 16
+      "count": 15
     }
   },
   "packages/common/test/json.test.ts": {
@@ -787,7 +777,7 @@
   },
   "packages/common/test/python-texte.test.ts": {
     "elpis/no-python-shim": {
-      "count": 10
+      "count": 4
     }
   },
   "packages/common/test/python.test.ts": {

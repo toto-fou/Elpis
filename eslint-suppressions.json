@@ -966,22 +966,7 @@
   },
   "apps/toolhost/src/mcp/fs/code/autres.ts": {
     "elpis/no-python-shim": {
-      "count": 3
-    }
-  },
-  "apps/toolhost/src/mcp/fs/code/expr-py.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/toolhost/src/office/xlsx.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/toolhost/src/reponse-agent.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
+      "count": 2
     }
   },
   "apps/toolhost/src/socle.ts": {
@@ -1702,11 +1687,6 @@
       "count": 4
     }
   },
-  "packages/http/src/reponse-fichier.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "packages/http/src/reponses.ts": {
     "elpis/no-python-shim": {
       "count": 1
@@ -1819,7 +1799,7 @@
   },
   "packages/security/src/audit.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/security/src/index.ts": {

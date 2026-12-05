@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { Readable } from "node:stream";
 
 import { estErreurAgent } from "@elpis/sandbox";
-import { HttpError, reprFlottant } from "@elpis/common";
+import { floatLiteral, HttpError } from "@elpis/common";
 import { AgentError, agentHttp, parAgent } from "./files";
 import type { AgentClient, StatEntry } from "./files";
 import { premierEntete } from "@elpis/http";
@@ -87,7 +87,7 @@ export function dateHttp(t: number): string {
 
 /** ETag de `_reponse_agent` : md5 de mtime, taille et inode (un remplacement de même taille et même date change l'ETag). */
 export function etagAgent(taille: number, mtimeNs: string, ino: string): string {
-  const cle = `${reprFlottant(mtimeS(mtimeNs))}-${String(taille)}-${String(ino)}`;
+  const cle = `${floatLiteral(mtimeS(mtimeNs))}-${String(taille)}-${String(ino)}`;
   return `"${createHash("md5").update(cle, "utf8").digest("hex")}"`;
 }
 

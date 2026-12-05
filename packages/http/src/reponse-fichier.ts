@@ -5,7 +5,7 @@ import { open } from "node:fs/promises";
 import type { FileHandle } from "node:fs/promises";
 import { Readable } from "node:stream";
 
-import { reprFlottant } from "@elpis/common";
+import { floatLiteral } from "@elpis/common";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 const JOURS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -74,7 +74,7 @@ export function entetesStat(
   taille: bigint | number,
 ): { "content-length": string; "last-modified": string; etag: string } {
   const mtime = headerMtime(mtimeNs);
-  const base = `${reprFlottant(mtime)}-${String(taille)}`;
+  const base = `${floatLiteral(mtime)}-${String(taille)}`;
   return {
     "content-length": String(taille),
     "last-modified": formatdateGmt(mtime),

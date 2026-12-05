@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/charts.test.ts — route du graphique rejouée contre le Python (vecteurs), cache lu sans suivre les liens vu depuis la route. */
+/** apps/core/test/graphiques.test.ts — the chart route replayed from the recording, cache read without following links as seen from the route. */
 import {
   existsSync,
   mkdirSync,
@@ -13,7 +13,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { createUser } from "@elpis/auth";
-import { HttpError, pyJsonLoads } from "@elpis/common";
+import { HttpError } from "@elpis/common";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
@@ -24,9 +24,7 @@ import { upsertChat } from "../src/chat/stockage";
 import { creerFamilleGraphiques } from "../src/charts/routes";
 import { appTest } from "./aides";
 
-const V = pyJsonLoads(readFileSync(new URL("./vecteurs/graphiques.json", import.meta.url), "utf-8"), {
-  mode: "natif",
-}) as {
+const V = JSON.parse(readFileSync(new URL("./vecteurs/graphiques.json", import.meta.url), "utf-8")) as {
   comptes: string[];
   cache: Record<string, Record<string, string>>;
   chats: [string, string, unknown[], string | null][];
@@ -53,23 +51,7 @@ function ecrireCache(dossier: string, cache: Record<string, Record<string, strin
   }
 }
 
-/** Step of the recorded route answers whose chat stores `5` as its messages; the next step, a chat whose messages are text, answers 404 and so does this one. */
-const STEP_MESSAGES_NOT_A_LIST = 15;
-
-/** Step whose cache file holds a bare NaN: it does not parse, so it answers like an unreadable cache file (404 without a chat to fall back on) instead of a 500. */
-const STEP_CACHE_NAN = 14;
-
-/** A JSON text as `JSON.stringify` writes it (Python wrote `1.0`, `1e+16`, `-0.0` and kept integer-like keys in place), or the text itself when it is not JSON. */
-function asJson(text: string): string {
-  try {
-    return JSON.stringify(JSON.parse(text));
-  } catch (e) {
-    if (e instanceof SyntaxError) return text;
-    throw e;
-  }
-}
-
-describe.each(MOTEURS)("route du graphique rejouée contre le Python (%s)", (moteur) => {
+describe.each(MOTEURS)("the chart route replayed from the recording (%s)", (moteur) => {
   let t: BaseDeTest;
   let app: FastifyInstance;
   let cache: string;
@@ -95,7 +77,7 @@ describe.each(MOTEURS)("route du graphique rejouée contre le Python (%s)", (mot
     rmSync(cache, { recursive: true, force: true });
   });
 
-  it("mêmes statuts et mêmes corps, au texte près (vecteurs)", async () => {
+  it("same statuses and same bodies, to the character", async () => {
     for (const [i, [qui, chemin]] of V.etapes.entries()) {
       const uid = typeof qui === "string" ? V.ids[qui] : qui;
       const r = await app.inject({
@@ -103,16 +85,7 @@ describe.each(MOTEURS)("route du graphique rejouée contre le Python (%s)", (mot
         url: chemin,
         headers: uid === null || uid === undefined ? {} : { "x-uid": String(uid) },
       });
-      // messages-not-a-list: a stored chat whose messages are not a list answers 404 like one whose messages are text.
-      const attendu =
-        i === STEP_MESSAGES_NOT_A_LIST
-          ? V.reponses[STEP_MESSAGES_NOT_A_LIST + 1]
-          : i === STEP_CACHE_NAN
-            ? { statut: 404, corps: `{"detail":"chart 'aaaa00000000' not found"}` }
-            : V.reponses[i];
-      expect({ statut: r.statusCode, corps: asJson(r.body) }, `étape ${i} : ${chemin}`).toEqual(
-        attendu === undefined ? attendu : { ...attendu, corps: asJson(attendu.corps) },
-      );
+      expect({ statut: r.statusCode, corps: r.body }, `step ${i} : ${chemin}`).toEqual(V.reponses[i]);
     }
   });
 });

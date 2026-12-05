@@ -15,13 +15,16 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 
+import { stringifyExactInts } from "@elpis/common";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { lireCacheGraphique } from "../../src/charts/incrustation";
 import { ChartDataError } from "../../src/charts/moteur/errors";
 import { chartResource, chartsDir, pruneCharts, saveChartConfig } from "../../src/charts/moteur/cache";
-/* eslint-disable @typescript-eslint/no-explicit-any */
-import { decodeJson, V } from "./vecteurs-moteur";
+import { recording } from "./replay";
+import type { Row } from "./replay";
+
+const V = recording();
 
 let racine: string;
 
@@ -38,36 +41,25 @@ afterEach(() => {
 /** JSON text written again from its parsed value: `-0.0` and `5.0` are read as the numbers JSON gives. */
 const values = (text: string): string => JSON.stringify(JSON.parse(text));
 
-/** An option holding an integer beyond the double range (Python wrote it exactly): JSON reads it as Infinity and the engine refuses that chart now. */
-function beyondDoubles(text: string): boolean {
-  let found = false;
-  JSON.parse(text, (_k, v: unknown) => {
-    if (typeof v === "number" && !Number.isFinite(v)) found = true;
-    return v;
-  });
-  return found;
-}
+/** The recorded chart calls whose option is saved under a recorded id (Gantt charts are left out: their option depends on the time zone). */
+/** The option the engine drew for a recorded call. */
+const optionOf = (e: Row): unknown => (e.output as { option: unknown }).option;
 
-/** Une option dont on connaît l'identifiant écrit par `_save_chart_config`. */
-const exemples = (V.graphiques as any[]).filter(
-  (e) => typeof e.id === "string" && !String(e.args.type).toLowerCase().startsWith("gantt"),
-);
+const exemples = (V["graphiques"] as Row[]).filter((e) => typeof e.id === "string");
 
-describe("écriture du cache des graphiques", () => {
+describe("writing the chart cache", () => {
   it("the file holds the recorded option values as JSON text, named by an id of 12 hexadecimal digits", () => {
     expect(exemples.length).toBeGreaterThan(500);
-    const finite = exemples.filter((e) => !beyondDoubles(e.option));
-    expect(exemples.length - finite.length).toBe(1);
     const ids = new Set<string>();
-    for (const e of finite) {
-      const id = saveChartConfig(JSON.parse(e.option), "bob");
-      expect(id, e.nom).toMatch(/^[0-9a-f]{12}$/u);
-      expect(values(readFileSync(path.join(racine, "bob", `${id}.json`), "utf-8")), e.nom).toBe(
-        values(e.option),
+    for (const e of exemples) {
+      const id = saveChartConfig(optionOf(e), "bob");
+      expect(id, e.name).toMatch(/^[0-9a-f]{12}$/u);
+      expect(values(readFileSync(path.join(racine, "bob", `${id}.json`), "utf-8")), e.name).toBe(
+        values(stringifyExactInts(optionOf(e))),
       );
       ids.add(id);
     }
-    expect(ids.size).toBe(new Set(finite.map((e) => e.id)).size);
+    expect(ids.size).toBe(new Set(exemples.map((e) => e.id)).size);
   });
 
   it("id: the first 12 hexadecimal digits of the SHA-1 of the JSON text with sorted keys and spaced separators; the file keeps the keys in the order written", () => {
@@ -77,8 +69,8 @@ describe("écriture du cache des graphiques", () => {
     );
   });
 
-  it("id: each recorded option decoded as tool input (a float written with a point keeps it) gets its recorded id", () => {
-    for (const e of exemples) expect(saveChartConfig(decodeJson(e.option), "bob"), e.nom).toBe(e.id);
+  it("id: each recorded option gets its recorded id", () => {
+    for (const e of exemples) expect(saveChartConfig(optionOf(e), "bob"), e.name).toBe(e.id);
   });
 
   it("id: nested values, text beyond ASCII, numbers of each form and another key order give the ids of the recorded writer", () => {
@@ -110,19 +102,19 @@ describe("écriture du cache des graphiques", () => {
   });
 
   it("droits privés (0700 pour la base et le compte, 0600 pour le fichier) et relecture par le lecteur du core", () => {
-    const e = exemples[0];
-    const id = saveChartConfig(JSON.parse(e.option), "alice");
+    const e = exemples[0] as Row;
+    const id = saveChartConfig(optionOf(e), "alice");
     expect(statSync(racine).mode & 0o777).toBe(0o700);
     expect(statSync(path.join(racine, "alice")).mode & 0o777).toBe(0o700);
     expect(statSync(path.join(racine, "alice", `${id}.json`)).mode & 0o777).toBe(0o600);
     const written = readFileSync(path.join(racine, "alice", `${id}.json`), "utf-8");
-    expect(values(written)).toBe(values(e.option));
+    expect(values(written)).toBe(values(stringifyExactInts(optionOf(e))));
     expect(lireCacheGraphique("alice", id)?.toString("utf-8")).toBe(written);
     expect(chartResource("alice", id)).toBe(written);
   });
 
   it("un même contenu n'est pas réécrit", () => {
-    const option = JSON.parse(exemples[1].option) as unknown;
+    const option = optionOf(exemples[1] as Row);
     const id = saveChartConfig(option, "bob");
     const fichier = path.join(racine, "bob", `${id}.json`);
     utimesSync(fichier, 1_000, 1_000);

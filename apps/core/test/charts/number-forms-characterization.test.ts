@@ -4,12 +4,12 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { parseJsonLongInts } from "@elpis/common";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { nomSur, refsGraphiques } from "../../src/charts/incrustation";
 import { reinitialiserRefus, runChart, saveChartConfig } from "../../src/charts/moteur/index";
 import { resolveKind } from "../../src/charts/moteur/normalise";
-import { decodeJson } from "./vecteurs-moteur";
 
 /** JSON text with every character outside printable ASCII written as an escape, so the tables stay readable. */
 function ascii(v: unknown): string {
@@ -150,7 +150,7 @@ describe("labels and names written from numbers", () => {
       ["integer", 5],
       ["decimal", 5.5],
       ["small decimal", 0.00001],
-      ["float wrapper whole", decodeJson("5.0")],
+      ["whole number written 5.0", parseJsonLongInts("5.0")],
       ["long integer", 12345678901234567890n],
     ];
     const rows: [string, unknown][] = [];
@@ -197,8 +197,8 @@ describe("labels and names written from numbers", () => {
       series name decimal → ["s","y"]
       category small decimal → ["1e-05","z"]
       series name small decimal → ["s","y"]
-      category float wrapper whole → ["5","z"]
-      series name float wrapper whole → ["s","y"]
+      category whole number written 5.0 → ["5","z"]
+      series name whole number written 5.0 → ["s","y"]
       category long integer → ["12345678901234567890","z"]
       series name long integer → ["s","y"]
       data as JSON text with 5.0 and NaN → {"ok":true,"summary":"bar \\u{b7} x=y (2) \\u{b7} series: x","chart_type":"bar","fixes":["data sent as a JSON string: decoded"]}
@@ -275,7 +275,10 @@ describe("chart types, references, user names and repeated calls", () => {
     const rows: [string, unknown][] = [
       ["same call", again({ type: "bar", data: [] }, { type: "bar", data: [] })],
       ["keys reordered", again({ type: "bar", data: [], title: "t" }, { title: "t", data: [], type: "bar" })],
-      ["5 then 5.0", again({ type: "bar", data: [], n: 5 }, { type: "bar", data: [], n: decodeJson("5.0") })],
+      [
+        "5 then 5.0 read from JSON text",
+        again({ type: "bar", data: [], n: 5 }, { type: "bar", data: [], n: parseJsonLongInts("5.0") }),
+      ],
       [
         "long integer twice",
         again({ type: "bar", data: [], n: 2n ** 70n }, { type: "bar", data: [], n: 2n ** 70n }),
@@ -293,7 +296,7 @@ describe("chart types, references, user names and repeated calls", () => {
     expect(table(rows)).toMatchInlineSnapshot(`
       "same call → 2
       keys reordered → 2
-      5 then 5.0 → null
+      5 then 5.0 read from JSON text → 2
       long integer twice → 2
       other session → null"
     `);

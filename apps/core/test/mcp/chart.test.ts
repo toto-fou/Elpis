@@ -14,7 +14,6 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { FlottantPy, pyJsonLoads } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { ouvrirEnMemoire, ServeurOutils } from "@elpis/mcp-tools";
 import type { ConnexionEnMemoire, ContexteAppel, JetonAcces } from "@elpis/mcp-tools";
@@ -151,7 +150,7 @@ describe("_finish", () => {
     });
     expect(Object.keys(r)).toEqual(["ok", "ref", "chart_id", "summary", "chart_type"]);
     expect(fichiers("alice")).toEqual(["44c792ed8005.json"]);
-    const option = pyJsonLoads(
+    const option = JSON.parse(
       readFileSync(join(racine, "cache", "alice", "44c792ed8005.json"), "utf8"),
     ) as Dict;
     expect((option["title"] as Dict)["text"]).toBe("T");
@@ -198,7 +197,7 @@ describe("_finish", () => {
       "table",
       {
         data: [
-          { m: "a", v: new FlottantPy(Infinity) },
+          { m: "a", v: Infinity },
           { m: "b", v: 2 },
         ],
       },

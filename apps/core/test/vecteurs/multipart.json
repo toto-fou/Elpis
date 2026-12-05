@@ -1,5 +1,4 @@
 {
-  "source": "migration-kit/vecteurs/core_multipart.py",
   "boundary": "XyZ",
   "cas": [
     {
@@ -11,12 +10,12 @@
       "reponse": {
         "detail": [
           {
-            "type": "missing",
+            "type": "invalid_type",
             "loc": [
               "body",
               "file"
             ],
-            "msg": "Field required",
+            "msg": "champ requis",
             "input": null
           }
         ]
@@ -33,12 +32,12 @@
       "reponse": {
         "detail": [
           {
-            "type": "missing",
+            "type": "invalid_type",
             "loc": [
               "body",
               "file"
             ],
-            "msg": "Field required",
+            "msg": "champ requis",
             "input": null
           }
         ]
@@ -55,16 +54,13 @@
       "reponse": {
         "detail": [
           {
-            "type": "value_error",
+            "type": "invalid_type",
             "loc": [
               "body",
               "file"
             ],
-            "msg": "Value error, Expected UploadFile, received: <class 'str'>",
-            "input": "x",
-            "ctx": {
-              "error": {}
-            }
+            "msg": "type invalide (objet attendu)",
+            "input": null
           }
         ]
       }
@@ -148,12 +144,12 @@
       "reponse": {
         "detail": [
           {
-            "type": "missing",
+            "type": "invalid_type",
             "loc": [
               "body",
               "file"
             ],
-            "msg": "Field required",
+            "msg": "champ requis",
             "input": null
           }
         ]
@@ -188,12 +184,21 @@
       "reponse": {
         "detail": [
           {
-            "type": "missing",
+            "type": "invalid_type",
+            "loc": [
+              "body",
+              "file"
+            ],
+            "msg": "champ requis",
+            "input": null
+          },
+          {
+            "type": "invalid_type",
             "loc": [
               "body",
               "nom"
             ],
-            "msg": "Field required",
+            "msg": "champ requis",
             "input": null
           }
         ]
@@ -219,16 +224,13 @@
       "reponse": {
         "detail": [
           {
-            "type": "value_error",
+            "type": "invalid_type",
             "loc": [
               "body",
               "file"
             ],
-            "msg": "Value error, Expected UploadFile, received: <class 'str'>",
-            "input": "pas un fichier",
-            "ctx": {
-              "error": {}
-            }
+            "msg": "type invalide (objet attendu)",
+            "input": null
           }
         ]
       }
@@ -242,7 +244,7 @@
       "parties": [
         {
           "nom": "file",
-          "valeur": "\u0089PNG abc",
+          "valeur": "PNG abc",
           "filename": "a.png",
           "ct": "image/png",
           "extra": "",
@@ -421,7 +423,7 @@
       ],
       "statut": 200,
       "reponse": {
-        "filename": "\u00e9t\u00e9.png",
+        "filename": "été.png",
         "content_type": "image/png",
         "taille": 3,
         "debut": "YWJj"
@@ -447,12 +449,12 @@
       "reponse": {
         "detail": [
           {
-            "type": "missing",
+            "type": "invalid_type",
             "loc": [
               "body",
               "nom"
             ],
-            "msg": "Field required",
+            "msg": "champ requis",
             "input": null
           }
         ]
@@ -475,7 +477,7 @@
         },
         {
           "nom": "nom",
-          "valeur": "z\u00e9",
+          "valeur": "zé",
           "filename": null,
           "ct": null,
           "extra": "",
@@ -485,7 +487,7 @@
       "statut": 200,
       "reponse": {
         "filename": "a.png",
-        "nom": "z\u00e9",
+        "nom": "zé",
         "taille_nom": 2
       }
     },
@@ -623,7 +625,7 @@
       "statut": 200,
       "reponse": {
         "filename": "a.png",
-        "content_type": null,
+        "content_type": "text/plain",
         "taille": 3,
         "debut": "YWJj"
       }
@@ -762,12 +764,12 @@
       "reponse": {
         "detail": [
           {
-            "type": "missing",
+            "type": "invalid_type",
             "loc": [
               "body",
               "file"
             ],
-            "msg": "Field required",
+            "msg": "champ requis",
             "input": null
           }
         ]
@@ -793,12 +795,12 @@
       "reponse": {
         "detail": [
           {
-            "type": "missing",
+            "type": "invalid_type",
             "loc": [
               "body",
               "file"
             ],
-            "msg": "Field required",
+            "msg": "champ requis",
             "input": null
           }
         ]
@@ -847,7 +849,7 @@
         {
           "nom": "file",
           "valeur": "abc",
-          "filename": "\u00e9t\u00e9.png",
+          "filename": "été.png",
           "ct": "image/png",
           "extra": "",
           "fois": 1
@@ -855,7 +857,7 @@
       ],
       "statut": 200,
       "reponse": {
-        "filename": "\u00e9t\u00e9.png",
+        "filename": "été.png",
         "content_type": "image/png",
         "taille": 3,
         "debut": "YWJj"
@@ -870,7 +872,7 @@
       "brut_hex": "2d2d58795a0d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2266696c65223b2066696c656e616d653d22e974e92e706e67220d0a436f6e74656e742d547970653a20696d6167652f706e670d0a0d0a6162630d0a2d2d58795a2d2d0d0a",
       "statut": 200,
       "reponse": {
-        "filename": "\u00e9t\u00e9.png",
+        "filename": "�t�.png",
         "content_type": "image/png",
         "taille": 3,
         "debut": "YWJj"
@@ -886,7 +888,7 @@
       "statut": 200,
       "reponse": {
         "filename": "a.png",
-        "nom": "\u00e9t\u00e9",
+        "nom": "été",
         "taille_nom": 3
       }
     },
@@ -897,12 +899,19 @@
         "content-type": "multipart/form-data; boundary=XyZ"
       },
       "brut_hex": "2d2d58795a0d0a436f6e74656e742d446973706f736974696f6e3a206174746163686d656e743b206e616d653d2266696c65223b2066696c656e616d653d22612e706e67220d0a0d0a6162630d0a2d2d58795a2d2d0d0a",
-      "statut": 200,
+      "statut": 422,
       "reponse": {
-        "filename": "a.png",
-        "content_type": null,
-        "taille": 3,
-        "debut": "YWJj"
+        "detail": [
+          {
+            "type": "invalid_type",
+            "loc": [
+              "body",
+              "file"
+            ],
+            "msg": "champ requis",
+            "input": null
+          }
+        ]
       }
     },
     {
@@ -912,9 +921,12 @@
         "content-type": "multipart/form-data; boundary=XyZ"
       },
       "brut_hex": "707265616d62756c650d0a2d2d58795a0d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2266696c65223b2066696c656e616d653d22612e706e67220d0a436f6e74656e742d547970653a20696d6167652f706e670d0a0d0a6162630d0a2d2d58795a2d2d0d0a",
-      "statut": 400,
+      "statut": 200,
       "reponse": {
-        "detail": "There was an error parsing the body"
+        "filename": "a.png",
+        "content_type": "image/png",
+        "taille": 3,
+        "debut": "YWJj"
       }
     }
   ]

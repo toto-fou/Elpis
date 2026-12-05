@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/cli/launcher-config-schema.ts — the keys of config.json the launcher reads before the app starts (listen address, HTTPS, local database, remote backup), read without loading the app configuration: a section or key of another form fails the read, and the question takes its fallback answer. */
+import { journalDe } from "@elpis/common";
 import { z } from "zod";
 
 const text = z.string({ error: "expected text" }).nullish();
@@ -58,16 +59,30 @@ export function textOrDefault(v: unknown, fallback: string): string {
 const TRUE_WORDS = new Set(["1", "true", "yes", "oui", "o", "on"]);
 const FALSE_WORDS = new Set(["0", "false", "no", "non", "n", "off"]);
 
-/** A switch that opens something (remote backup): a boolean, 0 or 1, or a boolean word; anything else is off. */
-export function isSwitchOn(v: unknown): boolean {
-  if (typeof v === "boolean") return v;
-  if (v === 1) return true;
-  if (typeof v !== "string") return false;
+/** The boolean word `v` spells (trimmed, any case), or `undefined`. */
+function booleanWord(v: unknown): boolean | undefined {
+  if (typeof v !== "string") return undefined;
   const word = v.trim().toLowerCase();
-  return TRUE_WORDS.has(word) && !FALSE_WORDS.has(word);
+  return TRUE_WORDS.has(word) ? true : FALSE_WORDS.has(word) ? false : undefined;
 }
 
-/** A switch that closes something (HTTPS: the app is then reached through its proxy): off only when absent, `null`, `false` or 0; any other form counts as on. */
-export function isSwitchSet(v: unknown): boolean {
-  return v !== undefined && v !== null && v !== false && v !== 0;
+/** Warns that the switch `key` is written in a form the console never writes, naming the key and the side it reads as, never the value. */
+function warnOddSwitch(key: string, on: boolean): void {
+  journalDe("launcher").warn(`config.json › ${key}: unexpected form, read as ${on ? "on" : "off"}`);
+}
+
+/** A switch that opens something (remote backup): a boolean, 0 or 1, or a boolean word; anything else is off, with a warning naming `key`. */
+export function isSwitchOn(v: unknown, key: string): boolean {
+  if (typeof v === "boolean") return v;
+  if (v === undefined || v === null || v === 0 || v === 1) return v === 1;
+  const word = booleanWord(v);
+  if (word === undefined) warnOddSwitch(key, false);
+  return word === true;
+}
+
+/** A switch that closes something (HTTPS: the app is then reached through its proxy): off only when absent, `null`, `false` or 0; any other form counts as on, with a warning naming `key` unless it is `true`, 1 or a true word. */
+export function isSwitchSet(v: unknown, key: string): boolean {
+  if (v === undefined || v === null || v === false || v === 0) return false;
+  if (v !== true && v !== 1 && booleanWord(v) !== true) warnOddSwitch(key, true);
+  return true;
 }

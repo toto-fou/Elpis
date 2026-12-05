@@ -21,7 +21,7 @@ import { lireCacheGraphique } from "../../src/charts/incrustation";
 import { ChartDataError } from "../../src/charts/moteur/errors";
 import { chartResource, chartsDir, pruneCharts, saveChartConfig } from "../../src/charts/moteur/cache";
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { V } from "./vecteurs-moteur";
+import { decodeJson, V } from "./vecteurs-moteur";
 
 let racine: string;
 
@@ -54,7 +54,6 @@ const exemples = (V.graphiques as any[]).filter(
 );
 
 describe("écriture du cache des graphiques", () => {
-  // The id is the SHA-1 of the JSON text written, no longer of Python's sorted spelling: the recorded ids are not compared (the cache is rebuilt).
   it("the file holds the recorded option values as JSON text, named by an id of 12 hexadecimal digits", () => {
     expect(exemples.length).toBeGreaterThan(500);
     const finite = exemples.filter((e) => !beyondDoubles(e.option));
@@ -71,11 +70,43 @@ describe("écriture du cache des graphiques", () => {
     expect(ids.size).toBe(new Set(finite.map((e) => e.id)).size);
   });
 
-  it("id: the first 12 hexadecimal digits of the SHA-1 of the UTF-8 JSON text, keys in the order written", () => {
-    expect(saveChartConfig({ b: [1.5, "é"], a: 1 }, "bob")).toBe("966a5e860097");
-    expect(readFileSync(path.join(racine, "bob", "966a5e860097.json"), "utf-8")).toBe(
+  it("id: the first 12 hexadecimal digits of the SHA-1 of the JSON text with sorted keys and spaced separators; the file keeps the keys in the order written", () => {
+    expect(saveChartConfig({ b: [1.5, "é"], a: 1 }, "bob")).toBe("752bb436b680");
+    expect(readFileSync(path.join(racine, "bob", "752bb436b680.json"), "utf-8")).toBe(
       '{"b":[1.5,"é"],"a":1}',
     );
+  });
+
+  it("id: each recorded option decoded as tool input (a float written with a point keeps it) gets its recorded id", () => {
+    for (const e of exemples) expect(saveChartConfig(decodeJson(e.option), "bob"), e.nom).toBe(e.id);
+  });
+
+  it("id: nested values, text beyond ASCII, numbers of each form and another key order give the ids of the recorded writer", () => {
+    const rows: [string, unknown, string][] = [
+      ["key order", { a: 1, b: [1.5, "é"] }, "752bb436b680"],
+      [
+        "nested",
+        {
+          series: [{ type: "bar", data: [1, 2.5, null], itemStyle: { borderRadius: [4, 4, 0, 0] } }],
+          xAxis: { data: ["a", "b"] },
+        },
+        "4b25d1efaecc",
+      ],
+      [
+        "unicode",
+        { title: { text: "Ventes — été 2024 \u{1F4C8}", sub: "\u00e9\u4e2d\u0000\u2028" } },
+        "d923a5097173",
+      ],
+      [
+        "numbers",
+        {
+          v: [0, -0, 1e-7, 1e21, 123456789012345680000, 0.1, -2.5e-5, 1e16, 12345.678],
+          big: 12345678901234567890n,
+        },
+        "d202077b9e57",
+      ],
+    ];
+    for (const [label, cfg, id] of rows) expect(saveChartConfig(cfg, "bob"), label).toBe(id);
   });
 
   it("droits privés (0700 pour la base et le compte, 0600 pour le fichier) et relecture par le lecteur du core", () => {

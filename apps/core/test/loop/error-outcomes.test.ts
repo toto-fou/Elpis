@@ -45,9 +45,9 @@ describe("the JSON read errors the loop treats as expected", () => {
     expect(isJsonReadError(new TypeError("x"))).toBe(false);
   });
 
-  // Changed: JSON.parse reads an integer of more than 4300 digits as Infinity (Python's integer limit kept the text).
-  it("a GLM argument value that is such an integer reads as a number", () => {
+  // Changed: an integer of more than 4300 digits is a number that keeps its digits (Python's integer limit kept the text).
+  it("a GLM argument value that is such an integer reads as a number written with its digits", () => {
     const bloc = `lire <arg_key>n</arg_key><arg_value>${digits}</arg_value>`;
-    expect(parseGlmToolBlock(bloc)).toEqual(["lire", { n: Infinity }]);
+    expect(JSON.stringify(parseGlmToolBlock(bloc))).toBe(`["lire",{"n":${digits}}]`);
   });
 });

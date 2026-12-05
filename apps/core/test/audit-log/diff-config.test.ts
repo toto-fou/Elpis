@@ -50,6 +50,18 @@ describe("diffConfig", () => {
     expect(JSON.stringify(d)).not.toContain(longue);
   });
 
+  it("a long value is summarized by the length and SHA-256 of its JSON text with sorted keys and spaced separators", () => {
+    const entries = [
+      { label: "é".repeat(140), values: [1, 2.5, null, -0.000015], meta: { on: true, "2024": "x" } },
+    ];
+    const list = Array.from({ length: 70 }, (_, i) => i % 10);
+    expect(diffConfig({}, { entries, list, text: "y".repeat(300) }).changes).toEqual([
+      { path: "entries", before: null, after: { len: 226, sha256: "d813fcd1774f" } },
+      { path: "list", before: null, after: { len: 210, sha256: "b4cd131601c4" } },
+      { path: "text", before: null, after: { len: 302, sha256: "860568b4a591" } },
+    ]);
+  });
+
   it("retire le mot de passe d'une URL", () => {
     const d = diffConfig({ u: "http://a" }, { u: "http://admin:Secret-Url@hote:5432/db" });
     expect(JSON.stringify(d)).not.toContain("Secret-Url");

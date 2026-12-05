@@ -298,20 +298,14 @@ function indentDe(s: string): string {
   return s.slice(0, s.length - s.replace(/^[ \t]+/u, "").length);
 }
 
-/** `_flexible_block_matches` : blocs alignés sur les lignes, tolérant blancs de fin et décalage d'indentation uniforme. */
+/** `_flexible_block_matches`: blocks aligned on the lines (ended by `\r\n`, `\r` or `\n`), tolerating trailing blanks and a uniform indentation shift; a block stops before the line end of its last line unless `cible` ends with one. */
 export function blocsSouples(texte: string, cible: string): [number, number, string, string][] {
-  let tl = cible.split("\n");
+  const tl = textLines(cible);
   if (!tl.some((l) => l.trim())) return [];
-  const finNl = cible.endsWith("\n");
-  if (finNl) tl = tl.slice(0, -1);
-  const debuts: number[] = [];
-  const corps: string[] = [];
-  let pos = 0;
-  for (const l of texte.split("\n")) {
-    debuts.push(pos);
-    corps.push(l);
-    pos += l.length + 1;
-  }
+  const finNl = /[\r\n]$/u.test(cible);
+  const debuts = lineStarts(texte);
+  const corps = textLines(texte);
+  if (corps.length < debuts.length) corps.push("");
   const [n, nt] = [corps.length, tl.length];
   if (nt === 0 || nt > n) return [];
   const sortie: [number, number, string, string][] = [];
@@ -349,7 +343,7 @@ export function blocsSouples(texte: string, cible: string): [number, number, str
     if (ok) {
       const derniere = i + nt - 1;
       const fin = finNl
-        ? Math.min((debuts[derniere] as number) + (corps[derniere] as string).length + 1, texte.length)
+        ? (debuts[derniere + 1] ?? texte.length)
         : (debuts[derniere] as number) + (corps[derniere] as string).length;
       sortie.push([debuts[i] as number, fin, op ?? "", prefixe]);
       i += nt;

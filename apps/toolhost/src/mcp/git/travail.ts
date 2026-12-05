@@ -552,7 +552,7 @@ function issuePr(r: IssuePr, br: string, pousses: number, base: string, draft: b
         draft,
         already_open: r["already_open"] ?? false,
         base,
-        message: `PR opened: ${shown("pr_url", "unknown")} (draft=${draft ? "True" : "False"}). Hand this URL to a human for review/merge.`,
+        message: `PR opened: ${shown("pr_url", "unknown")} (draft=${String(draft)}). Hand this URL to a human for review/merge.`,
       });
     default:
       return errGit(

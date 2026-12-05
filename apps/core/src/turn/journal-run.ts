@@ -19,7 +19,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 
-import { bestEffort, estDict, isErrno, warnThrottled } from "@elpis/common";
+import { bestEffort, estDict, isErrno, isFolderNameAlnum, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { configFile } from "@elpis/config";
 
@@ -187,10 +187,10 @@ function chatDir(userId: number, chatId: string): string {
   return join(runDir(), `u${Math.trunc(userId)}-${h}`);
 }
 
-/** Run id: Unicode letters and digits only, 32 at most; a value that is not text gives none. */
+/** Run id: letters and digits of Unicode 15.1 only (it names the folder of existing runs), 32 at most; a value that is not text gives none. */
 export function safeRunId(runId: unknown): string {
   return Array.from(textOf(runId))
-    .filter((c) => /^[\p{L}\p{N}]$/u.test(c))
+    .filter((c) => isFolderNameAlnum(c))
     .slice(0, 32)
     .join("");
 }

@@ -724,7 +724,7 @@ describe.skipIf(!PYTHON || !LAN)("réseau par le relais authentifiant", () => {
         already_open: false,
         base: "main",
         message:
-          "PR opened: http://forge/o/r/pulls/1 (draft=True). Hand this URL to a human for review/merge.",
+          "PR opened: http://forge/o/r/pulls/1 (draft=true). Hand this URL to a human for review/merge.",
       });
       expect(f.prs).toHaveLength(1);
       const [compte, demande] = f.prs[0] as [Dict, Dict];

@@ -76,12 +76,28 @@ export function catsOf(raw: unknown): string[] {
   return cats;
 }
 
-/** Serveurs MCP lus en fermant (ids non vides, bornés, sans doublon). */
-export function mcpIdsOf(raw: unknown): string[] {
+/** An item of `mcp_server_ids`: the id (trimmed text of 1 to 64 characters, or a whole number as its digits: a server row may hold its id as a number), `null` for an item that names no server (blank or longer text, `null`), `undefined` for an item of another form, which does not read. */
+export function serverIdOf(v: unknown): string | null | undefined {
+  if (v === null) return null;
+  if (typeof v === "number") return Number.isSafeInteger(v) ? String(v) : undefined;
+  if (typeof v !== "string") return undefined;
+  const id = v.trim();
+  return id !== "" && id.length <= 64 ? id : null;
+}
+
+/** MCP servers of a stored agent read item by item (no duplicate), and whether an item did not read: it is skipped, with one warning naming the agent and never the value. */
+export function mcpIdsOf(raw: unknown, agent: string): { ids: string[]; unread: boolean } {
   const ids: string[] = [];
+  let unread = 0;
   for (const s of Array.isArray(raw) ? raw.slice(0, CUSTOM_MCP_MAX) : []) {
-    const sid = typeof s === "string" ? s.trim() : "";
-    if (sid && sid.length <= 64 && !ids.includes(sid)) ids.push(sid);
+    const sid = serverIdOf(s);
+    if (sid === undefined) unread += 1;
+    else if (sid !== null && !ids.includes(sid)) ids.push(sid);
   }
-  return ids;
+  if (unread > 0)
+    warnThrottled(
+      "[task_tool] custom agent MCP server ids skipped",
+      new Error(`agent '${agent}': ${unread} item(s) of mcp_server_ids do not read`),
+    );
+  return { ids, unread: unread > 0 };
 }

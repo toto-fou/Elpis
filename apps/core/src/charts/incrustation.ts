@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { getUsernameById } from "@elpis/auth";
-import { clesOrdonnees, estDict, isErrno, poserCle, warnThrottled } from "@elpis/common";
+import { clesOrdonnees, estDict, isErrno, isFolderNameAlnum, poserCle, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import { supprimerEntreeSous } from "@elpis/security";
@@ -60,9 +60,9 @@ function filtrer(texte: string, garder: (c: string) => boolean): string {
   return Array.from(texte).filter(garder).join("");
 }
 
-/** `_safe_username` : lettres, chiffres, `-` et `_`, sinon « guest ». */
+/** `_safe_username`: letters and digits of Unicode 15.1 (the account's cache folder of existing charts does not move), `-` and `_`, else "guest". */
 export function nomSur(nom: string): string {
-  return filtrer(nom || "", (c) => LETTER_OR_DIGIT.test(c) || c === "-" || c === "_") || "guest";
+  return filtrer(nom || "", (c) => isFolderNameAlnum(c) || c === "-" || c === "_") || "guest";
 }
 
 /** `_safe_chart_id` : lettres et chiffres seulement, aucun moyen de sortir du dossier (le cache n'est lu que pour un identifiant hexadécimal). */

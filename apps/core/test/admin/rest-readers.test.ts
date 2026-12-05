@@ -4,13 +4,20 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
+import { targetAllowed } from "@elpis/bureau";
 import { brancherJournal } from "@elpis/common";
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
+import {
+  getDesktopTargets,
+  invalidateConfigCache,
+  reloadDesktopConfigFromDisk,
+  surchargerConfig,
+} from "@elpis/config";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { definirAccesBureau } from "../../src/admin/comptes";
 import { lireEvenementsRecents } from "../../src/admin/journaux";
 import { saved } from "../../src/admin/routes-base";
+import { installerCrochetJournal } from "../../src/journal";
 import { peutEtreJson } from "../../src/admin/trafic-llm";
 
 let dir: string;
@@ -419,7 +426,7 @@ const JSON_ROWS: [unknown, unknown][] = [
   ["1e999", Infinity],
 ];
 
-/** Desktop machine as stored → [names the change reports, the machine as written back] when `zed` is added to machine "a". */
+/** Desktop machine as stored → [names the change reports, the machine as written back] when `zed` is added to machine "a"; the machine is read as the desktop reader reads it (access trimmed and lowercased, null or blank "all", any other form "list"; name and users trimmed of white space). */
 const DESKTOP_ROWS: [unknown, unknown][] = [
   [
     { name: "a", access: "list", allowed_users: ["bob"] },
@@ -427,8 +434,19 @@ const DESKTOP_ROWS: [unknown, unknown][] = [
   ],
   [
     { name: "a", access: "list", allowed_users: ["bob", " ", 5, null, "carol"] },
-    // Retired: a list that holds a non-text item is left as stored (warned) instead of rewritten with the items spelled as Python text.
-    { changed: [], written: { name: "a", access: "list", allowed_users: ["bob", " ", 5, null, "carol"] } },
+    // The users are rewritten (blanks left out); an item that is not text names nobody for the reader and is kept as stored, after them (warned), instead of spelled as Python text.
+    {
+      changed: ["a"],
+      written: { name: "a", access: "list", allowed_users: ["bob", "carol", "zed", 5, null] },
+    },
+  ],
+  [
+    { name: "a", access: "list", allowed_users: [" bob ", "Bob"] },
+    { changed: ["a"], written: { name: "a", access: "list", allowed_users: ["Bob", "bob", "zed"] } },
+  ],
+  [
+    { name: "a", access: "list", allowed_users: " " },
+    { changed: ["a"], written: { name: "a", access: "list", allowed_users: ["zed"] } },
   ],
   [
     { name: "a", access: "list" },
@@ -445,7 +463,7 @@ const DESKTOP_ROWS: [unknown, unknown][] = [
   ],
   [
     { name: "a", access: "LIST", allowed_users: [] },
-    { changed: [], written: { name: "a", access: "LIST", allowed_users: [] } },
+    { changed: ["a"], written: { name: "a", access: "LIST", allowed_users: ["zed"] } },
   ],
   [
     { name: "a", access: "all", allowed_users: [] },
@@ -453,7 +471,7 @@ const DESKTOP_ROWS: [unknown, unknown][] = [
   ],
   [
     { name: "a", access: 5, allowed_users: [] },
-    { changed: [], written: { name: "a", access: 5, allowed_users: [] } },
+    { changed: ["a"], written: { name: "a", access: 5, allowed_users: ["zed"] } },
   ],
   [
     { name: "a", access: null, allowed_users: [] },
@@ -465,7 +483,7 @@ const DESKTOP_ROWS: [unknown, unknown][] = [
   ],
   [
     { name: "a", access: "x", allowed_users: [] },
-    { changed: [], written: { name: "a", access: "x", allowed_users: [] } },
+    { changed: ["a"], written: { name: "a", access: "x", allowed_users: ["zed"] } },
   ],
   [
     { name: 5, access: "list", allowed_users: [] },
@@ -477,7 +495,7 @@ const DESKTOP_ROWS: [unknown, unknown][] = [
   ],
   [
     { name: "a ", access: "list", allowed_users: [] },
-    { changed: [], written: { name: "a ", access: "list", allowed_users: [] } },
+    { changed: ["a "], written: { name: "a ", access: "list", allowed_users: ["zed"] } },
   ],
   ["x", { changed: [], written: "x" }],
   [null, { changed: [], written: null }],
@@ -491,7 +509,8 @@ const DESKTOP_SHAPES: [unknown, unknown][] = [
   [{ targets: null }, []],
   [{ targets: "x" }, []],
   [{ targets: {} }, []],
-  [{ targets: { name: "a", access: "list" } }, []],
+  // One machine written alone is a list of one for the reader.
+  [{ targets: { name: "a", access: "list" } }, ["a"]],
 ];
 
 const FILTERS: [string, Record<string, unknown>][] = [
@@ -566,6 +585,109 @@ describe("desktop machines of an account", () => {
       shown.push({ changed, written: file.desktop.targets[0] });
     }
     expect(shown).toEqual(DESKTOP_ROWS.map(([, e]) => e));
+  });
+
+  it("a user removed from the machines is removed whatever else the list holds; the items that do not read stay, warned with the machine's name", async () => {
+    const lines: string[] = [];
+    installerCrochetJournal((_level, message) => void lines.push(message));
+    try {
+      store({
+        desktop: {
+          targets: [
+            { name: "pc", agent_url: "http://x", access: "list", allowed_users: ["bob", null] },
+            {
+              name: "srv",
+              agent_url: "http://y",
+              access: "list",
+              allowed_users: [{ u: "bob" }, "bob", "eve"],
+            },
+          ],
+        },
+      });
+      expect(await outcome(() => definirAccesBureau("bob", new Set()))).toEqual(["pc", "srv"]);
+    } finally {
+      installerCrochetJournal(null);
+    }
+    const file = JSON.parse(readFileSync(path.join(dir, "config.json"), "utf-8")) as {
+      desktop: { targets: { allowed_users: unknown }[] };
+    };
+    expect(file.desktop.targets.map((t) => t.allowed_users)).toEqual([[null], ["eve", { u: "bob" }]]);
+    const warned = lines.filter((l) => l.includes("allowed_users")).join("\n");
+    expect(warned).toContain('"pc"');
+    expect(warned).toContain('"srv"');
+    expect(warned).not.toContain("bob");
+  });
+
+  it("a removal follows the desktop reader: every entry it reads as the user goes from every machine it reads as a list", async () => {
+    const machine = (name: string, access: unknown, users: unknown[]): unknown => ({
+      name,
+      agent_url: "http://x",
+      access,
+      allowed_users: users,
+    });
+    store({
+      desktop: {
+        targets: [
+          machine("m0", "list", [" bob "]),
+          machine("m1", "LIST", ["bob", "eve"]),
+          machine("m2", " List ", ["bob\t", "Bob"]),
+          machine("m3", 5, ["bob", 7]),
+          machine("m4", "x", ["\u00a0bob\u2003"]),
+          machine("m5", "ALL", ["bob"]),
+          machine("m6", null, ["bob"]),
+          machine("m7", " ", ["bob"]),
+        ],
+      },
+    });
+    const read = (): unknown[] => {
+      reloadDesktopConfigFromDisk(true);
+      return getDesktopTargets(false).map((t) => [t.name, t.access, t.allowed_users]);
+    };
+    // The reader: access trimmed and lowercased, null or blank "all", any other form "list"; users trimmed of white space, case kept, an item that is not text left out.
+    expect(read()).toEqual([
+      ["m0", "list", ["bob"]],
+      ["m1", "list", ["bob", "eve"]],
+      ["m2", "list", ["Bob", "bob"]],
+      ["m3", "list", ["bob"]],
+      ["m4", "list", ["bob"]],
+      ["m5", "all", ["bob"]],
+      ["m6", "all", ["bob"]],
+      ["m7", "all", ["bob"]],
+    ]);
+    const lines: string[] = [];
+    installerCrochetJournal((_level, message) => void lines.push(message));
+    try {
+      expect(await outcome(() => definirAccesBureau("bob", new Set()))).toEqual([
+        "m0",
+        "m1",
+        "m2",
+        "m3",
+        "m4",
+      ]);
+    } finally {
+      installerCrochetJournal(null);
+    }
+    expect(read()).toEqual([
+      ["m0", "list", []],
+      ["m1", "list", ["eve"]],
+      ["m2", "list", ["Bob"]],
+      ["m3", "list", []],
+      ["m4", "list", []],
+      ["m5", "all", ["bob"]],
+      ["m6", "all", ["bob"]],
+      ["m7", "all", ["bob"]],
+    ]);
+    const targets = getDesktopTargets(false);
+    for (const t of targets) expect(await targetAllowed(t, "bob", false), t.name).toBe(t.access === "all");
+    // The access check matches a name exactly: "Bob" is another account and keeps its entry.
+    expect(await targetAllowed(targets[2], "Bob", false)).toBe(true);
+    const file = JSON.parse(readFileSync(path.join(dir, "config.json"), "utf-8")) as {
+      desktop: { targets: { allowed_users: unknown }[] };
+    };
+    expect(file.desktop.targets[3]?.allowed_users).toEqual([7]);
+    const warned = lines.filter((l) => l.includes("allowed_users")).join("\n");
+    expect(warned).toContain('"m3"');
+    expect(warned).not.toContain("7");
   });
 
   it("each shape of the desktop section", async () => {

@@ -232,6 +232,31 @@ describe("edits count the lines of a file ended by \\r\\n, \\r or \\n", () => {
     ]);
   });
 
+  it("a whitespace-tolerant str_replace finds its block in a file whose lines end with \\r alone", async () => {
+    const text = "def f():\r    return 1\r\rx = 2\r";
+    expect(blocsSouples(text, "def f():  \n    return 1\n")).toEqual([[0, 22, "", ""]]);
+    const edit = one({
+      action: "str_replace",
+      old_str: "def f():  \n    return 1\n",
+      new_str: "def g():\n    return 2\n",
+    });
+    expect(await appliquerEdition(text, edit, fil)).toEqual([
+      "def g():\n    return 2\n\rx = 2\r",
+      {
+        action: "str_replace",
+        replacements: 1,
+        matched: "trailing_ws",
+        note: "Non-literal match: old_str differed by trailing whitespace. Check the diff.",
+      },
+    ]);
+  });
+
+  it("a whitespace-tolerant block that does not end with a line end stops before the line end of its last line", async () => {
+    const edit = one({ action: "str_replace", old_str: "a  \nb", new_str: "X\nY" });
+    expect((await appliquerEdition("a\r\nb\r\nc\r\n", edit, fil))[0]).toBe("X\nY\r\nc\r\n");
+    expect(blocsSouples("a\r\nb\r\nc\r\n", "a  \nb\n")).toEqual([[0, 6, "", ""]]);
+  });
+
   it("the occurrences of an ambiguous old_str carry their line numbers", async () => {
     const edit = one({ action: "str_replace", old_str: "x", new_str: "y", count: 1 });
     const refusal = await appliquerEdition("x\rx\r\nx", edit, fil).then(

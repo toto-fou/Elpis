@@ -503,20 +503,7 @@ export default defineConfig(
         {
           paths: [
             {
-              name: "@elpis/http",
-              importNames: [
-                "py",
-                "SchemaPy",
-                "valider",
-                "validerPy",
-                "erreurValidation",
-                "horsBornes",
-                "entrees",
-                "corpsJson",
-                "corpsJsonValeurs",
-                "lireCorps",
-                "reponseJsonPy",
-              ],
+              name: "@elpis/http/legacy",
               message:
                 "Python-shaped HTTP layer, kept for the frozen zones only (bureau, desktop, OAuth): use parseBody, parseParams and a plain reply.",
             },

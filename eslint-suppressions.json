@@ -632,7 +632,7 @@
   },
   "packages/http/src/legacy/index.ts": {
     "elpis/no-python-shim": {
-      "count": 7
+      "count": 6
     }
   },
   "packages/http/src/legacy/pydantic.ts": {

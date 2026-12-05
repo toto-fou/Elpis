@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/charts/moteur/compile/statistiques.ts — nuages, matrices, calendrier, boîtes, histogramme et chandeliers (port de _chart/compile_echarts.py). */
-import { comparePointsDeCode, fixedText, generalText } from "@elpis/common";
+import { fixedText, generalText } from "@elpis/common";
 
 import { ChartDataError } from "../errors";
 import {
@@ -373,14 +373,14 @@ export function cCalendar(spec: Spec): [Opt, string] {
       `${illisibles.length} row(s) skipped, unreadable date or value: ${illisibles.slice(0, 5).join(", ")}`,
     );
   if (slash) spec.notes.fix("dates written 05/01/2026 read as DD/MM/YYYY");
-  const years = [...new Set([...pts.keys()].map((d) => d.slice(0, 4)))].sort(comparePointsDeCode).slice(0, 3);
+  const years = [...new Set([...pts.keys()].map((d) => d.slice(0, 4)))].sort().slice(0, 3);
   const o = base(spec);
   const calendar: Opt[] = [];
   const series: Opt[] = [];
   o["calendar"] = calendar;
   o["series"] = series;
   const top = o["title"] ? 70 : 40;
-  const tries = [...pts].sort((p, q) => comparePointsDeCode(p[0], q[0]));
+  const tries = [...pts].sort((p, q) => (p[0] < q[0] ? -1 : p[0] > q[0] ? 1 : 0));
   years.forEach((y, i) => {
     calendar.push({
       range: y,
@@ -705,9 +705,10 @@ export function cCandlestick(spec: Spec): [Opt, string] {
   let rows = spec.rows;
   if (xcol !== null && xcol.kind === "date") {
     const c = xcol;
-    rows = [...rows].sort((a, b) =>
-      comparePointsDeCode(toDate(lg(a, c.name)) ?? "", toDate(lg(b, c.name)) ?? ""),
-    );
+    rows = [...rows].sort((a, b) => {
+      const [x, y] = [toDate(lg(a, c.name)) ?? "", toDate(lg(b, c.name)) ?? ""];
+      return x < y ? -1 : x > y ? 1 : 0;
+    });
   }
   const cats = rows.map((r, i) => (xcol !== null ? label(lg(r, xcol.name)) : `#${i + 1}`));
   const data: ([number, number, number, number] | "-")[] = [];

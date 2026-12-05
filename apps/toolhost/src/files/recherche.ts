@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/files/recherche.ts — recherche et remplacement multi-fichiers de l'éditeur (routes_files.py `/grep`, `/replace`) : parcours et présélection par l'agent du conteneur, expressions de Python, remplacements dans un thread. */
 import { bumpSandboxUsage, estErreurAgent, PANNES_AGENT, sandboxUsageBytes } from "@elpis/sandbox";
-import { comparePointsDeCode, HttpError } from "@elpis/common";
+import { HttpError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { schemaCorpsRechercheContenu, schemaCorpsRemplacement } from "@elpis/contracts";
 import { parseBody } from "@elpis/http";
@@ -38,7 +38,7 @@ const GREP_MAX_LINE_CHARS = 20_000;
 const REPLACE_MAX_FILES = 500;
 const REPLACE_MAX_REPLACEMENT = 10_000;
 const REPLACE_SCAN_TIMEOUT_S = 10.0;
-const ELAGUES = [...GREP_IGNORED_DIRS].sort(comparePointsDeCode);
+const ELAGUES = [...GREP_IGNORED_DIRS].sort();
 
 function route(
   chemin: string,

@@ -5,7 +5,6 @@ import { createHash } from "node:crypto";
 import {
   adresseIpOuNul,
   canonicalJson,
-  comparePointsDeCode,
   journalDe,
   parseNetwork,
   texteIp,
@@ -350,8 +349,8 @@ export function asciiLabelText(text: string): string {
 /** `elpis.resolved` : adresses épinglées à la création pour chaque domaine résolu d'un profil en liste blanche (JSON compact, trié). */
 export function etiquetteDomaines(resolus: Readonly<Record<string, readonly string[]>>): string {
   const tries: Record<string, string[]> = {};
-  for (const dom of Object.keys(resolus).sort(comparePointsDeCode)) {
-    const ips = [...(resolus[dom] ?? [])].sort(comparePointsDeCode);
+  for (const dom of Object.keys(resolus).sort()) {
+    const ips = [...(resolus[dom] ?? [])].sort();
     if (ips.length > 0) tries[dom] = ips;
   }
   return asciiLabelText(canonicalJson(tries));
@@ -403,7 +402,7 @@ export function protectionsDe(
 
 /** `netcfg_hash` : empreinte stable (12 hex) de la config réseau d'un profil (étiquette `elpis.netcfg`) ; les protections n'y entrent que cochées (profils d'avant inchangés). */
 export function netcfgHash(p: ProfilReseau): string {
-  const tries = (l: readonly string[]): string[] => [...l].sort(comparePointsDeCode);
+  const tries = (l: readonly string[]): string[] => [...l].sort();
   const protections = protectionsDe(p);
   const charge = asciiLabelText(
     canonicalJson({

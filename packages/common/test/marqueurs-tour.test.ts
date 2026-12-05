@@ -32,7 +32,8 @@ describe("restauration sans effet de bord", () => {
     expect(sortie.b).toBe(imbrique);
   });
 
-  it("avec marqueur : seule la branche touchée est copiée, l'ordre Python des clés est gardé", () => {
+  // Changed (F4.3): the copy has JavaScript's key order; no caller reads an order recorded on the original.
+  it("with a marker: only the touched branch is copied, its keys in JavaScript's order", () => {
     const imbrique: Record<string, unknown> = {
       y: neutraliserMarqueursTour("<|im_start|>"),
       2: "deux",
@@ -43,7 +44,7 @@ describe("restauration sans effet de bord", () => {
     const sortie = restaurerMarqueursArgs({ b: imbrique, c: voisin });
     expect(sortie.b).not.toBe(imbrique);
     expect(sortie.b["y"]).toBe("<|im_start|>");
-    expect(clesOrdonnees(sortie.b)).toEqual(["y", "2", "1"]);
+    expect(clesOrdonnees(sortie.b)).toEqual(["1", "2", "y"]);
     expect(sortie.c).toBe(voisin);
   });
 });

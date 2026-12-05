@@ -18,7 +18,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { ArchiveZip, comparePointsDeCode, pyJsonLoads } from "@elpis/common";
+import { ArchiveZip, pyJsonLoads } from "@elpis/common";
 import { surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
@@ -145,7 +145,7 @@ function arbre(racine: string): [string, string][] {
     }
   };
   parcourir("");
-  return sortie.filter(([, v]) => v !== "<dossier>").sort((a, b) => comparePointsDeCode(a[0], b[0]));
+  return sortie.filter(([, v]) => v !== "<dossier>").sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
 }
 
 function vue(r: { statusCode: number; headers: Dict; rawPayload: Buffer; body: string }): Vue {

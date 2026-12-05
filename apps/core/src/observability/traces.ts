@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/observability/traces.ts — erreurs volontairement avalées, comptées et journalisées sans changer le flot (shared_infra/observability/tracing.py). */
-import { bestEffort, comparePointsDeCode, estErreurAnnulation, safeSlice } from "@elpis/common";
+import { bestEffort, estErreurAnnulation, safeSlice } from "@elpis/common";
 
 import { journal } from "../journal";
 
@@ -60,7 +60,7 @@ export function avaler<T>(tag: string, fn: () => T, niveau: "debug" | "warn" = "
 /** `snapshot` : palmarès des tags déclenchés, du plus fréquent au moins fréquent (compteurs du process, en mémoire). */
 export function snapshot(limit: number | null = null): ({ tag: string } & Compte)[] {
   const lignes = [...comptes].map(([tag, c]) => ({ tag, ...c }));
-  lignes.sort((a, b) => b.n - a.n || comparePointsDeCode(a.tag, b.tag));
+  lignes.sort((a, b) => b.n - a.n || (a.tag < b.tag ? -1 : a.tag > b.tag ? 1 : 0));
   return limit ? lignes.slice(0, limit) : lignes;
 }
 

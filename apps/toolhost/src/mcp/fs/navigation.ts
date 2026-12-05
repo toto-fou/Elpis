@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/fs/navigation.ts — outil `code` (fs_tools.py) : plan d'un fichier ou d'un lot, symboles, définitions et références sous un dossier (préfiltre par l'agent, lectures groupées). */
 import { estErreurAgent } from "@elpis/sandbox";
-import { poserCle } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { getUsername, globMatch, ok } from "@elpis/mcp-tools";
 import type { ContexteAppel } from "@elpis/mcp-tools";
@@ -107,15 +106,15 @@ export async function codeOutil(a: CodeArguments, ctx: ContexteAppel): Promise<D
         if (a.path) return errFs("conflict", "Pass path=<single> OR paths=[...], not both.");
         if (chemins.length > MAX_BATCH_PATHS)
           return errFs("too_many_paths", `Max ${MAX_BATCH_PATHS} per call.`);
-        const fichiers: Dict = {};
+        const fichiers = new Map<string, Dict>();
         let reussis = 0;
         for (const rp of chemins) {
           if (!rp) {
-            poserCle(fichiers, rp, errFs("bad_path"));
+            fichiers.set(rp, errFs("bad_path"));
             continue;
           }
           const r = await planDe(rp, a, esp);
-          poserCle(fichiers, rp, r);
+          fichiers.set(rp, r);
           if (r["ok"] === true) reussis++;
         }
         return ok({
@@ -123,7 +122,7 @@ export async function codeOutil(a: CodeArguments, ctx: ContexteAppel): Promise<D
           count: chemins.length,
           succeeded: reussis,
           failed: chemins.length - reussis,
-          files: fichiers,
+          files: Object.fromEntries(fichiers),
         });
       }
       if (!a.path) return errFs("path_required", "Pass path=<file> or paths=[<file1>, ...].");

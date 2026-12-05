@@ -179,6 +179,7 @@ describe("forms the chart engine reads", () => {
       "flag-words": 34,
       "unhashable-lists": 4,
       "legend-names": 1,
+      "integer-keys-first": 6,
     });
   });
 });

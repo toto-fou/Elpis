@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 
 import Database from "better-sqlite3";
 
-import { estDict, pyJsonLoads, reprFlottant } from "@elpis/common";
+import { estDict, pyJsonLoads, floatLiteral } from "@elpis/common";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { createUser } from "@elpis/auth";
 import { schemaCorpsCibleBase } from "@elpis/contracts";
@@ -156,7 +156,7 @@ function dec(v: Code): unknown {
 function enc(v: unknown, kind: "int" | "real" | "text"): Code {
   if (v === null) return null;
   if (typeof v === "number" && kind === "real")
-    return { f: Number.isNaN(v) ? "nan" : Number.isFinite(v) ? reprFlottant(v) : v > 0 ? "inf" : "-inf" };
+    return { f: Number.isNaN(v) ? "nan" : Number.isFinite(v) ? floatLiteral(v) : v > 0 ? "inf" : "-inf" };
   if (typeof v === "number") return { i: BigInt(v).toString() };
   if (typeof v === "bigint") return { i: v.toString() };
   if (typeof v === "string") return { s: v };
@@ -194,7 +194,7 @@ function vider(chemin: string): Dict {
           const v = r[i + 1];
           ligne.push(
             r[i] === "real"
-              ? reprFlottant(v as number)
+              ? floatLiteral(v as number)
               : r[i] === "blob"
                 ? Buffer.from(v as Buffer).toString("hex")
                 : v,

@@ -18,7 +18,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { createUser } from "@elpis/auth";
-import { ArchiveZip, comparePointsDeCode, HttpError, pyJsonDumps, pyJsonLoads, isErrno } from "@elpis/common";
+import { ArchiveZip, HttpError, pyJsonDumps, pyJsonLoads, isErrno } from "@elpis/common";
 import { surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
@@ -265,8 +265,8 @@ function arbre(racine: string): [string, string][] {
   }
   out.sort(([a], [b]) => {
     for (let i = 0; i < Math.min(a.length, b.length); i++) {
-      const c = comparePointsDeCode(a[i] ?? "", b[i] ?? "");
-      if (c !== 0) return c;
+      const [x, y] = [a[i] ?? "", b[i] ?? ""];
+      if (x !== y) return x < y ? -1 : 1;
     }
     return a.length - b.length;
   });

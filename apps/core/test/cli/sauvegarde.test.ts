@@ -21,7 +21,7 @@ import { execFileSync } from "node:child_process";
 
 import Database from "better-sqlite3";
 
-import { comparePointsDeCode, ecrireZip, pyJsonDumps, pyJsonLoads } from "@elpis/common";
+import { ecrireZip, pyJsonDumps, pyJsonLoads } from "@elpis/common";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { initialiserBase, ouvrirBase } from "@elpis/db";
 import type { Base } from "@elpis/db";
@@ -145,7 +145,7 @@ function lignesTriees(textes: Dict): Dict {
   const out: Dict = {};
   for (const [k, v] of Object.entries(textes)) {
     const [entete, ...reste] = String(v).split("\n");
-    out[k] = [entete, ...reste.toSorted(comparePointsDeCode)];
+    out[k] = [entete, ...reste.toSorted()];
   }
   return out;
 }
@@ -206,7 +206,9 @@ async function membres(chemin: string): Promise<[Dict[], Dict, Dict | null]> {
       out.push(d);
     }
     return [
-      out.toSorted((a, b) => comparePointsDeCode(a["nom"] as string, b["nom"] as string)),
+      out.toSorted((a, b) =>
+        String(a["nom"]) < String(b["nom"]) ? -1 : String(a["nom"]) > String(b["nom"]) ? 1 : 0,
+      ),
       textes,
       baseLue,
     ];
@@ -240,7 +242,7 @@ function fabriquer(entrees: Entree[]): Buffer {
 function arbre(): unknown[] {
   const out: unknown[] = [];
   const parcourir = (d: string): void => {
-    const noms = readdirSync(d).toSorted(comparePointsDeCode);
+    const noms = readdirSync(d).toSorted();
     const dossiers = noms.filter((n) => {
       try {
         return statSync(join(d, n)).isDirectory() && !lstatSync(join(d, n)).isSymbolicLink();
@@ -559,7 +561,7 @@ describe("sauvegarde, restauration et envoi distant (vecteurs du Python)", () =>
             membres: zf
               .noms()
               .filter((n) => !n.startsWith("audit/"))
-              .toSorted(comparePointsDeCode),
+              .toSorted(),
           };
           await zf.fermer();
           rmSync(z);
@@ -600,7 +602,7 @@ describe("sauvegarde, restauration et envoi distant (vecteurs du Python)", () =>
           entetes,
           corps: corpsLu,
           faux: lireJournal(),
-          depot: [...new Set(readdirSync(join(R, "dest")).map(norm))].toSorted(comparePointsDeCode),
+          depot: [...new Set(readdirSync(join(R, "dest")).map(norm))].toSorted(),
           fichiers,
           config: jsonInOneSpelling(norm(readFileSync(join(racine, "config.json"), "utf8"))),
         };

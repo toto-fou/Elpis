@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/fs/liste.ts — `list_files` (fs_tools.py) : liste, glob, recherche de texte par l'agent, métadonnées d'un fichier, filtre `since`, état Git et pagination par curseur. */
 import { estErreurAgent } from "@elpis/sandbox";
-import { clesOrdonnees, comparePointsDeCode, poserCle, safeSlice } from "@elpis/common";
+import { safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { GrepHit, ListEntry, StatEntry } from "../../files";
 import { getUsername, globMatch, ok } from "@elpis/mcp-tools";
@@ -41,7 +41,7 @@ export const DEFAULT_DEP_EXCLUDES = [
 ] as const; // prettier-ignore
 
 /** `_git_status_map` : statut porcelain des chemins relatifs au dossier listé, ou la raison de son absence. */
-async function etatGit(esp: Espace, rel: string): Promise<[Dict, string | null]> {
+async function etatGit(esp: Espace, rel: string): Promise<[Map<string, string>, string | null]> {
   const pourquoi = (r: { timed_out: boolean; stderr: string; returncode: number }): string => {
     if (r.timed_out) return "git status timed out";
     const lastLine = r.stderr
@@ -54,16 +54,16 @@ async function etatGit(esp: Espace, rel: string): Promise<[Dict, string | null]>
   let prefixe: string;
   try {
     const pp = await esp.git(rel, ["rev-parse", "--show-prefix"], { timeoutS: 2, maxOut: 1 << 16 });
-    if (pp.returncode !== 0) return [{}, pourquoi(pp)];
+    if (pp.returncode !== 0) return [new Map(), pourquoi(pp)];
     prefixe = pp.stdout.trim();
     const proc = await esp.git(rel, ["status", "--porcelain=v1"], { timeoutS: 2, maxOut: 4 << 20 });
-    if (proc.returncode !== 0) return [{}, pourquoi(proc)];
+    if (proc.returncode !== 0) return [new Map(), pourquoi(proc)];
     sortie = proc.stdout;
   } catch (e) {
-    if (estErreurAgent(e)) return [{}, `git unavailable (${e.code})`];
+    if (estErreurAgent(e)) return [new Map(), `git unavailable (${e.code})`];
     throw e;
   }
-  const carte: Dict = {};
+  const carte = new Map<string, string>();
   for (const ligne of sortie.split(/\r\n|\r|\n/u)) {
     if (ligne.length < 4) continue;
     const code = safeSlice(ligne, 0, 2);
@@ -74,7 +74,7 @@ async function etatGit(esp: Espace, rel: string): Promise<[Dict, string | null]>
       if (!chemin.startsWith(prefixe)) continue;
       chemin = chemin.slice(prefixe.length);
     }
-    poserCle(carte, chemin, code);
+    carte.set(chemin, code);
   }
   return [carte, null];
 }
@@ -257,11 +257,10 @@ export async function listFiles(a: ListFilesArguments, ctx: ContexteAppel): Prom
       });
     } else {
       const nom = new Map(items.map((rx) => [rx, rx[0].slice(rx[0].lastIndexOf("/") + 1).toLowerCase()]));
-      items.sort(
-        (x, y) =>
-          (dossier(x[1]) ? 0 : 1) - (dossier(y[1]) ? 0 : 1) ||
-          comparePointsDeCode(nom.get(x) as string, nom.get(y) as string),
-      );
+      items.sort((x, y) => {
+        const [p, q] = [nom.get(x) ?? "", nom.get(y) ?? ""];
+        return (dossier(x[1]) ? 0 : 1) - (dossier(y[1]) ? 0 : 1) || (p < q ? -1 : p > q ? 1 : 0);
+      });
     }
 
     let debut = 0;
@@ -272,7 +271,9 @@ export async function listFiles(a: ListFilesArguments, ctx: ContexteAppel): Prom
     const pageItems = items.slice(debut, debut + cap);
     const tronque = parcoursTronque || items.length > debut + cap;
     const suivant = tronque && pageItems.length ? (pageItems[pageItems.length - 1] as Entree)[0] : "";
-    const [git, erreurGit] = a.include_git_status ? await etatGit(esp, relRacine) : [{} as Dict, null];
+    const [git, erreurGit] = a.include_git_status
+      ? await etatGit(esp, relRacine)
+      : [new Map<string, string>(), null];
 
     const liensPage = pageItems.filter(([, x]) => x.kind === "link").map(([r]) => r);
     const liens = new Map<string, Dict>();
@@ -287,7 +288,7 @@ export async function listFiles(a: ListFilesArguments, ctx: ContexteAppel): Prom
     if (a.details)
       sortie = pageItems.map(([r, x]) => {
         const info: Dict = { ...statEntree(esp, prefixe + r, x), ...liens.get(r) };
-        if (a.include_git_status && Object.hasOwn(git, r)) info["git_status"] = git[r];
+        if (a.include_git_status && git.has(r)) info["git_status"] = git.get(r);
         return info;
       });
     else sortie = pageItems.map(([r, x]) => r + (dossier(x) ? "/" : ""));
@@ -314,9 +315,7 @@ export async function listFiles(a: ListFilesArguments, ctx: ContexteAppel): Prom
       resultat["hint"] = "0 match at depth 1; retry with recursive=True";
     if (a.include_git_status) {
       const vus = new Set(pageItems.map(([r]) => r));
-      const carte: Dict = {};
-      for (const q of clesOrdonnees(git)) if (vus.has(q)) poserCle(carte, q, git[q]);
-      resultat["git_status"] = carte;
+      resultat["git_status"] = Object.fromEntries([...git].filter(([q]) => vus.has(q)));
       if (erreurGit) resultat["git_status_error"] = erreurGit;
     }
     if (suivant) {

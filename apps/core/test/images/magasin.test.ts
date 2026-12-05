@@ -18,7 +18,7 @@ import { dirname, join, relative } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { createUser, parseStoredSettings } from "@elpis/auth";
-import { comparePointsDeCode, FlottantPy, pyJsonDumps, pyJsonLoads } from "@elpis/common";
+import { FlottantPy, pyJsonDumps, pyJsonLoads } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { cheminCopieConfigJson, config, configFileOf, surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
@@ -190,7 +190,7 @@ function fichiers(racine: string): string[] {
     }
   };
   if (existsSync(racine)) marcher(racine);
-  return out.sort(comparePointsDeCode);
+  return out.sort();
 }
 
 function rendu(nom: string, r: unknown): unknown {

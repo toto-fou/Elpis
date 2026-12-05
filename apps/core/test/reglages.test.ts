@@ -15,7 +15,7 @@ import { dirname, join } from "node:path";
 
 import { createUser, dependancesParDefaut, mergeUserSettings, signerSession } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
-import { estDict, pyJsonDumps, pyJsonLoads, reprFlottant, ErreurPython } from "@elpis/common";
+import { estDict, pyJsonDumps, pyJsonLoads, floatLiteral, ErreurPython } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { configView, invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
@@ -640,7 +640,7 @@ describe.each(MOTEURS)("différentiel contre create_app() (%s)", (moteur) => {
       Number(admin),
       avatar,
       Number(changer),
-      minimum === null ? null : reprFlottant(Number(minimum)),
+      minimum === null ? null : floatLiteral(Number(minimum)),
       normaliser(reglages),
     ]);
     for (const [i, ligne] of comptes.entries()) {

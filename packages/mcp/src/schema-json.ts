@@ -5,7 +5,7 @@ import { Ajv2020 } from "ajv/dist/2020.js";
 import type { ErrorObject, ValidateFunction } from "ajv/dist/2020.js";
 import { Ajv } from "ajv/dist/ajv.js";
 
-import { comparePointsDeCode, estDict } from "@elpis/common";
+import { estDict } from "@elpis/common";
 
 /** Erreur au format de `jsonschema` : chemin absolu (clés et indices) et message. */
 export interface ErreurSchema {
@@ -284,7 +284,7 @@ function comparerChemins(a: (string | number)[], b: (string | number)[]): number
     if (x === y) continue;
     if (typeof x === "number" && typeof y === "number") return x - y;
     if (typeof x !== typeof y) return typeof x === "number" ? -1 : 1;
-    return comparePointsDeCode(String(x), String(y));
+    return String(x) < String(y) ? -1 : 1;
   }
   return a.length - b.length;
 }
@@ -395,7 +395,7 @@ function details(valider: ValidateFunction, schema: unknown, instance: unknown):
     });
   }
   for (const { e, cles, ordre } of groupes.values()) {
-    const triees = [...new Set(cles)].sort(comparePointsDeCode);
+    const triees = [...new Set(cles)].sort();
     const liste = triees.map(spelled).join(", ");
     const verbe = triees.length === 1 ? "was" : "were";
     const motifs = e.parentSchema?.["patternProperties"];
@@ -404,7 +404,7 @@ function details(valider: ValidateFunction, schema: unknown, instance: unknown):
       m = `Unevaluated properties are not allowed (${liste} ${verbe} unexpected)`;
     else if (estDict(motifs))
       m = `${liste} ${triees.length === 1 ? "does" : "do"} not match any of the regexes: ${Object.keys(motifs)
-        .sort(comparePointsDeCode)
+        .sort()
         .map(spelled)
         .join(", ")}`;
     else m = `Additional properties are not allowed (${liste} ${verbe} unexpected)`;

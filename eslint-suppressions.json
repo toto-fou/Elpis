@@ -9,27 +9,12 @@
       "count": 1
     }
   },
-  "apps/core/src/charts/incrustation.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
   "apps/core/src/charts/moteur/readers.ts": {
     "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
-  "apps/core/src/chat/stockage.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/core/src/context/elagage.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
-  "apps/core/src/events/journal-commun.ts": {
     "elpis/no-python-shim": {
       "count": 1
     }
@@ -42,14 +27,9 @@
       "count": 3
     }
   },
-  "apps/core/src/loop/analyse-appels.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/core/src/loop/dispatch-outils.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 1
     }
   },
   "apps/core/src/loop/flux-llm.ts": {
@@ -98,11 +78,6 @@
     }
   },
   "apps/core/src/tools/builtin/task/reprise.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/core/src/tools/mcp/clients.ts": {
     "elpis/no-python-shim": {
       "count": 1
     }
@@ -240,7 +215,7 @@
   },
   "apps/core/test/cli/admin-base.test.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/core/test/cli/admin-cycle.test.ts": {
@@ -668,7 +643,7 @@
   },
   "apps/core/test/reglages.test.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 3
     }
   },
   "apps/core/test/relay/vecteurs.test.ts": {
@@ -722,11 +697,6 @@
     }
   },
   "apps/core/test/routines/vecteurs.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/core/test/scheduler/etat.test.ts": {
     "elpis/no-python-shim": {
       "count": 1
     }
@@ -974,11 +944,6 @@
       "count": 2
     }
   },
-  "apps/toolhost/src/files/ecriture.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/toolhost/src/files/index.ts": {
     "elpis/no-python-shim": {
       "count": 2
@@ -991,47 +956,7 @@
   },
   "apps/toolhost/src/mcp/fs/code/autres.ts": {
     "elpis/no-python-shim": {
-      "count": 4
-    }
-  },
-  "apps/toolhost/src/mcp/fs/code/expr-py.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/toolhost/src/mcp/fs/lecture.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/toolhost/src/mcp/fs/liste.ts": {
-    "elpis/no-python-shim": {
       "count": 2
-    }
-  },
-  "apps/toolhost/src/mcp/fs/navigation.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/toolhost/src/mcp/shell/jobs/outil.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/toolhost/src/mcp/skill-run/outil.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/toolhost/src/office/xlsx.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/toolhost/src/reponse-agent.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
     }
   },
   "apps/toolhost/src/socle.ts": {
@@ -1041,7 +966,7 @@
   },
   "apps/toolhost/test/apercu-vecteurs.test.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/toolhost/test/browser-actions.test.ts": {
@@ -1384,7 +1309,7 @@
   },
   "packages/common/test/json.test.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/common/test/marqueurs-tour.test.ts": {
@@ -1752,11 +1677,6 @@
       "count": 4
     }
   },
-  "packages/http/src/reponse-fichier.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "packages/http/src/reponses.ts": {
     "elpis/no-python-shim": {
       "count": 1
@@ -1799,7 +1719,7 @@
   },
   "packages/mcp-tools/src/serveur.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 1
     }
   },
   "packages/mcp-tools/test/aides.ts": {
@@ -1869,7 +1789,7 @@
   },
   "packages/security/src/audit.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/security/src/index.ts": {
@@ -1879,7 +1799,7 @@
   },
   "packages/security/test/audit-serialisation.test.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 2
     }
   },
   "packages/security/test/outils.test.ts": {

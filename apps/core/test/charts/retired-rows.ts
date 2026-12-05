@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/charts/retired-rows.ts — recorded rows that pin a side effect of Python's coercion: a failing row is retired only when its input holds a form of a listed rule, and every rule is counted. */
+/** apps/core/test/charts/retired-rows.ts — recorded rows that pin a side effect of Python (its coercion, its dict order): a failing row is retired only when its input holds a form of a listed rule, and every rule is counted. */
 
 export const RULES = {
   "bool-as-count":
@@ -17,6 +17,8 @@ export const RULES = {
   "messages-not-a-list": "a stored chat whose messages are not a list",
   "int-digit-limit":
     "an integer of more than 4300 digits in data sent as JSON text: Python's int() refused it, JSON reads it as Infinity",
+  "integer-keys-first":
+    "an object's integer-like keys (a year) come first, smallest first: tool arguments reach the engine through JSON.parse, which does not keep the order they were written in",
 } as const;
 
 export type Rule = keyof typeof RULES;

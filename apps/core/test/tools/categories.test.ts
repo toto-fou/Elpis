@@ -6,8 +6,6 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { comparePointsDeCode } from "@elpis/common";
-
 import { LLAMA_TOOL_SERIAL_PREFIXES } from "../../src/llm/constantes";
 import {
   allToolNames,
@@ -139,7 +137,7 @@ afterEach(() => {
 });
 
 function trie(ensemble: Set<string>): string[] {
-  return [...ensemble].sort(comparePointsDeCode);
+  return [...ensemble].sort();
 }
 
 /** The descriptor a vector row stands for (the row holds no name when the tool is only known by the name beside it). */

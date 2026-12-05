@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/browser/src/ax.ts — mémoire AX des sites vue par les routes : URL normalisées, arbre DOM, rendu ASCII, statistiques (identifiants fournis par l'appelant, depuis le coffre) et purges, anciens identifiants `ax_credentials` compris (port de shared_infra/memory/ax/). */
-import { comparePointsDeCode, journalDe, readEach, safeSlice, urlsplit, warnThrottled } from "@elpis/common";
+import { journalDe, readEach, safeSlice, urlsplit, warnThrottled } from "@elpis/common";
 import { configFile, envInt } from "@elpis/config";
 import { castFloat, greatest, nullsFirst } from "@elpis/db";
 import type { Executeur } from "@elpis/db";
@@ -246,9 +246,9 @@ export async function loadDomTree(
   return out;
 }
 
-/** Chemins triés comme `sorted(…, key=lambda p: (p != "/", p))`. */
+/** Paths sorted with `/` first, then in UTF-16 order. */
 function cheminsTries(chemins: Iterable<string>): string[] {
-  return [...chemins].sort((a, b) => Number(a !== "/") - Number(b !== "/") || comparePointsDeCode(a, b));
+  return [...chemins].sort((a, b) => Number(a !== "/") - Number(b !== "/") || (a < b ? -1 : a > b ? 1 : 0));
 }
 
 function serialiserNoeud(n: NoeudDom): Record<string, unknown> {

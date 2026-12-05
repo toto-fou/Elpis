@@ -15,7 +15,14 @@ import {
 import path from "node:path";
 import { inspect } from "node:util";
 
-import { bestEffort, isErrno, modePartage, pyJsonDumps, warnThrottled, safeSlice } from "@elpis/common";
+import {
+  bestEffort,
+  isErrno,
+  modePartage,
+  safeSlice,
+  stringifyExactInts,
+  warnThrottled,
+} from "@elpis/common";
 import { envInt } from "@elpis/config";
 
 import type { EcrireJournal, LigneJournal } from "./systeme";
@@ -83,17 +90,24 @@ function supprimerAuMieux(chemin: string): void {
   );
 }
 
+/** JSON with `", "` and `": "` between members at every level, keys in insertion order and non-ASCII as written: the layout of the shared log's lines, which the shipped rsyslog filter matches (`"logger": "http"`, `"category": "http"`). */
+function sharedLogJson(value: object): string {
+  return stringifyExactInts(value, 1).replace(/\n */gu, (_space: string, at: number, all: string) =>
+    all[at - 1] === "," ? " " : "",
+  );
+}
+
 /** `extras` rendus sûrs pour JSON : une valeur non sérialisable devient son `repr` borné à 200 caractères. */
 function extrasSurs(extras: Readonly<Record<string, unknown>>): Record<string, unknown> {
   const surs: Record<string, unknown> = {};
   for (const [cle, valeur] of Object.entries(extras)) {
+    let text: string | undefined;
     try {
-      pyJsonDumps(valeur);
-      surs[cle] = valeur;
+      text = stringifyExactInts(valeur) as string | undefined;
     } catch (e) {
       if (!(e instanceof TypeError || e instanceof RangeError)) throw e;
-      surs[cle] = safeSlice(inspect(valeur), 0, 200);
     }
+    surs[cle] = text === undefined ? safeSlice(inspect(valeur), 0, 200) : valeur;
   }
   return surs;
 }
@@ -112,8 +126,7 @@ export function ligneJournal(entree: LigneJournal, service: string): string {
   if (entree.live === false) enregistrement["live"] = false;
   if (entree.extras && Object.keys(entree.extras).length)
     enregistrement["extras"] = extrasSurs(entree.extras);
-  const ligne = masquerJetonsApercu(pyJsonDumps(enregistrement, { ensureAscii: false })) + "\n";
-  return ligne.isWellFormed() ? ligne : ligne.replace(/[\uD800-\uDFFF]/gu, "?");
+  return masquerJetonsApercu(sharedLogJson(enregistrement)) + "\n";
 }
 
 /** Écrivain du journal commun d'un process : `fermer` lâche son descripteur pour de bon (écritures suivantes ignorées). */

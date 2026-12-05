@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** packages/common/src/python.ts — int(), float(), bool(), str(), repr(), strip(), max() et min() de Python sur des valeurs JSON. */
-import { FlottantPy, pyJsonDumps, reprFlottant } from "./json";
+import { floatLiteral } from "./canonical-json";
+import { FlottantPy, pyJsonDumps } from "./json";
 import { clesOrdonnees } from "./ordre";
 
 type TypeErreurPython = "TypeError" | "ValueError" | "OverflowError" | "AttributeError" | "IndexError";
@@ -396,7 +397,7 @@ function reprNombre(x: number): string {
 export function reprPy(v: unknown): string {
   if (v === null || v === undefined) return "None";
   if (v instanceof FlottantPy)
-    return Number.isFinite(v.valeur) ? reprFlottant(v.valeur) : reprNombre(v.valeur);
+    return Number.isFinite(v.valeur) ? floatLiteral(v.valeur) : reprNombre(v.valeur);
   if (typeof v === "boolean") return v ? "True" : "False";
   if (typeof v === "number") return reprNombre(v);
   if (typeof v === "bigint") return v.toString();

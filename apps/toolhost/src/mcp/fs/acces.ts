@@ -4,7 +4,7 @@ import path from "node:path";
 
 import { estErreurAgent } from "@elpis/sandbox";
 import type { ErreurAgent } from "@elpis/sandbox";
-import { comparePointsDeCode, contentTypeOf, warnThrottled, safeSlice } from "@elpis/common";
+import { contentTypeOf, warnThrottled, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import {
   AgentError,
@@ -330,7 +330,7 @@ export async function avecVerrou<T>(esp: Espace, rel: string, f: () => Promise<T
 
 /** `_locks_for` : verrous de plusieurs chemins, dans l'ordre des clés. */
 export async function avecVerrous<T>(esp: Espace, rels: readonly string[], f: () => Promise<T>): Promise<T> {
-  const cles = [...new Set(await Promise.all(rels.map((r) => cleVerrou(esp, r))))].sort(comparePointsDeCode);
+  const cles = [...new Set(await Promise.all(rels.map((r) => cleVerrou(esp, r))))].sort();
   const prendre = (i: number): Promise<T> =>
     i >= cles.length ? f() : avecVerrouEcriture(cles[i] as string, () => prendre(i + 1));
   return prendre(0);

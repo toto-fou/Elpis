@@ -7,7 +7,7 @@ import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { FlottantPy, pyJsonDumps, reprFlottant } from "@elpis/common";
+import { FlottantPy, pyJsonDumps, floatLiteral } from "@elpis/common";
 
 import {
   auditEvent,
@@ -68,7 +68,7 @@ function ancienneLigneV1(r: Ancien, cle: Buffer | null): Buffer {
   const champs: [string, string][] = [
     ["v", "1"],
     ["time", jsonPy(r.time)],
-    ["ts", reprFlottant(r.ts)],
+    ["ts", floatLiteral(r.ts)],
     ["host", jsonPy(HOTE)],
     ["service", jsonPy("main")],
     ["boot", jsonPy(r.boot)],

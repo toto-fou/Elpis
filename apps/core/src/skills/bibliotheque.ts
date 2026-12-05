@@ -6,7 +6,6 @@ import path from "node:path";
 
 import {
   ArchiveZip,
-  comparePointsDeCode,
   dateHeureLocale,
   ecrireZip,
   ErreurZip,
@@ -216,7 +215,10 @@ export function matchSkills(
     const [score, forts] = scoreSkill(requete, s);
     if (score >= minScore) notes.push([s, score, forts]);
   }
-  notes.sort((a, b) => b[1] - a[1] || b[2] - a[2] || comparePointsDeCode(a[0].name, b[0].name));
+  notes.sort((a, b) => {
+    const [x, y] = [a[0].name, b[0].name];
+    return b[1] - a[1] || b[2] - a[2] || (x < y ? -1 : x > y ? 1 : 0);
+  });
   return notes.slice(0, topN).map(([s]) => s);
 }
 
@@ -437,7 +439,7 @@ async function trouverEntree(
     (a, b) =>
       (a.skillDir !== null ? 0 : 1) - (b.skillDir !== null ? 0 : 1) ||
       a.depth - b.depth ||
-      comparePointsDeCode(a.id, b.id),
+      (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
   );
   return candidats[0] ?? null;
 }
@@ -1088,7 +1090,7 @@ export async function installSkillZip(
     ...new Set(
       membres.filter(([arc]) => arc.endsWith("/SKILL.md")).map(([arc]) => arc.slice(0, -"/SKILL.md".length)),
     ),
-  ].sort(comparePointsDeCode);
+  ].sort();
   if (dossiersSkills.length === 0)
     throw new SkillSaveError(
       "aucun fichier SKILL.md trouvé — l'archive ou le dossier doit contenir un SKILL.md (à la racine ou dans un dossier de skill)",
@@ -1107,9 +1109,7 @@ export async function installSkillZip(
   const racineReelle = realpathLenient(destRoot);
   await verrouEcriture.avec(async () => {
     const cibles: [string, string][] = [];
-    for (const r of [...new Set(dossiersSkills.map((d) => d.split("/")[0] ?? ""))].sort(
-      comparePointsDeCode,
-    )) {
+    for (const r of [...new Set(dossiersSkills.map((d) => d.split("/")[0] ?? ""))].sort()) {
       const cible = realpathLenient(path.posix.join(racineReelle, r));
       if (path.posix.dirname(cible) !== racineReelle)
         throw new SkillSaveError(`dossier de skill invalide : ${r} (chemin résolu hors de la bibliothèque)`);

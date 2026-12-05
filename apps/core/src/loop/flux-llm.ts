@@ -5,7 +5,6 @@ import { randomUUID } from "node:crypto";
 import { CHARS_PER_TOKEN, config } from "@elpis/config";
 import {
   bestEffort,
-  comparePointsDeCode,
   estDict,
   estErreurAnnulation,
   safeSlice,
@@ -446,7 +445,10 @@ function outilsPourEnvoi(toolsPayload: readonly unknown[]): Dict[] {
   };
   const tries = normalises
     .map((t, i) => [t, i] as const)
-    .sort(([a, i], [b, j]) => comparePointsDeCode(nom(a), nom(b)) || i - j)
+    .sort(([a, i], [b, j]) => {
+      const [x, y] = [nom(a), nom(b)];
+      return x < y ? -1 : x > y ? 1 : i - j;
+    })
     .map(([t]) => t);
   OUTILS_ENVOI.set(toolsPayload, tries);
   return [...tries];

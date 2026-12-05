@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/context/reseau.ts — capacité réseau réelle du bac du compte, dite au modèle sans le nom du profil ni aucune adresse : niveau, domaines et ports permis, plages d'adresses et résolveurs comptés, refus des relais, règle du relais Git ; texte stable tant que le profil appliqué ne change pas. */
 import { profilFiltre, protectionsDe } from "@elpis/sandbox/shared";
-import { comparePointsDeCode } from "@elpis/common";
 
 import type { ProfilEffectif } from "./ports";
 
@@ -36,7 +35,7 @@ const NAVIGATEUR =
   "the browser allowlist when the administrator set one.";
 
 function tries(l: readonly unknown[] | undefined): string[] {
-  return [...new Set((l ?? []).map(String))].sort(comparePointsDeCode);
+  return [...new Set((l ?? []).map(String))].sort();
 }
 
 /** Capacité du profil appliqué, celle que posent le conteneur et les relais ; mode inconnu : aucun réseau (comme à la lecture de config.json), champ absent : celui d'un profil vide. */

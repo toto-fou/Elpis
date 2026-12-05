@@ -202,7 +202,8 @@ describe("arguments d'un appel", () => {
     const nanOrdonne: Dict = { 2: NaN, 1: 1 };
     noterOrdreDesCles(nanOrdonne, ["2", "1"]);
     await b.appeler("forme", { a: 0, b: nanOrdonne });
-    expect(clesOrdonnees(brutes[2]?.["b"] as Dict)).toEqual(["2", "1"]);
+    // Changed (F4.3): the copy has JavaScript's key order; an order recorded on the original is not carried over.
+    expect(clesOrdonnees(brutes[2]?.["b"] as Dict)).toEqual(["1", "2"]);
     expect(brutes[2]?.["b"]).toEqual({ 1: 1, 2: null });
     expect(brutes[2]?.["b"]).not.toBe(nanOrdonne);
   });

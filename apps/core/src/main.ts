@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/main.ts — point d'entrée d'un process du core (`APP_MODE`, écoute sur `BIND`, arrêt gracieux 300 s). */
-import { config, configView, racineDepot } from "@elpis/config";
+import { config, corsOrigins, racineDepot } from "@elpis/config";
 import { arreterAudit, demarrerAudit, viderRafalesAudit } from "@elpis/security";
 
 import { creerApp } from "./app";
@@ -15,14 +15,6 @@ import { configurerJournalProcess, ecrivainDuProcess } from "./observability/jou
 import { configurerSecuriteDuCore } from "./securite";
 
 const GRACE_APRES_FORCAGE_MS = 5_000;
-
-/** `app.cors_origins` de config.json, lu au démarrage ; une liste de textes, sinon aucune origine. */
-function originesCors(): string[] {
-  const app = (configView() as Record<string, unknown>)["app"];
-  const brut =
-    app !== null && typeof app === "object" ? (app as Record<string, unknown>)["cors_origins"] : undefined;
-  return Array.isArray(brut) ? brut.filter((o): o is string => typeof o === "string") : [];
-}
 
 async function principal(): Promise<void> {
   const log = journal("startup");
@@ -40,7 +32,7 @@ async function principal(): Promise<void> {
   const app = await creerApp({
     mode,
     arretEnCours: () => cycle.arretEnCours,
-    corsOrigines: originesCors(),
+    corsOrigines: corsOrigins(),
     ...composition,
   });
   await cycle.demarrer(mode);

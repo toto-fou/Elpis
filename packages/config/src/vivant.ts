@@ -149,6 +149,14 @@ export function featureEnabled(nom: string, defaut = true): boolean {
   return (Object.hasOwn(features, nom) ? features[nom] : undefined) ?? defaut;
 }
 
+/** Origins the web app answers cross-origin requests from (`app.cors_origins`, read at start-up): a list of texts, else none. */
+export function corsOrigins(): string[] {
+  const app = (configView() as Record<string, unknown>)["app"];
+  const brut =
+    app !== null && typeof app === "object" ? (app as Record<string, unknown>)["cors_origins"] : undefined;
+  return Array.isArray(brut) ? brut.filter((o): o is string => typeof o === "string") : [];
+}
+
 export function httpsEnabled(): boolean {
   return configFile().security.https.enabled;
 }

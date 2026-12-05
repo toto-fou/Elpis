@@ -2,7 +2,7 @@
 /** apps/core/test/skills/bibliotheque.test.ts — bibliothèque de skills rejouée sur les vecteurs Python (migration-kit/vecteurs/skills_bibliotheque.py). */
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
-import { chmod, mkdir, mkdtemp, rm, stat, symlink, utimes, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, rm, stat, symlink, utimes, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -249,6 +249,29 @@ describe("slug of a skill name (a stored folder name)", () => {
   });
 });
 
+/** A value that is not text is written as its JSON; Python wrote its str (`True`, `None`, `['x', 'y']`, `{'k': 'v'}`): the text now written, by recorded text. */
+const JSON_SPELLING: ReadonlyMap<string, string> = new Map([
+  ["True", "true"],
+  ["None", "null"],
+  ["['x', 'y']", '["x","y"]'],
+  ["{'k': 'v'}", '{"k":"v"}'],
+  ["{'a': 'b'}", '{"a":"b"}'],
+  ["{'a': 1, 'b': 2.5}", '{"a":1,"b":2.5}'],
+]);
+
+/** A rewritten SKILL.md holds its inline dict as JSON: its recorded fingerprint is that of the Python spelling, which reads back as the same dict. */
+async function fingerprintInPythonSpelling(racine: string): Promise<string[][]> {
+  const arbre = await empreinteArbre(racine);
+  for (const ligne of arbre) {
+    const rel = ligne[0] ?? "";
+    if (!rel.endsWith("SKILL.md")) continue;
+    let texte = await readFile(sous(racine, rel), "utf-8");
+    for (const [py, js] of JSON_SPELLING) texte = texte.replaceAll(`: ${js}\n`, `: ${py}\n`);
+    ligne[1] = createHash("sha256").update(texte).digest("hex").slice(0, 16);
+  }
+  return arbre;
+}
+
 describe("slugs, jetons et rendus (vecteurs Python)", () => {
   it("slugify_name, _tokenize et _strip_accents", () => {
     for (const c of V.slugs) expect(slugifyName(c.texte), json(c.texte)).toBe(c.slug);
@@ -259,10 +282,12 @@ describe("slugs, jetons et rendus (vecteurs Python)", () => {
   });
 
   it("_one_line, _parse_tags, _sanitize_tags et _prepare_fields", async () => {
-    for (const c of V.une_ligne) expect(uneLigne(decoderFm(c.entree)), json(c.entree)).toBe(c.sortie);
+    for (const c of V.une_ligne)
+      expect(uneLigne(decoderFm(c.entree)), json(c.entree)).toBe(JSON_SPELLING.get(c.sortie) ?? c.sortie);
+    const spelled = (tags: string[]): string[] => tags.map((t) => JSON_SPELLING.get(t) ?? t);
     for (const c of V.tags) {
-      expect(parseTags(c.entree), json(c.entree)).toEqual(c.parse);
-      expect(assainirTags(c.entree), json(c.entree)).toEqual(c.assainis);
+      expect(parseTags(c.entree), json(c.entree)).toEqual(spelled(c.parse));
+      expect(assainirTags(c.entree), json(c.entree)).toEqual(spelled(c.assainis));
     }
     for (const c of V.preparer) {
       const [n, d, b, t] = c.entree as [string, string, string, unknown];
@@ -275,7 +300,9 @@ describe("slugs, jetons et rendus (vecteurs Python)", () => {
 
   it("_render_frontmatter, _render_skill_md et _slug_from_skill_md", () => {
     for (const c of V.frontmatters)
-      expect(rendreFrontmatter(decoderFm(c.entree) as Frontmatter), json(c.entree)).toBe(c.rendu);
+      expect(rendreFrontmatter(decoderFm(c.entree) as Frontmatter), json(c.entree)).toBe(
+        [...JSON_SPELLING].reduce((t, [py, js]) => t.replaceAll(`: ${py}\n`, `: ${js}\n`), c.rendu),
+      );
     for (const c of V.skill_md) {
       const [slug, d, b, t, dom] = c.entree as [string, string, string, unknown, string];
       expect(rendreSkillMd(slug, d, b, t, dom), json(c.entree)).toBe(c.rendu);
@@ -350,7 +377,7 @@ describe("écritures (résultats et arbre après chaque opération)", () => {
       for (const etape of sc.etapes) {
         const { op, arbre, ...attendu } = etape;
         expect(json(await issue(operation(op, racine), racine)), json(op)).toBe(json(attendu));
-        expect(await empreinteArbre(racine), json(op)).toEqual(arbre);
+        expect(await fingerprintInPythonSpelling(racine), json(op)).toEqual(arbre);
         invalidateSkillsScanCache();
       }
     },

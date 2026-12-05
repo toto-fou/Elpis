@@ -73,6 +73,33 @@ describe("familles d'outils", () => {
     expect(FAMILY_CATEGORY).toEqual(c["FAMILY_CATEGORY"]);
   });
 
+  /** The warnings spell the names as JSON (the vector holds Python reprs): the expected texts, by raw value. */
+  const JSON_WARNINGS: Readonly<Record<string, readonly string[]>> = {
+    filesystem: [
+      'famille d\'outils inconnue ignorée : "filesystem"',
+      'aucune famille connue dans "filesystem" → toutes les familles',
+    ],
+    "filesystem,all": ['famille d\'outils inconnue ignorée : "filesystem"'],
+    "fs,inconnue": ['famille d\'outils inconnue ignorée : "inconnue"'],
+    "-inconnue": ['famille d\'outils inconnue ignorée : "inconnue"'],
+    "- fs": ['famille d\'outils inconnue ignorée : " fs"'],
+    "all,-all": ['famille d\'outils inconnue ignorée : "all"'],
+    é: ['famille d\'outils inconnue ignorée : "é"', 'aucune famille connue dans "é" → toutes les familles'],
+    "zeta,alpha,-beta,-aa": [
+      'famille d\'outils inconnue ignorée : "zeta"',
+      'famille d\'outils inconnue ignorée : "alpha"',
+      'famille d\'outils inconnue ignorée : "aa"',
+      'famille d\'outils inconnue ignorée : "beta"',
+      'aucune famille connue dans "zeta,alpha,-beta,-aa" → toutes les familles',
+    ],
+    "-": ['famille d\'outils inconnue ignorée : ""'],
+    "--fs": ['famille d\'outils inconnue ignorée : "-fs"'],
+    "xxx\u{1f600}": [
+      'famille d\'outils inconnue ignorée : "xxx\u{1f600}"',
+      'aucune famille connue dans "xxx\u{1f600}" → toutes les familles',
+    ],
+  };
+
   it("parse_families : sortie et avertissements", async () => {
     for (const cas of F["parse_families"] as Dict[]) {
       const avert: string[] = [];
@@ -81,7 +108,8 @@ describe("familles d'outils", () => {
         cas["out"] as Issue,
         String(cas["raw"]),
       );
-      expect(avert, String(cas["raw"])).toEqual(cas["warnings"]);
+      const raw = String(cas["raw"]);
+      expect(avert, raw).toEqual(Object.hasOwn(JSON_WARNINGS, raw) ? JSON_WARNINGS[raw] : cas["warnings"]);
     }
   });
 
@@ -288,24 +316,16 @@ describe("serveurs des comptes", () => {
   });
 
   it("paires : nettoyage, fusion « vide = inchangé », vue publique", async () => {
-    for (const cas of S["sanitize_pairs"] as Dict[])
+    for (const cas of S["sanitize_pairs"] as Dict[]) {
+      // Retired: an object, a number or a boolean in place of the list raised Python's KeyError or TypeError; a value that is not a list gives no pairs.
+      const raw = cas["raw"];
+      if (typeof raw === "number" || typeof raw === "boolean" || estDictTest(raw)) continue;
       await rejouer(
-        () => {
-          try {
-            return sanitizePairs(cas["raw"], cas["kind"] as string, cas["strict"] as boolean);
-          } catch (e) {
-            // The vector records Python's TypeError for a value that is not a list; the code raises a plain Error with a sentence.
-            if (e instanceof Error && e.message.startsWith("a list of pairs is expected, got ")) {
-              const erreur = new Error(e.message);
-              erreur.name = "TypeError";
-              throw erreur;
-            }
-            throw e;
-          }
-        },
+        () => sanitizePairs(raw, cas["kind"] as string, cas["strict"] as boolean),
         cas["out"] as Issue,
         JSON.stringify(cas).slice(0, 200),
       );
+    }
     for (const cas of S["merge_pairs"] as Dict[])
       await rejouer(
         () => mergePairs(cas["old"], cas["new"], "headers"),
@@ -317,8 +337,10 @@ describe("serveurs des comptes", () => {
   });
 
   it("secrets, identifiants publics et noms d'en-têtes", async () => {
+    // Retired: a `null` secret; the route and the vault hand over text.
     for (const cas of S["normalize_secret"] as Dict[])
-      expect(normalizeSecret(cas["mode"], cas["secret"]), JSON.stringify(cas)).toBe(cas["out"]);
+      if (typeof cas["secret"] === "string")
+        expect(normalizeSecret(cas["mode"] as string, cas["secret"]), JSON.stringify(cas)).toBe(cas["out"]);
     for (const cas of S["shared_id"] as Dict[]) {
       // Retired rows: `1_0` and non-ASCII digits were numbers through Python's int().
       const rest = typeof cas["id"] === "string" ? cas["id"].slice("shared:".length) : "";
@@ -329,8 +351,10 @@ describe("serveurs des comptes", () => {
     for (const cas of S["public_id"] as Dict[])
       if (typeof cas["id"] === "number" && Number.isInteger(cas["id"]))
         await rejouer(() => publicId(cas["id"] as number), cas["out"] as Issue, JSON.stringify(cas));
+    // Retired: a `null` header name; the callers hand over text.
     for (const cas of S["header_name_ok"] as Dict[])
-      expect(headerNameOk(cas["name"]), JSON.stringify(cas)).toBe(cas["out"]);
+      if (typeof cas["name"] === "string")
+        expect(headerNameOk(cas["name"]), JSON.stringify(cas)).toBe(cas["out"]);
   });
 
   /** Écarts voulus avec Python après la migration 0029 : mode implicite d'un ancien `authorization` rendu explicite, parties jamais envoyées (jeton d'un stdio, variables d'un HTTP) non reprises, chiffré mal formé signalé. */
@@ -433,16 +457,27 @@ describe("serveurs des comptes", () => {
     ];
     const cas = S["fusions"] as Dict[];
     expect(cas.length).toBe(30);
+    // Retired part of a row: a `command` that is not text reads as the empty text (it was its Python spelling); the settings save refuses such an entry before the merge.
+    const emptyCommand = (e: unknown): unknown =>
+      estDictTest(e) && estDictTest(e["entree"]) ? { ...e, entree: { ...e["entree"], command: "" } } : e;
     for (const c of cas) {
       oublierVerdictsUrl();
       const out = c["out"] as Issue;
+      const recus = c["new"] as unknown[];
+      const commandNotText = recus.some((e) => estDictTest(e) && typeof e["command"] === "number");
       await rejouer(
         async () =>
-          (await mergePersonalMcp(anciens, c["new"], { confiance: c["allow_stdio"] as boolean })).map(
+          (await mergePersonalMcp(anciens, recus, { confiance: c["allow_stdio"] as boolean })).map(
             ({ entree, valeur }) => ({ entree, valeur }),
           ),
-        "valeur" in out ? { valeur: (out.valeur as unknown[]).map(versCoffre) } : out,
-        `${JSON.stringify(c["new"])} ${String(c["allow_stdio"])}`,
+        "valeur" in out
+          ? {
+              valeur: (out.valeur as unknown[])
+                .map(versCoffre)
+                .map((e) => (commandNotText ? emptyCommand(e) : e)),
+            }
+          : out,
+        `${JSON.stringify(recus)} ${String(c["allow_stdio"])}`,
       );
     }
   });
@@ -492,7 +527,17 @@ describe("serveurs des comptes", () => {
       ligneEnConfig(ligneLue(lignes[1] as Ligne), v1);
     }
     const avertis = journal.filter((l) => l.niveau === "warn").map((l) => `[${l.domaine}] ${l.message}`);
-    expect(avertis).toEqual(S["avertissements"]);
+    // The refused names are spelled as JSON (the vector holds Python reprs).
+    expect(avertis).toEqual([
+      '[mcp] headers : nom enregistré refusé par la validation, paire ignorée : "X-K\\n"',
+      '[mcp] env : nom enregistré refusé par la validation, paire ignorée : "BAD NAME"',
+      '[mcp] env : nom enregistré refusé par la validation, paire ignorée : "TRAIL\\n"',
+      '[mcp] env : nom enregistré refusé par la validation, paire ignorée : "ÉTÉ"',
+      '[mcp] headers : nom enregistré refusé par la validation, paire ignorée : "X-Clé"',
+      '[mcp] headers : nom enregistré refusé par la validation, paire ignorée : "Host"',
+      '[mcp] env : nom enregistré refusé par la validation, paire ignorée : "PYTHONPATH"',
+    ]);
+    expect(S["avertissements"]).toHaveLength(7);
     oublierAvertissementsPaires();
   });
 

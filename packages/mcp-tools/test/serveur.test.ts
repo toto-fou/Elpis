@@ -246,7 +246,7 @@ describe("tools/call", () => {
     });
     expect((await b.appeler("sortie_validee"))["isError"]).toBe(false);
     expect(await b.appeler("sortie_validee", { bon: false })).toEqual({
-      content: [{ type: "text", text: "Output validation error: 'x' is not of type 'integer'" }],
+      content: [{ type: "text", text: 'Output validation error: "x" is not of type "integer"' }],
       isError: true,
     });
   });

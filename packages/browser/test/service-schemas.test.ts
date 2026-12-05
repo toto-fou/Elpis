@@ -21,7 +21,9 @@ import {
   parsePageState,
   parseScreenshotReply,
   parseServiceError,
+  parseSessionsList,
   parseSnapshot,
+  parseStartReply,
 } from "../src/service-reply-schema";
 import {
   extractPwScreenshotUrl,
@@ -102,6 +104,13 @@ const fourTexts = (n: unknown): boolean =>
   isObject(n) && ["role", "type", "name", "text"].every((k) => typeof n[k] === "string");
 const threeTexts = (n: unknown): boolean =>
   isObject(n) && ["tag", "role", "name"].every((k) => typeof n[k] === "string");
+const sessionItem = (n: unknown): boolean =>
+  isObject(n) &&
+  typeof n["session_id"] === "string" &&
+  typeof n["url"] === "string" &&
+  textOrAbsent(n["origin"]) &&
+  Number.isSafeInteger(n["tabs"]) &&
+  Number.isSafeInteger(n["active_tab"]);
 
 let warnings: string[] = [];
 beforeEach(() => {
@@ -210,6 +219,98 @@ describe("replies of the browser service", () => {
       expect(parsed.complete).toBe(parsed.items.length === list.length);
     },
   );
+  prove(
+    "parseStartReply",
+    (r) =>
+      anything(r, {
+        session_id: () => pick(r, TEXTS),
+        sid: () => pick(r, TEXTS),
+        ok: () => r() < 0.5,
+        error: () => pick(r, TEXTS),
+        status: () => "started",
+      }),
+    parseStartReply,
+    (v) =>
+      isObject(v) &&
+      textOrAbsent(v["session_id"]) &&
+      textOrAbsent(v["sid"]) &&
+      (v["ok"] === undefined || typeof v["ok"] === "boolean") &&
+      textOrAbsent(v["error"]),
+  );
+  prove(
+    "parseSessionsList",
+    (r) =>
+      anything(r, {
+        sessions: () =>
+          Array.from({ length: Math.floor(r() * 4) }, () =>
+            anything(
+              r,
+              {
+                session_id: () => pick(r, TEXTS),
+                url: () => pick(r, TEXTS),
+                origin: () => pick(r, TEXTS),
+                tabs: () => pick(r, NUMBERS),
+                active_tab: () => pick(r, NUMBERS),
+                idle_sec: () => 3,
+              },
+              0.9,
+            ),
+          ),
+        count: () => 1,
+      }),
+    parseSessionsList,
+    (v) => isObject(v) && Array.isArray(v["sessions"]),
+    (parsed, v) => {
+      const list = (v as { sessions: unknown[] }).sessions;
+      const readable = list.filter(sessionItem);
+      expect(parsed.sessions.map((s) => s.raw)).toEqual(readable);
+      expect(parsed.complete).toBe(readable.length === list.length);
+    },
+  );
+
+  it("start and sessions replies as the service and the client send them", () => {
+    expect(
+      parseStartReply({ status: "started", session_id: "abc", url: "https://a.example/", title: "" })?.fields,
+    ).toEqual({ session_id: "abc" });
+    expect(
+      parseStartReply({ status: "reused", reused: true, session_id: "abc", tab_index: 1, total_tabs: 2 })
+        ?.fields,
+    ).toEqual({ session_id: "abc" });
+    const conflict = {
+      ok: false,
+      error: "session_options_need_new_session",
+      message: "A session is already open for this account",
+      fix: "Start again with isolated=true",
+      ignored_options: ["viewport"],
+      session_id: "abc",
+    };
+    expect(parseStartReply(conflict)?.fields).toEqual({
+      ok: false,
+      error: conflict.error,
+      session_id: "abc",
+    });
+    expect(parseStartReply({ sid: "old" })?.fields).toEqual({ sid: "old" });
+    expect(parseStartReply({ session_id: 5 })).toBeNull();
+    const item = {
+      session_id: "abc",
+      owner: "u_1",
+      idle_sec: 3,
+      age_sec: 9,
+      url: "https://a.example/",
+      tabs: 2,
+      active_tab: 1,
+      ttl_remaining_sec: 1700,
+      isolated: true,
+    };
+    const list = parseSessionsList({ count: 2, sessions: [item, { session_id: "x", url: "?", tabs: "2" }] });
+    expect(list?.complete).toBe(false);
+    expect(list?.sessions.map((s) => s.fields)).toEqual([
+      { session_id: "abc", url: "https://a.example/", tabs: 2, active_tab: 1 },
+    ]);
+    expect(list?.sessions[0]?.raw).toEqual(item);
+    expect(parseSessionsList({ count: 0 })).toBeNull();
+  });
+
   it("parseAncestors: 10,000 arbitrary values, odd items skipped, never a throw", () => {
     const r = mulberry32(5);
     for (let i = 0; i < N; i++) {

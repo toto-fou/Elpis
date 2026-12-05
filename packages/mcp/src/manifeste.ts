@@ -10,7 +10,6 @@ import {
   urlunsplit,
   estDict,
   parseJsonNonFinite,
-  reprPy,
   trimEndChars,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
@@ -668,7 +667,7 @@ function familyNames(
   if (typeof value === "string") return parseFamilies(value, (m) => warnings.push(`${where} : ${m}`));
   const wanted = new Set(value.map((x) => x.trim().toLowerCase()));
   for (const u of [...wanted].filter((x) => !FAMILY_NAMES.includes(x)).sort(comparePointsDeCode))
-    warnings.push(`${where} : famille d'outils inconnue ignorée : ${reprPy(u)}`);
+    warnings.push(`${where} : famille d'outils inconnue ignorée : ${JSON.stringify(u)}`);
   return FAMILY_NAMES.filter((f) => wanted.has(f));
 }
 

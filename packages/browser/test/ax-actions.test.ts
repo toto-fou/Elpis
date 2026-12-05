@@ -105,7 +105,7 @@ async function jouer(b: Base, op: Op): Promise<unknown> {
     });
   }
   if (genre === "inspection") return recordInspection(b, a[0] as string, inspectionNodes(a[1]));
-  if (genre === "search") return searchNodes(b, a[0] as string, a[1] as string, a[2]);
+  if (genre === "search") return searchNodes(b, a[0] as string, a[1] as string, a[2] as number);
   return findPath(b, a[0] as string, a[1] as string, a[2] as string | null, a[3] as number);
 }
 

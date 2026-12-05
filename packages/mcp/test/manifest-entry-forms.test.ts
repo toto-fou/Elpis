@@ -548,7 +548,7 @@ export const ENTRY_TABLES: EntryTable[] = [
       r("list padded upper case", [" GIT ", "Fs"], { value: ["fs", "git"] }),
       r("list unknown name", ["git", "nope"], {
         value: ["git"],
-        w: ["n : famille d'outils inconnue ignorée : 'nope'"],
+        w: ['n : famille d\'outils inconnue ignorée : "nope"'],
       }),
       r("list non-text items", ["git", 5, null, true, ["fs"]], {
         value: [],

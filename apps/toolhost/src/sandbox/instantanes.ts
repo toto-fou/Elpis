@@ -24,8 +24,8 @@ import type { ArchiveAgent, ErreurAgent, ExtractReport } from "@elpis/sandbox";
 import {
   fixedText,
   decoderUtf8,
-  estAlnumPy,
   HttpError,
+  isFolderNameAlnum,
   journalDe,
   messageErreurOs,
   realpathLenient,
@@ -78,7 +78,7 @@ function plafonds(): { membre: number; total: number } {
 export function nomDossierInstantanes(brut: string, uid: number): string {
   return (
     Array.from(brut)
-      .filter((c) => estAlnumPy(c) || c === "-" || c === "_")
+      .filter((c) => isFolderNameAlnum(c) || c === "-" || c === "_")
       .join("") || `user_${uid}`
   );
 }

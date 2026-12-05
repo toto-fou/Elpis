@@ -89,7 +89,7 @@ export { clesOrdonnees, estCleEntiere, noterOrdreDesCles } from "./ordre";
 export { brancherJournal, journalDe, journalStderr } from "./journal";
 export type { FabriqueJournal, Journal } from "./journal";
 export { formatGabarit } from "./format";
-export { casefoldPy, nfcPy, sansAccentsPy } from "./unicode";
+export { casefoldPy, isFolderNameAlnum, nfcPy, sansAccentsPy } from "./unicode";
 export {
   decoderUtf8,
   decoderUtf8Py,

@@ -16,19 +16,19 @@ export type Demande = {
   priorite?: Priorite;
   etapes: Etape[];
 };
-export type PolitiquePy = { max_models?: number; max_concurrency?: number };
+export type PolicyLimits = { max_models?: number; max_concurrency?: number };
 export type Entrees = {
   harnais: "ordonnanceur";
-  serveurs: Record<string, PolitiquePy>;
+  serveurs: Record<string, PolicyLimits>;
   mode?: "classic" | "optimized";
   demandes: Demande[];
-  actions?: { a: number; annuler?: string; politique?: Record<string, PolitiquePy> }[];
+  actions?: { a: number; annuler?: string; politique?: Record<string, PolicyLimits> }[];
   instantanes?: number[];
 };
 export type Instantane = Record<string, string[]>;
 export type Sorties = { ordre: string[]; instantanes: Record<string, Instantane> };
 /** Appelé après chaque événement du scénario (vérification d'invariants). */
-export type Observateur = (q: LLMQueue, t: number, politiques: Record<string, PolitiquePy>) => void;
+export type Observateur = (q: LLMQueue, t: number, politiques: Record<string, PolicyLimits>) => void;
 
 export const FINS = ["fin", "abandon", "refus_disjoncteur", "echec_transport"];
 const CLES = {
@@ -91,7 +91,7 @@ export async function rejouer(
 ): Promise<Sorties & { finies: Set<string> }> {
   verifier(entrees);
   const politiques = structuredClone(entrees.serveurs);
-  const versPolitique = (p: PolitiquePy = {}) => ({
+  const versPolitique = (p: PolicyLimits = {}) => ({
     maxModels: p.max_models ?? 1,
     maxConcurrency: p.max_concurrency ?? 1,
   });

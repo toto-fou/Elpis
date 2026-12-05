@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import type { LLMQueue } from "../../src/llm/scheduler/file";
 import { rejouer } from "./scenario";
-import type { Demande, Entrees, Etape, PolitiquePy } from "./scenario";
+import type { Demande, Entrees, Etape, PolicyLimits } from "./scenario";
 
 /** mulberry32 : suite pseudo-aléatoire reproductible. */
 function aleatoire(graine: number): () => number {
@@ -22,7 +22,7 @@ function scenario(graine: number): Entrees {
   const r = aleatoire(graine);
   const entier = (a: number, b: number): number => a + Math.floor(r() * (b - a + 1));
   const choix = <T>(xs: T[], defaut: T): T => xs[Math.floor(r() * xs.length)] ?? defaut;
-  const serveurs: Record<string, Required<PolitiquePy>> = {};
+  const serveurs: Record<string, Required<PolicyLimits>> = {};
   for (const s of ["A", "B"].slice(0, entier(1, 2)))
     serveurs[s] = { max_models: entier(1, 2), max_concurrency: entier(1, 3) };
   const simple = (): Etape => (r() < 0.6 ? { generer: entier(1, 6) } : { outil: entier(1, 5) });

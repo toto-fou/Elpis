@@ -91,7 +91,11 @@
       "type": "mode"
     },
     {
-      "text": "Réponse après la tentative.",
+      "text": "Réponse après",
+      "type": "content_token"
+    },
+    {
+      "text": " la tentative.",
       "type": "content_token"
     }
   ],
@@ -110,7 +114,7 @@
     "thinking": "",
     "thinking_tokens": 0,
     "thinking_tokens_estimated": false,
-    "tool_input_tokens": 225,
+    "tool_input_tokens": 216,
     "truncated": false,
     "truncated_in_think": false
   },

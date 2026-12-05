@@ -1,31 +1,16 @@
 # Goldens : entrées et sorties figées
 
 Chaque fichier de ce dossier fige le comportement d'un scénario : ses **entrées**
-(clé `entrees`) et ce que le code produit à partir d'elles. Le code Python les
-rejouait jusqu'au retrait du core Python (B1-36) ; le harnais `runs` a perdu le
-sien avec le Python d'elpis-tools (lot audit OSS). Tous sont figés et
-rejoués par le TypeScript, qui doit produire les mêmes sorties, octet pour octet après canonicalisation
-(JSON trié, indenté de deux espaces, UTF-8).
+(clé `entrees`) et ce que le code TypeScript produit à partir d'elles. Les
+tests les rejouent et comparent la sortie, valeur pour valeur, à ce que le
+fichier contient : un fichier est ce que le code rend aujourd'hui, JSON simple.
+Un golden se réécrit en rejouant le scénario avec le test de son harnais, le
+diff est relu avant d'être gardé.
 
-## Goldens non rejoués en TS (décision du user, E23)
-
-Le chat n'a plus qu'un chemin en TypeScript, la boucle agentique complète : le
-chemin de chat « classique » (réponse sans outils) n'est
-pas porté. `llama_chat_stream_tokens` reste porté pour ses autres usages (titre
-d'un chat neuf, appelé avant le choix du chemin). Les goldens qui passent par le
-chemin classique étaient rejoués par Python jusqu'à B1-36 et **ne sont pas rejoués en TS** :
-
-- `boucle_*`, `payload_*`, `events_*` dont `entrees.chemin` vaut `classique`
-  (aujourd'hui `payload_classic`) ;
-- `flux_route_*` dont le moteur est `classique` ou `panne` (ce dernier remplace
-  aussi `llama_chat_stream_tokens`) : tous sauf les `flux_route_outils*`.
-
-`payload_classic` est le seul de ces goldens dont une partie est rejouée : son tour n'est pas
-rejoué, mais son payload l'est par `apps/core/test/llm/providers/llama.test.ts`
-(`llama_chat_stream_tokens`).
-Les comportements de route qu'ils figent (titre, conflit, continuer, détaché,
-reprenable, Stop en file, Stop, panne) sont refigés sur le moteur `outils` :
-`flux_route_outils_*` (11), rejoués en B1-20b.
+Le chat n'a qu'un chemin, la boucle agentique complète (chemin `outils`).
+`payload_classic` est le seul golden d'un autre chemin : son payload est relu
+par `apps/core/test/llm/providers/llama.test.ts` (`llama_chat_stream_tokens`),
+son tour n'est pas rejoué.
 
 ## Format commun
 
@@ -42,25 +27,22 @@ Tous les goldens de ce dossier ont ce format :
 - Tout ce qui varie d'une exécution à l'autre (identifiants d'appel ou de chat,
   horodatages, durées) est fixé dans `entrees` ou retiré des sorties (règles
   de chaque harnais).
-- Forme canonique : `json.dumps(obj, ensure_ascii=False, indent=2,
-  sort_keys=True)` de Python, suivie d'un saut de ligne ; c'est aussi la forme
-  hachée par les empreintes (sans ce saut de ligne final).
-- Nombres : les entrées n'ont aucun flottant à partie décimale nulle (`100`,
-  jamais `100.0` ; vérifié au rejeu). Les sorties gardent l'écriture de
-  Python (`1.0` reste `1.0`) : le rejeu TS compare après normalisation des
-  nombres.
-- Erreurs : les sorties citent une erreur sous la forme `<Nom>: <message>`
-  (champ `detail`), où `<Nom>` est le nom de la classe d'exception Python que
-  chaque harnais précise. Écart voulu : l'événement `error` d'une panne du tour
-  ne porte plus le message brut de l'exception (`detail` : « Le détail figure
-  dans le journal du serveur. »), `flux_route_outils_panne` est refigé ainsi.
+- Forme du fichier : JSON, clés triées, indenté de deux espaces, UTF-8, suivi
+  d'un saut de ligne ; c'est aussi la forme hachée par les empreintes (sans ce
+  saut de ligne final).
+- Nombres : écrits comme `JSON.stringify` les écrit (`1`, jamais `1.0`).
+- Erreurs : une erreur de la boucle se cite sous la forme `<nom>: <message>`
+  (champ `detail`), où `<nom>` est le `name` de l'erreur levée (`Error`,
+  `TypeError`, `TimeoutError`…). L'événement `error` d'une panne du tour de
+  route ne porte pas le message brut de l'exception (`detail` : « Le détail
+  figure dans le journal du serveur. »).
 - Le vocabulaire des entrées est fermé : une clé ou une valeur hors
   vocabulaire est une erreur, pas une option ignorée.
 
 ## Harnais `ordonnanceur`
 
 Neuf fichiers (`ordonnanceur_*.json`, v9 §7 bis) : l'admission des appels au
-moteur par `llm_scheduling_guard` (exclusivité de modèle, créneaux, priorités,
+moteur par `LLMQueue` (exclusivité de modèle, créneaux, priorités,
 mode optimized, disjoncteur, annulation, politique à chaud). Un fichier peut
 porter plusieurs serveurs indépendants, chacun étant un scénario. Rejeu :
 `apps/core/test/scheduler/`.
@@ -68,8 +50,8 @@ porter plusieurs serveurs indépendants, chacun étant un scénario. Rejeu :
 Variante modélisée : un seul processus, verrou d'exclusivité local (sans
 Redis), chemin outils de la boucle, serveurs llama.cpp dont `/props` ne répond
 pas (la politique fait foi). Les temps sont des secondes logiques à partir de
-0 ; le rejeu Python fait tourner l'ordonnanceur réel dans une boucle asyncio
-dont l'horloge saute au prochain minuteur, sans sommeil réel.
+0 ; le rejeu fait tourner l'ordonnanceur réel sous une horloge logique qui
+saute au prochain minuteur, sans sommeil réel.
 
 ### Règles figées
 
@@ -78,9 +60,7 @@ Tout est propre à chaque serveur : deux serveurs ne se gênent jamais.
 **Niveau 1 : modèle actif.**
 
 1. Un serveur a au plus un modèle actif ; le *groupe* est l'ensemble des
-   demandes admises sur ce modèle. `max_models` vaut 1 dans le vocabulaire :
-   le Python n'admet qu'un modèle actif par serveur, quelle que soit cette
-   valeur.
+   demandes admises sur ce modèle. `max_models` vaut 1 dans les fichiers.
 2. Une demande pour le modèle actif rejoint le groupe aussitôt, `high` comme
    `low`, même si d'autres attendent un autre modèle ; elle reste soumise aux
    créneaux (niveau 2).
@@ -133,15 +113,14 @@ Tout est propre à chaque serveur : deux serveurs ne se gênent jamais.
 **Annulation** (`{"a": t, "annuler": id}`) :
 
 14. Elle n'agit que pendant l'attente (avant `admis`) ; sinon elle est sans
-    effet. L'attente est sondée toutes les 0,25 s : l'abandon est constaté au
-    premier multiple de 0,25 qui suit `a`.
+    effet. L'abandon est constaté à l'instant `a` même.
 
 ### Règles de construction (vérifiées par le rejeu)
 
 - Grille de 0,25 s : arrivées, durées d'étapes, instants de politique et
   instantanés en sont des multiples ; `annuler` n'en est jamais un, et
   tombe après l'arrivée de la demande visée. Une demande admise entre `a` et
-  le multiple suivant rendrait l'annulation ambiguë : refusé.
+  le multiple suivant serait refusé.
 - Une arrivée ou une politique ne tombe jamais au même instant qu'une
   libération (`fin`, `rend`, `abandon`, `echec_transport`,
   `refus_disjoncteur`) sur le même serveur.
@@ -187,8 +166,8 @@ exécutées une fois la demande admise :
 
 ## Harnais `boucle`
 
-Un tour de la boucle outillée (`run_chat_multi_mcp`), ou, chemin `classique`
-(non rejoué en TS, E23), une génération sans outils (`llama_chat_stream_tokens`), joué contre un faux
+Un tour de la boucle outillée (`runChatMultiMcp`), ou, chemin `classique`
+(`payload_classic` seul, son tour n'est pas rejoué), une génération sans outils (`llama_chat_stream_tokens`), joué contre un faux
 moteur qui sert des flux SSE scriptés. Fichiers `boucle_*` (tour complet),
 `payload_*` (payloads envoyés) et `events_*` (suite des types d'événements).
 
@@ -220,8 +199,8 @@ première de la liste s'applique. Effets :
 
 - `reponse` : cet objet est rendu à la place du flux, sous la forme agrégée
   d'une réponse `chat.completion` (par exemple `{"choices": []}`) ;
-- `connexion` : erreur `ConnectError` (httpx) de ce message ;
-- `http` `{"statut", "corps"}` : erreur `HTTPStatusError` (httpx) de message
+- `connexion` : erreur `ConnectError` de ce message ;
+- `http` `{"statut", "corps"}` : erreur `HTTPStatusError` de message
   `HTTP <statut>`, pour la requête `POST
   http://moteur.invalid/v1/chat/completions`, dont la réponse a ce statut et ce
   corps texte.
@@ -230,11 +209,10 @@ première de la liste s'applique. Effets :
 `tools` (liste vide si aucun) et le `tool_choice` que la boucle a transmis.
 
 **Outils.** `{"definition", "comportement", "duree_s"?, "barriere"?,
-"message"?}`. Comportements, résultat sérialisé comme `json.dumps` de Python
-(séparateurs `", "` et `": "`, non-ASCII gardé) : `echo` →
-`{"ok": true, "echo": <arguments>}` ; `somme` → `{"ok": true, "sum": a + b}`
-(argument absent, nul ou faux : 0) ; `ok` → `{"ok": true}` ; `marque` →
-`{"ok": true, "marque": <x>}` ; `echec` → l'outil lève une `RuntimeError` de
+"message"?}`. Comportements, résultat sérialisé par `JSON.stringify` : `echo` →
+`{"ok":true,"echo":<arguments>}` ; `somme` → `{"ok":true,"sum":a+b}`
+(argument absent, nul ou faux : 0) ; `ok` → `{"ok":true}` ; `marque` →
+`{"ok":true,"marque":<x>}` ; `echec` → l'outil lève une `Error` de
 texte `message` (requis pour `echec`, interdit ailleurs). `duree_s` : attente
 réelle avant de répondre. `barriere` : un groupe réunit les outils déclarés avec
 le même nom de barrière ; chacun ne répond qu'une fois tous les outils du groupe
@@ -248,7 +226,7 @@ lancés (ils tournent donc en parallèle ; groupe incomplet : échec après 5 s)
 | `contexte` | entier positif : fenêtre du modèle de `n` jetons ; ratio caractères/jeton gelé à sa valeur d'amorce (3,3), jamais mis à jour par les usages du flux |
 | `compression_du_tour` | `false` (seule valeur) : compaction désactivée pour ce tour |
 | `compression` | réglages de compression figés, surcharges possibles : `COMPRESSION_ENABLED` true, `COMPRESSION_KEEP_RECENT` 2, `COMPRESSION_KEEP_BRIDGE` 1, `COMPRESSION_MAX_PER_CHAT` 5, `COMPACTION_BUFFER_TOKENS` 0, `COMPACTION_PARTIAL_TARGET_RATIO` 0,6 ; modèle et point d'accès externes vides ; pas d'indexation plein texte |
-| `comptage_factice` | `true`, avec `compression` : jetons comptés par le compresseur = somme des longueurs des contenus texte // 3, au moins 1 |
+| `comptage_factice` | `true`, avec `compression` : jetons comptés par le compresseur = somme des longueurs des contenus texte divisée par 3 (partie entière), au moins 1 |
 | `reglages` | `{"LLAMA_TOOL_LOOP_MAX_S": s}` : mur d'horloge de la boucle |
 | `categories` | `{outil: catégorie}` ; les autres outils sont `other` |
 
@@ -256,7 +234,7 @@ lancés (ils tournent donc en parallèle ; groupe incomplet : échec après 5 s)
 "nombre": n, "taille": c}` vaut, pour chaque `i` de `p` à `p + n - 1`, deux
 messages : `{"role": "assistant", "content": null, "tool_calls": [{"id": "c<i>",
 "type": "function", "function": {"name": "execute_shell", "arguments":
-"{\"command\": \"./step_<i>.sh\"}"}}]}` puis `{"role": "tool",
+"{\"command\":\"./step_<i>.sh\"}"}}]}` puis `{"role": "tool",
 "tool_call_id": "c<i>", "content": bloc(c, "shell<i>")}`. `bloc(c, l)` fait
 exactement `c` caractères : `"<<HEAD l>>\n"`, puis la ligne
 `"l sortie ligne deterministe " + 60 × "x" + "\n"` répétée et tronquée, puis
@@ -266,9 +244,8 @@ exactement `c` caractères : `"<<HEAD l>>\n"`, puis la ligne
 `contexte` ; `/tokenize` indisponible partout (comptages exacts absents,
 estimation) ; échantillonnage du modèle
 `{}` ; slot `-1` ; pas de vision ; pas de sonde de disponibilité ; métriques
-d'outils non enregistrées ; `secrets.token_hex(n)` rend 1, 2, 3… en
-hexadécimal sur `2n` caractères complétés de zéros ; attentes
-(`asyncio.sleep`) instantanées ; mémoires de processus vierges (ratio mesuré,
+d'outils non enregistrées ; le jeton aléatoire hexadécimal de `n` octets rend 1, 2, 3… sur
+`2n` caractères complétés de zéros ; attentes instantanées ; mémoires de processus vierges (ratio mesuré,
 support de `continue_final_message`) ; appel avec l'utilisateur `golden`, le
 chat `golden-chat`, le modèle `golden-model`, mémoire désactivée, aucun serveur
 MCP. Chemin `classique` : appel avec les seuls `messages`, modèle par défaut
@@ -306,7 +283,7 @@ indisponible (estimation), contrôle des URL de serveurs personnels désactivé.
 | `reglages_compte` | réglages du compte (`enable_mcp`, `mcp_servers`) ; facultatif |
 | `requete` | corps de la requête : `messages`, `chat_id`, `use_rag`, `active_mcp_servers`, `resumable`, `is_continue` |
 | `moteur` | faux moteur (ci-dessous) |
-| `pendant` | ce qui se passe au milieu de la réponse (ci-dessous) ; facultatif, moteur `classique`, ou `outils` dont un événement est un `content_token` ; `abandon_file`, `stop_en_file` et `pendant` s'excluent |
+| `pendant` | ce qui se passe au milieu de la réponse (ci-dessous) ; facultatif, seulement si un événement du moteur est un `content_token` ; `abandon_file`, `stop_en_file` et `pendant` s'excluent |
 | `file` | état de file rapporté par `queue_status` |
 | `abandon_file` | `true` : l'ordonnanceur rapporte une attente de 0,25 s puis abandonne la file, sans drapeau d'annulation |
 | `stop_en_file` | l'ordonnanceur rapporte une attente de 0,25 s puis attend, en sondant le drapeau d'annulation, et abandonne la file dès qu'il est posé. Dès que le client a reçu ce `queue_status` (celui qui porte `waited_ms`) : `ce_worker`, `/api/chat/cancel` réel (drapeau puis annulation de la tâche ; l'arrêt du flux du moteur est neutralisé) ; `autre_worker`, le drapeau seul (Stop reçu par un autre worker) |
@@ -316,28 +293,18 @@ indisponible (estimation), contrôle des URL de serveurs personnels désactivé.
 Sans `abandon_file` ni `stop_en_file`, l'ordonnanceur rapporte l'attente puis
 admet. Avec `stop_en_file`, le moteur n'est jamais appelé.
 
-Moteurs (`classique` et `panne` passent par le chemin classique : non rejoués en
-TS, E23) :
+Moteur (le seul : le chemin outillé) :
 
-- `classique` `{"raisonnement", "reponse", "usage", "titre"}` : le raisonnement
-  en un jeton (si la route demande les jetons de raisonnement), la première
-  moitié de la réponse (`len // 2` caractères), le moment `pendant`, la seconde
-  moitié ; rend le raisonnement, la réponse et `{"finish_reason": "stop",
-  "usage"}`. Un appel de titre (utilisateur `title`) rend seulement `titre`,
-  avec `{"finish_reason": "stop"}`, sans jeton ni moment `pendant`.
-- `panne` `{"jeton", "message"}` : émet `jeton`, puis lève une `RuntimeError`
-  de texte `message`.
 - `outils` `{"evenements", "final", "metrics", "titre", "panne"}` : la boucle
   émet `evenements` (chacun avec un `type`), le moment `pendant` venant juste
   après le premier `content_token`, puis rend `final` et `metrics`, ou bien,
-  avec `panne` (exclusif de `final` et `metrics`), lève une `RuntimeError` de
+  avec `panne` (exclusif de `final` et `metrics`), lève une `Error` de
   ce texte. Un appel de titre (utilisateur `title`) rend `titre` avec
   `{"finish_reason": "stop"}` ; sans `titre`, ou pour tout autre appel hors
-  boucle, il lève une `RuntimeError` (le titre retombe alors sur le début de la
-  question). Les fichiers `flux_route_outils_*` rejouent ainsi les scénarios du
-  moteur `classique` (titre, conflit, continuer, détaché, reprenable, Stop en
-  file, Stop pendant la génération, panne), raisonnement compris, sur le chemin
-  outillé, le seul que porte le TypeScript (E23). Un run est détaché à la
+  boucle, il lève une `Error` (le titre retombe alors sur le début de la
+  question). Les fichiers `flux_route_outils_*` figent les scénarios de la route (titre,
+  conflit, continuer, détaché, reprenable, Stop en file, Stop pendant la
+  génération, panne), raisonnement compris. Un run est détaché à la
   déconnexion s'il est reprenable ou si un outil a déjà tourné :
   `flux_route_outils_detache` (reprenable) émet son premier `content_token`
   avant les outils, `flux_route_outils_detache_outil` (non reprenable) après.
@@ -361,7 +328,7 @@ continue détaché).
   `persist_error`, `plan_mode_done`, et toujours `run_ids` (leur nombre, 0 si
   absent) et `metrics` (ses clés triées, `null` si absent) ; les autres
   événements sans `n` ni `ts`. Une panne du moteur y paraît comme
-  `RuntimeError: <message>`.
+  `Error: <message>`.
 - `base_apres`, `base_au_final`, `base_pendant_generation` : messages du chat
   en base, chacun réduit à `cles` (triées) et aux valeurs présentes parmi
   `role`, `content`, `thinking`, `isTruncated`, `toolLoopTruncated`,
@@ -427,13 +394,12 @@ leur identifiant en base ; une opération ne vise qu'une exécution ouverte.
 | `appel_llm` `{"cle", "prompt_ms"?, "predicted_ms"?}` | un appel de plus, temps cumulés (`prefill_ms`, `decode_ms`) |
 | `attente` `{"cle", "ms"}`, `outil` `{"cle", "categorie", "statut"}`, `fichiers` `{"cle", "chemins"}` | attente cumulée ; appel d'outil compté par catégorie (erreur si `statut` ≠ `success`) ; chemins distincts comptés |
 | `issue` `{"cle", "statut", "type_erreur"?}` | issue posée si aucune ne l'est encore (la première l'emporte), fin à `t` |
-| `fermer` `{"cle", "par"}` | sortie de la portée : `normale` (issue : celle posée, sinon le statut du dernier tour de la source, sinon `ok`), `annulation` (`cancelled`), `delai` (`timeout`), `erreur` (`error`), puis ligne finale écrite ; valeur rendue : nom de l'exception (`CancelledError`, `TimeoutError`, `RuntimeError`) ou `null` |
+| `fermer` `{"cle", "par"}` | sortie de la portée : `normale` (issue : celle posée, sinon le statut du dernier tour de la source, sinon `ok`), `annulation` (`cancelled`), `delai` (`timeout`), `erreur` (`error`), puis ligne finale écrite ; valeur rendue : nom de l'exception (`CancelledError`, `TimeoutError`, `Error`) ou `null` |
 | `perdre` `{"age_max_s"}` | exécutions `running` parties il y a plus de `age_max_s` → `lost`, fin à `t` ; nombre (une exécution encore ouverte écrase `lost` par son issue à sa fermeture) |
 | `purger` `{"jours"}` | suppression des exécutions parties il y a plus de `jours` × 86 400 s ; nombre |
 
-La ligne n'est écrite qu'à `ouvrir` et `fermer` (le Python l'écrit depuis un
-thread, dans l'ordre : une écriture plus ancienne ne remplace jamais une plus
-récente ; le rejeu l'écrit sur place). `thinking_tokens` est plafonné à
+La ligne n'est écrite qu'à `ouvrir` et `fermer` (une écriture plus ancienne ne remplace jamais une plus récente ; le rejeu
+l'écrit sur place). `thinking_tokens` est plafonné à
 `output_tokens` quand celui-ci est non nul ; `tool_tokens` est plafonné à
 `input_tokens`. Pas d'échantillonnage de la sandbox.
 
@@ -493,6 +459,6 @@ une fois ; les autres événements le sont encore.
   connexion est rejoué jusqu'à son `run_end`, sans `replay_done`.
 
 Les instants ne sont pas figés : ils dépendent des périodes de sondage ; le
-test Python vérifie le rejeu d'un bloc à la connexion et la grâce de 3 s. Ces
+test vérifie le rejeu d'un bloc à la connexion et la grâce de 3 s. Ces
 goldens durent moins de 15 s : ni `ping` (après 20 s de flux) ni contrôle de
 session (après 60 s) n'y paraissent.

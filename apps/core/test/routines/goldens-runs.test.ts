@@ -33,7 +33,7 @@ const NOMS = readdirSync(RACINE)
 
 type Operation = { a: number } & Record<string, Dict>;
 
-/** Instant relatif à T0 au millième, comme `_relatif` du harnais Python. */
+/** Instant relatif à T0 au millième. */
 function relatif(v: unknown): unknown {
   if (v === null || v === undefined) return null;
   return Math.round((Number(v) - T0) * 1000) / 1000;

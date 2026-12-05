@@ -81,7 +81,11 @@
       "type": "mode"
     },
     {
-      "text": "Première partie de la réponse,",
+      "text": "Première partie",
+      "type": "content_token"
+    },
+    {
+      "text": " de la réponse,",
       "type": "content_token"
     },
     {
@@ -100,7 +104,11 @@
       "type": "mode"
     },
     {
-      "text": "puis la seconde partie.",
+      "text": "puis la sec",
+      "type": "content_token"
+    },
+    {
+      "text": "onde partie.",
       "type": "content_token"
     }
   ],
@@ -120,7 +128,7 @@
     "thinking": "",
     "thinking_tokens": 0,
     "thinking_tokens_estimated": false,
-    "tool_input_tokens": 250,
+    "tool_input_tokens": 232,
     "truncated": false,
     "truncated_in_think": false
   },

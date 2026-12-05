@@ -115,7 +115,7 @@
     {
       "call_id": "e1",
       "name": "zeta_echo",
-      "result": "{\"ok\": true, \"echo\": {\"msg\": \"a\"}}",
+      "result": "{\"ok\":true,\"echo\":{\"msg\":\"a\"}}",
       "type": "tool_result"
     },
     {
@@ -130,14 +130,18 @@
       "type": "mode"
     },
     {
+      "text": "Fi",
+      "type": "content_token"
+    },
+    {
+      "text": "ni.",
+      "type": "content_token"
+    },
+    {
       "pct": 58,
       "total": 262144,
       "type": "kv_cache",
       "used": 152000
-    },
-    {
-      "text": "Fini.",
-      "type": "content_token"
     },
     {
       "keys": [
@@ -193,13 +197,13 @@
         ]
       },
       {
-        "content": "{\"ok\": true, \"echo\": {\"msg\": \"a\"}}",
+        "content": "{\"ok\":true,\"echo\":{\"msg\":\"a\"}}",
         "role": "tool",
         "tool_call_id": "e1"
       }
     ],
     "tool_history_delta": true,
-    "tool_input_tokens": 129630,
+    "tool_input_tokens": 129583,
     "truncated": false,
     "truncated_in_think": false
   },
@@ -222,7 +226,7 @@
         "tools",
         "user"
       ],
-      "empreinte": "e592f410278f164c",
+      "empreinte": "9c6c8ca9262a73aa",
       "max_tokens": 16384,
       "messages": [
         {
@@ -236,7 +240,7 @@
           "taille": 26
         },
         {
-          "empreinte": "b677f626ad02b80a",
+          "empreinte": "6854fc2d4ecdf4e1",
           "role": "assistant",
           "taille": 4
         },
@@ -246,7 +250,7 @@
           "taille": 115
         },
         {
-          "empreinte": "1aaeb094c7c368c7",
+          "empreinte": "d6d7e16739deec28",
           "role": "assistant",
           "taille": 4
         },
@@ -256,7 +260,7 @@
           "taille": 115
         },
         {
-          "empreinte": "06f65b39b26cd83e",
+          "empreinte": "9f43d169a94ccda9",
           "role": "assistant",
           "taille": 4
         },
@@ -266,7 +270,7 @@
           "taille": 115
         },
         {
-          "empreinte": "c85283ab7a96d063",
+          "empreinte": "f526c692261537b1",
           "role": "assistant",
           "taille": 4
         },
@@ -276,7 +280,7 @@
           "taille": 115
         },
         {
-          "empreinte": "c8dbc6dd09aa7d2c",
+          "empreinte": "ed768c46ac183b99",
           "role": "assistant",
           "taille": 4
         },
@@ -286,7 +290,7 @@
           "taille": 115
         },
         {
-          "empreinte": "b4f284d367ef130d",
+          "empreinte": "9c3f6b573ea66bb3",
           "role": "assistant",
           "taille": 4
         },
@@ -296,7 +300,7 @@
           "taille": 115
         },
         {
-          "empreinte": "ac89b6891fe9a0ac",
+          "empreinte": "34478a59a497b9dc",
           "role": "assistant",
           "taille": 4
         },
@@ -306,7 +310,7 @@
           "taille": 115
         },
         {
-          "empreinte": "21c7007c2ef316f3",
+          "empreinte": "4cedb214ef0f13cf",
           "role": "assistant",
           "taille": 4
         },
@@ -316,7 +320,7 @@
           "taille": 115
         },
         {
-          "empreinte": "d89a004c410d4963",
+          "empreinte": "b689af8444aa5031",
           "role": "assistant",
           "taille": 4
         },
@@ -326,7 +330,7 @@
           "taille": 115
         },
         {
-          "empreinte": "a8a203bdc03ba7d8",
+          "empreinte": "174f43f626a156d2",
           "role": "assistant",
           "taille": 4
         },
@@ -336,7 +340,7 @@
           "taille": 115
         },
         {
-          "empreinte": "d6592735f01e302b",
+          "empreinte": "279d174d3f1eb1ad",
           "role": "assistant",
           "taille": 4
         },
@@ -346,7 +350,7 @@
           "taille": 116
         },
         {
-          "empreinte": "c25f6631f06f6b27",
+          "empreinte": "ec8a39d3844db474",
           "role": "assistant",
           "taille": 4
         },
@@ -356,7 +360,7 @@
           "taille": 116
         },
         {
-          "empreinte": "1558fd59c56bbc18",
+          "empreinte": "9e0e3bcda1781da5",
           "role": "assistant",
           "taille": 4
         },
@@ -366,7 +370,7 @@
           "taille": 116
         },
         {
-          "empreinte": "9d6743c20c2c1a55",
+          "empreinte": "85f804cc52416a63",
           "role": "assistant",
           "taille": 4
         },
@@ -376,7 +380,7 @@
           "taille": 116
         },
         {
-          "empreinte": "963fe211934ef0f7",
+          "empreinte": "d033a8689cb109b4",
           "role": "assistant",
           "taille": 4
         },
@@ -386,7 +390,7 @@
           "taille": 116
         },
         {
-          "empreinte": "5ca892a2b34aa5ba",
+          "empreinte": "351b3a31676f57ea",
           "role": "assistant",
           "taille": 4
         },
@@ -396,7 +400,7 @@
           "taille": 116
         },
         {
-          "empreinte": "fa8e12237bc698d9",
+          "empreinte": "87ab8fe4eb1da1cf",
           "role": "assistant",
           "taille": 4
         },
@@ -406,7 +410,7 @@
           "taille": 116
         },
         {
-          "empreinte": "4c394172caaf33bd",
+          "empreinte": "57b49749345baef6",
           "role": "assistant",
           "taille": 4
         },
@@ -416,7 +420,7 @@
           "taille": 30319
         },
         {
-          "empreinte": "7cf9e9a96aed618d",
+          "empreinte": "b03c64ba9c527809",
           "role": "assistant",
           "taille": 4
         },
@@ -426,7 +430,7 @@
           "taille": 30319
         },
         {
-          "empreinte": "b864a8752140cfb8",
+          "empreinte": "d779d2fe4c9ab048",
           "role": "assistant",
           "taille": 4
         },
@@ -436,7 +440,7 @@
           "taille": 30319
         },
         {
-          "empreinte": "4236e6cea1181815",
+          "empreinte": "a39e30e74408fca5",
           "role": "assistant",
           "taille": 4
         },
@@ -446,7 +450,7 @@
           "taille": 30319
         },
         {
-          "empreinte": "2dd48b4b7aba17b0",
+          "empreinte": "62fbb4653f2ba643",
           "role": "assistant",
           "taille": 4
         },
@@ -456,7 +460,7 @@
           "taille": 30319
         },
         {
-          "empreinte": "cae67b9306473a22",
+          "empreinte": "e18ace6270027771",
           "role": "assistant",
           "taille": 4
         },
@@ -466,7 +470,7 @@
           "taille": 30319
         },
         {
-          "empreinte": "e7a14ca4c1edabfb",
+          "empreinte": "4f462a77e5fea187",
           "role": "assistant",
           "taille": 4
         },
@@ -499,7 +503,7 @@
         "tools",
         "user"
       ],
-      "empreinte": "e1a66417357279f7",
+      "empreinte": "3d06d18863e8d228",
       "max_tokens": 16384,
       "messages": [
         {
@@ -513,7 +517,7 @@
           "taille": 26
         },
         {
-          "empreinte": "b677f626ad02b80a",
+          "empreinte": "6854fc2d4ecdf4e1",
           "role": "assistant",
           "taille": 4
         },
@@ -523,7 +527,7 @@
           "taille": 115
         },
         {
-          "empreinte": "1aaeb094c7c368c7",
+          "empreinte": "d6d7e16739deec28",
           "role": "assistant",
           "taille": 4
         },
@@ -533,7 +537,7 @@
           "taille": 115
         },
         {
-          "empreinte": "06f65b39b26cd83e",
+          "empreinte": "9f43d169a94ccda9",
           "role": "assistant",
           "taille": 4
         },
@@ -543,7 +547,7 @@
           "taille": 115
         },
         {
-          "empreinte": "c85283ab7a96d063",
+          "empreinte": "f526c692261537b1",
           "role": "assistant",
           "taille": 4
         },
@@ -553,7 +557,7 @@
           "taille": 115
         },
         {
-          "empreinte": "c8dbc6dd09aa7d2c",
+          "empreinte": "ed768c46ac183b99",
           "role": "assistant",
           "taille": 4
         },
@@ -563,7 +567,7 @@
           "taille": 115
         },
         {
-          "empreinte": "b4f284d367ef130d",
+          "empreinte": "9c3f6b573ea66bb3",
           "role": "assistant",
           "taille": 4
         },
@@ -573,7 +577,7 @@
           "taille": 115
         },
         {
-          "empreinte": "ac89b6891fe9a0ac",
+          "empreinte": "34478a59a497b9dc",
           "role": "assistant",
           "taille": 4
         },
@@ -583,7 +587,7 @@
           "taille": 115
         },
         {
-          "empreinte": "21c7007c2ef316f3",
+          "empreinte": "4cedb214ef0f13cf",
           "role": "assistant",
           "taille": 4
         },
@@ -593,7 +597,7 @@
           "taille": 115
         },
         {
-          "empreinte": "d89a004c410d4963",
+          "empreinte": "b689af8444aa5031",
           "role": "assistant",
           "taille": 4
         },
@@ -603,7 +607,7 @@
           "taille": 115
         },
         {
-          "empreinte": "a8a203bdc03ba7d8",
+          "empreinte": "174f43f626a156d2",
           "role": "assistant",
           "taille": 4
         },
@@ -613,7 +617,7 @@
           "taille": 115
         },
         {
-          "empreinte": "d6592735f01e302b",
+          "empreinte": "279d174d3f1eb1ad",
           "role": "assistant",
           "taille": 4
         },
@@ -623,7 +627,7 @@
           "taille": 116
         },
         {
-          "empreinte": "c25f6631f06f6b27",
+          "empreinte": "ec8a39d3844db474",
           "role": "assistant",
           "taille": 4
         },
@@ -633,7 +637,7 @@
           "taille": 116
         },
         {
-          "empreinte": "1558fd59c56bbc18",
+          "empreinte": "9e0e3bcda1781da5",
           "role": "assistant",
           "taille": 4
         },
@@ -643,7 +647,7 @@
           "taille": 116
         },
         {
-          "empreinte": "9d6743c20c2c1a55",
+          "empreinte": "85f804cc52416a63",
           "role": "assistant",
           "taille": 4
         },
@@ -653,7 +657,7 @@
           "taille": 116
         },
         {
-          "empreinte": "963fe211934ef0f7",
+          "empreinte": "d033a8689cb109b4",
           "role": "assistant",
           "taille": 4
         },
@@ -663,7 +667,7 @@
           "taille": 116
         },
         {
-          "empreinte": "5ca892a2b34aa5ba",
+          "empreinte": "351b3a31676f57ea",
           "role": "assistant",
           "taille": 4
         },
@@ -673,7 +677,7 @@
           "taille": 116
         },
         {
-          "empreinte": "fa8e12237bc698d9",
+          "empreinte": "87ab8fe4eb1da1cf",
           "role": "assistant",
           "taille": 4
         },
@@ -683,7 +687,7 @@
           "taille": 116
         },
         {
-          "empreinte": "4c394172caaf33bd",
+          "empreinte": "57b49749345baef6",
           "role": "assistant",
           "taille": 4
         },
@@ -693,7 +697,7 @@
           "taille": 30319
         },
         {
-          "empreinte": "7cf9e9a96aed618d",
+          "empreinte": "b03c64ba9c527809",
           "role": "assistant",
           "taille": 4
         },
@@ -703,7 +707,7 @@
           "taille": 30319
         },
         {
-          "empreinte": "b864a8752140cfb8",
+          "empreinte": "d779d2fe4c9ab048",
           "role": "assistant",
           "taille": 4
         },
@@ -713,7 +717,7 @@
           "taille": 30319
         },
         {
-          "empreinte": "4236e6cea1181815",
+          "empreinte": "a39e30e74408fca5",
           "role": "assistant",
           "taille": 4
         },
@@ -723,7 +727,7 @@
           "taille": 30319
         },
         {
-          "empreinte": "2dd48b4b7aba17b0",
+          "empreinte": "62fbb4653f2ba643",
           "role": "assistant",
           "taille": 4
         },
@@ -733,7 +737,7 @@
           "taille": 30319
         },
         {
-          "empreinte": "cae67b9306473a22",
+          "empreinte": "e18ace6270027771",
           "role": "assistant",
           "taille": 4
         },
@@ -743,7 +747,7 @@
           "taille": 30319
         },
         {
-          "empreinte": "e7a14ca4c1edabfb",
+          "empreinte": "4f462a77e5fea187",
           "role": "assistant",
           "taille": 4
         },
@@ -758,9 +762,9 @@
           "taille": 4
         },
         {
-          "empreinte": "8faf98aaba1c1e30",
+          "empreinte": "db437e6b89e42f5b",
           "role": "tool",
-          "taille": 44
+          "taille": 40
         }
       ],
       "outils": [

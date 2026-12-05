@@ -175,7 +175,7 @@ function fluxOutils(deltas: Dict[]): { aiterLines(): AsyncIterable<string>; aclo
   };
 }
 
-describe("parité des payloads avec les goldens Python", () => {
+describe("parité des payloads avec les goldens", () => {
   const cas: [string, { modele?: string; chat: string | null; pense: boolean }][] = [
     ["classic", { chat: null, pense: false }],
     ["native_2iter", { chat: "golden-chat", pense: false }],
@@ -184,7 +184,7 @@ describe("parité des payloads avec les goldens Python", () => {
     ["fold_fs", { chat: "golden-chat", pense: false }],
   ];
   for (const [nom, o] of cas) {
-    it(`payload_${nom} : identique au golden après canonicalJson (clés triées, comme le harnais Python)`, async () => {
+    it(`payload_${nom} : identique au golden après canonicalJson (clés triées)`, async () => {
       s.json("GET /props", {});
       const fichier = readFileSync(new URL(`payload_${nom}.json`, GOLDENS), "utf-8");
       const goldens = (JSON.parse(fichier) as { sortie: Dict[] }).sortie;

@@ -146,7 +146,11 @@
       "type": "mode"
     },
     {
-      "text": "Réponse après le hoquet.",
+      "text": "Réponse aprè",
+      "type": "content_token"
+    },
+    {
+      "text": "s le hoquet.",
       "type": "content_token"
     }
   ],
@@ -165,7 +169,7 @@
     "thinking": "",
     "thinking_tokens": 0,
     "thinking_tokens_estimated": false,
-    "tool_input_tokens": 125,
+    "tool_input_tokens": 116,
     "truncated": false,
     "truncated_in_think": false
   },

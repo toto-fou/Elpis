@@ -163,7 +163,7 @@
           ]
         },
         {
-          "content": "{\"ok\": true, \"echo\": {\"msg\": \"ping\"}}",
+          "content": "{\"ok\":true,\"echo\":{\"msg\":\"ping\"}}",
           "role": "tool",
           "tool_call_id": "call_1"
         }

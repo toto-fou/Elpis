@@ -122,7 +122,7 @@
     {
       "call_id": "e1",
       "name": "zeta_echo",
-      "result": "{\"ok\": true, \"echo\": {\"msg\": \"ok\"}}",
+      "result": "{\"ok\":true,\"echo\":{\"msg\":\"ok\"}}",
       "type": "tool_result"
     },
     {
@@ -271,13 +271,13 @@
         ]
       },
       {
-        "content": "{\"ok\": true, \"echo\": {\"msg\": \"ok\"}}",
+        "content": "{\"ok\":true,\"echo\":{\"msg\":\"ok\"}}",
         "role": "tool",
         "tool_call_id": "e1"
       }
     ],
     "tool_history_delta": true,
-    "tool_input_tokens": 721,
+    "tool_input_tokens": 672,
     "tool_limit_calls": 1,
     "tool_limit_effective_iters": 1,
     "tool_limit_iters": 4,
@@ -382,7 +382,7 @@
           ]
         },
         {
-          "content": "{\"ok\": true, \"echo\": {\"msg\": \"ok\"}}",
+          "content": "{\"ok\":true,\"echo\":{\"msg\":\"ok\"}}",
           "role": "tool",
           "tool_call_id": "e1"
         }
@@ -465,100 +465,9 @@
           ]
         },
         {
-          "content": "{\"ok\": true, \"echo\": {\"msg\": \"ok\"}}",
+          "content": "{\"ok\":true,\"echo\":{\"msg\":\"ok\"}}",
           "role": "tool",
           "tool_call_id": "e1"
-        },
-        {
-          "content": "[SYSTEM] Your previous tool call was cut off mid-emission when the generation hit its length limit: it is incomplete and was NOT executed. Re-issue it MUCH more compactly — for example, to write a large file, split it into several smaller successive write_file calls (append mode) instead of one giant write.",
-          "role": "user"
-        }
-      ],
-      "model": "golden-model",
-      "n_cache_reuse": 256,
-      "return_progress": true,
-      "sse_ping_interval": 15,
-      "stream": true,
-      "stream_options": {
-        "include_usage": true
-      },
-      "timings_per_token": true,
-      "tool_choice": "auto",
-      "tools": [
-        {
-          "function": {
-            "description": "Additionne a et b (outil de test golden).",
-            "name": "alpha_add",
-            "parameters": {
-              "properties": {
-                "a": {
-                  "type": "number"
-                },
-                "b": {
-                  "type": "number"
-                }
-              },
-              "type": "object"
-            }
-          },
-          "type": "function"
-        },
-        {
-          "function": {
-            "description": "Renvoie ses arguments (outil de test golden).",
-            "name": "zeta_echo",
-            "parameters": {
-              "properties": {
-                "msg": {
-                  "type": "string"
-                }
-              },
-              "type": "object"
-            }
-          },
-          "type": "function"
-        }
-      ],
-      "user": "golden"
-    },
-    {
-      "cache_prompt": true,
-      "chat_template_kwargs": {
-        "enable_thinking": false
-      },
-      "id_slot": -1,
-      "max_tokens": 16384,
-      "messages": [
-        {
-          "content": "SOCLE SCÉNARIOS — identité de test stable, ne pas reformuler.\n\n---\n\n# Active tools (this session)\n\nThe tools callable this session are EXACTLY the ones below — a tool absent from this list does not exist right now (do not assume or invent one, and do not conclude a capability is missing without checking here first).\n\n- other: alpha_add, zeta_echo",
-          "role": "system"
-        },
-        {
-          "content": "Utilise l'outil zeta_echo puis conclus.",
-          "role": "user"
-        },
-        {
-          "content": null,
-          "role": "assistant",
-          "tool_calls": [
-            {
-              "function": {
-                "arguments": "{\"msg\": \"ok\"}",
-                "name": "zeta_echo"
-              },
-              "id": "e1",
-              "type": "function"
-            }
-          ]
-        },
-        {
-          "content": "{\"ok\": true, \"echo\": {\"msg\": \"ok\"}}",
-          "role": "tool",
-          "tool_call_id": "e1"
-        },
-        {
-          "content": "[SYSTEM] Your previous tool call was cut off mid-emission when the generation hit its length limit: it is incomplete and was NOT executed. Re-issue it MUCH more compactly — for example, to write a large file, split it into several smaller successive write_file calls (append mode) instead of one giant write.",
-          "role": "user"
         },
         {
           "content": "[SYSTEM] Your previous tool call was cut off mid-emission when the generation hit its length limit: it is incomplete and was NOT executed. Re-issue it MUCH more compactly — for example, to write a large file, split it into several smaller successive write_file calls (append mode) instead of one giant write.",
@@ -643,7 +552,98 @@
           ]
         },
         {
-          "content": "{\"ok\": true, \"echo\": {\"msg\": \"ok\"}}",
+          "content": "{\"ok\":true,\"echo\":{\"msg\":\"ok\"}}",
+          "role": "tool",
+          "tool_call_id": "e1"
+        },
+        {
+          "content": "[SYSTEM] Your previous tool call was cut off mid-emission when the generation hit its length limit: it is incomplete and was NOT executed. Re-issue it MUCH more compactly — for example, to write a large file, split it into several smaller successive write_file calls (append mode) instead of one giant write.",
+          "role": "user"
+        },
+        {
+          "content": "[SYSTEM] Your previous tool call was cut off mid-emission when the generation hit its length limit: it is incomplete and was NOT executed. Re-issue it MUCH more compactly — for example, to write a large file, split it into several smaller successive write_file calls (append mode) instead of one giant write.",
+          "role": "user"
+        }
+      ],
+      "model": "golden-model",
+      "n_cache_reuse": 256,
+      "return_progress": true,
+      "sse_ping_interval": 15,
+      "stream": true,
+      "stream_options": {
+        "include_usage": true
+      },
+      "timings_per_token": true,
+      "tool_choice": "auto",
+      "tools": [
+        {
+          "function": {
+            "description": "Additionne a et b (outil de test golden).",
+            "name": "alpha_add",
+            "parameters": {
+              "properties": {
+                "a": {
+                  "type": "number"
+                },
+                "b": {
+                  "type": "number"
+                }
+              },
+              "type": "object"
+            }
+          },
+          "type": "function"
+        },
+        {
+          "function": {
+            "description": "Renvoie ses arguments (outil de test golden).",
+            "name": "zeta_echo",
+            "parameters": {
+              "properties": {
+                "msg": {
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            }
+          },
+          "type": "function"
+        }
+      ],
+      "user": "golden"
+    },
+    {
+      "cache_prompt": true,
+      "chat_template_kwargs": {
+        "enable_thinking": false
+      },
+      "id_slot": -1,
+      "max_tokens": 16384,
+      "messages": [
+        {
+          "content": "SOCLE SCÉNARIOS — identité de test stable, ne pas reformuler.\n\n---\n\n# Active tools (this session)\n\nThe tools callable this session are EXACTLY the ones below — a tool absent from this list does not exist right now (do not assume or invent one, and do not conclude a capability is missing without checking here first).\n\n- other: alpha_add, zeta_echo",
+          "role": "system"
+        },
+        {
+          "content": "Utilise l'outil zeta_echo puis conclus.",
+          "role": "user"
+        },
+        {
+          "content": null,
+          "role": "assistant",
+          "tool_calls": [
+            {
+              "function": {
+                "arguments": "{\"msg\": \"ok\"}",
+                "name": "zeta_echo"
+              },
+              "id": "e1",
+              "type": "function"
+            }
+          ]
+        },
+        {
+          "content": "{\"ok\":true,\"echo\":{\"msg\":\"ok\"}}",
           "role": "tool",
           "tool_call_id": "e1"
         },

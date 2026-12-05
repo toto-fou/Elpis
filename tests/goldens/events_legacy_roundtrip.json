@@ -74,6 +74,7 @@
     "tool_result",
     "iteration",
     "mode",
+    "content_token",
     "content_token"
   ]
 }

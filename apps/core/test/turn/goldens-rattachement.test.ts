@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/turn/goldens-rattachement.test.ts — rejoue les goldens `rattachement_*` (suivi d'un run en cours) sous horloge logique, comme tests/chatbot/rattachement_harness.py ; ping, revalidation et déconnexion du suivi. */
+/** apps/core/test/turn/goldens-rattachement.test.ts — rejoue les goldens `rattachement_*` (suivi d'un run en cours) sous horloge logique ; ping, revalidation et déconnexion du suivi. */
 import { chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync, unlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { HttpError, pyJsonDumps, pyJsonLoads } from "@elpis/common";
+import { HttpError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -119,7 +119,7 @@ async function rejouer(entrees: Dict): Promise<[Dict, number[]]> {
     }
     const signal = new AbortController().signal;
     for await (const ev of evenementsDuRun(suivi, { signal, revalider: async () => true })) {
-      recu.push(pyJsonLoads(ligneNdjson(ev)) as Dict);
+      recu.push(JSON.parse(ligneNdjson(ev)) as Dict);
       instants.push(Math.round(boucle.t * 1000) / 1000);
     }
   };
@@ -166,14 +166,13 @@ async function rejouer(entrees: Dict): Promise<[Dict, number[]]> {
 
 function golden(nom: string): { texte: string; entrees: Dict } {
   const texte = readFileSync(new URL(`${nom}.json`, DOSSIER), "utf-8");
-  return { texte, entrees: (pyJsonLoads(texte) as { entrees: Dict }).entrees };
+  return { texte, entrees: (JSON.parse(texte) as { entrees: Dict }).entrees };
 }
 
 async function rejouerGolden(nom: string): Promise<[Dict, number[]]> {
   const { texte, entrees } = golden(nom);
   const [obtenu, instants] = await rejouer(structuredClone(entrees));
-  const canon = pyJsonDumps({ entrees, ...obtenu }, { ensureAscii: false, indent: 2, sortKeys: true }) + "\n";
-  expect(canon, `dérive vs golden « ${nom} »`).toBe(texte);
+  expect({ entrees, ...obtenu }, `dérive vs golden « ${nom} »`).toEqual(JSON.parse(texte));
   return [obtenu, instants];
 }
 

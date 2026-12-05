@@ -102,7 +102,7 @@
   },
   "ordre": [
     "t=0 H1 admis",
-    "t=3.25 H2 abandon",
+    "t=3.1 H2 abandon",
     "t=10 H1 fin",
     "t=10 H3 admis",
     "t=13 H3 fin"

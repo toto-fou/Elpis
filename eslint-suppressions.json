@@ -4,11 +4,6 @@
       "count": 1
     }
   },
-  "apps/core/src/audit-log/reglages.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/core/src/bureau.ts": {
     "elpis/no-python-shim": {
       "count": 1
@@ -45,11 +40,6 @@
     },
     "elpis/no-silent-failure": {
       "count": 3
-    }
-  },
-  "apps/core/src/identity/reglages.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
     }
   },
   "apps/core/src/loop/analyse-appels.ts": {
@@ -1157,16 +1147,6 @@
       "count": 1
     }
   },
-  "apps/toolhost/src/mcp/office/cadres.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
-  "apps/toolhost/src/mcp/office/rappels.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
   "apps/toolhost/src/mcp/shell/jobs/outil.ts": {
     "elpis/no-python-shim": {
       "count": 1
@@ -1328,11 +1308,6 @@
   "apps/toolhost/test/interop/pont-skill-run.test.ts": {
     "no-restricted-imports": {
       "count": 1
-    }
-  },
-  "apps/toolhost/test/office-cadres.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
     }
   },
   "apps/toolhost/test/office-rappels.test.ts": {
@@ -1875,11 +1850,6 @@
       "count": 1
     }
   },
-  "packages/db/src/base.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "packages/db/src/index.ts": {
     "elpis/no-python-shim": {
       "count": 12
@@ -1970,11 +1940,6 @@
       "count": 1
     }
   },
-  "packages/mcp-tools/src/http.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "packages/mcp-tools/src/index.ts": {
     "elpis/no-python-shim": {
       "count": 10
@@ -2012,7 +1977,7 @@
   },
   "packages/mcp-tools/test/ressources-arguments.test.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 3
     }
   },
   "packages/mcp-tools/test/serveur.test.ts": {

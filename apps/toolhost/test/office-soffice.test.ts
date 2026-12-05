@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/test/office-soffice.test.ts — aperçus avec le vrai LibreOffice sous bwrap (ELPIS_SOFFICE_TESTS=1, comme tests/shared_infra/test_office_soffice_real.py). */
+/** apps/toolhost/test/office-soffice.test.ts — aperçus avec le vrai LibreOffice sous bwrap (ELPIS_SOFFICE_TESTS=1). */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 

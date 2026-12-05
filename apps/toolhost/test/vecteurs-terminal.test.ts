@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/test/vecteurs-terminal.test.ts — vecteurs du vrai Python (migration-kit/vecteurs/terminal.py) : argv du PTY, identifiants, noms par défaut et de création, taille, frappe, messages de contrôle de la boucle WebSocket. */
+/** apps/toolhost/test/vecteurs-terminal.test.ts — enregistrement de la sortie de l'hôte : argv du PTY, identifiants, noms par défaut et de création, taille, frappe, messages de contrôle de la boucle WebSocket. */
 import { mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { estDict } from "@elpis/common";
 import { surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
@@ -43,17 +42,24 @@ interface Vecteurs {
   commandes: { conteneur: string; argv: string[] }[];
   sids: { sid: string; valide: boolean }[];
   noms: { noms: unknown[]; attendu: string }[];
-  creation: { corps: unknown; nom: string }[];
-  taille: { corps: unknown; reponse?: unknown; statut?: number; detail?: string; pose: number[] | null }[];
-  frappe: { corps: unknown; reponse?: unknown; statut?: number; cree: boolean; octets: string }[];
-  controles: { messages: string[]; trames: unknown[]; taille: number[]; ferme: number; hello: boolean }[];
+  creation: { corps: unknown; nom?: string; refus?: true }[];
+  taille: { corps: unknown; refus?: true; reponse?: unknown; pose?: number[] | null }[];
+  frappe: {
+    corps?: unknown;
+    corps_brut?: string;
+    statut: number;
+    reponse: unknown;
+    cree: boolean;
+    octets: string;
+  }[];
+  controles: { messages: string[]; trames: unknown[]; taille: number[] }[];
   json_controle: string;
 }
 
 const TEXTE = readFileSync(new URL("./vecteurs/terminal.json", import.meta.url), "utf-8");
 const V = JSON.parse(TEXTE) as Vecteurs;
 
-describe("vecteurs du terminal (Python)", () => {
+describe("enregistrement du terminal", () => {
   it("constantes", () => {
     expect(V.constantes).toEqual({
       DEFAULT_SID,
@@ -79,49 +85,34 @@ describe("vecteurs du terminal (Python)", () => {
   });
 
   it("noms par défaut", () => {
-    // Rows left out by the rule "non-ASCII digits and non-text names read as numbers only through Python's int()".
-    const kept = V.noms.flatMap((c) => {
-      const names = c.noms.filter((n): n is string => typeof n === "string");
-      const retired =
-        names.length !== c.noms.length ||
-        names.some((n) => /^Terminal \p{Nd}/u.test(n) && !/^Terminal [0-9]/u.test(n));
-      return retired ? [] : [[names, c.attendu] as const];
-    });
-    expect(kept.length).toBeGreaterThan(5);
-    expect(kept.map(([names]) => nomParDefaut(names))).toEqual(kept.map(([, attendu]) => attendu));
+    expect(V.noms.length).toBeGreaterThan(5);
+    expect(V.noms.map((c) => nomParDefaut(c.noms as string[]))).toEqual(V.noms.map((c) => c.attendu));
   });
 
-  it("nom retenu à la création (vide : premier libre après « Terminal 1 »)", () => {
-    // Rows left out by the rule "a body that is not an object, or a name that is not text, was read through Python's truthiness and str()": the schema refuses them (422).
-    const retired = (c: { corps: unknown }): boolean =>
-      !estDict(c.corps) || (Object.hasOwn(c.corps, "name") && typeof c.corps["name"] !== "string");
-    const kept = V.creation.filter((c) => !retired(c));
-    expect(kept).toHaveLength(10);
-    expect(
-      V.creation.filter(retired).filter((c) => schemaCorpsCreerSessionTerminal.safeParse(c.corps).success),
-    ).toEqual([]);
-    expect(
-      kept.map(
-        (c) => nomDeCreation(schemaCorpsCreerSessionTerminal.parse(c.corps)) || nomParDefaut(["Terminal 1"]),
-      ),
-    ).toEqual(kept.map((c) => c.nom));
+  it("nom retenu à la création (vide : premier libre après « Terminal 1 »), corps refusé par le schéma sinon", () => {
+    for (const c of V.creation) {
+      const r = schemaCorpsCreerSessionTerminal.safeParse(c.corps);
+      expect(
+        r.success ? { nom: nomDeCreation(r.data) || nomParDefaut(["Terminal 1"]) } : { refus: true },
+        JSON.stringify(c.corps),
+      ).toEqual(c.refus ? { refus: true } : { nom: c.nom });
+    }
   });
 
-  it("requested size: values set, sizes beyond `unsigned short` ignored", () => {
-    // Rows left out by the rule "numeric text, fractions, booleans, null and integers beyond 2^53 were read through Python's int()": the schema refuses them (422).
-    const retired = (c: { corps: unknown }): boolean =>
-      estDict(c.corps) && Object.values(c.corps).some((v) => !Number.isSafeInteger(v));
-    const kept = V.taille.filter((c) => !retired(c));
-    expect(kept).toHaveLength(4);
-    expect(
-      V.taille.filter(retired).filter((c) => schemaCorpsTailleTerminal.safeParse(c.corps).success),
-    ).toEqual([]);
-    for (const c of kept) {
-      const [l, col] = lireTaille(schemaCorpsTailleTerminal.parse(c.corps));
+  it("requested size: values set, sizes beyond `unsigned short` ignored, a size that is no safe integer refused by the schema", () => {
+    for (const c of V.taille) {
+      const r = schemaCorpsTailleTerminal.safeParse(c.corps);
+      if (!r.success) {
+        expect(c.refus, JSON.stringify(c.corps)).toBe(true);
+        continue;
+      }
+      const [l, col] = lireTaille(r.data);
       const p = new FauxPty();
       new Terminal(p.commeIPty(), 7, "s", "/tmp", "elpis-sb-x").redimensionner(l, col);
-      const { corps: _c, ...attendu } = c;
-      expect({ reponse: { ok: true }, pose: p.tailles[0] ?? null }, JSON.stringify(c.corps)).toEqual(attendu);
+      expect({ reponse: { ok: true }, pose: p.tailles[0] ?? null }, JSON.stringify(c.corps)).toEqual({
+        reponse: c.reponse,
+        pose: c.pose,
+      });
     }
   });
 });
@@ -151,22 +142,10 @@ describe("vecteurs du terminal : frappe par la route", () => {
     if (dossier) rmSync(dossier, { recursive: true, force: true });
   });
 
-  // Rows left out: data that is not text, or a body that is not an object, was read through Python's truthiness (the schema refuses it, 422); invalid JSON and a lone surrogate are the 400 of an unreadable body.
-  const typing = V.frappe.filter(
-    (c) =>
-      estDict(c.corps) &&
-      (!Object.hasOwn(c.corps, "data") ||
-        (typeof c.corps["data"] === "string" && c.corps["data"].isWellFormed())),
-  );
-
-  it("rows kept", () => {
-    expect(typing).toHaveLength(5);
-  });
-
-  it.each(typing.map((c, i) => [i, c] as const))("cas %i", async (_i, c) => {
+  it.each(V.frappe.map((c, i) => [i, c] as const))("cas %i", async (_i, c) => {
     const obtenir = vi.spyOn(h.composition.terminaux, "obtenir");
     const avant = faux.crees.reduce((n, p) => n + p.ecrits.length, 0);
-    const corps = JSON.stringify(c.corps);
+    const corps = c.corps_brut ?? JSON.stringify(c.corps);
     const r = await h.app.inject({
       method: "POST",
       url: "/api/terminal/input",
@@ -175,38 +154,17 @@ describe("vecteurs du terminal : frappe par la route", () => {
     });
     const ecrits = faux.crees.flatMap((p) => p.ecrits).slice(avant);
     const obtenu = {
-      ...(r.statusCode === 200 ? { reponse: r.json() as unknown } : { statut: r.statusCode }),
+      statut: r.statusCode,
+      reponse: r.json() as unknown,
       cree: obtenir.mock.calls.length > 0,
       octets: Buffer.concat(ecrits).toString("hex"),
     };
     obtenir.mockRestore();
-    const { corps: _c, type: _t, ...attendu } = c as typeof c & { type?: string };
-    expect(obtenu).toEqual(attendu);
+    expect(obtenu).toEqual({ statut: c.statut, reponse: c.reponse, cree: c.cree, octets: c.octets });
   });
 });
 
-/** Rows retired by the rule "sizes and verbs read only through Python's int() and truthiness" (a size written as text, as a fraction or as a boolean; a verb `0` or `[]` that let `type` be read): the frame is ignored, with a trace. */
-const CONTROLES_RETIRES = new Set([
-  '{"op": 0, "type": "ping"}',
-  '{"op": [], "type": "ping"}',
-  '{"op": "resize", "rows": "12", "cols": "34"}',
-  '{"op": "resize", "rows": 1.9, "cols": 2.1}',
-  '{"op": "resize", "rows": true, "cols": true}',
-]);
-
-/** Rows retired by the rule "`type` read for a missing or empty `op`": no released page wrote it (every page sends `op`, v0.0.1 to v0.3.0); the frame is ignored, with a trace. */
-const CONTROLES_TYPE_RETIRES = new Set([
-  '{"type": "ping"}',
-  '{"op": "", "type": "ping"}',
-  '{"type": "resize", "rows": 5, "cols": 7}',
-]);
-
 describe("vecteurs du terminal : messages de contrôle de la boucle WebSocket", () => {
-  it("rows retired by rule: five and three, each still in the recording", () => {
-    expect(V.controles.filter((c) => CONTROLES_RETIRES.has(c.messages.join("\n")))).toHaveLength(5);
-    expect(V.controles.filter((c) => CONTROLES_TYPE_RETIRES.has(c.messages.join("\n")))).toHaveLength(3);
-  });
-
   it.each(V.controles.map((c, i) => [i, c] as const))("cas %i", async (_i, c) => {
     const pty = new FauxPty();
     const term = new Terminal(pty.commeIPty(), 7, "s1", tmpdir(), "elpis-sb-x");
@@ -231,11 +189,9 @@ describe("vecteurs du terminal : messages de contrôle de la boucle WebSocket", 
     expect(String(socket.trames.find((t) => !t.binaire)?.donnees)).toBe(V.json_controle);
     expect(textes[0]).toEqual({ type: "hello", fresh_shell: true });
     const derniere = pty.tailles.at(-1);
-    const message = c.messages.join("\n");
-    const retire = CONTROLES_RETIRES.has(message) || CONTROLES_TYPE_RETIRES.has(message);
     expect({
       trames: textes.slice(1),
       taille: derniere === undefined ? [0, 0] : [derniere[0], derniere[1]],
-    }).toEqual(retire ? { trames: [], taille: [0, 0] } : { trames: c.trames, taille: c.taille });
+    }).toEqual({ trames: c.trames, taille: c.taille });
   });
 });

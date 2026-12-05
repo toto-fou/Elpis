@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/test/fs-code.test.ts — code_intel en TS contre Python (vecteurs) : corpus réel (code Python de référence, copie figée du reste du dépôt) et cas construits ; plans, symboles, définitions, références, résumé. */
+/** apps/toolhost/test/fs-code.test.ts — code_intel : enregistrement de la sortie sur un corpus réel (copie figée du reste du dépôt) et cas construits ; plans, symboles, définitions, références, résumé. */
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -26,9 +26,8 @@ interface Cas {
   outline2: Dict[];
   symboles: Dict[];
   resume: string;
-  ecart_treesitter?: boolean;
   definitions: Record<string, Dict[]>;
-  references: Record<string, { refs: Dict[]; corrige?: boolean }>;
+  references: Record<string, Dict[]>;
 }
 
 const RACINE = path.resolve(import.meta.dirname, "..", "..", "..");
@@ -48,58 +47,25 @@ function texteDe(c: Cas): string {
   return t;
 }
 
-/** JSON trié comme Python l'écrirait (ordre des clés compris). */
+/** JSON as written, key order included. */
 const json = (v: unknown): string => JSON.stringify(v);
 
-const SANS_MESSAGE = (j: string): string => j.replace(/"message":"(?:[^"\\]|\\.)*"/gu, '"message":"<m>"');
-/** Écarts consignés, mesurés : texte de l'erreur de syntaxe (b.py : « invalid syntax » de CPython, « '(' was never closed » ici) ou d'analyse YAML (y.yaml), et `\N{…}` gardé tel quel dans une docstring (p.py : pas de table des noms Unicode hors ligne). */
-/** JSON outlines spell booleans and floats as JSON does (F4-C2); the vectors keep Python's `True` and `1.0`. */
-const JSON_SPELLING = (j: string, ts: boolean): string =>
-  ts
-    ? j
-    : j
-        .replaceAll("bool (True)", "bool (true)")
-        .replaceAll("bool (False)", "bool (false)")
-        .replaceAll("float (1.0)", "float (1)");
-const ECARTS: Readonly<Record<string, (j: string, ts: boolean) => string>> = {
-  "b.py": SANS_MESSAGE,
-  "package.json": JSON_SPELLING,
-  "ab.json": JSON_SPELLING,
-  "p.py": (j, ts) => (ts ? j.replaceAll("\\\\N{BULLET}", "\u2022") : j),
-};
-
-describe("code_intel (vecteurs Python)", () => {
+describe("code_intel (enregistrement)", () => {
   it("detect_language", () => {
     for (const [p, l] of Object.entries(V.langages)) expect(detecterLangage(p), p).toBe(l);
   });
 
-  // YAML cases: the vectors pin PyYAML's YAML 1.1 reading (`on` as True, `~` as None); see the snapshot below.
-  const sansYaml = [...V.corpus, ...V.cas].filter((c) => c.langage !== "yaml");
-  it.each(sansYaml.map((c) => [c.chemin, c] as const))("%s", (_n, c) => {
+  it.each([...V.corpus, ...V.cas].map((c) => [c.chemin, c] as const))("%s", (_n, c) => {
     const t = texteDe(c);
-    const e = ECARTS[c.chemin] ?? ((j: string) => j);
     expect(detecterLangage(c.chemin)).toBe(c.langage);
-    expect(e(json(outline(t, c.langage, 4, false)), true), "outline").toBe(e(json(c.outline), false));
-    expect(e(json(outline(t, c.langage, 2, false)), true), "outline profondeur 2").toBe(
-      e(json(c.outline2), false),
-    );
+    expect(json(outline(t, c.langage, 4, false)), "outline").toBe(json(c.outline));
+    expect(json(outline(t, c.langage, 2, false)), "outline profondeur 2").toBe(json(c.outline2));
     expect(json(listerSymboles(t, c.langage, false)), "symboles").toBe(json(c.symboles));
     expect(resumer(t, c.langage), "résumé").toBe(c.resume);
     for (const [n, attendu] of Object.entries(c.definitions))
       expect(json(trouverDefinition(t, c.langage, n)), `définition ${n}`).toBe(json(attendu));
     for (const [n, attendu] of Object.entries(c.references))
-      expect(json(trouverReferences(t, c.langage, n, 50)), `références ${n}`).toBe(json(attendu.refs));
-  });
-});
-
-describe("outline of the YAML cases (YAML 1.2, real key names)", () => {
-  const yaml = [...V.corpus, ...V.cas].filter((c) => c.langage === "yaml");
-  it.each(yaml.map((c) => [c.chemin, c] as const))("%s", async (_n, c) => {
-    const t = texteDe(c);
-    const vue = { outline: outline(t, "yaml", 4, false), symbols: listerSymboles(t, "yaml", false) };
-    await expect(`${JSON.stringify(vue, null, 2)}\n`).toMatchFileSnapshot(
-      `./snapshots/fs-code-yaml/${c.chemin.replaceAll("/", "__")}.json`,
-    );
+      expect(json(trouverReferences(t, c.langage, n, 50)), `références ${n}`).toBe(json(attendu));
   });
 });
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/test/git-vecteurs.test.ts — vecteurs du vrai Python (migration-kit/vecteurs/toolhost_git.py) : gardes d'arguments, porcelaine du push, chemins d'un dépôt, et routes Git rejouées sur le même faux agent et le même faux relais (réponse et appels identiques). */
+/** apps/toolhost/test/git-vecteurs.test.ts — enregistrement de la sortie de l'hôte : gardes d'arguments, porcelaine du push, chemins d'un dépôt, et routes Git rejouées sur le même faux agent et le même faux relais (réponse et appels identiques). */
 import { readFileSync } from "node:fs";
 
 import { HttpError } from "@elpis/common";
@@ -37,10 +37,10 @@ interface Scenario {
   reseau?: Canne;
   pull?: unknown;
   gardes?: Record<string, string>;
-  username?: string | null;
+  username?: string;
   maintenant?: number;
   enregistre?: boolean;
-  sortie: { statut: number; corps?: unknown; erreur?: string; appels: unknown[] };
+  sortie: { statut: number; corps: unknown; appels: unknown[] };
 }
 
 const V = JSON.parse(readFileSync(new URL("./vecteurs/git.json", import.meta.url), "utf-8")) as {
@@ -62,7 +62,7 @@ function capter(f: () => unknown): Dict {
   }
 }
 
-describe("gardes et analyses pures (vecteurs Python)", () => {
+describe("gardes et analyses pures (enregistrement)", () => {
   it("_ref_arg, _hash_arg, _paths_arg", () => {
     for (const c of V.refs)
       expect(
@@ -141,7 +141,7 @@ function firstPipesToNul(line: string, n: number): string {
   return out;
 }
 
-/** Faux agent : mêmes réponses et même relevé d'appels que celui du générateur Python. */
+/** Faux agent : les réponses cannées du scénario, et le relevé de ses appels. */
 function fauxAgent(sc: Scenario, appels: unknown[]): AgentClient {
   const a = sc.agent ?? {};
   return {
@@ -217,7 +217,7 @@ function resultatReseau(v: unknown): GitResult {
   return new GitResult(resultat(t), (t[5] as string[] | undefined) ?? []);
 }
 
-describe("routes Git rejouées (vecteurs Python)", () => {
+describe("routes Git rejouées (enregistrement)", () => {
   const origine = { ...reseauGit };
   let app: FastifyInstance;
   let sc: Scenario;
@@ -231,9 +231,8 @@ describe("routes Git rejouées (vecteurs Python)", () => {
       },
       rappel: {
         ...RAPPEL_ABSENT,
-        // Écart voulu (portée par chemin) : la portée choisie au clone suit en dernier argument, absente du Python ; sans elle (`null`), le relevé est le sien.
         enregistrerIdentifiantGit: async (compte, ...a: unknown[]) => {
-          appels.push(["enregistrer", [compte.user_id, ...(a.at(-1) === null ? a.slice(0, -1) : a)]]);
+          appels.push(["enregistrer", [compte.user_id, ...a]]);
           return sc.enregistre ?? true;
         },
       },
@@ -249,48 +248,9 @@ describe("routes Git rejouées (vecteurs Python)", () => {
   afterEach(() => Object.assign(reseauGit, origine));
   afterAll(async () => app?.close());
 
-  // Rows retired by the rule "relayed data": a git line that does not read is skipped where Python answered 500.
-  // Rows retired by the rule "Python's coercion of a malformed value" (the schema refuses it, 422): `n` written with spaces, a sign, an underscore, other digits or no digit; a field of another type; a strategy or an action outside the contract's list; a remote without its url.
-  // Row retired by the rule "an unreadable body is the one 400" (D3): invalid JSON.
-  const RETIRED = new Set([
-    "status : numstat illisible",
-    "log : horodatage illisible",
-    "log n=' 7 '",
-    "log n='x'",
-    "log n=''",
-    "log n='+4'",
-    "log n='1_0'",
-    "log n='\u0663'",
-    "init : dir non texte",
-    "init : corps liste",
-    "init : JSON invalide",
-    "clone : enregistrement en échec",
-    "stage : chemins invalides",
-    "stage : repo numérique",
-    "discard : chemins non liste",
-    "merge en conflit",
-    "merge-resolve : stratégie invalide",
-    "stash autre",
-    "stash 3",
-    "remote sans URL",
-  ]);
-
-  /** A body whose booleans the vectors write 0 or 1, as the interface sends it (`false`, `true`): the schema refuses numbers there. */
-  function realBody(corps: unknown): unknown {
-    if (corps === null || typeof corps !== "object" || Array.isArray(corps)) return corps;
-    return Object.fromEntries(
-      Object.entries(corps).map(([k, v]) =>
-        ["rebase", "force", "abort", "continue", "create"].includes(k) && (v === 0 || v === 1)
-          ? [k, v === 1]
-          : [k, v],
-      ),
-    );
-  }
-
   it(`${V.routes.length} scénarios : même statut, même corps, mêmes appels`, async () => {
     expect(V.routes.length).toBeGreaterThan(100);
     for (const s of V.routes) {
-      if (s.username === null || RETIRED.has(s.nom)) continue;
       sc = s;
       appels = [];
       reseauGit.runNetwork = async (_a, cwd, args, o) => {
@@ -305,7 +265,7 @@ describe("routes Git rejouées (vecteurs Python)", () => {
           o.timeoutS,
           o.maxOut,
         ]);
-        // Écart voulu : seuls des identifiants demandés par l'amont sont enregistrés ; le faux réseau du rejeu, comme le Python, les suppose demandés.
+        // Only credentials the upstream asked for are saved; the fake network assumes they were asked.
         const resultat = resultatReseau(trouve(s.reseau, g));
         resultat.identifiantsDemandes = Boolean(o.auth);
         return resultat;
@@ -327,12 +287,10 @@ describe("routes Git rejouées (vecteurs Python)", () => {
           ...entetes(1, s.username ?? "alice"),
           ...(s.methode === "POST" ? { "content-type": "application/json" } : {}),
         },
-        ...(s.methode === "POST"
-          ? { payload: s.corps_brut ?? JSON.stringify(realBody(s.corps ?? null)) }
-          : {}),
+        ...(s.methode === "POST" ? { payload: s.corps_brut ?? JSON.stringify(s.corps ?? null) } : {}),
       });
       expect(r.statusCode, `${s.nom} : ${r.body}`).toBe(s.sortie.statut);
-      if (s.sortie.erreur === undefined) expect(r.json(), s.nom).toEqual(s.sortie.corps);
+      expect(r.json(), s.nom).toEqual(s.sortie.corps);
       expect(appels, s.nom).toEqual(s.sortie.appels);
     }
   });

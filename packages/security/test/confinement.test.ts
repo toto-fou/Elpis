@@ -13,6 +13,7 @@ import {
   chmodSync,
   constants,
   existsSync,
+  lstatSync,
 } from "node:fs";
 import { createRequire, syncBuiltinESMExports } from "node:module";
 import { createServer } from "node:net";
@@ -25,7 +26,6 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   ecrireSous,
   ErreurCheminBac,
-  modeEntree,
   ouvrirDossierSous,
   ouvrirFeuille,
   parcourirSous,
@@ -109,10 +109,10 @@ describe("primitives par descripteurs", () => {
     expect(() => ecrireSous(racine, "lien/x.txt", Buffer.from("x"))).toThrow(ErreurCheminBac);
     expect(existsSync(path.join(path.dirname(racine), "x.txt"))).toBe(false);
     ecrireSous(racine, "a/b/c.txt", Buffer.from("c"), { modeDossier: 0o700 });
-    expect(modeEntree(ouvrirDossierSous(racine), "a") & 0o777).toBe(0o700);
+    expect(lstatSync(path.join(racine, "a")).mode & 0o777).toBe(0o700);
   });
 
-  it("open_path_at, reopen, leaf_mode, open_leaf(allow_dir)", () => {
+  it("open_path_at, reopen, open_leaf(allow_dir)", () => {
     mkdirSync(path.join(racine, "d"));
     writeFileSync(path.join(racine, "d", "f"), "contenu");
     symlinkSync("f", path.join(racine, "d", "l"));
@@ -127,8 +127,6 @@ describe("primitives par descripteurs", () => {
       const ffd = saisirEntree(dfd, "f");
       expect(lire(rouvrir(ffd, constants.O_RDONLY))).toBe("contenu");
       closeSync(ffd);
-      expect(modeEntree(dfd, "l") & constants.S_IFMT).toBe(constants.S_IFLNK);
-      expect(modeEntree(dfd, "absent")).toBe(0);
       expect(() => ouvrirFeuille(ouvrirDossierSous(racine), "d")).toThrow("Is a directory");
       const r = ouvrirDossierSous(racine);
       const dossier = ouvrirFeuille(r, "d", { dossierPermis: true });

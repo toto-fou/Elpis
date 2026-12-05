@@ -2,7 +2,15 @@
 /** apps/core/src/context/elagage.ts — réduction du contexte : marques d'élagage, vision, émission, hygiène, budget dur. */
 import { createHash } from "node:crypto";
 
-import { safeSlice, suffixSignatureJson, utf8Remplace, estDict, bestEffort } from "@elpis/common";
+import {
+  safeSlice,
+  suffixSignatureJson,
+  utf8Remplace,
+  estDict,
+  bestEffort,
+  parseToolJson,
+  stringifyExactInts,
+} from "@elpis/common";
 import { config } from "@elpis/config";
 import { contenuElide } from "@elpis/mcp-tools";
 import type { Dict } from "@elpis/common";
@@ -40,10 +48,10 @@ function keyEdges(s: string): { length: number; head: string; tail: string } {
   return { length: pts.length, head: pts.slice(0, 48).join(""), tail: pts.slice(-48).join("") };
 }
 
-/** JSON of a history text without throwing: `{ok: false}` for a text that is not JSON. */
+/** JSON of a history text without throwing, read by `parseToolJson` (an integer beyond 2^53 as a `bigint`): `{ok: false}` for a text that is not JSON. */
 export function chargerJson(texte: string): { ok: true; valeur: unknown } | { ok: false } {
   try {
-    return { ok: true, valeur: JSON.parse(texte) as unknown };
+    return { ok: true, valeur: parseToolJson(texte) };
   } catch (e) {
     if (!(e instanceof SyntaxError)) throw e;
     return { ok: false };
@@ -223,7 +231,7 @@ export function condenseWriteArguments(args: string): string {
   const lu = chargerJson(args);
   if (!lu.ok || !estDict(lu.valeur)) return JSON.stringify({ content: contenuElide(args) });
   eliderChamps(lu.valeur);
-  return JSON.stringify(lu.valeur);
+  return stringifyExactInts(lu.valeur);
 }
 
 /** tool_calls dont les arguments marqués sont condensés ; le tableau d'origine si rien ne change. */
@@ -604,7 +612,7 @@ export function sanitizeMessageHistory(messages: unknown[]): unknown[] {
         if (!estDict(tc) || fn === null || name === null) continue;
         const args = fn["arguments"];
         const argsText = estDict(args)
-          ? JSON.stringify(args)
+          ? stringifyExactInts(args)
           : typeof args === "string" && argumentsValides(args)
             ? args
             : "{}";

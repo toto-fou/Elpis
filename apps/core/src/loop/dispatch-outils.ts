@@ -13,6 +13,7 @@ import {
   formatGabarit,
   parseJsonLongInts,
   parseStoredJson,
+  parseToolJson,
   safeSlice,
   stringifyExactInts,
   trimChars,
@@ -589,14 +590,14 @@ export function sansAlerteDisque(resultat: string): string {
   if (!resultat.includes('"disk_warning"')) return resultat;
   let d: unknown;
   try {
-    d = parseStoredJson(resultat);
+    d = parseStoredJson(resultat, parseToolJson);
   } catch (e) {
     if (!isJsonReadError(e)) throw e;
     return resultat;
   }
   if (!estDict(d) || !Object.hasOwn(d, "disk_warning")) return resultat;
   delete d["disk_warning"];
-  return JSON.stringify(d);
+  return stringifyExactInts(d);
 }
 
 /** Outil du serveur LOCAL, reconnu par sa configuration (jamais par son nom). */

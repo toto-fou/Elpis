@@ -13,8 +13,10 @@ import {
   estDict,
   fixedText,
   hostname as urlHostname,
+  parseToolJson,
   port as urlPort,
   safeSlice,
+  stringifyExactInts,
   trimEndChars,
   urlsplit,
   urlunsplit,
@@ -1293,17 +1295,20 @@ export function contentBlockText(item: Exclude<ContentBlock, TextBlock>): string
   }
 }
 
-function jsonOuNul(texte: string): unknown {
+function jsonOuNul(texte: string, read: (text: string) => unknown): unknown {
   try {
-    return JSON.parse(texte) as unknown;
+    return read(texte);
   } catch (e) {
     if (!(e instanceof SyntaxError)) throw e;
     return null;
   }
 }
 
-/** Charge utile d'un `CallToolResult` : erreur protocolaire en `{ok: false}`, bloc texte unique décodé en JSON, multi-blocs concaténés. */
-export function pickToolPayload(resultat: ToolCallResult): unknown {
+/** Payload of a `CallToolResult`: a protocol error as `{ok: false}`, a single text block decoded as JSON by `read` (`parseToolJson` for the text the model reads), several blocks joined. */
+export function pickToolPayload(
+  resultat: ToolCallResult,
+  read: (text: string) => unknown = (text) => JSON.parse(text) as unknown,
+): unknown {
   const contenu = resultat.content;
   if (resultat.isError === true) {
     const txt =
@@ -1312,7 +1317,7 @@ export function pickToolPayload(resultat: ToolCallResult): unknown {
         .map((i) => i.text)
         .join("\n\n")
         .trim() || "erreur outil (MCP isError)";
-    const decode = jsonOuNul(txt);
+    const decode = jsonOuNul(txt, read);
     if (estDict(decode) && (decode["ok"] === false || Object.hasOwn(decode, "error")))
       return { ...decode, ok: false };
     return { ok: false, error: safeSlice(txt, 0, 2000) };
@@ -1322,7 +1327,7 @@ export function pickToolPayload(resultat: ToolCallResult): unknown {
   if (rest.length === 0) {
     if (!isTextBlock(first)) return contentBlockText(first);
     try {
-      return JSON.parse(first.text) as unknown;
+      return read(first.text);
     } catch (e) {
       if (!(e instanceof SyntaxError)) throw e;
       return first.text;
@@ -1384,7 +1389,7 @@ export async function executerOutilMcp(
       queueTimeoutS: options.queueTimeoutS ?? TOOL_QUEUE_WAIT_S,
       signal: options.signal,
     });
-    return JSON.stringify(pickToolPayload(res));
+    return stringifyExactInts(pickToolPayload(res, parseToolJson));
   } catch (e) {
     if (estAnnulation(e, options.signal)) throw e;
     if (e instanceof DelaiDepasse) return toolTimeoutJson(toolName, options.timeoutS);

@@ -5,6 +5,7 @@ import {
   CancelledError,
   estDict,
   estErreurAnnulation,
+  parseToolJson,
   warnThrottled,
   safeSlice,
   stringifyExactInts,
@@ -374,7 +375,7 @@ export async function executeToolBatch(
 
       if (nom === "todowrite" && statut === "ok") {
         try {
-          const charge: unknown = JSON.parse(r);
+          const charge: unknown = parseToolJson(r);
           if (estDict(charge) && Array.isArray(charge["todos"])) {
             await emit(o.onEvent, {
               type: "todo_updated",
@@ -383,7 +384,7 @@ export async function executeToolBatch(
             });
             if (Object.hasOwn(charge, "checklist")) {
               const mince = Object.fromEntries(Object.entries(charge).filter(([k]) => k !== "todos"));
-              resultats.set(idx, JSON.stringify(mince));
+              resultats.set(idx, stringifyExactInts(mince));
             }
           }
         } catch (e) {

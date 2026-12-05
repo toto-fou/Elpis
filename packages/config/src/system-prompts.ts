@@ -5,7 +5,7 @@ import path from "node:path";
 
 import { isErrno, warnThrottled } from "@elpis/common";
 
-export interface PromptFolders {
+interface PromptFolders {
   readonly shipped: string;
   readonly overrides: string;
 }

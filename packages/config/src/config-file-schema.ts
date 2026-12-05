@@ -91,6 +91,8 @@ const DECIMAL_FORMS = z.union(
   DECIMAL_ERROR,
 );
 export const TEXT_FORM = z.string({ error: "expected text" });
+/** A JSON boolean only (no 0/1, no words): what the console writes, so a switch never reads wider than written. */
+const JSON_BOOLEAN = z.boolean(BOOLEAN_ERROR);
 
 /** `schema` gives `restrictive` for an unreadable value (still traced) instead of its default: keys that relax a protection fail closed. */
 export function failClosed<T extends z.ZodType>(schema: T, restrictive: z.output<T>): T {
@@ -775,6 +777,19 @@ export const configFileSchema = z.object({
   backup,
   metrics,
   tools: section({ git: section({ timeout_s: int(60) }) }),
+  /** Sub-agents of the `task` tool: per-type read-only and thinking choices, per-turn caps, background timeout; the core applies the bounds and the thinking budget's default. */
+  agents: section({
+    read_only: section({ defaults: table(JSON_BOOLEAN), forced: table(JSON_BOOLEAN) }),
+    max_tasks_per_turn: int(12),
+    max_child_tokens_per_turn: int(0),
+    thinking: section({
+      defaults: table(z.enum(["off", "on", "inherit"], { error: "expected one of off, on, inherit" })),
+    }),
+    thinking_budget_tokens: intOrUnset(),
+    background_timeout_s: int(3600),
+    // An agent may receive the account's web session: an unreadable value allows none.
+    user_browser_session_allowed: failClosed(z.preprocess(absentWhenNull, JSON_BOOLEAN.default(true)), false),
+  }),
   /** Editor previews of Office files: LibreOffice conversion, slots, size and cache limits (`max_mb`: megabytes per format). */
   office_preview: section({
     isolation: text("auto"),

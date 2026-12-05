@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/task/reglages.ts — réglages des sous-agents (section `agents` de config.json) : lecture seule et réflexion par type, session web du compte permise, budget de réflexion, sous-agents simultanés et plafonds par tour, sous-agents en fond (nombre, délai), lecture vivante et règles de priorité. */
-import { estDict, getPy, HttpError, intPy, ErreurPython, warnThrottled } from "@elpis/common";
+import { estDict, HttpError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { configView } from "@elpis/config";
+import { configFile } from "@elpis/config";
+import type { ConfigFile } from "@elpis/config";
 import { TYPE_AGENT_PERSONNALISE, TYPES_AGENTS_LIVRES, TYPES_AGENTS_REGLABLES } from "@elpis/security";
 
 import { LLAMA_THINKING_BUDGET_TOKENS } from "../../../llm/constantes";
@@ -61,18 +62,9 @@ export const DEFAUTS_AGENTS: ReglagesAgents = {
   user_browser_session_allowed: true,
 };
 
-/** Entier lu dans `src[cle]` et borné, sinon le défaut. */
-function entierBorne(src: Dict, cle: keyof ReglagesAgents, bornes: readonly [number, number]): number {
-  const defaut = DEFAUTS_AGENTS[cle] as number;
-  let v: number;
-  try {
-    v = intPy(getPy(src, cle, defaut));
-  } catch (e) {
-    if (e instanceof ErreurPython) return defaut;
-    throw e;
-  }
-  return Number.isInteger(v) && v >= bornes[0] && v <= bornes[1] ? v : defaut;
-}
+/** Entier lu dans ses bornes, sinon le défaut. */
+const borne = (v: number, bornes: readonly [number, number], defaut: number): number =>
+  v >= bornes[0] && v <= bornes[1] ? v : defaut;
 
 /** Entier écrit par la console : absent, la valeur courante ; non entier ou hors bornes, 400. */
 function entierEcrit(
@@ -95,68 +87,30 @@ export function typeReglable(nom: string): string {
   return (TYPES_AGENTS_LIVRES as readonly string[]).includes(nom) ? nom : TYPE_AGENT_PERSONNALISE;
 }
 
-/** Réglage par type lu en fermant (défaut pour un type absent ou illisible). */
-function parTypeLu(brut: unknown, defaut: ParType): Record<string, boolean> {
-  const src: Dict = estDict(brut) ? brut : {};
-  return parTypeDe((t) => (typeof src[t] === "boolean" ? (src[t] as boolean) : (defaut[t] ?? false)));
-}
-
 /** Mode de réflexion d'une valeur brute, `null` si elle n'en est pas un. */
 export function modeReflexionLu(brut: unknown): ModeReflexion | null {
   return MODES_REFLEXION.find((m) => m === brut) ?? null;
 }
 
-/** Mode de réflexion par type lu en fermant (défaut pour un type absent ou illisible). */
-function parModeLu(brut: unknown, defaut: ParMode): Record<string, ModeReflexion> {
-  const src: Dict = estDict(brut) ? brut : {};
-  return parTypeDe((t) => modeReflexionLu(src[t]) ?? defaut[t] ?? "off");
-}
-
-/** Interrupteur qui ouvre un accès hors du bac : absent, permis (défaut) ; booléen, lui-même ; illisible, fermé. */
-function accesLu(v: unknown): boolean {
-  return v === undefined || v === null ? DEFAUTS_AGENTS.user_browser_session_allowed : v === true;
-}
-
-/** Valeurs effectives d'une section lue : une clé illisible ou hors bornes retombe sur son défaut. */
-export function reglagesAgentsDepuis(brut: unknown): ReglagesAgents {
-  const src: Dict = estDict(brut) ? brut : {};
-  const ro: Dict = estDict(src["read_only"]) ? src["read_only"] : {};
-  const th: Dict = estDict(src["thinking"]) ? src["thinking"] : {};
-  let budget: number;
-  try {
-    budget = intPy(getPy(src, "thinking_budget_tokens", DEFAUTS_AGENTS.thinking_budget_tokens));
-  } catch {
-    budget = DEFAUTS_AGENTS.thinking_budget_tokens;
-  }
-  let taches: number;
-  try {
-    taches = intPy(getPy(src, "max_tasks_per_turn", DEFAUTS_AGENTS.max_tasks_per_turn));
-  } catch {
-    taches = DEFAUTS_AGENTS.max_tasks_per_turn;
-  }
-  let jetons: number;
-  try {
-    jetons = intPy(getPy(src, "max_child_tokens_per_turn", DEFAUTS_AGENTS.max_child_tokens_per_turn));
-  } catch {
-    jetons = DEFAUTS_AGENTS.max_child_tokens_per_turn;
-  }
+/** Valeurs effectives de la section `agents` lue par le schéma de config.json : un type absent prend son défaut, une valeur hors bornes aussi. */
+export function reglagesAgentsDepuis(s: ConfigFile["agents"]): ReglagesAgents {
+  const D = DEFAUTS_AGENTS;
   return {
     read_only: {
-      defaults: parTypeLu(ro["defaults"], DEFAUTS_AGENTS.read_only.defaults),
-      forced: parTypeLu(ro["forced"], DEFAUTS_AGENTS.read_only.forced),
+      defaults: parTypeDe((t) => s.read_only.defaults[t] ?? D.read_only.defaults[t] ?? false),
+      forced: parTypeDe((t) => s.read_only.forced[t] ?? D.read_only.forced[t] ?? false),
     },
-    max_tasks_per_turn:
-      taches >= BORNES_TACHES_PAR_TOUR[0] && taches <= BORNES_TACHES_PAR_TOUR[1]
-        ? taches
-        : DEFAUTS_AGENTS.max_tasks_per_turn,
-    max_child_tokens_per_turn: jetonsValides(jetons) ? jetons : DEFAUTS_AGENTS.max_child_tokens_per_turn,
-    thinking: { defaults: parModeLu(th["defaults"], DEFAUTS_AGENTS.thinking.defaults) },
+    max_tasks_per_turn: borne(s.max_tasks_per_turn, BORNES_TACHES_PAR_TOUR, D.max_tasks_per_turn),
+    max_child_tokens_per_turn: jetonsValides(s.max_child_tokens_per_turn)
+      ? s.max_child_tokens_per_turn
+      : D.max_child_tokens_per_turn,
+    thinking: { defaults: parTypeDe((t) => s.thinking.defaults[t] ?? D.thinking.defaults[t] ?? "off") },
     thinking_budget_tokens:
-      budget >= BORNES_BUDGET_REFLEXION[0] && budget <= BORNES_BUDGET_REFLEXION[1]
-        ? budget
-        : DEFAUTS_AGENTS.thinking_budget_tokens,
-    background_timeout_s: entierBorne(src, "background_timeout_s", BORNES_DELAI_FOND),
-    user_browser_session_allowed: accesLu(src["user_browser_session_allowed"]),
+      s.thinking_budget_tokens === null
+        ? D.thinking_budget_tokens
+        : borne(s.thinking_budget_tokens, BORNES_BUDGET_REFLEXION, D.thinking_budget_tokens),
+    background_timeout_s: borne(s.background_timeout_s, BORNES_DELAI_FOND, D.background_timeout_s),
+    user_browser_session_allowed: s.user_browser_session_allowed,
   };
 }
 
@@ -262,12 +216,7 @@ export function assainirReglagesAgents(brut: unknown, courant: ReglagesAgents): 
 
 /** Réglages en vigueur, relus dans la vue vivante de config.json (lus à chaud). */
 export function reglagesAgents(): ReglagesAgents {
-  try {
-    return reglagesAgentsDepuis(getPy(configView(), "agents"));
-  } catch (e) {
-    warnThrottled("[task] agent settings unreadable, using defaults", e);
-    return DEFAUTS_AGENTS;
-  }
+  return reglagesAgentsDepuis(configFile().agents);
 }
 
 /** Imposée par l'admin, OU demandée par `task`, OU case du compte (si posée, sinon défaut de l'admin) ; l'agent principal ne fait que durcir. */

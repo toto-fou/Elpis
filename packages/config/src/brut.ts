@@ -8,7 +8,6 @@ import {
   estDict,
   isErrno,
   parseJsonNonFinite,
-  pyJsonLoads,
   realpathLenient,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
@@ -84,11 +83,6 @@ export function resolvePath(p: string, defaut: string, racine: string): string {
 
 /** Strict UTF-8 of the config files: an invalid byte throws (`isDecodeError`), a BOM is kept. */
 export const STRICT_UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
-
-/** `json.loads` en mode « natif » : objets de `JSON.parse`, NaN et ±Infinity admis. */
-export function parseJsonPy(texte: string): unknown {
-  return pyJsonLoads(texte, { mode: "natif" });
-}
 
 /** `{}` when the file is missing, unreadable, not JSON or not an object; a refused stat or a link loop throws. */
 export function readJsonFile(chemin: string): Dict {

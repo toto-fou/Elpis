@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/fs/code/autres.ts — plans sans tree-sitter de code_intel.py : JavaScript/TypeScript, Robot Framework, Bash (expressions régulières), JSON et Markdown. */
+import { parseJsonNonFinite } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { escapeLiteral } from "../pattern";
 import { lineStarts, textLines } from "../lines";
-import { FlottantPy, pyJsonLoads } from "@elpis/common";
 
 function groupe(c: RegExpExecArray, nom: string): string | undefined {
   return c.groups?.[nom];
@@ -417,35 +417,40 @@ export function localiserNom(texte: string, valeur: string, pres = 1): number {
   return depuisLigne(m, texte, pres) ?? pres;
 }
 
+/** An integer literal as an exact bigint, any other value as `JSON.parse` reads it: the outline tells `int (1)` from `float (1)` (`1.0`). */
+function integerLiteral(_key: string, value: unknown, context?: { source?: string }): unknown {
+  return typeof value === "number" && context?.source !== undefined && !/[.eE]/u.test(context.source)
+    ? BigInt(context.source)
+    : value;
+}
+
 function typeJson(v: unknown): string {
-  if (v instanceof Map) return `object (${v.size} keys)`;
   if (Array.isArray(v)) return `array (${v.length} items)`;
   if (typeof v === "string") return `string (${v.length} chars)`;
   if (typeof v === "boolean") return `bool (${v})`;
   if (v === null) return "null";
-  if (v instanceof FlottantPy)
-    return `float (${Number.isFinite(v.valeur) ? JSON.stringify(v.valeur) : String(v.valeur)})`;
-  if (typeof v === "number") return Number.isInteger(v) ? `int (${v})` : `float (${v})`;
   if (typeof v === "bigint") return `int (${v})`;
-  if (v !== null && typeof v === "object") return `object (${Object.keys(v).length} keys)`;
+  if (typeof v === "number") return `float (${v})`;
+  if (typeof v === "object") return `object (${Object.keys(v).length} keys)`;
   return String(v);
 }
 
-/** `_outline_json` : clés de premier niveau, type et taille ; erreur de `json.loads` en élément `error`. */
+/** The line a JSON syntax error names (`… (line 3 column 1)`), else 1. */
+function errorLine(message: string): number {
+  const m = /\(line (\d+) column \d+\)/u.exec(message);
+  return m === null ? 1 : Number(m[1]);
+}
+
+/** The top-level keys of a JSON file with their type and size; a read failure as one `error` item. */
 export function outlineJson(texte: string): Dict[] {
   let donnees: unknown;
   try {
-    donnees = pyJsonLoads(texte);
+    donnees = parseJsonNonFinite(texte, integerLiteral);
   } catch (e) {
-    const x = e as { lineno?: number; message: string };
-    return [{ kind: "error", name: "json_error", line: x.lineno ?? 1, message: x.message }];
+    if (!(e instanceof SyntaxError || e instanceof RangeError)) throw e;
+    return [{ kind: "error", name: "json_error", line: errorLine(e.message), message: e.message }];
   }
-  if (
-    donnees !== null &&
-    typeof donnees === "object" &&
-    !Array.isArray(donnees) &&
-    !(donnees instanceof FlottantPy)
-  ) {
+  if (donnees !== null && typeof donnees === "object" && !Array.isArray(donnees)) {
     const objet = donnees as Record<string, unknown>;
     return Object.keys(objet).map((k) => ({
       kind: "key",

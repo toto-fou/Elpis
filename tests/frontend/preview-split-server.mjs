@@ -213,7 +213,7 @@ http.createServer(async (req, res) => {
         if (url === '/api/public-config') return json(res, { app_info: { name: 'Elpis' }, features: {} });
         if (url === '/api/me-lite') return json(res, { logged_in: true, id: 1, username: 'alice', is_admin: false, role: 'user', avatar: null });
         if (url === '/api/settings') return json(res, {
-            enable_editor: true, enable_preview: true, enable_mcp: false, enable_rag: false,
+            enable_editor: true, enable_preview: true, enable_mcp: false,
             assistant_name: 'Elpis', assistant_icon: 'ph-robot',
             editor_dark_mode: true, editor_auto_save: 'off',
             editor_persist_tabs: false,

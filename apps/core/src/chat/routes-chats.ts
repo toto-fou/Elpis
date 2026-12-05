@@ -6,7 +6,6 @@ import { getUsernameById } from "@elpis/auth";
 import { estDict, HttpError, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import {
-  REGLAGE_RAG_CHAT_DEFAUT,
   schemaCorpsIdsChats,
   schemaCorpsModePlan,
   schemaCorpsNouveauChat,
@@ -45,7 +44,6 @@ import {
   stripSummaryMessages,
 } from "../context/etat-compression";
 import { embedChartConfigs } from "../charts/incrustation";
-import { ecrireReglageRagChat, idsLisiblesRag, reglageRagDe } from "../rag/chat";
 import { contentParts, partText, roleOf, textContent } from "../context/history-message";
 import { journal } from "../journal";
 import type { Famille } from "../routes";
@@ -149,19 +147,10 @@ export function creerFamilleChats(dep: DependancesChats): Famille {
           const chatId = randomBytes(12).toString("hex");
           await upsertChat(base, uid, chatId, TITRE_PAR_DEFAUT, [], maintenant());
           if (body.plan_mode === true) await setChatPlanMode(base, uid, chatId, true);
-          let ragActives: string[] | null = null;
-          if (body.rag_collections !== undefined) {
-            ragActives = await idsLisiblesRag(base, uid, body.rag_collections);
-            if (ragActives.length)
-              await ecrireReglageRagChat(base, uid, chatId, {
-                ...REGLAGE_RAG_CHAT_DEFAUT,
-                collections: ragActives,
-              });
-          }
           await enforceRecentChatsCap(base, uid);
           const nom = (await getUsernameById(base, uid)) || `user_${uid}`;
           dep.logMetric?.("new_chat", 1, { user: nom });
-          return ragActives === null ? { id: chatId } : { id: chatId, rag_collections: ragActives };
+          return { id: chatId };
         },
       },
       {
@@ -176,10 +165,6 @@ export function creerFamilleChats(dep: DependancesChats): Famille {
           const answer: Dict = { ...c };
           const coupe = dep.reveilCoupe ? await dep.reveilCoupe(uid, c.id) : null;
           if (coupe !== null) answer["wake_disabled"] = coupe;
-          if (c.rag !== undefined) {
-            const reglage = reglageRagDe(c.rag);
-            answer["rag"] = { ...reglage, collections: await idsLisiblesRag(base, uid, reglage.collections) };
-          }
           rep.headers(SANS_CACHE_STRICT);
           return answer;
         },

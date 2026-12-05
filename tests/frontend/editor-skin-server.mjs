@@ -111,7 +111,7 @@ function reset() {
     ];
     STAGED = ['src/export.test.ts'];
     SETTINGS = {
-        enable_editor: true, enable_preview: true, enable_mcp: false, enable_rag: false,
+        enable_editor: true, enable_preview: true, enable_mcp: false,
         assistant_name: 'Elpis', editor_dark_mode: true, editor_auto_save: 'off', editor_persist_tabs: false,
         editor_follow_active: true, skin: 'elpis', dark_mode: false, dark_mode_auto: false,
         mcp_servers: [], active_mcp_ids: [], editor_ratio: 58,

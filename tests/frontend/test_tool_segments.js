@@ -4,7 +4,7 @@
  *
  * Couvre parseToolHistorySegments (reconstruction de la vue entrelacée
  * texte/outils depuis la tool_history OpenAI cumulative) + les helpers
- * partagés (ragCallLabel / ragResultLabel / resultIsError).             */
+ * partagés (resultIsError).                                           */
 const assert = require("assert");
 const M = require("../../apps/frontend/src/features/chat/tools/segments.ts");
 
@@ -217,17 +217,6 @@ t("_is_error détecté sur la chaîne COMPLÈTE (avant troncature)", () => {
     assert.strictEqual(r.toolSteps[0].result.length, 2000);
 });
 
-t("labels RAG reconstruits (appel + résultat)", () => {
-    const h = [
-        U("x"),
-        A("T.", [TC("c1", "rag_search", { query: "quantique" })]),
-        TR("c1", '{"passages": [{}, {}, {}]}'),
-    ];
-    const r = parse(h, {});
-    assert.strictEqual(r.toolSteps[0].ragLabel, "Recherche : quantique");
-    assert.strictEqual(r.toolSteps[0].ragResultLabel, "3 passages trouvés");
-});
-
 /* ── Segments texte-seul & garde anti-doublon final ───────────────────── */
 
 t("texte intermédiaire sans calls après un round → segment texte-seul", () => {
@@ -267,27 +256,6 @@ t("resultIsError : enveloppe ok=false, legacy {error}, non-erreurs", () => {
     assert.strictEqual(M.resultIsError('{"ok": true}'), false);
     assert.strictEqual(M.resultIsError("pas du json"), false);
     assert.strictEqual(M.resultIsError(null), false);
-});
-
-t("ragCallLabel : troncature requête à 45 chars + variantes", () => {
-    const long = "q".repeat(60);
-    assert.strictEqual(M.ragCallLabel("rag_search", { query: long }),
-        "Recherche : " + "q".repeat(45) + "...");
-    assert.strictEqual(M.ragCallLabel("rag_read", { document: "f.pdf" }), "Lecture : f.pdf");
-    assert.strictEqual(M.ragCallLabel("rag_read", { source: 3 }), "Lecture autour de [3]");
-    assert.strictEqual(M.ragCallLabel("rag_list", {}), "Collections actives");
-    assert.strictEqual(M.ragCallLabel("rag_list", { collection: "c" }), "Documents de la collection");
-    assert.strictEqual(M.ragCallLabel("rag_autre", {}), "Consultation documentaire");
-    assert.strictEqual(M.ragCallLabel("read_file", {}), "");
-});
-
-t("ragResultLabel : pluriels, vides, json cassé", () => {
-    assert.strictEqual(M.ragResultLabel("rag_search", '{"passages": [{}]}'), "1 passage trouvé");
-    assert.strictEqual(M.ragResultLabel("rag_search", '{"passages": []}'), "Aucun résultat");
-    assert.strictEqual(M.ragResultLabel("rag_read", '{"passages": [{}, {}]}'), "2 passages lus");
-    assert.strictEqual(M.ragResultLabel("rag_list", '{"collections": ["a","b"]}'), "2 collections");
-    assert.strictEqual(M.ragResultLabel("rag_search", "{{{"), "Résultat reçu");
-    assert.strictEqual(M.ragResultLabel("read_file", "{}"), "");
 });
 
 /* ── Terminal en direct : reconstruction au reload ─────────────────────── */

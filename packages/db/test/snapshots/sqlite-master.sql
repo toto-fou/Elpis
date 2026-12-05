@@ -115,33 +115,6 @@ CREATE INDEX "idx_oauth_tokens_user" ON "oauth_tokens" ("user_id", "kind")
 index idx_prompt_templates_user ON prompt_templates
 CREATE INDEX "idx_prompt_templates_user" ON "prompt_templates" ("user_id")
 
-index idx_rag_collections_visibility ON rag_collections
-CREATE INDEX "idx_rag_collections_visibility" ON "rag_collections" ("visibility")
-
-index idx_rag_documents_added_by ON rag_documents
-CREATE INDEX "idx_rag_documents_added_by" ON "rag_documents" ("added_by")
-
-index idx_rag_documents_sha256 ON rag_documents
-CREATE INDEX "idx_rag_documents_sha256" ON "rag_documents" ("collection_id", "sha256")
-
-index idx_rag_documents_status ON rag_documents
-CREATE INDEX "idx_rag_documents_status" ON "rag_documents" ("collection_id", "status")
-
-index idx_rag_grants_principal ON rag_grants
-CREATE INDEX "idx_rag_grants_principal" ON "rag_grants" ("principal_type", "principal_id")
-
-index idx_rag_hidden_collection ON rag_hidden
-CREATE INDEX "idx_rag_hidden_collection" ON "rag_hidden" ("collection_id")
-
-index idx_rag_jobs_collection ON rag_jobs
-CREATE INDEX "idx_rag_jobs_collection" ON "rag_jobs" ("collection_id", "status")
-
-index idx_rag_jobs_owner ON rag_jobs
-CREATE INDEX "idx_rag_jobs_owner" ON "rag_jobs" ("owner_user_id", "status")
-
-index idx_rag_jobs_status ON rag_jobs
-CREATE INDEX "idx_rag_jobs_status" ON "rag_jobs" ("status", "created_at")
-
 index idx_revoked_sessions_expires ON revoked_sessions
 CREATE INDEX "idx_revoked_sessions_expires" ON "revoked_sessions" ("expires_at")
 
@@ -652,91 +625,6 @@ CREATE TABLE "prompt_templates" (
   "updated_at" REAL NOT NULL,
   UNIQUE ("user_id", "name"),
   FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE
-)
-
-table rag_collections ON rag_collections
-CREATE TABLE "rag_collections" (
-  "id" TEXT PRIMARY KEY,
-  "owner_user_id" INTEGER NOT NULL,
-  "name" TEXT NOT NULL,
-  "description" TEXT NOT NULL DEFAULT '',
-  "visibility" TEXT NOT NULL DEFAULT 'private' CHECK (visibility IN ('private', 'groups', 'all')),
-  "allow_source_open" INTEGER NOT NULL DEFAULT 0,
-  "embed_model" TEXT NOT NULL DEFAULT '',
-  "embed_dim" INTEGER NOT NULL DEFAULT 0,
-  "chunk_json" TEXT NOT NULL DEFAULT '{}',
-  "status" TEXT NOT NULL DEFAULT 'ready',
-  "doc_count" INTEGER NOT NULL DEFAULT 0,
-  "chunk_count" INTEGER NOT NULL DEFAULT 0,
-  "bytes" INTEGER NOT NULL DEFAULT 0,
-  "created_at" REAL NOT NULL,
-  "updated_at" REAL NOT NULL,
-  "meta_json" TEXT NOT NULL DEFAULT '{}',
-  UNIQUE ("owner_user_id", "name"),
-  FOREIGN KEY ("owner_user_id") REFERENCES "users"("id") ON DELETE CASCADE
-)
-
-table rag_documents ON rag_documents
-CREATE TABLE "rag_documents" (
-  "id" TEXT PRIMARY KEY,
-  "collection_id" TEXT NOT NULL,
-  "rel_path" TEXT NOT NULL,
-  "name" TEXT NOT NULL,
-  "ext" TEXT NOT NULL,
-  "bytes" INTEGER NOT NULL DEFAULT 0,
-  "sha256" TEXT NOT NULL DEFAULT '',
-  "pages" INTEGER DEFAULT NULL,
-  "chunk_count" INTEGER NOT NULL DEFAULT 0,
-  "status" TEXT NOT NULL DEFAULT 'pending',
-  "error_code" TEXT DEFAULT NULL,
-  "error_message" TEXT DEFAULT NULL,
-  "chunk_params_hash" TEXT NOT NULL DEFAULT '',
-  "added_by" INTEGER DEFAULT NULL,
-  "created_at" REAL NOT NULL,
-  "indexed_at" REAL DEFAULT NULL,
-  UNIQUE ("collection_id", "rel_path"),
-  FOREIGN KEY ("collection_id") REFERENCES "rag_collections"("id") ON DELETE CASCADE,
-  FOREIGN KEY ("added_by") REFERENCES "users"("id") ON DELETE SET NULL
-)
-
-table rag_grants ON rag_grants
-CREATE TABLE "rag_grants" (
-  "collection_id" TEXT NOT NULL,
-  "principal_type" TEXT NOT NULL CHECK (principal_type IN ('user', 'group')),
-  "principal_id" INTEGER NOT NULL,
-  "created_at" REAL NOT NULL,
-  PRIMARY KEY ("collection_id", "principal_type", "principal_id"),
-  FOREIGN KEY ("collection_id") REFERENCES "rag_collections"("id") ON DELETE CASCADE
-)
-
-table rag_hidden ON rag_hidden
-CREATE TABLE "rag_hidden" (
-  "user_id" INTEGER NOT NULL,
-  "collection_id" TEXT NOT NULL,
-  "created_at" REAL NOT NULL,
-  PRIMARY KEY ("user_id", "collection_id"),
-  FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE,
-  FOREIGN KEY ("collection_id") REFERENCES "rag_collections"("id") ON DELETE CASCADE
-)
-
-table rag_jobs ON rag_jobs
-CREATE TABLE "rag_jobs" (
-  "id" TEXT PRIMARY KEY,
-  "collection_id" TEXT NOT NULL,
-  "owner_user_id" INTEGER NOT NULL,
-  "kind" TEXT NOT NULL CHECK (kind IN ('ingest', 'reindex', 'migrate', 'purge')),
-  "status" TEXT NOT NULL DEFAULT 'queued',
-  "total" INTEGER NOT NULL DEFAULT 0,
-  "done" INTEGER NOT NULL DEFAULT 0,
-  "failed" INTEGER NOT NULL DEFAULT 0,
-  "params_json" TEXT NOT NULL DEFAULT '{}',
-  "heartbeat_at" REAL DEFAULT NULL,
-  "worker_boot_id" TEXT DEFAULT NULL,
-  "error" TEXT DEFAULT NULL,
-  "created_at" REAL NOT NULL,
-  "finished_at" REAL DEFAULT NULL,
-  FOREIGN KEY ("collection_id") REFERENCES "rag_collections"("id") ON DELETE CASCADE,
-  FOREIGN KEY ("owner_user_id") REFERENCES "users"("id") ON DELETE CASCADE
 )
 
 table revoked_sessions ON revoked_sessions

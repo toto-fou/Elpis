@@ -167,7 +167,6 @@ export async function demarrerCoreReel({ tokParS = 120, avecAdmin = true, fixtur
         APP_HTTPS_CHECK_SKIP: '1',
         LLAMA_IP: '127.0.0.1', LLAMA_PORT: String(llm.port), LLAMA_MODEL: 'faux-modele',
         LOCAL_MCP_URL: `http://127.0.0.1:${portMcp}/mcp`,
-        RAG_SERVICE_URL: `http://127.0.0.1:${portMcp}`,
         MAIN_INTERNAL_URL: urlMain, MAIN_PUBLIC_URL: urlMain, ADMIN_PUBLIC_URL: urlAdmin,
         ...envSup,
     };

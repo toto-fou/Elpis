@@ -36,6 +36,7 @@ import {
   verifierTroisParts,
   WIDGETS_CACHE,
 } from "../ecart-cache-trois-parts";
+import { withoutRagWidgets } from "../without-rag";
 
 const TEXTE = readFileSync(new URL("../vecteurs/observabilite-metriques.json", import.meta.url), "utf8");
 const { entrees: E, sorties: S } = pyJsonLoads(TEXTE, { mode: "natif" }) as {
@@ -111,9 +112,14 @@ function wholeFloatsAsJs(text: string): string {
   return text.replace(/(\d)\.0(?!\d)/gu, "$1");
 }
 
-/** A Python JSON text read back with plain numbers (Python wrote a whole float `1.0`): the reference of a widget. */
+/** A Python JSON text read back with plain numbers (Python wrote a whole float `1.0`), without the RAG widgets: the reference of a widget. */
 function reecrit(texte: string): Dict {
-  return pyJsonLoads(texte, { mode: "natif" }) as Dict;
+  return withoutRagWidgets(pyJsonLoads(texte, { mode: "natif" })) as Dict;
+}
+
+/** A recorded report summary without its RAG figure (the RAG is removed). */
+function withoutRagFigure(text: string): string {
+  return text.replace(/ · RAG : [^·\n]*?(?= · )/gu, "");
 }
 
 /** Classements `ORDER BY n DESC LIMIT k` : l'ordre des ex aequo n'est pas défini par SQL et diffère entre SQLite et PostgreSQL. */
@@ -320,7 +326,7 @@ describe.each(MOTEURS)("tableau de bord et rapports rejoués contre le Python (%
     horloge(E.t0);
     const rapport = await buildDailyReport(ctx, 24, "2027-01-15", registre);
     comparerWidgets(rapport, S.rapport, "widgets", "rapport", moteur);
-    expect(summaryText(rapport)).toBe(wholeFloatsAsJs(S.resume));
+    expect(summaryText(rapport)).toBe(withoutRagFigure(wholeFloatsAsJs(S.resume)));
     expect(
       summaryText({
         widgets: {
@@ -329,7 +335,7 @@ describe.each(MOTEURS)("tableau de bord et rapports rejoués contre le Python (%
           usage_tokens: { value: pyJsonLoads("1.5"), unit: "" },
         },
       }),
-    ).toBe(S.resume_vide);
+    ).toBe(withoutRagFigure(S.resume_vide));
     expect(["2027-01-15", "x", "2027-1-5"].map(dateToRefId)).toEqual(S.references);
   });
 
@@ -351,7 +357,7 @@ describe.each(MOTEURS)("tableau de bord et rapports rejoués contre le Python (%
     );
     expect(notifs.map((n) => n.map((v, i) => (i === 5 && v !== null ? Number(v) : v)))).toEqual(
       S.notifications.map((n) =>
-        n.map((v, i) => (i === 3 && typeof v === "string" ? wholeFloatsAsJs(v) : v)),
+        n.map((v, i) => (i === 3 && typeof v === "string" ? withoutRagFigure(wholeFloatsAsJs(v)) : v)),
       ),
     );
     horloge(E.t0 + 401 * 86400);

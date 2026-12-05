@@ -307,7 +307,7 @@ describe("pages de réglages : config.json et sondes", () => {
   });
 
   it("après un enregistrement, un fichier redevenu identique à la première lecture est relu et affiché ; un secret saisi est remasqué", async () => {
-    let contenu = JSON.stringify({ app_info: { name: "Elpis" }, rag: { embed: { api_key: "********" } } });
+    let contenu = JSON.stringify({ app_info: { name: "Elpis" }, voice: { stt: { token: "********" } } });
     const m = monter(ROOT, true, (url) =>
       url.startsWith("/api/admin/config-file") ? json({ content: contenu }) : undefined,
     );
@@ -320,17 +320,17 @@ describe("pages de réglages : config.json et sondes", () => {
       await aller("instance");
       m.A.configForm.value!.app_info.name = "Nouveau";
       expect(await m.A.saveAdminPage()).toBe(true);
-      contenu = JSON.stringify({ app_info: { name: "Elpis" }, rag: { embed: { api_key: "********" } } });
+      contenu = JSON.stringify({ app_info: { name: "Elpis" }, voice: { stt: { token: "********" } } });
       await aller("https");
       expect(compter(m.urls, "/api/admin/config-file")).toBe(2);
       expect(m.A.configForm.value!.app_info.name).toBe("Elpis");
 
-      await aller("rag");
-      m.A.configForm.value!.rag.embed.api_key = "cle-en-clair";
+      await aller("voice");
+      m.A.configForm.value!.voice.stt.token = "cle-en-clair";
       expect(await m.A.saveAdminPage()).toBe(true);
       await aller("instance");
       expect(compter(m.urls, "/api/admin/config-file")).toBe(3);
-      expect(m.A.configForm.value!.rag.embed.api_key).toBe("********");
+      expect(m.A.configForm.value!.voice.stt.token).toBe("********");
     } finally {
       m.arreter();
     }

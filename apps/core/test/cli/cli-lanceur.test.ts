@@ -136,7 +136,6 @@ describe("dossiers d'écriture hors du dépôt", () => {
     ).toEqual([
       "app.sandbox_dir\t/srv/bacs",
       "app.db_path\tdonnees/app.db",
-      "rag.store_dir\t/srv/rag",
       "backup.remote.dest_path\t/mnt/s",
     ]);
     expect(repondre("chemins", { env: { APP_CONFIG_PATH: join(dossier, "absent.json") } })).toBe("");

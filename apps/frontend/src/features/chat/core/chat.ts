@@ -17,7 +17,6 @@ import { _thinkingTitle } from "../stream/titre-reflexion";
 import { creerHistoriqueChat } from "../history/historique";
 import { creerJobs } from "../jobs/jobs";
 import { imageInitialProgress } from "../../images/formats";
-import { creerCollectionsChat, ecouterEvenementsRag } from "../../rag/collections-chat";
 import { ClientHttp } from "../../../platform/http/client";
 import { creerApiSecrets } from "../../secrets/api";
 import type { ApiSecrets } from "../../secrets/api";
@@ -132,11 +131,6 @@ export function setupChat(
   }
 
   const outils = creerOutilsChat(c);
-  const ragChat = creerCollectionsChat({
-    fetchAuth: ctx.fetchAuth,
-    showToast: ctx.showToast,
-    currentChatId,
-  });
   const secretsChat = creerSecretsChat({
     api: modules.secrets?.() ?? creerApiSecrets(new ClientHttp(session)),
     currentChatId,
@@ -170,9 +164,6 @@ export function setupChat(
       ouvrirAssistant: (id: string, pre?: Record<string, string>) => envoi.ouvrirAssistant(id, pre),
       get jobs() {
         return jobs.jobsSlash;
-      },
-      get rag() {
-        return ctx.ragCommande ?? null;
       },
       secrets: secretsChat.commande,
       get agents() {
@@ -353,7 +344,6 @@ export function setupChat(
       resetAskUser: questionnaire.resetAskUser,
       closeTaskModal: segments.closeTaskModal,
       applyChatPlanMode: outils.applyChatPlanMode,
-      applyChatRag: (rag: unknown) => ragChat.appliquerDuChat(rag),
       applyChatSecrets: (ids: unknown, id: string) => secretsChat.appliquerDuChat(ids, id),
       applyChatCtxUsage: (u: unknown, id: string) => outils.applyChatCtxUsage(u, id),
     } as unknown as DepsHistorique,
@@ -529,8 +519,6 @@ export function setupChat(
     excludedNames: outils.excludedNames,
     pinnedServers: outils.pinnedServers,
     pinnedSkillNames: () => (composeurTyped.pinnedSkills.value || []).map((s) => s.name),
-    ragEnAttente: () => ragChat.enAttente(),
-    ragCreation: (ids: unknown) => ragChat.confirmerCreation(ids),
     secretsEnAttente: () => secretsChat.enAttente(),
     secretsEnvoyes: (id: string) => secretsChat.envoyes(id),
     clearPinnedSkills: () => {
@@ -567,7 +555,6 @@ export function setupChat(
     questionnaire.resetAskUser();
     inputMessage.value = "";
     composeurTyped.pinnedSkills.value = [];
-    ragChat.vider();
     secretsChat.vider();
     e.todoList.value = [];
     e.queueStatus.value = null;
@@ -604,21 +591,10 @@ export function setupChat(
     e.chatTitleDraft.value = "";
   }
 
-  ecouterEvenementsRag(ragChat, {
-    nouveauChat: () => historique.startNewChat(),
-    apres: () => void nextTick(() => inputRef.value?.focus()),
-  });
   // Secrets changés dans Paramètres › Secrets : menus de /secret relus, puces resynchronisées.
   const surSecrets = (): void => secretsChat.changementCompte();
   window.addEventListener("secrets:changed", surSecrets);
   Vue.onScopeDispose(() => window.removeEventListener("secrets:changed", surSecrets));
-  watch(
-    user,
-    (u, avant) => {
-      if (u && !avant) void ragChat.rafraichir();
-    },
-    { immediate: true },
-  );
 
   const composerPlaceholder =
     window.innerWidth < 640 ? "Envoyer un message..." : "Envoyer un message... (@ pour insérer un fichier)";
@@ -671,9 +647,6 @@ export function setupChat(
     localTools: e.localTools,
     mcpUserCategories: e.mcpUserCategories,
     showMcpPanel: e.showMcpPanel,
-    ragChat,
-    ragActives: ragChat.actives,
-    retirerCollectionRag: (id: string) => ragChat.retirer(id),
     secretsChat,
     secretsAttaches: secretsChat.attaches,
     detacherSecret: (id: number) => secretsChat.detacher(id),

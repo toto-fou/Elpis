@@ -64,7 +64,7 @@ describe("morceaux à la demande", () => {
         studio: () => Promise.resolve({ default: "PageStudio" }),
         agents: () =>
           coupure ? Promise.reject(new Error("coupure")) : Promise.resolve({ default: "PageAgents" }),
-        rag: () => Promise.reject(new Error("404")),
+        routines: () => Promise.reject(new Error("404")),
       },
       {
         charge: (k) => charges.push(k),
@@ -86,16 +86,16 @@ describe("morceaux à la demande", () => {
 
     servir(() => Promise.resolve(new Response(PAGE.replace("AAAA1111", "CCCC3333"))));
     saisie = "brouillon en cours";
-    await m.demander("rag");
+    await m.demander("routines");
     expect([echecs.length, propositions.length, recharge.mock.calls.length]).toEqual([1, 1, 0]);
     propositions[0]?.();
     expect(recharge).toHaveBeenCalledTimes(1);
     sessionStorage.clear();
     recharge.mockClear();
     saisie = "";
-    await m.demander("rag");
+    await m.demander("routines");
     expect([echecs.length, propositions.length, recharge.mock.calls.length]).toEqual([1, 1, 1]);
-    await expect(m.precharger("rag")).rejects.toThrow("404");
+    await expect(m.precharger("routines")).rejects.toThrow("404");
     expect(recharge).toHaveBeenCalledTimes(1);
   });
 });

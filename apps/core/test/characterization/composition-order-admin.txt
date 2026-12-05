@@ -21,7 +21,6 @@ startup: échantillonneur du process
 abort listener: abort
 stop: moteur des métriques
 installerPublicationNotifications
-brancherIndexationRag
 brancherHistoriqueJournal
 brancherLlm
 brancherDiffusionLlm

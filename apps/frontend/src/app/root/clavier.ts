@@ -66,8 +66,7 @@ export function creerClavier(s: EtatClavier) {
       vrai(a?.resetTarget) ||
       vrai(m.auth?.showNewUserModal) ||
       !!a?.groupModal.value.show ||
-      !!a?.groupMembersModal.value.show ||
-      vrai(m.rag?.dialogueOuvert)
+      !!a?.groupMembersModal.value.show
     );
   });
 
@@ -117,8 +116,6 @@ export function creerClavier(s: EtatClavier) {
       fermerApercuSkin();
       return true;
     }
-    // Boîtes de la page RAG (Publier, Nouvelle collection, import du bac) : au-dessus de la page.
-    if (m.rag?.fermerDialogue()) return true;
     if (c?.imageViewer.value) {
       c.closeImageViewer();
       return true;
@@ -315,8 +312,6 @@ export function creerClavier(s: EtatClavier) {
       s.closeContextMenu();
       return true;
     }
-    // Bulle puis visionneuse d'une source du RAG : volet du chat, avant les pages plein écran.
-    if (s.currentView.value === "chat" && m.rag?.sources.echap()) return true;
     // Pages plein écran en dernier : une fenêtre ouverte par-dessus se ferme d'abord.
     const vue = s.currentView.value;
     if (vue === "routines") {
@@ -330,12 +325,6 @@ export function creerClavier(s: EtatClavier) {
     if (vue === "agents") {
       // Dans la fiche, Échap revient à la grille ; sur la grille, au chat.
       if (r?.agentForm.value) void r.leaveAgentForm();
-      else s.currentView.value = "chat";
-      return true;
-    }
-    if (vue === "rag") {
-      if (m.rag?.echapPage()) return true;
-      if (m.rag) m.rag.fermer();
       else s.currentView.value = "chat";
       return true;
     }

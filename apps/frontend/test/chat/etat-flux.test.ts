@@ -18,32 +18,6 @@ const final = (chat: string) => ({
   persisted: true,
 });
 
-/** Source RAG conforme au contrat (document et numéro au choix). */
-function sourceRag(n: number, document: string) {
-  const id = "3f9a1c2e-5b7d-4e8f-9a0b-1c2d3e4f5a6b";
-  return {
-    n,
-    cited: false,
-    query: "q",
-    rank: n,
-    relevance: 1,
-    passage: {
-      collection_id: id,
-      collection_name: "C",
-      owner: { id: 1, username: "u", display_name: "u" },
-      document_id: id,
-      document_name: document,
-      rel_path: document,
-      chunk_index: n,
-      page: null,
-      heading_path: "",
-      text: "t",
-      score: 0.5,
-      boxes: [],
-    },
-  };
-}
-
 function suite(etat: EtatRendu, evs: readonly unknown[], generation = etat.generation): EtatRendu {
   return evs.reduce<EtatRendu>((s, e) => reduire(s, { generation, decode: decoderEvenement(e) }), etat);
 }
@@ -94,7 +68,7 @@ describe("reducer du flux", () => {
 
   it("les ignorés couvrent les internes et les non affichés hors des trois affichés au L05", () => {
     for (const t of EVENEMENTS_INTERNES) expect(Object.hasOwn(IGNORES, t)).toBe(true);
-    const affichesL05 = new Set(["rag_sources", "journal_truncated"]);
+    const affichesL05 = new Set(["journal_truncated"]);
     for (const t of NOT_DISPLAYED) if (!affichesL05.has(t)) expect(Object.hasOwn(IGNORES, t), t).toBe(true);
     for (const t of Object.keys(IGNORES)) expect(STREAM_EVENT_TYPES).toContain(t);
     const e = suite(etatInitial(1, null), [{ type: "ping" }, { type: "log", message: "m", level: "info" }]);
@@ -102,14 +76,12 @@ describe("reducer du flux", () => {
     expect(e.ignores).toBe(2);
   });
 
-  it("rag_sources, journal_truncated et chargement du modèle alimentent l'état de rendu", () => {
+  it("journal_truncated and the model loading feed the render state", () => {
     const e = suite(etatInitial(1, null), [
       { type: "queue_status", kind: "loading", model: "m", progress_pct: 142, stage: "lecture" },
-      { type: "rag_sources", sources: [sourceRag(1, "a.pdf"), sourceRag(2, "b.md"), sourceRag(3, "a.pdf")] },
       { type: "journal_truncated" },
     ]);
     expect(e.chargementModele).toEqual({ modele: "m", pct: 100, etape: "lecture" });
-    expect(e.sourcesRag).toEqual(["a.pdf", "b.md"]);
     expect(e.journalTronque).toBe(true);
     expect(suite(e, [{ type: "queue_cleared" }]).chargementModele).toBeNull();
   });

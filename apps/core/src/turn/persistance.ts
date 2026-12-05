@@ -4,13 +4,11 @@ import { isDeepStrictEqual } from "node:util";
 
 import { estDict, integerFromText } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import type { SourceCiteeRag } from "@elpis/contracts";
 
 import type { StoredChat } from "../chat/stockage";
 import { clipResumeThinking } from "../loop/reprise-raisonnement";
 import { estCleArguments, userSuffixSig } from "../context/elagage";
 import { journal } from "../journal";
-import { marquerCiteesRag, sourcesRagPropres } from "../rag/sources-message";
 import { countOf, nonEmptyList, textOf } from "./fields";
 import {
   CANCEL_PLACEHOLDER,
@@ -145,8 +143,6 @@ export interface AccumulateursTour {
   readonly msgs: Dict[];
   readonly isContinue: boolean;
   readonly toolImages?: readonly unknown[] | null | undefined;
-  /** Passages numérotés par les outils `rag_*` pendant le tour (sources du message). */
-  readonly ragSources?: readonly SourceCiteeRag[] | null | undefined;
   /** Durées, réflexions, captures et arrêts des étapes (`JournalEtapes.versMessage`). */
   readonly toolMeta?: Dict | null | undefined;
   /** Erreur d'un tour en échec (`erreurPourMessage`), gardée sur le partiel. */
@@ -158,14 +154,7 @@ function champsDuTour(msg: Dict, a: AccumulateursTour): void {
   if (a.filesChanged.size) msg["files_changed"] = [...a.filesChanged.values()];
   if (a.compactions.length) msg["compactions"] = [...a.compactions];
   if (a.toolImages?.length) msg["tool_images"] = [...a.toolImages];
-  if (a.ragSources?.length) msg["rag_sources"] = [...a.ragSources];
   if (a.toolMeta) msg["tool_meta"] = a.toolMeta;
-}
-
-/** Sources du message marquées d'après sa réponse finale (renvois `[n]`). */
-function marquerSources(msg: Dict): void {
-  if (Array.isArray(msg["rag_sources"]))
-    msg["rag_sources"] = marquerCiteesRag(sourcesRagPropres(msg["rag_sources"]), msg["content"]);
 }
 
 /** Message assistant du tour COMPLET : `[message, avant, après, contenu]`, `avant + [message] + après` étant la conversation à persister. */
@@ -239,7 +228,6 @@ export function messageAssistant(
       stop_reason: textOf(metrics["tool_limit_stop_reason"]),
     };
   } else if (avecMetriques && metrics["truncated"] === true) msg["isTruncated"] = true;
-  marquerSources(msg);
   return [msg, avant, apres, assistant];
 }
 
@@ -293,7 +281,6 @@ export function messagePartiel(
   champsDuTour(msg, a);
   if (a.erreur) msg["error"] = a.erreur;
   if (Object.keys(prev).length) mergePrevSegmentLists(prev, msg);
-  marquerSources(msg);
   return {
     message: msg,
     avant,

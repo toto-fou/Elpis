@@ -26,7 +26,7 @@ const DEFAULT_SETTINGS = () => ({
     hide_thinking: false,
     enable_mcp: true,
     enable_editor: false,
-    enable_rag: false,
+   
     assistant_name: 'Elpis',
     skin: '',
     // Serveurs MCP EXTERNES de l'utilisateur : le formulaire d'agent custom

@@ -162,7 +162,6 @@ describe("barre latérale", () => {
     logoApp: "static/elpis-256.png",
     user: { username: "alice" },
     features: {},
-    ragAllowed: false,
     imageAvailable: false,
     menuPagesOuvert: false,
     showMcpPanel: false,
@@ -408,13 +407,12 @@ describe("barre latérale", () => {
     const defaut = "static/elpis-256.png";
     expect(rendre({})).toEqual({ logos: [defaut, defaut], kiki: 0, phosphor: 0 });
   });
-  it("« Plus » sous MCP, Sandbox et Routines : sous-menu RAG, Bibliothèque, Studio selon les droits, page active signalée", async () => {
+  it("« Plus » sous MCP, Sandbox et Routines : sous-menu Bibliothèque, Studio selon les droits, page active signalée", async () => {
     for (const showSidebar of [true, false]) {
       const b = etat<Record<string, unknown>>({
         ...BARRE,
         showSidebar,
         settings: { enable_mcp: true, enable_editor: true },
-        ragAllowed: true,
         imageAvailable: true,
       });
       const hote = monter(BarreLaterale, CLE_BARRE as InjectionKey<object>, b);
@@ -423,8 +421,8 @@ describe("barre latérale", () => {
       );
       const titres = [...(vue?.querySelectorAll<HTMLElement>("button[title]") ?? [])].map((x) => x.title);
       const iSb = titres.indexOf("Sandbox");
-      expect(titres.slice(iSb, iSb + 3)).toEqual(["Sandbox", "Routines", "Plus — RAG, Bibliothèque, Studio"]);
-      expect(titres.some((t) => t === "RAG" || /^Studio d/.test(t))).toBe(false);
+      expect(titres.slice(iSb, iSb + 3)).toEqual(["Sandbox", "Routines", "Plus — Bibliothèque, Studio"]);
+      expect(titres.some((t) => t === "Bibliothèque" || /^Studio d/.test(t))).toBe(false);
       const plus = vue?.querySelector<HTMLButtonElement>("button[data-menu-plus]");
       expect(plus?.getAttribute("aria-haspopup")).toBe("menu");
       expect(plus?.getAttribute("aria-expanded")).toBe("false");
@@ -435,13 +433,13 @@ describe("barre latérale", () => {
       expect(plus?.getAttribute("aria-expanded")).toBe("true");
       expect(plus?.getAttribute("aria-controls")).toBe(menu?.id);
       const entrees = [...(menu?.querySelectorAll<HTMLElement>("[role='menuitem']") ?? [])];
-      expect(entrees.map((e) => e.textContent?.trim())).toEqual(["RAG", "Bibliothèque", "Studio"]);
+      expect(entrees.map((e) => e.textContent?.trim())).toEqual(["Bibliothèque", "Studio"]);
       expect(document.activeElement).toBe(entrees[0]);
       // Flèches entre les pages, avec bouclage.
       menu?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));
-      expect(document.activeElement).toBe(entrees[2]);
+      expect(document.activeElement).toBe(entrees[1]);
       // Bibliothèque : la galerie de toutes les images ; le focus passe au déclencheur, où la galerie le rendra.
-      entrees[1]?.click();
+      entrees[0]?.click();
       await nextTick();
       expect(appels.filter(([cle]) => cle === "openImageGallery")).toEqual([["openImageGallery", "all"]]);
       expect(document.activeElement).toBe(plus);
@@ -452,9 +450,9 @@ describe("barre latérale", () => {
         ...(hote
           .querySelector("[role='menu'].elpis-rail-flyout")
           ?.querySelectorAll<HTMLElement>("[role='menuitem']") ?? []),
-      ][0]?.click();
+      ][1]?.click();
       await nextTick();
-      expect(appels.some(([cle]) => cle === "openRagPage")).toBe(true);
+      expect(appels.some(([cle]) => cle === "openStudio")).toBe(true);
       expect(b.menuPagesOuvert).toBe(false);
       expect(hote.querySelector("[role='menu'].elpis-rail-flyout:not([inert])")).toBeNull();
       // Page du sous-menu affichée : « Plus » marqué actif (et son nom dans la vue déployée), l'entrée porte aria-current.
@@ -477,7 +475,7 @@ describe("barre latérale", () => {
       appels.length = 0;
       document.body.innerHTML = "";
     }
-    // Sans droit RAG ni images : seul Studio reste sous « Plus ».
+    // Sans images : seul Studio reste sous « Plus ».
     const sansDroits = etat<Record<string, unknown>>({ ...BARRE, menuPagesOuvert: true });
     const hote = monter(BarreLaterale, CLE_BARRE as InjectionKey<object>, sansDroits);
     await nextTick();

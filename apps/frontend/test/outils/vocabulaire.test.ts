@@ -10,7 +10,6 @@ const lire = (f: string): string => readFileSync(join(SRC, f), "utf8");
 const INTERDITS: Array<[string, string[]]> = [
   ["routines/FormulaireRoutine.vue", ["Générer un token", ">Token ", "System prompt", "pendant le run"]],
   ["studio/PageStudio.vue", ["Vol à blanc", "vol à blanc", "Capturer &amp; annoter"]],
-  ["rag/DetailCollection.vue", ["l’assistant la lit pour savoir quand chercher\n"]],
 ];
 
 describe("vocabulaire des pages outils", () => {

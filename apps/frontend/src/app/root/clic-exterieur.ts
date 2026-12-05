@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/app/root/clic-exterieur.ts — clic hors d'un menu ou d'un panneau ouvert : il se referme (menu contextuel, RAG, « + », modèles, effort, réseau, images, tâches, export, notifications). */
+/** apps/frontend/src/app/root/clic-exterieur.ts — clic hors d'un menu ou d'un panneau ouvert : il se referme (menu contextuel, « + », modèles, effort, réseau, images, tâches, export, notifications). */
 import type { Ref } from "vue";
 
 import type { Modules } from "./types";

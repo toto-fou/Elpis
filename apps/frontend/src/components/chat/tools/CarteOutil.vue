@@ -29,15 +29,13 @@ function basculerCompact(ev: Event): void {
         :class="
           step._kind === 'compression'
             ? 'ph ph-arrows-in-simple text-slate-400'
-            : step.name.startsWith('rag_')
-              ? 'ph ph-database text-slate-400'
-              : 'ph ph-terminal-window text-slate-400'
+            : 'ph ph-terminal-window text-slate-400'
         "
         style="font-size: 12px"
       ></i>
       <span class="font-mono font-semibold truncate text-slate-600">
         <template v-if="step._kind === 'compression'">Compression du contexte</template>
-        <template v-else>{{ step.ragLabel || step.name }}</template>
+        <template v-else>{{ step.name }}</template>
       </span>
       <button
         type="button"

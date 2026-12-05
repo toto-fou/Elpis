@@ -10,7 +10,6 @@ import { estReveil } from "../../../features/chat/list/regroupement";
 import { textesDuTour } from "../../../features/chat/message/chronologie";
 import { attenteDeBulle } from "../../../features/chat/message/taches-fond";
 
-import NoticeRecherche from "../../rag/NoticeRecherche.vue";
 import CorpsMessage from "./CorpsMessage.vue";
 
 import type { EntreeMessage } from "../../../features/chat/message/types";
@@ -61,13 +60,13 @@ function ouvert(e: Event): boolean {
 
 <template>
   <div v-if="entry.msg.origin === 'job_wake'" :data-vs-idx="entry.idx" class="elpis-msg-wake" hidden></div>
+  <!-- Document search notice stored by earlier versions: kept hidden. -->
   <div
     v-else-if="entry.msg.role === 'notice' && entry.msg.kind === 'rag_search'"
     :data-vs-idx="entry.idx"
     class="elpis-msg-notice"
-  >
-    <NoticeRecherche :entry="entry" />
-  </div>
+    hidden
+  ></div>
   <div
     v-else
     :data-vs-idx="entry.idx"

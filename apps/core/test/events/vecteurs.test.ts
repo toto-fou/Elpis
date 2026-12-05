@@ -159,7 +159,7 @@ describe("SystemEvents._fanout", () => {
         return file;
       });
       // Retired rows: an account-scoped event whose `user_id` is a boolean, a fraction or text was read as an integer by Python's int(); every producer sends a whole number.
-      const parCompte = new Set(["notification", "chat_job", "chat_wake", "rag_job"]);
+      const parCompte = new Set(["notification", "chat_job", "chat_wake"]);
       const retire = (m: Message): boolean => {
         const uid = (m["data"] as Message | undefined)?.["user_id"];
         return (

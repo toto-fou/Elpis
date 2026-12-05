@@ -90,11 +90,11 @@ http.createServer((req, res) => {
             generated_at: Date.now() / 1000 - 8, role: 'admin',
             alerts: [
                 { id: 'restart', level: 'warn', title: 'Redémarrage nécessaire', detail: '', paths: ['llama.ip'], action: 'restart' },
-                { id: 'svc-rag', level: 'danger', title: 'RAG injoignable', detail: '127.0.0.1:8000', page: 'rag', action: 'page' },
+                { id: 'svc-voice', level: 'danger', title: 'Voix injoignable', detail: '10.0.0.9:9000', page: 'voice', action: 'page' },
             ],
             services: [
                 { id: 'llm', label: 'Moteur local', target: '127.0.0.1:8080', state: 'ok', detail: '1 modèle chargé', page: 'inference' },
-                { id: 'rag', label: 'RAG', target: '127.0.0.1:8000', state: 'down', detail: '', page: 'rag' },
+                { id: 'voice', label: 'Voix', target: '10.0.0.9:9000', state: 'down', detail: '', page: 'voice' },
                 { id: 'vision', label: 'Vision', target: '', state: 'off', detail: 'Non configurée', page: 'vision' },
                 { id: 'database', label: 'Base', target: 'SQLite', state: 'ok', detail: '12,0 Mo', page: 'data' },
             ],

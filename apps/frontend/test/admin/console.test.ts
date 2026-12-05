@@ -1219,38 +1219,34 @@ describe("setupAdmin", () => {
     const { A } = monter((url, init) => {
       if (url.startsWith("/api/admin/config-file"))
         return json({
-          content: JSON.stringify({ rag: { embed: { api_key: "********", model: "m1" } } }),
+          content: JSON.stringify({ voice: { stt: { token: "********", model: "m1" } } }),
         });
       if (url === "/api/admin/config" && init?.method === "PATCH")
         envoyes.push(JSON.parse(String(init.body)));
       return json({ ok: true });
     });
     await A.loadAdminConfig("main");
-    A.adminTab.value = "rag";
+    A.adminTab.value = "voice";
     const form = A.configForm.value as unknown as {
-      rag: { service_token: string; embed: { api_key: string; model: string } };
-      voice: { stt: { token: string } };
+      voice: { stt: { token: string; model: string }; tts: { token: string } };
     };
-    expect(form.rag.embed.api_key).toBe("********");
-    form.rag.service_token = "jeton-secret-1";
-    form.rag.embed.api_key = "nouvelle-cle";
-    form.rag.embed.model = "m2";
-    form.voice.stt.token = "jeton-voix";
+    expect(form.voice.stt.token).toBe("********");
+    form.voice.tts.token = "jeton-secret-1";
+    form.voice.stt.token = "nouvelle-cle";
+    form.voice.stt.model = "m2";
     const lignes = A.adminPageChanges.value;
     expect(lignes.map((c) => [c.path, A.adminChangeSecret(c)]).sort()).toEqual([
-      ["rag.embed.api_key", true],
-      ["rag.embed.model", false],
-      ["rag.service_token", true],
+      ["voice.stt.model", false],
       ["voice.stt.token", true],
+      ["voice.tts.token", true],
     ]);
-    expect(A.adminChangeValue(lignes.find((c) => c.path === "rag.embed.model")?.after)).toBe("m2");
+    expect(A.adminChangeValue(lignes.find((c) => c.path === "voice.stt.model")?.after)).toBe("m2");
     expect(await A.saveAdminPage()).toBe(true);
     const corps = envoyes[0] as { changes: { path: string; to: unknown }[] };
     expect(Object.fromEntries(corps.changes.map((c) => [c.path, c.to]))).toEqual({
-      "rag.service_token": "jeton-secret-1",
-      "rag.embed.api_key": "nouvelle-cle",
-      "rag.embed.model": "m2",
-      "voice.stt.token": "jeton-voix",
+      "voice.tts.token": "jeton-secret-1",
+      "voice.stt.token": "nouvelle-cle",
+      "voice.stt.model": "m2",
     });
   });
 

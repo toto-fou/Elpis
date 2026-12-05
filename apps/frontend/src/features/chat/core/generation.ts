@@ -148,18 +148,14 @@ export function creerGeneration(c: CoeurChat, session: GestionnaireSession) {
     startGenTicker();
   }
 
-  /** Crée le chat côté serveur s'il n'existe pas (le mode plan armé et les collections RAG choisies sont scellés dans le même appel). */
+  /** Crée le chat côté serveur s'il n'existe pas (le mode plan armé y est scellé dans le même appel). */
   async function ensureServerChat(source: string, run?: RunLu): Promise<string | false> {
     if (r.currentChatId.value) return r.currentChatId.value;
-    const rag = l.ragEnAttente();
     try {
       const res = await ctx.fetchAuth("/api/saved/chats/new", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          plan_mode: !!e.planMode.value,
-          ...(rag.length ? { rag_collections: rag } : {}),
-        }),
+        body: JSON.stringify({ plan_mode: !!e.planMode.value }),
       });
       if (!res || !res.ok) return false;
       const d: unknown = await res.json();
@@ -173,7 +169,6 @@ export function creerGeneration(c: CoeurChat, session: GestionnaireSession) {
       if (!run || !run.detached) {
         r.currentChatId.value = id;
         e.currentChatTitle.value = titre;
-        if (rag.length) l.ragCreation(estObjet(d) ? d["rag_collections"] : null);
       }
       e.chats.value.unshift({ id, title: titre, updated_at: Date.now() / 1000 });
       return id;

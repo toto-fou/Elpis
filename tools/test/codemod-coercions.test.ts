@@ -364,7 +364,7 @@ describe("4.4 exclusions and guarantees of the tool", () => {
     const files: Record<string, string> = { "packages/a/src/placeholder.ts": "export {};\n" };
     for (const [f, fns] of Object.entries(canonical))
       files[f] = withHead([...fns.map(fnLine), fnLine("other")]);
-    const frozen = ["packages/security/src/audit.ts", "apps/core/src/secrets/x.ts", "packages/rag/src/x.ts"];
+    const frozen = ["packages/security/src/audit.ts", "apps/core/src/secrets/x.ts", "packages/bureau/src/x.ts"];
     for (const f of frozen) files[f] = withHead([fnLine("signer")]);
     const root = fixture(files);
     const r = await applyShims({ root, paths: ["apps", "packages"], rules: RULES, format: false });

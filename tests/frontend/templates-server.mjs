@@ -82,7 +82,7 @@ const CHAT = {
 
 const SETTINGS = {
     memory_enabled: true, agents_enabled: false, hide_thinking: false,
-    enable_mcp: true, enable_editor: false, enable_rag: false, enable_preview: false,
+    enable_mcp: true, enable_editor: false, enable_preview: false,
     enable_model_selector: true, compression_enabled: false,
     assistant_name: 'Elpis', skin: '', custom_agents: [], mcp_servers: [],
 };

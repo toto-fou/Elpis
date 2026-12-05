@@ -90,7 +90,7 @@ function overviewPayload() {
         alerts: [
             ...(OVERVIEW.pending.length ? [{ id: 'restart', level: 'warn', title: 'Redémarrage nécessaire',
               detail: OVERVIEW.pending.length + ' réglages en attente', paths: OVERVIEW.pending, action: 'restart' }] : []),
-            { id: 'svc-rag', level: 'danger', title: 'RAG injoignable', detail: '127.0.0.1:8000', page: 'rag', action: 'page' },
+            { id: 'svc-voice', level: 'danger', title: 'Voix injoignable', detail: '10.0.0.9:9000', page: 'voice', action: 'page' },
             { id: 'backup', level: 'warn', title: 'Aucune sauvegarde enregistrée', detail: '', page: 'data', action: 'backup' },
             ...(JOURNAL.alertes ? journalActuel().alerts.map((a) => ({ ...a, page: 'audit-logging', action: 'page' })) : []),
         ],
@@ -98,9 +98,8 @@ function overviewPayload() {
             { id: 'llm', label: 'Moteur local', target: '127.0.0.1:8080', state: 'ok', detail: '2 modèles chargés', page: 'inference' },
             { id: 'conn-1', label: 'vLLM interne', target: '10.0.0.5:8000', state: 'ok', detail: '3 modèles', page: 'inference' },
             { id: 'compression', label: 'Compression', target: '', state: 'ok', detail: 'Via le moteur local', page: 'compression', inherited: true },
-            { id: 'rag', label: 'RAG', target: '127.0.0.1:8000', state: 'down', detail: 'Injoignable', hint: 'Network error: connection refused', page: 'rag' },
             { id: 'vision', label: 'Vision', target: '', state: 'off', detail: 'Non configurée', page: 'vision' },
-            { id: 'voice', label: 'Voix', target: '10.0.0.9:9000', state: 'ok', detail: 'Transcription joignable', page: 'voice' },
+            { id: 'voice', label: 'Voix', target: '10.0.0.9:9000', state: 'down', detail: 'Transcription injoignable', page: 'voice' },
             { id: 'mcp', label: 'Outils MCP', target: '', state: 'ok', detail: '57 outils', page: 'mcp' },
             { id: 'sandbox', label: 'Sandbox', target: 'Docker 27.1.1', state: 'ok', detail: '2 containers actifs', page: 'sandbox-containers' },
             { id: 'database', label: 'Base', target: 'SQLite', state: 'ok', detail: '58,0 Mo', page: 'data' },
@@ -268,7 +267,6 @@ http.createServer((req, res) => {
             // que la vérification porte sur des valeurs réelles, pas sur les
             // défauts injectés côté client.
             mcp: { servers_dir: '../mcp_custom_servers', tools_cache_ttl_sec: 300 },
-            rag: { service_url: 'http://127.0.0.1:8000', service_token: '', service_timeout: 60 },
             vision: { endpoint_url: 'http://127.0.0.1:9100/parse', format: 'omniparser', prompt: '', model: '', passes: 2 },
             desktop: { targets: [{ name: 'win-vm-01', os: 'win', agent_url: 'http://10.0.0.5:8765', default: true }],
                        screenshot_format: 'png', screenshot_quality: 85 },

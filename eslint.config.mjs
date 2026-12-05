@@ -132,7 +132,6 @@ const CLES_VIVES = new Set([
 ]);
 const LECTEURS_CONFIG = [
   "configFile",
-  "configRag",
   "configuredSchedulingMode",
   "configView",
   "corsOrigins",
@@ -149,7 +148,7 @@ const LECTEURS_CONFIG = [
 ];
 /** Source d'import → lecteurs vivants qu'elle exporte (chemins relatifs : à l'intérieur du paquet). */
 const LECTEURS_VIFS = new Map([
-  ...["@elpis/config", "./instance", "./vivant", "./config-json", "./rag"].map((src) => [
+  ...["@elpis/config", "./instance", "./vivant", "./config-json"].map((src) => [
     src,
     new Set(LECTEURS_CONFIG),
   ]),
@@ -491,7 +490,6 @@ export default defineConfig(
       WEB_FILES,
       "apps/core/src/familles/bureau.ts",
       "apps/toolhost/src/mcp/desktop.ts",
-      "apps/core/src/rag/**",
       "apps/core/src/tools/mcp/routes-oauth.ts",
       "packages/http/src/**",
       "packages/mcp-tools/src/serveur.ts",
@@ -520,7 +518,7 @@ export default defineConfig(
                 "reponseJsonPy",
               ],
               message:
-                "Python-shaped HTTP layer, kept for the frozen zones only (bureau, desktop, rag, OAuth): use parseBody, parseParams and a plain reply.",
+                "Python-shaped HTTP layer, kept for the frozen zones only (bureau, desktop, OAuth): use parseBody, parseParams and a plain reply.",
             },
           ],
           patterns: [

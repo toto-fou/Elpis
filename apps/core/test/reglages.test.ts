@@ -277,6 +277,20 @@ const STORED_NAN_SERVED_NULL: ReadonlyMap<number, string> = new Map([
   [162, "x"],
 ]);
 
+/** Retired key: `enable_rag` went with the RAG; its PUT (step 24) is ignored, so the settings no longer hold the value it wrote. */
+function withoutRagSetting(text: unknown): unknown {
+  if (typeof text !== "string") return text;
+  try {
+    const doc: unknown = JSON.parse(text);
+    if (!estDict(doc)) return text;
+    const { enable_rag: _retired, ...rest } = doc;
+    return JSON.stringify(rest);
+  } catch (e) {
+    if (e instanceof SyntaxError) return text;
+    throw e;
+  }
+}
+
 function modelesAgentsTs(obtenu: Reponse, voulu: Reponse, corps: string): boolean {
   if (obtenu.statut !== 200 || obtenu.type !== voulu.type || obtenu.cache !== voulu.cache) return false;
   const d = JSON.parse(corps) as { templates: Record<string, unknown>[]; read_only_policy: unknown };
@@ -607,6 +621,10 @@ describe.each(MOTEURS)("différentiel contre create_app() (%s)", (moteur) => {
         obtenu.corps = sortedJson(jsonInOneSpelling(obtenu.corps)) as typeof obtenu.corps;
       if (typeof voulu.corps === "string")
         voulu.corps = sortedJson(jsonInOneSpelling(voulu.corps)) as typeof voulu.corps;
+      if (e.p === "/api/settings") {
+        obtenu.corps = withoutRagSetting(obtenu.corps) as typeof obtenu.corps;
+        voulu.corps = withoutRagSetting(voulu.corps) as typeof voulu.corps;
+      }
       if (pyJsonDumps(obtenu) !== pyJsonDumps(voulu))
         ecarts.push(
           `${i} ${e.mode ?? ""} ${e.u ?? "-"} ${e.m} ${e.p}\n  attendu ${pyJsonDumps(voulu).slice(0, 1500)}\n  obtenu  ${pyJsonDumps(obtenu).slice(0, 1500)}`,
@@ -639,8 +657,8 @@ describe.each(MOTEURS)("différentiel contre create_app() (%s)", (moteur) => {
         const [obtenu, attendu] =
           typeof voulu[6] === "string"
             ? [
-                [...c.slice(0, 6), sortedJson(idsCoffreMasques(String(c[6])))],
-                [...voulu.slice(0, 6), sortedJson(finauxMcpEnTs(voulu[6]))],
+                [...c.slice(0, 6), withoutRagSetting(sortedJson(idsCoffreMasques(String(c[6]))))],
+                [...voulu.slice(0, 6), withoutRagSetting(sortedJson(finauxMcpEnTs(voulu[6])))],
               ]
             : [c, voulu];
         expect(pyJsonDumps(obtenu), String(c[1])).toBe(pyJsonDumps(attendu));

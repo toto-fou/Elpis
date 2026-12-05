@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/secrets/annonce.ts — bloc `<secrets>` joint à la question du tour (jamais au prompt système), comme l'annonce RAG : seulement quand ce que le modèle voit des secrets attachés change, refait si la compaction l'a résumé ; noms, genres, origines et identifiants, jamais une valeur. */
+/** apps/core/src/secrets/annonce.ts — bloc `<secrets>` joint à la question du tour (jamais au prompt système) : seulement quand ce que le modèle voit des secrets attachés change, refait si la compaction l'a résumé ; noms, genres, origines et identifiants, jamais une valeur. */
 import { createHash } from "node:crypto";
 
 import type { Secret } from "@elpis/contracts";
@@ -11,7 +11,7 @@ import { origines } from "./portee";
 const OUVERTURE = "<secrets";
 const SELECTION = /^<secrets selection="([0-9a-f]{12}|none)">/u;
 const FIN_RAG = "</rag_context>";
-/** Le bloc tient, avec le RAG et les tâches, dans les 8 000 caractères d'un suffixe enregistré. */
+/** Le bloc tient, avec les tâches, dans les 8 000 caractères d'un suffixe enregistré. */
 const BLOC_MAX = 3000;
 const ORIGINES_MONTREES = 3;
 const IDENTIFIANT_MAX = 64;
@@ -67,7 +67,7 @@ export function blocSecrets(secrets: readonly Secret[]): string {
   return tete + corps + pied;
 }
 
-/** Empreinte annoncée par un suffixe enregistré : bloc en tête, ou juste après le bloc `<rag_context>` ; `null` sinon. */
+/** Selection announced by a stored suffix: block at the head, or right after a `<rag_context>` block (suffixes stored by versions with document collections); `null` otherwise. */
 function selectionDuSuffixe(texte: string): string | null {
   let t = texte;
   if (t.startsWith("<rag_context")) {

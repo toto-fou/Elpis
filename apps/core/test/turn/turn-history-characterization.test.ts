@@ -7,7 +7,6 @@ import { userSuffixSig } from "../../src/context/elagage";
 import {
   expandHistoryForLlm,
   graftStoppedTurnState,
-  greffeSourcesRag,
   lastUserText,
   mergeContinueToolHistory,
   mergePrevSegmentLists,
@@ -240,7 +239,7 @@ describe("normalizeClientMessages", () => {
   });
 });
 
-describe("graftStoppedTurnState and greffeSourcesRag", () => {
+describe("graftStoppedTurnState", () => {
   const stored = (extra: Dict): Dict[] => [
     { role: "user", content: "q0" },
     { role: "user", content: "q" },
@@ -291,13 +290,6 @@ describe("graftStoppedTurnState and greffeSourcesRag", () => {
       ]);
       const n = graftStoppedTurnState(f, p, stored({ run_ids: ["r1"] }));
       out.push(`client ${field}=${dump(form)} -> ${n} ${dump(p[2])}`);
-    }
-    const sources = [{ n: 1, collection_id: "c", document_id: "d", title: "t", passage: "p", score: 0.5 }];
-    for (const form of [sources, [], "x"]) {
-      const p: Dict[] = [{ role: "assistant", content: "a", rag_sources: form }];
-      out.push(
-        `rag client=${dump(form)} -> ${greffeSourcesRag(p, [{ role: "assistant", content: "a", rag_sources: sources }])}`,
-      );
     }
     expect(out).toMatchInlineSnapshot(`
       [
@@ -359,9 +351,6 @@ describe("graftStoppedTurnState and greffeSourcesRag", () => {
         "client content="other" -> 0 {"role":"assistant","content":"other"}",
         "client run_ids=["mine"] -> 1 {"role":"assistant","content":"partial","run_ids":["mine"],"tool_history":[{"role":"tool","content":"r"}],"isTruncated":true}",
         "client tool_meta="x" -> 1 {"role":"assistant","content":"partial","tool_history":[{"role":"tool","content":"r"}],"run_ids":["r1"],"isTruncated":true}",
-        "rag client=[{"n":1,"collection_id":"c","document_id":"d","title":"t","passage":"p","score":0.5}] -> 0",
-        "rag client=[] -> 0",
-        "rag client="x" -> 0",
       ]
     `);
   });

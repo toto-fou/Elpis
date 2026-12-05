@@ -1410,5 +1410,5 @@ const EXPECTED: Record<string, unknown> = {
     ],
   ],
   shipped:
-    '{"tpc":0.30303030303030304,"est":30,"budget":[0.18,3072,0.75,16,2400,0.06,25000,50000,0.7,5898,26770],"texts":[["5307:# Identity\\n\\nYou are Elpis, the AI assist","5307:# Identity\\n\\nYou are Elpis, the AI assist"],["4617:# Conversation compressor\\n\\nYou compress ","4617:# Conversation compressor\\n\\nYou compress "],["","FB"],["","FB"],["","FB"],["","FB"],["","FB"],["","FB"],["","FB"],["","FB"]],"tools":[[true,"DOC",0],[true,"DOC",0],[true,"DOC",0]],"disabled":[],"gating":[true,false,false],"error":null,"validate":[null,[]]}',
+    '{"tpc":0.30303030303030304,"est":30,"budget":[0.18,3072,0.75,16,2400,0.06,25000,50000,0.7,5898,26770],"texts":[["5303:# Identity\\n\\nYou are Elpis, the AI assist","5303:# Identity\\n\\nYou are Elpis, the AI assist"],["4617:# Conversation compressor\\n\\nYou compress ","4617:# Conversation compressor\\n\\nYou compress "],["","FB"],["","FB"],["","FB"],["","FB"],["","FB"],["","FB"],["","FB"],["","FB"]],"tools":[[true,"DOC",0],[true,"DOC",0],[true,"DOC",0]],"disabled":[],"gating":[true,false,false],"error":null,"validate":[null,[]]}',
 };

@@ -51,8 +51,6 @@ import { buildQuestionBuiltinTool } from "../tools/builtin/question";
 import { buildAgentBuiltinTool } from "../tools/builtin/agent-save";
 import { buildRoutineBuiltinTool } from "../tools/builtin/routine";
 import { buildTaskBuiltinTool } from "../tools/builtin/task";
-import { creerOutilsChatRag } from "../rag/outils-chat";
-import type { OutilsChatRag } from "../rag/outils-chat";
 import { reclamerVerrou } from "./admission";
 import {
   clearChatCancellation,
@@ -279,7 +277,6 @@ export function payloadFinal(
     ...(nonEmptyList(msg["compactions"]) ? { compactions: msg["compactions"] } : {}),
     ...(typeof msg["pruned"] === "number" && msg["pruned"] !== 0 ? { pruned: msg["pruned"] } : {}),
     ...(nonEmptyList(msg["tool_images"]) ? { tool_images: msg["tool_images"] } : {}),
-    ...(nonEmptyList(msg["rag_sources"]) ? { rag_sources: msg["rag_sources"] } : {}),
     ...(estDict(msg["tool_meta"]) ? { tool_meta: msg["tool_meta"] } : {}),
     chat_id: o.chatId,
     ...(o.planDone ? { plan_mode_done: true } : {}),
@@ -400,7 +397,7 @@ export async function* runTurn(
   let erreurTour: Dict | null = null;
   let nouvelEtatCompression: Dict = {};
   let nouvellesClesElaguees: string[] = [];
-  const suffixeTour = suffixeDeQuestion(plan.ragSuffix, plan.secretsSuffix, plan.jobSuffix);
+  const suffixeTour = suffixeDeQuestion(plan.secretsSuffix, plan.jobSuffix);
   const nouveauSuffixe: { text?: string } = suffixeTour ? { text: suffixeTour } : {};
   const issueJobs = { message: false, reponse: false, suffixe: false };
   const drapeaux = { detache: false, lecteurParti: false, outils: false, finalEnvoye: false };
@@ -543,7 +540,6 @@ export async function* runTurn(
     const fileAnnoncee = { v: false };
     const taskUsage: Dict = {};
     const imageSink: Dict = {};
-    const rag: { outils: OutilsChatRag | null } = { outils: null };
     let titre: { fini: boolean; valeur: string | null } | null = null;
     let fluxOuvert = true;
     /** Titre du modèle demandé dès le début du tour au moteur du tour, posé et diffusé à son arrivée, même après un arrêt. */
@@ -581,7 +577,6 @@ export async function* runTurn(
       const parts: string[] = [];
       if (plan.activeMcpServers.length)
         parts.push("MCP: " + plan.activeMcpServers.map((s) => s.name ?? "?").join(", "));
-      if (plan.rag) parts.push("Documents");
       if (plan.imageToolOn) parts.push("Images");
       await onEvent({ type: "mode", text: parts.length ? parts.join(" + ") : "Génération en cours…" });
 
@@ -646,20 +641,6 @@ export async function* runTurn(
               );
             debutLlm = Date.now();
             await onEvent({ type: "mode", text: "Outils prêts…" });
-            rag.outils = plan.rag
-              ? creerOutilsChatRag({
-                  base: db,
-                  uid,
-                  chatId,
-                  collections: plan.rag.collections,
-                  mode: plan.rag.mode,
-                  topK: plan.rag.topK,
-                  precedentes: plan.rag.precedentes,
-                  ecriture: !plan.planMode,
-                  onEvent,
-                  signal: controleur.signal,
-                })
-              : null;
             let slotParent: number | null = null;
             const taskBuiltin = plan.agentsOn
               ? buildTaskBuiltinTool({
@@ -706,7 +687,6 @@ export async function* runTurn(
               ? buildQuestionBuiltinTool()
               : {};
             const tous = {
-              ...(rag.outils?.outils ?? {}),
               ...taskBuiltin,
               ...imageBuiltin,
               ...routineBuiltin,
@@ -775,7 +755,6 @@ export async function* runTurn(
         msgs: plan.msgs,
         isContinue: plan.isContinue,
         toolImages: Array.isArray(imageSink["images"]) ? (imageSink["images"] as unknown[]) : null,
-        ragSources: rag.outils?.numerotation.sources() ?? null,
         toolMeta: etapes.versMessage(),
       });
       assistant = contenu;
@@ -955,7 +934,6 @@ export async function* runTurn(
             msgs: plan.msgs,
             isContinue: plan.isContinue,
             toolImages: Array.isArray(imageSink["images"]) ? (imageSink["images"] as unknown[]) : null,
-            ragSources: rag.outils?.numerotation.sources() ?? null,
             toolMeta: etapes.versMessage(),
             erreur: plante ? erreurTour : null,
           });
@@ -989,7 +967,6 @@ export async function* runTurn(
             assistant: p.message["content"],
             run_ids: nonEmptyList(p.message["run_ids"]) ? p.message["run_ids"] : [plan.execId],
             ...(nonEmptyList(p.message["tool_images"]) ? { tool_images: p.message["tool_images"] } : {}),
-            ...(nonEmptyList(p.message["rag_sources"]) ? { rag_sources: p.message["rag_sources"] } : {}),
             ...(estDict(p.message["tool_meta"]) ? { tool_meta: p.message["tool_meta"] } : {}),
             chat_id: chatId,
             metrics: null,

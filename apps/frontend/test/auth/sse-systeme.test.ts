@@ -168,39 +168,6 @@ describe("aiguillage des événements", () => {
     expect(onChatWake).toHaveBeenCalledTimes(1);
   });
 
-  it("rag_job : relayé à la page RAG par un événement `rag:job` de la fenêtre, sans rappel à câbler", () => {
-    const t = monter();
-    t.sse.connectSystemEvents();
-    const s = t.derniere();
-    const recus: unknown[] = [];
-    const ecoute = (e: Event): void => {
-      recus.push((e as CustomEvent).detail);
-    };
-    window.addEventListener("rag:job", ecoute);
-    const coll = "00000000-0000-4000-8000-000000000001";
-    const donnees = {
-      user_id: 1,
-      collection_id: coll,
-      job: {
-        id: "00000000-0000-4000-8000-000000002001",
-        collection_id: coll,
-        kind: "ingest",
-        status: "running",
-        total: 9,
-        done: 3,
-        failed: 0,
-        error: null,
-        created_at: 1_700_000_000,
-        finished_at: null,
-      },
-    };
-    s.envoyer({ type: "rag_job", data: donnees });
-    s.envoyer({ type: "rag_job", data: { ...donnees, job: { ...donnees.job, status: "indescriptible" } } });
-    window.removeEventListener("rag:job", ecoute);
-    expect(recus).toEqual([donnees]);
-    expect(avertissements).toHaveBeenCalled();
-  });
-
   it("invalide ou inconnu : ignoré, jamais appliqué", () => {
     const t = monter();
     t.sse.connectSystemEvents();

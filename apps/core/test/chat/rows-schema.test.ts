@@ -78,7 +78,7 @@ describe("parseChatMeta", () => {
       other: 1,
     };
     const meta = parseChatMeta(stored);
-    expect(meta).toEqual({ ...stored, other: undefined });
+    expect(meta).toEqual({ ...stored, rag: undefined, other: undefined });
     expect(meta.todos).toBe(stored.todos);
     expect(meta.llm_user_suffixes).toBe(stored.llm_user_suffixes);
   });
@@ -161,7 +161,6 @@ describe("parseChatMeta", () => {
         true,
       );
       expect(typeof r.llm_user_suffixes === "object" && !Array.isArray(r.llm_user_suffixes)).toBe(true);
-      expect(r.rag === undefined || typeof r.rag === "object").toBe(true);
       expect(r.secrets === undefined || Array.isArray(r.secrets)).toBe(true);
     }
   });

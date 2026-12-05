@@ -251,3 +251,14 @@ describe("fil des messages : rendus par ligne", () => {
     expect(Object.keys(rendus).filter((k) => /#[0-4]$/.test(k))).toEqual([]);
   });
 });
+
+describe("thread notices stored by earlier versions", () => {
+  it("a document search notice renders as a hidden row, without text", async () => {
+    const { hote, messages } = monterFil();
+    const notice = Object.freeze({ role: "notice", kind: "rag_search", content: "" }) as MessageAffiche;
+    messages.value = [...messages.value.slice(0, 4), notice, ...messages.value.slice(4)];
+    await attendre();
+    const ligne = hote.querySelector<HTMLElement>('[data-vs-idx="4"]');
+    expect([ligne?.className, ligne?.hidden, ligne?.textContent]).toEqual(["elpis-msg-notice", true, ""]);
+  });
+});

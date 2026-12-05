@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** tests/frontend/reel/console-reel-verify.mjs — console d'administration contre le core TS réel : navigation (6 entrées, sous-pages, aria-current), vue d'ensemble (RAG injoignable, « Tout tester »), enregistrement par écran écrit dans config.json (Voir, Rétablir, Ctrl+S, garde de sortie, conflit), comptes (création, mot de passe réinitialisé, suppression) */
+/** tests/frontend/reel/console-reel-verify.mjs — console d'administration contre le core TS réel : navigation (6 entrées, sous-pages, aria-current), vue d'ensemble (voix injoignable, « Tout tester »), enregistrement par écran écrit dans config.json (Voir, Rétablir, Ctrl+S, garde de sortie, conflit), comptes (création, mot de passe réinitialisé, suppression) */
 // Recette : ELPIS_NODE_MODULES=…/services/browser/node_modules [ELPIS_CHROMIUM=/opt/pw-browsers/chromium] node tests/frontend/reel/console-reel-verify.mjs
 import fs from 'node:fs';
 import path from 'node:path';
@@ -7,7 +7,8 @@ import { demarrerCoreReel, lancerNavigateur, contexteConnecte, attendreMontage, 
 
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 const v = verifications('console-reel');
-const core = await demarrerCoreReel();
+// Voice transcription pointed at a closed port: one service down, and its alert.
+const core = await demarrerCoreReel({ configSup: { voice: { enabled: true, stt: { endpoint_url: 'http://127.0.0.1:1' } } } });
 const nav = await lancerNavigateur();
 try {
     const ctx = await contexteConnecte(nav, core.urlAdmin, core.comptes.admin);
@@ -38,7 +39,7 @@ try {
     v.ok('arrivée sur la Vue d’ensemble, entrée annoncée (aria-current)', (await titre()) === 'Vue d’ensemble' && (await parent()) === ''
         && (await page.locator('aside .adm-nav__entry[aria-current="page"]:visible').innerText().catch(() => '')).includes('Vue d’ensemble'));
     const alertes = await page.locator('.adm-ov__alerts').innerText().catch(() => '');
-    v.ok('vue d’ensemble : « À traiter » signale le RAG injoignable (port fermé du harnais)', /RAG/.test(alertes), alertes.slice(0, 200));
+    v.ok('vue d’ensemble : « À traiter » signale la voix injoignable (port fermé du harnais)', /Voix injoignable/.test(alertes), alertes.slice(0, 200));
     v.ok('vue d’ensemble : inventaire des services avec un état « Injoignable »', (await page.locator('.adm-ov__svc tbody tr').count()) > 0
         && /Injoignable/.test(await page.locator('.adm-status[data-state="down"]').first().innerText().catch(() => '')));
     const lectures = [];

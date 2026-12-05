@@ -42,13 +42,6 @@ describe("routage (test_system_events_notifications)", () => {
     expect(files.map((f) => f.taille)).toEqual([1, 1, 0]);
   });
 
-  it("progression d'indexation RAG (`rag_job`) au seul propriétaire, jamais sans user_id", () => {
-    const { bus, files } = busAvec([false, 1], [false, 2], [true, 3]);
-    bus.broadcast({ type: "rag_job", data: { user_id: 2, collection_id: "c", job: {} } });
-    bus.broadcast({ type: "rag_job", data: { collection_id: "c", job: {} } });
-    expect(files.map((f) => f.taille)).toEqual([0, 1, 0]);
-  });
-
   it("une notification sans user_id exploitable n'est remise à personne", () => {
     const { bus, files } = busAvec([false, 1], [true, 2]);
     bus.broadcast({ type: "notification", data: { kind: "routine_ok" } });

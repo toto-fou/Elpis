@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/comptes-separes.test.ts — un compte par service (`ELPIS_GROUPE_DONNEES`, ici le groupe principal de ce compte) : base SQLite, verrous, journal de sécurité, magasin du RAG, graphiques et mot de passe de base ouverts au groupe ; compte unique inchangé. */
+/** apps/core/test/comptes-separes.test.ts — un compte par service (`ELPIS_GROUPE_DONNEES`, ici le groupe principal de ce compte) : base SQLite, verrous, journal de sécurité, graphiques et mot de passe de base ouverts au groupe ; compte unique inchangé. */
 import {
   chmodSync,
   closeSync,
@@ -24,8 +24,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { chartsDir, saveChartConfig } from "../src/charts/moteur/cache";
 import { savePassword } from "../src/ops/bascule";
-import { creerDossiersCollectionRag, modeFichierRag } from "../src/rag/magasin";
-import { noterPurgeQdrant } from "../src/rag/qdrant";
 
 const GID = process.getgid?.() ?? 0;
 let dossier = "";
@@ -46,7 +44,7 @@ describe("sous le groupe des données", () => {
     vi.stubEnv("ELPIS_GROUPE_DONNEES", String(GID));
   });
 
-  it("base SQLite et annexes en 0660 ; user_db laissé à l'installation (traversable par le RAG)", () => {
+  it("base SQLite et annexes en 0660 ; user_db laissé à l'installation", () => {
     const userDb = join(dossier, "user_db");
     mkdirSync(userDb, { mode: 0o771 });
     chmodSync(userDb, 0o771);
@@ -84,20 +82,7 @@ describe("sous le groupe des données", () => {
     expect([mode(audit), mode(join(audit, nom as string))]).toEqual([0o770, 0o660]);
   });
 
-  it("magasin du RAG : dossiers 0770 et fichiers 0660 au groupe du magasin (main écrit, la console supprime), setgid hérité gardé", () => {
-    const magasin = join(dossier, "rag");
-    mkdirSync(magasin);
-    chmodSync(magasin, 0o2770);
-    vi.stubEnv("RAG_STORE_DIR", magasin);
-    const collection = "0f8fad5b-d9cb-469f-a165-70867728950e";
-    creerDossiersCollectionRag(7, collection);
-    for (const rel of ["7", `7/${collection}`, `7/${collection}/sources`, `7/${collection}/pages`])
-      expect([rel, mode(join(magasin, rel))]).toEqual([rel, 0o2770]);
-    expect(modeFichierRag()).toBe(0o660);
-    noterPurgeQdrant(`c.${collection}`);
-    expect([mode(join(magasin, ".purges")), mode(join(magasin, ".purges", `c.${collection}`))]).toEqual([
-      0o2770, 0o660,
-    ]);
+  it("a folder opened under a root with a mode gets that mode", () => {
     const fd = ouvrirDossierSous(dossier, "a/b", { creer: true, modeDossier: 0o750 });
     closeSync(fd);
     expect(mode(join(dossier, "a", "b"))).toBe(0o750);

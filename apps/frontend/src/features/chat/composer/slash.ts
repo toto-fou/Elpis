@@ -94,14 +94,6 @@ export interface RefsSlash {
   templates?: TemplatesChat | null;
 }
 
-/** Commande `/rag` : sous-commandes et collections des menus, exécution (features/rag/commande.ts). */
-export interface RagSlash {
-  disponible(): boolean;
-  valeurs(avant: readonly string[]): readonly ValeurArgument[];
-  actualiser(): void;
-  lancer(raw: string): Promise<ResultatCommande>;
-}
-
 /** Commande `/secret` : secrets attachés à la conversation, sous-commandes et noms des menus (features/secrets/chat.ts). */
 export interface SecretSlash {
   disponible(): boolean;
@@ -131,7 +123,6 @@ export interface CtxSlash {
   imageSlash?: (raw: string) => Promise<ResultatCommande> | ResultatCommande;
   ouvrirAssistant?: (id: string, pre?: Record<string, string>) => unknown;
   jobs?: JobsSlash;
-  rag?: RagSlash | null;
   secrets?: SecretSlash | null;
   agents?: AgentsSlash | null;
 }
@@ -174,7 +165,7 @@ export interface MenuSlash {
   slashRowTitle(item: Rangee | null | undefined): string;
   slashHeaderIcon: ComputedRef<string>;
   slashHeaderLabel: ComputedRef<string>;
-  /** Commande écrite dans l'en-tête : `/rag use` quand le menu liste les valeurs d'une sous-commande. */
+  /** Commande écrite dans l'en-tête : `/secret attach` quand le menu liste les valeurs d'une sous-commande. */
   slashHeaderCmd: ComputedRef<string>;
 }
 
@@ -381,45 +372,6 @@ export function creerMenuSlash(vue: VueSlash, refs: RefsSlash, ctx: CtxSlash): M
       whenLabel: "Hors génération",
       run: async (_a, raw) =>
         ctx.imageSlash ? ctx.imageSlash(raw) : { ok: false, msg: "Génération d’images indisponible." },
-    },
-    {
-      name: "rag",
-      label: "RAG",
-      icon: "ph-books",
-      desc: "Interroger vos collections : /rag use, off, search, add, new, status, open",
-      args: [
-        {
-          name: "action",
-          label: "action",
-          ordreDonne: true,
-          titre: () => "RAG",
-          get values(): ValeurArgument[] {
-            return [...(ctx.rag?.valeurs([]) ?? [])];
-          },
-        },
-        {
-          name: "cible",
-          label: "collection",
-          values: [],
-          ordreDonne: true,
-          libre: true,
-          titre: (avant) =>
-            avant[0] === "use"
-              ? "Collection à interroger"
-              : avant[0] === "add"
-                ? "Collection à enrichir"
-                : "Collection à ouvrir",
-          valuesFor: (avant) => [...(ctx.rag?.valeurs(avant) ?? [])],
-        },
-      ],
-      // « off », « status » et « open » se lancent d'eux-mêmes ; les autres attendent leur argument.
-      complet: (mots) =>
-        mots[0] === "off" ||
-        mots[0] === "status" ||
-        mots[0] === "open" ||
-        ((mots[0] === "use" || mots[0] === "add") && mots.length >= 2),
-      hidden: () => !ctx.rag || !ctx.rag.disponible(),
-      run: async (_a, raw) => (ctx.rag ? ctx.rag.lancer(raw) : { ok: false, msg: "RAG indisponible." }),
     },
     {
       name: "secret",
@@ -941,7 +893,6 @@ export function creerMenuSlash(vue: VueSlash, refs: RefsSlash, ctx: CtxSlash): M
     if (niveau === "prompts" || slashSub.value === "prompts") void prompts.charger();
     if (c.head && "jobs".startsWith(String(c.name || "").toLowerCase()) && String(c.name || "").length >= 2)
       ctx.jobs?.actualiser();
-    if (c.head && c.name.toLowerCase() === "rag") ctx.rag?.actualiser();
     if (c.head && c.name.toLowerCase() === "secret") ctx.secrets?.actualiser();
     if (
       templates &&

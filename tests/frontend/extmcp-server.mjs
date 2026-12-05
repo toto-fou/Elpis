@@ -133,7 +133,7 @@ http.createServer(async (req, res) => {
         if (url === '/api/me-lite') return json(res, { logged_in: true, id: 1, username: 'admin', is_admin: true, role: 'admin', avatar: null });
         if (url === '/api/settings' && m === 'PUT') { await readBody(req); return json(res, { ok: true }); }
         if (url === '/api/settings') return json(res, {
-            enable_mcp: true, enable_editor: false, enable_rag: false,
+            enable_mcp: true, enable_editor: false,
             assistant_name: 'Elpis', assistant_icon: 'ph-robot',
             mcp_servers: [DOCX], active_mcp_ids: [], shared_mcp_visible: [],
             sandbox_path_display: '/home/admin/sandbox → /work',

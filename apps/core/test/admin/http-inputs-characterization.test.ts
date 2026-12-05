@@ -27,15 +27,8 @@ import { appTest, journalMuet } from "../aides";
 import { journalDeTest } from "../audit-log/aides-journal";
 import type { JournalDeTest } from "../audit-log/aides-journal";
 
-const seen: { rag: unknown[]; voice: unknown[] } = { rag: [], voice: [] };
+const seen: { voice: unknown[] } = { voice: [] };
 
-vi.mock("../../src/rag/client", async (importOriginal) => ({
-  ...(await importOriginal<Record<string, unknown>>()),
-  ping: async (...args: unknown[]) => {
-    seen.rag.push(args);
-    return { up: true };
-  },
-}));
 vi.mock("../../src/admin/voix", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   testerVoix: async (data: unknown) => {
@@ -198,7 +191,6 @@ beforeAll(async () => {
           llm: none,
           connecteurs: none,
           compression: none,
-          rag: none,
           vision: none,
           voix: none,
           images: none,
@@ -240,7 +232,6 @@ afterAll(async () => {
 });
 
 beforeEach(() => {
-  seen.rag.length = 0;
   seen.voice.length = 0;
 });
 
@@ -689,44 +680,7 @@ describe("LLM routes", () => {
 });
 
 describe("integration routes", () => {
-  it("RAG and voice tests, system prompt write, manifest export", async () => {
-    const rag = await run(
-      {
-        ...bodyForms("POST", "/api/admin/rag-service/test"),
-        ...bodies("POST", "/api/admin/rag-service/test", {
-          urlNumber: { url: 5 },
-          tokenNull: { token: null },
-          tokenMask: { token: "********" },
-          timeoutText: { timeout: "10" },
-          timeoutCleared: { timeout: "" },
-          valid: { url: " http://rag ", token: "t", timeout: 99, extra: 1 },
-        }),
-      },
-      (b) => b["ok"],
-    );
-    expect({ rag, seen: [...seen.rag] }).toEqual({
-      rag: {
-        absent: [200, true],
-        invalid: [400, "Corps JSON invalide."],
-        null: [422, ["body:invalid_type"]],
-        list: [422, ["body:invalid_type"]],
-        nan: [400, "Corps JSON invalide."],
-        surrogate: [400, "Corps JSON invalide."],
-        latin1: [400, "Corps JSON invalide."],
-        urlNumber: [422, ["body.url:invalid_type"]],
-        tokenNull: [200, true],
-        tokenMask: [200, true],
-        timeoutText: [422, ["body.timeout:invalid_type"]],
-        timeoutCleared: [422, ["body.timeout:invalid_type"]],
-        valid: [200, true],
-      },
-      seen: [
-        [null, null, 5],
-        [null, null, 5],
-        [null, null, 5],
-        ["http://rag", "t", 30],
-      ],
-    });
+  it("voice tests, system prompt write, manifest export", async () => {
     const voice = await run(
       {
         ...bodyForms("POST", "/api/admin/voice/test"),

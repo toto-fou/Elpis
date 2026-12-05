@@ -94,34 +94,6 @@ export async function procTrendChart(
   return { labels, datasets };
 }
 
-/** `_hourly_chart` : par heure du jour (repliée sur 24 h), compte ou moyenne des valeurs positives. */
-async function hourlyChart(
-  x: Executeur,
-  eventType: string,
-  label: string,
-  color: string,
-  hours = 24,
-  agg: "COUNT" | "AVG" = "COUNT",
-): Promise<Dict> {
-  const val = agg === "COUNT" ? "COUNT(*)" : roundSql("AVG(value)", 1, x.dialecte);
-  let q = `SELECT ${localStrftime("%H:00", "created_at", x.dialecte)} as h, ${val} as v
-                FROM metric_events WHERE event_type=? AND created_at>?`;
-  if (agg !== "COUNT") q += " AND value>0";
-  q += " GROUP BY h ORDER BY h ASC";
-  const rows = await x.valeurs(q, [eventType, maintenant() - hours * 3600]);
-  return {
-    labels: rows.map((r) => r[0]),
-    datasets: [
-      {
-        label,
-        data: rows.map((r) => (agg === "COUNT" ? storedCount(r[1], "chart count") : flottantOuNul(r[1]))),
-        backgroundColor: `rgba(${color},0.7)`,
-        borderRadius: 4,
-      },
-    ],
-  };
-}
-
 /** `_daily_chart` : compte par jour (`JJ/MM`) dans l'ordre chronologique, en barres ou en courbe. */
 async function dailyChart(
   x: Executeur,
@@ -380,18 +352,6 @@ export function fournisseursMoteur(): Fournisseur[] {
       eventTypes: ["tool_call"],
       getData: async (c) =>
         valeur(await countMetric(c.base, "tool_call"), "appels/24h", "amber", "ph-wrench"),
-    }),
-    fournisseur({
-      id: "kpi_rag_hits",
-      title: "Requêtes RAG",
-      type: "value",
-      width: "1/4",
-      icon: "ph-database",
-      color: "cyan",
-      category: "volume",
-      eventTypes: ["rag_hit"],
-      getData: async (c) =>
-        valeur(await countMetric(c.base, "rag_hit"), "requêtes/24h", "cyan", "ph-database"),
     }),
     fournisseur({
       id: "kpi_model_loads",
@@ -928,14 +888,6 @@ export function fournisseursMoteur(): Fournisseur[] {
           ],
         };
       },
-    }),
-    fournisseur({
-      id: "rag_usage",
-      title: "Requêtes RAG/heure (24h)",
-      type: "bar",
-      width: "1/2",
-      eventTypes: ["rag_hit"],
-      getData: (c) => hourlyChart(c.base, "rag_hit", "Requêtes RAG", "6,182,212"),
     }),
     fournisseur({
       id: "code_write_time",

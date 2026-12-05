@@ -36,18 +36,20 @@ export function vueCiblesBureau(): Dict[] {
   }));
 }
 
-/** The users a machine of config.json lists, as text (a whole number stands for its digits; blank ones left out); `null` when the list is not a list of texts and whole numbers. */
-function listedUsers(target: Dict): string[] | null {
+/** The users a machine of config.json lists, as text (a whole number stands for its digits; blank ones left out), and its items of another form, kept as stored; `null` when allowed_users is not a list. */
+function listedUsers(target: Dict): { users: string[]; others: unknown[] } | null {
   const v = target["allowed_users"];
-  if (v === undefined || v === null) return [];
+  if (v === undefined || v === null) return { users: [], others: [] };
   if (!Array.isArray(v)) return null;
   const users: string[] = [];
+  const others: unknown[] = [];
   for (const u of v) {
     if (typeof u === "number" && Number.isSafeInteger(u)) users.push(String(u));
-    else if (typeof u === "string") users.push(u);
-    else return null;
+    else if (typeof u === "string") {
+      if (u.trim() !== "") users.push(u);
+    } else others.push(u);
   }
-  return users.filter((u) => u.trim() !== "");
+  return { users, others };
 }
 
 /** `_set_desktop_membership` : `username` ajouté aux machines `noms` en accès `list`, retiré des autres ; rend les machines modifiées. */
@@ -58,6 +60,7 @@ export async function definirAccesBureau(username: string, noms: ReadonlySet<str
     const cibles = estDict(bureau) ? bureau["targets"] : undefined;
     if (!Array.isArray(cibles)) return [];
     const changees: unknown[] = [];
+    const withOthers: unknown[] = [];
     for (const t of cibles) {
       if (!estDict(t)) continue;
       if (t["access"] !== "list") continue;
@@ -66,19 +69,24 @@ export async function definirAccesBureau(username: string, noms: ReadonlySet<str
       if (listed === null) {
         warnThrottled(
           "[admin] desktop machine users left as stored",
-          new Error(`machine ${JSON.stringify(nom)}: allowed_users is not a list of texts`),
+          new Error(`machine ${JSON.stringify(nom)}: allowed_users is not a list`),
         );
         continue;
       }
-      const actuels = new Set(listed);
+      if (listed.others.length) withOthers.push(nom);
+      const actuels = new Set(listed.users);
       const voulus = new Set(actuels);
       if (typeof nom === "string" && noms.has(nom)) voulus.add(username);
       else voulus.delete(username);
       if (voulus.size !== actuels.size || [...voulus].some((u) => !actuels.has(u))) {
-        t["allowed_users"] = [...voulus].sort(comparePointsDeCode);
+        t["allowed_users"] = [...[...voulus].sort(comparePointsDeCode), ...listed.others];
         changees.push(nom);
       }
     }
+    if (withOthers.length)
+      log.warn(
+        `[admin] desktop machines whose allowed_users hold items that are not a text or a whole number, kept as stored: ${withOthers.map((n) => JSON.stringify(n)).join(", ")}`,
+      );
     if (changees.length) writeConfigJson(cfg);
     return changees;
   });

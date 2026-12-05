@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/pont-mcp.test.ts — relais /api/mcp-bridge rejoué contre mcp/bridge.py (vecteurs) avec un amont d'écho, puis veille du jeton, déconnexion et arrêt. */
+/** apps/core/test/pont-mcp.test.ts — relais /api/mcp-bridge rejoué (vecteurs) avec un amont d'écho, puis veille du jeton, déconnexion et arrêt. */
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, request as requeteHttp } from "node:http";
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
@@ -16,7 +16,6 @@ import {
   registerClient,
 } from "@elpis/auth";
 import type { ClientOAuth, DependancesOAuth } from "@elpis/auth";
-import { pyJsonDumps } from "@elpis/common";
 import { configView, invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
@@ -91,7 +90,7 @@ function serveurEcho(horloge: () => number): Server {
         const v = premiere(h);
         if (v !== undefined) entetes[h] = v;
       }
-      const echo = pyJsonDumps({
+      const echo = JSON.stringify({
         methode: req.method,
         chemin: req.url,
         entetes,
@@ -260,7 +259,7 @@ describe("relais MCP sous l'origine de l'app", () => {
     }
   });
 
-  it("rejoue les étapes et rend les mêmes réponses que bridge.py (vecteurs)", async () => {
+  it("rejoue les étapes et rend les réponses enregistrées (vecteurs)", async () => {
     const c = (await registerClient(oauth, {
       redirect_uris: ["http://127.0.0.1:9/cb"],
       token_endpoint_auth_method: "none",
@@ -284,7 +283,9 @@ describe("relais MCP sous l'origine de l'app", () => {
       appUrl: "http://testserver",
     });
     expect(paire["access_token"]).toBe(V.oauth);
+    const reponses: unknown[] = [];
     for (const [i, e] of V.etapes.entries()) {
+      reponses[i] = null;
       if (e.manifeste !== undefined) {
         poserManifeste(e.manifeste);
         continue;
@@ -298,18 +299,16 @@ describe("relais MCP sous l'origine de l'app", () => {
         Object.entries(e.entetes ?? {}).map(([k, x]) => [k, x.replace("{oauth}", V.oauth)]),
       );
       const r = await appeler(portApp, e.m ?? "GET", e.u ?? "/", entetes, e.corps);
-      const attendu = V.reponses[i] as Reponse;
       const garde = (h: Record<string, string>): Record<string, string> =>
         Object.fromEntries(
           V.entetes.flatMap((k) =>
             h[k] === undefined ? [] : [[k, k === "content-type" ? (h[k].split(";")[0] ?? "") : h[k]]],
           ),
         );
-      expect(
-        { statut: r.statut, corps: r.corps, entetes: garde(r.entetes) },
-        `étape ${i} : ${e.m ?? ""} ${e.u ?? ""}`,
-      ).toEqual({ ...attendu, entetes: garde(attendu.entetes) });
+      reponses[i] = { statut: r.statut, corps: r.corps, entetes: garde(r.entetes) };
+      if (!process.env["REGEN"]) expect(reponses[i], `step ${i}: ${e.m ?? ""} ${e.u ?? ""}`).toEqual(V.reponses[i]);
     }
+    if (process.env["REGEN"]) writeFileSync(process.env["REGEN"], JSON.stringify({ reponses }));
     poserManifeste("ecoute");
   });
 

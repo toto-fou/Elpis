@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/cli/rag-doctor.test.ts — `exploitation.mjs rag` (./elpis doctor): the Office previews isolation check, one "level<TAB>text" line per check and the exit code. */
+/** apps/core/test/cli/office-doctor.test.ts — `exploitation.mjs office` (./elpis doctor): the Office previews isolation check, one "level<TAB>text" line per check and the exit code. */
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { commandeDiagnosticRag } from "../../src/cli/rag";
+import { officeDoctorCommand } from "../../src/cli/office-doctor";
 
 let dir: string;
 let restore: () => void;
@@ -19,7 +19,7 @@ function writeConfig(content: Record<string, unknown>): void {
 
 function run(): { code: number; lines: string[] } {
   const out: string[] = [];
-  const code = commandeDiagnosticRag({ sortie: (t) => out.push(t), erreur: () => undefined });
+  const code = officeDoctorCommand({ sortie: (t) => out.push(t), erreur: () => undefined });
   return { code, lines: out };
 }
 
@@ -36,7 +36,7 @@ afterAll(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-describe("./elpis doctor: rag command", () => {
+describe("./elpis doctor: office command", () => {
   it("Office previews without isolation: one warning line and exit code 1", () => {
     writeConfig({});
     expect(run()).toEqual({ code: 0, lines: [] });

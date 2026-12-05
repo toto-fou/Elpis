@@ -2433,8 +2433,8 @@ cmd_doctor() {
     if [ -n "$sans_cles" ]; then
         info "aperçus Office : non vérifiés par ce compte$sans_cles"
     elif [ -f "$ROOT/config.json" ] && [ "$core_ok" -eq 1 ]; then
-        # Isolation of the Office previews (office_preview.isolation), checked by the core's rag command.
-        lignes_doctor "aperçus Office" app_cmd env ELPIS_RACINE="$ROOT" timeout 120 "$NODE" --use-system-ca "$CORE_DIST/exploitation.mjs" rag
+        # Isolation of the Office previews (office_preview.isolation), checked by the core's office command.
+        lignes_doctor "aperçus Office" app_cmd env ELPIS_RACINE="$ROOT" timeout 120 "$NODE" --use-system-ca "$CORE_DIST/exploitation.mjs" office
     else
         info "aperçus Office : non vérifiés (core non construit ou config.json absent)"
     fi

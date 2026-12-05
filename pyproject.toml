@@ -1,7 +1,7 @@
 [project]
 name = "elpis"
 version = "0.3.0"
-description = "Self-hosted LLM assistant: agentic chat, per-user sandbox, code editor, scheduled routines and RAG."
+description = "Self-hosted LLM assistant: agentic chat, per-user sandbox, code editor and scheduled routines."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE", "NOTICE"]
@@ -9,7 +9,7 @@ requires-python = ">=3.11"
 authors = [{ name = "Elpis contributors" }]
 
 # Les dépendances sont installées par ./install.sh depuis les fichiers
-# requirements*.txt (cœur, RAG) ; elles ne sont pas
+# requirements*.txt ; elles ne sont pas
 # redéclarées ici pour éviter deux sources de vérité.
 
 [tool.ruff]

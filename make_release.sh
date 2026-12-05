@@ -8,7 +8,7 @@
 #  de Python que la cible (les roues pip en dépendent). Produit :
 #
 #    dist/elpis-offline-<version>-<arch>/
-#      wheels/     roues Python (requirements-rag.txt)
+#      wheels/     roues Python (requirements.txt)
 #      node/       runtime Node.js : l'archive officielle (sha256 de
 #                  deploy/node/node.env) sans npm, npx ni corepack, à
 #                  l'empreinte figée elle aussi
@@ -20,7 +20,6 @@
 #      web/        frontend construit (npm run build -w @elpis/web : apps/frontend/dist,
 #                  entrées Vite et vendor hachés, aucun CDN), installé dans
 #                  apps/frontend/dist ; le serveur n'exécute ni npm ni Vite
-#      qdrant/     archive officielle de Qdrant (sha256 vérifié)
 #      sandbox/    image sandbox Docker (.tar.gz), SOURCES.txt et OFFRE-SOURCES.txt
 #                  (GPL : paquets, versions, archives sources, offre écrite) ;
 #                  sources/ avec --with-sources
@@ -56,8 +55,6 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$ROOT"
-# shellcheck source=deploy/qdrant/qdrant.env
-. "$ROOT/deploy/qdrant/qdrant.env"
 # shellcheck source=deploy/node/node.env
 . "$ROOT/deploy/node/node.env"
 # shellcheck source=deploy/node/runtime.sh
@@ -96,7 +93,7 @@ ARCH="$(uname -m)"
 NAME="elpis-offline-$VERSION-$ARCH"
 OUT="$ROOT/dist/$NAME"
 [ -e "$OUT" ] && die "$OUT existe déjà."
-mkdir -p "$OUT"/{wheels,qdrant,sandbox}
+mkdir -p "$OUT"/{wheels,sandbox}
 
 PY="${PYTHON_BIN:-$ROOT/venv/bin/python}"
 [ -x "$PY" ] || PY="$(command -v python3)"
@@ -259,28 +256,18 @@ sbom_paquet() {
 }
 
 # ── 1. Roues Python ──────────────────────────────────────────────────────────
-req="$ROOT/requirements-rag.txt"
+req="$ROOT/requirements.txt"
 info "Roues Python ($(basename "$req"), $("$PY" -V))…"
 "$PY" -m pip download --dest "$OUT/wheels" -r "$req" --only-binary=:all: \
     || "$PY" -m pip download --dest "$OUT/wheels" -r "$req"
 "$PY" -m pip download --dest "$OUT/wheels" pip setuptools wheel >/dev/null
 
-# ── 2. Qdrant ────────────────────────────────────────────────────────────────
-va="QDRANT_ASSET_$ARCH"; vs="QDRANT_SHA256_$ARCH"
-asset="${!va:-}"; sha="${!vs:-}"
-[ -n "$asset" ] || die "Qdrant : architecture $ARCH non gérée."
-info "Qdrant $QDRANT_VERSION…"
-curl -fsSL --retry 3 -o "$OUT/qdrant/$asset" \
-    "https://github.com/qdrant/qdrant/releases/download/v${QDRANT_VERSION}/${asset}"
-echo "$sha  $OUT/qdrant/$asset" | sha256sum -c --quiet - || die "sha256 de Qdrant invalide."
-
-# ── 2 bis. Node.js et bundle du core ─────────────────────────────────────────
+# ── 2. Node.js et bundle du core ─────────────────────────────────────────────
 # Le bundle démarre avec le Node livré sur une base SQLite temporaire avant d'entrer dans le paquet.
 verifier_core() {
     local node="$1" core="$2" inst port pid rc=0 sain=0
     [ -f "$core/pixels.mjs" ] && [ -f "$core/webp/dec/webp_dec.wasm" ] && [ -f "$core/webp/enc/webp_enc.wasm" ] \
         || die "Bundle du core : thread des images ou codecs WebP absents (pixels.mjs, webp/)."
-    [ -f "$core/decoupage-fil.mjs" ] || die "Bundle du core : thread du découpage RAG absent (decoupage-fil.mjs)."
     ELPIS_RACINE="$ROOT" "$node" "$core/exploitation.mjs" empreinte || die "Bundle du core : empreinte des sources."
     "$node" "$core/exploitation.mjs" natif || die "Bundle du core : module natif."
     inst="$(mktemp -d)"

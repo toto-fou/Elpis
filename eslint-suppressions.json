@@ -525,66 +525,6 @@
       "count": 1
     }
   },
-  "apps/core/src/turn/admission.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/core/src/turn/evenements.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/core/src/turn/execution.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/core/src/turn/fichiers-joints.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/core/src/turn/historique.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
-  "apps/core/src/turn/image.ts": {
-    "elpis/no-python-shim": {
-      "count": 4
-    }
-  },
-  "apps/core/src/turn/journal-run.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
-  "apps/core/src/turn/ndjson.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/core/src/turn/ouverture.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
-  "apps/core/src/turn/persistance.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
-  "apps/core/src/turn/preparation.ts": {
-    "elpis/no-python-shim": {
-      "count": 4
-    }
-  },
-  "apps/core/src/turn/suivi-run.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/core/src/voice/filtre.ts": {
     "elpis/no-python-shim": {
       "count": 3

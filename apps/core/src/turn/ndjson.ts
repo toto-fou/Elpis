@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/turn/ndjson.ts — flux NDJSON des routes de chat : ligne d'événement (`_ndjson_line`) et en-têtes (sortie : `ouvrirFlux` de @elpis/http). */
-import { pyJsonDumps } from "@elpis/common";
 
 /** En-têtes de la `StreamingResponse` NDJSON des routes de chat. */
 export const ENTETES_NDJSON: Readonly<Record<string, string>> = {
@@ -10,5 +9,5 @@ export const ENTETES_NDJSON: Readonly<Record<string, string>> = {
 };
 
 export function ligneNdjson(ev: unknown): string {
-  return pyJsonDumps(ev, { ensureAscii: false }) + "\n";
+  return JSON.stringify(ev) + "\n";
 }

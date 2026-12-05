@@ -3,7 +3,7 @@
 import { statSync } from "node:fs";
 import { performance } from "node:perf_hooks";
 
-import { dormirMs, estErreurAnnulation, HttpError, intPy } from "@elpis/common";
+import { dormirMs, estErreurAnnulation, HttpError, integerFromText } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { verrousChat } from "./etat";
@@ -52,12 +52,7 @@ export function preparerSuivi(
   const cur = currentRun(uid, chatId);
   const runId = (runIdDemande ?? "").trim() || cur?.run_id;
   if (cur === null || !runId || cur.run_id !== runId) throw new HttpError(404, "run_not_found");
-  let fromSeq: number;
-  try {
-    fromSeq = Math.max(0, intPy(from ? from : 0));
-  } catch {
-    fromSeq = 0;
-  }
+  const fromSeq = Math.max(0, (from ? integerFromText(from, { unbounded: true }) : undefined) ?? 0);
   return { uid, chatId, runId, chemin: journalPath(uid, chatId, runId) as string, fromSeq };
 }
 

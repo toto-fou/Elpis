@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/turn/evenements.ts — pompe NDJSON du tour : file bornée du worker, drain coalescé avec ping, filtre après un Stop, suivi réel du chargement d'un modèle, arrêt de la session du moteur (chatbot_app/turn/events.py). */
-import { fixedText, egalPy, estDict } from "@elpis/common";
+import { isDeepStrictEqual } from "node:util";
+
+import { fixedText, estDict } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
 
@@ -159,7 +161,7 @@ export async function* drainCoalesced(q: FileEvenements, o: OptionsDrain = {}): 
         for (;;) {
           const suivant = q.getNowait();
           if (suivant === undefined) return false;
-          if (suivant !== null && egalPy(cleFusion(suivant), cle)) groupe.push(suivant);
+          if (suivant !== null && isDeepStrictEqual(cleFusion(suivant), cle)) groupe.push(suivant);
           else {
             pending = suivant;
             return true;

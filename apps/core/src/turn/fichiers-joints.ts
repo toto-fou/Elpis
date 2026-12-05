@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/turn/fichiers-joints.ts — blocs `--- FILE: nom --- … --- END FILE ---` retirés d'un message en temps linéaire (titre du chat). */
-import { estBlancPy } from "@elpis/common";
+const BLANC = /\p{White_Space}/u;
 
 function apresBlancs(s: string, i: number): number {
-  while (i < s.length && estBlancPy(s.charCodeAt(i))) i++;
+  while (i < s.length && BLANC.test(s.charAt(i))) i++;
   return i;
 }
 

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/context/compresseur.test.ts — compresseur rejoué sur les scénarios Python (LLM scripté, comptage, endpoint dédié, ports). */
+/** apps/core/test/context/compresseur.test.ts — compresseur rejoué sur les scénarios enregistrés (LLM scripté, comptage, endpoint dédié, ports). */
+import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -16,7 +17,6 @@ import {
 import type { LlamaChatFn, OptionsMaybeCompress } from "../../src/context/compresseur";
 import { applyPersistedState, isSummaryCarrier } from "../../src/context/etat-compression";
 import { installerPortCompresseur } from "../../src/context/ports";
-import { lireVecteurs } from "../vecteurs-moteur";
 
 interface Scenario {
   nom: string;
@@ -34,36 +34,9 @@ interface Scenario {
   sortie: { messages: Dict[]; stats: Dict; journal: Record<string, unknown[]>; recus: unknown[] };
 }
 
-// Copie de COMPRESSOR_SYSTEM.md dans les vecteurs mise à jour (note sur le marqueur condensé, H-03) : pas un écart au Python.
-const V = lireVecteurs<{ resume: string; config: Dict; conversations: Dict[][]; scenarios: Scenario[] }>(
-  "contexte-compresseur",
-);
-/** Écart voulu au Python (cache de prompt) : après une compaction, le porteur a les octets du rechargement (META, tours couverts). */
-for (const sc of V.scenarios) {
-  const ns = sc.sortie.stats["new_state"] as Dict | undefined;
-  if (sc.appel !== "maybe" || !ns?.["summary_xml"]) continue;
-  const i = sc.sortie.messages.findIndex((m) => String(m["content"]).includes("[COMPRESSED_SUMMARY_V1]"));
-  const meta = `[COMPRESSION_META v=1 round=${String(ns["round"])} covered_turns=${String(ns["covered_turns"])}]`;
-  const note = String(sc.sortie.messages[i]!["content"]).replace(
-    `memory of ${String(ns["turns_compressed"])} earlier turns`,
-    `memory of ${String(ns["covered_turns"])} earlier turns`,
-  );
-  sc.sortie.messages[i] = { ...sc.sortie.messages[i], content: `${meta}\n${note}` };
-}
-/** Malformed endpoint replies keep their outcome (`llm_error`, nothing compressed, no usage); the reason names the field instead of quoting a Python exception. */
-const REPLY_REASONS: Record<string, string> = {
-  endpoint_corps_liste: "the body is not an object",
-  endpoint_message_texte: "the message is not an object",
-  endpoint_contenu_nombre: "the content is not text",
-  endpoint_choix_dict: "the choices are not a list",
-};
-/** A content made of parts counts the text of its parts, no longer the Python spelling of the list: this scenario's figures. */
-const PART_FIGURES: Record<string, Dict> = { ancre_multimodale: { chars_before: 2004, ratio: 0.314 } };
-for (const sc of V.scenarios) {
-  Object.assign(sc.sortie.stats, PART_FIGURES[sc.nom] ?? {});
-  const reason = REPLY_REASONS[sc.nom];
-  if (reason !== undefined) sc.sortie.stats["reason"] = `llm_error: summariser reply: ${reason}`;
-}
+const V = JSON.parse(
+  readFileSync(new URL("../vecteurs/contexte-compresseur.json", import.meta.url), "utf-8"),
+) as { resume: string; config: Dict; conversations: Dict[][]; scenarios: Scenario[] };
 const etat: { sc: Scenario | null; comptages: unknown[] } = { sc: null, comptages: [] };
 
 function conversation(sc: Scenario): Dict[] {

@@ -429,6 +429,29 @@ describe.skipIf(!PYTHON)("outils fs : vrai agent, sans conteneur", () => {
     }
   });
 
+  it("list_files sorted by size or mtime converts each entry's decimal text once", async () => {
+    const sizes = [5, 1, 9, 3, 7, 2, 8, 4];
+    sizes.forEach((n, i) => writeFileSync(travail(`f${i}.txt`), "x".repeat(n)));
+    const { c, fermer } = await client();
+    const spy = vi.spyOn(globalThis, "BigInt");
+    try {
+      const l = await appeler(c, "list_files", { sort_by: "size" });
+      expect(l["items"]).toEqual(
+        sizes
+          .map((n, i) => [n, `f${i}.txt`])
+          .sort((x, y) => Number(y[0]) - Number(x[0]))
+          .map((x) => x[1]),
+      );
+      expect(spy.mock.calls.length).toBeLessThanOrEqual(sizes.length);
+      spy.mockClear();
+      await appeler(c, "list_files", { sort_by: "mtime" });
+      expect(spy.mock.calls.length).toBeLessThanOrEqual(sizes.length);
+    } finally {
+      spy.mockRestore();
+      await fermer();
+    }
+  });
+
   it("list_files : liste, glob, détails, recherche, fichier, résumé, curseur", async () => {
     mkdirSync(travail("src/sub"), { recursive: true });
     mkdirSync(travail("node_modules/x"), { recursive: true });

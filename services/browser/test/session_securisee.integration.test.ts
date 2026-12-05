@@ -165,6 +165,7 @@ function certificat() {
     );
     return { key: fs.readFileSync(path.join(dir, "k.pem")), cert: fs.readFileSync(path.join(dir, "c.pem")) };
   } catch {
+    // eslint-disable-next-line elpis/no-silent-failure -- openssl missing: the test skips
     return null;
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });

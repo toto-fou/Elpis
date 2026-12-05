@@ -225,6 +225,18 @@ describe("image section: one key at a time", () => {
 });
 
 describe("image section: derived values", () => {
+  it("max_side and default_side are clamped to 256..4096, both bounds inclusive", () => {
+    const lus = [255, 256, 4096, 4097].map((v) =>
+      lu({ max_side: v, default_side: v }, "max_side", "default_side"),
+    );
+    expect(lus).toEqual([
+      [256, 256],
+      [256, 256],
+      [4096, 4096],
+      [4096, 4096],
+    ]);
+  });
+
   it("max_concurrent follows the provider, default_side never exceeds max_side, sizes default for a fixed policy", () => {
     expect(
       tab([

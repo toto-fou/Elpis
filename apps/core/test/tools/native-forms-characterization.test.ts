@@ -2,6 +2,7 @@
 /** apps/core/test/tools/native-forms-characterization.test.ts — how the tools read values of unknown shape: the previous todo list of a chat and the notes the model reads, the stored checklist, the `agents` section of config.json and the custom agents of an account, form by form. */
 import "../moteur-environnement";
 
+import type { Dict } from "@elpis/common";
 import { parseConfigFile } from "@elpis/config";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -330,6 +331,31 @@ describe("the agents section of config.json", () => {
       'background_timeout_s="600" -> 600',
       "background_timeout_s=-3 -> 3600",
     ]);
+  });
+
+  it("the child token cap is 0 or an integer within 10 000..50 000 000, bounds inclusive", () => {
+    const cap = (v: number): number =>
+      reglagesAgentsDepuis({
+        ...parseConfigFile({ agents: {} }).file.agents,
+        max_child_tokens_per_turn: v,
+      }).max_child_tokens_per_turn;
+    expect([0, 9_999, 10_000, 50_000_000, 50_000_001, 20_000.5].map(cap)).toEqual([
+      0, 0, 10_000, 50_000_000, 0, 0,
+    ]);
+  });
+
+  it("max_tasks_per_turn, thinking_budget_tokens and background_timeout_s keep their bounds, inclusive; outside, the default", () => {
+    const read = (k: string, v: number): unknown => (agentsSection({ [k]: v }) as unknown as Dict)[k];
+    const rows: [string, number[], unknown[]][] = [
+      ["max_tasks_per_turn", [0, 1, 100, 101], [12, 1, 100, 12]],
+      ["thinking_budget_tokens", [511, 512, 131072, 131073], [8192, 512, 131072, 8192]],
+      ["background_timeout_s", [299, 300, 21600, 21601], [3600, 300, 21600, 3600]],
+    ];
+    for (const [k, inputs, expected] of rows)
+      expect(
+        inputs.map((v) => read(k, v)),
+        k,
+      ).toEqual(expected);
   });
 
   it("switches and modes in each form", () => {

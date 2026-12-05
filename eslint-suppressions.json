@@ -1,9 +1,4 @@
 {
-  "apps/core/scripts/construire.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
   "apps/core/src/bureau.ts": {
     "elpis/no-python-shim": {
       "count": 1
@@ -217,31 +212,6 @@
   },
   "apps/toolhost/src/socle.ts": {
     "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/toolhost/test/browser-bac-e2e.test.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    }
-  },
-  "apps/toolhost/test/deploiement.test.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/toolhost/test/faux-navigateur.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/toolhost/test/office-vecteurs.test.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/toolhost/test/terminal.test.ts": {
-    "elpis/no-silent-failure": {
       "count": 1
     }
   },
@@ -685,16 +655,6 @@
       "count": 1
     }
   },
-  "packages/contracts/src/systeme.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "packages/contracts/src/terminal.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
   "packages/db/src/index.ts": {
     "elpis/no-python-shim": {
       "count": 12
@@ -840,38 +800,8 @@
       "count": 1
     }
   },
-  "services/browser/test/actions_elements.integration.test.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "services/browser/test/aides/service.ts": {
-    "elpis/no-silent-failure": {
-      "count": 3
-    }
-  },
   "services/browser/test/result_util.test.ts": {
     "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "services/browser/test/securite-valeurs-mot-de-passe.integration.test.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "services/browser/test/session_navigation.integration.test.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "services/browser/test/session_securisee.integration.test.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "tools/generate_tailwind_css.mts": {
-    "elpis/no-silent-failure": {
       "count": 1
     }
   }

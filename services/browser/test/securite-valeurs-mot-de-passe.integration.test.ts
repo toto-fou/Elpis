@@ -56,6 +56,7 @@ before(async () => {
 
 after(async () => {
   if (svc) {
+    // eslint-disable-next-line elpis/no-silent-failure -- the session may already be closed
     await post("/stop").catch(() => {});
     await svc.arreter();
   }

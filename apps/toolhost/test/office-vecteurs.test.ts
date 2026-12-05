@@ -180,8 +180,8 @@ describe("classeurs lus en flux (office_xlsx, xlsx_skeleton, build_xlsx_sheet)",
         const s = path.join(g, `s${b.sheet}`);
         try {
           for (const n of readdirSync(s).sort()) morceaux[n] = readFileSync(path.join(s, n), "utf-8");
-        } catch {
-          // aucun morceau écrit
+        } catch (e) {
+          if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e; // no chunk written
         }
         expect(morceaux, `morceaux ${b.sheet} ${b.max_rows} ${b.budget}`).toEqual(b.morceaux);
       }

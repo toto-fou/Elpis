@@ -116,7 +116,8 @@ export class FauxNavigateur {
     let c: Dict;
     try {
       c = texte ? (JSON.parse(texte) as Dict) : {};
-    } catch {
+    } catch (e) {
+      if (!(e instanceof SyntaxError)) throw e;
       return [400, { error: "bad json" }];
     }
     if (!(methode === "GET" ? p.get("owner") : c["owner"])) return [403, { error: "owner required" }];

@@ -89,6 +89,7 @@ async function lireSse(
     try {
       for await (const m of r.body) texte += decodeur.decode(m as Uint8Array, { stream: true });
     } catch {
+      // eslint-disable-next-line elpis/no-silent-failure -- stream aborted when the test closes
       return;
     }
   })();

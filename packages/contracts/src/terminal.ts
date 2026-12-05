@@ -45,12 +45,15 @@ export const FERMETURES_TERMINAL = {
 export type FermetureTerminal = (typeof FERMETURES_TERMINAL)[keyof typeof FERMETURES_TERMINAL];
 
 export function decoderTrameTerminal(texte: string): TrameTerminalServeur | null {
+  let brut: unknown;
   try {
-    const r = schemaTrameTerminalServeur.safeParse(JSON.parse(texte));
-    return r.success ? r.data : null;
-  } catch {
-    return null;
+    brut = JSON.parse(texte);
+  } catch (e) {
+    if (e instanceof SyntaxError) return null;
+    throw e;
   }
+  const r = schemaTrameTerminalServeur.safeParse(brut);
+  return r.success ? r.data : null;
 }
 
 /** Trame de contrôle sérialisée, refusée au-delà de la limite du serveur. */

@@ -116,6 +116,14 @@ describe("tools/list", () => {
     expect(() => decoderCurseur("eyJvIjogMn0")).toThrow("Invalid cursor");
   });
 
+  it("cursor length must be a multiple of 4, whatever the remainder", () => {
+    // `{"o":2}` and `{"o": 2}` encodings cut to remainders 2, 3 and (with extra padding) 1.
+    for (const c of ["eyJvIjoyfQ", "eyJvIjogMn0", "eyJvIjogMn0==", "eyJvIjogMn0=="]) {
+      expect(() => decoderCurseur(c), c).toThrow("Invalid cursor");
+    }
+    expect(decoderCurseur("eyJvIjoyfQ==")).toBe(2);
+  });
+
   it("portée de session, jeton d'outils, délégation sans famille, extinctions", async () => {
     const s = serveur({ outilsEteints: () => ["texte_brut", "inexistant"] });
     expect(noms(await (await client(s, { famille: "memory" })).requete("tools/list"))).toEqual(["memory"]);

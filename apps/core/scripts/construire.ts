@@ -99,6 +99,8 @@ export interface Construction {
   paquets: PaquetLivre[];
 }
 
+class SpdxInvalide extends Error {}
+
 /** Expression SPDX (parenthèses, AND prioritaire sur OR, WITH) satisfaite par des licences autorisées ; invalide = non conforme (`licence_conforme` du kit). */
 export function licenceConforme(expression: string, autorisees: readonly string[]): boolean {
   const jetons = expression.match(/\(|\)|[^\s()]+/g) ?? [];
@@ -109,12 +111,12 @@ export function licenceConforme(expression: string, autorisees: readonly string[
     if (j === "(") {
       pos += 1;
       const v = ou();
-      if (jetons[pos] !== ")") throw new Error("parenthèse non fermée");
+      if (jetons[pos] !== ")") throw new SpdxInvalide("parenthèse non fermée");
       pos += 1;
       return v;
     }
     if (j === undefined || [")", "AND", "OR", "WITH"].includes(j))
-      throw new Error("expression SPDX invalide");
+      throw new SpdxInvalide("expression SPDX invalide");
     pos += 1;
     if (jetons[pos] === "WITH") pos += 2;
     return autorisees.includes(j);
@@ -137,8 +139,9 @@ export function licenceConforme(expression: string, autorisees: readonly string[
   };
   try {
     return ou() && pos === jetons.length;
-  } catch {
-    return false;
+  } catch (e) {
+    if (e instanceof SpdxInvalide) return false;
+    throw e;
   }
 }
 

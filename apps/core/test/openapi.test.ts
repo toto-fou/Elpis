@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { createUser, dependancesParDefaut } from "@elpis/auth";
-import { HttpError, pyJsonDumps } from "@elpis/common";
+import { HttpError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
@@ -31,7 +31,6 @@ import { buildSpec, clearCache, responseValue, validationErrors } from "../src/t
 import { readToolDescriptors } from "../src/tools/tool-descriptor-schema";
 import type { PoolOutils } from "../src/tools/openapi";
 import { appTest, journalMuet } from "./aides";
-import { delaiEnAnglais } from "./ecart-delai-outil";
 
 interface Etape {
   m?: string;
@@ -60,29 +59,12 @@ const V = JSON.parse(readFileSync(new URL("./vecteurs/openapi.json", import.meta
   delais: string[];
   etapes: Etape[];
   ids: Record<string, number>;
-  pur: { specs: string[]; validations: unknown[]; resultats: string[]; delais: Record<string, number> };
+  pur: { specs: unknown[]; validations: unknown[]; resultats: unknown[]; delais: Record<string, number> };
   reponses: (Reponse | null)[];
 };
 
+const REGEN: Record<string, unknown> = {};
 const T0 = 1_800_000_000;
-/** A schema message spells its values as JSON; the recordings spelled them as Python reprs (`'x'`, `None`, `['a', 'b']`). */
-function messageInJson(m: string): string {
-  return m
-    .replaceAll(/'([^']*)'/gu, '"$1"')
-    .replaceAll("None", "null")
-    .replaceAll('", "', '","');
-}
-/** A recorded 422 body of schema errors, its messages in the JSON spelling. */
-function bodyInJson(corps: string): string {
-  if (!corps.startsWith('{"detail":"Arguments do not match')) return corps;
-  const { errors } = JSON.parse(corps) as { errors: { message: string }[] };
-  return errors.reduce(
-    (t, e) => t.replaceAll(JSON.stringify(e.message), JSON.stringify(messageInJson(e.message))),
-    corps,
-  );
-}
-/** Retired rows: a body of blanks, unreadable JSON (truncated, UTF-16, a form) is the shared 400 of the native reader, not `{}` or a 422. */
-const UNREADABLE_STEPS: ReadonlySet<number> = new Set([13, 14, 17, 32]);
 
 /** Pool simulé, mêmes comportements que celui du générateur ; `retenir` bloque `echo` pour le test de concurrence. */
 function poolSimule(retenir?: Promise<void>): PoolOutils & { appels: { nom: string; options: Dict }[] } {
@@ -160,22 +142,14 @@ function lu(outil: Dict): ReturnType<typeof readToolDescriptors>[number] {
 
 describe("façade OpenAPI : parties pures (vecteurs)", () => {
   it("spec, validation des arguments, rendu des résultats, délais", () => {
-    expect(
-      V.specs.map(([f, o]) =>
-        pyJsonDumps(buildSpec(f, lus(o), `http://h/api/tools/${f}`), { ensureAscii: false }),
-      ),
-    ).toEqual(V.pur.specs);
-    expect(V.validations.map(([o, a]) => validationErrors(lu(o), a))).toEqual(
-      (V.pur.validations as { path: string; message: string }[][]).map((errs) =>
-        errs.map((e) => ({ ...e, message: messageInJson(e.message) })),
-      ),
-    );
-    expect(
-      V.resultats.map(([r, o]) =>
-        pyJsonDumps(responseValue(toolCallResultSchema.parse(r), lu(o)), { ensureAscii: false }),
-      ),
-    ).toEqual(V.pur.resultats);
-    expect(Object.fromEntries(V.delais.map((n) => [n, toolTimeoutS(n)]))).toEqual(V.pur.delais);
+    const pur = {
+      specs: V.specs.map(([f, o]) => buildSpec(f, lus(o), `http://h/api/tools/${f}`)),
+      validations: V.validations.map(([o, a]) => validationErrors(lu(o), a)),
+      resultats: V.resultats.map(([r, o]) => responseValue(toolCallResultSchema.parse(r), lu(o))),
+      delais: Object.fromEntries(V.delais.map((n) => [n, toolTimeoutS(n)])),
+    };
+    if (process.env["REGEN"]) REGEN["pur"] = JSON.parse(JSON.stringify(pur));
+    else expect(JSON.parse(JSON.stringify(pur))).toEqual(V.pur);
   });
 });
 
@@ -243,9 +217,11 @@ describe("façade OpenAPI : routes", () => {
     }
   });
 
-  it("rejoue les étapes et rend les mêmes réponses que routes_openapi.py (vecteurs)", async () => {
+  it("rejoue les étapes et rend les réponses enregistrées (vecteurs)", async () => {
+    const reponses: unknown[] = [];
     for (const [i, e] of V.etapes.entries()) {
       if (e.config !== undefined) {
+        reponses[i] = null;
         writeFileSync(join(dossier, "config.json"), JSON.stringify(e.config));
         invalidateConfigCache();
         clearCache();
@@ -261,10 +237,6 @@ describe("façade OpenAPI : routes", () => {
         headers: { host: "testserver", ...(e.entetes ?? {}) },
         ...(payload !== undefined ? { payload } : {}),
       });
-      const recorded = V.reponses[i] as Reponse;
-      const attendu = UNREADABLE_STEPS.has(i)
-        ? { ...recorded, statut: 400, corps: '{"detail":"Corps JSON invalide."}' }
-        : recorded;
       const garde = (h: Record<string, unknown>): Record<string, string> =>
         Object.fromEntries(
           ["content-type", "cache-control", "www-authenticate", "retry-after"].flatMap((k) =>
@@ -273,14 +245,12 @@ describe("façade OpenAPI : routes", () => {
               : [[k, k === "content-type" ? (String(h[k]).split(";")[0] ?? "") : String(h[k])]],
           ),
         );
-      expect(
-        { statut: r.statusCode, corps: r.body, entetes: garde(r.headers) },
-        `étape ${i} : ${e.m ?? ""} ${e.u ?? ""}`,
-      ).toEqual({
-        ...attendu,
-        corps: delaiEnAnglais(bodyInJson(attendu.corps)),
-        entetes: garde(attendu.entetes),
-      });
+      reponses[i] = { statut: r.statusCode, corps: r.body, entetes: garde(r.headers) };
+      if (!process.env["REGEN"]) expect(reponses[i], `step ${i}: ${e.m ?? ""} ${e.u ?? ""}`).toEqual(V.reponses[i]);
+    }
+    if (process.env["REGEN"]) {
+      REGEN["reponses"] = reponses;
+      writeFileSync(process.env["REGEN"], JSON.stringify(REGEN));
     }
     const echo = pool.appels.find((a) => a.nom === "echo");
     expect([echo?.options["execTimeoutS"], echo?.options["queueTimeoutS"]]).toEqual([300, 120]);

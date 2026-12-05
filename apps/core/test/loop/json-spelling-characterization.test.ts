@@ -2,7 +2,8 @@
 /** apps/core/test/loop/json-spelling-characterization.test.ts — JSON texts of the loop the model or the console reads (fixed results, a sub-agent's view of a result, the bounded traffic log) and how a result is read for failure: spelling, floats, non-finite numbers. */
 import "../moteur-environnement";
 
-import { describe, expect, it } from "vitest";
+import { brancherJournal } from "@elpis/common";
+import { describe, expect, it, vi } from "vitest";
 
 import { resultIsError } from "../../src/loop/contrat-resultat";
 import { desktopEventExtra, sansAlerteDisque } from "../../src/loop/dispatch-outils";
@@ -51,23 +52,30 @@ describe("a todo list update the model reads (its todos go to the console)", () 
     expect(r.get(0)).toBe('{"ok":true,"remaining":1,"checklist":"[ ] 1","n":12345678901234567890}');
   });
 
-  it("an integer that cannot be read exactly: the result stays as written, no todo event", async () => {
+  it("an integer that cannot be read exactly: the result stays as written, no todo event, no warning", async () => {
     const text = `{"ok": true, "todos": [{"t": 1}], "remaining": 1, "checklist": "[ ] 1", "n": ${"9".repeat(4301)}}`;
     const events: unknown[] = [];
-    const r = await executeToolBatch([{ call_id: "c", tool_name: "todowrite", final_args: {}, meta: null }], {
-      executeSingle: () => Promise.resolve(text),
-      recordMetric: () => undefined,
-      isToolFailure: () => false,
-      onEvent: (e) => void events.push(e),
-      username: "u",
-      chatId: null,
-      onCancelSnapshot: () => Promise.resolve(),
-      iteration: 0,
-    });
-    expect([r.get(0), events.filter((e) => (e as { type?: unknown }).type === "todo_updated")]).toEqual([
-      text,
-      [],
-    ]);
+    const warn = vi.fn();
+    brancherJournal(() => ({ debug: vi.fn(), info: vi.fn(), warn, error: vi.fn() }));
+    try {
+      const r = await executeToolBatch(
+        [{ call_id: "c", tool_name: "todowrite", final_args: {}, meta: null }],
+        {
+          executeSingle: () => Promise.resolve(text),
+          recordMetric: () => undefined,
+          isToolFailure: () => false,
+          onEvent: (e) => void events.push(e),
+          username: "u",
+          chatId: null,
+          onCancelSnapshot: () => Promise.resolve(),
+          iteration: 0,
+        },
+      );
+      const todos = events.filter((e) => (e as { type?: unknown }).type === "todo_updated");
+      expect([r.get(0), todos, warn.mock.calls]).toEqual([text, [], []]);
+    } finally {
+      brancherJournal(null);
+    }
   });
 });
 

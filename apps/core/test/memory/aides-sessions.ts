@@ -26,12 +26,13 @@ export type Reponse = { valeur: unknown } | { erreur: string };
 
 const integerOrAbsent = (v: unknown): v is number | undefined => v === undefined || Number.isInteger(v);
 
-/** The vector gives `limit` or `ref` as text, a float, a boolean, `null` or a list: no caller passes one (the tool only forwards integers), so these rows are retired. */
+/** The vector gives `limit` or `ref` as text, a float, a boolean, `null` or a list: no caller passes one (the tool only forwards integers), so these rows are retired; so is a query whose words are separated by U+001C to U+001F, which only Python counts as white space. */
 export function retiredRow(r: Recherche): boolean {
   // The full-text search of whole messages has no caller and is gone: its rows are not replayed.
   return (
     r.type === "fts" ||
     !integerOrAbsent("limit" in r ? r.limit : undefined) ||
+    ("query" in r && typeof r.query === "string" && /[\u001c-\u001f]/u.test(r.query)) ||
     (r.type === "ref" && !Number.isInteger(r.ref))
   );
 }

@@ -57,11 +57,39 @@ describe("masquage des secrets et argument principal (vecteurs Python)", () => {
   });
 
   it("argument qui résume l'appel, tronqué ; repli sur le texte brut", () => {
-    // Retired spelling: the vector shows a call with no arguments (`null`) as Python's "None"; it is shown empty.
-    const attendus = V.arguments_principaux.map((v, i) => (V.arguments[i] === null ? "" : v));
+    // Retired spellings: the vector shows a call with no arguments (`null`) as Python's "None"; it is shown empty. A JSON value is shown compact, without Python's spaces after `,` and `:`.
+    const attendus = V.arguments_principaux.map((v, i) => (V.arguments[i] === null ? "" : compactJsonArgument(v)));
     expect(V.arguments.map(argumentPrincipal)).toEqual(attendus);
   });
 });
+
+/** An argument text of the recording with its JSON part (after an optional `key: `) written compact; text that is not whole JSON is left as it is. */
+function compactJsonArgument(text: string): string {
+  const m = /^(?:([a-z_]+): )?([[{].*)$/su.exec(text);
+  if (m === null) return text;
+  try {
+    return `${m[1] === undefined ? "" : `${m[1]}: `}${JSON.stringify(JSON.parse(m[2] ?? ""))}`;
+  } catch {
+    return text;
+  }
+}
+
+/** The recorded timeline body with the JSON parts of its `argument` and `result` texts written compact (a tool result that is not text is shown as JSON). */
+function compactArguments(corps: string): string {
+  const walk = (v: unknown): unknown => {
+    if (Array.isArray(v)) return v.map(walk);
+    if (v !== null && typeof v === "object")
+      return Object.fromEntries(
+        Object.entries(v).map(([k, x]) => [k, (k === "argument" || k === "result") && typeof x === "string" ? compactJsonArgument(x) : walk(x)]),
+      );
+    return v;
+  };
+  try {
+    return JSON.stringify(walk(JSON.parse(corps)));
+  } catch {
+    return corps;
+  }
+}
 
 describe.each(MOTEURS)("routes /api/runs (%s)", (moteur) => {
   let t: BaseDeTest;
@@ -93,7 +121,7 @@ describe.each(MOTEURS)("routes /api/runs (%s)", (moteur) => {
       // The recording is Python's spelling (whole floats `1.0`): bodies are compared in one spelling, and the export must be native two-space JSON.
       expect([r.statusCode, jsonInOneSpelling(r.body)], url).toEqual([
         attendu.statut,
-        jsonInOneSpelling(attendu.corps),
+        jsonInOneSpelling(compactArguments(attendu.corps)),
       ]);
       if (url.endsWith("/export") && r.statusCode === 200)
         expect(r.body, url).toBe(JSON.stringify(JSON.parse(r.body), null, 2));

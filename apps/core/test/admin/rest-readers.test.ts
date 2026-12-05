@@ -11,6 +11,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { definirAccesBureau } from "../../src/admin/comptes";
 import { lireEvenementsRecents } from "../../src/admin/journaux";
 import { saved } from "../../src/admin/routes-base";
+import { installerCrochetJournal } from "../../src/journal";
 import { peutEtreJson } from "../../src/admin/trafic-llm";
 
 let dir: string;
@@ -427,8 +428,11 @@ const DESKTOP_ROWS: [unknown, unknown][] = [
   ],
   [
     { name: "a", access: "list", allowed_users: ["bob", " ", 5, null, "carol"] },
-    // Retired: a list that holds a non-text item is left as stored (warned) instead of rewritten with the items spelled as Python text.
-    { changed: [], written: { name: "a", access: "list", allowed_users: ["bob", " ", 5, null, "carol"] } },
+    // The users are rewritten (a whole number as its digits, blanks left out); an item that is neither text nor a whole number is kept as stored, after them (warned), instead of spelled as Python text.
+    {
+      changed: ["a"],
+      written: { name: "a", access: "list", allowed_users: ["5", "bob", "carol", "zed", null] },
+    },
   ],
   [
     { name: "a", access: "list" },
@@ -566,6 +570,37 @@ describe("desktop machines of an account", () => {
       shown.push({ changed, written: file.desktop.targets[0] });
     }
     expect(shown).toEqual(DESKTOP_ROWS.map(([, e]) => e));
+  });
+
+  it("a user removed from the machines is removed whatever else the list holds; the items that do not read stay, warned with the machine's name", async () => {
+    const lines: string[] = [];
+    installerCrochetJournal((_level, message) => void lines.push(message));
+    try {
+      store({
+        desktop: {
+          targets: [
+            { name: "pc", agent_url: "http://x", access: "list", allowed_users: ["bob", null] },
+            {
+              name: "srv",
+              agent_url: "http://y",
+              access: "list",
+              allowed_users: [{ u: "bob" }, "bob", "eve"],
+            },
+          ],
+        },
+      });
+      expect(await outcome(() => definirAccesBureau("bob", new Set()))).toEqual(["pc", "srv"]);
+    } finally {
+      installerCrochetJournal(null);
+    }
+    const file = JSON.parse(readFileSync(path.join(dir, "config.json"), "utf-8")) as {
+      desktop: { targets: { allowed_users: unknown }[] };
+    };
+    expect(file.desktop.targets.map((t) => t.allowed_users)).toEqual([[null], ["eve", { u: "bob" }]]);
+    const warned = lines.filter((l) => l.includes("allowed_users")).join("\n");
+    expect(warned).toContain('"pc"');
+    expect(warned).toContain('"srv"');
+    expect(warned).not.toContain("bob");
   });
 
   it("each shape of the desktop section", async () => {

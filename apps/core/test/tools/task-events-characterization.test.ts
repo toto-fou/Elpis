@@ -162,9 +162,7 @@ describe("events of a sub-agent run", () => {
   it("final consumption", () => {
     for (const [label, input, expected] of CONSO) {
       const [metrics, usage] = input as [Dict, Parameters<typeof consoFinale>[1]];
-      expect(jsonable(outcome(() => consoFinale(metrics, usage))), label).toEqual(
-        expected,
-      );
+      expect(jsonable(outcome(() => consoFinale(metrics, usage))), label).toEqual(expected);
     }
   });
 

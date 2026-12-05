@@ -102,9 +102,9 @@ describe("results of MCP tool calls", () => {
     const refused = RESULTS.filter(([, result]) => !toolCallResultSchema.safeParse(result).success).map(
       ([l]) => l,
     );
-    const expectRefused = RESULTS.filter(([, , out]) => JSON.stringify(out) === JSON.stringify({ v: "WIRE-REFUSED" })).map(
-      ([l]) => l,
-    );
+    const expectRefused = RESULTS.filter(
+      ([, , out]) => JSON.stringify(out) === JSON.stringify({ v: "WIRE-REFUSED" }),
+    ).map(([l]) => l);
     expect(refused.sort()).toEqual(expectRefused.sort());
   });
 

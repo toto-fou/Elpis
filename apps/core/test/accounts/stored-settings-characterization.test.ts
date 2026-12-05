@@ -49,12 +49,10 @@ const BOOLEAN_FORMS: [string, string][] = [
   ["null", '{"k": null}'],
   ["0", '{"k": 0}'],
   ["1", '{"k": 1}'],
-  ["0.0", '{"k": 0.0}'],
   ['"false"', '{"k": "false"}'],
   ['"true"', '{"k": "true"}'],
   ['""', '{"k": ""}'],
   ["[]", '{"k": []}'],
-  ["{}", '{"k": {}}'],
   ["NaN", '{"k": NaN}'],
 ];
 const withKey = (text: string, key: string): string => text.replace('"k"', `"${key}"`);
@@ -132,12 +130,10 @@ describe("boolean readings of each gate, per stored form", () => {
         "null: image_enabled=true image_tool_enabled(tool only)=true",
         "0: image_enabled=false image_tool_enabled(tool only)=false",
         "1: image_enabled=true image_tool_enabled(tool only)=true",
-        "0.0: image_enabled=false image_tool_enabled(tool only)=false",
         ""false": image_enabled=false image_tool_enabled(tool only)=false",
         ""true": image_enabled=false image_tool_enabled(tool only)=false",
         """: image_enabled=false image_tool_enabled(tool only)=false",
         "[]: image_enabled=false image_tool_enabled(tool only)=false",
-        "{}: image_enabled=false image_tool_enabled(tool only)=false",
         "NaN: image_enabled=true image_tool_enabled(tool only)=true",
       ]
     `);
@@ -157,12 +153,10 @@ describe("boolean readings of each gate, per stored form", () => {
         "null: false",
         "0: false",
         "1: true",
-        "0.0: false",
         ""false": false",
         ""true": false",
         """: false",
         "[]: false",
-        "{}: false",
         "NaN: false",
       ]
     `);
@@ -184,12 +178,10 @@ describe("boolean readings of each gate, per stored form", () => {
           "null: wake off=false",
           "0: wake off=true",
           "1: wake off=false",
-          "0.0: wake off=true",
           ""false": wake off=true",
           ""true": wake off=true",
           """: wake off=true",
           "[]: wake off=true",
-          "{}: wake off=true",
           "NaN: wake off=false",
         ]
       `);

@@ -314,9 +314,7 @@ describe("descriptors listed by MCP servers: how they are read", () => {
   it("display descriptor of a category", () => {
     for (const [label, input, expected] of NORMALIZE) {
       const [name, shipped] = input as [string, Dict | null];
-      expect(jsonable(outcome(() => normalizeDescriptor(name, shipped))), label).toEqual(
-        expected,
-      );
+      expect(jsonable(outcome(() => normalizeDescriptor(name, shipped))), label).toEqual(expected);
     }
   });
 
@@ -345,9 +343,7 @@ describe("descriptors listed by MCP servers: how they are read", () => {
 
   it("what the model is shown for a descriptor", () => {
     for (const [label, d, expected] of OPENAI)
-      expect(jsonable(outcome(() => onTool(d, (t) => mcpToolToOpenai(t)))), label).toEqual(
-        expected,
-      );
+      expect(jsonable(outcome(() => onTool(d, (t) => mcpToolToOpenai(t)))), label).toEqual(expected);
   });
 });
 

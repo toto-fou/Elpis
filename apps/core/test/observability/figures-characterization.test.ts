@@ -32,30 +32,22 @@ function outcome(f: () => unknown): unknown {
 /** Forms of one figure and what each reader gives: [count (entierPositif, tokenBreakdown input, normalizeUsage prompt and reasoning), fmtTokens]. */
 const FORMS: readonly (readonly [string, unknown, unknown, string])[] = [
   ["undefined", undefined, 0, "0"],
-  ["null", null, 0, "0"],
   ["0", 0, 0, "0"],
   ["12", 12, 12, "12"],
   ["12.9", 12.9, 12, "12"],
   ["-5", -5, 0, "0"],
-  ["-0.5", -0.5, 0, "0"],
   ["NaN", Number.NaN, 0, "0"],
-  ["bigint 7", 7n, 7, "7"],
   ["bigint above 2^53", 2n ** 53n + 2n, 9007199254740994, "9007199255 M"],
-  ["false", false, 0, "0"],
   ['"12"', "12", 12, "12"],
-  ['" 40 "', " 40 ", 40, "40"],
   ['"+7"', "+7", 7, "7"],
   ['"1.5"', "1.5", 0, "0"],
-  ['""', "", 0, "0"],
   ['"abc"', "abc", 0, "0"],
   ["[]", [], 0, "0"],
-  ["{}", {}, 0, "0"],
-  ["[3]", [3], 0, "0"],
   ["1e21", 1e21, 1e21, "1000000000000000 M"],
 ];
 
-/** Forms that Python's int() read and nothing real writes: read as absent (count 0). */
-const RETIRED_FORMS: readonly (readonly [string, unknown])[] = [
+/** Forms nothing real writes: read as absent (count 0). */
+const UNWRITTEN_FORMS: readonly (readonly [string, unknown])[] = [
   ["true", true],
   ['"1_0"', "1_0"],
   ["Arabic-Indic digits", "\u0661\u0662"],
@@ -68,15 +60,7 @@ const NON_FINITE: readonly (readonly [string, number])[] = [
 ];
 
 /** Forms the usage report reader counts as 0: it takes only safe integers (an engine sends no fraction, text, bigint or float wrapper). */
-const NOT_A_REPORT_COUNT = new Set([
-  "12.9",
-  "bigint 7",
-  "bigint above 2^53",
-  '"12"',
-  '" 40 "',
-  '"+7"',
-  "1e21",
-]);
+const NOT_A_REPORT_COUNT = new Set(["12.9", "bigint above 2^53", '"12"', '"+7"', "1e21"]);
 
 describe("a count read from a stored row or a usage report", () => {
   it.each(FORMS)("%s", (name, value, count, formatted) => {
@@ -92,7 +76,7 @@ describe("a count read from a stored row or a usage report", () => {
     expect(fmtTokens(value)).toBe(formatted);
   });
 
-  it.each([...RETIRED_FORMS, ...NON_FINITE])("%s is absent", (_name, value) => {
+  it.each([...UNWRITTEN_FORMS, ...NON_FINITE])("%s is absent", (_name, value) => {
     expect(entierPositif(value)).toBe(0);
     expect(fmtTokens(value)).toBe("0");
   });

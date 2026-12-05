@@ -64,22 +64,7 @@ describe("voice section: one key at a time", () => {
   });
 
   it("verify: words, 0/1, text and non-text", () => {
-    const forms: unknown[] = [
-      true,
-      false,
-      "false",
-      "non",
-      "no",
-      "yes",
-      "oui",
-      "1",
-      0,
-      1,
-      2,
-      "",
-      null,
-      [],
-    ];
+    const forms: unknown[] = [true, false, "false", "non", "no", "yes", "oui", "1", 0, 1, 2, "", null, []];
     expect(
       tab(
         forms.map((v) => [

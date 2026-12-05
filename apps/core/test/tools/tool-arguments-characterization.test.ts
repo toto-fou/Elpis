@@ -518,6 +518,10 @@ const BOOLEAN: Table = [
   ['"FALSE"', false],
   ['"yes"', true],
   ['"no"', false],
+  ['"y"', true],
+  ['"n"', false],
+  ['"t"', true],
+  ['"f"', false],
   ['"on"', true],
   ['"off"', false],
   ['"1"', true],
@@ -619,7 +623,6 @@ function requiredBase(name: string): string {
 const withParam = (base: string, param: string, form: string): string =>
   base === "{}" ? `{"${param}": ${form}}` : `${base.slice(0, -1)}, "${param}": ${form}}`;
 
-
 /** The value handed to the handler, or the one refusal every tool gives (the correction envelope). */
 async function outcomeNow(name: string, base: string, param: string, form: string): Promise<unknown> {
   const r = (await call(name, withParam(base, param, form))) as { values?: Dict; error?: string };
@@ -713,7 +716,7 @@ describe("every tool of memory, skill and chart", () => {
   });
 });
 
-const CHECKED_OWN = 1361;
+const CHECKED_OWN = 1389;
 const OWN_DEFAULTS: Record<string, unknown> = {
   memory: { action: "add", store: "memory", content: null, target: null, old_text: null, title: null },
   session_search: { query: "", limit: 5, ref: null },
@@ -816,8 +819,7 @@ describe("todowrite: every form of the list, of an item, of its content and of i
       ['{"todos": [], "x": 1}', REFUSAL],
       ['{"todos": [], "priority": "high"}', REFUSAL],
     ];
-    for (const [json, expected] of table)
-      expect(await todos(json), json).toStrictEqual(expected);
+    for (const [json, expected] of table) expect(await todos(json), json).toStrictEqual(expected);
   });
 
   it("an item: a text is its content, an object needs a text content, other keys are ignored", async () => {
@@ -838,8 +840,7 @@ describe("todowrite: every form of the list, of an item, of its content and of i
       ['{"todos": [{"content": ["a"]}]}', REFUSAL],
       ['{"todos": ["a", 5]}', REFUSAL],
     ];
-    for (const [json, expected] of table)
-      expect(await todos(json), json).toStrictEqual(expected);
+    for (const [json, expected] of table) expect(await todos(json), json).toStrictEqual(expected);
   });
 
   it("a status: any text or null is read by the todo list (synonyms, case, separators); another type is refused", async () => {

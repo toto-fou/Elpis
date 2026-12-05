@@ -70,22 +70,7 @@ describe("image section: one key at a time", () => {
   });
 
   it("verify and enhance_enabled: words, 0/1, text and non-text", () => {
-    const forms: unknown[] = [
-      true,
-      false,
-      "false",
-      "non",
-      "no",
-      "yes",
-      "oui",
-      "1",
-      0,
-      1,
-      2,
-      "",
-      null,
-      [],
-    ];
+    const forms: unknown[] = [true, false, "false", "non", "no", "yes", "oui", "1", 0, 1, 2, "", null, []];
     expect(tab(forms.map((v) => [v, ...lu({ verify: v, enhance_enabled: v }, "verify", "enhance_enabled")])))
       .toMatchInlineSnapshot(`
         "
@@ -163,20 +148,7 @@ describe("image section: one key at a time", () => {
   });
 
   it("groups: the forms of the list and of its elements", () => {
-    const forms: unknown[] = [
-      [],
-      [3],
-      ["3"],
-      [3, 3, 4],
-      [0],
-      [-1],
-      ["x"],
-      [3.5],
-      "1,2",
-      3,
-      null,
-      "",
-    ];
+    const forms: unknown[] = [[], [3], ["3"], [3, 3, 4], [0], [-1], ["x"], [3.5], "1,2", 3, null, ""];
     const long = Array.from({ length: 205 }, (_, i) => i + 1);
     expect((lu({ groups: long }, "groups")[0] as number[]).length).toBe(200);
     expect(tab(forms.map((v) => [v, ...lu({ groups: v }, "groups")]))).toMatchInlineSnapshot(`
@@ -342,13 +314,7 @@ describe("replies of the services", () => {
 
   it("sd-server submission: the id forms", async () => {
     const out: unknown[] = [];
-    for (const sub of [
-      { id: "j1" },
-      { id: "" },
-      { id: 5 },
-      {},
-      { id: "j1", status: 1 },
-    ])
+    for (const sub of [{ id: "j1" }, { id: "" }, { id: 5 }, {}, { id: "j1", status: 1 }])
       out.push([sub, (await job(sub, [fini])).issue]);
     expect(tab(out as unknown[])).toMatchInlineSnapshot(`
       "
@@ -600,18 +566,7 @@ describe("accounts, groups and stored rows", () => {
 
   it("who may generate, per form of the groups key", async () => {
     const g = comptes["design"] ?? 0;
-    const forms: unknown[] = [
-      [],
-      [g],
-      [`${g}`],
-      [g, "x"],
-      ["x"],
-      [0],
-      [g + 1],
-      g,
-      null,
-      [g + 1, g],
-    ];
+    const forms: unknown[] = [[], [g], [`${g}`], [g, "x"], ["x"], [0], [g + 1], g, null, [g + 1, g]];
     const out: unknown[] = [];
     for (const groups of forms) {
       const cfg = getImageConfig(configFileOf({ image: { enabled: true, url: "http://h", groups } }));

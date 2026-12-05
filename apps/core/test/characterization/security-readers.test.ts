@@ -73,7 +73,7 @@ const FORMS: [string, string, Kind, string?][] = [
 
 type Context = "nothing else" | "key file" | "explicit file" | "environment";
 /** Key used by the read-only lookup (`cleFernetPresente`, `decryptStrict`); `config` is the key derived from the config text. */
-type Used = "config" | "file" | "explicit" | "env" | "none" ;
+type Used = "config" | "file" | "explicit" | "env" | "none";
 const EXPECTED: Record<Kind, Record<Context, Used>> = {
   unset: { "nothing else": "none", "key file": "file", "explicit file": "explicit", environment: "env" },
   text: { "nothing else": "config", "key file": "config", "explicit file": "config", environment: "env" },

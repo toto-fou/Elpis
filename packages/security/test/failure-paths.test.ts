@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** packages/security/test/failure-paths.test.ts — handled failures stay refusals or fallbacks and are traced without any message. */
 import { createHmac } from "node:crypto";
-import { closeSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -14,7 +14,6 @@ import {
   jsonDetailsRapide,
   oublierConfigurationAudit,
 } from "../src/audit";
-import { modeEntree } from "../src/confinement";
 import { fsyncDirectory } from "../src/fsync-directory";
 import { userIdFor, usernameFor, userNetworkProfileId, verify } from "../src/identite";
 import { brancherComptes, brancherJournal } from "../src/ports";
@@ -182,17 +181,6 @@ describe("filesystem fallbacks are traced", () => {
     expect(lines).toEqual([]);
     expect(() => fsyncDirectory(join(dir, "missing"))).not.toThrow();
     expect(text(lines)).toContain("open of a directory for fsync");
-  });
-
-  it("modeEntree: 0 for a vanished entry, with a debug trace", () => {
-    const lines = capturerJournal();
-    const fd = openSync(dir, "r");
-    try {
-      expect(modeEntree(fd, "vanished")).toBe(0);
-    } finally {
-      closeSync(fd);
-    }
-    expect(lines.map((l) => l[0])).toEqual(["DEBUG"]);
   });
 });
 

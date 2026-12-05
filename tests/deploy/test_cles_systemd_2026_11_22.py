@@ -226,12 +226,12 @@ def test_cle_du_journal_absente_signalee_au_rendu(depot):
 def test_operator_doctor_leaves_the_office_preview_check_to_root(racine):
     systeme = racine.parent / "systeme"
     r, trace = _lt._elpis(racine, "doctor", ELPIS_PREFIXE_SYSTEME=str(systeme))
-    assert [l for l in trace if "exploitation.mjs rag" in l], r.stdout + r.stderr
+    assert [l for l in trace if "exploitation.mjs office" in l], r.stdout + r.stderr
     (systeme / "etc/systemd/system").mkdir(parents=True)
     (systeme / "etc/systemd/system/elpis-main.service").write_text('[Service]\nEnvironment="ELPIS_COMPTES=separes"\n', encoding="utf-8")
     r, trace = _lt._elpis(racine, "doctor", ELPIS_PREFIXE_SYSTEME=str(systeme))
     assert "aperçus Office : non vérifiés par ce compte (configuration et clés des services : sudo ./elpis doctor)" in r.stdout + r.stderr
-    assert not [l for l in trace if "exploitation.mjs rag" in l]
+    assert not [l for l in trace if "exploitation.mjs office" in l]
 
 
 @pytest.mark.parametrize("version,env", [("249", {}), ("257", {"ELPIS_COMPTE_UNIQUE": "1"})])

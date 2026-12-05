@@ -70,9 +70,6 @@ vi.mock("../../src/observability/demarrage", async (orig) =>
 vi.mock("../../src/notifications/envoi", async (orig) =>
   recording(await orig<Record<string, unknown>>(), ["installerPublicationNotifications"]),
 );
-vi.mock("../../src/rag/service", async (orig) =>
-  recording(await orig<Record<string, unknown>>(), ["brancherIndexationRag"]),
-);
 vi.mock("../../src/jobs/branchements", async (orig) =>
   recording(await orig<Record<string, unknown>>(), ["brancherJobs"]),
 );

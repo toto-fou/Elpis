@@ -60,7 +60,7 @@ function ouvert(e: Event): boolean {
 
 <template>
   <div v-if="entry.msg.origin === 'job_wake'" :data-vs-idx="entry.idx" class="elpis-msg-wake" hidden></div>
-  <!-- Document search notice stored by earlier versions: kept hidden. -->
+  <!-- Document search notice stored before the RAG removal: kept hidden; drop once no install keeps one. -->
   <div
     v-else-if="entry.msg.role === 'notice' && entry.msg.kind === 'rag_search'"
     :data-vs-idx="entry.idx"

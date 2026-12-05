@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import type { Secret } from "@elpis/contracts";
 
 import { userSuffixSig } from "../context/elagage";
-import { echapperRag } from "../rag/chat";
+import { inertInTaggedBlock } from "./inert-text";
 import { origines } from "./portee";
 
 const OUVERTURE = "<secrets";
@@ -27,7 +27,9 @@ function ligne(s: Secret): string {
     o.slice(0, ORIGINES_MONTREES).join(" ") +
     (o.length > ORIGINES_MONTREES ? ` (+${o.length - ORIGINES_MONTREES} more)` : "");
   const id =
-    s.username === null ? "(none)" : Array.from(echapperRag(s.username)).slice(0, IDENTIFIANT_MAX).join("");
+    s.username === null
+      ? "(none)"
+      : Array.from(inertInTaggedBlock(s.username)).slice(0, IDENTIFIANT_MAX).join("");
   return `- ${s.name}  ${s.kind}  ${vues}  user=${id}${s.policy.subagents ? "" : "  (not for sub-agents)"}`;
 }
 
@@ -67,7 +69,7 @@ export function blocSecrets(secrets: readonly Secret[]): string {
   return tete + corps + pied;
 }
 
-/** Selection announced by a stored suffix: block at the head, or right after a `<rag_context>` block (suffixes stored by versions with document collections); `null` otherwise. */
+/** Selection announced by a stored suffix: block at the head, or right after a leading `<rag_context>` block (suffixes stored before the RAG removal: drop that branch once no install keeps one); `null` otherwise. */
 function selectionDuSuffixe(texte: string): string | null {
   let t = texte;
   if (t.startsWith("<rag_context")) {

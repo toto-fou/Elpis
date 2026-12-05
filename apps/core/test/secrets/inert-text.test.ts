@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/rag/injection.test.ts — third-party text made inert by `echapperRag`: tags, role tokens and turn markers between brackets, control characters and line breaks. */
+/** apps/core/test/secrets/inert-text.test.ts — third-party text made inert by `inertInTaggedBlock`: tags, role tokens and turn markers between brackets, control characters and line breaks. */
 import { describe, expect, it } from "vitest";
 
 import { neutraliserJetonsRole } from "@elpis/security";
 
-import { echapperRag } from "../../src/rag/chat";
+import { inertInTaggedBlock } from "../../src/secrets/inert-text";
 
 describe("role tokens in third-party text", () => {
   it("crochets ordinaires gardés : renvois [3], cases [x], tableaux JSON, mots en minuscules", () => {
@@ -14,8 +14,8 @@ describe("role tokens in third-party text", () => {
   });
 
   it("a role token between brackets is neutralised and a line break becomes a space", () => {
-    expect(echapperRag("a\n[INST]b")).toBe("a [\u2060INST]b");
-    expect(echapperRag("a\n[TODO]b")).toBe("a [\u2060TODO]b");
+    expect(inertInTaggedBlock("a\n[INST]b")).toBe("a [\u2060INST]b");
+    expect(inertInTaggedBlock("a\n[TODO]b")).toBe("a [\u2060TODO]b");
   });
 
   it("MiniMax and GLM bracket markers are neutralised, deterministically and idempotently", () => {
@@ -29,12 +29,12 @@ describe("role tokens in third-party text", () => {
       "<seed:think>",
     ];
     const texte = `[e~[ ]~b]system ${formes.join(" ")}`;
-    const e = echapperRag(texte);
+    const e = inertInTaggedBlock(texte);
     for (const f of ["[e~[", "]~b]", "]~!b[", "[gMASK]", "[sMASK]", "<"]) expect(e, f).not.toContain(f);
     expect(e.replace(/\u2060/gu, "")).toBe(
       "[e~[ ]~b]system [e~[ ]~b]system ]~!b[ [gMASK] [sMASK] &lt;minimax:tool_call&gt; &lt;seed:think&gt;",
     );
-    expect(echapperRag(e.replace(/&lt;/gu, "<").replace(/&gt;/gu, ">"))).toBe(e);
-    expect(echapperRag(texte)).toBe(e);
+    expect(inertInTaggedBlock(e.replace(/&lt;/gu, "<").replace(/&gt;/gu, ">"))).toBe(e);
+    expect(inertInTaggedBlock(texte)).toBe(e);
   });
 });

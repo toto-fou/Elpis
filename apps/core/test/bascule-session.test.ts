@@ -21,16 +21,15 @@ import { installerDiffusion } from "../src/llm/ports";
 import { ligneJournal } from "../src/events/journal-commun";
 import type { LigneJournal } from "../src/events/systeme";
 import { journalAcces } from "../src/observability/journal-acces";
-import { appTest, effacementUnifie, journalMuet, lignesJournal } from "./aides";
+import { appTest, journalMuet, lignesJournal } from "./aides";
 
-const V = JSON.parse(readFileSync(new URL("./vecteurs/session-python.json", import.meta.url), "utf-8")) as {
+const V = JSON.parse(readFileSync(new URL("./vecteurs/legacy-session-cookie.json", import.meta.url), "utf-8")) as {
   secret: string;
   t: number;
   set_cookie: string;
   valeur: string;
-  session_relue_par_python: Record<string, unknown>;
   logout_cookie_illisible: [number, unknown, string[]];
-  retour_arriere: { cookie_ts: string; session_vue_par_python: unknown; set_cookie: string[] };
+  cookie_ts: string;
 };
 const NOM = "mcpwebui_session";
 const ANCIEN = `${NOM}=${V.valeur}`;
@@ -60,9 +59,7 @@ describe("cutover des sessions : cookie du Python présenté au core TS", () => 
     invalidateConfigCache();
     t = ouvrirBaseDeTest("sqlite");
     await initialiserBase(t.base);
-    expect(await createUser(t.base, "alice", MOT_DE_PASSE, { maintenant: V.t })).toBe(
-      V.session_relue_par_python["user_id"],
-    );
+    expect(await createUser(t.base, "alice", MOT_DE_PASSE, { maintenant: V.t })).toBe(1);
     const dep: DependancesAuth & DependancesJetons = {
       ...dependancesParDefaut(t.base),
       config: () => ({}),
@@ -121,14 +118,9 @@ describe("cutover des sessions : cookie du Python présenté au core TS", () => 
       ...(payload === undefined ? {} : { payload: payload as Record<string, unknown> }),
     });
 
-  it("vecteur : session que le Python relit valide (même secret, compte 1) et que le TS ne lit pas", () => {
-    expect(V.session_relue_par_python).toMatchObject({ user_id: 1, _sid: "sid-de-la-session-python" });
+  it("vecteur : un cookie de l'ancien format n'est pas lu comme une session ; un cookie TS l'est", () => {
     expect(lireSession(V.valeur, V.secret, 86400, V.t)).toBeNull();
-  });
-
-  it("retour arrière (python-final) : cookie que le TS lit valide ; le vecteur (rejoué par tests/migration) le montre ignoré par le Python, sans Set-Cookie", () => {
-    expect(lireSession(V.retour_arriere.cookie_ts, V.secret, 86400, V.t)).toMatchObject({ user_id: 1 });
-    expect([V.retour_arriere.session_vue_par_python, V.retour_arriere.set_cookie]).toEqual([{}, []]);
+    expect(lireSession(V.cookie_ts, V.secret, 86400, V.t)).toMatchObject({ user_id: 1 });
   });
 
   it("main et admin : toute route GET sous session, staff ou admin répond 401 « pas connecté », jamais 500 ni 2xx, sans Set-Cookie", async () => {
@@ -170,12 +162,9 @@ describe("cutover des sessions : cookie du Python présenté au core TS", () => 
 
   it("déconnexion avec l'ancien cookie : 200, une seule suppression (celle de la route, forme unique du TS) ; aucun effacement du middleware pour une session illisible", async () => {
     const rep = await requete("main", "POST", "/api/logout-lite", ANCIEN);
-    const [statut, corps, entetes] = V.logout_cookie_illisible as [number, unknown, string[]];
-    expect([rep.statusCode, rep.json(), ([] as string[]).concat(rep.headers["set-cookie"] ?? [])]).toEqual([
-      statut,
-      corps,
-      entetes.map(effacementUnifie),
-    ]);
+    expect([rep.statusCode, rep.json(), ([] as string[]).concat(rep.headers["set-cookie"] ?? [])]).toEqual(
+      V.logout_cookie_illisible,
+    );
   });
 
   it("reconnexion : login-lite avec l'ancien cookie (même site) pose un cookie TS qui le remplace (même nom, chemin et attributs que le Python), session ouverte", async () => {

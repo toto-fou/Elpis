@@ -23,7 +23,6 @@ import {
   setUserGroups,
   updateGroup,
 } from "@elpis/auth";
-import { pyJsonDumps, pyJsonLoads } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { surchargerConfig } from "@elpis/config";
 import { ErreurIntegrite, initialiserBase } from "@elpis/db";
@@ -52,7 +51,7 @@ const V = JSON.parse(readFileSync(new URL("./vecteurs/groupes.json", import.meta
   comptes: [string, number][];
   t0: number;
   etapes: Etape[];
-  sorties: ({ r: string } | { erreur: string; message: string })[];
+  sorties: ({ r: unknown } | { erreur: string; message: string })[];
 };
 
 const MOTEURS = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as const);
@@ -72,35 +71,18 @@ const TABLES: Record<string, string> = {
   generated_images: "SELECT id, user_id FROM generated_images ORDER BY id",
 };
 
-/** PostgreSQL agrège les groupes d'un compte dans un ordre libre (`string_agg` sans ORDER BY), comme le Python sur PostgreSQL. */
-function sansOrdreAgrege(texte: string): string {
-  const v = pyJsonLoads(texte) as unknown;
-  if (!Array.isArray(v)) return texte;
-  for (const u of v as Dict[]) {
-    if (typeof u["group_names"] === "string")
-      u["group_names"] = u["group_names"].split(", ").sort().join(", ");
-    if (Array.isArray(u["group_ids"]))
-      u["group_ids"] = [...(u["group_ids"] as number[])].sort((a, b) => a - b);
-  }
-  return pyJsonDumps(v, { ensureAscii: false });
-}
-
-/** The text of a recorded list of accounts without its `"_settings": {...}` members. */
-function withoutRawSettings(text: string): string {
-  const key = ', "_settings": ';
-  let out = "";
-  let from = 0;
-  for (let at = text.indexOf(key); at >= 0; at = text.indexOf(key, from)) {
-    out += text.slice(from, at);
-    let end = at + key.length;
-    for (let depth = 0; ;) {
-      const c = text[end++];
-      if (c === "{") depth++;
-      else if (c === "}" && --depth === 0) break;
-    }
-    from = end;
-  }
-  return out + text.slice(from);
+/** PostgreSQL agrège les groupes d'un compte dans un ordre libre (`string_agg` sans ORDER BY) : la liste des comptes est comparée avec ces deux champs triés. */
+function sansOrdreAgrege(v: unknown): unknown {
+  if (!Array.isArray(v)) return v;
+  return (v as Dict[]).map((u) => ({
+    ...u,
+    ...(typeof u["group_names"] === "string"
+      ? { group_names: u["group_names"].split(", ").sort().join(", ") }
+      : {}),
+    ...(Array.isArray(u["group_ids"])
+      ? { group_ids: [...(u["group_ids"] as number[])].sort((a, b) => a - b) }
+      : {}),
+  }));
 }
 
 describe.each(MOTEURS)("groupes et suppression d'un compte (%s)", (moteur) => {
@@ -172,43 +154,23 @@ describe.each(MOTEURS)("groupes et suppression d'un compte (%s)", (moteur) => {
     }
   }
 
-  /** A recorded result text with plain numbers (1.0 read as 1), as the account and group readers return them. */
-  const plainNumbers = (text: string): string => pyJsonDumps(JSON.parse(text), { ensureAscii: false });
-
-  it("rejoue le scénario et rend les mêmes résultats et le même état des tables (vecteurs)", async () => {
+  it("rejoue le scénario et rend les mêmes résultats et le même état des tables", async () => {
     for (const [i, e] of V.etapes.entries()) {
-      const recorded = V.sorties[i];
-      const attendu =
-        recorded && "r" in recorded
-          ? { r: plainNumbers(e.op === "tous" ? withoutRawSettings(recorded.r) : recorded.r) }
-          : recorded;
+      const attendu = V.sorties[i];
       let obtenu: unknown;
       try {
         const lu = await executer(e);
-        // The recorded `_settings` (the raw column) is replaced by the typed `settings`, which the console route consumes and drops: neither is compared.
+        // The typed `settings` of an account is the whole settings document, covered by the settings tests: not recorded here.
         const r =
           e.op === "tous" && Array.isArray(lu) ? lu.map(({ settings: _settings, ...rest }) => rest) : lu;
-        // Écart voulu : l'état de suspension (absent du Python) est retiré avant comparaison, à sa valeur par défaut exacte.
-        obtenu = {
-          r: pyJsonDumps(r ?? null, { ensureAscii: false }).replaceAll(
-            ', "suspended_at": 0, "suspended_by": null',
-            "",
-          ),
-        };
+        obtenu = { r: JSON.parse(JSON.stringify(r ?? null)) as unknown };
       } catch (x) {
-        if (x instanceof ErreurGroupe) obtenu = { erreur: "ValueError", message: x.message };
-        else if (x instanceof ErreurIntegrite) obtenu = { erreur: "IntegrityError", message: "" };
+        if (x instanceof ErreurGroupe) obtenu = { erreur: "ErreurGroupe", message: x.message };
+        else if (x instanceof ErreurIntegrite) obtenu = { erreur: "ErreurIntegrite", message: "" };
         else throw x;
       }
-      if (
-        moteur === "postgres" &&
-        e.op === "tous" &&
-        attendu &&
-        "r" in attendu &&
-        obtenu &&
-        "r" in (obtenu as Dict)
-      )
-        expect(sansOrdreAgrege((obtenu as { r: string }).r), JSON.stringify(e)).toBe(
+      if (moteur === "postgres" && e.op === "tous" && attendu && "r" in attendu && "r" in (obtenu as Dict))
+        expect(sansOrdreAgrege((obtenu as { r: unknown }).r), JSON.stringify(e)).toEqual(
           sansOrdreAgrege(attendu.r),
         );
       else expect(obtenu, `${i} ${JSON.stringify(e)}`).toEqual(attendu);

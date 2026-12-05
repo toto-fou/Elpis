@@ -65,10 +65,10 @@ describe("traceur contexte/perf", () => {
       process.env["LLAMA_WATCH_FULL"] = a.full ? "1" : "";
       // Changed: the size of the tools is the length of their compact JSON, not of Python's sorted json.dumps.
       const attendu = V.enregistrements[i];
-      const outils = estDict(attendu) ? attendu["tools"] : undefined;
+      const toolList = estDict(attendu) ? attendu["tools"] : undefined;
       expect(recordLlmCall(versAppel(a))).toStrictEqual(
-        estDict(attendu) && estDict(outils)
-          ? { ...attendu, tools: { ...outils, chars: JSON.stringify(a.tools_payload ?? []).length } }
+        estDict(attendu) && estDict(toolList)
+          ? { ...attendu, tools: { ...toolList, chars: JSON.stringify(a.tools_payload ?? []).length } }
           : attendu,
       );
     });

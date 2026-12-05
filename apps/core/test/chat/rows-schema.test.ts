@@ -10,6 +10,7 @@ import {
   parseChatMeta,
   parseChatRow,
   parseChatSummaryRow,
+  readStoredTodos,
   StoredChatUnreadable,
 } from "../../src/chat/rows-schema";
 import { finalizeTurnMeta, getChat, getChatPlanMode, metaDe, setChatTools } from "../../src/chat/stockage";
@@ -189,5 +190,64 @@ describe("writers keep the stored meta", () => {
     await setChatTools(t.base, 1, "k", ["web"]);
     const row = await t.base.get<{ meta_json: string }>("SELECT meta_json FROM chats WHERE id='k'");
     expect(row?.meta_json).toBe('{"plan_mode":"x","zz":[1.5],"tools":["web"],"ctx_pruned_keys":["p"]}');
+  });
+});
+
+describe("stored todo items", () => {
+  it("proof: 10,000 arbitrary lists never throw, are never mutated, keep exactly the items written as text, in order", () => {
+    let seed = 11;
+    const next = (): number => (seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648) / 2_147_483_648;
+    const fields: (() => unknown)[] = [
+      () => undefined,
+      () => null,
+      () => "",
+      () => "x",
+      () => " in_progress ",
+      () => 0,
+      () => true,
+      () => [],
+      () => ({}),
+      () => 12345678901234567890n,
+    ];
+    const pick = (): unknown => fields[Math.floor(next() * fields.length)]!();
+    const item = (): unknown => {
+      const roll = next();
+      if (roll < 0.15) return pick();
+      const o: Record<string, unknown> = {};
+      for (const k of ["content", "status", "priority", "x", "__proto__"]) {
+        const v = pick();
+        if (v !== undefined) Object.defineProperty(o, k, { value: v, enumerable: true, writable: true });
+      }
+      return o;
+    };
+    const isText = (o: unknown, k: string, optional: boolean): boolean => {
+      const v: unknown =
+        typeof o === "object" && o !== null ? Object.getOwnPropertyDescriptor(o, k)?.value : 0;
+      return typeof v === "string" || (optional && v === undefined);
+    };
+    for (let i = 0; i < 10_000; i++) {
+      const items = Array.from({ length: Math.floor(next() * 5) }, item);
+      const before = text(items);
+      const read = readStoredTodos(items);
+      expect(text(items)).toBe(before);
+      const kept = items.filter(
+        (o) =>
+          typeof o === "object" &&
+          o !== null &&
+          !Array.isArray(o) &&
+          isText(o, "content", false) &&
+          isText(o, "status", true) &&
+          isText(o, "priority", true),
+      );
+      expect(read.map((r) => r.content)).toStrictEqual(
+        kept.map((o) => Object.getOwnPropertyDescriptor(o, "content")?.value),
+      );
+      for (const r of read)
+        expect([typeof r.content, typeof r.status, typeof r.priority]).toStrictEqual([
+          "string",
+          "string",
+          "string",
+        ]);
+    }
   });
 });

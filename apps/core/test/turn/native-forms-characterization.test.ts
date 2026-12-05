@@ -406,13 +406,13 @@ describe("client messages compared with the stored ones", () => {
   it("a stopped turn's tool state grafted back, by position and by equal question and answer", () => {
     // F3.3: isDeepStrictEqual: true is not 1.
     const rows = PAIRS.map(([l, client, stored]) => {
-      const filtres = [user(client), stopped("partial")];
-      const persistables = [user(client), stopped("partial")];
+      const filters = [user(client), stopped("partial")];
+      const storable = [user(client), stopped("partial")];
       const db = [
         stored === undefined ? { role: "user" } : user(stored),
         stopped("partial", { isTruncated: true, tool_history: [{ role: "tool" }] }),
       ];
-      return `${l} -> ${outcome(() => graftStoppedTurnState(filtres, persistables, db))}`;
+      return `${l} -> ${outcome(() => graftStoppedTurnState(filters, storable, db))}`;
     });
     expect(rows).toStrictEqual([
       "same text -> 1",
@@ -503,7 +503,7 @@ describe("other turn readers", () => {
   });
 
   it("attached file blocks removed for the title, white space of each kind around their markers", () => {
-    // F3.3: white space is \p{White_Space}: FS, GS, RS and US no longer count.
+    // F3.3: white space is \p{White_Space}: FS, GS, RS and US are not white space.
     const spaces = [
       " ",
       "\t",

@@ -87,7 +87,7 @@ const writerForm = (ev: unknown, k: number): unknown =>
   Object.hasOwn(WRITER_FORMS, k) && estDict(ev) ? { ...ev, ...WRITER_FORMS[k] } : ev;
 
 /** Journal lines spelled as JSON.stringify writes them: the journal writes compact JSON, Python wrote json.dumps spacing. */
-function lignesNatives(contenu: unknown): unknown {
+function nativeLines(contenu: unknown): unknown {
   return typeof contenu === "string" ? contenu.split("\n").map(nativeJsonSpelling) : contenu;
 }
 
@@ -114,12 +114,12 @@ describe("écriture du journal (vecteurs Python)", () => {
       expect({
         ouvert,
         plafond: attendu.plafond,
-        contenu: j.runId ? lignesNatives(lire(j.path)) : null,
+        contenu: j.runId ? nativeLines(lire(j.path)) : null,
         courant: nativeJsonSpelling(lire(join(j.dir, "current.json"))),
         fichiers: existsSync(j.dir) ? readdirSync(j.dir).sort() : null,
       }).toEqual({
         ...attendu,
-        contenu: lignesNatives(attendu.contenu),
+        contenu: nativeLines(attendu.contenu),
         courant: nativeJsonSpelling(attendu.courant),
       });
     },

@@ -235,11 +235,11 @@ describe("fonctions pures du dispatch (vecteurs Python)", () => {
         finish: "stop",
         iteration: 4,
       });
-      const seen = argumentsEnValeurs(
+      const seen = decodedArguments(
         JSON.parse(JSON.stringify({ prepared: prep2, message: wm[wm.length - 1] })),
       );
       // Changed (M1): the text channel reads arguments with JSON.parse (NaN and Infinity as null) and writes them with JSON.stringify, so the recorded round compares on values.
-      const recorded = argumentsEnValeurs(parseStoredJson(r.texte));
+      const recorded = decodedArguments(parseStoredJson(r.texte));
       if (text === undefined) expect(seen, JSON.stringify(r.brut)).toStrictEqual(recorded);
       else if (estDict(recorded) && Array.isArray(recorded["prepared"]) && estDict(recorded["prepared"][0])) {
         recorded["prepared"][0]["args_error"] = correction(text);
@@ -250,15 +250,15 @@ describe("fonctions pures du dispatch (vecteurs Python)", () => {
 });
 
 /** A value whose `arguments` texts are read like an engine reply (a bare NaN or Infinity is null), then carried as JSON carries them. */
-function argumentsEnValeurs(v: unknown): unknown {
-  if (Array.isArray(v)) return v.map(argumentsEnValeurs);
+function decodedArguments(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(decodedArguments);
   if (!estDict(v)) return v;
   return Object.fromEntries(
     Object.entries(v).map(([k, x]) => [
       k,
       k === "arguments" && typeof x === "string"
         ? JSON.parse(JSON.stringify(parseStoredJson(x)))
-        : argumentsEnValeurs(x),
+        : decodedArguments(x),
     ]),
   );
 }

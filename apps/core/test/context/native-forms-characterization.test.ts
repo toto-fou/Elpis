@@ -438,8 +438,8 @@ describe("the target of a mutating call in the compaction ledger", () => {
 describe("the sandbox prefix template of the administrator", () => {
   it("conversions !r and !s of each account name", async () => {
     // F3.3: `!r` quotes the name as written; Python's repr also escaped quotes, backslashes and control characters (account names are [A-Za-z0-9_-]).
-    vi.spyOn(CTX, "override").mockImplementation((chemin: string, defaut = "") =>
-      chemin === "context.sandbox_prefix" ? "[{username!r}|{root!s}|{username}]" : defaut,
+    vi.spyOn(CTX, "override").mockImplementation((filePath: string, defaut = "") =>
+      filePath === "context.sandbox_prefix" ? "[{username!r}|{root!s}|{username}]" : defaut,
     );
     const names = [
       "alice",

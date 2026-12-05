@@ -175,9 +175,9 @@ describe("expansion vers le modèle", () => {
 
   it("consigne de reprise : raisonnement seul (casse Unicode de re.IGNORECASE) ou réponse entamée", () => {
     // Retired row 1: a think tag spelled with U+0130 (İ) matched under Python's IGNORECASE; JavaScript's case-insensitive matching does not fold it to i.
-    const garde = (_: unknown, i: number): boolean => i !== 1;
-    expect((E["reprises"] as unknown[]).filter(garde).map(resumeInstruction)).toStrictEqual(
-      (S["reprises"] as unknown[]).filter(garde),
+    const keptRow = (_: unknown, i: number): boolean => i !== 1;
+    expect((E["reprises"] as unknown[]).filter(keptRow).map(resumeInstruction)).toStrictEqual(
+      (S["reprises"] as unknown[]).filter(keptRow),
     );
   });
 

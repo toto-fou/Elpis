@@ -968,7 +968,7 @@ describe("persistTurn", () => {
     llm_user_suffixes: {},
   });
   it("decisions of the optimistic write and its benign-conflict retry", async () => {
-    // F3.3: the stored and baseline messages compare with isDeepStrictEqual, so `true` no longer equals 1 (both sides come from the same store).
+    // F3.3: the stored and baseline messages compare with isDeepStrictEqual, so `true` differs from 1 (both sides come from the same store).
     const stored = [{ role: "user", content: "q", metrics: { d: decoded("1.0") } }];
     const cases: [string, (boolean | null)[], number | null, unknown, () => Promise<StoredChat | null>][] = [
       ["written", [true], 100.5, stored, async () => null],

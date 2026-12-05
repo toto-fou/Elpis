@@ -88,7 +88,7 @@ const V = JSON.parse(
 function textNames(names: readonly unknown[]): readonly string[] | null {
   return names.every((n): n is string => typeof n === "string") ? names : null;
 }
-const ASSEMBLAGES = V.assemblages.flatMap((a, i) => {
+const ASSEMBLIES = V.assemblages.flatMap((a, i) => {
   const outils = textNames(a.outils);
   return outils === null ? [] : [[i, a, outils] as const];
 });
@@ -232,7 +232,7 @@ describe("assemblage du contexte opérationnel", () => {
       if (texte === null) retired++;
       else expect(A.buildActiveToolsManifest(texte)).toBe(attendu);
     }
-    expect([retired, V.assemblages.length - ASSEMBLAGES.length]).toEqual([1, 54]);
+    expect([retired, V.assemblages.length - ASSEMBLIES.length]).toEqual([1, 54]);
   });
 
   it("fold du bloc opérationnel (porteurs exclus, contenu multimodal)", () => {
@@ -243,7 +243,7 @@ describe("assemblage du contexte opérationnel", () => {
     }
   });
 
-  it.each(ASSEMBLAGES)("assemblage n° %i", async (i, a, outils) => {
+  it.each(ASSEMBLIES)("assemblage n° %i", async (i, a, outils) => {
     installerDoublures(a.capacites);
     prefixe("");
     const restaurer = surchargerConfig({
@@ -262,7 +262,7 @@ describe("assemblage du contexte opérationnel", () => {
   });
 
   it("prompts de capacité asynchrones (B1-19b) : même assemblage, une promesse rejetée vaut une levée", async () => {
-    for (const [i, a, outils] of ASSEMBLAGES) {
+    for (const [i, a, outils] of ASSEMBLIES) {
       installerDoublures(a.capacites);
       const p = portPromptsCapacites();
       installerPromptsCapacites({

@@ -21,7 +21,7 @@ const truthyNonText = (v: unknown): boolean =>
   !(Array.isArray(v) && v.length === 0) &&
   !(typeof v === "object" && !Array.isArray(v) && Object.keys(v).length === 0);
 
-/** A list holding an item whose content or status only Python's `str` read as text (stored items are text now). */
+/** A list holding an item whose content or status only Python's `str` read as text (stored items are read as text). */
 const textByPython = (todos: unknown[] | null): boolean =>
   (todos ?? []).some(
     (it: unknown) =>

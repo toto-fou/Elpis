@@ -102,7 +102,7 @@ describe("normalisation de la liste de tâches", () => {
   });
 
   it("libellé, statut et signature identiques au Python", () => {
-    // Retired: a label that is not text was read through Python's `str`; it is no label now.
+    // Retired: a label that is not text was read through Python's `str`; it is no label.
     for (const t of V.similarites.textes.filter(
       (x) => typeof x.texte === "string" || !truthyNonText(x.texte),
     )) {

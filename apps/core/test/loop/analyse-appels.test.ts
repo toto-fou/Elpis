@@ -27,7 +27,7 @@ const V = lireVecteurs<{ cas: Cas[] }>("boucle-analyse");
 const CONNUS = new Set(["lire", "a", "f", "calc"]);
 
 /** JSON text read like an engine reply (a bare NaN or Infinity reads as null), or the text itself when it is no JSON. */
-function lu(s: string): unknown {
+function readValue(s: string): unknown {
   try {
     return parseStoredJson(s);
   } catch (e) {
@@ -43,24 +43,24 @@ function argumentsLus(v: unknown): unknown {
   return Object.fromEntries(
     Object.entries(v).map(([k, x]) => [
       k,
-      k === "arguments" && typeof x === "string" ? commeJson(lu(x)) : argumentsLus(x),
+      k === "arguments" && typeof x === "string" ? asJson(readValue(x)) : argumentsLus(x),
     ]),
   );
 }
 
 /** A value as JSON carries it (what the arguments text stores and a tool receives): Infinity is null, -0 is 0. */
-function commeJson(v: unknown): unknown {
+function asJson(v: unknown): unknown {
   return v === undefined ? v : JSON.parse(JSON.stringify(v));
 }
 
 /** What a function returns, for the comparison with a recorded row read by `attendu`. */
 function obtenir(f: () => unknown): unknown {
-  return { valeur: argumentsLus(commeJson(f())) };
+  return { valeur: argumentsLus(asJson(f())) };
 }
 
 /** A recorded row read natively (M1): Python's JSON text parsed like an engine reply, so `1.0` is 1, NaN and Infinity are null, an integer above 2^53 is rounded, and arguments texts compare on values. */
 function attendu(r: Resultat): unknown {
-  return "valeur" in r ? { valeur: argumentsLus(commeJson(lu(r.valeur))) } : r;
+  return "valeur" in r ? { valeur: argumentsLus(asJson(readValue(r.valeur))) } : r;
 }
 
 /** Recorded cases retired by index: each holds U+001C..U+001F or U+0085 (stripped by Python only) or U+FEFF (stripped by JavaScript only) at the edge of a stripped text, so the recorded result is Python's. */
@@ -102,12 +102,12 @@ const RETIRED_BREAKS = new Set([162, 566, 779, 930, 1103, 1448, 1512, 1801, 1896
 /** Recorded cases retired by index: a GLM value that is an integer of more than 4300 digits stayed text under Python's integer limit; JSON.parse reads it as a number. */
 const RETIRED_DIGITS = new Set([41, 94]);
 
-const RETENUS = V.cas
+const KEPT = V.cas
   .map((c, i) => [i, c] as const)
   .filter(([i]) => ![RETIRED_CASES, RETIRED_DOTTED_I, RETIRED_BREAKS, RETIRED_DIGITS].some((s) => s.has(i)));
 
 describe("analyse des appels écrits en texte", () => {
-  it.each(RETENUS)("cas %i", (_i, c) => {
+  it.each(KEPT)("cas %i", (_i, c) => {
     const t = c.texte;
     expect(
       obtenir(() => {

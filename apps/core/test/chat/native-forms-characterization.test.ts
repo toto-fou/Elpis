@@ -131,6 +131,9 @@ describe("chat store writers", () => {
           `${k}=${l} -> ${await stored([withKey({ content: "c", status: "done", priority: "high" }, k, v)])}`,
         );
     rows.push(`content only -> ${await stored([{ content: "c" }])}`);
+    rows.push(
+      `mixed -> ${await stored([{ content: "a", status: "done", priority: "" }, 1, { content: 5 }, { content: "b" }])}`,
+    );
     expect(rows).toStrictEqual([
       "todos=absent -> []",
       "todos=null -> []",
@@ -193,6 +196,7 @@ describe("chat store writers", () => {
       "priority={} -> []",
       'priority={"k":1} -> []',
       'content only -> [{"content":"c","status":"","priority":""}]',
+      'mixed -> [{"content":"a","status":"done","priority":""},{"content":"b","status":"","priority":""}]',
     ]);
   });
 

@@ -29,7 +29,7 @@ function sentinelleTs<T>(v: T): T {
 
 /** Recorded cases retired by index: an astral character sits where the recorded cut or count falls, and the recorded numbers are in code points (UTF-16 units now). */
 const RETIRED_BORNES = new Set([66, 87, 157, 183, 230, 232, 233, 245, 246]);
-/** Recorded bounds retired by index: a content or arguments that are not text weigh the length of compact JSON now, not of Python's json.dumps spelling. */
+/** Recorded bounds retired by index: a content or arguments that are not text weigh the length of their compact JSON (the vector weighed the json.dumps spelling). */
 const RETIRED_COMPACT = new Set([8, 20, 51, 86, 131, 159, 166, 181, 224, 225, 235, 239, 247]);
 const RETIRED_PENSEES = new Set([74, 92, 135, 139, 161, 182, 186, 224, 225, 264, 265, 266, 271, 277, 296]);
 

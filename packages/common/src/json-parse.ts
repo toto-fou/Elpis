@@ -5,7 +5,7 @@ const INTEGER_LITERAL = /^-?\d+$/;
 /** Python refuses to convert an integer literal of more than 4300 digits. */
 const MAX_INTEGER_DIGITS = 4300;
 
-/** `JSON.parse` where an integer literal outside the safe range comes back as a `bigint` (`-0` as `0`), else a plain JS value; an integer literal of more than 4300 digits throws a RangeError, and `1.0` or `1e3` is accepted as the plain number 1 or 1000. */
+/** `JSON.parse` where an integer literal outside the safe range comes back as a `bigint` (`-0` as `0`), else a plain JS value; an integer literal of more than 4300 digits throws a RangeError, and `1.0` or `1e3` is accepted as the plain number 1 or 1000. Read where such an integer must keep its digits: the arguments of a tool call, the frames of the Office worker. */
 export function parseJsonExactInts(text: string): unknown {
   return JSON.parse(text, (_key: string, value: unknown, context?: { source?: string }) => {
     if (typeof value !== "number" || context?.source === undefined) return value;

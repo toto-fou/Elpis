@@ -3,11 +3,12 @@
 import { integer, list, map, text } from "@elpis/mcp-tools";
 import { z } from "zod";
 
-/** A script argument or an environment value: text as written, or a finite number (its text is taken from the raw form by the handler). */
+/** A script argument or an environment value: text as written, a finite number, or an integer beyond 2^53 (its digits); the handler takes its text from the raw form. */
 const textOrNumber = z
   .custom<unknown>((v) => v !== undefined, { message: "required" })
   .transform((v, ctx) => {
-    if (typeof v === "string" || (typeof v === "number" && Number.isFinite(v))) return v;
+    if (typeof v === "string" || typeof v === "bigint" || (typeof v === "number" && Number.isFinite(v)))
+      return v;
     ctx.addIssue({ code: "custom", message: "text or a number" });
     return z.NEVER;
   });

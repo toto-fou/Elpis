@@ -7,8 +7,8 @@ import path from "node:path";
 
 import { estErreurAgent } from "@elpis/sandbox";
 import type { ErreurAgent } from "@elpis/sandbox";
-import { pyJsonDumps, pyJsonLoads } from "@elpis/common";
 import type { Dict } from "@elpis/common";
+import { jsonText, parseRelayedJson } from "@elpis/mcp-tools";
 import { MAX_FILE } from "../../files";
 import { ErreurCheminBac, lexicalRel, toContainer } from "@elpis/security";
 
@@ -135,7 +135,7 @@ export function rendreEchartsParNode(script: string): DepsRappels["rendreEcharts
     new Promise<Dict[]>((ok, ko) => {
       let entree: string;
       try {
-        entree = pyJsonDumps(options.map((option) => ({ option })));
+        entree = jsonText(options.map((option) => ({ option })));
       } catch (e) {
         ko(e);
         return;
@@ -282,7 +282,7 @@ export function creerRappels(c: ContexteRappels, d: DepsRappels): Rappels {
       return illisible(sid, e);
     }
     try {
-      return { valeur: { option: pyJsonLoads(texte) } };
+      return { valeur: { option: parseRelayedJson(texte) } };
     } catch (e) {
       return illisible(sid, e);
     }

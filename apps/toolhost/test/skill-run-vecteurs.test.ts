@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/test/skill-run-vecteurs.test.ts — famille skill_run rejouée sur les vecteurs du vrai Python (migration-kit/vecteurs/toolhost_skill_run.py) : résolution, refus, archive envoyée au conteneur, jetons, environnement, délai, notes et résultat. */
+/** apps/toolhost/test/skill-run-vecteurs.test.ts — famille skill_run : enregistrement de la sortie : résolution, refus, archive envoyée au conteneur, jetons, environnement, délai, notes et résultat. */
 import {
   chmodSync,
   lstatSync,
@@ -33,34 +33,8 @@ const V = JSON.parse(readFileSync(new URL("./vecteurs/skill-run.json", import.me
   scenarios: Brut[];
 };
 
-/** Écart voulu au Python : messages renvoyés au modèle en anglais (B-13), le reste du vecteur est comparé tel quel. */
-const enAnglais = (v: unknown): unknown =>
-  JSON.parse(
-    JSON.stringify(v)
-      .replaceAll("env var refusée :", "env var rejected:")
-      .replaceAll("script introuvable :", "script not found:")
-      .replaceAll("chemin hors du dossier du skill", "path outside the skill folder")
-      .replaceAll("chemin requis", "path required")
-      .replaceAll(
-        "Utilise un chemin de `files` (skill_get) en .py/.sh/.js…",
-        "Use a path from `files` (skill_get) ending in .py/.sh/.js…",
-      )
-      .replaceAll(
-        "/work indisponible dans le conteneur (sandbox à recréer ?).",
-        "/work unavailable in the container (sandbox to recreate?).",
-      ),
-  );
-
-/** Retired forms (bash_args_env): `true` and `{"a": 1}` among the script arguments, turned into text by Python's str() (`True`, `{'a': 1}`), expected as JSON text. */
-const tokensAsJson = (calls: unknown): unknown =>
-  (calls as Dict[]).map((a) => ({
-    ...a,
-    tokens: (a["tokens"] as string[]).map((t) => (t === "True" ? "true" : t === "{'a': 1}" ? '{"a":1}' : t)),
-  }));
-
 /** Égalité ET ordre des clés (le modèle lit le JSON dans cet ordre). */
-const meme = (obtenu: unknown, attendu0: unknown): void => {
-  const attendu = enAnglais(attendu0);
+const meme = (obtenu: unknown, attendu: unknown): void => {
   expect(obtenu).toEqual(attendu);
   expect(JSON.stringify(obtenu)).toBe(JSON.stringify(attendu));
 };
@@ -97,7 +71,7 @@ function planter(base: string, arbre: Entree[]): void {
     if (nature === "d" && mode !== null) chmodSync(path.join(racines[r] ?? "", rel), mode);
 }
 
-describe("vecteurs skill_run : outil skill_run_script", () => {
+describe("enregistrement skill_run : outil skill_run_script", () => {
   let restaurer: () => void = () => undefined;
   afterEach(() => {
     restaurer();
@@ -170,7 +144,7 @@ describe("vecteurs skill_run : outil skill_run_script", () => {
         }
         meme(sortie, sc["sortie"]);
         expect(erreur).toBe(sc["erreur"]);
-        meme(appels, sc["nom"] === "bash_args_env" ? tokensAsJson(sc["appels"]) : sc["appels"]);
+        meme(appels, sc["appels"]);
         expect(notifications).toEqual(sc["notifications"]);
         expect(releve).toEqual(sc["releve"]);
         if (sc["nom"] === "miroir_seul")

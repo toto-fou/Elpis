@@ -486,9 +486,10 @@ describe("arguments by kind: form → value handed to the tool, or refusal", () 
       );
   });
 
+  // The raw form is the arguments as JSON reads them (`5.0` is 5), an integer beyond 2^53 with its digits.
   it("the raw form reaches the tool next to the validated value (`Any` parameters forward it)", async () => {
     const raw: Table = [
-      ["5.0", "5.0"],
+      ["5.0", "5"],
       ['"5"', '"5"'],
     ];
     for (const [form, expected] of raw)
@@ -971,7 +972,7 @@ describe("every tool of git, office, browser and skill_run", () => {
           ["{}", {}],
           ['{"A": 1}', { A: 1 }],
           ['{"A": 1.0}', { A: 1 }],
-          ['{"A": 12345678901234567890}', { A: 12345678901234567000 }],
+          ['{"A": 12345678901234567890}', { A: 12345678901234567890n }],
           ['{"A": "5", "B": 8080}', { A: "5", B: 8080 }],
           ['{"A": true}', REFUSAL],
           ['{"A": null}', REFUSAL],
@@ -985,7 +986,7 @@ describe("every tool of git, office, browser and skill_run", () => {
         "args",
         [
           ['["resize", 800, 600, 1.0]', ["resize", 800, 600, 1]],
-          ["[12345678901234567890]", [12345678901234567000]],
+          ["[12345678901234567890]", [12345678901234567890n]],
           ['["a", "b"]', ["a", "b"]],
           ["[true]", REFUSAL],
           ["[null]", REFUSAL],
@@ -1026,12 +1027,19 @@ describe("every tool of git, office, browser and skill_run", () => {
 
   it("the raw form of the arguments reaches the handler next to the values", async () => {
     for (const [name, base, param, form, expected] of [
-      ["git_query", requiredBase("git_query"), "max_count", "5.0", "5.0"],
-      ["pw_wait", "{}", "seconds", "2.0", "2.0"],
-      ["skill_run_script", requiredBase("skill_run_script"), "timeout_sec", "30.0", "30.0"],
-      ["pw_act", requiredBase("pw_act"), "position", '{"x": 1.0}', '{"x":1.0}'],
-      ["skill_run_script", requiredBase("skill_run_script"), "env", '{"A": 1.0}', '{"A":1.0}'],
-      ["skill_run_script", requiredBase("skill_run_script"), "args", '[1.0, "a"]', '[1.0,"a"]'],
+      ["git_query", requiredBase("git_query"), "max_count", "5.0", "5"],
+      ["pw_wait", "{}", "seconds", "2.0", "2"],
+      ["skill_run_script", requiredBase("skill_run_script"), "timeout_sec", "30.0", "30"],
+      ["pw_act", requiredBase("pw_act"), "position", '{"x": 1.0}', '{"x":1}'],
+      ["skill_run_script", requiredBase("skill_run_script"), "env", '{"A": 1.0}', '{"A":1}'],
+      [
+        "skill_run_script",
+        requiredBase("skill_run_script"),
+        "env",
+        '{"A": 12345678901234567890}',
+        '{"A":"12345678901234567890n"}',
+      ],
+      ["skill_run_script", requiredBase("skill_run_script"), "args", '[1.0, "a"]', '[1,"a"]'],
     ] as const)
       expect(await rawOutcome(name, base, param, form), `${name}.${param}`).toBe(expected);
   });

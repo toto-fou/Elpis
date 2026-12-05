@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/test/office-cadres.test.ts — cadres du canal du worker Office : aller-retour, flottants Python gardés, corps binaire, découpage arbitraire du flux, en-têtes refusés. */
-import { FlottantPy, pyJsonDumps } from "@elpis/common";
+/** apps/toolhost/test/office-cadres.test.ts — frames of the Office worker channel: round trip, long integers exact, relayed numbers as written, binary body, any split of the stream, refused headers. */
 import type { Dict } from "@elpis/common";
+import { parseRelayedJson } from "@elpis/mcp-tools";
 import { describe, expect, it } from "vitest";
 
 import { DecodeurCadres, encoderCadre, ErreurCadre } from "../src/mcp/office/cadres";
@@ -34,21 +34,20 @@ describe("cadres du worker Office", () => {
     expect(Buffer.compare(lu?.corps ?? Buffer.alloc(1), corps)).toBe(0);
   });
 
-  it("flottants : `1234.0` lu comme FlottantPy et réécrit `1234.0`, entier `7` resté entier", () => {
+  it("numbers: a worker header read as JSON with its long integers exact; written back with their digits, relayed numbers as they were written", () => {
     const [lu] = new DecodeurCadres().pousser(
-      cadrePython('{"type":"reponse","valeur":{"option":{"data":[1234.0,7,0.5,-2.0]}}}'),
+      cadrePython('{"type":"resultat","id":1,"valeur":{"data":[1234.0,7,0.5,-2.0,12345678901234567890]}}'),
     );
-    const data = ((lu?.entete["valeur"] as Dict)["option"] as Dict)["data"] as unknown[];
-    expect(data[0]).toBeInstanceOf(FlottantPy);
-    expect(Number(data[0])).toBe(1234);
-    expect(data[1]).toBe(7);
-    expect(data[3]).toBeInstanceOf(FlottantPy);
-    const reecrit = encoderCadre(lu?.entete ?? {});
-    const n = reecrit.readUInt32BE(0);
-    expect(reecrit.subarray(4, 4 + n).toString("utf8")).toBe(
-      '{"type":"reponse","valeur":{"option":{"data":[1234.0,7,0.5,-2.0]}}}',
+    const data = (lu?.entete["valeur"] as Dict)["data"] as unknown[];
+    expect(data).toStrictEqual([1234, 7, 0.5, -2, 12345678901234567890n]);
+    const enTete = (cadre: Buffer): string => cadre.subarray(4, 4 + cadre.readUInt32BE(0)).toString("utf8");
+    expect(enTete(encoderCadre(lu?.entete ?? {}))).toBe(
+      '{"type":"resultat","id":1,"valeur":{"data":[1234,7,0.5,-2,12345678901234567890]}}',
     );
-    expect(pyJsonDumps({ x: new FlottantPy(1234) })).toBe('{"x": 1234.0}');
+    const option = parseRelayedJson('{"data":[1234.0,7,0.5,-2.0,1e2,12345678901234567890,-0]}');
+    expect(enTete(encoderCadre({ type: "reponse", valeur: { option } }))).toBe(
+      '{"type":"reponse","valeur":{"option":{"data":[1234.0,7,0.5,-2.0,1e2,12345678901234567890,-0]}}}',
+    );
   });
 
   it("flux découpé octet par octet, plusieurs cadres dans un morceau, corps vide : chaque cadre rendu une fois, dans l'ordre", () => {

@@ -205,7 +205,6 @@ describe("generate_image", () => {
 
   const fix = (message: string): Dict => corrected("generate_image", message);
 
-  // Retired: a non-text prompt spelled as Python would, null or absent read as an empty prompt.
   it("prompt: text, trimmed; anything else refused", async () => {
     const table: readonly (readonly [string, unknown])[] = [
       ['{"prompt": "a cat"}', asked("a cat")],
@@ -222,7 +221,6 @@ describe("generate_image", () => {
     for (const [json, expected] of table) expect(await image(json), json).toStrictEqual(expected);
   });
 
-  // Retired (decision 4): an unreadable count, a fraction, "1_000", other digits and booleans read as some count.
   it("n: an integer (lax forms), null or absent 1; not positive is 1, capped by the engine's maximum; anything else refused", async () => {
     const notInteger = (got: string): Dict => fix(`n: expected an integer, got ${got}`);
     const table: readonly (readonly [string | null, number | Dict])[] = [
@@ -252,7 +250,6 @@ describe("generate_image", () => {
     }
   });
 
-  // Retired: a ratio not listed read as 1:1.
   it("aspect_ratio: one of the listed ratios exactly, null or absent 1:1, anything else refused", async () => {
     const notRatio = (got: string): Dict =>
       fix(
@@ -275,7 +272,6 @@ describe("generate_image", () => {
     }
   });
 
-  // Retired: 0 and false read as no image.
   it("ref_image_id: text, an image id of the account; empty and null mean none; anything else refused", async () => {
     const table: readonly (readonly [string, unknown])[] = [
       [`"${"a".repeat(32)}"`, asked("x", { source: "png" })],
@@ -317,7 +313,6 @@ describe("ask_user", () => {
   const ask = (args: unknown): Promise<unknown> =>
     dispatch(buildQuestionBuiltinTool(), "ask_user", JSON.stringify(args));
 
-  // Changed: a null or absent list gets the schema's correction; unknown arguments stay ignored (the interface shows the call's questions).
   it("questions: a list, a JSON list written as text or a single object; options likewise; q or question", async () => {
     const table: readonly (readonly [string, unknown])[] = [
       ['{"questions": [{"q": "A?", "options": ["x", "y"], "multi": true}]}', shown(1)],
@@ -439,7 +434,6 @@ describe("task and its channel", () => {
     fix(`max_seconds: expected an integer of at least 30, got ${got}`);
   const ARGS = '"subagent_type": "implement", "prompt": "x", "description": "d"';
 
-  // Retired: a non-text value spelled as Python would; an absent or null prompt gets the schema's correction, not empty_prompt.
   it("description, prompt, subagent_type, task_id: text, trimmed (absent or null description and agent type empty); an exact agent type", async () => {
     const table: readonly (readonly [string, unknown])[] = [
       [`{${ARGS}}`, launched()],
@@ -497,7 +491,6 @@ describe("task and its channel", () => {
     for (const [json, expected] of table) expect(await task(json), json).toStrictEqual(expected);
   });
 
-  // Changed: read_only, inherit and background read the lax boolean words and 0/1 (background="true" starts a background run).
   it("read_only, inherit, background: true or false (lax forms), null or absent false; anything else refused", async () => {
     const NO_BACKGROUND = refusal(
       "not_available_here",
@@ -528,7 +521,6 @@ describe("task and its channel", () => {
     for (const [json, expected] of table) expect(await task(json), json).toStrictEqual(expected);
   });
 
-  // Changed: 60.0, "120.0" and "+120" are read as integers.
   it("max_seconds: an integer of at least 30 (lax forms), capped; empty, null or absent is the default", async () => {
     const table: readonly (readonly [string, unknown])[] = [
       ["30", launched({ workS: work(30) })],
@@ -545,7 +537,6 @@ describe("task and its channel", () => {
       ['"+120"', launched({ workS: work(120) })],
       ['"abc"', badSeconds('"abc"')],
       ["true", badSeconds("true")],
-      // Changed (F4.2b): the refusal names the digits as written (it named the nearest double).
       ["12345678901234567890", badSeconds("12345678901234567890")],
     ];
     for (const [form, expected] of table)
@@ -599,7 +590,6 @@ describe("task and its channel", () => {
           ).toStrictEqual(unknown(id));
     });
 
-    // Retired: a non-text task_id spelled as Python would, null or absent read as an empty id.
     it("task_id: text, trimmed; anything else refused", async () => {
       running();
       const table: readonly (readonly [string, string, unknown])[] = [
@@ -621,7 +611,6 @@ describe("task and its channel", () => {
       }
     });
 
-    // Changed: 5.0 and "5" are read as 5; a fraction, a word or a boolean is refused instead of the default.
     it("task_wait timeout_s: an integer (lax forms) clamped to 1..max, null or absent the default; anything else refused", async () => {
       const notInteger = (got: string): Dict =>
         corrected("task_wait", `timeout_s: expected an integer, got ${got}`);
@@ -656,7 +645,6 @@ describe("task and its channel", () => {
       }
     });
 
-    // Changed: a non-text message is refused, an absent one is required; wrap_up reads the lax boolean words and 0/1.
     it("task_send message: text, trimmed; wrap_up: true or false (lax forms), null or absent false", async () => {
       const EMPTY = refusal("empty_message", "message is empty", "write the instruction in message");
       const TOO_LONG = refusal(
@@ -740,7 +728,6 @@ describe("routine_save", () => {
   const notNotify = (got: string): Dict =>
     fix(`notify_on: expected one of "all", "error", "none", got ${got}`);
 
-  // Changed: thinking_mode reads the lax boolean words and 0/1; notify_on is one of its values exactly; the schema's corrections.
   it("typed by the schema, null for absent; categories trimmed and case-folded; meaning checked by the shared validation", async () => {
     const table: readonly (readonly [string, unknown])[] = [
       ["", stored()],
@@ -796,7 +783,6 @@ describe("routine_save", () => {
       expect(await routine(`{${BASE}${extra}}`), extra.slice(0, 60) || "base").toStrictEqual(expected);
   });
 
-  // Changed: a non-text, null or absent value is the schema's correction.
   it("name, task_prompt, cron_expr: text, the two last required non-blank; cron checked; name trimmed and cut", async () => {
     const PROMPT = '"task_prompt": "Summarise."';
     const CRON = '"cron_expr": "0 8 * * 1"';
@@ -877,7 +863,6 @@ describe("agent_save", () => {
   const notThinking = (got: string): Dict =>
     fix(`thinking: expected one of "off", "on", "inherit", got ${got}`);
 
-  // Changed: read_only, replace and max_iters read their lax forms; the schema's corrections.
   it("booleans and integer (lax forms), exact enum; lists of text trimmed, categories case-folded", async () => {
     const table: readonly (readonly [string, (name: string) => unknown])[] = [
       [', "read_only": true', (k) => card(k, { read_only: true })],
@@ -931,7 +916,6 @@ describe("agent_save", () => {
     }
   });
 
-  // Retired: a non-text name, description or prompt spelled through String().
   it("name, description, prompt: text, trimmed, the name case-folded and checked", async () => {
     const table: readonly (readonly [string, unknown])[] = [
       [`{"name": 5, ${CARD}}`, fix("name: expected text, got 5")],
@@ -958,7 +942,6 @@ describe("agent_save", () => {
       expect(await agent(json), json.slice(0, 80)).toStrictEqual(expected);
   });
 
-  // Changed: replace reads the lax boolean words and 0/1 (the agent stays saved disabled).
   it("replace on an agent of the same name: true (lax forms) overwrites it", async () => {
     const EXISTS = { ok: false, error: "agent_exists", message: "the user already has an agent named 'dup'" };
     const table: readonly (readonly [string, unknown])[] = [

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/urls.test.ts — URL brutes et corps JSON des réponses comme uvicorn + httptools et Starlette (vecteurs de migration-kit/vecteurs/http_urls.py). */
+/** apps/core/test/urls.test.ts — URL brutes et corps JSON des réponses comme uvicorn + httptools et Starlette (vecteurs figés). */
 import { readFileSync } from "node:fs";
 import { connect } from "node:net";
 import type { AddressInfo } from "node:net";
@@ -52,47 +52,6 @@ const ROUTES: DefinitionRoute[] = [
   route("/texte-echappe", () => ({ x: "\\ud800", n: null })),
 ];
 
-const TETE_TROP_LONGUE = {
-  statut: 431,
-  json: {
-    error: "Request Header Fields Too Large",
-    message: "Exceeded maximum allowed HTTP header size",
-    statusCode: 431,
-  },
-};
-
-/** Écarts admis, un par un, avec la réponse de Fastify. */
-const NON_TROUVEE = { statut: 404, json: { detail: "Not Found" } };
-
-const ECARTS: Readonly<Record<string, { raison: string } & Reponse>> = {
-  "barre-finale-parametre": { raison: "D5: no trailing-slash 307, plain 404", ...NON_TROUVEE },
-  "barre-finale-statique": { raison: "D5: no trailing-slash 307, plain 404", ...NON_TROUVEE },
-  "methode-refusee": { raison: "D5: no 405 nor Allow, plain 404", ...NON_TROUVEE },
-  "methode-refusee-statique": { raison: "D5: no 405 nor Allow, plain 404", ...NON_TROUVEE },
-  "convertisseur-int-2p66": {
-    raison: "entier au-delà de 2^53",
-    statut: 400,
-    json: { detail: "Paramètre hors bornes." },
-  },
-  "segment-20000": { raison: "tête de requête de plus de 16 Ko : 431 de Node", ...TETE_TROP_LONGUE },
-  "joker-20000": { raison: "tête de requête de plus de 16 Ko : 431 de Node", ...TETE_TROP_LONGUE },
-  "reponse-nan": {
-    raison: "NaN in a reply is written null (JSON.stringify)",
-    statut: 200,
-    json: { x: null },
-  },
-  "reponse-inf": {
-    raison: "±Infinity in a reply is written null (JSON.stringify)",
-    statut: 200,
-    json: { x: [1, { y: null }] },
-  },
-  "reponse-demi-paire": {
-    raison: "a lone surrogate in a reply is escaped (JSON.stringify)",
-    statut: 200,
-    json: { x: "a\ud800" },
-  },
-};
-
 /** Ligne de requête envoyée octet pour octet (`app.inject` normalise l'URL) ; réponse lue jusqu'à la fermeture. */
 function requeteBrute(port: number, methode: string, cible: string): Promise<Reponse> {
   return new Promise((resoudre, rejeter) => {
@@ -123,7 +82,7 @@ function requeteBrute(port: number, methode: string, cible: string): Promise<Rep
   });
 }
 
-describe("URL brutes et réponses : uvicorn + httptools (production Python) ↔ Fastify", () => {
+describe("URL brutes et réponses", () => {
   let app: FastifyInstance;
   let port = 0;
 
@@ -137,19 +96,10 @@ describe("URL brutes et réponses : uvicorn + httptools (production Python) ↔ 
     await app.close();
   });
 
-  it(`${vecteurs.requetes.length} requêtes : statut, corps, Location et Allow identiques, sauf écarts admis listés`, async () => {
+  it(`${vecteurs.requetes.length} requêtes : statut, corps, Location et Allow`, async () => {
     const ecarts: unknown[] = [];
-    const vus = new Set<string>();
-    for (const { id, methode, cible, ...python } of vecteurs.requetes) {
+    for (const { id, methode, cible, ...attendu } of vecteurs.requetes) {
       const obtenu = await requeteBrute(port, methode, cible);
-      const admis = ECARTS[id];
-      let attendu: Reponse = python;
-      if (admis) {
-        vus.add(id);
-        const { raison: _raison, ...reponse } = admis;
-        expect(python, `${id} : l'écart admis existe encore`).not.toEqual(reponse);
-        attendu = reponse;
-      }
       try {
         expect(obtenu).toEqual(attendu);
       } catch {
@@ -161,7 +111,6 @@ describe("URL brutes et réponses : uvicorn + httptools (production Python) ↔ 
       }
     }
     expect(ecarts).toEqual([]);
-    expect([...vus].sort()).toEqual(Object.keys(ECARTS).sort());
   });
 });
 

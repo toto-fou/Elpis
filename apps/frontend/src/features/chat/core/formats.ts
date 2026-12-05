@@ -291,7 +291,7 @@ export function toolIconFor(name: unknown): string {
   if (a("bash", "shell", "exec", "run", "command")) return "ph-terminal";
   if (a("git")) return "ph-git-branch";
   if (a("http", "fetch", "curl", "web", "browser")) return "ph-globe";
-  if (a("rag", "memory", "todo")) return "ph-database";
+  if (a("memory", "todo")) return "ph-database";
   if (a("chart", "plot", "graph")) return "ph-chart-bar";
   if (a("mkdir", "folder", "dir")) return "ph-folder-simple";
   if (a("move", "rename")) return "ph-arrows-left-right";

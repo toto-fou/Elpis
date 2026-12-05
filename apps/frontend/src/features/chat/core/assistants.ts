@@ -58,7 +58,7 @@ export const ASSISTANTS: Readonly<Record<string, DescripteurAssistant>> = {
         type: "textarea",
         placeholder: "À la fin, l'app tourne sur staging et le smoke-test passe.",
       },
-      { cle: "domaine", libelle: "Domaine", type: "input", placeholder: "jenkins, qdrant…", demi: true },
+      { cle: "domaine", libelle: "Domaine", type: "input", placeholder: "jenkins, backup…", demi: true },
       {
         cle: "scripts",
         libelle: "Scripts à embarquer ?",

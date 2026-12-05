@@ -761,7 +761,7 @@ function depthRefusal(toolName: string, args: unknown): string | null {
   return argumentsTooDeep(args) ? unreadableArguments(toolName, tooDeepArgument(args), "depth") : null;
 }
 
-/** A call kept in the history with no arguments, which its refusal explains. */
+/** A call refused for arguments the loop cannot read exactly (too many digits, too deep), kept in the history with none: its refusal names them, no later request carries them. */
 function withoutArguments(tc: Dict): Dict {
   return { ...tc, function: { ...callFunction(tc), arguments: "{}" } };
 }
@@ -799,7 +799,7 @@ export async function openNativeRound(
   const avant = stripToolCallMarkup(o.live.parts.join(""));
   if (avant) await o.live.emitRest(avant, { replaceOnDivergence: false });
   const prepared: PreparedCall[] = [];
-  const tooDeep = new Set<unknown>();
+  const unreadable = new Set<unknown>();
   o.toolCalls.forEach((tc, idx) => {
     if (!estDict(tc)) {
       log.warn(
@@ -819,7 +819,7 @@ export async function openNativeRound(
       if (!(e instanceof SyntaxError || e instanceof RangeError)) throw e;
       args = {};
       const reason = e instanceof RangeError ? Analyse.unreadableReason(e) : null;
-      if (reason === "depth") tooDeep.add(tc);
+      if (reason !== null) unreadable.add(tc);
       argsError =
         reason !== null
           ? unreadableArguments(toolName, null, reason)
@@ -830,7 +830,7 @@ export async function openNativeRound(
     if (deep !== null) {
       argsError = deep;
       args = {};
-      tooDeep.add(tc);
+      unreadable.add(tc);
     }
     if (!estDict(args)) {
       argsError = notAnObject(toolName, args);
@@ -858,8 +858,8 @@ export async function openNativeRound(
       args_error: argsError,
     });
   });
-  const calls = tooDeep.size
-    ? o.toolCalls.map((tc) => (tooDeep.has(tc) && estDict(tc) ? withoutArguments(tc) : tc))
+  const calls = unreadable.size
+    ? o.toolCalls.map((tc) => (unreadable.has(tc) && estDict(tc) ? withoutArguments(tc) : tc))
     : o.toolCalls;
   const round: Dict = { role: "assistant", content: o.iterClean || null, tool_calls: calls };
   if (o.msg["_anthropic_thinking"]) round["_anthropic_thinking"] = o.msg["_anthropic_thinking"];

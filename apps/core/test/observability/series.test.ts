@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/observability/series.test.ts — fuseaux (zoneinfo, heure locale de la libc) et calendrier des séries rejoués contre le Python (vecteurs). */
+/** apps/core/test/observability/series.test.ts — fuseaux (zoneinfo, heure locale de la libc) et calendrier des séries rejoués sur des vecteurs figés (vecteurs). */
 import { readFileSync } from "node:fs";
 
-import { FlottantPy, pyJsonDumps } from "@elpis/common";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -26,7 +25,6 @@ const { entrees, sorties } = JSON.parse(
     tz_libc: string[];
     ts_libc: number[];
     plans: [FuseauVecteur, number, number, "hour" | "day"][];
-    divisions: [number, number][];
     graphiques: [number, [string | number, [string | number, number][]][], Record<string, unknown>][];
     granularites: (number | string)[];
   };
@@ -34,12 +32,22 @@ const { entrees, sorties } = JSON.parse(
     instants: Record<string, [number, number, string, 0 | 1][]>;
     murales: Record<string, [number, number, number][]>;
     libc: [number, string][][];
-    plans: string[];
-    divisions: string[];
-    graphiques: string[];
+    plans: PlanRendu[];
+    graphiques: unknown[];
     granularites: string[];
   };
 };
+
+/** The fields of a bucket plan the recording holds. */
+type PlanRendu = Pick<
+  PlanSeaux,
+  "granularity" | "edges" | "keys" | "labels" | "tzName" | "isServerTz" | "origin"
+>;
+
+function rendu(p: PlanSeaux): PlanRendu {
+  const { granularity, edges, keys, labels, tzName, isServerTz, origin } = p;
+  return { granularity, edges, keys, labels, tzName, isServerTz, origin };
+}
 
 function fuseau(f: FuseauVecteur): Fuseau {
   if (typeof f === "string") return { zone: zoneNommee(f), decalageFixe: 0, nom: f, serveur: false };
@@ -50,16 +58,6 @@ function plan(i: number): PlanSeaux {
   const [f, since, until, gran] = entrees.plans[i] as [FuseauVecteur, number, number, "hour" | "day"];
   return planBuckets(since, until, gran, fuseau(f));
 }
-/** A JSON text as `JSON.stringify` writes it (Python wrote a whole float `1.0` and spaced separators), or the text itself when it is not JSON. */
-function asJson(text: string): string {
-  try {
-    return JSON.stringify(JSON.parse(text));
-  } catch (e) {
-    if (e instanceof SyntaxError) return text;
-    throw e;
-  }
-}
-
 describe.each(entrees.zones)("zone %s", (nom) => {
   const zone = zoneNommee(nom);
 
@@ -106,17 +104,7 @@ describe("heure locale de la libc", () => {
 
 describe("plan_buckets", () => {
   it.each(entrees.plans.map((p, i) => [JSON.stringify(p), i] as const))("%s", (_nom, i) => {
-    const p = plan(i);
-    const rendu = pyJsonDumps({
-      granularity: p.granularity,
-      edges: p.edges.map((e) => new FlottantPy(e)),
-      keys: p.keys,
-      labels: p.labels,
-      tz_name: p.tzName,
-      is_server_tz: p.isServerTz,
-      origin: new FlottantPy(p.origin),
-    });
-    expect(rendu).toBe(sorties.plans[i]);
+    expect(rendu(plan(i))).toEqual(sorties.plans[i]);
   });
 });
 
@@ -161,6 +149,6 @@ describe("calculs", () => {
       stacked: opts["stacked"] as boolean | undefined,
       roundTo: opts["round_to"] as number | undefined,
     });
-    expect(JSON.stringify(rendu)).toBe(asJson(sorties.graphiques[i] ?? ""));
+    expect(rendu).toEqual(sorties.graphiques[i]);
   });
 });

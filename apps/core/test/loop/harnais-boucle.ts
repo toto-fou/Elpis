@@ -19,13 +19,14 @@ import { measuredRatio } from "../../src/context/tokens";
 import { ConnectError, HTTPStatusError, ReponseHttp } from "../../src/llm/client-http";
 import { continueFinalCache } from "../../src/llm/parametres";
 import type { OutilIntegre } from "../../src/tools/catalogue";
-import { lireVecteurs } from "../vecteurs-moteur";
 import { FauxClient } from "./faux-moteur";
 
 /** Doublure du port des prompts de capacité (B1-19b) : décisions Python pour les catégories actives des goldens. */
-const CAPACITES = lireVecteurs<{
-  ensembles: Record<string, { runtime_context: boolean; bloc: string | null }>;
-}>("boucle-capacites").ensembles;
+const CAPACITES = (
+  JSON.parse(readFileSync(new URL("../vecteurs/boucle-capacites.json", import.meta.url), "utf-8")) as {
+    ensembles: Record<string, { runtime_context: boolean; bloc: string | null }>;
+  }
+).ensembles;
 
 function capacite(actives: ReadonlySet<string>): { runtime_context: boolean; bloc: string | null } {
   const cle = [...actives].sort().join(",");

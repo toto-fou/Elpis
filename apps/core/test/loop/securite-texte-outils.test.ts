@@ -5,7 +5,6 @@ import "../moteur-environnement";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 
-import { pyJsonDumps } from "@elpis/common";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -130,7 +129,7 @@ function zetaShell(): OutilIntegre {
     },
     handler: async (args: Dict) => {
       lances.push(String(args["command"] ?? ""));
-      return pyJsonDumps({ ok: true });
+      return JSON.stringify({ ok: true });
     },
   };
 }

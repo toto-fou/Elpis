@@ -192,22 +192,7 @@
       "count": 1
     }
   },
-  "apps/core/test/loop/aides.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/core/test/loop/balises-flux.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/core/test/loop/dispatch-outils.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/core/test/loop/echeance.test.ts": {
     "elpis/no-python-shim": {
       "count": 1
     }
@@ -215,21 +200,6 @@
   "apps/core/test/loop/harnais-boucle.ts": {
     "elpis/no-python-shim": {
       "count": 2
-    }
-  },
-  "apps/core/test/loop/requetes-cache.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/core/test/loop/securite-compte-suspendu-boucle.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/core/test/loop/securite-texte-outils.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
     }
   },
   "apps/core/test/mcp/chart-vecteurs.test.ts": {

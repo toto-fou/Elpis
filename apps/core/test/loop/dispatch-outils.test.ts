@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/loop/dispatch-outils.test.ts — appels d'outils : préparation des lots et enrichissements (vecteurs Python), exécution série/parallèle, annulation, post-traitement. */
+/** apps/core/test/loop/dispatch-outils.test.ts — appels d'outils : préparation des lots et enrichissements (enregistrement), exécution série/parallèle, annulation, post-traitement. */
 import "../moteur-environnement";
 
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { estDict, parseStoredJson, pyJsonDumps, stringifyExactInts } from "@elpis/common";
+import { parseJsonLongInts, stringifyExactInts } from "@elpis/common";
 import { extractPwScreenshotUrl, extractPwVisionCapture, pwVerbOf } from "@elpis/browser";
 import type { SousAgent } from "@elpis/security";
 import type { Dict } from "@elpis/common";
@@ -49,20 +49,31 @@ import { readReportedUsage } from "../../src/llm/usage";
 import { RunContext, RunRecord } from "../../src/loop/run";
 import type { ChampsRun, LoopDeps } from "../../src/loop/run";
 import { LiveText } from "../../src/loop/texte-direct";
-import { lireVecteurs, nativeJsonSpelling } from "../vecteurs-moteur";
 
-const V = lireVecteurs<{
-  fichiers: [unknown, Dict[]][];
-  ecritures: [string, unknown, unknown, Dict][];
-  desktop: [string, string, boolean, Dict | null][];
-  signatures: [string, unknown, string, string][];
-  cycles: [string[], boolean[], string[]][];
-  coupes: [unknown, unknown, boolean | null][];
-  statuts: [Dict, string, string, string, number | null][];
-  metas: [boolean, number | null, unknown, boolean, string | number, Dict | null][];
-  locaux: [Dict, boolean][];
-  rounds: { brut: unknown; prepared: string | null; erreur: string | null; texte: string }[];
-}>("boucle-dispatch");
+interface Recording {
+  files: { result: unknown; changed: Dict[] }[];
+  writes: { tool: string; args: Dict; result: unknown; extra: Dict }[];
+  desktop: { tool: string; result: unknown; wrote: boolean; extra: Dict | null }[];
+  signatures: { tool: string; args: Dict; suffix: string; signature: string }[];
+  cycles: { sequence: string[]; detections: boolean[]; rest: string[] }[];
+  cuts: { usage: unknown; window: number | null; ctx_full: boolean | null }[];
+  statuses: { parsed: Dict; result: string; state: string; status: string; exit_code: number | null }[];
+  metas: {
+    is_local: boolean;
+    user_id: number | null;
+    chat_id: string | null;
+    live_shell: boolean;
+    call_id: string;
+    meta: Dict | null;
+  }[];
+  local_tools: { config: Dict; local: boolean }[];
+  rounds: { raw: unknown; native?: unknown; text: unknown }[];
+}
+
+/** The recording is read with `parseJsonLongInts`: an integer beyond 2^53 comes back as a `bigint`, as the loop holds it. */
+const V = parseJsonLongInts(
+  readFileSync(new URL("../vecteurs/boucle-dispatch.json", import.meta.url), "utf-8"),
+) as Recording;
 
 function compteurHex(): (n: number) => string {
   let i = 0;
@@ -113,110 +124,57 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-describe("fonctions pures du dispatch (vecteurs Python)", () => {
-  it("fichiers modifiés et champs d'écriture du tool_result", () => {
-    for (const [r, attendu] of V.fichiers) expect(changedFilesOf(r)).toStrictEqual(attendu);
-    // Retired: arguments that are no object (the loop holds decoded objects).
-    // Retired too: a dry run written with surrounding spaces, as a number other than 0 and 1, or as a list or object (the tool reads the flag as `boolean()` does: not trimmed).
-    const readsAsTool = (a: unknown): boolean => {
-      const d = isObject(a) ? (a as Dict)["dry_run"] : undefined;
-      if (typeof d === "string") return d === d.trim();
-      if (typeof d === "number") return d === 0 || d === 1;
-      return d === undefined || d === null || typeof d === "boolean";
-    };
-    for (const [outil, args, r, attendu] of V.ecritures.filter(([, a]) => isObject(a) && readsAsTool(a)))
+describe("pure functions of the dispatch (recording)", () => {
+  it("changed files and write fields of the tool_result", () => {
+    for (const c of V.files) expect(changedFilesOf(c.result)).toStrictEqual(c.changed);
+    // A dry run written with surrounding spaces is no dry run: the tool reads the flag as `boolean()` does.
+    for (const c of V.writes)
       expect(
-        writeEventExtra(outil, args as Dict, r === null ? null : pyJsonDumps(r)),
-        `${outil} ${JSON.stringify(args)}`,
-      ).toStrictEqual(attendu);
+        writeEventExtra(c.tool, c.args, c.result === null ? null : JSON.stringify(c.result)),
+        `${c.tool} ${JSON.stringify(c.args)}`,
+      ).toStrictEqual(c.extra);
   });
 
-  it("extras desktop, signatures et cycles d'action", () => {
-    // Retired: a signature that is not text (the desktop sends text).
-    const sigIsText = (r: unknown): boolean => {
-      try {
-        const j: unknown = JSON.parse(String(r));
-        return !(typeof j === "object" && j !== null && "sig" in j && j.sig && typeof j.sig !== "string");
-      } catch (e) {
-        if (!(e instanceof SyntaxError)) throw e;
-        return true;
-      }
-    };
-    for (const [o, r, w, attendu] of V.desktop.filter(([, r]) => sigIsText(r)))
-      expect(desktopEventExtra(o, r, w)).toStrictEqual(attendu);
-    // Retired: a value that is a boolean, a list or an object (the signature only compares; it no longer spells values as Python does).
-    const plain = (a: unknown): boolean =>
-      isObject(a) &&
-      Object.values(a as Dict).every((v) => v === null || typeof v === "string" || typeof v === "number");
-    for (const [o, a, f, attendu] of V.signatures.filter(([, a]) => plain(a)))
-      expect(actionCycleSignature(o, a as Dict, f)).toBe(attendu);
-    for (const [suite, detections, reste] of V.cycles) {
+  it("desktop extras, signatures and action cycles", () => {
+    for (const c of V.desktop) expect(desktopEventExtra(c.tool, c.result, c.wrote)).toStrictEqual(c.extra);
+    for (const c of V.signatures) expect(actionCycleSignature(c.tool, c.args, c.suffix)).toBe(c.signature);
+    for (const c of V.cycles) {
       const buf: string[] = [];
-      expect(suite.map((s) => detectActionCycle(buf, s))).toEqual(detections);
-      expect(buf).toEqual(reste);
+      expect(c.sequence.map((s) => detectActionCycle(buf, s))).toEqual(c.detections);
+      expect(buf).toEqual(c.rest);
     }
   });
 
-  it("coupe length : fenêtre pleine ou plafond ; statut d'appel et code de sortie", () => {
-    // Retired: a window size written as text (the loop always holds a number).
-    for (const [u, c, attendu] of V.coupes.filter(([, c]) => typeof c !== "string"))
-      expect(lengthCutIsCtxFull(readReportedUsage(u), c as number | null)).toBe(attendu);
-    for (const [p, r, s, statut, rc] of V.statuts) {
-      expect(callStatus(p, r, s)).toBe(statut);
-      // Retired: a return code written `2.0` was a float for Python (no code); read natively it is the code 2.
-      expect(exitCode(r)).toBe(r === '{"returncode": 2.0}' ? 2 : rc);
+  it("length cut: full window or cap; call status and exit code", () => {
+    for (const c of V.cuts) expect(lengthCutIsCtxFull(readReportedUsage(c.usage), c.window)).toBe(c.ctx_full);
+    for (const c of V.statuses) {
+      expect(callStatus(c.parsed, c.result, c.state)).toBe(c.status);
+      expect(exitCode(c.result)).toBe(c.exit_code);
     }
   });
 
-  it("meta d'appel et outil local", () => {
-    for (const [isLocal, userId, chatId, liveShell, callId, attendu] of V.metas) {
-      // Retired: a call id that is a number, a chat id that is not text.
-      if (typeof callId !== "string" || (chatId !== null && typeof chatId !== "string")) continue;
+  it("call meta and local tool", () => {
+    for (const c of V.metas)
       expect(
-        buildCallMeta({ isLocal, username: "alice", chatId, liveShell, callId, runLogTok: "tok", userId }),
-      ).toStrictEqual(attendu);
-    }
-    for (const [cfg, attendu] of V.locaux) expect(isLocalTool(new Map([["t", cfg]]), "t")).toBe(attendu);
+        buildCallMeta({
+          isLocal: c.is_local,
+          username: "alice",
+          chatId: c.chat_id,
+          liveShell: c.live_shell,
+          callId: c.call_id,
+          runLogTok: "tok",
+          userId: c.user_id,
+        }),
+      ).toStrictEqual(c.meta);
+    for (const c of V.local_tools) expect(isLocalTool(new Map([["t", c.config]]), "t")).toBe(c.local);
   });
 
-  it("préparation des lots natif (arguments, erreurs exactes) et texte (ids legacy, appels synthétiques)", async () => {
-    // Retired: the recorded parse error is Python's json.loads message; the native one is checked for the refusal around it.
-    // Retired: a float `1.0` in arguments that also hold 1e400 (no JSON once written: compared as text) is the number 1 natively.
-    const nativeFloat = (raw: unknown, text: string | null): string | null =>
-      raw === '{"f": 1.0, "g": 1e400}' && text !== null ? text.replace('"f": 1.0', '"f": 1') : text;
-    const sameRefusal = (text: unknown): unknown =>
-      typeof text === "string"
-        ? text.replace(
-            /invalid JSON arguments for 't'(?: \((?:[^()]|\([^()]*\))*\)|: not valid JSON(?: at position \d+)?) — tool NOT executed/gu,
-            "invalid JSON arguments for 't' (<parse error>) — tool NOT executed",
-          )
-        : text;
-    /** The value argument text decodes to when it is JSON that is no object (an array, a number, text or a boolean), else `undefined`. */
-    const nonObjectText = (raw: unknown): unknown => {
-      if (typeof raw !== "string") return undefined;
-      try {
-        const v: unknown = JSON.parse(raw);
-        return v !== null && (typeof v !== "object" || Array.isArray(v)) ? v : undefined;
-      } catch (e) {
-        if (!(e instanceof SyntaxError)) throw e;
-        return undefined;
-      }
-    };
-    const correction = (v: unknown): Dict => ({
-      ok: false,
-      error: "invalid_argument",
-      message: `t: arguments: expected an object, got ${JSON.stringify(v)}`,
-      fix: "Call t again with these arguments corrected.",
-    });
+  it("native batch preparation (arguments, exact errors) and text one (legacy ids, synthetic calls)", async () => {
     for (const r of V.rounds) {
-      // Changed rows: such text, and on the text channel a decoded value that is no object, get the correction instead of running with no argument.
-      const native = nonObjectText(r.brut);
-      const text =
-        native ?? (typeof r.brut !== "string" && r.brut !== null && !estDict(r.brut) ? r.brut : undefined);
       installerTokenHex(compteurHex());
       const ctx = contexte({ toolCfgMap: new Map([["t", { command: "DEFAULT_LOCAL_PYTHON" }]]) });
       const appels = [
-        { id: "", function: { name: "t", arguments: r.brut } },
+        { id: "", function: { name: "t", arguments: r.raw } },
         "brut",
         { id: "c9", function: "x" },
         { function: { name: null, arguments: "{}" } },
@@ -228,61 +186,26 @@ describe("fonctions pures du dispatch (vecteurs Python)", () => {
         iterClean: "",
         iteration: 4,
       });
-      // Retired on the native channel: arguments that are neither text nor an object (the engines' replies cannot carry them).
-      const carried = r.brut === null || typeof r.brut === "string" || estDict(r.brut);
-      // Changed: arguments text holding a bare NaN or Infinity is no JSON: the call is refused, not run.
-      if (typeof r.brut === "string" && /\b(?:NaN|Infinity)\b/u.test(r.brut)) {
-        const first = prep[0] as Dict;
-        expect([first["final_args"], sameRefusal(first["args_error"])], r.brut).toEqual([
-          {},
-          "invalid JSON arguments for 't' (<parse error>) — tool NOT executed; resend a valid JSON object (double quotes, no trailing comma)",
-        ]);
-      } else if (carried && native === undefined)
-        expect(sameRefusal(nativeJsonSpelling(pyJsonDumps(prep))), JSON.stringify(r.brut)).toBe(
-          sameRefusal(nativeJsonSpelling(nativeFloat(r.brut, r.prepared))),
-        );
-      else if (carried) {
-        const want = JSON.parse(r.prepared ?? "[]") as Dict[];
-        want[0]!["args_error"] = correction(native);
-        expect(JSON.parse(pyJsonDumps(prep)), JSON.stringify(r.brut)).toStrictEqual(want);
-      }
+      // The engines' replies cannot carry arguments that are neither text nor an object: no native row for them.
+      if ("native" in r)
+        expect(parseJsonLongInts(stringifyExactInts(prep)), JSON.stringify(r.raw)).toStrictEqual(r.native);
       const wm: Dict[] = [{ role: "assistant", tool_calls: [{ id: "legacy_4_0" }, { id: null }, "x"] }];
       const prep2 = openTextRound(contexte(), new RunRecord(), wm, {
         rawText: "<tool_call>x</tool_call> texte",
         calls: [
-          ["t", r.brut],
+          ["t", r.raw],
           ["u", { _chat_id: 1 }],
         ],
         finish: "stop",
         iteration: 4,
       });
-      const seen = decodedArguments(
-        JSON.parse(stringifyExactInts({ prepared: prep2, message: wm[wm.length - 1] })),
-      );
-      // Changed (M1): the text channel reads arguments with JSON.parse (NaN and Infinity as null) and writes them with JSON.stringify, so the recorded round compares on values.
-      const recorded = decodedArguments(parseStoredJson(r.texte));
-      if (text === undefined) expect(seen, JSON.stringify(r.brut)).toStrictEqual(recorded);
-      else if (estDict(recorded) && Array.isArray(recorded["prepared"]) && estDict(recorded["prepared"][0])) {
-        recorded["prepared"][0]["args_error"] = correction(text);
-        expect(seen, JSON.stringify(r.brut)).toStrictEqual(recorded);
-      } else throw new Error(`recorded text round without a prepared call: ${r.texte}`);
+      expect(
+        parseJsonLongInts(stringifyExactInts({ prepared: prep2, message: wm[wm.length - 1] })),
+        JSON.stringify(r.raw),
+      ).toStrictEqual(r.text);
     }
   });
 });
-
-/** A value whose `arguments` texts are read like an engine reply (a bare NaN or Infinity is null), then carried as JSON carries them. */
-function decodedArguments(v: unknown): unknown {
-  if (Array.isArray(v)) return v.map(decodedArguments);
-  if (!estDict(v)) return v;
-  return Object.fromEntries(
-    Object.entries(v).map(([k, x]) => [
-      k,
-      k === "arguments" && typeof x === "string"
-        ? JSON.parse(JSON.stringify(parseStoredJson(x)))
-        : decodedArguments(x),
-    ]),
-  );
-}
 
 function deps(): LoopDeps {
   return { stream: async () => ({}), recordMetric: () => undefined, llamaChat: async () => ["", {}] };
@@ -309,7 +232,7 @@ describe("exécution d'un lot", () => {
         iteration: 0,
       },
     );
-    // Changed: a lone surrogate counts the three bytes Node writes for it (U+FFFD), not Python's « ? ».
+    // A lone surrogate counts the three bytes Node writes for it (U+FFFD).
     expect(vus.map((v) => [v["argsBytes"], v["resultBytes"]]).sort()).toEqual([
       [2, 2],
       [2, 4],
@@ -366,7 +289,7 @@ describe("exécution d'un lot", () => {
         executeSingle: async (nom) => {
           if (nom === "x")
             throw new AggregateError([new Error("champ manquant"), new Error("champ manquant")]);
-          return pyJsonDumps({ ok: true, todos: [{ t: 1 }], remaining: 1, checklist: "[ ] 1" });
+          return JSON.stringify({ ok: true, todos: [{ t: 1 }], remaining: 1, checklist: "[ ] 1" });
         },
         recordMetric: () => undefined,
         isToolFailure: () => false,
@@ -615,7 +538,7 @@ describe("lot complet et relances", () => {
     const ctx = contexte({
       onEvent: (e) => void evenements.push(e),
       builtinHandlers: new Map<string, (a: Dict) => unknown>([
-        ["echo", (a) => pyJsonDumps({ ok: true, echo: a })],
+        ["echo", (a) => JSON.stringify({ ok: true, echo: a })],
         ["lent", async () => ({ ok: false, error: "x" })],
       ]),
     });
@@ -642,7 +565,7 @@ describe("lot complet et relances", () => {
       ["tool_result", "c1"],
       ["tool_result", "c2"],
     ]);
-    expect(evenements[2]!["result"]).toBe('{"ok": true, "echo": {"x": 1}}');
+    expect(evenements[2]!["result"]).toBe('{"ok":true,"echo":{"x":1}}');
     expect(wm.map((m) => m["role"])).toEqual(["assistant", "tool", "tool"]);
     expect(rec.runToolHistory).toHaveLength(3);
   });

@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/loop/reprise-raisonnement.test.ts — reprise d'un raisonnement ou d'une rédaction coupés : bornes, queues, décisions sous plusieurs plafonds (vecteurs Python). */
+/** apps/core/test/loop/reprise-raisonnement.test.ts — reprise d'un raisonnement ou d'une rédaction coupés : bornes, queues, décisions sous plusieurs plafonds (enregistrement). */
 import "../moteur-environnement";
+
+import { readFileSync } from "node:fs";
 
 import { describe, expect, it, vi } from "vitest";
 
 import type { Reglages } from "@elpis/config";
 
-import { lireVecteurs } from "../vecteurs-moteur";
-import { comparerResume } from "./aides";
-import type { Resume } from "./aides";
+import { compareSummary } from "./aides";
+import type { Summary } from "./aides";
 import {
   MAX_RESUME_CONTENT_CHARS,
   MAX_RESUME_THINKING_CHARS,
@@ -23,30 +24,27 @@ import {
   shouldAutoResumeContent,
 } from "../../src/loop/reprise-raisonnement";
 
-type Recette = [string, number][] | null;
+type Recipe = [string, number][] | null;
 
-interface Vecteurs {
-  constantes: Record<string, unknown>;
-  bornes: { recette: Recette; sortie: Resume }[];
-  queues: { recette: Recette; natif: boolean; sortie: Resume }[];
-  queues_prose: { recette: Recette; sortie: Resume }[];
+interface Recording {
+  constants: Record<string, unknown>;
+  clips: { recipe: Recipe; output: Summary }[];
+  tails: { recipe: Recipe; native: boolean; output: Summary }[];
+  prose_tails: { recipe: Recipe; output: Summary }[];
   axes: Record<string, unknown[]>;
-  decisions: { limites: Record<string, number>; cas: [number[], unknown, unknown][] }[];
-  prose_longue: { recette: Recette; decision: [boolean, string] }[];
+  decisions: { limits: Record<string, number>; cases: [number[], unknown, unknown][] }[];
+  long_prose: { recipe: Recipe; decision: [boolean, string] }[];
 }
 
-const V = lireVecteurs<Vecteurs>("boucle-raisonnement");
+const V = JSON.parse(
+  readFileSync(new URL("../vecteurs/boucle-raisonnement.json", import.meta.url), "utf-8"),
+) as Recording;
 
-/** Recorded cases retired by index: 150,000 emoji exceed the recorded code-point limits, but count twice in UTF-16 units. */
-const RETIRED_BORNES = new Set([5, 6, 7, 8]);
-const RETIRED_QUEUES = new Set([8, 9]);
-const RETIRED_PROSE_LONGUE = new Set([2, 3, 4]);
-
-function texte(r: Recette): string | null {
+function texte(r: Recipe): string | null {
   return r === null ? null : r.map(([motif, n]) => motif.repeat(n)).join("");
 }
 
-/** Module rechargé avec les plafonds du groupe (les constantes de reprise sont lues au chargement, comme en Python). */
+/** Module rechargé avec les plafonds du groupe (les constantes de reprise sont lues au chargement). */
 async function avecPlafonds(limites: Record<string, number>) {
   vi.resetModules();
   const config = await import("@elpis/config");
@@ -55,8 +53,8 @@ async function avecPlafonds(limites: Record<string, number>) {
 }
 
 describe("constantes", () => {
-  it("mêmes valeurs que _think_resume et les réglages par défaut", async () => {
-    const c = V.constantes;
+  it("the constants and the default settings", async () => {
+    const c = V.constants;
     expect(THINK_PREFILL_OPEN).toBe(c["THINK_PREFILL_OPEN"]);
     expect(RESUME_AFTER_THINK_INSTRUCTION).toBe(c["RESUME_AFTER_THINK_INSTRUCTION"]);
     expect(MAX_RESUME_THINKING_CHARS).toBe(c["MAX_RESUME_THINKING_CHARS"]);
@@ -70,11 +68,11 @@ describe("constantes", () => {
   });
 });
 
-describe("bornes et queues de reprise (vecteurs Python, points de code)", () => {
-  it("clip_resume_thinking : suffixe en points de code, marqueur, astral et combinants", () => {
-    expect(V.bornes.length).toBeGreaterThanOrEqual(12);
-    for (const b of V.bornes.filter((_, i) => !RETIRED_BORNES.has(i)))
-      comparerResume(clipResumeThinking(texte(b.recette)), b.sortie, JSON.stringify(b.recette));
+describe("resume clips and tails (recording, UTF-16 units)", () => {
+  it("clip_resume_thinking: suffix, marker, astral and combining characters", () => {
+    expect(V.clips.length).toBeGreaterThanOrEqual(12);
+    for (const b of V.clips)
+      compareSummary(clipResumeThinking(texte(b.recipe)), b.output, JSON.stringify(b.recipe));
   });
 
   it("astral text: the kept suffix counts UTF-16 units and never starts inside a pair", () => {
@@ -84,39 +82,24 @@ describe("bornes et queues de reprise (vecteurs Python, points de code)", () => 
     expect(clipResumeThinking(decale)).toBe(RESUME_TRUNC_MARKER + decale.slice(2));
   });
 
-  it("build_resume_tail (natif et repli) et build_content_resume_tail", () => {
-    for (const q of V.queues.filter((_, i) => !RETIRED_QUEUES.has(i)))
-      comparerResume(
-        buildResumeTail(texte(q.recette), { native: q.natif }),
-        q.sortie,
-        `${JSON.stringify(q.recette)} natif=${q.natif}`,
+  it("build_resume_tail (native and fallback) and build_content_resume_tail", () => {
+    for (const q of V.tails)
+      compareSummary(
+        buildResumeTail(texte(q.recipe), { native: q.native }),
+        q.output,
+        `${JSON.stringify(q.recipe)} native=${q.native}`,
       );
-    for (const q of V.queues_prose)
-      comparerResume(buildContentResumeTail(texte(q.recette) ?? ""), q.sortie, JSON.stringify(q.recette));
+    for (const q of V.prose_tails)
+      compareSummary(buildContentResumeTail(texte(q.recipe) ?? ""), q.output, JSON.stringify(q.recipe));
   });
 });
 
-/** Décision `[ok, raison]` attendue, ou `{"erreur": "ValueError"}` quand Python lève (un `int()` sur un texte qui n'est pas un entier pour Unicode 15.1). */
-function comparerDecision(f: () => unknown, attendu: unknown, contexte: string): void {
-  if (attendu !== null && typeof attendu === "object" && !Array.isArray(attendu)) {
-    let nom = "aucune";
-    try {
-      f();
-    } catch (e) {
-      nom = (e as Error).name;
-    }
-    expect(nom, contexte).toBe((attendu as { erreur: string }).erreur);
-    return;
-  }
-  expect(f(), contexte).toEqual(attendu);
-}
-
 describe("décisions de reprise sous chaque jeu de plafonds", () => {
   for (const g of V.decisions) {
-    it(`plafonds ${JSON.stringify(g.limites)} : ${g.cas.length} cas`, async () => {
-      const M = await avecPlafonds(g.limites);
+    it(`limits ${JSON.stringify(g.limits)}: ${g.cases.length} cases`, async () => {
+      const M = await avecPlafonds(g.limits);
       const axes = Object.values(V.axes);
-      for (const [idx, pensee, prose] of g.cas) {
+      for (const [idx, thinkingDecision, proseDecision] of g.cases) {
         const [
           finish,
           content,
@@ -140,46 +123,40 @@ describe("décisions de reprise sous chaque jeu de plafonds", () => {
           number | null,
           boolean,
         ];
-        // Retired: a window size written as text (the loop sums two counts).
-        if (typeof windowTokens === "string") continue;
         const contexte = JSON.stringify(idx);
-        comparerDecision(
-          () =>
-            M.shouldAutoResume({
-              finish,
-              content,
-              thinking,
-              hadToolCalls,
-              partial,
-              resumesDone,
-              thinkTokensDone,
-              ctxSize,
-              windowTokens: windowTokens ?? undefined,
-            }),
-          pensee,
+        expect(
+          M.shouldAutoResume({
+            finish,
+            content,
+            thinking,
+            hadToolCalls,
+            partial,
+            resumesDone,
+            thinkTokensDone,
+            ctxSize,
+            windowTokens: windowTokens ?? undefined,
+          }),
           contexte,
-        );
-        comparerDecision(
-          () =>
-            M.shouldAutoResumeContent({
-              finish,
-              content,
-              hadToolCalls,
-              nativeOk,
-              resumesDone,
-              ctxSize,
-              windowTokens: windowTokens ?? undefined,
-            }),
-          prose,
+        ).toEqual(thinkingDecision);
+        expect(
+          M.shouldAutoResumeContent({
+            finish,
+            content,
+            hadToolCalls,
+            nativeOk,
+            resumesDone,
+            ctxSize,
+            windowTokens: windowTokens ?? undefined,
+          }),
           contexte,
-        );
+        ).toEqual(proseDecision);
       }
     });
   }
 
   it("prose de plus de 200 000 unités UTF-16 : refusée", () => {
-    for (const p of V.prose_longue.filter((_, i) => !RETIRED_PROSE_LONGUE.has(i))) {
-      const prose = texte(p.recette) ?? "";
+    for (const p of V.long_prose) {
+      const prose = texte(p.recipe) ?? "";
       expect(shouldAutoResumeContent({ finish: "length", content: prose, nativeOk: true })).toEqual(
         p.decision,
       );

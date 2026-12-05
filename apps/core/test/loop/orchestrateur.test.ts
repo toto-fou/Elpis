@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/loop/orchestrateur.test.ts — point d'étape budget (vecteurs Python, fenêtre de fin réduite), rappel des tâches ouvertes, appels uniques (titre, erreur sans levée). */
+/** apps/core/test/loop/orchestrateur.test.ts — point d'étape budget (enregistrement, fenêtre de fin réduite), rappel des tâches ouvertes, appels uniques (titre, erreur sans levée). */
 import "../moteur-environnement";
+
+import { readFileSync } from "node:fs";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Dict } from "@elpis/common";
@@ -25,8 +27,6 @@ import { installerFileLlm, installerTodos } from "../../src/loop/ports";
 import type { PortFileLlm } from "../../src/loop/ports";
 import { ConnectError } from "../../src/llm/client-http";
 import { LLMFailure } from "../../src/llm/reprises";
-import { lireVecteurs } from "../vecteurs-moteur";
-import { sortieFenetreReduite } from "./ecart-budget";
 import type { OptionsFlux } from "../../src/loop/flux-llm";
 
 const etat = vi.hoisted(() => ({ reponse: null as unknown, recus: [] as unknown[], pensee: "" }));
@@ -40,18 +40,19 @@ vi.mock("../../src/loop/flux-llm", async (orig) => ({
   },
 }));
 
-const V = lireVecteurs<{
-  cas: {
+const V = JSON.parse(
+  readFileSync(new URL("../vecteurs/boucle-orchestrateur.json", import.meta.url), "utf-8"),
+) as {
+  cases: {
     k: number;
     n: number;
     wall_left_s: number | null;
     hard_left: number | null;
     ctx_left: number | null;
     ctx_size: number | null;
-    sandbox_limits: string | null;
-    sortie: string | null;
+    line: string | null;
   }[];
-}>("boucle-orchestrateur");
+};
 
 afterEach(() => {
   installerTodos(null);
@@ -62,12 +63,9 @@ afterEach(() => {
 });
 
 describe("orchestrateur", () => {
-  it("point d'étape <harness_status> identique au Python, fenêtre de fin réduite sous 20 itérations (écart déclaré)", () => {
-    let adaptes = 0;
-    // the Python-only "Sandbox limits" suffix is not produced here: those vectors are skipped
-    for (const c of V.cas.filter((x) => !x.sortie?.includes("Sandbox limits:"))) {
-      const attendu = sortieFenetreReduite(c.k, c.n, c.sortie);
-      if (attendu !== c.sortie) adaptes++;
+  it("<harness_status> step line, reduced end window under 20 iterations", () => {
+    expect(V.cases.length).toBeGreaterThan(500);
+    for (const c of V.cases)
       expect(
         harnessStatusLine(c.k, c.n, {
           wallLeftS: c.wall_left_s,
@@ -76,9 +74,7 @@ describe("orchestrateur", () => {
           ctxSize: c.ctx_size,
         }),
         JSON.stringify(c),
-      ).toBe(attendu);
-    }
-    expect(adaptes).toBeGreaterThan(0);
+      ).toBe(c.line);
   });
 
   it("SA-25 : « Wrap up » jamais avant le dernier quart d'un petit budget ; 20 et 100 inchangés", () => {

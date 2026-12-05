@@ -9,16 +9,6 @@
       "count": 1
     }
   },
-  "apps/core/src/charts/moteur/readers.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/core/src/context/elagage.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/core/src/familles/bureau.ts": {
     "elpis/no-python-shim": {
       "count": 19
@@ -42,17 +32,7 @@
       "count": 1
     }
   },
-  "apps/core/src/memory/magasin.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/core/src/memory/outil.ts": {
-    "elpis/no-python-shim": {
-      "count": 3
-    }
-  },
-  "apps/core/src/memory/sessions.ts": {
     "elpis/no-python-shim": {
       "count": 1
     }
@@ -85,11 +65,6 @@
   "apps/core/src/tools/mcp/routes-oauth.ts": {
     "elpis/no-python-shim": {
       "count": 11
-    }
-  },
-  "apps/core/src/tools/todo/normalisation.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
     }
   },
   "apps/core/test/bureau/lan.test.ts": {
@@ -139,7 +114,7 @@
   },
   "apps/core/test/python.test.ts": {
     "elpis/no-python-shim": {
-      "count": 11
+      "count": 10
     }
   },
   "apps/core/test/reponses-py.test.ts": {
@@ -208,16 +183,6 @@
   "apps/toolhost/src/mcp/desktop.ts": {
     "elpis/no-python-shim": {
       "count": 4
-    }
-  },
-  "apps/toolhost/src/mcp/fs/code/autres.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
-  "apps/toolhost/src/socle.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
     }
   },
   "apps/toolhost/test/browser-bac-e2e.test.ts": {
@@ -372,7 +337,7 @@
   },
   "packages/common/test/annulation.test.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 3
     }
   },
   "packages/common/test/barres.test.ts": {
@@ -412,7 +377,7 @@
   },
   "packages/common/test/python-texte.test.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 3
     }
   },
   "packages/common/test/python.test.ts": {
@@ -425,14 +390,9 @@
       "count": 1
     }
   },
-  "packages/config/src/brut.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "packages/config/src/index.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 3
     }
   },
   "packages/contracts/src/index.ts": {
@@ -755,19 +715,9 @@
       "count": 5
     }
   },
-  "packages/mcp-tools/src/boite.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "packages/mcp-tools/src/index.ts": {
     "elpis/no-python-shim": {
       "count": 10
-    }
-  },
-  "packages/mcp-tools/src/serveur.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
     }
   },
   "packages/mcp-tools/test/aides.ts": {
@@ -815,29 +765,14 @@
       "count": 13
     }
   },
-  "packages/security/src/audit.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "packages/security/src/index.ts": {
     "elpis/no-python-shim": {
       "count": 11
     }
   },
-  "packages/skills/src/frontmatter.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "packages/skills/src/index.ts": {
     "elpis/no-python-shim": {
       "count": 6
-    }
-  },
-  "services/browser/src/routes/page.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
     }
   },
   "services/browser/test/actions_elements.integration.test.ts": {
@@ -848,11 +783,6 @@
   "services/browser/test/aides/service.ts": {
     "elpis/no-silent-failure": {
       "count": 3
-    }
-  },
-  "services/browser/test/result_util.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
     }
   },
   "services/browser/test/securite-valeurs-mot-de-passe.integration.test.ts": {

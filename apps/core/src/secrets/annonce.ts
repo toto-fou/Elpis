@@ -69,7 +69,7 @@ export function blocSecrets(secrets: readonly Secret[]): string {
   return tete + corps + pied;
 }
 
-/** Selection announced by a stored suffix: block at the head, or right after a `<rag_context>` block (suffixes stored by versions with document collections); `null` otherwise. */
+/** Selection announced by a stored suffix: block at the head, or right after a leading `<rag_context>` block (suffixes stored before the RAG removal: drop that branch once no install keeps one); `null` otherwise. */
 function selectionDuSuffixe(texte: string): string | null {
   let t = texte;
   if (t.startsWith("<rag_context")) {

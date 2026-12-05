@@ -159,6 +159,7 @@ export const MASQUE_SECRET = "********";
 export const CHEMINS_GERES_INSTALLATION: readonly (readonly string[])[] = [
   "app.session_secret",
   "app.encryption_key",
+  // Keys of the removed RAG, still refused to the console: drop these two once no config.json keeps a `rag` section.
   "rag.service_token",
   "rag.qdrant_api_key",
   "agent_memory.qdrant_api_key",

@@ -42,6 +42,7 @@ export const schemaCorpsCompressionConfig = z
 /** Secrets de `config.json` jamais rendus par la console (masqués au serveur, « clé modifiée » à l'écran) ; `mcp.local_client_tokens` est un objet dont les clés sont les jetons. */
 export const CHEMINS_SECRETS_CONFIG = [
   "llama.api_key",
+  // `rag` sections left in config.json by the removed RAG stay masked: drop these four once no install keeps one.
   "rag.embed.api_key",
   "rag.ocr.api_key",
   "rag.service_token",

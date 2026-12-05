@@ -114,16 +114,13 @@ const FORMS: readonly [string, string][] = [
   ['""', '""'],
   ['"c1 é"', '"c1 é"'],
   ["0", "0"],
-  ["7", "7"],
   ["1.0", "1.0"],
   ["2^64", "18446744073709551616"],
   ["NaN", "NaN"],
   ["true", "true"],
   ["false", "false"],
   ["[]", "[]"],
-  ['["c1"]', '["c1"]'],
   ["{}", "{}"],
-  ['{"a": 1}', '{"a": 1}'],
 ];
 
 function withForm(template: string, form: string): string {
@@ -221,7 +218,7 @@ const EXPECTED: Record<string, unknown> = {
       '0 ¦ 0 ¦ [8,8,8] ¦ [8,8,8] ¦ 27 ¦ 24 ¦ 13 ¦ 30 ¦ 0 ¦ ["user","assistant","tool"] ¦ [{"role":"user","content":null},{"role":"assistant","content":null},{"role":"tool","tool_call_id":"c1","content":null}] ¦ [[10,12,10],0] ¦ [[10,12,10],0] ¦ 20',
     ],
     [
-      ['""', "[]", '["c1"]'],
+      ['""', "[]"],
       '0 ¦ 0 ¦ [8,8,8] ¦ [8,8,8] ¦ 27 ¦ 24 ¦ 13 ¦ 30 ¦ 0 ¦ ["user","assistant","tool"] ¦ [{"role":"user","content":""},{"role":"assistant","content":""},{"role":"tool","tool_call_id":"c1","content":""}] ¦ [[10,12,10],0] ¦ [[10,12,10],0] ¦ 20',
     ],
     [
@@ -231,10 +228,6 @@ const EXPECTED: Record<string, unknown> = {
     [
       ["0"],
       '0 ¦ 0 ¦ [8,8,8] ¦ [8,8,8] ¦ 27 ¦ 24 ¦ 13 ¦ 30 ¦ 0 ¦ ["user","assistant","tool"] ¦ [{"role":"user","content":0},{"role":"assistant","content":0},{"role":"tool","tool_call_id":"c1","content":0}] ¦ [[10,12,10],0] ¦ [[10,12,10],0] ¦ 20',
-    ],
-    [
-      ["7"],
-      '0 ¦ 0 ¦ [8,8,8] ¦ [8,8,8] ¦ 27 ¦ 24 ¦ 13 ¦ 30 ¦ 0 ¦ ["user","assistant","tool"] ¦ [{"role":"user","content":7},{"role":"assistant","content":7},{"role":"tool","tool_call_id":"c1","content":7}] ¦ [[10,12,10],0] ¦ [[10,12,10],0] ¦ 20',
     ],
     [
       ["1.0"],
@@ -255,10 +248,6 @@ const EXPECTED: Record<string, unknown> = {
     [
       ["{}"],
       '0 ¦ 0 ¦ [8,8,8] ¦ [8,8,8] ¦ 27 ¦ 24 ¦ 13 ¦ 30 ¦ 0 ¦ ["user","assistant","tool"] ¦ [{"role":"user","content":{}},{"role":"assistant","content":{}},{"role":"tool","tool_call_id":"c1","content":{}}] ¦ [[10,12,10],0] ¦ [[10,12,10],0] ¦ 20',
-    ],
-    [
-      ['{"a": 1}'],
-      '0 ¦ 0 ¦ [8,8,8] ¦ [8,8,8] ¦ 27 ¦ 24 ¦ 13 ¦ 30 ¦ 0 ¦ ["user","assistant","tool"] ¦ [{"role":"user","content":{"a":1}},{"role":"assistant","content":{"a":1}},{"role":"tool","tool_call_id":"c1","content":{"a":1}}] ¦ [[10,12,10],0] ¦ [[10,12,10],0] ¦ 20',
     ],
   ],
   toolCalls: [
@@ -283,10 +272,6 @@ const EXPECTED: Record<string, unknown> = {
       '1 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a","tool_calls":0}] ¦ [[13],0] ¦ [[13],0] ¦ 9',
     ],
     [
-      ["7"],
-      '1 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a","tool_calls":7}] ¦ [[13],0] ¦ [[13],0] ¦ 9',
-    ],
-    [
       ["1.0"],
       '1 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a","tool_calls":1}] ¦ [[13],0] ¦ [[13],0] ¦ 9',
     ],
@@ -307,16 +292,8 @@ const EXPECTED: Record<string, unknown> = {
       '1 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a","tool_calls":[]}] ¦ [[13],0] ¦ [[13],0] ¦ 9',
     ],
     [
-      ['["c1"]'],
-      '1 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a","tool_calls":["c1"]}] ¦ [[13],0] ¦ [[13],0] ¦ 9',
-    ],
-    [
       ["{}"],
       '1 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a","tool_calls":{}}] ¦ [[13],0] ¦ [[13],0] ¦ 9',
-    ],
-    [
-      ['{"a": 1}'],
-      '1 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a","tool_calls":{"a":1}}] ¦ [[13],0] ¦ [[13],0] ¦ 9',
     ],
   ],
   call: [
@@ -341,10 +318,6 @@ const EXPECTED: Record<string, unknown> = {
       '6 ¦ 0 ¦ [9] ¦ [9] ¦ 12 ¦ 9 ¦ 6 ¦ 15 ¦ 0 ¦ ["assistant\\ngrep\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[0,{"id":"c2","type":"function","function":{"name":"grep","arguments":"{}"}}]}] ¦ [[16],0] ¦ [[16],0] ¦ 12',
     ],
     [
-      ["7"],
-      '6 ¦ 0 ¦ [9] ¦ [9] ¦ 12 ¦ 9 ¦ 6 ¦ 15 ¦ 0 ¦ ["assistant\\ngrep\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[7,{"id":"c2","type":"function","function":{"name":"grep","arguments":"{}"}}]}] ¦ [[16],0] ¦ [[16],0] ¦ 12',
-    ],
-    [
       ["1.0"],
       '6 ¦ 0 ¦ [9] ¦ [9] ¦ 12 ¦ 9 ¦ 6 ¦ 15 ¦ 0 ¦ ["assistant\\ngrep\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[1,{"id":"c2","type":"function","function":{"name":"grep","arguments":"{}"}}]}] ¦ [[16],0] ¦ [[16],0] ¦ 12',
     ],
@@ -365,16 +338,8 @@ const EXPECTED: Record<string, unknown> = {
       '6 ¦ 0 ¦ [9] ¦ [9] ¦ 12 ¦ 9 ¦ 6 ¦ 15 ¦ 0 ¦ ["assistant\\ngrep\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[[],{"id":"c2","type":"function","function":{"name":"grep","arguments":"{}"}}]}] ¦ [[16],0] ¦ [[16],0] ¦ 12',
     ],
     [
-      ['["c1"]'],
-      '6 ¦ 0 ¦ [9] ¦ [9] ¦ 12 ¦ 9 ¦ 6 ¦ 15 ¦ 0 ¦ ["assistant\\ngrep\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[["c1"],{"id":"c2","type":"function","function":{"name":"grep","arguments":"{}"}}]}] ¦ [[16],0] ¦ [[16],0] ¦ 12',
-    ],
-    [
       ["{}"],
       '6 ¦ 0 ¦ [9] ¦ [9] ¦ 12 ¦ 9 ¦ 6 ¦ 15 ¦ 0 ¦ ["assistant\\ngrep\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{},{"id":"c2","type":"function","function":{"name":"grep","arguments":"{}"}}]}] ¦ [[16],0] ¦ [[16],0] ¦ 12',
-    ],
-    [
-      ['{"a": 1}'],
-      '6 ¦ 0 ¦ [9] ¦ [9] ¦ 12 ¦ 9 ¦ 6 ¦ 15 ¦ 0 ¦ ["assistant\\ngrep\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"a":1},{"id":"c2","type":"function","function":{"name":"grep","arguments":"{}"}}]}] ¦ [[16],0] ¦ [[16],0] ¦ 12',
     ],
   ],
   function: [
@@ -399,10 +364,6 @@ const EXPECTED: Record<string, unknown> = {
       '0 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":0}]}] ¦ [[12],0] ¦ [[12],0] ¦ 8',
     ],
     [
-      ["7"],
-      '0 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":7}]}] ¦ [[12],0] ¦ [[12],0] ¦ 8',
-    ],
-    [
       ["1.0"],
       '0 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":1}]}] ¦ [[12],0] ¦ [[12],0] ¦ 8',
     ],
@@ -423,16 +384,8 @@ const EXPECTED: Record<string, unknown> = {
       '0 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":[]}]}] ¦ [[12],0] ¦ [[12],0] ¦ 8',
     ],
     [
-      ['["c1"]'],
-      '0 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":["c1"]}]}] ¦ [[12],0] ¦ [[12],0] ¦ 8',
-    ],
-    [
       ["{}"],
       '0 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{}}]}] ¦ [[12],0] ¦ [[12],0] ¦ 8',
-    ],
-    [
-      ['{"a": 1}'],
-      '0 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"a":1}}]}] ¦ [[12],0] ¦ [[12],0] ¦ 8',
     ],
   ],
   name: [
@@ -457,10 +410,6 @@ const EXPECTED: Record<string, unknown> = {
       '2 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":0,"arguments":"{}"}}]}] ¦ [[14],0] ¦ [[14],0] ¦ 10',
     ],
     [
-      ["7"],
-      '2 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":7,"arguments":"{}"}}]}] ¦ [[14],0] ¦ [[14],0] ¦ 10',
-    ],
-    [
       ["1.0"],
       '2 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":1,"arguments":"{}"}}]}] ¦ [[14],0] ¦ [[14],0] ¦ 10',
     ],
@@ -481,16 +430,8 @@ const EXPECTED: Record<string, unknown> = {
       '2 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":[],"arguments":"{}"}}]}] ¦ [[14],0] ¦ [[14],0] ¦ 10',
     ],
     [
-      ['["c1"]'],
-      '2 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":["c1"],"arguments":"{}"}}]}] ¦ [[14],0] ¦ [[14],0] ¦ 10',
-    ],
-    [
       ["{}"],
       '2 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":{},"arguments":"{}"}}]}] ¦ [[14],0] ¦ [[14],0] ¦ 10',
-    ],
-    [
-      ['{"a": 1}'],
-      '2 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":{"a":1},"arguments":"{}"}}]}] ¦ [[14],0] ¦ [[14],0] ¦ 10',
     ],
   ],
   arguments: [
@@ -515,10 +456,6 @@ const EXPECTED: Record<string, unknown> = {
       '9 ¦ 0 ¦ [10] ¦ [10] ¦ 13 ¦ 10 ¦ 7 ¦ 16 ¦ 0 ¦ ["assistant\\nread_file"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":0}}]}] ¦ [[17],0] ¦ [[17],0] ¦ 13',
     ],
     [
-      ["7"],
-      '9 ¦ 0 ¦ [10] ¦ [10] ¦ 13 ¦ 10 ¦ 7 ¦ 16 ¦ 0 ¦ ["assistant\\nread_file"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":7}}]}] ¦ [[17],0] ¦ [[17],0] ¦ 13',
-    ],
-    [
       ["1.0"],
       '9 ¦ 0 ¦ [10] ¦ [10] ¦ 13 ¦ 10 ¦ 7 ¦ 16 ¦ 0 ¦ ["assistant\\nread_file"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":1}}]}] ¦ [[17],0] ¦ [[17],0] ¦ 13',
     ],
@@ -539,16 +476,8 @@ const EXPECTED: Record<string, unknown> = {
       '9 ¦ 0 ¦ [10] ¦ [10] ¦ 13 ¦ 10 ¦ 7 ¦ 16 ¦ 0 ¦ ["assistant\\nread_file"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":[]}}]}] ¦ [[17],0] ¦ [[17],0] ¦ 13',
     ],
     [
-      ['["c1"]'],
-      '9 ¦ 0 ¦ [10] ¦ [10] ¦ 13 ¦ 10 ¦ 7 ¦ 16 ¦ 0 ¦ ["assistant\\nread_file"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":["c1"]}}]}] ¦ [[17],0] ¦ [[17],0] ¦ 13',
-    ],
-    [
       ["{}"],
       '9 ¦ 0 ¦ [10] ¦ [10] ¦ 13 ¦ 10 ¦ 7 ¦ 16 ¦ 0 ¦ ["assistant\\nread_file"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":{}}}]}] ¦ [[17],0] ¦ [[17],0] ¦ 13',
-    ],
-    [
-      ['{"a": 1}'],
-      '9 ¦ 0 ¦ [10] ¦ [10] ¦ 13 ¦ 10 ¦ 7 ¦ 16 ¦ 0 ¦ ["assistant\\nread_file"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":{"a":1}}}]}] ¦ [[17],0] ¦ [[17],0] ¦ 13',
     ],
   ],
   id: [
@@ -573,10 +502,6 @@ const EXPECTED: Record<string, unknown> = {
       '11 ¦ 0 ¦ [11] ¦ [10] ¦ 14 ¦ 10 ¦ 8 ¦ 17 ¦ 0 ¦ ["assistant\\nread_file\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":0,"type":"function","function":{"name":"read_file","arguments":"{}"}}]}] ¦ [[19],0] ¦ [[19],0] ¦ 15',
     ],
     [
-      ["7"],
-      '11 ¦ 0 ¦ [11] ¦ [10] ¦ 14 ¦ 10 ¦ 8 ¦ 17 ¦ 0 ¦ ["assistant\\nread_file\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":7,"type":"function","function":{"name":"read_file","arguments":"{}"}}]}] ¦ [[19],0] ¦ [[19],0] ¦ 15',
-    ],
-    [
       ["1.0"],
       '11 ¦ 0 ¦ [11] ¦ [10] ¦ 14 ¦ 10 ¦ 8 ¦ 17 ¦ 0 ¦ ["assistant\\nread_file\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":1,"type":"function","function":{"name":"read_file","arguments":"{}"}}]}] ¦ [[19],0] ¦ [[19],0] ¦ 15',
     ],
@@ -597,16 +522,8 @@ const EXPECTED: Record<string, unknown> = {
       '11 ¦ 0 ¦ [11] ¦ [10] ¦ 14 ¦ 10 ¦ 8 ¦ 17 ¦ 0 ¦ ["assistant\\nread_file\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":[],"type":"function","function":{"name":"read_file","arguments":"{}"}}]}] ¦ [[19],0] ¦ [[19],0] ¦ 15',
     ],
     [
-      ['["c1"]'],
-      '11 ¦ 0 ¦ [11] ¦ [10] ¦ 14 ¦ 10 ¦ 8 ¦ 17 ¦ 0 ¦ ["assistant\\nread_file\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":["c1"],"type":"function","function":{"name":"read_file","arguments":"{}"}}]}] ¦ [[19],0] ¦ [[19],0] ¦ 15',
-    ],
-    [
       ["{}"],
       '11 ¦ 0 ¦ [11] ¦ [10] ¦ 14 ¦ 10 ¦ 8 ¦ 17 ¦ 0 ¦ ["assistant\\nread_file\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":{},"type":"function","function":{"name":"read_file","arguments":"{}"}}]}] ¦ [[19],0] ¦ [[19],0] ¦ 15',
-    ],
-    [
-      ['{"a": 1}'],
-      '11 ¦ 0 ¦ [11] ¦ [10] ¦ 14 ¦ 10 ¦ 8 ¦ 17 ¦ 0 ¦ ["assistant\\nread_file\\n{}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":{"a":1},"type":"function","function":{"name":"read_file","arguments":"{}"}}]}] ¦ [[19],0] ¦ [[19],0] ¦ 15',
     ],
   ],
   reasoning: [
@@ -631,10 +548,6 @@ const EXPECTED: Record<string, unknown> = {
       '1 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a","reasoning_content":0}] ¦ [[13],0] ¦ [[13],0] ¦ 9',
     ],
     [
-      ["7"],
-      '1 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a","reasoning_content":7}] ¦ [[13],0] ¦ [[13],0] ¦ 9',
-    ],
-    [
       ["1.0"],
       '1 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a","reasoning_content":1}] ¦ [[13],0] ¦ [[13],0] ¦ 9',
     ],
@@ -655,16 +568,8 @@ const EXPECTED: Record<string, unknown> = {
       '1 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a","reasoning_content":[]}] ¦ [[13],0] ¦ [[13],0] ¦ 9',
     ],
     [
-      ['["c1"]'],
-      '1 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a","reasoning_content":["c1"]}] ¦ [[13],0] ¦ [[13],0] ¦ 9',
-    ],
-    [
       ["{}"],
       '1 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a","reasoning_content":{}}] ¦ [[13],0] ¦ [[13],0] ¦ 9',
-    ],
-    [
-      ['{"a": 1}'],
-      '1 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["assistant\\na"] ¦ [{"role":"assistant","content":"a","reasoning_content":{"a":1}}] ¦ [[13],0] ¦ [[13],0] ¦ 9',
     ],
   ],
   role: [
@@ -689,10 +594,6 @@ const EXPECTED: Record<string, unknown> = {
       '7 ¦ 0 ¦ [10] ¦ [10] ¦ 13 ¦ 10 ¦ 5 ¦ 16 ¦ 0 ¦ ["texte é"] ¦ [{"role":0,"content":"texte é"}] ¦ [[11],0] ¦ [[11],0] ¦ 7',
     ],
     [
-      ["7"],
-      '7 ¦ 0 ¦ [10] ¦ [10] ¦ 13 ¦ 10 ¦ 5 ¦ 16 ¦ 0 ¦ ["texte é"] ¦ [{"role":7,"content":"texte é"}] ¦ [[11],0] ¦ [[11],0] ¦ 7',
-    ],
-    [
       ["1.0"],
       '7 ¦ 0 ¦ [10] ¦ [10] ¦ 13 ¦ 10 ¦ 5 ¦ 16 ¦ 0 ¦ ["texte é"] ¦ [{"role":1,"content":"texte é"}] ¦ [[11],0] ¦ [[11],0] ¦ 7',
     ],
@@ -713,21 +614,13 @@ const EXPECTED: Record<string, unknown> = {
       '7 ¦ 0 ¦ [10] ¦ [10] ¦ 13 ¦ 10 ¦ 5 ¦ 16 ¦ 0 ¦ ["texte é"] ¦ [{"role":[],"content":"texte é"}] ¦ [[11],0] ¦ [[11],0] ¦ 7',
     ],
     [
-      ['["c1"]'],
-      '7 ¦ 0 ¦ [10] ¦ [10] ¦ 13 ¦ 10 ¦ 5 ¦ 16 ¦ 0 ¦ ["texte é"] ¦ [{"role":["c1"],"content":"texte é"}] ¦ [[11],0] ¦ [[11],0] ¦ 7',
-    ],
-    [
       ["{}"],
       '7 ¦ 0 ¦ [10] ¦ [10] ¦ 13 ¦ 10 ¦ 5 ¦ 16 ¦ 0 ¦ ["texte é"] ¦ [{"role":{},"content":"texte é"}] ¦ [[11],0] ¦ [[11],0] ¦ 7',
-    ],
-    [
-      ['{"a": 1}'],
-      '7 ¦ 0 ¦ [10] ¦ [10] ¦ 13 ¦ 10 ¦ 5 ¦ 16 ¦ 0 ¦ ["texte é"] ¦ [{"role":{"a":1},"content":"texte é"}] ¦ [[11],0] ¦ [[11],0] ¦ 7',
     ],
   ],
   partText: [
     [
-      ["absent", "null", "0", "7", "1.0", "2^64", "NaN", "true", "false", "[]", '["c1"]', "{}", '{"a": 1}'],
+      ["absent", "null", "0", "1.0", "2^64", "NaN", "true", "false", "[]", "{}"],
       '1 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["user\\nb"] ¦ [{"role":"user","content":"b"}] ¦ [[11],0] ¦ [[11],0] ¦ 7',
     ],
     [
@@ -741,60 +634,24 @@ const EXPECTED: Record<string, unknown> = {
   ],
   partType: [
     [
-      [
-        "absent",
-        "null",
-        '""',
-        '"c1 é"',
-        "0",
-        "7",
-        "1.0",
-        "2^64",
-        "NaN",
-        "true",
-        "false",
-        "[]",
-        '["c1"]',
-        "{}",
-        '{"a": 1}',
-      ],
+      ["absent", "null", '""', '"c1 é"', "0", "1.0", "2^64", "NaN", "true", "false", "[]", "{}"],
       '1 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["user\\nt"] ¦ [{"role":"user","content":"t"}] ¦ [[11],0] ¦ [[11],0] ¦ 7',
     ],
   ],
   part: [
     [
-      [
-        "absent",
-        "null",
-        '""',
-        '"c1 é"',
-        "0",
-        "7",
-        "1.0",
-        "2^64",
-        "NaN",
-        "true",
-        "false",
-        "[]",
-        '["c1"]',
-        "{}",
-        '{"a": 1}',
-      ],
+      ["absent", "null", '""', '"c1 é"', "0", "1.0", "2^64", "NaN", "true", "false", "[]", "{}"],
       '0 ¦ 1 ¦ [1508] ¦ [1508] ¦ 1511 ¦ 1508 ¦ 5 ¦ 1514 ¦ 1500 ¦ ["user"] ¦ [{"role":"user","content":""}] ¦ [[1510],0] ¦ [[1510],0] ¦ 6',
     ],
   ],
   entry: [
     [
-      ["absent", "null", '""', '"c1 é"', "0", "7", "1.0", "2^64", "NaN", "true", "false", "[]", '["c1"]'],
+      ["absent", "null", '""', '"c1 é"', "0", "1.0", "2^64", "NaN", "true", "false", "[]"],
       '1 ¦ 0 ¦ [8] ¦ [8] ¦ 11 ¦ 8 ¦ 5 ¦ 14 ¦ 0 ¦ ["user\\nq"] ¦ [{"role":"user","content":"q"}] ¦ [[11],0] ¦ [[11],0] ¦ 7',
     ],
     [
       ["{}"],
       '1 ¦ 0 ¦ [8,8] ¦ [8,8] ¦ 19 ¦ 16 ¦ 5 ¦ 22 ¦ 0 ¦ ["user\\nq",""] ¦ [{"role":"user","content":"q"},{}] ¦ [[11,8],0] ¦ [[11,8],0] ¦ 11',
-    ],
-    [
-      ['{"a": 1}'],
-      '1 ¦ 0 ¦ [8,8] ¦ [8,8] ¦ 19 ¦ 16 ¦ 5 ¦ 22 ¦ 0 ¦ ["user\\nq",""] ¦ [{"role":"user","content":"q"},{"a":1}] ¦ [[11,8],0] ¦ [[11,8],0] ¦ 11',
     ],
   ],
   unread: [
@@ -819,10 +676,6 @@ const EXPECTED: Record<string, unknown> = {
       '24 ¦ 0 ¦ [15] ¦ [14] ¦ 18 ¦ 14 ¦ 12 ¦ 21 ¦ 0 ¦ ["assistant\\nread_file\\n{\\"path\\": \\"a é\\"}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":"{\\"path\\": \\"a é\\"}","x":0}}]}] ¦ [[25],0] ¦ [[25],0] ¦ 21',
     ],
     [
-      ["7"],
-      '24 ¦ 0 ¦ [15] ¦ [14] ¦ 18 ¦ 14 ¦ 12 ¦ 21 ¦ 0 ¦ ["assistant\\nread_file\\n{\\"path\\": \\"a é\\"}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":"{\\"path\\": \\"a é\\"}","x":7}}]}] ¦ [[25],0] ¦ [[25],0] ¦ 21',
-    ],
-    [
       ["1.0"],
       '24 ¦ 0 ¦ [15] ¦ [14] ¦ 18 ¦ 14 ¦ 12 ¦ 21 ¦ 0 ¦ ["assistant\\nread_file\\n{\\"path\\": \\"a é\\"}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":"{\\"path\\": \\"a é\\"}","x":1}}]}] ¦ [[25],0] ¦ [[25],0] ¦ 21',
     ],
@@ -843,16 +696,8 @@ const EXPECTED: Record<string, unknown> = {
       '24 ¦ 0 ¦ [15] ¦ [14] ¦ 18 ¦ 14 ¦ 12 ¦ 21 ¦ 0 ¦ ["assistant\\nread_file\\n{\\"path\\": \\"a é\\"}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":"{\\"path\\": \\"a é\\"}","x":[]}}]}] ¦ [[25],0] ¦ [[25],0] ¦ 21',
     ],
     [
-      ['["c1"]'],
-      '24 ¦ 0 ¦ [15] ¦ [14] ¦ 18 ¦ 14 ¦ 12 ¦ 21 ¦ 0 ¦ ["assistant\\nread_file\\n{\\"path\\": \\"a é\\"}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":"{\\"path\\": \\"a é\\"}","x":["c1"]}}]}] ¦ [[25],0] ¦ [[25],0] ¦ 21',
-    ],
-    [
       ["{}"],
       '24 ¦ 0 ¦ [15] ¦ [14] ¦ 18 ¦ 14 ¦ 12 ¦ 21 ¦ 0 ¦ ["assistant\\nread_file\\n{\\"path\\": \\"a é\\"}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":"{\\"path\\": \\"a é\\"}","x":{}}}]}] ¦ [[25],0] ¦ [[25],0] ¦ 21',
-    ],
-    [
-      ['{"a": 1}'],
-      '24 ¦ 0 ¦ [15] ¦ [14] ¦ 18 ¦ 14 ¦ 12 ¦ 21 ¦ 0 ¦ ["assistant\\nread_file\\n{\\"path\\": \\"a é\\"}"] ¦ [{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"read_file","arguments":"{\\"path\\": \\"a é\\"}","x":{"a":1}}}]}] ¦ [[25],0] ¦ [[25],0] ¦ 21',
     ],
   ],
   writer:

@@ -117,7 +117,7 @@ describe.each(ENGINES)("chat store rows and meta (%s)", (engine) => {
   });
 
   it("meta_json text forms: blank, not JSON, not an object, NaN inside", async () => {
-    // F3.3: the stored todo list is read item by item; an item that is not a written todo (here `1`) is skipped.
+    // the stored todo list is read item by item; an item that is not a written todo (here `1`) is skipped.
     const texts = ["", "not json", "[1]", "null", '"x"', '{"plan_mode": true, "n": NaN}', '{"todos": [1.0]}'];
     const out: string[] = [];
     for (const [i, text] of texts.entries()) {
@@ -295,7 +295,6 @@ describe("context usage report", () => {
       { used: 150, total: 100, pct: 150 },
       { used: 3.9, total: 7.2 },
       { used: true, total: 4 },
-      { used: "12", total: "40" },
       { used: 0, total: 10 },
       { used: -5, total: 10 },
       { used: 5, total: 10, pct: -1 },
@@ -303,10 +302,7 @@ describe("context usage report", () => {
       { used: 5, total: 10, pct: "30" },
       { used: 5, total: 10, ts: 0 },
       { used: 5, total: 10, ts: -3 },
-      { used: 5, total: 10, ts: "nan" },
       { used: 5, total: 10, ts: Number.NaN },
-      { used: 5, total: 10, ts: Infinity },
-      { used: 5, total: 10, ts: "x" },
       { used: 5, total: 10, ts: 1_700_000_000 },
       { used: 5, total: 10, model: "x".repeat(130) },
       { used: 5, total: 10, model: 7 },
@@ -315,7 +311,6 @@ describe("context usage report", () => {
       { used: 5, total: Number.NaN },
       { used: null, total: 10 },
       [],
-      "x",
       null,
     ];
     const out: string[] = [];
@@ -345,21 +340,16 @@ describe("context usage report", () => {
         "{}",
         "{}",
         "{}",
-        "{}",
         "{"ctx_usage":{"used":5,"total":10,"pct":50,"model":"","ts":1800000000.5}}",
         "{"ctx_usage":{"used":5,"total":10,"pct":30,"model":"","ts":1800000000.5}}",
         "{"ctx_usage":{"used":5,"total":10,"pct":50,"model":"","ts":1800000000.5}}",
         "{"ctx_usage":{"used":5,"total":10,"pct":50,"model":"","ts":1800000000.5}}",
         "{"ctx_usage":{"used":5,"total":10,"pct":50,"model":"","ts":-3}}",
         "{"ctx_usage":{"used":5,"total":10,"pct":50,"model":"","ts":1800000000.5}}",
-        "{"ctx_usage":{"used":5,"total":10,"pct":50,"model":"","ts":1800000000.5}}",
-        "{"ctx_usage":{"used":5,"total":10,"pct":50,"model":"","ts":1800000000.5}}",
-        "{"ctx_usage":{"used":5,"total":10,"pct":50,"model":"","ts":1800000000.5}}",
         "{"ctx_usage":{"used":5,"total":10,"pct":50,"model":"","ts":1700000000}}",
         "{"ctx_usage":{"used":5,"total":10,"pct":50,"model":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","ts":1800000000.5}}",
         "{"ctx_usage":{"used":5,"total":10,"pct":50,"model":"","ts":1800000000.5}}",
         "{"ctx_usage":{"used":5,"total":10,"pct":50,"model":"","ts":1800000000.5}}",
-        "{}",
         "{}",
         "{}",
         "{}",

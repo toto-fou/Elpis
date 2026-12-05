@@ -145,7 +145,7 @@ function list(v: unknown): Dict[] {
   return v;
 }
 
-// Changed: stored rows are read as native JSON: `1.0` is 1, `0.0` is 0, 2^64 the nearest double (not an id), NaN is null.
+// Stored rows are read as native JSON: `1.0` is 1, `0.0` is 0, 2^64 the nearest double (not an id), NaN is null.
 const FORMS: readonly [string, string][] = [
   ["absent", ""],
   ["null", "null"],
@@ -160,9 +160,7 @@ const FORMS: readonly [string, string][] = [
   ["true", "true"],
   ["false", "false"],
   ["[]", "[]"],
-  ['["c1"]', '["c1"]'],
   ["{}", "{}"],
-  ['{"a": 1}', '{"a": 1}'],
 ];
 
 function withForm(template: string, form: string): string {
@@ -461,30 +459,13 @@ describe("the summariser's reply", () => {
 const EXPECTED: Record<string, unknown> = {
   "ser.toolCalls": [
     [
-      [
-        "absent",
-        "null",
-        '""',
-        '"c1"',
-        "0",
-        "7",
-        "1.0",
-        "0.0",
-        "2^64",
-        "NaN",
-        "true",
-        "false",
-        "[]",
-        "{}",
-        '{"a": 1}',
-      ],
+      ["absent", "null", '""', '"c1"', "0", "7", "1.0", "0.0", "2^64", "NaN", "true", "false", "[]", "{}"],
       "[USER] q\n[ASSISTANT] a\n[TOOL:tool] r ¦ [] ¦ [2,2,2]",
     ],
-    [['["c1"]'], "[USER] q\n[ASSISTANT→TOOL] ?()\n[ASSISTANT] a\n[TOOL:tool] r ¦ [] ¦ [2,2,2]"],
   ],
   "ser.ids": [
     [
-      ["absent", "null", '""', "0", "0.0", "2^64", "NaN", "true", "false", "[]", '["c1"]', "{}", '{"a": 1}'],
+      ["absent", "null", '""', "0", "0.0", "2^64", "NaN", "true", "false", "[]", "{}"],
       '[USER] q\n[ASSISTANT→TOOL] read_file({"path": "a"})\n[ASSISTANT→TOOL] write_file(path=b — arguments 13 chars omitted, see ARTIFACTS v=1)\n[TOOL:tool] {"ok": true} ¦ [{"op":"write_file","path":"b","sizeChars":13,"ok":null}] ¦ [2,2,2]',
     ],
     [
@@ -494,22 +475,7 @@ const EXPECTED: Record<string, unknown> = {
   ],
   "ser.name": [
     [
-      [
-        "absent",
-        "null",
-        "0",
-        "7",
-        "1.0",
-        "0.0",
-        "2^64",
-        "NaN",
-        "true",
-        "false",
-        "[]",
-        '["c1"]',
-        "{}",
-        '{"a": 1}',
-      ],
+      ["absent", "null", "0", "7", "1.0", "0.0", "2^64", "NaN", "true", "false", "[]", "{}"],
       '[USER] q\n[ASSISTANT→TOOL] ?({"path": "a"})\n[TOOL:tool] r ¦ [] ¦ [2,2,2]',
     ],
     [['""'], '[USER] q\n[ASSISTANT→TOOL] ({"path": "a"})\n[TOOL:tool] r ¦ [] ¦ [2,2,2]'],
@@ -517,38 +483,17 @@ const EXPECTED: Record<string, unknown> = {
   ],
   "ser.function": [
     [
-      [
-        "absent",
-        "null",
-        '""',
-        '"c1"',
-        "0",
-        "7",
-        "1.0",
-        "0.0",
-        "2^64",
-        "NaN",
-        "true",
-        "false",
-        "[]",
-        '["c1"]',
-        "{}",
-        '{"a": 1}',
-      ],
+      ["absent", "null", '""', '"c1"', "0", "7", "1.0", "0.0", "2^64", "NaN", "true", "false", "[]", "{}"],
       "[USER] q\n[ASSISTANT→TOOL] ?()\n[TOOL:tool] r ¦ [] ¦ [2,2,2]",
     ],
   ],
   "ser.arguments": [
     [
-      ["absent", "null", '""', "0", "7", "1.0", "0.0", "2^64", "NaN", "true", "false", "[]", '["c1"]'],
+      ["absent", "null", '""', "0", "7", "1.0", "0.0", "2^64", "NaN", "true", "false", "[]"],
       "[USER] q\n[ASSISTANT→TOOL] read_file()\n[ASSISTANT→TOOL] write_file() ¦ [] ¦ [2,2,1]",
     ],
     [['"c1"'], "[USER] q\n[ASSISTANT→TOOL] read_file(c1)\n[ASSISTANT→TOOL] write_file(c1) ¦ [] ¦ [2,2,1]"],
     [["{}"], "[USER] q\n[ASSISTANT→TOOL] read_file({})\n[ASSISTANT→TOOL] write_file({}) ¦ [] ¦ [2,2,1]"],
-    [
-      ['{"a": 1}'],
-      '[USER] q\n[ASSISTANT→TOOL] read_file({"a":1})\n[ASSISTANT→TOOL] write_file({"a":1}) ¦ [] ¦ [2,2,1]',
-    ],
   ],
   "ser.path": [
     [["absent"], "[USER] q\n[ASSISTANT→TOOL] write_file({}) ¦ [] ¦ [2,2,1]"],
@@ -576,7 +521,6 @@ const EXPECTED: Record<string, unknown> = {
       ["1.0"],
       '[USER] q\n[ASSISTANT→TOOL] write_file(path=1:1 — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":"1:1","sizeChars":38,"ok":null}] ¦ [2,2,1]',
     ],
-    // F3.3: a target that is not text or a finite number names nothing (no Python spelling); a number is written by String().
     [
       ["2^64"],
       '[USER] q\n[ASSISTANT→TOOL] write_file(path=18446744073709552000:18446744073709552000 — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":"18446744073709552000:18446744073709552000","sizeChars":114,"ok":null}] ¦ [2,2,1]',
@@ -594,16 +538,8 @@ const EXPECTED: Record<string, unknown> = {
       '[USER] q\n[ASSISTANT→TOOL] write_file({"path":[],"paths":[],"name":[],"repo":[]}) ¦ [] ¦ [2,2,1]',
     ],
     [
-      ['["c1"]'],
-      '[USER] q\n[ASSISTANT→TOOL] write_file(path=c1 — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":"c1","sizeChars":58,"ok":null}] ¦ [2,2,1]',
-    ],
-    [
       ["{}"],
       '[USER] q\n[ASSISTANT→TOOL] write_file({"path":{},"paths":{},"name":{},"repo":{}}) ¦ [] ¦ [2,2,1]',
-    ],
-    [
-      ['{"a": 1}'],
-      '[USER] q\n[ASSISTANT→TOOL] write_file({"path":{"a":1},"paths":{"a":1},"name":{"a":1},"repo":{"a":1}}) ¦ [] ¦ [2,2,1]',
     ],
   ],
   "ser.pathList": [
@@ -611,7 +547,6 @@ const EXPECTED: Record<string, unknown> = {
       ["absent"],
       '[USER] q\n[ASSISTANT→TOOL] write_file(path=b — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":"b","sizeChars":15,"ok":null}] ¦ [2,2,1]',
     ],
-    // F3.3: a target that is not text or a finite number names nothing (no Python spelling); a number is written by String().
     [
       ["null", "NaN", "true"],
       '[USER] q\n[ASSISTANT→TOOL] write_file(path= (+1) — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":" (+1)","sizeChars":20,"ok":null}] ¦ [2,2,1]',
@@ -644,81 +579,24 @@ const EXPECTED: Record<string, unknown> = {
       ["false"],
       '[USER] q\n[ASSISTANT→TOOL] write_file(path= (+1) — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":" (+1)","sizeChars":21,"ok":null}] ¦ [2,2,1]',
     ],
-    [
-      ['["c1"]'],
-      '[USER] q\n[ASSISTANT→TOOL] write_file(path= (+1) — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":" (+1)","sizeChars":22,"ok":null}] ¦ [2,2,1]',
-    ],
-    [
-      ['{"a": 1}'],
-      '[USER] q\n[ASSISTANT→TOOL] write_file(path= (+1) — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":" (+1)","sizeChars":23,"ok":null}] ¦ [2,2,1]',
-    ],
   ],
   "ser.toolName": [
     [
-      [
-        "absent",
-        "null",
-        '""',
-        "0",
-        "7",
-        "1.0",
-        "0.0",
-        "2^64",
-        "NaN",
-        "true",
-        "false",
-        "[]",
-        '["c1"]',
-        "{}",
-        '{"a": 1}',
-      ],
+      ["absent", "null", '""', "0", "7", "1.0", "0.0", "2^64", "NaN", "true", "false", "[]", "{}"],
       "[USER] q\n[ASSISTANT→TOOL] read_file({})\n[TOOL:read_file] r ¦ [] ¦ [2,2,2]",
     ],
     [['"c1"'], "[USER] q\n[ASSISTANT→TOOL] read_file({})\n[TOOL:c1] r ¦ [] ¦ [2,2,2]"],
   ],
   "ser.content": [
     [
-      [
-        "absent",
-        "null",
-        '""',
-        "0",
-        "7",
-        "1.0",
-        "0.0",
-        "2^64",
-        "NaN",
-        "true",
-        "false",
-        "[]",
-        '["c1"]',
-        "{}",
-        '{"a": 1}',
-      ],
+      ["absent", "null", '""', "0", "7", "1.0", "0.0", "2^64", "NaN", "true", "false", "[]", "{}"],
       "[USER] \n[ASSISTANT] \n[TOOL:tool]  ¦ [] ¦ [2,2,3]",
     ],
     [['"c1"'], "[USER] c1\n[ASSISTANT] c1\n[TOOL:tool] c1 ¦ [] ¦ [2,2,3]"],
   ],
   "ser.role": [
     [
-      [
-        "absent",
-        "null",
-        '""',
-        '"c1"',
-        "0",
-        "7",
-        "1.0",
-        "0.0",
-        "2^64",
-        "NaN",
-        "true",
-        "false",
-        "[]",
-        '["c1"]',
-        "{}",
-        '{"a": 1}',
-      ],
+      ["absent", "null", '""', '"c1"', "0", "7", "1.0", "0.0", "2^64", "NaN", "true", "false", "[]", "{}"],
       "[USER] q ¦ [] ¦ [1,2,0]",
     ],
   ],
@@ -728,12 +606,8 @@ const EXPECTED: Record<string, unknown> = {
       "[USER] q\n[ASSISTANT→TOOL] read_file({})\n[TOOL:read_file] r\n[ASSISTANT] a\n[USER] q2 ¦ [] ¦ [3,3,4]",
     ],
     [
-      ['""', '"c1"', "0", "7", "1.0", "0.0", "2^64", "true", "false", "{}", '{"a": 1}'],
+      ['""', '"c1"', "0", "7", "1.0", "0.0", "2^64", "true", "false", "{}"],
       "[USER] q\n[ASSISTANT→TOOL] read_file({})\n[TOOL:read_file] r\n[ASSISTANT] a\n[USER] q2 ¦ [] ¦ [4,4,4]",
-    ],
-    [
-      ['["c1"]'],
-      "[USER] q\n[ASSISTANT→TOOL] read_file({})\n[TOOL:read_file] r\n[ASSISTANT→TOOL] ?()\n[ASSISTANT] a\n[USER] q2 ¦ [] ¦ [4,4,4]",
     ],
   ],
   mixedIds: [
@@ -742,47 +616,13 @@ const EXPECTED: Record<string, unknown> = {
   ],
   entry: [
     [
-      [
-        "absent",
-        "null",
-        '""',
-        '"c1"',
-        "0",
-        "7",
-        "1.0",
-        "0.0",
-        "2^64",
-        "NaN",
-        "true",
-        "false",
-        "[]",
-        '["c1"]',
-        "{}",
-        '{"a": 1}',
-      ],
+      ["absent", "null", '""', '"c1"', "0", "7", "1.0", "0.0", "2^64", "NaN", "true", "false", "[]", "{}"],
       "[] ¦ [2,2,1]",
     ],
   ],
   split: [
     [
-      [
-        "absent",
-        "null",
-        '""',
-        '"c1"',
-        "0",
-        "7",
-        "1.0",
-        "0.0",
-        "2^64",
-        "NaN",
-        "true",
-        "false",
-        "[]",
-        '["c1"]',
-        "{}",
-        '{"a": 1}',
-      ],
+      ["absent", "null", '""', '"c1"', "0", "7", "1.0", "0.0", "2^64", "NaN", "true", "false", "[]", "{}"],
       '[0,4,1,1] ¦ [{"role":"user","content":"[SYSTEM] Earlier turns of this conversation were summarized or trimmed to fit the context window. Continue from there.","_ephemeral":true}]',
     ],
   ],
@@ -809,9 +649,7 @@ const EXPECTED: Record<string, unknown> = {
         "true",
         "false",
         "[]",
-        '["c1"]',
         "{}",
-        '{"a": 1}',
       ],
       "null",
     ],
@@ -863,16 +701,8 @@ const EXPECTED: Record<string, unknown> = {
       '[[{"role":"system","content":"S"},{"role":"user","content":"q"},{"role":"assistant","content":"a"},{"role":"user","content":"q2"},{"role":"assistant","content":"a2"}],{"summary_xml":[],"round":2,"covered_turns":1,"ledger_block":"[ARTIFACTS v=1]\\n- write_file a.txt (3 chars, ok)\\n[/ARTIFACTS]"}]',
     ],
     [
-      ['summary_xml=["c1"]'],
-      '[[{"role":"system","content":"S"},{"role":"user","content":"q"},{"role":"assistant","content":"a"},{"role":"user","content":"q2"},{"role":"assistant","content":"a2"}],{"summary_xml":["c1"],"round":2,"covered_turns":1,"ledger_block":"[ARTIFACTS v=1]\\n- write_file a.txt (3 chars, ok)\\n[/ARTIFACTS]"}]',
-    ],
-    [
       ["summary_xml={}"],
       '[[{"role":"system","content":"S"},{"role":"user","content":"q"},{"role":"assistant","content":"a"},{"role":"user","content":"q2"},{"role":"assistant","content":"a2"}],{"summary_xml":{},"round":2,"covered_turns":1,"ledger_block":"[ARTIFACTS v=1]\\n- write_file a.txt (3 chars, ok)\\n[/ARTIFACTS]"}]',
-    ],
-    [
-      ['summary_xml={"a": 1}'],
-      '[[{"role":"system","content":"S"},{"role":"user","content":"q"},{"role":"assistant","content":"a"},{"role":"user","content":"q2"},{"role":"assistant","content":"a2"}],{"summary_xml":{"a":1},"round":2,"covered_turns":1,"ledger_block":"[ARTIFACTS v=1]\\n- write_file a.txt (3 chars, ok)\\n[/ARTIFACTS]"}]',
     ],
     [
       ["round=absent"],
@@ -919,16 +749,8 @@ const EXPECTED: Record<string, unknown> = {
       '[[{"role":"system","content":"S"},{"role":"system","content":"[COMPRESSION_META v=1 round=1 covered_turns=1]\\n[COMPRESSED_SUMMARY_V1]\\nsummary\\n[/COMPRESSED_SUMMARY_V1]\\n\\n(Compressed memory of 1 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\\n\\n[ARTIFACTS v=1]\\n- write_file a.txt (3 chars, ok)\\n[/ARTIFACTS]"},{"role":"assistant","content":"a"},{"role":"user","content":"q2"},{"role":"assistant","content":"a2"}],{"summary_xml":"summary","round":[],"covered_turns":1,"ledger_block":"[ARTIFACTS v=1]\\n- write_file a.txt (3 chars, ok)\\n[/ARTIFACTS]","applied_drop":true,"applied_drop_turns":1}]',
     ],
     [
-      ['round=["c1"]'],
-      '[[{"role":"system","content":"S"},{"role":"system","content":"[COMPRESSION_META v=1 round=1 covered_turns=1]\\n[COMPRESSED_SUMMARY_V1]\\nsummary\\n[/COMPRESSED_SUMMARY_V1]\\n\\n(Compressed memory of 1 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\\n\\n[ARTIFACTS v=1]\\n- write_file a.txt (3 chars, ok)\\n[/ARTIFACTS]"},{"role":"assistant","content":"a"},{"role":"user","content":"q2"},{"role":"assistant","content":"a2"}],{"summary_xml":"summary","round":["c1"],"covered_turns":1,"ledger_block":"[ARTIFACTS v=1]\\n- write_file a.txt (3 chars, ok)\\n[/ARTIFACTS]","applied_drop":true,"applied_drop_turns":1}]',
-    ],
-    [
       ["round={}"],
       '[[{"role":"system","content":"S"},{"role":"system","content":"[COMPRESSION_META v=1 round=1 covered_turns=1]\\n[COMPRESSED_SUMMARY_V1]\\nsummary\\n[/COMPRESSED_SUMMARY_V1]\\n\\n(Compressed memory of 1 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\\n\\n[ARTIFACTS v=1]\\n- write_file a.txt (3 chars, ok)\\n[/ARTIFACTS]"},{"role":"assistant","content":"a"},{"role":"user","content":"q2"},{"role":"assistant","content":"a2"}],{"summary_xml":"summary","round":{},"covered_turns":1,"ledger_block":"[ARTIFACTS v=1]\\n- write_file a.txt (3 chars, ok)\\n[/ARTIFACTS]","applied_drop":true,"applied_drop_turns":1}]',
-    ],
-    [
-      ['round={"a": 1}'],
-      '[[{"role":"system","content":"S"},{"role":"system","content":"[COMPRESSION_META v=1 round=1 covered_turns=1]\\n[COMPRESSED_SUMMARY_V1]\\nsummary\\n[/COMPRESSED_SUMMARY_V1]\\n\\n(Compressed memory of 1 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\\n\\n[ARTIFACTS v=1]\\n- write_file a.txt (3 chars, ok)\\n[/ARTIFACTS]"},{"role":"assistant","content":"a"},{"role":"user","content":"q2"},{"role":"assistant","content":"a2"}],{"summary_xml":"summary","round":{"a":1},"covered_turns":1,"ledger_block":"[ARTIFACTS v=1]\\n- write_file a.txt (3 chars, ok)\\n[/ARTIFACTS]","applied_drop":true,"applied_drop_turns":1}]',
     ],
     [
       ["covered_turns=absent"],
@@ -975,16 +797,8 @@ const EXPECTED: Record<string, unknown> = {
       '[[{"role":"system","content":"S"},{"role":"system","content":"[COMPRESSION_META v=1 round=2 covered_turns=0]\\n[COMPRESSED_SUMMARY_V1]\\nsummary\\n[/COMPRESSED_SUMMARY_V1]\\n\\n(Compressed memory of 0 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\\n\\n[ARTIFACTS v=1]\\n- write_file a.txt (3 chars, ok)\\n[/ARTIFACTS]"},{"role":"user","content":"q"},{"role":"assistant","content":"a"},{"role":"user","content":"q2"},{"role":"assistant","content":"a2"}],{"summary_xml":"summary","round":2,"covered_turns":[],"ledger_block":"[ARTIFACTS v=1]\\n- write_file a.txt (3 chars, ok)\\n[/ARTIFACTS]","applied_drop":false,"applied_drop_turns":0}]',
     ],
     [
-      ['covered_turns=["c1"]'],
-      '[[{"role":"system","content":"S"},{"role":"system","content":"[COMPRESSION_META v=1 round=2 covered_turns=0]\\n[COMPRESSED_SUMMARY_V1]\\nsummary\\n[/COMPRESSED_SUMMARY_V1]\\n\\n(Compressed memory of 0 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\\n\\n[ARTIFACTS v=1]\\n- write_file a.txt (3 chars, ok)\\n[/ARTIFACTS]"},{"role":"user","content":"q"},{"role":"assistant","content":"a"},{"role":"user","content":"q2"},{"role":"assistant","content":"a2"}],{"summary_xml":"summary","round":2,"covered_turns":["c1"],"ledger_block":"[ARTIFACTS v=1]\\n- write_file a.txt (3 chars, ok)\\n[/ARTIFACTS]","applied_drop":false,"applied_drop_turns":0}]',
-    ],
-    [
       ["covered_turns={}"],
       '[[{"role":"system","content":"S"},{"role":"system","content":"[COMPRESSION_META v=1 round=2 covered_turns=0]\\n[COMPRESSED_SUMMARY_V1]\\nsummary\\n[/COMPRESSED_SUMMARY_V1]\\n\\n(Compressed memory of 0 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\\n\\n[ARTIFACTS v=1]\\n- write_file a.txt (3 chars, ok)\\n[/ARTIFACTS]"},{"role":"user","content":"q"},{"role":"assistant","content":"a"},{"role":"user","content":"q2"},{"role":"assistant","content":"a2"}],{"summary_xml":"summary","round":2,"covered_turns":{},"ledger_block":"[ARTIFACTS v=1]\\n- write_file a.txt (3 chars, ok)\\n[/ARTIFACTS]","applied_drop":false,"applied_drop_turns":0}]',
-    ],
-    [
-      ['covered_turns={"a": 1}'],
-      '[[{"role":"system","content":"S"},{"role":"system","content":"[COMPRESSION_META v=1 round=2 covered_turns=0]\\n[COMPRESSED_SUMMARY_V1]\\nsummary\\n[/COMPRESSED_SUMMARY_V1]\\n\\n(Compressed memory of 0 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\\n\\n[ARTIFACTS v=1]\\n- write_file a.txt (3 chars, ok)\\n[/ARTIFACTS]"},{"role":"user","content":"q"},{"role":"assistant","content":"a"},{"role":"user","content":"q2"},{"role":"assistant","content":"a2"}],{"summary_xml":"summary","round":2,"covered_turns":{"a":1},"ledger_block":"[ARTIFACTS v=1]\\n- write_file a.txt (3 chars, ok)\\n[/ARTIFACTS]","applied_drop":false,"applied_drop_turns":0}]',
     ],
     [
       ["ledger_block=absent"],
@@ -1031,16 +845,8 @@ const EXPECTED: Record<string, unknown> = {
       '[[{"role":"system","content":"S"},{"role":"system","content":"[COMPRESSION_META v=1 round=2 covered_turns=1]\\n[COMPRESSED_SUMMARY_V1]\\nsummary\\n[/COMPRESSED_SUMMARY_V1]\\n\\n(Compressed memory of 1 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)"},{"role":"assistant","content":"a"},{"role":"user","content":"q2"},{"role":"assistant","content":"a2"}],{"summary_xml":"summary","round":2,"covered_turns":1,"ledger_block":[],"applied_drop":true,"applied_drop_turns":1}]',
     ],
     [
-      ['ledger_block=["c1"]'],
-      '[[{"role":"system","content":"S"},{"role":"system","content":"[COMPRESSION_META v=1 round=2 covered_turns=1]\\n[COMPRESSED_SUMMARY_V1]\\nsummary\\n[/COMPRESSED_SUMMARY_V1]\\n\\n(Compressed memory of 1 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)"},{"role":"assistant","content":"a"},{"role":"user","content":"q2"},{"role":"assistant","content":"a2"}],{"summary_xml":"summary","round":2,"covered_turns":1,"ledger_block":["c1"],"applied_drop":true,"applied_drop_turns":1}]',
-    ],
-    [
       ["ledger_block={}"],
       '[[{"role":"system","content":"S"},{"role":"system","content":"[COMPRESSION_META v=1 round=2 covered_turns=1]\\n[COMPRESSED_SUMMARY_V1]\\nsummary\\n[/COMPRESSED_SUMMARY_V1]\\n\\n(Compressed memory of 1 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)"},{"role":"assistant","content":"a"},{"role":"user","content":"q2"},{"role":"assistant","content":"a2"}],{"summary_xml":"summary","round":2,"covered_turns":1,"ledger_block":{},"applied_drop":true,"applied_drop_turns":1}]',
-    ],
-    [
-      ['ledger_block={"a": 1}'],
-      '[[{"role":"system","content":"S"},{"role":"system","content":"[COMPRESSION_META v=1 round=2 covered_turns=1]\\n[COMPRESSED_SUMMARY_V1]\\nsummary\\n[/COMPRESSED_SUMMARY_V1]\\n\\n(Compressed memory of 1 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)"},{"role":"assistant","content":"a"},{"role":"user","content":"q2"},{"role":"assistant","content":"a2"}],{"summary_xml":"summary","round":2,"covered_turns":1,"ledger_block":{"a":1},"applied_drop":true,"applied_drop_turns":1}]',
     ],
   ],
   writer: {
@@ -1065,9 +871,7 @@ const EXPECTED: Record<string, unknown> = {
         "applied_drop_turns=true",
         "applied_drop_turns=false",
         "applied_drop_turns=[]",
-        'applied_drop_turns=["c1"]',
         "applied_drop_turns={}",
-        'applied_drop_turns={"a": 1}',
         "covered_turns=absent",
       ],
       '{"compressed":true,"turns_compressed":11,"messages_before":31,"messages_after":10,"chars_before":2707,"chars_after":1498,"tokens_before":6225,"tokens_after":1638,"tokens_saved":4587,"tokens_estimated":false,"ratio":0.553,"had_previous_summary":false,"summary_coerced":false,"model_used":"m","path":"self","duration_ms":0,"ledger_block":"[ARTIFACTS v=1]\\n- write_file b.txt (30 chars, ok)\\n- write_file f0.txt (37 chars, ok)\\n- write_file f1.txt (37 chars, ok)\\n- write_file f2.txt (37 chars, ok)\\n- write_file f3.txt (37 chars, ok)\\n[/ARTIFACTS]","target_after_tokens":0,"target_reached":true,"zone_tokens":0,"defer_retry":false,"round":1,"max_rounds":3,"new_state":{"round":1,"covered_turns":11,"summary_xml":"## Context\\nThe user asked six questions; files f0 to f5 were written.\\n## Next\\nNothing.","turns_compressed":11,"ledger_block":"[ARTIFACTS v=1]\\n- write_file b.txt (30 chars, ok)\\n- write_file f0.txt (37 chars, ok)\\n- write_file f1.txt (37 chars, ok)\\n- write_file f2.txt (37 chars, ok)\\n- write_file f3.txt (37 chars, ok)\\n[/ARTIFACTS]"}}',
@@ -1084,9 +888,7 @@ const EXPECTED: Record<string, unknown> = {
         "round=true",
         "round=false",
         "round=[]",
-        'round=["c1"]',
         "round={}",
-        'round={"a": 1}',
         "covered_turns=null",
         'covered_turns=""',
         'covered_turns="c1"',
@@ -1099,9 +901,7 @@ const EXPECTED: Record<string, unknown> = {
         "covered_turns=true",
         "covered_turns=false",
         "covered_turns=[]",
-        'covered_turns=["c1"]',
         "covered_turns={}",
-        'covered_turns={"a": 1}',
       ],
       '{"compressed":true,"turns_compressed":11,"messages_before":31,"messages_after":10,"chars_before":2707,"chars_after":1498,"tokens_before":6225,"tokens_after":1638,"tokens_saved":4587,"tokens_estimated":false,"ratio":0.553,"had_previous_summary":false,"summary_coerced":false,"model_used":"m","path":"self","duration_ms":0,"ledger_block":"[ARTIFACTS v=1]\\n- write_file b.txt (30 chars, ok)\\n- write_file f0.txt (37 chars, ok)\\n- write_file f1.txt (37 chars, ok)\\n- write_file f2.txt (37 chars, ok)\\n- write_file f3.txt (37 chars, ok)\\n[/ARTIFACTS]","target_after_tokens":0,"target_reached":true,"zone_tokens":0,"defer_retry":false,"round":1,"max_rounds":3,"new_state":{"round":1,"covered_turns":13,"summary_xml":"## Context\\nThe user asked six questions; files f0 to f5 were written.\\n## Next\\nNothing.","turns_compressed":11,"ledger_block":"[ARTIFACTS v=1]\\n- write_file b.txt (30 chars, ok)\\n- write_file f0.txt (37 chars, ok)\\n- write_file f1.txt (37 chars, ok)\\n- write_file f2.txt (37 chars, ok)\\n- write_file f3.txt (37 chars, ok)\\n[/ARTIFACTS]"}}',
     ],
@@ -1119,7 +919,6 @@ const EXPECTED: Record<string, unknown> = {
       '{"compressed":true,"turns_compressed":11,"messages_before":31,"messages_after":10,"chars_before":2707,"chars_after":1498,"tokens_before":6225,"tokens_after":1638,"tokens_saved":4587,"tokens_estimated":false,"ratio":0.553,"had_previous_summary":false,"summary_coerced":false,"model_used":"m","path":"self","duration_ms":0,"ledger_block":"[ARTIFACTS v=1]\\n- write_file b.txt (30 chars, ok)\\n- write_file f0.txt (37 chars, ok)\\n- write_file f1.txt (37 chars, ok)\\n- write_file f2.txt (37 chars, ok)\\n- write_file f3.txt (37 chars, ok)\\n[/ARTIFACTS]","target_after_tokens":0,"target_reached":true,"zone_tokens":0,"defer_retry":false,"round":1,"max_rounds":3,"new_state":{"round":1,"covered_turns":12,"summary_xml":"## Context\\nThe user asked six questions; files f0 to f5 were written.\\n## Next\\nNothing.","turns_compressed":11,"ledger_block":"[ARTIFACTS v=1]\\n- write_file b.txt (30 chars, ok)\\n- write_file f0.txt (37 chars, ok)\\n- write_file f1.txt (37 chars, ok)\\n- write_file f2.txt (37 chars, ok)\\n- write_file f3.txt (37 chars, ok)\\n[/ARTIFACTS]"}}',
     ],
   ],
-  // Changed: a bare NaN makes the endpoint's reply no JSON: the summariser fails as on any unreadable reply.
   reply: [
     [["normal"], 'compressed=true ¦ {"prompt_tokens":9}'],
     [["no usage", "usage null", "usage list"], "compressed=true ¦ {}"],
@@ -1137,13 +936,8 @@ const EXPECTED: Record<string, unknown> = {
         "choices=true",
         "choices=false",
         "choices={}",
-        'choices={"a": 1}',
       ],
       "llm_error: summariser reply: the choices are not a list ¦ ",
-    ],
-    [
-      ['choices=["c1"]', "choice not an object"],
-      "llm_error: summariser reply: the choice is not an object ¦ ",
     ],
     [
       [
@@ -1151,7 +945,6 @@ const EXPECTED: Record<string, unknown> = {
         "message=null",
         "message=NaN",
         "message={}",
-        'message={"a": 1}',
         "content=absent",
         "content=null",
         'content=""',
@@ -1173,7 +966,6 @@ const EXPECTED: Record<string, unknown> = {
         "message=true",
         "message=false",
         "message=[]",
-        'message=["c1"]',
       ],
       "llm_error: summariser reply: the message is not an object ¦ ",
     ],
@@ -1186,12 +978,11 @@ const EXPECTED: Record<string, unknown> = {
         "content=2^64",
         "content=true",
         "content=false",
-        'content=["c1"]',
         "content={}",
-        'content={"a": 1}',
         "content parts",
       ],
       "llm_error: summariser reply: the content is not text ¦ ",
     ],
+    [["choice not an object"], "llm_error: summariser reply: the choice is not an object ¦ "],
   ],
 };

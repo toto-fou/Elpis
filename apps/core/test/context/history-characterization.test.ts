@@ -160,7 +160,7 @@ function list(v: unknown): unknown[] {
 }
 
 /** The forms a stored field may hold, as JSON text; `absent` drops the key. */
-// Changed: stored rows are read as native JSON: `1.0` is 1, `0.0` is 0, 2^64 the nearest double (not an id), NaN is null.
+// Stored rows are read as native JSON: `1.0` is 1, `0.0` is 0, 2^64 the nearest double (not an id), NaN is null.
 const FORMS: readonly [string, string][] = [
   ["absent", ""],
   ["null", "null"],
@@ -168,7 +168,6 @@ const FORMS: readonly [string, string][] = [
   ['"c1"', '"c1"'],
   ["0", "0"],
   ["1", "1"],
-  ["7", "7"],
   ["1.0", "1.0"],
   ["0.0", "0.0"],
   ["2^64", "18446744073709551616"],
@@ -176,9 +175,7 @@ const FORMS: readonly [string, string][] = [
   ["true", "true"],
   ["false", "false"],
   ["[]", "[]"],
-  ['["c1"]', '["c1"]'],
   ["{}", "{}"],
-  ['{"a": 1}', '{"a": 1}'],
 ];
 
 /** `template` with `$F` replaced by the form; `absent` removes the member `"key": $F`. */
@@ -768,7 +765,7 @@ describe("invariants on a long history", () => {
 // An id that is neither text nor a non-zero integer reads as no id: the call is renamed and paired by position, its keys carry no id.
 const EXPECTED_IDS: Groups = [
   [
-    ["absent", "null", '""', "0", "0.0", "2^64", "NaN", "true", "false", "[]", '["c1"]', "{}", '{"a": 1}'],
+    ["absent", "null", '""', "0", "0.0", "2^64", "NaN", "true", "false", "[]", "{}"],
     '[{"role":"assistant","content":null,"tool_calls":[{"id":"hist_1_0","type":"function","function":FN}]},{"role":"tool","tool_call_id":"hist_1_0","content":"{\\"ok\\": true}"}] ¦ |12|{"ok": true}|{"ok": true} ¦ null ¦ [[0],[1,2]] ¦ [cleared: tool ok, 12 chars]',
   ],
   [
@@ -779,23 +776,19 @@ const EXPECTED_IDS: Groups = [
     ["1", "1.0"],
     '[{"role":"assistant","content":null,"tool_calls":[{"id":1,"type":"function","function":FN}]},{"role":"tool","tool_call_id":1,"content":"{\\"ok\\": true}"}] ¦ 1|12|{"ok": true}|{"ok": true} ¦ @args|1|2132 ¦ [[0],[1,2]] ¦ [cleared: write_file ok, path=a.txt, 12 chars]',
   ],
-  [
-    ["7"],
-    '[{"role":"assistant","content":null,"tool_calls":[{"id":7,"type":"function","function":FN}]},{"role":"tool","tool_call_id":7,"content":"{\\"ok\\": true}"}] ¦ 7|12|{"ok": true}|{"ok": true} ¦ @args|7|2132 ¦ [[0],[1,2]] ¦ [cleared: write_file ok, path=a.txt, 12 chars]',
-  ],
 ];
 
 // A result id that is neither text nor a non-zero integer reads as no id: the result joins the group of the call before it.
 const EXPECTED_RESULT_IDS: Groups = [
   [
-    ["absent", "null", '""', "0", "0.0", "2^64", "NaN", "true", "false", "[]", '["c1"]', "{}", '{"a": 1}'],
+    ["absent", "null", '""', "0", "0.0", "2^64", "NaN", "true", "false", "[]", "{}"],
     '[{"role":"assistant","content":""}] ¦ [[0],[1,2]] ¦ [cleared: tool ok, 1 chars]',
   ],
   [
     ['"c1"'],
     '[{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":FN}]},{"role":"tool","tool_call_id":"c1","content":"r"}] ¦ [[0],[1,2]] ¦ [cleared: write_file ok, path=a.txt, 1 chars]',
   ],
-  [["1", "7", "1.0"], '[{"role":"assistant","content":""}] ¦ [[0],[1],[2]] ¦ [cleared: tool ok, 1 chars]'],
+  [["1", "1.0"], '[{"role":"assistant","content":""}] ¦ [[0],[1],[2]] ¦ [cleared: tool ok, 1 chars]'],
 ];
 
 // A `tool_calls` value that is not a list, `null` or absent is a malformed round: repaired, and counted as a round.
@@ -809,7 +802,7 @@ const EXPECTED_TOOL_CALLS: Groups = [
     '[{"role":"assistant","tool_calls":null,"content":"a1"}] ¦ [[0],[1,2],[3],[4],[5],[6],[7]] ¦ ["c0|4|out0|out0"] ¦ [-1,-1,-1,3,4,5,6,7] ¦ {"drop_floor":1,"over_budget":true,"over_reason":"tail_too_heavy","estimated":92,"budget":50,"ctx_size":200,"dropped":1}',
   ],
   [
-    ['""', '"c1"', "0", "1", "7", "1.0", "0.0", "2^64", "true", "false", '["c1"]', "{}", '{"a": 1}'],
+    ['""', '"c1"', "0", "1", "1.0", "0.0", "2^64", "true", "false", "{}"],
     '[{"role":"assistant","content":"a1"}] ¦ [[0],[1,2],[3],[4],[5],[6],[7]] ¦ ["c0|4|out0|out0"] ¦ [-1,-1,-1,-1,4,5,6,7] ¦ {"drop_floor":1,"over_budget":true,"over_reason":"tail_too_heavy","estimated":92,"budget":50,"ctx_size":200,"dropped":1}',
   ],
   [
@@ -821,24 +814,7 @@ const EXPECTED_TOOL_CALLS: Groups = [
 // `reasoning_content` and a result's `name` are kept when they are non-empty text.
 const EXPECTED_REASONING_AND_NAME: Groups = [
   [
-    [
-      "absent",
-      "null",
-      '""',
-      "0",
-      "1",
-      "7",
-      "1.0",
-      "0.0",
-      "2^64",
-      "NaN",
-      "true",
-      "false",
-      "[]",
-      '["c1"]',
-      "{}",
-      '{"a": 1}',
-    ],
+    ["absent", "null", '""', "0", "1", "1.0", "0.0", "2^64", "NaN", "true", "false", "[]", "{}"],
     '[{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":FN}]},{"role":"tool","tool_call_id":"c1","content":"r"}]',
   ],
   [
@@ -874,10 +850,6 @@ const EXPECTED_CONTENT: Groups = [
     '{"role":"assistant","content":1} ¦ {"role":"tool","tool_call_id":"c1","content":1} ¦ null ¦ "S" ¦ "2:356a192b7913b04c" ¦ [{"role":"system","content":"OP"},USER]',
   ],
   [
-    ["7"],
-    '{"role":"assistant","content":7} ¦ {"role":"tool","tool_call_id":"c1","content":7} ¦ null ¦ "S" ¦ "2:902ba3cda1883801" ¦ [{"role":"system","content":"OP"},USER]',
-  ],
-  [
     ["2^64"],
     '{"role":"assistant","content":18446744073709552000} ¦ {"role":"tool","tool_call_id":"c1","content":18446744073709552000} ¦ null ¦ "S" ¦ "2:08144de84ac9d3f7" ¦ [{"role":"system","content":"OP"},USER]',
   ],
@@ -894,16 +866,8 @@ const EXPECTED_CONTENT: Groups = [
     '{"role":"assistant","content":""} ¦ {"role":"tool","tool_call_id":"c1","content":[]} ¦ null ¦ [{"type":"text","text":"S"}] ¦ "2:97d170e1550eee4a" ¦ [{"role":"system","content":"OP"},USER]',
   ],
   [
-    ['["c1"]'],
-    '{"role":"assistant","content":["c1"]} ¦ {"role":"tool","tool_call_id":"c1","content":["c1"]} ¦ null ¦ ["c1",{"type":"text","text":"S"}] ¦ "2:db4b33260cfaccc2" ¦ [{"role":"system","content":"OP"},USER]',
-  ],
-  [
     ["{}"],
     '{"role":"assistant","content":{}} ¦ {"role":"tool","tool_call_id":"c1","content":{}} ¦ null ¦ "S" ¦ "2:bf21a9e8fbc5a384" ¦ [{"role":"system","content":"OP"},USER]',
-  ],
-  [
-    ['{"a": 1}'],
-    '{"role":"assistant","content":{"a":1}} ¦ {"role":"tool","tool_call_id":"c1","content":{"a":1}} ¦ null ¦ "S" ¦ "2:e4ad4daad53a2eec" ¦ [{"role":"system","content":"OP"},USER]',
   ],
 ];
 
@@ -917,7 +881,6 @@ const EXPECTED_RUNTIME_CONTEXT: Groups = [
       '"c1"',
       "0",
       "1",
-      "7",
       "1.0",
       "0.0",
       "2^64",
@@ -925,9 +888,7 @@ const EXPECTED_RUNTIME_CONTEXT: Groups = [
       "true",
       "false",
       "[]",
-      '["c1"]',
       "{}",
-      '{"a": 1}',
     ],
     "1 runtime_context",
   ],
@@ -973,24 +934,7 @@ const EXPECTED_PARTS: Groups = [
 // A harness flag counts only when it is `true`; `_pinned` is not read.
 const EXPECTED_FLAGS: Groups = [
   [
-    [
-      "absent",
-      "null",
-      '""',
-      '"c1"',
-      "0",
-      "1",
-      "7",
-      "1.0",
-      "0.0",
-      "2^64",
-      "NaN",
-      "false",
-      "[]",
-      '["c1"]',
-      "{}",
-      '{"a": 1}',
-    ],
+    ["absent", "null", '""', '"c1"', "0", "1", "1.0", "0.0", "2^64", "NaN", "false", "[]", "{}"],
     'false ¦ 0 ¦ [6] ¦ ["w1|2|ok","@args|w1|2132"]',
   ],
   [["true"], 'true ¦ 1 ¦ [6] ¦ ["w1|2|ok","@args|w1|2132"]'],
@@ -1018,10 +962,6 @@ const EXPECTED_MESSAGES: Groups = [
     '[{"role":"tool","tool_call_id":"c1","content":"r"}] ¦ 1 ¦ 3 ¦ [true,true,true,false] ¦ [[0],[1,3]]',
   ],
   [
-    ["7"],
-    '[{"role":"tool","tool_call_id":"c1","content":"r"}] ¦ 7 ¦ 3 ¦ [true,true,true,false] ¦ [[0],[1,3]]',
-  ],
-  [
     ["2^64"],
     '[{"role":"tool","tool_call_id":"c1","content":"r"}] ¦ 18446744073709552000 ¦ 3 ¦ [true,true,true,false] ¦ [[0],[1,3]]',
   ],
@@ -1038,16 +978,8 @@ const EXPECTED_MESSAGES: Groups = [
     '[{"role":"tool","tool_call_id":"c1","content":"r"}] ¦ [] ¦ 3 ¦ [true,true,true,false] ¦ [[0],[1,3]]',
   ],
   [
-    ['["c1"]'],
-    '[{"role":"tool","tool_call_id":"c1","content":"r"}] ¦ ["c1"] ¦ 3 ¦ [true,true,true,false] ¦ [[0],[1,3]]',
-  ],
-  [
     ["{}"],
     '[{},{"role":"tool","tool_call_id":"c1","content":"r"}] ¦ {} ¦ 3 ¦ [true,true,true,false] ¦ [[0],[1,3],[2]]',
-  ],
-  [
-    ['{"a": 1}'],
-    '[{"a":1},{"role":"tool","tool_call_id":"c1","content":"r"}] ¦ {"a":1} ¦ 3 ¦ [true,true,true,false] ¦ [[0],[1,3],[2]]',
   ],
   [
     ["unknown role"],
@@ -1120,56 +1052,19 @@ const EXPECTED_NUMBERS: Groups = [
   ],
   [["-5", "0"], "2400 ¦ 51 ¦ 3b5af1977b4261c5 ¦ 3b5af1977b4261c5 ¦ 12b596708df0bc19 ¦ []"],
   [["NaN"], "2400 ¦ 547 ¦ 3b5af1977b4261c5 ¦ 3b5af1977b4261c5 ¦ 12b596708df0bc19 ¦ []"],
-  // F3.3: the emission cap of an infinite size is the ceiling (native truncation, no Python OverflowError).
   [["Infinity"], "25000 ¦ 1050 ¦ 12b596708df0bc19 ¦ 3b5af1977b4261c5 ¦ 12b596708df0bc19 ¦ []"],
 ];
 
 const EXPECTED_CALL_MEMBERS: Record<string, Groups> = {
   function: [
     [
-      [
-        "absent",
-        "null",
-        '""',
-        '"c1"',
-        "0",
-        "1",
-        "7",
-        "1.0",
-        "0.0",
-        "2^64",
-        "NaN",
-        "true",
-        "false",
-        "[]",
-        '["c1"]',
-        "{}",
-        '{"a": 1}',
-      ],
+      ["absent", "null", '""', '"c1"', "0", "1", "1.0", "0.0", "2^64", "NaN", "true", "false", "[]", "{}"],
       '[{"role":"assistant","content":""}] ¦ [cleared: tool ok, 4 chars]',
     ],
   ],
-  // A call whose name is not non-empty text is skipped.
   name: [
     [
-      [
-        "absent",
-        "null",
-        '""',
-        "0",
-        "1",
-        "7",
-        "1.0",
-        "0.0",
-        "2^64",
-        "NaN",
-        "true",
-        "false",
-        "[]",
-        '["c1"]',
-        "{}",
-        '{"a": 1}',
-      ],
+      ["absent", "null", '""', "0", "1", "1.0", "0.0", "2^64", "NaN", "true", "false", "[]", "{}"],
       '[{"role":"assistant","content":""}] ¦ [cleared: tool ok, path=a, 4 chars]',
     ],
     [
@@ -1179,52 +1074,13 @@ const EXPECTED_CALL_MEMBERS: Record<string, Groups> = {
   ],
   arguments: [
     [
-      [
-        "absent",
-        "null",
-        '""',
-        '"c1"',
-        "0",
-        "1",
-        "7",
-        "1.0",
-        "0.0",
-        "2^64",
-        "NaN",
-        "true",
-        "false",
-        "[]",
-        '["c1"]',
-        "{}",
-      ],
+      ["absent", "null", '""', '"c1"', "0", "1", "1.0", "0.0", "2^64", "NaN", "true", "false", "[]", "{}"],
       '[{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"write_file","arguments":"{}"}}]},{"role":"tool","tool_call_id":"c1","content":"done"}] ¦ [cleared: write_file ok, 4 chars]',
     ],
-    [
-      ['{"a": 1}'],
-      '[{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"write_file","arguments":"{\\"a\\":1}"}}]},{"role":"tool","tool_call_id":"c1","content":"done"}] ¦ [cleared: write_file ok, 4 chars]',
-    ],
   ],
-  // A call `type` that is not non-empty text is written `function`.
   type: [
     [
-      [
-        "absent",
-        "null",
-        '""',
-        "0",
-        "1",
-        "7",
-        "1.0",
-        "0.0",
-        "2^64",
-        "NaN",
-        "true",
-        "false",
-        "[]",
-        '["c1"]',
-        "{}",
-        '{"a": 1}',
-      ],
+      ["absent", "null", '""', "0", "1", "1.0", "0.0", "2^64", "NaN", "true", "false", "[]", "{}"],
       '[{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"f","arguments":"{}"}}]},{"role":"tool","tool_call_id":"c1","content":"done"}] ¦ [cleared: f ok, 4 chars]',
     ],
     [

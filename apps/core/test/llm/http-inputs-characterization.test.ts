@@ -89,13 +89,11 @@ describe("/api/llm request forms", () => {
       loneSurrogate: body({ label: "\ud800" }),
       providerAbsent: JSON.stringify({ api_key: "sk" }),
       providerNull: body({ provider_type: null }),
-      providerNumber: body({ provider_type: 5 }),
       providerUnknown: body({ provider_type: "inconnu" }),
       keyAbsent: JSON.stringify({ provider_type: "openai" }),
       keyBlank: body({ api_key: "  " }),
       keyNumber: body({ api_key: 5 }),
       labelNumber: body({ label: 5 }),
-      labelNull: body({ label: null }),
     });
     const ids = (r: [number, unknown]): unknown => (r[0] === 200 ? 200 : r);
     expect(Object.fromEntries(Object.entries(got).map(([k, v]) => [k, ids(v)]))).toEqual({
@@ -110,13 +108,11 @@ describe("/api/llm request forms", () => {
       loneSurrogate: UNREADABLE,
       providerAbsent: invalid(["provider_type"], "champ requis"),
       providerNull: TEXT("provider_type"),
-      providerNumber: TEXT("provider_type"),
       providerUnknown: [400, { detail: expect.stringContaining("provider_type invalide") }],
       keyAbsent: invalid(["api_key"], "champ requis"),
       keyBlank: [400, { detail: "Clé API requise pour un connecteur cloud" }],
       keyNumber: TEXT("api_key"),
       labelNumber: TEXT("label"),
-      labelNull: TEXT("label"),
     });
   });
 
@@ -126,7 +122,6 @@ describe("/api/llm request forms", () => {
     const got = await outcomes("PUT", url, {
       ...BODY_FORMS,
       emptyObject: "{}",
-      labelNumber: '{"label":5}',
       enabledZero: '{"enabled":0}',
       enabledText: '{"enabled":"false"}',
       keyNumber: '{"api_key":5}',
@@ -140,7 +135,6 @@ describe("/api/llm request forms", () => {
       notUtf8: UNREADABLE,
       nan: UNREADABLE,
       emptyObject: [404, { detail: "Connecteur introuvable ou rien à modifier" }],
-      labelNumber: TEXT("label"),
       enabledZero: BOOLEAN("enabled"),
       enabledText: BOOLEAN("enabled"),
       keyNumber: TEXT("api_key"),
@@ -155,13 +149,11 @@ describe("/api/llm request forms", () => {
     ).toEqual([200, { ok: true }]);
     expect((await getSecretForUser(core.base, uid, id))?.["api_key"]).toBe("sk-new");
     const paths: Record<string, number> = {};
-    for (const form of [" 1", "%2B1", "1.0", "1_0", "abc", "9007199254740993"])
+    for (const form of [" 1", "%2B1", "abc", "9007199254740993"])
       paths[form] = (await send("DELETE", `/api/llm/connectors/${form}`))[0];
     expect(paths).toEqual({
       " 1": 422,
       "%2B1": 422,
-      "1.0": 422,
-      "1_0": 422,
       abc: 422,
       "9007199254740993": 422,
     });

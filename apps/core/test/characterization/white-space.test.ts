@@ -28,8 +28,8 @@ const CALL = '{"name":"lire","arguments":{}}';
 describe("tool calls written as text", () => {
   it("two JSON calls separated by the character: the number of calls read", () => {
     expect(rows((c) => extractToolCalls(`${CALL}${c}${CALL}`)?.length ?? null)).toEqual([
-      2,
-      2,
+      null,
+      null,
       2,
       2,
       2,
@@ -39,8 +39,8 @@ describe("tool calls written as text", () => {
 
   it("a <tool_call> block after the character is a reply made only of a call", () => {
     expect(rows((c) => looksLikePureToolCallText(`${c}<tool_call>${CALL}</tool_call>`))).toEqual([
-      true,
-      true,
+      false,
+      false,
       true,
       true,
       true,
@@ -50,8 +50,8 @@ describe("tool calls written as text", () => {
 
   it("a <function=…> tag followed by the character is a call left open", () => {
     expect(rows((c) => openCallAtEnd(`<function=lire>${c}`))).toEqual([
-      "lire",
-      "lire",
+      null,
+      null,
       "lire",
       "lire",
       "lire",
@@ -61,8 +61,8 @@ describe("tool calls written as text", () => {
 
   it("a ```json fence around JSON, the character inside the fence", () => {
     expect(rows((c) => cleanJsonText(`\`\`\`json${c}{"a":1}${c}\`\`\``))).toEqual([
-      '{"a":1}',
-      '{"a":1}',
+      '\x1c{"a":1}\x1c',
+      '\x1f{"a":1}\x1f',
       '{"a":1}',
       '{"a":1}',
       '{"a":1}',
@@ -72,8 +72,8 @@ describe("tool calls written as text", () => {
 
   it("the live gate holds back `<` then the character then a tag name", () => {
     expect(rows((c) => LIVE_MARKUP_SUSPECT_RE.exec(`x <${c}tool_call>`)?.index ?? null)).toEqual([
-      2,
-      2,
+      null,
+      null,
       2,
       2,
       2,
@@ -85,8 +85,8 @@ describe("tool calls written as text", () => {
 describe("comparison forms (never stored)", () => {
   it("memory target: runs of white space folded to one space", () => {
     expect(rows((c) => normalizeForMatch(`Alpha${c}Beta`))).toEqual([
-      "alpha beta",
-      "alpha beta",
+      "alpha\x1cbeta",
+      "alpha\x1fbeta",
       "alpha beta",
       "alpha beta",
       "alpha beta",
@@ -96,8 +96,8 @@ describe("comparison forms (never stored)", () => {
 
   it("todo label: runs of white space folded to one space", () => {
     expect(rows((c) => normText(`Fix${c}bug`))).toEqual([
-      "fix bug",
-      "fix bug",
+      "fix\x1cbug",
+      "fix\x1fbug",
       "fix bug",
       "fix bug",
       "fix bug",
@@ -133,8 +133,8 @@ describe("secret masking of a run export", () => {
 
   it("a value holding the character", () => {
     expect(rows((c) => masquer(`token=abc${c}def`))).toEqual([
-      "token=***\x1cdef",
-      "token=***\x1fdef",
+      "token=***",
+      "token=***",
       "token=*** def",
       "token=***\x85def",
       "token=***\u3000def",
@@ -144,8 +144,8 @@ describe("secret masking of a run export", () => {
 
   it("URL credentials holding the character", () => {
     expect(rows((c) => masquer(`https://us${c}er:pw@host/x`))).toEqual([
-      "https://us\x1cer:pw@host/x",
-      "https://us\x1fer:pw@host/x",
+      "https://***@host/x",
+      "https://***@host/x",
       "https://us er:pw@host/x",
       "https://us\x85er:pw@host/x",
       "https://us\u3000er:pw@host/x",
@@ -188,8 +188,8 @@ describe("skin CSS checks", () => {
 
   it("the character inside url( ) around a quoted asset", () => {
     expect(rows((c) => check(`.a{background:url(${c}'assets/a.png'${c})}`))).toEqual([
-      "ok",
-      "ok",
+      URL_REFUSED("\x1c'assets/a.png'\x1c"),
+      URL_REFUSED("\x1f'assets/a.png'\x1f"),
       "ok",
       "ok",
       "ok",

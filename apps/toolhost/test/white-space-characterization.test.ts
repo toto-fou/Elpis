@@ -23,8 +23,8 @@ describe("CSS of a page in preview: root-absolute references rewritten", () => {
 
   it("the character inside url( )", () => {
     expect(rows((c) => rewritten(`a{background:url(${c}/a.png)}`))).toEqual([
-      true,
-      true,
+      false,
+      false,
       true,
       true,
       true,
@@ -33,15 +33,15 @@ describe("CSS of a page in preview: root-absolute references rewritten", () => {
   });
 
   it("the character after @import", () => {
-    expect(rows((c) => rewritten(`@import${c}"/a.css";`))).toEqual([true, true, true, true, true, false]);
+    expect(rows((c) => rewritten(`@import${c}"/a.css";`))).toEqual([false, false, true, true, true, false]);
   });
 });
 
 describe("context lines of an edit", () => {
   it("a context line holding the character matches one holding a space", () => {
     expect(rows((c) => trouverAvecContexte(`x${c}y\nTARGET\n`, "TARGET", ["x y"], []))).toEqual([
-      [4],
-      [4],
+      [],
+      [],
       [4],
       [4],
       [4],
@@ -55,8 +55,8 @@ describe("list_files since=", () => {
 
   it("a duration with the character before its unit", () => {
     expect(rows((c) => parseSince(`1${c}h`, NOW))).toEqual([
-      NOW - 3600,
-      NOW - 3600,
+      null,
+      null,
       NOW - 3600,
       NOW - 3600,
       NOW - 3600,
@@ -67,8 +67,8 @@ describe("list_files since=", () => {
   it("a date and a time split by the character", () => {
     const noon = new Date(2025, 0, 1, 12, 30).getTime() / 1000;
     expect(rows((c) => parseSince(`2025-01-01${c}12:30:00`, NOW))).toEqual([
-      noon,
-      noon,
+      null,
+      null,
       noon,
       noon,
       noon,
@@ -136,8 +136,8 @@ describe("cells of a Robot Framework file (git_rf scan)", () => {
   it("the character around the name of a section", async () => {
     const found = "── kw (1 kw) import: kw.robot\n   • My Kw  ";
     expect(await Promise.all(rows((c) => scan(`***${c}Keywords${c}***\nMy Kw\n    Log    x\n`)))).toEqual([
-      found,
-      found,
+      "",
+      "",
       found,
       found,
       found,
@@ -149,6 +149,13 @@ describe("cells of a Robot Framework file (git_rf scan)", () => {
     const two = "── kw (1 kw) import: kw.robot\n   • My Kw  ${a} ${b}";
     expect(
       await Promise.all(rows((c) => scan(`*** Keywords ***\nMy Kw\n    [Arguments]    \${a}${c}\${b}\n`))),
-    ).toEqual([two, two, two, two, two, "── kw (1 kw) import: kw.robot\n   • My Kw  ${a}\ufeff${b}"]);
+    ).toEqual([
+      "── kw (1 kw) import: kw.robot\n   • My Kw  ${a}\x1c${b}",
+      "── kw (1 kw) import: kw.robot\n   • My Kw  ${a}\x1f${b}",
+      two,
+      two,
+      two,
+      "── kw (1 kw) import: kw.robot\n   • My Kw  ${a}\ufeff${b}",
+    ]);
   });
 });

@@ -133,8 +133,8 @@ describe("frontmatter value forms", () => {
 describe("the `---` line of a frontmatter: the characters allowed after the dashes", () => {
   // The separators FS and US (U+001C, U+001F), three white space characters (space, U+0085, U+3000) and U+FEFF.
   it.each([
-    ["\x1c", ["name"]],
-    ["\x1f", ["name"]],
+    ["\x1c", []],
+    ["\x1f", []],
     [" ", ["name"]],
     ["\x85", ["name"]],
     ["\u3000", ["name"]],

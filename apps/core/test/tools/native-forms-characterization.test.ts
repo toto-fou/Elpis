@@ -191,7 +191,8 @@ describe("the todo list: previous items of the chat and the notes the model read
       'label "é" -> "é"',
       'label "İ" -> "i\u0307"',
       'label "  A  b. " -> "a b"',
-      'label "A\\u001cB" -> "a b"',
+      // U+001C..U+001F are separators, not white space: the label keeps them.
+      'label "A\\u001cB" -> "a\\u001cb"',
       'label "A\u00a0B" -> "a b"',
       'status "done" -> "completed"',
       'status " DONE " -> "completed"',

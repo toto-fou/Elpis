@@ -623,8 +623,9 @@ describe("custom agents of an account: saved (validated) and read back for a run
       'mcp_server_ids={} -> saved=CustomAgentsError: agent 1 (helper) : mcp_server_ids doit être une liste. read=["helper","custom agent",["fs"],80,[],null,null,false]',
       'mcp_server_ids={"k":1} -> saved=CustomAgentsError: agent 1 (helper) : mcp_server_ids doit être une liste. read=["helper","custom agent",["fs"],80,[],null,null,false]',
       'mcp_server_ids=" Helper " -> saved=CustomAgentsError: agent 1 (helper) : mcp_server_ids doit être une liste. read=["helper","custom agent",["fs"],80,[],null,null,false]',
-      'mcp_server_ids=["fs", 5, true, null, " GIT ", "", ["x"]] -> saved=[{"name":"helper","description":"","prompt":"Do it.","tool_categories":["fs"],"mcp_server_ids":["fs","GIT"]}] read=["helper","custom agent",["fs"],80,["fs","GIT"],null,null,false]',
-      'mcp_server_ids=[5, true, " id ", "", null, 65 chars] -> saved=[{"name":"helper","description":"","prompt":"Do it.","tool_categories":["fs"],"mcp_server_ids":["id"]}] read=["helper","custom agent",["fs"],80,["id"],null,null,false]',
+      // A whole number id reads as its digits; an id of another form (true, a list) is refused at save and skipped at read.
+      'mcp_server_ids=["fs", 5, true, null, " GIT ", "", ["x"]] -> saved=CustomAgentsError: agent 1 (helper) : mcp_server_ids : identifiant de serveur MCP illisible (texte ou nombre entier attendu). read=["helper","custom agent",["fs"],80,["fs","5","GIT"],null,null,false]',
+      'mcp_server_ids=[5, true, " id ", "", null, 65 chars] -> saved=CustomAgentsError: agent 1 (helper) : mcp_server_ids : identifiant de serveur MCP illisible (texte ou nombre entier attendu). read=["helper","custom agent",["fs"],80,["5","id"],null,null,false]',
       'mcp_server_ids="a\\u001cb\\u0085c\\ufeffd\\u2028e\\t f" -> saved=CustomAgentsError: agent 1 (helper) : mcp_server_ids doit être une liste. read=["helper","custom agent",["fs"],80,[],null,null,false]',
       'mcp_server_ids=250 -> saved=CustomAgentsError: agent 1 (helper) : mcp_server_ids doit être une liste. read=["helper","custom agent",["fs"],80,[],null,null,false]',
       'mcp_server_ids="inherit" -> saved=CustomAgentsError: agent 1 (helper) : mcp_server_ids doit être une liste. read=["helper","custom agent",["fs"],80,[],null,null,false]',

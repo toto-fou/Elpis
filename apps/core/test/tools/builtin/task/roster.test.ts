@@ -8,6 +8,8 @@ import path from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { brancherJournal, resetWarnThrottle } from "@elpis/common";
+
 import type { Dict } from "@elpis/common";
 
 import { CustomAgentsError } from "../../../../src/erreur-bilingue";
@@ -126,7 +128,8 @@ function coercedByPython(entree: unknown, posted: boolean): boolean {
 describe("agents du compte et définition (vecteurs Python)", () => {
   it("validation des custom_agents : liste canonique ou ValueError au message exact", () => {
     expect(T.customDefaultCategories()).toEqual(V.defaut);
-    // Changed (F3.3): a field is read in its own form, never through Python's `str`; rows whose entry holds a coerced form may differ, and only those do (54 of 500).
+    // Changed (F3.3): a field is read in its own form, never through Python's `str`; rows whose entry holds a coerced form may differ, and only those do (55 of 500).
+    // Row 164 among them: an empty object or list among the server ids does not read and is refused, where Python's truthiness skipped it.
     const changed: number[] = [];
     for (const [i, v] of V.validations.entries()) {
       if (promptOverCap(v.entree)) continue;
@@ -160,7 +163,7 @@ describe("agents du compte et définition (vecteurs Python)", () => {
         expect((leve as Error).message).toBe(v.erreur);
       }
     }
-    expect(changed).toHaveLength(54);
+    expect(changed).toHaveLength(55);
   });
 
   it("roster effectif, définition de l'outil et présence d'agents", () => {
@@ -226,5 +229,72 @@ describe("agents du compte et définition (vecteurs Python)", () => {
     expect(() => T.validateCustomAgents([{ name: "agent-a", prompt: "p", max_iters: Infinity }], [])).toThrow(
       "max_iters is not a finite number",
     );
+  });
+});
+
+describe("MCP server ids of an agent: a whole number is its digits; an id that does not read never opens the default categories", () => {
+  const spec = (entries: unknown[]): unknown => {
+    const s = T.agentsRoster(entries).get("a1");
+    return s === undefined ? null : [s.filterCategories, s.mcpServerIds];
+  };
+
+  it("saved: a whole number id is kept as its digits, so the agent gets no default category", () => {
+    expect(T.validateCustomAgents([{ name: "a1", prompt: "p", mcp_server_ids: [5] }], [])).toEqual([
+      { name: "a1", description: "", prompt: "p", tool_categories: [], mcp_server_ids: ["5"] },
+    ]);
+    expect(
+      T.validateCustomAgents([{ name: "a1", prompt: "p", mcp_server_ids: [" s1 ", 7, "s1", 7] }], []),
+    ).toEqual([
+      { name: "a1", description: "", prompt: "p", tool_categories: [], mcp_server_ids: ["s1", "7"] },
+    ]);
+  });
+
+  it("saved: an item naming no server (blank or longer text, null) is skipped as before", () => {
+    expect(
+      T.validateCustomAgents(
+        [{ name: "a1", prompt: "p", mcp_server_ids: ["", " ", null, "x".repeat(65), "s1"] }],
+        [],
+      ),
+    ).toEqual([{ name: "a1", description: "", prompt: "p", tool_categories: [], mcp_server_ids: ["s1"] }]);
+  });
+
+  it("saved: an id of another form does not read and is refused, naming the field", () => {
+    for (const id of [{}, [], { id: "s2" }, ["s2"], true, false, 1.5]) {
+      let thrown: unknown = null;
+      try {
+        T.validateCustomAgents([{ name: "a1", prompt: "p", mcp_server_ids: ["s1", id] }], []);
+      } catch (e) {
+        thrown = e;
+      }
+      expect(thrown, JSON.stringify(id)).toBeInstanceOf(CustomAgentsError);
+      expect((thrown as Error).message).toContain("mcp_server_ids");
+    }
+  });
+
+  it("read back: the readable ids are kept, whole numbers as digits; an id that does not read is skipped with a trace and never opens the default categories", () => {
+    const warns: string[] = [];
+    resetWarnThrottle();
+    brancherJournal(() => ({
+      debug: () => undefined,
+      info: () => undefined,
+      warn: (...a: unknown[]) => void warns.push(a.join(" ")),
+      error: () => undefined,
+    }));
+    try {
+      expect(spec([{ name: "a1", prompt: "p", mcp_server_ids: [5] }])).toEqual([[], ["5"]]);
+      expect(warns).toEqual([]);
+      expect(spec([{ name: "a1", prompt: "p", mcp_server_ids: [5, {}, " s1 "] }])).toEqual([[], ["5", "s1"]]);
+      expect(spec([{ name: "a1", prompt: "p", mcp_server_ids: [{}] }])).toEqual([[], []]);
+      expect(spec([{ name: "a1", prompt: "p", mcp_server_ids: [true, null] }])).toEqual([[], []]);
+      expect(spec([{ name: "a1", prompt: "p", mcp_server_ids: ["", null] }])).toEqual([
+        T.customDefaultCategories(),
+        [],
+      ]);
+      expect(spec([{ name: "a1", prompt: "p" }])).toEqual([T.customDefaultCategories(), []]);
+    } finally {
+      brancherJournal(null);
+    }
+    expect(warns.join("\n")).toContain("agent 'a1'");
+    expect(warns.join("\n")).toContain("mcp_server_ids");
   });
 });

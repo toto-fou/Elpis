@@ -223,6 +223,17 @@ def test_cle_du_journal_absente_signalee_au_rendu(depot):
     assert "LoadCredentialEncrypted=audit.key" not in r.stdout
 
 
+def test_operator_doctor_leaves_the_office_preview_check_to_root(racine):
+    systeme = racine.parent / "systeme"
+    r, trace = _lt._elpis(racine, "doctor", ELPIS_PREFIXE_SYSTEME=str(systeme))
+    assert [l for l in trace if "exploitation.mjs rag" in l], r.stdout + r.stderr
+    (systeme / "etc/systemd/system").mkdir(parents=True)
+    (systeme / "etc/systemd/system/elpis-main.service").write_text('[Service]\nEnvironment="ELPIS_COMPTES=separes"\n', encoding="utf-8")
+    r, trace = _lt._elpis(racine, "doctor", ELPIS_PREFIXE_SYSTEME=str(systeme))
+    assert "aperçus Office : non vérifiés par ce compte (configuration et clés des services : sudo ./elpis doctor)" in r.stdout + r.stderr
+    assert not [l for l in trace if "exploitation.mjs rag" in l]
+
+
 @pytest.mark.parametrize("version,env", [("249", {}), ("257", {"ELPIS_COMPTE_UNIQUE": "1"})])
 def test_sans_cles_systemd_unites_du_bloc5(depot, version, env):
     _poser(depot, vault_key=VAULT, audit_key=JOURNAL)
@@ -617,7 +628,7 @@ def test_operateur_sans_code_sur_la_configuration_des_services(racine):
     r, trace = _lt._elpis(racine, "doctor", **env)
     sortie = r.stdout + r.stderr
     for saute in ("verrous de fichiers : non vérifiés", "base de données et serveur LLM : non vérifiés",
-                  "coffre (Secrets) : secrets non vérifiés", "SSO OpenID Connect : non vérifié"):
+                  "aperçus Office : non vérifiés", "coffre (Secrets) : secrets non vérifiés", "SSO OpenID Connect : non vérifié"):
         assert f"{saute} par ce compte (configuration et clés des services : sudo ./elpis doctor)" in sortie, (saute, sortie)
     appels = [l for l in trace if l.startswith("node ")]
     assert any(l.endswith("exploitation.mjs bwrap | APP_SERVICE=") for l in appels), appels

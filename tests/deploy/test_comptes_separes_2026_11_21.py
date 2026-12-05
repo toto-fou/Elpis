@@ -901,10 +901,11 @@ def test_droits_ranger_ecrit_les_secrets_sans_suivre_de_lien(tmp_path):
     r = _droits("ranger", str(base), entree=valeurs)
     assert r.returncode == 1 and "lien ou fichier spécial" in r.stderr and cible.read_text(encoding="utf-8") == "hôte"
     assert (base / ".session_secret").read_text(encoding="utf-8") == "s" * 48 + "\n" and _mode(base / ".session_secret") == "600"
-    assert sorted(os.listdir(base)) == [".encryption_key", ".session_secret"]
+    assert sorted(os.listdir(base)) == [".encryption_key", ".session_secret"] and r.stdout.split() == ["app.session_secret"]
     avant = (base / ".session_secret").stat().st_ctime_ns
     (base / ".encryption_key").unlink()
-    assert _droits("ranger", str(base), entree=valeurs).returncode == 0
+    r = _droits("ranger", str(base), entree=valeurs)
+    assert r.returncode == 0 and r.stdout.split() == ["app.session_secret", "app.encryption_key"]
     assert (base / ".session_secret").stat().st_ctime_ns == avant and (base / ".encryption_key").read_text(encoding="utf-8") == "cle\n"
 
 

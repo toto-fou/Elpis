@@ -19,12 +19,12 @@ import type { ServeurOutils, SessionOutils } from "./serveur";
 export const HTTP_MOUNT_PATH = "/mcp";
 export const SSE_MOUNT_PATH = "/sse";
 export const MESSAGES_PATH = "/messages/";
-export const PING_MS = 15_000;
+const PING_MS = 15_000;
 const TERMINEES_MAX = 4096;
 /** Tampon d'écriture d'un flux SSE au-delà duquel le client, trop lent, est coupé. */
 export const TAMPON_SSE_MAX = 32 * 1024 * 1024;
-export const SESSION_INACTIVE_MS = 30 * 60_000;
-export const SESSIONS_MAX = 1024;
+const SESSION_INACTIVE_MS = 30 * 60_000;
+const SESSIONS_MAX = 1024;
 
 const DESCRIPTION_401 =
   "Authentication failed. The provided bearer token is invalid, expired, or no longer recognized by the server. " +

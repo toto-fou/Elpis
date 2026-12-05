@@ -67,7 +67,7 @@ const account = (s: Espace): CompteGit =>
 
 /** Line ends of a file's text: `\n`, `\r\n`, `\r`. */
 const BREAKS = ["\n", "\r\n", "\r"];
-/** Separators that stay inside their line: the other breaks of Python's `splitlines`, and U+001F. */
+/** Separators that stay inside their line: the other Unicode line breaks, and U+001F. */
 const INSIDE = ["\v", "\f", "\x1c", "\x1d", "\x1e", "\x1f", "\x85", "\u2028", "\u2029"];
 
 describe("line breaks of a file's text (read, edit, diff, code)", () => {

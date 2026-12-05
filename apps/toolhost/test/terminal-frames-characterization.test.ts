@@ -63,7 +63,7 @@ const FRAMES: [message: string, frames: unknown[], size: number[] | null][] = [
   ['{"op": "", "type": "resize", "rows": 4, "cols": 5}', [], null],
   ['{"type": "ping"}', [], null],
   ['{"op": "Resize"}', [], null],
-  // behaviour change: a size written as text or as a boolean, or a verb that is not text, makes no frame (was read by Python's int() and truthiness)
+  // behaviour change: a size written as text or as a boolean, or a verb that is not text, makes no frame
   ['{"op": "resize", "rows": " 12 ", "cols": "+3"}', [], null],
   ['{"op": "resize", "rows": "1_2", "cols": 3}', [], null],
   ['{"op": "resize", "rows": "\u0661\u0662", "cols": 3}', [], null],
@@ -75,7 +75,7 @@ const FRAMES: [message: string, frames: unknown[], size: number[] | null][] = [
   ['{"op": true, "type": "ping"}', [], null],
 ];
 
-/** Behaviour change: the warning names the JSON kind in plain English (it was Python's error text); the socket still closes with 1000. */
+/** Behaviour change: the warning names the JSON kind in plain English; the socket still closes with 1000. */
 const notObject = (kind: string): string =>
   `[PTY-WS] control frame is not a JSON object (${kind}): connection closed`;
 

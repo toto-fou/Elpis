@@ -80,7 +80,7 @@ const TOO_LARGE = (limit: string) => ({
   message: `'/work/a.txt' is too large (0 MB, limit ${limit} MB)`,
 });
 
-/** Behaviour change: arguments the worker never writes are refused as they come (they were read by Python's int() and str()). */
+/** Behaviour change: arguments the worker never writes are refused as they come. */
 const UNREADABLE = (op: string) => ({
   refused: "execution",
   message: `the arguments of the ${op} callback do not read`,

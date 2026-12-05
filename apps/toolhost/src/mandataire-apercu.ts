@@ -4,7 +4,7 @@ import { Readable } from "node:stream";
 
 import type { IpConteneurApercu } from "@elpis/sandbox";
 
-import { HttpError, reprPy } from "@elpis/common";
+import { HttpError } from "@elpis/common";
 import {
   cheminDecode,
   corpsLu,
@@ -107,7 +107,10 @@ function sansPoints(chemin: string): string {
 export function cibleAmont(chemin: string, requete: string): string {
   const url = `/${chemin}${requete ? `?${requete}` : ""}`;
   const controle = /(?=\p{ASCII})\p{Cc}/u.exec(url);
-  if (controle) throw new Error(`Invalid non-printable ASCII character in URL, ${reprPy(controle[0])}`);
+  if (controle) {
+    const point = (controle[0].codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, "0");
+    throw new Error(`Invalid non-printable ASCII character in URL: U+${point}`);
+  }
   const m = /^([^?#]*)(?:\?([^#]*))?/u.exec(url) as RegExpExecArray;
   const p = encoder(sansPoints(m[1] ?? ""), A_CODER_CHEMIN) || "/";
   return m[2] === undefined ? p : `${p}?${encoder(m[2], A_CODER_REQUETE)}`;
@@ -212,7 +215,7 @@ async function* relayer(corps: Readable, port: number, journal: Journal): AsyncG
   try {
     for await (const morceau of corps) yield morceau as Buffer;
   } catch (e) {
-    journal.info(`[sandbox-preview] flux amont interrompu (port ${port}) : ${reprPy(String(e))}`);
+    journal.info(`[sandbox-preview] flux amont interrompu (port ${port}) : ${JSON.stringify(String(e))}`);
   }
 }
 

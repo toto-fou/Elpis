@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/browser/session.ts — `pw_session` : ouverture (garde de l'adresse ; quand un secret attaché couvre l'origine, session ordinaire ouverte pour lui avec le TLS de sa politique et un `http-auth` appliqué, liée à ce secret et reprise pour lui ensuite ; propriété posée par l'outil), arrêt, état, liste, nettoyage ; aucun identifiant n'est accepté ni retenu. */
-import { ErreurPython, estDict, intPy, nomTypePy, strPy, veritePy } from "@elpis/common";
+import { estDict, integerFromText, nomTypePy, strPy, veritePy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { randomBytes } from "node:crypto";
 
@@ -32,13 +32,9 @@ export const SESSION_DISPARUE = new Set(["session_not_found", "session_expired"]
 function fenetre(viewport: string): Dict | null {
   const v = viewport.toLowerCase();
   const i = v.indexOf("x");
-  if (i < 0) return null;
-  try {
-    return { width: intPy(v.slice(0, i)), height: intPy(v.slice(i + 1)) };
-  } catch (e) {
-    if (!(e instanceof ErreurPython)) throw e;
-    return null;
-  }
+  const width = i < 0 ? undefined : integerFromText(v.slice(0, i));
+  const height = i < 0 ? undefined : integerFromText(v.slice(i + 1));
+  return width === undefined || height === undefined ? null : { width, height };
 }
 
 /** Secret de la session à ouvrir sur `url` : `secret=` contrôlé par le core, sinon le seul secret attaché qui couvre l'origine (plusieurs : `secret_ambiguous`) ; `null` : session ordinaire ; un `http-auth` sans nom d'utilisateur est refusé avant toute résolution. */
@@ -124,7 +120,7 @@ async function reprendreSession(
       });
   }
   const r = await client.req("POST", "/action", { json: { session_id: sid, type: "goto", url } });
-  if (estDict(r) && SESSION_DISPARUE.has(strPy(r["error"] ?? ""))) {
+  if (estDict(r) && typeof r["error"] === "string" && SESSION_DISPARUE.has(r["error"])) {
     oublier(client.owner, sid);
     return null;
   }

@@ -2,7 +2,7 @@
 /** apps/toolhost/src/mcp/browser/page.ts — `pw_page` (inspection relevée par la mémoire AX, captures, texte, onglets…), `pw_dialog`, `pw_wait` (pause ou condition sondée par tranches, battement) et `pw_expect`. */
 import { setTimeout as dormir } from "node:timers/promises";
 
-import { estDict, strPy, veritePy } from "@elpis/common";
+import { estDict } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import {
   axExtractNodesFromInspect,
@@ -13,6 +13,8 @@ import {
   first,
   mergeTarget,
   mergeValue,
+  parsePageState,
+  parseServiceError,
   recordInspection,
   screenshotResult,
 } from "@elpis/browser";
@@ -20,7 +22,7 @@ import type { ClientNavigateur } from "@elpis/browser";
 import { Heartbeat } from "@elpis/mcp-tools";
 import type { ContexteAppel } from "@elpis/mcp-tools";
 
-import { borne, entierEnv, ouChamps, ouvrirAppel, refusUrlAppel } from "./appel";
+import { borne, entierEnv, ouvrirAppel, refusUrlAppel } from "./appel";
 import type { ServicesBrowser } from "./appel";
 import { byNonNuls } from "./elements";
 import { bestEffortQuiet } from "../../best-effort";
@@ -85,13 +87,11 @@ export function pwPage(s: ServicesBrowser) {
         params,
         vision: !a.skip_screenshot,
       });
-      if (ax !== null && estDict(r)) {
-        const url = ouChamps(r, "url", "current_url");
-        if (veritePy(url))
-          await bestEffortQuiet("browser: recording the inspection", () =>
-            recordInspection(ax, url as string, axExtractNodesFromInspect(r)),
-          );
-      }
+      const url = ax !== null && estDict(r) ? parsePageState(r)?.fields.url : undefined;
+      if (ax !== null && url)
+        await bestEffortQuiet("browser: recording the inspection", () =>
+          recordInspection(ax, url, axExtractNodesFromInspect(r)),
+        );
       return r;
     }
     if (op === "screenshot") {
@@ -206,8 +206,8 @@ async function attendreCondition(
   const condition = a.condition;
   if (!CONDITIONS.includes(condition))
     return errPw(`condition=${JSON.stringify(condition)} unknown`, `use: ${CONDITIONS.join("|")}`);
-  const maxS = entierEnv("PLAYWRIGHT_WAIT_MAX_S", "300");
-  const trancheMs = entierEnv("PLAYWRIGHT_WAIT_CHUNK_MS", "8000");
+  const maxS = entierEnv("PLAYWRIGHT_WAIT_MAX_S", 300);
+  const trancheMs = entierEnv("PLAYWRIGHT_WAIT_CHUNK_MS", 8000);
   const budget = borne(a.max_wait_s, 1, maxS);
   const sonde = borne(a.poll_ms, 50, 5000);
   const t0 = performance.now();
@@ -262,7 +262,7 @@ async function attendreCondition(
         continue;
       }
       return errPw(
-        strPy(veritePy(corps["error"]) ? corps["error"] : `wait failed (${code})`),
+        parseServiceError(corps)?.fields.error || `wait failed (${code})`,
         "check the selector and that the session is alive",
       );
     }
@@ -289,7 +289,7 @@ export function pwWait(s: ServicesBrowser) {
     if (o.refus !== null) return o.refus;
     const secondes = a.seconds;
     if (secondes && secondes > 0 && !(a.session_id && (a.target || a.selector))) {
-      const duree = Math.max(0, Math.min(secondes, entierEnv("PLAYWRIGHT_WAIT_MAX_S", "300")));
+      const duree = Math.max(0, Math.min(secondes, entierEnv("PLAYWRIGHT_WAIT_MAX_S", 300)));
       const t0 = performance.now();
       await new Heartbeat(ctx).avec(() => dormir(duree * 1000));
       return { ok: true, mode: "duration", elapsed_ms: Math.trunc(performance.now() - t0) };

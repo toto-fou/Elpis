@@ -93,3 +93,4 @@ export {
   waitPayload,
 } from "./client";
 export type { Echec, Locateur, OptionsClientNavigateur, OptionsRequete } from "./client";
+export { parsePageState, parseServiceError } from "./service-reply-schema";

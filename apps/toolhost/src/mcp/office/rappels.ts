@@ -7,7 +7,7 @@ import path from "node:path";
 
 import { estErreurAgent } from "@elpis/sandbox";
 import type { ErreurAgent } from "@elpis/sandbox";
-import { intPy, pyJsonDumps, pyJsonLoads } from "@elpis/common";
+import { pyJsonDumps, pyJsonLoads } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { MAX_FILE } from "../../files";
 import { ErreurCheminBac, lexicalRel, toContainer } from "@elpis/security";
@@ -19,6 +19,14 @@ import type { Espace } from "../espace";
 import { actuel, ecrireGarde, INJOIGNABLE, sauvegarde, sha256 } from "../fs/acces";
 import { RefusRappel } from "./worker";
 import type { Rappels, ReponseRappel } from "./worker";
+import { CALLBACKS, parseCallback } from "./worker-frame-schema";
+import type { Callback } from "./worker-frame-schema";
+
+/** The arguments of the callback `op`. */
+type Arguments<O extends Callback["op"]> = Extract<Callback, { op: O }>["args"];
+
+/** Size of a present entry of the sandbox agent (an exact integer, read through the agent's frame schema). */
+const tailleDe = (e: Dict): number => Number(e["size"] ?? 0);
 
 const DELAI_RENDU_MS = 60_000;
 /** Entrées d'un dossier montrées au modèle quand un chemin est introuvable. */
@@ -44,7 +52,7 @@ export interface DepsRappels {
   readonly espace: (username: string) => Promise<Espace>;
   readonly userId: (username: string) => Promise<number>;
   readonly convertir: typeof convertBytes;
-  readonly rendreEcharts: (options: readonly Dict[]) => Promise<Dict[]>;
+  readonly rendreEcharts: (options: readonly unknown[]) => Promise<Dict[]>;
   readonly dossierGraphiques: (username: string) => string;
   readonly journal: Journal;
 }
@@ -102,12 +110,12 @@ function erreurEcriture(e: ErreurAgent, rel: string): RefusRappel {
   });
 }
 
-function relatif(esp: Espace, chemin: unknown): string {
+function relatif(esp: Espace, chemin: string): string {
   try {
-    return lexicalRel(esp.racine, String(chemin ?? ""));
+    return lexicalRel(esp.racine, chemin);
   } catch (e) {
     if (!(e instanceof ErreurCheminBac)) throw e;
-    throw new RefusRappel("office", `'${String(chemin)}' is outside the sandbox`, {
+    throw new RefusRappel("office", `'${chemin}' is outside the sandbox`, {
       code: "bad_path",
       fix: "give a path inside /work, e.g. 'rapports/bilan.docx'",
     });
@@ -175,15 +183,15 @@ export function creerRappels(c: ContexteRappels, d: DepsRappels): Rappels {
     }
   };
 
-  const lire = async (args: Dict): Promise<ReponseRappel> => {
+  const lire = async (args: Arguments<"lire">): Promise<ReponseRappel> => {
     const esp = await espace();
-    const rel = relatif(esp, args["chemin"]);
-    const maxOctets = intPy(args["max_octets"] ?? 0);
+    const rel = relatif(esp, args.chemin);
+    const maxOctets = args.max_octets;
     try {
       const e = await esp.stat(rel);
       if (e["kind"] === "missing") throw new RefusRappel("introuvable", rel);
       if (e["kind"] === "dir") throw new RefusRappel("dossier", rel);
-      const taille = intPy(e["size"] || 0);
+      const taille = tailleDe(e);
       if (taille > maxOctets)
         throw new RefusRappel(
           "valeur",
@@ -196,9 +204,9 @@ export function creerRappels(c: ContexteRappels, d: DepsRappels): Rappels {
     }
   };
 
-  const lister = async (args: Dict): Promise<ReponseRappel> => {
+  const lister = async (args: Arguments<"lister">): Promise<ReponseRappel> => {
     const esp = await espace();
-    const rel = relatif(esp, args["chemin"]);
+    const rel = relatif(esp, args.chemin);
     try {
       const liste = await esp.lister(rel, { depth: 1, maxEntries: MAX_LISTE, hidden: false });
       const prefixe = rel ? `${rel}/` : "";
@@ -215,11 +223,10 @@ export function creerRappels(c: ContexteRappels, d: DepsRappels): Rappels {
     }
   };
 
-  const ecrire = async (args: Dict, corps: Buffer): Promise<ReponseRappel> => {
+  const ecrire = async (args: Arguments<"ecrire">, corps: Buffer): Promise<ReponseRappel> => {
     const esp = await espace();
-    const rel = relatif(esp, args["chemin"]);
-    const attendu =
-      args["attendu"] === null || args["attendu"] === undefined ? null : String(args["attendu"]);
+    const rel = relatif(esp, args.chemin);
+    const attendu = args.attendu;
     try {
       const etat = await actuel(esp, rel);
       if (attendu !== null && etat[2] !== attendu)
@@ -233,7 +240,7 @@ export function creerRappels(c: ContexteRappels, d: DepsRappels): Rappels {
         );
       const [eAvant, avant, shaAvant] = etat;
       // Trop gros pour l'historique de session : l'ancienne version est copiée en .bak, comme backup des outils fichiers.
-      const horsHistorique = avant !== null && intPy(eAvant["size"] || 0) > MAX_FILE;
+      const horsHistorique = avant !== null && tailleDe(eAvant) > MAX_FILE;
       if (horsHistorique && (await sauvegarde(esp, rel)) !== null)
         throw new RefusRappel(
           "office",
@@ -265,8 +272,8 @@ export function creerRappels(c: ContexteRappels, d: DepsRappels): Rappels {
     }
   };
 
-  const graphique = async (args: Dict): Promise<ReponseRappel> => {
-    const sid = [...String(args["id"] ?? "")].filter((ch) => /[\p{L}\p{N}]/u.test(ch)).join("");
+  const graphique = async (args: Arguments<"graphique">): Promise<ReponseRappel> => {
+    const sid = [...args.id].filter((ch) => /[\p{L}\p{N}]/u.test(ch)).join("");
     let texte: string;
     try {
       texte = await readFile(path.join(d.dossierGraphiques(c.username), `${sid}.json`), "utf8");
@@ -289,8 +296,8 @@ export function creerRappels(c: ContexteRappels, d: DepsRappels): Rappels {
     });
   };
 
-  const convertir = async (args: Dict, corps: Buffer): Promise<ReponseRappel> => {
-    const ext = String(args["ext"] ?? "").toLowerCase();
+  const convertir = async (args: Arguments<"convertir">, corps: Buffer): Promise<ReponseRappel> => {
+    const ext = args.ext.toLowerCase();
     const kind = KIND_EXPORT[ext];
     if (kind === undefined) throw new RefusRappel("execution", `unsupported extension: ${ext}`);
     const nom = `source.${kind}`;
@@ -328,8 +335,8 @@ export function creerRappels(c: ContexteRappels, d: DepsRappels): Rappels {
     }
   };
 
-  const svgPng = async (args: Dict): Promise<ReponseRappel> => {
-    const svgs = (Array.isArray(args["svgs"]) ? args["svgs"] : []).map(String);
+  const svgPng = async (args: Arguments<"svg_png">): Promise<ReponseRappel> => {
+    const svgs = args.svgs;
     try {
       const sorties = await d.convertir({
         uid: await d.userId(c.username),
@@ -348,10 +355,9 @@ export function creerRappels(c: ContexteRappels, d: DepsRappels): Rappels {
     }
   };
 
-  const echartsSvg = async (args: Dict): Promise<ReponseRappel> => {
-    const options = (Array.isArray(args["options"]) ? args["options"] : []) as Dict[];
+  const echartsSvg = async (args: Arguments<"echarts_svg">): Promise<ReponseRappel> => {
     try {
-      const sorties = await d.rendreEcharts(options);
+      const sorties = await d.rendreEcharts(args.options);
       for (const s of sorties) {
         const erreur = String(s["error"] ?? "").trim();
         if (erreur)
@@ -369,23 +375,25 @@ export function creerRappels(c: ContexteRappels, d: DepsRappels): Rappels {
   };
 
   return (op, args, corps) => {
-    switch (op) {
+    if (!CALLBACKS.has(op)) return Promise.reject(new RefusRappel("execution", `rappel inconnu : ${op}`));
+    const rappel = parseCallback(op, args);
+    if (rappel === null)
+      return Promise.reject(new RefusRappel("execution", `the arguments of the ${op} callback do not read`));
+    switch (rappel.op) {
       case "lire":
-        return lire(args);
+        return lire(rappel.args);
       case "lister":
-        return lister(args);
+        return lister(rappel.args);
       case "ecrire":
-        return ecrire(args, corps);
+        return ecrire(rappel.args, corps);
       case "graphique":
-        return graphique(args);
+        return graphique(rappel.args);
       case "convertir":
-        return convertir(args, corps);
+        return convertir(rappel.args, corps);
       case "svg_png":
-        return svgPng(args);
+        return svgPng(rappel.args);
       case "echarts_svg":
-        return echartsSvg(args);
-      default:
-        return Promise.reject(new RefusRappel("execution", `rappel inconnu : ${op}`));
+        return echartsSvg(rappel.args);
     }
   };
 }

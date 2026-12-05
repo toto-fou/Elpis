@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/terminal/ws.ts — WebSocket ↔ PTY (`_terminal_ws_loop`) : trame d'accueil, sortie en binaire avec contre-pression, frappe limitée, redimensionnement, ping, quota, inactivité, 4001 du relais. */
-import { ErreurPython, estDict, getPy, intPy, nomTypePy, veritePy, warnThrottled } from "@elpis/common";
+import { estDict, warnThrottled } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import WebSocket from "ws";
 import type { RawData } from "ws";
 
 import type { Journal } from "../journal";
+import { lireTaille, parseControlFrame } from "./control-frame-schema";
 import type { Consommateur, Terminal, Terminaux } from "./pty";
 import { quotaOctets, usageBac } from "./quota";
 import { redactedCause } from "../redacted-cause";
@@ -205,25 +206,14 @@ export async function boucleWs(
       return;
     }
     if (!estDict(obj)) {
-      ctx.journal.warn(`[PTY-WS] loop error: '${nomTypePy(obj)}' object has no attribute 'get'`);
+      const genre = Array.isArray(obj) ? "array" : obj === null ? "null" : typeof obj;
+      ctx.journal.warn(`[PTY-WS] control frame is not a JSON object (${genre}): connection closed`);
       terminer(1000);
       return;
     }
-    const premier = getPy(obj, "op", null);
-    const op = veritePy(premier) ? premier : getPy(obj, "type", null);
-    if (op === "resize") {
-      try {
-        const lignes = Math.max(1, intPy(getPy(obj, "rows", 24)));
-        const colonnes = Math.max(1, intPy(getPy(obj, "cols", 80)));
-        term.redimensionner(lignes, colonnes);
-      } catch (e) {
-        // a non-numeric size is ignored like the Python `int()` failure
-        if (!(e instanceof ErreurPython)) warnThrottled("terminal: resize request", redactedCause(e));
-        return;
-      }
-    } else if (op === "ping") {
-      envoyer(JSON.stringify({ type: "pong" }), false);
-    }
+    const trame = parseControlFrame(obj);
+    if (trame?.op === "resize") term.redimensionner(...lireTaille(trame));
+    else if (trame?.op === "ping") envoyer(JSON.stringify({ type: "pong" }), false);
   };
 
   const recevoir = (donnees: RawData, binaire: boolean): void => {

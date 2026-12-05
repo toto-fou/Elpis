@@ -138,3 +138,18 @@ describe("qmarkVersDollar : commentaires en bloc (écart voulu à pg8000, qui y 
     expect(qmarkVersDollar("SELECT ? /* ? ?")).toBe("SELECT $1 /* ? ?");
   });
 });
+
+describe("first word of a statement: the characters skipped before it", () => {
+  // The separators FS and US (U+001C, U+001F), three white space characters (space, U+0085, U+3000) and U+FEFF.
+  it.each([
+    ["\x1c", ""],
+    ["\x1f", ""],
+    [" ", "BEGIN"],
+    ["\x85", "BEGIN"],
+    ["\u3000", "BEGIN"],
+    ["\ufeff", ""],
+  ])("%j then BEGIN", (c, word) => {
+    expect(firstWord(`${c}BEGIN`)).toBe(word);
+    expect(firstWord(`-- note\n${c}BEGIN`)).toBe(word);
+  });
+});

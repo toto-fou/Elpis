@@ -126,7 +126,9 @@ const HTML: [html: string, rewritten: boolean][] = [
   ['<video poster="/p.png">', true], ["<obj data=/d>", true], ['<button formaction="/f">', true],
   ["<style>body{background:URL(/a.png)}</style>", true], ["<style>@IMPORT '/a.css';</style>", true],
   ['<img src="//cdn/a.png">', false], ['<img\fsrc="/a.png">', true], ['<img\u00A0src="/a.png">', true],
-  ['<img\x85src="/a.png">', true], ['<img\x1csrc="/a.png">', true],
+  ['<img\x85src="/a.png">', true],
+  // U+001C..U+001F are separators, not white space (HTML reads them as part of the tag name)
+  ['<img\x1csrc="/a.png">', false],
   // behaviour change: names compared in ASCII case as browsers do (Python's re.I also took U+017F for s, U+0130 and U+0131 for i)
   ['<img \u017Frc="/a.png">', false], ['<video po\u017Fter="/p.png">', false],
   ['<form act\u0130on="/s">', false], ['<form act\u0131on="/s">', false], ['<button formact\u0131on="/f">', false],

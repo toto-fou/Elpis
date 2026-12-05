@@ -102,9 +102,17 @@ const RETIRED_BREAKS = new Set([162, 566, 779, 930, 1103, 1448, 1512, 1801, 1896
 /** Recorded cases retired by index: a GLM value that is an integer of more than 4300 digits stayed text under Python's integer limit; JSON.parse reads it as a number. */
 const RETIRED_DIGITS = new Set([41, 94]);
 
+/** Recorded cases retired by index: U+001C..U+001F between the JSON objects of a reply were white space for Python's `\s`; they are separators, so the reply is text. */
+const RETIRED_SEPARATORS = new Set([1604]);
+
 const KEPT = V.cas
   .map((c, i) => [i, c] as const)
-  .filter(([i]) => ![RETIRED_CASES, RETIRED_DOTTED_I, RETIRED_BREAKS, RETIRED_DIGITS].some((s) => s.has(i)));
+  .filter(
+    ([i]) =>
+      ![RETIRED_CASES, RETIRED_DOTTED_I, RETIRED_BREAKS, RETIRED_DIGITS, RETIRED_SEPARATORS].some((s) =>
+        s.has(i),
+      ),
+  );
 
 describe("analyse des appels écrits en texte", () => {
   it.each(KEPT)("cas %i", (_i, c) => {

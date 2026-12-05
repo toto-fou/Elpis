@@ -5,7 +5,6 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 
 import {
-  BLANC_PY,
   comparePointsDeCode,
   decoderUtf8,
   encodeUtf8Strict,
@@ -298,15 +297,17 @@ function jetonsVerifies(raw: unknown, where: string): Record<string, string> {
 }
 
 // Échappement CSS : seulement vers une ponctuation (`\72` = « r » écrirait `url(` sans l'écrire).
-const ECHAPPEMENT = new RegExp(`\\\\(?:([0-9a-fA-F]{1,6})${BLANC_PY}?|(.)|$)`, "gsu");
+const ECHAPPEMENT = /\\(?:([0-9a-fA-F]{1,6})\p{White_Space}?|(.)|$)/gsu;
 const COMMENTAIRE = /\/\*.*?\*\//gsu;
-const URL_CSS = new RegExp(`url\\(${BLANC_PY}*(['"]?)(.*?)\\1${BLANC_PY}*\\)`, "gisu");
+const URL_CSS = /url\(\p{White_Space}*(['"]?)(.*?)\1\p{White_Space}*\)/gisu;
 // `re.I` Unicode de Python : i ↔ U+0130 U+0131, s ↔ U+017F, k ↔ U+212A, comme dans `_DATA_IMG_RE`.
 const DATA_IMG =
   /^[dD][aA][tT][aA]:[iI\u0130\u0131][mM][aA][gG][eE]\/(?:[pP][nN][gG]|[jJ][pP][eE][gG]|[wW][eE][bB][pP]|[gG][iI\u0130\u0131][fF])(?:;[bB][aA][sS\u017f][eE]64)?,[A-Za-z0-9+/=%._\-\u0130\u0131\u017f\u212a]*$/u;
 const REF_ASSET = /^(?:\.\/)?assets\/([^/\\?#]+)$/u;
 const AT_RULE = /@(-?[a-zA-Z][a-zA-Z-]*)/g;
-const BEHAVIOR = new RegExp(`behavior${BLANC_PY}*:`, "u");
+/** Gap the refusal of `behavior:` reads before its colon: white space or a separator U+001C–U+001F. */
+const BEHAVIOR_GAP = "[\\p{White_Space}\\x1c-\\x1f]";
+const BEHAVIOR = new RegExp(`behavior${BEHAVIOR_GAP}*:`, "u");
 const INTERDITS_CSS: readonly (readonly [string, string])[] = [
   ["</", "« </ » interdit"],
   ["@import", "@import interdit"],

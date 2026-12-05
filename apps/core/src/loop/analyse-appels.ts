@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/loop/analyse-appels.ts — appels d'outils écrits en texte (Qwen, GLM, `<function=…>`, JSON) et nettoyage de leur balisage visible. */
-import { BLANC_PY, bestEffort, estDict, parseStoredJson, poserCle, safeSlice } from "@elpis/common";
+import { bestEffort, estDict, parseStoredJson, poserCle, safeSlice } from "@elpis/common";
 
 import { journal } from "../journal";
 
@@ -17,7 +17,8 @@ const PARSE_DIAGNOSTIC_MSG =
 
 export type AppelTexte = [unknown, unknown];
 
-const B = BLANC_PY;
+/** White space between pieces of markup: the Unicode White_Space property. */
+const B = "\\p{White_Space}";
 const NOM = "[\\p{L}\\p{N}_.\\-]";
 const FIN_PY = "(?=\\n?$)";
 const GLM_NAME_RE = new RegExp(`^${NOM}{1,128}$`, "u");

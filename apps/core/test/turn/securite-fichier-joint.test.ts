@@ -2,7 +2,6 @@
 /** apps/core/test/turn/securite-fichier-joint.test.ts — titre du premier message : blocs de fichiers retirés en temps linéaire, mêmes résultats que l'ancienne regex. */
 import "../moteur-environnement";
 
-import { BLANC_PY } from "@elpis/common";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
@@ -14,7 +13,7 @@ import { prepareTurn } from "../../src/turn/preparation";
 import type { DependancesTour } from "../../src/turn/preparation";
 import { parseTurnBody } from "../../src/turn/turn-body-schema";
 
-const B = BLANC_PY;
+const B = "\\p{White_Space}";
 const ANCIENNE = new RegExp(
   `---${B}*FILE:${B}*[^\\n]+?${B}*---[\\s\\S]*?---${B}*END FILE${B}*---${B}*`,
   "gu",

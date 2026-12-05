@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/git/rf.ts — `git_rf` (git_tools.py) : bibliothèques Robot Framework d'un dépôt (Python lu comme `ast`, .robot/.resource par motifs), recherche d'un mot-clé, bloc *** Settings ***. */
 import type { Dict } from "@elpis/common";
-import { BLANC_PY, comparePointsDeCode, warnThrottled, safeSlice } from "@elpis/common";
+import { comparePointsDeCode, warnThrottled, safeSlice } from "@elpis/common";
 import { ok } from "@elpis/mcp-tools";
 
 import type { Espace } from "../espace";
@@ -369,12 +369,13 @@ function motsClesPython(relDepot: string, contenu: string, init: boolean): Dict 
   };
 }
 
-const B = BLANC_PY;
+/** White space between the cells of a Robot Framework line: the Unicode White_Space property. */
+const B = "\\p{White_Space}";
 const SECTION_MC = new RegExp(`^\\*+${B}*Keywords?${B}*\\*+`, "iu");
 const SECTION_REGLAGES = new RegExp(`^\\*+${B}*Settings?${B}*\\*+`, "iu");
 const IMPORT = new RegExp(`^(Library|Resource)${B}{2,}((?:(?!${B}).)+)`, "u");
 
-/** `str.split()` sans argument. */
+/** The words of `s`: its pieces between runs of white space. */
 function mots(s: string): string[] {
   const t = s.trim();
   return t ? t.split(new RegExp(`${B}+`, "u")) : [];

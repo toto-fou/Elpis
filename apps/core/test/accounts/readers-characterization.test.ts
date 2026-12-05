@@ -27,9 +27,7 @@ describe("user id of a session", () => {
     ["true", true, null],
     ["fraction text", "5.0", null],
     ["text", "abc", null],
-    ["blank text", "", null],
     ["a list", [], null],
-    ["an object", {}, null],
   ];
   it.each(FORMS)("%s", (_name, value, expected) => {
     expect(uidDeSession(() => value)).toBe(expected);

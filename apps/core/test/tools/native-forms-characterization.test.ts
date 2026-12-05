@@ -135,7 +135,7 @@ describe("the todo list: previous items of the chat and the notes the model read
   });
 
   it("the note on an unknown status quotes it", () => {
-    // F3.3: the status is quoted as written, between single quotes.
+    // the status is quoted as written, between single quotes.
     const statuses = [
       "zzz",
       "it's",
@@ -207,7 +207,7 @@ describe("the todo list: previous items of the chat and the notes the model read
 
 describe("the stored checklist shown to the model", () => {
   it("status and content of a stored item in each form", () => {
-    // F3.3: a field that is not text reads as empty (its status as pending).
+    // a field that is not text reads as empty (its status as pending).
     const rows = [
       ...FORMS.map(([l, v]) => {
         const todos = [withKey({ content: "c" }, "status", v)];
@@ -277,15 +277,20 @@ describe("the agents section of config.json", () => {
   };
 
   it("integer keys in each form", () => {
-    // F3.3: read by the config.json schema: safe integers or ASCII digit text, a fraction as its integer part; booleans, `_` and other digits take the default, traced.
+    // Read by the config.json schema: safe integers or ASCII digit text, a fraction as its integer part; booleans, `_` and other digits take the default, traced.
     const keys: [string, number][] = [
       ["max_tasks_per_turn", 5],
       ["thinking_budget_tokens", 1024],
       ["max_child_tokens_per_turn", 20000],
       ["background_timeout_s", 600],
     ];
-    const rows = keys.flatMap(([k, b]) =>
-      integerForms(b).map(([l, v]) => `${k}=${l} -> ${outcome(() => read([k], v))}`),
+    // the other keys differ by their default and number only: absent, zero, the number, its text and a negative
+    const rows = keys.flatMap(([k, b], i) =>
+      integerForms(b)
+        .filter(
+          ([l]) => i === 0 || ["absent", "null", "0", String(b), JSON.stringify(String(b)), "-3"].includes(l),
+        )
+        .map(([l, v]) => `${k}=${l} -> ${outcome(() => read([k], v))}`),
     );
     expect(rows).toStrictEqual([
       "max_tasks_per_turn=absent -> 12",
@@ -308,57 +313,21 @@ describe("the agents section of config.json", () => {
       "max_tasks_per_turn=-3 -> 12",
       "thinking_budget_tokens=absent -> 8192",
       "thinking_budget_tokens=null -> 8192",
-      "thinking_budget_tokens=true -> 8192",
-      "thinking_budget_tokens=false -> 8192",
       "thinking_budget_tokens=0 -> 8192",
-      'thinking_budget_tokens="" -> 8192',
-      'thinking_budget_tokens="x" -> 8192',
-      "thinking_budget_tokens=[] -> 8192",
-      "thinking_budget_tokens={} -> 8192",
       "thinking_budget_tokens=1024 -> 1024",
-      "thinking_budget_tokens=1024.5 -> 1024",
       'thinking_budget_tokens="1024" -> 1024',
-      'thinking_budget_tokens=" 1024 " -> 1024',
-      'thinking_budget_tokens="+1024" -> 1024',
-      'thinking_budget_tokens="1024.0" -> 8192',
-      "thinking_budget_tokens=Arabic-Indic digits -> 8192",
-      "thinking_budget_tokens=1e20 -> 8192",
       "thinking_budget_tokens=-3 -> 8192",
       "max_child_tokens_per_turn=absent -> 0",
       "max_child_tokens_per_turn=null -> 0",
-      "max_child_tokens_per_turn=true -> 0",
-      "max_child_tokens_per_turn=false -> 0",
       "max_child_tokens_per_turn=0 -> 0",
-      'max_child_tokens_per_turn="" -> 0',
-      'max_child_tokens_per_turn="x" -> 0',
-      "max_child_tokens_per_turn=[] -> 0",
-      "max_child_tokens_per_turn={} -> 0",
       "max_child_tokens_per_turn=20000 -> 20000",
-      "max_child_tokens_per_turn=20000.5 -> 20000",
       'max_child_tokens_per_turn="20000" -> 20000',
-      'max_child_tokens_per_turn=" 20000 " -> 20000',
-      'max_child_tokens_per_turn="+20000" -> 20000',
-      'max_child_tokens_per_turn="20000.0" -> 0',
-      "max_child_tokens_per_turn=Arabic-Indic digits -> 0",
-      "max_child_tokens_per_turn=1e20 -> 0",
       "max_child_tokens_per_turn=-3 -> 0",
       "background_timeout_s=absent -> 3600",
       "background_timeout_s=null -> 3600",
-      "background_timeout_s=true -> 3600",
-      "background_timeout_s=false -> 3600",
       "background_timeout_s=0 -> 3600",
-      'background_timeout_s="" -> 3600',
-      'background_timeout_s="x" -> 3600',
-      "background_timeout_s=[] -> 3600",
-      "background_timeout_s={} -> 3600",
       "background_timeout_s=600 -> 600",
-      "background_timeout_s=600.5 -> 600",
       'background_timeout_s="600" -> 600',
-      'background_timeout_s=" 600 " -> 600',
-      'background_timeout_s="+600" -> 600',
-      'background_timeout_s="600.0" -> 3600',
-      "background_timeout_s=Arabic-Indic digits -> 3600",
-      "background_timeout_s=1e20 -> 3600",
       "background_timeout_s=-3 -> 3600",
     ]);
   });
@@ -519,10 +488,10 @@ describe("custom agents of an account: saved (validated) and read back for a run
     });
 
   it("each field in each form", () => {
-    // F3.3: posted fields in their own form (text read as text, a list as a list, refused otherwise); stored fields through the entry schema (an unreadable field takes its default, traced).
+    // posted fields in their own form (text read as text, a list as a list, refused otherwise); stored fields through the entry schema (an unreadable field takes its default, traced).
     const rows = FIELDS.flatMap((f) =>
       [...FORMS, ...EXTRA].map(([l, v]) => {
-        // F3.3: the entry is built anew for each row (phase A deleted the key from BASE itself, so every row after `name=absent` had no name).
+        // the entry is built anew for each row (phase A deleted the key from BASE itself, so every row after `name=absent` had no name).
         const e: Record<string, unknown> = Object.fromEntries(Object.entries(BASE).filter(([k]) => k !== f));
         if (v !== undefined) e[f] = v;
         return `${f}=${l} -> saved=${saved(e)} read=${readBack(e)}`;

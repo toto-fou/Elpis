@@ -79,6 +79,8 @@ describe("listen change: refused while HTTPS is on, as the settings read", () =>
       [true, 409],
       [false, 200],
       ["false", 200],
+      ["true", 409],
+      ["yes", 409],
       ["oui", 409],
       [1, 409],
       [0, 200],

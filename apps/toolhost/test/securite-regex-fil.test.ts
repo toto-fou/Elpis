@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/test/securite-regex-fil.test.ts — motifs reçus des outils : exécutés dans un thread tué à l'échéance, la boucle de l'hôte reste libre et les résultats ordinaires restent ceux de Python. */
+/** apps/toolhost/test/securite-regex-fil.test.ts — motifs reçus des outils : exécutés dans un thread tué à l'échéance, la boucle de l'hôte reste libre et les résultats ordinaires restent ceux de l'exécution sur place. */
 import { readFileSync, writeFileSync } from "node:fs";
 import { performance } from "node:perf_hooks";
 import path from "node:path";
@@ -233,7 +233,7 @@ describe.skipIf(!PYTHON)("edit_file", () => {
     }
   }, 90_000);
 
-  it("motifs ordinaires : même résultat, et le refus du gabarit reste celui de Python", async () => {
+  it("motifs ordinaires : même résultat, et le gabarit invalide est refusé", async () => {
     writeFileSync(travail("n.txt"), "foo 1\nbar 2\nfoo 3\n");
     const { c, fermer } = await clientFs();
     try {
@@ -387,8 +387,9 @@ describe("SessionCalcul : recherches de motifs", () => {
 
   it("mêmes résultats que sur place sur les vecteurs de motifs (recherche, occurrences, remplacement, lignes, refus)", async () => {
     installerDelaiRegex(30_000);
-    const V = JSON.parse(readFileSync(new URL("./vecteurs/fs-regex.json", import.meta.url), "utf-8")) as {
-      cas: { motif: string; flags: number; textes?: { texte: string }[] }[];
+    // Input corpus: patterns (with their flags) and the texts they are run on; no recorded output.
+    const V = JSON.parse(readFileSync(new URL("./vecteurs/regex-corpus.json", import.meta.url), "utf-8")) as {
+      cas: { motif: string; flags: number; textes: string[] }[];
     };
     const IGNORECASE = 2;
     const MULTILINE = 8;
@@ -396,7 +397,6 @@ describe("SessionCalcul : recherches de motifs", () => {
     let vus = 0;
     await avecFilCalcul(async (fil) => {
       for (const cas of V.cas) {
-        if (cas.textes === undefined || (cas.flags & ~(IGNORECASE | MULTILINE | DOTALL)) !== 0) continue;
         let m;
         try {
           m = compilePattern(cas.motif, {
@@ -410,7 +410,7 @@ describe("SessionCalcul : recherches de motifs", () => {
         }
         const gabarit = parseTemplate("<\\g<0>>", m);
         const un = parseTemplate("X", m);
-        for (const { texte } of cas.textes) {
+        for (const texte of cas.textes) {
           vus++;
           expect(await fil.present(m, texte)).toBe(matcher(m)(texte));
           expect([...(await fil.occurrences(m, texte))]).toEqual(

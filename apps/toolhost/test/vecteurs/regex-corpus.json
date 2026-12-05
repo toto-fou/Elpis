@@ -1,0 +1,1821 @@
+{
+ "cas": [
+  {
+   "motif": "def \\w+",
+   "flags": 0,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "^import",
+   "flags": 8,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "^import",
+   "flags": 0,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "\\bfoo\\b",
+   "flags": 0,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "(?P<n>\\d+)",
+   "flags": 0,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "<.*?>",
+   "flags": 0,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "<.*>",
+   "flags": 0,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "(?<=a)b",
+   "flags": 0,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "(?<!a)b",
+   "flags": 0,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "\\w+",
+   "flags": 0,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "\\W+",
+   "flags": 0,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "\\d",
+   "flags": 0,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "\\D+",
+   "flags": 0,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "\\s+",
+   "flags": 0,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "\\S+",
+   "flags": 0,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "$",
+   "flags": 0,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "$",
+   "flags": 8,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "\\n$",
+   "flags": 0,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "a.c",
+   "flags": 0,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "a.c",
+   "flags": 16,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": ".+",
+   "flags": 0,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "(?s).+",
+   "flags": 0,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "\\Aimport",
+   "flags": 8,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "\\Z",
+   "flags": 0,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "(?i)istanbul",
+   "flags": 0,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "i",
+   "flags": 2,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "[a-z]+",
+   "flags": 2,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "[^a-z]+",
+   "flags": 2,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "k",
+   "flags": 2,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "s",
+   "flags": 2,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "(?i:FOO)bar",
+   "flags": 0,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "(?-i:foo)bar",
+   "flags": 2,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "(?x) d e f  # commentaire\\n \\s",
+   "flags": 0,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "(a)(b)?",
+   "flags": 0,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "(?:ab)+",
+   "flags": 0,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "a{2}",
+   "flags": 0,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "a{,2}",
+   "flags": 0,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "a{2,}",
+   "flags": 0,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "x{a}",
+   "flags": 0,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "{}",
+   "flags": 0,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "a{1,3}?",
+   "flags": 0,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "[\\w.]+",
+   "flags": 0,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "[\\d\\s]+",
+   "flags": 0,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "[^\\W\\d]+",
+   "flags": 0,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "[-a]",
+   "flags": 0,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "[a-]",
+   "flags": 0,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "[]a]",
+   "flags": 0,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "[\\]]",
+   "flags": 0,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "\\x41é\\U0001f600",
+   "flags": 0,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "\\101\\0",
+   "flags": 0,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "(a)\\1",
+   "flags": 0,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "(?P<x>a)(?P=x)",
+   "flags": 0,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "(?>a+)b",
+   "flags": 0,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "a++b",
+   "flags": 0,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "a*+a",
+   "flags": 0,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "(?#c)a",
+   "flags": 0,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "(?=a)a",
+   "flags": 0,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "(?!a).",
+   "flags": 0,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "\\b",
+   "flags": 0,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "\\B",
+   "flags": 0,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "(?a)\\w+",
+   "flags": 0,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "(?a)\\d+",
+   "flags": 0,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "\\.\\*\\?",
+   "flags": 0,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "\\:\\#\\ \\-\\'",
+   "flags": 0,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "a|b|c",
+   "flags": 0,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "(a|ab)(c|bcd)",
+   "flags": 0,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "^\\s*$",
+   "flags": 8,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "foo(?=bar)",
+   "flags": 0,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "(?<=\\d{2})\\s",
+   "flags": 0,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "[à-ÿ]+",
+   "flags": 0,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "\\N{EM DASH}",
+   "flags": 0,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "(?i)[^i]",
+   "flags": 0,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "(?i)İ",
+   "flags": 0,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "^",
+   "flags": 8,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "(?m)^\\w",
+   "flags": 0,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "\\r?\\n",
+   "flags": 0,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "(?P<é>x)",
+   "flags": 0,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "(a)(?(1)b|c)",
+   "flags": 0,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  },
+  {
+   "motif": "[[:alpha:]]",
+   "flags": 0,
+   "textes": [
+    "",
+    "abc",
+    "def foo(bar):\n    return bar\n",
+    "x = 1\ny = 22\n",
+    "line\n",
+    "a\nb\n\nc",
+    "café naïve ÉTÉ",
+    "😀 emoji 😀x",
+    "tab\there\u001cfsnel nb　id",
+    "İstanbul ıi I i K k ſ s",
+    "٣٤ 12 ½",
+    "foo_bar fooBar foo-bar",
+    "a.b*c?d[e]",
+    "\r\nwin\r\n",
+    "<<a>> <b> <>",
+    "aaa bbb aaa",
+    "import os\nfrom x import y\nimport sys\n"
+   ]
+  }
+ ]
+}

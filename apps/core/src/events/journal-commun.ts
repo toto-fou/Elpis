@@ -88,7 +88,7 @@ function extrasSurs(extras: Readonly<Record<string, unknown>>): Record<string, u
   const surs: Record<string, unknown> = {};
   for (const [cle, valeur] of Object.entries(extras)) {
     try {
-      JSON.stringify(valeur);
+      pyJsonDumps(valeur);
       surs[cle] = valeur;
     } catch (e) {
       if (!(e instanceof TypeError || e instanceof RangeError)) throw e;

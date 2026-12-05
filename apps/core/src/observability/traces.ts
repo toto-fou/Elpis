@@ -4,7 +4,6 @@ import {
   bestEffort,
   comparePointsDeCode,
   estErreurAnnulation,
-  estErreurPython,
   safeSlice,
 } from "@elpis/common";
 
@@ -24,9 +23,8 @@ interface Compte {
 
 const comptes = new Map<string, Compte>();
 
-/** `type(exc).__name__` : le type Python d'une ErreurPython, sinon le nom de l'erreur. */
+/** Le nom de l'erreur, sinon le type de la valeur levée. */
 function nomType(e: unknown): string {
-  if (estErreurPython(e)) return e.type;
   if (e instanceof Error) return e.name;
   return typeof e;
 }

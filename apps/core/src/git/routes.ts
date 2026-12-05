@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/git/routes.ts — `/api/git/connectors*` : comptes git du compte et leur portée (tout l'hôte, une organisation ou un dépôt), jeton en écriture seule dans le coffre « Secrets », test et dépôts côté serveur sous garde SSRF (shared_infra/git/routes.py). */
-import { HttpError, urlsplit, safeSlice, lire, copieDict } from "@elpis/common";
+import { HttpError, urlsplit, safeSlice, copieDict } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import {
   schemaCorpsAnalyseUrlGit,
@@ -13,6 +13,7 @@ import type { auditEvent } from "@elpis/security";
 import type { Resolveur } from "@elpis/security";
 import { cleServeurGit } from "@elpis/sandbox/shared";
 import type { FastifyRequest } from "fastify";
+import { z } from "zod";
 
 import {
   cheminDeLUrl,
@@ -117,16 +118,26 @@ function porteeSaisie(brut: string | null | undefined): string {
   return chemin;
 }
 
+/** The two spellings of a repository in a provider's list: its clone address, else its full name (an item that is no object, or a field that is no text, is absent). */
+const repoRefSchema = z.object({ clone_url: z.unknown().optional(), full_name: z.unknown().optional() });
+
+/** Le chemin d'un dépôt d'une liste du fournisseur : par son adresse de clonage, à défaut son nom complet ; `null` sans l'un ni l'autre. */
+function repoPath(d: unknown): string | null {
+  const ref = repoRefSchema.safeParse(d);
+  if (!ref.success) return null;
+  const { clone_url: url, full_name: nom } = ref.data;
+  return (
+    (typeof url === "string" ? cheminDeLUrl(url) : null) ??
+    (typeof nom === "string" ? cheminDepot(nom) || null : null)
+  );
+}
+
 /** Dépôts d'une liste que la portée du compte couvre (par l'adresse de clonage, à défaut le nom complet), comparés selon son type. */
 function depotsCouverts(depots: unknown, l: LigneConnecteur): unknown {
   const chemin = l.path ?? "";
   if (!chemin || !Array.isArray(depots)) return depots;
   return depots.filter((d) => {
-    const url = lire(d, "clone_url");
-    const nom = lire(d, "full_name");
-    const lu =
-      (typeof url === "string" ? cheminDeLUrl(url) : null) ??
-      (typeof nom === "string" ? cheminDepot(nom) || null : null);
+    const lu = repoPath(d);
     return cheminCouvre(chemin, lu === null ? null : cheminPourType(lu, l.provider_type));
   });
 }
@@ -149,11 +160,7 @@ function depotsPermis(
   const portees = serveurs.filter((s) => cleServeurGit(s.host) === cleServeurGit(l.host)).map((s) => s.path);
   if (!Array.isArray(depots)) return depots;
   return depots.filter((d) => {
-    const url = lire(d, "clone_url");
-    const nom = lire(d, "full_name");
-    const lu =
-      (typeof url === "string" ? cheminDeLUrl(url) : null) ??
-      (typeof nom === "string" ? cheminDepot(nom) || null : null);
+    const lu = repoPath(d);
     return portees.some((p) => cheminCouvre(p, lu));
   });
 }

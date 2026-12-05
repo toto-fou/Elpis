@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/routines/cron.ts — `validate_cron` (scheduling/routes_cron.py) : expression à 5 champs validée en miroir exact de `cronMatches`, 400 sinon. */
-import { splitPy } from "@elpis/common";
-
 import { HttpErrorEn } from "../erreur-bilingue";
+import { cronFields } from "../events/cron";
 
 /** Bornes par champ, dans l'ordre de `cronMatches` (jour de semaine : lundi = 1 … dimanche = 7). */
 const BORNES: readonly (readonly [string, number, number])[] = [
@@ -85,7 +84,7 @@ function validerChamp(jeton: string, bas: number, haut: number, champ: string): 
 /** Expression rognée si valide ; un motif que le matcher rejetterait en silence donne un 400. */
 export function validateCron(expr: string | null | undefined): string {
   const e = (expr || "").trim();
-  const parties = splitPy(e);
+  const parties = cronFields(e);
   if (parties.length !== 5)
     throw new HttpErrorEn(
       400,

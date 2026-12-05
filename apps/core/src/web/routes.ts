@@ -3,7 +3,7 @@
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 
-import { HttpError, quotePy, veritePy, warnThrottled } from "@elpis/common";
+import { HttpError, warnThrottled } from "@elpis/common";
 import { config, configView, httpsEnabled, httpsPorts } from "@elpis/config";
 import { Base64DecodeError, urlsafeB64Decode } from "@elpis/security";
 import type { FastifyReply, FastifyRequest } from "fastify";
@@ -129,7 +129,7 @@ function configPublique(req: FastifyRequest, mode: ModeApp): Dict {
     image_b64: LOGO_ELPIS,
   };
   let accueil: Dict = { ...defautAccueil, ...(dict(vue["welcome"]) ?? {}) };
-  if (accueil["type"] === "image" && !veritePy(accueil["image_b64"]))
+  if (accueil["type"] === "image" && !(typeof accueil["image_b64"] === "string" && accueil["image_b64"] !== ""))
     accueil["image_b64"] = defautAccueil.image_b64;
   const logo = logoAccueil();
   if (logo) accueil = { ...accueil, image_b64: `/api/welcome-image?v=${logo.empreinte}` };
@@ -204,7 +204,7 @@ export function creerFamilleInterface(mode: ModeApp, methodes?: MethodesConnexio
     };
   const adminRedirige = (req: FastifyRequest, rep: FastifyReply) => {
     const cible = urlPublique("ADMIN_PUBLIC_URL", req, "admin");
-    if (cible) return rep.redirect(quotePy(cible, ":/%#?=@[]!$&'()*+,;"), 302);
+    if (cible) return rep.redirect(cible.replace(/[^\w.~:/%#?=@[\]!$&'()*+,;-]/gu, (c) => encodeURIComponent(c)), 302);
     return rep.type("text/html; charset=utf-8").send(PAGE_ADMIN_SEPAREE);
   };
   const routes: DefinitionRoute[] = [

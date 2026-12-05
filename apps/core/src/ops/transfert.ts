@@ -197,7 +197,7 @@ function cellInteger(v: unknown): number {
 }
 
 /** Text of a cell read back from the database: bytes decoded, numbers as digits. */
-function textePy(v: unknown): string {
+function cellText(v: unknown): string {
   if (v instanceof Uint8Array) return Buffer.from(v).toString("utf8");
   if (typeof v === "string") return v;
   return String(v);
@@ -212,8 +212,8 @@ export function coerce(v: unknown, kind: "int" | "real" | "text"): Valeur {
       if (typeof v === "bigint") return v;
       if (typeof v === "number" && Number.isInteger(v)) return v;
       if (v instanceof Uint8Array)
-        throw new ErreurCoercition(`entier attendu : ${JSON.stringify(textePy(v))}`);
-      const s = trimWhiteSpace(textePy(v));
+        throw new ErreurCoercition(`entier attendu : ${JSON.stringify(cellText(v))}`);
+      const s = trimWhiteSpace(cellText(v));
       const n = integerFromText(s) ?? decimalFromText(s);
       if (n === undefined || !Number.isInteger(n))
         throw new ErreurCoercition(`entier attendu : ${JSON.stringify(v)}`);
@@ -222,12 +222,12 @@ export function coerce(v: unknown, kind: "int" | "real" | "text"): Valeur {
     if (kind === "real") {
       if (typeof v === "number") return v;
       if (typeof v === "bigint") return Number(v);
-      if (v instanceof Uint8Array) throw new ErreurCoercition(`réel attendu : ${JSON.stringify(textePy(v))}`);
-      const f = decimalFromText(trimWhiteSpace(textePy(v)));
-      if (f === undefined) throw new ErreurCoercition(`réel attendu : ${JSON.stringify(textePy(v))}`);
+      if (v instanceof Uint8Array) throw new ErreurCoercition(`réel attendu : ${JSON.stringify(cellText(v))}`);
+      const f = decimalFromText(trimWhiteSpace(cellText(v)));
+      if (f === undefined) throw new ErreurCoercition(`réel attendu : ${JSON.stringify(cellText(v))}`);
       return f;
     }
-    return textePy(v);
+    return cellText(v);
   } catch (e) {
     if (e instanceof ErreurCoercition) throw e;
     throw new ErreurCoercition(e instanceof Error ? e.message : String(e));

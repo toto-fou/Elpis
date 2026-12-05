@@ -719,7 +719,9 @@ export function calculerReglages(env: Env, brut: unknown, racine: string, chemin
     trimWhiteSpace(envText(env, "APP_DB_BACKEND") ?? database.backend).toLowerCase() || "sqlite";
   DB_BACKEND = ALIAS_BASE.get(DB_BACKEND) ?? DB_BACKEND;
   if (!["sqlite", "postgres"].includes(DB_BACKEND) && !DB_BACKENDS_RETIRED.includes(DB_BACKEND)) {
-    process.stderr.write(`[config] database.backend=${JSON.stringify(DB_BACKEND)} inconnu — SQLite utilisé.\n`);
+    process.stderr.write(
+      `[config] database.backend=${JSON.stringify(DB_BACKEND)} inconnu — SQLite utilisé.\n`,
+    );
     DB_BACKEND = "sqlite";
   }
   const DB_HOST = envText(env, "APP_DB_HOST") ?? database.host;
@@ -791,7 +793,11 @@ export function calculerReglages(env: Env, brut: unknown, racine: string, chemin
   const MAX_UPLOAD_BYTES = Math.max(1, MAX_UPLOAD_MB) * 1024 * 1024;
   const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
 
-  let LLM_SCHEDULING_MODE = (envText(env, "APP_LLM_SCHEDULING") ?? llm.scheduling_mode ?? "auto").toLowerCase();
+  let LLM_SCHEDULING_MODE = (
+    envText(env, "APP_LLM_SCHEDULING") ??
+    llm.scheduling_mode ??
+    "auto"
+  ).toLowerCase();
   if (!["auto", "classic", "optimized"].includes(LLM_SCHEDULING_MODE)) LLM_SCHEDULING_MODE = "auto";
 
   const compressionHot = compressionHotSettings(env, file);

@@ -186,7 +186,8 @@ export function savePassword(motDePasse: string, pending = false): void {
 /** Mot de passe de la cible enregistrée sans bascule (aucun pour un moteur retiré), ou "". */
 export function pendingPassword(): string {
   const pending = configFile().database.pending;
-  if (pending !== null && DB_BACKENDS_RETIRED.includes(trimWhiteSpace(pending.backend).toLowerCase())) return "";
+  if (pending !== null && DB_BACKENDS_RETIRED.includes(trimWhiteSpace(pending.backend).toLowerCase()))
+    return "";
   return (
     bestEffort(
       "[db-switch] read pending password file",

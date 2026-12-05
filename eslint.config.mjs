@@ -111,10 +111,12 @@ function hotSettingKeys(file) {
   const groups = ast.body
     .map((n) => (n.type === "ExportNamedDeclaration" ? n.declaration : n))
     .filter((f) => f?.type === "FunctionDeclaration" && /HotSettings$/u.test(f.id?.name ?? ""));
-  if (groups.length === 0) throw new Error("invariant 7: no hot settings group in packages/config/src/reglages.ts");
+  if (groups.length === 0)
+    throw new Error("invariant 7: no hot settings group in packages/config/src/reglages.ts");
   return groups.flatMap((f) => {
     const returned = f.body.body.find((s) => s.type === "ReturnStatement")?.argument;
-    if (returned?.type !== "ObjectExpression") throw new Error(`invariant 7: ${f.id.name} returns no object literal`);
+    if (returned?.type !== "ObjectExpression")
+      throw new Error(`invariant 7: ${f.id.name} returns no object literal`);
     return returned.properties.map((p) => {
       if (p.type !== "Property" || p.key.type !== "Identifier")
         throw new Error(`invariant 7: ${f.id.name} returns a key that is not a plain name`);

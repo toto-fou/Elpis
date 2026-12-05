@@ -402,13 +402,15 @@ describe("secrets de config.json", () => {
   });
 
   it("essai du moteur vocal avec le masque : le jeton enregistré pour la même adresse seulement, aucun écart signalé", () => {
-    const voix = configVoix(configFileOf({
-      voice: {
-        enabled: true,
-        stt: { endpoint_url: "http://stt.test/", format: "whisper.cpp", token: "JETON-STT" },
-        tts: { endpoint_url: "http://tts.test", format: "elpis-tts", token: "JETON-TTS" },
-      },
-    }));
+    const voix = configVoix(
+      configFileOf({
+        voice: {
+          enabled: true,
+          stt: { endpoint_url: "http://stt.test/", format: "whisper.cpp", token: "JETON-STT" },
+          tts: { endpoint_url: "http://tts.test", format: "elpis-tts", token: "JETON-TTS" },
+        },
+      }),
+    );
     const meme = { stt: { endpoint_url: "http://stt.test", token: MASQUE_SECRET } };
     expect(fusionVoix(voix, meme, "stt")["token"]).toBe("JETON-STT");
     expect(ecartsVoix(voix, meme)).toEqual([]);

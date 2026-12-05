@@ -39,9 +39,11 @@ describe("voice section: one key at a time", () => {
     expect(
       tab(
         forms.map((v) => {
-          const cfg = configVoix(configFileOf({
-            voice: { enabled: v, stt: { endpoint_url: "http://s" }, tts: { endpoint_url: "http://t" } },
-          }));
+          const cfg = configVoix(
+            configFileOf({
+              voice: { enabled: v, stt: { endpoint_url: "http://s" }, tts: { endpoint_url: "http://t" } },
+            }),
+          );
           return [v, cfg.enabled, drapeauxVoix(cfg)];
         }),
       ),
@@ -334,7 +336,12 @@ describe("voice section: one key at a time", () => {
 
   it("the section itself: absent, null or not an object", () => {
     expect(
-      tab([null, "x", [], 5, { stt: "x", tts: [] }, { stt: null }].map((v) => [v, configVoix(configFileOf({ voice: v }))])),
+      tab(
+        [null, "x", [], 5, { stt: "x", tts: [] }, { stt: null }].map((v) => [
+          v,
+          configVoix(configFileOf({ voice: v })),
+        ]),
+      ),
     ).toMatchInlineSnapshot(`
       "
       null  ->  {"enabled":false,"stt":{"endpoint_url":"","format":"whisper.cpp","model":"","language":"fr","prompt":"","token":"","logprob_min":-1,"timeout_sec":30,"max_upload_mb":10,"max_utterance_sec":30,"max_concurrent":1,"verify":true},"tts":{"endpoint_url":"","format":"elpis-tts","model":"","token":"","voice":"fr_FR-siwis-medium","speed":1,"timeout_sec":30,"max_chars":4000,"max_concurrent":2,"verify":true}}
@@ -357,7 +364,11 @@ describe("replies of the speech services", () => {
     await lan.arreter();
   });
 
-  const section = (format: string): SttConfig => ({ ...configVoix(configFileOf({})).stt, format, endpoint_url: lan.url });
+  const section = (format: string): SttConfig => ({
+    ...configVoix(configFileOf({})).stt,
+    format,
+    endpoint_url: lan.url,
+  });
   const voix = (format: string, extra: Partial<TtsConfig> = {}): TtsConfig => ({
     ...configVoix(configFileOf({})).tts,
     format,

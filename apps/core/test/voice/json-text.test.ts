@@ -40,7 +40,11 @@ describe("voice engines JSON (fake LAN engine)", () => {
   it("synthesis request: the JSON of the text, voice and speed", async () => {
     lan.reponses = [{ statut: 200, octets: "UklGRg==" }];
     lan.vues.length = 0;
-    await synthesize("L'été, 日本.", { ...configVoix(configFileOf({})).tts, endpoint_url: lan.url, speed: 1.25 });
+    await synthesize("L'été, 日本.", {
+      ...configVoix(configFileOf({})).tts,
+      endpoint_url: lan.url,
+      speed: 1.25,
+    });
     expect(JSON.parse(Buffer.from(lan.vues[0]?.corps ?? "", "base64").toString())).toEqual({
       text: "L'été, 日本.",
       voice: "fr_FR-siwis-medium",

@@ -585,11 +585,13 @@ describe("voix : client (délais, vérification TLS, panne)", () => {
     installerClientVoix(CLIENT_VOIX);
     try {
       expect(clientVoix()).toBe(CLIENT_VOIX);
-      await expect(clientVoix().sondeStt({ ...configVoix(configFileOf({})).stt, endpoint_url: "" })).rejects.toBeInstanceOf(
-        VoiceError,
-      );
+      await expect(
+        clientVoix().sondeStt({ ...configVoix(configFileOf({})).stt, endpoint_url: "" }),
+      ).rejects.toBeInstanceOf(VoiceError);
       lan.reponses = [{ statut: 200, json: { text: " ok " } }];
-      expect(await clientVoix().sondeStt({ ...configVoix(configFileOf({})).stt, endpoint_url: lan.url })).toMatchObject({
+      expect(
+        await clientVoix().sondeStt({ ...configVoix(configFileOf({})).stt, endpoint_url: lan.url }),
+      ).toMatchObject({
         text: "ok",
       });
     } finally {

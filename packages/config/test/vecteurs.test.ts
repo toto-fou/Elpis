@@ -824,7 +824,9 @@ const PURES: Readonly<Record<string, (...args: unknown[]) => unknown>> = {
 /** The recorded message of case `index` of retired_backend_message, its engine quoted as JSON text. */
 function quotedAsJson(index: number, engine: string): { valeur: unknown } {
   const recorded = vecteurs.fonctions_pures["retired_backend_message"]?.[index]?.valeur;
-  return { valeur: typeof recorded === "string" ? recorded.replace(`'${engine}'`, JSON.stringify(engine)) : recorded };
+  return {
+    valeur: typeof recorded === "string" ? recorded.replace(`'${engine}'`, JSON.stringify(engine)) : recorded,
+  };
 }
 
 /** Pure cases that read differently since config.json goes through its schema, by index: the value now and its rules. */

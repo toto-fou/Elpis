@@ -140,8 +140,9 @@ describe("ownership of a run and its timeline", () => {
 
   it.each([
     ['{"command":"ls -la"}', "command: ls -la"],
-    ['{"zzz": 1}', '{"zzz": 1}'],
-    ['{"path": ""}', '{"path": ""}'],
+    // A JSON object with no known key is shown compact (no space after `:` and `,`).
+    ['{"zzz": 1}', '{"zzz":1}'],
+    ['{"path": ""}', '{"path":""}'],
     ["{broken", "{broken"],
     ["plain text", "plain text"],
   ])("argument %j shows as %j", (raw, shown) => {

@@ -2,7 +2,7 @@
 /** apps/core/src/audit-log/diff-config.ts — différence feuille par feuille de deux config.json pour le journal de sécurité, secrets masqués à toute profondeur (clés, `env`, `headers`, lignes de commande, URL) et valeurs longues résumées. */
 import { createHash } from "node:crypto";
 
-import { estDict, pyJsonDumps } from "@elpis/common";
+import { estDict } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { estSecretMasque, sameValue } from "../admin/config";
 import {
@@ -32,9 +32,8 @@ export interface DiffConfig {
   more?: number;
 }
 
-const json = (v: unknown): string => pyJsonDumps(v, { ensureAscii: false, sortKeys: true });
-const octets = (v: unknown): number =>
-  Buffer.byteLength(pyJsonDumps(v, { ensureAscii: false, sortKeys: true, separators: [",", ":"] }), "utf8");
+const json = (v: unknown): string => JSON.stringify(v);
+const octets = (v: unknown): number => Buffer.byteLength(JSON.stringify(v), "utf8");
 
 /** Copie présentable : à toute profondeur, secrets masqués selon leur clé, valeurs de `env`/`headers` masquées, lignes de commande et URL nettoyées. */
 function nettoyer(v: unknown, parties: readonly string[], sousConteneur = false): unknown {

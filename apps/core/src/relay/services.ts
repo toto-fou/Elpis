@@ -5,7 +5,6 @@ import { promisify } from "node:util";
 import { gzip } from "node:zlib";
 
 import { groupeDonnees, isErrno, warnThrottled } from "@elpis/common";
-import { parseJsonPy } from "@elpis/config";
 import { Agent, FormData, request } from "undici";
 
 import { journal as journalDomaine } from "../journal";
@@ -129,7 +128,7 @@ export async function ouvrirSessionHistorique(
       signal,
     });
     const texte = await r.body.text();
-    const corps = r.statusCode === 200 ? parseJsonPy(texte) : {};
+    const corps: unknown = r.statusCode === 200 ? JSON.parse(texte) : {};
     const id = historySessionId(corps);
     if (id !== null) return id;
     log.warn(`session d'historique non ouverte (${hote.id}) : HTTP ${r.statusCode}`);

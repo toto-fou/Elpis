@@ -1,17 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/admin/comptes.ts — machines desktop d'un compte et accès aux serveurs d'inférence vus de la console (admin/users.py, groups.py). */
 import { getUserGroups, ligneUtilisateur } from "@elpis/auth";
-import {
-  cleHashPy,
-  comparePointsDeCode,
-  copieProfondePy,
-  estDict,
-  getPy,
-  HttpError,
-  iterExige,
-  strPy,
-  veritePy,
-} from "@elpis/common";
+import { comparePointsDeCode, estDict, HttpError, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import {
   getDesktopTargets,
@@ -46,27 +36,43 @@ export function vueCiblesBureau(): Dict[] {
   }));
 }
 
+/** The users a machine of config.json lists, as text (a whole number stands for its digits; blank ones left out); `null` when the list is not a list of texts and whole numbers. */
+function listedUsers(target: Dict): string[] | null {
+  const v = target["allowed_users"];
+  if (v === undefined || v === null) return [];
+  if (!Array.isArray(v)) return null;
+  const users: string[] = [];
+  for (const u of v) {
+    if (typeof u === "number" && Number.isSafeInteger(u)) users.push(String(u));
+    else if (typeof u === "string") users.push(u);
+    else return null;
+  }
+  return users.filter((u) => u.trim() !== "");
+}
+
 /** `_set_desktop_membership` : `username` ajouté aux machines `noms` en accès `list`, retiré des autres ; rend les machines modifiées. */
 export async function definirAccesBureau(username: string, noms: ReadonlySet<string>): Promise<unknown[]> {
   const modifiees = await sousVerrouConfigJson(() => {
-    const cfg = copieProfondePy(lireConfigDisque() ?? {});
-    const bureau = getPy(cfg, "desktop", null);
-    const cibles = getPy(veritePy(bureau) ? bureau : {}, "targets", null);
+    const cfg = structuredClone(lireConfigDisque() ?? {});
+    const bureau = cfg["desktop"];
+    const cibles = estDict(bureau) ? bureau["targets"] : undefined;
     if (!Array.isArray(cibles)) return [];
     const changees: unknown[] = [];
     for (const t of cibles) {
       if (!estDict(t)) continue;
-      const acces = getPy(t, "access", null);
-      if (strPy(veritePy(acces) ? acces : "all") !== "list") continue;
-      const autorises = getPy(t, "allowed_users", null);
-      const actuels = new Set(
-        iterExige(veritePy(autorises) ? autorises : [])
-          .map((u) => strPy(u))
-          .filter((u) => u.trim()),
-      );
-      const nom = getPy(t, "name", null);
+      if (t["access"] !== "list") continue;
+      const nom = t["name"];
+      const listed = listedUsers(t);
+      if (listed === null) {
+        warnThrottled(
+          "[admin] desktop machine users left as stored",
+          new Error(`machine ${JSON.stringify(nom)}: allowed_users is not a list of texts`),
+        );
+        continue;
+      }
+      const actuels = new Set(listed);
       const voulus = new Set(actuels);
-      if (noms.has(cleHashPy(nom) as string)) voulus.add(username);
+      if (typeof nom === "string" && noms.has(nom)) voulus.add(username);
       else voulus.delete(username);
       if (voulus.size !== actuels.size || [...voulus].some((u) => !actuels.has(u))) {
         t["allowed_users"] = [...voulus].sort(comparePointsDeCode);

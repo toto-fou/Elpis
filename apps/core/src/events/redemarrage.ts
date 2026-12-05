@@ -2,7 +2,7 @@
 /** apps/core/src/events/redemarrage.ts — « Redémarrage nécessaire » : empreinte des réglages lus au démarrage de main (`restart_pending`). */
 import { createHash, randomBytes } from "node:crypto";
 
-import { comparePointsDeCode, pyJsonDumps } from "@elpis/common";
+import { comparePointsDeCode, estDict } from "@elpis/common";
 
 export const MISSING = "\x00absent";
 
@@ -39,9 +39,11 @@ export function getChemin(cfg: unknown, chemin: string): unknown {
   return courant;
 }
 
-/** SHA-256 tronqué de `json.dumps(valeur, sort_keys=True, ensure_ascii=False)` : jamais la valeur (config.json porte des secrets). */
+/** Truncated SHA-256 of the JSON of `valeur` with keys sorted: never the value itself (config.json holds secrets). */
 export function digest(valeur: unknown): string {
-  const texte = pyJsonDumps(valeur, { sortKeys: true, ensureAscii: false });
+  const texte = JSON.stringify(valeur, (_cle, v: unknown) =>
+    estDict(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => comparePointsDeCode(a, b))) : v,
+  );
   return createHash("sha256").update(texte, "utf8").digest("hex").slice(0, 16);
 }
 

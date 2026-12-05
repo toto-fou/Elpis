@@ -54,6 +54,13 @@ describe("réglages du lanceur (scripts Python figés)", () => {
     const ecarts: unknown[] = [];
     for (const c of V.cas) {
       const contenu = V.configs[c.config];
+      // Retired rows: a section written as `[]` or `0` (Python's falsy values) stood for an absent one; it is not an object and the question takes its fallback answer.
+      if (
+        /"(?:security|database|backup|https|remote)": (?:\[\]|0(?![\d.]))|"enabled": \[\]/u.test(
+          contenu ?? "",
+        )
+      )
+        continue;
       const sources = {
         env: { APP_CONFIG_PATH: chemin, ...c.env },
         existe: (p: string) => (p.endsWith(".service") ? c.unites.includes(p) : existsSync(p)),

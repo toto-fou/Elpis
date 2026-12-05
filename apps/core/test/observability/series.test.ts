@@ -9,7 +9,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { heureLocale, zoneNommee } from "../../src/observability/fuseau";
 import {
   aggregateSeries,
-  divisionEntierePy,
   granularityFor,
   planBuckets,
   resolveTz,
@@ -150,11 +149,6 @@ describe("agrégat journalier et changement d'heure", () => {
 });
 
 describe("calculs", () => {
-  it("division entière des flottants de Python", () => {
-    const obtenus = entrees.divisions.map(([a, b]) => divisionEntierePy(a, b));
-    obtenus.forEach((v, i) => expect(Object.is(v, JSON.parse(sorties.divisions[i] as string))).toBe(true));
-  });
-
   it("granularity_for", () => {
     expect(entrees.granularites.map((h) => granularityFor(h as number))).toEqual(sorties.granularites);
   });

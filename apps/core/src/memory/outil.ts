@@ -6,8 +6,6 @@ import path from "node:path";
 
 import {
   estAlnumPy,
-  splitPy,
-  texteOu,
   utf8Remplace,
   bestEffort,
   estErreurAnnulation,
@@ -26,7 +24,7 @@ import { sanitizeEntryText, StoreBusyError } from "./magasin";
 import type { MarkdownStore, StoreOpResult } from "./magasin";
 import { safeUsername, storeFor } from "./portee";
 import { migrateLegacyMemory } from "./migration";
-import { sessionMessageByRef, sessionSearchSnippets } from "./sessions";
+import { queryWords, sessionMessageByRef, sessionSearchSnippets } from "./sessions";
 
 const MEMORY_SCOPE = "user";
 /** Plafond de mots d'une requête de `session_search` (écart : Python les cherche tous dans un fil à part, ici le SQL bloque la boucle de main : 50 000 mots = 4 s). */
@@ -123,8 +121,8 @@ export function errEnvelope(
 }
 
 /** `_fmt_entry` : `[id] (Nc) première ligne tronquée`. */
-export function fmtEntry(eid: string, text: unknown, maxChars = ENTRY_EXCERPT_CHARS): string {
-  const full = texteOu(text, "").trim();
+export function fmtEntry(eid: string, text: string, maxChars = ENTRY_EXCERPT_CHARS): string {
+  const full = text.trim();
   let first = full.split(/\r\n|[\r\n]/u)[0] ?? "";
   if (first.length > maxChars) first = safeSlice(first, 0, maxChars).trimEnd() + "…";
   else if (full.includes("\n")) first += " …";
@@ -137,7 +135,7 @@ function fmtEntries(res: StoreOpResult): string[] {
 
 function fmtIndex(res: StoreOpResult, i: number | null): string | null {
   if (i === null || !(i >= 0 && i < res.entries.length)) return null;
-  return fmtEntry(res.entry_ids[i] ?? "", res.entries[i]);
+  return fmtEntry(res.entry_ids[i] ?? "", res.entries[i] ?? "");
 }
 
 /** `_fix_for` : geste correctif selon le code d'échec du magasin. */
@@ -371,7 +369,7 @@ export async function sessionSearch(
     const uid = await dep.idUtilisateur(username);
     if (uid === null) return { ok: true, query: q, matches: [], count: 0, error: null };
     const lim = Math.max(1, Math.min(20, args.limit));
-    const mots = splitPy(q);
+    const mots = queryWords(q);
     const cherchee = mots.length > MAX_MOTS_REQUETE ? mots.slice(0, MAX_MOTS_REQUETE).join(" ") : q;
     rows = await sessionSearchSnippets(dep.base, uid, cherchee, lim);
   } catch (e) {

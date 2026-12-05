@@ -151,16 +151,10 @@ async function purger(x: Executeur, cibles: readonly string[], corps: PurgeBody,
   return { comptes, supprimees };
 }
 
-/** `csv.writer` (dialecte excel) : champ cité s'il contient `,`, `;` (séparateur d'un Excel français), `"`, `\r` ou `\n`, guillemets doublés, lignes en `\r\n` ; un texte en forme de formule est neutralisé. */
-export function ligneCsvPy(champs: readonly unknown[]): string {
-  const textes = champs.map((c) => (c === null || c === undefined ? "" : sansFormule(c, String(c))));
-  return (
-    textes
-      .map((t, _i, tous) =>
-        /[,;"\r\n]/u.test(t) || (tous.length === 1 && t === "") ? `"${t.replaceAll('"', '""')}"` : t,
-      )
-      .join(",") + "\r\n"
-  );
+/** One CSV row (RFC 4180): a field is quoted when it holds `,`, `;` (the separator of a French Excel), `"`, `\r` or `\n`, quotes doubled, rows end in `\r\n`; a text shaped like a formula is neutralized. */
+export function csvRow(fields: readonly unknown[]): string {
+  const texts = fields.map((c) => (c === null || c === undefined ? "" : sansFormule(c, String(c))));
+  return texts.map((t) => (/[,;"\r\n]/u.test(t) ? `"${t.replaceAll('"', '""')}"` : t)).join(",") + "\r\n";
 }
 
 const COLONNES_USAGE = [
@@ -209,7 +203,7 @@ export async function exporterCsv(x: Executeur, cible: string, jours: number): P
       [depuis],
     );
   }
-  return [colonnes, ...lignes].map(ligneCsvPy).join("");
+  return [colonnes, ...lignes].map(csvRow).join("");
 }
 
 /** Durée de vie de la synthèse par outil (relancée à chaque entrée sur Appels d'outils). */

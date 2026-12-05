@@ -251,9 +251,13 @@ describe("aides des outils (vecteurs Python)", () => {
   });
 
   it("_fmt_entry et _iso_day", () => {
-    // Retired row: the first line ends at "\n" or "\r" only, not at U+2028 or the other separators of Python's `splitlines`.
+    // Retired rows: the first line ends at "\n" or "\r" only, not at U+2028 or the other separators of Python's `splitlines`; an entry that is not text was read through Python's `str(text or "")`.
     for (const c of V.aides.fmt_entry)
-      if (!astral(c.texte) && !LINE_SEPARATORS.some((x) => String(c.texte).includes(x)))
+      if (
+        typeof c.texte === "string" &&
+        !astral(c.texte) &&
+        !LINE_SEPARATORS.some((x) => String(c.texte).includes(x))
+      )
         expect(fmtEntry(c.id, c.texte), JSON.stringify(c.texte)).toBe(c.sortie);
     // Retired rows: a timestamp that is text, a boolean or a list was read through Python's float(); the rows hold a REAL number.
     for (const c of V.aides.jours)

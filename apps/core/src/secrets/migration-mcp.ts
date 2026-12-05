@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/secrets/migration-mcp.ts — migration 0029_vault_mcp : secrets des serveurs MCP (perso dans `users.settings_json`, partagés dans `mcp_shared_servers`), Fernet (port du contexte, clé jamais créée) ou clair hérité, repris au coffre ; un chiffré illisible ou sans clé Fernet reste en place, signalé (`secret_error`) et réessayé à chaque démarrage de main s'il en reste ; sans clé du coffre, rien n'est validé et la migration est rejouée au démarrage suivant. */
 import { reglagesDepuis, reglagesEnJson } from "@elpis/auth";
-import { estDict, intPy, reprPy, strPy, veritePy } from "@elpis/common";
+import { estDict, readOne } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { avecEffacementSur } from "@elpis/db";
+import { z } from "zod";
 import type { Base, Executeur, Migration, NotesMigration, PortFernet, RapportInit } from "@elpis/db";
 import {
   CLES_HERITEES,
@@ -42,12 +43,59 @@ function lecteurDe(fernet: PortFernet | null): LecteurFernet {
   return fernet === null ? () => ({ erreur: "cle_absente" }) : (jeton) => fernet.ouvrir(jeton);
 }
 
+/** A legacy field holds a value to move to the vault: text, list or object that is not empty, a number other than 0, or `true`. */
+function holdsValue(v: unknown): boolean {
+  if (typeof v === "string") return v !== "";
+  if (Array.isArray(v)) return v.length > 0;
+  if (estDict(v)) return Object.keys(v).length > 0;
+  return v !== null && v !== undefined && v !== false && v !== 0;
+}
+
 /** Vrai si la reprise retire une ancienne valeur (champ hérité rempli, hors schémas, non gardé). */
 function retireValeur(src: Dict, r: RepriseHeritee): boolean {
   return r.cles.some(
-    (k) => !r.gardees.includes(k) && k !== "key_scheme" && k !== "extra_scheme" && veritePy(src[k]),
+    (k) => !r.gardees.includes(k) && k !== "key_scheme" && k !== "extra_scheme" && holdsValue(src[k]),
   );
 }
+
+/** The columns of a shared library row this migration rewrites: the id and the texts it keeps (a missing text reads as empty). */
+const sharedRowSchema = z.object({
+  id: z.union([
+    z.number().int(),
+    z
+      .string()
+      .regex(/^[0-9]+$/u)
+      .transform(Number),
+  ]),
+  auth_mode: z
+    .string()
+    .nullish()
+    .transform((v) => v ?? ""),
+  auth_user: z
+    .string()
+    .nullish()
+    .transform((v) => v ?? ""),
+  auth_enc: z
+    .string()
+    .nullish()
+    .transform((v) => v ?? ""),
+  key_scheme: z
+    .string()
+    .nullish()
+    .transform((v) => v ?? "plain"),
+  headers_enc: z
+    .string()
+    .nullish()
+    .transform((v) => v ?? ""),
+  env_enc: z
+    .string()
+    .nullish()
+    .transform((v) => v ?? ""),
+  extra_scheme: z
+    .string()
+    .nullish()
+    .transform((v) => v ?? "plain"),
+});
 
 /** Échec de la migration : message explicite, la transaction est annulée et la migration rejouée. */
 function echec(motif: string, e: unknown): Error {
@@ -94,10 +142,14 @@ async function reprendre(
   }
 }
 
+/** The id (or the name) of a server entry as text, `?` when it holds neither. */
+function nomServeur(srv: Dict): string {
+  const nom = srv["id"] ?? srv["name"];
+  return typeof nom === "string" || typeof nom === "number" ? String(nom) : "?";
+}
+
 function signaler(bilan: Bilan, qui: string, srv: Dict, quoi: string): void {
-  bilan.avertissements.push(
-    `${qui}, serveur ${reprPy(strPy(srv["id"] ?? srv["name"] ?? "?").slice(0, 80))} : ${quoi}`,
-  );
+  bilan.avertissements.push(`${qui}, serveur ${JSON.stringify(nomServeur(srv).slice(0, 80))} : ${quoi}`);
 }
 
 /** Pourquoi un chiffré n'a pas pu être lu, pour le journal. */
@@ -171,8 +223,11 @@ async function migrerPartages(x: Executeur, base: Base, bilan: Bilan, lire: Lect
   for (const ligne of lignes) {
     const r = repriseHeritee(ligne, lire);
     if (r === null || !r.aVider) continue;
+    const lu = readOne(sharedRowSchema, ligne, "[secrets] legacy shared MCP server row");
+    // A row this reader cannot read is left as it is: nothing of it is rewritten.
+    if (lu === null) continue;
     bilan.entrees += 1;
-    const rid = intPy(ligne["id"]);
+    const rid = lu.id;
     const serveur = publicId(rid);
     const existant = idSecretServeur(ligne["secret_id"]);
     let id: number | null = existant;
@@ -186,8 +241,10 @@ async function migrerPartages(x: Executeur, base: Base, bilan: Bilan, lire: Lect
       }
       bilan.secrets += 1;
     }
-    const garder = (k: string, vide: string): string =>
-      r.gardees.includes(k) ? strPy(ligne[k] ?? vide) : vide;
+    const garder = (
+      k: "auth_enc" | "key_scheme" | "headers_enc" | "env_enc" | "extra_scheme",
+      vide: string,
+    ): string => (r.gardees.includes(k) ? lu[k] : vide);
     if (retireValeur(ligne, r)) bilan.retirees += 1;
     if (r.illisibles.length > 0) {
       bilan.illisibles += 1;
@@ -197,8 +254,8 @@ async function migrerPartages(x: Executeur, base: Base, bilan: Bilan, lire: Lect
       "UPDATE mcp_shared_servers SET auth_mode=?, auth_user=?, auth_enc=?, key_scheme=?, headers_enc=?, env_enc=?, " +
         "extra_scheme=?, secret_id=?, secret_error=? WHERE id=?",
       [
-        r.mode?.auth_mode ?? strPy(ligne["auth_mode"] ?? ""),
-        r.mode?.auth_user ?? strPy(ligne["auth_user"] ?? ""),
+        r.mode?.auth_mode ?? lu.auth_mode,
+        r.mode?.auth_user ?? lu.auth_user,
         garder("auth_enc", ""),
         garder("key_scheme", "plain"),
         garder("headers_enc", ""),

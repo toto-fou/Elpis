@@ -1,12 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/observability/traces.ts — erreurs volontairement avalées, comptées et journalisées sans changer le flot (shared_infra/observability/tracing.py). */
-import {
-  bestEffort,
-  comparePointsDeCode,
-  estErreurAnnulation,
-  estErreurPython,
-  safeSlice,
-} from "@elpis/common";
+import { bestEffort, comparePointsDeCode, estErreurAnnulation, safeSlice } from "@elpis/common";
 
 import { journal } from "../journal";
 
@@ -24,9 +18,8 @@ interface Compte {
 
 const comptes = new Map<string, Compte>();
 
-/** `type(exc).__name__` : le type Python d'une ErreurPython, sinon le nom de l'erreur. */
+/** The name of the error, else the type of the thrown value. */
 function nomType(e: unknown): string {
-  if (estErreurPython(e)) return e.type;
   if (e instanceof Error) return e.name;
   return typeof e;
 }

@@ -427,10 +427,8 @@ const DESKTOP_ROWS: [unknown, unknown][] = [
   ],
   [
     { name: "a", access: "list", allowed_users: ["bob", " ", 5, null, "carol"] },
-    {
-      changed: ["a"],
-      written: { name: "a", access: "list", allowed_users: ["5", "None", "bob", "carol", "zed"] },
-    },
+    // Retired: a list that holds a non-text item is left as stored (warned) instead of rewritten with the items spelled as Python text.
+    { changed: [], written: { name: "a", access: "list", allowed_users: ["bob", " ", 5, null, "carol"] } },
   ],
   [
     { name: "a", access: "list" },
@@ -442,7 +440,8 @@ const DESKTOP_ROWS: [unknown, unknown][] = [
   ],
   [
     { name: "a", access: "list", allowed_users: "bob" },
-    { changed: ["a"], written: { name: "a", access: "list", allowed_users: ["b", "o", "zed"] } },
+    // Retired: a text standing for the list is left as stored (warned) instead of split into its letters.
+    { changed: [], written: { name: "a", access: "list", allowed_users: "bob" } },
   ],
   [
     { name: "a", access: "LIST", allowed_users: [] },
@@ -485,7 +484,8 @@ const DESKTOP_ROWS: [unknown, unknown][] = [
 ];
 
 const DESKTOP_SHAPES: [unknown, unknown][] = [
-  ["x", "AttributeError"],
+  // Retired: a desktop section that is not an object has no machines (nothing to change) instead of an AttributeError.
+  ["x", []],
   [null, []],
   [[], []],
   [{ targets: null }, []],

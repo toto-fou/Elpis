@@ -115,6 +115,8 @@ const SCHEMA_DIFFERENCES: {
   readonly steps: Readonly<
     Record<number, readonly [response: { statut: number; corps: string }, rule: string]>
   >;
+  /** Calls of the vector the code no longer makes, by their index in the recorded list. */
+  readonly skippedDockerCalls: readonly { readonly at: readonly number[]; readonly rule: string }[];
   readonly dockerCalls: readonly {
     readonly at: number;
     readonly calls: readonly string[];
@@ -130,6 +132,58 @@ const SCHEMA_DIFFERENCES: {
     True: ["elpis/sandbox:1.8.0", "an image is text: a number or a boolean takes the shipped image"],
   },
   steps: {
+    54: [
+      { statut: 400, corps: '{"detail":"runtime invalide (lettres, chiffres, . _ - uniquement)"}' },
+      "a field of another form (a number, a boolean, a fraction for a port, a text for a list) is refused with a 400 naming it, instead of an internal error or a Python-spelled coercion (was: numbers in text fields reach the reader as plain JSON numbers: 1.0 is 1, 1e+16 is 10000000000000000)",
+    ],
+    53: [
+      { statut: 400, corps: '{"detail":"extra_run_args doit être une liste de chaînes"}' },
+      "a field of another form (a number, a boolean, a fraction for a port, a text for a list) is refused with a 400 naming it, instead of an internal error or a Python-spelled coercion",
+    ],
+    49: [
+      {
+        statut: 200,
+        corps:
+          '{"config":{"limits":{"memory_mb":1024,"cpu_quota_pct":50,"pids_max":512,"timeout_s":600},"force_user_docker":false,"idle_kill_hours":6,"network_profiles":[{"id":"isolated","name":"Isolé","mode":"none","ips":[],"description":"","domains":[],"ports":[],"dns":[],"block_metadata":false,"block_lan":false,"block_host":false,"git_access":"all","git_servers":[]},{"id":"web","name":"Web","mode":"allowlist_ip","ips":["10.0.0.0/8"],"description":"","domains":["pypi.org"],"ports":[443],"dns":[],"block_metadata":false,"block_lan":false,"block_host":false,"git_access":"all","git_servers":[]},{"id":"lan","name":"LAN","mode":"bridge","ips":[],"description":"","domains":[],"ports":[],"dns":[],"block_metadata":false,"block_lan":false,"block_host":false,"git_access":"all","git_servers":[]}],"exec_user":"1000:1000","runtime":"runsc","extra_run_args":[],"allow_sudo":true,"jobs":{"max_per_chat":3,"max_per_user":5,"max_depth":5,"wakes_per_hour":12,"max_runtime_h":24,"event_max_bytes":3072,"wake_max_bytes":8192,"wake_concurrency":1,"retention_days":7},"disk":{"warn_pct":85,"refuse_pct":97}},"image":"registre.lan:5000/outils/bac:2"}',
+      },
+      "a field of another form (a number, a boolean, a fraction for a port, a text for a list) is refused with a 400 naming it, instead of an internal error or a Python-spelled coercion (was: the stored section was not rewritten by the refused save)",
+    ],
+    47: [
+      {
+        statut: 200,
+        corps:
+          '{"config":{"limits":{"memory_mb":1024,"cpu_quota_pct":50,"pids_max":512,"timeout_s":600},"force_user_docker":false,"idle_kill_hours":6,"network_profiles":[{"id":"isolated","name":"Isolé","mode":"none","ips":[],"description":"","domains":[],"ports":[],"dns":[],"block_metadata":false,"block_lan":false,"block_host":false,"git_access":"all","git_servers":[]},{"id":"web","name":"Web","mode":"allowlist_ip","ips":["10.0.0.0/8"],"description":"","domains":["pypi.org"],"ports":[443],"dns":[],"block_metadata":false,"block_lan":false,"block_host":false,"git_access":"all","git_servers":[]},{"id":"lan","name":"LAN","mode":"bridge","ips":[],"description":"","domains":[],"ports":[],"dns":[],"block_metadata":false,"block_lan":false,"block_host":false,"git_access":"all","git_servers":[]}],"exec_user":"1000:1000","runtime":"runsc","extra_run_args":[],"allow_sudo":true,"jobs":{"max_per_chat":3,"max_per_user":5,"max_depth":5,"wakes_per_hour":12,"max_runtime_h":24,"event_max_bytes":3072,"wake_max_bytes":8192,"wake_concurrency":1,"retention_days":7},"disk":{"warn_pct":85,"refuse_pct":97}},"image":"registre.lan:5000/outils/bac:2"}',
+      },
+      "a field of another form (a number, a boolean, a fraction for a port, a text for a list) is refused with a 400 naming it, instead of an internal error or a Python-spelled coercion (was: the view shows the typed section: every limit, every key of each profile entry, extra_run_args and exec_user as the sandbox applies them)",
+    ],
+    46: [
+      { statut: 400, corps: '{"detail":"Profil \\"web\\" : port invalide 80.9"}' },
+      "a field of another form (a number, a boolean, a fraction for a port, a text for a list) is refused with a 400 naming it, instead of an internal error or a Python-spelled coercion (was: extra_run_args holding a number or a blank text is unreadable: a request that does not name it writes it back as stored)",
+    ],
+    44: [
+      { statut: 400, corps: '{"detail":"idle_kill_hours doit être un entier"}' },
+      "a field of another form (a number or a boolean for a text, a text for a list) is refused with a 400 naming it, instead of an internal error or a Python-spelled coercion",
+    ],
+    43: [
+      { statut: 400, corps: '{"detail":"limits doit être un objet"}' },
+      "a field of another form (a number or a boolean for a text, a text for a list) is refused with a 400 naming it, instead of an internal error or a Python-spelled coercion",
+    ],
+    42: [
+      { statut: 400, corps: '{"detail":"limits.cpu_quota_pct doit être un entier"}' },
+      "a field of another form (a number or a boolean for a text, a text for a list) is refused with a 400 naming it, instead of an internal error or a Python-spelled coercion",
+    ],
+    24: [
+      { statut: 400, corps: '{"detail":"Profil \\"a\\" : ips doit être une liste de textes"}' },
+      "a field of another form (a number or a boolean for a text, a text for a list) is refused with a 400 naming it, instead of an internal error or a Python-spelled coercion",
+    ],
+    17: [
+      { statut: 400, corps: '{"detail":"network_profiles[0] : id doit être du texte"}' },
+      "a malformed field is refused with a 400 naming it, instead of an internal error or a Python-spelled coercion",
+    ],
+    16: [
+      { statut: 400, corps: '{"detail":"network_profiles doit être une liste"}' },
+      "a profile list that is not a list is refused (400), not an internal error",
+    ],
     89: [
       { statut: 200, corps: '{"ok":true,"stopped":["elpis-sb-carol","elpis-sb-vide"]}' },
       "a container whose account label is not one folder name (here empty) has no work folder to date: idle, stopped",
@@ -153,14 +207,6 @@ const SCHEMA_DIFFERENCES: {
           '{"detail":[{"type":"invalid_type","loc":["body","executors"],"msg":"type invalide (objet attendu)","input":null}]}',
       },
       "`executors` that is not an object: a 422 of the contract schema",
-    ],
-    54: [
-      {
-        statut: 200,
-        corps:
-          '{"ok":true,"config":{"limits":{"memory_mb":2048,"cpu_quota_pct":100,"pids_max":64,"timeout_s":600},"force_user_docker":false,"idle_kill_hours":24,"exec_user":"0:0","runtime":"1","extra_run_args":["--shm-size","2","--hostname","10000000000000000","--add-host","True"],"allow_sudo":true,"network_profiles":[]},"warnings":[],"stale_containers":[]}',
-      },
-      "numbers in text fields reach the reader as plain JSON numbers: 1.0 is 1, 1e+16 is 10000000000000000",
     ],
     80: [
       {
@@ -237,35 +283,11 @@ const SCHEMA_DIFFERENCES: {
       { statut: 400, corps: '{"detail":"extra_run_args doit être une liste de chaînes"}' },
       "the options stored in a form the sandbox cannot read are not emptied by the empty list the screen showed: the save is refused",
     ],
-    49: [
-      {
-        statut: 200,
-        corps:
-          '{"config":{"limits":{"memory_mb":4096,"cpu_quota_pct":200,"pids_max":64,"timeout_s":600},"force_user_docker":true,"idle_kill_hours":12,"network_profiles":[{"id":"isolated","name":"Isolé","mode":"none","ips":[],"description":"","domains":[],"ports":[],"dns":[],"block_metadata":false,"block_lan":false,"block_host":false,"git_access":"all","git_servers":[]},{"id":"web","name":"Web","mode":"allowlist_ip","ips":["10.1.2.3","0.0.0.0/0","169.254.10.0/24"],"description":"Accès web","domains":["pypi.org","files.pythonhosted.org"],"ports":[443,80,8080,1],"dns":["10.0.0.1"],"block_metadata":false,"block_lan":false,"block_host":false,"git_access":"all","git_servers":[]},{"id":"lan","name":"LAN","mode":"bridge","ips":[],"description":"","domains":[],"ports":[],"dns":[],"block_metadata":false,"block_lan":false,"block_host":false,"git_access":"all","git_servers":[]}],"exec_user":"1000:1000","runtime":"runsc","extra_run_args":[],"allow_sudo":true,"jobs":{"max_per_chat":3,"max_per_user":5,"max_depth":5,"wakes_per_hour":12,"max_runtime_h":24,"event_max_bytes":3072,"wake_max_bytes":8192,"wake_concurrency":1,"retention_days":7},"disk":{"warn_pct":85,"refuse_pct":97}},"image":"registre.lan:5000/outils/bac:2"}',
-      },
-      "the stored section was not rewritten by the refused save",
-    ],
     2: [
       {
         statut: 200,
         corps:
           '{"config":{"limits":{"memory_mb":1024,"cpu_quota_pct":50,"pids_max":512,"timeout_s":600},"force_user_docker":false,"idle_kill_hours":6,"network_profiles":[{"id":"isolated","name":"Isolé","mode":"none","ips":[],"description":"","domains":[],"ports":[],"dns":[],"block_metadata":false,"block_lan":false,"block_host":false,"git_access":"all","git_servers":[]},{"id":"web","name":"Web","mode":"allowlist_ip","ips":["10.0.0.0/8"],"description":"","domains":["pypi.org"],"ports":[443],"dns":[],"block_metadata":false,"block_lan":false,"block_host":false,"git_access":"all","git_servers":[]},{"id":"lan","name":"LAN","mode":"bridge","ips":[],"description":"","domains":[],"ports":[],"dns":[],"block_metadata":false,"block_lan":false,"block_host":false,"git_access":"all","git_servers":[]}],"exec_user":"1000:1000","runtime":"runsc","extra_run_args":[],"allow_sudo":true,"jobs":{"max_per_chat":3,"max_per_user":5,"max_depth":5,"wakes_per_hour":12,"max_runtime_h":24,"event_max_bytes":3072,"wake_max_bytes":8192,"wake_concurrency":1,"retention_days":7},"disk":{"warn_pct":85,"refuse_pct":97}},"image":"registre.lan:5000/outils/bac:2"}',
-      },
-      "the view shows the typed section: every limit, every key of each profile entry, extra_run_args and exec_user as the sandbox applies them",
-    ],
-    46: [
-      {
-        statut: 200,
-        corps:
-          '{"ok":true,"config":{"limits":{"memory_mb":4096,"cpu_quota_pct":200,"pids_max":64,"timeout_s":600},"force_user_docker":true,"idle_kill_hours":12,"exec_user":"1000:1000","runtime":"runsc","extra_run_args":["--shm-size",2.0,"  "],"allow_sudo":true,"network_profiles":[{"id":"isolated","name":"Isolé","mode":"none","ips":[],"domains":[],"ports":[],"dns":[],"description":"","git_access":"all","git_servers":[]},{"id":"web","name":"Web","mode":"allowlist_ip","ips":["10.1.2.3","0.0.0.0/0","169.254.10.0/24"],"domains":["pypi.org","files.pythonhosted.org"],"ports":[443,80,8080,1],"dns":["10.0.0.1"],"description":"Accès web","git_access":"all","git_servers":[]},{"id":"lan","name":"LAN","mode":"bridge","ips":[],"domains":[],"ports":[],"dns":[],"description":"","block_metadata":false,"block_lan":false,"block_host":false,"git_access":"all","git_servers":[]}],"image":"registre.lan:5000/outils/bac:2"},"warnings":["Le profil \'isolated\' est le repli de sécurité : son mode est forcé à « Tout bloquer ».","Profil \\"web\\" : 0.0.0.0/0 autorise TOUT internet — autant utiliser le mode Ouvert (bridge).","Profil \\"web\\" : 169.254.10.0/24 recouvre 169.254.0.0/16 (métadonnées cloud, ex. 169.254.169.254)."],"stale_containers":[{"user_id":3,"username":"bob","container":"elpis-sb-bob","profile_id":"web"},{"user_id":99,"username":null,"container":"elpis-sb-fantome","profile_id":"isolated"}]}',
-      },
-      "extra_run_args holding a number or a blank text is unreadable: a request that does not name it writes it back as stored",
-    ],
-    47: [
-      {
-        statut: 200,
-        corps:
-          '{"config":{"limits":{"memory_mb":4096,"cpu_quota_pct":200,"pids_max":64,"timeout_s":600},"force_user_docker":true,"idle_kill_hours":12,"network_profiles":[{"id":"isolated","name":"Isolé","mode":"none","ips":[],"description":"","domains":[],"ports":[],"dns":[],"block_metadata":false,"block_lan":false,"block_host":false,"git_access":"all","git_servers":[]},{"id":"web","name":"Web","mode":"allowlist_ip","ips":["10.1.2.3","0.0.0.0/0","169.254.10.0/24"],"description":"Accès web","domains":["pypi.org","files.pythonhosted.org"],"ports":[443,80,8080,1],"dns":["10.0.0.1"],"block_metadata":false,"block_lan":false,"block_host":false,"git_access":"all","git_servers":[]},{"id":"lan","name":"LAN","mode":"bridge","ips":[],"description":"","domains":[],"ports":[],"dns":[],"block_metadata":false,"block_lan":false,"block_host":false,"git_access":"all","git_servers":[]}],"exec_user":"1000:1000","runtime":"runsc","extra_run_args":[],"allow_sudo":true,"jobs":{"max_per_chat":3,"max_per_user":5,"max_depth":5,"wakes_per_hour":12,"max_runtime_h":24,"event_max_bytes":3072,"wake_max_bytes":8192,"wake_concurrency":1,"retention_days":7},"disk":{"warn_pct":85,"refuse_pct":97}},"image":"registre.lan:5000/outils/bac:2"}',
       },
       "the view shows the typed section: every limit, every key of each profile entry, extra_run_args and exec_user as the sandbox applies them",
     ],
@@ -346,6 +368,12 @@ const SCHEMA_DIFFERENCES: {
       "the same section no longer fails the request: the container is stopped",
     ],
   },
+  skippedDockerCalls: [
+    {
+      at: [7, 8, 9],
+      rule: "the containers listing that follows a save: steps 46, 53 and 54 are refused now (a fraction for a port, a number among the options, a number for the runtime) before the listing",
+    },
+  ],
   dockerCalls: [
     {
       at: 10,
@@ -738,9 +766,10 @@ describe.each(MOTEURS)("famille /api/admin des exécuteurs et hôtes d'outils (%
     const appels = readFileSync(path.join(d, "docker", "appels.log"), "utf-8")
       .split("\n")
       .filter((l) => l);
+    const skipped = new Set(SCHEMA_DIFFERENCES.skippedDockerCalls.flatMap((d) => d.at));
     const attendus = V.appels_docker.flatMap((appel, i) => [
       ...SCHEMA_DIFFERENCES.dockerCalls.filter((d) => d.at === i).flatMap((d) => d.calls),
-      appel,
+      ...(skipped.has(i) ? [] : [appel]),
     ]);
     expect(appels).toEqual(attendus);
     expect(

@@ -6,7 +6,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { CancelledError, estErreurAnnulation, pyJsonDumps } from "@elpis/common";
+import { CancelledError, estErreurAnnulation } from "@elpis/common";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -200,7 +200,7 @@ function outil(nom: string, appels: string[], dureeMs = 0): OutilIntegre {
     handler: async (args: Dict) => {
       appels.push(nom);
       if (dureeMs) await new Promise((r) => setTimeout(r, dureeMs));
-      return pyJsonDumps({ ok: true, echo: args["msg"] ?? null });
+      return JSON.stringify({ ok: true, echo: args["msg"] ?? null });
     },
   };
 }
@@ -413,7 +413,7 @@ describe("canal du parent (task_send) dans la boucle", () => {
       handler: async () => {
         appels.push("zeta_echo");
         boite.push(instruction("Also check b."));
-        return pyJsonDumps({ ok: true });
+        return JSON.stringify({ ok: true });
       },
     };
     const moteur = new MoteurLent([

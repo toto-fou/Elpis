@@ -1,24 +1,19 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/loop/aides.ts — lecture des sorties résumées des vecteurs de la boucle (valeur en clair ou empreinte de sa forme JSON). */
+/** apps/core/test/loop/aides.ts — sorties résumées des enregistrements de la boucle (valeur en clair ou empreinte de sa forme JSON), texte déplié. */
 import { createHash } from "node:crypto";
 import { expect } from "vitest";
 
-import { pyJsonDumps } from "@elpis/common";
+export type Summary = { value: unknown } | { digest: string; length: number };
 
-export type Resume = { valeur: unknown } | { empreinte: string; taille: number } | { erreur: string };
-
-/** Même résumé que les générateurs Python : la valeur si sa forme JSON ASCII est courte, sinon son empreinte. */
-export function comparerResume(obtenu: unknown, attendu: Resume, contexte: string): void {
-  if ("valeur" in attendu) {
-    expect(obtenu, contexte).toEqual(attendu.valeur);
+/** The value itself when its JSON form is short, else the length of that form and the first 16 hex digits of its SHA-256. */
+export function compareSummary(obtained: unknown, expected: Summary, context: string): void {
+  if ("value" in expected) {
+    expect(obtained, context).toEqual(expected.value);
     return;
   }
-  if ("erreur" in attendu) throw new Error(`${contexte} : erreur attendue ${attendu.erreur}`);
-  const forme = pyJsonDumps(obtenu, { ensureAscii: true, separators: [",", ":"] });
-  expect(forme.length, contexte).toBe(attendu.taille);
-  expect(createHash("sha256").update(forme, "ascii").digest("hex").slice(0, 16), contexte).toBe(
-    attendu.empreinte,
-  );
+  const form = JSON.stringify(obtained);
+  expect(form.length, context).toBe(expected.length);
+  expect(createHash("sha256").update(form, "utf8").digest("hex").slice(0, 16), context).toBe(expected.digest);
 }
 
 /** `{"$rep": [c, n]}` des générateurs (chaîne d'un seul caractère répété) → la chaîne, récursivement. */

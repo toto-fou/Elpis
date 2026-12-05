@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/loop/tour-llm.test.ts — tour LLM : aplatissement, ids uniques, relance « hoquet » (vecteurs Python) ; issues du tour contre un flux simulé. */
+/** apps/core/test/loop/tour-llm.test.ts — tour LLM : aplatissement, ids uniques, relance « hoquet » (enregistrement) ; issues du tour contre un flux simulé. */
 import "../moteur-environnement";
+
+import { readFileSync } from "node:fs";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -23,7 +25,6 @@ import { LlmTarget, useLlmTarget } from "../../src/llm/cible";
 import { ConnectError } from "../../src/llm/client-http";
 import { installerConnecteurs } from "../../src/llm/ports";
 import { LLMFailure, providerHttpError } from "../../src/llm/reprises";
-import { lireVecteurs } from "../vecteurs-moteur";
 import { deplier } from "./aides";
 
 vi.mock("../../src/llm/modeles", async (orig) => ({
@@ -31,7 +32,9 @@ vi.mock("../../src/llm/modeles", async (orig) => ({
   getModelContextSize: async () => 0,
 }));
 
-const V = deplier(lireVecteurs<unknown>("boucle-tour")) as {
+const V = deplier(
+  JSON.parse(readFileSync(new URL("../vecteurs/boucle-tour.json", import.meta.url), "utf-8")),
+) as {
   aplatis: { messages: unknown[]; sortie: Dict[] }[];
   ids: { appels: unknown[]; historique: unknown[]; sortie: unknown[] }[];
   hoquets: [string, string, boolean, boolean][];
@@ -46,18 +49,11 @@ function compteurHex(): (n: number) => string {
       .slice(-2 * n);
 }
 
-describe("fonctions pures du tour (vecteurs Python)", () => {
+describe("fonctions pures du tour (enregistrement)", () => {
   afterEach(() => installerTokenHex(null));
 
   it("aplatissement de l'historique d'outils", () => {
-    // Retired: a content that is neither text nor a list of parts (a number, an object).
-    const isText = (m: unknown): boolean =>
-      typeof m !== "object" ||
-      m === null ||
-      !("content" in m) ||
-      typeof m.content === "string" ||
-      Array.isArray(m.content);
-    for (const a of V.aplatis.filter((a) => a.messages.every(isText)))
+    for (const a of V.aplatis)
       expect(flattenToolMessages(structuredClone(a.messages))).toStrictEqual(a.sortie);
   });
 

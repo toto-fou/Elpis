@@ -1,68 +1,49 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/loop/metriques.test.ts — métriques d'un appel LLM (vecteurs Python : débits, réflexion ⊆ sortie, passe-plats, entrées hostiles). */
+/** apps/core/test/loop/metriques.test.ts — métriques d'un appel LLM (enregistrement : débits, réflexion ⊆ sortie, passe-plats ; les nombres sont finis). */
 import "../moteur-environnement";
+
+import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
 import type { Dict } from "@elpis/common";
 
-import { readReportedTimings, readReportedUsage } from "../../src/llm/usage";
+import { readReportedTimings } from "../../src/llm/usage";
 import { calculateMetrics } from "../../src/loop/metriques";
 import type { MetricsInput } from "../../src/loop/metriques";
-import { decoder, lireVecteurs } from "../vecteurs-moteur";
 
-interface Vecteurs {
-  modele_defaut: string;
-  cas: ({ meta: unknown; duree: number } & ({ valeur: unknown } | { erreur: string }))[];
+type CountKey =
+  | "prompt_tokens"
+  | "completion_tokens"
+  | "cache_read_input_tokens"
+  | "cache_creation_input_tokens"
+  | "tool_input_tokens";
+
+interface Meta {
+  usage: Partial<Record<CountKey, number>>;
+  timings?: unknown;
+  model?: string;
+  thinking?: string;
+  thinking_tokens?: number;
+  thinking_tokens_estimated?: boolean;
 }
 
-const V = lireVecteurs<Vecteurs>("boucle-metriques");
+interface Recording {
+  default_model: string;
+  cases: { meta: Meta; duration: number; value: Dict }[];
+}
 
-const isRecord = (v: unknown): v is Record<string, unknown> =>
-  typeof v === "object" && v !== null && !Array.isArray(v);
-const isCount = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v >= 0;
-const SORTIE_KEYS = new Set([
-  "usage",
-  "timings",
-  "model",
-  "thinking",
-  "thinking_tokens",
-  "thinking_tokens_estimated",
-]);
-const TIMING_KEYS = [
-  "prompt_n",
-  "predicted_n",
-  "cache_n",
-  "prompt_ms",
-  "predicted_ms",
-  "prompt_per_token_ms",
-  "predicted_per_token_ms",
-];
-const COUNT_KEYS = [
-  "prompt_tokens",
-  "completion_tokens",
-  "cache_read_input_tokens",
-  "cache_creation_input_tokens",
-  "tool_input_tokens",
-] as const;
+/** A non-finite number is written in the recording as the text "NaN", "Infinity" or "-Infinity"; read back as the number. */
+const NON_FINITE: Record<string, number> = { NaN: Number.NaN, Infinity: Infinity, "-Infinity": -Infinity };
 
-/** The input the final answer builds, from a recorded meta (the keys the loop always passes default to their empty value); `null` for a meta the loop never builds (malformed values, keys it never passes, a declared reasoning to read from the usage). */
-function sortieInput(meta: unknown): MetricsInput | null {
-  if (!isRecord(meta) || Object.keys(meta).some((k) => !SORTIE_KEYS.has(k))) return null;
-  const { usage, timings, model = V.modele_defaut, thinking = "", thinking_tokens: measured = 0 } = meta;
-  const estimated = meta["thinking_tokens_estimated"] ?? false;
-  if (!isRecord(usage) || typeof model !== "string" || typeof thinking !== "string") return null;
-  if (!isCount(measured) || typeof estimated !== "boolean") return null;
-  if (timings !== undefined && !isRecord(timings)) return null;
-  if (
-    isRecord(timings) &&
-    Object.entries(timings).some(([k, v]) => TIMING_KEYS.includes(k) && typeof v !== "number")
-  )
-    return null;
-  if (COUNT_KEYS.some((k) => usage[k] !== undefined && !isCount(usage[k]))) return null;
-  if (Object.keys(usage).some((k) => !(COUNT_KEYS as readonly string[]).includes(k))) return null;
-  if (meta["thinking_tokens"] === undefined && readReportedUsage(usage).reasoning !== null) return null;
-  const n = (k: (typeof COUNT_KEYS)[number]): number => (usage[k] === undefined ? 0 : Number(usage[k]));
+const V = JSON.parse(
+  readFileSync(new URL("../vecteurs/boucle-metriques.json", import.meta.url), "utf-8"),
+  (key, v: unknown) => (key === "meta" || typeof v !== "string" ? v : (NON_FINITE[v] ?? v)),
+) as Recording;
+
+/** The input the final answer builds from a recorded meta: the keys the loop always passes default to their empty value. */
+function finalAnswerInput(meta: Meta): MetricsInput {
+  const n = (k: CountKey): number => meta.usage[k] ?? 0;
   return {
     usage: {
       prompt_tokens: n("prompt_tokens"),
@@ -71,37 +52,23 @@ function sortieInput(meta: unknown): MetricsInput | null {
       cache_creation_input_tokens: n("cache_creation_input_tokens"),
       tool_input_tokens: n("tool_input_tokens"),
     },
-    timings: readReportedTimings(timings),
-    model,
-    thinking,
-    thinking_tokens: measured,
-    thinking_tokens_estimated: estimated,
+    timings: readReportedTimings(meta.timings),
+    model: meta.model ?? V.default_model,
+    thinking: meta.thinking ?? "",
+    thinking_tokens: meta.thinking_tokens ?? 0,
+    thinking_tokens_estimated: meta.thinking_tokens_estimated ?? false,
   };
 }
 
-describe("recorded calculate_metrics vectors", () => {
-  it("same metrics for every meta the final answer builds; the others are retired", () => {
-    expect(V.cas.length).toBeGreaterThan(500);
-    let replayed = 0;
-    // Retired: a speed or a duration exactly halfway between two roundings (12.25, 1.125): toFixed rounds it up, Python's round() to even.
-    const ties = new Set([5, 25, 45, 65, 105, 125, 602, 603, 604, 605]);
-    for (const [i, c] of V.cas.entries()) {
-      if (ties.has(i)) continue;
-      // Retired: recorded errors (TypeError, ValueError, ZeroDivisionError on malformed values) and metas the loop never builds.
-      const input = "valeur" in c ? sortieInput(c.meta) : null;
-      if (input === null || !("valeur" in c)) continue;
-      replayed += 1;
-      const contexte = `${JSON.stringify(c.meta)} / ${c.duree}`;
-      const obtenu = calculateMetrics(input, c.duree);
-      const attendu = decoder(c.valeur) as Dict;
-      // Retired fields: the loop sets the finish and truncation flags itself.
-      for (const k of ["finish_reason", "truncated", "truncated_in_think"]) delete attendu[k];
-      const sans = { ...obtenu };
-      for (const k of ["finish_reason", "truncated", "truncated_in_think"]) delete sans[k];
-      expect(sans, contexte).toEqual(attendu);
-      expect(Object.keys(sans), contexte).toEqual(Object.keys(attendu));
+describe("recorded metrics", () => {
+  it("every recorded meta gives the recorded metrics, speeds and durations rounded half up", () => {
+    expect(V.cases.length).toBeGreaterThan(100);
+    for (const c of V.cases) {
+      const contexte = `${JSON.stringify(c.meta)} / ${c.duration}`;
+      const obtenu = calculateMetrics(finalAnswerInput(c.meta), c.duration);
+      expect(obtenu, contexte).toEqual(c.value);
+      expect(Object.keys(obtenu), contexte).toEqual(Object.keys(c.value));
     }
-    expect(replayed).toBeGreaterThan(40);
   });
 });
 

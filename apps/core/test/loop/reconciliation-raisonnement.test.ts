@@ -1,47 +1,38 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/loop/reconciliation-raisonnement.test.ts — réponse piégée dans le raisonnement, intro creuse, raisonnement tronqué jamais promu (vecteurs Python). */
+/** apps/core/test/loop/reconciliation-raisonnement.test.ts — réponse piégée dans le raisonnement, intro creuse, raisonnement tronqué jamais promu (enregistrement). */
+import { readFileSync } from "node:fs";
+
 import { describe, expect, it } from "vitest";
 
 import { reconcileThinkingContent } from "../../src/loop/reconciliation-raisonnement";
-import { lireVecteurs } from "../vecteurs-moteur";
-import { comparerResume } from "./aides";
-import type { Resume } from "./aides";
+import { compareSummary } from "./aides";
+import type { Summary } from "./aides";
 
-interface Vecteurs {
+interface Recording {
   reconciliation_axes: { thinking: (string | null)[]; content: (string | null)[]; finish: (string | null)[] };
-  reconciliations: [[number, number, boolean, boolean, number], Resume][];
+  reconciliations: [[number, number, boolean, boolean, number], Summary][];
 }
 
-const V = lireVecteurs<Vecteurs>("boucle-raisonnement");
+const V = JSON.parse(
+  readFileSync(new URL("../vecteurs/boucle-raisonnement.json", import.meta.url), "utf-8"),
+) as Recording;
 
-/** Recorded combinations retired: an astral thinking (axis 7, 8) or content (axis 6) crosses the recorded 200 and 3x thresholds differently in UTF-16 units; only open thinking without tool calls and finish other than "length" is affected. */
-const RETIRED_PAIRS = new Set(["6,6", "7,2", "7,3", "7,4", "7,5", "7,8", "8,4", "8,5"]);
-const RETIRED_COUNT = 24;
-const isRetired = (a: number, b: number, inThink: boolean, hadToolCalls: boolean, finish: number): boolean =>
-  RETIRED_PAIRS.has(`${a},${b}`) && inThink && !hadToolCalls && finish !== 1;
-
-describe("vecteurs Python de reconcile_thinking_content", () => {
-  it("produit complet : vides, blancs Unicode, seuils 200 et 3× en points de code, appels d'outil, finish", () => {
+describe("reconcile_thinking_content recording", () => {
+  it("full product: empty values, Unicode blanks, the 200 and 3x thresholds in UTF-16 units, tool calls, finish", () => {
     const axes = V.reconciliation_axes;
     expect(V.reconciliations.length).toBe(
       axes.thinking.length * axes.content.length * 2 * 2 * axes.finish.length,
     );
-    let retired = 0;
-    for (const [[a, b, inThink, hadToolCalls, f], sortie] of V.reconciliations) {
-      const thinking = axes.thinking[a] ?? null;
-      const content = axes.content[b] ?? null;
-      const finish = axes.finish[f] ?? null;
-      if (isRetired(a, b, inThink, hadToolCalls, f)) {
-        retired++;
-        continue;
-      }
-      comparerResume(
-        reconcileThinkingContent(thinking, content, { inThink, hadToolCalls, finish }),
-        sortie,
+    for (const [[a, b, inThink, hadToolCalls, f], summary] of V.reconciliations)
+      compareSummary(
+        reconcileThinkingContent(axes.thinking[a] ?? null, axes.content[b] ?? null, {
+          inThink,
+          hadToolCalls,
+          finish: axes.finish[f] ?? null,
+        }),
+        summary,
         JSON.stringify([a, b, inThink, hadToolCalls, f]),
       );
-    }
-    expect(retired).toBe(RETIRED_COUNT);
   });
 });
 

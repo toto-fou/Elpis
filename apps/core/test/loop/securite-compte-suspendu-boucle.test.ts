@@ -6,7 +6,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 
 import { createUser } from "@elpis/auth";
-import { CancelledError, pyJsonDumps } from "@elpis/common";
+import { CancelledError } from "@elpis/common";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -129,7 +129,7 @@ function zetaShell(): OutilIntegre {
     },
     handler: async (args: Dict) => {
       lances.push(String(args["command"] ?? ""));
-      return pyJsonDumps({ ok: true });
+      return JSON.stringify({ ok: true });
     },
   };
 }

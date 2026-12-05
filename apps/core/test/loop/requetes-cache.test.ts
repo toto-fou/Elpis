@@ -2,7 +2,6 @@
 /** apps/core/test/loop/requetes-cache.test.ts — boucle réelle : le tour enregistre ses requêtes dont le moteur rapporte le cache (cached_tokens, timings.cache_n) et celles servies en partie par lui ; l'historique renvoyé garde ses octets d'une requête à l'autre. */
 import "../moteur-environnement";
 
-import { pyJsonDumps } from "@elpis/common";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { runChatMultiMcp } from "../../src/loop/orchestrateur";
@@ -105,7 +104,7 @@ const zetaShell: OutilIntegre = {
   },
   handler: async (a) => {
     argumentsRecus.push(a);
-    return pyJsonDumps({ ok: true });
+    return JSON.stringify({ ok: true });
   },
 };
 

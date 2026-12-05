@@ -168,6 +168,7 @@ const TRACED = "an unreadable key is traced by its path (the Python was silent)"
 const PY_FORMS = "forms read only through Python's int(), float() or str()";
 const FAIL_CLOSED = "a protection that does not read takes its restrictive value";
 const NO_CRASH = "a malformed key gives its default and a warning (the Python raised at startup)";
+const JSON_SPELLING = "a value inside a warning is spelled as JSON (the Python quoted it as a repr)";
 const WARNINGS = ["public.warnings"];
 
 function warningsOf(got: Record<string, unknown>): string[] {
@@ -181,6 +182,11 @@ const traced = (key: string) => (got: Record<string, unknown>) =>
   expect(warningsOf(got).some((w) => w.startsWith(`toolhost.json: ${key}: `))).toBe(true);
 
 const RETIRED: Record<string, Retired> = {
+  "exemple, env prioritaire": {
+    rule: JSON_SPELLING,
+    ignore: WARNINGS,
+    check: (got) => expect(warningsOf(got)).toEqual(['famille d\'outils inconnue ignorée : "zzz"']),
+  },
   "fichier illisible": { rule: JSON_WORDING, ignore: WARNINGS, check: illisible },
   "fichier vide": { rule: JSON_WORDING, ignore: WARNINGS, check: illisible },
   "fichier BOM": { rule: JSON_WORDING, ignore: WARNINGS, check: illisible },
@@ -261,7 +267,7 @@ describe("vecteurs de toolhost/config.py", () => {
   it("retired rows per rule", () => {
     const names = new Set(V.config.map((c) => c.nom));
     for (const nom of Object.keys(RETIRED)) expect(names.has(nom), nom).toBe(true);
-    expect(Object.keys(RETIRED)).toHaveLength(17);
+    expect(Object.keys(RETIRED)).toHaveLength(18);
   });
 });
 

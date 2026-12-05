@@ -65,6 +65,22 @@ const V = JSON.parse(readFileSync(new URL("./vecteurs/openapi.json", import.meta
 };
 
 const T0 = 1_800_000_000;
+/** A schema message spells its values as JSON; the recordings spelled them as Python reprs (`'x'`, `None`, `['a', 'b']`). */
+function messageInJson(m: string): string {
+  return m
+    .replaceAll(/'([^']*)'/gu, '"$1"')
+    .replaceAll("None", "null")
+    .replaceAll('", "', '","');
+}
+/** A recorded 422 body of schema errors, its messages in the JSON spelling. */
+function bodyInJson(corps: string): string {
+  if (!corps.startsWith('{"detail":"Arguments do not match')) return corps;
+  const { errors } = JSON.parse(corps) as { errors: { message: string }[] };
+  return errors.reduce(
+    (t, e) => t.replaceAll(JSON.stringify(e.message), JSON.stringify(messageInJson(e.message))),
+    corps,
+  );
+}
 /** Retired rows: a body of blanks, unreadable JSON (truncated, UTF-16, a form) is the shared 400 of the native reader, not `{}` or a 422. */
 const UNREADABLE_STEPS: ReadonlySet<number> = new Set([13, 14, 17, 32]);
 
@@ -149,7 +165,11 @@ describe("façade OpenAPI : parties pures (vecteurs)", () => {
         pyJsonDumps(buildSpec(f, lus(o), `http://h/api/tools/${f}`), { ensureAscii: false }),
       ),
     ).toEqual(V.pur.specs);
-    expect(V.validations.map(([o, a]) => validationErrors(lu(o), a))).toEqual(V.pur.validations);
+    expect(V.validations.map(([o, a]) => validationErrors(lu(o), a))).toEqual(
+      (V.pur.validations as { path: string; message: string }[][]).map((errs) =>
+        errs.map((e) => ({ ...e, message: messageInJson(e.message) })),
+      ),
+    );
     expect(
       V.resultats.map(([r, o]) =>
         pyJsonDumps(responseValue(toolCallResultSchema.parse(r), lu(o)), { ensureAscii: false }),
@@ -256,7 +276,11 @@ describe("façade OpenAPI : routes", () => {
       expect(
         { statut: r.statusCode, corps: r.body, entetes: garde(r.headers) },
         `étape ${i} : ${e.m ?? ""} ${e.u ?? ""}`,
-      ).toEqual({ ...attendu, corps: delaiEnAnglais(attendu.corps), entetes: garde(attendu.entetes) });
+      ).toEqual({
+        ...attendu,
+        corps: delaiEnAnglais(bodyInJson(attendu.corps)),
+        entetes: garde(attendu.entetes),
+      });
     }
     const echo = pool.appels.find((a) => a.nom === "echo");
     expect([echo?.options["execTimeoutS"], echo?.options["queueTimeoutS"]]).toEqual([300, 120]);

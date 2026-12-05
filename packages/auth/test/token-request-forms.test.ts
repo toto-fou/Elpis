@@ -16,7 +16,7 @@ const BOM = String.fromCodePoint(0xfeff);
 const NBSP = String.fromCodePoint(0xa0);
 
 /** Seconds from now to the expiry, `null` without one, or the refusal text. */
-function expiry(days: unknown): number | null | string {
+function expiry(days: number | string | undefined): number | null | string {
   try {
     const [, expire] = validerDemandeOutils(["fs"], days, POLICY, NOW);
     return expire === null ? null : expire - NOW;
@@ -25,18 +25,18 @@ function expiry(days: unknown): number | null | string {
   }
 }
 
-const DAYS: [string, unknown, number | null | string][] = [
+const DAYS: [string, number | string | undefined, number | null | string][] = [
   ["absent", undefined, null],
   ["0", 0, null],
   ["30", 30, 30 * 86400],
-  ["7.5", 7.5, 7 * 86400],
+  ["7.5", 7.5, "refused: Durée invalide."],
   ["-1", -1, "refused: Durée invalide."],
   ['"30"', "30", 30 * 86400],
   ['" 30 "', " 30 ", 30 * 86400],
   ['"+30"', "+30", 30 * 86400],
   ['"30.0"', "30.0", "refused: Durée invalide."],
-  ['"1_0"', "1_0", 10 * 86400],
-  ["Arabic-Indic digits", "٣٠", 30 * 86400],
+  ['"1_0"', "1_0", "refused: Durée invalide."],
+  ["Arabic-Indic digits", "٣٠", "refused: Durée invalide."],
   ['""', "", "refused: Durée invalide."],
   ['"x"', "x", "refused: Durée invalide."],
   ["BOM before", `${BOM}30`, "refused: Durée invalide."],

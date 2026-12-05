@@ -24,18 +24,18 @@ const THRESHOLDS: [string, unknown, number | string][] = [
   ['"+50"', "+50", 50],
   ['"50.0"', "50.0", "400 disk.warn_pct doit être un entier"],
   ["50.7", 50.7, 50],
-  ["true", true, "400 disk.warn_pct doit être entre 10 et 99"],
-  ["false", false, "400 disk.warn_pct doit être entre 10 et 99"],
+  ["true", true, "400 disk.warn_pct doit être un entier"],
+  ["false", false, "400 disk.warn_pct doit être un entier"],
   ["null", null, "400 disk.warn_pct doit être un entier"],
   ['""', "", "400 disk.warn_pct doit être un entier"],
-  ["Arabic-Indic digits", "٥٠", 50],
-  ['"5_0"', "5_0", 50],
+  ["Arabic-Indic digits", "٥٠", "400 disk.warn_pct doit être un entier"],
+  ['"5_0"', "5_0", "400 disk.warn_pct doit être un entier"],
   ["[50]", [50], "400 disk.warn_pct doit être un entier"],
   ["{}", {}, "400 disk.warn_pct doit être un entier"],
   ["NEL after", "50\u0085", 50],
 ];
 
-const PROFILES: [Record<string, string>, string][] = [
+const PROFILES: [{ forced_network_profile_id: string; network_profile_id: string }, string][] = [
   [{ forced_network_profile_id: " lan ", network_profile_id: "web" }, "lan"],
   [{ forced_network_profile_id: "", network_profile_id: " web " }, "web"],
   [{ forced_network_profile_id: "  ", network_profile_id: "" }, "isolated"],

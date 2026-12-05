@@ -147,6 +147,11 @@ function attenduB206(chemin: string, attendu: { statut: number; corps: string } 
     `"errors":["mcpServers/elpis-shell/x-elpis/families : ['shell', 'inconnue'] is not valid under any of the given schemas"]`,
     '"errors":[]',
   );
+  // Deviation: the unknown family name is spelled as JSON (Python quoted it as a repr).
+  corps = corps.replaceAll(
+    "famille d'outils inconnue ignorée : 'inconnue'",
+    'famille d\'outils inconnue ignorée : \\"inconnue\\"',
+  );
   // Deviation: a `version` that is not a whole number is read as 1 with a warning.
   corps = corps.replaceAll(
     `"warnings":[],"errors":["version : 'x' is not of type 'integer'"]`,

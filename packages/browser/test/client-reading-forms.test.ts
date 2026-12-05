@@ -14,18 +14,14 @@ function query(params: Record<string, unknown>): string {
 }
 
 const PARAMS: [string, Record<string, unknown>, string][] = [
-  ["text", { q: "a b&c=d/é~*'()!" }, "q=a+b%26c%3Dd%2F%C3%A9~%2A%27%28%29%21"],
+  ["text", { q: "a b&c=d/é~*'()!" }, "q=a+b%26c%3Dd%2F%C3%A9%7E*%27%28%29%21"],
   ["numbers", { n: 25, f: 1.5 }, "n=25&f=1.5"],
-  ["boolean", { b: true }, "b=True"],
+  ["boolean", { b: true }, "b=true"],
   ["null and absent", { a: null, b: undefined, c: "x" }, "c=x"],
   ["list", { l: [1, "z", null] }, "l=1&l=z"],
-  ["object", { o: { k: 1 } }, "o=%7B%27k%27%3A+1%7D"],
+  ["object", { o: { k: 1 } }, "thrown TypeError: query parameter o is not text, a number or a boolean"],
   ["empty", {}, ""],
-  [
-    "lone surrogate",
-    { s: "\ud800" },
-    "thrown RangeError: 'utf-8' codec can't encode character: surrogates not allowed",
-  ],
+  ["lone surrogate", { s: "\ud800" }, "s=%EF%BF%BD"],
 ];
 
 const WAITS: [string, Record<string, unknown>][] = [
@@ -34,8 +30,8 @@ const WAITS: [string, Record<string, unknown>][] = [
   [" 500 ", { wait_after: 500 }],
   ["+5", { wait_after: 5 }],
   ["5.0", { wait_after: "5.0" }],
-  ["1_000", { wait_after: 1000 }],
-  ["٥", { wait_after: 5 }],
+  ["1_000", { wait_after: "1_000" }],
+  ["٥", { wait_after: "٥" }],
   ["abc", { wait_after: "abc" }],
   ["0", { wait_after: 0 }],
   ["-3", { wait_after: -3 }],

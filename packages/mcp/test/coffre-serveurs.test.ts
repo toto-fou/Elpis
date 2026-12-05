@@ -370,8 +370,8 @@ describe("journal et empreintes (revue V3c)", () => {
     for (let i = 0; i < 3; i++) signalerServeurIgnore("S", "missing");
     signalerServeurIgnore("S", "undecryptable");
     expect(journal.filter((l) => l.niveau === "warn").map((l) => l.message)).toEqual([
-      "serveur MCP 'S' ignoré : secret absent du coffre",
-      "serveur MCP 'S' ignoré : secret illisible avec la clé actuelle du coffre",
+      'serveur MCP "S" ignoré : secret absent du coffre',
+      'serveur MCP "S" ignoré : secret illisible avec la clé actuelle du coffre',
     ]);
     oublierAvertissementsPaires();
   });

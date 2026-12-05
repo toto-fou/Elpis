@@ -109,6 +109,17 @@ const V = JSON.parse(
 
 const muet = (): void => undefined;
 
+/** Account settings as their reader hands them to the resolver: the two profile keys as text, any other form read as the empty text (D-5). */
+function asSettings(r: unknown): { forced_network_profile_id: string; network_profile_id: string } {
+  const o: Record<string, unknown> =
+    r !== null && typeof r === "object" ? Object.fromEntries(Object.entries(r)) : {};
+  const text = (k: string): string => (typeof o[k] === "string" ? o[k] : "");
+  return {
+    forced_network_profile_id: text("forced_network_profile_id"),
+    network_profile_id: text("network_profile_id"),
+  };
+}
+
 /** Rules of step 4.4 that explain a difference with the Python recording (decisions-4.4.md). */
 const RULES = {
   "D-5": "a text key holds text: a number, a boolean or a list takes the default",
@@ -122,7 +133,9 @@ const DIFFERENCES: {
   readonly runArgs: Readonly<Record<string, readonly [dropped: readonly string[], rule: keyof typeof RULES]>>;
   readonly netcfg: Readonly<Record<string, readonly [hash: string, rule: keyof typeof RULES]>>;
   readonly images: Readonly<Record<string, readonly [image: string, rule: keyof typeof RULES]>>;
+  readonly profiles: Readonly<Record<string, readonly [profile: string, rule: keyof typeof RULES]>>;
 } = {
+  profiles: { '{"network_profile_id":5}': ["isolated", "D-5"] },
   runArgs: { "frank -": [["--shm-size=1g"], "unreadable isolation"] },
   netcfg: { q: ["337cf96b8710", "integer port"] },
   images: {
@@ -193,7 +206,12 @@ describe("empreintes, images, archives, profil des réglages", () => {
       expect(candidateTarPaths(c.image).map((p) => p.replace(racineDepot(), "{racine}"))).toEqual(c.chemins);
   });
   it("resolve_network_profile_id", () => {
-    for (const c of V.profil_reglages) expect(resolveNetworkProfileIdReglages(c.reglages)).toBe(c.profil);
+    for (const c of V.profil_reglages) {
+      const key = JSON.stringify(c.reglages);
+      expect(resolveNetworkProfileIdReglages(asSettings(c.reglages)), key).toBe(
+        DIFFERENCES.profiles[key]?.[0] ?? c.profil,
+      );
+    }
   });
 });
 
@@ -223,6 +241,11 @@ describe("differences with the Python recording", () => {
       "images",
       DIFFERENCES.images,
       V.images.map((c) => JSON.stringify(c.valeur)),
+    );
+    named(
+      "profiles",
+      DIFFERENCES.profiles,
+      V.profil_reglages.map((c) => JSON.stringify(c.reglages)),
     );
   });
 });

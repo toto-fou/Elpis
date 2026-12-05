@@ -57,6 +57,16 @@ function sansElpisTools(v: unknown, familles: readonly string[]): unknown {
     };
   return d;
 }
+/** The family names of the warnings are spelled as JSON (the vector holds Python reprs). */
+const FAMILY_WARNING = /(famille d'outils inconnue ignorée : |aucune famille connue dans )'([^'"\\]*)'/gu;
+function jsonFamilyNames(v: unknown): unknown {
+  if (typeof v === "string") return v.replace(FAMILY_WARNING, '$1"$2"');
+  if (Array.isArray(v)) return v.map(jsonFamilyNames);
+  if (typeof v === "object" && v !== null)
+    return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, jsonFamilyNames(x)]));
+  return v;
+}
+
 /** Écart B2-06 : repli stdio dérivé = `main.mjs --stdio` de l'hôte TS, plus `python -m toolhost --stdio`. */
 function replisDeLHote(v: unknown, python: unknown): unknown {
   if (Array.isArray(v)) return v.map((x) => replisDeLHote(x, python));
@@ -359,7 +369,7 @@ const SCHEMA_LOT: Record<string, (v: Dict) => Dict> = {
         'x/type : ignored (Invalid option: expected one of "http"|"streamable-http"|"streamable_http"|"streamablehttp"|"sse"|"stdio"|"inprocess"|"in-process"|"remote"|"local")',
         "x/x-elpis/fallback : ignored (Invalid input)",
         "x/x-elpis : unknown key ignored (extra)",
-        "x : famille d'outils inconnue ignorée : 'nope'",
+        'x : famille d\'outils inconnue ignorée : "nope"',
         "mcpServers/nom invalide ! : name outside the published pattern",
         "toolHosts/m/serve/port : ignored (Too big: expected number to be <=65535)",
       ],
@@ -430,7 +440,7 @@ describe("fonctions isolées", () => {
       const out = appel(racine, () => vueEntree(normalizeEntry(c["nom"] as string, c["raw"], avert), racine));
       const lot = ENTRY_LOT[c["nom"] as string];
       expect(out, c["nom"] as string).toEqual(lot?.refused ? { valeur: null } : c["out"]);
-      expect(avert, c["nom"] as string).toEqual(lot ? lot.warnings : c["warnings"]);
+      expect(avert, c["nom"] as string).toEqual(lot ? lot.warnings : jsonFamilyNames(c["warnings"]));
     }
   });
 });
@@ -449,9 +459,11 @@ describe("scénarios complets", () => {
       journal.length = 0;
       try {
         const brut = String((sc["reglages"] as Dict | null)?.["LOCAL_MCP_TOOL_FAMILIES"] ?? "") || "all";
-        const attendu = sansElpisTools(
-          sc["out"],
-          parseFamilies(brut, () => undefined),
+        const attendu = jsonFamilyNames(
+          sansElpisTools(
+            sc["out"],
+            parseFamilies(brut, () => undefined),
+          ),
         ) as Issue;
         const patch = SCHEMA_LOT[sc["nom"] as string];
         if (patch !== undefined && "valeur" in attendu) attendu.valeur = patch(attendu.valeur as Dict);

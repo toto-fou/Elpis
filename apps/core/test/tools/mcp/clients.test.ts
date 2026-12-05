@@ -156,7 +156,7 @@ describe("HTTP streamable", () => {
       structuredContent: { n: 3 },
     });
     await expect(c.appelerOutil("structure", { n: "x" }, { signal: signalLibre() })).rejects.toThrow(
-      "Invalid structured content returned by tool structure: 'x' is not of type 'integer'",
+      'Invalid structured content returned by tool structure: "x" is not of type "integer"',
     );
     await expect(c.appelerOutil("structure", { sans: true }, { signal: signalLibre() })).rejects.toThrow(
       "Tool structure has an output schema but did not return structured content",
@@ -171,7 +171,7 @@ describe("HTTP streamable", () => {
       structuredContent: { n: 4 },
     });
     await expect(c.appelerOutil("structure07", { n: "y" }, { signal: signalLibre() })).rejects.toThrow(
-      "Invalid structured content returned by tool structure07: 'y' is not of type 'integer'",
+      'Invalid structured content returned by tool structure07: "y" is not of type "integer"',
     );
     expect(await c.appelerOutil("structure04", { n: "pas validé" }, { signal: signalLibre() })).toMatchObject(
       {

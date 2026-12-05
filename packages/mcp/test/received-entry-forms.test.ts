@@ -66,10 +66,10 @@ const TABLES: { field: string; rows: [string, unknown, unknown][] }[] = [
       r("''", "", { name: "" }),
       r("absent", ABSENT, { name: "" }),
       r("null", null, { name: "" }),
-      r("5", 5, { name: "5" }),
-      r("true", true, { name: "True" }),
-      r("['a']", ["a"], { name: "['a']" }),
-      r("{a:1}", { a: 1 }, { name: "{'a': 1}" }),
+      r("5", 5, { refused: "name" }),
+      r("true", true, { refused: "name" }),
+      r("['a']", ["a"], { refused: "name" }),
+      r("{a:1}", { a: 1 }, { refused: "name" }),
     ],
   },
   {
@@ -81,10 +81,10 @@ const TABLES: { field: string; rows: [string, unknown, unknown][] }[] = [
       r("''", "", { type: "sse" }),
       r("absent", ABSENT, { type: "sse" }),
       r("null", null, { type: "sse" }),
-      r("5", 5, { type: "sse" }),
-      r("true", true, { type: "sse" }),
-      r("['a']", ["a"], { type: "sse" }),
-      r("{a:1}", { a: 1 }, { type: "sse" }),
+      r("5", 5, { refused: "type" }),
+      r("true", true, { refused: "type" }),
+      r("['a']", ["a"], { refused: "type" }),
+      r("{a:1}", { a: 1 }, { refused: "type" }),
     ],
   },
   {
@@ -94,10 +94,10 @@ const TABLES: { field: string; rows: [string, unknown, unknown][] }[] = [
       r("''", "", { url: "" }),
       r("absent", ABSENT, { url: "(absent)" }),
       r("null", null, { url: "" }),
-      r("5", 5, { url: "5" }),
-      r("true", true, { url: "True" }),
-      r("['a']", ["a"], { url: "['a']" }),
-      r("{a:1}", { a: 1 }, { url: "{'a': 1}" }),
+      r("5", 5, { refused: "url" }),
+      r("true", true, { refused: "url" }),
+      r("['a']", ["a"], { refused: "url" }),
+      r("{a:1}", { a: 1 }, { refused: "url" }),
     ],
   },
   {
@@ -107,10 +107,10 @@ const TABLES: { field: string; rows: [string, unknown, unknown][] }[] = [
       r("''", "", { command: "" }),
       r("absent", ABSENT, { command: "(absent)" }),
       r("null", null, { command: "" }),
-      r("5", 5, { command: "5" }),
-      r("true", true, { command: "True" }),
-      r("['a']", ["a"], { command: "['a']" }),
-      r("{a:1}", { a: 1 }, { command: "{'a': 1}" }),
+      r("5", 5, { refused: "command" }),
+      r("true", true, { refused: "command" }),
+      r("['a']", ["a"], { refused: "command" }),
+      r("{a:1}", { a: 1 }, { refused: "command" }),
     ],
   },
   {
@@ -122,10 +122,10 @@ const TABLES: { field: string; rows: [string, unknown, unknown][] }[] = [
       r("''", "", { auth_mode: "", auth: "" }),
       r("absent", ABSENT, { auth_mode: "", auth: "" }),
       r("null", null, { auth_mode: "", auth: "" }),
-      r("5", 5, { auth_mode: "", auth: "" }),
-      r("true", true, { auth_mode: "", auth: "" }),
-      r("['a']", ["a"], { auth_mode: "", auth: "" }),
-      r("{a:1}", { a: 1 }, { auth_mode: "", auth: "" }),
+      r("5", 5, { refused: "auth_mode" }),
+      r("true", true, { refused: "auth_mode" }),
+      r("['a']", ["a"], { refused: "auth_mode" }),
+      r("{a:1}", { a: 1 }, { refused: "auth_mode" }),
     ],
   },
   {
@@ -135,10 +135,10 @@ const TABLES: { field: string; rows: [string, unknown, unknown][] }[] = [
       r("''", "", { auth: "" }),
       r("absent", ABSENT, { auth: "" }),
       r("null", null, { auth: "" }),
-      r("5", 5, { auth: "5" }),
-      r("true", true, { auth: "True" }),
-      r("['a']", ["a"], { auth: "['a']" }),
-      r("{a:1}", { a: 1 }, { auth: "{'a': 1}" }),
+      r("5", 5, { refused: "auth_secret" }),
+      r("true", true, { refused: "auth_secret" }),
+      r("['a']", ["a"], { refused: "auth_secret" }),
+      r("{a:1}", { a: 1 }, { refused: "auth_secret" }),
     ],
   },
   {
@@ -148,15 +148,15 @@ const TABLES: { field: string; rows: [string, unknown, unknown][] }[] = [
       r("[]", [], { headers: [] }),
       r("absent", ABSENT, { headers: [] }),
       r("null", null, { headers: [] }),
-      r("'texte'", "texte", { headers: [] }),
-      r("{}", {}, { headers: [] }),
-      r("{a:1}", { a: 1 }, { thrown: "KeyError: slice(None, 80, None)" }),
-      r("5", 5, { thrown: "Error: a list of pairs is expected, got number" }),
-      r("true", true, { thrown: "Error: a list of pairs is expected, got boolean" }),
-      r("[5]", [5], { headers: [] }),
-      r("name 5", [{ name: 5, value: "v" }], { headers: [{ name: "5", value: "v" }] }),
-      r("value 5", [{ name: "X-A", value: 5 }], { headers: [{ name: "X-A", value: "5" }] }),
-      r("value true", [{ name: "X-A", value: true }], { headers: [{ name: "X-A", value: "True" }] }),
+      r("'texte'", "texte", { refused: "headers" }),
+      r("{}", {}, { refused: "headers" }),
+      r("{a:1}", { a: 1 }, { refused: "headers" }),
+      r("5", 5, { refused: "headers" }),
+      r("true", true, { refused: "headers" }),
+      r("[5]", [5], { refused: "headers" }),
+      r("name 5", [{ name: 5, value: "v" }], { refused: "headers" }),
+      r("value 5", [{ name: "X-A", value: 5 }], { refused: "headers" }),
+      r("value true", [{ name: "X-A", value: true }], { refused: "headers" }),
       r("value null", [{ name: "X-A", value: null }], { headers: [{ name: "X-A", value: "" }] }),
       r("no name", [{ value: "v" }], { headers: [] }),
     ],
@@ -168,10 +168,10 @@ const TABLES: { field: string; rows: [string, unknown, unknown][] }[] = [
       r("''", "", { auth_mode: "header", auth_user: "X-API-Key", auth: "tok" }),
       r("absent", ABSENT, { auth_mode: "header", auth_user: "X-API-Key", auth: "tok" }),
       r("null", null, { auth_mode: "header", auth_user: "X-API-Key", auth: "tok" }),
-      r("5", 5, { auth_mode: "header", auth_user: "5", auth: "tok" }),
-      r("true", true, { auth_mode: "header", auth_user: "True", auth: "tok" }),
-      r("['a']", ["a"], { auth_mode: "", auth_user: "", auth: "" }),
-      r("{a:1}", { a: 1 }, { auth_mode: "", auth_user: "", auth: "" }),
+      r("5", 5, { refused: "auth_user" }),
+      r("true", true, { refused: "auth_user" }),
+      r("['a']", ["a"], { refused: "auth_user" }),
+      r("{a:1}", { a: 1 }, { refused: "auth_user" }),
     ],
   },
 ];
@@ -182,4 +182,16 @@ describe("received personal server: one field at a time", () => {
       for (const [label, value, expected] of t.rows)
         expect(await outcome(t.field, value), `${t.field} ${label}`).toEqual(expected);
     });
+});
+
+describe("the merge alone (a drafted server does not go through the settings check)", () => {
+  it("reads a field that is not text as the empty text", async () => {
+    const [named] = await mergePersonalMcp([], [{ ...BASE, name: 5, auth_secret: 5 }], { confiance: true });
+    expect(named?.entree).toMatchObject({ name: "", auth_mode: "bearer" });
+    expect(named?.valeur?.auth).toBe("");
+    const [header] = await mergePersonalMcp([], [{ ...BASE, auth_mode: "header", auth_user: 5 }], {
+      confiance: true,
+    });
+    expect(header?.entree).toMatchObject({ auth_mode: "header", auth_user: "X-API-Key" });
+  });
 });

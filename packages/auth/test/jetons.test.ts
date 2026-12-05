@@ -71,23 +71,30 @@ describe("vecteurs Python (accounts/tokens.py)", () => {
     expect(typeDe(c.jeton)).toBe(c.type);
   });
 
+  // An absent name (`null`) reaches the reader as the empty text, as the route hands it.
   it.each(J.noms.map((c) => [c.nom, c] as const))("_clean_name(%j)", (_n, c) => {
-    expect(nomPropre(c.nom, "outils")).toBe(c.propre);
+    expect(nomPropre(c.nom ?? "", "outils")).toBe(c.propre);
   });
 
-  it.each(J.demandes.map((c, i) => [i, c] as const))("_validate_tools_request %i", (_i, c) => {
-    const pol: Politique = {
-      tools_enabled: true,
-      tools_families: ["fs", "shell", "git"],
-      max_days: c.max_days,
-      max_per_user: 20,
-    };
-    if (c.erreur !== undefined) {
-      expect(() => validerDemandeOutils(c.familles, c.jours, pol, V.maintenant)).toThrow(c.erreur);
-    } else {
-      expect(validerDemandeOutils(c.familles, c.jours, pol, V.maintenant)).toEqual([c.retenues, c.expire]);
-    }
-  });
+  const isTextList = (v: unknown): v is string[] => Array.isArray(v) && v.every((f) => typeof f === "string");
+  // Retired rows: families that are not a list (`null`, an object whose keys Python iterated); the route hands a list of names. `null` days reach the reader as no duration, as the route hands them.
+  it.each(J.demandes.flatMap((c, i) => (isTextList(c.familles) ? [[i, c.familles, c] as const] : [])))(
+    "_validate_tools_request %i",
+    (_i, familles, c) => {
+      const pol: Politique = {
+        tools_enabled: true,
+        tools_families: ["fs", "shell", "git"],
+        max_days: c.max_days,
+        max_per_user: 20,
+      };
+      const jours = typeof c.jours === "number" || typeof c.jours === "string" ? c.jours : undefined;
+      if (c.erreur !== undefined) {
+        expect(() => validerDemandeOutils(familles, jours, pol, V.maintenant)).toThrow(c.erreur);
+      } else {
+        expect(validerDemandeOutils(familles, jours, pol, V.maintenant)).toEqual([c.retenues, c.expire]);
+      }
+    },
+  );
 
   // Retired: `max_days: "abc"` read as the default of 90; an unreadable limit now takes the restrictive value (pinned below).
   it.each(

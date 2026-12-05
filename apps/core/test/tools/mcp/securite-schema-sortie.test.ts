@@ -221,7 +221,7 @@ describe("schéma ordinaire : validé comme avant", () => {
   it("types", async () => {
     expect(await appeler("ordinaire", { sortie: { n: 3 } })).toMatchObject({ structuredContent: { n: 3 } });
     await expect(appeler("ordinaire", { sortie: { n: "x" } })).rejects.toThrow(
-      "Invalid structured content returned by tool ordinaire: 'x' is not of type 'integer'",
+      'Invalid structured content returned by tool ordinaire: "x" is not of type "integer"',
     );
   });
 
@@ -230,7 +230,7 @@ describe("schéma ordinaire : validé comme avant", () => {
       structuredContent: { n: "abc" },
     });
     await expect(appeler("motif_sain", { sortie: { n: "ABC" } })).rejects.toThrow(
-      "Invalid structured content returned by tool motif_sain: 'ABC' does not match '^[a-z]+$'",
+      'Invalid structured content returned by tool motif_sain: "ABC" does not match "^[a-z]+$"',
     );
   });
 

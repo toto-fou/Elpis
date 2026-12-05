@@ -10,14 +10,9 @@ const controlFrameSchema = z.discriminatedUnion("op", [
 ]);
 export type ControlFrame = z.output<typeof controlFrameSchema>;
 
-/** A decoded JSON object as a control frame, the verb in `op` or, when `op` is absent, `null` or empty, in `type` (an older name the server keeps); `null`, traced, for a frame the server does not know. */
+/** A decoded JSON object as a control frame, its verb in `op`; `null`, traced, for a frame the server does not know. */
 export function parseControlFrame(decoded: Record<string, unknown>): ControlFrame | null {
-  const op = decoded["op"] ?? "";
-  return readOne(
-    controlFrameSchema,
-    op === "" ? { ...decoded, op: decoded["type"] } : decoded,
-    "[PTY-WS] control frame",
-  );
+  return readOne(controlFrameSchema, decoded, "[PTY-WS] control frame");
 }
 
 /** Rows and columns asked for, at least 1 each (24 × 80 when absent). */

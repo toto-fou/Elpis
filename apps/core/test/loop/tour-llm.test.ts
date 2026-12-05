@@ -254,7 +254,8 @@ describe("issues d'un tour", () => {
     expect(t.live.parts).toEqual(["Début ", "suite."]);
     expect(t.live.n).toBe(12);
     expect(evenements).toContainEqual({ type: "content_token", text: "suite." });
-    expect(evenements).toContainEqual({ type: "kv_cache", used: 125, total: 1000, pct: 12 });
+    // Changed: 12.5 % rounds up (Math.round), not to even.
+    expect(evenements).toContainEqual({ type: "kv_cache", used: 125, total: 1000, pct: 13 });
   });
 
   it("prompt réel au-delà de la fenêtre : avis une fois par run si elle est lue ou déclarée, journal seul si devinée", async () => {

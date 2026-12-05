@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { afterEach, describe, expect, it, onTestFinished } from "vitest";
+import { estDict } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { readReportedTimings, readReportedUsage } from "../../src/llm/usage";
@@ -62,7 +63,14 @@ describe("traceur contexte/perf", () => {
       // Retired: a token count with a fractional part (llama-server sends integers).
       if (RETIRED_CALLS.has(i) || hasFractionalCount(a.timings)) return;
       process.env["LLAMA_WATCH_FULL"] = a.full ? "1" : "";
-      expect(recordLlmCall(versAppel(a))).toStrictEqual(V.enregistrements[i]);
+      // Changed: the size of the tools is the length of their compact JSON, not of Python's sorted json.dumps.
+      const attendu = V.enregistrements[i];
+      const outils = estDict(attendu) ? attendu["tools"] : undefined;
+      expect(recordLlmCall(versAppel(a))).toStrictEqual(
+        estDict(attendu) && estDict(outils)
+          ? { ...attendu, tools: { ...outils, chars: JSON.stringify(a.tools_payload ?? []).length } }
+          : attendu,
+      );
     });
   });
 

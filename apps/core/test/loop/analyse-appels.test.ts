@@ -4,7 +4,7 @@ import "../moteur-environnement";
 
 import { describe, expect, it } from "vitest";
 
-import { ErreurPython, pyJsonDumps } from "@elpis/common";
+import { parseStoredJson } from "@elpis/common";
 
 import * as A from "../../src/loop/analyse-appels";
 import { lireVecteurs } from "../vecteurs-moteur";
@@ -26,13 +26,41 @@ interface Cas {
 const V = lireVecteurs<{ cas: Cas[] }>("boucle-analyse");
 const CONNUS = new Set(["lire", "a", "f", "calc"]);
 
-function obtenir(f: () => unknown): Resultat {
+/** JSON text read like an engine reply (a bare NaN or Infinity reads as null), or the text itself when it is no JSON. */
+function lu(s: string): unknown {
   try {
-    return { valeur: pyJsonDumps(f(), { ensureAscii: false }) };
+    return parseStoredJson(s);
   } catch (e) {
-    if (e instanceof ErreurPython) return { erreur: e.type };
-    throw e;
+    if (!(e instanceof SyntaxError)) throw e;
+    return s;
   }
+}
+
+/** A value whose `arguments` texts are read as values: the spelling of an arguments text (spaces, `1.0`) is compared on what it holds. */
+function argumentsLus(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(argumentsLus);
+  if (typeof v !== "object" || v === null) return v;
+  return Object.fromEntries(
+    Object.entries(v).map(([k, x]) => [
+      k,
+      k === "arguments" && typeof x === "string" ? commeJson(lu(x)) : argumentsLus(x),
+    ]),
+  );
+}
+
+/** A value as JSON carries it (what the arguments text stores and a tool receives): Infinity is null, -0 is 0. */
+function commeJson(v: unknown): unknown {
+  return v === undefined ? v : JSON.parse(JSON.stringify(v));
+}
+
+/** What a function returns, for the comparison with a recorded row read by `attendu`. */
+function obtenir(f: () => unknown): unknown {
+  return { valeur: argumentsLus(commeJson(f())) };
+}
+
+/** A recorded row read natively (M1): Python's JSON text parsed like an engine reply, so `1.0` is 1, NaN and Infinity are null, an integer above 2^53 is rounded, and arguments texts compare on values. */
+function attendu(r: Resultat): unknown {
+  return "valeur" in r ? { valeur: argumentsLus(commeJson(lu(r.valeur))) } : r;
 }
 
 /** Recorded cases retired by index: each holds U+001C..U+001F or U+0085 (stripped by Python only) or U+FEFF (stripped by JavaScript only) at the edge of a stripped text, so the recorded result is Python's. */
@@ -56,28 +84,50 @@ const RETIRED_CASES = new Set([
   2365, 2373, 2376, 2379, 2395,
 ]);
 
+/** Recorded cases retired by index: a tag spelled with U+0130 or U+0131 (İ, ı) matched `i` under Python's IGNORECASE; JavaScript's case-insensitive matching does not, so that tag stays text. */
+const RETIRED_DOTTED_I = new Set([
+  111, 155, 182, 209, 216, 219, 225, 229, 244, 257, 258, 269, 273, 295, 305, 337, 343, 345, 346, 353, 356,
+  380, 381, 388, 399, 415, 420, 481, 489, 512, 533, 539, 582, 597, 600, 607, 608, 627, 644, 669, 672, 678,
+  717, 718, 726, 735, 743, 760, 776, 785, 822, 888, 924, 932, 935, 958, 971, 978, 992, 1022, 1035, 1082, 1116,
+  1213, 1230, 1231, 1236, 1246, 1272, 1299, 1300, 1327, 1369, 1377, 1396, 1438, 1449, 1455, 1462, 1467, 1483,
+  1509, 1538, 1545, 1572, 1585, 1588, 1594, 1602, 1627, 1662, 1683, 1724, 1744, 1758, 1780, 1797, 1808, 1812,
+  1860, 1866, 1883, 1893, 1913, 1916, 1919, 1920, 1928, 1943, 1964, 1975, 1978, 1986, 1990, 1991, 2012, 2025,
+  2026, 2030, 2040, 2050, 2056, 2088, 2107, 2117, 2120, 2123, 2130, 2140, 2155, 2160, 2167, 2170, 2179, 2216,
+  2304, 2311, 2346, 2348, 2382, 2392,
+]);
+
+/** Recorded cases retired by index: VT, FF, U+001C..U+001E, U+0085, U+2028 or U+2029 ended the name line of a GLM block for Python's splitlines(); only CR, LF and CRLF end a line. */
+const RETIRED_BREAKS = new Set([162, 566, 779, 930, 1103, 1448, 1512, 1801, 1896]);
+
+/** Recorded cases retired by index: a GLM value that is an integer of more than 4300 digits stayed text under Python's integer limit; JSON.parse reads it as a number. */
+const RETIRED_DIGITS = new Set([41, 94]);
+
+const RETENUS = V.cas
+  .map((c, i) => [i, c] as const)
+  .filter(([i]) => ![RETIRED_CASES, RETIRED_DOTTED_I, RETIRED_BREAKS, RETIRED_DIGITS].some((s) => s.has(i)));
+
 describe("analyse des appels écrits en texte", () => {
-  it.each(V.cas.map((c, i) => [i, c] as const).filter(([i]) => !RETIRED_CASES.has(i)))("cas %i", (_i, c) => {
+  it.each(RETENUS)("cas %i", (_i, c) => {
     const t = c.texte;
     expect(
       obtenir(() => {
         const appels = A.extractToolCalls(t);
         return { appels, diagnostic: A.LAST_PARSE_DIAGNOSTIC };
       }),
-    ).toStrictEqual(c.extraction);
-    expect(obtenir(() => A.cleanJsonText(t))).toStrictEqual(c.nettoye);
-    expect(obtenir(() => A.stripToolCallMarkup(t))).toStrictEqual(c.sans_balisage);
-    expect(obtenir(() => A.looksLikePureToolCallText(t))).toStrictEqual(c.pur);
-    expect(obtenir(() => A.TOOL_MARKUP_TRACE_RE.test(t))).toStrictEqual(c.trace);
-    expect(obtenir(() => A.recoverToolCallsFromReasoning(t))).toStrictEqual(c.reprise);
+    ).toStrictEqual(attendu(c.extraction));
+    expect(obtenir(() => A.cleanJsonText(t))).toStrictEqual(attendu(c.nettoye));
+    expect(obtenir(() => A.stripToolCallMarkup(t))).toStrictEqual(attendu(c.sans_balisage));
+    expect(obtenir(() => A.looksLikePureToolCallText(t))).toStrictEqual(attendu(c.pur));
+    expect(obtenir(() => A.TOOL_MARKUP_TRACE_RE.test(t))).toStrictEqual(attendu(c.trace));
+    expect(obtenir(() => A.recoverToolCallsFromReasoning(t))).toStrictEqual(attendu(c.reprise));
     // Recorded TypeError rows: Python raised on a list or object as the tool name (unhashable); such a call is dropped like an unknown name.
     expect(obtenir(() => A.recoverToolCallsFromReasoning(t, CONNUS))).toStrictEqual(
       "erreur" in c.reprise_connus && c.reprise_connus.erreur === "TypeError"
-        ? { valeur: "[]" }
-        : c.reprise_connus,
+        ? { valeur: [] }
+        : attendu(c.reprise_connus),
     );
-    expect(obtenir(() => A.parseGlmToolBlock(t))).toStrictEqual(c.glm);
-    expect(obtenir(() => A.stripParamValue(t))).toStrictEqual(c.parametre);
+    expect(obtenir(() => A.parseGlmToolBlock(t))).toStrictEqual(attendu(c.glm));
+    expect(obtenir(() => A.stripParamValue(t))).toStrictEqual(attendu(c.parametre));
   });
 
   it("valeur nulle : rien à extraire, texte rendu tel quel", () => {

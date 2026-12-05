@@ -4,7 +4,6 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { pyJsonDumps } from "@elpis/common";
 import { invalidateConfigCache, reloadDesktopConfigFromDisk, surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
@@ -67,7 +66,7 @@ describe("agent bureau : transport, mémos, stabilisation, matrice", () => {
     process.env["DESKTOP_ACTIVE_PATH"] = path.join(dossier, "actif.json");
     writeFileSync(
       path.join(dossier, "config.json"),
-      pyJsonDumps({
+      JSON.stringify({
         desktop: {
           targets: [
             { name: "vm1", agent_url: `${lan.url}/a`, default: true },

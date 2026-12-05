@@ -421,9 +421,10 @@ function typeJson(v: unknown): string {
   if (v instanceof Map) return `object (${v.size} keys)`;
   if (Array.isArray(v)) return `array (${v.length} items)`;
   if (typeof v === "string") return `string (${v.length} chars)`;
-  if (typeof v === "boolean") return `bool (${v ? "True" : "False"})`;
+  if (typeof v === "boolean") return `bool (${v})`;
   if (v === null) return "null";
-  if (v instanceof FlottantPy) return `float (${v.toString()})`;
+  if (v instanceof FlottantPy)
+    return `float (${Number.isFinite(v.valeur) ? JSON.stringify(v.valeur) : String(v.valeur)})`;
   if (typeof v === "number") return Number.isInteger(v) ? `int (${v})` : `float (${v})`;
   if (typeof v === "bigint") return `int (${v})`;
   if (v !== null && typeof v === "object") return `object (${Object.keys(v).length} keys)`;

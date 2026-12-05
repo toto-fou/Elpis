@@ -245,14 +245,15 @@ export async function listFiles(a: ListFilesArguments, ctx: ContexteAppel): Prom
     );
     const dossier = (x: ListEntry): boolean => x.kind === "dir";
     if (a.sort_by === "size") {
-      const cle = (x: ListEntry): bigint => (dossier(x) ? 0n : -BigInt(x.size));
+      const cles = new Map(items.map((rx) => [rx, dossier(rx[1]) ? 0n : -BigInt(rx[1].size)]));
       items.sort((x, y) => {
-        const [p, q] = [cle(x[1]), cle(y[1])];
+        const [p, q] = [cles.get(x) ?? 0n, cles.get(y) ?? 0n];
         return p < q ? -1 : p > q ? 1 : 0;
       });
     } else if (a.sort_by === "mtime") {
+      const dates = new Map(items.map((rx) => [rx, BigInt(rx[1].mtime_ns)]));
       items.sort((x, y) => {
-        const [p, q] = [BigInt(x[1].mtime_ns), BigInt(y[1].mtime_ns)];
+        const [p, q] = [dates.get(x) ?? 0n, dates.get(y) ?? 0n];
         return p > q ? -1 : p < q ? 1 : 0;
       });
     } else {

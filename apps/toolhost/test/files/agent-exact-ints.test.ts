@@ -11,6 +11,7 @@ import {
   readStatSchema,
   statEntrySchema,
   statReplySchema,
+  watchDoneSchema,
 } from "../../src/files/agent-frames-schema";
 import { agentHttp } from "../../src/files/ecritures";
 import { AGENT_PERIME, agentEnAnglais } from "../../src/mcp/anglais";
@@ -66,6 +67,35 @@ describe("agent JSON answers", () => {
     expect(objetJson(bytes('{"a":' + nested(1000) + "}"))).toBeNull();
     expect(objetJson(bytes('{"a":' + nested(20000) + "}"))).toBeNull();
     expect(objetJson(bytes(nested(20000)))).toBeNull();
+  });
+  it("refuses a decimal text of 41 digits, naming the field, and accepts 40", () => {
+    const lines: string[] = [];
+    brancherJournal(() => ({
+      debug: () => undefined,
+      info: () => undefined,
+      warn: (...a: unknown[]) => void lines.push(a.map(String).join(" ")),
+      error: () => undefined,
+    }));
+    try {
+      for (const field of ["size", "mtime_ns"] as const) {
+        const ok = STAT.replace(new RegExp(`"${field}":"[^"]*"`, "u"), `"${field}":"${"1".repeat(40)}"`);
+        expect(parseFrame(statEntrySchema, objetJson(bytes(ok)), `stat ${field}`)).toMatchObject({
+          [field]: "1".repeat(40),
+        });
+        const bad = STAT.replace(new RegExp(`"${field}":"[^"]*"`, "u"), `"${field}":"${"1".repeat(41)}"`);
+        expect(() => parseFrame(statEntrySchema, objetJson(bytes(bad)), `stat ${field}`), field).toThrow(
+          AgentError,
+        );
+        expect(lines.at(-1)).toContain(field);
+      }
+    } finally {
+      brancherJournal(null);
+    }
+  });
+  it("reads a job watch cursor up to 2^53-1 and refuses 2^53 (the agent never emits it)", () => {
+    const done = (n: number): unknown => ({ done: true, last_seq: n, running: 0, reset: false });
+    expect(watchDoneSchema.safeParse(done(Number.MAX_SAFE_INTEGER)).success).toBe(true);
+    expect(watchDoneSchema.safeParse(done(2 ** 53)).success).toBe(false);
   });
   it("refuses a non-object, a truncated frame and invalid UTF-8", () => {
     expect(objetJson(bytes("[1]"))).toBeNull();

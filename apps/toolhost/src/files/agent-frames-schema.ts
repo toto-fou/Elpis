@@ -2,10 +2,16 @@
 /** apps/toolhost/src/files/agent-frames-schema.ts — one schema per frame the sandbox agent (`services/sandbox-agent/server.py`) sends back; each is parsed once, where the response is decoded (`parseFrame` in agent.ts). */
 import { z } from "zod";
 
-/** An integer taken from `stat` that can pass 2^53 (`mtime_ns`), written by the agent as decimal text (`str(int)`), so no JSON reader rounds it: canonical digits, kept as text. */
-const decimal = z.string().regex(/^(?:0|-?[1-9][0-9]*)$/u);
+/** An integer taken from `stat` that can pass 2^53 (`mtime_ns`), written by the agent as decimal text (`str(int)`), so no JSON reader rounds it: canonical digits, kept as text, 40 characters at most (64-bit values have 20 digits at most). */
+const decimal = z
+  .string()
+  .max(40)
+  .regex(/^(?:0|-?[1-9][0-9]*)$/u);
 /** Same, never negative (`size`, `ino`, the `bytes` total of `du`). */
-const unsignedDecimal = z.string().regex(/^(?:0|[1-9][0-9]*)$/u);
+const unsignedDecimal = z
+  .string()
+  .max(40)
+  .regex(/^(?:0|[1-9][0-9]*)$/u);
 
 /** A JSON number the agent counts itself (entries, bytes bounded by the request, device numbers): a safe integer, never negative. */
 const count = z.number().int().nonnegative();

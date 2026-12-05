@@ -2273,7 +2273,7 @@ def _nom_signal(code: Optional[int]) -> Optional[str]:
         return None
 
 
-_SEQ_MAX = 1 << 53                   # an event's seq is a JSON number: beyond 2^53 the host would round it
+_SEQ_MAX = (1 << 53) - 1             # a read-back seq stays below the largest safe integer, so the next one is still exact for the host
 
 
 def _entier_sur(v: Any) -> Optional[int]:

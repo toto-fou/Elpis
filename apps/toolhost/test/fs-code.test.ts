@@ -53,8 +53,18 @@ const json = (v: unknown): string => JSON.stringify(v);
 
 const SANS_MESSAGE = (j: string): string => j.replace(/"message":"(?:[^"\\]|\\.)*"/gu, '"message":"<m>"');
 /** Écarts consignés, mesurés : texte de l'erreur de syntaxe (b.py : « invalid syntax » de CPython, « '(' was never closed » ici) ou d'analyse YAML (y.yaml), et `\N{…}` gardé tel quel dans une docstring (p.py : pas de table des noms Unicode hors ligne). */
+/** JSON outlines spell booleans and floats as JSON does (F4-C2); the vectors keep Python's `True` and `1.0`. */
+const JSON_SPELLING = (j: string, ts: boolean): string =>
+  ts
+    ? j
+    : j
+        .replaceAll("bool (True)", "bool (true)")
+        .replaceAll("bool (False)", "bool (false)")
+        .replaceAll("float (1.0)", "float (1)");
 const ECARTS: Readonly<Record<string, (j: string, ts: boolean) => string>> = {
   "b.py": SANS_MESSAGE,
+  "package.json": JSON_SPELLING,
+  "ab.json": JSON_SPELLING,
   "p.py": (j, ts) => (ts ? j.replaceAll("\\\\N{BULLET}", "\u2022") : j),
 };
 

@@ -112,3 +112,16 @@ def test_no_reply_path_emits_a_non_json_literal(agent):
     sortie.json({"x": -inf})
     sortie.fermer()
     assert b"Infinity" not in tampon.getvalue() and b"internal" in tampon.getvalue()
+
+
+def test_event_seq_read_back_leaves_room_for_the_next_one_as_a_safe_integer():
+    top = (1 << 53) - 1                               # the largest integer a JSON reader keeps exact
+    a = _Agent({_BON: _card(_BON)}, [_event(1, _BON), _event(top - 1, _BON), _event(top, _BON), _event(top + 1, _BON)])
+    try:
+        with a.client() as c:
+            r = c.post("/v1/jobs/watch", json={"since_seq": 0, "wait_s": 0.1}, headers={"X-Elpis-Passive": "1"})
+            lignes = [_strict(x) for x in r.text.splitlines() if x]
+        assert [x["seq"] for x in lignes if "seq" in x] == [1, top - 1]
+        assert a.srv.agent.jobs._seq + 1 <= top
+    finally:
+        a.close()

@@ -986,17 +986,19 @@ export function openTextRound(
     let args: unknown = brut;
     if (typeof args === "string") {
       try {
-        args = parseStoredJson(args);
+        args = Analyse.parseCallJson(args);
       } catch (e) {
         if (!isJsonReadError(e)) throw e;
         args = { value: brut };
       }
     }
-    const argsError = estDict(args) || args === undefined ? null : notAnObject(toolName, args);
+    const callArgs = Analyse.isCallObject(args) ? args : null;
+    const argsError =
+      callArgs !== null || args === undefined ? null : notAnObject(toolName, Analyse.plainCallValue(args));
     prepared.push({
       call_id: callId,
       tool_name: toolName,
-      final_args: sansIdentite(estDict(args) ? args : {}),
+      final_args: sansIdentite(callArgs ?? {}),
       meta: buildCallMeta({
         isLocal: isLocalTool(ctx.c.toolCfgMap, toolName),
         username: ctx.c.username,

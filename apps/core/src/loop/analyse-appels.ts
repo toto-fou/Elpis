@@ -28,10 +28,63 @@ const FUNCTION_RE = new RegExp(`<function=(${NOM}+)>(.*?)(?:</function>|${FIN_PY
 const PARAMETER_RE = new RegExp(`<parameter=(${NOM}+)>(.*?)(?:</parameter>|${FIN_PY})`, "gsu");
 const DEBUT_APPEL_JSON = new RegExp(`^\\{${B}*"(?:name|tool_call)"`, "u");
 
-/** JSON text read like an engine reply (a bare NaN or Infinity reads as null); `undefined` when the text is no JSON. */
+const INTEGER_LITERAL = /^-?\d+$/u;
+/** `JSON.rawJSON` and `JSON.isRawJSON` (Node 21+), absent from TypeScript's declarations. */
+const rawJson = Reflect.get(JSON, "rawJSON") as (text: string) => unknown;
+const isRawJson = Reflect.get(JSON, "isRawJSON") as (value: unknown) => boolean;
+
+/** An integer literal beyond 2^53 kept as raw JSON text (written back with the digits as written), any other value as `JSON.parse` reads it. */
+function keepLongInteger(_key: string, value: unknown, context?: { source?: string }): unknown {
+  const source = context?.source;
+  return typeof value === "number" &&
+    !Number.isSafeInteger(value) &&
+    source !== undefined &&
+    INTEGER_LITERAL.test(source)
+    ? rawJson(source)
+    : value;
+}
+
+/** A run of 16 digits: every integer literal beyond 2^53 holds one. */
+const LONG_DIGITS = /\d{16}/u;
+
+/** `JSON.parse` keeping the digits of an integer beyond 2^53; a text nested too deeply for the reviver's recursion is read plainly (those digits rounded), with a warning. */
+function parseKeepingDigits(text: string): unknown {
+  if (!LONG_DIGITS.test(text)) return JSON.parse(text) as unknown;
+  try {
+    return JSON.parse(text, keepLongInteger) as unknown;
+  } catch (e) {
+    if (!(e instanceof RangeError)) throw e;
+    log.warn(
+      `[tool_parsing] JSON too deeply nested to keep the digits of its long integers (${text.length} chars)`,
+    );
+    return JSON.parse(text) as unknown;
+  }
+}
+
+/** JSON text an engine wrote in its reply: an integer beyond 2^53 keeps its digits; a bare NaN or Infinity reads as null (integers are then read as `JSON.parse` reads them); a SyntaxError when the text is no JSON. */
+export function parseCallJson(text: string): unknown {
+  try {
+    return parseKeepingDigits(text);
+  } catch (e) {
+    if (!(e instanceof SyntaxError)) throw e;
+    return parseStoredJson(text);
+  }
+}
+
+/** The arguments object of a call: a JSON object, never an integer kept as raw JSON text. */
+export function isCallObject(v: unknown): v is Record<string, unknown> {
+  return estDict(v) && !isRawJson(v);
+}
+
+/** A value of a call as `JSON.parse` reads it: an integer kept as raw JSON text is its nearest number. */
+export function plainCallValue(v: unknown): unknown {
+  return isRawJson(v) ? (JSON.parse(JSON.stringify(v)) as unknown) : v;
+}
+
+/** JSON text read like an engine reply (`parseCallJson`); `undefined` when the text is no JSON. */
 function jsonOrUndefined(text: string): unknown {
   try {
-    return parseStoredJson(text);
+    return parseCallJson(text);
   } catch (e) {
     if (!(e instanceof SyntaxError)) throw e;
     return undefined;
@@ -85,7 +138,7 @@ function normArgs(args: unknown): unknown {
     if (lu === undefined) return { value: args };
     args = lu;
   }
-  return estDict(args) ? args : {};
+  return isCallObject(args) ? args : {};
 }
 
 /** Lit `obj` dans `trouves` ; `true` seulement si la valeur entière n'est faite que d'appels. */

@@ -2,7 +2,7 @@
 /** packages/locks/src/distants.ts — dossiers de données sur un système de fichiers réseau, où O_EXCL et les verrous ne tiennent pas (verrou_fichier.systemes_distants, `./elpis doctor`). */
 import { readFileSync } from "node:fs";
 
-import { bestEffort, comparePointsDeCode, realpathLenient, trimEndChars } from "@elpis/common";
+import { bestEffort, realpathLenient, trimEndChars } from "@elpis/common";
 
 export const SYSTEMES_DISTANTS: ReadonlySet<string> = new Set([
   "nfs",
@@ -63,5 +63,7 @@ export function systemesDistants(
     for (const [point, fs] of points)
       if (SYSTEMES_DISTANTS.has(fs) && point.startsWith(`${trimEndChars(reel, "/")}/`)) ajouter(point, fs);
   }
-  return [...out.values()].sort((a, b) => comparePointsDeCode(a[0], b[0]) || comparePointsDeCode(a[1], b[1]));
+  return [...out.values()].sort((a, b) =>
+    a[0] !== b[0] ? (a[0] < b[0] ? -1 : 1) : a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0,
+  );
 }

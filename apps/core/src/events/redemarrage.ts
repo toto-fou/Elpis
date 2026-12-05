@@ -2,7 +2,7 @@
 /** apps/core/src/events/redemarrage.ts — « Redémarrage nécessaire » : empreinte des réglages lus au démarrage de main (`restart_pending`). */
 import { createHash, randomBytes } from "node:crypto";
 
-import { comparePointsDeCode, estDict } from "@elpis/common";
+import { estDict } from "@elpis/common";
 
 export const MISSING = "\x00absent";
 
@@ -25,7 +25,7 @@ export function restartPaths(
   for (const p of lectures) {
     if (!chauds.has(p) && !prefixesChauds.some((prefixe) => p.startsWith(prefixe))) chemins.add(p);
   }
-  return [...chemins].sort(comparePointsDeCode);
+  return [...chemins].sort();
 }
 
 /** Valeur au chemin pointé, `MISSING` dès qu'un maillon manque ou n'est pas un objet. */
@@ -45,7 +45,7 @@ export function digest(valeur: unknown): string {
     typeof v === "symbol"
       ? String(v)
       : estDict(v)
-        ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => comparePointsDeCode(a, b)))
+        ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
         : v,
   );
   return createHash("sha256").update(texte, "utf8").digest("hex").slice(0, 16);

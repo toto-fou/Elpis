@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/cache-modeles.ts — état des modèles du serveur intégré (sondé toutes les 10 s, diffusé s'il change) et crochets du bus d'événements. */
-import { comparePointsDeCode, estDict, warnThrottled } from "@elpis/common";
+import { estDict, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { journal } from "../journal";
@@ -17,7 +17,10 @@ export const CURRENT_LOADED_MODELS = new Set<string>();
 let empreinte = "";
 
 function triable(valeurs: unknown[]): unknown[] {
-  return [...valeurs].sort((a, b) => comparePointsDeCode(String(a), String(b)));
+  return [...valeurs].sort((a, b) => {
+    const [x, y] = [String(a), String(b)];
+    return x < y ? -1 : x > y ? 1 : 0;
+  });
 }
 
 /** Sonde santé et inventaire, met l'état à jour, diffuse `model_status` quand il change ; jamais d'exception. */

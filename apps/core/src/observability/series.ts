@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/observability/series.ts — séries temporelles : calendrier explicite des seaux (frise datée, seaux vides à 0), agrégats SQL et rendu Chart.js (shared_infra/observability/metrics/series.py). */
-import { comparePointsDeCode, fixedText } from "@elpis/common";
+import { fixedText } from "@elpis/common";
 import { config } from "@elpis/config";
 import { castInt, localStrftime, utcStrftime } from "@elpis/db";
 import type { Executeur, Valeur } from "@elpis/db";
@@ -206,9 +206,10 @@ export function toChart(
   const kind = o.kind ?? "line";
   const stacked = o.stacked ?? false;
   const index = new Map<unknown, number>(plan.keys.map((k, i) => [k, i]));
-  const series = [...data.entries()].sort(([a], [b]) =>
-    comparePointsDeCode(storedLabel(a, ""), storedLabel(b, "")),
-  );
+  const series = [...data.entries()].sort(([a], [b]) => {
+    const [x, y] = [storedLabel(a, ""), storedLabel(b, "")];
+    return x < y ? -1 : x > y ? 1 : 0;
+  });
   const datasets: Record<string, unknown>[] = series.map(([serie, points], i) => {
     const valeurs: unknown[] = plan.keys.map(() => 0);
     for (const [cle, val] of points) {

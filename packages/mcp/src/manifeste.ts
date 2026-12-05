@@ -4,14 +4,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 
-import {
-  comparePointsDeCode,
-  urlsplit,
-  urlunsplit,
-  estDict,
-  parseJsonNonFinite,
-  trimEndChars,
-} from "@elpis/common";
+import { urlsplit, urlunsplit, estDict, parseJsonNonFinite, trimEndChars } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
 
@@ -659,7 +652,7 @@ function familyNames(
   if (value === undefined || typeof value === "boolean") return [];
   if (typeof value === "string") return parseFamilies(value, (m) => warnings.push(`${where} : ${m}`));
   const wanted = new Set(value.map((x) => x.trim().toLowerCase()));
-  for (const u of [...wanted].filter((x) => !FAMILY_NAMES.includes(x)).sort(comparePointsDeCode))
+  for (const u of [...wanted].filter((x) => !FAMILY_NAMES.includes(x)).sort())
     warnings.push(`${where} : famille d'outils inconnue ignorée : ${JSON.stringify(u)}`);
   return FAMILY_NAMES.filter((f) => wanted.has(f));
 }

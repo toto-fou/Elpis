@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/context/assemblage.ts — message système de tête byte-stable : socle, runtime_context, manifeste et fragments de capacité ; mémoire AX rendue à part (suffixe de la question). */
 import { chargerConfigBac } from "@elpis/sandbox/shared";
-import { bestEffort, comparePointsDeCode, estErreurAnnulation, warnThrottled } from "@elpis/common";
+import { bestEffort, estErreurAnnulation, warnThrottled } from "@elpis/common";
 import { config } from "@elpis/config";
 import { neutraliserMarqueursTour } from "@elpis/security";
 import type { Dict } from "@elpis/common";
@@ -119,9 +119,7 @@ ${o.shellJob ? LIGNE_COMMANDES_LONGUES : ""}</runtime_context>`;
 
 /** Liste explicite des outils appelables cette session, triée et groupée par catégorie ; `""` si aucun. */
 export function buildActiveToolsManifest(allowedToolNames: Iterable<string>): string {
-  const names = [...new Set([...allowedToolNames].map((n) => n.trim()).filter((n) => n))].sort(
-    comparePointsDeCode,
-  );
+  const names = [...new Set([...allowedToolNames].map((n) => n.trim()).filter((n) => n))].sort();
   if (!names.length) return "";
   const byCat = new Map<string, string[]>();
   for (const n of names) {
@@ -136,8 +134,7 @@ export function buildActiveToolsManifest(allowedToolNames: Iterable<string>): st
       "first).",
     "",
   ];
-  for (const cat of [...byCat.keys()].sort(comparePointsDeCode))
-    lines.push(`- ${cat}: ${byCat.get(cat)!.join(", ")}`);
+  for (const cat of [...byCat.keys()].sort()) lines.push(`- ${cat}: ${byCat.get(cat)!.join(", ")}`);
   return lines.join("\n");
 }
 

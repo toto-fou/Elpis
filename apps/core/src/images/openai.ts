@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/images/openai.ts — moteur « OpenAI-compatible » : `/v1/images/generations` et `/edits`, appel synchrone sans file visible. */
-import { comparePointsDeCode, trimEndChars } from "@elpis/common";
+import { trimEndChars } from "@elpis/common";
 
 import { CancelledError } from "../llm/client-http";
 import { HINT_ADMIN, HORLOGES_SYSTEME, ImageError, toResult, unreadableImage } from "./base";
@@ -82,7 +82,7 @@ export class OpenAIProvider implements ImageProvider {
     raiseForStatus(r, "models");
     const ids = parseModelIds(jsonBody(r, "models"));
     if (ids === null) throw new ImageError("Liste de modèles illisible.", { code: "engine" });
-    return ids.sort(comparePointsDeCode).map((id) => ({ id, label: id }));
+    return ids.sort().map((id) => ({ id, label: id }));
   }
 
   /** Champs envoyés : `response_format` sauf pour gpt-image (base64 d'office). */

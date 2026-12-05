@@ -5,7 +5,6 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 
 import {
-  comparePointsDeCode,
   decoderUtf8,
   encodeUtf8Strict,
   estDict,
@@ -77,7 +76,7 @@ const AT_RULES_OK: ReadonlySet<string> = new Set([
   "container",
 ]);
 const AT_RULES_ADMIS = [...AT_RULES_OK]
-  .sort(comparePointsDeCode)
+  .sort()
   .map((a) => `@${a}`)
   .join(", ");
 
@@ -717,7 +716,7 @@ export function pluginSkins(): SkinEntry[] {
   let dossiers: string[];
   try {
     dossiers = readdirSync(racine)
-      .sort(comparePointsDeCode)
+      .sort()
       .map((nom) => path.posix.join(racine, nom))
       .filter((d) => statIfPresent(d)?.isDirectory() === true);
   } catch (e) {
@@ -731,7 +730,10 @@ export function pluginSkins(): SkinEntry[] {
     const e = chargerPlugin(d);
     if (e) out.push(e);
   }
-  return out.sort((a, b) => comparePointsDeCode(a.label.toLowerCase(), b.label.toLowerCase()));
+  return out.sort((a, b) => {
+    const [x, y] = [a.label.toLowerCase(), b.label.toLowerCase()];
+    return x < y ? -1 : x > y ? 1 : 0;
+  });
 }
 
 /** `_all_skins` : intégrés puis importés, par identifiant. */
@@ -850,7 +852,7 @@ export function assetNames(d: string): string[] {
   try {
     return readdirSync(a)
       .filter((nom) => statIfPresent(path.posix.join(a, nom))?.isFile() === true && ASSET_RE.test(nom))
-      .sort(comparePointsDeCode);
+      .sort();
   } catch (e) {
     if (estErreurOs(e)) return [];
     throw e;

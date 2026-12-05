@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/fs/liste.ts — `list_files` (fs_tools.py) : liste, glob, recherche de texte par l'agent, métadonnées d'un fichier, filtre `since`, état Git et pagination par curseur. */
 import { estErreurAgent } from "@elpis/sandbox";
-import { clesOrdonnees, comparePointsDeCode, poserCle, safeSlice } from "@elpis/common";
+import { clesOrdonnees, poserCle, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { GrepHit, ListEntry, StatEntry } from "../../files";
 import { getUsername, globMatch, ok } from "@elpis/mcp-tools";
@@ -257,11 +257,10 @@ export async function listFiles(a: ListFilesArguments, ctx: ContexteAppel): Prom
       });
     } else {
       const nom = new Map(items.map((rx) => [rx, rx[0].slice(rx[0].lastIndexOf("/") + 1).toLowerCase()]));
-      items.sort(
-        (x, y) =>
-          (dossier(x[1]) ? 0 : 1) - (dossier(y[1]) ? 0 : 1) ||
-          comparePointsDeCode(nom.get(x) as string, nom.get(y) as string),
-      );
+      items.sort((x, y) => {
+        const [p, q] = [nom.get(x) ?? "", nom.get(y) ?? ""];
+        return (dossier(x[1]) ? 0 : 1) - (dossier(y[1]) ? 0 : 1) || (p < q ? -1 : p > q ? 1 : 0);
+      });
     }
 
     let debut = 0;

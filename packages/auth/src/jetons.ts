@@ -4,14 +4,7 @@ import { configFileOf } from "@elpis/config";
 import type { Base, Executeur } from "@elpis/db";
 import { tokenDigest, tokenUrlsafe } from "@elpis/security";
 
-import {
-  bestEffort,
-  comparePointsDeCode,
-  integerFromText,
-  readEach,
-  readOne,
-  safeSlice,
-} from "@elpis/common";
+import { bestEffort, integerFromText, readEach, readOne, safeSlice } from "@elpis/common";
 
 import { ownedTokenRowSchema, tokenRowSchema } from "./account-rows-schema";
 import type { TokenRow as Row } from "./account-rows-schema";
@@ -133,9 +126,7 @@ export function validerDemandeOutils(
   const demandees = fams.map((f) => f.trim()).filter(Boolean);
   const refusees = demandees.filter((f) => !permises.includes(f));
   if (refusees.length)
-    throw new ErreurJeton(
-      `Famille non autorisée : ${[...new Set(refusees)].sort(comparePointsDeCode).join(", ")}.`,
-    );
+    throw new ErreurJeton(`Famille non autorisée : ${[...new Set(refusees)].sort().join(", ")}.`);
   const retenues = permises.filter((f) => demandees.includes(f));
   if (!retenues.length) throw new ErreurJeton("Cochez au moins une famille d'outils.");
   let d = jours === undefined ? 0 : typeof jours === "number" ? jours : integerFromText(jours);

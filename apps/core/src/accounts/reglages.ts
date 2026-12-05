@@ -8,7 +8,7 @@ import {
   parseStoredSettings,
   readUserSettingsDocument,
 } from "@elpis/auth";
-import { comparePointsDeCode, estDict, HttpError, realpathLenient, warnThrottled } from "@elpis/common";
+import { estDict, HttpError, realpathLenient, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { PREFIXE_PERSO } from "@elpis/contracts";
 import type { UserSettings } from "@elpis/contracts";
@@ -411,7 +411,7 @@ export async function ecrireReglages(
   if (mode === "admin") {
     const extra = Object.keys(data)
       .filter((k) => !ADMIN_PORT_SETTINGS.has(k))
-      .sort(comparePointsDeCode);
+      .sort();
     if (extra.length > 0)
       throw new HttpError(403, "Préférence non modifiable depuis la console : " + extra.join(", "));
     if (data.skin?.startsWith(PREFIXE_PERSO))

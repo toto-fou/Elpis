@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/fs/texte.ts — aides pures de fs_tools.py : texte ou binaire, encodage du BOM, conventions (fins de ligne, BOM, perte), troncature, numéros de ligne, diff unifié et statistiques +X/-Y. */
-import { comparePointsDeCode, safeSlice, unifiedDiff } from "@elpis/common";
+import { safeSlice, unifiedDiff } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { compterDiff } from "../changements";
@@ -140,8 +140,7 @@ export function comparerCles(a: Cle, b: Cle): number {
   for (let i = 0; i < Math.min(a.length, b.length); i++) {
     const [x, y] = [a[i] as [number, string], b[i] as [number, string]];
     if (x[0] !== y[0]) return x[0] - y[0];
-    const c = comparePointsDeCode(x[1], y[1]);
-    if (c) return c;
+    if (x[1] !== y[1]) return x[1] < y[1] ? -1 : 1;
   }
   return a.length - b.length;
 }

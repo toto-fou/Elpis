@@ -29,7 +29,7 @@ import {
 } from "@elpis/auth";
 import { chargerConfigBac } from "@elpis/sandbox/shared";
 import type { DependancesAuth, DependancesJetons, StoredSettings } from "@elpis/auth";
-import { comparePointsDeCode, fixedText, HttpError, warnThrottled } from "@elpis/common";
+import { fixedText, HttpError, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { configFile } from "@elpis/config";
 import {
@@ -387,7 +387,7 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
     auditer(req, "admin.user.desktop_targets", {
       target_user_id: cible,
       target_username: username,
-      targets: [...noms].sort(comparePointsDeCode),
+      targets: [...noms].sort(),
       changed: modifiees,
     });
     return { ok: true, changed: modifiees, desktop_targets: vueCiblesBureau() };

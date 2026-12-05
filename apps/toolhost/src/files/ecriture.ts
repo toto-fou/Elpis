@@ -10,7 +10,7 @@ import {
   sandboxUsageBytes,
   UPLOAD_TMP_SUFFIX,
 } from "@elpis/sandbox";
-import { comparePointsDeCode, estDict, fixedText, HttpError, poserCle, integerFromText } from "@elpis/common";
+import { estDict, fixedText, HttpError, poserCle, integerFromText } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { z } from "zod";
 import { config } from "@elpis/config";
@@ -227,9 +227,7 @@ async function envoyer(ctx: ContexteFichiers, q: FastifyRequest): Promise<Dict> 
       rels.set(c, null);
     }
   }
-  const valides = [...new Set([...rels.values()].filter((r): r is string => Boolean(r)))].sort(
-    comparePointsDeCode,
-  );
+  const valides = [...new Set([...rels.values()].filter((r): r is string => Boolean(r)))].sort();
   const etats = new Map<string, StatEntry>();
   const lus = await parAgent("Upload", () => statsLots(agent, valides));
   valides.forEach((v, i) => {

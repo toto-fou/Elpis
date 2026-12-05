@@ -3,7 +3,7 @@
 import { readdir, stat } from "node:fs/promises";
 import path from "node:path";
 
-import { bestEffort, comparePointsDeCode, isErrno, safeSlice, warnThrottled } from "@elpis/common";
+import { bestEffort, isErrno, safeSlice, warnThrottled } from "@elpis/common";
 import { config, promptFolders, promptSource, racineDepot } from "@elpis/config";
 import type { TextPath } from "@elpis/config";
 import { FAMILY_CATEGORY, load as chargerManifeste } from "@elpis/mcp";
@@ -323,7 +323,7 @@ export async function buildCapabilityBlock(actives: Iterable<string>): Promise<s
   const stems: string[] = [];
   const declares = reglages.fragmentsManifeste();
   const choisir = (declencheur: ReadonlySet<string>, defaut: string): void => {
-    const communs = [...cats].filter((c) => declencheur.has(c)).sort(comparePointsDeCode);
+    const communs = [...cats].filter((c) => declencheur.has(c)).sort();
     if (communs.length === 0) return;
     const declare = communs.find((c) => declares.has(c));
     const stem = declare === undefined ? defaut : (declares.get(declare) ?? defaut);
@@ -336,9 +336,7 @@ export async function buildCapabilityBlock(actives: Iterable<string>): Promise<s
   for (const [declencheur, stem] of FRAGMENTS_CONTENU) choisir(declencheur, stem);
   for (const [toutes, stem] of FRAGMENTS_CONJOINTS)
     if ([...toutes].every((c) => cats.has(c)) && !stems.includes(stem)) stems.push(stem);
-  for (const c of [...cats]
-    .filter((x) => declares.has(x) && !CATEGORIES_CONNUES.has(x))
-    .sort(comparePointsDeCode)) {
+  for (const c of [...cats].filter((x) => declares.has(x) && !CATEGORIES_CONNUES.has(x)).sort()) {
     const stem = declares.get(c) ?? "";
     if (!stems.includes(stem)) stems.push(stem);
   }

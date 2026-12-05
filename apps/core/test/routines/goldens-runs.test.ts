@@ -3,7 +3,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 
 import { createUser } from "@elpis/auth";
-import { pyJsonDumps } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { initialiserBase } from "@elpis/db";
 import type { Base } from "@elpis/db";
@@ -146,7 +145,7 @@ describe.each(MOTEURS)("goldens runs_routine_* (%s)", (moteur) => {
         await createUser(t.base, "bob", "pw-bob-123"),
       ]).toEqual([1, 2]);
       const etapes = await rejouer(t.base, entrees);
-      expect(JSON.parse(pyJsonDumps(etapes))).toStrictEqual(golden["etapes"]);
+      expect(JSON.parse(JSON.stringify(etapes))).toStrictEqual(golden["etapes"]);
     } finally {
       vi.useRealTimers();
       await t.fermer();

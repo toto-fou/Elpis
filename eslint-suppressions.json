@@ -197,16 +197,6 @@
       "count": 2
     }
   },
-  "apps/core/test/memory/outil.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/core/test/memory/vecteurs.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 6
-    }
-  },
   "apps/core/test/oauth.test.ts": {
     "elpis/no-python-shim": {
       "count": 1
@@ -237,11 +227,6 @@
       "count": 2
     }
   },
-  "apps/core/test/prompts/systeme.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 3
-    }
-  },
   "apps/core/test/python.test.ts": {
     "elpis/no-python-shim": {
       "count": 11
@@ -254,36 +239,6 @@
   },
   "apps/core/test/robustesse.test.ts": {
     "@typescript-eslint/only-throw-error": {
-      "count": 1
-    }
-  },
-  "apps/core/test/routes-memoire.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/core/test/routines/goldens-runs.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/core/test/routines/vecteurs.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/core/test/scheduler/proprietes.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/core/test/skills/bibliotheque.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 5
-    }
-  },
-  "apps/core/test/skills/frontmatter.test.ts": {
-    "elpis/no-python-shim": {
       "count": 1
     }
   },

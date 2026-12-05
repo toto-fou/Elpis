@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/memory/outil.test.ts — corps des outils `memory` et `session_search` rejoués sur les vecteurs Python (migration-kit/vecteurs/memoire_outil.py) : résultats, fichiers, journal et audit. */
+/** apps/core/test/memory/outil.test.ts — corps des outils `memory` et `session_search` replayed on the recording: results, files, journal and audit. */
 import "../moteur-environnement";
 
+import { readFileSync } from "node:fs";
 import { mkdir, mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { pyJsonDumps, isErrno } from "@elpis/common";
+import { isErrno } from "@elpis/common";
 import { surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
@@ -33,12 +34,10 @@ import {
 } from "../../src/memory/memory-arguments-schema";
 import type { ArgsMemoire, ArgsSessionSearch, DependancesMemoire } from "../../src/memory/outil";
 import { storeFor } from "../../src/memory/portee";
-import { astral, lireVecteurs } from "../vecteurs-moteur";
-import { sansCompteurs } from "./aides-astral";
 import { remplirSessions } from "./aides-sessions";
 import type { SpecSessions } from "./aides-sessions";
 
-/** Les vecteurs datent les messages en heure de Paris (jour local, pas jour UTC). */
+/** L'enregistrement date les messages en heure de Paris (jour local, pas jour UTC). */
 process.env["TZ"] = "Europe/Paris";
 
 interface Etape {
@@ -52,7 +51,7 @@ interface Etape {
   journal_bloque?: boolean;
 }
 
-const V = lireVecteurs<{
+const V = JSON.parse(readFileSync(new URL("../vecteurs/memoire-outil.json", import.meta.url), "utf-8")) as {
   spec: { base: Omit<SpecSessions, "recherches">; etapes: Etape[] };
   etapes: {
     resultat: Record<string, unknown>;
@@ -60,20 +59,20 @@ const V = lireVecteurs<{
     compte: string;
     fichiers: Record<string, string | null>;
   }[];
-  journaux: Record<string, string[]>;
-  audits: Record<string, string[]>;
+  journaux: Record<string, unknown[]>;
+  audits: Record<string, unknown[]>;
   aides: {
-    noms: { entree: string | null; outil: string; sandbox: string }[];
-    chats: { entree: string | null; outil: string; toolkit: string }[];
-    fmt_entry: { id: string; texte: unknown; sortie: string }[];
-    jours: { entree: unknown; sortie: string }[];
+    noms: { entree: string | null; outil: string; identity: string }[];
+    chats: { entree: string | null; outil: string; identity: string }[];
+    fmt_entry: { id: string; texte: string; sortie: string }[];
+    jours: { entree: number; sortie: string }[];
   };
-}>("memoire-outil");
+};
 
-/** Sérialisation à la Python : un flottant entier (`usage_pct` 0.0) s'écrit comme dans le vecteur. */
-const enJson = (v: unknown): unknown => JSON.parse(pyJsonDumps(v));
+/** The tool result as JSON (a whole `usage_pct` is written without its decimal). */
+const enJson = (v: unknown): unknown => JSON.parse(JSON.stringify(v));
 
-/** A JSONL line read as JSON, its date and write id neutralized as the Python script does (compared on values: the recording is Python's spelling). */
+/** A JSONL line read as JSON, its date and write id neutralized (compared on values). */
 function neutral(line: string): unknown {
   const v = JSON.parse(line) as Record<string, unknown>;
   return { ...v, ...("ts" in v ? { ts: 0 } : {}), ...("op" in v ? { op: "OP" } : {}) };
@@ -94,19 +93,8 @@ async function lignes(chemin: string): Promise<unknown[]> {
     .map(neutral);
 }
 
-/** Steps of the vectors that pin a tolerance of the function called directly (a value read after case folding or unquoting, a text, a number or a boolean standing for another type), refused or read otherwise by the tool schema: not replayed. */
-const RETIRED_STEPS: ReadonlySet<number> = new Set([12, 13, 16, 51, 52, 53, 54, 59, 63, 85, 86, 87, 88, 89]);
-
-/** Steps that wrote with such a tolerance: replayed with the exact form the schema accepts, the state they leave is the same. */
-const EXACT_FORMS: Readonly<Record<number, Record<string, unknown>>> = {
-  2: { store: "user" },
-  14: { action: "add", store: "memory" },
-  15: { action: "add", store: "user" },
-  17: { store: "memory" },
-};
-
-function memoryArgs(args: Record<string, unknown>, step: number): ArgsMemoire {
-  const r = parseToolArguments("memory", memoryArgumentsSchema, { ...args, ...EXACT_FORMS[step] });
+function memoryArgs(args: Record<string, unknown>): ArgsMemoire {
+  const r = parseToolArguments("memory", memoryArgumentsSchema, args);
   if (!r.ok) throw new Error(JSON.stringify(r.refusal));
   return r.value;
 }
@@ -117,7 +105,7 @@ function searchArgs(args: Record<string, unknown>): ArgsSessionSearch {
   return r.value;
 }
 
-describe("outils memory et session_search rejoués sur les vecteurs Python", () => {
+describe("outils memory et session_search rejoués", () => {
   let t: BaseDeTest;
   let racine: string;
 
@@ -132,14 +120,12 @@ describe("outils memory et session_search rejoués sur les vecteurs Python", () 
     await rm(racine, { recursive: true, force: true });
   });
 
-  it("chaque appel rend le même résultat (clés dans le même ordre), les mêmes fichiers, les mêmes messages d'information ; journal et audit identiques", async () => {
+  it("chaque appel rend le résultat enregistré (clés dans le même ordre), les fichiers et les messages d'information ; journal et audit enregistrés", async () => {
     expect(V.spec.etapes.length).toBe(V.etapes.length);
     const comptes: string[] = [];
-    const comptesAstral = new Set<string>();
     for (const [i, e] of V.spec.etapes.entries()) {
       const attendu = V.etapes[i];
-      if (!attendu) throw new Error(`étape ${i} absente du vecteur`);
-      if (RETIRED_STEPS.has(i)) continue;
+      if (!attendu) throw new Error(`étape ${i} absente de l'enregistrement`);
       const identite = { username: e.meta.username || "guest", chatId: e.meta.chat_id || "" };
       const infos: string[] = [];
       let dump: Record<string, unknown>;
@@ -169,7 +155,7 @@ describe("outils memory et session_search rejoués sur les vecteurs Python", () 
               throw new Error("boom");
             };
           }
-          dump = await memory(dep, identite, memoryArgs(e.args, i));
+          dump = await memory(dep, identite, memoryArgs(e.args));
         } else {
           dump = await sessionSearch(
             {
@@ -196,15 +182,9 @@ describe("outils memory et session_search rejoués sur les vecteurs Python", () 
         dump["op"] = "OP";
       }
       const obtenu = enJson(dump) as Record<string, unknown>;
-      if (astral(attendu.fichiers))
-        expect(sansCompteurs(obtenu), `étape ${i} ${JSON.stringify(e)}`).toEqual(
-          sansCompteurs(attendu.resultat),
-        );
-      else expect(obtenu, `étape ${i} ${JSON.stringify(e)}`).toEqual(attendu.resultat);
+      expect(obtenu, `étape ${i} ${JSON.stringify(e)}`).toEqual(attendu.resultat);
       expect(Object.keys(obtenu), `étape ${i} : ordre des clés`).toEqual(Object.keys(attendu.resultat));
-      if (astral(attendu.fichiers))
-        expect(sansCompteurs(infos), `étape ${i} : info`).toEqual(sansCompteurs(attendu.info));
-      else expect(infos, `étape ${i} : info`).toEqual(attendu.info);
+      expect(infos, `étape ${i} : info`).toEqual(attendu.info);
       if (e.outil === "memory") {
         const fichiers: Record<string, string | null> = {};
         for (const nom of ["MEMORY.md", "USER.md"])
@@ -214,54 +194,36 @@ describe("outils memory et session_search rejoués sur les vecteurs Python", () 
           });
         expect(fichiers, `étape ${i} : fichiers`).toEqual(attendu.fichiers);
       }
-      if (astral(attendu.fichiers)) comptesAstral.add(attendu.compte);
       if (!comptes.includes(attendu.compte)) comptes.push(attendu.compte);
     }
     for (const c of comptes) {
       const dossier = path.join(racine, c, "memory");
       expect(await lignes(path.join(dossier, ".journal.jsonl")), `journal de ${c}`).toEqual(
-        (V.journaux[c] ?? []).map(neutral),
+        V.journaux[c] ?? [],
       );
-      const audit = await lignes(path.join(dossier, ".audit.jsonl"));
-      if (comptesAstral.has(c))
-        expect(audit.map(sansCompteurs), `audit de ${c}`).toEqual(
-          (V.audits[c] ?? []).map((l) => sansCompteurs(neutral(l))),
-        );
-      else expect(audit, `audit de ${c}`).toEqual((V.audits[c] ?? []).map(neutral));
+      expect(await lignes(path.join(dossier, ".audit.jsonl")), `audit de ${c}`).toEqual(V.audits[c] ?? []);
     }
   });
 });
 
-const LINE_SEPARATORS = ["\v", "\f", "\u001c", "\u001d", "\u001e", "\u0085", "\u2028", "\u2029"];
-
-describe("aides des outils (vecteurs Python)", () => {
-  it("noms de compte et de chat : memory_tools d'abord comme Python, puis la chaîne complète get_username → _identity", async () => {
+describe("aides des outils", () => {
+  it("noms de compte et de chat : d'abord le nom de l'outil, puis la chaîne complète jusqu'à l'identité", async () => {
     for (const n of V.aides.noms) {
       expect(safeUsernameOutil(n.entree), String(n.entree)).toBe(n.outil);
-      expect(identiteMemoire({ username: n.entree ?? "", chatId: "" })[0], String(n.entree)).toBe(
-        safeUsernameOutil(n.sandbox),
-      );
+      expect(identiteMemoire({ username: n.entree ?? "", chatId: "" })[0], String(n.entree)).toBe(n.identity);
     }
     for (const c of V.aides.chats) {
       expect(safeChatIdOutil(c.entree), String(c.entree)).toBe(c.outil);
       expect(identiteMemoire({ username: "a", chatId: c.entree ?? "" })[1], String(c.entree)).toBe(
-        safeChatIdOutil(c.toolkit),
+        c.identity,
       );
     }
   });
 
-  it("_fmt_entry et _iso_day", () => {
-    // Retired rows: the first line ends at "\n" or "\r" only, not at U+2028 or the other separators of Python's `splitlines`; an entry that is not text was read through Python's `str(text or "")`.
+  it("fmtEntry et isoDay", () => {
     for (const c of V.aides.fmt_entry)
-      if (
-        typeof c.texte === "string" &&
-        !astral(c.texte) &&
-        !LINE_SEPARATORS.some((x) => String(c.texte).includes(x))
-      )
-        expect(fmtEntry(c.id, c.texte), JSON.stringify(c.texte)).toBe(c.sortie);
-    // Retired rows: a timestamp that is text, a boolean or a list was read through Python's float(); the rows hold a REAL number.
-    for (const c of V.aides.jours)
-      if (typeof c.entree === "number") expect(isoDay(c.entree), JSON.stringify(c.entree)).toBe(c.sortie);
+      expect(fmtEntry(c.id, c.texte), JSON.stringify(c.texte)).toBe(c.sortie);
+    for (const c of V.aides.jours) expect(isoDay(c.entree), JSON.stringify(c.entree)).toBe(c.sortie);
   });
 
   it("limitesMemoire suit la config du process", () => {
@@ -313,7 +275,7 @@ describe("droits sur un autre compte", () => {
     const r = await memory(
       { racine, limites: () => [2200, 1375] },
       { username: "alice", chatId: "c1" },
-      memoryArgs({ action: "add", store: "memory", content: "note d'alice" }, -1),
+      memoryArgs({ action: "add", store: "memory", content: "note d'alice" }),
     );
     expect(r["ok"]).toBe(true);
     expect(await readFile(path.join(racine, "alice", "memory", "MEMORY.md"), "utf8")).toBe("note d'alice");
@@ -325,7 +287,7 @@ describe("droits sur un autre compte", () => {
       const r = await memory(
         { racine, limites: () => [2200, 1375] },
         { username, chatId: "" },
-        memoryArgs({ action: "add", store: "user", content: "x" }, -1),
+        memoryArgs({ action: "add", store: "user", content: "x" }),
       );
       expect(r["ok"], username).toBe(true);
     }

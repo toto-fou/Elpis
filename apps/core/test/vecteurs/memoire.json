@@ -1,6 +1,4 @@
 {
-  "source": "migration-kit/vecteurs/memoire.py",
-  "unicode": "15.1.0",
   "parse": [
     {
       "brut": "",
@@ -320,7 +318,7 @@
     },
     {
       "texte": "x\u001cy\u001dz\u001e\u001fw",
-      "norme": "x y z w"
+      "norme": "x\u001cy\u001dz\u001e\u001fw"
     },
     {
       "texte": "a\u0085b\u2028c\ufeffd",
@@ -578,7 +576,7 @@
       "matched_by": "id",
       "candidates": [],
       "closest_index": null,
-      "closest_score": 0.0
+      "closest_score": 0
     },
     {
       "entries": [
@@ -590,7 +588,7 @@
       "matched_by": "id",
       "candidates": [],
       "closest_index": null,
-      "closest_score": 0.0
+      "closest_score": 0
     },
     {
       "entries": [
@@ -602,7 +600,7 @@
       "matched_by": "substring",
       "candidates": [],
       "closest_index": null,
-      "closest_score": 0.0
+      "closest_score": 0
     },
     {
       "entries": [
@@ -613,7 +611,7 @@
       "matched_by": "",
       "candidates": [],
       "closest_index": null,
-      "closest_score": 0.0
+      "closest_score": 0
     },
     {
       "entries": [
@@ -625,7 +623,7 @@
       "matched_by": "id",
       "candidates": [],
       "closest_index": null,
-      "closest_score": 0.0
+      "closest_score": 0
     },
     {
       "entries": [
@@ -637,7 +635,7 @@
       "matched_by": "id",
       "candidates": [],
       "closest_index": null,
-      "closest_score": 0.0
+      "closest_score": 0
     },
     {
       "entries": [
@@ -649,7 +647,7 @@
       "matched_by": "id",
       "candidates": [],
       "closest_index": null,
-      "closest_score": 0.0
+      "closest_score": 0
     },
     {
       "entries": [
@@ -661,7 +659,7 @@
       "matched_by": "substring",
       "candidates": [],
       "closest_index": null,
-      "closest_score": 0.0
+      "closest_score": 0
     },
     {
       "entries": [
@@ -676,7 +674,7 @@
         1
       ],
       "closest_index": null,
-      "closest_score": 0.0
+      "closest_score": 0
     },
     {
       "entries": [
@@ -700,7 +698,7 @@
       "matched_by": "",
       "candidates": [],
       "closest_index": null,
-      "closest_score": 0.0
+      "closest_score": 0
     },
     {
       "entries": [
@@ -712,7 +710,7 @@
       "matched_by": "substring",
       "candidates": [],
       "closest_index": null,
-      "closest_score": 0.0
+      "closest_score": 0
     },
     {
       "entries": [
@@ -724,7 +722,7 @@
       "matched_by": "substring",
       "candidates": [],
       "closest_index": null,
-      "closest_score": 0.0
+      "closest_score": 0
     },
     {
       "entries": [
@@ -735,7 +733,7 @@
       "matched_by": "",
       "candidates": [],
       "closest_index": null,
-      "closest_score": 0.0
+      "closest_score": 0
     },
     {
       "entries": [],
@@ -744,7 +742,7 @@
       "matched_by": "",
       "candidates": [],
       "closest_index": null,
-      "closest_score": 0.0
+      "closest_score": 0
     },
     {
       "entries": [
@@ -755,7 +753,7 @@
       "matched_by": "",
       "candidates": [],
       "closest_index": null,
-      "closest_score": 0.0
+      "closest_score": 0
     },
     {
       "entries": [
@@ -766,7 +764,7 @@
       "matched_by": "substring",
       "candidates": [],
       "closest_index": null,
-      "closest_score": 0.0
+      "closest_score": 0
     },
     {
       "entries": [
@@ -777,7 +775,7 @@
       "matched_by": "substring",
       "candidates": [],
       "closest_index": null,
-      "closest_score": 0.0
+      "closest_score": 0
     },
     {
       "entries": [
@@ -813,7 +811,7 @@
       "matched_by": "",
       "candidates": [],
       "closest_index": null,
-      "closest_score": 0.0
+      "closest_score": 0
     },
     {
       "entries": [
@@ -828,7 +826,7 @@
         1
       ],
       "closest_index": null,
-      "closest_score": 0.0
+      "closest_score": 0
     },
     {
       "entries": [
@@ -843,7 +841,7 @@
         1
       ],
       "closest_index": null,
-      "closest_score": 0.0
+      "closest_score": 0
     },
     {
       "entries": [
@@ -867,7 +865,7 @@
       "matched_by": "",
       "candidates": [],
       "closest_index": null,
-      "closest_score": 0.0
+      "closest_score": 0
     },
     {
       "entries": [
@@ -879,7 +877,7 @@
       "matched_by": "substring",
       "candidates": [],
       "closest_index": null,
-      "closest_score": 0.0
+      "closest_score": 0
     },
     {
       "entries": [
@@ -1227,7 +1225,7 @@
             "error_code": null,
             "chars": 6,
             "limit": 200,
-            "usage_pct": 3.0,
+            "usage_pct": 3,
             "n_entries": 1,
             "entries": [
               "fact A"
@@ -1347,7 +1345,7 @@
             "error_code": null,
             "chars": 22,
             "limit": 200,
-            "usage_pct": 11.0,
+            "usage_pct": 11,
             "n_entries": 2,
             "entries": [
               "fact A edited",
@@ -1380,7 +1378,7 @@
             "error_code": "ambiguous",
             "chars": 22,
             "limit": 200,
-            "usage_pct": 11.0,
+            "usage_pct": 11,
             "n_entries": 2,
             "entries": [
               "fact A edited",
@@ -1413,7 +1411,7 @@
             "error_code": "no_match",
             "chars": 22,
             "limit": 200,
-            "usage_pct": 11.0,
+            "usage_pct": 11,
             "n_entries": 2,
             "entries": [
               "fact A edited",
@@ -1535,7 +1533,7 @@
             "error_code": null,
             "chars": 20,
             "limit": 200,
-            "usage_pct": 10.0,
+            "usage_pct": 10,
             "n_entries": 3,
             "entries": [
               "a\n---\nb",
@@ -1574,7 +1572,7 @@
             "error_code": null,
             "chars": 0,
             "limit": 200,
-            "usage_pct": 0.0,
+            "usage_pct": 0,
             "n_entries": 0,
             "entries": [],
             "entry_ids": [],
@@ -1606,7 +1604,7 @@
             "error_code": "changed",
             "chars": 0,
             "limit": 200,
-            "usage_pct": 0.0,
+            "usage_pct": 0,
             "n_entries": 0,
             "entries": [],
             "entry_ids": [],
@@ -1698,7 +1696,7 @@
             "error_code": null,
             "chars": 15,
             "limit": 20,
-            "usage_pct": 75.0,
+            "usage_pct": 75,
             "n_entries": 1,
             "entries": [
               "123456789012345"
@@ -1725,7 +1723,7 @@
             "error_code": "over_limit",
             "chars": 15,
             "limit": 20,
-            "usage_pct": 75.0,
+            "usage_pct": 75,
             "n_entries": 1,
             "entries": [
               "123456789012345"
@@ -1753,7 +1751,7 @@
             "error_code": "over_limit",
             "chars": 15,
             "limit": 20,
-            "usage_pct": 75.0,
+            "usage_pct": 75,
             "n_entries": 1,
             "entries": [
               "123456789012345"
@@ -1780,7 +1778,7 @@
             "error_code": "over_limit",
             "chars": 15,
             "limit": 20,
-            "usage_pct": 75.0,
+            "usage_pct": 75,
             "n_entries": 1,
             "entries": [
               "123456789012345"
@@ -1807,7 +1805,7 @@
             "error_code": "empty_content",
             "chars": 15,
             "limit": 20,
-            "usage_pct": 75.0,
+            "usage_pct": 75,
             "n_entries": 1,
             "entries": [
               "123456789012345"
@@ -1834,7 +1832,7 @@
             "error_code": "empty_content",
             "chars": 15,
             "limit": 20,
-            "usage_pct": 75.0,
+            "usage_pct": 75,
             "n_entries": 1,
             "entries": [
               "123456789012345"
@@ -1866,7 +1864,7 @@
             "error_code": "over_limit",
             "chars": 15,
             "limit": 20,
-            "usage_pct": 75.0,
+            "usage_pct": 75,
             "n_entries": 1,
             "entries": [
               "123456789012345"
@@ -1909,7 +1907,7 @@
             "error_code": "over_limit",
             "chars": 0,
             "limit": 0,
-            "usage_pct": 0.0,
+            "usage_pct": 0,
             "n_entries": 0,
             "entries": [],
             "entry_ids": [],
@@ -1932,7 +1930,7 @@
             "error_code": "over_limit",
             "chars": 0,
             "limit": 0,
-            "usage_pct": 0.0,
+            "usage_pct": 0,
             "n_entries": 0,
             "entries": [],
             "entry_ids": [],
@@ -1982,9 +1980,9 @@
             "action": "add",
             "error": null,
             "error_code": null,
-            "chars": 26,
+            "chars": 29,
             "limit": 30,
-            "usage_pct": 86.7,
+            "usage_pct": 96.7,
             "n_entries": 3,
             "entries": [
               "ancien",
@@ -2014,11 +2012,11 @@
           "resultat": {
             "ok": false,
             "action": "add",
-            "error": "exceeds the limit (39/30 chars); consolidate or remove an entry first",
+            "error": "exceeds the limit (42/30 chars); consolidate or remove an entry first",
             "error_code": "over_limit",
-            "chars": 26,
+            "chars": 29,
             "limit": 30,
-            "usage_pct": 86.7,
+            "usage_pct": 96.7,
             "n_entries": 3,
             "entries": [
               "ancien",
@@ -2047,9 +2045,9 @@
             "action": "remove",
             "error": null,
             "error_code": null,
-            "chars": 12,
+            "chars": 15,
             "limit": 30,
-            "usage_pct": 40.0,
+            "usage_pct": 50,
             "n_entries": 2,
             "entries": [
               "ancien",
@@ -2078,11 +2076,11 @@
           "resultat": {
             "ok": false,
             "action": "add",
-            "error": "exceeds the limit (35/30 chars); consolidate or remove an entry first",
+            "error": "exceeds the limit (38/30 chars); consolidate or remove an entry first",
             "error_code": "over_limit",
-            "chars": 12,
+            "chars": 15,
             "limit": 30,
-            "usage_pct": 40.0,
+            "usage_pct": 50,
             "n_entries": 2,
             "entries": [
               "ancien",
@@ -2110,9 +2108,9 @@
             "action": "replace",
             "error": "no entry matches the target; reuse the bracketed id as displayed",
             "error_code": "no_match",
-            "chars": 12,
+            "chars": 15,
             "limit": 30,
-            "usage_pct": 40.0,
+            "usage_pct": 50,
             "n_entries": 2,
             "entries": [
               "ancien",
@@ -2157,7 +2155,7 @@
             "error_code": null,
             "chars": 16,
             "limit": 100,
-            "usage_pct": 16.0,
+            "usage_pct": 16,
             "n_entries": 3,
             "entries": [
               "\ufeffbom",
@@ -2191,7 +2189,7 @@
             "error_code": null,
             "chars": 9,
             "limit": 100,
-            "usage_pct": 9.0,
+            "usage_pct": 9,
             "n_entries": 2,
             "entries": [
               "suite",
@@ -2244,7 +2242,7 @@
             "error_code": null,
             "chars": 1,
             "limit": 100000,
-            "usage_pct": 0.0,
+            "usage_pct": 0,
             "n_entries": 1,
             "entries": [
               "a"
@@ -2264,7 +2262,7 @@
             "add",
             "b\ud800"
           ],
-          "erreur": "UnicodeEncodeError",
+          "erreur": "'utf-8' codec can't encode character '\\ud800' in position 5: surrogates not allowed",
           "fichier": "61"
         },
         {
@@ -2272,7 +2270,7 @@
             "rewrite",
             "c\udfff"
           ],
-          "erreur": "UnicodeEncodeError",
+          "erreur": "'utf-8' codec can't encode character '\\udfff' in position 1: surrogates not allowed",
           "fichier": "61"
         }
       ]
@@ -2319,7 +2317,7 @@
             "error_code": "read_failed",
             "chars": 0,
             "limit": 100,
-            "usage_pct": 0.0,
+            "usage_pct": 0,
             "n_entries": 0,
             "entries": [],
             "entry_ids": [],
@@ -2343,7 +2341,7 @@
             "error_code": "read_failed",
             "chars": 0,
             "limit": 100,
-            "usage_pct": 0.0,
+            "usage_pct": 0,
             "n_entries": 0,
             "entries": [],
             "entry_ids": [],
@@ -2366,7 +2364,7 @@
             "error_code": "read_failed",
             "chars": 0,
             "limit": 100,
-            "usage_pct": 0.0,
+            "usage_pct": 0,
             "n_entries": 0,
             "entries": [],
             "entry_ids": [],
@@ -2392,7 +2390,7 @@
             "error_code": "read_failed",
             "chars": 0,
             "limit": 100,
-            "usage_pct": 0.0,
+            "usage_pct": 0,
             "n_entries": 0,
             "entries": [],
             "entry_ids": [],
@@ -2415,7 +2413,7 @@
             "error_code": null,
             "chars": 6,
             "limit": 100,
-            "usage_pct": 6.0,
+            "usage_pct": 6,
             "n_entries": 1,
             "entries": [
               "repare"
@@ -2476,7 +2474,7 @@
             "error_code": null,
             "chars": 5,
             "limit": 100,
-            "usage_pct": 5.0,
+            "usage_pct": 5,
             "n_entries": 2,
             "entries": [
               "b",
@@ -2512,7 +2510,7 @@
             "error_code": null,
             "chars": 0,
             "limit": 100,
-            "usage_pct": 0.0,
+            "usage_pct": 0,
             "n_entries": 0,
             "entries": [],
             "entry_ids": [],
@@ -2577,7 +2575,7 @@
       "limite": 1375,
       "label": "USER.md",
       "gabarit": "",
-      "rendu": "## USER.md  (5/1375 chars \u00b7 0.4%)\n[8bd0] \ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00"
+      "rendu": "## USER.md  (10/1375 chars \u00b7 0.7%)\n[8bd0] \ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00"
     },
     {
       "brut": "alpha",
@@ -2598,14 +2596,14 @@
       "limite": 100,
       "label": "MEMORY.md",
       "gabarit": "{pct:.0f}|{chars:>6}|",
-      "rendu": "5|     5|\n[be76] alpha"
+      "rendu": "## MEMORY.md  (5/100 chars \u00b7 5.0%)\n[be76] alpha"
     },
     {
       "brut": "alpha",
       "limite": 100,
       "label": "MEMORY.md",
       "gabarit": "{label!r} {limit:,}",
-      "rendu": "'MEMORY.md' 100\n[be76] alpha"
+      "rendu": "## MEMORY.md  (5/100 chars \u00b7 5.0%)\n[be76] alpha"
     },
     {
       "brut": "alpha",
@@ -2626,28 +2624,28 @@
       "limite": 100,
       "label": "MEMORY.md",
       "gabarit": "{{label}} {label:*^12}",
-      "rendu": "{label} *MEMORY.md**\n[be76] alpha"
+      "rendu": "## MEMORY.md  (5/100 chars \u00b7 5.0%)\n[be76] alpha"
     },
     {
       "brut": "alpha",
       "limite": 3,
       "label": "MEMORY.md",
       "gabarit": "{pct:08.3f}",
-      "rendu": "0166.700\n[be76] alpha"
+      "rendu": "## MEMORY.md  (5/3 chars \u00b7 166.7%)\n[be76] alpha"
     },
     {
       "brut": "alpha",
       "limite": 2200,
       "label": "MEMORY.md",
       "gabarit": "{chars:+d} {limit:x} {pct:e}",
-      "rendu": "+5 898 2.000000e-01\n[be76] alpha"
+      "rendu": "## MEMORY.md  (5/2200 chars \u00b7 0.2%)\n[be76] alpha"
     },
     {
       "brut": "alpha",
       "limite": 7,
       "label": "MEMORY.md",
       "gabarit": "{pct} {pct:g} {pct:%}",
-      "rendu": "71.4 71.4 7140.000000%\n[be76] alpha"
+      "rendu": "## MEMORY.md  (5/7 chars \u00b7 71.4%)\n[be76] alpha"
     },
     {
       "brut": "alpha",
@@ -2661,14 +2659,14 @@
       "limite": 100,
       "label": "MEMORY.md",
       "gabarit": "{label:>3.2}",
-      "rendu": " ME\n[be76] alpha"
+      "rendu": "## MEMORY.md  (5/100 chars \u00b7 5.0%)\n[be76] alpha"
     },
     {
       "brut": "alpha",
       "limite": 100,
       "label": "MEMORY.md",
       "gabarit": "{chars:.2f}",
-      "rendu": "5.00\n[be76] alpha"
+      "rendu": "## MEMORY.md  (5/100 chars \u00b7 5.0%)\n[be76] alpha"
     },
     {
       "brut": "alpha\n\u00a7\nalpha",
@@ -2750,8 +2748,8 @@
       "00000003",
       "00000004"
     ],
-    "fichier": "{\"op\": \"00000001\", \"ts\": 1759830000.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": \"c1\", \"title\": \"Je retiens\", \"before\": [], \"after\": [\"note A\"]}\n{\"op\": \"00000002\", \"ts\": 1759830000.5, \"source\": \"tool\", \"action\": \"replace\", \"store\": \"user\", \"chat_id\": null, \"title\": null, \"before\": [\"\u00e9\ud83d\ude00\", \"x\"], \"after\": [\"y\", \"x\"]}\n{\"op\": \"00000003\", \"ts\": 1759830001.25, \"source\": \"undo\", \"action\": \"undo\", \"store\": \"user\", \"chat_id\": null, \"title\": null, \"before\": [\"y\", \"x\"], \"after\": [\"\u00e9\ud83d\ude00\", \"x\"], \"undo_of\": \"00000002\"}\n{\"op\": \"00000004\", \"ts\": 1000000000.1, \"source\": \"settings\", \"action\": \"rewrite\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [\"a\u2028b\"], \"after\": [\"c\u0085d\", \"q\\\"\\\\\"]}\n",
-    "rogne": "{\"op\": \"00000032\", \"ts\": 1759830145.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n45\"]}\n{\"op\": \"00000033\", \"ts\": 1759830146.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n46\"]}\n{\"op\": \"00000034\", \"ts\": 1759830147.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n47\"]}\n{\"op\": \"00000035\", \"ts\": 1759830148.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n48\"]}\n{\"op\": \"00000036\", \"ts\": 1759830149.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n49\"]}\n{\"op\": \"00000037\", \"ts\": 1759830150.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n50\"]}\n{\"op\": \"00000038\", \"ts\": 1759830151.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n51\"]}\n{\"op\": \"00000039\", \"ts\": 1759830152.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n52\"]}\n{\"op\": \"0000003a\", \"ts\": 1759830153.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n53\"]}\n{\"op\": \"0000003b\", \"ts\": 1759830154.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n54\"]}\n{\"op\": \"0000003c\", \"ts\": 1759830155.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n55\"]}\n{\"op\": \"0000003d\", \"ts\": 1759830156.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n56\"]}\n{\"op\": \"0000003e\", \"ts\": 1759830157.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n57\"]}\n{\"op\": \"0000003f\", \"ts\": 1759830158.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n58\"]}\n{\"op\": \"00000040\", \"ts\": 1759830159.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n59\"]}\n{\"op\": \"00000041\", \"ts\": 1759830160.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n60\"]}\n{\"op\": \"00000042\", \"ts\": 1759830161.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n61\"]}\n{\"op\": \"00000043\", \"ts\": 1759830162.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n62\"]}\n{\"op\": \"00000044\", \"ts\": 1759830163.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n63\"]}\n{\"op\": \"00000045\", \"ts\": 1759830164.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n64\"]}\n{\"op\": \"00000046\", \"ts\": 1759830165.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n65\"]}\n{\"op\": \"00000047\", \"ts\": 1759830166.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n66\"]}\n{\"op\": \"00000048\", \"ts\": 1759830167.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n67\"]}\n{\"op\": \"00000049\", \"ts\": 1759830168.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n68\"]}\n{\"op\": \"0000004a\", \"ts\": 1759830169.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n69\"]}\n{\"op\": \"0000004b\", \"ts\": 1759830170.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n70\"]}\n{\"op\": \"0000004c\", \"ts\": 1759830171.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n71\"]}\n{\"op\": \"0000004d\", \"ts\": 1759830172.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n72\"]}\n{\"op\": \"0000004e\", \"ts\": 1759830173.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n73\"]}\n{\"op\": \"0000004f\", \"ts\": 1759830174.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n74\"]}\n{\"op\": \"00000050\", \"ts\": 1759830175.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n75\"]}\n{\"op\": \"00000051\", \"ts\": 1759830176.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n76\"]}\n{\"op\": \"00000052\", \"ts\": 1759830177.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n77\"]}\n{\"op\": \"00000053\", \"ts\": 1759830178.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n78\"]}\n{\"op\": \"00000054\", \"ts\": 1759830179.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n79\"]}\n{\"op\": \"00000055\", \"ts\": 1759830180.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n80\"]}\n{\"op\": \"00000056\", \"ts\": 1759830181.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n81\"]}\n{\"op\": \"00000057\", \"ts\": 1759830182.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n82\"]}\n{\"op\": \"00000058\", \"ts\": 1759830183.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n83\"]}\n{\"op\": \"00000059\", \"ts\": 1759830184.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n84\"]}\n{\"op\": \"0000005a\", \"ts\": 1759830185.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n85\"]}\n{\"op\": \"0000005b\", \"ts\": 1759830186.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n86\"]}\n{\"op\": \"0000005c\", \"ts\": 1759830187.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n87\"]}\n{\"op\": \"0000005d\", \"ts\": 1759830188.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n88\"]}\n{\"op\": \"0000005e\", \"ts\": 1759830189.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n89\"]}\n{\"op\": \"0000005f\", \"ts\": 1759830190.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n90\"]}\n{\"op\": \"00000060\", \"ts\": 1759830191.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n91\"]}\n{\"op\": \"00000061\", \"ts\": 1759830192.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n92\"]}\n{\"op\": \"00000062\", \"ts\": 1759830193.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n93\"]}\n{\"op\": \"00000063\", \"ts\": 1759830194.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n94\"]}\n{\"op\": \"00000064\", \"ts\": 1759830195.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n95\"]}\n{\"op\": \"00000065\", \"ts\": 1759830196.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n96\"]}\n{\"op\": \"00000066\", \"ts\": 1759830197.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n97\"]}\n{\"op\": \"00000067\", \"ts\": 1759830198.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n98\"]}\n{\"op\": \"00000068\", \"ts\": 1759830199.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n99\"]}\n{\"op\": \"00000069\", \"ts\": 1759830200.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n100\"]}\n{\"op\": \"0000006a\", \"ts\": 1759830201.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n101\"]}\n{\"op\": \"0000006b\", \"ts\": 1759830202.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n102\"]}\n{\"op\": \"0000006c\", \"ts\": 1759830203.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n103\"]}\n{\"op\": \"0000006d\", \"ts\": 1759830204.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n104\"]}\n{\"op\": \"0000006e\", \"ts\": 1759830205.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n105\"]}\n{\"op\": \"0000006f\", \"ts\": 1759830206.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n106\"]}\n{\"op\": \"00000070\", \"ts\": 1759830207.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n107\"]}\n{\"op\": \"00000071\", \"ts\": 1759830208.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n108\"]}\n{\"op\": \"00000072\", \"ts\": 1759830209.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n109\"]}\n{\"op\": \"00000073\", \"ts\": 1759830210.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n110\"]}\n{\"op\": \"00000074\", \"ts\": 1759830211.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n111\"]}\n{\"op\": \"00000075\", \"ts\": 1759830212.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n112\"]}\n{\"op\": \"00000076\", \"ts\": 1759830213.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n113\"]}\n{\"op\": \"00000077\", \"ts\": 1759830214.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n114\"]}\n{\"op\": \"00000078\", \"ts\": 1759830215.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n115\"]}\n{\"op\": \"00000079\", \"ts\": 1759830216.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n116\"]}\n{\"op\": \"0000007a\", \"ts\": 1759830217.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n117\"]}\n{\"op\": \"0000007b\", \"ts\": 1759830218.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n118\"]}\n{\"op\": \"0000007c\", \"ts\": 1759830219.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n119\"]}\n{\"op\": \"0000007d\", \"ts\": 1759830220.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n120\"]}\n{\"op\": \"0000007e\", \"ts\": 1759830221.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n121\"]}\n{\"op\": \"0000007f\", \"ts\": 1759830222.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n122\"]}\n{\"op\": \"00000080\", \"ts\": 1759830223.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n123\"]}\n{\"op\": \"00000081\", \"ts\": 1759830224.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n124\"]}\n{\"op\": \"00000082\", \"ts\": 1759830225.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n125\"]}\n{\"op\": \"00000083\", \"ts\": 1759830226.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n126\"]}\n{\"op\": \"00000084\", \"ts\": 1759830227.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n127\"]}\n{\"op\": \"00000085\", \"ts\": 1759830228.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n128\"]}\n{\"op\": \"00000086\", \"ts\": 1759830229.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n129\"]}\n{\"op\": \"00000087\", \"ts\": 1759830230.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n130\"]}\n{\"op\": \"00000088\", \"ts\": 1759830231.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n131\"]}\n{\"op\": \"00000089\", \"ts\": 1759830232.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n132\"]}\n{\"op\": \"0000008a\", \"ts\": 1759830233.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n133\"]}\n{\"op\": \"0000008b\", \"ts\": 1759830234.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n134\"]}\n{\"op\": \"0000008c\", \"ts\": 1759830235.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n135\"]}\n{\"op\": \"0000008d\", \"ts\": 1759830236.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n136\"]}\n{\"op\": \"0000008e\", \"ts\": 1759830237.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n137\"]}\n{\"op\": \"0000008f\", \"ts\": 1759830238.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n138\"]}\n{\"op\": \"00000090\", \"ts\": 1759830239.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n139\"]}\n{\"op\": \"00000091\", \"ts\": 1759830240.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n140\"]}\n{\"op\": \"00000092\", \"ts\": 1759830241.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n141\"]}\n{\"op\": \"00000093\", \"ts\": 1759830242.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n142\"]}\n{\"op\": \"00000094\", \"ts\": 1759830243.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n143\"]}\n{\"op\": \"00000095\", \"ts\": 1759830244.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n144\"]}\n{\"op\": \"00000096\", \"ts\": 1759830245.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n145\"]}\n{\"op\": \"00000097\", \"ts\": 1759830246.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n146\"]}\n{\"op\": \"00000098\", \"ts\": 1759830247.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n147\"]}\n{\"op\": \"00000099\", \"ts\": 1759830248.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n148\"]}\n{\"op\": \"0000009a\", \"ts\": 1759830249.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n149\"]}\n{\"op\": \"0000009b\", \"ts\": 1759830250.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n150\"]}\n{\"op\": \"0000009c\", \"ts\": 1759830251.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n151\"]}\n{\"op\": \"0000009d\", \"ts\": 1759830252.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n152\"]}\n{\"op\": \"0000009e\", \"ts\": 1759830253.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n153\"]}\n{\"op\": \"0000009f\", \"ts\": 1759830254.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n154\"]}\n{\"op\": \"000000a0\", \"ts\": 1759830255.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n155\"]}\n{\"op\": \"000000a1\", \"ts\": 1759830256.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n156\"]}\n{\"op\": \"000000a2\", \"ts\": 1759830257.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n157\"]}\n{\"op\": \"000000a3\", \"ts\": 1759830258.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n158\"]}\n{\"op\": \"000000a4\", \"ts\": 1759830259.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n159\"]}\n{\"op\": \"000000a5\", \"ts\": 1759830260.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n160\"]}\n{\"op\": \"000000a6\", \"ts\": 1759830261.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n161\"]}\n{\"op\": \"000000a7\", \"ts\": 1759830262.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n162\"]}\n{\"op\": \"000000a8\", \"ts\": 1759830263.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n163\"]}\n{\"op\": \"000000a9\", \"ts\": 1759830264.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n164\"]}\n{\"op\": \"000000aa\", \"ts\": 1759830265.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n165\"]}\n{\"op\": \"000000ab\", \"ts\": 1759830266.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n166\"]}\n{\"op\": \"000000ac\", \"ts\": 1759830267.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n167\"]}\n{\"op\": \"000000ad\", \"ts\": 1759830268.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n168\"]}\n{\"op\": \"000000ae\", \"ts\": 1759830269.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n169\"]}\n{\"op\": \"000000af\", \"ts\": 1759830270.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n170\"]}\n{\"op\": \"000000b0\", \"ts\": 1759830271.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n171\"]}\n{\"op\": \"000000b1\", \"ts\": 1759830272.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n172\"]}\n{\"op\": \"000000b2\", \"ts\": 1759830273.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n173\"]}\n{\"op\": \"000000b3\", \"ts\": 1759830274.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n174\"]}\n{\"op\": \"000000b4\", \"ts\": 1759830275.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n175\"]}\n{\"op\": \"000000b5\", \"ts\": 1759830276.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n176\"]}\n{\"op\": \"000000b6\", \"ts\": 1759830277.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n177\"]}\n{\"op\": \"000000b7\", \"ts\": 1759830278.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n178\"]}\n{\"op\": \"000000b8\", \"ts\": 1759830279.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n179\"]}\n{\"op\": \"000000b9\", \"ts\": 1759830280.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n180\"]}\n{\"op\": \"000000ba\", \"ts\": 1759830281.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n181\"]}\n{\"op\": \"000000bb\", \"ts\": 1759830282.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n182\"]}\n{\"op\": \"000000bc\", \"ts\": 1759830283.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n183\"]}\n{\"op\": \"000000bd\", \"ts\": 1759830284.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n184\"]}\n{\"op\": \"000000be\", \"ts\": 1759830285.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n185\"]}\n{\"op\": \"000000bf\", \"ts\": 1759830286.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n186\"]}\n{\"op\": \"000000c0\", \"ts\": 1759830287.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n187\"]}\n{\"op\": \"000000c1\", \"ts\": 1759830288.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n188\"]}\n{\"op\": \"000000c2\", \"ts\": 1759830289.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n189\"]}\n{\"op\": \"000000c3\", \"ts\": 1759830290.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n190\"]}\n{\"op\": \"000000c4\", \"ts\": 1759830291.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n191\"]}\n{\"op\": \"000000c5\", \"ts\": 1759830292.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n192\"]}\n{\"op\": \"000000c6\", \"ts\": 1759830293.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n193\"]}\n{\"op\": \"000000c7\", \"ts\": 1759830294.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n194\"]}\n{\"op\": \"000000c8\", \"ts\": 1759830295.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n195\"]}\n{\"op\": \"000000c9\", \"ts\": 1759830296.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n196\"]}\n{\"op\": \"000000ca\", \"ts\": 1759830297.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n197\"]}\n{\"op\": \"000000cb\", \"ts\": 1759830298.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n198\"]}\n{\"op\": \"000000cc\", \"ts\": 1759830299.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n199\"]}\n{\"op\": \"000000cd\", \"ts\": 1759830300.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n200\"]}\n{\"op\": \"000000ce\", \"ts\": 1759830301.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n201\"]}\n{\"op\": \"000000cf\", \"ts\": 1759830302.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n202\"]}\n{\"op\": \"000000d0\", \"ts\": 1759830303.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n203\"]}\n{\"op\": \"000000d1\", \"ts\": 1759830304.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n204\"]}\n{\"op\": \"000000d2\", \"ts\": 1759830305.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n205\"]}\n{\"op\": \"000000d3\", \"ts\": 1759830306.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n206\"]}\n{\"op\": \"000000d4\", \"ts\": 1759830307.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n207\"]}\n{\"op\": \"000000d5\", \"ts\": 1759830308.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n208\"]}\n{\"op\": \"000000d6\", \"ts\": 1759830309.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n209\"]}\n{\"op\": \"000000d7\", \"ts\": 1759830310.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n210\"]}\n{\"op\": \"000000d8\", \"ts\": 1759830311.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n211\"]}\n{\"op\": \"000000d9\", \"ts\": 1759830312.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n212\"]}\n{\"op\": \"000000da\", \"ts\": 1759830313.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n213\"]}\n{\"op\": \"000000db\", \"ts\": 1759830314.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n214\"]}\n{\"op\": \"000000dc\", \"ts\": 1759830315.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n215\"]}\n{\"op\": \"000000dd\", \"ts\": 1759830316.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n216\"]}\n{\"op\": \"000000de\", \"ts\": 1759830317.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n217\"]}\n{\"op\": \"000000df\", \"ts\": 1759830318.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n218\"]}\n{\"op\": \"000000e0\", \"ts\": 1759830319.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n219\"]}\n{\"op\": \"000000e1\", \"ts\": 1759830320.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n220\"]}\n{\"op\": \"000000e2\", \"ts\": 1759830321.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n221\"]}\n{\"op\": \"000000e3\", \"ts\": 1759830322.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n222\"]}\n{\"op\": \"000000e4\", \"ts\": 1759830323.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n223\"]}\n{\"op\": \"000000e5\", \"ts\": 1759830324.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n224\"]}\n{\"op\": \"000000e6\", \"ts\": 1759830325.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n225\"]}\n{\"op\": \"000000e7\", \"ts\": 1759830326.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n226\"]}\n{\"op\": \"000000e8\", \"ts\": 1759830327.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n227\"]}\n{\"op\": \"000000e9\", \"ts\": 1759830328.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n228\"]}\n{\"op\": \"000000ea\", \"ts\": 1759830329.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n229\"]}\n{\"op\": \"000000eb\", \"ts\": 1759830330.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n230\"]}\n{\"op\": \"000000ec\", \"ts\": 1759830331.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n231\"]}\n{\"op\": \"000000ed\", \"ts\": 1759830332.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n232\"]}\n{\"op\": \"000000ee\", \"ts\": 1759830333.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n233\"]}\n{\"op\": \"000000ef\", \"ts\": 1759830334.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n234\"]}\n{\"op\": \"000000f0\", \"ts\": 1759830335.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n235\"]}\n{\"op\": \"000000f1\", \"ts\": 1759830336.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n236\"]}\n{\"op\": \"000000f2\", \"ts\": 1759830337.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n237\"]}\n{\"op\": \"000000f3\", \"ts\": 1759830338.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n238\"]}\n{\"op\": \"000000f4\", \"ts\": 1759830339.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n239\"]}\n{\"op\": \"000000f5\", \"ts\": 1759830340.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n240\"]}\n{\"op\": \"000000f6\", \"ts\": 1759830341.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n241\"]}\n{\"op\": \"000000f7\", \"ts\": 1759830342.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n242\"]}\n{\"op\": \"000000f8\", \"ts\": 1759830343.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n243\"]}\n{\"op\": \"000000f9\", \"ts\": 1759830344.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n244\"]}\n{\"op\": \"000000fa\", \"ts\": 1759830345.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n245\"]}\n{\"op\": \"000000fb\", \"ts\": 1759830346.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n246\"]}\n{\"op\": \"000000fc\", \"ts\": 1759830347.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n247\"]}\n{\"op\": \"000000fd\", \"ts\": 1759830348.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n248\"]}\n{\"op\": \"000000fe\", \"ts\": 1759830349.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n249\"]}\n{\"op\": \"000000ff\", \"ts\": 1759830350.0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"n250\"]}\n",
+    "fichier": "{\"op\":\"00000001\",\"ts\":1759830000,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":\"c1\",\"title\":\"Je retiens\",\"before\":[],\"after\":[\"note A\"]}\n{\"op\":\"00000002\",\"ts\":1759830000.5,\"source\":\"tool\",\"action\":\"replace\",\"store\":\"user\",\"chat_id\":null,\"title\":null,\"before\":[\"\u00e9\ud83d\ude00\",\"x\"],\"after\":[\"y\",\"x\"]}\n{\"op\":\"00000003\",\"ts\":1759830001.25,\"source\":\"undo\",\"action\":\"undo\",\"store\":\"user\",\"chat_id\":null,\"title\":null,\"before\":[\"y\",\"x\"],\"after\":[\"\u00e9\ud83d\ude00\",\"x\"],\"undo_of\":\"00000002\"}\n{\"op\":\"00000004\",\"ts\":1000000000.1,\"source\":\"settings\",\"action\":\"rewrite\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[\"a\u2028b\"],\"after\":[\"c\u0085d\",\"q\\\"\\\\\"]}\n",
+    "rogne": "{\"op\":\"00000034\",\"ts\":1759830147,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n47\"]}\n{\"op\":\"00000035\",\"ts\":1759830148,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n48\"]}\n{\"op\":\"00000036\",\"ts\":1759830149,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n49\"]}\n{\"op\":\"00000037\",\"ts\":1759830150,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n50\"]}\n{\"op\":\"00000038\",\"ts\":1759830151,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n51\"]}\n{\"op\":\"00000039\",\"ts\":1759830152,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n52\"]}\n{\"op\":\"0000003a\",\"ts\":1759830153,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n53\"]}\n{\"op\":\"0000003b\",\"ts\":1759830154,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n54\"]}\n{\"op\":\"0000003c\",\"ts\":1759830155,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n55\"]}\n{\"op\":\"0000003d\",\"ts\":1759830156,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n56\"]}\n{\"op\":\"0000003e\",\"ts\":1759830157,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n57\"]}\n{\"op\":\"0000003f\",\"ts\":1759830158,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n58\"]}\n{\"op\":\"00000040\",\"ts\":1759830159,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n59\"]}\n{\"op\":\"00000041\",\"ts\":1759830160,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n60\"]}\n{\"op\":\"00000042\",\"ts\":1759830161,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n61\"]}\n{\"op\":\"00000043\",\"ts\":1759830162,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n62\"]}\n{\"op\":\"00000044\",\"ts\":1759830163,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n63\"]}\n{\"op\":\"00000045\",\"ts\":1759830164,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n64\"]}\n{\"op\":\"00000046\",\"ts\":1759830165,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n65\"]}\n{\"op\":\"00000047\",\"ts\":1759830166,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n66\"]}\n{\"op\":\"00000048\",\"ts\":1759830167,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n67\"]}\n{\"op\":\"00000049\",\"ts\":1759830168,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n68\"]}\n{\"op\":\"0000004a\",\"ts\":1759830169,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n69\"]}\n{\"op\":\"0000004b\",\"ts\":1759830170,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n70\"]}\n{\"op\":\"0000004c\",\"ts\":1759830171,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n71\"]}\n{\"op\":\"0000004d\",\"ts\":1759830172,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n72\"]}\n{\"op\":\"0000004e\",\"ts\":1759830173,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n73\"]}\n{\"op\":\"0000004f\",\"ts\":1759830174,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n74\"]}\n{\"op\":\"00000050\",\"ts\":1759830175,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n75\"]}\n{\"op\":\"00000051\",\"ts\":1759830176,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n76\"]}\n{\"op\":\"00000052\",\"ts\":1759830177,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n77\"]}\n{\"op\":\"00000053\",\"ts\":1759830178,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n78\"]}\n{\"op\":\"00000054\",\"ts\":1759830179,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n79\"]}\n{\"op\":\"00000055\",\"ts\":1759830180,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n80\"]}\n{\"op\":\"00000056\",\"ts\":1759830181,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n81\"]}\n{\"op\":\"00000057\",\"ts\":1759830182,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n82\"]}\n{\"op\":\"00000058\",\"ts\":1759830183,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n83\"]}\n{\"op\":\"00000059\",\"ts\":1759830184,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n84\"]}\n{\"op\":\"0000005a\",\"ts\":1759830185,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n85\"]}\n{\"op\":\"0000005b\",\"ts\":1759830186,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n86\"]}\n{\"op\":\"0000005c\",\"ts\":1759830187,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n87\"]}\n{\"op\":\"0000005d\",\"ts\":1759830188,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n88\"]}\n{\"op\":\"0000005e\",\"ts\":1759830189,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n89\"]}\n{\"op\":\"0000005f\",\"ts\":1759830190,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n90\"]}\n{\"op\":\"00000060\",\"ts\":1759830191,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n91\"]}\n{\"op\":\"00000061\",\"ts\":1759830192,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n92\"]}\n{\"op\":\"00000062\",\"ts\":1759830193,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n93\"]}\n{\"op\":\"00000063\",\"ts\":1759830194,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n94\"]}\n{\"op\":\"00000064\",\"ts\":1759830195,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n95\"]}\n{\"op\":\"00000065\",\"ts\":1759830196,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n96\"]}\n{\"op\":\"00000066\",\"ts\":1759830197,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n97\"]}\n{\"op\":\"00000067\",\"ts\":1759830198,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n98\"]}\n{\"op\":\"00000068\",\"ts\":1759830199,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n99\"]}\n{\"op\":\"00000069\",\"ts\":1759830200,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n100\"]}\n{\"op\":\"0000006a\",\"ts\":1759830201,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n101\"]}\n{\"op\":\"0000006b\",\"ts\":1759830202,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n102\"]}\n{\"op\":\"0000006c\",\"ts\":1759830203,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n103\"]}\n{\"op\":\"0000006d\",\"ts\":1759830204,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n104\"]}\n{\"op\":\"0000006e\",\"ts\":1759830205,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n105\"]}\n{\"op\":\"0000006f\",\"ts\":1759830206,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n106\"]}\n{\"op\":\"00000070\",\"ts\":1759830207,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n107\"]}\n{\"op\":\"00000071\",\"ts\":1759830208,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n108\"]}\n{\"op\":\"00000072\",\"ts\":1759830209,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n109\"]}\n{\"op\":\"00000073\",\"ts\":1759830210,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n110\"]}\n{\"op\":\"00000074\",\"ts\":1759830211,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n111\"]}\n{\"op\":\"00000075\",\"ts\":1759830212,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n112\"]}\n{\"op\":\"00000076\",\"ts\":1759830213,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n113\"]}\n{\"op\":\"00000077\",\"ts\":1759830214,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n114\"]}\n{\"op\":\"00000078\",\"ts\":1759830215,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n115\"]}\n{\"op\":\"00000079\",\"ts\":1759830216,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n116\"]}\n{\"op\":\"0000007a\",\"ts\":1759830217,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n117\"]}\n{\"op\":\"0000007b\",\"ts\":1759830218,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n118\"]}\n{\"op\":\"0000007c\",\"ts\":1759830219,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n119\"]}\n{\"op\":\"0000007d\",\"ts\":1759830220,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n120\"]}\n{\"op\":\"0000007e\",\"ts\":1759830221,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n121\"]}\n{\"op\":\"0000007f\",\"ts\":1759830222,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n122\"]}\n{\"op\":\"00000080\",\"ts\":1759830223,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n123\"]}\n{\"op\":\"00000081\",\"ts\":1759830224,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n124\"]}\n{\"op\":\"00000082\",\"ts\":1759830225,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n125\"]}\n{\"op\":\"00000083\",\"ts\":1759830226,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n126\"]}\n{\"op\":\"00000084\",\"ts\":1759830227,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n127\"]}\n{\"op\":\"00000085\",\"ts\":1759830228,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n128\"]}\n{\"op\":\"00000086\",\"ts\":1759830229,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n129\"]}\n{\"op\":\"00000087\",\"ts\":1759830230,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n130\"]}\n{\"op\":\"00000088\",\"ts\":1759830231,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n131\"]}\n{\"op\":\"00000089\",\"ts\":1759830232,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n132\"]}\n{\"op\":\"0000008a\",\"ts\":1759830233,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n133\"]}\n{\"op\":\"0000008b\",\"ts\":1759830234,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n134\"]}\n{\"op\":\"0000008c\",\"ts\":1759830235,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n135\"]}\n{\"op\":\"0000008d\",\"ts\":1759830236,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n136\"]}\n{\"op\":\"0000008e\",\"ts\":1759830237,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n137\"]}\n{\"op\":\"0000008f\",\"ts\":1759830238,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n138\"]}\n{\"op\":\"00000090\",\"ts\":1759830239,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n139\"]}\n{\"op\":\"00000091\",\"ts\":1759830240,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n140\"]}\n{\"op\":\"00000092\",\"ts\":1759830241,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n141\"]}\n{\"op\":\"00000093\",\"ts\":1759830242,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n142\"]}\n{\"op\":\"00000094\",\"ts\":1759830243,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n143\"]}\n{\"op\":\"00000095\",\"ts\":1759830244,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n144\"]}\n{\"op\":\"00000096\",\"ts\":1759830245,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n145\"]}\n{\"op\":\"00000097\",\"ts\":1759830246,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n146\"]}\n{\"op\":\"00000098\",\"ts\":1759830247,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n147\"]}\n{\"op\":\"00000099\",\"ts\":1759830248,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n148\"]}\n{\"op\":\"0000009a\",\"ts\":1759830249,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n149\"]}\n{\"op\":\"0000009b\",\"ts\":1759830250,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n150\"]}\n{\"op\":\"0000009c\",\"ts\":1759830251,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n151\"]}\n{\"op\":\"0000009d\",\"ts\":1759830252,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n152\"]}\n{\"op\":\"0000009e\",\"ts\":1759830253,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n153\"]}\n{\"op\":\"0000009f\",\"ts\":1759830254,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n154\"]}\n{\"op\":\"000000a0\",\"ts\":1759830255,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n155\"]}\n{\"op\":\"000000a1\",\"ts\":1759830256,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n156\"]}\n{\"op\":\"000000a2\",\"ts\":1759830257,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n157\"]}\n{\"op\":\"000000a3\",\"ts\":1759830258,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n158\"]}\n{\"op\":\"000000a4\",\"ts\":1759830259,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n159\"]}\n{\"op\":\"000000a5\",\"ts\":1759830260,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n160\"]}\n{\"op\":\"000000a6\",\"ts\":1759830261,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n161\"]}\n{\"op\":\"000000a7\",\"ts\":1759830262,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n162\"]}\n{\"op\":\"000000a8\",\"ts\":1759830263,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n163\"]}\n{\"op\":\"000000a9\",\"ts\":1759830264,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n164\"]}\n{\"op\":\"000000aa\",\"ts\":1759830265,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n165\"]}\n{\"op\":\"000000ab\",\"ts\":1759830266,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n166\"]}\n{\"op\":\"000000ac\",\"ts\":1759830267,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n167\"]}\n{\"op\":\"000000ad\",\"ts\":1759830268,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n168\"]}\n{\"op\":\"000000ae\",\"ts\":1759830269,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n169\"]}\n{\"op\":\"000000af\",\"ts\":1759830270,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n170\"]}\n{\"op\":\"000000b0\",\"ts\":1759830271,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n171\"]}\n{\"op\":\"000000b1\",\"ts\":1759830272,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n172\"]}\n{\"op\":\"000000b2\",\"ts\":1759830273,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n173\"]}\n{\"op\":\"000000b3\",\"ts\":1759830274,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n174\"]}\n{\"op\":\"000000b4\",\"ts\":1759830275,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n175\"]}\n{\"op\":\"000000b5\",\"ts\":1759830276,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n176\"]}\n{\"op\":\"000000b6\",\"ts\":1759830277,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n177\"]}\n{\"op\":\"000000b7\",\"ts\":1759830278,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n178\"]}\n{\"op\":\"000000b8\",\"ts\":1759830279,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n179\"]}\n{\"op\":\"000000b9\",\"ts\":1759830280,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n180\"]}\n{\"op\":\"000000ba\",\"ts\":1759830281,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n181\"]}\n{\"op\":\"000000bb\",\"ts\":1759830282,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n182\"]}\n{\"op\":\"000000bc\",\"ts\":1759830283,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n183\"]}\n{\"op\":\"000000bd\",\"ts\":1759830284,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n184\"]}\n{\"op\":\"000000be\",\"ts\":1759830285,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n185\"]}\n{\"op\":\"000000bf\",\"ts\":1759830286,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n186\"]}\n{\"op\":\"000000c0\",\"ts\":1759830287,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n187\"]}\n{\"op\":\"000000c1\",\"ts\":1759830288,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n188\"]}\n{\"op\":\"000000c2\",\"ts\":1759830289,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n189\"]}\n{\"op\":\"000000c3\",\"ts\":1759830290,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n190\"]}\n{\"op\":\"000000c4\",\"ts\":1759830291,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n191\"]}\n{\"op\":\"000000c5\",\"ts\":1759830292,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n192\"]}\n{\"op\":\"000000c6\",\"ts\":1759830293,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n193\"]}\n{\"op\":\"000000c7\",\"ts\":1759830294,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n194\"]}\n{\"op\":\"000000c8\",\"ts\":1759830295,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n195\"]}\n{\"op\":\"000000c9\",\"ts\":1759830296,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n196\"]}\n{\"op\":\"000000ca\",\"ts\":1759830297,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n197\"]}\n{\"op\":\"000000cb\",\"ts\":1759830298,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n198\"]}\n{\"op\":\"000000cc\",\"ts\":1759830299,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n199\"]}\n{\"op\":\"000000cd\",\"ts\":1759830300,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n200\"]}\n{\"op\":\"000000ce\",\"ts\":1759830301,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n201\"]}\n{\"op\":\"000000cf\",\"ts\":1759830302,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n202\"]}\n{\"op\":\"000000d0\",\"ts\":1759830303,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n203\"]}\n{\"op\":\"000000d1\",\"ts\":1759830304,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n204\"]}\n{\"op\":\"000000d2\",\"ts\":1759830305,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n205\"]}\n{\"op\":\"000000d3\",\"ts\":1759830306,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n206\"]}\n{\"op\":\"000000d4\",\"ts\":1759830307,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n207\"]}\n{\"op\":\"000000d5\",\"ts\":1759830308,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n208\"]}\n{\"op\":\"000000d6\",\"ts\":1759830309,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n209\"]}\n{\"op\":\"000000d7\",\"ts\":1759830310,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n210\"]}\n{\"op\":\"000000d8\",\"ts\":1759830311,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n211\"]}\n{\"op\":\"000000d9\",\"ts\":1759830312,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n212\"]}\n{\"op\":\"000000da\",\"ts\":1759830313,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n213\"]}\n{\"op\":\"000000db\",\"ts\":1759830314,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n214\"]}\n{\"op\":\"000000dc\",\"ts\":1759830315,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n215\"]}\n{\"op\":\"000000dd\",\"ts\":1759830316,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n216\"]}\n{\"op\":\"000000de\",\"ts\":1759830317,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n217\"]}\n{\"op\":\"000000df\",\"ts\":1759830318,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n218\"]}\n{\"op\":\"000000e0\",\"ts\":1759830319,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n219\"]}\n{\"op\":\"000000e1\",\"ts\":1759830320,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n220\"]}\n{\"op\":\"000000e2\",\"ts\":1759830321,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n221\"]}\n{\"op\":\"000000e3\",\"ts\":1759830322,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n222\"]}\n{\"op\":\"000000e4\",\"ts\":1759830323,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n223\"]}\n{\"op\":\"000000e5\",\"ts\":1759830324,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n224\"]}\n{\"op\":\"000000e6\",\"ts\":1759830325,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n225\"]}\n{\"op\":\"000000e7\",\"ts\":1759830326,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n226\"]}\n{\"op\":\"000000e8\",\"ts\":1759830327,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n227\"]}\n{\"op\":\"000000e9\",\"ts\":1759830328,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n228\"]}\n{\"op\":\"000000ea\",\"ts\":1759830329,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n229\"]}\n{\"op\":\"000000eb\",\"ts\":1759830330,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n230\"]}\n{\"op\":\"000000ec\",\"ts\":1759830331,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n231\"]}\n{\"op\":\"000000ed\",\"ts\":1759830332,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n232\"]}\n{\"op\":\"000000ee\",\"ts\":1759830333,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n233\"]}\n{\"op\":\"000000ef\",\"ts\":1759830334,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n234\"]}\n{\"op\":\"000000f0\",\"ts\":1759830335,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n235\"]}\n{\"op\":\"000000f1\",\"ts\":1759830336,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n236\"]}\n{\"op\":\"000000f2\",\"ts\":1759830337,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n237\"]}\n{\"op\":\"000000f3\",\"ts\":1759830338,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n238\"]}\n{\"op\":\"000000f4\",\"ts\":1759830339,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n239\"]}\n{\"op\":\"000000f5\",\"ts\":1759830340,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n240\"]}\n{\"op\":\"000000f6\",\"ts\":1759830341,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n241\"]}\n{\"op\":\"000000f7\",\"ts\":1759830342,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n242\"]}\n{\"op\":\"000000f8\",\"ts\":1759830343,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n243\"]}\n{\"op\":\"000000f9\",\"ts\":1759830344,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n244\"]}\n{\"op\":\"000000fa\",\"ts\":1759830345,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n245\"]}\n{\"op\":\"000000fb\",\"ts\":1759830346,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n246\"]}\n{\"op\":\"000000fc\",\"ts\":1759830347,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n247\"]}\n{\"op\":\"000000fd\",\"ts\":1759830348,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n248\"]}\n{\"op\":\"000000fe\",\"ts\":1759830349,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n249\"]}\n{\"op\":\"000000ff\",\"ts\":1759830350,\"source\":\"tool\",\"action\":\"add\",\"store\":\"memory\",\"chat_id\":null,\"title\":null,\"before\":[],\"after\":[\"n250\"]}\n",
     "purge": [
       true,
       false,
@@ -2763,12 +2761,12 @@
     "records": [
       {
         "op": "aaaa1111",
-        "ts": 1.0,
-        "source": "tool",
+        "ts": 1,
         "action": "add",
         "store": "memory",
-        "chat_id": "c1",
+        "source": "tool",
         "title": null,
+        "chat_id": "c1",
         "before": [],
         "after": [
           "x"
@@ -2777,58 +2775,37 @@
       {
         "op": "bbbb2222",
         "ts": 2,
-        "source": "undo",
         "action": "undo",
         "store": "memory",
+        "source": "undo",
+        "title": null,
+        "chat_id": null,
         "before": [
           "x"
         ],
-        "after": [],
-        "undo_of": "aaaa1111"
+        "after": []
       },
       {
         "op": "cccc3333",
         "ts": 3.5,
+        "action": null,
         "store": "memory",
+        "source": "undo",
+        "title": null,
+        "chat_id": null,
         "before": [],
         "after": [
           "x"
-        ],
-        "source": "undo"
-      },
-      {
-        "op": "dddd4444",
-        "store": "user",
-        "before": "abc",
-        "after": "xabcz"
-      },
-      {
-        "op": "AAAA1111",
-        "store": "memory",
-        "before": [],
-        "after": [
-          "x",
-          "y",
-          "x"
-        ],
-        "source": "tool",
-        "chat_id": "c9"
-      },
-      {
-        "op": "eeee5555",
-        "before": {
-          "k": 1
-        },
-        "after": {
-          "k": 1,
-          "z": 2
-        }
+        ]
       },
       {
         "op": "ffff6666",
-        "ts": 1759830000.0,
-        "source": "settings",
+        "ts": 1759830000,
+        "action": null,
         "store": "memory",
+        "source": "settings",
+        "title": null,
+        "chat_id": null,
         "before": [
           "x",
           "x",
@@ -2845,12 +2822,12 @@
     "get": {
       "aaaa1111": {
         "op": "aaaa1111",
-        "ts": 1.0,
-        "source": "tool",
+        "ts": 1,
         "action": "add",
         "store": "memory",
-        "chat_id": "c1",
+        "source": "tool",
         "title": null,
+        "chat_id": "c1",
         "before": [],
         "after": [
           "x"
@@ -2858,12 +2835,12 @@
       },
       " AAAA1111 ": {
         "op": "aaaa1111",
-        "ts": 1.0,
-        "source": "tool",
+        "ts": 1,
         "action": "add",
         "store": "memory",
-        "chat_id": "c1",
+        "source": "tool",
         "title": null,
+        "chat_id": "c1",
         "before": [],
         "after": [
           "x"
@@ -2874,20 +2851,24 @@
       "bbbb2222": {
         "op": "bbbb2222",
         "ts": 2,
-        "source": "undo",
         "action": "undo",
         "store": "memory",
+        "source": "undo",
+        "title": null,
+        "chat_id": null,
         "before": [
           "x"
         ],
-        "after": [],
-        "undo_of": "aaaa1111"
+        "after": []
       },
       "ffff6666": {
         "op": "ffff6666",
-        "ts": 1759830000.0,
-        "source": "settings",
+        "ts": 1759830000,
+        "action": null,
         "store": "memory",
+        "source": "settings",
+        "title": null,
+        "chat_id": null,
         "before": [
           "x",
           "x",
@@ -2902,20 +2883,9 @@
       }
     },
     "undone_by": {
-      "aaaa1111": {
-        "op": "bbbb2222",
-        "ts": 2,
-        "source": "undo",
-        "action": "undo",
-        "store": "memory",
-        "before": [
-          "x"
-        ],
-        "after": [],
-        "undo_of": "aaaa1111"
-      },
-      "bbbb2222": null,
-      "zzzz": null
+      "aaaa1111": true,
+      "bbbb2222": false,
+      "zzzz": false
     },
     "diff": [
       {
@@ -2933,27 +2903,6 @@
       {
         "added": [
           "x"
-        ],
-        "removed": []
-      },
-      {
-        "added": [
-          "x",
-          "z"
-        ],
-        "removed": []
-      },
-      {
-        "added": [
-          "x",
-          "y",
-          "x"
-        ],
-        "removed": []
-      },
-      {
-        "added": [
-          "z"
         ],
         "removed": []
       },
@@ -2978,19 +2927,14 @@
         ],
         "origins": [
           {
-            "ts": null,
+            "ts": 1,
             "source": "tool",
-            "chat_id": "c9",
-            "op": "AAAA1111"
+            "chat_id": "c1",
+            "op": "aaaa1111"
           },
+          null,
           {
-            "ts": null,
-            "source": "tool",
-            "chat_id": "c9",
-            "op": "AAAA1111"
-          },
-          {
-            "ts": 1759830000.0,
+            "ts": 1759830000,
             "source": "settings",
             "chat_id": null,
             "op": "ffff6666"
@@ -3007,18 +2951,8 @@
         ],
         "origins": [
           null,
-          {
-            "ts": null,
-            "source": null,
-            "chat_id": null,
-            "op": "dddd4444"
-          },
-          {
-            "ts": null,
-            "source": null,
-            "chat_id": null,
-            "op": "dddd4444"
-          }
+          null,
+          null
         ]
       },
       {
@@ -3156,8 +3090,8 @@
       "dossier": "//sb",
       "safe": "alice",
       "chemins": [
-        "//sb/alice/memory/MEMORY.md",
-        "//sb/alice/memory/USER.md"
+        "/sb/alice/memory/MEMORY.md",
+        "/sb/alice/memory/USER.md"
       ]
     },
     {
@@ -3166,8 +3100,8 @@
       "dossier": "sb/../y",
       "safe": "alice",
       "chemins": [
-        "sb/../y/alice/memory/MEMORY.md",
-        "sb/../y/alice/memory/USER.md"
+        "y/alice/memory/MEMORY.md",
+        "y/alice/memory/USER.md"
       ]
     },
     {
@@ -3196,9 +3130,5 @@
     "\u00e9": "bf15be717ac1",
     "": "da39a3ee5e6b",
     "team:5:role:reviewer": "9e2131ab413a"
-  },
-  "empreintes": {
-    "casefold": "6aec61e7d43b743511e0de1b733acb962b4239eb689264458cecf745dce5a940",
-    "nfc": "f85e7d54f784278f90a5bcf3be26ebfb1bb8535354f5833cdacad3617218d459"
   }
 }

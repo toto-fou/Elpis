@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/routines/planificateur-boucle.test.ts — boucle du planificateur rejouée contre la trace de `_routines_loop` (horloge simulée, Europe/Paris, heure d'été et d'hiver) et fonctions pures du planificateur. */
+/** apps/core/test/routines/planificateur-boucle.test.ts — scheduler loop replayed against its recorded trace (simulated clock, Europe/Paris, summer and winter time) and the scheduler pure functions. */
 import { readFileSync } from "node:fs";
 
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { estDict } from "@elpis/common";
 import { readRoutine } from "../../src/routines/rows-schema";
 import type {
   listEnabledRoutines as listEnabledRoutinesReel,
@@ -81,7 +80,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("fonctions pures du planificateur (vecteurs Python)", () => {
+describe("fonctions pures du planificateur (enregistrement)", () => {
   it("constantes et réglages par défaut", () => {
     expect([
       P.TICK_SECONDS,
@@ -105,19 +104,15 @@ describe("fonctions pures du planificateur (vecteurs Python)", () => {
   });
 
   it("fichiers produits, politique de notification, clé synthétique", () => {
-    // Retired: events with `ok` 0 or null (Python truthiness); the loop writes `ok` as a boolean.
-    const events = V.fichiers_ecrits.map((c) =>
-      Array.isArray(c.entree)
-        ? (c.entree as unknown[]).filter((e) => !(estDict(e) && (e["ok"] === 0 || e["ok"] === null)))
-        : c.entree,
+    expect(V.fichiers_ecrits.map((c) => P.filesWritten(c.entree))).toEqual(
+      V.fichiers_ecrits.map((c) => c.sortie),
     );
-    expect(events.map((e) => P.filesWritten(e))).toEqual(V.fichiers_ecrits.map((c) => c.sortie));
     expect(
       V.notifier.map((c) => P.notifyWanted(readRoutine({ ...ROW, ...c.entree[0] }), c.entree[1])),
     ).toEqual(V.notifier.map((c) => c.sortie));
-    // Retired: the identifier written as text ("3"), the ids of a run are whole numbers.
-    const keys = V.cles_run.filter(([r, n]) => typeof r === "number" && typeof n === "number");
-    expect(keys.map(([r, n]) => P.runChatKey(r as number, n as number))).toEqual(keys.map((c) => c[2]));
+    expect(V.cles_run.map(([r, n]) => P.runChatKey(r as number, n as number))).toEqual(
+      V.cles_run.map((c) => c[2]),
+    );
   });
 
   it("minutes non évaluées : arithmétique murale naïve", () => {
@@ -137,7 +132,7 @@ describe("fonctions pures du planificateur (vecteurs Python)", () => {
   });
 });
 
-describe("boucle du planificateur : trace identique à _routines_loop", () => {
+describe("boucle du planificateur : trace enregistrée", () => {
   it.each(V.scenarios.map((s, i) => [s.nom, s, V.traces[i]?.trace ?? []] as const))(
     "%s",
     async (_nom, scenario, attendue) => {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/routes-memoire.test.ts — routes de la mémoire et de la mémoire AX rejouées contre les routeurs Python (vecteurs) sur SQLite et PostgreSQL, fonctions AX, gardes et écarts assumés. */
+/** apps/core/test/routes-memoire.test.ts — routes de la mémoire et de la mémoire AX replayed on the recording over SQLite and PostgreSQL, AX functions, guards and decided differences. */
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { lstat, readFile, readlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -7,7 +7,6 @@ import { dirname, join } from "node:path";
 
 import { getUsernameById } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
-import { pyJsonDumps } from "@elpis/common";
 import { invalidateConfigCache, reinitialiserCaches, surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import type { Base, Valeur } from "@elpis/db";
@@ -39,12 +38,10 @@ import {
 import { sessionIndexMessage } from "../src/memory/sessions";
 import { partiesRelatives, rglobTrie } from "../src/skills/chemins";
 import { appTest, journalMuet } from "./aides";
-import { jsonInOneSpelling } from "./vecteurs-moteur";
-import { nativeLayerReply } from "./native-layer-replies";
 
 type Contenu = string | { lien: string };
-/** [compte, méthode, chemin, corps, statut TS si écart, statut PostgreSQL si la réponse est propre à SQLite]. */
-type Etape = [string, string, string, unknown, (number | null)?, number?];
+/** [compte, méthode, chemin, corps, statut PostgreSQL si la réponse est propre à SQLite]. */
+type Etape = [string, string, string, unknown, number?];
 
 const V = JSON.parse(readFileSync(new URL("./vecteurs/routes-memoire.json", import.meta.url), "utf-8")) as {
   comptes: [string, number][];
@@ -61,11 +58,10 @@ const V = JSON.parse(readFileSync(new URL("./vecteurs/routes-memoire.json", impo
   fonctions: {
     normalize: [string, string][][];
     selecteurs: string[];
-    mtimes: [string, number][];
     rendus: [string, number, string, string][];
-    arbres: [string, string][];
-    stats: [string, string, string][];
-    listes: [string, string][];
+    arbres: [string, unknown][];
+    stats: [string, string, unknown][];
+    listes: [string, unknown][];
   };
   fichiers_finaux: [string, string][];
 };
@@ -74,29 +70,9 @@ const MOTEURS = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as 
 const T0 = 1_800_000_000;
 const SECRETS = (V.ax["ax_credentials"] ?? []).map((c) => String(c["password"]));
 
-/** The memory folder compared to the recording: the lines of JSONL files through `jsonInOneSpelling`, other files as text. */
-const onValues = (tree: readonly [string, string][]): [string, string][] =>
-  tree.map(([rel, content]) => [
-    rel,
-    rel.endsWith(".jsonl") ? content.split("\n").map(jsonInOneSpelling).join("\n") : content,
-  ]);
-
 function sansDates(corps: string): string {
   return corps.replace(/"last_modified":-?[0-9][0-9.eE+-]*/g, '"last_modified":"<mtime>"');
 }
-
-/** Écarts voulus aux vecteurs Python, dont toutes les lignes d'identifiants sont d'anciennes clés sans origine : champ `cred_origin` nul, aucun indice au modèle (jamais remplies). */
-const sansOrigineNulle = (json: string): string => json.replace(/"cred_origin": ?null, ?/g, "");
-const sansIndice = (rendu: string): string => rendu.replace(/^CREDENTIALS KNOWN: .*\n/gm, "");
-/** A recorded text with plain numbers (1.0 read as 1), as the AX store returns its REAL values. */
-const plainNumbers = (json: string): string => pyJsonDumps(JSON.parse(json), { ensureAscii: false });
-/** Écart voulu (coffre « Secrets ») : les identifiants d'un site viennent du coffre du compte qui consulte, plus d'`ax_credentials` ; ces vecteurs n'ont aucun secret. */
-const sansIdentifiantsAx = (json: string): string =>
-  json
-    .replace(/"has_credentials": ?true/gu, (m) => m.replace("true", "false"))
-    .replace(/"cred_username": ?"(?:[^"\\]|\\.)*"/gu, (m) => m.replace(/"(?:[^"\\]|\\.)*"$/u, "null"))
-    .replace(/"cred_use_count": ?\d+/gu, (m) => m.replace(/\d+$/u, "0"))
-    .replace(/"cred_last_ok": ?-?\d[\d.eE+-]*/gu, (m) => m.replace(/-?\d[\d.eE+-]*$/u, "null"));
 
 function ecrireFichiers(racine: string, fichiers: Readonly<Record<string, Contenu>>): void {
   for (const [rel, contenu] of Object.entries(fichiers)) {
@@ -120,7 +96,7 @@ async function arbreFinal(racine: string): Promise<[string, string][]> {
   return out;
 }
 
-/** Comptes, chats et mémoire AX des vecteurs, aux mêmes ids que le Python. */
+/** Comptes, chats et mémoire AX des vecteurs, . */
 async function peupler(base: Base): Promise<void> {
   for (const [nom, admin] of V.comptes)
     await base.run(
@@ -150,8 +126,7 @@ function appMemoire(base: Base): Promise<FastifyInstance> {
   });
 }
 
-describe("mémoire AX : fonctions pures (vecteurs)", () => {
-  // The `st_mtime` rows left with stMtimePy (wave F1): no production code computes CPython's double any more.
+describe("mémoire AX : fonctions pures", () => {
   it("sélecteurs rendus pour le modèle : taux, stratégies, blancs", () => {
     V.selecteurs.forEach(([strategy, value, success_count, failure_count], i) => {
       expect(renderSelector({ strategy, value, success_count, failure_count })).toBe(
@@ -168,8 +143,6 @@ describe("mémoire AX : fonctions pures (vecteurs)", () => {
         writeFileSync(join(d, "config.json"), JSON.stringify(cfg));
         invalidateConfigCache();
         V.urls.forEach((u, j) => {
-          // Retired row: a null alias was the text "None" through Python's str(); a null entry is no alias.
-          if (JSON.stringify(cfg).includes('"3030":null') && u.includes(":3030")) return;
           expect(normalizeUrl(u), `${JSON.stringify(cfg)} ${u}`).toEqual(V.fonctions.normalize[i]?.[j]);
         });
       });
@@ -179,61 +152,6 @@ describe("mémoire AX : fonctions pures (vecteurs)", () => {
     }
   });
 });
-
-/** Retired rows (bodies read natively): a body field the old layer coerced is sent in the JSON form it stood for, so the scenario keeps its state; the vector's reply is expected. */
-const NATIVE_BODIES: Readonly<Record<number, unknown>> = {
-  // null and 0 counted as no entry, 1.0, true, an object and a list as their Python spelling.
-  29: {
-    entries: [
-      "  Préfère le français ",
-      "",
-      "1.0",
-      "True",
-      "{'a': 1, '2': [1e+16, 2.5]}",
-      "[1, 'b']",
-      "Nouveau §\nfait",
-      "ligne\n§\nseule",
-    ],
-  },
-  // null counted as no entry.
-  32: { entries: [" ", ""] },
-  // "on" read as true by the lax boolean.
-  83: { sites: ["jira", "", "nope"], include_credentials: true },
-};
-
-/** Replies of the native HTTP layer where the old one answered with the route's own text, by step number. */
-const NATIVE_REPLIES: Readonly<Record<number, { statut: number; corps: string }>> = {
-  23: { statut: 400, corps: '{"detail":"Corps JSON invalide."}' },
-  24: {
-    statut: 422,
-    corps:
-      '{"detail":[{"type":"invalid_type","loc":["body","entries"],"msg":"type invalide (liste attendu)","input":null}]}',
-  },
-  25: {
-    statut: 422,
-    corps:
-      '{"detail":[{"type":"invalid_type","loc":["body"],"msg":"type invalide (objet attendu)","input":null}]}',
-  },
-};
-
-/** Declared statuses that changed: an unsafe integer parameter is the layer's 422 "hors bornes", no longer the 400 of the old layer. */
-const NATIVE_STATUSES: Readonly<Record<number, number>> = { 8: 422 };
-
-/** Steps whose answer changed because a journal line that does not read is skipped instead of failing the whole read (the vector's 500 or its Python-typed values), by step number. */
-const SKIPPED_LINE_STEPS: Readonly<Record<number, { statut: number; corps: string }>> = {
-  11: {
-    statut: 200,
-    corps:
-      '{"username":"eve","user_md":{"exists":true,"path":"<R>/memoire/eve/memory/USER.md","limit":200,"chars":23,"usage_pct":11.5,"n_entries":2,"entries":["Note d\'eve","Autre note"],"entry_ids":["8d15","3b66"],"last_modified":"<mtime>","origins":[{"ts":2.0,"source":"tool","chat_id":"chat-3","op":"eeee0001","chat_title":"","chat_exists":false},null]},"memory_md":{"exists":false,"path":"<R>/memoire/eve/memory/MEMORY.md","limit":300,"chars":0,"usage_pct":0.0,"entries":[],"entry_ids":[],"last_modified":null,"origins":[]},"scopes":[]}',
-  },
-  12: {
-    statut: 200,
-    corps:
-      '{"username":"fred","user_md":{"exists":true,"path":"<R>/memoire/fred/memory/USER.md","limit":200,"chars":12,"usage_pct":6.0,"n_entries":1,"entries":["Note de fred"],"entry_ids":["481c"],"last_modified":"<mtime>","origins":[null]},"memory_md":{"exists":false,"path":"<R>/memoire/fred/memory/MEMORY.md","limit":300,"chars":0,"usage_pct":0.0,"entries":[],"entry_ids":[],"last_modified":null,"origins":[]},"scopes":[]}',
-  },
-  18: { statut: 404, corps: '{"detail":"écriture inconnue (journal effacé ou trop ancien)"}' },
-  21: { statut: 404, corps: '{"detail":"écriture inconnue (journal effacé ou trop ancien)"}' },
-};
 
 describe.each(MOTEURS)("routes de la mémoire et de la mémoire AX (%s)", (moteur) => {
   let t: BaseDeTest;
@@ -276,26 +194,19 @@ describe.each(MOTEURS)("routes de la mémoire et de la mémoire AX (%s)", (moteu
   it("fonctions AX sur la base des vecteurs : arbres, rendus tronqués, statistiques par propriétaire", async () => {
     const b = t.base;
     for (const [s, m, o, attendu] of V.fonctions.rendus)
-      expect(await renderFullDomForPrompt(b, s, m, o), `${s} ${m} ${o}`).toBe(sansIndice(attendu));
+      expect(await renderFullDomForPrompt(b, s, m, o), `${s} ${m} ${o}`).toBe(attendu);
     for (const [s, attendu] of V.fonctions.arbres)
-      expect(pyJsonDumps(await getTreeJson(b, s), { ensureAscii: false }), s).toBe(attendu);
+      expect(JSON.stringify(await getTreeJson(b, s)), s).toBe(JSON.stringify(attendu));
     for (const [s, o, attendu] of V.fonctions.stats)
-      expect(
-        sansOrigineNulle(pyJsonDumps(await getSiteStats(b, s), { ensureAscii: false })),
-        `${s} ${o}`,
-      ).toBe(plainNumbers(sansIdentifiantsAx(attendu)));
+      expect(JSON.stringify(await getSiteStats(b, s)), `${s} ${o}`).toBe(JSON.stringify(attendu));
     for (const [o, attendu] of V.fonctions.listes)
-      expect(sansOrigineNulle(pyJsonDumps(await listSitesWithStats(b), { ensureAscii: false })), o).toBe(
-        plainNumbers(sansIdentifiantsAx(attendu)),
-      );
+      expect(JSON.stringify(await listSitesWithStats(b)), o).toBe(JSON.stringify(attendu));
   });
 
-  it("rejoue les étapes et rend les mêmes réponses, au texte près (vecteurs)", async () => {
+  it("rejoue les étapes et rend les réponses enregistrées, au texte près", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
-    for (const [i, [nom, methode, chemin, recordedBody, recordedStatus, statutPg]] of V.etapes.entries()) {
+    for (const [i, [nom, methode, chemin, corps, statutPg]] of V.etapes.entries()) {
       vi.setSystemTime((T0 + 10 * i) * 1000);
-      const corps = Object.hasOwn(NATIVE_BODIES, i) ? NATIVE_BODIES[i] : recordedBody;
-      const statutTs = NATIVE_STATUSES[i] ?? recordedStatus;
       const entetes: Record<string, string> = { "x-uid": String(V.ids[nom]) };
       let payload: Buffer | undefined;
       if (typeof corps === "string" && corps.startsWith("<<"))
@@ -308,61 +219,23 @@ describe.each(MOTEURS)("routes de la mémoire et de la mémoire AX (%s)", (moteu
         headers: entetes,
         ...(payload ? { payload } : {}),
       });
-      const attenduVecteur = SKIPPED_LINE_STEPS[i] ?? NATIVE_REPLIES[i] ?? V.reponses[i];
-      // Audit lines are read one by one: a line that is not an object no longer fails the whole summary (the vector's 500), it is skipped and still listed.
-      const nonObject = nom === "fred" && chemin.startsWith("/api/memory/audit");
-      // Retired row: eve's only audit line holds a bare NaN, which only Python's parser read (no writer of the file writes it, and its reply was a 500); it is not JSON and is skipped.
-      const nanLine = nom === "eve" && chemin.startsWith("/api/memory/audit");
-      // Retired row: an audit line whose `action` is a number is skipped (no writer produces it); the vector counted it as one failure.
-      const attendu = nanLine
-        ? {
-            statut: 200,
-            corps:
-              '{"username":"eve","count":0,"summary":{"add":0,"replace":0,"remove":0,"rewrite":0,"ok":0,"failed":0,"over_limit":0,"ambiguous":0,"no_match":0,"store_busy":0},"entries":[]}',
-          }
-        : nonObject
-          ? {
-              statut: 200,
-              corps:
-                '{"username":"fred","count":1,"summary":{"add":0,"replace":0,"remove":0,"rewrite":0,"ok":0,"failed":0,"over_limit":0,"ambiguous":0,"no_match":0,"store_busy":0},"entries":[[1]]}',
-            }
-          : chemin.startsWith("/api/memory/audit") && attenduVecteur?.corps.includes('"action":5')
-            ? {
-                ...attenduVecteur,
-                corps: attenduVecteur.corps.replace(
-                  /"failed":(\d+)/u,
-                  (_m, n: string) => `"failed":${Number(n) - 1}`,
-                ),
-              }
-            : attenduVecteur;
-      if (statutTs !== undefined && statutTs !== null) {
-        expect(r.statusCode, `étape ${i} (écart E19) : ${methode} ${chemin}`).toBe(statutTs);
-        continue;
-      }
       if (moteur === "postgres" && statutPg !== undefined) {
         expect(r.statusCode, `étape ${i} (postgres) : ${methode} ${chemin}`).toBe(statutPg);
         continue;
       }
       expect
         .soft(
-          {
-            statut: r.statusCode,
-            corps: jsonInOneSpelling(sansOrigineNulle(sansDates(r.body.replaceAll(racine, "<R>")))),
-          },
+          { statut: r.statusCode, corps: sansDates(r.body.replaceAll(racine, "<R>")) },
           `étape ${i} : ${methode} ${chemin}`,
         )
-        .toEqual(
-          chemin.startsWith("/api/ax/") && attendu
-            ? nativeLayerReply({ ...attendu, corps: jsonInOneSpelling(sansIdentifiantsAx(attendu.corps)) })
-            : attendu && nativeLayerReply({ ...attendu, corps: jsonInOneSpelling(attendu.corps) }),
-        );
+        .toEqual(V.reponses[i]);
       for (const secret of SECRETS) expect(r.body).not.toContain(secret);
     }
     vi.useRealTimers();
   });
 
-  it("dossier mémoire final identique au Python : magasins, journal, audit, liens et migrations", async () => {
-    expect(onValues(await arbreFinal(join(racine, "memoire")))).toEqual(onValues(V.fichiers_finaux));
+  it("dossier mémoire final enregistré : magasins, journal, audit, liens et migrations", async () => {
+    expect(await arbreFinal(join(racine, "memoire"))).toEqual(V.fichiers_finaux);
   });
 });
 
@@ -465,7 +338,7 @@ describe("gardes, index des sessions et écarts assumés", () => {
     }
   });
 
-  it("index des sessions : contenu nettoyé, défauts de Python, contenu vide ignoré, échec rendu 0", async () => {
+  it("index des sessions : contenu nettoyé, défauts, contenu vide ignoré, échec rendu 0", async () => {
     const id = await sessionIndexMessage(t.base, {
       user_id: 3,
       app: "",

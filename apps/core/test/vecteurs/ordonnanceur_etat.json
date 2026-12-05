@@ -1,5 +1,4 @@
 {
-  "source": "migration-kit/vecteurs/ordonnanceur_etat.py",
   "defaut_ms": 15000,
   "fenetre": 20,
   "estimations": [
@@ -9,29 +8,29 @@
     },
     {
       "durees": [
-        1000.0
+        1000
       ],
       "estimation": 1200
     },
     {
       "durees": [
-        1000.0,
-        2500.0
+        1000,
+        2500
       ],
       "estimation": 2100
     },
     {
       "durees": [
-        0.0,
-        -5.0,
-        1200.0
+        0,
+        -5,
+        1200
       ],
       "estimation": 1440
     },
     {
       "durees": [
         "nan",
-        3000.0,
+        3000,
         "-inf"
       ],
       "estimation": 3600
@@ -46,23 +45,23 @@
     },
     {
       "durees": [
-        1e+16,
-        1.0,
-        1.0,
-        1.0,
-        1.0
+        10000000000000000,
+        1,
+        1,
+        1,
+        1
       ],
-      "estimation": 2400000000000001
+      "estimation": 2400000000000000
     },
     {
       "durees": [
-        1.0,
-        1e+16,
-        1.0,
-        -1.0,
-        1.0
+        1,
+        10000000000000000,
+        1,
+        -1,
+        1
       ],
-      "estimation": 3000000000000001
+      "estimation": 3000000000000000
     },
     {
       "durees": [
@@ -78,31 +77,31 @@
     },
     {
       "durees": [
-        1.0,
-        138.0,
-        275.0,
-        412.0,
-        549.0,
-        686.0,
-        823.0,
-        960.0,
-        1097.0,
-        1234.0,
-        1371.0,
-        1508.0,
-        1645.0,
-        1782.0,
-        1919.0,
-        2056.0,
-        2193.0,
-        2330.0,
-        2467.0,
-        2604.0,
-        2741.0,
-        2878.0,
-        3015.0,
-        3152.0,
-        3289.0
+        1,
+        138,
+        275,
+        412,
+        549,
+        686,
+        823,
+        960,
+        1097,
+        1234,
+        1371,
+        1508,
+        1645,
+        1782,
+        1919,
+        2056,
+        2193,
+        2330,
+        2467,
+        2604,
+        2741,
+        2878,
+        3015,
+        3152,
+        3289
       ],
       "estimation": 2385
     },
@@ -148,19 +147,19 @@
     },
     {
       "durees": [
-        5000000000000000.0,
-        5000000000000000.0,
-        3.0
+        5000000000000000,
+        5000000000000000,
+        3
       ],
       "estimation": 4000000000000001
     },
     {
       "durees": [
-        9007199254740992.0,
-        1.0,
-        1.0
+        9007199254740992,
+        1,
+        1
       ],
-      "estimation": 3602879701896397
+      "estimation": 3602879701896396
     },
     {
       "durees": [
@@ -168,7 +167,7 @@
         4.4942328371557893e+307,
         4.4942328371557893e+307
       ],
-      "estimation": 53930794045869465256837298515351872070303031147237800777321461734574553726366834316541191982937866096588241208147211471242955865489353522913226298830280272878299578318471123662856628173859769130609596219447578634731304737439194904457311202437025837815873542517110944429258732527007665037299635516823207673856
+      "estimation": 5.393079404586947e+307
     }
   ],
   "statuts": [
@@ -183,8 +182,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -203,8 +202,8 @@
         "en_attente": 0,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -228,8 +227,8 @@
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -253,8 +252,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -273,8 +272,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -293,8 +292,8 @@
         "en_attente": 0,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -318,8 +317,8 @@
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -343,8 +342,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -363,8 +362,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -388,8 +387,8 @@
         "en_attente": 0,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -413,8 +412,8 @@
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -438,8 +437,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -463,8 +462,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -483,8 +482,8 @@
         "en_attente": 0,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -508,8 +507,8 @@
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -533,8 +532,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -553,8 +552,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -573,8 +572,8 @@
         "en_attente": 0,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -598,8 +597,8 @@
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -623,8 +622,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -643,8 +642,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -663,8 +662,8 @@
         "en_attente": 0,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -688,8 +687,8 @@
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -713,8 +712,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -733,8 +732,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -758,8 +757,8 @@
         "en_attente": 0,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -783,8 +782,8 @@
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -808,8 +807,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -833,8 +832,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -853,8 +852,8 @@
         "en_attente": 0,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -878,8 +877,8 @@
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -903,8 +902,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -928,8 +927,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -953,8 +952,8 @@
         "en_attente": 0,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -983,8 +982,8 @@
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -1013,8 +1012,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -1038,38 +1037,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
-        ],
-        "chargement_ms": null
-      },
-      "sortie": {
-        "kind": "loading",
-        "model": "qwen",
-        "loaded": "autre",
-        "position": 1,
-        "active": 1,
-        "est_ms": 15000
-      }
-    },
-    {
-      "entree": {
-        "model": "qwen",
-        "excl_model": null,
-        "excl_count": 0,
-        "statuts": [
-          [
-            "autre",
-            "loaded"
-          ]
-        ],
-        "charge_connu": null,
-        "actifs": 1,
-        "en_attente": 0,
-        "plein": true,
-        "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -1094,12 +1063,42 @@
           ]
         ],
         "charge_connu": null,
+        "actifs": 1,
+        "en_attente": 0,
+        "plein": true,
+        "durees": [
+          1000,
+          2500
+        ],
+        "chargement_ms": null
+      },
+      "sortie": {
+        "kind": "loading",
+        "model": "qwen",
+        "loaded": "autre",
+        "position": 1,
+        "active": 1,
+        "est_ms": 15000
+      }
+    },
+    {
+      "entree": {
+        "model": "qwen",
+        "excl_model": null,
+        "excl_count": 0,
+        "statuts": [
+          [
+            "autre",
+            "loaded"
+          ]
+        ],
+        "charge_connu": null,
         "actifs": 3,
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -1128,8 +1127,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -1137,40 +1136,6 @@
         "kind": "loading",
         "model": "qwen",
         "loaded": "autre",
-        "position": 1,
-        "active": 1,
-        "est_ms": 15000
-      }
-    },
-    {
-      "entree": {
-        "model": "qwen",
-        "excl_model": null,
-        "excl_count": 0,
-        "statuts": [
-          [
-            "qwen",
-            "unloaded"
-          ],
-          [
-            "autre",
-            "unloaded"
-          ]
-        ],
-        "charge_connu": null,
-        "actifs": 0,
-        "en_attente": 0,
-        "plein": false,
-        "durees": [
-          1000.0,
-          2500.0
-        ],
-        "chargement_ms": null
-      },
-      "sortie": {
-        "kind": "loading",
-        "model": "qwen",
-        "loaded": null,
         "position": 1,
         "active": 1,
         "est_ms": 15000
@@ -1192,12 +1157,12 @@
           ]
         ],
         "charge_connu": null,
-        "actifs": 1,
+        "actifs": 0,
         "en_attente": 0,
-        "plein": true,
+        "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -1226,12 +1191,46 @@
           ]
         ],
         "charge_connu": null,
+        "actifs": 1,
+        "en_attente": 0,
+        "plein": true,
+        "durees": [
+          1000,
+          2500
+        ],
+        "chargement_ms": null
+      },
+      "sortie": {
+        "kind": "loading",
+        "model": "qwen",
+        "loaded": null,
+        "position": 1,
+        "active": 1,
+        "est_ms": 15000
+      }
+    },
+    {
+      "entree": {
+        "model": "qwen",
+        "excl_model": null,
+        "excl_count": 0,
+        "statuts": [
+          [
+            "qwen",
+            "unloaded"
+          ],
+          [
+            "autre",
+            "unloaded"
+          ]
+        ],
+        "charge_connu": null,
         "actifs": 3,
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -1264,8 +1263,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -1298,8 +1297,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -1327,8 +1326,8 @@
         "en_attente": 0,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -1361,8 +1360,8 @@
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -1395,8 +1394,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -1420,8 +1419,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -1450,8 +1449,8 @@
         "en_attente": 0,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -1480,8 +1479,8 @@
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -1510,8 +1509,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -1544,8 +1543,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -1578,8 +1577,8 @@
         "en_attente": 0,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -1612,8 +1611,8 @@
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -1646,8 +1645,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -1671,8 +1670,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -1691,8 +1690,8 @@
         "en_attente": 0,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -1716,8 +1715,8 @@
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -1741,8 +1740,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -1761,8 +1760,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -1781,8 +1780,8 @@
         "en_attente": 0,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -1806,8 +1805,8 @@
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -1831,8 +1830,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -1851,8 +1850,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -1876,8 +1875,8 @@
         "en_attente": 0,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -1901,8 +1900,8 @@
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -1926,8 +1925,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -1951,8 +1950,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -1971,8 +1970,8 @@
         "en_attente": 0,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -1996,8 +1995,8 @@
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -2021,8 +2020,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -2041,8 +2040,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -2061,8 +2060,8 @@
         "en_attente": 0,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -2086,8 +2085,8 @@
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -2111,8 +2110,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -2131,8 +2130,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -2151,8 +2150,8 @@
         "en_attente": 0,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -2176,8 +2175,8 @@
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -2201,8 +2200,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -2221,8 +2220,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -2246,8 +2245,8 @@
         "en_attente": 0,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -2271,8 +2270,8 @@
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -2296,8 +2295,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -2321,8 +2320,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -2341,8 +2340,8 @@
         "en_attente": 0,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -2366,8 +2365,8 @@
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -2391,8 +2390,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -2416,8 +2415,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -2441,8 +2440,8 @@
         "en_attente": 0,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -2471,8 +2470,8 @@
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -2501,8 +2500,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -2526,38 +2525,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
-        ],
-        "chargement_ms": null
-      },
-      "sortie": {
-        "kind": "loading",
-        "model": "qwen",
-        "loaded": "autre",
-        "position": 1,
-        "active": 2,
-        "est_ms": 15000
-      }
-    },
-    {
-      "entree": {
-        "model": "qwen",
-        "excl_model": "qwen",
-        "excl_count": 2,
-        "statuts": [
-          [
-            "autre",
-            "loaded"
-          ]
-        ],
-        "charge_connu": null,
-        "actifs": 1,
-        "en_attente": 0,
-        "plein": true,
-        "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -2582,12 +2551,42 @@
           ]
         ],
         "charge_connu": null,
+        "actifs": 1,
+        "en_attente": 0,
+        "plein": true,
+        "durees": [
+          1000,
+          2500
+        ],
+        "chargement_ms": null
+      },
+      "sortie": {
+        "kind": "loading",
+        "model": "qwen",
+        "loaded": "autre",
+        "position": 1,
+        "active": 2,
+        "est_ms": 15000
+      }
+    },
+    {
+      "entree": {
+        "model": "qwen",
+        "excl_model": "qwen",
+        "excl_count": 2,
+        "statuts": [
+          [
+            "autre",
+            "loaded"
+          ]
+        ],
+        "charge_connu": null,
         "actifs": 3,
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -2616,8 +2615,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -2650,8 +2649,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -2684,8 +2683,8 @@
         "en_attente": 0,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -2718,8 +2717,8 @@
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -2752,8 +2751,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -2786,8 +2785,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -2815,8 +2814,8 @@
         "en_attente": 0,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -2849,8 +2848,8 @@
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -2883,8 +2882,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -2908,38 +2907,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
-        ],
-        "chargement_ms": null
-      },
-      "sortie": {
-        "kind": "loading",
-        "model": "qwen",
-        "loaded": "qwen",
-        "position": 1,
-        "active": 2,
-        "est_ms": 15000
-      }
-    },
-    {
-      "entree": {
-        "model": "qwen",
-        "excl_model": "qwen",
-        "excl_count": 2,
-        "statuts": [
-          [
-            "x",
-            "loading"
-          ]
-        ],
-        "charge_connu": null,
-        "actifs": 1,
-        "en_attente": 0,
-        "plein": true,
-        "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -2964,12 +2933,42 @@
           ]
         ],
         "charge_connu": null,
+        "actifs": 1,
+        "en_attente": 0,
+        "plein": true,
+        "durees": [
+          1000,
+          2500
+        ],
+        "chargement_ms": null
+      },
+      "sortie": {
+        "kind": "loading",
+        "model": "qwen",
+        "loaded": "qwen",
+        "position": 1,
+        "active": 2,
+        "est_ms": 15000
+      }
+    },
+    {
+      "entree": {
+        "model": "qwen",
+        "excl_model": "qwen",
+        "excl_count": 2,
+        "statuts": [
+          [
+            "x",
+            "loading"
+          ]
+        ],
+        "charge_connu": null,
         "actifs": 3,
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -2998,8 +2997,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -3032,8 +3031,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -3066,8 +3065,8 @@
         "en_attente": 0,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -3100,8 +3099,8 @@
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -3134,8 +3133,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -3159,8 +3158,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -3184,8 +3183,8 @@
         "en_attente": 0,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -3209,8 +3208,8 @@
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -3234,8 +3233,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -3259,8 +3258,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -3284,8 +3283,8 @@
         "en_attente": 0,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -3309,8 +3308,8 @@
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -3334,8 +3333,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -3359,8 +3358,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -3384,8 +3383,8 @@
         "en_attente": 0,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -3409,8 +3408,8 @@
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -3434,8 +3433,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -3459,8 +3458,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -3484,8 +3483,8 @@
         "en_attente": 0,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -3509,8 +3508,8 @@
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -3534,8 +3533,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -3559,8 +3558,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -3584,8 +3583,8 @@
         "en_attente": 0,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -3609,8 +3608,8 @@
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -3634,8 +3633,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -3659,8 +3658,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -3684,8 +3683,8 @@
         "en_attente": 0,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -3709,8 +3708,8 @@
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -3734,8 +3733,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -3759,8 +3758,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -3784,8 +3783,8 @@
         "en_attente": 0,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -3809,8 +3808,8 @@
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -3834,8 +3833,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -3859,8 +3858,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -3884,8 +3883,8 @@
         "en_attente": 0,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -3909,8 +3908,8 @@
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -3934,8 +3933,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -3964,8 +3963,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -3994,8 +3993,8 @@
         "en_attente": 0,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -4024,8 +4023,8 @@
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -4054,8 +4053,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -4084,8 +4083,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -4114,8 +4113,8 @@
         "en_attente": 0,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -4144,8 +4143,8 @@
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -4174,8 +4173,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -4208,8 +4207,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -4242,8 +4241,8 @@
         "en_attente": 0,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -4276,8 +4275,8 @@
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -4310,8 +4309,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -4344,8 +4343,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -4378,8 +4377,8 @@
         "en_attente": 0,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -4412,8 +4411,8 @@
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -4446,8 +4445,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -4476,8 +4475,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -4506,8 +4505,8 @@
         "en_attente": 0,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -4536,8 +4535,8 @@
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -4566,8 +4565,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -4600,8 +4599,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -4634,8 +4633,8 @@
         "en_attente": 0,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -4668,8 +4667,8 @@
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -4702,8 +4701,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -4727,8 +4726,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -4752,8 +4751,8 @@
         "en_attente": 0,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -4777,8 +4776,8 @@
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -4802,8 +4801,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -4827,8 +4826,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -4852,8 +4851,8 @@
         "en_attente": 0,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -4877,8 +4876,8 @@
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -4902,8 +4901,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -4927,8 +4926,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -4952,8 +4951,8 @@
         "en_attente": 0,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -4977,8 +4976,8 @@
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -5002,8 +5001,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -5027,8 +5026,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -5052,8 +5051,8 @@
         "en_attente": 0,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -5077,8 +5076,8 @@
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -5102,8 +5101,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -5127,8 +5126,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -5152,8 +5151,8 @@
         "en_attente": 0,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -5177,8 +5176,8 @@
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -5202,8 +5201,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -5227,8 +5226,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -5252,8 +5251,8 @@
         "en_attente": 0,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -5277,8 +5276,8 @@
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -5302,8 +5301,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -5327,8 +5326,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -5352,8 +5351,8 @@
         "en_attente": 0,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -5377,8 +5376,8 @@
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -5402,8 +5401,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -5427,8 +5426,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -5452,8 +5451,8 @@
         "en_attente": 0,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -5477,8 +5476,8 @@
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -5502,8 +5501,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -5532,8 +5531,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -5562,8 +5561,8 @@
         "en_attente": 0,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -5592,8 +5591,8 @@
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -5622,8 +5621,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -5652,8 +5651,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -5682,8 +5681,8 @@
         "en_attente": 0,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -5712,8 +5711,8 @@
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -5742,8 +5741,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -5776,8 +5775,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -5810,8 +5809,8 @@
         "en_attente": 0,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -5844,8 +5843,8 @@
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -5878,8 +5877,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -5912,8 +5911,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -5946,8 +5945,8 @@
         "en_attente": 0,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -5980,8 +5979,8 @@
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -6014,8 +6013,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -6044,8 +6043,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -6074,8 +6073,8 @@
         "en_attente": 0,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -6104,8 +6103,8 @@
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -6134,8 +6133,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -6168,8 +6167,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -6202,8 +6201,8 @@
         "en_attente": 0,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -6236,8 +6235,8 @@
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -6270,8 +6269,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -6295,8 +6294,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -6315,8 +6314,8 @@
         "en_attente": 0,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -6340,8 +6339,8 @@
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -6365,8 +6364,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -6385,8 +6384,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -6405,8 +6404,8 @@
         "en_attente": 0,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -6430,8 +6429,8 @@
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -6455,8 +6454,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -6475,8 +6474,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -6500,8 +6499,8 @@
         "en_attente": 0,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -6525,8 +6524,8 @@
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -6550,8 +6549,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -6575,8 +6574,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -6595,8 +6594,8 @@
         "en_attente": 0,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -6620,8 +6619,8 @@
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -6645,8 +6644,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -6665,8 +6664,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -6685,8 +6684,8 @@
         "en_attente": 0,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -6710,8 +6709,8 @@
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -6735,8 +6734,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -6755,8 +6754,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -6775,8 +6774,8 @@
         "en_attente": 0,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -6800,8 +6799,8 @@
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -6825,8 +6824,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -6845,8 +6844,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -6870,8 +6869,8 @@
         "en_attente": 0,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -6895,8 +6894,8 @@
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -6920,8 +6919,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -6945,8 +6944,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -6965,8 +6964,8 @@
         "en_attente": 0,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -6990,8 +6989,8 @@
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -7015,8 +7014,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -7040,8 +7039,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -7065,8 +7064,8 @@
         "en_attente": 0,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -7095,8 +7094,8 @@
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -7125,8 +7124,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -7150,8 +7149,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -7180,8 +7179,8 @@
         "en_attente": 0,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -7210,8 +7209,8 @@
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -7240,8 +7239,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -7274,8 +7273,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -7308,8 +7307,8 @@
         "en_attente": 0,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -7342,8 +7341,8 @@
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -7376,8 +7375,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -7410,8 +7409,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -7439,8 +7438,8 @@
         "en_attente": 0,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -7473,8 +7472,8 @@
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -7507,8 +7506,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -7532,38 +7531,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
-        ],
-        "chargement_ms": null
-      },
-      "sortie": {
-        "kind": "loading",
-        "model": "qwen",
-        "loaded": "",
-        "position": 1,
-        "active": 1,
-        "est_ms": 15000
-      }
-    },
-    {
-      "entree": {
-        "model": "qwen",
-        "excl_model": "",
-        "excl_count": 0,
-        "statuts": [
-          [
-            "x",
-            "loading"
-          ]
-        ],
-        "charge_connu": null,
-        "actifs": 1,
-        "en_attente": 0,
-        "plein": true,
-        "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -7588,12 +7557,42 @@
           ]
         ],
         "charge_connu": null,
+        "actifs": 1,
+        "en_attente": 0,
+        "plein": true,
+        "durees": [
+          1000,
+          2500
+        ],
+        "chargement_ms": null
+      },
+      "sortie": {
+        "kind": "loading",
+        "model": "qwen",
+        "loaded": "",
+        "position": 1,
+        "active": 1,
+        "est_ms": 15000
+      }
+    },
+    {
+      "entree": {
+        "model": "qwen",
+        "excl_model": "",
+        "excl_count": 0,
+        "statuts": [
+          [
+            "x",
+            "loading"
+          ]
+        ],
+        "charge_connu": null,
         "actifs": 3,
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -7622,8 +7621,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -7656,8 +7655,8 @@
         "en_attente": 0,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -7690,8 +7689,8 @@
         "en_attente": 0,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -7724,8 +7723,8 @@
         "en_attente": 4,
         "plein": true,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -7758,8 +7757,8 @@
         "en_attente": 2,
         "plein": false,
         "durees": [
-          1000.0,
-          2500.0
+          1000,
+          2500
         ],
         "chargement_ms": null
       },
@@ -7774,12 +7773,12 @@
     },
     {
       "entree": {
-        "model": "mod\u00e8le-\u00e9",
+        "model": "modèle-é",
         "excl_model": null,
         "excl_count": 0,
         "statuts": [
           [
-            "mod\u00e8le-\u00e9",
+            "modèle-é",
             "unloaded"
           ]
         ],
@@ -7792,7 +7791,7 @@
       },
       "sortie": {
         "kind": "loading",
-        "model": "mod\u00e8le-\u00e9",
+        "model": "modèle-é",
         "loaded": null,
         "position": 1,
         "active": 2,
@@ -7801,12 +7800,12 @@
     },
     {
       "entree": {
-        "model": "mod\u00e8le-\u00e9",
+        "model": "modèle-é",
         "excl_model": null,
         "excl_count": 0,
         "statuts": [
           [
-            "mod\u00e8le-\u00e9",
+            "modèle-é",
             "unloaded"
           ]
         ],
@@ -7815,42 +7814,42 @@
         "en_attente": 1,
         "plein": true,
         "durees": [
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700
         ],
         "chargement_ms": null
       },
       "sortie": {
         "kind": "loading",
-        "model": "mod\u00e8le-\u00e9",
+        "model": "modèle-é",
         "loaded": null,
         "position": 1,
         "active": 2,
@@ -7859,12 +7858,12 @@
     },
     {
       "entree": {
-        "model": "mod\u00e8le-\u00e9",
+        "model": "modèle-é",
         "excl_model": null,
         "excl_count": 0,
         "statuts": [
           [
-            "mod\u00e8le-\u00e9",
+            "modèle-é",
             "unloaded"
           ]
         ],
@@ -7873,14 +7872,14 @@
         "en_attente": 1,
         "plein": true,
         "durees": [
-          90000.0,
-          1.0
+          90000,
+          1
         ],
         "chargement_ms": 0
       },
       "sortie": {
         "kind": "loading",
-        "model": "mod\u00e8le-\u00e9",
+        "model": "modèle-é",
         "loaded": null,
         "position": 1,
         "active": 2,
@@ -7889,12 +7888,12 @@
     },
     {
       "entree": {
-        "model": "mod\u00e8le-\u00e9",
+        "model": "modèle-é",
         "excl_model": "qwen",
         "excl_count": 2,
         "statuts": [
           [
-            "mod\u00e8le-\u00e9",
+            "modèle-é",
             "unloaded"
           ]
         ],
@@ -7907,7 +7906,7 @@
       },
       "sortie": {
         "kind": "loading",
-        "model": "mod\u00e8le-\u00e9",
+        "model": "modèle-é",
         "loaded": "qwen",
         "position": 3,
         "active": 2,
@@ -7916,12 +7915,12 @@
     },
     {
       "entree": {
-        "model": "mod\u00e8le-\u00e9",
+        "model": "modèle-é",
         "excl_model": "qwen",
         "excl_count": 2,
         "statuts": [
           [
-            "mod\u00e8le-\u00e9",
+            "modèle-é",
             "unloaded"
           ]
         ],
@@ -7930,42 +7929,42 @@
         "en_attente": 1,
         "plein": true,
         "durees": [
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700
         ],
         "chargement_ms": null
       },
       "sortie": {
         "kind": "loading",
-        "model": "mod\u00e8le-\u00e9",
+        "model": "modèle-é",
         "loaded": "qwen",
         "position": 3,
         "active": 2,
@@ -7974,12 +7973,12 @@
     },
     {
       "entree": {
-        "model": "mod\u00e8le-\u00e9",
+        "model": "modèle-é",
         "excl_model": "qwen",
         "excl_count": 2,
         "statuts": [
           [
-            "mod\u00e8le-\u00e9",
+            "modèle-é",
             "unloaded"
           ]
         ],
@@ -7988,14 +7987,14 @@
         "en_attente": 1,
         "plein": true,
         "durees": [
-          90000.0,
-          1.0
+          90000,
+          1
         ],
         "chargement_ms": 0
       },
       "sortie": {
         "kind": "loading",
-        "model": "mod\u00e8le-\u00e9",
+        "model": "modèle-é",
         "loaded": "qwen",
         "position": 3,
         "active": 2,
@@ -8004,12 +8003,12 @@
     },
     {
       "entree": {
-        "model": "mod\u00e8le-\u00e9",
+        "model": "modèle-é",
         "excl_model": "autre",
         "excl_count": 1,
         "statuts": [
           [
-            "mod\u00e8le-\u00e9",
+            "modèle-é",
             "unloaded"
           ]
         ],
@@ -8022,7 +8021,7 @@
       },
       "sortie": {
         "kind": "loading",
-        "model": "mod\u00e8le-\u00e9",
+        "model": "modèle-é",
         "loaded": "autre",
         "position": 2,
         "active": 2,
@@ -8031,12 +8030,12 @@
     },
     {
       "entree": {
-        "model": "mod\u00e8le-\u00e9",
+        "model": "modèle-é",
         "excl_model": "autre",
         "excl_count": 1,
         "statuts": [
           [
-            "mod\u00e8le-\u00e9",
+            "modèle-é",
             "unloaded"
           ]
         ],
@@ -8045,42 +8044,42 @@
         "en_attente": 1,
         "plein": true,
         "durees": [
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700
         ],
         "chargement_ms": null
       },
       "sortie": {
         "kind": "loading",
-        "model": "mod\u00e8le-\u00e9",
+        "model": "modèle-é",
         "loaded": "autre",
         "position": 2,
         "active": 2,
@@ -8089,12 +8088,12 @@
     },
     {
       "entree": {
-        "model": "mod\u00e8le-\u00e9",
+        "model": "modèle-é",
         "excl_model": "autre",
         "excl_count": 1,
         "statuts": [
           [
-            "mod\u00e8le-\u00e9",
+            "modèle-é",
             "unloaded"
           ]
         ],
@@ -8103,14 +8102,14 @@
         "en_attente": 1,
         "plein": true,
         "durees": [
-          90000.0,
-          1.0
+          90000,
+          1
         ],
         "chargement_ms": 0
       },
       "sortie": {
         "kind": "loading",
-        "model": "mod\u00e8le-\u00e9",
+        "model": "modèle-é",
         "loaded": "autre",
         "position": 2,
         "active": 2,
@@ -8119,12 +8118,12 @@
     },
     {
       "entree": {
-        "model": "mod\u00e8le-\u00e9",
+        "model": "modèle-é",
         "excl_model": "autre",
         "excl_count": 3,
         "statuts": [
           [
-            "mod\u00e8le-\u00e9",
+            "modèle-é",
             "unloaded"
           ]
         ],
@@ -8137,7 +8136,7 @@
       },
       "sortie": {
         "kind": "loading",
-        "model": "mod\u00e8le-\u00e9",
+        "model": "modèle-é",
         "loaded": "autre",
         "position": 4,
         "active": 3,
@@ -8146,12 +8145,12 @@
     },
     {
       "entree": {
-        "model": "mod\u00e8le-\u00e9",
+        "model": "modèle-é",
         "excl_model": "autre",
         "excl_count": 3,
         "statuts": [
           [
-            "mod\u00e8le-\u00e9",
+            "modèle-é",
             "unloaded"
           ]
         ],
@@ -8160,42 +8159,42 @@
         "en_attente": 1,
         "plein": true,
         "durees": [
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700
         ],
         "chargement_ms": null
       },
       "sortie": {
         "kind": "loading",
-        "model": "mod\u00e8le-\u00e9",
+        "model": "modèle-é",
         "loaded": "autre",
         "position": 4,
         "active": 3,
@@ -8204,12 +8203,12 @@
     },
     {
       "entree": {
-        "model": "mod\u00e8le-\u00e9",
+        "model": "modèle-é",
         "excl_model": "autre",
         "excl_count": 3,
         "statuts": [
           [
-            "mod\u00e8le-\u00e9",
+            "modèle-é",
             "unloaded"
           ]
         ],
@@ -8218,14 +8217,14 @@
         "en_attente": 1,
         "plein": true,
         "durees": [
-          90000.0,
-          1.0
+          90000,
+          1
         ],
         "chargement_ms": 0
       },
       "sortie": {
         "kind": "loading",
-        "model": "mod\u00e8le-\u00e9",
+        "model": "modèle-é",
         "loaded": "autre",
         "position": 4,
         "active": 3,
@@ -8234,12 +8233,12 @@
     },
     {
       "entree": {
-        "model": "mod\u00e8le-\u00e9",
+        "model": "modèle-é",
         "excl_model": "",
         "excl_count": 0,
         "statuts": [
           [
-            "mod\u00e8le-\u00e9",
+            "modèle-é",
             "unloaded"
           ]
         ],
@@ -8252,7 +8251,7 @@
       },
       "sortie": {
         "kind": "loading",
-        "model": "mod\u00e8le-\u00e9",
+        "model": "modèle-é",
         "loaded": "",
         "position": 1,
         "active": 2,
@@ -8261,12 +8260,12 @@
     },
     {
       "entree": {
-        "model": "mod\u00e8le-\u00e9",
+        "model": "modèle-é",
         "excl_model": "",
         "excl_count": 0,
         "statuts": [
           [
-            "mod\u00e8le-\u00e9",
+            "modèle-é",
             "unloaded"
           ]
         ],
@@ -8275,42 +8274,42 @@
         "en_attente": 1,
         "plein": true,
         "durees": [
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0,
-          700.0
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700,
+          700
         ],
         "chargement_ms": null
       },
       "sortie": {
         "kind": "loading",
-        "model": "mod\u00e8le-\u00e9",
+        "model": "modèle-é",
         "loaded": "",
         "position": 1,
         "active": 2,
@@ -8319,12 +8318,12 @@
     },
     {
       "entree": {
-        "model": "mod\u00e8le-\u00e9",
+        "model": "modèle-é",
         "excl_model": "",
         "excl_count": 0,
         "statuts": [
           [
-            "mod\u00e8le-\u00e9",
+            "modèle-é",
             "unloaded"
           ]
         ],
@@ -8333,14 +8332,14 @@
         "en_attente": 1,
         "plein": true,
         "durees": [
-          90000.0,
-          1.0
+          90000,
+          1
         ],
         "chargement_ms": 0
       },
       "sortie": {
         "kind": "loading",
-        "model": "mod\u00e8le-\u00e9",
+        "model": "modèle-é",
         "loaded": "",
         "position": 1,
         "active": 2,
@@ -8490,32 +8489,32 @@
       "mode": "optimized"
     },
     {
-      "valeur": "optimis\u00e9",
+      "valeur": "optimisé",
       "recommande": "classic",
       "mode": "classic"
     },
     {
-      "valeur": "optimis\u00e9",
+      "valeur": "optimisé",
       "recommande": "optimized",
       "mode": "optimized"
     },
     {
-      "valeur": "class\u0130c",
+      "valeur": "classİc",
       "recommande": "classic",
       "mode": "classic"
     },
     {
-      "valeur": "class\u0130c",
+      "valeur": "classİc",
       "recommande": "optimized",
       "mode": "optimized"
     },
     {
-      "valeur": "\uff43\uff4c\uff41\uff53\uff53\uff49\uff43",
+      "valeur": "ｃｌａｓｓｉｃ",
       "recommande": "classic",
       "mode": "classic"
     },
     {
-      "valeur": "\uff43\uff4c\uff41\uff53\uff53\uff49\uff43",
+      "valeur": "ｃｌａｓｓｉｃ",
       "recommande": "optimized",
       "mode": "optimized"
     },
@@ -8588,12 +8587,12 @@
       "mode": "optimized"
     },
     {
-      "valeur": "\u212aclassic",
+      "valeur": "Kclassic",
       "recommande": "classic",
       "mode": "classic"
     },
     {
-      "valeur": "\u212aclassic",
+      "valeur": "Kclassic",
       "recommande": "optimized",
       "mode": "optimized"
     }

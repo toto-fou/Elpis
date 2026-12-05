@@ -1,5 +1,4 @@
 {
-  "source": "migration-kit/vecteurs/core_skills.py",
   "comptes": [
     [
       "admin",
@@ -315,13 +314,11 @@
         "name": "Tags",
         "body": "b",
         "tags": [
-          1,
-          2.5,
-          true,
-          null,
-          {
-            "a": 1
-          },
+          "1",
+          "2.5",
+          "True",
+          "None",
+          "{'a': 1}",
           " t ",
           ""
         ]
@@ -617,8 +614,7 @@
       "bob",
       "POST",
       "/api/skills/import-folder?overwrite=abc",
-      "<<MP>>2d2d58795a0d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2266696c6573220d0a0d0a70617320756e20666963686965720d0a2d2d58795a0d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d227061746873223b2066696c656e616d653d22702e747874220d0a436f6e74656e742d547970653a206170706c69636174696f6e2f6f637465742d73747265616d0d0a0d0a780d0a2d2d58795a2d2d0d0a",
-      422
+      "<<MP>>2d2d58795a0d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d2266696c6573220d0a0d0a70617320756e20666963686965720d0a2d2d58795a0d0a436f6e74656e742d446973706f736974696f6e3a20666f726d2d646174613b206e616d653d227061746873223b2066696c656e616d653d22702e747874220d0a436f6e74656e742d547970653a206170706c69636174696f6e2f6f637465742d73747265616d0d0a0d0a780d0a2d2d58795a2d2d0d0a"
     ],
     [
       "bob",
@@ -705,22 +701,22 @@
     {
       "statut": 200,
       "miroir_bob": [],
-      "corps": "{\"skills\":[{\"name\":\"brouillon\",\"description\":\"Proposition\",\"tags\":[],\"source\":\"learned\",\"domain\":\"\",\"path\":\"<R>/global/learned/brouillon.md\",\"body_preview\":\"\u00c0 relire\",\"body_length\":8,\"is_folder\":false,\"skill_dir\":null,\"files\":[],\"license\":\"\",\"compatibility\":\"\",\"metadata\":{},\"allowed_tools\":\"\",\"id\":\"brouillon\",\"parent_id\":null,\"depth\":0},{\"name\":\"conflit\",\"description\":\"\",\"tags\":[],\"source\":\"learned\",\"domain\":\"\",\"path\":\"<R>/global/learned/conflit.md\",\"body_preview\":\"Learned en conflit\",\"body_length\":18,\"is_folder\":false,\"skill_dir\":null,\"files\":[],\"license\":\"\",\"compatibility\":\"\",\"metadata\":{},\"allowed_tools\":\"\",\"id\":\"conflit\",\"parent_id\":null,\"depth\":0},{\"name\":\"deploy\",\"description\":\"D\u00e9ployer l'application\",\"tags\":[\"ci\",\"deploy\"],\"source\":\"global\",\"domain\":\"\",\"path\":\"<R>/global/deploy.md\",\"body_preview\":\"1. Builder\\n2. Livrer\",\"body_length\":20,\"is_folder\":false,\"skill_dir\":null,\"files\":[],\"license\":\"\",\"compatibility\":\"\",\"metadata\":{},\"allowed_tools\":\"\",\"id\":\"deploy\",\"parent_id\":null,\"depth\":0},{\"name\":\"idee\",\"description\":\"Id\u00e9e en dossier\",\"tags\":[],\"source\":\"learned\",\"domain\":\"\",\"path\":\"<R>/global/learned/idee/SKILL.md\",\"body_preview\":\"Id\u00e9e\",\"body_length\":4,\"is_folder\":true,\"skill_dir\":\"<R>/global/learned/idee\",\"files\":[],\"license\":\"\",\"compatibility\":\"\",\"metadata\":{},\"allowed_tools\":\"\",\"id\":\"idee\",\"parent_id\":null,\"depth\":0},{\"name\":\"perso\",\"description\":\"Le mien\",\"tags\":[],\"source\":\"user\",\"domain\":\"\",\"path\":\"<R>/user_skills/bob/perso/SKILL.md\",\"body_preview\":\"Corps perso\",\"body_length\":11,\"is_folder\":true,\"skill_dir\":\"<R>/user_skills/bob/perso\",\"files\":[\"notes.txt\"],\"license\":\"\",\"compatibility\":\"\",\"metadata\":{},\"allowed_tools\":\"\",\"id\":\"perso\",\"parent_id\":null,\"depth\":0},{\"name\":\"pkg\",\"description\":\"Paquet\",\"tags\":[],\"source\":\"global\",\"domain\":\"\",\"path\":\"<R>/global/pkg/SKILL.md\",\"body_preview\":\"Racine\",\"body_length\":6,\"is_folder\":true,\"skill_dir\":\"<R>/global/pkg\",\"files\":[],\"license\":\"\",\"compatibility\":\"\",\"metadata\":{},\"allowed_tools\":\"\",\"id\":\"pkg\",\"parent_id\":null,\"depth\":0},{\"name\":\"backup\",\"description\":\"Sauvegarder les bases\",\"tags\":[\"db\",\"backup\"],\"source\":\"global\",\"domain\":\"ops\",\"path\":\"<R>/global/ops/backup/SKILL.md\",\"body_preview\":\"Lancer scripts/run.sh\",\"body_length\":21,\"is_folder\":true,\"skill_dir\":\"<R>/global/ops/backup\",\"files\":[\"lien\",\"scripts/run.sh\"],\"license\":\"MIT\",\"compatibility\":\"\",\"metadata\":{\"version\":null,\"auteur\":\"\u00e9quipe\",\"n\":2.0,\"moins\":null},\"allowed_tools\":\"\",\"id\":\"backup\",\"parent_id\":null,\"depth\":0},{\"name\":\"child\",\"description\":\"Enfant\",\"tags\":[],\"source\":\"global\",\"domain\":\"pkg\",\"path\":\"<R>/global/pkg/child/SKILL.md\",\"body_preview\":\"Enfant du paquet\",\"body_length\":16,\"is_folder\":true,\"skill_dir\":\"<R>/global/pkg/child\",\"files\":[],\"license\":\"\",\"compatibility\":\"\",\"metadata\":{},\"allowed_tools\":\"\",\"id\":\"pkg/child\",\"parent_id\":\"pkg\",\"depth\":1}],\"count\":8}"
+      "corps": "{\"skills\":[{\"name\":\"brouillon\",\"description\":\"Proposition\",\"tags\":[],\"source\":\"learned\",\"domain\":\"\",\"path\":\"<R>/global/learned/brouillon.md\",\"body_preview\":\"\u00c0 relire\",\"body_length\":8,\"is_folder\":false,\"skill_dir\":null,\"files\":[],\"license\":\"\",\"compatibility\":\"\",\"metadata\":{},\"allowed_tools\":\"\",\"id\":\"brouillon\",\"parent_id\":null,\"depth\":0,\"origin\":\"\"},{\"name\":\"conflit\",\"description\":\"\",\"tags\":[],\"source\":\"learned\",\"domain\":\"\",\"path\":\"<R>/global/learned/conflit.md\",\"body_preview\":\"Learned en conflit\",\"body_length\":18,\"is_folder\":false,\"skill_dir\":null,\"files\":[],\"license\":\"\",\"compatibility\":\"\",\"metadata\":{},\"allowed_tools\":\"\",\"id\":\"conflit\",\"parent_id\":null,\"depth\":0,\"origin\":\"\"},{\"name\":\"deploy\",\"description\":\"D\u00e9ployer l'application\",\"tags\":[\"ci\",\"deploy\"],\"source\":\"global\",\"domain\":\"\",\"path\":\"<R>/global/deploy.md\",\"body_preview\":\"1. Builder\\n2. Livrer\",\"body_length\":20,\"is_folder\":false,\"skill_dir\":null,\"files\":[],\"license\":\"\",\"compatibility\":\"\",\"metadata\":{},\"allowed_tools\":\"\",\"id\":\"deploy\",\"parent_id\":null,\"depth\":0,\"origin\":\"instance\"},{\"name\":\"idee\",\"description\":\"Id\u00e9e en dossier\",\"tags\":[],\"source\":\"learned\",\"domain\":\"\",\"path\":\"<R>/global/learned/idee/SKILL.md\",\"body_preview\":\"Id\u00e9e\",\"body_length\":4,\"is_folder\":true,\"skill_dir\":\"<R>/global/learned/idee\",\"files\":[],\"license\":\"\",\"compatibility\":\"\",\"metadata\":{},\"allowed_tools\":\"\",\"id\":\"idee\",\"parent_id\":null,\"depth\":0,\"origin\":\"\"},{\"name\":\"perso\",\"description\":\"Le mien\",\"tags\":[],\"source\":\"user\",\"domain\":\"\",\"path\":\"<R>/user_skills/bob/perso/SKILL.md\",\"body_preview\":\"Corps perso\",\"body_length\":11,\"is_folder\":true,\"skill_dir\":\"<R>/user_skills/bob/perso\",\"files\":[\"notes.txt\"],\"license\":\"\",\"compatibility\":\"\",\"metadata\":{},\"allowed_tools\":\"\",\"id\":\"perso\",\"parent_id\":null,\"depth\":0,\"origin\":\"\"},{\"name\":\"pkg\",\"description\":\"Paquet\",\"tags\":[],\"source\":\"global\",\"domain\":\"\",\"path\":\"<R>/global/pkg/SKILL.md\",\"body_preview\":\"Racine\",\"body_length\":6,\"is_folder\":true,\"skill_dir\":\"<R>/global/pkg\",\"files\":[],\"license\":\"\",\"compatibility\":\"\",\"metadata\":{},\"allowed_tools\":\"\",\"id\":\"pkg\",\"parent_id\":null,\"depth\":0,\"origin\":\"instance\"},{\"name\":\"backup\",\"description\":\"Sauvegarder les bases\",\"tags\":[\"db\",\"backup\"],\"source\":\"global\",\"domain\":\"ops\",\"path\":\"<R>/global/ops/backup/SKILL.md\",\"body_preview\":\"Lancer scripts/run.sh\",\"body_length\":21,\"is_folder\":true,\"skill_dir\":\"<R>/global/ops/backup\",\"files\":[\"lien\",\"scripts/run.sh\"],\"license\":\"MIT\",\"compatibility\":\"\",\"metadata\":{\"version\":\"1e999\",\"auteur\":\"\u00e9quipe\",\"n\":2.0,\"moins\":\"-1e999\"},\"allowed_tools\":\"\",\"id\":\"backup\",\"parent_id\":null,\"depth\":0,\"origin\":\"instance\"},{\"name\":\"child\",\"description\":\"Enfant\",\"tags\":[],\"source\":\"global\",\"domain\":\"pkg\",\"path\":\"<R>/global/pkg/child/SKILL.md\",\"body_preview\":\"Enfant du paquet\",\"body_length\":16,\"is_folder\":true,\"skill_dir\":\"<R>/global/pkg/child\",\"files\":[],\"license\":\"\",\"compatibility\":\"\",\"metadata\":{},\"allowed_tools\":\"\",\"id\":\"pkg/child\",\"parent_id\":\"pkg\",\"depth\":1,\"origin\":\"instance\"}],\"count\":8}"
     },
     {
       "statut": 200,
       "miroir_bob": [],
-      "corps": "{\"skills\":[{\"name\":\"conflit\",\"description\":\"Global en conflit\",\"tags\":[],\"source\":\"global\",\"domain\":\"\",\"path\":\"<R>/global/conflit/SKILL.md\",\"body_preview\":\"Global\",\"body_length\":6,\"is_folder\":true,\"skill_dir\":\"<R>/global/conflit\",\"files\":[],\"license\":\"\",\"compatibility\":\"\",\"metadata\":{},\"allowed_tools\":\"\",\"id\":\"conflit\",\"parent_id\":null,\"depth\":0},{\"name\":\"deploy\",\"description\":\"D\u00e9ployer l'application\",\"tags\":[\"ci\",\"deploy\"],\"source\":\"global\",\"domain\":\"\",\"path\":\"<R>/global/deploy.md\",\"body_preview\":\"1. Builder\\n2. Livrer\",\"body_length\":20,\"is_folder\":false,\"skill_dir\":null,\"files\":[],\"license\":\"\",\"compatibility\":\"\",\"metadata\":{},\"allowed_tools\":\"\",\"id\":\"deploy\",\"parent_id\":null,\"depth\":0},{\"name\":\"pkg\",\"description\":\"Paquet\",\"tags\":[],\"source\":\"global\",\"domain\":\"\",\"path\":\"<R>/global/pkg/SKILL.md\",\"body_preview\":\"Racine\",\"body_length\":6,\"is_folder\":true,\"skill_dir\":\"<R>/global/pkg\",\"files\":[],\"license\":\"\",\"compatibility\":\"\",\"metadata\":{},\"allowed_tools\":\"\",\"id\":\"pkg\",\"parent_id\":null,\"depth\":0},{\"name\":\"backup\",\"description\":\"Sauvegarder les bases\",\"tags\":[\"db\",\"backup\"],\"source\":\"global\",\"domain\":\"ops\",\"path\":\"<R>/global/ops/backup/SKILL.md\",\"body_preview\":\"Lancer scripts/run.sh\",\"body_length\":21,\"is_folder\":true,\"skill_dir\":\"<R>/global/ops/backup\",\"files\":[\"lien\",\"scripts/run.sh\"],\"license\":\"MIT\",\"compatibility\":\"\",\"metadata\":{\"version\":null,\"auteur\":\"\u00e9quipe\",\"n\":2.0,\"moins\":null},\"allowed_tools\":\"\",\"id\":\"backup\",\"parent_id\":null,\"depth\":0},{\"name\":\"child\",\"description\":\"Enfant\",\"tags\":[],\"source\":\"global\",\"domain\":\"pkg\",\"path\":\"<R>/global/pkg/child/SKILL.md\",\"body_preview\":\"Enfant du paquet\",\"body_length\":16,\"is_folder\":true,\"skill_dir\":\"<R>/global/pkg/child\",\"files\":[],\"license\":\"\",\"compatibility\":\"\",\"metadata\":{},\"allowed_tools\":\"\",\"id\":\"pkg/child\",\"parent_id\":\"pkg\",\"depth\":1}],\"count\":5}"
+      "corps": "{\"skills\":[{\"name\":\"conflit\",\"description\":\"Global en conflit\",\"tags\":[],\"source\":\"global\",\"domain\":\"\",\"path\":\"<R>/global/conflit/SKILL.md\",\"body_preview\":\"Global\",\"body_length\":6,\"is_folder\":true,\"skill_dir\":\"<R>/global/conflit\",\"files\":[],\"license\":\"\",\"compatibility\":\"\",\"metadata\":{},\"allowed_tools\":\"\",\"id\":\"conflit\",\"parent_id\":null,\"depth\":0,\"origin\":\"instance\"},{\"name\":\"deploy\",\"description\":\"D\u00e9ployer l'application\",\"tags\":[\"ci\",\"deploy\"],\"source\":\"global\",\"domain\":\"\",\"path\":\"<R>/global/deploy.md\",\"body_preview\":\"1. Builder\\n2. Livrer\",\"body_length\":20,\"is_folder\":false,\"skill_dir\":null,\"files\":[],\"license\":\"\",\"compatibility\":\"\",\"metadata\":{},\"allowed_tools\":\"\",\"id\":\"deploy\",\"parent_id\":null,\"depth\":0,\"origin\":\"instance\"},{\"name\":\"pkg\",\"description\":\"Paquet\",\"tags\":[],\"source\":\"global\",\"domain\":\"\",\"path\":\"<R>/global/pkg/SKILL.md\",\"body_preview\":\"Racine\",\"body_length\":6,\"is_folder\":true,\"skill_dir\":\"<R>/global/pkg\",\"files\":[],\"license\":\"\",\"compatibility\":\"\",\"metadata\":{},\"allowed_tools\":\"\",\"id\":\"pkg\",\"parent_id\":null,\"depth\":0,\"origin\":\"instance\"},{\"name\":\"backup\",\"description\":\"Sauvegarder les bases\",\"tags\":[\"db\",\"backup\"],\"source\":\"global\",\"domain\":\"ops\",\"path\":\"<R>/global/ops/backup/SKILL.md\",\"body_preview\":\"Lancer scripts/run.sh\",\"body_length\":21,\"is_folder\":true,\"skill_dir\":\"<R>/global/ops/backup\",\"files\":[\"lien\",\"scripts/run.sh\"],\"license\":\"MIT\",\"compatibility\":\"\",\"metadata\":{\"version\":\"1e999\",\"auteur\":\"\u00e9quipe\",\"n\":2.0,\"moins\":\"-1e999\"},\"allowed_tools\":\"\",\"id\":\"backup\",\"parent_id\":null,\"depth\":0,\"origin\":\"instance\"},{\"name\":\"child\",\"description\":\"Enfant\",\"tags\":[],\"source\":\"global\",\"domain\":\"pkg\",\"path\":\"<R>/global/pkg/child/SKILL.md\",\"body_preview\":\"Enfant du paquet\",\"body_length\":16,\"is_folder\":true,\"skill_dir\":\"<R>/global/pkg/child\",\"files\":[],\"license\":\"\",\"compatibility\":\"\",\"metadata\":{},\"allowed_tools\":\"\",\"id\":\"pkg/child\",\"parent_id\":\"pkg\",\"depth\":1,\"origin\":\"instance\"}],\"count\":5}"
     },
     {
       "statut": 200,
       "miroir_bob": [],
-      "corps": "{\"skills\":[{\"name\":\"brouillon\",\"description\":\"Proposition\",\"tags\":[],\"source\":\"learned\",\"domain\":\"\",\"path\":\"<R>/global/learned/brouillon.md\",\"body_preview\":\"\u00c0 relire\",\"body_length\":8,\"is_folder\":false,\"skill_dir\":null,\"files\":[],\"license\":\"\",\"compatibility\":\"\",\"metadata\":{},\"allowed_tools\":\"\",\"id\":\"brouillon\",\"parent_id\":null,\"depth\":0},{\"name\":\"conflit\",\"description\":\"\",\"tags\":[],\"source\":\"learned\",\"domain\":\"\",\"path\":\"<R>/global/learned/conflit.md\",\"body_preview\":\"Learned en conflit\",\"body_length\":18,\"is_folder\":false,\"skill_dir\":null,\"files\":[],\"license\":\"\",\"compatibility\":\"\",\"metadata\":{},\"allowed_tools\":\"\",\"id\":\"conflit\",\"parent_id\":null,\"depth\":0},{\"name\":\"idee\",\"description\":\"Id\u00e9e en dossier\",\"tags\":[],\"source\":\"learned\",\"domain\":\"\",\"path\":\"<R>/global/learned/idee/SKILL.md\",\"body_preview\":\"Id\u00e9e\",\"body_length\":4,\"is_folder\":true,\"skill_dir\":\"<R>/global/learned/idee\",\"files\":[],\"license\":\"\",\"compatibility\":\"\",\"metadata\":{},\"allowed_tools\":\"\",\"id\":\"idee\",\"parent_id\":null,\"depth\":0}],\"count\":3}"
+      "corps": "{\"skills\":[{\"name\":\"brouillon\",\"description\":\"Proposition\",\"tags\":[],\"source\":\"learned\",\"domain\":\"\",\"path\":\"<R>/global/learned/brouillon.md\",\"body_preview\":\"\u00c0 relire\",\"body_length\":8,\"is_folder\":false,\"skill_dir\":null,\"files\":[],\"license\":\"\",\"compatibility\":\"\",\"metadata\":{},\"allowed_tools\":\"\",\"id\":\"brouillon\",\"parent_id\":null,\"depth\":0,\"origin\":\"\"},{\"name\":\"conflit\",\"description\":\"\",\"tags\":[],\"source\":\"learned\",\"domain\":\"\",\"path\":\"<R>/global/learned/conflit.md\",\"body_preview\":\"Learned en conflit\",\"body_length\":18,\"is_folder\":false,\"skill_dir\":null,\"files\":[],\"license\":\"\",\"compatibility\":\"\",\"metadata\":{},\"allowed_tools\":\"\",\"id\":\"conflit\",\"parent_id\":null,\"depth\":0,\"origin\":\"\"},{\"name\":\"idee\",\"description\":\"Id\u00e9e en dossier\",\"tags\":[],\"source\":\"learned\",\"domain\":\"\",\"path\":\"<R>/global/learned/idee/SKILL.md\",\"body_preview\":\"Id\u00e9e\",\"body_length\":4,\"is_folder\":true,\"skill_dir\":\"<R>/global/learned/idee\",\"files\":[],\"license\":\"\",\"compatibility\":\"\",\"metadata\":{},\"allowed_tools\":\"\",\"id\":\"idee\",\"parent_id\":null,\"depth\":0,\"origin\":\"\"}],\"count\":3}"
     },
     {
       "statut": 200,
       "miroir_bob": [],
-      "corps": "{\"skills\":[{\"name\":\"perso\",\"description\":\"Le mien\",\"tags\":[],\"source\":\"user\",\"domain\":\"\",\"path\":\"<R>/user_skills/bob/perso/SKILL.md\",\"body_preview\":\"Corps perso\",\"body_length\":11,\"is_folder\":true,\"skill_dir\":\"<R>/user_skills/bob/perso\",\"files\":[\"notes.txt\"],\"license\":\"\",\"compatibility\":\"\",\"metadata\":{},\"allowed_tools\":\"\",\"id\":\"perso\",\"parent_id\":null,\"depth\":0}],\"count\":1}"
+      "corps": "{\"skills\":[{\"name\":\"perso\",\"description\":\"Le mien\",\"tags\":[],\"source\":\"user\",\"domain\":\"\",\"path\":\"<R>/user_skills/bob/perso/SKILL.md\",\"body_preview\":\"Corps perso\",\"body_length\":11,\"is_folder\":true,\"skill_dir\":\"<R>/user_skills/bob/perso\",\"files\":[\"notes.txt\"],\"license\":\"\",\"compatibility\":\"\",\"metadata\":{},\"allowed_tools\":\"\",\"id\":\"perso\",\"parent_id\":null,\"depth\":0,\"origin\":\"\"}],\"count\":1}"
     },
     {
       "statut": 400,
@@ -730,12 +726,12 @@
     {
       "statut": 200,
       "miroir_bob": [],
-      "corps": "{\"skills\":[{\"name\":\"brouillon\",\"description\":\"Proposition\",\"tags\":[],\"source\":\"learned\",\"domain\":\"\",\"path\":\"<R>/global/learned/brouillon.md\",\"body_preview\":\"\u00c0 relire\",\"body_length\":8,\"is_folder\":false,\"skill_dir\":null,\"files\":[],\"license\":\"\",\"compatibility\":\"\",\"metadata\":{},\"allowed_tools\":\"\",\"id\":\"brouillon\",\"parent_id\":null,\"depth\":0},{\"name\":\"conflit\",\"description\":\"\",\"tags\":[],\"source\":\"learned\",\"domain\":\"\",\"path\":\"<R>/global/learned/conflit.md\",\"body_preview\":\"Learned en conflit\",\"body_length\":18,\"is_folder\":false,\"skill_dir\":null,\"files\":[],\"license\":\"\",\"compatibility\":\"\",\"metadata\":{},\"allowed_tools\":\"\",\"id\":\"conflit\",\"parent_id\":null,\"depth\":0},{\"name\":\"deploy\",\"description\":\"D\u00e9ployer l'application\",\"tags\":[\"ci\",\"deploy\"],\"source\":\"global\",\"domain\":\"\",\"path\":\"<R>/global/deploy.md\",\"body_preview\":\"1. Builder\\n2. Livrer\",\"body_length\":20,\"is_folder\":false,\"skill_dir\":null,\"files\":[],\"license\":\"\",\"compatibility\":\"\",\"metadata\":{},\"allowed_tools\":\"\",\"id\":\"deploy\",\"parent_id\":null,\"depth\":0},{\"name\":\"idee\",\"description\":\"Id\u00e9e en dossier\",\"tags\":[],\"source\":\"learned\",\"domain\":\"\",\"path\":\"<R>/global/learned/idee/SKILL.md\",\"body_preview\":\"Id\u00e9e\",\"body_length\":4,\"is_folder\":true,\"skill_dir\":\"<R>/global/learned/idee\",\"files\":[],\"license\":\"\",\"compatibility\":\"\",\"metadata\":{},\"allowed_tools\":\"\",\"id\":\"idee\",\"parent_id\":null,\"depth\":0},{\"name\":\"perso\",\"description\":\"Le mien\",\"tags\":[],\"source\":\"user\",\"domain\":\"\",\"path\":\"<R>/user_skills/bob/perso/SKILL.md\",\"body_preview\":\"Corps perso\",\"body_length\":11,\"is_folder\":true,\"skill_dir\":\"<R>/user_skills/bob/perso\",\"files\":[\"notes.txt\"],\"license\":\"\",\"compatibility\":\"\",\"metadata\":{},\"allowed_tools\":\"\",\"id\":\"perso\",\"parent_id\":null,\"depth\":0},{\"name\":\"pkg\",\"description\":\"Paquet\",\"tags\":[],\"source\":\"global\",\"domain\":\"\",\"path\":\"<R>/global/pkg/SKILL.md\",\"body_preview\":\"Racine\",\"body_length\":6,\"is_folder\":true,\"skill_dir\":\"<R>/global/pkg\",\"files\":[],\"license\":\"\",\"compatibility\":\"\",\"metadata\":{},\"allowed_tools\":\"\",\"id\":\"pkg\",\"parent_id\":null,\"depth\":0},{\"name\":\"backup\",\"description\":\"Sauvegarder les bases\",\"tags\":[\"db\",\"backup\"],\"source\":\"global\",\"domain\":\"ops\",\"path\":\"<R>/global/ops/backup/SKILL.md\",\"body_preview\":\"Lancer scripts/run.sh\",\"body_length\":21,\"is_folder\":true,\"skill_dir\":\"<R>/global/ops/backup\",\"files\":[\"lien\",\"scripts/run.sh\"],\"license\":\"MIT\",\"compatibility\":\"\",\"metadata\":{\"version\":null,\"auteur\":\"\u00e9quipe\",\"n\":2.0,\"moins\":null},\"allowed_tools\":\"\",\"id\":\"backup\",\"parent_id\":null,\"depth\":0},{\"name\":\"child\",\"description\":\"Enfant\",\"tags\":[],\"source\":\"global\",\"domain\":\"pkg\",\"path\":\"<R>/global/pkg/child/SKILL.md\",\"body_preview\":\"Enfant du paquet\",\"body_length\":16,\"is_folder\":true,\"skill_dir\":\"<R>/global/pkg/child\",\"files\":[],\"license\":\"\",\"compatibility\":\"\",\"metadata\":{},\"allowed_tools\":\"\",\"id\":\"pkg/child\",\"parent_id\":\"pkg\",\"depth\":1}],\"count\":8}"
+      "corps": "{\"skills\":[{\"name\":\"brouillon\",\"description\":\"Proposition\",\"tags\":[],\"source\":\"learned\",\"domain\":\"\",\"path\":\"<R>/global/learned/brouillon.md\",\"body_preview\":\"\u00c0 relire\",\"body_length\":8,\"is_folder\":false,\"skill_dir\":null,\"files\":[],\"license\":\"\",\"compatibility\":\"\",\"metadata\":{},\"allowed_tools\":\"\",\"id\":\"brouillon\",\"parent_id\":null,\"depth\":0,\"origin\":\"\"},{\"name\":\"conflit\",\"description\":\"\",\"tags\":[],\"source\":\"learned\",\"domain\":\"\",\"path\":\"<R>/global/learned/conflit.md\",\"body_preview\":\"Learned en conflit\",\"body_length\":18,\"is_folder\":false,\"skill_dir\":null,\"files\":[],\"license\":\"\",\"compatibility\":\"\",\"metadata\":{},\"allowed_tools\":\"\",\"id\":\"conflit\",\"parent_id\":null,\"depth\":0,\"origin\":\"\"},{\"name\":\"deploy\",\"description\":\"D\u00e9ployer l'application\",\"tags\":[\"ci\",\"deploy\"],\"source\":\"global\",\"domain\":\"\",\"path\":\"<R>/global/deploy.md\",\"body_preview\":\"1. Builder\\n2. Livrer\",\"body_length\":20,\"is_folder\":false,\"skill_dir\":null,\"files\":[],\"license\":\"\",\"compatibility\":\"\",\"metadata\":{},\"allowed_tools\":\"\",\"id\":\"deploy\",\"parent_id\":null,\"depth\":0,\"origin\":\"instance\"},{\"name\":\"idee\",\"description\":\"Id\u00e9e en dossier\",\"tags\":[],\"source\":\"learned\",\"domain\":\"\",\"path\":\"<R>/global/learned/idee/SKILL.md\",\"body_preview\":\"Id\u00e9e\",\"body_length\":4,\"is_folder\":true,\"skill_dir\":\"<R>/global/learned/idee\",\"files\":[],\"license\":\"\",\"compatibility\":\"\",\"metadata\":{},\"allowed_tools\":\"\",\"id\":\"idee\",\"parent_id\":null,\"depth\":0,\"origin\":\"\"},{\"name\":\"perso\",\"description\":\"Le mien\",\"tags\":[],\"source\":\"user\",\"domain\":\"\",\"path\":\"<R>/user_skills/bob/perso/SKILL.md\",\"body_preview\":\"Corps perso\",\"body_length\":11,\"is_folder\":true,\"skill_dir\":\"<R>/user_skills/bob/perso\",\"files\":[\"notes.txt\"],\"license\":\"\",\"compatibility\":\"\",\"metadata\":{},\"allowed_tools\":\"\",\"id\":\"perso\",\"parent_id\":null,\"depth\":0,\"origin\":\"\"},{\"name\":\"pkg\",\"description\":\"Paquet\",\"tags\":[],\"source\":\"global\",\"domain\":\"\",\"path\":\"<R>/global/pkg/SKILL.md\",\"body_preview\":\"Racine\",\"body_length\":6,\"is_folder\":true,\"skill_dir\":\"<R>/global/pkg\",\"files\":[],\"license\":\"\",\"compatibility\":\"\",\"metadata\":{},\"allowed_tools\":\"\",\"id\":\"pkg\",\"parent_id\":null,\"depth\":0,\"origin\":\"instance\"},{\"name\":\"backup\",\"description\":\"Sauvegarder les bases\",\"tags\":[\"db\",\"backup\"],\"source\":\"global\",\"domain\":\"ops\",\"path\":\"<R>/global/ops/backup/SKILL.md\",\"body_preview\":\"Lancer scripts/run.sh\",\"body_length\":21,\"is_folder\":true,\"skill_dir\":\"<R>/global/ops/backup\",\"files\":[\"lien\",\"scripts/run.sh\"],\"license\":\"MIT\",\"compatibility\":\"\",\"metadata\":{\"version\":\"1e999\",\"auteur\":\"\u00e9quipe\",\"n\":2.0,\"moins\":\"-1e999\"},\"allowed_tools\":\"\",\"id\":\"backup\",\"parent_id\":null,\"depth\":0,\"origin\":\"instance\"},{\"name\":\"child\",\"description\":\"Enfant\",\"tags\":[],\"source\":\"global\",\"domain\":\"pkg\",\"path\":\"<R>/global/pkg/child/SKILL.md\",\"body_preview\":\"Enfant du paquet\",\"body_length\":16,\"is_folder\":true,\"skill_dir\":\"<R>/global/pkg/child\",\"files\":[],\"license\":\"\",\"compatibility\":\"\",\"metadata\":{},\"allowed_tools\":\"\",\"id\":\"pkg/child\",\"parent_id\":\"pkg\",\"depth\":1,\"origin\":\"instance\"}],\"count\":8}"
     },
     {
       "statut": 200,
       "miroir_bob": [],
-      "corps": "{\"name\":\"backup\",\"description\":\"Sauvegarder les bases\",\"tags\":[\"db\",\"backup\"],\"source\":\"global\",\"domain\":\"ops\",\"path\":\"<R>/global/ops/backup/SKILL.md\",\"body_preview\":\"Lancer scripts/run.sh\",\"body_length\":21,\"is_folder\":true,\"skill_dir\":\"<R>/global/ops/backup\",\"files\":[\"lien\",\"scripts/run.sh\"],\"license\":\"MIT\",\"compatibility\":\"\",\"metadata\":{\"version\":null,\"auteur\":\"\u00e9quipe\",\"n\":2.0,\"moins\":null},\"allowed_tools\":\"\",\"id\":\"backup\",\"parent_id\":null,\"depth\":0,\"body\":\"Lancer scripts/run.sh\"}"
+      "corps": "{\"name\":\"backup\",\"description\":\"Sauvegarder les bases\",\"tags\":[\"db\",\"backup\"],\"source\":\"global\",\"domain\":\"ops\",\"path\":\"<R>/global/ops/backup/SKILL.md\",\"body_preview\":\"Lancer scripts/run.sh\",\"body_length\":21,\"is_folder\":true,\"skill_dir\":\"<R>/global/ops/backup\",\"files\":[\"lien\",\"scripts/run.sh\"],\"license\":\"MIT\",\"compatibility\":\"\",\"metadata\":{\"version\":\"1e999\",\"auteur\":\"\u00e9quipe\",\"n\":2.0,\"moins\":\"-1e999\"},\"allowed_tools\":\"\",\"id\":\"backup\",\"parent_id\":null,\"depth\":0,\"origin\":\"instance\",\"body\":\"Lancer scripts/run.sh\"}"
     },
     {
       "statut": 404,
@@ -745,12 +741,12 @@
     {
       "statut": 200,
       "miroir_bob": [],
-      "corps": "{\"name\":\"child\",\"description\":\"Enfant\",\"tags\":[],\"source\":\"global\",\"domain\":\"pkg\",\"path\":\"<R>/global/pkg/child/SKILL.md\",\"body_preview\":\"Enfant du paquet\",\"body_length\":16,\"is_folder\":true,\"skill_dir\":\"<R>/global/pkg/child\",\"files\":[],\"license\":\"\",\"compatibility\":\"\",\"metadata\":{},\"allowed_tools\":\"\",\"id\":\"pkg/child\",\"parent_id\":\"pkg\",\"depth\":1,\"body\":\"Enfant du paquet\"}"
+      "corps": "{\"name\":\"child\",\"description\":\"Enfant\",\"tags\":[],\"source\":\"global\",\"domain\":\"pkg\",\"path\":\"<R>/global/pkg/child/SKILL.md\",\"body_preview\":\"Enfant du paquet\",\"body_length\":16,\"is_folder\":true,\"skill_dir\":\"<R>/global/pkg/child\",\"files\":[],\"license\":\"\",\"compatibility\":\"\",\"metadata\":{},\"allowed_tools\":\"\",\"id\":\"pkg/child\",\"parent_id\":\"pkg\",\"depth\":1,\"origin\":\"instance\",\"body\":\"Enfant du paquet\"}"
     },
     {
       "statut": 200,
       "miroir_bob": [],
-      "corps": "{\"name\":\"deploy\",\"description\":\"D\u00e9ployer l'application\",\"tags\":[\"ci\",\"deploy\"],\"source\":\"global\",\"domain\":\"\",\"path\":\"<R>/global/deploy.md\",\"body_preview\":\"1. Builder\\n2. Livrer\",\"body_length\":20,\"is_folder\":false,\"skill_dir\":null,\"files\":[],\"license\":\"\",\"compatibility\":\"\",\"metadata\":{},\"allowed_tools\":\"\",\"id\":\"deploy\",\"parent_id\":null,\"depth\":0,\"body\":\"1. Builder\\n2. Livrer\"}"
+      "corps": "{\"name\":\"deploy\",\"description\":\"D\u00e9ployer l'application\",\"tags\":[\"ci\",\"deploy\"],\"source\":\"global\",\"domain\":\"\",\"path\":\"<R>/global/deploy.md\",\"body_preview\":\"1. Builder\\n2. Livrer\",\"body_length\":20,\"is_folder\":false,\"skill_dir\":null,\"files\":[],\"license\":\"\",\"compatibility\":\"\",\"metadata\":{},\"allowed_tools\":\"\",\"id\":\"deploy\",\"parent_id\":null,\"depth\":0,\"origin\":\"instance\",\"body\":\"1. Builder\\n2. Livrer\"}"
     },
     {
       "statut": 400,
@@ -760,7 +756,7 @@
     {
       "statut": 200,
       "miroir_bob": [],
-      "corps": "{\"name\":\"conflit\",\"description\":\"\",\"tags\":[],\"source\":\"learned\",\"domain\":\"\",\"path\":\"<R>/global/learned/conflit.md\",\"body_preview\":\"Learned en conflit\",\"body_length\":18,\"is_folder\":false,\"skill_dir\":null,\"files\":[],\"license\":\"\",\"compatibility\":\"\",\"metadata\":{},\"allowed_tools\":\"\",\"id\":\"conflit\",\"parent_id\":null,\"depth\":0,\"body\":\"Learned en conflit\"}"
+      "corps": "{\"name\":\"conflit\",\"description\":\"\",\"tags\":[],\"source\":\"learned\",\"domain\":\"\",\"path\":\"<R>/global/learned/conflit.md\",\"body_preview\":\"Learned en conflit\",\"body_length\":18,\"is_folder\":false,\"skill_dir\":null,\"files\":[],\"license\":\"\",\"compatibility\":\"\",\"metadata\":{},\"allowed_tools\":\"\",\"id\":\"conflit\",\"parent_id\":null,\"depth\":0,\"origin\":\"\",\"body\":\"Learned en conflit\"}"
     },
     {
       "statut": 200,
@@ -830,7 +826,7 @@
     {
       "statut": 422,
       "miroir_bob": [],
-      "corps": "{\"detail\":[{\"type\":\"missing\",\"loc\":[\"query\",\"id\"],\"msg\":\"Field required\",\"input\":null}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"query\",\"id\"],\"msg\":\"champ requis\",\"input\":null}]}"
     },
     {
       "statut": 404,
@@ -947,7 +943,7 @@
       "corps": "{\"detail\":\"champ 'name' requis\"}"
     },
     {
-      "statut": 400,
+      "statut": 422,
       "miroir_bob": [
         [
           "mon-skill",
@@ -970,7 +966,7 @@
           "444e0fffbd825e96"
         ]
       ],
-      "corps": "{\"detail\":\"body JSON attendu\"}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"type invalide (objet attendu)\",\"input\":null}]}"
     },
     {
       "statut": 400,
@@ -996,7 +992,7 @@
           "444e0fffbd825e96"
         ]
       ],
-      "corps": "{\"detail\":\"champ 'name' requis\"}"
+      "corps": "{\"detail\":\"Corps JSON invalide.\"}"
     },
     {
       "statut": 403,
@@ -1025,7 +1021,7 @@
       "corps": "{\"detail\":\"Admin required\"}"
     },
     {
-      "statut": 500,
+      "statut": 422,
       "miroir_bob": [
         [
           "mon-skill",
@@ -1048,7 +1044,7 @@
           "444e0fffbd825e96"
         ]
       ],
-      "corps": "Internal Server Error"
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"scope\"],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}"
     },
     {
       "statut": 200,
@@ -3008,7 +3004,7 @@
           "f8039396d3ebcc4b"
         ]
       ],
-      "corps": "{\"detail\":[{\"type\":\"missing\",\"loc\":[\"body\",\"file\"],\"msg\":\"Field required\",\"input\":null}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"file\"],\"msg\":\"champ requis\",\"input\":null}]}"
     },
     {
       "statut": 422,
@@ -3086,7 +3082,7 @@
           "f8039396d3ebcc4b"
         ]
       ],
-      "corps": "{\"detail\":[{\"type\":\"value_error\",\"loc\":[\"body\",\"file\"],\"msg\":\"Value error, Expected UploadFile, received: <class 'str'>\",\"input\":\"texte\",\"ctx\":{\"error\":{}}}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"file\"],\"msg\":\"type invalide (objet attendu)\",\"input\":null}]}"
     },
     {
       "statut": 400,
@@ -3320,7 +3316,7 @@
           "f8039396d3ebcc4b"
         ]
       ],
-      "corps": "{\"detail\":[{\"type\":\"bool_parsing\",\"loc\":[\"query\",\"overwrite\"],\"msg\":\"Input should be a valid boolean, unable to interpret input\",\"input\":\"abc\"},{\"type\":\"missing\",\"loc\":[\"body\",\"file\"],\"msg\":\"Field required\",\"input\":null}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"query\",\"overwrite\"],\"msg\":\"type invalide (bool\u00e9en attendu)\",\"input\":null}]}"
     },
     {
       "statut": 400,
@@ -3946,7 +3942,7 @@
           "f8039396d3ebcc4b"
         ]
       ],
-      "corps": "{\"detail\":[{\"type\":\"missing\",\"loc\":[\"body\",\"files\"],\"msg\":\"Field required\",\"input\":null}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"files\"],\"msg\":\"champ requis\",\"input\":null}]}"
     },
     {
       "statut": 422,
@@ -4040,7 +4036,7 @@
           "f8039396d3ebcc4b"
         ]
       ],
-      "corps": "{\"detail\":[{\"type\":\"bool_parsing\",\"loc\":[\"query\",\"overwrite\"],\"msg\":\"Input should be a valid boolean, unable to interpret input\",\"input\":\"abc\"},{\"type\":\"value_error\",\"loc\":[\"body\",\"files\",0],\"msg\":\"Value error, Expected UploadFile, received: <class 'str'>\",\"input\":\"pas un fichier\",\"ctx\":{\"error\":{}}},{\"type\":\"string_type\",\"loc\":[\"body\",\"paths\",0],\"msg\":\"Input should be a valid string\",\"input\":{\"filename\":\"p.txt\",\"file\":{\"_file\":{},\"_max_size\":1048576,\"_rolled\":false,\"_TemporaryFileArgs\":{\"mode\":\"w+b\",\"buffering\":-1,\"suffix\":null,\"prefix\":null,\"encoding\":null,\"newline\":null,\"dir\":null,\"errors\":null}},\"size\":1,\"headers\":{\"content-disposition\":\"form-data; name=\\\"paths\\\"; filename=\\\"p.txt\\\"\",\"content-type\":\"application/octet-stream\"},\"_max_mem_size\":1048576}}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"query\",\"overwrite\"],\"msg\":\"type invalide (bool\u00e9en attendu)\",\"input\":null}]}"
     },
     {
       "statut": 422,
@@ -4134,7 +4130,7 @@
           "f8039396d3ebcc4b"
         ]
       ],
-      "corps": "{\"detail\":[{\"type\":\"bool_parsing\",\"loc\":[\"query\",\"overwrite\"],\"msg\":\"Input should be a valid boolean, unable to interpret input\",\"input\":\"abc\"},{\"type\":\"value_error\",\"loc\":[\"body\",\"files\",0],\"msg\":\"Value error, Expected UploadFile, received: <class 'str'>\",\"input\":\"pas un fichier\",\"ctx\":{\"error\":{}}}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"query\",\"overwrite\"],\"msg\":\"type invalide (bool\u00e9en attendu)\",\"input\":null}]}"
     },
     {
       "statut": 400,
@@ -5070,7 +5066,7 @@
           "0f375f6000526b66"
         ]
       ],
-      "corps": "{\"skills\":[{\"name\":\"dossier\",\"description\":\"Import\u00e9 en dossier\",\"tags\":[],\"source\":\"user\",\"domain\":\"\",\"path\":\"<R>/user_skills/bob/dossier/SKILL.md\",\"body_preview\":\"Corps du dossier\",\"body_length\":16,\"is_folder\":true,\"skill_dir\":\"<R>/user_skills/bob/dossier\",\"files\":[\"scripts/a.sh\"],\"license\":\"\",\"compatibility\":\"\",\"metadata\":{},\"allowed_tools\":\"\",\"id\":\"dossier\",\"parent_id\":null,\"depth\":0},{\"name\":\"en-vrac\",\"description\":\"\",\"tags\":[],\"source\":\"user\",\"domain\":\"\",\"path\":\"<R>/user_skills/bob/en-vrac/SKILL.md\",\"body_preview\":\"Corps en vrac\",\"body_length\":13,\"is_folder\":true,\"skill_dir\":\"<R>/user_skills/bob/en-vrac\",\"files\":[\"aide.txt\"],\"license\":\"\",\"compatibility\":\"\",\"metadata\":{},\"allowed_tools\":\"\",\"id\":\"en-vrac\",\"parent_id\":null,\"depth\":0},{\"name\":\"inexistant\",\"description\":\"\",\"tags\":[],\"source\":\"user\",\"domain\":\"\",\"path\":\"<R>/user_skills/bob/inexistant/SKILL.md\",\"body_preview\":\"nouveau\",\"body_length\":7,\"is_folder\":true,\"skill_dir\":\"<R>/user_skills/bob/inexistant\",\"files\":[],\"license\":\"\",\"compatibility\":\"\",\"metadata\":{},\"allowed_tools\":\"\",\"id\":\"inexistant\",\"parent_id\":null,\"depth\":0},{\"name\":\"nom-fichier\",\"description\":\"d\",\"tags\":[],\"source\":\"user\",\"domain\":\"\",\"path\":\"<R>/user_skills/bob/nom-fichier/SKILL.md\",\"body_preview\":\"corps\",\"body_length\":5,\"is_folder\":true,\"skill_dir\":\"<R>/user_skills/bob/nom-fichier\",\"files\":[],\"license\":\"\",\"compatibility\":\"\",\"metadata\":{},\"allowed_tools\":\"\",\"id\":\"nom-fichier\",\"parent_id\":null,\"depth\":0},{\"name\":\"perso\",\"description\":\"\",\"tags\":[],\"source\":\"user\",\"domain\":\"\",\"path\":\"<R>/user_skills/bob/perso/SKILL.md\",\"body_preview\":\"maj\",\"body_length\":3,\"is_folder\":true,\"skill_dir\":\"<R>/user_skills/bob/perso\",\"files\":[\"notes.txt\"],\"license\":\"\",\"compatibility\":\"\",\"metadata\":{},\"allowed_tools\":\"\",\"id\":\"perso\",\"parent_id\":null,\"depth\":0},{\"name\":\"rapport\",\"description\":\"Rapport hebdo\",\"tags\":[],\"source\":\"user\",\"domain\":\"\",\"path\":\"<R>/user_skills/bob/rapport/SKILL.md\",\"body_preview\":\"Compiler\",\"body_length\":8,\"is_folder\":true,\"skill_dir\":\"<R>/user_skills/bob/rapport\",\"files\":[\"modele.md\"],\"license\":\"\",\"compatibility\":\"\",\"metadata\":{},\"allowed_tools\":\"\",\"id\":\"rapport\",\"parent_id\":null,\"depth\":0},{\"name\":\"tags\",\"description\":\"\",\"tags\":[\"1\",\"2.5\",\"True\",\"None\",\"{'a': 1}\",\"t\"],\"source\":\"user\",\"domain\":\"\",\"path\":\"<R>/user_skills/bob/tags/SKILL.md\",\"body_preview\":\"b\",\"body_length\":1,\"is_folder\":true,\"skill_dir\":\"<R>/user_skills/bob/tags\",\"files\":[],\"license\":\"\",\"compatibility\":\"\",\"metadata\":{},\"allowed_tools\":\"\",\"id\":\"tags\",\"parent_id\":null,\"depth\":0},{\"name\":\"vrac-dossier\",\"description\":\"\",\"tags\":[],\"source\":\"user\",\"domain\":\"\",\"path\":\"<R>/user_skills/bob/vrac-dossier/SKILL.md\",\"body_preview\":\"Corps\",\"body_length\":5,\"is_folder\":true,\"skill_dir\":\"<R>/user_skills/bob/vrac-dossier\",\"files\":[],\"license\":\"\",\"compatibility\":\"\",\"metadata\":{},\"allowed_tools\":\"\",\"id\":\"vrac-dossier\",\"parent_id\":null,\"depth\":0},{\"name\":\"importe\",\"description\":\"\",\"tags\":[\"x\",\"y\"],\"source\":\"user\",\"domain\":\"ops\",\"path\":\"<R>/user_skills/bob/ops/importe/SKILL.md\",\"body_preview\":\"Corps import\u00e9\",\"body_length\":13,\"is_folder\":true,\"skill_dir\":\"<R>/user_skills/bob/ops/importe\",\"files\":[],\"license\":\"\",\"compatibility\":\"\",\"metadata\":{},\"allowed_tools\":\"\",\"id\":\"importe\",\"parent_id\":null,\"depth\":0}],\"count\":9}"
+      "corps": "{\"skills\":[{\"name\":\"dossier\",\"description\":\"Import\u00e9 en dossier\",\"tags\":[],\"source\":\"user\",\"domain\":\"\",\"path\":\"<R>/user_skills/bob/dossier/SKILL.md\",\"body_preview\":\"Corps du dossier\",\"body_length\":16,\"is_folder\":true,\"skill_dir\":\"<R>/user_skills/bob/dossier\",\"files\":[\"scripts/a.sh\"],\"license\":\"\",\"compatibility\":\"\",\"metadata\":{},\"allowed_tools\":\"\",\"id\":\"dossier\",\"parent_id\":null,\"depth\":0,\"origin\":\"\"},{\"name\":\"en-vrac\",\"description\":\"\",\"tags\":[],\"source\":\"user\",\"domain\":\"\",\"path\":\"<R>/user_skills/bob/en-vrac/SKILL.md\",\"body_preview\":\"Corps en vrac\",\"body_length\":13,\"is_folder\":true,\"skill_dir\":\"<R>/user_skills/bob/en-vrac\",\"files\":[\"aide.txt\"],\"license\":\"\",\"compatibility\":\"\",\"metadata\":{},\"allowed_tools\":\"\",\"id\":\"en-vrac\",\"parent_id\":null,\"depth\":0,\"origin\":\"\"},{\"name\":\"inexistant\",\"description\":\"\",\"tags\":[],\"source\":\"user\",\"domain\":\"\",\"path\":\"<R>/user_skills/bob/inexistant/SKILL.md\",\"body_preview\":\"nouveau\",\"body_length\":7,\"is_folder\":true,\"skill_dir\":\"<R>/user_skills/bob/inexistant\",\"files\":[],\"license\":\"\",\"compatibility\":\"\",\"metadata\":{},\"allowed_tools\":\"\",\"id\":\"inexistant\",\"parent_id\":null,\"depth\":0,\"origin\":\"\"},{\"name\":\"nom-fichier\",\"description\":\"d\",\"tags\":[],\"source\":\"user\",\"domain\":\"\",\"path\":\"<R>/user_skills/bob/nom-fichier/SKILL.md\",\"body_preview\":\"corps\",\"body_length\":5,\"is_folder\":true,\"skill_dir\":\"<R>/user_skills/bob/nom-fichier\",\"files\":[],\"license\":\"\",\"compatibility\":\"\",\"metadata\":{},\"allowed_tools\":\"\",\"id\":\"nom-fichier\",\"parent_id\":null,\"depth\":0,\"origin\":\"\"},{\"name\":\"perso\",\"description\":\"\",\"tags\":[],\"source\":\"user\",\"domain\":\"\",\"path\":\"<R>/user_skills/bob/perso/SKILL.md\",\"body_preview\":\"maj\",\"body_length\":3,\"is_folder\":true,\"skill_dir\":\"<R>/user_skills/bob/perso\",\"files\":[\"notes.txt\"],\"license\":\"\",\"compatibility\":\"\",\"metadata\":{},\"allowed_tools\":\"\",\"id\":\"perso\",\"parent_id\":null,\"depth\":0,\"origin\":\"\"},{\"name\":\"rapport\",\"description\":\"Rapport hebdo\",\"tags\":[],\"source\":\"user\",\"domain\":\"\",\"path\":\"<R>/user_skills/bob/rapport/SKILL.md\",\"body_preview\":\"Compiler\",\"body_length\":8,\"is_folder\":true,\"skill_dir\":\"<R>/user_skills/bob/rapport\",\"files\":[\"modele.md\"],\"license\":\"\",\"compatibility\":\"\",\"metadata\":{},\"allowed_tools\":\"\",\"id\":\"rapport\",\"parent_id\":null,\"depth\":0,\"origin\":\"\"},{\"name\":\"tags\",\"description\":\"\",\"tags\":[\"1\",\"2.5\",\"True\",\"None\",\"{'a': 1}\",\"t\"],\"source\":\"user\",\"domain\":\"\",\"path\":\"<R>/user_skills/bob/tags/SKILL.md\",\"body_preview\":\"b\",\"body_length\":1,\"is_folder\":true,\"skill_dir\":\"<R>/user_skills/bob/tags\",\"files\":[],\"license\":\"\",\"compatibility\":\"\",\"metadata\":{},\"allowed_tools\":\"\",\"id\":\"tags\",\"parent_id\":null,\"depth\":0,\"origin\":\"\"},{\"name\":\"vrac-dossier\",\"description\":\"\",\"tags\":[],\"source\":\"user\",\"domain\":\"\",\"path\":\"<R>/user_skills/bob/vrac-dossier/SKILL.md\",\"body_preview\":\"Corps\",\"body_length\":5,\"is_folder\":true,\"skill_dir\":\"<R>/user_skills/bob/vrac-dossier\",\"files\":[],\"license\":\"\",\"compatibility\":\"\",\"metadata\":{},\"allowed_tools\":\"\",\"id\":\"vrac-dossier\",\"parent_id\":null,\"depth\":0,\"origin\":\"\"},{\"name\":\"importe\",\"description\":\"\",\"tags\":[\"x\",\"y\"],\"source\":\"user\",\"domain\":\"ops\",\"path\":\"<R>/user_skills/bob/ops/importe/SKILL.md\",\"body_preview\":\"Corps import\u00e9\",\"body_length\":13,\"is_folder\":true,\"skill_dir\":\"<R>/user_skills/bob/ops/importe\",\"files\":[],\"license\":\"\",\"compatibility\":\"\",\"metadata\":{},\"allowed_tools\":\"\",\"id\":\"importe\",\"parent_id\":null,\"depth\":0,\"origin\":\"\"}],\"count\":9}"
     },
     {
       "statut": 200,

@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/skills/bibliotheque.test.ts — bibliothèque de skills rejouée sur les vecteurs Python (migration-kit/vecteurs/skills_bibliotheque.py). */
-import { createHash } from "node:crypto";
+/** apps/core/test/skills/bibliotheque.test.ts — skills library replayed on the recording. */
 import { readdirSync, readFileSync } from "node:fs";
-import { chmod, mkdir, mkdtemp, readFile, rm, stat, symlink, utimes, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, rm, stat, symlink, utimes, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -19,15 +18,7 @@ vi.mock("node:fs/promises", async (importOriginal) => {
   return { ...reel, default: { ...reel, rename }, rename };
 });
 
-import {
-  ArchiveZip,
-  ecrireZip,
-  ErreurPython,
-  FlottantPy,
-  pyJsonDumps,
-  pyJsonLoads,
-  sansAccentsPy,
-} from "@elpis/common";
+import { ArchiveZip, ecrireZip } from "@elpis/common";
 import type { EntreeZipEcrite } from "@elpis/common";
 
 import {
@@ -84,7 +75,7 @@ interface Vecteurs {
   recherches: Record<string, unknown>[];
   matching: { requete: string; top_n: number; min_score: number; ids: string[] }[];
   slugs: { texte: string; slug: string }[];
-  jetons: { texte: string; jetons: string[]; sans_accents: string }[];
+  jetons: { texte: string; jetons: string[] }[];
   une_ligne: { entree: unknown; sortie: string }[];
   tags: { entree: unknown; parse: string[]; assainis: string[] }[];
   preparer: ({ entree: unknown[] } & Issue)[];
@@ -94,15 +85,13 @@ interface Vecteurs {
   scenarios: { ops: unknown[][]; etapes: Etape[] }[];
   zips: ({ nom: string; zip: string; options: Record<string, boolean>; arbre: string[][] } & Issue)[];
   exports: { id: string; entrees: Record<string, unknown>[] }[];
-  empreinte_sans_accents: string;
   constantes: Record<string, unknown>;
 }
 
-const V = pyJsonLoads(
+const V = JSON.parse(
   readFileSync(new URL("../vecteurs/skills-bibliotheque.json", import.meta.url), "utf-8"),
 ) as Vecteurs;
-const json = (x: unknown): string => pyJsonDumps(x);
-const nombre = (v: unknown): number => (v instanceof FlottantPy ? v.valeur : Number(v));
+const json = (x: unknown): string => JSON.stringify(x);
 const dossiers: string[] = [];
 let remettreEnv: () => void = () => undefined;
 
@@ -112,7 +101,7 @@ async function nouvelleRacine(): Promise<string> {
   return d;
 }
 
-/** Racine globale et verrou hors de l'arbre, comme `_Env` du générateur. */
+/** Racine globale et verrou hors de l'arbre, . */
 function environnement(racine: string): void {
   remettreEnv();
   remettreEnv = poserEnv({
@@ -132,21 +121,11 @@ afterAll(async () => {
   await Promise.all(dossiers.map((d) => rm(d, { recursive: true, force: true })));
 });
 
-/** Valeur de frontmatter des vecteurs (`$dict` en Map, `$float` en flottant du parseur). */
-function decoderFm(v: unknown): unknown {
-  if (Array.isArray(v)) return v.map(decoderFm);
-  if (v instanceof FlottantPy) return new FlottantPy(v.valeur);
-  if (typeof v === "object" && v !== null) {
-    const o = v as Record<string, unknown>;
-    if ("$dict" in o) return new Map((o["$dict"] as [string, unknown][]).map(([k, x]) => [k, decoderFm(x)]));
-    if ("$float" in o) return new FlottantPy(Number(o["$float"]));
-  }
+/** A recorded frontmatter value (objects are mappings, decimals are numbers) as the mappings the code reads. */
+function enMap(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(enMap);
+  if (typeof v === "object" && v !== null) return new Map(Object.entries(v).map(([k, x]) => [k, enMap(x)]));
   return v;
-}
-
-function nomErreur(e: unknown): string {
-  if (e instanceof ErreurPython) return e.type;
-  return e instanceof Error ? e.name : String(e);
 }
 
 async function issue(f: () => Promise<unknown>, racine: string | null): Promise<Issue> {
@@ -156,7 +135,7 @@ async function issue(f: () => Promise<unknown>, racine: string | null): Promise<
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
     return {
-      erreur: nomErreur(e),
+      erreur: e instanceof Error ? e.name : String(e),
       message: racine === null ? message : (relatif(message, racine) as string),
     };
   }
@@ -170,17 +149,7 @@ function resumes(specs: readonly SkillSpec[], racine: string): unknown[] {
   });
 }
 
-/** `bom.md` keeps its entry; only `body_preview` and `body_length` are left out, since the body is trimmed with `trim()`, which drops the leading U+FEFF that Python kept (a body is never a stored key). */
-const sansCorpsBom = (v: unknown): unknown =>
-  Array.isArray(v)
-    ? v.map((e: { path?: unknown }) => {
-        if (!String(e?.path ?? "").endsWith("/bom.md")) return e;
-        const { body_preview: _apercu, body_length: _longueur, ...reste } = e as Record<string, unknown>;
-        return reste;
-      })
-    : v;
-
-describe("découverte, recherche et matching (vecteurs Python)", () => {
+describe("découverte, recherche et matching (enregistrement)", () => {
   let racine = "";
 
   beforeAll(async () => {
@@ -188,7 +157,7 @@ describe("découverte, recherche et matching (vecteurs Python)", () => {
     await ecrireArbre(racine, V.arbre);
   });
 
-  it("découvre et résume les skills comme discover_skills", async () => {
+  it("découvre et résume les skills", async () => {
     environnement(racine);
     const user = sous(racine, "user_skills/alice");
     const obtenu = {
@@ -202,16 +171,8 @@ describe("découverte, recherche et matching (vecteurs Python)", () => {
       source_invalide: await issue(() => discoverSkillsBySource("autre"), racine),
       user_absent: resumes(await discoverSkills(sous(racine, "user_skills/absent")), racine),
     };
-    // The vector records Python's ValueError for an unknown source; the code raises a plain Error with the same message.
-    expect(obtenu.source_invalide).toEqual({ erreur: "Error", message: 'source invalide : "autre"' });
-    for (const [cle, attendu] of Object.entries(V.decouverte)) {
-      const lu =
-        cle === "source_invalide"
-          ? // the recording quotes the value as a Python repr
-            { erreur: "ValueError", message: "source invalide : 'autre'" }
-          : obtenu[cle as keyof typeof obtenu];
-      expect(json(sansCorpsBom(lu)), cle).toBe(json(sansCorpsBom(attendu)));
-    }
+    for (const [cle, attendu] of Object.entries(V.decouverte))
+      expect(JSON.parse(json(obtenu[cle as keyof typeof obtenu])), cle).toEqual(attendu);
   });
 
   it("retrouve les entrées par id, nom ou slug", async () => {
@@ -230,13 +191,11 @@ describe("découverte, recherche et matching (vecteurs Python)", () => {
     }
   });
 
-  it("classe les skills pertinents comme match_skills", async () => {
+  it("classe les skills pertinents", async () => {
     environnement(racine);
     const specs = await discoverSkills(sous(racine, "user_skills/alice"));
     for (const c of V.matching) {
-      const ids = matchSkills(c.requete, specs, { topN: nombre(c.top_n), minScore: nombre(c.min_score) }).map(
-        (s) => s.id,
-      );
+      const ids = matchSkills(c.requete, specs, { topN: c.top_n, minScore: c.min_score }).map((s) => s.id);
       expect(ids, json([c.requete, c.top_n, c.min_score])).toEqual(c.ids);
     }
   });
@@ -249,45 +208,17 @@ describe("slug of a skill name (a stored folder name)", () => {
   });
 });
 
-/** A value that is not text is written as its JSON; Python wrote its str (`True`, `None`, `['x', 'y']`, `{'k': 'v'}`): the text now written, by recorded text. */
-const JSON_SPELLING: ReadonlyMap<string, string> = new Map([
-  ["True", "true"],
-  ["None", "null"],
-  ["['x', 'y']", '["x","y"]'],
-  ["{'k': 'v'}", '{"k":"v"}'],
-  ["{'a': 'b'}", '{"a":"b"}'],
-  ["{'a': 1, 'b': 2.5}", '{"a":1,"b":2.5}'],
-]);
-
-/** A rewritten SKILL.md holds its inline dict as JSON: its recorded fingerprint is that of the Python spelling, which reads back as the same dict. */
-async function fingerprintInPythonSpelling(racine: string): Promise<string[][]> {
-  const arbre = await empreinteArbre(racine);
-  for (const ligne of arbre) {
-    const rel = ligne[0] ?? "";
-    if (!rel.endsWith("SKILL.md")) continue;
-    let texte = await readFile(sous(racine, rel), "utf-8");
-    for (const [py, js] of JSON_SPELLING) texte = texte.replaceAll(`: ${js}\n`, `: ${py}\n`);
-    ligne[1] = createHash("sha256").update(texte).digest("hex").slice(0, 16);
-  }
-  return arbre;
-}
-
-describe("slugs, jetons et rendus (vecteurs Python)", () => {
-  it("slugify_name, _tokenize et _strip_accents", () => {
+describe("slugs, jetons et rendus (enregistrement)", () => {
+  it("slugifyName et tokenize", () => {
     for (const c of V.slugs) expect(slugifyName(c.texte), json(c.texte)).toBe(c.slug);
-    for (const c of V.jetons) {
-      expect(tokenize(c.texte), json(c.texte)).toEqual(c.jetons);
-      expect(sansAccentsPy(c.texte), json(c.texte)).toBe(c.sans_accents);
-    }
+    for (const c of V.jetons) expect(tokenize(c.texte), json(c.texte)).toEqual(c.jetons);
   });
 
-  it("_one_line, _parse_tags, _sanitize_tags et _prepare_fields", async () => {
-    for (const c of V.une_ligne)
-      expect(uneLigne(decoderFm(c.entree)), json(c.entree)).toBe(JSON_SPELLING.get(c.sortie) ?? c.sortie);
-    const spelled = (tags: string[]): string[] => tags.map((t) => JSON_SPELLING.get(t) ?? t);
+  it("uneLigne, parseTags, assainirTags et preparerChamps", async () => {
+    for (const c of V.une_ligne) expect(uneLigne(enMap(c.entree)), json(c.entree)).toBe(c.sortie);
     for (const c of V.tags) {
-      expect(parseTags(c.entree), json(c.entree)).toEqual(spelled(c.parse));
-      expect(assainirTags(c.entree), json(c.entree)).toEqual(spelled(c.assainis));
+      expect(parseTags(c.entree), json(c.entree)).toEqual(c.parse);
+      expect(assainirTags(c.entree), json(c.entree)).toEqual(c.assainis);
     }
     for (const c of V.preparer) {
       const [n, d, b, t] = c.entree as [string, string, string, unknown];
@@ -298,26 +229,15 @@ describe("slugs, jetons et rendus (vecteurs Python)", () => {
     }
   });
 
-  it("_render_frontmatter, _render_skill_md et _slug_from_skill_md", () => {
+  it("rendreFrontmatter, rendreSkillMd et slugFromSkillMd", () => {
     for (const c of V.frontmatters)
-      expect(rendreFrontmatter(decoderFm(c.entree) as Frontmatter), json(c.entree)).toBe(
-        [...JSON_SPELLING].reduce((t, [py, js]) => t.replaceAll(`: ${py}\n`, `: ${js}\n`), c.rendu),
-      );
+      expect(rendreFrontmatter(enMap(c.entree) as Frontmatter), json(c.entree)).toBe(c.rendu);
     for (const c of V.skill_md) {
       const [slug, d, b, t, dom] = c.entree as [string, string, string, unknown, string];
       expect(rendreSkillMd(slug, d, b, t, dom), json(c.entree)).toBe(c.rendu);
     }
     for (const c of V.slug_skill_md)
       expect(slugFromSkillMd(Buffer.from(c.octets, "hex")), c.octets).toBe(c.slug);
-  });
-
-  it("NFKD sans marques combinantes sur tous les points de code (Unicode 15.1)", () => {
-    const valeurs: string[] = [];
-    for (let c = 0; c < 0x110000; c++)
-      if (c < 0xd800 || c > 0xdfff) valeurs.push(sansAccentsPy(String.fromCodePoint(c)));
-    expect(createHash("sha256").update(pyJsonDumps(valeurs), "ascii").digest("hex")).toBe(
-      V.empreinte_sans_accents,
-    );
   });
 
   it("constantes", () => {
@@ -328,11 +248,11 @@ describe("slugs, jetons et rendus (vecteurs Python)", () => {
       SKILL_FILE_MAX_BYTES,
       SCAN_CACHE_TTL_S,
       VERROU_DELAI_S,
-    ]).toEqual(Object.values(V.constantes).map(nombre));
+    ]).toEqual(Object.values(V.constantes));
   });
 });
 
-/** Opération d'un scénario du générateur, chemins relatifs à `racine`. */
+/** Operation of a scenario, paths relative to `racine`. */
 function operation(op: unknown[], racine: string): () => Promise<unknown> {
   const [nom, ...a] = op as [string, ...unknown[]];
   const chemin = (r: unknown): string | null => (r === null ? null : sous(racine, r as string));
@@ -377,7 +297,7 @@ describe("écritures (résultats et arbre après chaque opération)", () => {
       for (const etape of sc.etapes) {
         const { op, arbre, ...attendu } = etape;
         expect(json(await issue(operation(op, racine), racine)), json(op)).toBe(json(attendu));
-        expect(await fingerprintInPythonSpelling(racine), json(op)).toEqual(arbre);
+        expect(await empreinteArbre(racine), json(op)).toEqual(arbre);
         invalidateSkillsScanCache();
       }
     },
@@ -602,7 +522,7 @@ describe("import .zip en écrasement, restauration en échec", () => {
   });
 });
 
-describe("export .zip (relu comme zipfile)", () => {
+describe("export .zip (relu)", () => {
   it("en-têtes, contenus, attributs et dates (UTC) des membres", async () => {
     const remettreTz = poserEnv({ TZ: "UTC" });
     try {
@@ -646,7 +566,7 @@ describe("export .zip (relu comme zipfile)", () => {
     }
   });
 
-  it("relit les archives produites par zipfile (tous les imports des vecteurs)", () => {
+  it("relit les archives enregistrées (tous les imports)", () => {
     for (const z of V.zips) {
       let zf: ArchiveZip;
       try {

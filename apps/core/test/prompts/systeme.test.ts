@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/prompts/systeme.test.ts — message système et fragments de capacité rejoués sur les vecteurs Python (migration-kit/vecteurs/prompts_systeme.py), au caractère près. */
+/** apps/core/test/prompts/systeme.test.ts — message système et fragments de capacité replayed on the recording, character for character. */
 import { readFileSync } from "node:fs";
 import { mkdir, mkdtemp, rm, utimes, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { FlottantPy, pyJsonDumps, pyJsonLoads } from "@elpis/common";
 import { surchargerConfig } from "@elpis/config";
 import { oublierManifeste, reload as rechargerManifeste } from "@elpis/mcp";
 
@@ -42,13 +41,13 @@ interface Vecteurs {
   apercus: (Cas & { apercu: string })[];
   capacites: {
     manifeste: Record<string, string>;
-    categories: unknown;
+    categories: string[];
     bloc: string | null;
     runtime: boolean;
   }[];
   index: { uid: number | null; bloc: string | null }[];
-  attaches: { uid: number | null; ids: unknown[] | null; bloc: string | null }[];
-  attaches_budget: { uid: number | null; ids: unknown[]; bloc: string | null }[];
+  attaches: { uid: number | null; ids: string[]; bloc: string | null }[];
+  attaches_budget: { uid: number | null; ids: string[]; bloc: string | null }[];
   categories: string[];
   personas: Record<string, string>;
   manifeste_reel: {
@@ -58,11 +57,10 @@ interface Vecteurs {
   };
 }
 
-const V = pyJsonLoads(
+const V = JSON.parse(
   readFileSync(new URL("../vecteurs/prompts-systeme.json", import.meta.url), "utf-8"),
 ) as Vecteurs;
-const json = (x: unknown): string => pyJsonDumps(x);
-const nombre = (v: unknown): number => (v instanceof FlottantPy ? v.valeur : Number(v));
+const json = (x: unknown): string => JSON.stringify(x);
 let racine = "";
 
 beforeAll(async () => {
@@ -88,7 +86,7 @@ afterEach(() => {
   invalidateSkillsScanCache();
 });
 
-/** Les patchs de `_Contexte` du générateur : dossiers, manifeste, magasin perso, CTX et budgets. */
+/** Context patches: folders, manifeste, magasin perso, CTX et budgets. */
 function contexte(cas: Omit<Cas, "entrees">): void {
   remises.push(
     poserEnv({
@@ -101,8 +99,8 @@ function contexte(cas: Omit<Cas, "entrees">): void {
     }),
     surchargerConfig({
       USER_SKILLS_DIR: path.join(racine, "user_skills"),
-      SKILLS_INDEX_MAX: nombre(cas.index_max ?? 100),
-      SKILLS_CHAR_BUDGET: nombre(cas.budget ?? 12000),
+      SKILLS_INDEX_MAX: cas.index_max ?? 100,
+      SKILLS_CHAR_BUDGET: cas.budget ?? 12000,
     }),
   );
   const ctx = cas.ctx ?? {};
@@ -126,17 +124,8 @@ function entrees(e: Record<string, unknown>): EntreesSysteme {
   };
 }
 
-// Recorded with Python's line set, which cut this description at U+2028; a line now ends only at CR, LF or CRLF.
-const lineRule = (s: string | null): string | null =>
-  s?.replaceAll("- **unicode** — Desc 😀 avec\n", "- **unicode** — Desc 😀 avec \u2028 séparateur\n") ?? null;
-
 describe("assemblage du message système", () => {
-  // Retired: cases with astral text (skill budget counted in code points) or U+0085 (stripped by Python only).
-  it.each(
-    V.assemblages
-      .map((c, i) => [i, c] as const)
-      .filter(([, c]) => !/[\u{10000}-\u{10ffff}\u0085]/u.test(JSON.stringify(c))),
-  )("cas %i", async (_i, cas) => {
+  it.each(V.assemblages.map((c, i) => [i, c] as const))("cas %i", async (_i, cas) => {
     const { entrees: e, messages, ...reste } = cas;
     contexte(reste);
     expect(json(await assembleSystemMessages(entrees(e))), json(cas)).toBe(json(messages));
@@ -145,7 +134,7 @@ describe("assemblage du message système", () => {
   it.each(V.apercus.map((c, i) => [i, c] as const))("aperçu %i", async (_i, cas) => {
     const { entrees: e, apercu, ...reste } = cas;
     contexte(reste);
-    expect(await preview(entrees(e)), json(cas)).toBe(lineRule(apercu));
+    expect(await preview(entrees(e)), json(cas)).toBe(apercu);
   });
 });
 
@@ -168,14 +157,10 @@ describe("marqueurs de tour dans la tête système", () => {
 
 describe("fragments de capacité", () => {
   it("étages action et contenu, fragments déclarés par le manifeste", async () => {
-    // Retired rows: categories that are null or hold something other than text were read through Python's str() ("1", "None").
-    const texts = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string");
     for (const c of V.capacites) {
-      const cats = c.categories;
-      if (!texts(cats)) continue;
       contexte({ manifeste: c.manifeste });
-      expect(await buildCapabilityBlock(cats), json(c)).toBe(c.bloc);
-      expect(capabilityWantsRuntimeContext(cats), json(c)).toBe(c.runtime);
+      expect(await buildCapabilityBlock(c.categories), json(c)).toBe(c.bloc);
+      expect(capabilityWantsRuntimeContext(c.categories), json(c)).toBe(c.runtime);
       for (const r of remises.splice(0).reverse()) r();
     }
   });
@@ -205,16 +190,14 @@ describe("fragments conjoints", () => {
 describe("blocs de skills hors du chat, catégories et personas", () => {
   it("index seul et skills attachés (paquet étendu à ses sous-skills)", async () => {
     contexte({});
-    for (const c of V.index) expect(await buildSkillsIndexBlock(c.uid), json(c.uid)).toBe(lineRule(c.bloc));
-    // Retired row: a null list of identifiers (callers always pass a list).
-    for (const c of V.attaches.filter((c) => c.ids !== null))
-      expect(await buildAttachedSkillsBlock(c.uid, c.ids as string[]), json(c)).toBe(c.bloc);
+    for (const c of V.index) expect(await buildSkillsIndexBlock(c.uid), json(c.uid)).toBe(c.bloc);
+    for (const c of V.attaches) expect(await buildAttachedSkillsBlock(c.uid, c.ids), json(c)).toBe(c.bloc);
   });
 
   it("skills attachés sous budget", async () => {
     contexte({ budget: 40 });
     for (const c of V.attaches_budget)
-      expect(await buildAttachedSkillsBlock(c.uid, c.ids as string[]), json(c)).toBe(c.bloc);
+      expect(await buildAttachedSkillsBlock(c.uid, c.ids), json(c)).toBe(c.bloc);
   });
 
   it("catégories connues et personas", async () => {
@@ -228,7 +211,7 @@ describe("blocs de skills hors du chat, catégories et personas", () => {
 describe("fragments déclarés par un vrai mcp.json", () => {
   it("clés normalisées, familles ramenées à leur catégorie, stems douteux écartés", async () => {
     const manifeste = path.join(racine, "mcp.json");
-    await writeFile(manifeste, pyJsonDumps(V.manifeste_reel.manifeste), "utf8");
+    await writeFile(manifeste, JSON.stringify(V.manifeste_reel.manifeste), "utf8");
     remises.push(poserEnv({ APP_MCP_MANIFEST: manifeste }), () => {
       oublierManifeste();
     });

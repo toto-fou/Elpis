@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/scheduler/disjoncteur.test.ts — disjoncteur : vecteurs Python (réglages, séquences) et garde-fous. */
+/** apps/core/test/scheduler/disjoncteur.test.ts — circuit breaker: recorded settings and sequences, and guards; non-finite numbers are written "nan" / "inf" / "-inf" in the recording. */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { Disjoncteur, LLMCircuitOpen, reglagesDisjoncteur } from "../../src/llm/scheduler/disjoncteur";
 import type { ReglagesDisjoncteur } from "../../src/llm/scheduler/disjoncteur";
-import { hasStripDifference } from "../loop/aides";
 
 type Nombre = number | "inf" | "-inf" | "nan";
 type Famille = { kind: string; cause: { kind: string } | null };
@@ -39,29 +38,16 @@ const nombre = (n: Nombre): number =>
 const texte = (n: number): Nombre =>
   Number.isNaN(n) ? "nan" : n === Infinity ? "inf" : n === -Infinity ? "-inf" : n;
 
-/** Erreur fabriquée d'après la famille relevée côté Python (avec sa cause, comme `LLMFailure`). */
+/** Erreur fabriquée d'après la famille enregistrée (avec sa cause, comme `LLMFailure`). */
 function erreurDe(famille: Famille | null | undefined): unknown {
   if (!famille) return null;
   return famille.cause ? { kind: famille.kind, cause: { kind: famille.cause.kind } } : { kind: famille.kind };
 }
 
-describe("réglages LLM_BREAKER* (vecteurs Python)", () => {
+describe("réglages LLM_BREAKER* (enregistrement)", () => {
   it("couvre les cas générés", () => expect(vecteurs.reglages.length).toBeGreaterThan(90));
 
   for (const [i, cas] of vecteurs.reglages.entries()) {
-    // Retired: LLM_BREAKER edged with U+001C..U+001F, U+0085 or U+FEFF, where `trim()` and Python differ; an environment value is never a stored key.
-    if (hasStripDifference(cas.env["LLM_BREAKER"])) continue;
-    // Retired: values only Python reads (non-ASCII digits or spaces, "3_0", integers beyond 2^53), "nan"/"inf"/"1e400" as a delay (refused, D-4), and a blank or "off" LLM_BREAKER (blank is unset, "off" is the one word map, D-2d).
-    if (
-      Object.values(cas.env).some(
-        (v) =>
-          v !== null &&
-          (/\P{ASCII}|\d_\d|\d{16}|^\s*[+-]?(nan|inf|infinity)\s*$|^1e400$/iu.test(v) ||
-            /^\p{Cc}|\p{Cc}$/u.test(v)),
-      ) ||
-      ["", "   ", "off"].includes(cas.env["LLM_BREAKER"] ?? "x")
-    )
-      continue;
     it(`${i} ${JSON.stringify(cas.env)}`, () => {
       const env = Object.fromEntries(Object.entries(cas.env).map(([k, v]) => [k, v ?? undefined]));
       const r = reglagesDisjoncteur(env);
@@ -72,7 +58,7 @@ describe("réglages LLM_BREAKER* (vecteurs Python)", () => {
   }
 });
 
-describe("séquences du disjoncteur (vecteurs Python, horloge simulée)", () => {
+describe("séquences du disjoncteur (enregistrement, horloge simulée)", () => {
   for (const scenario of vecteurs.scenarios) {
     it(scenario.nom, () => {
       let t = scenario.horloge_initiale;
@@ -147,7 +133,7 @@ describe("disjoncteur hors vecteurs", () => {
     expect(() => d.allow("m")).not.toThrow();
   });
 
-  it("LLMCircuitOpen garde le message Python", () => {
+  it("LLMCircuitOpen : nom et message", () => {
     const e = new LLMCircuitOpen();
     expect(e).toBeInstanceOf(Error);
     expect(e.name).toBe("LLMCircuitOpen");

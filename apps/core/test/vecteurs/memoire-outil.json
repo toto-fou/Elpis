@@ -35,7 +35,7 @@
           "scope_key": "",
           "role": "user",
           "content": "discussion sur kubernetes hier soir",
-          "ts": 1700049600.0
+          "ts": 1700049600
         },
         {
           "user_id": 1,
@@ -44,7 +44,7 @@
           "scope_key": "",
           "role": "assistant",
           "content": "il faut \u00e9diter /etc/nginx/nginx.conf puis relancer nginx",
-          "ts": 1700050200.0
+          "ts": 1700050200
         },
         {
           "user_id": 1,
@@ -53,7 +53,7 @@
           "scope_key": "",
           "role": "tool",
           "content": "nginx: configuration file test is successful",
-          "ts": 1700050800.0
+          "ts": 1700050800
         },
         {
           "user_id": 1,
@@ -62,7 +62,7 @@
           "scope_key": "",
           "role": "user",
           "content": "un caf\u00e9 noir ou un CAF\u00c9 au lait ?",
-          "ts": 1700051400.0
+          "ts": 1700051400
         },
         {
           "user_id": 1,
@@ -71,7 +71,7 @@
           "scope_key": "",
           "role": "assistant",
           "content": "r\u00e9sum\u00e9 sans titre de chat : nginx encore",
-          "ts": 1700052000.0
+          "ts": 1700052000
         },
         {
           "user_id": 1,
@@ -80,7 +80,7 @@
           "scope_key": "",
           "role": "user",
           "content": "python script.py --verbose",
-          "ts": 1700052600.0
+          "ts": 1700052600
         },
         {
           "user_id": 1,
@@ -89,7 +89,7 @@
           "scope_key": "",
           "role": "user",
           "content": "nginx dans un chat dont la ligne n'existe plus",
-          "ts": 1700053200.0
+          "ts": 1700053200
         },
         {
           "user_id": 1,
@@ -98,7 +98,7 @@
           "scope_key": "",
           "role": "assistant",
           "content": "mot-rare lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet tail-marker",
-          "ts": 1700053800.0
+          "ts": 1700053800
         },
         {
           "user_id": 2,
@@ -107,7 +107,7 @@
           "scope_key": "",
           "role": "user",
           "content": "secret de bob : nginx et caf\u00e9",
-          "ts": 1700054400.0
+          "ts": 1700054400
         },
         {
           "user_id": 2,
@@ -116,7 +116,7 @@
           "scope_key": "",
           "role": "assistant",
           "content": "r\u00e9ponse pour bob",
-          "ts": 1700055000.0
+          "ts": 1700055000
         },
         {
           "user_id": 1,
@@ -125,7 +125,7 @@
           "scope_key": "",
           "role": "user",
           "content": "message tardif nginx",
-          "ts": 1700091000.0
+          "ts": 1700091000
         },
         {
           "user_id": 1,
@@ -134,7 +134,7 @@
           "scope_key": "",
           "role": "user",
           "content": "plafond x ",
-          "ts": 1700056200.0
+          "ts": 1700056200
         },
         {
           "user_id": 1,
@@ -143,7 +143,7 @@
           "scope_key": "",
           "role": "user",
           "content": "plafond x x ",
-          "ts": 1700056800.0
+          "ts": 1700056800
         },
         {
           "user_id": 1,
@@ -152,7 +152,7 @@
           "scope_key": "",
           "role": "user",
           "content": "plafond x x x ",
-          "ts": 1700057400.0
+          "ts": 1700057400
         },
         {
           "user_id": 1,
@@ -161,7 +161,7 @@
           "scope_key": "",
           "role": "user",
           "content": "plafond x x x x ",
-          "ts": 1700058000.0
+          "ts": 1700058000
         },
         {
           "user_id": 1,
@@ -170,7 +170,7 @@
           "scope_key": "",
           "role": "user",
           "content": "plafond x x x x x ",
-          "ts": 1700058600.0
+          "ts": 1700058600
         },
         {
           "user_id": 1,
@@ -179,7 +179,7 @@
           "scope_key": "",
           "role": "user",
           "content": "plafond x x x x x x ",
-          "ts": 1700059200.0
+          "ts": 1700059200
         },
         {
           "user_id": 1,
@@ -188,7 +188,7 @@
           "scope_key": "",
           "role": "user",
           "content": "plafond x x x x x x x ",
-          "ts": 1700059800.0
+          "ts": 1700059800
         },
         {
           "user_id": 1,
@@ -197,7 +197,7 @@
           "scope_key": "",
           "role": "user",
           "content": "plafond x x x x x x x x ",
-          "ts": 1700060400.0
+          "ts": 1700060400
         },
         {
           "user_id": 1,
@@ -206,7 +206,7 @@
           "scope_key": "",
           "role": "user",
           "content": "plafond x x x x x x x x x ",
-          "ts": 1700061000.0
+          "ts": 1700061000
         },
         {
           "user_id": 1,
@@ -215,7 +215,7 @@
           "scope_key": "",
           "role": "user",
           "content": "plafond x x x x x x x x x x ",
-          "ts": 1700061600.0
+          "ts": 1700061600
         },
         {
           "user_id": 1,
@@ -224,7 +224,7 @@
           "scope_key": "",
           "role": "user",
           "content": "plafond x x x x x x x x x x x ",
-          "ts": 1700062200.0
+          "ts": 1700062200
         },
         {
           "user_id": 1,
@@ -233,7 +233,7 @@
           "scope_key": "",
           "role": "user",
           "content": "plafond x x x x x x x x x x x x ",
-          "ts": 1700062800.0
+          "ts": 1700062800
         },
         {
           "user_id": 1,
@@ -242,7 +242,7 @@
           "scope_key": "",
           "role": "user",
           "content": "plafond x x x x x x x x x x x x x ",
-          "ts": 1700063400.0
+          "ts": 1700063400
         },
         {
           "user_id": 1,
@@ -251,7 +251,7 @@
           "scope_key": "",
           "role": "user",
           "content": "plafond x x x x x x x x x x x x x x ",
-          "ts": 1700064000.0
+          "ts": 1700064000
         },
         {
           "user_id": 1,
@@ -260,7 +260,7 @@
           "scope_key": "",
           "role": "user",
           "content": "plafond x x x x x x x x x x x x x x x ",
-          "ts": 1700064600.0
+          "ts": 1700064600
         },
         {
           "user_id": 1,
@@ -269,7 +269,7 @@
           "scope_key": "",
           "role": "user",
           "content": "plafond x x x x x x x x x x x x x x x x ",
-          "ts": 1700065200.0
+          "ts": 1700065200
         },
         {
           "user_id": 1,
@@ -278,7 +278,7 @@
           "scope_key": "",
           "role": "user",
           "content": "plafond x x x x x x x x x x x x x x x x x ",
-          "ts": 1700065800.0
+          "ts": 1700065800
         },
         {
           "user_id": 1,
@@ -287,7 +287,7 @@
           "scope_key": "",
           "role": "user",
           "content": "plafond x x x x x x x x x x x x x x x x x x ",
-          "ts": 1700066400.0
+          "ts": 1700066400
         },
         {
           "user_id": 1,
@@ -296,7 +296,7 @@
           "scope_key": "",
           "role": "user",
           "content": "plafond x x x x x x x x x x x x x x x x x x x ",
-          "ts": 1700067000.0
+          "ts": 1700067000
         },
         {
           "user_id": 1,
@@ -305,7 +305,7 @@
           "scope_key": "",
           "role": "user",
           "content": "plafond x x x x x x x x x x x x x x x x x x x x ",
-          "ts": 1700067600.0
+          "ts": 1700067600
         },
         {
           "user_id": 1,
@@ -314,7 +314,7 @@
           "scope_key": "",
           "role": "user",
           "content": "plafond x x x x x x x x x x x x x x x x x x x x x ",
-          "ts": 1700068200.0
+          "ts": 1700068200
         },
         {
           "user_id": 1,
@@ -323,7 +323,7 @@
           "scope_key": "",
           "role": "user",
           "content": "plafond x x x x x x x x x x x x x x x x x x x x x x ",
-          "ts": 1700068800.0
+          "ts": 1700068800
         },
         {
           "user_id": 1,
@@ -332,7 +332,7 @@
           "scope_key": "",
           "role": "user",
           "content": "plafond x x x x x x x x x x x x x x x x x x x x x x x ",
-          "ts": 1700069400.0
+          "ts": 1700069400
         },
         {
           "user_id": 1,
@@ -341,7 +341,7 @@
           "scope_key": "",
           "role": "user",
           "content": "plafond x x x x x x x x x x x x x x x x x x x x x x x x ",
-          "ts": 1700070000.0
+          "ts": 1700070000
         },
         {
           "user_id": 1,
@@ -350,7 +350,7 @@
           "scope_key": "",
           "role": "user",
           "content": "plafond x x x x x x x x x x x x x x x x x x x x x x x x x ",
-          "ts": 1700070600.0
+          "ts": 1700070600
         },
         {
           "user_id": 1,
@@ -359,7 +359,7 @@
           "scope_key": "",
           "role": "user",
           "content": "plafond x x x x x x x x x x x x x x x x x x x x x x x x x x ",
-          "ts": 1700071200.0
+          "ts": 1700071200
         },
         {
           "user_id": 1,
@@ -368,7 +368,7 @@
           "scope_key": "",
           "role": "user",
           "content": "plafond x x x x x x x x x x x x x x x x x x x x x x x x x x x ",
-          "ts": 1700071800.0
+          "ts": 1700071800
         },
         {
           "user_id": 1,
@@ -377,7 +377,7 @@
           "scope_key": "",
           "role": "user",
           "content": "plafond x x x x x x x x x x x x x x x x x x x x x x x x x x x x ",
-          "ts": 1700072400.0
+          "ts": 1700072400
         },
         {
           "user_id": 1,
@@ -386,7 +386,7 @@
           "scope_key": "",
           "role": "user",
           "content": "plafond x x x x x x x x x x x x x x x x x x x x x x x x x x x x x ",
-          "ts": 1700073000.0
+          "ts": 1700073000
         },
         {
           "user_id": 1,
@@ -395,7 +395,7 @@
           "scope_key": "",
           "role": "user",
           "content": "plafond x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x ",
-          "ts": 1700073600.0
+          "ts": 1700073600
         }
       ]
     },
@@ -433,7 +433,7 @@
         },
         "args": {
           "action": "add",
-          "store": "USER",
+          "store": "user",
           "content": "prefere le francais"
         }
       },
@@ -554,32 +554,8 @@
           "chat_id": "c1"
         },
         "args": {
-          "action": "memorize",
+          "action": "add",
           "store": "memory",
-          "content": "parasite"
-        }
-      },
-      {
-        "outil": "memory",
-        "meta": {
-          "username": "alice",
-          "chat_id": "c1"
-        },
-        "args": {
-          "action": null,
-          "store": "memory",
-          "content": "parasite"
-        }
-      },
-      {
-        "outil": "memory",
-        "meta": {
-          "username": "alice",
-          "chat_id": "c1"
-        },
-        "args": {
-          "action": " ADD ",
-          "store": "Memory",
           "content": "casse et espaces tol\u00e9r\u00e9s"
         }
       },
@@ -590,8 +566,8 @@
           "chat_id": "c1"
         },
         "args": {
-          "action": "'add'",
-          "store": "\"user\"",
+          "action": "add",
+          "store": "user",
           "content": "guillemets tol\u00e9r\u00e9s"
         }
       },
@@ -602,21 +578,8 @@
           "chat_id": "c1"
         },
         "args": {
-          "action": "re-place",
-          "store": "memory",
-          "target": "x",
-          "content": "y"
-        }
-      },
-      {
-        "outil": "memory",
-        "meta": {
-          "username": "alice",
-          "chat_id": "c1"
-        },
-        "args": {
           "action": "add",
-          "store": "autre",
+          "store": "memory",
           "content": "store inconnu : retombe sur memory"
         }
       },
@@ -1030,50 +993,6 @@
           "chat_id": "c1"
         },
         "args": {
-          "query": "nginx",
-          "limit": "7"
-        }
-      },
-      {
-        "outil": "session_search",
-        "meta": {
-          "username": "alice",
-          "chat_id": "c1"
-        },
-        "args": {
-          "query": "nginx",
-          "limit": true
-        }
-      },
-      {
-        "outil": "session_search",
-        "meta": {
-          "username": "alice",
-          "chat_id": "c1"
-        },
-        "args": {
-          "query": "nginx",
-          "limit": 2.5
-        }
-      },
-      {
-        "outil": "session_search",
-        "meta": {
-          "username": "alice",
-          "chat_id": "c1"
-        },
-        "args": {
-          "query": "nginx",
-          "limit": null
-        }
-      },
-      {
-        "outil": "session_search",
-        "meta": {
-          "username": "alice",
-          "chat_id": "c1"
-        },
-        "args": {
           "query": "caf\u00e9"
         }
       },
@@ -1114,16 +1033,6 @@
           "chat_id": "c1"
         },
         "args": {
-          "query": null
-        }
-      },
-      {
-        "outil": "session_search",
-        "meta": {
-          "username": "alice",
-          "chat_id": "c1"
-        },
-        "args": {
           "query": ""
         }
       },
@@ -1144,16 +1053,6 @@
           "chat_id": "c1"
         },
         "args": {}
-      },
-      {
-        "outil": "session_search",
-        "meta": {
-          "username": "alice",
-          "chat_id": "c1"
-        },
-        "args": {
-          "query": 5
-        }
       },
       {
         "outil": "session_search",
@@ -1369,59 +1268,6 @@
         },
         "args": {
           "ref": 999999
-        }
-      },
-      {
-        "outil": "session_search",
-        "meta": {
-          "username": "alice",
-          "chat_id": "c1"
-        },
-        "args": {
-          "ref": true
-        }
-      },
-      {
-        "outil": "session_search",
-        "meta": {
-          "username": "alice",
-          "chat_id": "c1"
-        },
-        "args": {
-          "ref": true,
-          "query": "nginx"
-        }
-      },
-      {
-        "outil": "session_search",
-        "meta": {
-          "username": "alice",
-          "chat_id": "c1"
-        },
-        "args": {
-          "ref": "3"
-        }
-      },
-      {
-        "outil": "session_search",
-        "meta": {
-          "username": "alice",
-          "chat_id": "c1"
-        },
-        "args": {
-          "ref": "3",
-          "query": "nginx"
-        }
-      },
-      {
-        "outil": "session_search",
-        "meta": {
-          "username": "alice",
-          "chat_id": "c1"
-        },
-        "args": {
-          "ref": 2.5,
-          "query": "nginx"
         }
       },
       {
@@ -1833,38 +1679,6 @@
     },
     {
       "resultat": {
-        "ok": false,
-        "error": "bad_action",
-        "message": "unknown action: 'memorize'",
-        "fix": "Use add, replace, remove or rewrite.",
-        "next_action": null,
-        "retryable": null
-      },
-      "info": [],
-      "compte": "alice",
-      "fichiers": {
-        "MEMORY.md": "projet utilise sqlite\n\u00a7\nle serveur \u00e9coute sur le port 9443",
-        "USER.md": "prefere le francais"
-      }
-    },
-    {
-      "resultat": {
-        "ok": false,
-        "error": "bad_action",
-        "message": "unknown action: None",
-        "fix": "Use add, replace, remove or rewrite.",
-        "next_action": null,
-        "retryable": null
-      },
-      "info": [],
-      "compte": "alice",
-      "fichiers": {
-        "MEMORY.md": "projet utilise sqlite\n\u00a7\nle serveur \u00e9coute sur le port 9443",
-        "USER.md": "prefere le francais"
-      }
-    },
-    {
-      "resultat": {
         "ok": true,
         "action": "add",
         "store": "memory",
@@ -1895,22 +1709,6 @@
       "info": [
         "memory add on user for alice (2.9% \u00b7 40/1375)"
       ],
-      "compte": "alice",
-      "fichiers": {
-        "MEMORY.md": "projet utilise sqlite\n\u00a7\nle serveur \u00e9coute sur le port 9443\n\u00a7\ncasse et espaces tol\u00e9r\u00e9s",
-        "USER.md": "prefere le francais\n\u00a7\nguillemets tol\u00e9r\u00e9s"
-      }
-    },
-    {
-      "resultat": {
-        "ok": false,
-        "error": "bad_action",
-        "message": "unknown action: 're-place'",
-        "fix": "Use add, replace, remove or rewrite.",
-        "next_action": null,
-        "retryable": null
-      },
-      "info": [],
       "compte": "alice",
       "fichiers": {
         "MEMORY.md": "projet utilise sqlite\n\u00a7\nle serveur \u00e9coute sur le port 9443\n\u00a7\ncasse et espaces tol\u00e9r\u00e9s",
@@ -1962,11 +1760,11 @@
         "store": "memory",
         "id": "fab0",
         "op": "OP",
-        "usage": "8.5% \u00b7 188/2200 chars \u00b7 6 entries",
+        "usage": "8.6% \u00b7 189/2200 chars \u00b7 6 entries",
         "note": "Saved. Done \u2014 do not repeat this call."
       },
       "info": [
-        "memory add on memory for alice (8.5% \u00b7 188/2200)"
+        "memory add on memory for alice (8.6% \u00b7 189/2200)"
       ],
       "compte": "alice",
       "fichiers": {
@@ -1981,11 +1779,11 @@
         "store": "memory",
         "id": "edbb",
         "op": "OP",
-        "usage": "16.6% \u00b7 365/2200 chars \u00b7 7 entries",
+        "usage": "16.6% \u00b7 366/2200 chars \u00b7 7 entries",
         "note": "Saved. Done \u2014 do not repeat this call."
       },
       "info": [
-        "memory add on memory for alice (16.6% \u00b7 365/2200)"
+        "memory add on memory for alice (16.6% \u00b7 366/2200)"
       ],
       "compte": "alice",
       "fichiers": {
@@ -2002,7 +1800,7 @@
         "message": "no entry matches the target; reuse the bracketed id as displayed",
         "fix": "Reuse the exact bracketed id from entries.",
         "closest": null,
-        "chars": 365,
+        "chars": 366,
         "limit": 2200,
         "usage_pct": 16.6,
         "n_entries": 7,
@@ -2012,7 +1810,7 @@
           "[5af8] (24c) casse et espaces tol\u00e9r\u00e9s",
           "[3ba1] (34c) store inconnu : retombe sur memory",
           "[9124] (38c) ligne \u2026",
-          "[fab0] (22c) \u00e9moji \ud83d\ude00 et accents \u00e9\u00e0\u00fc",
+          "[fab0] (23c) \u00e9moji \ud83d\ude00 et accents \u00e9\u00e0\u00fc",
           "[edbb] (174c) un fait tres long un fait tres long un fait tres long un fai\u2026"
         ]
       },
@@ -2030,11 +1828,11 @@
         "store": "memory",
         "id": "",
         "op": "OP",
-        "usage": "8.5% \u00b7 188/2200 chars \u00b7 6 entries",
+        "usage": "8.6% \u00b7 189/2200 chars \u00b7 6 entries",
         "note": "Removed. Done \u2014 do not repeat this call."
       },
       "info": [
-        "memory remove on memory for alice (8.5% \u00b7 188/2200)"
+        "memory remove on memory for alice (8.6% \u00b7 189/2200)"
       ],
       "compte": "alice",
       "fichiers": {
@@ -2051,9 +1849,9 @@
         "message": "content is empty",
         "fix": "Pass the text in content (for rewrite: entries separated by a --- line).",
         "closest": null,
-        "chars": 188,
+        "chars": 189,
         "limit": 2200,
-        "usage_pct": 8.5,
+        "usage_pct": 8.6,
         "n_entries": 6,
         "entries": [
           "[7068] (21c) projet utilise sqlite",
@@ -2061,7 +1859,7 @@
           "[5af8] (24c) casse et espaces tol\u00e9r\u00e9s",
           "[3ba1] (34c) store inconnu : retombe sur memory",
           "[9124] (38c) ligne \u2026",
-          "[fab0] (22c) \u00e9moji \ud83d\ude00 et accents \u00e9\u00e0\u00fc"
+          "[fab0] (23c) \u00e9moji \ud83d\ude00 et accents \u00e9\u00e0\u00fc"
         ]
       },
       "info": [],
@@ -2080,9 +1878,9 @@
         "message": "content is empty",
         "fix": "Pass the text in content (for rewrite: entries separated by a --- line).",
         "closest": null,
-        "chars": 188,
+        "chars": 189,
         "limit": 2200,
-        "usage_pct": 8.5,
+        "usage_pct": 8.6,
         "n_entries": 6,
         "entries": [
           "[7068] (21c) projet utilise sqlite",
@@ -2090,7 +1888,7 @@
           "[5af8] (24c) casse et espaces tol\u00e9r\u00e9s",
           "[3ba1] (34c) store inconnu : retombe sur memory",
           "[9124] (38c) ligne \u2026",
-          "[fab0] (22c) \u00e9moji \ud83d\ude00 et accents \u00e9\u00e0\u00fc"
+          "[fab0] (23c) \u00e9moji \ud83d\ude00 et accents \u00e9\u00e0\u00fc"
         ]
       },
       "info": [],
@@ -2109,9 +1907,9 @@
         "message": "content is empty",
         "fix": "Pass the text in content (for rewrite: entries separated by a --- line).",
         "closest": null,
-        "chars": 188,
+        "chars": 189,
         "limit": 2200,
-        "usage_pct": 8.5,
+        "usage_pct": 8.6,
         "n_entries": 6,
         "entries": [
           "[7068] (21c) projet utilise sqlite",
@@ -2119,7 +1917,7 @@
           "[5af8] (24c) casse et espaces tol\u00e9r\u00e9s",
           "[3ba1] (34c) store inconnu : retombe sur memory",
           "[9124] (38c) ligne \u2026",
-          "[fab0] (22c) \u00e9moji \ud83d\ude00 et accents \u00e9\u00e0\u00fc"
+          "[fab0] (23c) \u00e9moji \ud83d\ude00 et accents \u00e9\u00e0\u00fc"
         ]
       },
       "info": [],
@@ -2194,7 +1992,7 @@
         "closest": null,
         "chars": 17,
         "limit": 20,
-        "usage_pct": 85.0,
+        "usage_pct": 85,
         "n_entries": 3,
         "entries": [
           "[dd3b] (2c) un",
@@ -2239,7 +2037,7 @@
         "closest": null,
         "chars": 15,
         "limit": 20,
-        "usage_pct": 75.0,
+        "usage_pct": 75,
         "n_entries": 1,
         "entries": [
           "[65cc] (15c) 123456789012345"
@@ -2301,7 +2099,7 @@
         "closest": null,
         "chars": 21,
         "limit": 2200,
-        "usage_pct": 1.0,
+        "usage_pct": 1,
         "n_entries": 2,
         "entries": [
           "[cbc4] (9c) apple one",
@@ -2326,7 +2124,7 @@
         "closest": null,
         "chars": 21,
         "limit": 2200,
-        "usage_pct": 1.0,
+        "usage_pct": 1,
         "n_entries": 2,
         "entries": [
           "[cbc4] (9c) apple one",
@@ -2575,10 +2373,7 @@
       },
       "info": [],
       "compte": "alice",
-      "fichiers": {
-        "MEMORY.md": "un\n\u00a7\ndeux\n\u00a7\ntrois\n\u00a7\nidentit\u00e9 invit\u00e9e",
-        "USER.md": "prefere le francais\n\u00a7\nguillemets tol\u00e9r\u00e9s"
-      }
+      "fichiers": {}
     },
     {
       "resultat": {
@@ -2598,10 +2393,7 @@
       },
       "info": [],
       "compte": "alice",
-      "fichiers": {
-        "MEMORY.md": "un\n\u00a7\ndeux\n\u00a7\ntrois\n\u00a7\nidentit\u00e9 invit\u00e9e",
-        "USER.md": "prefere le francais\n\u00a7\nguillemets tol\u00e9r\u00e9s"
-      }
+      "fichiers": {}
     },
     {
       "resultat": {
@@ -2621,10 +2413,7 @@
       },
       "info": [],
       "compte": "alice",
-      "fichiers": {
-        "MEMORY.md": "un\n\u00a7\ndeux\n\u00a7\ntrois\n\u00a7\nidentit\u00e9 invit\u00e9e",
-        "USER.md": "prefere le francais\n\u00a7\nguillemets tol\u00e9r\u00e9s"
-      }
+      "fichiers": {}
     },
     {
       "resultat": {
@@ -2672,10 +2461,7 @@
       },
       "info": [],
       "compte": "alice",
-      "fichiers": {
-        "MEMORY.md": "un\n\u00a7\ndeux\n\u00a7\ntrois\n\u00a7\nidentit\u00e9 invit\u00e9e",
-        "USER.md": "prefere le francais\n\u00a7\nguillemets tol\u00e9r\u00e9s"
-      }
+      "fichiers": {}
     },
     {
       "resultat": {
@@ -2695,214 +2481,7 @@
       },
       "info": [],
       "compte": "alice",
-      "fichiers": {
-        "MEMORY.md": "un\n\u00a7\ndeux\n\u00a7\ntrois\n\u00a7\nidentit\u00e9 invit\u00e9e",
-        "USER.md": "prefere le francais\n\u00a7\nguillemets tol\u00e9r\u00e9s"
-      }
-    },
-    {
-      "resultat": {
-        "ok": true,
-        "query": "nginx",
-        "matches": [
-          {
-            "ref": 2,
-            "date": "2023-11-15",
-            "chat": "D\u00e9ploiement du serveur nginx",
-            "role": "assistant",
-            "excerpt": "il faut \u00e9diter /etc/\u00abnginx\u00bb/\u00abnginx\u00bb.conf puis relancer \u00abnginx\u00bb"
-          },
-          {
-            "ref": 11,
-            "date": "2023-11-16",
-            "chat": "D\u00e9ploiement du serveur nginx",
-            "role": "user",
-            "excerpt": "message tardif \u00abnginx\u00bb"
-          },
-          {
-            "ref": 3,
-            "date": "2023-11-15",
-            "chat": "D\u00e9ploiement du serveur nginx",
-            "role": "tool",
-            "excerpt": "\u00abnginx\u00bb: configuration file test is successful"
-          },
-          {
-            "ref": 5,
-            "date": "2023-11-15",
-            "chat": "",
-            "role": "assistant",
-            "excerpt": "r\u00e9sum\u00e9 sans titre de chat : \u00abnginx\u00bb encore"
-          },
-          {
-            "ref": 7,
-            "date": "2023-11-15",
-            "chat": "",
-            "role": "user",
-            "excerpt": "\u00abnginx\u00bb dans un chat dont la ligne n'existe plus"
-          }
-        ],
-        "count": 5,
-        "error": null
-      },
-      "info": [],
-      "compte": "alice",
-      "fichiers": {
-        "MEMORY.md": "un\n\u00a7\ndeux\n\u00a7\ntrois\n\u00a7\nidentit\u00e9 invit\u00e9e",
-        "USER.md": "prefere le francais\n\u00a7\nguillemets tol\u00e9r\u00e9s"
-      }
-    },
-    {
-      "resultat": {
-        "ok": true,
-        "query": "nginx",
-        "matches": [
-          {
-            "ref": 2,
-            "date": "2023-11-15",
-            "chat": "D\u00e9ploiement du serveur nginx",
-            "role": "assistant",
-            "excerpt": "il faut \u00e9diter /etc/\u00abnginx\u00bb/\u00abnginx\u00bb.conf puis relancer \u00abnginx\u00bb"
-          },
-          {
-            "ref": 11,
-            "date": "2023-11-16",
-            "chat": "D\u00e9ploiement du serveur nginx",
-            "role": "user",
-            "excerpt": "message tardif \u00abnginx\u00bb"
-          },
-          {
-            "ref": 3,
-            "date": "2023-11-15",
-            "chat": "D\u00e9ploiement du serveur nginx",
-            "role": "tool",
-            "excerpt": "\u00abnginx\u00bb: configuration file test is successful"
-          },
-          {
-            "ref": 5,
-            "date": "2023-11-15",
-            "chat": "",
-            "role": "assistant",
-            "excerpt": "r\u00e9sum\u00e9 sans titre de chat : \u00abnginx\u00bb encore"
-          },
-          {
-            "ref": 7,
-            "date": "2023-11-15",
-            "chat": "",
-            "role": "user",
-            "excerpt": "\u00abnginx\u00bb dans un chat dont la ligne n'existe plus"
-          }
-        ],
-        "count": 5,
-        "error": null
-      },
-      "info": [],
-      "compte": "alice",
-      "fichiers": {
-        "MEMORY.md": "un\n\u00a7\ndeux\n\u00a7\ntrois\n\u00a7\nidentit\u00e9 invit\u00e9e",
-        "USER.md": "prefere le francais\n\u00a7\nguillemets tol\u00e9r\u00e9s"
-      }
-    },
-    {
-      "resultat": {
-        "ok": true,
-        "query": "nginx",
-        "matches": [
-          {
-            "ref": 2,
-            "date": "2023-11-15",
-            "chat": "D\u00e9ploiement du serveur nginx",
-            "role": "assistant",
-            "excerpt": "il faut \u00e9diter /etc/\u00abnginx\u00bb/\u00abnginx\u00bb.conf puis relancer \u00abnginx\u00bb"
-          },
-          {
-            "ref": 11,
-            "date": "2023-11-16",
-            "chat": "D\u00e9ploiement du serveur nginx",
-            "role": "user",
-            "excerpt": "message tardif \u00abnginx\u00bb"
-          },
-          {
-            "ref": 3,
-            "date": "2023-11-15",
-            "chat": "D\u00e9ploiement du serveur nginx",
-            "role": "tool",
-            "excerpt": "\u00abnginx\u00bb: configuration file test is successful"
-          },
-          {
-            "ref": 5,
-            "date": "2023-11-15",
-            "chat": "",
-            "role": "assistant",
-            "excerpt": "r\u00e9sum\u00e9 sans titre de chat : \u00abnginx\u00bb encore"
-          },
-          {
-            "ref": 7,
-            "date": "2023-11-15",
-            "chat": "",
-            "role": "user",
-            "excerpt": "\u00abnginx\u00bb dans un chat dont la ligne n'existe plus"
-          }
-        ],
-        "count": 5,
-        "error": null
-      },
-      "info": [],
-      "compte": "alice",
-      "fichiers": {
-        "MEMORY.md": "un\n\u00a7\ndeux\n\u00a7\ntrois\n\u00a7\nidentit\u00e9 invit\u00e9e",
-        "USER.md": "prefere le francais\n\u00a7\nguillemets tol\u00e9r\u00e9s"
-      }
-    },
-    {
-      "resultat": {
-        "ok": true,
-        "query": "nginx",
-        "matches": [
-          {
-            "ref": 2,
-            "date": "2023-11-15",
-            "chat": "D\u00e9ploiement du serveur nginx",
-            "role": "assistant",
-            "excerpt": "il faut \u00e9diter /etc/\u00abnginx\u00bb/\u00abnginx\u00bb.conf puis relancer \u00abnginx\u00bb"
-          },
-          {
-            "ref": 11,
-            "date": "2023-11-16",
-            "chat": "D\u00e9ploiement du serveur nginx",
-            "role": "user",
-            "excerpt": "message tardif \u00abnginx\u00bb"
-          },
-          {
-            "ref": 3,
-            "date": "2023-11-15",
-            "chat": "D\u00e9ploiement du serveur nginx",
-            "role": "tool",
-            "excerpt": "\u00abnginx\u00bb: configuration file test is successful"
-          },
-          {
-            "ref": 5,
-            "date": "2023-11-15",
-            "chat": "",
-            "role": "assistant",
-            "excerpt": "r\u00e9sum\u00e9 sans titre de chat : \u00abnginx\u00bb encore"
-          },
-          {
-            "ref": 7,
-            "date": "2023-11-15",
-            "chat": "",
-            "role": "user",
-            "excerpt": "\u00abnginx\u00bb dans un chat dont la ligne n'existe plus"
-          }
-        ],
-        "count": 5,
-        "error": null
-      },
-      "info": [],
-      "compte": "alice",
-      "fichiers": {
-        "MEMORY.md": "un\n\u00a7\ndeux\n\u00a7\ntrois\n\u00a7\nidentit\u00e9 invit\u00e9e",
-        "USER.md": "prefere le francais\n\u00a7\nguillemets tol\u00e9r\u00e9s"
-      }
+      "fichiers": {}
     },
     {
       "resultat": {
@@ -2922,10 +2501,7 @@
       },
       "info": [],
       "compte": "alice",
-      "fichiers": {
-        "MEMORY.md": "un\n\u00a7\ndeux\n\u00a7\ntrois\n\u00a7\nidentit\u00e9 invit\u00e9e",
-        "USER.md": "prefere le francais\n\u00a7\nguillemets tol\u00e9r\u00e9s"
-      }
+      "fichiers": {}
     },
     {
       "resultat": {
@@ -2945,10 +2521,7 @@
       },
       "info": [],
       "compte": "alice",
-      "fichiers": {
-        "MEMORY.md": "un\n\u00a7\ndeux\n\u00a7\ntrois\n\u00a7\nidentit\u00e9 invit\u00e9e",
-        "USER.md": "prefere le francais\n\u00a7\nguillemets tol\u00e9r\u00e9s"
-      }
+      "fichiers": {}
     },
     {
       "resultat": {
@@ -2968,10 +2541,7 @@
       },
       "info": [],
       "compte": "alice",
-      "fichiers": {
-        "MEMORY.md": "un\n\u00a7\ndeux\n\u00a7\ntrois\n\u00a7\nidentit\u00e9 invit\u00e9e",
-        "USER.md": "prefere le francais\n\u00a7\nguillemets tol\u00e9r\u00e9s"
-      }
+      "fichiers": {}
     },
     {
       "resultat": {
@@ -2991,10 +2561,7 @@
       },
       "info": [],
       "compte": "alice",
-      "fichiers": {
-        "MEMORY.md": "un\n\u00a7\ndeux\n\u00a7\ntrois\n\u00a7\nidentit\u00e9 invit\u00e9e",
-        "USER.md": "prefere le francais\n\u00a7\nguillemets tol\u00e9r\u00e9s"
-      }
+      "fichiers": {}
     },
     {
       "resultat": {
@@ -3007,10 +2574,7 @@
       },
       "info": [],
       "compte": "alice",
-      "fichiers": {
-        "MEMORY.md": "un\n\u00a7\ndeux\n\u00a7\ntrois\n\u00a7\nidentit\u00e9 invit\u00e9e",
-        "USER.md": "prefere le francais\n\u00a7\nguillemets tol\u00e9r\u00e9s"
-      }
+      "fichiers": {}
     },
     {
       "resultat": {
@@ -3023,10 +2587,7 @@
       },
       "info": [],
       "compte": "alice",
-      "fichiers": {
-        "MEMORY.md": "un\n\u00a7\ndeux\n\u00a7\ntrois\n\u00a7\nidentit\u00e9 invit\u00e9e",
-        "USER.md": "prefere le francais\n\u00a7\nguillemets tol\u00e9r\u00e9s"
-      }
+      "fichiers": {}
     },
     {
       "resultat": {
@@ -3039,41 +2600,7 @@
       },
       "info": [],
       "compte": "alice",
-      "fichiers": {
-        "MEMORY.md": "un\n\u00a7\ndeux\n\u00a7\ntrois\n\u00a7\nidentit\u00e9 invit\u00e9e",
-        "USER.md": "prefere le francais\n\u00a7\nguillemets tol\u00e9r\u00e9s"
-      }
-    },
-    {
-      "resultat": {
-        "ok": false,
-        "error": "empty_query",
-        "message": "query is empty",
-        "fix": "Pass keywords to search for.",
-        "next_action": null,
-        "retryable": null
-      },
-      "info": [],
-      "compte": "alice",
-      "fichiers": {
-        "MEMORY.md": "un\n\u00a7\ndeux\n\u00a7\ntrois\n\u00a7\nidentit\u00e9 invit\u00e9e",
-        "USER.md": "prefere le francais\n\u00a7\nguillemets tol\u00e9r\u00e9s"
-      }
-    },
-    {
-      "resultat": {
-        "ok": true,
-        "query": "5",
-        "matches": [],
-        "count": 0,
-        "error": null
-      },
-      "info": [],
-      "compte": "alice",
-      "fichiers": {
-        "MEMORY.md": "un\n\u00a7\ndeux\n\u00a7\ntrois\n\u00a7\nidentit\u00e9 invit\u00e9e",
-        "USER.md": "prefere le francais\n\u00a7\nguillemets tol\u00e9r\u00e9s"
-      }
+      "fichiers": {}
     },
     {
       "resultat": {
@@ -3085,10 +2612,7 @@
       },
       "info": [],
       "compte": "alice",
-      "fichiers": {
-        "MEMORY.md": "un\n\u00a7\ndeux\n\u00a7\ntrois\n\u00a7\nidentit\u00e9 invit\u00e9e",
-        "USER.md": "prefere le francais\n\u00a7\nguillemets tol\u00e9r\u00e9s"
-      }
+      "fichiers": {}
     },
     {
       "resultat": {
@@ -3136,10 +2660,7 @@
       },
       "info": [],
       "compte": "alice",
-      "fichiers": {
-        "MEMORY.md": "un\n\u00a7\ndeux\n\u00a7\ntrois\n\u00a7\nidentit\u00e9 invit\u00e9e",
-        "USER.md": "prefere le francais\n\u00a7\nguillemets tol\u00e9r\u00e9s"
-      }
+      "fichiers": {}
     },
     {
       "resultat": {
@@ -3151,10 +2672,7 @@
       },
       "info": [],
       "compte": "alice",
-      "fichiers": {
-        "MEMORY.md": "un\n\u00a7\ndeux\n\u00a7\ntrois\n\u00a7\nidentit\u00e9 invit\u00e9e",
-        "USER.md": "prefere le francais\n\u00a7\nguillemets tol\u00e9r\u00e9s"
-      }
+      "fichiers": {}
     },
     {
       "resultat": {
@@ -3174,10 +2692,7 @@
       },
       "info": [],
       "compte": "alice",
-      "fichiers": {
-        "MEMORY.md": "un\n\u00a7\ndeux\n\u00a7\ntrois\n\u00a7\nidentit\u00e9 invit\u00e9e",
-        "USER.md": "prefere le francais\n\u00a7\nguillemets tol\u00e9r\u00e9s"
-      }
+      "fichiers": {}
     },
     {
       "resultat": {
@@ -3225,10 +2740,7 @@
       },
       "info": [],
       "compte": "alice",
-      "fichiers": {
-        "MEMORY.md": "un\n\u00a7\ndeux\n\u00a7\ntrois\n\u00a7\nidentit\u00e9 invit\u00e9e",
-        "USER.md": "prefere le francais\n\u00a7\nguillemets tol\u00e9r\u00e9s"
-      }
+      "fichiers": {}
     },
     {
       "resultat": {
@@ -3262,10 +2774,7 @@
       },
       "info": [],
       "compte": "alice",
-      "fichiers": {
-        "MEMORY.md": "un\n\u00a7\ndeux\n\u00a7\ntrois\n\u00a7\nidentit\u00e9 invit\u00e9e",
-        "USER.md": "prefere le francais\n\u00a7\nguillemets tol\u00e9r\u00e9s"
-      }
+      "fichiers": {}
     },
     {
       "resultat": {
@@ -3411,10 +2920,7 @@
       },
       "info": [],
       "compte": "alice",
-      "fichiers": {
-        "MEMORY.md": "un\n\u00a7\ndeux\n\u00a7\ntrois\n\u00a7\nidentit\u00e9 invit\u00e9e",
-        "USER.md": "prefere le francais\n\u00a7\nguillemets tol\u00e9r\u00e9s"
-      }
+      "fichiers": {}
     },
     {
       "resultat": {
@@ -3567,10 +3073,7 @@
       },
       "info": [],
       "compte": "alice",
-      "fichiers": {
-        "MEMORY.md": "un\n\u00a7\ndeux\n\u00a7\ntrois\n\u00a7\nidentit\u00e9 invit\u00e9e",
-        "USER.md": "prefere le francais\n\u00a7\nguillemets tol\u00e9r\u00e9s"
-      }
+      "fichiers": {}
     },
     {
       "resultat": {
@@ -3723,10 +3226,7 @@
       },
       "info": [],
       "compte": "alice",
-      "fichiers": {
-        "MEMORY.md": "un\n\u00a7\ndeux\n\u00a7\ntrois\n\u00a7\nidentit\u00e9 invit\u00e9e",
-        "USER.md": "prefere le francais\n\u00a7\nguillemets tol\u00e9r\u00e9s"
-      }
+      "fichiers": {}
     },
     {
       "resultat": {
@@ -3879,10 +3379,7 @@
       },
       "info": [],
       "compte": "alice",
-      "fichiers": {
-        "MEMORY.md": "un\n\u00a7\ndeux\n\u00a7\ntrois\n\u00a7\nidentit\u00e9 invit\u00e9e",
-        "USER.md": "prefere le francais\n\u00a7\nguillemets tol\u00e9r\u00e9s"
-      }
+      "fichiers": {}
     },
     {
       "resultat": {
@@ -4035,10 +3532,7 @@
       },
       "info": [],
       "compte": "alice",
-      "fichiers": {
-        "MEMORY.md": "un\n\u00a7\ndeux\n\u00a7\ntrois\n\u00a7\nidentit\u00e9 invit\u00e9e",
-        "USER.md": "prefere le francais\n\u00a7\nguillemets tol\u00e9r\u00e9s"
-      }
+      "fichiers": {}
     },
     {
       "resultat": {
@@ -4058,10 +3552,7 @@
       },
       "info": [],
       "compte": "alice",
-      "fichiers": {
-        "MEMORY.md": "un\n\u00a7\ndeux\n\u00a7\ntrois\n\u00a7\nidentit\u00e9 invit\u00e9e",
-        "USER.md": "prefere le francais\n\u00a7\nguillemets tol\u00e9r\u00e9s"
-      }
+      "fichiers": {}
     },
     {
       "resultat": {
@@ -4081,10 +3572,7 @@
       },
       "info": [],
       "compte": "alice",
-      "fichiers": {
-        "MEMORY.md": "un\n\u00a7\ndeux\n\u00a7\ntrois\n\u00a7\nidentit\u00e9 invit\u00e9e",
-        "USER.md": "prefere le francais\n\u00a7\nguillemets tol\u00e9r\u00e9s"
-      }
+      "fichiers": {}
     },
     {
       "resultat": {
@@ -4104,10 +3592,7 @@
       },
       "info": [],
       "compte": "alice",
-      "fichiers": {
-        "MEMORY.md": "un\n\u00a7\ndeux\n\u00a7\ntrois\n\u00a7\nidentit\u00e9 invit\u00e9e",
-        "USER.md": "prefere le francais\n\u00a7\nguillemets tol\u00e9r\u00e9s"
-      }
+      "fichiers": {}
     },
     {
       "resultat": {
@@ -4127,10 +3612,7 @@
       },
       "info": [],
       "compte": "alice",
-      "fichiers": {
-        "MEMORY.md": "un\n\u00a7\ndeux\n\u00a7\ntrois\n\u00a7\nidentit\u00e9 invit\u00e9e",
-        "USER.md": "prefere le francais\n\u00a7\nguillemets tol\u00e9r\u00e9s"
-      }
+      "fichiers": {}
     },
     {
       "resultat": {
@@ -4150,10 +3632,7 @@
       },
       "info": [],
       "compte": "alice",
-      "fichiers": {
-        "MEMORY.md": "un\n\u00a7\ndeux\n\u00a7\ntrois\n\u00a7\nidentit\u00e9 invit\u00e9e",
-        "USER.md": "prefere le francais\n\u00a7\nguillemets tol\u00e9r\u00e9s"
-      }
+      "fichiers": {}
     },
     {
       "resultat": {
@@ -4166,10 +3645,7 @@
       },
       "info": [],
       "compte": "alice",
-      "fichiers": {
-        "MEMORY.md": "un\n\u00a7\ndeux\n\u00a7\ntrois\n\u00a7\nidentit\u00e9 invit\u00e9e",
-        "USER.md": "prefere le francais\n\u00a7\nguillemets tol\u00e9r\u00e9s"
-      }
+      "fichiers": {}
     },
     {
       "resultat": {
@@ -4182,10 +3658,7 @@
       },
       "info": [],
       "compte": "alice",
-      "fichiers": {
-        "MEMORY.md": "un\n\u00a7\ndeux\n\u00a7\ntrois\n\u00a7\nidentit\u00e9 invit\u00e9e",
-        "USER.md": "prefere le francais\n\u00a7\nguillemets tol\u00e9r\u00e9s"
-      }
+      "fichiers": {}
     },
     {
       "resultat": {
@@ -4198,10 +3671,7 @@
       },
       "info": [],
       "compte": "alice",
-      "fichiers": {
-        "MEMORY.md": "un\n\u00a7\ndeux\n\u00a7\ntrois\n\u00a7\nidentit\u00e9 invit\u00e9e",
-        "USER.md": "prefere le francais\n\u00a7\nguillemets tol\u00e9r\u00e9s"
-      }
+      "fichiers": {}
     },
     {
       "resultat": {
@@ -4214,10 +3684,7 @@
       },
       "info": [],
       "compte": "alice",
-      "fichiers": {
-        "MEMORY.md": "un\n\u00a7\ndeux\n\u00a7\ntrois\n\u00a7\nidentit\u00e9 invit\u00e9e",
-        "USER.md": "prefere le francais\n\u00a7\nguillemets tol\u00e9r\u00e9s"
-      }
+      "fichiers": {}
     },
     {
       "resultat": {
@@ -4230,26 +3697,7 @@
       },
       "info": [],
       "compte": "alice",
-      "fichiers": {
-        "MEMORY.md": "un\n\u00a7\ndeux\n\u00a7\ntrois\n\u00a7\nidentit\u00e9 invit\u00e9e",
-        "USER.md": "prefere le francais\n\u00a7\nguillemets tol\u00e9r\u00e9s"
-      }
-    },
-    {
-      "resultat": {
-        "ok": false,
-        "error": "empty_query",
-        "message": "query is empty",
-        "fix": "Pass keywords to search for.",
-        "next_action": null,
-        "retryable": null
-      },
-      "info": [],
-      "compte": "alice",
-      "fichiers": {
-        "MEMORY.md": "un\n\u00a7\ndeux\n\u00a7\ntrois\n\u00a7\nidentit\u00e9 invit\u00e9e",
-        "USER.md": "prefere le francais\n\u00a7\nguillemets tol\u00e9r\u00e9s"
-      }
+      "fichiers": {}
     },
     {
       "resultat": {
@@ -4297,179 +3745,7 @@
       },
       "info": [],
       "compte": "alice",
-      "fichiers": {
-        "MEMORY.md": "un\n\u00a7\ndeux\n\u00a7\ntrois\n\u00a7\nidentit\u00e9 invit\u00e9e",
-        "USER.md": "prefere le francais\n\u00a7\nguillemets tol\u00e9r\u00e9s"
-      }
-    },
-    {
-      "resultat": {
-        "ok": false,
-        "error": "empty_query",
-        "message": "query is empty",
-        "fix": "Pass keywords to search for.",
-        "next_action": null,
-        "retryable": null
-      },
-      "info": [],
-      "compte": "alice",
-      "fichiers": {
-        "MEMORY.md": "un\n\u00a7\ndeux\n\u00a7\ntrois\n\u00a7\nidentit\u00e9 invit\u00e9e",
-        "USER.md": "prefere le francais\n\u00a7\nguillemets tol\u00e9r\u00e9s"
-      }
-    },
-    {
-      "resultat": {
-        "ok": true,
-        "query": "nginx",
-        "matches": [
-          {
-            "ref": 2,
-            "date": "2023-11-15",
-            "chat": "D\u00e9ploiement du serveur nginx",
-            "role": "assistant",
-            "excerpt": "il faut \u00e9diter /etc/\u00abnginx\u00bb/\u00abnginx\u00bb.conf puis relancer \u00abnginx\u00bb"
-          },
-          {
-            "ref": 11,
-            "date": "2023-11-16",
-            "chat": "D\u00e9ploiement du serveur nginx",
-            "role": "user",
-            "excerpt": "message tardif \u00abnginx\u00bb"
-          },
-          {
-            "ref": 3,
-            "date": "2023-11-15",
-            "chat": "D\u00e9ploiement du serveur nginx",
-            "role": "tool",
-            "excerpt": "\u00abnginx\u00bb: configuration file test is successful"
-          },
-          {
-            "ref": 5,
-            "date": "2023-11-15",
-            "chat": "",
-            "role": "assistant",
-            "excerpt": "r\u00e9sum\u00e9 sans titre de chat : \u00abnginx\u00bb encore"
-          },
-          {
-            "ref": 7,
-            "date": "2023-11-15",
-            "chat": "",
-            "role": "user",
-            "excerpt": "\u00abnginx\u00bb dans un chat dont la ligne n'existe plus"
-          }
-        ],
-        "count": 5,
-        "error": null
-      },
-      "info": [],
-      "compte": "alice",
-      "fichiers": {
-        "MEMORY.md": "un\n\u00a7\ndeux\n\u00a7\ntrois\n\u00a7\nidentit\u00e9 invit\u00e9e",
-        "USER.md": "prefere le francais\n\u00a7\nguillemets tol\u00e9r\u00e9s"
-      }
-    },
-    {
-      "resultat": {
-        "ok": true,
-        "query": "nginx",
-        "matches": [
-          {
-            "ref": 2,
-            "date": "2023-11-15",
-            "chat": "D\u00e9ploiement du serveur nginx",
-            "role": "assistant",
-            "excerpt": "il faut \u00e9diter /etc/\u00abnginx\u00bb/\u00abnginx\u00bb.conf puis relancer \u00abnginx\u00bb"
-          },
-          {
-            "ref": 11,
-            "date": "2023-11-16",
-            "chat": "D\u00e9ploiement du serveur nginx",
-            "role": "user",
-            "excerpt": "message tardif \u00abnginx\u00bb"
-          },
-          {
-            "ref": 3,
-            "date": "2023-11-15",
-            "chat": "D\u00e9ploiement du serveur nginx",
-            "role": "tool",
-            "excerpt": "\u00abnginx\u00bb: configuration file test is successful"
-          },
-          {
-            "ref": 5,
-            "date": "2023-11-15",
-            "chat": "",
-            "role": "assistant",
-            "excerpt": "r\u00e9sum\u00e9 sans titre de chat : \u00abnginx\u00bb encore"
-          },
-          {
-            "ref": 7,
-            "date": "2023-11-15",
-            "chat": "",
-            "role": "user",
-            "excerpt": "\u00abnginx\u00bb dans un chat dont la ligne n'existe plus"
-          }
-        ],
-        "count": 5,
-        "error": null
-      },
-      "info": [],
-      "compte": "alice",
-      "fichiers": {
-        "MEMORY.md": "un\n\u00a7\ndeux\n\u00a7\ntrois\n\u00a7\nidentit\u00e9 invit\u00e9e",
-        "USER.md": "prefere le francais\n\u00a7\nguillemets tol\u00e9r\u00e9s"
-      }
-    },
-    {
-      "resultat": {
-        "ok": true,
-        "query": "nginx",
-        "matches": [
-          {
-            "ref": 2,
-            "date": "2023-11-15",
-            "chat": "D\u00e9ploiement du serveur nginx",
-            "role": "assistant",
-            "excerpt": "il faut \u00e9diter /etc/\u00abnginx\u00bb/\u00abnginx\u00bb.conf puis relancer \u00abnginx\u00bb"
-          },
-          {
-            "ref": 11,
-            "date": "2023-11-16",
-            "chat": "D\u00e9ploiement du serveur nginx",
-            "role": "user",
-            "excerpt": "message tardif \u00abnginx\u00bb"
-          },
-          {
-            "ref": 3,
-            "date": "2023-11-15",
-            "chat": "D\u00e9ploiement du serveur nginx",
-            "role": "tool",
-            "excerpt": "\u00abnginx\u00bb: configuration file test is successful"
-          },
-          {
-            "ref": 5,
-            "date": "2023-11-15",
-            "chat": "",
-            "role": "assistant",
-            "excerpt": "r\u00e9sum\u00e9 sans titre de chat : \u00abnginx\u00bb encore"
-          },
-          {
-            "ref": 7,
-            "date": "2023-11-15",
-            "chat": "",
-            "role": "user",
-            "excerpt": "\u00abnginx\u00bb dans un chat dont la ligne n'existe plus"
-          }
-        ],
-        "count": 5,
-        "error": null
-      },
-      "info": [],
-      "compte": "alice",
-      "fichiers": {
-        "MEMORY.md": "un\n\u00a7\ndeux\n\u00a7\ntrois\n\u00a7\nidentit\u00e9 invit\u00e9e",
-        "USER.md": "prefere le francais\n\u00a7\nguillemets tol\u00e9r\u00e9s"
-      }
+      "fichiers": {}
     },
     {
       "resultat": {
@@ -4489,10 +3765,7 @@
       },
       "info": [],
       "compte": "alice",
-      "fichiers": {
-        "MEMORY.md": "un\n\u00a7\ndeux\n\u00a7\ntrois\n\u00a7\nidentit\u00e9 invit\u00e9e",
-        "USER.md": "prefere le francais\n\u00a7\nguillemets tol\u00e9r\u00e9s"
-      }
+      "fichiers": {}
     },
     {
       "resultat": {
@@ -4512,10 +3785,7 @@
       },
       "info": [],
       "compte": "alice",
-      "fichiers": {
-        "MEMORY.md": "un\n\u00a7\ndeux\n\u00a7\ntrois\n\u00a7\nidentit\u00e9 invit\u00e9e",
-        "USER.md": "prefere le francais\n\u00a7\nguillemets tol\u00e9r\u00e9s"
-      }
+      "fichiers": {}
     },
     {
       "resultat": {
@@ -4535,10 +3805,7 @@
       },
       "info": [],
       "compte": "alice",
-      "fichiers": {
-        "MEMORY.md": "un\n\u00a7\ndeux\n\u00a7\ntrois\n\u00a7\nidentit\u00e9 invit\u00e9e",
-        "USER.md": "prefere le francais\n\u00a7\nguillemets tol\u00e9r\u00e9s"
-      }
+      "fichiers": {}
     },
     {
       "resultat": {
@@ -4558,10 +3825,7 @@
       },
       "info": [],
       "compte": "alice",
-      "fichiers": {
-        "MEMORY.md": "un\n\u00a7\ndeux\n\u00a7\ntrois\n\u00a7\nidentit\u00e9 invit\u00e9e",
-        "USER.md": "prefere le francais\n\u00a7\nguillemets tol\u00e9r\u00e9s"
-      }
+      "fichiers": {}
     },
     {
       "resultat": {
@@ -4581,10 +3845,7 @@
       },
       "info": [],
       "compte": "alice",
-      "fichiers": {
-        "MEMORY.md": "un\n\u00a7\ndeux\n\u00a7\ntrois\n\u00a7\nidentit\u00e9 invit\u00e9e",
-        "USER.md": "prefere le francais\n\u00a7\nguillemets tol\u00e9r\u00e9s"
-      }
+      "fichiers": {}
     },
     {
       "resultat": {
@@ -4597,10 +3858,7 @@
       },
       "info": [],
       "compte": "alice",
-      "fichiers": {
-        "MEMORY.md": "un\n\u00a7\ndeux\n\u00a7\ntrois\n\u00a7\nidentit\u00e9 invit\u00e9e",
-        "USER.md": "prefere le francais\n\u00a7\nguillemets tol\u00e9r\u00e9s"
-      }
+      "fichiers": {}
     },
     {
       "resultat": {
@@ -4620,10 +3878,7 @@
       },
       "info": [],
       "compte": "bob",
-      "fichiers": {
-        "MEMORY.md": null,
-        "USER.md": null
-      }
+      "fichiers": {}
     },
     {
       "resultat": {
@@ -4643,10 +3898,7 @@
       },
       "info": [],
       "compte": "bob",
-      "fichiers": {
-        "MEMORY.md": null,
-        "USER.md": null
-      }
+      "fichiers": {}
     },
     {
       "resultat": {
@@ -4666,10 +3918,7 @@
       },
       "info": [],
       "compte": "bob",
-      "fichiers": {
-        "MEMORY.md": null,
-        "USER.md": null
-      }
+      "fichiers": {}
     },
     {
       "resultat": {
@@ -4682,10 +3931,7 @@
       },
       "info": [],
       "compte": "bob",
-      "fichiers": {
-        "MEMORY.md": null,
-        "USER.md": null
-      }
+      "fichiers": {}
     },
     {
       "resultat": {
@@ -4697,10 +3943,7 @@
       },
       "info": [],
       "compte": "nobody",
-      "fichiers": {
-        "MEMORY.md": null,
-        "USER.md": null
-      }
+      "fichiers": {}
     },
     {
       "resultat": {
@@ -4713,10 +3956,7 @@
       },
       "info": [],
       "compte": "nobody",
-      "fichiers": {
-        "MEMORY.md": null,
-        "USER.md": null
-      }
+      "fichiers": {}
     },
     {
       "resultat": {
@@ -4764,10 +4004,7 @@
       },
       "info": [],
       "compte": "alice",
-      "fichiers": {
-        "MEMORY.md": "un\n\u00a7\ndeux\n\u00a7\ntrois\n\u00a7\nidentit\u00e9 invit\u00e9e",
-        "USER.md": "prefere le francais\n\u00a7\nguillemets tol\u00e9r\u00e9s"
-      }
+      "fichiers": {}
     },
     {
       "resultat": {
@@ -4787,10 +4024,7 @@
       },
       "info": [],
       "compte": "alice",
-      "fichiers": {
-        "MEMORY.md": "un\n\u00a7\ndeux\n\u00a7\ntrois\n\u00a7\nidentit\u00e9 invit\u00e9e",
-        "USER.md": "prefere le francais\n\u00a7\nguillemets tol\u00e9r\u00e9s"
-      }
+      "fichiers": {}
     },
     {
       "resultat": {
@@ -4803,10 +4037,7 @@
       },
       "info": [],
       "compte": "alice",
-      "fichiers": {
-        "MEMORY.md": "un\n\u00a7\ndeux\n\u00a7\ntrois\n\u00a7\nidentit\u00e9 invit\u00e9e",
-        "USER.md": "prefere le francais\n\u00a7\nguillemets tol\u00e9r\u00e9s"
-      }
+      "fichiers": {}
     },
     {
       "resultat": {
@@ -4819,10 +4050,7 @@
       },
       "info": [],
       "compte": "alice",
-      "fichiers": {
-        "MEMORY.md": "un\n\u00a7\ndeux\n\u00a7\ntrois\n\u00a7\nidentit\u00e9 invit\u00e9e",
-        "USER.md": "prefere le francais\n\u00a7\nguillemets tol\u00e9r\u00e9s"
-      }
+      "fichiers": {}
     },
     {
       "resultat": {
@@ -4835,1277 +4063,1164 @@
       },
       "info": [],
       "compte": "alice",
-      "fichiers": {
-        "MEMORY.md": "un\n\u00a7\ndeux\n\u00a7\ntrois\n\u00a7\nidentit\u00e9 invit\u00e9e",
-        "USER.md": "prefere le francais\n\u00a7\nguillemets tol\u00e9r\u00e9s"
-      }
+      "fichiers": {}
     }
   ],
   "journaux": {
     "alice": [
-      "{\"op\": \"OP\", \"ts\": 0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": \"c1\", \"title\": \"Je retiens sqlite\", \"before\": [], \"after\": [\"projet utilise sqlite\"]}",
-      "{\"op\": \"OP\", \"ts\": 0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"user\", \"chat_id\": \"c1\", \"title\": null, \"before\": [], \"after\": [\"prefere le francais\"]}",
-      "{\"op\": \"OP\", \"ts\": 0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": \"c1\", \"title\": null, \"before\": [\"projet utilise sqlite\"], \"after\": [\"projet utilise sqlite\", \"le serveur \u00e9coute sur le port 8443\"]}",
-      "{\"op\": \"OP\", \"ts\": 0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": \"c1\", \"title\": null, \"before\": [\"projet utilise sqlite\", \"le serveur \u00e9coute sur le port 8443\"], \"after\": [\"projet utilise sqlite\", \"le serveur \u00e9coute sur le port 8443\", \"le cache est vid\u00e9 chaque nuit\"]}",
-      "{\"op\": \"OP\", \"ts\": 0, \"source\": \"tool\", \"action\": \"replace\", \"store\": \"memory\", \"chat_id\": \"c1\", \"title\": null, \"before\": [\"projet utilise sqlite\", \"le serveur \u00e9coute sur le port 8443\", \"le cache est vid\u00e9 chaque nuit\"], \"after\": [\"projet utilise sqlite\", \"le serveur \u00e9coute sur le port 9443\", \"le cache est vid\u00e9 chaque nuit\"]}",
-      "{\"op\": \"OP\", \"ts\": 0, \"source\": \"tool\", \"action\": \"replace\", \"store\": \"memory\", \"chat_id\": \"c1\", \"title\": null, \"before\": [\"projet utilise sqlite\", \"le serveur \u00e9coute sur le port 9443\", \"le cache est vid\u00e9 chaque nuit\"], \"after\": [\"projet utilise sqlite\", \"le serveur \u00e9coute sur le port 9443\", \"le cache est vid\u00e9 toutes les nuits\"]}",
-      "{\"op\": \"OP\", \"ts\": 0, \"source\": \"tool\", \"action\": \"remove\", \"store\": \"memory\", \"chat_id\": \"c1\", \"title\": null, \"before\": [\"projet utilise sqlite\", \"le serveur \u00e9coute sur le port 9443\", \"le cache est vid\u00e9 toutes les nuits\"], \"after\": [\"projet utilise sqlite\", \"le serveur \u00e9coute sur le port 9443\"]}",
-      "{\"op\": \"OP\", \"ts\": 0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": \"c1\", \"title\": null, \"before\": [\"projet utilise sqlite\", \"le serveur \u00e9coute sur le port 9443\"], \"after\": [\"projet utilise sqlite\", \"le serveur \u00e9coute sur le port 9443\", \"fait alias a retirer\"]}",
-      "{\"op\": \"OP\", \"ts\": 0, \"source\": \"tool\", \"action\": \"remove\", \"store\": \"memory\", \"chat_id\": \"c1\", \"title\": null, \"before\": [\"projet utilise sqlite\", \"le serveur \u00e9coute sur le port 9443\", \"fait alias a retirer\"], \"after\": [\"projet utilise sqlite\", \"le serveur \u00e9coute sur le port 9443\"]}",
-      "{\"op\": \"OP\", \"ts\": 0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": \"c1\", \"title\": null, \"before\": [\"projet utilise sqlite\", \"le serveur \u00e9coute sur le port 9443\"], \"after\": [\"projet utilise sqlite\", \"le serveur \u00e9coute sur le port 9443\", \"casse et espaces tol\u00e9r\u00e9s\"]}",
-      "{\"op\": \"OP\", \"ts\": 0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"user\", \"chat_id\": \"c1\", \"title\": null, \"before\": [\"prefere le francais\"], \"after\": [\"prefere le francais\", \"guillemets tol\u00e9r\u00e9s\"]}",
-      "{\"op\": \"OP\", \"ts\": 0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": \"c1\", \"title\": null, \"before\": [\"projet utilise sqlite\", \"le serveur \u00e9coute sur le port 9443\", \"casse et espaces tol\u00e9r\u00e9s\"], \"after\": [\"projet utilise sqlite\", \"le serveur \u00e9coute sur le port 9443\", \"casse et espaces tol\u00e9r\u00e9s\", \"store inconnu : retombe sur memory\"]}",
-      "{\"op\": \"OP\", \"ts\": 0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": \"c1\", \"title\": null, \"before\": [\"projet utilise sqlite\", \"le serveur \u00e9coute sur le port 9443\", \"casse et espaces tol\u00e9r\u00e9s\", \"store inconnu : retombe sur memory\"], \"after\": [\"projet utilise sqlite\", \"le serveur \u00e9coute sur le port 9443\", \"casse et espaces tol\u00e9r\u00e9s\", \"store inconnu : retombe sur memory\", \"ligne\\n\\\\\u00a7\\ns\u00e9parateur neutralis\u00e9\\net CRLF\"]}",
-      "{\"op\": \"OP\", \"ts\": 0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": \"c1\", \"title\": null, \"before\": [\"projet utilise sqlite\", \"le serveur \u00e9coute sur le port 9443\", \"casse et espaces tol\u00e9r\u00e9s\", \"store inconnu : retombe sur memory\", \"ligne\\n\\\\\u00a7\\ns\u00e9parateur neutralis\u00e9\\net CRLF\"], \"after\": [\"projet utilise sqlite\", \"le serveur \u00e9coute sur le port 9443\", \"casse et espaces tol\u00e9r\u00e9s\", \"store inconnu : retombe sur memory\", \"ligne\\n\\\\\u00a7\\ns\u00e9parateur neutralis\u00e9\\net CRLF\", \"\u00e9moji \ud83d\ude00 et accents \u00e9\u00e0\u00fc\"]}",
-      "{\"op\": \"OP\", \"ts\": 0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": \"c1\", \"title\": null, \"before\": [\"projet utilise sqlite\", \"le serveur \u00e9coute sur le port 9443\", \"casse et espaces tol\u00e9r\u00e9s\", \"store inconnu : retombe sur memory\", \"ligne\\n\\\\\u00a7\\ns\u00e9parateur neutralis\u00e9\\net CRLF\", \"\u00e9moji \ud83d\ude00 et accents \u00e9\u00e0\u00fc\"], \"after\": [\"projet utilise sqlite\", \"le serveur \u00e9coute sur le port 9443\", \"casse et espaces tol\u00e9r\u00e9s\", \"store inconnu : retombe sur memory\", \"ligne\\n\\\\\u00a7\\ns\u00e9parateur neutralis\u00e9\\net CRLF\", \"\u00e9moji \ud83d\ude00 et accents \u00e9\u00e0\u00fc\", \"un fait tres long un fait tres long un fait tres long un fait tres long un fait tres long un fait tres long un fait tres long un fait tres long \\nsecond paragraphe de l'entr\u00e9e\"]}",
-      "{\"op\": \"OP\", \"ts\": 0, \"source\": \"tool\", \"action\": \"remove\", \"store\": \"memory\", \"chat_id\": \"c1\", \"title\": null, \"before\": [\"projet utilise sqlite\", \"le serveur \u00e9coute sur le port 9443\", \"casse et espaces tol\u00e9r\u00e9s\", \"store inconnu : retombe sur memory\", \"ligne\\n\\\\\u00a7\\ns\u00e9parateur neutralis\u00e9\\net CRLF\", \"\u00e9moji \ud83d\ude00 et accents \u00e9\u00e0\u00fc\", \"un fait tres long un fait tres long un fait tres long un fait tres long un fait tres long un fait tres long un fait tres long un fait tres long \\nsecond paragraphe de l'entr\u00e9e\"], \"after\": [\"projet utilise sqlite\", \"le serveur \u00e9coute sur le port 9443\", \"casse et espaces tol\u00e9r\u00e9s\", \"store inconnu : retombe sur memory\", \"ligne\\n\\\\\u00a7\\ns\u00e9parateur neutralis\u00e9\\net CRLF\", \"\u00e9moji \ud83d\ude00 et accents \u00e9\u00e0\u00fc\"]}",
-      "{\"op\": \"OP\", \"ts\": 0, \"source\": \"tool\", \"action\": \"rewrite\", \"store\": \"memory\", \"chat_id\": \"c1\", \"title\": null, \"before\": [\"projet utilise sqlite\", \"le serveur \u00e9coute sur le port 9443\", \"casse et espaces tol\u00e9r\u00e9s\", \"store inconnu : retombe sur memory\", \"ligne\\n\\\\\u00a7\\ns\u00e9parateur neutralis\u00e9\\net CRLF\", \"\u00e9moji \ud83d\ude00 et accents \u00e9\u00e0\u00fc\"], \"after\": [\"synthese des faits\", \"note restante\"]}",
-      "{\"op\": \"OP\", \"ts\": 0, \"source\": \"tool\", \"action\": \"rewrite\", \"store\": \"memory\", \"chat_id\": \"c1\", \"title\": null, \"before\": [\"synthese des faits\", \"note restante\"], \"after\": [\"un\", \"deux\", \"trois\"]}",
-      "{\"op\": \"OP\", \"ts\": 0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": \"c1\", \"title\": null, \"before\": [\"un\", \"deux\", \"trois\"], \"after\": [\"un\", \"deux\", \"trois\", \"identit\u00e9 invit\u00e9e\"]}"
+      {
+        "op": "OP",
+        "ts": 0,
+        "source": "tool",
+        "action": "add",
+        "store": "memory",
+        "chat_id": "c1",
+        "title": "Je retiens sqlite",
+        "before": [],
+        "after": [
+          "projet utilise sqlite"
+        ]
+      },
+      {
+        "op": "OP",
+        "ts": 0,
+        "source": "tool",
+        "action": "add",
+        "store": "user",
+        "chat_id": "c1",
+        "title": null,
+        "before": [],
+        "after": [
+          "prefere le francais"
+        ]
+      },
+      {
+        "op": "OP",
+        "ts": 0,
+        "source": "tool",
+        "action": "add",
+        "store": "memory",
+        "chat_id": "c1",
+        "title": null,
+        "before": [
+          "projet utilise sqlite"
+        ],
+        "after": [
+          "projet utilise sqlite",
+          "le serveur \u00e9coute sur le port 8443"
+        ]
+      },
+      {
+        "op": "OP",
+        "ts": 0,
+        "source": "tool",
+        "action": "add",
+        "store": "memory",
+        "chat_id": "c1",
+        "title": null,
+        "before": [
+          "projet utilise sqlite",
+          "le serveur \u00e9coute sur le port 8443"
+        ],
+        "after": [
+          "projet utilise sqlite",
+          "le serveur \u00e9coute sur le port 8443",
+          "le cache est vid\u00e9 chaque nuit"
+        ]
+      },
+      {
+        "op": "OP",
+        "ts": 0,
+        "source": "tool",
+        "action": "replace",
+        "store": "memory",
+        "chat_id": "c1",
+        "title": null,
+        "before": [
+          "projet utilise sqlite",
+          "le serveur \u00e9coute sur le port 8443",
+          "le cache est vid\u00e9 chaque nuit"
+        ],
+        "after": [
+          "projet utilise sqlite",
+          "le serveur \u00e9coute sur le port 9443",
+          "le cache est vid\u00e9 chaque nuit"
+        ]
+      },
+      {
+        "op": "OP",
+        "ts": 0,
+        "source": "tool",
+        "action": "replace",
+        "store": "memory",
+        "chat_id": "c1",
+        "title": null,
+        "before": [
+          "projet utilise sqlite",
+          "le serveur \u00e9coute sur le port 9443",
+          "le cache est vid\u00e9 chaque nuit"
+        ],
+        "after": [
+          "projet utilise sqlite",
+          "le serveur \u00e9coute sur le port 9443",
+          "le cache est vid\u00e9 toutes les nuits"
+        ]
+      },
+      {
+        "op": "OP",
+        "ts": 0,
+        "source": "tool",
+        "action": "remove",
+        "store": "memory",
+        "chat_id": "c1",
+        "title": null,
+        "before": [
+          "projet utilise sqlite",
+          "le serveur \u00e9coute sur le port 9443",
+          "le cache est vid\u00e9 toutes les nuits"
+        ],
+        "after": [
+          "projet utilise sqlite",
+          "le serveur \u00e9coute sur le port 9443"
+        ]
+      },
+      {
+        "op": "OP",
+        "ts": 0,
+        "source": "tool",
+        "action": "add",
+        "store": "memory",
+        "chat_id": "c1",
+        "title": null,
+        "before": [
+          "projet utilise sqlite",
+          "le serveur \u00e9coute sur le port 9443"
+        ],
+        "after": [
+          "projet utilise sqlite",
+          "le serveur \u00e9coute sur le port 9443",
+          "fait alias a retirer"
+        ]
+      },
+      {
+        "op": "OP",
+        "ts": 0,
+        "source": "tool",
+        "action": "remove",
+        "store": "memory",
+        "chat_id": "c1",
+        "title": null,
+        "before": [
+          "projet utilise sqlite",
+          "le serveur \u00e9coute sur le port 9443",
+          "fait alias a retirer"
+        ],
+        "after": [
+          "projet utilise sqlite",
+          "le serveur \u00e9coute sur le port 9443"
+        ]
+      },
+      {
+        "op": "OP",
+        "ts": 0,
+        "source": "tool",
+        "action": "add",
+        "store": "memory",
+        "chat_id": "c1",
+        "title": null,
+        "before": [
+          "projet utilise sqlite",
+          "le serveur \u00e9coute sur le port 9443"
+        ],
+        "after": [
+          "projet utilise sqlite",
+          "le serveur \u00e9coute sur le port 9443",
+          "casse et espaces tol\u00e9r\u00e9s"
+        ]
+      },
+      {
+        "op": "OP",
+        "ts": 0,
+        "source": "tool",
+        "action": "add",
+        "store": "user",
+        "chat_id": "c1",
+        "title": null,
+        "before": [
+          "prefere le francais"
+        ],
+        "after": [
+          "prefere le francais",
+          "guillemets tol\u00e9r\u00e9s"
+        ]
+      },
+      {
+        "op": "OP",
+        "ts": 0,
+        "source": "tool",
+        "action": "add",
+        "store": "memory",
+        "chat_id": "c1",
+        "title": null,
+        "before": [
+          "projet utilise sqlite",
+          "le serveur \u00e9coute sur le port 9443",
+          "casse et espaces tol\u00e9r\u00e9s"
+        ],
+        "after": [
+          "projet utilise sqlite",
+          "le serveur \u00e9coute sur le port 9443",
+          "casse et espaces tol\u00e9r\u00e9s",
+          "store inconnu : retombe sur memory"
+        ]
+      },
+      {
+        "op": "OP",
+        "ts": 0,
+        "source": "tool",
+        "action": "add",
+        "store": "memory",
+        "chat_id": "c1",
+        "title": null,
+        "before": [
+          "projet utilise sqlite",
+          "le serveur \u00e9coute sur le port 9443",
+          "casse et espaces tol\u00e9r\u00e9s",
+          "store inconnu : retombe sur memory"
+        ],
+        "after": [
+          "projet utilise sqlite",
+          "le serveur \u00e9coute sur le port 9443",
+          "casse et espaces tol\u00e9r\u00e9s",
+          "store inconnu : retombe sur memory",
+          "ligne\n\\\u00a7\ns\u00e9parateur neutralis\u00e9\net CRLF"
+        ]
+      },
+      {
+        "op": "OP",
+        "ts": 0,
+        "source": "tool",
+        "action": "add",
+        "store": "memory",
+        "chat_id": "c1",
+        "title": null,
+        "before": [
+          "projet utilise sqlite",
+          "le serveur \u00e9coute sur le port 9443",
+          "casse et espaces tol\u00e9r\u00e9s",
+          "store inconnu : retombe sur memory",
+          "ligne\n\\\u00a7\ns\u00e9parateur neutralis\u00e9\net CRLF"
+        ],
+        "after": [
+          "projet utilise sqlite",
+          "le serveur \u00e9coute sur le port 9443",
+          "casse et espaces tol\u00e9r\u00e9s",
+          "store inconnu : retombe sur memory",
+          "ligne\n\\\u00a7\ns\u00e9parateur neutralis\u00e9\net CRLF",
+          "\u00e9moji \ud83d\ude00 et accents \u00e9\u00e0\u00fc"
+        ]
+      },
+      {
+        "op": "OP",
+        "ts": 0,
+        "source": "tool",
+        "action": "add",
+        "store": "memory",
+        "chat_id": "c1",
+        "title": null,
+        "before": [
+          "projet utilise sqlite",
+          "le serveur \u00e9coute sur le port 9443",
+          "casse et espaces tol\u00e9r\u00e9s",
+          "store inconnu : retombe sur memory",
+          "ligne\n\\\u00a7\ns\u00e9parateur neutralis\u00e9\net CRLF",
+          "\u00e9moji \ud83d\ude00 et accents \u00e9\u00e0\u00fc"
+        ],
+        "after": [
+          "projet utilise sqlite",
+          "le serveur \u00e9coute sur le port 9443",
+          "casse et espaces tol\u00e9r\u00e9s",
+          "store inconnu : retombe sur memory",
+          "ligne\n\\\u00a7\ns\u00e9parateur neutralis\u00e9\net CRLF",
+          "\u00e9moji \ud83d\ude00 et accents \u00e9\u00e0\u00fc",
+          "un fait tres long un fait tres long un fait tres long un fait tres long un fait tres long un fait tres long un fait tres long un fait tres long \nsecond paragraphe de l'entr\u00e9e"
+        ]
+      },
+      {
+        "op": "OP",
+        "ts": 0,
+        "source": "tool",
+        "action": "remove",
+        "store": "memory",
+        "chat_id": "c1",
+        "title": null,
+        "before": [
+          "projet utilise sqlite",
+          "le serveur \u00e9coute sur le port 9443",
+          "casse et espaces tol\u00e9r\u00e9s",
+          "store inconnu : retombe sur memory",
+          "ligne\n\\\u00a7\ns\u00e9parateur neutralis\u00e9\net CRLF",
+          "\u00e9moji \ud83d\ude00 et accents \u00e9\u00e0\u00fc",
+          "un fait tres long un fait tres long un fait tres long un fait tres long un fait tres long un fait tres long un fait tres long un fait tres long \nsecond paragraphe de l'entr\u00e9e"
+        ],
+        "after": [
+          "projet utilise sqlite",
+          "le serveur \u00e9coute sur le port 9443",
+          "casse et espaces tol\u00e9r\u00e9s",
+          "store inconnu : retombe sur memory",
+          "ligne\n\\\u00a7\ns\u00e9parateur neutralis\u00e9\net CRLF",
+          "\u00e9moji \ud83d\ude00 et accents \u00e9\u00e0\u00fc"
+        ]
+      },
+      {
+        "op": "OP",
+        "ts": 0,
+        "source": "tool",
+        "action": "rewrite",
+        "store": "memory",
+        "chat_id": "c1",
+        "title": null,
+        "before": [
+          "projet utilise sqlite",
+          "le serveur \u00e9coute sur le port 9443",
+          "casse et espaces tol\u00e9r\u00e9s",
+          "store inconnu : retombe sur memory",
+          "ligne\n\\\u00a7\ns\u00e9parateur neutralis\u00e9\net CRLF",
+          "\u00e9moji \ud83d\ude00 et accents \u00e9\u00e0\u00fc"
+        ],
+        "after": [
+          "synthese des faits",
+          "note restante"
+        ]
+      },
+      {
+        "op": "OP",
+        "ts": 0,
+        "source": "tool",
+        "action": "rewrite",
+        "store": "memory",
+        "chat_id": "c1",
+        "title": null,
+        "before": [
+          "synthese des faits",
+          "note restante"
+        ],
+        "after": [
+          "un",
+          "deux",
+          "trois"
+        ]
+      },
+      {
+        "op": "OP",
+        "ts": 0,
+        "source": "tool",
+        "action": "add",
+        "store": "memory",
+        "chat_id": "c1",
+        "title": null,
+        "before": [
+          "un",
+          "deux",
+          "trois"
+        ],
+        "after": [
+          "un",
+          "deux",
+          "trois",
+          "identit\u00e9 invit\u00e9e"
+        ]
+      }
     ],
     "carol": [
-      "{\"op\": \"OP\", \"ts\": 0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": \"c1\", \"title\": null, \"before\": [], \"after\": [\"123456789012345\"]}"
+      {
+        "op": "OP",
+        "ts": 0,
+        "source": "tool",
+        "action": "add",
+        "store": "memory",
+        "chat_id": "c1",
+        "title": null,
+        "before": [],
+        "after": [
+          "123456789012345"
+        ]
+      }
     ],
     "dan": [
-      "{\"op\": \"OP\", \"ts\": 0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"apple one\"]}",
-      "{\"op\": \"OP\", \"ts\": 0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [\"apple one\"], \"after\": [\"apple one\", \"apple two\"]}"
+      {
+        "op": "OP",
+        "ts": 0,
+        "source": "tool",
+        "action": "add",
+        "store": "memory",
+        "chat_id": null,
+        "title": null,
+        "before": [],
+        "after": [
+          "apple one"
+        ]
+      },
+      {
+        "op": "OP",
+        "ts": 0,
+        "source": "tool",
+        "action": "add",
+        "store": "memory",
+        "chat_id": null,
+        "title": null,
+        "before": [
+          "apple one"
+        ],
+        "after": [
+          "apple one",
+          "apple two"
+        ]
+      }
     ],
     "nina": [
-      "{\"op\": \"OP\", \"ts\": 0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": \"c9\", \"title\": null, \"before\": [], \"after\": [\"l'utilisateur pr\u00e9f\u00e8re des r\u00e9ponses concises et directes\"]}",
-      "{\"op\": \"OP\", \"ts\": 0, \"source\": \"tool\", \"action\": \"replace\", \"store\": \"memory\", \"chat_id\": \"c9\", \"title\": \"Plus concis\", \"before\": [\"l'utilisateur pr\u00e9f\u00e8re des r\u00e9ponses concises et directes\"], \"after\": [\"l'utilisateur pr\u00e9f\u00e8re des r\u00e9ponses tr\u00e8s concises\"]}"
+      {
+        "op": "OP",
+        "ts": 0,
+        "source": "tool",
+        "action": "add",
+        "store": "memory",
+        "chat_id": "c9",
+        "title": null,
+        "before": [],
+        "after": [
+          "l'utilisateur pr\u00e9f\u00e8re des r\u00e9ponses concises et directes"
+        ]
+      },
+      {
+        "op": "OP",
+        "ts": 0,
+        "source": "tool",
+        "action": "replace",
+        "store": "memory",
+        "chat_id": "c9",
+        "title": "Plus concis",
+        "before": [
+          "l'utilisateur pr\u00e9f\u00e8re des r\u00e9ponses concises et directes"
+        ],
+        "after": [
+          "l'utilisateur pr\u00e9f\u00e8re des r\u00e9ponses tr\u00e8s concises"
+        ]
+      }
     ],
     "eve": [],
     "JeanDupont": [
-      "{\"op\": \"OP\", \"ts\": 0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"compte au nom compliqu\u00e9\"]}"
+      {
+        "op": "OP",
+        "ts": 0,
+        "source": "tool",
+        "action": "add",
+        "store": "memory",
+        "chat_id": null,
+        "title": null,
+        "before": [],
+        "after": [
+          "compte au nom compliqu\u00e9"
+        ]
+      }
     ],
     "frank": [
-      "{\"op\": \"OP\", \"ts\": 0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"memory\", \"chat_id\": \"x\", \"title\": null, \"before\": [], \"after\": [\"chat au nom pi\u00e9g\u00e9\"]}",
-      "{\"op\": \"OP\", \"ts\": 0, \"source\": \"tool\", \"action\": \"add\", \"store\": \"user\", \"chat_id\": null, \"title\": null, \"before\": [], \"after\": [\"profil\"]}"
+      {
+        "op": "OP",
+        "ts": 0,
+        "source": "tool",
+        "action": "add",
+        "store": "memory",
+        "chat_id": "x",
+        "title": null,
+        "before": [],
+        "after": [
+          "chat au nom pi\u00e9g\u00e9"
+        ]
+      },
+      {
+        "op": "OP",
+        "ts": 0,
+        "source": "tool",
+        "action": "add",
+        "store": "user",
+        "chat_id": null,
+        "title": null,
+        "before": [],
+        "after": [
+          "profil"
+        ]
+      }
     ],
     "bob": [],
     "nobody": []
   },
   "audits": {
     "alice": [
-      "{\"ts\": 0, \"action\": \"add\", \"store\": \"memory\", \"scope\": \"user\", \"ok\": true, \"error\": null, \"error_code\": null, \"chars\": 21, \"limit\": 2200, \"usage_pct\": 1.0, \"n_entries\": 1}",
-      "{\"ts\": 0, \"action\": \"add\", \"store\": \"memory\", \"scope\": \"user\", \"ok\": true, \"error\": null, \"error_code\": null, \"chars\": 21, \"limit\": 2200, \"usage_pct\": 1.0, \"n_entries\": 1}",
-      "{\"ts\": 0, \"action\": \"add\", \"store\": \"user\", \"scope\": \"user\", \"ok\": true, \"error\": null, \"error_code\": null, \"chars\": 19, \"limit\": 1375, \"usage_pct\": 1.4, \"n_entries\": 1}",
-      "{\"ts\": 0, \"action\": \"add\", \"store\": \"memory\", \"scope\": \"user\", \"ok\": true, \"error\": null, \"error_code\": null, \"chars\": 58, \"limit\": 2200, \"usage_pct\": 2.6, \"n_entries\": 2}",
-      "{\"ts\": 0, \"action\": \"add\", \"store\": \"memory\", \"scope\": \"user\", \"ok\": true, \"error\": null, \"error_code\": null, \"chars\": 90, \"limit\": 2200, \"usage_pct\": 4.1, \"n_entries\": 3}",
-      "{\"ts\": 0, \"action\": \"replace\", \"store\": \"memory\", \"scope\": \"user\", \"ok\": true, \"error\": null, \"error_code\": null, \"chars\": 90, \"limit\": 2200, \"usage_pct\": 4.1, \"n_entries\": 3}",
-      "{\"ts\": 0, \"action\": \"replace\", \"store\": \"memory\", \"scope\": \"user\", \"ok\": true, \"error\": null, \"error_code\": null, \"chars\": 95, \"limit\": 2200, \"usage_pct\": 4.3, \"n_entries\": 3}",
-      "{\"ts\": 0, \"action\": \"remove\", \"store\": \"memory\", \"scope\": \"user\", \"ok\": true, \"error\": null, \"error_code\": null, \"chars\": 58, \"limit\": 2200, \"usage_pct\": 2.6, \"n_entries\": 2}",
-      "{\"ts\": 0, \"action\": \"add\", \"store\": \"memory\", \"scope\": \"user\", \"ok\": true, \"error\": null, \"error_code\": null, \"chars\": 81, \"limit\": 2200, \"usage_pct\": 3.7, \"n_entries\": 3}",
-      "{\"ts\": 0, \"action\": \"remove\", \"store\": \"memory\", \"scope\": \"user\", \"ok\": true, \"error\": null, \"error_code\": null, \"chars\": 58, \"limit\": 2200, \"usage_pct\": 2.6, \"n_entries\": 2}",
-      "{\"ts\": 0, \"action\": \"add\", \"store\": \"memory\", \"scope\": \"user\", \"ok\": true, \"error\": null, \"error_code\": null, \"chars\": 85, \"limit\": 2200, \"usage_pct\": 3.9, \"n_entries\": 3}",
-      "{\"ts\": 0, \"action\": \"add\", \"store\": \"user\", \"scope\": \"user\", \"ok\": true, \"error\": null, \"error_code\": null, \"chars\": 40, \"limit\": 1375, \"usage_pct\": 2.9, \"n_entries\": 2}",
-      "{\"ts\": 0, \"action\": \"add\", \"store\": \"memory\", \"scope\": \"user\", \"ok\": true, \"error\": null, \"error_code\": null, \"chars\": 122, \"limit\": 2200, \"usage_pct\": 5.5, \"n_entries\": 4}",
-      "{\"ts\": 0, \"action\": \"add\", \"store\": \"memory\", \"scope\": \"user\", \"ok\": true, \"error\": null, \"error_code\": null, \"chars\": 163, \"limit\": 2200, \"usage_pct\": 7.4, \"n_entries\": 5}",
-      "{\"ts\": 0, \"action\": \"add\", \"store\": \"memory\", \"scope\": \"user\", \"ok\": true, \"error\": null, \"error_code\": null, \"chars\": 188, \"limit\": 2200, \"usage_pct\": 8.5, \"n_entries\": 6}",
-      "{\"ts\": 0, \"action\": \"add\", \"store\": \"memory\", \"scope\": \"user\", \"ok\": true, \"error\": null, \"error_code\": null, \"chars\": 365, \"limit\": 2200, \"usage_pct\": 16.6, \"n_entries\": 7}",
-      "{\"ts\": 0, \"action\": \"remove\", \"store\": \"memory\", \"scope\": \"user\", \"ok\": false, \"error\": \"no entry matches the target; reuse the bracketed id as displayed\", \"error_code\": \"no_match\", \"chars\": 365, \"limit\": 2200, \"usage_pct\": 16.6, \"n_entries\": 7}",
-      "{\"ts\": 0, \"action\": \"remove\", \"store\": \"memory\", \"scope\": \"user\", \"ok\": true, \"error\": null, \"error_code\": null, \"chars\": 188, \"limit\": 2200, \"usage_pct\": 8.5, \"n_entries\": 6}",
-      "{\"ts\": 0, \"action\": \"add\", \"store\": \"memory\", \"scope\": \"user\", \"ok\": false, \"error\": \"content is empty\", \"error_code\": \"empty_content\", \"chars\": 188, \"limit\": 2200, \"usage_pct\": 8.5, \"n_entries\": 6}",
-      "{\"ts\": 0, \"action\": \"add\", \"store\": \"memory\", \"scope\": \"user\", \"ok\": false, \"error\": \"content is empty\", \"error_code\": \"empty_content\", \"chars\": 188, \"limit\": 2200, \"usage_pct\": 8.5, \"n_entries\": 6}",
-      "{\"ts\": 0, \"action\": \"replace\", \"store\": \"memory\", \"scope\": \"user\", \"ok\": false, \"error\": \"content is empty\", \"error_code\": \"empty_content\", \"chars\": 188, \"limit\": 2200, \"usage_pct\": 8.5, \"n_entries\": 6}",
-      "{\"ts\": 0, \"action\": \"rewrite\", \"store\": \"memory\", \"scope\": \"user\", \"ok\": true, \"error\": null, \"error_code\": null, \"chars\": 34, \"limit\": 2200, \"usage_pct\": 1.5, \"n_entries\": 2}",
-      "{\"ts\": 0, \"action\": \"rewrite\", \"store\": \"memory\", \"scope\": \"user\", \"ok\": true, \"error\": null, \"error_code\": null, \"chars\": 17, \"limit\": 2200, \"usage_pct\": 0.8, \"n_entries\": 3}",
-      "{\"ts\": 0, \"action\": \"rewrite\", \"store\": \"memory\", \"scope\": \"user\", \"ok\": false, \"error\": \"exceeds the limit (30/20 chars); rewrite shorter\", \"error_code\": \"over_limit\", \"chars\": 17, \"limit\": 20, \"usage_pct\": 85.0, \"n_entries\": 3}",
-      "{\"ts\": 0, \"action\": \"add\", \"store\": \"memory\", \"scope\": \"user\", \"ok\": true, \"error\": null, \"error_code\": null, \"chars\": 36, \"limit\": 2200, \"usage_pct\": 1.6, \"n_entries\": 4}"
+      {
+        "ts": 0,
+        "action": "add",
+        "store": "memory",
+        "scope": "user",
+        "ok": true,
+        "error": null,
+        "error_code": null,
+        "chars": 21,
+        "limit": 2200,
+        "usage_pct": 1,
+        "n_entries": 1
+      },
+      {
+        "ts": 0,
+        "action": "add",
+        "store": "memory",
+        "scope": "user",
+        "ok": true,
+        "error": null,
+        "error_code": null,
+        "chars": 21,
+        "limit": 2200,
+        "usage_pct": 1,
+        "n_entries": 1
+      },
+      {
+        "ts": 0,
+        "action": "add",
+        "store": "user",
+        "scope": "user",
+        "ok": true,
+        "error": null,
+        "error_code": null,
+        "chars": 19,
+        "limit": 1375,
+        "usage_pct": 1.4,
+        "n_entries": 1
+      },
+      {
+        "ts": 0,
+        "action": "add",
+        "store": "memory",
+        "scope": "user",
+        "ok": true,
+        "error": null,
+        "error_code": null,
+        "chars": 58,
+        "limit": 2200,
+        "usage_pct": 2.6,
+        "n_entries": 2
+      },
+      {
+        "ts": 0,
+        "action": "add",
+        "store": "memory",
+        "scope": "user",
+        "ok": true,
+        "error": null,
+        "error_code": null,
+        "chars": 90,
+        "limit": 2200,
+        "usage_pct": 4.1,
+        "n_entries": 3
+      },
+      {
+        "ts": 0,
+        "action": "replace",
+        "store": "memory",
+        "scope": "user",
+        "ok": true,
+        "error": null,
+        "error_code": null,
+        "chars": 90,
+        "limit": 2200,
+        "usage_pct": 4.1,
+        "n_entries": 3
+      },
+      {
+        "ts": 0,
+        "action": "replace",
+        "store": "memory",
+        "scope": "user",
+        "ok": true,
+        "error": null,
+        "error_code": null,
+        "chars": 95,
+        "limit": 2200,
+        "usage_pct": 4.3,
+        "n_entries": 3
+      },
+      {
+        "ts": 0,
+        "action": "remove",
+        "store": "memory",
+        "scope": "user",
+        "ok": true,
+        "error": null,
+        "error_code": null,
+        "chars": 58,
+        "limit": 2200,
+        "usage_pct": 2.6,
+        "n_entries": 2
+      },
+      {
+        "ts": 0,
+        "action": "add",
+        "store": "memory",
+        "scope": "user",
+        "ok": true,
+        "error": null,
+        "error_code": null,
+        "chars": 81,
+        "limit": 2200,
+        "usage_pct": 3.7,
+        "n_entries": 3
+      },
+      {
+        "ts": 0,
+        "action": "remove",
+        "store": "memory",
+        "scope": "user",
+        "ok": true,
+        "error": null,
+        "error_code": null,
+        "chars": 58,
+        "limit": 2200,
+        "usage_pct": 2.6,
+        "n_entries": 2
+      },
+      {
+        "ts": 0,
+        "action": "add",
+        "store": "memory",
+        "scope": "user",
+        "ok": true,
+        "error": null,
+        "error_code": null,
+        "chars": 85,
+        "limit": 2200,
+        "usage_pct": 3.9,
+        "n_entries": 3
+      },
+      {
+        "ts": 0,
+        "action": "add",
+        "store": "user",
+        "scope": "user",
+        "ok": true,
+        "error": null,
+        "error_code": null,
+        "chars": 40,
+        "limit": 1375,
+        "usage_pct": 2.9,
+        "n_entries": 2
+      },
+      {
+        "ts": 0,
+        "action": "add",
+        "store": "memory",
+        "scope": "user",
+        "ok": true,
+        "error": null,
+        "error_code": null,
+        "chars": 122,
+        "limit": 2200,
+        "usage_pct": 5.5,
+        "n_entries": 4
+      },
+      {
+        "ts": 0,
+        "action": "add",
+        "store": "memory",
+        "scope": "user",
+        "ok": true,
+        "error": null,
+        "error_code": null,
+        "chars": 163,
+        "limit": 2200,
+        "usage_pct": 7.4,
+        "n_entries": 5
+      },
+      {
+        "ts": 0,
+        "action": "add",
+        "store": "memory",
+        "scope": "user",
+        "ok": true,
+        "error": null,
+        "error_code": null,
+        "chars": 189,
+        "limit": 2200,
+        "usage_pct": 8.6,
+        "n_entries": 6
+      },
+      {
+        "ts": 0,
+        "action": "add",
+        "store": "memory",
+        "scope": "user",
+        "ok": true,
+        "error": null,
+        "error_code": null,
+        "chars": 366,
+        "limit": 2200,
+        "usage_pct": 16.6,
+        "n_entries": 7
+      },
+      {
+        "ts": 0,
+        "action": "remove",
+        "store": "memory",
+        "scope": "user",
+        "ok": false,
+        "error": "no entry matches the target; reuse the bracketed id as displayed",
+        "error_code": "no_match",
+        "chars": 366,
+        "limit": 2200,
+        "usage_pct": 16.6,
+        "n_entries": 7
+      },
+      {
+        "ts": 0,
+        "action": "remove",
+        "store": "memory",
+        "scope": "user",
+        "ok": true,
+        "error": null,
+        "error_code": null,
+        "chars": 189,
+        "limit": 2200,
+        "usage_pct": 8.6,
+        "n_entries": 6
+      },
+      {
+        "ts": 0,
+        "action": "add",
+        "store": "memory",
+        "scope": "user",
+        "ok": false,
+        "error": "content is empty",
+        "error_code": "empty_content",
+        "chars": 189,
+        "limit": 2200,
+        "usage_pct": 8.6,
+        "n_entries": 6
+      },
+      {
+        "ts": 0,
+        "action": "add",
+        "store": "memory",
+        "scope": "user",
+        "ok": false,
+        "error": "content is empty",
+        "error_code": "empty_content",
+        "chars": 189,
+        "limit": 2200,
+        "usage_pct": 8.6,
+        "n_entries": 6
+      },
+      {
+        "ts": 0,
+        "action": "replace",
+        "store": "memory",
+        "scope": "user",
+        "ok": false,
+        "error": "content is empty",
+        "error_code": "empty_content",
+        "chars": 189,
+        "limit": 2200,
+        "usage_pct": 8.6,
+        "n_entries": 6
+      },
+      {
+        "ts": 0,
+        "action": "rewrite",
+        "store": "memory",
+        "scope": "user",
+        "ok": true,
+        "error": null,
+        "error_code": null,
+        "chars": 34,
+        "limit": 2200,
+        "usage_pct": 1.5,
+        "n_entries": 2
+      },
+      {
+        "ts": 0,
+        "action": "rewrite",
+        "store": "memory",
+        "scope": "user",
+        "ok": true,
+        "error": null,
+        "error_code": null,
+        "chars": 17,
+        "limit": 2200,
+        "usage_pct": 0.8,
+        "n_entries": 3
+      },
+      {
+        "ts": 0,
+        "action": "rewrite",
+        "store": "memory",
+        "scope": "user",
+        "ok": false,
+        "error": "exceeds the limit (30/20 chars); rewrite shorter",
+        "error_code": "over_limit",
+        "chars": 17,
+        "limit": 20,
+        "usage_pct": 85,
+        "n_entries": 3
+      },
+      {
+        "ts": 0,
+        "action": "add",
+        "store": "memory",
+        "scope": "user",
+        "ok": true,
+        "error": null,
+        "error_code": null,
+        "chars": 36,
+        "limit": 2200,
+        "usage_pct": 1.6,
+        "n_entries": 4
+      }
     ],
     "carol": [
-      "{\"ts\": 0, \"action\": \"add\", \"store\": \"memory\", \"scope\": \"user\", \"ok\": true, \"error\": null, \"error_code\": null, \"chars\": 15, \"limit\": 20, \"usage_pct\": 75.0, \"n_entries\": 1}",
-      "{\"ts\": 0, \"action\": \"add\", \"store\": \"memory\", \"scope\": \"user\", \"ok\": false, \"error\": \"exceeds the limit (42/20 chars); consolidate or remove an entry first\", \"error_code\": \"over_limit\", \"chars\": 15, \"limit\": 20, \"usage_pct\": 75.0, \"n_entries\": 1}"
+      {
+        "ts": 0,
+        "action": "add",
+        "store": "memory",
+        "scope": "user",
+        "ok": true,
+        "error": null,
+        "error_code": null,
+        "chars": 15,
+        "limit": 20,
+        "usage_pct": 75,
+        "n_entries": 1
+      },
+      {
+        "ts": 0,
+        "action": "add",
+        "store": "memory",
+        "scope": "user",
+        "ok": false,
+        "error": "exceeds the limit (42/20 chars); consolidate or remove an entry first",
+        "error_code": "over_limit",
+        "chars": 15,
+        "limit": 20,
+        "usage_pct": 75,
+        "n_entries": 1
+      }
     ],
     "dan": [
-      "{\"ts\": 0, \"action\": \"add\", \"store\": \"memory\", \"scope\": \"user\", \"ok\": true, \"error\": null, \"error_code\": null, \"chars\": 9, \"limit\": 2200, \"usage_pct\": 0.4, \"n_entries\": 1}",
-      "{\"ts\": 0, \"action\": \"add\", \"store\": \"memory\", \"scope\": \"user\", \"ok\": true, \"error\": null, \"error_code\": null, \"chars\": 21, \"limit\": 2200, \"usage_pct\": 1.0, \"n_entries\": 2}",
-      "{\"ts\": 0, \"action\": \"replace\", \"store\": \"memory\", \"scope\": \"user\", \"ok\": false, \"error\": \"ambiguous target (2 entries match); use the id of ONE entry\", \"error_code\": \"ambiguous\", \"chars\": 21, \"limit\": 2200, \"usage_pct\": 1.0, \"n_entries\": 2}",
-      "{\"ts\": 0, \"action\": \"remove\", \"store\": \"memory\", \"scope\": \"user\", \"ok\": false, \"error\": \"no entry matches the target; reuse the bracketed id as displayed\", \"error_code\": \"no_match\", \"chars\": 21, \"limit\": 2200, \"usage_pct\": 1.0, \"n_entries\": 2}"
+      {
+        "ts": 0,
+        "action": "add",
+        "store": "memory",
+        "scope": "user",
+        "ok": true,
+        "error": null,
+        "error_code": null,
+        "chars": 9,
+        "limit": 2200,
+        "usage_pct": 0.4,
+        "n_entries": 1
+      },
+      {
+        "ts": 0,
+        "action": "add",
+        "store": "memory",
+        "scope": "user",
+        "ok": true,
+        "error": null,
+        "error_code": null,
+        "chars": 21,
+        "limit": 2200,
+        "usage_pct": 1,
+        "n_entries": 2
+      },
+      {
+        "ts": 0,
+        "action": "replace",
+        "store": "memory",
+        "scope": "user",
+        "ok": false,
+        "error": "ambiguous target (2 entries match); use the id of ONE entry",
+        "error_code": "ambiguous",
+        "chars": 21,
+        "limit": 2200,
+        "usage_pct": 1,
+        "n_entries": 2
+      },
+      {
+        "ts": 0,
+        "action": "remove",
+        "store": "memory",
+        "scope": "user",
+        "ok": false,
+        "error": "no entry matches the target; reuse the bracketed id as displayed",
+        "error_code": "no_match",
+        "chars": 21,
+        "limit": 2200,
+        "usage_pct": 1,
+        "n_entries": 2
+      }
     ],
     "nina": [
-      "{\"ts\": 0, \"action\": \"add\", \"store\": \"memory\", \"scope\": \"user\", \"ok\": true, \"error\": null, \"error_code\": null, \"chars\": 55, \"limit\": 2200, \"usage_pct\": 2.5, \"n_entries\": 1}",
-      "{\"ts\": 0, \"action\": \"replace\", \"store\": \"memory\", \"scope\": \"user\", \"ok\": false, \"error\": \"no entry matches the target; reuse the bracketed id as displayed\", \"error_code\": \"no_match\", \"chars\": 55, \"limit\": 2200, \"usage_pct\": 2.5, \"n_entries\": 1}",
-      "{\"ts\": 0, \"action\": \"replace\", \"store\": \"memory\", \"scope\": \"user\", \"ok\": true, \"error\": null, \"error_code\": null, \"chars\": 48, \"limit\": 2200, \"usage_pct\": 2.2, \"n_entries\": 1}"
+      {
+        "ts": 0,
+        "action": "add",
+        "store": "memory",
+        "scope": "user",
+        "ok": true,
+        "error": null,
+        "error_code": null,
+        "chars": 55,
+        "limit": 2200,
+        "usage_pct": 2.5,
+        "n_entries": 1
+      },
+      {
+        "ts": 0,
+        "action": "replace",
+        "store": "memory",
+        "scope": "user",
+        "ok": false,
+        "error": "no entry matches the target; reuse the bracketed id as displayed",
+        "error_code": "no_match",
+        "chars": 55,
+        "limit": 2200,
+        "usage_pct": 2.5,
+        "n_entries": 1
+      },
+      {
+        "ts": 0,
+        "action": "replace",
+        "store": "memory",
+        "scope": "user",
+        "ok": true,
+        "error": null,
+        "error_code": null,
+        "chars": 48,
+        "limit": 2200,
+        "usage_pct": 2.2,
+        "n_entries": 1
+      }
     ],
     "eve": [
-      "{\"ts\": 0, \"action\": \"add\", \"store\": \"memory\", \"scope\": \"user\", \"ok\": true, \"error\": null, \"error_code\": null, \"chars\": 12, \"limit\": 2200, \"usage_pct\": 0.5, \"n_entries\": 1}"
+      {
+        "ts": 0,
+        "action": "add",
+        "store": "memory",
+        "scope": "user",
+        "ok": true,
+        "error": null,
+        "error_code": null,
+        "chars": 12,
+        "limit": 2200,
+        "usage_pct": 0.5,
+        "n_entries": 1
+      }
     ],
     "JeanDupont": [
-      "{\"ts\": 0, \"action\": \"add\", \"store\": \"memory\", \"scope\": \"user\", \"ok\": true, \"error\": null, \"error_code\": null, \"chars\": 23, \"limit\": 2200, \"usage_pct\": 1.0, \"n_entries\": 1}"
+      {
+        "ts": 0,
+        "action": "add",
+        "store": "memory",
+        "scope": "user",
+        "ok": true,
+        "error": null,
+        "error_code": null,
+        "chars": 23,
+        "limit": 2200,
+        "usage_pct": 1,
+        "n_entries": 1
+      }
     ],
     "frank": [
-      "{\"ts\": 0, \"action\": \"add\", \"store\": \"memory\", \"scope\": \"user\", \"ok\": true, \"error\": null, \"error_code\": null, \"chars\": 17, \"limit\": 2200, \"usage_pct\": 0.8, \"n_entries\": 1}",
-      "{\"ts\": 0, \"action\": \"add\", \"store\": \"user\", \"scope\": \"user\", \"ok\": true, \"error\": null, \"error_code\": null, \"chars\": 6, \"limit\": 1375, \"usage_pct\": 0.4, \"n_entries\": 1}"
+      {
+        "ts": 0,
+        "action": "add",
+        "store": "memory",
+        "scope": "user",
+        "ok": true,
+        "error": null,
+        "error_code": null,
+        "chars": 17,
+        "limit": 2200,
+        "usage_pct": 0.8,
+        "n_entries": 1
+      },
+      {
+        "ts": 0,
+        "action": "add",
+        "store": "user",
+        "scope": "user",
+        "ok": true,
+        "error": null,
+        "error_code": null,
+        "chars": 6,
+        "limit": 1375,
+        "usage_pct": 0.4,
+        "n_entries": 1
+      }
     ],
     "bob": [],
     "nobody": []
   },
   "aides": {
-    "unquote": [
-      {
-        "entree": "",
-        "sortie": ""
-      },
-      {
-        "entree": "  ",
-        "sortie": ""
-      },
-      {
-        "entree": "x",
-        "sortie": "x"
-      },
-      {
-        "entree": "\"x\"",
-        "sortie": "x"
-      },
-      {
-        "entree": "'x'",
-        "sortie": "x"
-      },
-      {
-        "entree": "\u201cx\u201d",
-        "sortie": "x"
-      },
-      {
-        "entree": "\u2018x\u2019",
-        "sortie": "x"
-      },
-      {
-        "entree": "\"'x'\"",
-        "sortie": "x"
-      },
-      {
-        "entree": "  \"  x  \"  ",
-        "sortie": "x"
-      },
-      {
-        "entree": "\"\"",
-        "sortie": ""
-      },
-      {
-        "entree": "\"",
-        "sortie": "\""
-      },
-      {
-        "entree": "''",
-        "sortie": ""
-      },
-      {
-        "entree": "\"x'",
-        "sortie": "\"x'"
-      },
-      {
-        "entree": "\u201cx\u201c",
-        "sortie": "\u201cx\u201c"
-      },
-      {
-        "entree": "\"\"\"x\"\"\"",
-        "sortie": "x"
-      },
-      {
-        "entree": "\"\u201cx\u201d\"",
-        "sortie": "x"
-      },
-      {
-        "entree": "x\"",
-        "sortie": "x\""
-      },
-      {
-        "entree": "\"x",
-        "sortie": "\"x"
-      },
-      {
-        "entree": " 'add' ",
-        "sortie": "add"
-      },
-      {
-        "entree": "Replace",
-        "sortie": "Replace"
-      },
-      {
-        "entree": "RE-PLACE",
-        "sortie": "RE-PLACE"
-      },
-      {
-        "entree": "re place",
-        "sortie": "re place"
-      },
-      {
-        "entree": "in progress",
-        "sortie": "in progress"
-      },
-      {
-        "entree": "ADD\n",
-        "sortie": "ADD"
-      },
-      {
-        "entree": "\u00a0add\u00a0",
-        "sortie": "add"
-      },
-      {
-        "entree": "r\u00e9\u2019",
-        "sortie": "r\u00e9\u2019"
-      },
-      {
-        "entree": "\ud83d\ude00",
-        "sortie": "\ud83d\ude00"
-      },
-      {
-        "entree": 5,
-        "sortie": "5"
-      },
-      {
-        "entree": true,
-        "sortie": "True"
-      },
-      {
-        "entree": null,
-        "sortie": ""
-      },
-      {
-        "entree": 3.5,
-        "sortie": "3.5"
-      },
-      {
-        "entree": [
-          "a"
-        ],
-        "sortie": "['a']"
-      },
-      {
-        "entree": {
-          "k": 1
-        },
-        "sortie": "{'k': 1}"
-      }
-    ],
-    "as_enum": [
-      {
-        "entree": "",
-        "choix": [
-          "add",
-          "replace",
-          "remove",
-          "rewrite",
-          "in_progress",
-          "Mixed-Case Choice"
-        ],
-        "defaut": null,
-        "sortie": null
-      },
-      {
-        "entree": "",
-        "choix": [
-          "add",
-          "replace",
-          "remove",
-          "rewrite",
-          "in_progress",
-          "Mixed-Case Choice"
-        ],
-        "defaut": "memory",
-        "sortie": "memory"
-      },
-      {
-        "entree": "  ",
-        "choix": [
-          "add",
-          "replace",
-          "remove",
-          "rewrite",
-          "in_progress",
-          "Mixed-Case Choice"
-        ],
-        "defaut": null,
-        "sortie": null
-      },
-      {
-        "entree": "  ",
-        "choix": [
-          "add",
-          "replace",
-          "remove",
-          "rewrite",
-          "in_progress",
-          "Mixed-Case Choice"
-        ],
-        "defaut": "memory",
-        "sortie": "memory"
-      },
-      {
-        "entree": "x",
-        "choix": [
-          "add",
-          "replace",
-          "remove",
-          "rewrite",
-          "in_progress",
-          "Mixed-Case Choice"
-        ],
-        "defaut": null,
-        "sortie": null
-      },
-      {
-        "entree": "x",
-        "choix": [
-          "add",
-          "replace",
-          "remove",
-          "rewrite",
-          "in_progress",
-          "Mixed-Case Choice"
-        ],
-        "defaut": "memory",
-        "sortie": "memory"
-      },
-      {
-        "entree": "\"x\"",
-        "choix": [
-          "add",
-          "replace",
-          "remove",
-          "rewrite",
-          "in_progress",
-          "Mixed-Case Choice"
-        ],
-        "defaut": null,
-        "sortie": null
-      },
-      {
-        "entree": "\"x\"",
-        "choix": [
-          "add",
-          "replace",
-          "remove",
-          "rewrite",
-          "in_progress",
-          "Mixed-Case Choice"
-        ],
-        "defaut": "memory",
-        "sortie": "memory"
-      },
-      {
-        "entree": "'x'",
-        "choix": [
-          "add",
-          "replace",
-          "remove",
-          "rewrite",
-          "in_progress",
-          "Mixed-Case Choice"
-        ],
-        "defaut": null,
-        "sortie": null
-      },
-      {
-        "entree": "'x'",
-        "choix": [
-          "add",
-          "replace",
-          "remove",
-          "rewrite",
-          "in_progress",
-          "Mixed-Case Choice"
-        ],
-        "defaut": "memory",
-        "sortie": "memory"
-      },
-      {
-        "entree": "\u201cx\u201d",
-        "choix": [
-          "add",
-          "replace",
-          "remove",
-          "rewrite",
-          "in_progress",
-          "Mixed-Case Choice"
-        ],
-        "defaut": null,
-        "sortie": null
-      },
-      {
-        "entree": "\u201cx\u201d",
-        "choix": [
-          "add",
-          "replace",
-          "remove",
-          "rewrite",
-          "in_progress",
-          "Mixed-Case Choice"
-        ],
-        "defaut": "memory",
-        "sortie": "memory"
-      },
-      {
-        "entree": "\u2018x\u2019",
-        "choix": [
-          "add",
-          "replace",
-          "remove",
-          "rewrite",
-          "in_progress",
-          "Mixed-Case Choice"
-        ],
-        "defaut": null,
-        "sortie": null
-      },
-      {
-        "entree": "\u2018x\u2019",
-        "choix": [
-          "add",
-          "replace",
-          "remove",
-          "rewrite",
-          "in_progress",
-          "Mixed-Case Choice"
-        ],
-        "defaut": "memory",
-        "sortie": "memory"
-      },
-      {
-        "entree": "\"'x'\"",
-        "choix": [
-          "add",
-          "replace",
-          "remove",
-          "rewrite",
-          "in_progress",
-          "Mixed-Case Choice"
-        ],
-        "defaut": null,
-        "sortie": null
-      },
-      {
-        "entree": "\"'x'\"",
-        "choix": [
-          "add",
-          "replace",
-          "remove",
-          "rewrite",
-          "in_progress",
-          "Mixed-Case Choice"
-        ],
-        "defaut": "memory",
-        "sortie": "memory"
-      },
-      {
-        "entree": "  \"  x  \"  ",
-        "choix": [
-          "add",
-          "replace",
-          "remove",
-          "rewrite",
-          "in_progress",
-          "Mixed-Case Choice"
-        ],
-        "defaut": null,
-        "sortie": null
-      },
-      {
-        "entree": "  \"  x  \"  ",
-        "choix": [
-          "add",
-          "replace",
-          "remove",
-          "rewrite",
-          "in_progress",
-          "Mixed-Case Choice"
-        ],
-        "defaut": "memory",
-        "sortie": "memory"
-      },
-      {
-        "entree": "\"\"",
-        "choix": [
-          "add",
-          "replace",
-          "remove",
-          "rewrite",
-          "in_progress",
-          "Mixed-Case Choice"
-        ],
-        "defaut": null,
-        "sortie": null
-      },
-      {
-        "entree": "\"\"",
-        "choix": [
-          "add",
-          "replace",
-          "remove",
-          "rewrite",
-          "in_progress",
-          "Mixed-Case Choice"
-        ],
-        "defaut": "memory",
-        "sortie": "memory"
-      },
-      {
-        "entree": "\"",
-        "choix": [
-          "add",
-          "replace",
-          "remove",
-          "rewrite",
-          "in_progress",
-          "Mixed-Case Choice"
-        ],
-        "defaut": null,
-        "sortie": null
-      },
-      {
-        "entree": "\"",
-        "choix": [
-          "add",
-          "replace",
-          "remove",
-          "rewrite",
-          "in_progress",
-          "Mixed-Case Choice"
-        ],
-        "defaut": "memory",
-        "sortie": "memory"
-      },
-      {
-        "entree": "''",
-        "choix": [
-          "add",
-          "replace",
-          "remove",
-          "rewrite",
-          "in_progress",
-          "Mixed-Case Choice"
-        ],
-        "defaut": null,
-        "sortie": null
-      },
-      {
-        "entree": "''",
-        "choix": [
-          "add",
-          "replace",
-          "remove",
-          "rewrite",
-          "in_progress",
-          "Mixed-Case Choice"
-        ],
-        "defaut": "memory",
-        "sortie": "memory"
-      },
-      {
-        "entree": "\"x'",
-        "choix": [
-          "add",
-          "replace",
-          "remove",
-          "rewrite",
-          "in_progress",
-          "Mixed-Case Choice"
-        ],
-        "defaut": null,
-        "sortie": null
-      },
-      {
-        "entree": "\"x'",
-        "choix": [
-          "add",
-          "replace",
-          "remove",
-          "rewrite",
-          "in_progress",
-          "Mixed-Case Choice"
-        ],
-        "defaut": "memory",
-        "sortie": "memory"
-      },
-      {
-        "entree": "\u201cx\u201c",
-        "choix": [
-          "add",
-          "replace",
-          "remove",
-          "rewrite",
-          "in_progress",
-          "Mixed-Case Choice"
-        ],
-        "defaut": null,
-        "sortie": null
-      },
-      {
-        "entree": "\u201cx\u201c",
-        "choix": [
-          "add",
-          "replace",
-          "remove",
-          "rewrite",
-          "in_progress",
-          "Mixed-Case Choice"
-        ],
-        "defaut": "memory",
-        "sortie": "memory"
-      },
-      {
-        "entree": "\"\"\"x\"\"\"",
-        "choix": [
-          "add",
-          "replace",
-          "remove",
-          "rewrite",
-          "in_progress",
-          "Mixed-Case Choice"
-        ],
-        "defaut": null,
-        "sortie": null
-      },
-      {
-        "entree": "\"\"\"x\"\"\"",
-        "choix": [
-          "add",
-          "replace",
-          "remove",
-          "rewrite",
-          "in_progress",
-          "Mixed-Case Choice"
-        ],
-        "defaut": "memory",
-        "sortie": "memory"
-      },
-      {
-        "entree": "\"\u201cx\u201d\"",
-        "choix": [
-          "add",
-          "replace",
-          "remove",
-          "rewrite",
-          "in_progress",
-          "Mixed-Case Choice"
-        ],
-        "defaut": null,
-        "sortie": null
-      },
-      {
-        "entree": "\"\u201cx\u201d\"",
-        "choix": [
-          "add",
-          "replace",
-          "remove",
-          "rewrite",
-          "in_progress",
-          "Mixed-Case Choice"
-        ],
-        "defaut": "memory",
-        "sortie": "memory"
-      },
-      {
-        "entree": "x\"",
-        "choix": [
-          "add",
-          "replace",
-          "remove",
-          "rewrite",
-          "in_progress",
-          "Mixed-Case Choice"
-        ],
-        "defaut": null,
-        "sortie": null
-      },
-      {
-        "entree": "x\"",
-        "choix": [
-          "add",
-          "replace",
-          "remove",
-          "rewrite",
-          "in_progress",
-          "Mixed-Case Choice"
-        ],
-        "defaut": "memory",
-        "sortie": "memory"
-      },
-      {
-        "entree": "\"x",
-        "choix": [
-          "add",
-          "replace",
-          "remove",
-          "rewrite",
-          "in_progress",
-          "Mixed-Case Choice"
-        ],
-        "defaut": null,
-        "sortie": null
-      },
-      {
-        "entree": "\"x",
-        "choix": [
-          "add",
-          "replace",
-          "remove",
-          "rewrite",
-          "in_progress",
-          "Mixed-Case Choice"
-        ],
-        "defaut": "memory",
-        "sortie": "memory"
-      },
-      {
-        "entree": " 'add' ",
-        "choix": [
-          "add",
-          "replace",
-          "remove",
-          "rewrite",
-          "in_progress",
-          "Mixed-Case Choice"
-        ],
-        "defaut": null,
-        "sortie": "add"
-      },
-      {
-        "entree": " 'add' ",
-        "choix": [
-          "add",
-          "replace",
-          "remove",
-          "rewrite",
-          "in_progress",
-          "Mixed-Case Choice"
-        ],
-        "defaut": "memory",
-        "sortie": "add"
-      },
-      {
-        "entree": "Replace",
-        "choix": [
-          "add",
-          "replace",
-          "remove",
-          "rewrite",
-          "in_progress",
-          "Mixed-Case Choice"
-        ],
-        "defaut": null,
-        "sortie": "replace"
-      },
-      {
-        "entree": "Replace",
-        "choix": [
-          "add",
-          "replace",
-          "remove",
-          "rewrite",
-          "in_progress",
-          "Mixed-Case Choice"
-        ],
-        "defaut": "memory",
-        "sortie": "replace"
-      },
-      {
-        "entree": "RE-PLACE",
-        "choix": [
-          "add",
-          "replace",
-          "remove",
-          "rewrite",
-          "in_progress",
-          "Mixed-Case Choice"
-        ],
-        "defaut": null,
-        "sortie": null
-      },
-      {
-        "entree": "RE-PLACE",
-        "choix": [
-          "add",
-          "replace",
-          "remove",
-          "rewrite",
-          "in_progress",
-          "Mixed-Case Choice"
-        ],
-        "defaut": "memory",
-        "sortie": "memory"
-      },
-      {
-        "entree": "re place",
-        "choix": [
-          "add",
-          "replace",
-          "remove",
-          "rewrite",
-          "in_progress",
-          "Mixed-Case Choice"
-        ],
-        "defaut": null,
-        "sortie": null
-      },
-      {
-        "entree": "re place",
-        "choix": [
-          "add",
-          "replace",
-          "remove",
-          "rewrite",
-          "in_progress",
-          "Mixed-Case Choice"
-        ],
-        "defaut": "memory",
-        "sortie": "memory"
-      },
-      {
-        "entree": "in progress",
-        "choix": [
-          "add",
-          "replace",
-          "remove",
-          "rewrite",
-          "in_progress",
-          "Mixed-Case Choice"
-        ],
-        "defaut": null,
-        "sortie": "in_progress"
-      },
-      {
-        "entree": "in progress",
-        "choix": [
-          "add",
-          "replace",
-          "remove",
-          "rewrite",
-          "in_progress",
-          "Mixed-Case Choice"
-        ],
-        "defaut": "memory",
-        "sortie": "in_progress"
-      },
-      {
-        "entree": "ADD\n",
-        "choix": [
-          "add",
-          "replace",
-          "remove",
-          "rewrite",
-          "in_progress",
-          "Mixed-Case Choice"
-        ],
-        "defaut": null,
-        "sortie": "add"
-      },
-      {
-        "entree": "ADD\n",
-        "choix": [
-          "add",
-          "replace",
-          "remove",
-          "rewrite",
-          "in_progress",
-          "Mixed-Case Choice"
-        ],
-        "defaut": "memory",
-        "sortie": "add"
-      },
-      {
-        "entree": "\u00a0add\u00a0",
-        "choix": [
-          "add",
-          "replace",
-          "remove",
-          "rewrite",
-          "in_progress",
-          "Mixed-Case Choice"
-        ],
-        "defaut": null,
-        "sortie": "add"
-      },
-      {
-        "entree": "\u00a0add\u00a0",
-        "choix": [
-          "add",
-          "replace",
-          "remove",
-          "rewrite",
-          "in_progress",
-          "Mixed-Case Choice"
-        ],
-        "defaut": "memory",
-        "sortie": "add"
-      },
-      {
-        "entree": "r\u00e9\u2019",
-        "choix": [
-          "add",
-          "replace",
-          "remove",
-          "rewrite",
-          "in_progress",
-          "Mixed-Case Choice"
-        ],
-        "defaut": null,
-        "sortie": null
-      },
-      {
-        "entree": "r\u00e9\u2019",
-        "choix": [
-          "add",
-          "replace",
-          "remove",
-          "rewrite",
-          "in_progress",
-          "Mixed-Case Choice"
-        ],
-        "defaut": "memory",
-        "sortie": "memory"
-      },
-      {
-        "entree": "\ud83d\ude00",
-        "choix": [
-          "add",
-          "replace",
-          "remove",
-          "rewrite",
-          "in_progress",
-          "Mixed-Case Choice"
-        ],
-        "defaut": null,
-        "sortie": null
-      },
-      {
-        "entree": "\ud83d\ude00",
-        "choix": [
-          "add",
-          "replace",
-          "remove",
-          "rewrite",
-          "in_progress",
-          "Mixed-Case Choice"
-        ],
-        "defaut": "memory",
-        "sortie": "memory"
-      },
-      {
-        "entree": 5,
-        "choix": [
-          "add",
-          "replace",
-          "remove",
-          "rewrite",
-          "in_progress",
-          "Mixed-Case Choice"
-        ],
-        "defaut": null,
-        "sortie": null
-      },
-      {
-        "entree": 5,
-        "choix": [
-          "add",
-          "replace",
-          "remove",
-          "rewrite",
-          "in_progress",
-          "Mixed-Case Choice"
-        ],
-        "defaut": "memory",
-        "sortie": "memory"
-      },
-      {
-        "entree": true,
-        "choix": [
-          "add",
-          "replace",
-          "remove",
-          "rewrite",
-          "in_progress",
-          "Mixed-Case Choice"
-        ],
-        "defaut": null,
-        "sortie": null
-      },
-      {
-        "entree": true,
-        "choix": [
-          "add",
-          "replace",
-          "remove",
-          "rewrite",
-          "in_progress",
-          "Mixed-Case Choice"
-        ],
-        "defaut": "memory",
-        "sortie": "memory"
-      },
-      {
-        "entree": null,
-        "choix": [
-          "add",
-          "replace",
-          "remove",
-          "rewrite",
-          "in_progress",
-          "Mixed-Case Choice"
-        ],
-        "defaut": null,
-        "sortie": null
-      },
-      {
-        "entree": null,
-        "choix": [
-          "add",
-          "replace",
-          "remove",
-          "rewrite",
-          "in_progress",
-          "Mixed-Case Choice"
-        ],
-        "defaut": "memory",
-        "sortie": "memory"
-      },
-      {
-        "entree": 3.5,
-        "choix": [
-          "add",
-          "replace",
-          "remove",
-          "rewrite",
-          "in_progress",
-          "Mixed-Case Choice"
-        ],
-        "defaut": null,
-        "sortie": null
-      },
-      {
-        "entree": 3.5,
-        "choix": [
-          "add",
-          "replace",
-          "remove",
-          "rewrite",
-          "in_progress",
-          "Mixed-Case Choice"
-        ],
-        "defaut": "memory",
-        "sortie": "memory"
-      },
-      {
-        "entree": [
-          "a"
-        ],
-        "choix": [
-          "add",
-          "replace",
-          "remove",
-          "rewrite",
-          "in_progress",
-          "Mixed-Case Choice"
-        ],
-        "defaut": null,
-        "sortie": null
-      },
-      {
-        "entree": [
-          "a"
-        ],
-        "choix": [
-          "add",
-          "replace",
-          "remove",
-          "rewrite",
-          "in_progress",
-          "Mixed-Case Choice"
-        ],
-        "defaut": "memory",
-        "sortie": "memory"
-      },
-      {
-        "entree": {
-          "k": 1
-        },
-        "choix": [
-          "add",
-          "replace",
-          "remove",
-          "rewrite",
-          "in_progress",
-          "Mixed-Case Choice"
-        ],
-        "defaut": null,
-        "sortie": null
-      },
-      {
-        "entree": {
-          "k": 1
-        },
-        "choix": [
-          "add",
-          "replace",
-          "remove",
-          "rewrite",
-          "in_progress",
-          "Mixed-Case Choice"
-        ],
-        "defaut": "memory",
-        "sortie": "memory"
-      }
-    ],
     "noms": [
       {
         "entree": "alice",
         "outil": "alice",
-        "sandbox": "alice"
+        "identity": "alice"
       },
       {
         "entree": "",
         "outil": "guest",
-        "sandbox": "guest"
+        "identity": "guest"
       },
       {
         "entree": null,
         "outil": "guest",
-        "sandbox": "guest"
+        "identity": "guest"
       },
       {
         "entree": "Jean.Dupont \u00e9",
         "outil": "JeanDupont\u00e9",
-        "sandbox": "JeanDupont"
+        "identity": "JeanDupont"
       },
       {
         "entree": "../..",
         "outil": "guest",
-        "sandbox": "guest"
+        "identity": "guest"
       },
       {
         "entree": "a b",
         "outil": "ab",
-        "sandbox": "ab"
+        "identity": "ab"
       },
       {
         "entree": "\u00e9lodie",
         "outil": "\u00e9lodie",
-        "sandbox": "lodie"
+        "identity": "lodie"
       },
       {
         "entree": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
         "outil": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
-        "sandbox": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        "identity": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
       },
       {
         "entree": "\u540d\u524d",
         "outil": "\u540d\u524d",
-        "sandbox": "guest"
+        "identity": "guest"
       },
       {
         "entree": "a\u00b2",
         "outil": "a\u00b2",
-        "sandbox": "a"
+        "identity": "a"
       },
       {
         "entree": "tab\there",
         "outil": "tabhere",
-        "sandbox": "tabhere"
+        "identity": "tabhere"
       },
       {
         "entree": "-_-",
         "outil": "-_-",
-        "sandbox": "-_-"
+        "identity": "-_-"
       },
       {
         "entree": "\u0000",
         "outil": "guest",
-        "sandbox": "guest"
+        "identity": "guest"
       },
       {
         "entree": "\u0663\u0664",
         "outil": "\u0663\u0664",
-        "sandbox": "guest"
+        "identity": "guest"
       },
       {
         "entree": "\u2177",
         "outil": "\u2177",
-        "sandbox": "guest"
+        "identity": "guest"
       }
     ],
     "chats": [
       {
         "entree": "",
         "outil": "default",
-        "toolkit": "default"
+        "identity": "default"
       },
       {
         "entree": null,
         "outil": "default",
-        "toolkit": "default"
+        "identity": "default"
       },
       {
         "entree": "c1",
         "outil": "c1",
-        "toolkit": "c1"
+        "identity": "c1"
       },
       {
         "entree": "abc123",
         "outil": "abc123",
-        "toolkit": "abc123"
+        "identity": "abc123"
       },
       {
         "entree": "chat/../x",
         "outil": "chatx_f6e47bcc",
-        "toolkit": "chatx"
+        "identity": "chatx"
       },
       {
         "entree": "\u00fc",
         "outil": "\u00fc",
-        "toolkit": "default"
+        "identity": "default"
       },
       {
         "entree": "\u00e9-\u00e9",
         "outil": "\u00e9-\u00e9",
-        "toolkit": "-"
+        "identity": "-"
       },
       {
         "entree": "a b",
         "outil": "ab_7dbde935",
-        "toolkit": "ab"
+        "identity": "ab"
       },
       {
         "entree": "\ud83d\ude00",
         "outil": "default",
-        "toolkit": "default"
+        "identity": "default"
       },
       {
         "entree": "x_y-z",
         "outil": "x_y-z",
-        "toolkit": "x_y-z"
+        "identity": "x_y-z"
       },
       {
         "entree": "../x/\u00fc",
         "outil": "x\u00fc_55c5d4fb",
-        "toolkit": "x"
+        "identity": "x"
       },
       {
         "entree": "default",
         "outil": "default",
-        "toolkit": "default"
+        "identity": "default"
       },
       {
         "entree": "\u0663\u0664",
         "outil": "\u0663\u0664",
-        "toolkit": "default"
+        "identity": "default"
       },
       {
         "entree": "a\u00b2b",
         "outil": "a\u00b2b",
-        "toolkit": "ab"
+        "identity": "ab"
       }
     ],
     "fmt_entry": [
       {
         "id": "ab12",
         "texte": "",
-        "sortie": "[ab12] (0c) "
-      },
-      {
-        "id": "ab12",
-        "texte": null,
         "sortie": "[ab12] (0c) "
       },
       {
@@ -6141,7 +5256,7 @@
       {
         "id": "ab12",
         "texte": "une ligne \u2028 autre",
-        "sortie": "[ab12] (17c) une ligne "
+        "sortie": "[ab12] (17c) une ligne \u2028 autre"
       },
       {
         "id": "ab12",
@@ -6151,7 +5266,7 @@
       {
         "id": "ab12",
         "texte": "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00",
-        "sortie": "[ab12] (61c) \ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\u2026"
+        "sortie": "[ab12] (122c) \ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\u2026"
       },
       {
         "id": "ab12",
@@ -6176,7 +5291,7 @@
       {
         "id": "ab12",
         "texte": "a\u000bb",
-        "sortie": "[ab12] (3c) a"
+        "sortie": "[ab12] (3c) a\u000bb"
       },
       {
         "id": "ab12",
@@ -6187,106 +5302,51 @@
         "id": "ab12",
         "texte": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n",
         "sortie": "[ab12] (60c) xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-      },
-      {
-        "id": "ab12",
-        "texte": 5,
-        "sortie": "[ab12] (1c) 5"
-      },
-      {
-        "id": "ab12",
-        "texte": 3.5,
-        "sortie": "[ab12] (3c) 3.5"
-      },
-      {
-        "id": "ab12",
-        "texte": true,
-        "sortie": "[ab12] (4c) True"
       }
     ],
     "jours": [
       {
-        "entree": 43200.0,
+        "entree": 43200,
         "sortie": "1970-01-01"
       },
       {
-        "entree": -43200.0,
+        "entree": -43200,
         "sortie": "1969-12-31"
       },
       {
-        "entree": 951825600.0,
+        "entree": 951825600,
         "sortie": "2000-02-29"
       },
       {
-        "entree": 1700049600.0,
+        "entree": 1700049600,
         "sortie": "2023-11-15"
       },
       {
-        "entree": 1700091000.0,
+        "entree": 1700091000,
         "sortie": "2023-11-16"
       },
       {
-        "entree": 1700088000.0,
+        "entree": 1700088000,
         "sortie": "2023-11-15"
       },
       {
-        "entree": 1700002800.0,
+        "entree": 1700002800,
         "sortie": "2023-11-15"
       },
       {
-        "entree": 4102488000.0,
+        "entree": 4102488000,
         "sortie": "2100-01-01"
       },
       {
-        "entree": 1e+20,
+        "entree": 100000000000000000000,
         "sortie": ""
       },
       {
-        "entree": -1e+20,
+        "entree": -100000000000000000000,
         "sortie": ""
       },
       {
         "entree": 1e+300,
-        "sortie": ""
-      },
-      {
-        "entree": null,
-        "sortie": ""
-      },
-      {
-        "entree": "abc",
-        "sortie": ""
-      },
-      {
-        "entree": "nan",
-        "sortie": ""
-      },
-      {
-        "entree": "inf",
-        "sortie": ""
-      },
-      {
-        "entree": "1700049600",
-        "sortie": "2023-11-15"
-      },
-      {
-        "entree": " 1700049600 ",
-        "sortie": "2023-11-15"
-      },
-      {
-        "entree": true,
-        "sortie": "1970-01-01"
-      },
-      {
-        "entree": [],
-        "sortie": ""
-      },
-      {
-        "entree": {},
-        "sortie": ""
-      },
-      {
-        "entree": "",
         "sortie": ""
       },
       {

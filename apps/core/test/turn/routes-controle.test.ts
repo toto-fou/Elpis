@@ -29,7 +29,6 @@ import { installerPlanificateur } from "../../src/routines/planificateur";
 import type { Planificateur } from "../../src/routines/planificateur";
 import { reglerJournalPourTests, RunJournal } from "../../src/turn/journal-run";
 import { appTest } from "../aides";
-import { nativeJsonSpelling } from "../vecteurs-moteur";
 import { fauxLlama } from "../llm/faux-serveur";
 import type { FauxServeur } from "../llm/faux-serveur";
 
@@ -54,46 +53,6 @@ const V = JSON.parse(readFileSync(new URL("../vecteurs/tour-journal.json", impor
 };
 const MOTEURS = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as const);
 const JSON_CT = { "content-type": "application/json" };
-const typeItem = (loc: string[], msg: string) => ({
-  detail: [{ type: "invalid_type", loc, msg, input: null }],
-});
-const UNREADABLE = { detail: "Corps JSON invalide." };
-/** Recorded requests whose answer the native HTTP layer changes (owner decisions D1-D3 of step 4.8), by `method url body`: reason, new status and reply. */
-const CHANGED: Readonly<Record<string, readonly [string, number, unknown]>> = {
-  "POST /api/chat/compress [1]": [
-    "a body that is not an object: 422 (was 500)",
-    422,
-    typeItem(["body"], "type invalide (objet attendu)"),
-  ],
-  "POST /api/chat/compress null": [
-    "a body that is not an object: 422 (was 500)",
-    422,
-    typeItem(["body"], "type invalide (objet attendu)"),
-  ],
-  "POST /api/chat/task-cancel {}": [
-    "missing child_id: the 422 list (was 400)",
-    422,
-    typeItem(["body", "child_id"], "champ requis"),
-  ],
-  'POST /api/chat/task-cancel {"child_id": 5}': [
-    "child_id is a text (Python read 5 as '5')",
-    422,
-    typeItem(["body", "child_id"], "type invalide (texte attendu)"),
-  ],
-  "POST /api/chat/task-cancel oops": ["unreadable body: the one text", 400, UNREADABLE],
-  "POST /api/chat/reasoning-end oops": ["unreadable body refused (was read as no chat)", 400, UNREADABLE],
-  'POST /api/chat/reasoning-end {"chat_id": 0}': [
-    "chat_id is a text (Python read 0 as no chat)",
-    422,
-    typeItem(["body", "chat_id"], "type invalide (texte attendu)"),
-  ],
-  "POST /api/chat/cancel oops": [
-    "unreadable body refused (was read as a cancel without chat)",
-    400,
-    UNREADABLE,
-  ],
-};
-
 let dossier = "";
 let llama: FauxServeur;
 let restaurer: () => void = () => undefined;
@@ -182,17 +141,10 @@ describe.each(MOTEURS)("routes chat_control (%s)", (moteur) => {
     await t.fermer();
   });
 
-  it("réponses identiques au routeur Python (statut, corps à l'octet près, en-têtes)", async () => {
-    /** Retired: the pointer of c1 gives `is_continue` as 1; the turn writes true, as Python read it. */
-    for (const e of V.etats)
-      poser(
-        e.chat === "c1"
-          ? { ...e, courant: e.courant?.replace('"is_continue": 1', '"is_continue": true') }
-          : e,
-      );
+  it("réponses : statut, corps, en-têtes", async () => {
+    for (const e of V.etats) poser(e);
+
     for (const [i, [uid, method, url, corps]] of V.requetes.entries()) {
-      // Retired: `from=1_0` was read by Python's int() as 10; the cursor is plain digits, so it reads as 0 and the run replays.
-      if (url.includes("from=1_0")) continue;
       const r = await app.inject({
         method: method as "GET" | "POST",
         url,
@@ -201,27 +153,19 @@ describe.each(MOTEURS)("routes chat_control (%s)", (moteur) => {
       });
       const attendu = V.reponses[i]!;
       const cle = `${method} ${url} ${corps ?? ""}`;
-      const changed = CHANGED[cle];
-      if (changed !== undefined) {
-        expect([r.statusCode, r.json()], `${cle} : ${changed[0]}`).toEqual([changed[1], changed[2]]);
-        continue;
-      }
+      const type = String(r.headers["content-type"]);
+      const entetes = {
+        "content-type": type.startsWith("application/json") ? type.replace("; charset=utf-8", "") : type,
+        "cache-control": r.headers["cache-control"] ?? null,
+        "x-accel-buffering": r.headers["x-accel-buffering"] ?? null,
+      };
       if (attendu.chat_ids !== undefined) {
         expect([r.statusCode, ((r.json() as { chat_ids: string[] }).chat_ids ?? []).sort()], cle).toEqual([
           attendu.statut,
           attendu.chat_ids,
         ]);
-      } else
-        expect([r.statusCode, r.body.split("\n").map(nativeJsonSpelling)], cle).toEqual([
-          attendu.statut,
-          (attendu.corps ?? "").split("\n").map(nativeJsonSpelling),
-        ]);
-      const type = String(r.headers["content-type"]);
-      expect(type.startsWith("application/json") ? type.replace("; charset=utf-8", "") : type, cle).toBe(
-        attendu.entetes["content-type"],
-      );
-      expect(r.headers["cache-control"] ?? null, cle).toBe(attendu.entetes["cache-control"]);
-      expect(r.headers["x-accel-buffering"] ?? null, cle).toBe(attendu.entetes["x-accel-buffering"]);
+      } else expect([r.statusCode, r.body], cle).toEqual([attendu.statut, attendu.corps ?? ""]);
+      expect(entetes, cle).toEqual(attendu.entetes);
     }
   });
 

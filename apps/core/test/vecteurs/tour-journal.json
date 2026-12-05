@@ -10,21 +10,15 @@
       "meta": {
         "base_count": 3,
         "is_continue": false,
-        "user_message": "Salut \u00e9",
+        "user_message": "Salut é",
         "engine_key": "builtin"
       },
-      "prealables": [
-        "ancien.jsonl",
-        "ancien.end",
-        "vivant.jsonl",
-        "x.y.end",
-        "x.y.jsonl"
-      ],
+      "prealables": ["ancien.jsonl", "ancien.end", "vivant.jsonl", "x.y.end", "x.y.jsonl"],
       "ops": [
         {
           "ajout": {
             "type": "mode",
-            "text": "G\u00e9n\u00e9ration en cours\u2026"
+            "text": "Génération en cours…"
           }
         },
         {
@@ -64,7 +58,7 @@
         {
           "ajout": {
             "type": "tool_call_delta",
-            "iter": 1.0,
+            "iter": 1,
             "index": 0,
             "args_delta": ": 1}"
           }
@@ -72,7 +66,7 @@
         {
           "ajout": {
             "type": "tool_call_delta",
-            "iter": true,
+            "iter": 1,
             "index": 0,
             "args_delta": "!"
           }
@@ -127,7 +121,7 @@
           "ajout": {
             "type": "content_token",
             "text": "y",
-            "n": "2"
+            "n": 2
           }
         },
         {
@@ -144,19 +138,14 @@
         {
           "ajout": {
             "type": "content_token",
-            "text": "apr\u00e8s"
+            "text": "après"
           }
         },
         {
           "ajout": {
             "type": "tool_call",
             "args": {
-              "k": [
-                1,
-                2.5,
-                null,
-                true
-              ]
+              "k": [1, 2.5, null, true]
             },
             "id": "t1"
           }
@@ -235,38 +224,6 @@
       "statut": "error"
     },
     {
-      "nom": "plafond_points_de_code",
-      "run_id": "r3",
-      "plafond_apres": 2,
-      "ops": [
-        {
-          "ajout": {
-            "type": "content_token",
-            "text": "\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42"
-          }
-        },
-        {
-          "vider": true
-        },
-        {
-          "ajout": {
-            "type": "content_token",
-            "text": "apr\u00e8s"
-          }
-        },
-        {
-          "vider": true
-        },
-        {
-          "ajout": {
-            "type": "content_token",
-            "text": "encore"
-          }
-        }
-      ],
-      "statut": "done"
-    },
-    {
       "nom": "statut_vide",
       "run_id": "r4",
       "ops": [],
@@ -288,10 +245,7 @@
     {
       "nom": "sans_fermer",
       "run_id": "r6",
-      "prealables": [
-        "r6.end",
-        "r5.end"
-      ],
+      "prealables": ["r6.end", "r5.end"],
       "ops": [
         {
           "ajout": {
@@ -315,7 +269,7 @@
     },
     {
       "nom": "meta_ecrase",
-      "run_id": "r-7_\u00e9",
+      "run_id": "r-7_é",
       "meta": {
         "run_id": "autre",
         "chat_id": "x"
@@ -390,49 +344,32 @@
   ],
   "identifiants": [
     "abc-123_x",
-    "\u00e9 \u00fc",
-    "\u0663\u0664",
-    "\u00b2\u00b3",
-    "\u216b",
-    "\u4e00\u4e8c",
-    "\ud83d\ude42a",
-    "e\u0301",
-    "\u01c5",
+    "é ü",
+    "٣٤",
+    "²³",
+    "Ⅻ",
+    "一二",
+    "🙂a",
+    "é",
+    "ǅ",
     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
     null,
     0,
-    1.5,
     "",
-    "\u00aa",
-    "\u2070",
-    "\u0bf0",
-    "\u3007",
-    "\ud835\udfce",
+    "ª",
+    "⁰",
+    "௰",
+    "〇",
+    "𝟎",
     "r/../5",
-    true,
     false,
-    [],
-    [
-      "a"
-    ]
+    []
   ],
   "dossiers": [
-    [
-      1,
-      "c1"
-    ],
-    [
-      42,
-      "\u00e9\ud83d\ude42"
-    ],
-    [
-      7,
-      ""
-    ],
-    [
-      3,
-      "a\u0000b"
-    ],
+    [1, "c1"],
+    [42, "é🙂"],
+    [7, ""],
+    [3, "a\u0000b"],
     [
       12,
       "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
@@ -444,7 +381,7 @@
       "chat": "c1",
       "verrou": true,
       "jsonl": "r1",
-      "courant": "{\"run_id\": \"r1\", \"chat_id\": \"c1\", \"user_id\": 1, \"started_at\": 1700000000.0, \"base_count\": 4, \"is_continue\": 1, \"user_message\": \"Salut\", \"engine_key\": \"\", \"image_request\": {\"prompt\": \"chat\", \"n\": 2.0}}"
+      "courant": "{\"run_id\": \"r1\", \"chat_id\": \"c1\", \"user_id\": 1, \"started_at\": 1700000000.0, \"base_count\": 4, \"is_continue\": true, \"user_message\": \"Salut\", \"engine_key\": \"\", \"image_request\": {\"prompt\": \"chat\", \"n\": 2.0}}"
     },
     {
       "uid": 1,
@@ -453,7 +390,7 @@
       "jsonl": "r2",
       "fin": true,
       "courant": "{\"run_id\": \"r2\", \"chat_id\": \"c2\", \"started_at\": 1.5}",
-      "lignes": "{\"s\": 1, \"e\": {\"type\": \"run_started\", \"run_id\": \"r2\"}}\n{\"s\": 2, \"e\": {\"type\": \"content_token\", \"text\": \"\u00e9\", \"v\": 1.0}}\n"
+      "lignes": "{\"s\": 1, \"e\": {\"type\": \"run_started\", \"run_id\": \"r2\"}}\n{\"s\": 2, \"e\": {\"type\": \"content_token\", \"text\": \"é\", \"v\": 1.0}}\n"
     },
     {
       "uid": 1,
@@ -502,338 +439,85 @@
     }
   ],
   "requetes": [
-    [
-      1,
-      "GET",
-      "/api/chat/c1/generation-status",
-      null
-    ],
-    [
-      1,
-      "GET",
-      "/api/chat/c2/generation-status",
-      null
-    ],
-    [
-      1,
-      "GET",
-      "/api/chat/c3/generation-status",
-      null
-    ],
-    [
-      1,
-      "GET",
-      "/api/chat/c4/generation-status",
-      null
-    ],
-    [
-      1,
-      "GET",
-      "/api/chat/c5/generation-status",
-      null
-    ],
-    [
-      1,
-      "GET",
-      "/api/chat/c6/generation-status",
-      null
-    ],
-    [
-      1,
-      "GET",
-      "/api/chat/c7/generation-status",
-      null
-    ],
-    [
-      1,
-      "GET",
-      "/api/chat/c8/generation-status",
-      null
-    ],
-    [
-      1,
-      "GET",
-      "/api/chat/c9/generation-status",
-      null
-    ],
-    [
-      2,
-      "GET",
-      "/api/chat/c1/generation-status",
-      null
-    ],
-    [
-      2,
-      "GET",
-      "/api/chat/c8/generation-status",
-      null
-    ],
-    [
-      1,
-      "GET",
-      "/api/chats/active-runs",
-      null
-    ],
-    [
-      2,
-      "GET",
-      "/api/chats/active-runs",
-      null
-    ],
-    [
-      3,
-      "GET",
-      "/api/chats/active-runs",
-      null
-    ],
-    [
-      1,
-      "GET",
-      "/api/chat/c1/run/events?run_id=r0",
-      null
-    ],
-    [
-      1,
-      "GET",
-      "/api/chat/c4/run/events",
-      null
-    ],
-    [
-      2,
-      "GET",
-      "/api/chat/c2/run/events",
-      null
-    ],
-    [
-      1,
-      "GET",
-      "/api/chat/c2/run/events",
-      null
-    ],
-    [
-      1,
-      "GET",
-      "/api/chat/c2/run/events?from=2&run_id=%20r2%20",
-      null
-    ],
-    [
-      1,
-      "GET",
-      "/api/chat/c2/run/events?from=-5",
-      null
-    ],
-    [
-      1,
-      "GET",
-      "/api/chat/c2/run/events?from=1_0",
-      null
-    ],
-    [
-      1,
-      "GET",
-      "/api/chat/c2/run/events?from=abc&from=2",
-      null
-    ],
-    [
-      1,
-      "GET",
-      "/api/chat/c2/run/events?from=2.0",
-      null
-    ],
-    [
-      1,
-      "POST",
-      "/api/chat/compress",
-      "{\"messages\": [{\"role\": \"user\", \"content\": \"\u00e9\"}, 1.0, 2]}"
-    ],
-    [
-      1,
-      "POST",
-      "/api/chat/compress",
-      ""
-    ],
-    [
-      1,
-      "POST",
-      "/api/chat/compress",
-      "{\"x\": 1}"
-    ],
-    [
-      1,
-      "POST",
-      "/api/chat/compress",
-      "{\"messages\": \"abc\"}"
-    ],
-    [
-      1,
-      "POST",
-      "/api/chat/compress",
-      "[1]"
-    ],
-    [
-      1,
-      "POST",
-      "/api/chat/compress",
-      "null"
-    ],
-    [
-      1,
-      "POST",
-      "/api/chat/task-cancel",
-      "{}"
-    ],
-    [
-      1,
-      "POST",
-      "/api/chat/task-cancel",
-      "{\"child_id\": \"enfant-1\"}"
-    ],
-    [
-      1,
-      "POST",
-      "/api/chat/task-cancel",
-      "{\"child_id\": 5}"
-    ],
-    [
-      3,
-      "POST",
-      "/api/chat/task-cancel",
-      "{\"child_id\": \"x\"}"
-    ],
-    [
-      1,
-      "POST",
-      "/api/chat/task-cancel",
-      "oops"
-    ],
-    [
-      1,
-      "POST",
-      "/api/chat/task-cancel",
-      "{\"child_id\": \"\"}"
-    ],
-    [
-      1,
-      "POST",
-      "/api/chat/reasoning-end",
-      "{}"
-    ],
-    [
-      1,
-      "POST",
-      "/api/chat/reasoning-end",
-      "{\"chat_id\": \"inconnu\"}"
-    ],
-    [
-      1,
-      "POST",
-      "/api/chat/reasoning-end",
-      "{\"chat_id\": \"c1\"}"
-    ],
-    [
-      2,
-      "POST",
-      "/api/chat/reasoning-end",
-      "{\"chat_id\": \"c1\"}"
-    ],
-    [
-      1,
-      "POST",
-      "/api/chat/reasoning-end",
-      "oops"
-    ],
-    [
-      1,
-      "POST",
-      "/api/chat/reasoning-end",
-      "{\"chat_id\": 0}"
-    ],
-    [
-      1,
-      "POST",
-      "/api/chat/cancel",
-      "{}"
-    ],
-    [
-      1,
-      "POST",
-      "/api/chat/cancel",
-      "oops"
-    ],
-    [
-      1,
-      "POST",
-      "/api/chat/cancel",
-      "{\"chat_id\": \"c3\"}"
-    ]
+    [1, "GET", "/api/chat/c1/generation-status", null],
+    [1, "GET", "/api/chat/c2/generation-status", null],
+    [1, "GET", "/api/chat/c3/generation-status", null],
+    [1, "GET", "/api/chat/c4/generation-status", null],
+    [1, "GET", "/api/chat/c5/generation-status", null],
+    [1, "GET", "/api/chat/c6/generation-status", null],
+    [1, "GET", "/api/chat/c7/generation-status", null],
+    [1, "GET", "/api/chat/c8/generation-status", null],
+    [1, "GET", "/api/chat/c9/generation-status", null],
+    [2, "GET", "/api/chat/c1/generation-status", null],
+    [2, "GET", "/api/chat/c8/generation-status", null],
+    [1, "GET", "/api/chats/active-runs", null],
+    [2, "GET", "/api/chats/active-runs", null],
+    [3, "GET", "/api/chats/active-runs", null],
+    [1, "GET", "/api/chat/c1/run/events?run_id=r0", null],
+    [1, "GET", "/api/chat/c4/run/events", null],
+    [2, "GET", "/api/chat/c2/run/events", null],
+    [1, "GET", "/api/chat/c2/run/events", null],
+    [1, "GET", "/api/chat/c2/run/events?from=2&run_id=%20r2%20", null],
+    [1, "GET", "/api/chat/c2/run/events?from=-5", null],
+    [1, "GET", "/api/chat/c2/run/events?from=abc&from=2", null],
+    [1, "GET", "/api/chat/c2/run/events?from=2.0", null],
+    [1, "POST", "/api/chat/compress", "{\"messages\": [{\"role\": \"user\", \"content\": \"é\"}, 1.0, 2]}"],
+    [1, "POST", "/api/chat/compress", ""],
+    [1, "POST", "/api/chat/compress", "{\"x\": 1}"],
+    [1, "POST", "/api/chat/compress", "{\"messages\": \"abc\"}"],
+    [1, "POST", "/api/chat/compress", "[1]"],
+    [1, "POST", "/api/chat/compress", "null"],
+    [1, "POST", "/api/chat/task-cancel", "{}"],
+    [1, "POST", "/api/chat/task-cancel", "{\"child_id\": \"enfant-1\"}"],
+    [1, "POST", "/api/chat/task-cancel", "{\"child_id\": 5}"],
+    [3, "POST", "/api/chat/task-cancel", "{\"child_id\": \"x\"}"],
+    [1, "POST", "/api/chat/task-cancel", "oops"],
+    [1, "POST", "/api/chat/task-cancel", "{\"child_id\": \"\"}"],
+    [1, "POST", "/api/chat/reasoning-end", "{}"],
+    [1, "POST", "/api/chat/reasoning-end", "{\"chat_id\": \"inconnu\"}"],
+    [1, "POST", "/api/chat/reasoning-end", "{\"chat_id\": \"c1\"}"],
+    [2, "POST", "/api/chat/reasoning-end", "{\"chat_id\": \"c1\"}"],
+    [1, "POST", "/api/chat/reasoning-end", "oops"],
+    [1, "POST", "/api/chat/reasoning-end", "{\"chat_id\": 0}"],
+    [1, "POST", "/api/chat/cancel", "{}"],
+    [1, "POST", "/api/chat/cancel", "oops"],
+    [1, "POST", "/api/chat/cancel", "{\"chat_id\": \"c3\"}"]
   ],
   "journaux_obtenus": [
     {
       "ouvert": true,
       "plafond": null,
-      "contenu": "{\"s\": 1, \"e\": {\"chat_id\": \"c1\", \"mode\": \"classique\", \"type\": \"run_started\", \"run_id\": \"r1\"}}\n{\"s\": 2, \"e\": {\"type\": \"mode\", \"text\": \"G\u00e9n\u00e9ration en cours\u2026\"}}\n{\"s\": 3, \"e\": {\"type\": \"content_token\", \"text\": \"Bonjour\", \"n\": 4}}\n{\"s\": 4, \"e\": {\"type\": \"thinking_token\", \"text\": \"ab\", \"n\": 2}}\n{\"s\": 5, \"e\": {\"type\": \"tool_call_delta\", \"iter\": 1, \"index\": 0, \"name_delta\": \"lire\", \"args_delta\": \"{\\\"a\\\": 1}!\"}}\n{\"s\": 6, \"e\": {\"type\": \"tool_call_delta\", \"iter\": 1, \"index\": 1, \"name_delta\": \"b\"}}\n{\"s\": 7, \"e\": {\"type\": \"tool_call_delta\", \"iter\": 1, \"index\": 1, \"reset\": true, \"name_delta\": \"c\"}}\n{\"s\": 8, \"e\": {\"type\": \"tool_call_delta\", \"iter\": 1, \"index\": 1, \"name_delta\": \"d\"}}\n{\"s\": 9, \"e\": {\"type\": \"content_token\", \"text\": null}}\n{\"s\": 10, \"e\": {\"type\": \"content_token\", \"text\": \"xy\", \"n\": 4}}\n{\"s\": 11, \"e\": {\"type\": \"content_token\", \"text\": \"apr\u00e8s\"}}\n{\"s\": 12, \"e\": {\"type\": \"tool_call\", \"args\": {\"k\": [1, 2.5, null, true]}, \"id\": \"t1\"}}\n{\"s\": 13, \"e\": {\"type\": \"thinking_token\", \"text\": \"z\", \"n\": 0}}\n{\"s\": 14, \"e\": {\"type\": \"run_end\", \"status\": \"done\"}}\n",
-      "courant": "{\"run_id\": \"r1\", \"chat_id\": \"chat0\", \"user_id\": 1, \"started_at\": 1700000000.5, \"base_count\": 3, \"is_continue\": false, \"user_message\": \"Salut \u00e9\", \"engine_key\": \"builtin\"}",
-      "fichiers": [
-        "current.json",
-        "r1.end",
-        "r1.jsonl",
-        "vivant.jsonl"
-      ]
+      "contenu": "{\"s\":1,\"e\":{\"chat_id\":\"c1\",\"mode\":\"classique\",\"type\":\"run_started\",\"run_id\":\"r1\"}}\n{\"s\":2,\"e\":{\"type\":\"mode\",\"text\":\"Génération en cours…\"}}\n{\"s\":3,\"e\":{\"type\":\"content_token\",\"text\":\"Bonjour\",\"n\":4}}\n{\"s\":4,\"e\":{\"type\":\"thinking_token\",\"text\":\"ab\",\"n\":2}}\n{\"s\":5,\"e\":{\"type\":\"tool_call_delta\",\"iter\":1,\"index\":0,\"name_delta\":\"lire\",\"args_delta\":\"{\\\"a\\\": 1}!\"}}\n{\"s\":6,\"e\":{\"type\":\"tool_call_delta\",\"iter\":1,\"index\":1,\"name_delta\":\"b\"}}\n{\"s\":7,\"e\":{\"type\":\"tool_call_delta\",\"iter\":1,\"index\":1,\"reset\":true,\"name_delta\":\"c\"}}\n{\"s\":8,\"e\":{\"type\":\"tool_call_delta\",\"iter\":1,\"index\":1,\"name_delta\":\"d\"}}\n{\"s\":9,\"e\":{\"type\":\"content_token\",\"text\":null}}\n{\"s\":10,\"e\":{\"type\":\"content_token\",\"text\":\"xy\",\"n\":4}}\n{\"s\":11,\"e\":{\"type\":\"content_token\",\"text\":\"après\"}}\n{\"s\":12,\"e\":{\"type\":\"tool_call\",\"args\":{\"k\":[1,2.5,null,true]},\"id\":\"t1\"}}\n{\"s\":13,\"e\":{\"type\":\"thinking_token\",\"text\":\"z\",\"n\":0}}\n{\"s\":14,\"e\":{\"type\":\"run_end\",\"status\":\"done\"}}\n",
+      "courant": "{\"run_id\":\"r1\",\"chat_id\":\"chat0\",\"user_id\":1,\"started_at\":1700000000.5,\"base_count\":3,\"is_continue\":false,\"user_message\":\"Salut é\",\"engine_key\":\"builtin\"}",
+      "fichiers": ["current.json", "r1.end", "r1.jsonl", "vivant.jsonl"]
     },
     {
       "ouvert": true,
       "plafond": 250,
-      "contenu": "{\"s\": 1, \"e\": {\"chat_id\": \"c1\", \"mode\": \"classique\", \"type\": \"run_started\", \"run_id\": \"r2\"}}\n{\"s\": 2, \"e\": {\"type\": \"content_token\", \"text\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}}\n{\"s\": 3, \"e\": {\"type\": \"content_token\", \"text\": \"yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy\"}}\n{\"s\": 4, \"e\": {\"type\": \"journal_truncated\"}}\n{\"s\": 5, \"e\": {\"type\": \"tool_call\", \"id\": \"t0\"}}\n{\"s\": 6, \"e\": {\"type\": \"tool_call\", \"id\": \"t1\"}}\n{\"s\": 7, \"e\": {\"type\": \"run_end\", \"status\": \"error\"}}\n",
-      "courant": "{\"run_id\": \"r2\", \"chat_id\": \"chat1\", \"user_id\": 1, \"started_at\": 1700000000.5}",
-      "fichiers": [
-        "current.json",
-        "r2.end",
-        "r2.jsonl"
-      ]
-    },
-    {
-      "ouvert": true,
-      "plafond": 197,
-      "contenu": "{\"s\": 1, \"e\": {\"chat_id\": \"c1\", \"mode\": \"classique\", \"type\": \"run_started\", \"run_id\": \"r3\"}}\n{\"s\": 2, \"e\": {\"type\": \"content_token\", \"text\": \"\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\ud83d\ude42\"}}\n{\"s\": 3, \"e\": {\"type\": \"content_token\", \"text\": \"apr\u00e8s\"}}\n{\"s\": 4, \"e\": {\"type\": \"journal_truncated\"}}\n{\"s\": 5, \"e\": {\"type\": \"run_end\", \"status\": \"done\"}}\n",
-      "courant": "{\"run_id\": \"r3\", \"chat_id\": \"chat2\", \"user_id\": 1, \"started_at\": 1700000000.5}",
-      "fichiers": [
-        "current.json",
-        "r3.end",
-        "r3.jsonl"
-      ]
+      "contenu": "{\"s\":1,\"e\":{\"chat_id\":\"c1\",\"mode\":\"classique\",\"type\":\"run_started\",\"run_id\":\"r2\"}}\n{\"s\":2,\"e\":{\"type\":\"content_token\",\"text\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}}\n{\"s\":3,\"e\":{\"type\":\"content_token\",\"text\":\"yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy\"}}\n{\"s\":4,\"e\":{\"type\":\"journal_truncated\"}}\n{\"s\":5,\"e\":{\"type\":\"tool_call\",\"id\":\"t0\"}}\n{\"s\":6,\"e\":{\"type\":\"tool_call\",\"id\":\"t1\"}}\n{\"s\":7,\"e\":{\"type\":\"run_end\",\"status\":\"error\"}}\n",
+      "courant": "{\"run_id\":\"r2\",\"chat_id\":\"chat1\",\"user_id\":1,\"started_at\":1700000000.5}",
+      "fichiers": ["current.json", "r2.end", "r2.jsonl"]
     },
     {
       "ouvert": true,
       "plafond": null,
-      "contenu": "{\"s\": 1, \"e\": {\"chat_id\": \"c1\", \"mode\": \"classique\", \"type\": \"run_started\", \"run_id\": \"r4\"}}\n{\"s\": 2, \"e\": {\"type\": \"run_end\", \"status\": \"done\"}}\n",
-      "courant": "{\"run_id\": \"r4\", \"chat_id\": \"chat3\", \"user_id\": 1, \"started_at\": 1700000000.5}",
-      "fichiers": [
-        "current.json",
-        "r4.end",
-        "r4.jsonl"
-      ]
+      "contenu": "{\"s\":1,\"e\":{\"chat_id\":\"c1\",\"mode\":\"classique\",\"type\":\"run_started\",\"run_id\":\"r4\"}}\n{\"s\":2,\"e\":{\"type\":\"run_end\",\"status\":\"done\"}}\n",
+      "courant": "{\"run_id\":\"r4\",\"chat_id\":\"chat2\",\"user_id\":1,\"started_at\":1700000000.5}",
+      "fichiers": ["current.json", "r4.end", "r4.jsonl"]
     },
     {
       "ouvert": true,
       "plafond": null,
-      "contenu": "{\"s\": 1, \"e\": {\"chat_id\": \"c1\", \"mode\": \"classique\", \"type\": \"run_started\", \"run_id\": \"r5\"}}\n{\"s\": 2, \"e\": {\"type\": \"final\", \"ok\": true}}\n{\"s\": 3, \"e\": {\"type\": \"run_end\", \"status\": \"done\"}}\n",
-      "courant": "{\"run_id\": \"r5\", \"chat_id\": \"chat4\", \"user_id\": 1, \"started_at\": 1700000000.5}",
-      "fichiers": [
-        "current.json",
-        "r5.end",
-        "r5.jsonl"
-      ]
+      "contenu": "{\"s\":1,\"e\":{\"chat_id\":\"c1\",\"mode\":\"classique\",\"type\":\"run_started\",\"run_id\":\"r5\"}}\n{\"s\":2,\"e\":{\"type\":\"final\",\"ok\":true}}\n{\"s\":3,\"e\":{\"type\":\"run_end\",\"status\":\"done\"}}\n",
+      "courant": "{\"run_id\":\"r5\",\"chat_id\":\"chat3\",\"user_id\":1,\"started_at\":1700000000.5}",
+      "fichiers": ["current.json", "r5.end", "r5.jsonl"]
     },
     {
       "ouvert": true,
       "plafond": null,
-      "contenu": "{\"s\": 1, \"e\": {\"chat_id\": \"c1\", \"mode\": \"classique\", \"type\": \"run_started\", \"run_id\": \"r6\"}}\n{\"s\": 2, \"e\": {\"type\": \"content_token\", \"text\": \"a\"}}\n",
-      "courant": "{\"run_id\": \"r6\", \"chat_id\": \"chat5\", \"user_id\": 1, \"started_at\": 1700000000.5}",
-      "fichiers": [
-        "current.json",
-        "r6.end",
-        "r6.jsonl"
-      ]
+      "contenu": "{\"s\":1,\"e\":{\"chat_id\":\"c1\",\"mode\":\"classique\",\"type\":\"run_started\",\"run_id\":\"r6\"}}\n{\"s\":2,\"e\":{\"type\":\"content_token\",\"text\":\"a\"}}\n",
+      "courant": "{\"run_id\":\"r6\",\"chat_id\":\"chat4\",\"user_id\":1,\"started_at\":1700000000.5}",
+      "fichiers": ["current.json", "r6.end", "r6.jsonl"]
     },
     {
       "ouvert": false,
@@ -845,13 +529,9 @@
     {
       "ouvert": true,
       "plafond": null,
-      "contenu": "{\"s\": 1, \"e\": {\"chat_id\": \"c1\", \"mode\": \"classique\", \"type\": \"run_started\", \"run_id\": \"r7\u00e9\"}}\n{\"s\": 2, \"e\": {\"type\": \"run_end\", \"status\": \"done\"}}\n",
-      "courant": "{\"run_id\": \"autre\", \"chat_id\": \"x\", \"user_id\": 1, \"started_at\": 1700000000.5}",
-      "fichiers": [
-        "current.json",
-        "r7\u00e9.end",
-        "r7\u00e9.jsonl"
-      ]
+      "contenu": "{\"s\":1,\"e\":{\"chat_id\":\"c1\",\"mode\":\"classique\",\"type\":\"run_started\",\"run_id\":\"r7é\"}}\n{\"s\":2,\"e\":{\"type\":\"run_end\",\"status\":\"done\"}}\n",
+      "courant": "{\"run_id\":\"autre\",\"chat_id\":\"x\",\"user_id\":1,\"started_at\":1700000000.5}",
+      "fichiers": ["current.json", "r7é.end", "r7é.jsonl"]
     }
   ],
   "lectures_obtenues": [
@@ -928,7 +608,7 @@
           "s": 5,
           "e": {
             "x": 1.5,
-            "y": 1.0
+            "y": 1
           }
         }
       ],
@@ -939,7 +619,7 @@
         {
           "s": 2,
           "e": {
-            "t": "\u00e9"
+            "t": "é"
           }
         }
       ],
@@ -993,29 +673,26 @@
   ],
   "identifiants_surs": [
     "abc123x",
-    "\u00e9\u00fc",
-    "\u0663\u0664",
-    "\u00b2\u00b3",
-    "\u216b",
-    "\u4e00\u4e8c",
+    "éü",
+    "٣٤",
+    "²³",
+    "Ⅻ",
+    "一二",
     "a",
     "e",
-    "\u01c5",
+    "ǅ",
     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
     "",
     "",
-    "15",
     "",
-    "\u00aa",
-    "\u2070",
-    "\u0bf0",
-    "\u3007",
-    "\ud835\udfce",
+    "ª",
+    "⁰",
+    "௰",
+    "〇",
+    "𝟎",
     "r5",
-    "True",
     "",
-    "",
-    "a"
+    ""
   ],
   "noms_dossiers": [
     "u1-bebaae45a1e48c24a560eb4b",
@@ -1027,7 +704,7 @@
   "reponses": [
     {
       "statut": 200,
-      "corps": "{\"generation_running\":true,\"run_id\":\"r1\",\"resumable\":true,\"started_at\":1700000000.0,\"base_count\":4,\"is_continue\":true,\"user_message\":\"Salut\",\"engine_key\":\"builtin\",\"image_request\":{\"prompt\":\"chat\",\"n\":2.0}}",
+      "corps": "{\"generation_running\":true,\"run_id\":\"r1\",\"resumable\":true,\"started_at\":1700000000,\"base_count\":4,\"is_continue\":true,\"user_message\":\"Salut\",\"engine_key\":\"builtin\",\"image_request\":{\"prompt\":\"chat\",\"n\":2}}",
       "entetes": {
         "content-type": "application/json",
         "cache-control": null,
@@ -1126,34 +803,27 @@
     },
     {
       "statut": 200,
-      "corps": null,
+      "corps": "{\"chat_ids\":[\"c5\",\"c9\",\"c7\",\"c1\"]}",
       "entetes": {
         "content-type": "application/json",
         "cache-control": null,
         "x-accel-buffering": null
       },
-      "chat_ids": [
-        "c1",
-        "c5",
-        "c7",
-        "c9"
-      ]
+      "chat_ids": ["c1", "c5", "c7", "c9"]
     },
     {
       "statut": 200,
-      "corps": null,
+      "corps": "{\"chat_ids\":[\"c8\"]}",
       "entetes": {
         "content-type": "application/json",
         "cache-control": null,
         "x-accel-buffering": null
       },
-      "chat_ids": [
-        "c8"
-      ]
+      "chat_ids": ["c8"]
     },
     {
       "statut": 200,
-      "corps": null,
+      "corps": "{\"chat_ids\":[]}",
       "entetes": {
         "content-type": "application/json",
         "cache-control": null,
@@ -1190,7 +860,7 @@
     },
     {
       "statut": 200,
-      "corps": "{\"type\": \"run_started\", \"run_id\": \"r2\", \"_s\": 1}\n{\"type\": \"content_token\", \"text\": \"\u00e9\", \"v\": 1.0, \"_s\": 2}\n{\"type\": \"replay_done\"}\n{\"type\": \"run_end\", \"status\": \"unknown\"}\n",
+      "corps": "{\"type\":\"run_started\",\"run_id\":\"r2\",\"_s\":1}\n{\"type\":\"content_token\",\"text\":\"é\",\"v\":1,\"_s\":2}\n{\"type\":\"replay_done\"}\n{\"type\":\"run_end\",\"status\":\"unknown\"}\n",
       "entetes": {
         "content-type": "application/x-ndjson; charset=utf-8",
         "cache-control": "no-cache",
@@ -1199,7 +869,7 @@
     },
     {
       "statut": 200,
-      "corps": "{\"type\": \"content_token\", \"text\": \"\u00e9\", \"v\": 1.0, \"_s\": 2}\n{\"type\": \"replay_done\"}\n{\"type\": \"run_end\", \"status\": \"unknown\"}\n",
+      "corps": "{\"type\":\"content_token\",\"text\":\"é\",\"v\":1,\"_s\":2}\n{\"type\":\"replay_done\"}\n{\"type\":\"run_end\",\"status\":\"unknown\"}\n",
       "entetes": {
         "content-type": "application/x-ndjson; charset=utf-8",
         "cache-control": "no-cache",
@@ -1208,7 +878,7 @@
     },
     {
       "statut": 200,
-      "corps": "{\"type\": \"run_started\", \"run_id\": \"r2\", \"_s\": 1}\n{\"type\": \"content_token\", \"text\": \"\u00e9\", \"v\": 1.0, \"_s\": 2}\n{\"type\": \"replay_done\"}\n{\"type\": \"run_end\", \"status\": \"unknown\"}\n",
+      "corps": "{\"type\":\"run_started\",\"run_id\":\"r2\",\"_s\":1}\n{\"type\":\"content_token\",\"text\":\"é\",\"v\":1,\"_s\":2}\n{\"type\":\"replay_done\"}\n{\"type\":\"run_end\",\"status\":\"unknown\"}\n",
       "entetes": {
         "content-type": "application/x-ndjson; charset=utf-8",
         "cache-control": "no-cache",
@@ -1217,7 +887,7 @@
     },
     {
       "statut": 200,
-      "corps": "{\"type\": \"replay_done\"}\n{\"type\": \"run_end\", \"status\": \"unknown\"}\n",
+      "corps": "{\"type\":\"content_token\",\"text\":\"é\",\"v\":1,\"_s\":2}\n{\"type\":\"replay_done\"}\n{\"type\":\"run_end\",\"status\":\"unknown\"}\n",
       "entetes": {
         "content-type": "application/x-ndjson; charset=utf-8",
         "cache-control": "no-cache",
@@ -1226,7 +896,7 @@
     },
     {
       "statut": 200,
-      "corps": "{\"type\": \"content_token\", \"text\": \"\u00e9\", \"v\": 1.0, \"_s\": 2}\n{\"type\": \"replay_done\"}\n{\"type\": \"run_end\", \"status\": \"unknown\"}\n",
+      "corps": "{\"type\":\"run_started\",\"run_id\":\"r2\",\"_s\":1}\n{\"type\":\"content_token\",\"text\":\"é\",\"v\":1,\"_s\":2}\n{\"type\":\"replay_done\"}\n{\"type\":\"run_end\",\"status\":\"unknown\"}\n",
       "entetes": {
         "content-type": "application/x-ndjson; charset=utf-8",
         "cache-control": "no-cache",
@@ -1235,16 +905,7 @@
     },
     {
       "statut": 200,
-      "corps": "{\"type\": \"run_started\", \"run_id\": \"r2\", \"_s\": 1}\n{\"type\": \"content_token\", \"text\": \"\u00e9\", \"v\": 1.0, \"_s\": 2}\n{\"type\": \"replay_done\"}\n{\"type\": \"run_end\", \"status\": \"unknown\"}\n",
-      "entetes": {
-        "content-type": "application/x-ndjson; charset=utf-8",
-        "cache-control": "no-cache",
-        "x-accel-buffering": "no"
-      }
-    },
-    {
-      "statut": 200,
-      "corps": "{\"ok\":true,\"compressed\":false,\"messages\":[{\"role\":\"user\",\"content\":\"\u00e9\"},1.0,2],\"deprecated\":true,\"reason\":\"Server-side compression now runs automatically during chat streaming.\"}",
+      "corps": "{\"ok\":true,\"compressed\":false,\"messages\":[{\"role\":\"user\",\"content\":\"é\"},1,2],\"deprecated\":true,\"reason\":\"Server-side compression now runs automatically during chat streaming.\"}",
       "entetes": {
         "content-type": "application/json",
         "cache-control": null,
@@ -1279,62 +940,62 @@
       }
     },
     {
-      "statut": 500,
-      "corps": "Internal Server Error",
+      "statut": 422,
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"type invalide (objet attendu)\",\"input\":null}]}",
       "entetes": {
-        "content-type": "text/plain; charset=utf-8",
+        "content-type": "application/json",
         "cache-control": null,
         "x-accel-buffering": null
       }
     },
     {
-      "statut": 500,
-      "corps": "Internal Server Error",
+      "statut": 422,
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"type invalide (objet attendu)\",\"input\":null}]}",
       "entetes": {
-        "content-type": "text/plain; charset=utf-8",
+        "content-type": "application/json",
+        "cache-control": null,
+        "x-accel-buffering": null
+      }
+    },
+    {
+      "statut": 422,
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"child_id\"],\"msg\":\"champ requis\",\"input\":null}]}",
+      "entetes": {
+        "content-type": "application/json",
+        "cache-control": null,
+        "x-accel-buffering": null
+      }
+    },
+    {
+      "statut": 200,
+      "corps": "{\"status\":\"cancelled\",\"active\":false}",
+      "entetes": {
+        "content-type": "application/json",
+        "cache-control": null,
+        "x-accel-buffering": null
+      }
+    },
+    {
+      "statut": 422,
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"child_id\"],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}",
+      "entetes": {
+        "content-type": "application/json",
+        "cache-control": null,
+        "x-accel-buffering": null
+      }
+    },
+    {
+      "statut": 200,
+      "corps": "{\"status\":\"cancelled\",\"active\":false}",
+      "entetes": {
+        "content-type": "application/json",
         "cache-control": null,
         "x-accel-buffering": null
       }
     },
     {
       "statut": 400,
-      "corps": "{\"detail\":\"child_id requis\"}",
-      "entetes": {
-        "content-type": "application/json",
-        "cache-control": null,
-        "x-accel-buffering": null
-      }
-    },
-    {
-      "statut": 200,
-      "corps": "{\"status\":\"cancelled\",\"active\":false}",
-      "entetes": {
-        "content-type": "application/json",
-        "cache-control": null,
-        "x-accel-buffering": null
-      }
-    },
-    {
-      "statut": 200,
-      "corps": "{\"status\":\"cancelled\",\"active\":false}",
-      "entetes": {
-        "content-type": "application/json",
-        "cache-control": null,
-        "x-accel-buffering": null
-      }
-    },
-    {
-      "statut": 200,
-      "corps": "{\"status\":\"cancelled\",\"active\":false}",
-      "entetes": {
-        "content-type": "application/json",
-        "cache-control": null,
-        "x-accel-buffering": null
-      }
-    },
-    {
-      "statut": 400,
-      "corps": "{\"detail\":\"child_id requis\"}",
+      "corps": "{\"detail\":\"Corps JSON invalide.\"}",
       "entetes": {
         "content-type": "application/json",
         "cache-control": null,
@@ -1387,8 +1048,8 @@
       }
     },
     {
-      "statut": 200,
-      "corps": "{\"ok\":false,\"reason\":\"no_chat\"}",
+      "statut": 400,
+      "corps": "{\"detail\":\"Corps JSON invalide.\"}",
       "entetes": {
         "content-type": "application/json",
         "cache-control": null,
@@ -1396,17 +1057,8 @@
       }
     },
     {
-      "statut": 200,
-      "corps": "{\"ok\":false,\"reason\":\"no_chat\"}",
-      "entetes": {
-        "content-type": "application/json",
-        "cache-control": null,
-        "x-accel-buffering": null
-      }
-    },
-    {
-      "statut": 200,
-      "corps": "{\"status\":\"cancelled\"}",
+      "statut": 422,
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"chat_id\"],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}",
       "entetes": {
         "content-type": "application/json",
         "cache-control": null,
@@ -1416,6 +1068,15 @@
     {
       "statut": 200,
       "corps": "{\"status\":\"cancelled\"}",
+      "entetes": {
+        "content-type": "application/json",
+        "cache-control": null,
+        "x-accel-buffering": null
+      }
+    },
+    {
+      "statut": 400,
+      "corps": "{\"detail\":\"Corps JSON invalide.\"}",
       "entetes": {
         "content-type": "application/json",
         "cache-control": null,

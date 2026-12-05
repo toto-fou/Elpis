@@ -4,7 +4,7 @@ import type { Dict } from "@elpis/common";
 
 import { escapeLiteral } from "../pattern";
 import { lineStarts, textLines } from "../lines";
-import { FlottantPy, pyJsonLoads, reprFlottant, clesOrdonnees } from "@elpis/common";
+import { FlottantPy, pyJsonLoads, reprFlottant } from "@elpis/common";
 
 function groupe(c: RegExpExecArray, nom: string): string | undefined {
   return c.groups?.[nom];
@@ -446,7 +446,7 @@ export function outlineJson(texte: string): Dict[] {
     !(donnees instanceof FlottantPy)
   ) {
     const objet = donnees as Record<string, unknown>;
-    return clesOrdonnees(objet).map((k) => ({
+    return Object.keys(objet).map((k) => ({
       kind: "key",
       name: k,
       line: localiserCle(texte, k),

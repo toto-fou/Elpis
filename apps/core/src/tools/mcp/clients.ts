@@ -14,7 +14,6 @@ import {
   fixedText,
   hostname as urlHostname,
   port as urlPort,
-  poserCle,
   safeSlice,
   trimEndChars,
   urlsplit,
@@ -964,11 +963,11 @@ function urlFamille(url: string, famille: string): string | null {
 
 /** Transport headers: `headers`, then the raw `authorization`, then `basic_auth` (empty values are left out). */
 export function buildAuthHeaders(cfg: ConfigMcp): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const [k, v] of Object.entries(cfg.headers ?? {})) {
-    const sv = v.trim();
-    if (sv) poserCle(out, k, sv);
-  }
+  const out = Object.fromEntries(
+    Object.entries(cfg.headers ?? {})
+      .map(([k, v]) => [k, v.trim()] as const)
+      .filter(([, v]) => v !== ""),
+  );
   const auth = (cfg.authorization ?? "").trim();
   if (auth) out["Authorization"] = auth;
   const basic = cfg.basic_auth;
@@ -1006,8 +1005,9 @@ function separerIdentifiants(url: string, headers: Record<string, string>): [str
   const pass = sep < 0 ? "" : decoderPourcent(info.slice(sep + 1));
   const propre = urlunsplit({ ...u, netloc: u.netloc.slice(at + 1) });
   if (!user && !pass) return [propre, headers];
-  const out: Record<string, string> = {};
-  for (const [k, v] of Object.entries(headers)) if (k.toLowerCase() !== "authorization") poserCle(out, k, v);
+  const out = Object.fromEntries(
+    Object.entries(headers).filter(([k]) => k.toLowerCase() !== "authorization"),
+  );
   out["Authorization"] = `Basic ${Buffer.from(`${user}:${pass}`, "utf8").toString("base64")}`;
   return [propre, out];
 }

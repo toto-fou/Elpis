@@ -4,7 +4,7 @@ import { setTimeout as attendre } from "node:timers/promises";
 
 import { decoderRemplace, erreurAgent, estErreurAgent } from "@elpis/sandbox";
 import type { AgentBac } from "@elpis/sandbox";
-import { clesOrdonnees, estDict, estErreurAnnulation, safeSlice, warnThrottled } from "@elpis/common";
+import { estDict, estErreurAnnulation, safeSlice, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { err, getUsername, readMetaField } from "@elpis/mcp-tools";
 import type { ContexteAppel } from "@elpis/mcp-tools";
@@ -221,7 +221,7 @@ export function verifierDeclencheurs(brut: readonly string[], racine: string): s
 /** `env` aux règles d'`execute_shell`, ajouté à la base de l'outil (PATH…) : l'agent ne pose que HOME et le marqueur. */
 export function environnementJob(env: Readonly<Record<string, string>>): Record<string, string> {
   const rendu: Record<string, string> = { ...ENV_BASE, GIT_TERMINAL_PROMPT: "0" };
-  for (const k of clesOrdonnees(env)) {
+  for (const k of Object.keys(env)) {
     const v = env[k] ?? "";
     if (k.length > 64 || v.length > 4000 || v.includes("\0"))
       throw invalide("env: key 64 characters max, value 4000 characters max, no NUL");

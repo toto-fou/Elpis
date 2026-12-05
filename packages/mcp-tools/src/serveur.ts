@@ -3,16 +3,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import {
-  clesOrdonnees,
-  estDict,
-  FlottantPy,
-  isErrno,
-  journalDe,
-  messageErreurOs,
-  noterOrdreDesCles,
-  warnThrottled,
-} from "@elpis/common";
+import { estDict, FlottantPy, isErrno, journalDe, messageErreurOs, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { envInt, racineDepot } from "@elpis/config";
 import { compilerSchema, FAMILY_NAMES, meilleureErreur, metaText } from "@elpis/mcp";
@@ -260,7 +251,7 @@ function jsonable(v: unknown): unknown {
   return v;
 }
 
-/** `model_dump(mode="json")` du SDK Python sur la requête : NaN et ±Infinity deviennent `null` ; ce qui n'en contient pas est rendu tel quel (ordre Python des clés compris). */
+/** The request's arguments with NaN and ±Infinity as `null`; a part that holds none is returned as it is, not copied. */
 function nonFinisEnNul(v: unknown): unknown {
   if (typeof v === "number") return Number.isFinite(v) ? v : null;
   if (Array.isArray(v)) {
@@ -268,14 +259,13 @@ function nonFinisEnNul(v: unknown): unknown {
     return copie.every((x, i) => x === v[i]) ? v : copie;
   }
   if (estDict(v)) {
-    const cles = clesOrdonnees(v);
+    const cles = Object.keys(v);
     const valeurs = cles.map((k) => nonFinisEnNul(v[k]));
     if (valeurs.every((x, i) => x === v[cles[i] as string])) return v;
     const copie: Dict = Object.create(null) as Dict;
     cles.forEach((k, i) => {
       copie[k] = valeurs[i];
     });
-    noterOrdreDesCles(copie, cles);
     return copie;
   }
   return v;

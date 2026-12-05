@@ -5,7 +5,6 @@ import {
   estDict,
   parseJsonLongInts,
   parseStoredJson,
-  poserCle,
   safeSlice,
   stringifyExactInts,
 } from "@elpis/common";
@@ -67,14 +66,14 @@ export function parseGlmToolBlock(block: string): AppelTexte | null {
   const head = (m ? block.slice(0, m.index) : block).trim();
   const name = (head.split(/\r\n|\n|\r/u)[0] ?? "").trim();
   if (!name || !GLM_NAME_RE.test(name)) return null;
-  const args: Record<string, unknown> = {};
+  const args = new Map<string, unknown>();
   for (const [, k, v] of block.matchAll(GLM_ARG_RE)) {
     const valeur = (v ?? "").trim();
     const lu = lire(valeur);
     if (lu?.exact === false) return [name, new UnreadableArguments(valeur)];
-    poserCle(args, (k ?? "").trim(), lu === undefined ? valeur : lu.valeur);
+    args.set((k ?? "").trim(), lu === undefined ? valeur : lu.valeur);
   }
-  return [name, args];
+  return [name, Object.fromEntries(args)];
 }
 
 /** Un seul `\n` (ou `\r\n`) retiré en tête et en fin ; une valeur sans saut de ligne est strippée. */
@@ -176,11 +175,11 @@ function lireBalisage(text: string, blocsRates: string[]): AppelTexte[] {
   if (trouves.length) return trouves;
 
   for (const [, nom, corps] of text.matchAll(FUNCTION_RE)) {
-    const params: Record<string, unknown> = {};
+    const params = new Map<string, string>();
     for (const [, cle, valeur] of (corps ?? "").matchAll(PARAMETER_RE))
-      poserCle(params, cle ?? "", stripParamValue(valeur ?? ""));
+      params.set(cle ?? "", stripParamValue(valeur ?? ""));
     const plein = (corps ?? "").trim();
-    trouves.push([nom, Object.keys(params).length === 0 && plein ? { input: plein } : params]);
+    trouves.push([nom, params.size === 0 && plein ? { input: plein } : Object.fromEntries(params)]);
   }
   return trouves;
 }

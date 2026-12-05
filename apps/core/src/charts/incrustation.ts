@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { getUsernameById } from "@elpis/auth";
-import { clesOrdonnees, estDict, isErrno, isFolderNameAlnum, poserCle, warnThrottled } from "@elpis/common";
+import { estDict, isErrno, isFolderNameAlnum, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import { supprimerEntreeSous } from "@elpis/security";
@@ -277,17 +277,10 @@ export async function embedChartConfigs(
     const ids = parMessage[i];
     if (!ids || ids.size === 0 || !estDict(m)) return;
     const incrustees: Dict = {};
-    for (const cid of ids) if (resolues.has(cid)) poserCle(incrustees, cid, resolues.get(cid));
-    if (clesOrdonnees(incrustees).length === 0) return;
+    for (const cid of ids) if (resolues.has(cid)) incrustees[cid] = resolues.get(cid);
+    if (Object.keys(incrustees).length === 0) return;
     const existant = m["charts"];
-    if (!estDict(existant)) {
-      m["charts"] = incrustees;
-      return;
-    }
-    const fusion: Dict = {};
-    for (const k of clesOrdonnees(existant)) poserCle(fusion, k, existant[k]);
-    for (const k of clesOrdonnees(incrustees)) poserCle(fusion, k, incrustees[k]);
-    m["charts"] = fusion;
+    m["charts"] = estDict(existant) ? { ...existant, ...incrustees } : incrustees;
   });
   return messages;
 }

@@ -8,13 +8,11 @@ import {
   bestEffort,
   bestEffortDetached,
   CancelledError,
-  clesOrdonnees,
   estDict,
   estErreurAnnulation,
   formatGabarit,
   parseJsonLongInts,
   parseStoredJson,
-  poserCle,
   safeSlice,
   stringifyExactInts,
   trimChars,
@@ -733,12 +731,9 @@ export function textOrJson(v: unknown): string {
   return stringifyExactInts(v);
 }
 
-/** Arguments sans `_username`/`_chat_id` (l'identité voyage dans le `_meta`), ordre des clés gardé. */
+/** Arguments without `_username` and `_chat_id` (the identity travels in `_meta`). */
 function sansIdentite(args: Dict): Dict {
-  const sortie: Dict = {};
-  for (const k of clesOrdonnees(args))
-    if (k !== "_username" && k !== "_chat_id") poserCle(sortie, k, args[k]);
-  return sortie;
+  return Object.fromEntries(Object.entries(args).filter(([k]) => k !== "_username" && k !== "_chat_id"));
 }
 
 /** The native channel's arguments decoded as JSON, an integer beyond 2^53 as a `bigint` (no text means none); text that is not JSON throws a SyntaxError, an integer that cannot be read exactly a RangeError. */

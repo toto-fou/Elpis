@@ -2,14 +2,7 @@
 /** apps/core/src/context/elagage.ts — réduction du contexte : marques d'élagage, vision, émission, hygiène, budget dur. */
 import { createHash } from "node:crypto";
 
-import {
-  clesOrdonnees,
-  safeSlice,
-  suffixSignatureJson,
-  utf8Remplace,
-  estDict,
-  bestEffort,
-} from "@elpis/common";
+import { safeSlice, suffixSignatureJson, utf8Remplace, estDict, bestEffort } from "@elpis/common";
 import { config } from "@elpis/config";
 import { contenuElide } from "@elpis/mcp-tools";
 import type { Dict } from "@elpis/common";
@@ -216,7 +209,7 @@ export function argsPruneKey(tc: unknown): string | null {
 }
 
 function eliderChamps(d: Dict): void {
-  for (const k of clesOrdonnees(d)) {
+  for (const k of Object.keys(d)) {
     const v = d[k];
     if (typeof v === "string" && !ARGS_GARDES.has(k) && v.length > ARGS_CHAMP_MIN) d[k] = contenuElide(v);
     else if (Array.isArray(v)) for (const e of v) if (estDict(e)) eliderChamps(e);

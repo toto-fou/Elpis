@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/charts/moteur/readers.ts — how the engine reads one value a model wrote: rows, cell text and identity, numbers, flags, option text, decimal text; each reader names the forms it accepts. */
-import { clesOrdonnees, estDict, FlottantPy } from "@elpis/common";
+import { estDict, FlottantPy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 /** One row of data: its columns in the order the model wrote them. */
@@ -16,10 +16,9 @@ export function estDictOuLigne(v: unknown): v is Dict | Ligne {
   return v instanceof Map || estDict(v);
 }
 
-/** The entries of an object the model sent (in the order it wrote them) or of a row. */
+/** The entries of a row, or of an object the model sent (integer-like keys first, then the order it wrote them). */
 export function paires(d: Dict | Ligne): [string, unknown][] {
-  if (d instanceof Map) return [...d.entries()];
-  return clesOrdonnees(d).map((k): [string, unknown] => [k, d[k]]);
+  return d instanceof Map ? [...d.entries()] : Object.entries(d);
 }
 
 /** A JSON number as decoded: an integer, a decimal, a decimal written with a point (`5.0`) or a long integer; booleans and text are not numbers. */

@@ -10,7 +10,7 @@ import {
   sandboxUsageBytes,
   UPLOAD_TMP_SUFFIX,
 } from "@elpis/sandbox";
-import { estDict, fixedText, HttpError, poserCle, integerFromText } from "@elpis/common";
+import { estDict, fixedText, HttpError, integerFromText } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { z } from "zod";
 import { config } from "@elpis/config";
@@ -236,8 +236,8 @@ async function envoyer(ctx: ContexteFichiers, q: FastifyRequest): Promise<Dict> 
   });
   let saved = 0;
   const skipped: Dict[] = [];
-  const mtimes: Dict = {};
-  const hashes: Dict = {};
+  const mtimes = new Map<string, number>();
+  const hashes = new Map<string, string>();
   const n = Math.min(fichiers.length, chemins.length);
   for (let i = 0; i < n; i++) {
     const fichier = fichiers[i] as FichierRecu;
@@ -279,8 +279,8 @@ async function envoyer(ctx: ContexteFichiers, q: FastifyRequest): Promise<Dict> 
         skipped.push({ path: relPath, reason: `exec_failed: ${texteDetail(detailRefus(refus))}` });
         return;
       }
-      poserCle(mtimes, relPath, mtimeS(r.mtime_ns));
-      poserCle(hashes, relPath, sha256Bytes(octets));
+      mtimes.set(relPath, mtimeS(r.mtime_ns));
+      hashes.set(relPath, sha256Bytes(octets));
       saved += 1;
       delta += octets.length - existant;
       if (qMb > 0) enCours += octets.length - existant;
@@ -288,7 +288,13 @@ async function envoyer(ctx: ContexteFichiers, q: FastifyRequest): Promise<Dict> 
     });
   }
   if (delta) bumpSandboxUsage(uid, delta);
-  return { ok: true, saved, skipped, mtimes, sha256s: hashes };
+  return {
+    ok: true,
+    saved,
+    skipped,
+    mtimes: Object.fromEntries(mtimes),
+    sha256s: Object.fromEntries(hashes),
+  };
 }
 
 /** `_ajouter_morceau` : un morceau ajouté au provisoire ; disque plein (507) : provisoire supprimé. */

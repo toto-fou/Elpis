@@ -5,6 +5,7 @@ import "../moteur-environnement";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { surchargerConfig } from "@elpis/config";
+import { estDict } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import {
@@ -279,6 +280,32 @@ describe("replis d'un 500", () => {
     ]).toEqual(['{"n":12345678901234567890}', `{"n": ${huge}}`]);
   });
 
+  // Changed (F4-D): arguments too deep to write stay as read, for the loop to refuse (writing them threw a RangeError from about 4,450 levels).
+  it("without tools: a call's arguments nested deeper than the loop runs stay as read", async () => {
+    installer(
+      new FauxClient(
+        [new FauxFlux([], { statut: 500 })],
+        [
+          reponse(500),
+          reponse(200, {
+            choices: [
+              {
+                finish_reason: "stop",
+                message: {
+                  content: `<tool_call>{"name": "a", "arguments": {"n": ${"[".repeat(6000)}1${"]".repeat(6000)}}}</tool_call>`,
+                },
+              },
+            ],
+          }),
+        ],
+      ),
+    );
+    const out = await llamaChatWithToolsStream(Q, [outil("a")]);
+    const calls = ((out["choices"] as Dict[])[0]!["message"] as Dict)["tool_calls"] as Dict[];
+    const args = (calls[0]!["function"] as Dict)["arguments"];
+    expect(estDict(args) && Object.keys(args)).toEqual(["n"]);
+  });
+
   it("sans outils : une prose tronquée reste length", async () => {
     installer(
       new FauxClient(
@@ -343,36 +370,28 @@ describe("tool calls of a non-stream fallback reply", () => {
     expect((message["tool_calls"] as Dict[])[0]!["id"]).toBe("n1");
   });
 
-  // Changed (F4-C1): arguments sent as an object reach the loop as their JSON text, a long integer with its digits (they stayed an object, the integer rounded).
-  it("object-form arguments: their JSON text, with the digits of a long integer", async () => {
+  // Changed (F4-C1): arguments sent as an object reach the loop as their JSON text, a long integer with its digits (they stayed an object, the integer rounded); F4-D: the object's own text (it was written again, compact, and a deep one stayed decoded).
+  it("object-form arguments: the object's own text, with the digits of a long integer", async () => {
     const argumentsOf = async (args: string): Promise<unknown> => {
       installer(new FauxClient([new FauxFlux([], { statut: 500 })], [withObjectArguments(args)]));
       const out = await llamaChatWithToolsStream(Q, [outil("a")]);
       const message = (out["choices"] as Dict[])[0]!["message"] as Dict;
       return ((message["tool_calls"] as Dict[])[0]!["function"] as Dict)["arguments"];
     };
-    expect(await argumentsOf('{"id": 12345678901234567890}')).toBe('{"id":12345678901234567890}');
+    expect(await argumentsOf('{"id": 12345678901234567890}')).toBe('{"id": 12345678901234567890}');
     expect(await argumentsOf('"{\\"id\\": 12345678901234567890}"')).toBe('{"id": 12345678901234567890}');
     expect(await argumentsOf("{}")).toBe("{}");
-    expect(typeof (await argumentsOf(`{"n": ${"[".repeat(1000)}1${"]".repeat(1000)}}`))).toBe("object");
+    const deep = `{"n": ${"[".repeat(1000)}1${"]".repeat(1000)}}`;
+    expect(await argumentsOf(deep)).toBe(deep);
   });
 
-  // Changed (F4-C1): the step fails as the stream line fails (the call came with the integer rounded).
-  it("object-form arguments with an integer of more than 4,300 digits: the step fails and the next one answers", async () => {
-    installer(
-      new FauxClient(
-        [new FauxFlux([], { statut: 500 })],
-        [
-          withObjectArguments(`{"id": ${"9".repeat(4301)}}`),
-          reponse(200, { choices: [{ finish_reason: "stop", message: { content: "texte" } }] }),
-        ],
-      ),
-    );
+  // Changed (F4-C1): the step fails as the stream line fails (the call came with the integer rounded); F4-D: the call comes with the object's own text, which the loop refuses (the step failed and the next one answered).
+  it("object-form arguments with an integer of more than 4,300 digits: the call comes with the object's own text", async () => {
+    const args = `{"id": ${"9".repeat(4301)}}`;
+    installer(new FauxClient([new FauxFlux([], { statut: 500 })], [withObjectArguments(args)]));
     const out = await llamaChatWithToolsStream(Q, [outil("a")]);
-    expect((out["choices"] as Dict[])[0]).toEqual({
-      finish_reason: "stop",
-      message: { role: "assistant", content: "texte" },
-    });
+    const message = (out["choices"] as Dict[])[0]!["message"] as Dict;
+    expect(((message["tool_calls"] as Dict[])[0]!["function"] as Dict)["arguments"]).toBe(args);
   });
 
   it("an integer id is refused like the stream refuses it: the step fails and the next one answers", async () => {

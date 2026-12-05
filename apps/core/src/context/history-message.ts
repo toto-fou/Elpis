@@ -141,10 +141,10 @@ export function argumentsTooDeep(args: unknown): boolean {
   return nestedDeeperThan(args, CALL_ARGUMENTS_MAX_DEPTH);
 }
 
-/** The first top-level key of arguments nested too deep whose value is; `null` when the arguments are no object. */
+/** The first top-level key whose value nests more than `CALL_ARGUMENTS_MAX_DEPTH` levels, as a refusal names it; `null` when no value does or the arguments are no object. */
 export function tooDeepArgument(args: unknown): string | null {
   if (!estDict(args)) return null;
-  return Object.keys(args).find((k) => nestedDeeperThan(args[k], CALL_ARGUMENTS_MAX_DEPTH - 1)) ?? null;
+  return Object.keys(args).find((k) => nestedDeeperThan(args[k], CALL_ARGUMENTS_MAX_DEPTH)) ?? null;
 }
 
 /** Reasoning an assistant message gives back to the engine, when it is non-empty text. */

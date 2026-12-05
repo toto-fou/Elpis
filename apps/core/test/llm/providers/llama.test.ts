@@ -339,6 +339,7 @@ describe("enregistrements : formes pures", () => {
 });
 
 describe("flux SSE de llama-server", () => {
+  // Changed (F4-D): in the vector "outils", the call sent as an object carries the object's own text (it was written again, compact).
   it("vecteurs rejoués ligne à ligne : événements, résultat partiel et erreur conformes", async () => {
     for (const c of V.llama_flux) {
       const lignes = c.lignes;
@@ -470,7 +471,7 @@ describe("flux SSE de llama-server", () => {
     }
   });
 
-  // Changed (F4.2c): the digits are kept (they were rounded); an integer that cannot be read exactly fails the stream with a ProviderEventError (it ran as null, or failed with a RangeError).
+  // Changed (F4.2c): the digits are kept (they were rounded); an integer that cannot be read exactly fails the stream with a ProviderEventError (it ran as null, or failed with a RangeError); F4-D: the object's own text is handed over, which the loop reads and refuses like any arguments text (it was written again, compact, and an integer the exact reader could not read failed the stream).
   it("arguments streamed as an object holding an integer beyond 2^53: what the call's arguments text becomes", async () => {
     const LONG = "12345678901234567890";
     /** One chunk whose call carries `args` (JSON text) as an object; its outcome: the arguments text, or the error. */
@@ -486,32 +487,24 @@ describe("flux SSE de llama-server", () => {
       return ((r.resultat["outils"] as Dict[])[0]?.["function"] as Dict | undefined)?.["arguments"];
     };
     const deep = `${"[".repeat(10_000)}${LONG}${"]".repeat(10_000)}`;
-    const unreadable =
-      "ProviderEventError: OpenAI-compatible stream chunk holds a tool call integer that cannot be read exactly " +
-      "(more than 4,300 digits, or nested too deeply)";
-    expect([
-      await appel(`{"n": ${LONG}, "s": "x"}`),
-      await appel(`{"n": ${"9".repeat(4301)}}`),
-      await appel(`{"n": ${deep}}`),
-      await appel(`"{\\"n\\": ${LONG}}"`),
-    ]).toEqual([`{"n":${LONG},"s":"x"}`, unreadable, unreadable, `{"n": ${LONG}}`]);
+    const objects = [
+      `{"n": ${LONG}, "s": "x"}`,
+      `{"n": ${"9".repeat(4301)}}`,
+      `{"n": ${deep}}`,
+      `{"arguments": {"x": 1}, "s": "a}b\\"c{"}`,
+    ];
+    for (const args of objects) expect(await appel(args), args.slice(0, 30)).toBe(args);
+    expect([await appel(`"{\\"n\\": ${LONG}}"`), await appel("{ }")]).toEqual([`{"n": ${LONG}}`, ""]);
   });
 
-  it("arguments streamed as an object nested deeper than the loop runs: handed over as decoded, never written as text", async () => {
-    /** The innermost value of `v` and how many arrays hold it. */
-    const innermost = (v: unknown): [unknown, number] => {
-      let levels = 0;
-      while (Array.isArray(v)) {
-        v = v[0];
-        levels++;
-      }
-      return [v, levels];
-    };
-    for (const [levels, leaf, expected] of [
-      [5000, "1", 1],
-      [1500, "12345678901234567890", 12345678901234567890n],
+  // Changed (F4-D): the object's own text is handed over and shown, which the loop refuses (it was handed over decoded, never shown).
+  it("arguments streamed as an object nested deeper than the loop runs: handed over as the object's own text", async () => {
+    for (const [levels, leaf] of [
+      [5000, "1"],
+      [1500, "12345678901234567890"],
     ] as const) {
-      const ligne = `data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"c1","function":{"name":"t","arguments":{"n": ${"[".repeat(levels)}${leaf}${"]".repeat(levels)}}}}]}}]}`;
+      const args = `{"n": ${"[".repeat(levels)}${leaf}${"]".repeat(levels)}}`;
+      const ligne = `data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"c1","function":{"name":"t","arguments":${args}}}]}}]}`;
       const r = await consommer({
         async *aiterLines() {
           yield ligne;
@@ -519,10 +512,8 @@ describe("flux SSE de llama-server", () => {
         aclose: () => Promise.resolve(),
       });
       expect(r.erreur, leaf).toBeNull();
-      const args = ((r.resultat["outils"] as Dict[])[0]?.["function"] as Dict)["arguments"];
-      expect(typeof args === "object" && args !== null && Object.keys(args), leaf).toEqual(["n"]);
-      expect(innermost((args as Dict)["n"]), leaf).toEqual([expected, levels]);
-      expect(r.evenements, leaf).toEqual([["outil", 0, "t", ""]]);
+      expect(((r.resultat["outils"] as Dict[])[0]?.["function"] as Dict)["arguments"], leaf).toBe(args);
+      expect(r.evenements, leaf).toEqual([["outil", 0, "t", args]]);
     }
   });
 

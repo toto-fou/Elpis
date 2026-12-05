@@ -140,7 +140,7 @@ Nothing else in the repo retries HTTP.
 `llm_core/_llm_retry.py:34-58` — exponential backoff, 3 attempts, retries on 429 and 5xx only.
 `llm_core/_chat_with_tools.py:1102` — the sole caller on the streaming path.
 `llm_core/_vision.py:88` — the sole caller on the vision path.
-Not found: no retry on the RAG HTTP client (`rag_app/`) — searched `retry`, `backoff`,
+Not found: no retry on the TTS HTTP client (`tts_app/`) — searched `retry`, `backoff`,
 `max_attempts` and `tenacity` under that root, nothing matched.
 
 ## Changes

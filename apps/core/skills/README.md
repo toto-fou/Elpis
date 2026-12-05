@@ -2,7 +2,7 @@
 
 This folder holds the **skills**: markdown procedures describing *how* to
 carry out a concrete action on a software solution (deploy with Ansible,
-reset Qdrant, build the MCP server, …).
+reset config, build the MCP server, …).
 
 It is the agent's third memory, complementary to the other two:
 

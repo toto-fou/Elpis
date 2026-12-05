@@ -70,7 +70,7 @@ pitfalls & checks · files/scripts to bundle · domain.
 ## 2. Drafting (propose, get approval)
 
 - `name`: short kebab-case slug (lowercase, digits, hyphens — e.g.
-  `reset-qdrant`).
+  `reset-config`).
 - `description`: ONE keyword-rich sentence in English — the model picks
   skills from it; name the task with precise verbs and nouns.
 - `tags`: a few keywords in English AND in the user's language: the skill

@@ -167,13 +167,14 @@ describe("fonctions pures", () => {
 
   it("perception desktop et images", () => {
     // Retired: states that are not text were spelled by Python's `str()` (`True`, `None`); the desktop agent writes text states, any other value is shown as JSON.
-    for (const [entree, sortie] of V.purs.desktop)
+    for (const [entree, sortie] of V.purs.desktop) {
+      const attendu = nativeJsonSpelling(sortie);
       expect(nativeJsonSpelling(compactDesktopElements(entree))).toBe(
-        nativeJsonSpelling(sortie).replace(
-          '"states":["a","1","None","True",',
-          '"states":["a","1","null","true",',
-        ),
+        typeof attendu === "string"
+          ? attendu.replace('"states":["a","1","None","True",', '"states":["a","1","null","true",')
+          : attendu,
       );
+    }
     for (const img of V.purs.images) {
       for (const [keep, sortie] of img.sorties) {
         expect(P.pruneOldVisionFrames(img.messages, keep)).toStrictEqual(deplier(img.messages, sortie));

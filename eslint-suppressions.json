@@ -132,11 +132,6 @@
       "count": 1
     }
   },
-  "apps/core/test/loop/harnais-boucle.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
   "apps/core/test/oauth.test.ts": {
     "elpis/no-python-shim": {
       "count": 1
@@ -155,16 +150,6 @@
   "apps/core/test/robustesse.test.ts": {
     "@typescript-eslint/only-throw-error": {
       "count": 1
-    }
-  },
-  "apps/core/test/turn/goldens-flux-route.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 3
-    }
-  },
-  "apps/core/test/turn/goldens-rattachement.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
     }
   },
   "apps/core/test/urls.test.ts": {

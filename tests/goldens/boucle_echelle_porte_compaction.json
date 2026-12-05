@@ -146,7 +146,7 @@
     {
       "call_id": "e1",
       "name": "zeta_echo",
-      "result": "{\"ok\": true, \"echo\": {\"msg\": \"avant\"}}",
+      "result": "{\"ok\":true,\"echo\":{\"msg\":\"avant\"}}",
       "type": "tool_result"
     },
     {
@@ -167,7 +167,7 @@
       "path": "self",
       "reason": "threshold",
       "threshold": 225760,
-      "tokens": 1357,
+      "tokens": 1347,
       "turns": 10,
       "type": "compression_start"
     },
@@ -183,8 +183,8 @@
       "external": false,
       "path": "self",
       "stats": {
-        "chars_after": 1203,
-        "chars_before": 3697,
+        "chars_after": 1199,
+        "chars_before": 3693,
         "compressed": true,
         "defer_retry": false,
         "had_previous_summary": false,
@@ -206,24 +206,28 @@
         "summary_coerced": false,
         "target_after_tokens": 135456,
         "target_reached": true,
-        "tokens_after": 526,
-        "tokens_before": 1357,
+        "tokens_after": 515,
+        "tokens_before": 1347,
         "tokens_estimated": false,
-        "tokens_saved": 831,
+        "tokens_saved": 832,
         "turns_compressed": 7,
         "zone_tokens": 0
       },
       "type": "compression_done"
     },
     {
+      "text": "Terminé aprè",
+      "type": "content_token"
+    },
+    {
+      "text": "s compaction.",
+      "type": "content_token"
+    },
+    {
       "pct": 34,
       "total": 262144,
       "type": "kv_cache",
       "used": 90000
-    },
-    {
-      "text": "Terminé après compaction.",
-      "type": "content_token"
     }
   ],
   "final": "Terminé après compaction.",
@@ -257,13 +261,13 @@
         ]
       },
       {
-        "content": "{\"ok\": true, \"echo\": {\"msg\": \"avant\"}}",
+        "content": "{\"ok\":true,\"echo\":{\"msg\":\"avant\"}}",
         "role": "tool",
         "tool_call_id": "e1"
       }
     ],
     "tool_history_delta": true,
-    "tool_input_tokens": 276,
+    "tool_input_tokens": 257,
     "truncated": false,
     "truncated_in_think": false
   },
@@ -431,7 +435,7 @@
           ]
         },
         {
-          "content": "{\"ok\": true, \"echo\": {\"msg\": \"avant\"}}",
+          "content": "{\"ok\":true,\"echo\":{\"msg\":\"avant\"}}",
           "role": "tool",
           "tool_call_id": "e1"
         }

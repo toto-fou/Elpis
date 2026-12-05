@@ -176,25 +176,25 @@
     {
       "call_id": "call_1",
       "name": "zeta_echo",
-      "result": "{\"ok\": true, \"echo\": {\"msg\": \"a\"}}",
+      "result": "{\"ok\":true,\"echo\":{\"msg\":\"a\"}}",
       "type": "tool_result"
     },
     {
       "call_id": "call_2",
       "name": "alpha_add",
-      "result": "{\"ok\": true, \"sum\": 5}",
+      "result": "{\"ok\":true,\"sum\":5}",
       "type": "tool_result"
     },
     {
       "call_id": "call_3",
       "name": "sandbox_marque",
-      "result": "{\"ok\": true, \"marque\": \"m\"}",
+      "result": "{\"ok\":true,\"marque\":\"m\"}",
       "type": "tool_result"
     },
     {
       "call_id": "call_4",
       "name": "outil_en_echec",
-      "result": "{\"error\": \"panne simulée de l'outil\"}",
+      "result": "{\"error\":\"panne simulée de l'outil\"}",
       "type": "tool_result"
     },
     {
@@ -209,7 +209,11 @@
       "type": "mode"
     },
     {
-      "text": "Lot traité.",
+      "text": "Lot t",
+      "type": "content_token"
+    },
+    {
+      "text": "raité.",
       "type": "content_token"
     }
   ],
@@ -268,22 +272,22 @@
         ]
       },
       {
-        "content": "{\"ok\": true, \"echo\": {\"msg\": \"a\"}}",
+        "content": "{\"ok\":true,\"echo\":{\"msg\":\"a\"}}",
         "role": "tool",
         "tool_call_id": "call_1"
       },
       {
-        "content": "{\"ok\": true, \"sum\": 5}",
+        "content": "{\"ok\":true,\"sum\":5}",
         "role": "tool",
         "tool_call_id": "call_2"
       },
       {
-        "content": "{\"ok\": true, \"marque\": \"m\"}",
+        "content": "{\"ok\":true,\"marque\":\"m\"}",
         "role": "tool",
         "tool_call_id": "call_3"
       },
       {
-        "content": "{\"error\": \"panne simulée de l'outil\"}",
+        "content": "{\"error\":\"panne simulée de l'outil\"}",
         "role": "tool",
         "tool_call_id": "call_4"
       }
@@ -439,22 +443,22 @@
           ]
         },
         {
-          "content": "{\"ok\": true, \"echo\": {\"msg\": \"a\"}}",
+          "content": "{\"ok\":true,\"echo\":{\"msg\":\"a\"}}",
           "role": "tool",
           "tool_call_id": "call_1"
         },
         {
-          "content": "{\"ok\": true, \"sum\": 5}",
+          "content": "{\"ok\":true,\"sum\":5}",
           "role": "tool",
           "tool_call_id": "call_2"
         },
         {
-          "content": "{\"ok\": true, \"marque\": \"m\"}",
+          "content": "{\"ok\":true,\"marque\":\"m\"}",
           "role": "tool",
           "tool_call_id": "call_3"
         },
         {
-          "content": "{\"error\": \"panne simulée de l'outil\"}",
+          "content": "{\"error\":\"panne simulée de l'outil\"}",
           "role": "tool",
           "tool_call_id": "call_4"
         }

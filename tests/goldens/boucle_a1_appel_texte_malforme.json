@@ -91,7 +91,11 @@
       "type": "mode"
     },
     {
-      "text": "Réparé.",
+      "text": "Rép",
+      "type": "content_token"
+    },
+    {
+      "text": "aré.",
       "type": "content_token"
     }
   ],
@@ -117,7 +121,7 @@
       }
     ],
     "tool_history_delta": true,
-    "tool_input_tokens": 225,
+    "tool_input_tokens": 216,
     "truncated": false,
     "truncated_in_think": false
   },

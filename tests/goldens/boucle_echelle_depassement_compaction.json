@@ -215,7 +215,7 @@
       "path": "self",
       "reason": "overflow",
       "threshold": 225760,
-      "tokens": 1344,
+      "tokens": 1335,
       "turns": 9,
       "type": "compression_start"
     },
@@ -254,8 +254,8 @@
         "summary_coerced": false,
         "target_after_tokens": 135456,
         "target_reached": true,
-        "tokens_after": 608,
-        "tokens_before": 1344,
+        "tokens_after": 599,
+        "tokens_before": 1335,
         "tokens_estimated": false,
         "tokens_saved": 736,
         "turns_compressed": 6,
@@ -275,14 +275,18 @@
       "type": "mode"
     },
     {
+      "text": "Terminé après",
+      "type": "content_token"
+    },
+    {
+      "text": " dépassement.",
+      "type": "content_token"
+    },
+    {
       "pct": 31,
       "total": 262144,
       "type": "kv_cache",
       "used": 80000
-    },
-    {
-      "text": "Terminé après dépassement.",
-      "type": "content_token"
     }
   ],
   "final": "Terminé après dépassement.",
@@ -300,7 +304,7 @@
     "thinking": "",
     "thinking_tokens": 0,
     "thinking_tokens_estimated": false,
-    "tool_input_tokens": 125,
+    "tool_input_tokens": 116,
     "truncated": false,
     "truncated_in_think": false
   },

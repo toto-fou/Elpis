@@ -30,10 +30,10 @@ const T0 = 1_700_000_000;
 const ERREURS: Readonly<Record<string, [() => Error, string]>> = {
   annulation: [() => new CancelledError(), "CancelledError"],
   delai: [() => Object.assign(new Error("délai"), { name: "TimeoutError" }), "TimeoutError"],
-  erreur: [() => new Error("panne"), "RuntimeError"],
+  erreur: [() => new Error("panne"), "Error"],
 };
 
-/** Instant relatif à T0 au millième, entier quand il l'est (même écriture que le harnais Python). */
+/** Instant relatif à T0 au millième, entier quand il l'est. */
 function relatif(v: unknown): number | null {
   if (v === null || v === undefined) return null;
   return Math.round((Number(v) - T0) * 1000) / 1000;

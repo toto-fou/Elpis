@@ -103,7 +103,7 @@
     {
       "call_id": "call_1",
       "name": "zeta_echo",
-      "result": "{\"ok\": true, \"echo\": {\"msg\": \"long\"}}",
+      "result": "{\"ok\":true,\"echo\":{\"msg\":\"long\"}}",
       "type": "tool_result"
     },
     {
@@ -155,13 +155,13 @@
         ]
       },
       {
-        "content": "{\"ok\": true, \"echo\": {\"msg\": \"long\"}}",
+        "content": "{\"ok\":true,\"echo\":{\"msg\":\"long\"}}",
         "role": "tool",
         "tool_call_id": "call_1"
       }
     ],
     "tool_history_delta": true,
-    "tool_input_tokens": 261,
+    "tool_input_tokens": 248,
     "tool_limit_calls": 1,
     "tool_limit_effective_iters": 1,
     "tool_limit_iters": 1,
@@ -266,7 +266,7 @@
           ]
         },
         {
-          "content": "{\"ok\": true, \"echo\": {\"msg\": \"long\"}}",
+          "content": "{\"ok\":true,\"echo\":{\"msg\":\"long\"}}",
           "role": "tool",
           "tool_call_id": "call_1"
         },

@@ -90,7 +90,7 @@
     {
       "call_id": "legacy_0_0",
       "name": "zeta_echo",
-      "result": "{\"ok\": true, \"echo\": {\"msg\": \"x\"}}",
+      "result": "{\"ok\":true,\"echo\":{\"msg\":\"x\"}}",
       "type": "tool_result"
     },
     {
@@ -105,7 +105,11 @@
       "type": "mode"
     },
     {
-      "text": "Fini via le canal texte.",
+      "text": "Fini via le",
+      "type": "content_token"
+    },
+    {
+      "text": " canal texte.",
       "type": "content_token"
     }
   ],
@@ -131,7 +135,7 @@
         "tool_calls": [
           {
             "function": {
-              "arguments": "{\"msg\": \"x\"}",
+              "arguments": "{\"msg\":\"x\"}",
               "name": "zeta_echo"
             },
             "id": "legacy_0_0",
@@ -140,13 +144,13 @@
         ]
       },
       {
-        "content": "{\"ok\": true, \"echo\": {\"msg\": \"x\"}}",
+        "content": "{\"ok\":true,\"echo\":{\"msg\":\"x\"}}",
         "role": "tool",
         "tool_call_id": "legacy_0_0"
       }
     ],
     "tool_history_delta": true,
-    "tool_input_tokens": 249,
+    "tool_input_tokens": 229,
     "truncated": false,
     "truncated_in_think": false
   },
@@ -237,7 +241,7 @@
           "tool_calls": [
             {
               "function": {
-                "arguments": "{\"msg\": \"x\"}",
+                "arguments": "{\"msg\":\"x\"}",
                 "name": "zeta_echo"
               },
               "id": "legacy_0_0",
@@ -246,7 +250,7 @@
           ]
         },
         {
-          "content": "{\"ok\": true, \"echo\": {\"msg\": \"x\"}}",
+          "content": "{\"ok\":true,\"echo\":{\"msg\":\"x\"}}",
           "role": "tool",
           "tool_call_id": "legacy_0_0"
         }

@@ -4,7 +4,7 @@
 apps/core/test/charts/readers-forms*.json
 # Fichiers générés.
 **/*.gen.ts
-# Goldens : copiés à l'octet de tests/goldens (Python), jamais reformatés.
+# Goldens: written in their own canonical form by their tests, never reformatted.
 **/goldens/
 **/*.golden.json
 # Textes envoyés au modèle : octets gardés tels quels.

@@ -42,7 +42,7 @@ const CLES = {
 /** Instant au format des goldens : arrondi au millième, écrit comme `%g`. */
 export const instant = (t: number): string => String(Math.round(t * 1000) / 1000);
 
-/** Vocabulaire fermé, comme le harnais Python : une clé inconnue est une erreur, jamais une option ignorée. */
+/** Vocabulaire fermé : une clé inconnue est une erreur, jamais une option ignorée. */
 export function verifier(entrees: Entrees): void {
   const cles = (quoi: keyof typeof CLES, o: object): void => {
     const inconnues = Object.keys(o).filter((k) => !CLES[quoi].includes(k));
@@ -84,7 +84,7 @@ function photographier(journal: Evenement[], demandes: Demande[], t: number): In
   return photo;
 }
 
-/** Même scénario que `tests/llm_core/ordonnanceur_harness.py` : chaque demande passe par `withLLM` (chemin outils). */
+/** Rejeu d'un scénario : chaque demande passe par `withLLM` (chemin outils). */
 export async function rejouer(
   entrees: Entrees,
   observer?: Observateur,

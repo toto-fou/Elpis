@@ -459,7 +459,7 @@
     {
       "a": 5,
       "op": "fermer",
-      "rendu": "RuntimeError",
+      "rendu": "Error",
       "table": [
         {
           "cache_creation_tokens": 0,

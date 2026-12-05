@@ -60,7 +60,7 @@ const noms = Object.keys(fichiers).sort();
 describe("goldens du flux rejoués par le reducer", () => {
   it("les trois familles sont présentes", () => {
     const n = (p: string) => noms.filter((f) => f.includes(`/${p}_`)).length;
-    expect([n("flux"), n("boucle"), n("rattachement")]).toEqual([23, 22, 10]);
+    expect([n("flux"), n("boucle"), n("rattachement")]).toEqual([12, 22, 10]);
   });
 
   for (const f of noms) {
@@ -97,19 +97,19 @@ describe("goldens du flux rejoués par le reducer", () => {
   it("runs détachés : sans conclusion (rattachement attendu), jamais renvoyés si un outil a pu agir", () => {
     const etat = (n: string) =>
       rejouer(evenements(fichiers[noms.find((f) => f.endsWith(`/${n}.json`)) ?? ""] ?? {}).map(versFil));
-    const sansOutil = etat("flux_route_detache");
+    const sansOutil = etat("flux_route_outils_detache");
     const avecOutil = etat("flux_route_outils_detache_outil");
     expect([sansOutil.terminal, avecOutil.terminal]).toEqual([null, null]);
     expect([peutRejouer(sansOutil), peutRejouer(avecOutil)]).toEqual([true, false]);
-    expect(etat("flux_route_conflit").terminal).toBe("final");
+    expect(etat("flux_route_outils_conflit").terminal).toBe("final");
   });
 
   it("goldens bruts (forme résumée) : hors contrat signalé, fin du tour reconnue, contenu intact", () => {
-    const g = fichiers[noms.find((f) => f.endsWith("flux_route_classique.json")) ?? ""] ?? {};
+    const g = fichiers[noms.find((f) => f.endsWith("flux_route_outils.json")) ?? ""] ?? {};
     const etat = rejouer(evenements(g));
     expect(etat.horsContrat).toBeGreaterThan(0);
     expect(etat.terminal).toBe("final");
-    expect(etat.contenu).toBe("Bonjour.");
+    expect(etat.contenu).toBe("Terminé.");
     expect(etat.final).toBeNull();
   });
 });

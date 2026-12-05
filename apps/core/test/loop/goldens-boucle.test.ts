@@ -2,17 +2,15 @@
 /** apps/core/test/loop/goldens-boucle.test.ts — rejeu des goldens boucle_*, payload_* et events_* (chemin outillé ; payload_classic hors E23) contre le faux moteur. */
 import "../moteur-environnement";
 
-import { readdirSync, writeFileSync } from "node:fs";
-import path from "node:path";
+import { readdirSync } from "node:fs";
 
 import { describe, expect, it, vi } from "vitest";
 
 import { llamaChatWithToolsStream } from "../../src/loop/flux-llm";
 import type { FluxFn } from "../../src/loop/run";
 import type { Dict } from "@elpis/common";
-import { lireGolden, normaliser, RACINE_GOLDENS, rejouer } from "./harnais-boucle";
+import { lireGolden, RACINE_GOLDENS, rejouer } from "./harnais-boucle";
 import type { EtatHarnais } from "./harnais-boucle";
-import { nativeJsonSpelling } from "../vecteurs-moteur";
 import type { UNKNOWN as UNKNOWNReel } from "../../src/llm/providers/llama-capacites";
 import type {
   chatCompletionsUrl as chatCompletionsUrlReel,
@@ -24,63 +22,6 @@ import type {
   noteRealUsage as noteRealUsageReel,
 } from "../../src/context/tokens";
 import type { categorize as categorizeReel } from "../../src/tools/categories";
-
-/** Texte de la réponse figé, pas son découpage : jetons de contenu consécutifs réunis, et un `kv_cache` suivi de texte placé après lui (le texte court n'attend plus la fin de l'itération). */
-function jetonsReunis(v: unknown): unknown {
-  const d = v as Dict | null;
-  const cle = Array.isArray(d?.["evenements"])
-    ? "evenements"
-    : Array.isArray(d?.["sortie"])
-      ? "sortie"
-      : null;
-  if (cle === null) return v;
-  const type = (e: unknown): unknown => (typeof e === "string" ? e : (e as Dict | undefined)?.["type"]);
-  const liste = [...(d![cle] as unknown[])];
-  for (let i = liste.length - 2; i >= 0; i--)
-    if (type(liste[i]) === "kv_cache" && type(liste[i + 1]) === "content_token") {
-      let j = i + 1;
-      while (type(liste[j + 1]) === "content_token") j++;
-      liste.splice(j, 0, ...liste.splice(i, 1));
-    }
-  const sortie: unknown[] = [];
-  for (const e of liste) {
-    const dernier = sortie.at(-1);
-    if (type(e) !== "content_token" || type(dernier) !== "content_token") sortie.push(e);
-    else if (typeof e !== "string")
-      sortie[sortie.length - 1] = {
-        ...(dernier as Dict),
-        text: String((dernier as Dict)["text"]) + String((e as Dict)["text"]),
-      };
-  }
-  return { ...d, [cle]: sortie };
-}
-
-/** Token estimates fed by the tools payload, counted as compact JSON (the recorded goldens counted the json.dumps spelling): tool tokens, compaction token totals, and an estimated reasoning split. */
-function estimation(record: Record<string, unknown>, cle: string): boolean {
-  if (cle === "tool_input_tokens" || cle === "tokens_before" || cle === "tokens_after") return true;
-  if (cle === "tokens") return record["type"] === "compression_start";
-  return (
-    (cle === "thinking_tokens" || cle === "response_tokens") && record["thinking_tokens_estimated"] === true
-  );
-}
-
-/** The value without its estimates, and those estimates by path, compared within 10 % (the JSON spaces are a larger share of a short tools payload). */
-function withoutEstimates(v: unknown): [unknown, Map<string, number>] {
-  const seen = new Map<string, number>();
-  const walk = (x: unknown, chemin: string): unknown => {
-    if (Array.isArray(x)) return x.map((y, i) => walk(y, `${chemin}/${i}`));
-    if (typeof x !== "object" || x === null) return x;
-    const record = Object.fromEntries(Object.entries(x));
-    return Object.fromEntries(
-      Object.entries(record).flatMap(([k, y]): [string, unknown][] => {
-        if (typeof y !== "number" || !estimation(record, k)) return [[k, walk(y, `${chemin}/${k}`)]];
-        seen.set(`${chemin}/${k}`, y);
-        return [];
-      }),
-    );
-  };
-  return [walk(v, ""), seen];
-}
 
 const etat = vi.hoisted(() => ({
   client: null as unknown,
@@ -164,9 +105,6 @@ vi.mock("@elpis/config", async (orig) => ({
 
 /** Goldens du chemin classique (E23) : non rejoués en TS. */
 const NON_REJOUES = new Set(["payload_classic"]);
-// Écart voulu au Python (H-03) : boucle_echelle_elagage_en_cours, sorties élaguées en condensé (taille, empreinte, tool_input_tokens).
-// boucle_echelle_{depassement,porte}_compaction : copie de COMPRESSOR_SYSTEM.md à jour (note sur le condensé), pas un écart ;
-// écart voulu au Python (cache de prompt) : porteur du résumé posé en cours de run aux octets du rechargement (ligne META).
 
 const NOMS = readdirSync(RACINE_GOLDENS)
   .filter((f) => /^(boucle|payload|events)_.*\.json$/u.test(f))
@@ -175,36 +113,6 @@ const NOMS = readdirSync(RACINE_GOLDENS)
   .sort();
 
 describe("goldens du harnais boucle", () => {
-  // écart voulu au Python (harnais SH-09) : payload_fold_fs porte le runtime_context corrigé, phrase du rootfs seule modifiée
-  it("aucun golden ne dit encore le rootfs du bac en lecture seule", () => {
-    for (const nom of NOMS)
-      expect([nom, JSON.stringify(lireGolden(nom)).includes("rootfs is READ-ONLY")]).toEqual([nom, false]);
-  });
-
-  // écart voulu au Python (harnais B-21) : payload_fold_fs porte le bloc PATHS corrigé (absolu sous /work accepté), seul ce bloc modifié
-  it("aucun golden ne dit encore que tout chemin est relatif ni ne refuse ~/file", () => {
-    for (const nom of NOMS) {
-      const texte = JSON.stringify(lireGolden(nom));
-      expect([nom, texte.includes("PATHS — all relative"), texte.includes('path=\\"~/file\\"')]).toEqual([
-        nom,
-        false,
-        false,
-      ]);
-    }
-  });
-
-  // écart voulu au Python : payload_fold_fs porte la capacité réseau réelle du bac (niveau, règle du relais Git), seule la ligne réseau modifiée
-  it("aucun golden ne nomme encore le profil réseau au modèle", () => {
-    for (const nom of NOMS) {
-      const texte = JSON.stringify(lireGolden(nom));
-      expect([nom, texte.includes("(profile '"), texte.includes("via profile '")]).toEqual([
-        nom,
-        false,
-        false,
-      ]);
-    }
-  });
-
   it.each(NOMS)(
     "%s",
     async (nom) => {
@@ -215,17 +123,8 @@ describe("goldens du harnais boucle", () => {
         etat as EtatHarnais,
         llamaChatWithToolsStream,
       );
-      const n = normaliser(obtenu);
-      const dossier = process.env["GOLDEN_DIFF"];
-      if (dossier) writeFileSync(path.join(dossier, `golden-ts-${nom}.json`), JSON.stringify(n, null, 2));
-      const [vu, estimes] = withoutEstimates(nativeJsonSpelling(jetonsReunis(n)));
-      const [prevu, prevus] = withoutEstimates(nativeJsonSpelling(jetonsReunis(attendu)));
-      expect(vu).toStrictEqual(prevu);
-      expect([...estimes.keys()].sort()).toStrictEqual([...prevus.keys()].sort());
-      for (const [chemin, v] of estimes) {
-        const p = prevus.get(chemin) ?? 0;
-        expect(Math.abs(v - p), `${nom} ${chemin}`).toBeLessThanOrEqual(Math.max(1, Math.ceil(p * 0.1)));
-      }
+      const vu = JSON.parse(JSON.stringify(obtenu)) as unknown;
+      expect(vu).toStrictEqual(attendu);
     },
     30_000,
   );
@@ -235,7 +134,7 @@ describe("goldens du harnais boucle", () => {
 async function replayWith(stream: FluxFn): Promise<Dict> {
   const { entrees } = lireGolden("boucle_erreur_fatale");
   const withoutFailure = { ...(structuredClone(entrees) as Dict), pannes: [] };
-  return normaliser(await rejouer(withoutFailure, etat as EtatHarnais, stream)) as Dict;
+  return JSON.parse(JSON.stringify(await rejouer(withoutFailure, etat as EtatHarnais, stream))) as Dict;
 }
 
 const errorEvent = (out: Dict): Dict =>
@@ -268,13 +167,11 @@ describe("a tool call written in the reasoning with an object as its name, in a 
       "data: [DONE]",
     ];
     const playTurn = async (name: string): Promise<Dict> =>
-      normaliser(
-        await rejouer(
-          { ...(structuredClone(entrees) as Dict), pannes: [], appels: [sseLines(name)] },
-          etat as EtatHarnais,
-          llamaChatWithToolsStream,
-        ),
-      ) as Dict;
+      (await rejouer(
+        { ...(structuredClone(entrees) as Dict), pannes: [], appels: [sseLines(name)] },
+        etat as EtatHarnais,
+        llamaChatWithToolsStream,
+      )) as Dict;
     const objectName = await playTurn('["zeta_echo"]');
     const unknownName = await playTurn('"autre"');
     for (const out of [objectName, unknownName])

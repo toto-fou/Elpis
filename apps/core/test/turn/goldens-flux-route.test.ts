@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/turn/goldens-flux-route.test.ts — rejoue les goldens `flux_route_outils_*` (route de chat, chemin outils) comme tests/chatbot/flux_route_harness.py : file, garde d'ordonnancement, boucle et titre simulés, base réelle. */
+/** apps/core/test/turn/goldens-flux-route.test.ts — rejoue les goldens `flux_route_outils_*` (route de chat, chemin outils) : file, garde d'ordonnancement, boucle et titre simulés, base réelle. */
 import "../moteur-environnement";
 
 import { chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { mergeUserSettings } from "@elpis/auth";
-import { CancelledError, copieProfondePy, estDict, pyJsonDumps, pyJsonLoads } from "@elpis/common";
+import { CancelledError, estDict } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
@@ -131,7 +131,7 @@ interface Rejeu {
   sorties: Dict;
 }
 
-/** Base, réglages du compte, file, fenêtre, garde, boucle et titre simulés comme le harnais Python. */
+/** Base, réglages du compte, file, fenêtre, garde, boucle et titre simulés. */
 async function preparer(entrees: Dict, pendant: () => Promise<void>): Promise<{ enAttente: { v: boolean } }> {
   if (entrees["reglages_compte"])
     await mergeUserSettings(t.base, 1, (r) => void Object.assign(r, entrees["reglages_compte"]));
@@ -162,7 +162,7 @@ async function preparer(entrees: Dict, pendant: () => Promise<void>): Promise<{ 
     boucle: async (o) => {
       let attendre = true;
       for (const ev of m["evenements"] as Dict[]) {
-        await o.onEvent!(copieProfondePy(ev));
+        await o.onEvent!(structuredClone(ev));
         if (attendre && ev["type"] === "content_token") {
           attendre = false;
           await Promise.race([
@@ -175,8 +175,8 @@ async function preparer(entrees: Dict, pendant: () => Promise<void>): Promise<{ 
           ]);
         }
       }
-      if ("panne" in m) throw Object.assign(new Error(m["panne"] as string), { name: "RuntimeError" });
-      return [m["final"] as string, [], copieProfondePy(m["metrics"] as Dict)];
+      if ("panne" in m) throw new Error(m["panne"] as string);
+      return [m["final"] as string, [], structuredClone(m["metrics"] as Dict)];
     },
     titre: async () => ("titre" in m ? (m["titre"] as string) : null),
   });
@@ -198,7 +198,7 @@ async function piloter(entrees: Dict): Promise<Rejeu> {
   const prep = await preparer(entrees, () => feu);
   const requete = entrees["requete"] as Dict;
   const chatId = requete["chat_id"] as string;
-  const tour = await ouvrirTour({ base: t.base }, 1, copieProfondePy(requete));
+  const tour = await ouvrirTour({ base: t.base }, 1, structuredClone(requete));
   const client = new AbortController();
   const it = runTurn({ base: t.base }, tour.plan, tour.res, tour.base, client.signal)[Symbol.asyncIterator]();
   const events: Dict[] = [];
@@ -206,7 +206,7 @@ async function piloter(entrees: Dict): Promise<Rejeu> {
     for (;;) {
       const r = await it.next();
       if (r.done) throw new Error(`flux fini trop tôt : ${JSON.stringify(events)}`);
-      events.push(pyJsonLoads(pyJsonDumps(r.value)) as Dict);
+      events.push(JSON.parse(JSON.stringify(r.value)) as Dict);
       if (arret(r.value)) return;
     }
   };
@@ -214,7 +214,7 @@ async function piloter(entrees: Dict): Promise<Rejeu> {
     for (;;) {
       const r = await it.next();
       if (r.done) return;
-      events.push(pyJsonLoads(pyJsonDumps(r.value)) as Dict);
+      events.push(JSON.parse(JSON.stringify(r.value)) as Dict);
     }
   };
   if (entrees["stop_en_file"]) {
@@ -273,25 +273,24 @@ async function rejouer(entrees: Dict): Promise<Rejeu> {
     method: "POST",
     url: "/api/chat-saved-stream3",
     headers: { "content-type": "application/json" },
-    payload: pyJsonDumps(requete),
+    payload: JSON.stringify(requete),
   });
   expect(r.statusCode, r.body).toBe(200);
   expect(r.headers["content-type"]).toBe("application/x-ndjson; charset=utf-8");
   const events = r.body
     .split("\n")
     .filter(Boolean)
-    .map((l) => pyJsonLoads(l) as Dict);
+    .map((l) => JSON.parse(l) as Dict);
   Object.assign(sorties, { evenements: norm(events), base_apres: await base(chatId) });
   return { evenements: events, sorties };
 }
 
 async function rejouerGolden(nom: string): Promise<Rejeu> {
   const texte = readFileSync(new URL(`${nom}.json`, DOSSIER), "utf-8");
-  const entrees = (pyJsonLoads(texte) as { entrees: Dict }).entrees;
-  const rejeu = await rejouer(copieProfondePy(entrees));
-  const canon =
-    pyJsonDumps({ entrees, ...rejeu.sorties }, { ensureAscii: false, indent: 2, sortKeys: true }) + "\n";
-  expect(canon, `dérive vs golden « ${nom} »`).toBe(texte);
+  const entrees = (JSON.parse(texte) as { entrees: Dict }).entrees;
+  const rejeu = await rejouer(structuredClone(entrees));
+  const attendu = JSON.parse(texte) as Dict;
+  expect({ entrees, ...rejeu.sorties }, `dérive vs golden « ${nom} »`).toEqual(attendu);
   return rejeu;
 }
 
@@ -372,19 +371,19 @@ describe("goldens flux_route_outils_* (route de chat, chemin outils)", () => {
 describe("conversation supprimée pendant le tour", () => {
   it.each([false, true])("reprenable=%s : le tour fini ne recrée pas la conversation", async (resumable) => {
     const texte = readFileSync(new URL("flux_route_outils_reprenable.json", DOSSIER), "utf-8");
-    const entrees = (pyJsonLoads(texte) as { entrees: Dict }).entrees;
+    const entrees = (JSON.parse(texte) as { entrees: Dict }).entrees;
     (entrees["requete"] as Dict)["resumable"] = resumable;
     await preparer(entrees, async () => void (await deleteChat(t.base, 1, "c2")));
     const r = await app.inject({
       method: "POST",
       url: "/api/chat-saved-stream3",
       headers: { "content-type": "application/json" },
-      payload: pyJsonDumps(entrees["requete"]),
+      payload: JSON.stringify(entrees["requete"]),
     });
     const fin = r.body
       .split("\n")
       .filter(Boolean)
-      .map((l) => pyJsonLoads(l) as Dict)
+      .map((l) => JSON.parse(l) as Dict)
       .at(-1)!;
     expect(fin).toMatchObject({ type: "final", persisted: false });
     expect(await getChat(t.base, 1, "c2")).toBeNull();

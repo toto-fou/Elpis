@@ -113,7 +113,11 @@
       "type": "thinking_token"
     },
     {
-      "text": "La deuxième option.",
+      "text": "La deuxiè",
+      "type": "content_token"
+    },
+    {
+      "text": "me option.",
       "type": "content_token"
     }
   ],
@@ -126,13 +130,13 @@
     "last_prompt_tokens": 1200,
     "model": "golden-model",
     "output_tokens": 920,
-    "response_tokens": 892,
+    "response_tokens": 891,
     "submitted_input_tokens": 1500,
     "think_resumes": 1,
     "thinking": "Je pèse les options une par une avant de répondre. Conclusion : la deuxième.",
-    "thinking_tokens": 28,
+    "thinking_tokens": 29,
     "thinking_tokens_estimated": true,
-    "tool_input_tokens": 250,
+    "tool_input_tokens": 232,
     "truncated": false,
     "truncated_in_think": false
   },

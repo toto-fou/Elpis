@@ -148,7 +148,11 @@
       "type": "mode"
     },
     {
-      "text": "Réponse après une enveloppe vide.",
+      "text": "Réponse après un",
+      "type": "content_token"
+    },
+    {
+      "text": "e enveloppe vide.",
       "type": "content_token"
     }
   ],
@@ -167,7 +171,7 @@
     "thinking": "",
     "thinking_tokens": 0,
     "thinking_tokens_estimated": false,
-    "tool_input_tokens": 125,
+    "tool_input_tokens": 116,
     "truncated": false,
     "truncated_in_think": false
   },

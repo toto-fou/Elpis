@@ -121,7 +121,7 @@
           ]
         },
         {
-          "content": "{\"ok\": true}",
+          "content": "{\"ok\":true}",
           "role": "tool",
           "tool_call_id": "call_1"
         }

@@ -97,7 +97,7 @@
     {
       "call_id": "call_1",
       "name": "zeta_echo",
-      "result": "{\"ok\": true, \"echo\": {\"msg\": \"ping\"}}",
+      "result": "{\"ok\":true,\"echo\":{\"msg\":\"ping\"}}",
       "type": "tool_result"
     },
     {
@@ -112,7 +112,11 @@
       "type": "mode"
     },
     {
-      "text": "Voilà, c'est fait.",
+      "text": "Voilà, c'",
+      "type": "content_token"
+    },
+    {
+      "text": "est fait.",
       "type": "content_token"
     }
   ],
@@ -147,13 +151,13 @@
         ]
       },
       {
-        "content": "{\"ok\": true, \"echo\": {\"msg\": \"ping\"}}",
+        "content": "{\"ok\":true,\"echo\":{\"msg\":\"ping\"}}",
         "role": "tool",
         "tool_call_id": "call_1"
       }
     ],
     "tool_history_delta": true,
-    "tool_input_tokens": 261,
+    "tool_input_tokens": 248,
     "truncated": false,
     "truncated_in_think": false
   },
@@ -253,7 +257,7 @@
           ]
         },
         {
-          "content": "{\"ok\": true, \"echo\": {\"msg\": \"ping\"}}",
+          "content": "{\"ok\":true,\"echo\":{\"msg\":\"ping\"}}",
           "role": "tool",
           "tool_call_id": "call_1"
         }

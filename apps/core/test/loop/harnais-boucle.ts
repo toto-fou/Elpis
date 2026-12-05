@@ -4,7 +4,6 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 
 import { surchargerConfig } from "@elpis/config";
-import { FlottantPy, pyJsonDumps } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { runChatMultiMcp } from "../../src/loop/orchestrateur";
@@ -21,7 +20,7 @@ import { continueFinalCache } from "../../src/llm/parametres";
 import type { OutilIntegre } from "../../src/tools/catalogue";
 import { FauxClient } from "./faux-moteur";
 
-/** Doublure du port des prompts de capacité (B1-19b) : décisions Python pour les catégories actives des goldens. */
+/** Doublure du port des prompts de capacité (B1-19b) : décisions pour les catégories actives des goldens. */
 const CAPACITES = (
   JSON.parse(readFileSync(new URL("../vecteurs/boucle-capacites.json", import.meta.url), "utf-8")) as {
     ensembles: Record<string, { runtime_context: boolean; bloc: string | null }>;
@@ -60,13 +59,21 @@ const VOLATILS = new Set([
 ]);
 const PAYLOAD_CLAIR_MAX = 60_000;
 
-export function canon(v: unknown): string {
-  return pyJsonDumps(v, { ensureAscii: false, indent: 2, sortKeys: true });
+/** The golden's canonical text: keys sorted, two-space indent (the size and the fingerprint of a long payload are taken on it). */
+function canon(v: unknown): string {
+  return JSON.stringify(
+    v,
+    (_k, x: unknown) =>
+      x !== null && typeof x === "object" && !Array.isArray(x)
+        ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+        : x,
+    2,
+  );
 }
 
 export function assainir(v: unknown): unknown {
   if (Array.isArray(v)) return v.map(assainir);
-  if (v !== null && typeof v === "object" && !(v instanceof FlottantPy))
+  if (v !== null && typeof v === "object")
     return Object.fromEntries(
       Object.entries(v)
         .filter(([k]) => !VOLATILS.has(k))
@@ -124,7 +131,7 @@ function messages(entrees: Dict): Dict[] {
           {
             id: cid,
             type: "function",
-            function: { name: "execute_shell", arguments: pyJsonDumps({ command: `./step_${i}.sh` }) },
+            function: { name: "execute_shell", arguments: JSON.stringify({ command: `./step_${i}.sh` }) },
           },
         ],
       });
@@ -134,18 +141,14 @@ function messages(entrees: Dict): Dict[] {
   return sortie;
 }
 
-/** `(a or 0) + (b or 0)` à la Python : entier si les deux le sont, flottant sinon. */
-function sommePy(a: unknown, b: unknown): unknown {
-  const val = (x: unknown): number | FlottantPy =>
-    x === null || x === undefined || x === false || x === 0 || x === "" ? 0 : (x as number);
-  const [x, y] = [val(a), val(b)];
-  const flottant = (v: unknown): boolean =>
-    v instanceof FlottantPy || (typeof v === "number" && !Number.isInteger(v));
-  const nombre = (v: unknown): number => (v instanceof FlottantPy ? v.valeur : Number(v));
-  if (typeof x === "string" || typeof y === "string" || (typeof x === "object" && !(x instanceof FlottantPy)))
-    throw new TypeError("unsupported operand type(s) for +");
-  const s = nombre(x) + nombre(y);
-  return flottant(x) || flottant(y) ? (Number.isInteger(s) ? new FlottantPy(s) : s) : s;
+/** `(a ?? 0) + (b ?? 0)` of the tool arguments; a non-number argument is an error. */
+function somme(a: unknown, b: unknown): number {
+  const val = (x: unknown): number => {
+    if (x === null || x === undefined || x === false) return 0;
+    if (typeof x !== "number") throw new TypeError("unsupported operand type(s) for +");
+    return x;
+  };
+  return val(a) + val(b);
 }
 
 /** Outils du golden : comportements déterministes, durées réelles, barrières (lancement simultané, 5 s au plus). */
@@ -188,12 +191,10 @@ function outils(entrees: Dict): Record<string, OutilIntegre> {
         }
         const c = o["comportement"];
         if (c === "echec") throw new Error(String(o["message"] ?? "échec de l'outil"));
-        if (c === "marque")
-          return pyJsonDumps({ ok: true, marque: args["x"] ?? null }, { ensureAscii: false });
-        if (c === "somme")
-          return pyJsonDumps({ ok: true, sum: sommePy(args["a"], args["b"]) }, { ensureAscii: false });
-        if (c === "echo") return pyJsonDumps({ ok: true, echo: args }, { ensureAscii: false });
-        return pyJsonDumps({ ok: true });
+        if (c === "marque") return JSON.stringify({ ok: true, marque: args["x"] ?? null });
+        if (c === "somme") return JSON.stringify({ ok: true, sum: somme(args["a"], args["b"]) });
+        if (c === "echo") return JSON.stringify({ ok: true, echo: args });
+        return JSON.stringify({ ok: true });
       },
     };
   }
@@ -206,10 +207,7 @@ function avecPannes(reel: FluxFn, pannes: Dict[], interceptes: unknown[]): FluxF
   return async (msgs, tools, o) => {
     const i = n++;
     const trace = JSON.parse(
-      pyJsonDumps(
-        { messages: msgs, tools: tools ?? [], tool_choice: o.toolChoice ?? null },
-        { ensureAscii: false },
-      ),
+      JSON.stringify({ messages: msgs, tools: tools ?? [], tool_choice: o.toolChoice ?? null }),
     ) as unknown;
     for (const p of pannes) {
       if (p["appel"] !== i && p["appel"] !== "tous") continue;
@@ -327,9 +325,4 @@ export async function rejouer(entrees: Dict, etat: EtatHarnais, flux: FluxFn): P
     installerPromptsCapacites(null);
     installerProfilReseau(null);
   }
-}
-
-/** Forme comparable : nombres normalisés (le `1.0` de Python lu comme `1`), clés de premier niveau hors `entrees`. */
-export function normaliser(v: unknown): unknown {
-  return JSON.parse(pyJsonDumps(v, { ensureAscii: false })) as unknown;
 }

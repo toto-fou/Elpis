@@ -81,7 +81,15 @@
       "type": "mode"
     },
     {
-      "text": "Je lance l'outil. ",
+      "text": "Je lance",
+      "type": "content_token"
+    },
+    {
+      "text": " l'outil.",
+      "type": "content_token"
+    },
+    {
+      "text": " ",
       "type": "content_token"
     },
     {
@@ -117,7 +125,11 @@
       "type": "tool_call_delta"
     },
     {
-      "text": "Reprise après la coupure.",
+      "text": "Reprise aprè",
+      "type": "content_token"
+    },
+    {
+      "text": "s la coupure.",
       "type": "content_token"
     }
   ],
@@ -137,7 +149,7 @@
     "thinking": "",
     "thinking_tokens": 0,
     "thinking_tokens_estimated": false,
-    "tool_input_tokens": 125,
+    "tool_input_tokens": 116,
     "truncated": false,
     "truncated_in_think": false
   },

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/test/evenements.test.ts — chaque type du registre a son schéma, et les goldens Python le respectent. */
+/** packages/contracts/test/evenements.test.ts — chaque type du registre a son schéma, et les goldens le respectent. */
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
@@ -9,14 +9,14 @@ import { STREAM_EVENT_TYPES } from "../src/stream-events.gen";
 
 const GOLDENS = new URL("../../../tests/goldens/", import.meta.url);
 
-// Champs retirés par le harnais Python (VOLATILS de goldens_harness.py) : rétablis pour valider la forme.
+// Champs retirés des goldens (durées, horodatages) : rétablis pour valider la forme.
 const VOLATILS: Readonly<Record<string, Record<string, number>>> = {
   tool_result: { duration_ms: 0 },
   prompt_progress: { time_ms: 0 },
   annotation_frame: { ts: 0 },
   image_progress: { elapsed_s: 0 },
 };
-// Événements simulés ou normalisés par tests/chatbot/test_flux_route.py : pas des formes du fil.
+// Événements simulés ou normalisés dans les goldens de route : pas des formes du fil.
 const SIMULES_ROUTE = new Set(["final", "queue_status", "tool_call", "tool_result"]);
 
 type Evenement = { type: string } & Record<string, unknown>;
@@ -64,7 +64,7 @@ describe("registre", () => {
 
 const evenements = evenementsGoldens();
 
-describe("goldens Python", () => {
+describe("goldens", () => {
   it("couvrent assez d'événements", () => {
     expect(evenements.length).toBeGreaterThan(250);
   });

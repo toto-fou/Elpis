@@ -17623,7 +17623,7 @@
       "evenements": [
         ["outil", 0, "fs_", ""],
         ["outil", 0, "read", "{\"p\":"],
-        ["outil", 1, "x", "{\"obj\":\"é\"}"],
+        ["outil", 1, "x", "{\"obj\": \"é\"}"],
         ["outil", 0, "", " \"a\"}"],
         ["contenu", "texte"]
       ],
@@ -17644,7 +17644,7 @@
             "type": "function",
             "function": {
               "name": "x",
-              "arguments": "{\"obj\":\"é\"}"
+              "arguments": "{\"obj\": \"é\"}"
             }
           },
           {

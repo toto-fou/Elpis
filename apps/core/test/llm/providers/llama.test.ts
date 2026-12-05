@@ -339,6 +339,7 @@ describe("enregistrements : formes pures", () => {
 });
 
 describe("flux SSE de llama-server", () => {
+  // Changed (F4-D): in the vector "outils", the call sent as an object carries the object's own text (it was written again, compact).
   it("vecteurs rejoués ligne à ligne : événements, résultat partiel et erreur conformes", async () => {
     for (const c of V.llama_flux) {
       const lignes = c.lignes;

@@ -2,7 +2,6 @@
 /** apps/core/test/observability/percentiles.test.ts — percentiles calculés dans la base : mêmes valeurs que le tri complet d'origine, ex aequo, fenêtre, valeurs nulles ou négatives. */
 import "../moteur-environnement";
 
-import { arrondiPy, FlottantPy } from "@elpis/common";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
@@ -18,10 +17,8 @@ function reference(valeurs: readonly number[], p: number, positifs: boolean): nu
   const v = valeurs.filter((x) => !positifs || x > 0).sort((a, b) => a - b);
   if (!v.length) return 0;
   const i = Math.max(0, Math.min(v.length - 1, Math.trunc((v.length * p) / 100)));
-  return arrondiPy(v[i] as number, 2);
+  return Number((v[i] as number).toFixed(2));
 }
-
-const nombre = (x: number | FlottantPy): number => (x instanceof FlottantPy ? x.valeur : x);
 
 describe.each(MOTEURS)("percentiles (%s)", (moteur) => {
   let t: BaseDeTest;
@@ -53,10 +50,10 @@ describe.each(MOTEURS)("percentiles (%s)", (moteur) => {
   });
 
   it.each([true, false])("positifs seulement = %s : identique au tri complet", async (positifs) => {
-    const obtenus = (await percentilesMetric(t.base, "llm_latency", 24, PS, positifs)).map(nombre);
+    const obtenus = await percentilesMetric(t.base, "llm_latency", 24, PS, positifs);
     expect(obtenus).toEqual(PS.map((p) => reference(dansLaFenetre, p, positifs)));
     for (const p of [50, 95])
-      expect(nombre(await percentileMetric(t.base, "llm_latency", 24, p, positifs))).toBe(
+      expect(await percentileMetric(t.base, "llm_latency", 24, p, positifs)).toBe(
         reference(dansLaFenetre, p, positifs),
       );
   });

@@ -1,16 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/browser/src/client.ts — client du service navigateur (port des fonctions de llm_core/tools/firefox_tools.py) : propriétaire imposé à chaque requête, enveloppes d'erreur, rognage des résultats, DSL des cibles. */
-import {
-  estDict,
-  estErreurPython,
-  intPy,
-  quotePy,
-  strPy,
-  veritePy,
-  safeSlice,
-  integerFromText,
-  trimChars,
-} from "@elpis/common";
+import { estDict, safeSlice, integerFromText, trimChars } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { envInt } from "@elpis/config";
 import { clipText, err } from "@elpis/mcp-tools";
@@ -228,14 +218,17 @@ function decodeBody(text: string): unknown {
   }
 }
 
-/** `params=` de requests : `urlencode(doseq=True)` en `quote_plus`, valeurs `None` omises, autres valeurs par `str()`. */
+/** Query of a GET: form encoding, a list gives one pair per item, `null` and absent values are left out; a value is text, a number or a boolean. */
 export function encoderParams(params: Dict | null): string {
-  const paires: string[] = [];
-  const plus = (s: string): string => quotePy(s, " ").replaceAll(" ", "+");
+  const query = new URLSearchParams();
   for (const [k, v] of Object.entries(params ?? {}))
-    for (const x of Array.isArray(v) ? v : [v])
-      if (x !== null && x !== undefined) paires.push(`${plus(k)}=${plus(strPy(x))}`);
-  return paires.join("&");
+    for (const x of Array.isArray(v) ? v : [v]) {
+      if (x === null || x === undefined) continue;
+      if (typeof x !== "string" && typeof x !== "number" && typeof x !== "boolean")
+        throw new TypeError(`query parameter ${k} is not text, a number or a boolean`);
+      query.append(k, String(x));
+    }
+  return query.toString();
 }
 
 export interface OptionsClientNavigateur {
@@ -421,12 +414,7 @@ export class ClientNavigateur {
   }
 
   /** `_finish_act` : instantané léger de la page joint au résultat d'une action réussie (bonus : jamais d'échec). */
-  async finishAct(
-    result: unknown,
-    sessionId: string,
-    observe: boolean,
-    maxItems: unknown = 25,
-  ): Promise<unknown> {
+  async finishAct(result: unknown, sessionId: string, observe: boolean, maxItems = 25): Promise<unknown> {
     const before = observe ? parsePageState(result) : null;
     if (before !== null && !before.fields.error) {
       try {
@@ -527,28 +515,18 @@ export function dslToSelector(target: string): string {
 }
 
 /** `_wait_payload` : `{wait_after: entier}` si possible, la valeur brute sinon, `{}` si vide. */
-export function waitPayload(waitAfter: unknown): Dict {
-  if (!veritePy(waitAfter)) return {};
-  try {
-    return { wait_after: intPy(waitAfter) };
-  } catch (e) {
-    if (!estErreurPython(e, "TypeError", "ValueError")) throw e;
-    return { wait_after: waitAfter };
-  }
+export function waitPayload(waitAfter: string): Dict {
+  if (waitAfter === "") return {};
+  return { wait_after: integerFromText(waitAfter) ?? waitAfter };
 }
 
 /** `_clamp_items` : entier borné à [1, 200], la valeur par défaut si illisible. */
-export function clampItems(n: unknown, defaut = 25): number {
-  try {
-    return Math.max(1, Math.min(intPy(n), 200));
-  } catch (e) {
-    if (!estErreurPython(e, "TypeError", "ValueError")) throw e;
-    return defaut;
-  }
+export function clampItems(n: number, defaut = 25): number {
+  return Number.isFinite(n) ? Math.max(1, Math.min(Math.trunc(n), 200)) : defaut;
 }
 
 /** `_screenshot_result` : forme stable de `pw_page(action='screenshot')` (fichier, URL de l'application, étape) ; une erreur passe telle quelle. */
-export function screenshotResult(r: unknown, o: { fullPage?: unknown; target?: string } = {}): unknown {
+export function screenshotResult(r: unknown, o: { fullPage?: boolean; target?: string } = {}): unknown {
   const outcome = parsePageState(r);
   if (outcome?.fields.error) return r;
   const reply = outcome === null ? null : parseScreenshotReply(r);
@@ -562,7 +540,7 @@ export function screenshotResult(r: unknown, o: { fullPage?: unknown; target?: s
     action: "screenshot",
     screenshot: file,
     screenshot_url: file ? SCREENSHOT_URL_PREFIX + file : null,
-    full_page: veritePy(o.fullPage ?? false),
+    full_page: o.fullPage ?? false,
   };
   if (o.target) out["target"] = o.target;
   if (reply.fields.screenshot_step !== undefined) out["screenshot_step"] = reply.fields.screenshot_step;
@@ -591,7 +569,7 @@ export interface Locateur {
 export function buildLocatorPayload(o: Locateur = {}): [Dict, Dict] {
   const dsl = parseTargetDsl(o.target ?? "");
   const pris = (k: keyof Locateur, defaut: unknown): unknown => (Object.hasOwn(dsl, k) ? dsl[k] : defaut);
-  const r: Dict = {};
+  const r: Record<string, string> = {};
   for (const k of [
     "role",
     "name",
@@ -604,10 +582,12 @@ export function buildLocatorPayload(o: Locateur = {}): [Dict, Dict] {
     "alt",
     "title",
     "ref",
-  ] as const)
-    r[k] = pris(k, o[k] ?? "");
+  ] as const) {
+    const v = pris(k, o[k] ?? "");
+    r[k] = typeof v === "string" ? v : "";
+  }
   const nth = pris("nth", o.nth ?? -1);
-  const ou = (v: unknown): unknown => (veritePy(v) ? v : null);
+  const ou = (v: string | undefined): string | null => (v ? v : null);
   const entierPositif =
     typeof nth === "boolean" ||
     ((typeof nth === "number" || typeof nth === "bigint") && Number.isInteger(Number(nth)) && nth >= 0);

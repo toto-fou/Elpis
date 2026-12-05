@@ -21,14 +21,12 @@ import {
   decoderUtf8,
   ErreurDecodage,
   fixedText,
-  getPy,
   groupeDonnees,
   journalDe,
   bestEffort,
   isErrno,
   messageErreurOs,
   modePartage,
-  ouPy,
   realpathLenient,
   warnThrottled,
   safeSlice,
@@ -167,10 +165,11 @@ function exitCodeOf(text: string): number | null {
 }
 
 /** `resolve_network_profile_id` : imposition de l'admin, sinon choix du compte, sinon « isolated ». */
-export function resolveNetworkProfileIdReglages(reglages: unknown): string {
-  const s = ouPy(reglages, {});
-  const force = String(ouPy(getPy(s, "forced_network_profile_id"), "")).trim();
-  return force || String(ouPy(getPy(s, "network_profile_id"), "")).trim() || "isolated";
+export function resolveNetworkProfileIdReglages(reglages: {
+  readonly forced_network_profile_id: string;
+  readonly network_profile_id: string;
+}): string {
+  return reglages.forced_network_profile_id.trim() || reglages.network_profile_id.trim() || "isolated";
 }
 
 /** `ExecError` : panne d'infrastructure (démon, image, démarrage), avec les journaux du conteneur s'il a planté. */

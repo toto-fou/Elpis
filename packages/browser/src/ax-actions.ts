@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/browser/src/ax-actions.ts — mémoire AX écrite par les outils pw_* (port de shared_infra/memory/ax/actions.py, selectors.py, tree.search_nodes, transitions.find_path) ; plus aucun identifiant de site (coffre « Secrets »). */
-import { estDict, intPy, readEach, veritePy, safeSlice } from "@elpis/common";
+import { estDict, readEach, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { ciLike } from "@elpis/db";
 import type { Base, Executeur } from "@elpis/db";
@@ -38,11 +38,9 @@ const STRATEGIES: readonly (readonly [string, string])[] = [
   ["text", "text"],
 ];
 
-/** `(x or "")` puis `.strip()` de Python : une valeur non textuelle lève comme l'AttributeError. */
+/** A locator value: its text; any other value gives none. */
 function chaine(v: unknown): string {
-  if (!veritePy(v)) return "";
-  if (typeof v !== "string") throw new TypeError(`'${typeof v}' object has no attribute 'strip'`);
-  return v;
+  return typeof v === "string" ? v : "";
 }
 
 /** `node_key` : `rôle:nom` en minuscules, blancs réduits, nom borné à 80 caractères. */
@@ -264,15 +262,10 @@ export async function recordInspection(
 }
 
 /** `search_nodes` : éléments du site dont le nom ou le rôle contient la requête, fiables d'abord, avec leur meilleur sélecteur. */
-export async function searchNodes(
-  x: Executeur,
-  site: string,
-  query: string,
-  limit: unknown = 20,
-): Promise<Dict[]> {
+export async function searchNodes(x: Executeur, site: string, query: string, limit = 20): Promise<Dict[]> {
   if (!site || !query) return [];
   const q = `%${query.trim()}%`;
-  const lim = Math.max(1, Math.min(intPy(limit), 100));
+  const lim = Math.max(1, Math.min(limit, 100));
   const out: Dict[] = [];
   try {
     const lignes = await x.all(

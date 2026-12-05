@@ -5,7 +5,7 @@ import { Ajv2020 } from "ajv/dist/2020.js";
 import type { ErrorObject, ValidateFunction } from "ajv/dist/2020.js";
 import { Ajv } from "ajv/dist/ajv.js";
 
-import { comparePointsDeCode, estDict, reprPy } from "@elpis/common";
+import { comparePointsDeCode, estDict } from "@elpis/common";
 
 /** Erreur au format de `jsonschema` : chemin absolu (clés et indices) et message. */
 export interface ErreurSchema {
@@ -139,11 +139,19 @@ function erreursDeBranches(
   return { exclues, trouves };
 }
 
+/** `JSON.rawJSON` (Node 21+), absent from TypeScript's declarations. */
+const rawJson = (JSON as unknown as { rawJSON(text: string): unknown }).rawJSON;
+
+/** A value as a message spells it: its JSON text, a big integer as its digits. */
+function spelled(v: unknown): string {
+  return JSON.stringify(v, (_k, x: unknown) => (typeof x === "bigint" ? rawJson(x.toString()) : x)) ?? "null";
+}
+
 /** Message du mot-clé `items: false` (2020-12) au-delà de `prefixItems`. */
 function itemsEnTrop(liste: unknown[], prefixe: number): string {
   const surplus = liste.length - prefixe;
   const reste: unknown = surplus === 1 ? liste[prefixe] : liste.slice(prefixe);
-  return `Expected at most ${prefixe} ${prefixe === 1 ? "item" : "items"} but found ${surplus} extra: ${reprPy(reste)}`;
+  return `Expected at most ${prefixe} ${prefixe === 1 ? "item" : "items"} but found ${surplus} extra: ${spelled(reste)}`;
 }
 
 const DESCENTES_AVEC_CHEMIN = new Set([
@@ -177,29 +185,29 @@ function seuil(e: ErrorObject): unknown {
   return (e.params as Record<string, unknown>)["limit"];
 }
 
-/** Message de python-jsonschema pour l'erreur Ajv ; `null` : pas d'erreur en Python (`if`, résumé de `propertyNames`). */
+/** The message of an Ajv error in the wording of jsonschema, values spelled as JSON; `null`: no error of its own (`if`, the summary of `propertyNames`). */
 function message(e: ErrorObject, schema: unknown, trouves: number | undefined): string | null {
   const p = e.params as Record<string, unknown>;
-  const valeur = reprPy(e.propertyName ?? e.data);
+  const valeur = spelled(e.propertyName ?? e.data);
   switch (e.keyword) {
     case "type": {
       const types = Array.isArray(p["type"]) ? (p["type"] as unknown[]) : String(p["type"]).split(",");
-      return `${valeur} is not of type ${types.map((t) => reprPy(t)).join(", ")}`;
+      return `${valeur} is not of type ${types.map(spelled).join(", ")}`;
     }
     case "enum":
-      return `${valeur} is not one of ${reprPy(p["allowedValues"])}`;
+      return `${valeur} is not one of ${spelled(p["allowedValues"])}`;
     case "const":
-      return `${reprPy(p["allowedValue"])} was expected`;
+      return `${spelled(p["allowedValue"])} was expected`;
     case "minimum":
-      return `${valeur} is less than the minimum of ${reprPy(seuil(e))}`;
+      return `${valeur} is less than the minimum of ${spelled(seuil(e))}`;
     case "maximum":
-      return `${valeur} is greater than the maximum of ${reprPy(seuil(e))}`;
+      return `${valeur} is greater than the maximum of ${spelled(seuil(e))}`;
     case "exclusiveMinimum":
-      return `${valeur} is less than or equal to the minimum of ${reprPy(seuil(e))}`;
+      return `${valeur} is less than or equal to the minimum of ${spelled(seuil(e))}`;
     case "exclusiveMaximum":
-      return `${valeur} is greater than or equal to the maximum of ${reprPy(seuil(e))}`;
+      return `${valeur} is greater than or equal to the maximum of ${spelled(seuil(e))}`;
     case "multipleOf":
-      return `${valeur} is not a multiple of ${reprPy(p["multipleOf"])}`;
+      return `${valeur} is not a multiple of ${spelled(p["multipleOf"])}`;
     case "minLength":
     case "minItems":
       return `${valeur} ${seuil(e) === 1 ? "should be non-empty" : "is too short"}`;
@@ -213,14 +221,14 @@ function message(e: ErrorObject, schema: unknown, trouves: number | undefined): 
     case "uniqueItems":
       return `${valeur} has non-unique elements`;
     case "required":
-      return `${reprPy(p["missingProperty"])} is a required property`;
+      return `${spelled(p["missingProperty"])} is a required property`;
     case "dependencies":
     case "dependentRequired":
-      return `${reprPy(p["missingProperty"])} is a dependency of ${reprPy(p["property"])}`;
+      return `${spelled(p["missingProperty"])} is a dependency of ${spelled(p["property"])}`;
     case "pattern":
-      return `${valeur} does not match ${reprPy(p["pattern"])}`;
+      return `${valeur} does not match ${spelled(p["pattern"])}`;
     case "not":
-      return `${valeur} should not be valid under ${reprPy(e.schema)}`;
+      return `${valeur} should not be valid under ${spelled(e.schema)}`;
     case "contains": {
       const min = typeof p["minContains"] === "number" ? p["minContains"] : 1;
       const max = p["maxContains"];
@@ -239,7 +247,7 @@ function message(e: ErrorObject, schema: unknown, trouves: number | undefined): 
     case "unevaluatedItems": {
       const reste = Array.isArray(e.data) ? e.data.slice(Number(seuil(e))) : [];
       const quoi = e.keyword === "additionalItems" ? "Additional" : "Unevaluated";
-      return `${quoi} items are not allowed (${reste.map((x) => reprPy(x)).join(", ")} ${reste.length === 1 ? "was" : "were"} unexpected)`;
+      return `${quoi} items are not allowed (${reste.map(spelled).join(", ")} ${reste.length === 1 ? "was" : "were"} unexpected)`;
     }
     case "anyOf":
       return `${valeur} is not valid under any of the given schemas`;
@@ -249,7 +257,7 @@ function message(e: ErrorObject, schema: unknown, trouves: number | undefined): 
       const branches = resoudre(schema, e.schemaPath);
       const valides = [...(passants as number[])].sort((a, b) => a - b);
       const ordre = [...valides.slice(1), valides[0] ?? 0];
-      const reprs = ordre.map((i) => reprPy(Array.isArray(branches) ? branches[i] : null));
+      const reprs = ordre.map((i) => spelled(Array.isArray(branches) ? branches[i] : null));
       return `${valeur} is valid under each of ${reprs.join(", ")}`;
     }
     case "if":
@@ -344,7 +352,7 @@ function details(valider: ValidateFunction, schema: unknown, instance: unknown):
       }
       out.push({
         chemin,
-        message: `False schema does not allow ${reprPy(e.data)}`,
+        message: `False schema does not allow ${spelled(e.data)}`,
         rang: rangMotCle(schema, e),
         ordre,
         faible: false,
@@ -388,7 +396,7 @@ function details(valider: ValidateFunction, schema: unknown, instance: unknown):
   }
   for (const { e, cles, ordre } of groupes.values()) {
     const triees = [...new Set(cles)].sort(comparePointsDeCode);
-    const liste = triees.map((c) => reprPy(c)).join(", ");
+    const liste = triees.map(spelled).join(", ");
     const verbe = triees.length === 1 ? "was" : "were";
     const motifs = e.parentSchema?.["patternProperties"];
     let m: string;
@@ -397,7 +405,7 @@ function details(valider: ValidateFunction, schema: unknown, instance: unknown):
     else if (estDict(motifs))
       m = `${liste} ${triees.length === 1 ? "does" : "do"} not match any of the regexes: ${Object.keys(motifs)
         .sort(comparePointsDeCode)
-        .map((x) => reprPy(x))
+        .map(spelled)
         .join(", ")}`;
     else m = `Additional properties are not allowed (${liste} ${verbe} unexpected)`;
     out.push({

@@ -1497,11 +1497,6 @@
       "count": 1
     }
   },
-  "apps/frontend/src/platform/http/resultat.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/frontend/test/automation-model.test.ts": {
     "elpis/no-python-shim": {
       "count": 2
@@ -2055,11 +2050,6 @@
       "count": 9
     }
   },
-  "packages/auth/src/jetons.ts": {
-    "elpis/no-python-shim": {
-      "count": 4
-    }
-  },
   "packages/auth/src/oauth.ts": {
     "elpis/no-python-shim": {
       "count": 19
@@ -2068,16 +2058,6 @@
   "packages/auth/test/oauth.test.ts": {
     "elpis/no-python-shim": {
       "count": 2
-    }
-  },
-  "packages/browser/src/ax-actions.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
-  "packages/browser/src/client.ts": {
-    "elpis/no-python-shim": {
-      "count": 5
     }
   },
   "packages/browser/src/index.ts": {
@@ -2565,11 +2545,6 @@
       "count": 1
     }
   },
-  "packages/contracts/src/schemas.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "packages/contracts/src/systeme.ts": {
     "elpis/no-silent-failure": {
       "count": 1
@@ -2750,32 +2725,7 @@
       "count": 1
     }
   },
-  "packages/mcp/src/familles.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "packages/mcp/src/index.ts": {
-    "elpis/no-python-shim": {
-      "count": 7
-    }
-  },
-  "packages/mcp/src/manifeste.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "packages/mcp/src/outils.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "packages/mcp/src/schema-json.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "packages/mcp/src/serveurs.ts": {
     "elpis/no-python-shim": {
       "count": 7
     }
@@ -2810,19 +2760,9 @@
       "count": 2
     }
   },
-  "packages/sandbox/src/conteneur.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
   "packages/sandbox/src/index.ts": {
     "elpis/no-python-shim": {
       "count": 13
-    }
-  },
-  "packages/sandbox/src/seuils-disque.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
     }
   },
   "packages/sandbox/test/durcissement.test.ts": {
@@ -2850,14 +2790,9 @@
       "count": 2
     }
   },
-  "packages/skills/src/decouverte.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "packages/skills/src/frontmatter.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 1
     }
   },
   "packages/skills/src/index.ts": {

@@ -4,7 +4,7 @@ import { createHash, X509Certificate } from "node:crypto";
 
 import { DUREE_MAX_SESSION_S } from "@elpis/auth";
 import { estDict, FlottantPy, HttpError, warnThrottled } from "@elpis/common";
-import { configView, gelerProfond } from "@elpis/config";
+import { configFile, gelerProfond } from "@elpis/config";
 import { REGEX_ID_FOURNISSEUR } from "@elpis/contracts";
 
 export const FOURNISSEURS_MAX = 5;
@@ -447,11 +447,11 @@ const lus = new WeakMap<object, ReglagesAuthLus>();
 
 /** Réglages `auth` relus à chaud de config.json, validés une fois par instantané de la configuration (gelés). */
 export function lireReglagesAuth(): ReglagesAuthLus {
-  const vue = configView();
-  let r = lus.get(vue);
+  const file = configFile();
+  let r = lus.get(file);
   if (r === undefined) {
-    r = gelerProfond(reglagesAuthDepuis(vue["auth"] ?? {}));
-    lus.set(vue, r);
+    r = gelerProfond(reglagesAuthDepuis(file.auth ?? {}));
+    lus.set(file, r);
   }
   return r;
 }

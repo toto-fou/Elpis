@@ -27,7 +27,7 @@ import {
 } from "@elpis/sandbox";
 import type { EtatBac, UserSandbox } from "@elpis/sandbox";
 import { isErrno, journalDe, warnThrottled } from "@elpis/common";
-import { liveConfigValue } from "@elpis/config";
+import { configFile } from "@elpis/config";
 import {
   autoriteARenouveler,
   chargerAutorite,
@@ -246,8 +246,7 @@ export function poserCertificat(chemin: string, pem: string): boolean {
 
 /** Minutes sans appel avant l'arrêt du service du bac (`browser.sandbox_idle_minutes`, 15 par défaut). */
 function inactiviteS(): number {
-  const n = Number(liveConfigValue("browser.sandbox_idle_minutes", 15));
-  return Math.max(1, Number.isFinite(n) ? Math.round(n * 60) : 900);
+  return Math.max(1, Math.round(configFile().browser.sandbox_idle_minutes * 60));
 }
 
 /** Durée de vie d'une liaison au relais sans appel du compte : celle du service du bac (il s'arrête au même terme), prolongée à chaque outil pw_*. */

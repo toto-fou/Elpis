@@ -2,6 +2,7 @@
 /** apps/core/src/admin/voix.ts — tests du moteur vocal par la console : formulaire fusionné à la config enregistrée, écarts non enregistrés, avertissements, sondes et listes par le client vocal (shared_infra/routes/admin/integrations.py). */
 import { estDict, trimEndChars } from "@elpis/common";
 import type { Dict } from "@elpis/common";
+import { parseConfigFile } from "@elpis/config";
 
 import { MASQUE_SECRET } from "./config";
 import type { Journal } from "../journal";
@@ -60,7 +61,7 @@ export function fusionVoix(enregistree: ConfigVoix, data: Dict, section: Section
 
 /** `_ecarts_voix` : champs ENVOYÉS qui diffèrent de la config enregistrée (vide contre défaut n'en est pas un). */
 export function ecartsVoix(enregistree: ConfigVoix, data: Dict): string[] {
-  const defauts = configVoix({});
+  const defauts = configVoix(parseConfigFile({}).file);
   const ecarts: string[] = [];
   if (Object.hasOwn(data, "enabled") && (data["enabled"] === true) !== enregistree.enabled)
     ecarts.push("enabled");

@@ -426,7 +426,10 @@ const llama = section({
 const llm = section({
   detach_run_on_disconnect: flag(false),
   ctx_image_token_cost: int(1500),
-  scheduling_mode: text("auto"),
+  /** Unset: the process setting applies (environment at start-up, or the console's last choice). */
+  scheduling_mode: textOrUnset(),
+  /** Engine requests one account may have in flight at once; 0 or less is no cap, a value that does not read caps at 1. */
+  max_requests_per_user: failClosed(int(0), 1),
   /** Cap of one run journal, in MB (1 MB at least). */
   run_journal_max_mb: decimal(64),
   /** Provider types an account that is not an administrator may add as a personal connector; absent or unreadable: none. */
@@ -534,7 +537,8 @@ const mcp = section({
   servers_dir: textOrUnset(),
 });
 
-const database = section({
+/** The server of a database: engine, address, base, account and TLS mode. */
+const databaseServer = {
   backend: text("sqlite"),
   host: text("127.0.0.1"),
   port: int(0),
@@ -552,11 +556,20 @@ const database = section({
     ),
     "require",
   ),
+};
+
+/** Target saved without a switch (`null`: none); absent, unset or an empty object is none. */
+const pendingTarget = z.preprocess(
+  (v: unknown) => (isUnset(v) || (isPlainObject(v) && Object.keys(v).length === 0) ? undefined : v),
+  z.object(databaseServer, { error: "expected an object" }).nullable().default(null),
+);
+
+const database = section({
+  ...databaseServer,
   pool_max: int(8),
   timeout: decimal(60),
   generation: int(0),
-  /** Target saved without a switch: only its backend is read, to refuse a retired engine's password. */
-  pending: section({ backend: text("") }),
+  pending: pendingTarget,
 });
 
 /** Default share of a sandbox quota one import may take, in percent. */
@@ -614,6 +627,11 @@ const ALLOWLIST_FORMS = z
 
 const browser = section({
   url_allowlist: unreadableMarked(z.preprocess(absentWhenUnset, ALLOWLIST_FORMS), ALLOWLIST_ERROR),
+  /** Minutes without a call before a sandbox's browser service stops. */
+  sandbox_idle_minutes: decimal(15),
+  /** Retired keys: the tool host reports once that they are ignored. */
+  mode: z.unknown().optional(),
+  sandbox_users: z.unknown().optional(),
 });
 
 const maintenance = section({
@@ -681,6 +699,18 @@ const security = section({
     require_numbers: guardFlag(false, true),
     require_special: guardFlag(false, true),
   }),
+  /** Content security policy of the application pages, exactly as the console writes it; any other value enforces it. */
+  csp: failClosed(
+    z.preprocess(
+      absentWhenUnset,
+      z
+        .enum(["enforce", "report-only", "off"], { error: "expected one of enforce, report-only, off" })
+        .default("enforce"),
+    ),
+    "enforce",
+  ),
+  /** Security log retention, hold and forwarding: read by apps/core/src/audit-log with the rules its console edit and its retention pass apply to the file. */
+  audit: z.unknown().optional(),
 });
 
 /** Group ids that open the image engine to administrators only: no group has the id 0. */
@@ -829,6 +859,8 @@ export const configFileSchema = z.object({
   }),
   memory: section({ enabled: flag(true), memory_char_limit: int(2200), user_char_limit: int(1375) }),
   welcome: section({
+    /** Welcome image stored by the console (a data URI), served at its own address. */
+    image_b64: text(""),
     scene: section({
       mascottes_on: flag(true),
       mascottes_actives: list(TEXT_FORM, "expected text"),
@@ -836,7 +868,10 @@ export const configFileSchema = z.object({
       mascotte_defaut: textAsWritten(null),
     }),
   }),
-  app_info: section({ name: text("") }),
+  /** Application name and logo (a data URI stored by the console, also the assistant's avatar). */
+  app_info: section({ name: text(""), logo_b64: text("") }),
+  /** Sign-in through identity providers: read by apps/core/src/identity, which validates it as the console's writes do. */
+  auth: z.unknown().optional(),
   security,
   image,
   voice,
@@ -915,7 +950,7 @@ function restrictiveValue(root: AnySchema, path: readonly Segment[]): { value: u
 }
 
 /** Copy of a JSON value (an own "__proto__" key stays an own key). */
-function copyJson(v: unknown): unknown {
+export function copyJson(v: unknown): unknown {
   if (Array.isArray(v)) return v.map(copyJson);
   if (isPlainObject(v)) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, copyJson(x)]));
   return v;

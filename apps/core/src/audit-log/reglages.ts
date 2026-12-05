@@ -14,7 +14,7 @@ import { join } from "node:path";
 
 import { estDict, FlottantPy, HttpError, isErrno, modePartage, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { liveConfigValue } from "@elpis/config";
+import { configFile } from "@elpis/config";
 import type { ReglagesJournal as ReglagesJournalContrat } from "@elpis/contracts";
 import { texteBorne } from "@elpis/security";
 
@@ -223,7 +223,7 @@ export function reglagesAvecTemoin(section: unknown, dossier: string | null): Re
 }
 
 export function lireReglagesJournal(dossier: string | null = null): ReglagesJournalLus {
-  return reglagesAvecTemoin(liveConfigValue("security.audit", {}), dossier);
+  return reglagesAvecTemoin(configFile().security.audit, dossier);
 }
 
 /** Corps d'un PUT appliqué aux réglages actuels (champs absents gardés) ; 400 sur une durée hors bornes, un type inattendu ou un gel sans motif. */

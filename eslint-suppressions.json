@@ -1615,21 +1615,6 @@
       "count": 4
     }
   },
-  "packages/config/src/instance.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "packages/config/src/reglages.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
-  "packages/config/src/vivant.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "packages/config/test/brut.test.ts": {
     "elpis/no-python-shim": {
       "count": 1

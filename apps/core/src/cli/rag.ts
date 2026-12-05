@@ -4,7 +4,7 @@ import { randomBytes } from "node:crypto";
 import { closeSync, constants, existsSync, openSync, rmSync, writeSync } from "node:fs";
 import path from "node:path";
 
-import { configRag, liveConfigValue } from "@elpis/config";
+import { configFile, configRag } from "@elpis/config";
 import { ClientEmbeddings, ClientReranker } from "@elpis/rag";
 
 import { getServiceToken, getServiceUrl } from "../rag/client";
@@ -211,7 +211,7 @@ async function options(dep: DependancesDiagnosticRag, l: LigneDiagnostic[]): Pro
 
 /** Aperçus Office sans isolation (`office_preview.isolation = "none"`) : à corriger. */
 function office(l: LigneDiagnostic[]): void {
-  if (String(liveConfigValue("office_preview.isolation", "auto")).trim().toLowerCase() === "none")
+  if (configFile().office_preview.isolation.trim().toLowerCase() === "none")
     l.push({
       niveau: "warn",
       texte:

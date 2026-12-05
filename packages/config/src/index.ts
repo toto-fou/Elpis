@@ -4,7 +4,7 @@ import { config, remplacerConfig } from "./instance";
 import type { Reglages } from "./reglages";
 import { invalidateConfigCache, reinitialiserCaches } from "./vivant";
 
-export { bootConfigFile, bootRaw, config, racineDepot } from "./instance";
+export { bootConfigFile, config, racineDepot } from "./instance";
 export {
   absentWhenNull,
   absentWhenUnset,

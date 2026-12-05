@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/http/src/legacy/corps.ts — corps décodé comme `json.loads` de Python et lu comme FastAPI 0.136. */
+/** packages/http/src/legacy/corps.ts — the request body decoded as Python's `json.loads` and read as FastAPI 0.136 reads it. */
 import { ErreurJsonPy, pyJsonLoads, pyJsonLoadsOctets, stripPy, texteJsonPy } from "@elpis/common/legacy";
 import type { FastifyRequest } from "fastify";
 

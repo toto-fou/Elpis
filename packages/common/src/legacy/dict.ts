@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/common/src/legacy/dict.ts — dict, itération et texte à la Python sur des valeurs JSON, levant là où Python lève. */
+/** packages/common/src/legacy/dict.ts — Python's dict, iteration and text helpers on JSON values, throwing where Python throws. */
 import { estDict } from "../dict";
 import type { Dict } from "../dict";
 import { FlottantPy } from "./json";

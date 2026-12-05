@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/common/src/legacy/json.ts — JSON écrit comme `json.dumps` de Python. */
+/** packages/common/src/legacy/json.ts — JSON written as Python's `json.dumps` writes it. */
 import { compareCodePoints, floatLiteral } from "../canonical-json";
 import { DecimalJson } from "../json";
 import { clesOrdonnees } from "./ordre";

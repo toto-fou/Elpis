@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/common/src/legacy/ordre.ts — ordre d'insertion Python des clés qu'un objet JS range autrement (clés entières en tête). */
+/** packages/common/src/legacy/ordre.ts — Python's insertion order of the keys a JavaScript object orders otherwise (integer keys first). */
 import { estCleEntiere } from "../ordre";
 
 const ordresDesCles = new WeakMap<object, { liste: string[]; vues: Set<string> }>();

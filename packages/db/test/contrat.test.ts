@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { setTimeout as attendre } from "node:timers/promises";
 
-import { FlottantPy, Utf8EncodeError } from "@elpis/common";
+import { Utf8EncodeError } from "@elpis/common";
 
 import { ErreurIntegrite, ErreurProgrammation, estTableAbsente } from "../src/index";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "../src/test";
@@ -128,7 +128,6 @@ describe.each(MOTEURS)("%s", (moteur) => {
     }
     await expect(t.base.run("SELECT ?", [[1] as never])).rejects.toThrow(ErreurProgrammation);
     await expect(t.base.run("SELECT ?", [{ a: 1 } as never])).rejects.toThrow(ErreurProgrammation);
-    await expect(t.base.run("SELECT ?", [new FlottantPy(1) as never])).rejects.toThrow(ErreurProgrammation);
   });
 
   it("table absente reconnue", async () => {

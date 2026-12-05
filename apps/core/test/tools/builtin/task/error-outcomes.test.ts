@@ -2,7 +2,7 @@
 /** apps/core/test/tools/builtin/task/error-outcomes.test.ts — what the sub-agent code does with an unreadable JSON text, a stored agent entry that does not read and a number it cannot read. */
 import "../../../moteur-environnement";
 
-import { brancherJournal, JSONDecodeError, jsonLoads, resetWarnThrottle } from "@elpis/common";
+import { brancherJournal, resetWarnThrottle } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { parseConfigFile } from "@elpis/config";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -35,12 +35,6 @@ afterEach(() => {
 const DIGITS = "9".repeat(4301);
 
 describe("JSON text of a tool call or result that does not read", () => {
-  it("the digit-limit error of the JSON reader is the one Python-shaped error these readers can meet", () => {
-    expect(() => jsonLoads(`{"path": ${DIGITS}}`)).toThrow("Exceeds the limit (4300 digits)");
-    expect(() => jsonLoads('{"path": ')).toThrow(JSONDecodeError);
-    expect(() => jsonLoads("9".repeat(4300))).not.toThrow();
-  });
-
   it("traceDuTour skips the arguments of a call whose JSON does not read, whatever the reason", () => {
     const call = (args: string): Dict => ({
       role: "assistant",

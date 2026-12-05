@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
-/** packages/common/test/nombres.test.ts — `round()` et `f"{x:.nf}"` rejouent les vecteurs de Python. */
+/** packages/common/test/legacy/nombres.test.ts — `round()` et `f"{x:.nf}"` rejouent les vecteurs de Python. */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-import { arrondiEntierPy, arrondiPy, fixePy } from "../src/nombres";
+import { arrondiEntierPy, arrondiPy, fixePy } from "../../src/legacy/nombres";
 
 interface Cas {
   x: number;
@@ -13,7 +13,7 @@ interface Cas {
 }
 
 const { cas, debordements } = JSON.parse(
-  readFileSync(new URL("./vecteurs/nombres.json", import.meta.url), "utf-8"),
+  readFileSync(new URL("../vecteurs/nombres.json", import.meta.url), "utf-8"),
 ) as {
   cas: Cas[];
   debordements: ({ x: number; n: number; sortie: number } | { x: number; n: number; erreur: string })[];

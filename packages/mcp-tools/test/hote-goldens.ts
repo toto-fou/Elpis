@@ -5,7 +5,7 @@ import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 
 import type { Dict } from "@elpis/common";
-import { py } from "@elpis/http";
+import { py } from "@elpis/http/legacy";
 
 import { getUsername } from "../src/boite";
 import type { ContexteAppel } from "../src/contexte";

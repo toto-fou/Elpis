@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/reponses-py.test.ts — reponseJsonPy : JSON stocké rendu comme JSONResponse (flottants, grands entiers, ordre, refus). */
-import { FlottantPy, pyJsonLoads } from "@elpis/common";
+/** apps/core/test/legacy/reponses-py.test.ts — reponseJsonPy : JSON stocké rendu comme JSONResponse (flottants, grands entiers, ordre, refus). */
+import { FlottantPy, pyJsonLoads } from "@elpis/common/legacy";
 import { describe, expect, it } from "vitest";
 
-import { appTest } from "./aides";
-import { reponseJsonPy } from "@elpis/http";
+import { appTest } from "../aides";
+import { reponseJsonPy } from "@elpis/http/legacy";
 
 describe("reponseJsonPy", () => {
   it("écrit comme json.dumps(separators=(',', ':'), ensure_ascii=False) ; NaN et demi-paire ⇒ 500", async () => {

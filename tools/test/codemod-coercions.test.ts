@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { floatPy, texteOu, veritePy } from "@elpis/common";
+import { floatPy, texteOu, veritePy } from "@elpis/common/legacy";
 import { applyShims, validateRules, type ShimRule } from "../codemod/shims.mts";
 
 const dirs: string[] = [];
@@ -364,7 +364,11 @@ describe("4.4 exclusions and guarantees of the tool", () => {
     const files: Record<string, string> = { "packages/a/src/placeholder.ts": "export {};\n" };
     for (const [f, fns] of Object.entries(canonical))
       files[f] = withHead([...fns.map(fnLine), fnLine("other")]);
-    const frozen = ["packages/security/src/audit.ts", "apps/core/src/secrets/x.ts", "packages/bureau/src/x.ts"];
+    const frozen = [
+      "packages/security/src/audit.ts",
+      "apps/core/src/secrets/x.ts",
+      "packages/bureau/src/x.ts",
+    ];
     for (const f of frozen) files[f] = withHead([fnLine("signer")]);
     const root = fixture(files);
     const r = await applyShims({ root, paths: ["apps", "packages"], rules: RULES, format: false });

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/http/test/http-matrix.ts — request forms of the HTTP layer matrix and a probe app that reports what a handler saw. */
-// eslint-disable-next-line elpis/no-python-shim -- the float wrapper is a value the old readers hand a route and a reply form under test
-import { FlottantPy } from "@elpis/common";
+import { DecimalJson } from "@elpis/common";
 import type { FastifyInstance } from "fastify";
 
 import { creerAppHttp, Journal } from "../src";
@@ -112,7 +111,7 @@ export const REPLY_FORMS: Readonly<Record<string, () => unknown>> = {
   Infinity: () => ({ x: [Infinity] }),
   "lone surrogate": () => ({ x: "\ud800" }),
   bigint: () => ({ x: 10n }),
-  "float wrapper 1.0": () => ({ x: new FlottantPy(1) }),
+  "float wrapper 1.0": () => ({ x: new DecimalJson(1) }),
   "-0": () => ({ x: -0 }),
 };
 
@@ -121,7 +120,7 @@ export function describe(v: unknown): string {
   if (v === undefined) return "undefined";
   if (v === null) return "null";
   if (typeof v === "bigint") return `bigint ${v}`;
-  if (v instanceof FlottantPy) return `float ${v.valeur}`;
+  if (v instanceof DecimalJson) return `float ${v.valeur}`;
   if (Buffer.isBuffer(v)) return `bytes ${v.length}`;
   if (typeof v === "number") return `number ${Object.is(v, -0) ? "-0" : String(v)}`;
   if (typeof v === "string") return `string ${JSON.stringify(v)}`;
@@ -133,7 +132,7 @@ export function describe(v: unknown): string {
 
 /** The field `v` of an object, or what the value is when it has none. */
 export function fieldOf(v: unknown): string {
-  return v !== null && typeof v === "object" && !Array.isArray(v) && !(v instanceof FlottantPy)
+  return v !== null && typeof v === "object" && !Array.isArray(v) && !(v instanceof DecimalJson)
     ? describe((v as Record<string, unknown>)["v"])
     : `no field (${describe(v)})`;
 }

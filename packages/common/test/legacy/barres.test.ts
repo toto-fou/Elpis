@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** packages/common/test/barres.test.ts — `rstripPy(s, "/")` et `stripPy(s, "/")` : mêmes résultats que les regex qu'ils remplacent, entrée pathologique en temps linéaire. */
+/** packages/common/test/legacy/barres.test.ts — `rstripPy(s, "/")` et `stripPy(s, "/")` : mêmes résultats que les regex qu'ils remplacent, entrée pathologique en temps linéaire. */
 import { describe, expect, it } from "vitest";
 
-import { rstripPy, stripPy } from "../src/python";
+import { rstripPy, stripPy } from "../../src/legacy/python";
 
 /** Tous les textes de 0 à `n` caractères sur `alphabet`. */
 function textes(alphabet: readonly string[], n: number): string[] {

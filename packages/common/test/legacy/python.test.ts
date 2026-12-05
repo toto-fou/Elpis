@@ -1,9 +1,20 @@
 // SPDX-License-Identifier: MIT
-/** packages/common/test/python.test.ts — int(), float(), bool(), str(), repr(), strip(), max() et min() rejouent les vecteurs Python. */
+/** packages/common/test/legacy/python.test.ts — int(), float(), bool(), str(), repr(), strip(), max() et min() rejouent les vecteurs Python. */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-import { ErreurPython, floatPy, intPy, maxPy, minPy, reprPy, stripPy, strPy, veritePy } from "../src/python";
+import {
+  encoderUtf8Py,
+  ErreurPython,
+  floatPy,
+  intPy,
+  maxPy,
+  minPy,
+  reprPy,
+  stripPy,
+  strPy,
+  veritePy,
+} from "../../src/legacy/python";
 
 interface Cas {
   entree: unknown;
@@ -14,7 +25,7 @@ interface Cas {
 type Table = "int" | "float" | "verite" | "str" | "repr" | "strip" | "max" | "min";
 
 const vecteurs = JSON.parse(
-  readFileSync(new URL("./vecteurs/python.json", import.meta.url), "utf-8"),
+  readFileSync(new URL("../vecteurs/python.json", import.meta.url), "utf-8"),
 ) as Record<Table, Cas[]>;
 
 const FLOTTANTS: Readonly<Record<string, number>> = { nan: Number.NaN, inf: Infinity, "-inf": -Infinity };
@@ -84,5 +95,10 @@ describe("primitives hors vecteurs", () => {
     const e = new ErreurPython("AttributeError", "x");
     expect(e.name).toBe("AttributeError");
     expect(e).toBeInstanceOf(Error);
+  });
+
+  it("strict encode('utf-8'): a lone surrogate throws an ErreurPython", () => {
+    expect(encoderUtf8Py("é")).toEqual(Buffer.from([0xc3, 0xa9]));
+    expect(() => encoderUtf8Py("a\ud800")).toThrow(ErreurPython);
   });
 });

@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-import { hostname, port, quotePy, urlsplit, urlunsplit } from "../src/url";
+import { hostname, port, urlsplit, urlunsplit } from "../src/url";
 import type { UrlDecoupee } from "../src/url";
 
 interface Cas {
@@ -16,23 +16,9 @@ interface Cas {
   composants?: [string, string, string, string, string];
 }
 
-const { cas, quotes } = JSON.parse(
-  readFileSync(new URL("./vecteurs/url.json", import.meta.url), "utf-8"),
-) as {
+const { cas } = JSON.parse(readFileSync(new URL("./vecteurs/url.json", import.meta.url), "utf-8")) as {
   cas: Cas[];
-  quotes: { texte: string; safe: string; sortie: string }[];
 };
-
-describe("vecteurs de urllib.parse.quote", () => {
-  for (const [i, q] of quotes.entries()) {
-    it(`${i} ${JSON.stringify(q.texte)} safe=${JSON.stringify(q.safe)}`, () => {
-      expect(quotePy(q.texte, q.safe)).toBe(q.sortie);
-    });
-  }
-  it("une demi-paire isolée lève comme l'encodeur UTF-8 strict", () => {
-    expect(() => quotePy("a\ud800b")).toThrow(RangeError);
-  });
-});
 
 describe("vecteurs de urllib.parse", () => {
   for (const [i, c] of cas.entries()) {

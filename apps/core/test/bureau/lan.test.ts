@@ -4,7 +4,8 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-import { FlottantPy, pyJsonDumps, pyJsonLoads, bestEffort } from "@elpis/common";
+import { bestEffort } from "@elpis/common";
+import { FlottantPy, pyJsonDumps, pyJsonLoads } from "@elpis/common/legacy";
 import pngjs from "pngjs";
 import { describe, expect, it } from "vitest";
 

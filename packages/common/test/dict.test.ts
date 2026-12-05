@@ -1,60 +1,18 @@
 // SPDX-License-Identifier: MIT
-/** packages/common/test/dict.test.ts — Python-style dict helpers: plain object, get, iteration, keys set as own properties, and Python's errors. */
+/** packages/common/test/dict.test.ts — a plain object: a literal, parsed JSON or one without prototype, never an array, a Map or a class instance. */
 import { describe, expect, it } from "vitest";
 
-import { estDict, getOu, getPy, iterExige, iterPy, nomTypePy, poserCle, texteOu } from "../src/dict";
-import { FlottantPy } from "../src/json";
-import { lstripPy, rstripPy } from "../src/python";
+import { estDict } from "../src/dict";
+import { DecimalJson } from "../src/json";
 
-const erreur = (type: string) => expect.objectContaining({ type });
-
-describe("dict à la Python", () => {
-  it("un dict est un objet simple : ni Map, ni tableau, ni instance (FlottantPy)", () => {
+describe("estDict", () => {
+  it("a plain object only: not a Map, an array or an instance (DecimalJson)", () => {
     expect([
       estDict({}),
       estDict(Object.create(null)),
       estDict(new Map()),
       estDict([]),
-      estDict(new FlottantPy(1)),
+      estDict(new DecimalJson(1)),
     ]).toEqual([true, true, false, false, false]);
-    expect([
-      nomTypePy(null),
-      nomTypePy(1),
-      nomTypePy(1.5),
-      nomTypePy(new FlottantPy(1)),
-      nomTypePy(2n),
-      nomTypePy({}),
-    ]).toEqual(["NoneType", "int", "float", "float", "int", "dict"]);
-  });
-
-  it("get : valeur même nulle, défaut, AttributeError hors dict ; getOu tolère", () => {
-    expect([getPy({ a: null }, "a", 1), getPy({}, "a", 1), getPy({}, "a")]).toEqual([null, 1, null]);
-    expect(() => getPy([], "a")).toThrow(erreur("AttributeError"));
-    expect(() => getPy(1, "a")).toThrow("'int' object has no attribute 'get'");
-    expect([
-      getOu([], "0", "d"),
-      getOu({ constructor: 1 }, "constructor", 0),
-      getOu({}, "constructor", 0),
-    ]).toEqual(["d", 1, 0]);
-  });
-
-  it("iteration and a key set on a plain object", () => {
-    expect(iterPy(new Set([1, 2]))).toEqual([1, 2]);
-    expect(iterExige("é😀")).toEqual(["é", "😀"]);
-    expect(() => iterExige(1)).toThrow("'int' object is not iterable");
-    const d: Record<string, unknown> = {};
-    poserCle(d, "constructor", 3);
-    expect(Object.hasOwn(d, "constructor")).toBe(true);
-  });
-
-  it("textes : str(v or défaut), rstrip(caractères), lstrip(caractères)", () => {
-    expect([texteOu(0, "x"), texteOu(5, "x")]).toEqual(["x", "5"]);
-    expect([rstripPy("a/b//", "/"), rstripPy("a \t\x85"), rstripPy("xyx", "yx")]).toEqual(["a/b", "a", ""]);
-    expect([
-      lstripPy("//a/b/", "/"),
-      lstripPy(" \t\x85a"),
-      lstripPy("xyxa", "yx"),
-      lstripPy("xyx", "yx"),
-    ]).toEqual(["a/b/", "a", "a", ""]);
   });
 });

@@ -10,7 +10,7 @@ import WebSocket from "ws";
 import type { Famille } from "../src/routes";
 import { appTest } from "./aides";
 import { HttpError } from "@elpis/common";
-import { corpsJson } from "@elpis/http";
+import { readJsonBody } from "@elpis/http";
 
 let app: FastifyInstance | undefined;
 
@@ -216,7 +216,10 @@ describe("contexte propre à une famille", () => {
           chemin: "/lu",
           processus: ["main"],
           acces: "public",
-          traiter: (r) => corpsJson(r),
+          traiter: (r) => {
+            const body = readJsonBody(r);
+            return body.present ? body.value : null;
+          },
         },
       ],
     };

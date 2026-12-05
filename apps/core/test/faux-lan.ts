@@ -4,7 +4,7 @@ import { createServer } from "node:http";
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import type { AddressInfo, Socket } from "node:net";
 
-import { pyJsonDumps } from "@elpis/common";
+import { pyJsonDumps } from "@elpis/common/legacy";
 
 export type ReponseScriptee = {
   statut: number;

@@ -1,22 +1,22 @@
 // SPDX-License-Identifier: MIT
-/** packages/common/test/json-lecture.test.ts — pyJsonLoads relu puis réécrit comme json.loads + json.dumps de Python. */
+/** packages/common/test/legacy/json-lecture.test.ts — pyJsonLoads relu puis réécrit comme json.loads + json.dumps de Python. */
 import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { copieDict, iterPy, poserCle } from "../src/dict";
-import { FlottantPy, pyJsonDumps, versFlottantPy } from "../src/json";
+import { copieDict, iterPy, poserCle } from "../../src/legacy/dict";
+import { FlottantPy, pyJsonDumps, versFlottantPy } from "../../src/legacy/json";
 import {
   decoderJsonPy,
   ErreurJsonPy,
   ErreurLecturePy,
   pyJsonLoads,
   pyJsonLoadsOctets,
-} from "../src/json-lecture";
-import { clesOrdonnees } from "../src/ordre";
-import { floatPy, intPy, reprPy, veritePy } from "../src/python";
+} from "../../src/legacy/json-lecture";
+import { clesOrdonnees } from "../../src/legacy/ordre";
+import { floatPy, intPy, reprPy, veritePy } from "../../src/legacy/python";
 
-const V = JSON.parse(readFileSync(new URL("./vecteurs/json_lecture.json", import.meta.url), "utf-8")) as {
+const V = JSON.parse(readFileSync(new URL("../vecteurs/json_lecture.json", import.meta.url), "utf-8")) as {
   cas: { texte: string; relu?: string; erreur?: string }[];
   ordre: { texte: string; relu: string; indente: string; modifie: string }[];
 };

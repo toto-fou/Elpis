@@ -1,0 +1,115 @@
+// SPDX-License-Identifier: MIT
+/** apps/core/test/legacy/urls.test.ts — raw URLs and JSON reply bodies replayed from the recording, on routes that read their parameters with the old HTTP layer. */
+import { readFileSync } from "node:fs";
+import { connect } from "node:net";
+import type { AddressInfo } from "node:net";
+
+import type { FastifyInstance } from "fastify";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+import type { DefinitionRoute } from "../../src/routes";
+import { appTest } from "../aides";
+import { entrees, py } from "@elpis/http/legacy";
+
+interface Reponse {
+  statut: number;
+  json?: unknown;
+  texte?: string;
+  location?: string;
+  allow?: string;
+}
+
+interface RequeteVecteur extends Reponse {
+  id: string;
+  methode: string;
+  cible: string;
+}
+
+const vecteurs = JSON.parse(readFileSync(new URL("../vecteurs/http_urls.json", import.meta.url), "utf8")) as {
+  requetes: RequeteVecteur[];
+};
+
+const route = (chemin: string, traiter: DefinitionRoute["traiter"]): DefinitionRoute => ({
+  methode: "GET",
+  chemin,
+  processus: ["main"],
+  acces: "public",
+  traiter,
+});
+
+/** Les routes de l'app de référence, écrites comme un porteur de routes les écrirait. */
+const ROUTES: DefinitionRoute[] = [
+  route("/f/:nom", (r) => entrees(r, { path: { nom: py.str() } }).path),
+  route("/f/:nom/g", (r) => ({ nom_g: entrees(r, { path: { nom: py.str() } }).path.nom })),
+  route("/n/:n", (r) => entrees(r, { path: { n: py.int() } }).path),
+  route("/p/*", (r) => ({ x: entrees(r, { path: { x: py.str().alias("*") } }).path.x })),
+  route("/c/:call_id([0-9]+)", (r) => entrees(r, { path: { call_id: py.int() } }).path),
+  route("/statique", () => ({ ok: true })),
+  route("/q", (r) => entrees(r, { query: { v: py.str().defaut("") } }).query),
+  route("/nan", () => ({ x: NaN })),
+  route("/inf", () => ({ x: [1, { y: -Infinity }] })),
+  route("/demi", () => ({ x: "a\ud800" })),
+  route("/texte-echappe", () => ({ x: "\\ud800", n: null })),
+];
+
+/** Ligne de requête envoyée octet pour octet (`app.inject` normalise l'URL) ; réponse lue jusqu'à la fermeture. */
+function requeteBrute(port: number, methode: string, cible: string): Promise<Reponse> {
+  return new Promise((resoudre, rejeter) => {
+    const socket = connect(port, "127.0.0.1");
+    const morceaux: Buffer[] = [];
+    socket.on("data", (m: Buffer) => morceaux.push(m));
+    socket.on("error", rejeter);
+    socket.on("end", () => {
+      const tout = Buffer.concat(morceaux);
+      const fin = tout.indexOf("\r\n\r\n");
+      const [ligne = "", ...lignes] = tout.subarray(0, fin).toString("latin1").split("\r\n");
+      const entetes = new Map(
+        lignes.map((l) => [l.slice(0, l.indexOf(":")).toLowerCase(), l.slice(l.indexOf(":") + 1).trim()]),
+      );
+      const corps = tout.subarray(fin + 4).toString("utf8");
+      const reponse: Reponse = { statut: Number(ligne.split(" ")[1]) };
+      if (entetes.get("content-type")?.startsWith("application/json")) reponse.json = JSON.parse(corps);
+      else reponse.texte = corps;
+      for (const nom of ["location", "allow"] as const) {
+        const valeur = entetes.get(nom);
+        if (valeur !== undefined) reponse[nom] = valeur;
+      }
+      resoudre(reponse);
+    });
+    const tete = `${methode} @@CIBLE@@ HTTP/1.1\r\nHost: t\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`;
+    const [avant = "", apres = ""] = tete.split("@@CIBLE@@");
+    socket.write(Buffer.concat([Buffer.from(avant), Buffer.from(cible, "latin1"), Buffer.from(apres)]));
+  });
+}
+
+describe("URL brutes et réponses", () => {
+  let app: FastifyInstance;
+  let port = 0;
+
+  beforeAll(async () => {
+    app = await appTest({ familles: [{ nom: "urls", routes: ROUTES }] });
+    await app.listen({ port: 0, host: "127.0.0.1" });
+    port = (app.server.address() as AddressInfo).port;
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  it(`${vecteurs.requetes.length} requêtes : statut, corps, Location et Allow`, async () => {
+    const ecarts: unknown[] = [];
+    for (const { id, methode, cible, ...attendu } of vecteurs.requetes) {
+      const obtenu = await requeteBrute(port, methode, cible);
+      try {
+        expect(obtenu).toEqual(attendu);
+      } catch {
+        ecarts.push({
+          id,
+          attendu: JSON.stringify(attendu).slice(0, 200),
+          obtenu: JSON.stringify(obtenu).slice(0, 200),
+        });
+      }
+    }
+    expect(ecarts).toEqual([]);
+  });
+});

@@ -1,25 +1,26 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/validation.test.ts — validation des entrées HTTP à la Pydantic 2.13 / FastAPI 0.136 : l'enregistrement fige la sortie du code (nombres non finis écrits `{"nonFinite": "nan" | "inf" | "-inf"}`, octets `{"$octets": hex}`). */
+/** apps/core/test/legacy/validation.test.ts — validation des entrées HTTP à la Pydantic 2.13 / FastAPI 0.136 : l'enregistrement fige la sortie du code (nombres non finis écrits `{"nonFinite": "nan" | "inf" | "-inf"}`, octets `{"$octets": hex}`). */
 import { readFileSync } from "node:fs";
 import { request } from "node:http";
 import type { AddressInfo } from "node:net";
 
+import { canonicalJson } from "@elpis/common";
 import {
-  canonicalJson,
   clesOrdonnees,
   ErreurJsonPy,
   ErreurLecturePy,
   pyJsonDumps,
   pyJsonLoadsOctets,
-} from "@elpis/common";
+} from "@elpis/common/legacy";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import type { DefinitionRoute } from "../src/routes";
-import { appTest } from "./aides";
-import { analyserRequete, corpsJson, entrees, py, valider, validerPy } from "@elpis/http";
-import type { Champs, SchemaPy } from "@elpis/http";
+import type { DefinitionRoute } from "../../src/routes";
+import { appTest } from "../aides";
+import { analyserRequete } from "@elpis/http";
+import { corpsJson, entrees, py, valider, validerPy } from "@elpis/http/legacy";
+import type { Champs, SchemaPy } from "@elpis/http/legacy";
 
 interface Spec {
   t: string;
@@ -83,7 +84,7 @@ interface Vecteurs {
 
 // Relu par `pyJsonLoadsOctets` : les objets à clés entières gardent leur ordre d'écriture (celui des erreurs 422).
 const vecteurs = pyJsonLoadsOctets(
-  readFileSync(new URL("./vecteurs/http_pydantic.json", import.meta.url)),
+  readFileSync(new URL("../vecteurs/http_pydantic.json", import.meta.url)),
 ) as Vecteurs;
 
 /** Marqueurs de l'enregistrement (`nonFinite`, `$octets`) vers valeurs JS, en place pour garder l'ordre des clés. */

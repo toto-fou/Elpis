@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/llm/acces-moteurs.test.ts — accès aux moteurs : vecteurs Python (clés, normalisation, résolution, filtre, vue d'administration) et politiques en base, SQLite et PostgreSQL. */
+/** apps/core/test/llm/acces-moteurs.test.ts — accès aux moteurs : enregistrements (clés, normalisation, résolution, filtre, vue d'administration) et politiques en base, SQLite et PostgreSQL. */
 import "./environnement-fournisseurs";
 
-import { mkdtempSync, rmSync, statSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { ErreurPython } from "@elpis/common";
 import { initialiserBase } from "@elpis/db";
 import type { Base, Executeur } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
@@ -45,29 +44,26 @@ import {
 } from "../../src/llm/acces-moteurs";
 import type { Politique } from "../../src/llm/acces-moteurs";
 import { createConnector, listSharedConnectors, listUserConnectors } from "../../src/llm/connecteurs";
-import { lireVecteurs } from "../vecteurs-moteur";
 
 type Dict = Record<string, unknown>;
-type Issue = { valeur: unknown } | { erreur: string; message?: string };
+type Issue = { valeur: unknown } | { erreur: string; message: string };
 
-const V = lireVecteurs<{
+const V = JSON.parse(readFileSync(new URL("../vecteurs/llm-acces.json", import.meta.url), "utf-8")) as {
   cles: ({ key: unknown } & Issue)[];
-  connector_key: ({ id: unknown } & Issue)[];
+  connector_key: { id: number; valeur: string }[];
   normalisations: ({ keys: unknown } & Issue)[];
   decodages: ({ engine_keys: unknown; can_manage_models: unknown } & Issue)[];
   resolutions: { user: Dict | null; groups: (Dict | null)[]; is_admin: boolean; acces: Dict }[];
   json_keys: { keys: string[]; ordre: string[] | null; valeur: unknown }[];
   filtres: { ctx: Dict | null; is_admin: boolean | null; ids?: unknown[]; erreur?: string }[];
   comptes: Dict[];
-}>("llm-acces");
+};
 
 async function issue(f: () => unknown): Promise<Issue> {
   try {
     return { valeur: await f() };
   } catch (e) {
-    if (e instanceof ValeurInvalide) return { erreur: "ValueError", message: e.message };
-    if (e instanceof ErreurPython)
-      return e.type === "ValueError" ? { erreur: e.type, message: e.message } : { erreur: e.type };
+    if (e instanceof ValeurInvalide) return { erreur: "ValeurInvalide", message: e.message };
     throw e;
   }
 }
@@ -90,10 +86,10 @@ afterAll(() => {
   rmSync(dossier, { recursive: true, force: true });
 });
 
-describe("vecteurs Python", () => {
+describe("enregistrements", () => {
   it("parse_key : chiffres ASCII seulement, forme canonique", async () => {
-    // Retired: a key with a digit run beyond 2^53 (it read as a float or raised on 4300 digits).
-    for (const { key, ...attendu } of V.cles.filter((r) => !/\d{16}/.test(String(r.key))))
+    // A digit run beyond 2^53 is no key.
+    for (const { key, ...attendu } of V.cles)
       expect(await issue(() => parseKey(key)), JSON.stringify(key).slice(0, 40)).toEqual(attendu);
     expect(parseKey("conn:012")).toEqual(["conn", 12]);
     expect(parseKey("3")).toBeNull();
@@ -101,19 +97,11 @@ describe("vecteurs Python", () => {
   });
 
   it("connector_key", () => {
-    // Retired rows: identifiers that are text, booleans, fractional or negative numbers, and the errors Python raised for them (the key is built from a number).
-    for (const c of V.connector_key.filter(
-      (r): r is typeof r & { valeur: string } =>
-        typeof r.id === "number" && Number.isInteger(r.id) && r.id >= 0,
-    ))
-      expect(connectorKey(Number(c.id)), JSON.stringify(c.id)).toBe(c.valeur);
+    for (const c of V.connector_key) expect(connectorKey(c.id), JSON.stringify(c.id)).toBe(c.valeur);
   });
 
   it("normalize_engine_keys sans contrôle d'existence : dédoublonnage, « conn:012 » → « conn:12 », refus groupés", async () => {
-    // Retired: lists holding values that Python spelled in its own way in the error ("None", "True", "['a']").
-    for (const c of V.normalisations.filter(
-      (r) => !("message" in r && /None|True|False|\['|\{'/.test(String(r.message))),
-    )) {
+    for (const c of V.normalisations) {
       const { keys, ...attendu } = c;
       expect(
         await issue(() => normalizeEngineKeys(null, keys, { checkExists: false })),

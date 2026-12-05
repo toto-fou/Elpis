@@ -2,9 +2,10 @@
 /** apps/core/test/llm/providers/characterization-anthropic-events.test.ts — reading of Anthropic stream events: recorded streams with one field altered at a time. */
 import "../environnement-fournisseurs";
 
+import { readFileSync } from "node:fs";
+
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { lireVecteurs, nativeJsonSpelling } from "../../vecteurs-moteur";
 import { FauxServeur } from "../faux-serveur";
 import { moteurFrais, urlLlama } from "../moteur-frais";
 import type { Moteur } from "../moteur-frais";
@@ -28,8 +29,10 @@ interface Case {
   expect: Expectation;
 }
 
-const RECORDED = lireVecteurs<{ anthropic_flux: { nom: string; lignes: string[] }[] }>(
-  "moteur-fournisseurs",
+const RECORDED = (
+  JSON.parse(readFileSync(new URL("../../vecteurs/moteur-fournisseurs.json", import.meta.url), "utf-8")) as {
+    anthropic_flux: { nom: string; lignes: string[] }[];
+  }
 ).anthropic_flux;
 
 function recorded(name: string): readonly string[] {
@@ -905,7 +908,7 @@ const ERRORS: Case[] = [
     expect: providerFailure(
       status,
       `Anthropic stream error (${type}): Some message`,
-      `{"type": "error", "error": {"type": "${type}", "message": "Some message"}}`,
+      `{"type":"error","error":{"type":"${type}","message":"Some message"}}`,
     ),
   })),
   {
@@ -918,7 +921,7 @@ const ERRORS: Case[] = [
     expect: providerFailure(
       500,
       "Anthropic stream error (api_error): Internal server error",
-      '{"type": "error", "error": {"type": "api_error", "message": "Internal server error"}, "request_id": "req_011"}',
+      '{"type":"error","error":{"type":"api_error","message":"Internal server error"},"request_id":"req_011"}',
     ),
   },
   {
@@ -930,7 +933,7 @@ const ERRORS: Case[] = [
     expect: providerFailure(
       400,
       "Anthropic stream error (invalid_request_error): prompt is too long: 210000 tokens > 200000 maximum",
-      '{"type": "error", "error": {"type": "invalid_request_error", "message": "prompt is too long: 210000 tokens > 200000 maximum"}}',
+      '{"type":"error","error":{"type":"invalid_request_error","message":"prompt is too long: 210000 tokens > 200000 maximum"}}',
     ),
   },
   {
@@ -940,7 +943,7 @@ const ERRORS: Case[] = [
     expect: providerFailure(
       500,
       "Anthropic stream error (api_error): échec",
-      '{"type": "error", "error": {"type": "api_error", "message": "échec"}}',
+      '{"type":"error","error":{"type":"api_error","message":"échec"}}',
     ),
   },
   {
@@ -950,26 +953,26 @@ const ERRORS: Case[] = [
     expect: providerFailure(
       500,
       "Anthropic stream error (500): texte brut",
-      '{"type": "error", "error": "texte brut"}',
+      '{"type":"error","error":"texte brut"}',
     ),
   },
   {
     name: "error absent",
     base: "text",
     alter: insert(4, 'data: {"type": "error"}'),
-    expect: providerFailure(500, "Anthropic stream error (500): {}", '{"type": "error"}'),
+    expect: providerFailure(500, "Anthropic stream error (500): {}", '{"type":"error"}'),
   },
   {
     name: "error null",
     base: "text",
     alter: streamError("null"),
-    expect: providerFailure(500, "Anthropic stream error (500): {}", '{"type": "error", "error": null}'),
+    expect: providerFailure(500, "Anthropic stream error (500): {}", '{"type":"error","error":null}'),
   },
   {
     name: "error empty",
     base: "text",
     alter: streamError("{}"),
-    expect: providerFailure(500, "Anthropic stream error (500): {}", '{"type": "error", "error": {}}'),
+    expect: providerFailure(500, "Anthropic stream error (500): {}", '{"type":"error","error":{}}'),
   },
   {
     name: "error without type",
@@ -978,7 +981,7 @@ const ERRORS: Case[] = [
     expect: providerFailure(
       500,
       "Anthropic stream error (500): m",
-      '{"type": "error", "error": {"message": "m"}}',
+      '{"type":"error","error":{"message":"m"}}',
     ),
   },
   {
@@ -988,7 +991,7 @@ const ERRORS: Case[] = [
     expect: providerFailure(
       500,
       'Anthropic stream error (api_error): {"type":"api_error"}',
-      '{"type": "error", "error": {"type": "api_error"}}',
+      '{"type":"error","error":{"type":"api_error"}}',
     ),
   },
   {
@@ -998,7 +1001,7 @@ const ERRORS: Case[] = [
     expect: providerFailure(
       500,
       'Anthropic stream error (api_error): {"type":"api_error","message":""}',
-      '{"type": "error", "error": {"type": "api_error", "message": ""}}',
+      '{"type":"error","error":{"type":"api_error","message":""}}',
     ),
   },
   {
@@ -1008,7 +1011,7 @@ const ERRORS: Case[] = [
     expect: providerFailure(
       500,
       "Anthropic stream error (500): m",
-      '{"type": "error", "error": {"type": "", "message": "m"}}',
+      '{"type":"error","error":{"type":"","message":"m"}}',
     ),
   },
   {
@@ -1018,7 +1021,7 @@ const ERRORS: Case[] = [
     expect: providerFailure(
       500,
       "Anthropic stream error (500): m",
-      '{"type": "error", "error": {"type": 5, "message": "m"}}',
+      '{"type":"error","error":{"type":5,"message":"m"}}',
     ),
   },
   {
@@ -1028,24 +1031,20 @@ const ERRORS: Case[] = [
     expect: providerFailure(
       500,
       'Anthropic stream error (api_error): {"type":"api_error","message":5}',
-      '{"type": "error", "error": {"type": "api_error", "message": 5}}',
+      '{"type":"error","error":{"type":"api_error","message":5}}',
     ),
   },
   {
     name: "error a number",
     base: "text",
     alter: streamError("5"),
-    expect: providerFailure(500, "Anthropic stream error (500): 5", '{"type": "error", "error": 5}'),
+    expect: providerFailure(500, "Anthropic stream error (500): 5", '{"type":"error","error":5}'),
   },
   {
     name: "error an array",
     base: "text",
     alter: streamError('[1, "a"]'),
-    expect: providerFailure(
-      500,
-      'Anthropic stream error (500): [1,"a"]',
-      '{"type": "error", "error": [1, "a"]}',
-    ),
+    expect: providerFailure(500, 'Anthropic stream error (500): [1,"a"]', '{"type":"error","error":[1,"a"]}'),
   },
 ];
 
@@ -1102,7 +1101,7 @@ function check(c: Case): () => Promise<void> {
     const got = await replay(c.alter(BASES[c.base]));
     if ("error" in c.expect) {
       expect(got.result).toBeUndefined();
-      expect(nativeJsonSpelling(got.error)).toEqual(nativeJsonSpelling(c.expect.error));
+      expect(got.error).toEqual(c.expect.error);
     } else {
       expect(got.error).toBeUndefined();
       expect(got.result).toEqual({ ...base.result, ...c.expect.result });

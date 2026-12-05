@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/llm/raisonnement-infill.test.ts — tokens de réflexion (vecteurs Python, compte exact simulé) et complétion FIM `/infill` avec signal au disjoncteur. */
+/** apps/core/test/llm/raisonnement-infill.test.ts — tokens de réflexion (enregistrements, compte exact simulé) et complétion FIM `/infill` avec signal au disjoncteur. */
 import "./environnement-fournisseurs";
+
+import { readFileSync } from "node:fs";
 
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { readReportedUsage } from "../../src/llm/usage";
-import { lireVecteurs } from "../vecteurs-moteur";
 import { FauxServeur, portFerme } from "./faux-serveur";
 import { moteurFrais, urlLlama } from "./moteur-frais";
 import type { Moteur } from "./moteur-frais";
@@ -29,7 +30,9 @@ interface VecteursRaisonnement {
   }[];
 }
 
-const V = lireVecteurs<VecteursRaisonnement>("moteur-raisonnement");
+const V = JSON.parse(
+  readFileSync(new URL("../vecteurs/moteur-raisonnement.json", import.meta.url), "utf-8"),
+) as VecteursRaisonnement;
 let m: Moteur;
 let s: FauxServeur;
 
@@ -49,13 +52,13 @@ afterEach(() => {
   s.requetes.length = 0;
 });
 
-describe("tokens de réflexion (vecteurs Python)", () => {
+describe("tokens de réflexion (enregistrements)", () => {
   it("entier positif, usage déclaré (niché puis plat), estimation au ratio mesuré", () => {
-    // Retired: a count written with a fractional part (the recorded value is its integer part).
-    for (const c of V.natifs.filter((c) => !/\d\.\d/u.test(JSON.stringify(c.usage))))
+    // A count written with a fractional part is no count: null.
+    for (const c of V.natifs)
       expect(readReportedUsage(c.usage).reasoning, JSON.stringify(c.usage)).toBe(c.tokens);
-    // Retired: estimates of astral text, recorded in code points (UTF-16 units now).
-    for (const c of V.estimations.filter((c) => !/[\u{10000}-\u{10ffff}]/u.test(c.texte ?? ""))) {
+    // Astral text counts in UTF-16 units.
+    for (const c of V.estimations) {
       m.tokens.measuredRatio.clear();
       if (c.ratio !== null) m.tokens.measuredRatio.set("m", c.ratio);
       expect(m.raisonnement.estimateThinkingTokens(c.texte, c.modele), JSON.stringify(c)).toBe(c.tokens);
@@ -65,7 +68,7 @@ describe("tokens de réflexion (vecteurs Python)", () => {
   it("mesure d'un tour : déclaré, sinon /tokenize (cible llama.cpp), sinon estimé ; borné par la sortie", async () => {
     const exact = vi.mocked(m.tokens.countTokensExact);
     m.tokens.measuredRatio.clear();
-    for (const c of V.mesures.filter((c) => !/[\u{10000}-\u{10ffff}]/u.test(c.texte ?? ""))) {
+    for (const c of V.mesures) {
       exact.mockImplementation(() =>
         c.compte === "panne" ? Promise.reject(new Error("panne")) : Promise.resolve(c.compte),
       );

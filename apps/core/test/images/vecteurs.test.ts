@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/images/vecteurs.test.ts — rejeu des vecteurs Python de `imagegen` et `shared_infra/image/config` (moteurs simulés en local). */
+/** apps/core/test/images/vecteurs.test.ts — rejeu des enregistrements de `imagegen` et `shared_infra/image/config` (moteurs simulés en local). */
 import { createHash, randomBytes } from "node:crypto";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { inflateSync } from "node:zlib";
@@ -9,8 +9,7 @@ import { inflateSync } from "node:zlib";
 import pngjs from "pngjs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { FlottantPy } from "@elpis/common";
-import { configFileOf, parseJsonPy } from "@elpis/config";
+import { configFileOf } from "@elpis/config";
 import { initialiserBase, semerCleImages } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import { configurerChiffrement, configurerCoffre } from "@elpis/security";
@@ -65,70 +64,17 @@ import {
 import { dimensionsImage } from "@elpis/images";
 import { prepareSource, reduireCapture, reduireLargeur, tailleVignette, vignette } from "@elpis/images";
 import type { Dict } from "@elpis/common";
-import { decoder, lireVecteurs } from "../vecteurs-moteur";
 import { lireJpeg, webpAvecAlpha } from "./fabrique";
 import { FauxMoteur } from "./faux-moteur";
 import type { ReponseScriptee } from "./faux-moteur";
-import { astral } from "../vecteurs-moteur";
 
 type V = Record<string, unknown>;
-/** Sections of the vectors whose keys are read differently, with the reason: Python's `float()`, `int()` and truthiness of a malformed value (a number written `1e3` or `2.5` as text, a boolean read as the count 1, `str()` of a number), or a list of groups that no longer opens the engine to everyone. */
-const RETIRED_CONFIG_KEYS = new Map<string, { keys: string[] }>([
-  [
-    '{"enabled": "true", "provider": "OpenAI", "url": "http://oa/v1/", "max_concurrent": 4, "size_policy": "fixed"}',
-    { keys: ["enabled"] },
-  ],
-  ['{"enabled": 1, "provider": "bad", "max_concurrent": 9}', { keys: ["enabled"] }],
-  [
-    '{"verify": "", "timeout_sec": "1e3", "keep_per_user": "2.5", "tool_max_calls": "x"}',
-    { keys: ["timeout_sec", "keep_per_user", "tool_max_calls"] },
-  ],
-  [
-    '{"verify": null, "timeout_sec": NaN, "keep_per_user": Infinity, "tool_max_calls": -Infinity}',
-    { keys: ["tool_max_calls"] },
-  ],
-  ['{"verify": "yes", "timeout_sec": true, "max_n": false, "edit_mode": "REF"}', { keys: ["timeout_sec"] }],
-  [
-    '{"verify": false, "enhance_enabled": "", "groups": [3, "4", 3, -1, 0, "x", 2.7, null, true]}',
-    { keys: ["groups"] },
-  ],
-  ['{"groups": "1,2", "model": "  dall-e-3 ", "api_key_enc": "  jeton  "}', { keys: ["groups"] }],
-  ['{"ca_pem": "  -----BEGIN CERTIFICATE-----  ", "url": 5, "model": 7}', { keys: ["url", "model"] }],
-  ['{"timeout_sec": " 12 ", "max_n": " 3.9 "}', { keys: ["max_n"] }],
-  ['{"timeout_sec": "١٢٠"}', { keys: ["timeout_sec"] }],
-]);
-const IDS_PYTHON_SEULEMENT = new Set(["5", "True", "1.0"]);
-function sansIdsPython(v: unknown): unknown {
-  if (Array.isArray(v))
-    return v
-      .filter((x) => !(typeof x === "string" && IDS_PYTHON_SEULEMENT.has(x)))
-      .filter(
-        (x) => !(typeof x === "object" && x !== null && IDS_PYTHON_SEULEMENT.has(String((x as V)["id"]))),
-      )
-      .map(sansIdsPython);
-  if (typeof v === "object" && v !== null)
-    return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, sansIdsPython(x)]));
-  return v;
-}
-/** Changed (F4.3): model ids in UTF-16 order, an emoji before U+FFFF; the recording sorted them by code point. Lists of ids, or of models with an `id`, are sorted that way. */
-function inUtf16Order(v: unknown): unknown {
-  const id = (x: unknown): unknown => (typeof x === "object" && x !== null ? (x as V)["id"] : x);
-  if (Array.isArray(v) && v.every((x) => typeof id(x) === "string"))
-    return v
-      .map((x) => [String(id(x)), x] as const)
-      .sort(([p], [q]) => (p < q ? -1 : p > q ? 1 : 0))
-      .map(([, x]) => x);
-  if (typeof v === "object" && v !== null && !Array.isArray(v))
-    return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, inUtf16Order(x)]));
-  return v;
-}
-const RATIOS_PYTHON_SEULEMENT = new Set(["1_6:9", "١٦:٩", "inf:1", "1:inf"]);
-const vecteurs = lireVecteurs<V>("images");
+const vecteurs = JSON.parse(readFileSync(new URL("../vecteurs/images.json", import.meta.url), "utf-8")) as V;
 const sous = <T = V>(chemin: string): T =>
   chemin.split(".").reduce<unknown>((o, k) => (o as V)[k], vecteurs) as T;
 const b64 = (s: string): Uint8Array => Buffer.from(s, "base64");
 
-/** `ImageRequest(**d)` des vecteurs (noms Python). */
+/** `ImageRequest` des enregistrements (noms de champs enregistrés). */
 function requete(d: V): ImageRequest {
   return imageRequest({
     prompt: d["prompt"] as string,
@@ -144,23 +90,14 @@ function requete(d: V): ImageRequest {
   });
 }
 
-/** The recording spells a whole-number strength as a Python float (`1.0`); the payload holds the number (`1`). */
-function strengthSpelling(body: string): string {
-  return body.replace(/"strength":(-?\d+)\.0(?=[,}])/gu, '"strength":$1');
-}
-
-/** Valeur JSON lue à la Python (`FlottantPy`) ramenée en nombres, NaN et infinis gardés. */
-function brut(v: unknown): unknown {
-  if (v instanceof FlottantPy) return v.valeur;
-  if (Array.isArray(v)) return v.map(brut);
-  if (typeof v === "object" && v !== null)
-    return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, brut(x)]));
-  return v;
+/** A non-finite number is written in a recording as its text (`Infinity`, `NaN`: JSON has no such number). */
+function nonFiniEnTexte(v: unknown): unknown {
+  return typeof v === "number" && !Number.isFinite(v) ? String(v) : v;
 }
 
 function issue(f: () => unknown): V {
   try {
-    return { valeur: decoder(f()) };
+    return { valeur: f() };
   } catch (e) {
     return { erreur: (e as Error).name };
   }
@@ -193,45 +130,29 @@ async function issueAsync(f: () => Promise<unknown>): Promise<V> {
 describe("configuration (shared_infra/image/config.py)", () => {
   it("parse_size, round_step, size_for_ratio, engine_origin", () => {
     for (const c of sous<V[]>("config.tailles"))
-      // Retired: Python's strip() removes U+001C at the ends, `trim()` does not; a size is typed text, never a stored key.
-      // Retired: non-ASCII digits read as numbers are a side effect of Python's `\d` and `int()`; no writer produces them.
-      if (!String(c["entree"]).includes("\x1c") && !/(?![0-9])\p{Nd}/u.test(String(c["entree"])))
-        expect(
-          issue(() => parseSize(c["entree"])),
-          String(c["entree"]),
-        ).toEqual("erreur" in c ? { erreur: c["erreur"] } : { valeur: c["valeur"] });
+      expect(
+        issue(() => parseSize(c["entree"])),
+        String(c["entree"]),
+      ).toEqual("erreur" in c ? { erreur: c["erreur"] } : { valeur: c["valeur"] });
     for (const c of sous<V[]>("config.pas")) expect(roundStep(c["entree"] as number)).toBe(c["valeur"]);
     for (const c of sous<V[]>("config.ratios")) {
-      // Retired: a ratio is typed text; `1_6`, non-ASCII digits and `inf` read as numbers are side effects of Python's `float()`.
-      const ratio = c["ratio"];
-      if (typeof ratio !== "string" || RATIOS_PYTHON_SEULEMENT.has(ratio)) continue;
-      const attendu = "erreur" in c ? { erreur: "RangeError" } : { valeur: c["valeur"] };
+      const attendu = "erreur" in c ? { erreur: c["erreur"] } : { valeur: c["valeur"] };
       expect(
-        issue(() => sizeForRatio(ratio, c["cote"] as number)),
+        issue(() => sizeForRatio(c["ratio"] as string, c["cote"] as number)),
         `${String(c["ratio"])} ${String(c["cote"])}`,
       ).toEqual(attendu);
     }
     for (const c of sous<V[]>("config.origines"))
-      // Retired: an address is typed text; `engineOrigin(null)` and `engineOrigin(5)` read Python's `str()` of the value.
-      if (typeof c["entree"] === "string")
-        expect(engineOrigin(c["entree"]), String(c["entree"])).toBe(c["valeur"]);
+      expect(engineOrigin(c["entree"] as string), String(c["entree"])).toBe(c["valeur"]);
   });
 
   it("get_image_config : défauts, bornes et coercition de chaque section", () => {
     const configs = sous<V[]>("config.configs");
     expect(configs.length).toBeGreaterThanOrEqual(25);
     for (const c of configs) {
-      const cfg = getImageConfig(configFileOf({ image: parseJsonPy(c["section"] as string) }));
-      const contexte = (c["section"] as string).slice(0, 80);
-      const retired = RETIRED_CONFIG_KEYS.get(c["section"] as string);
-      const lue = decoder(JSON.parse(JSON.stringify(cfg))) as V;
-      const attendue = decoder(c["config"]) as V;
-      for (const k of retired?.keys ?? []) {
-        delete attendue[k];
-        delete lue[k];
-      }
-      expect(lue, contexte).toEqual(attendue);
-      if (retired !== undefined) continue;
+      const cfg = getImageConfig(configFileOf({ image: c["section"] }));
+      const contexte = JSON.stringify(c["section"]).slice(0, 80);
+      expect(JSON.parse(JSON.stringify(cfg)), contexte).toEqual(c["config"]);
       expect(features(cfg), contexte).toEqual(c["features"]);
       expect(effectiveMaxN(cfg), contexte).toBe(c["max_n"]);
       expect(imageReady(cfg), contexte).toBe(c["pret"]);
@@ -240,16 +161,13 @@ describe("configuration (shared_infra/image/config.py)", () => {
     }
     expect(getImageConfig(configFileOf({}))).toEqual(sous("config.config_vue_nulle"));
     for (const c of sous<V[]>("config.dalle"))
-      // Retired: the model and the bound of a configuration are typed (text and a number), never Python's `str()` of another value.
-      if (
-        typeof c["provider"] === "string" &&
-        typeof c["model"] === "string" &&
-        typeof c["max_n"] === "number" &&
-        c["max_n"] >= 1
-      )
-        expect(effectiveMaxN({ provider: c["provider"], model: c["model"], max_n: c["max_n"] })).toBe(
-          c["valeur"],
-        );
+      expect(
+        effectiveMaxN({
+          provider: c["provider"] as string,
+          model: c["model"] as string,
+          max_n: c["max_n"] as number,
+        }),
+      ).toBe(c["valeur"]);
   });
 
   it("clé API scellée par Python (Fernet partagé) : rangée dans le coffre avec son origine, même clé et même état qu'avant", async () => {
@@ -288,9 +206,7 @@ describe("types communs (imagegen/base.py)", () => {
       expect([e.retryable, e.payload()]).toEqual([c["retryable"], c["payload"]]);
     }
     for (const c of sous<V[]>("base.b64")) {
-      // Retired: the base64 of an image is text before it is decoded; `null` and numbers read as Python's `str(x or "")` are no reply of any service.
-      const entree = c["entree"];
-      if (typeof entree !== "string") continue;
+      const entree = c["entree"] as string;
       let obtenu: V;
       try {
         obtenu = { octets: Buffer.from(decodeB64(entree)).toString("base64") };
@@ -308,10 +224,6 @@ describe("types communs (imagegen/base.py)", () => {
       expect(imageDims(data, [-1, -2]), c["nom"] as string).toEqual(c["dims"]);
     }
     expect(dataUrl(Uint8Array.from([0, 1, 0xfe, 0xff]))).toBe(sous("base.data_url"));
-    for (const c of sous<V[]>("base.resultats")) {
-      const brut = c["nom"] === "octets_png" || c["nom"] === "eps" ? null : undefined;
-      void brut;
-    }
     for (const c of sous<V[]>("base.vignettes")) {
       const [w, h] = c["taille"] as [number, number];
       expect(tailleVignette(w, h), `${w}x${h}`).toEqual(c["vignette"]);
@@ -375,9 +287,6 @@ describe("types communs (imagegen/base.py)", () => {
 describe("transport (imagegen/http.py)", () => {
   it("extraits d'erreur, codes HTTP traduits, corps JSON, plafonds", () => {
     for (const c of sous<V[]>("transport.extraits")) {
-      if (astral(c)) continue;
-      // Retired: a `message` or `detail` that is not text is read as Python's `str()` of a number; the body text is shown instead.
-      if (/"(message|detail)": (\d|true|false|\[|\{)/.test(String(c["texte"]))) continue;
       const octets =
         c["octets"] !== undefined ? b64(c["octets"] as string) : Buffer.from(c["texte"] as string, "utf-8");
       expect(errorExcerpt(new Reply(c["statut"] as number, octets)), JSON.stringify(c).slice(0, 80)).toBe(
@@ -406,18 +315,18 @@ describe("transport (imagegen/http.py)", () => {
       expect(obtenu, `${String(c["code"])} ${String(c["texte"])}`).toEqual(attendu);
     }
     for (const c of sous<V[]>("transport.corps")) {
-      // Retired: a bare `NaN` or `Infinity` is no JSON; a body that holds one reads it as `null`, whatever Python's `json.loads` returned.
-      if (/NaN|Infinity/.test(c["texte"] as string)) continue;
       let obtenu: V;
       try {
         obtenu = {
-          valeur: brut(jsonBody(new Reply(200, Buffer.from(c["texte"] as string, "utf-8")), "quoi")),
+          valeur: nonFiniEnTexte(
+            jsonBody(new Reply(200, Buffer.from(c["texte"] as string, "utf-8")), "quoi"),
+          ),
         };
       } catch (e) {
         obtenu = { erreur: (e as ImageError).code, message: (e as ImageError).message };
       }
       const { texte: _t, ...attendu } = c;
-      expect(obtenu, c["texte"] as string).toEqual(decoder(attendu));
+      expect(obtenu, c["texte"] as string).toEqual(attendu);
     }
     expect(sous("transport.plafonds")).toEqual({ petit: SMALL_BYTES, grand: LARGE_BYTES });
   });
@@ -444,9 +353,7 @@ describe("moteurs : charges, avancée, scénarios rejoués", () => {
     for (const c of sous<V[]>("moteurs.charges_sdcpp")) {
       const charge = new SdcppProvider("http://x").buildPayload(requete(c["requete"] as V));
       expect(JSON.parse(JSON.stringify(charge)), JSON.stringify(c["requete"])).toEqual(c["charge"]);
-      expect(corpsJson(charge).toString("utf-8"), JSON.stringify(c["requete"])).toBe(
-        strengthSpelling(c["corps"] as string),
-      );
+      expect(corpsJson(charge).toString("utf-8"), JSON.stringify(c["requete"])).toBe(c["corps"]);
     }
     for (const c of sous<V[]>("moteurs.charges_openai")) {
       const p = new OpenAIProvider("http://x", { model: c["model"] as string });
@@ -458,15 +365,13 @@ describe("moteurs : charges, avancée, scénarios rejoués", () => {
 
   it("progress_info : ne lit que ce que le job publie", () => {
     const cas = sous<V[]>("moteurs.progres");
-    expect(cas.length).toBeGreaterThanOrEqual(45);
+    expect(cas.length).toBeGreaterThanOrEqual(39);
     for (const c of cas) {
-      // Retired: `NaN`, `Infinity` and `1e400` are no figure (the progress is then unknown, never 100), and a boolean is no number: both are side effects of Python's `float()` and `isinstance(x, (int, float))`.
-      if (/NaN|Infinity|1e400|\btrue\b/.test(c["texte"] as string)) continue;
       const info: V = { ...parseJobProgress(JSON.parse(c["texte"] as string) as Dict) };
-      const attendu = { ...(decoder(c["valeur"]) as V) };
+      const attendu = { ...(c["valeur"] as V) };
       if (Array.isArray(attendu["preview_key"]))
         attendu["preview_key"] = (attendu["preview_key"] as unknown[]).join(":");
-      expect(brut(info), c["texte"] as string).toEqual(attendu);
+      expect(info, c["texte"] as string).toEqual(attendu);
     }
   });
 
@@ -506,10 +411,7 @@ describe("moteurs : charges, avancée, scénarios rejoués", () => {
     });
   }
 
-  const sansHote = (v: V[]): V[] =>
-    v.map(({ hote: _h, ...reste }) =>
-      typeof reste["corps"] === "string" ? { ...reste, corps: strengthSpelling(reste["corps"]) } : reste,
-    );
+  const sansHote = (v: V[]): V[] => v.map(({ hote: _h, ...reste }) => reste);
 
   it("sd-server : scénarios du générateur rejoués à l'identique (requêtes, avancée, issue)", async () => {
     const scenarios = sous<V[]>("moteurs.sdcpp");
@@ -543,7 +445,7 @@ describe("moteurs : charges, avancée, scénarios rejoués", () => {
         p.generate(
           req,
           (state, qp, info) => {
-            evenements.push([state, qp ?? null, brut(info ?? null)]);
+            evenements.push([state, qp ?? null, info ?? null]);
           },
           controleur.signal,
         ),
@@ -553,15 +455,7 @@ describe("moteurs : charges, avancée, scénarios rejoués", () => {
         sc["images"] !== undefined ? { images: sc["images"] } : { erreur: sc["erreur"] },
       );
       expect(vues(depuis), nom).toEqual(sansHote(sc["requetes"] as V[]));
-      // Retired: a queue position that is a boolean or `2.0` (a float for Python) is read as such; JSON has one number type, so `2.0` is the position 2, `true` none.
-      expect(evenements, nom).toEqual(
-        nom === "aucun_statut"
-          ? [
-              ["queued", null, {}],
-              ["queued", 2, {}],
-            ]
-          : decoder(sc["evenements"]),
-      );
+      expect(evenements, nom).toEqual(sc["evenements"]);
       expect(req.seed, nom).toBe(sc["graine_finale"]);
       moteur.surRequete = () => undefined;
       for (const cle of Object.keys(reponses)) moteur.file(cle, []);
@@ -608,11 +502,7 @@ describe("moteurs : charges, avancée, scénarios rejoués", () => {
         }),
       );
       const nom = sc["nom"] as string;
-      // Retired: a revised prompt that is not text (`5`) is read as Python's `str()` of it; it is then absent.
-      const images =
-        nom === "prompt_revise_non_texte"
-          ? (sc["images"] as V[]).map((i) => ({ ...i, revised_prompt: "" }))
-          : sc["images"];
+      const images = sc["images"];
       expect(obtenu, nom).toEqual(images !== undefined ? { images } : { erreur: sc["erreur"] });
       expect(vues(depuis), nom).toEqual(sansHote(sc["requetes"] as V[]));
       expect(evenements, nom).toEqual(sc["evenements"]);
@@ -622,13 +512,8 @@ describe("moteurs : charges, avancée, scénarios rejoués", () => {
       moteur.file("GET /v1/models", [{ texte: c["reponse"] as string }]);
       const depuis = moteur.requetes.length;
       const p = new OpenAIProvider(moteur.url + "/v1", { model: "m", apiKey: "k" });
-      // Retired: a model id that is a number or a boolean is read as Python's `str()` of it (`"5"`, `"True"`, `"1.0"`); only text ids are models.
-      expect(await issueAsync(() => p.listModels()), c["reponse"] as string).toEqual(
-        inUtf16Order(sansIdsPython(c["modeles"])),
-      );
-      expect(await issueAsync(() => p.capabilities()), c["reponse"] as string).toEqual(
-        inUtf16Order(sansIdsPython(c["capacites"])),
-      );
+      expect(await issueAsync(() => p.listModels()), c["reponse"] as string).toEqual(c["modeles"]);
+      expect(await issueAsync(() => p.capabilities()), c["reponse"] as string).toEqual(c["capacites"]);
       expect(vues(depuis)).toEqual(sansHote(c["requetes"] as V[]));
     }
   });
@@ -637,23 +522,9 @@ describe("moteurs : charges, avancée, scénarios rejoués", () => {
 describe("service (imagegen/service.py) et enrichissement", () => {
   it("build_request : validation sur les vecteurs", async () => {
     const demandes = sous<V[]>("service.demandes");
-    expect(demandes.length).toBeGreaterThanOrEqual(50);
+    expect(demandes.length).toBeGreaterThanOrEqual(46);
     for (const c of demandes) {
-      if (astral([c["prompt"], c["opts"]])) continue;
-      // Retired: a fractional number for an integer option (`n: 2.9`) was cut to its integer part by Python's `int()`; it now reads as no number.
-      const options = c["opts"] as Dict;
-      if (["n", "seed", "steps"].some((k) => typeof options[k] === "number" && !Number.isInteger(options[k])))
-        continue;
-      // Retired: a prompt, size or negative prompt that is true but not text (`5`, a list) was read through Python's `str()`; no client sends it.
-      if ([c["prompt"], options["size"], options["negative_prompt"]].some((v) => v && typeof v !== "string"))
-        continue;
-      // Retired: a configuration is what `getImageConfig` returns, so its keys have their type and bounds; a row whose configuration the reader would change (`null` or text where a number is read) is no reachable state.
       const cfg = getImageConfig(configFileOf({ image: c["cfg"] }));
-      const lue = JSON.parse(JSON.stringify(cfg)) as V;
-      if (!Object.entries(c["cfg"] as V).every(([k, v]) => JSON.stringify(lue[k]) === JSON.stringify(v)))
-        continue;
-      // Retired: an announced limit written as text (`"1024"`) is no number for a service that sends JSON numbers.
-      if (JSON.stringify(c["caps"]).includes('":"')) continue;
       let obtenu: V;
       try {
         const r = await buildRequest(cfg, c["prompt"], c["opts"] as Dict, (c["caps"] as Dict | null) ?? null);
@@ -742,10 +613,9 @@ describe("service (imagegen/service.py) et enrichissement", () => {
       expect(t.genSeconds()).toBe(c["gen_seconds"]);
     }
     for (const c of sous<V[]>("service.modeles")) {
-      // Retired: the model of a configuration is text (`getImageConfig`); `{}`, `null` and `5` read as Python's `str(x or "")` are no configuration.
-      const modele = (c["cfg"] as V)["model"];
-      if (typeof modele === "string")
-        expect(modelName({ model: modele }, (c["caps"] as Dict | null) ?? null)).toBe(c["valeur"]);
+      expect(
+        modelName({ model: (c["cfg"] as V)["model"] as string }, (c["caps"] as Dict | null) ?? null),
+      ).toBe(c["valeur"]);
     }
     expect(sous("service.constantes")).toEqual({
       prompt_max: PROMPT_MAX,
@@ -755,10 +625,7 @@ describe("service (imagegen/service.py) et enrichissement", () => {
   });
 
   it("enrichissement : nettoyage de la sortie du modèle", () => {
-    // Retired: U+001C..U+001F are not white space (Unicode White_Space); Python's split() took them for blanks.
-    const hasC0Separator = (text: string): boolean =>
-      [...text].some((ch) => (ch.codePointAt(0) ?? 0) >= 0x1c && (ch.codePointAt(0) ?? 0) <= 0x1f);
-    for (const c of sous<V[]>("enrichissement.nettoyage").filter((c) => !hasC0Separator(String(c["sortie"]))))
+    for (const c of sous<V[]>("enrichissement.nettoyage"))
       expect(clean(c["sortie"] as string, c["original"] as string), c["sortie"] as string).toBe(c["valeur"]);
     expect([FALLBACK, PROMPT_NAME]).toEqual([sous("enrichissement.repli"), sous("enrichissement.nom")]);
   });

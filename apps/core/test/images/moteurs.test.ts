@@ -2,8 +2,6 @@
 /** apps/core/test/images/moteurs.test.ts — moteurs d'images contre de faux serveurs locaux : Stop, délais, TLS de la PKI interne, plafonds, pannes. */
 import { afterEach, describe, expect, it } from "vitest";
 
-import { chargerJsonPy, pyJsonLoads } from "@elpis/common";
-
 import { ImageError, imageRequest } from "../../src/images/base";
 import { avecClient, fetch } from "../../src/images/http";
 import { OpenAIProvider } from "../../src/images/openai";
@@ -198,43 +196,5 @@ describe("TLS : PKI interne", () => {
     await new Promise((ok) => setTimeout(ok, 50));
     const sockets = (m as unknown as { sockets: Set<unknown> }).sockets.size;
     expect(sockets).toBe(0);
-  });
-});
-
-describe("réponses JSON : analyse native, même rendu que `pyJsonLoads`", () => {
-  it("flottants entiers, entiers longs, -0, NaN, clés, erreurs ; un lot de 32 Mo sans bloquer la boucle", () => {
-    const issue = (f: () => unknown): unknown => {
-      try {
-        return { valeur: f() };
-      } catch (e) {
-        return { erreur: String(e) };
-      }
-    };
-    const textes = [
-      '{"a": 1, "b": 1.0, "c": -0, "d": -0.0, "e": 1e400, "f": 12345678901234567890, "g": 0.5, "h": [1E2, 2e-3, -1.5e+3]}',
-      '{"__proto__": {"x": 1}, "2": "deux", "1": "un", "a": "\\u00e9\\ud83d\\ude00\\ud800", "a": 3}',
-      "[NaN, Infinity, -Infinity, -0.0]",
-      "1" + "0".repeat(4301),
-      "-" + "9".repeat(4300),
-      "",
-      "[1,]",
-      '{"a" 1}',
-      "\ufeff{}",
-      "  [ ]  ",
-      "null",
-      '"\\x"',
-      "01",
-      '["\u0001"]',
-    ];
-    for (const t of textes)
-      expect(
-        issue(() => chargerJsonPy(t)),
-        t.slice(0, 40),
-      ).toStrictEqual(issue(() => pyJsonLoads(t)));
-    const lot = JSON.stringify({ data: [{ b64_json: "A".repeat(32 * 1024 * 1024) }] });
-    const t0 = performance.now();
-    const v = chargerJsonPy(lot) as { data: { b64_json: string }[] };
-    expect(v.data[0]?.b64_json.length).toBe(32 * 1024 * 1024);
-    expect(performance.now() - t0).toBeLessThan(2000);
   });
 });

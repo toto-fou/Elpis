@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/images/magasin.test.ts — magasin unique des images (store.py) et droits (access.py) : vecteurs Python, magasin rejoué, rétention, cloisonnement, entretien, clé sous verrou. */
+/** apps/core/test/images/magasin.test.ts — magasin unique des images (store.py) et droits (access.py) : enregistrements, magasin rejoué, rétention, cloisonnement, entretien, clé sous verrou. */
 import {
   existsSync,
   mkdirSync,
@@ -18,7 +18,6 @@ import { dirname, join, relative } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { createUser, parseStoredSettings } from "@elpis/auth";
-import { FlottantPy, pyJsonDumps, pyJsonLoads } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { cheminCopieConfigJson, config, configFileOf, surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
@@ -58,21 +57,21 @@ import {
   urlFor,
   validId,
 } from "../../src/images/magasin";
-import type { Galerie, ImageTrouvee } from "../../src/images/magasin";
+import type { ImageTrouvee } from "../../src/images/magasin";
 
-type Issue = { resultat?: string; erreur?: string; message?: string };
+type Issue = { resultat?: unknown; erreur?: string; message?: string };
 type Operation = [string, string | null, unknown[] | Dict];
 
-const V = pyJsonLoads(readFileSync(new URL("../vecteurs/images-magasin.json", import.meta.url), "utf-8")) as {
-  prefs_textes: string[];
-  sections: string[];
+const V = JSON.parse(readFileSync(new URL("../vecteurs/images-magasin.json", import.meta.url), "utf-8")) as {
+  prefs_textes: unknown[];
+  sections: Dict[];
   reglages: (Dict | null)[];
   id_cas: unknown[];
   ref_cas: Dict[];
-  prefs: Issue[][];
+  prefs: Dict[][];
   cases: [boolean, boolean][];
   ids: [boolean, string | null, string | null][];
-  refs: Issue[];
+  refs: Dict[];
   constantes: Dict;
   magasin: {
     comptes: [string, number][];
@@ -85,16 +84,6 @@ const V = pyJsonLoads(readFileSync(new URL("../vecteurs/images-magasin.json", im
   };
 };
 
-const RETIRED_PREFS = new Set([
-  '{"side": 1000000000000000000000000000000}',
-  '{"side": "1_024"}',
-  '{"side": "\\u0661\\u0660\\u0662\\u0664"}',
-  '{"side": true}',
-]);
-
-/** Rows of `ref_cas`: a fractional or text size (1), a seed of `5.0` (2) or beyond 2^53 (8). */
-const RETIRED_REFS = new Set([1, 2, 8]);
-
 const MOTEURS = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as const);
 
 const PNG = Buffer.from(
@@ -102,44 +91,24 @@ const PNG = Buffer.from(
   "base64",
 );
 
-/** `_appel` du générateur : JSON compact de Python, ou la classe levée. */
-function appel(f: () => unknown): Issue {
-  try {
-    return { resultat: pyJsonDumps(f(), { ensureAscii: false }) };
-  } catch (e) {
-    return { erreur: (e as { type?: string }).type ?? (e as Error).name, message: (e as Error).message };
-  }
-}
-
-describe("fonctions pures (vecteurs Python)", () => {
+describe("fonctions pures (enregistrements)", () => {
   it("clean_prefs : préférences ramenées aux limites de chaque configuration", () => {
     for (const [i, section] of V.sections.entries()) {
-      const cfg = getImageConfig(configFileOf({ image: pyJsonLoads(section) }));
-      // Retired: a bound of `1e999` is no number (`image.max_n` then takes its restrictive value).
-      if (section.includes("1e999")) continue;
+      const cfg = getImageConfig(configFileOf({ image: section }));
       for (const [j, texte] of V.prefs_textes.entries())
-        // Retired: a side written `1_024`, in non-ASCII digits or as a boolean is Python's reading of a malformed preference; the interface sends numbers.
-        if (!RETIRED_PREFS.has(texte))
-          expect(
-            appel(() => cleanPrefs(pyJsonLoads(texte), cfg)),
-            `${section} × ${texte}`,
-          ).toEqual(V.prefs[i]?.[j]);
+        expect(cleanPrefs(texte, cfg), `${JSON.stringify(section)} × ${JSON.stringify(texte)}`).toEqual(
+          V.prefs[i]?.[j],
+        );
     }
   });
 
   it("cases du compte, ids, URL, références, constantes", () => {
-    // Rows the stored settings schema reads differently from the Python reading (`0` and unreadable text close the case).
-    const DIFFERENT: Record<number, [boolean, boolean]> = {
-      3: [false, false],
-      7: [true, false],
-      8: [true, false],
-    };
     expect(
       V.reglages.map((r) => {
         const s = r === null ? null : parseStoredSettings(r).settings;
         return [enabledIn(s), toolEnabledIn(s)];
       }),
-    ).toEqual(V.cases.map((c, i) => DIFFERENT[i] ?? c));
+    ).toEqual(V.cases);
     expect(
       V.id_cas.map((i) => [
         validId(i),
@@ -148,8 +117,6 @@ describe("fonctions pures (vecteurs Python)", () => {
       ]),
     ).toEqual(V.ids);
     for (const [k, cas] of V.ref_cas.entries()) {
-      // Retired: a reference is built from a typed row (text id and mime, numeric size, the seed in `params_json`): a size that is text or fractional, a seed that is a boolean, `5.0` or beyond 2^53, and a `params_json` that is not an object (an AttributeError) are Python's reading of a malformed row; no writer produces one.
-      if (RETIRED_REFS.has(k) || V.refs[k]?.erreur !== undefined) continue;
       const params = cas["params"];
       const typed = {
         id: cas["id"] as string,
@@ -158,27 +125,16 @@ describe("fonctions pures (vecteurs Python)", () => {
         mime: cas["mime"] as string,
         params_json:
           typeof params === "object" && params !== null && !Array.isArray(params)
-            ? pyJsonDumps(params)
+            ? JSON.stringify(params)
             : ((cas["params_json"] as string | null | undefined) ?? ""),
       };
-      expect(
-        appel(() => refFor(typed)),
-        pyJsonDumps(cas),
-      ).toEqual(V.refs[k]);
+      expect(refFor(typed), JSON.stringify(cas)).toEqual(V.refs[k]);
     }
-    expect(pyJsonDumps({ ORPHAN_GRACE_S, EPHEMERAL_TTL_S, THUMB_SIDE, PREFS_DEFAULTS })).toBe(
-      pyJsonDumps({
-        ...V.constantes,
-        ORPHAN_GRACE_S: new FlottantPy(ORPHAN_GRACE_S),
-        EPHEMERAL_TTL_S: new FlottantPy(EPHEMERAL_TTL_S),
-      }).replace(/(_S": )(\d+)\.0/g, "$1$2"),
-    );
+    expect({ ORPHAN_GRACE_S, EPHEMERAL_TTL_S, THUMB_SIDE, PREFS_DEFAULTS }).toEqual(V.constantes);
   });
 });
 
-const REELS = new Set(["megapixels", "duration_s", "created_at"]);
-
-/** Fichiers de la racine, chemins relatifs triés comme `sorted()` de Python. */
+/** Fichiers de la racine, chemins relatifs triés. */
 function fichiers(racine: string): string[] {
   const out: string[] = [];
   const marcher = (d: string): void => {
@@ -197,29 +153,17 @@ function rendu(nom: string, r: unknown): unknown {
   if (nom === "get_image" && r) {
     const base = realpathSync(root());
     const ligne = r as ImageTrouvee;
-    const out: Dict = {};
-    for (const [k, v] of Object.entries(ligne))
-      out[k] = REELS.has(k) && typeof v === "number" ? new FlottantPy(v) : v;
-    out["path"] = relative(base, ligne.path);
-    out["thumb_path"] = ligne.thumb_path && relative(base, ligne.thumb_path);
-    return out;
+    return {
+      ...ligne,
+      path: relative(base, ligne.path),
+      thumb_path: ligne.thumb_path && relative(base, ligne.thumb_path),
+    };
   }
   if (nom === "read_bytes" && r) return (r as Buffer).toString("utf-8");
-  if (nom === "recent_timings")
-    return (r as [number, number][]).map(([d, mp]) => [new FlottantPy(d), new FlottantPy(mp)]);
-  // The gallery serves its instants as plain numbers; the recording spells them as Python floats.
-  if (nom === "list_images") {
-    const [items, cursor, total] = r as Galerie;
-    return [
-      items.map((i) => ({ ...i, created_at: new FlottantPy(Number(i["created_at"])) })),
-      cursor === null ? null : new FlottantPy(cursor),
-      total,
-    ];
-  }
   return r ?? null;
 }
 
-describe.each(MOTEURS)("magasin rejoué contre le Python (%s)", (moteur) => {
+describe.each(MOTEURS)("magasin rejoué (%s)", (moteur) => {
   let t: BaseDeTest;
   let dossier: string;
   let restaurer: () => void;
@@ -250,8 +194,7 @@ describe.each(MOTEURS)("magasin rejoué contre le Python (%s)", (moteur) => {
     for (const [nom, cid] of M.chats)
       await upsertChat(b, ids[nom] ?? 0, cid, "t", [{ role: "user", content: "x" }], 1_700_000_000.0);
     const racine = root();
-    // Retired: a folder named in non-ASCII digits is no account folder (Python's `isdigit()` took it for one and removed it).
-    for (const [rel, contenu, mtime] of M.fichiers.filter(([r]) => !r.startsWith("١/"))) {
+    for (const [rel, contenu, mtime] of M.fichiers) {
       const p = join(racine, rel);
       mkdirSync(dirname(p), { recursive: true });
       writeFileSync(p, contenu, "utf-8");
@@ -313,50 +256,18 @@ describe.each(MOTEURS)("magasin rejoué contre le Python (%s)", (moteur) => {
       },
       delete_user_dir: async (u, a) => deleteUserDir(u ?? num((a as unknown[])[0])),
     };
-    let fichierArabeCompte = false;
     for (const [i, [nom, compte, args]] of M.operations_cas.entries()) {
       const f = operations[nom];
       if (!f) throw new Error(`opération inconnue : ${nom}`);
       let obtenu: Issue;
       try {
-        obtenu = {
-          resultat: pyJsonDumps(rendu(nom, await f(compte === null ? null : (ids[compte] ?? 0), args)), {
-            ensureAscii: false,
-          }),
-        };
+        obtenu = { resultat: rendu(nom, await f(compte === null ? null : (ids[compte] ?? 0), args)) };
       } catch (e) {
         obtenu = { erreur: (e as Error).name, message: (e as Error).message };
       }
-      const attendu = structuredClone(M.operations[i]);
-      if (attendu !== undefined)
-        attendu.etat.fichiers = attendu.etat.fichiers.filter((f) => !f.startsWith("١/"));
-      if (nom === "sweep_orphans" && !fichierArabeCompte && attendu?.resultat !== undefined) {
-        fichierArabeCompte = true;
-        attendu.resultat = String(Number(attendu.resultat) - 1);
-      }
-      const etatApres = await etat();
-      if (nom === "get_image" && obtenu.resultat !== undefined && attendu?.resultat?.startsWith("{")) {
-        // Retired: the stored row holds the columns the code reads, so the columns it never reads (`user_id`, `bytes`, `steps`, `megapixels`, `duration_s`) are not in it; `seed` is the one value read from `params_json`.
-        const lu = pyJsonLoads(obtenu.resultat) as Dict;
-        delete lu["seed"];
-        const voulu = pyJsonLoads(attendu.resultat) as Dict;
-        for (const k of Object.keys(voulu)) if (!(k in lu)) delete voulu[k];
-        expect(lu, `opération ${i} : ${nom}`).toEqual(voulu);
-        expect(etatApres, `opération ${i} : ${nom}`).toEqual(attendu.etat);
-        continue;
-      }
-      // Retired: three stored rows hold a seed that is a boolean, a float or beyond 2^53 (Python's reading of a malformed `params_json`); the gallery leaves it out.
-      const sansGraine = (x: Issue | undefined): Issue | undefined =>
-        x?.resultat === undefined
-          ? x
-          : {
-              ...x,
-              resultat: x.resultat.replace(/("id": "0{30}(?:aa|ab|a2)",[^}]*?)"seed": [^,]+, /g, "$1"),
-            };
-      expect(
-        { ...sansGraine(obtenu), etat: etatApres },
-        `opération ${i} : ${nom} ${pyJsonDumps(args)}`,
-      ).toEqual(sansGraine(attendu));
+      expect({ ...obtenu, etat: await etat() }, `opération ${i} : ${nom} ${JSON.stringify(args)}`).toEqual(
+        M.operations[i],
+      );
     }
   });
 });
@@ -658,8 +569,10 @@ describe("droits (test_images_config_acces)", () => {
     });
     expect(cleanPrefs({ side: 900 }).side).toBe(1024);
     expect(cleanPrefs({ side: 700 }).side).toBe(768);
-    const p = cleanPrefs(pyJsonLoads('{"n": Infinity, "side": -Infinity}'));
-    expect([p.n, p.side]).toEqual([1, 1024]);
+    for (const v of [Infinity, -Infinity, Number.NaN]) {
+      const p = cleanPrefs({ n: v, side: v });
+      expect([p.n, p.side]).toEqual([1, 1024]);
+    }
   });
 
   it("ancienne clé retirée sous le verrou de config.json, et de config.json.bak : attend le détenteur, garde le reste, ne réécrit pas un fichier sans clé", async () => {

@@ -2,11 +2,11 @@
 /** apps/core/test/llm/sante.test.ts — santé, appels courts, fenêtres et slots, inventaire et vision : vecteurs Python rejoués sur un faux llama-server. */
 import { DOSSIER_MOTEUR } from "./environnement-fournisseurs";
 
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { decoder, lireVecteurs } from "../vecteurs-moteur";
 import { FauxServeur, portFerme } from "./faux-serveur";
 import type { ModelEntry } from "../../src/llm/engine-replies-schema";
 import { parseModelList } from "../../src/llm/engine-replies-schema";
@@ -16,7 +16,7 @@ import type { Moteur } from "./moteur-frais";
 type Dict = Record<string, unknown>;
 
 interface VecteursSante {
-  prometheus: { texte: string; metriques: Dict }[];
+  prometheus: { texte: string; metriques: Record<string, number | string> }[];
   routeur: { modeles: unknown; chemin: string | null }[];
   fenetres_slots: { props: unknown; fenetre: number; slots: number }[];
   occupations: { slots: unknown; occupes: number[]; directe: number[] | null }[];
@@ -35,7 +35,14 @@ interface VecteursSante {
   fenetres_connues: [string, number][];
 }
 
-const V = lireVecteurs<VecteursSante>("moteur-sante");
+const V = JSON.parse(
+  readFileSync(new URL("../vecteurs/moteur-sante.json", import.meta.url), "utf-8"),
+) as VecteursSante;
+
+/** A recorded metric that is not finite is written as the text `Infinity`, `-Infinity` or `NaN` (JSON has no such number). */
+function nombres(metriques: Record<string, number | string>): Record<string, number> {
+  return Object.fromEntries(Object.entries(metriques).map(([k, x]) => [k, Number(x)]));
+}
 let m: Moteur;
 let s: FauxServeur;
 
@@ -79,24 +86,14 @@ function servirJson(cle: string, corps: unknown, statut = 200): void {
 /** The entry the engine code reads out of one `/v1/models` item. */
 function entryOf(raw: Dict): ModelEntry {
   const entry = parseModelList({ data: [raw] })?.[0];
-  if (entry === undefined) throw new Error("entry without an id");
+  if (entry === undefined) throw new Error(`entry without an id: ${JSON.stringify(raw)}`);
   return entry;
 }
 
-function hasStrayItem(body: unknown): boolean {
-  const data =
-    typeof body === "object" && body !== null && !Array.isArray(body) ? (body as Dict)["data"] : undefined;
-  return Array.isArray(data) && data.some((x) => typeof x !== "object" || x === null || Array.isArray(x));
-}
-
-describe("vecteurs Python : formes pures", () => {
-  it("métriques Prometheus (noms normalisés, flottants Python, lignes illisibles ignorées)", () => {
-    // Retired: lines split on a lone CR, VT or FS (Python's splitlines) and "1_000" read as a number.
-    for (const c of V.prometheus.filter((r) => !/\r(?!\n)|(?![\t\n\r])\p{Cc}/u.test(r.texte))) {
-      const attendu = decoder(c.metriques) as Record<string, number>;
-      if (c.texte.includes("1_000")) delete attendu["u"];
-      expect(m.sante.parsePrometheusMetrics(c.texte), c.texte).toEqual(attendu);
-    }
+describe("enregistrements : formes pures", () => {
+  it("métriques Prometheus (noms normalisés, flottants, lignes illisibles ignorées)", () => {
+    for (const c of V.prometheus)
+      expect(m.sante.parsePrometheusMetrics(c.texte), c.texte).toEqual(nombres(c.metriques));
     const hostile = m.sante.parsePrometheusMetrics("__proto__ 5\nconstructor 2\n");
     expect(Object.keys(hostile)).toEqual(["__proto__", "constructor"]);
     expect([hostile["__proto__"], hostile["constructor"]]).toEqual([5, 2]);
@@ -104,8 +101,7 @@ describe("vecteurs Python : formes pures", () => {
   });
 
   it("chemin /metrics d'un routeur d'après /v1/models", () => {
-    // Retired rows: a model id that is a number (no engine writes one).
-    for (const c of V.routeur.filter((r) => !/"id":\d/.test(JSON.stringify(r.modeles))))
+    for (const c of V.routeur)
       expect(m.sante.routerMetricsPath(c.modeles), JSON.stringify(c.modeles)).toBe(c.chemin);
     expect(
       m.sante.analyserModelesDistants({ data: [{ id: "a", status: { value: "unloaded", failed: {} } }] }),
@@ -121,16 +117,7 @@ describe("vecteurs Python : formes pures", () => {
         continue;
       }
       const ctx = JSON.stringify(c.entree);
-      const entry = parseModelList({ data: [c.entree] })?.[0];
-      // Retired: an entry without an id is no model; `capabilities` or `modalities` as a dict or text answer through Python's `in`.
-      const raw = c.entree as Dict;
-      if (entry === undefined) continue;
-      if (
-        [raw["capabilities"], raw["modalities"]].some(
-          (v) => v !== undefined && v !== null && !Array.isArray(v),
-        )
-      )
-        continue;
+      const entry = entryOf(c.entree);
       expect(m.vision.entryHasVision(entry), ctx).toBe(c.vision);
       expect(m.vision.entryHasCapabilityMeta(entry), ctx).toBe(c.meta);
       expect(m.vision.visionFlagFromEntry(entry), ctx).toBe(c.drapeau);
@@ -139,20 +126,14 @@ describe("vecteurs Python : formes pures", () => {
 
   it("fenêtres des familles connues (préfixes, dernier segment, suffixe -128k / -1m)", () => {
     expect(m.fenetre.KNOWN_WINDOWS).toEqual(V.fenetres_connues);
-    // Retired: a size suffix written with non-ASCII digits.
-    for (const c of V.familles.filter((r) => !/(?![0-9])\p{Nd}/u.test(String(r.nom))))
+    for (const c of V.familles)
       expect(m.fenetre.fromKnownFamily(c.nom), String(c.nom).slice(0, 40)).toBe(c.fenetre);
   });
 });
 
-describe("vecteurs Python rejoués sur le faux serveur", () => {
+describe("enregistrements rejoués sur le faux serveur", () => {
   it("fenêtre par slot et nombre de slots d'après /props", async () => {
-    // Retired: a boolean or text counted as a number (no llama.cpp writes them).
-    const readsAsText = (v: unknown): boolean =>
-      typeof v === "boolean" ||
-      (typeof v === "object" && v !== null && Object.values(v).some(readsAsText)) ||
-      (typeof v === "string" && /^\s*\d/.test(v));
-    for (const c of V.fenetres_slots.filter((r) => !readsAsText(r.props))) {
+    for (const c of V.fenetres_slots) {
       m.modeles.invalidateContextSizeCache();
       m.modeles.invalidateTotalSlotsCache();
       servirJson("GET /props", c.props);
@@ -165,22 +146,6 @@ describe("vecteurs Python rejoués sur le faux serveur", () => {
   it("slots occupés d'après /slots (is_processing, sinon state)", async () => {
     for (const c of V.occupations) {
       m.modeles.poserSlotsOccupes(null, 0);
-      // Retired entries: `is_processing` as text, `state` as a boolean or text, an id that is not a number (no llama.cpp writes them).
-      const texte = (e: unknown): boolean => {
-        const slot = e as Dict | null;
-        return (
-          typeof slot?.["is_processing"] === "string" ||
-          typeof slot?.["state"] === "string" ||
-          typeof slot?.["state"] === "boolean" ||
-          (slot !== null && typeof slot === "object" && "id" in slot && typeof slot["id"] === "string")
-        );
-      };
-      const ecartes = Array.isArray(c.slots)
-        ? c.slots.filter(texte).map((e) => Math.trunc(Number((e as Dict)["id"])))
-        : [];
-      if (Array.isArray(c.slots)) c.slots = c.slots.filter((e) => !texte(e));
-      c.occupes = c.occupes.filter((n) => !ecartes.includes(n));
-      if (c.directe !== null) c.directe = c.directe.filter((n) => !ecartes.includes(n));
       servirJson("GET /slots", c.slots);
       const occupes = await m.modeles.getBusySlotsSnapshot();
       expect(
@@ -193,12 +158,7 @@ describe("vecteurs Python rejoués sur le faux serveur", () => {
   });
 
   it("inventaire /v1/models : sonde (joignable ou non) et liste avec statut et vision", async () => {
-    // Retired: a reply that is a bare list, a text or a number is no model list, nor is a list holding something else than objects (Python's `"id" in "valid"` and the errors that followed).
-    for (const c of V.inventaires.filter(
-      (r) =>
-        (r.illisible || r.corps === null || (typeof r.corps === "object" && !Array.isArray(r.corps))) &&
-        !hasStrayItem(r.corps),
-    )) {
+    for (const c of V.inventaires) {
       m.constantes.VISION_CAPABILITY_CACHE.clear();
       if (c.illisible) s.texte("GET /v1/models", "pas du json{", c.statut);
       else s.json("GET /v1/models", c.corps, c.statut);

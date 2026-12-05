@@ -3,78 +3,78 @@
   "delais_flux": [
     {
       "ctx": null,
-      "connect": 15.0,
-      "read": 600.0,
+      "connect": 15,
+      "read": 600,
       "write": 600,
       "pool": 600
     },
     {
       "ctx": 0,
-      "connect": 15.0,
-      "read": 600.0,
+      "connect": 15,
+      "read": 600,
       "write": 600,
       "pool": 600
     },
     {
       "ctx": -5,
-      "connect": 15.0,
-      "read": 600.0,
+      "connect": 15,
+      "read": 600,
       "write": 600,
       "pool": 600
     },
     {
       "ctx": 1000,
-      "connect": 15.0,
-      "read": 600.0,
+      "connect": 15,
+      "read": 600,
       "write": 600,
       "pool": 600
     },
     {
       "ctx": 60000,
-      "connect": 15.0,
-      "read": 600.0,
+      "connect": 15,
+      "read": 600,
       "write": 600,
       "pool": 600
     },
     {
       "ctx": 60001,
-      "connect": 15.0,
+      "connect": 15,
       "read": 600.01,
       "write": 600,
       "pool": 600
     },
     {
       "ctx": 100000,
-      "connect": 15.0,
-      "read": 1000.0,
+      "connect": 15,
+      "read": 1000,
       "write": 600,
       "pool": 600
     },
     {
       "ctx": 256000,
-      "connect": 15.0,
-      "read": 2560.0,
+      "connect": 15,
+      "read": 2560,
       "write": 600,
       "pool": 600
     },
     {
       "ctx": 359999,
-      "connect": 15.0,
+      "connect": 15,
       "read": 3599.99,
       "write": 600,
       "pool": 600
     },
     {
       "ctx": 360000,
-      "connect": 15.0,
-      "read": 3600.0,
+      "connect": 15,
+      "read": 3600,
       "write": 600,
       "pool": 600
     },
     {
       "ctx": 10000000,
-      "connect": 15.0,
-      "read": 3600.0,
+      "connect": 15,
+      "read": 3600,
       "write": 600,
       "pool": 600
     }
@@ -312,65 +312,56 @@
         "messages": [
           {
             "role": "user",
-            "content": "\u00e9 \u4e2d \ud83d\ude00"
+            "content": "é 中 😀"
           }
         ],
         "stream": true,
         "temperature": 0.7,
         "top_k": 40
       },
-      "octets": "eyJtb2RlbCI6Im0iLCJtZXNzYWdlcyI6W3sicm9sZSI6InVzZXIiLCJjb250ZW50Ijoiw6kg5LitIPCfmIAifV0sInN0cmVhbSI6dHJ1ZSwidGVtcGVyYXR1cmUiOjAuNywidG9wX2siOjQwfQ=="
+      "corps": "{\"model\":\"m\",\"messages\":[{\"role\":\"user\",\"content\":\"é 中 😀\"}],\"stream\":true,\"temperature\":0.7,\"top_k\":40}"
     },
     {
       "valeur": {
-        "a": [
-          1,
-          2.5,
-          null,
-          true,
-          false
-        ],
+        "a": [1, 2.5, null, true, false],
         "b": {
           "c": "\n\t\"\\"
         },
         "vide": {},
         "liste": []
       },
-      "octets": "eyJhIjpbMSwyLjUsbnVsbCx0cnVlLGZhbHNlXSwiYiI6eyJjIjoiXG5cdFwiXFwifSwidmlkZSI6e30sImxpc3RlIjpbXX0="
+      "corps": "{\"a\":[1,2.5,null,true,false],\"b\":{\"c\":\"\\n\\t\\\"\\\\\"},\"vide\":{},\"liste\":[]}"
     },
     {
       "valeur": {
-        "content": "<|im_start|>user\u2028x",
+        "content": "<|im_start|>user x",
         "add_special": false
       },
-      "octets": "eyJjb250ZW50IjoiPHxpbV9zdGFydHw+dXNlcuKAqHgiLCJhZGRfc3BlY2lhbCI6ZmFsc2V9"
+      "corps": "{\"content\":\"<|im_start|>user x\",\"add_special\":false}"
     },
     {
-      "valeur": [
-        1,
-        "deux"
-      ],
-      "octets": "WzEsImRldXgiXQ=="
+      "valeur": [1, "deux"],
+      "corps": "[1,\"deux\"]"
     },
     {
       "valeur": "texte",
-      "octets": "InRleHRlIg=="
+      "corps": "\"texte\""
     },
     {
       "valeur": 3,
-      "octets": "Mw=="
+      "corps": "3"
     },
     {
       "valeur": null,
-      "octets": ""
+      "corps": ""
     },
     {
       "valeur": {
         "grand": 9007199254740991,
-        "petit": 1e-07,
+        "petit": 1e-7,
         "negatif": -2.5
       },
-      "octets": "eyJncmFuZCI6OTAwNzE5OTI1NDc0MDk5MSwicGV0aXQiOjFlLTA3LCJuZWdhdGlmIjotMi41fQ=="
+      "corps": "{\"grand\":9007199254740991,\"petit\":1e-7,\"negatif\":-2.5}"
     }
   ],
   "params": [
@@ -391,7 +382,7 @@
     },
     {
       "params": {
-        "model": "\u00e9\u4e2d\ud83d\ude00"
+        "model": "é中😀"
       },
       "url": "http://h:1/v1/stream?model=%C3%A9%E4%B8%AD%F0%9F%98%80"
     },
@@ -410,117 +401,48 @@
   ],
   "lignes": [
     {
-      "morceaux": [
-        "data: a\n\ndata: b\n\n"
-      ],
-      "lignes": [
-        "data: a",
-        "",
-        "data: b",
-        ""
-      ]
+      "morceaux": ["data: a\n\ndata: b\n\n"],
+      "lignes": ["data: a", "", "data: b", ""]
     },
     {
-      "morceaux": [
-        "data: a\r",
-        "\ndata: b\r\n",
-        "\r\n"
-      ],
-      "lignes": [
-        "data: a",
-        "data: b",
-        ""
-      ]
+      "morceaux": ["data: a\r", "\ndata: b\r\n", "\r\n"],
+      "lignes": ["data: a", "data: b", ""]
     },
     {
-      "morceaux": [
-        "da",
-        "ta: x",
-        "\n",
-        "data",
-        ": y"
-      ],
-      "lignes": [
-        "data: x",
-        "data: y"
-      ]
+      "morceaux": ["da", "ta: x", "\n", "data", ": y"],
+      "lignes": ["data: x", "data: y"]
     },
     {
-      "morceaux": [
-        "ligne1\rligne2\rligne3"
-      ],
-      "lignes": [
-        "ligne1",
-        "ligne2",
-        "ligne3"
-      ]
+      "morceaux": ["ligne1\rligne2\rligne3"],
+      "lignes": ["ligne1", "ligne2", "ligne3"]
     },
     {
-      "morceaux": [
-        "\n\n\n"
-      ],
-      "lignes": [
-        "",
-        "",
-        ""
-      ]
+      "morceaux": ["\n\n\n"],
+      "lignes": ["", "", ""]
     },
     {
-      "morceaux": [
-        "a\r"
-      ],
-      "lignes": [
-        "a"
-      ]
+      "morceaux": ["a\r"],
+      "lignes": ["a"]
     },
     {
-      "morceaux": [
-        "sans fin"
-      ],
-      "lignes": [
-        "sans fin"
-      ]
+      "morceaux": ["sans fin"],
+      "lignes": ["sans fin"]
     },
     {
-      "morceaux": [
-        "",
-        "x\n",
-        ""
-      ],
-      "lignes": [
-        "x"
-      ]
+      "morceaux": ["", "x\n", ""],
+      "lignes": ["x"]
     },
     {
-      "morceaux": [
-        "data: \u00e9",
-        "t",
-        "\u00e9\n"
-      ],
-      "lignes": [
-        "data: \u00e9t\u00e9"
-      ]
+      "morceaux": ["data: é", "t", "é\n"],
+      "lignes": ["data: été"]
     },
     {
-      "morceaux": [
-        "a\r\r\nb"
-      ],
-      "lignes": [
-        "a",
-        "",
-        "b"
-      ]
+      "morceaux": ["a\r\r\nb"],
+      "lignes": ["a", "", "b"]
     },
     {
-      "morceaux": [
-        "\r",
-        "\n",
-        "\r"
-      ],
-      "lignes": [
-        "",
-        ""
-      ]
+      "morceaux": ["\r", "\n", "\r"],
+      "lignes": ["", ""]
     }
   ]
 }

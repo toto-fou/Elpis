@@ -2,14 +2,11 @@
 /** apps/core/test/llm/providers/distants.test.ts — fournisseurs distants : OpenAI-compatible, Anthropic (flux SSE servis en HTTP, reprises), découverte des modèles d'un connecteur. */
 import "../environnement-fournisseurs";
 
+import { readFileSync } from "node:fs";
+
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { lireVecteurs, nativeJsonSpelling } from "../../vecteurs-moteur";
-import { corpsAnthropicTs, fluxAnthropicTs } from "./ecart-anthropic";
-import { sortieAssainieTs } from "./ecart-dialecte-etendu";
 import { attendre, FauxServeur, portFerme } from "../faux-serveur";
-import { ALLOWED_SAMPLING_KEYS } from "../../../src/llm/parametres";
-import { hasNonNumber } from "../retired-forms";
 import { moteurFrais, urlLlama } from "../moteur-frais";
 import type { Moteur } from "../moteur-frais";
 
@@ -70,7 +67,9 @@ interface VecteursDistants {
   )[];
 }
 
-const V = lireVecteurs<VecteursDistants>("moteur-fournisseurs");
+const V = JSON.parse(
+  readFileSync(new URL("../../vecteurs/moteur-fournisseurs.json", import.meta.url), "utf-8"),
+) as VecteursDistants;
 let m: Moteur;
 let s: FauxServeur;
 
@@ -110,7 +109,7 @@ function erreurDe(e: unknown): Erreur {
   return sortie;
 }
 
-describe("OpenAI-compatible (vecteurs Python)", () => {
+describe("OpenAI-compatible (enregistrements)", () => {
   it("URL chat et modèles, en-têtes, dialecte natif", () => {
     for (const c of V.openai.cibles) {
       const t = cibleDe(c.cible);
@@ -127,19 +126,13 @@ describe("OpenAI-compatible (vecteurs Python)", () => {
       expect(
         m.openai.sanitizePayload(structuredClone(c.entree), cibleDe(c.cible)),
         JSON.stringify(c),
-      ).toEqual(sortieAssainieTs(c.cible, c.entree, c.sortie));
+      ).toEqual(c.sortie);
   });
 
   it("modèles de raisonnement OpenAI et sampling distant validé", () => {
     for (const c of V.openai.raisonnement)
       expect(m.openai.isOpenaiReasoningModel(c.modele), String(c.modele)).toBe(c.oui);
-    // Retired rows: a sampling value written as text or as a boolean.
-    for (const c of V.openai.distant.filter(
-      (r) =>
-        !Object.entries((r.entree ?? {}) as Record<string, unknown>).some(
-          ([k, v]) => ALLOWED_SAMPLING_KEYS.has(k) && hasNonNumber(v),
-        ),
-    ))
+    for (const c of V.openai.distant)
       expect(m.openai.remoteSampling(structuredClone(c.entree)), JSON.stringify(c.entree)).toEqual(c.sortie);
   });
 
@@ -159,7 +152,7 @@ describe("OpenAI-compatible (vecteurs Python)", () => {
   });
 });
 
-describe("Anthropic : traduction et corps (vecteurs Python)", () => {
+describe("Anthropic : traduction et corps (enregistrements)", () => {
   it("racine, URL des messages, en-têtes, URL data:", () => {
     for (const c of V.anthropic.racines) {
       const t = cibleDe({ is_default: false, base_url: c.base });
@@ -176,7 +169,7 @@ describe("Anthropic : traduction et corps (vecteurs Python)", () => {
       expect(
         m.anthropic.toAnthropicMessages(structuredClone(c.historique), { withTools: c.avec_outils }),
         JSON.stringify(c.historique).slice(0, 80),
-      ).toEqual([c.systeme, nativeJsonSpelling(c.messages)]);
+      ).toEqual([c.systeme, c.messages]);
     for (const c of V.anthropic.outils) expect(m.anthropic.toAnthropicTools(c.entree)).toEqual(c.sortie);
   });
 
@@ -191,12 +184,9 @@ describe("Anthropic : traduction et corps (vecteurs Python)", () => {
         model: c.modele,
         stream: true,
       });
-      const attendu = corpsAnthropicTs(c.pense, c.corps, m.anthropic.thinkingConfig);
-      expect(corps, JSON.stringify({ ...c, corps: undefined })).toEqual(nativeJsonSpelling(attendu));
+      expect(corps, JSON.stringify({ ...c, corps: undefined })).toEqual(c.corps);
     }
     for (const c of V.anthropic.versions) {
-      // Retired row: an id written with non-ASCII digits is not a Claude id; only Python read it as a number.
-      if (/\P{ASCII}/u.test(c.id ?? "")) continue;
       expect(m.anthropic.claudeVersion(c.id), String(c.id)).toEqual(c.version);
       expect([8192, 2000, 2048, 16000].map((mt) => m.anthropic.thinkingConfig(c.id ?? "", mt))).toEqual(
         c.reflexion,
@@ -329,7 +319,7 @@ describe("Anthropic : flux SSE servis par un faux serveur", () => {
     });
   }
 
-  it("vecteurs rejoués : résultat, événements, erreurs et requête identiques à Python", async () => {
+  it("vecteurs rejoués : résultat, événements, erreurs et requête conformes", async () => {
     const cible = { baseUrl: s.url, apiKey: "k", model: "" };
     for (const c of V.anthropic_flux) {
       servir(c.statut, c.lignes, c.corps);
@@ -352,10 +342,9 @@ describe("Anthropic : flux SSE servis par un faux serveur", () => {
         brute = e;
         erreur = erreurDe(e);
       }
-      const attendu = fluxAnthropicTs(c);
-      expect(resultat, c.nom).toEqual(attendu.resultat);
-      expect(nativeJsonSpelling(erreur), c.nom).toEqual(nativeJsonSpelling(attendu.erreur));
-      expect(evenements, c.nom).toEqual(attendu.evenements);
+      expect(resultat, c.nom).toEqual(c.resultat);
+      expect(erreur, c.nom).toEqual(c.erreur);
+      expect(evenements, c.nom).toEqual(c.evenements);
       const requete = s.sur("/v1/messages")[0];
       expect(requete?.json(), c.nom).toEqual(c.appel[2]);
       for (const [k, v] of Object.entries(c.appel[3]))
@@ -648,7 +637,7 @@ describe("Anthropic stream: block lifecycle", () => {
   });
 });
 
-describe("découverte des modèles d'un connecteur (vecteurs Python)", () => {
+describe("découverte des modèles d'un connecteur (enregistrements)", () => {
   type CasDecouverte = Extract<VecteursDistants["decouverte"][number], { ligne: Dict }>;
 
   async function rejouer(c: CasDecouverte, base: string, timeout: number): Promise<void> {

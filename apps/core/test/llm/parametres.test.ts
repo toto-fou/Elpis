@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/llm/parametres.test.ts — cascade de sampling (vecteurs Python exhaustifs) et caches de capacités du modèle sur un faux llama-server. */
+/** apps/core/test/llm/parametres.test.ts — cascade de sampling (enregistrements exhaustifs) et caches de capacités du modèle sur un faux llama-server. */
 import "./environnement-fournisseurs";
+
+import { readFileSync } from "node:fs";
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { decoder, lireVecteurs, rejouer } from "../vecteurs-moteur";
-import { ALLOWED_SAMPLING_KEYS } from "../../src/llm/parametres";
-import { hasNonNumber } from "./retired-forms";
 import { FauxServeur } from "./faux-serveur";
 import { moteurFrais, urlLlama } from "./moteur-frais";
 import type { Moteur } from "./moteur-frais";
@@ -27,13 +26,13 @@ interface VecteursParametres {
     TASK_PROFILES: Record<string, Dict>;
     REASONING_EFFORT_KNOWN_VALUES: string[];
   };
-  surcharges: ({ entree: unknown; sortie: Dict } | { entree: unknown; erreur: string })[];
+  surcharges: { entree: unknown; sortie: Dict }[];
   extractions: { props: unknown; extrait: Dict }[];
   cascade: { props: Dict; tache: string; surcharge: unknown; effectif: Dict }[];
   normalisations: { entree: Dict; sortie: Dict }[];
   detections: {
     props: unknown;
-    gabarit: unknown;
+    gabarit: string;
     effort: string[];
     conserve: boolean;
     pense: Record<string, boolean>;
@@ -42,7 +41,9 @@ interface VecteursParametres {
   degradees: { modele: string | null; tache: string; vue: Dict }[];
 }
 
-const V = lireVecteurs<VecteursParametres>("moteur-parametres");
+const V = JSON.parse(
+  readFileSync(new URL("../vecteurs/moteur-parametres.json", import.meta.url), "utf-8"),
+) as VecteursParametres;
 let m: Moteur;
 let s: FauxServeur;
 
@@ -71,7 +72,7 @@ beforeEach(() => {
   m.parametres.invalidateParamsCache();
 });
 
-describe("vecteurs Python", () => {
+describe("enregistrements", () => {
   it("constantes de la cascade", () => {
     expect([...m.parametres.ALLOWED_SAMPLING_KEYS].sort()).toEqual(V.constantes.ALLOWED_SAMPLING_KEYS);
     expect(m.parametres.HARDCODED_FALLBACK).toEqual(V.constantes.HARDCODED_FALLBACK);
@@ -80,20 +81,11 @@ describe("vecteurs Python", () => {
   });
 
   it("surcharge assainie clé par clé (bornes, textes, booléens, chiffres Unicode, clés hostiles)", () => {
-    // Retired rows: a sampling value written as a boolean or as text, read as a number by Python's int() and float() only.
-    for (const c of V.surcharges.filter(
-      (r) =>
-        typeof r.entree !== "object" ||
-        r.entree === null ||
-        !hasNonNumber(
-          Object.fromEntries(Object.entries(r.entree as Dict).filter(([k]) => ALLOWED_SAMPLING_KEYS.has(k))),
-        ),
-    )) {
-      const ctx = JSON.stringify(c.entree);
-      if ("erreur" in c)
-        rejouer(() => m.parametres.sanitizeOverride(structuredClone(c.entree)), { erreur: c.erreur }, ctx);
-      else expect(m.parametres.sanitizeOverride(structuredClone(c.entree)), ctx).toEqual(decoder(c.sortie));
-    }
+    // A value written as a boolean or as text is no number: the key is dropped.
+    for (const c of V.surcharges)
+      expect(m.parametres.sanitizeOverride(structuredClone(c.entree)), JSON.stringify(c.entree)).toEqual(
+        c.sortie,
+      );
   });
 
   it("extraction du sampling de /props sous toutes ses formes", () => {
@@ -102,8 +94,8 @@ describe("vecteurs Python", () => {
   });
 
   it("cascade props < profil de tâche < surcharge (repli prudent sans /props), sentinelles -1 normalisées", async () => {
-    // Retired rows: a sampling override value written as text or as a boolean.
-    for (const c of V.cascade.filter((r) => !hasNonNumber(Object.values((r.surcharge ?? {}) as Dict)))) {
+    // An override value written as text or as a boolean is dropped: the profile's value stays.
+    for (const c of V.cascade) {
       m.parametres.propsCache.clear();
       m.parametres.propsCache.set("m", structuredClone(c.props));
       const effectif = await m.parametres.resolveSampling("m", c.tache, structuredClone(c.surcharge));
@@ -114,18 +106,10 @@ describe("vecteurs Python", () => {
   });
 
   it("détections : gabarit, reasoning_effort, preserve_reasoning, raisonnement par gabarit ou par nom", () => {
-    // Retired rows: a chat template that is not text, read through its Python spelling.
-    const text = (v: unknown): boolean => v === undefined || v === null || typeof v === "string";
-    const templateOf = (p: unknown): unknown[] => {
-      const o = p as Dict | null;
-      const gs = o?.["default_generation_settings"] as Dict | null | undefined;
-      return [o?.["chat_template"], gs?.["chat_template"]];
-    };
-    for (const c of V.detections.filter((r) => templateOf(r.props).every(text))) {
+    // A chat template that is not text reads as the empty text.
+    for (const c of V.detections) {
       const ctx = JSON.stringify(c.props);
-      if (typeof c.gabarit === "object" && c.gabarit !== null)
-        rejouer(() => m.parametres.propsChatTemplate(c.props), c.gabarit as { erreur: string }, ctx);
-      else expect(m.parametres.propsChatTemplate(c.props), ctx).toBe(c.gabarit);
+      expect(m.parametres.propsChatTemplate(c.props), ctx).toBe(c.gabarit);
       expect(m.parametres.detectReasoningEffortFromProps(c.props), ctx).toEqual(c.effort);
       expect(m.parametres.detectPreserveReasoningFromProps(c.props), ctx).toBe(c.conserve);
       for (const [nom, pense] of Object.entries(c.pense))

@@ -194,9 +194,17 @@ const CONTROLES_RETIRES = new Set([
   '{"op": "resize", "rows": true, "cols": true}',
 ]);
 
+/** Rows retired by the rule "`type` read for a missing or empty `op`": no released page wrote it (every page sends `op`, v0.0.1 to v0.3.0); the frame is ignored, with a trace. */
+const CONTROLES_TYPE_RETIRES = new Set([
+  '{"type": "ping"}',
+  '{"op": "", "type": "ping"}',
+  '{"type": "resize", "rows": 5, "cols": 7}',
+]);
+
 describe("vecteurs du terminal : messages de contrôle de la boucle WebSocket", () => {
-  it("rows retired by rule: five, each still in the recording", () => {
+  it("rows retired by rule: five and three, each still in the recording", () => {
     expect(V.controles.filter((c) => CONTROLES_RETIRES.has(c.messages.join("\n")))).toHaveLength(5);
+    expect(V.controles.filter((c) => CONTROLES_TYPE_RETIRES.has(c.messages.join("\n")))).toHaveLength(3);
   });
 
   it.each(V.controles.map((c, i) => [i, c] as const))("cas %i", async (_i, c) => {
@@ -223,7 +231,8 @@ describe("vecteurs du terminal : messages de contrôle de la boucle WebSocket", 
     expect(String(socket.trames.find((t) => !t.binaire)?.donnees)).toBe(V.json_controle);
     expect(textes[0]).toEqual({ type: "hello", fresh_shell: true });
     const derniere = pty.tailles.at(-1);
-    const retire = CONTROLES_RETIRES.has(c.messages.join("\n"));
+    const message = c.messages.join("\n");
+    const retire = CONTROLES_RETIRES.has(message) || CONTROLES_TYPE_RETIRES.has(message);
     expect({
       trames: textes.slice(1),
       taille: derniere === undefined ? [0, 0] : [derniere[0], derniere[1]],

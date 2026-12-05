@@ -57,9 +57,11 @@ const FRAMES: [message: string, frames: unknown[], size: number[] | null][] = [
   ['{"op": "resize", "rows": 30, "cols": "x"}', [], null],
   ['{"op": "resize", "rows": [30], "cols": 3}', [], null],
   ['{"op": "resize", "rows": {}, "cols": 3}', [], null],
-  ['{"op": null, "type": "resize", "rows": 4, "cols": 5}', [], [4, 5]],
-  ['{"op": "", "type": "resize", "rows": 4, "cols": 5}', [], [4, 5]],
   ['{"op": "ping", "type": "resize", "rows": 4, "cols": 5}', PONG, null],
+  // behaviour change: `type` is no longer read for a null or empty `op` (no released page wrote it)
+  ['{"op": null, "type": "resize", "rows": 4, "cols": 5}', [], null],
+  ['{"op": "", "type": "resize", "rows": 4, "cols": 5}', [], null],
+  ['{"type": "ping"}', [], null],
   ['{"op": "Resize"}', [], null],
   // behaviour change: a size written as text or as a boolean, or a verb that is not text, makes no frame (was read by Python's int() and truthiness)
   ['{"op": "resize", "rows": " 12 ", "cols": "+3"}', [], null],

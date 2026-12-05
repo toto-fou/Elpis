@@ -7,17 +7,19 @@ import { lireTaille, parseControlFrame } from "../src/terminal/control-frame-sch
 import { arbitraryValue, seeded } from "./seeded";
 
 describe("terminal control frames", () => {
-  it("the frames the page sends, and `type` for `op` when `op` is absent, null or empty", () => {
+  it("the frames the page sends, the verb in `op`", () => {
     expect(parseControlFrame({ op: "resize", rows: 24, cols: 80 })).toEqual({
       op: "resize",
       rows: 24,
       cols: 80,
     });
     expect(parseControlFrame({ op: "ping" })).toEqual({ op: "ping" });
-    expect(parseControlFrame({ type: "ping" })).toEqual({ op: "ping" });
-    expect(parseControlFrame({ op: null, type: "resize", rows: 4 })).toEqual({ op: "resize", rows: 4 });
-    expect(parseControlFrame({ op: "", type: "ping" })).toEqual({ op: "ping" });
     expect(parseControlFrame({ op: "ping", type: "resize" })).toEqual({ op: "ping" });
+  });
+
+  it("`type` is not read for a missing, null or empty `op` (no released page wrote it)", () => {
+    for (const frame of [{ type: "ping" }, { op: null, type: "resize", rows: 4 }, { op: "", type: "ping" }])
+      expect(parseControlFrame(frame), JSON.stringify(frame)).toBeNull();
   });
 
   it("a verb that is not text, an unknown verb or a size that is not an integer: no frame", () => {

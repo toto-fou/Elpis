@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/observability/metriques.test.ts — tableau de bord (tous les widgets), rapport quotidien, échantillonneur, traces et purges rejoués contre le Python sur une base figée (vecteurs). */
+/** apps/core/test/observability/metriques.test.ts — tableau de bord (tous les widgets), rapport quotidien, échantillonneur, traces et purges rejoués sur une base figée (vecteurs). */
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { createUser } from "@elpis/auth";
-import { pyJsonDumps, pyJsonLoads } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
 import { initialiserBase, viderCacheDecalage } from "@elpis/db";
@@ -30,16 +29,9 @@ import {
 import { creerRegistre } from "../../src/observability/registre";
 import type { FrequenceCpu, MemoireVirtuelle, UsageDisque } from "../../src/observability/sondes";
 import { avaler, reset, snapshot } from "../../src/observability/traces";
-import {
-  layoutTroisParts,
-  masquerWidgets,
-  verifierTroisParts,
-  WIDGETS_CACHE,
-} from "../ecart-cache-trois-parts";
-import { withoutRagWidgets } from "../without-rag";
 
 const TEXTE = readFileSync(new URL("../vecteurs/observabilite-metriques.json", import.meta.url), "utf8");
-const { entrees: E, sorties: S } = pyJsonLoads(TEXTE, { mode: "natif" }) as {
+const { entrees: E, sorties: S } = JSON.parse(TEXTE) as {
   entrees: {
     t0: number;
     comptes: [string, number][];
@@ -68,29 +60,29 @@ const { entrees: E, sorties: S } = pyJsonLoads(TEXTE, { mode: "natif" }) as {
   };
   sorties: {
     ids: Record<string, number>;
-    tableaux: Record<string, string>;
-    widgets: string[];
+    tableaux: Record<string, Dict>;
+    widgets: Dict[];
     evenements_widgets: Record<string, string[]>;
-    rapport: string;
+    rapport: Dict;
     resume: string;
     resume_vide: string;
     references: (number | null)[];
     digest: (string | null)[];
-    liste: string;
-    relu: string;
+    liste: unknown;
+    relu: Dict;
     absent: null;
     notifications: unknown[][];
     purges_rapports: number[];
     battement: number[];
     echantillon: Record<string, number>;
     echantillon_ligne: unknown[];
-    traces: string;
-    traces_limite: string;
+    traces: unknown;
+    traces_limite: unknown;
     purge_metriques: number[];
   };
 };
 
-/** Exception d'un type Python quelconque (`type(exc).__name__` lu sur `name`). */
+/** Error whose `name` is chosen by the test. */
 class ErreurNommee extends Error {
   constructor(type: string, message: string) {
     super(message);
@@ -107,29 +99,6 @@ function horloge(t: number): void {
   vi.setSystemTime(Math.round(t * 1000));
 }
 
-/** A summary text with a whole float written as JS writes a number (Python wrote `6.0`). */
-function wholeFloatsAsJs(text: string): string {
-  return text.replace(/(\d)\.0(?!\d)/gu, "$1");
-}
-
-/** A Python JSON text read back with plain numbers (Python wrote a whole float `1.0`), without the RAG widgets: the reference of a widget. */
-function reecrit(texte: string): Dict {
-  return withoutRagWidgets(pyJsonLoads(texte, { mode: "natif" })) as Dict;
-}
-
-/** Windows where the usage rows of the Python-era RAG (model `rag`) lead: the recording left them out of the top model, which counts them now. */
-const RAG_LEADS: ReadonlySet<number> = new Set([168, 1]);
-
-/** A recorded dashboard of a window where the `rag` rows lead, with `rag` as its top model. */
-function withRagTopModel(text: string, hours: number): string {
-  return RAG_LEADS.has(hours) ? text.replace(/("kpi_top_model": \{"value": )"[^"]*"/u, '$1"rag"') : text;
-}
-
-/** A recorded report summary without its RAG figure (the RAG is removed). */
-function withoutRagFigure(text: string): string {
-  return text.replace(/ · RAG : [^·\n]*?(?= · )/gu, "");
-}
-
 /** Classements `ORDER BY n DESC LIMIT k` : l'ordre des ex aequo n'est pas défini par SQL et diffère entre SQLite et PostgreSQL. */
 const ORDRE_LIBRE = new Set(["sandbox_writes_ext", "sandbox_writes_user", "tools_usage", "tool_call_volume"]);
 
@@ -137,12 +106,12 @@ const ORDRE_LIBRE = new Set(["sandbox_writes_ext", "sandbox_writes_user", "tools
 function egauxAuxExAequoPres(a: unknown, b: unknown): boolean {
   const wa = a as Dict;
   const wb = b as Dict;
-  if (pyJsonDumps({ ...wa, labels: null }) !== pyJsonDumps({ ...wb, labels: null })) return false;
+  if (JSON.stringify({ ...wa, labels: null }) !== JSON.stringify({ ...wb, labels: null })) return false;
   const la = (wa["labels"] ?? []) as unknown[];
   const lb = (wb["labels"] ?? []) as unknown[];
   const valeurs = (((wa["datasets"] as Dict[])[0] ?? {})["data"] ?? []) as unknown[];
   if (la.length !== lb.length || la.length !== valeurs.length) return false;
-  const textes = valeurs.map((v) => pyJsonDumps(v));
+  const textes = valeurs.map((v) => JSON.stringify(v));
   const dernier = textes[textes.length - 1];
   for (const v of new Set(textes)) {
     if (v === dernier) continue;
@@ -157,36 +126,26 @@ function egauxAuxExAequoPres(a: unknown, b: unknown): boolean {
   return true;
 }
 
-/** Compare widget par widget (message lisible) puis le texte entier ; sur PostgreSQL, les ex aequo des classements sont libres ; widgets du cache en trois parts par invariants (écart voulu). */
+/** Compare widget par widget (message lisible) puis le tout ; sur PostgreSQL, les ex aequo des classements sont libres. */
 function comparerWidgets(
   obtenu: Dict,
-  texteBrut: string,
+  attendu: Dict,
   cle: string | null,
   nom: string,
   moteur: "sqlite" | "postgres" = "sqlite",
-  heures = 24,
 ): void {
-  const texte = layoutTroisParts(texteBrut);
-  const attendu = reecrit(texte);
   const donnees = (cle === null ? obtenu : obtenu[cle]) as Dict;
   const reference = (cle === null ? attendu : attendu[cle]) as Dict;
   expect(Object.keys(donnees), nom).toEqual(Object.keys(reference));
   let exAequo = false;
-  let ecart = false;
   for (const id of Object.keys(reference)) {
-    const [o, r] = [pyJsonDumps(donnees[id]), pyJsonDumps(reference[id])];
-    if (WIDGETS_CACHE.has(id) && reference[id] !== null && typeof reference[id] === "object") {
-      verifierTroisParts(id, donnees[id], reference[id], heures);
-      ecart = true;
-    } else if (o !== r && moteur === "postgres" && ORDRE_LIBRE.has(id)) {
+    const [o, r] = [JSON.stringify(donnees[id]), JSON.stringify(reference[id])];
+    if (o !== r && moteur === "postgres" && ORDRE_LIBRE.has(id)) {
       expect.soft(egauxAuxExAequoPres(donnees[id], reference[id]), `${id} (${nom}) : ${o} ≠ ${r}`).toBe(true);
       exAequo = true;
     } else expect.soft(o, `${id} (${nom})`).toBe(r);
   }
-  if (exAequo) return;
-  const expectedText = pyJsonDumps(attendu);
-  if (ecart) expect(masquerWidgets(pyJsonDumps(obtenu)), nom).toBe(masquerWidgets(expectedText));
-  else expect(pyJsonDumps(obtenu), nom).toBe(expectedText);
+  if (!exAequo) expect(JSON.stringify(obtenu), nom).toBe(JSON.stringify(attendu));
 }
 
 function contexte(t: BaseDeTest): ContexteMetriques {
@@ -291,7 +250,7 @@ describe("registre", () => {
   });
 });
 
-describe.each(MOTEURS)("tableau de bord et rapports rejoués contre le Python (%s)", (moteur) => {
+describe.each(MOTEURS)("tableau de bord et rapports rejoués (%s)", (moteur) => {
   let t: BaseDeTest;
   let ctx: ContexteMetriques;
 
@@ -312,38 +271,32 @@ describe.each(MOTEURS)("tableau de bord et rapports rejoués contre le Python (%
   it.each(E.portees.map((p) => [p] as const))("get_dashboard_config(%i)", async (portee) => {
     horloge(E.t0);
     const obtenu = await registre.getDashboardConfig(ctx, portee);
-    const texte = withRagTopModel(S.tableaux[String(portee)] as string, portee);
-    expect(pyJsonDumps(obtenu["layout"])).toBe(pyJsonDumps(reecrit(layoutTroisParts(texte))["layout"]));
-    comparerWidgets(obtenu, texte, "data", `${portee} h`, moteur, portee);
+    const attendu = S.tableaux[String(portee)] as Dict;
+    expect(JSON.stringify(obtenu["layout"])).toBe(JSON.stringify(attendu["layout"]));
+    comparerWidgets(obtenu, attendu, "data", `${portee} h`, moteur);
   });
 
   it("get_widgets_data", async () => {
     horloge(E.t0);
-    for (const [i, [ids, portee]] of E.widgets.entries())
-      comparerWidgets(
-        await registre.getWidgetsData(ctx, ids, portee),
-        S.widgets[i] as string,
-        null,
-        ids.join(","),
-        moteur,
-        portee,
-      );
+    for (const [i, [ids, portee]] of E.widgets.entries()) {
+      const obtenu = await registre.getWidgetsData(ctx, ids, portee);
+      comparerWidgets(obtenu, S.widgets[i] as Dict, null, ids.join(","), moteur);
+    }
   });
 
   it("rapport quotidien : instantané, résumé, référence de date", async () => {
     horloge(E.t0);
     const rapport = await buildDailyReport(ctx, 24, "2027-01-15", registre);
+    const videObtenu = summaryText({
+      widgets: {
+        kpi_dau: { value: null },
+        kpi_messages: { error: "x" },
+        usage_tokens: { value: 1.5, unit: "" },
+      },
+    });
     comparerWidgets(rapport, S.rapport, "widgets", "rapport", moteur);
-    expect(summaryText(rapport)).toBe(withoutRagFigure(wholeFloatsAsJs(S.resume)));
-    expect(
-      summaryText({
-        widgets: {
-          kpi_dau: { value: null },
-          kpi_messages: { error: "x" },
-          usage_tokens: { value: pyJsonLoads("1.5"), unit: "" },
-        },
-      }),
-    ).toBe(withoutRagFigure(S.resume_vide));
+    expect(summaryText(rapport)).toBe(S.resume);
+    expect(videObtenu).toBe(S.resume_vide);
     expect(["2027-01-15", "x", "2027-1-5"].map(dateToRefId)).toEqual(S.references);
   });
 
@@ -357,17 +310,16 @@ describe.each(MOTEURS)("tableau de bord et rapports rejoués contre le Python (%
     horloge(E.t0 + 120);
     dates.push(await generateAndStoreDailyDigest(t.base, ctx));
     expect(dates).toEqual(S.digest);
-    expect(pyJsonDumps(await listDailyReports(t.base))).toBe(pyJsonDumps(reecrit(S.liste)));
-    comparerWidgets((await getDailyReport(t.base, "2027-01-15")) as Dict, S.relu, "widgets", "relu", moteur);
-    expect(await getDailyReport(t.base, "1999-01-01")).toBeNull();
+    const relu = (await getDailyReport(t.base, "2027-01-15")) as Dict;
+    const liste = await listDailyReports(t.base);
     const notifs = await t.base.valeurs(
       "SELECT owner_user_id, kind, title, body, ref_type, ref_id FROM notifications ORDER BY id",
     );
-    expect(notifs.map((n) => n.map((v, i) => (i === 5 && v !== null ? Number(v) : v)))).toEqual(
-      S.notifications.map((n) =>
-        n.map((v, i) => (i === 3 && typeof v === "string" ? withoutRagFigure(wholeFloatsAsJs(v)) : v)),
-      ),
-    );
+    const notifications = notifs.map((n) => n.map((v, i) => (i === 5 && v !== null ? Number(v) : v)));
+    expect(JSON.stringify(liste)).toBe(JSON.stringify(S.liste));
+    comparerWidgets(relu, S.relu, "widgets", "relu", moteur);
+    expect(await getDailyReport(t.base, "1999-01-01")).toBeNull();
+    expect(notifications).toEqual(S.notifications);
     horloge(E.t0 + 401 * 86400);
     const purges = [];
     for (const r of [0, 400, 400]) purges.push(await purgeDailyReports(t.base, r));
@@ -398,9 +350,7 @@ describe.each(MOTEURS)("tableau de bord et rapports rejoués contre le Python (%
     const [ligne] = await t.base.valeurs(
       "SELECT event_type, value, tags_json, created_at FROM metric_events ORDER BY id DESC LIMIT 1",
     );
-    const tagsAsValue = (l: readonly unknown[] | undefined): unknown =>
-      l?.map((v, i) => (i === 2 && typeof v === "string" ? (JSON.parse(v) as unknown) : v));
-    expect(tagsAsValue(ligne)).toEqual(tagsAsValue(S.echantillon_ligne));
+    expect(ligne).toEqual(S.echantillon_ligne);
   });
 
   it("purge_old_metrics : rétention en jours, 0 = tout ce qui précède l'instant", async () => {
@@ -426,7 +376,7 @@ describe("traces des erreurs avalées", () => {
       avaler(tag, () => {
         throw new ErreurNommee(type, type === "KeyError" ? `'${msg}'` : msg);
       });
-    expect(snapshot()).toEqual(JSON.parse(S.traces));
-    expect(snapshot(1)).toEqual(JSON.parse(S.traces_limite));
+    expect(snapshot()).toEqual(S.traces);
+    expect(snapshot(1)).toEqual(S.traces_limite);
   });
 });

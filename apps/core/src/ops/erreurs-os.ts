@@ -1,10 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/ops/erreurs-os.ts — system errors of Node in the backup, restore and CLI code: how they are recognized, which ones mean that nothing is there, and the text an administrator reads. */
-import { statSync } from "node:fs";
-import type { BigIntStats } from "node:fs";
-
-import { isErrno } from "@elpis/common";
-
+/** apps/core/src/ops/erreurs-os.ts — system errors of Node in the backup, restore and CLI code: how they are recognized and the text an administrator reads. */
 interface ErreurSysteme {
   code: string;
 }
@@ -27,14 +22,4 @@ export function errorText(e: unknown): string {
 /** The last line of a command that fails: a system error's Node message, `Name: message` for any other error. */
 export function errorLine(e: unknown): string {
   return e instanceof Error && !estErreurOs(e) ? `${e.name}: ${e.message}` : errorText(e);
-}
-
-/** Entry at `p` with links followed, `undefined` when there is none: no entry, a dead link or a link loop; any other failure throws. */
-export function statIfPresent(p: string): BigIntStats | undefined {
-  try {
-    return statSync(p, { bigint: true, throwIfNoEntry: false });
-  } catch (e) {
-    if (isErrno(e, "ELOOP")) return undefined;
-    throw e;
-  }
 }

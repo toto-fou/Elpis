@@ -177,12 +177,17 @@ export function sandboxImportMaxPct(): number {
   return Math.max(1, Math.min(100, configFile().app.sandbox_import_max_pct));
 }
 
+/** `name` in the database's folder, joined as written: a `..` of DB_PATH applies after the links before it, as for the database file itself. */
+export function besideDatabase(name: string): string {
+  return `${path.posix.dirname(config.DB_PATH)}/${name}`;
+}
+
 /** `APP_DB_PASSWORD`, sinon `.db_password` du dossier de la base (relu à chaque connexion), sinon `""`. `trim()` natif suffit : le fichier est `ELPIS_` + hex écrit par deploy/configure.py. */
 export function dbPassword(): string {
   const explicite = process.env["APP_DB_PASSWORD"];
   if (explicite) return explicite;
   try {
-    return STRICT_UTF8.decode(readFileSync(`${path.posix.dirname(config.DB_PATH)}/.db_password`)).trim();
+    return STRICT_UTF8.decode(readFileSync(besideDatabase(".db_password"))).trim();
   } catch (e) {
     if (estErreurSysteme(e)) return "";
     throw e;

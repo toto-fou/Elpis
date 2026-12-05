@@ -125,18 +125,30 @@ describe("rglobTrie: every entry, links listed but never walked, sorted part by 
   });
 });
 
-describe("library roots (as written) and the write lock (in normal form) from the environment", () => {
+describe("library roots (instance library physical, shipped as written) and the write lock (in normal form) from the environment", () => {
   const rows: [string | undefined, string][] = [
     [undefined, "<repo>/user_db/global_skills"],
     [" /srv/x ", "/srv/x"],
-    ["/srv//x/./", "/srv//x/./"],
-    ["rel//x", "rel//x"],
-    ["/a/../b", "/a/../b"],
+    ["/srv//x/./", "/srv/x"],
+    ["/a/../b", "/b"],
+    ["{S}/escape/../lib", "{T}/lib"],
   ];
   it.each(rows)("APP_SKILLS_DIR %j → %j", (value, expected) => {
-    vi.stubEnv("APP_SKILLS_DIR", value);
-    expect(racineSkillsGlobale().replace(racineDepot(), "<repo>")).toBe(expected);
-    expect(racineSkillsApprises().replace(racineDepot(), "<repo>")).toBe(`${expected}/learned`);
+    vi.stubEnv("APP_SKILLS_DIR", value === undefined ? undefined : withS(value));
+    const shown = (p: string): string => String(withoutS(p)).replace(racineDepot(), "<repo>");
+    expect(shown(racineSkillsGlobale())).toBe(expected);
+    expect(shown(racineSkillsApprises())).toBe(`${expected}/learned`);
+  });
+
+  it("a relative APP_SKILLS_DIR is taken from the working folder", () => {
+    vi.stubEnv("APP_SKILLS_DIR", "rel//x");
+    expect(racineSkillsGlobale()).toBe(`${process.cwd()}/rel/x`);
+  });
+
+  it("write lock beside a library written with `..` after a link: in the library's physical folder", () => {
+    vi.stubEnv("SKILLS_LOCK_PATH", undefined);
+    vi.stubEnv("APP_SKILLS_DIR", withS("{S}/escape/../lib"));
+    expect(withoutS(cheminVerrouSkills(racineSkillsGlobale))).toBe("{T}/lib/.skills_write.lock");
   });
 
   it("shipped library: APP_SHIPPED_SKILLS_DIR, else <repo>/apps/core/skills", () => {

@@ -2,7 +2,7 @@
 /** packages/db/test/failure-paths.test.ts — failures that used to be swallowed now surface or are traced (SQLite). */
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import { brancherJournal } from "@elpis/common";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -19,6 +19,7 @@ vi.mock("@elpis/config", async (original) => {
       get: (target, key, receiver) =>
         key === "DB_PATH" ? mockConfig.dbPath : Reflect.get(target, key, receiver),
     }),
+    besideDatabase: (name: string) => `${dirname(mockConfig.dbPath)}/${name}`,
     configFile: () => ({ database: { generation: 3 } }),
   };
 });

@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/memory/routes.ts — mémoire long terme du compte : état, édition, audit, effacement, détail et annulation des écritures (shared_infra/memory/routes.py). */
-import { statSync } from "node:fs";
 import { appendFile, mkdir, readdir, stat, unlink } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 
@@ -12,6 +11,7 @@ import {
   bestEffort,
   isErrno,
   readEach,
+  statIfPresent,
   warnThrottled,
   trimKeyText,
   fixedText,
@@ -94,7 +94,7 @@ function dossierMemoire(username: string): Promise<string> {
 async function etatFichier(p: string): Promise<Dict> {
   const [limMemoire, limUtilisateur] = limites();
   const limit = basename(p) === "USER.md" ? limUtilisateur : limMemoire;
-  if (statSync(p, { throwIfNoEntry: false }) === undefined)
+  if (statIfPresent(p) === undefined)
     return {
       exists: false,
       path: p,
@@ -178,12 +178,12 @@ async function etatMemoire(base: Base, uid: number, username: string): Promise<D
   };
   await bestEffort("[memory] origins lookup", () => ajouterOrigines(base, uid, dossier, out));
   const scopes = join(dossier, "scopes");
-  if (statSync(scopes, { throwIfNoEntry: false }) !== undefined) {
+  if (statIfPresent(scopes) !== undefined) {
     for (const nom of (await readdir(scopes)).sort(comparePointsDeCode)) {
       const d = join(scopes, nom);
-      if (statSync(d, { throwIfNoEntry: false })?.isDirectory() !== true) continue;
+      if (statIfPresent(d)?.isDirectory() !== true) continue;
       const mf = join(d, "MEMORY.md");
-      if (statSync(mf, { throwIfNoEntry: false }) === undefined) continue;
+      if (statIfPresent(mf) === undefined) continue;
       const etat = await etatFichier(mf);
       etat["scope_hash"] = nom;
       (out["scopes"] as Dict[]).push(etat);
@@ -204,10 +204,10 @@ async function supprimerSousVerrou(p: string): Promise<[boolean, string | null, 
     await unlink(p);
   };
   try {
-    if (statSync(p, { throwIfNoEntry: false }) === undefined) return [false, null, null];
+    if (statIfPresent(p) === undefined) return [false, null, null];
     if (p.endsWith(".md"))
       await storeTransaction(p, DEFAULT_LOCK_TIMEOUT_S, async () => {
-        if (statSync(p, { throwIfNoEntry: false }) !== undefined) await lireEtSupprimer();
+        if (statIfPresent(p) !== undefined) await lireEtSupprimer();
       });
     else await lireEtSupprimer();
     return [true, null, contenu];
@@ -320,7 +320,7 @@ function resumeAudit(entries: readonly unknown[]): Dict {
 /** Les `limite` dernières lignes JSON lisibles de `.audit.jsonl` ; une ligne non JSON est sautée, une erreur arrête la lecture. */
 export async function lignesAudit(chemin: string, limite: number): Promise<unknown[]> {
   const sortie: unknown[] = [];
-  if (statSync(chemin, { throwIfNoEntry: false }) === undefined) return sortie;
+  if (statIfPresent(chemin) === undefined) return sortie;
   let lignes: string[];
   try {
     lignes = (await readTextLf(chemin)).split("\n");
@@ -469,7 +469,7 @@ export function creerFamilleMemoire(dep: DependancesMemoire): Famille {
           }
           const scopes = join(dossier, "scopes");
           try {
-            if (statSync(scopes, { throwIfNoEntry: false }) !== undefined) {
+            if (statIfPresent(scopes) !== undefined) {
               await rmtree(scopes);
               removed.push("scopes/");
             }

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/ops/bascule.ts — bascule de la base d'un moteur à l'autre (page admin « Base de données ») : drapeau de maintenance, tâche de fond, config.json (shared_infra/ops/db_switch.py). */
 import { existsSync, readFileSync, renameSync, rmSync } from "node:fs";
-import { dirname, join } from "node:path";
 
 import {
   bestEffort,
@@ -13,6 +12,7 @@ import {
   warnThrottled,
 } from "@elpis/common";
 import {
+  besideDatabase,
   config,
   CONFIG_ILLISIBLE,
   configFile,
@@ -41,16 +41,12 @@ const MUTATING = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 const ALLOWED_PREFIXES = ["/api/admin/database", "/api/auth/", "/api/admin/internal/"];
 const CONN_KEYS = ["host", "port", "name", "user", "tls"] as const;
 
-function dataDir(): string {
-  return dirname(config.DB_PATH);
-}
-
 export function cheminJob(): string {
-  return join(dataDir(), ".db_job.json");
+  return besideDatabase(".db_job.json");
 }
 
 export function cheminDrapeau(): string {
-  return join(dataDir(), ".db_maintenance");
+  return besideDatabase(".db_maintenance");
 }
 
 function estDict(v: unknown): v is Dict {
@@ -179,7 +175,7 @@ function enCours(): boolean {
 }
 
 function cheminMotDePasse(pending = false): string {
-  return join(dataDir(), pending ? ".db_password.pending" : ".db_password");
+  return besideDatabase(pending ? ".db_password.pending" : ".db_password");
 }
 
 /** Mot de passe dans un fichier secret 0600 hors de config.json (0640 sous le groupe des données : tous les services s'y connectent). */

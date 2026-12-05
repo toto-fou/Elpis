@@ -2,11 +2,9 @@
 /** apps/core/src/admin/config-sous-verrou.ts — lire-modifier-écrire de config.json par la console, sous `config.json.lock` (le Python écrivait sans verrou). */
 import { readFileSync } from "node:fs";
 
-import { estDict, HttpError, parseJsonNonFinite, warnThrottled } from "@elpis/common";
+import { estDict, HttpError, parseJsonNonFinite, statIfPresent, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config, sousVerrouConfigJson, writeConfigJson } from "@elpis/config";
-
-import { statIfPresent } from "../ops/erreurs-os";
 
 /** config.json is read as strict UTF-8 with a leading BOM kept, so a file starting with one does not parse. */
 const STRICT_UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });

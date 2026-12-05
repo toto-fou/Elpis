@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
-/** packages/common/test/paths.test.ts — realpathLenient on a temporary tree (links, loops, a missing tail, `..` after a link, NUL, lone surrogates) and the wildcard dialect of matchesWildcard. */
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+/** packages/common/test/paths.test.ts — realpathLenient on a temporary tree (links, loops, a missing tail, `..` after a link, NUL, lone surrogates), the entry probe statIfPresent, and the wildcard dialect of matchesWildcard. */
+import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { matchesWildcard, realpathLenient, UnresolvablePathError } from "../src";
+import { matchesWildcard, realpathLenient, statIfPresent, UnresolvablePathError } from "../src";
 
 /** Temporary root, written `{T}` in the rows: `d/e`, file `d/f`, `rel` → d/e, `abs` → {T}/d, `d/e/up` → ../d, `loopa` ↔ `loopb`, `dangling` → nowhere, `d/tofile` → f. */
 let T = "";
@@ -90,6 +90,48 @@ describe("realpathLenient", () => {
       expect(realpathLenient(p), p).toBe(native);
     }
     expect(resolved).toBeGreaterThan(100);
+  });
+});
+
+describe("statIfPresent: an entry with links followed; nothing there when it is missing, a dead link or a link loop", () => {
+  const kind = (p: string): string => {
+    const st = statIfPresent(p);
+    if (st === undefined) return "absent";
+    return st.isDirectory() ? "folder" : st.isFile() ? "file" : "other";
+  };
+  const rows: [string, string][] = [
+    ["{T}/d/f", "file"],
+    ["{T}/d", "folder"],
+    ["{T}/rel", "folder"],
+    ["{T}/d/tofile", "file"],
+    ["{T}/absent", "absent"],
+    ["{T}/absent/x", "absent"],
+    ["{T}/d/f/x", "absent"],
+    ["{T}/dangling", "absent"],
+    ["{T}/loopa", "absent"],
+    ["{T}/loopa/x", "absent"],
+  ];
+  it.each(rows)("%j → %j", (p, expected) => {
+    expect(kind(p.replaceAll("{T}", T))).toBe(expected);
+  });
+
+  it("sizes and times in bigint", () => {
+    expect(typeof statIfPresent(`${T}/d/f`)?.mtimeNs).toBe("bigint");
+  });
+
+  it.skipIf(process.getuid?.() === 0)("a folder this account cannot search: the system error", () => {
+    const locked = path.join(T, "locked");
+    mkdirSync(locked);
+    chmodSync(locked, 0o000);
+    try {
+      expect(() => statIfPresent(path.join(locked, "x"))).toThrow(/^EACCES: permission denied, stat /u);
+    } finally {
+      chmodSync(locked, 0o755);
+    }
+  });
+
+  it("a NUL character: the call's own refusal", () => {
+    expect(() => statIfPresent(`${T}/a\0b`)).toThrow(/without null bytes/u);
   });
 });
 

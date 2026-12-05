@@ -2,7 +2,6 @@
 /** apps/core/src/appearance/skins.ts — registre des skins intégrés et importés : validation, état d'instance, feuille rendue, images servies (shared_infra/appearance/skins.py). */
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import type { Stats } from "node:fs";
 import path from "node:path";
 
 import {
@@ -16,6 +15,7 @@ import {
   estErreurValeur,
   isErrno,
   realpathLenient,
+  statIfPresent,
   warnThrottled,
   safeSlice,
 } from "@elpis/common";
@@ -155,16 +155,6 @@ export function registreMascottes(): string {
 /** Dossier des skins importés, relu à chaque appel. */
 export function skinsDir(): string {
   return config.SKINS_DIR;
-}
-
-/** Stats of an entry of a skins folder, `undefined` when it is missing or a link that loops: a broken entry is left out of a listing, never fatal to it. */
-export function entryStats(chemin: string): Stats | undefined {
-  try {
-    return statSync(chemin, { throwIfNoEntry: false });
-  } catch (e) {
-    if (isErrno(e, "ELOOP")) return undefined;
-    throw e;
-  }
 }
 
 const STRICT_UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
@@ -644,7 +634,7 @@ function nomDe(chemin: string): string {
 /** Vrai si le dossier a un editeur.css valide ; invalide : journalisé, le skin garde l'éditeur classique. */
 function aFeuilleEditeur(d: string): boolean {
   const chemin = path.posix.join(d, EDITEUR_CSS);
-  if (entryStats(chemin)?.isFile() !== true) return false;
+  if (statIfPresent(chemin)?.isFile() !== true) return false;
   try {
     validateCss(readSheet(chemin), new Set(assetNames(d)), EDITEUR_CSS);
     return true;
@@ -679,7 +669,7 @@ function chargerPlugin(d: string): SkinEntry | null {
   const vu = cachePlugins.get(d);
   if (vu && vu[0] === cle) return copyEntry(vu[1]);
   let man: Manifest;
-  const hasCss = entryStats(path.posix.join(d, "skin.css"))?.isFile() === true;
+  const hasCss = statIfPresent(path.posix.join(d, "skin.css"))?.isFile() === true;
   try {
     const brut = readFileSync(path.posix.join(d, "skin.json"));
     if (brut.length > MAX_JSON_BYTES) throw new SkinError("skin.json trop volumineux.");
@@ -721,7 +711,7 @@ export function oublierPlugin(d: string): void {
 /** Skins importés valides, triés par nom (`label.lower()`). */
 export function pluginSkins(): SkinEntry[] {
   const racine = skinsDir();
-  if (entryStats(racine)?.isDirectory() !== true) return [];
+  if (statIfPresent(racine)?.isDirectory() !== true) return [];
   const reserves = idsIntegres();
   reserves.add(SELF_ID);
   reserves.add(ID_PERSO);
@@ -730,7 +720,7 @@ export function pluginSkins(): SkinEntry[] {
     dossiers = readdirSync(racine)
       .sort(comparePointsDeCode)
       .map((nom) => path.posix.join(racine, nom))
-      .filter((d) => entryStats(d)?.isDirectory() === true);
+      .filter((d) => statIfPresent(d)?.isDirectory() === true);
   } catch (e) {
     if (estErreurOs(e)) return [];
     throw e;
@@ -806,7 +796,7 @@ export function dossierIntegre(id: string): string {
 /** URL de la feuille d'éditeur d'un skin, si son dossier en a une : sinon l'éditeur reste classique. */
 function urlFeuilleEditeur(e: SkinEntry): string | null {
   if (!e.builtin) return e.has_editeur === true ? `/api/skins/${e.id}/${EDITEUR_CSS}?v=${e.rev ?? ""}` : null;
-  return entryStats(path.posix.join(dossierIntegre(e.id), EDITEUR_CSS))?.isFile() === true
+  return statIfPresent(path.posix.join(dossierIntegre(e.id), EDITEUR_CSS))?.isFile() === true
     ? `/static/css/skins/${e.id || "ardoise"}/${EDITEUR_CSS}`
     : null;
 }
@@ -857,10 +847,10 @@ export function listSkins(includeDisabled = false): Dict[] {
 /** Images d'un dossier de plugin (noms conformes à `ASSET_RE`), triées. */
 export function assetNames(d: string): string[] {
   const a = path.posix.join(d, "assets");
-  if (entryStats(a)?.isDirectory() !== true) return [];
+  if (statIfPresent(a)?.isDirectory() !== true) return [];
   try {
     return readdirSync(a)
-      .filter((nom) => entryStats(path.posix.join(a, nom))?.isFile() === true && ASSET_RE.test(nom))
+      .filter((nom) => statIfPresent(path.posix.join(a, nom))?.isFile() === true && ASSET_RE.test(nom))
       .sort(comparePointsDeCode);
   } catch (e) {
     if (estErreurOs(e)) return [];
@@ -896,7 +886,7 @@ export function skinDetail(skinId: string): Dict {
     assets: assetNames(d),
   };
   const cheminEditeur = path.posix.join(d, EDITEUR_CSS);
-  if (entryStats(cheminEditeur)?.isFile() === true) {
+  if (statIfPresent(cheminEditeur)?.isFile() === true) {
     try {
       detail["editeur_css"] = readSheet(cheminEditeur);
     } catch (x) {
@@ -973,7 +963,7 @@ export function assetPath(skinId: unknown, nom: unknown): string | null {
     const racine = realpathLenient(base);
     const p = realpathLenient(path.posix.join(base, nom));
     if (p !== racine && !p.startsWith(racine.endsWith("/") ? racine : `${racine}/`)) return null;
-    return entryStats(p)?.isFile() === true ? p : null;
+    return statIfPresent(p)?.isFile() === true ? p : null;
   } catch (e) {
     if (estErreurOs(e) || estErreurValeur(e)) return null;
     throw e;

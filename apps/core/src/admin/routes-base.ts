@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/admin/routes-base.ts — page admin « Base de données » : état, test, enregistrement, simulation, bascule et retour à SQLite (routes/admin/database.py). */
 import { existsSync } from "node:fs";
-import { dirname, join } from "node:path";
 
 import { estDict, HttpError } from "@elpis/common";
 import {
+  besideDatabase,
   config,
   configFile,
   configView,
@@ -59,7 +59,7 @@ export function saved(env: NodeJS.ProcessEnv = process.env): Dict {
     user: db.user,
     tls: db.tls,
     pending: pending !== null,
-    password_present: Boolean(env["APP_DB_PASSWORD"]) || existsSync(join(dirname(config.DB_PATH), fichier)),
+    password_present: Boolean(env["APP_DB_PASSWORD"]) || existsSync(besideDatabase(fichier)),
   };
 }
 

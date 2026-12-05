@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/skills/path-forms.test.ts — path forms at the skill library's file decisions: the folder an archive lands in, a bundled file's place in its skill, the account's store and sandbox roots, and a looping link read by the tool. */
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from "node:fs";
+/** apps/core/test/skills/path-forms.test.ts — path forms at the skill library's file decisions: the folder an archive lands in, a bundled file's place in its skill, the account's store and sandbox roots, a looping link read by the tool, and writes under a library written with `..` after a link. */
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -11,8 +19,11 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   addUserSkillFile,
   ensureUserSkillsStore,
+  findGlobalEntry,
   installSkillZip,
   invalidateSkillsScanCache,
+  promoteLearnedSkill,
+  saveGlobalSkill,
   saveUserSkill,
 } from "../../src/skills/bibliotheque";
 import { magasinPerso, racineSandboxDuCompte, skillReadFile } from "../../src/skills/outils";
@@ -186,5 +197,60 @@ describe("skill_read_file on a link that loops", () => {
     } finally {
       restore();
     }
+  });
+});
+
+describe("a global library written `…/link/../skills`: saves, renames and promotions land where discovery scans", () => {
+  /** `{T}/g/x/link` → `{T}/g/y/a`: the library `{T}/g/x/link/../skills` is `{T}/g/y/skills` once the link is followed, `{T}/g/x/skills` when `..` is folded on the text. */
+  let restore: () => void = () => undefined;
+  const md = (name: string): string => `---\nname: ${name}\ndescription: d\n---\nbody\n`;
+  const library = (...parts: string[]): string => path.join(T, "g", "y", "skills", ...parts);
+  const discovered = async (name: string): Promise<string | null> => {
+    const dir = (await findGlobalEntry(name))?.skillDir ?? null;
+    return dir === null ? null : back(dir);
+  };
+
+  beforeAll(() => {
+    mkdirSync(path.join(T, "g", "x"), { recursive: true });
+    mkdirSync(path.join(T, "g", "y", "a"), { recursive: true });
+    for (const d of ["old", "learned/promo"]) mkdirSync(library(d), { recursive: true });
+    writeFileSync(library("old", "SKILL.md"), md("old"));
+    writeFileSync(library("learned", "promo", "SKILL.md"), md("promo"));
+    symlinkSync(path.join(T, "g", "y", "a"), path.join(T, "g", "x", "link"));
+    restore = poserEnv({ APP_SKILLS_DIR: `${T}/g/x/link/../skills` });
+    invalidateSkillsScanCache();
+  });
+
+  afterAll(() => {
+    restore();
+    invalidateSkillsScanCache();
+  });
+
+  it("a new skill is written in the folder discovery scans", async () => {
+    const dest = await saveGlobalSkill("demo", "d", "body");
+    expect([back(dest), await discovered("demo")]).toEqual([
+      "{T}/g/y/skills/demo/SKILL.md",
+      "{T}/g/y/skills/demo",
+    ]);
+  });
+
+  it("a renamed skill keeps its folder in the library", async () => {
+    const dest = await saveGlobalSkill("renamed", "d", "body", null, null, { prevName: "old" });
+    expect([back(dest), await discovered("renamed"), await discovered("old")]).toEqual([
+      "{T}/g/y/skills/renamed/SKILL.md",
+      "{T}/g/y/skills/renamed",
+      null,
+    ]);
+  });
+
+  it("a promoted learned skill moves into the library", async () => {
+    expect([back(await promoteLearnedSkill("promo")), await discovered("promo")]).toEqual([
+      "{T}/g/y/skills/promo",
+      "{T}/g/y/skills/promo",
+    ]);
+  });
+
+  it("nothing lands in the folder the override names before its link is followed", () => {
+    expect(existsSync(path.join(T, "g", "x", "skills"))).toBe(false);
   });
 });

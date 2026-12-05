@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/cli/base.ts — `./elpis db` : état de la base active, test d'une cible, copie vers une base vide, choix du moteur dans config.json. */
 import { writeFileSync } from "node:fs";
-import path from "node:path";
 import { createInterface } from "node:readline";
 import { Writable } from "node:stream";
 
 import { bestEffort, ecrireSecret, modePartage } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import {
+  besideDatabase,
   config,
   DB_BACKENDS_RETIRED,
   lireConfigDisque,
@@ -334,11 +334,7 @@ async function utiliser(
       tls: t.tls,
     };
     if (t.password)
-      ecrireSecret(
-        `${path.posix.dirname(config.DB_PATH)}/.db_password`,
-        Buffer.from(t.password, "utf8"),
-        modePartage(0o600, true),
-      );
+      ecrireSecret(besideDatabase(".db_password"), Buffer.from(t.password, "utf8"), modePartage(0o600, true));
   }
   // Seule la section database change, relue sous le verrou : un réglage posé pendant la sonde (gel du journal…) reste.
   await sousVerrouConfigJson(() => {

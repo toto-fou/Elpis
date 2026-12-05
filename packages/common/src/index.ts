@@ -99,7 +99,7 @@ export {
   messageErreurOs,
   messageRmtree,
 } from "./fichiers";
-export { matchesWildcard, realpathLenient, UnresolvablePathError } from "./paths";
+export { matchesWildcard, realpathLenient, statIfPresent, UnresolvablePathError } from "./paths";
 export {
   bitsInterdits,
   dossierDeConfiance,

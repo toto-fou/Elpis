@@ -235,6 +235,11 @@
       "count": 1
     }
   },
+  "apps/toolhost/test/fs-regex.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
+    }
+  },
   "apps/toolhost/test/office-vecteurs.test.ts": {
     "elpis/no-silent-failure": {
       "count": 1

@@ -13,6 +13,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { ChartDataError } from "../../src/charts/moteur/errors";
 import { reinitialiserRefus } from "../../src/charts/moteur/index";
 import { outilsChart, ressourcesChart } from "../../src/tools/mcp/famille-chart";
+import { integerKeysFirst } from "../charts/retired-rows";
 
 interface Cas {
   nom: string;
@@ -132,6 +133,12 @@ describe("outils chart_<type> et ressource chart:// rejoués contre le Python", 
     expect(V.cas.length).toBeGreaterThan(80);
   });
 
+  // Changed (F4.3): the cache file of this case holds its columns in the engine's key order (rule `integer-keys-first`, charts/retired-rows.ts).
+  it("one recorded case is read with integer-like keys first", () => {
+    const moved = V.cas.filter((c) => Object.values(c.fichiers ?? {}).some((t) => integerKeysFirst(t) !== t));
+    expect(moved.map((c) => c.nom)).toEqual(["bar-cles-entieres"]);
+  });
+
   for (const c of V.cas)
     it(`${c.type} ${c.nom}`, () => {
       if (c.type === "ressource") {
@@ -144,11 +151,14 @@ describe("outils chart_<type> et ressource chart:// rejoués contre le Python", 
         return;
       }
       const o = rejouer(c);
-      learnIds(c.fichiers ?? {}, o.fichiers);
+      const recordedFiles = Object.fromEntries(
+        Object.entries(c.fichiers ?? {}).map(([file, text]) => [file, integerKeysFirst(text)]),
+      );
+      learnIds(recordedFiles, o.fichiers);
       // The engine's data errors carry the text of the recorded exception, not its Python class name.
       const recorded = c.resultat.replace(/^\{"exception": "\w+Error"/, '{"exception": "ChartDataError"');
       expect(o.resultat).toBe(withIds(recorded.replaceAll("<RACINE>", racine)));
       // The option is written as JSON text (`120`, no blank after `,` and `:`): files compared by their values.
-      expect(filesAsJson(o.fichiers, (file) => file)).toEqual(filesAsJson(c.fichiers ?? {}, withIds));
+      expect(filesAsJson(o.fichiers, (file) => file)).toEqual(filesAsJson(recordedFiles, withIds));
     });
 });

@@ -47,7 +47,7 @@ import {
   SpecError,
 } from "../../src/charts/moteur/spec";
 import { dureeFois, dureeJours } from "../../src/charts/moteur/temps";
-import { RetiredRows, rewordedMessage, ruleOfCall, ruleOfFalsyValue } from "./retired-rows";
+import { integerKeysFirst, RetiredRows, rewordedMessage, ruleOfCall, ruleOfFalsyValue } from "./retired-rows";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { ecrit, nombre, sansEcartsVoulus, V } from "./vecteurs-moteur";
 
@@ -56,23 +56,6 @@ const RETIRED_FOLD = { truthiness: 2 };
 const RETIRED_NUMBERS = { "bool-as-count": 2, "non-ascii-digits": 27 };
 const RETIRED_DATES = { "non-ascii-digits": 3 };
 const RETIRED_SPECS = { "bool-as-count": 2, "python-spelling": 1, "int-digit-limit": 1 };
-
-/** Changed (F4.3): parts of recorded outcomes in the written order of integer-like keys, and the same parts in the order the engine reads them (RULES["integer-keys-first"]). */
-const INTEGER_KEYS_FIRST: readonly (readonly [string, string])[] = [
-  ['[["2", "x"], ["1", "y"], ["b", 1]]', '[["1", "y"], ["2", "x"], ["b", 1]]'],
-  [
-    '["2", "text", null, 0, false, false, null], ["1", "number", null, 0, false, false, null]',
-    '["1", "number", null, 0, false, false, null], ["2", "text", null, 0, false, false, null]',
-  ],
-];
-
-/** `recorded` with the parts above in the engine's order; `moved.rows` counts the outcomes that held one. */
-function integerKeysFirst(recorded: string, moved: { rows: number }): string {
-  let text = recorded;
-  for (const [was, now] of INTEGER_KEYS_FIRST) text = text.replaceAll(was, now);
-  if (text !== recorded) moved.rows += 1;
-  return text;
-}
 
 /** The message of the error `f` raises, "aucune" when it raises none. */
 function exceptionMessage(f: () => unknown): string {
@@ -199,7 +182,7 @@ describe("number text past the doubles", () => {
 
 describe("lecture des lignes", () => {
   it("toRecords : toutes les formes de données", () => {
-    const moved = { rows: 0 };
+    let moved = 0;
     for (const e of V.enregistrements as any[]) {
       const notes = new Notes();
       let obtenu: unknown;
@@ -218,16 +201,20 @@ describe("lecture des lignes", () => {
       const attendu = e.exception
         ? { exception: { message: rewordedMessage(e.exception.message, { data: e.data }) } }
         : { lignes: e.lignes, fixes: e.fixes, warnings: e.warnings };
-      expect(ecrit(obtenu), ecrit(e.data).slice(0, 80)).toBe(integerKeysFirst(ecrit(attendu), moved));
+      const recorded = ecrit(attendu);
+      const expected = integerKeysFirst(recorded);
+      if (expected !== recorded) moved += 1;
+      expect(ecrit(obtenu), ecrit(e.data).slice(0, 80)).toBe(expected);
     }
-    expect(moved.rows).toBe(4);
+    // Changed (F4.3): the rows of rule `integer-keys-first` (retired-rows.ts).
+    expect(moved).toBe(4);
   });
 });
 
 describe("spécification canonique", () => {
   it("buildSpec : colonnes, rôles, options et notes", () => {
     const retired = new RetiredRows();
-    const moved = { rows: 0 };
+    let moved = 0;
     for (const e of V.specs as any[]) {
       let obtenu: unknown;
       try {
@@ -276,18 +263,18 @@ describe("spécification canonique", () => {
             : { exception: { message: err instanceof Error ? err.message : String(err) } };
       }
       const { nom: _nom, args: _args, ...attendu } = e;
-      const a = integerKeysFirst(
-        ecrit(
-          attendu.exception
-            ? { exception: { message: rewordedMessage(attendu.exception.message, e.args) } }
-            : attendu,
-        ),
-        moved,
+      const recorded = ecrit(
+        attendu.exception
+          ? { exception: { message: rewordedMessage(attendu.exception.message, e.args) } }
+          : attendu,
       );
+      const a = integerKeysFirst(recorded);
+      if (a !== recorded) moved += 1;
       retired.run(ruleOfCall(e.args), () => expect(ecrit(sansEcartsVoulus(obtenu, true)), e.nom).toBe(a));
     }
     expect(retired.counts).toEqual(RETIRED_SPECS);
-    expect(moved.rows).toBe(1);
+    // Changed (F4.3): the row of rule `integer-keys-first` (retired-rows.ts).
+    expect(moved).toBe(1);
   });
 });
 

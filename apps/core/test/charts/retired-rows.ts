@@ -23,6 +23,24 @@ export const RULES = {
 
 export type Rule = keyof typeof RULES;
 
+/** Parts of recorded outcomes in the written order of integer-like keys, and the same parts in the order the engine reads them (rule `integer-keys-first`). */
+const INTEGER_KEYS_FIRST: readonly (readonly [string, string])[] = [
+  ['[["2", "x"], ["1", "y"], ["b", 1]]', '[["1", "y"], ["2", "x"], ["b", 1]]'],
+  [
+    '["2", "text", null, 0, false, false, null], ["1", "number", null, 0, false, false, null]',
+    '["1", "number", null, 0, false, false, null], ["2", "text", null, 0, false, false, null]',
+  ],
+  [
+    '"columns": ["2", "1", "b"], "rows": [["a", 5, 4], ["b", 7, 3]]',
+    '"columns": ["1", "2", "b"], "rows": [[5, "a", 4], [7, "b", 3]]',
+  ],
+];
+
+/** `recorded` with each part above in the engine's order. */
+export function integerKeysFirst(recorded: string): string {
+  return INTEGER_KEYS_FIRST.reduce((text, [was, now]) => text.replaceAll(was, now), recorded);
+}
+
 const NON_ASCII_DIGIT = /(?![0-9])\p{Nd}/u;
 const C0_SEPARATOR = new RegExp(`[${String.fromCharCode(0x1c)}-${String.fromCharCode(0x1f)}]`);
 const OVER_DIGIT_LIMIT = /\d{4301}/u;

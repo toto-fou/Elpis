@@ -59,7 +59,7 @@ describe("table, delegation, scope, binding (recorded vectors)", () => {
         scopes: d.scopes,
         claims: d.claims,
       });
-      expect(Object.keys(j.claims)).toEqual(Object.keys(d.claims));
+      expect(Object.keys(j.claims)).toEqual(Object.keys(d.claims ?? {}));
     }
   });
 

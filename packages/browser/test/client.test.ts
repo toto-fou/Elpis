@@ -294,7 +294,7 @@ describe("transport contre un faux service navigateur", () => {
   });
 
   it("req: the recorded results and the requests the service received (owner imposed)", async () => {
-    for (const [i, c] of v.transport.req.entries()) {
+    for (const c of v.transport.req) {
       recu = [];
       const r = await client(c.appel).req(c.appel.m, c.appel.e, {
         json: c.appel.json,
@@ -307,7 +307,7 @@ describe("transport contre un faux service navigateur", () => {
   }, 30_000);
 
   it("req_status : statut et corps bruts, -1 sur échec de transport", async () => {
-    for (const [i, c] of v.transport.req_status.entries()) {
+    for (const c of v.transport.req_status) {
       recu = [];
       const r = await client(c.appel).reqStatus(c.appel.m, c.appel.e, {
         json: c.appel.json,

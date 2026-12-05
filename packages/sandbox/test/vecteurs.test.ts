@@ -304,7 +304,6 @@ describe("scénarios de cycle de vie (faux docker)", () => {
       const remplacer = (v: unknown): unknown => JSON.parse(JSON.stringify(v).replaceAll(racine, "{racine}"));
       const marqueur = path.join(racine, "alice", ".work-modes-v1");
       const dossierAgent = path.join(racine, "alice", ".elpis-agent");
-      const entree0 = cli.entrees[0];
       expect(remplacer(cli.appels)).toEqual(sc.appels);
       expect(remplacer(cli.lances)).toEqual(sc.lances);
       expect(remplacer(resultat)).toEqual(sc.resultat);

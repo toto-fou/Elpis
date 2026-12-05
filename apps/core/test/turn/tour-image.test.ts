@@ -467,9 +467,10 @@ describe("au-delà des vecteurs", () => {
         }),
       });
       const lignes = r.body.trim().split("\n");
-      expect(lignes.at(-1)).toBe('{"type": "session_expired"}');
+      // Changed: NDJSON lines are compact JSON.
+      expect(lignes.at(-1)).toBe('{"type":"session_expired"}');
       expect(lignes.filter((l) => l.includes("session_expired"))).toHaveLength(1);
-      expect(lignes.some((l) => l.includes('"type": "final"'))).toBe(false);
+      expect(lignes.some((l) => l.includes('"type":"final"'))).toBe(false);
     } finally {
       await surveille.close();
       etat.etats = [];
@@ -508,7 +509,7 @@ describe("au-delà des vecteurs", () => {
         JSON.stringify({ chat_id: "parti", messages: [{ role: "user", content: "un chat" }], image_gen: {} }),
       );
     });
-    expect(lignes[0]).toContain('"type": "mode"');
+    expect(lignes[0]).toContain('"type":"mode"');
     const chat = await attendre(
       () => getChat(t.base, 1, "parti"),
       (c) => ((c?.["messages"] as Dict[] | undefined)?.length ?? 0) === 2,
@@ -541,7 +542,7 @@ describe("au-delà des vecteurs", () => {
     });
     enrichi.sortie = null;
     expect(r.statusCode).toBe(200);
-    expect(r.body).toContain('"type": "image_prompt"');
+    expect(r.body).toContain('"type":"image_prompt"');
     expect(enrichi.contexte).toEqual({ source: "chat", userId: 1, originId: "usage", parentId: "" });
   });
 

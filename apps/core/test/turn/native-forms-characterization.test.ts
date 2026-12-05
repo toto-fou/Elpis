@@ -28,6 +28,7 @@ import { admettreTour } from "../../src/turn/ouverture";
 import { mergeContinueMetrics } from "../../src/turn/persistance";
 import { prepareTurn } from "../../src/turn/preparation";
 import { preparerSuivi } from "../../src/turn/suivi-run";
+import { parseTurnBody } from "../../src/turn/turn-body-schema";
 
 const dump = (v: unknown): string => JSON.stringify(v) ?? "undefined";
 const failure = (e: unknown): string =>
@@ -111,7 +112,7 @@ describe("the request body of a turn", () => {
     try {
       const [p] = await prepareTurn(
         { base: t.base },
-        { messages: [{ role: "user", content: "x" }], ...data },
+        parseTurnBody({ messages: [{ role: "user", content: "x" }], ...data }),
         1,
         chat,
       );
@@ -122,6 +123,7 @@ describe("the request body of a turn", () => {
   };
 
   it("thinking_mode, is_continue and ephemeral, then resumable, in each form", async () => {
+    // F3.3: a flag is a JSON boolean, absent or null; any other form is refused (400).
     const rows: string[] = [];
     for (const [l, v] of FORMS) {
       const data: Dict = {};
@@ -134,21 +136,22 @@ describe("the request body of a turn", () => {
       "null -> [false,false,false] resumable=false",
       "true -> [true,true,true] resumable=true",
       "false -> [false,false,false] resumable=false",
-      "0 -> [false,false,false] resumable=false",
-      "1 -> [true,true,true] resumable=true",
-      "1.5 -> [true,true,true] resumable=true",
-      '"1" -> [true,true,true] resumable=true',
-      '"" -> [false,false,false] resumable=false',
-      '"x" -> [true,true,true] resumable=true',
-      '"false" -> [true,true,true] resumable=true',
-      "[] -> [false,false,false] resumable=false",
-      '["a"] -> [true,true,true] resumable=true',
-      "{} -> [false,false,false] resumable=false",
-      '{"k":1} -> [true,true,true] resumable=true',
+      '0 -> HttpError 400 "thinking_mode doit être un booléen" resumable=HttpError 400 "resumable doit être un booléen"',
+      '1 -> HttpError 400 "thinking_mode doit être un booléen" resumable=HttpError 400 "resumable doit être un booléen"',
+      '1.5 -> HttpError 400 "thinking_mode doit être un booléen" resumable=HttpError 400 "resumable doit être un booléen"',
+      '"1" -> HttpError 400 "thinking_mode doit être un booléen" resumable=HttpError 400 "resumable doit être un booléen"',
+      '"" -> HttpError 400 "thinking_mode doit être un booléen" resumable=HttpError 400 "resumable doit être un booléen"',
+      '"x" -> HttpError 400 "thinking_mode doit être un booléen" resumable=HttpError 400 "resumable doit être un booléen"',
+      '"false" -> HttpError 400 "thinking_mode doit être un booléen" resumable=HttpError 400 "resumable doit être un booléen"',
+      '[] -> HttpError 400 "thinking_mode doit être un booléen" resumable=HttpError 400 "resumable doit être un booléen"',
+      '["a"] -> HttpError 400 "thinking_mode doit être un booléen" resumable=HttpError 400 "resumable doit être un booléen"',
+      '{} -> HttpError 400 "thinking_mode doit être un booléen" resumable=HttpError 400 "resumable doit être un booléen"',
+      '{"k":1} -> HttpError 400 "thinking_mode doit être un booléen" resumable=HttpError 400 "resumable doit être un booléen"',
     ]);
   });
 
   it("connector_id in each form: the default engine, or the refusal of a connector that does not exist", async () => {
+    // F3.3: a safe integer or plain integer text names a connector; true, 1.5, "1_0" and other digits give the default engine, traced.
     const rows: string[] = [];
     const forms: [string, unknown][] = [
       ...FORMS,
@@ -163,11 +166,11 @@ describe("the request body of a turn", () => {
     expect(rows).toStrictEqual([
       "absent -> true",
       "null -> true",
-      'true -> HttpError 409 {"code":"engine_unavailable","reason":"missing","message":"Le serveur sélectionné n\'existe plus."}',
+      "true -> true",
       "false -> true",
       "0 -> true",
       '1 -> HttpError 409 {"code":"engine_unavailable","reason":"missing","message":"Le serveur sélectionné n\'existe plus."}',
-      '1.5 -> HttpError 409 {"code":"engine_unavailable","reason":"missing","message":"Le serveur sélectionné n\'existe plus."}',
+      "1.5 -> true",
       '"1" -> HttpError 409 {"code":"engine_unavailable","reason":"missing","message":"Le serveur sélectionné n\'existe plus."}',
       '"" -> true',
       '"x" -> true',
@@ -185,12 +188,13 @@ describe("the request body of a turn", () => {
   });
 
   it("messages in each form", async () => {
+    // F3.3: messages that are not a list are refused by the body schema ("messages doit être une liste"), "" and {} included.
     const rows: string[] = [];
     for (const [l, v] of FORMS) {
       const data: Dict = withKey({}, "messages", v);
       const chat = `m${(n += 1)}`;
       try {
-        const [p] = await prepareTurn({ base: t.base }, data, 1, chat);
+        const [p] = await prepareTurn({ base: t.base }, parseTurnBody(data), 1, chat);
         rows.push(`${l} -> ${dump(p.msgsForLlm.filter((m) => m["role"] !== "system").length)}`);
       } catch (e) {
         rows.push(`${l} -> ${failure(e)}`);
@@ -200,22 +204,23 @@ describe("the request body of a turn", () => {
       'absent -> HttpError 400 "messages: aucun message valide dans le payload"',
       'null -> HttpError 400 "messages: aucun message valide dans le payload"',
       'true -> HttpError 400 "messages doit être une liste"',
-      'false -> HttpError 400 "messages: aucun message valide dans le payload"',
-      '0 -> HttpError 400 "messages: aucun message valide dans le payload"',
+      'false -> HttpError 400 "messages doit être une liste"',
+      '0 -> HttpError 400 "messages doit être une liste"',
       '1 -> HttpError 400 "messages doit être une liste"',
       '1.5 -> HttpError 400 "messages doit être une liste"',
       '"1" -> HttpError 400 "messages doit être une liste"',
-      '"" -> HttpError 400 "messages: aucun message valide dans le payload"',
+      '"" -> HttpError 400 "messages doit être une liste"',
       '"x" -> HttpError 400 "messages doit être une liste"',
       '"false" -> HttpError 400 "messages doit être une liste"',
       '[] -> HttpError 400 "messages: aucun message valide dans le payload"',
       '["a"] -> HttpError 400 "messages: aucun message valide dans le payload"',
-      '{} -> HttpError 400 "messages: aucun message valide dans le payload"',
+      '{} -> HttpError 400 "messages doit être une liste"',
       '{"k":1} -> HttpError 400 "messages doit être une liste"',
     ]);
   });
 
   it("id and manifest of a posted server in each form", async () => {
+    // F3.3: a server id is non-empty text or a finite number other than 0; a manifest is non-empty text.
     const rows: string[] = [];
     for (const [l, v] of FORMS) {
       rows.push(
@@ -230,16 +235,16 @@ describe("the request body of a turn", () => {
       "manifest=absent -> []",
       "id=null -> []",
       "manifest=null -> []",
-      'id=true -> ["ext:True"]',
-      'manifest=true -> ["mf:True"]',
+      "id=true -> []",
+      "manifest=true -> []",
       "id=false -> []",
       "manifest=false -> []",
       "id=0 -> []",
       "manifest=0 -> []",
       'id=1 -> ["ext:1"]',
-      'manifest=1 -> ["mf:1"]',
+      "manifest=1 -> []",
       'id=1.5 -> ["ext:1.5"]',
-      'manifest=1.5 -> ["mf:1.5"]',
+      "manifest=1.5 -> []",
       'id="1" -> ["ext:1"]',
       'manifest="1" -> ["mf:1"]',
       'id="" -> []',
@@ -250,21 +255,24 @@ describe("the request body of a turn", () => {
       'manifest="false" -> ["mf:false"]',
       "id=[] -> []",
       "manifest=[] -> []",
-      'id=["a"] -> ["ext:[\'a\']"]',
-      'manifest=["a"] -> ["mf:[\'a\']"]',
+      'id=["a"] -> []',
+      'manifest=["a"] -> []',
       "id={} -> []",
       "manifest={} -> []",
-      'id={"k":1} -> ["ext:{\'k\': 1}"]',
-      'manifest={"k":1} -> ["mf:{\'k\': 1}"]',
+      'id={"k":1} -> []',
+      'manifest={"k":1} -> []',
     ]);
   });
 
   it("chat_id in each form", async () => {
+    // F3.3: the body schema refuses a chat_id that is not text (400); text is trimmed of \p{White_Space}.
     const rows: string[] = [];
     const forms: [string, unknown][] = [...FORMS, ['" c1 "', " c1 "]];
     for (const [l, v] of forms) {
       try {
-        rows.push(`${l} -> ${dump(await admettreTour({ base: t.base }, 1, withKey({}, "chat_id", v)))}`);
+        rows.push(
+          `${l} -> ${dump(await admettreTour({ base: t.base }, 1, parseTurnBody(withKey({}, "chat_id", v))))}`,
+        );
       } catch (e) {
         rows.push(`${l} -> ${failure(e)}`);
       }
@@ -272,19 +280,19 @@ describe("the request body of a turn", () => {
     expect(rows).toStrictEqual([
       'absent -> ""',
       'null -> ""',
-      'true -> "True"',
-      'false -> ""',
-      '0 -> ""',
-      '1 -> "1"',
-      '1.5 -> "1.5"',
+      'true -> HttpError 400 "chat_id doit être un texte"',
+      'false -> HttpError 400 "chat_id doit être un texte"',
+      '0 -> HttpError 400 "chat_id doit être un texte"',
+      '1 -> HttpError 400 "chat_id doit être un texte"',
+      '1.5 -> HttpError 400 "chat_id doit être un texte"',
       '"1" -> "1"',
       '"" -> ""',
       '"x" -> "x"',
       '"false" -> "false"',
-      '[] -> ""',
-      '["a"] -> "[\'a\']"',
-      '{} -> ""',
-      '{"k":1} -> "{\'k\': 1}"',
+      '[] -> HttpError 400 "chat_id doit être un texte"',
+      '["a"] -> HttpError 400 "chat_id doit être un texte"',
+      '{} -> HttpError 400 "chat_id doit être un texte"',
+      '{"k":1} -> HttpError 400 "chat_id doit être un texte"',
       '" c1 " -> "c1"',
     ]);
   });
@@ -309,6 +317,7 @@ describe("following a run", () => {
   });
 
   it("the first sequence number asked by `from`, in each form", async () => {
+    // F3.3: plain ASCII digits (sign allowed, \p{White_Space} trimmed); "1_2" and other digits read as 0.
     const j = new RunJournal(1, "s1", "r1");
     await j.open({ chat_id: "s1" });
     await j.flush();
@@ -337,9 +346,9 @@ describe("following a run", () => {
       '" 12 " -> 12',
       '"+12" -> 12',
       '"-3" -> 0',
-      '"1_2" -> 12',
-      '"１２" -> 12',
-      '"١٢" -> 12',
+      '"1_2" -> 0',
+      '"１２" -> 0',
+      '"١٢" -> 0',
       '"12.5" -> 0',
       '"1e2" -> 0',
       '"abc" -> 0',
@@ -349,12 +358,13 @@ describe("following a run", () => {
   });
 
   it("run ids keep letters and digits only", () => {
+    // F3.3: letters and digits of Unicode (\p{L}, \p{N}) as Node knows them.
     const ids: unknown[] = ["abc-123", "é_ñ", "١٢", "\u1c89x", "\u{1F600}a", "a".repeat(40), 5, null, ["x"]];
     expect(ids.map((i) => `${dump(i)} -> ${dump(safeRunId(i))}`)).toStrictEqual([
       '"abc-123" -> "abc123"',
       '"é_ñ" -> "éñ"',
       '"١٢" -> "١٢"',
-      '"\u1c89x" -> "x"',
+      '"\u1c89x" -> "\u1c89x"',
       '"😀a" -> "a"',
       '"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" -> "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"',
       '5 -> ""',
@@ -364,15 +374,16 @@ describe("following a run", () => {
   });
 
   it("a stream line", () => {
+    // F3.3: compact JSON by JSON.stringify.
     const events: unknown[] = [
       { type: "content_token", content: "é" },
       { type: "x", a: [1, { b: null }], f: 1.5, n: -0 },
       { type: "\u2028" },
     ];
     expect(events.map((e) => outcome(() => ligneNdjson(e)))).toStrictEqual([
-      '"{\\"type\\": \\"content_token\\", \\"content\\": \\"é\\"}\\n"',
-      '"{\\"type\\": \\"x\\", \\"a\\": [1, {\\"b\\": null}], \\"f\\": 1.5, \\"n\\": 0}\\n"',
-      '"{\\"type\\": \\"\u2028\\"}\\n"',
+      '"{\\"type\\":\\"content_token\\",\\"content\\":\\"é\\"}\\n"',
+      '"{\\"type\\":\\"x\\",\\"a\\":[1,{\\"b\\":null}],\\"f\\":1.5,\\"n\\":0}\\n"',
+      '"{\\"type\\":\\"\u2028\\"}\\n"',
     ]);
   });
 });
@@ -393,6 +404,7 @@ describe("client messages compared with the stored ones", () => {
   ];
 
   it("a stopped turn's tool state grafted back, by position and by equal question and answer", () => {
+    // F3.3: isDeepStrictEqual: true is not 1.
     const rows = PAIRS.map(([l, client, stored]) => {
       const filtres = [user(client), stopped("partial")];
       const persistables = [user(client), stopped("partial")];
@@ -404,10 +416,10 @@ describe("client messages compared with the stored ones", () => {
     });
     expect(rows).toStrictEqual([
       "same text -> 1",
-      "1 and true -> 1",
-      "0 and false -> 1",
+      "1 and true -> 0",
+      "0 and false -> 0",
       "1 and 1.0 -> 1",
-      "0 and -0 -> 1",
+      "0 and -0 -> 0",
       "keys in another order -> 1",
       "list and same list -> 1",
       "null and absent -> 1",
@@ -416,6 +428,7 @@ describe("client messages compared with the stored ones", () => {
   });
 
   it("a handover rebaseline accepted, and the lists of a continued message merged", () => {
+    // F3.3: isDeepStrictEqual: true is not 1, -0 is not 0.
     const rows = PAIRS.flatMap(([l, client, stored]) => {
       const merged: Dict = { task_runs: [client, "new"] };
       mergePrevSegmentLists({ task_runs: [stored ?? null] }, merged);
@@ -427,14 +440,14 @@ describe("client messages compared with the stored ones", () => {
     expect(rows).toStrictEqual([
       "same text handover -> true",
       'same text merged lists -> ["q","new"]',
-      "1 and true handover -> true",
-      '1 and true merged lists -> [true,"new"]',
-      "0 and false handover -> true",
-      '0 and false merged lists -> [false,"new"]',
+      "1 and true handover -> false",
+      '1 and true merged lists -> [true,1,"new"]',
+      "0 and false handover -> false",
+      '0 and false merged lists -> [false,0,"new"]',
       "1 and 1.0 handover -> true",
       '1 and 1.0 merged lists -> [1,"new"]',
-      "0 and -0 handover -> true",
-      '0 and -0 merged lists -> [0,"new"]',
+      "0 and -0 handover -> false",
+      '0 and -0 merged lists -> [0,0,"new"]',
       "keys in another order handover -> true",
       'keys in another order merged lists -> [[{"x":1,"text":"q","type":"text"}],"new"]',
       "list and same list handover -> true",
@@ -449,6 +462,7 @@ describe("client messages compared with the stored ones", () => {
 
 describe("other turn readers", () => {
   it("the resume instruction after a reply that is only reasoning, think tags in any case", () => {
+    // F3.3: a think tag spelled with İ or ı is no tag.
     const texts = [
       "<think>r</think>",
       "<THINK>r</THINK>\n",
@@ -459,13 +473,14 @@ describe("other turn readers", () => {
     expect(texts.map((x) => `${dump(x)} -> ${dump(resumeInstruction(x).slice(0, 40))}`)).toStrictEqual([
       '"<think>r</think>" -> "Your thinking phase is over. Now write y"',
       '"<THINK>r</THINK>\\n" -> "Your thinking phase is over. Now write y"',
-      '"<thİnk>r</thİnk>" -> "Your thinking phase is over. Now write y"',
-      '"<thınk>r</thınk>" -> "Your thinking phase is over. Now write y"',
+      '"<thİnk>r</thİnk>" -> "Resume your previous answer exactly wher"',
+      '"<thınk>r</thınk>" -> "Resume your previous answer exactly wher"',
       '"a <think>r</think>" -> "Resume your previous answer exactly wher"',
     ]);
   });
 
   it("durations of a continued message added and rounded", () => {
+    // F3.3: toFixed rounds an exact half up.
     const pairs: [number, number][] = [
       [0.0625, 0.0625],
       [0.1875, 0.1875],
@@ -479,15 +494,16 @@ describe("other turn readers", () => {
           `${a}+${b} -> ${dump(mergeContinueMetrics({ duration: a }, { duration: b })["duration"])}`,
       ),
     ).toStrictEqual([
-      "0.0625+0.0625 -> 0.12",
+      "0.0625+0.0625 -> 0.13",
       "0.1875+0.1875 -> 0.38",
-      "1.5+1.125 -> 2.62",
+      "1.5+1.125 -> 2.63",
       "2.6+0.075 -> 2.68",
       "1+0.005 -> 1",
     ]);
   });
 
   it("attached file blocks removed for the title, white space of each kind around their markers", () => {
+    // F3.3: white space is \p{White_Space}: FS, GS, RS and US no longer count.
     const spaces = [
       " ",
       "\t",
@@ -509,8 +525,8 @@ describe("other turn readers", () => {
       '" " -> "a b"',
       '"\\t" -> "a b"',
       '"\\u000b" -> "a b"',
-      '"\\u001c" -> "a b"',
-      '"\\u001f" -> "a b"',
+      '"\\u001c" -> "a ---\\u001cFILE: n.txt\\u001c---\\nbody\\n---\\u001cEND FILE\\u001c---\\u001cb"',
+      '"\\u001f" -> "a ---\\u001fFILE: n.txt\\u001f---\\nbody\\n---\\u001fEND FILE\\u001f---\\u001fb"',
       '"\u0085" -> "a b"',
       '"\u00a0" -> "a b"',
       '"\u2028" -> "a b"',

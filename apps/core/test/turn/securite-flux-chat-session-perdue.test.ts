@@ -88,7 +88,8 @@ describe("session perdue en plein flux de chat", () => {
     });
     expect(r.statusCode).toBe(200);
     const lignes = r.body.trim().split("\n");
-    expect(lignes.at(-1)).toBe('{"type": "session_expired"}');
+    // Changed: NDJSON lines are compact JSON.
+    expect(lignes.at(-1)).toBe('{"type":"session_expired"}');
     expect(lignes.filter((l) => l.includes("session_expired"))).toHaveLength(1);
     await vi.waitFor(() => expect(abandonne).toBe(true));
     expect(r.body).not.toContain("apres-abandon");

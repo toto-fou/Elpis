@@ -12,6 +12,7 @@ import { invalidateCache } from "../../src/llm/acces-moteurs";
 import { retirerFichiersJoints } from "../../src/turn/fichiers-joints";
 import { prepareTurn } from "../../src/turn/preparation";
 import type { DependancesTour } from "../../src/turn/preparation";
+import { parseTurnBody } from "../../src/turn/turn-body-schema";
 
 const B = BLANC_PY;
 const ANCIENNE = new RegExp(
@@ -128,7 +129,7 @@ describe("prepareTurn : titre du premier message", () => {
   const preparer = (content: string) =>
     prepareTurn(
       { base: t.base } as unknown as DependancesTour,
-      { messages: [{ role: "user", content }] },
+      parseTurnBody({ messages: [{ role: "user", content }] }),
       ALICE,
       "c".repeat(24),
     );

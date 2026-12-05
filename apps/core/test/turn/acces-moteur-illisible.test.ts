@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { invalidateCache, setPolicy } from "../../src/llm/acces-moteurs";
 import { prepareTurn } from "../../src/turn/preparation";
 import type { DependancesTour } from "../../src/turn/preparation";
+import { parseTurnBody } from "../../src/turn/turn-body-schema";
 
 let t: BaseDeTest;
 const ALICE = 2;
@@ -33,7 +34,12 @@ afterEach(async () => {
 /** Erreur HTTP levée par la préparation du tour (aucune autre dépendance n'est atteinte avant le contrôle d'accès). */
 async function refus(): Promise<{ statusCode: number; detail: unknown }> {
   try {
-    await prepareTurn({ base: t.base } as unknown as DependancesTour, DONNEES, ALICE, "c".repeat(24));
+    await prepareTurn(
+      { base: t.base } as unknown as DependancesTour,
+      parseTurnBody(DONNEES),
+      ALICE,
+      "c".repeat(24),
+    );
   } catch (e) {
     return e as { statusCode: number; detail: unknown };
   }

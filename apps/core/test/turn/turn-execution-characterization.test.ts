@@ -36,6 +36,7 @@ import {
 import { prepareTurn } from "../../src/turn/preparation";
 import { verrousChat, viderEtatPourTests } from "../../src/turn/etat";
 import { evenementsDuRun, preparerSuivi } from "../../src/turn/suivi-run";
+import { parseTurnBody } from "../../src/turn/turn-body-schema";
 
 /** JSON text of a value, big integers included (a float wrapper shows in Python's spelling, `2.0`). */
 const dump = (v: unknown): string =>
@@ -652,6 +653,7 @@ describe("run journal", () => {
   });
 
   it("consecutive events merged in the journal: counts and deltas, form by form", async () => {
+    // F3.3: journal lines are compact JSON; NaN and Infinity are written null, and an event holding a bigint (unreachable: engine replies are read by JSON.parse) is skipped with a warning.
     const out: string[] = [];
     for (const v of [2, ...ODD]) {
       const chat = `m${out.length}`;
@@ -674,20 +676,20 @@ describe("run journal", () => {
     }
     expect(out).toMatchInlineSnapshot(`
       [
-        "2 -> {"s": 2, "e": {"type": "content_token", "text": "ab", "n": 4}} | {"s": 3, "e": {"type": "tool_call_delta", "iter": 1, "index": 0, "reset": 2, "name_delta": "n", "args_delta": "x"}} | {"s": 4, "e": {"type": "run_end", "status": "done"}} | ",
-        "true -> {"s": 2, "e": {"type": "content_token", "text": "ab", "n": 2}} | {"s": 3, "e": {"type": "tool_call_delta", "iter": 1, "index": 0, "name_delta": true, "args_delta": "x", "reset": true}} | {"s": 4, "e": {"type": "tool_call_delta", "iter": 1, "index": 0, "name_delta": "n", "args_delta": true}} | {"s": 5, "e": {"type": "run_end", "status": "done"}} | ",
-        "1 -> {"s": 2, "e": {"type": "content_token", "text": "ab", "n": 2}} | {"s": 3, "e": {"type": "tool_call_delta", "iter": 1, "index": 0, "reset": 1, "name_delta": "n", "args_delta": "x"}} | {"s": 4, "e": {"type": "run_end", "status": "done"}} | ",
-        "0 -> {"s": 2, "e": {"type": "content_token", "text": "ab", "n": 2}} | {"s": 3, "e": {"type": "tool_call_delta", "iter": 1, "index": 0, "reset": 0, "name_delta": "n", "args_delta": "x"}} | {"s": 4, "e": {"type": "run_end", "status": "done"}} | ",
-        """ -> {"s": 2, "e": {"type": "content_token", "text": "ab", "n": 2}} | {"s": 3, "e": {"type": "tool_call_delta", "iter": 1, "index": 0, "reset": "", "name_delta": "n", "args_delta": "x"}} | {"s": 4, "e": {"type": "run_end", "status": "done"}} | ",
-        ""x" -> {"s": 2, "e": {"type": "content_token", "text": "ab", "n": 2}} | {"s": 3, "e": {"type": "tool_call_delta", "iter": 1, "index": 0, "reset": "x", "name_delta": "xn", "args_delta": "xx"}} | {"s": 4, "e": {"type": "run_end", "status": "done"}} | ",
-        ""12" -> {"s": 2, "e": {"type": "content_token", "text": "ab", "n": 2}} | {"s": 3, "e": {"type": "tool_call_delta", "iter": 1, "index": 0, "reset": "12", "name_delta": "12n", "args_delta": "x12"}} | {"s": 4, "e": {"type": "run_end", "status": "done"}} | ",
-        "[] -> {"s": 2, "e": {"type": "content_token", "text": "ab", "n": 2}} | {"s": 3, "e": {"type": "tool_call_delta", "iter": 1, "index": 0, "reset": [], "name_delta": "n", "args_delta": "x"}} | {"s": 4, "e": {"type": "run_end", "status": "done"}} | ",
-        "{} -> {"s": 2, "e": {"type": "content_token", "text": "ab", "n": 2}} | {"s": 3, "e": {"type": "tool_call_delta", "iter": 1, "index": 0, "reset": {}, "name_delta": "n", "args_delta": "x"}} | {"s": 4, "e": {"type": "run_end", "status": "done"}} | ",
-        "null -> {"s": 2, "e": {"type": "content_token", "text": "ab", "n": 2}} | {"s": 3, "e": {"type": "tool_call_delta", "iter": 1, "index": 0, "reset": null, "name_delta": "n", "args_delta": "x"}} | {"s": 4, "e": {"type": "run_end", "status": "done"}} | ",
-        "1.5 -> {"s": 2, "e": {"type": "content_token", "text": "ab", "n": 2}} | {"s": 3, "e": {"type": "tool_call_delta", "iter": 1, "index": 0, "reset": 1.5, "name_delta": "n", "args_delta": "x"}} | {"s": 4, "e": {"type": "run_end", "status": "done"}} | ",
-        "null -> {"s": 2, "e": {"type": "content_token", "text": "ab", "n": 2}} | {"s": 3, "e": {"type": "tool_call_delta", "iter": 1, "index": 0, "reset": NaN, "name_delta": "n", "args_delta": "x"}} | {"s": 4, "e": {"type": "run_end", "status": "done"}} | ",
-        "null -> {"s": 2, "e": {"type": "content_token", "text": "ab", "n": 2}} | {"s": 3, "e": {"type": "tool_call_delta", "iter": 1, "index": 0, "reset": Infinity, "name_delta": "n", "args_delta": "x"}} | {"s": 4, "e": {"type": "run_end", "status": "done"}} | ",
-        ""12345678901234567890n" -> {"s": 2, "e": {"type": "content_token", "text": "ab", "n": 2}} | {"s": 3, "e": {"type": "tool_call_delta", "iter": 1, "index": 0, "reset": 12345678901234567890, "name_delta": "n", "args_delta": "x"}} | {"s": 4, "e": {"type": "run_end", "status": "done"}} | ",
+        "2 -> {"s":2,"e":{"type":"content_token","text":"ab","n":4}} | {"s":3,"e":{"type":"tool_call_delta","iter":1,"index":0,"reset":2,"name_delta":"n","args_delta":"x"}} | {"s":4,"e":{"type":"run_end","status":"done"}} | ",
+        "true -> {"s":2,"e":{"type":"content_token","text":"ab","n":2}} | {"s":3,"e":{"type":"tool_call_delta","iter":1,"index":0,"name_delta":true,"args_delta":"x","reset":true}} | {"s":4,"e":{"type":"tool_call_delta","iter":1,"index":0,"name_delta":"n","args_delta":true}} | {"s":5,"e":{"type":"run_end","status":"done"}} | ",
+        "1 -> {"s":2,"e":{"type":"content_token","text":"ab","n":2}} | {"s":3,"e":{"type":"tool_call_delta","iter":1,"index":0,"reset":1,"name_delta":"n","args_delta":"x"}} | {"s":4,"e":{"type":"run_end","status":"done"}} | ",
+        "0 -> {"s":2,"e":{"type":"content_token","text":"ab","n":2}} | {"s":3,"e":{"type":"tool_call_delta","iter":1,"index":0,"reset":0,"name_delta":"n","args_delta":"x"}} | {"s":4,"e":{"type":"run_end","status":"done"}} | ",
+        """ -> {"s":2,"e":{"type":"content_token","text":"ab","n":2}} | {"s":3,"e":{"type":"tool_call_delta","iter":1,"index":0,"reset":"","name_delta":"n","args_delta":"x"}} | {"s":4,"e":{"type":"run_end","status":"done"}} | ",
+        ""x" -> {"s":2,"e":{"type":"content_token","text":"ab","n":2}} | {"s":3,"e":{"type":"tool_call_delta","iter":1,"index":0,"reset":"x","name_delta":"xn","args_delta":"xx"}} | {"s":4,"e":{"type":"run_end","status":"done"}} | ",
+        ""12" -> {"s":2,"e":{"type":"content_token","text":"ab","n":2}} | {"s":3,"e":{"type":"tool_call_delta","iter":1,"index":0,"reset":"12","name_delta":"12n","args_delta":"x12"}} | {"s":4,"e":{"type":"run_end","status":"done"}} | ",
+        "[] -> {"s":2,"e":{"type":"content_token","text":"ab","n":2}} | {"s":3,"e":{"type":"tool_call_delta","iter":1,"index":0,"reset":[],"name_delta":"n","args_delta":"x"}} | {"s":4,"e":{"type":"run_end","status":"done"}} | ",
+        "{} -> {"s":2,"e":{"type":"content_token","text":"ab","n":2}} | {"s":3,"e":{"type":"tool_call_delta","iter":1,"index":0,"reset":{},"name_delta":"n","args_delta":"x"}} | {"s":4,"e":{"type":"run_end","status":"done"}} | ",
+        "null -> {"s":2,"e":{"type":"content_token","text":"ab","n":2}} | {"s":3,"e":{"type":"tool_call_delta","iter":1,"index":0,"reset":null,"name_delta":"n","args_delta":"x"}} | {"s":4,"e":{"type":"run_end","status":"done"}} | ",
+        "1.5 -> {"s":2,"e":{"type":"content_token","text":"ab","n":2}} | {"s":3,"e":{"type":"tool_call_delta","iter":1,"index":0,"reset":1.5,"name_delta":"n","args_delta":"x"}} | {"s":4,"e":{"type":"run_end","status":"done"}} | ",
+        "null -> {"s":2,"e":{"type":"content_token","text":"ab","n":2}} | {"s":3,"e":{"type":"tool_call_delta","iter":1,"index":0,"reset":null,"name_delta":"n","args_delta":"x"}} | {"s":4,"e":{"type":"run_end","status":"done"}} | ",
+        "null -> {"s":2,"e":{"type":"content_token","text":"ab","n":2}} | {"s":3,"e":{"type":"tool_call_delta","iter":1,"index":0,"reset":null,"name_delta":"n","args_delta":"x"}} | {"s":4,"e":{"type":"run_end","status":"done"}} | ",
+        ""12345678901234567890n" -> {"s":2,"e":{"type":"content_token","text":"ab","n":2}} | {"s":4,"e":{"type":"run_end","status":"done"}} | ",
       ]
     `);
   });
@@ -750,11 +752,11 @@ describe("gates a stored chat and the posted servers open", () => {
       await upsertChat(t.base, 1, chat, "T", [], 1_700_000_000);
       const [p] = await prepareTurn(
         { base: t.base },
-        {
+        parseTurnBody({
           chat_id: chat,
           messages: [{ role: "user", content: "x" }],
           active_mcp_servers: [{ id: `shared:${id}`, filter_categories: cats }],
-        },
+        }),
         1,
         chat,
       );
@@ -782,7 +784,11 @@ describe("gates a stored chat and the posted servers open", () => {
         try {
           const [p] = await prepareTurn(
             { base: t.base },
-            { chat_id: chat, messages: [{ role: "user", content: "x" }], active_mcp_servers: [server] },
+            parseTurnBody({
+              chat_id: chat,
+              messages: [{ role: "user", content: "x" }],
+              active_mcp_servers: [server],
+            }),
             1,
             chat,
           );

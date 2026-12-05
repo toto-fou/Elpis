@@ -47,6 +47,8 @@
           ],
           "thinking": "t",
           "resume_thinking": "rt",
+            "tool_history_delta": 1,
+            "thinkingTruncated": "oui",
           "images": ["i"],
           "task_runs": [
             {
@@ -1296,7 +1298,9 @@
           "text": "b"
         },
         "x"
-      ]
+      ],
+      5,
+      { "a": 1 }
     ],
     "legendes": [
       ["  un   chat\n bleu ", 1],
@@ -1475,7 +1479,7 @@
         }
       ]
     ],
-    "reprises": ["<think>x</think>", "texte <think>x</think>", null, "<think>x"],
+    "reprises": ["<think>x</think>", "  <THİNK>x</think>  \n", "texte <think>x</think>", null, "<think>x"],
     "fc": [
       [
         [
@@ -1623,6 +1627,8 @@
             ],
             "thinking": "t",
             "resume_thinking": "rt",
+            "tool_history_delta": 1,
+            "thinkingTruncated": "oui",
             "images": ["i"],
             "task_runs": [
               {
@@ -2878,7 +2884,9 @@
     "textes": [
       ["", "", "z"],
       ["abc", "abc", "z\nabc"],
-      ["a b", "a b", "z\na b"]
+      ["a b", "a b", "z\na b"],
+      ["", "", "z"],
+      ["", "", "z"]
     ],
     "legendes": [
       "[Image générée : « un chat bleu »]",
@@ -2965,6 +2973,7 @@
     ],
     "reprises": [
       "Your thinking phase is over. Now write your final answer for the user, building on the reasoning above — without repeating or continuing it, and without <think> tags.",
+      "Resume your previous answer exactly where it stopped. Do not repeat it and do not restart it from the beginning — simply continue.",
       "Resume your previous answer exactly where it stopped. Do not repeat it and do not restart it from the beginning — simply continue.",
       "Resume your previous answer exactly where it stopped. Do not repeat it and do not restart it from the beginning — simply continue.",
       "Resume your previous answer exactly where it stopped. Do not repeat it and do not restart it from the beginning — simply continue."

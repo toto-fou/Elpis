@@ -185,7 +185,7 @@ describe("expansion vers le modèle", () => {
     expect(sansReprise).toStrictEqual([{ role: "user", content: "q" }]);
   });
 
-  it("consigne de reprise : raisonnement seul (casse Unicode de re.IGNORECASE) ou réponse entamée", () => {
+  it("consigne de reprise : raisonnement seul ou réponse entamée (la balise écrite avec U+0130 n'est pas reconnue)", () => {
     expect((E["reprises"] as unknown[]).map(resumeInstruction)).toStrictEqual(S["reprises"]);
   });
 

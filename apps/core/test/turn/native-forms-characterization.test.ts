@@ -58,7 +58,9 @@ const FORMS: [string, unknown][] = [
   ['"x"', "x"],
   ['"false"', "false"],
   ["[]", []],
+  ['["a"]', ["a"]],
   ["{}", {}],
+  ['{"k":1}', { k: 1 }],
 ];
 const withKey = (base: Dict, key: string, v: unknown): Dict =>
   v === undefined ? base : { ...base, [key]: v };
@@ -142,7 +144,9 @@ describe("the request body of a turn", () => {
       '"x" -> HttpError 400 "thinking_mode doit être un booléen" resumable=HttpError 400 "resumable doit être un booléen"',
       '"false" -> HttpError 400 "thinking_mode doit être un booléen" resumable=HttpError 400 "resumable doit être un booléen"',
       '[] -> HttpError 400 "thinking_mode doit être un booléen" resumable=HttpError 400 "resumable doit être un booléen"',
+      '["a"] -> HttpError 400 "thinking_mode doit être un booléen" resumable=HttpError 400 "resumable doit être un booléen"',
       '{} -> HttpError 400 "thinking_mode doit être un booléen" resumable=HttpError 400 "resumable doit être un booléen"',
+      '{"k":1} -> HttpError 400 "thinking_mode doit être un booléen" resumable=HttpError 400 "resumable doit être un booléen"',
     ]);
   });
 
@@ -172,7 +176,9 @@ describe("the request body of a turn", () => {
       '"x" -> true',
       '"false" -> true',
       "[] -> true",
+      '["a"] -> true',
       "{} -> true",
+      '{"k":1} -> true',
       '"0" -> true',
       '" 5 " -> HttpError 409 {"code":"engine_unavailable","reason":"missing","message":"Le serveur sélectionné n\'existe plus."}',
       '"5.0" -> true',
@@ -207,7 +213,9 @@ describe("the request body of a turn", () => {
       '"x" -> HttpError 400 "messages doit être une liste"',
       '"false" -> HttpError 400 "messages doit être une liste"',
       '[] -> HttpError 400 "messages: aucun message valide dans le payload"',
+      '["a"] -> HttpError 400 "messages: aucun message valide dans le payload"',
       '{} -> HttpError 400 "messages doit être une liste"',
+      '{"k":1} -> HttpError 400 "messages doit être une liste"',
     ]);
   });
 
@@ -247,8 +255,12 @@ describe("the request body of a turn", () => {
       'manifest="false" -> ["mf:false"]',
       "id=[] -> []",
       "manifest=[] -> []",
+      'id=["a"] -> []',
+      'manifest=["a"] -> []',
       "id={} -> []",
       "manifest={} -> []",
+      'id={"k":1} -> []',
+      'manifest={"k":1} -> []',
     ]);
   });
 
@@ -278,7 +290,9 @@ describe("the request body of a turn", () => {
       '"x" -> "x"',
       '"false" -> "false"',
       '[] -> HttpError 400 "chat_id doit être un texte"',
+      '["a"] -> HttpError 400 "chat_id doit être un texte"',
       '{} -> HttpError 400 "chat_id doit être un texte"',
+      '{"k":1} -> HttpError 400 "chat_id doit être un texte"',
       '" c1 " -> "c1"',
     ]);
   });

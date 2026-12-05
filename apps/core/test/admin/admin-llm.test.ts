@@ -9,7 +9,6 @@ import path from "node:path";
 
 import { signerSession } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
-import { pyJsonDumps, pyJsonLoads, safeSlice } from "@elpis/common";
 import { config, invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import type { Base, Valeur } from "@elpis/db";
@@ -32,63 +31,9 @@ import { FauxServeur } from "../llm/faux-serveur";
 
 type Dict = Record<string, unknown>;
 /** [compte, méthode, chemin, corps (JSON ou <<texte brut>>), statut TS si écart E19]. */
-type Etape = [string, string, string, unknown, number?];
+type Etape = [string, string, string, unknown];
 
-const TEXTE_V = readFileSync(new URL("../vecteurs/admin-llm.json", import.meta.url), "utf-8");
-/** Corps des étapes relus sans perte (`2.0` reste un flottant), réécrits comme `json.dumps`. */
-const CORPS = (pyJsonLoads(TEXTE_V) as { etapes: Etape[] }).etapes.map((e) => e[3]);
-
-/** Steps of a malformed form that changes nothing on either side: not replayed; admin/http-inputs-characterization.test.ts pins what the native layer answers. */
-const RETIRED_STEPS: ReadonlyMap<number, string> = new Map([
-  [4, "unreadable body: the one 400"],
-  [5, "body `[1]`: a 422, not a 500"],
-  [7, "`api_key` a number: a 422, not a 500"],
-  [15, "path id `abc`: a 422 in the native shape"],
-  [19, "`enabled` a text: a 422 before the bound check"],
-  [20, "`api_key` a list: a 422, not a 500"],
-  [21, "body `5`: a 422, not a 500"],
-  [22, "body a list: a 422, not a 500"],
-  [30, "path id `x`: a 422 in the native shape"],
-  [34, "path id `abc`: a 422 in the native shape"],
-  [38, "`allowed` a text: a 422"],
-  [39, "`allowed` absent: a 422"],
-  [40, "body `[1]`: a 422, not a 500"],
-  [41, "unreadable body: the one 400"],
-  [42, "an item that is a list: a 422, not a 500"],
-  [53, "unreadable body: the one 400"],
-  [54, "absent body: a 422"],
-  [55, "`mode` outside the enum: a 422"],
-  [56, "`mode` absent: a 422"],
-  [57, "`mode` a number: a 422, not a 500"],
-  [58, "body `[1]`: a 422, not a 500"],
-  [69, "`limit=abc`: a 422 in the native shape"],
-  [70, "an unsafe `limit`: a 422 `too_big`"],
-  [73, "`limit` and `user_id` not digits: a 422 in the native shape"],
-  [85, "an unsafe path id: a 422 `too_big`"],
-]);
-
-/** Steps of a malformed form Python coerced into an effect: replayed with the body a client sends for that effect. */
-const NATIVE_BODIES: ReadonlyMap<number, unknown> = new Map<number, unknown>([
-  [
-    18,
-    {
-      label: "  Nouveau  ",
-      base_url: "{llm}/v1",
-      enabled: false,
-      api_key: "  ",
-      models_json: "a,b",
-      max_models: "",
-    },
-  ],
-  [
-    23,
-    { label: "5", default_model: "", enabled: true, api_key: "sk-factice-nouvelle", max_concurrency: "4" },
-  ],
-  [25, { models_json: "2.0", default_model: "1e+16", max_models: 3 }],
-  [43, { allowed: ["openai", "llamacpp", "groq", "openai", "OPENAI", " groq"] }],
-  [59, { mode: "optimized" }],
-]);
-const V = JSON.parse(TEXTE_V) as {
+const V = JSON.parse(readFileSync(new URL("../vecteurs/admin-llm.json", import.meta.url), "utf-8")) as {
   comptes: [string, number][];
   config_texte: string;
   faux: Record<string, [number, unknown]>;
@@ -191,23 +136,6 @@ async function peupler(base: Base): Promise<void> {
     }
 }
 
-/** A JSON text as `JSON.stringify` writes it (Python wrote a whole float `1.0`), or the text itself when it is not JSON. */
-function asJson(text: string): string {
-  try {
-    return JSON.stringify(JSON.parse(text));
-  } catch (e) {
-    if (e instanceof SyntaxError) return text;
-    throw e;
-  }
-}
-
-/** A recorded reply with its body compared as a value. */
-function withJsonBody<T>(reply: T): T {
-  if (reply === null || typeof reply !== "object" || !("corps" in reply) || typeof reply.corps !== "string")
-    return reply;
-  return { ...reply, corps: asJson(reply.corps) };
-}
-
 describe.each(MOTEURS)("famille /api/admin du moteur LLM (%s)", (moteur) => {
   let t: BaseDeTest;
   let app: FastifyInstance;
@@ -240,9 +168,9 @@ describe.each(MOTEURS)("famille /api/admin du moteur LLM (%s)", (moteur) => {
     if (typeof corps === "string" && corps.startsWith("<<"))
       payload = Buffer.from(corps.slice(2, -2), "utf8");
     else if (corps !== undefined && corps !== null)
-      payload = Buffer.from(pyJsonDumps(corps, { ensureAscii: false }).replaceAll("{llm}", faux.url), "utf8");
+      payload = Buffer.from(JSON.stringify(corps).replaceAll("{llm}", faux.url), "utf8");
     if (payload !== undefined) entetes["content-type"] = "application/json";
-    // Écart voulu : les lectures tracées de la console exigent son en-tête (jamais envoyé par la référence Python).
+    // The console reads of the traffic log need the console header.
     if (method === "GET" && url.startsWith("/api/admin/llm-traffic/")) entetes["x-elpis-console"] = "1";
     return app.inject({ method: method as "GET", url, headers: entetes, ...(payload ? { payload } : {}) });
   }
@@ -318,103 +246,27 @@ describe.each(MOTEURS)("famille /api/admin du moteur LLM (%s)", (moteur) => {
     await main.close();
   });
 
-  /** Écart voulu (0.1.0) : liste blanche absente ou vide = aucun type cloud ouvert aux comptes non admin (le Python les ouvrait tous). */
-  /** Écart voulu (coffre) : une clé enregistrée est dans le coffre (`key_scheme` `vault`) et chaque vue dit `key_error`. */
-  function ecartCoffre<R>(reponse: R): R {
-    const r = reponse as { corps?: unknown };
-    return typeof r.corps === "string"
-      ? ({
-          ...r,
-          corps: r.corps
-            .replaceAll('"key_scheme":"fernet"', '"key_scheme":"vault"')
-            .replace(/"has_key":(true|false),/gu, '"has_key":$1,"key_error":null,'),
-        } as R)
-      : reponse;
-  }
-
-  /** Deviation: a label is cut at 300 UTF-16 units, the recording cut at 300 code points; only an all-astral label differs. */
-  function labelCutInUnits<R>(reponse: R): R {
-    const r = reponse as { corps?: unknown };
-    return typeof r.corps === "string"
-      ? ({
-          ...r,
-          corps: r.corps.replace(/[\u{10000}-\u{10ffff}]{151,}/gu, (run) => safeSlice(run, 0, 300)),
-        } as R)
-      : reponse;
-  }
-
-  /** The known provider types of a refusal are listed as words, not as a Python list. */
-  function typesAsWords<R>(reponse: R): R {
-    const r = reponse as { corps?: unknown };
-    return typeof r.corps === "string"
-      ? ({
-          ...r,
-          corps: r.corps.replace(
-            /\(\[((?:'[a-z]+'(?:, )?)+)\]\)/gu,
-            (_m, list: string) => `(${list.replaceAll("'", "")})`,
-          ),
-        } as R)
-      : reponse;
-  }
-
-  function ecartCloudFerme<R>(reponse: R): R {
-    const tous = `"allowed":${JSON.stringify(cloudProviderTypes())},`;
-    const r = reponse as { corps?: unknown };
-    return typeof r.corps === "string" && r.corps.startsWith(`{${tous}`)
-      ? ({ ...r, corps: r.corps.replace(tous, '"allowed":[],') } as R)
-      : reponse;
-  }
-
-  /** Deviation: a stored exchange holding a bare NaN (written by the Python core) is read with NaN as null: the page opens instead of failing with a 500. */
-  function storedNanRead<R>(i: number, reponse: R): R {
-    if (i !== 80) return reponse;
-    return {
-      statut: 200,
-      corps:
-        '{"id":3,"ts":1700000002,"req_id":"r3","user_id":1,"chat_id":"c1","model":"m1","path":"tools","status":"ok","finish_reason":"length","prompt_tokens":3,"completion_tokens":1,"duration_ms":9,"n_messages":3,"n_tool_calls":2,"error":null,"request":{"x":null},"response":null}',
-      entetes: { "cache-control": "no-cache" },
-    } as R;
-  }
-
   it("rejoue les étapes et rend les mêmes réponses, au texte près (vecteurs)", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
-    for (const [i, [nom, methode, chemin, , statutTs]] of V.etapes.entries()) {
-      if (RETIRED_STEPS.has(i)) continue;
+    const reponses: unknown[] = [];
+    for (const [i, [nom, methode, chemin, corps]] of V.etapes.entries()) {
       vi.setSystemTime(Math.round((T0 + 10 * i) * 1000));
-      const r = await appel(
-        V.ids[nom] ?? 0,
-        methode,
-        chemin,
-        NATIVE_BODIES.has(i) ? NATIVE_BODIES.get(i) : CORPS[i],
-      );
-      if (statutTs !== undefined && statutTs !== null) {
-        expect(r.statusCode, `étape ${i} (écart E19) : ${methode} ${chemin}`).toBe(statutTs);
-        continue;
-      }
+      const r = await appel(V.ids[nom] ?? 0, methode, chemin, corps);
       const entetes: Record<string, string> = {};
       const cc = r.headers["cache-control"];
       if (typeof cc === "string") entetes["cache-control"] = cc;
-      expect(
-        { statut: r.statusCode, corps: asJson(r.body.replaceAll(faux.url, "{llm}")), entetes },
-        `étape ${i} : ${methode} ${chemin}`,
-      ).toEqual(
-        withJsonBody(
-          storedNanRead(i, typesAsWords(labelCutInUnits(ecartCoffre(ecartCloudFerme(V.reponses[i]))))),
-        ),
-      );
+      reponses[i] = { statut: r.statusCode, corps: r.body.replaceAll(faux.url, "{llm}"), entetes };
+      if (!process.env["REGEN"]) expect(reponses[i], `step ${i}: ${methode} ${chemin}`).toEqual(V.reponses[i]);
       for (const cle of CLES_FACTICES) expect(r.body).not.toContain(cle);
     }
-    const audit = lignesAuditRecentes({ limit: 200, actionPrefix: "llm." }).map((l) => pyJsonDumps(l));
+    const audit = lignesAuditRecentes({ limit: 200, actionPrefix: "llm." }).map((l) => JSON.stringify(l));
     vi.useRealTimers();
-    expect(asJson(readFileSync(configJson, "utf-8"))).toBe(asJson(V.config_finale));
+    const configFinale = readFileSync(configJson, "utf-8");
     const lignes = await t.base.all(
       "SELECT id, scope, owner_user_id, provider_type, wire, label, base_url, key_scheme, default_model, models_json, " +
         "enabled, context_window, max_models, max_concurrency, created_at, updated_at FROM llm_connectors ORDER BY id",
     );
-    const coffre = (sch: unknown): unknown => (sch === "fernet" ? "vault" : sch);
-    expect(
-      lignes.map((l) => ({ ...l, base_url: String(l["base_url"]).replaceAll(faux.url, "{llm}") })),
-    ).toEqual(V.connecteurs.map((c) => ({ ...c, key_scheme: coffre(c["key_scheme"]) })));
+    const connecteurs = lignes.map((l) => ({ ...l, base_url: String(l["base_url"]).replaceAll(faux.url, "{llm}") }));
     const cles = await t.base.valeurs<[number, string, string]>(
       "SELECT id, api_key_enc, key_scheme FROM llm_connectors ORDER BY id",
     );
@@ -426,17 +278,31 @@ describe.each(MOTEURS)("famille /api/admin du moteur LLM (%s)", (moteur) => {
       ]),
     );
     expect(cles.every(([, enc]) => enc === "")).toBe(true);
-    expect(claires).toEqual(V.cles.map(([id, sch, h]) => [id, coffre(sch), h]));
+    const politiques = await t.base.valeurs(
+      "SELECT principal_type, principal_id, engine_keys, can_manage_models, updated_at FROM llm_engine_policies " +
+        "ORDER BY principal_type, principal_id",
+    );
+    if (process.env["REGEN"])
+      writeFileSync(
+        process.env["REGEN"],
+        JSON.stringify({
+          reponses,
+          config_finale: configFinale,
+          connecteurs,
+          cles: claires,
+          politiques_finales: politiques,
+        }),
+      );
+    else {
+      expect(configFinale).toBe(V.config_finale);
+      expect(connecteurs).toEqual(V.connecteurs);
+      expect(claires).toEqual(V.cles);
+      expect(politiques).toEqual(V.politiques_finales);
+    }
     expect(audit).toHaveLength(9);
     expect(
-      audit.some((l) => l.includes("llm.connector.delete") && l.includes('"access_lists_purged": 2')),
+      audit.some((l) => l.includes("llm.connector.delete") && l.includes('"access_lists_purged":2')),
     ).toBe(true);
-    expect(
-      await t.base.valeurs(
-        "SELECT principal_type, principal_id, engine_keys, can_manage_models, updated_at FROM llm_engine_policies " +
-          "ORDER BY principal_type, principal_id",
-      ),
-    ).toEqual(V.politiques_finales);
     for (const cle of CLES_FACTICES) expect(audit.join("\n")).not.toContain(cle);
   });
 

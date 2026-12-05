@@ -1,25 +1,11 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/admin-config.test.ts — propriété des sections de config.json et égalités à la Python (admin/config.py). */
-import { egalPy, FlottantPy } from "@elpis/common";
+/** apps/core/test/admin-config.test.ts — propriété des sections de config.json et égalités (admin/config.ts). */
 import type { Dict } from "@elpis/common";
 import { describe, expect, it } from "vitest";
 
 import { applySectionOwnership, dig, plant, removePath, sameValue, touchesOwned } from "../src/admin/config";
 
 describe("égalités", () => {
-  it("`==` de Python : 1 == 1.0 == True, dicts sans ordre, NaN jamais égal, grands entiers exacts", () => {
-    expect(egalPy(1, new FlottantPy(1))).toBe(true);
-    expect(egalPy(true, 1)).toBe(true);
-    expect(egalPy(false, new FlottantPy(0))).toBe(true);
-    expect(egalPy(new FlottantPy(Number.NaN), new FlottantPy(Number.NaN))).toBe(false);
-    expect(egalPy({ a: 1, b: [1, "x"] }, { b: [true, "x"], a: 1 })).toBe(true);
-    expect(egalPy([1], [1, 1])).toBe(false);
-    expect(egalPy(2n ** 64n, new FlottantPy(2 ** 64))).toBe(true);
-    expect(egalPy(2n ** 53n + 1n, new FlottantPy(2 ** 53))).toBe(false);
-    expect(egalPy("1", 1)).toBe(false);
-    expect(egalPy(null, {})).toBe(false);
-  });
-
   it("`_same_value` : True et 1 différents, nombres en flottants, le reste en JSON trié", () => {
     expect(sameValue(true, 1)).toBe(false);
     expect(sameValue(true, true)).toBe(true);

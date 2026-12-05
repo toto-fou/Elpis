@@ -4,8 +4,6 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-// eslint-disable-next-line elpis/no-python-shim -- the decoder's float wrapper is an input form of the reader under test
-import { FlottantPy } from "@elpis/common";
 import { afterAll, describe, expect, it } from "vitest";
 
 import { fermerToutesSessions } from "../../src/ops/restauration";
@@ -112,14 +110,13 @@ describe("the schedule", () => {
     expect([
       at({}),
       at({ at: 500 }),
-      at({ at: new FlottantPy(500) }),
       at({ at: 500, ok: false }),
       at({ at: 500, ok: false, incomplete: true }),
       at({ at: "500" }),
       at({ at: 500 }, { schedule_unit: "hours", schedule_every: 2 }),
       at({ at: 500 }, { schedule_unit: "weeks" }),
       nextRunAt(normalizeRemoteConfig({ enabled: true }), 1000),
-    ]).toEqual([1000, 86900, 86900, 4100, 4100, 1000, 7700, 86900, null]);
+    ]).toEqual([1000, 86900, 4100, 4100, 1000, 7700, 86900, null]);
   });
 });
 

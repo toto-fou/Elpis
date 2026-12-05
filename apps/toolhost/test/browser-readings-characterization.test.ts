@@ -213,10 +213,11 @@ const START_REPLIES: [reply: [number, Dict | string], id: string, owner: string 
   [[200, { session_id: "st5", error: "boom" }], "st5", null, "boom"],
   [[200, { session_id: "st6", ok: false }], "st6", null, null],
   [[409, { error: "open", code: "session_options_need_new_session", session_id: "st7" }], "st7", null, "session_options_need_new_session"],
-  [[200, { session_id: 71 }], "71", "bob", null],
-  [[200, { session_id: "st8", error: null }], "st8", "bob", null],
-  [[200, { session_id: "st9", ok: "no" }], "st9", "bob", null],
-  [[200, "[1, 2]"], "st10", null, "array"],
+  // behaviour change: a reply that does not read records no owner and says so (was read through Python's str() and truthiness, or passed as it came)
+  [[200, { session_id: 71 }], "71", null, "invalid_response"],
+  [[200, { session_id: "st8", error: null }], "st8", null, "invalid_response"],
+  [[200, { session_id: "st9", ok: "no" }], "st9", null, "invalid_response"],
+  [[200, "[1, 2]"], "st10", null, "invalid_response"],
 ];
 
 describe("pw_session start: the reply of /start, the owner recorded", () => {
@@ -245,11 +246,12 @@ const item = (id: string, autres: Dict): Dict => ({ session_id: id, tabs: 1, act
 const LISTED: [sessions: unknown, outcome: Dict | string][] = [
   [[item("a", { url: "https://shop.example/x" }), item("b", { url: "https://other.example/" })], { kept: ["a"], count: 1 }],
   [[item("c", { url: "?", origin: "https://Shop.example" })], { kept: ["c"], count: 1 }],
-  [[5, item("a", { url: "https://shop.example/" })], "Error calling tool 'pw_session': 'int' object has no attribute 'get'"],
-  [[item("d", { url: 5 })], "Error calling tool 'pw_session': 'int' object has no attribute 'lower'"],
-  [[item("e", { url: null, origin: "https://shop.example" })], { kept: ["e"], count: 1 }],
-  [[{ session_id: "f", url: "https://shop.example/" }], { kept: ["f"], count: 1 }],
-  [[item("g", { url: "https://shop.example/", origin: null })], { kept: ["g"], count: 1 }],
+  // behaviour change: a session that does not read is left out and the list says it is not complete (an odd one failed the call with Python's text, or was kept)
+  [[5, item("a", { url: "https://shop.example/" })], { kept: ["a"], count: 1, complete: false }],
+  [[item("d", { url: 5 })], { kept: [], count: 0, complete: false }],
+  [[item("e", { url: null, origin: "https://shop.example" })], { kept: [], count: 0, complete: false }],
+  [[{ session_id: "f", url: "https://shop.example/" }], { kept: [], count: 0, complete: false }],
+  [[item("g", { url: "https://shop.example/", origin: null })], { kept: [], count: 0, complete: false }],
   ["x", { sessions: "x" }],
 ];
 
@@ -287,10 +289,11 @@ const TAB_REPLIES: [reply: [number, Dict], hint: unknown[] | null][] = [
   [tab({ tabs: 2, active_tab: 1, url: "https://u.example/" }), ["1", "2", "https://u.example/", 1, 2]],
   [tab({ tabs: 1, active_tab: 0, url: "https://u.example/" }), null],
   [[200, { sessions: [{ session_id: "sessCCCC3333", tabs: 2, active_tab: 1, url: "https://u.example/" }] }], null],
-  [tab({ tabs: "3", active_tab: 1, url: "https://u.example/" }), ["1", "3", "https://u.example/", 1, "3"]],
-  [tab({ tabs: 3, active_tab: "1", url: "https://u.example/" }), ["1", "3", "https://u.example/", "1", 3]],
-  [tab({ tabs: 3, active_tab: 1, url: 5 }), ["1", "3", "5", 1, 3]],
-  [tab({ tabs: 2, active_tab: 0 }), ["0", "2", "None", 0, 2]],
+  // behaviour change: a session that does not read recalls no tab (its fields were printed in Python's spelling)
+  [tab({ tabs: "3", active_tab: 1, url: "https://u.example/" }), null],
+  [tab({ tabs: 3, active_tab: "1", url: "https://u.example/" }), null],
+  [tab({ tabs: 3, active_tab: 1, url: 5 }), null],
+  [tab({ tabs: 2, active_tab: 0 }), null],
   [[200, { sessions: [5, { session_id: SESSION, tabs: 2, active_tab: 0, url: "https://u.example/" }] }], ["0", "2", "https://u.example/", 0, 2]],
   [[500, { error: "boom" }], null],
   [[200, { sessions: "x" }], null],

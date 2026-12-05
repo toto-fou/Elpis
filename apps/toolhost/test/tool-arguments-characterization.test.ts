@@ -224,8 +224,7 @@ const INTEGER: Table = [
   ["null", refused("int_type")],
   ["[5]", refused("int_type")],
   ['{"v": 5}', refused("int_type")],
-  ["NaN", refused("int_type")],
-  ["Infinity", refused("int_type")],
+  // Retired rows: a bare NaN or Infinity is not JSON; the transport refuses the message (Parse error) before any tool.
 ];
 
 const BOOLEAN: Table = [
@@ -402,7 +401,7 @@ describe("arguments by kind: form → value handed to the tool, or refusal", () 
     });
 
   it("every argument of the sampled tools was checked (fs, shell and desktop)", () => {
-    expect(checked).toBe(1615);
+    expect(checked).toBe(1579);
   });
 
   /** Enums read in any case with surrounding white space ignored, as the edit tool always read them. */
@@ -481,8 +480,7 @@ describe("arguments by kind: form → value handed to the tool, or refusal", () 
     const forwarded: Table = [
       ...raw,
       ["12345678901234567890", '"12345678901234567890n"'],
-      ["NaN", "null"],
-      ["-Infinity", "null"],
+      // Retired rows: a bare NaN or -Infinity is not JSON; the transport refuses the message (Parse error).
     ];
     for (const [form, expected] of forwarded)
       expect(await rawOutcome("docx_create", office, "toc", form), form).toStrictEqual(expected);
@@ -1049,7 +1047,7 @@ describe("every tool of git, office, browser and skill_run", () => {
   });
 });
 
-const CHECKED_OWN = 3238;
+const CHECKED_OWN = 3188;
 const OWN_DEFAULTS: Record<string, unknown> = {
   git_query: {
     repo: "x",
@@ -1311,19 +1309,19 @@ const OWN_DEFAULTS: Record<string, unknown> = {
 };
 const CORRECTION_TEXTS: Record<string, string> = {
   'docx_read {"path": "p", "zz": [1]}':
-    '{"ok": false, "error": "invalid_argument", "message": "docx_read: zz: unknown argument (accepted: path, find, start, limit, table)", "fix": "Call docx_read again with these arguments corrected."}',
+    '{"ok":false,"error":"invalid_argument","message":"docx_read: zz: unknown argument (accepted: path, find, start, limit, table)","fix":"Call docx_read again with these arguments corrected."}',
   "docx_read {}":
-    '{"ok": false, "error": "invalid_argument", "message": "docx_read: path: required", "fix": "Call docx_read again with these arguments corrected."}',
+    '{"ok":false,"error":"invalid_argument","message":"docx_read: path: required","fix":"Call docx_read again with these arguments corrected."}',
   'git_commit {"repo": "r"}':
-    '{"ok": false, "error": "invalid_argument", "message": "git_commit: message: required", "fix": "Call git_commit again with these arguments corrected."}',
+    '{"ok":false,"error":"invalid_argument","message":"git_commit: message: required","fix":"Call git_commit again with these arguments corrected."}',
   'git_query {"repo": "r", "action": "LOG"}':
-    '{"ok": false, "error": "invalid_argument", "message": "git_query: action: expected one of \\"status\\", \\"log\\", \\"diff\\", \\"show\\", \\"blame\\", \\"branches\\", \\"tags\\", \\"remotes\\", \\"conflicts\\", \\"grep\\", \\"files\\", \\"find_text\\", \\"read\\", \\"repos\\", got \\"LOG\\"", "fix": "Call git_query again with these arguments corrected."}',
+    '{"ok":false,"error":"invalid_argument","message":"git_query: action: expected one of \\"status\\", \\"log\\", \\"diff\\", \\"show\\", \\"blame\\", \\"branches\\", \\"tags\\", \\"remotes\\", \\"conflicts\\", \\"grep\\", \\"files\\", \\"find_text\\", \\"read\\", \\"repos\\", got \\"LOG\\"","fix":"Call git_query again with these arguments corrected."}',
   'git_query {"repo": "r", "action": "log", "max_count": "x"}':
-    '{"ok": false, "error": "invalid_argument", "message": "git_query: max_count: expected an integer, got \\"x\\"", "fix": "Call git_query again with these arguments corrected."}',
+    '{"ok":false,"error":"invalid_argument","message":"git_query: max_count: expected an integer, got \\"x\\"","fix":"Call git_query again with these arguments corrected."}',
   'pw_act {"session_id": "s", "files": "a"}':
-    '{"ok": false, "error": "invalid_argument", "message": "pw_act: files: expected a list, got \\"a\\"", "fix": "Call pw_act again with these arguments corrected."}',
+    '{"ok":false,"error":"invalid_argument","message":"pw_act: files: expected a list, got \\"a\\"","fix":"Call pw_act again with these arguments corrected."}',
   'pw_wait {"seconds": "abc", "zz": 1}':
-    '{"ok": false, "error": "invalid_argument", "message": "pw_wait: seconds: expected a number, got \\"abc\\"; zz: unknown argument (accepted: seconds, session_id, target, selector, condition, expected_text, attribute, expected_value, max_wait_s, poll_ms)", "fix": "Call pw_wait again with these arguments corrected."}',
+    '{"ok":false,"error":"invalid_argument","message":"pw_wait: seconds: expected a number, got \\"abc\\"; zz: unknown argument (accepted: seconds, session_id, target, selector, condition, expected_text, attribute, expected_value, max_wait_s, poll_ms)","fix":"Call pw_wait again with these arguments corrected."}',
   'skill_run_script {"name": "n", "script": "s", "env": {"A": true}}':
-    '{"ok": false, "error": "invalid_argument", "message": "skill_run_script: env.A: expected text or a number, got true", "fix": "Call skill_run_script again with these arguments corrected."}',
+    '{"ok":false,"error":"invalid_argument","message":"skill_run_script: env.A: expected text or a number, got true","fix":"Call skill_run_script again with these arguments corrected."}',
 };

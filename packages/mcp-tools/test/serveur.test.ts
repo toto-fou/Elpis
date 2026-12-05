@@ -98,7 +98,7 @@ describe("tools/list", () => {
     const p1 = (await b.requete("tools/list"))["result"] as Dict;
     expect((p1["tools"] as Dict[]).length).toBe(4);
     expect(p1["nextCursor"]).toBe(encoderCurseur(4));
-    expect(Buffer.from(p1["nextCursor"] as string, "base64url").toString()).toBe('{"o": 4}');
+    expect(Buffer.from(p1["nextCursor"] as string, "base64url").toString()).toBe('{"o":4}');
     const vus: string[] = [];
     let curseur: unknown = undefined;
     do {
@@ -215,13 +215,13 @@ describe("tools/call", () => {
     });
   });
 
-  it("{ok:false} → isError, enveloppe en json.dumps espacé ; exception → « Error calling tool » ; ToolError → message", async () => {
+  it("{ok:false} → isError with the envelope as compact JSON; a throw → « Error calling tool »; ToolError → its message", async () => {
     const b = await client(serveur());
     expect(await b.appeler("echec_enveloppe")).toEqual({
       content: [
         {
           type: "text",
-          text: '{"ok": false, "error": "bad_path", "message": "chemin hors du bac — é", "fix": "relatif"}',
+          text: '{"ok":false,"error":"bad_path","message":"chemin hors du bac — é","fix":"relatif"}',
         },
       ],
       isError: true,

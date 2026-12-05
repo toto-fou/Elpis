@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT
 /** packages/mcp-tools/test/boite.test.ts — boîte à outils des familles rejouée contre _toolkit.py (vecteurs), plus identité, battement et jumeaux. */
-import { ErreurPython, Utf8EncodeError } from "@elpis/common";
+import { ErreurPython } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 
 import {
   asList,
@@ -20,7 +22,10 @@ import {
 } from "../src/boite";
 import { avecJeton } from "../src/contexte";
 import type { ContexteAppel, OptionsJournal } from "../src/contexte";
-import { jsonPydantic, titlePy } from "../src/texte";
+import { jsonText } from "../src/json-text";
+import { ouvrirEnMemoire } from "../src/memoire";
+import { ServeurOutils } from "../src/serveur";
+import { ClientBrut } from "./aides";
 import { detaguer, lireVecteurs, taguer } from "./vecteurs";
 
 type Essai = { ok: unknown } | { erreur: string; message: string };
@@ -124,11 +129,20 @@ describe("enveloppes et budgets (vecteurs _toolkit.py)", () => {
   });
 });
 
+/** A boolean, list or object of the vectors (not a tagged float or long integer). */
+const nonText = (v: unknown): boolean =>
+  typeof v === "boolean" ||
+  Array.isArray(v) ||
+  (v !== null && typeof v === "object" && !("$f" in v || "$i" in v));
+
 describe("tolérance d'entrée (vecteurs)", () => {
   it.each(V.quelconques.map((q) => [JSON.stringify(q.v), q] as const))("%s", (_n, q) => {
     const v = detaguer(q.v);
-    rejouer(() => unquote(v), q.unquote, "unquote");
-    rejouer(() => asStr(v, "def"), q.as_str, "as_str");
+    // Retired rows: a boolean, list or object was turned into text by Python's str().
+    if (!nonText(q.v)) {
+      rejouer(() => unquote(v), q.unquote, "unquote");
+      rejouer(() => asStr(v, "def"), q.as_str, "as_str");
+    }
     rejouer(() => asList(v), q.as_list, "as_list");
   });
 });
@@ -161,7 +175,7 @@ describe("unquote sur des guillemets imbriqués", () => {
   });
 });
 
-describe("glob, replis, jumeaux, titres, chats, JSON pydantic (vecteurs)", () => {
+describe("glob, folds, twins, titles, chat ids, JSON (vectors)", () => {
   it("glob_match", () => {
     for (const g of V.glob) expect(globMatch(g.rel, g.motif), `${g.rel} ~ ${g.motif}`).toBe(g.ok);
   });
@@ -174,12 +188,34 @@ describe("glob, replis, jumeaux, titres, chats, JSON pydantic (vecteurs)", () =>
     for (const j of V.jumeaux) expect(twinMessage(j.paires)).toBe(j.message);
   });
 
-  it("_titleize (TitleFiller) = str.title()", () => {
-    for (const t of V.titres) {
-      const s = t.nom.replaceAll("_", " ").trim();
-      expect(titlePy(s) || t.nom, t.nom).toBe(t.titre);
+  it("_titleize (TitleFiller): titles that tools/list fills from the name", async () => {
+    const s = new ServeurOutils({
+      version: "1",
+      limiteDebit: null,
+      limiteConcurrence: null,
+      taillePage: 100,
+    });
+    s.enregistrerFamille(
+      "todo",
+      V.titres.map((t) => ({
+        nom: t.nom,
+        famille: "todo",
+        definition: { name: t.nom, description: "d", inputSchema: { type: "object", properties: {} } },
+        arguments: z.object({}),
+        traiter: () => ok(),
+      })),
+    );
+    const connection = await ouvrirEnMemoire(s, {});
+    try {
+      const client = new ClientBrut(connection.transport);
+      await client.demarrer();
+      await client.initialiser();
+      const tools = ((await client.requete("tools/list", {}))["result"] as Dict)["tools"] as Dict[];
+      const titles = new Map(tools.map((o) => [o["name"], o["title"]]));
+      for (const t of V.titres) expect(titles.get(t.nom), JSON.stringify(t.nom)).toBe(t.titre);
+    } finally {
+      await connection.fermer();
     }
-    expect(titlePy("ǆemal ßa ﬁx ᾳ ა")).toBe("ǅemal Ssa Fix ᾼ ა");
   });
 
   it("_safe_chat_id", () => {
@@ -189,15 +225,11 @@ describe("glob, replis, jumeaux, titres, chats, JSON pydantic (vecteurs)", () =>
         expect(getChatId({ meta: { chat_id: c.v } }, "default"), JSON.stringify(c.v)).toBe(c.id);
   });
 
-  it("pydantic_core.to_json", () => {
-    for (const j of V.json) expect(jsonPydantic(detaguer(j.v)), j.texte).toBe(j.texte);
-    expect(() => jsonPydantic("\ud800")).toThrow(Utf8EncodeError);
-    expect(() => jsonPydantic("\ud800")).toThrow(
-      "'utf-8' codec can't encode character: surrogates not allowed",
-    );
-    expect(() => jsonPydantic({ a: ["x\udfff"] })).toThrow(
-      "'utf-8' codec can't encode character: surrogates not allowed",
-    );
+  it("pydantic_core.to_json: the text of a tool result", () => {
+    // Retired rows: NaN and infinities are written null, a float wrapper writes Python's repr (`1e-07`).
+    const retired = (text: string): boolean => /NaN|Infinity|e-[1-9](?![0-9])/u.test(text);
+    for (const j of V.json) if (!retired(j.texte)) expect(jsonText(detaguer(j.v)), j.texte).toBe(j.texte);
+    expect(jsonText({ a: ["x\udfff"] })).toBe('{"a":["x\\udfff"]}');
   });
 });
 

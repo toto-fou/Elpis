@@ -51,6 +51,13 @@ const enAnglais = (v: unknown): unknown =>
       ),
   );
 
+/** Retired forms (bash_args_env): `true` and `{"a": 1}` among the script arguments, turned into text by Python's str() (`True`, `{'a': 1}`), expected as JSON text. */
+const tokensAsJson = (calls: unknown): unknown =>
+  (calls as Dict[]).map((a) => ({
+    ...a,
+    tokens: (a["tokens"] as string[]).map((t) => (t === "True" ? "true" : t === "{'a': 1}" ? '{"a":1}' : t)),
+  }));
+
 /** Égalité ET ordre des clés (le modèle lit le JSON dans cet ordre). */
 const meme = (obtenu: unknown, attendu0: unknown): void => {
   const attendu = enAnglais(attendu0);
@@ -163,7 +170,7 @@ describe("vecteurs skill_run : outil skill_run_script", () => {
         }
         meme(sortie, sc["sortie"]);
         expect(erreur).toBe(sc["erreur"]);
-        meme(appels, sc["appels"]);
+        meme(appels, sc["nom"] === "bash_args_env" ? tokensAsJson(sc["appels"]) : sc["appels"]);
         expect(notifications).toEqual(sc["notifications"]);
         expect(releve).toEqual(sc["releve"]);
         if (sc["nom"] === "miroir_seul")

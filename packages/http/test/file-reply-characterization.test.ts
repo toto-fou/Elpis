@@ -17,16 +17,24 @@ function ranges(header: string, size: number): unknown {
 describe("Range header: forms of the numbers", () => {
   const rows: readonly (readonly [string, number, unknown])[] = [
     ["bytes=00-01", 10, [[0, 2]]],
-    ["bytes=0-3\u0085", 10, [[0, 4]]],
-    ["bytes=+1-2", 10, [[1, 3]]],
-    ["bytes=0-+3", 10, [[0, 4]]],
-    ["bytes=-+2", 10, [[8, 10]]],
-    ["bytes=--5", 10, "unsatisfiable: 10"],
-    ["bytes=1_0-20", 100, [[10, 21]]],
-    ["bytes=1_0-", 100, [[10, 100]]],
-    ["bytes=0-1_0", 100, [[0, 11]]],
-    ["bytes=٣-٥", 10, [[3, 6]]],
-    ["bytes=-٢", 10, [[8, 10]]],
+    [
+      "bytes= 0 - 1 , 4-5",
+      10,
+      [
+        [0, 2],
+        [4, 6],
+      ],
+    ],
+    ["bytes=0-3\u0085", 10, "malformed: Range header: range must be requested"],
+    ["bytes=+1-2", 10, "malformed: Range header: range must be requested"],
+    ["bytes=0-+3", 10, "malformed: Range header: range must be requested"],
+    ["bytes=-+2", 10, "malformed: Range header: range must be requested"],
+    ["bytes=--5", 10, "malformed: Range header: range must be requested"],
+    ["bytes=1_0-20", 100, "malformed: Range header: range must be requested"],
+    ["bytes=1_0-", 100, "malformed: Range header: range must be requested"],
+    ["bytes=0-1_0", 100, "malformed: Range header: range must be requested"],
+    ["bytes=٣-٥", 10, "malformed: Range header: range must be requested"],
+    ["bytes=-٢", 10, "malformed: Range header: range must be requested"],
   ];
   it.each(rows)("%j of %i bytes", (header, size, expected) => {
     expect(ranges(header, size)).toEqual(expected);
@@ -50,8 +58,6 @@ describe("Content-Disposition: a name kept as is or percent-encoded", () => {
   });
 
   it("a name holding a lone surrogate throws", () => {
-    expect(() => contentDisposition("x\ud800")).toThrow(
-      new RangeError("'utf-8' codec can't encode character: surrogates not allowed"),
-    );
+    expect(() => contentDisposition("x\ud800")).toThrow(URIError);
   });
 });

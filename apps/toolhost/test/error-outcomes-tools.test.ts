@@ -95,21 +95,21 @@ describe.skipIf(!PYTHON)("fs tools: refused paths", () => {
           given,
           {
             error: true,
-            text: `{"ok": false, "error": "invalid_path", "message": "${message}", "fix": "${INVALID_PATH_FIX}"}`,
+            text: `{"ok":false,"error":"invalid_path","message":"${message}","fix":"${INVALID_PATH_FIX}"}`,
           },
         ]);
       }
-      expect((await s.call("list_files", { path: "a\0b" })).text).toContain('"message": "null byte in path"');
+      expect((await s.call("list_files", { path: "a\0b" })).text).toContain('"message":"null byte in path"');
       expect((await s.call("manage_files", { action: "delete", path: "a\0b" })).text).toContain(
-        '"message": "null byte in path"',
+        '"message":"null byte in path"',
       );
       expect((await s.call("manage_files", { action: "copy", path: "t.txt", dest: "a\0b" })).text).toContain(
-        '"error": "invalid_path", "message": "null byte in path"',
+        '"error":"invalid_path","message":"null byte in path"',
       );
       expect((await s.call("manage_files", { action: "batch_delete", paths: ["a\0b"] })).text).toContain(
-        '"message": "bad_path \'a\\u0000b\': null byte in path"',
+        '"message":"bad_path \'a\\u0000b\': null byte in path"',
       );
-      expect((await s.call("read_file", { path: "" })).text).toContain('"error": "path_required"');
+      expect((await s.call("read_file", { path: "" })).text).toContain('"error":"path_required"');
     } finally {
       await s.close();
     }

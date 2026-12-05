@@ -2472,7 +2472,7 @@
   },
   "packages/mcp-tools/test/boite.test.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 1
     }
   },
   "packages/mcp-tools/test/familles-test.ts": {

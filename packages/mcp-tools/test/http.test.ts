@@ -94,11 +94,11 @@ async function session(
 }
 
 describe("portes avant le transport", () => {
-  it("401 invalid_token (corps json.dumps, WWW-Authenticate) sans jeton, schéma Basic ou jeton inconnu", async () => {
+  it("401 invalid_token (compact JSON body, WWW-Authenticate) without a token, with the Basic scheme or an unknown token", async () => {
     for (const auth of [undefined, "Basic eDp5", "Bearer faux", `Bearer  ${SERVICE}`, `bearer${SERVICE}`]) {
       const r = await envoyer("POST", "/mcp", { ...J, ...(auth ? { authorization: auth } : {}) }, INIT);
       expect(r.statut, auth).toBe(401);
-      expect(r.texte).toBe(`{"error": "invalid_token", "error_description": "${DESCRIPTION}"}`);
+      expect(r.texte).toBe(`{"error":"invalid_token","error_description":"${DESCRIPTION}"}`);
       expect(r.entetes.get("content-type")).toBe("application/json");
       expect(r.entetes.get("www-authenticate")).toBe(
         `Bearer error="invalid_token", error_description="${DESCRIPTION}"`,
@@ -113,11 +113,11 @@ describe("portes avant le transport", () => {
     const r = await envoyer("POST", "/mcp/Inconnue/", J, INIT);
     expect([r.statut, r.texte, r.entetes.get("content-type")]).toEqual([
       404,
-      '{"error": "famille d\'outils inconnue : inconnue"}',
+      '{"error":"famille d\'outils inconnue : inconnue"}',
       "application/json; charset=utf-8",
     ]);
     const o = await envoyer("POST", "/mcp/todo", { ...J, ...A, origin: "https://evil.example" }, INIT);
-    expect([o.statut, o.texte]).toEqual([403, '{"error": "origine non autorisée"}']);
+    expect([o.statut, o.texte]).toEqual([403, '{"error":"origine non autorisée"}']);
     expect((await envoyer("POST", "/mcp/todo", { ...J, ...A, origin: "null" }, INIT)).statut).toBe(403);
     vi.stubEnv("LOCAL_MCP_ALLOWED_ORIGINS", "https://ok.example");
     try {
@@ -152,11 +152,9 @@ describe("HTTP streamable", () => {
     expect(r.entetes.get("x-accel-buffering")).toBe("no");
     const sid = r.entetes.get("mcp-session-id") ?? "";
     expect(sid).toMatch(/^[0-9a-f]{32}$/u);
-    expect(
-      r.texte.startsWith(
-        'event: message\r\ndata: {"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-06-18"',
-      ),
-    ).toBe(true);
+    expect(r.texte.startsWith('event: message\r\ndata: {"result":{"protocolVersion":"2025-06-18"')).toBe(
+      true,
+    );
     const S = { ...J, ...A, "mcp-session-id": sid };
     const n = await envoyer("POST", "/mcp/todo", S, { jsonrpc: "2.0", method: "notifications/initialized" });
     expect([n.statut, n.texte, n.entetes.get("content-type"), n.entetes.get("mcp-session-id")]).toEqual([
@@ -209,7 +207,7 @@ describe("HTTP streamable", () => {
     const json = await envoyer("POST", "/mcp/todo", S, "{pas json");
     expect([json.statut, json.texte]).toEqual([
       400,
-      '{"jsonrpc":"2.0","id":"server-error","error":{"code":-32700,"message":"Parse error: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"}}',
+      '{"jsonrpc":"2.0","id":"server-error","error":{"code":-32700,"message":"Parse error"}}',
     ]);
     const version = await envoyer(
       "POST",

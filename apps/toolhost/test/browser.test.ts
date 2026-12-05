@@ -66,7 +66,7 @@ describe("famille browser servie par l'hôte", () => {
   it("sans base de l'hôte : pw_memory refusé, pw_act sans relevé d'URL avant ni après le geste", async () => {
     const b = await client();
     expect(texte(await b.appeler("pw_memory", { action: "sites" }, { username: "bob" }))).toContain(
-      '"error": "ax_memory_unavailable"',
+      '"error":"ax_memory_unavailable"',
     );
     await b.appeler("pw_session", { action: "start", url: `${SITE}/` }, { username: "bob" });
     faux.vues.length = 0;
@@ -175,13 +175,13 @@ describe("famille browser servie par l'hôte", () => {
     expect(contenu(await attendre())["result"]).toMatchObject({ ok: true, status: "met", via: "locator" });
     expect(faux.vues.filter((v) => v.chemin === "/wait_for_dynamic")).toHaveLength(3);
     faux.imposees.set("POST /wait_for_dynamic", [[404, {}]]);
-    expect(texte(await attendre())).toContain('"error": "session_not_found"');
+    expect(texte(await attendre())).toContain('"error":"session_not_found"');
     faux.imposees.set("POST /wait_for_dynamic", [[410, {}]]);
-    expect(texte(await attendre())).toContain('"error": "session_expired"');
+    expect(texte(await attendre())).toContain('"error":"session_expired"');
     faux.imposees.set("POST /wait_for_dynamic", [[500, { error: { cause: "x" } }]]);
-    expect(texte(await attendre())).toContain(`"message": "wait failed (500)"`);
+    expect(texte(await attendre())).toContain(`"message":"wait failed (500)"`);
     injectionsNavigateurBac.service = () => faux.absent;
-    expect(texte(await attendre())).toContain('"message": "connection_refused"');
+    expect(texte(await attendre())).toContain('"message":"connection_refused"');
   });
 
   it("pw_wait seconds : pause bornée par PLAYWRIGHT_WAIT_MAX_S, sans session ni service", async () => {

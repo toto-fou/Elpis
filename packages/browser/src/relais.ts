@@ -58,7 +58,7 @@ export interface LiaisonRelais {
 }
 
 /** En-tête qui porte la clé d'une liaison http-auth (posé par la session du service du bac, retiré par le relais). */
-export const ENTETE_LIAISON = "x-elpis-binding";
+const ENTETE_LIAISON = "x-elpis-binding";
 
 interface EtatLiaison {
   readonly l: LiaisonRelais;
@@ -171,7 +171,7 @@ export function formesValeur(v: string): string[] {
 }
 
 /** Formes d'un en-tête `Authorization: Basic` (identifiant et valeur), que l'amont peut renvoyer : brute, base64 (trois variantes). */
-export function formesBasic(username: string, secret: string): string[] {
+function formesBasic(username: string, secret: string): string[] {
   const brut = `${username}:${secret}`;
   const b64 = Buffer.from(brut, "utf8").toString("base64");
   return [brut, b64, b64.replace(/={1,2}$/u, ""), Buffer.from(brut, "utf8").toString("base64url")];
@@ -514,7 +514,7 @@ function refuser(res: ServerResponse, statut: number, motif: string, req?: Incom
   if (req) res.once("finish", () => req.destroy());
 }
 
-export interface OptionsRelais {
+interface OptionsRelais {
   /** Socket unix du relais sur l'hôte (`<P>/.elpis-agent/browser-relay.sock`). */
   readonly socket: string;
   /** Jeton `Proxy-Authorization: Bearer` attendu du service du bac. */

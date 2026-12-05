@@ -5,10 +5,8 @@ import { journal } from "../../../platform/journal";
 import { nextTick } from "vue";
 
 import { decoderTexte } from "../../editor/lecture";
-import { fusionnerSourcesRag, sourcesRag } from "../affichage";
-import { sourcesRagValides } from "../../rag/sources";
 import { lireBilanTache } from "../tools/bilan-tache";
-import { ragCallLabel, ragResultLabel, resultIsError, shellFieldsFromResult } from "../tools/segments";
+import { resultIsError, shellFieldsFromResult } from "../tools/segments";
 import { cloreTour } from "./cloture";
 import { comprSkipLabel } from "./formats";
 import type { CoeurChat } from "./liens";
@@ -513,8 +511,6 @@ export function creerVueFlux(c: CoeurChat) {
       toolLoopStats: statsBoucle(d),
     });
     const image = finImage(t, cur);
-    const sourcesFinales = sourcesRagValides(d["rag_sources"]);
-    if (sourcesFinales.length) l.patch(t.idx, { rag_sources: sourcesFinales });
     const imagesOutil = d["tool_images"];
     if (Array.isArray(imagesOutil) && imagesOutil.length)
       l.patch(t.idx, { tool_images: imagesOutil, _toolImageProgress: null });
@@ -622,7 +618,6 @@ export function creerVueFlux(c: CoeurChat) {
     l.oublierLibelleDelta();
     f.inThinkPhase = false;
     const nom = d.name || "";
-    const rag = nom.startsWith("rag_");
     const args = estObjet(d.args) ? d.args : null;
     if (nom === "ask_user") {
       const qs = l.normalizeAskUser(args?.["questions"]);
@@ -632,7 +627,6 @@ export function creerVueFlux(c: CoeurChat) {
     if (!cur) return;
     const steps = etapes(cur);
     const tache = nom === "task";
-    const libelleRag = rag ? ragCallLabel(nom, args) : "";
     l.stopPreContentFlush();
     l.stopThinkFlush();
     l.stopStreamFlush();
@@ -669,8 +663,6 @@ export function creerVueFlux(c: CoeurChat) {
       thinking: reflexion,
       ...(reflexionMs === undefined ? {} : { thinkingMs: reflexionMs }),
       thinkingOpen: false,
-      isRag: false,
-      ragLabel: libelleRag,
       ...(memoire ? { _kind: "memory" } : {}),
       ...(todo ? { _kind: "todo" } : {}),
       ...(tache ? { _kind: "task" } : {}),
@@ -704,7 +696,7 @@ export function creerVueFlux(c: CoeurChat) {
       _reflexionPosee: reflexionSurMessage && !!reflexion,
       thinkingOpen: false,
       _liveThinkingOpen: undefined,
-      _statusLine: rag ? libelleRag : memoire || todo || tache ? "" : nom,
+      _statusLine: memoire || todo || tache ? "" : nom,
       toolSteps: steps,
       segTexts,
       ...(runs ? { taskRuns: runs } : {}),
@@ -718,30 +710,26 @@ export function creerVueFlux(c: CoeurChat) {
       l.patch(t.idx, { webScreenshots: shots });
     }
     e.isThinking.value = true;
-    if (rag) e.statusText.value = libelleRag;
-    else {
-      e.statusText.value = nom;
-      const tn = nom.toLowerCase();
-      const brut = args ? args["path"] || args["filename"] : null;
-      if (
-        (tn.includes("write") || tn.includes("save") || tn.includes("edit")) &&
-        typeof brut === "string" &&
-        brut
-      ) {
-        const chemin = sousRacine(brut, r.settings.value.sandbox_path_display);
-        e.pendingWrite.value = { path: chemin };
-        if (!ctx.isStreamActive?.(chemin)) t.toast("Édition : " + chemin + "...");
-      }
+    e.statusText.value = nom;
+    const tn = nom.toLowerCase();
+    const brut = args ? args["path"] || args["filename"] : null;
+    if (
+      (tn.includes("write") || tn.includes("save") || tn.includes("edit")) &&
+      typeof brut === "string" &&
+      brut
+    ) {
+      const chemin = sousRacine(brut, r.settings.value.sandbox_path_display);
+      e.pendingWrite.value = { path: chemin };
+      if (!ctx.isStreamActive?.(chemin)) t.toast("Édition : " + chemin + "...");
     }
     void nextTick(() => l.scrollToBottom());
   }
 
-  function terminerEtape(st: EtapeChat, d: DonneesFlux, erreur: boolean, libelleRag: string): EtapeChat {
+  function terminerEtape(st: EtapeChat, d: DonneesFlux, erreur: boolean): EtapeChat {
     const maj: EtapeChat = {
       ...st,
       result: d.result,
       status: "done",
-      ragResultLabel: libelleRag,
       _is_error: erreur,
     };
     if (typeof d["duration_ms"] === "number") maj.durationMs = d["duration_ms"];
@@ -941,24 +929,21 @@ export function creerVueFlux(c: CoeurChat) {
   async function surResultatOutil(t: Tour): Promise<void> {
     const d = t.data;
     const nom = d.name || "";
-    const rag = nom.startsWith("rag_");
     const erreur = resultIsError(d.result);
     const cur = t.msgs[t.idx];
     if (!cur) return;
     const steps = etapes(cur);
-    const libelleRag = rag ? ragResultLabel(nom, d.result) : "";
-    apparier(steps, d, (s) => terminerEtape(s, d, erreur, libelleRag));
+    apparier(steps, d, (s) => terminerEtape(s, d, erreur));
     l.patch(t.idx, { toolSteps: steps, _statusLine: "" });
     if (nom.startsWith("pw_")) {
       if (d["screenshot_url"]) capturerEcran(t, nom, steps);
       else finirAttenteCapture(t);
     }
-    if (rag) e.statusText.value = libelleRag;
-    let chemin = rag ? null : chaine(d["path"]) || e.pendingWrite.value?.path || null;
+    let chemin = chaine(d["path"]) || e.pendingWrite.value?.path || null;
     if (chemin) chemin = sousRacine(chemin, r.settings.value.sandbox_path_display);
     // Rejeu d'un journal : écriture déjà faite, seule la clôture d'un flux encore ouvert est traitée.
     const fluxRejoue = f.replaying && !!chemin && !!ctx.isStreamActive?.(chemin);
-    if ((!f.replaying || fluxRejoue) && !rag) {
+    if (!f.replaying || fluxRejoue) {
       const tn = nom.toLowerCase();
       if (d["dry_run"] && chemin) {
         if (ctx.isStreamActive?.(chemin))
@@ -1349,14 +1334,6 @@ export function creerVueFlux(c: CoeurChat) {
       case "warning":
       case "info":
         return surAvis(t);
-      case "rag_sources": {
-        const recues = sourcesRagValides(data["sources"]);
-        if (!recues.length) return;
-        const cur = l.getStreamMsgs()[idx];
-        const sources = fusionnerSourcesRag(cur?.rag_sources, recues);
-        l.patch(idx, { rag_sources: sources, _ragSources: sourcesRag(sources) });
-        return;
-      }
       case "journal_truncated":
         l.patch(idx, { _journalTruncated: true });
         return;

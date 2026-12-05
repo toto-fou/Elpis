@@ -11,7 +11,6 @@ const INDISPONIBLE =
 /** Section du guide (clé `<!-- aide: cle -->`) ouverte depuis chaque page autre que le chat. */
 export const BLOCS_AIDE: Readonly<Record<string, string>> = {
   routines: "routines",
-  rag: "rag",
   studio: "studio",
   agents: "agents",
 };

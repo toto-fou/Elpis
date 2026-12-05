@@ -101,18 +101,8 @@ function bloquerReflexion(ev: MouseEvent): void {
         aria-label="Erreur"
       ></i>
       <i
-        v-else-if="step.status === 'running' && step.name.startsWith('rag_')"
-        class="ph ph-database text-blue-500 animate-pulse"
-        style="font-size: 11px"
-      ></i>
-      <i
         v-else-if="step.status === 'running'"
         class="ph ph-spinner-gap animate-spin text-blue-500"
-        style="font-size: 11px"
-      ></i>
-      <i
-        v-else-if="step.name.startsWith('rag_')"
-        class="ph ph-database text-slate-400/80"
         style="font-size: 11px"
       ></i>
       <i v-else class="ph ph-check-circle text-slate-400/80" style="font-size: 11px"></i>
@@ -127,7 +117,7 @@ function bloquerReflexion(ev: MouseEvent): void {
             : 'text-slate-600 group-hover/toolbtn:text-slate-800'
         "
         style="transition: color 0.15s"
-        >{{ step._kind === "compression" ? "Compression du contexte" : step.ragLabel || step.name }}</span
+        >{{ step._kind === "compression" ? "Compression du contexte" : step.name }}</span
       >
 
       <template v-if="step._kind === 'compression'">
@@ -158,13 +148,7 @@ function bloquerReflexion(ev: MouseEvent): void {
       </template>
       <template v-else>
         <span
-          v-if="step.ragResultLabel && step.status === 'done'"
-          class="text-slate-400 text-[10px] font-normal"
-          >· {{ step.ragResultLabel }}</span
-        >
-
-        <span
-          v-else-if="!step.ragLabel && step.args && (step.args.path || step.args.filename)"
+          v-if="step.args && (step.args.path || step.args.filename)"
           class="text-slate-400 text-[11px] truncate max-w-[200px] font-normal"
           >{{ step.args.path || step.args.filename }}</span
         >

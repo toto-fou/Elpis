@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT -->
 <!-- apps/frontend/src/components/chat/ContenuMarkdown.vue — corps Markdown d'un message : blocs figés et bloc actif pendant le flux (lus sur le porteur du message, seul ce composant se met à jour à chaque image) et après (aucune reconstruction à la fin), rendu complet en cache pour les messages sans blocs, enrichi (code, graphiques, Mermaid, SVG) par ce composant seul. -->
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, onUpdated, useTemplateRef, watch } from "vue";
+import { computed, onMounted, onUnmounted, onUpdated, useTemplateRef } from "vue";
 
 import { vBlocHtml } from "../../features/chat/render/bloc-html";
 import { planifierColoration } from "../../features/chat/render/coloration";
@@ -16,8 +16,6 @@ import {
 import { listerBlocs } from "../../features/chat/render/flux-blocs";
 import { moteurMarkdown } from "../../features/chat/render/instance";
 import type { AffichageBlocs, PorteurFlux } from "../../features/chat/render/porteur-flux";
-import { pastilleDe, poserPastilles } from "../../features/rag/renvois";
-import type { RenvoisMessage } from "../../features/rag/renvois";
 
 export interface BlocRendu {
   i: number;
@@ -35,14 +33,11 @@ export interface MessageMarkdown {
   _mdFlux?: { source: string } | null;
   /** Porteur du flux en cours : blocs et bloc actif mis à jour sans remplacer le message. */
   _flux?: Pick<PorteurFlux, "corps"> | null;
-  rag_sources?: readonly unknown[] | null;
 }
 
 const props = defineProps<{
   msg: MessageMarkdown;
   recherche?: string | null;
-  /** Renvois [n] d'une réponse du RAG : pastilles posées après le rendu ; absent hors RAG. */
-  renvois?: RenvoisMessage | null;
 }>();
 const emit = defineEmits<{ "click-markdown": [evenement: MouseEvent] }>();
 const moteur = moteurMarkdown();
@@ -85,10 +80,9 @@ const A_ENRICHIR = /<pre(?![^>]*data-cb-done)|![0-9a-fA-F]{12}\b/;
 
 let enrichi: { el: HTMLElement; html: string } | null = null;
 let hoteVu: HTMLElement | null = null;
-const vus: { colores: string[]; enrichis: string[]; pastilles: string[] } = {
+const vus: { colores: string[]; enrichis: string[] } = {
   colores: [],
   enrichis: [],
-  pastilles: [],
 };
 
 /** Rangs des blocs figés dont le HTML affiché a changé depuis le dernier passage de `vus` (un nouvel hôte repart de zéro). */
@@ -154,77 +148,14 @@ function colorerFiges(): void {
   }
 }
 
-/** Pastilles des renvois [n] : pendant le flux, seulement les blocs qui viennent d'être figés et le bloc actif ; sinon (ou si `tout`) le corps entier. */
-function poser(tout = false): void {
-  const r = props.renvois;
-  const flux = racineFlux.value;
-  const el = racine.value ?? flux;
-  if (!el || !r) return;
-  if (flux && props.msg.isStreaming && !tout) {
-    const blocs: HTMLElement[] = [];
-    for (const i of nouveauxRangs("pastilles")) {
-      const bloc = flux.children[i];
-      if (bloc) blocs.push(bloc as HTMLElement);
-    }
-    const dernier = actif.value ? flux.children[liste.value.length - 1] : null;
-    if (dernier) blocs.push(dernier as HTMLElement);
-    for (const b of blocs) poserPastilles(b, r.resoudre);
-    marquer(blocs);
-    return;
-  }
-  poserPastilles(el, r.resoudre);
-  marquer();
-}
-
-/** Pastille pleine pour le renvoi ouvert : dans `blocs` s'ils sont donnés (ceux que l'on vient de poser), sinon dans tout le corps. */
-function marquer(blocs?: readonly HTMLElement[]): void {
-  const el = racine.value ?? racineFlux.value;
-  if (!el || !props.renvois) return;
-  const n = props.renvois.courante();
-  for (const b of blocs ?? [el])
-    for (const p of b.querySelectorAll<HTMLElement>("[data-rag-n]"))
-      p.classList.toggle("is-on", n !== null && p.dataset["ragN"] === String(n));
-}
-
-function surSurvol(e: Event): void {
-  const p = pastilleDe(e.target);
-  if (p && props.renvois) props.renvois.survol(p.n, p.el);
-}
-
-function surSortie(e: Event): void {
-  if (pastilleDe(e.target) && props.renvois) props.renvois.sortie();
-}
-
-function surClic(e: MouseEvent): void {
-  const p = pastilleDe(e.target);
-  if (p && props.renvois) {
-    e.preventDefault();
-    props.renvois.ouvrir(p.n, p.el);
-    return;
-  }
-  emit("click-markdown", e);
-}
-
 onMounted(() => {
   planifierEnrichissement(enrichir);
   colorerFiges();
-  poser();
 });
 onUpdated(() => {
   enrichir();
   colorerFiges();
-  poser();
 });
-watch(
-  () => [props.msg.rag_sources, props.renvois],
-  () => poser(true),
-  { flush: "post" },
-);
-watch(
-  () => props.renvois?.courante() ?? null,
-  () => marquer(),
-  { flush: "post" },
-);
 onUnmounted(() => {
   annulerEnrichissement(enrichir);
   balayerGraphiques();
@@ -239,11 +170,7 @@ onUnmounted(() => {
     v-bind="proprietaire"
     :aria-busy="props.msg.isStreaming ? 'true' : undefined"
     class="markdown-body bg-transparent"
-    @mouseover="surSurvol"
-    @mouseout="surSortie"
-    @focusin="surSurvol"
-    @focusout="surSortie"
-    @click="surClic"
+    @click="emit('click-markdown', $event)"
   >
     <template v-for="blk in liste" :key="blk.i">
       <div v-bloc-html="blk.html" style="display: contents"></div>
@@ -255,11 +182,7 @@ onUnmounted(() => {
     ref="racine"
     v-bind="proprietaire"
     class="markdown-body bg-transparent"
-    @mouseover="surSurvol"
-    @mouseout="surSortie"
-    @focusin="surSurvol"
-    @focusout="surSortie"
-    @click="surClic"
+    @click="emit('click-markdown', $event)"
     v-html="html"
   ></div>
 </template>

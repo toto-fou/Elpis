@@ -141,7 +141,6 @@ export function creerSegmentsVue(
         const s = steps[i];
         if (!s || s.status !== "running" || EXCLUS_LIBELLE.has(s._kind || "")) continue;
         if (s._kind === "compression") label = "compression du contexte";
-        else if ((s.name || "").startsWith("rag_")) label = s.ragLabel || "consultation documentaire";
         else {
           const a = toolKeyArg(s);
           label = a ? s.name + " · " + a : s.name || "outil";

@@ -10,7 +10,6 @@ import { graphiquesNonCites } from "../../../features/chat/message/graphiques-to
 import { avecJobFond } from "../../../features/chat/tools/agents";
 import { CLE_FIL, CLE_PAGE, domaine } from "../../../features/chat/page/domaines";
 import { preferencesChat } from "../../../features/settings/affichage-chat";
-import { domaineRagOptionnel } from "../../../features/rag/domaine";
 
 import FilBloc from "./FilBloc.vue";
 import FilJournal from "./FilJournal.vue";
@@ -28,7 +27,6 @@ import ImageTile from "../../images/ImageTile.vue";
 import LigneAttenteJob from "./LigneAttenteJob.vue";
 import LigneInterruption from "./LigneInterruption.vue";
 import PiedMessage from "./PiedMessage.vue";
-import PiedSources from "../../rag/PiedSources.vue";
 
 import type { EntreeMessage, FichierJoint } from "../../../features/chat/message/types";
 
@@ -47,11 +45,6 @@ const runsAffiches = computed(() =>
 const classique = computed(() => pref.deroule === "classic");
 const DEROULES_FIL = { timeline: FilTour, work_block: FilBloc, terminal: FilJournal } as const;
 const deroule = computed(() => (pref.deroule === "classic" ? null : DEROULES_FIL[pref.deroule]));
-const rag = domaineRagOptionnel();
-// Renvois [n] : seulement une réponse de l'assistant dans une conversation qui a affaire au RAG.
-const renvois = computed(() =>
-  props.entry.msg.role === "assistant" ? (rag?.sources.renvoisPour(props.entry.idx) ?? null) : null,
-);
 const emit = defineEmits<{ "zoom-image": [url: string] }>();
 
 // Graphiques du tour que la réponse ne cite pas : tracés à sa suite, seul endroit où un graphique est rendu.
@@ -70,7 +63,7 @@ const phaseFil = computed(() => {
   const p = phase.value;
   if (!p) return null;
   const vivante = (props.entry.msg.toolSteps ?? []).some((s) => s.status === "running");
-  if ((p.kind === "tool" || p.kind === "rag") && vivante) return null;
+  if (p.kind === "tool" && vivante) return null;
   return p.kind === "think" && props.entry.msg.thinking && pref.reflexions !== "hidden" ? null : p;
 });
 // Copier : les textes du tour dans l'ordre (déroulés en fil), sinon la réponse (ou la bulle regroupée).
@@ -112,7 +105,7 @@ function masquerBouton(e: Event): void {
 
   <template v-if="phase && classique">
     <div
-      v-if="phase && !((phase.kind === 'tool' || phase.kind === 'rag') && fil.pipelineFor(entry.msg).show)"
+      v-if="phase && !(phase.kind === 'tool' && fil.pipelineFor(entry.msg).show)"
       role="status"
       aria-live="polite"
       class="flex items-center gap-2 mb-2 select-none"
@@ -214,7 +207,6 @@ function masquerBouton(e: Event): void {
       v-else
       :msg="entry.msg"
       :recherche="fil.messageSearchQ && fil.messageSearchActive ? fil.messageSearchQ : ''"
-      :renvois="renvois"
       @click-markdown="fil.handleMarkdownClick"
     ></ContenuMarkdown>
     <ContenuMarkdown
@@ -296,8 +288,6 @@ function masquerBouton(e: Event): void {
     </div>
   </template>
 
-  <PiedSources v-if="rag && entry.msg.role === 'assistant' && entry.msg.rag_sources?.length" :entry="entry" />
-
   <FichiersModifies :entry="entry" />
 
   <LigneAttenteJob v-if="pied && attente.length" :jobs="attente" />
@@ -311,15 +301,6 @@ function masquerBouton(e: Event): void {
   >
     <i class="ph ph-info text-[13px] text-slate-400 shrink-0 mt-px" aria-hidden="true"></i>
     <span class="min-w-0">Direct incomplet : réponse complète à la fin</span>
-  </div>
-
-  <div
-    v-if="!rag && entry.msg._ragSources && entry.msg._ragSources.length"
-    class="mt-2 flex items-start gap-1.5 text-[11.5px] text-slate-500"
-    :title="entry.msg._ragSources.join('\n')"
-  >
-    <i class="ph ph-books text-[13px] text-slate-400 shrink-0 mt-px" aria-hidden="true"></i>
-    <span class="min-w-0 truncate">Sources : {{ entry.msg._ragSources.join(" · ") }}</span>
   </div>
 
   <LigneInterruption v-if="entry.msg.isError" :entry="entry" />

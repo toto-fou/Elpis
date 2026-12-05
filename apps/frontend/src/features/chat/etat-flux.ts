@@ -2,7 +2,6 @@
 /** apps/frontend/src/features/chat/etat-flux.ts — reducer pur du flux d'un tour : état de rendu, garde de génération et de conversation. */
 import type { EvenementDe, EvenementFlux, StreamEventType } from "@elpis/contracts";
 
-import { sourcesRag } from "./affichage";
 import type { Decode } from "./evenements";
 
 export type TypeIgnore =
@@ -91,7 +90,6 @@ export interface EtatRendu {
   readonly compression: "en_cours" | "faite" | "plafonnee" | null;
   readonly file: FileAttente | null;
   readonly chargementModele: ChargementModele | null;
-  readonly sourcesRag: readonly string[];
   readonly journalTronque: boolean;
   readonly images: number;
   readonly imageProgressionPct: number | null;
@@ -143,7 +141,6 @@ export function etatInitial(generation: number, chatId: string | null, rejeu = f
     compression: null,
     file: null,
     chargementModele: null,
-    sourcesRag: [],
     journalTronque: false,
     images: 0,
     imageProgressionPct: null,
@@ -383,11 +380,6 @@ function appliquer(etat: EtatRendu, ev: EvenementFlux): EtatRendu {
     }
     case "queue_cleared":
       return { ...etat, file: null, chargementModele: null };
-    case "rag_sources":
-      return {
-        ...etat,
-        sourcesRag: [...new Set([...etat.sourcesRag, ...sourcesRag(ev.sources)])],
-      };
     case "image_progress":
       return { ...etat, image: true, imageProgressionPct: ev.pct };
     case "image":

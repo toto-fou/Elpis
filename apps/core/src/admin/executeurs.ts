@@ -1,24 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/admin/executeurs.ts — réglages des bacs à sable vus et validés par la console, conteneurs des comptes relevés par l'hôte d'outils (shared_infra/routes/admin/executors.py, executors/_user_sandbox.py, _image_loader.py). */
 import type { StoredSettings } from "@elpis/auth";
-import {
-  bestEffort,
-  ErreurPython,
-  estDict,
-  estErreurPython,
-  getPy,
-  HttpError,
-  intPy,
-  iterExige,
-  nomTypePy,
-  ouPy,
-  parseNetwork,
-  safeSlice,
-  strPy,
-  trimEndChars,
-  veritePy,
-  warnThrottled,
-} from "@elpis/common";
+import { bestEffort, estDict, HttpError, parseNetwork, safeSlice, trimEndChars, warnThrottled } from "@elpis/common";
 import type { Dict, Reseau } from "@elpis/common";
 import {
   ACCES_GIT,
@@ -52,6 +35,14 @@ import type { HoteMachine } from "@elpis/security";
 
 import { assainirReglagesJobs, reglagesJobsDepuis } from "../jobs/reglages";
 import type { ReglagesJobs } from "../jobs/reglages";
+import {
+  readExecutorSettings,
+  readProfileBody,
+  readProfileEntries,
+  readProfileHead,
+  wholeNumber,
+} from "./executors-body-schema";
+import type { ProfileBody } from "./executors-body-schema";
 import { appelerConsole } from "./hote-console";
 import { labelUserId, runningContainerRows, stoppedContainerNames } from "./host-replies-schema";
 import type { Acteur } from "./hote-console";
@@ -131,21 +122,6 @@ export function vueExecuteurs(section: ExecutorsSection, jobs: ReglagesJobs): Di
   };
 }
 
-/** `(v or "").strip()` : un texte, AttributeError (500) pour une autre valeur vraie. */
-function texteNettoye(v: unknown): string {
-  const s = veritePy(v) ? v : "";
-  if (typeof s !== "string")
-    throw new ErreurPython("AttributeError", `'${nomTypePy(s)}' object has no attribute 'strip'`);
-  return s.trim();
-}
-
-/** `[str(x).strip() for x in (v or []) if str(x).strip()]`. */
-function textesNets(v: unknown): string[] {
-  return iterExige(ouPy(v, []))
-    .map((x) => strPy(x).trim())
-    .filter((x) => x !== "");
-}
-
 function longueurPrefixe(r: Reseau): number {
   let n = 0;
   for (let m = r.masque; m > 0n; m >>= 1n) n += Number(m & 1n);
@@ -196,13 +172,8 @@ function validerListeBlanche(
   if (domaines.length > 32) throw new HttpError(400, `Profil ${p} : trop de domaines (max 32)`);
   const ports: number[] = [];
   for (const x of portsBruts) {
-    let port: number;
-    try {
-      port = intPy(x);
-    } catch (e) {
-      if (!estErreurPython(e, "TypeError", "ValueError")) throw e;
-      throw new HttpError(400, `Profil ${p} : port invalide ${JSON.stringify(x)}`);
-    }
+    const port = wholeNumber(x);
+    if (port === undefined) throw new HttpError(400, `Profil ${p} : port invalide ${JSON.stringify(x)}`);
     if (!(port >= 1 && port <= 65535))
       throw new HttpError(400, `Profil ${p} : port hors plage ${String(port)}`);
     ports.push(port);
@@ -216,18 +187,15 @@ function validerListeBlanche(
 }
 
 /** Règle Git d'un profil saisie en console : `git_access` parmi les trois (absent ou `null` : tous, comme à la lecture), serveurs en liste et en forme, 32 au plus. */
-function regleGitSaisie(pid: string, p: Dict): Dict {
-  const acces = getPy(p, "git_access", "all") ?? "all";
+function regleGitSaisie(pid: string, p: ProfileBody): Dict {
+  const acces = p.git_access ?? "all";
   if (typeof acces !== "string" || !(ACCES_GIT as readonly string[]).includes(acces))
     throw new HttpError(
       400,
       `Profil ${JSON.stringify(pid)} : git_access invalide (all, servers ou accounts)`,
     );
-  const listeServeurs = getPy(p, "git_servers", []) ?? [];
-  if (!Array.isArray(listeServeurs))
-    throw new HttpError(400, `Profil ${JSON.stringify(pid)} : git_servers doit être une liste`);
   const serveurs: string[] = [];
-  for (const brut of textesNets(listeServeurs)) {
+  for (const brut of p.git_servers) {
     const v = serveurGitCanonique(brut);
     if (v === null)
       throw new HttpError(
@@ -245,11 +213,13 @@ function regleGitSaisie(pid: string, p: Dict): Dict {
 export function profilsAssainis(nouveau: Dict, avertissements: string[]): Dict[] {
   const sortie: Dict[] = [];
   const vus = new Set<string>();
-  for (const p of iterExige(ouPy(getPy(nouveau, "network_profiles"), []))) {
-    if (!estDict(p)) continue;
-    const pid = safeSlice(texteNettoye(getPy(p, "id")), 0, 32);
-    const nom = safeSlice(texteNettoye(getPy(p, "name")), 0, 60);
+  for (const [index, entry] of readProfileEntries(nouveau).entries()) {
+    if (!estDict(entry)) continue;
+    const head = readProfileHead(entry, index);
+    const pid = safeSlice(head.id, 0, 32);
+    const nom = safeSlice(head.name, 0, 60);
     if (!pid || !nom) continue;
+    const p = readProfileBody(pid, entry);
     if (!PROFILE_ID_RE.test(pid))
       throw new HttpError(
         400,
@@ -257,7 +227,7 @@ export function profilsAssainis(nouveau: Dict, avertissements: string[]): Dict[]
       );
     if (vus.has(pid)) throw new HttpError(400, `id de profil dupliqué : ${JSON.stringify(pid)}`);
     vus.add(pid);
-    let mode = getPy(p, "mode", "none");
+    let mode = p.mode === undefined ? "none" : p.mode;
     if (typeof mode !== "string" || !MODES.includes(mode))
       throw new HttpError(400, `mode invalide pour profil ${JSON.stringify(pid)}`);
     if (pid === "isolated" && mode !== "none") {
@@ -266,12 +236,10 @@ export function profilsAssainis(nouveau: Dict, avertissements: string[]): Dict[]
       );
       mode = "none";
     }
-    let ips = textesNets(getPy(p, "ips"));
-    let domaines = iterExige(ouPy(getPy(p, "domains"), []))
-      .filter((x) => strPy(x).trim() !== "")
-      .map((x) => trimEndChars(strPy(x).trim().toLowerCase(), "."));
-    let dns = textesNets(getPy(p, "dns"));
-    const portsBruts = iterExige(ouPy(getPy(p, "ports"), [])).filter((x) => strPy(x).trim() !== "");
+    let ips = p.ips;
+    let domaines = p.domains.map((x) => trimEndChars(x.toLowerCase(), "."));
+    let dns = p.dns;
+    const portsBruts = (p.ports ?? []).filter((x) => typeof x !== "string" || x.trim() !== "");
     let ports: number[] = [];
     if (mode === "allowlist_ip") {
       ports = validerListeBlanche(pid, ips, domaines, portsBruts, dns, avertissements);
@@ -281,11 +249,7 @@ export function profilsAssainis(nouveau: Dict, avertissements: string[]): Dict[]
     // Protections d'un profil ouvert : cochées, elles font tourner ses bacs sans sudo.
     const protections =
       mode === "bridge"
-        ? {
-            block_metadata: veritePy(getPy(p, "block_metadata")),
-            block_lan: veritePy(getPy(p, "block_lan")),
-            block_host: veritePy(getPy(p, "block_host")),
-          }
+        ? { block_metadata: p.block_metadata, block_lan: p.block_lan, block_host: p.block_host }
         : {};
     sortie.push({
       id: pid,
@@ -295,7 +259,7 @@ export function profilsAssainis(nouveau: Dict, avertissements: string[]): Dict[]
       domains: domaines,
       ports,
       dns,
-      description: safeSlice(texteNettoye(getPy(p, "description")), 0, 200),
+      description: safeSlice(p.description, 0, 200),
       ...protections,
       ...regleGitSaisie(pid, p),
     });
@@ -319,35 +283,42 @@ export function configAssainie(nouveau: Dict, cur: unknown, profils: Dict[]): Di
   const stored = configFileOf({ executors: cur }).executors;
   const storedRaw = (cle: string): unknown =>
     estDict(cur) && Object.hasOwn(cur, cle) ? cur[cle] : undefined;
-  const execUser = strPy(ouPy(getPy(nouveau, "exec_user", stored.exec_user), "10001:10001")).trim();
+  const settings = readExecutorSettings(nouveau);
+  const askedUser = Object.hasOwn(nouveau, "exec_user") ? nouveau["exec_user"] : stored.exec_user;
+  // A blank value is the default user; a value that is not text can never match UID:GID.
+  const execUser = askedUser === null || askedUser === "" ? "10001:10001" : typeof askedUser === "string" ? askedUser.trim() : "";
   if (!EXEC_USER_RE.test(execUser))
     throw new HttpError(400, "exec_user doit être au format UID:GID (ex. 10001:10001)");
-  const brutSudo = getPy(nouveau, "allow_sudo", stored.allow_sudo);
+  const brutSudo = Object.hasOwn(nouveau, "allow_sudo") ? nouveau["allow_sudo"] : stored.allow_sudo;
   if (typeof brutSudo !== "boolean") throw new HttpError(400, "allow_sudo doit valoir true ou false");
   const sudo = brutSudo;
   if (!sudo && /^0+:/u.test(execUser))
     throw new HttpError(400, "exec_user root refusé : sudo n'est pas permis dans les sandboxes");
   const keepRuntime = !Object.hasOwn(nouveau, "runtime") && stored.runtime === UNREADABLE;
-  const runtime = safeSlice(
-    strPy(ouPy(getPy(nouveau, "runtime", stored.runtime === UNREADABLE ? "" : stored.runtime), "")).trim(),
-    0,
-    64,
-  );
+  const askedRuntime = Object.hasOwn(nouveau, "runtime")
+    ? nouveau["runtime"]
+    : stored.runtime === UNREADABLE
+      ? ""
+      : stored.runtime;
+  if (askedRuntime !== null && typeof askedRuntime !== "string")
+    throw new HttpError(400, "runtime invalide (lettres, chiffres, . _ - uniquement)");
+  const runtime = safeSlice((askedRuntime ?? "").trim(), 0, 64);
   if (stored.runtime === UNREADABLE && !keepRuntime && runtime === "")
     throw new HttpError(400, "runtime invalide (lettres, chiffres, . _ - uniquement)");
   if (runtime && !RUNTIME_RE.test(runtime))
     throw new HttpError(400, "runtime invalide (lettres, chiffres, . _ - uniquement)");
   const keepExtra = !Object.hasOwn(nouveau, "extra_run_args") && stored.extra_run_args === UNREADABLE;
-  const brutsExtra = getPy(
-    nouveau,
-    "extra_run_args",
-    stored.extra_run_args === UNREADABLE ? [] : stored.extra_run_args,
-  );
+  const brutsExtra = Object.hasOwn(nouveau, "extra_run_args")
+    ? nouveau["extra_run_args"]
+    : stored.extra_run_args === UNREADABLE
+      ? []
+      : stored.extra_run_args;
   if (!Array.isArray(brutsExtra)) throw new HttpError(400, "extra_run_args doit être une liste de chaînes");
   const unreadableOptions = stored.extra_run_args === UNREADABLE && !keepExtra;
   const extra: string[] = [];
   for (const x of brutsExtra) {
-    const s = strPy(x).trim();
+    if (typeof x !== "string") throw new HttpError(400, "extra_run_args doit être une liste de chaînes");
+    const s = x.trim();
     if (!s) continue;
     if (s.length > 200 || s.includes("\n") || s.includes("\r"))
       throw new HttpError(
@@ -361,18 +332,11 @@ export function configAssainie(nouveau: Dict, cur: unknown, profils: Dict[]): Di
   if (extra.length > 32) throw new HttpError(400, "extra_run_args : trop d'arguments (max 32)");
   const refuses = argsRunPermis(extra).refus;
   if (refuses.length > 0) throw new HttpError(400, `extra_run_args refusé : ${refuses.join(", ")}`);
-  const limite = (cle: string, defaut: number): number =>
-    intPy(getPy(ouPy(getPy(nouveau, "limits"), {}), cle, defaut));
-  const limites: Record<string, number> = {
-    memory_mb: limite("memory_mb", 2048),
-    cpu_quota_pct: limite("cpu_quota_pct", 100),
-    pids_max: limite("pids_max", 512),
-    timeout_s: limite("timeout_s", 600),
-  };
+  const limites: Record<string, number> = { ...settings.limits };
   const assainie: Dict = {
     limits: limites,
-    force_user_docker: veritePy(getPy(nouveau, "force_user_docker", false)),
-    idle_kill_hours: intPy(getPy(nouveau, "idle_kill_hours", 24)),
+    force_user_docker: settings.force_user_docker,
+    idle_kill_hours: settings.idle_kill_hours,
     exec_user: execUser,
     runtime,
     extra_run_args: extra,
@@ -382,10 +346,10 @@ export function configAssainie(nouveau: Dict, cur: unknown, profils: Dict[]): Di
   // A stored value the sandbox cannot read is written back as stored when the request does not name the key.
   if (keepRuntime) assainie["runtime"] = storedRaw("runtime");
   if (keepExtra) assainie["extra_run_args"] = storedRaw("extra_run_args");
-  const jobs = getPy(nouveau, "jobs", null);
+  const jobs = nouveau["jobs"] ?? null;
   if (jobs !== null) assainie["jobs"] = assainirReglagesJobs(jobs);
   else if (estDict(storedRaw("jobs"))) assainie["jobs"] = reglagesJobsDepuis(stored.jobs);
-  const disque = getPy(nouveau, "disk", null);
+  const disque = nouveau["disk"] ?? null;
   if (disque !== null) assainie["disk"] = assainirSeuilsDisque(disque);
   else if (estDict(storedRaw("disk"))) assainie["disk"] = diskThresholdsFrom(stored.disk);
   const image = effectiveImage(stored.image);

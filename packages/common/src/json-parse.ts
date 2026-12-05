@@ -29,9 +29,13 @@ export function parseJsonLongInts(text: string): unknown {
   return LONG_DIGITS.test(text) ? parseJsonExactInts(text) : (JSON.parse(text) as unknown);
 }
 
-/** `JSON.stringify` where a `bigint` is written as its digits, which `parseJsonExactInts` reads back. */
-export function stringifyExactInts(value: unknown): string {
-  return JSON.stringify(value, (_key, v: unknown) => (typeof v === "bigint" ? rawJSON(v.toString()) : v));
+/** `JSON.stringify` where a `bigint` is written as its digits, which `parseJsonExactInts` reads back; `space` indents as in `JSON.stringify`. */
+export function stringifyExactInts(value: unknown, space?: number): string {
+  return JSON.stringify(
+    value,
+    (_key, v: unknown) => (typeof v === "bigint" ? rawJSON(v.toString()) : v),
+    space,
+  );
 }
 
 /** `v` with each `bigint` replaced by a raw JSON value of its digits; a part without one is shared, not copied. */

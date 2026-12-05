@@ -10,7 +10,7 @@ export {
   parseStoredJson,
   stringifyExactInts,
 } from "./json-parse";
-export { FlottantPy, pyJsonDumps, rawJSON, versFlottantPy } from "./json";
+export { FlottantPy, pyJsonDumps, versFlottantPy } from "./json";
 export {
   chargerJsonPy,
   ErreurJsonPy,

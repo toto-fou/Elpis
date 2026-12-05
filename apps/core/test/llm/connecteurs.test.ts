@@ -30,7 +30,6 @@ import {
   getSecretForUser,
   getSharedSecret,
   getUserSecret,
-  limitsOf,
   listSharedConnectors,
   listUserConnectors,
   nettoyer,
@@ -46,6 +45,7 @@ import {
   vuePublique,
 } from "../../src/llm/connecteurs";
 import { EngineUnavailable, resolveLlmTarget } from "../../src/llm/cible";
+import { readLimits } from "../../src/llm/connector-row-schema";
 import { installerConnecteurs } from "../../src/llm/ports";
 import { ErreurSecret } from "../../src/secrets/erreurs";
 import { listerSecrets } from "../../src/secrets/stockage";
@@ -185,7 +185,7 @@ describe("vecteurs Python", () => {
     // Retired: a limit column holding a fractional number or text.
     for (const c of V.limits_of.filter((r) => Object.values(r.ligne).every((x) => x === null || plain(x))))
       expect(
-        issue(() => limitsOf(c.ligne)),
+        issue(() => readLimits(c.ligne)),
         JSON.stringify(c),
       ).toEqual(attendu(c));
   });

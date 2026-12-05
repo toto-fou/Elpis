@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/tools/catalogue.test.ts — catalogue d'un tour et exécution d'un appel MCP sur un faux pool (vecteurs Python de tool_catalog et du chemin MCP de tool_dispatch). */
+/** apps/core/test/tools/catalogue.test.ts — catalogue d'un tour et exécution d'un appel MCP sur un faux pool (enregistrements). */
 import { DOSSIER_MOTEUR } from "../moteur-environnement";
 
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
@@ -13,13 +13,12 @@ import { applyMemoryGate, collectMcpTools, expandBuiltinConfigs } from "../../sr
 import type { OutilIntegre } from "../../src/tools/catalogue";
 import { ingestTools, reinitialiserRegistre } from "../../src/tools/categories";
 import { executerOutilMcp, masquerAdresse, TOOL_QUEUE_WAIT_S } from "../../src/tools/mcp/clients";
-import { delaiEnAnglais } from "../ecart-delai-outil";
-import { outilIndisponibleEnAnglais } from "../ecart-outil-indisponible";
-import { decoder, lireVecteurs, nativeJsonSpelling } from "../vecteurs-moteur";
 
 type Dict = Record<string, unknown>;
 
-const V = lireVecteurs<Record<string, unknown>>("outils-mcp");
+const V = JSON.parse(
+  readFileSync(new URL("../vecteurs/outils-mcp.json", import.meta.url), "utf-8"),
+) as Record<string, unknown>;
 const MANIFESTES = V["manifestes"] as Record<string, Dict>;
 const REPONSES = V["reponses"] as Record<string, Dict>;
 const BUILTINS = V["builtins"] as Record<string, Dict>;
@@ -46,7 +45,7 @@ function monde(manifeste: Dict, registre: unknown[]): void {
   if (registre.length > 0) ingestTools(registre, "vecteurs");
 }
 
-function erreurPy(message: string, nom = "RuntimeError"): Error {
+function erreurDeServeur(message: string, nom = "Error"): Error {
   const e = new Error(message);
   e.name = nom;
   return e;
@@ -65,8 +64,8 @@ class FauxPool {
 
   async getOrConnect(cfg: ConfigMcp): Promise<[unknown, Dict[]]> {
     const r = REPONSES[String(cfg["name"])];
-    if (r === undefined) throw erreurPy(`pas de réponse pour ${String(cfg["name"])}`);
-    if ("erreur" in r) throw erreurPy(r["erreur"] as string);
+    if (r === undefined) throw erreurDeServeur(`pas de réponse pour ${String(cfg["name"])}`);
+    if ("erreur" in r) throw erreurDeServeur(r["erreur"] as string);
     if (r["annule"]) throw new DOMException("annulée", "AbortError");
     return [{}, (r["outils"] as Dict[]).map((t) => ({ ...t }))];
   }
@@ -83,13 +82,13 @@ class FauxPool {
     if (this.leve === "timeout") throw new DelaiDepasse();
     if (this.leve === "sature")
       throw new McpFileSaturee("file d'attente d'outils saturée (> 120s) — l'appel n'a pas été exécuté");
-    if (this.leve === "runtime") throw erreurPy("Échec connexion MCP 'x': boum");
+    if (this.leve === "runtime") throw erreurDeServeur("Échec connexion MCP 'x': boum");
     if (this.leve === "mcp") {
-      const e = erreurPy("MCP error -32602: Invalid params: champ 'path' manquant", "McpError");
+      const e = erreurDeServeur("MCP error -32602: Invalid params: champ 'path' manquant", "McpError");
       throw Object.assign(e, { code: -32602 });
     }
     if (this.leve === "groupe")
-      throw new AggregateError([erreurPy("champ x invalide", "ValueError"), erreurPy("")], "g");
+      throw new AggregateError([erreurDeServeur("champ x invalide", "ValueError"), erreurDeServeur("")], "g");
     return this.resultat;
   }
 }
@@ -99,13 +98,9 @@ describe("développement de la sentinelle et porte de la mémoire", () => {
     const categories: Record<string, string> = { read_file: "fs", memory: "x", notes: "memory", autre: "y" };
     for (const c of V["porte_memoire"] as Dict[])
       expect(
-        applyMemoryGate(
-          (c["outils"] as { name: string }[]).filter((t) => t.name !== undefined),
-          c["actif"] as boolean,
-          (n) => categories[n] ?? "",
-        ),
+        applyMemoryGate(c["outils"] as { name: string }[], c["actif"] as boolean, (n) => categories[n] ?? ""),
         JSON.stringify(c),
-      ).toEqual((c["out"] as { name?: string }[]).filter((t) => t.name !== undefined));
+      ).toEqual(c["out"]);
   });
 
   it("_expand_builtin_configs : une config par entrée intégrée, dédoublonnées, nom conservé pour une entrée seule", () => {
@@ -115,11 +110,6 @@ describe("développement de la sentinelle et porte de la mémoire", () => {
     }
   });
 });
-
-/** Recorded collections that pin Python's `", ".join()` failing on a category name that is not text: the server stays connected, the names that are text are listed, and no warning is sent. */
-const RETIRED_COLLECTIONS = new Map<string, { connectes: string[]; evenements: unknown[] }>([
-  ["categories_non_texte", { connectes: ["ext (x)"], evenements: [] }],
-]);
 
 describe("collecte des outils d'un tour", () => {
   for (const sc of V["collectes"] as Dict[]) {
@@ -155,14 +145,10 @@ describe("collecte des outils d'un tour", () => {
           },
         };
       } catch (e) {
-        obtenu = { erreur: "RuntimeError", message: e instanceof Error ? e.message : String(e) };
+        obtenu = { erreur: e instanceof Error ? e.message : String(e) };
       }
-      const retired = RETIRED_COLLECTIONS.get(sc["nom"] as string);
-      const expected = decoder(sc["out"]) as { valeur: Dict };
-      expect(obtenu).toEqual(
-        retired ? { valeur: { ...expected.valeur, connectes: retired.connectes } } : expected,
-      );
-      expect(evenements).toEqual(retired?.evenements ?? sc["evenements"]);
+      expect(obtenu).toEqual(sc["out"]);
+      expect(evenements).toEqual(sc["evenements"]);
     });
   }
 
@@ -199,7 +185,7 @@ describe("collecte des outils d'un tour", () => {
     const pool = {
       getOrConnect: (cfg: ConfigMcp) =>
         Promise.reject(
-          erreurPy(
+          erreurDeServeur(
             `Échec connexion MCP '${String(cfg["name"])}': MCP HTTP ${String(cfg["url"])} (intra.lan:9000, intra.lan)`,
           ),
         ),
@@ -279,7 +265,7 @@ describe("exécution d'un appel MCP rendue en JSON", () => {
   ]);
   const meta = { username: "alice", user_id: "7", chat_id: "c1", call_id: "k", log_token: "r:k" };
 
-  it("borne de file identique au Python", () => {
+  it("borne de file", () => {
     expect(TOOL_QUEUE_WAIT_S).toBe(120);
   });
 
@@ -296,9 +282,8 @@ describe("exécution d'un appel MCP rendue en JSON", () => {
           pool: pool as unknown as PoolMcp,
         },
       );
-      expect(json).toBe(nativeJsonSpelling(outilIndisponibleEnAnglais(delaiEnAnglais(sc["json"] as string))));
+      expect(json).toBe(sc["json"]);
       expect(pool.appels).toEqual(sc["appels"]);
-      expect(sc["file"]).toBe(TOOL_QUEUE_WAIT_S);
     });
   }
 

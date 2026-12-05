@@ -13,11 +13,11 @@ import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { load, oublierManifeste } from "@elpis/mcp";
 import { ok } from "@elpis/mcp-tools";
-import type { DefinitionOutil } from "@elpis/mcp-tools";
+import type { TypedToolDefinition } from "@elpis/mcp-tools";
 import { current, tokenDigest } from "@elpis/security";
-import { py } from "@elpis/http";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 
 import { creerPontMcp } from "../../src/relay/routes";
 import type { PontMcp } from "../../src/relay/routes";
@@ -41,12 +41,12 @@ const INIT = {
   params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } },
 };
 
-function outil(nom: string, famille: string): DefinitionOutil {
+function outil(nom: string, famille: string): TypedToolDefinition {
   return {
     nom,
     famille,
     definition: { name: nom, description: `Outil ${nom}.`, inputSchema: { type: "object", properties: {} } },
-    signature: { x: py.int().defaut(0) },
+    arguments: z.object({}),
     traiter: () => {
       const i = current();
       return ok({ compte: i?.username ?? null, uid: i?.user_id ?? null, x: 1 });

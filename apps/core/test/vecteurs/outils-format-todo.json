@@ -8,12 +8,12 @@
         }
       ],
       "checklist": "1. [pending] ",
-      "comptes": {
+      "counts": {
         "total": 1,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -35,32 +35,32 @@
         },
         {
           "status": "pending",
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         }
       ],
-      "checklist": "1. [completed] \n2. [pending] \n3. [completed] \n4. [cancelled] True\n5. [pending] \u00e9crire les tests",
-      "comptes": {
+      "checklist": "1. [completed] \n2. [pending] \n3. [completed] \n4. [cancelled] \n5. [pending] écrire les tests",
+      "counts": {
         "total": 5,
         "done": 2,
         "open": 2
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [],
       "checklist": "",
-      "comptes": {
+      "counts": {
         "total": 0,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
         {
           "status": "pending",
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         },
         {
           "status": "",
@@ -73,19 +73,19 @@
           ]
         },
         {
-          "content": "\ud83d\ude00 multi\nligne"
+          "content": "😀 multi\nligne"
         },
         {
           "status": "completed"
         }
       ],
-      "checklist": "1. [pending] \u00e9crire les tests\n2. [pending] True\n3. [PENDING] ['a']\n4. [pending] \ud83d\ude00 multi\nligne\n5. [completed] ",
-      "comptes": {
+      "checklist": "1. [pending] écrire les tests\n2. [pending] \n3. [PENDING] \n4. [pending] 😀 multi\nligne\n5. [completed] ",
+      "counts": {
         "total": 5,
         "done": 1,
         "open": 1
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -101,20 +101,20 @@
         },
         {
           "status": 0,
-          "content": "\ud83d\ude00 multi\nligne"
+          "content": "😀 multi\nligne"
         },
         {
           "status": "completed",
           "content": ""
         }
       ],
-      "checklist": "1. [PENDING] {'k': 1}\n2. [pending] \n3. [pending] \ud83d\ude00 multi\nligne\n4. [completed] ",
-      "comptes": {
+      "checklist": "1. [PENDING] \n2. [pending] \n3. [pending] 😀 multi\nligne\n4. [completed] ",
+      "counts": {
         "total": 4,
         "done": 1,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -128,46 +128,26 @@
         }
       ],
       "checklist": "1. [pending] \n2. [pending] ",
-      "comptes": {
+      "counts": {
         "total": 2,
         "done": 0,
         "open": 1
       },
-      "en_cours": null
-    },
-    {
-      "todos": [],
-      "checklist": "",
-      "comptes": {
-        "total": 0,
-        "done": 0,
-        "open": 0
-      },
-      "en_cours": null
-    },
-    {
-      "todos": [],
-      "checklist": "",
-      "comptes": {
-        "total": 0,
-        "done": 0,
-        "open": 0
-      },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
         {
           "status": "completed",
-          "content": "\ud83d\ude00 multi\nligne"
+          "content": "😀 multi\nligne"
         },
         {
           "status": 0,
-          "content": "\ud83d\ude00 multi\nligne"
+          "content": "😀 multi\nligne"
         },
         {
           "status": "completed",
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         },
         "brut",
         {
@@ -177,13 +157,13 @@
           ]
         }
       ],
-      "checklist": "1. [completed] \ud83d\ude00 multi\nligne\n2. [pending] \ud83d\ude00 multi\nligne\n3. [completed] \u00e9crire les tests\n4. [in_progress] ['a']",
-      "comptes": {
+      "checklist": "1. [completed] 😀 multi\nligne\n2. [pending] 😀 multi\nligne\n3. [completed] écrire les tests\n4. [in_progress] ",
+      "counts": {
         "total": 4,
         "done": 2,
         "open": 1
       },
-      "en_cours": "['a']"
+      "current": ""
     },
     {
       "todos": [
@@ -193,12 +173,12 @@
         }
       ],
       "checklist": "1. [pending] ",
-      "comptes": {
+      "counts": {
         "total": 1,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -207,7 +187,7 @@
         },
         {
           "status": "completed",
-          "content": "\ud83d\ude00 multi\nligne"
+          "content": "😀 multi\nligne"
         },
         {
           "status": "",
@@ -224,13 +204,13 @@
           "content": {}
         }
       ],
-      "checklist": "1. [pending] \n2. [completed] \ud83d\ude00 multi\nligne\n3. [pending] ['a']\n4. [pending] \n5. [cancelled] ",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [completed] 😀 multi\nligne\n3. [pending] \n4. [pending] \n5. [cancelled] ",
+      "counts": {
         "total": 5,
         "done": 1,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -247,7 +227,7 @@
         "brut",
         {
           "status": "cancelled",
-          "content": "\ud83d\ude00 multi\nligne"
+          "content": "😀 multi\nligne"
         },
         {
           "status": "PENDING",
@@ -255,13 +235,13 @@
         },
         5
       ],
-      "checklist": "1. [PENDING] \n2. [pending] {'k': 1}\n3. [cancelled] \ud83d\ude00 multi\nligne\n4. [PENDING] ",
-      "comptes": {
+      "checklist": "1. [PENDING] \n2. [pending] \n3. [cancelled] 😀 multi\nligne\n4. [PENDING] ",
+      "counts": {
         "total": 4,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -274,13 +254,13 @@
           "content": 3.5
         }
       ],
-      "checklist": "1. [completed] \n2. [cancelled] 3.5",
-      "comptes": {
+      "checklist": "1. [completed] \n2. [cancelled] ",
+      "counts": {
         "total": 2,
         "done": 1,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -295,7 +275,7 @@
         5,
         {
           "status": [],
-          "content": "\ud83d\ude00 multi\nligne"
+          "content": "😀 multi\nligne"
         },
         {
           "status": "cancelled",
@@ -305,16 +285,16 @@
         },
         {
           "status": "cancelled",
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         }
       ],
-      "checklist": "1. [pending] \n2. [pending] \n3. [pending] \ud83d\ude00 multi\nligne\n4. [cancelled] ['a']\n5. [cancelled] \u00e9crire les tests",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [pending] \n3. [pending] 😀 multi\nligne\n4. [cancelled] \n5. [cancelled] écrire les tests",
+      "counts": {
         "total": 5,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -322,7 +302,7 @@
           "status": 0
         },
         {
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         },
         {
           "status": "pending",
@@ -331,13 +311,13 @@
           ]
         }
       ],
-      "checklist": "1. [pending] \n2. [pending] \u00e9crire les tests\n3. [pending] ['a']",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [pending] écrire les tests\n3. [pending] ",
+      "counts": {
         "total": 3,
         "done": 0,
         "open": 1
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -346,12 +326,12 @@
         }
       ],
       "checklist": "1. [completed] ",
-      "comptes": {
+      "counts": {
         "total": 1,
         "done": 1,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -380,13 +360,13 @@
           "content": {}
         }
       ],
-      "checklist": "1. [pending] ['a']\n2. [pending] {'k': 1}\n3. [pending] \n4. [PENDING] {'k': 1}\n5. [pending] ",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [pending] \n3. [pending] \n4. [PENDING] \n5. [pending] ",
+      "counts": {
         "total": 5,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -396,12 +376,12 @@
         }
       ],
       "checklist": "1. [completed] ",
-      "comptes": {
+      "counts": {
         "total": 1,
         "done": 1,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -426,13 +406,13 @@
           ]
         }
       ],
-      "checklist": "1. [completed] ['a']\n2. [pending] \n3. [cancelled] \n4. [in_progress] ['a']",
-      "comptes": {
+      "checklist": "1. [completed] \n2. [pending] \n3. [cancelled] \n4. [in_progress] ",
+      "counts": {
         "total": 4,
         "done": 1,
         "open": 1
       },
-      "en_cours": "['a']"
+      "current": ""
     },
     {
       "todos": [
@@ -445,12 +425,12 @@
         }
       ],
       "checklist": "1. [pending] \n2. [pending] ",
-      "comptes": {
+      "counts": {
         "total": 2,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -468,13 +448,13 @@
           "status": null
         }
       ],
-      "checklist": "1. [pending] ['a']\n2. [in_progress] 3.5\n3. [pending] ",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [in_progress] \n3. [pending] ",
+      "counts": {
         "total": 3,
         "done": 0,
         "open": 2
       },
-      "en_cours": "3.5"
+      "current": ""
     },
     {
       "todos": [
@@ -489,60 +469,35 @@
         }
       ],
       "checklist": "1. [cancelled] \n2. [pending] ",
-      "comptes": {
+      "counts": {
         "total": 2,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
-    },
-    {
-      "todos": [],
-      "checklist": "",
-      "comptes": {
-        "total": 0,
-        "done": 0,
-        "open": 0
-      },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
         "brut",
         {
           "status": "completed",
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         },
         {
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         },
         {
           "status": 0,
           "content": []
         }
       ],
-      "checklist": "1. [completed] \u00e9crire les tests\n2. [pending] \u00e9crire les tests\n3. [pending] ",
-      "comptes": {
+      "checklist": "1. [completed] écrire les tests\n2. [pending] écrire les tests\n3. [pending] ",
+      "counts": {
         "total": 3,
         "done": 1,
         "open": 0
       },
-      "en_cours": null
-    },
-    {
-      "todos": [
-        {
-          "status": "completed",
-          "content": {}
-        }
-      ],
-      "checklist": "1. [completed] ",
-      "comptes": {
-        "total": 1,
-        "done": 1,
-        "open": 0
-      },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -552,7 +507,7 @@
         },
         {
           "status": {},
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         },
         {
           "status": [],
@@ -569,28 +524,28 @@
           }
         }
       ],
-      "checklist": "1. [pending] \n2. [pending] \u00e9crire les tests\n3. [pending] \n4. [cancelled] \n5. [in_progress] {'k': 1}",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [pending] écrire les tests\n3. [pending] \n4. [cancelled] \n5. [in_progress] ",
+      "counts": {
         "total": 5,
         "done": 0,
         "open": 1
       },
-      "en_cours": "{'k': 1}"
+      "current": ""
     },
     {
       "todos": [
         {
           "status": "cancelled",
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         }
       ],
-      "checklist": "1. [cancelled] \u00e9crire les tests",
-      "comptes": {
+      "checklist": "1. [cancelled] écrire les tests",
+      "counts": {
         "total": 1,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -608,13 +563,13 @@
           "status": []
         }
       ],
-      "checklist": "1. [completed] \n2. [pending] ['a']\n3. [pending] ",
-      "comptes": {
+      "checklist": "1. [completed] \n2. [pending] \n3. [pending] ",
+      "counts": {
         "total": 3,
         "done": 1,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -628,13 +583,13 @@
           "status": "cancelled"
         }
       ],
-      "checklist": "1. [pending] {'k': 1}\n2. [cancelled] ",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [cancelled] ",
+      "counts": {
         "total": 2,
         "done": 0,
         "open": 1
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -650,16 +605,16 @@
         },
         {
           "status": [],
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         }
       ],
-      "checklist": "1. [pending] ['a']\n2. [pending] \n3. [pending] \u00e9crire les tests",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [pending] \n3. [pending] écrire les tests",
+      "counts": {
         "total": 3,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -681,29 +636,19 @@
         },
         "brut"
       ],
-      "checklist": "1. [pending] 3.5\n2. [pending] \n3. [pending] \n4. [pending] ",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [pending] \n3. [pending] \n4. [pending] ",
+      "counts": {
         "total": 4,
         "done": 0,
         "open": 1
       },
-      "en_cours": null
-    },
-    {
-      "todos": [],
-      "checklist": "",
-      "comptes": {
-        "total": 0,
-        "done": 0,
-        "open": 0
-      },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
         "brut",
         {
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         },
         {
           "status": "",
@@ -711,26 +656,16 @@
         },
         {
           "status": "in_progress",
-          "content": "\ud83d\ude00 multi\nligne"
+          "content": "😀 multi\nligne"
         }
       ],
-      "checklist": "1. [pending] \u00e9crire les tests\n2. [pending] \n3. [in_progress] \ud83d\ude00 multi\nligne",
-      "comptes": {
+      "checklist": "1. [pending] écrire les tests\n2. [pending] \n3. [in_progress] 😀 multi\nligne",
+      "counts": {
         "total": 3,
         "done": 0,
         "open": 1
       },
-      "en_cours": "\ud83d\ude00 multi\nligne"
-    },
-    {
-      "todos": [],
-      "checklist": "",
-      "comptes": {
-        "total": 0,
-        "done": 0,
-        "open": 0
-      },
-      "en_cours": null
+      "current": "😀 multi\nligne"
     },
     {
       "todos": [
@@ -745,13 +680,13 @@
           "status": "cancelled"
         }
       ],
-      "checklist": "1. [cancelled] {'k': 1}\n2. [cancelled] ",
-      "comptes": {
+      "checklist": "1. [cancelled] \n2. [cancelled] ",
+      "counts": {
         "total": 2,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -766,13 +701,13 @@
           ]
         }
       ],
-      "checklist": "1. [in_progress] \n2. [completed] ['a']",
-      "comptes": {
+      "checklist": "1. [in_progress] \n2. [completed] ",
+      "counts": {
         "total": 2,
         "done": 1,
         "open": 1
       },
-      "en_cours": ""
+      "current": ""
     },
     {
       "todos": [
@@ -787,29 +722,19 @@
           "status": null
         }
       ],
-      "checklist": "1. [pending] 3.5\n2. [cancelled] \n3. [pending] ",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [cancelled] \n3. [pending] ",
+      "counts": {
         "total": 3,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
-    },
-    {
-      "todos": [],
-      "checklist": "",
-      "comptes": {
-        "total": 0,
-        "done": 0,
-        "open": 0
-      },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
         {
           "status": null,
-          "content": "\ud83d\ude00 multi\nligne"
+          "content": "😀 multi\nligne"
         },
         {
           "status": 0
@@ -821,13 +746,13 @@
           }
         }
       ],
-      "checklist": "1. [pending] \ud83d\ude00 multi\nligne\n2. [pending] \n3. [in_progress] {'k': 1}",
-      "comptes": {
+      "checklist": "1. [pending] 😀 multi\nligne\n2. [pending] \n3. [in_progress] ",
+      "counts": {
         "total": 3,
         "done": 0,
         "open": 1
       },
-      "en_cours": "{'k': 1}"
+      "current": ""
     },
     {
       "todos": [
@@ -842,12 +767,12 @@
         }
       ],
       "checklist": "1. [pending] \n2. [PENDING] ",
-      "comptes": {
+      "counts": {
         "total": 2,
         "done": 0,
         "open": 1
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -859,13 +784,13 @@
           "content": true
         }
       ],
-      "checklist": "1. [pending] \n2. [pending] True",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [pending] ",
+      "counts": {
         "total": 2,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -880,13 +805,13 @@
           ]
         }
       ],
-      "checklist": "1. [pending] 3.5\n2. [pending] ['a']",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [pending] ",
+      "counts": {
         "total": 2,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -900,23 +825,13 @@
         },
         "brut"
       ],
-      "checklist": "1. [cancelled] 3.5\n2. [pending] ",
-      "comptes": {
+      "checklist": "1. [cancelled] \n2. [pending] ",
+      "counts": {
         "total": 2,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
-    },
-    {
-      "todos": [],
-      "checklist": "",
-      "comptes": {
-        "total": 0,
-        "done": 0,
-        "open": 0
-      },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -933,12 +848,12 @@
         }
       ],
       "checklist": "1. [in_progress] \n2. [in_progress] \n3. [PENDING] ",
-      "comptes": {
+      "counts": {
         "total": 3,
         "done": 0,
         "open": 2
       },
-      "en_cours": ""
+      "current": ""
     },
     {
       "todos": [
@@ -956,13 +871,13 @@
           "content": ""
         }
       ],
-      "checklist": "1. [pending] True\n2. [pending] ['a']\n3. [pending] ",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [pending] \n3. [pending] ",
+      "counts": {
         "total": 3,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -973,13 +888,13 @@
           }
         }
       ],
-      "checklist": "1. [pending] {'k': 1}",
-      "comptes": {
+      "checklist": "1. [pending] ",
+      "counts": {
         "total": 1,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -1002,16 +917,16 @@
         },
         {
           "status": "cancelled",
-          "content": "\ud83d\ude00 multi\nligne"
+          "content": "😀 multi\nligne"
         }
       ],
-      "checklist": "1. [pending] \n2. [pending] \n3. [pending] \n4. [PENDING] {'k': 1}\n5. [cancelled] \ud83d\ude00 multi\nligne",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [pending] \n3. [pending] \n4. [PENDING] \n5. [cancelled] 😀 multi\nligne",
+      "counts": {
         "total": 5,
         "done": 0,
         "open": 1
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -1021,12 +936,12 @@
         }
       ],
       "checklist": "1. [pending] ",
-      "comptes": {
+      "counts": {
         "total": 1,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -1036,7 +951,7 @@
         },
         {
           "status": null,
-          "content": "\ud83d\ude00 multi\nligne"
+          "content": "😀 multi\nligne"
         },
         {
           "status": "in_progress",
@@ -1049,33 +964,33 @@
           "content": 3.5
         }
       ],
-      "checklist": "1. [completed] \n2. [pending] \ud83d\ude00 multi\nligne\n3. [in_progress] {'k': 1}\n4. [pending] 3.5",
-      "comptes": {
+      "checklist": "1. [completed] \n2. [pending] 😀 multi\nligne\n3. [in_progress] \n4. [pending] ",
+      "counts": {
         "total": 4,
         "done": 1,
         "open": 1
       },
-      "en_cours": "{'k': 1}"
+      "current": ""
     },
     {
       "todos": [
         null,
         {
           "status": null,
-          "content": "\ud83d\ude00 multi\nligne"
+          "content": "😀 multi\nligne"
         },
         {
           "status": "in_progress",
           "content": true
         }
       ],
-      "checklist": "1. [pending] \ud83d\ude00 multi\nligne\n2. [in_progress] True",
-      "comptes": {
+      "checklist": "1. [pending] 😀 multi\nligne\n2. [in_progress] ",
+      "counts": {
         "total": 2,
         "done": 0,
         "open": 1
       },
-      "en_cours": "True"
+      "current": ""
     },
     {
       "todos": [
@@ -1096,13 +1011,13 @@
           "content": null
         }
       ],
-      "checklist": "1. [pending] ['a']\n2. [cancelled] \n3. [in_progress] ",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [cancelled] \n3. [in_progress] ",
+      "counts": {
         "total": 3,
         "done": 0,
         "open": 1
       },
-      "en_cours": ""
+      "current": ""
     },
     {
       "todos": [
@@ -1122,16 +1037,16 @@
         },
         {
           "status": {},
-          "content": "\ud83d\ude00 multi\nligne"
+          "content": "😀 multi\nligne"
         }
       ],
-      "checklist": "1. [pending] \n2. [pending] ['a']\n3. [completed] \n4. [pending] \ud83d\ude00 multi\nligne",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [pending] \n3. [completed] \n4. [pending] 😀 multi\nligne",
+      "counts": {
         "total": 4,
         "done": 1,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -1148,20 +1063,20 @@
         },
         {
           "status": "completed",
-          "content": "\ud83d\ude00 multi\nligne"
+          "content": "😀 multi\nligne"
         },
         {
           "status": 0,
           "content": null
         }
       ],
-      "checklist": "1. [PENDING] \n2. [cancelled] \n3. [pending] True\n4. [completed] \ud83d\ude00 multi\nligne\n5. [pending] ",
-      "comptes": {
+      "checklist": "1. [PENDING] \n2. [cancelled] \n3. [pending] \n4. [completed] 😀 multi\nligne\n5. [pending] ",
+      "counts": {
         "total": 5,
         "done": 1,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -1171,12 +1086,12 @@
         }
       ],
       "checklist": "1. [pending] ",
-      "comptes": {
+      "counts": {
         "total": 1,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -1187,13 +1102,13 @@
           ]
         }
       ],
-      "checklist": "1. [PENDING] ['a']",
-      "comptes": {
+      "checklist": "1. [PENDING] ",
+      "counts": {
         "total": 1,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -1217,13 +1132,13 @@
           "content": true
         }
       ],
-      "checklist": "1. [pending] \n2. [pending] True\n3. [pending] {'k': 1}\n4. [in_progress] True",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [pending] \n3. [pending] \n4. [in_progress] ",
+      "counts": {
         "total": 4,
         "done": 0,
         "open": 2
       },
-      "en_cours": "True"
+      "current": ""
     },
     {
       "todos": [
@@ -1235,13 +1150,13 @@
           ]
         }
       ],
-      "checklist": "1. [pending] ['a']",
-      "comptes": {
+      "checklist": "1. [pending] ",
+      "counts": {
         "total": 1,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -1255,16 +1170,16 @@
         },
         {
           "status": "completed",
-          "content": "\ud83d\ude00 multi\nligne"
+          "content": "😀 multi\nligne"
         }
       ],
-      "checklist": "1. [completed] 3.5\n2. [pending] \n3. [completed] \ud83d\ude00 multi\nligne",
-      "comptes": {
+      "checklist": "1. [completed] \n2. [pending] \n3. [completed] 😀 multi\nligne",
+      "counts": {
         "total": 3,
         "done": 2,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -1273,7 +1188,7 @@
         },
         {
           "status": "PENDING",
-          "content": "\ud83d\ude00 multi\nligne"
+          "content": "😀 multi\nligne"
         },
         {
           "content": {
@@ -1287,13 +1202,13 @@
           ]
         }
       ],
-      "checklist": "1. [pending] 3.5\n2. [PENDING] \ud83d\ude00 multi\nligne\n3. [pending] {'k': 1}\n4. [pending] ['a']",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [PENDING] 😀 multi\nligne\n3. [pending] \n4. [pending] ",
+      "counts": {
         "total": 4,
         "done": 0,
         "open": 1
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -1324,23 +1239,13 @@
           ]
         }
       ],
-      "checklist": "1. [PENDING] {'k': 1}\n2. [pending] \n3. [pending] \n4. [pending] ['a']\n5. [pending] ['a']",
-      "comptes": {
+      "checklist": "1. [PENDING] \n2. [pending] \n3. [pending] \n4. [pending] \n5. [pending] ",
+      "counts": {
         "total": 5,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
-    },
-    {
-      "todos": [],
-      "checklist": "",
-      "comptes": {
-        "total": 0,
-        "done": 0,
-        "open": 0
-      },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -1352,26 +1257,16 @@
         5,
         {
           "status": "cancelled",
-          "content": "\ud83d\ude00 multi\nligne"
+          "content": "😀 multi\nligne"
         }
       ],
-      "checklist": "1. [pending] \n2. [cancelled] \ud83d\ude00 multi\nligne",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [cancelled] 😀 multi\nligne",
+      "counts": {
         "total": 2,
         "done": 0,
         "open": 1
       },
-      "en_cours": null
-    },
-    {
-      "todos": [],
-      "checklist": "",
-      "comptes": {
-        "total": 0,
-        "done": 0,
-        "open": 0
-      },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -1391,39 +1286,39 @@
         },
         {
           "status": [],
-          "content": "\ud83d\ude00 multi\nligne"
+          "content": "😀 multi\nligne"
         },
         {
           "status": "in_progress",
           "content": true
         }
       ],
-      "checklist": "1. [pending] {'k': 1}\n2. [pending] 3.5\n3. [in_progress] \n4. [pending] \ud83d\ude00 multi\nligne\n5. [in_progress] True",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [pending] \n3. [in_progress] \n4. [pending] 😀 multi\nligne\n5. [in_progress] ",
+      "counts": {
         "total": 5,
         "done": 0,
         "open": 2
       },
-      "en_cours": ""
+      "current": ""
     },
     {
       "todos": [
         {
           "status": [],
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         },
         {
           "status": "in_progress",
           "content": {}
         }
       ],
-      "checklist": "1. [pending] \u00e9crire les tests\n2. [in_progress] ",
-      "comptes": {
+      "checklist": "1. [pending] écrire les tests\n2. [in_progress] ",
+      "counts": {
         "total": 2,
         "done": 0,
         "open": 1
       },
-      "en_cours": ""
+      "current": ""
     },
     {
       "todos": [
@@ -1452,13 +1347,13 @@
           "content": null
         }
       ],
-      "checklist": "1. [completed] {'k': 1}\n2. [completed] \n3. [pending] ['a']\n4. [PENDING] \n5. [completed] ",
-      "comptes": {
+      "checklist": "1. [completed] \n2. [completed] \n3. [pending] \n4. [PENDING] \n5. [completed] ",
+      "counts": {
         "total": 5,
         "done": 3,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -1478,13 +1373,13 @@
         },
         "brut"
       ],
-      "checklist": "1. [pending] \n2. [pending] ['a']\n3. [pending] ",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [pending] \n3. [pending] ",
+      "counts": {
         "total": 3,
         "done": 0,
         "open": 1
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -1495,13 +1390,13 @@
           }
         }
       ],
-      "checklist": "1. [pending] {'k': 1}",
-      "comptes": {
+      "checklist": "1. [pending] ",
+      "counts": {
         "total": 1,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -1511,12 +1406,12 @@
         }
       ],
       "checklist": "1. [pending] ",
-      "comptes": {
+      "counts": {
         "total": 1,
         "done": 0,
         "open": 1
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -1526,7 +1421,7 @@
         },
         {
           "status": [],
-          "content": "\ud83d\ude00 multi\nligne"
+          "content": "😀 multi\nligne"
         },
         {
           "status": "in_progress",
@@ -1540,13 +1435,13 @@
           "content": 0
         }
       ],
-      "checklist": "1. [in_progress] \n2. [pending] \ud83d\ude00 multi\nligne\n3. [in_progress] ['a']\n4. [cancelled] ",
-      "comptes": {
+      "checklist": "1. [in_progress] \n2. [pending] 😀 multi\nligne\n3. [in_progress] \n4. [cancelled] ",
+      "counts": {
         "total": 4,
         "done": 0,
         "open": 2
       },
-      "en_cours": ""
+      "current": ""
     },
     {
       "todos": [
@@ -1556,7 +1451,7 @@
         },
         {
           "status": 0,
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         },
         {
           "status": 0,
@@ -1574,31 +1469,31 @@
           "content": []
         }
       ],
-      "checklist": "1. [pending] \n2. [pending] \u00e9crire les tests\n3. [pending] 3.5\n4. [in_progress] \n5. [pending] \n6. [pending] ",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [pending] écrire les tests\n3. [pending] \n4. [in_progress] \n5. [pending] \n6. [pending] ",
+      "counts": {
         "total": 6,
         "done": 0,
         "open": 1
       },
-      "en_cours": ""
+      "current": ""
     },
     {
       "todos": [
         {
           "status": [],
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         },
         {
           "status": "pending"
         }
       ],
-      "checklist": "1. [pending] \u00e9crire les tests\n2. [pending] ",
-      "comptes": {
+      "checklist": "1. [pending] écrire les tests\n2. [pending] ",
+      "counts": {
         "total": 2,
         "done": 0,
         "open": 1
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -1616,12 +1511,12 @@
         }
       ],
       "checklist": "1. [in_progress] \n2. [pending] \n3. [in_progress] ",
-      "comptes": {
+      "counts": {
         "total": 3,
         "done": 0,
         "open": 2
       },
-      "en_cours": ""
+      "current": ""
     },
     {
       "todos": [
@@ -1632,12 +1527,12 @@
         5
       ],
       "checklist": "1. [pending] ",
-      "comptes": {
+      "counts": {
         "total": 1,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -1651,12 +1546,12 @@
         }
       ],
       "checklist": "1. [in_progress] \n2. [pending] ",
-      "comptes": {
+      "counts": {
         "total": 2,
         "done": 0,
         "open": 1
       },
-      "en_cours": ""
+      "current": ""
     },
     {
       "todos": [
@@ -1666,16 +1561,16 @@
         },
         {
           "status": [],
-          "content": "\ud83d\ude00 multi\nligne"
+          "content": "😀 multi\nligne"
         }
       ],
-      "checklist": "1. [pending] \n2. [pending] \ud83d\ude00 multi\nligne",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [pending] 😀 multi\nligne",
+      "counts": {
         "total": 2,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -1685,7 +1580,7 @@
         },
         {
           "status": "in_progress",
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         },
         {
           "status": {},
@@ -1697,26 +1592,26 @@
         },
         {
           "status": "pending",
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         },
         {
           "status": "cancelled",
           "content": {}
         }
       ],
-      "checklist": "1. [pending] 3.5\n2. [in_progress] \u00e9crire les tests\n3. [pending] \n4. [pending] 3.5\n5. [pending] \u00e9crire les tests\n6. [cancelled] ",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [in_progress] écrire les tests\n3. [pending] \n4. [pending] \n5. [pending] écrire les tests\n6. [cancelled] ",
+      "counts": {
         "total": 6,
         "done": 0,
         "open": 2
       },
-      "en_cours": "\u00e9crire les tests"
+      "current": "écrire les tests"
     },
     {
       "todos": [
         {
           "status": {},
-          "content": "\ud83d\ude00 multi\nligne"
+          "content": "😀 multi\nligne"
         },
         {
           "status": "pending"
@@ -1736,13 +1631,13 @@
           "content": 3.5
         }
       ],
-      "checklist": "1. [pending] \ud83d\ude00 multi\nligne\n2. [pending] \n3. [pending] \n4. [cancelled] 3.5\n5. [PENDING] \n6. [pending] 3.5",
-      "comptes": {
+      "checklist": "1. [pending] 😀 multi\nligne\n2. [pending] \n3. [pending] \n4. [cancelled] \n5. [PENDING] \n6. [pending] ",
+      "counts": {
         "total": 6,
         "done": 0,
         "open": 1
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -1761,53 +1656,33 @@
           "content": null
         }
       ],
-      "checklist": "1. [pending] \n2. [PENDING] 3.5\n3. [in_progress] ",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [PENDING] \n3. [in_progress] ",
+      "counts": {
         "total": 3,
         "done": 0,
         "open": 1
       },
-      "en_cours": ""
-    },
-    {
-      "todos": [],
-      "checklist": "",
-      "comptes": {
-        "total": 0,
-        "done": 0,
-        "open": 0
-      },
-      "en_cours": null
-    },
-    {
-      "todos": [],
-      "checklist": "",
-      "comptes": {
-        "total": 0,
-        "done": 0,
-        "open": 0
-      },
-      "en_cours": null
+      "current": ""
     },
     {
       "todos": [
         {
           "status": "in_progress",
-          "content": "\ud83d\ude00 multi\nligne"
+          "content": "😀 multi\nligne"
         },
         {
           "status": "in_progress",
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         },
         5
       ],
-      "checklist": "1. [in_progress] \ud83d\ude00 multi\nligne\n2. [in_progress] \u00e9crire les tests",
-      "comptes": {
+      "checklist": "1. [in_progress] 😀 multi\nligne\n2. [in_progress] écrire les tests",
+      "counts": {
         "total": 2,
         "done": 0,
         "open": 2
       },
-      "en_cours": "\ud83d\ude00 multi\nligne"
+      "current": "😀 multi\nligne"
     },
     {
       "todos": [
@@ -1831,13 +1706,13 @@
           }
         }
       ],
-      "checklist": "1. [pending] ['a']\n2. [PENDING] \n3. [pending] \n4. [pending] {'k': 1}",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [PENDING] \n3. [pending] \n4. [pending] ",
+      "counts": {
         "total": 4,
         "done": 0,
         "open": 1
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -1846,23 +1721,13 @@
           "content": 3.5
         }
       ],
-      "checklist": "1. [pending] 3.5",
-      "comptes": {
+      "checklist": "1. [pending] ",
+      "counts": {
         "total": 1,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
-    },
-    {
-      "todos": [],
-      "checklist": "",
-      "comptes": {
-        "total": 0,
-        "done": 0,
-        "open": 0
-      },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -1872,12 +1737,12 @@
         }
       ],
       "checklist": "1. [pending] ",
-      "comptes": {
+      "counts": {
         "total": 1,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -1904,23 +1769,13 @@
           ]
         }
       ],
-      "checklist": "1. [pending] \n2. [pending] \n3. [in_progress] \n4. [pending] ['a']\n5. [cancelled] ['a']",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [pending] \n3. [in_progress] \n4. [pending] \n5. [cancelled] ",
+      "counts": {
         "total": 5,
         "done": 0,
         "open": 1
       },
-      "en_cours": ""
-    },
-    {
-      "todos": [],
-      "checklist": "",
-      "comptes": {
-        "total": 0,
-        "done": 0,
-        "open": 0
-      },
-      "en_cours": null
+      "current": ""
     },
     {
       "todos": [
@@ -1934,13 +1789,13 @@
           ]
         }
       ],
-      "checklist": "1. [pending] \n2. [pending] ['a']",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [pending] ",
+      "counts": {
         "total": 2,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -1958,12 +1813,12 @@
         }
       ],
       "checklist": "1. [PENDING] \n2. [pending] \n3. [PENDING] ",
-      "comptes": {
+      "counts": {
         "total": 3,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -1972,22 +1827,12 @@
         }
       ],
       "checklist": "1. [pending] ",
-      "comptes": {
+      "counts": {
         "total": 1,
         "done": 0,
         "open": 1
       },
-      "en_cours": null
-    },
-    {
-      "todos": [],
-      "checklist": "",
-      "comptes": {
-        "total": 0,
-        "done": 0,
-        "open": 0
-      },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -1997,13 +1842,13 @@
           }
         }
       ],
-      "checklist": "1. [pending] {'k': 1}",
-      "comptes": {
+      "checklist": "1. [pending] ",
+      "counts": {
         "total": 1,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -2013,16 +1858,16 @@
         },
         {
           "status": 0,
-          "content": "\ud83d\ude00 multi\nligne"
+          "content": "😀 multi\nligne"
         }
       ],
-      "checklist": "1. [completed] \n2. [pending] \ud83d\ude00 multi\nligne",
-      "comptes": {
+      "checklist": "1. [completed] \n2. [pending] 😀 multi\nligne",
+      "counts": {
         "total": 2,
         "done": 1,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -2036,12 +1881,12 @@
         }
       ],
       "checklist": "1. [completed] \n2. [pending] ",
-      "comptes": {
+      "counts": {
         "total": 2,
         "done": 1,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -2055,12 +1900,12 @@
         }
       ],
       "checklist": "1. [completed] \n2. [pending] ",
-      "comptes": {
+      "counts": {
         "total": 2,
         "done": 1,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -2074,12 +1919,12 @@
         }
       ],
       "checklist": "1. [pending] \n2. [pending] ",
-      "comptes": {
+      "counts": {
         "total": 2,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -2091,22 +1936,22 @@
         },
         {
           "status": "",
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         }
       ],
-      "checklist": "1. [pending] {'k': 1}\n2. [pending] \u00e9crire les tests",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [pending] écrire les tests",
+      "counts": {
         "total": 2,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
         {
           "status": {},
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         },
         null,
         {
@@ -2116,13 +1961,13 @@
           }
         }
       ],
-      "checklist": "1. [pending] \u00e9crire les tests\n2. [cancelled] {'k': 1}",
-      "comptes": {
+      "checklist": "1. [pending] écrire les tests\n2. [cancelled] ",
+      "counts": {
         "total": 2,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -2137,13 +1982,13 @@
           }
         }
       ],
-      "checklist": "1. [pending] \n2. [pending] {'k': 1}",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [pending] ",
+      "counts": {
         "total": 2,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -2157,7 +2002,7 @@
         },
         {
           "status": 0,
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         },
         {
           "status": "",
@@ -2176,13 +2021,13 @@
           }
         }
       ],
-      "checklist": "1. [pending] 3.5\n2. [PENDING] True\n3. [pending] \u00e9crire les tests\n4. [pending] {'k': 1}\n5. [pending] \n6. [pending] {'k': 1}",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [PENDING] \n3. [pending] écrire les tests\n4. [pending] \n5. [pending] \n6. [pending] ",
+      "counts": {
         "total": 6,
         "done": 0,
         "open": 1
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -2201,23 +2046,13 @@
           ]
         }
       ],
-      "checklist": "1. [cancelled] \n2. [pending] True\n3. [pending] ['a']",
-      "comptes": {
+      "checklist": "1. [cancelled] \n2. [pending] \n3. [pending] ",
+      "counts": {
         "total": 3,
         "done": 0,
         "open": 1
       },
-      "en_cours": null
-    },
-    {
-      "todos": [],
-      "checklist": "",
-      "comptes": {
-        "total": 0,
-        "done": 0,
-        "open": 0
-      },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -2226,7 +2061,7 @@
         },
         {
           "status": "",
-          "content": "\ud83d\ude00 multi\nligne"
+          "content": "😀 multi\nligne"
         },
         {
           "status": 0,
@@ -2235,13 +2070,13 @@
           }
         }
       ],
-      "checklist": "1. [PENDING] \n2. [pending] \ud83d\ude00 multi\nligne\n3. [pending] {'k': 1}",
-      "comptes": {
+      "checklist": "1. [PENDING] \n2. [pending] 😀 multi\nligne\n3. [pending] ",
+      "counts": {
         "total": 3,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -2250,13 +2085,13 @@
           "content": true
         }
       ],
-      "checklist": "1. [pending] True",
-      "comptes": {
+      "checklist": "1. [pending] ",
+      "counts": {
         "total": 1,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -2286,33 +2121,13 @@
           "content": 3.5
         }
       ],
-      "checklist": "1. [in_progress] \n2. [completed] ['a']\n3. [in_progress] ['a']\n4. [pending] \n5. [completed] 3.5",
-      "comptes": {
+      "checklist": "1. [in_progress] \n2. [completed] \n3. [in_progress] \n4. [pending] \n5. [completed] ",
+      "counts": {
         "total": 5,
         "done": 2,
         "open": 2
       },
-      "en_cours": ""
-    },
-    {
-      "todos": [],
-      "checklist": "",
-      "comptes": {
-        "total": 0,
-        "done": 0,
-        "open": 0
-      },
-      "en_cours": null
-    },
-    {
-      "todos": [],
-      "checklist": "",
-      "comptes": {
-        "total": 0,
-        "done": 0,
-        "open": 0
-      },
-      "en_cours": null
+      "current": ""
     },
     {
       "todos": [
@@ -2339,13 +2154,13 @@
           "content": null
         }
       ],
-      "checklist": "1. [pending] \n2. [pending] \n3. [pending] ['a']\n4. [pending] 3.5\n5. [pending] ",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [pending] \n3. [pending] \n4. [pending] \n5. [pending] ",
+      "counts": {
         "total": 5,
         "done": 0,
         "open": 1
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -2355,7 +2170,7 @@
         },
         {
           "status": "PENDING",
-          "content": "\ud83d\ude00 multi\nligne"
+          "content": "😀 multi\nligne"
         },
         {
           "status": 0
@@ -2364,13 +2179,13 @@
           "status": 0
         }
       ],
-      "checklist": "1. [cancelled] \n2. [PENDING] \ud83d\ude00 multi\nligne\n3. [pending] \n4. [pending] ",
-      "comptes": {
+      "checklist": "1. [cancelled] \n2. [PENDING] 😀 multi\nligne\n3. [pending] \n4. [pending] ",
+      "counts": {
         "total": 4,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -2380,7 +2195,7 @@
         },
         {
           "status": "",
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         },
         {
           "status": "in_progress",
@@ -2395,16 +2210,16 @@
           ]
         },
         {
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         }
       ],
-      "checklist": "1. [pending] \n2. [pending] \u00e9crire les tests\n3. [in_progress] {'k': 1}\n4. [in_progress] ['a']\n5. [pending] \u00e9crire les tests",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [pending] écrire les tests\n3. [in_progress] \n4. [in_progress] \n5. [pending] écrire les tests",
+      "counts": {
         "total": 5,
         "done": 0,
         "open": 2
       },
-      "en_cours": "{'k': 1}"
+      "current": ""
     },
     {
       "todos": [
@@ -2416,7 +2231,7 @@
           "content": 0
         },
         {
-          "content": "\ud83d\ude00 multi\nligne"
+          "content": "😀 multi\nligne"
         },
         5,
         {
@@ -2427,32 +2242,32 @@
           "content": {}
         }
       ],
-      "checklist": "1. [pending] \n2. [pending] \n3. [pending] \ud83d\ude00 multi\nligne\n4. [cancelled] \n5. [pending] ",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [pending] \n3. [pending] 😀 multi\nligne\n4. [cancelled] \n5. [pending] ",
+      "counts": {
         "total": 5,
         "done": 0,
         "open": 1
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
         {
           "status": "in_progress",
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         },
         null,
         {
           "status": "pending"
         }
       ],
-      "checklist": "1. [in_progress] \u00e9crire les tests\n2. [pending] ",
-      "comptes": {
+      "checklist": "1. [in_progress] écrire les tests\n2. [pending] ",
+      "counts": {
         "total": 2,
         "done": 0,
         "open": 2
       },
-      "en_cours": "\u00e9crire les tests"
+      "current": "écrire les tests"
     },
     {
       "todos": [
@@ -2474,13 +2289,13 @@
           "content": {}
         }
       ],
-      "checklist": "1. [cancelled] True\n2. [pending] 3.5\n3. [pending] 3.5\n4. [PENDING] ",
-      "comptes": {
+      "checklist": "1. [cancelled] \n2. [pending] \n3. [pending] \n4. [PENDING] ",
+      "counts": {
         "total": 4,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -2493,40 +2308,13 @@
           "content": true
         }
       ],
-      "checklist": "1. [pending] \n2. [in_progress] True",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [in_progress] ",
+      "counts": {
         "total": 2,
         "done": 0,
         "open": 2
       },
-      "en_cours": "True"
-    },
-    {
-      "todos": [
-        {
-          "status": "",
-          "content": {
-            "k": 1
-          }
-        }
-      ],
-      "checklist": "1. [pending] {'k': 1}",
-      "comptes": {
-        "total": 1,
-        "done": 0,
-        "open": 0
-      },
-      "en_cours": null
-    },
-    {
-      "todos": [],
-      "checklist": "",
-      "comptes": {
-        "total": 0,
-        "done": 0,
-        "open": 0
-      },
-      "en_cours": null
+      "current": ""
     },
     {
       "todos": [
@@ -2547,13 +2335,13 @@
           "content": 0
         }
       ],
-      "checklist": "1. [cancelled] \n2. [pending] {'k': 1}\n3. [pending] \n4. [pending] ",
-      "comptes": {
+      "checklist": "1. [cancelled] \n2. [pending] \n3. [pending] \n4. [pending] ",
+      "counts": {
         "total": 4,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -2563,12 +2351,12 @@
         }
       ],
       "checklist": "1. [completed] ",
-      "comptes": {
+      "counts": {
         "total": 1,
         "done": 1,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -2580,7 +2368,7 @@
         },
         {
           "status": null,
-          "content": "\ud83d\ude00 multi\nligne"
+          "content": "😀 multi\nligne"
         },
         "brut",
         {
@@ -2593,13 +2381,13 @@
           "content": 3.5
         }
       ],
-      "checklist": "1. [cancelled] {'k': 1}\n2. [pending] \ud83d\ude00 multi\nligne\n3. [pending] \n4. [PENDING] 3.5",
-      "comptes": {
+      "checklist": "1. [cancelled] \n2. [pending] 😀 multi\nligne\n3. [pending] \n4. [PENDING] ",
+      "counts": {
         "total": 4,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -2613,31 +2401,31 @@
         }
       ],
       "checklist": "1. [pending] \n2. [pending] ",
-      "comptes": {
+      "counts": {
         "total": 2,
         "done": 0,
         "open": 1
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
         {
           "status": null,
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         },
         {
           "status": "pending",
           "content": true
         }
       ],
-      "checklist": "1. [pending] \u00e9crire les tests\n2. [pending] True",
-      "comptes": {
+      "checklist": "1. [pending] écrire les tests\n2. [pending] ",
+      "counts": {
         "total": 2,
         "done": 0,
         "open": 1
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -2651,27 +2439,17 @@
         },
         {
           "status": "cancelled",
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         },
         null
       ],
-      "checklist": "1. [pending] True\n2. [pending] 3.5\n3. [cancelled] \u00e9crire les tests",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [pending] \n3. [cancelled] écrire les tests",
+      "counts": {
         "total": 3,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
-    },
-    {
-      "todos": [],
-      "checklist": "",
-      "comptes": {
-        "total": 0,
-        "done": 0,
-        "open": 0
-      },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -2691,13 +2469,13 @@
           "content": []
         }
       ],
-      "checklist": "1. [in_progress] 3.5\n2. [pending] \n3. [pending] \n4. [pending] ",
-      "comptes": {
+      "checklist": "1. [in_progress] \n2. [pending] \n3. [pending] \n4. [pending] ",
+      "counts": {
         "total": 4,
         "done": 0,
         "open": 3
       },
-      "en_cours": "3.5"
+      "current": ""
     },
     {
       "todos": [
@@ -2730,13 +2508,13 @@
           "content": ""
         }
       ],
-      "checklist": "1. [PENDING] {'k': 1}\n2. [pending] \n3. [pending] {'k': 1}\n4. [pending] \n5. [pending] \n6. [pending] ",
-      "comptes": {
+      "checklist": "1. [PENDING] \n2. [pending] \n3. [pending] \n4. [pending] \n5. [pending] \n6. [pending] ",
+      "counts": {
         "total": 6,
         "done": 0,
         "open": 2
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -2761,16 +2539,16 @@
         },
         {
           "status": [],
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         }
       ],
-      "checklist": "1. [pending] \n2. [PENDING] \n3. [pending] 3.5\n4. [pending] \n5. [pending] \n6. [pending] \u00e9crire les tests",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [PENDING] \n3. [pending] \n4. [pending] \n5. [pending] \n6. [pending] écrire les tests",
+      "counts": {
         "total": 6,
         "done": 0,
         "open": 1
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -2794,23 +2572,13 @@
           "content": {}
         }
       ],
-      "checklist": "1. [in_progress] True\n2. [completed] \n3. [pending] \n4. [pending] \n5. [pending] ",
-      "comptes": {
+      "checklist": "1. [in_progress] \n2. [completed] \n3. [pending] \n4. [pending] \n5. [pending] ",
+      "counts": {
         "total": 5,
         "done": 1,
         "open": 1
       },
-      "en_cours": "True"
-    },
-    {
-      "todos": [],
-      "checklist": "",
-      "comptes": {
-        "total": 0,
-        "done": 0,
-        "open": 0
-      },
-      "en_cours": null
+      "current": ""
     },
     {
       "todos": [
@@ -2837,13 +2605,13 @@
           "content": ""
         }
       ],
-      "checklist": "1. [pending] \n2. [pending] \n3. [completed] {'k': 1}\n4. [PENDING] True\n5. [cancelled] ",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [pending] \n3. [completed] \n4. [PENDING] \n5. [cancelled] ",
+      "counts": {
         "total": 5,
         "done": 1,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -2862,13 +2630,13 @@
           "content": []
         }
       ],
-      "checklist": "1. [pending] {'k': 1}\n2. [PENDING] \n3. [pending] ",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [PENDING] \n3. [pending] ",
+      "counts": {
         "total": 3,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -2891,13 +2659,13 @@
           "content": 3.5
         }
       ],
-      "checklist": "1. [in_progress] \n2. [pending] {'k': 1}\n3. [pending] \n4. [pending] 3.5",
-      "comptes": {
+      "checklist": "1. [in_progress] \n2. [pending] \n3. [pending] \n4. [pending] ",
+      "counts": {
         "total": 4,
         "done": 0,
         "open": 1
       },
-      "en_cours": ""
+      "current": ""
     },
     {
       "todos": [
@@ -2907,42 +2675,12 @@
         }
       ],
       "checklist": "1. [pending] ",
-      "comptes": {
+      "counts": {
         "total": 1,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
-    },
-    {
-      "todos": [],
-      "checklist": "",
-      "comptes": {
-        "total": 0,
-        "done": 0,
-        "open": 0
-      },
-      "en_cours": null
-    },
-    {
-      "todos": [],
-      "checklist": "",
-      "comptes": {
-        "total": 0,
-        "done": 0,
-        "open": 0
-      },
-      "en_cours": null
-    },
-    {
-      "todos": [],
-      "checklist": "",
-      "comptes": {
-        "total": 0,
-        "done": 0,
-        "open": 0
-      },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -2956,7 +2694,7 @@
         },
         {
           "status": 0,
-          "content": "\ud83d\ude00 multi\nligne"
+          "content": "😀 multi\nligne"
         },
         {
           "status": [],
@@ -2971,13 +2709,13 @@
           "content": null
         }
       ],
-      "checklist": "1. [pending] \n2. [completed] \n3. [pending] \ud83d\ude00 multi\nligne\n4. [pending] \n5. [pending] True\n6. [pending] ",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [completed] \n3. [pending] 😀 multi\nligne\n4. [pending] \n5. [pending] \n6. [pending] ",
+      "counts": {
         "total": 6,
         "done": 1,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -2987,20 +2725,20 @@
         },
         {
           "status": [],
-          "content": "\ud83d\ude00 multi\nligne"
+          "content": "😀 multi\nligne"
         },
         {
           "status": "in_progress",
           "content": {}
         }
       ],
-      "checklist": "1. [pending] 3.5\n2. [pending] \ud83d\ude00 multi\nligne\n3. [in_progress] ",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [pending] 😀 multi\nligne\n3. [in_progress] ",
+      "counts": {
         "total": 3,
         "done": 0,
         "open": 1
       },
-      "en_cours": ""
+      "current": ""
     },
     {
       "todos": [
@@ -3014,13 +2752,13 @@
           "status": 0
         }
       ],
-      "checklist": "1. [pending] {'k': 1}\n2. [pending] ",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [pending] ",
+      "counts": {
         "total": 2,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -3033,7 +2771,7 @@
         },
         {
           "status": 0,
-          "content": "\ud83d\ude00 multi\nligne"
+          "content": "😀 multi\nligne"
         },
         {
           "status": "",
@@ -3041,26 +2779,16 @@
         },
         {
           "status": {},
-          "content": "\ud83d\ude00 multi\nligne"
+          "content": "😀 multi\nligne"
         }
       ],
-      "checklist": "1. [PENDING] \n2. [pending] \n3. [pending] \ud83d\ude00 multi\nligne\n4. [pending] \n5. [pending] \ud83d\ude00 multi\nligne",
-      "comptes": {
+      "checklist": "1. [PENDING] \n2. [pending] \n3. [pending] 😀 multi\nligne\n4. [pending] \n5. [pending] 😀 multi\nligne",
+      "counts": {
         "total": 5,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
-    },
-    {
-      "todos": [],
-      "checklist": "",
-      "comptes": {
-        "total": 0,
-        "done": 0,
-        "open": 0
-      },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -3077,13 +2805,13 @@
           "content": 0
         }
       ],
-      "checklist": "1. [pending] \n2. [completed] 3.5\n3. [cancelled] ",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [completed] \n3. [cancelled] ",
+      "counts": {
         "total": 3,
         "done": 1,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -3099,23 +2827,13 @@
           "content": true
         }
       ],
-      "checklist": "1. [in_progress] True\n2. [pending] \n3. [pending] True",
-      "comptes": {
+      "checklist": "1. [in_progress] \n2. [pending] \n3. [pending] ",
+      "counts": {
         "total": 3,
         "done": 0,
         "open": 1
       },
-      "en_cours": "True"
-    },
-    {
-      "todos": [],
-      "checklist": "",
-      "comptes": {
-        "total": 0,
-        "done": 0,
-        "open": 0
-      },
-      "en_cours": null
+      "current": ""
     },
     {
       "todos": [
@@ -3127,7 +2845,7 @@
         },
         {
           "status": null,
-          "content": "\ud83d\ude00 multi\nligne"
+          "content": "😀 multi\nligne"
         },
         {
           "status": "PENDING",
@@ -3140,13 +2858,13 @@
           "content": {}
         }
       ],
-      "checklist": "1. [cancelled] {'k': 1}\n2. [pending] \ud83d\ude00 multi\nligne\n3. [PENDING] {'k': 1}\n4. [pending] ",
-      "comptes": {
+      "checklist": "1. [cancelled] \n2. [pending] 😀 multi\nligne\n3. [PENDING] \n4. [pending] ",
+      "counts": {
         "total": 4,
         "done": 0,
         "open": 1
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -3157,28 +2875,28 @@
           ]
         }
       ],
-      "checklist": "1. [pending] ['a']",
-      "comptes": {
+      "checklist": "1. [pending] ",
+      "counts": {
         "total": 1,
         "done": 0,
         "open": 1
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
         {
           "status": {},
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         }
       ],
-      "checklist": "1. [pending] \u00e9crire les tests",
-      "comptes": {
+      "checklist": "1. [pending] écrire les tests",
+      "counts": {
         "total": 1,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -3208,13 +2926,13 @@
           "content": ""
         }
       ],
-      "checklist": "1. [PENDING] \n2. [in_progress] \n3. [completed] \n4. [in_progress] ['a']\n5. [pending] \n6. [completed] ",
-      "comptes": {
+      "checklist": "1. [PENDING] \n2. [in_progress] \n3. [completed] \n4. [in_progress] \n5. [pending] \n6. [completed] ",
+      "counts": {
         "total": 6,
         "done": 2,
         "open": 2
       },
-      "en_cours": ""
+      "current": ""
     },
     {
       "todos": [
@@ -3244,19 +2962,19 @@
           }
         }
       ],
-      "checklist": "1. [cancelled] 3.5\n2. [pending] \n3. [pending] ['a']\n4. [pending] 3.5\n5. [pending] {'k': 1}",
-      "comptes": {
+      "checklist": "1. [cancelled] \n2. [pending] \n3. [pending] \n4. [pending] \n5. [pending] ",
+      "counts": {
         "total": 5,
         "done": 0,
         "open": 1
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
         {
           "status": [],
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         },
         {
           "status": "completed",
@@ -3264,7 +2982,7 @@
         },
         {
           "status": {},
-          "content": "\ud83d\ude00 multi\nligne"
+          "content": "😀 multi\nligne"
         },
         {
           "status": "PENDING",
@@ -3273,13 +2991,13 @@
           }
         }
       ],
-      "checklist": "1. [pending] \u00e9crire les tests\n2. [completed] \n3. [pending] \ud83d\ude00 multi\nligne\n4. [PENDING] {'k': 1}",
-      "comptes": {
+      "checklist": "1. [pending] écrire les tests\n2. [completed] \n3. [pending] 😀 multi\nligne\n4. [PENDING] ",
+      "counts": {
         "total": 4,
         "done": 1,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -3297,13 +3015,13 @@
           "status": "in_progress"
         }
       ],
-      "checklist": "1. [cancelled] ['a']\n2. [PENDING] True\n3. [in_progress] ",
-      "comptes": {
+      "checklist": "1. [cancelled] \n2. [PENDING] \n3. [in_progress] ",
+      "counts": {
         "total": 3,
         "done": 0,
         "open": 1
       },
-      "en_cours": ""
+      "current": ""
     },
     {
       "todos": [
@@ -3323,13 +3041,13 @@
           "content": {}
         }
       ],
-      "checklist": "1. [pending] \n2. [pending] \n3. [pending] True\n4. [PENDING] ",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [pending] \n3. [pending] \n4. [PENDING] ",
+      "counts": {
         "total": 4,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -3339,7 +3057,7 @@
         },
         {
           "status": "cancelled",
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         },
         {
           "content": true
@@ -3356,13 +3074,13 @@
           "content": ""
         }
       ],
-      "checklist": "1. [cancelled] \n2. [cancelled] \u00e9crire les tests\n3. [pending] True\n4. [pending] {'k': 1}\n5. [in_progress] ",
-      "comptes": {
+      "checklist": "1. [cancelled] \n2. [cancelled] écrire les tests\n3. [pending] \n4. [pending] \n5. [in_progress] ",
+      "counts": {
         "total": 5,
         "done": 0,
         "open": 1
       },
-      "en_cours": ""
+      "current": ""
     },
     {
       "todos": [
@@ -3377,13 +3095,13 @@
           "content": true
         }
       ],
-      "checklist": "1. [PENDING] {'k': 1}\n2. [pending] True",
-      "comptes": {
+      "checklist": "1. [PENDING] \n2. [pending] ",
+      "counts": {
         "total": 2,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -3399,13 +3117,13 @@
           "content": {}
         }
       ],
-      "checklist": "1. [pending] 3.5\n2. [pending] \n3. [cancelled] ",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [pending] \n3. [cancelled] ",
+      "counts": {
         "total": 3,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -3415,12 +3133,12 @@
         }
       ],
       "checklist": "1. [pending] ",
-      "comptes": {
+      "counts": {
         "total": 1,
         "done": 0,
         "open": 1
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -3437,40 +3155,30 @@
         },
         {
           "status": {},
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         },
         {
           "status": "in_progress",
           "content": {}
         }
       ],
-      "checklist": "1. [PENDING] True\n2. [pending] \n3. [pending] \n4. [pending] \u00e9crire les tests\n5. [in_progress] ",
-      "comptes": {
+      "checklist": "1. [PENDING] \n2. [pending] \n3. [pending] \n4. [pending] écrire les tests\n5. [in_progress] ",
+      "counts": {
         "total": 5,
         "done": 0,
         "open": 1
       },
-      "en_cours": ""
-    },
-    {
-      "todos": [],
-      "checklist": "",
-      "comptes": {
-        "total": 0,
-        "done": 0,
-        "open": 0
-      },
-      "en_cours": null
+      "current": ""
     },
     {
       "todos": [
         {
           "status": [],
-          "content": "\ud83d\ude00 multi\nligne"
+          "content": "😀 multi\nligne"
         },
         {
           "status": [],
-          "content": "\ud83d\ude00 multi\nligne"
+          "content": "😀 multi\nligne"
         },
         {
           "status": "PENDING",
@@ -3485,13 +3193,13 @@
           }
         }
       ],
-      "checklist": "1. [pending] \ud83d\ude00 multi\nligne\n2. [pending] \ud83d\ude00 multi\nligne\n3. [PENDING] {'k': 1}\n4. [PENDING] {'k': 1}",
-      "comptes": {
+      "checklist": "1. [pending] 😀 multi\nligne\n2. [pending] 😀 multi\nligne\n3. [PENDING] \n4. [PENDING] ",
+      "counts": {
         "total": 4,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -3517,13 +3225,13 @@
           "content": ""
         }
       ],
-      "checklist": "1. [pending] 3.5\n2. [pending] 3.5\n3. [pending] \n4. [in_progress] ['a']\n5. [pending] ",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [pending] \n3. [pending] \n4. [in_progress] \n5. [pending] ",
+      "counts": {
         "total": 5,
         "done": 0,
         "open": 1
       },
-      "en_cours": "['a']"
+      "current": ""
     },
     {
       "todos": [
@@ -3533,26 +3241,26 @@
         }
       ],
       "checklist": "1. [pending] ",
-      "comptes": {
+      "counts": {
         "total": 1,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
         {
           "status": null,
-          "content": "\ud83d\ude00 multi\nligne"
+          "content": "😀 multi\nligne"
         },
         {
           "status": {},
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         },
         {
           "status": 0,
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         },
         {
           "status": "cancelled",
@@ -3569,13 +3277,13 @@
           "content": true
         }
       ],
-      "checklist": "1. [pending] \ud83d\ude00 multi\nligne\n2. [pending] \u00e9crire les tests\n3. [pending] \u00e9crire les tests\n4. [cancelled] {'k': 1}\n5. [pending] \n6. [cancelled] True",
-      "comptes": {
+      "checklist": "1. [pending] 😀 multi\nligne\n2. [pending] écrire les tests\n3. [pending] écrire les tests\n4. [cancelled] \n5. [pending] \n6. [cancelled] ",
+      "counts": {
         "total": 6,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -3598,13 +3306,13 @@
           "content": 0
         }
       ],
-      "checklist": "1. [pending] {'k': 1}\n2. [pending] \n3. [pending] \n4. [cancelled] ",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [pending] \n3. [pending] \n4. [cancelled] ",
+      "counts": {
         "total": 4,
         "done": 0,
         "open": 1
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -3623,27 +3331,12 @@
         }
       ],
       "checklist": "1. [completed] \n2. [pending] \n3. [pending] ",
-      "comptes": {
+      "counts": {
         "total": 3,
         "done": 1,
         "open": 0
       },
-      "en_cours": null
-    },
-    {
-      "todos": [
-        {
-          "status": 0,
-          "content": 3.5
-        }
-      ],
-      "checklist": "1. [pending] 3.5",
-      "comptes": {
-        "total": 1,
-        "done": 0,
-        "open": 0
-      },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -3658,13 +3351,13 @@
           ]
         }
       ],
-      "checklist": "1. [pending] \n2. [pending] ['a']",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [pending] ",
+      "counts": {
         "total": 2,
         "done": 0,
         "open": 1
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -3695,18 +3388,18 @@
           ]
         }
       ],
-      "checklist": "1. [pending] ['a']\n2. [pending] {'k': 1}\n3. [PENDING] \n4. [pending] 3.5\n5. [pending] ['a']",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [pending] \n3. [PENDING] \n4. [pending] \n5. [pending] ",
+      "counts": {
         "total": 5,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
         {
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         },
         {
           "status": null,
@@ -3717,30 +3410,20 @@
         },
         {
           "status": "",
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         },
         {
           "status": 0,
-          "content": "\ud83d\ude00 multi\nligne"
+          "content": "😀 multi\nligne"
         }
       ],
-      "checklist": "1. [pending] \u00e9crire les tests\n2. [pending] True\n3. [cancelled] \n4. [pending] \u00e9crire les tests\n5. [pending] \ud83d\ude00 multi\nligne",
-      "comptes": {
+      "checklist": "1. [pending] écrire les tests\n2. [pending] \n3. [cancelled] \n4. [pending] écrire les tests\n5. [pending] 😀 multi\nligne",
+      "counts": {
         "total": 5,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
-    },
-    {
-      "todos": [],
-      "checklist": "",
-      "comptes": {
-        "total": 0,
-        "done": 0,
-        "open": 0
-      },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -3763,13 +3446,13 @@
           "content": 3.5
         }
       ],
-      "checklist": "1. [completed] \n2. [pending] \n3. [PENDING] True\n4. [pending] 3.5",
-      "comptes": {
+      "checklist": "1. [completed] \n2. [pending] \n3. [PENDING] \n4. [pending] ",
+      "counts": {
         "total": 4,
         "done": 1,
         "open": 1
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -3779,7 +3462,7 @@
         },
         {
           "status": "cancelled",
-          "content": "\ud83d\ude00 multi\nligne"
+          "content": "😀 multi\nligne"
         },
         {
           "status": "PENDING"
@@ -3789,13 +3472,13 @@
           "content": {}
         }
       ],
-      "checklist": "1. [pending] \n2. [cancelled] \ud83d\ude00 multi\nligne\n3. [PENDING] \n4. [cancelled] ",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [cancelled] 😀 multi\nligne\n3. [PENDING] \n4. [cancelled] ",
+      "counts": {
         "total": 4,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -3809,13 +3492,13 @@
           "content": {}
         }
       ],
-      "checklist": "1. [pending] 3.5\n2. [pending] \n3. [pending] ",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [pending] \n3. [pending] ",
+      "counts": {
         "total": 3,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -3841,19 +3524,19 @@
           "status": {}
         }
       ],
-      "checklist": "1. [pending] {'k': 1}\n2. [completed] \n3. [pending] \n4. [pending] True\n5. [pending] ",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [completed] \n3. [pending] \n4. [pending] \n5. [pending] ",
+      "counts": {
         "total": 5,
         "done": 1,
         "open": 1
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
         {
           "status": "",
-          "content": "\ud83d\ude00 multi\nligne"
+          "content": "😀 multi\nligne"
         },
         {
           "status": "cancelled",
@@ -3872,23 +3555,13 @@
         },
         null
       ],
-      "checklist": "1. [pending] \ud83d\ude00 multi\nligne\n2. [cancelled] \n3. [pending] \n4. [in_progress] \n5. [pending] 3.5",
-      "comptes": {
+      "checklist": "1. [pending] 😀 multi\nligne\n2. [cancelled] \n3. [pending] \n4. [in_progress] \n5. [pending] ",
+      "counts": {
         "total": 5,
         "done": 0,
         "open": 1
       },
-      "en_cours": ""
-    },
-    {
-      "todos": [],
-      "checklist": "",
-      "comptes": {
-        "total": 0,
-        "done": 0,
-        "open": 0
-      },
-      "en_cours": null
+      "current": ""
     },
     {
       "todos": [
@@ -3915,13 +3588,13 @@
           "content": true
         }
       ],
-      "checklist": "1. [pending] 3.5\n2. [PENDING] \n3. [pending] 3.5\n4. [cancelled] {'k': 1}\n5. [in_progress] True",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [PENDING] \n3. [pending] \n4. [cancelled] \n5. [in_progress] ",
+      "counts": {
         "total": 5,
         "done": 0,
         "open": 1
       },
-      "en_cours": "True"
+      "current": ""
     },
     {
       "todos": [
@@ -3947,12 +3620,12 @@
         }
       ],
       "checklist": "1. [pending] \n2. [pending] \n3. [in_progress] \n4. [pending] \n5. [in_progress] ",
-      "comptes": {
+      "counts": {
         "total": 5,
         "done": 0,
         "open": 2
       },
-      "en_cours": ""
+      "current": ""
     },
     {
       "todos": [
@@ -3974,34 +3647,34 @@
           "content": 3.5
         }
       ],
-      "checklist": "1. [completed] \n2. [completed] 3.5\n3. [pending] 3.5\n4. [pending] 3.5",
-      "comptes": {
+      "checklist": "1. [completed] \n2. [completed] \n3. [pending] \n4. [pending] ",
+      "counts": {
         "total": 4,
         "done": 2,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
         {
           "status": "cancelled",
-          "content": "\ud83d\ude00 multi\nligne"
+          "content": "😀 multi\nligne"
         }
       ],
-      "checklist": "1. [cancelled] \ud83d\ude00 multi\nligne",
-      "comptes": {
+      "checklist": "1. [cancelled] 😀 multi\nligne",
+      "counts": {
         "total": 1,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
         {
           "status": "PENDING",
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         },
         {
           "status": 0,
@@ -4027,23 +3700,13 @@
           "status": "pending"
         }
       ],
-      "checklist": "1. [PENDING] \u00e9crire les tests\n2. [pending] 3.5\n3. [pending] \n4. [pending] ['a']\n5. [cancelled] {'k': 1}\n6. [pending] ",
-      "comptes": {
+      "checklist": "1. [PENDING] écrire les tests\n2. [pending] \n3. [pending] \n4. [pending] \n5. [cancelled] \n6. [pending] ",
+      "counts": {
         "total": 6,
         "done": 0,
         "open": 1
       },
-      "en_cours": null
-    },
-    {
-      "todos": [],
-      "checklist": "",
-      "comptes": {
-        "total": 0,
-        "done": 0,
-        "open": 0
-      },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -4055,19 +3718,19 @@
         },
         "brut"
       ],
-      "checklist": "1. [pending] {'k': 1}",
-      "comptes": {
+      "checklist": "1. [pending] ",
+      "counts": {
         "total": 1,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
         {
           "status": null,
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         },
         {
           "status": 0,
@@ -4084,29 +3747,19 @@
         },
         {
           "status": "PENDING",
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         },
         {
           "content": []
         }
       ],
-      "checklist": "1. [pending] \u00e9crire les tests\n2. [pending] ['a']\n3. [pending] \n4. [completed] 3.5\n5. [PENDING] \u00e9crire les tests\n6. [pending] ",
-      "comptes": {
+      "checklist": "1. [pending] écrire les tests\n2. [pending] \n3. [pending] \n4. [completed] \n5. [PENDING] écrire les tests\n6. [pending] ",
+      "counts": {
         "total": 6,
         "done": 1,
         "open": 0
       },
-      "en_cours": null
-    },
-    {
-      "todos": [],
-      "checklist": "",
-      "comptes": {
-        "total": 0,
-        "done": 0,
-        "open": 0
-      },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -4116,11 +3769,11 @@
         },
         {
           "status": {},
-          "content": "\ud83d\ude00 multi\nligne"
+          "content": "😀 multi\nligne"
         },
         {
           "status": null,
-          "content": "\ud83d\ude00 multi\nligne"
+          "content": "😀 multi\nligne"
         },
         {
           "content": true
@@ -4132,13 +3785,13 @@
           ]
         }
       ],
-      "checklist": "1. [pending] \n2. [pending] \ud83d\ude00 multi\nligne\n3. [pending] \ud83d\ude00 multi\nligne\n4. [pending] True\n5. [completed] ['a']",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [pending] 😀 multi\nligne\n3. [pending] 😀 multi\nligne\n4. [pending] \n5. [completed] ",
+      "counts": {
         "total": 5,
         "done": 1,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -4163,13 +3816,13 @@
           "content": true
         }
       ],
-      "checklist": "1. [pending] \n2. [pending] \n3. [cancelled] \n4. [pending] 3.5\n5. [pending] True",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [pending] \n3. [cancelled] \n4. [pending] \n5. [pending] ",
+      "counts": {
         "total": 5,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -4184,13 +3837,13 @@
           "content": {}
         }
       ],
-      "checklist": "1. [pending] ['a']\n2. [pending] ",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [pending] ",
+      "counts": {
         "total": 2,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -4215,13 +3868,13 @@
           "content": []
         }
       ],
-      "checklist": "1. [pending] 3.5\n2. [completed] \n3. [pending] \n4. [pending] \n5. [pending] ",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [completed] \n3. [pending] \n4. [pending] \n5. [pending] ",
+      "counts": {
         "total": 5,
         "done": 1,
         "open": 2
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -4232,12 +3885,12 @@
         "brut"
       ],
       "checklist": "1. [completed] ",
-      "comptes": {
+      "counts": {
         "total": 1,
         "done": 1,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -4260,26 +3913,26 @@
           "content": true
         }
       ],
-      "checklist": "1. [cancelled] \n2. [cancelled] ['a']\n3. [pending] \n4. [pending] True",
-      "comptes": {
+      "checklist": "1. [cancelled] \n2. [cancelled] \n3. [pending] \n4. [pending] ",
+      "counts": {
         "total": 4,
         "done": 0,
         "open": 2
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
         {
-          "content": "\ud83d\ude00 multi\nligne"
+          "content": "😀 multi\nligne"
         },
         {
           "status": "in_progress",
-          "content": "\ud83d\ude00 multi\nligne"
+          "content": "😀 multi\nligne"
         },
         {
           "status": "",
-          "content": "\ud83d\ude00 multi\nligne"
+          "content": "😀 multi\nligne"
         },
         {
           "status": null,
@@ -4290,33 +3943,13 @@
           "content": []
         }
       ],
-      "checklist": "1. [pending] \ud83d\ude00 multi\nligne\n2. [in_progress] \ud83d\ude00 multi\nligne\n3. [pending] \ud83d\ude00 multi\nligne\n4. [pending] \n5. [pending] ",
-      "comptes": {
+      "checklist": "1. [pending] 😀 multi\nligne\n2. [in_progress] 😀 multi\nligne\n3. [pending] 😀 multi\nligne\n4. [pending] \n5. [pending] ",
+      "counts": {
         "total": 5,
         "done": 0,
         "open": 1
       },
-      "en_cours": "\ud83d\ude00 multi\nligne"
-    },
-    {
-      "todos": [],
-      "checklist": "",
-      "comptes": {
-        "total": 0,
-        "done": 0,
-        "open": 0
-      },
-      "en_cours": null
-    },
-    {
-      "todos": [],
-      "checklist": "",
-      "comptes": {
-        "total": 0,
-        "done": 0,
-        "open": 0
-      },
-      "en_cours": null
+      "current": "😀 multi\nligne"
     },
     {
       "todos": [
@@ -4326,22 +3959,12 @@
         }
       ],
       "checklist": "1. [in_progress] ",
-      "comptes": {
+      "counts": {
         "total": 1,
         "done": 0,
         "open": 1
       },
-      "en_cours": ""
-    },
-    {
-      "todos": [],
-      "checklist": "",
-      "comptes": {
-        "total": 0,
-        "done": 0,
-        "open": 0
-      },
-      "en_cours": null
+      "current": ""
     },
     {
       "todos": [
@@ -4356,13 +3979,13 @@
           "content": 3.5
         }
       ],
-      "checklist": "1. [pending] True\n2. [pending] \n3. [PENDING] 3.5",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [pending] \n3. [PENDING] ",
+      "counts": {
         "total": 3,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -4373,12 +3996,12 @@
         }
       ],
       "checklist": "1. [pending] \n2. [pending] ",
-      "comptes": {
+      "counts": {
         "total": 2,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -4387,13 +4010,13 @@
           "content": 3.5
         }
       ],
-      "checklist": "1. [pending] 3.5",
-      "comptes": {
+      "checklist": "1. [pending] ",
+      "counts": {
         "total": 1,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -4407,27 +4030,27 @@
         }
       ],
       "checklist": "1. [PENDING] \n2. [pending] ",
-      "comptes": {
+      "counts": {
         "total": 2,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
         {
           "status": "completed",
-          "content": "\ud83d\ude00 multi\nligne"
+          "content": "😀 multi\nligne"
         }
       ],
-      "checklist": "1. [completed] \ud83d\ude00 multi\nligne",
-      "comptes": {
+      "checklist": "1. [completed] 😀 multi\nligne",
+      "counts": {
         "total": 1,
         "done": 1,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -4443,12 +4066,12 @@
         }
       ],
       "checklist": "1. [pending] \n2. [in_progress] \n3. [pending] ",
-      "comptes": {
+      "counts": {
         "total": 3,
         "done": 0,
         "open": 1
       },
-      "en_cours": ""
+      "current": ""
     },
     {
       "todos": [
@@ -4463,25 +4086,25 @@
           "content": 3.5
         }
       ],
-      "checklist": "1. [cancelled] \n2. [pending] \n3. [pending] 3.5",
-      "comptes": {
+      "checklist": "1. [cancelled] \n2. [pending] \n3. [pending] ",
+      "counts": {
         "total": 3,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
         5
       ],
       "checklist": "",
-      "comptes": {
+      "counts": {
         "total": 0,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -4498,20 +4121,20 @@
         },
         null
       ],
-      "checklist": "1. [pending] \n2. [pending] \n3. [pending] 3.5",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [pending] \n3. [pending] ",
+      "counts": {
         "total": 3,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
         5,
         {
           "status": null,
-          "content": "\ud83d\ude00 multi\nligne"
+          "content": "😀 multi\nligne"
         },
         {
           "content": {}
@@ -4528,26 +4151,16 @@
         },
         {
           "status": null,
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         }
       ],
-      "checklist": "1. [pending] \ud83d\ude00 multi\nligne\n2. [pending] \n3. [pending] {'k': 1}\n4. [in_progress] \n5. [pending] \u00e9crire les tests",
-      "comptes": {
+      "checklist": "1. [pending] 😀 multi\nligne\n2. [pending] \n3. [pending] \n4. [in_progress] \n5. [pending] écrire les tests",
+      "counts": {
         "total": 5,
         "done": 0,
         "open": 1
       },
-      "en_cours": ""
-    },
-    {
-      "todos": [],
-      "checklist": "",
-      "comptes": {
-        "total": 0,
-        "done": 0,
-        "open": 0
-      },
-      "en_cours": null
+      "current": ""
     },
     {
       "todos": [
@@ -4574,13 +4187,13 @@
           "content": 3.5
         }
       ],
-      "checklist": "1. [pending] \n2. [pending] \n3. [pending] \n4. [pending] {'k': 1}\n5. [pending] 3.5",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [pending] \n3. [pending] \n4. [pending] \n5. [pending] ",
+      "counts": {
         "total": 5,
         "done": 0,
         "open": 1
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -4589,13 +4202,13 @@
           "content": 3.5
         }
       ],
-      "checklist": "1. [cancelled] 3.5",
-      "comptes": {
+      "checklist": "1. [cancelled] ",
+      "counts": {
         "total": 1,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -4617,18 +4230,18 @@
         }
       ],
       "checklist": "1. [pending] \n2. [pending] \n3. [cancelled] \n4. [PENDING] ",
-      "comptes": {
+      "counts": {
         "total": 4,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
         {
           "status": [],
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         },
         {
           "status": "",
@@ -4651,13 +4264,13 @@
           ]
         }
       ],
-      "checklist": "1. [pending] \u00e9crire les tests\n2. [pending] {'k': 1}\n3. [cancelled] 3.5\n4. [pending] \n5. [cancelled] ['a']",
-      "comptes": {
+      "checklist": "1. [pending] écrire les tests\n2. [pending] \n3. [cancelled] \n4. [pending] \n5. [cancelled] ",
+      "counts": {
         "total": 5,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -4666,38 +4279,13 @@
           "content": true
         }
       ],
-      "checklist": "1. [pending] True",
-      "comptes": {
+      "checklist": "1. [pending] ",
+      "counts": {
         "total": 1,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
-    },
-    {
-      "todos": [],
-      "checklist": "",
-      "comptes": {
-        "total": 0,
-        "done": 0,
-        "open": 0
-      },
-      "en_cours": null
-    },
-    {
-      "todos": [
-        {
-          "status": "completed",
-          "content": "\ud83d\ude00 multi\nligne"
-        }
-      ],
-      "checklist": "1. [completed] \ud83d\ude00 multi\nligne",
-      "comptes": {
-        "total": 1,
-        "done": 1,
-        "open": 0
-      },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -4707,7 +4295,7 @@
         },
         {
           "status": "pending",
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         },
         {
           "status": "",
@@ -4715,39 +4303,19 @@
         },
         5
       ],
-      "checklist": "1. [pending] True\n2. [pending] \u00e9crire les tests\n3. [pending] ",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [pending] écrire les tests\n3. [pending] ",
+      "counts": {
         "total": 3,
         "done": 0,
         "open": 1
       },
-      "en_cours": null
-    },
-    {
-      "todos": [],
-      "checklist": "",
-      "comptes": {
-        "total": 0,
-        "done": 0,
-        "open": 0
-      },
-      "en_cours": null
-    },
-    {
-      "todos": [],
-      "checklist": "",
-      "comptes": {
-        "total": 0,
-        "done": 0,
-        "open": 0
-      },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
         {
           "status": null,
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         },
         {
           "status": "PENDING"
@@ -4757,19 +4325,19 @@
           "content": {}
         }
       ],
-      "checklist": "1. [pending] \u00e9crire les tests\n2. [PENDING] \n3. [PENDING] ",
-      "comptes": {
+      "checklist": "1. [pending] écrire les tests\n2. [PENDING] \n3. [PENDING] ",
+      "counts": {
         "total": 3,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
         {
           "status": null,
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         },
         {
           "status": "pending",
@@ -4777,19 +4345,19 @@
         },
         {
           "status": 0,
-          "content": "\ud83d\ude00 multi\nligne"
+          "content": "😀 multi\nligne"
         },
         {
           "status": "pending"
         }
       ],
-      "checklist": "1. [pending] \u00e9crire les tests\n2. [pending] \n3. [pending] \ud83d\ude00 multi\nligne\n4. [pending] ",
-      "comptes": {
+      "checklist": "1. [pending] écrire les tests\n2. [pending] \n3. [pending] 😀 multi\nligne\n4. [pending] ",
+      "counts": {
         "total": 4,
         "done": 0,
         "open": 2
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -4803,13 +4371,13 @@
           "content": 3.5
         }
       ],
-      "checklist": "1. [pending] \n2. [pending] 3.5",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [pending] ",
+      "counts": {
         "total": 2,
         "done": 0,
         "open": 1
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -4828,13 +4396,13 @@
           ]
         }
       ],
-      "checklist": "1. [PENDING] \n2. [PENDING] \n3. [pending] ['a']",
-      "comptes": {
+      "checklist": "1. [PENDING] \n2. [PENDING] \n3. [pending] ",
+      "counts": {
         "total": 3,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -4852,19 +4420,19 @@
           }
         }
       ],
-      "checklist": "1. [pending] \n2. [pending] \n3. [PENDING] {'k': 1}",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [pending] \n3. [PENDING] ",
+      "counts": {
         "total": 3,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
         {
           "status": {},
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         },
         {
           "status": "in_progress"
@@ -4877,16 +4445,16 @@
         },
         {
           "status": "pending",
-          "content": "\ud83d\ude00 multi\nligne"
+          "content": "😀 multi\nligne"
         }
       ],
-      "checklist": "1. [pending] \u00e9crire les tests\n2. [in_progress] \n3. [pending] ['a']\n4. [pending] \ud83d\ude00 multi\nligne",
-      "comptes": {
+      "checklist": "1. [pending] écrire les tests\n2. [in_progress] \n3. [pending] \n4. [pending] 😀 multi\nligne",
+      "counts": {
         "total": 4,
         "done": 0,
         "open": 2
       },
-      "en_cours": ""
+      "current": ""
     },
     {
       "todos": [
@@ -4899,23 +4467,13 @@
           "content": 3.5
         }
       ],
-      "checklist": "1. [pending] 3.5\n2. [cancelled] 3.5",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [cancelled] ",
+      "counts": {
         "total": 2,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
-    },
-    {
-      "todos": [],
-      "checklist": "",
-      "comptes": {
-        "total": 0,
-        "done": 0,
-        "open": 0
-      },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -4936,12 +4494,12 @@
         }
       ],
       "checklist": "1. [pending] \n2. [pending] \n3. [pending] \n4. [cancelled] ",
-      "comptes": {
+      "counts": {
         "total": 4,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -4955,12 +4513,12 @@
         }
       ],
       "checklist": "1. [pending] \n2. [pending] ",
-      "comptes": {
+      "counts": {
         "total": 2,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -4975,7 +4533,7 @@
         },
         {
           "status": "in_progress",
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         },
         {
           "status": null,
@@ -4983,16 +4541,16 @@
         },
         {
           "status": "",
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         }
       ],
-      "checklist": "1. [cancelled] ['a']\n2. [pending] \n3. [in_progress] \u00e9crire les tests\n4. [pending] \n5. [pending] \u00e9crire les tests",
-      "comptes": {
+      "checklist": "1. [cancelled] \n2. [pending] \n3. [in_progress] écrire les tests\n4. [pending] \n5. [pending] écrire les tests",
+      "counts": {
         "total": 5,
         "done": 0,
         "open": 1
       },
-      "en_cours": "\u00e9crire les tests"
+      "current": "écrire les tests"
     },
     {
       "todos": [
@@ -5005,7 +4563,7 @@
         },
         {
           "status": "",
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         },
         {
           "status": null
@@ -5016,13 +4574,13 @@
         },
         5
       ],
-      "checklist": "1. [pending] \n2. [pending] 3.5\n3. [pending] \u00e9crire les tests\n4. [pending] \n5. [cancelled] ",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [pending] \n3. [pending] écrire les tests\n4. [pending] \n5. [cancelled] ",
+      "counts": {
         "total": 5,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -5042,13 +4600,13 @@
           "content": 0
         }
       ],
-      "checklist": "1. [cancelled] \n2. [in_progress] True\n3. [pending] True\n4. [pending] ",
-      "comptes": {
+      "checklist": "1. [cancelled] \n2. [in_progress] \n3. [pending] \n4. [pending] ",
+      "counts": {
         "total": 4,
         "done": 0,
         "open": 1
       },
-      "en_cours": "True"
+      "current": ""
     },
     {
       "todos": [
@@ -5068,23 +4626,13 @@
           }
         }
       ],
-      "checklist": "1. [pending] \n2. [pending] \n3. [pending] \n4. [pending] {'k': 1}",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [pending] \n3. [pending] \n4. [pending] ",
+      "counts": {
         "total": 4,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
-    },
-    {
-      "todos": [],
-      "checklist": "",
-      "comptes": {
-        "total": 0,
-        "done": 0,
-        "open": 0
-      },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -5095,7 +4643,7 @@
         null,
         {
           "status": "cancelled",
-          "content": "\ud83d\ude00 multi\nligne"
+          "content": "😀 multi\nligne"
         },
         {
           "status": "in_progress",
@@ -5108,13 +4656,13 @@
           }
         }
       ],
-      "checklist": "1. [pending] 3.5\n2. [cancelled] \ud83d\ude00 multi\nligne\n3. [in_progress] 3.5\n4. [completed] {'k': 1}",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [cancelled] 😀 multi\nligne\n3. [in_progress] \n4. [completed] ",
+      "counts": {
         "total": 4,
         "done": 1,
         "open": 1
       },
-      "en_cours": "3.5"
+      "current": ""
     },
     {
       "todos": [
@@ -5128,12 +4676,12 @@
         }
       ],
       "checklist": "1. [cancelled] \n2. [cancelled] ",
-      "comptes": {
+      "counts": {
         "total": 2,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -5147,12 +4695,12 @@
         }
       ],
       "checklist": "1. [PENDING] \n2. [pending] ",
-      "comptes": {
+      "counts": {
         "total": 2,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -5161,13 +4709,13 @@
           "content": 3.5
         }
       ],
-      "checklist": "1. [in_progress] 3.5",
-      "comptes": {
+      "checklist": "1. [in_progress] ",
+      "counts": {
         "total": 1,
         "done": 0,
         "open": 1
       },
-      "en_cours": "3.5"
+      "current": ""
     },
     {
       "todos": [
@@ -5181,16 +4729,16 @@
         },
         {
           "status": "in_progress",
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         }
       ],
-      "checklist": "1. [cancelled] 3.5\n2. [cancelled] \n3. [in_progress] \u00e9crire les tests",
-      "comptes": {
+      "checklist": "1. [cancelled] \n2. [cancelled] \n3. [in_progress] écrire les tests",
+      "counts": {
         "total": 3,
         "done": 0,
         "open": 1
       },
-      "en_cours": "\u00e9crire les tests"
+      "current": "écrire les tests"
     },
     {
       "todos": [
@@ -5211,13 +4759,13 @@
           }
         }
       ],
-      "checklist": "1. [pending] ['a']\n2. [completed] True\n3. [in_progress] {'k': 1}",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [completed] \n3. [in_progress] ",
+      "counts": {
         "total": 3,
         "done": 1,
         "open": 2
       },
-      "en_cours": "{'k': 1}"
+      "current": ""
     },
     {
       "todos": [
@@ -5233,13 +4781,13 @@
           "content": {}
         }
       ],
-      "checklist": "1. [pending] \n2. [PENDING] True\n3. [PENDING] ",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [PENDING] \n3. [PENDING] ",
+      "counts": {
         "total": 3,
         "done": 0,
         "open": 1
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -5248,12 +4796,12 @@
         }
       ],
       "checklist": "1. [pending] ",
-      "comptes": {
+      "counts": {
         "total": 1,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -5277,13 +4825,13 @@
           ]
         }
       ],
-      "checklist": "1. [pending] True\n2. [pending] \n3. [in_progress] True\n4. [pending] ['a']",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [pending] \n3. [in_progress] \n4. [pending] ",
+      "counts": {
         "total": 4,
         "done": 0,
         "open": 1
       },
-      "en_cours": "True"
+      "current": ""
     },
     {
       "todos": [
@@ -5293,17 +4841,17 @@
         },
         {
           "status": {},
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         },
         5
       ],
-      "checklist": "1. [pending] \n2. [pending] \u00e9crire les tests",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [pending] écrire les tests",
+      "counts": {
         "total": 2,
         "done": 0,
         "open": 1
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -5330,19 +4878,19 @@
           ]
         }
       ],
-      "checklist": "1. [pending] True\n2. [pending] {'k': 1}\n3. [pending] 3.5\n4. [pending] 3.5\n5. [PENDING] ['a']",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [pending] \n3. [pending] \n4. [pending] \n5. [PENDING] ",
+      "counts": {
         "total": 5,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
         {
           "status": "in_progress",
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         },
         {
           "status": []
@@ -5363,51 +4911,16 @@
         },
         {
           "status": [],
-          "content": "\ud83d\ude00 multi\nligne"
+          "content": "😀 multi\nligne"
         }
       ],
-      "checklist": "1. [in_progress] \u00e9crire les tests\n2. [pending] \n3. [completed] {'k': 1}\n4. [pending] \n5. [pending] \n6. [pending] \ud83d\ude00 multi\nligne",
-      "comptes": {
+      "checklist": "1. [in_progress] écrire les tests\n2. [pending] \n3. [completed] \n4. [pending] \n5. [pending] \n6. [pending] 😀 multi\nligne",
+      "counts": {
         "total": 6,
         "done": 1,
         "open": 1
       },
-      "en_cours": "\u00e9crire les tests"
-    },
-    {
-      "todos": [],
-      "checklist": "",
-      "comptes": {
-        "total": 0,
-        "done": 0,
-        "open": 0
-      },
-      "en_cours": null
-    },
-    {
-      "todos": [
-        {
-          "status": "cancelled",
-          "content": "\u00e9crire les tests"
-        }
-      ],
-      "checklist": "1. [cancelled] \u00e9crire les tests",
-      "comptes": {
-        "total": 1,
-        "done": 0,
-        "open": 0
-      },
-      "en_cours": null
-    },
-    {
-      "todos": [],
-      "checklist": "",
-      "comptes": {
-        "total": 0,
-        "done": 0,
-        "open": 0
-      },
-      "en_cours": null
+      "current": "écrire les tests"
     },
     {
       "todos": [
@@ -5420,12 +4933,12 @@
         }
       ],
       "checklist": "1. [pending] \n2. [in_progress] ",
-      "comptes": {
+      "counts": {
         "total": 2,
         "done": 0,
         "open": 1
       },
-      "en_cours": ""
+      "current": ""
     },
     {
       "todos": [
@@ -5435,7 +4948,7 @@
         },
         {
           "status": "",
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         },
         {
           "status": [],
@@ -5446,13 +4959,13 @@
           "content": true
         }
       ],
-      "checklist": "1. [completed] True\n2. [pending] \u00e9crire les tests\n3. [pending] \n4. [in_progress] True",
-      "comptes": {
+      "checklist": "1. [completed] \n2. [pending] écrire les tests\n3. [pending] \n4. [in_progress] ",
+      "counts": {
         "total": 4,
         "done": 1,
         "open": 1
       },
-      "en_cours": "True"
+      "current": ""
     },
     {
       "todos": [
@@ -5462,19 +4975,19 @@
         },
         {
           "status": "completed",
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         },
         {
           "status": "pending"
         }
       ],
-      "checklist": "1. [pending] \n2. [completed] \u00e9crire les tests\n3. [pending] ",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [completed] écrire les tests\n3. [pending] ",
+      "counts": {
         "total": 3,
         "done": 1,
         "open": 1
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -5489,13 +5002,13 @@
           ]
         }
       ],
-      "checklist": "1. [in_progress] \n2. [cancelled] ['a']",
-      "comptes": {
+      "checklist": "1. [in_progress] \n2. [cancelled] ",
+      "counts": {
         "total": 2,
         "done": 0,
         "open": 1
       },
-      "en_cours": ""
+      "current": ""
     },
     {
       "todos": [
@@ -5509,13 +5022,13 @@
           }
         }
       ],
-      "checklist": "1. [cancelled] \n2. [pending] {'k': 1}",
-      "comptes": {
+      "checklist": "1. [cancelled] \n2. [pending] ",
+      "counts": {
         "total": 2,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -5536,22 +5049,22 @@
         },
         {
           "status": null,
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         }
       ],
-      "checklist": "1. [pending] \n2. [pending] \n3. [pending] ['a']\n4. [pending] \u00e9crire les tests",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [pending] \n3. [pending] \n4. [pending] écrire les tests",
+      "counts": {
         "total": 4,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
         {
           "status": null,
-          "content": "\ud83d\ude00 multi\nligne"
+          "content": "😀 multi\nligne"
         },
         {
           "status": "completed"
@@ -5569,13 +5082,13 @@
           "content": null
         }
       ],
-      "checklist": "1. [pending] \ud83d\ude00 multi\nligne\n2. [completed] \n3. [pending] \n4. [pending] \n5. [pending] ",
-      "comptes": {
+      "checklist": "1. [pending] 😀 multi\nligne\n2. [completed] \n3. [pending] \n4. [pending] \n5. [pending] ",
+      "counts": {
         "total": 5,
         "done": 1,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -5592,13 +5105,13 @@
           "content": {}
         }
       ],
-      "checklist": "1. [cancelled] {'k': 1}\n2. [completed] \n3. [pending] ",
-      "comptes": {
+      "checklist": "1. [cancelled] \n2. [completed] \n3. [pending] ",
+      "counts": {
         "total": 3,
         "done": 1,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -5614,24 +5127,24 @@
         },
         {
           "status": {},
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         },
         {
           "status": [],
-          "content": "\ud83d\ude00 multi\nligne"
+          "content": "😀 multi\nligne"
         },
         {
           "status": "PENDING",
-          "content": "\ud83d\ude00 multi\nligne"
+          "content": "😀 multi\nligne"
         }
       ],
-      "checklist": "1. [PENDING] \n2. [pending] ['a']\n3. [pending] \u00e9crire les tests\n4. [pending] \ud83d\ude00 multi\nligne\n5. [PENDING] \ud83d\ude00 multi\nligne",
-      "comptes": {
+      "checklist": "1. [PENDING] \n2. [pending] \n3. [pending] écrire les tests\n4. [pending] 😀 multi\nligne\n5. [PENDING] 😀 multi\nligne",
+      "counts": {
         "total": 5,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -5652,12 +5165,12 @@
         {}
       ],
       "checklist": "1. [in_progress] \n2. [pending] \n3. [pending] \n4. [pending] ",
-      "comptes": {
+      "counts": {
         "total": 4,
         "done": 0,
         "open": 2
       },
-      "en_cours": ""
+      "current": ""
     },
     {
       "todos": [
@@ -5677,13 +5190,13 @@
           ]
         }
       ],
-      "checklist": "1. [pending] \n2. [pending] \n3. [pending] \n4. [pending] ['a']",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [pending] \n3. [pending] \n4. [pending] ",
+      "counts": {
         "total": 4,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -5692,13 +5205,13 @@
           "content": true
         }
       ],
-      "checklist": "1. [PENDING] True",
-      "comptes": {
+      "checklist": "1. [PENDING] ",
+      "counts": {
         "total": 1,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -5721,16 +5234,16 @@
           "content": []
         },
         {
-          "content": "\ud83d\ude00 multi\nligne"
+          "content": "😀 multi\nligne"
         }
       ],
-      "checklist": "1. [pending] \n2. [pending] 3.5\n3. [in_progress] ['a']\n4. [PENDING] \n5. [pending] \ud83d\ude00 multi\nligne",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [pending] \n3. [in_progress] \n4. [PENDING] \n5. [pending] 😀 multi\nligne",
+      "counts": {
         "total": 5,
         "done": 0,
         "open": 1
       },
-      "en_cours": "['a']"
+      "current": ""
     },
     {
       "todos": [
@@ -5752,13 +5265,13 @@
           ]
         }
       ],
-      "checklist": "1. [in_progress] \n2. [completed] 3.5\n3. [pending] \n4. [PENDING] ['a']",
-      "comptes": {
+      "checklist": "1. [in_progress] \n2. [completed] \n3. [pending] \n4. [PENDING] ",
+      "counts": {
         "total": 4,
         "done": 1,
         "open": 1
       },
-      "en_cours": ""
+      "current": ""
     },
     {
       "todos": [
@@ -5784,13 +5297,13 @@
           }
         }
       ],
-      "checklist": "1. [pending] \n2. [in_progress] {'k': 1}\n3. [PENDING] {'k': 1}\n4. [pending] {'k': 1}",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [in_progress] \n3. [PENDING] \n4. [pending] ",
+      "counts": {
         "total": 4,
         "done": 0,
         "open": 1
       },
-      "en_cours": "{'k': 1}"
+      "current": ""
     },
     {
       "todos": [
@@ -5800,12 +5313,12 @@
         }
       ],
       "checklist": "1. [pending] ",
-      "comptes": {
+      "counts": {
         "total": 1,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -5833,23 +5346,13 @@
           "content": true
         }
       ],
-      "checklist": "1. [pending] ['a']\n2. [pending] \n3. [pending] ['a']\n4. [pending] 3.5\n5. [pending] True",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [pending] \n3. [pending] \n4. [pending] \n5. [pending] ",
+      "counts": {
         "total": 5,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
-    },
-    {
-      "todos": [],
-      "checklist": "",
-      "comptes": {
-        "total": 0,
-        "done": 0,
-        "open": 0
-      },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -5867,28 +5370,28 @@
         },
         {
           "status": "cancelled",
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         }
       ],
-      "checklist": "1. [pending] True\n2. [in_progress] \n3. [pending] 3.5\n4. [cancelled] \u00e9crire les tests",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [in_progress] \n3. [pending] \n4. [cancelled] écrire les tests",
+      "counts": {
         "total": 4,
         "done": 0,
         "open": 1
       },
-      "en_cours": ""
+      "current": ""
     },
     {
       "todos": [
         "brut"
       ],
       "checklist": "",
-      "comptes": {
+      "counts": {
         "total": 0,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -5899,39 +5402,39 @@
         null,
         {
           "status": "cancelled",
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         }
       ],
-      "checklist": "1. [pending] \n2. [cancelled] \u00e9crire les tests",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [cancelled] écrire les tests",
+      "counts": {
         "total": 2,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
         {
           "status": null,
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         },
         {
           "status": 0,
-          "content": "\ud83d\ude00 multi\nligne"
+          "content": "😀 multi\nligne"
         },
         {
           "status": "pending",
           "content": null
         }
       ],
-      "checklist": "1. [pending] \u00e9crire les tests\n2. [pending] \ud83d\ude00 multi\nligne\n3. [pending] ",
-      "comptes": {
+      "checklist": "1. [pending] écrire les tests\n2. [pending] 😀 multi\nligne\n3. [pending] ",
+      "counts": {
         "total": 3,
         "done": 0,
         "open": 1
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -5945,30 +5448,20 @@
         },
         {
           "status": "PENDING",
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         },
         {
           "status": 0,
           "content": ""
         }
       ],
-      "checklist": "1. [pending] True\n2. [in_progress] True\n3. [PENDING] \u00e9crire les tests\n4. [pending] ",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [in_progress] \n3. [PENDING] écrire les tests\n4. [pending] ",
+      "counts": {
         "total": 4,
         "done": 0,
         "open": 2
       },
-      "en_cours": "True"
-    },
-    {
-      "todos": [],
-      "checklist": "",
-      "comptes": {
-        "total": 0,
-        "done": 0,
-        "open": 0
-      },
-      "en_cours": null
+      "current": ""
     },
     {
       "todos": [
@@ -5988,19 +5481,19 @@
           "content": 3.5
         }
       ],
-      "checklist": "1. [pending] \n2. [PENDING] {'k': 1}\n3. [pending] 3.5",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [PENDING] \n3. [pending] ",
+      "counts": {
         "total": 3,
         "done": 0,
         "open": 1
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
         {
           "status": null,
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         },
         {
           "status": null,
@@ -6014,7 +5507,7 @@
         },
         {
           "status": 0,
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         },
         {
           "status": 0,
@@ -6027,23 +5520,23 @@
           "content": 0
         }
       ],
-      "checklist": "1. [pending] \u00e9crire les tests\n2. [pending] True\n3. [pending] ['a']\n4. [pending] \u00e9crire les tests\n5. [pending] {'k': 1}\n6. [pending] ",
-      "comptes": {
+      "checklist": "1. [pending] écrire les tests\n2. [pending] \n3. [pending] \n4. [pending] écrire les tests\n5. [pending] \n6. [pending] ",
+      "counts": {
         "total": 6,
         "done": 0,
         "open": 1
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
         {
           "status": "completed",
-          "content": "\ud83d\ude00 multi\nligne"
+          "content": "😀 multi\nligne"
         },
         {
           "status": "in_progress",
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         },
         {
           "status": [],
@@ -6054,32 +5547,32 @@
           "content": 3.5
         }
       ],
-      "checklist": "1. [completed] \ud83d\ude00 multi\nligne\n2. [in_progress] \u00e9crire les tests\n3. [pending] \n4. [pending] 3.5",
-      "comptes": {
+      "checklist": "1. [completed] 😀 multi\nligne\n2. [in_progress] écrire les tests\n3. [pending] \n4. [pending] ",
+      "counts": {
         "total": 4,
         "done": 1,
         "open": 1
       },
-      "en_cours": "\u00e9crire les tests"
+      "current": "écrire les tests"
     },
     {
       "todos": [
         {
           "status": "in_progress",
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         },
         {
           "status": [],
           "content": 3.5
         }
       ],
-      "checklist": "1. [in_progress] \u00e9crire les tests\n2. [pending] 3.5",
-      "comptes": {
+      "checklist": "1. [in_progress] écrire les tests\n2. [pending] ",
+      "counts": {
         "total": 2,
         "done": 0,
         "open": 1
       },
-      "en_cours": "\u00e9crire les tests"
+      "current": "écrire les tests"
     },
     {
       "todos": [
@@ -6094,13 +5587,13 @@
           ]
         }
       ],
-      "checklist": "1. [cancelled] \n2. [pending] ['a']",
-      "comptes": {
+      "checklist": "1. [cancelled] \n2. [pending] ",
+      "counts": {
         "total": 2,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -6110,7 +5603,7 @@
         },
         {
           "status": 0,
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         },
         "brut",
         {
@@ -6124,23 +5617,13 @@
           "content": {}
         }
       ],
-      "checklist": "1. [pending] \n2. [pending] \u00e9crire les tests\n3. [pending] ['a']\n4. [pending] ",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [pending] écrire les tests\n3. [pending] \n4. [pending] ",
+      "counts": {
         "total": 4,
         "done": 0,
         "open": 1
       },
-      "en_cours": null
-    },
-    {
-      "todos": [],
-      "checklist": "",
-      "comptes": {
-        "total": 0,
-        "done": 0,
-        "open": 0
-      },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -6159,20 +5642,20 @@
         },
         {
           "status": "PENDING",
-          "content": "\ud83d\ude00 multi\nligne"
+          "content": "😀 multi\nligne"
         },
         {
           "status": "PENDING",
           "content": null
         }
       ],
-      "checklist": "1. [pending] {'k': 1}\n2. [pending] True\n3. [pending] \n4. [PENDING] \ud83d\ude00 multi\nligne\n5. [PENDING] ",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [pending] \n3. [pending] \n4. [PENDING] 😀 multi\nligne\n5. [PENDING] ",
+      "counts": {
         "total": 5,
         "done": 0,
         "open": 1
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -6191,23 +5674,13 @@
           ]
         }
       ],
-      "checklist": "1. [in_progress] \n2. [pending] \n3. [PENDING] ['a']",
-      "comptes": {
+      "checklist": "1. [in_progress] \n2. [pending] \n3. [PENDING] ",
+      "counts": {
         "total": 3,
         "done": 0,
         "open": 1
       },
-      "en_cours": ""
-    },
-    {
-      "todos": [],
-      "checklist": "",
-      "comptes": {
-        "total": 0,
-        "done": 0,
-        "open": 0
-      },
-      "en_cours": null
+      "current": ""
     },
     {
       "todos": [
@@ -6216,16 +5689,16 @@
         },
         {
           "status": "cancelled",
-          "content": "\ud83d\ude00 multi\nligne"
+          "content": "😀 multi\nligne"
         }
       ],
-      "checklist": "1. [pending] \n2. [cancelled] \ud83d\ude00 multi\nligne",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [cancelled] 😀 multi\nligne",
+      "counts": {
         "total": 2,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -6242,13 +5715,13 @@
           "content": true
         }
       ],
-      "checklist": "1. [pending] 3.5\n2. [cancelled] 3.5\n3. [pending] True",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [cancelled] \n3. [pending] ",
+      "counts": {
         "total": 3,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -6258,11 +5731,11 @@
         },
         {
           "status": [],
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         },
         {
           "status": "",
-          "content": "\ud83d\ude00 multi\nligne"
+          "content": "😀 multi\nligne"
         },
         {
           "status": null,
@@ -6275,13 +5748,13 @@
           }
         }
       ],
-      "checklist": "1. [pending] \n2. [pending] \u00e9crire les tests\n3. [pending] \ud83d\ude00 multi\nligne\n4. [pending] \n5. [pending] {'k': 1}",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [pending] écrire les tests\n3. [pending] 😀 multi\nligne\n4. [pending] \n5. [pending] ",
+      "counts": {
         "total": 5,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -6310,16 +5783,16 @@
         },
         {
           "status": "PENDING",
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         }
       ],
-      "checklist": "1. [completed] {'k': 1}\n2. [completed] \n3. [PENDING] {'k': 1}\n4. [in_progress] {'k': 1}\n5. [PENDING] \u00e9crire les tests",
-      "comptes": {
+      "checklist": "1. [completed] \n2. [completed] \n3. [PENDING] \n4. [in_progress] \n5. [PENDING] écrire les tests",
+      "counts": {
         "total": 5,
         "done": 2,
         "open": 1
       },
-      "en_cours": "{'k': 1}"
+      "current": ""
     },
     {
       "todos": [
@@ -6330,7 +5803,7 @@
         null,
         {
           "status": "pending",
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         },
         {
           "content": {
@@ -6338,13 +5811,13 @@
           }
         }
       ],
-      "checklist": "1. [PENDING] \n2. [pending] \u00e9crire les tests\n3. [pending] {'k': 1}",
-      "comptes": {
+      "checklist": "1. [PENDING] \n2. [pending] écrire les tests\n3. [pending] ",
+      "counts": {
         "total": 3,
         "done": 0,
         "open": 1
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -6357,12 +5830,12 @@
         }
       ],
       "checklist": "1. [pending] \n2. [pending] ",
-      "comptes": {
+      "counts": {
         "total": 2,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -6373,18 +5846,18 @@
           ]
         }
       ],
-      "checklist": "1. [pending] ['a']",
-      "comptes": {
+      "checklist": "1. [pending] ",
+      "counts": {
         "total": 1,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
         {
-          "content": "\ud83d\ude00 multi\nligne"
+          "content": "😀 multi\nligne"
         },
         {
           "status": [],
@@ -6392,34 +5865,24 @@
         },
         {
           "status": "in_progress",
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         },
         {
           "status": {},
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         },
         {
           "status": "cancelled",
           "content": 0
         }
       ],
-      "checklist": "1. [pending] \ud83d\ude00 multi\nligne\n2. [pending] \n3. [in_progress] \u00e9crire les tests\n4. [pending] \u00e9crire les tests\n5. [cancelled] ",
-      "comptes": {
+      "checklist": "1. [pending] 😀 multi\nligne\n2. [pending] \n3. [in_progress] écrire les tests\n4. [pending] écrire les tests\n5. [cancelled] ",
+      "counts": {
         "total": 5,
         "done": 0,
         "open": 1
       },
-      "en_cours": "\u00e9crire les tests"
-    },
-    {
-      "todos": [],
-      "checklist": "",
-      "comptes": {
-        "total": 0,
-        "done": 0,
-        "open": 0
-      },
-      "en_cours": null
+      "current": "écrire les tests"
     },
     {
       "todos": [
@@ -6446,22 +5909,22 @@
         },
         {
           "status": "cancelled",
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         }
       ],
-      "checklist": "1. [pending] 3.5\n2. [pending] \n3. [pending] \n4. [cancelled] ['a']\n5. [completed] \n6. [cancelled] \u00e9crire les tests",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [pending] \n3. [pending] \n4. [cancelled] \n5. [completed] \n6. [cancelled] écrire les tests",
+      "counts": {
         "total": 6,
         "done": 1,
         "open": 1
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
         {
           "status": "completed",
-          "content": "\ud83d\ude00 multi\nligne"
+          "content": "😀 multi\nligne"
         },
         {
           "status": "pending",
@@ -6471,13 +5934,13 @@
           "content": 3.5
         }
       ],
-      "checklist": "1. [completed] \ud83d\ude00 multi\nligne\n2. [pending] True\n3. [pending] 3.5",
-      "comptes": {
+      "checklist": "1. [completed] 😀 multi\nligne\n2. [pending] \n3. [pending] ",
+      "counts": {
         "total": 3,
         "done": 1,
         "open": 1
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -6493,13 +5956,13 @@
           "content": []
         }
       ],
-      "checklist": "1. [cancelled] ['a']\n2. [pending] ",
-      "comptes": {
+      "checklist": "1. [cancelled] \n2. [pending] ",
+      "counts": {
         "total": 2,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -6508,36 +5971,36 @@
         },
         {
           "status": 0,
-          "content": "\u00e9crire les tests"
+          "content": "écrire les tests"
         },
         {
           "status": "pending",
           "content": ""
         }
       ],
-      "checklist": "1. [cancelled] \n2. [pending] \u00e9crire les tests\n3. [pending] ",
-      "comptes": {
+      "checklist": "1. [cancelled] \n2. [pending] écrire les tests\n3. [pending] ",
+      "counts": {
         "total": 3,
         "done": 0,
         "open": 1
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
         "brut",
         5,
         {
-          "content": "\ud83d\ude00 multi\nligne"
+          "content": "😀 multi\nligne"
         }
       ],
-      "checklist": "1. [pending] \ud83d\ude00 multi\nligne",
-      "comptes": {
+      "checklist": "1. [pending] 😀 multi\nligne",
+      "counts": {
         "total": 1,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -6559,13 +6022,13 @@
           "content": 0
         }
       ],
-      "checklist": "1. [pending] \n2. [pending] ['a']\n3. [in_progress] True\n4. [pending] ",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [pending] \n3. [in_progress] \n4. [pending] ",
+      "counts": {
         "total": 4,
         "done": 0,
         "open": 1
       },
-      "en_cours": "True"
+      "current": ""
     },
     {
       "todos": [
@@ -6589,13 +6052,13 @@
           "content": 0
         }
       ],
-      "checklist": "1. [cancelled] \n2. [pending] {'k': 1}\n3. [PENDING] \n4. [pending] ",
-      "comptes": {
+      "checklist": "1. [cancelled] \n2. [pending] \n3. [PENDING] \n4. [pending] ",
+      "counts": {
         "total": 4,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -6614,20 +6077,20 @@
         },
         {
           "status": "in_progress",
-          "content": "\ud83d\ude00 multi\nligne"
+          "content": "😀 multi\nligne"
         },
         {
           "status": "in_progress",
-          "content": "\ud83d\ude00 multi\nligne"
+          "content": "😀 multi\nligne"
         }
       ],
-      "checklist": "1. [PENDING] {'k': 1}\n2. [cancelled] {'k': 1}\n3. [in_progress] \ud83d\ude00 multi\nligne\n4. [in_progress] \ud83d\ude00 multi\nligne",
-      "comptes": {
+      "checklist": "1. [PENDING] \n2. [cancelled] \n3. [in_progress] 😀 multi\nligne\n4. [in_progress] 😀 multi\nligne",
+      "counts": {
         "total": 4,
         "done": 0,
         "open": 2
       },
-      "en_cours": "\ud83d\ude00 multi\nligne"
+      "current": "😀 multi\nligne"
     },
     {
       "todos": [
@@ -6641,12 +6104,12 @@
         }
       ],
       "checklist": "1. [pending] \n2. [pending] ",
-      "comptes": {
+      "counts": {
         "total": 2,
         "done": 0,
         "open": 1
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": [
@@ -6673,23 +6136,23 @@
           }
         }
       ],
-      "checklist": "1. [pending] \n2. [pending] \n3. [cancelled] \n4. [PENDING] \n5. [pending] {'k': 1}",
-      "comptes": {
+      "checklist": "1. [pending] \n2. [pending] \n3. [cancelled] \n4. [PENDING] \n5. [pending] ",
+      "counts": {
         "total": 5,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     },
     {
       "todos": null,
       "checklist": "",
-      "comptes": {
+      "counts": {
         "total": 0,
         "done": 0,
         "open": 0
       },
-      "en_cours": null
+      "current": null
     }
   ]
 }

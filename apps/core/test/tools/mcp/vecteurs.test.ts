@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/tools/mcp/vecteurs.test.ts — clients MCP : schémas pour la grammaire, tools[], en-têtes d'auth, routage des logs, messages et charge utile (vecteurs Python). */
+/** apps/core/test/tools/mcp/vecteurs.test.ts — clients MCP : schémas pour la grammaire, tools[], en-têtes d'auth, routage des logs, messages et charge utile (enregistrements). */
 import "../../moteur-environnement";
+
+import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { ErreurPython } from "@elpis/common";
 import { toolCallResultSchema } from "@elpis/mcp";
 import type { SurJournal, ToolCallResult } from "@elpis/mcp";
 
@@ -21,27 +22,17 @@ import {
   toolTimeoutJson,
 } from "../../../src/tools/mcp/clients";
 import { readToolDescriptors } from "../../../src/tools/tool-descriptor-schema";
-import { delaiEnAnglais } from "../../ecart-delai-outil";
-import { decoder, lireVecteurs, nativeJsonSpelling } from "../../vecteurs-moteur";
 
 type Dict = Record<string, unknown>;
-type Issue = { valeur: unknown } | { erreur: string; message: string };
+type Issue = { valeur: unknown } | { erreur: string };
 
-const V = lireVecteurs<Record<string, unknown>>("outils-mcp");
+const V = JSON.parse(
+  readFileSync(new URL("../../vecteurs/outils-mcp.json", import.meta.url), "utf-8"),
+) as Record<string, unknown>;
 
-const RETIRED_NAMELESS = new Set(
-  [
-    { description: "sans nom", inputSchema: { type: "object" } },
-    { name: null, inputSchema: {} },
-    { name: "", inputSchema: {} },
-  ].map((d) => JSON.stringify(d)),
-);
-
-/** Erreur de la classe Python nommée (`RuntimeError` : le nom sert de repli quand le message est vide). */
-function erreurPy(message: string, nom = "RuntimeError"): Error {
-  const e = new Error(message);
-  e.name = nom;
-  return e;
+/** A server error with the given message. */
+function erreurDeServeur(message: string): Error {
+  return new Error(message);
 }
 
 /** The result as the wire schema reads it; a recorded result the schema refuses (a base64 text that is not base64) is handed over as recorded, its text being the point. */
@@ -60,78 +51,46 @@ function nonTextBlock(bloc: unknown): Parameters<typeof contentBlockText>[0] {
 function exception(spec: Dict): Error {
   if (spec["type"] === "groupe")
     return new AggregateError((spec["items"] as Dict[]).map(exception), "groupe");
-  return erreurPy(spec["message"] as string);
+  return erreurDeServeur(spec["message"] as string);
 }
 
 function appel(f: () => unknown): Issue {
   try {
     return { valeur: f() };
   } catch (e) {
-    const nom = e instanceof ErreurPython ? e.type : e instanceof Error ? e.name : typeof e;
-    return { erreur: nom, message: e instanceof Error ? e.message : String(e) };
+    return { erreur: e instanceof Error ? e.message : String(e) };
   }
 }
 
 describe("schémas d'outils pour le LLM", () => {
-  it("_sanitize_schema_for_grammar : schémas booléens → {} sauf additionalProperties", () => {
+  it("sanitizeSchemaForGrammar : schémas booléens → {} sauf additionalProperties", () => {
     for (const c of V["sanitize"] as Dict[])
-      expect(sanitizeSchemaForGrammar(decoder(c["schema"])), JSON.stringify(c["schema"])).toEqual(c["out"]);
+      expect(sanitizeSchemaForGrammar(c["schema"]), JSON.stringify(c["schema"])).toEqual(c["out"]);
   });
 
-  it("mcp_tool_to_openai : nom, description, schéma par défaut", () => {
+  it("mcpToolToOpenai : nom, description, schéma par défaut", () => {
     const cas = V["openai"] as Dict[];
-    expect(cas.length).toBe(12);
-    let retiredSpelling = 0;
+    expect(cas.length).toBe(10);
     for (const c of cas) {
-      // Retired: `input_schema` is the spelling of Python's tool objects; no server sends it.
-      if (typeof c["outil"] === "object" && c["outil"] !== null && "input_schema" in c["outil"]) {
-        retiredSpelling++;
-        continue;
-      }
+      // A descriptor without a readable name (absent, null, empty) is not a tool: it is skipped.
       const [d] = readToolDescriptors([c["outil"]], "vectors");
-      // Retired: a descriptor without a readable name (absent, null, empty) is not a tool: it is skipped, never given the name "unknown".
-      if (d === undefined) {
-        expect(RETIRED_NAMELESS.has(JSON.stringify(c["outil"])), JSON.stringify(c["outil"])).toBe(true);
-        continue;
-      }
-      expect(
-        appel(() => mcpToolToOpenai(d)),
-        JSON.stringify(c["outil"]),
-      ).toEqual(c["out"]);
+      expect(d === undefined ? null : appel(() => mcpToolToOpenai(d)), JSON.stringify(c["outil"])).toEqual(
+        c["out"],
+      );
     }
-    expect(retiredSpelling).toBe(2);
   });
 });
 
 describe("en-têtes et routage", () => {
-  it("_build_auth_headers : dict, paires, texte « K: v », authorization, basic_auth", () => {
-    // Retired rows: headers as pairs, as "K: v" text or with non-text values, a `password` key and non-text authorization or basic_auth fields were read through Python's str() and strip(); the configurations carry a table of text, a text authorization and `{username, token}`.
-    const isText = (v: unknown): boolean => typeof v === "string";
-    const typed = (cfg: Dict): boolean => {
-      const { headers, authorization, basic_auth: basic } = cfg;
-      return (
-        (headers === undefined ||
-          (typeof headers === "object" &&
-            headers !== null &&
-            !Array.isArray(headers) &&
-            Object.values(headers).every(isText))) &&
-        (authorization === undefined || authorization === null || isText(authorization)) &&
-        (basic === undefined ||
-          (typeof basic === "object" &&
-            basic !== null &&
-            !("password" in basic) &&
-            Object.values(basic).every(isText)))
-      );
-    };
+  it("buildAuthHeaders : dict, paires, texte « K: v », authorization, basic_auth", () => {
     for (const c of V["auth_headers"] as Dict[])
-      if (typed(c["cfg"] as Dict))
-        expect(
-          appel(() => buildAuthHeaders(c["cfg"] as Dict)),
-          JSON.stringify(c["cfg"]),
-        ).toEqual(c["out"]);
+      expect(
+        appel(() => buildAuthHeaders(c["cfg"] as Dict)),
+        JSON.stringify(c["cfg"]),
+      ).toEqual(c["out"]);
   });
 
-  it("_log_call_token : log_token, call_id, sinon anonyme", () => {
+  it("logCallToken : log_token, call_id, sinon anonyme", () => {
     for (const c of V["jetons"] as Dict[]) {
       const j = logCallToken(c["meta"] as Dict | null);
       const attendu = c["jeton"];
@@ -143,7 +102,7 @@ describe("en-têtes et routage", () => {
     }
   });
 
-  it("_LogRouter : identifiant porté, appel unique, nom d'outil, sinon jetée ; collision → jeton anonyme", () => {
+  it("RouteurJournal : identifiant porté, appel unique, nom d'outil, sinon jetée ; collision → jeton anonyme", () => {
     const cas = V["routeur"] as Dict[];
     for (const sc of cas.slice(0, -1)) {
       const r = new RouteurJournal();
@@ -169,21 +128,19 @@ describe("en-têtes et routage", () => {
 });
 
 describe("messages et charge utile", () => {
-  it("friendly_mcp_error", () => {
+  it("friendlyMcpError", () => {
     for (const c of V["friendly"] as Dict[])
-      expect(friendlyMcpError(erreurPy(c["message"] as string)), c["message"] as string).toBe(c["out"]);
+      expect(friendlyMcpError(erreurDeServeur(c["message"] as string)), c["message"] as string).toBe(
+        c["out"],
+      );
   });
 
-  it("pick_tool_payload et _content_block_text (jamais la charge base64)", () => {
+  it("pickToolPayload et contentBlockText (jamais la charge base64)", () => {
     const payloads = V["payloads"] as Dict[];
     expect(payloads.length).toBe(22);
-    // Retired: a text result `NaN` (a number for Python's json.loads) is no JSON: it is kept as text.
-    const bareNaN = (c: Dict): boolean =>
-      JSON.stringify(c["resultat"]) === '{"content":[{"type":"text","text":"NaN"}]}';
-    expect(payloads.filter(bareNaN)).toHaveLength(1);
     for (const c of payloads)
       expect(pickToolPayload(readResult(c["resultat"])), JSON.stringify(c["resultat"]).slice(0, 120)).toEqual(
-        bareNaN(c) ? "NaN" : decoder(c["out"]),
+        c["out"],
       );
     for (const c of V["blocs"] as Dict[])
       expect(contentBlockText(nonTextBlock(c["bloc"])), JSON.stringify(c["bloc"]).slice(0, 120)).toBe(
@@ -191,11 +148,9 @@ describe("messages et charge utile", () => {
       );
   });
 
-  it("_tool_timeout_json et flatten_exception_message", () => {
+  it("toolTimeoutJson et flattenExceptionMessage", () => {
     for (const c of V["timeouts"] as Dict[])
-      expect(toolTimeoutJson(c["outil"] as string, c["delai"] as number)).toBe(
-        nativeJsonSpelling(delaiEnAnglais(c["json"] as string)),
-      );
+      expect(toolTimeoutJson(c["outil"] as string, c["delai"] as number)).toBe(c["json"]);
     expect(JSON.parse(toolTimeoutJson("task_wait", 1860))).toMatchObject({
       error: "timeout",
       message: expect.stringMatching(/^Tool 'task_wait' did not answer within 1860 s: /u),

@@ -1,7 +1,5 @@
 {
-  "source": "migration-kit/vecteurs/core_outils.py",
   "borne": "OuTiLs",
-  "max": 2097152,
   "etapes": [
     [
       {
@@ -14,7 +12,7 @@
     [
       {
         "nom": "file",
-        "fichier": "\u00e9.txt",
+        "fichier": "é.txt",
         "type": "text/plain",
         "hex": "c3896c6563747269636974c3a920f09f988020e4b8ade696870d0a"
       }
@@ -154,27 +152,27 @@
     },
     {
       "statut": 200,
-      "corps": "{\"ok\":true,\"filename\":\"\u00e9.txt\",\"content\":\"\u00c9lectricit\u00e9 \ud83d\ude00 \u4e2d\u6587\\r\\n\",\"size\":18}"
+      "corps": "{\"ok\":true,\"filename\":\"é.txt\",\"content\":\"Électricité 😀 中文\\r\\n\",\"size\":19}"
     },
     {
       "statut": 200,
-      "corps": "{\"ok\":true,\"filename\":\"bom.txt\",\"content\":\"\ufeffavec BOM\",\"size\":9}"
+      "corps": "{\"ok\":true,\"filename\":\"bom.txt\",\"content\":\"﻿avec BOM\",\"size\":9}"
     },
     {
       "statut": 200,
-      "corps": "{\"ok\":true,\"filename\":\"latin.txt\",\"content\":\"\u00c9lectricit\u00e9 \u00e7a\",\"size\":14}"
+      "corps": "{\"ok\":true,\"filename\":\"latin.txt\",\"content\":\"Électricité ça\",\"size\":14}"
     },
     {
       "statut": 200,
-      "corps": "{\"ok\":true,\"filename\":\"tronque.txt\",\"content\":\"abc\u00e2\u0082\",\"size\":5}"
+      "corps": "{\"ok\":true,\"filename\":\"tronque.txt\",\"content\":\"abcâ\",\"size\":5}"
     },
     {
       "statut": 200,
-      "corps": "{\"ok\":true,\"filename\":\"demi.txt\",\"content\":\"\u00ed\u00a0\u0080x\",\"size\":4}"
+      "corps": "{\"ok\":true,\"filename\":\"demi.txt\",\"content\":\"í x\",\"size\":4}"
     },
     {
       "statut": 200,
-      "corps": "{\"ok\":true,\"filename\":\"nul.bin\",\"content\":\"\\u0000\u00ff\u007f\u0080\u00c0\",\"size\":5}"
+      "corps": "{\"ok\":true,\"filename\":\"nul.bin\",\"content\":\"\\u0000ÿÀ\",\"size\":5}"
     },
     {
       "statut": 200,
@@ -191,16 +189,16 @@
     },
     {
       "statut": 200,
-      "empreinte": "a57da1b955fe04b922b5a909bf1f8582d690b5d3acb5b1112dc78753c84c9719",
-      "taille": 2097213
+      "empreinte": "72565bcc8adae80fc02d04b1bc92494438d77729351cc1143d9d3db18c9f7567",
+      "taille": 2097214
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"missing\",\"loc\":[\"body\",\"file\"],\"msg\":\"Field required\",\"input\":null}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"file\"],\"msg\":\"champ requis\",\"input\":null}]}"
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"value_error\",\"loc\":[\"body\",\"file\"],\"msg\":\"Value error, Expected UploadFile, received: <class 'str'>\",\"input\":\"texte simple\",\"ctx\":{\"error\":{}}}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"file\"],\"msg\":\"type invalide (objet attendu)\",\"input\":null}]}"
     },
     {
       "statut": 200,

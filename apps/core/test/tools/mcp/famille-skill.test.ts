@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/tools/mcp/famille-skill.test.ts — outils de la famille skill rejoués sur les vecteurs Python (migration-kit/vecteurs/outils_skill.py) : résultats, notifications et arbre de fichiers de chaque étape. */
+/** apps/core/test/tools/mcp/famille-skill.test.ts — outils de la famille skill rejoués sur les enregistrements : résultats, notifications et arbre de fichiers de chaque étape. */
 import { readFileSync } from "node:fs";
 import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
+import { parseJsonLongInts } from "@elpis/common";
 import { parseToolArguments } from "@elpis/mcp-tools";
 import type { ContexteAppel } from "@elpis/mcp-tools";
 import { afterEach, describe, expect, it } from "vitest";
@@ -12,7 +13,6 @@ import { afterEach, describe, expect, it } from "vitest";
 import { outilsSkill } from "../../../src/tools/mcp/famille-skill";
 import { SKILL_FILE_READ_CAP } from "../../../src/skills/outils";
 import { invalidateSkillsScanCache } from "../../../src/skills/bibliotheque";
-import { enAnglais, sansSuggestion } from "../../skills/ecart-anglais";
 import { ecrireArbre, empreinteArbre, poserEnv, relatif } from "../../skills/arbre";
 import { compacter, developper } from "../../skills/vecteurs-skill";
 import type { ContenuArbre } from "../../skills/arbre";
@@ -23,9 +23,7 @@ interface Etape {
   outil: string;
   utilisateur: string;
   args: Dict;
-  resultat?: unknown;
-  exception?: string;
-  message?: string;
+  resultat: unknown;
   infos: unknown[];
   arbre?: string[][];
 }
@@ -36,7 +34,8 @@ interface Vecteurs {
   scenarios: { nom: string; etapes: Etape[] }[];
 }
 
-const V = JSON.parse(
+/** Read with `parseJsonLongInts`: an argument holds an integer beyond 2^53, sent with its digits. */
+const V = parseJsonLongInts(
   readFileSync(new URL("../../vecteurs/outils-skill.json", import.meta.url), "utf-8"),
 ) as Vecteurs;
 
@@ -55,7 +54,7 @@ function positionRelative(v: unknown, racine: string): unknown {
 
 const aDemiPaire = (v: unknown): boolean => typeof v === "string" && !v.isWellFormed();
 
-/** Résultat ou exception rendus comme le vecteur : racine en `<R>`, longues chaînes résumées, positions des chemins relatives. */
+/** Résultat ou exception rendus comme l'enregistrement : racine en `<R>`, longues chaînes résumées, positions des chemins relatives. */
 function forme(v: unknown, racine: string, args: Dict): unknown {
   const brut = compacter(relatif(JSON.parse(JSON.stringify(v)), racine));
   return aDemiPaire((developper(args) as Dict)["path"]) ? positionRelative(brut, racine) : brut;
@@ -90,13 +89,13 @@ afterEach(async () => {
   await Promise.all(dossiers.splice(0).map((d) => rm(d, { recursive: true, force: true })));
 });
 
-describe("constantes de skill_tools.py", () => {
+describe("constantes des outils skill", () => {
   it("plafond de lecture", () => {
     expect(SKILL_FILE_READ_CAP).toBe(V.constantes["lecture_max"]);
   });
 });
 
-describe("outils de la famille skill rejoués sur les vecteurs Python", () => {
+describe("outils de la famille skill rejoués sur les enregistrements", () => {
   // Le scénario ask_user est rejoué par outils/integres/question.test.ts (outil sorti de la famille).
   for (const scenario of V.scenarios.filter((x) => x.nom !== "ask_user"))
     it(`${scenario.nom} (${scenario.etapes.length} étapes : résultats, notifications, arbre)`, async () => {
@@ -127,10 +126,7 @@ describe("outils de la famille skill rejoués sur les vecteurs Python", () => {
           outil.traiter(valide.value, contexte(e.utilisateur, infos), brut),
         ).catch((erreur: unknown) => ({ exception: (erreur as Error).message }));
         // L'ordre des champs compte (texte JSON de la réponse) : comparaison sur la sérialisation.
-        const attendu = e.exception === undefined ? e.resultat : { exception: e.message };
-        expect(sansSuggestion(JSON.stringify(forme(obtenu, racine, e.args))), etiquette).toBe(
-          enAnglais(JSON.stringify(attendu)),
-        );
+        expect(JSON.stringify(forme(obtenu, racine, e.args)), etiquette).toBe(JSON.stringify(e.resultat));
         expect(JSON.stringify(forme(infos, racine, e.args)), `${etiquette} (notifications)`).toBe(
           JSON.stringify(e.infos),
         );

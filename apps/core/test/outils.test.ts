@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/tools.test.ts — `POST /api/tools/extract-text` rejoué contre le routeur Python (vecteurs) ; garde avant le formulaire. */
+/** apps/core/test/tools.test.ts — `POST /api/tools/extract-text` rejoué sur les réponses enregistrées ; garde avant le formulaire. */
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 
@@ -37,16 +37,6 @@ function corps(parties: Partie[]): Buffer {
   return Buffer.concat(morceaux);
 }
 
-/** Retired case: the vectors count `size` in code points; the API counts UTF-16 units like the browser, so the response's `size` is rebased to code points before the byte-for-byte comparison. */
-function tailleEnPointsDeCode(reponse: string): string {
-  const debut = reponse.indexOf('"content":');
-  const fin = reponse.lastIndexOf(',"size":');
-  if (debut < 0 || fin < debut) return reponse;
-  const contenu: unknown = JSON.parse(reponse.slice(debut + '"content":'.length, fin));
-  if (typeof contenu !== "string") return reponse;
-  return `${reponse.slice(0, fin)},"size":${[...contenu].length}}`;
-}
-
 describe("POST /api/tools/extract-text", () => {
   let app: FastifyInstance;
 
@@ -66,7 +56,7 @@ describe("POST /api/tools/extract-text", () => {
     await app.close();
   });
 
-  it("rend les mêmes réponses que FastAPI, au texte près (vecteurs)", async () => {
+  it("rend les réponses enregistrées, au texte près", async () => {
     for (const [i, parties] of V.etapes.entries()) {
       const r = await app.inject({
         method: "POST",
@@ -76,17 +66,12 @@ describe("POST /api/tools/extract-text", () => {
       });
       const attendu = V.reponses[i];
       expect(r.statusCode, `étape ${i}`).toBe(attendu?.statut);
-      if (attendu?.statut === 422) {
-        // 422 (D1): the native layer words the items its own way; the failing field stays the same.
-        const locs = (corps: string): unknown[] =>
-          (JSON.parse(corps) as { detail: { loc: unknown }[] }).detail.map((d) => d.loc);
-        expect(locs(r.body), `étape ${i}`).toEqual(locs(attendu.corps ?? ""));
-      } else if (attendu?.corps !== undefined)
-        expect(tailleEnPointsDeCode(r.body), `étape ${i}`).toBe(attendu.corps);
+      if (attendu?.corps !== undefined) expect(r.body, `étape ${i}`).toBe(attendu.corps);
       else {
-        const octets = Buffer.from(tailleEnPointsDeCode(r.rawPayload.toString("utf-8")), "utf-8");
-        expect(octets.length, `étape ${i}`).toBe(attendu?.taille);
-        expect(createHash("sha256").update(octets).digest("hex"), `étape ${i}`).toBe(attendu?.empreinte);
+        expect(r.rawPayload.length, `étape ${i}`).toBe(attendu?.taille);
+        expect(createHash("sha256").update(r.rawPayload).digest("hex"), `étape ${i}`).toBe(
+          attendu?.empreinte,
+        );
       }
     }
   });

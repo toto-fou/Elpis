@@ -1076,7 +1076,7 @@ const EXPECTED_MESSAGES: Groups = [
 ];
 
 // Numbers of the facts are written as JavaScript writes them (`0.00001`, `1e-7`).
-// Changed: an output is read as native JSON: `3.0` counts as 3, a bare NaN makes it no JSON, a long integer is the nearest double.
+// Changed: an output is read as native JSON: `3.0` counts as 3, a bare NaN makes it no JSON; F4-C1: a long integer keeps its digits (it was the nearest double).
 const EXPECTED_FACTS: Groups = [
   [['{"count": 3}'], "[cleared: grep ok, path=src, 12 chars, count=3]"],
   [['{"count": 3.0}'], "[cleared: grep ok, path=src, 14 chars, count=3]"],
@@ -1085,7 +1085,7 @@ const EXPECTED_FACTS: Groups = [
   [['{"count": 0.0000001}'], "[cleared: grep ok, path=src, 20 chars, count=1e-7]"],
   [
     ['{"count": 123456789012345678901234}'],
-    "[cleared: grep ok, path=src, 35 chars, count=1.2345678901234569e+23]",
+    "[cleared: grep ok, path=src, 35 chars, count=123456789012345678901234]",
   ],
   [['{"count": true}'], "[cleared: grep ok, path=src, 15 chars]"],
   [['{"count": "3"}', '{"count": NaN}'], "[cleared: grep ok, path=src, 14 chars]"],

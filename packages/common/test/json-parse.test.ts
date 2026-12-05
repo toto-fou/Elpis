@@ -10,7 +10,6 @@ import {
   parseToolJson,
   stringifyExactInts,
 } from "../src";
-import { resetWarnThrottle } from "../src/errors";
 import { brancherJournal } from "../src/journal";
 
 describe("parseJsonExactInts", () => {
@@ -106,13 +105,13 @@ describe("parseToolJson", () => {
     });
   });
 
-  it("a text whose integers cannot be read exactly is read as JSON.parse reads it, with a warning", () => {
+  it("a text whose integers cannot be read exactly is read as JSON.parse reads it, with a debug line", () => {
+    const debug = vi.fn();
     const warn = vi.fn();
-    brancherJournal(() => ({ debug: vi.fn(), info: vi.fn(), warn, error: vi.fn() }));
-    resetWarnThrottle();
+    brancherJournal(() => ({ debug, info: vi.fn(), warn, error: vi.fn() }));
     const tooLong = `[${"9".repeat(4301)}, 12345678901234567890]`;
     expect(parseToolJson(tooLong)).toEqual(JSON.parse(tooLong));
-    expect(warn.mock.calls).toEqual([
+    expect(debug.mock.calls).toEqual([
       [
         "[json] tool JSON read with its long integers rounded: " +
           "IntegerTooLongError: integer literal of more than 4300 digits",
@@ -120,7 +119,8 @@ describe("parseToolJson", () => {
     ]);
     const deep = `${"[".repeat(3000)}12345678901234567890${"]".repeat(3000)}`;
     expect(JSON.stringify(parseToolJson(deep))).toBe(JSON.stringify(JSON.parse(deep)));
-    expect(warn).toHaveBeenCalledTimes(2);
+    expect(debug).toHaveBeenCalledTimes(2);
+    expect(warn).not.toHaveBeenCalled();
   });
 
   it("a text that is not JSON throws a SyntaxError", () => {

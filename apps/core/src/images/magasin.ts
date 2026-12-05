@@ -170,8 +170,8 @@ export async function saveImages(
   lot: LotImages,
 ): Promise<RefImage[]> {
   const uid = Math.trunc(userId);
-  const racine = realpathLenient(root());
-  mkdirSync(path.posix.join(racine, String(uid)), { recursive: true });
+  const storeRoot = realpathLenient(root());
+  mkdirSync(path.posix.join(storeRoot, String(uid)), { recursive: true });
   const maintenant = Date.now() / 1000;
   const lotMp = Number(
     fixedText(lot.results.reduce((s, r) => s + Math.trunc(r.width) * Math.trunc(r.height), 0) / 1e6, 4),
@@ -184,13 +184,13 @@ export async function saveImages(
     for (const [i, res] of lot.results.entries()) {
       const imageId = randomUUID().replaceAll("-", "");
       const rel = `${uid}/${imageId}.${EXT[res.mime] ?? "png"}`;
-      ecrire(path.posix.join(racine, rel), res.data);
+      ecrire(path.posix.join(storeRoot, rel), res.data);
       ecrits.push(rel);
       let relVignette = "";
       const v = await vignette(res.data);
       if (v) {
         relVignette = `${uid}/${imageId}.thumb.webp`;
-        ecrire(path.posix.join(racine, relVignette), v);
+        ecrire(path.posix.join(storeRoot, relVignette), v);
         ecrits.push(relVignette);
       }
       const p: Dict = { ...lot.params };

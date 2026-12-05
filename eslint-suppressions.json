@@ -147,9 +147,19 @@
       "count": 1
     }
   },
+  "apps/core/src/memory/magasin.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
   "apps/core/src/memory/outil.ts": {
     "elpis/no-python-shim": {
       "count": 3
+    }
+  },
+  "apps/core/src/memory/sessions.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
     }
   },
   "apps/core/src/rag/acces.ts": {

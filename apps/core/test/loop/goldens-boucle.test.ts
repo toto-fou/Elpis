@@ -9,20 +9,21 @@ import { describe, expect, it, vi } from "vitest";
 
 import { llamaChatWithToolsStream } from "../../src/loop/flux-llm";
 import type { FluxFn } from "../../src/loop/run";
-import type * as Tokens from "../../src/context/tokens";
-import type * as Categories from "../../src/tools/categories";
-import type * as Config from "@elpis/config";
 import type { Dict } from "@elpis/common";
-import type * as Constantes from "../../src/llm/constantes";
-import type * as Capacites from "../../src/llm/providers/llama-capacites";
-import type * as OpenaiCompat from "../../src/llm/providers/openai-compat";
-import type * as Modeles from "../../src/llm/modeles";
-import type * as Parametres from "../../src/llm/parametres";
-import type * as Sante from "../../src/llm/sante";
-import type * as LlamaHttp from "../../src/llm/llama-http";
 import { lireGolden, normaliser, RACINE_GOLDENS, rejouer } from "./harnais-boucle";
 import type { EtatHarnais } from "./harnais-boucle";
 import { nativeJsonSpelling } from "../vecteurs-moteur";
+import type { UNKNOWN as UNKNOWNReel } from "../../src/llm/providers/llama-capacites";
+import type {
+  chatCompletionsUrl as chatCompletionsUrlReel,
+  endpoint as endpointReel,
+  headers as headersReel,
+} from "../../src/llm/providers/openai-compat";
+import type {
+  countTokensForMessages as countTokensForMessagesReel,
+  noteRealUsage as noteRealUsageReel,
+} from "../../src/context/tokens";
+import type { categorize as categorizeReel } from "../../src/tools/categories";
 
 /** Texte de la réponse figé, pas son découpage : jetons de contenu consécutifs réunis, et un `kv_cache` suivi de texte placé après lui (le texte court n'attend plus la fin de l'itération). */
 function jetonsReunis(v: unknown): unknown {
@@ -90,31 +91,35 @@ const etat = vi.hoisted(() => ({
 }));
 
 vi.mock("../../src/llm/sante", async (orig) => ({
-  ...(await orig<typeof Sante>()),
+  ...(await orig<object>()),
   verifyLlmAvailability: async () => undefined,
 }));
 vi.mock("../../src/llm/modeles", async (orig) => ({
-  ...(await orig<typeof Modeles>()),
+  ...(await orig<object>()),
   getModelContextSize: async () => etat.ctx,
 }));
 vi.mock("../../src/llm/parametres", async (orig) => ({
-  ...(await orig<typeof Parametres>()),
+  ...(await orig<object>()),
   resolveSampling: async () => ({}),
 }));
 vi.mock("../../src/llm/constantes", async (orig) => ({
-  ...(await orig<typeof Constantes>()),
+  ...(await orig<object>()),
   resolveSlotIdAsync: async () => -1,
 }));
 vi.mock("../../src/llm/providers/llama-capacites", async (orig) => {
-  const reel = await orig<typeof Capacites>();
+  const reel = await orig<{ UNKNOWN: typeof UNKNOWNReel }>();
   return { ...reel, engineCaps: async () => reel.UNKNOWN };
 });
 vi.mock("../../src/llm/llama-http", async (orig) => ({
-  ...(await orig<typeof LlamaHttp>()),
+  ...(await orig<object>()),
   llamaPost: async () => ({ _status: 0, error: "indisponible (goldens)", error_type: "ConnectError" }),
 }));
 vi.mock("../../src/llm/providers/openai-compat", async (orig) => {
-  const reel = await orig<typeof OpenaiCompat>();
+  const reel = await orig<{
+    chatCompletionsUrl: typeof chatCompletionsUrlReel;
+    endpoint: typeof endpointReel;
+    headers: typeof headersReel;
+  }>();
   return {
     ...reel,
     endpoint: (t: Parameters<typeof reel.endpoint>[0]) => [
@@ -125,7 +130,10 @@ vi.mock("../../src/llm/providers/openai-compat", async (orig) => {
   };
 });
 vi.mock("../../src/context/tokens", async (orig) => {
-  const reel = await orig<typeof Tokens>();
+  const reel = await orig<{
+    countTokensForMessages: typeof countTokensForMessagesReel;
+    noteRealUsage: typeof noteRealUsageReel;
+  }>();
   return {
     ...reel,
     noteRealUsage: (...a: Parameters<typeof reel.noteRealUsage>) =>
@@ -142,7 +150,7 @@ vi.mock("../../src/context/tokens", async (orig) => {
   };
 });
 vi.mock("../../src/tools/categories", async (orig) => {
-  const reel = await orig<typeof Categories>();
+  const reel = await orig<{ categorize: typeof categorizeReel }>();
   return {
     ...reel,
     categorize: (n: string | null | undefined) =>
@@ -150,7 +158,7 @@ vi.mock("../../src/tools/categories", async (orig) => {
   };
 });
 vi.mock("@elpis/config", async (orig) => ({
-  ...(await orig<typeof Config>()),
+  ...(await orig<object>()),
   reloadCompressionConfigFromDisk: () => false,
 }));
 

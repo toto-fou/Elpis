@@ -12,7 +12,7 @@ import type { ConnexionEnMemoire } from "@elpis/mcp-tools";
 import goldenBrowser from "../src/mcp/browser/browser.golden.json" with { type: "json" };
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { ClientBrut } from "../../../packages/mcp-tools/test/aides";
+import { ClientBrut } from "@elpis/mcp-tools/test";
 import { familleBrowser } from "../src/mcp/browser";
 import { injectionsNavigateurBac } from "../src/mcp/browser/bac";
 import { journalMuet } from "./aides";

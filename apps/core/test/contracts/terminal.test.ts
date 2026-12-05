@@ -2,10 +2,8 @@
 /** apps/core/test/contracts/terminal.test.ts — WebSocket du terminal : trames de la vraie boucle du toolhost (PTY et socket factices) décodées par le contrat, contrôles du client compris par le serveur. */
 import { describe, expect, it } from "vitest";
 
-import { Terminal, Terminaux } from "../../../toolhost/src/terminal/pty";
-import { boucleWs, tamponner } from "../../../toolhost/src/terminal/ws";
-import { journalMuet } from "../../../toolhost/test/aides";
-import { attendre, FausseSocket, FauxPty } from "../../../toolhost/test/terminal-aides";
+import { Terminal, Terminaux } from "@elpis/toolhost";
+import { attendre, boucleWs, FausseSocket, FauxPty, journalMuet, tamponner } from "@elpis/toolhost/test";
 import {
   decoderTrameTerminal,
   encoderControleTerminal,

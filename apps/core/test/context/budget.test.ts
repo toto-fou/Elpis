@@ -7,7 +7,22 @@ import type { ValeursBudget } from "@elpis/config";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { BUDGET, ContextBudget } from "../../src/context/budget";
-import * as G from "../../src/context/porte-compaction";
+import {
+  AUTO,
+  CompactionThreshold,
+  bufferTokens,
+  clampMaxRounds,
+  clampThresholdPct,
+  clampThresholdTokens,
+  compactionActive,
+  compactionGate,
+  gateTokens,
+  resolveMaxRounds,
+  resolveThreshold,
+  runCompactionBudget,
+  thresholdFrom,
+  usableWindow,
+} from "../../src/context/porte-compaction";
 
 const settingsOf = (raw: Record<string, unknown>) => parseStoredSettings(raw).settings;
 import { decoder, lireVecteurs } from "../vecteurs-moteur";
@@ -118,20 +133,20 @@ describe("porte de compaction", () => {
         retired++;
         continue;
       }
-      expect([c.valeur, appel(() => G.clampThresholdPct(x))]).toEqual([c.valeur, c.pct]);
-      expect([c.valeur, appel(() => G.clampThresholdTokens(x))]).toEqual([c.valeur, c.tokens]);
-      expect([c.valeur, appel(() => G.clampMaxRounds(x))]).toEqual([c.valeur, c.max_rounds]);
+      expect([c.valeur, appel(() => clampThresholdPct(x))]).toEqual([c.valeur, c.pct]);
+      expect([c.valeur, appel(() => clampThresholdTokens(x))]).toEqual([c.valeur, c.tokens]);
+      expect([c.valeur, appel(() => clampMaxRounds(x))]).toEqual([c.valeur, c.max_rounds]);
     }
     expect(retired).toBe(17);
   });
 
   it("budget de compactions d'un run", () => {
-    for (const [auto, mr, attendu] of V.runs) expect(G.runCompactionBudget(auto, mr)).toBe(attendu);
+    for (const [auto, mr, attendu] of V.runs) expect(runCompactionBudget(auto, mr)).toBe(attendu);
   });
 
   it("seuil réglé : mode et cible", () => {
     for (const s of V.seuils) {
-      const t = new G.CompactionThreshold(s.pct, s.tokens);
+      const t = new CompactionThreshold(s.pct, s.tokens);
       expect([t.mode, t.isSet]).toEqual([s.mode, s.is_set]);
       for (const [ctx, cible] of s.cibles) expect(t.targetTokens(ctx)).toBe(cible);
     }
@@ -144,12 +159,12 @@ describe("porte de compaction", () => {
         // The recorded rows hold Python forms ("9000", true) that the stored settings schema does not read: such a row resolves like an account with no choice.
         const readable = Object.values(r.reglages ?? {}).every((v) => typeof v === "number");
         const settings = r.reglages === null ? null : settingsOf(readable ? r.reglages : {});
-        const t = G.resolveThreshold(settings);
-        const none = G.resolveThreshold(settingsOf({}));
+        const t = resolveThreshold(settings);
+        const none = resolveThreshold(settingsOf({}));
         const expected = readable
           ? [r.pct, r.tokens, r.max_rounds]
-          : [none.pct, none.tokens, G.resolveMaxRounds(settingsOf({}))];
-        expect([r.reglages, r.instance, t.pct, t.tokens, G.resolveMaxRounds(settings)]).toEqual([
+          : [none.pct, none.tokens, resolveMaxRounds(settingsOf({}))];
+        expect([r.reglages, r.instance, t.pct, t.tokens, resolveMaxRounds(settings)]).toEqual([
           r.reglages,
           r.instance,
           ...expected,
@@ -163,9 +178,9 @@ describe("porte de compaction", () => {
   it("plafond technique et seuil effectif", () => {
     for (const p of V.portes) {
       instance(p.instance);
-      const g = G.compactionGate(p.ctx, {
+      const g = compactionGate(p.ctx, {
         thinkingMode: p.thinking,
-        threshold: G.thresholdFrom(p.pct, p.tokens),
+        threshold: thresholdFrom(p.pct, p.tokens),
       });
       const vu = {
         ctx_size: g.ctxSize,
@@ -173,17 +188,17 @@ describe("porte de compaction", () => {
         trigger_tokens: g.triggerTokens,
         is_user_threshold: g.isUserThreshold,
         describe: g.describe(),
-        gate_tokens: G.gateTokens(g),
+        gate_tokens: gateTokens(g),
       };
       expect([p, vu]).toEqual([p, p.porte]);
-      expect(G.usableWindow(p.ctx, p.thinking)).toBe(p.usable);
-      if (p.buffer !== null) expect(G.bufferTokens(p.ctx as number)).toBe(p.buffer);
+      expect(usableWindow(p.ctx, p.thinking)).toBe(p.usable);
+      if (p.buffer !== null) expect(bufferTokens(p.ctx as number)).toBe(p.buffer);
       restaurations.pop()?.();
     }
   });
 
   it("AUTO : aucun seuil, plafond technique", () => {
-    expect([G.AUTO.mode, G.AUTO.isSet, G.compactionGate(0).describe()]).toEqual(["auto", false, "auto"]);
+    expect([AUTO.mode, AUTO.isSet, compactionGate(0).describe()]).toEqual(["auto", false, "auto"]);
   });
 });
 
@@ -192,11 +207,11 @@ describe("compaction active pour un compte", () => {
 
   it("interrupteur d'instance ET réglage du compte (éteint par défaut)", () => {
     surchargerConfig({ COMPRESSION_ENABLED: true });
-    expect(G.compactionActive(settingsOf({ compression_enabled: true }))).toBe(true);
-    expect(G.compactionActive(settingsOf({ compression_enabled: false }))).toBe(false);
-    expect(G.compactionActive(settingsOf({}))).toBe(false);
-    expect(G.compactionActive(null)).toBe(false);
+    expect(compactionActive(settingsOf({ compression_enabled: true }))).toBe(true);
+    expect(compactionActive(settingsOf({ compression_enabled: false }))).toBe(false);
+    expect(compactionActive(settingsOf({}))).toBe(false);
+    expect(compactionActive(null)).toBe(false);
     surchargerConfig({ COMPRESSION_ENABLED: false });
-    expect(G.compactionActive(settingsOf({ compression_enabled: true }))).toBe(false);
+    expect(compactionActive(settingsOf({ compression_enabled: true }))).toBe(false);
   });
 });

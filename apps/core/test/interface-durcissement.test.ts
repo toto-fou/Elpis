@@ -18,7 +18,7 @@ import type { FastifyInstance } from "fastify";
 import { creerApp } from "../src/app";
 import { Pages } from "../src/web/pages";
 import { servirStatique, typeStatique } from "../src/web/statiques";
-import { VENDOR_NPM } from "../../frontend/vendor.config.mjs";
+import { VENDOR_NPM } from "@elpis/web/test";
 import { appTest, journalMuet } from "./aides";
 
 /** Sources et outillage de `@elpis/web` (dossiers, et fichiers .ts/.mts/.json de la racine), refusés par servirStatique. */

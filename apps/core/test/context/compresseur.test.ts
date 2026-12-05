@@ -7,8 +7,13 @@ import type { AddressInfo } from "node:net";
 import { surchargerConfig } from "@elpis/config";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import * as C from "../../src/context/compresseur";
-import type { LlamaChatFn } from "../../src/context/compresseur";
+import {
+  ConversationCompressor,
+  closeEndpointClient,
+  compressionWasAttempted,
+  maybeCompressConversation,
+} from "../../src/context/compresseur";
+import type { LlamaChatFn, OptionsMaybeCompress } from "../../src/context/compresseur";
 import { applyPersistedState, isSummaryCarrier } from "../../src/context/etat-compression";
 import { installerPortCompresseur } from "../../src/context/ports";
 import { lireVecteurs } from "../vecteurs-moteur";
@@ -73,7 +78,7 @@ function compter(messages: readonly unknown[]): number[] {
 }
 
 vi.mock("../../src/context/tokens", async (importOriginal) => {
-  const reel = await importOriginal<typeof Jetons>();
+  const reel = await importOriginal<object>();
   return {
     ...reel,
     countTokensForMessages: async (
@@ -93,7 +98,7 @@ vi.mock("../../src/context/tokens", async (importOriginal) => {
   };
 });
 vi.mock("../../src/llm/modeles", async (importOriginal) => {
-  const reel = await importOriginal<typeof Modeles>();
+  const reel = await importOriginal<object>();
   return {
     ...reel,
     getModelContextSize: async () => {
@@ -104,7 +109,7 @@ vi.mock("../../src/llm/modeles", async (importOriginal) => {
   };
 });
 vi.mock("../../src/llm/cible", async (importOriginal) => {
-  const reel = await importOriginal<typeof Cible>();
+  const reel = await importOriginal<object>();
   const { PROFILS } = await import("../../src/llm/profils");
   // Cible des vecteurs : llama.cpp local, ou distante sans tokenisation exacte (profil générique).
   const cible = (): { isLlamacpp: boolean; profil: unknown } => {
@@ -114,14 +119,10 @@ vi.mock("../../src/llm/cible", async (importOriginal) => {
   return { ...reel, currentTarget: cible };
 });
 vi.mock("@elpis/config", async (importOriginal) => {
-  const reel = await importOriginal<typeof Config>();
+  const reel = await importOriginal<object>();
   return { ...reel, reloadCompressionConfigFromDisk: () => false };
 });
 
-import type * as Cible from "../../src/llm/cible";
-import type * as Jetons from "../../src/context/tokens";
-import type * as Modeles from "../../src/llm/modeles";
-import type * as Config from "@elpis/config";
 import type { Dict } from "@elpis/common";
 
 let serveur: Server;
@@ -148,7 +149,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await C.closeEndpointClient();
+  await closeEndpointClient();
   await new Promise<void>((ok) => serveur.close(() => ok()));
 });
 
@@ -213,14 +214,14 @@ async function jouer(
     let messages: unknown;
     let stats: Dict;
     if (sc.appel === "compress") {
-      const comp = new C.ConversationCompressor(llamaChat, {
+      const comp = new ConversationCompressor(llamaChat, {
         keepRecentTurns: sc.recents ?? 2,
         keepBridgeTurns: sc.transition ?? 1,
       });
       [messages, stats] = await comp.compress(conversation(sc), options);
     } else {
-      [messages, stats] = await C.maybeCompressConversation(conversation(sc), {
-        ...(options as Partial<C.OptionsMaybeCompress>),
+      [messages, stats] = await maybeCompressConversation(conversation(sc), {
+        ...(options as Partial<OptionsMaybeCompress>),
         llamaChatFn: llamaChat,
         onEvent: (ev) => {
           journal["evenements"]!.push(structuredClone(ev));
@@ -250,7 +251,7 @@ describe("compresseur de conversation", () => {
   });
 
   it("tentative réelle ou simple pré-contrôle", () => {
-    expect(C.compressionWasAttempted({ compressed: true })).toBe(true);
+    expect(compressionWasAttempted({ compressed: true })).toBe(true);
     for (const r of [
       "llm_error: x",
       "summary_too_short",
@@ -258,7 +259,7 @@ describe("compresseur de conversation", () => {
       "exception: y",
       "summary_invalid_format",
     ]) {
-      expect(C.compressionWasAttempted({ compressed: false, reason: r })).toBe(true);
+      expect(compressionWasAttempted({ compressed: false, reason: r })).toBe(true);
     }
     for (const r of [
       "threshold_not_reached",
@@ -267,7 +268,7 @@ describe("compresseur de conversation", () => {
       "gain_too_small",
       undefined,
     ]) {
-      expect(C.compressionWasAttempted({ compressed: false, reason: r })).toBe(false);
+      expect(compressionWasAttempted({ compressed: false, reason: r })).toBe(false);
     }
   });
 
@@ -279,12 +280,12 @@ describe("compresseur de conversation", () => {
       ctrl.abort();
       throw new DOMException("arrêt", "AbortError");
     };
-    const comp = new C.ConversationCompressor(llama, { keepRecentTurns: 2, keepBridgeTurns: 1 });
+    const comp = new ConversationCompressor(llama, { keepRecentTurns: 2, keepBridgeTurns: 1 });
     await expect(comp.compress(conversation(sc), { force: true, signal: ctrl.signal })).rejects.toThrow(
       "arrêt",
     );
     await expect(
-      C.maybeCompressConversation(conversation(sc), {
+      maybeCompressConversation(conversation(sc), {
         llamaChatFn: llama,
         manual: true,
         signal: ctrl.signal,
@@ -311,7 +312,7 @@ describe("compresseur de conversation", () => {
       { usage: {}, timings: {}, error: true },
     ];
     const avant = conversation(sc);
-    const [messages, stats] = await C.maybeCompressConversation(conversation(sc), {
+    const [messages, stats] = await maybeCompressConversation(conversation(sc), {
       llamaChatFn: panne,
       manual: true,
     });
@@ -334,7 +335,7 @@ describe("annulation à chaque attente", () => {
     };
     const evenements: unknown[] = [];
     await expect(
-      C.maybeCompressConversation(conversation(sc()), {
+      maybeCompressConversation(conversation(sc()), {
         llamaChatFn: llama,
         manual: true,
         signal: ctrl.signal,
@@ -350,7 +351,7 @@ describe("annulation à chaque attente", () => {
     etat.sc = sc();
     const ctrl = new AbortController();
     await expect(
-      C.maybeCompressConversation(conversation(sc()), {
+      maybeCompressConversation(conversation(sc()), {
         llamaChatFn: bon,
         manual: true,
         signal: ctrl.signal,
@@ -365,7 +366,7 @@ describe("annulation à chaque attente", () => {
     etat.sc = sc();
     const ctrl = new AbortController();
     ctrl.abort(new DOMException("tôt", "AbortError"));
-    const comp = new C.ConversationCompressor(bon, { keepRecentTurns: 2, keepBridgeTurns: 1 });
+    const comp = new ConversationCompressor(bon, { keepRecentTurns: 2, keepBridgeTurns: 1 });
     await expect(comp.compress(conversation(sc()), { force: true, signal: ctrl.signal })).rejects.toThrow(
       "tôt",
     );

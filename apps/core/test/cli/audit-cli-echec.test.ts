@@ -4,11 +4,10 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import type * as SecurityModule from "@elpis/security";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@elpis/security", async (original) => ({
-  ...(await original<typeof SecurityModule>()),
+  ...(await original<object>()),
   auditEvent: () => {
     throw new Error("disk full");
   },

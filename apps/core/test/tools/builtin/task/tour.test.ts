@@ -13,12 +13,11 @@ import type { Dict } from "@elpis/common";
 import { executeToolBatch } from "../../../../src/loop/execution-outils";
 import type { OptionsRun } from "../../../../src/loop/orchestrateur";
 import type { SortieRun } from "../../../../src/loop/sortie";
-import type * as C from "../../../../src/llm/constantes";
-import * as T from "../../../../src/tools/builtin/task";
+import { buildTaskBuiltinTool } from "../../../../src/tools/builtin/task";
 import { installerManifesteMcp } from "../../../../src/tools/ports";
 
 vi.mock("../../../../src/llm/constantes", async (orig) => ({
-  ...(await orig<typeof C>()),
+  ...(await orig<object>()),
   LLAMA_TOOL_PARALLELISM: 2,
 }));
 
@@ -39,7 +38,7 @@ afterEach(() => {
 });
 
 function outils(runner: (o: OptionsRun) => Promise<SortieRun>) {
-  return T.buildTaskBuiltinTool({
+  return buildTaskBuiltinTool({
     username: "alice",
     chatId: "c1",
     model: "m",

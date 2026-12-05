@@ -16,14 +16,19 @@ import type { OptionsRun } from "../../../../src/loop/orchestrateur";
 import { installerFileLlm, installerTokenHex } from "../../../../src/loop/ports";
 import type { SortieRun } from "../../../../src/loop/sortie";
 import { prepareToolResultForModel } from "../../../../src/context/tool-result-view";
-import * as T from "../../../../src/tools/builtin/task";
+import type { OptionsTache } from "../../../../src/tools/builtin/task";
+import {
+  TASK_SEND_MAX,
+  annulerEnFond,
+  buildTaskBuiltinTool,
+  enfantsEnFondActifs,
+} from "../../../../src/tools/builtin/task";
 import { installerManifesteMcp, installerTachesFond } from "../../../../src/tools/ports";
 import type { FinFond, PortTachesFond } from "../../../../src/tools/ports";
-import type * as Constantes from "../../../../src/llm/constantes";
 
 const slots = vi.hoisted(() => ({ total: 0 }));
 vi.mock("../../../../src/llm/constantes", async (orig) => ({
-  ...(await orig<typeof Constantes>()),
+  ...(await orig<object>()),
   plafondParSlots: async (n: number) => (slots.total > 0 ? Math.min(n, Math.max(1, slots.total - 1)) : n),
 }));
 
@@ -102,10 +107,10 @@ async function jusqua(cond: () => boolean): Promise<void> {
 let tour = new AbortController();
 let jobs: FauxJobs;
 
-function construire(runner: (o: OptionsRun) => Promise<SortieRun>, extra: Partial<T.OptionsTache> = {}) {
+function construire(runner: (o: OptionsRun) => Promise<SortieRun>, extra: Partial<OptionsTache> = {}) {
   const evenements: Dict[] = [];
   const sink: Dict = {};
-  const outils = T.buildTaskBuiltinTool({
+  const outils = buildTaskBuiltinTool({
     username: "alice",
     userId: 1,
     chatId: "c1",
@@ -164,7 +169,7 @@ describe("task(background=true)", () => {
       detail: { child_id: taskId, agent: "explore", state: "running" },
     });
     expect(evenements[0]).toMatchObject({ status: "spawned", background: true, child_id: taskId });
-    expect(T.enfantsEnFondActifs("alice")).toBe(1);
+    expect(enfantsEnFondActifs("alice")).toBe(1);
     tour.abort(new CancelledError("Stop"));
     expect(etat.recu?.signal?.aborted).toBe(false);
     expect(etat.recu?.isCancelled?.()).toBe(false);
@@ -191,7 +196,7 @@ describe("task(background=true)", () => {
     const runs = sink["runs"] as Dict[];
     expect(runs).toHaveLength(1);
     expect(runs[0]).toMatchObject({ id: taskId, background: true, job_id: "j-00000001", state: "completed" });
-    expect(T.enfantsEnFondActifs("alice")).toBe(0);
+    expect(enfantsEnFondActifs("alice")).toBe(0);
   });
 
   it("task_status : en cours (étape, jetons, cinq derniers appels), fini (rapport remis une fois, puis « déjà remis »), id inconnu", async () => {
@@ -427,7 +432,7 @@ describe("task(background=true)", () => {
       JSON.parse(await appeler("task_send", { task_id: taskId, ...args })) as Dict;
     expect(await envoyer({ task_id: "t9-zz", message: "x" })).toMatchObject({ error: "unknown_task_id" });
     expect(await envoyer({ message: "  " })).toMatchObject({ error: "empty_message" });
-    expect(await envoyer({ message: "x".repeat(T.TASK_SEND_MAX + 1) })).toMatchObject({
+    expect(await envoyer({ message: "x".repeat(TASK_SEND_MAX + 1) })).toMatchObject({
       error: "message_too_long",
     });
     for (let i = 0; i < 20; i++) expect(await envoyer({ message: `m${i}` })).toMatchObject({ ok: true });
@@ -477,12 +482,12 @@ describe("task(background=true)", () => {
         "task_id"
       ],
     );
-    expect(T.annulerEnFond(2, taskId)).toBe(false);
-    expect(T.annulerEnFond(1, taskId)).toBe(true);
+    expect(annulerEnFond(2, taskId)).toBe(false);
+    expect(annulerEnFond(1, taskId)).toBe(true);
     await jobs.finie;
     expect(jobs.fins[0]).toMatchObject({ etat: "killed", declencheur: "killed" });
     expect(JSON.parse(jobs.fins[0]!.enveloppe)).toMatchObject({ error: "task_cancelled" });
-    expect(T.annulerEnFond(1, taskId)).toBe(false);
+    expect(annulerEnFond(1, taskId)).toBe(false);
   });
 
   it("arrêt pendant que l'enfant conclut : accepté, son rapport arrive quand même (aucune fin `killed` posée à sa place)", async () => {
@@ -503,7 +508,7 @@ describe("task(background=true)", () => {
     );
     etat.lacher();
     await jusqua(() => retenue.vue);
-    expect(T.annulerEnFond(1, taskId)).toBe(true);
+    expect(annulerEnFond(1, taskId)).toBe(true);
     retenue.lacher();
     await jobs.finie;
     expect(jobs.fins).toHaveLength(1);
@@ -537,7 +542,7 @@ describe("task(background=true)", () => {
     expect(
       JSON.parse(await tour2("task", { subagent_type: "explore", prompt: "z", background: true })),
     ).toMatchObject({ error: "background_limit" });
-    T.annulerEnFond(1, String(lance["task_id"]));
+    annulerEnFond(1, String(lance["task_id"]));
     await jobs.finie;
   });
 
@@ -567,7 +572,7 @@ describe("task(background=true)", () => {
       lances.push(JSON.parse(await appeler("task", { subagent_type: "explore", prompt, background: true })));
     expect(lances.every((l) => l["ok"] === true)).toBe(true);
     expect(await tachesSimultanees(lot, "alice")).toBe(7);
-    for (const l of lances) T.annulerEnFond(1, String(l["task_id"]));
+    for (const l of lances) annulerEnFond(1, String(l["task_id"]));
     await jusqua(() => jobs.fins.length === 3);
   });
 
@@ -589,9 +594,9 @@ describe("task(background=true)", () => {
     expect(
       JSON.parse(await appeler("task", { subagent_type: "explore", prompt: "z", background: true })),
     ).toMatchObject({ error: "background_limit" });
-    T.annulerEnFond(1, String(un["task_id"]));
-    T.annulerEnFond(1, String(deux["task_id"]));
+    annulerEnFond(1, String(un["task_id"]));
+    annulerEnFond(1, String(deux["task_id"]));
     await jusqua(() => jobs.fins.length === 2);
-    expect(T.enfantsEnFondActifs("alice")).toBe(0);
+    expect(enfantsEnFondActifs("alice")).toBe(0);
   });
 });

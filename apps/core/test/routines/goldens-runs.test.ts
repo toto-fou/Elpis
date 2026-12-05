@@ -10,7 +10,19 @@ import type { Base } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import * as R from "../../src/routines/magasin";
+import {
+  admitAndInsertRun,
+  countRunningForRoutine,
+  createRoutine,
+  heartbeatRun,
+  insertSkippedRun,
+  markRunCancelled,
+  markRunError,
+  markRunOk,
+  markRunSkipped,
+  purgeRoutineRuns,
+  reconcileOrphans,
+} from "../../src/routines/magasin";
 
 const RACINE = new URL("../../../../tests/goldens/", import.meta.url);
 const T0 = 1_700_000_000;
@@ -50,12 +62,11 @@ async function terminer(base: Base, c: Dict): Promise<boolean> {
     files: (c["fichiers"] as unknown[] | undefined) ?? null,
   };
   if (c["statut"] === "ok")
-    return R.markRunOk(base, run, { ...bilan, toolLimitReached: c["plafond_outils"] === true });
-  if (c["statut"] === "error")
-    return R.markRunError(base, run, { ...bilan, error: String(c["erreur"] ?? "") });
+    return markRunOk(base, run, { ...bilan, toolLimitReached: c["plafond_outils"] === true });
+  if (c["statut"] === "error") return markRunError(base, run, { ...bilan, error: String(c["erreur"] ?? "") });
   if (c["statut"] === "skipped")
-    return R.markRunSkipped(base, run, { reason: String(c["raison"] ?? ""), durationMs: duree });
-  return R.markRunCancelled(base, run, duree);
+    return markRunSkipped(base, run, { reason: String(c["raison"] ?? ""), durationMs: duree });
+  return markRunCancelled(base, run, duree);
 }
 
 async function rejouer(base: Base, entrees: Dict): Promise<Dict[]> {
@@ -66,7 +77,7 @@ async function rejouer(base: Base, entrees: Dict): Promise<Dict[]> {
     const cle = String(r["cle"]);
     ids.set(
       cle,
-      await R.createRoutine(base, Number(r["compte"]), {
+      await createRoutine(base, Number(r["compte"]), {
         name: cle,
         cron_expr: "* * * * *",
         model: null,
@@ -87,23 +98,23 @@ async function rejouer(base: Base, entrees: Dict): Promise<Dict[]> {
     const compte = (): number => comptes.get(String(c["routine"])) ?? 0;
     let rendu: unknown;
     if (nom === "admettre")
-      rendu = await R.admitAndInsertRun(base, routine(), compte(), {
+      rendu = await admitAndInsertRun(base, routine(), compte(), {
         trigger: String(c["declencheur"]),
         cap: Number(c["plafond"]),
         workerBootId: String(c["boot"]),
         overlapFreshAfterS: c["chevauchement_s"] === undefined ? null : Number(c["chevauchement_s"]),
       });
     else if (nom === "ignorer")
-      rendu = await R.insertSkippedRun(base, routine(), compte(), {
+      rendu = await insertSkippedRun(base, routine(), compte(), {
         trigger: String(c["declencheur"]),
         reason: String(c["raison"]),
       });
-    else if (nom === "battement") rendu = await R.heartbeatRun(base, Number(c["run"]));
+    else if (nom === "battement") rendu = await heartbeatRun(base, Number(c["run"]));
     else if (nom === "terminer") rendu = await terminer(base, c);
-    else if (nom === "reconcilier") rendu = await R.reconcileOrphans(base, Number(c["perime_s"]));
-    else if (nom === "purger") rendu = await R.purgeRoutineRuns(base, Number(c["jours"]));
+    else if (nom === "reconcilier") rendu = await reconcileOrphans(base, Number(c["perime_s"]));
+    else if (nom === "purger") rendu = await purgeRoutineRuns(base, Number(c["jours"]));
     else if (nom === "compter")
-      rendu = await R.countRunningForRoutine(
+      rendu = await countRunningForRoutine(
         base,
         routine(),
         c["frais_s"] === undefined ? null : Number(c["frais_s"]),

@@ -11,8 +11,8 @@ import type { Dict } from "@elpis/common";
 import { invalidateConfigCache, reloadDesktopConfigFromDisk, surchargerConfig } from "@elpis/config";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { FauxLan } from "../../core/test/faux-lan";
-import type { ReponseScriptee } from "../../core/test/faux-lan";
+import { FauxLan } from "@elpis/core/test";
+import type { ReponseScriptee } from "@elpis/core/test";
 import { brancherBureau } from "../src/mcp/desktop";
 import type { ClientRappel } from "../src/rappel";
 import { journalMuet } from "./aides";

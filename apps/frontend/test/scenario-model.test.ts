@@ -3,7 +3,41 @@
 import { strict as assert } from "node:assert";
 import { it } from "vitest";
 
-import * as M from "../src/models/scenario-model";
+import {
+  a11yAudit,
+  a11yAuditCsv,
+  anchorFromElement,
+  boxOnScreen,
+  clampTimeout,
+  deepestAt,
+  diffElements,
+  elementAncestors,
+  elementChildren,
+  elementDescendants,
+  elementLayers,
+  elementParent,
+  elementPath,
+  elementRoots,
+  elementTreeRows,
+  filterByLayers,
+  frameEffect,
+  hamming,
+  inferDefaultExpect,
+  isAmbiguous,
+  isWindowRole,
+  layerOrdinal,
+  nearestLabel,
+  pickActionArgs,
+  realName,
+  resolvePath,
+  resultOk,
+  scenarioStepFromAct,
+  scenarioStepFromDirect,
+  summarizeExpect,
+  summarizeStep,
+  volatileId,
+  windowAnchor,
+} from "../src/models/scenario-model";
 import type { ElementUi } from "../src/models/scenario-model";
 
 const ELS: ElementUi[] = [
@@ -27,7 +61,7 @@ const ELS: ElementUi[] = [
 ];
 
 it("act step resolves anchor from element_id", () => {
-  const s = M.scenarioStepFromAct({ args: { op: "click", element_id: "el_4" }, elements: ELS });
+  const s = scenarioStepFromAct({ args: { op: "click", element_id: "el_4" }, elements: ELS });
   assert.strictEqual(s.op, "click");
   assert.strictEqual(s.anchor.label, "Enregistrer");
   assert.strictEqual(s.anchor.role, "button");
@@ -36,72 +70,72 @@ it("act step resolves anchor from element_id", () => {
 });
 
 it("act step falls back to raw id when not in frame", () => {
-  const s = M.scenarioStepFromAct({ args: { op: "click", element_id: "el_999" }, elements: ELS });
+  const s = scenarioStepFromAct({ args: { op: "click", element_id: "el_999" }, elements: ELS });
   assert.deepStrictEqual(s.anchor, { id: "el_999", lost: true }); // 14/09 : cible perdue → ligne commentée, jamais un id brut
 });
 
 it("act step uses query anchor", () => {
-  const s = M.scenarioStepFromAct({ args: { op: "click", query: "Save" }, elements: ELS });
+  const s = scenarioStepFromAct({ args: { op: "click", query: "Save" }, elements: ELS });
   assert.deepStrictEqual(s.anchor, { query: "Save" });
 });
 
 it("act step uses raw coords anchor", () => {
-  const s = M.scenarioStepFromAct({ args: { op: "click", x: 600, y: 400 }, elements: [] });
+  const s = scenarioStepFromAct({ args: { op: "click", x: 600, y: 400 }, elements: [] });
   assert.deepStrictEqual(s.anchor, { x: 600, y: 400 });
 });
 
 it("type op keeps text arg", () => {
-  const s = M.scenarioStepFromAct({ args: { op: "type", text: "hello" }, elements: [] });
+  const s = scenarioStepFromAct({ args: { op: "type", text: "hello" }, elements: [] });
   assert.strictEqual(s.op, "type");
   assert.strictEqual(s.args.text, "hello");
 });
 
 it("drag op keeps end point", () => {
-  const s = M.scenarioStepFromAct({ args: { op: "drag", x: 1, y: 2, x2: 300, y2: 400 }, elements: [] });
+  const s = scenarioStepFromAct({ args: { op: "drag", x: 1, y: 2, x2: 300, y2: 400 }, elements: [] });
   assert.strictEqual(s.args.x2, 300);
   assert.strictEqual(s.args.y2, 400);
 });
 
 it("C3: inferDefaultExpect launch → window_ready, sinon null", () => {
-  assert.deepStrictEqual(M.inferDefaultExpect("launch"), { kind: "window_ready", query: "" });
-  assert.strictEqual(M.inferDefaultExpect("click"), null);
-  assert.strictEqual(M.inferDefaultExpect("type"), null);
+  assert.deepStrictEqual(inferDefaultExpect("launch"), { kind: "window_ready", query: "" });
+  assert.strictEqual(inferDefaultExpect("click"), null);
+  assert.strictEqual(inferDefaultExpect("type"), null);
 });
 
 it("C3: un pas launch naît avec expect window_ready", () => {
-  const s = M.scenarioStepFromAct({ args: { op: "launch", app: "calc" }, elements: [] });
+  const s = scenarioStepFromAct({ args: { op: "launch", app: "calc" }, elements: [] });
   assert.strictEqual(s.op, "launch");
   assert.ok(s.expect && s.expect.kind === "window_ready");
   // un clic ordinaire NE porte PAS d'expect explicite (défaut stable implicite).
-  const c = M.scenarioStepFromAct({ args: { op: "click", x: 1, y: 2 }, elements: [] });
+  const c = scenarioStepFromAct({ args: { op: "click", x: 1, y: 2 }, elements: [] });
   assert.strictEqual(c.expect, undefined);
 });
 
 it("default button/clicks omitted, non-default kept", () => {
-  const a = M.pickActionArgs({ button: "left", clicks: 1 });
+  const a = pickActionArgs({ button: "left", clicks: 1 });
   assert.deepStrictEqual(a, {});
-  const b = M.pickActionArgs({ button: "right", clicks: 2, modifiers: "ctrl" });
+  const b = pickActionArgs({ button: "right", clicks: 2, modifiers: "ctrl" });
   assert.deepStrictEqual(b, { button: "right", clicks: 2, modifiers: "ctrl" });
 });
 
 it("direct-act step anchors on clicked element", () => {
-  const s = M.scenarioStepFromDirect({ op: "click", element: ELS[0], result: { ok: true } });
+  const s = scenarioStepFromDirect({ op: "click", element: ELS[0], result: { ok: true } });
   assert.strictEqual(s.anchor.label, "Enregistrer");
   assert.strictEqual(s.op, "click");
 });
 
 it("resultOk parses success / failure", () => {
-  assert.strictEqual(M.resultOk('{"ok":true,"op":"click"}'), true);
-  assert.strictEqual(M.resultOk('{"ok":false}'), false);
-  assert.strictEqual(M.resultOk('{"error":"boom"}'), false);
-  assert.strictEqual(M.resultOk({ ok: false }), false);
-  assert.strictEqual(M.resultOk({ ok: true }), true);
-  assert.strictEqual(M.resultOk(null), false);
+  assert.strictEqual(resultOk('{"ok":true,"op":"click"}'), true);
+  assert.strictEqual(resultOk('{"ok":false}'), false);
+  assert.strictEqual(resultOk('{"error":"boom"}'), false);
+  assert.strictEqual(resultOk({ ok: false }), false);
+  assert.strictEqual(resultOk({ ok: true }), true);
+  assert.strictEqual(resultOk(null), false);
 });
 
 it("summarizeStep is readable", () => {
-  assert.ok(M.summarizeStep({ op: "click", anchor: { label: "Enregistrer" } }).includes("Enregistrer"));
-  assert.ok(M.summarizeStep({ op: "type", args: { text: "hi" } }).includes("hi"));
+  assert.ok(summarizeStep({ op: "click", anchor: { label: "Enregistrer" } }).includes("Enregistrer"));
+  assert.ok(summarizeStep({ op: "type", args: { text: "hi" } }).includes("hi"));
 });
 
 // ── Effet visible d'une action (V1) ─────────────────────────────────────────
@@ -109,25 +143,25 @@ const A = "0000000000000000",
   B = "ffffffffffffffff";
 
 it("hamming basics", () => {
-  assert.strictEqual(M.hamming(A, A), 0);
-  assert.strictEqual(M.hamming(A, B), 64);
-  assert.strictEqual(M.hamming("0000000000000000", "0000000000000001"), 1);
-  assert.strictEqual(M.hamming("", A), 64); // sig absente → "différent"
+  assert.strictEqual(hamming(A, A), 0);
+  assert.strictEqual(hamming(A, B), 64);
+  assert.strictEqual(hamming("0000000000000000", "0000000000000001"), 1);
+  assert.strictEqual(hamming("", A), 64); // sig absente → "différent"
 });
 
 it("frameEffect changed/none/unknown", () => {
-  assert.strictEqual(M.frameEffect(A, A), "none");
-  assert.strictEqual(M.frameEffect(A, B), "changed");
-  assert.strictEqual(M.frameEffect(A, ""), "unknown");
-  assert.strictEqual(M.frameEffect(A, "0000000000000003", 6), "none"); // 2 bits ≤ 6
+  assert.strictEqual(frameEffect(A, A), "none");
+  assert.strictEqual(frameEffect(A, B), "changed");
+  assert.strictEqual(frameEffect(A, ""), "unknown");
+  assert.strictEqual(frameEffect(A, "0000000000000003", 6), "none"); // 2 bits ≤ 6
 });
 
 it("clampTimeout borne 1,5 s → 5 min", () => {
-  assert.strictEqual(M.clampTimeout(10), 1500);
-  assert.strictEqual(M.clampTimeout(60000), 60000);
-  assert.strictEqual(M.clampTimeout(9e8), 300000);
-  assert.strictEqual(M.clampTimeout(NaN), 30000);
-  assert.strictEqual(M.clampTimeout("x"), 30000);
+  assert.strictEqual(clampTimeout(10), 1500);
+  assert.strictEqual(clampTimeout(60000), 60000);
+  assert.strictEqual(clampTimeout(9e8), 300000);
+  assert.strictEqual(clampTimeout(NaN), 30000);
+  assert.strictEqual(clampTimeout("x"), 30000);
 });
 
 it("diffElements : nouveaux/disparus par label+rôle, triés par surface", () => {
@@ -140,7 +174,7 @@ it("diffElements : nouveaux/disparus par label+rôle, triés par surface", () =>
     { id: "s", label: "Enregistrer", role: "button", box: [20, 20, 40, 30] }, // aire 200
     { id: "w", label: "Sans titre — Éditeur", role: "window", box: [0, 0, 300, 200] }, // aire 60000
   ];
-  const d = M.diffElements(before, after);
+  const d = diffElements(before, after);
   assert.strictEqual(d.added.length, 2);
   assert.strictEqual(d.added[0]!.label, "Sans titre — Éditeur"); // le plus saillant d'abord
   assert.strictEqual(d.added[1]!.label, "Enregistrer");
@@ -150,53 +184,53 @@ it("diffElements : nouveaux/disparus par label+rôle, triés par surface", () =>
 
 it("diffElements : rien de neuf si identique", () => {
   const els = [{ id: "a", label: "X", role: "button", box: [0, 0, 5, 5] }];
-  const d = M.diffElements(els, els.slice());
+  const d = diffElements(els, els.slice());
   assert.strictEqual(d.added.length, 0);
   assert.strictEqual(d.removed.length, 0);
 });
 
 it("summarizeExpect : libellés + format de durée", () => {
   assert.strictEqual(
-    M.summarizeExpect({ kind: "element", query: "Dialogue" }, 60000),
+    summarizeExpect({ kind: "element", query: "Dialogue" }, 60000),
     "attend « Dialogue » · 1 min",
   );
-  assert.strictEqual(M.summarizeExpect({ kind: "stable" }, 30000), "écran stable · 30 s");
-  assert.strictEqual(M.summarizeExpect({ kind: "none" }, 30000), "aucune vérification");
-  assert.strictEqual(M.summarizeExpect({ kind: "text", query: "Prêt" }, 90000), "texte « Prêt » · 1.5 min");
+  assert.strictEqual(summarizeExpect({ kind: "stable" }, 30000), "écran stable · 30 s");
+  assert.strictEqual(summarizeExpect({ kind: "none" }, 30000), "aucune vérification");
+  assert.strictEqual(summarizeExpect({ kind: "text", query: "Prêt" }, 90000), "texte « Prêt » · 1.5 min");
   assert.strictEqual(
-    M.summarizeExpect({ kind: "element_gone", query: "Splash" }, 300000),
+    summarizeExpect({ kind: "element_gone", query: "Splash" }, 300000),
     "« Splash » disparaît · 5 min",
   );
 });
 
 it("summarizeExpect appear + isWindowRole", () => {
-  assert.strictEqual(M.summarizeExpect({ kind: "appear" }, 60000), "nouvelle fenêtre/élément · 1 min");
-  assert.ok(M.isWindowRole("Window"));
-  assert.ok(M.isWindowRole("dialog"));
-  assert.ok(!M.isWindowRole("button"));
+  assert.strictEqual(summarizeExpect({ kind: "appear" }, 60000), "nouvelle fenêtre/élément · 1 min");
+  assert.ok(isWindowRole("Window"));
+  assert.ok(isWindowRole("dialog"));
+  assert.ok(!isWindowRole("button"));
 });
 
 it("summarizeExpect value/state/count", () => {
   assert.strictEqual(
-    M.summarizeExpect({ kind: "value", query: "Total", expected: "42" }, 30000),
+    summarizeExpect({ kind: "value", query: "Total", expected: "42" }, 30000),
     "champ « Total » = « 42 » · 30 s",
   );
   assert.strictEqual(
-    M.summarizeExpect({ kind: "value", query: "Total", expected: "4.", match: true }, 30000),
+    summarizeExpect({ kind: "value", query: "Total", expected: "4.", match: true }, 30000),
     "champ « Total » = « 4. » (regex) · 30 s",
   );
   assert.strictEqual(
-    M.summarizeExpect({ kind: "state", query: "Wifi", state: "checked" }, 30000),
+    summarizeExpect({ kind: "state", query: "Wifi", state: "checked" }, 30000),
     "« Wifi » est checked · 30 s",
   );
   assert.strictEqual(
-    M.summarizeExpect({ kind: "count", query: "Ligne", op: ">=", count: 3 }, 30000),
+    summarizeExpect({ kind: "count", query: "Ligne", op: ">=", count: 3 }, 30000),
     "compte « Ligne » >= 3 · 30 s",
   );
 });
 
 it("anchor inclut auto_id ; window_ready + launch (virage UIA)", () => {
-  const s = M.scenarioStepFromDirect({
+  const s = scenarioStepFromDirect({
     op: "click",
     element: {
       id: "el_1",
@@ -209,15 +243,15 @@ it("anchor inclut auto_id ; window_ready + launch (virage UIA)", () => {
   });
   assert.strictEqual(s.anchor.auto_id, "okBtn"); // ancre stable propagée
   assert.strictEqual(
-    M.summarizeExpect({ kind: "window_ready", query: "Bloc-notes" }, 60000),
+    summarizeExpect({ kind: "window_ready", query: "Bloc-notes" }, 60000),
     "fenêtre prête « Bloc-notes » · 1 min",
   );
   assert.strictEqual(
-    M.summarizeStep({ op: "launch", args: { app: "notepad.exe" }, anchor: {} }),
+    summarizeStep({ op: "launch", args: { app: "notepad.exe" }, anchor: {} }),
     "lancer notepad.exe",
   );
   // l'arg ``app`` survit à pickActionArgs (pas « launch » rejouable)
-  assert.strictEqual(M.pickActionArgs({ app: "notepad.exe", ignore: 1 }).app, "notepad.exe");
+  assert.strictEqual(pickActionArgs({ app: "notepad.exe", ignore: 1 }).app, "notepad.exe");
 });
 
 it("elementTreeRows : hiérarchie repliable + recherche", () => {
@@ -228,13 +262,13 @@ it("elementTreeRows : hiérarchie repliable + recherche", () => {
     { id: "el_4", label: "Quitter", role: "button", depth: 2 },
     { id: "el_5", label: "Zone", role: "pane", depth: 1 },
   ];
-  let rows = M.elementTreeRows(els, {}, "");
+  let rows = elementTreeRows(els, {}, "");
   assert.strictEqual(rows.length, 5);
   assert.strictEqual(rows[0]!.hasChildren, true); // Fenêtre a des enfants
   assert.strictEqual(rows[2]!.hasChildren, false); // Enregistrer = feuille
   assert.strictEqual(rows[2]!.depth, 2);
   // replier la Barre (el_2) → masque ses enfants el_3/el_4
-  rows = M.elementTreeRows(els, { el_2: true }, "");
+  rows = elementTreeRows(els, { el_2: true }, "");
   assert.deepStrictEqual(
     rows.map((r) => r.el.id),
     ["el_1", "el_2", "el_5"],
@@ -242,16 +276,16 @@ it("elementTreeRows : hiérarchie repliable + recherche", () => {
   assert.strictEqual(rows[1]!.collapsed, true);
   // replier la racine → tout le sous-arbre masqué
   assert.deepStrictEqual(
-    M.elementTreeRows(els, { el_1: true }, "").map((r) => r.el.id),
+    elementTreeRows(els, { el_1: true }, "").map((r) => r.el.id),
     ["el_1"],
   );
   // recherche → plat (nom/rôle/auto_id)
   assert.deepStrictEqual(
-    M.elementTreeRows(els, {}, "save").map((r) => r.el.id),
+    elementTreeRows(els, {}, "save").map((r) => r.el.id),
     ["el_3"],
   );
   assert.deepStrictEqual(
-    M.elementTreeRows(els, {}, "button").map((r) => r.el.id),
+    elementTreeRows(els, {}, "button").map((r) => r.el.id),
     ["el_3", "el_4"],
   );
 });
@@ -259,14 +293,14 @@ it("elementTreeRows : hiérarchie repliable + recherche", () => {
 it("boxOnScreen : ne garde que ce qui chevauche le cadre [0,0,W,H]", () => {
   const W = 640,
     H = 360;
-  assert.strictEqual(M.boxOnScreen([10, 10, 50, 40], W, H), true); // dans le cadre
-  assert.strictEqual(M.boxOnScreen([-30, 10, -5, 40], W, H), false); // entièrement à gauche
-  assert.strictEqual(M.boxOnScreen([700, 10, 760, 40], W, H), false); // 2e écran (x1 >= W)
-  assert.strictEqual(M.boxOnScreen([10, 400, 50, 440], W, H), false); // sous le cadre (y1 >= H)
-  assert.strictEqual(M.boxOnScreen([600, 10, 700, 40], W, H), true); // à cheval → gardé
-  assert.strictEqual(M.boxOnScreen([10, 10, 50, 40], 0, 0), true); // dims inconnues → fail-open
-  assert.strictEqual(M.boxOnScreen([1, 2, 3], W, H), false); // box malformée
-  assert.strictEqual(M.boxOnScreen(null, W, H), false);
+  assert.strictEqual(boxOnScreen([10, 10, 50, 40], W, H), true); // dans le cadre
+  assert.strictEqual(boxOnScreen([-30, 10, -5, 40], W, H), false); // entièrement à gauche
+  assert.strictEqual(boxOnScreen([700, 10, 760, 40], W, H), false); // 2e écran (x1 >= W)
+  assert.strictEqual(boxOnScreen([10, 400, 50, 440], W, H), false); // sous le cadre (y1 >= H)
+  assert.strictEqual(boxOnScreen([600, 10, 700, 40], W, H), true); // à cheval → gardé
+  assert.strictEqual(boxOnScreen([10, 10, 50, 40], 0, 0), true); // dims inconnues → fail-open
+  assert.strictEqual(boxOnScreen([1, 2, 3], W, H), false); // box malformée
+  assert.strictEqual(boxOnScreen(null, W, H), false);
 });
 
 it("elementLayers : une fenêtre = un plan, dans l'ordre Z ; la vision est rattachée par contenance", () => {
@@ -295,7 +329,7 @@ it("elementLayers : une fenêtre = un plan, dans l'ordre Z ; la vision est ratta
       center: [970, 115],
     },
   ];
-  const r = M.elementLayers(els);
+  const r = elementLayers(els);
   assert.deepStrictEqual(
     r.layers.map((l) => [l.index, l.label, l.count]),
     [
@@ -305,22 +339,22 @@ it("elementLayers : une fenêtre = un plan, dans l'ordre Z ; la vision est ratta
   );
   assert.strictEqual(r.layerOf.v1, 2, "box de vision DANS l'explorateur → 2e plan");
   assert.strictEqual(r.layerOf.v2, 1, "box de vision hors de toute fenêtre → plan 1");
-  assert.strictEqual(M.layerOrdinal(1), "1er plan");
-  assert.strictEqual(M.layerOrdinal(3), "3e plan");
+  assert.strictEqual(layerOrdinal(1), "1er plan");
+  assert.strictEqual(layerOrdinal(3), "3e plan");
   // filtre : 2e plan seul
   assert.deepStrictEqual(
-    M.filterByLayers(els, { 2: true }, 0, r.layerOf).map((e) => e.id),
+    filterByLayers(els, { 2: true }, 0, r.layerOf).map((e) => e.id),
     ["w2", "c1", "v1"],
   );
   // profondeur ≤ 1 (racines + enfants directs), tous plans ; la vision passe toujours
   assert.deepStrictEqual(
-    M.filterByLayers(els, null, 2, r.layerOf).map((e) => e.id),
+    filterByLayers(els, null, 2, r.layerOf).map((e) => e.id),
     ["w1", "b1", "w2", "c1", "v1", "v2"],
   );
   // rien de coché = tout
-  assert.strictEqual(M.filterByLayers(els, {}, 0, r.layerOf).length, 7);
+  assert.strictEqual(filterByLayers(els, {}, 0, r.layerOf).length, 7);
   // que de la vision, aucune racine → un plan « sans fenêtre »
-  const r2 = M.elementLayers([{ id: "v", depth: 0, source: "vision", box: [0, 0, 1, 1] }]);
+  const r2 = elementLayers([{ id: "v", depth: 0, source: "vision", box: [0, 0, 1, 1] }]);
   assert.deepStrictEqual(
     r2.layers.map((l) => [l.index, l.label, l.count]),
     [[1, "sans fenêtre", 1]],
@@ -420,98 +454,98 @@ const TREE: ElementUi[] = [
 const byId = (id: string): ElementUi => TREE.find((e) => e.id === id) as ElementUi;
 
 it("realName : le libellé recopié du rôle n'est pas un nom", () => {
-  assert.strictEqual(M.realName(byId("w")), "winapptest");
-  assert.strictEqual(M.realName(byId("g1")), "", "marqué unnamed");
-  assert.strictEqual(M.realName(byId("e")), "", "libellé == rôle, sans marqueur (vieil agent)");
-  assert.strictEqual(M.realName(byId("v")), "Lu par la vision");
-  assert.strictEqual(M.realName({ label: "element" }), "");
+  assert.strictEqual(realName(byId("w")), "winapptest");
+  assert.strictEqual(realName(byId("g1")), "", "marqué unnamed");
+  assert.strictEqual(realName(byId("e")), "", "libellé == rôle, sans marqueur (vieil agent)");
+  assert.strictEqual(realName(byId("v")), "Lu par la vision");
+  assert.strictEqual(realName({ label: "element" }), "");
 });
 
 it("parents / enfants / racines, robustes aux trous de profondeur ; la vision est hors arbre", () => {
-  assert.strictEqual(M.elementParent(TREE, byId("b"))!.id, "g2");
-  assert.strictEqual(M.elementParent(TREE, byId("ok2"))!.id, "g3", "depth 3 sous un depth 1 : parent = g3");
-  assert.strictEqual(M.elementParent(TREE, byId("w")), null);
-  assert.strictEqual(M.elementParent(TREE, byId("v")), null);
+  assert.strictEqual(elementParent(TREE, byId("b"))!.id, "g2");
+  assert.strictEqual(elementParent(TREE, byId("ok2"))!.id, "g3", "depth 3 sous un depth 1 : parent = g3");
+  assert.strictEqual(elementParent(TREE, byId("w")), null);
+  assert.strictEqual(elementParent(TREE, byId("v")), null);
   assert.deepStrictEqual(
-    M.elementAncestors(TREE, byId("b")).map((e) => e.id),
+    elementAncestors(TREE, byId("b")).map((e) => e.id),
     ["w", "g1", "g2"],
   );
   assert.deepStrictEqual(
-    M.elementChildren(TREE, byId("w")).map((e) => e.id),
+    elementChildren(TREE, byId("w")).map((e) => e.id),
     ["g1", "g3"],
   );
   assert.deepStrictEqual(
-    M.elementChildren(TREE, byId("g3")).map((e) => e.id),
+    elementChildren(TREE, byId("g3")).map((e) => e.id),
     ["ok2"],
   );
   assert.deepStrictEqual(
-    M.elementChildren(TREE, byId("g1")).map((e) => e.id),
+    elementChildren(TREE, byId("g1")).map((e) => e.id),
     ["g2", "ok1"],
   );
   assert.deepStrictEqual(
-    M.elementRoots(TREE).map((e) => e.id),
+    elementRoots(TREE).map((e) => e.id),
     ["w", "p"],
   );
 });
 
 it("elementPath : ancre nommée la plus proche + rôle[rang] ; nom ambigu → chemin ; aller-retour resolvePath", () => {
-  assert.strictEqual(M.elementPath(TREE, byId("w")), "window:winapptest");
-  assert.strictEqual(M.elementPath(TREE, byId("p")), "#panel2");
-  assert.strictEqual(M.elementPath(TREE, byId("b")), "window:winapptest/group[1]/group[1]/button[1]");
-  assert.strictEqual(M.elementPath(TREE, byId("e")), "#panel2/edit[1]");
+  assert.strictEqual(elementPath(TREE, byId("w")), "window:winapptest");
+  assert.strictEqual(elementPath(TREE, byId("p")), "#panel2");
+  assert.strictEqual(elementPath(TREE, byId("b")), "window:winapptest/group[1]/group[1]/button[1]");
+  assert.strictEqual(elementPath(TREE, byId("e")), "#panel2/edit[1]");
   assert.strictEqual(
-    M.elementPath(TREE, byId("ok1")),
+    elementPath(TREE, byId("ok1")),
     "window:winapptest/group[1]/button[1]",
     "deux « OK » → chemin",
   );
-  assert.strictEqual(M.elementPath(TREE, byId("ok2")), "window:winapptest/group[2]/button[1]");
-  assert.strictEqual(M.elementPath(TREE, byId("v")), "", "vision : pas de chemin");
+  assert.strictEqual(elementPath(TREE, byId("ok2")), "window:winapptest/group[2]/button[1]");
+  assert.strictEqual(elementPath(TREE, byId("v")), "", "vision : pas de chemin");
   for (const e of TREE) {
-    const p = M.elementPath(TREE, e);
-    if (p) assert.strictEqual(M.resolvePath(TREE, p), e, p);
+    const p = elementPath(TREE, e);
+    if (p) assert.strictEqual(resolvePath(TREE, p), e, p);
   }
-  assert.strictEqual(M.resolvePath(TREE, "winapptest/group[2]")!.id, "g3", "nom seul, tout rôle");
-  assert.strictEqual(M.resolvePath(TREE, "pane[1]")!.id, "p", "rang parmi les racines");
-  assert.strictEqual(M.resolvePath(TREE, "window:winapptest/group[5]"), null);
-  assert.ok(M.isAmbiguous(TREE, byId("ok1")) && !M.isAmbiguous(TREE, byId("w")));
+  assert.strictEqual(resolvePath(TREE, "winapptest/group[2]")!.id, "g3", "nom seul, tout rôle");
+  assert.strictEqual(resolvePath(TREE, "pane[1]")!.id, "p", "rang parmi les racines");
+  assert.strictEqual(resolvePath(TREE, "window:winapptest/group[5]"), null);
+  assert.ok(isAmbiguous(TREE, byId("ok1")) && !isAmbiguous(TREE, byId("w")));
 });
 
 it("anchorFromElement : jamais de libellé fabriqué, chemin et ambiguïté joints", () => {
-  const a = M.anchorFromElement(byId("b"), TREE);
+  const a = anchorFromElement(byId("b"), TREE);
   assert.strictEqual(a.label, undefined, 'pas de name="button"');
   assert.strictEqual(a.path, "window:winapptest/group[1]/group[1]/button[1]");
   assert.strictEqual(a.role, "button");
-  const o = M.anchorFromElement(byId("ok1"), TREE);
+  const o = anchorFromElement(byId("ok1"), TREE);
   assert.strictEqual(o.label, "OK");
   assert.strictEqual(o.ambiguous, true);
-  const w = M.anchorFromElement(byId("w"), TREE);
+  const w = anchorFromElement(byId("w"), TREE);
   assert.strictEqual(w.label, "winapptest");
   assert.strictEqual(w.ambiguous, undefined);
-  const s = M.scenarioStepFromDirect({ op: "click", element: byId("b"), elements: TREE });
+  const s = scenarioStepFromDirect({ op: "click", element: byId("b"), elements: TREE });
   assert.strictEqual(s.anchor.path, "window:winapptest/group[1]/group[1]/button[1]");
 });
 
 it("deepestAt : la plus petite box qui contient le point, la plus profonde à surface égale", () => {
-  assert.strictEqual(M.deepestAt(TREE, [40, 40])!.id, "b");
-  assert.strictEqual(M.deepestAt(TREE, [150, 80])!.id, "g2");
-  assert.strictEqual(M.deepestAt(TREE, [30, 15])!.id, "e", "le plus petit, pas la première racine");
-  assert.strictEqual(M.deepestAt(TREE, [790, 590])!.id, "w");
-  assert.strictEqual(M.deepestAt(TREE, [900, 900]), null);
+  assert.strictEqual(deepestAt(TREE, [40, 40])!.id, "b");
+  assert.strictEqual(deepestAt(TREE, [150, 80])!.id, "g2");
+  assert.strictEqual(deepestAt(TREE, [30, 15])!.id, "e", "le plus petit, pas la première racine");
+  assert.strictEqual(deepestAt(TREE, [790, 590])!.id, "w");
+  assert.strictEqual(deepestAt(TREE, [900, 900]), null);
   const twins: ElementUi[] = [
     { id: "a", depth: 1, box: [0, 0, 10, 10] },
     { id: "b", depth: 2, box: [0, 0, 10, 10] },
   ];
-  assert.strictEqual(M.deepestAt(twins, [5, 5])!.id, "b");
+  assert.strictEqual(deepestAt(twins, [5, 5])!.id, "b");
 });
 
 it("resolvePath relâché : un conteneur Qt en plus/en moins ne casse pas le chemin", () => {
   const P = "window:winapptest/group[1]/custom[1]/toolbar[1]/button[1]";
-  assert.strictEqual(M.resolvePath(TREE, P, false), null, "strict : le chemin exact n'existe pas");
-  assert.strictEqual(M.resolvePath(TREE, P)!.id, "b", "relâché : 1er bouton descendant de la fenêtre");
-  assert.strictEqual(M.resolvePath(TREE, "window:winapptest/x[1]/button[3]")!.id, "ok2");
-  assert.strictEqual(M.resolvePath(TREE, "window:winapptest/x[1]/slider[1]"), null);
+  assert.strictEqual(resolvePath(TREE, P, false), null, "strict : le chemin exact n'existe pas");
+  assert.strictEqual(resolvePath(TREE, P)!.id, "b", "relâché : 1er bouton descendant de la fenêtre");
+  assert.strictEqual(resolvePath(TREE, "window:winapptest/x[1]/button[3]")!.id, "ok2");
+  assert.strictEqual(resolvePath(TREE, "window:winapptest/x[1]/slider[1]"), null);
   assert.deepStrictEqual(
-    M.elementDescendants(TREE, byId("g1")).map((e) => e.id),
+    elementDescendants(TREE, byId("g1")).map((e) => e.id),
     ["g2", "b", "ok1"],
   );
 });
@@ -548,11 +582,8 @@ it("resolvePath : ancre #a.b absente → suffixe (dock Qt flottant)", () => {
     { id: "k1", role: "checkbox", label: "Effacer", depth: 2, box: [0, 0, 9, 9], source: "a11y" },
     { id: "k2", role: "checkbox", label: "Exécuter", depth: 2, box: [0, 0, 9, 9], source: "a11y" },
   ];
-  assert.strictEqual(M.resolvePath(els, "#QgisApp.PythonConsole/group[1]/toolbar[1]/checkbox[2]")!.id, "k2");
-  assert.strictEqual(
-    M.resolvePath(els, "#QgisApp.PythonConsole/group[1]/toolbar[1]/checkbox[2]", false),
-    null,
-  );
+  assert.strictEqual(resolvePath(els, "#QgisApp.PythonConsole/group[1]/toolbar[1]/checkbox[2]")!.id, "k2");
+  assert.strictEqual(resolvePath(els, "#QgisApp.PythonConsole/group[1]/toolbar[1]/checkbox[2]", false), null);
   // sens inverse : enregistré flottant (#PythonConsole), exécuté ancré (#QgisApp.PythonConsole)
   const docked = [
     {
@@ -576,7 +607,7 @@ it("resolvePath : ancre #a.b absente → suffixe (dock Qt flottant)", () => {
     { id: "k1", role: "checkbox", label: "Effacer", depth: 2, box: [0, 0, 9, 9], source: "a11y" },
     { id: "k2", role: "checkbox", label: "Exécuter", depth: 2, box: [0, 0, 9, 9], source: "a11y" },
   ];
-  assert.strictEqual(M.resolvePath(docked, "#PythonConsole/toolbar[1]/checkbox[2]")!.id, "k2");
+  assert.strictEqual(resolvePath(docked, "#PythonConsole/toolbar[1]/checkbox[2]")!.id, "k2");
 });
 
 it("un clic sur une case s'enregistre comme check / uncheck (état visé)", () => {
@@ -590,9 +621,9 @@ it("un clic sur une case s'enregistre comme check / uncheck (état visé)", () =
     source: "a11y",
   };
   const on = Object.assign({}, off, { states: ["enabled", "checked"] });
-  assert.strictEqual(M.scenarioStepFromDirect({ op: "click", element: off }).op, "check");
-  assert.strictEqual(M.scenarioStepFromDirect({ op: "click", element: on }).op, "uncheck");
-  assert.strictEqual(M.scenarioStepFromDirect({ op: "double_click", element: on }).op, "double_click");
+  assert.strictEqual(scenarioStepFromDirect({ op: "click", element: off }).op, "check");
+  assert.strictEqual(scenarioStepFromDirect({ op: "click", element: on }).op, "uncheck");
+  assert.strictEqual(scenarioStepFromDirect({ op: "double_click", element: on }).op, "double_click");
   const btn = {
     id: "b",
     role: "button",
@@ -604,12 +635,12 @@ it("un clic sur une case s'enregistre comme check / uncheck (état visé)", () =
     source: "a11y",
   };
   assert.strictEqual(
-    M.scenarioStepFromDirect({ op: "click", element: btn }).op,
+    scenarioStepFromDirect({ op: "click", element: btn }).op,
     "check",
     "pattern toggle → case",
   );
   assert.strictEqual(
-    M.scenarioStepFromDirect({ op: "click", element: { role: "button", label: "OK", box: [0, 0, 9, 9] } }).op,
+    scenarioStepFromDirect({ op: "click", element: { role: "button", label: "OK", box: [0, 0, 9, 9] } }).op,
     "click",
   );
 });
@@ -623,13 +654,13 @@ it("un double-clic direct attend l'écran stable ensuite", () => {
     center: [4, 4],
     source: "a11y",
   };
-  assert.deepStrictEqual(M.scenarioStepFromDirect({ op: "double_click", element: li }).expect, {
+  assert.deepStrictEqual(scenarioStepFromDirect({ op: "double_click", element: li }).expect, {
     kind: "stable",
   });
-  assert.deepStrictEqual(M.scenarioStepFromDirect({ op: "click", element: li, args: { clicks: 2 } }).expect, {
+  assert.deepStrictEqual(scenarioStepFromDirect({ op: "click", element: li, args: { clicks: 2 } }).expect, {
     kind: "stable",
   });
-  assert.strictEqual(M.scenarioStepFromDirect({ op: "click", element: li }).expect, undefined);
+  assert.strictEqual(scenarioStepFromDirect({ op: "click", element: li }).expect, undefined);
 });
 
 it("pile d'identités : voisin nommé, fenêtre + position relative, audit a11y", () => {
@@ -685,20 +716,20 @@ it("pile d'identités : voisin nommé, fenêtre + position relative, audit a11y"
     },
   ];
   assert.deepStrictEqual(
-    M.nearestLabel(els, els[2]),
+    nearestLabel(els, els[2]),
     { label: "Nom :", side: "right" },
     "side = où est le CONTRÔLE par rapport au libellé (même sens que le runtime)",
   );
-  assert.deepStrictEqual(M.windowAnchor(els, els[2]), { window: "#SettingsWin", rel: [0.275, 0.087] });
-  assert.strictEqual(M.windowAnchor(els, els[0]), null, "la racine n'a pas de fenêtre au-dessus");
-  const a = M.anchorFromElement(els[2], els);
+  assert.deepStrictEqual(windowAnchor(els, els[2]), { window: "#SettingsWin", rel: [0.275, 0.087] });
+  assert.strictEqual(windowAnchor(els, els[0]), null, "la racine n'a pas de fenêtre au-dessus");
+  const a = anchorFromElement(els[2], els);
   assert.strictEqual(a.near, "Nom :");
   assert.strictEqual(a.side, "right");
   assert.strictEqual(a.window, "#SettingsWin");
-  const named = M.anchorFromElement(els[3], els);
+  const named = anchorFromElement(els[3], els);
   assert.strictEqual(named.near, undefined, "un contrôle nommé n'a pas besoin de voisin");
   assert.strictEqual(named.window, "#SettingsWin");
-  const audit = M.a11yAudit(els);
+  const audit = a11yAudit(els);
   assert.strictEqual(audit.interactive, 3);
   assert.deepStrictEqual(
     audit.rows.map((r) => [r.id, r.missing, r.near]),
@@ -709,14 +740,14 @@ it("pile d'identités : voisin nommé, fenêtre + position relative, audit a11y"
     "un libellé à 700 px n'est pas un voisin",
   );
   assert.strictEqual(audit.unnamed, 2);
-  const csv = M.a11yAuditCsv(audit).split("\n");
+  const csv = a11yAuditCsv(audit).split("\n");
   assert.strictEqual(csv.length, 3);
   assert.ok(csv[1]!.startsWith("edit;nom et auto_id;#SettingsWin/edit[1];Nom :;120;40"));
 });
 
 it("export CSV de l'audit a11y : formules neutralisées, champs à `;` ou retour cités, nombres intacts", () => {
   const ligne = (near: string, path: string) =>
-    M.a11yAuditCsv({
+    a11yAuditCsv({
       interactive: 1,
       unnamed: 1,
       rows: [
@@ -733,7 +764,7 @@ it("export CSV de l'audit a11y : formules neutralisées, champs à `;` ou retour
     }).split("\n")[1];
   assert.strictEqual(ligne("a;=1+1", "p,@SUM(A1)"), `'=cmd|' /C calc'!A0;nom;p,'@SUM(A1);"a;'=1+1";-5;2;3;4`);
   assert.strictEqual(
-    M.a11yAuditCsv({
+    a11yAuditCsv({
       interactive: 1,
       unnamed: 1,
       rows: [
@@ -754,8 +785,8 @@ it("export CSV de l'audit a11y : formules neutralisées, champs à `;` ou retour
 
 it("view_N (Chromium) : id volatil démoté au profit du nom+rôle", () => {
   // Edge/Chrome/Electron numérotent view_N dans l'ordre de l'arbre → volatil.
-  assert.ok(M.volatileId("view_3") && M.volatileId("view_1021"), "détection view_N");
-  assert.ok(!M.volatileId("okBtn") && !M.volatileId("viewport"));
+  assert.ok(volatileId("view_3") && volatileId("view_1021"), "détection view_N");
+  assert.ok(!volatileId("okBtn") && !volatileId("viewport"));
   const els: ElementUi[] = [
     {
       id: "w",
@@ -790,12 +821,12 @@ it("view_N (Chromium) : id volatil démoté au profit du nom+rôle", () => {
     },
   ];
   // nom réel présent → l'auto_id volatil est ÔTÉ de l'ancre (on garde le nom)
-  const a = M.anchorFromElement(els[1], els);
+  const a = anchorFromElement(els[1], els);
   assert.strictEqual(a.auto_id, undefined, "view_1021 retiré : le nom est stable");
   assert.strictEqual(a.label, "Barre d'adresse");
   assert.strictEqual(a.volatile_id, true, "marqué volatil");
   // un auto_id STABLE reste l'identité
-  const b = M.anchorFromElement(
+  const b = anchorFromElement(
     {
       id: "ok",
       role: "button",
@@ -810,22 +841,22 @@ it("view_N (Chromium) : id volatil démoté au profit du nom+rôle", () => {
   );
   assert.strictEqual(b.auto_id, "okBtn");
   // sans nom : un CHEMIN structurel remplace l'id volatil (plus sûr qu'un view_N)
-  const c = M.anchorFromElement(els[2], els);
+  const c = anchorFromElement(els[2], els);
   assert.strictEqual(c.auto_id, undefined, "view_9 retiré au profit du chemin");
   assert.ok(c.path && c.path.indexOf("view_9") < 0, "chemin sans id volatil : " + c.path);
   // audit : un contrôle sans nom avec seulement un view_N = pas d'identité stable
-  const audit = M.a11yAudit(els);
+  const audit = a11yAudit(els);
   const row = audit.rows.find((r) => r.id === "anon");
   assert.ok(row && row.missing === "nom et auto_id" && row.volatile === true, "signalé + volatile");
 });
 
 it("summarizeExpect : mode de comparaison (texte partiel)", () => {
-  assert.ok(M.summarizeExpect({ kind: "text", query: "Prêt", cmp: "exact" }, 30000).indexOf("(exact)") >= 0);
+  assert.ok(summarizeExpect({ kind: "text", query: "Prêt", cmp: "exact" }, 30000).indexOf("(exact)") >= 0);
   assert.ok(
-    M.summarizeExpect({ kind: "value", query: "T", expected: "4", cmp: "regex" }, 30000).indexOf("(regex)") >=
+    summarizeExpect({ kind: "value", query: "T", expected: "4", cmp: "regex" }, 30000).indexOf("(regex)") >=
       0,
   );
-  assert.strictEqual(M.summarizeExpect({ kind: "text", query: "X", cmp: "partiel" }, 30000).indexOf("("), -1);
+  assert.strictEqual(summarizeExpect({ kind: "text", query: "X", cmp: "partiel" }, 30000).indexOf("("), -1);
 });
 
 it("relecture 15/09 : auto_id PARTAGÉ jamais ancre de chemin (rejeu sur la 1re ligne)", () => {
@@ -879,11 +910,11 @@ it("relecture 15/09 : auto_id PARTAGÉ jamais ancre de chemin (rejeu sur la 1re 
     },
   ];
   const el = LIST.find((e) => e.id === "db");
-  const p = M.elementPath(LIST, el);
+  const p = elementPath(LIST, el);
   assert.strictEqual(p, "listitem:Ligne B/button[1]");
-  assert.strictEqual(M.resolvePath(LIST, p)!.id, "db", "le chemin désigne la ligne B");
-  const a = M.anchorFromElement(el, LIST);
+  assert.strictEqual(resolvePath(LIST, p)!.id, "db", "le chemin désigne la ligne B");
+  const a = anchorFromElement(el, LIST);
   assert.ok(!a.auto_id && a.shared_id && a.path === p, JSON.stringify(a));
   // un auto_id unique reste une ancre
-  assert.strictEqual(M.elementPath(LIST.slice(0, 3), LIST[2]), "#DeleteBtn");
+  assert.strictEqual(elementPath(LIST.slice(0, 3), LIST[2]), "#DeleteBtn");
 });

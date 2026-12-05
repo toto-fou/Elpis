@@ -7,23 +7,28 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import ContenuMarkdown from "../../../src/components/chat/ContenuMarkdown.vue";
 import type { MessageMarkdown } from "../../../src/components/chat/ContenuMarkdown.vue";
 import { planifierColoration } from "../../../src/features/chat/render/coloration";
-import type * as Coloration from "../../../src/features/chat/render/coloration";
 import { enrichirBloc, enrichirBlocs } from "../../../src/features/chat/render/enrichissement";
 import { moteurMarkdown } from "../../../src/features/chat/render/instance";
-import type * as Enrichissement from "../../../src/features/chat/render/enrichissement";
 import type { AffichageBlocs } from "../../../src/features/chat/render/porteur-flux";
+import type {
+  enrichirBloc as enrichirBlocReel,
+  enrichirBlocs as enrichirBlocsReel,
+} from "../../../src/features/chat/render/enrichissement";
 
 vi.mock("../../../src/platform/vendor", () => ({
   ensureVendor: () => Promise.reject(new Error("Chargement impossible")),
 }));
 
 vi.mock("../../../src/features/chat/render/coloration", async (origine) => {
-  const m = await origine<typeof Coloration>();
+  const m = await origine<object>();
   return { ...m, planifierColoration: vi.fn() };
 });
 
 vi.mock("../../../src/features/chat/render/enrichissement", async (origine) => {
-  const m = await origine<typeof Enrichissement>();
+  const m = await origine<{
+    enrichirBloc: typeof enrichirBlocReel;
+    enrichirBlocs: typeof enrichirBlocsReel;
+  }>();
   return { ...m, enrichirBlocs: vi.fn(m.enrichirBlocs), enrichirBloc: vi.fn(m.enrichirBloc) };
 });
 

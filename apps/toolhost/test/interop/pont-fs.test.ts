@@ -19,7 +19,7 @@ import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { BacTest, PYTHON } from "../files/aides";
-import { remplacerBase } from "../../../core/src/base";
+import { remplacerBase } from "@elpis/core/test";
 import { Espace, installerFabriqueEspace } from "../../src/mcp/espace";
 import { configTest, hoteTest, SVC } from "../aides";
 import type { HoteTest } from "../aides";

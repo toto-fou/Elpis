@@ -6,7 +6,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { parseStoredSettings } from "@elpis/auth";
-import type * as Auth from "@elpis/auth";
 import { CancelledError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { readRoutine } from "../../src/routines/rows-schema";
@@ -31,13 +30,31 @@ import { createConnector } from "../../src/llm/connecteurs";
 import { currentEngine } from "../../src/llm/moteurs";
 import type { Slot } from "../../src/llm/scheduler";
 import { listNotifications } from "../../src/notifications/stockage";
-import type * as Categories from "../../src/tools/categories";
-import type * as Systeme from "../../src/prompts/systeme";
-import * as R from "../../src/routines/magasin";
-import * as P from "../../src/routines/planificateur";
+import type { ChampsRoutine } from "../../src/routines/magasin";
+import {
+  admitAndInsertRun,
+  countRunningForRoutine,
+  createRoutine,
+  getRoutineInternal,
+  getRun,
+  listRuns,
+  markRunOk,
+  setRoutineEnabled,
+} from "../../src/routines/magasin";
+import type { DependancesPlanificateur, Horloge, Leader } from "../../src/routines/planificateur";
+import {
+  HEARTBEAT_SECONDS,
+  Planificateur,
+  REGLAGES,
+  rehydrateMcpSecrets,
+  runChatKey,
+} from "../../src/routines/planificateur";
 import { installerPorteeRoutine } from "../../src/routines/ports";
 import { brancherCoffreMcpDuCore, ecrireSecretMcp } from "../../src/secrets/mcp";
 import type { PorteeRoutine } from "../../src/routines/ports";
+import type { readUserSettings as readUserSettingsReel } from "@elpis/auth";
+import type { toolsDeniedFor as toolsDeniedForReel } from "../../src/tools/categories";
+import type { buildAttachedSkillsBlock as buildAttachedSkillsBlockReel } from "../../src/prompts/systeme";
 
 const etat = vi.hoisted(() => ({
   reglagesEnPanne: false,
@@ -47,7 +64,7 @@ const etat = vi.hoisted(() => ({
 }));
 
 vi.mock("@elpis/auth", async (orig) => {
-  const reel = await orig<typeof Auth>();
+  const reel = await orig<{ readUserSettings: typeof readUserSettingsReel }>();
   return {
     ...reel,
     readUserSettings: async (...a: Parameters<typeof reel.readUserSettings>) => {
@@ -59,7 +76,7 @@ vi.mock("@elpis/auth", async (orig) => {
 });
 
 vi.mock("../../src/tools/categories", async (orig) => {
-  const reel = await orig<typeof Categories>();
+  const reel = await orig<{ toolsDeniedFor: typeof toolsDeniedForReel }>();
   return {
     ...reel,
     toolsDeniedFor: (...a: Parameters<typeof reel.toolsDeniedFor>) => {
@@ -70,7 +87,7 @@ vi.mock("../../src/tools/categories", async (orig) => {
 });
 
 vi.mock("../../src/prompts/systeme", async (orig) => {
-  const reel = await orig<typeof Systeme>();
+  const reel = await orig<{ buildAttachedSkillsBlock: typeof buildAttachedSkillsBlockReel }>();
   return {
     ...reel,
     buildAttachedSkillsBlock: (...a: Parameters<typeof reel.buildAttachedSkillsBlock>) =>
@@ -83,13 +100,13 @@ type Runner = (o: OptionsRun) => Promise<SortieRun>;
 let t: BaseDeTest;
 let b: Base;
 let reprises: string;
-const reglagesAvant = { ...P.REGLAGES };
+const reglagesAvant = { ...REGLAGES };
 const repriseAvant = process.env["ELPIS_TASK_RESUME_DIR"];
 
 /** Attentes instantanées, sauf le battement (une minute) qui n'avance qu'à son arrêt. */
-const horloge: P.Horloge = {
+const horloge: Horloge = {
   dormir: (ms, signal) =>
-    ms >= P.HEARTBEAT_SECONDS * 1000
+    ms >= HEARTBEAT_SECONDS * 1000
       ? new Promise<void>((_ok, ko) => {
           if (signal?.aborted) return ko(signal.reason);
           signal?.addEventListener("abort", () => ko(signal.reason), { once: true });
@@ -97,12 +114,12 @@ const horloge: P.Horloge = {
       : Promise.resolve(),
 };
 
-function leader(tenu = true): P.Leader {
+function leader(tenu = true): Leader {
   return { tenu, essayer: async () => tenu, rendre: async () => undefined };
 }
 
-function planif(runner: Runner, sur: Partial<P.DependancesPlanificateur> = {}): P.Planificateur {
-  return new P.Planificateur({
+function planif(runner: Runner, sur: Partial<DependancesPlanificateur> = {}): Planificateur {
+  return new Planificateur({
     base: b,
     meneur: leader(),
     horloge,
@@ -112,8 +129,8 @@ function planif(runner: Runner, sur: Partial<P.DependancesPlanificateur> = {}): 
   });
 }
 
-async function routine(sur: Partial<R.ChampsRoutine> = {}, uid = 1): Promise<Routine> {
-  const id = await R.createRoutine(b, uid, {
+async function routine(sur: Partial<ChampsRoutine> = {}, uid = 1): Promise<Routine> {
+  const id = await createRoutine(b, uid, {
     name: "Veille",
     cron_expr: "* * * * *",
     model: null,
@@ -122,13 +139,13 @@ async function routine(sur: Partial<R.ChampsRoutine> = {}, uid = 1): Promise<Rou
     mcp_servers: [],
     ...sur,
   });
-  const r = await R.getRoutineInternal(b, id);
+  const r = await getRoutineInternal(b, id);
   if (r === null) throw new Error("routine not found");
   return r;
 }
 
 async function admettre(r: Routine): Promise<number> {
-  return (await R.admitAndInsertRun(b, r.id, r.owner_user_id, {
+  return (await admitAndInsertRun(b, r.id, r.owner_user_id, {
     trigger: "manual",
     cap: 10,
     workerBootId: "t",
@@ -136,7 +153,7 @@ async function admettre(r: Routine): Promise<number> {
 }
 
 async function ligne(runId: number, uid = 1): Promise<RoutineRun> {
-  const run = await R.getRun(b, runId, uid);
+  const run = await getRun(b, runId, uid);
   if (run === null) throw new Error("run not found");
   return run;
 }
@@ -151,7 +168,7 @@ const bloque: Runner = (o) =>
     o.signal?.addEventListener("abort", () => ko(o.signal?.reason), { once: true });
   });
 
-async function finDesRuns(p: P.Planificateur): Promise<void> {
+async function finDesRuns(p: Planificateur): Promise<void> {
   await vi.waitFor(() => expect(p.nombreRunsActifs()).toBe(0), { timeout: 5000, interval: 5 });
 }
 
@@ -177,7 +194,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  Object.assign(P.REGLAGES, reglagesAvant);
+  Object.assign(REGLAGES, reglagesAvant);
   installerFileLlm(null);
   installerPorteeRoutine(null);
   invalidateCache();
@@ -190,7 +207,7 @@ afterEach(async () => {
 
 describe("lancement", () => {
   it("plafond atteint ou run déjà actif : run skipped journalisé avec la vraie raison, exécuteur jamais appelé", async () => {
-    P.REGLAGES.perUserCap = 1;
+    REGLAGES.perUserCap = 1;
     const appels: OptionsRun[] = [];
     const p = planif(async (o) => {
       appels.push(o);
@@ -200,10 +217,10 @@ describe("lancement", () => {
     const c = await routine({ name: "Autre" });
     await admettre(a);
     expect(await p.lancerRun(c, { trigger: "schedule" })).toBeNull();
-    expect((await R.listRuns(b, Number(c["id"]), 1))[0]?.["error"]).toBe("cap de runs simultanés atteint");
-    P.REGLAGES.perUserCap = 5;
+    expect((await listRuns(b, Number(c["id"]), 1))[0]?.["error"]).toBe("cap de runs simultanés atteint");
+    REGLAGES.perUserCap = 5;
     expect(await p.lancerRun(a, { trigger: "manual" })).toBeNull();
-    const derniers = await R.listRuns(b, Number(a["id"]), 1);
+    const derniers = await listRuns(b, Number(a["id"]), 1);
     expect([derniers[0]?.["status"], derniers[0]?.["error"]]).toEqual([
       "skipped",
       "run déjà en cours pour cette routine",
@@ -239,7 +256,7 @@ describe("lancement", () => {
         source: "webhook",
         userId: 1,
         routineId: Number(r["id"]),
-        chatId: P.runChatKey(r.id, runId as number),
+        chatId: runChatKey(r.id, runId as number),
         model: "m1",
       },
     ]);
@@ -265,7 +282,7 @@ describe("exécuteur", () => {
   it("routine supprimée ou désactivée entre admission et démarrage : skipped, pas error", async () => {
     const r = await routine();
     const runId = await admettre(r);
-    await R.setRoutineEnabled(b, Number(r["id"]), 1, false);
+    await setRoutineEnabled(b, Number(r["id"]), 1, false);
     await planif(ok()).executerRun(r, runId);
     expect([(await ligne(runId))["status"], (await ligne(runId))["error"]]).toEqual([
       "skipped",
@@ -327,7 +344,7 @@ describe("exécuteur", () => {
       null,
       slot,
       null,
-      P.runChatKey(r.id, runId),
+      runChatKey(r.id, runId),
       config.LLAMA_MODEL,
       false,
     ]);
@@ -429,7 +446,7 @@ describe("exécuteur", () => {
     ]);
     const c = await admettre(r);
     await planif(async () => {
-      await R.markRunOk(b, c, { summary: "fini ailleurs" });
+      await markRunOk(b, c, { summary: "fini ailleurs" });
       throw new Error("transport fermé");
     }).executerRun(r, c);
     expect((await ligne(c))["status"]).toBe("ok");
@@ -440,7 +457,7 @@ describe("exécuteur", () => {
     const r = await routine();
     const p = planif(bloque);
     const runId = (await p.lancerRun(r, { trigger: "schedule" })) as number;
-    await vi.waitFor(async () => expect(await R.countRunningForRoutine(b, Number(r["id"]))).toBe(1));
+    await vi.waitFor(async () => expect(await countRunningForRoutine(b, Number(r["id"]))).toBe(1));
     expect(await p.drainer(2)).toBe(1);
     expect([(await ligne(runId))["status"], (await ligne(runId))["error"]]).toEqual([
       "error",
@@ -464,7 +481,7 @@ describe("exécuteur", () => {
     await finDesRuns(p);
     expect((await ligne(runId))["status"]).toBe("cancelled");
     expect(await listNotifications(b, 1, 10)).toEqual([]);
-    expect((await R.listRuns(b, Number(r["id"]) + 1, 1)).length).toBe(0);
+    expect((await listRuns(b, Number(r["id"]) + 1, 1)).length).toBe(0);
   });
 
   it("arrêt demandé par un autre compte : refusé sans effet sur le run, son propriétaire le coupe", async () => {
@@ -502,7 +519,7 @@ describe("exécuteur", () => {
   });
 
   it("reprise bornée : échec transitoire puis succès ; abandon après le dernier essai (une erreur, une notification)", async () => {
-    P.REGLAGES.runMaxAttempts = 2;
+    REGLAGES.runMaxAttempts = 2;
     const r = await routine();
     let n = 0;
     const a = await admettre(r);
@@ -526,7 +543,7 @@ describe("exécuteur", () => {
   });
 
   it("arrêt utilisateur entre un échec transitoire et la reprise : cancelled, ni chaîne ni notification", async () => {
-    P.REGLAGES.runMaxAttempts = 3;
+    REGLAGES.runMaxAttempts = 3;
     const r = await routine();
     const runId = await admettre(r);
     const p = planif(async () => {
@@ -579,7 +596,7 @@ describe("exécuteur", () => {
       expect(o.onEvent).toBeNull();
       return ["fait", [{ type: "tool_result", name: "write_file", path: "/work/out.csv", ok: true }], {}];
     }).executerRun(r, runId);
-    expect((await R.listRuns(b, Number(r["id"]), 1))[0]?.["files"]).toEqual(["/work/out.csv"]);
+    expect((await listRuns(b, Number(r["id"]), 1))[0]?.["files"]).toEqual(["/work/out.csv"]);
   });
 
   it("succès : chaîne propagée avec sa profondeur", async () => {
@@ -714,14 +731,14 @@ describe("chaîne « à la Jenkins »", () => {
     await p.declencherAval(a, 100, "error", "", 0);
     expect(lances.map((l) => l[0])).toEqual(["B-err", "B-always"]);
     lances.length = 0;
-    await p.declencherAval(a, 101, "ok", "", P.REGLAGES.chainMaxDepth);
+    await p.declencherAval(a, 101, "ok", "", REGLAGES.chainMaxDepth);
     expect(lances).toEqual([]);
     for (const nom of ["B-ok", "B-always"]) {
-      const runs = await R.listRuns(b, ids[nom] as number, 1);
+      const runs = await listRuns(b, ids[nom] as number, 1);
       expect([runs[0]?.["status"], runs[0]?.["trigger"], runs[0]?.["error"]]).toEqual([
         "skipped",
         "chain",
-        `profondeur d'enchaînement max (${P.REGLAGES.chainMaxDepth})`,
+        `profondeur d'enchaînement max (${REGLAGES.chainMaxDepth})`,
       ]);
     }
   });
@@ -735,7 +752,7 @@ describe("évaluation des routines dues", () => {
     const lancer = vi.spyOn(bas, "lancerRun");
     await bas.evaluer([r], maintenant, "2026-06-12T10:00");
     expect(lancer).not.toHaveBeenCalled();
-    expect((await R.listRuns(b, Number(r["id"]), 1))[0]?.["error"]).toBe(
+    expect((await listRuns(b, Number(r["id"]), 1))[0]?.["error"]).toBe(
       "LLM injoignable au déclenchement (démarrage en cours ?)",
     );
     const haut = planif(ok());
@@ -794,7 +811,7 @@ describe("notifications de fin de run", () => {
   });
 
   it("émission jamais en échec : une base en panne est tue", async () => {
-    const p = new P.Planificateur({
+    const p = new Planificateur({
       base: { transaction: () => Promise.reject(new Error("db down")) } as unknown as Base,
       meneur: leader(),
     });
@@ -825,8 +842,8 @@ describe("réhydratation des serveurs MCP du snapshot", () => {
       { id: "s1", name: "Local", type: "stdio" },
       { id: "h1", name: "Wiki", type: "http" },
     ];
-    expect((await P.rehydrateMcpSecrets(b, snapshot, reglages)).map((c) => c["id"])).toEqual(["h1"]);
-    expect((await P.rehydrateMcpSecrets(b, snapshot, reglages, true)).map((c) => c["id"])).toEqual([
+    expect((await rehydrateMcpSecrets(b, snapshot, reglages)).map((c) => c["id"])).toEqual(["h1"]);
+    expect((await rehydrateMcpSecrets(b, snapshot, reglages, true)).map((c) => c["id"])).toEqual([
       "s1",
       "h1",
     ]);
@@ -835,7 +852,7 @@ describe("réhydratation des serveurs MCP du snapshot", () => {
       { type: "http", name: "yy", url: "http://10.0.0.5:8080/mcp" },
     ];
     expect(
-      await P.rehydrateMcpSecrets(b, poste, parseStoredSettings({ mcp_servers: [] }).settings, true),
+      await rehydrateMcpSecrets(b, poste, parseStoredSettings({ mcp_servers: [] }).settings, true),
     ).toEqual([]);
     const sentinelle = [
       {
@@ -848,10 +865,10 @@ describe("réhydratation des serveurs MCP du snapshot", () => {
         filter_categories: ["fs"],
       },
     ];
-    expect(await P.rehydrateMcpSecrets(b, sentinelle, parseStoredSettings({}).settings)).toEqual([
+    expect(await rehydrateMcpSecrets(b, sentinelle, parseStoredSettings({}).settings)).toEqual([
       { type: "stdio", name: "Outils Locaux", command: "DEFAULT_LOCAL_PYTHON", filter_categories: ["fs"] },
     ]);
-    expect(await P.rehydrateMcpSecrets(b, [], null)).toEqual([]);
+    expect(await rehydrateMcpSecrets(b, [], null)).toEqual([]);
   });
 
   it("serveur perso apparié par id, puis url, puis nom (secret relu au coffre et ré-injecté)", async () => {
@@ -885,10 +902,10 @@ describe("réhydratation des serveurs MCP du snapshot", () => {
         [{ url: "http://perso.example.com/mcp", type: "sse" }],
         [{ name: "Perso", type: "sse" }],
       ]) {
-        const out = await P.rehydrateMcpSecrets(b, snap, reglages, false, 1);
+        const out = await rehydrateMcpSecrets(b, snap, reglages, false, 1);
         expect((out[0]?.["basic_auth"] as Dict | undefined)?.["token"]).toBe("t");
       }
-      expect(await P.rehydrateMcpSecrets(b, [{ id: "server_1754" }], reglages, false, 2)).toEqual([]);
+      expect(await rehydrateMcpSecrets(b, [{ id: "server_1754" }], reglages, false, 2)).toEqual([]);
     } finally {
       rmSync(dossierCle, { recursive: true, force: true });
     }
@@ -900,7 +917,7 @@ describe("vivacité du planificateur (scheduler_alive)", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(1_800_000_000_000);
     try {
-      const une = (): P.Horloge => {
+      const une = (): Horloge => {
         let n = 0;
         return {
           dormir: (_ms, signal) =>
@@ -940,7 +957,7 @@ describe("arrêt du process", () => {
   it("leadership rendu puis runs drainés", async () => {
     const ordre: string[] = [];
     const r = await routine();
-    const p = new P.Planificateur({
+    const p = new Planificateur({
       base: b,
       meneur: {
         tenu: true,

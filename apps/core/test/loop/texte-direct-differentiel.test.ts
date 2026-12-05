@@ -6,7 +6,12 @@ import { describe, expect, it } from "vitest";
 
 import { safeSlice } from "@elpis/common";
 
-import * as Analyse from "../../src/loop/analyse-appels";
+import {
+  LAST_PARSE_DIAGNOSTIC,
+  extractToolCalls,
+  looksLikePureToolCallText,
+  stripToolCallMarkup,
+} from "../../src/loop/analyse-appels";
 import { extractThinking } from "../../src/loop/chat-commun";
 import { emit } from "../../src/loop/evenements";
 import { MARKUP_ONLY_REPLY } from "../../src/loop/sortie";
@@ -259,18 +264,18 @@ async function finTexte(live: Live): Promise<Issue> {
     rawContent = cl;
   }
   const iterClean = rawContent;
-  let legacy = iterClean ? Analyse.extractToolCalls(iterClean) : null;
+  let legacy = iterClean ? extractToolCalls(iterClean) : null;
   if (legacy) {
     const retenus = legacy.filter(([n]) => typeof n === "string" && CONNUS.has(n));
     if (!retenus.length) {
-      if (Analyse.looksLikePureToolCallText(iterClean)) {
+      if (looksLikePureToolCallText(iterClean)) {
         live.purger();
         return "purge";
       }
       legacy = null;
     } else return "texte";
   }
-  if (!legacy && iterClean && Analyse.LAST_PARSE_DIAGNOSTIC) {
+  if (!legacy && iterClean && LAST_PARSE_DIAGNOSTIC) {
     await live.flush();
     return "relance";
   }
@@ -278,7 +283,7 @@ async function finTexte(live: Live): Promise<Issue> {
   let finalClean = iterClean ? extractThinking(iterClean)[1] : iterClean;
   if (streame) finalClean = extractThinking(streame)[1] || finalClean || iterClean || "";
   const avant = finalClean;
-  finalClean = Analyse.stripToolCallMarkup(finalClean);
+  finalClean = stripToolCallMarkup(finalClean);
   if (!(finalClean || "").trim() && (avant || "").trim()) finalClean = MARKUP_ONLY_REPLY;
   if (finalClean) await live.emitRest(finalClean, { replaceOnDivergence: true });
   return "finishOk";
@@ -325,7 +330,7 @@ describe("LiveText contre la fenêtre fixe de 48 caractères", () => {
           await b2.live.flush();
         } else if (fin === "natif") {
           for (const x of [a2, b2]) {
-            const avant = Analyse.stripToolCallMarkup(x.live.parts.join(""));
+            const avant = stripToolCallMarkup(x.live.parts.join(""));
             if (avant) await x.live.emitRest(avant, { replaceOnDivergence: false });
           }
         } else if (fin === "texte") {

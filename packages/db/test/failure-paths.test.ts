@@ -7,12 +7,10 @@ import { dirname, join } from "node:path";
 import { brancherJournal } from "@elpis/common";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type * as Config from "@elpis/config";
-
 const mockConfig = vi.hoisted(() => ({ dbPath: "" }));
 
 vi.mock("@elpis/config", async (original) => {
-  const real = await original<typeof Config>();
+  const real = await original<{ config: typeof configReel }>();
   return {
     ...real,
     config: new Proxy(real.config, {
@@ -28,6 +26,7 @@ import { apresValidation, ouvrirBase, ouvrirSceauImages, tableColumns, walCheckp
 import type { Base, Executeur } from "../src/index";
 import { generationPubliee } from "../src/demarrage";
 import { schemaIncomplet } from "../src/schema";
+import type { config as configReel } from "@elpis/config";
 
 let dir: string;
 let base: Base;

@@ -6,7 +6,17 @@ import { describe, expect, it } from "vitest";
 
 import { parseJsonLongInts, parseStoredJson, stringifyExactInts } from "@elpis/common";
 
-import * as A from "../../src/loop/analyse-appels";
+import {
+  LAST_PARSE_DIAGNOSTIC,
+  TOOL_MARKUP_TRACE_RE,
+  cleanJsonText,
+  extractToolCalls,
+  looksLikePureToolCallText,
+  parseGlmToolBlock,
+  recoverToolCallsFromReasoning,
+  stripParamValue,
+  stripToolCallMarkup,
+} from "../../src/loop/analyse-appels";
 import { lireVecteurs } from "../vecteurs-moteur";
 
 type Resultat = { valeur: string } | { erreur: string };
@@ -119,45 +129,45 @@ describe("analyse des appels écrits en texte", () => {
     const t = c.texte;
     expect(
       obtenir(() => {
-        const appels = A.extractToolCalls(t);
-        return { appels, diagnostic: A.LAST_PARSE_DIAGNOSTIC };
+        const appels = extractToolCalls(t);
+        return { appels, diagnostic: LAST_PARSE_DIAGNOSTIC };
       }),
     ).toStrictEqual(attendu(c.extraction));
-    expect(obtenir(() => A.cleanJsonText(t))).toStrictEqual(attendu(c.nettoye));
-    expect(obtenir(() => A.stripToolCallMarkup(t))).toStrictEqual(attendu(c.sans_balisage));
-    expect(obtenir(() => A.looksLikePureToolCallText(t))).toStrictEqual(attendu(c.pur));
-    expect(obtenir(() => A.TOOL_MARKUP_TRACE_RE.test(t))).toStrictEqual(attendu(c.trace));
-    expect(obtenir(() => A.recoverToolCallsFromReasoning(t))).toStrictEqual(attendu(c.reprise));
+    expect(obtenir(() => cleanJsonText(t))).toStrictEqual(attendu(c.nettoye));
+    expect(obtenir(() => stripToolCallMarkup(t))).toStrictEqual(attendu(c.sans_balisage));
+    expect(obtenir(() => looksLikePureToolCallText(t))).toStrictEqual(attendu(c.pur));
+    expect(obtenir(() => TOOL_MARKUP_TRACE_RE.test(t))).toStrictEqual(attendu(c.trace));
+    expect(obtenir(() => recoverToolCallsFromReasoning(t))).toStrictEqual(attendu(c.reprise));
     // Recorded TypeError rows: Python raised on a list or object as the tool name (unhashable); such a call is dropped like an unknown name.
-    expect(obtenir(() => A.recoverToolCallsFromReasoning(t, CONNUS))).toStrictEqual(
+    expect(obtenir(() => recoverToolCallsFromReasoning(t, CONNUS))).toStrictEqual(
       "erreur" in c.reprise_connus && c.reprise_connus.erreur === "TypeError"
         ? { valeur: [] }
         : attendu(c.reprise_connus),
     );
-    expect(obtenir(() => A.parseGlmToolBlock(t))).toStrictEqual(attendu(c.glm));
-    expect(obtenir(() => A.stripParamValue(t))).toStrictEqual(attendu(c.parametre));
+    expect(obtenir(() => parseGlmToolBlock(t))).toStrictEqual(attendu(c.glm));
+    expect(obtenir(() => stripParamValue(t))).toStrictEqual(attendu(c.parametre));
   });
 
   it("valeur nulle : rien à extraire, texte rendu tel quel", () => {
-    expect(A.extractToolCalls(null)).toBeNull();
-    expect(A.stripToolCallMarkup(null)).toBeNull();
-    expect(A.looksLikePureToolCallText(undefined)).toBe(false);
-    expect(A.recoverToolCallsFromReasoning(null, CONNUS)).toEqual([]);
+    expect(extractToolCalls(null)).toBeNull();
+    expect(stripToolCallMarkup(null)).toBeNull();
+    expect(looksLikePureToolCallText(undefined)).toBe(false);
+    expect(recoverToolCallsFromReasoning(null, CONNUS)).toEqual([]);
   });
 
   it("prose : mots JSON, emoji et objet appelant restent du texte, début d'appel cassé sans diagnostic", () => {
     const t =
       'Il vaut null, true ou false (NaN, Infinity, -Infinity) 😀 untrue nullx {"name":"lire","arguments":{"p":1}} fin';
-    expect(A.extractToolCalls(t)).toBeNull();
-    expect(A.LAST_PARSE_DIAGNOSTIC).toBe("");
-    expect(A.extractToolCalls(`${"texte libre 😀 ".repeat(4000)}{"name": "lire"`)).toBeNull();
-    expect(A.LAST_PARSE_DIAGNOSTIC).toBe("");
+    expect(extractToolCalls(t)).toBeNull();
+    expect(LAST_PARSE_DIAGNOSTIC).toBe("");
+    expect(extractToolCalls(`${"texte libre 😀 ".repeat(4000)}{"name": "lire"`)).toBeNull();
+    expect(LAST_PARSE_DIAGNOSTIC).toBe("");
   });
 
   it("le diagnostic est remis à zéro à chaque appel", () => {
-    A.extractToolCalls("<tool_call>{cassé</tool_call>");
-    expect(A.LAST_PARSE_DIAGNOSTIC).toContain("could not be parsed");
-    A.extractToolCalls("");
-    expect(A.LAST_PARSE_DIAGNOSTIC).toBe("");
+    extractToolCalls("<tool_call>{cassé</tool_call>");
+    expect(LAST_PARSE_DIAGNOSTIC).toContain("could not be parsed");
+    extractToolCalls("");
+    expect(LAST_PARSE_DIAGNOSTIC).toBe("");
   });
 });

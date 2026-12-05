@@ -18,8 +18,13 @@ import { installerRelaisModeles } from "../../src/llm/cache-modeles";
 import { installerDiffusion } from "../../src/llm/ports";
 import { appTest, journalMuet } from "../aides";
 import { JETON } from "../relay/aides";
-import { fermerBaseHote, ouvrirBaseHote } from "../../../toolhost/src/base-hote";
-import { configTest, hoteTest, journalMuet as journalHote } from "../../../toolhost/test/aides";
+import {
+  configTest,
+  fermerBaseHote,
+  hoteTest,
+  journalMuet as journalHote,
+  ouvrirBaseHote,
+} from "@elpis/toolhost/test";
 
 const T = 1_791_331_200;
 const SECRET = "secret-de-test";

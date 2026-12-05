@@ -6,7 +6,6 @@ import { Journal } from "@elpis/http";
 import { describe, expect, it, vi } from "vitest";
 
 import type { Espace } from "../src/mcp/espace";
-import type * as acces from "../src/mcp/fs/acces";
 import { actuel, ecrireGarde, sauvegarde } from "../src/mcp/fs/acces";
 import { AGENT_PERIME } from "../src/mcp/anglais";
 import { creerRappels } from "../src/mcp/office/rappels";
@@ -14,7 +13,7 @@ import type { DepsRappels } from "../src/mcp/office/rappels";
 import { RefusRappel } from "../src/mcp/office/worker";
 
 vi.mock("../src/mcp/fs/acces", async (importOriginal) => {
-  const vrai = await importOriginal<typeof acces>();
+  const vrai = await importOriginal<object>();
   return { ...vrai, actuel: vi.fn(), ecrireGarde: vi.fn(), sauvegarde: vi.fn() };
 });
 

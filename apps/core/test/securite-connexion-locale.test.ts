@@ -5,7 +5,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { config, invalidateConfigCache } from "@elpis/config";
-import type * as Securite from "@elpis/security";
 import { configureAudit, oublierConfigurationAudit } from "@elpis/security";
 import type { LightMyRequestResponse } from "fastify";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -13,11 +12,18 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { creerCompte, demarrerCore } from "./contracts/aides";
 import type { CoreDeTest } from "./contracts/aides";
 import { lignesAuditRecentes } from "./aides";
+import type {
+  completerCoutRefus as completerCoutRefusReel,
+  verifyPassword as verifyPasswordReel,
+} from "@elpis/security";
 
 const compteurs = vi.hoisted(() => ({ refus: 0, verifications: 0 }));
 
 vi.mock("@elpis/security", async (original) => {
-  const reel = await original<typeof Securite>();
+  const reel = await original<{
+    completerCoutRefus: typeof completerCoutRefusReel;
+    verifyPassword: typeof verifyPasswordReel;
+  }>();
   return {
     ...reel,
     completerCoutRefus: (...a: Parameters<typeof reel.completerCoutRefus>) => {

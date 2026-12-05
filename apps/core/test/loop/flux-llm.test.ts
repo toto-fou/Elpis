@@ -7,7 +7,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { surchargerConfig } from "@elpis/config";
 import type { Dict } from "@elpis/common";
 
-import * as F from "../../src/loop/flux-llm";
+import {
+  budgetReflexionInterface,
+  endpointBase,
+  keepResumedText,
+  llamaChatWithToolsStream,
+  reasoningCapChars,
+  skipping,
+} from "../../src/loop/flux-llm";
 import { installerControleRaisonnement } from "../../src/loop/ports";
 import { RESUME_AFTER_THINK_INSTRUCTION } from "../../src/loop/reprise-raisonnement";
 import { ConnectError, ReadError } from "../../src/llm/client-http";
@@ -16,12 +23,11 @@ import { continueFinalCache } from "../../src/llm/parametres";
 import { installerDisjoncteur } from "../../src/llm/ports";
 import { KIND_CONTEXT_OVERFLOW, LLMFailure } from "../../src/llm/reprises";
 import { data, FauxClient, FauxFlux, reponse } from "./faux-moteur";
-import type * as LlamaCapacites from "../../src/llm/providers/llama-capacites";
-import type * as LlamaFlux from "../../src/llm/providers/llama-flux";
-import type * as OpenaiCompat from "../../src/llm/providers/openai-compat";
-import type * as Modeles from "../../src/llm/modeles";
-import type * as Parametres from "../../src/llm/parametres";
-import type * as Reprises from "../../src/llm/reprises";
+import type {
+  chatCompletionsUrl as chatCompletionsUrlReel,
+  endpoint as endpointReel,
+  headers as headersReel,
+} from "../../src/llm/providers/openai-compat";
 
 const etat = vi.hoisted(() => ({
   client: null as unknown,
@@ -34,7 +40,11 @@ const etat = vi.hoisted(() => ({
 }));
 
 vi.mock("../../src/llm/providers/openai-compat", async (orig) => {
-  const reel = await orig<typeof OpenaiCompat>();
+  const reel = await orig<{
+    chatCompletionsUrl: typeof chatCompletionsUrlReel;
+    endpoint: typeof endpointReel;
+    headers: typeof headersReel;
+  }>();
   return {
     ...reel,
     endpoint: (t: Parameters<typeof reel.endpoint>[0]) => [
@@ -45,25 +55,25 @@ vi.mock("../../src/llm/providers/openai-compat", async (orig) => {
   };
 });
 vi.mock("../../src/llm/parametres", async (orig) => ({
-  ...(await orig<typeof Parametres>()),
+  ...(await orig<object>()),
   resolveSampling: async () => ({}),
 }));
 vi.mock("../../src/llm/modeles", async (orig) => ({
-  ...(await orig<typeof Modeles>()),
+  ...(await orig<object>()),
   getModelContextSize: async () => 0,
 }));
 vi.mock("../../src/llm/reprises", async (orig) => ({
-  ...(await orig<typeof Reprises>()),
+  ...(await orig<object>()),
   retryPause: async (e: unknown) => {
     etat.pauses.push(e);
   },
 }));
 vi.mock("../../src/llm/providers/llama-capacites", async (orig) => ({
-  ...(await orig<typeof LlamaCapacites>()),
+  ...(await orig<object>()),
   engineCaps: async () => etat.caps,
 }));
 vi.mock("../../src/llm/providers/llama-flux", async (orig) => ({
-  ...(await orig<typeof LlamaFlux>()),
+  ...(await orig<object>()),
   lookupStreams: async () => etat.lookup,
   resumeRequest: async () => etat.reprise,
   cancelStream: async (...a: unknown[]) => {
@@ -112,7 +122,7 @@ const APPEL_PENSEE =
 describe("flux avec outils : fin et récupération", () => {
   it("coupure silencieuse : l'appel du raisonnement n'est jamais promu (partiel, length)", async () => {
     installer(new FauxClient([[data({ choices: [{ delta: { reasoning_content: APPEL_PENSEE } }] })]]));
-    const out = await F.llamaChatWithToolsStream(Q, [outil("write_file")]);
+    const out = await llamaChatWithToolsStream(Q, [outil("write_file")]);
     const ch = (out["choices"] as Dict[])[0]!;
     expect((ch["message"] as Dict)["tool_calls"]).toBeNull();
     expect(ch["finish_reason"]).toBe("length");
@@ -122,7 +132,7 @@ describe("flux avec outils : fin et récupération", () => {
   it("fin propre : l'appel fermé dans le raisonnement est récupéré", async () => {
     const ferme = APPEL_PENSEE + "x): pass\n</parameter>\n</function>\n</tool_call>";
     installer(new FauxClient([[data({ choices: [{ delta: { reasoning_content: ferme } }] }), fin("stop")]]));
-    const out = await F.llamaChatWithToolsStream(Q, [outil("write_file")]);
+    const out = await llamaChatWithToolsStream(Q, [outil("write_file")]);
     const ch = (out["choices"] as Dict[])[0]!;
     expect(ch["finish_reason"]).toBe("tool_calls");
     expect(((ch["message"] as Dict)["tool_calls"] as Dict[])[0]!["function"]).toMatchObject({
@@ -132,7 +142,7 @@ describe("flux avec outils : fin et récupération", () => {
 
   it("flux vide sans fin : relancé, puis échec typé après toutes les tentatives", async () => {
     const c = installer(new FauxClient([["data: [DONE]"]]));
-    await expect(F.llamaChatWithToolsStream(Q, [outil("a")])).rejects.toBeInstanceOf(LLMFailure);
+    await expect(llamaChatWithToolsStream(Q, [outil("a")])).rejects.toBeInstanceOf(LLMFailure);
     expect(c.nStream).toBe(3);
     expect(etat.pauses).toHaveLength(2);
   });
@@ -146,7 +156,7 @@ describe("flux avec outils : fin et récupération", () => {
         ],
       ]),
     );
-    const out = await F.llamaChatWithToolsStream(
+    const out = await llamaChatWithToolsStream(
       [{ role: "user", content: "hi" }],
       [outil("zebra"), outil("alpha", { type: "object", properties: { x: true } }), outil("mike")],
       { toolChoice: "required" },
@@ -171,20 +181,20 @@ describe("flux avec outils : fin et récupération", () => {
     const reponse = (): string[] => [data({ choices: [{ delta: { content: "ok" } }] }), fin("stop")];
     const c = installer(new FauxClient([reponse(), reponse(), reponse()]));
     const outils = [outil("zebra"), outil("alpha", { type: "object", properties: { x: true } })];
-    await F.llamaChatWithToolsStream([{ role: "user", content: "a" }], outils);
-    await F.llamaChatWithToolsStream([{ role: "user", content: "b" }], outils);
+    await llamaChatWithToolsStream([{ role: "user", content: "a" }], outils);
+    await llamaChatWithToolsStream([{ role: "user", content: "b" }], outils);
     const [p1, p2] = c.payloads as Dict[];
     expect(JSON.stringify(p2!["tools"])).toBe(JSON.stringify(p1!["tools"]));
     expect(p2!["tools"]).not.toBe(p1!["tools"]);
     outils.push(outil("beta"));
-    await F.llamaChatWithToolsStream([{ role: "user", content: "c" }], outils);
+    await llamaChatWithToolsStream([{ role: "user", content: "c" }], outils);
     const noms = ((c.payloads[2] as Dict)["tools"] as Dict[]).map((t) => (t["function"] as Dict)["name"]);
     expect(noms).toEqual(["alpha", "beta", "zebra"]);
   });
 
   it("system fusionnés et clés internes retirées au point d'envoi", async () => {
     const c = installer(new FauxClient([[data({ choices: [{ delta: { content: "ok" } }] }), fin("stop")]]));
-    await F.llamaChatWithToolsStream(
+    await llamaChatWithToolsStream(
       [
         { role: "system", content: "socle" },
         { role: "user", content: "q", _ephemeral: true },
@@ -206,7 +216,7 @@ describe("appel unique sans outils (E23) : comme le chemin classique, aucun appe
   it("raisonnement balisé en appel : rien n'est récupéré", async () => {
     const ferme = APPEL_PENSEE + "x): pass\n</parameter>\n</function>\n</tool_call>";
     installer(new FauxClient([[data({ choices: [{ delta: { reasoning_content: ferme } }] }), fin("stop")]]));
-    const out = await F.llamaChatWithToolsStream(Q, []);
+    const out = await llamaChatWithToolsStream(Q, []);
     const ch = (out["choices"] as Dict[])[0]!;
     expect(ch["finish_reason"]).toBe("stop");
     expect((ch["message"] as Dict)["tool_calls"]).toBeNull();
@@ -220,7 +230,7 @@ describe("appel unique sans outils (E23) : comme le chemin classique, aucun appe
         [reponse(500), reponse(200, { choices: [{ finish_reason: "stop", message: { content: texte } }] })],
       ),
     );
-    const out = await F.llamaChatWithToolsStream(Q, []);
+    const out = await llamaChatWithToolsStream(Q, []);
     expect((out["choices"] as Dict[])[0]).toEqual({
       finish_reason: "stop",
       message: { role: "assistant", content: texte },
@@ -239,7 +249,7 @@ describe("replis d'un 500", () => {
         [reponse(500), reponse(200, { choices: [{ finish_reason: "length", message: { content: texte } }] })],
       ),
     );
-    const out = await F.llamaChatWithToolsStream(Q, [outil("write_file")]);
+    const out = await llamaChatWithToolsStream(Q, [outil("write_file")]);
     const ch = (out["choices"] as Dict[])[0]!;
     expect(ch["finish_reason"]).toBe("length");
     expect(((ch["message"] as Dict)["tool_calls"] as Dict[])[0]).toEqual({
@@ -259,7 +269,7 @@ describe("replis d'un 500", () => {
           [reponse(500), reponse(200, { choices: [{ finish_reason: "stop", message: { content } }] })],
         ),
       );
-      const out = await F.llamaChatWithToolsStream(Q, [outil("a")]);
+      const out = await llamaChatWithToolsStream(Q, [outil("a")]);
       const calls = ((out["choices"] as Dict[])[0]!["message"] as Dict)["tool_calls"] as Dict[];
       return (calls[0]!["function"] as Dict)["arguments"];
     };
@@ -279,7 +289,7 @@ describe("replis d'un 500", () => {
         ],
       ),
     );
-    const out = await F.llamaChatWithToolsStream(Q, [outil("read_file")]);
+    const out = await llamaChatWithToolsStream(Q, [outil("read_file")]);
     expect((out["choices"] as Dict[])[0]).toEqual({
       finish_reason: "length",
       message: { role: "assistant", content: "coup" },
@@ -295,7 +305,7 @@ describe("replis d'un 500", () => {
       ),
     );
     const jetons: string[] = [];
-    const out = await F.llamaChatWithToolsStream(Q, [outil("a")], {
+    const out = await llamaChatWithToolsStream(Q, [outil("a")], {
       onThinkingToken: (t) => {
         jetons.push(t);
       },
@@ -321,7 +331,7 @@ describe("tool calls of a non-stream fallback reply", () => {
 
   it("a text id passes unchanged", async () => {
     installer(new FauxClient([new FauxFlux([], { statut: 500 })], [withCall("n1")]));
-    const out = await F.llamaChatWithToolsStream(Q, [outil("a")]);
+    const out = await llamaChatWithToolsStream(Q, [outil("a")]);
     const message = (out["choices"] as Dict[])[0]!["message"] as Dict;
     expect((message["tool_calls"] as Dict[])[0]!["id"]).toBe("n1");
   });
@@ -333,7 +343,7 @@ describe("tool calls of a non-stream fallback reply", () => {
         [withCall(5), reponse(200, { choices: [{ finish_reason: "stop", message: { content: "texte" } }] })],
       ),
     );
-    const out = await F.llamaChatWithToolsStream(Q, [outil("a")]);
+    const out = await llamaChatWithToolsStream(Q, [outil("a")]);
     expect((out["choices"] as Dict[])[0]).toEqual({
       finish_reason: "stop",
       message: { role: "assistant", content: "texte" },
@@ -368,7 +378,7 @@ describe("partiels et reprise d'un flux coupé", () => {
         ),
       ]),
     );
-    const out = await F.llamaChatWithToolsStream(Q, [outil("write_file")], {
+    const out = await llamaChatWithToolsStream(Q, [outil("write_file")], {
       onToolCallDelta: (...a) => {
         deltas.push(a);
       },
@@ -391,7 +401,7 @@ describe("partiels et reprise d'un flux coupé", () => {
         }),
       ]),
     );
-    let out = await F.llamaChatWithToolsStream(Q, [outil("a")], { chatId: "c1", userId: "alice" });
+    let out = await llamaChatWithToolsStream(Q, [outil("a")], { chatId: "c1", userId: "alice" });
     expect(out["partial"]).toBe(true);
     await vi.waitFor(() => expect(etat.arrets).toHaveLength(1));
     etat.arrets = [];
@@ -403,7 +413,7 @@ describe("partiels et reprise d'un flux coupé", () => {
         ],
       ]),
     );
-    out = await F.llamaChatWithToolsStream(Q, [outil("a")], { chatId: "c1", userId: "alice" });
+    out = await llamaChatWithToolsStream(Q, [outil("a")], { chatId: "c1", userId: "alice" });
     expect(out["partial"]).toBe(true);
     await new Promise((r) => setTimeout(r, 10));
     expect(etat.arrets).toEqual([]);
@@ -426,7 +436,7 @@ describe("partiels et reprise d'un flux coupé", () => {
       data({ choices: [{ delta: { content: " le monde" } }] }),
       fin("stop"),
     ]);
-    const out = await F.llamaChatWithToolsStream(Q, [outil("a")], {
+    const out = await llamaChatWithToolsStream(Q, [outil("a")], {
       chatId: "c1",
       userId: "alice",
       onContentToken: (t) => {
@@ -458,7 +468,7 @@ describe("partiels et reprise d'un flux coupé", () => {
       ]),
     );
     const montre: string[] = [];
-    const out = await F.llamaChatWithToolsStream(Q, [outil("a")], {
+    const out = await llamaChatWithToolsStream(Q, [outil("a")], {
       chatId: "c1",
       userId: "alice",
       onContentToken: (t) => {
@@ -475,10 +485,10 @@ describe("partiels et reprise d'un flux coupé", () => {
     const neuf = new SseStreamResult();
     prev.contentParts.push("abcdef");
     neuf.contentParts.push("abc");
-    F.keepResumedText(prev, neuf);
+    keepResumedText(prev, neuf);
     expect(prev.content()).toBe("abcdef");
     const vus: string[] = [];
-    const cb = F.skipping((s) => {
+    const cb = skipping((s) => {
       vus.push(s);
     }, 5);
     for (const s of ["😀b", "cde", "f"]) await cb!(s);
@@ -501,7 +511,7 @@ describe("erreurs, tentatives et disjoncteur", () => {
         ],
       ]),
     );
-    const e = await F.llamaChatWithToolsStream(Q, [outil("a")]).catch((x: unknown) => x);
+    const e = await llamaChatWithToolsStream(Q, [outil("a")]).catch((x: unknown) => x);
     expect(e).toBeInstanceOf(LLMFailure);
     expect((e as LLMFailure).kind).toBe(KIND_CONTEXT_OVERFLOW);
     expect(c.nStream).toBe(1);
@@ -513,7 +523,7 @@ describe("erreurs, tentatives et disjoncteur", () => {
     const client = new FauxClient([[]]);
     client.stream = () => Promise.reject(new ConnectError("All connection attempts failed"));
     installer(client);
-    const e = await F.llamaChatWithToolsStream(Q, [outil("a")], { modelOverride: "m1" }).catch(
+    const e = await llamaChatWithToolsStream(Q, [outil("a")], { modelOverride: "m1" }).catch(
       (x: unknown) => x,
     );
     expect(e).toBeInstanceOf(LLMFailure);
@@ -527,7 +537,7 @@ describe("reprises du raisonnement", () => {
 
   it("reprise native : continue_final_message, outils gardés", async () => {
     const c = installer(new FauxClient([STOP]));
-    const out = await F.llamaChatWithToolsStream([{ role: "user", content: "continue" }], [outil("mytool")], {
+    const out = await llamaChatWithToolsStream([{ role: "user", content: "continue" }], [outil("mytool")], {
       thinkingMode: true,
       resumeThink: "raisonnement acquis",
     });
@@ -544,7 +554,7 @@ describe("reprises du raisonnement", () => {
 
   it("repli prefill : bloc de réflexion fermé, consigne de conclusion, réflexion coupée au gabarit", async () => {
     const c = installer(new FauxClient([STOP]));
-    await F.llamaChatWithToolsStream([{ role: "user", content: "continue" }], [outil("mytool")], {
+    await llamaChatWithToolsStream([{ role: "user", content: "continue" }], [outil("mytool")], {
       thinkingMode: true,
       resumeThink: "raisonnement acquis",
       resumeNativeOk: false,
@@ -561,7 +571,7 @@ describe("reprises du raisonnement", () => {
 
   it("reprise native refusée (4xx) : non-support mémorisé, même appel rejoué en prefill", async () => {
     const c = installer(new FauxClient([new FauxFlux([], { statut: 400 }), STOP]));
-    await F.llamaChatWithToolsStream([{ role: "user", content: "continue" }], [outil("mytool")], {
+    await llamaChatWithToolsStream([{ role: "user", content: "continue" }], [outil("mytool")], {
       thinkingMode: true,
       resumeThink: "raisonnement acquis",
       modelOverride: "m-ancien",
@@ -574,7 +584,7 @@ describe("reprises du raisonnement", () => {
   it("reprise de prose refusée : abandon sans repli", async () => {
     const c = installer(new FauxClient([new FauxFlux([], { statut: 400 }), STOP]));
     await expect(
-      F.llamaChatWithToolsStream([{ role: "user", content: "q" }], [outil("a")], { resumeContent: "début" }),
+      llamaChatWithToolsStream([{ role: "user", content: "q" }], [outil("a")], { resumeContent: "début" }),
     ).rejects.toBeInstanceOf(LLMFailure);
     expect(c.nStream).toBe(1);
   });
@@ -582,12 +592,12 @@ describe("reprises du raisonnement", () => {
 
 describe("borne du raisonnement et racine du serveur", () => {
   it("seuil : jamais sans plafond ni budget ; 80 % du plafond ; le budget souple gagne s'il est plus bas", () => {
-    expect(F.reasoningCapChars({})).toBe(0);
-    expect(F.reasoningCapChars({ max_tokens: 1000 })).toBe(Math.trunc(800 * 3.3));
+    expect(reasoningCapChars({})).toBe(0);
+    expect(reasoningCapChars({ max_tokens: 1000 })).toBe(Math.trunc(800 * 3.3));
     const r = surchargerConfig({ LLAMA_REASONING_SOFT_BUDGET_TOKENS: 100 });
     try {
-      expect(F.reasoningCapChars({ max_tokens: 1000 })).toBe(Math.trunc(100 * 3.3));
-      expect(F.reasoningCapChars({})).toBe(Math.trunc(100 * 3.3));
+      expect(reasoningCapChars({ max_tokens: 1000 })).toBe(Math.trunc(100 * 3.3));
+      expect(reasoningCapChars({})).toBe(Math.trunc(100 * 3.3));
     } finally {
       r();
     }
@@ -595,7 +605,7 @@ describe("borne du raisonnement et racine du serveur", () => {
 
   it("E24 : budget de réflexion de l'interface reporté en seuil de fermeture (réflexion seulement), borné", () => {
     const ui = (b: unknown, mt?: number): number | null =>
-      F.budgetReflexionInterface(mt === undefined ? {} : { max_tokens: mt }, { thinking_budget_tokens: b });
+      budgetReflexionInterface(mt === undefined ? {} : { max_tokens: mt }, { thinking_budget_tokens: b });
     expect([
       ui(100),
       ui(2000),
@@ -608,18 +618,18 @@ describe("borne du raisonnement et racine du serveur", () => {
       ui(1.9e3),
     ]).toEqual([512, 2000, 131072, 1000, null, null, null, 512, 1900]);
     expect(
-      F.reasoningCapChars(
+      reasoningCapChars(
         { max_tokens: 100000 },
         { thinkingMode: true, samplingOverride: { thinking_budget_tokens: 2000 } },
       ),
     ).toBe(Math.trunc(2000 * 3.3));
     expect(
-      F.reasoningCapChars(
+      reasoningCapChars(
         { max_tokens: 100000 },
         { thinkingMode: false, samplingOverride: { thinking_budget_tokens: 2000 } },
       ),
     ).toBe(Math.trunc(80000 * 3.3));
-    expect(F.reasoningCapChars({}, { thinkingMode: true, samplingOverride: {} })).toBe(0);
+    expect(reasoningCapChars({}, { thinkingMode: true, samplingOverride: {} })).toBe(0);
   });
 
   it("E24 : jamais de thinking_budget_tokens dans un payload avec outils ; la fermeture part au seuil de l'interface", async () => {
@@ -632,7 +642,7 @@ describe("borne du raisonnement et racine du serveur", () => {
         ],
       ]),
     );
-    await F.llamaChatWithToolsStream(Q, [outil("a")], {
+    await llamaChatWithToolsStream(Q, [outil("a")], {
       thinkingMode: true,
       samplingOverride: { thinking_budget_tokens: 512 },
     });
@@ -658,7 +668,7 @@ describe("borne du raisonnement et racine du serveur", () => {
     );
     const r = surchargerConfig({ LLAMA_REASONING_SOFT_BUDGET_TOKENS: 10 });
     try {
-      await F.llamaChatWithToolsStream(Q, [outil("a")], { thinkingMode: true, chatId: "c1" });
+      await llamaChatWithToolsStream(Q, [outil("a")], { thinkingMode: true, chatId: "c1" });
     } finally {
       r();
     }
@@ -667,21 +677,21 @@ describe("borne du raisonnement et racine du serveur", () => {
   });
 
   it("racine du serveur depuis l'URL de complétion", () => {
-    expect(F.endpointBase("http://h:8080/v1/chat/completions")).toBe("http://h:8080");
-    expect(F.endpointBase("http://h/api/v1/")).toBe("http://h/api");
-    expect(F.endpointBase("http://h/chat/completions")).toBe("http://h");
-    expect(F.endpointBase("http://h/v1/completions")).toBe("http://h");
-    expect(F.endpointBase("")).toBe("");
-    expect(F.endpointBase("///")).toBe("");
-    expect(F.endpointBase(null)).toBe("");
+    expect(endpointBase("http://h:8080/v1/chat/completions")).toBe("http://h:8080");
+    expect(endpointBase("http://h/api/v1/")).toBe("http://h/api");
+    expect(endpointBase("http://h/chat/completions")).toBe("http://h");
+    expect(endpointBase("http://h/v1/completions")).toBe("http://h");
+    expect(endpointBase("")).toBe("");
+    expect(endpointBase("///")).toBe("");
+    expect(endpointBase(null)).toBe("");
   });
 
   it("racine du serveur : longue suite de barres au milieu d'une URL en temps linéaire", () => {
     const debut = performance.now();
-    const r = F.endpointBase("/".repeat(60_000) + "x");
+    const r = endpointBase("/".repeat(60_000) + "x");
     expect(performance.now() - debut).toBeLessThan(1000);
     expect(r.length).toBe(60_001);
-    expect(F.endpointBase("http://h/v1" + "/".repeat(60_000))).toBe("http://h");
+    expect(endpointBase("http://h/v1" + "/".repeat(60_000))).toBe("http://h");
   });
 });
 
@@ -699,7 +709,7 @@ describe("annulation", () => {
       ]),
     );
     await expect(
-      F.llamaChatWithToolsStream(Q, [outil("a")], {
+      llamaChatWithToolsStream(Q, [outil("a")], {
         chatId: "c1",
         signal: ctrl.signal,
         onContentToken: () => ctrl.abort(new DOMException("stop", "AbortError")),

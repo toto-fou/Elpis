@@ -12,9 +12,7 @@ import FindMyWay from "find-my-way";
 import type { HTTPMethod } from "find-my-way";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { creerAppToolhost } from "../../../toolhost/src/app";
-import { composer as composerHote } from "../../../toolhost/src/composition";
-import { configParDefaut } from "../../../toolhost/src/config";
+import { composer as composerHote, configParDefaut, creerAppToolhost } from "@elpis/toolhost";
 import { composer } from "../../src/composition";
 import { installerCrochetJournal } from "../../src/journal";
 import { installerRelaisModeles } from "../../src/llm/cache-modeles";

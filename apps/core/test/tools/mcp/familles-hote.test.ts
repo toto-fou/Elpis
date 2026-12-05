@@ -10,9 +10,8 @@ import type { ConfigMcp } from "@elpis/mcp";
 import { getUsername, Heartbeat } from "@elpis/mcp-tools";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { lireGolden } from "../../../../../packages/mcp-tools/test/familles-test";
-import { argumentsRequis, hoteDesGoldens } from "../../../../../packages/mcp-tools/test/hote-goldens";
-import type { HoteGoldens } from "../../../../../packages/mcp-tools/test/hote-goldens";
+import { argumentsRequis, hoteDesGoldens, lireGolden } from "@elpis/mcp-tools/test";
+import type { HoteGoldens } from "@elpis/mcp-tools/test";
 import { installerCrochetJournal } from "../../../src/journal";
 import {
   brancherDelaiFamille,

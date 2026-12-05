@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/test/build/precharge-police.test.ts — la police des icônes est préchargée à l'URL exacte que style.css demande, sur les pages telles que le core les sert (réécriture des `?v=` des vendor comprise) ; celle d'un habillage, à une URL que sa feuille polices.css demande. */
+/** apps/core/test/web/precharge-police.test.ts — la police des icônes est préchargée à l'URL exacte que style.css demande, sur les pages telles que le core les sert (réécriture des `?v=` des vendor comprise) ; celle d'un habillage, à une URL que sa feuille polices.css demande. */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { Pages } from "../../../core/src/web/pages";
+import { Pages } from "../../src/web/pages";
 
-const FRONTEND = join(import.meta.dirname, "..", "..");
+const FRONTEND = join(import.meta.dirname, "..", "..", "..", "frontend");
 const FEUILLE = "vendor/src/regular/style.css";
 
 /** URL de la police telle que la feuille Phosphor la demande, résolue contre l'URL (avec `?v=`) de la feuille. */

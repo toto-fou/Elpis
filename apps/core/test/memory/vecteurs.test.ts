@@ -20,7 +20,17 @@ import {
 import { CTX } from "../../src/context/config-contexte";
 import { sansCompteurs } from "./aides-astral";
 import { astral } from "../vecteurs-moteur";
-import * as journalMemoire from "../../src/memory/journal";
+import {
+  append,
+  diff,
+  get,
+  isUndone,
+  journalPath,
+  origins,
+  purge,
+  records,
+  reglerJournalPourTests,
+} from "../../src/memory/journal";
 import type { Ecriture } from "../../src/memory/journal";
 import type { ErreurPython } from "@elpis/common";
 import {
@@ -247,29 +257,22 @@ describe("journal (vecteurs Python)", () => {
     const horloges = [1759830000.0, 1759830000.5, 1759830001.25, 1e9 + 0.1];
     for (let i = 0; i < 300; i++) horloges.push(1759830100.0 + i);
     let n = 0;
-    const remettre = journalMemoire.reglerJournalPourTests({
+    const remettre = reglerJournalPourTests({
       horloge: () => horloges.shift() ?? Number.NaN,
       jeton: () => (++n).toString(16).padStart(8, "0"),
     });
     try {
       const ops: (string | null)[] = [];
-      for (const a of V.journal_ecrit.ajouts)
-        ops.push(await journalMemoire.append(d, a as unknown as Ecriture));
+      for (const a of V.journal_ecrit.ajouts) ops.push(await append(d, a as unknown as Ecriture));
       expect(ops).toEqual(V.journal_ecrit.ops);
-      expect(jsonLines(await readFile(journalMemoire.journalPath(d), "utf8"))).toEqual(
-        jsonLines(V.journal_ecrit.fichier),
-      );
+      expect(jsonLines(await readFile(journalPath(d), "utf8"))).toEqual(jsonLines(V.journal_ecrit.fichier));
       for (let i = 0; i < 251; i++)
-        await journalMemoire.append(d, { action: "add", store: "memory", before: [], after: [`n${i}`] });
+        await append(d, { action: "add", store: "memory", before: [], after: [`n${i}`] });
       // Retired rows: two entries hold U+0085 or U+2028 inside a string; the recorded run cut them into extra lines (so it trimmed two appends earlier), the journal is read by "\n" only.
-      expect(jsonLines(await readFile(journalMemoire.journalPath(d), "utf8"))).toEqual(
+      expect(jsonLines(await readFile(journalPath(d), "utf8"))).toEqual(
         jsonLines(V.journal_ecrit.rogne).slice(2),
       );
-      const purges = [
-        await journalMemoire.purge(d),
-        await journalMemoire.purge(d),
-        await journalMemoire.purge(path.join(d, "absent")),
-      ];
+      const purges = [await purge(d), await purge(d), await purge(path.join(d, "absent"))];
       expect(purges).toEqual(V.journal_ecrit.purge);
     } finally {
       remettre();
@@ -279,7 +282,7 @@ describe("journal (vecteurs Python)", () => {
   it("relit, cherche, différencie et date les écritures", async () => {
     const d = await dossierTemporaire();
     const L = V.journal_lu;
-    await writeFile(journalMemoire.journalPath(d), L.texte, "utf8");
+    await writeFile(journalPath(d), L.texte, "utf8");
     // Retired rows: a text or an object standing for the list of entries (Python `list(x)` of it); records joined by U+000B or U+2028 instead of a line feed. No writer produces them.
     const retirees = new Set(["dddd4444", "eeee5555", "AAAA1111"]);
     const lisible = (r: unknown): boolean => !retirees.has((r as { op: string }).op);
@@ -297,22 +300,20 @@ describe("journal (vecteurs Python)", () => {
         after: x["after"] ?? [],
       });
     };
-    const recs = await journalMemoire.records(d);
+    const recs = await records(d);
     expect(recs.map(vue)).toEqual(L.records.filter(lisible).map(vue));
     for (const [op, attendu] of Object.entries(L.get)) {
       if (attendu !== null && !lisible(attendu)) continue;
-      const lu = await journalMemoire.get(d, op);
+      const lu = await get(d, op);
       expect(lu === null ? null : vue(lu), op).toBe(attendu === null ? null : vue(attendu));
     }
     for (const [op, attendu] of Object.entries(L.undone_by))
-      expect(await journalMemoire.isUndone(d, op), op).toBe(attendu !== null);
-    expect(json(recs.map((r) => journalMemoire.diff(r)))).toBe(
-      json(L.diff.filter((_x, i) => lisible(L.records[i]))),
-    );
+      expect(await isUndone(d, op), op).toBe(attendu !== null);
+    expect(json(recs.map((r) => diff(r)))).toBe(json(L.diff.filter((_x, i) => lisible(L.records[i]))));
     for (const o of L.origins) {
       // Retired expectation: the vector's `user` case is fed by the one line with text for lists (`dddd4444`), which is skipped, so no entry has an origin.
       const attendu = o.store === "user" ? o.entries.map(() => null) : o.origins;
-      const readOrigins = await journalMemoire.origins(d, o.store, o.entries);
+      const readOrigins = await origins(d, o.store, o.entries);
       // Retired entries: those whose recorded origin is the record joined by U+000B.
       const kept = attendu
         .map((x, i) => ((x as { op?: string } | null)?.op === "AAAA1111" ? -1 : i))
@@ -327,9 +328,9 @@ describe("journal corrompu", () => {
     for (const c of V.origines_illisibles) {
       const d = await dossierTemporaire();
       const ligne = `{"op": "a1", "store": "memory", "before": [], "after": ${c.after}}\n`;
-      await writeFile(journalMemoire.journalPath(d), ligne, "utf8");
-      expect(await journalMemoire.origins(d, "memory", ["x"]), c.after).toEqual([null]);
-      expect(await journalMemoire.records(d), c.after).toEqual([]);
+      await writeFile(journalPath(d), ligne, "utf8");
+      expect(await origins(d, "memory", ["x"]), c.after).toEqual([null]);
+      expect(await records(d), c.after).toEqual([]);
     }
   });
 });

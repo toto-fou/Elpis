@@ -5,11 +5,9 @@ import { ENV_MOTEUR } from "../moteur-environnement";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type * as ModuleConstantes from "../../src/llm/constantes";
 import { decoder, lireVecteurs, rejouer } from "../vecteurs-moteur";
 import type { Attendu } from "../vecteurs-moteur";
 
-type Constantes = typeof ModuleConstantes;
 type Dict = Record<string, unknown>;
 
 interface Scenario {
@@ -28,7 +26,7 @@ interface Scenario {
 const vecteurs = lireVecteurs<{ scenarios: Scenario[] }>("moteur-constantes");
 
 /** Un démarrage : env posée, réglages de config, puis import neuf du module (lu au chargement, comme l'import Python). */
-async function demarrer(scenario: Pick<Scenario, "env" | "config">): Promise<Constantes> {
+async function demarrer(scenario: Pick<Scenario, "env" | "config">) {
   vi.resetModules();
   for (const nom of ENV_MOTEUR) vi.stubEnv(nom, scenario.env[nom]);
   const cfg = await import("@elpis/config");
@@ -83,7 +81,7 @@ describe("vecteurs Python de llm_core/_constants.py", () => {
       const C = await demarrer(scenario);
       for (const [nom, valeur] of Object.entries(scenario.constantes))
         if (!CONSTANTES_RETIREES.has(nom))
-          expect(C[nomTs(nom) as keyof Constantes], nom).toEqual(decoder(valeur));
+          expect(C[nomTs(nom) as keyof typeof C], nom).toEqual(decoder(valeur));
       // Retired rows: a chat key that is neither text nor a number was hashed through its Python spelling, a lone surrogate raised an encoding error.
       for (const c of scenario.slots.filter(
         (r) => (typeof r.chat === "string" || typeof r.chat === "number") && !("erreur" in r),

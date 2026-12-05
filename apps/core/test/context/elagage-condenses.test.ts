@@ -9,13 +9,23 @@ import { contientContenuElide } from "@elpis/mcp-tools";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Dict } from "@elpis/common";
 
-import * as P from "../../src/context/elagage";
-import type * as Jetons from "../../src/context/tokens";
+import {
+  PRUNE_CLEARED_MARKER,
+  applyPruneMarks,
+  argsPruneKey,
+  condensePrunedOutput,
+  condenseWriteArguments,
+  estCleArguments,
+  estMarqueurElague,
+  pruneKey,
+  sanitizeMessageHistory,
+  selectPruneKeys,
+} from "../../src/context/elagage";
 import { expandHistoryForLlm } from "../../src/turn/historique";
 import { messageAssistant } from "../../src/turn/persistance";
 
 vi.mock("../../src/context/tokens", async (importOriginal) => {
-  const reel = await importOriginal<typeof Jetons>();
+  const reel = await importOriginal<object>();
   return {
     ...reel,
     // Même doublure que elagage.test.ts : 4 + longueur (points de code) du contenu texte, sinon 54.
@@ -71,7 +81,7 @@ describe("élagage aligné sur le Python : fenêtre protégée intacte, marques 
     ...pas("list_files", { path: "." }, "y"),
   ];
   const marquees = (cles: readonly string[], p: readonly Dict[][]): boolean[] =>
-    p.map((x) => cles.includes(P.pruneKey(x[1]!)!));
+    p.map((x) => cles.includes(pruneKey(x[1]!)!));
 
   /** 3 petites très anciennes, une vieille de 20 Ko, 10 petites récentes, 2 pas protégés. */
   function session(): { messages: Dict[]; grosse: string; anciennes: string[] } {
@@ -88,24 +98,24 @@ describe("élagage aligné sur le Python : fenêtre protégée intacte, marques 
       ...recentes.flat(),
       ...proteges(),
     ];
-    return { messages, grosse: P.pruneKey(grosse[1]!)!, anciennes: anciennes.map((p) => P.pruneKey(p[1]!)!) };
+    return { messages, grosse: pruneKey(grosse[1]!)!, anciennes: anciennes.map((p) => pruneKey(p[1]!)!) };
   }
 
   it("une grosse sortie dans la fenêtre protégée reste ; tout ce qui la dépasse part", async () => {
     regler(22_100, 500);
     const { messages, grosse, anciennes } = session();
-    const cles = await P.selectPruneKeys(messages, { ctxSize: 1_000_000 });
+    const cles = await selectPruneKeys(messages, { ctxSize: 1_000_000 });
     expect(cles).toStrictEqual([...anciennes].reverse());
     expect(cles).not.toContain(grosse);
-    expect(await P.selectPruneKeys(structuredClone(messages), { ctxSize: 1_000_000 })).toStrictEqual(cles);
+    expect(await selectPruneKeys(structuredClone(messages), { ctxSize: 1_000_000 })).toStrictEqual(cles);
   });
 
   it("mêmes déclenchements : rien sous le budget protégé ni sous le gain minimal", async () => {
     regler(30_000, 500);
-    expect(await P.selectPruneKeys(session().messages, { ctxSize: 1_000_000 })).toStrictEqual([]);
+    expect(await selectPruneKeys(session().messages, { ctxSize: 1_000_000 })).toStrictEqual([]);
     restaurer();
     regler(22_100, 5_000);
-    expect(await P.selectPruneKeys(session().messages, { ctxSize: 1_000_000 })).toStrictEqual([]);
+    expect(await selectPruneKeys(session().messages, { ctxSize: 1_000_000 })).toStrictEqual([]);
   });
 
   it("des sorties récentes plus grosses que les anciennes ne partent pas avant elles", async () => {
@@ -122,7 +132,7 @@ describe("élagage aligné sur le Python : fenêtre protégée intacte, marques 
       ...recentes.flat(),
       ...proteges(),
     ];
-    const cles = await P.selectPruneKeys(messages, { ctxSize: 1_000_000 });
+    const cles = await selectPruneKeys(messages, { ctxSize: 1_000_000 });
     expect(marquees(cles, recentes)).toStrictEqual([false, false, false]);
     expect(marquees(cles, [moyenne, ...anciennes]).every(Boolean)).toBe(true);
   });
@@ -134,14 +144,14 @@ describe("élagage aligné sur le Python : fenêtre protégée intacte, marques 
     );
     const deja = pas("read_file", { path: "deja" }, "d".repeat(500));
     const messages = [{ role: "user", content: "q" }, ...anciennes.flat(), ...deja, ...proteges()];
-    const cleDeja = P.pruneKey(deja[1]!)!;
-    const pendantLeRun = await P.selectPruneKeys(messages, { ctxSize: 1_000_000, alreadyMarked: [cleDeja] });
+    const cleDeja = pruneKey(deja[1]!)!;
+    const pendantLeRun = await selectPruneKeys(messages, { ctxSize: 1_000_000, alreadyMarked: [cleDeja] });
     expect(pendantLeRun).not.toContain(cleDeja);
     expect(marquees(pendantLeRun, anciennes).filter(Boolean).length).toBe(9);
     const recharge = messages.map((m) =>
-      m === deja[1] ? { ...m, content: P.condensePrunedOutput(m["content"] as string, null) } : m,
+      m === deja[1] ? { ...m, content: condensePrunedOutput(m["content"] as string, null) } : m,
     );
-    expect(await P.selectPruneKeys(recharge, { ctxSize: 1_000_000 })).toStrictEqual(pendantLeRun);
+    expect(await selectPruneKeys(recharge, { ctxSize: 1_000_000 })).toStrictEqual(pendantLeRun);
   });
 
   it("appels parallèles : leurs sorties restent ensemble du même côté de la fenêtre protégée", async () => {
@@ -162,8 +172,8 @@ describe("élagage aligné sur le Python : fenêtre protégée intacte, marques 
     ];
     const recente = pas("grep", { pattern: "x" }, "r".repeat(300));
     const messages = [{ role: "user", content: "q" }, ...vieille, ...lot, ...recente, ...proteges()];
-    const cles = await P.selectPruneKeys(messages, { ctxSize: 1_000_000 });
-    expect(cles).toStrictEqual([P.pruneKey(vieille[1]!)]);
+    const cles = await selectPruneKeys(messages, { ctxSize: 1_000_000 });
+    expect(cles).toStrictEqual([pruneKey(vieille[1]!)]);
   });
 });
 
@@ -180,37 +190,35 @@ describe("H-03 : condensé d'une ligne à la place du marqueur fixe", () => {
       total_lines: 412,
       content: "c".repeat(500),
     });
-    expect(P.condensePrunedOutput(lecture, appel("read_file", { path: "src/a.ts" }))).toBe(
+    expect(condensePrunedOutput(lecture, appel("read_file", { path: "src/a.ts" }))).toBe(
       `[Old tool output cleared: read_file ok, path=src/a.ts, ${lecture.length} chars, lines=412 — use session_search to retrieve it]`,
     );
     const shell = JSON.stringify({ ok: true, returncode: 1, stdout: "FAIL x\n".repeat(30) });
-    expect(P.condensePrunedOutput(shell, appel("execute_shell", { command: "npm   test\n--run" }))).toBe(
+    expect(condensePrunedOutput(shell, appel("execute_shell", { command: "npm   test\n--run" }))).toBe(
       `[Old tool output cleared: execute_shell ok, command=npm test --run, ${shell.length} chars, exit=1 — use session_search to retrieve it]`,
     );
     const grep = JSON.stringify({ ok: true, format: "grep", matches: 12, content: "l\n".repeat(12) });
-    expect(P.condensePrunedOutput(grep, appel("read_file", { path: "b.py", pattern: "def " }))).toBe(
+    expect(condensePrunedOutput(grep, appel("read_file", { path: "b.py", pattern: "def " }))).toBe(
       `[Old tool output cleared: read_file ok, path=b.py, ${grep.length} chars, 12 matches — use session_search to retrieve it]`,
     );
     const echec = JSON.stringify({ ok: false, error: "not_found", message: "no such file" });
-    expect(P.condensePrunedOutput(echec, appel("read_file", { path: "zz" }))).toBe(
+    expect(condensePrunedOutput(echec, appel("read_file", { path: "zz" }))).toBe(
       `[Old tool output cleared: read_file error, path=zz, ${echec.length} chars, error=not_found — use session_search to retrieve it]`,
     );
-    expect(P.condensePrunedOutput("Error: boom\ntrace", undefined)).toBe(
+    expect(condensePrunedOutput("Error: boom\ntrace", undefined)).toBe(
       "[Old tool output cleared: tool error, 17 chars — use session_search to retrieve it]",
     );
   });
 
   it("une seule ligne, argument tronqué, reconnu comme marqueur (fixe ou condensé)", () => {
-    const m = P.condensePrunedOutput("ok", appel("fetch", { url: `https://h/${"p".repeat(200)}` }));
+    const m = condensePrunedOutput("ok", appel("fetch", { url: `https://h/${"p".repeat(200)}` }));
     expect(m).not.toContain("\n");
     expect(m).toContain(`url=https://h/${"p".repeat(70)}…,`);
     expect(m.endsWith("use session_search to retrieve it]")).toBe(true);
-    expect(P.estMarqueurElague(m)).toBe(true);
-    expect(P.estMarqueurElague(P.PRUNE_CLEARED_MARKER)).toBe(true);
-    expect(P.estMarqueurElague("[Old tool output cleared but\nuse session_search to retrieve it]")).toBe(
-      false,
-    );
-    expect(P.estMarqueurElague("sortie ordinaire")).toBe(false);
+    expect(estMarqueurElague(m)).toBe(true);
+    expect(estMarqueurElague(PRUNE_CLEARED_MARKER)).toBe(true);
+    expect(estMarqueurElague("[Old tool output cleared but\nuse session_search to retrieve it]")).toBe(false);
+    expect(estMarqueurElague("sortie ordinaire")).toBe(false);
   });
 
   it("stable d'un tour à l'autre : même condensé dans la vue du run et dans l'historique rejoué", () => {
@@ -219,9 +227,9 @@ describe("H-03 : condensé d'une ligne à la place du marqueur fixe", () => {
       { path: "src/x.ts" },
       JSON.stringify({ ok: true, content: "y".repeat(3000) }),
     );
-    const cle = P.pruneKey(t!)!;
-    const vue = P.applyPruneMarks([{ role: "user", content: "q" }, a, t], [cle]) as Dict[];
-    const vue2 = P.applyPruneMarks(structuredClone([{ role: "user", content: "q" }, a, t]), [cle]) as Dict[];
+    const cle = pruneKey(t!)!;
+    const vue = applyPruneMarks([{ role: "user", content: "q" }, a, t], [cle]) as Dict[];
+    const vue2 = applyPruneMarks(structuredClone([{ role: "user", content: "q" }, a, t]), [cle]) as Dict[];
     expect(JSON.stringify(vue2)).toBe(JSON.stringify(vue));
     const rejoue = expandHistoryForLlm(
       [
@@ -243,7 +251,7 @@ describe("H-03 : condensé d'une ligne à la place du marqueur fixe", () => {
     regler(10, 10);
     const vieux = pas("read_file", { path: "v" }, "v".repeat(400));
     const marque = pas("read_file", { path: "m" }, "m".repeat(400));
-    marque[1]!["content"] = P.condensePrunedOutput("m".repeat(400), marque[0]!["tool_calls"]);
+    marque[1]!["content"] = condensePrunedOutput("m".repeat(400), marque[0]!["tool_calls"]);
     const neuf = pas("read_file", { path: "n" }, "n".repeat(400));
     const messages = [
       { role: "user", content: "q" },
@@ -253,9 +261,9 @@ describe("H-03 : condensé d'une ligne à la place du marqueur fixe", () => {
       ...pas("ls", {}, "1"),
       ...pas("ls", {}, "2"),
     ];
-    expect(await P.selectPruneKeys(messages, { ctxSize: 1_000_000 })).toStrictEqual([
-      P.pruneKey(neuf[1]!),
-      P.pruneKey(vieux[1]!),
+    expect(await selectPruneKeys(messages, { ctxSize: 1_000_000 })).toStrictEqual([
+      pruneKey(neuf[1]!),
+      pruneKey(vieux[1]!),
     ]);
   });
 });
@@ -280,10 +288,10 @@ describe("H-04 : arguments volumineux des écritures anciennes condensés", () =
     regler(0, 0);
     const { messages, ecriture, recente } = session();
     const avant = JSON.stringify(messages);
-    const cles = await P.selectPruneKeys(messages, { ctxSize: 100_000 });
-    expect(cles).toStrictEqual([P.argsPruneKey((ecriture[0]!["tool_calls"] as Dict[])[0])]);
-    expect(cles.every(P.estCleArguments)).toBe(true);
-    const vue = P.applyPruneMarks(messages, cles) as Dict[];
+    const cles = await selectPruneKeys(messages, { ctxSize: 100_000 });
+    expect(cles).toStrictEqual([argsPruneKey((ecriture[0]!["tool_calls"] as Dict[])[0])]);
+    expect(cles.every(estCleArguments)).toBe(true);
+    const vue = applyPruneMarks(messages, cles) as Dict[];
     expect(JSON.stringify(messages)).toBe(avant);
     const args = ((vue[1]!["tool_calls"] as Dict[])[0]!["function"] as Dict)["arguments"] as string;
     expect(JSON.parse(args)).toStrictEqual({
@@ -292,8 +300,8 @@ describe("H-04 : arguments volumineux des écritures anciennes condensés", () =
     });
     expect(vue.slice(2)).toStrictEqual(messages.slice(2));
     expect(vue.at(-2)).toBe(recente[0]);
-    expect(P.sanitizeMessageHistory(vue)[1]).toStrictEqual(vue[1]);
-    const vue2 = P.applyPruneMarks(structuredClone(messages), cles);
+    expect(sanitizeMessageHistory(vue)[1]).toStrictEqual(vue[1]);
+    const vue2 = applyPruneMarks(structuredClone(messages), cles);
     expect(JSON.stringify(vue2)).toBe(JSON.stringify(vue));
   });
 
@@ -306,13 +314,11 @@ describe("H-04 : arguments volumineux des écritures anciennes condensés", () =
       ...pas("ls", {}, "1"),
       ...pas("ls", {}, "2"),
     ];
-    expect(await P.selectPruneKeys(messages, { ctxSize: 100_000 })).toStrictEqual([]);
+    expect(await selectPruneKeys(messages, { ctxSize: 100_000 })).toStrictEqual([]);
   });
 
   it("le condensé émis est celui que l'hôte d'outils refuse à l'écriture (motif partagé)", () => {
-    const elide = JSON.parse(
-      P.condenseWriteArguments(JSON.stringify({ path: "a", content: contenu })),
-    ) as Dict;
+    const elide = JSON.parse(condenseWriteArguments(JSON.stringify({ path: "a", content: contenu }))) as Dict;
     expect(contientContenuElide(elide["content"])).toBe(true);
     expect(contientContenuElide(elide["path"])).toBe(false);
   });
@@ -326,7 +332,7 @@ describe("H-04 : arguments volumineux des écritures anciennes condensés", () =
         { old_str: "court", new_str: "c".repeat(900) },
       ],
     });
-    const elide = JSON.parse(P.condenseWriteArguments(args)) as Dict;
+    const elide = JSON.parse(condenseWriteArguments(args)) as Dict;
     expect(elide).toStrictEqual({
       path: "m.ts",
       action: "multi",
@@ -346,9 +352,9 @@ describe("H-04 : arguments volumineux des écritures anciennes condensés", () =
   it("une écriture déjà condensée n'est pas recomptée ; le décompte affiché ne compte que les sorties", async () => {
     regler(0, 0);
     const { messages } = session();
-    const cles = await P.selectPruneKeys(messages, { ctxSize: 100_000 });
-    expect(await P.selectPruneKeys(messages, { ctxSize: 100_000, alreadyMarked: cles })).toStrictEqual([]);
-    expect(P.estCleArguments(P.pruneKey(messages[2]!))).toBe(false);
+    const cles = await selectPruneKeys(messages, { ctxSize: 100_000 });
+    expect(await selectPruneKeys(messages, { ctxSize: 100_000, alreadyMarked: cles })).toStrictEqual([]);
+    expect(estCleArguments(pruneKey(messages[2]!))).toBe(false);
     const [msg] = messageAssistant(
       "ok",
       "",
@@ -359,7 +365,7 @@ describe("H-04 : arguments volumineux des écritures anciennes condensés", () =
         taskUsage: {},
         filesChanged: new Map(),
         compactions: [],
-        pruneKeys: [P.pruneKey(messages[2]!), ...cles],
+        pruneKeys: [pruneKey(messages[2]!), ...cles],
         msgs: [],
         isContinue: false,
       },

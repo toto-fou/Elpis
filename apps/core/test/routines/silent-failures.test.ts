@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/routines/silent-failures.test.ts — an unreadable tool policy refuses the run instead of widening its tools. */
-import type * as CategoriesModule from "../../src/tools/categories";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("../../src/tools/categories", async (original) => ({
-  ...(await original<typeof CategoriesModule>()),
+  ...(await original<object>()),
   toolsDeniedFor: () => {
     throw new Error("policy unreadable");
   },

@@ -16,7 +16,7 @@ import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import WebSocket from "ws";
 
-import { remplacerBase } from "../../../core/src/base";
+import { remplacerBase } from "@elpis/core/test";
 import { installerUsageTerminal } from "../../src/terminal/quota";
 import { reglagesWs } from "../../src/terminal/ws";
 import { configTest, hoteTest, SVC } from "../aides";

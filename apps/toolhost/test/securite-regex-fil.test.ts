@@ -18,7 +18,12 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BacTest, dossierTemporaire, PYTHON } from "./files/aides";
-import * as calcul from "../src/files/calcul-execution";
+import {
+  REGEX_LENTE,
+  SessionCalcul,
+  avecFilCalcul,
+  installerDelaiRegex,
+} from "../src/files/calcul-execution";
 import {
   compilePattern,
   matcher,
@@ -54,11 +59,11 @@ beforeEach(() => {
   vi.stubEnv("APP_FILE_HISTORY_DIR", path.join(racine, "fh"));
   vi.stubEnv("FSTOOLS_FLOCK", "0");
   installerFabriqueEspace(async () => new Espace(bac.sandboxPath, 7, new AgentClient(bac)));
-  calcul.installerDelaiRegex?.(DELAI_MS);
+  installerDelaiRegex?.(DELAI_MS);
 });
 
 afterEach(async () => {
-  calcul.installerDelaiRegex?.(null);
+  installerDelaiRegex?.(null);
   installerFabriqueEspace(null);
   vi.unstubAllEnvs();
   await bac.arreter();
@@ -359,7 +364,7 @@ describe("desktop_wait(match=true)", () => {
 describe("SessionCalcul : recherches de motifs", () => {
   it("le thread en plein calcul est tué à l'échéance ; l'appel ne relance plus rien, le suivant repart", async () => {
     const m = compilePattern(LENT);
-    const fil = new calcul.SessionCalcul();
+    const fil = new SessionCalcul();
     try {
       expect(await fil.present(m, "!")).toBe(true);
       const s = await surveiller(() =>
@@ -370,18 +375,18 @@ describe("SessionCalcul : recherches de motifs", () => {
       );
       boucleLibre(s);
       expect(s.ms).toBeGreaterThanOrEqual(DELAI_MS - 50);
-      expect(s.r?.message).toBe(calcul.REGEX_LENTE);
+      expect(s.r?.message).toBe(REGEX_LENTE);
       const t = performance.now();
-      await expect(fil.present(m, "!")).rejects.toThrow(calcul.REGEX_LENTE);
+      await expect(fil.present(m, "!")).rejects.toThrow(REGEX_LENTE);
       expect(performance.now() - t).toBeLessThan(200);
     } finally {
       await fil.fermer();
     }
-    await expect(calcul.avecFilCalcul((f) => f.present(m, "!"))).resolves.toBe(true);
+    await expect(avecFilCalcul((f) => f.present(m, "!"))).resolves.toBe(true);
   }, 60_000);
 
   it("mêmes résultats que sur place sur les vecteurs de motifs (recherche, occurrences, remplacement, lignes, refus)", async () => {
-    calcul.installerDelaiRegex(30_000);
+    installerDelaiRegex(30_000);
     const V = JSON.parse(readFileSync(new URL("./vecteurs/fs-regex.json", import.meta.url), "utf-8")) as {
       cas: { motif: string; flags: number; textes?: { texte: string }[] }[];
     };
@@ -389,7 +394,7 @@ describe("SessionCalcul : recherches de motifs", () => {
     const MULTILINE = 8;
     const DOTALL = 16;
     let vus = 0;
-    await calcul.avecFilCalcul(async (fil) => {
+    await avecFilCalcul(async (fil) => {
       for (const cas of V.cas) {
         if (cas.textes === undefined || (cas.flags & ~(IGNORECASE | MULTILINE | DOTALL)) !== 0) continue;
         let m;

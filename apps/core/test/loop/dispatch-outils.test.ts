@@ -13,7 +13,27 @@ import { extractPwScreenshotUrl, extractPwVisionCapture, pwVerbOf } from "@elpis
 import type { SousAgent } from "@elpis/security";
 import type { Dict } from "@elpis/common";
 
-import * as D from "../../src/loop/dispatch-outils";
+import {
+  CycleGuard,
+  GRACE_ECHEANCE_S,
+  NATIF,
+  TEXTE,
+  TruncationGuard,
+  actionCycleSignature,
+  buildCallMeta,
+  changedFilesOf,
+  classifyTextReply,
+  desktopEventExtra,
+  detectActionCycle,
+  executeSingleToolCall,
+  isLocalTool,
+  lengthCutIsCtxFull,
+  openNativeRound,
+  openTextRound,
+  relaunchUnparsedCall,
+  runToolBatch,
+  writeEventExtra,
+} from "../../src/loop/dispatch-outils";
 import { extractToolCalls } from "../../src/loop/analyse-appels";
 import { callStatus, executeToolBatch, exitCode, NON_DEMARRE } from "../../src/loop/execution-outils";
 import { installerJobsBoucle, installerTokenHex, installerVisionBureau } from "../../src/loop/ports";
@@ -95,7 +115,7 @@ afterEach(() => {
 
 describe("fonctions pures du dispatch (vecteurs Python)", () => {
   it("fichiers modifiés et champs d'écriture du tool_result", () => {
-    for (const [r, attendu] of V.fichiers) expect(D.changedFilesOf(r)).toStrictEqual(attendu);
+    for (const [r, attendu] of V.fichiers) expect(changedFilesOf(r)).toStrictEqual(attendu);
     // Retired: arguments that are no object (the loop holds decoded objects).
     // Retired too: a dry run written with surrounding spaces, as a number other than 0 and 1, or as a list or object (the tool reads the flag as `boolean()` does: not trimmed).
     const readsAsTool = (a: unknown): boolean => {
@@ -106,7 +126,7 @@ describe("fonctions pures du dispatch (vecteurs Python)", () => {
     };
     for (const [outil, args, r, attendu] of V.ecritures.filter(([, a]) => isObject(a) && readsAsTool(a)))
       expect(
-        D.writeEventExtra(outil, args as Dict, r === null ? null : pyJsonDumps(r)),
+        writeEventExtra(outil, args as Dict, r === null ? null : pyJsonDumps(r)),
         `${outil} ${JSON.stringify(args)}`,
       ).toStrictEqual(attendu);
   });
@@ -123,16 +143,16 @@ describe("fonctions pures du dispatch (vecteurs Python)", () => {
       }
     };
     for (const [o, r, w, attendu] of V.desktop.filter(([, r]) => sigIsText(r)))
-      expect(D.desktopEventExtra(o, r, w)).toStrictEqual(attendu);
+      expect(desktopEventExtra(o, r, w)).toStrictEqual(attendu);
     // Retired: a value that is a boolean, a list or an object (the signature only compares; it no longer spells values as Python does).
     const plain = (a: unknown): boolean =>
       isObject(a) &&
       Object.values(a as Dict).every((v) => v === null || typeof v === "string" || typeof v === "number");
     for (const [o, a, f, attendu] of V.signatures.filter(([, a]) => plain(a)))
-      expect(D.actionCycleSignature(o, a as Dict, f)).toBe(attendu);
+      expect(actionCycleSignature(o, a as Dict, f)).toBe(attendu);
     for (const [suite, detections, reste] of V.cycles) {
       const buf: string[] = [];
-      expect(suite.map((s) => D.detectActionCycle(buf, s))).toEqual(detections);
+      expect(suite.map((s) => detectActionCycle(buf, s))).toEqual(detections);
       expect(buf).toEqual(reste);
     }
   });
@@ -140,7 +160,7 @@ describe("fonctions pures du dispatch (vecteurs Python)", () => {
   it("coupe length : fenêtre pleine ou plafond ; statut d'appel et code de sortie", () => {
     // Retired: a window size written as text (the loop always holds a number).
     for (const [u, c, attendu] of V.coupes.filter(([, c]) => typeof c !== "string"))
-      expect(D.lengthCutIsCtxFull(readReportedUsage(u), c as number | null)).toBe(attendu);
+      expect(lengthCutIsCtxFull(readReportedUsage(u), c as number | null)).toBe(attendu);
     for (const [p, r, s, statut, rc] of V.statuts) {
       expect(callStatus(p, r, s)).toBe(statut);
       // Retired: a return code written `2.0` was a float for Python (no code); read natively it is the code 2.
@@ -153,10 +173,10 @@ describe("fonctions pures du dispatch (vecteurs Python)", () => {
       // Retired: a call id that is a number, a chat id that is not text.
       if (typeof callId !== "string" || (chatId !== null && typeof chatId !== "string")) continue;
       expect(
-        D.buildCallMeta({ isLocal, username: "alice", chatId, liveShell, callId, runLogTok: "tok", userId }),
+        buildCallMeta({ isLocal, username: "alice", chatId, liveShell, callId, runLogTok: "tok", userId }),
       ).toStrictEqual(attendu);
     }
-    for (const [cfg, attendu] of V.locaux) expect(D.isLocalTool(new Map([["t", cfg]]), "t")).toBe(attendu);
+    for (const [cfg, attendu] of V.locaux) expect(isLocalTool(new Map([["t", cfg]]), "t")).toBe(attendu);
   });
 
   it("préparation des lots natif (arguments, erreurs exactes) et texte (ids legacy, appels synthétiques)", async () => {
@@ -201,7 +221,7 @@ describe("fonctions pures du dispatch (vecteurs Python)", () => {
         { id: "c9", function: "x" },
         { function: { name: null, arguments: "{}" } },
       ];
-      const prep = await D.openNativeRound(ctx, new RunRecord(), [], {
+      const prep = await openNativeRound(ctx, new RunRecord(), [], {
         live: new LiveText(null),
         msg: {},
         toolCalls: appels,
@@ -227,7 +247,7 @@ describe("fonctions pures du dispatch (vecteurs Python)", () => {
         expect(JSON.parse(pyJsonDumps(prep)), JSON.stringify(r.brut)).toStrictEqual(want);
       }
       const wm: Dict[] = [{ role: "assistant", tool_calls: [{ id: "legacy_4_0" }, { id: null }, "x"] }];
-      const prep2 = D.openTextRound(contexte(), new RunRecord(), wm, {
+      const prep2 = openTextRound(contexte(), new RunRecord(), wm, {
         rawText: "<tool_call>x</tool_call> texte",
         calls: [
           ["t", r.brut],
@@ -508,7 +528,7 @@ describe("exécution d'un lot", () => {
     stop.abort(new DOMException("stop", "AbortError"));
     const integres = new Map<string, (a: Dict) => unknown>([["web_search", () => (appele = true)]]);
     await expect(
-      D.executeSingleToolCall("web_search", {}, new Map(), integres, { signal: stop.signal }),
+      executeSingleToolCall("web_search", {}, new Map(), integres, { signal: stop.signal }),
     ).rejects.toThrow("stop");
     expect(appele).toBe(false);
   });
@@ -520,8 +540,8 @@ describe("exécution d'un lot", () => {
     expect(toolTimeoutS("task_wait")).toBe(ATTENTE_MAX_S + 60);
   });
 
-  it("délais : un seul calcul pour la boucle et la façade OpenAPI (sous-agent, image)", () => {
-    expect("toolTimeoutS" in D).toBe(false);
+  it("délais : un seul calcul pour la boucle et la façade OpenAPI (sous-agent, image)", async () => {
+    expect("toolTimeoutS" in (await import("../../src/loop/dispatch-outils"))).toBe(false);
     expect(toolTimeoutS("task")).toBe(TASK_CHILD_TIMEOUT_S + 60);
     expect(toolTimeoutS("generate_image")).toBe(QUEUE_MAX_S + getImageConfig().timeout_sec + 60);
     expect(QUEUE_MAX_S).toBe(3600);
@@ -535,14 +555,14 @@ describe("exécution d'un lot", () => {
         ["lent", (_a, appel) => (recus.push(appel!.signal!), new Promise(() => undefined))],
         ["vite", (_a, appel) => (recus.push(appel!.signal!), Promise.resolve('{"ok": true}'))],
       ]);
-      const delai = JSON.parse(String(await D.executeSingleToolCall("lent", {}, new Map(), integres)));
+      const delai = JSON.parse(String(await executeSingleToolCall("lent", {}, new Map(), integres)));
       expect(delai["error"]).toBe("timeout");
       expect(recus[0]?.aborted).toBe(true);
       const stop = new AbortController();
-      const arrete = D.executeSingleToolCall("vite", {}, new Map(), integres, { signal: stop.signal });
+      const arrete = executeSingleToolCall("vite", {}, new Map(), integres, { signal: stop.signal });
       expect(await arrete).toBe('{"ok": true}');
       expect(recus[1]?.aborted).toBe(false);
-      const enCours = D.executeSingleToolCall("lent", {}, new Map(), integres, { signal: stop.signal });
+      const enCours = executeSingleToolCall("lent", {}, new Map(), integres, { signal: stop.signal });
       stop.abort(new DOMException("stop", "AbortError"));
       await expect(enCours).rejects.toThrow("stop");
       expect(recus[2]?.aborted).toBe(true);
@@ -562,12 +582,12 @@ describe("exécution d'un lot", () => {
       ["web_fetch", () => new Promise(() => undefined)],
     ]);
     const appel = (nom: string, resteMs: number): Promise<unknown> =>
-      D.executeSingleToolCall(nom, {}, new Map(), integres, { sousAgent: sa(resteMs) });
+      executeSingleToolCall(nom, {}, new Map(), integres, { sousAgent: sa(resteMs) });
     expect(await appel("web_search", 60_000)).toBe('{"ok": true}');
     expect(JSON.parse(String(await appel("web_search", -1)))["error"]).toBe("time_limit");
     const t0 = performance.now();
     expect(JSON.parse(String(await appel("web_fetch", 20)))["error"]).toBe("timeout");
-    expect(performance.now() - t0).toBeGreaterThanOrEqual(D.GRACE_ECHEANCE_S * 1000);
+    expect(performance.now() - t0).toBeGreaterThanOrEqual(GRACE_ECHEANCE_S * 1000);
   });
 
   it("interruption d'un outil sans annulation de l'appelant : erreur d'outil ordinaire", async () => {
@@ -601,7 +621,7 @@ describe("lot complet et relances", () => {
     });
     const rec = new RunRecord();
     const wm: Dict[] = [];
-    const prepared = await D.openNativeRound(ctx, rec, wm, {
+    const prepared = await openNativeRound(ctx, rec, wm, {
       live: new LiveText(null),
       msg: {},
       toolCalls: [
@@ -611,9 +631,9 @@ describe("lot complet et relances", () => {
       iterClean: "je lance",
       iteration: 0,
     });
-    const issue = await D.runToolBatch(D.NATIF, ctx, rec, deps(), wm, prepared, {
+    const issue = await runToolBatch(NATIF, ctx, rec, deps(), wm, prepared, {
       iteration: 0,
-      cycle: new D.CycleGuard(),
+      cycle: new CycleGuard(),
     });
     expect(issue).toEqual({ hadSuccess: true, cycleHardStopped: false });
     expect(evenements.map((e) => [e["type"], e["call_id"]])).toEqual([
@@ -637,7 +657,7 @@ describe("lot complet et relances", () => {
     const lancer = async (subagent: ChampsRun["subagent"]): Promise<void> => {
       const ctx = contexte({ onEvent: (e) => void evenements.push(e), builtinHandlers: handlers, subagent });
       const rec = new RunRecord();
-      const prepared = await D.openNativeRound(ctx, rec, [], {
+      const prepared = await openNativeRound(ctx, rec, [], {
         live: new LiveText(null),
         msg: {},
         toolCalls: [
@@ -650,9 +670,9 @@ describe("lot complet et relances", () => {
         iterClean: "",
         iteration: 0,
       });
-      await D.runToolBatch(D.NATIF, ctx, rec, deps(), [], prepared, {
+      await runToolBatch(NATIF, ctx, rec, deps(), [], prepared, {
         iteration: 0,
-        cycle: new D.CycleGuard(),
+        cycle: new CycleGuard(),
       });
     };
     await lancer({ type: "implement", read_only: false });
@@ -695,7 +715,7 @@ describe("lot complet et relances", () => {
     });
     const rec = new RunRecord();
     const wm: Dict[] = [];
-    const prepared = await D.openNativeRound(ctx, rec, wm, {
+    const prepared = await openNativeRound(ctx, rec, wm, {
       live: new LiveText(null),
       msg: {},
       toolCalls: [
@@ -705,9 +725,9 @@ describe("lot complet et relances", () => {
       iterClean: "",
       iteration: 0,
     });
-    await D.runToolBatch(D.NATIF, ctx, rec, deps(), wm, prepared, {
+    await runToolBatch(NATIF, ctx, rec, deps(), wm, prepared, {
       iteration: 0,
-      cycle: new D.CycleGuard(),
+      cycle: new CycleGuard(),
     });
     expect(prises).toEqual([[7, "c1"]]);
     expect(wm.slice(1).map((m) => m["content"])).toEqual([
@@ -748,16 +768,16 @@ describe("lot complet et relances", () => {
     });
     const rec = new RunRecord();
     const wm: Dict[] = [];
-    const prepared = await D.openNativeRound(ctx, rec, wm, {
+    const prepared = await openNativeRound(ctx, rec, wm, {
       live: new LiveText(null),
       msg: {},
       toolCalls: [{ id: "c1", function: { name: "desktop_shot", arguments: "{}" } }],
       iterClean: "",
       iteration: 0,
     });
-    await D.runToolBatch(D.NATIF, ctx, rec, deps(), wm, prepared, {
+    await runToolBatch(NATIF, ctx, rec, deps(), wm, prepared, {
       iteration: 0,
-      cycle: new D.CycleGuard(),
+      cycle: new CycleGuard(),
     });
     expect(ordre).toEqual(["tool_call", "proprietaire tok12345 alice", "annotation_frame", "tool_result"]);
   });
@@ -767,7 +787,7 @@ describe("lot complet et relances", () => {
     const appel = { id: "c1", function: { name: "pw_act", arguments: "{}" } };
     const meta = async (champs: Partial<ChampsRun>): Promise<unknown> =>
       (
-        await D.openNativeRound(contexte({ toolCfgMap: cfg, ...champs }), new RunRecord(), [], {
+        await openNativeRound(contexte({ toolCfgMap: cfg, ...champs }), new RunRecord(), [], {
           live: new LiveText(null),
           msg: {},
           toolCalls: [appel],
@@ -781,7 +801,7 @@ describe("lot complet et relances", () => {
     });
     const sans = (await meta({})) as Dict;
     expect([sans["web_captures"], sans["vision"]]).toEqual([undefined, undefined]);
-    const texte = D.openTextRound(
+    const texte = openTextRound(
       contexte({ toolCfgMap: cfg, webCaptures: true, modelHasVision: true }),
       new RunRecord(),
       [],
@@ -835,16 +855,16 @@ describe("lot complet et relances", () => {
     const lot = async (nom: string, args: Dict): Promise<Dict[]> => {
       const wm: Dict[] = [];
       const rec = new RunRecord();
-      const prepared = await D.openNativeRound(ctx, rec, wm, {
+      const prepared = await openNativeRound(ctx, rec, wm, {
         live: new LiveText(null),
         msg: {},
         toolCalls: [{ id: `c-${nom}`, function: { name: nom, arguments: JSON.stringify(args) } }],
         iterClean: "",
         iteration: 0,
       });
-      await D.runToolBatch(D.NATIF, ctx, rec, deps(), wm, prepared, {
+      await runToolBatch(NATIF, ctx, rec, deps(), wm, prepared, {
         iteration: 0,
-        cycle: new D.CycleGuard(),
+        cycle: new CycleGuard(),
       });
       return wm;
     };
@@ -888,7 +908,7 @@ describe("lot complet et relances", () => {
     rec.runToolHistory.push({ role: "assistant", content: "x" });
     const ctx = contexte({ onEvent: (e) => void evenements.push(e), isCancelled: () => true });
     await expect(
-      D.runToolBatch(D.TEXTE, ctx, rec, deps(), [], [], { iteration: 0, cycle: new D.CycleGuard() }),
+      runToolBatch(TEXTE, ctx, rec, deps(), [], [], { iteration: 0, cycle: new CycleGuard() }),
     ).rejects.toThrow("User cancelled");
     expect(evenements.map((e) => e["type"])).toEqual(["tool_history_partial"]);
   });
@@ -896,15 +916,10 @@ describe("lot complet et relances", () => {
   it("relances bornées : appel illisible, outil inconnu, appel perdu dans le raisonnement", async () => {
     const ctx = contexte({ builtinHandlers: new Map([["lire", () => "ok"]]) });
     const live = new LiveText(null);
-    const illisible = await D.classifyTextReply(
-      ctx,
-      live,
-      '<tool_call>{"name": "lire", oops}</tool_call>',
-      1,
-    );
+    const illisible = await classifyTextReply(ctx, live, '<tool_call>{"name": "lire", oops}</tool_call>', 1);
     const wm: Dict[] = [];
     const rec = new RunRecord();
-    let [relance, n] = await D.relaunchUnparsedCall(rec, wm, illisible, {
+    let [relance, n] = await relaunchUnparsedCall(rec, wm, illisible, {
       live,
       iterThinking: "",
       iteration: 1,
@@ -913,24 +928,24 @@ describe("lot complet et relances", () => {
     expect([relance, n]).toEqual([true, 1]);
     expect(String(wm[wm.length - 1]!["content"])).toContain("could not be parsed");
     live.parts.push('{"name": "inconnu", "arguments": {}}');
-    const inconnu = await D.classifyTextReply(ctx, live, '{"name": "inconnu", "arguments": {}}', 2);
+    const inconnu = await classifyTextReply(ctx, live, '{"name": "inconnu", "arguments": {}}', 2);
     expect([inconnu.rawText, inconnu.unknownNames, live.parts]).toEqual(["", ["inconnu"], []]);
-    [relance, n] = await D.relaunchUnparsedCall(rec, wm, inconnu, {
+    [relance, n] = await relaunchUnparsedCall(rec, wm, inconnu, {
       live,
       iterThinking: "",
       iteration: 2,
       malformedRetry: n,
     });
     expect([relance, n]).toEqual([true, 2]);
-    const perdu = await D.classifyTextReply(ctx, live, "", 3);
-    [relance, n] = await D.relaunchUnparsedCall(rec, wm, perdu, {
+    const perdu = await classifyTextReply(ctx, live, "", 3);
+    [relance, n] = await relaunchUnparsedCall(rec, wm, perdu, {
       live,
       iterThinking: "</parameter></function>",
       iteration: 3,
       malformedRetry: n,
     });
     expect([relance, n]).toEqual([false, 2]);
-    [relance] = await D.relaunchUnparsedCall(rec, wm, perdu, {
+    [relance] = await relaunchUnparsedCall(rec, wm, perdu, {
       live,
       iterThinking: "</tool_call>",
       iteration: 3,
@@ -944,7 +959,7 @@ describe("lot complet et relances", () => {
     const ctx = contexte({ onEvent: (e) => void evenements.push(e) });
     const rec = new RunRecord();
     rec.ctxSize = 1000;
-    const g = new D.TruncationGuard();
+    const g = new TruncationGuard();
     const wm: Dict[] = [];
     const sorties: boolean[] = [];
     for (const pt of [100, 990, 100])
@@ -970,7 +985,7 @@ describe("lot complet et relances", () => {
 
 describe("identity keys of object arguments", () => {
   it("the native round strips them from arguments that arrive as an object, keeping the others", async () => {
-    const prepared = await D.openNativeRound(contexte(), new RunRecord(), [], {
+    const prepared = await openNativeRound(contexte(), new RunRecord(), [], {
       live: new LiveText(null),
       msg: {},
       toolCalls: [
@@ -991,7 +1006,7 @@ describe("a call written as text: an integer beyond 2^53 keeps its digits", () =
   /** The arguments text stored with the round, the JSON the tool transport sends, and the correction message, for calls read from `text`. */
   function round(text: string): unknown[] {
     const working: Dict[] = [];
-    const prepared = D.openTextRound(contexte(), new RunRecord(), working, {
+    const prepared = openTextRound(contexte(), new RunRecord(), working, {
       rawText: text,
       calls: extractToolCalls(text) ?? [],
       finish: "stop",
@@ -1040,7 +1055,7 @@ describe("a call written as text: an integer beyond 2^53 keeps its digits", () =
   });
 
   it("a long integer standing for the tool name is an unknown name, written with its digits", async () => {
-    const reply = await D.classifyTextReply(
+    const reply = await classifyTextReply(
       contexte(),
       new LiveText(null),
       '{"name": 12345678901234567890, "arguments": {}}',

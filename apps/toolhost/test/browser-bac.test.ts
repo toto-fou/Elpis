@@ -22,11 +22,10 @@ import {
   sandboxAdminConfigDepuis,
   UserSandbox,
 } from "@elpis/sandbox";
-import { executorsSection } from "@elpis/sandbox/test";
+import { executorsSection, FauxCli } from "@elpis/sandbox/test";
+import type { Regle } from "@elpis/sandbox/test";
 import { chargerAutorite, RelaisNavigateur, reglagesAutorite } from "@elpis/browser";
 
-import { FauxCli } from "../../../packages/sandbox/test/aides";
-import type { Regle } from "../../../packages/sandbox/test/aides";
 import {
   arreterNavigateursBac,
   bacIndisponible,

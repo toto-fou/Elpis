@@ -8,7 +8,6 @@ import { Readable } from "node:stream";
 import { parseConfigFile, surchargerConfig } from "@elpis/config";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import * as bac from "../src/index";
 import {
   agentEmpreinte,
   CAPABILITIES,
@@ -143,8 +142,8 @@ describe("constantes", () => {
     ).toEqual([false, false, true, true, false]);
   });
 
-  it("plus d'export privdrop", () => {
-    expect("privdrop" in bac).toBe(false);
+  it("plus d'export privdrop", async () => {
+    expect("privdrop" in (await import("../src/index"))).toBe(false);
   });
 
   it("version des options de lancement : 13", () => {

@@ -11,7 +11,7 @@ import { ouvrirEnMemoire, ServeurOutils } from "@elpis/mcp-tools";
 import type { ConnexionEnMemoire } from "@elpis/mcp-tools";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ClientBrut } from "../../../packages/mcp-tools/test/aides";
+import { ClientBrut } from "@elpis/mcp-tools/test";
 import { outilsBrowser } from "../src/mcp/browser";
 import { journalMuet } from "./aides";
 import { FauxNavigateur, SESSION, SITE } from "./faux-navigateur";

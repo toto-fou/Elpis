@@ -3,9 +3,9 @@
 import { strict as assert } from "node:assert";
 import { it } from "vitest";
 
-import * as M from "../src/utils/minimal-edit";
+import { apply, compute } from "../src/utils/minimal-edit";
 
-const vaEtVient = (a: string, b: string) => M.apply(a, M.compute(a, b));
+const vaEtVient = (a: string, b: string) => apply(a, compute(a, b));
 
 it("les trois corruptions relevées à la relecture", () => {
   assert.equal(vaEtVient("x\ny\nz\n", "x\ny\nNEW\nz\n"), "x\ny\nNEW\nz\n");
@@ -14,8 +14,8 @@ it("les trois corruptions relevées à la relecture", () => {
 });
 
 it("textes identiques : aucune édition", () => {
-  assert.equal(M.compute("a\nb", "a\nb"), null);
-  assert.equal(M.compute("", ""), null);
+  assert.equal(compute("a\nb", "a\nb"), null);
+  assert.equal(compute("", ""), null);
 });
 
 it("insertion pure : en tête, au milieu, en fin", () => {
@@ -29,7 +29,7 @@ it("insertion pure : en tête, au milieu, en fin", () => {
     ["a", "a\n"],
   ] as [string, string][]) {
     assert.equal(vaEtVient(a, b), b, JSON.stringify([a, b]));
-    assert.equal((M.compute(a, b)?.range.startLineNumber ?? 0) <= a.split("\n").length, true);
+    assert.equal((compute(a, b)?.range.startLineNumber ?? 0) <= a.split("\n").length, true);
   }
 });
 
@@ -46,12 +46,12 @@ it("suppression pure : en tête, au milieu, en fin, tout", () => {
     assert.equal(vaEtVient(a, b), b, JSON.stringify([a, b]));
   }
   // Lignes entières retirées : aucune ligne nouvelle à signaler.
-  assert.equal(M.compute("a\nb\nc", "a\nc")?.changed, 0);
-  assert.equal(M.compute("a\nb\nc", "a\nb")?.changed, 0);
+  assert.equal(compute("a\nb\nc", "a\nc")?.changed, 0);
+  assert.equal(compute("a\nb\nc", "a\nb")?.changed, 0);
 });
 
 it("remplacement : la fenêtre se limite aux lignes changées", () => {
-  const e = M.compute("a\nb\nc\nd", "a\nB\nC\nd")!;
+  const e = compute("a\nb\nc\nd", "a\nB\nC\nd")!;
   assert.deepStrictEqual(e.range, { startLineNumber: 2, startColumn: 1, endLineNumber: 3, endColumn: 2 });
   assert.equal(e.text, "B\nC");
   assert.deepStrictEqual([e.startLine, e.endLine, e.changed], [2, 3, 2]);
@@ -70,12 +70,12 @@ it("lignes répétées : le suffixe ne mord pas sur le préfixe", () => {
 });
 
 it("CRLF : la colonne de fin ignore le « \\r » (convention Monaco)", () => {
-  const e = M.compute("a\r\nb\r\nc", "a\r\nB\r\nc")!;
+  const e = compute("a\r\nb\r\nc", "a\r\nB\r\nc")!;
   assert.equal(e.range.endColumn, 2); // « b » = 1 caractère, pas « b\r »
 });
 
 it("zone signalée : lignes du NOUVEAU texte", () => {
-  const e = M.compute("a\nz", "a\nb\nc\nz")!;
+  const e = compute("a\nz", "a\nb\nc\nz")!;
   assert.deepStrictEqual([e.startLine, e.endLine, e.changed], [2, 3, 2]);
 });
 

@@ -21,7 +21,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { remplacerBase } from "../../../core/src/base";
+import { remplacerBase } from "@elpis/core/test";
 import { brancherRappelProfil } from "../../src/mcp/espace";
 import { oublierPlancherDebord } from "../../src/mcp/shell/budget";
 import { configTest, hoteTest, SVC } from "../aides";

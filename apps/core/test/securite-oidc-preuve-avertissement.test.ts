@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/securite-oidc-preuve-avertissement.test.ts — la session ouverte après la preuve du titulaire avertit le journal quand le jeton d'identité ne peut pas être gardé (SQLite, PostgreSQL si ELPIS_TEST_PG). */
-import type * as Securite from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { lignesJournal } from "./aides";
@@ -11,9 +10,10 @@ import { OPENSSL_DISPONIBLE } from "./identity/pki-openssl";
 import { ancreIdentite } from "../src/identity/ancre";
 import { preparerRattachement } from "../src/identity/rattachement";
 import { createUser } from "@elpis/auth";
+import type { chiffrerSecret as chiffrerSecretReel } from "@elpis/security";
 
 vi.mock("@elpis/security", async (original) => {
-  const m = await original<typeof Securite>();
+  const m = await original<{ chiffrerSecret: typeof chiffrerSecretReel }>();
   return {
     ...m,
     chiffrerSecret: (t: string, contexte: string) => {

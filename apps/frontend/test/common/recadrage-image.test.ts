@@ -6,7 +6,7 @@ import type { App } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { EtatRecadrage } from "../../src/features/common/recadrage";
-import type * as ModuleDom from "../../src/features/common/recadrage-dom";
+import type { ErreurRecadrage as ErreurRecadrageReel } from "../../src/features/common/recadrage-dom";
 
 const exports: EtatRecadrage[] = [];
 let decodage: () => Promise<unknown> = () =>
@@ -14,7 +14,7 @@ let decodage: () => Promise<unknown> = () =>
 let exportKo = false;
 
 vi.mock("../../src/features/common/recadrage-dom", async (origine) => {
-  const vrai = await origine<typeof ModuleDom>();
+  const vrai = await origine<{ ErreurRecadrage: typeof ErreurRecadrageReel }>();
   const { ErreurRecadrage } = vrai;
   return {
     ...vrai,

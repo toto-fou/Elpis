@@ -14,12 +14,10 @@ import { compresseurDuProcess } from "../../src/context/branchements";
 import { ConversationCompressor, indexPrunedToolOutputs } from "../../src/context/compresseur";
 import { applyPruneMarks, selectPruneKeys } from "../../src/context/elagage";
 import { installerPortCompresseur } from "../../src/context/ports";
-import type * as Jetons from "../../src/context/tokens";
-import type * as Modeles from "../../src/llm/modeles";
 import { sessionSearch } from "../../src/memory/outil";
 
 vi.mock("../../src/context/tokens", async (importOriginal) => {
-  const reel = await importOriginal<typeof Jetons>();
+  const reel = await importOriginal<object>();
   const compter = (messages: readonly unknown[]): number[] =>
     messages.map((m) => {
       const c = typeof m === "object" && m !== null ? (m as Dict)["content"] : undefined;
@@ -33,7 +31,7 @@ vi.mock("../../src/context/tokens", async (importOriginal) => {
   };
 });
 vi.mock("../../src/llm/modeles", async (importOriginal) => ({
-  ...(await importOriginal<typeof Modeles>()),
+  ...(await importOriginal<object>()),
   getModelContextSize: async () => 100_000,
 }));
 

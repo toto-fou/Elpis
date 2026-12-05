@@ -37,11 +37,11 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { LoggingMessageNotificationSchema } from "@modelcontextprotocol/sdk/types.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ClientMcpHttp, pickToolPayload } from "../../core/src/tools/mcp/clients";
+import { ClientMcpHttp, pickToolPayload } from "@elpis/core/test";
+import { demarrerTs } from "@elpis/mcp-tools/test";
 import { RAPPEL_ABSENT } from "../src/files/commun";
 import { NOTE_CONCURRENTE } from "../src/mcp/changements";
 import { BacTest, dossierTemporaire, PYTHON } from "./files/aides";
-import { demarrerTs } from "../../../packages/mcp-tools/test/differentiel";
 import { emitCapMinTokens, oublierPlancherDebord, plancherDebord } from "../src/mcp/shell/budget";
 import { brancherRappelProfil, Espace, installerFabriqueEspace } from "../src/mcp/espace";
 import {

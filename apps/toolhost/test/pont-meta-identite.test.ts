@@ -13,8 +13,7 @@ import type { ContexteAppel } from "@elpis/mcp-tools";
 import { current } from "@elpis/security";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { buildCallMeta } from "../../core/src/loop/dispatch-outils";
-import { ClientMcpHttp, pickToolPayload } from "../../core/src/tools/mcp/clients";
+import { buildCallMeta, ClientMcpHttp, pickToolPayload } from "@elpis/core/test";
 import type { FabriqueNative } from "../src/mcp/natives";
 import { configTest, hoteTest, SVC } from "./aides";
 

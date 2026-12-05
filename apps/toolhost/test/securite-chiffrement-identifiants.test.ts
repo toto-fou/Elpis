@@ -13,7 +13,7 @@ import type { ConnexionEnMemoire } from "@elpis/mcp-tools";
 import { cleFernetPresente, coerceToFernetKey, configurerChiffrement, Fernet } from "@elpis/security";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ClientBrut } from "../../../packages/mcp-tools/test/aides";
+import { ClientBrut } from "@elpis/mcp-tools/test";
 import { baseHote, fermerBaseHote, ouvrirBaseHote } from "../src/base-hote";
 import { outilsBrowser } from "../src/mcp/browser";
 import { journalMuet } from "./aides";

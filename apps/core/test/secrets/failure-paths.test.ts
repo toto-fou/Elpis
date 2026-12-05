@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/secrets/failure-paths.test.ts — a failing column lookup makes the vault key resolution refuse instead of laying a fallback key. */
 import type { Executeur } from "@elpis/db";
-import type * as SecuriteModule from "@elpis/security";
 import { describe, expect, it, vi } from "vitest";
 
 const chargerCleCoffre = vi.hoisted(() => vi.fn());
 
 vi.mock("@elpis/security", async (original) => ({
-  ...(await original<typeof SecuriteModule>()),
+  ...(await original<object>()),
   cleCoffre: () => null,
   chargerCleCoffre,
 }));

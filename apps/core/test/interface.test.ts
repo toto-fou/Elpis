@@ -9,13 +9,8 @@ import { afterAll, describe, expect, it } from "vitest";
 import { configFileOf, invalidateConfigCache, surchargerConfig } from "@elpis/config";
 
 import { creerApp } from "../src/app";
-import {
-  CHEMIN_APERCU_CODE,
-  PAGE_APERCU_CODE,
-  POLITIQUE_APERCU_CODE,
-  POLITIQUE_CSP,
-  SCRIPT_HABILLAGE,
-} from "../src/web/pages";
+import { SCRIPT_HABILLAGE } from "@elpis/contracts";
+import { CHEMIN_APERCU_CODE, PAGE_APERCU_CODE, POLITIQUE_APERCU_CODE, POLITIQUE_CSP } from "../src/web/pages";
 import { hotePourConfig, hoteParDefaut } from "../src/ecoute";
 import { configVoix, drapeauxVoix } from "../src/voice/config";
 import { journalMuet } from "./aides";

@@ -4,7 +4,13 @@ import { surchargerConfig } from "@elpis/config";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Dict } from "@elpis/common";
 
-import * as A from "../../src/context/assemblage";
+import {
+  assembleOperationalContext,
+  buildActiveToolsManifest,
+  buildAxMemoryBlock,
+  buildRuntimeSandboxContext,
+  foldOperationalBlock,
+} from "../../src/context/assemblage";
 import type { ProfilEffectif } from "../../src/context/ports";
 import { CTX } from "../../src/context/config-contexte";
 import {
@@ -171,7 +177,7 @@ describe("assemblage du contexte opérationnel", () => {
     for (const [p, cas] of V.prefixes) {
       prefixe(p);
       for (const [user, attendu] of cas)
-        expect([p, user, await A.buildRuntimeSandboxContext(user)]).toEqual([p, user, attendu]);
+        expect([p, user, await buildRuntimeSandboxContext(user)]).toEqual([p, user, attendu]);
       vi.restoreAllMocks();
     }
   });
@@ -179,7 +185,7 @@ describe("assemblage du contexte opérationnel", () => {
   it("écart SH-09 déclaré : le texte Python remplacé dans les vecteurs, plus jamais émis", async () => {
     expect(BRUT.split(SH09_PYTHON).length - 1).toBeGreaterThan(0);
     prefixe("");
-    const rendu = await A.buildRuntimeSandboxContext("alice");
+    const rendu = await buildRuntimeSandboxContext("alice");
     expect(rendu).not.toContain("READ-ONLY");
     expect(JSON.stringify(rendu)).toContain(SH09);
   });
@@ -187,7 +193,7 @@ describe("assemblage du contexte opérationnel", () => {
   it("écart B-21 déclaré : le bloc PATHS Python remplacé dans les vecteurs ; absolu sous /work accepté, plus jamais « all relative »", async () => {
     expect(BRUT.split(B21_PYTHON).length - 1).toBeGreaterThan(0);
     prefixe("");
-    const rendu = await A.buildRuntimeSandboxContext("alice");
+    const rendu = await buildRuntimeSandboxContext("alice");
     expect(rendu).not.toContain("all relative");
     expect(rendu).not.toContain('path="~/file"');
     expect(JSON.stringify(rendu)).toContain(B21);
@@ -200,7 +206,7 @@ describe("assemblage du contexte opérationnel", () => {
       ["alice", RESEAU[0]!],
       ["bob", RESEAU[1]!],
     ] as const) {
-      const rendu = await A.buildRuntimeSandboxContext(user);
+      const rendu = await buildRuntimeSandboxContext(user);
       expect(rendu).toContain(`${ts}\n  • execute_shell`);
       expect(rendu).not.toMatch(/profile '|\(mode: |NONE this session|OPEN via/u);
     }
@@ -210,11 +216,11 @@ describe("assemblage du contexte opérationnel", () => {
     installerPromptsCapacites(null);
     prefixe("");
     const puce = 'shell_job(action="start") returns';
-    expect(await A.buildRuntimeSandboxContext("alice")).not.toContain(puce);
-    expect(await A.buildRuntimeSandboxContext("alice", { shellJob: true })).toContain(puce);
+    expect(await buildRuntimeSandboxContext("alice")).not.toContain(puce);
+    expect(await buildRuntimeSandboxContext("alice", { shellJob: true })).toContain(puce);
     const bloc = async (outils: string[]): Promise<string> =>
       (
-        await A.assembleOperationalContext([{ role: "user", content: "q" }], {
+        await assembleOperationalContext([{ role: "user", content: "q" }], {
           allowedToolNames: outils,
           username: "alice",
         })
@@ -230,7 +236,7 @@ describe("assemblage du contexte opérationnel", () => {
     for (const [noms, attendu] of V.manifestes) {
       const texte = textNames(noms);
       if (texte === null) retired++;
-      else expect(A.buildActiveToolsManifest(texte)).toBe(attendu);
+      else expect(buildActiveToolsManifest(texte)).toBe(attendu);
     }
     expect([retired, V.assemblages.length - ASSEMBLIES.length]).toEqual([1, 54]);
   });
@@ -238,7 +244,7 @@ describe("assemblage du contexte opérationnel", () => {
   it("fold du bloc opérationnel (porteurs exclus, contenu multimodal)", () => {
     for (const [msgs, op, attendu] of V.plis) {
       const copie = msgs.map((m) => ({ ...m }));
-      A.foldOperationalBlock(copie, op);
+      foldOperationalBlock(copie, op);
       expect(copie).toStrictEqual(attendu);
     }
   });
@@ -251,7 +257,7 @@ describe("assemblage du contexte opérationnel", () => {
       SYSTEM_PROMPT_DEFAULT: a.socle,
     } as Parameters<typeof surchargerConfig>[0]);
     try {
-      const vu = await A.assembleOperationalContext(a.messages, {
+      const vu = await assembleOperationalContext(a.messages, {
         allowedToolNames: outils,
         username: a.username,
       });
@@ -275,7 +281,7 @@ describe("assemblage du contexte opérationnel", () => {
         SYSTEM_PROMPT_DEFAULT: a.socle,
       } as Parameters<typeof surchargerConfig>[0]);
       try {
-        const vu = await A.assembleOperationalContext(a.messages, {
+        const vu = await assembleOperationalContext(a.messages, {
           allowedToolNames: outils,
           username: a.username,
         });
@@ -291,10 +297,10 @@ describe("assemblage du contexte opérationnel", () => {
     installerMemoireAx(null);
     installerPromptsCapacites(null);
     prefixe("");
-    expect(await A.buildRuntimeSandboxContext("alice")).toContain(
+    expect(await buildRuntimeSandboxContext("alice")).toContain(
       "  • Network: depends on the sandbox profile",
     );
-    const [vu] = await A.assembleOperationalContext([{ role: "user", content: "github" }], {
+    const [vu] = await assembleOperationalContext([{ role: "user", content: "github" }], {
       allowedToolNames: ["read_file"],
       username: "alice",
     });
@@ -317,7 +323,7 @@ describe("mémoire AX hors de la tête system", () => {
         normalizeUrl: (u) => [u, "/"],
         renderSiteContextual: () => `<site github.com page=${page}>`,
       });
-      return A.assembleOperationalContext([{ role: "user", content: "bonjour github" }], {
+      return assembleOperationalContext([{ role: "user", content: "bonjour github" }], {
         allowedToolNames: ["pw_open", "read_file"],
         username: "alice",
       });
@@ -347,6 +353,6 @@ describe("annulation", () => {
       normalizeUrl: (u) => [u, "/"],
       renderSiteContextual: () => "bloc",
     });
-    await expect(A.buildAxMemoryBlock([{ role: "system", content: "s" }], "alice")).rejects.toThrow("arrêt");
+    await expect(buildAxMemoryBlock([{ role: "system", content: "s" }], "alice")).rejects.toThrow("arrêt");
   });
 });

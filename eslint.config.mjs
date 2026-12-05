@@ -475,7 +475,6 @@ export default defineConfig(
       "apps/toolhost/src/mcp/desktop.ts",
       "apps/core/src/rag/**",
       "apps/core/src/tools/mcp/routes-oauth.ts",
-      "apps/core/src/admin/routes-comptes.ts",
       "packages/http/src/**",
       "packages/mcp-tools/src/serveur.ts",
       // The frozen argument validator itself and the package entry that re-exports it.

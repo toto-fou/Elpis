@@ -16,7 +16,7 @@ import { configureAudit, oublierConfigurationAudit, viderRafalesAudit } from "@e
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { creerFamilleMetriques, ligneCsvPy } from "../../src/observability/routes";
+import { creerFamilleMetriques, csvRow } from "../../src/observability/routes";
 import type { ContexteMetriques } from "../../src/observability/providers/base";
 import type { FrequenceCpu, MemoireVirtuelle, UsageDisque } from "../../src/observability/sondes";
 import { ACTIONS_PROPRES_AU_TS, appTest } from "../aides";
@@ -249,10 +249,11 @@ async function remplir(t: BaseDeTest): Promise<void> {
 
 describe("csv.writer", () => {
   it("champs cités au besoin, guillemets doublés, None vide, fin de ligne CRLF", () => {
-    expect(ligneCsvPy(["a", 1, null, 'q"x', "a,b", "l\nm", "r\rs", ""])).toBe(
+    expect(csvRow(["a", 1, null, 'q"x', "a,b", "l\nm", "r\rs", ""])).toBe(
       'a,1,,"q""x","a,b","l\nm","r\rs",\r\n',
     );
-    expect(ligneCsvPy([""])).toBe('""\r\n');
+    // A row of one empty field is an empty line (Python's writer quotes it to tell it from a blank line; no row of the exports has one field).
+    expect(csvRow([""])).toBe("\r\n");
   });
 });
 

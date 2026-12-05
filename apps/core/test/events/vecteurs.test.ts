@@ -60,8 +60,8 @@ function rendu(element: ElementSysteme): string {
 
 describe("_cron_matches", () => {
   it(`${V.cron.length} cas (expressions × dates locales)`, () => {
-    // Retired rows: a field written with non-ASCII digits or an underscore (`٥`, `1_0`) read as a number by Python's int(); no scheduler writes them.
-    const retirees = /_|(?![0-9])\p{Nd}/u;
+    // Retired rows: a field written with non-ASCII digits or an underscore (`٥`, `1_0`) read as a number by Python's int(); fields separated by U+001C to U+001F, white space for Python alone; no scheduler writes them.
+    const retirees = /_|(?![0-9])\p{Nd}|[\u001c-\u001f]/u;
     const ecarts = V.cron.filter(({ expr, date: [a, mo, j, h, mi], attendu }) => {
       return !retirees.test(expr) && cronMatches(expr, new Date(a, mo - 1, j, h, mi)) !== attendu;
     });

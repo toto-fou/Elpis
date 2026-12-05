@@ -9,7 +9,7 @@ import { Journal } from "@elpis/http";
 import { masquerArgv } from "@elpis/security";
 import { describe, expect, it } from "vitest";
 
-import { exporterCsv, ligneCsvPy } from "../../src/observability/routes";
+import { exporterCsv, csvRow } from "../../src/observability/routes";
 import { textePrometheus } from "../../src/observability/prometheus";
 import type { MemoireVirtuelle, UsageDisque } from "../../src/observability/sondes";
 
@@ -116,13 +116,13 @@ describe("exposition Prometheus", () => {
 
 describe("export CSV", () => {
   it("un texte en forme de formule est neutralisé, un nombre négatif reste un nombre", () => {
-    expect(ligneCsvPy(['=HYPERLINK("http://x")', "+1", "@SUM(A1)", "-cmd", "\tx", -5, 3, "normal"])).toBe(
+    expect(csvRow(['=HYPERLINK("http://x")', "+1", "@SUM(A1)", "-cmd", "\tx", -5, 3, "normal"])).toBe(
       `"'=HYPERLINK(""http://x"")",'+1,'@SUM(A1),'-cmd,'\tx,-5,3,normal\r\n`,
     );
   });
 
   it("déclencheur après `;`, tabulation ou retour neutralisé ; champ à `;` cité (Excel français)", () => {
-    expect(ligneCsvPy(["gpt;=1+1;", 'x;"@SUM(A1)', "a\n-2+3", "a\t+1", "a;b", "a,=1"])).toBe(
+    expect(csvRow(["gpt;=1+1;", 'x;"@SUM(A1)', "a\n-2+3", "a\t+1", "a;b", "a,=1"])).toBe(
       `"gpt;'=1+1;","x;""'@SUM(A1)","a\n'-2+3",a\t'+1,"a;b","a,=1"\r\n`,
     );
     expect(sansFormule({ cmd: "x;=1" }, JSON.stringify({ cmd: "x;=1" }))).toBe('{"cmd":"x;\'=1"}');

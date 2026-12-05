@@ -1,16 +1,14 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/loop/balises-flux.test.ts — découpeur des balises de raisonnement : textes Python coupés à toutes les positions, suites de morceaux, flux SSE consommés. */
+/** apps/core/test/loop/balises-flux.test.ts — découpeur des balises de raisonnement : textes coupés à toutes les positions, suites de morceaux, flux SSE consommés. */
 import "../moteur-environnement";
 
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-
-import { pyJsonDumps } from "@elpis/common";
 
 import { MAX_TAG_LEN, motifBalise, sharedPrefixWithTag, ThinkTagSplitter } from "../../src/loop/balises-flux";
 import type { DecoupeurPensee, FluxSse } from "../../src/llm/providers/llamacpp";
 import { consumeLlamaSse, SseStreamResult } from "../../src/llm/providers/llamacpp";
-import { lireVecteurs } from "../vecteurs-moteur";
 
 type Etape = [[string, string][], boolean];
 type Global = { n: number; empreinte: string };
@@ -39,9 +37,11 @@ interface Vecteurs {
   }[];
 }
 
-const V = lireVecteurs<Vecteurs>("boucle-balises");
+const V = JSON.parse(
+  readFileSync(new URL("../vecteurs/boucle-balises.json", import.meta.url), "utf-8"),
+) as Vecteurs;
 
-/** Même suite d'étapes que le générateur Python : chaque `feed` (ou flush pour `null`), puis le flush final, avec l'état après chacun. */
+/** Même suite d'étapes que le générateur : chaque `feed` (ou flush pour `null`), puis le flush final, avec l'état après chacun. */
 function jouer(morceaux: readonly (string | null)[]): Etape[] {
   const sp = new ThinkTagSplitter();
   const etapes: Etape[] = [];
@@ -54,7 +54,7 @@ function jouer(morceaux: readonly (string | null)[]): Etape[] {
 }
 
 function forme(etapes: Etape[]): string {
-  return pyJsonDumps(etapes, { ensureAscii: true, separators: [",", ":"] });
+  return JSON.stringify(etapes);
 }
 
 function h8(etapes: Etape[]): string {
@@ -101,12 +101,12 @@ function comparerSuites(attendu: string, variantes: number[][], points: string[]
   const coupes = variantes[i] ?? [];
   expect
     .soft(jouer(morceaux(points, coupes)), `${JSON.stringify(texte)} coupé en ${coupes.join(",")}`)
-    .toBe("empreinte Python différente");
+    .toBe("empreinte enregistrée différente");
   expect(obtenu.length).toBe(attendu.length);
 }
 
-describe("équivalences de casse de Python sur les lettres des balises", () => {
-  it("`lower()` (préfixe retenu) et `re.IGNORECASE` (recherche) : mêmes caractères sur les 1 114 112 points de code", () => {
+describe("équivalences de casse sur les lettres des balises", () => {
+  it("`toLowerCase()` (préfixe retenu) et le motif insensible à la casse (recherche) : mêmes caractères sur les 1 114 112 points de code", () => {
     expect(MAX_TAG_LEN).toBe(V.max_tag_len);
     const cles = Object.keys(V.equivalences);
     const lower: Record<string, number[]> = Object.fromEntries(cles.map((b) => [b, []]));
@@ -125,14 +125,14 @@ describe("équivalences de casse de Python sur les lettres des balises", () => {
     }
   });
 
-  it("préfixe partagé avec une balise : mêmes longueurs que `_shared_prefix_with_tag`", () => {
+  it("préfixe partagé avec une balise : mêmes longueurs que l'enregistrement", () => {
     expect(V.prefixes.length).toBeGreaterThan(150);
     for (const p of V.prefixes)
       expect(sharedPrefixWithTag(p.queue, p.balise), `${JSON.stringify(p.queue)} / ${p.balise}`).toBe(p.k);
   });
 });
 
-describe("textes Python rejoués coupés à toutes les positions", () => {
+describe("textes rejoués coupés à toutes les positions", () => {
   it("le corpus couvre balises partielles, imbrications, code, appels d'outil et Unicode", () => {
     expect(V.decoupes.length).toBeGreaterThanOrEqual(75);
     expect(V.decoupes.filter((d) => d.partitions).length).toBeGreaterThanOrEqual(20);
@@ -163,7 +163,7 @@ describe("textes Python rejoués coupés à toutes les positions", () => {
 });
 
 describe("suites de morceaux explicites (morceaux vides, flush au milieu)", () => {
-  it("mêmes segments et même état après chaque morceau que Python", () => {
+  it("mêmes segments et même état après chaque morceau que l'enregistrement", () => {
     expect(V.sequences.length).toBeGreaterThanOrEqual(20);
     for (const s of V.sequences) expect(jouer(s.morceaux), JSON.stringify(s.morceaux)).toEqual(s.etapes);
   });
@@ -186,15 +186,6 @@ class FauxFlux implements FluxSse {
   }
 }
 
-/** Recorded streams whose content is not text: the reader refuses the chunk as malformed, where the recording pins the Python reader's TypeError. */
-function refusedNonTextContent(name: string): { type: string; message: string } | null {
-  if (!["contenu_entier", "contenu_liste", "contenu_dict"].includes(name)) return null;
-  return {
-    type: "ProviderEventError",
-    message: "OpenAI-compatible stream chunk is malformed at choices.0.delta.content",
-  };
-}
-
 describe("flux SSE consommés avec le vrai découpeur (branché sur `consumeLlamaSse`)", () => {
   for (const f of V.flux) {
     it(f.nom, async () => {
@@ -214,7 +205,7 @@ describe("flux SSE consommés avec le vrai découpeur (branché sur `consumeLlam
       } catch (e) {
         erreur = { type: (e as Error).name, message: (e as Error).message };
       }
-      expect(erreur).toEqual(refusedNonTextContent(f.nom) ?? f.erreur);
+      expect(erreur).toEqual(f.erreur);
       expect(evenements).toEqual(f.evenements);
       expect({
         content: puits.content(),

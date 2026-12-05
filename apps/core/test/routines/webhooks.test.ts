@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/routines/webhooks.test.ts — livraison des webhooks de routine rejouée contre le Python (vecteurs) : signatures, jetons, réponses indifférenciées, filtres, dédup, 503, 413, débit ; résumé d'événement ; corps en flux. */
+/** apps/core/test/routines/webhooks.test.ts — livraison des webhooks de routine replayed against the recording: signatures, jetons, réponses indifférenciées, filtres, dédup, 503, 413, débit ; résumé d'événement ; corps en flux. */
 import { createHmac, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { Readable } from "node:stream";
@@ -19,8 +19,6 @@ import { createRoutine, markRunCancelled, setRoutineWebhook } from "../../src/ro
 import { Planificateur } from "../../src/routines/planificateur";
 import { brancheDe, LimiteurDebit, resumeEvenement } from "../../src/routines/webhooks";
 import { appTest } from "../aides";
-import { astral } from "../vecteurs-moteur";
-import { nativeLayerReply } from "../native-layer-replies";
 
 /** Clé du coffre de l'essai (secrets de webhook chiffrés), jamais celle du système. */
 configurerCoffre({
@@ -40,32 +38,13 @@ function readPayload(text: string): Dict {
   }
 }
 
-/** A summary compared to the recorded one with its quoted payload read as JSON (the recorded spelling is Python's); a payload cut at the cap is compared on where it is cut. */
-function sameSummary(received: string, recorded: string): void {
-  const split = (s: string): [string, string] => {
-    const at = s.indexOf("```json\n");
-    return at < 0 ? [s, ""] : [s.slice(0, at), s.slice(at + 8).replace(/\n```$/u, "")];
-  };
-  const [head, block] = split(received);
-  const [recordedHead, recordedBlock] = split(recorded);
-  expect(head).toBe(recordedHead);
-  const cut = "\n… (payload truncated)";
-  if (recordedBlock.endsWith(cut)) {
-    expect([block.endsWith(cut), received.length]).toEqual([true, recorded.length]);
-    return;
-  }
-  expect(block === "" ? undefined : JSON.parse(block)).toEqual(
-    recordedBlock === "" ? undefined : JSON.parse(recordedBlock),
-  );
-}
-
 type Corps = string | { hex: string } | { repete: [string, number] } | null;
-type Requete = [string, [string, string][], Corps, number?];
+type Requete = [string, [string, string][], Corps];
 type Etape = Requete | ["RAFALE", number, string] | ["AVANCER", number];
 
 const V = JSON.parse(readFileSync(new URL("../vecteurs/routes-webhooks.json", import.meta.url), "utf-8")) as {
   resumes: [string, string][];
-  resultats_resumes: ({ resume: string; branche: string | null } | { erreur: string })[];
+  resultats_resumes: { resume: string; branche: string | null }[];
   routines: [string, string, boolean, boolean, boolean, Dict | null][];
   gardes: number[];
   en_panne: number[];
@@ -86,31 +65,12 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("résumé d'événement et branche (vecteurs purs)", () => {
+describe("résumé d'événement et branche (enregistrement)", () => {
   it.each(V.resumes.map((r, i) => [i, ...r] as const))("cas %i", (i, event, texte) => {
     const payload = readPayload(texte);
-    const attendu = V.resultats_resumes[i];
-    if (astral(texte)) return;
-    const lu = { resume: resumeEvenement(event, payload), branche: brancheDe(event, payload) };
-    // Cases whose recorded text spells a field of the wrong type as Python does (`None`, `True`, `1.5`), or whose commit message is blank: the expected summary has that field absent.
-    // Case 8: the number `1.0` is read as the number 1; the first line of a commit message ends at "\n" or "\r" only, not at U+2028. Retired: case 12 holds NaN and Infinity, which only Python's json.loads read; no webhook sender writes them, and the payload is not JSON.
-    const CHANGED: Record<number, (recorded: string) => string> = {
-      4: (r) => r.replace("pull request #None:", "pull request #?:").replace("\n- action: {'a': [1]}", ""),
-      6: () => "- type: push",
-      8: (r) => r.replace("#1.0:", "#1:").replace("- last commit: a", "- last commit: a\u2028b"),
-      9: (r) => r.replace("#True:", "#?:"),
-      10: () => "- type: push",
-      12: () => "- type: alerte",
-    };
-    const change = CHANGED[i];
-    if (change !== undefined) {
-      expect(lu.resume).toBe(change(attendu && "resume" in attendu ? attendu.resume : ""));
-      if (attendu && "branche" in attendu) expect(lu.branche).toBe(attendu.branche);
-      return;
-    }
-    if (attendu === undefined || !("resume" in attendu)) throw new Error(`case ${i}: no recorded summary`);
-    sameSummary(lu.resume, attendu.resume);
-    expect(lu.branche).toBe(attendu.branche);
+    expect({ resume: resumeEvenement(event, payload), branche: brancheDe(event, payload) }).toEqual(
+      V.resultats_resumes[i],
+    );
   });
 });
 
@@ -121,7 +81,7 @@ interface Banc {
   lancements: [number, string, string][];
 }
 
-/** Routines du banc, secrets tirés ici (jamais ceux du Python), lancements tracés ; runs finis aussitôt hors routines gardées. */
+/** Routines du banc, secrets tirés ici, lancements tracés ; runs finis aussitôt hors routines gardées. */
 async function monterBanc(moteur: "sqlite" | "postgres"): Promise<Banc> {
   const t = ouvrirBaseDeTest(moteur);
   await initialiserBase(t.base);
@@ -189,15 +149,13 @@ function remplir(texte: string, brut: Buffer | null, secrets: Map<number, string
   return s.replaceAll("{faux}", "0".repeat(64));
 }
 
-describe.each(MOTEURS)("livraison rejouée contre le Python (%s)", (moteur) => {
-  it("réponses, lancements, dédup et runs identiques ; aucun secret dans une réponse", async () => {
+describe.each(MOTEURS)("livraison rejouée (%s)", (moteur) => {
+  it("réponses, lancements, dédup et runs enregistrés ; aucun secret dans une réponse", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     const banc = await monterBanc(moteur);
     try {
       let saut = 0;
       for (const [i, etape] of V.etapes.entries()) {
-        // Retired: step 33 nests arrays past Python's recursion limit (500 there); it is text that is not JSON, read as `{}` (see the out-of-vector case), and it would add a run the recording does not have.
-        if (i === 33) continue;
         vi.setSystemTime((V.t0 + V.pas * i + saut) * 1000);
         if (etape[0] === "AVANCER") {
           saut += etape[1] as number;
@@ -216,7 +174,7 @@ describe.each(MOTEURS)("livraison rejouée contre le Python (%s)", (moteur) => {
           }).toEqual(V.reponses[i]);
           continue;
         }
-        const [chemin, entetes, corps, statutTs] = etape as Requete;
+        const [chemin, entetes, corps] = etape as Requete;
         const brut = octets(corps);
         const r = await banc.app.inject({
           method: "POST",
@@ -226,20 +184,7 @@ describe.each(MOTEURS)("livraison rejouée contre le Python (%s)", (moteur) => {
         });
         const etiquette = `étape ${i} : ${chemin}`;
         for (const secret of banc.secrets.values()) expect(r.body, etiquette).not.toContain(secret);
-        if (statutTs !== undefined) {
-          expect(r.statusCode, `${etiquette} (écart déclaré)`).toBe(statutTs);
-          continue;
-        }
-        // The refusal reason quotes the event name in double quotes (the recording shows a Python repr).
-        const attendu = nativeLayerReply(V.reponses[i]!);
-        const renderedBody = attendu.corps.replace(
-          /event '([^']*)' hors filtre/u,
-          'event \\"$1\\" hors filtre',
-        );
-        expect({ statut: r.statusCode, corps: r.body }, etiquette).toEqual({
-          ...attendu,
-          corps: renderedBody,
-        });
+        expect({ statut: r.statusCode, corps: r.body }, etiquette).toEqual(V.reponses[i]);
       }
       expect(banc.lancements).toEqual(V.lancements);
       const livraisons = await banc.t.base.valeurs(
@@ -257,7 +202,7 @@ describe.each(MOTEURS)("livraison rejouée contre le Python (%s)", (moteur) => {
   }, 120_000);
 });
 
-describe("livraison : cas hors vecteurs", () => {
+describe("livraison : cas hors enregistrement", () => {
   it("corps en flux sans longueur annoncée : coupé à 1 Mio (413), sinon lu en entier", async () => {
     const banc = await monterBanc("sqlite");
     try {

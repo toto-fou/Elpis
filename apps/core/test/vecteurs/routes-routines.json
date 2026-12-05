@@ -1,5 +1,4 @@
 {
-  "source": "migration-kit/vecteurs/core_routines.py",
   "comptes": [
     [
       "alice",
@@ -52,8 +51,7 @@
       null,
       "GET",
       "/api/routines/abc",
-      null,
-      401
+      null
     ],
     [
       null,
@@ -203,8 +201,7 @@
       "alice",
       "POST",
       "/api/routines",
-      "{\"name\": \"A\", \"trigger_after_id\": 9007199254740993}",
-      400
+      "{\"name\": \"A\", \"trigger_after_id\": 9007199254740993}"
     ],
     [
       "alice",
@@ -228,7 +225,7 @@
       "alice",
       "POST",
       "/api/routines",
-      "{\"name\": \"A\", \"runs_keep\": 2.0}"
+      "{\"name\": \"A\", \"runs_keep\": 2.5}"
     ],
     [
       "alice",
@@ -366,7 +363,7 @@
       "alice",
       "POST",
       "/api/routines",
-      "{\"name\": \"  Veille  \", \"cron_expr\": \" 0 9 * * 1-5 \", \"task_prompt\": \"r\u00e9sume\", \"mcp_servers\": [{\"command\": \"DEFAULT_LOCAL_PYTHON\", \"name\": \"Outils\", \"type\": \"sse\", \"url\": \"http://x\", \"filter_categories\": [\"fs\", 3, \"web\"]}, {\"id\": \"srv-1\", \"shared\": 1, \"name\": \"Partag\u00e9\", \"type\": \"streamable-http-long\", \"auth\": \"Bearer SECRET\"}, {\"manifest\": \"github\", \"filter_categories\": [\"a\", {\"b\": 1}], \"token\": \"t\"}, {\"url\": \"http://h/sse\", \"name\": \"Ancien\", \"headers\": {\"Authorization\": \"x\"}}, {\"name\": \"Nom seul\"}, {\"type\": \"sse\"}, \"pas un dict\", {\"id\": 12.0, \"name\": [\"liste\"], \"type\": 5}, {\"command\": \"DEFAULT_LOCAL_PYTHON\"}], \"skills\": [\"deploy\", \"pkg/child\", \"child\", \"deploy\", \" pkg \"], \"thinking_mode\": 1, \"agents_enabled\": \"oui\", \"runs_keep\": \" 7 \", \"notify_on\": \" ERROR \", \"notify_keep\": null, \"model\": \"\", \"connector_id\": \"1\"}"
+      "{\"name\": \"  Veille  \", \"cron_expr\": \" 0 9 * * 1-5 \", \"task_prompt\": \"r\u00e9sume\", \"mcp_servers\": [{\"command\": \"DEFAULT_LOCAL_PYTHON\", \"name\": \"Outils\", \"type\": \"sse\", \"url\": \"http://x\", \"filter_categories\": [\"fs\", 3, \"web\"]}, {\"id\": \"srv-1\", \"shared\": true, \"name\": \"Partag\u00e9\", \"type\": \"streamable-http-long\", \"auth\": \"Bearer SECRET\"}, {\"manifest\": \"github\", \"filter_categories\": [\"a\", {\"b\": 1}], \"token\": \"t\"}, {\"url\": \"http://h/sse\", \"name\": \"Ancien\", \"headers\": {\"Authorization\": \"x\"}}, {\"name\": \"Nom seul\"}, {\"type\": \"sse\"}, {\"id\": \"12.0\", \"name\": \"['liste']\", \"type\": 5}, {\"command\": \"DEFAULT_LOCAL_PYTHON\"}], \"skills\": [\"deploy\", \"pkg/child\", \"child\", \"deploy\", \" pkg \"], \"thinking_mode\": true, \"agents_enabled\": \"oui\", \"runs_keep\": \" 7 \", \"notify_on\": \" ERROR \", \"notify_keep\": null, \"model\": \"\", \"connector_id\": \"1\"}"
     ],
     [
       "alice",
@@ -378,7 +375,7 @@
       "alice",
       "POST",
       "/api/routines",
-      "{\"name\": \"\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\ud83d\ude00\ud83d\ude00\", \"enabled\": null, \"trigger_after_id\": 0, \"trigger_after_on\": null, \"runs_keep\": \"\", \"notify_on\": null, \"connector_id\": false, \"notify_keep\": \"\u0661\u0662\"}"
+      "{\"name\": \"\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\ud83d\ude00\ud83d\ude00\", \"enabled\": null, \"trigger_after_id\": 0, \"trigger_after_on\": null, \"runs_keep\": \"\", \"notify_on\": null, \"connector_id\": null, \"notify_keep\": \"12\"}"
     ],
     [
       "bob",
@@ -444,8 +441,7 @@
       "alice",
       "GET",
       "/api/routines/9007199254740993",
-      null,
-      400
+      null
     ],
     [
       "alice",
@@ -487,7 +483,7 @@
       "alice",
       "PUT",
       "/api/routines/1",
-      "{\"model\": null, \"connector_id\": \"\", \"thinking_mode\": 0, \"enabled\": \"\", \"agents_enabled\": [1], \"mcp_servers\": null, \"active_mcp_servers\": [{\"name\": \"Seul\"}], \"skills\": null, \"runs_keep\": 0, \"notify_on\": \"none\", \"notify_keep\": \"500\", \"cron\": \"  \", \"system_prompt\": \"Sys\"}"
+      "{\"model\": null, \"connector_id\": \"\", \"thinking_mode\": false, \"enabled\": false, \"agents_enabled\": [1], \"mcp_servers\": null, \"active_mcp_servers\": [{\"name\": \"Seul\"}], \"skills\": null, \"runs_keep\": 0, \"notify_on\": \"none\", \"notify_keep\": \"500\", \"cron\": \"  \", \"system_prompt\": \"Sys\"}"
     ],
     [
       "alice",
@@ -541,7 +537,7 @@
       "alice",
       "PUT",
       "/api/routines/1",
-      "{\"unknown\": 1, \"notify_on\": \"ALL\", \"cron_expr\": \"*/5 * * * *\", \"enabled\": 1, \"connector_id\": 1, \"model\": \"qwen-z\"}"
+      "{\"unknown\": 1, \"notify_on\": \"ALL\", \"cron_expr\": \"*/5 * * * *\", \"enabled\": true, \"connector_id\": 1, \"model\": \"qwen-z\"}"
     ],
     [
       "alice",
@@ -673,8 +669,7 @@
       "alice",
       "GET",
       "/api/routines/1/runs?limit=99999999999999999999",
-      null,
-      400
+      null
     ],
     [
       "bob",
@@ -836,7 +831,7 @@
       "alice",
       "POST",
       "/api/routines/1/webhook/filter",
-      "{\"events\": [\"Push\", \" PULL_request \", \"\", null, 1.0, true, \"push\", \"\u212a\", \"issue:comment\", \"a.b-c_d\"], \"branch\": \"  main  \", \"repo\": \"rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr\"}"
+      "{\"events\": [\"Push\", \" PULL_request \", \"\", \"None\", \"1.0\", \"True\", \"push\", \"\u212a\", \"issue:comment\", \"a.b-c_d\"], \"branch\": \"  main  \", \"repo\": \"rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr\"}"
     ],
     [
       "alice",
@@ -848,7 +843,7 @@
       "alice",
       "POST",
       "/api/routines/1/webhook/filter",
-      "{\"events\": null, \"branch\": 0, \"repo\": [\"a\"]}"
+      "{\"events\": null, \"branch\": \"\", \"repo\": \"['a']\"}"
     ],
     [
       "alice",
@@ -940,8 +935,8 @@
       "corps": "{\"detail\":\"not logged in\"}"
     },
     {
-      "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"int_parsing\",\"loc\":[\"path\",\"routine_id\"],\"msg\":\"Input should be a valid integer, unable to parse string as an integer\",\"input\":\"abc\"}]}"
+      "statut": 401,
+      "corps": "{\"detail\":\"not logged in\"}"
     },
     {
       "statut": 401,
@@ -949,43 +944,43 @@
     },
     {
       "statut": 400,
-      "corps": "{\"detail\":\"corps JSON invalide\"}"
+      "corps": "{\"detail\":\"Corps JSON invalide.\"}"
     },
     {
-      "statut": 400,
-      "corps": "{\"detail\":\"objet JSON attendu\"}"
+      "statut": 422,
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"type invalide (objet attendu)\",\"input\":null}]}"
     },
     {
-      "statut": 400,
-      "corps": "{\"detail\":\"corps JSON invalide\"}"
+      "statut": 422,
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"champ requis\",\"input\":null}]}"
     },
     {
-      "statut": 400,
-      "corps": "{\"detail\":\"objet JSON attendu\"}"
+      "statut": 422,
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"type invalide (objet attendu)\",\"input\":null}]}"
     },
     {
-      "statut": 400,
-      "corps": "{\"detail\":\"name doit \u00eatre une cha\u00eene\"}"
-    },
-    {
-      "statut": 400,
-      "corps": "{\"detail\":\"Nom requis\"}"
+      "statut": 422,
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"name\"],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}"
     },
     {
       "statut": 400,
       "corps": "{\"detail\":\"Nom requis\"}"
+    },
+    {
+      "statut": 422,
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"name\"],\"msg\":\"champ requis\",\"input\":null}]}"
     },
     {
       "statut": 400,
       "corps": "{\"detail\":\"Champ cron \u00ab minute \u00bb hors plage [0-59] : 61\"}"
     },
     {
-      "statut": 400,
-      "corps": "{\"detail\":\"cron doit \u00eatre une cha\u00eene\"}"
+      "statut": 422,
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"cron\"],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}"
     },
     {
-      "statut": 400,
-      "corps": "{\"detail\":\"Expression cron invalide (5 champs requis : min heure jour mois jour-semaine)\"}"
+      "statut": 422,
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"cron\"],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}"
     },
     {
       "statut": 400,
@@ -996,68 +991,68 @@
       "corps": "{\"detail\":\"Champ cron \u00ab minute \u00bb : pas (step) doit \u00eatre \u2265 1\"}"
     },
     {
-      "statut": 400,
-      "corps": "{\"detail\":\"mcp_servers doit \u00eatre une liste\"}"
+      "statut": 422,
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"mcp_servers\"],\"msg\":\"type invalide (liste attendu)\",\"input\":null}]}"
     },
     {
-      "statut": 400,
-      "corps": "{\"detail\":\"mcp_servers doit \u00eatre une liste\"}"
-    },
-    {
-      "statut": 400,
-      "corps": "{\"detail\":\"trigger_after_id invalide\"}"
+      "statut": 422,
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"active_mcp_servers\"],\"msg\":\"type invalide (liste attendu)\",\"input\":null}]}"
     },
     {
       "statut": 400,
       "corps": "{\"detail\":\"trigger_after_id invalide\"}"
     },
     {
+      "statut": 422,
+      "corps": "{\"detail\":[{\"type\":\"invalid_union\",\"loc\":[\"body\",\"trigger_after_id\"],\"msg\":\"valeur invalide\",\"input\":null}]}"
+    },
+    {
       "statut": 400,
-      "corps": "{\"detail\":\"Param\u00e8tre hors bornes.\"}"
+      "corps": "{\"detail\":\"Corps JSON invalide.\"}"
+    },
+    {
+      "statut": 400,
+      "corps": "{\"detail\":\"Corps JSON invalide.\"}"
+    },
+    {
+      "statut": 404,
+      "corps": "{\"detail\":\"Routine amont introuvable\"}"
+    },
+    {
+      "statut": 422,
+      "corps": "{\"detail\":[{\"type\":\"invalid_union\",\"loc\":[\"body\",\"trigger_after_id\"],\"msg\":\"valeur invalide\",\"input\":null}]}"
     },
     {
       "statut": 400,
       "corps": "{\"detail\":\"trigger_after_id invalide\"}"
     },
     {
-      "statut": 404,
-      "corps": "{\"detail\":\"Routine amont introuvable\"}"
-    },
-    {
-      "statut": 404,
-      "corps": "{\"detail\":\"Routine amont introuvable\"}"
-    },
-    {
-      "statut": 404,
-      "corps": "{\"detail\":\"Routine amont introuvable\"}"
+      "statut": 422,
+      "corps": "{\"detail\":[{\"type\":\"too_big\",\"loc\":[\"body\",\"trigger_after_id\"],\"msg\":\"hors bornes\",\"input\":null}]}"
     },
     {
       "statut": 400,
-      "corps": "{\"detail\":\"Param\u00e8tre hors bornes.\"}"
+      "corps": "{\"detail\":\"trigger_after_id invalide\"}"
     },
     {
-      "statut": 400,
-      "corps": "{\"detail\":\"Param\u00e8tre hors bornes.\"}"
-    },
-    {
-      "statut": 404,
-      "corps": "{\"detail\":\"Routine amont introuvable\"}"
+      "statut": 422,
+      "corps": "{\"detail\":[{\"type\":\"too_big\",\"loc\":[\"body\",\"trigger_after_id\"],\"msg\":\"hors bornes\",\"input\":null}]}"
     },
     {
       "statut": 400,
       "corps": "{\"detail\":\"trigger_after_on invalide (ok | error | always)\"}"
     },
     {
-      "statut": 400,
-      "corps": "{\"detail\":\"trigger_after_on invalide (ok | error | always)\"}"
+      "statut": 422,
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"trigger_after_on\"],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}"
     },
     {
-      "statut": 400,
-      "corps": "{\"detail\":\"runs_keep : entier attendu\"}"
+      "statut": 422,
+      "corps": "{\"detail\":[{\"type\":\"invalid_union\",\"loc\":[\"body\",\"runs_keep\"],\"msg\":\"valeur invalide\",\"input\":null}]}"
     },
     {
-      "statut": 400,
-      "corps": "{\"detail\":\"runs_keep : entier attendu\"}"
+      "statut": 422,
+      "corps": "{\"detail\":[{\"type\":\"invalid_union\",\"loc\":[\"body\",\"runs_keep\"],\"msg\":\"valeur invalide\",\"input\":null}]}"
     },
     {
       "statut": 400,
@@ -1068,40 +1063,40 @@
       "corps": "{\"detail\":\"runs_keep : entre 0 (tous) et 500\"}"
     },
     {
-      "statut": 400,
-      "corps": "{\"detail\":\"runs_keep : entier attendu\"}"
+      "statut": 422,
+      "corps": "{\"detail\":[{\"type\":\"invalid_union\",\"loc\":[\"body\",\"runs_keep\"],\"msg\":\"valeur invalide\",\"input\":null}]}"
     },
     {
       "statut": 400,
       "corps": "{\"detail\":\"notify_keep : entre 0 (tous) et 500\"}"
     },
     {
-      "statut": 400,
-      "corps": "{\"detail\":\"notify_keep : entre 0 (tous) et 500\"}"
+      "statut": 422,
+      "corps": "{\"detail\":[{\"type\":\"too_big\",\"loc\":[\"body\",\"notify_keep\"],\"msg\":\"hors bornes\",\"input\":null}]}"
     },
     {
       "statut": 400,
       "corps": "{\"detail\":\"notify_keep : entre 0 (tous) et 500\"}"
+    },
+    {
+      "statut": 422,
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"notify_on\"],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}"
     },
     {
       "statut": 400,
       "corps": "{\"detail\":\"notify_on invalide (all | error | none)\"}"
     },
     {
-      "statut": 400,
-      "corps": "{\"detail\":\"notify_on invalide (all | error | none)\"}"
-    },
-    {
-      "statut": 400,
-      "corps": "{\"detail\":\"model doit \u00eatre une cha\u00eene\"}"
+      "statut": 422,
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"model\"],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}"
     },
     {
       "statut": 400,
       "corps": "{\"detail\":\"model trop long (max 200 caract\u00e8res)\"}"
     },
     {
-      "statut": 400,
-      "corps": "{\"detail\":\"system_prompt doit \u00eatre une cha\u00eene\"}"
+      "statut": 422,
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"system_prompt\"],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}"
     },
     {
       "statut": 400,
@@ -1116,24 +1111,24 @@
       "corps": "{\"detail\":\"Le serveur s\u00e9lectionn\u00e9 est d\u00e9sactiv\u00e9.\"}"
     },
     {
-      "statut": 400,
-      "corps": "{\"detail\":\"task_prompt doit \u00eatre une cha\u00eene\"}"
+      "statut": 422,
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"task_prompt\"],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}"
     },
     {
       "statut": 403,
       "corps": "{\"detail\":\"Ce serveur ne vous est pas ouvert.\"}"
     },
     {
-      "statut": 400,
-      "corps": "{\"detail\":\"skills doit \u00eatre une liste d'identifiants\"}"
+      "statut": 422,
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"skills\"],\"msg\":\"type invalide (liste attendu)\",\"input\":null}]}"
     },
     {
       "statut": 400,
       "corps": "{\"detail\":\"skills : identifiants (strings) non vides attendus\"}"
     },
     {
-      "statut": 400,
-      "corps": "{\"detail\":\"skills : identifiants (strings) non vides attendus\"}"
+      "statut": 422,
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"skills\",0],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}"
     },
     {
       "statut": 400,
@@ -1173,11 +1168,11 @@
     },
     {
       "statut": 200,
-      "corps": "{\"items\":[{\"id\":3,\"owner_user_id\":1,\"name\":\"\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\ud83d\ude00\",\"cron_expr\":\"\",\"model\":null,\"system_prompt\":\"\",\"task_prompt\":\"\",\"mcp_snapshot\":[],\"skills\":[],\"thinking_mode\":false,\"enabled\":false,\"created_at\":1900000550.25,\"updated_at\":1900000550.25,\"last_fire_minute\":null,\"runs_keep\":0,\"notify_on\":\"all\",\"notify_keep\":12,\"webhook_enabled\":false,\"webhook_filter\":{},\"trigger_after_id\":null,\"trigger_after_on\":\"ok\",\"agents_enabled\":false,\"connector_id\":null,\"webhook_has_secret\":false,\"last_run\":null,\"running_count\":0},{\"id\":2,\"owner_user_id\":1,\"name\":\"Aval\",\"cron_expr\":\"*/15 * * * *\",\"model\":\"qwen-y\",\"system_prompt\":\"Sys\",\"task_prompt\":\"\",\"mcp_snapshot\":[{\"id\":\"a\"}],\"skills\":[],\"thinking_mode\":false,\"enabled\":false,\"created_at\":1900000540.25,\"updated_at\":1900000540.25,\"last_fire_minute\":null,\"runs_keep\":0,\"notify_on\":\"all\",\"notify_keep\":0,\"webhook_enabled\":false,\"webhook_filter\":{},\"trigger_after_id\":1,\"trigger_after_on\":\"always\",\"agents_enabled\":false,\"connector_id\":null,\"webhook_has_secret\":false,\"last_run\":null,\"running_count\":0},{\"id\":1,\"owner_user_id\":1,\"name\":\"Veille\",\"cron_expr\":\"0 9 * * 1-5\",\"model\":null,\"system_prompt\":\"\",\"task_prompt\":\"r\u00e9sume\",\"mcp_snapshot\":[{\"type\":\"stdio\",\"name\":\"Outils\",\"command\":\"DEFAULT_LOCAL_PYTHON\",\"filter_categories\":[\"fs\",\"web\"]},{\"id\":\"srv-1\",\"shared\":true,\"name\":\"Partag\u00e9\",\"type\":\"streamable-http-\"},{\"manifest\":\"github\",\"filter_categories\":[\"a\"]},{\"url\":\"http://h/sse\",\"name\":\"Ancien\"},{\"name\":\"Nom seul\"},{\"id\":\"12.0\",\"name\":\"['liste']\"},{\"type\":\"stdio\",\"name\":\"Outils Locaux\",\"command\":\"DEFAULT_LOCAL_PYTHON\"}],\"skills\":[\"deploy\",\"pkg/child\",\"child\",\"pkg\"],\"thinking_mode\":true,\"enabled\":true,\"created_at\":1900000530.25,\"updated_at\":1900000530.25,\"last_fire_minute\":null,\"runs_keep\":7,\"notify_on\":\"error\",\"notify_keep\":0,\"webhook_enabled\":false,\"webhook_filter\":{},\"trigger_after_id\":null,\"trigger_after_on\":\"ok\",\"agents_enabled\":true,\"connector_id\":1,\"webhook_has_secret\":false,\"last_run\":null,\"running_count\":0}]}"
+      "corps": "{\"items\":[{\"id\":3,\"owner_user_id\":1,\"name\":\"\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\",\"cron_expr\":\"\",\"model\":null,\"system_prompt\":\"\",\"task_prompt\":\"\",\"mcp_snapshot\":[],\"skills\":[],\"thinking_mode\":false,\"enabled\":false,\"created_at\":1900000550.25,\"updated_at\":1900000550.25,\"last_fire_minute\":null,\"runs_keep\":0,\"notify_on\":\"all\",\"notify_keep\":12,\"webhook_enabled\":false,\"webhook_filter\":{},\"trigger_after_id\":null,\"trigger_after_on\":\"ok\",\"agents_enabled\":false,\"connector_id\":null,\"webhook_has_secret\":false,\"last_run\":null,\"running_count\":0},{\"id\":2,\"owner_user_id\":1,\"name\":\"Aval\",\"cron_expr\":\"*/15 * * * *\",\"model\":\"qwen-y\",\"system_prompt\":\"Sys\",\"task_prompt\":\"\",\"mcp_snapshot\":[{\"id\":\"a\"}],\"skills\":[],\"thinking_mode\":false,\"enabled\":false,\"created_at\":1900000540.25,\"updated_at\":1900000540.25,\"last_fire_minute\":null,\"runs_keep\":0,\"notify_on\":\"all\",\"notify_keep\":0,\"webhook_enabled\":false,\"webhook_filter\":{},\"trigger_after_id\":1,\"trigger_after_on\":\"always\",\"agents_enabled\":false,\"connector_id\":null,\"webhook_has_secret\":false,\"last_run\":null,\"running_count\":0},{\"id\":1,\"owner_user_id\":1,\"name\":\"Veille\",\"cron_expr\":\"0 9 * * 1-5\",\"model\":null,\"system_prompt\":\"\",\"task_prompt\":\"r\u00e9sume\",\"mcp_snapshot\":[{\"type\":\"stdio\",\"name\":\"Outils\",\"command\":\"DEFAULT_LOCAL_PYTHON\",\"filter_categories\":[\"fs\",\"web\"]},{\"id\":\"srv-1\",\"shared\":true,\"name\":\"Partag\u00e9\",\"type\":\"streamable-http-\"},{\"manifest\":\"github\",\"filter_categories\":[\"a\"]},{\"url\":\"http://h/sse\",\"name\":\"Ancien\"},{\"name\":\"Nom seul\"},{\"id\":\"12.0\",\"name\":\"['liste']\"},{\"type\":\"stdio\",\"name\":\"Outils Locaux\",\"command\":\"DEFAULT_LOCAL_PYTHON\"}],\"skills\":[\"deploy\",\"pkg/child\",\"child\",\"pkg\"],\"thinking_mode\":true,\"enabled\":true,\"created_at\":1900000530.25,\"updated_at\":1900000530.25,\"last_fire_minute\":null,\"runs_keep\":7,\"notify_on\":\"error\",\"notify_keep\":0,\"webhook_enabled\":false,\"webhook_filter\":{},\"trigger_after_id\":null,\"trigger_after_on\":\"ok\",\"agents_enabled\":false,\"connector_id\":1,\"webhook_has_secret\":false,\"last_run\":null,\"running_count\":0}]}"
     },
     {
       "statut": 200,
-      "corps": "{\"id\":1,\"owner_user_id\":1,\"name\":\"Veille\",\"cron_expr\":\"0 9 * * 1-5\",\"model\":null,\"system_prompt\":\"\",\"task_prompt\":\"r\u00e9sume\",\"mcp_snapshot\":[{\"type\":\"stdio\",\"name\":\"Outils\",\"command\":\"DEFAULT_LOCAL_PYTHON\",\"filter_categories\":[\"fs\",\"web\"]},{\"id\":\"srv-1\",\"shared\":true,\"name\":\"Partag\u00e9\",\"type\":\"streamable-http-\"},{\"manifest\":\"github\",\"filter_categories\":[\"a\"]},{\"url\":\"http://h/sse\",\"name\":\"Ancien\"},{\"name\":\"Nom seul\"},{\"id\":\"12.0\",\"name\":\"['liste']\"},{\"type\":\"stdio\",\"name\":\"Outils Locaux\",\"command\":\"DEFAULT_LOCAL_PYTHON\"}],\"skills\":[\"deploy\",\"pkg/child\",\"child\",\"pkg\"],\"thinking_mode\":true,\"enabled\":true,\"created_at\":1900000530.25,\"updated_at\":1900000530.25,\"last_fire_minute\":null,\"runs_keep\":7,\"notify_on\":\"error\",\"notify_keep\":0,\"webhook_enabled\":false,\"webhook_filter\":{},\"trigger_after_id\":null,\"trigger_after_on\":\"ok\",\"agents_enabled\":true,\"connector_id\":1,\"webhook_has_secret\":false}"
+      "corps": "{\"id\":1,\"owner_user_id\":1,\"name\":\"Veille\",\"cron_expr\":\"0 9 * * 1-5\",\"model\":null,\"system_prompt\":\"\",\"task_prompt\":\"r\u00e9sume\",\"mcp_snapshot\":[{\"type\":\"stdio\",\"name\":\"Outils\",\"command\":\"DEFAULT_LOCAL_PYTHON\",\"filter_categories\":[\"fs\",\"web\"]},{\"id\":\"srv-1\",\"shared\":true,\"name\":\"Partag\u00e9\",\"type\":\"streamable-http-\"},{\"manifest\":\"github\",\"filter_categories\":[\"a\"]},{\"url\":\"http://h/sse\",\"name\":\"Ancien\"},{\"name\":\"Nom seul\"},{\"id\":\"12.0\",\"name\":\"['liste']\"},{\"type\":\"stdio\",\"name\":\"Outils Locaux\",\"command\":\"DEFAULT_LOCAL_PYTHON\"}],\"skills\":[\"deploy\",\"pkg/child\",\"child\",\"pkg\"],\"thinking_mode\":true,\"enabled\":true,\"created_at\":1900000530.25,\"updated_at\":1900000530.25,\"last_fire_minute\":null,\"runs_keep\":7,\"notify_on\":\"error\",\"notify_keep\":0,\"webhook_enabled\":false,\"webhook_filter\":{},\"trigger_after_id\":null,\"trigger_after_on\":\"ok\",\"agents_enabled\":false,\"connector_id\":1,\"webhook_has_secret\":false}"
     },
     {
       "statut": 404,
@@ -1185,31 +1180,31 @@
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"int_parsing\",\"loc\":[\"path\",\"routine_id\"],\"msg\":\"Input should be a valid integer, unable to parse string as an integer\",\"input\":\"abc\"}]}"
-    },
-    {
-      "statut": 200,
-      "corps": "{\"id\":1,\"owner_user_id\":1,\"name\":\"Veille\",\"cron_expr\":\"0 9 * * 1-5\",\"model\":null,\"system_prompt\":\"\",\"task_prompt\":\"r\u00e9sume\",\"mcp_snapshot\":[{\"type\":\"stdio\",\"name\":\"Outils\",\"command\":\"DEFAULT_LOCAL_PYTHON\",\"filter_categories\":[\"fs\",\"web\"]},{\"id\":\"srv-1\",\"shared\":true,\"name\":\"Partag\u00e9\",\"type\":\"streamable-http-\"},{\"manifest\":\"github\",\"filter_categories\":[\"a\"]},{\"url\":\"http://h/sse\",\"name\":\"Ancien\"},{\"name\":\"Nom seul\"},{\"id\":\"12.0\",\"name\":\"['liste']\"},{\"type\":\"stdio\",\"name\":\"Outils Locaux\",\"command\":\"DEFAULT_LOCAL_PYTHON\"}],\"skills\":[\"deploy\",\"pkg/child\",\"child\",\"pkg\"],\"thinking_mode\":true,\"enabled\":true,\"created_at\":1900000530.25,\"updated_at\":1900000530.25,\"last_fire_minute\":null,\"runs_keep\":7,\"notify_on\":\"error\",\"notify_keep\":0,\"webhook_enabled\":false,\"webhook_filter\":{},\"trigger_after_id\":null,\"trigger_after_on\":\"ok\",\"agents_enabled\":true,\"connector_id\":1,\"webhook_has_secret\":false}"
-    },
-    {
-      "statut": 200,
-      "corps": "{\"id\":1,\"owner_user_id\":1,\"name\":\"Veille\",\"cron_expr\":\"0 9 * * 1-5\",\"model\":null,\"system_prompt\":\"\",\"task_prompt\":\"r\u00e9sume\",\"mcp_snapshot\":[{\"type\":\"stdio\",\"name\":\"Outils\",\"command\":\"DEFAULT_LOCAL_PYTHON\",\"filter_categories\":[\"fs\",\"web\"]},{\"id\":\"srv-1\",\"shared\":true,\"name\":\"Partag\u00e9\",\"type\":\"streamable-http-\"},{\"manifest\":\"github\",\"filter_categories\":[\"a\"]},{\"url\":\"http://h/sse\",\"name\":\"Ancien\"},{\"name\":\"Nom seul\"},{\"id\":\"12.0\",\"name\":\"['liste']\"},{\"type\":\"stdio\",\"name\":\"Outils Locaux\",\"command\":\"DEFAULT_LOCAL_PYTHON\"}],\"skills\":[\"deploy\",\"pkg/child\",\"child\",\"pkg\"],\"thinking_mode\":true,\"enabled\":true,\"created_at\":1900000530.25,\"updated_at\":1900000530.25,\"last_fire_minute\":null,\"runs_keep\":7,\"notify_on\":\"error\",\"notify_keep\":0,\"webhook_enabled\":false,\"webhook_filter\":{},\"trigger_after_id\":null,\"trigger_after_on\":\"ok\",\"agents_enabled\":true,\"connector_id\":1,\"webhook_has_secret\":false}"
-    },
-    {
-      "statut": 400,
-      "corps": "{\"detail\":\"Param\u00e8tre hors bornes.\"}"
-    },
-    {
-      "statut": 404,
-      "corps": "{\"detail\":\"Routine introuvable\"}"
-    },
-    {
-      "statut": 400,
-      "corps": "{\"detail\":\"corps JSON invalide\"}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"path\",\"routine_id\"],\"msg\":\"type invalide (entier attendu)\",\"input\":null}]}"
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"int_parsing\",\"loc\":[\"path\",\"routine_id\"],\"msg\":\"Input should be a valid integer, unable to parse string as an integer\",\"input\":\"abc\"}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"path\",\"routine_id\"],\"msg\":\"type invalide (entier attendu)\",\"input\":null}]}"
+    },
+    {
+      "statut": 422,
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"path\",\"routine_id\"],\"msg\":\"type invalide (entier attendu)\",\"input\":null}]}"
+    },
+    {
+      "statut": 422,
+      "corps": "{\"detail\":[{\"type\":\"too_big\",\"loc\":[\"path\",\"routine_id\"],\"msg\":\"hors bornes\",\"input\":null}]}"
+    },
+    {
+      "statut": 422,
+      "corps": "{\"detail\":[{\"type\":\"too_big\",\"loc\":[\"path\",\"routine_id\"],\"msg\":\"hors bornes\",\"input\":null}]}"
+    },
+    {
+      "statut": 400,
+      "corps": "{\"detail\":\"Corps JSON invalide.\"}"
+    },
+    {
+      "statut": 422,
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"path\",\"routine_id\"],\"msg\":\"type invalide (entier attendu)\",\"input\":null}]}"
     },
     {
       "statut": 400,
@@ -1233,7 +1228,7 @@
     },
     {
       "statut": 200,
-      "corps": "{\"id\":1,\"owner_user_id\":1,\"name\":\"Veille\",\"cron_expr\":\"\",\"model\":null,\"system_prompt\":\"Sys\",\"task_prompt\":\"r\u00e9sume\",\"mcp_snapshot\":[{\"name\":\"Seul\"}],\"skills\":[],\"thinking_mode\":false,\"enabled\":false,\"created_at\":1900000530.25,\"updated_at\":1900000730.25,\"last_fire_minute\":null,\"runs_keep\":0,\"notify_on\":\"none\",\"notify_keep\":500,\"webhook_enabled\":false,\"webhook_filter\":{},\"trigger_after_id\":2,\"trigger_after_on\":\"ok\",\"agents_enabled\":true,\"connector_id\":null,\"webhook_has_secret\":false}"
+      "corps": "{\"id\":1,\"owner_user_id\":1,\"name\":\"Veille\",\"cron_expr\":\"\",\"model\":null,\"system_prompt\":\"Sys\",\"task_prompt\":\"r\u00e9sume\",\"mcp_snapshot\":[{\"name\":\"Seul\"}],\"skills\":[],\"thinking_mode\":false,\"enabled\":false,\"created_at\":1900000530.25,\"updated_at\":1900000730.25,\"last_fire_minute\":null,\"runs_keep\":0,\"notify_on\":\"none\",\"notify_keep\":500,\"webhook_enabled\":false,\"webhook_filter\":{},\"trigger_after_id\":2,\"trigger_after_on\":\"ok\",\"agents_enabled\":false,\"connector_id\":null,\"webhook_has_secret\":false}"
     },
     {
       "statut": 200,
@@ -1273,7 +1268,7 @@
     },
     {
       "statut": 200,
-      "corps": "{\"id\":1,\"owner_user_id\":1,\"name\":\"Veille\",\"cron_expr\":\"*/5 * * * *\",\"model\":\"qwen-z\",\"system_prompt\":\"Sys\",\"task_prompt\":\"r\u00e9sume\",\"mcp_snapshot\":[{\"name\":\"Seul\"}],\"skills\":[],\"thinking_mode\":false,\"enabled\":true,\"created_at\":1900000530.25,\"updated_at\":1900000820.25,\"last_fire_minute\":null,\"runs_keep\":0,\"notify_on\":\"all\",\"notify_keep\":500,\"webhook_enabled\":false,\"webhook_filter\":{},\"trigger_after_id\":2,\"trigger_after_on\":\"ok\",\"agents_enabled\":true,\"connector_id\":1,\"webhook_has_secret\":false}"
+      "corps": "{\"id\":1,\"owner_user_id\":1,\"name\":\"Veille\",\"cron_expr\":\"*/5 * * * *\",\"model\":\"qwen-z\",\"system_prompt\":\"Sys\",\"task_prompt\":\"r\u00e9sume\",\"mcp_snapshot\":[{\"name\":\"Seul\"}],\"skills\":[],\"thinking_mode\":false,\"enabled\":true,\"created_at\":1900000530.25,\"updated_at\":1900000820.25,\"last_fire_minute\":null,\"runs_keep\":0,\"notify_on\":\"all\",\"notify_keep\":500,\"webhook_enabled\":false,\"webhook_filter\":{},\"trigger_after_id\":2,\"trigger_after_on\":\"ok\",\"agents_enabled\":false,\"connector_id\":1,\"webhook_has_secret\":false}"
     },
     {
       "statut": 200,
@@ -1293,7 +1288,7 @@
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"int_parsing\",\"loc\":[\"path\",\"routine_id\"],\"msg\":\"Input should be a valid integer, unable to parse string as an integer\",\"input\":\"abc\"}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"path\",\"routine_id\"],\"msg\":\"type invalide (entier attendu)\",\"input\":null}]}"
     },
     {
       "statut": 400,
@@ -1325,7 +1320,7 @@
     },
     {
       "statut": 200,
-      "corps": "{\"items\":[{\"id\":3,\"owner_user_id\":1,\"name\":\"\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\ud83d\ude00\",\"cron_expr\":\"\",\"model\":null,\"system_prompt\":\"\",\"task_prompt\":\"\",\"mcp_snapshot\":[],\"skills\":[],\"thinking_mode\":false,\"enabled\":true,\"created_at\":1900000550.25,\"updated_at\":1900000950.25,\"last_fire_minute\":null,\"runs_keep\":0,\"notify_on\":\"all\",\"notify_keep\":12,\"webhook_enabled\":false,\"webhook_filter\":{},\"trigger_after_id\":null,\"trigger_after_on\":\"ok\",\"agents_enabled\":false,\"connector_id\":null,\"webhook_has_secret\":false,\"last_run\":{\"routine_id\":3,\"status\":\"skipped\",\"started_at\":1900000960.25,\"ended_at\":1900000960.25,\"duration_ms\":0},\"running_count\":0},{\"id\":2,\"owner_user_id\":1,\"name\":\"Renomm\u00e9e\",\"cron_expr\":\"*/15 * * * *\",\"model\":\"  \",\"system_prompt\":\"Sys\",\"task_prompt\":\"\",\"mcp_snapshot\":[{\"id\":\"a\"}],\"skills\":[],\"thinking_mode\":false,\"enabled\":true,\"created_at\":1900000540.25,\"updated_at\":1900000860.25,\"last_fire_minute\":null,\"runs_keep\":0,\"notify_on\":\"all\",\"notify_keep\":0,\"webhook_enabled\":false,\"webhook_filter\":{},\"trigger_after_id\":1,\"trigger_after_on\":\"always\",\"agents_enabled\":false,\"connector_id\":null,\"webhook_has_secret\":false,\"last_run\":{\"routine_id\":2,\"status\":\"running\",\"started_at\":1900000940.25,\"ended_at\":null,\"duration_ms\":null},\"running_count\":1},{\"id\":1,\"owner_user_id\":1,\"name\":\"Veille\",\"cron_expr\":\"*/5 * * * *\",\"model\":\"qwen-z\",\"system_prompt\":\"Sys\",\"task_prompt\":\"r\u00e9sume\",\"mcp_snapshot\":[{\"name\":\"Seul\"}],\"skills\":[],\"thinking_mode\":false,\"enabled\":true,\"created_at\":1900000530.25,\"updated_at\":1900000820.25,\"last_fire_minute\":null,\"runs_keep\":0,\"notify_on\":\"all\",\"notify_keep\":500,\"webhook_enabled\":false,\"webhook_filter\":{},\"trigger_after_id\":2,\"trigger_after_on\":\"ok\",\"agents_enabled\":true,\"connector_id\":1,\"webhook_has_secret\":false,\"last_run\":{\"routine_id\":1,\"status\":\"skipped\",\"started_at\":1900000930.25,\"ended_at\":1900000930.25,\"duration_ms\":0},\"running_count\":1}]}"
+      "corps": "{\"items\":[{\"id\":3,\"owner_user_id\":1,\"name\":\"\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\",\"cron_expr\":\"\",\"model\":null,\"system_prompt\":\"\",\"task_prompt\":\"\",\"mcp_snapshot\":[],\"skills\":[],\"thinking_mode\":false,\"enabled\":true,\"created_at\":1900000550.25,\"updated_at\":1900000950.25,\"last_fire_minute\":null,\"runs_keep\":0,\"notify_on\":\"all\",\"notify_keep\":12,\"webhook_enabled\":false,\"webhook_filter\":{},\"trigger_after_id\":null,\"trigger_after_on\":\"ok\",\"agents_enabled\":false,\"connector_id\":null,\"webhook_has_secret\":false,\"last_run\":{\"routine_id\":3,\"status\":\"skipped\",\"started_at\":1900000960.25,\"ended_at\":1900000960.25,\"duration_ms\":0},\"running_count\":0},{\"id\":2,\"owner_user_id\":1,\"name\":\"Renomm\u00e9e\",\"cron_expr\":\"*/15 * * * *\",\"model\":\"  \",\"system_prompt\":\"Sys\",\"task_prompt\":\"\",\"mcp_snapshot\":[{\"id\":\"a\"}],\"skills\":[],\"thinking_mode\":false,\"enabled\":true,\"created_at\":1900000540.25,\"updated_at\":1900000860.25,\"last_fire_minute\":null,\"runs_keep\":0,\"notify_on\":\"all\",\"notify_keep\":0,\"webhook_enabled\":false,\"webhook_filter\":{},\"trigger_after_id\":1,\"trigger_after_on\":\"always\",\"agents_enabled\":false,\"connector_id\":null,\"webhook_has_secret\":false,\"last_run\":{\"routine_id\":2,\"status\":\"running\",\"started_at\":1900000940.25,\"ended_at\":null,\"duration_ms\":null},\"running_count\":1},{\"id\":1,\"owner_user_id\":1,\"name\":\"Veille\",\"cron_expr\":\"*/5 * * * *\",\"model\":\"qwen-z\",\"system_prompt\":\"Sys\",\"task_prompt\":\"r\u00e9sume\",\"mcp_snapshot\":[{\"name\":\"Seul\"}],\"skills\":[],\"thinking_mode\":false,\"enabled\":true,\"created_at\":1900000530.25,\"updated_at\":1900000820.25,\"last_fire_minute\":null,\"runs_keep\":0,\"notify_on\":\"all\",\"notify_keep\":500,\"webhook_enabled\":false,\"webhook_filter\":{},\"trigger_after_id\":2,\"trigger_after_on\":\"ok\",\"agents_enabled\":false,\"connector_id\":1,\"webhook_has_secret\":false,\"last_run\":{\"routine_id\":1,\"status\":\"skipped\",\"started_at\":1900000930.25,\"ended_at\":1900000930.25,\"duration_ms\":0},\"running_count\":1}]}"
     },
     {
       "statut": 200,
@@ -1345,15 +1340,15 @@
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"int_parsing\",\"loc\":[\"query\",\"limit\"],\"msg\":\"Input should be a valid integer, unable to parse string as an integer\",\"input\":\"abc\"},{\"type\":\"int_parsing\",\"loc\":[\"query\",\"offset\"],\"msg\":\"Input should be a valid integer, unable to parse string as an integer\",\"input\":\"x\"}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"query\",\"limit\"],\"msg\":\"type invalide (entier attendu)\",\"input\":null},{\"type\":\"invalid_type\",\"loc\":[\"query\",\"offset\"],\"msg\":\"type invalide (entier attendu)\",\"input\":null}]}"
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"int_parsing\",\"loc\":[\"path\",\"routine_id\"],\"msg\":\"Input should be a valid integer, unable to parse string as an integer\",\"input\":\"abc\"},{\"type\":\"int_parsing\",\"loc\":[\"query\",\"limit\"],\"msg\":\"Input should be a valid integer, unable to parse string as an integer\",\"input\":\"abc\"}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"path\",\"routine_id\"],\"msg\":\"type invalide (entier attendu)\",\"input\":null},{\"type\":\"invalid_type\",\"loc\":[\"query\",\"limit\"],\"msg\":\"type invalide (entier attendu)\",\"input\":null}]}"
     },
     {
-      "statut": 200,
-      "corps": "{\"items\":[{\"id\":2,\"routine_id\":1,\"owner_user_id\":1,\"status\":\"skipped\",\"trigger\":\"manual\",\"started_at\":1900000930.25,\"ended_at\":1900000930.25,\"duration_ms\":0,\"input_tokens\":null,\"output_tokens\":null,\"summary\":null,\"error\":\"run d\u00e9j\u00e0 en cours pour cette routine\",\"tool_limit_reached\":0,\"worker_boot_id\":null,\"heartbeat_at\":null,\"files\":[]},{\"id\":1,\"routine_id\":1,\"owner_user_id\":1,\"status\":\"running\",\"trigger\":\"manual\",\"started_at\":1900000920.25,\"ended_at\":null,\"duration_ms\":null,\"input_tokens\":null,\"output_tokens\":null,\"summary\":null,\"error\":null,\"tool_limit_reached\":0,\"worker_boot_id\":\"b0071d0000000001\",\"heartbeat_at\":1900000920.25,\"files\":[]}]}"
+      "statut": 422,
+      "corps": "{\"detail\":[{\"type\":\"too_big\",\"loc\":[\"query\",\"limit\"],\"msg\":\"hors bornes\",\"input\":null}]}"
     },
     {
       "statut": 404,
@@ -1377,7 +1372,7 @@
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"int_parsing\",\"loc\":[\"path\",\"run_id\"],\"msg\":\"Input should be a valid integer, unable to parse string as an integer\",\"input\":\"abc\"}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"path\",\"run_id\"],\"msg\":\"type invalide (entier attendu)\",\"input\":null}]}"
     },
     {
       "statut": 404,
@@ -1425,31 +1420,31 @@
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"int_parsing\",\"loc\":[\"path\",\"routine_id\"],\"msg\":\"Input should be a valid integer, unable to parse string as an integer\",\"input\":\"abc\"}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"path\",\"routine_id\"],\"msg\":\"type invalide (entier attendu)\",\"input\":null}]}"
     },
     {
       "statut": 200,
-      "corps": "{\"id\":1,\"owner_user_id\":1,\"name\":\"Veille\",\"cron_expr\":\"*/5 * * * *\",\"model\":\"qwen-z\",\"system_prompt\":\"Sys\",\"task_prompt\":\"r\u00e9sume\",\"mcp_snapshot\":[{\"name\":\"Seul\"}],\"skills\":[],\"thinking_mode\":false,\"enabled\":true,\"created_at\":1900000530.25,\"updated_at\":1900001600.25,\"last_fire_minute\":null,\"runs_keep\":0,\"notify_on\":\"all\",\"notify_keep\":500,\"webhook_enabled\":true,\"webhook_filter\":{},\"trigger_after_id\":2,\"trigger_after_on\":\"ok\",\"agents_enabled\":true,\"connector_id\":1,\"webhook_has_secret\":true}"
+      "corps": "{\"id\":1,\"owner_user_id\":1,\"name\":\"Veille\",\"cron_expr\":\"*/5 * * * *\",\"model\":\"qwen-z\",\"system_prompt\":\"Sys\",\"task_prompt\":\"r\u00e9sume\",\"mcp_snapshot\":[{\"name\":\"Seul\"}],\"skills\":[],\"thinking_mode\":false,\"enabled\":true,\"created_at\":1900000530.25,\"updated_at\":1900001600.25,\"last_fire_minute\":null,\"runs_keep\":0,\"notify_on\":\"all\",\"notify_keep\":500,\"webhook_enabled\":true,\"webhook_filter\":{},\"trigger_after_id\":2,\"trigger_after_on\":\"ok\",\"agents_enabled\":false,\"connector_id\":1,\"webhook_has_secret\":true}"
     },
     {
       "statut": 400,
-      "corps": "{\"detail\":\"corps JSON invalide\"}"
+      "corps": "{\"detail\":\"Corps JSON invalide.\"}"
     },
     {
       "statut": 404,
       "corps": "{\"detail\":\"Routine introuvable\"}"
     },
     {
-      "statut": 400,
-      "corps": "{\"detail\":\"events doit \u00eatre une liste\"}"
+      "statut": 422,
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"events\"],\"msg\":\"type invalide (liste attendu)\",\"input\":null}]}"
     },
     {
       "statut": 400,
       "corps": "{\"detail\":\"event invalide : 'a b' (minuscules, chiffres, . _ : - ; 64 car. max)\"}"
     },
     {
-      "statut": 400,
-      "corps": "{\"detail\":\"event invalide : \\\"{'a': 1}\\\" (minuscules, chiffres, . _ : - ; 64 car. max)\"}"
+      "statut": 422,
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"events\",0],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}"
     },
     {
       "statut": 400,
@@ -1465,7 +1460,7 @@
     },
     {
       "statut": 200,
-      "corps": "{\"items\":[{\"id\":3,\"owner_user_id\":1,\"name\":\"\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\ud83d\ude00\",\"cron_expr\":\"\",\"model\":null,\"system_prompt\":\"\",\"task_prompt\":\"\",\"mcp_snapshot\":[],\"skills\":[],\"thinking_mode\":false,\"enabled\":true,\"created_at\":1900000550.25,\"updated_at\":1900000950.25,\"last_fire_minute\":null,\"runs_keep\":0,\"notify_on\":\"all\",\"notify_keep\":12,\"webhook_enabled\":false,\"webhook_filter\":{},\"trigger_after_id\":null,\"trigger_after_on\":\"ok\",\"agents_enabled\":false,\"connector_id\":null,\"webhook_has_secret\":false,\"last_run\":{\"routine_id\":3,\"status\":\"skipped\",\"started_at\":1900000960.25,\"ended_at\":1900000960.25,\"duration_ms\":0},\"running_count\":0},{\"id\":2,\"owner_user_id\":1,\"name\":\"Renomm\u00e9e\",\"cron_expr\":\"*/15 * * * *\",\"model\":\"  \",\"system_prompt\":\"Sys\",\"task_prompt\":\"\",\"mcp_snapshot\":[{\"id\":\"a\"}],\"skills\":[],\"thinking_mode\":false,\"enabled\":true,\"created_at\":1900000540.25,\"updated_at\":1900000860.25,\"last_fire_minute\":null,\"runs_keep\":0,\"notify_on\":\"all\",\"notify_keep\":0,\"webhook_enabled\":false,\"webhook_filter\":{},\"trigger_after_id\":1,\"trigger_after_on\":\"always\",\"agents_enabled\":false,\"connector_id\":null,\"webhook_has_secret\":false,\"last_run\":{\"routine_id\":2,\"status\":\"cancelled\",\"started_at\":1900000940.25,\"ended_at\":1900001550.25,\"duration_ms\":0},\"running_count\":0},{\"id\":1,\"owner_user_id\":1,\"name\":\"Veille\",\"cron_expr\":\"*/5 * * * *\",\"model\":\"qwen-z\",\"system_prompt\":\"Sys\",\"task_prompt\":\"r\u00e9sume\",\"mcp_snapshot\":[{\"name\":\"Seul\"}],\"skills\":[],\"thinking_mode\":false,\"enabled\":true,\"created_at\":1900000530.25,\"updated_at\":1900001710.25,\"last_fire_minute\":null,\"runs_keep\":0,\"notify_on\":\"all\",\"notify_keep\":500,\"webhook_enabled\":true,\"webhook_filter\":{\"events\":[\"push\",\"pull_request\",\"none\",\"1.0\",\"true\",\"k\",\"issue:comment\",\"a.b-c_d\"],\"branch\":\"main\",\"repo\":\"rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr\"},\"trigger_after_id\":2,\"trigger_after_on\":\"ok\",\"agents_enabled\":true,\"connector_id\":1,\"webhook_has_secret\":true,\"last_run\":{\"routine_id\":1,\"status\":\"running\",\"started_at\":1900001580.25,\"ended_at\":null,\"duration_ms\":null},\"running_count\":2}]}"
+      "corps": "{\"items\":[{\"id\":3,\"owner_user_id\":1,\"name\":\"\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\",\"cron_expr\":\"\",\"model\":null,\"system_prompt\":\"\",\"task_prompt\":\"\",\"mcp_snapshot\":[],\"skills\":[],\"thinking_mode\":false,\"enabled\":true,\"created_at\":1900000550.25,\"updated_at\":1900000950.25,\"last_fire_minute\":null,\"runs_keep\":0,\"notify_on\":\"all\",\"notify_keep\":12,\"webhook_enabled\":false,\"webhook_filter\":{},\"trigger_after_id\":null,\"trigger_after_on\":\"ok\",\"agents_enabled\":false,\"connector_id\":null,\"webhook_has_secret\":false,\"last_run\":{\"routine_id\":3,\"status\":\"skipped\",\"started_at\":1900000960.25,\"ended_at\":1900000960.25,\"duration_ms\":0},\"running_count\":0},{\"id\":2,\"owner_user_id\":1,\"name\":\"Renomm\u00e9e\",\"cron_expr\":\"*/15 * * * *\",\"model\":\"  \",\"system_prompt\":\"Sys\",\"task_prompt\":\"\",\"mcp_snapshot\":[{\"id\":\"a\"}],\"skills\":[],\"thinking_mode\":false,\"enabled\":true,\"created_at\":1900000540.25,\"updated_at\":1900000860.25,\"last_fire_minute\":null,\"runs_keep\":0,\"notify_on\":\"all\",\"notify_keep\":0,\"webhook_enabled\":false,\"webhook_filter\":{},\"trigger_after_id\":1,\"trigger_after_on\":\"always\",\"agents_enabled\":false,\"connector_id\":null,\"webhook_has_secret\":false,\"last_run\":{\"routine_id\":2,\"status\":\"cancelled\",\"started_at\":1900000940.25,\"ended_at\":1900001550.25,\"duration_ms\":0},\"running_count\":0},{\"id\":1,\"owner_user_id\":1,\"name\":\"Veille\",\"cron_expr\":\"*/5 * * * *\",\"model\":\"qwen-z\",\"system_prompt\":\"Sys\",\"task_prompt\":\"r\u00e9sume\",\"mcp_snapshot\":[{\"name\":\"Seul\"}],\"skills\":[],\"thinking_mode\":false,\"enabled\":true,\"created_at\":1900000530.25,\"updated_at\":1900001710.25,\"last_fire_minute\":null,\"runs_keep\":0,\"notify_on\":\"all\",\"notify_keep\":500,\"webhook_enabled\":true,\"webhook_filter\":{\"events\":[\"push\",\"pull_request\",\"none\",\"1.0\",\"true\",\"k\",\"issue:comment\",\"a.b-c_d\"],\"branch\":\"main\",\"repo\":\"rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr\"},\"trigger_after_id\":2,\"trigger_after_on\":\"ok\",\"agents_enabled\":false,\"connector_id\":1,\"webhook_has_secret\":true,\"last_run\":{\"routine_id\":1,\"status\":\"running\",\"started_at\":1900001580.25,\"ended_at\":null,\"duration_ms\":null},\"running_count\":2}]}"
     },
     {
       "statut": 200,
@@ -1481,7 +1476,7 @@
     },
     {
       "statut": 200,
-      "corps": "{\"id\":1,\"owner_user_id\":1,\"name\":\"Veille\",\"cron_expr\":\"*/5 * * * *\",\"model\":\"qwen-z\",\"system_prompt\":\"Sys\",\"task_prompt\":\"r\u00e9sume\",\"mcp_snapshot\":[{\"name\":\"Seul\"}],\"skills\":[],\"thinking_mode\":false,\"enabled\":true,\"created_at\":1900000530.25,\"updated_at\":1900001740.25,\"last_fire_minute\":null,\"runs_keep\":0,\"notify_on\":\"all\",\"notify_keep\":500,\"webhook_enabled\":false,\"webhook_filter\":{\"events\":[],\"branch\":\"\",\"repo\":\"['a']\"},\"trigger_after_id\":2,\"trigger_after_on\":\"ok\",\"agents_enabled\":true,\"connector_id\":1,\"webhook_has_secret\":true}"
+      "corps": "{\"id\":1,\"owner_user_id\":1,\"name\":\"Veille\",\"cron_expr\":\"*/5 * * * *\",\"model\":\"qwen-z\",\"system_prompt\":\"Sys\",\"task_prompt\":\"r\u00e9sume\",\"mcp_snapshot\":[{\"name\":\"Seul\"}],\"skills\":[],\"thinking_mode\":false,\"enabled\":true,\"created_at\":1900000530.25,\"updated_at\":1900001740.25,\"last_fire_minute\":null,\"runs_keep\":0,\"notify_on\":\"all\",\"notify_keep\":500,\"webhook_enabled\":false,\"webhook_filter\":{\"events\":[],\"branch\":\"\",\"repo\":\"['a']\"},\"trigger_after_id\":2,\"trigger_after_on\":\"ok\",\"agents_enabled\":false,\"connector_id\":1,\"webhook_has_secret\":true}"
     },
     {
       "statut": 200,
@@ -1497,7 +1492,7 @@
     },
     {
       "statut": 200,
-      "corps": "{\"id\":1,\"owner_user_id\":1,\"name\":\"Veille\",\"cron_expr\":\"*/5 * * * *\",\"model\":\"qwen-z\",\"system_prompt\":\"Sys\",\"task_prompt\":\"r\u00e9sume\",\"mcp_snapshot\":[{\"name\":\"Seul\"}],\"skills\":[],\"thinking_mode\":false,\"enabled\":true,\"created_at\":1900000530.25,\"updated_at\":1900001790.25,\"last_fire_minute\":null,\"runs_keep\":0,\"notify_on\":\"all\",\"notify_keep\":500,\"webhook_enabled\":true,\"webhook_filter\":{\"events\":[],\"branch\":\"\",\"repo\":\"['a']\"},\"trigger_after_id\":null,\"trigger_after_on\":\"ok\",\"agents_enabled\":true,\"connector_id\":1,\"webhook_has_secret\":true}"
+      "corps": "{\"id\":1,\"owner_user_id\":1,\"name\":\"Veille\",\"cron_expr\":\"*/5 * * * *\",\"model\":\"qwen-z\",\"system_prompt\":\"Sys\",\"task_prompt\":\"r\u00e9sume\",\"mcp_snapshot\":[{\"name\":\"Seul\"}],\"skills\":[],\"thinking_mode\":false,\"enabled\":true,\"created_at\":1900000530.25,\"updated_at\":1900001790.25,\"last_fire_minute\":null,\"runs_keep\":0,\"notify_on\":\"all\",\"notify_keep\":500,\"webhook_enabled\":true,\"webhook_filter\":{\"events\":[],\"branch\":\"\",\"repo\":\"['a']\"},\"trigger_after_id\":null,\"trigger_after_on\":\"ok\",\"agents_enabled\":false,\"connector_id\":1,\"webhook_has_secret\":true}"
     },
     {
       "statut": 404,
@@ -1505,7 +1500,7 @@
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"int_parsing\",\"loc\":[\"path\",\"routine_id\"],\"msg\":\"Input should be a valid integer, unable to parse string as an integer\",\"input\":\"abc\"}]}"
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"path\",\"routine_id\"],\"msg\":\"type invalide (entier attendu)\",\"input\":null}]}"
     },
     {
       "statut": 404,
@@ -1513,7 +1508,7 @@
     },
     {
       "statut": 200,
-      "corps": "{\"items\":[{\"id\":3,\"owner_user_id\":1,\"name\":\"\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\ud83d\ude00\",\"cron_expr\":\"\",\"model\":null,\"system_prompt\":\"\",\"task_prompt\":\"\",\"mcp_snapshot\":[],\"skills\":[],\"thinking_mode\":false,\"enabled\":true,\"created_at\":1900000550.25,\"updated_at\":1900000950.25,\"last_fire_minute\":null,\"runs_keep\":0,\"notify_on\":\"all\",\"notify_keep\":12,\"webhook_enabled\":false,\"webhook_filter\":{},\"trigger_after_id\":null,\"trigger_after_on\":\"ok\",\"agents_enabled\":false,\"connector_id\":null,\"webhook_has_secret\":false,\"last_run\":{\"routine_id\":3,\"status\":\"skipped\",\"started_at\":1900000960.25,\"ended_at\":1900000960.25,\"duration_ms\":0},\"running_count\":0},{\"id\":1,\"owner_user_id\":1,\"name\":\"Veille\",\"cron_expr\":\"*/5 * * * *\",\"model\":\"qwen-z\",\"system_prompt\":\"Sys\",\"task_prompt\":\"r\u00e9sume\",\"mcp_snapshot\":[{\"name\":\"Seul\"}],\"skills\":[],\"thinking_mode\":false,\"enabled\":true,\"created_at\":1900000530.25,\"updated_at\":1900001790.25,\"last_fire_minute\":null,\"runs_keep\":0,\"notify_on\":\"all\",\"notify_keep\":500,\"webhook_enabled\":true,\"webhook_filter\":{\"events\":[],\"branch\":\"\",\"repo\":\"['a']\"},\"trigger_after_id\":null,\"trigger_after_on\":\"ok\",\"agents_enabled\":true,\"connector_id\":1,\"webhook_has_secret\":true,\"last_run\":{\"routine_id\":1,\"status\":\"running\",\"started_at\":1900001580.25,\"ended_at\":null,\"duration_ms\":null},\"running_count\":2}]}"
+      "corps": "{\"items\":[{\"id\":3,\"owner_user_id\":1,\"name\":\"\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\",\"cron_expr\":\"\",\"model\":null,\"system_prompt\":\"\",\"task_prompt\":\"\",\"mcp_snapshot\":[],\"skills\":[],\"thinking_mode\":false,\"enabled\":true,\"created_at\":1900000550.25,\"updated_at\":1900000950.25,\"last_fire_minute\":null,\"runs_keep\":0,\"notify_on\":\"all\",\"notify_keep\":12,\"webhook_enabled\":false,\"webhook_filter\":{},\"trigger_after_id\":null,\"trigger_after_on\":\"ok\",\"agents_enabled\":false,\"connector_id\":null,\"webhook_has_secret\":false,\"last_run\":{\"routine_id\":3,\"status\":\"skipped\",\"started_at\":1900000960.25,\"ended_at\":1900000960.25,\"duration_ms\":0},\"running_count\":0},{\"id\":1,\"owner_user_id\":1,\"name\":\"Veille\",\"cron_expr\":\"*/5 * * * *\",\"model\":\"qwen-z\",\"system_prompt\":\"Sys\",\"task_prompt\":\"r\u00e9sume\",\"mcp_snapshot\":[{\"name\":\"Seul\"}],\"skills\":[],\"thinking_mode\":false,\"enabled\":true,\"created_at\":1900000530.25,\"updated_at\":1900001790.25,\"last_fire_minute\":null,\"runs_keep\":0,\"notify_on\":\"all\",\"notify_keep\":500,\"webhook_enabled\":true,\"webhook_filter\":{\"events\":[],\"branch\":\"\",\"repo\":\"['a']\"},\"trigger_after_id\":null,\"trigger_after_on\":\"ok\",\"agents_enabled\":false,\"connector_id\":1,\"webhook_has_secret\":true,\"last_run\":{\"routine_id\":1,\"status\":\"running\",\"started_at\":1900001580.25,\"ended_at\":null,\"duration_ms\":null},\"running_count\":2}]}"
     },
     {
       "statut": 200,

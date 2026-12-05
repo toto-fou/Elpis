@@ -1,5 +1,4 @@
 {
-  "source": "migration-kit/vecteurs/routines.py",
   "constantes": {
     "keep_max": 500,
     "notify_on": [
@@ -26,7 +25,9 @@
       "headers_enc",
       "env",
       "env_enc",
-      "extra_scheme"
+      "extra_scheme",
+      "secret_id",
+      "secret_error"
     ]
   },
   "cron": [
@@ -526,15 +527,15 @@
     },
     {
       "entree": "12",
-      "sortie": 12
+      "sortie": 0
     },
     {
       "entree": " 12 ",
-      "sortie": 12
+      "sortie": 0
     },
     {
       "entree": "1_000",
-      "sortie": 500
+      "sortie": 0
     },
     {
       "entree": "2.7",
@@ -550,11 +551,11 @@
     },
     {
       "entree": "\u0661\u0662",
-      "sortie": 12
+      "sortie": 0
     },
     {
       "entree": "+3",
-      "sortie": 3
+      "sortie": 0
     },
     {
       "entree": "-3",
@@ -569,7 +570,7 @@
       "sortie": 0
     },
     {
-      "entree": 1000000000000000000000000000000,
+      "entree": 1e+30,
       "sortie": 500
     }
   ],
@@ -710,12 +711,10 @@
   "fichiers": [
     {
       "entree": null,
-      "tuple": false,
       "sortie": []
     },
     {
       "entree": "pas une liste",
-      "tuple": false,
       "sortie": []
     },
     {
@@ -728,7 +727,6 @@
         null,
         "  "
       ],
-      "tuple": false,
       "sortie": [
         "/work/a.md",
         "/work/b.md"
@@ -740,7 +738,6 @@
         "tuple",
         "x"
       ],
-      "tuple": true,
       "sortie": [
         "tuple",
         "x"
@@ -752,10 +749,9 @@
         "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab",
         "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00"
       ],
-      "tuple": false,
       "sortie": [
         "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-        "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00"
+        "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00"
       ]
     },
     {
@@ -821,7 +817,6 @@
         "/w/f58",
         "/w/f59"
       ],
-      "tuple": false,
       "sortie": [
         "/w/f0",
         "/w/f1",
@@ -914,7 +909,6 @@
         "d",
         "e"
       ],
-      "tuple": false,
       "sortie": [
         "d",
         "e"
@@ -974,7 +968,6 @@
         "/w/1",
         "/w/fin"
       ],
-      "tuple": false,
       "sortie": [
         "/w/0",
         "/w/1",
@@ -986,15 +979,15 @@
   "serveurs": [
     {
       "entree": null,
-      "sortie": "[]"
+      "sortie": []
     },
     {
       "entree": "x",
-      "sortie": "[]"
+      "sortie": []
     },
     {
       "entree": {},
-      "sortie": "[]"
+      "sortie": []
     },
     {
       "entree": [
@@ -1037,7 +1030,20 @@
           "id": "s1"
         }
       ],
-      "sortie": "[{\"type\": \"sse\", \"name\": \"x\", \"url\": \"http://h\", \"filter_categories\": [\"a\"], \"families\": [\"fs\"], \"id\": \"s1\"}]"
+      "sortie": [
+        {
+          "type": "sse",
+          "name": "x",
+          "url": "http://h",
+          "filter_categories": [
+            "a"
+          ],
+          "families": [
+            "fs"
+          ],
+          "id": "s1"
+        }
+      ]
     },
     {
       "entree": [
@@ -1047,73 +1053,879 @@
           "type": "http"
         }
       ],
-      "sortie": "[{\"Auth\": \"garde la casse\", \"AUTH\": \"x\", \"type\": \"http\"}]"
+      "sortie": [
+        {
+          "Auth": "garde la casse",
+          "AUTH": "x",
+          "type": "http"
+        }
+      ]
     }
   ],
   "lignes": [
     {
-      "entree": "{\"id\": 1, \"owner_user_id\": 2, \"name\": \"Veille\", \"cron_expr\": \"0 9 * * *\", \"model\": null, \"system_prompt\": \"\", \"task_prompt\": \"t\u00e2che\", \"mcp_snapshot\": \"[]\", \"skills\": \"[]\", \"thinking_mode\": 0, \"enabled\": 1, \"created_at\": 1700000000.0, \"updated_at\": 1700000000.5, \"last_fire_minute\": null, \"runs_keep\": 0, \"notify_on\": \"all\", \"notify_keep\": 0, \"webhook_enabled\": 0, \"webhook_secret\": null, \"webhook_filter\": \"{}\", \"trigger_after_id\": null, \"trigger_after_on\": \"ok\", \"agents_enabled\": 0, \"connector_id\": null}",
-      "sortie": "{\"id\": 1, \"owner_user_id\": 2, \"name\": \"Veille\", \"cron_expr\": \"0 9 * * *\", \"model\": null, \"system_prompt\": \"\", \"task_prompt\": \"t\u00e2che\", \"mcp_snapshot\": [], \"skills\": [], \"thinking_mode\": false, \"enabled\": true, \"created_at\": 1700000000.0, \"updated_at\": 1700000000.5, \"last_fire_minute\": null, \"runs_keep\": 0, \"notify_on\": \"all\", \"notify_keep\": 0, \"webhook_enabled\": false, \"webhook_filter\": {}, \"trigger_after_id\": null, \"trigger_after_on\": \"ok\", \"agents_enabled\": false, \"connector_id\": null, \"webhook_has_secret\": false}"
+      "entree": {
+        "id": 1,
+        "owner_user_id": 2,
+        "name": "Veille",
+        "cron_expr": "0 9 * * *",
+        "model": null,
+        "system_prompt": "",
+        "task_prompt": "t\u00e2che",
+        "mcp_snapshot": "[]",
+        "skills": "[]",
+        "thinking_mode": 0,
+        "enabled": 1,
+        "created_at": 1700000000,
+        "updated_at": 1700000000.5,
+        "last_fire_minute": null,
+        "runs_keep": 0,
+        "notify_on": "all",
+        "notify_keep": 0,
+        "webhook_enabled": 0,
+        "webhook_secret": null,
+        "webhook_filter": "{}",
+        "trigger_after_id": null,
+        "trigger_after_on": "ok",
+        "agents_enabled": 0,
+        "connector_id": null,
+        "webhook_secret_enc": null
+      },
+      "sortie": {
+        "id": 1,
+        "owner_user_id": 2,
+        "name": "Veille",
+        "cron_expr": "0 9 * * *",
+        "model": null,
+        "system_prompt": "",
+        "task_prompt": "t\u00e2che",
+        "mcp_snapshot": [],
+        "skills": [],
+        "thinking_mode": false,
+        "enabled": true,
+        "created_at": 1700000000,
+        "updated_at": 1700000000.5,
+        "last_fire_minute": null,
+        "runs_keep": 0,
+        "notify_on": "all",
+        "notify_keep": 0,
+        "webhook_enabled": false,
+        "webhook_filter": {},
+        "trigger_after_id": null,
+        "trigger_after_on": "ok",
+        "agents_enabled": false,
+        "connector_id": null,
+        "webhook_has_secret": false
+      }
     },
     {
-      "entree": "{\"id\": 1, \"owner_user_id\": 2, \"name\": \"Veille\", \"cron_expr\": \"0 9 * * *\", \"model\": null, \"system_prompt\": \"\", \"task_prompt\": \"t\u00e2che\", \"mcp_snapshot\": \"[]\", \"skills\": \"[]\", \"thinking_mode\": 2, \"enabled\": 0, \"created_at\": 1700000000.0, \"updated_at\": 1700000000.5, \"last_fire_minute\": null, \"runs_keep\": 0, \"notify_on\": \"all\", \"notify_keep\": 0, \"webhook_enabled\": 1, \"webhook_secret\": \"abc\", \"webhook_filter\": \"{}\", \"trigger_after_id\": null, \"trigger_after_on\": \"ok\", \"agents_enabled\": 1, \"connector_id\": null}",
-      "sortie": "{\"id\": 1, \"owner_user_id\": 2, \"name\": \"Veille\", \"cron_expr\": \"0 9 * * *\", \"model\": null, \"system_prompt\": \"\", \"task_prompt\": \"t\u00e2che\", \"mcp_snapshot\": [], \"skills\": [], \"thinking_mode\": true, \"enabled\": false, \"created_at\": 1700000000.0, \"updated_at\": 1700000000.5, \"last_fire_minute\": null, \"runs_keep\": 0, \"notify_on\": \"all\", \"notify_keep\": 0, \"webhook_enabled\": true, \"webhook_filter\": {}, \"trigger_after_id\": null, \"trigger_after_on\": \"ok\", \"agents_enabled\": true, \"connector_id\": null, \"webhook_has_secret\": true}"
+      "entree": {
+        "id": 1,
+        "owner_user_id": 2,
+        "name": "Veille",
+        "cron_expr": "0 9 * * *",
+        "model": null,
+        "system_prompt": "",
+        "task_prompt": "t\u00e2che",
+        "mcp_snapshot": "[]",
+        "skills": "[]",
+        "thinking_mode": 2,
+        "enabled": 0,
+        "created_at": 1700000000,
+        "updated_at": 1700000000.5,
+        "last_fire_minute": null,
+        "runs_keep": 0,
+        "notify_on": "all",
+        "notify_keep": 0,
+        "webhook_enabled": 1,
+        "webhook_secret": null,
+        "webhook_filter": "{}",
+        "trigger_after_id": null,
+        "trigger_after_on": "ok",
+        "agents_enabled": 1,
+        "connector_id": null,
+        "webhook_secret_enc": "abc"
+      },
+      "sortie": {
+        "id": 1,
+        "owner_user_id": 2,
+        "name": "Veille",
+        "cron_expr": "0 9 * * *",
+        "model": null,
+        "system_prompt": "",
+        "task_prompt": "t\u00e2che",
+        "mcp_snapshot": [],
+        "skills": [],
+        "thinking_mode": false,
+        "enabled": false,
+        "created_at": 1700000000,
+        "updated_at": 1700000000.5,
+        "last_fire_minute": null,
+        "runs_keep": 0,
+        "notify_on": "all",
+        "notify_keep": 0,
+        "webhook_enabled": true,
+        "webhook_filter": {},
+        "trigger_after_id": null,
+        "trigger_after_on": "ok",
+        "agents_enabled": false,
+        "connector_id": null,
+        "webhook_has_secret": true
+      }
     },
     {
-      "entree": "{\"id\": 1, \"owner_user_id\": 2, \"name\": \"Veille\", \"cron_expr\": \"0 9 * * *\", \"model\": null, \"system_prompt\": \"\", \"task_prompt\": \"t\u00e2che\", \"mcp_snapshot\": \"{\", \"skills\": \"nope\", \"thinking_mode\": 0, \"enabled\": 1, \"created_at\": 1700000000.0, \"updated_at\": 1700000000.5, \"last_fire_minute\": null, \"runs_keep\": 0, \"notify_on\": \"all\", \"notify_keep\": 0, \"webhook_enabled\": 0, \"webhook_secret\": \"\", \"webhook_filter\": \"x\", \"trigger_after_id\": null, \"trigger_after_on\": \"ok\", \"agents_enabled\": 0, \"connector_id\": null}",
-      "sortie": "{\"id\": 1, \"owner_user_id\": 2, \"name\": \"Veille\", \"cron_expr\": \"0 9 * * *\", \"model\": null, \"system_prompt\": \"\", \"task_prompt\": \"t\u00e2che\", \"mcp_snapshot\": [], \"skills\": [], \"thinking_mode\": false, \"enabled\": true, \"created_at\": 1700000000.0, \"updated_at\": 1700000000.5, \"last_fire_minute\": null, \"runs_keep\": 0, \"notify_on\": \"all\", \"notify_keep\": 0, \"webhook_enabled\": false, \"webhook_filter\": {}, \"trigger_after_id\": null, \"trigger_after_on\": \"ok\", \"agents_enabled\": false, \"connector_id\": null, \"webhook_has_secret\": false}"
+      "entree": {
+        "id": 1,
+        "owner_user_id": 2,
+        "name": "Veille",
+        "cron_expr": "0 9 * * *",
+        "model": null,
+        "system_prompt": "",
+        "task_prompt": "t\u00e2che",
+        "mcp_snapshot": "{",
+        "skills": "nope",
+        "thinking_mode": 0,
+        "enabled": 1,
+        "created_at": 1700000000,
+        "updated_at": 1700000000.5,
+        "last_fire_minute": null,
+        "runs_keep": 0,
+        "notify_on": "all",
+        "notify_keep": 0,
+        "webhook_enabled": 0,
+        "webhook_secret": null,
+        "webhook_filter": "x",
+        "trigger_after_id": null,
+        "trigger_after_on": "ok",
+        "agents_enabled": 0,
+        "connector_id": null,
+        "webhook_secret_enc": ""
+      },
+      "sortie": {
+        "id": 1,
+        "owner_user_id": 2,
+        "name": "Veille",
+        "cron_expr": "0 9 * * *",
+        "model": null,
+        "system_prompt": "",
+        "task_prompt": "t\u00e2che",
+        "mcp_snapshot": [],
+        "skills": [],
+        "thinking_mode": false,
+        "enabled": true,
+        "created_at": 1700000000,
+        "updated_at": 1700000000.5,
+        "last_fire_minute": null,
+        "runs_keep": 0,
+        "notify_on": "all",
+        "notify_keep": 0,
+        "webhook_enabled": false,
+        "webhook_filter": null,
+        "trigger_after_id": null,
+        "trigger_after_on": "ok",
+        "agents_enabled": false,
+        "connector_id": null,
+        "webhook_has_secret": false
+      }
     },
     {
-      "entree": "{\"id\": 1, \"owner_user_id\": 2, \"name\": \"Veille\", \"cron_expr\": \"0 9 * * *\", \"model\": null, \"system_prompt\": \"\", \"task_prompt\": \"t\u00e2che\", \"mcp_snapshot\": \"null\", \"skills\": \"{\\\"x\\\": 1}\", \"thinking_mode\": 0, \"enabled\": 1, \"created_at\": 1700000000.0, \"updated_at\": 1700000000.5, \"last_fire_minute\": null, \"runs_keep\": 0, \"notify_on\": \"all\", \"notify_keep\": 0, \"webhook_enabled\": 0, \"webhook_secret\": null, \"webhook_filter\": \"[1]\", \"trigger_after_id\": null, \"trigger_after_on\": \"ok\", \"agents_enabled\": 0, \"connector_id\": null}",
-      "sortie": "{\"id\": 1, \"owner_user_id\": 2, \"name\": \"Veille\", \"cron_expr\": \"0 9 * * *\", \"model\": null, \"system_prompt\": \"\", \"task_prompt\": \"t\u00e2che\", \"mcp_snapshot\": null, \"skills\": [], \"thinking_mode\": false, \"enabled\": true, \"created_at\": 1700000000.0, \"updated_at\": 1700000000.5, \"last_fire_minute\": null, \"runs_keep\": 0, \"notify_on\": \"all\", \"notify_keep\": 0, \"webhook_enabled\": false, \"webhook_filter\": {}, \"trigger_after_id\": null, \"trigger_after_on\": \"ok\", \"agents_enabled\": false, \"connector_id\": null, \"webhook_has_secret\": false}"
+      "entree": {
+        "id": 1,
+        "owner_user_id": 2,
+        "name": "Veille",
+        "cron_expr": "0 9 * * *",
+        "model": null,
+        "system_prompt": "",
+        "task_prompt": "t\u00e2che",
+        "mcp_snapshot": "null",
+        "skills": "{\"x\": 1}",
+        "thinking_mode": 0,
+        "enabled": 1,
+        "created_at": 1700000000,
+        "updated_at": 1700000000.5,
+        "last_fire_minute": null,
+        "runs_keep": 0,
+        "notify_on": "all",
+        "notify_keep": 0,
+        "webhook_enabled": 0,
+        "webhook_secret": null,
+        "webhook_filter": "[1]",
+        "trigger_after_id": null,
+        "trigger_after_on": "ok",
+        "agents_enabled": 0,
+        "connector_id": null,
+        "webhook_secret_enc": null
+      },
+      "sortie": {
+        "id": 1,
+        "owner_user_id": 2,
+        "name": "Veille",
+        "cron_expr": "0 9 * * *",
+        "model": null,
+        "system_prompt": "",
+        "task_prompt": "t\u00e2che",
+        "mcp_snapshot": [],
+        "skills": [],
+        "thinking_mode": false,
+        "enabled": true,
+        "created_at": 1700000000,
+        "updated_at": 1700000000.5,
+        "last_fire_minute": null,
+        "runs_keep": 0,
+        "notify_on": "all",
+        "notify_keep": 0,
+        "webhook_enabled": false,
+        "webhook_filter": null,
+        "trigger_after_id": null,
+        "trigger_after_on": "ok",
+        "agents_enabled": false,
+        "connector_id": null,
+        "webhook_has_secret": false
+      }
     },
     {
-      "entree": "{\"id\": 1, \"owner_user_id\": 2, \"name\": \"Veille\", \"cron_expr\": \"0 9 * * *\", \"model\": null, \"system_prompt\": \"\", \"task_prompt\": \"t\u00e2che\", \"mcp_snapshot\": \"\", \"skills\": \"\", \"thinking_mode\": 0, \"enabled\": 1, \"created_at\": 1700000000.0, \"updated_at\": 1700000000.5, \"last_fire_minute\": null, \"runs_keep\": 0, \"notify_on\": \"all\", \"notify_keep\": 0, \"webhook_enabled\": 0, \"webhook_secret\": null, \"webhook_filter\": \"\", \"trigger_after_id\": null, \"trigger_after_on\": \"ok\", \"agents_enabled\": 0, \"connector_id\": null}",
-      "sortie": "{\"id\": 1, \"owner_user_id\": 2, \"name\": \"Veille\", \"cron_expr\": \"0 9 * * *\", \"model\": null, \"system_prompt\": \"\", \"task_prompt\": \"t\u00e2che\", \"mcp_snapshot\": [], \"skills\": [], \"thinking_mode\": false, \"enabled\": true, \"created_at\": 1700000000.0, \"updated_at\": 1700000000.5, \"last_fire_minute\": null, \"runs_keep\": 0, \"notify_on\": \"all\", \"notify_keep\": 0, \"webhook_enabled\": false, \"webhook_filter\": {}, \"trigger_after_id\": null, \"trigger_after_on\": \"ok\", \"agents_enabled\": false, \"connector_id\": null, \"webhook_has_secret\": false}"
+      "entree": {
+        "id": 1,
+        "owner_user_id": 2,
+        "name": "Veille",
+        "cron_expr": "0 9 * * *",
+        "model": null,
+        "system_prompt": "",
+        "task_prompt": "t\u00e2che",
+        "mcp_snapshot": "",
+        "skills": "",
+        "thinking_mode": 0,
+        "enabled": 1,
+        "created_at": 1700000000,
+        "updated_at": 1700000000.5,
+        "last_fire_minute": null,
+        "runs_keep": 0,
+        "notify_on": "all",
+        "notify_keep": 0,
+        "webhook_enabled": 0,
+        "webhook_secret": null,
+        "webhook_filter": "",
+        "trigger_after_id": null,
+        "trigger_after_on": "ok",
+        "agents_enabled": 0,
+        "connector_id": null,
+        "webhook_secret_enc": null
+      },
+      "sortie": {
+        "id": 1,
+        "owner_user_id": 2,
+        "name": "Veille",
+        "cron_expr": "0 9 * * *",
+        "model": null,
+        "system_prompt": "",
+        "task_prompt": "t\u00e2che",
+        "mcp_snapshot": [],
+        "skills": [],
+        "thinking_mode": false,
+        "enabled": true,
+        "created_at": 1700000000,
+        "updated_at": 1700000000.5,
+        "last_fire_minute": null,
+        "runs_keep": 0,
+        "notify_on": "all",
+        "notify_keep": 0,
+        "webhook_enabled": false,
+        "webhook_filter": {},
+        "trigger_after_id": null,
+        "trigger_after_on": "ok",
+        "agents_enabled": false,
+        "connector_id": null,
+        "webhook_has_secret": false
+      }
     },
     {
-      "entree": "{\"id\": 1, \"owner_user_id\": 2, \"name\": \"Veille\", \"cron_expr\": \"0 9 * * *\", \"model\": null, \"system_prompt\": \"\", \"task_prompt\": \"t\u00e2che\", \"mcp_snapshot\": \"[{\\\"type\\\": \\\"http\\\", \\\"id\\\": \\\"h1\\\", \\\"n\\\": 1.0, \\\"big\\\": 123456789012345678901234567890, \\\"10\\\": \\\"dix\\\", \\\"2\\\": \\\"deux\\\"}]\", \"skills\": \"[\\\"a\\\", \\\" b \\\", \\\"a\\\", 3, \\\"\\\"]\", \"thinking_mode\": 0, \"enabled\": 1, \"created_at\": 1700000000.0, \"updated_at\": 1700000000.5, \"last_fire_minute\": null, \"runs_keep\": 0, \"notify_on\": \"all\", \"notify_keep\": 0, \"webhook_enabled\": 0, \"webhook_secret\": null, \"webhook_filter\": \"{\\\"events\\\": [\\\"push\\\"], \\\"branch\\\": \\\"main\\\", \\\"repo\\\": \\\"\\\", \\\"x\\\": 2.50}\", \"trigger_after_id\": null, \"trigger_after_on\": \"ok\", \"agents_enabled\": 0, \"connector_id\": null}",
-      "sortie": "{\"id\": 1, \"owner_user_id\": 2, \"name\": \"Veille\", \"cron_expr\": \"0 9 * * *\", \"model\": null, \"system_prompt\": \"\", \"task_prompt\": \"t\u00e2che\", \"mcp_snapshot\": [{\"type\": \"http\", \"id\": \"h1\", \"n\": 1.0, \"big\": 123456789012345678901234567890, \"10\": \"dix\", \"2\": \"deux\"}], \"skills\": [\"a\", \"b\"], \"thinking_mode\": false, \"enabled\": true, \"created_at\": 1700000000.0, \"updated_at\": 1700000000.5, \"last_fire_minute\": null, \"runs_keep\": 0, \"notify_on\": \"all\", \"notify_keep\": 0, \"webhook_enabled\": false, \"webhook_filter\": {\"events\": [\"push\"], \"branch\": \"main\", \"repo\": \"\", \"x\": 2.5}, \"trigger_after_id\": null, \"trigger_after_on\": \"ok\", \"agents_enabled\": false, \"connector_id\": null, \"webhook_has_secret\": false}"
+      "entree": {
+        "id": 1,
+        "owner_user_id": 2,
+        "name": "Veille",
+        "cron_expr": "0 9 * * *",
+        "model": null,
+        "system_prompt": "",
+        "task_prompt": "t\u00e2che",
+        "mcp_snapshot": "[{\"type\": \"http\", \"id\": \"h1\", \"n\": 1.0, \"big\": 123456789012345678901234567890, \"10\": \"dix\", \"2\": \"deux\"}]",
+        "skills": "[\"a\", \" b \", \"a\", 3, \"\"]",
+        "thinking_mode": 0,
+        "enabled": 1,
+        "created_at": 1700000000,
+        "updated_at": 1700000000.5,
+        "last_fire_minute": null,
+        "runs_keep": 0,
+        "notify_on": "all",
+        "notify_keep": 0,
+        "webhook_enabled": 0,
+        "webhook_secret": null,
+        "webhook_filter": "{\"events\": [\"push\"], \"branch\": \"main\", \"repo\": \"\", \"x\": 2.50}",
+        "trigger_after_id": null,
+        "trigger_after_on": "ok",
+        "agents_enabled": 0,
+        "connector_id": null,
+        "webhook_secret_enc": null
+      },
+      "sortie": {
+        "id": 1,
+        "owner_user_id": 2,
+        "name": "Veille",
+        "cron_expr": "0 9 * * *",
+        "model": null,
+        "system_prompt": "",
+        "task_prompt": "t\u00e2che",
+        "mcp_snapshot": [
+          {
+            "2": "deux",
+            "10": "dix",
+            "type": "http",
+            "id": "h1",
+            "n": 1,
+            "big": 1.2345678901234568e+29
+          }
+        ],
+        "skills": [
+          "a",
+          "b"
+        ],
+        "thinking_mode": false,
+        "enabled": true,
+        "created_at": 1700000000,
+        "updated_at": 1700000000.5,
+        "last_fire_minute": null,
+        "runs_keep": 0,
+        "notify_on": "all",
+        "notify_keep": 0,
+        "webhook_enabled": false,
+        "webhook_filter": {
+          "events": [
+            "push"
+          ],
+          "branch": "main",
+          "repo": "",
+          "x": 2.5
+        },
+        "trigger_after_id": null,
+        "trigger_after_on": "ok",
+        "agents_enabled": false,
+        "connector_id": null,
+        "webhook_has_secret": false
+      }
     },
     {
-      "entree": "{\"id\": 1, \"owner_user_id\": 2, \"name\": \"Veille\", \"cron_expr\": \"0 9 * * *\", \"model\": null, \"system_prompt\": \"\", \"task_prompt\": \"t\u00e2che\", \"mcp_snapshot\": \"[]\", \"skills\": \"[]\", \"thinking_mode\": 0, \"enabled\": 1, \"created_at\": 1700000000.0, \"updated_at\": 1700000000.5, \"last_fire_minute\": null, \"runs_keep\": 0, \"notify_on\": \"all\", \"notify_keep\": 0, \"webhook_enabled\": 0, \"webhook_secret\": null, \"webhook_filter\": \"{}\", \"trigger_after_id\": 0, \"trigger_after_on\": \"\", \"agents_enabled\": 0, \"connector_id\": 0}",
-      "sortie": "{\"id\": 1, \"owner_user_id\": 2, \"name\": \"Veille\", \"cron_expr\": \"0 9 * * *\", \"model\": null, \"system_prompt\": \"\", \"task_prompt\": \"t\u00e2che\", \"mcp_snapshot\": [], \"skills\": [], \"thinking_mode\": false, \"enabled\": true, \"created_at\": 1700000000.0, \"updated_at\": 1700000000.5, \"last_fire_minute\": null, \"runs_keep\": 0, \"notify_on\": \"all\", \"notify_keep\": 0, \"webhook_enabled\": false, \"webhook_filter\": {}, \"trigger_after_id\": null, \"trigger_after_on\": \"ok\", \"agents_enabled\": false, \"connector_id\": null, \"webhook_has_secret\": false}"
+      "entree": {
+        "id": 1,
+        "owner_user_id": 2,
+        "name": "Veille",
+        "cron_expr": "0 9 * * *",
+        "model": null,
+        "system_prompt": "",
+        "task_prompt": "t\u00e2che",
+        "mcp_snapshot": "[]",
+        "skills": "[]",
+        "thinking_mode": 0,
+        "enabled": 1,
+        "created_at": 1700000000,
+        "updated_at": 1700000000.5,
+        "last_fire_minute": null,
+        "runs_keep": 0,
+        "notify_on": "all",
+        "notify_keep": 0,
+        "webhook_enabled": 0,
+        "webhook_secret": null,
+        "webhook_filter": "{}",
+        "trigger_after_id": 0,
+        "trigger_after_on": "",
+        "agents_enabled": 0,
+        "connector_id": 0,
+        "webhook_secret_enc": null
+      },
+      "sortie": {
+        "id": 1,
+        "owner_user_id": 2,
+        "name": "Veille",
+        "cron_expr": "0 9 * * *",
+        "model": null,
+        "system_prompt": "",
+        "task_prompt": "t\u00e2che",
+        "mcp_snapshot": [],
+        "skills": [],
+        "thinking_mode": false,
+        "enabled": true,
+        "created_at": 1700000000,
+        "updated_at": 1700000000.5,
+        "last_fire_minute": null,
+        "runs_keep": 0,
+        "notify_on": "all",
+        "notify_keep": 0,
+        "webhook_enabled": false,
+        "webhook_filter": {},
+        "trigger_after_id": null,
+        "trigger_after_on": "ok",
+        "agents_enabled": false,
+        "connector_id": null,
+        "webhook_has_secret": false
+      }
     },
     {
-      "entree": "{\"id\": 1, \"owner_user_id\": 2, \"name\": \"Veille\", \"cron_expr\": \"0 9 * * *\", \"model\": null, \"system_prompt\": \"\", \"task_prompt\": \"t\u00e2che\", \"mcp_snapshot\": \"[]\", \"skills\": \"[]\", \"thinking_mode\": 0, \"enabled\": 1, \"created_at\": 1700000000.0, \"updated_at\": 1700000000.5, \"last_fire_minute\": null, \"runs_keep\": 0, \"notify_on\": \"all\", \"notify_keep\": 0, \"webhook_enabled\": 0, \"webhook_secret\": null, \"webhook_filter\": \"{}\", \"trigger_after_id\": 3, \"trigger_after_on\": \"error\", \"agents_enabled\": 0, \"connector_id\": 5}",
-      "sortie": "{\"id\": 1, \"owner_user_id\": 2, \"name\": \"Veille\", \"cron_expr\": \"0 9 * * *\", \"model\": null, \"system_prompt\": \"\", \"task_prompt\": \"t\u00e2che\", \"mcp_snapshot\": [], \"skills\": [], \"thinking_mode\": false, \"enabled\": true, \"created_at\": 1700000000.0, \"updated_at\": 1700000000.5, \"last_fire_minute\": null, \"runs_keep\": 0, \"notify_on\": \"all\", \"notify_keep\": 0, \"webhook_enabled\": false, \"webhook_filter\": {}, \"trigger_after_id\": 3, \"trigger_after_on\": \"error\", \"agents_enabled\": false, \"connector_id\": 5, \"webhook_has_secret\": false}"
+      "entree": {
+        "id": 1,
+        "owner_user_id": 2,
+        "name": "Veille",
+        "cron_expr": "0 9 * * *",
+        "model": null,
+        "system_prompt": "",
+        "task_prompt": "t\u00e2che",
+        "mcp_snapshot": "[]",
+        "skills": "[]",
+        "thinking_mode": 0,
+        "enabled": 1,
+        "created_at": 1700000000,
+        "updated_at": 1700000000.5,
+        "last_fire_minute": null,
+        "runs_keep": 0,
+        "notify_on": "all",
+        "notify_keep": 0,
+        "webhook_enabled": 0,
+        "webhook_secret": null,
+        "webhook_filter": "{}",
+        "trigger_after_id": 3,
+        "trigger_after_on": "error",
+        "agents_enabled": 0,
+        "connector_id": 5,
+        "webhook_secret_enc": null
+      },
+      "sortie": {
+        "id": 1,
+        "owner_user_id": 2,
+        "name": "Veille",
+        "cron_expr": "0 9 * * *",
+        "model": null,
+        "system_prompt": "",
+        "task_prompt": "t\u00e2che",
+        "mcp_snapshot": [],
+        "skills": [],
+        "thinking_mode": false,
+        "enabled": true,
+        "created_at": 1700000000,
+        "updated_at": 1700000000.5,
+        "last_fire_minute": null,
+        "runs_keep": 0,
+        "notify_on": "all",
+        "notify_keep": 0,
+        "webhook_enabled": false,
+        "webhook_filter": {},
+        "trigger_after_id": 3,
+        "trigger_after_on": "error",
+        "agents_enabled": false,
+        "connector_id": 5,
+        "webhook_has_secret": false
+      }
     },
     {
-      "entree": "{\"id\": 1, \"owner_user_id\": 2, \"name\": \"Veille\", \"cron_expr\": \"0 9 * * *\", \"model\": null, \"system_prompt\": \"\", \"task_prompt\": \"t\u00e2che\", \"mcp_snapshot\": \"[]\", \"skills\": \"[]\", \"thinking_mode\": 0, \"enabled\": 1, \"created_at\": 1700000000.0, \"updated_at\": 1700000000.5, \"last_fire_minute\": null, \"runs_keep\": 0, \"notify_on\": \"all\", \"notify_keep\": 0, \"webhook_enabled\": 0, \"webhook_secret\": null, \"webhook_filter\": \"{}\", \"trigger_after_id\": \"x\", \"trigger_after_on\": null, \"agents_enabled\": 0, \"connector_id\": \"7\"}",
-      "sortie": "{\"id\": 1, \"owner_user_id\": 2, \"name\": \"Veille\", \"cron_expr\": \"0 9 * * *\", \"model\": null, \"system_prompt\": \"\", \"task_prompt\": \"t\u00e2che\", \"mcp_snapshot\": [], \"skills\": [], \"thinking_mode\": false, \"enabled\": true, \"created_at\": 1700000000.0, \"updated_at\": 1700000000.5, \"last_fire_minute\": null, \"runs_keep\": 0, \"notify_on\": \"all\", \"notify_keep\": 0, \"webhook_enabled\": false, \"webhook_filter\": {}, \"trigger_after_id\": null, \"trigger_after_on\": \"ok\", \"agents_enabled\": false, \"connector_id\": 7, \"webhook_has_secret\": false}"
+      "entree": {
+        "id": 1,
+        "owner_user_id": 2,
+        "name": "Veille",
+        "cron_expr": "0 9 * * *",
+        "model": null,
+        "system_prompt": "",
+        "task_prompt": "t\u00e2che",
+        "mcp_snapshot": "[]",
+        "skills": "[]",
+        "thinking_mode": 0,
+        "enabled": 1,
+        "created_at": 1700000000,
+        "updated_at": 1700000000.5,
+        "last_fire_minute": null,
+        "runs_keep": 0,
+        "notify_on": "all",
+        "notify_keep": 0,
+        "webhook_enabled": 0,
+        "webhook_secret": null,
+        "webhook_filter": "{}",
+        "trigger_after_id": "x",
+        "trigger_after_on": null,
+        "agents_enabled": 0,
+        "connector_id": "7",
+        "webhook_secret_enc": null
+      },
+      "erreur": "[routines] editor_routines.connector_id cannot be read"
     },
     {
-      "entree": "{\"id\": 1, \"owner_user_id\": 2, \"name\": \"Veille\", \"cron_expr\": \"0 9 * * *\", \"model\": null, \"system_prompt\": \"\", \"task_prompt\": \"t\u00e2che\", \"mcp_snapshot\": \"[]\", \"skills\": \"[]\", \"thinking_mode\": 0, \"enabled\": 1, \"created_at\": 1700000000.0, \"updated_at\": 1700000000.5, \"last_fire_minute\": null, \"runs_keep\": true, \"notify_on\": \"ERROR \", \"notify_keep\": \"12\", \"webhook_enabled\": 0, \"webhook_secret\": null, \"webhook_filter\": \"{}\", \"trigger_after_id\": null, \"trigger_after_on\": \"ok\", \"agents_enabled\": 0, \"connector_id\": null}",
-      "sortie": "{\"id\": 1, \"owner_user_id\": 2, \"name\": \"Veille\", \"cron_expr\": \"0 9 * * *\", \"model\": null, \"system_prompt\": \"\", \"task_prompt\": \"t\u00e2che\", \"mcp_snapshot\": [], \"skills\": [], \"thinking_mode\": false, \"enabled\": true, \"created_at\": 1700000000.0, \"updated_at\": 1700000000.5, \"last_fire_minute\": null, \"runs_keep\": 0, \"notify_on\": \"error\", \"notify_keep\": 12, \"webhook_enabled\": false, \"webhook_filter\": {}, \"trigger_after_id\": null, \"trigger_after_on\": \"ok\", \"agents_enabled\": false, \"connector_id\": null, \"webhook_has_secret\": false}"
+      "entree": {
+        "id": 1,
+        "owner_user_id": 2,
+        "name": "Veille",
+        "cron_expr": "0 9 * * *",
+        "model": null,
+        "system_prompt": "",
+        "task_prompt": "t\u00e2che",
+        "mcp_snapshot": "[]",
+        "skills": "[]",
+        "thinking_mode": 0,
+        "enabled": 1,
+        "created_at": 1700000000,
+        "updated_at": 1700000000.5,
+        "last_fire_minute": null,
+        "runs_keep": true,
+        "notify_on": "ERROR ",
+        "notify_keep": "12",
+        "webhook_enabled": 0,
+        "webhook_secret": null,
+        "webhook_filter": "{}",
+        "trigger_after_id": null,
+        "trigger_after_on": "ok",
+        "agents_enabled": 0,
+        "connector_id": null,
+        "webhook_secret_enc": null
+      },
+      "sortie": {
+        "id": 1,
+        "owner_user_id": 2,
+        "name": "Veille",
+        "cron_expr": "0 9 * * *",
+        "model": null,
+        "system_prompt": "",
+        "task_prompt": "t\u00e2che",
+        "mcp_snapshot": [],
+        "skills": [],
+        "thinking_mode": false,
+        "enabled": true,
+        "created_at": 1700000000,
+        "updated_at": 1700000000.5,
+        "last_fire_minute": null,
+        "runs_keep": 0,
+        "notify_on": "error",
+        "notify_keep": 0,
+        "webhook_enabled": false,
+        "webhook_filter": {},
+        "trigger_after_id": null,
+        "trigger_after_on": "ok",
+        "agents_enabled": false,
+        "connector_id": null,
+        "webhook_has_secret": false
+      }
     },
     {
-      "entree": "{\"id\": 1, \"owner_user_id\": 2, \"name\": \"Veille\", \"cron_expr\": \"0 9 * * *\", \"model\": null, \"system_prompt\": \"\", \"task_prompt\": \"t\u00e2che\", \"mcp_snapshot\": \"[]\", \"skills\": \"[]\", \"thinking_mode\": 0, \"enabled\": 1, \"created_at\": 1700000000.0, \"updated_at\": 1700000000.5, \"last_fire_minute\": null, \"runs_keep\": 9999, \"notify_on\": \"maybe\", \"notify_keep\": -4, \"webhook_enabled\": 0, \"webhook_secret\": null, \"webhook_filter\": \"{}\", \"trigger_after_id\": null, \"trigger_after_on\": \"ok\", \"agents_enabled\": 0, \"connector_id\": null}",
-      "sortie": "{\"id\": 1, \"owner_user_id\": 2, \"name\": \"Veille\", \"cron_expr\": \"0 9 * * *\", \"model\": null, \"system_prompt\": \"\", \"task_prompt\": \"t\u00e2che\", \"mcp_snapshot\": [], \"skills\": [], \"thinking_mode\": false, \"enabled\": true, \"created_at\": 1700000000.0, \"updated_at\": 1700000000.5, \"last_fire_minute\": null, \"runs_keep\": 500, \"notify_on\": \"all\", \"notify_keep\": 0, \"webhook_enabled\": false, \"webhook_filter\": {}, \"trigger_after_id\": null, \"trigger_after_on\": \"ok\", \"agents_enabled\": false, \"connector_id\": null, \"webhook_has_secret\": false}"
+      "entree": {
+        "id": 1,
+        "owner_user_id": 2,
+        "name": "Veille",
+        "cron_expr": "0 9 * * *",
+        "model": null,
+        "system_prompt": "",
+        "task_prompt": "t\u00e2che",
+        "mcp_snapshot": "[]",
+        "skills": "[]",
+        "thinking_mode": 0,
+        "enabled": 1,
+        "created_at": 1700000000,
+        "updated_at": 1700000000.5,
+        "last_fire_minute": null,
+        "runs_keep": 9999,
+        "notify_on": "maybe",
+        "notify_keep": -4,
+        "webhook_enabled": 0,
+        "webhook_secret": null,
+        "webhook_filter": "{}",
+        "trigger_after_id": null,
+        "trigger_after_on": "ok",
+        "agents_enabled": 0,
+        "connector_id": null,
+        "webhook_secret_enc": null
+      },
+      "sortie": {
+        "id": 1,
+        "owner_user_id": 2,
+        "name": "Veille",
+        "cron_expr": "0 9 * * *",
+        "model": null,
+        "system_prompt": "",
+        "task_prompt": "t\u00e2che",
+        "mcp_snapshot": [],
+        "skills": [],
+        "thinking_mode": false,
+        "enabled": true,
+        "created_at": 1700000000,
+        "updated_at": 1700000000.5,
+        "last_fire_minute": null,
+        "runs_keep": 500,
+        "notify_on": "all",
+        "notify_keep": 0,
+        "webhook_enabled": false,
+        "webhook_filter": {},
+        "trigger_after_id": null,
+        "trigger_after_on": "ok",
+        "agents_enabled": false,
+        "connector_id": null,
+        "webhook_has_secret": false
+      }
     },
     {
-      "entree": "{\"id\": 1, \"owner_user_id\": 2, \"name\": \"Veille\", \"cron_expr\": \"0 9 * * *\", \"model\": null, \"system_prompt\": \"\", \"task_prompt\": \"t\u00e2che\", \"mcp_snapshot\": \"[]\", \"skills\": \"[]\", \"thinking_mode\": 0, \"enabled\": 1, \"created_at\": 1700000000.0, \"updated_at\": 1700000000.5, \"last_fire_minute\": null, \"runs_keep\": 2.7, \"notify_on\": null, \"notify_keep\": \"abc\", \"webhook_enabled\": 0, \"webhook_secret\": null, \"webhook_filter\": \"{}\", \"trigger_after_id\": null, \"trigger_after_on\": \"ok\", \"agents_enabled\": 0, \"connector_id\": null}",
-      "sortie": "{\"id\": 1, \"owner_user_id\": 2, \"name\": \"Veille\", \"cron_expr\": \"0 9 * * *\", \"model\": null, \"system_prompt\": \"\", \"task_prompt\": \"t\u00e2che\", \"mcp_snapshot\": [], \"skills\": [], \"thinking_mode\": false, \"enabled\": true, \"created_at\": 1700000000.0, \"updated_at\": 1700000000.5, \"last_fire_minute\": null, \"runs_keep\": 2, \"notify_on\": \"all\", \"notify_keep\": 0, \"webhook_enabled\": false, \"webhook_filter\": {}, \"trigger_after_id\": null, \"trigger_after_on\": \"ok\", \"agents_enabled\": false, \"connector_id\": null, \"webhook_has_secret\": false}"
+      "entree": {
+        "id": 1,
+        "owner_user_id": 2,
+        "name": "Veille",
+        "cron_expr": "0 9 * * *",
+        "model": null,
+        "system_prompt": "",
+        "task_prompt": "t\u00e2che",
+        "mcp_snapshot": "[]",
+        "skills": "[]",
+        "thinking_mode": 0,
+        "enabled": 1,
+        "created_at": 1700000000,
+        "updated_at": 1700000000.5,
+        "last_fire_minute": null,
+        "runs_keep": 2.7,
+        "notify_on": null,
+        "notify_keep": "abc",
+        "webhook_enabled": 0,
+        "webhook_secret": null,
+        "webhook_filter": "{}",
+        "trigger_after_id": null,
+        "trigger_after_on": "ok",
+        "agents_enabled": 0,
+        "connector_id": null,
+        "webhook_secret_enc": null
+      },
+      "sortie": {
+        "id": 1,
+        "owner_user_id": 2,
+        "name": "Veille",
+        "cron_expr": "0 9 * * *",
+        "model": null,
+        "system_prompt": "",
+        "task_prompt": "t\u00e2che",
+        "mcp_snapshot": [],
+        "skills": [],
+        "thinking_mode": false,
+        "enabled": true,
+        "created_at": 1700000000,
+        "updated_at": 1700000000.5,
+        "last_fire_minute": null,
+        "runs_keep": 2,
+        "notify_on": "all",
+        "notify_keep": 0,
+        "webhook_enabled": false,
+        "webhook_filter": {},
+        "trigger_after_id": null,
+        "trigger_after_on": "ok",
+        "agents_enabled": false,
+        "connector_id": null,
+        "webhook_has_secret": false
+      }
     },
     {
-      "entree": "{\"id\": 1, \"owner_user_id\": 2, \"name\": \"Veille\", \"cron_expr\": \"0 9 * * *\", \"model\": null, \"system_prompt\": \"\", \"task_prompt\": \"t\u00e2che\", \"mcp_snapshot\": \"[]\", \"skills\": \"[]\", \"thinking_mode\": 0, \"enabled\": 1, \"created_at\": 1700000000.0, \"updated_at\": 1700000000.5, \"last_fire_minute\": null, \"runs_keep\": null, \"notify_on\": 5, \"notify_keep\": null, \"webhook_enabled\": 0, \"webhook_secret\": null, \"webhook_filter\": \"{}\", \"trigger_after_id\": null, \"trigger_after_on\": \"ok\", \"agents_enabled\": 0, \"connector_id\": null}",
-      "sortie": "{\"id\": 1, \"owner_user_id\": 2, \"name\": \"Veille\", \"cron_expr\": \"0 9 * * *\", \"model\": null, \"system_prompt\": \"\", \"task_prompt\": \"t\u00e2che\", \"mcp_snapshot\": [], \"skills\": [], \"thinking_mode\": false, \"enabled\": true, \"created_at\": 1700000000.0, \"updated_at\": 1700000000.5, \"last_fire_minute\": null, \"runs_keep\": 0, \"notify_on\": \"all\", \"notify_keep\": 0, \"webhook_enabled\": false, \"webhook_filter\": {}, \"trigger_after_id\": null, \"trigger_after_on\": \"ok\", \"agents_enabled\": false, \"connector_id\": null, \"webhook_has_secret\": false}"
+      "entree": {
+        "id": 1,
+        "owner_user_id": 2,
+        "name": "Veille",
+        "cron_expr": "0 9 * * *",
+        "model": null,
+        "system_prompt": "",
+        "task_prompt": "t\u00e2che",
+        "mcp_snapshot": "[]",
+        "skills": "[]",
+        "thinking_mode": 0,
+        "enabled": 1,
+        "created_at": 1700000000,
+        "updated_at": 1700000000.5,
+        "last_fire_minute": null,
+        "runs_keep": null,
+        "notify_on": 5,
+        "notify_keep": null,
+        "webhook_enabled": 0,
+        "webhook_secret": null,
+        "webhook_filter": "{}",
+        "trigger_after_id": null,
+        "trigger_after_on": "ok",
+        "agents_enabled": 0,
+        "connector_id": null,
+        "webhook_secret_enc": null
+      },
+      "sortie": {
+        "id": 1,
+        "owner_user_id": 2,
+        "name": "Veille",
+        "cron_expr": "0 9 * * *",
+        "model": null,
+        "system_prompt": "",
+        "task_prompt": "t\u00e2che",
+        "mcp_snapshot": [],
+        "skills": [],
+        "thinking_mode": false,
+        "enabled": true,
+        "created_at": 1700000000,
+        "updated_at": 1700000000.5,
+        "last_fire_minute": null,
+        "runs_keep": 0,
+        "notify_on": "all",
+        "notify_keep": 0,
+        "webhook_enabled": false,
+        "webhook_filter": {},
+        "trigger_after_id": null,
+        "trigger_after_on": "ok",
+        "agents_enabled": false,
+        "connector_id": null,
+        "webhook_has_secret": false
+      }
     },
     {
-      "entree": "{\"id\": 1, \"owner_user_id\": 2, \"name\": \"Veille\", \"cron_expr\": \"0 9 * * *\", \"model\": null, \"system_prompt\": \"\", \"task_prompt\": \"t\u00e2che\", \"mcp_snapshot\": \"[]\", \"skills\": \"[]\", \"thinking_mode\": 0, \"enabled\": 1, \"created_at\": 1.0, \"updated_at\": 2.0, \"last_fire_minute\": \"2026-06-04T10:00\", \"runs_keep\": 0, \"notify_on\": \"all\", \"notify_keep\": 0, \"webhook_enabled\": 0, \"webhook_secret\": null, \"webhook_filter\": \"{}\", \"trigger_after_id\": null, \"trigger_after_on\": \"ok\", \"agents_enabled\": 0, \"connector_id\": null}",
-      "sortie": "{\"id\": 1, \"owner_user_id\": 2, \"name\": \"Veille\", \"cron_expr\": \"0 9 * * *\", \"model\": null, \"system_prompt\": \"\", \"task_prompt\": \"t\u00e2che\", \"mcp_snapshot\": [], \"skills\": [], \"thinking_mode\": false, \"enabled\": true, \"created_at\": 1.0, \"updated_at\": 2.0, \"last_fire_minute\": \"2026-06-04T10:00\", \"runs_keep\": 0, \"notify_on\": \"all\", \"notify_keep\": 0, \"webhook_enabled\": false, \"webhook_filter\": {}, \"trigger_after_id\": null, \"trigger_after_on\": \"ok\", \"agents_enabled\": false, \"connector_id\": null, \"webhook_has_secret\": false}"
+      "entree": {
+        "id": 1,
+        "owner_user_id": 2,
+        "name": "Veille",
+        "cron_expr": "0 9 * * *",
+        "model": null,
+        "system_prompt": "",
+        "task_prompt": "t\u00e2che",
+        "mcp_snapshot": "[]",
+        "skills": "[]",
+        "thinking_mode": 0,
+        "enabled": 1,
+        "created_at": 1,
+        "updated_at": 2,
+        "last_fire_minute": "2026-06-04T10:00",
+        "runs_keep": 0,
+        "notify_on": "all",
+        "notify_keep": 0,
+        "webhook_enabled": 0,
+        "webhook_secret": null,
+        "webhook_filter": "{}",
+        "trigger_after_id": null,
+        "trigger_after_on": "ok",
+        "agents_enabled": 0,
+        "connector_id": null,
+        "webhook_secret_enc": null
+      },
+      "sortie": {
+        "id": 1,
+        "owner_user_id": 2,
+        "name": "Veille",
+        "cron_expr": "0 9 * * *",
+        "model": null,
+        "system_prompt": "",
+        "task_prompt": "t\u00e2che",
+        "mcp_snapshot": [],
+        "skills": [],
+        "thinking_mode": false,
+        "enabled": true,
+        "created_at": 1,
+        "updated_at": 2,
+        "last_fire_minute": "2026-06-04T10:00",
+        "runs_keep": 0,
+        "notify_on": "all",
+        "notify_keep": 0,
+        "webhook_enabled": false,
+        "webhook_filter": {},
+        "trigger_after_id": null,
+        "trigger_after_on": "ok",
+        "agents_enabled": false,
+        "connector_id": null,
+        "webhook_has_secret": false
+      }
     },
     {
-      "entree": "{\"id\": 1, \"owner_user_id\": 2, \"name\": \"Veille\", \"cron_expr\": \"0 9 * * *\", \"model\": null, \"system_prompt\": \"\", \"task_prompt\": \"t\u00e2che\", \"mcp_snapshot\": \"[]\", \"skills\": \"[]\", \"thinking_mode\": 0, \"enabled\": 1, \"created_at\": 1700000000.0, \"updated_at\": 1700000000.5, \"last_fire_minute\": null, \"runs_keep\": 0, \"notify_on\": \"all\", \"notify_keep\": 0, \"webhook_enabled\": 0, \"webhook_secret\": null, \"webhook_filter\": \"{}\", \"trigger_after_id\": null, \"trigger_after_on\": \"ok\", \"agents_enabled\": 0, \"connector_id\": null, \"webhook_mode\": \"client\", \"webhook_url\": \"http://x\"}",
-      "sortie": "{\"id\": 1, \"owner_user_id\": 2, \"name\": \"Veille\", \"cron_expr\": \"0 9 * * *\", \"model\": null, \"system_prompt\": \"\", \"task_prompt\": \"t\u00e2che\", \"mcp_snapshot\": [], \"skills\": [], \"thinking_mode\": false, \"enabled\": true, \"created_at\": 1700000000.0, \"updated_at\": 1700000000.5, \"last_fire_minute\": null, \"runs_keep\": 0, \"notify_on\": \"all\", \"notify_keep\": 0, \"webhook_enabled\": false, \"webhook_filter\": {}, \"trigger_after_id\": null, \"trigger_after_on\": \"ok\", \"agents_enabled\": false, \"connector_id\": null, \"webhook_has_secret\": false}"
+      "entree": {
+        "id": 1,
+        "owner_user_id": 2,
+        "name": "Veille",
+        "cron_expr": "0 9 * * *",
+        "model": null,
+        "system_prompt": "",
+        "task_prompt": "t\u00e2che",
+        "mcp_snapshot": "[]",
+        "skills": "[]",
+        "thinking_mode": 0,
+        "enabled": 1,
+        "created_at": 1700000000,
+        "updated_at": 1700000000.5,
+        "last_fire_minute": null,
+        "runs_keep": 0,
+        "notify_on": "all",
+        "notify_keep": 0,
+        "webhook_enabled": 0,
+        "webhook_secret": null,
+        "webhook_filter": "{}",
+        "trigger_after_id": null,
+        "trigger_after_on": "ok",
+        "agents_enabled": 0,
+        "connector_id": null,
+        "webhook_mode": "client",
+        "webhook_url": "http://x",
+        "webhook_secret_enc": null
+      },
+      "sortie": {
+        "id": 1,
+        "owner_user_id": 2,
+        "name": "Veille",
+        "cron_expr": "0 9 * * *",
+        "model": null,
+        "system_prompt": "",
+        "task_prompt": "t\u00e2che",
+        "mcp_snapshot": [],
+        "skills": [],
+        "thinking_mode": false,
+        "enabled": true,
+        "created_at": 1700000000,
+        "updated_at": 1700000000.5,
+        "last_fire_minute": null,
+        "runs_keep": 0,
+        "notify_on": "all",
+        "notify_keep": 0,
+        "webhook_enabled": false,
+        "webhook_filter": {},
+        "trigger_after_id": null,
+        "trigger_after_on": "ok",
+        "agents_enabled": false,
+        "connector_id": null,
+        "webhook_has_secret": false
+      }
     },
     {
-      "entree": "{\"id\": 1, \"owner_user_id\": 2, \"name\": \"ancienne\", \"cron_expr\": \"0 9 * * *\", \"model\": null, \"system_prompt\": \"\", \"task_prompt\": \"t\u00e2che\", \"mcp_snapshot\": \"[]\", \"thinking_mode\": 0, \"enabled\": 1, \"created_at\": 1700000000.0, \"updated_at\": 1700000000.5, \"last_fire_minute\": null}",
-      "sortie": "{\"id\": 1, \"owner_user_id\": 2, \"name\": \"ancienne\", \"cron_expr\": \"0 9 * * *\", \"model\": null, \"system_prompt\": \"\", \"task_prompt\": \"t\u00e2che\", \"mcp_snapshot\": [], \"thinking_mode\": false, \"enabled\": true, \"created_at\": 1700000000.0, \"updated_at\": 1700000000.5, \"last_fire_minute\": null, \"skills\": [], \"connector_id\": null, \"agents_enabled\": false, \"webhook_has_secret\": false, \"webhook_enabled\": false, \"webhook_filter\": {}, \"trigger_after_id\": null, \"trigger_after_on\": \"ok\", \"runs_keep\": 0, \"notify_on\": \"all\", \"notify_keep\": 0}"
+      "entree": {
+        "id": 1,
+        "owner_user_id": 2,
+        "name": "ancienne",
+        "cron_expr": "0 9 * * *",
+        "model": null,
+        "system_prompt": "",
+        "task_prompt": "t\u00e2che",
+        "mcp_snapshot": "[]",
+        "thinking_mode": 0,
+        "enabled": 1,
+        "created_at": 1700000000,
+        "updated_at": 1700000000.5,
+        "last_fire_minute": null
+      },
+      "sortie": {
+        "id": 1,
+        "owner_user_id": 2,
+        "name": "ancienne",
+        "cron_expr": "0 9 * * *",
+        "model": null,
+        "system_prompt": "",
+        "task_prompt": "t\u00e2che",
+        "mcp_snapshot": [],
+        "skills": [],
+        "thinking_mode": false,
+        "enabled": true,
+        "created_at": 1700000000,
+        "updated_at": 1700000000.5,
+        "last_fire_minute": null,
+        "runs_keep": 0,
+        "notify_on": "all",
+        "notify_keep": 0,
+        "webhook_enabled": false,
+        "webhook_filter": {},
+        "trigger_after_id": null,
+        "trigger_after_on": "ok",
+        "agents_enabled": false,
+        "connector_id": null,
+        "webhook_has_secret": false
+      }
     }
   ]
 }

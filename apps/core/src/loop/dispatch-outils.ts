@@ -756,6 +756,16 @@ function unreadableArguments(toolName: string, key: string | null, reason: Analy
   return `${subject} ${fault} — tool NOT executed; resend ${one ? "it" : "them"} with ${fix}`;
 }
 
+/** The refusal of arguments text the exact reader cannot read; nested too deep for it, the argument a plain reading finds is named. */
+function unreadableText(toolName: string, text: string, e: RangeError): string {
+  const reason = Analyse.unreadableReason(e);
+  return unreadableArguments(
+    toolName,
+    reason === "depth" ? tooDeepArgument(parseStoredJson(text)) : null,
+    reason,
+  );
+}
+
 /** The refusal of decoded arguments nested deeper than the loop runs, naming the top-level key that is; `null` when they are not that deep. */
 function depthRefusal(toolName: string, args: unknown): string | null {
   return argumentsTooDeep(args) ? unreadableArguments(toolName, tooDeepArgument(args), "depth") : null;
@@ -818,11 +828,10 @@ export async function openNativeRound(
     } catch (e) {
       if (!(e instanceof SyntaxError || e instanceof RangeError)) throw e;
       args = {};
-      const reason = e instanceof RangeError ? Analyse.unreadableReason(e) : null;
-      if (reason !== null) unreadable.add(tc);
+      if (e instanceof RangeError) unreadable.add(tc);
       argsError =
-        reason !== null
-          ? unreadableArguments(toolName, null, reason)
+        e instanceof RangeError
+          ? unreadableText(toolName, typeof brut === "string" ? brut : "{}", e)
           : `invalid JSON arguments for '${toolName}': ${jsonFailure(e)} — tool NOT executed; resend a valid JSON object ` +
             "(double quotes, no trailing comma)";
     }
@@ -1025,11 +1034,11 @@ export function openTextRound(
         ? unreadableArguments(toolName, brut.key, brut.reason)
         : null;
     if (typeof args === "string") {
+      const text = args;
       try {
-        args = Analyse.parseCallJson(args);
+        args = Analyse.parseCallJson(text);
       } catch (e) {
-        if (e instanceof RangeError)
-          refusal = unreadableArguments(toolName, null, Analyse.unreadableReason(e));
+        if (e instanceof RangeError) refusal = unreadableText(toolName, text, e);
         else if (isJsonReadError(e)) args = { value: brut };
         else throw e;
       }

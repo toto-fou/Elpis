@@ -10,6 +10,7 @@ import {
   stringifyExactInts,
 } from "@elpis/common";
 
+import { argumentsTooDeep } from "../context/history-message";
 import { journal } from "../journal";
 
 const log = journal("boucle.analyse-appels");
@@ -60,6 +61,13 @@ export class UnreadableArguments {
     this.reason = reason;
     this.key = key;
   }
+}
+
+/** Arguments whose JSON cannot be read exactly: an object nested deeper than the loop runs as read plainly (refused, never run, its argument named), anything else unreadable. */
+function notExact(text: string, reason: UnreadableReason, plain: unknown): unknown {
+  return reason === "depth" && estDict(plain) && argumentsTooDeep(plain)
+    ? plain
+    : new UnreadableArguments(text, reason, null);
 }
 
 /** JSON text read like an engine reply; `undefined` when it is no JSON, `exact` false when it cannot be read exactly (`valeur` is then its plain reading, enough to name the calls to refuse). */
@@ -124,7 +132,7 @@ function normArgs(args: unknown): unknown {
   if (typeof args === "string") {
     const lu = lire(args);
     if (lu === undefined) return { value: args };
-    if (!lu.exact) return new UnreadableArguments(args, lu.reason, null);
+    if (!lu.exact) return notExact(args, lu.reason, lu.valeur);
     args = lu.valeur;
   }
   return estDict(args) ? args : {};
@@ -132,7 +140,8 @@ function normArgs(args: unknown): unknown {
 
 /** Reads `obj` into `trouves`; `true` only when the whole value is made of calls; `illisible`: the arguments of each call when the JSON `obj` comes from cannot be read exactly (its calls are refused). */
 function processObj(obj: unknown, trouves: AppelTexte[], illisible: UnreadableArguments | null): boolean {
-  const args = (v: unknown): unknown => illisible ?? normArgs(v);
+  const args = (v: unknown): unknown =>
+    illisible === null ? normArgs(v) : notExact(illisible.text, illisible.reason, v);
   if (estDict(obj)) {
     if (Object.hasOwn(obj, "tool_call")) {
       const tc = obj["tool_call"];
@@ -149,15 +158,19 @@ function processObj(obj: unknown, trouves: AppelTexte[], illisible: UnreadableAr
   return Array.isArray(obj) && obj.length > 0 && obj.every((x) => processObj(x, trouves, illisible));
 }
 
-function argumentsDeBloc(obj: Record<string, unknown>): unknown {
-  const args = Object.hasOwn(obj, "arguments")
+function argumentsField(obj: Record<string, unknown>): unknown {
+  return Object.hasOwn(obj, "arguments")
     ? obj["arguments"]
     : Object.hasOwn(obj, "parameters")
       ? obj["parameters"]
       : {};
+}
+
+function argumentsDeBloc(obj: Record<string, unknown>): unknown {
+  const args = argumentsField(obj);
   if (typeof args !== "string") return args;
   const lu = lire(args);
-  return lu === undefined ? {} : lu.exact ? lu.valeur : new UnreadableArguments(args, lu.reason, null);
+  return lu === undefined ? {} : lu.exact ? lu.valeur : notExact(args, lu.reason, lu.valeur);
 }
 
 /** Appels en balisage explicite : blocs `<tool_call>` (JSON ou GLM), sinon `<function=…>` ; les blocs illisibles vont dans `blocsRates`. */
@@ -171,7 +184,7 @@ function lireBalisage(text: string, blocsRates: string[]): AppelTexte[] {
     if (estDict(obj) && Object.hasOwn(obj, "name")) {
       trouves.push([
         obj["name"],
-        json?.exact === false ? new UnreadableArguments(block, json.reason, null) : argumentsDeBloc(obj),
+        json?.exact === false ? notExact(block, json.reason, argumentsField(obj)) : argumentsDeBloc(obj),
       ]);
       lu = true;
     }
@@ -277,6 +290,11 @@ export function callArgumentsText(args: unknown): string {
   return args instanceof UnreadableArguments ? args.text : stringifyExactInts(args);
 }
 
+/** Arguments of a call written as text, for the native call made of it: decoded arguments nested deeper than the loop runs as they are (refused, never written), any other as `callArgumentsText` writes them. */
+export function nativeCallArguments(args: unknown): unknown {
+  return argumentsTooDeep(args) ? args : callArgumentsText(args);
+}
+
 /** Le texte sans aucun bloc ni balise d'appel d'outil (y compris un bloc resté ouvert en fin de flux). */
 export function stripToolCallMarkup<T extends string | null | undefined>(text: T): T {
   if (!text) return text;
@@ -365,6 +383,6 @@ export function recoverToolCallsFromReasoning(
   return rec.map(([n, a], i) => ({
     id: `call_${i}`,
     type: "function",
-    function: { name: n, arguments: callArgumentsText(a) },
+    function: { name: n, arguments: nativeCallArguments(a) },
   }));
 }

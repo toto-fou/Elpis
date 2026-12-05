@@ -1,22 +1,10 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/providers/llamacpp.ts — étages partagés des deux moteurs de flux : corps de requête llama.cpp et consommation du flux SSE (lu ligne à ligne). */
-import {
-  estDict,
-  parseJsonLongInts,
-  parseStoredJson,
-  stringifyExactInts,
-  warnThrottled,
-} from "@elpis/common";
+import { estDict, parseStoredJson, stringifyExactInts, warnThrottled } from "@elpis/common";
 import { config } from "@elpis/config";
 import type { Dict } from "@elpis/common";
 
-import {
-  argumentsTooDeep,
-  isEmptyContent,
-  messageText,
-  reasoningContent,
-  roleOf,
-} from "../../context/history-message";
+import { isEmptyContent, messageText, reasoningContent, roleOf } from "../../context/history-message";
 import { journal } from "../../journal";
 import { CancelledError } from "../client-http";
 import {
@@ -31,7 +19,7 @@ import { currentEngine } from "../moteurs";
 import { getPreserveReasoningSupport, getReasoningEffortValues } from "../parametres";
 import { executions } from "../ports";
 import { EFFORTS_DIALECTE_ETENDU } from "../profils";
-import { providerHttpError, ProviderEventError } from "../reprises";
+import { providerHttpError } from "../reprises";
 import type { ProviderError } from "../reprises";
 import { observerUsage } from "../sonde-moteur";
 import { engineCaps } from "./llama-capacites";
@@ -207,13 +195,12 @@ export function sseError(event: unknown): ProviderError {
   });
 }
 
-/** A tool call being streamed; `idMoteur`: the id the engine announced (`null` when it gave none); `tooDeep`: arguments sent as an object nested deeper than the loop runs, handed over as decoded. */
+/** A tool call being streamed; `idMoteur`: the id the engine announced (`null` when it gave none). */
 interface AppelEnCours {
   id: string;
   idMoteur: string | null;
   type: "function";
   function: { name: string; arguments_parts: string[] };
-  tooDeep: Readonly<Dict> | null;
 }
 
 /** Sortie brute de `consumeLlamaSse`, remplie en place (l'appelant voit le partiel même si le flux lève). */
@@ -252,7 +239,7 @@ export class SseStreamResult {
     return [...this.toolCallsAcc.values()].map((acc) => ({
       id: acc.id,
       type: "function",
-      function: { name: acc.function.name, arguments: acc.tooDeep ?? acc.function.arguments_parts.join("") },
+      function: { name: acc.function.name, arguments: acc.function.arguments_parts.join("") },
     }));
   }
 
@@ -276,7 +263,6 @@ export class SseStreamResult {
       idMoteur: idMoteur || null,
       type: "function",
       function: { name: "", arguments_parts: [] },
-      tooDeep: null,
     };
     this.toolCallsAcc.set(neuf, appel);
     this.slotParIndex.set(index, neuf);
@@ -323,10 +309,40 @@ const NO_VALUE = Symbol("no value");
 /** An SSE field other than data (`event:`, `id:`, `retry:`, any `name:`): skipped. */
 const SSE_FIELD = /^[A-Za-z][A-Za-z_-]*:/u;
 
-/** A data line where a call's arguments come as an object, not as text: read with its long integers kept. */
-const OBJECT_ARGUMENTS = /"arguments"\s*:\s*\{/u;
+/** A call's arguments sent as an object, not as text. */
+const OBJECT_ARGUMENTS = /"arguments"\s*:\s*\{/gu;
+const EMPTY_OBJECT = /^\{\s*\}$/u;
 
-/** The JSON value a line carries; an `error:` line throws its error, a call's integer that cannot be read exactly a ProviderEventError; `[DONE]`, comments and other SSE fields carry none, and a data line that does not decode is skipped with a warning. */
+/** Index just past the JSON object or array that opens at `start`, its strings skipped; -1 when it does not close. */
+function closeOf(json: string, start: number): number {
+  let depth = 0;
+  for (let i = start; i < json.length; i++) {
+    const c = json[i];
+    if (c === '"') {
+      for (i++; i < json.length && json[i] !== '"'; i++) if (json[i] === "\\") i++;
+    } else if (c === "{" || c === "[") depth++;
+    else if ((c === "}" || c === "]") && --depth === 0) return i + 1;
+  }
+  return -1;
+}
+
+/** `JSON.parse` of `json` where each object sent as a call's arguments is read as the JSON string of its own text (`empty` for an empty object): the call carries the engine's text, digits and key order as sent, for the loop to read or refuse like any arguments text. */
+export function parseObjectArgumentsAsText(json: string, empty: string): unknown {
+  let out = "";
+  let from = 0;
+  for (const m of json.matchAll(OBJECT_ARGUMENTS)) {
+    const open = m.index + m[0].length - 1;
+    if (open < from) continue;
+    const end = closeOf(json, open);
+    if (end < 0) break;
+    const text = json.slice(open, end);
+    out += json.slice(from, open) + JSON.stringify(EMPTY_OBJECT.test(text) ? empty : text);
+    from = end;
+  }
+  return JSON.parse(out + json.slice(from)) as unknown;
+}
+
+/** The JSON value a line carries, a call's arguments sent as an object read as their text; an `error:` line throws its error; `[DONE]`, comments and other SSE fields carry none, and a data line that does not decode is skipped with a warning. */
 function lineValue(line: string): unknown {
   if (!line || line.startsWith(":")) return NO_VALUE;
   if (line.startsWith("error:")) {
@@ -345,13 +361,8 @@ function lineValue(line: string): unknown {
   else if (SSE_FIELD.test(line)) return NO_VALUE;
   if (!payload || payload === "[DONE]") return NO_VALUE;
   try {
-    return parseStoredJson(payload, OBJECT_ARGUMENTS.test(payload) ? parseJsonLongInts : undefined);
+    return parseStoredJson(payload, (text) => parseObjectArgumentsAsText(text, ""));
   } catch (e) {
-    if (e instanceof RangeError)
-      throw new ProviderEventError(
-        "OpenAI-compatible stream chunk holds a tool call integer that cannot be read exactly " +
-          "(more than 4,300 digits, or nested too deeply)",
-      );
     if (!(e instanceof SyntaxError)) throw e;
     warnThrottled("[llm] stream line is not JSON, skipped", e, log);
     return NO_VALUE;
@@ -365,7 +376,7 @@ function argumentsText(args: string | Readonly<Dict> | null | undefined): string
   return stringifyExactInts(args);
 }
 
-/** One tool call fragment into its call (state machine of `appelPour`), shown as it arrives; arguments sent as an object nested deeper than the loop runs are handed over as decoded, never written (the loop refuses them). */
+/** One tool call fragment into its call (state machine of `appelPour`), shown as it arrives. */
 async function applyToolFragment(
   r: SseStreamResult,
   fragment: ToolCallFragment,
@@ -382,10 +393,7 @@ async function applyToolFragment(
     );
   if (engineId && call.idMoteur === null) call.idMoteur = engineId;
   if (engineId) call.id = engineId;
-  const sent = fragment.function?.arguments;
-  const tooDeep = estDict(sent) && argumentsTooDeep(sent);
-  if (tooDeep) call.tooDeep = sent;
-  const args = tooDeep ? "" : argumentsText(sent);
+  const args = argumentsText(fragment.function?.arguments);
   if (name) call.function.name += name;
   if (args) call.function.arguments_parts.push(args);
   const onTool = o.onToolCallDelta;

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/test/office-vecteurs.test.ts — vecteurs du vrai Python (migration-kit/vecteurs/toolhost_office.py) : formats xlsx, classeurs lus en flux, grilles, contrôles OOXML/PDF, pages, clés, docx, ElementTree. */
+/** apps/toolhost/test/office-vecteurs.test.ts — enregistrement de la sortie de l'hôte : formats xlsx, classeurs lus en flux, grilles, contrôles OOXML/PDF, pages, clés, docx, ElementTree. */
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -46,7 +46,7 @@ const V: any = JSON.parse(readFileSync(new URL("./vecteurs/toolhost_office.json"
 const tmp = mkdtempSync(path.join(tmpdir(), "elpis-office-vec-"));
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
-/** Nom de l'exception Python que représente une erreur TS. */
+/** Nom de l'erreur : son `type` quand elle en porte un, sinon son nom. */
 function nomErreur(e: unknown): string {
   const t = (e as { type?: unknown }).type;
   if (typeof t === "string") return t;
@@ -64,16 +64,17 @@ async function essai(f: () => Promise<unknown> | unknown): Promise<Res> {
   }
 }
 
-/** Compare le résultat TS à l'attendu Python (même erreur, ou même valeur relue en JSON). */
-function attendre(ts: Res, py: Res, contexte: string): void {
-  if (py.erreur !== undefined) {
-    expect(ts.erreur, contexte).toBe(py.erreur);
-    if (py.erreur === "OfficeError")
-      expect([ts.code, ts.status, ts.message], contexte).toEqual([py.code, py.status, py.message]);
-    return;
-  }
-  expect(ts.erreur, contexte).toBeUndefined();
-  expect(JSON.parse(JSON.stringify(ts.valeur ?? null)), contexte).toEqual(py.valeur ?? null);
+/** Un résultat réduit à ce qu'on enregistre : l'erreur (et, pour `OfficeError`, son code, son statut et son message) ou la valeur lue en JSON. */
+function enregistre(r: Res): Res {
+  if (r.erreur === undefined) return { valeur: JSON.parse(JSON.stringify(r.valeur ?? null)) };
+  return r.erreur === "OfficeError"
+    ? { erreur: r.erreur, code: r.code, status: r.status, message: r.message }
+    : { erreur: r.erreur, ...(r.message !== undefined ? { message: r.message } : {}) };
+}
+
+/** Compare le résultat à l'enregistré (même erreur, ou même valeur relue en JSON). */
+function attendre(ts: Res, rec: Res, contexte: string): void {
+  expect(enregistre(ts), contexte).toEqual(enregistre(rec));
 }
 
 function fichier(nom: string, b64: string): string {
@@ -81,8 +82,6 @@ function fichier(nom: string, b64: string): string {
   writeFileSync(p, Buffer.from(b64, "base64"));
   return p;
 }
-
-const PYTHON_ONLY_NUMBERS = new Set(["1_000", "\u0663", "nan", "inf", "-inf"]);
 
 describe("formats d'affichage (office_xlsx.Format)", () => {
   it("analyse des codes", () => {
@@ -107,8 +106,7 @@ describe("formats d'affichage (office_xlsx.Format)", () => {
   });
 
   it(`${V.formats.valeurs.length} valeurs rendues comme le tableur`, async () => {
-    // Cell texts that only Python's float() reads (underscores, non-ASCII digits, nan and inf) are not asserted: the preview shows them as written.
-    for (const v of V.formats.valeurs.filter((r: { brut: string }) => !PYTHON_ONLY_NUMBERS.has(r.brut)))
+    for (const v of V.formats.valeurs)
       attendre(
         await essai(() => formatValue(v.brut, null, new Format(v.code), v.date1904)),
         v,
@@ -124,8 +122,7 @@ describe("formats d'affichage (office_xlsx.Format)", () => {
   it("références de cellule", () => {
     for (const r of V.refs) {
       expect(colOf(r.ref), r.ref).toBe(r.col);
-      // A row written in non-ASCII digits is not asserted: only Python's int() reads it.
-      if (!/(?![0-9])\p{Nd}/u.test(r.ref)) expect(splitRef(r.ref), r.ref).toEqual(r.split);
+      expect(splitRef(r.ref), r.ref).toEqual(r.split);
       expect(colIndex(r.ref), r.ref).toBe(r.index);
     }
   });
@@ -150,7 +147,7 @@ describe("classeurs lus en flux (office_xlsx, xlsx_skeleton, build_xlsx_sheet)",
           [512, 1000],
           [3, 10],
         ] as const) {
-          const py = f[`rows_${maxCols}_${cellChars}`];
+          const rec = f[`rows_${maxCols}_${cellChars}`];
           const lignes: unknown[] = [];
           let erreur: string | undefined;
           try {
@@ -162,8 +159,8 @@ describe("classeurs lus en flux (office_xlsx, xlsx_skeleton, build_xlsx_sheet)",
           } catch (e) {
             erreur = nomErreur(e);
           }
-          expect(lignes, `lignes ${i} ${maxCols}`).toEqual(py.valeur);
-          expect(erreur, `erreur ${i} ${maxCols}`).toBe(py.erreur);
+          expect(lignes, `lignes ${i} ${maxCols}`).toEqual(rec.valeur);
+          expect(erreur, `erreur ${i} ${maxCols}`).toBe(rec.erreur);
         }
       }
       attendre(await essai(() => checkOoxml(chemin, "xlsx")), c.check_ooxml, "check_ooxml");
@@ -235,26 +232,21 @@ describe("contrôles OOXML et PDF, pages, clés, formats pris en charge, manifes
   });
 });
 
-describe("texte d'un .docx (_texte_docx, python-docx 1.2)", () => {
-  // Two documents python-docx fails on (a table that does not line up, a width that is no number) are not asserted: the preview shows what it can read instead.
-  for (const d of V.docx.filter((r: { nom: string }) => !["xml_2", "xml_4"].includes(r.nom)))
+describe("texte d'un .docx (_texte_docx)", () => {
+  for (const d of V.docx)
     it(d.nom, () => {
       const donnees = Buffer.from(d.b64, "base64");
-      if (d.texte !== undefined) {
-        expect(texteDocx(donnees)).toBe(d.texte);
-        return;
-      }
-      let e: unknown = null;
+      let lu: Record<string, unknown>;
       try {
-        texteDocx(donnees);
-      } catch (x) {
-        e = x;
+        lu = { texte: texteDocx(donnees) };
+      } catch (e) {
+        lu =
+          e instanceof HttpError
+            ? { status: e.statusCode, detail: String(e.detail) }
+            : { erreur: (e as Error).name, message: (e as Error).message };
       }
-      expect(e).toBeInstanceOf(Error);
-      if (d.status === 422) {
-        expect((e as HttpError).statusCode).toBe(422);
-        expect(String((e as HttpError).detail)).toMatch(/^Lecture \.docx impossible : /u);
-      } else expect(e).not.toBeInstanceOf(HttpError);
+      const { nom: _nom, b64: _b64, ...enregistre } = d;
+      expect(lu).toEqual(enregistre);
     });
 });
 
@@ -262,7 +254,7 @@ function arbre(e: ElementXml): unknown {
   return { tag: e.tag, attrib: [...e.attrib], text: e.text, tail: e.tail, children: e.children.map(arbre) };
 }
 
-describe("analyseur XML (ElementTree / expat)", () => {
+describe("analyseur XML (documents lus)", () => {
   it(`${V.xml.length} documents`, () => {
     for (const x of V.xml) {
       const octets = Buffer.from(x.b64, "base64");

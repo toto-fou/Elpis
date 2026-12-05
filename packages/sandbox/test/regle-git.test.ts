@@ -4,7 +4,8 @@ import { describe, expect, it } from "vitest";
 
 import { configBacDepuis, profilParId, serveurGitCanonique } from "../src/index";
 import type { Avertir } from "../src/index";
-import { executorsSection, profilReseauDepuis, regleGitDepuis } from "../src/test";
+import { executorsSection, profilReseauDepuis } from "../src/test";
+import { regleGitDepuis } from "./raw-readers";
 
 describe("serveurGitCanonique", () => {
   it.each([

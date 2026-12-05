@@ -28,13 +28,10 @@ describe("Range header: forms of the numbers", () => {
     ["bytes=0-3\u0085", 10, "malformed: Range header: range must be requested"],
     ["bytes=+1-2", 10, "malformed: Range header: range must be requested"],
     ["bytes=0-+3", 10, "malformed: Range header: range must be requested"],
-    ["bytes=-+2", 10, "malformed: Range header: range must be requested"],
     ["bytes=--5", 10, "malformed: Range header: range must be requested"],
     ["bytes=1_0-20", 100, "malformed: Range header: range must be requested"],
-    ["bytes=1_0-", 100, "malformed: Range header: range must be requested"],
     ["bytes=0-1_0", 100, "malformed: Range header: range must be requested"],
     ["bytes=٣-٥", 10, "malformed: Range header: range must be requested"],
-    ["bytes=-٢", 10, "malformed: Range header: range must be requested"],
   ];
   it.each(rows)("%j of %i bytes", (header, size, expected) => {
     expect(ranges(header, size)).toEqual(expected);

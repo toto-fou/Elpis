@@ -22,13 +22,8 @@ import {
 import { gitRuleFrom, networkProfileFrom } from "../src/profils";
 import type { EtatBac } from "../src/index";
 import { lireEntree } from "../src/durcissement";
-import {
-  configuredImage,
-  executorsSection,
-  profilReseauDepuis,
-  regleGitDepuis,
-  seuilsDisqueDepuis,
-} from "../src/test";
+import { configuredImage, executorsSection, profilReseauDepuis } from "../src/test";
+import { regleGitDepuis, seuilsDisqueDepuis } from "./raw-readers";
 import { dossierTemporaire, FauxCli } from "./aides";
 
 const mute = (): void => undefined;

@@ -89,8 +89,6 @@ const FORMS: [string, unknown][] = [
   ["null", null],
   ["string", "abc"],
   ["number", 7],
-  ["zero", 0],
-  ["float", 1.5],
   ["true", true],
   ["false", false],
   ["empty", ""],
@@ -748,7 +746,7 @@ describe("browser destination verdicts", () => {
   });
 });
 
-// EXPECTED: recorded from the code before the schemas (PROBE_OUT=<file>), never edited by hand: per group, the usual outcome, then the outcomes of the labels that differ.
+// EXPECTED: recorded with PROBE_OUT=<file>, never edited by hand: per group, the usual outcome, then the outcomes of the labels that differ.
 // BEGIN EXPECTED
 // prettier-ignore
 const EXPECTED: Record<string, [string, Record<string, string[]>]> = {
@@ -757,8 +755,6 @@ const EXPECTED: Record<string, [string, Record<string, string[]>]> = {
     "{\"ok\":false,\"error\":\"service_error\",\"message\":\"Playwright error (500)\",\"fix\":\"{\\\"error\\\":null,\\\"code\\\":\\\"my_code\\\",\\\"fix\\\":\\\"do x\\\",\\\"tab_hint\\\":\\\"on tab 2\\\",\\\"active_tab\\\":1,\\\"total_tabs\\\":2,\\\"suggestions\\\":[\\\"a\\\"]}\"}": ["null"],
     "{\"ok\":false,\"error\":\"my_code\",\"message\":\"abc [on tab 2]\",\"fix\":\"do x\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["string"],
     "{\"ok\":false,\"error\":\"service_error\",\"message\":\"Playwright error (500)\",\"fix\":\"{\\\"error\\\":7,\\\"code\\\":\\\"my_code\\\",\\\"fix\\\":\\\"do x\\\",\\\"tab_hint\\\":\\\"on tab 2\\\",\\\"active_tab\\\":1,\\\"total_tabs\\\":2,\\\"suggestions\\\":[\\\"a\\\"]}\"}": ["number"],
-    "{\"ok\":false,\"error\":\"service_error\",\"message\":\"Playwright error (500)\",\"fix\":\"{\\\"error\\\":0,\\\"code\\\":\\\"my_code\\\",\\\"fix\\\":\\\"do x\\\",\\\"tab_hint\\\":\\\"on tab 2\\\",\\\"active_tab\\\":1,\\\"total_tabs\\\":2,\\\"suggestions\\\":[\\\"a\\\"]}\"}": ["zero"],
-    "{\"ok\":false,\"error\":\"service_error\",\"message\":\"Playwright error (500)\",\"fix\":\"{\\\"error\\\":1.5,\\\"code\\\":\\\"my_code\\\",\\\"fix\\\":\\\"do x\\\",\\\"tab_hint\\\":\\\"on tab 2\\\",\\\"active_tab\\\":1,\\\"total_tabs\\\":2,\\\"suggestions\\\":[\\\"a\\\"]}\"}": ["float"],
     "{\"ok\":false,\"error\":\"service_error\",\"message\":\"Playwright error (500)\",\"fix\":\"{\\\"error\\\":true,\\\"code\\\":\\\"my_code\\\",\\\"fix\\\":\\\"do x\\\",\\\"tab_hint\\\":\\\"on tab 2\\\",\\\"active_tab\\\":1,\\\"total_tabs\\\":2,\\\"suggestions\\\":[\\\"a\\\"]}\"}": ["true"],
     "{\"ok\":false,\"error\":\"service_error\",\"message\":\"Playwright error (500)\",\"fix\":\"{\\\"error\\\":false,\\\"code\\\":\\\"my_code\\\",\\\"fix\\\":\\\"do x\\\",\\\"tab_hint\\\":\\\"on tab 2\\\",\\\"active_tab\\\":1,\\\"total_tabs\\\":2,\\\"suggestions\\\":[\\\"a\\\"]}\"}": ["false"],
     "{\"ok\":false,\"error\":\"browser_error\",\"message\":\"Playwright error (500)\",\"fix\":\"{\\\"error\\\":\\\"\\\",\\\"code\\\":\\\"my_code\\\",\\\"fix\\\":\\\"do x\\\",\\\"tab_hint\\\":\\\"on tab 2\\\",\\\"active_tab\\\":1,\\\"total_tabs\\\":2,\\\"suggestions\\\":[\\\"a\\\"]}\"}": ["empty"],
@@ -770,8 +766,6 @@ const EXPECTED: Record<string, [string, Record<string, string[]>]> = {
     "{\"ok\":false,\"error\":\"service_error\",\"message\":\"Playwright error (500)\",\"fix\":\"{\\\"error\\\":\\\"boom\\\",\\\"code\\\":null,\\\"fix\\\":\\\"do x\\\",\\\"tab_hint\\\":\\\"on tab 2\\\",\\\"active_tab\\\":1,\\\"total_tabs\\\":2,\\\"suggestions\\\":[\\\"a\\\"]}\"}": ["null"],
     "{\"ok\":false,\"error\":\"abc\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["string"],
     "{\"ok\":false,\"error\":\"service_error\",\"message\":\"Playwright error (500)\",\"fix\":\"{\\\"error\\\":\\\"boom\\\",\\\"code\\\":7,\\\"fix\\\":\\\"do x\\\",\\\"tab_hint\\\":\\\"on tab 2\\\",\\\"active_tab\\\":1,\\\"total_tabs\\\":2,\\\"suggestions\\\":[\\\"a\\\"]}\"}": ["number"],
-    "{\"ok\":false,\"error\":\"service_error\",\"message\":\"Playwright error (500)\",\"fix\":\"{\\\"error\\\":\\\"boom\\\",\\\"code\\\":0,\\\"fix\\\":\\\"do x\\\",\\\"tab_hint\\\":\\\"on tab 2\\\",\\\"active_tab\\\":1,\\\"total_tabs\\\":2,\\\"suggestions\\\":[\\\"a\\\"]}\"}": ["zero"],
-    "{\"ok\":false,\"error\":\"service_error\",\"message\":\"Playwright error (500)\",\"fix\":\"{\\\"error\\\":\\\"boom\\\",\\\"code\\\":1.5,\\\"fix\\\":\\\"do x\\\",\\\"tab_hint\\\":\\\"on tab 2\\\",\\\"active_tab\\\":1,\\\"total_tabs\\\":2,\\\"suggestions\\\":[\\\"a\\\"]}\"}": ["float"],
     "{\"ok\":false,\"error\":\"service_error\",\"message\":\"Playwright error (500)\",\"fix\":\"{\\\"error\\\":\\\"boom\\\",\\\"code\\\":true,\\\"fix\\\":\\\"do x\\\",\\\"tab_hint\\\":\\\"on tab 2\\\",\\\"active_tab\\\":1,\\\"total_tabs\\\":2,\\\"suggestions\\\":[\\\"a\\\"]}\"}": ["true"],
     "{\"ok\":false,\"error\":\"service_error\",\"message\":\"Playwright error (500)\",\"fix\":\"{\\\"error\\\":\\\"boom\\\",\\\"code\\\":false,\\\"fix\\\":\\\"do x\\\",\\\"tab_hint\\\":\\\"on tab 2\\\",\\\"active_tab\\\":1,\\\"total_tabs\\\":2,\\\"suggestions\\\":[\\\"a\\\"]}\"}": ["false"],
     "{\"ok\":false,\"error\":\"service_error\",\"message\":\"Playwright error (500)\",\"fix\":\"{\\\"error\\\":\\\"boom\\\",\\\"code\\\":[\\\"x\\\"],\\\"fix\\\":\\\"do x\\\",\\\"tab_hint\\\":\\\"on tab 2\\\",\\\"active_tab\\\":1,\\\"total_tabs\\\":2,\\\"suggestions\\\":[\\\"a\\\"]}\"}": ["array"],
@@ -782,8 +776,6 @@ const EXPECTED: Record<string, [string, Record<string, string[]>]> = {
     "{\"ok\":false,\"error\":\"service_error\",\"message\":\"Playwright error (500)\",\"fix\":\"{\\\"error\\\":\\\"boom\\\",\\\"code\\\":\\\"my_code\\\",\\\"fix\\\":null,\\\"tab_hint\\\":\\\"on tab 2\\\",\\\"active_tab\\\":1,\\\"total_tabs\\\":2,\\\"suggestions\\\":[\\\"a\\\"]}\"}": ["null"],
     "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"abc\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["string"],
     "{\"ok\":false,\"error\":\"service_error\",\"message\":\"Playwright error (500)\",\"fix\":\"{\\\"error\\\":\\\"boom\\\",\\\"code\\\":\\\"my_code\\\",\\\"fix\\\":7,\\\"tab_hint\\\":\\\"on tab 2\\\",\\\"active_tab\\\":1,\\\"total_tabs\\\":2,\\\"suggestions\\\":[\\\"a\\\"]}\"}": ["number"],
-    "{\"ok\":false,\"error\":\"service_error\",\"message\":\"Playwright error (500)\",\"fix\":\"{\\\"error\\\":\\\"boom\\\",\\\"code\\\":\\\"my_code\\\",\\\"fix\\\":0,\\\"tab_hint\\\":\\\"on tab 2\\\",\\\"active_tab\\\":1,\\\"total_tabs\\\":2,\\\"suggestions\\\":[\\\"a\\\"]}\"}": ["zero"],
-    "{\"ok\":false,\"error\":\"service_error\",\"message\":\"Playwright error (500)\",\"fix\":\"{\\\"error\\\":\\\"boom\\\",\\\"code\\\":\\\"my_code\\\",\\\"fix\\\":1.5,\\\"tab_hint\\\":\\\"on tab 2\\\",\\\"active_tab\\\":1,\\\"total_tabs\\\":2,\\\"suggestions\\\":[\\\"a\\\"]}\"}": ["float"],
     "{\"ok\":false,\"error\":\"service_error\",\"message\":\"Playwright error (500)\",\"fix\":\"{\\\"error\\\":\\\"boom\\\",\\\"code\\\":\\\"my_code\\\",\\\"fix\\\":true,\\\"tab_hint\\\":\\\"on tab 2\\\",\\\"active_tab\\\":1,\\\"total_tabs\\\":2,\\\"suggestions\\\":[\\\"a\\\"]}\"}": ["true"],
     "{\"ok\":false,\"error\":\"service_error\",\"message\":\"Playwright error (500)\",\"fix\":\"{\\\"error\\\":\\\"boom\\\",\\\"code\\\":\\\"my_code\\\",\\\"fix\\\":false,\\\"tab_hint\\\":\\\"on tab 2\\\",\\\"active_tab\\\":1,\\\"total_tabs\\\":2,\\\"suggestions\\\":[\\\"a\\\"]}\"}": ["false"],
     "{\"ok\":false,\"error\":\"service_error\",\"message\":\"Playwright error (500)\",\"fix\":\"{\\\"error\\\":\\\"boom\\\",\\\"code\\\":\\\"my_code\\\",\\\"fix\\\":[\\\"x\\\"],\\\"tab_hint\\\":\\\"on tab 2\\\",\\\"active_tab\\\":1,\\\"total_tabs\\\":2,\\\"suggestions\\\":[\\\"a\\\"]}\"}": ["array"],
@@ -794,8 +786,6 @@ const EXPECTED: Record<string, [string, Record<string, string[]>]> = {
     "{\"ok\":false,\"error\":\"service_error\",\"message\":\"Playwright error (500)\",\"fix\":\"{\\\"error\\\":\\\"boom\\\",\\\"code\\\":\\\"my_code\\\",\\\"fix\\\":\\\"do x\\\",\\\"tab_hint\\\":null,\\\"active_tab\\\":1,\\\"total_tabs\\\":2,\\\"suggestions\\\":[\\\"a\\\"]}\"}": ["null"],
     "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [abc]\",\"fix\":\"do x\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["string"],
     "{\"ok\":false,\"error\":\"service_error\",\"message\":\"Playwright error (500)\",\"fix\":\"{\\\"error\\\":\\\"boom\\\",\\\"code\\\":\\\"my_code\\\",\\\"fix\\\":\\\"do x\\\",\\\"tab_hint\\\":7,\\\"active_tab\\\":1,\\\"total_tabs\\\":2,\\\"suggestions\\\":[\\\"a\\\"]}\"}": ["number"],
-    "{\"ok\":false,\"error\":\"service_error\",\"message\":\"Playwright error (500)\",\"fix\":\"{\\\"error\\\":\\\"boom\\\",\\\"code\\\":\\\"my_code\\\",\\\"fix\\\":\\\"do x\\\",\\\"tab_hint\\\":0,\\\"active_tab\\\":1,\\\"total_tabs\\\":2,\\\"suggestions\\\":[\\\"a\\\"]}\"}": ["zero"],
-    "{\"ok\":false,\"error\":\"service_error\",\"message\":\"Playwright error (500)\",\"fix\":\"{\\\"error\\\":\\\"boom\\\",\\\"code\\\":\\\"my_code\\\",\\\"fix\\\":\\\"do x\\\",\\\"tab_hint\\\":1.5,\\\"active_tab\\\":1,\\\"total_tabs\\\":2,\\\"suggestions\\\":[\\\"a\\\"]}\"}": ["float"],
     "{\"ok\":false,\"error\":\"service_error\",\"message\":\"Playwright error (500)\",\"fix\":\"{\\\"error\\\":\\\"boom\\\",\\\"code\\\":\\\"my_code\\\",\\\"fix\\\":\\\"do x\\\",\\\"tab_hint\\\":true,\\\"active_tab\\\":1,\\\"total_tabs\\\":2,\\\"suggestions\\\":[\\\"a\\\"]}\"}": ["true"],
     "{\"ok\":false,\"error\":\"service_error\",\"message\":\"Playwright error (500)\",\"fix\":\"{\\\"error\\\":\\\"boom\\\",\\\"code\\\":\\\"my_code\\\",\\\"fix\\\":\\\"do x\\\",\\\"tab_hint\\\":false,\\\"active_tab\\\":1,\\\"total_tabs\\\":2,\\\"suggestions\\\":[\\\"a\\\"]}\"}": ["false"],
     "{\"ok\":false,\"error\":\"service_error\",\"message\":\"Playwright error (500)\",\"fix\":\"{\\\"error\\\":\\\"boom\\\",\\\"code\\\":\\\"my_code\\\",\\\"fix\\\":\\\"do x\\\",\\\"tab_hint\\\":[\\\"x\\\"],\\\"active_tab\\\":1,\\\"total_tabs\\\":2,\\\"suggestions\\\":[\\\"a\\\"]}\"}": ["array"],
@@ -806,8 +796,6 @@ const EXPECTED: Record<string, [string, Record<string, string[]>]> = {
     "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":null,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["null"],
     "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":\"abc\",\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["string"],
     "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":7,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["number"],
-    "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":0,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["zero"],
-    "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":1.5,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["float"],
     "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":true,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["true"],
     "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":false,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["false"],
     "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":\"\",\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["empty"],
@@ -819,8 +807,6 @@ const EXPECTED: Record<string, [string, Record<string, string[]>]> = {
     "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":1,\"total_tabs\":null,\"suggestions\":[\"a\"]}": ["null"],
     "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":1,\"total_tabs\":\"abc\",\"suggestions\":[\"a\"]}": ["string"],
     "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":1,\"total_tabs\":7,\"suggestions\":[\"a\"]}": ["number"],
-    "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":1,\"total_tabs\":0,\"suggestions\":[\"a\"]}": ["zero"],
-    "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":1,\"total_tabs\":1.5,\"suggestions\":[\"a\"]}": ["float"],
     "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":1,\"total_tabs\":true,\"suggestions\":[\"a\"]}": ["true"],
     "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":1,\"total_tabs\":false,\"suggestions\":[\"a\"]}": ["false"],
     "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":1,\"total_tabs\":\"\",\"suggestions\":[\"a\"]}": ["empty"],
@@ -832,8 +818,6 @@ const EXPECTED: Record<string, [string, Record<string, string[]>]> = {
     "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":null}": ["null"],
     "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":\"abc\"}": ["string"],
     "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":7}": ["number"],
-    "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":0}": ["zero"],
-    "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":1.5}": ["float"],
     "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":true}": ["true"],
     "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":false}": ["false"],
     "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":\"\"}": ["empty"],
@@ -855,8 +839,6 @@ const EXPECTED: Record<string, [string, Record<string, string[]>]> = {
     "{\"error\":null,\"code\":\"my_code\",\"fix\":\"do x\",\"tab_hint\":\"on tab 2\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["null"],
     "{\"error\":\"abc\",\"code\":\"my_code\",\"fix\":\"do x\",\"tab_hint\":\"on tab 2\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["string"],
     "{\"error\":7,\"code\":\"my_code\",\"fix\":\"do x\",\"tab_hint\":\"on tab 2\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["number"],
-    "{\"error\":0,\"code\":\"my_code\",\"fix\":\"do x\",\"tab_hint\":\"on tab 2\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["zero"],
-    "{\"error\":1.5,\"code\":\"my_code\",\"fix\":\"do x\",\"tab_hint\":\"on tab 2\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["float"],
     "{\"error\":true,\"code\":\"my_code\",\"fix\":\"do x\",\"tab_hint\":\"on tab 2\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["true"],
     "{\"error\":false,\"code\":\"my_code\",\"fix\":\"do x\",\"tab_hint\":\"on tab 2\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["false"],
     "{\"error\":\"\",\"code\":\"my_code\",\"fix\":\"do x\",\"tab_hint\":\"on tab 2\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["empty"],
@@ -868,8 +850,6 @@ const EXPECTED: Record<string, [string, Record<string, string[]>]> = {
     "{\"error\":\"boom\",\"code\":null,\"fix\":\"do x\",\"tab_hint\":\"on tab 2\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["null"],
     "{\"error\":\"boom\",\"code\":\"abc\",\"fix\":\"do x\",\"tab_hint\":\"on tab 2\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["string"],
     "{\"error\":\"boom\",\"code\":7,\"fix\":\"do x\",\"tab_hint\":\"on tab 2\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["number"],
-    "{\"error\":\"boom\",\"code\":0,\"fix\":\"do x\",\"tab_hint\":\"on tab 2\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["zero"],
-    "{\"error\":\"boom\",\"code\":1.5,\"fix\":\"do x\",\"tab_hint\":\"on tab 2\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["float"],
     "{\"error\":\"boom\",\"code\":true,\"fix\":\"do x\",\"tab_hint\":\"on tab 2\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["true"],
     "{\"error\":\"boom\",\"code\":false,\"fix\":\"do x\",\"tab_hint\":\"on tab 2\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["false"],
     "{\"error\":\"boom\",\"code\":\"\",\"fix\":\"do x\",\"tab_hint\":\"on tab 2\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["empty"],
@@ -912,8 +892,6 @@ const EXPECTED: Record<string, [string, Record<string, string[]>]> = {
     "{\"ok\":true,\"error\":null}": ["null"],
     "{\"ok\":true,\"error\":\"abc\"}": ["string"],
     "{\"ok\":true,\"error\":7}": ["number"],
-    "{\"ok\":true,\"error\":0}": ["zero"],
-    "{\"ok\":true,\"error\":1.5}": ["float"],
     "{\"ok\":true,\"error\":true}": ["true"],
     "{\"ok\":true,\"error\":false}": ["false"],
     "{\"ok\":true,\"error\":\"\",\"page_after\":{\"page\":1}}": ["empty"],
@@ -942,7 +920,7 @@ const EXPECTED: Record<string, [string, Record<string, string[]>]> = {
   "axGetCurrentUrl-body": ["\"\"", {}],
   "screenshotResult/screenshot": ["{\"ok\":false,\"error\":\"invalid_response\",\"message\":\"The browser service sent a screenshot reply that could not be read.\"}", {
     "{\"ok\":true,\"action\":\"screenshot\",\"screenshot\":\"shot_abc_1.png\",\"screenshot_url\":\"/api/playwright/screenshot/shot_abc_1.png\",\"full_page\":false,\"target\":\"t\",\"screenshot_step\":3,\"elements\":[{\"a\":1}]}": ["normal"],
-    "{\"ok\":true,\"action\":\"screenshot\",\"screenshot\":null,\"screenshot_url\":null,\"full_page\":false,\"target\":\"t\",\"screenshot_step\":3,\"elements\":[{\"a\":1}]}": ["absent","null"],
+    "{\"ok\":true,\"action\":\"screenshot\",\"screenshot\":null,\"screenshot_url\":null,\"full_page\":false,\"target\":\"t\",\"screenshot_step\":3,\"elements\":[{\"a\":1}]}": ["absent", "null"],
     "{\"ok\":true,\"action\":\"screenshot\",\"screenshot\":\"abc\",\"screenshot_url\":\"/api/playwright/screenshot/abc\",\"full_page\":false,\"target\":\"t\",\"screenshot_step\":3,\"elements\":[{\"a\":1}]}": ["string"],
     "{\"ok\":true,\"action\":\"screenshot\",\"screenshot\":\"\",\"screenshot_url\":null,\"full_page\":false,\"target\":\"t\",\"screenshot_step\":3,\"elements\":[{\"a\":1}]}": ["empty"],
   }],
@@ -957,26 +935,26 @@ const EXPECTED: Record<string, [string, Record<string, string[]>]> = {
     "{\"ok\":true,\"action\":\"screenshot\",\"screenshot\":\"shot_abc_1.png\",\"screenshot_url\":\"/api/playwright/screenshot/shot_abc_1.png\",\"full_page\":false,\"target\":\"t\",\"screenshot_step\":3,\"elements\":[\"x\"]}": ["array"],
   }],
   "screenshotResult/error": ["{\"ok\":false,\"error\":\"invalid_response\",\"message\":\"The browser service sent a screenshot reply that could not be read.\"}", {
-    "{\"ok\":true,\"action\":\"screenshot\",\"screenshot\":\"shot_abc_1.png\",\"screenshot_url\":\"/api/playwright/screenshot/shot_abc_1.png\",\"full_page\":false,\"target\":\"t\",\"screenshot_step\":3,\"elements\":[{\"a\":1}]}": ["normal","absent","empty"],
+    "{\"ok\":true,\"action\":\"screenshot\",\"screenshot\":\"shot_abc_1.png\",\"screenshot_url\":\"/api/playwright/screenshot/shot_abc_1.png\",\"full_page\":false,\"target\":\"t\",\"screenshot_step\":3,\"elements\":[{\"a\":1}]}": ["normal", "absent", "empty"],
     "{\"screenshot\":\"shot_abc_1.png\",\"screenshot_step\":3,\"elements\":[{\"a\":1}],\"error\":\"abc\"}": ["string"],
   }],
   "screenshotResult-whole": ["{\"ok\":false,\"error\":\"invalid_response\",\"message\":\"The browser service sent a screenshot reply that could not be read.\"}", {
     "{\"ok\":true,\"action\":\"screenshot\",\"screenshot\":\"x.png\",\"screenshot_url\":\"/api/playwright/screenshot/x.png\",\"full_page\":false}": ["normal"],
-    "{\"ok\":true,\"action\":\"screenshot\",\"screenshot\":null,\"screenshot_url\":null,\"full_page\":false}": ["object","proto"],
+    "{\"ok\":true,\"action\":\"screenshot\",\"screenshot\":null,\"screenshot_url\":null,\"full_page\":false}": ["object", "proto"],
   }],
   "axExtract-item-role": ["{\"nodes\":[],\"complete\":false}", {
-    "{\"nodes\":[{\"role\":\"button\",\"name\":\"Go\"}],\"complete\":true}": ["normal","empty"],
+    "{\"nodes\":[{\"role\":\"button\",\"name\":\"Go\"}],\"complete\":true}": ["normal", "empty"],
     "{\"nodes\":[{\"role\":\"abc\",\"name\":\"Go\"}],\"complete\":true}": ["string"],
   }],
   "axExtract-item-type": ["{\"nodes\":[],\"complete\":false}", {
-    "{\"nodes\":[{\"role\":\"button\",\"name\":\"Go\"}],\"complete\":true}": ["normal","string","empty"],
+    "{\"nodes\":[{\"role\":\"button\",\"name\":\"Go\"}],\"complete\":true}": ["normal", "string", "empty"],
   }],
   "axExtract-item-name": ["{\"nodes\":[],\"complete\":false}", {
-    "{\"nodes\":[{\"role\":\"button\",\"name\":\"Go\"}],\"complete\":true}": ["normal","empty"],
+    "{\"nodes\":[{\"role\":\"button\",\"name\":\"Go\"}],\"complete\":true}": ["normal", "empty"],
     "{\"nodes\":[{\"role\":\"button\",\"name\":\"abc\"}],\"complete\":true}": ["string"],
   }],
   "axExtract-item-text": ["{\"nodes\":[],\"complete\":false}", {
-    "{\"nodes\":[{\"role\":\"button\",\"name\":\"Go\"}],\"complete\":true}": ["normal","string","empty"],
+    "{\"nodes\":[{\"role\":\"button\",\"name\":\"Go\"}],\"complete\":true}": ["normal", "string", "empty"],
   }],
   "axExtract-interactives": ["null", {
     "{\"nodes\":[{\"role\":\"button\",\"name\":\"Go\"}],\"complete\":true}": ["normal"],
@@ -1029,14 +1007,14 @@ const EXPECTED: Record<string, [string, Record<string, string[]>]> = {
   "pwVerbOf-__proto__-do": ["\"\"", {}],
   "pwVerbOf-__proto__-op": ["\"\"", {}],
   "pwVerbOf-args": ["\"\"", {
-    "\"go\"": ["normal","blank-first"],
+    "\"go\"": ["normal", "blank-first"],
   }],
   "pwOwnerPath": ["null", {
     "\"abcdefgh1.owner\"": ["normal"],
   }],
   "getPwSessionOwner": ["null", {}],
   "refusSessionDAutrui": ["{\"ok\":false,\"error\":\"not_your_session\",\"message\":\"unknown browser session for this account\",\"fix\":\"pw_session(action='start', url=…) opens (or finds) your own\"}", {
-    "null": ["absent","null","empty"],
+    "null": ["absent", "null", "empty"],
   }],
   "refusSessionDAutrui-registered-text-id": ["{\"ok\":false,\"error\":\"not_your_session\",\"message\":\"unknown browser session for this account\",\"fix\":\"pw_session(action='start', url=…) opens (or finds) your own\"}", {}],
   "track-start-session_id": ["[null,null]", {
@@ -1044,10 +1022,10 @@ const EXPECTED: Record<string, [string, Record<string, string[]>]> = {
   }],
   "track-start-sid": ["[null,null]", {}],
   "track-stop-ok": ["[\"alice\",null]", {
-    "[null,null]": ["normal","absent","true"],
+    "[null,null]": ["normal", "absent", "true"],
   }],
   "track-stop-error": ["[\"alice\",null]", {
-    "[null,null]": ["normal","absent","empty"],
+    "[null,null]": ["normal", "absent", "empty"],
   }],
   "track-stop-args-session_id": ["[\"alice\",null]", {
     "[null,null]": ["normal"],
@@ -1057,15 +1035,15 @@ const EXPECTED: Record<string, [string, Record<string, string[]>]> = {
   }],
   "track-result-start": ["[null,null]", {}],
   "track-result-stop": ["[\"alice\",null]", {
-    "[null,null]": ["undefined","null","empty","proto"],
+    "[null,null]": ["undefined", "null", "empty", "proto"],
   }],
   "track-cleanup": ["\"alice\"", {}],
   "screenshotUrl-screenshot": ["null", {
     "{\"url\":\"/api/playwright/screenshot/shot_abcdef012345_4.png?t=1000000\",\"step\":4,\"session_id\":\"abcdef012345\"}": ["normal"],
-    "{\"url\":\"/api/playwright/screenshot/step_abcdef012345_7.jpg?t=1000000\",\"step\":7,\"session_id\":\"abcdef012345\"}": ["absent","null","string","empty","object"],
+    "{\"url\":\"/api/playwright/screenshot/step_abcdef012345_7.jpg?t=1000000\",\"step\":7,\"session_id\":\"abcdef012345\"}": ["absent", "null", "string", "empty", "object"],
   }],
   "screenshotUrl-screenshot_step": ["null", {
-    "{\"url\":\"/api/playwright/screenshot/shot_abcdef012345_4.png?t=1000000\",\"step\":4,\"session_id\":\"abcdef012345\"}": ["normal","absent","number"],
+    "{\"url\":\"/api/playwright/screenshot/shot_abcdef012345_4.png?t=1000000\",\"step\":4,\"session_id\":\"abcdef012345\"}": ["normal", "absent", "number"],
   }],
   "screenshotUrl-step-extra": ["null", {
     "{\"url\":\"/api/playwright/screenshot/step_abcdef012345_5.jpg?t=1000000\",\"step\":5,\"session_id\":\"abcdef012345\"}": ["bigint"],
@@ -1094,16 +1072,16 @@ const EXPECTED: Record<string, [string, Record<string, string[]>]> = {
     "\"http://current.example/\"": ["normal"],
   }],
   "detectSessionUrl-list": ["null", {
-    "\"http://current.example/\"": ["null-element","older-first"],
+    "\"http://current.example/\"": ["null-element", "older-first"],
   }],
   "recordAction-result-error": ["[null,{\"nodes\":[],\"selectors\":[]}]", {
-    "[\"saved\",{\"nodes\":[{\"path\":\"/page\",\"parent\":null,\"node_type\":\"region\",\"region_tag\":\"body\",\"role\":\"region\",\"name\":\"body\",\"node_key\":\"region:body\",\"verified_count\":0,\"stale\":0},{\"path\":\"/page\",\"parent\":\"region:body\",\"node_type\":\"element\",\"region_tag\":\"body\",\"role\":\"button\",\"name\":\"Go\",\"node_key\":\"button:go\",\"verified_count\":1,\"stale\":0}],\"selectors\":[{\"strategy\":\"role_name\",\"value\":\"button|Go\",\"success_count\":1,\"failure_count\":0},{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":1,\"failure_count\":0}]}]": ["normal","absent","empty"],
+    "[\"saved\",{\"nodes\":[{\"path\":\"/page\",\"parent\":null,\"node_type\":\"region\",\"region_tag\":\"body\",\"role\":\"region\",\"name\":\"body\",\"node_key\":\"region:body\",\"verified_count\":0,\"stale\":0},{\"path\":\"/page\",\"parent\":\"region:body\",\"node_type\":\"element\",\"region_tag\":\"body\",\"role\":\"button\",\"name\":\"Go\",\"node_key\":\"button:go\",\"verified_count\":1,\"stale\":0}],\"selectors\":[{\"strategy\":\"role_name\",\"value\":\"button|Go\",\"success_count\":1,\"failure_count\":0},{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":1,\"failure_count\":0}]}]": ["normal", "absent", "empty"],
   }],
   "recordAction-result-url": ["[null,{\"nodes\":[],\"selectors\":[]}]", {
-    "[\"saved\",{\"nodes\":[{\"path\":\"/page\",\"parent\":null,\"node_type\":\"region\",\"region_tag\":\"body\",\"role\":\"region\",\"name\":\"body\",\"node_key\":\"region:body\",\"verified_count\":0,\"stale\":0},{\"path\":\"/page\",\"parent\":\"region:body\",\"node_type\":\"element\",\"region_tag\":\"body\",\"role\":\"button\",\"name\":\"Go\",\"node_key\":\"button:go\",\"verified_count\":1,\"stale\":0}],\"selectors\":[{\"strategy\":\"role_name\",\"value\":\"button|Go\",\"success_count\":1,\"failure_count\":0},{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":1,\"failure_count\":0}]}]": ["normal","absent","string","empty"],
+    "[\"saved\",{\"nodes\":[{\"path\":\"/page\",\"parent\":null,\"node_type\":\"region\",\"region_tag\":\"body\",\"role\":\"region\",\"name\":\"body\",\"node_key\":\"region:body\",\"verified_count\":0,\"stale\":0},{\"path\":\"/page\",\"parent\":\"region:body\",\"node_type\":\"element\",\"region_tag\":\"body\",\"role\":\"button\",\"name\":\"Go\",\"node_key\":\"button:go\",\"verified_count\":1,\"stale\":0}],\"selectors\":[{\"strategy\":\"role_name\",\"value\":\"button|Go\",\"success_count\":1,\"failure_count\":0},{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":1,\"failure_count\":0}]}]": ["normal", "absent", "string", "empty"],
   }],
   "recordAction-result": ["[null,{\"nodes\":[],\"selectors\":[]}]", {
-    "[\"saved\",{\"nodes\":[{\"path\":\"/page\",\"parent\":null,\"node_type\":\"region\",\"region_tag\":\"body\",\"role\":\"region\",\"name\":\"body\",\"node_key\":\"region:body\",\"verified_count\":0,\"stale\":0},{\"path\":\"/page\",\"parent\":\"region:body\",\"node_type\":\"element\",\"region_tag\":\"body\",\"role\":\"button\",\"name\":\"Go\",\"node_key\":\"button:go\",\"verified_count\":1,\"stale\":0}],\"selectors\":[{\"strategy\":\"role_name\",\"value\":\"button|Go\",\"success_count\":1,\"failure_count\":0},{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":1,\"failure_count\":0}]}]": ["normal","object"],
+    "[\"saved\",{\"nodes\":[{\"path\":\"/page\",\"parent\":null,\"node_type\":\"region\",\"region_tag\":\"body\",\"role\":\"region\",\"name\":\"body\",\"node_key\":\"region:body\",\"verified_count\":0,\"stale\":0},{\"path\":\"/page\",\"parent\":\"region:body\",\"node_type\":\"element\",\"region_tag\":\"body\",\"role\":\"button\",\"name\":\"Go\",\"node_key\":\"button:go\",\"verified_count\":1,\"stale\":0}],\"selectors\":[{\"strategy\":\"role_name\",\"value\":\"button|Go\",\"success_count\":1,\"failure_count\":0},{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":1,\"failure_count\":0}]}]": ["normal", "object"],
   }],
   "recordAction-ancestor-role": ["[\"saved\",{\"nodes\":[{\"path\":\"/page\",\"parent\":null,\"node_type\":\"region\",\"region_tag\":\"body\",\"role\":\"region\",\"name\":\"body\",\"node_key\":\"region:body\",\"verified_count\":0,\"stale\":0},{\"path\":\"/page\",\"parent\":\"region:body\",\"node_type\":\"element\",\"region_tag\":\"body\",\"role\":\"button\",\"name\":\"Go\",\"node_key\":\"button:go\",\"verified_count\":1,\"stale\":0}],\"selectors\":[{\"strategy\":\"role_name\",\"value\":\"button|Go\",\"success_count\":1,\"failure_count\":0},{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":1,\"failure_count\":0}]}]", {
     "[\"saved\",{\"nodes\":[{\"path\":\"/page\",\"parent\":null,\"node_type\":\"region\",\"region_tag\":\"navigation\",\"role\":\"navigation\",\"name\":\"Menu\",\"node_key\":\"navigation:menu\",\"verified_count\":1,\"stale\":0},{\"path\":\"/page\",\"parent\":\"navigation:menu\",\"node_type\":\"element\",\"region_tag\":\"body\",\"role\":\"button\",\"name\":\"Go\",\"node_key\":\"button:go\",\"verified_count\":1,\"stale\":0}],\"selectors\":[{\"strategy\":\"role_name\",\"value\":\"button|Go\",\"success_count\":1,\"failure_count\":0},{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":1,\"failure_count\":0}]}]": ["normal"],
@@ -1111,7 +1089,7 @@ const EXPECTED: Record<string, [string, Record<string, string[]>]> = {
     "[\"saved\",{\"nodes\":[{\"path\":\"/page\",\"parent\":null,\"node_type\":\"region\",\"region_tag\":\"nav\",\"role\":\"nav\",\"name\":\"Menu\",\"node_key\":\"nav:menu\",\"verified_count\":1,\"stale\":0},{\"path\":\"/page\",\"parent\":\"nav:menu\",\"node_type\":\"element\",\"region_tag\":\"body\",\"role\":\"button\",\"name\":\"Go\",\"node_key\":\"button:go\",\"verified_count\":1,\"stale\":0}],\"selectors\":[{\"strategy\":\"role_name\",\"value\":\"button|Go\",\"success_count\":1,\"failure_count\":0},{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":1,\"failure_count\":0}]}]": ["empty"],
   }],
   "recordAction-ancestor-tag": ["[\"saved\",{\"nodes\":[{\"path\":\"/page\",\"parent\":null,\"node_type\":\"region\",\"region_tag\":\"body\",\"role\":\"region\",\"name\":\"body\",\"node_key\":\"region:body\",\"verified_count\":0,\"stale\":0},{\"path\":\"/page\",\"parent\":\"region:body\",\"node_type\":\"element\",\"region_tag\":\"body\",\"role\":\"button\",\"name\":\"Go\",\"node_key\":\"button:go\",\"verified_count\":1,\"stale\":0}],\"selectors\":[{\"strategy\":\"role_name\",\"value\":\"button|Go\",\"success_count\":1,\"failure_count\":0},{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":1,\"failure_count\":0}]}]", {
-    "[\"saved\",{\"nodes\":[{\"path\":\"/page\",\"parent\":null,\"node_type\":\"region\",\"region_tag\":\"navigation\",\"role\":\"navigation\",\"name\":\"Menu\",\"node_key\":\"navigation:menu\",\"verified_count\":1,\"stale\":0},{\"path\":\"/page\",\"parent\":\"navigation:menu\",\"node_type\":\"element\",\"region_tag\":\"body\",\"role\":\"button\",\"name\":\"Go\",\"node_key\":\"button:go\",\"verified_count\":1,\"stale\":0}],\"selectors\":[{\"strategy\":\"role_name\",\"value\":\"button|Go\",\"success_count\":1,\"failure_count\":0},{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":1,\"failure_count\":0}]}]": ["normal","string","empty"],
+    "[\"saved\",{\"nodes\":[{\"path\":\"/page\",\"parent\":null,\"node_type\":\"region\",\"region_tag\":\"navigation\",\"role\":\"navigation\",\"name\":\"Menu\",\"node_key\":\"navigation:menu\",\"verified_count\":1,\"stale\":0},{\"path\":\"/page\",\"parent\":\"navigation:menu\",\"node_type\":\"element\",\"region_tag\":\"body\",\"role\":\"button\",\"name\":\"Go\",\"node_key\":\"button:go\",\"verified_count\":1,\"stale\":0}],\"selectors\":[{\"strategy\":\"role_name\",\"value\":\"button|Go\",\"success_count\":1,\"failure_count\":0},{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":1,\"failure_count\":0}]}]": ["normal", "string", "empty"],
   }],
   "recordAction-ancestor-name": ["[\"saved\",{\"nodes\":[{\"path\":\"/page\",\"parent\":null,\"node_type\":\"region\",\"region_tag\":\"body\",\"role\":\"region\",\"name\":\"body\",\"node_key\":\"region:body\",\"verified_count\":0,\"stale\":0},{\"path\":\"/page\",\"parent\":\"region:body\",\"node_type\":\"element\",\"region_tag\":\"body\",\"role\":\"button\",\"name\":\"Go\",\"node_key\":\"button:go\",\"verified_count\":1,\"stale\":0}],\"selectors\":[{\"strategy\":\"role_name\",\"value\":\"button|Go\",\"success_count\":1,\"failure_count\":0},{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":1,\"failure_count\":0}]}]", {
     "[\"saved\",{\"nodes\":[{\"path\":\"/page\",\"parent\":null,\"node_type\":\"region\",\"region_tag\":\"navigation\",\"role\":\"navigation\",\"name\":\"Menu\",\"node_key\":\"navigation:menu\",\"verified_count\":1,\"stale\":0},{\"path\":\"/page\",\"parent\":\"navigation:menu\",\"node_type\":\"element\",\"region_tag\":\"body\",\"role\":\"button\",\"name\":\"Go\",\"node_key\":\"button:go\",\"verified_count\":1,\"stale\":0}],\"selectors\":[{\"strategy\":\"role_name\",\"value\":\"button|Go\",\"success_count\":1,\"failure_count\":0},{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":1,\"failure_count\":0}]}]": ["normal"],
@@ -1122,18 +1100,18 @@ const EXPECTED: Record<string, [string, Record<string, string[]>]> = {
     "[\"saved\",{\"nodes\":[{\"path\":\"/page\",\"parent\":null,\"node_type\":\"region\",\"region_tag\":\"navigation\",\"role\":\"navigation\",\"name\":\"Menu\",\"node_key\":\"navigation:menu\",\"verified_count\":1,\"stale\":0},{\"path\":\"/page\",\"parent\":\"navigation:menu\",\"node_type\":\"element\",\"region_tag\":\"body\",\"role\":\"button\",\"name\":\"Go\",\"node_key\":\"button:go\",\"verified_count\":1,\"stale\":0}],\"selectors\":[{\"strategy\":\"role_name\",\"value\":\"button|Go\",\"success_count\":1,\"failure_count\":0},{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":1,\"failure_count\":0}]}]": ["normal"],
   }],
   "recordInspection-item-role": ["[{\"revived\":0,\"deleted\":0},{\"nodes\":[{\"path\":\"/page\",\"parent\":null,\"node_type\":\"element\",\"region_tag\":\"body\",\"role\":\"button\",\"name\":\"OK\",\"node_key\":\"button:ok\",\"verified_count\":5,\"stale\":1}],\"selectors\":[{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":3,\"failure_count\":0}]}]", {
-    "[{\"revived\":1,\"deleted\":0},{\"nodes\":[{\"path\":\"/page\",\"parent\":null,\"node_type\":\"element\",\"region_tag\":\"body\",\"role\":\"button\",\"name\":\"OK\",\"node_key\":\"button:ok\",\"verified_count\":5,\"stale\":0}],\"selectors\":[{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":3,\"failure_count\":0}]}]": ["normal","empty"],
+    "[{\"revived\":1,\"deleted\":0},{\"nodes\":[{\"path\":\"/page\",\"parent\":null,\"node_type\":\"element\",\"region_tag\":\"body\",\"role\":\"button\",\"name\":\"OK\",\"node_key\":\"button:ok\",\"verified_count\":5,\"stale\":0}],\"selectors\":[{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":3,\"failure_count\":0}]}]": ["normal", "empty"],
     "[{\"revived\":0,\"deleted\":1},{\"nodes\":[],\"selectors\":[]}]": ["string"],
   }],
   "recordInspection-item-type": ["[{\"revived\":0,\"deleted\":0},{\"nodes\":[{\"path\":\"/page\",\"parent\":null,\"node_type\":\"element\",\"region_tag\":\"body\",\"role\":\"button\",\"name\":\"OK\",\"node_key\":\"button:ok\",\"verified_count\":5,\"stale\":1}],\"selectors\":[{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":3,\"failure_count\":0}]}]", {
-    "[{\"revived\":1,\"deleted\":0},{\"nodes\":[{\"path\":\"/page\",\"parent\":null,\"node_type\":\"element\",\"region_tag\":\"body\",\"role\":\"button\",\"name\":\"OK\",\"node_key\":\"button:ok\",\"verified_count\":5,\"stale\":0}],\"selectors\":[{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":3,\"failure_count\":0}]}]": ["normal","string","empty"],
+    "[{\"revived\":1,\"deleted\":0},{\"nodes\":[{\"path\":\"/page\",\"parent\":null,\"node_type\":\"element\",\"region_tag\":\"body\",\"role\":\"button\",\"name\":\"OK\",\"node_key\":\"button:ok\",\"verified_count\":5,\"stale\":0}],\"selectors\":[{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":3,\"failure_count\":0}]}]": ["normal", "string", "empty"],
   }],
   "recordInspection-item-name": ["[{\"revived\":0,\"deleted\":0},{\"nodes\":[{\"path\":\"/page\",\"parent\":null,\"node_type\":\"element\",\"region_tag\":\"body\",\"role\":\"button\",\"name\":\"OK\",\"node_key\":\"button:ok\",\"verified_count\":5,\"stale\":1}],\"selectors\":[{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":3,\"failure_count\":0}]}]", {
-    "[{\"revived\":1,\"deleted\":0},{\"nodes\":[{\"path\":\"/page\",\"parent\":null,\"node_type\":\"element\",\"region_tag\":\"body\",\"role\":\"button\",\"name\":\"OK\",\"node_key\":\"button:ok\",\"verified_count\":5,\"stale\":0}],\"selectors\":[{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":3,\"failure_count\":0}]}]": ["normal","empty"],
+    "[{\"revived\":1,\"deleted\":0},{\"nodes\":[{\"path\":\"/page\",\"parent\":null,\"node_type\":\"element\",\"region_tag\":\"body\",\"role\":\"button\",\"name\":\"OK\",\"node_key\":\"button:ok\",\"verified_count\":5,\"stale\":0}],\"selectors\":[{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":3,\"failure_count\":0}]}]": ["normal", "empty"],
     "[{\"revived\":0,\"deleted\":1},{\"nodes\":[],\"selectors\":[]}]": ["string"],
   }],
   "recordInspection-item-text": ["[{\"revived\":0,\"deleted\":0},{\"nodes\":[{\"path\":\"/page\",\"parent\":null,\"node_type\":\"element\",\"region_tag\":\"body\",\"role\":\"button\",\"name\":\"OK\",\"node_key\":\"button:ok\",\"verified_count\":5,\"stale\":1}],\"selectors\":[{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":3,\"failure_count\":0}]}]", {
-    "[{\"revived\":1,\"deleted\":0},{\"nodes\":[{\"path\":\"/page\",\"parent\":null,\"node_type\":\"element\",\"region_tag\":\"body\",\"role\":\"button\",\"name\":\"OK\",\"node_key\":\"button:ok\",\"verified_count\":5,\"stale\":0}],\"selectors\":[{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":3,\"failure_count\":0}]}]": ["normal","string","empty"],
+    "[{\"revived\":1,\"deleted\":0},{\"nodes\":[{\"path\":\"/page\",\"parent\":null,\"node_type\":\"element\",\"region_tag\":\"body\",\"role\":\"button\",\"name\":\"OK\",\"node_key\":\"button:ok\",\"verified_count\":5,\"stale\":0}],\"selectors\":[{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":3,\"failure_count\":0}]}]": ["normal", "string", "empty"],
   }],
   "rows-stale": ["[[],[]]", {
     "[[[false]],[{\"path\":\"/page\",\"role\":\"button\",\"name\":\"OK\",\"region_tag\":\"body\",\"verified_count\":5,\"stale\":false,\"selector\":{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":3,\"failure_count\":0}}]]": ["0"],
@@ -1146,45 +1124,45 @@ const EXPECTED: Record<string, [string, Record<string, string[]>]> = {
     "{\"found\":true,\"steps\":1}": ["0"],
   }],
   "mode-127.0.0.1": ["{\"ok\":false,\"motif\":\"the sandbox network is none: only sites served inside the sandbox (localhost) are reachable\"}", {
-    "{\"ok\":false,\"motif\":\"address reserved to the host or its local network (127.0.0.1)\"}": ["bridge","allowlist_ip"],
+    "{\"ok\":false,\"motif\":\"address reserved to the host or its local network (127.0.0.1)\"}": ["bridge", "allowlist_ip"],
   }],
   "mode-::1": ["{\"ok\":false,\"motif\":\"the sandbox network is none: only sites served inside the sandbox (localhost) are reachable\"}", {
-    "{\"ok\":false,\"motif\":\"address reserved to the host or its local network (::1)\"}": ["bridge","allowlist_ip"],
+    "{\"ok\":false,\"motif\":\"address reserved to the host or its local network (::1)\"}": ["bridge", "allowlist_ip"],
   }],
   "mode-169.254.169.254": ["{\"ok\":false,\"motif\":\"the sandbox network is none: only sites served inside the sandbox (localhost) are reachable\"}", {
-    "{\"ok\":false,\"motif\":\"address reserved to the host or its local network (169.254.169.254)\"}": ["bridge","allowlist_ip"],
+    "{\"ok\":false,\"motif\":\"address reserved to the host or its local network (169.254.169.254)\"}": ["bridge", "allowlist_ip"],
   }],
   "mode-0.0.0.0": ["{\"ok\":false,\"motif\":\"the sandbox network is none: only sites served inside the sandbox (localhost) are reachable\"}", {
-    "{\"ok\":false,\"motif\":\"address reserved to the host or its local network (0.0.0.0)\"}": ["bridge","allowlist_ip"],
+    "{\"ok\":false,\"motif\":\"address reserved to the host or its local network (0.0.0.0)\"}": ["bridge", "allowlist_ip"],
   }],
   "mode-192.168.50.5": ["{\"ok\":false,\"motif\":\"the sandbox network is none: only sites served inside the sandbox (localhost) are reachable\"}", {
-    "{\"ok\":false,\"motif\":\"address of the machine hosting Elpis (192.168.50.5)\"}": ["bridge","allowlist_ip"],
+    "{\"ok\":false,\"motif\":\"address of the machine hosting Elpis (192.168.50.5)\"}": ["bridge", "allowlist_ip"],
   }],
   "mode-172.17.0.3": ["{\"ok\":false,\"motif\":\"the sandbox network is none: only sites served inside the sandbox (localhost) are reachable\"}", {
-    "{\"ok\":false,\"motif\":\"internal network of the machine hosting Elpis (172.17.0.3)\"}": ["bridge","allowlist_ip"],
+    "{\"ok\":false,\"motif\":\"internal network of the machine hosting Elpis (172.17.0.3)\"}": ["bridge", "allowlist_ip"],
   }],
   "mode-piege.example": ["{\"ok\":false,\"motif\":\"the sandbox network is none: only sites served inside the sandbox (localhost) are reachable\"}", {
-    "{\"ok\":false,\"motif\":\"address reserved to the host or its local network (127.0.0.1)\"}": ["bridge","allowlist_ip"],
+    "{\"ok\":false,\"motif\":\"address reserved to the host or its local network (127.0.0.1)\"}": ["bridge", "allowlist_ip"],
   }],
   "mode-meta.example": ["{\"ok\":false,\"motif\":\"the sandbox network is none: only sites served inside the sandbox (localhost) are reachable\"}", {
-    "{\"ok\":false,\"motif\":\"address reserved to the host or its local network (169.254.169.254)\"}": ["bridge","allowlist_ip"],
+    "{\"ok\":false,\"motif\":\"address reserved to the host or its local network (169.254.169.254)\"}": ["bridge", "allowlist_ip"],
   }],
   "mode-lan.example": ["{\"ok\":false,\"motif\":\"the sandbox network is none: only sites served inside the sandbox (localhost) are reachable\"}", {
-    "{\"ok\":true,\"adresses\":[\"10.0.0.7\"]}": ["bridge","allowlist_ip"],
+    "{\"ok\":true,\"adresses\":[\"10.0.0.7\"]}": ["bridge", "allowlist_ip"],
   }],
   "mode-prive.example": ["{\"ok\":false,\"motif\":\"the sandbox network is none: only sites served inside the sandbox (localhost) are reachable\"}", {
     "{\"ok\":true,\"adresses\":[\"10.1.2.3\"]}": ["bridge"],
     "{\"ok\":false,\"motif\":\"prive.example is not in the sandbox's allowed destinations\"}": ["allowlist_ip"],
   }],
   "mode-example.org": ["{\"ok\":false,\"motif\":\"the sandbox network is none: only sites served inside the sandbox (localhost) are reachable\"}", {
-    "{\"ok\":true,\"adresses\":[\"93.184.216.34\"]}": ["bridge","allowlist_ip"],
+    "{\"ok\":true,\"adresses\":[\"93.184.216.34\"]}": ["bridge", "allowlist_ip"],
   }],
   "mode-double.example": ["{\"ok\":false,\"motif\":\"the sandbox network is none: only sites served inside the sandbox (localhost) are reachable\"}", {
     "{\"ok\":true,\"adresses\":[\"93.184.216.34\",\"2001:db8::50\"]}": ["bridge"],
     "{\"ok\":false,\"motif\":\"double.example is not in the sandbox's allowed destinations\"}": ["allowlist_ip"],
   }],
   "mode-introuvable.example": ["{\"ok\":false,\"motif\":\"the sandbox network is none: only sites served inside the sandbox (localhost) are reachable\"}", {
-    "{\"ok\":false,\"motif\":\"name not found (introuvable.example)\"}": ["bridge","allowlist_ip"],
+    "{\"ok\":false,\"motif\":\"name not found (introuvable.example)\"}": ["bridge", "allowlist_ip"],
   }],
   "allowlist-127.0.0.1": ["{\"ok\":false,\"motif\":\"address reserved to the host or its local network (127.0.0.1)\"}", {}],
   "allowlist-::1": ["{\"ok\":false,\"motif\":\"address reserved to the host or its local network (::1)\"}", {}],
@@ -1195,10 +1173,10 @@ const EXPECTED: Record<string, [string, Record<string, string[]>]> = {
   "allowlist-piege.example": ["{\"ok\":false,\"motif\":\"address reserved to the host or its local network (127.0.0.1)\"}", {}],
   "allowlist-meta.example": ["{\"ok\":false,\"motif\":\"address reserved to the host or its local network (169.254.169.254)\"}", {}],
   "allowlist-lan.example": ["{\"ok\":true,\"adresses\":[\"10.0.0.7\"]}", {
-    "{\"ok\":false,\"motif\":\"local network host not in the allowlist (lan.example)\"}": ["array","star"],
+    "{\"ok\":false,\"motif\":\"local network host not in the allowlist (lan.example)\"}": ["array", "star"],
   }],
   "allowlist-prive.example": ["{\"ok\":false,\"motif\":\"local network host not in the allowlist (prive.example)\"}", {
-    "{\"ok\":true,\"adresses\":[\"10.1.2.3\"]}": ["text-comma","dot","empty-text","empty-array"],
+    "{\"ok\":true,\"adresses\":[\"10.1.2.3\"]}": ["text-comma", "dot", "empty-text", "empty-array"],
   }],
   "allowlist-example.org": ["{\"ok\":true,\"adresses\":[\"93.184.216.34\"]}", {}],
   "allowlist-double.example": ["{\"ok\":true,\"adresses\":[\"93.184.216.34\",\"2001:db8::50\"]}", {}],

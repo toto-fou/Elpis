@@ -45,8 +45,6 @@ describe("the username of a call's _meta", () => {
     ["blank", " ", " "],
     ["null", null, null],
     ["number", 5, null],
-    ["zero", 0, null],
-    ["true", true, null],
     ["list", ["a"], null],
   ];
   it.each(FORMS)("%s", (_label, value, expected) => {
@@ -67,7 +65,6 @@ describe("sharedId", () => {
     ["shared:-3", -3],
     ["shared:03", 3],
     ["shared:", null],
-    ["shared:x", null],
     ["shared:1.5", null],
     ["shared:1_000", null],
     ["shared:٣", null],

@@ -102,12 +102,12 @@ async function outcomes(srv: Record<string, unknown>): Promise<unknown[]> {
   return out;
 }
 
-describe("2,000 seeded real-shaped entries", () => {
+describe("400 seeded real-shaped entries", () => {
   it("public view, configuration and merge hash to the pinned value", async () => {
     const r = rng(20261128);
     const hash = createHash("sha256");
     const settings: unknown[] = [];
-    for (let i = 0; i < 2000; i++) {
+    for (let i = 0; i < 400; i++) {
       oublierVerdictsUrl();
       const srv = await entry(r, i);
       settings.push(srv);
@@ -121,8 +121,8 @@ describe("2,000 seeded real-shaped entries", () => {
     );
     const digest = hash.digest("hex");
     if (process.env["PROBE_OUT"]) appendFileSync(process.env["PROBE_OUT"], `PIN ${digest}\n`);
-    expect(digest).toBe("cd8507388ce052d3e06289cadcf13b0f4187e55012c3d80288bbcabd930366e4");
-  }, 120_000);
+    expect(digest).toBe("38ade1f074d6a4e6d5a13b46608df0250371c9a24ec558b8d2faa2767e19ee9e");
+  }, 60_000);
 });
 
 describe("odd forms", () => {

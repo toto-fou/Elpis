@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/security/test/characterization-readers.test.ts — what the security package reads and refuses: audit details forms, token and key-file forms, each Python-shaped error and what its catchers make of it, and the bytes those paths produce. */
+/** packages/security/test/characterization-readers.test.ts — what the security package reads and refuses: audit details forms, token and key-file forms, each error and what its catchers make of it, and the bytes those paths produce. */
 import { createHmac } from "node:crypto";
 import {
   existsSync,
@@ -127,23 +127,17 @@ describe("audit `details`: form given by the caller → `details` bytes of the v
     ["class instance with an own key", () => new WithKey(), '{"hits":1}'],
     ["1n", () => 1n, "1"],
   ];
-  /** Forms whose bytes this step changes (no caller passes them: every caller gives a record or nothing): base `details`, `details` now. */
-  const FORMS_CHANGED: [string, () => unknown, string, string][] = [
-    ["false", () => false, "{}", "false"],
-    ["0", () => 0, "{}", "0"],
-    ["-0", () => -0, "{}", "0"],
-    ["empty text", () => "", "{}", '""'],
-    ["empty list", () => [], "{}", "[]"],
-    ["Date", () => new Date(0), "{}", '"1970-01-01T00:00:00.000Z"'],
-    ["0n", () => 0n, "{}", "0"],
+  /** Forms no caller passes (every caller gives a record or nothing): only absent and null read as no details. */
+  const FORMS_CHANGED: [string, () => unknown, string][] = [
+    ["false", () => false, "false"],
+    ["0", () => 0, "0"],
+    ["-0", () => -0, "0"],
+    ["empty text", () => "", '""'],
+    ["empty list", () => [], "[]"],
+    ["Date", () => new Date(0), '"1970-01-01T00:00:00.000Z"'],
+    ["0n", () => 0n, "0"],
   ];
-  it("changed rows: 7 (only absent and null read as no details)", () => {
-    expect(FORMS_CHANGED).toHaveLength(7);
-  });
-  const rows: [string, () => unknown, string][] = [
-    ...FORMS,
-    ...FORMS_CHANGED.map(([label, make, , now]): [string, () => unknown, string] => [label, make, now]),
-  ];
+  const rows: [string, () => unknown, string][] = [...FORMS, ...FORMS_CHANGED];
   for (const [label, make, expected] of rows) {
     it(label, () => {
       const value = make();
@@ -236,7 +230,7 @@ describe("audit chain written by this version (K1): same bytes, and it verifies 
 });
 
 describe("oversized details: the summary is the details as JSON, cut at 500 characters (K1)", () => {
-  /** Written by the base version: its summary is the Python repr of the details. */
+  /** An older line: its summary is the details written as a Python dict repr. */
   const BASE_CHAIN =
     '{"v":1,"time":"2025-11-24T16:00:00.250Z","ts":1764000000.25,"host":"host-1","service":"main","boot":"abababababababab","seq":1,"action":"audit.writer.start","outcome":"success","user_id":null,"username":null,"ip":null,"details":{"pid":1,"prev":null},"kid":"2a8abfa8","hmac":"e277ba353ecd9c954e77f3a67f7b848187d4da370b9e1d5337152bdb9898f409"}\n{"v":1,"time":"2025-11-24T16:00:01.250Z","ts":1764000001.25,"host":"host-1","service":"main","boot":"abababababababab","seq":2,"action":"x.y","outcome":"success","user_id":7,"username":"alice","ip":null,"details":{"_orig_len":7538,"_truncated":true,"summary":"{\'text\': \'é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀"},"kid":"2a8abfa8","hmac":"cd22642f2e1304b006a9d6331c686c7cd664bd4c87aa78e52b9bc590e3b1c4e0"}\n{"v":1,"time":"2025-11-24T16:00:02.250Z","ts":1764000002.25,"host":"host-1","service":"main","boot":"abababababababab","seq":3,"action":"audit.writer.stop","outcome":"success","user_id":null,"username":null,"ip":null,"details":{"pid":1},"kid":"2a8abfa8","hmac":"bb1ba5fc956e27b3f516f42db9cad275bd6577eb14432b59b1c2ad367a4f0edf"}\n';
   /** Written by this version from the same events. */
@@ -272,7 +266,7 @@ describe("oversized details: the summary is the details as JSON, cut at 500 char
     return [r.statut, r.lignes, r.valides];
   };
 
-  it("a chain the base version wrote, with an oversized line, still verifies intact", async () => {
+  it("a chain an older version wrote, with an oversized line, still verifies intact", async () => {
     expect(BASE_CHAIN).toContain(`"summary":"{'text': 'é😀`);
     expect(await verifies(BASE_CHAIN)).toEqual(["intact", 3, 3]);
   });
@@ -387,44 +381,26 @@ describe("signed envelope form → `verify` / `verifyClaims` and the debug trace
     ],
     ["valid MAC over a JSON list", signed(Buffer.from("[1]")), null],
   ];
-  /** Rows whose debug trace this step changes: base trace, trace now, reason. */
-  const ENVELOPES_CHANGED: [string, string, string, string, string][] = [
-    [
-      "non-ASCII text",
-      "é.é",
-      "[securite] identity: undecodable envelope refused: ValueError",
-      "[securite] identity: undecodable envelope refused: Base64DecodeError",
-      "the decoder's role error",
-    ],
+  /** Envelopes the decoder refuses on its own line of the trace. */
+  const ENVELOPES_CHANGED: [string, string, string][] = [
+    ["non-ASCII text", "é.é", "[securite] identity: undecodable envelope refused: Base64DecodeError"],
     [
       "one base64 character",
       "A.AAAA",
-      "[securite] identity: undecodable envelope refused: binascii.Error",
       "[securite] identity: undecodable envelope refused: Base64DecodeError",
-      "the decoder's role error",
     ],
     [
       "one character on each side",
       "a.a",
-      "[securite] identity: undecodable envelope refused: binascii.Error",
       "[securite] identity: undecodable envelope refused: Base64DecodeError",
-      "the decoder's role error",
     ],
     [
       "valid MAC over bytes that are not UTF-8",
       signed(Buffer.from([0xff, 0x7b])),
-      "[securite] identity: signed payload is not JSON, refused: ValueError",
       "[securite] identity: signed payload is not UTF-8, refused",
-      "the strict decoder answers `undefined`, traced on its own line",
     ],
   ];
-  it("changed rows: 4", () => {
-    expect(ENVELOPES_CHANGED).toHaveLength(4);
-  });
-  const rows: [string, string, string | null][] = [
-    ...ENVELOPES,
-    ...ENVELOPES_CHANGED.map(([label, header, , now]): [string, string, string] => [label, header, now]),
-  ];
+  const rows: [string, string, string | null][] = [...ENVELOPES, ...ENVELOPES_CHANGED];
   for (const [label, header, trace] of rows) {
     it(label, () => {
       const lines = capturerJournal();
@@ -473,10 +449,9 @@ describe("signed envelope form → `verify` / `verifyClaims` and the debug trace
   });
 });
 
-describe("Python-shaped errors: input → name and message thrown", () => {
+describe("errors: input → name and message thrown", () => {
   const hugo = creerIdentite({ user_id: 7, username: "hugo" });
   const fernet = new Fernet(KEY);
-  const SURROGATE = ["ValueError", "'utf-8' codec can't encode character: surrogates not allowed"] as const;
   const ENCODE = ["Utf8EncodeError", "'utf-8' codec can't encode character: surrogates not allowed"] as const;
   const KEY_LENGTH = ["RangeError", "Fernet key must be 32 url-safe base64-encoded bytes."] as const;
   const ROWS: [string, () => unknown, readonly [string, string]][] = [
@@ -502,196 +477,92 @@ describe("Python-shaped errors: input → name and message thrown", () => {
     });
   }
 
-  /** Rows whose outcome this step changes: base outcome, outcome now, reason. */
-  const ROWS_CHANGED: [string, () => unknown, Outcome, Outcome, string][] = [
+  /** Errors named by their role (decoder, signer, strict encoder) or refusals that never throw. */
+  const ROWS_CHANGED: [string, () => unknown, Outcome][] = [
     [
       "base64: non-ASCII text",
       () => urlsafeB64Decode("é"),
-      { thrown: ["ValueError", "string argument should contain only ASCII characters"] },
       { thrown: ["Base64DecodeError", "string argument should contain only ASCII characters"] },
-      "the decoder's role error",
     ],
     [
       "base64: 4n+1 characters",
       () => urlsafeB64Decode("QUJDR"),
       {
         thrown: [
-          "binascii.Error",
-          "Invalid base64-encoded string: number of data characters (5) cannot be 1 more than a multiple of 4",
-        ],
-      },
-      {
-        thrown: [
           "Base64DecodeError",
           "Invalid base64-encoded string: number of data characters (5) cannot be 1 more than a multiple of 4",
         ],
       },
-      "the decoder's role error",
     ],
     [
       "base64: incorrect padding",
       () => urlsafeB64Decode("QUJDRA"),
-      { thrown: ["binascii.Error", "Incorrect padding"] },
       { thrown: ["Base64DecodeError", "Incorrect padding"] },
-      "the decoder's role error",
     ],
-    [
-      "Fernet key: wrong length",
-      () => new Fernet("QUJD"),
-      { thrown: ["ValueError", "Fernet key must be 32 url-safe base64-encoded bytes."] },
-      { thrown: [...KEY_LENGTH] },
-      "a native error for an argument the caller gives",
-    ],
-    [
-      "Fernet key: undecodable",
-      () => new Fernet("A"),
-      { thrown: ["ValueError", "Fernet key must be 32 url-safe base64-encoded bytes."] },
-      { thrown: [...KEY_LENGTH] },
-      "a native error for an argument the caller gives",
-    ],
-    [
-      "Fernet key: non-ASCII",
-      () => new Fernet("clé"),
-      { thrown: ["ValueError", "string argument should contain only ASCII characters"] },
-      { thrown: [...KEY_LENGTH] },
-      "every undecodable key has one refusal",
-    ],
+    ["Fernet key: wrong length", () => new Fernet("QUJD"), { thrown: [...KEY_LENGTH] }],
+    ["Fernet key: undecodable", () => new Fernet("A"), { thrown: [...KEY_LENGTH] }],
+    ["Fernet key: non-ASCII", () => new Fernet("clé"), { thrown: [...KEY_LENGTH] }],
     [
       "Fernet decrypt: non-ASCII token",
       () => fernet.decrypt("é"),
-      { thrown: ["ValueError", "string argument should contain only ASCII characters"] },
       { thrown: ["InvalidToken", "jeton Fernet invalide"] },
-      "every undecodable token has one refusal",
     ],
     [
       "Fernet decrypt: fractional ttl",
       () => fernet.decrypt(TOKEN_TEXT, 1.5),
-      { thrown: ["TypeError", "ttl doit être un entier"] },
       { thrown: ["RangeError", "ttl doit être un entier"] },
-      "a native error for the content of an argument",
     ],
     [
       "Fernet encrypt: fractional time",
       () => fernet.encryptAtTime(Buffer.from("x"), 1.5),
-      { thrown: ["TypeError", "current_time doit être un entier"] },
       { thrown: ["RangeError", "current_time doit être un entier"] },
-      "a native error for the content of an argument",
     ],
     [
       "Fernet encrypt: negative time",
       () => fernet.encryptAtTime(Buffer.from("x"), -1),
-      { thrown: ["OverflowError", "int too big to convert"] },
       { thrown: ["RangeError", "int too big to convert"] },
-      "a native error for the content of an argument",
     ],
     [
       "Fernet encrypt: time of 2^64",
       () => fernet.encryptAtTime(Buffer.from("x"), 2n ** 64n),
-      { thrown: ["OverflowError", "int too big to convert"] },
       { thrown: ["RangeError", "int too big to convert"] },
-      "a native error for the content of an argument",
     ],
     [
       "Fernet encrypt: IV of 8 bytes",
       () => encryptFromParts(KEY, Buffer.from("x"), 0, Buffer.alloc(8)),
-      { thrown: ["ValueError", "Invalid IV size (8) for CBC."] },
       { thrown: ["RangeError", "Invalid IV size (8) for CBC."] },
-      "a native error for the content of an argument",
     ],
-    [
-      "key derivation: lone surrogate",
-      () => deriveFernetKey("\ud800"),
-      { thrown: [...SURROGATE] },
-      { thrown: [...ENCODE] },
-      "the strict encoder's role error",
-    ],
-    [
-      "key text: lone surrogate",
-      () => coerceToFernetKey("\ud800"),
-      { thrown: [...SURROGATE] },
-      { thrown: [...ENCODE] },
-      "the strict encoder's role error",
-    ],
+    ["key derivation: lone surrogate", () => deriveFernetKey("\ud800"), { thrown: [...ENCODE] }],
+    ["key text: lone surrogate", () => coerceToFernetKey("\ud800"), { thrown: [...ENCODE] }],
     [
       "identity: empty service token",
       () => sign(hugo, ""),
-      { thrown: ["ValueError", "jeton de service absent : impossible de signer l'identité"] },
       { thrown: ["MissingServiceTokenError", "jeton de service absent : impossible de signer l'identité"] },
-      "the signer's role error",
     ],
     [
       "claims: empty service token",
       () => signClaims({}, "", { aud: "x" }),
-      { thrown: ["ValueError", "jeton de service absent : impossible de signer"] },
       { thrown: ["MissingServiceTokenError", "jeton de service absent : impossible de signer"] },
-      "the signer's role error",
     ],
-    [
-      "identity: lone surrogate in the token",
-      () => sign(hugo, "\ud800"),
-      { thrown: [...SURROGATE] },
-      { thrown: [...ENCODE] },
-      "the strict encoder's role error",
-    ],
-    [
-      "verify: lone surrogate in the token",
-      () => verify("eyJ0cyI6MX0.AAAA", "\ud800"),
-      { thrown: [...SURROGATE] },
-      { value: null },
-      "a refusal, never an exception (traced)",
-    ],
+    ["identity: lone surrogate in the token", () => sign(hugo, "\ud800"), { thrown: [...ENCODE] }],
+    ["verify: lone surrogate in the token", () => verify("eyJ0cyI6MX0.AAAA", "\ud800"), { value: null }],
     [
       "verifyClaims: lone surrogate in the token",
       () => verifyClaims("eyJ0cyI6MX0.AAAA", "\ud800", { aud: "x" }),
-      { thrown: [...SURROGATE] },
       { value: null },
-      "a refusal, never an exception (traced)",
     ],
-    [
-      "hex: not hexadecimal",
-      () => hexBytes("zz"),
-      { thrown: ["ValueError", "non-hexadecimal number found in fromhex() arg at position 0"] },
-      { value: null },
-      "the strict reader answers null",
-    ],
-    [
-      "hex: odd length",
-      () => hexBytes("0"),
-      { thrown: ["ValueError", "non-hexadecimal number found in fromhex() arg at position 1"] },
-      { value: null },
-      "the strict reader answers null",
-    ],
-    [
-      "hex: white space between pairs",
-      () => hexBytes("00 ff"),
-      { value: Buffer.from([0x00, 0xff]) },
-      { value: null },
-      "`.hex()` never writes white space",
-    ],
-    [
-      "token digest: lone surrogate",
-      () => tokenDigest("\ud800"),
-      { thrown: [...SURROGATE] },
-      { thrown: [...ENCODE] },
-      "the strict encoder's role error",
-    ],
+    ["hex: not hexadecimal", () => hexBytes("zz"), { value: null }],
+    ["hex: odd length", () => hexBytes("0"), { value: null }],
+    ["hex: white space between pairs", () => hexBytes("00 ff"), { value: null }],
+    ["token digest: lone surrogate", () => tokenDigest("\ud800"), { thrown: [...ENCODE] }],
   ];
-  /** Rows retired: the call no longer type-checks, so no run-time check is kept for it. */
-  const ROWS_RETIRED: [string, string][] = [
-    ["Fernet decryptAtTime: no ttl", "the signature requires a ttl"],
-    ["Fernet encrypt: data that is not bytes", "the signature requires bytes"],
-    ["Fernet decrypt: token that is neither text nor bytes", "the signature requires text or bytes"],
-  ];
-  it("changed rows: 23, retired rows: 3", () => {
-    expect([ROWS_CHANGED.length, ROWS_RETIRED.length]).toEqual([23, 3]);
-  });
-  for (const [label, f, , now] of ROWS_CHANGED) {
+  for (const [label, f, now] of ROWS_CHANGED) {
     it(label, () => {
       expect(outcome(f)).toEqual(now);
     });
   }
 
-  it("password hashing: lone surrogate, salt that is not hexadecimal (changed: role and native errors)", async () => {
+  it("password hashing: lone surrogate, salt that is not hexadecimal ", async () => {
     expect(await outcomeAsync(() => hashPassword("\ud800", "00"))).toEqual({ thrown: [...ENCODE] });
     expect(await outcomeAsync(() => hashPassword("x", "zz"))).toEqual({
       thrown: ["RangeError", "password salt is not hexadecimal text"],
@@ -700,7 +571,7 @@ describe("Python-shaped errors: input → name and message thrown", () => {
 });
 
 describe("key text holding a lone surrogate (environment or config.json): refused, never thrown", () => {
-  it("read-only lookup: no key, the refused source traced by its reason class (changed: base logged nothing)", () => {
+  it("read-only lookup: no key, the refused source traced by its reason class", () => {
     resetWarnThrottle();
     const lines = capturerJournal();
     const fichierCle = join(dir, "db", ".encryption_key");
@@ -745,35 +616,11 @@ describe("stored password form → `verifyPassword` (each stored format this ver
     ["versioned, lone surrogate in the password", "\ud800", "", "pbkdf2_sha256$1$00$00", { value: false }],
     ["versioned, iteration count unreadable", PASSWORD, "", `pbkdf2_sha256$0$${SALT}$00`, { value: false }],
   ];
-  /** Rows whose outcome this step changes: base outcome, outcome now, reason. */
-  const ROWS_CHANGED: [string, string, string, string, Outcome, Outcome, string][] = [
-    [
-      "legacy, salt column not hexadecimal",
-      PASSWORD,
-      "zz",
-      LEGACY,
-      { thrown: ["ValueError", "non-hexadecimal number found in fromhex() arg at position 0"] },
-      { value: false },
-      "an unreadable stored part refuses the login (no HTTP 500)",
-    ],
-    [
-      "legacy, stored digest not ASCII",
-      PASSWORD,
-      SALT,
-      "é",
-      { thrown: ["TypeError", "comparing strings with non-ASCII characters is not supported"] },
-      { value: false },
-      "an unreadable stored part refuses the login (no HTTP 500)",
-    ],
-    [
-      "legacy, salt column with white space between pairs",
-      PASSWORD,
-      SPACED_SALT,
-      LEGACY,
-      { value: true },
-      { value: false },
-      "`.hex()` never writes white space",
-    ],
+  /** An unreadable stored part refuses the login (no HTTP 500). */
+  const ROWS_CHANGED: [string, string, string, string, Outcome][] = [
+    ["legacy, salt column not hexadecimal", PASSWORD, "zz", LEGACY, { value: false }],
+    ["legacy, stored digest not ASCII", PASSWORD, SALT, "é", { value: false }],
+    ["legacy, salt column with white space between pairs", PASSWORD, SPACED_SALT, LEGACY, { value: false }],
   ];
 
   it("an unreadable stored part: one throttled warning that names the part, never its text", async () => {
@@ -785,10 +632,7 @@ describe("stored password form → `verifyPassword` (each stored format this ver
     ]);
   });
 
-  it("changed rows: 3", () => {
-    expect(ROWS_CHANGED).toHaveLength(3);
-  });
-  for (const [label, password, saltColumn, stored, , now] of ROWS_CHANGED) {
+  for (const [label, password, saltColumn, stored, now] of ROWS_CHANGED) {
     it(label, async () => {
       expect(await outcomeAsync(() => verifyPassword(password, saltColumn, stored))).toEqual(now);
     });

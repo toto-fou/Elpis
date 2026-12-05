@@ -8,7 +8,7 @@ import type { Opt } from "../../src/charts/moteur/index";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { difference, ecrit, maintenant, sansEcartsVoulus, V } from "./vecteurs-moteur";
 import { enAnglais } from "../skills/ecart-anglais";
-import { RetiredRows, rewordedMessage, ruleOfCall } from "./retired-rows";
+import { integerKeysFirst, RetiredRows, rewordedMessage, ruleOfCall } from "./retired-rows";
 
 const TZ_INITIAL = process.env["TZ"];
 
@@ -134,13 +134,18 @@ describe("30 types de graphiques rejoués contre le Python", () => {
     reinitialiserRefus();
     const retired = new RetiredRows();
     const types = new Set<string>();
+    let moved = 0;
     for (const e of V.graphiques as any[]) {
       const obtenu = jouer(e);
-      retired.run(ruleOfCall(e.args), () => verifier(e, obtenu));
+      const option: unknown = typeof e.option === "string" ? integerKeysFirst(e.option) : e.option;
+      if (option !== e.option) moved += 1;
+      retired.run(ruleOfCall(e.args), () => verifier({ ...e, option }, obtenu));
       if ("type" in obtenu && obtenu.type !== null && obtenu.option !== null) types.add(obtenu.type);
     }
     expect([...types].sort()).toEqual(Object.keys(V.tables.PER_TYPE).sort());
     expect(retired.counts).toEqual(RETIRED_CHARTS);
+    // Changed (F4.3): the option of the row of rule `integer-keys-first` (retired-rows.ts).
+    expect(moved).toBe(1);
     reinitialiserRefus();
   });
 

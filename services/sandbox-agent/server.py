@@ -2273,7 +2273,7 @@ def _nom_signal(code: Optional[int]) -> Optional[str]:
         return None
 
 
-_SEQ_MAX = (1 << 53) - 1             # a read-back seq stays below the largest safe integer, so the next one is still exact for the host
+_SEQ_MAX = 1 << 52                   # a read-back seq stays below 2^52: the events after it stay safe integers for the host
 
 
 def _entier_sur(v: Any) -> Optional[int]:

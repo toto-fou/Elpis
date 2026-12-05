@@ -92,7 +92,11 @@ describe("écriture du cache des graphiques", () => {
         },
         "4b25d1efaecc",
       ],
-      ["unicode", { title: { text: "Ventes — été 2024 \u{1F4C8}", sub: "\u00e9\u4e2d\u0000\u2028" } }, "d923a5097173"],
+      [
+        "unicode",
+        { title: { text: "Ventes — été 2024 \u{1F4C8}", sub: "\u00e9\u4e2d\u0000\u2028" } },
+        "d923a5097173",
+      ],
       [
         "numbers",
         {

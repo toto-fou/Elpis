@@ -46,7 +46,11 @@ describe("launcher settings", () => {
 
 describe("a switch written in another form than a boolean, 0, 1 or a boolean word", () => {
   /** Answer of `question` for a config.json holding `file`, and whether a warning named `key` without the value. */
-  function read(file: unknown, key: string, question: typeof httpsActif): string {
+  function read(
+    file: unknown,
+    key: string,
+    question: (s: Parameters<typeof httpsActif>[0]) => unknown,
+  ): string {
     const chemin = join(dossier, "config.json");
     writeFileSync(chemin, JSON.stringify(file));
     warns.length = 0;

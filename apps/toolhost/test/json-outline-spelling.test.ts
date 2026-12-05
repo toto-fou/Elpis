@@ -17,4 +17,9 @@ describe("outline of a JSON file: spelling of the values", () => {
       ["i", "int (7)"],
     ]);
   });
+
+  it("prints a non-finite number as the file writes it (NaN, Infinity, -Infinity)", () => {
+    const r = outlineJson('{"a": NaN, "b": Infinity, "c": -Infinity}');
+    expect(r.map((e) => e["type"])).toEqual(["float (NaN)", "float (Infinity)", "float (-Infinity)"]);
+  });
 });

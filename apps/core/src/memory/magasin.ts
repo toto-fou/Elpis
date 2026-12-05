@@ -112,9 +112,11 @@ export function decouperReecriture(content: string): string[] {
     .filter((p) => p !== "");
 }
 
-/** Forme de comparaison d'une cible : NFC, minuscules (« ß » en « ss », sigma final en « σ »), blancs repliés, ellipses de bord retirées. */
+/** Comparison form of a target: NFC, lower case (`ß` as `ss`, final sigma as `σ`), white space folded, edge ellipses removed. */
 export function normalizeForMatch(s: string | null | undefined): string {
-  let t = trimKeyText((s ?? "").normalize("NFC").toLowerCase().replaceAll("ß", "ss").replaceAll("ς", "σ").replace(BLANCS, " "));
+  let t = trimKeyText(
+    (s ?? "").normalize("NFC").toLowerCase().replaceAll("ß", "ss").replaceAll("ς", "σ").replace(BLANCS, " "),
+  );
   let change = true;
   while (change && t) {
     change = false;

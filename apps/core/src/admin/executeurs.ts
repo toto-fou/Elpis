@@ -1,7 +1,15 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/admin/executeurs.ts — réglages des bacs à sable vus et validés par la console, conteneurs des comptes relevés par l'hôte d'outils (shared_infra/routes/admin/executors.py, executors/_user_sandbox.py, _image_loader.py). */
 import type { StoredSettings } from "@elpis/auth";
-import { bestEffort, estDict, HttpError, parseNetwork, safeSlice, trimEndChars, warnThrottled } from "@elpis/common";
+import {
+  bestEffort,
+  estDict,
+  HttpError,
+  parseNetwork,
+  safeSlice,
+  trimEndChars,
+  warnThrottled,
+} from "@elpis/common";
 import type { Dict, Reseau } from "@elpis/common";
 import {
   ACCES_GIT,
@@ -286,7 +294,12 @@ export function configAssainie(nouveau: Dict, cur: unknown, profils: Dict[]): Di
   const settings = readExecutorSettings(nouveau);
   const askedUser = Object.hasOwn(nouveau, "exec_user") ? nouveau["exec_user"] : stored.exec_user;
   // A blank value is the default user; a value that is not text can never match UID:GID.
-  const execUser = askedUser === null || askedUser === "" ? "10001:10001" : typeof askedUser === "string" ? askedUser.trim() : "";
+  const execUser =
+    askedUser === null || askedUser === ""
+      ? "10001:10001"
+      : typeof askedUser === "string"
+        ? askedUser.trim()
+        : "";
   if (!EXEC_USER_RE.test(execUser))
     throw new HttpError(400, "exec_user doit être au format UID:GID (ex. 10001:10001)");
   const brutSudo = Object.hasOwn(nouveau, "allow_sudo") ? nouveau["allow_sudo"] : stored.allow_sudo;

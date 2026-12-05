@@ -155,13 +155,9 @@ const PREFIXE_MIN = 4;
 const LONGUEUR_RADICAL_MIN = 4;
 
 export function tokenize(texte: string | null | undefined): string[] {
-  return (
-    (texte || "")
-      .normalize("NFKD")
-      .replace(/\p{M}/gu, "")
-      .toLowerCase()
-      .match(JETON) ?? []
-  ).filter((t) => t.length >= 2 && !MOTS_VIDES.has(t));
+  return ((texte || "").normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().match(JETON) ?? []).filter(
+    (t) => t.length >= 2 && !MOTS_VIDES.has(t),
+  );
 }
 
 function prefixeCommun(a: string, b: string): number {

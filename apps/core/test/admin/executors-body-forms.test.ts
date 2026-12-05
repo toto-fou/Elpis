@@ -96,13 +96,20 @@ describe("sandbox settings: form -> outcome", () => {
     expect(cfg({ exec_user: null }, "exec_user")).toBe("10001:10001");
     expect(cfg({ exec_user: "" }, "exec_user")).toBe("10001:10001");
     expect(cfg({ exec_user: " 5:6 " }, "exec_user")).toBe("5:6");
-    expect(cfg({ exec_user: 5 }, "exec_user")).toBe("400 exec_user doit être au format UID:GID (ex. 10001:10001)");
+    expect(cfg({ exec_user: 5 }, "exec_user")).toBe(
+      "400 exec_user doit être au format UID:GID (ex. 10001:10001)",
+    );
     expect(cfg({ runtime: " runc " }, "runtime")).toBe("runc");
     expect(cfg({ runtime: null }, "runtime")).toBe("");
   });
 
   it("extra_run_args items", () => {
-    expect(cfg({ extra_run_args: ["--shm-size", " 2g ", "  "] }, "extra_run_args")).toEqual(["--shm-size", "2g"]);
-    expect(cfg({ extra_run_args: "x" }, "extra_run_args")).toBe("400 extra_run_args doit être une liste de chaînes");
+    expect(cfg({ extra_run_args: ["--shm-size", " 2g ", "  "] }, "extra_run_args")).toEqual([
+      "--shm-size",
+      "2g",
+    ]);
+    expect(cfg({ extra_run_args: "x" }, "extra_run_args")).toBe(
+      "400 extra_run_args doit être une liste de chaînes",
+    );
   });
 });

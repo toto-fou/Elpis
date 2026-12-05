@@ -39,7 +39,7 @@ export function getChemin(cfg: unknown, chemin: string): unknown {
   return courant;
 }
 
-/** SHA-256 tronqué du JSON de `valeur`, clés triées : jamais la valeur (config.json porte des secrets). */
+/** Truncated SHA-256 of the JSON of `valeur` with keys sorted: never the value itself (config.json holds secrets). */
 export function digest(valeur: unknown): string {
   const texte = JSON.stringify(valeur, (_cle, v: unknown) =>
     estDict(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => comparePointsDeCode(a, b))) : v,

@@ -64,7 +64,10 @@ export async function definirAccesBureau(username: string, noms: ReadonlySet<str
       const nom = t["name"];
       const listed = listedUsers(t);
       if (listed === null) {
-        warnThrottled("[admin] desktop machine users left as stored", new Error(`machine ${JSON.stringify(nom)}: allowed_users is not a list of texts`));
+        warnThrottled(
+          "[admin] desktop machine users left as stored",
+          new Error(`machine ${JSON.stringify(nom)}: allowed_users is not a list of texts`),
+        );
         continue;
       }
       const actuels = new Set(listed);

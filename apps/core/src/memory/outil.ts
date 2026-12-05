@@ -135,7 +135,7 @@ function fmtEntries(res: StoreOpResult): string[] {
 
 function fmtIndex(res: StoreOpResult, i: number | null): string | null {
   if (i === null || !(i >= 0 && i < res.entries.length)) return null;
-  return fmtEntry(res.entry_ids[i] ?? "", res.entries[i]);
+  return fmtEntry(res.entry_ids[i] ?? "", res.entries[i] ?? "");
 }
 
 /** `_fix_for` : geste correctif selon le code d'échec du magasin. */

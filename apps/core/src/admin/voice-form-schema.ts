@@ -17,10 +17,18 @@ const verify = z
   });
 
 /** The timeout of a test in seconds, clamped to 2..60; a value that is not a whole number is not sent (the saved delay stays). */
-const timeout = z.unknown().optional().transform((v) => {
-  const whole = typeof v === "string" ? integerFromText(v) : typeof v === "number" && Number.isSafeInteger(v) ? v : undefined;
-  return whole === undefined ? undefined : Math.max(2, Math.min(60, whole));
-});
+const timeout = z
+  .unknown()
+  .optional()
+  .transform((v) => {
+    const whole =
+      typeof v === "string"
+        ? integerFromText(v)
+        : typeof v === "number" && Number.isSafeInteger(v)
+          ? v
+          : undefined;
+    return whole === undefined ? undefined : Math.max(2, Math.min(60, whole));
+  });
 
 export interface VoiceFormInput {
   endpoint_url?: string;

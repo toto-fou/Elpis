@@ -93,7 +93,14 @@ const NATIVE_BODIES: ReadonlyMap<number, unknown> = new Map<number, unknown>([
         language: "fr",
         timeout_sec: 2,
       },
-      tts: { endpoint_url: "http://tts.lan/boom", format: "openai", model: "2.0", voice: "fr_FR-x", verify: 0, timeout_sec: "abc" },
+      tts: {
+        endpoint_url: "http://tts.lan/boom",
+        format: "openai",
+        model: "2.0",
+        voice: "fr_FR-x",
+        verify: 0,
+        timeout_sec: "abc",
+      },
     },
   ],
 ]);

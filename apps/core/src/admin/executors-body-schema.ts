@@ -19,7 +19,10 @@ const textList = z
   .transform((items) => (items ?? []).map((x) => x.trim()).filter((x) => x !== ""));
 
 /** A protection flag: a JSON boolean or 0 as written, `null` and absent are off; any other form is on, never wider than the box ticked. */
-const flag = z.unknown().optional().transform((v) => v !== undefined && v !== null && v !== false && v !== 0);
+const flag = z
+  .unknown()
+  .optional()
+  .transform((v) => v !== undefined && v !== null && v !== false && v !== 0);
 
 /** The two fields that decide whether a profile entry is read at all (an entry without id or name is skipped). */
 const profileHeadSchema = z.object({ id: text, name: text });
@@ -80,23 +83,29 @@ export function wholeNumber(v: unknown): number | undefined {
 
 /** A whole number (a number or integer text); absent is the fallback; anything else is refused. */
 const wholeOr = (fallback: number) =>
-  z.unknown().optional().transform((v, ctx) => {
-    if (v === undefined) return fallback;
-    const n = wholeNumber(v);
-    if (n === undefined) ctx.addIssue({ code: "custom", message: "doit être un entier" });
-    return n ?? fallback;
-  });
+  z
+    .unknown()
+    .optional()
+    .transform((v, ctx) => {
+      if (v === undefined) return fallback;
+      const n = wholeNumber(v);
+      if (n === undefined) ctx.addIssue({ code: "custom", message: "doit être un entier" });
+      return n ?? fallback;
+    });
 
 const DEFAULT_LIMITS = { memory_mb: 2048, cpu_quota_pct: 100, pids_max: 512, timeout_s: 600 };
 
 const settingsSchema = z.object({
   limits: z
-    .object({
-      memory_mb: wholeOr(DEFAULT_LIMITS.memory_mb),
-      cpu_quota_pct: wholeOr(DEFAULT_LIMITS.cpu_quota_pct),
-      pids_max: wholeOr(DEFAULT_LIMITS.pids_max),
-      timeout_s: wholeOr(DEFAULT_LIMITS.timeout_s),
-    }, { error: "doit être un objet" })
+    .object(
+      {
+        memory_mb: wholeOr(DEFAULT_LIMITS.memory_mb),
+        cpu_quota_pct: wholeOr(DEFAULT_LIMITS.cpu_quota_pct),
+        pids_max: wholeOr(DEFAULT_LIMITS.pids_max),
+        timeout_s: wholeOr(DEFAULT_LIMITS.timeout_s),
+      },
+      { error: "doit être un objet" },
+    )
     .nullish(),
   force_user_docker: flag,
   idle_kill_hours: wholeOr(24),

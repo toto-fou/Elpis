@@ -121,7 +121,7 @@ function porteeSaisie(brut: string | null | undefined): string {
 /** The two spellings of a repository in a provider's list: its clone address, else its full name (an item that is no object, or a field that is no text, is absent). */
 const repoRefSchema = z.object({ clone_url: z.unknown().optional(), full_name: z.unknown().optional() });
 
-/** Le chemin d'un dépôt d'une liste du fournisseur : par son adresse de clonage, à défaut son nom complet ; `null` sans l'un ni l'autre. */
+/** The path of a repository of a provider's list: by its clone address, else its full name; `null` with neither. */
 function repoPath(d: unknown): string | null {
   const ref = repoRefSchema.safeParse(d);
   if (!ref.success) return null;

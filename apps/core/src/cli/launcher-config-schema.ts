@@ -9,10 +9,13 @@ const object = { error: "expected an object" };
 /** Each question reads its own section only: a section another question reads, in any form, does not change its answer. */
 const listenSchema = z.object({
   security: z
-    .object({
-      listen: z.unknown().optional(),
-      https: z.object({ enabled: z.unknown().optional() }, object).nullish(),
-    }, object)
+    .object(
+      {
+        listen: z.unknown().optional(),
+        https: z.object({ enabled: z.unknown().optional() }, object).nullish(),
+      },
+      object,
+    )
     .nullish(),
 });
 const databaseSchema = z.object({
@@ -20,7 +23,10 @@ const databaseSchema = z.object({
 });
 const backupSchema = z.object({
   backup: z
-    .object({ remote: z.object({ enabled: z.unknown().optional(), connector: text }, object).nullish() }, object)
+    .object(
+      { remote: z.object({ enabled: z.unknown().optional(), connector: text }, object).nullish() },
+      object,
+    )
     .nullish(),
 });
 
@@ -28,7 +34,9 @@ function read<T>(schema: z.ZodType<T>, raw: unknown): T {
   const parsed = schema.safeParse(raw);
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
-    throw new TypeError(`config.json ${issue?.path.map(String).join(".") ?? ""}: ${issue?.message ?? "unreadable"}`);
+    throw new TypeError(
+      `config.json ${issue?.path.map(String).join(".") ?? ""}: ${issue?.message ?? "unreadable"}`,
+    );
   }
   return parsed.data;
 }

@@ -32,7 +32,9 @@ export function retiredRow(r: Recherche): boolean {
   return (
     r.type === "fts" ||
     !integerOrAbsent("limit" in r ? r.limit : undefined) ||
-    ("query" in r && typeof r.query === "string" && /[\u001c-\u001f]/u.test(r.query)) ||
+    ("query" in r &&
+      typeof r.query === "string" &&
+      [...r.query].some((c) => (c.codePointAt(0) ?? 0) >= 0x1c && (c.codePointAt(0) ?? 0) <= 0x1f)) ||
     (r.type === "ref" && !Number.isInteger(r.ref))
   );
 }

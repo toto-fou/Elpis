@@ -222,7 +222,8 @@ export function coerce(v: unknown, kind: "int" | "real" | "text"): Valeur {
     if (kind === "real") {
       if (typeof v === "number") return v;
       if (typeof v === "bigint") return Number(v);
-      if (v instanceof Uint8Array) throw new ErreurCoercition(`réel attendu : ${JSON.stringify(cellText(v))}`);
+      if (v instanceof Uint8Array)
+        throw new ErreurCoercition(`réel attendu : ${JSON.stringify(cellText(v))}`);
       const f = decimalFromText(trimWhiteSpace(cellText(v)));
       if (f === undefined) throw new ErreurCoercition(`réel attendu : ${JSON.stringify(cellText(v))}`);
       return f;

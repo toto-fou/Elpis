@@ -61,9 +61,15 @@ function rendu(element: ElementSysteme): string {
 describe("_cron_matches", () => {
   it(`${V.cron.length} cas (expressions × dates locales)`, () => {
     // Retired rows: a field written with non-ASCII digits or an underscore (`٥`, `1_0`) read as a number by Python's int(); fields separated by U+001C to U+001F, white space for Python alone; no scheduler writes them.
-    const retirees = /_|(?![0-9])\p{Nd}|[\u001c-\u001f]/u;
+    const retirees = /_|(?![0-9])\p{Nd}/u;
+    const pythonSeparator = (text: string): boolean =>
+      [...text].some((c) => (c.codePointAt(0) ?? 0) >= 0x1c && (c.codePointAt(0) ?? 0) <= 0x1f);
     const ecarts = V.cron.filter(({ expr, date: [a, mo, j, h, mi], attendu }) => {
-      return !retirees.test(expr) && cronMatches(expr, new Date(a, mo - 1, j, h, mi)) !== attendu;
+      return (
+        !retirees.test(expr) &&
+        !pythonSeparator(expr) &&
+        cronMatches(expr, new Date(a, mo - 1, j, h, mi)) !== attendu
+      );
     });
     expect(ecarts).toEqual([]);
   });
@@ -81,9 +87,10 @@ describe("restart_pending", () => {
     // The digest is compared with another digest of the same process only: the recorded Python spellings are retired, the equal and unequal pairs they record stay.
     for (const [i, a] of R.digest.entries())
       for (const b of R.digest.slice(i + 1))
-        expect(digest(a.valeur) === digest(b.valeur), `${pyJsonDumps(a.valeur)} / ${pyJsonDumps(b.valeur)}`).toBe(
-          a.attendu === b.attendu,
-        );
+        expect(
+          digest(a.valeur) === digest(b.valeur),
+          `${pyJsonDumps(a.valeur)} / ${pyJsonDumps(b.valeur)}`,
+        ).toBe(a.attendu === b.attendu);
     for (const { cfg, chemin, attendu } of R.get) expect(getChemin(cfg, chemin), chemin).toEqual(attendu);
   });
 

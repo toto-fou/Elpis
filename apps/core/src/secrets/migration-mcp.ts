@@ -60,14 +60,41 @@ function retireValeur(src: Dict, r: RepriseHeritee): boolean {
 
 /** The columns of a shared library row this migration rewrites: the id and the texts it keeps (a missing text reads as empty). */
 const sharedRowSchema = z.object({
-  id: z.union([z.number().int(), z.string().regex(/^[0-9]+$/u).transform(Number)]),
-  auth_mode: z.string().nullish().transform((v) => v ?? ""),
-  auth_user: z.string().nullish().transform((v) => v ?? ""),
-  auth_enc: z.string().nullish().transform((v) => v ?? ""),
-  key_scheme: z.string().nullish().transform((v) => v ?? "plain"),
-  headers_enc: z.string().nullish().transform((v) => v ?? ""),
-  env_enc: z.string().nullish().transform((v) => v ?? ""),
-  extra_scheme: z.string().nullish().transform((v) => v ?? "plain"),
+  id: z.union([
+    z.number().int(),
+    z
+      .string()
+      .regex(/^[0-9]+$/u)
+      .transform(Number),
+  ]),
+  auth_mode: z
+    .string()
+    .nullish()
+    .transform((v) => v ?? ""),
+  auth_user: z
+    .string()
+    .nullish()
+    .transform((v) => v ?? ""),
+  auth_enc: z
+    .string()
+    .nullish()
+    .transform((v) => v ?? ""),
+  key_scheme: z
+    .string()
+    .nullish()
+    .transform((v) => v ?? "plain"),
+  headers_enc: z
+    .string()
+    .nullish()
+    .transform((v) => v ?? ""),
+  env_enc: z
+    .string()
+    .nullish()
+    .transform((v) => v ?? ""),
+  extra_scheme: z
+    .string()
+    .nullish()
+    .transform((v) => v ?? "plain"),
 });
 
 /** Échec de la migration : message explicite, la transaction est annulée et la migration rejouée. */
@@ -122,9 +149,7 @@ function nomServeur(srv: Dict): string {
 }
 
 function signaler(bilan: Bilan, qui: string, srv: Dict, quoi: string): void {
-  bilan.avertissements.push(
-    `${qui}, serveur ${JSON.stringify(nomServeur(srv).slice(0, 80))} : ${quoi}`,
-  );
+  bilan.avertissements.push(`${qui}, serveur ${JSON.stringify(nomServeur(srv).slice(0, 80))} : ${quoi}`);
 }
 
 /** Pourquoi un chiffré n'a pas pu être lu, pour le journal. */
@@ -216,8 +241,10 @@ async function migrerPartages(x: Executeur, base: Base, bilan: Bilan, lire: Lect
       }
       bilan.secrets += 1;
     }
-    const garder = (k: "auth_enc" | "key_scheme" | "headers_enc" | "env_enc" | "extra_scheme", vide: string): string =>
-      r.gardees.includes(k) ? lu[k] : vide;
+    const garder = (
+      k: "auth_enc" | "key_scheme" | "headers_enc" | "env_enc" | "extra_scheme",
+      vide: string,
+    ): string => (r.gardees.includes(k) ? lu[k] : vide);
     if (retireValeur(ligne, r)) bilan.retirees += 1;
     if (r.illisibles.length > 0) {
       bilan.illisibles += 1;

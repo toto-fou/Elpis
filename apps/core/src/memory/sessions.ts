@@ -164,8 +164,8 @@ export function ftsSnippetSql(
 }
 
 /** The words of a text: runs of Unicode white space separate them, no empty word. */
-export function queryWords(texte: string): string[] {
-  return texte.split(/\p{White_Space}+/u).filter((w) => w !== "");
+export function queryWords(text: string): string[] {
+  return text.split(/\p{White_Space}+/u).filter((w) => w !== "");
 }
 
 /** The text with each run of white space replaced by one space, ends trimmed. */

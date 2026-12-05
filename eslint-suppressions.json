@@ -87,114 +87,6 @@
       "count": 1
     }
   },
-  "apps/core/src/rag/acces.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/core/src/rag/admin.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    },
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/core/src/rag/client.ts": {
-    "elpis/no-python-shim": {
-      "count": 7
-    },
-    "elpis/no-silent-failure": {
-      "count": 4
-    }
-  },
-  "apps/core/src/rag/collections.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    }
-  },
-  "apps/core/src/rag/decoupage.ts": {
-    "elpis/no-silent-failure": {
-      "count": 4
-    }
-  },
-  "apps/core/src/rag/depot.ts": {
-    "elpis/no-silent-failure": {
-      "count": 4
-    }
-  },
-  "apps/core/src/rag/entretien.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/core/src/rag/essai.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/core/src/rag/etat.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    }
-  },
-  "apps/core/src/rag/extracteur.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    },
-    "elpis/no-silent-failure": {
-      "count": 4
-    }
-  },
-  "apps/core/src/rag/indexeur.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    }
-  },
-  "apps/core/src/rag/outils-chat.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    },
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/core/src/rag/qdrant.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/core/src/rag/rendu.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    },
-    "elpis/no-silent-failure": {
-      "count": 6
-    }
-  },
-  "apps/core/src/rag/sources-message.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/core/src/rag/sources.ts": {
-    "elpis/no-silent-failure": {
-      "count": 3
-    }
-  },
-  "apps/core/src/rag/travaux.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/core/src/rag/vision.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    },
-    "elpis/no-silent-failure": {
-      "count": 2
-    }
-  },
   "apps/core/src/skills/chemins.ts": {
     "elpis/no-python-shim": {
       "count": 1
@@ -999,21 +891,6 @@
       "count": 1
     }
   },
-  "apps/frontend/src/features/rag/collections-chat.ts": {
-    "elpis/no-silent-failure": {
-      "count": 5
-    }
-  },
-  "apps/frontend/src/features/rag/notice-recherche.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/frontend/src/features/rag/visionneuse.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
   "apps/frontend/src/features/studio/api.ts": {
     "elpis/no-silent-failure": {
       "count": 1
@@ -1083,16 +960,6 @@
     }
   },
   "apps/frontend/test/office-model.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/frontend/test/rag/rag.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/frontend/test/rag/renvois-composant.test.ts": {
     "elpis/no-python-shim": {
       "count": 1
     }
@@ -1602,7 +1469,7 @@
   },
   "packages/contracts/src/index.ts": {
     "elpis/no-python-shim": {
-      "count": 59
+      "count": 57
     }
   },
   "packages/contracts/src/rest/routes/admin-agents.ts": {
@@ -1722,7 +1589,7 @@
   },
   "packages/contracts/src/rest/routes/chats.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/contracts/src/rest/routes/config.ts": {
@@ -1776,16 +1643,6 @@
     }
   },
   "packages/contracts/src/rest/routes/prompts.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "packages/contracts/src/rest/routes/rag-admin.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "packages/contracts/src/rest/routes/rag.ts": {
     "elpis/no-python-shim": {
       "count": 1
     }
@@ -1867,11 +1724,6 @@
   },
   "packages/contracts/src/terminal.ts": {
     "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "packages/contracts/test/rag.test.ts": {
-    "elpis/no-python-shim": {
       "count": 1
     }
   },
@@ -2038,26 +1890,6 @@
   "packages/mcp/test/manifeste.test.ts": {
     "elpis/no-python-shim": {
       "count": 1
-    }
-  },
-  "packages/rag/src/embeddings.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "packages/rag/src/qdrant.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "packages/rag/src/reranker.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "packages/rag/src/reseau.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
     }
   },
   "packages/sandbox/src/index.ts": {

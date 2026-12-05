@@ -14,6 +14,7 @@ import type { SousAgent } from "@elpis/security";
 import type { Dict } from "@elpis/common";
 
 import * as D from "../../src/loop/dispatch-outils";
+import { extractToolCalls } from "../../src/loop/analyse-appels";
 import { callStatus, executeToolBatch, exitCode, NON_DEMARRE } from "../../src/loop/execution-outils";
 import { installerJobsBoucle, installerTokenHex, installerVisionBureau } from "../../src/loop/ports";
 import type { PortVisionBureau } from "../../src/loop/ports";
@@ -983,5 +984,55 @@ describe("identity keys of object arguments", () => {
       iteration: 1,
     });
     expect(prepared.map((p) => p.final_args)).toEqual([{ path: "a" }]);
+  });
+});
+
+describe("a call written as text: an integer beyond 2^53 keeps its digits", () => {
+  /** The arguments text stored with the round, the JSON the tool transport sends, and the correction message, for calls read from `text`. */
+  function round(text: string): unknown[] {
+    const working: Dict[] = [];
+    const prepared = D.openTextRound(contexte(), new RunRecord(), working, {
+      rawText: text,
+      calls: extractToolCalls(text) ?? [],
+      finish: "stop",
+      iteration: 0,
+    });
+    const stored = (working[0]?.["tool_calls"] as Dict[]).map((c) => (c["function"] as Dict)["arguments"]);
+    return prepared.map((p, i) => ({
+      stored: stored[i],
+      sent: JSON.stringify(p.final_args),
+      refused: isObject(p.args_error) ? (p.args_error as Dict)["message"] : (p.args_error ?? null),
+    }));
+  }
+
+  it("GLM value, <tool_call> JSON and <function=…> parameter: the stored call and the tool get the digits as written", () => {
+    expect([
+      round("<tool_call>t <arg_key>id</arg_key><arg_value>12345678901234567890</arg_value></tool_call>"),
+      round('<tool_call>{"name": "t", "arguments": {"id": 12345678901234567890, "n": [9007199254740993]}}</tool_call>'),
+      round('{"name": "t", "arguments": "{\\"id\\": 12345678901234567890}"}'),
+      round("<function=t><parameter=id>12345678901234567890</parameter></function>"),
+    ]).toEqual([
+      [{ stored: '{"id":12345678901234567890}', sent: '{"id":12345678901234567890}', refused: null }],
+      [
+        {
+          stored: '{"id":12345678901234567890,"n":[9007199254740993]}',
+          sent: '{"id":12345678901234567890,"n":[9007199254740993]}',
+          refused: null,
+        },
+      ],
+      [{ stored: '{"id":12345678901234567890}', sent: '{"id":12345678901234567890}', refused: null }],
+      [{ stored: '{"id":"12345678901234567890"}', sent: '{"id":"12345678901234567890"}', refused: null }],
+    ]);
+  });
+
+  it("a long integer standing for the arguments is refused as a number, never read as an object", () => {
+    const refusal = "t: arguments: expected an object, got 12345678901234567000";
+    expect([
+      round('<tool_call>{"name": "t", "arguments": 12345678901234567890}</tool_call>'),
+      round('<tool_call>{"name": "t", "arguments": "12345678901234567890"}</tool_call>'),
+    ]).toEqual([
+      [{ stored: "{}", sent: "{}", refused: refusal }],
+      [{ stored: "{}", sent: "{}", refused: refusal }],
+    ]);
   });
 });

@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import { resultIsError } from "../../src/loop/contrat-resultat";
 import { desktopEventExtra, sansAlerteDisque } from "../../src/loop/dispatch-outils";
-import { NON_DEMARRE } from "../../src/loop/execution-outils";
+import { executeToolBatch, NON_DEMARRE } from "../../src/loop/execution-outils";
 import { jsonBorne } from "../../src/loop/journal-llm";
 import { SENTINELLE } from "../../src/loop/run";
 
@@ -22,12 +22,33 @@ describe("fixed results the model reads", () => {
 });
 
 describe("a result seen by a sub-agent (disk warning removed)", () => {
+  // Changed (F4-C1): a long integer keeps its digits (it was the nearest double).
   it("non-ASCII, a float written 1.0, a long integer; a bare NaN read as null; invalid text kept", () => {
     expect(
       sansAlerteDisque('{"ok": true, "disk_warning": "x", "v": "é", "f": 1.0, "n": 12345678901234567890}'),
-    ).toBe('{"ok":true,"v":"é","f":1,"n":12345678901234567000}');
+    ).toBe('{"ok":true,"v":"é","f":1,"n":12345678901234567890}');
     expect(sansAlerteDisque('{"disk_warning": "x", "z": NaN}')).toBe('{"z":null}');
     expect(sansAlerteDisque('{"disk_warning": oops')).toBe('{"disk_warning": oops');
+  });
+});
+
+describe("a todo list update the model reads (its todos go to the console)", () => {
+  // Changed (F4-C1): a long integer keeps its digits (it was the nearest double).
+  it("the result without its todos keeps the digits of a long integer", async () => {
+    const r = await executeToolBatch([{ call_id: "c", tool_name: "todowrite", final_args: {}, meta: null }], {
+      executeSingle: () =>
+        Promise.resolve(
+          '{"ok": true, "todos": [{"t": 1}], "remaining": 1, "checklist": "[ ] 1", "n": 12345678901234567890}',
+        ),
+      recordMetric: () => undefined,
+      isToolFailure: () => false,
+      onEvent: () => undefined,
+      username: "u",
+      chatId: null,
+      onCancelSnapshot: () => Promise.resolve(),
+      iteration: 0,
+    });
+    expect(r.get(0)).toBe('{"ok":true,"remaining":1,"checklist":"[ ] 1","n":12345678901234567890}');
   });
 });
 

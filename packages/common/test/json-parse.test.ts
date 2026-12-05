@@ -1,14 +1,17 @@
 // SPDX-License-Identifier: MIT
 /** packages/common/test/json-parse.test.ts — exact integers and rows written by the old Python core. */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   IntegerTooLongError,
   parseJsonExactInts,
   parseJsonLongInts,
   parseJsonNonFinite,
   parseStoredJson,
+  parseToolJson,
   stringifyExactInts,
 } from "../src";
+import { resetWarnThrottle } from "../src/errors";
+import { brancherJournal } from "../src/journal";
 
 describe("parseJsonExactInts", () => {
   it("keeps safe integers as numbers", () => {
@@ -91,6 +94,38 @@ describe("stringifyExactInts", () => {
     cyclic["self"] = cyclic;
     expect(() => stringifyExactInts(cyclic)).toThrow(TypeError);
     expect(() => stringifyExactInts({ n: 1n, cyclic })).toThrow(TypeError);
+  });
+});
+
+describe("parseToolJson", () => {
+  it("keeps the digits of an integer beyond 2^53, reads everything else as JSON.parse does", () => {
+    expect(parseToolJson('{"id": 1234567890123456789, "f": 1.0, "s": "x"}')).toEqual({
+      id: 1234567890123456789n,
+      f: 1,
+      s: "x",
+    });
+  });
+
+  it("a text whose integers cannot be read exactly is read as JSON.parse reads it, with a warning", () => {
+    const warn = vi.fn();
+    brancherJournal(() => ({ debug: vi.fn(), info: vi.fn(), warn, error: vi.fn() }));
+    resetWarnThrottle();
+    const tooLong = `[${"9".repeat(4301)}, 12345678901234567890]`;
+    expect(parseToolJson(tooLong)).toEqual(JSON.parse(tooLong));
+    expect(warn.mock.calls).toEqual([
+      [
+        "[json] tool JSON read with its long integers rounded: " +
+          "IntegerTooLongError: integer literal of more than 4300 digits",
+      ],
+    ]);
+    const deep = `${"[".repeat(3000)}12345678901234567890${"]".repeat(3000)}`;
+    expect(JSON.stringify(parseToolJson(deep))).toBe(JSON.stringify(JSON.parse(deep)));
+    expect(warn).toHaveBeenCalledTimes(2);
+  });
+
+  it("a text that is not JSON throws a SyntaxError", () => {
+    expect(() => parseToolJson("{")).toThrow(SyntaxError);
+    expect(() => parseToolJson('{"a": NaN}')).toThrow(SyntaxError);
   });
 });
 

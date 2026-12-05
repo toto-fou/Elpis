@@ -77,7 +77,9 @@ vi.mock("node:dns/promises", async (original) => {
 /** [compte, méthode (ou CONFIG, DOCKER, MTIME, MCP), chemin, corps, statut TS si écart]. */
 type Etape = [string, string, string, unknown];
 
-const V = JSON.parse(readFileSync(new URL("../vecteurs/admin-executeurs.json", import.meta.url), "utf-8")) as {
+const V = JSON.parse(
+  readFileSync(new URL("../vecteurs/admin-executeurs.json", import.meta.url), "utf-8"),
+) as {
   comptes: [string, number][];
   reglages: Record<string, Dict>;
   placements: [number, string, number, number][];
@@ -94,7 +96,6 @@ const V = JSON.parse(readFileSync(new URL("../vecteurs/admin-executeurs.json", i
   requetes_hotes: [string, string, string, boolean][];
 };
 
-const REGEN: Record<string, unknown> = {};
 const MOTEURS = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as const);
 const T = 1_791_331_200;
 const T0 = 1_800_000_000.5;
@@ -129,8 +130,7 @@ describe("exécuteurs : fonctions pures (vecteurs)", () => {
       netcfgHash(profilReseauDepuis(profil, () => undefined)),
     ]);
     const images = V.fonctions.images.map(([valeur]) => [valeur, configuredImage(valeur)]);
-    if (process.env["REGEN"]) Object.assign(REGEN, { fonctions: { profils, images } });
-    else expect({ profils, images }).toEqual(V.fonctions);
+    expect({ profils, images }).toEqual(V.fonctions);
   });
 
   it("exec_user et domaines : chiffres et lettres ASCII seulement, chaîne entière (676e766, 8f8d5c6)", () => {
@@ -232,16 +232,14 @@ describe.each(MOTEURS)("famille /api/admin des exécuteurs et hôtes d'outils (%
     let payload: Buffer | undefined;
     if (typeof corps === "string" && corps.startsWith("<<"))
       payload = Buffer.from(corps.slice(2, -2), "utf8");
-    else if (corps !== undefined && corps !== null)
-      payload = Buffer.from(JSON.stringify(corps), "utf8");
+    else if (corps !== undefined && corps !== null) payload = Buffer.from(JSON.stringify(corps), "utf8");
     if (payload !== undefined) entetes["content-type"] = "application/json";
     return app.inject({ method: method as "GET", url, headers: entetes, ...(payload ? { payload } : {}) });
   }
 
   /** Préparations rejouées comme le script Python : config.json, état du faux docker, dates d'activité, manifeste. */
   function preparer(methode: string, corps: unknown): void {
-    if (methode === "CONFIG")
-      writeFileSync(path.join(d, "config.json"), JSON.stringify(corps, null, 2));
+    if (methode === "CONFIG") writeFileSync(path.join(d, "config.json"), JSON.stringify(corps, null, 2));
     else if (methode === "DOCKER") {
       for (const [fichier, contenu] of Object.entries(corps as Record<string, string | null>)) {
         const p = path.join(d, "docker", fichier);
@@ -393,20 +391,17 @@ describe.each(MOTEURS)("famille /api/admin des exécuteurs et hôtes d'outils (%
 
   it("rejoue les étapes et rend les mêmes réponses, au texte près (vecteurs) ; docker, hôtes et base dans le même état", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
-    const reponses: unknown[] = [];
     for (const [i, [nom, methode, chemin, corps]] of V.etapes.entries()) {
       vi.setSystemTime(Math.round((T0 + 10 * i) * 1000));
       if (["CONFIG", "DOCKER", "MTIME", "MCP"].includes(methode)) {
         preparer(methode, corps);
-        reponses[i] = null;
         continue;
       }
       const r = await appel(V.ids[nom] ?? 0, methode, chemin, corps);
-      reponses[i] = {
-        statut: r.statusCode,
-        corps: r.body.replaceAll(hotes.url, "{h}").replaceAll(d, "<R>"),
-      };
-      if (!process.env["REGEN"]) expect(reponses[i], `step ${i}: ${methode} ${chemin}`).toEqual(V.reponses[i]);
+      expect(
+        { statut: r.statusCode, corps: r.body.replaceAll(hotes.url, "{h}").replaceAll(d, "<R>") },
+        `step ${i}: ${methode} ${chemin}`,
+      ).toEqual(V.reponses[i]);
       for (const jeton of ["jeton-a", "jeton-b"]) expect(r.body).not.toContain(jeton);
     }
     const audit = lignesAuditRecentes({ limit: 200, actionPrefix: "admin." });
@@ -426,21 +421,10 @@ describe.each(MOTEURS)("famille /api/admin des exécuteurs et hôtes d'outils (%
         Boolean(q.entetes["x-elpis-identity"]),
       ])
       .sort((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1));
-    if (process.env["REGEN"]) {
-      Object.assign(REGEN, {
-        reponses,
-        config_finale: configFinale,
-        appels_docker: appelsDocker,
-        placements_finaux: placementsFinaux,
-        requetes_hotes: requetesHotes,
-      });
-      writeFileSync(process.env["REGEN"], JSON.stringify(REGEN));
-    } else {
-      expect(configFinale).toBe(V.config_finale);
-      expect(appelsDocker).toEqual(V.appels_docker);
-      expect(placementsFinaux).toEqual(V.placements_finaux);
-      expect(requetesHotes).toEqual(V.requetes_hotes);
-    }
+    expect(configFinale).toBe(V.config_finale);
+    expect(appelsDocker).toEqual(V.appels_docker);
+    expect(placementsFinaux).toEqual(V.placements_finaux);
+    expect(requetesHotes).toEqual(V.requetes_hotes);
     expect(miroirs).toEqual([4]);
     expect(
       audit.some(

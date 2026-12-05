@@ -98,11 +98,10 @@ interface Vecteurs {
 }
 
 const V = JSON.parse(readFileSync(new URL("../vecteurs/relais.json", import.meta.url), "utf-8")) as Vecteurs;
-const REGEN: Record<string, unknown> = {};
-/** In recording mode keeps the value of a section, otherwise compares it with the recorded one. */
+
+/** A section as the code gives it, through JSON (NaN and undefined as the recording holds them), against the recorded one. */
 function verifier(section: string, vu: unknown, recorded: unknown): void {
-  if (process.env["REGEN"]) REGEN[section] = JSON.parse(JSON.stringify(vu));
-  else expect(JSON.parse(JSON.stringify(vu)), section).toEqual(recorded);
+  expect(JSON.parse(JSON.stringify(vu)), section).toEqual(recorded);
 }
 
 function aplatir(paires: Paires): string[] {
@@ -397,7 +396,9 @@ describe("profils réseau revérifiés à la lecture (7867257, 4c76244)", () => 
         texte: c.texte,
         avertissements: [...new Set(avertis)],
         config: r.valeur,
-        ...(c.profils === undefined ? {} : { profils: c.profils.map(([id]) => [id, profilParId(r.valeur, id).id]) }),
+        ...(c.profils === undefined
+          ? {}
+          : { profils: c.profils.map(([id]) => [id, profilParId(r.valeur, id).id]) }),
       };
     });
     verifier("config_bac", vu, V.config_bac);
@@ -426,8 +427,4 @@ describe("identité du relais (_identity_for) : profil effectif et imposition tr
       await t.fermer();
     }
   });
-});
-
-afterAll(() => {
-  if (process.env["REGEN"]) writeFileSync(process.env["REGEN"], JSON.stringify(REGEN));
 });

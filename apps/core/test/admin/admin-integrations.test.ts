@@ -49,7 +49,9 @@ import type { RequeteRecue } from "../llm/faux-serveur";
 /** [compte, méthode (ou CONFIG, MCP, FICHIERS, RENOMMER), chemin, corps, statut TS si écart]. */
 type Etape = [string, string, string, unknown];
 
-const V = JSON.parse(readFileSync(new URL("../vecteurs/admin-integrations.json", import.meta.url), "utf-8")) as {
+const V = JSON.parse(
+  readFileSync(new URL("../vecteurs/admin-integrations.json", import.meta.url), "utf-8"),
+) as {
   comptes: [string, number][];
   config: Dict;
   faux: Record<string, [number, string, string]>;
@@ -165,11 +167,7 @@ describe("famille /api/admin des intégrations, prompts système et manifeste MC
 
   function ecrire(chemin: string, contenu: unknown): void {
     if (typeof contenu === "string" && contenu.startsWith("<<")) writeFileSync(chemin, contenu.slice(2, -2));
-    else
-      writeFileSync(
-        chemin,
-        JSON.stringify(contenu, null, 2).replaceAll("{h}", faux.url),
-      );
+    else writeFileSync(chemin, JSON.stringify(contenu, null, 2).replaceAll("{h}", faux.url));
   }
 
   function appel(uid: number, method: string, url: string, corps?: unknown): Promise<LightMyRequestResponse> {
@@ -231,10 +229,7 @@ describe("famille /api/admin des intégrations, prompts système et manifeste MC
   beforeEach(async () => {
     d = mkdtempSync(path.join(tmpdir(), "elpis-admin-integrations-"));
     faux = await FauxServeur.demarrer({ "*": repondre });
-    writeFileSync(
-      path.join(d, "config.json"),
-      JSON.stringify(V.config, null, 2).replaceAll("{h}", faux.url),
-    );
+    writeFileSync(path.join(d, "config.json"), JSON.stringify(V.config, null, 2).replaceAll("{h}", faux.url));
     mkdirSync(path.join(d, "systems"));
     mkdirSync(path.join(d, "user_db"));
     for (const [rel, [contenu, date]] of Object.entries(V.fichiers)) {
@@ -338,13 +333,11 @@ describe("famille /api/admin des intégrations, prompts système et manifeste MC
     const evenements: EvenementMcp[] = [];
     const desabonner = surInvalidationMcp((e) => void evenements.push(e));
     vi.useFakeTimers({ toFake: ["Date"] });
-    const reponses: unknown[] = [];
     try {
       for (const [i, [nom, methode, chemin, corps]] of V.etapes.entries()) {
         vi.setSystemTime(Math.round((T0 + 10 * i) * 1000));
         if (["CONFIG", "MCP", "FICHIERS", "RENOMMER"].includes(methode)) {
           preparer(methode, corps);
-          reponses[i] = null;
           continue;
         }
         const r = await appel(V.ids[nom] ?? 0, methode, chemin, corps);
@@ -356,8 +349,9 @@ describe("famille /api/admin des intégrations, prompts système et manifeste MC
           .replaceAll(DEPOT, "<DEPOT>");
         for (const jeton of ["jeton-rag", "jeton-voix", "jeton-externe"]) expect(texte).not.toContain(jeton);
         if (!chemin.includes("with_token=1")) expect(texte).not.toContain("jeton-hote");
-        reponses[i] = { statut: r.statusCode, corps: texte };
-        if (!process.env["REGEN"]) expect(reponses[i], `step ${i}: ${methode} ${chemin}`).toEqual(V.reponses[i]);
+        expect({ statut: r.statusCode, corps: texte }, `step ${i}: ${methode} ${chemin}`).toEqual(
+          V.reponses[i],
+        );
       }
     } finally {
       vi.useRealTimers();
@@ -366,7 +360,7 @@ describe("famille /api/admin des intégrations, prompts système et manifeste MC
     const recues = faux.requetes
       .filter((q) => q.url.pathname !== "/tokenize" && q.url.pathname !== "/manifest")
       .map((q) => [q.methode, `${q.url.pathname}${q.url.search}`, q.entetes["authorization"] ?? ""]);
-    if (!process.env["REGEN"]) expect(recues).toEqual(V.requetes);
+    expect(recues).toEqual(V.requetes);
     const manifestes = faux.requetes.filter((q) => q.url.pathname === "/manifest");
     expect(
       manifestes.map((q) => [q.methode, q.entetes["authorization"], Boolean(q.entetes[IDENTITY_HEADER])]),
@@ -386,12 +380,7 @@ describe("famille /api/admin des intégrations, prompts système et manifeste MC
             ? octets.toString("hex")
             : `sha256:${createHash("sha256").update(octets).digest("hex")}`;
     }
-    if (process.env["REGEN"])
-      writeFileSync(
-        process.env["REGEN"],
-        JSON.stringify({ reponses, requetes: recues, fichiers_finaux: fichiers }),
-      );
-    else expect(fichiers).toEqual(V.fichiers_finaux);
+    expect(fichiers).toEqual(V.fichiers_finaux);
     expect(evenements.filter((e) => e.type === "manifeste")).toHaveLength(3);
   });
 

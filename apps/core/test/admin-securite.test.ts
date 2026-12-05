@@ -54,7 +54,6 @@ const V = JSON.parse(readFileSync(new URL("./vecteurs/admin-securite.json", impo
   sorties: Sortie[];
 };
 
-const REGEN: Sortie[] = [];
 const MOTEURS = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as const);
 
 describe.each(MOTEURS)("console : sécurité et configuration (%s)", (moteur) => {
@@ -183,7 +182,8 @@ describe.each(MOTEURS)("console : sécurité et configuration (%s)", (moteur) =>
         const vusEntetes: Record<string, string> = {};
         for (const k of V.entetes) {
           const v = r.headers[k];
-          if (v !== undefined) vusEntetes[k] = k === "content-type" ? (String(v).split(";")[0] ?? "") : String(v);
+          if (v !== undefined)
+            vusEntetes[k] = k === "content-type" ? (String(v).split(";")[0] ?? "") : String(v);
         }
         res.statut = r.statusCode;
         res.corps = r.body;
@@ -203,13 +203,8 @@ describe.each(MOTEURS)("console : sécurité et configuration (%s)", (moteur) =>
         res[cle] = texte !== prev && !ecrit ? texte : null;
         avant[cle] = texte;
       }
-      if (process.env["REGEN"]) {
-        REGEN[i] = res as Sortie;
-        continue;
-      }
       expect(res, `step ${i}: ${JSON.stringify(e).slice(0, 160)}`).toEqual(V.sorties[i]);
     }
-    if (process.env["REGEN"]) writeFileSync(process.env["REGEN"], JSON.stringify(REGEN));
   });
 
   it("comptes des services : ELPIS_COMPTES des unités rendu tel quel ; absent ou inconnu : champ omis (sans unités)", async () => {

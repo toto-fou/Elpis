@@ -22,7 +22,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { composer } from "../../src/composition";
 import { LLAMA_CAPABILITIES, probeState } from "../../src/llm/capacites";
 import { closeLlmClient } from "../../src/llm/client-http";
-import { cloudProviderTypes, getSharedSecret } from "../../src/llm/connecteurs";
+import { getSharedSecret } from "../../src/llm/connecteurs";
 import { invalidate as oublierCaps } from "../../src/llm/providers/llama-capacites";
 import { closeAdminClient } from "../../src/llm/llama-http";
 import { installerOrdonnanceur } from "../../src/llm/scheduler/process";
@@ -248,15 +248,16 @@ describe.each(MOTEURS)("famille /api/admin du moteur LLM (%s)", (moteur) => {
 
   it("rejoue les étapes et rend les mêmes réponses, au texte près (vecteurs)", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
-    const reponses: unknown[] = [];
     for (const [i, [nom, methode, chemin, corps]] of V.etapes.entries()) {
       vi.setSystemTime(Math.round((T0 + 10 * i) * 1000));
       const r = await appel(V.ids[nom] ?? 0, methode, chemin, corps);
       const entetes: Record<string, string> = {};
       const cc = r.headers["cache-control"];
       if (typeof cc === "string") entetes["cache-control"] = cc;
-      reponses[i] = { statut: r.statusCode, corps: r.body.replaceAll(faux.url, "{llm}"), entetes };
-      if (!process.env["REGEN"]) expect(reponses[i], `step ${i}: ${methode} ${chemin}`).toEqual(V.reponses[i]);
+      expect(
+        { statut: r.statusCode, corps: r.body.replaceAll(faux.url, "{llm}"), entetes },
+        `step ${i}: ${methode} ${chemin}`,
+      ).toEqual(V.reponses[i]);
       for (const cle of CLES_FACTICES) expect(r.body).not.toContain(cle);
     }
     const audit = lignesAuditRecentes({ limit: 200, actionPrefix: "llm." }).map((l) => JSON.stringify(l));
@@ -266,7 +267,10 @@ describe.each(MOTEURS)("famille /api/admin du moteur LLM (%s)", (moteur) => {
       "SELECT id, scope, owner_user_id, provider_type, wire, label, base_url, key_scheme, default_model, models_json, " +
         "enabled, context_window, max_models, max_concurrency, created_at, updated_at FROM llm_connectors ORDER BY id",
     );
-    const connecteurs = lignes.map((l) => ({ ...l, base_url: String(l["base_url"]).replaceAll(faux.url, "{llm}") }));
+    const connecteurs = lignes.map((l) => ({
+      ...l,
+      base_url: String(l["base_url"]).replaceAll(faux.url, "{llm}"),
+    }));
     const cles = await t.base.valeurs<[number, string, string]>(
       "SELECT id, api_key_enc, key_scheme FROM llm_connectors ORDER BY id",
     );
@@ -282,23 +286,10 @@ describe.each(MOTEURS)("famille /api/admin du moteur LLM (%s)", (moteur) => {
       "SELECT principal_type, principal_id, engine_keys, can_manage_models, updated_at FROM llm_engine_policies " +
         "ORDER BY principal_type, principal_id",
     );
-    if (process.env["REGEN"])
-      writeFileSync(
-        process.env["REGEN"],
-        JSON.stringify({
-          reponses,
-          config_finale: configFinale,
-          connecteurs,
-          cles: claires,
-          politiques_finales: politiques,
-        }),
-      );
-    else {
-      expect(configFinale).toBe(V.config_finale);
-      expect(connecteurs).toEqual(V.connecteurs);
-      expect(claires).toEqual(V.cles);
-      expect(politiques).toEqual(V.politiques_finales);
-    }
+    expect(configFinale).toBe(V.config_finale);
+    expect(connecteurs).toEqual(V.connecteurs);
+    expect(claires).toEqual(V.cles);
+    expect(politiques).toEqual(V.politiques_finales);
     expect(audit).toHaveLength(9);
     expect(
       audit.some((l) => l.includes("llm.connector.delete") && l.includes('"access_lists_purged":2')),

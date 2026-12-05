@@ -283,9 +283,7 @@ describe("relais MCP sous l'origine de l'app", () => {
       appUrl: "http://testserver",
     });
     expect(paire["access_token"]).toBe(V.oauth);
-    const reponses: unknown[] = [];
     for (const [i, e] of V.etapes.entries()) {
-      reponses[i] = null;
       if (e.manifeste !== undefined) {
         poserManifeste(e.manifeste);
         continue;
@@ -305,10 +303,11 @@ describe("relais MCP sous l'origine de l'app", () => {
             h[k] === undefined ? [] : [[k, k === "content-type" ? (h[k].split(";")[0] ?? "") : h[k]]],
           ),
         );
-      reponses[i] = { statut: r.statut, corps: r.corps, entetes: garde(r.entetes) };
-      if (!process.env["REGEN"]) expect(reponses[i], `step ${i}: ${e.m ?? ""} ${e.u ?? ""}`).toEqual(V.reponses[i]);
+      expect(
+        { statut: r.statut, corps: r.corps, entetes: garde(r.entetes) },
+        `step ${i}: ${e.m ?? ""} ${e.u ?? ""}`,
+      ).toEqual(V.reponses[i]);
     }
-    if (process.env["REGEN"]) writeFileSync(process.env["REGEN"], JSON.stringify({ reponses }));
     poserManifeste("ecoute");
   });
 

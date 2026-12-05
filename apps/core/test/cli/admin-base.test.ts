@@ -40,7 +40,6 @@ import { gardesDeTest } from "./aides";
 
 type Dict = Record<string, unknown>;
 
-
 type Code = { i?: string; f?: string; s?: string; x?: string; b?: boolean } | null;
 const V = JSON.parse(readFileSync(new URL("../vecteurs/admin-base.json", import.meta.url), "utf-8")) as {
   entree: {
@@ -66,8 +65,6 @@ const V = JSON.parse(readFileSync(new URL("../vecteurs/admin-base.json", import.
   rechargements: number;
   ids: Record<string, number>;
 };
-
-const REGEN: Record<string, unknown> = {};
 
 /** A value as a database driver gives it: a float as a plain number, a long integer as a bigint. */
 function dec(v: Code): unknown {
@@ -163,8 +160,7 @@ describe("fonctions pures du transfert (vecteurs)", () => {
         return { erreur: (e as Error).message };
       }
     });
-    if (process.env["REGEN"]) REGEN["coerce"] = vus;
-    else expect(vus).toEqual(V.coerce);
+    expect(vus).toEqual(V.coerce);
   });
 
   it("_norm et _digest", () => {
@@ -190,8 +186,7 @@ describe("fonctions pures du transfert (vecteurs)", () => {
         return { erreur: (e as Error).name, message: (e as Error).message };
       }
     });
-    if (process.env["REGEN"]) REGEN["parse"] = vus;
-    else expect(vus).toEqual(V.parse);
+    expect(vus).toEqual(V.parse);
   });
 
   it("_target : formulaire de la page Base", () => {
@@ -205,8 +200,7 @@ describe("fonctions pures du transfert (vecteurs)", () => {
         return { statut: h.statusCode, detail: h.detail };
       }
     });
-    if (process.env["REGEN"]) REGEN["formulaires"] = vus;
-    else expect(vus).toEqual(V.formulaires);
+    expect(vus).toEqual(V.formulaires);
   });
 });
 
@@ -289,11 +283,10 @@ describe("transfert, bascule et routes (base semée, vecteurs)", () => {
     T["source_pas_a_jour"] = await refus(() =>
       transferer({ backend: "sqlite", path: vide }, { backend: "sqlite", path: join(dossier, "x.db") }),
     );
-    if (process.env["REGEN"]) REGEN["transfert"] = JSON.parse(JSON.stringify(T));
-    else expect(JSON.parse(JSON.stringify(T))).toEqual(V.transfert);
+    expect(JSON.parse(JSON.stringify(T))).toEqual(V.transfert);
   });
 
-  it("bascule : config.json, cible en attente et mots de passe 0600 comme db_switch.py", async () => {
+  it("bascule : config.json, cible en attente et mots de passe 0600 comme db_switch", async () => {
     const conf = join(dossier, "config.json");
     const mots = (): Dict => {
       const d = dirname(join(dossier, "user_db", "app.db"));
@@ -314,7 +307,6 @@ describe("transfert, bascule et routes (base semée, vecteurs)", () => {
         };
       }
     };
-    const vus: unknown[] = [];
     for (const [i, [op, arg]] of V.entree.bascule.entries()) {
       let r: Dict | null = null;
       if (op === "config") {
@@ -327,11 +319,8 @@ describe("transfert, bascule et routes (base semée, vecteurs)", () => {
         r = await essai(() => writeDatabaseConfig({ ...cible }, bascule));
       }
       const vu = { r, config: readFileSync(conf, "utf-8"), mots: mots() };
-      vus.push(JSON.parse(JSON.stringify(vu)));
-      if (!process.env["REGEN"])
-        expect(JSON.parse(JSON.stringify(vu)), `step ${i}: ${op} ${JSON.stringify(arg)}`).toEqual(V.bascule[i]);
+      expect(JSON.parse(JSON.stringify(vu)), `step ${i}: ${op} ${JSON.stringify(arg)}`).toEqual(V.bascule[i]);
     }
-    if (process.env["REGEN"]) REGEN["bascule"] = vus;
     writeFileSync(conf, "{}");
     invalidateConfigCache();
     for (const n of [".db_password", ".db_password.pending"])
@@ -399,13 +388,13 @@ describe("transfert, bascule et routes (base semée, vecteurs)", () => {
       }
       return typeof v === "string" ? v.replaceAll(dossier, "<d>") : v;
     };
-    const vus: unknown[] = [];
     for (const [i, [qui, methode, chemin, corps, envEtape]] of V.entree.routes.entries()) {
       if (qui === "attendre") {
         for (let n = 0; n < 600 && jobStatus()["state"] === "running"; n++)
           await new Promise((r) => setTimeout(r, 50));
-        vus[i] = { drapeau: existsSync(join(dossier, "user_db", ".db_maintenance")) };
-        if (!process.env["REGEN"]) expect(vus[i], `request ${i}`).toEqual(V.routes[i]);
+        expect({ drapeau: existsSync(join(dossier, "user_db", ".db_maintenance")) }, `request ${i}`).toEqual(
+          V.routes[i],
+        );
         continue;
       }
       for (const [k, x] of Object.entries(envEtape ?? {})) env[k] = x;
@@ -424,21 +413,15 @@ describe("transfert, bascule et routes (base semée, vecteurs)", () => {
       });
       for (const k of Object.keys(envEtape ?? {})) delete env[k];
       const json = String(r.headers["content-type"] ?? "").startsWith("application/json");
-      vus[i] = {
+      const vu = {
         statut: r.statusCode,
         corps: normaliser(json ? JSON.parse(r.body) : r.body),
         config: readFileSync(conf, "utf-8"),
         mots: mots(),
       };
-      if (!process.env["REGEN"])
-        expect(vus[i], `request ${i}: ${qui} ${methode} ${chemin} ${JSON.stringify(corps)}`).toEqual(V.routes[i]);
+      expect(vu, `request ${i}: ${qui} ${methode} ${chemin} ${JSON.stringify(corps)}`).toEqual(V.routes[i]);
     }
-    if (process.env["REGEN"]) {
-      REGEN["routes"] = vus;
-      REGEN["rechargements"] = rechargements;
-      writeFileSync(process.env["REGEN"], JSON.stringify(REGEN));
-    }
-    if (!process.env["REGEN"]) expect(rechargements).toBe(V.rechargements);
+    expect(rechargements).toBe(V.rechargements);
     reinitialiserBascule();
   });
 });

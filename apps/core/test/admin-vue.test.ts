@@ -58,11 +58,10 @@ const V = JSON.parse(readFileSync(new URL("./vecteurs/admin-vue.json", import.me
   etapes_routes: EtapeRoute[];
   ids: Record<string, number>;
   collectes: string[];
-  faits: (Record<string, string | { erreur: string }> | null)[];
+  faits: (Record<string, string> | null)[];
   routes: ({ statut: number; corps: string; cache: string | null; sondes: number } | null)[];
 };
 
-const REGEN: { faits: unknown[]; collectes: unknown[]; routes: unknown[] } = { faits: [], collectes: [], routes: [] };
 const MOTEURS = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as const);
 
 function sondesDe(sc: Scenario, compteur?: { n: number }): Sondes {
@@ -103,8 +102,7 @@ describe("vue d'ensemble : aides et assemblage", () => {
   it("assemble alertes, services hérités et installation comme `_collect` (vecteurs)", async () => {
     for (const [i, sc] of V.scenarios.entries()) {
       const vue = await collecter(sondesDe(sc), faitsDe(sc), journalMuet, () => V.t0);
-      if (process.env["REGEN"]) REGEN.collectes[i] = JSON.stringify(vue);
-      else expect(JSON.stringify(vue), `scénario ${i}`).toBe(V.collectes[i]);
+      expect(JSON.stringify(vue), `scénario ${i}`).toBe(V.collectes[i]);
     }
   });
 
@@ -242,8 +240,7 @@ describe.each(MOTEURS)("vue d'ensemble : faits relus et routes (%s)", (moteur) =
         ] as const) {
           obtenu[cle] = JSON.stringify(await f());
         }
-        if (process.env["REGEN"]) REGEN.faits[i] = obtenu;
-        else expect(obtenu, `étape ${i}`).toEqual(V.faits[i]);
+        expect(obtenu, `étape ${i}`).toEqual(V.faits[i]);
       }
     }
   });
@@ -251,7 +248,6 @@ describe.each(MOTEURS)("vue d'ensemble : faits relus et routes (%s)", (moteur) =
   it("rejoue les routes : rôles, cache partagé de 15 s, rafraîchissement admin, journaux filtrés, terminaux (vecteurs)", async () => {
     const journal = join(dossier, "user_db", "logs", "app.log.jsonl");
     for (const [i, e] of V.etapes_routes.entries()) {
-      REGEN.routes[i] = null;
       if (e.avancer !== undefined) {
         horloge += e.avancer;
         continue;
@@ -274,10 +270,8 @@ describe.each(MOTEURS)("vue d'ensemble : faits relus et routes (%s)", (moteur) =
         cache: cache === undefined ? null : String(cache),
         sondes: compteur.n - avant,
       };
-      if (process.env["REGEN"]) REGEN.routes[i] = vu;
-      else expect(vu, `step ${i}: ${JSON.stringify(e)}`).toEqual(V.routes[i]);
+      expect(vu, `step ${i}: ${JSON.stringify(e)}`).toEqual(V.routes[i]);
     }
-    if (process.env["REGEN"]) writeFileSync(process.env["REGEN"], JSON.stringify(REGEN));
   });
 
   it("alertes du journal sur GET /api/admin/overview : détail présent pour un admin, vide pour un modérateur", async () => {

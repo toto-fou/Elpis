@@ -63,7 +63,6 @@ const V = JSON.parse(readFileSync(new URL("./vecteurs/openapi.json", import.meta
   reponses: (Reponse | null)[];
 };
 
-const REGEN: Record<string, unknown> = {};
 const T0 = 1_800_000_000;
 
 /** Pool simulé, mêmes comportements que celui du générateur ; `retenir` bloque `echo` pour le test de concurrence. */
@@ -148,8 +147,7 @@ describe("façade OpenAPI : parties pures (vecteurs)", () => {
       resultats: V.resultats.map(([r, o]) => responseValue(toolCallResultSchema.parse(r), lu(o))),
       delais: Object.fromEntries(V.delais.map((n) => [n, toolTimeoutS(n)])),
     };
-    if (process.env["REGEN"]) REGEN["pur"] = JSON.parse(JSON.stringify(pur));
-    else expect(JSON.parse(JSON.stringify(pur))).toEqual(V.pur);
+    expect(JSON.parse(JSON.stringify(pur))).toEqual(V.pur);
   });
 });
 
@@ -218,10 +216,8 @@ describe("façade OpenAPI : routes", () => {
   });
 
   it("rejoue les étapes et rend les réponses enregistrées (vecteurs)", async () => {
-    const reponses: unknown[] = [];
     for (const [i, e] of V.etapes.entries()) {
       if (e.config !== undefined) {
-        reponses[i] = null;
         writeFileSync(join(dossier, "config.json"), JSON.stringify(e.config));
         invalidateConfigCache();
         clearCache();
@@ -245,12 +241,10 @@ describe("façade OpenAPI : routes", () => {
               : [[k, k === "content-type" ? (String(h[k]).split(";")[0] ?? "") : String(h[k])]],
           ),
         );
-      reponses[i] = { statut: r.statusCode, corps: r.body, entetes: garde(r.headers) };
-      if (!process.env["REGEN"]) expect(reponses[i], `step ${i}: ${e.m ?? ""} ${e.u ?? ""}`).toEqual(V.reponses[i]);
-    }
-    if (process.env["REGEN"]) {
-      REGEN["reponses"] = reponses;
-      writeFileSync(process.env["REGEN"], JSON.stringify(REGEN));
+      expect(
+        { statut: r.statusCode, corps: r.body, entetes: garde(r.headers) },
+        `step ${i}: ${e.m ?? ""} ${e.u ?? ""}`,
+      ).toEqual(V.reponses[i]);
     }
     const echo = pool.appels.find((a) => a.nom === "echo");
     expect([echo?.options["execTimeoutS"], echo?.options["queueTimeoutS"]]).toEqual([300, 120]);

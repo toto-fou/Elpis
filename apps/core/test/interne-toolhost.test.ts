@@ -98,7 +98,6 @@ describe.each(MOTEURS)("API interne de l'hôte d'outils (%s)", (moteur) => {
   });
 
   it("rejoue les étapes : statuts, corps et WWW-Authenticate enregistrés (vecteurs)", async () => {
-    const reponses: unknown[] = [];
     for (const [i, [methode, chemin, entetes, corps, sans]] of V.etapes.entries()) {
       jeton = sans ? "" : V.svc;
       const h: Record<string, string> = { ...entetes };
@@ -115,10 +114,9 @@ describe.each(MOTEURS)("API interne de l'hôte d'outils (%s)", (moteur) => {
         headers: h,
         payload: charge,
       });
-      reponses[i] = { statut: r.statusCode, corps: r.body, www: r.headers["www-authenticate"] ?? null };
-      if (!process.env["REGEN"]) expect(reponses[i], `step ${i} ${chemin}`).toEqual(V.reponses[i]);
+      const vu = { statut: r.statusCode, corps: r.body, www: r.headers["www-authenticate"] ?? null };
+      expect(vu, `step ${i} ${chemin}`).toEqual(V.reponses[i]);
     }
-    if (process.env["REGEN"]) writeFileSync(process.env["REGEN"], JSON.stringify({ reponses }));
   });
 
   it("notification et ancres du bureau : compte de l'enveloppe signée seulement, genre « automation », tailles bornées", async () => {

@@ -99,11 +99,11 @@ describe("panneau (vecteurs)", () => {
   it("_shared_payload : corps refusés par le schéma ou lus en champs (stdio refusé : E22)", () => {
     const vus = V.corps.map((c) => {
       const parsed = schemaCorpsServeurPartage.safeParse(c.corps);
-      if (!parsed.success) return { refus: parsed.error.issues.map(({ code, path: p }) => `${code} ${p.join(".")}`) };
+      if (!parsed.success)
+        return { refus: parsed.error.issues.map(({ code, path: p }) => `${code} ${p.join(".")}`) };
       return issue(() => champsPartage(parsed.data));
     });
-    if (!process.env["REGEN"]) expect(vus).toEqual(V.corps.map((c) => c.sortie));
-    else writeFileSync(process.env["REGEN"], JSON.stringify(vus));
+    expect(vus).toEqual(V.corps.map((c) => c.sortie));
   });
 
   it.each(V.erreurs_os.map((c) => [c.code, c] as const))("str(OSError) %s", (_c, c) => {

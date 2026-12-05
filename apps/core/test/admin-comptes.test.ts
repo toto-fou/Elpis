@@ -66,7 +66,6 @@ const V = JSON.parse(readFileSync(new URL("./vecteurs/admin-comptes.json", impor
   sorties: Sortie[];
 };
 
-const REGEN: Sortie[] = [];
 const MOTEURS = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as const);
 
 /** Droits rendus avant suppression (un dossier en 0500 bloquerait le nettoyage). */
@@ -245,12 +244,7 @@ describe.each(MOTEURS)("console : comptes, groupes, clients OAuth (%s)", (moteur
       const texte = existsSync(configJson) ? readFileSync(configJson, "utf-8") : null;
       res.config = texte !== configAvant && e.config === undefined ? texte : null;
       configAvant = texte;
-      if (process.env["REGEN"]) {
-        REGEN[i] = res as Sortie;
-        continue;
-      }
       expect(res, `step ${i}: ${JSON.stringify(e).slice(0, 160)}`).toEqual(V.sorties[i]);
     }
-    if (process.env["REGEN"]) writeFileSync(process.env["REGEN"], JSON.stringify(REGEN));
   });
 });

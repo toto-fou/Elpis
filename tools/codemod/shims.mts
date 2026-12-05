@@ -101,11 +101,11 @@ export const EXCLUDED: readonly RegExp[] = [
   /^packages\/security\/src\/audit(-[a-z]+)?\.ts$/,
   /^packages\/security\/src\/chiffrement\.ts$/,
   /^apps\/core\/src\/secrets\//,
-  /^packages\/(rag|bureau)\//,
-  /^apps\/core\/src\/(rag\/|bureau\.ts$|familles\/bureau\.ts$)/,
+  /^packages\/bureau\//,
+  /^apps\/core\/src\/(bureau\.ts$|familles\/bureau\.ts$)/,
   /^apps\/toolhost\/src\/mcp\/desktop\.ts$/,
   /^packages\/auth\/src\/oauth\.ts$/,
-  /^apps\/frontend\/src\/features\/(studio|rag)\//,
+  /^apps\/frontend\/src\/features\/studio\//,
 ];
 
 /** A call left for a hand lot: by file, then by enclosing function name and/or helper (decisions of the 4.3 review). */
